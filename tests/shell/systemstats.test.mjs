@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import * as S from "../../shell/services/systemstats.mjs";
 
 const src = readFileSync(new URL("../../shell/services/SystemStats.qml", import.meta.url), "utf8");
-const loop = S.SENSORS_SH + eval(/"sh", "-c", Stats\.SENSORS_SH \+ (`[\s\S]*?`)\]/.exec(src)[1]);
+const loop = S.SENSORS_SH + S.IO_SH + eval(/"sh", "-c", Stats\.SENSORS_SH \+ Stats\.IO_SH \+ (`[\s\S]*?`)\]/.exec(src)[1]);
 
 function put(path, text) {
   mkdirSync(path.slice(0, path.lastIndexOf("/")), { recursive: true });
@@ -126,5 +126,167 @@ describe("compressed swap", () => {
     const out = spawnSync("sh", ["-c", loop.replaceAll("/sys/block", `${root}/block`).replaceAll("/sys/bus/pci/drivers/nvidia", `${root}/none`)
       .replaceAll("/sys/class/drm", `${root}/drm`).replace("sleep $pause", "exit 0")], { encoding: "utf8", env: { PATH: process.env.PATH, HWMON: `${root}/hwmon` } }).stdout;
     expect(out.split("\n")).toContain("zram 10729603072 5044871168");
+  });
+});
+
+describe("history", () => {
+  test("pushHistory appends and keeps only the newest max samples", () => {
+    let h = [];
+    for (let i = 0; i < 50; i++) h = S.pushHistory(h, i);
+    expect(h.length).toBe(S.HISTORY_MAX);
+    expect(h[0]).toBe(5);
+    expect(h[h.length - 1]).toBe(49);
+    expect(S.pushHistory([1, 2, 3], 4, 3)).toEqual([2, 3, 4]);
+  });
+
+  test("pushHistory never changes the array it was given and skips what is not a number", () => {
+    const a = [1, 2];
+    expect(S.pushHistory(a, 3)).toEqual([1, 2, 3]);
+    expect(a).toEqual([1, 2]);
+    expect(S.pushHistory(a, NaN)).toEqual([1, 2]);
+    expect(S.pushHistory(null, 7)).toEqual([7]);
+  });
+});
+
+describe("curve scales", () => {
+  test("steppedCeiling sits a quarter above the peak on the ladder", () => {
+    expect(S.steppedCeiling([4, 2, 3])).toBe(5);
+    expect(S.steppedCeiling([9])).toBe(15);
+    expect(S.steppedCeiling([33])).toBe(50);
+    expect(S.steppedCeiling([70])).toBe(100);
+    expect(S.steppedCeiling([100])).toBe(100);
+    expect(S.steppedCeiling([])).toBe(5);
+  });
+
+  test("steppedCeiling holds still while the line moves within a step", () => {
+    expect(new Set([[3], [3.5], [2.1], [4]].map(s => S.steppedCeiling(s))).size).toBe(1);
+  });
+
+  test("rateCeiling rounds up to a nice number and never under 1 kB/s", () => {
+    expect(S.rateCeiling([])).toBe(1000);
+    expect(S.rateCeiling([10])).toBe(1000);
+    expect(S.rateCeiling([1500])).toBe(2000);
+    expect(S.rateCeiling([1900])).toBe(2500);
+    expect(S.rateCeiling([3e6])).toBe(5e6);
+    expect(S.rateCeiling([9e6])).toBe(2e7);
+  });
+
+  test("tempWindow hugs the series and spans at least ten degrees", () => {
+    expect(S.tempWindow([50, 56])).toEqual([48, 58]);
+    expect(S.tempWindow([40, 80])).toEqual([40, 80]);
+    expect(S.tempWindow([3])).toEqual([0, 10]);
+    expect(S.tempWindow([])).toEqual([0, 10]);
+    expect(S.tempWindow([0, 61, 61])).toEqual([56, 66]);
+  });
+});
+
+describe("rates", () => {
+  test("rateDelta is per second and never negative", () => {
+    expect(S.rateDelta(1000, 5000, 2)).toBe(2000);
+    expect(S.rateDelta(5000, 1000, 2)).toBe(0);
+    expect(S.rateDelta(null, 1000, 2)).toBe(0);
+    expect(S.rateDelta(undefined, 1000, 2)).toBe(0);
+    expect(S.rateDelta(1000, 5000, 0)).toBe(0);
+    expect(S.rateDelta(1000, 5000, -1)).toBe(0);
+    expect(S.rateDelta(1000, NaN, 2)).toBe(0);
+  });
+
+  test("formatRate reads like the rest of kuwai's sizes", () => {
+    expect(S.formatRate(0)).toBe("0 B/s");
+    expect(S.formatRate(-5)).toBe("0 B/s");
+    expect(S.formatRate(NaN)).toBe("0 B/s");
+    expect(S.formatRate(512)).toBe("512 B/s");
+    expect(S.formatRate(1500)).toBe("1.5 kB/s");
+    expect(S.formatRate(14000)).toBe("14 kB/s");
+    expect(S.formatRate(999600)).toBe("1 MB/s");
+    expect(S.formatRate(12.4e6)).toBe("12.4 MB/s");
+    expect(S.formatRate(150e6)).toBe("150 MB/s");
+    expect(S.formatRate(1.2e9)).toBe("1.2 GB/s");
+  });
+});
+
+describe("hover", () => {
+  test("sampleAt finds the nearest sample, newest at the right edge", () => {
+    expect(S.sampleAt(0, 100, 5)).toBe(0);
+    expect(S.sampleAt(100, 100, 5)).toBe(4);
+    expect(S.sampleAt(49, 100, 5)).toBe(2);
+    expect(S.sampleAt(-10, 100, 5)).toBe(0);
+    expect(S.sampleAt(500, 100, 5)).toBe(4);
+    expect(S.sampleAt(50, 100, 0)).toBe(-1);
+    expect(S.sampleAt(50, 0, 5)).toBe(-1);
+    expect(S.sampleAt(50, 100, 1)).toBe(0);
+  });
+
+  test("sampleAt with fewer samples than places fills from the right", () => {
+    expect(S.sampleAt(100, 100, 3, 45)).toBe(2);
+    expect(S.sampleAt(0, 100, 3, 45)).toBe(0);
+    expect(S.sampleAt(100 * 43 / 44, 100, 3, 45)).toBe(1);
+  });
+
+  test("agoText says how long ago a sample was", () => {
+    expect(S.agoText(0)).toBe("now");
+    expect(S.agoText(6)).toBe("12 s ago");
+    expect(S.agoText(35)).toBe("1m 10s ago");
+    expect(S.agoText(60)).toBe("2m ago");
+    expect(S.agoText(3, 1)).toBe("3 s ago");
+  });
+});
+
+describe("network and disk counters", () => {
+  const run = (netdev, diskstats) => {
+    const root = mkdtempSync(tmpdir() + "/io-");
+    put(`${root}/net`, netdev);
+    put(`${root}/disk`, diskstats);
+    return spawnSync("sh", ["-c", S.IO_SH + "io"], { encoding: "utf8", env: { PATH: process.env.PATH, NETDEV: `${root}/net`, DISKSTATS: `${root}/disk` } }).stdout.trim().split("\n");
+  };
+
+  test("net sums real interfaces, not loopback, container links or bridges", () => {
+    const head = "Inter-|   Receive                                                |  Transmit\n face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed\n";
+    const line = (n, rx, tx) => `${n}: ${rx} 1 0 0 0 0 0 0 ${tx} 1 0 0 0 0 0 0\n`;
+    const out = run(head + line("    lo", 999, 999) + line("wlan0", 100, 10) + line("enp8s0", 50, 5) + line("tailscale0", 7, 3)
+      + line("veth12ab", 1000, 1000) + line("docker0", 1000, 1000) + line("br-1234", 1000, 1000) + line("virbr0", 1000, 1000)
+      + "eth1:12345678901 1 0 0 0 0 0 0 2 1 0 0 0 0 0 0\n", "");
+    expect(out[0]).toBe("net 12345679058 20");
+  });
+
+  test("disk sums whole disks only, in sectors", () => {
+    const d = (name, rd, wr) => `   0 0 ${name} 1 0 ${rd} 0 1 0 ${wr} 0 0 0 0\n`;
+    const out = run("", d("nvme0n1", 100, 10) + d("nvme0n1p1", 90, 9) + d("sda", 20, 2) + d("sda1", 20, 2) + d("mmcblk0", 3, 1)
+      + d("mmcblk0p1", 3, 1) + d("vda", 4, 4) + d("dm-0", 500, 500) + d("zram0", 500, 500) + d("loop0", 500, 500));
+    expect(out[1]).toBe("disk 127 17");
+  });
+
+  test("missing files still say zero", () => {
+    const out = spawnSync("sh", ["-c", S.IO_SH + "io"], { encoding: "utf8", env: { PATH: process.env.PATH, NETDEV: "/nonexistent/a", DISKSTATS: "/nonexistent/b" } }).stdout.trim();
+    expect(out).toBe("net 0 0\ndisk 0 0");
+  });
+
+  test("the System loop reports both every frame", () => {
+    expect(src).toMatch(/echo "load \$a \$b \$c"\n\s+io\n/);
+  });
+});
+
+describe("the full monitor", () => {
+  const pick = (have, home) => {
+    const root = mkdtempSync(tmpdir() + "/mon-");
+    mkdirSync(`${root}/bin`, { recursive: true });
+    for (const name of have) {
+      const p = name.startsWith("/") ? root + name : `${root}/bin/${name}`;
+      put(p, `#!/bin/sh\necho ${name.split("/").pop()} "$@"\n`);
+      chmodSync(p, 0o755);
+    }
+    const script = S.MONITOR_SH.replaceAll("/var/lib/flatpak", `${root}/var/lib/flatpak`);
+    const env = { PATH: `${root}/bin:/usr/bin:/bin`, HOME: home || `${root}/home` };
+    const r = spawnSync("sh", ["-c", script.replaceAll("command -v ", `PATH=${root}/bin command -v `)], { encoding: "utf8", env });
+    return r.status === 0 ? r.stdout.trim() : "";
+  };
+
+  test("Mission Center first, then its Flatpak, then btop in kitty, then a desktop monitor, then top", () => {
+    expect(pick(["missioncenter", "kitty", "btop"])).toBe("missioncenter");
+    expect(pick(["/var/lib/flatpak/exports/bin/io.missioncenter.MissionCenter", "kitty", "btop"])).toBe("io.missioncenter.MissionCenter");
+    expect(pick(["kitty", "btop", "gnome-system-monitor"])).toBe("kitty --class kuwai-monitor -e btop");
+    expect(pick(["btop", "gnome-system-monitor"])).toBe("gnome-system-monitor");
+    expect(pick(["kitty"])).toBe("kitty --class kuwai-monitor -e top");
+    expect(pick([])).toBe("");
   });
 });

@@ -33,6 +33,7 @@ Press **`Super+/`** (or hold **`Super`** for ~0.9 s) to view every live binding 
 | `Super+Shift+T` | Themes |
 | `Super+Shift+W` | Wallpapers |
 | `Super+Ctrl+Shift+U` | Software Update |
+| `Ctrl+Shift+Esc` | System: live curves and the apps using the machine |
 | `Super+Ctrl+Shift+A` | Local AI Assistant (opt-in) |
 | `Super+L` | Lock screen |
 | `Super+Backspace` | Power menu (hold to confirm) |
@@ -123,7 +124,7 @@ Press **`Super+/`** (or hold **`Super`** for ~0.9 s) to view every live binding 
 | `Super+Shift+E` | Find a file (Shiori) |
 | `Super+C` | Editor |
 | `Super+Shift+B` | Browser |
-| `Super+Shift+Esc` | System monitor |
+| `Super+Shift+Esc` | System monitor app (Mission Center, else btop in kitty) |
 
 ## Capture, hardware, and zoom
 

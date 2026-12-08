@@ -17,10 +17,6 @@ hl.on("hyprland.start", function()
 	hl.exec_cmd("systemctl --user start hyde-config.service")
 end)
 
-if K.has("hyde-shell") then
-	K.apps.monitor = "hyde-shell system.monitor"
-end
-
 if K.F and K.F.defaults then
 	K.F.defaults.hyde_rofi_binds = false
 	K.F.describe.hyde_rofi_binds = "HyDE's rofi pickers on Super+Shift+A, R, U and G"

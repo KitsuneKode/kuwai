@@ -274,7 +274,9 @@ def test_the_stream_is_json_lines_and_ends_with_its_frames(world):
     frame = json.loads(lines[0])
     assert frame["cpus"] == 4 and frame["units"][0]["unit"] == "app-kitty-1.scope"
     assert set(frame["units"][0]) == {"key", "kind", "unit", "id", "launcher", "label", "main", "pid", "start", "protected",
-                                      "mem", "swap", "procs", "agents", "cpu"}
+                                      "mem", "swap", "procs", "agents", "cpu", "children"}
+    assert frame["units"][0]["children"] == [{"pid": 10, "start": 100, "comm": "kitty", "cpu": 0.0, "mem": 100 * 1024,
+                                              "protected": False}]
 
 
 def test_the_stream_stops_when_the_reader_goes_away(world):
@@ -554,3 +556,41 @@ def test_by_app_prints_the_overview_list(world):
                          capture_output=True, text=True, timeout=10)
     assert out.returncode == 0
     assert json.loads(out.stdout) == [{"app": "Ollama", "mb": 2, "swapMb": 1, "count": 1}]
+
+
+def test_each_app_lists_its_busiest_processes_then_its_largest(activity, world):
+    tick = activity.P.TICK
+    for i in range(9):
+        world.process(100 + i, "worker%d" % i, ppid=99 if i else 1, start=200 + i, pss_kb=10 * (i + 1))
+    world.unit("app-builder-1.scope", 0, list(range(100, 109)))
+    s = world.sampler(activity, mem_every=1.0)
+    first = by_unit(s.sample(now=0.0))["app-builder-1.scope"]["children"]
+    assert len(first) == activity.CHILDREN
+    assert [c["pid"] for c in first] == [108, 107, 106, 105, 104, 103], "no clock yet: the largest first"
+    assert all(set(c) == {"pid", "start", "comm", "cpu", "mem", "protected"} for c in first)
+    world.process(101, "worker1", ppid=99, start=201, pss_kb=20, ticks=tick)
+    world.process(102, "worker2", ppid=99, start=202, pss_kb=30, ticks=tick // 2)
+    kids = by_unit(s.sample(now=1.0))["app-builder-1.scope"]["children"]
+    assert [(c["pid"], c["cpu"]) for c in kids[:2]] == [(101, 100.0), (102, 50.0)], "the busiest first"
+    assert kids[0] == {"pid": 101, "start": 201, "comm": "worker1", "cpu": 100.0, "mem": 20 * 1024, "protected": False}
+
+
+def test_children_are_carried_between_slow_beats_and_marked_when_the_session_needs_them(activity, world):
+    world.process(2530, "Hyprland", start=50, pss_kb=300)
+    world.process(3000, "zen-bin", ppid=2530, start=900, pss_kb=700)
+    world.session([2530, 3000])
+    s = world.sampler(activity, mem_every=5.0)
+    rows = by_key(s.sample(now=0.0))
+    assert rows["session:session-4.scope"]["children"][0]["protected"] is True
+    assert [c["pid"] for c in rows["tree:3000:900"]["children"]] == [3000]
+    world.process(3001, "Web Content", ppid=3000, start=901, pss_kb=50)
+    world.session([2530, 3000, 3001])
+    rows = by_key(s.sample(now=1.0))
+    assert [c["pid"] for c in rows["tree:3000:900"]["children"]] == [3000], "between beats the list is carried"
+
+
+def test_memory_by_app_reads_no_children(activity, world):
+    world.process(10, "kitty", pss_kb=100)
+    world.unit("app-kitty-1.scope", 0, [10])
+    frame = activity.Sampler(str(world.cg), str(world.proc), 8, 5.0, services=True).sample(now=0.0)
+    assert by_unit(frame)["app-kitty-1.scope"]["children"] == []

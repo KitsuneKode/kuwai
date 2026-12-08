@@ -70,6 +70,17 @@ right click or the × dismisses, a swipe throws it away.
 Letter keys act on the selected notification only while the search is empty;
 once you type, they search.
 
+## System → Activity (`Ctrl+Shift+Esc`, then `]`)
+
+| Keys | What it does |
+|---|---|
+| `↑` `↓`, `PgUp` `PgDn`, `Home` `End` | Choose an app. |
+| `→` / `↵` | Show the app's busiest processes, each with its own Stop. |
+| `←` / `↵` / `Esc` | Fold them away again. |
+| `S` | Sort by CPU, then Memory, then Name. Clicking a column sorts by it; clicking it again turns the order around. |
+| `⌫` / `Shift+⌫` | Stop the app / hold to force quit it. |
+| Type, `/` | Filter the apps. |
+
 ## Everyday keys
 
 | Keys | What it does |
@@ -82,6 +93,8 @@ once you type, they search.
 | `Super+V` | Clipboard history. |
 | `Super+Alt+N` | Do Not Disturb. |
 | `Super+Ctrl+I` | Settings. |
+| `Ctrl+Shift+Esc` | System: live CPU, memory, network and disk curves, and the apps using them. |
+| `Super+Shift+Esc` | The full system monitor app (Mission Center, else btop in kitty). |
 | `Super+L` | Lock. |
 
 Any of these can be moved in Settings → Shortcuts; the Essentials in

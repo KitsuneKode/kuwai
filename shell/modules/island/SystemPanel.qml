@@ -28,6 +28,7 @@ import "../../services/sizes.mjs" as Sizes
 import "../../services/diskHealth.mjs" as DiskHealth
 import "../../services/memparts.mjs" as MemParts
 import "../../services/powerProbe.mjs" as PP
+import "../../services/systemstats.mjs" as Stats
 
 FocusScope {
     id: sys
@@ -209,6 +210,21 @@ FocusScope {
         }
         onExited: sys.storageScanning = false
     }
+    readonly property string curveSpan: "Last " + Math.round(Stats.HISTORY_MAX * Stats.HISTORY_PERIOD) + " s"
+    readonly property real cpuTop: Stats.steppedCeiling(SystemStats.cpuHistory)
+    readonly property var tempBand: Stats.tempWindow(SystemStats.tempHistory)
+    readonly property real netTop: Stats.rateCeiling(SystemStats.netRxHistory.concat(SystemStats.netTxHistory))
+    readonly property real diskTop: Stats.rateCeiling(SystemStats.diskReadHistory.concat(SystemStats.diskWriteHistory))
+    readonly property bool ioStacked: col.width / 2 < Theme.sp(220)
+    function back(series, i, of) {
+        const at = series.length - (of.length - i);
+        return at >= 0 && at < series.length ? series[at] : NaN;
+    }
+    function rateOr(series, rate) { return series.length ? Stats.formatRate(rate) : "–"; }
+    function toStorage() {
+        if (!storageCard.visible) return;
+        readings.contentY = Math.max(0, Math.min(storageCard.y, readings.contentHeight - readings.height));
+    }
     readonly property real ceiling: Math.min(640, Theme.screenSize(Screen, "height", 1080) - 24) - 40 - Theme.sp(34)
     readonly property real room: Math.max(120, ceiling - 40 - head.height - tabRow.height - cpuBox.height - tiles.height
         - (SystemStats.updates > 0 ? upd.height + col.spacing : 0) - col.spacing * 4)
@@ -356,6 +372,7 @@ FocusScope {
             HoverHandler { id: cpuHover }
             Card {
                 id: cpuCard
+                spacing: Theme.s2
                 Row {
                     spacing: 18
                     Column {
@@ -405,6 +422,19 @@ FocusScope {
                                 }
                             }
                         }
+                    }
+                }
+                HistoryCurve {
+                    width: parent.width
+                    plotH: Theme.sp(28)
+                    values: SystemStats.cpuHistory
+                    secondary: SystemStats.tempHistory.length >= 2 ? SystemStats.tempHistory.map(t => (t - sys.tempBand[0]) / (sys.tempBand[1] - sys.tempBand[0]) * sys.cpuTop) : []
+                    ceiling: sys.cpuTop
+                    maxLabel: sys.curveSpan + " · up to " + sys.cpuTop + "%" + (SystemStats.tempHistory.length >= 2 ? " · temperature dashed" : "")
+                    label: "CPU over the " + sys.curveSpan.toLowerCase()
+                    valueText: i => {
+                        const t = sys.back(SystemStats.tempHistory, i, SystemStats.cpuHistory);
+                        return Math.round(SystemStats.cpuHistory[i]) + "%" + (t > 0 ? " · " + Math.round(t) + "°" : "");
                     }
                 }
             }
@@ -527,6 +557,88 @@ FocusScope {
         }
 
         }   // the GPU row
+
+        Grid {
+            width: parent.width
+            columns: sys.ioStacked ? 1 : 2
+            columnSpacing: col.spacing
+            rowSpacing: col.spacing
+            readonly property real cellW: sys.ioStacked ? width : (width - columnSpacing) / 2
+            Item {
+                id: netBox
+                width: parent.cellW
+                height: netCard.implicitHeight
+                activeFocusOnTab: true
+                Accessible.role: Accessible.Button
+                Accessible.name: "Network, down " + sys.rateOr(SystemStats.netRxHistory, SystemStats.netRxRate) + ", up " + sys.rateOr(SystemStats.netTxHistory, SystemStats.netTxRate) + ": open connections"
+                Accessible.onPressAction: sys.tab = "network"
+                Keys.onPressed: e => { Island.noteKey(); if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { sys.tab = "network"; e.accepted = true; } }
+                Card {
+                    id: netCard
+                    width: parent.width
+                    spacing: Theme.s1
+                    Label { text: "Network"; size: Theme.tFootnote; weight: Theme.wMedium; color: Theme.textTertiary }
+                    Label {
+                        width: parent.width
+                        elide: Text.ElideRight
+                        text: "↓ " + sys.rateOr(SystemStats.netRxHistory, SystemStats.netRxRate) + "   ↑ " + sys.rateOr(SystemStats.netTxHistory, SystemStats.netTxRate)
+                        size: Theme.tCallout; weight: Theme.wSemibold; tabular: true
+                    }
+                    HistoryCurve {
+                        width: parent.width
+                        plotH: Theme.sp(32)
+                        values: SystemStats.netRxHistory
+                        secondary: SystemStats.netTxHistory
+                        ceiling: sys.netTop
+                        maxLabel: "up to " + Stats.formatRate(sys.netTop)
+                        label: "Network over the " + sys.curveSpan.toLowerCase() + ", down solid, up dashed"
+                        valueText: i => "↓ " + Stats.formatRate(SystemStats.netRxHistory[i]) + " ↑ " + Stats.formatRate(sys.back(SystemStats.netTxHistory, i, SystemStats.netRxHistory))
+                    }
+                }
+                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; Accessible.ignored: true; onClicked: sys.tab = "network" }
+                HoverHandler { id: netHover }
+                DetailChevron { shown: netHover.hovered || netBox.activeFocus }
+                FocusRing { cornerRadius: Theme.r3 }
+            }
+            Item {
+                id: diskBox
+                width: parent.cellW
+                height: diskCard.implicitHeight
+                readonly property bool linked: storageCard.visible
+                activeFocusOnTab: linked
+                Accessible.role: linked ? Accessible.Button : Accessible.Grouping
+                Accessible.name: "Disk, read " + sys.rateOr(SystemStats.diskReadHistory, SystemStats.diskReadRate) + ", write " + sys.rateOr(SystemStats.diskWriteHistory, SystemStats.diskWriteRate) + (linked ? ": show storage" : "")
+                Accessible.onPressAction: sys.toStorage()
+                Keys.onPressed: e => { Island.noteKey(); if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { sys.toStorage(); e.accepted = true; } }
+                Card {
+                    id: diskCard
+                    width: parent.width
+                    spacing: Theme.s1
+                    Label { text: "Disk"; size: Theme.tFootnote; weight: Theme.wMedium; color: Theme.textTertiary }
+                    Label {
+                        width: parent.width
+                        elide: Text.ElideRight
+                        text: "R " + sys.rateOr(SystemStats.diskReadHistory, SystemStats.diskReadRate) + "   W " + sys.rateOr(SystemStats.diskWriteHistory, SystemStats.diskWriteRate)
+                        size: Theme.tCallout; weight: Theme.wSemibold; tabular: true
+                    }
+                    HistoryCurve {
+                        width: parent.width
+                        plotH: Theme.sp(32)
+                        tone: Theme.cyan
+                        values: SystemStats.diskReadHistory
+                        secondary: SystemStats.diskWriteHistory
+                        ceiling: sys.diskTop
+                        maxLabel: "up to " + Stats.formatRate(sys.diskTop)
+                        label: "Disk over the " + sys.curveSpan.toLowerCase() + ", read solid, write dashed"
+                        valueText: i => "R " + Stats.formatRate(SystemStats.diskReadHistory[i]) + " W " + Stats.formatRate(sys.back(SystemStats.diskWriteHistory, i, SystemStats.diskReadHistory))
+                    }
+                }
+                MouseArea { anchors.fill: parent; enabled: diskBox.linked; cursorShape: Qt.PointingHandCursor; Accessible.ignored: true; onClicked: sys.toStorage() }
+                HoverHandler { id: diskHover }
+                DetailChevron { shown: diskBox.linked && (diskHover.hovered || diskBox.activeFocus) }
+                FocusRing { cornerRadius: Theme.r3 }
+            }
+        }
 
         Item {
             id: batBox

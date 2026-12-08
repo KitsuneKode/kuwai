@@ -19,7 +19,13 @@ K.apps = {
 	files = pick("dolphin", "nautilus", "thunar", "nemo"),
 	editor = pick("zeditor", "code", "codium", "cursor"),
 	browser = pick("zen-browser", "firefox", "google-chrome-stable", "chromium", "brave"),
-	monitor = (pick("kitty") and "kitty --class kuwai-monitor -e btop") or pick("gnome-system-monitor", "plasma-systemmonitor"),
+	monitor = pick(
+		"missioncenter",
+		"/var/lib/flatpak/exports/bin/io.missioncenter.MissionCenter",
+		K.home .. "/.local/share/flatpak/exports/bin/io.missioncenter.MissionCenter"
+	)
+		or (K.has("kitty") and K.has("btop") and "kitty --class kuwai-monitor -e btop")
+		or pick("gnome-system-monitor", "plasma-systemmonitor"),
 }
 
 return K.apps

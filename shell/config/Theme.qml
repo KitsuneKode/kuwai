@@ -53,6 +53,8 @@ Singleton {
     readonly property real edgeAsk: 0.32
     readonly property real chartTop: 0.95
     readonly property real chartBottom: 0.6
+    readonly property real chartVeil: 0.1
+    readonly property real chartStroke: 2
     readonly property color clockInk: Qt.rgba(1, 0.98, 0.95, 0.95)
     readonly property var seriesInk: [accent, textSecondary, textTertiary, wash(4)]
     function brandWash(c) {

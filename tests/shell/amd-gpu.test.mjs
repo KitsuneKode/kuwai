@@ -2,10 +2,10 @@ import { test, expect } from 'bun:test';
 import { readFileSync, mkdirSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
-import { SENSORS_SH } from '../../shell/services/systemstats.mjs';
+import { IO_SH, SENSORS_SH } from '../../shell/services/systemstats.mjs';
 
 const src = readFileSync(new URL('../../shell/services/SystemStats.qml', import.meta.url), 'utf8');
-const script = SENSORS_SH + eval(/"sh", "-c", Stats\.SENSORS_SH \+ (`[\s\S]*?`)\]/.exec(src)[1]);
+const script = SENSORS_SH + IO_SH + eval(/"sh", "-c", Stats\.SENSORS_SH \+ Stats\.IO_SH \+ (`[\s\S]*?`)\]/.exec(src)[1]);
 
 function sample(state) {
   const root = mkdtempSync(tmpdir() + '/amd-');

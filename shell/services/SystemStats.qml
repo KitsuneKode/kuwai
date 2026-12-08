@@ -18,7 +18,7 @@ Singleton {
     id: root
 
     property int watchers: 0
-    function watch() { watchers++; }
+    function watch() { if (watchers === 0) begin(); watchers++; }
     function unwatch() { watchers = Math.max(0, watchers - 1); }
 
     property real cpu: 0                 // 0–1, all cores
@@ -53,6 +53,54 @@ Singleton {
     readonly property int updates: Updates.total   // pending updates (-1: not checked yet); services/Updates owns them
     property bool ready: false
 
+    property var cpuHistory: []
+    property var memHistory: []
+    property var tempHistory: []
+    property real netRxRate: 0
+    property real netTxRate: 0
+    property var netRxHistory: []
+    property var netTxHistory: []
+    property real diskReadRate: 0
+    property real diskWriteRate: 0
+    property var diskReadHistory: []
+    property var diskWriteHistory: []
+    property var prevIo: null
+    property double historyAt: 0
+    function begin() {
+        prev = ({});
+        prevIo = null;
+        if (Date.now() - historyAt <= Stats.HISTORY_PERIOD * 3000) return;
+        cpuHistory = []; memHistory = []; tempHistory = [];
+        netRxHistory = []; netTxHistory = []; diskReadHistory = []; diskWriteHistory = [];
+        netRxRate = 0; netTxRate = 0; diskReadRate = 0; diskWriteRate = 0;
+    }
+    function record(cpuRead, io) {
+        const at = Date.now();
+        if (cpuRead) cpuHistory = Stats.pushHistory(cpuHistory, cpu * 100);
+        if (memTotal > 0) memHistory = Stats.pushHistory(memHistory, mem * 100);
+        if (cpuTemp > 0) tempHistory = Stats.pushHistory(tempHistory, cpuTemp);
+        if (io.net || io.disk) {
+            const last = prevIo;
+            const dt = last ? (at - last.at) / 1000 : 0;
+            if (last && dt > 0) {
+                if (io.net && last.net) {
+                    netRxRate = Stats.rateDelta(last.net[0], io.net[0], dt);
+                    netTxRate = Stats.rateDelta(last.net[1], io.net[1], dt);
+                    netRxHistory = Stats.pushHistory(netRxHistory, netRxRate);
+                    netTxHistory = Stats.pushHistory(netTxHistory, netTxRate);
+                }
+                if (io.disk && last.disk) {
+                    diskReadRate = Stats.rateDelta(last.disk[0], io.disk[0], dt) * Stats.SECTOR;
+                    diskWriteRate = Stats.rateDelta(last.disk[1], io.disk[1], dt) * Stats.SECTOR;
+                    diskReadHistory = Stats.pushHistory(diskReadHistory, diskReadRate);
+                    diskWriteHistory = Stats.pushHistory(diskWriteHistory, diskWriteRate);
+                }
+            }
+            prevIo = { net: io.net, disk: io.disk, at: at };
+        }
+        historyAt = at;
+    }
+
     property var prev: ({})              // cpu name -> [busy, total]
     property var frame: []
 
@@ -61,14 +109,15 @@ Singleton {
         const next = {};
         const cores = [];
         const zram = [];
-        let pool = 0, packed = 0;
+        let pool = 0, packed = 0, cpuRead = false;
+        const io = { net: null, disk: null };
         for (const l of lines) {
             const f = l.trim().split(/\s+/);
             if (/^cpu\d*$/.test(f[0])) {
                 const t = Stats.cpuTimes(f.slice(1).map(Number));
                 const use = Stats.busyShare(prev[f[0]], t);
                 next[f[0]] = t;
-                if (f[0] === "cpu") { if (use !== null) cpu = use; }
+                if (f[0] === "cpu") { if (use !== null) { cpu = use; cpuRead = true; } }
                 else cores.push(use === null ? 0 : use);
             } else if (f[0] === "MemTotal:") memTotal = Number(f[1]) * 1024;
             else if (f[0] === "MemAvailable:") memUsed = memTotal - Number(f[1]) * 1024;
@@ -91,6 +140,10 @@ Singleton {
                 gpu = g ? g.util : 0; gpuMemUsed = g ? g.used : 0; gpuMemTotal = g ? g.total : 0; gpuPower = g ? g.watts : 0;
                 if (g && g.temp > 0) gpuTemp = Math.round(g.temp);
             } else if (f[0] === "load") load = f.slice(1).join(" ");
+            else if (f[0] === "net" || f[0] === "disk") {
+                const pair = [Number(f[1]), Number(f[2])];
+                if (pair.every(Number.isFinite)) io[f[0]] = pair;
+            }
             else if (f[0] === "freq") coreMHz = f.slice(1).map(n => Math.round(Number(n) / 1000));
             else if (f[0] === "kinds" && f[1]) pThreads = ranges(f[1]);
             else if (f[0] === "igpu") {
@@ -107,6 +160,7 @@ Singleton {
         compressedHeld = c.held;
         prev = next;
         root.cores = cores;
+        record(cpuRead, io);
         ready = true;
     }
     property real _swapTotal: 0
@@ -114,7 +168,7 @@ Singleton {
     Process {
         running: root.watchers > 0
         // Dies with the shell (a kill -9 while a panel showed left it looping).
-        command: ["setpriv", "--pdeathsig", "KILL", "--", "sh", "-c", Stats.SENSORS_SH + `
+        command: ["setpriv", "--pdeathsig", "KILL", "--", "sh", "-c", Stats.SENSORS_SH + Stats.IO_SH + `
             gs=; for d in /sys/bus/pci/drivers/nvidia/0000:*; do [ -e "$d/power/runtime_status" ] && gs=$d/power/runtime_status; done
             amd=; [ -z "$gs" ] && for c in /sys/class/drm/card[0-9]*; do [ -r "$c/device/gpu_busy_percent" ] && { amd=$c/device; break; }; done
             pause=0.5
@@ -140,6 +194,7 @@ Singleton {
                     fi
                 fi
                 read -r a b c _ < /proc/loadavg; echo "load $a $b $c"
+                io
                 s=; i=0; while [ -e "/sys/devices/system/cpu/cpu$i/cpufreq/scaling_cur_freq" ]; do read -r v < "/sys/devices/system/cpu/cpu$i/cpufreq/scaling_cur_freq"; s="$s $v"; i=$((i+1)); done; echo "freq$s"
                 [ -r /sys/devices/cpu_core/cpus ] && { read -r p < /sys/devices/cpu_core/cpus; echo "kinds $p"; }
                 for c in /sys/class/drm/card[0-9]; do [ -r "$c/gt_act_freq_mhz" ] && { read -r x < "$c/gt_act_freq_mhz"; read -r y < "$c/gt_max_freq_mhz"; r=$(cat "$c/gt/gt0/rc6_residency_ms" "$c/power/rc6_residency_ms" 2>/dev/null | head -n 1); echo "igpu $x $y $r"; }; done

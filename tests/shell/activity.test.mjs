@@ -189,8 +189,8 @@ function service() {
     set(i, row) { model[i] = row; },
     clear() { model.length = 0; },
   };
-  const s = functions("shell/services/Activity.qml", ["watch", "unwatch", "clear", "setFilter", "take", "show", "feed", "rowOf", "render", "press", "end", "ended"], {
-    A, F, rowModel, ready: false, refreshing: false, waitFrom: 0, filter: "", total: 0, failed: false, hold: false, cpus: 1, armedKey: "", armedAction: "", snap: A.empty(), notes: {}, shown: [], last: {},
+  const s = functions("shell/services/Activity.qml", ["watch", "unwatch", "clear", "setFilter", "take", "show", "feed", "rowOf", "render", "press", "end", "ended", "childrenOf"], {
+    A, F, rowModel, ready: false, refreshing: false, waitFrom: 0, filter: "", total: 0, failed: false, hold: false, cpus: 1, armedKey: "", armedAction: "", snap: A.empty(), notes: {}, childNotes: {}, openKey: "", sortBy: "cpu", sortDir: "desc", shown: [], last: {},
     lastAt: 0, crashes: 0, Theme: { panelFirstPollMs: 1000 }, busy: false, watchers: 0, JSON, Date, Object,
     disarm: { restart() { s.disarmed = false; }, stop() { s.disarmed = true; } },
     ender: { running: false, key: "", name: "", command: [] }, Paths: { bin: "/bin" },
@@ -350,4 +350,146 @@ describe("reopening, filtering and heat", () => {
     expect(ports).toMatch(/interval: Theme\.panelForgetMs\n\s*running: root\.watchers === 0 && root\.ready\n\s*onTriggered: root\.clear\(\)/);
     expect(ports).toContain("F.pick(snap.keys, snap.rows, filter, F.portFields)");
   });
+});
+
+describe("sorting", () => {
+  const rows = [
+    { key: "a", label: "Alpha", cpu: 10, mem: 300 },
+    { key: "b", label: "beta", cpu: 50, mem: 100 },
+    { key: "c", label: "Gamma", cpu: 10, mem: 900 },
+    { key: "d", label: "delta", cpu: 0.2, mem: 900 },
+  ];
+  const sorted = (by, dir) => rows.slice().sort((x, y) => A.order(x, y, by, dir)).map(r => r.key);
+
+  test("CPU: busiest first, larger memory breaks a tie; ascending turns the CPU order only", () => {
+    expect(sorted("cpu", "desc")).toEqual(["b", "c", "a", "d"]);
+    expect(sorted("cpu", "asc")).toEqual(["d", "c", "a", "b"]);
+  });
+  test("memory: largest first, the busier breaks a tie", () => {
+    expect(sorted("mem", "desc")).toEqual(["c", "d", "a", "b"]);
+    expect(sorted("mem", "asc")).toEqual(["b", "a", "c", "d"]);
+  });
+  test("name: A to Z ignoring case, and back", () => {
+    expect(sorted("name", "asc")).toEqual(["a", "b", "d", "c"]);
+    expect(sorted("name", "desc")).toEqual(["c", "d", "b", "a"]);
+  });
+  test("rank is the CPU order", () => {
+    expect(rows.slice().sort(A.rank).map(r => r.key)).toEqual(sorted("cpu", "desc"));
+  });
+  test("a picked column turns around; another starts in its own direction", () => {
+    expect(A.pickSort({ by: "cpu", dir: "desc" }, "cpu")).toEqual({ by: "cpu", dir: "asc" });
+    expect(A.pickSort({ by: "cpu", dir: "asc" }, "mem")).toEqual({ by: "mem", dir: "desc" });
+    expect(A.pickSort({ by: "mem", dir: "desc" }, "name")).toEqual({ by: "name", dir: "asc" });
+    expect(A.pickSort({ by: "mem", dir: "desc" }, "bogus")).toEqual({ by: "cpu", dir: "desc" });
+  });
+  test("S steps CPU → Memory → Name → CPU", () => {
+    let s = { by: "cpu", dir: "asc" };
+    const seen = [];
+    for (let i = 0; i < 3; i++) { s = A.cycleSort(s); seen.push(s.by + " " + s.dir); }
+    expect(seen).toEqual(["mem desc", "name asc", "cpu desc"]);
+  });
+  test("the order is said in words", () => {
+    expect(A.sortWords({ by: "cpu", dir: "desc" })).toBe("Sorted by CPU, highest first");
+    expect(A.sortWords({ by: "mem", dir: "asc" })).toBe("Sorted by memory, lowest first");
+    expect(A.sortWords({ by: "name", dir: "asc" })).toBe("Sorted by name, A to Z");
+  });
+  test("step sorts by the picked column on the beat, and resort applies it at once", () => {
+    const f = frame([unit("app-a-1.scope", { label: "Zed", cpu: 900 }), unit("app-b-1.scope", { label: "Ark", cpu: 10 })]);
+    const s = A.step(A.empty(), f, { sort: { by: "name", dir: "asc" } });
+    expect(s.keys).toEqual(["app-b-1.scope", "app-a-1.scope"]);
+    const again = A.resort(s, { by: "cpu", dir: "desc" });
+    expect(again.keys).toEqual(["app-a-1.scope", "app-b-1.scope"]);
+    expect(again.rows).toBe(s.rows);
+    expect(again.seq).toBe(s.seq);
+  });
+});
+
+describe("an app's processes", () => {
+  test("children are read, cleaned and capped; old frames without them still parse", () => {
+    const kids = [{ pid: 5, start: 9, comm: "a", cpu: 3, mem: 10 }, { pid: 0, comm: "bad" }, null, "x", { pid: 7, start: 1, comm: "b", cpu: -2, mem: null, protected: 1 }];
+    for (let i = 0; i < 8; i++) kids.push({ pid: 100 + i, start: 1, comm: "w", cpu: 0, mem: 0 });
+    const f = frame([unit("app-a-1.scope", { children: kids }), unit("app-b-1.scope")]);
+    const a = f.units.find(u => u.key === "app-a-1.scope").children;
+    expect(a.length).toBe(A.CHILDREN);
+    expect(a[0]).toEqual({ pid: 5, start: 9, comm: "a", cpu: 3, mem: 10, protected: false });
+    expect(a[1]).toEqual({ pid: 7, start: 1, comm: "b", cpu: 0, mem: -1, protected: true });
+    expect(f.units.find(u => u.key === "app-b-1.scope").children).toEqual([]);
+    expect(A.parseChildren("nope")).toEqual([]);
+  });
+  test("a process is stopped by its number pinned to its start, never inside a locked app or one the session needs", () => {
+    const kid = { pid: 42, start: 777, protected: false };
+    expect(A.endChildCommand("/b", { protected: false }, kid)).toEqual(["/b/kuwai-procs", "--end", "42", "--start", "777"]);
+    expect(A.endChildCommand("/b", { protected: true }, kid)).toEqual([]);
+    expect(A.endChildCommand("/b", { protected: false }, { ...kid, protected: true })).toEqual([]);
+    expect(A.endChildCommand("/b", { protected: false }, { ...kid, pid: 1 })).toEqual([]);
+    expect(A.endChildCommand("/b", { protected: false }, { ...kid, start: 0 })).toEqual([]);
+    expect(A.endChildCommand("/b", null, kid)).toEqual([]);
+    expect(A.endChildCommand("/b", { protected: false }, undefined)).toEqual([]);
+  });
+  test("a process line reads name · number, its CPU share and memory", () => {
+    expect(A.childLine({ pid: 42, comm: "node", cpu: 160, mem: 2e6 }, 16)).toEqual({ title: "node · 42", cpu: "10%", mem: "2 MB" });
+    expect(A.childLine({ pid: 42, comm: "node", cpu: 0, mem: -1 }, 16).mem).toBe("–");
+  });
+});
+
+describe("the service's sort and process stop", () => {
+  const f = (units) => ({ t: 1, cpus: 16, units: units.map(u => ({ id: "x", label: "X", procs: 1, mem: 10, ...u })) });
+  const svc = () => {
+    const model = [];
+    const rowModel = {
+      get count() { return model.length; },
+      remove(i) { model.splice(i, 1); },
+      move(from, to) { model.splice(to, 0, model.splice(from, 1)[0]); },
+      insert(i, row) { model.splice(i, 0, row); },
+      set(i, row) { model[i] = row; },
+      clear() { model.length = 0; },
+    };
+    const s = functions("shell/services/Activity.qml", ["clear", "take", "show", "feed", "rowOf", "render", "setSort", "pickSort", "cycleSort", "childrenOf", "endChild", "ended"], {
+      A, F, rowModel, ready: false, refreshing: false, filter: "", total: 0, failed: false, hold: false, cpus: 1, armedKey: "", armedAction: "",
+      snap: A.empty(), notes: {}, childNotes: {}, openKey: "", shown: [], last: {}, sortBy: "cpu", sortDir: "desc", lastAt: 0, crashes: 0, JSON, Date, Object,
+      disarm: { restart() {}, stop() {} }, ender: { running: false, key: "", name: "", command: [] }, Paths: { bin: "/bin" },
+    });
+    s.model = model;
+    return s;
+  };
+  test("picking a column reorders the list at once", () => {
+    const s = svc();
+    s.show(f([{ unit: "app-a-1.scope", label: "Zed", cpu: 900 }, { unit: "app-b-1.scope", label: "Ark", cpu: 10 }]));
+    expect(s.model.map(r => r.key)).toEqual(["app-a-1.scope", "app-b-1.scope"]);
+    s.pickSort("name");
+    expect([s.sortBy, s.sortDir]).toEqual(["name", "asc"]);
+    expect(s.model.map(r => r.key)).toEqual(["app-b-1.scope", "app-a-1.scope"]);
+    s.cycleSort();
+    expect([s.sortBy, s.sortDir]).toEqual(["cpu", "desc"]);
+    expect(s.model.map(r => r.key)).toEqual(["app-a-1.scope", "app-b-1.scope"]);
+  });
+  test("a process is stopped as arguments, says so, and its note leaves with it", () => {
+    const s = svc();
+    const kid = { pid: 4242, start: 99, comm: "node; rm -rf ~", cpu: 5, mem: 1 };
+    s.show(f([{ unit: "app-a-1.scope", children: [kid] }, { unit: "app-p-1.scope", protected: true, children: [{ ...kid, pid: 5000 }] }]));
+    expect(s.childrenOf("app-a-1.scope").map(c => c.pid)).toEqual([4242]);
+    s.endChild("app-p-1.scope", 5000, "x");
+    expect(s.ender.running).toBe(false);
+    s.endChild("app-a-1.scope", 4242, "node");
+    expect(s.ender.command).toEqual(["/bin/kuwai-procs", "--end", "4242", "--start", "99"]);
+    expect(s.childNotes[4242]).toBe("Stopping…");
+    s.ended(s.ender.key, s.ender.name, { ok: true, gone: true });
+    expect(s.childNotes[4242]).toBe("Stopped");
+    s.show(f([{ unit: "app-a-1.scope", children: [] }]));
+    expect(s.childNotes).toEqual({});
+  });
+  test("a refused stop says why", () => {
+    const s = svc();
+    s.show(f([{ unit: "app-a-1.scope", children: [{ pid: 7, start: 1, comm: "x" }] }]));
+    s.endChild("app-a-1.scope", 7, "x");
+    s.ended("pid:7", "x", { ok: false, why: "your session needs it" });
+    expect(s.childNotes[7]).toBe("Couldn't stop x: your session needs it");
+  });
+});
+
+test("closing the tab folds an opened app away", () => {
+  const scope = { watchers: 1, armedKey: "", armedAction: "", openKey: "app-a-1.scope", failed: false, ready: true, disarm: { stop() {} }, Math };
+  const s = functions("shell/services/Activity.qml", ["unwatch"], scope);
+  s.unwatch();
+  expect(s.openKey).toBe("");
 });

@@ -10,6 +10,12 @@ export const KINDS = ["unit", "tree", "session"];
 /** @type {number} swapped bytes worth a word under a row */
 export const SWAP_NOTE = 100e6;
 
+/** @type {string[]} what the list can be sorted by, in the order S steps through them */
+export const SORTS = ["cpu", "mem", "name"];
+
+/** @type {number} processes an app lists when it is opened */
+export const CHILDREN = 6;
+
 const REVERSE_DNS = /^(?:org|com|io|net|dev|app|me|de|uk|fr|nl|se|ch|eu|info)\.[a-z0-9_-]+(?:\.[A-Za-z0-9_-]+)+$/i;
 const GENERIC_TAIL = /^(?:desktop|app|client|studio|devel)$/i;
 
@@ -23,6 +29,30 @@ export function humanName(raw) {
     const spaced = pick.replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").trim();
     if (!spaced) return s;
     return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
+/**
+ * An app's own processes as the stream lists them, cleaned: busiest first, at most CHILDREN, none without a number.
+ * @param {unknown} raw
+ * @returns {{pid: number, start: number, comm: string, cpu: number, mem: number, protected: boolean}[]}
+ */
+export function parseChildren(raw) {
+    if (!Array.isArray(raw)) return [];
+    const out = [];
+    for (const c of raw) {
+        if (!c || typeof c !== "object") continue;
+        const pid = Math.trunc(Number(c.pid) || 0);
+        if (pid <= 0) continue;
+        out.push({
+            pid,
+            start: Math.max(0, Math.trunc(Number(c.start) || 0)),
+            comm: String(c.comm || pid),
+            cpu: Math.max(0, Number(c.cpu) || 0),
+            mem: c.mem === null || c.mem === undefined ? -1 : Math.max(0, Number(c.mem) || 0),
+            protected: !!c.protected
+        });
+    }
+    return out.slice(0, CHILDREN);
 }
 
 /**
@@ -56,7 +86,8 @@ export function parseFrame(line) {
             mem: u.mem === null || u.mem === undefined ? -1 : Math.max(0, Number(u.mem) || 0),
             swap: Math.max(0, Number(u.swap) || 0),
             agents: Math.max(0, Math.trunc(Number(u.agents) || 0)),
-            protected: !!u.protected || kind === "session"
+            protected: !!u.protected || kind === "session",
+            children: parseChildren(u.children)
         });
     }
     return { cpus: Math.max(1, Number(v.cpus) || 1), units };
@@ -68,12 +99,85 @@ export function parseFrame(line) {
  * @param {{cpu: number, mem: number, label: string, key: string}} b
  */
 export function rank(a, b) {
+    return order(a, b, "cpu", "desc");
+}
+
+/**
+ * Two rows in the order the list is sorted: the picked column in the picked direction, then the other column
+ * (larger first), then by name and key, so equal rows keep one order.
+ * @param {{cpu: number, mem: number, label: string, key: string}} a
+ * @param {{cpu: number, mem: number, label: string, key: string}} b
+ * @param {string} by "cpu", "mem" or "name"
+ * @param {string} dir "desc" or "asc"
+ */
+export function order(a, b, by, dir) {
+    const flip = dir === "asc" ? -1 : 1;
     const ca = Math.round(a.cpu), cb = Math.round(b.cpu);
-    if (ca !== cb) return cb - ca;
-    if (a.mem !== b.mem) return b.mem - a.mem;
     const la = a.label.toLowerCase(), lb = b.label.toLowerCase();
-    if (la !== lb) return la < lb ? -1 : 1;
+    const byName = la !== lb ? (la < lb ? -1 : 1) : 0;
+    if (by === "name") {
+        if (byName) return -flip * byName;
+    } else if (by === "mem") {
+        if (a.mem !== b.mem) return flip * (b.mem - a.mem);
+        if (ca !== cb) return cb - ca;
+    } else {
+        if (ca !== cb) return flip * (cb - ca);
+        if (a.mem !== b.mem) return b.mem - a.mem;
+    }
+    if (byName) return byName;
     return a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
+}
+
+/**
+ * The direction a column starts in: numbers largest first, names from A.
+ * @param {string} by
+ * @returns {"asc" | "desc"}
+ */
+export function naturalDir(by) {
+    return by === "name" ? "asc" : "desc";
+}
+
+/**
+ * A column header picked: the same column turns around, another starts in its own direction.
+ * @param {{by: string, dir: string}} sort
+ * @param {string} picked
+ * @returns {{by: string, dir: "asc" | "desc"}}
+ */
+export function pickSort(sort, picked) {
+    const by = SORTS.indexOf(picked) >= 0 ? picked : "cpu";
+    if (sort.by === by) return { by, dir: sort.dir === "asc" ? "desc" : "asc" };
+    return { by, dir: naturalDir(by) };
+}
+
+/**
+ * S: the next column, in its own direction.
+ * @param {{by: string, dir: string}} sort
+ * @returns {{by: string, dir: "asc" | "desc"}}
+ */
+export function cycleSort(sort) {
+    const at = SORTS.indexOf(sort.by);
+    const by = SORTS[(at + 1) % SORTS.length];
+    return { by, dir: naturalDir(by) };
+}
+
+/**
+ * How the list is sorted, for a screen reader and the header's tip.
+ * @param {{by: string, dir: string}} sort
+ */
+export function sortWords(sort) {
+    const asc = sort.dir === "asc";
+    if (sort.by === "name") return "Sorted by name, " + (asc ? "A to Z" : "Z to A");
+    return "Sorted by " + (sort.by === "mem" ? "memory" : "CPU") + ", " + (asc ? "lowest first" : "highest first");
+}
+
+/**
+ * The list in a new order at once (a column was picked), every other field kept.
+ * @param {{keys: string[], rows: Record<string, any>, seq: number, cpus: number}} snap
+ * @param {{by: string, dir: string}} sort
+ */
+export function resort(snap, sort) {
+    const keys = snap.keys.slice().sort((a, b) => order(snap.rows[a], snap.rows[b], sort.by, sort.dir));
+    return { keys, rows: snap.rows, seq: snap.seq, cpus: snap.cpus };
 }
 
 /** @returns {{keys: string[], rows: Record<string, any>, seq: number, cpus: number}} */
@@ -85,18 +189,19 @@ export function empty() {
  * The next list from a frame. Rows are re-sorted on the slow beat (every BEAT frames, the
  * beat memory is read on) and when the list was empty; in between they keep their places,
  * newcomers at the end, so a row does not run from under the pointer. `freeze` (a row is
- * hovered or armed) holds the places on the beat too.
+ * hovered or armed) holds the places on the beat too. `sort` picks the order (busiest first without one).
  * @param {{keys: string[], rows: Record<string, any>, seq: number}} prev
  * @param {{cpus: number, units: any[]}} frame
- * @param {{freeze?: boolean}} [opts]
+ * @param {{freeze?: boolean, sort?: {by: string, dir: string}}} [opts]
  */
 export function step(prev, frame, opts) {
     const freeze = !!(opts && opts.freeze);
+    const sort = (opts && opts.sort) || { by: "cpu", dir: "desc" };
     /** @type {Record<string, any>} */
     const rows = {};
     for (const u of frame.units) rows[u.key] = u;
     const incoming = Object.keys(rows);
-    const byRank = (/** @type {string} */ a, /** @type {string} */ b) => rank(rows[a], rows[b]);
+    const byRank = (/** @type {string} */ a, /** @type {string} */ b) => order(rows[a], rows[b], sort.by, sort.dir);
     const resort = prev.keys.length === 0 || (prev.seq % BEAT === 0 && !freeze);
     let keys;
     if (resort) keys = incoming.sort(byRank);
@@ -192,6 +297,28 @@ export function endCommand(bin, r, force) {
     if (r.kind === "unit" && r.unit) return [bin + "/kuwai-procs", "--end-unit", r.unit].concat(more);
     if (r.kind === "tree" && r.pid > 0) return [bin + "/kuwai-procs", "--end", String(r.pid), "--start", String(r.start)].concat(more);
     return [];
+}
+
+/**
+ * The command that stops one of an app's processes, or [] when it is not offered: never inside an app the
+ * session needs, never a process the session needs, and always pinned by its start time.
+ * @param {string} bin
+ * @param {{protected: boolean} | null | undefined} row
+ * @param {{pid: number, start: number, protected: boolean} | null | undefined} child
+ * @returns {string[]}
+ */
+export function endChildCommand(bin, row, child) {
+    if (!row || row.protected || !child || child.protected || !(child.pid > 1) || !(child.start > 0)) return [];
+    return [bin + "/kuwai-procs", "--end", String(Math.trunc(child.pid)), "--start", String(Math.trunc(child.start))];
+}
+
+/**
+ * One process of an app as its line reads: its name and number, its CPU (a share of the machine) and memory.
+ * @param {{pid: number, comm: string, cpu: number, mem: number}} c
+ * @param {number} cpus
+ */
+export function childLine(c, cpus) {
+    return { title: c.comm + " · " + c.pid, cpu: cpuText(c.cpu, cpus), mem: c.mem >= 0 ? memText(c.mem) : "–" };
 }
 
 /** @returns {{key: string, action: string}} */

@@ -21,6 +21,7 @@ Singleton {
         if (watchers > 0) return;
         armedKey = "";
         armedAction = "";
+        openKey = "";
         disarm.stop();
         if (failed || !ready) clear();
     }
@@ -39,6 +40,11 @@ Singleton {
     property string armedAction: ""
     property var snap: A.empty()
     property var notes: ({})
+    property var childNotes: ({})
+    property string openKey: ""
+    property string sortBy: "cpu"
+    property string sortDir: "desc"
+    readonly property string sortText: A.sortWords({ by: sortBy, dir: sortDir })
     property var shown: []
     property var last: ({})
     readonly property ListModel rows: rowModel
@@ -59,6 +65,8 @@ Singleton {
         armedAction = "";
         snap = A.empty();
         notes = ({});
+        childNotes = ({});
+        openKey = "";
         shown = [];
         last = ({});
         total = 0;
@@ -83,6 +91,22 @@ Singleton {
 
     function fail() { failed = true; }
 
+    function setSort(next) {
+        if (next.by === sortBy && next.dir === sortDir) return;
+        sortBy = next.by;
+        sortDir = next.dir;
+        if (!ready) return;
+        snap = A.resort(snap, { by: sortBy, dir: sortDir });
+        render();
+    }
+    function pickSort(by) { setSort(A.pickSort({ by: sortBy, dir: sortDir }, by)); }
+    function cycleSort() { setSort(A.cycleSort({ by: sortBy, dir: sortDir })); }
+
+    function childrenOf(key) {
+        const r = snap.rows[key];
+        return r && Array.isArray(r.children) ? r.children : [];
+    }
+
     function take(line) {
         const f = A.parseFrame(line);
         if (f) feed(f);
@@ -91,7 +115,7 @@ Singleton {
     function show(raw) { take(JSON.stringify(raw)); }
 
     function feed(frame) {
-        snap = A.step(snap, frame, { freeze: hold || armedKey !== "" });
+        snap = A.step(snap, frame, { freeze: hold || armedKey !== "", sort: { by: sortBy, dir: sortDir } });
         cpus = snap.cpus;
         ready = true;
         refreshing = false;
@@ -103,6 +127,11 @@ Singleton {
         const kept = {};
         for (const k of snap.keys) if (notes[k]) kept[k] = notes[k];
         if (Object.keys(kept).length !== Object.keys(notes).length) notes = kept;
+        const pids = {};
+        for (const k of snap.keys) for (const c of childrenOf(k)) pids[c.pid] = true;
+        const left = {};
+        for (const p in childNotes) if (pids[p]) left[p] = childNotes[p];
+        if (Object.keys(left).length !== Object.keys(childNotes).length) childNotes = left;
         render();
     }
 
@@ -174,8 +203,29 @@ Singleton {
         render();
     }
 
+    function endChild(key, pid, name) {
+        const r = snap.rows[key];
+        const child = childrenOf(key).find(c => c.pid === pid);
+        const command = A.endChildCommand(Paths.bin, r, child);
+        if (!command.length || ender.running) return;
+        const next = Object.assign({}, childNotes);
+        next[pid] = "Stopping…";
+        childNotes = next;
+        ender.key = "pid:" + pid;
+        ender.name = name || (child ? child.comm : "");
+        ender.command = command;
+        ender.running = true;
+    }
+
     function ended(key, name, result) {
         const text = A.outcome(result, name);
+        if (key.indexOf("pid:") === 0) {
+            const pid = key.slice(4);
+            const left = Object.assign({}, childNotes);
+            left[pid] = text || "Stopped";
+            childNotes = left;
+            return;
+        }
         const next = Object.assign({}, notes);
         if (text) next[key] = text;
         else if (!snap.rows[key]) delete next[key];

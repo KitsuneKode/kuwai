@@ -8,6 +8,7 @@ import qs.services
 import "../../services/activity.mjs" as A
 import "../../services/keynav.mjs" as Nav
 import "../../services/rowFilter.mjs" as F
+import "../../services/systemstats.mjs" as Stats
 
 FocusScope {
     id: av
@@ -15,6 +16,10 @@ FocusScope {
     readonly property real rowH: Theme.sp(Theme.rowMin)
     readonly property real cpuW: Theme.sp(48)
     readonly property real memW: Theme.sp(72)
+    readonly property real caretW: Theme.sp(14)
+    readonly property real childH: Theme.sp(30)
+    readonly property string openKey: Activity.openKey
+    readonly property bool openShown: openKey !== "" && Activity.shown.indexOf(openKey) >= 0
     readonly property real headY: Theme.sp(24) + Theme.s2
     readonly property int placeholders: Math.max(2, Math.min(5, Math.floor((maxHeight - headY) / rowH)))
     readonly property real placeholderH: placeholders * rowH
@@ -43,7 +48,7 @@ FocusScope {
     Component.onCompleted: Activity.watch()
     Component.onDestruction: { Activity.setFilter(""); Activity.unwatch(); }
 
-    Binding { target: Activity; property: "hold"; value: av.hoverRow !== null || av.keyboard }
+    Binding { target: Activity; property: "hold"; value: av.hoverRow !== null || av.keyboard || av.openShown }
 
     NumberAnimation on sheen {
         running: av.view === "loading" && av.visible && !Theme.reduceMotion
@@ -53,6 +58,14 @@ FocusScope {
     }
 
     function nameOf(item) { return item ? item.name : ""; }
+
+    function toggleOpen(key, want) {
+        const next = want === undefined ? (openKey === key ? "" : key) : (want ? key : "");
+        Activity.openKey = next;
+        const at = Activity.shown.indexOf(next);
+        if (at >= 0) Qt.callLater(() => list.positionViewAtIndex(at, ListView.Contain));
+    }
+    function openMonitor() { Apps.run(["sh", "-c", Stats.MONITOR_SH]); }
 
     function openFilter(typed) {
         filterOpen = true;
@@ -109,9 +122,14 @@ FocusScope {
     Keys.onPressed: e => {
         Island.noteKey();
         const plain = !(e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier));
+        const enter = e.key === Qt.Key_Return || e.key === Qt.Key_Enter;
         if (plain && Nav.navigates(e.key) && Activity.count > 0) moveTo(Nav.move(e.key, selIndex, Activity.count, { page: Math.max(1, Math.floor(list.height / av.rowH) - 1) }));
+        else if (plain && av.view === "list" && selIndex >= 0 && (e.key === Qt.Key_Right || (enter && openKey !== selKey))) { keyboard = true; toggleOpen(selKey, true); }
+        else if (plain && openKey !== "" && (e.key === Qt.Key_Left || enter)) toggleOpen(openKey, false);
         else if ((e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) && av.view === "list" && selIndex >= 0) { if (!e.isAutoRepeat) act((e.modifiers & Qt.ShiftModifier) ? "force" : "stop"); }
         else if (e.key === Qt.Key_Escape && Activity.armedKey !== "") { letGo(); Activity.letGo(Activity.armedKey); }
+        else if (e.key === Qt.Key_Escape && av.openShown) toggleOpen(openKey, false);
+        else if (plain && e.key === Qt.Key_S && !(e.modifiers & Qt.ShiftModifier) && av.view === "list" && !av.filterShown) Activity.cycleSort();
         else if (e.key === Qt.Key_Escape && av.filterShown) { filterField.clear(); filterOpen = false; }
         else {
             const start = av.view === "list" ? F.starts({ text: e.text, ctrl: !!(e.modifiers & Qt.ControlModifier), alt: !!(e.modifiers & Qt.AltModifier), meta: !!(e.modifiers & Qt.MetaModifier), f: e.key === Qt.Key_F }) : "";
@@ -134,13 +152,28 @@ FocusScope {
             phase: av.sheen
         }
         Label {
+            id: countLabel
             visible: av.view === "list" && !av.filterShown
             x: Theme.rowInset
+            width: Math.min(implicitWidth, Math.max(0, (cols.visible ? cols.x : parent.width) - x - monitorBtn.width - Theme.s2))
+            elide: Text.ElideRight
             anchors.verticalCenter: parent.verticalCenter
-            text: Activity.countText
+            text: Activity.countText + (Activity.sortBy === "name" ? " · " + (Activity.sortDir === "asc" ? "A–Z" : "Z–A") : "")
             size: Theme.tFootnote; weight: Theme.wSemibold; color: Theme.textTertiary
             opacity: Activity.refreshing ? 0.6 : 1
             Behavior on opacity { NumberAnimation { duration: Theme.colorMs } }
+        }
+        Ui.Button {
+            id: monitorBtn
+            visible: countLabel.visible
+            anchors { left: countLabel.right; leftMargin: Theme.s1; verticalCenter: parent.verticalCenter }
+            height: parent.height; width: height
+            kind: "quiet"
+            icon: "arrow-square-out"
+            size: Theme.tFootnote
+            tone: Theme.textTertiary
+            label: "Open full monitor"
+            onClicked: av.openMonitor()
         }
         Ui.SearchField {
             id: filterField
@@ -168,13 +201,25 @@ FocusScope {
             visible: av.view === "list" && (!av.filterShown || parent.width - implicitWidth > Theme.sp(220))
             anchors { right: parent.right; rightMargin: Theme.rowInset; verticalCenter: parent.verticalCenter }
             spacing: Theme.s2
-            Label {
-                width: av.cpuW; horizontalAlignment: Text.AlignRight; text: "CPU"
-                size: Theme.tFootnote; weight: Theme.wSemibold; color: Theme.textTertiary
+            Ui.SortHeader {
+                width: av.cpuW; height: parent.parent.height
+                text: "CPU"
+                active: Activity.sortBy === "cpu"
+                ascending: Activity.sortDir === "asc"
+                said: Activity.sortText
+                onPicked: Activity.pickSort("cpu")
                 HoverHandler { id: cpuHover }
                 Tip { text: "100% is the whole machine busy · " + Activity.cpus + " threads"; shown: cpuHover.hovered; below: true }
             }
-            Label { width: av.memW; horizontalAlignment: Text.AlignRight; text: "Memory"; size: Theme.tFootnote; weight: Theme.wSemibold; color: Theme.textTertiary }
+            Ui.SortHeader {
+                width: av.memW; height: parent.parent.height
+                text: "Memory"
+                active: Activity.sortBy === "mem"
+                ascending: Activity.sortDir === "asc"
+                said: Activity.sortText
+                onPicked: Activity.pickSort("mem")
+            }
+            Item { width: av.caretW; height: 1 }
         }
     }
 
@@ -286,14 +331,27 @@ FocusScope {
             readonly property Item forcePill: forceBtn
             readonly property bool stuck: A.noteWarns(note)
             readonly property bool offered: !locked && !Activity.busy && (lit || armed || stuck || stopBtn.activeFocus || forceBtn.activeFocus)
+            readonly property bool open: av.openKey === key
+            readonly property var kidList: open ? Activity.childrenOf(key) : []
             width: list.width
-            height: av.rowH
+            height: av.rowH + kids.height
             Accessible.role: Accessible.ListItem
             Accessible.selected: av.keyboard && av.selKey === key
             Accessible.name: name + ", " + heat + ", " + cpuText + " CPU" + (memText !== "" ? ", " + memText : "") + (swapText !== "" ? ", " + swapText : "") + ", " + detail + (locked ? ", your session needs it" : "")
+            Accessible.description: open ? "Processes shown" : "Press to show its processes"
+            Accessible.onPressAction: av.toggleOpen(row.key)
+
+            MouseArea {
+                width: parent.width
+                height: av.rowH
+                cursorShape: Qt.PointingHandCursor
+                Accessible.ignored: true
+                onClicked: av.toggleOpen(row.key)
+            }
 
             ListRow {
-                anchors.fill: parent
+                width: parent.width
+                height: av.rowH
                 minHeight: av.rowH
                 lead: Item {
                     id: iconBox
@@ -346,6 +404,13 @@ FocusScope {
                             HoverHandler { id: memHover }
                             Tip { text: row.swapText; shown: memHover.hovered && row.swapText !== ""; below: true }
                         }
+                        Icon {
+                            width: av.caretW
+                            anchors.verticalCenter: parent.verticalCenter
+                            name: row.open ? "caret-down" : "caret-right"
+                            size: Theme.sp(Theme.tCaption)
+                            color: Theme.textTertiary
+                        }
                     }
                     Row {
                         id: acts
@@ -370,6 +435,75 @@ FocusScope {
                             onConfirmed: { Activity.confirmRow(row.key, "force", row.name); if (av.heldPill === forceBtn) av.heldPill = null; }
                             HoverHandler { id: forceHover }
                             Tip { text: "Ends it at once; unsaved work is lost"; shown: forceHover.hovered && !forceBtn.holding; below: true }
+                        }
+                    }
+                }
+            }
+
+            Column {
+                id: kids
+                y: av.rowH
+                width: parent.width
+                visible: row.open
+                height: visible ? implicitHeight : 0
+                Repeater {
+                    model: ScriptModel { values: row.kidList; objectProp: "pid" }
+                    Item {
+                        id: kid
+                        required property var modelData
+                        readonly property var info: row.kidList.find(c => c.pid === modelData.pid) || modelData
+                        readonly property var line: A.childLine(info, Activity.cpus)
+                        readonly property string note: Activity.childNotes[info.pid] || ""
+                        readonly property bool stoppable: !row.locked && !info.protected && note === "" && !Activity.busy
+                        readonly property bool offered: stoppable && (kidHover.hovered || kidStop.activeFocus || (av.keyboard && av.selKey === row.key))
+                        width: kids.width
+                        height: av.childH
+                        Accessible.role: Accessible.ListItem
+                        Accessible.name: line.title + ", " + line.cpu + " CPU, " + line.mem + (note !== "" ? ", " + note : info.protected ? ", your session needs it" : "")
+                        HoverHandler { id: kidHover }
+                        Label {
+                            x: Theme.rowInset + Theme.rowMark + Theme.rowGap
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Math.max(0, kidNums.x - x - Theme.s2)
+                            elide: Text.ElideRight
+                            text: kid.line.title
+                            size: Theme.tFootnote; color: Theme.textSecondary; tabular: true
+                        }
+                        Row {
+                            id: kidNums
+                            anchors { right: parent.right; rightMargin: Theme.rowInset; verticalCenter: parent.verticalCenter }
+                            spacing: Theme.s2
+                            opacity: kid.offered ? 0 : 1
+                            Label {
+                                visible: kid.note !== ""
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: kid.note
+                                size: Theme.tCaption; weight: Theme.wMedium
+                                color: A.noteWarns(kid.note) ? Theme.orange : Theme.textTertiary
+                            }
+                            Label {
+                                visible: kid.note === ""
+                                width: av.cpuW; horizontalAlignment: Text.AlignRight
+                                text: kid.line.cpu
+                                size: Theme.tFootnote; tabular: true; color: Theme.textSecondary
+                            }
+                            Label {
+                                visible: kid.note === ""
+                                width: av.memW; horizontalAlignment: Text.AlignRight
+                                text: kid.line.mem
+                                size: Theme.tFootnote; tabular: true; color: Theme.textTertiary
+                            }
+                            Item { width: av.caretW; height: 1 }
+                        }
+                        Ui.Button {
+                            id: kidStop
+                            visible: kid.offered
+                            anchors { right: parent.right; rightMargin: Theme.rowInset; verticalCenter: parent.verticalCenter }
+                            height: Theme.sp(24); size: Theme.tCaption
+                            kind: "secondary"
+                            text: "Stop"
+                            label: "Stop " + kid.line.title
+                            onClicked: Activity.endChild(row.key, kid.info.pid, kid.info.comm)
                         }
                     }
                 }

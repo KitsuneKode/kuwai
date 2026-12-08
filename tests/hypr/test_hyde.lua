@@ -49,7 +49,7 @@ local apps
 execs, binds, starts, apps, F = bridge(true, false, true)
 assert(F.defaults.hyde_rofi_binds == false and F.describe.hyde_rofi_binds, 'HyDE: the rofi pickers are an opt-in feature, off')
 assert(#binds == 0, 'HyDE without the opt-in: none of its rofi pickers are bound')
-assert(apps.monitor == 'hyde-shell system.monitor', "HyDE: its system monitor stays the monitor app")
+assert(apps.monitor == nil, "HyDE: its system monitor script never replaces kuwai's monitor app")
 local wall = false
 for _, c in ipairs(execs) do if c:find('/fixture/.local/lib/hyde/wallpaper.sh', 1, true) then wall = true end end
 assert(wall, "HyDE: its wallpaper starts from HyDE's own folder")
