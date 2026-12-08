@@ -4,7 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
-import "../modules/voxtype/voxRing.mjs" as VoxRing
+import "dictationPalette.mjs" as DictationPalette
 
 Singleton {
     id: root
@@ -167,7 +167,7 @@ Singleton {
     readonly property color brown: "#ac8e68"
     readonly property color mint: "#66d4cf"
     readonly property color redText: "#ff6961"
-    readonly property var dictation: Object.assign(VoxRing.dictationPalette(accent, { done: green, warn: yellow, bad: red }), { bar: 3, barGap: 2 })
+    readonly property var dictation: Object.assign(DictationPalette.dictationPalette(accent, { done: green, warn: yellow, bad: red }), { bar: 3, barGap: 2 })
     readonly property color inkOnLight: glassBlack
 
     property color accent: blue

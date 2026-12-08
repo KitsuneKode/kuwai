@@ -118,7 +118,7 @@ describe('one palette for the island, the ring and the pill', () => {
   const named = k => theme.match(new RegExp('readonly property color ' + k + ': "(#[0-9a-f]{6})"'))[1];
   const tokens = { ...dictationPalette(named('blue'), { done: named('green'), warn: named('yellow'), bad: named('red') }), bar: 3, barGap: 2 };
   test('Theme derives the colours from its accent and names the bars once', () => {
-    expect(theme).toContain('readonly property var dictation: Object.assign(VoxRing.dictationPalette(accent, { done: green, warn: yellow, bad: red }), { bar: 3, barGap: 2 })');
+    expect(theme).toContain('readonly property var dictation: Object.assign(DictationPalette.dictationPalette(accent, { done: green, warn: yellow, bad: red }), { bar: 3, barGap: 2 })');
     expect(theme).not.toMatch(/#ff7a98|#a9a4ff/i);
     expect(Object.keys(tokens).sort()).toEqual(['bad', 'bar', 'barGap', 'done', 'listening', 'private', 'warn', 'writing']);
     expect(tokens.done).toBe(named('green'));
