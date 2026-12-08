@@ -68,8 +68,13 @@ function C.resize(w, big)
 	end
 	local x, y, wd, ht = C.target(w, big, A.usable(mon))
 	local sel = "address:" .. w.address
-	hl.dispatch(hl.dsp.window.resize({ window = sel, x = wd, y = ht }))
-	hl.dispatch(hl.dsp.window.move({ window = sel, x = x, y = y }))
+	if big then
+		hl.dispatch(hl.dsp.window.move({ window = sel, x = x, y = y }))
+		hl.dispatch(hl.dsp.window.resize({ window = sel, x = wd, y = ht }))
+	else
+		hl.dispatch(hl.dsp.window.resize({ window = sel, x = wd, y = ht }))
+		hl.dispatch(hl.dsp.window.move({ window = sel, x = x, y = y }))
+	end
 	C.big[w.address] = big or nil
 end
 
