@@ -1381,7 +1381,7 @@ FocusScope {
                 SettingsRow {
                     key: "screensaverWhen"
                     label: "Show the screensaver"
-                    detail: Settings.screensaverWhen === "caffeine" ? "While Caffeine is on, and over the lock" : Settings.screensaverWhen === "always" ? "Before the dim, and over the lock" : "Never"
+                    detail: Settings.screensaverWhen === "caffeine" ? "While Caffeine is on, and over the lock" : Settings.screensaverWhen === "always" ? "Before the dim, with Caffeine, and over the lock" : "Never"
                     Segmented {
                         options: [{ id: "always", label: "Always" }, { id: "caffeine", label: "With Caffeine" }, { id: "off", label: "Off" }]
                         current: Settings.screensaverWhen

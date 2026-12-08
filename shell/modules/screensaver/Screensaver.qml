@@ -229,7 +229,7 @@ Scope {
                 + 'if command -v ffprobe >/dev/null; then ffprobe -v error -select_streams v:0 -show_entries stream=codec_name -of csv=p=0 "$KUWAI_SAVER_FILE" 2>/dev/null | grep -q . || exit 65; fi; '
                 + '. "$2"; igpu_find; gpu=$(igpu_compositor); igpu_env "$gpu"; '
                 + 'if [ "$3" = cpu ]; then dec=hwdec=no; else dec=$(igpu_hwdec "$gpu"); fi; '
-                + 'home="${XDG_RUNTIME_DIR:?}/kuwai/saver-mpv"; (umask 077; mkdir -p "$home") || exit 1; rm -f "$home/mpv.conf"; '
+                + 'home="${XDG_RUNTIME_DIR:?}/kuwai/saver-mpv"; (umask 077; mkdir -p "$home") || exit 1; rm -f "$home/mpv.conf" "$home/ipc"; '
                 + 'MPV_HOME="$home" exec setpriv --pdeathsig KILL mpvpaper -l top -o "$1 $dec" "*" "$KUWAI_SAVER_FILE" </dev/null >/dev/null 2>&1',
                 "kuwai-saver", root.mpvOptions, Paths.root + "/lib/igpu.sh", root.filmOnCpu ? "cpu" : "gpu"]
             : ["sh", "-c", 'test -r "$KUWAI_SAVER_FILE" || exit 66; exec setpriv --pdeathsig KILL qs -p "$1"', "kuwai-saver", Quickshell.shellDir + "/../shell-saver"]

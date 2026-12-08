@@ -57,7 +57,7 @@ export function ladder(o) {
     const onLock = { lockSaver, lockedOff, lockAnyway, anywayFade, look };
 
     if (held) {
-        const mine = !saverOff && when === "caffeine" && caffeine;
+        const mine = !saverOff && (when === "caffeine" || when === "always") && caffeine && !o.awake;
         const cap = lockAnyway > 0 ? (anywayFade || lockAnyway) - fadeLead : Infinity;
         return Object.assign({ saver: mine ? Math.max(1, Math.min(own, cap)) : 0, dim: 0, fade: 0, lock: 0, off: 0, sleep: 0 }, onLock);
     }

@@ -76,7 +76,9 @@ Singleton {
     Connections {
         target: Hyprland
         function onRawEvent(event) {
-            if (event.name === "fullscreen" || event.name === "workspace" || event.name === "workspacev2")
+            if (event.name === "fullscreen" || event.name === "workspace" || event.name === "workspacev2"
+                || event.name === "closewindow" || event.name === "movewindow" || event.name === "movewindowv2"
+                || event.name === "destroyworkspace")
                 Hyprland.refreshWorkspaces();
         }
     }
@@ -107,7 +109,7 @@ Singleton {
     readonly property int saverAfter: enabled ? steps.saver : 0
     readonly property bool saverAllowed: saverAfter > 0
     readonly property string saverLook: steps.look
-    readonly property string saverAfterText: Ladder.afterText(saverAfter)
+    readonly property string saverAfterText: Ladder.afterText(saverAfter > 0 ? saverAfter : Math.max(1, Settings.screensaverMins) * 60)
     readonly property bool saverCaffeineOnly: Settings.screensaverWhen === "caffeine"
     readonly property var saverLong: Ladder.longIdle(Settings.screensaverLongMins, steps.saver,
         saverCaffeineOnly ? 0 : steps.lock || steps.lockAnyway, saverCaffeineOnly ? 0 : steps.off)

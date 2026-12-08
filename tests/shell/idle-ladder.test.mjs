@@ -107,7 +107,7 @@ test('the saver over the lock comes only before the screens go off, and never wh
   expect(ladder({ ...defaults(true), off: 1200 }).lockSaver).toBe(300);
 });
 
-test('"Always" brings a saver before the dim and the fade; "With Caffeine" only under Caffeine', () => {
+test('"Always" brings a saver before the dim and under Caffeine; "With Caffeine" only under Caffeine', () => {
   for (const lock of [0, 60, 180, 300]) for (const dim of [0, 30, 120]) for (const mins of [1, 3, 10]) {
     const l = ladder({ ...defaults(false), saverWhen: 'always', lock, dim, saverMins: mins });
     if (l.fade) expect(l.saver).toBeLessThan(l.fade);
@@ -116,7 +116,10 @@ test('"Always" brings a saver before the dim and the fade; "With Caffeine" only 
   }
   expect(ladder({ ...defaults(false), saverWhen: 'caffeine' }).saver).toBe(0);
   expect(ladder({ ...defaults(false), saverWhen: 'caffeine', caffeine: true }).saver).toBe(120);
-  expect(ladder({ ...defaults(false), saverWhen: 'always', caffeine: true }).saver).toBe(0);
+  expect(ladder({ ...defaults(false), saverWhen: 'always', caffeine: true }).saver).toBe(120);
+  expect(ladder({ ...defaults(false), saverWhen: 'always', caffeine: true, saverMins: 10 }).saver).toBe(600);
+  expect(ladder({ ...defaults(false), saverWhen: 'always', caffeine: true, awake: true }).saver).toBe(0);
+  expect(ladder({ ...defaults(false), saverWhen: 'caffeine', caffeine: true, awake: true }).saver).toBe(0);
   expect(ladder({ ...defaults(false), saverWhen: 'caffeine', awake: true }).saver).toBe(0);
   expect(ladder({ ...defaults(false), saverWhen: 'caffeine', caffeine: true, saverMins: 10 }).saver).toBe(600);
 });
@@ -201,6 +204,9 @@ test('Idle runs the ladder; the saver, the lock and Caffeine read it', () => {
   expect(saver).toMatch(/IdleStep \{\n\s*id: idle\n\s*wanted: root\.allowed[^\n]*\n\s*after: Idle\.saverAfter/);
   expect(saver).toMatch(/Idle\.saverLook === "still"/);
   expect(saver).not.toMatch(/Dim\.down\(\)/);
+  expect(saver).toContain('rm -f "$home/mpv.conf" "$home/ipc"');
+  expect(idle).toContain('event.name === "closewindow"');
+  expect(idle).toContain('saverAfter > 0 ? saverAfter : Math.max(1, Settings.screensaverMins) * 60');
   const caffeine = read('shell/services/Caffeine.qml');
   expect(caffeine).not.toMatch(/IdleInhibitor/);
   expect(caffeine).toMatch(/Ladder\.caffeineRead/);

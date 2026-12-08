@@ -62,7 +62,7 @@ from the end of the hold or the last input, whichever is later.
 | An agent, a T3 thread or an update working, on power | — | — | — | held ³ | held ⁴ |
 | Omarchy's stay-awake file | held | held | until *lock anyway* | held | held |
 
-1. Unless the saver is set to show *with Caffeine*: then it is Caffeine's
+1. Unless the saver is set to *Always* or *With Caffeine*: then it is Caffeine's
    own screen (a desk clock), and the rest stays held.
 2. `idleNoSleepWhilePlaying`; 10 s after it stops, sleep may come.
 3. `idleScreensWhileWork`: an external monitor that sleeps can disconnect,
