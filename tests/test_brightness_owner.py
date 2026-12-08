@@ -88,3 +88,103 @@ def test_stop_only_signals_the_controller(tmp_path):
 def test_the_controller_says_which_code_it_is():
     text = (REPO / "lib/brightness/brightness.py").read_text()
     assert "(runtime / 'owner').write_text" in text and "(runtime / 'owner').unlink" in text
+
+
+def _load_brightness():
+    b_spec = importlib.util.spec_from_file_location("brightness_daemon", REPO / "lib/brightness/brightness.py")
+    mod = importlib.util.module_from_spec(b_spec)
+    b_spec.loader.exec_module(mod)
+    return mod
+
+
+def test_apply_releases_original_bus_when_cancelled_or_topology_clears_bus(tmp_path):
+    import asyncio
+    mod = _load_brightness()
+
+    async def scenario():
+        c = mod.Controller.__new__(mod.Controller)
+        c.outputs = {}
+        c.workers = {}
+        c.subscribers = {}
+        c.osd_queues = set()
+        c.last_payloads = {}
+        c.monitors = []
+        c.focus = "DP-3"
+        c.show_all = False
+        c.online = True
+        c.notice = None
+        c.notice_task = None
+        c.publish = lambda: None
+        c.queue_notify = lambda *a, **kw: None
+
+        released = []
+        released_nowait = []
+        entered = asyncio.Event()
+        gate = asyncio.Event()
+
+        class FakeDDC:
+            async def set(self, bus, raw):
+                entered.set()
+                await gate.wait()
+                return True
+            async def release(self, bus):
+                released.append(bus)
+            def release_nowait(self, bus):
+                released_nowait.append(bus)
+
+        c.ddc = FakeDDC()
+        out = mod.Output("DP-3", bus=15, value=20, maximum=100, desired=80)
+        c.outputs["DP-3"] = out
+
+        task = asyncio.create_task(c.apply(out))
+        await entered.wait()
+        out.bus = None
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+        assert 15 in released or 15 in released_nowait, (released, released_nowait)
+        assert None not in released and None not in released_nowait
+
+    asyncio.run(scenario())
+
+
+def test_initialize_ddc_releases_all_handles_before_ddcutil_detect(tmp_path):
+    import asyncio
+    mod = _load_brightness()
+
+    async def scenario():
+        c = mod.Controller.__new__(mod.Controller)
+        c.topology_lock = asyncio.Lock()
+        c.outputs = {"DP-3": mod.Output("DP-3")}
+        c.workers = {}
+        c.ddc_retry_attempt = 0
+        c.ddc_retry_task = None
+        c.last_ddc_attempt = 0.0
+        c.publish = lambda: None
+        c._cancel_ddc_retry = lambda: None
+        c._schedule_ddc_retry = lambda *a, **kw: None
+
+        events = []
+
+        class FakeDDC:
+            async def release_all(self):
+                events.append("release_all")
+
+        async def fake_run(*args, **kwargs):
+            events.append(args[:2])
+            if args[:2] == ("ddcutil", "detect"):
+                return "Display 1\n   I2C bus: /dev/i2c-15\n   DRM connector: card0-DP-3\n"
+            return "VCP 10 C 60 100\n"
+
+        c.ddc = FakeDDC()
+        c.run = fake_run
+        await c.initialize_ddc()
+        assert events[0] == "release_all"
+        assert events[1] == ("ddcutil", "detect")
+        assert c.outputs["DP-3"].bus == 15
+        assert c.outputs["DP-3"].value == 60
+        assert c.outputs["DP-3"].error == ""
+
+    asyncio.run(scenario())

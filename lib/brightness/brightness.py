@@ -80,17 +80,37 @@ class DDC:
         return bool(h) and self.lib.ddca_set_non_table_vcp_value(h, 0x10, (raw >> 8) & 0xff, raw & 0xff) == 0
 
     def _release(self, bus):
+        if bus is None:
+            return
         h = self.handles.pop(bus, None)
         if h:
             self.lib.ddca_close_display(h)
+
+    def _release_all(self):
+        for bus in list(self.handles):
+            self._release(bus)
+
+    def release_nowait(self, bus):
+        if self.lib and bus is not None:
+            try:
+                self.pool.submit(self._release, bus)
+            except Exception:
+                pass
 
     async def release(self, bus):
         """Close the display after a ramp: an open handle holds ddcutil's bus
         lock, and every other ddcutil user (this service's own reads, other
         tools) would wait on it."""
-        if self.lib:
+        if self.lib and bus is not None:
             try:
                 await asyncio.get_running_loop().run_in_executor(self.pool, self._release, bus)
+            except Exception:
+                pass
+
+    async def release_all(self):
+        if self.lib:
+            try:
+                await asyncio.get_running_loop().run_in_executor(self.pool, self._release_all)
             except Exception:
                 pass
 
@@ -427,8 +447,14 @@ class Controller:
                 self.ddc_retry_attempt = 0
                 self._cancel_ddc_retry()
                 return
+            external_workers = [w for n, w in list(self.workers.items()) if not internal(n) and not w.done()]
+            for w in external_workers:
+                w.cancel()
+            if external_workers:
+                await asyncio.gather(*external_workers, return_exceptions=True)
+            await self.ddc.release_all()
             try:
-                buses = parse_detect(await self.run('ddcutil', 'detect', '--brief', timeout=12))
+                buses = parse_detect(await self.run('ddcutil', 'detect', '--brief', timeout=20))
             except (RuntimeError, TimeoutError) as exc:
                 for o in external:
                     o.error = f'DDC discovery failed: {str(exc) or "timed out"}'
@@ -526,27 +552,37 @@ class Controller:
                     await self.run('brightnessctl', '-d', output.device.name, '-q', 'set', f'{desired}%')
                     self.read_backlight(output)
                 else:
+                    bus = output.bus
+                    if bus is None:
+                        output.desired = None
+                        return
                     start = output.value if output.value is not None else desired
                     span = desired - start
                     steps = max(1, min(8, abs(span)))
                     ramped = False
-                    for i in range(1, steps + 1):
-                        if output.desired != desired or self.outputs.get(output.name) is not output:
-                            break
-                        t = i / steps
-                        pct = round(start + span * (1 - (1 - t) ** 3))
-                        raw = round(pct * output.maximum / 100)
-                        if not await self.ddc.set(output.bus, raw):
-                            break
-                        ramped = True
-                        output.value = pct
-                        if i < steps:
-                            self.publish()
-                    await self.ddc.release(output.bus)
+                    try:
+                        for i in range(1, steps + 1):
+                            if output.desired != desired or self.outputs.get(output.name) is not output or output.bus != bus:
+                                break
+                            t = i / steps
+                            pct = round(start + span * (1 - (1 - t) ** 3))
+                            raw = round(pct * output.maximum / 100)
+                            if not await self.ddc.set(bus, raw):
+                                break
+                            ramped = True
+                            output.value = pct
+                            if i < steps:
+                                self.publish()
+                    finally:
+                        try:
+                            await asyncio.shield(self.ddc.release(bus))
+                        except asyncio.CancelledError:
+                            self.ddc.release_nowait(bus)
+                            raise
                     if not ramped or (output.desired == desired and output.value != desired):
-                        if output.desired == desired:
+                        if output.desired == desired and output.bus == bus:
                             raw = round(desired * output.maximum / 100)
-                            await self.run('ddcutil', '--bus', str(output.bus), '--noverify', 'setvcp', '10', str(raw))
+                            await self.run('ddcutil', '--bus', str(bus), '--noverify', 'setvcp', '10', str(raw))
                             output.value = round(raw * 100 / output.maximum)
                 output.error = ''
             except (RuntimeError, TimeoutError, OSError, ValueError) as exc:
@@ -799,6 +835,7 @@ async def serve(runtime):
                 if task:
                     task.cancel()
             await asyncio.gather(*tasks, *c.workers.values(), *([c.initializing] if c.initializing else []), return_exceptions=True)
+            await c.ddc.release_all()
             address.unlink(missing_ok=True)
             (runtime / 'pid').unlink(missing_ok=True)
             (runtime / 'owner').unlink(missing_ok=True)
