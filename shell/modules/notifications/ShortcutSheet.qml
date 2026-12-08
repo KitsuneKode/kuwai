@@ -32,7 +32,10 @@ Item {
             { keys: ["Tab"], label: "To the filters, then ← → to change" },
             { keys: ["↓"], label: "Sound, Controls: into the controls (Esc back)" } ].concat(sheet.tabRows) },
         { title: "Act", rows: [
-            { keys: ["↵"], label: "Open" },
+            { keys: ["↵"], label: "Open (or read it, when it opens nothing)" },
+            { keys: ["P"], label: "Read the whole message (also Shift+↵)" },
+            { keys: ["1", "2", "3"], label: "Its buttons, in order" },
+            { keys: ["C"], label: "Copy the code, or the text" },
             { keys: ["Space"], label: "The selected one's buttons" },
             { keys: ["Menu"], label: "Everything the selected one offers" },
             { keys: ["Ctrl", "T"], label: "Today" },
@@ -50,7 +53,9 @@ Item {
             { keys: ["Super", "Ctrl", "Alt", "W"], label: "Wi‑Fi networks" },
             { keys: ["Super", "Shift", "N"], label: "Agents" },
             { keys: ["Super", "Alt", "N"], label: "Do Not Disturb" },
-            { keys: ["Super", "Shift", "Alt", "N"], label: "Open the newest notification" } ] }
+            { keys: ["Super", "Shift", "Alt", "N"], label: "Open the newest notification" },
+            { keys: ["Super", "Ctrl", "↵"], label: "The notch: its card, the toasts, the capsules" },
+            { keys: ["Super", "Shift", "⌫"], label: "Dismiss the newest, keeping your window" } ] }
     ]
 
     // Dim what's behind, so the sheet is the one thing in focus.

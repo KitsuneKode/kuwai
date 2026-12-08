@@ -24,6 +24,7 @@ import "notifMarkup.mjs" as Markup
 import "notifPrivacy.mjs" as Privacy
 import "links.mjs" as Links
 import "panelToggle.mjs" as PanelToggle
+import "notchKeys.mjs" as NK
 
 Singleton {
     property real copyAskedAt: 0
@@ -81,6 +82,7 @@ Singleton {
     // Set by the toast stack while it's expanded or being touched: every
     // toast's clock pauses (and resumes where it was).
     property bool held: false
+    property bool toastsPinned: false
 
     // A new toast was shown: the stack follows it to the focused monitor.
     signal arrived()
@@ -336,9 +338,9 @@ Singleton {
 
     property var peek: null
     function activateLatest() {
-        if (root.peek) { const p = root.peek; root.dropPeek(); root.activate(p); return; }
+        if (root.peek) { const p = root.peek; root.dropPeek(); root.openOrRead(p, "key"); return; }
         const top = root.popups.find(i => !i.leaving);
-        if (top) root.activate(top);
+        if (top) root.openOrRead(top, "key");
     }
     // The screen it came up on: it stays there while it shows (it jumped
     // to the other monitor mid-read when focus moved).
@@ -446,12 +448,53 @@ Singleton {
         if (rd) rd.invoke();
         dismiss(item);
     }
-    function readInIsland(item) {
+    function readInIsland(item, via) {
         if (!item) return;
         if (centerOpen) setCenter(false, "pointer");
         if (peek === item) dropPeek();
+        if (item.popup && !item.leaving) item.leaving = true;
         reading = item;
-        Island.open("read", Screens.focusedName, "pointer", "island");
+        Island.open("read", Screens.focusedName, via || "pointer", "island");
+    }
+    function openable(item) {
+        const n = item ? item.notification : null;
+        const live = !!n;
+        return !item ? null : { jump: item.jump, file: item.file, url: item.url, focusClass: item.focusClass, hasDefault: live && (item.hasDefault || n.actions.length === 1),
+                                actions: live ? item.actions || [] : [], critical: item.severity === "critical", otp: sharing ? "" : otpOf(item) };
+    }
+    function jumpable(item) { return NK.jumpable(openable(item)); }
+    function primaryOf(item) { return NK.primaryOf(openable(item)); }
+    function primaryLabel(item) { return NK.primaryLabel(primaryOf(item), item ? item.actions || [] : []); }
+    function openOrRead(item, via) {
+        if (!item) return;
+        if (jumpable(item)) activate(item);
+        else readInIsland(item, via);
+    }
+    function runPrimary(item, via) {
+        const p = primaryOf(item);
+        if (p.kind === "otp") copyCode(item);
+        else if (p.kind === "action") invokeAction(item, p.id);
+        else openOrRead(item, via);
+    }
+    function openOrPreview(item, preview) {
+        if (!item) return;
+        if (NK.centerEnter(openable(item), preview) === "open") openItem(item);
+        else readInIsland(item, "key");
+    }
+    function copyItem(item) {
+        if (!item) return;
+        if (!sharing && otpOf(item)) { copyCode(item); return; }
+        const t = [String(item.title || ""), bodyHidden(item, true) ? "" : readable(String(item.full || item.body || "")).trim()].filter(x => x).join("\n");
+        if (!t) return;
+        Clipboard.copyText(t);
+        Moments.show({ kind: "copied", glyph: "copy", label: "Copied", value: "", ring: -1, tone: Theme.textPrimary }, 1400);
+    }
+    function snoozeHour(item) {
+        if (!item) return;
+        const first = snoozeChoices()[0];
+        if (peek === item) dropPeek();
+        snooze(item, first.until);
+        Moments.show({ kind: "note", glyph: "clock", label: "Snoozed", value: first.label, ring: -1, tone: Theme.textPrimary }, 1400);
     }
     function expandPeek() {
         if (!peek) return;
@@ -764,6 +807,7 @@ Singleton {
     // Open a notification from the center: its action if it's still live,
     // its app's window, and the center gets out of the way.
     function openItem(item) {
+        if (!root.jumpable(item)) { readInIsland(item, "key"); return; }
         const focusClass = item.focusClass;
         if (item.jump) jumpTo(item);
         else {

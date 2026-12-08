@@ -274,7 +274,7 @@ Item {
                 model: content.center.tab === "notifications"
                     ? (Notifs.undoSurface === "center"
                         ? [{ k: ["↑", "↓"], t: "Select" }, { k: ["↵"], t: "Open" }, { k: ["⌫"], t: "Dismiss" }, { k: ["Ctrl", "Z"], t: "Undo" }]
-                        : [{ k: ["↑", "↓"], t: "Select" }, { k: ["↵"], t: "Open" }, { k: ["r"], t: "Reply" }, { k: ["⌫"], t: "Dismiss" }])
+                        : [{ k: ["↑", "↓"], t: "Select" }, { k: ["↵"], t: "Open" }, { k: ["P"], t: "Read" }, { k: ["⌫"], t: "Dismiss" }])
                     : [{ k: ["Alt", content.center.inIsland ? "1–2" : "1–3"], t: "Tabs" }, { k: ["Esc"], t: "Close" }]
                 Row {
                     id: hint

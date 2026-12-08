@@ -70,7 +70,7 @@ FocusScope {
             return {
                 id: e.id, kind: e.kind || "bind", group: parts[0], sub: parts.slice(1).join(" · "),
                 text: e.text ? e.text.charAt(0).toUpperCase() + e.text.slice(1) : "",
-                name: e.name || "", on: !!e.on, fixed: !!e.fixed, keys: e.keys || "", altKeys: (e.alt || []).slice(),
+                name: e.name || "", on: !!e.on, fixed: !!e.fixed, keys: e.keys || "", aid: e.aid || "", altKeys: (e.alt || []).slice(),
                 caps: e.keys ? capsOf(e.keys) : [],
                 alt: (e.alt || []).slice(0, 1).map(capsOf)
             };
@@ -116,6 +116,8 @@ FocusScope {
         const flat = !searching && chip === "All" ? SM.collapseWorkspaces(ranked, wsOpen) : ranked;
         if (searching) return flat;
         const out = [];
+        const essentials = chip === "All" ? SM.essentialsOf(items) : [];
+        if (essentials.length) out.push({ header: "Essentials" }, ...essentials);
         let last = "";
         for (const e of flat) {
             if (e.group !== last) { out.push({ header: e.group }); last = e.group; }

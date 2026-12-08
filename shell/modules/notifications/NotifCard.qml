@@ -39,6 +39,7 @@ import qs.config
 import qs.components
 import qs.components.ui
 import "../../services/approvals.mjs" as Ap
+import "../../services/notchKeys.mjs" as NK
 import qs.services
 
 Item {
@@ -78,10 +79,48 @@ Item {
     property bool replying: false
     readonly property bool typingHere: card.engaged && card.canReply && card.replying
     onTypingHereChanged: card.stack.typing = Math.max(0, card.stack.typing + (typingHere ? 1 : -1))
-    Component.onDestruction: if (typingHere) card.stack.typing = Math.max(0, card.stack.typing - 1)
+    Component.onDestruction: {
+        if (typingHere) card.stack.typing = Math.max(0, card.stack.typing - 1);
+        if (card.stack.keyCard === card) card.stack.keyCard = null;
+    }
 
     readonly property bool behind: !front && !lane.expanded && !removed
     readonly property bool keyed: stack.pinnedOpen && stack.typing === 0 && lane.keys && index === stack.focusedIdx
+    readonly property bool showButtons: card.engaged || card.keyed
+    property int keyButton: -1
+    onKeyedChanged: {
+        keyButton = -1;
+        if (keyed) stack.keyCard = card;
+        else if (stack.keyCard === card) stack.keyCard = null;
+    }
+    readonly property var buttons: {
+        const out = [];
+        if (canOpen) out.push({ kind: "open", id: "" });
+        if (canReply && !replying) out.push({ kind: "reply", id: "" });
+        for (const a of item.actions || []) out.push({ kind: "action", id: a.id });
+        return out;
+    }
+    function buttonAt(kind, id) { return buttons.findIndex(b => b.kind === kind && b.id === id); }
+    function stepButton(delta) {
+        if (!buttons.length) return;
+        keyButton = keyButton < 0 ? (delta < 0 ? buttons.length - 1 : 0) : NK.walk(keyButton, buttons.length, delta);
+    }
+    function pressButton() {
+        const b = keyButton >= 0 && keyButton < buttons.length ? buttons[keyButton] : null;
+        if (!b) return false;
+        if (b.kind === "reply") { beginReply(); return true; }
+        stack.engaged = null;
+        Notifs.toastsPinned = false;
+        if (b.kind === "open") Notifs.activate(item);
+        else Notifs.invokeAction(item, b.id);
+        return true;
+    }
+    function beginReply() {
+        if (!canReply) return;
+        stack.engaged = item;
+        stack.interacting = true;
+        replying = true;
+    }
 
     // Island mode: enter from the island, the front one leaves into it.
     property real islandW: 260
@@ -297,11 +336,12 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: glass.radius
-        visible: (card.engaged && !card.critical && !card.warning) || (card.keyed)
+        visible: card.engaged && !card.critical && !card.warning && !card.keyed
         color: "transparent"
-        border.width: card.keyed ? 2 : 1
-        border.color: card.keyed ? Theme.accent : Theme.edge(3)
+        border.width: 1
+        border.color: Theme.edge(3)
     }
+    FocusRing { cursor: card.keyed; cornerRadius: glass.radius }
 
     // Critical arrival: one ring of light leaves the card. Once, not a loop.
     Rectangle {
@@ -518,7 +558,7 @@ Item {
 
             Flow {
                 width: parent.width
-                visible: card.engaged && (card.canOpen || card.canReply || card.item.actions.length > 0)
+                visible: card.showButtons && (card.canOpen || card.canReply || card.item.actions.length > 0)
                 spacing: 6
                 topPadding: 8
                 ActionPill {
@@ -526,22 +566,30 @@ Item {
                     text: "Open"
                     light: true
                     onClicked: { card.stack.engaged = null; Notifs.activate(card.item) }
+                    FocusRing { cursor: card.keyed && card.keyButton === card.buttonAt("open", "") }
                 }
                 ActionPill {
                     visible: card.canReply && !card.replying
-                    text: "Reply"
+                    text: card.keyed ? "R  Reply" : "Reply"
                     onClicked: { card.replying = true; card.stack.interacting = true; }
+                    FocusRing { cursor: card.keyed && card.keyButton === card.buttonAt("reply", "") }
                 }
                 Repeater {
                     model: card.item.actions
                     delegate: ActionPill {
                         required property var modelData
                         required property int index
-                        text: modelData.text
+                        text: card.keyed && index < 3 ? (index + 1) + "  " + modelData.text : modelData.text
                         tone: Ap.actionTone(modelData.text, index, card.critical)
                         onClicked: Notifs.invokeAction(card.item, modelData.id)
+                        FocusRing { cursor: card.keyed && card.keyButton === card.buttonAt("action", modelData.id) }
                     }
                 }
+            }
+            KeyHints {
+                visible: card.keyed
+                topPadding: Theme.s1
+                hints: NK.keyHints({ primary: Notifs.primaryLabel(card.item), actions: (card.item.actions || []).length, canReply: card.canReply, otp: !Notifs.sharing && Notifs.otpOf(card.item) !== "" })
             }
 
             Rectangle {

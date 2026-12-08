@@ -30,6 +30,41 @@ is listed here.
 
 ## 0.2.1 — 2026-12-08
 
+### The notch from the keyboard
+- Super+Ctrl+↵ takes the keyboard to what the notch shows: its card first,
+  then the toasts (fanned out, their clocks paused), then the capsules (← →
+  between them, M for the notch menu), else the notch menu. Press it again,
+  or Esc, and the keyboard goes back to your window.
+- Super+Shift+⌫ dismisses the newest peek, toast or card without taking the
+  keyboard from your window.
+- One set of keys on every card: ↵ or Space does the obvious thing (copy a
+  code, approve, open), 1–3 press its buttons, R replies, C copies, S snoozes
+  for an hour, ⌫ dismisses, Esc lets go. The keys show only while the
+  keyboard is on the card.
+- Notification Center: ↵ on a notification that opens nothing now shows the
+  whole message instead of clearing it unread; P or Shift+↵ always reads it,
+  1–3 press its buttons, C copies. Super+/ starts with the Essentials.
+
+### Power & Idle
+- Settings → Power & Idle shows every hold keeping the screen awake right now
+  (Caffeine, an app, fullscreen, a call, a screen share) and the next idle
+  step, with per-app rules to keep awake or to ignore.
+- External monitors' brightness (DDC/CI) rescans and retries by itself when a
+  monitor stops answering.
+
+### Reliability
+- Tray icons the tray lost come back after the shell starts and after a wake.
+- Paste types with your keyboard's own layout, so Ctrl+V lands on non-US
+  layouts; the clipboard never keeps password-manager copies, and text and
+  images each keep to their own size budget.
+- Restart into another system once (BootNext) from Power, without changing
+  the default.
+
+### Polish
+- Dictation's edge glow follows the theme and moves smoothly along the edge;
+  toasts stay on the screen they came up on, and presses and panels feel
+  tighter across the shell.
+
 ### External brightness (DDC/CI)
 - Fixed a `libddcutil` handle leak in `lib/brightness/brightness.py`: cancelling
   a brightness ramp or clearing a monitor's bus during a Hyprland topology event

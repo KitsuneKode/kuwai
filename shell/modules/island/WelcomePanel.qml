@@ -79,6 +79,17 @@ FocusScope {
         { keys: ["Super", "V"], what: "Clipboard" },
         { keys: ["Super", "/"], what: "Every shortcut" }
     ]
+    readonly property var essentials: [
+        { keys: ["Super", "Ctrl", "↵"], what: "The notch: its card, the toasts, the capsules" },
+        { keys: ["Super", "Shift", "⌫"], what: "Dismiss the newest, keeping your window" },
+        { keys: ["Super", "Shift", "Alt", "N"], what: "Open the newest notification" },
+        { keys: ["Super", "N"], what: "Notifications, to read and answer" },
+        { keys: ["Super", "Ctrl", "Space"], what: "Controls: Wi‑Fi, Bluetooth, sound" },
+        { keys: ["Super", "⌫"], what: "Power menu · Settings → Power & Idle" },
+        { keys: ["Super", "A"], what: "Launcher" },
+        { keys: ["Super", "Ctrl", "A"], what: "The agent that needs you" }
+    ]
+    property real capW: 0
 
     Flickable {
         id: flick
@@ -186,6 +197,59 @@ FocusScope {
                 }
             }
 
+            Ui.Card {
+                id: essCard
+                visible: wp.first || wp.activeGroup === ""
+                spacing: Theme.s2
+                Accessible.role: Accessible.List
+                Accessible.name: "Essentials: notch and notifications without a mouse"
+                Column {
+                    width: parent.width
+                    spacing: Theme.s1 / 2
+                    Label {
+                        width: parent.width
+                        wrapMode: Text.Wrap
+                        text: "Essentials"
+                        size: Theme.tSub; weight: Theme.wSemibold
+                    }
+                    Label {
+                        width: parent.width
+                        wrapMode: Text.Wrap
+                        text: "Notch, notifications and controls without a mouse"
+                        size: Theme.tFootnote
+                        color: Theme.textSecondary
+                    }
+                }
+                Repeater {
+                    model: wp.essentials
+                    Item {
+                        id: essRow
+                        required property var modelData
+                        readonly property bool stacked: wp.capW > width * 0.48
+                        width: parent.width
+                        height: stacked ? essKeys.height + Theme.s1 + essWhat.implicitHeight : Math.max(essKeys.height, essWhat.implicitHeight)
+                        Accessible.role: Accessible.ListItem
+                        Accessible.name: modelData.keys.join(" + ") + ": " + modelData.what
+                        Row {
+                            id: essKeys
+                            y: essRow.stacked ? 0 : Math.round((essRow.height - height) / 2)
+                            spacing: Theme.s1
+                            onImplicitWidthChanged: wp.capW = Math.max(wp.capW, implicitWidth)
+                            Repeater { model: essRow.modelData.keys; KeyCap { required property string modelData; text: modelData; size: Theme.tFootnote } }
+                        }
+                        Label {
+                            id: essWhat
+                            x: essRow.stacked ? 0 : wp.capW + Theme.s3
+                            y: essRow.stacked ? essKeys.height + Theme.s1 : Math.round((essRow.height - implicitHeight) / 2)
+                            width: essRow.width - x
+                            wrapMode: Text.Wrap
+                            text: essRow.modelData.what
+                            size: Theme.tBody
+                        }
+                    }
+                }
+            }
+
             SettingsGroup {
                 visible: wp.first
                 title: "First steps"
@@ -207,6 +271,16 @@ FocusScope {
                         height: Theme.sp(28); size: Theme.tFootnote
                         text: "Themes"
                         onClicked: Island.open("theme", Island.screen, Island.via, "island")
+                    }
+                }
+                SettingsRow {
+                    label: "Power & Idle"
+                    detail: "When the screen dims, locks and sleeps"
+                    Ui.Button {
+                        kind: "secondary"
+                        height: Theme.sp(28); size: Theme.tFootnote
+                        text: "Power"
+                        onClicked: Island.openSettings("power")
                     }
                 }
                 SettingsRow {

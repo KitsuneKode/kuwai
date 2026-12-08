@@ -34,6 +34,7 @@ import "panelSwipe.mjs" as PanelSwipe
 import "hoverCard.mjs" as HoverCard
 import "../../services/approvals.mjs" as Ap
 import "../../services/switcher.mjs" as SwitchLogic
+import "../../services/notchKeys.mjs" as NK
 
 Item {
     id: split
@@ -371,6 +372,29 @@ Item {
     onAtRestChanged: if (!atRest) closeHoverCard()
     function pinHoverCard(kind) { hoverEvent("pin", kind); }
     function closeHoverCard() { hoverEvent("close"); }
+    readonly property bool railKeys: Island.railScreen !== "" && Island.railScreen === bar.screenName && pinnedHoverKind !== ""
+    function railKindsNow() {
+        const live = ["agents", "music", "min", "limits", "caffeine", "sys", "updates", "custom", "hidden-left", "hidden-right"].filter(k => hoverKindValid(k));
+        return NK.railKinds(live, agentsStatus === "needs");
+    }
+    function railStep(delta) {
+        const next = NK.railStep(railKindsNow(), pinnedHoverKind, delta);
+        if (next !== "" && next !== pinnedHoverKind) pinHoverCard(next);
+    }
+    onPinnedHoverKindChanged: if (pinnedHoverKind === "" && Island.railScreen === bar.screenName) Island.railScreen = ""
+    Connections {
+        target: Island
+        function onRailRequested(screenName) {
+            if (Island.railAnswer !== "" || !split.on || !split.atRest) return;
+            if (screenName !== "" && screenName !== split.bar.screenName) return;
+            const kinds = split.railKindsNow();
+            if (!kinds.length) return;
+            if (split.pinnedHoverKind !== kinds[0]) split.pinHoverCard(kinds[0]);
+            Island.railAnswer = kinds[0];
+            Island.railScreen = split.bar.screenName;
+        }
+        function onRailReleased() { if (Island.railScreen === split.bar.screenName) split.closeHoverCard(); }
+    }
     function askOf(sess) {
         const r = sess && sess.pane && sess.pane.raw ? sess.pane.raw : null;
         const hook = r ? Kittymux.askFor(r) : null;
@@ -1563,6 +1587,8 @@ Item {
                 id: hoverCard
                 focus: split.pinnedHoverKind !== ""
                 onFocusChanged: if (focus) { forceActiveFocus(); if (hot < 0 && rows.length) hot = 0; }
+                Accessible.role: Accessible.List
+                Accessible.name: hoverCard.headTitle
                 Keys.onEscapePressed: e => { split.closeHoverCard(); e.accepted = true; }
                 Keys.onDeletePressed: e => {
                     const r = hot >= 0 && hot < rows.length ? rows[hot] : null;
@@ -1570,8 +1596,11 @@ Item {
                     e.accepted = true;
                 }
                 Keys.onPressed: e => {
-                    if (!rows.length || (e.key !== Qt.Key_Home && e.key !== Qt.Key_End)) return;
-                    hot = e.key === Qt.Key_Home ? 0 : rows.length - 1;
+                    const c = NK.cardKey(e.key, e.modifiers, { surface: "rail" });
+                    if (c.cmd === "capsule") split.railStep(c.delta);
+                    else if (c.cmd === "menu") { const name = split.bar.screenName; split.closeHoverCard(); Island.openNotchMenu(name); }
+                    else if (c.cmd === "edge" && rows.length) hot = c.delta < 0 ? 0 : rows.length - 1;
+                    else return;
                     e.accepted = true;
                 }
                 Keys.onUpPressed: e => {
@@ -1603,6 +1632,7 @@ Item {
                 property int hot: -1
                 readonly property bool floats: true
                 readonly property string kind: split.heldHoverKind
+                onKindChanged: hot = split.railKeys && rows.length ? 0 : -1
                 readonly property bool isAgents: kind === "agents"
                 readonly property bool isMin: kind === "min"
                 readonly property bool isSys: kind === "sys"
@@ -2200,6 +2230,11 @@ Item {
                             anchors { right: parent.right; verticalCenter: parent.verticalCenter; verticalCenterOffset: 2 }
                             text: "Super+Alt+O"
                         }
+                    }
+                    KeyHints {
+                        visible: split.railKeys
+                        topPadding: Theme.s1
+                        hints: [["← →", "Capsules"], ["↑↓", "Choose"], ["↵", "Open"], ["M", "Menu"], ["Esc", "Done"]]
                     }
                 }
             }

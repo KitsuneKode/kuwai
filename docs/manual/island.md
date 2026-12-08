@@ -73,7 +73,7 @@ To answer T3 permission requests from the notch, issue a separate operate token 
 ## Privacy dots and cards
 
 - **Privacy dots** beside status show active microphone (orange), camera (green), and screen share/recording (purple), naming the process on hover.
-- **Cards** for ringing alarms, due reminders, finished timers, and connecting audio devices grow out of the notch. Answer them from the keyboard with `Super+Ctrl+Enter`.
+- **Cards** for ringing alarms, due reminders, finished timers, and connecting audio devices grow out of the notch. Answer them from the keyboard with `Super+Ctrl+Enter` (the same key reaches the toasts and the capsules when no card shows; see [KEYBOARD.md](../KEYBOARD.md)), or dismiss the newest with `Super+Shift+Backspace`.
 - **Settings**: open with `Super+Ctrl+I`, from the launcher, or `kuwai settings`.
 
 ## Apps hidden in the tray

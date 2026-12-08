@@ -150,8 +150,13 @@ Item {
         else if (k === Qt.Key_Up) move(-1);
         else if (k === Qt.Key_Return || k === Qt.Key_Enter) {
             if (selected && selectedRow && selectedRow.replying) return false;
-            if (selected) Notifs.openItem(selected);
+            if (selected) Notifs.openOrPreview(selected, !!(event.modifiers & Qt.ShiftModifier));
         }
+        else if (k === Qt.Key_P && queryEmpty && plain(event) && selected) Notifs.openOrPreview(selected, true);
+        else if (k >= Qt.Key_1 && k <= Qt.Key_3 && queryEmpty && plain(event) && selected && selectedActions().length > k - Qt.Key_1) {
+            Notifs.invokeAction(selected, selectedActions()[k - Qt.Key_1].id);
+        }
+        else if (k === Qt.Key_C && queryEmpty && plain(event) && selected) Notifs.copyItem(selected);
         else if (k === Qt.Key_R && queryEmpty && plain(event) && selected && selectedRow && selectedRow.canReply && !selectedRow.replying) {
             selectedRow.beginReply();
         }
@@ -183,6 +188,7 @@ Item {
         else Notifs.discard(gone, "center");
     }
 
+    function selectedActions() { return selectedRow && selectedRow.item === selected ? selectedRow.liveActions.filter(a => a.id !== "inline-reply") : []; }
     function plain(event) { return !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)); }
 
     function clearGroup(key) {

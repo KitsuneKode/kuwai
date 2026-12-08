@@ -19,7 +19,8 @@ Press **`Super+/`** (or hold **`Super`** for ~0.9 s) to view every live binding 
 | `Super+Alt+B` | Bluetooth |
 | `Super+Alt+N` | Toggle Do Not Disturb |
 | `Super+Shift+Alt+N` | Open the newest notification |
-| `Super+Ctrl+Enter` | Answer active island card (peek, alarm, reminder, timer) |
+| `Super+Ctrl+Enter` | Take the keyboard to the notch: its card, else the toasts, else the capsules, else the notch menu ([keyboard reference](../KEYBOARD.md)) |
+| `Super+Shift+Backspace` | Dismiss the newest peek, toast or card without taking focus |
 | `Super+Shift+N` | Agents panel (every kitty pane, T3 thread, and hooked agent) |
 | `Super+Ctrl+A` | Jump to the agent waiting on you |
 | `Super+V` | Clipboard island |

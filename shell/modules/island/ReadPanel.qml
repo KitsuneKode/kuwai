@@ -108,6 +108,8 @@ FocusScope {
             }
             Ui.Button {
                 id: openBtn
+                visible: Notifs.jumpable(rp.item)
+                width: visible ? implicitWidth : 0
                 height: Theme.sp(30); size: Theme.tSub
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                 text: "Open"

@@ -43,7 +43,7 @@ ShellRoot {
                 alarm.visible = false; peek.visible = true;
                 Island.cardKeys = true;
                 t.wait(100);
-                if (!scene.activeFocusItem || scene.activeFocusItem.Accessible.name !== "Open") { scene.fail("the peek's Open did not take the keyboard (" + (scene.activeFocusItem && scene.activeFocusItem.Accessible.name) + ")"); return; }
+                if (!scene.activeFocusItem || scene.activeFocusItem.Accessible.name !== "Read") { scene.fail("the peek's Read (it opens nothing) did not take the keyboard (" + (scene.activeFocusItem && scene.activeFocusItem.Accessible.name) + ")"); return; }
                 t.keyClick(Qt.Key_Left);
                 if (scene.activeFocusItem.Accessible.name !== "Dismiss") { scene.fail("← did not reach Dismiss"); return; }
                 t.keyClick(Qt.Key_Escape);

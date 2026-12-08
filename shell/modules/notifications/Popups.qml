@@ -25,6 +25,7 @@ import Quickshell.Hyprland
 import qs.config
 import qs.services
 import "toastLanes.mjs" as Lanes
+import "../../services/notchKeys.mjs" as NK
 
 Scope {
     id: root
@@ -47,15 +48,16 @@ Scope {
     readonly property bool hovered: hoveredOn !== ""
     property bool interacting: false
     property int typing: 0
-    property bool pinnedOpen: false
+    readonly property bool pinnedOpen: Notifs.toastsPinned
     property int focusedIdx: 0
+    property Item keyCard: null
     onPinnedOpenChanged: if (pinnedOpen) focusedIdx = 0
     // One toast engaged (tap to preview actions); pauses auto-dismiss like hover.
     property var engaged: null
     onEngagedChanged: if (!engaged && !hovered) interacting = false
     onLiveChanged: {
         if (engaged && live.indexOf(engaged) < 0) engaged = null;
-        if (!live.length) pinnedOpen = false;
+        if (!live.length) Notifs.toastsPinned = false;
     }
     onKeyLiveChanged: if (keyLive.length && focusedIdx >= keyLive.length) focusedIdx = keyLive.length - 1
     // A single toast has nothing to fan out.
@@ -66,7 +68,7 @@ Scope {
     readonly property string keyScreen: Lanes.keyScreen(stack, Screens.focusedName, screenNames)
     readonly property var keyLive: laneOf(keyScreen).filter(i => !i.leaving)
 
-    Binding { target: Notifs; property: "held"; value: root.expanded || root.interacting || !!root.engaged }
+    Binding { target: Notifs; property: "held"; value: root.expanded || root.interacting || !!root.engaged || root.pinnedOpen }
     // Where the center morphs out of; frozen while it's open.
     Binding {
         target: Notifs
@@ -115,7 +117,7 @@ Scope {
     IpcHandler {
         target: "toasts"
         // Fan the stack out from the keyboard (or a script) as if hovered.
-        function expand(on: bool): void { root.pinnedOpen = on; }
+        function expand(on: bool): void { Notifs.toastsPinned = on; }
         // Diagnostics: where each stack is and what Hyprland says is focused.
         function where(): string {
             const m = Hyprland.focusedMonitor;
@@ -162,7 +164,7 @@ Scope {
 
             WlrLayershell.namespace: "kuwai-notifs"
             WlrLayershell.layer: root.typing > 0 || root.pinnedOpen ? WlrLayer.Overlay : WlrLayer.Top
-            WlrLayershell.keyboardFocus: root.typing > 0 && win.here ? WlrKeyboardFocus.Exclusive : (root.pinnedOpen && win.keys ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None)
+            WlrLayershell.keyboardFocus: root.typing > 0 && win.here ? WlrKeyboardFocus.Exclusive : (root.pinnedOpen && win.keys ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None)
 
             mask: Region { item: hitArea }
 
@@ -176,25 +178,33 @@ Scope {
                 height: win.expanded ? win.sizes.expanded : win.sizes.collapsed
                 opacity: root.handoff
                 focus: root.pinnedOpen && win.keys && root.typing === 0
+                Accessible.role: Accessible.List
+                Accessible.name: "Notifications"
+                function release() { Notifs.toastsPinned = false; }
+                function run(c, target, count) {
+                    if (c.cmd === "release") { release(); return; }
+                    if (!target) return;
+                    const card = root.keyCard && root.keyCard.item === target ? root.keyCard : null;
+                    if (c.cmd === "walk") root.focusedIdx = NK.walk(root.focusedIdx, count, c.delta);
+                    else if (c.cmd === "edge") root.focusedIdx = c.delta < 0 ? 0 : count - 1;
+                    else if (c.cmd === "button") { if (card) card.stepButton(c.delta); }
+                    else if (c.cmd === "primary") { if (card && card.pressButton()) return; release(); Notifs.runPrimary(target, "key"); }
+                    else if (c.cmd === "preview") { release(); Notifs.readInIsland(target, "key"); }
+                    else if (c.cmd === "action") { release(); Notifs.invokeAction(target, target.actions[c.index].id); }
+                    else if (c.cmd === "reply") { if (card) card.beginReply(); }
+                    else if (c.cmd === "copy") Notifs.copyItem(target);
+                    else if (c.cmd === "snooze") Notifs.snoozeHour(target);
+                    else if (c.cmd === "dismiss") Notifs.dismiss(target);
+                    else if (c.cmd === "clear-all") { for (const i of win.live.slice()) Notifs.dismiss(i); release(); }
+                }
                 Keys.onPressed: e => {
                     if (!root.pinnedOpen || root.typing > 0) return;
                     const count = Math.min(win.live.length, Theme.stackVisible);
-                    if (e.key === Qt.Key_Escape) { root.pinnedOpen = false; e.accepted = true; return; }
-                    if (count <= 0) return;
-                    if (e.key === Qt.Key_Down || e.key === Qt.Key_Tab) { root.focusedIdx = (root.focusedIdx + 1) % count; e.accepted = true; }
-                    else if (e.key === Qt.Key_Up || e.key === Qt.Key_Backtab) { root.focusedIdx = (root.focusedIdx - 1 + count) % count; e.accepted = true; }
-                    else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) {
-                        const target = win.live[Math.min(root.focusedIdx, count - 1)];
-                        root.pinnedOpen = false;
-                        if (target) Notifs.activate(target);
-                        e.accepted = true;
-                    } else if (e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) {
-                        const target = win.live[Math.min(root.focusedIdx, count - 1)];
-                        if (target) Notifs.dismiss(target);
-                        if (count <= 1) root.pinnedOpen = false;
-                        else root.focusedIdx = Math.min(root.focusedIdx, count - 2);
-                        e.accepted = true;
-                    }
+                    const target = count > 0 ? win.live[Math.min(root.focusedIdx, count - 1)] : null;
+                    const c = NK.cardKey(e.key, e.modifiers, { surface: "toast", actions: target ? Math.min(3, (target.actions || []).length) : 0, canReply: Notifs.canReply(target) });
+                    if (c.cmd === "") return;
+                    e.accepted = true;
+                    run(c, target, count);
                 }
 
                 // Input region: the stack plus a little slack for the close

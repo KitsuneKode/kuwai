@@ -38,7 +38,7 @@ Item {
     readonly property var liveActions: it.notification ? (it.actions || []).slice(0, 3) : []
     readonly property bool canReply: Notifs.canReply(item)
     readonly property string otp: Notifs.sharing ? "" : Notifs.otpOf(row.item)
-    readonly property bool canOpen: !!row.it.notification || !!row.it.focusClass || !!row.it.jump || /^https?:\/\//.test(row.it.url || "")
+    readonly property bool canOpen: Notifs.jumpable(row.item)
     readonly property bool reading: row.selected && !!row.it.full && !Notifs.bodyHidden(row.it, true)
     readonly property bool chat: !!row.it.replyable || Notifs.sensitiveApps.test(String(row.it.app || ""))
     readonly property var quickAction: liveActions.find(a => a.id !== "inline-reply") || null

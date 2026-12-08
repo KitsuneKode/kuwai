@@ -79,7 +79,8 @@ With Mission Control closed, `Super+Shift+Tab` goes back to the previous workspa
 | `Super+Alt+Shift+I` | Tuck the island away or bring it back (Waybar: on / off) |
 | `Super+Ctrl+Alt+I` | Minimal ⇄ everything (workspaces, time, status) |
 | `Super+Alt+H` | Show hidden capsules |
-| `Super+Ctrl+Enter` | Answer the island's card (a notification, an alarm, a timer) |
+| `Super+Ctrl+Enter` | Take the keyboard to the notch: its card, the toasts, the capsules, else the notch menu |
+| `Super+Shift+Backspace` | Dismiss the newest notification or card, keeping your window focused |
 
 ## Panels
 

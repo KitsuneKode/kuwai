@@ -2,7 +2,7 @@
 
 /**
  * A palette entry as the Shortcuts panel and Settings hold it.
- * @typedef {{ id?: string, kind?: string, group?: string, sub?: string, text?: string, keys?: string, def?: string, altKeys?: string[], name?: string, on?: boolean }} Entry
+ * @typedef {{ id?: string, kind?: string, group?: string, sub?: string, text?: string, keys?: string, def?: string, altKeys?: string[], name?: string, on?: boolean, aid?: string }} Entry
  */
 /** @typedef {{ appIcon: string, apps: string[], brand: string, glyph: string }} Meta */
 /** @typedef {{ id: string, label: string, count: number }} ChipEntry */
@@ -266,6 +266,47 @@ export function chipsOf(entries) {
     return CHIPS.filter(c => c === "All" || n[c] > 0).map(c => ({ id: c, label: c, count: c === "All" ? (entries || []).length : n[c] }));
 }
 
+export const ESSENTIALS = Object.freeze(["SUPER+CTRL+RETURN", "SUPER+SHIFT+BACKSPACE", "SUPER+ALT+SHIFT+N", "SUPER+N", "SUPER+CTRL+SPACE", "SUPER+BACKSPACE", "SUPER+A", "SUPER+CTRL+A"]);
+const MOD_ALIAS = Object.freeze({ SUPER: "SUPER", WIN: "SUPER", LOGO: "SUPER", MOD4: "SUPER", META: "SUPER", CTRL: "CTRL", CONTROL: "CTRL", ALT: "ALT", MOD1: "ALT", SHIFT: "SHIFT" });
+const MOD_ORDER = Object.freeze(["SUPER", "CTRL", "ALT", "SHIFT"]);
+
+/** @param {string | undefined} keys @returns {string} */
+export function chordId(keys) {
+    /** @type {Set<string>} */
+    const mods = new Set();
+    let key = "";
+    for (const part of String(keys || "").split("+")) {
+        const p = part.trim().toUpperCase();
+        if (!p) continue;
+        const m = /** @type {Record<string, string>} */ (MOD_ALIAS)[p];
+        if (m) mods.add(m); else key = p;
+    }
+    return [...MOD_ORDER.filter(m => mods.has(m)), key].join("+");
+}
+
+/**
+ * The pinned Essentials: the daily keys, in their order, found by their
+ * default chord (so a moved key keeps its place), tagged with their group.
+ * @template {Entry} T
+ * @param {T[]} entries @returns {(T & { essential: boolean })[]}
+ */
+export function essentialsOf(entries) {
+    /** @type {Map<string, T>} */
+    const byId = new Map();
+    for (const e of entries || []) {
+        if (e.kind && e.kind !== "bind") continue;
+        const id = e.aid || chordId(e.keys);
+        if (!byId.has(id)) byId.set(id, e);
+    }
+    /** @type {(T & { essential: boolean })[]} */
+    const out = [];
+    for (const id of ESSENTIALS) {
+        const e = byId.get(id);
+        if (e) out.push(Object.assign({}, e, { sub: String(e.group || "").split("|")[0], group: "Essentials", essential: true }));
+    }
+    return out;
+}
+
 const APPS = Object.freeze([
     { re: /\bclaude\b/i, brand: "claude", apps: [], glyph: "robot" },
     { re: /\bcodex\b/i, brand: "codex", apps: [], glyph: "robot" },
@@ -317,7 +358,7 @@ const GROUP_GLYPH = /** @type {Record<string, string>} */ (Object.freeze({
     Launch: "rocket-launch", Apps: "squares-four", Shell: "command", Capture: "camera", Windows: "app-window",
     Workspaces: "stack", Columns: "columns", Screens: "monitor", Media: "play-circle", Dictation: "microphone",
     Hardware: "cpu", Pickers: "list-magnifying-glass", Theming: "palette", Zoom: "magnifying-glass-plus",
-    Utilities: "wrench", Features: "toggle-right", Modes: "sliders-horizontal"
+    Utilities: "wrench", Features: "toggle-right", Modes: "sliders-horizontal", Essentials: "star"
 }));
 const SUB_GLYPH = /** @type {Record<string, string>} */ (Object.freeze({
     Audio: "speaker-high", Media: "music-notes", Brightness: "sun", Focus: "crosshair", Move: "arrows-out-cardinal",

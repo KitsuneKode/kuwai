@@ -7,6 +7,7 @@ import Quickshell.Widgets
 import qs.config
 import qs.components
 import qs.services
+import "../../services/notchKeys.mjs" as NK
 
 Item {
     id: peek
@@ -53,11 +54,11 @@ Item {
     // For `qs ipc call islandbar-SCREEN dump`: where its parts sit.
     function geom() { return { h: height, want: wantH, swipeY: 0, markY: mark.y, copyY: copy.y, copyH: copy.height, expanded: expanded }; }
 
-    function openItem() {
+    function openItem(via) {
         const i = peek.item;
         Island.cardKeys = false;
         Notifs.dropPeek();
-        if (i) Notifs.activate(i);
+        if (i) Notifs.openOrRead(i, via || "pointer");
     }
     readonly property var acts: item && item.actions ? item.actions.slice(0, 2) : []
     function runAction(id) {
@@ -66,10 +67,35 @@ Item {
         Notifs.dropPeek();
         if (i) Notifs.invokeAction(i, id);
     }
-    function primary() {
-        if (otp !== "") { Island.cardKeys = false; Notifs.copyCode(peek.item); return; }
-        if (acts.length) runAction(acts[0].id);
-        else openItem();
+    readonly property var primaryStep: Notifs.primaryOf(item)
+    readonly property string primaryText: Notifs.primaryLabel(item)
+    function primary(via) {
+        const i = peek.item;
+        if (!i) return;
+        if (primaryStep.kind === "action") runAction(primaryStep.id);
+        else if (primaryStep.kind === "otp") { Island.cardKeys = false; Notifs.copyCode(i); }
+        else openItem(via);
+    }
+    function leaveWith(fn) {
+        const i = peek.item;
+        Island.cardKeys = false;
+        if (!i) return;
+        fn(i);
+        if (Notifs.peek === i && (i.discard || i.leaving)) Notifs.dropPeek();
+    }
+    function keyCommand(c) {
+        const b = buttons(), at = b.indexOf(peek.Window.activeFocusItem);
+        if (c.cmd === "release") Island.cardKeys = false;
+        else if (c.cmd === "button") { const n = b[at < 0 ? (c.delta < 0 ? b.length - 1 : 0) : NK.walk(at, b.length, c.delta)]; if (n) n.forceActiveFocus(Qt.TabFocusReason); }
+        else if (c.cmd === "expand") Notifs.expandPeek();
+        else if (c.cmd === "primary") primary("key");
+        else if (c.cmd === "preview" || c.cmd === "reply") leaveWith(i => Notifs.readInIsland(i, "key"));
+        else if (c.cmd === "action") runAction(peek.acts[c.index].id);
+        else if (c.cmd === "copy") leaveWith(i => Notifs.copyItem(i));
+        else if (c.cmd === "snooze") leaveWith(i => Notifs.snoozeHour(i));
+        else if (c.cmd === "dismiss") { Island.cardKeys = false; Notifs.dismissPeekItem(peek.item); }
+        else return false;
+        return true;
     }
     // The keyboard (Super+Ctrl+↵, Island.cardKeys): Open takes it; Tab or ←→
     // walk the buttons, ↓ shows more (as a pull does), ⌦ dismisses, Esc
@@ -83,13 +109,9 @@ Item {
     Component.onCompleted: if (Island.cardKeys) Qt.callLater(peek.focusFirst)
     function buttons() { return [dismissBtn, go].concat(Array.from({ length: actRow.count }, (_, i) => actRow.itemAt(i))).concat([openBtn, copyBtn, replyBtn]).filter(b => b && b.visible); }
     Keys.onPressed: e => {
-        const b = buttons(), at = b.indexOf(peek.Window.activeFocusItem);
-        if (e.key === Qt.Key_Escape) Island.cardKeys = false;
-        else if (e.key === Qt.Key_Right || e.key === Qt.Key_Left) { const n = b[at + (e.key === Qt.Key_Right ? 1 : -1)]; if (n) n.forceActiveFocus(Qt.TabFocusReason); }
-        else if (e.key === Qt.Key_Down && !peek.expanded) Notifs.expandPeek();
-        else if (e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) { Island.cardKeys = false; Notifs.dismissPeekItem(peek.item); }
-        else return;
-        e.accepted = true;
+        if (!Island.cardKeys) return;
+        const c = NK.cardKey(e.key, e.modifiers, { surface: "peek", actions: peek.acts.length, canReply: peek.canReply, expanded: peek.expanded });
+        if (c.cmd !== "" && peek.keyCommand(c)) e.accepted = true;
     }
 
     Item {
@@ -220,11 +242,11 @@ Item {
             }
             Label {
                 id: hint
-                readonly property string full: peek.hiddenOpen ? "Push up to dismiss" : "Pull down to read · push up to dismiss"
+                readonly property string full: Island.cardKeys ? "↵ " + peek.primaryText + " · ↓ Read · ⌫ Dismiss · Esc" : peek.hiddenOpen ? "Push up to dismiss" : "Pull down to read · push up to dismiss"
                 visible: !peek.expanded && !!peek.item
                 width: parent.width
                 elide: Text.ElideRight
-                text: hintFit.advanceWidth <= width ? full : peek.hiddenOpen ? "Push up to dismiss" : "Pull down to read"
+                text: hintFit.advanceWidth <= width ? full : Island.cardKeys ? "↵ " + peek.primaryText + " · Esc" : peek.hiddenOpen ? "Push up to dismiss" : "Pull down to read"
                 TextMetrics { id: hintFit; font: hint.font; text: hint.full }
                 size: Theme.tFootnote
                 weight: Theme.wMedium
@@ -263,14 +285,14 @@ Item {
         readonly property color c: peek.otp !== "" ? Theme.accent : peek.loud ? peek.tone : Theme.textPrimary
         color: goArea.containsMouse ? Qt.alpha(c, peek.otp !== "" ? 0.36 : 0.3) : Qt.alpha(c, peek.otp !== "" ? 0.24 : 0.16)
         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-        Label { id: goLabel; anchors.centerIn: parent; text: peek.otp !== "" ? "Copy" : peek.acts.length ? peek.acts[0].text : "Open"; size: Theme.tSub; weight: Theme.wMedium; color: peek.otp !== "" ? Theme.textPrimary : go.c }
+        Label { id: goLabel; anchors.centerIn: parent; text: peek.otp !== "" ? "Copy" : peek.primaryText; size: Theme.tSub; weight: Theme.wMedium; color: peek.otp !== "" ? Theme.textPrimary : go.c }
         MouseArea {
             id: goArea
             anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
             onClicked: peek.primary()
         }
         activeFocusOnTab: visible && Island.cardKeys
-        Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { peek.primary(); e.accepted = true; } }
+        Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { peek.primary("key"); e.accepted = true; } }
         FocusRing {}
         Accessible.role: Accessible.Button
         Accessible.name: goLabel.text
@@ -294,7 +316,7 @@ Item {
                 FocusRing {}
                 color: index === 0 ? (actArea.containsMouse ? Qt.rgba(1, 1, 1, 0.92) : Qt.rgba(1, 1, 1, 0.88))
                                    : (actArea.containsMouse ? Theme.pillHover : Theme.pill)
-                Label { id: actLbl; anchors.centerIn: parent; text: modelData.text; size: Theme.tSub; weight: Theme.wMedium; color: index === 0 ? Theme.inkOnLight : Theme.textPrimary }
+                Label { id: actLbl; anchors.centerIn: parent; text: Island.cardKeys ? (index + 1) + "  " + modelData.text : modelData.text; size: Theme.tSub; weight: Theme.wMedium; color: index === 0 ? Theme.inkOnLight : Theme.textPrimary }
                 MouseArea {
                     id: actArea
                     anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -311,17 +333,17 @@ Item {
             height: 28; radius: 14
             width: openLbl.implicitWidth + 22
             activeFocusOnTab: visible && Island.cardKeys
-            Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { peek.openItem(); e.accepted = true; } }
+            Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { peek.openItem("key"); e.accepted = true; } }
             FocusRing {}
             color: openArea.containsMouse ? Qt.rgba(1, 1, 1, 0.92) : Qt.rgba(1, 1, 1, 0.88)
-            Label { id: openLbl; anchors.centerIn: parent; text: "Open"; size: Theme.tSub; weight: Theme.wMedium; color: Theme.inkOnLight }
+            Label { id: openLbl; anchors.centerIn: parent; text: Notifs.jumpable(peek.item) ? "Open" : "Read"; size: Theme.tSub; weight: Theme.wMedium; color: Theme.inkOnLight }
             MouseArea {
                 id: openArea
                 anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                 onClicked: peek.openItem()
             }
             Accessible.role: Accessible.Button
-            Accessible.name: "Open"
+            Accessible.name: openLbl.text
             Accessible.onPressAction: peek.openItem()
         }
         Rectangle {

@@ -17864,7 +17864,7 @@
        "id": "b133",
        "kind": "bind",
        "group": "Shell",
-       "text": "Island: answer its card (a notification, an alarm) from the keyboard",
+       "text": "Notch: take the keyboard (its card, the toasts, the capsules, else the menu)",
        "keys": "SUPER + CTRL + Return",
        "aid": "SUPER+CTRL+RETURN",
        "def": "SUPER + CTRL + Return",
@@ -18319,7 +18319,7 @@
        "id": "b133",
        "kind": "bind",
        "group": "Shell",
-       "text": "Island: answer its card (a notification, an alarm) from the keyboard",
+       "text": "Notch: take the keyboard (its card, the toasts, the capsules, else the menu)",
        "keys": "SUPER + CTRL + Return",
        "aid": "SUPER+CTRL+RETURN",
        "def": "SUPER + CTRL + Return",
@@ -18783,7 +18783,7 @@
        "id": "b133",
        "kind": "bind",
        "group": "Shell",
-       "text": "Island: answer its card (a notification, an alarm) from the keyboard",
+       "text": "Notch: take the keyboard (its card, the toasts, the capsules, else the menu)",
        "keys": "SUPER + CTRL + Return",
        "aid": "SUPER+CTRL+RETURN",
        "def": "SUPER + CTRL + Return",
@@ -88935,6 +88935,504 @@
        "field": "",
        "scope": "dictations"
       }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "popups/keyboard-stack",
+   "name": "popups",
+   "panel": "../notifications/Popups",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Notifs",
+     "at",
+     "items.0.actions",
+     [
+      {
+       "id": "allow",
+       "text": "Allow"
+      },
+      {
+       "id": "deny",
+       "text": "Deny"
+      }
+     ]
+    ],
+    [
+     "Notifs",
+     "at",
+     "items.0.popup",
+     true
+    ],
+    [
+     "Notifs",
+     "at",
+     "items.1.popup",
+     true
+    ],
+    [
+     "Notifs",
+     "at",
+     "items.3.popup",
+     true
+    ],
+    [
+     "Notifs",
+     "toastsPinned",
+     true
+    ]
+   ],
+   "calls": [
+    [
+     "placeAll",
+     [
+      "@screen"
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "popups/keyboard-single",
+   "name": "popups",
+   "panel": "../notifications/Popups",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Notifs",
+     "at",
+     "items.0.popup",
+     true
+    ],
+    [
+     "Notifs",
+     "toastsPinned",
+     true
+    ]
+   ],
+   "calls": [
+    [
+     "placeAll",
+     [
+      "@screen"
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "popups/keyboard-worst",
+   "name": "popups",
+   "panel": "../notifications/Popups",
+   "window": true,
+   "kind": "worst",
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Notifs",
+     "at",
+     "items.2.actions",
+     [
+      {
+       "id": "a",
+       "text": "Approve the very long deployment request"
+      },
+      {
+       "id": "b",
+       "text": "Deny"
+      },
+      {
+       "id": "c",
+       "text": "Open the run log"
+      }
+     ]
+    ],
+    [
+     "Notifs",
+     "at",
+     "items.2.popup",
+     true
+    ],
+    [
+     "Notifs",
+     "toastsPinned",
+     true
+    ]
+   ],
+   "calls": [
+    [
+     "placeAll",
+     [
+      "@screen"
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "notch/peek-keyboard",
+   "name": "notch",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "expectWindow": {
+    "peekHere": true
+   },
+   "settle": 1000,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Notifs",
+     "centerOpen",
+     false
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Notifs",
+     "items",
+     []
+    ],
+    [
+     "Notifs",
+     "peek",
+     null
+    ],
+    [
+     "Notifs",
+     "peekQueue",
+     []
+    ],
+    [
+     "Notifs",
+     "muxAt",
+     0
+    ],
+    [
+     "Notifs",
+     "peekOn",
+     "@screen"
+    ],
+    [
+     "Notifs",
+     "peekHeld",
+     true
+    ],
+    [
+     "Notifs",
+     "call",
+     "stageRoute",
+     [
+      [
+       {
+        "nid": 341,
+        "time": "@now-1000ms",
+        "app": "Power",
+        "title": "Battery at 15 %",
+        "body": "About 40 min left.",
+        "full": "",
+        "thread": "",
+        "status": "",
+        "statusGlyph": "",
+        "statusTone": "",
+        "icon": "",
+        "savedIcon": "",
+        "groupKey": "Power",
+        "focusClass": "",
+        "jump": "",
+        "event": "",
+        "agentState": "",
+        "agentTool": false,
+        "url": "",
+        "quiet": false,
+        "island": false,
+        "category": "",
+        "urgency": 1,
+        "severity": "warning",
+        "actions": [],
+        "hasDefault": true,
+        "replyable": false
+       }
+      ]
+     ]
+    ],
+    [
+     "Island",
+     "cardKeys",
+     true
+    ]
+   ]
+  },
+  {
+   "id": "notch/peek-keyboard-read",
+   "name": "notch",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "expectWindow": {
+    "peekHere": true
+   },
+   "settle": 1000,
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Notifs",
+     "centerOpen",
+     false
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Notifs",
+     "items",
+     []
+    ],
+    [
+     "Notifs",
+     "peek",
+     null
+    ],
+    [
+     "Notifs",
+     "peekQueue",
+     []
+    ],
+    [
+     "Notifs",
+     "muxAt",
+     0
+    ],
+    [
+     "Notifs",
+     "peekOn",
+     "@screen"
+    ],
+    [
+     "Notifs",
+     "peekHeld",
+     true
+    ],
+    [
+     "Notifs",
+     "call",
+     "stageRoute",
+     [
+      [
+       {
+        "nid": 342,
+        "time": "@now-1000ms",
+        "app": "Backup",
+        "title": "Nightly backup finished with 3 warnings",
+        "body": "Skipped 3 files that changed while copying; the rest is safe.",
+        "full": "",
+        "thread": "",
+        "status": "",
+        "statusGlyph": "",
+        "statusTone": "",
+        "icon": "",
+        "savedIcon": "",
+        "groupKey": "Backup",
+        "focusClass": "",
+        "jump": "",
+        "event": "",
+        "agentState": "",
+        "agentTool": false,
+        "url": "",
+        "quiet": false,
+        "island": false,
+        "category": "",
+        "urgency": 1,
+        "severity": "warning",
+        "actions": [],
+        "hasDefault": false,
+        "replyable": false
+       }
+      ]
+     ]
+    ],
+    [
+     "Island",
+     "cardKeys",
+     true
+    ]
+   ]
+  },
+  {
+   "id": "welcome/keyboard-notes",
+   "name": "welcome",
+   "panel": "WelcomePanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Welcome",
+     "version",
+     "0.2.1"
+    ],
+    [
+     "Welcome",
+     "loaded",
+     true
+    ],
+    [
+     "Welcome",
+     "settingsChecked",
+     true
+    ],
+    [
+     "Welcome",
+     "announced",
+     true
+    ],
+    [
+     "Welcome",
+     "seen",
+     "0.2.0"
+    ],
+    [
+     "Welcome",
+     "notes",
+     [
+      {
+       "group": "The notch from the keyboard",
+       "text": "Super+Ctrl+↵ takes the keyboard to what the notch shows: its card first, then the toasts (fanned out, their clocks paused), then the capsules (← → between them, M for the notch menu), else the notch menu. Press it again, or Esc, and the keyboard goes back to your window."
+      },
+      {
+       "group": "The notch from the keyboard",
+       "text": "Super+Shift+⌫ dismisses the newest peek, toast or card without taking the keyboard from your window."
+      },
+      {
+       "group": "Power & Idle",
+       "text": "Settings → Power & Idle shows every hold keeping the screen awake right now (Caffeine, an app, fullscreen, a call, a screen share) and the next idle step, with per-app rules to keep awake or to ignore."
+      },
+      {
+       "group": "Reliability",
+       "text": "Restart into another system once (BootNext) from Power, without changing the default."
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "keys/essentials",
+   "name": "keys",
+   "panel": "KeysPanel",
+   "kind": "typical",
+   "calls": [
+    [
+     "load",
+     [
+      [
+       {
+        "id": "b1",
+        "kind": "bind",
+        "group": "Shell",
+        "text": "Launcher",
+        "keys": "SUPER + A",
+        "aid": "SUPER+A"
+       },
+       {
+        "id": "b2",
+        "kind": "bind",
+        "group": "Shell",
+        "text": "Notifications",
+        "keys": "SUPER + N",
+        "aid": "SUPER+N"
+       },
+       {
+        "id": "b3",
+        "kind": "bind",
+        "group": "Shell",
+        "text": "Agents: go to the one that needs you",
+        "keys": "SUPER + CTRL + A",
+        "aid": "SUPER+CTRL+A"
+       },
+       {
+        "id": "b4",
+        "kind": "bind",
+        "group": "Shell",
+        "text": "Controls: Wi-Fi, Bluetooth, sound, Do Not Disturb",
+        "keys": "SUPER + CTRL + space",
+        "aid": "SUPER+CTRL+SPACE"
+       },
+       {
+        "id": "b5",
+        "kind": "bind",
+        "group": "Shell",
+        "text": "Open the newest notification",
+        "keys": "SUPER + SHIFT + ALT + N",
+        "aid": "SUPER+ALT+SHIFT+N"
+       },
+       {
+        "id": "b6",
+        "kind": "bind",
+        "group": "Shell",
+        "text": "Notch: take the keyboard (its card, the toasts, the capsules, else the menu)",
+        "keys": "SUPER + CTRL + Return",
+        "aid": "SUPER+CTRL+RETURN"
+       },
+       {
+        "id": "b7",
+        "kind": "bind",
+        "group": "Shell",
+        "text": "Dismiss the newest notification or card (keeps your window focused)",
+        "keys": "SUPER + SHIFT + BackSpace",
+        "aid": "SUPER+SHIFT+BACKSPACE"
+       },
+       {
+        "id": "b8",
+        "kind": "bind",
+        "group": "Shell",
+        "text": "Power menu",
+        "keys": "SUPER + BACKSPACE",
+        "aid": "SUPER+BACKSPACE"
+       },
+       {
+        "id": "b9",
+        "kind": "bind",
+        "group": "Windows",
+        "text": "Close window",
+        "keys": "SUPER + Q",
+        "aid": "SUPER+Q"
+       },
+       {
+        "id": "b10",
+        "kind": "bind",
+        "group": "Launch",
+        "text": "Terminal",
+        "keys": "SUPER + Return",
+        "aid": "SUPER+RETURN"
+       }
+      ],
+      true
      ]
     ]
    ]

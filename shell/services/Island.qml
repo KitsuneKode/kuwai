@@ -204,6 +204,20 @@ Singleton {
     // itself (typing would land in it). Tab or ←→ between its buttons, ↵
     // presses, Esc gives the keyboard back; off once the card goes.
     property bool cardKeys: false
+    property string railScreen: ""
+    property string railAnswer: ""
+    signal railRequested(string screenName)
+    signal railReleased()
+    function requestRail(screenName) {
+        railAnswer = "";
+        railRequested(screenName || "");
+        return railAnswer !== "";
+    }
+    function releaseRail() {
+        if (railScreen === "") return;
+        railReleased();
+        railScreen = "";
+    }
     property bool notchMenu: false
     property string notchMenuScreen: ""
     property bool rehearseReminder: false

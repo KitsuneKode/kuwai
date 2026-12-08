@@ -124,6 +124,7 @@ Working on kuwai from a clone: `kuwai channel dev` runs your clone, and `kuwai p
 ## Documentation
 
 - [User manual](docs/manual/README.md): install, keybindings, settings, the island, notifications, updates, looks, display, audio, the assistant, doctor and security
+- [Keyboard reference](docs/KEYBOARD.md): the notch, notifications and the everyday keys without a mouse
 - [Design system](docs/DESIGN.md): material, type, colour, motion and the shared components
 - [Roadmap](docs/ROADMAP-public.md), [changelog](CHANGELOG.md), [security policy](SECURITY.md) and [contributing](CONTRIBUTING.md)
 

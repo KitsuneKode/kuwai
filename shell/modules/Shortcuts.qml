@@ -9,8 +9,10 @@ import Quickshell
 import Quickshell.Hyprland
 import qs.config
 import qs.services
+import "../services/notchKeys.mjs" as NK
 
 Scope {
+    id: root
     readonly property string fKeys: Settings.loaded ? Settings.fKeys : ""
     onFKeysChanged: if (fKeys) Hyprland.dispatch(fKeys === "plain" ? "kuwai.fkeys(true)" : "kuwai.fkeys(false)")
     // The island's card from the keyboard (Island.cardKeys): only while one
@@ -28,15 +30,41 @@ Scope {
     GlobalShortcut {
         appid: "kuwai"
         name: "island-card"
-        description: "Island: keyboard control for active card"
+        description: "Notch: take the keyboard (its card, the toasts, the capsules, else the notch menu); again gives it back"
         onPressed: {
             const m = Moments.now;
-            if (Notifs.peek === null && Moments.card === null && m && m.kind === "command" && m.go) {
+            if (!Island.cardKeys && Notifs.peek === null && Moments.card === null && m && m.kind === "command" && m.go) {
                 Moments.dismissNow();
                 m.go();
                 return;
             }
-            Island.cardKeys = !Island.cardKeys && (Notifs.peek !== null || Moments.card !== null || Alerts.banner !== null);
+            const held = Island.cardKeys ? "card" : Notifs.toastsPinned ? "toasts" : Island.railScreen !== "" ? "rail" : Island.notchMenu ? "menu" : "";
+            const step = NK.smartGrab({ held: held, card: root.cardUp, toasts: Notifs.popups.filter(i => !i.leaving).length });
+            if (step === "release") {
+                Island.cardKeys = false;
+                Notifs.toastsPinned = false;
+                Island.releaseRail();
+                Island.closeNotchMenu();
+            } else if (step === "card") Island.cardKeys = true;
+            else if (step === "toasts") Notifs.toastsPinned = true;
+            else if (!Island.requestRail(Screens.focusedName)) Island.openNotchMenu(Screens.focusedName);
+        }
+    }
+    GlobalShortcut {
+        appid: "kuwai"
+        name: "dismiss-latest"
+        description: "Dismiss the newest notification, toast or card, without taking the keyboard"
+        onPressed: {
+            const top = Notifs.popups.find(i => !i.leaving) || null;
+            const card = Moments.card;
+            const t = NK.dismissTarget({ peek: Notifs.peek !== null, toasts: top ? 1 : 0, card: card !== null,
+                                         alarm: card !== null && ["alarm", "reminder", "timer"].indexOf(card.kind || card.key || "") >= 0,
+                                         banner: Alerts.banner !== null, moment: Moments.now !== null });
+            if (t === "peek") Notifs.dismissPeekItem(Notifs.peek);
+            else if (t === "toast") Notifs.dismiss(top);
+            else if (t === "card") Moments.dropCard();
+            else if (t === "banner") Alerts.dismiss();
+            else if (t === "moment") Moments.dismissNow();
         }
     }
     GlobalShortcut {
@@ -51,6 +79,8 @@ Scope {
             if (Notes.shown) Notes.hide();
             if (Assistant.open && !Assistant.yielded) Assistant.hide();
             Island.cardKeys = false;
+            Notifs.toastsPinned = false;
+            Island.releaseRail();
             Island.dismissed();
         }
     }

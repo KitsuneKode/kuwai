@@ -1,0 +1,88 @@
+# kuwai from the keyboard
+
+Everything kuwai shows can be reached and answered without a mouse. This page
+is the short version; `Super+/` lists every shortcut of the running config
+(the **Essentials** sit at the top), and `?` in the Notification Center shows
+its own keys.
+
+## The two keys for the notch
+
+| Keys | What it does |
+|---|---|
+| `Super+Ctrl+↵` | **Take the keyboard** to what the notch is showing. Press again (or `Esc`) to give it back to your window. |
+| `Super+Shift+⌫` | **Dismiss the newest** peek, toast or card. Your window keeps the keyboard. |
+| `Super+Shift+Alt+N` | Open the newest notification (or read it, when it opens nothing). |
+| `Super+N` | The Notification Center. |
+
+`Super+Ctrl+↵` picks the first of these that is on screen:
+
+1. **A card in the notch**: a notification peek, an alarm, a reminder, a
+   device, an output, a power or system banner. Its timer pauses while you
+   are on it.
+2. **Toasts** in the top-right corner: the stack fans out, every toast's
+   clock pauses, and the front one is selected.
+3. **Capsules** beside the notch (the capsule rail): the most urgent one opens
+   its card — an agent waiting on you first, then music, minimized windows,
+   usage, Caffeine, system alerts, updates, your own status.
+4. **Nothing**: the notch menu opens.
+
+`Super+Shift+⌫` never touches a ringing alarm, reminder or timer: those wait
+for an answer.
+
+## Inside a card
+
+The same keys on a toast, a notch peek and a capsule card. The key hints and
+the focus ring appear only while the keyboard is on the card.
+
+| Keys | What it does |
+|---|---|
+| `↵` / `Space` | The obvious thing: copy a one-time code, else an Approve/Stop-like button, else open the app, else read the whole message. |
+| `1` `2` `3` | Press the card's buttons, in order. |
+| `↑` `↓` (`Tab`, `Shift+Tab`) | Toasts: the next or previous toast. Peek: `↓` shows more, `Tab` walks the buttons. Capsule card: its rows. |
+| `←` `→` | Toast or peek: walk its buttons (`↵` presses the one ringed). Capsule rail: the previous or next capsule. |
+| `Home` / `End` | The first or last toast, or row. |
+| `R` | Reply, when the app takes replies. |
+| `C` | Copy the code, or the notification's text. |
+| `P` / `Shift+↵` | Read the whole message in the notch. |
+| `S` | Snooze for an hour. |
+| `D` / `⌫` / `Del` | Dismiss it. `Shift+Del` on the toasts dismisses them all. |
+| `M` | Capsule rail: open the notch menu. |
+| `Esc` | Let go: the keyboard goes back to your window, timers resume. |
+
+With the mouse nothing changes: hover pauses toasts, a click engages a toast,
+right click or the × dismisses, a swipe throws it away.
+
+## Notification Center (`Super+N`)
+
+| Keys | What it does |
+|---|---|
+| `↑` `↓`, `PgUp` `PgDn`, `Home` `End` | Choose a notification. |
+| `↵` | Open it. One that opens nothing (no app action, window or link) is shown in full in the notch instead of being cleared unread. |
+| `P` / `Shift+↵` | Always read the whole message. |
+| `1` `2` `3` | Its buttons, in order. |
+| `C` | Copy its code, or its text. |
+| `R` | Reply. |
+| `S` | Snooze. |
+| `Space` | Walk its buttons (`←` `→`, `Esc` back). |
+| `⌫` / `Del` | Dismiss it. `Shift+Del` clears its group, `Ctrl+Z` undoes. |
+| Type | Search. `Esc` clears, then closes. |
+
+Letter keys act on the selected notification only while the search is empty;
+once you type, they search.
+
+## Everyday keys
+
+| Keys | What it does |
+|---|---|
+| `Super+A` | Launcher: apps, files, settings, actions, a calculator. |
+| `Super+/` | Every shortcut, searchable and runnable. |
+| `Super+Ctrl+Space` | Controls: Wi‑Fi, Bluetooth, sound, Do Not Disturb. |
+| `Super+⌫` | Power menu. Idle rules live in Settings → Power & Idle. |
+| `Super+Ctrl+A` | Go to the agent that needs you; `Super+Shift+N` lists them all. |
+| `Super+V` | Clipboard history. |
+| `Super+Alt+N` | Do Not Disturb. |
+| `Super+Ctrl+I` | Settings. |
+| `Super+L` | Lock. |
+
+Any of these can be moved in Settings → Shortcuts; the Essentials in
+`Super+/` follow the key you chose.
