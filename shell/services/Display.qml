@@ -15,6 +15,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 import qs.config
+import "screenDim.mjs" as ScreenDim
 
 Singleton {
     id: root
@@ -30,6 +31,37 @@ Singleton {
     property int temperature: 6500            // K; 6500 = off (identity)
     readonly property bool nightOn: temperature < 6400
     property int nightWarmth: 4200            // what turning it on restores
+    property var dimDraft: null
+    readonly property bool dimOn: dimDraft ? dimDraft.on : Settings.screenDim
+    readonly property int dimLevel: ScreenDim.clampLevel(dimDraft ? dimDraft.level : Settings.screenDimLevel)
+    readonly property int gamma: ScreenDim.gammaOf(dimOn, dimLevel)
+    readonly property string dimLabel: ScreenDim.label(dimOn, dimLevel)
+    property bool tempKnown: false
+    property bool gammaPending: false
+    onGammaChanged: {
+        if (tempKnown) tempLater.restart();
+        else gammaPending = true;
+    }
+    function setDim(v) {
+        const want = ScreenDim.fromSlider(v);
+        dimDraft = { on: want.on, level: want.on ? want.level : dimLevel };
+        dimCommit.restart();
+    }
+    function toggleDim() {
+        dimDraft = { on: !dimOn, level: dimLevel };
+        dimCommit.restart();
+    }
+    Timer {
+        id: dimCommit
+        interval: Theme.durSlow
+        onTriggered: {
+            const d = root.dimDraft;
+            if (!d) return;
+            Settings.set("screenDimLevel", d.level);
+            Settings.set("screenDim", d.on);
+            root.dimDraft = null;
+        }
+    }
 
     onOutputsChanged: {
         const list = Array.isArray(outputs) ? outputs : [];
@@ -102,11 +134,8 @@ Singleton {
             root.requestedAt = Date.now();
             if (warm.running) { root.warmGen++; warm.running = false; restart(); return; }
             root.warmGen++;
-            if (root.temperature >= 6400) { root.run(["sh", "-c", "hyprctl hyprsunset temperature 6500; hyprctl hyprsunset identity"]); return; }
             warm.at = root.warmGen;
-            warm.command = ["sh", "-c", 'hyprctl hyprsunset temperature "$1" >/dev/null 2>&1 && exit 0; systemctl --user start hyprsunset.service || exit 1; '
-                            + 'for i in 1 2 3 4 5 6 7 8 9 10; do sleep 0.2; hyprctl hyprsunset temperature "$1" >/dev/null 2>&1 && exit 0; done; exit 1',
-                            "sh", String(root.temperature)];
+            warm.command = ScreenDim.argv({ temperature: root.temperature, on: root.dimOn, level: root.dimLevel });
             warm.running = true;
         }
     }
@@ -115,7 +144,7 @@ Singleton {
     Process {
         id: warm
         property int at: 0
-        onExited: code => { if (code !== 0 && warm.at === root.warmGen) root.temperature = 6500; }
+        onExited: code => { if (code !== 0 && warm.at === root.warmGen && root.nightOn) root.temperature = 6500; }
     }
     // The accurate preset holds Night Shift off; the switch says so instead.
     function toggleNight() { if (!nightHeld) setTemperature(nightOn ? 6500 : nightWarmth); }
@@ -371,6 +400,11 @@ Singleton {
         id: temp
         Component.onCompleted: running = true
         command: ["hyprctl", "hyprsunset", "temperature"]
+        onExited: {
+            if (root.tempKnown) return;
+            root.tempKnown = true;
+            if (root.gammaPending || root.gamma < ScreenDim.OFF) { root.gammaPending = false; tempLater.restart(); }
+        }
         stdout: StdioCollector {
             onStreamFinished: {
                 const k = parseInt(text);

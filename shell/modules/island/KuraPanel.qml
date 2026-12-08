@@ -28,6 +28,10 @@ FocusScope {
     readonly property bool grid: K.layout(Kura.gridAuto, gridOverride) === "grid"
     readonly property var sel: current >= 0 && current < hits.length ? hits[current] : null
     readonly property bool hasQuery: !Kura.empty
+    readonly property bool recents: Kura.empty
+    readonly property var scopeInfo: K.scopeOf(Kura.scope)
+    readonly property string recentTitle: Kura.scope === "all" ? "Recent" : "Recent " + scopeInfo.noun
+    readonly property real headH: recents ? Theme.sp(28) : 0
     readonly property bool holdOpen: lookOpen || dupsOpen || Kura.canUndo
     readonly property string selThumb: K.thumbOf(sel, Kura.thumbs)
     readonly property bool selDupsShown: dupsOpen && !!sel && Kura.dups.path === sel.path
@@ -54,6 +58,7 @@ FocusScope {
 
     Component.onCompleted: {
         Kura.hold();
+        Kura.takePrefill();
         input.text = Kura.field;
         input.cursorPosition = Kura.field.length;
         if (hasQuery) Island.pushLayer("kura-query", "", () => { Kura.clear(); }, false);
@@ -127,8 +132,8 @@ FocusScope {
     function ageOf(hit) { return hit ? K.ageLabel(hit.mtime, nowMs) : ""; }
     function metaOf(hit) {
         if (!hit) return "";
-        const parts = Theme.textScale >= 1.5 ? [] : [K.folderOf(hit.path, Kura.home)];
-        if (hit.size > 0) parts.push(K.sizeLabel(hit.size));
+        const parts = Theme.textScale >= 1.5 && hit.onDisk ? [] : [K.whereOf(hit, Kura.home)];
+        if (hit.size > 0 && hit.onDisk) parts.push(K.sizeLabel(hit.size));
         const age = ageOf(hit);
         if (age) parts.push(age);
         return parts.join("  ·  ");
@@ -167,6 +172,8 @@ FocusScope {
             return;
         }
         if (k === Qt.Key_Escape) { event.accepted = false; return; }
+        const alt = (event.modifiers & Qt.AltModifier) !== 0;
+        if (alt && k >= Qt.Key_1 && k < Qt.Key_1 + K.SCOPES.length) { Kura.setScope(K.SCOPES[k - Qt.Key_1].id); event.accepted = true; return; }
         if (k === Qt.Key_Down) go("down");
         else if (k === Qt.Key_Up) go("up");
         else if (k === Qt.Key_PageDown) go("pagedown");
@@ -242,6 +249,23 @@ FocusScope {
             width: parent.width
             spacing: Theme.s2
             Repeater {
+                model: K.SCOPES
+                KuraChip {
+                    required property var modelData
+                    required property int index
+                    text: modelData.label
+                    selected: Kura.scope === modelData.id
+                    option: !selected
+                    onPicked: { Kura.setScope(modelData.id); input.forceActiveFocus(); }
+                    Accessible.description: "Alt+" + (index + 1)
+                }
+            }
+            Item {
+                width: 1
+                height: Theme.sp(24)
+                Rectangle { anchors.centerIn: parent; width: 1; height: Theme.sp(16); color: Theme.edge(1) }
+            }
+            Repeater {
                 model: Kura.folded
                 KuraChip {
                     required property var modelData
@@ -308,6 +332,7 @@ FocusScope {
             boundsBehavior: Flickable.StopAtBounds
             currentIndex: -1
             highlightFollowsCurrentItem: false
+            header: recentHead
             property Item selRow: null
             FluidHighlight {
                 parent: listView.contentItem
@@ -359,6 +384,10 @@ FocusScope {
                     sub: kura.metaOf(row.modelData)
                     subSize: Theme.tFootnote
                     forceStacked: true
+                    trail: KindPill {
+                        visible: text !== ""
+                        text: K.pillOf(row.modelData)
+                    }
                 }
                 MouseArea {
                     anchors.fill: parent
@@ -388,6 +417,7 @@ FocusScope {
             cellHeight: kura.cellH
             boundsBehavior: Flickable.StopAtBounds
             currentIndex: -1
+            header: recentHead
             delegate: Item {
                 id: tile
                 required property var modelData
@@ -451,6 +481,23 @@ FocusScope {
         }
         ScrollFade { flickable: gridView }
         ScrollHint { flickable: gridView; inside: true }
+        Component {
+            id: recentHead
+            Item {
+                width: kura.listW
+                height: kura.headH
+                Label {
+                    visible: kura.recents
+                    anchors { left: parent.left; leftMargin: Theme.s2; right: parent.right; bottom: parent.bottom; bottomMargin: Theme.s1 }
+                    elide: Text.ElideRight
+                    text: kura.recentTitle
+                    size: Theme.tFootnote
+                    weight: Theme.wSemibold
+                    extraTracking: 0.4
+                    color: Theme.textTertiary
+                }
+            }
+        }
 
         SkeletonRows {
             visible: kura.hits.length === 0 && (Kura.phase === "starting" || (Kura.phase === "ready" && !Kura.answered))
@@ -463,12 +510,14 @@ FocusScope {
             icon: Kura.phase === "missing" ? "files" : Kura.phase === "error" ? "warning" : "magnifying-glass"
             title: Kura.phase === "missing" ? "File search isn’t available"
                  : Kura.phase === "error" ? "File search stopped"
+                 : Kura.empty && Kura.scope !== "all" ? "No recent " + kura.scopeInfo.noun
                  : Kura.empty ? "Nothing indexed yet" : "No files match"
             body: Kura.phase === "missing" ? "Its search engine isn’t installed on this computer."
                 : Kura.phase === "error" ? "It quit before answering."
+                : Kura.empty && Kura.scope !== "all" ? "They show up here once Shiori has read them."
                 : Kura.empty ? "Files you download and save show up here." : "Try fewer words, or remove a filter."
-            actionLabel: Kura.phase === "error" ? "Try again" : !Kura.empty && Kura.phase === "ready" ? "Clear search" : ""
-            onActionTriggered: Kura.phase === "error" ? Kura.tryAgain() : Kura.clear()
+            actionLabel: Kura.phase === "error" ? "Try again" : Kura.phase !== "ready" ? "" : !Kura.empty ? "Clear search" : Kura.scope !== "all" ? "Show all" : ""
+            onActionTriggered: Kura.phase === "error" ? Kura.tryAgain() : !Kura.empty ? Kura.clear() : Kura.setScope("all")
         }
     }
 
@@ -542,7 +591,7 @@ FocusScope {
                     anchors.verticalCenter: parent.verticalCenter
                     width: Math.min(implicitWidth, parent.width - (originPill.visible ? originPill.width + Theme.s2 : 0))
                     elide: Text.ElideRight
-                    text: kura.sel ? [kura.sel.size > 0 ? K.sizeLabel(kura.sel.size) : "", kura.ageOf(kura.sel)].filter(x => x).join("  ·  ") : ""
+                    text: kura.sel ? [kura.sel.size > 0 && kura.sel.onDisk ? K.sizeLabel(kura.sel.size) : "", kura.ageOf(kura.sel)].filter(x => x).join("  ·  ") : ""
                     size: Theme.tFootnote
                     color: Theme.textSecondary
                     tabular: true
@@ -552,11 +601,11 @@ FocusScope {
                 id: folderLine
                 width: parent.width
                 elide: Text.ElideMiddle
-                text: kura.sel ? K.folderOf(kura.sel.path, Kura.home) : ""
+                text: K.whereOf(kura.sel, Kura.home)
                 size: Theme.tFootnote
                 color: Theme.textTertiary
                 HoverHandler { id: folderHover }
-                Tip { text: kura.sel ? kura.sel.path : ""; shown: folderHover.hovered && folderLine.truncated }
+                Tip { text: kura.sel && kura.sel.onDisk ? kura.sel.path : ""; shown: folderHover.hovered && folderLine.truncated && !!kura.sel && kura.sel.onDisk }
             }
         }
 
@@ -616,30 +665,35 @@ FocusScope {
             id: actions
             anchors { left: parent.left; bottom: parent.bottom }
             spacing: Theme.s2
+            readonly property bool disk: !!kura.sel && kura.sel.onDisk
             Ui.Button {
-                text: "Open"
+                text: actions.disk ? "Open" : "Copy text"
                 size: Theme.tSub
                 onClicked: kura.openSel()
             }
             Ui.Button {
+                visible: actions.disk
                 kind: "quiet"
                 icon: "folder-open"
                 label: "Show in folder"
                 onClicked: if (kura.sel) Kura.reveal(kura.sel)
             }
             Ui.Button {
+                visible: actions.disk
                 kind: "quiet"
                 icon: "copy"
                 label: "Copy file"
                 onClicked: if (kura.sel) Kura.copyUri(kura.sel)
             }
             Ui.Button {
+                visible: actions.disk
                 kind: "quiet"
                 icon: "tray-arrow-down"
                 label: "Keep on the shelf"
                 onClicked: if (kura.sel) Kura.shelve(kura.sel)
             }
             Ui.Button {
+                visible: actions.disk
                 kind: "quiet"
                 icon: "trash"
                 label: "Move to Trash"
@@ -719,6 +773,7 @@ FocusScope {
             clip: true
             hints: Theme.textScale >= 1.5
                 ? [["↩", "Open"], ["space", "Look"], ["esc", "Back"]]
+                : kura.recents ? [["↩", kura.sel && !kura.sel.onDisk ? "Copy" : "Open"], ["⇧↩", "Show in folder"], ["space", "Look"], ["⌥1–5", "Filter"], ["tab", kura.grid ? "List" : "Grid"], ["esc", "Back"]]
                 : [["↩", "Open"], ["⇧↩", "Show in folder"], ["space", "Look"], ["tab", kura.grid ? "List" : "Grid"], ["⌃D", "Copies"], ["⌃S", "Shelf"], ["esc", "Back"]]
         }
         Label {

@@ -10,7 +10,7 @@
  * @typedef {"search" | "calc" | "pkg" | "proc" | "emoji" | "glyph" | "modes"} ModeId
  * @typedef {{ id: ModeId, prefix: string, title: string, sub: string, glyph: string }} Mode
  * @typedef {"tap" | "hold" | "none"} CommitKind
- * @typedef {{ kind?: string, end?: string, pkg?: { installed?: boolean, aur?: boolean, flatpak?: boolean } }} Row
+ * @typedef {{ kind?: string, end?: string, onDisk?: boolean, pkg?: { installed?: boolean, aur?: boolean, flatpak?: boolean } }} Row
  * @typedef {{ query: string, row?: Row | null, onDock?: boolean, tips?: boolean, textScale?: number, tape?: boolean }} HintContext
  * @typedef {{ page: string, name: string, sub: string, also: string, glyph: string }} SettingsJump
  */
@@ -32,7 +32,7 @@ export const PICKER = Object.freeze(["calc", "emoji", "glyph", "proc", "pkg"]);
 /** @type {Readonly<Record<string, string>>} */
 export const VERBS = Object.freeze({
     findpkg: "Search", app: "Open", window: "Switch to", action: "Run", calc: "Copy", mode: "Use",
-    emoji: "Type", glyph: "Type", symbol: "Type", file: "Open", web: "Search", timer: "Start", pkg: "Install", proc: "End"
+    emoji: "Type", glyph: "Type", symbol: "Type", file: "Open", kura: "Open", web: "Search", timer: "Start", pkg: "Install", proc: "End"
 });
 
 /** @type {ReadonlyArray<SettingsJump>} */
@@ -107,6 +107,7 @@ export function commitOf(row) {
 export function verbOf(row) {
     if (!row || !row.kind) return "";
     if (row.kind === "pkg") return row.pkg && row.pkg.installed ? "Remove" : row.pkg && row.pkg.aur ? "Review" : "Install";
+    if (row.kind === "kura" && !row.onDisk) return "Show";
     return VERBS[row.kind] || "";
 }
 
@@ -117,6 +118,8 @@ export function hints(ctx) {
     const kind = row && row.kind;
     const big = (ctx.textScale || 1) >= 1.5;
     if (kind === "file") return [["↵", "Open"], ["Ctrl+↵", "Folder"], ["Alt+↵", "Copy path"], esc];
+    if (kind === "kura" && row && row.onDisk) return [["↵", "Open"], ["Ctrl+↵", "Folder"], ["Alt+↵", "Copy path"]].concat(big ? [] : [esc]);
+    if (kind === "kura") return [["↵", "Show in Files"], ["Alt+↵", "Copy text"], esc];
     if (ctx.onDock) return [["←→", "App"], ["↵", "Open"], ["Alt+1–8", "Open one"], esc];
     const mode = modeOf(ctx.query);
     if (mode === "proc") return [commitOf(row) === "hold" ? ["Hold ↵", "End"] : ["↵", "End"], ["Hold Ctrl+↵", "Force quit"]].concat(big ? [] : [esc]);

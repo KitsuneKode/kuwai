@@ -12,6 +12,7 @@ Rectangle {
     property bool quiet: false
     property bool origin: false
     property bool chosen: false
+    property bool selected: false
     property real maxWidth: 0
     signal picked()
     signal removeRequested()
@@ -23,9 +24,13 @@ Rectangle {
     width: implicitWidth
     height: implicitHeight
     radius: height / 2
-    color: area.pressed ? Theme.wash(4) : area.containsMouse || chosen ? Theme.wash(3) : adds || quiet ? "transparent" : Theme.wash(2)
+    color: area.pressed || selected ? Theme.wash(4) : area.containsMouse || chosen ? Theme.wash(3) : adds || quiet ? "transparent" : Theme.wash(2)
     border.width: chosen ? Theme.focusRingW : 1
-    border.color: chosen ? Theme.focusRing : adds ? Theme.edge(2) : Theme.edge(1)
+    border.color: chosen ? Theme.focusRing : selected || adds ? Theme.edge(2) : Theme.edge(1)
+    Accessible.role: Accessible.Button
+    Accessible.name: text
+    Accessible.checkable: selected
+    Accessible.checked: selected
     scale: area.pressed ? Theme.pressScaleSmall : 1
     activeFocusOnTab: true
     Keys.onPressed: e => {

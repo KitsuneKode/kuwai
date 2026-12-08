@@ -406,6 +406,183 @@
    ]
   },
   {
+   "id": "media/lyrics",
+   "name": "media",
+   "panel": "MediaPanel",
+   "kind": "typical",
+   "props": {
+    "lyricsOpen": true,
+    "lyricsStage": {
+     "status": "found",
+     "synced": "[00:00.00]\n[00:12.40]Lanterns on the water, slow tide pulling in\n[00:24.10]Paper boats we folded when the summer wore thin\n[00:36.80]Every light a promise that the morning keeps\n[00:49.30]Hold it while it's burning, let it settle when it sleeps\n[01:02.00]Slow tide, slow tide\n[01:10.50]Carry what we couldn't say\n[01:18.90]Slow tide, slow tide\n[01:27.20]Bring it back another day\n[01:40.00]Harbour bells are ringing through the fog along the pier\n[01:52.60]Every year the water moves a little nearer here\n[02:05.30]Slow tide, slow tide\n[02:13.70]Carry what we couldn't say",
+     "plain": "",
+     "source": "lrclib"
+    }
+   },
+   "set": [
+    [
+     "Media",
+     "active",
+     null
+    ],
+    [
+     "Media",
+     "staged",
+     true
+    ],
+    [
+     "Media",
+     "call",
+     "stagePlayer",
+     [
+      {
+       "identity": "Spotify",
+       "desktopEntry": "spotify",
+       "dbusName": "org.mpris.MediaPlayer2.spotify",
+       "trackTitle": "Slow Tide",
+       "trackArtist": "The Paper Lanterns",
+       "trackArtUrl": "file:///home/test/cover-sample.png",
+       "metadata": {},
+       "playbackState": 1,
+       "isPlaying": true,
+       "lengthSupported": true,
+       "length": 243,
+       "positionSupported": true,
+       "position": 81,
+       "canSeek": true,
+       "canGoNext": true,
+       "canGoPrevious": true,
+       "canTogglePlaying": true,
+       "canControl": true,
+       "canRaise": true,
+       "loopSupported": true,
+       "loopState": 0,
+       "shuffleSupported": true,
+       "shuffle": false
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "media/lyrics-plain",
+   "name": "media",
+   "panel": "MediaPanel",
+   "kind": "worst",
+   "props": {
+    "lyricsOpen": true,
+    "lyricsStage": {
+     "status": "found",
+     "synced": "",
+     "plain": "Verse one, sung softly over a piano that nobody tuned since the winter before last and still somehow sounds right\n\nAntidisestablishmentarianism-without-a-single-space-anywhere-in-the-whole-line-at-all\n写真の中の海はまだ青いままで\nChorus\nHold it while it's burning\nLet it settle when it sleeps\nHold it while it's burning\nLet it settle when it sleeps\nBridge (spoken)\nOutro",
+     "source": "cache"
+    }
+   },
+   "set": [
+    [
+     "Media",
+     "active",
+     null
+    ],
+    [
+     "Media",
+     "staged",
+     true
+    ],
+    [
+     "Media",
+     "call",
+     "stagePlayer",
+     [
+      {
+       "identity": "Spotify",
+       "desktopEntry": "spotify",
+       "dbusName": "org.mpris.MediaPlayer2.spotify",
+       "trackTitle": "A Song With An Unreasonably Long Title That Keeps Going Past Every Edge (Live at the Harbour, Remastered 2026)",
+       "trackArtist": "The Paper Lanterns featuring Everyone Who Ever Played With Them",
+       "trackArtUrl": "file:///home/test/cover-sample.png",
+       "metadata": {},
+       "playbackState": 1,
+       "isPlaying": true,
+       "lengthSupported": true,
+       "length": 243,
+       "positionSupported": true,
+       "position": 81,
+       "canSeek": false,
+       "canGoNext": true,
+       "canGoPrevious": true,
+       "canTogglePlaying": true,
+       "canControl": true,
+       "canRaise": true,
+       "loopSupported": true,
+       "loopState": 0,
+       "shuffleSupported": true,
+       "shuffle": false
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "media/lyrics-none",
+   "name": "media",
+   "panel": "MediaPanel",
+   "kind": "typical",
+   "props": {
+    "lyricsOpen": true,
+    "lyricsStage": {
+     "status": "none",
+     "synced": "",
+     "plain": "",
+     "source": "lrclib"
+    }
+   },
+   "set": [
+    [
+     "Media",
+     "active",
+     null
+    ],
+    [
+     "Media",
+     "staged",
+     true
+    ],
+    [
+     "Media",
+     "call",
+     "stagePlayer",
+     [
+      {
+       "identity": "Spotify",
+       "desktopEntry": "spotify",
+       "dbusName": "org.mpris.MediaPlayer2.spotify",
+       "trackTitle": "Slow Tide",
+       "trackArtist": "The Paper Lanterns",
+       "trackArtUrl": "file:///home/test/cover-sample.png",
+       "metadata": {},
+       "playbackState": 1,
+       "isPlaying": true,
+       "lengthSupported": true,
+       "length": 243,
+       "positionSupported": true,
+       "position": 81,
+       "canSeek": true,
+       "canGoNext": true,
+       "canGoPrevious": true,
+       "canTogglePlaying": true,
+       "canControl": true,
+       "canRaise": true,
+       "loopSupported": true,
+       "loopState": 0,
+       "shuffleSupported": true,
+       "shuffle": false
+      }
+     ]
+    ]
+   ]
+  },
+  {
    "id": "media/video",
    "name": "media",
    "panel": "MediaPanel",
@@ -19554,6 +19731,296 @@
      "Island",
      "prefill",
      "! "
+    ]
+   ]
+  },
+  {
+   "id": "launcher/shiori",
+   "name": "launcher",
+   "panel": "LauncherPanel",
+   "kind": "typical",
+   "props": {
+    "query": "standup"
+   },
+   "set": [
+    [
+     "Kura",
+     "pinned",
+     true
+    ],
+    [
+     "Kura",
+     "call",
+     "stage",
+     [
+      {
+       "folded": [],
+       "chips": [],
+       "hits": [],
+       "field": "",
+       "peek": [
+        {
+         "id": 61,
+         "path": "voxtype-meeting:m-standup",
+         "name": "Design standup",
+         "kind": "meeting",
+         "mime": "text/plain",
+         "size": 0,
+         "mtime": "@now-3600s",
+         "origin_label": "Meeting",
+         "origin": {
+          "kind": "folder",
+          "label": "Meeting"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "Ada: the glass ladder needs one more step. Lin: let's try the notch at 2x before Friday.",
+         "score": 8.39,
+         "source": "meeting"
+        },
+        {
+         "id": 62,
+         "path": "voxtype-dictation:c883a5f1872c4359",
+         "name": "We need to fix Reaper's preview window, it's laggy when you resize it",
+         "kind": "dictation",
+         "mime": "text/plain",
+         "size": 1190,
+         "mtime": "@now-7200s",
+         "origin_label": "Dictation",
+         "origin": {
+          "kind": "folder",
+          "label": "Dictation"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "We need to fix Reaper's preview window, it's laggy when you resize it. It's not very performant at the moment.",
+         "score": 8.38,
+         "source": "dictation"
+        },
+        {
+         "id": 60,
+         "path": "/home/test/Pictures/Screenshots/Screenshot_20261208_101012.png",
+         "name": "Screenshot_20261208_101012.png",
+         "kind": "screenshot",
+         "mime": "image/png",
+         "size": 1128724,
+         "mtime": "@now-300s",
+         "origin_label": "Screenshot",
+         "origin": {
+          "kind": "folder",
+          "label": "Screenshot"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": "/home/test/walls/night.jpg",
+         "snippet": "Build failed: 3 errors in LauncherPanel.qml",
+         "score": 8.4,
+         "source": "file"
+        }
+       ]
+      }
+     ]
+    ],
+    [
+     "Island",
+     "lastQuery",
+     ""
+    ],
+    [
+     "Island",
+     "prefill",
+     "standup"
+    ]
+   ]
+  },
+  {
+   "id": "launcher/shiori-files",
+   "name": "launcher",
+   "panel": "LauncherPanel",
+   "kind": "worst",
+   "props": {
+    "query": "f "
+   },
+   "set": [
+    [
+     "Kura",
+     "pinned",
+     true
+    ],
+    [
+     "Kura",
+     "call",
+     "stage",
+     [
+      {
+       "folded": [],
+       "chips": [],
+       "hits": [],
+       "field": "",
+       "peek": [
+        {
+         "id": 60,
+         "path": "/home/test/Pictures/Screenshots/Screenshot_20261208_101012.png",
+         "name": "Screenshot_20261208_101012.png",
+         "kind": "screenshot",
+         "mime": "image/png",
+         "size": 1128724,
+         "mtime": "@now-300s",
+         "origin_label": "Screenshot",
+         "origin": {
+          "kind": "folder",
+          "label": "Screenshot"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": "/home/test/walls/night.jpg",
+         "snippet": "Build failed: 3 errors in LauncherPanel.qml",
+         "score": 8.4,
+         "source": "file"
+        },
+        {
+         "id": 61,
+         "path": "voxtype-meeting:m-standup",
+         "name": "Design standup",
+         "kind": "meeting",
+         "mime": "text/plain",
+         "size": 0,
+         "mtime": "@now-3600s",
+         "origin_label": "Meeting",
+         "origin": {
+          "kind": "folder",
+          "label": "Meeting"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "Ada: the glass ladder needs one more step. Lin: let's try the notch at 2x before Friday.",
+         "score": 8.39,
+         "source": "meeting"
+        },
+        {
+         "id": 62,
+         "path": "voxtype-dictation:c883a5f1872c4359",
+         "name": "We need to fix Reaper's preview window, it's laggy when you resize it",
+         "kind": "dictation",
+         "mime": "text/plain",
+         "size": 1190,
+         "mtime": "@now-7200s",
+         "origin_label": "Dictation",
+         "origin": {
+          "kind": "folder",
+          "label": "Dictation"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "We need to fix Reaper's preview window, it's laggy when you resize it. It's not very performant at the moment.",
+         "score": 8.38,
+         "source": "dictation"
+        },
+        {
+         "id": 63,
+         "path": "/home/test/Documents/Quarterly report Q3.pdf",
+         "name": "Quarterly report Q3.pdf",
+         "kind": "pdf",
+         "mime": "application/pdf",
+         "size": 1286103,
+         "mtime": "@now-86400s",
+         "origin_label": "",
+         "origin": null,
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "Quarterly report, third quarter.",
+         "score": 8.37,
+         "source": "file"
+        },
+        {
+         "id": 64,
+         "path": "/home/test/.local/share/reaper/notes.jsonl",
+         "name": "Reaper capture notes",
+         "kind": "note",
+         "mime": "application/pdf",
+         "size": 4200,
+         "mtime": "@now-172800s",
+         "origin_label": "",
+         "origin": null,
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "Try the preview at half resolution while dragging.",
+         "score": 8.36,
+         "source": "reaper-notes"
+        },
+        {
+         "id": 65,
+         "path": "/home/test/Downloads/lease.pdf",
+         "name": "lease.pdf",
+         "kind": "pdf",
+         "mime": "application/pdf",
+         "size": 742243,
+         "mtime": "@now-259200s",
+         "origin_label": "",
+         "origin": null,
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "",
+         "score": 8.35,
+         "source": "file"
+        },
+        {
+         "id": 66,
+         "path": "/home/test/Documents/Archive/2026/Household/Paperwork/Final final v7 – signed scan of the tenancy agreement renewal with every annex (2).pdf",
+         "name": "Final final v7 – signed scan of the tenancy agreement renewal with every annex (2).pdf",
+         "kind": "pdf",
+         "mime": "application/pdf",
+         "size": 48200000000,
+         "mtime": "@now-34560000s",
+         "origin_label": "",
+         "origin": null,
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "",
+         "score": 8.34,
+         "source": "file"
+        }
+       ]
+      }
+     ]
+    ],
+    [
+     "Island",
+     "lastQuery",
+     ""
+    ],
+    [
+     "Island",
+     "prefill",
+     "f "
     ]
    ]
   },
@@ -88140,6 +88607,333 @@
         }
        ],
        "field": "tenancy renewal signed scan with every annex and photos"
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "kura/recents",
+   "name": "kura",
+   "panel": "KuraPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Kura",
+     "pinned",
+     true
+    ],
+    [
+     "Kura",
+     "call",
+     "stage",
+     [
+      {
+       "folded": [],
+       "chips": [],
+       "hits": [
+        {
+         "id": 60,
+         "path": "/home/test/Pictures/Screenshots/Screenshot_20261208_101012.png",
+         "name": "Screenshot_20261208_101012.png",
+         "kind": "screenshot",
+         "mime": "image/png",
+         "size": 1128724,
+         "mtime": "@now-300s",
+         "origin_label": "Screenshot",
+         "origin": {
+          "kind": "folder",
+          "label": "Screenshot"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": "/home/test/walls/night.jpg",
+         "snippet": "Build failed: 3 errors in LauncherPanel.qml",
+         "score": 8.4,
+         "source": "file"
+        },
+        {
+         "id": 61,
+         "path": "voxtype-meeting:m-standup",
+         "name": "Design standup",
+         "kind": "meeting",
+         "mime": "text/plain",
+         "size": 0,
+         "mtime": "@now-3600s",
+         "origin_label": "Meeting",
+         "origin": {
+          "kind": "folder",
+          "label": "Meeting"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "Ada: the glass ladder needs one more step. Lin: let's try the notch at 2x before Friday.",
+         "score": 8.39,
+         "source": "meeting"
+        },
+        {
+         "id": 62,
+         "path": "voxtype-dictation:c883a5f1872c4359",
+         "name": "We need to fix Reaper's preview window, it's laggy when you resize it",
+         "kind": "dictation",
+         "mime": "text/plain",
+         "size": 1190,
+         "mtime": "@now-7200s",
+         "origin_label": "Dictation",
+         "origin": {
+          "kind": "folder",
+          "label": "Dictation"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "We need to fix Reaper's preview window, it's laggy when you resize it. It's not very performant at the moment.",
+         "score": 8.38,
+         "source": "dictation"
+        },
+        {
+         "id": 63,
+         "path": "/home/test/Documents/Quarterly report Q3.pdf",
+         "name": "Quarterly report Q3.pdf",
+         "kind": "pdf",
+         "mime": "application/pdf",
+         "size": 1286103,
+         "mtime": "@now-86400s",
+         "origin_label": "",
+         "origin": null,
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "Quarterly report, third quarter.",
+         "score": 8.37,
+         "source": "file"
+        },
+        {
+         "id": 64,
+         "path": "/home/test/.local/share/reaper/notes.jsonl",
+         "name": "Reaper capture notes",
+         "kind": "note",
+         "mime": "application/pdf",
+         "size": 4200,
+         "mtime": "@now-172800s",
+         "origin_label": "",
+         "origin": null,
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "Try the preview at half resolution while dragging.",
+         "score": 8.36,
+         "source": "reaper-notes"
+        },
+        {
+         "id": 65,
+         "path": "/home/test/Downloads/lease.pdf",
+         "name": "lease.pdf",
+         "kind": "pdf",
+         "mime": "application/pdf",
+         "size": 742243,
+         "mtime": "@now-259200s",
+         "origin_label": "",
+         "origin": null,
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "",
+         "score": 8.35,
+         "source": "file"
+        }
+       ],
+       "field": "",
+       "scope": "all"
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "kura/recents-meetings",
+   "name": "kura",
+   "panel": "KuraPanel",
+   "kind": "worst",
+   "set": [
+    [
+     "Kura",
+     "pinned",
+     true
+    ],
+    [
+     "Kura",
+     "call",
+     "stage",
+     [
+      {
+       "folded": [],
+       "chips": [
+        {
+         "id": "kind:meeting",
+         "kind": "kind",
+         "label": "Type: meeting",
+         "raw": "type:meeting",
+         "span": [
+          0,
+          12
+         ]
+        }
+       ],
+       "hits": [
+        {
+         "id": 70,
+         "path": "voxtype-meeting:m-0",
+         "name": "Quarterly planning with the whole design, platform and research groups, plus everyone who joined late from the other office",
+         "kind": "meeting",
+         "mime": "text/plain",
+         "size": 0,
+         "mtime": "@now-3600s",
+         "origin_label": "Meeting",
+         "origin": {
+          "kind": "folder",
+          "label": "Meeting"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "Long agenda: roadmap, hiring, the notch, the glass ladder, and what ships before the holidays.",
+         "score": 8.3,
+         "source": "meeting"
+        },
+        {
+         "id": 71,
+         "path": "voxtype-meeting:m-1",
+         "name": "1:1",
+         "kind": "meeting",
+         "mime": "text/plain",
+         "size": 0,
+         "mtime": "@now-7200s",
+         "origin_label": "Meeting",
+         "origin": {
+          "kind": "folder",
+          "label": "Meeting"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "Short.",
+         "score": 8.29,
+         "source": "meeting"
+        },
+        {
+         "id": 72,
+         "path": "voxtype-meeting:m-2",
+         "name": "Design standup",
+         "kind": "meeting",
+         "mime": "text/plain",
+         "size": 0,
+         "mtime": "@now-10800s",
+         "origin_label": "Meeting",
+         "origin": {
+          "kind": "folder",
+          "label": "Meeting"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "Ada: the glass ladder needs one more step.",
+         "score": 8.28,
+         "source": "meeting"
+        },
+        {
+         "id": 73,
+         "path": "voxtype-meeting:m-3",
+         "name": "写真チームの週次ミーティング",
+         "kind": "meeting",
+         "mime": "text/plain",
+         "size": 0,
+         "mtime": "@now-14400s",
+         "origin_label": "Meeting",
+         "origin": {
+          "kind": "folder",
+          "label": "Meeting"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "来週の撮影スケジュールについて",
+         "score": 8.27,
+         "source": "meeting"
+        },
+        {
+         "id": 74,
+         "path": "voxtype-meeting:m-4",
+         "name": "Retro",
+         "kind": "meeting",
+         "mime": "text/plain",
+         "size": 0,
+         "mtime": "@now-18000s",
+         "origin_label": "Meeting",
+         "origin": {
+          "kind": "folder",
+          "label": "Meeting"
+         },
+         "match": {
+          "field": "name",
+          "ranges": []
+         },
+         "thumb": null,
+         "snippet": "What went well, what didn't.",
+         "score": 8.26,
+         "source": "meeting"
+        }
+       ],
+       "field": "",
+       "scope": "meetings"
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "kura/recents-none",
+   "name": "kura",
+   "panel": "KuraPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Kura",
+     "pinned",
+     true
+    ],
+    [
+     "Kura",
+     "call",
+     "stage",
+     [
+      {
+       "folded": [],
+       "chips": [],
+       "hits": [],
+       "field": "",
+       "scope": "dictations"
       }
      ]
     ]

@@ -21,6 +21,7 @@ import qs.config
 import qs.components
 import qs.services
 import "../../services/shazam.mjs" as ShazamLogic
+import "lyrics.mjs" as L
 
 FocusScope {
     id: np
@@ -29,7 +30,7 @@ FocusScope {
     Accessible.name: Island.titleOf("media")
     Accessible.description: np.p ? (Media.title(np.p) || "Unknown") + ". Space plays or pauses, Left and Right seek, N and P skip" : "Nothing playing"
     implicitWidth: Theme.textScale > 1.4 ? Theme.panelM : Theme.panelS
-    implicitHeight: np.shazamOpen ? Theme.sp(396) : (212 + titleSpill + Theme.sp(48) - 48 + (Island.via === "key" && np.p ? Theme.sp(30) : 0))
+    implicitHeight: np.lyricsOpen && !np.shazamOpen ? Math.min(Theme.panelMaxH - Theme.s5 * 2, Theme.sp(396)) : np.shazamOpen ? Theme.sp(396) : (212 + titleSpill + Theme.sp(48) - 48 + (Island.via === "key" && np.p ? Theme.sp(30) : 0))
     readonly property real titleSpill: Math.max(0, titles.height - art.height)
 
     property bool shazamOpen: Activities.shazamPanel
@@ -40,7 +41,64 @@ FocusScope {
         target: Activities
         function onShazamPanelChanged() { np.shazamOpen = Activities.shazamPanel; }
     }
-    Component.onDestruction: { Media.unwatch(); Activities.shazamPanel = false; }
+    Component.onDestruction: { Media.unwatch(); Activities.shazamPanel = false; Island.popLayer("media-lyrics"); }
+
+    property bool lyricsOpen: false
+    property var lyricsStage: null
+    property var lyrics: ({ status: "idle", lines: [], synced: false, source: "" })
+    property string lyricsFor: ""
+    readonly property var track: ({
+        title: np.p ? (np.p.trackTitle || "") : "",
+        artist: np.p ? (np.p.trackArtist || "") : "",
+        album: np.p && np.p.metadata ? String(np.p.metadata["xesam:album"] || "") : "",
+        length: Media.length
+    })
+    readonly property string lyricsKey: np.lyricsOpen && np.p ? L.trackKey(np.track) : ""
+    readonly property int lyricLine: np.lyricsOpen && np.lyrics.synced ? L.activeIndex(np.lyrics.lines, Media.position) : -1
+    onLyricsOpenChanged: {
+        if (lyricsOpen) Island.pushLayer("media-lyrics", "", () => { np.lyricsOpen = false; }, false);
+        else { Island.popLayer("media-lyrics"); lyricsSoon.stop(); lyricsProc.running = false; }
+        askLyrics();
+    }
+    onLyricsKeyChanged: askLyrics()
+    onLyricsStageChanged: askLyrics()
+    function askLyrics() {
+        if (!lyricsOpen) return;
+        if (lyricsStage) { lyrics = L.fromHelper(lyricsStage); lyricsFor = lyricsKey; return; }
+        if (lyricsKey === lyricsFor && lyrics.status !== "error") return;
+        lyricsProc.running = false;
+        if (lyricsKey === "") { lyrics = { status: np.p ? "none" : "idle", lines: [], synced: false, source: "" }; lyricsFor = ""; return; }
+        lyrics = { status: "loading", lines: [], synced: false, source: "" };
+        lyricsSoon.restart();
+    }
+    Timer {
+        id: lyricsSoon
+        interval: Theme.hoverLeaveMs
+        onTriggered: {
+            if (!np.lyricsOpen || np.lyricsStage || np.lyricsKey === "") return;
+            lyricsProc.want = np.lyricsKey;
+            lyricsProc.command = [Paths.bin + "/kuwai-lyrics"].concat(L.helperArgs(np.track));
+            lyricsProc.running = true;
+        }
+    }
+    Process {
+        id: lyricsProc
+        property string want: ""
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (lyricsProc.want !== np.lyricsKey || !np.lyricsOpen) return;
+                np.lyrics = L.parseHelperLine(text);
+                np.lyricsFor = lyricsProc.want;
+            }
+        }
+        onExited: code => { if (code !== 0 && lyricsProc.want === np.lyricsKey && np.lyrics.status === "loading") np.lyrics = { status: "error", lines: [], synced: false, source: "" }; }
+    }
+    function seekLine(i) {
+        const line = lyrics.lines[i];
+        const f = L.seekFraction(line, !!p && p.canSeek, Media.length);
+        if (f >= 0) Media.seekTo(f);
+    }
+    function retryLyrics() { lyricsFor = ""; askLyrics(); }
 
     readonly property var p: Media.active
     readonly property color tint: Media.artColor
@@ -66,6 +124,7 @@ FocusScope {
         Island.noteKey();
         const k = event.key, shift = event.modifiers & Qt.ShiftModifier;
         if (k === Qt.Key_Z && !shazamInput.activeFocus) { np.shazamOpen = !np.shazamOpen; event.accepted = true; return; }
+        if (k === Qt.Key_Y && !np.shazamOpen) { np.lyricsOpen = !np.lyricsOpen; event.accepted = true; return; }
         if (np.shazamOpen) return;
         if (!p) return;
         if (k === Qt.Key_Space) p.togglePlaying();
@@ -147,7 +206,7 @@ FocusScope {
 
     // Nothing to play.
     Column {
-        visible: !np.p && !np.shazamOpen
+        visible: !np.p && !np.shazamOpen && !np.lyricsOpen
         anchors.centerIn: parent
         spacing: 6
         Icon { anchors.horizontalCenter: parent.horizontalCenter; name: "music-notes"; size: Theme.tTitle2; color: Theme.textTertiary }
@@ -184,7 +243,7 @@ FocusScope {
     }
 
     Item {
-        visible: !!np.p && !np.shazamOpen
+        visible: !!np.p && !np.shazamOpen && !np.lyricsOpen
         anchors { fill: parent; margins: 22 }
 
         // ── Art, title, live waveform ────────────────────────────────────
@@ -201,7 +260,7 @@ FocusScope {
         }
         Column {
             id: titles
-            anchors { left: art.right; leftMargin: 14; right: ctx.visible ? ctx.left : wave.left; rightMargin: 12 }
+            anchors { left: art.right; leftMargin: 14; right: lyricsBtn.left; rightMargin: 12 }
             y: art.y + Math.max(0, (art.height - height) / 2)
             spacing: 3
             Label { width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight; text: np.p ? (Media.title(np.p) || "Unknown") : ""; size: Theme.tHeadline; weight: Theme.wSemibold }
@@ -222,6 +281,36 @@ FocusScope {
             Accessible.onPressAction: { Media.goTo(); Island.close(); }
         }
         Tip { anchors.horizontalCenter: undefined; x: 0; text: "Go to " + (np.p ? np.p.identity : "the player"); shown: artArea.containsMouse; below: true }
+
+        Item {
+            id: lyricsBtn
+            anchors { right: ctx.visible ? ctx.left : wave.left; rightMargin: Theme.s1; verticalCenter: art.verticalCenter }
+            width: Theme.sp(34); height: width
+            activeFocusOnTab: true
+            Keys.onSpacePressed: np.lyricsOpen = true
+            Keys.onReturnPressed: np.lyricsOpen = true
+            Keys.onEnterPressed: np.lyricsOpen = true
+            FocusRing {}
+            Rectangle {
+                anchors.fill: parent; radius: width / 2
+                color: lyricsArea.containsMouse ? Theme.ghostHover : "transparent"
+                Behavior on color { ColorAnimation { duration: Theme.colorMs } }
+            }
+            Icon {
+                anchors.centerIn: parent
+                name: "quotes"
+                size: Theme.sp(Theme.glyphS)
+                color: Theme.textPrimary
+                scale: lyricsArea.pressed ? Theme.pressScaleSmall : 1
+                Behavior on scale { NumberAnimation { duration: lyricsArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+            }
+            MouseArea { id: lyricsArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: np.lyricsOpen = true }
+            Accessible.role: Accessible.Button
+            Accessible.name: "Lyrics"
+            Accessible.description: "Y"
+            Accessible.onPressAction: np.lyricsOpen = true
+            Tip { text: "Lyrics (Y)"; shown: lyricsArea.containsMouse || lyricsBtn.activeFocus; below: true }
+        }
 
         // The player's own action: ♥ for Cider, a link for web players.
         Item {
@@ -396,6 +485,155 @@ FocusScope {
             anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }
             visible: Island.via === "key"
             hints: [["space", "Play"], ["←→", "Seek"], ["N P", "Next, back"], ["Z", "Shazam"], ["↵", "Go to it"], ["esc", "Back"]]
+        }
+    }
+
+    Item {
+        id: lyricsView
+        visible: np.lyricsOpen && !np.shazamOpen
+        anchors { fill: parent; margins: Theme.s4 }
+        Accessible.role: Accessible.Pane
+        Accessible.name: "Lyrics"
+
+        Item {
+            id: lyrHead
+            anchors { left: parent.left; right: parent.right; top: parent.top }
+            height: Theme.sp(44)
+            Rectangle {
+                id: lyrBack
+                anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                width: Theme.sp(30); height: Theme.sp(30); radius: width / 2
+                color: lyrBackArea.containsMouse ? Theme.pillHover : Theme.wash(2)
+                activeFocusOnTab: true
+                Keys.onSpacePressed: np.lyricsOpen = false
+                Keys.onReturnPressed: np.lyricsOpen = false
+                Keys.onEnterPressed: np.lyricsOpen = false
+                FocusRing {}
+                Accessible.role: Accessible.Button
+                Accessible.name: "Back to Now Playing"
+                Accessible.onPressAction: np.lyricsOpen = false
+                Icon { anchors.centerIn: parent; name: "arrow-left"; size: Theme.glyphS; color: Theme.textPrimary }
+                MouseArea { id: lyrBackArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: np.lyricsOpen = false }
+            }
+            Column {
+                anchors { left: lyrBack.right; leftMargin: Theme.s3; right: parent.right; verticalCenter: parent.verticalCenter }
+                spacing: Theme.s1
+                Label { width: parent.width; elide: Text.ElideRight; text: np.p ? (Media.title(np.p) || "Unknown") : "Lyrics"; size: Theme.tHeadline; weight: Theme.wSemibold }
+                Label {
+                    width: parent.width; elide: Text.ElideRight
+                    text: np.p ? (np.p.trackArtist || Media.byline(np.p)) : ""
+                    size: Theme.tCaption; color: Theme.textTertiary
+                }
+            }
+        }
+
+        ListView {
+            id: lyrList
+            anchors { left: parent.left; right: parent.right; top: lyrHead.bottom; topMargin: Theme.s2; bottom: lyrFoot.top; bottomMargin: Theme.s1 }
+            visible: np.lyrics.lines.length > 0
+            clip: true
+            spacing: Theme.s2
+            boundsBehavior: Flickable.StopAtBounds
+            model: np.lyrics.lines
+            currentIndex: np.lyricLine
+            highlightFollowsCurrentItem: false
+            highlightRangeMode: np.lyrics.synced && np.lyricLine >= 0 ? ListView.ApplyRange : ListView.NoHighlightRange
+            preferredHighlightBegin: height * 0.36
+            preferredHighlightEnd: height * 0.5
+            highlightMoveDuration: Theme.reduceMotion ? 0 : Theme.durSlow
+            delegate: Item {
+                id: lyrRow
+                required property var modelData
+                required property int index
+                readonly property bool now: index === np.lyricLine
+                readonly property bool past: np.lyrics.synced && np.lyricLine >= 0 && index < np.lyricLine
+                width: lyrList.width
+                height: Math.max(lyrText.implicitHeight, Theme.sp(Theme.s3))
+                Label {
+                    id: lyrText
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    text: lyrRow.modelData.text === "" ? "♪" : lyrRow.modelData.text
+                    size: np.lyrics.synced ? Theme.tTitle3 : Theme.tBody
+                    weight: lyrRow.now ? Theme.wSemibold : Theme.wMedium
+                    color: !np.lyrics.synced ? Theme.textSecondary : lyrRow.now ? Theme.textPrimary : lyrRow.past ? Theme.textTertiary : Theme.textSecondary
+                    Behavior on color { enabled: !Theme.reduceMotion; ColorAnimation { duration: Theme.colorMs } }
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    enabled: np.lyrics.synced && !!np.p && np.p.canSeek
+                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    onClicked: np.seekLine(lyrRow.index)
+                }
+                Accessible.role: Accessible.ListItem
+                Accessible.name: lyrRow.modelData.text
+                Accessible.selected: lyrRow.now
+                Accessible.onPressAction: np.seekLine(lyrRow.index)
+            }
+        }
+        ScrollFade { flickable: lyrList }
+
+        Column {
+            visible: np.lyrics.lines.length === 0
+            anchors.centerIn: lyrList
+            width: Math.min(lyrList.width, Theme.sp(320))
+            spacing: Theme.s2
+            Icon {
+                anchors.horizontalCenter: parent.horizontalCenter
+                name: np.lyrics.status === "error" ? "warning" : np.lyrics.status === "instrumental" ? "music-notes" : "quotes"
+                size: Theme.tTitle2
+                color: Theme.textTertiary
+            }
+            Label {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                text: !np.p ? "Nothing playing"
+                    : np.lyrics.status === "loading" ? "Finding lyrics…"
+                    : np.lyrics.status === "instrumental" ? "Instrumental"
+                    : np.lyrics.status === "error" ? "Couldn’t reach LRCLIB"
+                    : "No lyrics found"
+                size: Theme.tSub
+                color: Theme.textSecondary
+            }
+            Label {
+                visible: text !== ""
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                text: !np.p || np.lyrics.status === "loading" || np.lyrics.status === "instrumental" ? ""
+                    : np.lyrics.status === "error" ? "Check the connection and try again."
+                    : "LRCLIB has nothing for this track yet."
+                size: Theme.tFootnote
+                color: Theme.textTertiary
+            }
+            Rectangle {
+                visible: np.lyrics.status === "error" && !!np.p
+                anchors.horizontalCenter: parent.horizontalCenter
+                implicitWidth: lyrRetry.implicitWidth + Theme.s4 * 2
+                height: Theme.sp(30); radius: height / 2
+                color: lyrRetryArea.containsMouse ? Theme.pillHover : Theme.wash(2)
+                border.width: 1; border.color: Theme.edge(1)
+                activeFocusOnTab: visible
+                Keys.onSpacePressed: np.retryLyrics()
+                Keys.onReturnPressed: np.retryLyrics()
+                Keys.onEnterPressed: np.retryLyrics()
+                FocusRing {}
+                Accessible.role: Accessible.Button
+                Accessible.name: "Try again"
+                Accessible.onPressAction: np.retryLyrics()
+                Label { id: lyrRetry; anchors.centerIn: parent; text: "Try again"; size: Theme.tSub; weight: Theme.wMedium }
+                MouseArea { id: lyrRetryArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: np.retryLyrics() }
+            }
+        }
+
+        Label {
+            id: lyrFoot
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+            elide: Text.ElideRight
+            text: np.lyrics.lines.length === 0 ? "" : np.lyrics.synced ? (np.p && np.p.canSeek ? "Synced · click a line to jump · LRCLIB" : "Synced · LRCLIB") : "Not synced · LRCLIB"
+            size: Theme.tCaption
+            color: Theme.textTertiary
         }
     }
 

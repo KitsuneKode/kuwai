@@ -106,7 +106,7 @@ Scope {
         }
         function gallery(state: string): void { galleryLoader.active = state !== "off"; }
         function kura(state: string): void {
-            if (state === "clear" || state === "") { Kura.pinned = false; Kura.reset(); return; }
+            if (state === "clear" || state === "") { Kura.pinned = false; Kura.peekEnd(); Kura.reset(); return; }
             try { Kura.stage(JSON.parse(state)); } catch (e) { console.warn("test kura: " + e); }
         }
         function dropFiles(paths: string): void { Island.stageShelf({ mode: "keep", paths: String(paths).split(/[,\n]/).map(p => p.trim()).filter(p => p.startsWith("/")) }); }

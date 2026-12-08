@@ -128,8 +128,8 @@ describe("the launcher uses the table", () => {
   const src = read("shell/modules/island/LauncherPanel.qml");
   test("modes come from launcherModes.mjs", () => {
     expect(src).toContain('import "launcherModes.mjs" as Modes');
-    expect(src).toContain("Modes.modeOf(query)");
-    expect(src).toContain("Modes.hints(");
+    expect(src).toContain("modeOf(query)");
+    expect(src).toContain("hints(");
   });
   test("installing asks once; removing is held", () => {
     expect(src).not.toContain("armedPkg");
@@ -154,5 +154,21 @@ describe("the launcher uses the table", () => {
     const pv = read("shell/modules/island/PackagesView.qml");
     expect(pv).not.toMatch(/"Hold /);
     expect(pv).toContain('"Keep at "');
+  });
+});
+
+describe("Shiori rows in the launcher", () => {
+  test("a file opens; a meeting or dictation shows in Files", () => {
+    expect(verbOf({ kind: "kura", onDisk: true })).toBe("Open");
+    expect(verbOf({ kind: "kura", onDisk: false })).toBe("Show");
+  });
+  test("the footer says what Ctrl and Alt do for each", () => {
+    expect(hints({ query: "rep", row: { kind: "kura", onDisk: true } }).map(h => h[1])).toEqual(["Open", "Folder", "Copy path", "Clear"]);
+    expect(hints({ query: "rep", row: { kind: "kura", onDisk: true }, textScale: 2 }).length).toBe(3);
+    expect(hints({ query: "rep", row: { kind: "kura", onDisk: false } }).map(h => h[1])).toEqual(["Show in Files", "Copy text", "Clear"]);
+  });
+  test("f and / stay plain search, so every other mode is untouched", () => {
+    expect(modeOf("f report")).toBe("search");
+    expect(modeOf("/report")).toBe("search");
   });
 });

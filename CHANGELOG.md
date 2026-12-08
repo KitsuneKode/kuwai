@@ -5,6 +5,29 @@ release may change settings, binds or file layout; when it does, the migration
 that carries an existing install across ships with it (`kuwai migrations`) and
 is listed here.
 
+## Unreleased
+
+### Files (Shiori) everywhere
+- The launcher searches Shiori as you type (three letters, or `f ` / `/` for
+  files alone): files, screenshots by their text, meetings, dictations and
+  capture notes, each with a kind pill, right under apps and actions. `↵`
+  opens a file (`Ctrl+↵` its folder, `Alt+↵` copies its path); a meeting or
+  dictation opens in Files, `Alt+↵` copies its text. Without Shiori, `fd`
+  answers as before.
+- Files opens on a Recents shelf, with All, Files, Shots, Meetings and
+  Dictations filters (`Alt+1`–`5`). Meetings and dictations show their text,
+  with Copy text in place of the file actions.
+
+### Now Playing: lyrics
+- A Lyrics view (the quote button, or `Y`): synced lyrics from LRCLIB follow
+  the song, a click on a line jumps there, plain lyrics when that's all there
+  is. Asked only while the view is open, cached in `~/.cache/kuwai/lyrics`.
+
+### Display: Dim
+- A Dim slider under Warmth (and "Dim screen" in the launcher) lowers the
+  screen below the dimmest backlight through hyprsunset, never under 55 %,
+  and comes back after a restart.
+
 ## 0.2.1 — 2026-12-08
 
 ### External brightness (DDC/CI)

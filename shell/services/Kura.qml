@@ -14,7 +14,8 @@ Singleton {
     readonly property string home: Quickshell.env("HOME") || ""
     property int users: 0
     property bool pinned: false
-    readonly property bool wanted: users > 0 && !pinned
+    property bool peeking: false
+    readonly property bool wanted: (users > 0 || peeking) && !pinned
     property string phase: "idle"
     property var caps: []
     property var folded: []
@@ -34,7 +35,16 @@ Singleton {
     property int dupsSeq: 0
     property var dups: ({ path: "", paths: [], loading: false })
     property var trashPending: []
-    readonly property var shown: K.shownHits(hits, trashPending)
+    property string scope: "all"
+    property string prefill: ""
+    property string prefillScope: "all"
+    property string peekText: ""
+    property int peekSeq: 0
+    property int peekLimit: K.PEEK_LIMIT
+    property var peekHits: []
+    property var peekThumbs: ({})
+    property bool peekAnswered: false
+    readonly property var shown: K.inScope(K.shownHits(hits, trashPending), scope)
     readonly property bool gridAuto: K.wantsGrid(chips.concat(folded))
     readonly property bool empty: field === "" && folded.length === 0
     readonly property bool canUndo: trashPending.length > 0
@@ -51,7 +61,7 @@ Singleton {
     function release() {
         users = Math.max(0, users - 1);
         if (users > 0) return;
-        retry.stop();
+        if (!peeking) retry.stop();
         querySoon.stop();
         reset();
     }
@@ -68,7 +78,8 @@ Singleton {
         lastLine = "";
         sentKey = "";
         dups = { path: "", paths: [], loading: false };
-        if (!pinned) phase = "idle";
+        scope = "all";
+        if (!pinned && !wanted) phase = "idle";
     }
     function stage(d) {
         const v = d && typeof d === "object" ? d : {};
@@ -79,8 +90,49 @@ Singleton {
         chips = (Array.isArray(v.chips) ? v.chips : []).map(K.cleanChip).filter(c => !!c);
         hits = (Array.isArray(v.hits) ? v.hits : []).map(K.cleanHit).filter(h => !!h);
         field = typeof v.field === "string" ? v.field : "";
+        scope = typeof v.scope === "string" ? K.scopeOf(v.scope).id : "all";
+        peekHits = (Array.isArray(v.peek) ? v.peek : []).map(K.cleanHit).filter(h => !!h);
+        peekAnswered = Array.isArray(v.peek);
         cursor = field.length;
         refolded(cursor);
+    }
+    function setScope(id) {
+        const next = K.scopeOf(id).id;
+        if (next === scope) return;
+        scope = next;
+        queryNow();
+    }
+
+    function peek(text, more) {
+        if (pinned) return;
+        const t = String(text || "").trim();
+        const limit = more ? K.PEEK_MORE : K.PEEK_LIMIT;
+        if (peeking && t === peekText && limit === peekLimit) return;
+        peekLimit = limit;
+        if (!peeking) {
+            if (phase === "missing" && users === 0) phase = "idle";
+            peekHits = [];
+            peekAnswered = false;
+        }
+        peekText = t;
+        peeking = true;
+        peekSoon.restart();
+    }
+    function peekEnd() {
+        peekSoon.stop();
+        if (pinned) return;
+        peekText = "";
+        peekHits = [];
+        peekThumbs = ({});
+        peekAnswered = false;
+        peeking = false;
+    }
+    Timer { id: peekSoon; interval: Theme.hoverMs * 2; onTriggered: root.peekNow() }
+    function peekNow() {
+        peekSoon.stop();
+        if (pinned || !peeking || !proc.running || phase !== "ready") return;
+        peekSeq = K.nextPeek(peekSeq);
+        proc.write(K.peekLine(peekText, peekSeq, peekLimit));
     }
     function keyOf() { return JSON.stringify([folded.map(c => c.id), field, removed]); }
 
@@ -127,14 +179,14 @@ Singleton {
     Timer { id: querySoon; interval: Theme.hoverMs; onTriggered: root.queryNow() }
     function queryNow() {
         querySoon.stop();
-        if (pinned || !proc.running || phase !== "ready") return;
-        const probe = K.queryLine(0, folded, field, removed);
+        if (pinned || users === 0 || !proc.running || phase !== "ready") return;
+        const probe = K.queryLine(0, folded, field, removed, K.LIMIT, scope);
         if (probe === lastLine) return;
         lastLine = probe;
         seq++;
         sentKey = keyOf();
         searching = true;
-        proc.write(K.queryLine(seq, folded, field, removed));
+        proc.write(K.queryLine(seq, folded, field, removed, K.LIMIT, scope));
     }
 
     function take(line) {
@@ -147,6 +199,12 @@ Singleton {
             crashes = 0;
             lastLine = "";
             queryNow();
+            peekNow();
+        } else if (ev.op === "result" && K.isPeek(ev.id)) {
+            if (ev.id !== peekSeq || !peeking) return;
+            peekAnswered = true;
+            peekThumbs = ({});
+            peekHits = ev.hits;
         } else if (ev.op === "result") {
             if (ev.id !== seq) return;
             searching = false;
@@ -161,12 +219,13 @@ Singleton {
                     folded = f.folded;
                     field = f.field;
                     cursor = f.cursor;
-                    lastLine = K.queryLine(0, folded, field, removed);
+                    lastLine = K.queryLine(0, folded, field, removed, K.LIMIT, scope);
                     refolded(f.cursor);
                 }
             }
         } else if (ev.op === "thumb") {
             if (ev.id === shownId) thumbs = K.addThumb(thumbs, ev);
+            else if (ev.id === peekSeq) peekThumbs = K.addThumb(peekThumbs, ev);
         } else if (ev.op === "dups") {
             if (ev.id === dupsSeq && ev.path === dups.path) dups = { path: ev.path, paths: ev.paths, loading: false };
         } else if (ev.op === "error") {
@@ -182,6 +241,7 @@ Singleton {
         onStarted: { root.phase = "starting"; root.lastLine = ""; }
         onExited: code => {
             root.searching = false;
+            root.peekAnswered = root.peeking;
             if (!root.wanted) { root.phase = "idle"; return; }
             if (code === 127) { root.phase = "missing"; return; }
             root.phase = "error";
@@ -202,13 +262,34 @@ Singleton {
     function open(hit) {
         if (!hit || !hit.path) return;
         noteOpened(hit.path);
+        if (!hit.onDisk) { copyText(hit); return; }
         Apps.open(hit.path);
         Island.close();
     }
     function reveal(hit) {
-        if (!hit || !hit.path) return;
-        Apps.open(K.parentOf(hit.path));
+        if (!hit || !hit.path || !hit.onDisk) return;
+        Apps.run([Paths.bin + "/kuwai-reveal", hit.path]);
         Island.close();
+    }
+    function copyText(hit) {
+        const text = K.copyText(hit);
+        if (!text) return;
+        Quickshell.execDetached(["wl-copy", "--", text]);
+        Moments.show({ kind: "copied", glyph: "copy", label: K.kindName(hit) ? K.kindName(hit) + " copied" : "Copied", value: hit.name, ring: -1, tone: Theme.textPrimary }, Theme.copiedMs);
+    }
+    function openInPanel(text, hit) {
+        prefill = String(text || "");
+        prefillScope = hit && hit.kind === "meeting" ? "meetings" : hit && hit.kind === "dictation" ? "dictations" : "all";
+        Qt.callLater(() => Island.open("kura", Island.screen, "key"));
+    }
+    function takePrefill() {
+        const t = prefill;
+        if (!t && prefillScope === "all") return false;
+        prefill = "";
+        scope = K.scopeOf(prefillScope).id;
+        prefillScope = "all";
+        setField(t, t.length);
+        return true;
     }
     function openOrigin(hit) {
         const url = hit && hit.origin ? K.originLink(hit.origin.url, Links.safeLink) : "";
@@ -219,21 +300,22 @@ Singleton {
     }
     function copyUri(hit) {
         if (!hit || !hit.path) return;
+        if (!hit.onDisk) { copyText(hit); return; }
         Quickshell.execDetached(["wl-copy", "--type", "text/uri-list", "--", DropShelfLogic.uriList([hit.path])]);
         Moments.show({ kind: "copied", glyph: "copy", label: "File copied", value: K.nameOf(hit.path), ring: -1, tone: Theme.textPrimary }, Theme.copiedMs);
     }
     function copyPath(hit) {
-        if (!hit || !hit.path) return;
+        if (!hit || !hit.path || !hit.onDisk) return;
         Quickshell.execDetached(["wl-copy", "--", hit.path]);
         Moments.show({ kind: "copied", glyph: "copy", label: "Path copied", value: K.nameOf(hit.path), ring: -1, tone: Theme.textPrimary }, Theme.copiedMs);
     }
     function shelve(hit) {
-        if (!hit || !hit.path) return;
+        if (!hit || !hit.path || !hit.onDisk) return;
         Island.shelfKeep([hit.path]);
         Island.shelfShow(Island.screen);
     }
     function findDups(hit) {
-        if (!hit || !hit.path) return;
+        if (!hit || !hit.path || !hit.onDisk) return;
         dupsSeq++;
         dups = { path: hit.path, paths: [], loading: !pinned };
         const line = K.dupsLine(dupsSeq, hit.path);
@@ -243,7 +325,7 @@ Singleton {
     function closeDups() { dups = { path: "", paths: [], loading: false }; }
 
     function trash(hit) {
-        if (!hit || !hit.path) return;
+        if (!hit || !hit.path || !hit.onDisk) return;
         trashPending = K.stageTrash(trashPending, hit.path, Date.now());
         trashTick.restart();
     }

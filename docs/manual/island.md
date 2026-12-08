@@ -29,6 +29,8 @@ Background activity floats beside the notch in separate capsules (Settings → B
 
 **Files (Shiori)** opens from the launcher (*Files (Shiori)*): a file finder in the island that searches by kind, source and date, folds finished words into chips, shows images and screenshots as a grid (`Tab` switches), and previews the chosen file beside the list. A file sent to the Trash waits behind an Undo. It needs Shiori's `kura` helper on your `PATH`, which runs only while the panel is open.
 
+The launcher also asks Shiori as you type (three letters, or `f ` / `/` for files alone) and lists files, screenshots, meetings, dictations and notes under apps and actions. Files opens on a **Recents** shelf with All, Files, Shots, Meetings and Dictations filters (`Alt+1`–`5`).
+
 Custom capsules can also be published from scripts with `kuwai capsule set NAME --text "…"`.
 
 ## Gestures and the menu
@@ -65,6 +67,7 @@ To answer T3 permission requests from the notch, issue a separate operate token 
 
 - While media plays, the rest row shows album art and live levels (if enabled in `Settings → Bar & Island`). Paused tracks show art and a still silhouette beside the clock.
 - Click the media card or hover to open **Now Playing** with a seek bar and transport controls (`Space` play/pause, `←`/`→` ±10 s, `Shift+←`/`→` ±30 s, `N`/`P` next/prev, `S` shuffle, `R` repeat).
+- **Lyrics** (the quote button, or `Y`) shows synced lyrics from LRCLIB that follow the song; click a line to jump there. Nothing is asked unless the view is open.
 - `bin/kuwai-player` provides one player-specific action (`L`): Cider love rating (via Cider's local API, token in keyring via `kuwai player cider-token`) or copying the current timestamped URL from supported browsers.
 
 ## Privacy dots and cards

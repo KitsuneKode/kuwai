@@ -31,6 +31,7 @@ import "../../services/keynav.mjs" as Nav
 import "../../services/calcTape.mjs" as CalcTape
 import "../../services/readline.mjs" as Readline
 import "../../services/symbols.mjs" as Symbols
+import "../../services/kuraClient.mjs" as K
 import "launcherModes.mjs" as Modes
 import "launcher"
 
@@ -48,16 +49,32 @@ FocusScope {
         fileGen++;
         fileHits = [];
         if (!recalling) tapeSel = -1;
-        if (Modes.searchesFiles(query)) fileSoon.restart(); else fileSoon.stop();
+        if (Modes.searchesFiles(query) || kuraAsk) fileSoon.restart(); else fileSoon.stop();
         if (hasQalc && !calcHit && Calc.looksLikeMath(calcQuery)) qalcSoon.restart();
         else { qalcSoon.stop(); qalcOut = ""; qalcFor = ""; }
     }
-    Timer { id: fileSoon; interval: 160; onTriggered: { files.gen = ++launcher.fileGen; files.running = false; files.running = true; } }
+    Timer { id: fileSoon; interval: 160; onTriggered: { if (!launcher.kuraDown || launcher.fileAsk.length < 2) return; files.gen = ++launcher.fileGen; files.running = false; files.running = true; } }
+    readonly property var kuraAsk: Modes.modeOf(query) === "search" ? K.peekOf(query) : null
+    readonly property bool kuraOnly: !!kuraAsk && kuraAsk.only
+    readonly property string fileAsk: (kuraAsk ? kuraAsk.text : query).trim()
+    readonly property bool kuraLive: Island.panel === "launcher" && !!kuraAsk
+    readonly property bool kuraDown: Kura.phase === "missing" || Kura.phase === "error"
+    readonly property var kuraRows: Kura.peekHits.slice(0, kuraOnly ? K.PEEK_MORE : K.PEEK_LIMIT)
+        .map(h => K.launcherRow(Object.assign({}, h, { thumb: K.thumbOf(h, Kura.peekThumbs) }), launcher.home, Date.now()))
+    readonly property var fileRows: kuraDown ? fileHits : kuraRows
+    onKuraLiveChanged: syncKura()
+    onKuraAskChanged: syncKura()
+    onKuraDownChanged: if (kuraDown && kuraAsk) fileSoon.restart()
+    function syncKura() {
+        if (kuraLive) Kura.peek(kuraAsk.text, kuraAsk.only);
+        else Kura.peekEnd();
+    }
+    Component.onDestruction: Kura.peekEnd()
     Process {
         id: files
         property int gen: 0
         // The query is an argument ("$1"), never part of the command.
-        command: ["sh", "-c", "cd \"$HOME\" && timeout 1.5 fd --ignore-case --max-results 8 --max-depth 6 --exclude node_modules --exclude .cache --exclude .git --exclude .local/share/Steam --exclude .npm --exclude .cargo --exclude .rustup -- \"$1\" 2>/dev/null", "sh", launcher.query.trim()]
+        command: ["sh", "-c", "cd \"$HOME\" && timeout 1.5 fd --ignore-case --max-results 8 --max-depth 6 --exclude node_modules --exclude .cache --exclude .git --exclude .local/share/Steam --exclude .npm --exclude .cargo --exclude .rustup -- \"$1\" 2>/dev/null", "sh", launcher.fileAsk]
         stdout: StdioCollector {
             onStreamFinished: {
                 if (files.gen !== launcher.fileGen) return;
@@ -156,6 +173,7 @@ FocusScope {
         { name: "Battery mode", sub: "Light effects for battery", also: "desktop mode", glyph: "\u{f0079}", run: () => Apps.run([Paths.bin + "/kuwai", "mode", "battery"]) },
         { name: "Controls", sub: "Wi-Fi, Bluetooth, DND, brightness, sound · Super+Ctrl+Space", glyph: "\u{f0493}", run: () => Notifs.toggleCenter("controls", "key") },
         { name: "Wi-Fi", sub: "Networks and connections · Super+Ctrl+Alt+W", glyph: "\u{f05a9}", run: () => Notifs.openControls("wifi") },
+        { name: "Dim screen", sub: Settings.screenDim ? "On · turn off" : "Off · softer than the dimmest backlight", also: "flashbang night gamma dark dimmer", mark: "moon", run: () => Display.toggleDim() },
         { name: "Display", sub: "Brightness and night light", also: "brightness screen monitor night", mark: "sun", run: () => Notifs.openControls("", "key") },
         // vicinae's names for them (it went on 11-05), so the habit still works.
         { name: "Kill process", was: "Kill Process", sub: "End a process · or type kill zen", glyph: "\u{f0675}", run: () => launcher.enterMode("! "), keep: true },
@@ -396,6 +414,8 @@ FocusScope {
     property int menuAt: -1                       // a row whose menu is open (the rehearsal stages it)
     function fileFolder(r) { Apps.open(r.dir ? r.path : r.path.slice(0, r.path.lastIndexOf("/"))); Island.close(); }
     function copyPath(r) { Quickshell.execDetached(["wl-copy", "--", r.path]); Island.close(); }
+    function kuraFolder(r) { if (r.onDisk) Kura.reveal(r.hit); }
+    function kuraCopy(r) { if (r.onDisk) Kura.copyPath(r.hit); else Kura.copyText(r.hit); Island.close(); }
     function endProc(r, force, held) {
         if (!r || r.kind !== "proc" || procEnd.running) return;
         const p = r.proc, how = ProcRows.endKind(p);
@@ -546,6 +566,12 @@ FocusScope {
             if (!codeFirst) section("Symbols", symbols);
             return out;
         }
+        if (kuraOnly) {
+            if (fileRows.length) section(kuraAsk.text ? "Files" : "Recent", fileRows);
+            else if (!kuraDown && !Kura.peekAnswered) out.push({ kind: "tips", name: "", sub: "Searching…", tips: [] });
+            else if (!kuraAsk.text) out.push({ kind: "tips", name: "", sub: "Type a file, screenshot, meeting or dictation", tips: [] });
+            return out;
+        }
         if (!q) {
             // What you use most as one row of icons (a dock): icons are found
             // faster than names, and one row leaves the list for actions.
@@ -594,13 +620,13 @@ FocusScope {
         section("Applications", by(appsHit).filter(r => r !== top).slice(0, 8));
         section("Windows", by(winHit).filter(r => r !== top).slice(0, 5));
         section("Actions", by(actHit).filter(r => r !== top).slice(0, 4));
+        section("Files", fileRows);
         // Settings pages that match ("idle", "screensaver", "24-hour"), like Spotlight.
         if (q.length >= 3) {
             const jumps = Modes.settingsJumps(q).map(launcher.jumpRow);
             const pages = SettingsIndex.search(q).filter(x => !jumps.some(j => j.page === x.id)).map(x => ({ kind: "setting", name: x.label, sub: "Settings", glyph: x.glyph, page: x.id }));
             section("Settings", jumps.concat(pages).slice(0, 3));
         }
-        section("Files", fileHits);
         // Last: the web, for anything the machine doesn't have.
         if (!calcRow && !timerRow && !remindRow && !alarmRow && !noteText && !pomoRow && !appsHit.length && /^[\w.+-]{2,}$/.test(query.trim())) section("Install", [{ kind: "findpkg", name: "Find “" + query.trim() + "” to install", sub: "Arch, AUR and Flatpak", glyph: "\u{f03d7}" }]);
         if (!calcRow && !timerRow && !remindRow && !alarmRow && !noteText && !pomoRow) section("Web", [{ kind: "web", name: "Search the web for “" + query.trim() + "”", sub: "DuckDuckGo", glyph: "\u{f059f}" }]);
@@ -712,6 +738,10 @@ FocusScope {
             Timers.pomo ? Timers.stopPomo() : Timers.startPomo();
         } else if (r.kind === "file") {
             Apps.open(r.path);
+        } else if (r.kind === "kura") {
+            if (!r.onDisk) { Kura.openInPanel(fileAsk, r.hit); return; }
+            Kura.noteOpened(r.hit.path);
+            Apps.open(r.hit.path);
         } else if (r.kind === "findpkg") {
             enterMode("+ " + query.trim());
             return;
@@ -826,6 +856,10 @@ FocusScope {
                         if ((ctrl || r.end === "hold") && launcher.holdPill) { launcher.holdForce = !!ctrl; launcher.holdPill.begin(); }
                         else launcher.endProc(r, false, false);
                     }
+                }
+                else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && launcher.results[launcher.current] && launcher.results[launcher.current].kind === "kura" && (ctrl || alt)) {
+                    const r = launcher.results[launcher.current];
+                    if (ctrl) launcher.kuraFolder(r); else launcher.kuraCopy(r);
                 }
                 else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && launcher.results[launcher.current] && launcher.results[launcher.current].kind === "file" && (ctrl || (event.modifiers & Qt.AltModifier))) {
                     // A file: Ctrl+↩ its folder, Alt+↩ copy its path.
@@ -981,6 +1015,22 @@ FocusScope {
                     anchors.fill: parent
                     readonly property string path: row.modelData.icon ? NotifAdapters.iconSource(row.modelData.icon) : ""
                     IconImage { anchors.fill: parent; visible: iconBox.path !== ""; source: iconBox.path; asynchronous: true }
+                    Loader {
+                        z: 1
+                        anchors.fill: parent
+                        active: row.modelData.kind === "kura" && !!row.modelData.thumb
+                        sourceComponent: ClippingRectangle {
+                            radius: Theme.r1
+                            color: Theme.pill
+                            ProgressiveImage {
+                                anchors.fill: parent
+                                thumb: row.modelData.thumb || ""
+                                sourceSize: Qt.size(Theme.rowMark * 2, Theme.rowMark * 2)
+                                fallback: false
+                            }
+                            ImageEdge { radius: Theme.r1 }
+                        }
+                    }
                     Rectangle {
                         visible: iconBox.path === ""
                         anchors.fill: parent; radius: Theme.r1
@@ -1056,6 +1106,12 @@ FocusScope {
                         }
                     }
                 }
+            }
+            KindPill {
+                z: 1
+                visible: row.modelData.kind === "kura" && !!row.modelData.pill && !row.on
+                anchors { right: parent.right; rightMargin: Theme.rowInset + Theme.s1; verticalCenter: parent.verticalCenter }
+                text: row.modelData.pill || ""
             }
             // The dock: tiles of icon + name; the chosen one lit like a row.
             Row {
@@ -1145,6 +1201,7 @@ FocusScope {
                 title: row.modelData.name || ""
                 readonly property bool proc: row.modelData.kind === "proc"
                 readonly property bool file: row.modelData.kind === "file"
+                readonly property bool kura: row.modelData.kind === "kura"
                 readonly property bool endable: proc && row.modelData.end !== "none"
                 ContextMenuItem {
                     visible: !rowMenu.proc || rowMenu.endable
@@ -1168,6 +1225,8 @@ FocusScope {
                     if (at >= 0 && at === row.index && rowMenu.enabled) Qt.callLater(() => { if (typeof rowMenu.popup === "function") rowMenu.popup(row.width * 0.55, row.height / 2); });
                 }
                 ContextMenuItem { visible: rowMenu.file; text: "Copy path"; glyph: "\u{f018f}"; shortcut: "Alt+↵"; onTriggered: launcher.copyPath(row.modelData) }
+                ContextMenuItem { visible: rowMenu.kura && !!row.modelData.onDisk; text: "Show in folder"; glyph: "\u{f024b}"; shortcut: "Ctrl+↵"; onTriggered: launcher.kuraFolder(row.modelData) }
+                ContextMenuItem { visible: rowMenu.kura; text: row.modelData.onDisk ? "Copy path" : "Copy text"; glyph: "\u{f018f}"; shortcut: "Alt+↵"; onTriggered: launcher.kuraCopy(row.modelData) }
             }
             // A result as a screen reader reads it (the dock's tiles name themselves).
             Accessible.role: row.header || row.dock ? Accessible.Grouping : Accessible.ListItem

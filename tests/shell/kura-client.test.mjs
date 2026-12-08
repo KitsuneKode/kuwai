@@ -252,12 +252,111 @@ describe("trash waits for its undo", () => {
   });
 });
 
+describe("Shiori schema v3: meetings, dictations, notes and screenshots", () => {
+  const V3 = JSON.stringify({
+    op: "result", id: 3, chips: [{ id: "kind:dictation", kind: "kind", label: "Type: dictation", raw: "type:dictation", span: [0, 14] }],
+    hits: [
+      { id: 1, path: "voxtype-dictation:c883a5f1872c4359", name: "We need to fix Reaper…", kind: "dictation", mime: "text/plain", size: 1190, mtime: 100,
+        origin_label: "Dictation", origin: { kind: "folder", label: "Dictation" }, match: { field: "name", ranges: [] }, thumb: null,
+        snippet: "We need to fix Reaper. The preview window is laggy.", score: 9, source: "dictation" },
+      { id: 2, path: "voxtype-meeting:m-standup", name: "Design standup", kind: "meeting", source: "meeting", snippet: "follow up", mtime: 90 },
+      { id: 3, path: "/home/a/Pictures/Screenshots/s.png", name: "s.png", kind: "screenshot", source: "file", mtime: 80 },
+      { id: 4, path: "/home/a/.local/share/reaper/notes.jsonl", name: "Reaper notes", kind: "note", source: "reaper-notes", mtime: 70 },
+      { id: 5, path: "/home/a/Documents/plan.pdf", name: "plan.pdf", kind: "pdf", mtime: 60 },
+      { id: 6, path: "javascript:alert(1)", kind: "dictation" },
+      { id: 7, path: "voxtype-meeting:../../etc", kind: "meeting" },
+      { id: 8, path: "voxtype-meeting:a\nb", kind: "meeting" }
+    ]
+  });
+  const hits = /** @type {any} */ (K.parseLine(V3)).hits;
+
+  test("only kura's own URIs join absolute paths; everything else is dropped", () => {
+    expect(hits.map(h => h.id)).toEqual([1, 2, 3, 4, 5]);
+    expect(K.cleanUri("voxtype-dictation:abc_1.2-3")).toBe("voxtype-dictation:abc_1.2-3");
+    expect(K.cleanUri("file:x")).toBe("");
+    expect(K.cleanUri("voxtype-meeting:a/b")).toBe("");
+  });
+
+  test("source and onDisk are kept, with a file default for old helpers", () => {
+    expect(hits.map(h => h.source)).toEqual(["dictation", "meeting", "file", "reaper-notes", "file"]);
+    expect(hits.map(h => h.onDisk)).toEqual([false, false, true, true, true]);
+  });
+
+  test("kind pills, names, icons and where each lives", () => {
+    expect(hits.map(K.pillOf)).toEqual(["DICT", "MEET", "SHOT", "NOTE", ""]);
+    expect(hits.map(K.iconOf)).toEqual(["microphone", "users-three", "file-image", "note", "file-pdf"]);
+    expect(K.whereOf(hits[0], "/home/a")).toBe("Dictation");
+    expect(K.whereOf(hits[4], "/home/a")).toBe("~/Documents");
+    expect(K.copyText(hits[0])).toBe("We need to fix Reaper. The preview window is laggy.");
+    expect(K.copyText(hits[1])).toBe("follow up");
+  });
+
+  test("scopes add a kind word after the typed text, so chip spans still match", () => {
+    expect(K.scoped("", "shots")).toBe("type:screenshot");
+    expect(K.scoped("standup", "meetings")).toBe("standup type:meeting");
+    expect(K.scoped("x", "files")).toBe("x");
+    expect(K.scoped("x", "bogus")).toBe("x");
+    expect(JSON.parse(K.queryLine(4, [], "", [], 40, "dictations")).text).toBe("type:dictation");
+    expect(JSON.parse(K.queryLine(4, [], "q", [])).text).toBe("q");
+    expect(K.SCOPES.map(s => s.label)).toEqual(["All", "Files", "Shots", "Meetings", "Dictations"]);
+  });
+
+  test("the Files scope keeps only ordinary files", () => {
+    expect(K.inScope(hits, "files").map(h => h.id)).toEqual([5]);
+    expect(K.inScope(hits, "all")).toBe(hits);
+  });
+
+  test("launcher peeks use their own ids, a small limit and no chips", () => {
+    const first = K.nextPeek(0);
+    expect(first).toBe(K.PEEK_BASE);
+    expect(K.nextPeek(first)).toBe(first + 1);
+    expect(K.isPeek(first)).toBe(true);
+    expect(K.isPeek(7)).toBe(false);
+    expect(JSON.parse(K.peekLine("  report ", first))).toEqual({ op: "query", id: first, text: "report", removed: [], limit: K.PEEK_LIMIT });
+    expect(JSON.parse(K.peekLine("", first, 99)).limit).toBe(K.PEEK_MORE);
+  });
+
+  test("what the launcher asks: three letters, or f / a slash for files only", () => {
+    expect(K.peekOf("re")).toBe(null);
+    expect(K.peekOf("rep")).toEqual({ text: "rep", only: false });
+    expect(K.peekOf("f ")).toEqual({ text: "", only: true });
+    expect(K.peekOf("f quarterly")).toEqual({ text: "quarterly", only: true });
+    expect(K.peekOf("/shots")).toEqual({ text: "shots", only: true });
+    expect(K.peekOf("firefox")).toEqual({ text: "firefox", only: false });
+    expect(K.peekOf("= 2+2")).toBe(null);
+  });
+
+  test("a launcher row carries the pill, the mark and whether it opens", () => {
+    const r = K.launcherRow(hits[1], "/home/a", 90 * 1000 + 120000);
+    expect(r).toMatchObject({ kind: "kura", name: "Design standup", pill: "MEET", mark: "users-three", onDisk: false, sub: "Meeting · 2 min ago" });
+  });
+});
+
+describe("the launcher blends Shiori without blocking", () => {
+  const launcher = read("shell/modules/island/LauncherPanel.qml");
+  const svc = read("shell/services/Kura.qml");
+  test("it peeks only while it is the open panel and stops on the way out", () => {
+    expect(launcher).toMatch(/readonly property bool kuraLive: Island\.panel === "launcher" && !!kuraAsk/);
+    expect(launcher).toMatch(/Component\.onDestruction: Kura\.peekEnd\(\)/);
+    expect(svc).toMatch(/Timer \{ id: peekSoon; interval: Theme\.hoverMs \* 2; onTriggered: root\.peekNow\(\) \}/);
+  });
+  test("fd stays the fallback when Shiori is missing", () => {
+    expect(launcher).toMatch(/readonly property var fileRows: kuraDown \? fileHits : kuraRows/);
+    expect(launcher).toMatch(/if \(!launcher\.kuraDown \|\| launcher\.fileAsk\.length < 2\) return;/);
+  });
+  test("files open through Apps; the rest open in Files or copy their text", () => {
+    expect(launcher).toMatch(/if \(!r\.onDisk\) \{ Kura\.openInPanel\(fileAsk, r\.hit\); return; \}/);
+    expect(svc).toMatch(/Apps\.run\(\[Paths\.bin \+ "\/kuwai-reveal", hit\.path\]\)/);
+    expect(svc).toMatch(/Quickshell\.execDetached\(\["wl-copy", "--", text\]\)/);
+  });
+});
+
 describe("the service and panel keep the house rules", () => {
   const svc = read("shell/services/Kura.qml");
   const panel = read("shell/modules/island/KuraPanel.qml");
 
   test("the helper runs only while the panel wants it, under pdeathsig", () => {
-    expect(svc).toMatch(/readonly property bool wanted: users > 0 && !pinned/);
+    expect(svc).toMatch(/readonly property bool wanted: \(users > 0 \|\| peeking\) && !pinned/);
     expect(svc).toMatch(/running: root\.wanted && /);
     expect(svc).toMatch(/command: \["setpriv", "--pdeathsig", "TERM", "--", "sh", "-c", '[^']*exec kura serve --stdio'\]/);
     expect(panel).toMatch(/Kura\.hold\(\);/);
@@ -284,6 +383,8 @@ describe("the service and panel keep the house rules", () => {
     expect(read("shell/modules/island/LauncherPanel.qml")).toMatch(/name: "Files \(Shiori\)"/);
     expect(read("shell/services/Island.qml")).toMatch(/shiori: "kura"/);
     const ids = JSON.parse(read("tests/ui/scenes.json")).scenes.filter(s => s.panel === "KuraPanel").map(s => s.id);
-    for (const id of ["kura/empty", "kura/results", "kura/grid", "kura/worst"]) expect(ids).toContain(id);
+    for (const id of ["kura/empty", "kura/results", "kura/grid", "kura/worst", "kura/recents", "kura/recents-meetings", "kura/recents-none"]) expect(ids).toContain(id);
+    const launch = JSON.parse(read("tests/ui/scenes.json")).scenes.filter(s => s.panel === "LauncherPanel").map(s => s.id);
+    for (const id of ["launcher/shiori", "launcher/shiori-files"]) expect(launch).toContain(id);
   });
 });

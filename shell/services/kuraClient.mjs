@@ -7,12 +7,29 @@ export const MAX_HITS = 200;
 export const MAX_CHIPS = 12;
 export const MAX_DUPS = 50;
 export const GRID_KINDS = Object.freeze(["image", "screenshot"]);
+export const PEEK_BASE = 1073741824;
+export const PEEK_LIMIT = 5;
+export const PEEK_MORE = 12;
+export const PEEK_MIN = 3;
+export const URI_SCHEMES = Object.freeze(["voxtype-meeting", "voxtype-dictation"]);
+export const PILLS = Object.freeze({ screenshot: "SHOT", meeting: "MEET", dictation: "DICT", note: "NOTE" });
+export const KIND_NAMES = Object.freeze({ screenshot: "Screenshot", meeting: "Meeting", dictation: "Dictation", note: "Note" });
+/** @type {ReadonlyArray<Scope>} */
+export const SCOPES = Object.freeze([
+    { id: "all", label: "All", word: "", noun: "items" },
+    { id: "files", label: "Files", word: "", noun: "files" },
+    { id: "shots", label: "Shots", word: "type:screenshot", noun: "screenshots" },
+    { id: "meetings", label: "Meetings", word: "type:meeting", noun: "meetings" },
+    { id: "dictations", label: "Dictations", word: "type:dictation", noun: "dictations" }
+]);
 
 /**
  * @typedef {{ id: string, kind: string, label: string, raw: string, span: number[] }} Chip
  * @typedef {{ kind: string, label: string, url: string }} Origin
  * @typedef {{ id: number, path: string, name: string, kind: string, mime: string, size: number, mtime: number,
- *   originLabel: string, origin: Origin | null, field: string, ranges: number[][], thumb: string, snippet: string, score: number }} Hit
+ *   originLabel: string, origin: Origin | null, field: string, ranges: number[][], thumb: string, snippet: string, score: number,
+ *   source: string, onDisk: boolean }} Hit
+ * @typedef {{ id: string, label: string, word: string, noun: string }} Scope
  * @typedef {{ op: "hello", version: number, caps: string[] }} HelloEvent
  * @typedef {{ op: "result", id: number, chips: Chip[], hits: Hit[] }} ResultEvent
  * @typedef {{ op: "thumb", id: number, hitId: number, file: string }} ThumbEvent
@@ -41,6 +58,13 @@ export function cleanPath(v) {
     if (typeof v !== "string" || !v.startsWith("/") || v.length > 4096) return "";
     if (/[\u0000\r\n]/.test(v)) return "";
     return v;
+}
+
+/** @param {unknown} v @returns {string} */
+export function cleanUri(v) {
+    if (typeof v !== "string" || v.length > 300) return "";
+    const m = /^([a-z][a-z-]*):([A-Za-z0-9._-]{1,200})$/.exec(v);
+    return m && URI_SCHEMES.indexOf(m[1]) >= 0 ? v : "";
 }
 
 /** @param {unknown} v @returns {number[]} */
@@ -83,7 +107,8 @@ function origin(v) {
 export function cleanHit(v) {
     if (!v || typeof v !== "object") return null;
     const h = /** @type {Record<string, unknown>} */ (v);
-    const path = cleanPath(h.path);
+    const disk = cleanPath(h.path);
+    const path = disk || cleanUri(h.path);
     if (!path) return null;
     const m = h.match && typeof h.match === "object" ? /** @type {Record<string, unknown>} */ (h.match) : {};
     const o = origin(h.origin);
@@ -101,7 +126,9 @@ export function cleanHit(v) {
         ranges: ranges(m.ranges),
         thumb: cleanPath(h.thumb),
         snippet: str(h.snippet, 2000),
-        score: num(h.score)
+        score: num(h.score),
+        source: str(h.source, 40) || (disk ? "file" : ""),
+        onDisk: !!disk
     };
 }
 
@@ -149,14 +176,70 @@ export function compose(folded, field) {
     return f ? { text: prefix + " " + f, offset: prefix.length + 1 } : { text: prefix, offset: prefix.length };
 }
 
-/** @param {number} id @param {Chip[]} folded @param {string} field @param {string[]} removed @param {number} [limit] @returns {string} */
-export function queryLine(id, folded, field, removed, limit) {
-    return JSON.stringify({ op: "query", id, text: compose(folded, field).text, removed: (removed || []).slice(), limit: limit || LIMIT }) + "\n";
+/** @param {string} id @returns {Scope} */
+export function scopeOf(id) {
+    return SCOPES.find(s => s.id === id) || SCOPES[0];
+}
+
+/** @param {string} text @param {string} scope @returns {string} */
+export function scoped(text, scope) {
+    const word = scopeOf(scope).word;
+    const t = String(text || "");
+    if (!word) return t;
+    return t ? t + " " + word : word;
+}
+
+/**
+ * @param {number} id @param {Chip[]} folded @param {string} field @param {string[]} removed @param {number} [limit] @param {string} [scope]
+ * @returns {string}
+ */
+export function queryLine(id, folded, field, removed, limit, scope) {
+    const text = scoped(compose(folded, field).text, scope || "all");
+    return JSON.stringify({ op: "query", id, text, removed: (removed || []).slice(), limit: limit || LIMIT }) + "\n";
+}
+
+/** @param {Hit[]} hits @param {string} scope @returns {Hit[]} */
+export function inScope(hits, scope) {
+    const all = hits || [];
+    if (scope !== "files") return all;
+    return all.filter(h => h.onDisk && h.kind !== "screenshot" && h.kind !== "note");
+}
+
+/** @param {Hit | null} hit @returns {string} */
+export function pillOf(hit) {
+    return hit ? /** @type {Record<string, string>} */ (PILLS)[hit.kind] || "" : "";
+}
+
+/** @param {Hit | null} hit @returns {string} */
+export function kindName(hit) {
+    return hit ? /** @type {Record<string, string>} */ (KIND_NAMES)[hit.kind] || "" : "";
+}
+
+/** @param {Hit | null} hit @returns {string} */
+export function copyText(hit) {
+    if (!hit) return "";
+    return tidySnippet(hit.snippet) || hit.name;
+}
+
+/** @param {string} text @param {number} id @param {number} [limit] @returns {string} */
+export function peekLine(text, id, limit) {
+    const n = Math.max(1, Math.min(PEEK_MORE, Math.floor(limit || PEEK_LIMIT)));
+    return JSON.stringify({ op: "query", id, text: String(text || "").trim(), removed: [], limit: n }) + "\n";
+}
+
+/** @param {number} id @returns {boolean} */
+export function isPeek(id) {
+    return id >= PEEK_BASE;
+}
+
+/** @param {number} prev @returns {number} */
+export function nextPeek(prev) {
+    return prev >= PEEK_BASE ? prev + 1 : PEEK_BASE;
 }
 
 /** @param {string} path @returns {string} */
 export function openedLine(path) {
-    return cleanPath(path) ? JSON.stringify({ op: "opened", path }) + "\n" : "";
+    return cleanPath(path) || cleanUri(path) ? JSON.stringify({ op: "opened", path }) + "\n" : "";
 }
 
 /** @param {number} id @param {string} path @returns {string} */
@@ -309,6 +392,32 @@ export function folderOf(path, home) {
     return dir;
 }
 
+/** @param {Hit | null} hit @param {string} home @returns {string} */
+export function whereOf(hit, home) {
+    if (!hit) return "";
+    if (hit.onDisk) return folderOf(hit.path, home);
+    return kindName(hit) || hit.originLabel;
+}
+
+/**
+ * @param {Hit} hit @param {string} home @param {number} nowMs
+ * @returns {{ kind: "kura", hit: Hit, name: string, sub: string, pill: string, mark: string, onDisk: boolean, thumb: string }}
+ */
+export function launcherRow(hit, home, nowMs) {
+    const parts = [whereOf(hit, home), ageLabel(hit.mtime, nowMs)].filter(x => x);
+    return { kind: "kura", hit, name: hit.name, sub: parts.join(" · "), pill: pillOf(hit), mark: iconOf(hit), onDisk: hit.onDisk, thumb: hit.thumb };
+}
+
+/** @param {string} query @returns {{ text: string, only: boolean } | null} */
+export function peekOf(query) {
+    const q = String(query || "");
+    const explicit = /^(?:f\s+|\/)/.exec(q);
+    if (explicit) return { text: q.slice(explicit[0].length).trim(), only: true };
+    const t = q.trim();
+    if (t.length < PEEK_MIN || /^[=+!>:;]/.test(t)) return null;
+    return { text: t, only: false };
+}
+
 /** @param {string} path @returns {string} */
 export function parentOf(path) {
     const p = String(path || "");
@@ -375,6 +484,9 @@ export function tidySnippet(snippet) {
 export function iconOf(hit) {
     const k = hit ? hit.kind : "";
     const m = hit ? hit.mime : "";
+    if (k === "meeting") return "users-three";
+    if (k === "dictation") return "microphone";
+    if (k === "note") return "note";
     if (k === "pdf" || m === "application/pdf") return "file-pdf";
     if (k === "image" || k === "screenshot" || m.startsWith("image/")) return "file-image";
     if (k === "video" || m.startsWith("video/")) return "file-video";

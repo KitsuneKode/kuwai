@@ -522,6 +522,16 @@ Item {
                     fillColor: Qt.alpha(Theme.orange, 0.28 + 0.4 * Math.max(0, (6500 - Display.temperature) / 4000))
                     onMoved: v => Display.setTemperature(v)
                 }
+                Slider {
+                    width: parent.width
+                    from: 100; to: 55; stepSize: 1
+                    value: Display.gamma
+                    icon: "moon"
+                    label: "Dim"
+                    valueText: Display.dimLabel
+                    onMoved: v => Display.setDim(v)
+                    Accessible.description: "Dims below the backlight, never under 55 percent"
+                }
             }
 
             // ── Display preset (kuwai.display) ───────────────────────────

@@ -932,6 +932,32 @@
       "restartScope": "live"
     },
     {
+      "key": "screenDim",
+      "type": "boolean",
+      "default": false,
+      "section": "appearance",
+      "label": "Dim the screen",
+      "detail": "Lowers the screen below its dimmest backlight, never under 55 %, so a bright page at night doesn't flash",
+      "group": "Screen",
+      "searchTerms": "dim the screen lowers the screen below its dimmest backlight, never under 55 %, so a bright page at night doesn't flash screen night gamma flashbang dark dimmer",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
+      "key": "screenDimLevel",
+      "type": "integer",
+      "default": 75,
+      "min": 55,
+      "max": 95,
+      "section": "appearance",
+      "label": "Dim level",
+      "detail": "How bright the screen stays while dimmed",
+      "group": "Screen",
+      "searchTerms": "dim level how bright the screen stays while dimmed screen night gamma",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
       "key": "notifSurface",
       "type": "string",
       "default": "one",
