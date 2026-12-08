@@ -20692,6 +20692,70 @@
    ]
   },
   {
+   "id": "launcher/emoji-unified",
+   "name": "launcher",
+   "panel": "LauncherPanel",
+   "kind": "typical",
+   "props": {
+    "query": ":heart"
+   },
+   "set": [
+    [
+     "Island",
+     "lastQuery",
+     ""
+    ],
+    [
+     "Island",
+     "prefill",
+     ":heart"
+    ]
+   ]
+  },
+  {
+   "id": "launcher/emoji-symbols",
+   "name": "launcher",
+   "panel": "LauncherPanel",
+   "kind": "typical",
+   "props": {
+    "query": ":arrow",
+    "pickerChoice": "symbols"
+   },
+   "set": [
+    [
+     "Island",
+     "lastQuery",
+     ""
+    ],
+    [
+     "Island",
+     "prefill",
+     ":arrow"
+    ]
+   ]
+  },
+  {
+   "id": "launcher/shazam",
+   "name": "launcher",
+   "panel": "LauncherPanel",
+   "kind": "typical",
+   "props": {
+    "query": "shazam"
+   },
+   "set": [
+    [
+     "Island",
+     "lastQuery",
+     ""
+    ],
+    [
+     "Island",
+     "prefill",
+     "shazam"
+    ]
+   ]
+  },
+  {
    "id": "cleanup/caches",
    "name": "cleanup",
    "panel": "CleanupPanel",
@@ -33157,6 +33221,92 @@
      "Hyde",
      "wallpaper",
      "/home/test/walls/night.jpg"
+    ],
+    [
+     "Weather",
+     "ok",
+     false
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Media",
+     "active",
+     null
+    ]
+   ]
+  },
+  {
+   "id": "lock/clock-auto",
+   "name": "lock",
+   "panel": "../lock/LockView",
+   "size": [
+    1920,
+    1080
+   ],
+   "kind": "typical",
+   "screen": true,
+   "settle": 2000,
+   "props": {
+    "lock": "@lock",
+    "preview": true
+   },
+   "set": [
+    [
+     "Hyde",
+     "wallpaper",
+     "/home/test/walls/bright.jpg"
+    ],
+    [
+     "@setting",
+     "lockClockColor",
+     "auto"
+    ],
+    [
+     "Weather",
+     "ok",
+     false
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Media",
+     "active",
+     null
+    ]
+   ]
+  },
+  {
+   "id": "lock/clock-theme",
+   "name": "lock",
+   "panel": "../lock/LockView",
+   "size": [
+    1920,
+    1080
+   ],
+   "kind": "typical",
+   "screen": true,
+   "settle": 2000,
+   "props": {
+    "lock": "@lock",
+    "preview": true
+   },
+   "set": [
+    [
+     "Hyde",
+     "wallpaper",
+     "/home/test/walls/night.jpg"
+    ],
+    [
+     "@setting",
+     "lockClockColor",
+     "theme"
     ],
     [
      "Weather",

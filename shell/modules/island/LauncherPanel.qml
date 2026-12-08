@@ -155,7 +155,7 @@ FocusScope {
         { name: "Codex here", need: "codex", sub: "Codex in this folder, as a kittymux tab", glyph: "\u{f06a9}", run: () => launcher.agentHere("codex") },
         { name: "Agents", sub: "Kitty panes and T3 threads", glyph: "\u{f0e7b}", run: () => Qt.callLater(() => Island.open("agents", Island.screen, "key")), keep: true },
         { name: "Agent usage", was: "Agent Usage", sub: "Account quotas and reset timers", glyph: "\u{f029a}", run: () => Qt.callLater(() => Island.open("usage", Island.screen, "key")), keep: true },
-        { name: "Files (Shiori)", sub: "Find a file by kind, source and date", also: "shiori kura find search documents pdf photos screenshots downloads", mark: "files", run: () => Qt.callLater(() => Island.open("kura", Island.screen, "key")), keep: true },
+        { name: "Files (Shiori)", power: "files", sub: "Find a file by kind, source and date · or type f", also: "shiori kura find search documents pdf photos screenshots downloads", mark: "files", run: () => Qt.callLater(() => Island.open("kura", Island.screen, "key")), keep: true },
         { name: "Idle projects", was: "Idle Projects", sub: "Reclaimable build folders (Sweep)", glyph: "\u{f00e2}", run: () => Qt.callLater(() => Island.open("sweep", Island.screen, "key")), keep: true },
         { name: "Now Playing", sub: "Player, queue, and output", glyph: "\u{f075a}", run: () => Qt.callLater(() => Island.open("media", Island.screen, "key")), keep: true },
         { name: "T3 Code", need: "t3", sub: "Open T3 Code", glyph: "\u{f0a1e}", run: () => T3Code.focus() },
@@ -176,8 +176,13 @@ FocusScope {
         { name: "Dim screen", sub: Settings.screenDim ? "On · turn off" : "Off · softer than the dimmest backlight", also: "flashbang night gamma dark dimmer", mark: "moon", run: () => Display.toggleDim() },
         { name: "Display", sub: "Brightness and night light", also: "brightness screen monitor night", mark: "sun", run: () => Notifs.openControls("", "key") },
         // vicinae's names for them (it went on 11-05), so the habit still works.
-        { name: "Kill process", was: "Kill Process", sub: "End a process · or type kill zen", glyph: "\u{f0675}", run: () => launcher.enterMode("! "), keep: true },
-        { name: "Kill port", was: "Kill Port", sub: "Free a port · or type kill 3000", glyph: "\u{f0675}", run: () => launcher.enterMode("! :"), keep: true }
+        { name: "Kill process", was: "Kill Process", power: "proc", sub: "End a process · or type kill zen", glyph: "\u{f0675}", run: () => launcher.enterMode("! "), keep: true },
+        { name: "Kill port", was: "Kill Port", power: "port", sub: "Free a port · or type kill 3000", glyph: "\u{f0675}", run: () => launcher.enterMode("! :"), keep: true },
+        { name: "Calculator", power: "calc", sub: "Math, units, currencies · or type =", also: "calc math calculate convert units currency", glyph: "=", run: () => launcher.enterMode("= "), keep: true },
+        { name: "Emoji & symbols", power: "emoji", sub: "Emoji, symbols and glyphs · or type :", also: "emoji emoticon smiley symbols unicode picker", glyph: "\u{f0785}", run: () => launcher.enterMode(":"), keep: true },
+        { name: "Nerd Font glyphs", power: "glyph", sub: "Glyphs for terminals and bars · or type ;", also: "glyph glyphs nerd font icons", glyph: "\u{f0f3c}", run: () => launcher.enterMode(";"), keep: true },
+        { name: "Shazam", power: "shazam", brand: "shazam", sub: "Identify song playing", also: "shazam song identify music track what's playing recognize", run: () => Activities.shazamToggle() },
+        { name: "Shazam history", power: "shazam-history", brand: "shazam", sub: "Songs you've identified", also: "shazam history songs identified", run: () => Qt.callLater(() => Activities.shazamOpen(Island.screen)), keep: true }
     ]
 
     // ── Conversions: "5 km to mi", "72 f in c", "100 usd to inr" ────────
@@ -338,6 +343,20 @@ FocusScope {
         }
     }
     readonly property bool procMode: mode === "proc"
+    readonly property int powerLead: 400
+    property string pickerChoice: ""
+    readonly property bool pickerMode: mode === "emoji" || mode === "glyph"
+    readonly property string pickTab: Modes.pickerTabOf(query, pickerChoice)
+    readonly property int tabsH: pickerMode ? Theme.sp(48) : 0
+    function pickTabTo(id) {
+        if (!pickerMode || id === pickTab) return;
+        pickerChoice = id;
+        const text = Modes.switchPicker(query, id);
+        const at = field.cursorPosition - (field.text.length - text.length);
+        field.text = text;
+        field.cursorPosition = Math.max(1, Math.min(text.length, at));
+    }
+    onPickerModeChanged: if (!pickerMode) pickerChoice = ""
     readonly property string procQuery: procMode ? Modes.bodyOf(query) : ""
     function enterMode(prefix) { field.text = prefix; field.cursorPosition = prefix.length; }
     property int tapeSel: -1
@@ -517,7 +536,7 @@ FocusScope {
             // `also`: an old name it still answers to ("vitals" → System).
             const hit = x => !n || x.name.toLowerCase().indexOf(n) >= 0 || x.sub.toLowerCase().indexOf(n) >= 0 || (x.also || "").indexOf(n) >= 0;
             section("Modes", modes.filter(hit).map(m => ({ kind: "mode", name: m.name, sub: m.sub + "  ·  " + m.prefix.trim(), glyph: m.glyph, prefix: m.prefix })));
-            section("Run", actions.filter(hit).map(a => ({ kind: "action", action: a, name: a.name, sub: a.sub, glyph: a.glyph, mark: a.mark })));
+            section("Run", actions.filter(hit).map(a => ({ kind: "action", action: a, name: a.name, sub: a.sub, glyph: a.glyph, mark: a.mark, brand: a.brand })));
             section("Settings", Modes.settingsJumps(n).map(launcher.jumpRow));
             return out;
         }
@@ -549,18 +568,23 @@ FocusScope {
             return out;
         }
         // `:` emoji, `;` Nerd-font glyphs (HyDE's databases, services/Glyphs).
-        if (mode === "emoji" || mode === "glyph") {
-            const emo = mode === "emoji";
-            if (emo) Glyphs.wantEmoji = true; else Glyphs.wantGlyphs = true;
-            const body = query.slice(1);
-            const picks = emo && !body.trim() ? Glyphs.recentPicks() : [];
+        if (pickerMode) {
+            const tab = pickTab;
+            const emo = tab === "emoji", sym = tab === "symbols";
+            if (tab === "glyphs") Glyphs.wantGlyphs = true; else Glyphs.wantEmoji = true;
+            const body = Modes.bodyOf(query);
+            const picks = !body.trim() ? Glyphs.recentPicks().filter(p => Modes.tabOfPick(p) === tab) : [];
             const picked = new Set(picks.map(p => p.ch));
-            const hits = Glyphs.search(emo ? Glyphs.emoji : Glyphs.glyphs, body, 60).filter(e => !picked.has(e.ch));
-            if (emo ? Glyphs.emojiMissing : Glyphs.glyphsMissing)
+            if (!sym && (emo ? Glyphs.emojiMissing : Glyphs.glyphsMissing))
                 out.push({ kind: "tips", name: "", sub: (emo ? "Emoji" : "Glyphs") + " list isn't installed yet", tips: [] });
-            const symbols = emo ? Symbols.searchSymbols(body, 8).map(launcher.symbolRow) : [];
-            const codeFirst = Symbols.codepointQuery(body) !== null;
             section("Recent", picks.map(launcher.pickRow));
+            if (sym) {
+                section("Symbols", Symbols.searchSymbols(body, 60).filter(x => !picked.has(x.ch)).map(launcher.symbolRow));
+                return out;
+            }
+            const hits = Glyphs.search(emo ? Glyphs.emoji : Glyphs.glyphs, body, 60).filter(e => !picked.has(e.ch));
+            const symbols = emo && body.trim() ? Symbols.searchSymbols(body, 8).map(launcher.symbolRow) : [];
+            const codeFirst = Symbols.codepointQuery(body) !== null;
             if (codeFirst) section("Symbols", symbols);
             section(emo ? "Emoji" : "Glyphs", hits.map(e => ({ kind: emo ? "emoji" : "glyph", name: e.name, sub: emo ? "Emoji" : "Nerd Font glyph", ch: e.ch, glyph: e.ch })));
             if (!codeFirst) section("Symbols", symbols);
@@ -582,7 +606,7 @@ FocusScope {
             if (top.length >= 3) section("Frequent", [{ kind: "dock", name: "Frequent", items: top }]);
             else section("Frequent", top);
             section("Actions", actions.slice().sort((a, b) => frecency(launcher.actionKey(b)) - frecency(launcher.actionKey(a))).slice(0, 4)
-                                      .map(a => ({ kind: "action", action: a, name: a.name, sub: a.sub, glyph: a.glyph, mark: a.mark })));
+                                      .map(a => ({ kind: "action", action: a, name: a.name, sub: a.sub, glyph: a.glyph, mark: a.mark, brand: a.brand })));
             // Every app, A to Z, to browse instead of search (scroll or ↓).
             section("All applications", apps.slice().sort((a, b) => a.name.localeCompare(b.name))
                                             .map(e => ({ kind: "app", entry: e, name: e.name, sub: e.genericName || e.comment || "", icon: e.icon })));
@@ -599,15 +623,17 @@ FocusScope {
             const m = score(q, t.title, [cls, app ? app.name : ""]);
             if (m) winHit.push({ kind: "window", toplevel: t, name: t.title || cls, pos: m.pos, sub: (app ? app.name : cls) + (t.workspace && t.workspace.id > 0 ? " · workspace " + ((t.workspace.id - 1) % 10 + 1) : ""), icon: app ? app.icon : cls.toLowerCase(), rank: m.score * 0.85 });
         }
+        const power = Modes.powerHits(q);
         for (const a of actions) {
             if (a.need && !launcher.have[a.need]) continue;
             const m = score(q, a.name, [a.sub, a.also || ""]);
-            if (m) actHit.push({ kind: "action", action: a, name: a.name, pos: m.pos, sub: a.sub, glyph: a.glyph, mark: a.mark, rank: m.score * 0.9 + Math.min(20, frecency(launcher.actionKey(a)) * 4) });
+            const lead = a.power && power.indexOf(a.power) >= 0 ? launcher.powerLead - power.indexOf(a.power) : 0;
+            if (m || lead) actHit.push({ kind: "action", action: a, name: a.name, pos: m ? m.pos : [], sub: a.sub, glyph: a.glyph, mark: a.mark, brand: a.brand, lead: lead, rank: (m ? m.score * 0.9 : 0) + lead + Math.min(20, frecency(launcher.actionKey(a)) * 4) });
         }
         // Weak matches go when a strong one exists (fuzzy noise).
         const all = [...appsHit, ...winHit, ...actHit];
-        const bestRank = all.reduce((b, r) => Math.max(b, r.rank), 0);
-        const keep = r => r.rank >= bestRank * 0.35;
+        const bestRank = all.reduce((b, r) => Math.max(b, r.rank - (r.lead || 0)), 0);
+        const keep = r => r.lead > 0 || r.rank - (r.lead || 0) >= bestRank * 0.35;
         const by = rows => rows.filter(keep).sort((a, b) => b.rank - a.rank);
         if (calcRow) section("Calculator", [calcRow]);
         if (timerRow) section("Timer", [{ kind: "timer", name: "Start a " + Timers.label(timerRow.secs) + " timer" + (timerRow.name ? " · " + timerRow.name : ""), sub: "In the island, with a ring", glyph: "\u{f13ab}", secs: timerRow.secs, label: timerRow.name }]);
@@ -634,7 +660,11 @@ FocusScope {
     }
     function jumpRow(j) { return { kind: "setting", name: j.name, sub: j.sub, glyph: j.glyph, page: j.page }; }
     function symbolRow(sym) { return { kind: "symbol", name: sym.name, sub: sym.code, ch: sym.ch, glyph: sym.ch }; }
-    function pickRow(p) { return { kind: p.symbol ? "symbol" : "emoji", name: p.name, sub: p.symbol ? p.code : "Emoji", ch: p.ch, glyph: p.ch }; }
+    function pickRow(p) {
+        const tab = Modes.tabOfPick(p);
+        if (tab === "glyphs") { const g = Glyphs.glyphs.find(x => x.ch === p.ch); return { kind: "glyph", name: g ? g.name : p.code, sub: "Nerd Font glyph", ch: p.ch, glyph: p.ch }; }
+        return { kind: p.symbol ? "symbol" : "emoji", name: p.name, sub: p.symbol ? p.code : "Emoji", ch: p.ch, glyph: p.ch };
+    }
     function isRow(r) { return !!r && r.kind !== "header" && r.kind !== "tips"; }
     // The dock row's chosen tile (←/→ while the dock row is selected).
     property int dockSel: 0
@@ -707,7 +737,7 @@ FocusScope {
         if (r.kind === "emoji" || r.kind === "glyph" || r.kind === "symbol") {
             // Typed into the window you came from once the island lets go of
             // the keyboard, and left on the clipboard too.
-            if (r.kind !== "glyph") Glyphs.used(r.ch);
+            Glyphs.used(r.ch);
             Quickshell.execDetached(["sh", "-c", "sleep 0.18; exec \"$1\" paste-text \"$2\"", "sh", Paths.bin + "/kuwai-clip", r.ch]);
         } else if (r.kind === "mode") {
             field.text = r.prefix;
@@ -843,6 +873,11 @@ FocusScope {
                     if (it) { launcher.run(it); event.accepted = true; return; }
                 }
                 if (launcher.calcMode && launcher.calcKeys(event)) { event.accepted = true; return; }
+                if (launcher.pickerMode && (k === Qt.Key_Tab || k === Qt.Key_Backtab || (alt && k >= Qt.Key_1 && k <= Qt.Key_3))) {
+                    launcher.pickTabTo(k === Qt.Key_Tab ? Modes.stepPicker(launcher.pickTab, 1) : k === Qt.Key_Backtab ? Modes.stepPicker(launcher.pickTab, -1) : Modes.PICKER_TABS[k - Qt.Key_1].id);
+                    event.accepted = true;
+                    return;
+                }
                 if (k === Qt.Key_PageDown || k === Qt.Key_PageUp) launcher.page(k === Qt.Key_PageDown ? 1 : -1);
                 else if (!launcher.selectable && launcher.tipSel >= 0 && (k === Qt.Key_Return || k === Qt.Key_Enter)) launcher.tryTip(launcher.tipsRow.tips[launcher.tipSel]);
                 else if (k === Qt.Key_Down || k === Qt.Key_Tab || (ctrl && (k === Qt.Key_J || k === Qt.Key_N))) launcher.move(1);
@@ -884,13 +919,28 @@ FocusScope {
         }
     }
     Rectangle { x: 0; y: 63; width: parent.width; height: 1; color: Theme.edge(0) }
+    Item {
+        id: pickerTabs
+        visible: launcher.pickerMode
+        x: Theme.s5; y: 64
+        width: parent.width - Theme.s5 * 2
+        height: launcher.tabsH
+        Segmented {
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(parent.width, implicitWidth)
+            label: "Emoji, symbols or glyphs"
+            options: Modes.PICKER_TABS.map(t => ({ id: t.id, label: t.label }))
+            current: launcher.pickTab
+            onPicked: id => { launcher.pickTabTo(id); field.forceActiveFocus(); }
+        }
+    }
 
     // ── Results ──────────────────────────────────────────────────────────
     ListView {
         id: list
-        x: 8; y: 64
+        x: 8; y: 64 + launcher.tabsH
         width: parent.width - 16
-        height: launcher.maxRows * launcher.rowH
+        height: launcher.maxRows * launcher.rowH - launcher.tabsH
         bottomMargin: Theme.s2
         clip: true
         model: launcher.results
@@ -1037,6 +1087,11 @@ FocusScope {
                         color: Theme.pill
                         border.width: 1
                         border.color: Theme.edge(1)
+                        ShazamMark {
+                            visible: row.modelData.brand === "shazam"
+                            anchors.centerIn: parent
+                            size: Theme.sp(Theme.glyphL)
+                        }
                         Icon {
                             visible: !!row.modelData.mark || row.modelData.kind === "setting"
                             anchors.centerIn: parent
@@ -1045,7 +1100,7 @@ FocusScope {
                             color: Theme.textSecondary
                         }
                         Text {
-                            visible: !row.modelData.mark && row.modelData.kind !== "setting"
+                            visible: !row.modelData.mark && !row.modelData.brand && row.modelData.kind !== "setting"
                             textFormat: Text.PlainText
                             anchors.centerIn: parent
                             text: row.modelData.glyph || "\u{f0b2a}"

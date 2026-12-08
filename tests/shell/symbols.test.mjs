@@ -114,15 +114,16 @@ describe("the launcher's : mode", () => {
   const glyphs = readFileSync(new URL("../../shell/services/Glyphs.qml", import.meta.url), "utf8");
 
   test("an empty query starts with recent picks, then symbols join the emoji", () => {
-    expect(src).toContain("emo && !body.trim() ? Glyphs.recentPicks() : []");
+    expect(src).toContain("!body.trim() ? Glyphs.recentPicks().filter(p => Modes.tabOfPick(p) === tab) : []");
     expect(src).toContain('section("Recent", picks.map(launcher.pickRow))');
     expect(src).toContain("Symbols.searchSymbols(body, 8)");
     expect(MODES.emoji.sub).toContain("U+");
     expect(VERBS.symbol).toBe("Type");
   });
 
-  test("a pick is remembered in the state folder, a Nerd glyph is not", () => {
-    expect(src).toContain('if (r.kind !== "glyph") Glyphs.used(r.ch)');
+  test("every pick is remembered in the state folder, and recalled in its own tab", () => {
+    expect(src).toContain("Glyphs.used(r.ch);");
+    expect(src).not.toContain('if (r.kind !== "glyph") Glyphs.used(r.ch)');
     expect(glyphs).toContain('Paths.stateHome + "/kuwai/emoji-usage.json"');
     expect(glyphs).toContain("atomicWrites: true");
   });

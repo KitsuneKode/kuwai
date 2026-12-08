@@ -1629,6 +1629,18 @@ FocusScope {
                     }
                 }
                 SettingsRow {
+                    key: "lockClockColor"
+                    label: "Lock screen clock colour"
+                    detail: Settings.lockClockColor === "theme" ? "Your accent: a soft tint, or deep ink on a bright wallpaper"
+                        : Settings.lockClockColor === "crisp" ? "Warm white, or dark ink on a bright wallpaper"
+                        : "Tinted from your wallpaper, always readable"
+                    Segmented {
+                        options: [{ id: "auto", label: "Auto" }, { id: "theme", label: "Theme" }, { id: "crisp", label: "Crisp" }]
+                        current: Settings.lockClockColor
+                        onPicked: id => Settings.set("lockClockColor", id)
+                    }
+                }
+                SettingsRow {
                     key: "screensaverPulse"
                     label: "Music pulse"; detail: "A quiet ring while music plays"
                     Toggle { on: Settings.screensaverPulse; onToggled: Settings.set("screensaverPulse", !Settings.screensaverPulse) }

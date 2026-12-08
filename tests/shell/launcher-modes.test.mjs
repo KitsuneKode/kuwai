@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { MODES, PICKER, VERBS, modeOf, bodyOf, procWords, searchesFiles, commitOf, verbOf, hints } from "../../shell/modules/island/launcherModes.mjs";
+import { MODES, PICKER, PICKER_TABS, POWER, VERBS, modeOf, bodyOf, procWords, searchesFiles, commitOf, verbOf, hints, powerHits, pickerTabOf, switchPicker, stepPicker, isNerdGlyph, tabOfPick } from "../../shell/modules/island/launcherModes.mjs";
 import { bump, weekly, weekOf, clean, KEEP_WEEKS } from "../../shell/services/panelCounts.mjs";
 
 const read = (/** @type {string} */ f) => readFileSync(new URL("../../" + f, import.meta.url), "utf8");
@@ -170,5 +170,83 @@ describe("Shiori rows in the launcher", () => {
   test("f and / stay plain search, so every other mode is untouched", () => {
     expect(modeOf("f report")).toBe("search");
     expect(modeOf("/report")).toBe("search");
+  });
+});
+
+describe("one picker for emoji, symbols and glyphs", () => {
+  test("three tabs, : for emoji and symbols, ; for glyphs", () => {
+    expect(PICKER_TABS.map(t => t.label)).toEqual(["Emoji", "Symbols", "Glyphs"]);
+    expect(pickerTabOf(":smile")).toBe("emoji");
+    expect(pickerTabOf(":arrow", "symbols")).toBe("symbols");
+    expect(pickerTabOf(";arrow")).toBe("glyphs");
+    expect(pickerTabOf(";arrow", "symbols")).toBe("glyphs");
+    expect(pickerTabOf("firefox", "symbols")).toBe("");
+  });
+  test("switching keeps what you typed", () => {
+    expect(switchPicker(":heart", "glyphs")).toBe(";heart");
+    expect(switchPicker(";heart", "symbols")).toBe(":heart");
+    expect(switchPicker(";heart", "emoji")).toBe(":heart");
+    expect(switchPicker(":", "glyphs")).toBe(";");
+    expect(modeOf(switchPicker(":a b", "glyphs"))).toBe("glyph");
+  });
+  test("Tab walks the tabs and wraps", () => {
+    expect(stepPicker("emoji", 1)).toBe("symbols");
+    expect(stepPicker("glyphs", 1)).toBe("emoji");
+    expect(stepPicker("emoji", -1)).toBe("glyphs");
+  });
+  test("recent picks go back to their own tab", () => {
+    expect(isNerdGlyph("\u{f0785}")).toBe(true);
+    expect(isNerdGlyph("\ue0b0")).toBe(true);
+    expect(isNerdGlyph("😀")).toBe(false);
+    expect(tabOfPick({ ch: "\u{f0785}" })).toBe("glyphs");
+    expect(tabOfPick({ ch: "→", symbol: true })).toBe("symbols");
+    expect(tabOfPick({ ch: "😀", symbol: false })).toBe("emoji");
+  });
+  test("the footer says Tab changes tab", () => {
+    expect(hints({ query: ":smi", row: { kind: "emoji" } }).map(h => h.join(" "))).toEqual(["↑↓ Choose", "↵ Type", "Tab Next tab", "esc Clear"]);
+    expect(hints({ query: ";x", row: { kind: "glyph" }, textScale: 2 }).length).toBe(3);
+  });
+});
+
+describe("power modes are one word away", () => {
+  test("each word surfaces its mode", () => {
+    expect(powerHits("kill")).toEqual(["proc", "port"]);
+    expect(powerHits("port")).toEqual(["port"]);
+    expect(powerHits("calc")).toEqual(["calc"]);
+    expect(powerHits("emoji")).toEqual(["emoji"]);
+    expect(powerHits("glyph")).toEqual(["glyph"]);
+    expect(powerHits("shazam")).toEqual(["shazam", "shazam-history"]);
+    expect(powerHits("shazam hist")).toEqual(["shazam-history"]);
+    expect(powerHits("shiori")).toEqual(["files"]);
+  });
+  test("short or unrelated words surface nothing, and files stay the Files app's", () => {
+    expect(powerHits("ki")).toEqual([]);
+    expect(powerHits("firefox")).toEqual([]);
+    expect(powerHits("files")).toEqual([]);
+    expect(powerHits("")).toEqual([]);
+  });
+  test("every power mode is a launcher action that enters its mode", () => {
+    const src = read("shell/modules/island/LauncherPanel.qml");
+    for (const p of POWER) expect(src).toContain('power: "' + p.id + '"');
+    expect(src).toContain('run: () => launcher.enterMode("= ")');
+    expect(src).toContain('run: () => launcher.enterMode(":")');
+    expect(src).toContain('run: () => launcher.enterMode(";")');
+    expect(src).toContain("Modes.powerHits(q)");
+    expect(src).toContain("r.lead > 0 || r.rank - (r.lead || 0) >= bestRank * 0.35");
+  });
+  test("Shazam is an action with its mark, and toggles the island's listen", () => {
+    const src = read("shell/modules/island/LauncherPanel.qml");
+    expect(src).toContain('name: "Shazam", power: "shazam", brand: "shazam", sub: "Identify song playing"');
+    expect(src).toContain("run: () => Activities.shazamToggle()");
+    expect(src).toContain('name: "Shazam history"');
+    expect(src).toContain("Activities.shazamOpen(Island.screen)");
+    expect(src).toMatch(/ShazamMark \{\s*visible: row\.modelData\.brand === "shazam"/);
+    expect(read("shell/components/ShazamMark.qml")).toContain("Accessible.ignored: true");
+  });
+  test("the picker's tabs sit over the list and keep the launcher's height", () => {
+    const src = read("shell/modules/island/LauncherPanel.qml");
+    expect(src).toContain("options: Modes.PICKER_TABS.map(t => ({ id: t.id, label: t.label }))");
+    expect(src).toContain("height: launcher.maxRows * launcher.rowH - launcher.tabsH");
+    expect(src).toContain("Modes.stepPicker(launcher.pickTab, 1)");
   });
 });

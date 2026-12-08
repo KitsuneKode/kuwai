@@ -56,7 +56,7 @@ only() {
         then chmod 640 "$tmp" && mv -f "$tmp" "$H/$dst"; else rm -f "$tmp" "$H/$dst"; fi
     done
 }
-only .config/kuwai/settings.json '["clock24","showSeconds","highContrast","textScale","islandStyle","hoverDelay","fontProfile","clockFont","monoFont"]' \
+only .config/kuwai/settings.json '["clock24","showSeconds","highContrast","textScale","islandStyle","hoverDelay","fontProfile","clockFont","monoFont","lockClockColor"]' \
     .config/kuwai/settings.json .config/rice/settings.json
 only .local/state/kuwai/prefs.json '["reduceMotion"]' .local/state/kuwai/prefs.json .local/state/rice/prefs.json
 theme=$(sed -n 's/^HYDE_THEME="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' "$HOME/.local/state/hyde/staterc" 2>/dev/null | head -n 1)

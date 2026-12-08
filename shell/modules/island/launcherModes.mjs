@@ -13,6 +13,9 @@
  * @typedef {{ kind?: string, end?: string, onDisk?: boolean, pkg?: { installed?: boolean, aur?: boolean, flatpak?: boolean } }} Row
  * @typedef {{ query: string, row?: Row | null, onDock?: boolean, tips?: boolean, textScale?: number, tape?: boolean }} HintContext
  * @typedef {{ page: string, name: string, sub: string, also: string, glyph: string }} SettingsJump
+ * @typedef {"emoji" | "symbols" | "glyphs"} PickerTab
+ * @typedef {{ id: PickerTab, label: string, prefix: string }} PickerTabDef
+ * @typedef {{ id: string, name: string, words: string }} PowerMode
  */
 
 /** @type {Readonly<Record<ModeId, Mode>>} */
@@ -28,6 +31,70 @@ export const MODES = Object.freeze({
 
 /** @type {ReadonlyArray<ModeId>} */
 export const PICKER = Object.freeze(["calc", "emoji", "glyph", "proc", "pkg"]);
+
+/** @type {ReadonlyArray<PickerTabDef>} */
+export const PICKER_TABS = Object.freeze([
+    Object.freeze({ id: /** @type {PickerTab} */ ("emoji"), label: "Emoji", prefix: ":" }),
+    Object.freeze({ id: /** @type {PickerTab} */ ("symbols"), label: "Symbols", prefix: ":" }),
+    Object.freeze({ id: /** @type {PickerTab} */ ("glyphs"), label: "Glyphs", prefix: ";" })
+]);
+
+/** @type {ReadonlyArray<PowerMode>} */
+export const POWER = Object.freeze([
+    { id: "proc", name: "Kill process", words: "kill process end quit force task pkill" },
+    { id: "port", name: "Kill port", words: "kill port free listening" },
+    { id: "calc", name: "Calculator", words: "calc calculator math calculate convert units currency" },
+    { id: "emoji", name: "Emoji & symbols", words: "emoji emoticon smiley symbols symbol unicode picker" },
+    { id: "glyph", name: "Nerd Font glyphs", words: "glyph glyphs nerd font icons" },
+    { id: "shazam", name: "Shazam", words: "shazam identify song music track recognize" },
+    { id: "shazam-history", name: "Shazam history", words: "shazam history songs identified" },
+    { id: "files", name: "Files (Shiori)", words: "shiori kura" }
+]);
+
+/** @param {string} query @returns {string[]} */
+export function powerHits(query) {
+    const words = String(query || "").trim().toLowerCase().split(/\s+/).filter(w => w);
+    if (!words.length || words.join("").length < 3) return [];
+    return POWER.filter(p => {
+        const hay = p.words.split(" ");
+        return words.every(w => hay.some(h => h.startsWith(w)));
+    }).map(p => p.id);
+}
+
+/** @param {string} query @param {string} [chosen] @returns {PickerTab | ""} */
+export function pickerTabOf(query, chosen) {
+    const mode = modeOf(query);
+    if (mode === "glyph") return "glyphs";
+    if (mode !== "emoji") return "";
+    return chosen === "symbols" ? "symbols" : "emoji";
+}
+
+/** @param {string} query @param {string} tab @returns {string} */
+export function switchPicker(query, tab) {
+    const def = PICKER_TABS.find(t => t.id === tab) || PICKER_TABS[0];
+    const mode = modeOf(query);
+    const body = mode === "emoji" || mode === "glyph" ? bodyOf(query) : "";
+    return def.prefix + body;
+}
+
+/** @param {string} tab @param {number} by @returns {PickerTab} */
+export function stepPicker(tab, by) {
+    const n = PICKER_TABS.length;
+    const at = Math.max(0, PICKER_TABS.findIndex(t => t.id === tab));
+    return PICKER_TABS[((at + by) % n + n) % n].id;
+}
+
+/** @param {string} ch @returns {boolean} */
+export function isNerdGlyph(ch) {
+    const cp = String(ch || "").codePointAt(0) || 0;
+    return (cp >= 0xe000 && cp <= 0xf8ff) || cp >= 0xf0000;
+}
+
+/** @param {{ ch: string, symbol?: boolean }} pick @returns {PickerTab} */
+export function tabOfPick(pick) {
+    if (isNerdGlyph(pick.ch)) return "glyphs";
+    return pick.symbol ? "symbols" : "emoji";
+}
 
 /** @type {Readonly<Record<string, string>>} */
 export const VERBS = Object.freeze({
@@ -126,5 +193,6 @@ export function hints(ctx) {
     if (mode === "pkg" && kind === "pkg") return [commitOf(row) === "hold" ? ["Hold ↵", verbOf(row)] : ["↵", verbOf(row)], esc];
     if (mode === "calc" && kind === "calc") return [["↵", "Copy"], ["Ctrl+↵", "Pin"]].concat(ctx.tape ? [["↑", "Recall"]] : []).concat(big ? [] : [esc]);
     if (ctx.tips) return [["Tab", "Try one"], ["↵", "Fill in"], esc];
+    if (mode === "emoji" || mode === "glyph") return [["↑↓", "Choose"], ["↵", "Type"], ["Tab", "Next tab"]].concat(big ? [] : [esc]);
     return [["↑↓", "Choose"], ["↵", "Open"], esc];
 }

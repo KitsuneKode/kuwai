@@ -24,6 +24,7 @@ import qs.config
 import qs.components
 import qs.services
 import "../../services/lockPlate.mjs" as Plate
+import "clockPalette.mjs" as ClockPalette
 
 Item {
     id: view
@@ -43,6 +44,8 @@ Item {
     // The clock's tint: the theme's accent, lifted towards white. That alone does
     // not make it readable over a light wallpaper: ClockGround below does.
     readonly property color tint: Theme.lockTint(Theme.accent)
+    readonly property var clockPick: ClockPalette.clockInk({ mode: Settings.lockClockColor, accent: Theme.accent, mood: ground.mood, bright: ground.bright, dim: ground.dim, base: ground.base, most: ground.most })
+    readonly property color clockInk: Qt.rgba(clockPick.r, clockPick.g, clockPick.b, 1)
 
     // Asking for the password, or just showing the time.
     property bool asking: false
@@ -167,7 +170,7 @@ Item {
     Rectangle { anchors.fill: parent; color: Qt.rgba(0, 0, 0, 0.22 * (1 - view.u)) }
     // Under the date and clock, as much darker as this wallpaper needs (none
     // over a dark one). It goes with the scrim on unlock.
-    ClockGround { anchors.fill: parent; source: view.artShown ? lockArt.source : wall.source; ink: view.tint; base: 0.22; face: clockFace; opacity: 1 - view.u }
+    ClockGround { id: ground; anchors.fill: parent; source: view.artShown ? lockArt.source : wall.source; ink: view.clockInk; want: ClockPalette.TARGET; base: 0.22; face: clockFace; opacity: 1 - view.u }
     readonly property bool artShown: Media.playing && lockArt.status === Image.Ready
     WallTone {
         id: tones
@@ -211,14 +214,14 @@ Item {
             y: Math.round(parent.height * Theme.lockClockTop) - ask.value * 24 * view.move
             transformOrigin: Item.Top
             scale: 1 - ask.value * 0.16 * view.move
-            ink: view.tint
+            ink: view.clockInk
             screenH: view.height
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter
                 visible: SystemStats.weatherTemp !== "" || Notifs.muted
                 spacing: Theme.s5
-                ClockChip { visible: SystemStats.weatherTemp !== ""; glyph: SystemStats.weatherGlyph; text: SystemStats.weatherTemp; size: clockFace.lineSize; color: view.tint }
-                ClockChip { visible: Notifs.muted; glyph: "\u{f0594}"; text: "Do Not Disturb"; size: clockFace.lineSize; color: view.tint }
+                ClockChip { visible: SystemStats.weatherTemp !== ""; glyph: SystemStats.weatherGlyph; text: SystemStats.weatherTemp; size: clockFace.lineSize; color: view.clockInk }
+                ClockChip { visible: Notifs.muted; glyph: "\u{f0594}"; text: "Do Not Disturb"; size: clockFace.lineSize; color: view.clockInk }
             }
         }
 

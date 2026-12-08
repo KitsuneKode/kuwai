@@ -23,7 +23,8 @@ Singleton {
         String(Settings.hoverDelay),
         Settings.fontProfile,
         Settings.clockFont,
-        Settings.monoFont
+        Settings.monoFont,
+        Settings.lockClockColor
     ].join("|")
     readonly property bool settingsReady: Settings.loaded && !Settings.pending
     readonly property string wallSig: Hyde.wallpaper + "|" + Hyde.lockWallpaper

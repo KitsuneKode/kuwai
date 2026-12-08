@@ -22,6 +22,7 @@ import "moments.mjs" as MomentsLogic
 import "outputs.mjs" as OutputsLogic
 import "sizes.mjs" as Sizes
 import "power.mjs" as PowerLogic
+import "cardDeferral.mjs" as Defer
 
 Singleton {
     id: root
@@ -149,10 +150,38 @@ Singleton {
     // The screen it came up on: it stays there while it shows (it jumped
     // to the other monitor mid-read when focus moved).
     property string cardOn: ""
-    onCardChanged: cardOn = card ? Screens.focusedName : ""
+    onCardChanged: { cardOn = card ? Screens.focusedName : ""; cardAt = card ? Date.now() : 0; }
     property bool cardHeld: false
+    property real cardAt: 0
+    property var heldCards: []
+    readonly property bool cardObscured: Defer.obscured({ authShowing: Island.authShowing, panelOpen: Island.panel !== "", centerOpen: Notifs.centerOpen })
+    onCardObscuredChanged: {
+        if (cardObscured) { cardFor.stop(); return; }
+        resumeCards();
+    }
+    function cardEntry(c, at, ms) { return Defer.entry(c.key, Defer.classOfCard(c), at, ms, c, c.sticky); }
+    function resumeCards() {
+        const r = Defer.resume(card ? cardEntry(card, cardAt || Date.now(), cardFor.interval) : null, heldCards, Date.now());
+        heldCards = r.rest;
+        if (!r.show) { if (card) { cardHeld = false; card = null; } return; }
+        if (r.show.payload !== card) card = r.show.payload;
+        cardFor.interval = Defer.dwell(r.show.ms);
+        cardFor.restart();
+    }
+    function nextHeldCard() {
+        if (cardObscured || !heldCards.length) return;
+        const r = Defer.release(heldCards, Date.now());
+        heldCards = r.rest;
+        if (r.next) showCard(r.next.payload, Defer.dwell(r.next.ms));
+    }
     function showCard(c, ms) {
         console.info("[moments] card", c.key, c.state, c.detail || "");
+        if (cardObscured) {
+            if (card && card.key === c.key)
+                card = Object.assign({}, card, c, { battery: c.battery >= 0 ? c.battery : card.battery, detail: c.detail || card.detail });
+            else heldCards = Defer.hold(heldCards, cardEntry(c, Date.now(), ms || 4000), Date.now());
+            return true;
+        }
         // Something asking for an answer (an alarm ringing, a reminder) isn't
         // pushed aside by a device coming and going.
         if (card && card.key === "alarm" && c.key !== "alarm" && cardFor.running) return false;
@@ -165,8 +194,8 @@ Singleton {
         cardFor.restart();
         return true;
     }
-    function dropCard() { cardFor.stop(); cardHeld = false; card = null; }
-    Timer { id: cardFor; onTriggered: if (root.cardHeld) restart(); else root.card = null }
+    function dropCard() { cardFor.stop(); cardHeld = false; card = null; nextHeldCard(); }
+    Timer { id: cardFor; onTriggered: if (root.cardHeld || root.cardObscured) restart(); else { root.card = null; root.nextHeldCard(); } }
 
     // ── What's been said about each device ──────────────────────────────
     // A card says a device came or went, once. The same device "Connected"

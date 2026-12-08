@@ -43,7 +43,7 @@ describe("where the launcher offers them", () => {
 
   test("Display opens Controls without toggling it shut, with a Phosphor mark", () => {
     expect(launcher).toContain('mark: "sun", run: () => Notifs.openControls("", "key")');
-    expect(launcher).toContain("mark: a.mark })");
+    expect(launcher).toContain("mark: a.mark, brand: a.brand })");
   });
 
   test("a plain search puts jumps first, then pages the index finds, never the same page twice", () => {

@@ -24,6 +24,7 @@ import Quickshell.Widgets
 import qs.config
 import qs.components
 import "greeterLook.mjs" as Look
+import "clockPalette.mjs" as ClockPalette
 
 Item {
     id: view
@@ -33,6 +34,8 @@ Item {
 
     readonly property color accent: view.lock.accent || Theme.accent
     readonly property color tint: Theme.lockTint(accent)
+    readonly property var clockPick: ClockPalette.clockInk({ mode: Settings.lockClockColor, accent: accent, mood: topGround.mood, bright: topGround.bright, dim: topGround.dim, base: topGround.base, most: topGround.most })
+    readonly property color clockInk: Qt.rgba(clockPick.r, clockPick.g, clockPick.b, 1)
     readonly property real move: Theme.reduceMotion ? 0 : 1
     readonly property real topShade: 0.42
     readonly property real topReach: 0.42
@@ -238,7 +241,7 @@ Item {
         ClockGround {
             id: topGround
             anchors.fill: parent
-            source: wall.source; ink: view.tint; face: clockFace; want: Theme.lockSmallWant
+            source: wall.source; ink: view.clockInk; face: clockFace; want: Math.max(Theme.lockSmallWant, ClockPalette.TARGET)
             base: view.topShade * Math.max(0, 1 - (zone.y + zone.height) / view.topReach)
         }
         ClockGround {
@@ -260,14 +263,14 @@ Item {
         scale: view.mix(1, 0.9, view.fp)
         opacity: view.shown(view.tClock) * view.mix(1, 0.85, view.f)
         transform: Translate { y: view.lift(view.tClock) }
-        ink: view.tint
+        ink: view.clockInk
         screenH: view.height
         longDate: true
         Label {
             anchors.horizontalCenter: parent.horizontalCenter
             text: view.greeting
             size: Theme.tLockBody; weight: Theme.wMedium
-            color: Qt.alpha(view.tint, Theme.lockHintAlpha)
+            color: Qt.alpha(view.clockInk, Theme.lockHintAlpha)
             opacity: 1 - view.f
         }
     }

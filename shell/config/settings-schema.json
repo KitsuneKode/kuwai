@@ -474,6 +474,24 @@
       "restartScope": "live"
     },
     {
+      "key": "lockClockColor",
+      "type": "string",
+      "default": "auto",
+      "enum": [
+        "auto",
+        "theme",
+        "crisp"
+      ],
+      "maxLength": 512,
+      "section": "saver",
+      "label": "Lock clock colour",
+      "detail": "Auto tints it from your wallpaper, Theme from your accent, Crisp is plain white or ink; each stays readable on any wallpaper",
+      "group": "",
+      "searchTerms": "lock screen clock colour color tint ink accent theme wallpaper auto crisp white contrast login greeter",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
       "key": "lockSaverMins",
       "type": "integer",
       "default": 5,

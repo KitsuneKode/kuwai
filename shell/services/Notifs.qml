@@ -25,6 +25,7 @@ import "notifPrivacy.mjs" as Privacy
 import "links.mjs" as Links
 import "panelToggle.mjs" as PanelToggle
 import "notchKeys.mjs" as NK
+import "cardDeferral.mjs" as Defer
 
 Singleton {
     property real copyAskedAt: 0
@@ -357,15 +358,29 @@ Singleton {
         peekExpanded = false; peekFor.interval = 5000;
         if (!peek) peekOn = ""; else if (!peekOn || !Screens.present(peekOn)) peekOn = Screens.focusedName;
     }
+    readonly property bool peekObscured: Defer.obscured({ authShowing: Island.authShowing, panelOpen: Island.panel !== "", centerOpen: centerOpen })
+    readonly property bool peekPaused: peekHeld || peekObscured
+    readonly property int peekLine: peekObscured ? Defer.MAX_HELD - 1 : 2
+    function peekEntry(i) { return Defer.entry(String(i.nid), Defer.classOfPeek({ critical: i.severity === "critical" }, isCode(i)), i.time || Date.now(), 5000, i); }
+    onPeekObscuredChanged: {
+        if (peekObscured) { peekFor.stop(); return; }
+        if (!peek) return;
+        const r = Defer.resume(peekEntry(peek), peekQueue.filter(i => !i.discard && !i.leaving).map(peekEntry), Date.now(), 2);
+        peekQueue = r.rest.map(e => e.payload);
+        peek = r.show ? r.show.payload : null;
+        if (!peek) return;
+        peekFor.interval = Defer.dwell(peekFor.interval);
+        if (!peekPaused) peekFor.restart();
+    }
     function showPeek(item) {
-        if (!peek) { peek = item; if (!peekHeld) peekFor.restart(); return; }
+        if (!peek) { peek = item; if (!peekPaused) peekFor.restart(); return; }
         if (rank(item) < rank(peek)) {               // more urgent: it goes first
-            peekQueue = [peek, ...peekQueue].slice(0, 2);
+            peekQueue = [peek, ...peekQueue].slice(0, peekLine);
             peek = item;
-            if (!peekHeld) peekFor.restart();
+            if (!peekPaused) peekFor.restart();
             return;
         }
-        if (peekQueue.length < 2) {
+        if (peekQueue.length < peekLine) {
             peekQueue = [...peekQueue, item].sort((a, b) => rank(a) - rank(b) || b.time - a.time);
             return;
         }
@@ -376,7 +391,7 @@ Singleton {
         const q = peekQueue.filter(i => !i.discard && !i.leaving);
         peek = q.length ? q[0] : null;
         peekQueue = q.slice(1);
-        if (peek && !peekHeld) peekFor.restart();
+        if (peek && !peekPaused) peekFor.restart();
     }
     function dropPeek() { peekExpanded = false; peekFor.interval = 5000; nextPeek(); }
     function dismissPeekItem(item) {
@@ -386,10 +401,10 @@ Singleton {
         if (peek === i) nextPeek();
         dismiss(i);
     }
-    onPeekHeldChanged: if (peekHeld) peekFor.stop(); else if (peek) peekFor.restart()
-    Timer { id: peekFor; interval: 5000; onTriggered: if (!root.peekHeld && !root.peekWaits) root.nextPeek() }
+    onPeekHeldChanged: if (peekHeld) peekFor.stop(); else if (peek && !peekObscured) peekFor.restart()
+    Timer { id: peekFor; interval: 5000; onTriggered: if (!root.peekPaused && !root.peekWaits) root.nextPeek() }
     readonly property bool peekWaits: !!peek && rank(peek) > 0 && peek !== DictationLive.keptPeek && (DictationLive.live || DictationLive.writing)
-    onPeekWaitsChanged: if (!peekWaits && peek && !peekHeld) peekFor.restart()
+    onPeekWaitsChanged: if (!peekWaits && peek && !peekPaused) peekFor.restart()
 
     // Read one in the island: the expanded peek (the whole message when the
     // sender gave it, Reply under it), from the bell's list or the center.
@@ -500,7 +515,7 @@ Singleton {
         if (!peek) return;
         peekExpanded = true;
         peekFor.interval = 12000;
-        if (!peekHeld) peekFor.restart();
+        if (!peekPaused) peekFor.restart();
     }
 
     // Focus (dnd) and sharing (dndMute) are separate reasons to hold

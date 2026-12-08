@@ -16,6 +16,7 @@
 //   ClockGround { anchors.fill: parent; source: wall.source; ink: view.tint; base: 0.22; face: clockFace }
 import QtQuick
 import qs.config
+import "clockPalette.mjs" as ClockPalette
 
 Item {
     id: ground
@@ -37,15 +38,9 @@ Item {
     onZoneChanged: probe.again()
     // How bright it gets behind the clock (0-1, sRGB; what 95 % of the zone is under), and the shade for it.
     property real bright: 0
-    property real shade: {
-        const fg = Theme.luminance(Qt.rgba(ink.r, ink.g, ink.b, 1));
-        // Find the least total darkening that reaches `want`; the base scrim counts.
-        for (let s = base; s <= most + 0.001; s += 0.02) {
-            const v = bright * (1 - s), bg = Theme.luminance(Qt.rgba(v, v, v, 1));
-            if ((Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05) >= want) return Math.max(0, 1 - (1 - s) / (1 - base));
-        }
-        return 1 - (1 - most) / (1 - base);
-    }
+    property real dim: 0
+    property color mood: "black"
+    property real shade: ClockPalette.shadeFor(Theme.luminance(Qt.rgba(ink.r, ink.g, ink.b, 1)), bright, base, most, want)
     Behavior on shade { NumberAnimation { duration: Theme.colorMs } }
 
     Rectangle {
@@ -76,15 +71,17 @@ Item {
             const z = ground.zone;
             const x0 = Math.floor(z.x * width), y0 = Math.floor(z.y * height);
             const rw = Math.max(1, Math.ceil(z.width * width)), rh = Math.max(1, Math.ceil(z.height * height));
-            const tones = [];
+            const px = [];
             for (let y = y0; y < Math.min(height, y0 + rh); y++) {
                 for (let x = x0; x < Math.min(width, x0 + rw); x++) {
                     const i = (y * width + x) * 4;
-                    tones.push(Math.max(sampled[i], sampled[i + 1], sampled[i + 2]) / 255);
+                    px.push(sampled[i], sampled[i + 1], sampled[i + 2], sampled[i + 3]);
                 }
             }
-            tones.sort((a, b) => a - b);
-            ground.bright = tones.length ? tones[Math.min(tones.length - 1, Math.floor(tones.length * 0.95))] : 0;
+            const z = ClockPalette.zoneStats(px);
+            ground.bright = z.bright;
+            ground.dim = z.dim;
+            ground.mood = Qt.rgba(z.mood.r, z.mood.g, z.mood.b, 1);
         }
         function again() { if (sampled) sample(); else if (held && isImageLoaded(held)) requestPaint(); }
         function take() {
@@ -92,7 +89,7 @@ Item {
             if (held && held !== src) unloadImage(held);
             held = src;
             sampled = null;
-            if (!src) { ground.bright = 0; return; }
+            if (!src) { ground.bright = 0; ground.dim = 0; ground.mood = "black"; return; }
             if (isImageLoaded(src)) requestPaint(); else loadImage(src);
         }
         onImageLoaded: requestPaint()
