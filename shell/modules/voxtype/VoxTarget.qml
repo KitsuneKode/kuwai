@@ -1,8 +1,8 @@
-// Where the words will go: a thin ring round the take's window, pink for
-// dictation, lavender for a command (a slower breath and one sweep as it
-// starts), yellow when the mic is too quiet, a dim neutral for a private
-// field, green once when the words land. On the charger a glow breathes with
-// the voice the pill's meter hears; on battery the stroke only brightens. A
+// Where the words will go: a thin ring round the take's window in the theme's
+// accent for dictation, its analogous companion for a command (a slower breath
+// and one sweep as it starts), yellow when the mic is too quiet, a dim neutral
+// for a private field, green once when the words land. On the charger a glow
+// flows with the voice the pill's meter hears; on battery it only brightens. A
 // tag with the app's name sits at its top-right corner, outside the window,
 // clear of other windows, the notch and the pill (voxRing.mjs places both).
 // Overlay layer, click-through, never touching the window. voxtype-pill.json
@@ -57,15 +57,7 @@ Scope {
     readonly property bool commandLive: on && targetVisible && shownKind === "command"
     onCommandLiveChanged: { if (commandLive && paint.sweep) sweepRun.restart(); else if (!commandLive) { sweepRun.stop(); sweep = 1; } }
     NumberAnimation { id: sweepRun; target: root; property: "sweep"; from: 0; to: 1; duration: Theme.durGentle; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut }
-    property real writeSweep: 0
     readonly property bool edgeSweep: edgeGlow && on && !!box && shownKind === "writing" && edgePaint.sweep
-    Timer {
-        id: writeSweepTick
-        interval: VoxRing.AC_TICK_MS; repeat: true
-        running: root.edgeSweep
-        onTriggered: root.writeSweep = (root.writeSweep + interval / Theme.shimmerMs) % 1
-        onRunningChanged: root.writeSweep = running ? 0.05 : 0
-    }
     readonly property string runtime: Paths.runtime
     property string address: ""
     property var box: null
@@ -73,12 +65,14 @@ Scope {
     readonly property int rounding: Theme.hyprRounding
     readonly property int gap: 3
     readonly property int stroke: 3
-    readonly property color tint: shownKind === "private" ? (light ? Theme.inkOnLight : Theme.textPrimary) : Theme.dictation[VoxRing.RING_TONE[shownKind]]
-    readonly property color tint2: Qt.hsla(VoxRing.companionHue(shownKind, tint.hslHue), tint.hslSaturation, VoxRing.companionLightness(tint.hslLightness, light), 1)
+    readonly property var tints: VoxRing.edgeTints(Theme.dictation[VoxRing.RING_TONE[shownKind]], shownKind, light)
+    readonly property color tint: tints.tint
+    readonly property color tint2: tints.tint2
+    readonly property color tint3: tints.tint3
     readonly property var mix: VoxRing.variantMix(variant, ringPaint)
     readonly property var ribbonAt: VoxRing.ribbonPlace(box, seat)
     readonly property var edgeFrame: edgeGlow && box ? VoxRing.edgeFrame(box, obstacles, { border: border, rounding: rounding }) : null
-    readonly property real edgeSweepAt: edgeSweep ? writeSweep : edgePaint.sweep && shownKind === "command" ? sweep : 1
+    readonly property real edgeSweepAt: edgeSweep ? flow.sweep : edgePaint.sweep && shownKind === "command" ? sweep : 1
     property real drift: 0
 
     property var island: null
@@ -230,7 +224,6 @@ Scope {
         function onFrameReceived(p) { root.held = Math.max(root.held, p); }
     }
     property var level: VoxRing.quiet()
-    property real phase: 0
     property vector4d hist0: Qt.vector4d(0, 0, 0, 0)
     property vector4d hist1: Qt.vector4d(0, 0, 0, 0)
     property int ticks: 0
@@ -242,15 +235,24 @@ Scope {
             const p = root.bridge ? root.held : root.peak;
             root.held = 0;
             root.level = VoxRing.breathe(root.level, p, interval, root.paint.attackMs, root.paint.releaseMs);
-            if (root.edgeGlow && root.edgePaint.wave) root.phase = VoxRing.travel(root.phase, root.level.glow, interval);
             if (root.mix.spectrum) root.drift = VoxRing.drift(root.drift, root.level.glow, interval);
-            if (!(root.edgeGlow ? root.edgePaint.wave : root.mix.wave || root.mix.ribbon) || ++root.ticks % 3) return;
+            const everyTick = root.edgeGlow && root.edgePaint.wave;
+            if (!(root.edgeGlow ? root.edgePaint.wave : root.mix.wave || root.mix.ribbon) || (!everyTick && ++root.ticks % 3)) return;
             const h = VoxRing.shift([root.hist0.x, root.hist0.y, root.hist0.z, root.hist0.w], [root.hist1.x, root.hist1.y, root.hist1.z, root.hist1.w], root.level.glow);
             root.hist0 = Qt.vector4d(h.h0[0], h.h0[1], h.h0[2], h.h0[3]);
             root.hist1 = Qt.vector4d(h.h1[0], h.h1[1], h.h1[2], h.h1[3]);
+            if (everyTick) root.flow = VoxRing.pushed(root.flow);
         }
-        onRunningChanged: { root.level = VoxRing.quiet(); root.phase = 0; root.hist0 = Qt.vector4d(0, 0, 0, 0); root.hist1 = Qt.vector4d(0, 0, 0, 0); }
+        onRunningChanged: { root.level = VoxRing.quiet(); root.hist0 = Qt.vector4d(0, 0, 0, 0); root.hist1 = Qt.vector4d(0, 0, 0, 0); }
     }
+    property var flow: VoxRing.calm()
+    FrameAnimation {
+        id: flowClock
+        running: (root.hearing || root.edgeSweep) && !root.still && root.edgeGlow && !root.battery
+        onTriggered: root.flow = VoxRing.flowStep(root.flow, root.hearing ? root.level.glow : 0, frameTime * 1000, { tickMs: root.paint.tickMs, sweepMs: Theme.shimmerMs, sweeping: root.edgeSweep })
+        onRunningChanged: root.flow = VoxRing.calm()
+    }
+    readonly property real glowNow: flowClock.running ? flow.level : level.glow
     readonly property bool captionPossible: Activities.voxListening && VoxRing.captionWanted(Settings.dictationPill, Activities.voxInField) && Activities.voxText !== "" && !Notifs.sharing && !DictationLive.privateTake
     readonly property string target: on && fresh && box && (targetVisible || captionPossible) ? box.monitor : ""
     property string shownOn: ""
@@ -340,14 +342,19 @@ Scope {
                     gw: root.gw.value
                     gh: root.gh.value
                     paint: root.edgePaint
-                    level: root.level.glow
+                    level: root.glowNow
+                    crest: root.flow.crest
                     hist0: root.hist0
                     hist1: root.hist1
-                    phase: root.phase
+                    phase: root.flow.phase
+                    orbit: root.flow.orbit
+                    glide: root.flow.glide
+                    source: root.ribbonAt
                     sweep: root.edgeSweepAt
                     light: root.light
                     tint: root.tint
                     tint2: root.tint2
+                    tint3: root.tint3
                     hole: root.pillHole
                     hole2: root.islandHole
                 }

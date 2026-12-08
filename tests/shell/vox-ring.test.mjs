@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { ATTACK_MS, BATTERY_TICK_MS, COMMAND_MOTION, DRIFT_PER_S, EDGE_INSET, EDGE_REACH, EDGE_STYLES, RELEASE_MS, RING_TONE, TARGET_STYLES, VARIANTS, breathe, companionHue, companionLightness, drift, edgeFrame, edgeLook, travel, ribbonPlace, targetKind, variantMix, captionWanted, fieldBox, fieldWait, pillSeat, seatKey, COMPOSERS, FIELD_WAIT_MS, TERMINAL, listen, logical, notchRect, others, pillRect, pillWish, place, quiet, ringKind, ringLook, shift, tagSpot, under } from '../../shell/modules/voxtype/voxRing.mjs';
+import { ATTACK_MS, BATTERY_TICK_MS, COMMAND_MOTION, DRIFT_PER_S, EDGE_REACH, EDGE_SPILL_MIN, EDGE_STYLES, EDGE_VEIL, RELEASE_MS, RING_TONE, TARGET_STYLES, VARIANTS, breathe, dictationPalette, drift, edgeFrame, edgeLook, travel, ribbonPlace, targetKind, variantMix, captionWanted, fieldBox, fieldWait, pillSeat, seatKey, COMPOSERS, FIELD_WAIT_MS, TERMINAL, listen, logical, notchRect, others, pillRect, pillWish, place, quiet, ringKind, ringLook, shift, tagSpot, under } from '../../shell/modules/voxtype/voxRing.mjs';
 import { tone, words, LIVE } from '../../shell/services/dictationLive.mjs';
 import { readFileSync } from 'node:fs';
 
@@ -115,14 +115,19 @@ describe('what the pill is told', () => {
 
 describe('one palette for the island, the ring and the pill', () => {
   const theme = readFileSync(new URL('../../shell/config/Theme.qml', import.meta.url), 'utf8');
-  const tokens = JSON.parse(theme.match(/readonly property var dictation: \((\{.*\})\)/)[1].replace(/(\w+):/g, '"$1":'));
-  test('Theme names the five colours and the bars once', () => {
-    expect(Object.keys(tokens).sort()).toEqual(['bad', 'bar', 'barGap', 'done', 'listening', 'warn', 'writing']);
-    expect(tokens.listening).toBe('#ff7a98');
+  const named = k => theme.match(new RegExp('readonly property color ' + k + ': "(#[0-9a-f]{6})"'))[1];
+  const tokens = { ...dictationPalette(named('blue'), { done: named('green'), warn: named('yellow'), bad: named('red') }), bar: 3, barGap: 2 };
+  test('Theme derives the colours from its accent and names the bars once', () => {
+    expect(theme).toContain('readonly property var dictation: Object.assign(VoxRing.dictationPalette(accent, { done: green, warn: yellow, bad: red }), { bar: 3, barGap: 2 })');
+    expect(theme).not.toMatch(/#ff7a98|#a9a4ff/i);
+    expect(Object.keys(tokens).sort()).toEqual(['bad', 'bar', 'barGap', 'done', 'listening', 'private', 'warn', 'writing']);
+    expect(tokens.done).toBe(named('green'));
+    expect(tokens.warn).toBe(named('yellow'));
+    expect(tokens.bad).toBe(named('red'));
   });
   test('the pill is told the same colours, and only well-formed ones', () => {
     const w = pillWish('ticker', 1, null, 3, null, tokens);
-    expect(w.palette).toEqual({ listening: '#ff7a98', writing: '#a9a4ff', done: '#86e0b4', warn: '#f2cc4d', bad: '#f2594d' });
+    expect(w.palette).toEqual({ listening: tokens.listening, writing: tokens.writing, done: tokens.done, warn: tokens.warn, bad: tokens.bad });
     expect(pillWish('ticker', 1, null, 3, null, { ...tokens, bad: 'red' }).palette).toBeUndefined();
     expect(pillWish('ticker', 1, null, 3).palette).toBeUndefined();
     expect(pillWish('ticker', 1, null, 3, null, null, { hide: true, contrast: true })).toMatchObject({ hide: true, contrast: true });
@@ -154,10 +159,11 @@ describe('the ring says where the words go, in the take\'s colour', () => {
     expect(kind('do-working')).toBe('command');
     for (const p of ['quiet', 'muted', 'silent-mic']) expect(kind(p)).toBe('warn');
   });
-  test('dictation is pink while it listens and writes, a command lavender', () => {
+  test('dictation is the accent while it listens and writes, a command its companion, a private field the neutral', () => {
     expect(RING_TONE.listening).toBe('listening');
     expect(RING_TONE.writing).toBe('listening');
     expect(RING_TONE.command).toBe('writing');
+    expect(RING_TONE.private).toBe('private');
   });
   test('typed, sent or done flashes green; every other ending lets it go', () => {
     for (const p of ['delivered', 'sent', 'did']) expect(kind(p)).toBe('done');
@@ -356,11 +362,6 @@ describe('the voice variants', () => {
     expect(variantMix('aurora', ringLook('writing', { hearing: false }))).toEqual({ wave: 0, ribbon: 0, spectrum: 0, aurora: 0 });
     expect(variantMix('spectrum', ringLook('private', { hearing: true })).spectrum).toBe(0);
   });
-  test('the companion colour turns warm from dictation\'s pink and cool from a command\'s lavender', () => {
-    expect(companionHue('listening', 0.96)).toBeCloseTo(0.05, 5);
-    expect(companionHue('command', 0.68)).toBeCloseTo(0.54, 5);
-    expect(companionHue('done', 0.4)).toBeCloseTo(0.4, 9);
-  });
   test('the spectrum drifts only while you speak', () => {
     expect(drift(0.2, 0, 1000)).toBe(0.2);
     expect(drift(0.2, 1, 1000)).toBeCloseTo(0.2 + DRIFT_PER_S, 5);
@@ -387,11 +388,6 @@ describe('aurora, the default look', () => {
     const c = ringLook('command', { hearing: true });
     expect(c.sweep).toBe(true);
     expect(variantMix('aurora', c).aurora).toBe(1);
-  });
-  test('on a light theme the companion colour is no lighter than 0.55, so it reads on a pale ground', () => {
-    expect(companionLightness(0.74, true)).toBe(0.55);
-    expect(companionLightness(0.4, true)).toBe(0.4);
-    expect(companionLightness(0.74, false)).toBe(0.74);
   });
 });
 
@@ -577,19 +573,23 @@ describe('the edge-glow target style', () => {
   test('the frame is the window and its border, with the room outside each side up to the screen, the bar and the next window', () => {
     const lk = { border: 2, rounding: 18 };
     const free = place('0xa', [win({ at: [2320, 300], size: [1200, 700] })], [dp], look);
-    expect(edgeFrame(free, [], lk)).toEqual({ x: 398, y: 298, w: 1204, h: 704, radius: 20, room: { l: 398, t: 262, r: 958, b: 438 }, inner: 8 });
+    expect(edgeFrame(free, [], lk)).toEqual({ x: 398, y: 298, w: 1204, h: 704, radius: 20, border: 2, room: { l: 398, t: 262, r: 958, b: 438 }, spill: 262, inner: EDGE_VEIL });
     const tiled = place('0xa', [win({ at: [1937, 48], size: [1260, 1380] })], [dp], look);
     const f = edgeFrame(tiled, [{ x: 1287, y: 48, w: 1256, h: 1380 }], lk);
     expect(f.room).toEqual({ l: 15, t: 10, r: 6, b: 10 });
-    expect(f.inner).toBe(8);
+    expect(f.spill).toBe(0);
+    expect(f.inner).toBe(EDGE_VEIL);
     const under = edgeFrame(free, [{ x: 0, y: 0, w: 2560, h: 1440 }], lk);
     expect(under.room).toEqual(edgeFrame(free, [], lk).room);
     const max = place('0xa', [win({ fullscreen: 1, at: [1920, 36], size: [2560, 1404] })], [dp], look);
     const m = edgeFrame(max, [], lk);
     expect(m.room).toEqual({ l: 0, t: 0, r: 0, b: 0 });
-    expect(m.inner).toBe(EDGE_INSET + Math.ceil(20 * 0.3) + 2);
+    expect(m.spill).toBe(0);
+    expect(m.inner).toBe(EDGE_VEIL);
+    const even = edgeFrame(place('0xa', [win({ at: [1920 + EDGE_SPILL_MIN + 2, 36 + EDGE_SPILL_MIN + 2], size: [2560 - 2 * EDGE_SPILL_MIN - 4, 1404 - 2 * EDGE_SPILL_MIN - 4] })], [dp], look), [], lk);
+    expect(even.spill).toBe(EDGE_SPILL_MIN);
     const full = place('0xa', [win({ fullscreen: 2, at: [1920, 0], size: [2560, 1440] })], [dp], look);
-    expect(edgeFrame(full, [{ x: 10, y: 10, w: 100, h: 100 }], lk)).toMatchObject({ x: 0, y: 0, w: 2560, h: 1440, radius: 0, room: { l: 0, t: 0, r: 0, b: 0 } });
+    expect(edgeFrame(full, [{ x: 10, y: 10, w: 100, h: 100 }], lk)).toMatchObject({ x: 0, y: 0, w: 2560, h: 1440, radius: 0, border: 0, spill: 0, room: { l: 0, t: 0, r: 0, b: 0 } });
     expect(edgeFrame(null, [], lk)).toBeNull();
   });
   test('the looks: aurora first, then the line and the wave', () => {
