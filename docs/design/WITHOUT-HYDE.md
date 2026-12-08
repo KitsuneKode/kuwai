@@ -77,7 +77,7 @@ after.
 
 | File | Runs | Before, without HyDE | Now |
 |---|---|---|---|
-| `hypr/kuwai/hyde.lua` | `wallpaper.sh`, `hyde-config.service`, rofi pickers (Super+Shift+E, A, R, U), `gamelauncher.sh` (Super+Shift+G), `hyde-shell system.monitor` | the whole bridge returns early: not bound, not started | the same, through `K.hyde` (tests/hypr/test_hyde.lua) |
+| `hypr/kuwai/hyde.lua` | `wallpaper.sh`, `hyde-config.service`, `hyde-shell system.monitor`; its rofi pickers (Super+Shift+A, R, U) and `gamelauncher.sh` (Super+Shift+G) only with the `hyde_rofi_binds` feature (off by default; Super+Shift+E is Shiori either way) | the whole bridge returns early: not bound, not started | the same, through `K.hyde` (tests/hypr/test_hyde.lua) |
 | `shell/modules/island/SystemPanel.qml` | `hyde-shell gamemode` | nothing happened, **and the tile turned on anyway** | kuwai's own gaming mode (`kuwai.mode_toggle('gaming')`, what Super+Alt+G does), which turns animations off, so the tile reads true |
 | `shell/services/Updates.qml` | `hyde-shell app system.update.sh up` ("update in a terminal") | nothing | `Hyde.run`: one notification saying it needs HyDE |
 | `shell/modules/Shortcuts.qml` | `hyde-shell waybar` (Waybar on/off when the bar is Waybar) | nothing | plain `waybar` |

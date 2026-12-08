@@ -200,6 +200,12 @@ Scope {
     }
     GlobalShortcut {
         appid: "kuwai"
+        name: "kura"
+        description: "Find a file (Shiori)"
+        onPressed: Island.toggle("kura", "", "key")
+    }
+    GlobalShortcut {
+        appid: "kuwai"
         name: "system"
         description: "System: CPU, memory, GPU, updates"
         onPressed: Island.toggle("system", "", "key")

@@ -44,7 +44,55 @@ Column {
         run("profile", [Paths.bin + "/kuwai-profile", "export", file], "Machine profile saved", "Couldn’t save the machine profile");
     }
 
-    Component.onCompleted: { hwProbe.running = true; lister.running = true; }
+    property var suite: PanelCache.get("machine-suite") || []
+    property string suiteBusy: ""
+    property string suiteOutcome: ""
+    property bool suiteBad: false
+    function refreshSuite() { if (!suiteProbe.running) suiteProbe.running = true; }
+    function suiteRun(kind, argv, okText, failText) {
+        if (suiteWorker.running) return;
+        suiteBusy = kind;
+        suiteOutcome = "";
+        suiteWorker.okText = okText;
+        suiteWorker.failText = failText;
+        suiteWorker.command = argv;
+        suiteWorker.running = true;
+    }
+    function suiteInstall(item) {
+        const started = Updates.change("add", item.pkg);
+        suiteBad = !started;
+        suiteOutcome = started ? "Installing " + item.name + " in Software Update" : "Software Update is busy. Try again when it’s done";
+    }
+
+    Component.onCompleted: { hwProbe.running = true; lister.running = true; suiteProbe.running = true; }
+
+    Connections {
+        target: Updates
+        function onRunningChanged() { if (!Updates.running) machine.refreshSuite(); }
+    }
+    Process {
+        id: suiteProbe
+        command: [Paths.bin + "/kuwai-suite", "status"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const list = JSON.parse(text);
+                    if (Array.isArray(list)) { machine.suite = list; PanelCache.put("machine-suite", list); }
+                } catch (e) {}
+            }
+        }
+    }
+    Process {
+        id: suiteWorker
+        property string okText: ""
+        property string failText: ""
+        onExited: (code, status) => {
+            machine.suiteBad = code !== 0;
+            machine.suiteOutcome = code === 0 ? okText : failText;
+            machine.suiteBusy = "";
+            machine.refreshSuite();
+        }
+    }
 
     Process {
         id: hwProbe
@@ -115,6 +163,78 @@ Column {
                 visible: !!machine.hw && machine.hw.ddc
                 text: "Brightness over DDC/CI"
                 tone: Theme.textSecondary
+            }
+        }
+    }
+
+    SettingsGroup {
+        title: "Desktop suite & apps"
+        SettingsRow {
+            label: "Colours"
+            detail: "Give the apps that follow your theme its current palette"
+            Button {
+                height: Theme.sp(30); size: Theme.tSub
+                text: machine.suiteBusy === "sync" ? "Syncing…" : "Sync all palettes"
+                label: "Sync the current palette into every app that follows it"
+                enabled: machine.suiteBusy === ""
+                onClicked: machine.suiteRun("sync", [Paths.bin + "/kuwai-suite", "sync-palettes"], "Palettes synced", "Couldn’t sync the palettes")
+            }
+        }
+        SettingsRow {
+            visible: machine.suite.length === 0
+            label: "Suite"
+            detail: "Checking what’s installed…"
+        }
+        Repeater {
+            model: machine.suite
+            SettingsRow {
+                id: suiteRow
+                required property var modelData
+                readonly property var acts: modelData.actions || []
+                label: modelData.name
+                detail: [modelData.summary, modelData.detail].filter(x => x).join(" · ")
+                Row {
+                    spacing: Theme.s1
+                    Chip {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: suiteRow.modelData.installed ? "Installed" : "Not installed"
+                        tone: suiteRow.modelData.installed ? Theme.green : Theme.textTertiary
+                    }
+                    Button {
+                        visible: suiteRow.acts.indexOf("install") >= 0
+                        height: Theme.sp(30); size: Theme.tSub
+                        text: "Install"
+                        label: "Install " + suiteRow.modelData.name + " with Software Update"
+                        enabled: !Updates.running
+                        onClicked: machine.suiteInstall(suiteRow.modelData)
+                    }
+                    Button {
+                        visible: suiteRow.acts.indexOf("set-default") >= 0
+                        height: Theme.sp(30); size: Theme.tSub
+                        text: machine.suiteBusy === "files" ? "Setting…" : "Set as default"
+                        label: "Open folders in " + suiteRow.modelData.name
+                        enabled: machine.suiteBusy === ""
+                        onClicked: machine.suiteRun("files", [Paths.bin + "/kuwai-suite", "set-files", "luciole"], "Luciole now opens folders", "Couldn’t make Luciole open folders")
+                    }
+                    Button {
+                        visible: suiteRow.acts.indexOf("sync") >= 0
+                        height: Theme.sp(30); size: Theme.tSub
+                        kind: "quiet"
+                        text: "Sync colours"
+                        label: "Give " + suiteRow.modelData.name + " the current palette"
+                        enabled: machine.suiteBusy === ""
+                        onClicked: machine.suiteRun("sync", [Paths.bin + "/kuwai-suite", "sync-palettes"], "Palettes synced", "Couldn’t sync the palettes")
+                    }
+                }
+            }
+        }
+        SettingsRow {
+            visible: machine.suiteOutcome !== ""
+            label: machine.suiteOutcome
+            Icon {
+                name: machine.suiteBad ? "warning" : "check"
+                size: Theme.sp(Theme.glyphS)
+                color: machine.suiteBad ? Theme.orange : Theme.green
             }
         }
     }

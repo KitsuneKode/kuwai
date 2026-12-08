@@ -120,6 +120,7 @@ Press **`Super+/`** (or hold **`Super`** for ~0.9 s) to view every live binding 
 | `Super+Ctrl+T` / `Super+Alt+T` | Drop-down terminal / floating terminal |
 | `Super+Alt+Enter` / `Super+Alt+Shift+Enter` | Claude Code / Codex in the focused folder (`kuwai-agent`) |
 | `Super+E` | File manager |
+| `Super+Shift+E` | Find a file (Shiori) |
 | `Super+C` | Editor |
 | `Super+Shift+B` | Browser |
 | `Super+Shift+Esc` | System monitor |

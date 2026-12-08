@@ -45,4 +45,8 @@ describe("searching", () => {
   });
   test("one word never lists a whole page", () => expect(search(sections, rows, "hover").every(r => !r.row || /hover/i.test(r.row.label + r.row.detail + r.row.group))).toBe(true));
   test("capped", () => expect(search(sections, rows, "the", 5).length).toBeLessThanOrEqual(5));
+  test("the desktop suite is found on About", () => {
+    for (const q of ["suite", "apps", "luciole", "install", "file manager"])
+      expect(search(sections, rows, q).some(r => r.section.id === "about" && r.row === null)).toBe(true);
+  });
 });

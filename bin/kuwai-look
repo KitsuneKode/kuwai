@@ -11,6 +11,7 @@
     kuwai-look import-omarchy PATH-OR-DIR [SLUG] [--dry-run]
     kuwai-look follow-omarchy [--no-apply]
     kuwai-look sync-fonts [--no-apply] [--dry-run]
+    kuwai-look sync-apps
     kuwai-look undo [--no-apply]
     kuwai-look init [--no-apply]
     kuwai-look status [--json]
@@ -1225,6 +1226,10 @@ def main(argv):
         return 0 if res.get("ok") else 1
     if cmd == "sync-fonts" and not font_args:
         res = sync_desktop_fonts(CONFIG_HOME, STATE_HOME, apply_live=apply_live, dry_run=dry_fonts)
+        print(json.dumps(res))
+        return 0
+    if cmd == "sync-apps" and not args:
+        res = with_lock(lambda: {"luciole": sync_luciole_palette()})
         print(json.dumps(res))
         return 0
     if cmd == "undo" and not args:

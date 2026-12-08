@@ -727,7 +727,7 @@ KitsuneHud's own `island` style stays hidden while this shell is alive).
   the pointer is on. Locked: a take in flight is cancelled (kept to bring
   back), so its words never reach the lock's field; nothing of it shows. The
   engine stopping mid-take ends it with "Stopped · nothing typed".
-- **States:** listening (a breathing pink dot, five bars from the mic, the clock,
+- **States:** listening (a breathing dot in the listening colour, five bars from the mic, the clock,
   where it goes: "0:12 T3 Code"); too quiet (orange, three seconds without a
   word); mic muted or sending nothing (a crossed mic); writing (the bars turn
   accent and a light runs through them, "Writing into Kitty"); then the ending,
@@ -749,37 +749,52 @@ KitsuneHud's own `island` style stays hidden while this shell is alive).
   cancels as before.
 - **Reduced motion:** the dot stops breathing, the bars hold a still shape, the
   words don't slide; colour and words still change.
-- **One palette:** `Theme.dictation` is the pill's own colours, named once:
-  listening `#ff7a98` (pink), writing `#a9a4ff` (periwinkle), done `#86e0b4`, warn `#f2cc4d`,
-  bad `#f2594d`, and the bars' width and gap. The island's dot, bars, marks and
-  words, the ring around the window (pink while listening, periwinkle
-  while writing) and shuush's pill when it shows (sent in `voxtype-pill.json` as
-  `palette`) all take it; each colour reads at 4.5:1 or better on the island.
+- **One palette:** `Theme.dictation` is the pill's own colours, derived from
+  the theme's accent in OKLCH (`shell/config/dictationPalette.mjs`), never typed:
+  three stops. **Listening** is the accent's hue with its lightness held to
+  0.76–0.86 and its chroma to 0.085–0.15 (a grey accent gets a quiet blue-grey);
+  **writing** (and a command) turns 52° towards violet (away from it when the
+  accent already sits there), a touch lighter; **private** is a near-neutral of
+  the same hue. Both hues step at least 26° clear of done, warn and bad, which
+  stay the theme's green, yellow and red. Each stop is lifted until it reads at
+  4.5:1 or better on the island, so a new theme never needs a new table. The
+  bars' width and gap ride along. The island's dot, bars, marks and words, the
+  ring and the edge glow around the window, and shuush's pill when it shows
+  (sent in `voxtype-pill.json` as `palette`) all take it.
 - **The ring:** says where the words will go. A 2 px stroke round the target
   window's corners (3 px on a light theme, solid 3 px with no glow in high
-  contrast). The mode reads at a glance: dictation (F9) is pink, listening and
-  writing (dimmer and still while it writes); a command (F10) is lavender, with
-  one sweep up both sides as it starts and a slower breath (120 ms up, 600 ms
-  down against dictation's 30 and 180). Yellow when the mic is too quiet, a dim
-  neutral for a private field (no glow, no words), green flashed once when the
-  words land. On the charger a glow breathes outside it with the voice the
-  pill's meter hears (at most 0.45). The default look on the charger is
-  `aurora`: that glow, under a thin waveform riding just outside the stroke
-  whose amplitude is the smoothed level, the wave and glow shading a little
-  into a companion hue as the voice rises (pink into peach for dictation,
-  lavender into cyan for a command; no lighter than 0.55 on a light theme). One
-  motion, the wave; the colour follows the level and never drifts. Other looks,
-  `VoxTarget.variant`: `breathe`, the glow alone; `wave`, the waveform alone;
-  `ribbon`, a level-driven band along the edge under the pill (the bottom
-  middle until the pill writes its seat), the voice entering at its middle;
-  `spectrum`, the stroke and glow shading into a companion hue as the voice
-  rises (pink into peach for dictation, lavender into cyan for a command),
-  drifting only while you speak. On battery there is no glow, the stroke only brightens with the
-  voice, sampled at 10 Hz instead of 25 (`Idle.battery`). Silence settles to
-  the stroke and draws nothing. Enter is a fade with 0.99 to 1 scale on
-  `enterMs`, a colour change crossfades over `durBase`, exit is `exitMs`.
-  Reduced motion keeps a still ring and no sweep. It shows on a shared screen
-  (it reveals nothing); its words and its tag don't.
+  contrast). The mode reads at a glance: dictation (F9) is the listening stop,
+  listening and writing (dimmer and still while it writes); a command (F10) is
+  the writing stop, with one sweep up both sides as it starts and a slower
+  breath (120 ms up, 600 ms down against dictation's 30 and 180). Warn when the
+  mic is too quiet, the private stop for a private field (no glow, no words),
+  done flashed once when the words land. On the charger a glow breathes outside
+  it with the voice the pill's meter hears (at most 0.45). The default look on
+  the charger is `aurora`: that glow, under a thin waveform riding just outside
+  the stroke whose amplitude is the smoothed level, the wave and glow shading a
+  little into a companion hue as the voice rises (`edgeTints`: about 30° on for
+  dictation, 32° the other way for a command; no lighter than 0.55 on a light
+  theme). One motion, the wave; the colour follows the level and never drifts.
+  Other looks, `VoxTarget.variant`: `breathe`, the glow alone; `wave`, the
+  waveform alone; `ribbon`, a level-driven band along the edge under the pill
+  (the bottom middle until the pill writes its seat), the voice entering at its
+  middle; `spectrum`, the stroke and glow shading into the companion hue as the
+  voice rises, drifting only while you speak. On battery there is no glow, the
+  stroke only brightens with the voice, sampled at 10 Hz instead of 25
+  (`Idle.battery`). Silence settles to the stroke and draws nothing. Enter is a
+  fade with 0.99 to 1 scale on `enterMs`, a colour change crossfades over
+  `durBase`, exit is `exitMs`. Reduced motion keeps a still ring and no sweep.
+  It shows on a shared screen (it reveals nothing); its words and its tag don't.
+- **The edge glow** (`dictationTarget: edge-glow`, one shader, `voxedge.frag`):
+  light that lives just inside and outside the window's edge, in three tints
+  from `edgeTints` (the stop, its companion, a pale highlight), with three
+  looks (`dictationEdgeStyle`). `aurora` (Aurora, the default): a soft bloom
+  all round the window whose depth and colour rise with your voice, a little
+  mist spilling outside where there is room. `trace` (Line): a hairline that
+  ripples into three thin waves along the edge as you speak. `halo` (Wave): a
+  calm hairline and a breathing glow under the window and up its sides whose
+  edge rises and falls with the level. Transcribing adds one sweep; a light
+  theme and high contrast thin the glow and keep the line.
 - **The ring's tag:** the app the words go to (its icon, else a dot in the
   ring's colour, and its name, at most `tagMaxW`), standing on the ring's top
   edge at the right corner, else the bottom-right, else the left; always
@@ -813,7 +828,7 @@ KitsuneHud's own `island` style stays hidden while this shell is alive).
   take's slot and hold: Sent · T3 Code ✓ (done colour, a paper plane), Not sent ·
   window closed, Not sent · focus moved, Not sent · nothing typed (warn colour), Nothing to send yet.
 - **A command (F10 held):** shuush's command take; the island shows it in the
-  writing colour, never the listening pink, with no bars: the command glyph
+  writing colour, never the listening colour, with no bars: the command glyph
   breathing and the words heard so far beside it in secondary text (they show
   nowhere else: a command take never types and has no preedit). On release the
   glyph runs a light through the words while it is matched, then one ending,

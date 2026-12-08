@@ -17,14 +17,25 @@ hl.on("hyprland.start", function()
 	hl.exec_cmd("systemctl --user start hyde-config.service")
 end)
 
+if K.has("hyde-shell") then
+	K.apps.monitor = "hyde-shell system.monitor"
+end
+
+if K.F and K.F.defaults then
+	K.F.defaults.hyde_rofi_binds = false
+	K.F.describe.hyde_rofi_binds = "HyDE's rofi pickers on Super+Shift+A, R, U and G"
+end
+
+if not K.feature("hyde_rofi_binds") then
+	return
+end
+
 local bind, group = K.bind, K.group
 local rofi = function(cmd)
 	return "pkill -x rofi || " .. cmd
 end
 
 group("Pickers")
-local vic = K.has("vicinae")
-bind("SUPER + SHIFT + E", "Find a file", vic and "vicinae cmd launch files:search" or rofi(hyde("rofilaunch.sh") .. " f"))
 bind("SUPER + SHIFT + A", "Rofi style", rofi(hyde("rofiselect.sh")))
 
 group("Theming")
@@ -33,7 +44,4 @@ bind("SUPER + SHIFT + U", "Lock screen layout", rofi(hyde("hyprlock.sh") .. " --
 
 group("Utilities")
 bind("SUPER + SHIFT + G", "Game launcher", hyde("gamelauncher.sh"))
-if K.has("hyde-shell") then
-	K.apps.monitor = "hyde-shell system.monitor"
-end
 group(nil)

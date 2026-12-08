@@ -65,7 +65,9 @@ describe("tab keys", () => {
     const src = read("shell/modules/island/SystemPanel.qml");
     expect(src).toContain("Nav.digitTab(e.key, e.modifiers, groups.length)");
     expect(src).toContain("Nav.bracketStep(e.key, e.modifiers, typing())");
-    const pill = src.slice(src.indexOf("id: powerPill"), src.indexOf("FocusRing {}", src.indexOf("id: powerPill")));
+    expect(src).toContain("PowerModePill {");
+    const pill = read("shell/modules/island/PowerModePill.qml");
+    expect(pill).toContain("FocusRing {}");
     expect(pill).toContain("activeFocusOnTab: true");
     expect(pill).toContain("Accessible.role: Accessible.Button");
     expect(pill).toContain("Nav.activates(e.key)");

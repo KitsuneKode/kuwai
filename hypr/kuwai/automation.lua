@@ -317,15 +317,30 @@ function kuwai.sun_schedule(t)
 	)
 end
 
+K.dim = { floor = 55, ceil = 95, default = 75, neutral = 6500 }
+
+function K.day_light()
+	local setting = K.setting or function() end
+	if setting("screenDim") ~= true then
+		return K.night_off
+	end
+	local n = tonumber(setting("screenDimLevel"))
+	n = n and math.floor(n + 0.5) or K.dim.default
+	n = math.max(K.dim.floor, math.min(K.dim.ceil, n))
+	return ("hyprctl hyprsunset temperature %d; hyprctl hyprsunset gamma %d"):format(K.dim.neutral, n)
+end
+
 if K.feature("night_light") then
 	local function phase()
 		return K.sun_phase()
 	end
 	local function apply(p)
-		if p == "night" and not (K.display and K.display.current() == "accurate") then
+		if K.display and K.display.current() == "accurate" then
+			hl.exec_cmd(K.night_off)
+		elseif p == "night" then
 			hl.exec_cmd("hyprctl hyprsunset temperature " .. K.night.warm)
 		else
-			hl.exec_cmd(K.night_off)
+			hl.exec_cmd(K.day_light())
 		end
 	end
 	function K.night_sync()

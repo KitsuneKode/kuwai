@@ -23,29 +23,45 @@ assert(without.hyde_lib == tmp .. '/without/.local/lib/hyde')
 local with = core_with_home(tmp .. '/with')
 assert(with.hyde == true, 'HyDE installed: K.hyde must be true')
 
-local function bridge(hyde)
+local function bridge(hyde, rofi_binds, hyde_shell)
     local execs, binds, starts = {}, {}, {}
+    local apps = {}
+    local F = { defaults = {}, describe = {} }
     _G.hl = {
         on = function(event, fn) starts[#starts + 1] = event; fn() end,
         exec_cmd = function(cmd) execs[#execs + 1] = cmd end,
         dsp = { global = function(name) return name end },
     }
     package.loaded['kuwai.core'] = {
-        home = '/fixture', hyde = hyde, hyde_lib = '/fixture/.local/lib/hyde', apps = {},
-        has = function() return false end,
+        home = '/fixture', hyde = hyde, hyde_lib = '/fixture/.local/lib/hyde', apps = apps, F = F,
+        has = function(cmd) return hyde_shell and cmd == 'hyde-shell' end,
+        feature = function(name) return name == 'hyde_rofi_binds' and rofi_binds == true end,
         bind = function(keys, what) binds[#binds + 1] = keys .. ' ' .. what end,
         group = function() end,
     }
     dofile('hypr/kuwai/hyde.lua')
-    return execs, binds, starts
+    return execs, binds, starts, apps, F
 end
-local execs, binds, starts = bridge(false)
+local execs, binds, starts, _, F = bridge(false, true)
 assert(#execs == 0 and #binds == 0 and #starts == 0, 'no HyDE: the bridge must add nothing')
-execs, binds = bridge(true)
-assert(#binds > 0, 'HyDE: its pickers are bound')
+assert(F.defaults.hyde_rofi_binds == nil, 'no HyDE: no rofi feature in the list')
+local apps
+execs, binds, starts, apps, F = bridge(true, false, true)
+assert(F.defaults.hyde_rofi_binds == false and F.describe.hyde_rofi_binds, 'HyDE: the rofi pickers are an opt-in feature, off')
+assert(#binds == 0, 'HyDE without the opt-in: none of its rofi pickers are bound')
+assert(apps.monitor == 'hyde-shell system.monitor', "HyDE: its system monitor stays the monitor app")
 local wall = false
 for _, c in ipairs(execs) do if c:find('/fixture/.local/lib/hyde/wallpaper.sh', 1, true) then wall = true end end
 assert(wall, "HyDE: its wallpaper starts from HyDE's own folder")
+execs, binds = bridge(true, true)
+for _, keys in ipairs({ 'SUPER + SHIFT + A', 'SUPER + SHIFT + R', 'SUPER + SHIFT + U', 'SUPER + SHIFT + G' }) do
+    local found = false
+    for _, b in ipairs(binds) do if b:sub(1, #keys + 1) == keys .. ' ' then found = true end end
+    assert(found, 'HyDE with hyde_rofi_binds: ' .. keys .. ' is bound')
+end
+for _, b in ipairs(binds) do
+    assert(b:sub(1, 18) ~= 'SUPER + SHIFT + E ', 'Super+Shift+E is kuwai\'s file finder, never HyDE\'s rofi')
+end
 
 local native_binds = {}
 _G.hl = {
@@ -78,6 +94,9 @@ assert(native_binds['SUPER + comma'] == 'global:kuwai:emoji', 'no HyDE: emoji bi
 assert(native_binds['SUPER + period'] == 'global:kuwai:glyphs', 'no HyDE: glyphs bind still exists')
 assert(native_binds['SUPER + ALT + SHIFT + I'] == 'global:kuwai:island-tuck', 'no HyDE: island-tuck bind still exists')
 assert(native_binds['SUPER + CTRL + ALT + I'] == 'global:kuwai:island-style', 'no HyDE: island-style bind still exists')
+assert(native_binds['SUPER + SHIFT + E'] == 'global:kuwai:kura', 'Super+Shift+E opens Shiori, HyDE or not')
+assert(native_binds['SUPER + CTRL + SHIFT + T'] == nil, 'the second Reaper OCR key is gone (Super+Shift+Alt+K stays)')
+assert(native_binds['SUPER + SHIFT + ALT + K'] ~= nil, 'Reaper OCR keeps its key')
 
 os.execute('rm -rf ' .. tmp)
 print('test_hyde: ok')

@@ -1,0 +1,10 @@
+#!/usr/bin/env python3
+"""The desktop suite kuwai recommends (lib/kuwai_suite.py): status, set-files luciole, sync-palettes."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+import kuwai_suite  # noqa: E402
+
+if __name__ == "__main__":
+    raise SystemExit(kuwai_suite.main())

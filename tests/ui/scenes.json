@@ -18024,6 +18024,141 @@
    ]
   },
   {
+   "id": "settings/about-suite",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "about"
+   },
+   "set": [
+    [
+     "PanelCache",
+     "call",
+     "put",
+     [
+      "machine-hw",
+      {
+       "cpu": "intel",
+       "laptop": true,
+       "vm": "no",
+       "fingerprint": false,
+       "ddc": true,
+       "external_displays": [
+        "DP-1"
+       ],
+       "gpu": [
+        "intel",
+        "nvidia"
+       ],
+       "gpus": [
+        {
+         "vendor": "intel",
+         "slot": "00:02.0",
+         "id": "8086:a7a0"
+        },
+        {
+         "vendor": "nvidia",
+         "slot": "01:00.0",
+         "id": "10de:28e0",
+         "gsp": true
+        }
+       ],
+       "nvidia_gsp": "yes",
+       "wireless": true,
+       "regdom": "IN",
+       "kernels": [
+        "linux-zen"
+       ]
+      }
+     ]
+    ],
+    [
+     "PanelCache",
+     "call",
+     "put",
+     [
+      "machine-suite",
+      [
+       {
+        "id": "luciole",
+        "name": "Luciole",
+        "summary": "File manager, native to Wayland",
+        "pkg": "luciole",
+        "repo": "extra",
+        "default": false,
+        "synced": false,
+        "installed": true,
+        "version": "1.0.0-2",
+        "detail": "1.0.0-2 \u00b7 Not opening folders \u00b7 Colours out of date",
+        "actions": [
+         "set-default",
+         "sync"
+        ]
+       },
+       {
+        "id": "efibootmgr",
+        "name": "efibootmgr",
+        "summary": "Restart into another system from Power",
+        "pkg": "efibootmgr",
+        "repo": "core",
+        "installed": true,
+        "version": "18-4",
+        "detail": "18-4",
+        "actions": []
+       },
+       {
+        "id": "hyprsunset",
+        "name": "hyprsunset",
+        "summary": "Night Shift and Screen Dim",
+        "pkg": "hyprsunset",
+        "repo": "extra",
+        "installed": false,
+        "version": "",
+        "detail": "",
+        "actions": [
+         "install"
+        ]
+       },
+       {
+        "id": "reaper",
+        "name": "Reaper",
+        "summary": "Screenshots, annotation and recording",
+        "pkg": "reaper-studio",
+        "repo": "suite",
+        "installed": true,
+        "version": "",
+        "detail": "",
+        "actions": []
+       },
+       {
+        "id": "kura",
+        "name": "Shiori",
+        "summary": "Finds files and what you saw",
+        "pkg": "shiori",
+        "repo": "suite",
+        "installed": false,
+        "version": "",
+        "detail": "",
+        "actions": []
+       },
+       {
+        "id": "shuush",
+        "name": "Shuush",
+        "summary": "Voice dictation",
+        "pkg": "voxtype",
+        "repo": "suite",
+        "installed": true,
+        "version": "1.3.2-1",
+        "detail": "1.3.2-1",
+        "actions": []
+       }
+      ]
+     ]
+    ]
+   ]
+  },
+  {
    "id": "settings/power-gaming",
    "name": "settings",
    "panel": "SettingsPanel",

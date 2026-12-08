@@ -1893,6 +1893,12 @@ Scope {
                                 Accessible.name: "Back to " + win.shownBackLabel
                                 Accessible.onPressAction: Island.back()
                             }
+                            PowerModePill {
+                                id: stripPower
+                                readonly property bool wanted: win.sectioned && !win.shownCanBack && !!panelLoader.item && panelLoader.item.headerPower === true
+                                visible: wanted && PowerMode.label !== "" && x >= (secRow.visible ? secRow.x + secRow.width + Theme.s2 : 0)
+                                anchors { right: panelCloseBtn.left; rightMargin: Theme.s1; verticalCenter: panelCloseBtn.verticalCenter }
+                            }
                             Ui.Button {
                                 id: panelCloseBtn
                                 anchors { right: parent.right; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
