@@ -170,6 +170,21 @@ Singleton {
             }
         },
         {
+            match: n => n.desktopEntry === "com.rtosta.zapzap" || /^(zapzap|whatsapp)$/i.test(String(n.appName || "").trim()),
+            adapt: n => ({
+                app: "WhatsApp",
+                title: n.summary || "WhatsApp",
+                body: n.body || "",
+                status: "",
+                statusGlyph: "",
+                statusTone: "",
+                icon: root.imageOrIcon(n) || root.entryIcon("com.rtosta.zapzap"),
+                groupKey: n.summary ? "whatsapp:" + n.summary : "",
+                focusClass: "com.rtosta.zapzap",
+                severity: "normal"
+            })
+        },
+        {
             // Cider (4.0.9+) sends track changes as title + artist only: no
             // icon, no image hint. Its MPRIS player already has the new cover
             // (it updates just before the notification), so take it from there.
@@ -340,7 +355,7 @@ Singleton {
         const app = String(item.app || "");
         const agent = Kittymux.brand(app.replace(/\s+(Code|CLI|Agent)$/i, ""));
         if (agent) return agent;
-        const alias = ({ "t3 code": "t3code", "t3": "t3code", "whatsapp": "com.rtosta.zapzap" })[app.toLowerCase()];
+        const alias = ({ "t3 code": "t3code", "t3": "t3code", "whatsapp": "com.rtosta.zapzap", "zapzap": "com.rtosta.zapzap" })[app.toLowerCase()];
         return (alias && entryIcon(alias)) || iconForApp(app);
     }
     // For history entries that lost their icon: the app's, by name.

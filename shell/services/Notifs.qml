@@ -522,8 +522,19 @@ Singleton {
         item.discard = true;
         item.leaving = true;
         if (item.jump) { jumpTo(item); return; }
-        if (!invokeDefault(item)) openUrl(item);
+        const acted = invokeDefault(item);
+        if (!acted) {
+            if (item.url) openUrl(item);
+            else if (focusClass) { wakeApp(focusClass); return; }
+        }
         if (focusClass) focusDelay.focus(focusClass);
+    }
+    function wakeApp(cls) {
+        if (!cls) return;
+        const entry = DesktopEntries.byId(cls);
+        if (entry && Apps.bringBack(entry)) return;
+        if (entry) Apps.launch(entry);
+        else focusDelay.focus(cls);
     }
     function invokeDefault(item) {
         const n = item.notification;
@@ -744,9 +755,16 @@ Singleton {
     // Open a notification from the center: its action if it's still live,
     // its app's window, and the center gets out of the way.
     function openItem(item) {
+        const focusClass = item.focusClass;
         if (item.jump) jumpTo(item);
-        else if (!invokeDefault(item)) openUrl(item);
-        if (item.focusClass) focusDelay.focus(item.focusClass);
+        else {
+            const acted = invokeDefault(item);
+            if (!acted) {
+                if (item.url) openUrl(item);
+                else if (focusClass) { wakeApp(focusClass); setCenter(false); forget.later(item); return; }
+            }
+            if (focusClass) focusDelay.focus(focusClass);
+        }
         setCenter(false);
         // Handled: out of the history once the center has folded away.
         forget.later(item);
