@@ -16202,8 +16202,8 @@
        ],
        "secretShotItems": [
         {
-         "path": "/home/test/Pictures/Screenshots/checkout_20261208_143012.png",
-         "name": "checkout_20261208_143012.png",
+         "path": "/home/test/Pictures/Screenshots/checkout.png",
+         "name": "checkout.png",
          "reason": "Card number",
          "mtime": "@now-1800000ms"
         },
