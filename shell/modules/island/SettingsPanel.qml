@@ -45,7 +45,7 @@ FocusScope {
     property int pick: 0
     property string target: ""            // the row the search points at
     property string targetGroup: ""       // and its group (Lock is in On power and On battery)
-    onResultsChanged: { pick = 0; if (results.length) show(0, false); else target = ""; }
+    onResultsChanged: { pick = 0; if (results.length) show(0, false); else if (query !== "") target = ""; }
     onQueryChanged: { sideFlick.contentY = 0; if (!query) { target = ""; markLater.restart(); } }
     property bool goPending: false
     function show(i, go) {

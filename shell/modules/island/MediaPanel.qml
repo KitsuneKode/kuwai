@@ -30,7 +30,8 @@ FocusScope {
     Accessible.name: Island.titleOf("media")
     Accessible.description: np.p ? (Media.title(np.p) || "Unknown") + ". Space plays or pauses, Left and Right seek, N and P skip" : "Nothing playing"
     implicitWidth: Theme.textScale > 1.4 ? Theme.panelM : Theme.panelS
-    implicitHeight: np.lyricsOpen && !np.shazamOpen ? Math.min(Theme.panelMaxH - Theme.s5 * 2, Theme.sp(396)) : np.shazamOpen ? Theme.sp(396) : (212 + titleSpill + Theme.sp(48) - 48 + (Island.via === "key" && np.p ? Theme.sp(30) : 0))
+    readonly property real shazamWantH: Theme.s4 * 2 + Theme.sp(44) + Theme.s2 + Theme.sp(32) + Theme.s2 + (np.shazamItems.length > 0 ? Math.max(Theme.sp(56), shzList.contentHeight) + Theme.s2 : Theme.sp(140))
+    implicitHeight: np.lyricsOpen && !np.shazamOpen ? Math.min(Theme.panelMaxH - Theme.s5 * 2, Theme.sp(396)) : np.shazamOpen ? Math.min(Theme.panelMaxH - Theme.s5 * 2, Math.min(Theme.sp(396), shazamWantH)) : (212 + titleSpill + Theme.sp(48) - 48 + (Island.via === "key" && np.p ? Theme.sp(30) : 0))
     readonly property real titleSpill: Math.max(0, titles.height - art.height)
 
     property bool shazamOpen: Activities.shazamPanel
@@ -779,7 +780,7 @@ FocusScope {
                 id: shzRow
                 required property var modelData
                 width: shzList.width
-                height: Theme.sp(56)
+                height: Math.max(Theme.sp(56), shzMeta.implicitHeight + Theme.s2 * 2)
                 radius: Theme.r2
                 color: shzRowHover.hovered ? Theme.wash(3) : Theme.wash(1)
                 border.width: 1
@@ -794,11 +795,12 @@ FocusScope {
                     ArtImage { anchors.fill: parent; source: shzRow.modelData.coverArt || ""; px: 80 }
                 }
                 Column {
+                    id: shzMeta
                     anchors { left: shzArt.right; leftMargin: Theme.s3; right: shzBtns.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
                     spacing: Theme.s1
                     Label { width: parent.width; elide: Text.ElideRight; text: shzRow.modelData.title; size: Theme.tSub; weight: Theme.wSemibold }
                     Label {
-                        width: parent.width; elide: Text.ElideRight
+                        width: parent.width; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
                         text: [shzRow.modelData.artist, shzRow.modelData.album, shzRow.modelData.count > 1 ? shzRow.modelData.count + "×" : ""].filter(x => x).join(" · ")
                         size: Theme.tCaption; color: Theme.textSecondary
                     }
@@ -861,7 +863,7 @@ FocusScope {
                 visible: shzList.count === 0
                 anchors.centerIn: parent
                 spacing: Theme.s2
-                Icon { anchors.horizontalCenter: parent.horizontalCenter; name: "waveform"; size: Theme.tTitle2; color: Theme.textTertiary }
+                ShazamMark { anchors.horizontalCenter: parent.horizontalCenter; size: Theme.sp(Theme.tTitle2); badge: false; color: Theme.textTertiary }
                 Label {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: np.shazamQuery !== "" ? "No matching songs" : "Tap the Shazam orb to identify what’s playing"
