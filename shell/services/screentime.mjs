@@ -677,6 +677,11 @@ export function backdateSeconds(now, quietSince, heldUntil, counting = false) {
     return Math.max(0, Math.min(3600, Math.round((now - from) / 1000)));
 }
 
+/** @param {boolean} wasIdle @param {number} now @param {number} quietSince @param {number} heldUntil @param {boolean} [counting] @returns {number} */
+export function lockBackdateSeconds(wasIdle, now, quietSince, heldUntil, counting = false) {
+    return wasIdle ? 0 : backdateSeconds(now, quietSince, heldUntil, counting);
+}
+
 /** @param {ScreenWeek | null | undefined} week @returns {string} */
 export function weekAverageText(week) {
     const avg = week ? week.dailyAverageSeconds : 0;

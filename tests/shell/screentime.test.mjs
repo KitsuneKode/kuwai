@@ -182,6 +182,7 @@ describe("screentime helpers", () => {
                 if (was && !counting) heldUntil = now;
                 const want = ST.attention({ quietIdle: quiet, inCall: call, locked, watching });
                 const wantIdle = want.idle ? 1 : 0;
+                const wasIdle = idleSent === 1;
                 if (wantIdle !== idleSent || (wantIdle && want.watching !== watchSent)) {
                     const fresh = wantIdle !== idleSent;
                     idleSent = wantIdle;
@@ -191,7 +192,7 @@ describe("screentime helpers", () => {
                 }
                 if ((locked ? 1 : 0) !== lockSent) {
                     lockSent = locked ? 1 : 0;
-                    sent.push(locked ? ["lock", ST.backdateSeconds(now, quietSince, heldUntil, counting)] : ["unlocked"]);
+                    sent.push(locked ? ["lock", ST.lockBackdateSeconds(wasIdle, now, quietSince, heldUntil, counting)] : ["unlocked"]);
                 }
             }
             return sent.slice(2);
@@ -200,13 +201,15 @@ describe("screentime helpers", () => {
         expect(replay([...start, [20, "quiet"], [20, "call"], [300, "grace"], [2400, "lock"]]))
             .toEqual([["idle", 0, ""], ["lock", 0]]);
         expect(replay([...start, [20, "quiet"], [20, "call"], [300, "grace"], [1000, "hangup"], [1300, "lock"]]))
-            .toEqual([["idle", 0, ""], ["lock", 300]]);
+            .toEqual([["idle", 0, ""], ["lock", 0]]);
         expect(replay([...start, [1, "play"], [20, "quiet"], [300, "grace"], [3600, "lock"]]))
             .toEqual([["idle", 290, "mpv"], ["idle", 0, ""], ["lock", 0]]);
         expect(replay([...start, [1, "play"], [20, "quiet"], [100, "stop"], [300, "grace"]]))
             .toEqual([["idle", 200, ""]]);
         expect(replay([...start, [20, "quiet"], [300, "grace"], [400, "lock"]]))
-            .toEqual([["idle", 290, ""], ["lock", 390]]);
+            .toEqual([["idle", 290, ""], ["lock", 0]]);
+        expect(replay([...start, [20, "quiet"], [200, "lock"]]))
+            .toEqual([["idle", 190, ""], ["lock", 190]]);
     });
 
     test("week average names its basis and the work share is labelled for what it is", () => {

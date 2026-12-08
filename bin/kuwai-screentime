@@ -175,6 +175,35 @@ def hypr_monitors_dpms():
     return mons
 
 
+DPMS_ON = ("1", "true", "on")
+DPMS_OFF = ("0", "false", "off")
+
+
+def parse_dpms_event(payload):
+    parts = [p.strip() for p in str(payload or "").split(",", 1)]
+    if len(parts) == 1:
+        val = parts[0].lower()
+        if val in DPMS_ON or val in DPMS_OFF:
+            return "", val in DPMS_ON
+        return None
+    first, second = parts[0], parts[1]
+    if first.lower() in DPMS_ON + DPMS_OFF:
+        mon, val = second, first.lower()
+    else:
+        mon, val = first, second.lower()
+    if val not in DPMS_ON + DPMS_OFF:
+        return None
+    return mon, val in DPMS_ON
+
+
+def settle_logind_flags(flag_idle, next_flag_idle, flag_locked, next_flag_locked, logind_idle, logind_locked):
+    if flag_idle and not next_flag_idle:
+        logind_idle = False
+    if flag_locked and not next_flag_locked:
+        logind_locked = False
+    return logind_idle, logind_locked
+
+
 def agent_activity_providers():
     state_home = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
     t3_dir = Path(os.environ.get("T3_USERDATA") or Path.home() / ".t3/userdata")
@@ -345,9 +374,10 @@ def run_watch(db_path):
         nonlocal last_flush, epoch_id
         m, _, u = now_clocks()
         state_spans = reducer.drain_state_spans()
+        reclassified = reducer.drain_state_reclassifications()
         agent_spans = reducer.drain_agent_spans()
         switches, pickups = reducer.drain_metrics()
-        has_work = bool(pending_closed or pending_gaps or state_spans or agent_spans or switches or pickups)
+        has_work = bool(pending_closed or pending_gaps or state_spans or reclassified or agent_spans or switches or pickups)
         if not force and not has_work and (m - last_flush) < 30_000_000:
             return
         ok = store.commit_batch(
@@ -356,6 +386,7 @@ def run_watch(db_path):
             pending_gaps,
             reducer.open_span,
             state_spans=state_spans,
+            state_reclassifications=reclassified,
             agent_spans=agent_spans,
             switches=switches,
             pickups=pickups,
@@ -403,21 +434,26 @@ def run_watch(db_path):
             pending_closed.extend(c)
             pending_gaps.extend(g)
             reanchor_if_sleep_jump(g, m, u)
-        elif ev == "dpms":
-            parts = [p.strip() for p in payload.split(",", 1)]
-            if len(parts) == 2:
-                mon, val = (parts[1], parts[0]) if parts[0] in ("0", "1") else (parts[0], parts[1])
-                if val in ("0", "1"):
-                    if mon:
-                        monitor_dpms[mon] = (val == "1")
-                        off = not any(monitor_dpms.values())
-                    else:
-                        off = (val == "0")
-                    if off != reducer.display_off:
-                        c, g = reducer.set_gate("display_off", off, m, u, b)
-                        pending_closed.extend(c)
-                        pending_gaps.extend(g)
-                        reanchor_if_sleep_jump(g, m, u)
+        elif ev in ("dpms", "dpmsv2"):
+            parsed = parse_dpms_event(payload)
+            if parsed is None or not parsed[0]:
+                fresh_dpms = hypr_monitors_dpms()
+                if fresh_dpms:
+                    monitor_dpms.clear()
+                    monitor_dpms.update(fresh_dpms)
+            if parsed is not None and parsed[0]:
+                monitor_dpms[parsed[0]] = parsed[1]
+            if monitor_dpms:
+                off = not any(monitor_dpms.values())
+            elif parsed is not None:
+                off = not parsed[1]
+            else:
+                off = reducer.display_off
+            if off != reducer.display_off:
+                c, g = reducer.set_gate("display_off", off, m, u, b)
+                pending_closed.extend(c)
+                pending_gaps.extend(g)
+                reanchor_if_sleep_jump(g, m, u)
         elif ev in ("monitoradded", "monitoraddedv2", "monitorremoved", "monitorremovedv2"):
             fresh_dpms = hypr_monitors_dpms()
             if fresh_dpms:
@@ -605,8 +641,9 @@ def run_watch(db_path):
                 flush_store(force=True)
             next_flag_idle, backdate_us, next_flag_watch = read_idle_flag()
             next_flag_locked, lock_backdate_us = read_lock_flag()
-            if flag_locked and not next_flag_locked:
-                logind_locked = False
+            logind_idle, logind_locked = settle_logind_flags(
+                flag_idle, next_flag_idle, flag_locked, next_flag_locked, logind_idle, logind_locked
+            )
             if next_flag_idle != flag_idle or next_flag_locked != flag_locked or next_flag_watch != flag_watch:
                 flag_idle = next_flag_idle
                 flag_locked = next_flag_locked

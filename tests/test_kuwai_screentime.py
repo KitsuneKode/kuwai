@@ -380,3 +380,102 @@ def test_missed_suspend_reopens_span_and_store_preserves_parent_perms_and_dst(tm
         assert len(app_mem["today_sessions"]) == 20
     finally:
         mem.close()
+
+
+def _load_daemon():
+    import importlib.machinery
+    import importlib.util
+    loader = importlib.machinery.SourceFileLoader("kuwai_screentime_daemon", str(ROOT / "bin/kuwai-screentime"))
+    spec = importlib.util.spec_from_loader("kuwai_screentime_daemon", loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    return mod
+
+
+def _replay_heartbeats_then_idle(store, epoch, r, *, idle_at_s, backdate_s, gate="idle"):
+    for t in range(30, idle_at_s + 1, 30):
+        mono = t * 1_000_000
+        closed, _ = r.heartbeat(mono, None, mono)
+        store.commit_batch(epoch, closed, [], r.open_span, state_spans=r.drain_state_spans(),
+                           state_reclassifications=r.drain_state_reclassifications())
+    mono = idle_at_s * 1_000_000 + 10_000_000
+    closed, _ = r.set_gate(gate, True, mono, None, mono, backdate_us=backdate_s * 1_000_000)
+    r.checkpoint_states(mono)
+    store.commit_batch(epoch, closed, [], r.open_span, state_spans=r.drain_state_spans(),
+                       state_reclassifications=r.drain_state_reclassifications())
+    return mono
+
+
+def test_backdated_idle_moves_checkpointed_active_time_out_of_active(tmp_path):
+    store = ScreenTimeStore(tmp_path / "reclass.db")
+    try:
+        t0 = dt.datetime(2026, 12, 2, 10, 0, 0, tzinfo=dt.timezone.utc)
+        anchor_utc = int(t0.timestamp() * 1_000_000)
+        epoch = store.start_epoch("boot-rc", 0, anchor_utc, "UTC")
+        r = ScreenTimeReducer()
+        r.open_window("0x1", "kitty", 0, None, 0)
+        r.focus_window("0x1", None, 0, None, 0)
+        end = _replay_heartbeats_then_idle(store, epoch, r, idle_at_s=900, backdate_s=300)
+        day = store.day_summary(dt.date(2026, 12, 2), "UTC")
+        assert day["total_seconds"] == 610.0
+        assert day["states"]["active"] == day["total_seconds"]
+        assert day["states"]["idle"] == 300.0
+        assert end == 910_000_000
+        assert r.drain_state_reclassifications() == []
+    finally:
+        store.close()
+
+
+def test_backdated_lock_reclassifies_to_locked_and_never_before_the_active_run(tmp_path):
+    store = ScreenTimeStore(tmp_path / "reclass-lock.db")
+    try:
+        t0 = dt.datetime(2026, 12, 2, 10, 0, 0, tzinfo=dt.timezone.utc)
+        anchor_utc = int(t0.timestamp() * 1_000_000)
+        epoch = store.start_epoch("boot-rl", 0, anchor_utc, "UTC")
+        r = ScreenTimeReducer()
+        r.heartbeat(0, None, 0)
+        r.open_window("0x1", "kitty", 0, None, 0)
+        r.focus_window("0x1", None, 120_000_000, None, 120_000_000)
+        r.heartbeat(120_000_000, None, 120_000_000)
+        store.commit_batch(epoch, [], [], r.open_span, state_spans=r.drain_state_spans())
+        _replay_heartbeats_then_idle(store, epoch, r, idle_at_s=240, backdate_s=600, gate="locked")
+        day = store.day_summary(dt.date(2026, 12, 2), "UTC")
+        assert day["states"]["active"] == day["total_seconds"] == 0.0
+        assert day["states"]["locked"] == 130.0
+    finally:
+        store.close()
+
+
+def test_reclassify_never_goes_below_zero_and_is_optional(tmp_path):
+    from lib.screentime.reducer import StateReclassify
+    store = ScreenTimeStore(tmp_path / "reclass-zero.db")
+    try:
+        t0 = dt.datetime(2026, 12, 2, 10, 0, 0, tzinfo=dt.timezone.utc)
+        epoch = store.start_epoch("boot-z", 0, int(t0.timestamp() * 1_000_000), "UTC")
+        assert store.commit_batch(epoch, [], [], None, state_reclassifications=[StateReclassify("active", "idle", 0, 60_000_000)])
+        assert store.commit_batch(epoch, [], [], None)
+        day = store.day_summary(dt.date(2026, 12, 2), "UTC")
+        assert day["states"]["active"] == 0.0 and day["states"]["idle"] == 0.0
+    finally:
+        store.close()
+
+
+def test_dpms_events_parse_v2_and_words():
+    d = _load_daemon()
+    assert d.parse_dpms_event("DP-1,0") == ("DP-1", False)
+    assert d.parse_dpms_event("1,DP-1") == ("DP-1", True)
+    assert d.parse_dpms_event("DP-1,false") == ("DP-1", False)
+    assert d.parse_dpms_event("HDMI-A-1,true") == ("HDMI-A-1", True)
+    assert d.parse_dpms_event("false,eDP-1") == ("eDP-1", False)
+    assert d.parse_dpms_event("false") == ("", False)
+    assert d.parse_dpms_event("1") == ("", True)
+    assert d.parse_dpms_event("DP-1,maybe") is None
+    assert d.parse_dpms_event("") is None
+
+
+def test_stale_logind_idle_clears_when_the_shell_says_active():
+    d = _load_daemon()
+    assert d.settle_logind_flags(True, False, False, False, True, False) == (False, False)
+    assert d.settle_logind_flags(False, False, True, False, True, True) == (True, False)
+    assert d.settle_logind_flags(True, True, True, True, True, True) == (True, True)
+    assert d.settle_logind_flags(False, True, False, False, True, False) == (True, False)

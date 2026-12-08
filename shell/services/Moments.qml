@@ -436,23 +436,37 @@ Singleton {
                go: () => open(""), list: open, dismiss: () => {} }, 9000);
         return true;
     }
-    property real saverSince: 0
+    readonly property bool screenAway: Saver.showing || Saver.screensOff || Saver.locked
+    property real awaySince: 0
+    property bool awayWasLocked: false
+    onScreenAwayChanged: {
+        if (screenAway) {
+            awaySince = Date.now();
+            awayWasLocked = Saver.locked;
+            return;
+        }
+        if (awayWasLocked || !awaySince) return;
+        const t = awaySince;
+        awaySince = 0;
+        awayLater.since = t;
+        awayLater.restart();
+    }
     Connections {
         target: Saver
-        function onShowingChanged() {
-            if (Saver.showing) root.saverSince = Date.now();
-            else if (root.saverSince && !Saver.locked) { const t = root.saverSince; root.saverSince = 0; awayLater.since = t; awayLater.restart(); }
-        }
+        function onLockedChanged() { if (Saver.locked) root.awayWasLocked = true; }
     }
     Timer { id: awayLater; property real since: 0; interval: 700; onTriggered: root.recap(since) }
 
     // Lock.qml, on the right password: how long you were away.
     function welcomeBack(since) {
-        const m = Math.round((Date.now() - since) / 60000);
+        const from = awaySince > 0 ? Math.min(awaySince, since) : since;
+        awaySince = 0;
+        awayWasLocked = false;
+        const m = Math.round((Date.now() - from) / 60000);
         // A short lock is not an absence: the lock island already said
         // "Unlocked", so no second greeting saying the same thing.
         if (m < 2) return;
-        if (recap(since)) return;
+        if (recap(from)) return;
         const away = m < 60 ? "Away " + m + " min" : "Away " + Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : "");
         // Hours away is arriving: say the time of day ("Good morning · away 7 h").
         show({ kind: "hello", image: face, round: true, label: m >= 180 ? greeting() : "Welcome back", value: away.replace("Away", "away"), ring: -1, tone: Theme.textSecondary }, m >= 180 ? 3600 : 2800);

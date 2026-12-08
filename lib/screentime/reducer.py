@@ -23,6 +23,14 @@ class ClosedStateSpan:
 
 
 @dataclass(frozen=True)
+class StateReclassify:
+    from_state: str
+    to_state: str
+    start_us: int
+    end_us: int
+
+
+@dataclass(frozen=True)
 class ClosedAgentSpan:
     provider: str
     start_us: int
@@ -79,7 +87,9 @@ class ScreenTimeReducer:
         self._pending_pickups = 0
         self._state_name = None
         self._state_start_us = None
+        self._state_run_start_us = None
         self._state_spans = []
+        self._state_reclassify = []
         self._agent_active = False
         self._agent_start_us = None
         self._agent_providers = {}
@@ -122,6 +132,7 @@ class ScreenTimeReducer:
         if self._state_name is None:
             self._state_name = nxt
             self._state_start_us = mono_us
+            self._state_run_start_us = mono_us
             return
         if nxt == self._state_name:
             return
@@ -132,6 +143,7 @@ class ScreenTimeReducer:
             self._pending_pickups += 1
         self._state_name = nxt
         self._state_start_us = mono_us
+        self._state_run_start_us = mono_us
 
     def set_agent_active(self, active, mono_us, providers=None):
         norm_provs = set()
@@ -177,6 +189,11 @@ class ScreenTimeReducer:
         self._state_spans.clear()
         return out
 
+    def drain_state_reclassifications(self):
+        out = list(self._state_reclassify)
+        self._state_reclassify.clear()
+        return out
+
     def drain_agent_spans(self):
         out = list(self._agent_spans)
         self._agent_spans.clear()
@@ -211,6 +228,7 @@ class ScreenTimeReducer:
                 if self._state_name is not None and self._state_start_us is not None and self.last_mono_us > self._state_start_us:
                     self._state_spans.append(ClosedStateSpan(self._state_name, self._state_start_us, self.last_mono_us))
                 self._state_start_us = mono_us
+                self._state_run_start_us = mono_us
                 if self._agent_active and self._agent_start_us is not None:
                     if self.last_mono_us > self._agent_start_us:
                         self._state_spans.append(ClosedStateSpan("agent", self._agent_start_us, self.last_mono_us))
@@ -371,6 +389,12 @@ class ScreenTimeReducer:
                 if tgt:
                     self.open_span = OpenSpan(tgt, raw_back, mono_us)
             eff_state = max(self._state_start_us, raw_back) if self._state_start_us is not None else raw_back
+            prev_state = self._state_name
+            next_state = self.current_state()
+            if prev_state == "active" and next_state in ("idle", "locked") and self._state_start_us is not None:
+                moved_from = max(raw_back, self._state_run_start_us if self._state_run_start_us is not None else raw_back)
+                if moved_from < self._state_start_us:
+                    self._state_reclassify.append(StateReclassify("active", next_state, moved_from, self._state_start_us))
             self._transition_state(eff_state)
             return closed, gaps
         closed.extend(self._reconcile(mono_us, reason))

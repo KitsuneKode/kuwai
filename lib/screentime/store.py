@@ -532,6 +532,38 @@ class ScreenTimeStore:
                     (zone, grain, b_utc, prov, dur),
                 )
 
+    def _reclassify_state_span_tx(self, epoch_id, from_state, to_state, start_us, end_us):
+        if end_us <= start_us or from_state not in VALID_STATES or to_state not in VALID_STATES or from_state == to_state:
+            return
+        anchor_mono, anchor_utc, zone = self._epoch_info(epoch_id)
+        start_utc = anchor_utc + (start_us - anchor_mono)
+        end_utc = anchor_utc + (end_us - anchor_mono)
+        hours, days = split_utc_by_local_buckets(start_utc, end_utc, zone)
+        for grain, buckets in (("hour", hours), ("day", days)):
+            for b_utc, dur in buckets:
+                row = self.conn.execute(
+                    "SELECT used_us FROM state_rollup WHERE zone = ? AND grain = ? AND bucket_utc_us = ? AND state = ?",
+                    (zone, grain, b_utc, from_state),
+                ).fetchone()
+                if not row:
+                    continue
+                moved = min(int(dur), int(row[0]))
+                if moved <= 0:
+                    continue
+                self.conn.execute(
+                    "UPDATE state_rollup SET used_us = MAX(0, used_us - ?) WHERE zone = ? AND grain = ? AND bucket_utc_us = ? AND state = ?",
+                    (moved, zone, grain, b_utc, from_state),
+                )
+                self.conn.execute(
+                    """
+                    INSERT INTO state_rollup(zone, grain, bucket_utc_us, state, used_us)
+                    VALUES (?, ?, ?, ?, ?)
+                    ON CONFLICT(zone, grain, bucket_utc_us, state)
+                    DO UPDATE SET used_us = used_us + excluded.used_us
+                    """,
+                    (zone, grain, b_utc, to_state, moved),
+                )
+
     def commit_batch(
         self,
         epoch_id,
@@ -540,6 +572,7 @@ class ScreenTimeStore:
         open_span,
         *,
         state_spans=None,
+        state_reclassifications=None,
         agent_spans=None,
         switches=0,
         pickups=0,
@@ -556,6 +589,8 @@ class ScreenTimeStore:
                 self._insert_segment_tx(epoch_id, app_id, seg.start_us, seg.end_us, seg.end_reason)
             for span in (state_spans or ()):
                 self._insert_state_span_tx(epoch_id, span.state, span.start_us, span.end_us)
+            for rc in (state_reclassifications or ()):
+                self._reclassify_state_span_tx(epoch_id, rc.from_state, rc.to_state, rc.start_us, rc.end_us)
             for aspan in (agent_spans or ()):
                 self._insert_agent_span_tx(epoch_id, aspan.provider, aspan.start_us, aspan.end_us)
             if switches > 0 or pickups > 0:

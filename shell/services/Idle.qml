@@ -403,6 +403,7 @@ Singleton {
         const wantIdle = stWant.idle ? 1 : 0;
         const wantLock = stLockWanted ? 1 : 0;
         const st = Paths.bin + "/kuwai-screentime";
+        const wasIdle = stIdleSent === 1;
         if (wantIdle !== stIdleSent || (wantIdle && stWant.watching !== stWatchSent)) {
             const fresh = wantIdle !== stIdleSent;
             stIdleSent = wantIdle;
@@ -418,8 +419,9 @@ Singleton {
         }
         if (wantLock !== stLockSent) {
             stLockSent = wantLock;
+            const lockBack = ST.lockBackdateSeconds(wasIdle, Date.now(), stQuietSince, stHeldUntil, stCounting);
             Quickshell.execDetached(wantLock
-                ? [st, "lock", "on", "--backdate", String(ST.backdateSeconds(Date.now(), stQuietSince, stHeldUntil, stCounting))]
+                ? [st, "lock", "on", "--backdate", String(lockBack)]
                 : [st, "lock", "off"]);
         }
     }
