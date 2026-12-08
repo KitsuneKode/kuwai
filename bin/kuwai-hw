@@ -1,0 +1,306 @@
+#!/usr/bin/env python3
+"""kuwai-hw: what this machine has, for the installer to choose drivers and settings.
+
+  kuwai-hw [summary]      a few lines for people
+  kuwai-hw --json         everything, as JSON
+  kuwai-hw gpu            each GPU vendor, one per line (nvidia, amd, intel, other)
+  kuwai-hw nvidia-gsp     yes (Turing or newer: the open kernel modules), no (older), none
+  kuwai-hw cpu            intel, amd or other
+  kuwai-hw laptop         yes or no
+  kuwai-hw vm             the hypervisor, or no
+  kuwai-hw fingerprint    yes or no
+  kuwai-hw ddc            yes when an external monitor is connected (its brightness over DDC/CI)
+  kuwai-hw wireless       yes or no
+  kuwai-hw regdom         the two-letter country of the time zone, for the Wi-Fi regulatory domain
+  kuwai-hw kernels        each installed kernel's package name
+
+The yes/no probes exit 0 for yes and 1 for no. It reads files only:
+KUWAI_HW_SYSFS (/sys), KUWAI_HW_PROC (/proc), KUWAI_HW_ETC (/etc),
+KUWAI_HW_ZONEINFO (/usr/share/zoneinfo), KUWAI_HW_MODULES (/usr/lib/modules)
+and KUWAI_HW_LSPCI_FILE (saved `lspci -nn` output, read instead of the PCI bus).
+"""
+import json
+import os
+import re
+import sys
+
+SYSFS = os.environ.get("KUWAI_HW_SYSFS") or "/sys"
+PROC = os.environ.get("KUWAI_HW_PROC") or "/proc"
+ETC = os.environ.get("KUWAI_HW_ETC") or "/etc"
+ZONEINFO = os.environ.get("KUWAI_HW_ZONEINFO") or "/usr/share/zoneinfo"
+MODULES = os.environ.get("KUWAI_HW_MODULES") or "/usr/lib/modules"
+LSPCI = os.environ.get("KUWAI_HW_LSPCI_FILE") or ""
+
+VENDORS = {"10de": "nvidia", "1002": "amd", "8086": "intel"}
+DISPLAY_CLASSES = ("0300", "0302", "0380")
+LAPTOP_CHASSIS = {"8", "9", "10", "11", "14", "30", "31", "32"}
+VM_VENDORS = (("qemu", "qemu"), ("kvm", "kvm"), ("vmware", "vmware"), ("innotek", "virtualbox"),
+              ("virtualbox", "virtualbox"), ("xen", "xen"), ("microsoft corporation", "hyperv"),
+              ("parallels", "parallels"), ("bochs", "bochs"))
+FINGERPRINT_VENDORS = {"06cb", "27c6", "138a", "10a5", "1c7a", "298d", "147e", "2808"}
+INTERNAL_CONNECTORS = ("eDP", "LVDS", "DSI")
+NVIDIA_GSP_FROM = 0x1E00
+
+
+def read(path, default=""):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return f.read().strip()
+    except OSError:
+        return default
+
+
+def listdir(path):
+    try:
+        return sorted(os.listdir(path))
+    except OSError:
+        return []
+
+
+def hexid(value):
+    return value.lower().removeprefix("0x")
+
+
+def pci_display_devices():
+    if LSPCI:
+        found = []
+        for line in read(LSPCI).splitlines():
+            m = re.search(r"\[(03[0-9a-f]{2})\]:.*\[([0-9a-f]{4}):([0-9a-f]{4})\]", line, re.I)
+            if m and m.group(1).lower() in DISPLAY_CLASSES:
+                found.append({"slot": line.split()[0], "vendor": m.group(2).lower(), "device": m.group(3).lower()})
+        return found
+    found = []
+    base = os.path.join(SYSFS, "bus/pci/devices")
+    for slot in listdir(base):
+        d = os.path.join(base, slot)
+        cls = hexid(read(os.path.join(d, "class")))[:4]
+        if cls in DISPLAY_CLASSES:
+            found.append({"slot": slot, "vendor": hexid(read(os.path.join(d, "vendor"))),
+                          "device": hexid(read(os.path.join(d, "device")))})
+    return found
+
+
+def gpus():
+    out = []
+    for dev in pci_display_devices():
+        name = VENDORS.get(dev["vendor"], "other")
+        entry = {"vendor": name, "slot": dev["slot"], "id": f"{dev['vendor']}:{dev['device']}"}
+        if name == "nvidia":
+            try:
+                entry["gsp"] = int(dev["device"], 16) >= NVIDIA_GSP_FROM
+            except ValueError:
+                entry["gsp"] = False
+        out.append(entry)
+    return out
+
+
+def gpu_vendors(found):
+    seen = []
+    for g in found:
+        if g["vendor"] not in seen:
+            seen.append(g["vendor"])
+    return seen
+
+
+def nvidia_gsp(found):
+    nv = [g for g in found if g["vendor"] == "nvidia"]
+    if not nv:
+        return "none"
+    return "yes" if all(g.get("gsp") for g in nv) else "no"
+
+
+def cpuinfo():
+    return read(os.path.join(PROC, "cpuinfo"))
+
+
+def cpu():
+    text = cpuinfo()
+    if "GenuineIntel" in text:
+        return "intel"
+    if "AuthenticAMD" in text:
+        return "amd"
+    return "other"
+
+
+def laptop():
+    base = os.path.join(SYSFS, "class/power_supply")
+    for name in listdir(base):
+        d = os.path.join(base, name)
+        if read(os.path.join(d, "type")) == "Battery" and read(os.path.join(d, "scope")) != "Device":
+            return True
+    return read(os.path.join(SYSFS, "class/dmi/id/chassis_type")) in LAPTOP_CHASSIS
+
+
+def vm():
+    dmi = " ".join(read(os.path.join(SYSFS, "class/dmi/id", f)).lower()
+                   for f in ("sys_vendor", "product_name", "board_vendor"))
+    for needle, kind in VM_VENDORS:
+        if needle in dmi and (kind != "hyperv" or "virtual" in dmi):
+            return kind
+    flags = next((l for l in cpuinfo().splitlines() if l.startswith("flags")), "")
+    return "unknown" if re.search(r"\bhypervisor\b", flags) else "no"
+
+
+def fingerprint():
+    base = os.path.join(SYSFS, "bus/usb/devices")
+    for dev in listdir(base):
+        vendor = read(os.path.join(base, dev, "idVendor")).lower()
+        product = read(os.path.join(base, dev, "idProduct")).lower()
+        if vendor in FINGERPRINT_VENDORS:
+            return True
+        if vendor == "04f3" and product.startswith("0c"):
+            return True
+    return False
+
+
+def external_displays():
+    base = os.path.join(SYSFS, "class/drm")
+    out = []
+    for name in listdir(base):
+        m = re.match(r"card\d+-(.+)$", name)
+        if not m or m.group(1).startswith(INTERNAL_CONNECTORS):
+            continue
+        if read(os.path.join(base, name, "status")) == "connected":
+            out.append(m.group(1))
+    return out
+
+
+def wireless():
+    base = os.path.join(SYSFS, "class/net")
+    return any(os.path.isdir(os.path.join(base, n, "wireless")) or os.path.exists(os.path.join(base, n, "phy80211"))
+               for n in listdir(base))
+
+
+def timezone():
+    link = os.path.join(ETC, "localtime")
+    try:
+        target = os.readlink(link)
+    except OSError:
+        return read(os.path.join(ETC, "timezone"))
+    m = re.search(r"zoneinfo/(.+)$", target)
+    return m.group(1) if m else ""
+
+
+def canonical_zone(zone):
+    for line in read(os.path.join(ZONEINFO, "tzdata.zi")).splitlines():
+        cols = line.split()
+        if len(cols) == 3 and cols[0] == "L" and cols[2] == zone:
+            return cols[1]
+    return zone
+
+
+def regdom():
+    zone = timezone()
+    if not zone:
+        return ""
+    zones = (zone, canonical_zone(zone))
+    for table in ("zone1970.tab", "zone.tab"):
+        for line in read(os.path.join(ZONEINFO, table)).splitlines():
+            if line.startswith("#"):
+                continue
+            cols = line.split("\t")
+            if len(cols) >= 3 and cols[2] in zones:
+                code = cols[0].split(",")[0].upper()
+                if re.fullmatch(r"[A-Z]{2}", code):
+                    return code
+    return ""
+
+
+def kernels():
+    out = []
+    for release in listdir(MODULES):
+        base = read(os.path.join(MODULES, release, "pkgbase"))
+        if re.fullmatch(r"[a-z0-9][a-z0-9._+-]*", base) and base not in out:
+            out.append(base)
+    return out
+
+
+def probe():
+    found = gpus()
+    return {
+        "gpus": found,
+        "gpu": gpu_vendors(found),
+        "nvidia_gsp": nvidia_gsp(found),
+        "cpu": cpu(),
+        "laptop": laptop(),
+        "vm": vm(),
+        "fingerprint": fingerprint(),
+        "ddc": bool(external_displays()),
+        "external_displays": external_displays(),
+        "wireless": wireless(),
+        "regdom": regdom(),
+        "kernels": kernels(),
+    }
+
+
+def yes_no(value):
+    print("yes" if value else "no")
+    return 0 if value else 1
+
+
+def summary(info):
+    gpu_text = ", ".join(g["vendor"] + (" (GSP)" if g.get("gsp") else "") for g in info["gpus"]) or "none found"
+    lines = [
+        f"cpu: {info['cpu']}",
+        f"gpu: {gpu_text}",
+        f"laptop: {'yes' if info['laptop'] else 'no'}",
+        f"virtual machine: {info['vm']}",
+        f"fingerprint reader: {'yes' if info['fingerprint'] else 'no'}",
+        f"external displays: {', '.join(info['external_displays']) or 'none'}",
+        f"wireless: {'yes' if info['wireless'] else 'no'}" + (f" (country {info['regdom']})" if info["regdom"] else ""),
+        f"kernels: {', '.join(info['kernels']) or 'none found'}",
+    ]
+    print("\n".join(lines))
+    return 0
+
+
+def main(argv):
+    cmd = argv[1] if len(argv) > 1 else "summary"
+    if cmd in ("-h", "--help", "help"):
+        print(__doc__.strip())
+        return 0
+    if cmd == "--json":
+        print(json.dumps(probe(), indent=2, sort_keys=True))
+        return 0
+    if cmd == "summary":
+        return summary(probe())
+    if cmd == "gpu":
+        found = gpu_vendors(gpus())
+        for v in found:
+            print(v)
+        return 0 if found else 1
+    if cmd == "nvidia-gsp":
+        state = nvidia_gsp(gpus())
+        print(state)
+        return 0 if state == "yes" else 1
+    if cmd == "cpu":
+        print(cpu())
+        return 0
+    if cmd == "laptop":
+        return yes_no(laptop())
+    if cmd == "vm":
+        kind = vm()
+        print(kind)
+        return 1 if kind == "no" else 0
+    if cmd == "fingerprint":
+        return yes_no(fingerprint())
+    if cmd == "ddc":
+        return yes_no(bool(external_displays()))
+    if cmd == "wireless":
+        return yes_no(wireless())
+    if cmd == "regdom":
+        code = regdom()
+        if code:
+            print(code)
+        return 0 if code else 1
+    if cmd == "kernels":
+        found = kernels()
+        for k in found:
+            print(k)
+        return 0 if found else 1
+    print(f"kuwai-hw: no probe called {cmd} (kuwai-hw --help)", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

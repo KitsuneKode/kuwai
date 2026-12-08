@@ -1,0 +1,30 @@
+{
+  "luciole": {
+    "name": "Luciole",
+    "what": "a native Wayland file manager",
+    "package": "luciole",
+    "upstream": "https://github.com/noctalia-dev/luciole",
+    "bin": "luciole"
+  },
+  "voxtype": {
+    "name": "voxtype",
+    "what": "push-to-talk dictation, its recording HUD drawn by the island",
+    "package": "voxtype",
+    "upstream": "https://github.com/peteonrails/voxtype",
+    "bin": "voxtype"
+  },
+  "reaper": {
+    "name": "Reaper Studio",
+    "what": "screen recording and screenshot editing",
+    "package": "reaper-studio",
+    "upstream": "https://github.com/KitsuneKode/reaper",
+    "bin": "reaper-studio"
+  },
+  "shiori": {
+    "name": "Shiori",
+    "what": "the index behind the island's Files panel",
+    "package": "shiori",
+    "upstream": "https://github.com/KitsuneKode/shiori",
+    "bin": "kura"
+  }
+}

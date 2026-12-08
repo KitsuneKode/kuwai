@@ -1,0 +1,6 @@
+@desktop
+luciole
+power-profiles-daemon
+upower
+iio-sensor-proxy
+acpi

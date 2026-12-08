@@ -1,0 +1,13 @@
+networkmanager
+bluez
+bluez-utils
+pipewire
+wireplumber
+pipewire-pulse
+polkit
+xdg-desktop-portal-hyprland
+xdg-desktop-portal-gtk
+qt6-wayland
+noto-fonts
+noto-fonts-emoji
+sof-firmware

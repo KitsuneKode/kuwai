@@ -25,7 +25,7 @@ import sys
 ROOT = os.environ.get("KUWAI_RATCHET_ROOT") or os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 BASE = os.path.join(ROOT, "docs", "design", "omarchy-baseline.json")
 
-SCAN_DIRS = ("shell", "hypr", "bin", "lib", "greeter", "systemd", "system", "packaging")
+SCAN_DIRS = ("shell", "hypr", "bin", "lib", "greeter", "systemd", "system", "packaging", "install")
 SCAN_FILES = ("install.sh",)
 SKIP_FILES = {"bin/kuwai-omarchy-ratchet"}
 ADAPTER_FILES = {

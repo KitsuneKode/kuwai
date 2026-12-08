@@ -1,0 +1,175 @@
+"""install/apply-system.sh: root's pass. Its provenance (from_release), and a --root install and --undo in a staged tree."""
+import os
+import shutil
+
+import pytest
+
+from installer_kit import INSTALL, ROOT, base_env, fakes, machine, run, write  # noqa: F401
+
+APPLY = INSTALL / "apply-system.sh"
+
+
+@pytest.fixture
+def sysroot(machine, fakes):
+    machine.cpu("GenuineIntel").gpu("0000:01:00.0", "10de", "2860").battery().wifi().display("DP-1")
+    machine.timezone("Europe/Berlin", "DE").kernel("6.12.1-arch1-1", "linux")
+    write(machine.etc / "modules-load.d/kuwai-i2c-dev.conf", "mine\n")
+    (machine.base / "var/lib/pacman/local").mkdir(parents=True)
+    fakes.installed("linux", "tlp")
+    return machine.base
+
+
+def apply(fakes, tmp_path, *args, script=APPLY):
+    home = tmp_path / "home"
+    home.mkdir(exist_ok=True)
+    return run([script, *args], base_env(fakes, home), timeout=180)
+
+
+def receipt(root):
+    p = root / "var/lib/kuwai/installer/original/receipt"
+    return [l.split("\t") for l in p.read_text().splitlines()] if p.exists() else None
+
+
+def test_root_never_runs_from_a_clone_it_was_not_told_to_trust(sysroot, fakes, tmp_path):
+    r = apply(fakes, tmp_path, "--root", sysroot, "--yes")
+    assert r.returncode == 1
+    assert "one your account can change" in r.stderr
+    assert not (sysroot / "var/lib/kuwai").exists()
+    assert (sysroot / "etc/modules-load.d/kuwai-i2c-dev.conf").read_text() == "mine\n"
+    assert fakes.calls("pacman") == []
+
+
+def test_a_release_folder_that_fails_its_check_is_refused(sysroot, fakes, tmp_path):
+    rel = sysroot / "usr/local/lib/kuwai/releases/v9.9.9"
+    for part in ("install", "packages", "system"):
+        shutil.copytree(ROOT / part, rel / part, symlinks=True)
+    (rel / "bin").mkdir()
+    for f in ("kuwai-verify", "kuwai-hw", "kuwai-done"):
+        shutil.copy2(ROOT / "bin" / f, rel / "bin" / f)
+    os.symlink("releases/v9.9.9", sysroot / "usr/local/lib/kuwai/current")
+    r = apply(fakes, tmp_path, "--root", sysroot, "--yes", script=rel / "install/apply-system.sh")
+    assert r.returncode == 1
+    assert "isn't the signed release" in r.stderr
+    assert not (sysroot / "var/lib/kuwai").exists()
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="as root this would be a real install")
+def test_without_root_or_a_target_it_asks_for_sudo(fakes, tmp_path):
+    r = apply(fakes, tmp_path, "--yes", "--trust-clone")
+    assert r.returncode == 1 and "run with sudo" in r.stderr
+    assert fakes.calls("sudo") == []
+
+
+@pytest.mark.parametrize("args", [["--profile", "../etc"], ["--profile", "gaming"], ["--suite", "../evil"],
+                                  ["--suite", "luciole,nope"], ["--frobnicate"]])
+def test_arguments_are_checked_before_anything_runs(sysroot, fakes, tmp_path, args):
+    r = apply(fakes, tmp_path, "--root", sysroot, "--trust-clone", *args)
+    assert r.returncode == 2
+    assert not (sysroot / "var/lib/kuwai").exists()
+
+
+def test_a_dry_run_from_the_clone_changes_nothing(sysroot, fakes, tmp_path):
+    r = apply(fakes, tmp_path, "--root", sysroot, "--dry-run", "--yes")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "would: write /etc/modprobe.d/kuwai-regdom.conf" in r.stdout
+    assert not (sysroot / "var/lib/kuwai").exists()
+    assert not (sysroot / "etc/modprobe.d").exists()
+    assert (sysroot / "etc/modules-load.d/kuwai-i2c-dev.conf").read_text() == "mine\n"
+
+
+def test_install_inside_a_root_and_undo_it(sysroot, fakes, tmp_path):
+    r = apply(fakes, tmp_path, "--root", sysroot, "--trust-clone", "--yes", "--profile", "laptop", "--suite", "luciole")
+    out = r.stdout + r.stderr
+    assert r.returncode == 0, out
+    assert (sysroot / "etc/modprobe.d/kuwai-regdom.conf").read_text() == "options cfg80211 ieee80211_regdom=DE\n"
+    assert (sysroot / "etc/modules-load.d/kuwai-i2c-dev.conf").read_text() == "i2c-dev\n"
+    transaction = next(l for l in out.splitlines() if "not run under --root: pacman -Syu --needed --noconfirm" in l).split()
+    for pkg in ("intel-ucode", "nvidia-open-dkms", "linux-headers", "ddcutil", "wireless-regdb", "hyprland", "luciole", "greetd", "plymouth"):
+        assert pkg in transaction, pkg
+    assert "power-profiles-daemon" not in transaction
+    assert "dropped power-profiles-daemon: it conflicts with tlp" in out
+    assert transaction.count("mesa") <= 1
+    assert not any("-Syu" in c or c.startswith("-S ") for c in fakes.calls("pacman"))
+    assert fakes.calls("sudo") == [] and fakes.calls("systemctl") == [] and fakes.calls("mkinitcpio") == []
+    assert "not run under --root: systemctl enable nvidia-suspend.service" in out
+    assert (sysroot / "usr/local/bin/kuwai-session").is_file()
+    assert (sysroot / "usr/share/plymouth/themes/kuwai/kuwai.plymouth").is_file()
+    rows = receipt(sysroot)
+    kinds = {(r[0], r[1]) for r in rows}
+    assert ("orig", "/etc/modprobe.d/kuwai-regdom.conf") in kinds and ("ran", "tune") in kinds
+    assert ("ran", "plymouth") in kinds and ("ran", "session") in kinds
+    assert next(r for r in rows if r[:2] == ["orig", "/etc/modprobe.d/kuwai-regdom.conf"])[2] == "absent"
+    assert "[hardware] run" in (sysroot / "var/log/kuwai-installer.log").read_text()
+
+    u = apply(fakes, tmp_path, "--root", sysroot, "--trust-clone", "--undo")
+    assert u.returncode == 0, u.stdout + u.stderr
+    assert (sysroot / "etc/modules-load.d/kuwai-i2c-dev.conf").read_text() == "mine\n"
+    assert not (sysroot / "etc/modprobe.d/kuwai-regdom.conf").exists()
+    assert not (sysroot / "usr/local/bin/kuwai-session").exists()
+    assert not (sysroot / "usr/share/plymouth/themes/kuwai").exists()
+    assert receipt(sysroot) is None
+    assert not any(p.name.startswith("90-kuwai") for p in (sysroot / "etc").rglob("*"))
+
+
+def test_undo_leaves_a_file_changed_since_and_keeps_the_receipt(sysroot, fakes, tmp_path):
+    assert apply(fakes, tmp_path, "--root", sysroot, "--trust-clone", "--yes", "--no-tune", "--no-plymouth").returncode == 0
+    (sysroot / "etc/modprobe.d/kuwai-regdom.conf").write_text("options cfg80211 ieee80211_regdom=FR\n")
+    u = apply(fakes, tmp_path, "--root", sysroot, "--trust-clone", "--undo")
+    assert u.returncode == 1
+    assert "left /etc/modprobe.d/kuwai-regdom.conf" in u.stdout
+    assert (sysroot / "etc/modprobe.d/kuwai-regdom.conf").read_text().endswith("FR\n")
+    assert (sysroot / "etc/modules-load.d/kuwai-i2c-dev.conf").read_text() == "mine\n"
+    assert receipt(sysroot) is not None
+
+
+def test_resume_skips_what_an_earlier_pass_finished(sysroot, fakes, tmp_path):
+    assert apply(fakes, tmp_path, "--root", sysroot, "--trust-clone", "--yes", "--no-plymouth").returncode == 0
+    r = apply(fakes, tmp_path, "--root", sysroot, "--trust-clone", "--yes", "--no-plymouth", "--resume")
+    assert r.returncode == 0, r.stdout + r.stderr
+    for step in ("hardware", "packages", "tune", "boot-login"):
+        assert f"{step}: done in an earlier pass" in r.stdout
+    assert "Hardware" not in r.stdout
+
+
+def test_a_linked_receipt_is_refused(sysroot, fakes, tmp_path):
+    keep = sysroot / "var/lib/kuwai/installer"
+    keep.mkdir(parents=True)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    os.symlink(elsewhere, keep / "original")
+    r = apply(fakes, tmp_path, "--root", sysroot, "--trust-clone", "--yes")
+    assert r.returncode == 1 and "is a link" in r.stderr
+    assert list(elsewhere.iterdir()) == []
+
+
+def test_a_virtual_machine_gets_no_microcode_and_no_power_daemon(machine, fakes, tmp_path):
+    machine.dmi("QEMU", "Standard PC").gpu("0000:00:01.0", "1234", "1111")
+    r = apply(fakes, tmp_path, "--root", machine.base, "--trust-clone", "--yes", "--profile", "minimal", "--suite", "none",
+              "--no-greeter", "--no-plymouth")
+    out = r.stdout + r.stderr
+    assert r.returncode == 0, out
+    assert "microcode: a virtual machine gets it from its host" in out
+    transaction = next(l for l in out.splitlines() if "pacman -Syu" in l).split()
+    assert "mesa" in transaction and "intel-ucode" not in transaction and "greetd" not in transaction
+    assert "left out on this machine: power,thermald,sleep-stats,nvidia-rtd3" in out
+    assert "skipped (--no-greeter)" in out
+
+
+def test_an_nvidia_gpu_older_than_turing_is_left_to_nouveau(machine, fakes, tmp_path):
+    machine.gpu("0000:01:00.0", "10de", "1c8d").kernel("6.12", "linux")
+    r = apply(fakes, tmp_path, "--root", machine.base, "--trust-clone", "--yes", "--no-tune", "--no-plymouth", "--no-greeter")
+    out = r.stdout + r.stderr
+    assert r.returncode == 0, out
+    assert "older than Turing" in out
+    transaction = next(l for l in out.splitlines() if "pacman -Syu" in l).split()
+    assert "nvidia-open-dkms" not in transaction and "linux-headers" not in transaction
+
+
+def test_as_root_no_override_from_the_callers_environment_survives():
+    text = APPLY.read_text()
+    block = text[text.index('if [ "$(id -u)" = 0 ]; then\n    unset'):]
+    block = block[:block.index("\nfi\n")]
+    for name in ("KUWAI_PACMAN", "KUWAI_HW", "KUWAI_HW_SYSFS", "KUWAI_HW_PROC", "KUWAI_HW_LSPCI_FILE",
+                 "KUWAI_INSTALL_LOG", "KUWAI_SUMMARY_FILE", "KUWAI_SYSROOT"):
+        assert f" {name} " in block.replace("\\\n", " ") + " ", name
+    assert text.index("unset KUWAI_PACMAN") < text.index("from_release \"$REPO\"")

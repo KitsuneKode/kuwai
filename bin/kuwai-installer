@@ -1,0 +1,167 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+    cat <<'KUWAI_USAGE'
+kuwai-installer: the whole kuwai desktop on Arch, in phases you can stop and resume.
+
+  kuwai-installer [options]
+
+  0  checks this machine, asks what you want, fetches and checks a signed release for root
+  1  hardware: microcode, GPU drivers, power, external monitor brightness, Wi-Fi country
+  2  one package transaction: kuwai's packages, fonts, your profile, the hardware's
+  3  kuwai for you (install.sh) and the companion apps you chose
+  4  boot and login: services, boot splash, login screen, wake alarms, session, one boot image
+  5  your choices, the login screen's copy of your name and picture, the first-login setup
+  6  checks and a summary of what was installed, what was left out, and how to undo it
+  7  done; offers a reboot (no, without a terminal)
+  Phases 1, 2 and 4 run as root in one pass (sudo, once), from root's checked copy.
+
+  --profile minimal|desktop|laptop   packages beyond kuwai's own (asked; laptop on a laptop)
+  --suite a,b|none    companion apps: luciole, voxtype, reaper, shiori (asked; luciole)
+  --no-greeter --no-plymouth --no-tune   leave out the login screen, boot splash or system settings
+  --clipboard/--no-clipboard  --feeds/--no-feeds   what kuwai collects (asked; off)
+  --yes          no questions: the defaults and these flags; pacman --noconfirm
+  --resume       continue where a stopped run stopped, with the same choices
+  --undo         put back what the installer changed (root's part, then yours)
+  --dry-run      say what each phase would do; change nothing
+  --trust-clone  root runs this clone as it is instead of a signed release (developing kuwai)
+  --root DIR     install root's part inside DIR (for trying it out; no pacman or systemctl there)
+
+The log is ~/.local/state/kuwai/install.log.
+KUWAI_USAGE
+}
+
+REPO="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+INSTALL=$REPO/install
+STATE=${XDG_STATE_HOME:-$HOME/.local/state}/kuwai
+DONE=$REPO/bin/kuwai-done
+
+DRY=0; YES=0; RESUME=0; UNDO=0; TRUST=0; TARGET=""; GIVEN=""
+PROFILE=""; SUITE=""; NO_GREETER=0; NO_PLYMOUTH=0; NO_TUNE=0; CLIPBOARD=""; FEEDS=""
+give() { GIVEN="$GIVEN $1"; }
+while [ $# -gt 0 ]; do
+    case $1 in
+        --profile) shift; [ $# -gt 0 ] || { usage >&2; exit 2; }; PROFILE=$1; give profile ;;
+        --suite) shift; [ $# -gt 0 ] || { usage >&2; exit 2; }; SUITE=$1; give suite ;;
+        --no-greeter) NO_GREETER=1; give greeter ;;
+        --no-plymouth) NO_PLYMOUTH=1; give plymouth ;;
+        --no-tune) NO_TUNE=1; give tune ;;
+        --clipboard) CLIPBOARD=on; give clipboard ;;
+        --no-clipboard) CLIPBOARD=off; give clipboard ;;
+        --feeds) FEEDS=on; give feeds ;;
+        --no-feeds) FEEDS=off; give feeds ;;
+        --yes|-y) YES=1 ;;
+        --resume) RESUME=1 ;;
+        --undo) UNDO=1 ;;
+        --dry-run) DRY=1 ;;
+        --trust-clone) TRUST=1 ;;
+        --root) shift; [ $# -gt 0 ] || { usage >&2; exit 2; }; TARGET=${1%/} ;;
+        -h|--help) usage; exit 0 ;;
+        *) echo "unknown option: $1 (kuwai-installer --help)" >&2; exit 2 ;;
+    esac
+    shift
+done
+
+[ "$(id -u)" != 0 ] || { echo "kuwai-installer: run it as yourself; it asks for sudo once, for root's part" >&2; exit 1; }
+[ "$SUITE" != none ] || SUITE=""
+[ -z "$PROFILE" ] || [[ $PROFILE =~ ^(minimal|desktop|laptop)$ ]] || { echo "no profile called $PROFILE (minimal, desktop, laptop)" >&2; exit 2; }
+[[ $SUITE =~ ^[a-z,-]*$ ]] || { echo "not a list of companion apps: $SUITE" >&2; exit 2; }
+for s in ${SUITE//,/ }; do [ -x "$INSTALL/suite/$s.sh" ] || { echo "no companion app called $s (luciole, voxtype, reaper, shiori)" >&2; exit 2; }; done
+if [ -n "$TARGET" ]; then
+    [ -d "$TARGET" ] || { echo "--root $TARGET isn't a folder" >&2; exit 2; }
+    TARGET=$(cd "$TARGET" && pwd)
+fi
+
+SCRATCH=""
+cleanup() { [ -z "$SCRATCH" ] || rm -rf -- "$SCRATCH"; }
+trap cleanup EXIT
+if [ $DRY = 1 ]; then
+    SCRATCH=$(mktemp -d)
+    WORK=$SCRATCH
+else
+    WORK=$STATE/installer
+    mkdir -p -- "$WORK"
+    chmod 700 -- "$WORK"
+fi
+
+# shellcheck source=install/helpers/logging.sh
+. "$INSTALL/helpers/logging.sh"
+if [ $DRY = 1 ]; then log_init "$WORK/install.log"; else log_init "$STATE/install.log"; fi
+export KUWAI_SUMMARY_FILE=$WORK/summary KUWAI_SELECTION=$WORK/selection
+[ $RESUME = 1 ] || rm -f -- "$KUWAI_SUMMARY_FILE"
+
+ROOT_TREE=$REPO
+[ $TRUST = 1 ] || [ $DRY = 1 ] || [ -n "$TARGET" ] || ROOT_TREE=${KUWAI_SYSROOT:-}/usr/local/lib/kuwai/current
+root_pass() {
+    local cmd=("$ROOT_TREE/install/apply-system.sh" "$@")
+    [ $TRUST = 0 ] || cmd+=(--trust-clone)
+    [ $DRY = 0 ] || cmd+=(--dry-run)
+    [ -z "$TARGET" ] || cmd+=(--root "$TARGET")
+    if [ $DRY = 0 ] && [ -z "$TARGET" ]; then cmd=(sudo "${cmd[@]}"); fi
+    "${cmd[@]}"
+}
+
+if [ $UNDO = 1 ]; then
+    step "Undo: root's part"
+    KUWAI_LOG_PHASE=undo run_logged undo-system root_pass --undo || warn "root's part was left partly (above)"
+    step "Undo: yours"
+    if [ $DRY = 1 ]; then run_logged undo-user "$REPO/install.sh" --uninstall --dry-run || true
+    else run_logged undo-user "$REPO/install.sh" --uninstall || warn "some of your files were left (above)"; fi
+    [ $DRY = 1 ] || { "$DONE" clear --prefix installer-; "$DONE" clear full-install; }
+    ok "undone; the log stays in $STATE/install.log"
+    exit 0
+fi
+
+if [ $RESUME = 0 ] && [ $DRY = 0 ]; then "$DONE" clear --prefix installer-; fi
+
+phase() {
+    local name=$1 marker="installer-$1"
+    shift
+    if [ $RESUME = 1 ] && [ $DRY = 0 ] && "$DONE" check "$marker"; then ok "$name: done in an earlier run"; return 0; fi
+    KUWAI_LOG_PHASE=$name run_logged "$name" "$@" || { fail "stopped in $name (above). Fix it, then: kuwai-installer --resume"; exit 1; }
+    [ $DRY = 1 ] || "$DONE" mark "$marker"
+}
+
+export KUWAI_DRY=$DRY KUWAI_YES=$YES KUWAI_TRUST=$TRUST KUWAI_TARGET=$TARGET KUWAI_GIVEN=$GIVEN KUWAI_TUI_YES=$YES
+export KUWAI_PROFILE=$PROFILE KUWAI_SUITE=$SUITE KUWAI_NO_GREETER=$NO_GREETER KUWAI_NO_PLYMOUTH=$NO_PLYMOUTH KUWAI_NO_TUNE=$NO_TUNE
+export KUWAI_CLIPBOARD=$CLIPBOARD KUWAI_FEEDS=$FEEDS
+
+say "kuwai installer$([ $DRY = 1 ] && echo ', dry run: nothing changes')"
+if [ $RESUME = 1 ] && [ $DRY = 0 ] && "$DONE" check installer-00-preflight && [ -f "$KUWAI_SELECTION" ]; then
+    ok "preflight: done in an earlier run; its choices are kept"
+else
+    KUWAI_LOG_PHASE=preflight run_logged preflight "$INSTALL/phases/00-preflight.sh" check || { fail "stopped before anything changed (above)"; exit 1; }
+    KUWAI_LOG_PHASE=preflight "$INSTALL/phases/00-preflight.sh" select
+    KUWAI_LOG_PHASE=preflight run_logged preflight "$INSTALL/phases/00-preflight.sh" stage || { fail "stopped before root changed anything (above)"; exit 1; }
+    [ $DRY = 1 ] || "$DONE" mark installer-00-preflight
+fi
+
+pick() {
+    local key=$1 pattern=$2 value
+    value=$(sed -n "s/^$key=//p" "$KUWAI_SELECTION" 2>/dev/null | tail -1)
+    [[ $value =~ $pattern ]] && printf '%s\n' "$value"
+}
+case " $GIVEN " in *" profile "*) ;; *) PROFILE=$(pick profile '^(minimal|desktop|laptop)$' || echo desktop) ;; esac
+case " $GIVEN " in *" suite "*) ;; *) SUITE=$(pick suite '^[a-z,-]*$' || true) ;; esac
+[ "$(pick greeter '^(on|off)$' || echo on)" = on ] || NO_GREETER=1
+[ "$(pick plymouth '^(on|off)$' || echo on)" = on ] || NO_PLYMOUTH=1
+[ "$(pick tune '^(on|off)$' || echo on)" = on ] || NO_TUNE=1
+CLIPBOARD=${CLIPBOARD:-$(pick clipboard '^(on|off)$' || echo off)}
+FEEDS=${FEEDS:-$(pick feeds '^(on|off)$' || echo off)}
+export KUWAI_PROFILE=$PROFILE KUWAI_SUITE=$SUITE KUWAI_NO_GREETER=$NO_GREETER KUWAI_NO_PLYMOUTH=$NO_PLYMOUTH KUWAI_NO_TUNE=$NO_TUNE
+export KUWAI_CLIPBOARD=$CLIPBOARD KUWAI_FEEDS=$FEEDS
+
+sys_args=(--profile "$PROFILE" --suite "${SUITE:-none}")
+[ $NO_GREETER = 0 ] || sys_args+=(--no-greeter)
+[ $NO_PLYMOUTH = 0 ] || sys_args+=(--no-plymouth)
+[ $NO_TUNE = 0 ] || sys_args+=(--no-tune)
+[ $YES = 0 ] || sys_args+=(--yes)
+[ $RESUME = 0 ] || sys_args+=(--resume)
+[ $DRY = 1 ] || [ -n "$TARGET" ] || [ -x "$ROOT_TREE/install/apply-system.sh" ] \
+    || { fail "root's checked copy has no installer ($ROOT_TREE); run without --resume to fetch a release"; exit 1; }
+phase system root_pass "${sys_args[@]}"
+phase 30-suite "$INSTALL/phases/30-suite.sh"
+phase 50-config "$INSTALL/phases/50-config.sh"
+KUWAI_LOG_PHASE=verify run_logged verify "$INSTALL/phases/60-verify.sh" || warn "the checks didn't finish (above)"
+KUWAI_LOG_PHASE=finish "$INSTALL/phases/70-finish.sh"

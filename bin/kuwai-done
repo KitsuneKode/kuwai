@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+    cat <<'KUWAI_USAGE'
+kuwai-done: markers for steps that run once (installer phases, first login).
+
+  kuwai-done check NAME          exit 0 when NAME is marked done
+  kuwai-done mark NAME           mark NAME done
+  kuwai-done clear NAME          forget NAME
+  kuwai-done clear --prefix P    forget every marker starting with P
+  kuwai-done list                every marker, with when it was marked
+  kuwai-done ensure NAME -- CMD  run CMD unless NAME is done; mark it when CMD succeeds
+
+Markers live in ${XDG_STATE_HOME:-~/.local/state}/kuwai/done/. A name is
+lowercase letters, digits, dot, dash and underscore, at most 64 long.
+KUWAI_USAGE
+}
+
+DIR=${XDG_STATE_HOME:-$HOME/.local/state}/kuwai/done
+
+valid() { [[ $1 =~ ^[a-z0-9][a-z0-9._-]{0,63}$ ]]; }
+need_name() {
+    [ $# -ge 1 ] && [ -n "$1" ] || { echo "kuwai-done: a marker name is needed" >&2; exit 2; }
+    valid "$1" || { echo "kuwai-done: not a marker name: $1" >&2; exit 2; }
+}
+
+ready_dir() {
+    mkdir -p -- "$DIR"
+    [ ! -L "$DIR" ] && [ -O "$DIR" ] || { echo "kuwai-done: $DIR isn't a folder of yours" >&2; exit 1; }
+    chmod 700 -- "$DIR"
+}
+
+mark() {
+    local tmp
+    ready_dir
+    tmp=$(mktemp "$DIR/.$1.XXXXXX")
+    date -Is >"$tmp"
+    mv -fT -- "$tmp" "$DIR/$1"
+}
+
+cmd=${1:-}
+[ $# -gt 0 ] && shift
+case $cmd in
+    check)
+        need_name "$@"
+        [ -f "$DIR/$1" ] && [ ! -L "$DIR/$1" ] ;;
+    mark)
+        need_name "$@"
+        mark "$1" ;;
+    clear)
+        if [ "${1:-}" = --prefix ]; then
+            [ -n "${2:-}" ] && [[ $2 =~ ^[a-z0-9][a-z0-9._-]{0,63}$ ]] || { echo "kuwai-done: not a marker prefix: ${2:-}" >&2; exit 2; }
+            [ -d "$DIR" ] || exit 0
+            find "$DIR" -mindepth 1 -maxdepth 1 -type f -name "$2*" -delete
+        else
+            need_name "$@"
+            rm -f -- "$DIR/$1"
+        fi ;;
+    list)
+        [ -d "$DIR" ] || exit 0
+        find "$DIR" -mindepth 1 -maxdepth 1 -type f ! -name '.*' -printf '%f\n' | sort | while IFS= read -r m; do
+            valid "$m" || continue
+            printf '%s\t%s\n' "$m" "$(head -1 -- "$DIR/$m" 2>/dev/null)"
+        done ;;
+    ensure)
+        need_name "$@"
+        name=$1; shift
+        [ "${1:-}" = -- ] && shift
+        [ $# -gt 0 ] || { echo "kuwai-done: ensure needs a command after --" >&2; exit 2; }
+        [ -f "$DIR/$name" ] && [ ! -L "$DIR/$name" ] && exit 0
+        "$@"
+        mark "$name" ;;
+    -h|--help|help) usage ;;
+    *) usage >&2; exit 2 ;;
+esac

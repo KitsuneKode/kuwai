@@ -1,0 +1,13 @@
+[Unit]
+Description=kuwai's first login: user services, GTK colours, a welcome
+ConditionPathExists=!%S/kuwai/done/first-run-user
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/share/kuwai/install/user/first-run/all.sh
+Slice=session.slice
+
+[Install]
+WantedBy=graphical-session.target
