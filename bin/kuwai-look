@@ -442,9 +442,31 @@ def reload_consumers(image=None, mode="dark", state=None, output=None):
         )
     if shutil.which("pkill"):
         subprocess.run(["pkill", "-USR1", "-x", "kitty"], stdin=subprocess.DEVNULL, capture_output=True)
+    sync_luciole_palette()
     sync_greeter()
     errors.extend(run_user_hooks(state))
     return errors
+
+
+def sync_luciole_palette():
+    src = os.path.join(LOOK_DIR, "current", "luciole.toml")
+    if not os.path.isfile(src):
+        return False
+    cfg_dir = os.path.join(CONFIG_HOME, "luciole")
+    if not os.path.isdir(cfg_dir) and not shutil.which("luciole"):
+        return False
+    dst = os.path.join(cfg_dir, "colors.toml")
+    if os.path.islink(dst):
+        return False
+    try:
+        os.makedirs(cfg_dir, exist_ok=True)
+        tmp = os.path.join(cfg_dir, f".colors.toml.{os.getpid()}.tmp")
+        with open(src, "r", encoding="utf-8") as rf, open(tmp, "w", encoding="utf-8") as wf:
+            wf.write(rf.read())
+        os.replace(tmp, dst)
+        return True
+    except OSError:
+        return False
 
 
 def sync_greeter():

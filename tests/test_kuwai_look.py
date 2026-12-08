@@ -229,3 +229,34 @@ def test_lock_falls_back_to_user_state_when_runtime_dir_unset(tmp_path):
     r = run_look(env, "init", "--no-apply")
     assert r.returncode == 0, r.stderr
     assert (tmp_path / "state/kuwai/look.lock").is_file()
+
+
+def test_luciole_palette_rendered_and_synced(tmp_path):
+    import tomllib
+
+    wall = tmp_path / "wall.ppm"
+    wall.write_bytes(b"P6\n2 2\n255\n" + bytes([20, 30, 50, 40, 120, 220, 25, 35, 55, 50, 140, 240]))
+    env = {
+        "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+        "HOME": str(tmp_path),
+        "XDG_CONFIG_HOME": str(tmp_path / "cfg"),
+        "XDG_STATE_HOME": str(tmp_path / "state"),
+        "XDG_CACHE_HOME": str(tmp_path / "cache"),
+        "XDG_DATA_HOME": str(tmp_path / "data"),
+        "XDG_RUNTIME_DIR": str(tmp_path / "run"),
+    }
+    (tmp_path / "run").mkdir(parents=True, exist_ok=True)
+    luciole_dir = tmp_path / "cfg" / "luciole"
+    luciole_dir.mkdir(parents=True, exist_ok=True)
+    r = subprocess.run([sys.executable, str(ROOT / "bin" / "kuwai-look"), "set-wallpaper", str(wall)], env=env, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    gen_toml = tmp_path / "state/kuwai/look/current/luciole.toml"
+    assert gen_toml.is_file()
+    parsed = tomllib.loads(gen_toml.read_text(encoding="utf-8"))
+    for section in ("colors", "dark", "light"):
+        assert section in parsed
+        for key in ("primary", "on_primary", "surface", "surface_container", "on_surface", "outline_variant", "hover", "error"):
+            assert parsed[section][key].startswith("#")
+    synced = luciole_dir / "colors.toml"
+    assert synced.is_file()
+    assert synced.read_text(encoding="utf-8") == gen_toml.read_text(encoding="utf-8")

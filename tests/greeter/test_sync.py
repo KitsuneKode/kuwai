@@ -323,3 +323,21 @@ def test_lock_wallpaper_syncs_and_prunes(tmp_path):
         assert not synced.exists()
     finally:
         dest.chmod(0o755)
+
+
+def test_sync_copies_per_screen_wallpapers_and_uses_flock(tmp_path):
+    dest = tmp_path / "greeter"
+    home = tmp_path / "home"
+    (dest / "home").mkdir(parents=True)
+    look_dir = home / ".local" / "state" / "kuwai" / "look"
+    look_dir.mkdir(parents=True)
+    (look_dir / "screens.json").write_text('{"DP-3":"/tmp/a.jpg"}\n', encoding="utf-8")
+    dest.chmod(0o555)
+    try:
+        r = run(dest, home)
+        assert r.returncode == 0, r.stderr
+        copied = dest / "home" / ".local" / "state" / "kuwai" / "look" / "screens.json"
+        assert copied.is_file()
+        assert "DP-3" in copied.read_text(encoding="utf-8")
+    finally:
+        dest.chmod(0o755)

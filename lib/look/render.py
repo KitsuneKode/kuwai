@@ -119,6 +119,84 @@ def render_qtct(palette):
     return f"[ColorScheme]\nactive_colors={active}\ndisabled_colors={disabled}\ninactive_colors={active}\n"
 
 
+from look.roles import best_ink, ensure_contrast, mix
+
+
+def render_luciole(palette):
+    r = palette["role"]
+    ansi = palette.get("ansi") or []
+    dark = palette.get("mode") != "light"
+
+    def table(is_dark):
+        if is_dark == dark:
+            bg, surf, fg, fg_dim, acc, acc_soft, on_acc, bord = (
+                r["bg"], r["surface"], r["fg"], r["fgDim"],
+                r["accent"], r["accentSoft"], r["onAccent"], r["border"],
+            )
+        elif is_dark:
+            bg = "#131319"
+            surf = "#1f1f25"
+            fg = "#e4e1e9"
+            fg_dim = "#a1a1aa"
+            acc = ensure_contrast(r["accent"], bg, 4.5, dark=True)
+            acc_soft = mix(bg, acc, 0.55)
+            on_acc = best_ink(acc)
+            bord = mix(bg, fg, 0.22)
+        else:
+            bg = "#f6f5f9"
+            surf = "#eceaf2"
+            fg = "#1b1b21"
+            fg_dim = "#52525b"
+            acc = ensure_contrast(r["accent"], bg, 4.5, dark=False)
+            acc_soft = mix(bg, acc, 0.35)
+            on_acc = best_ink(acc)
+            bord = mix(bg, fg, 0.20)
+        lift = "#ffffff" if is_dark else "#000000"
+        sec = ensure_contrast(ansi[2] if len(ansi) > 2 else acc_soft, bg, 4.5, dark=is_dark)
+        ter = ensure_contrast(ansi[5] if len(ansi) > 5 else acc, bg, 4.5, dark=is_dark)
+        err = ensure_contrast(ansi[1] if len(ansi) > 1 else ("#f38ba8" if is_dark else "#ba1a1a"), bg, 4.5, dark=is_dark)
+        pri_c = mix(bg, acc, 0.28)
+        sec_c = mix(bg, sec, 0.24)
+        ter_c = mix(bg, ter, 0.24)
+        err_c = mix(bg, err, 0.26)
+        return {
+            "primary": acc,
+            "on_primary": on_acc,
+            "primary_container": pri_c,
+            "on_primary_container": ensure_contrast(fg, pri_c, 4.5, dark=is_dark),
+            "secondary": sec,
+            "on_secondary": best_ink(sec),
+            "secondary_container": sec_c,
+            "on_secondary_container": ensure_contrast(fg, sec_c, 4.5, dark=is_dark),
+            "tertiary": ter,
+            "on_tertiary": best_ink(ter),
+            "tertiary_container": ter_c,
+            "on_tertiary_container": ensure_contrast(fg, ter_c, 4.5, dark=is_dark),
+            "error": err,
+            "on_error": best_ink(err),
+            "error_container": err_c,
+            "on_error_container": ensure_contrast(fg, err_c, 4.5, dark=is_dark),
+            "surface": bg,
+            "surface_container_low": mix(bg, surf, 0.5),
+            "surface_container": surf,
+            "surface_container_high": mix(surf, lift, 0.05),
+            "surface_container_highest": mix(surf, lift, 0.10),
+            "on_surface": fg,
+            "on_surface_variant": fg_dim,
+            "outline_variant": bord,
+            "hover": mix(surf, acc, 0.22),
+            "on_hover": fg,
+            "shadow": "#000000",
+            "scrim": "#000000",
+        }
+
+    def fmt(header, values):
+        return "\n".join([f"[{header}]"] + [f'{k} = "{v}"' for k, v in values.items()])
+
+    active = table(dark)
+    return "\n\n".join([fmt("colors", active), fmt("dark", table(True)), fmt("light", table(False))]) + "\n"
+
+
 def write_generation(look_dir, palette, custom_templates_dir=None, keep=3):
     """Write a complete generation directory, swap look/current atomically, and prune old generations."""
     os.makedirs(look_dir, exist_ok=True)
@@ -132,6 +210,7 @@ def write_generation(look_dir, palette, custom_templates_dir=None, keep=3):
         "kitty.conf": render_kitty(palette),
         "gtk.css": render_gtk_css(palette),
         "qtct.conf": render_qtct(palette),
+        "luciole.toml": render_luciole(palette),
     }
 
     if custom_templates_dir and os.path.isdir(custom_templates_dir):
