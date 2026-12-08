@@ -103,6 +103,8 @@ Singleton {
     readonly property string caffeineFor: value("caffeineFor")
     readonly property bool caffeinePersist: value("caffeinePersist")
     readonly property int idleAwakeLockMins: value("idleAwakeLockMins")
+    readonly property var idleAllowApps: value("idleAllowApps")
+    readonly property var idleDenyApps: value("idleDenyApps")
     readonly property bool highContrast: value("highContrast")
     readonly property real textScale: value("textScale")
     readonly property string fontProfile: value("fontProfile")

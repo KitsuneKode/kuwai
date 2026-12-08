@@ -801,6 +801,36 @@
       "restartScope": "live"
     },
     {
+      "key": "idleAllowApps",
+      "type": "array",
+      "default": [],
+      "items": "string",
+      "maxItems": 64,
+      "maxLength": 128,
+      "section": "power",
+      "label": "Keep awake when active",
+      "detail": "While one of these apps is on a screen you can see, nothing dims, fades or locks until lock anyway",
+      "group": "",
+      "searchTerms": "keep awake when active allowlist allow list app window class inhibit idle hold stay awake",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
+      "key": "idleDenyApps",
+      "type": "array",
+      "default": [],
+      "items": "string",
+      "maxItems": 64,
+      "maxLength": 128,
+      "section": "power",
+      "label": "Ignore idle blocks from",
+      "detail": "These apps can't keep the screen awake by asking or by going fullscreen",
+      "group": "",
+      "searchTerms": "ignore idle blocks denylist deny list block app inhibit fullscreen dashboard screensaver lock buggy noisy",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
       "key": "highContrast",
       "type": "boolean",
       "default": false,

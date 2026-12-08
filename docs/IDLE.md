@@ -55,6 +55,7 @@ from the end of the hold or the last input, whichever is later.
 | Caffeine | held ¹ | held | held | held | held |
 | An app asking (a video in a window: D-Bus or Wayland inhibit) | held | held | until *lock anyway* | held | held |
 | A fullscreen window (a game, a film's menu) | held | held | until *lock anyway* | held | held |
+| An app on your keep-awake list, on a screen you can see | held | held | until *lock anyway* | held | held |
 | A film playing (fullscreen, or an app asking) | held | held | held | held | held |
 | A call (microphone or camera in use, a meeting) or a screen share | held | held | held | held | held |
 | Dictation (speaking is no input) | held | held | until *lock anyway* | held | held |
@@ -68,6 +69,16 @@ from the end of the hold or the last input, whichever is later.
 3. `idleScreensWhileWork`: an external monitor that sleeps can disconnect,
    and Hyprland moves its windows. On the lock screen the same hold applies.
 4. With Keep awake set to *while work runs*.
+
+**App rules** (Settings → Power, `idleAllowApps` and `idleDenyApps`; names
+or window classes, any case, `firefox` also matching `org.mozilla.firefox`).
+*Keep awake when active*: while a window of one of these apps is on a
+workspace some monitor shows, it holds like a fullscreen window. *Ignore idle
+blocks from*: their D-Bus asks are dropped, and their fullscreen windows hold
+nothing, so a dashboard left fullscreen or an app that never lets go can't
+keep the saver or the lock away. `shell/services/idleRules.mjs` holds the
+matching and the *Right now* card at the top of the page, which names every
+hold and the next step as they change.
 
 Once locked, only that last hold applies: the saver over the lock and the
 screens off come whatever else is running, Caffeine included. You locked;

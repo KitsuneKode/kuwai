@@ -1234,7 +1234,28 @@ FocusScope {
     Component {
         id: powerPage
         Column {
+            id: powerCol
             spacing: 18
+            readonly property var ruleHints: Idle.ruleHints()
+            SettingsGroup {
+                title: "Right now"
+                SettingsRow {
+                    label: Idle.nextText
+                    detail: Idle.holdLines.length ? "" : "Nothing is keeping the screen awake"
+                    Icon { name: Idle.held ? "coffee" : "moon-stars"; color: Theme.textSecondary }
+                }
+                Repeater {
+                    model: Idle.holdLines
+                    SettingsRow {
+                        required property var modelData
+                        label: modelData.text
+                        Chip {
+                            text: Idle.steps.lockAnyway > 0 ? "Until lock anyway" : "Holds every step"
+                            tone: Idle.steps.lockAnyway > 0 ? Theme.textSecondary : Theme.orange
+                        }
+                    }
+                }
+            }
             PowerModeGroups { width: parent.width }
             // Wellbeing (services/Wellbeing): two quiet nudges on the notch.
             SettingsGroup {
@@ -1352,6 +1373,109 @@ FocusScope {
                         options: [{ id: "30", label: "30 min" }, { id: "60", label: "1 h" }, { id: "120", label: "2 h" }, { id: "240", label: "4 h" }]
                         current: String(Settings.idleAwakeLockMins)
                         onPicked: id => Settings.set("idleAwakeLockMins", Number(id))
+                    }
+                }
+            }
+            Repeater {
+                model: [
+                    { key: "idleAllowApps", title: "Keep awake when active", hint: "allow", label: "Keep awake when active",
+                      detail: "While one is on a screen you can see, nothing dims, fades or locks until lock anyway" },
+                    { key: "idleDenyApps", title: "Ignore idle blocks", hint: "deny", label: "Ignore idle blocks from",
+                      detail: "Their requests and fullscreen windows never keep the screen awake" }
+                ]
+                SettingsGroup {
+                    id: ruleGroup
+                    required property var modelData
+                    readonly property string key: modelData.key
+                    readonly property var list: key === "idleAllowApps" ? Settings.idleAllowApps : Settings.idleDenyApps
+                    readonly property var hints: powerCol.ruleHints[modelData.hint] || []
+                    function add(text) {
+                        if (Idle.addRule(key, text)) entry.clear();
+                        else entry.bad = entry.text.trim() !== "";
+                    }
+                    title: modelData.title
+                    SettingsRow {
+                        key: ruleGroup.key
+                        label: ruleGroup.modelData.label
+                        detail: ruleGroup.modelData.detail
+                    }
+                    Item {
+                        width: parent.width
+                        height: body.height + Theme.s3
+                        Column {
+                            id: body
+                            x: Theme.rowInset + Theme.s1
+                            width: parent.width - 2 * x
+                            spacing: Theme.s2
+                            Label {
+                                visible: ruleGroup.list.length === 0
+                                width: parent.width
+                                wrapMode: Text.Wrap
+                                text: "No apps yet"
+                                size: Theme.tFootnote
+                                color: Theme.textTertiary
+                            }
+                            Flow {
+                                visible: ruleGroup.list.length > 0
+                                width: parent.width
+                                spacing: Theme.s1
+                                Repeater {
+                                    model: ruleGroup.list
+                                    Button {
+                                        required property var modelData
+                                        height: Theme.sp(Theme.rowMark); size: Theme.tSub
+                                        kind: "secondary"
+                                        icon: "x"
+                                        text: modelData
+                                        label: "Remove " + modelData
+                                        onClicked: Idle.removeRule(ruleGroup.key, modelData)
+                                    }
+                                }
+                            }
+                            Label {
+                                visible: ruleGroup.hints.length > 0
+                                width: parent.width
+                                text: ruleGroup.key === "idleAllowApps" ? "Open now" : "Asking, fullscreen or open now"
+                                size: Theme.tFootnote
+                                color: Theme.textTertiary
+                            }
+                            Flow {
+                                visible: ruleGroup.hints.length > 0
+                                width: parent.width
+                                spacing: Theme.s1
+                                Repeater {
+                                    model: ruleGroup.hints
+                                    Button {
+                                        required property var modelData
+                                        height: Theme.sp(Theme.rowMark); size: Theme.tSub
+                                        kind: "quiet"
+                                        icon: "plus"
+                                        text: modelData
+                                        label: "Add " + modelData
+                                        onClicked: ruleGroup.add(modelData)
+                                    }
+                                }
+                            }
+                            Row {
+                                width: parent.width
+                                spacing: Theme.s2
+                                Field {
+                                    id: entry
+                                    width: parent.width - addButton.width - parent.spacing
+                                    placeholder: "App or window class"
+                                    name: "Add to " + ruleGroup.modelData.label
+                                    maximumLength: Idle.ruleLength
+                                    onEdited: bad = false
+                                    onAccepted: ruleGroup.add(text)
+                                }
+                                Button {
+                                    id: addButton
+                                    text: "Add"
+                                    enabled: entry.text.trim() !== ""
+                                    onClicked: ruleGroup.add(entry.text)
+                                }
+                            }
+                        }
                     }
                 }
             }

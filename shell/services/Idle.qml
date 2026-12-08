@@ -18,6 +18,7 @@ import Quickshell.Hyprland
 import Quickshell.Services.UPower
 import qs.config
 import "idleLadder.mjs" as Ladder
+import "idleRules.mjs" as Rules
 import "screentime.mjs" as ST
 
 Singleton {
@@ -71,8 +72,26 @@ Singleton {
     }
     readonly property bool battery: UPower.onBattery
     readonly property bool dictating: Activities.voxBusy && dictationLive
-    readonly property bool fullscreen: Hyprland.workspaces.values.some(w => w.hasFullscreen
-        && Hyprland.monitors.values.some(m => m.activeWorkspace === w))
+    readonly property var shownWorkspaces: Hyprland.monitors.values.filter(m => m.activeWorkspace).map(m => m.activeWorkspace.id)
+    readonly property var fullscreenSpaces: Hyprland.workspaces.values.filter(w => w.hasFullscreen
+        && Hyprland.monitors.values.some(m => m.activeWorkspace === w)).map(w => ({ id: w.id, hasFullscreen: true }))
+    readonly property bool rulesOn: Settings.idleAllowApps.length > 0 || Settings.idleDenyApps.length > 0
+    function windowsNow() {
+        return Hyprland.toplevels.values.filter(t => t && t.workspace).map(t => {
+            const o = t.lastIpcObject || {};
+            return {
+                cls: String((t.wayland && t.wayland.appId) || o.class || o.initialClass || ""),
+                workspace: t.workspace.id,
+                fullscreen: !!(t.wayland && t.wayland.fullscreen) || Number(o.fullscreen) > 0
+            };
+        });
+    }
+    readonly property var ruleWindows: rulesOn || fullscreenSpaces.length > 0 ? windowsNow() : []
+    readonly property var fullscreenHold: Rules.fullscreenHold({ workspaces: fullscreenSpaces, shown: shownWorkspaces, windows: ruleWindows, deny: Settings.idleDenyApps })
+    readonly property bool fullscreen: fullscreenHold.held
+    readonly property var fullscreenApps: fullscreenHold.apps
+    readonly property var allowApps: Rules.allowActive(ruleWindows, shownWorkspaces, Settings.idleAllowApps)
+    readonly property bool allowHeld: allowApps.length > 0
     Connections {
         target: Hyprland
         function onRawEvent(event) {
@@ -85,7 +104,8 @@ Singleton {
     readonly property bool inCall: Activities.micInUse || Activities.camInUse
     readonly property bool sharing: PwState.nodes.some(n => n && /^xdph/.test(String(n.name || "")))
     readonly property bool watching: inCall || sharing || (Media.playing && (fullscreen || appHeld))
-    readonly property bool awake: dictating || fullscreen || inCall || appHeld || (Platform.omarchy && Omarchy.stayAwake)
+    readonly property bool stayAwake: Platform.omarchy && Omarchy.stayAwake
+    readonly property bool awake: dictating || fullscreen || inCall || appHeld || allowHeld || (Platform.omarchy && Omarchy.stayAwake)
     readonly property bool held: Caffeine.on || awake
     readonly property var steps: Ladder.ladder({
         battery: battery,
@@ -132,7 +152,35 @@ Singleton {
         onTriggered: dictationCheck.running = true
     }
     property var appHolds: []
-    readonly property bool appHeld: appHolds.length > 0
+    readonly property var effectiveAppHolds: Rules.filterHolds(appHolds, Settings.idleDenyApps)
+    readonly property bool appHeld: effectiveAppHolds.length > 0
+    readonly property var holdLines: Rules.holdLines({
+        caffeine: Caffeine.on,
+        caffeineEnds: Caffeine.endsText,
+        holds: effectiveAppHolds,
+        allowApps: allowApps,
+        fullscreen: fullscreen,
+        fullscreenApps: fullscreenApps,
+        mic: Activities.micInUse,
+        cam: Activities.camInUse,
+        sharing: sharing,
+        dictating: dictating,
+        stayAwake: stayAwake
+    })
+    readonly property string nextText: Rules.nextStep({ enabled: enabled, held: held, steps: steps })
+    readonly property var ruleKeys: ["idleAllowApps", "idleDenyApps"]
+    readonly property int ruleLength: Rules.ruleLength
+    function ruleHints() {
+        return Rules.suggestions({ windows: windowsNow(), shown: shownWorkspaces, holds: appHolds, allow: Settings.idleAllowApps, deny: Settings.idleDenyApps });
+    }
+    function addRule(key, text) {
+        if (!ruleKeys.includes(key)) return false;
+        const next = Rules.addRule(Settings.value(key), text);
+        return next !== null && Settings.set(key, next);
+    }
+    function removeRule(key, name) {
+        if (ruleKeys.includes(key)) Settings.set(key, Rules.removeRule(Settings.value(key), name));
+    }
     Process {
         id: inhibitBridge
         running: true
@@ -335,7 +383,7 @@ Singleton {
     }
     readonly property string stWatching: ST.watchingClass({
         playing: Media.playing,
-        held: root.appHeld,
+        held: root.appHolds.length > 0,
         window: root.stWatchWindow,
         shownWorkspaces: Hyprland.monitors.values.filter(m => m.activeWorkspace).map(m => m.activeWorkspace.id)
     })

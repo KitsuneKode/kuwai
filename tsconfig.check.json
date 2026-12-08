@@ -61,6 +61,7 @@
     "shell/services/faillock.mjs",
     "shell/services/firmware.mjs",
     "shell/services/idleLadder.mjs",
+    "shell/services/idleRules.mjs",
     "shell/services/jobs.mjs",
     "shell/services/kuraClient.mjs",
     "shell/services/keychord.mjs",
