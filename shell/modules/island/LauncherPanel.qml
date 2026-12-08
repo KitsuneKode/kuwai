@@ -1105,7 +1105,7 @@ FocusScope {
                             anchors.centerIn: parent
                             text: row.modelData.glyph || "\u{f0b2a}"
                             font.family: row.modelData.kind === "calc" ? Theme.fontRounded : row.modelData.kind === "emoji" ? "Noto Color Emoji" : row.modelData.kind === "symbol" ? Theme.fontText : Theme.fontGlyph
-                            font.pixelSize: row.modelData.kind === "calc" ? 18 : row.modelData.kind === "emoji" ? 22 : row.modelData.kind === "symbol" ? Theme.tTitle3 : 17
+                            font.pixelSize: row.modelData.kind === "calc" ? 18 : row.modelData.kind === "emoji" ? 22 : row.modelData.kind === "symbol" ? Theme.sp(Theme.tTitle3) : 17
                             color: Theme.textSecondary
                         }
                     }

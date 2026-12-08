@@ -20738,7 +20738,7 @@
    "id": "launcher/shazam",
    "name": "launcher",
    "panel": "LauncherPanel",
-   "kind": "typical",
+   "kind": "worst",
    "props": {
     "query": "shazam"
    },

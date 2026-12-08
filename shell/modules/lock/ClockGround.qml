@@ -78,10 +78,10 @@ Item {
                     px.push(sampled[i], sampled[i + 1], sampled[i + 2], sampled[i + 3]);
                 }
             }
-            const z = ClockPalette.zoneStats(px);
-            ground.bright = z.bright;
-            ground.dim = z.dim;
-            ground.mood = Qt.rgba(z.mood.r, z.mood.g, z.mood.b, 1);
+            const stats = ClockPalette.zoneStats(px);
+            ground.bright = stats.bright;
+            ground.dim = stats.dim;
+            ground.mood = Qt.rgba(stats.mood.r, stats.mood.g, stats.mood.b, 1);
         }
         function again() { if (sampled) sample(); else if (held && isImageLoaded(held)) requestPaint(); }
         function take() {
