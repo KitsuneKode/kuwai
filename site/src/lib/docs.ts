@@ -55,13 +55,26 @@ function escapeHtml(s: string): string {
     .replace(/"/g, "&quot;");
 }
 
+const REPO_BLOB = "https://github.com/KitsuneKode/kuwai/blob/main/";
+
+function manualHref(href: string): string {
+  if (/^(?:[a-z]+:|\/|#)/i.test(href)) return href;
+  const [target, frag] = href.split("#", 2);
+  const anchor = frag ? `#${frag}` : "";
+  const sibling = target.replace(/^\.\//, "");
+  if (/^[^/]+\.md$/.test(sibling) && sibling !== "README.md") {
+    return `/docs/${sibling.replace(/\.md$/, "")}/${anchor}`;
+  }
+  const repoPath = path.posix.normalize(path.posix.join("docs/manual", target));
+  if (repoPath.startsWith("..")) return href;
+  return `${REPO_BLOB}${repoPath}${anchor}`;
+}
+
 function inlineMd(raw: string): string {
   let s = escapeHtml(raw);
   s = s.replace(/`([^`]+)`/g, "<code>$1</code>");
   s = s.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label: string, href: string) => {
-    const cleanHref = href.endsWith(".md") && !href.startsWith("http")
-      ? `/docs/${href.replace(/^\.\//, "").replace(/\.md$/, "")}/`
-      : href;
+    const cleanHref = manualHref(href);
     const ext = /^https?:\/\//.test(cleanHref) ? ' target="_blank" rel="noopener noreferrer"' : "";
     return `<a href="${cleanHref}"${ext}>${label}</a>`;
   });

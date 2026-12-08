@@ -124,7 +124,7 @@ const homeSchema = {
         <h2 id="proof-title" class="visually-hidden">Measured on a working machine</h2>
         <ul class="figures">
           <li class="figure-item">
-            <p class="figure-num">691<sup><a href="#note-1" aria-label="Note 1, the source for 691">1</a></sup></p>
+            <p class="figure-num">827<sup><a href="#note-1" aria-label="Note 1, the source for 827">1</a></sup></p>
             <p class="figure-label">panel states pictured and checked before a change lands</p>
           </li>
           <li class="figure-item">
@@ -137,7 +137,7 @@ const homeSchema = {
           </li>
         </ul>
         <ol class="notes">
-          <li id="note-1">Scenes in <code>tests/ui/scenes.json</code> on 7 December 2026. <code>bin/kuwai-rehearse --gate</code> renders each one at two text sizes.</li>
+          <li id="note-1">Scenes in <code>tests/ui/scenes.json</code> on 8 December 2026. <code>bin/kuwai-rehearse --gate</code> renders each one at two text sizes.</li>
           <li id="note-2">Theme folders in <code>themes/</code> on 7 December 2026.</li>
           <li id="note-3"><code>bin/kuwai-check</code> on 7 December 2026: 203 MB live RSS, 1% CPU, 0 orphans, 4,334 automated tests green.</li>
         </ol>
@@ -148,7 +148,7 @@ const homeSchema = {
       <div class="container">
         <div class="section-head">
           <h2 id="surfaces-title">From the top edge to the login screen</h2>
-          <p>Seven surfaces share one glass, one typeface and one set of springs.</p>
+          <p>Eight surfaces share one glass, one typeface and one set of springs.</p>
         </div>
         <ol class="cards">
           <li class="card" style="--i: 0">
@@ -164,7 +164,7 @@ const homeSchema = {
           <li class="card" style="--i: 1">
             <div class="card-text">
               <h3>Notifications</h3>
-              <p>Pull the island down for everything that arrived, grouped by app and searchable.</p>
+              <p>Pull the island down for everything that arrived, grouped by app and searchable. Clear shows what it will take, and Undo waits where the group was.</p>
             </div>
             <figure class="card-media">
               <img class="tall" src="/media/surfaces/notifications.webp" alt="Notification Centre: a search field, filters for All, Unread and Important, and alerts from Slack, Mail and Calendar" width="460" height="600" loading="lazy">
@@ -173,7 +173,7 @@ const homeSchema = {
           <li class="card" style="--i: 2">
             <div class="card-text">
               <h3>Lock and login</h3>
-              <p>The same glass greets you at login and keeps watch while you are away.</p>
+              <p>The same glass greets you at login and keeps watch while you are away. At login the frost clears around the clock and the password.</p>
             </div>
             <figure class="card-media">
               <img class="shot" src="/media/surfaces/lock.webp" alt="The kuwai lock screen over a blurred aurora: the date and a large clock, a Messages notification that says Unlock to read, and Press any key to unlock" width="1280" height="720" loading="lazy">
@@ -203,7 +203,7 @@ const homeSchema = {
           <li class="card" style="--i: 4">
             <div class="card-text">
               <h3>Updates</h3>
-              <p>Arch and AUR updates arrive together, and each AUR change is shown before it builds.</p>
+              <p>Arch and AUR updates arrive together, and each AUR change is shown before it builds. Firmware comes through <code>fwupd</code>, one device at a time.</p>
             </div>
             <figure class="card-media">
               <img src="/media/surfaces/updates.webp" alt="Software Update: a new kernel, five Arch packages and two AUR packages to review" width="800" height="560" loading="lazy">
@@ -222,7 +222,7 @@ const homeSchema = {
           <li class="card" style="--i: 6">
             <div class="card-text">
               <h3>Themes</h3>
-              <p>A theme changes the wallpaper and the shell’s colours in one go.</p>
+              <p>A theme changes the wallpaper and the shell’s colours in one go. A change can arrive as a sweep of light or through reeded glass.</p>
             </div>
             <figure class="card-media">
               <img class="shot" src="/media/surfaces/themes-still.webp" data-clip="/media/clips/themes.webp" data-still="/media/surfaces/themes-still.webp" alt="The theme picker with Pixel Dusk chosen among twelve themes" width="780" height="395" loading="lazy">
@@ -241,12 +241,38 @@ const homeSchema = {
       </div>
     </section>
 
+    <section class="recent" id="new" aria-labelledby="new-title">
+      <div class="container">
+        <div class="section-head">
+          <h2 id="new-title">New in 0.2.0</h2>
+          <p>Files in the island, the machine in detail, and room for Omarchy.</p>
+        </div>
+        <ul class="trust-grid">
+          <li>
+            <h3>Files (Shiori)</h3>
+            <p>Find a file by kind, source and date from the launcher. Images and screenshots come up as a grid, and a file sent to the Trash waits behind an Undo.</p>
+          </li>
+          <li>
+            <h3>The machine, in detail</h3>
+            <p>CPU, GPU and battery each open to the numbers behind them: package power from RAPL, whether the NVIDIA card is asleep and what keeps it awake, battery health and cycles.</p>
+          </li>
+          <li>
+            <h3>On Omarchy</h3>
+            <p>kuwai can sit on a stock Omarchy install, over Omarchy’s base config, and comes off again with your own <code>hyprland.lua</code> put back.</p>
+          </li>
+        </ul>
+        <div class="trust-links">
+          <a class="link" href="/changelog/#v0-2-0">Everything in 0.2.0</a>
+        </div>
+      </div>
+    </section>
+
     <section class="install texture" id="install" aria-labelledby="install-title">
       <div class="container">
         <div class="section-head">
           <h2 id="install-title">Install</h2>
           <p>
-            Signed releases (<code>v0.1.0</code>, and <code>v{kuwaiVersion}</code> on <code>main</code>) install into <code>~/.local/share/kuwai</code> and <code>~/.config/kuwai/hypr</code>. Your <code>~/.config/hypr</code> is left alone.
+            Signed release tags (the newest is <code>v{kuwaiVersion}</code>) install into <code>~/.local/share/kuwai</code> and <code>~/.config/kuwai/hypr</code>. Your <code>~/.config/hypr</code> is left alone.
           </p>
         </div>
         <div class="install-grid">

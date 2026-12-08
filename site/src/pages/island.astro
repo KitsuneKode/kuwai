@@ -24,10 +24,12 @@ const schema = {
 const capabilities = [
   { title: "The top edge and its gestures", body: "Workspaces, the clock, privacy dots, timers and a split media orb and waveform. Swipe left on a capsule to hide it or to detach media; swipe right on the notch to bring it back." },
   { title: "Agents and usage limits", body: "Kitty panes, T3 Code threads, approvals, failures and quota timers in balanced capsules. Hide Agents with a swipe; Super+Ctrl+A jumps to the work waiting on you." },
-  { title: "Notifications and Controls", body: "Notification Centre (Super+N) from the notch dot or a pull down. Controls (Super+Ctrl+Space) for Wi-Fi, Bluetooth, Do Not Disturb, HDR displays and PipeWire sound." },
-  { title: "Launcher, Ports and Sweep", body: "Super+A for apps, windows, files, sums (=), ports (! :), Arch and AUR (+), emoji (:) and timers. Ports shows each server’s memory; Sweep finds idle build folders." },
+  { title: "Notifications and Controls", body: "Notification Centre (Super+N) from the notch dot or a pull down. Clear N marks the rows it will take, and a cleared group folds into one row with Undo. Controls (Super+Ctrl+Space) for Wi-Fi, Bluetooth, Do Not Disturb, HDR displays and PipeWire sound." },
+  { title: "Launcher, Ports and Sweep", body: "Super+A for apps, windows, files, sums (=), ports (! :), Arch and AUR (+), emoji (:) and timers. Ports names common dev servers, shows each one’s memory and filters as you type; Sweep finds idle build folders." },
+  { title: "Files (Shiori)", body: "Files (Shiori) in the launcher opens a finder in the island: search by kind, source and date, a thumbnail grid for images and screenshots, a preview beside it, and a Trash that waits behind an Undo." },
+  { title: "System, in detail", body: "Overview’s CPU, GPU and Battery cards open detail views (1, 2, 3): package power and its limits, core clocks, throttling, whether the NVIDIA card sleeps and what holds it awake, battery health, and an 80% charge limit where the laptop supports one." },
   { title: "Dictation and meetings", body: "The dictation pill sits at the top centre under the island: hold to dictate or to give a voice command. Meetings are captured live with a transcript and action items." },
-  { title: "Type, icons, themes and tuning", body: "Bundled Geist, Phosphor icons in four weights, four steps of dark glass, 17 themes, Omarchy colors.toml import, desktop font sync, AUR diff updates and an optional system tune." }
+  { title: "Type, icons, themes and tuning", body: "Bundled Geist, Phosphor icons in four weights, four steps of dark glass, 17 themes, Sweep and Fluted wallpaper changes, Rain and Tide shader wallpapers, Omarchy colors.toml import, desktop font sync and an optional system tune." }
 ];
 ---
 <BaseLayout
@@ -126,7 +128,7 @@ const capabilities = [
         <div class="split split-media">
           <div>
             <h2 id="sweep-title">Idle projects</h2>
-            <p>A read-only look at build folders you could reclaim, from <a href="https://github.com/KitsuneKode/sweep" class="link" target="_blank" rel="noopener noreferrer">Sweep</a>. A click opens the full review in a terminal.</p>
+            <p>Build folders you could reclaim, from <a href="https://github.com/KitsuneKode/sweep" class="link" target="_blank" rel="noopener noreferrer">Sweep</a>. Hold a project’s row to move its build folders into a trash folder inside it; a click never cleans.</p>
           </div>
           <figure class="figure-wide figure-narrow">
             <img src="/media/tour/sweep-typical.png" alt="Sweep’s Idle projects panel with a dot bar breakdown and the largest idle projects" width="460" height="526" loading="lazy">

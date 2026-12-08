@@ -42,7 +42,7 @@ Every theme keeps kuwai's shared window geometry and motion curves (`hypr/kuwai/
 - Step through still wallpapers with **`Super+Alt+]`** (next) and **`Super+Alt+[`** (previous).
 - Set any image directly without HyDE: `kuwai-wall set ~/Pictures/image.jpg` (restored at login by `kuwai-wallpaper.service`).
 - Check whether a picture works well under the island and lock clock: `kuwai-wallcheck IMAGE`. Images with a dark, calm top 60 px strip keep the island legible.
-- Wallpaper changes spread out from the notch using a shader transition (`WallFx`). Optional subject-first transitions can be enabled by installing the segmentation model with `kuwai-wallmap --install` (once, ~1 GB).
+- Wallpaper changes spread out from the notch using a shader transition (`WallFx`). Settings → *Wallpaper change* picks one: Shards, Contour, Glass, Sweep (a frosted band of light that follows the sun), Fluted (reeded glass opening from the notch), or Auto, which plays Fluted for a theme and Sweep for a single picture (its subject first, once the picture has a map). Optional subject-first transitions can be enabled by installing the segmentation model with `kuwai-wallmap --install` (once, ~1 GB).
 
 ## Live wallpapers
 
@@ -54,6 +54,10 @@ kuwai-wall play NAME|FILE               # play one now
 ```
 
 Live wallpapers are stored in `~/Pictures/live-wallpapers/` (or a theme's `wallpapers/live/`). Step through them with **`Super+Ctrl+]`** and **`Super+Ctrl+[`**. They pause automatically when windows cover them and stay off on battery unless enabled in Settings.
+
+Two live wallpapers need no video at all: `kuwai-livewall target SCREEN shader rain` (or `tide`) draws Rain or Tide over the theme's still with a shader, at half resolution and about 30 frames a second. Like video, they draw only when uncovered and pause while an island panel is open on that screen; they stay still under Reduce Motion and unload when the screen locks or blanks.
+
+Loops are encoded on the integrated GPU (HEVC, then H.264 over VA-API) before NVENC or the CPU. `kuwai-livewall prep-loop IN OUT.mp4 [BLEND]` makes a seamless 1440p30 loop with a cross-fade and a poster still.
 
 ### Koi pond
 

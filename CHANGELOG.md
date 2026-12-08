@@ -14,6 +14,67 @@ is listed here.
 - kuwai is an AUR package (`kuwai`): pacman installs everything it needs, and
   `kuwai-setup` sets it up in your home.
 
+### Files (Shiori)
+- Files is an island panel (the launcher's "Files (Shiori)"): search by
+  kind, source and date, with finished words folded into chips you can
+  remove; a thumbnail grid for images and screenshots (Tab switches); a
+  preview with the match, where the file came from, its size, age and
+  folder; Quick Look, duplicates, copy path or URI. A file sent to
+  the Trash waits behind an Undo.
+- Its index comes from Shiori's own helper (`kura serve --stdio`), which runs
+  only while the panel is open. Shiori's standalone window floats centred.
+
+### System, in detail
+- System has four sections (Overview, Activity, Network, Security), with GPU,
+  Screen time and Ports as fixed switches inside them.
+- The CPU, GPU and Battery cards on Overview open a detail view (1, 2 and 3
+  jump between them; Esc or ← goes back): package power from RAPL against
+  its sustained and burst limits, P- and E-core clocks, the scheduler,
+  throttling and any undervolt; whether the NVIDIA card is asleep, and if
+  it is awake, what is holding it (a display, or the processes with
+  `/dev/nvidia*` open), and its memory; the battery's state, health, cycles and wakeups. A helper,
+  `kuwai-power-probe`, reads these only while a detail view is open.
+- On Lenovo laptops with conservation mode, the battery can be held at 80 %
+  (Power, or the Battery detail), and "Top up once" charges it full one time.
+- Activity and Ports filter as you type (a letter, / or Ctrl+F turns the
+  count into a field in place, "3 of 41"; Esc clears, then leaves). Their rows
+  stay for a minute after you leave, so reopening doesn't start empty, and a
+  cold start waits two readings before saying it can't read.
+- Ports names well-known servers (Vite, Postgres, Redis, Ollama and others)
+  when it only knows the process; Activity rows say Warm or Hot beside the
+  colour.
+
+### Notification Centre
+- Clear N on a group marks every row it will take before you click. A cleared
+  group folds into one ghost row (the app, how many, Undo with a ring that
+  drains) until the undo window ends.
+- Groups are ordered by what needs you, then by time. Gmail splits into Gmail
+  and Gmail · Updates; mailing-list mail is marked as bulk at the feed, and
+  its preview drops image stubs, bare links and unsubscribe footers.
+- A row shows two lines (three for chats, eight when selected) and Read for
+  the rest; Gmail's Archive is a hover chip (A archives); Shift+Delete clears
+  a group.
+
+### Wallpapers and the login screen
+- Two new wallpaper transitions: Sweep, a frosted band of light that follows
+  the sun, and Fluted, reeded glass opening from the notch (the Wallpaper
+  change setting; Auto picks Fluted for a theme, and Sweep for a
+  picture that has no subject map).
+- Rain and Tide are live wallpapers drawn by a shader over the theme's still,
+  at half resolution and about 30 frames a second
+  (`kuwai-livewall target SCREEN shader rain|tide`). They draw only when
+  uncovered, and never under Reduce Motion, on battery unless allowed, locked
+  or blanked.
+- Live wallpaper loops are encoded on the integrated GPU (HEVC, then H.264 over
+  VA-API) before NVENC or the CPU; `kuwai-livewall prep-loop` makes a seamless
+  1440p30 loop and a poster. Video, the pond and shaders pause while an island
+  panel is open on that screen.
+- The login screen's look is Breath: the picture behind uneven frost, clear
+  at the clock and the password, rippling with each key, evaporating as you
+  log in. Caustic is the other look (`KUWAI_GREETER_LOOK=caustic`).
+- A panel that grows (a list getting longer) stays opaque and at full size as
+  its shape follows; only opening, or another panel arriving, fades.
+
 ### The notch
 - Notifications and Controls (with Sound) are the island's own panels, the
   notch grown (the phone's model): going between Agents, Usage, Notifications
@@ -91,11 +152,33 @@ is listed here.
   right older version, each file reports how it went, and backups get names of
   their own instead of overwriting one another.
 - "Only when you open Software Update" means no checks run by themselves.
+- One preflight line before you update: anything that blocks it disables
+  Update and says why; a new kernel, Arch news and handing off to the
+  platform's own updater fold into "Before you update". Files to review are a
+  vertical list.
+- Firmware: on mains power, `fwupd` updates appear as a card and are applied
+  one device at a time, never inside the pacman transaction.
+
+### Cleanup
+- Idle projects (with sweep) have Hold to clean on each row (or hold ⌫): the
+  project's build folders move into a trash folder inside it. A click never
+  cleans.
+- Coding-agent leftovers are listed as "Comes back on its own": older Claude
+  Code versions (never the one in use), `~/.npm/_npx` and Playwright's
+  browser cache.
+
+### On Omarchy
+- kuwai can sit on top of a stock Omarchy install: Omarchy's base config
+  loads first, then kuwai's, and your own `monitors.lua`, `input.lua` and
+  `looknfeel.lua` still apply. Your `hyprland.lua` is kept aside and comes back with
+  `lib/omarchy.sh overlay-off`, which also undoes the rest (see
+  `docs/OMARCHY.md`).
 
 ### Security
 - kuwai installs only signed releases: `kuwai setup` fetches one release tag
   and checks its signature (a key in `release-signers/`) and every file
-  against the digest the tag carries before anything in it runs;
+  against the digest the tag carries before anything in it runs
+  (`kuwai-verify` does the checking, and can check any copy by hand);
   `kuwai update-self` checks a release the same way, and refuses a tag that
   moves.
 - What runs as root comes from root's own copy of a signed release, checked
@@ -131,6 +214,11 @@ is listed here.
   browser's network off. The sandbox folder is private to you.
 - The login screen never takes code from a folder you can write; a theme
   reinstall keeps the old copy until the new one is in place.
+
+### Under the hood
+- `shell/services/reaperContract.mjs` reads version 1 of Reaper's contract
+  (a recording's phase, screens, pauses and keystroke setting), with tests;
+  the shell doesn't use it yet.
 
 ## 0.1.0 — 2026-11-25
 

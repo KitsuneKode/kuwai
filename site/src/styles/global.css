@@ -283,7 +283,7 @@ details.more[open] summary { margin-bottom: var(--space-md); }
 details.more ul + p, details.more p + ul { margin-top: var(--space-md); }
 
 /* security */
-.trust { padding: var(--section-gap) 0 0; }
+.trust, .recent { padding: var(--section-gap) 0 0; }
 .trust-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap-columns); margin: 0 0 var(--space-2xl); padding: 0; list-style: none; }
 .trust-grid li { display: grid; gap: var(--space-sm); align-content: start; padding-top: var(--space-lg); border-top: 1px solid var(--color-rule-strong); }
 .trust-grid h3 { font-size: var(--text-xl); }

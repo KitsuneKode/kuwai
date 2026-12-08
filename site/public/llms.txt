@@ -5,9 +5,9 @@
 ## Pages
 - [Home](https://kuwai.kitsunekode.in/): Overview, capabilities, requirements, signed install, privacy and security, credits and licence.
 - [Docs](https://kuwai.kitsunekode.in/docs/): Full human- and agent-readable manual with `.md` twins and `⌘K` search.
-- [Island](https://kuwai.kitsunekode.in/island/): Top-edge notch states, split agent and usage capsules, drop shelf, and idle project scans.
+- [Island](https://kuwai.kitsunekode.in/island/): Top-edge notch states, split agent and usage capsules, drop shelf, Files (Shiori), CPU, GPU and battery detail, and idle project cleanup.
 - [Extending](https://kuwai.kitsunekode.in/extending/): Custom launcher providers, custom capsules, Omarchy theme import, and declarative JSON panels.
-- [Changelog](https://kuwai.kitsunekode.in/changelog/): Tagged release notes.
+- [Changelog](https://kuwai.kitsunekode.in/changelog/): Tagged release notes (0.1.0, 0.2.0).
 - [Brand](https://kuwai.kitsunekode.in/brand/): Deterministic SVG marks, wordmarks, and semantic colour tokens from shell/config/Theme.qml.
 
 ## Agent-Native Docs
@@ -25,5 +25,5 @@
 - Licence: GPL-3.0-or-later (https://github.com/KitsuneKode/kuwai)
 - Platform: Arch Linux, Hyprland 0.57+ (Lua), Quickshell (QtQuick/QML), systemd user services
 - Measured live footprint: ~203 MB RSS, ~1% idle CPU, 0 orphan processes (verified by `bin/kuwai-check`)
-- Automated verification: 2,509 Bun tests, 1,784 pytest tests, 41 Lua tests, 691 UI rehearsal scenes
+- Automated verification: 2,821 Bun tests, 1,941 pytest tests, 42 Lua tests, 827 UI rehearsal scenes
 - Privacy: Clipboard history, GitHub/Gmail feeds, and local assistant are opt-in; no telemetry
