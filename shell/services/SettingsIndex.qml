@@ -34,7 +34,7 @@ Singleton {
         { id: "time", keys: "reminders alarms wake notes pomodoro focus timer", label: "Reminders & Alarms", glyph: "alarm" },
         { id: "clipboard", keys: "clipboard pins history secrets", label: "Clipboard", glyph: "clipboard" },
         { id: "updates", keys: "software update aur flatpak check packages", label: "Software Update", glyph: "arrow-circle-up" },
-        { id: "about", keys: "about restart version shell hardware cpu processor gpu graphics nvidia gsp displays ddc backup backups snapshot restore machine profile export secrets keys ssh security privacy suite apps install luciole file manager efibootmgr hyprsunset reaper shiori kura shuush palettes colours", label: "About", glyph: "info" }
+        { id: "about", keys: "about restart version shell hardware cpu processor gpu graphics nvidia gsp displays ddc backup backups snapshot restore machine profile export secrets keys ssh security privacy suite apps install luciole file manager efibootmgr hyprsunset reaper shiori kura shuush palettes colours web app webapp webapps pwa site sites doctor diagnostics health check", label: "About", glyph: "info" }
     ]
     // The panel's page Components, in sections' order (SettingsPanel's Loader).
     readonly property var pages: ({ accountPage: "account", barPage: "bar", clockPage: "clock", notifPage: "notifs", assistantPage: "assistant", appearancePage: "appearance", motionPage: "motion", keyboardPage: "keyboard", shortcutsPage: "shortcuts", pointerPage: "pointer", displaysPage: "displays", islandRestPage: "island", dictationPage: "dictation", soundPage: "sound", workspacesPage: "workspaces", powerPage: "power", saverPage: "saver", timePage: "time", clipboardPage: "clipboard", updatesPage: "updates", aboutPage: "about" })

@@ -1,8 +1,13 @@
 // @ts-check
+import { safeLink } from "./links.mjs";
 
 /**
  * @typedef {{ name: string, at: number, size: string, why: string }} Snapshot
  * @typedef {{ form: string, cpu: string, graphics: string, gsp: string, displays: string, ddc: boolean }} Hardware
+ * @typedef {{ name: string, url: string, host: string, id: string, slug: string, icon: string }} WebApp
+ * @typedef {"ok" | "warn" | "bad"} DoctorLevel
+ * @typedef {{ level: DoctorLevel, text: string, fix: string, more: string[] }} DoctorItem
+ * @typedef {{ passed: number, warnings: number, issues: number, items: DoctorItem[], summary: string }} DoctorReport
  */
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -75,4 +80,100 @@ export function hardware(info) {
         displays: ext.length ? ext.join(", ") : "None connected",
         ddc: ext.length > 0,
     };
+}
+
+const ANSI = /\x1b\[[0-?]*[ -\/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?|\x1b[@-Z\\-_]/g;
+const CONTROL = /[\x00-\x08\x0b-\x1f\x7f]/g;
+const PATH = /(?:~|\/)(?:[\w.@+-]+\/)+([\w.@+-]+)/g;
+
+/** @type {Record<string, DoctorLevel>} */
+const MARKS = { "✓": "ok", "✗": "bad", "•": "warn", "!": "warn" };
+
+/** @param {unknown} text @returns {string} */
+export function stripAnsi(text) {
+    return String(text ?? "").replace(ANSI, "").replace(/\r/g, "").replace(CONTROL, "");
+}
+
+/** @param {string} text @returns {string} */
+function tidy(text) {
+    return text.replace(PATH, "$1").replace(/\s+/g, " ").trim();
+}
+
+/** @param {number} n @param {string} one @param {string} many @returns {string} */
+function count(n, one, many) { return n + " " + (n === 1 ? one : many); }
+
+/** @param {unknown} text @returns {DoctorReport} */
+export function doctorReport(text) {
+    /** @type {DoctorItem[]} */
+    const items = [];
+    /** @type {DoctorItem | null} */
+    let last = null;
+    const seen = new Set();
+    for (const raw of stripAnsi(text).split("\n")) {
+        const line = raw.trim();
+        if (!line) continue;
+        const mark = /^([✓✗•!])\s+(.+)$/.exec(line);
+        if (mark) {
+            const level = MARKS[mark[1]];
+            const body = tidy(mark[2]);
+            const key = level + " " + body;
+            if (seen.has(key)) { last = null; continue; }
+            seen.add(key);
+            last = { level, text: body, fix: "", more: [] };
+            items.push(last);
+            continue;
+        }
+        const fix = /^→\s*(.+)$/.exec(line);
+        if (fix) {
+            if (last) last.fix = last.fix ? last.fix + " · " + tidy(fix[1]) : tidy(fix[1]);
+            continue;
+        }
+        if (last && last.level !== "ok" && /^\s{4,}/.test(raw) && last.more.length < 4) last.more.push(tidy(line));
+    }
+    const passed = items.filter(i => i.level === "ok").length;
+    const warnings = items.filter(i => i.level === "warn").length;
+    const issues = items.filter(i => i.level === "bad").length;
+    const summary = !items.length ? "" : [count(passed, "passed", "passed"), count(issues, "issue", "issues")]
+        .concat(warnings ? [count(warnings, "note", "notes")] : []).join(" · ");
+    return { passed, warnings, issues, items, summary };
+}
+
+/** @param {unknown} url @returns {string} */
+export function hostOf(url) {
+    const m = /^https?:\/\/(?:[^@\/?#]*@)?([^\/?#:]+)/i.exec(String(url ?? "").trim());
+    return m ? m[1].toLowerCase().replace(/^www\./, "") : "";
+}
+
+/** @param {unknown} text @returns {string} */
+export function webAppName(text) {
+    const name = String(text ?? "").replace(/\s+/g, " ").trim();
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    return slug && slug.length <= 64 ? name : "";
+}
+
+/** @param {unknown} text @returns {string} */
+export function webAppUrl(text) {
+    let url = String(text ?? "").trim();
+    if (!url) return "";
+    if (!/^[a-z][a-z0-9+.-]*:(?!\d)/i.test(url)) url = "https://" + url;
+    if (/[\s"'`$\\]/.test(url)) return "";
+    if (!safeLink(url) || !/^https?:\/\/[^\/?#]+/i.test(url) || !hostOf(url)) return "";
+    return url;
+}
+
+/** @param {unknown} list @returns {WebApp[]} */
+export function webApps(list) {
+    if (!Array.isArray(list)) return [];
+    /** @type {WebApp[]} */
+    const out = [];
+    for (const x of list) {
+        if (!x || typeof x !== "object") continue;
+        const slug = typeof x.slug === "string" ? x.slug : "";
+        const id = typeof x.desktop_id === "string" ? x.desktop_id : slug ? "kuwai-webapp-" + slug : "";
+        if (!slug || !id) continue;
+        const url = typeof x.url === "string" && safeLink(x.url) && /^https?:/i.test(x.url) ? x.url : "";
+        const name = typeof x.name === "string" && x.name.trim() ? x.name.trim() : slug;
+        out.push({ name, url, host: hostOf(url), id, slug, icon: typeof x.icon === "string" ? x.icon : "" });
+    }
+    return out.sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
 }

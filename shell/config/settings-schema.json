@@ -1951,6 +1951,20 @@
       "detail": "Screenshots, shell files and SSH keys that may expose a secret",
       "group": "Privacy & security",
       "words": "secrets and keys secret screenshots shell plaintext keyring ssh agent privacy security"
+    },
+    {
+      "page": "about",
+      "label": "Web apps",
+      "detail": "Sites that open in their own window, like an app",
+      "group": "Web apps",
+      "words": "web apps web app webapp webapps pwa site sites own window add remove open launcher"
+    },
+    {
+      "page": "about",
+      "label": "Health check",
+      "detail": "Hyprland, the shell, notifications and services",
+      "group": "Health check",
+      "words": "health check doctor diagnostics diagnose run check problems issues session hyprland shell notifications services"
     }
   ]
 }

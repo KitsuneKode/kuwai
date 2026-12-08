@@ -113,7 +113,7 @@ FocusScope {
         case "next": return { g: "skip-forward", tip: "Next", show: true, ok: !none && p.canGoNext, size: Theme.tTitle1, act: () => p.next() };
         case "loop": return { g: loop === MprisLoopState.Track ? "repeat-once" : "repeat", tip: loop === MprisLoopState.Track ? "Repeat one" : "Repeat", show: !none && p.loopSupported,
                               on: !none && loop !== MprisLoopState.None, ok: !none && p.canControl, size: Theme.glyphM, act: () => np.cycleLoop() };
-        case "shazam": return { g: "waveform", tip: Activities.shazamListening ? "Listening with Shazam" : "Shazam · identify song & history (Z)", show: true, on: Activities.shazamListening || np.shazamOpen, ok: true, size: Theme.glyphM,
+        case "shazam": return { g: "waveform", mark: "shazam", tip: Activities.shazamListening ? "Listening with Shazam" : "Shazam · identify song & history (Z)", show: true, on: Activities.shazamListening || np.shazamOpen, ok: true, size: Theme.glyphM,
                           act: () => { np.shazamOpen = !np.shazamOpen; } };
         default: return { g: "headphones", tip: "Plays on " + (PwState.defaultSink ? (PwState.defaultSink.nickname || PwState.defaultSink.description) : "…"), show: true, ok: true, size: Theme.glyphM,
                           act: how => { Island.close(); Notifs.toggleCenter("sound", how || "pointer", Island.screen); } };
@@ -235,7 +235,7 @@ FocusScope {
                 id: emptyShzRow
                 anchors.centerIn: parent
                 spacing: Theme.s2
-                Icon { anchors.verticalCenter: parent.verticalCenter; name: "waveform"; size: Theme.glyphS; color: Theme.accent }
+                ShazamMark { anchors.verticalCenter: parent.verticalCenter; size: Theme.sp(Theme.glyphS) }
                 Label { anchors.verticalCenter: parent.verticalCenter; text: Activities.shazamListening ? "Listening…" : "Shazam"; size: Theme.tSub; weight: Theme.wMedium }
             }
             MouseArea { id: emptyShzArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: np.shazamOpen = true }
@@ -719,7 +719,12 @@ FocusScope {
                     color: Activities.shazamListening ? Theme.accent : (shzOrbArea.containsMouse ? Theme.pillHover : Theme.wash(3))
                     border.width: 1; border.color: Activities.shazamListening ? Theme.accent : Theme.edge(2)
                     Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-                    Icon { anchors.centerIn: parent; name: "waveform"; size: Theme.glyphM; color: Theme.textPrimary }
+                    ShazamMark {
+                        anchors.centerIn: parent
+                        size: Theme.sp(Theme.glyphL)
+                        badge: false
+                        color: Activities.shazamListening ? Theme.contrastInk(Theme.accent) : Theme.textPrimary
+                    }
                 }
                 MouseArea { id: shzOrbArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Activities.shazamToggle() }
                 Tip { text: Activities.shazamListening ? "Stop listening" : "Listen now"; shown: shzOrbArea.containsMouse; below: true }
@@ -892,7 +897,15 @@ FocusScope {
             Accessible.description: btn.b.on ? "On" : ""
             Accessible.onPressAction: if (btn.b.ok) btn.b.act("key")
         }
+        ShazamMark {
+            visible: btn.b.mark === "shazam"
+            anchors.centerIn: parent
+            size: Theme.sp(Theme.glyphL)
+            scale: btnArea.pressed ? Theme.pressScale : 1
+            Behavior on scale { NumberAnimation { duration: btnArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+        }
         Icon {
+            visible: !btn.b.mark
             anchors.centerIn: parent
             color: btn.b.on ? np.tint : Theme.textPrimary
             scale: btnArea.pressed ? Theme.pressScale : 1

@@ -3,7 +3,7 @@
 
     kuwai-webapp install NAME URL [ICON]
     kuwai-webapp remove NAME
-    kuwai-webapp list
+    kuwai-webapp list [--json]
 """
 import json
 import os
@@ -155,8 +155,19 @@ def cmd_list():
             "name": meta.get("Name", slug),
             "url": meta.get("X-Kuwai-WebApp-Url", ""),
             "desktop": p,
+            "icon": meta.get("Icon", ""),
         })
     return items
+
+
+def list_view(items):
+    return [{
+        "name": it["name"],
+        "url": it["url"],
+        "desktop_id": PREFIX + it["slug"],
+        "icon": it["icon"],
+        "slug": it["slug"],
+    } for it in items]
 
 
 def main(argv):
@@ -171,7 +182,10 @@ def main(argv):
         print(json.dumps(cmd_remove(argv[1])))
         return 0
     if cmd == "list" and len(argv) == 1:
-        print(json.dumps(cmd_list()))
+        print(json.dumps([{k: v for k, v in it.items() if k != "icon"} for it in cmd_list()]))
+        return 0
+    if cmd == "list" and argv[1:] == ["--json"]:
+        print(json.dumps(list_view(cmd_list())))
         return 0
     print(__doc__.strip(), file=sys.stderr)
     return 2

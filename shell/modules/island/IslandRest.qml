@@ -569,13 +569,10 @@ Item {
                     color: Theme.pill
                     ArtImage { anchors.fill: parent; source: Activities.shazamFound ? (Activities.shazamFound.coverArt || "") : ""; px: 40 }
                 }
-                Text {
+                ShazamMark {
                     visible: !Activities.shazamFound || !Activities.shazamFound.coverArt
                     anchors.centerIn: parent
-                    text: "\u{f0388}"
-                    font.family: Theme.fontGlyph
-                    font.pixelSize: Theme.glyphS
-                    color: Theme.accent
+                    size: Theme.sp(Theme.glyphS)
                     SequentialAnimation on scale {
                         running: rest.onScreen && rest.activity === "shazam" && Activities.shazamListening && !Theme.reduceMotion
                         loops: Animation.Infinite

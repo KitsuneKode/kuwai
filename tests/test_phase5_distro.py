@@ -126,3 +126,36 @@ def test_kuwai_ctl_has_rollback_update_self_and_clean_usage():
     for cmd in ("kuwai look", "kuwai webapp", "kuwai export", "kuwai rollback", "kuwai update-self"):
         assert cmd in out
     assert (ROOT / "tests/vm/test-arch-container.sh").is_file()
+
+
+def test_kuwai_webapp_list_json_shape_and_plain_list_unchanged(tmp_path):
+    env = isolated_env(tmp_path)
+    env["KUWAI_WEBAPP_BROWSER"] = "chromium"
+    tool = [sys.executable, str(ROOT / "bin/kuwai-webapp")]
+
+    empty = subprocess.run(tool + ["list", "--json"], env=env, capture_output=True, text=True, check=True)
+    assert json.loads(empty.stdout) == []
+
+    for name, url in (("Linear App", "https://linear.app/inbox"), ("Figma", "https://www.figma.com/files")):
+        subprocess.run(tool + ["install", name, url], env=env, capture_output=True, text=True, check=True)
+
+    listed = json.loads(subprocess.run(tool + ["list", "--json"], env=env, capture_output=True, text=True, check=True).stdout)
+    assert [x["name"] for x in listed] == ["Figma", "Linear App"]
+    assert listed[1] == {
+        "name": "Linear App",
+        "url": "https://linear.app/inbox",
+        "desktop_id": "kuwai-webapp-linear-app",
+        "icon": "web-browser",
+        "slug": "linear-app",
+    }
+    assert all(not x["desktop_id"].endswith(".desktop") and "/" not in x["desktop_id"] for x in listed)
+
+    plain = json.loads(subprocess.run(tool + ["list"], env=env, capture_output=True, text=True, check=True).stdout)
+    assert set(plain[0]) == {"slug", "name", "url", "desktop"}
+
+    bad = subprocess.run(tool + ["list", "--yaml"], env=env, capture_output=True, text=True)
+    assert bad.returncode == 2 and bad.stdout == ""
+
+    subprocess.run(tool + ["remove", "linear-app"], env=env, capture_output=True, text=True, check=True)
+    after = json.loads(subprocess.run(tool + ["list", "--json"], env=env, capture_output=True, text=True, check=True).stdout)
+    assert [x["slug"] for x in after] == ["figma"]

@@ -406,6 +406,89 @@
    ]
   },
   {
+   "id": "media/shazam",
+   "name": "media",
+   "panel": "MediaPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Media",
+     "active",
+     null
+    ],
+    [
+     "Media",
+     "staged",
+     true
+    ],
+    [
+     "Media",
+     "call",
+     "stagePlayer",
+     [
+      {
+       "identity": "Spotify",
+       "desktopEntry": "spotify",
+       "dbusName": "org.mpris.MediaPlayer2.spotify",
+       "trackTitle": "Slow Tide",
+       "trackArtist": "The Paper Lanterns",
+       "trackArtUrl": "file:///home/test/cover-sample.png",
+       "metadata": {},
+       "playbackState": 1,
+       "isPlaying": true,
+       "lengthSupported": true,
+       "length": 243,
+       "positionSupported": true,
+       "position": 81,
+       "canSeek": true,
+       "canGoNext": true,
+       "canGoPrevious": true,
+       "canTogglePlaying": true,
+       "canControl": true,
+       "canRaise": true,
+       "loopSupported": true,
+       "loopState": 0,
+       "shuffleSupported": true,
+       "shuffle": false
+      }
+     ]
+    ],
+    [
+     "Activities",
+     "shazamHistory",
+     [
+      {
+       "key": "slow-tide|the-paper-lanterns",
+       "id": "5501",
+       "appleId": "",
+       "title": "Slow Tide",
+       "artist": "The Paper Lanterns",
+       "album": "Harbour Lights",
+       "coverArt": "file:///home/test/cover-sample.png",
+       "count": 2,
+       "at": "@now-3600s"
+      },
+      {
+       "key": "glass-rooms|nadia-vale",
+       "id": "5502",
+       "appleId": "",
+       "title": "Glass Rooms",
+       "artist": "Nadia Vale",
+       "album": "Morning Static",
+       "coverArt": "",
+       "count": 1,
+       "at": "@now-86400s"
+      }
+     ]
+    ],
+    [
+     "Activities",
+     "shazamPanel",
+     true
+    ]
+   ]
+  },
+  {
    "id": "media/lyrics",
    "name": "media",
    "panel": "MediaPanel",
@@ -18154,6 +18237,114 @@
         "actions": []
        }
       ]
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "settings/about-webapps",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "about",
+    "target": "Health check",
+    "targetGroup": "Health check"
+   },
+   "set": [
+    [
+     "PanelCache",
+     "call",
+     "put",
+     [
+      "machine-hw",
+      {
+       "cpu": "intel",
+       "laptop": true,
+       "vm": "no",
+       "fingerprint": false,
+       "ddc": true,
+       "external_displays": [
+        "DP-1"
+       ],
+       "gpu": [
+        "intel",
+        "nvidia"
+       ],
+       "gpus": [
+        {
+         "vendor": "intel",
+         "slot": "00:02.0",
+         "id": "8086:a7a0"
+        },
+        {
+         "vendor": "nvidia",
+         "slot": "01:00.0",
+         "id": "10de:28e0",
+         "gsp": true
+        }
+       ],
+       "nvidia_gsp": "yes",
+       "wireless": true,
+       "regdom": "IN",
+       "kernels": [
+        "linux-zen"
+       ]
+      }
+     ]
+    ],
+    [
+     "PanelCache",
+     "call",
+     "put",
+     [
+      "machine-webapps",
+      [
+       {
+        "name": "Linear",
+        "url": "https://linear.app/inbox",
+        "desktop_id": "kuwai-webapp-linear",
+        "icon": "web-browser",
+        "slug": "linear"
+       },
+       {
+        "name": "YouTube Music",
+        "url": "https://music.youtube.com",
+        "desktop_id": "kuwai-webapp-youtube-music",
+        "icon": "web-browser",
+        "slug": "youtube-music"
+       },
+       {
+        "name": "Figma",
+        "url": "https://www.figma.com/files",
+        "desktop_id": "kuwai-webapp-figma",
+        "icon": "web-browser",
+        "slug": "figma"
+       }
+      ]
+     ]
+    ],
+    [
+     "PanelCache",
+     "call",
+     "put",
+     [
+      "machine-doctor",
+      {
+       "passed": 18,
+       "warnings": 1,
+       "issues": 0,
+       "summary": "18 passed \u00b7 0 issues \u00b7 1 note",
+       "at": "@now-1800000ms",
+       "items": [
+        {
+         "level": "warn",
+         "text": "kuwai-feeds.service: inactive (optional unless you use GitHub/Gmail feeds)",
+         "fix": "",
+         "more": []
+        }
+       ]
+      }
      ]
     ]
    ]

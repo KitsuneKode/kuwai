@@ -6,6 +6,7 @@ import qs.components
 import qs.components.ui
 import qs.services
 import "../../services/machine.mjs" as Machine
+import "../../services/links.mjs" as Links
 
 Column {
     id: machine
@@ -64,7 +65,92 @@ Column {
         suiteOutcome = started ? "Installing " + item.name + " in Software Update" : "Software Update is busy. Try again when it’s done";
     }
 
-    Component.onCompleted: { hwProbe.running = true; lister.running = true; suiteProbe.running = true; }
+    property var webApps: Machine.webApps(PanelCache.get("machine-webapps"))
+    property bool webAdding: false
+    property string webBusy: ""
+    property string webOutcome: ""
+    property bool webBad: false
+    function refreshWebApps() { if (!webLister.running) webLister.running = true; }
+    function webRun(kind, argv, okText, failText) {
+        if (webWorker.running) return;
+        webBusy = kind;
+        webOutcome = "";
+        webWorker.okText = okText;
+        webWorker.failText = failText;
+        webWorker.command = argv;
+        webWorker.running = true;
+    }
+    function addWebApp() {
+        const name = Machine.webAppName(webName.text);
+        const url = Machine.webAppUrl(webUrl.text);
+        webName.bad = name === "";
+        webUrl.bad = url === "" || !Links.safeLink(url);
+        if (webName.bad) { webName.take(); return; }
+        if (webUrl.bad) { webUrl.take(); return; }
+        webRun("add", [Paths.bin + "/kuwai-webapp", "install", name, url], name + " added", "Couldn’t add " + name);
+    }
+    function removeWebApp(app) {
+        webRun("remove:" + app.slug, [Paths.bin + "/kuwai-webapp", "remove", String(app.slug)], app.name + " removed", "Couldn’t remove " + app.name);
+    }
+    function openWebApp(app) {
+        const entry = DesktopEntries.byId(app.id);
+        if (entry) Apps.launch(entry);
+        else if (Links.safeLink(app.url)) Apps.open(app.url);
+    }
+
+    property var doctor: PanelCache.get("machine-doctor")
+    property bool doctorBusy: false
+    property bool doctorOpen: false
+    readonly property var doctorFindings: doctor && doctor.items ? doctor.items.filter(i => i.level !== "ok") : []
+    function runDoctor() {
+        if (doctorProbe.running) return;
+        doctorBusy = true;
+        doctorProbe.running = true;
+    }
+
+    Component.onCompleted: { hwProbe.running = true; lister.running = true; suiteProbe.running = true; webLister.running = true; }
+
+    Process {
+        id: webLister
+        command: [Paths.bin + "/kuwai-webapp", "list", "--json"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const list = JSON.parse(text);
+                    if (Array.isArray(list)) { machine.webApps = Machine.webApps(list); PanelCache.put("machine-webapps", list); }
+                } catch (e) {}
+            }
+        }
+    }
+    Process {
+        id: webWorker
+        property string okText: ""
+        property string failText: ""
+        onExited: (code, status) => {
+            const ok = code === 0;
+            machine.webBad = !ok;
+            machine.webOutcome = ok ? okText : failText;
+            if (ok && machine.webBusy === "add") { webName.clear(); webUrl.clear(); machine.webAdding = false; }
+            machine.webBusy = "";
+            machine.refreshWebApps();
+        }
+    }
+    Process {
+        id: doctorProbe
+        command: [Paths.bin + "/kuwai-doctor"]
+        environment: ({ NO_COLOR: "1", KUWAI_DOCTOR_NO_SMOKE: "1" })
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const report = Machine.doctorReport(text);
+                report.at = Date.now();
+                machine.doctor = report;
+                machine.doctorOpen = report.issues > 0;
+                machine.now = Date.now();
+                PanelCache.put("machine-doctor", report);
+            }
+        }
+        onRunningChanged: if (!running) machine.doctorBusy = false
+    }
 
     Connections {
         target: Updates
@@ -235,6 +321,211 @@ Column {
                 name: machine.suiteBad ? "warning" : "check"
                 size: Theme.sp(Theme.glyphS)
                 color: machine.suiteBad ? Theme.orange : Theme.green
+            }
+        }
+    }
+
+    SettingsGroup {
+        title: "Health check"
+        SettingsRow {
+            label: "Health check"
+            detail: machine.doctorBusy ? "Checking Hyprland, the shell, notifications and services…"
+                : machine.doctor && machine.doctor.summary ? machine.doctor.summary + (machine.doctor.at ? " · " + Machine.whenText(machine.doctor.at, machine.now) : "")
+                : machine.doctor ? "Couldn’t finish the check"
+                : "Hyprland, the shell, notifications and services"
+            Row {
+                spacing: Theme.s1
+                Button {
+                    visible: !!machine.doctor && machine.doctorFindings.length > 0
+                    anchors.verticalCenter: parent.verticalCenter
+                    height: Theme.sp(Theme.rowMark); size: Theme.tSub
+                    kind: "quiet"
+                    text: machine.doctorOpen ? "Hide" : "Details"
+                    label: machine.doctorOpen ? "Hide what the health check found" : "Show what the health check found"
+                    onClicked: machine.doctorOpen = !machine.doctorOpen
+                }
+                Button {
+                    anchors.verticalCenter: parent.verticalCenter
+                    height: Theme.sp(Theme.rowMark); size: Theme.tSub
+                    text: machine.doctorBusy ? "Checking…" : machine.doctor ? "Run again" : "Run check"
+                    label: "Run the health check"
+                    enabled: !machine.doctorBusy
+                    onClicked: machine.runDoctor()
+                }
+            }
+        }
+        Item {
+            visible: machine.doctorOpen && machine.doctorFindings.length > 0
+            width: parent.width
+            height: visible ? findings.height + Theme.s3 * 2 : 0
+            Column {
+                id: findings
+                x: Theme.rowInset + Theme.s1
+                y: Theme.s3
+                width: parent.width - 2 * x
+                spacing: Theme.s2
+                Repeater {
+                    model: machine.doctorFindings.slice(0, 8)
+                    Row {
+                        id: finding
+                        required property var modelData
+                        width: findings.width
+                        spacing: Theme.s2
+                        Icon {
+                            y: Theme.s1 / 2
+                            name: finding.modelData.level === "bad" ? "x-circle" : "warning"
+                            size: Theme.sp(Theme.glyphS)
+                            color: finding.modelData.level === "bad" ? Theme.red : Theme.orange
+                        }
+                        Column {
+                            width: finding.width - Theme.sp(Theme.glyphS) - finding.spacing
+                            spacing: Theme.s1 / 2
+                            Label {
+                                width: parent.width
+                                wrapMode: Text.Wrap
+                                text: finding.modelData.text
+                                size: Theme.tSub
+                            }
+                            Label {
+                                visible: (finding.modelData.more || []).length > 0
+                                width: parent.width
+                                wrapMode: Text.Wrap
+                                maximumLineCount: 4
+                                elide: Text.ElideRight
+                                text: (finding.modelData.more || []).join("\n")
+                                size: Theme.tFootnote
+                                color: Theme.textSecondary
+                            }
+                            Label {
+                                visible: finding.modelData.fix !== ""
+                                width: parent.width
+                                wrapMode: Text.Wrap
+                                text: finding.modelData.fix
+                                size: Theme.tFootnote
+                                color: Theme.textTertiary
+                            }
+                        }
+                    }
+                }
+                Label {
+                    visible: machine.doctorFindings.length > 8
+                    width: parent.width
+                    text: (machine.doctorFindings.length - 8) + " more in kuwai doctor"
+                    size: Theme.tFootnote
+                    color: Theme.textTertiary
+                }
+            }
+        }
+    }
+
+    SettingsGroup {
+        title: "Web apps"
+        SettingsRow {
+            label: "Web apps"
+            detail: machine.webApps.length ? (machine.webApps.length === 1 ? "1 site" : machine.webApps.length + " sites") + " in their own window" : "Sites that open in their own window, like an app"
+            Button {
+                height: Theme.sp(Theme.rowMark); size: Theme.tSub
+                kind: machine.webAdding ? "quiet" : "secondary"
+                icon: machine.webAdding ? "" : "plus"
+                text: machine.webAdding ? "Cancel" : "Add web app"
+                label: machine.webAdding ? "Stop adding a web app" : "Add a web app"
+                onClicked: {
+                    machine.webAdding = !machine.webAdding;
+                    if (machine.webAdding) Qt.callLater(() => webName.take());
+                    else { webName.bad = false; webUrl.bad = false; }
+                }
+            }
+        }
+        Item {
+            visible: machine.webAdding
+            width: parent.width
+            height: visible ? webForm.height + Theme.s3 * 2 : 0
+            Column {
+                id: webForm
+                x: Theme.rowInset + Theme.s1
+                y: Theme.s3
+                width: parent.width - 2 * x
+                spacing: Theme.s2
+                Field {
+                    id: webName
+                    width: parent.width
+                    placeholder: "Name"
+                    name: "Web app name"
+                    maximumLength: 64
+                    onEdited: bad = false
+                    onAccepted: webUrl.take()
+                }
+                Field {
+                    id: webUrl
+                    width: parent.width
+                    placeholder: "Address, like linear.app"
+                    name: "Web app address"
+                    maximumLength: 2048
+                    inputMethodHints: Qt.ImhUrlCharactersOnly | Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
+                    onEdited: bad = false
+                    onAccepted: machine.addWebApp()
+                }
+                Item {
+                    width: parent.width
+                    height: Math.max(webHint.implicitHeight, webAdd.height)
+                    Label {
+                        id: webHint
+                        anchors { left: parent.left; right: webAdd.left; rightMargin: Theme.s3; verticalCenter: parent.verticalCenter }
+                        wrapMode: Text.Wrap
+                        text: webName.bad ? "Give it a name with a letter or a number" : webUrl.bad ? "Only web addresses (http or https)" : "Opens in its own window from the launcher"
+                        size: Theme.tFootnote
+                        color: webName.bad || webUrl.bad ? Theme.orange : Theme.textTertiary
+                    }
+                    Button {
+                        id: webAdd
+                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                        height: Theme.sp(Theme.rowMark); size: Theme.tSub
+                        kind: "primary"
+                        text: machine.webBusy === "add" ? "Adding…" : "Add"
+                        label: "Add this web app"
+                        enabled: machine.webBusy === "" && webName.text.trim() !== "" && webUrl.text.trim() !== ""
+                        onClicked: machine.addWebApp()
+                    }
+                }
+            }
+        }
+        Repeater {
+            model: machine.webApps
+            SettingsRow {
+                id: webRow
+                required property var modelData
+                label: modelData.name
+                detail: modelData.host || "No address"
+                Row {
+                    spacing: Theme.s1
+                    Button {
+                        anchors.verticalCenter: parent.verticalCenter
+                        height: Theme.sp(Theme.rowMark); size: Theme.tSub
+                        kind: "quiet"
+                        icon: "arrow-square-out"
+                        text: "Open"
+                        label: "Open " + webRow.modelData.name
+                        onClicked: machine.openWebApp(webRow.modelData)
+                    }
+                    HoldPill {
+                        anchors.verticalCenter: parent.verticalCenter
+                        implicitHeight: Theme.sp(Theme.rowMark); size: Theme.tSub
+                        text: machine.webBusy === "remove:" + webRow.modelData.slug ? "Removing…" : "Hold to remove"
+                        settledText: "Removed"
+                        enabled: machine.webBusy === ""
+                        Accessible.name: "Hold to remove the web app " + webRow.modelData.name
+                        onConfirmed: machine.removeWebApp(webRow.modelData)
+                    }
+                }
+            }
+        }
+        SettingsRow {
+            visible: machine.webOutcome !== ""
+            label: machine.webOutcome
+            Icon {
+                name: machine.webBad ? "warning" : "check"
+                size: Theme.sp(Theme.glyphS)
+                color: machine.webBad ? Theme.orange : Theme.green
             }
         }
     }
