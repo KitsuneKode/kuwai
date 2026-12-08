@@ -14,6 +14,8 @@ is listed here.
   eliminating recurring `DDC discovery failed: timed out` errors.
 - `initialize_ddc()` now drains any active external ramp workers and releases
   all open `libddcutil` handles before running `ddcutil detect`.
+- `brightness.py --serve` now releases all open `libddcutil` handles cleanly on
+  shutdown, with regression coverage for mid-ramp cancellation and bus resets.
 
 ## 0.2.0 — 2026-12-08
 
