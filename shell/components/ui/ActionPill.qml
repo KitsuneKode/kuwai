@@ -7,6 +7,7 @@ Rectangle {
     property string text
     property string tone: "plain"
     property bool light: false
+    property real maxWidth: 0
     signal clicked()
 
     readonly property color fill: tone === "stop" ? Theme.redFill
@@ -15,7 +16,7 @@ Rectangle {
         : Theme.pill
     readonly property color ink: tone === "plain" && !light ? Theme.textPrimary : Theme.contrastInk(fill)
     height: Theme.sp(28)
-    implicitWidth: word.implicitWidth + Theme.sp(26)
+    implicitWidth: maxWidth > 0 ? Math.min(maxWidth, word.implicitWidth + Theme.sp(26)) : word.implicitWidth + Theme.sp(26)
     width: implicitWidth
     radius: height / 2
     color: area.containsMouse ? (tone === "plain" && !light ? Theme.pillHover : Qt.lighter(fill, 1.07)) : fill
@@ -25,6 +26,8 @@ Rectangle {
     Label {
         id: word
         anchors.centerIn: parent
+        width: p.maxWidth > 0 ? Math.min(implicitWidth, Math.max(0, p.width - Theme.sp(26))) : implicitWidth
+        elide: Text.ElideRight
         text: p.text
         size: Theme.tFootnote
         weight: Theme.wSemibold

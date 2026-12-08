@@ -474,7 +474,7 @@
     "lyricsStage": {
      "status": "found",
      "synced": "",
-     "plain": "Verse one, sung softly over a piano that nobody tuned since the winter before last and still somehow sounds right\n\nAntidisestablishmentarianism-without-a-single-space-anywhere-in-the-whole-line-at-all\n写真の中の海はまだ青いままで\nChorus\nHold it while it's burning\nLet it settle when it sleeps\nHold it while it's burning\nLet it settle when it sleeps\nBridge (spoken)\nOutro",
+     "plain": "Verse one, sung softly over a piano that nobody tuned since the winter before last and still somehow sounds right\n\nAntidisestablishmentarianism-without-a-single-space-anywhere-in-the-whole-line-at-all\n\u5199\u771f\u306e\u4e2d\u306e\u6d77\u306f\u307e\u3060\u9752\u3044\u307e\u307e\u3067\nChorus\nHold it while it's burning\nLet it settle when it sleeps\nHold it while it's burning\nLet it settle when it sleeps\nBridge (spoken)\nOutro",
      "source": "cache"
     }
    },
@@ -607,7 +607,7 @@
        "identity": "Mozilla Firefox",
        "desktopEntry": "firefox",
        "dbusName": "org.mpris.MediaPlayer2.firefox.instance_1_42",
-       "trackTitle": "Building a Dynamic Island in QML — full walkthrough",
+       "trackTitle": "Building a Dynamic Island in QML \u2014 full walkthrough",
        "trackArtist": "Kuwai Notes",
        "trackArtUrl": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAKAAAABaCAIAAACwpMoFAAACWklEQVR42u2d2UpCURSG144eoQszCZp7lOboqsimq+oJGkCQKJsgIioru2mmrqLZRymbIMp8C7s40Z00ncG9+D42ojjh+vyXnOU5asoa0yJ5I+Kcfp3hoo6LJQKqKXWMA4IBwYBgQDAgGBAMCEYw2A+TLBIMCAYEA4IBwYBgQDCCAcFgB0yySDAgGBAMCPaM08XnQld1j1Ui2FbOFp6+vc3J4otzpmc8gmBrOJ9//O1djhdeRaR3IoLgouZi7uE/dz+afxWR6GSFou1g53glFevyf3a/OJx7U1MTPYIvZ+9dfOMfzma1CFbBVeLe9cc8SGRp0UWxrhIZj6qzn8jSogNe1zMZTxOwP/OO4MDWzXTGhy63N22xY0aVP8PwGex/fKfufCvT3lSOBBNiEuzeSsfvfK7UbjxHggkxs2gE+92iLSQduw3keXdiORJMiBGMYAQjGMEIRjCCEYxgQDCCixgrZ9FNS42BFGtoKcQ+WUCLpj/Tor/v0ssNPldqcDnE14XElwS7t5pX/AvxwEqIXXaILwl2PcSr9X7Ed7Wc/aIDWy1r3jruXytnx/eAV+u6V47718MculIcjpN1rtvtS4YVVEbPJKvNVcfRZFhHWVQdAN62UeuO3Y0KNTXRtpnUvllrRM5H/3iof+9mRCRvFNVE53Zwx1aNETkb+cVPsfRsRYyIUVcNzYOOzlS106hOhwv+nlJ3qvLz75RNnm+TbKVru6rg/2Vrf/mMKhEMCAYEQ1CDDiDBgGBAMCAYEAwIBgQjGBAMNsAkiwQDggHBgGBAMCAYEIxgUMMHheynH7TO6VcAAAAASUVORK5CYII=",
        "metadata": {},
@@ -707,7 +707,7 @@
        "start": 1794999600000,
        "end": 1795005000000,
        "title": "Design review: the island's panels at large text",
-       "location": "Room 4 · second floor",
+       "location": "Room 4 \u00b7 second floor",
        "allDay": false
       },
       {
@@ -1177,7 +1177,7 @@
          "does": "Enter in the window you spoke over"
         },
         {
-         "say": "new line · new paragraph",
+         "say": "new line \u00b7 new paragraph",
          "does": "A line break that does not send"
         },
         {
@@ -1185,7 +1185,7 @@
          "does": "Remove what you just dictated"
         },
         {
-         "say": "undo · redo · copy that · paste · cut that · select all",
+         "say": "undo \u00b7 redo \u00b7 copy that \u00b7 paste \u00b7 cut that \u00b7 select all",
          "does": "The app's own"
         }
        ]
@@ -1194,15 +1194,15 @@
        "area": "Screens",
        "items": [
         {
-         "say": "next monitor · previous monitor",
+         "say": "next monitor \u00b7 previous monitor",
          "does": "Focus the next or previous screen"
         },
         {
-         "say": "focus the left screen · monitor 2",
+         "say": "focus the left screen \u00b7 monitor 2",
          "does": "Focus a screen by side, or by number from the left"
         },
         {
-         "say": "move this to monitor 2 · to the other screen",
+         "say": "move this to monitor 2 \u00b7 to the other screen",
          "does": "Move the window to another screen"
         }
        ]
@@ -1211,15 +1211,15 @@
        "area": "Windows",
        "items": [
         {
-         "say": "fullscreen · maximise",
+         "say": "fullscreen \u00b7 maximise",
          "does": "Fill the screen, or the space between bar and gaps"
         },
         {
-         "say": "float this · tile this",
+         "say": "float this \u00b7 tile this",
          "does": "Float or tile the window"
         },
         {
-         "say": "pin this · unpin this",
+         "say": "pin this \u00b7 unpin this",
          "does": "Keep the window on every workspace"
         },
         {
@@ -1232,11 +1232,11 @@
        "area": "Apps",
        "items": [
         {
-         "say": "open Firefox · launch Spotify",
+         "say": "open Firefox \u00b7 launch Spotify",
          "does": "Go to the app, or start it when it isn't open"
         },
         {
-         "say": "new terminal · new Zen window",
+         "say": "new terminal \u00b7 new Zen window",
          "does": "A new window"
         },
         {
@@ -1318,7 +1318,7 @@
          "does": "Enter in the window you spoke over"
         },
         {
-         "say": "new line · new paragraph",
+         "say": "new line \u00b7 new paragraph",
          "does": "A line break that does not send"
         }
        ]
@@ -1327,7 +1327,7 @@
        "area": "A very long area name that a translation or a module could bring along with it",
        "items": [
         {
-         "say": "move this window to the screen on the far left of the desk · move it to the other monitor · send this over there",
+         "say": "move this window to the screen on the far left of the desk \u00b7 move it to the other monitor \u00b7 send this over there",
          "does": "Moves the window you were in to another screen, keeping its size where the screen allows it, and follows it"
         }
        ]
@@ -2785,7 +2785,7 @@
       {
        "label": "Reference clones",
        "bytes": 2300000000.0,
-       "detail": "other dotfiles kept to study · re-clonable",
+       "detail": "other dotfiles kept to study \u00b7 re-clonable",
        "safe": false,
        "paths": [
         "/home/ada/Projects/rice/refs"
@@ -3289,7 +3289,7 @@
       {
        "label": "Reference clones",
        "bytes": 2300000000.0,
-       "detail": "other dotfiles kept to study · re-clonable",
+       "detail": "other dotfiles kept to study \u00b7 re-clonable",
        "safe": false,
        "paths": [
         "/home/ada/Projects/rice/refs"
@@ -3352,7 +3352,7 @@
       {
        "label": "Reference clones",
        "bytes": 2300000000.0,
-       "detail": "other dotfiles kept to study · re-clonable",
+       "detail": "other dotfiles kept to study \u00b7 re-clonable",
        "safe": false,
        "paths": [
         "/home/ada/Projects/rice/refs"
@@ -3461,7 +3461,7 @@
       },
       {
        "expr": "72 f in c",
-       "value": "22.2222 °C",
+       "value": "22.2222 \u00b0C",
        "at": 0
       },
       {
@@ -3644,7 +3644,7 @@
        },
        {
         "address": "b2",
-        "title": "Hyprland Wiki — Binds",
+        "title": "Hyprland Wiki \u2014 Binds",
         "wayland": null,
         "lastIpcObject": {
          "class": "zen"
@@ -3668,7 +3668,7 @@
        },
        {
         "address": "d4",
-        "title": "kuwai — binds.lua",
+        "title": "kuwai \u2014 binds.lua",
         "wayland": null,
         "lastIpcObject": {
          "class": "code"
@@ -3731,7 +3731,7 @@
        },
        {
         "address": "b2",
-        "title": "Hyprland Wiki — Binds",
+        "title": "Hyprland Wiki \u2014 Binds",
         "wayland": null,
         "lastIpcObject": {
          "class": "zen"
@@ -3755,7 +3755,7 @@
        },
        {
         "address": "d4",
-        "title": "kuwai — binds.lua",
+        "title": "kuwai \u2014 binds.lua",
         "wayland": null,
         "lastIpcObject": {
          "class": "code"
@@ -3823,7 +3823,7 @@
        },
        {
         "address": "b2",
-        "title": "Hyprland Wiki — Binds",
+        "title": "Hyprland Wiki \u2014 Binds",
         "wayland": null,
         "lastIpcObject": {
          "class": "zen"
@@ -3891,7 +3891,7 @@
        },
        {
         "address": "b2",
-        "title": "Hyprland Wiki — Binds",
+        "title": "Hyprland Wiki \u2014 Binds",
         "wayland": null,
         "lastIpcObject": {
          "class": "zen"
@@ -3935,7 +3935,7 @@
       },
       {
        "address": "a7c",
-       "title": "kuwai — DESIGN.md",
+       "title": "kuwai \u2014 DESIGN.md",
        "wayland": null,
        "lastIpcObject": {
         "class": "code"
@@ -3984,7 +3984,7 @@
        },
        {
         "address": "a7c",
-        "title": "kuwai — DESIGN.md",
+        "title": "kuwai \u2014 DESIGN.md",
         "wayland": null,
         "lastIpcObject": {
          "class": "code"
@@ -4052,7 +4052,7 @@
       },
       {
        "address": "a7c",
-       "title": "kuwai — DESIGN.md",
+       "title": "kuwai \u2014 DESIGN.md",
        "wayland": null,
        "lastIpcObject": {
         "class": "code"
@@ -5241,7 +5241,7 @@
           {
            "id": "opus",
            "kind": "opus",
-           "label": "Weekly · Opus",
+           "label": "Weekly \u00b7 Opus",
            "used": 71,
            "resetsAt": "@now+518400000ms",
            "durationMins": 10080
@@ -5962,7 +5962,7 @@
           {
            "id": "opus",
            "kind": "opus",
-           "label": "Weekly · Opus",
+           "label": "Weekly \u00b7 Opus",
            "used": 71,
            "resetsAt": "@now+518400000ms",
            "durationMins": 10080
@@ -15393,13 +15393,13 @@
       {
        "id": "disk-trend:/home/ada/Depot",
        "level": "warn",
-       "glyph": "󰋊",
+       "glyph": "\udb80\udeca",
        "panel": "caches",
        "action": "Free space",
        "disk": "/home/ada/Depot",
        "step": 2,
        "title": "Depot disk at 86%",
-       "detail": "Over its 80% limit · 30 GB free",
+       "detail": "Over its 80% limit \u00b7 30 GB free",
        "name": "Depot",
        "brief": "Over its 80% limit"
       }
@@ -15883,7 +15883,7 @@
          "unit": "app-worst-0.scope",
          "id": "worst0",
          "launcher": "",
-         "label": "Visual Studio Code – Insiders, the preview build of the next release with every extension on",
+         "label": "Visual Studio Code \u2013 Insiders, the preview build of the next release with every extension on",
          "main": "worst",
          "pid": 4198,
          "start": 1000,
@@ -17057,7 +17057,7 @@
         "nid": 202,
         "time": "@now-300000ms",
         "app": "Backups",
-        "title": "Backup failed: the disk named “Archive (external, 4 TB, the old one from the drawer)” was not found",
+        "title": "Backup failed: the disk named \u201cArchive (external, 4 TB, the old one from the drawer)\u201d was not found",
         "body": "Plug the disk in, or choose another destination in Settings.",
         "full": "",
         "thread": "",
@@ -17204,9 +17204,9 @@
        {
         "nid": 206,
         "time": "@now-720000ms",
-        "app": "日本語のアプリ",
-        "title": "通知のタイトル",
-        "body": "本文がここに入ります。とても長い文章です。",
+        "app": "\u65e5\u672c\u8a9e\u306e\u30a2\u30d7\u30ea",
+        "title": "\u901a\u77e5\u306e\u30bf\u30a4\u30c8\u30eb",
+        "body": "\u672c\u6587\u304c\u3053\u3053\u306b\u5165\u308a\u307e\u3059\u3002\u3068\u3066\u3082\u9577\u3044\u6587\u7ae0\u3067\u3059\u3002",
         "full": "",
         "thread": "",
         "status": "",
@@ -17214,7 +17214,7 @@
         "statusTone": "",
         "icon": "",
         "savedIcon": "",
-        "groupKey": "日本語のアプリ",
+        "groupKey": "\u65e5\u672c\u8a9e\u306e\u30a2\u30d7\u30ea",
         "focusClass": "",
         "jump": "",
         "event": "",
@@ -18018,7 +18018,7 @@
        "id": "b901",
        "kind": "bind",
        "group": "Dictation",
-       "text": "Tap to send · hold to say a command",
+       "text": "Tap to send \u00b7 hold to say a command",
        "keys": "F10",
        "aid": "F10",
        "def": "F10",
@@ -18035,7 +18035,7 @@
     [
      "KeyBinds",
      "replaced",
-     "SUPER + CTRL + N: [Utilities] Blank the other screen ← replaced by Blank"
+     "SUPER + CTRL + N: [Utilities] Blank the other screen \u2190 replaced by Blank"
     ]
    ]
   },
@@ -18473,7 +18473,7 @@
        "id": "b901",
        "kind": "bind",
        "group": "Dictation",
-       "text": "Tap to send · hold to say a command",
+       "text": "Tap to send \u00b7 hold to say a command",
        "keys": "F10",
        "aid": "F10",
        "def": "F10",
@@ -18926,7 +18926,7 @@
        "id": "b901",
        "kind": "bind",
        "group": "Dictation",
-       "text": "Tap to send · hold to say a command",
+       "text": "Tap to send \u00b7 hold to say a command",
        "keys": "F10",
        "aid": "F10",
        "def": "F10",
@@ -19169,13 +19169,13 @@
     "extLoaded": true,
     "extHits": [
      {
-      "title": "KitsuneKode/kuwai · Notch surface",
-      "sub": "Pull request #41 · merged",
+      "title": "KitsuneKode/kuwai \u00b7 Notch surface",
+      "sub": "Pull request #41 \u00b7 merged",
       "url": "https://github.com/KitsuneKode/kuwai/pull/41"
      },
      {
       "title": "Island morph between panels",
-      "sub": "Issue #38 · open",
+      "sub": "Issue #38 \u00b7 open",
       "url": "https://github.com/KitsuneKode/kuwai/issues/38"
      },
      {
@@ -19669,8 +19669,8 @@
      {
       "pid": 6002,
       "start": 1,
-      "name": "写真ビューア",
-      "exe": "写真ビューア",
+      "name": "\u5199\u771f\u30d3\u30e5\u30fc\u30a2",
+      "exe": "\u5199\u771f\u30d3\u30e5\u30fc\u30a2",
       "app": "",
       "user": "you",
       "mine": true,
@@ -19991,8 +19991,8 @@
         },
         {
          "id": 66,
-         "path": "/home/test/Documents/Archive/2026/Household/Paperwork/Final final v7 – signed scan of the tenancy agreement renewal with every annex (2).pdf",
-         "name": "Final final v7 – signed scan of the tenancy agreement renewal with every annex (2).pdf",
+         "path": "/home/test/Documents/Archive/2026/Household/Paperwork/Final final v7 \u2013 signed scan of the tenancy agreement renewal with every annex (2).pdf",
+         "name": "Final final v7 \u2013 signed scan of the tenancy agreement renewal with every annex (2).pdf",
          "kind": "pdf",
          "mime": "application/pdf",
          "size": 48200000000,
@@ -20044,7 +20044,7 @@
        "label": "Package downloads (pacman)",
        "bytes": 10522669875,
        "tag": "check first",
-       "why": "Older versions you can go back to. Settings → Software Update can prune them after each update",
+       "why": "Older versions you can go back to. Settings \u2192 Software Update can prune them after each update",
        "clearable": false
       },
       {
@@ -20228,7 +20228,7 @@
        "label": "Package downloads (pacman)",
        "bytes": 10522669875,
        "tag": "check first",
-       "why": "Older versions you can go back to. Settings → Software Update can prune them after each update",
+       "why": "Older versions you can go back to. Settings \u2192 Software Update can prune them after each update",
        "clearable": false
       },
       {
@@ -20410,7 +20410,7 @@
          "label": "Package downloads (pacman)",
          "bytes": 10522669875,
          "tag": "check first",
-         "why": "Older versions you can go back to. Settings → Software Update can prune them after each update",
+         "why": "Older versions you can go back to. Settings \u2192 Software Update can prune them after each update",
          "clearable": false
         },
         {
@@ -20479,7 +20479,7 @@
        "label": "Package downloads (pacman)",
        "bytes": 51754355916,
        "tag": "check first",
-       "why": "Older versions you can go back to. Settings → Software Update can prune them after each update",
+       "why": "Older versions you can go back to. Settings \u2192 Software Update can prune them after each update",
        "clearable": false
       },
       {
@@ -20649,7 +20649,7 @@
        "label": "Package downloads (pacman)",
        "bytes": 10522669875,
        "tag": "check first",
-       "why": "Older versions you can go back to. Settings → Software Update can prune them after each update",
+       "why": "Older versions you can go back to. Settings \u2192 Software Update can prune them after each update",
        "clearable": false
       },
       {
@@ -20729,7 +20729,7 @@
        "label": "Package downloads (pacman)",
        "bytes": 10522669875,
        "tag": "check first",
-       "why": "Older versions you can go back to. Settings → Software Update can prune them after each update",
+       "why": "Older versions you can go back to. Settings \u2192 Software Update can prune them after each update",
        "clearable": false
       },
       {
@@ -20911,7 +20911,7 @@
        "label": "Package downloads (pacman)",
        "bytes": 51754355916,
        "tag": "check first",
-       "why": "Older versions you can go back to. Settings → Software Update can prune them after each update",
+       "why": "Older versions you can go back to. Settings \u2192 Software Update can prune them after each update",
        "clearable": false
       },
       {
@@ -21112,7 +21112,7 @@
    "props": {
     "forcePid": 4242,
     "forceStart": "123",
-    "stopNote": ":3000 didn't stop · Force stop ends it"
+    "stopNote": ":3000 didn't stop \u00b7 Force stop ends it"
    },
    "late": [
     [
@@ -21402,7 +21402,7 @@
     "preview": true
    },
    "fake": {
-    "error": "Too many tries · try again in 4:52",
+    "error": "Too many tries \u00b7 try again in 4:52",
     "failures": 3
    }
   },
@@ -21443,7 +21443,7 @@
    "fake": {
     "password": "hunter2",
     "checking": true,
-    "note": "Checking…"
+    "note": "Checking\u2026"
    }
   },
   {
@@ -25378,7 +25378,7 @@
        "Hyprland",
        "Quickshell"
       ],
-      "warnings": "2 new config files beside yours (.pacnew) · 1 pacman hook failed",
+      "warnings": "2 new config files beside yours (.pacnew) \u00b7 1 pacman hook failed",
       "orphans": [
        "python-wheel",
        "meson",
@@ -25440,7 +25440,7 @@
        "Hyprland",
        "Quickshell"
       ],
-      "warnings": "12 new config files beside yours (.pacnew) · 3 pacman hooks failed · the initramfs may not have built: check the log before you restart",
+      "warnings": "12 new config files beside yours (.pacnew) \u00b7 3 pacman hooks failed \u00b7 the initramfs may not have built: check the log before you restart",
       "orphans": [
        "a-package-with-an-unusually-long-name-for-testing-bin-0",
        "a-package-with-an-unusually-long-name-for-testing-bin-1",
@@ -27695,7 +27695,7 @@
        "id": "b206",
        "kind": "bind",
        "group": "Dictation",
-       "text": "Tap to send · hold to say a command",
+       "text": "Tap to send \u00b7 hold to say a command",
        "keys": "F10",
        "aid": "F10",
        "def": "F10",
@@ -27921,7 +27921,7 @@
        "id": "b206",
        "kind": "bind",
        "group": "Dictation",
-       "text": "Tap to send · hold to say a command",
+       "text": "Tap to send \u00b7 hold to say a command",
        "keys": "F10",
        "aid": "F10",
        "def": "F10",
@@ -28131,7 +28131,7 @@
        "id": "b206",
        "kind": "bind",
        "group": "Dictation",
-       "text": "Tap to send · hold to say a command",
+       "text": "Tap to send \u00b7 hold to say a command",
        "keys": "F10",
        "aid": "F10",
        "def": "F10",
@@ -28326,7 +28326,7 @@
        "id": "b206",
        "kind": "bind",
        "group": "Dictation",
-       "text": "Tap to send · hold to say a command",
+       "text": "Tap to send \u00b7 hold to say a command",
        "keys": "F10",
        "aid": "F10",
        "def": "F10",
@@ -28552,7 +28552,7 @@
        "id": "b206",
        "kind": "bind",
        "group": "Dictation",
-       "text": "Tap to send · hold to say a command",
+       "text": "Tap to send \u00b7 hold to say a command",
        "keys": "F10",
        "aid": "F10",
        "def": "F10",
@@ -28778,7 +28778,7 @@
        "id": "b206",
        "kind": "bind",
        "group": "Dictation",
-       "text": "Tap to send · hold to say a command",
+       "text": "Tap to send \u00b7 hold to say a command",
        "keys": "F10",
        "aid": "F10",
        "def": "F10",
@@ -28990,7 +28990,7 @@
        "id": "b206",
        "kind": "bind",
        "group": "Dictation",
-       "text": "Tap to send · hold to say a command",
+       "text": "Tap to send \u00b7 hold to say a command",
        "keys": "F10",
        "aid": "F10",
        "def": "F10",
@@ -29156,7 +29156,7 @@
        "id": "b206",
        "kind": "bind",
        "group": "Dictation",
-       "text": "Tap to send · hold to say a command",
+       "text": "Tap to send \u00b7 hold to say a command",
        "keys": "F10",
        "aid": "F10",
        "def": "F10",
@@ -29384,7 +29384,7 @@
        "id": "b206",
        "kind": "bind",
        "group": "Dictation",
-       "text": "Tap to send · hold to say a command",
+       "text": "Tap to send \u00b7 hold to say a command",
        "keys": "F10",
        "aid": "F10",
        "def": "F10",
@@ -29610,7 +29610,7 @@
        "id": "b206",
        "kind": "bind",
        "group": "Dictation",
-       "text": "Tap to send · hold to say a command",
+       "text": "Tap to send \u00b7 hold to say a command",
        "keys": "F10",
        "aid": "F10",
        "def": "F10",
@@ -29856,7 +29856,7 @@
        "id": "b206",
        "kind": "bind",
        "group": "Dictation",
-       "text": "Tap to send · hold to say a command",
+       "text": "Tap to send \u00b7 hold to say a command",
        "keys": "F10",
        "aid": "F10",
        "def": "F10",
@@ -30101,7 +30101,7 @@
        "id": "b206",
        "kind": "bind",
        "group": "Dictation",
-       "text": "Tap to send · hold to say a command",
+       "text": "Tap to send \u00b7 hold to say a command",
        "keys": "F10",
        "aid": "F10",
        "def": "F10",
@@ -30349,7 +30349,7 @@
        "id": "b206",
        "kind": "bind",
        "group": "Dictation",
-       "text": "Tap to send · hold to say a command",
+       "text": "Tap to send \u00b7 hold to say a command",
        "keys": "F10",
        "aid": "F10",
        "def": "F10",
@@ -30575,7 +30575,7 @@
        "id": "b206",
        "kind": "bind",
        "group": "Dictation",
-       "text": "Tap to send · hold to say a command",
+       "text": "Tap to send \u00b7 hold to say a command",
        "keys": "F10",
        "aid": "F10",
        "def": "F10",
@@ -30619,7 +30619,7 @@
          "does": "Enter in the window you spoke over"
         },
         {
-         "say": "new line · new paragraph",
+         "say": "new line \u00b7 new paragraph",
          "does": "A line break that does not send"
         }
        ]
@@ -30628,11 +30628,11 @@
        "area": "Agents",
        "items": [
         {
-         "say": "allow · deny · allow always",
+         "say": "allow \u00b7 deny \u00b7 allow always",
          "does": "The approval waiting in the window you were in, else the only one"
         },
         {
-         "say": "allow 2 · deny claude",
+         "say": "allow 2 \u00b7 deny claude",
          "does": "One of several, by its number or its agent"
         }
        ]
@@ -30641,11 +30641,11 @@
        "area": "Screens",
        "items": [
         {
-         "say": "next monitor · previous monitor",
+         "say": "next monitor \u00b7 previous monitor",
          "does": "Focus the next or previous screen"
         },
         {
-         "say": "focus the left screen · monitor 2",
+         "say": "focus the left screen \u00b7 monitor 2",
          "does": "Focus a screen by side, or by number from the left"
         }
        ]
@@ -30863,7 +30863,7 @@
        "id": "b206",
        "kind": "bind",
        "group": "Dictation",
-       "text": "Tap to send · hold to say a command",
+       "text": "Tap to send \u00b7 hold to say a command",
        "keys": "F10",
        "aid": "F10",
        "def": "F10",
@@ -31089,7 +31089,7 @@
        "id": "b206",
        "kind": "bind",
        "group": "Dictation",
-       "text": "Tap to send · hold to say a command",
+       "text": "Tap to send \u00b7 hold to say a command",
        "keys": "F10",
        "aid": "F10",
        "def": "F10",
@@ -31307,7 +31307,7 @@
        "id": "b206",
        "kind": "bind",
        "group": "Dictation",
-       "text": "Tap to send · hold to say a command",
+       "text": "Tap to send \u00b7 hold to say a command",
        "keys": "F10",
        "aid": "F10",
        "def": "F10",
@@ -31520,7 +31520,7 @@
        "id": "b206",
        "kind": "bind",
        "group": "Dictation",
-       "text": "Tap to send · hold to say a command",
+       "text": "Tap to send \u00b7 hold to say a command",
        "keys": "F10",
        "aid": "F10",
        "def": "F10",
@@ -31749,7 +31749,7 @@
        "id": "b206",
        "kind": "bind",
        "group": "Dictation",
-       "text": "Tap to send · hold to say a command",
+       "text": "Tap to send \u00b7 hold to say a command",
        "keys": "F10",
        "aid": "F10",
        "def": "F10",
@@ -31978,7 +31978,7 @@
        "id": "b206",
        "kind": "bind",
        "group": "Dictation",
-       "text": "Tap to send · hold to say a command",
+       "text": "Tap to send \u00b7 hold to say a command",
        "keys": "F10",
        "aid": "F10",
        "def": "F10",
@@ -41487,8 +41487,8 @@
         "text": "So the thing I keep coming back to is that the restart banner stays visible after the daemon restarts, and it stays there even after you've dismissed it twice, which on a laptop that sleeps a lot means you see it every single morning, and nobody on the support channel could tell me why it happens only with the Omarchy package and not with the AUR one.",
         "source": "loopback",
         "speakerId": "Remote 3",
-        "label": "Dr. Anneliese Grünwald-Montgomery (Partner Success, EMEA)",
-        "who": "Dr. Anneliese Grünwald-Montgomery (Partner Success, EMEA)",
+        "label": "Dr. Anneliese Gr\u00fcnwald-Montgomery (Partner Success, EMEA)",
+        "who": "Dr. Anneliese Gr\u00fcnwald-Montgomery (Partner Success, EMEA)",
         "you": false
        },
        {
@@ -42047,7 +42047,7 @@
       },
       {
        "id": "00000002-0000-4000-8000-000000000002",
-       "title": "Ünïcödé — 会議 · Réunion d'équipe hebdomadaire",
+       "title": "\u00dcn\u00efc\u00f6d\u00e9 \u2014 \u4f1a\u8b70 \u00b7 R\u00e9union d'\u00e9quipe hebdomadaire",
        "startedAt": "@now-90000000ms",
        "endedAt": 0,
        "secs": 61,
@@ -42854,8 +42854,8 @@
         "text": "So the thing I keep coming back to is that the restart banner stays visible after the daemon restarts, and it stays there even after you've dismissed it twice, which on a laptop that sleeps a lot means you see it every single morning, and nobody on the support channel could tell me why it happens only with the Omarchy package and not with the AUR one.",
         "source": "loopback",
         "speakerId": "Remote 3",
-        "label": "Dr. Anneliese Grünwald-Montgomery (Partner Success, EMEA)",
-        "who": "Dr. Anneliese Grünwald-Montgomery (Partner Success, EMEA)",
+        "label": "Dr. Anneliese Gr\u00fcnwald-Montgomery (Partner Success, EMEA)",
+        "who": "Dr. Anneliese Gr\u00fcnwald-Montgomery (Partner Success, EMEA)",
         "you": false
        },
        {
@@ -45610,7 +45610,7 @@
       "at": "@now-1200ms",
       "take": "",
       "cls": "",
-      "ask": "Claude · kuwai · Run: npm test -- --watch=false"
+      "ask": "Claude \u00b7 kuwai \u00b7 Run: npm test -- --watch=false"
      }
     ]
    ],
@@ -45701,7 +45701,7 @@
       "at": "@now-1200ms",
       "take": "",
       "cls": "",
-      "ask": "Claude · kittymux-production-hotfix · Run: pnpm --filter @scope/really-long-package run test:integrati…"
+      "ask": "Claude \u00b7 kittymux-production-hotfix \u00b7 Run: pnpm --filter @scope/really-long-package run test:integrati\u2026"
      }
     ]
    ],
@@ -46149,7 +46149,7 @@
       "chars": 0,
       "limit": false,
       "verb": "tell",
-      "say": "Told Codex · shuush",
+      "say": "Told Codex \u00b7 shuush",
       "heard": "",
       "near": "",
       "hint": [],
@@ -46238,7 +46238,7 @@
       "chars": 0,
       "limit": false,
       "verb": "keys",
-      "say": "Pressed Ctrl+Shift+Tab ×3",
+      "say": "Pressed Ctrl+Shift+Tab \u00d73",
       "heard": "",
       "near": "",
       "hint": [],
@@ -46327,7 +46327,7 @@
       "chars": 0,
       "limit": false,
       "verb": "send",
-      "say": "Sent · T3 Code",
+      "say": "Sent \u00b7 T3 Code",
       "heard": "",
       "near": "",
       "hint": [],
@@ -46512,7 +46512,7 @@
       "options": [],
       "hold": 6000,
       "voice": true,
-      "what": "Claude · kittymux · Run: pnpm test"
+      "what": "Claude \u00b7 kittymux \u00b7 Run: pnpm test"
      }
     ]
    ],
@@ -46603,11 +46603,11 @@
       "options": [
        {
         "n": 1,
-        "say": "Zen · GitHub"
+        "say": "Zen \u00b7 GitHub"
        },
        {
         "n": 2,
-        "say": "Firefox · Docs"
+        "say": "Firefox \u00b7 Docs"
        }
       ],
       "hold": 6000
@@ -46701,11 +46701,11 @@
       "options": [
        {
         "n": 1,
-        "say": "Claude · kuwai · Run: npm test"
+        "say": "Claude \u00b7 kuwai \u00b7 Run: npm test"
        },
        {
         "n": 2,
-        "say": "Codex · shuush · Edit: island.qml"
+        "say": "Codex \u00b7 shuush \u00b7 Edit: island.qml"
        }
       ],
       "hold": 6000,
@@ -47167,13 +47167,13 @@
       "chars": 0,
       "limit": false,
       "verb": "status",
-      "say": "1 needs you · 2 working",
+      "say": "1 needs you \u00b7 2 working",
       "heard": "",
       "near": "",
       "hint": [
-       "1 Claude · kuwai · Approval",
-       "2 Codex · shuush · working",
-       "3 Claude · kittymux · working"
+       "1 Claude \u00b7 kuwai \u00b7 Approval",
+       "2 Codex \u00b7 shuush \u00b7 working",
+       "3 Claude \u00b7 kittymux \u00b7 working"
       ],
       "options": [],
       "hold": 0
@@ -47260,15 +47260,15 @@
       "chars": 0,
       "limit": false,
       "verb": "status",
-      "say": "3 need you · 4 working · 1 stopped",
+      "say": "3 need you \u00b7 4 working \u00b7 1 stopped",
       "heard": "",
       "near": "",
       "hint": [
-       "1 Claude · kittymux-production-hotfix · Approval",
-       "2 Codex · shuush · Question",
-       "3 Antigravity · a very long thread title th… · Needs you",
-       "4 Claude · kuwai · working",
-       "5 OpenCode · rice · working"
+       "1 Claude \u00b7 kittymux-production-hotfix \u00b7 Approval",
+       "2 Codex \u00b7 shuush \u00b7 Question",
+       "3 Antigravity \u00b7 a very long thread title th\u2026 \u00b7 Needs you",
+       "4 Claude \u00b7 kuwai \u00b7 working",
+       "5 OpenCode \u00b7 rice \u00b7 working"
       ],
       "options": [],
       "hold": 0
@@ -47444,7 +47444,7 @@
       "chars": 0,
       "limit": false,
       "verb": "allow",
-      "say": "Not done · it changed",
+      "say": "Not done \u00b7 it changed",
       "heard": "",
       "near": "",
       "hint": [],
@@ -47533,7 +47533,7 @@
       "chars": 0,
       "limit": false,
       "verb": "keys",
-      "say": "Not done · window closed",
+      "say": "Not done \u00b7 window closed",
       "heard": "",
       "near": "",
       "hint": [],
@@ -47622,7 +47622,7 @@
       "chars": 0,
       "limit": false,
       "verb": "keys",
-      "say": "Couldn’t press that",
+      "say": "Couldn\u2019t press that",
       "heard": "",
       "near": "",
       "hint": [],
@@ -47895,7 +47895,7 @@
       "at": "@now-1200ms",
       "take": "",
       "cls": "",
-      "ask": "Claude · kuwai · Run: npm test -- --watch=false"
+      "ask": "Claude \u00b7 kuwai \u00b7 Run: npm test -- --watch=false"
      }
     ]
    ]
@@ -48071,7 +48071,7 @@
       "options": [],
       "hold": 6000,
       "voice": true,
-      "what": "Claude · kittymux · Run: pnpm test"
+      "what": "Claude \u00b7 kittymux \u00b7 Run: pnpm test"
      }
     ]
    ]
@@ -48160,15 +48160,15 @@
       "options": [
        {
         "n": 1,
-        "say": "Zen · GitHub"
+        "say": "Zen \u00b7 GitHub"
        },
        {
         "n": 2,
-        "say": "Firefox · Docs"
+        "say": "Firefox \u00b7 Docs"
        },
        {
         "n": 3,
-        "say": "Chromium · a page with a very long title that goes on"
+        "say": "Chromium \u00b7 a page with a very long title that goes on"
        }
       ],
       "hold": 6000
@@ -48260,11 +48260,11 @@
       "options": [
        {
         "n": 1,
-        "say": "Claude · kuwai · Run: npm test"
+        "say": "Claude \u00b7 kuwai \u00b7 Run: npm test"
        },
        {
         "n": 2,
-        "say": "Codex · shuush · Edit: island.qml"
+        "say": "Codex \u00b7 shuush \u00b7 Edit: island.qml"
        }
       ],
       "hold": 6000,
@@ -48537,13 +48537,13 @@
       "chars": 0,
       "limit": false,
       "verb": "status",
-      "say": "1 needs you · 2 working",
+      "say": "1 needs you \u00b7 2 working",
       "heard": "",
       "near": "",
       "hint": [
-       "1 Claude · kuwai · Approval",
-       "2 Codex · shuush · working",
-       "3 Claude · kittymux · working"
+       "1 Claude \u00b7 kuwai \u00b7 Approval",
+       "2 Codex \u00b7 shuush \u00b7 working",
+       "3 Claude \u00b7 kittymux \u00b7 working"
       ],
       "options": [],
       "hold": 0
@@ -48628,15 +48628,15 @@
       "chars": 0,
       "limit": false,
       "verb": "status",
-      "say": "3 need you · 4 working · 1 stopped",
+      "say": "3 need you \u00b7 4 working \u00b7 1 stopped",
       "heard": "",
       "near": "",
       "hint": [
-       "1 Claude · kittymux-production-hotfix · Approval",
-       "2 Codex · shuush · Question",
-       "3 Antigravity · a very long thread title th… · Needs you",
-       "4 Claude · kuwai · working",
-       "5 OpenCode · rice · working"
+       "1 Claude \u00b7 kittymux-production-hotfix \u00b7 Approval",
+       "2 Codex \u00b7 shuush \u00b7 Question",
+       "3 Antigravity \u00b7 a very long thread title th\u2026 \u00b7 Needs you",
+       "4 Claude \u00b7 kuwai \u00b7 working",
+       "5 OpenCode \u00b7 rice \u00b7 working"
       ],
       "options": [],
       "hold": 0
@@ -50156,7 +50156,7 @@
     [
      "DictationLive",
      "app",
-     "LibreOffice Writer (Untitled 12 — Quarterly planning notes)"
+     "LibreOffice Writer (Untitled 12 \u2014 Quarterly planning notes)"
     ],
     [
      "DictationLive",
@@ -51781,7 +51781,7 @@
      {
       "id": "mem",
       "level": "warn",
-      "glyph": "󰍛",
+      "glyph": "\udb80\udf5b",
       "title": "Memory at 88%",
       "detail": "Firefox holds 6.1 GB",
       "panel": "system"
@@ -52460,8 +52460,8 @@
       {
        "id": "temp",
        "level": "warn",
-       "glyph": "󰔏",
-       "title": "CPU at 96°",
+       "glyph": "\udb81\udd0f",
+       "title": "CPU at 96\u00b0",
        "detail": "cooling"
       }
      ]
@@ -53011,8 +53011,8 @@
       {
        "id": "temp",
        "level": "warn",
-       "glyph": "󰔏",
-       "title": "CPU at 96°",
+       "glyph": "\udb81\udd0f",
+       "title": "CPU at 96\u00b0",
        "detail": "cooling"
       }
      ]
@@ -53188,8 +53188,8 @@
       {
        "id": "temp",
        "level": "warn",
-       "glyph": "󰔏",
-       "title": "CPU at 96°",
+       "glyph": "\udb81\udd0f",
+       "title": "CPU at 96\u00b0",
        "detail": "cooling"
       }
      ]
@@ -53264,8 +53264,8 @@
       {
        "id": "temp",
        "level": "warn",
-       "glyph": "󰔏",
-       "title": "CPU at 96°",
+       "glyph": "\udb81\udd0f",
+       "title": "CPU at 96\u00b0",
        "detail": "cooling"
       }
      ]
@@ -54109,7 +54109,7 @@
      {
       "kind": "launch",
       "glyph": "warning",
-      "label": "Couldn’t open Zen",
+      "label": "Couldn\u2019t open Zen",
       "value": "",
       "ring": -1,
       "tone": "#ff9f0a"
@@ -54172,7 +54172,7 @@
      {
       "kind": "note",
       "glyph": "image-broken",
-      "label": "That wallpaper couldn’t be used",
+      "label": "That wallpaper couldn\u2019t be used",
       "value": "",
       "ring": -1,
       "tone": "#ffffff"
@@ -58138,8 +58138,8 @@
       {
        "id": "temp",
        "level": "warn",
-       "glyph": "󰔏",
-       "title": "CPU at 96°",
+       "glyph": "\udb81\udd0f",
+       "title": "CPU at 96\u00b0",
        "detail": "cooling"
       }
      ]
@@ -58407,8 +58407,8 @@
       {
        "id": "temp",
        "level": "warn",
-       "glyph": "󰔏",
-       "title": "CPU at 96°",
+       "glyph": "\udb81\udd0f",
+       "title": "CPU at 96\u00b0",
        "detail": "cooling"
       }
      ]
@@ -58497,7 +58497,7 @@
        "title": "FiiO JA11",
        "detail": "Kiwi Ears Cadenza",
        "codec": "",
-       "glyph": "󱡏",
+       "glyph": "\udb86\udc4f",
        "image": "",
        "volume": 0.36,
        "muted": false,
@@ -58509,7 +58509,7 @@
        "title": "Audiocular D07",
        "detail": "Kiwi Ears Cadenza",
        "codec": "",
-       "glyph": "󱡏",
+       "glyph": "\udb86\udc4f",
        "image": "",
        "volume": 0.35,
        "muted": false,
@@ -58521,7 +58521,7 @@
        "title": "Built-in Speakers",
        "detail": "",
        "codec": "",
-       "glyph": "󰌢",
+       "glyph": "\udb80\udf22",
        "image": "",
        "volume": 0.4,
        "muted": false,
@@ -58533,7 +58533,7 @@
        "title": "XV272U X1",
        "detail": "",
        "codec": "",
-       "glyph": "󰍹",
+       "glyph": "\udb80\udf79",
        "image": "",
        "volume": 0.55,
        "muted": false,
@@ -58669,7 +58669,7 @@
        "title": "FiiO JA11",
        "detail": "Kiwi Ears Cadenza",
        "codec": "",
-       "glyph": "󱡏",
+       "glyph": "\udb86\udc4f",
        "image": "",
        "volume": 0.36,
        "muted": false,
@@ -58681,7 +58681,7 @@
        "title": "Audiocular D07",
        "detail": "Kiwi Ears Cadenza",
        "codec": "",
-       "glyph": "󱡏",
+       "glyph": "\udb86\udc4f",
        "image": "",
        "volume": 0.35,
        "muted": false,
@@ -58693,7 +58693,7 @@
        "title": "Built-in Speakers",
        "detail": "",
        "codec": "",
-       "glyph": "󰌢",
+       "glyph": "\udb80\udf22",
        "image": "",
        "volume": 0.4,
        "muted": false,
@@ -58705,7 +58705,7 @@
        "title": "XV272U X1",
        "detail": "",
        "codec": "",
-       "glyph": "󰍹",
+       "glyph": "\udb80\udf79",
        "image": "",
        "volume": 0.55,
        "muted": false,
@@ -58843,7 +58843,7 @@
        "title": "FiiO JA11",
        "detail": "Kiwi Ears Cadenza",
        "codec": "",
-       "glyph": "󱡏",
+       "glyph": "\udb86\udc4f",
        "image": "",
        "volume": 0.36,
        "muted": false,
@@ -58855,7 +58855,7 @@
        "title": "Audiocular D07",
        "detail": "Kiwi Ears Cadenza",
        "codec": "",
-       "glyph": "󱡏",
+       "glyph": "\udb86\udc4f",
        "image": "",
        "volume": 0.35,
        "muted": false,
@@ -58867,7 +58867,7 @@
        "title": "Built-in Speakers",
        "detail": "",
        "codec": "",
-       "glyph": "󰌢",
+       "glyph": "\udb80\udf22",
        "image": "",
        "volume": 0.4,
        "muted": false,
@@ -58879,7 +58879,7 @@
        "title": "XV272U X1",
        "detail": "",
        "codec": "",
-       "glyph": "󰍹",
+       "glyph": "\udb80\udf79",
        "image": "",
        "volume": 0.55,
        "muted": false,
@@ -59016,7 +59016,7 @@
        "title": "FiiO JA11",
        "detail": "Kiwi Ears Cadenza",
        "codec": "",
-       "glyph": "󱡏",
+       "glyph": "\udb86\udc4f",
        "image": "",
        "volume": 0.36,
        "muted": false,
@@ -59028,7 +59028,7 @@
        "title": "Audiocular D07",
        "detail": "Kiwi Ears Cadenza",
        "codec": "",
-       "glyph": "󱡏",
+       "glyph": "\udb86\udc4f",
        "image": "",
        "volume": 0.35,
        "muted": false,
@@ -59040,7 +59040,7 @@
        "title": "Built-in Speakers",
        "detail": "",
        "codec": "",
-       "glyph": "󰌢",
+       "glyph": "\udb80\udf22",
        "image": "",
        "volume": 0.4,
        "muted": false,
@@ -59052,7 +59052,7 @@
        "title": "XV272U X1",
        "detail": "",
        "codec": "",
-       "glyph": "󰍹",
+       "glyph": "\udb80\udf79",
        "image": "",
        "volume": 0.55,
        "muted": false,
@@ -59188,7 +59188,7 @@
        "title": "FiiO JA11",
        "detail": "Kiwi Ears Cadenza",
        "codec": "",
-       "glyph": "󱡏",
+       "glyph": "\udb86\udc4f",
        "image": "",
        "volume": 0.36,
        "muted": false,
@@ -59200,7 +59200,7 @@
        "title": "Audiocular D07",
        "detail": "Kiwi Ears Cadenza",
        "codec": "",
-       "glyph": "󱡏",
+       "glyph": "\udb86\udc4f",
        "image": "",
        "volume": 0.35,
        "muted": false,
@@ -59212,7 +59212,7 @@
        "title": "Built-in Speakers",
        "detail": "",
        "codec": "",
-       "glyph": "󰌢",
+       "glyph": "\udb80\udf22",
        "image": "",
        "volume": 0.4,
        "muted": false,
@@ -59224,7 +59224,7 @@
        "title": "XV272U X1",
        "detail": "",
        "codec": "",
-       "glyph": "󰍹",
+       "glyph": "\udb80\udf79",
        "image": "",
        "volume": 0.55,
        "muted": false,
@@ -59236,7 +59236,7 @@
        "title": "Sony WF-C510",
        "detail": "",
        "codec": "aac",
-       "glyph": "󱡏",
+       "glyph": "\udb86\udc4f",
        "image": "",
        "volume": 0.3,
        "muted": false,
@@ -59333,7 +59333,7 @@
       "eq": "",
       "eqOn": false,
       "codec": "AAC",
-      "line": "EQ off · AAC",
+      "line": "EQ off \u00b7 AAC",
       "name": "bluez_output.41_42_FC_8B_C5_71.1",
       "detail": "",
       "eqLine": "EQ off",
@@ -59440,7 +59440,7 @@
        "title": "Universal Audio Volt 476P USB Audio Interface",
        "detail": "Kiwi Ears Cadenza with the long cable and the spare tips",
        "codec": "",
-       "glyph": "󱡏",
+       "glyph": "\udb86\udc4f",
        "image": "",
        "volume": 0.3,
        "muted": false,
@@ -59452,7 +59452,7 @@
        "title": "Built-in Speakers",
        "detail": "",
        "codec": "",
-       "glyph": "󰌢",
+       "glyph": "\udb80\udf22",
        "image": "",
        "volume": 0.4,
        "muted": false,
@@ -59619,7 +59619,7 @@
      "title": "Play on WF-C510?",
      "sub": "",
      "battery": 0.8,
-     "glyph": "󱡏",
+     "glyph": "\udb86\udc4f",
      "image": "",
      "link": "bluetooth",
      "act": {
@@ -59655,7 +59655,7 @@
      "title": "Play on Momentum True Wireless 4 Special Edition Graphite?",
      "sub": "",
      "battery": 0.07,
-     "glyph": "󱡏",
+     "glyph": "\udb86\udc4f",
      "image": "",
      "link": "bluetooth",
      "act": {
@@ -59691,7 +59691,7 @@
      "title": "Play on Audiocular D07?",
      "sub": "",
      "battery": -1,
-     "glyph": "󱡏",
+     "glyph": "\udb86\udc4f",
      "image": "",
      "link": "usb",
      "act": {
@@ -59727,7 +59727,7 @@
      "title": "Play on Kiwi Ears Cadenza via Audiocular D07?",
      "sub": "",
      "battery": -1,
-     "glyph": "󱡏",
+     "glyph": "\udb86\udc4f",
      "image": "",
      "link": "usb",
      "act": {
@@ -59773,7 +59773,7 @@
       "title": "Play on WF-C510?",
       "sub": "",
       "battery": 0.8,
-      "glyph": "󱡏",
+      "glyph": "\udb86\udc4f",
       "image": "",
       "link": "bluetooth",
       "act": {
@@ -59812,7 +59812,7 @@
       "title": "Play on WF-C510?",
       "sub": "",
       "battery": 0.8,
-      "glyph": "󱡏",
+      "glyph": "\udb86\udc4f",
       "image": "",
       "link": "bluetooth",
       "act": {
@@ -66842,7 +66842,7 @@
        "label": "Package downloads (pacman)",
        "bytes": 10522669875,
        "tag": "check first",
-       "why": "Older versions you can go back to. Settings → Software Update can prune them after each update",
+       "why": "Older versions you can go back to. Settings \u2192 Software Update can prune them after each update",
        "clearable": false
       },
       {
@@ -66947,7 +66947,7 @@
        "label": "Package downloads (pacman)",
        "bytes": 51754355916,
        "tag": "check first",
-       "why": "Older versions you can go back to. Settings → Software Update can prune them after each update",
+       "why": "Older versions you can go back to. Settings \u2192 Software Update can prune them after each update",
        "clearable": false
       },
       {
@@ -67145,13 +67145,13 @@
       {
        "id": "disk-trend:/",
        "level": "warn",
-       "glyph": "󰋊",
+       "glyph": "\udb80\udeca",
        "panel": "caches",
        "action": "Free space",
        "disk": "/",
        "step": 2,
        "title": "System disk at 84%",
-       "detail": "Over its 75% limit · 28 GB free",
+       "detail": "Over its 75% limit \u00b7 28 GB free",
        "name": "System",
        "brief": "Over its 75% limit"
       }
@@ -67203,13 +67203,13 @@
       {
        "id": "disk-trend:/d",
        "level": "warn",
-       "glyph": "󰋊",
+       "glyph": "\udb80\udeca",
        "panel": "caches",
        "action": "Free space",
        "disk": "/d",
        "step": 1,
        "title": "Depot disk at 62%",
-       "detail": "Limit in 12 days · +3.3 GB a week",
+       "detail": "Limit in 12 days \u00b7 +3.3 GB a week",
        "name": "Depot",
        "brief": "Limit in 12 days"
       }
@@ -67302,13 +67302,13 @@
       {
        "id": "disk-trend:/home/ada/Depot",
        "level": "warn",
-       "glyph": "󰋊",
+       "glyph": "\udb80\udeca",
        "panel": "caches",
        "action": "Free space",
        "disk": "/home/ada/Depot",
        "step": 2,
        "title": "Depot disk at 86%",
-       "detail": "Over its 80% limit · 30 GB free",
+       "detail": "Over its 80% limit \u00b7 30 GB free",
        "name": "Depot",
        "brief": "Over its 80% limit"
       }
@@ -67320,7 +67320,7 @@
      {
       "id": "disk-trend:/home/ada/Depot",
       "level": "warn",
-      "glyph": "󰋊",
+      "glyph": "\udb80\udeca",
       "panel": "caches",
       "action": "Free space",
       "disk": "/home/ada/Depot",
@@ -67408,13 +67408,13 @@
       {
        "id": "disk:/home/ada/Depot",
        "level": "crit",
-       "glyph": "󰋊",
+       "glyph": "\udb80\udeca",
        "panel": "caches",
        "action": "Free space",
        "disk": "/home/ada/Depot",
        "step": 4,
        "title": "Depot disk at 98%",
-       "detail": "Almost full · 4.3 GB free",
+       "detail": "Almost full \u00b7 4.3 GB free",
        "name": "Depot",
        "brief": "Almost full"
       }
@@ -67426,13 +67426,13 @@
      {
       "id": "disk:/home/ada/Depot",
       "level": "crit",
-      "glyph": "󰋊",
+      "glyph": "\udb80\udeca",
       "panel": "caches",
       "action": "Free space",
       "disk": "/home/ada/Depot",
       "step": 4,
       "title": "Depot disk at 98%",
-      "detail": "Almost full · 4.3 GB free",
+      "detail": "Almost full \u00b7 4.3 GB free",
       "name": "Depot",
       "brief": "Almost full"
      }
@@ -72226,7 +72226,7 @@
           {
            "id": "s",
            "kind": "session",
-           "label": "Claude & GPT (shared) · 5-hour",
+           "label": "Claude & GPT (shared) \u00b7 5-hour",
            "used": 100,
            "resetsAt": "@now+600000ms",
            "durationMins": 300
@@ -72234,7 +72234,7 @@
           {
            "id": "w",
            "kind": "weekly",
-           "label": "Gemini · Weekly",
+           "label": "Gemini \u00b7 Weekly",
            "used": 97,
            "resetsAt": "@now+500000000ms",
            "durationMins": 10080
@@ -72248,7 +72248,7 @@
           {
            "id": "s",
            "kind": "session",
-           "label": "Claude & GPT (shared) · 5-hour",
+           "label": "Claude & GPT (shared) \u00b7 5-hour",
            "used": 83,
            "resetsAt": "@now+9000000ms",
            "durationMins": 300
@@ -73033,7 +73033,7 @@
      {
       "kind": "agent",
       "glyph": "robot",
-      "label": "Claude · kuwai",
+      "label": "Claude \u00b7 kuwai",
       "value": "Done",
       "ring": -1,
       "tone": "#ff9f0a"
@@ -74119,7 +74119,7 @@
      {
       "id": "updates",
       "level": "info",
-      "glyph": "󰚰",
+      "glyph": "\udb81\udeb0",
       "panel": "updates",
       "news": [],
       "title": "18 updates available",
@@ -74172,7 +74172,7 @@
      {
       "id": "mem",
       "level": "warn",
-      "glyph": "󰍛",
+      "glyph": "\udb80\udf5b",
       "title": "Memory at 88%",
       "detail": "Firefox holds the most"
      }
@@ -74226,7 +74226,7 @@
       "kind": "device",
       "title": "Sony WF-C510",
       "sub": "Connected",
-      "glyph": "󱡏"
+      "glyph": "\udb86\udc4f"
      }
     ],
     [
@@ -80040,7 +80040,7 @@
       [
        "adopt",
        [
-        "# A heading that keeps going long enough to wrap onto a second line at twice the text size\n\nThis paragraph is long on purpose: it runs on and on with **bold words**, *slanted words*, `inline code`, ~~struck words~~ and a link to https://example.com/a/very/long/path/that/does/not/stop/until/it/wraps/somewhere so the wrap is tested.\n日本語のメモもここにあります。改行なしで長く続く文章が正しく折り返されるかを確かめます。\n- one\n  - two\n    - three\n      - four, nested deep with a long line that must still wrap inside the panel\n| Name | Count | Note |\n|---|--:|---|\n| apples | 12 | **fresh** |\n| a much longer name | 3 | `kg` |\n```sh\nfind ~/Notes -maxdepth 1 -type f -name '*.md' -printf '%T@\\t%f\\n' | sort -rn | head -n 40\n```\n> A quote that is long enough to wrap, so its bar has to grow with it down the side of the block.",
+        "# A heading that keeps going long enough to wrap onto a second line at twice the text size\n\nThis paragraph is long on purpose: it runs on and on with **bold words**, *slanted words*, `inline code`, ~~struck words~~ and a link to https://example.com/a/very/long/path/that/does/not/stop/until/it/wraps/somewhere so the wrap is tested.\n\u65e5\u672c\u8a9e\u306e\u30e1\u30e2\u3082\u3053\u3053\u306b\u3042\u308a\u307e\u3059\u3002\u6539\u884c\u306a\u3057\u3067\u9577\u304f\u7d9a\u304f\u6587\u7ae0\u304c\u6b63\u3057\u304f\u6298\u308a\u8fd4\u3055\u308c\u308b\u304b\u3092\u78ba\u304b\u3081\u307e\u3059\u3002\n- one\n  - two\n    - three\n      - four, nested deep with a long line that must still wrap inside the panel\n| Name | Count | Note |\n|---|--:|---|\n| apples | 12 | **fresh** |\n| a much longer name | 3 | `kg` |\n```sh\nfind ~/Notes -maxdepth 1 -type f -name '*.md' -printf '%T@\\t%f\\n' | sort -rn | head -n 40\n```\n> A quote that is long enough to wrap, so its bar has to grow with it down the side of the block.",
         false
        ]
       ]
@@ -80634,7 +80634,7 @@
        "windows": [
         {
          "address": "0xa1",
-         "title": "kuwai — Overview.qml — Code - OSS",
+         "title": "kuwai \u2014 Overview.qml \u2014 Code - OSS",
          "cls": "code-oss",
          "ws": 1,
          "monitor": "@screen",
@@ -80649,7 +80649,7 @@
         },
         {
          "address": "0xa2",
-         "title": "Mission Control — Wikipedia — Mozilla Firefox",
+         "title": "Mission Control \u2014 Wikipedia \u2014 Mozilla Firefox",
          "cls": "firefox",
          "ws": 1,
          "monitor": "@screen",
@@ -80664,7 +80664,7 @@
         },
         {
          "address": "0xa3",
-         "title": "~/Projects/rice — zsh",
+         "title": "~/Projects/rice \u2014 zsh",
          "cls": "kitty",
          "ws": 1,
          "monitor": "@screen",
@@ -80695,7 +80695,7 @@
         },
         {
          "address": "0xb1",
-         "title": "Inbox (3) — Thunderbird",
+         "title": "Inbox (3) \u2014 Thunderbird",
          "cls": "thunderbird",
          "ws": 2,
          "monitor": "@screen",
@@ -80710,7 +80710,7 @@
         },
         {
          "address": "0xb2",
-         "title": "Files — Downloads",
+         "title": "Files \u2014 Downloads",
          "cls": "org.gnome.Nautilus",
          "ws": 4,
          "monitor": "@screen",
@@ -80781,7 +80781,7 @@
        "windows": [
         {
          "address": "0xa1",
-         "title": "Mission Control — Wikipedia — Mozilla Firefox",
+         "title": "Mission Control \u2014 Wikipedia \u2014 Mozilla Firefox",
          "cls": "firefox",
          "ws": 1,
          "monitor": "@screen",
@@ -80855,7 +80855,7 @@
        "windows": [
         {
          "address": "0xa1",
-         "title": "kuwai — Overview.qml — Code - OSS",
+         "title": "kuwai \u2014 Overview.qml \u2014 Code - OSS",
          "cls": "code-oss",
          "ws": 1,
          "monitor": "@screen",
@@ -80870,7 +80870,7 @@
         },
         {
          "address": "0xa2",
-         "title": "Mission Control — Wikipedia — Mozilla Firefox",
+         "title": "Mission Control \u2014 Wikipedia \u2014 Mozilla Firefox",
          "cls": "firefox",
          "ws": 1,
          "monitor": "@screen",
@@ -80885,7 +80885,7 @@
         },
         {
          "address": "0xa3",
-         "title": "~/Projects/rice — zsh",
+         "title": "~/Projects/rice \u2014 zsh",
          "cls": "kitty",
          "ws": 1,
          "monitor": "@screen",
@@ -80916,7 +80916,7 @@
         },
         {
          "address": "0xb1",
-         "title": "Inbox (3) — Thunderbird",
+         "title": "Inbox (3) \u2014 Thunderbird",
          "cls": "thunderbird",
          "ws": 2,
          "monitor": "@screen",
@@ -80931,7 +80931,7 @@
         },
         {
          "address": "0xb2",
-         "title": "Files — Downloads",
+         "title": "Files \u2014 Downloads",
          "cls": "org.gnome.Nautilus",
          "ws": 4,
          "monitor": "@screen",
@@ -81017,7 +81017,7 @@
        "windows": [
         {
          "address": "0xa1",
-         "title": "kuwai — Overview.qml — Code - OSS",
+         "title": "kuwai \u2014 Overview.qml \u2014 Code - OSS",
          "cls": "code-oss",
          "ws": 1,
          "monitor": "@screen",
@@ -81032,7 +81032,7 @@
         },
         {
          "address": "0xa2",
-         "title": "Mission Control — Wikipedia — Mozilla Firefox",
+         "title": "Mission Control \u2014 Wikipedia \u2014 Mozilla Firefox",
          "cls": "firefox",
          "ws": 1,
          "monitor": "@screen",
@@ -81047,7 +81047,7 @@
         },
         {
          "address": "0xa3",
-         "title": "~/Projects/rice — zsh",
+         "title": "~/Projects/rice \u2014 zsh",
          "cls": "kitty",
          "ws": 1,
          "monitor": "@screen",
@@ -81078,7 +81078,7 @@
         },
         {
          "address": "0xb1",
-         "title": "Inbox (3) — Thunderbird",
+         "title": "Inbox (3) \u2014 Thunderbird",
          "cls": "thunderbird",
          "ws": 2,
          "monitor": "@screen",
@@ -81093,7 +81093,7 @@
         },
         {
          "address": "0xb2",
-         "title": "Files — Downloads",
+         "title": "Files \u2014 Downloads",
          "cls": "org.gnome.Nautilus",
          "ws": 4,
          "monitor": "@screen",
@@ -81186,7 +81186,7 @@
        "windows": [
         {
          "address": "0xa1",
-         "title": "kuwai — Overview.qml — Code - OSS",
+         "title": "kuwai \u2014 Overview.qml \u2014 Code - OSS",
          "cls": "code-oss",
          "ws": 1,
          "monitor": "@screen",
@@ -81201,7 +81201,7 @@
         },
         {
          "address": "0xa2",
-         "title": "Mission Control — Wikipedia — Mozilla Firefox",
+         "title": "Mission Control \u2014 Wikipedia \u2014 Mozilla Firefox",
          "cls": "firefox",
          "ws": 1,
          "monitor": "@screen",
@@ -81216,7 +81216,7 @@
         },
         {
          "address": "0xa3",
-         "title": "~/Projects/rice — zsh",
+         "title": "~/Projects/rice \u2014 zsh",
          "cls": "kitty",
          "ws": 1,
          "monitor": "@screen",
@@ -81247,7 +81247,7 @@
         },
         {
          "address": "0xb1",
-         "title": "Inbox (3) — Thunderbird",
+         "title": "Inbox (3) \u2014 Thunderbird",
          "cls": "thunderbird",
          "ws": 2,
          "monitor": "@screen",
@@ -81262,7 +81262,7 @@
         },
         {
          "address": "0xb2",
-         "title": "Files — Downloads",
+         "title": "Files \u2014 Downloads",
          "cls": "org.gnome.Nautilus",
          "ws": 4,
          "monitor": "@screen",
@@ -81360,7 +81360,7 @@
        "windows": [
         {
          "address": "0xa1",
-         "title": "kuwai — Overview.qml — Code - OSS",
+         "title": "kuwai \u2014 Overview.qml \u2014 Code - OSS",
          "cls": "code-oss",
          "ws": 1,
          "monitor": "@screen",
@@ -81375,7 +81375,7 @@
         },
         {
          "address": "0xa2",
-         "title": "Mission Control — Wikipedia — Mozilla Firefox",
+         "title": "Mission Control \u2014 Wikipedia \u2014 Mozilla Firefox",
          "cls": "firefox",
          "ws": 1,
          "monitor": "@screen",
@@ -81390,7 +81390,7 @@
         },
         {
          "address": "0xa3",
-         "title": "~/Projects/rice — zsh",
+         "title": "~/Projects/rice \u2014 zsh",
          "cls": "kitty",
          "ws": 1,
          "monitor": "@screen",
@@ -81421,7 +81421,7 @@
         },
         {
          "address": "0xb1",
-         "title": "Inbox (3) — Thunderbird",
+         "title": "Inbox (3) \u2014 Thunderbird",
          "cls": "thunderbird",
          "ws": 2,
          "monitor": "@screen",
@@ -81436,7 +81436,7 @@
         },
         {
          "address": "0xb2",
-         "title": "Files — Downloads",
+         "title": "Files \u2014 Downloads",
          "cls": "org.gnome.Nautilus",
          "ws": 4,
          "monitor": "@screen",
@@ -81594,7 +81594,7 @@
        "windows": [
         {
          "address": "0xd00",
-         "title": "A pull request title that keeps going: refactor the island's spring choreography so the notch never cuts a word in half · kuwai #1432",
+         "title": "A pull request title that keeps going: refactor the island's spring choreography so the notch never cuts a word in half \u00b7 kuwai #1432",
          "cls": "kitty",
          "ws": 1,
          "monitor": "@screen",
@@ -81610,7 +81610,7 @@
         },
         {
          "address": "0xd01",
-         "title": "日本語のウィンドウタイトル — 設定とキーボードショートカット",
+         "title": "\u65e5\u672c\u8a9e\u306e\u30a6\u30a3\u30f3\u30c9\u30a6\u30bf\u30a4\u30c8\u30eb \u2014 \u8a2d\u5b9a\u3068\u30ad\u30fc\u30dc\u30fc\u30c9\u30b7\u30e7\u30fc\u30c8\u30ab\u30c3\u30c8",
          "cls": "firefox",
          "ws": 1,
          "monitor": "@screen",
@@ -81626,7 +81626,7 @@
         },
         {
          "address": "0xd02",
-         "title": "🎵 Now playing · Lo-fi beats to refactor to 🎧",
+         "title": "\ud83c\udfb5 Now playing \u00b7 Lo-fi beats to refactor to \ud83c\udfa7",
          "cls": "code-oss",
          "ws": 1,
          "monitor": "@screen",
@@ -81642,7 +81642,7 @@
         },
         {
          "address": "0xd03",
-         "title": "~/Projects/rice/shell/modules/overview/a/very/deep/path/that/never/ends/OverviewCard.qml — nvim",
+         "title": "~/Projects/rice/shell/modules/overview/a/very/deep/path/that/never/ends/OverviewCard.qml \u2014 nvim",
          "cls": "com.mitchellh.ghostty",
          "ws": 1,
          "monitor": "@screen",
@@ -81690,7 +81690,7 @@
         },
         {
          "address": "0xd06",
-         "title": "A pull request title that keeps going: refactor the island's spring choreography so the notch never cuts a word in half · kuwai #1432",
+         "title": "A pull request title that keeps going: refactor the island's spring choreography so the notch never cuts a word in half \u00b7 kuwai #1432",
          "cls": "kitty",
          "ws": 1,
          "monitor": "@screen",
@@ -81706,7 +81706,7 @@
         },
         {
          "address": "0xd07",
-         "title": "日本語のウィンドウタイトル — 設定とキーボードショートカット",
+         "title": "\u65e5\u672c\u8a9e\u306e\u30a6\u30a3\u30f3\u30c9\u30a6\u30bf\u30a4\u30c8\u30eb \u2014 \u8a2d\u5b9a\u3068\u30ad\u30fc\u30dc\u30fc\u30c9\u30b7\u30e7\u30fc\u30c8\u30ab\u30c3\u30c8",
          "cls": "firefox",
          "ws": 1,
          "monitor": "@screen",
@@ -81722,7 +81722,7 @@
         },
         {
          "address": "0xd08",
-         "title": "🎵 Now playing · Lo-fi beats to refactor to 🎧",
+         "title": "\ud83c\udfb5 Now playing \u00b7 Lo-fi beats to refactor to \ud83c\udfa7",
          "cls": "code-oss",
          "ws": 1,
          "monitor": "@screen",
@@ -81738,7 +81738,7 @@
         },
         {
          "address": "0xd09",
-         "title": "~/Projects/rice/shell/modules/overview/a/very/deep/path/that/never/ends/OverviewCard.qml — nvim",
+         "title": "~/Projects/rice/shell/modules/overview/a/very/deep/path/that/never/ends/OverviewCard.qml \u2014 nvim",
          "cls": "com.mitchellh.ghostty",
          "ws": 1,
          "monitor": "@screen",
@@ -81786,7 +81786,7 @@
         },
         {
          "address": "0xd0c",
-         "title": "A pull request title that keeps going: refactor the island's spring choreography so the notch never cuts a word in half · kuwai #1432",
+         "title": "A pull request title that keeps going: refactor the island's spring choreography so the notch never cuts a word in half \u00b7 kuwai #1432",
          "cls": "kitty",
          "ws": 1,
          "monitor": "@screen",
@@ -81802,7 +81802,7 @@
         },
         {
          "address": "0xd0d",
-         "title": "日本語のウィンドウタイトル — 設定とキーボードショートカット",
+         "title": "\u65e5\u672c\u8a9e\u306e\u30a6\u30a3\u30f3\u30c9\u30a6\u30bf\u30a4\u30c8\u30eb \u2014 \u8a2d\u5b9a\u3068\u30ad\u30fc\u30dc\u30fc\u30c9\u30b7\u30e7\u30fc\u30c8\u30ab\u30c3\u30c8",
          "cls": "firefox",
          "ws": 1,
          "monitor": "@screen",
@@ -81979,7 +81979,7 @@
        "windows": [
         {
          "address": "0xd00",
-         "title": "A pull request title that keeps going: refactor the island's spring choreography so the notch never cuts a word in half · kuwai #1432",
+         "title": "A pull request title that keeps going: refactor the island's spring choreography so the notch never cuts a word in half \u00b7 kuwai #1432",
          "cls": "kitty",
          "ws": 1,
          "monitor": "@screen",
@@ -81995,7 +81995,7 @@
         },
         {
          "address": "0xd01",
-         "title": "日本語のウィンドウタイトル — 設定とキーボードショートカット",
+         "title": "\u65e5\u672c\u8a9e\u306e\u30a6\u30a3\u30f3\u30c9\u30a6\u30bf\u30a4\u30c8\u30eb \u2014 \u8a2d\u5b9a\u3068\u30ad\u30fc\u30dc\u30fc\u30c9\u30b7\u30e7\u30fc\u30c8\u30ab\u30c3\u30c8",
          "cls": "firefox",
          "ws": 1,
          "monitor": "@screen",
@@ -82011,7 +82011,7 @@
         },
         {
          "address": "0xd02",
-         "title": "🎵 Now playing · Lo-fi beats to refactor to 🎧",
+         "title": "\ud83c\udfb5 Now playing \u00b7 Lo-fi beats to refactor to \ud83c\udfa7",
          "cls": "code-oss",
          "ws": 1,
          "monitor": "@screen",
@@ -82027,7 +82027,7 @@
         },
         {
          "address": "0xd03",
-         "title": "~/Projects/rice/shell/modules/overview/a/very/deep/path/that/never/ends/OverviewCard.qml — nvim",
+         "title": "~/Projects/rice/shell/modules/overview/a/very/deep/path/that/never/ends/OverviewCard.qml \u2014 nvim",
          "cls": "com.mitchellh.ghostty",
          "ws": 1,
          "monitor": "@screen",
@@ -82075,7 +82075,7 @@
         },
         {
          "address": "0xd06",
-         "title": "A pull request title that keeps going: refactor the island's spring choreography so the notch never cuts a word in half · kuwai #1432",
+         "title": "A pull request title that keeps going: refactor the island's spring choreography so the notch never cuts a word in half \u00b7 kuwai #1432",
          "cls": "kitty",
          "ws": 1,
          "monitor": "@screen",
@@ -82091,7 +82091,7 @@
         },
         {
          "address": "0xd07",
-         "title": "日本語のウィンドウタイトル — 設定とキーボードショートカット",
+         "title": "\u65e5\u672c\u8a9e\u306e\u30a6\u30a3\u30f3\u30c9\u30a6\u30bf\u30a4\u30c8\u30eb \u2014 \u8a2d\u5b9a\u3068\u30ad\u30fc\u30dc\u30fc\u30c9\u30b7\u30e7\u30fc\u30c8\u30ab\u30c3\u30c8",
          "cls": "firefox",
          "ws": 1,
          "monitor": "@screen",
@@ -82107,7 +82107,7 @@
         },
         {
          "address": "0xd08",
-         "title": "🎵 Now playing · Lo-fi beats to refactor to 🎧",
+         "title": "\ud83c\udfb5 Now playing \u00b7 Lo-fi beats to refactor to \ud83c\udfa7",
          "cls": "code-oss",
          "ws": 1,
          "monitor": "@screen",
@@ -82123,7 +82123,7 @@
         },
         {
          "address": "0xd09",
-         "title": "~/Projects/rice/shell/modules/overview/a/very/deep/path/that/never/ends/OverviewCard.qml — nvim",
+         "title": "~/Projects/rice/shell/modules/overview/a/very/deep/path/that/never/ends/OverviewCard.qml \u2014 nvim",
          "cls": "com.mitchellh.ghostty",
          "ws": 1,
          "monitor": "@screen",
@@ -82171,7 +82171,7 @@
         },
         {
          "address": "0xd0c",
-         "title": "A pull request title that keeps going: refactor the island's spring choreography so the notch never cuts a word in half · kuwai #1432",
+         "title": "A pull request title that keeps going: refactor the island's spring choreography so the notch never cuts a word in half \u00b7 kuwai #1432",
          "cls": "kitty",
          "ws": 1,
          "monitor": "@screen",
@@ -82187,7 +82187,7 @@
         },
         {
          "address": "0xd0d",
-         "title": "日本語のウィンドウタイトル — 設定とキーボードショートカット",
+         "title": "\u65e5\u672c\u8a9e\u306e\u30a6\u30a3\u30f3\u30c9\u30a6\u30bf\u30a4\u30c8\u30eb \u2014 \u8a2d\u5b9a\u3068\u30ad\u30fc\u30dc\u30fc\u30c9\u30b7\u30e7\u30fc\u30c8\u30ab\u30c3\u30c8",
          "cls": "firefox",
          "ws": 1,
          "monitor": "@screen",
@@ -82388,7 +82388,7 @@
        "start": 1794999600000,
        "end": 1795005000000,
        "title": "Design review: the island's panels at large text",
-       "location": "Room 4 · second floor",
+       "location": "Room 4 \u00b7 second floor",
        "allDay": false
       },
       {
@@ -82660,7 +82660,7 @@
         "full": "",
         "thread": "",
         "status": "Needs you",
-        "statusGlyph": "󰀦",
+        "statusGlyph": "\udb80\udc26",
         "statusTone": "caution",
         "icon": "",
         "savedIcon": "",
@@ -83318,7 +83318,7 @@
         "full": "",
         "thread": "",
         "status": "Needs you",
-        "statusGlyph": "󰀦",
+        "statusGlyph": "\udb80\udc26",
         "statusTone": "caution",
         "icon": "",
         "savedIcon": "",
@@ -84333,7 +84333,7 @@
         "time": "@now-1000ms",
         "app": "GitHub",
         "title": "CI failed on main",
-        "body": "kuwai · test (bun) failed in 2m 14s",
+        "body": "kuwai \u00b7 test (bun) failed in 2m 14s",
         "full": "",
         "thread": "",
         "status": "",
@@ -84577,7 +84577,7 @@
     "actionId": "org.freedesktop.systemd1.manage-units",
     "padding": 20,
     "canSubmit": false,
-    "note": "3 tries left · cancelling counts as one"
+    "note": "3 tries left \u00b7 cancelling counts as one"
    }
   },
   {
@@ -84589,7 +84589,7 @@
     "actionId": "org.freedesktop.systemd1.manage-units",
     "padding": 20,
     "canSubmit": true,
-    "note": "3 tries left · cancelling counts as one"
+    "note": "3 tries left \u00b7 cancelling counts as one"
    }
   },
   {
@@ -84601,7 +84601,7 @@
     "actionId": "org.freedesktop.systemd1.manage-units",
     "padding": 20,
     "canSubmit": true,
-    "note": "3 tries left · cancelling counts as one",
+    "note": "3 tries left \u00b7 cancelling counts as one",
     "look": "hover"
    }
   },
@@ -84614,7 +84614,7 @@
     "actionId": "org.freedesktop.systemd1.manage-units",
     "padding": 20,
     "canSubmit": true,
-    "note": "3 tries left · cancelling counts as one",
+    "note": "3 tries left \u00b7 cancelling counts as one",
     "look": "focus"
    }
   },
@@ -84627,7 +84627,7 @@
     "actionId": "org.freedesktop.systemd1.manage-units",
     "padding": 20,
     "canSubmit": true,
-    "note": "3 tries left · cancelling counts as one",
+    "note": "3 tries left \u00b7 cancelling counts as one",
     "look": "press"
    }
   },
@@ -84640,7 +84640,7 @@
     "actionId": "org.freedesktop.systemd1.manage-units",
     "padding": 20,
     "canSubmit": false,
-    "note": "Wrong password · 2 tries left",
+    "note": "Wrong password \u00b7 2 tries left",
     "tone": "error"
    }
   },
@@ -84653,7 +84653,7 @@
     "actionId": "org.freedesktop.systemd1.manage-units",
     "padding": 20,
     "canSubmit": false,
-    "note": "3 tries left · cancelling counts as one",
+    "note": "3 tries left \u00b7 cancelling counts as one",
     "busy": true
    }
   },
@@ -85700,7 +85700,7 @@
       "kind": "alarm",
       "sticky": true,
       "title": "Gym",
-      "sub": "6:30 · Alarm",
+      "sub": "6:30 \u00b7 Alarm",
       "act": {
        "secondary": [
         "Snooze",
@@ -85796,7 +85796,7 @@
       "key": "timer",
       "kind": "timer",
       "title": "Focus 2/4 done",
-      "sub": "Pomodoro · Break now",
+      "sub": "Pomodoro \u00b7 Break now",
       "act": {
        "secondary": [
         "Stop",
@@ -86532,8 +86532,8 @@
      "shelfFiles",
      [
       "/home/test/Downloads/An extraordinarily long file name that keeps going well past any reasonable width for a chip on the shelf.pdf",
-      "/home/test/Downloads/東京の写真アルバム・二〇二六年冬の旅行記録.jpg",
-      "/home/test/Downloads/🎉 party invite (final) (final v2).png",
+      "/home/test/Downloads/\u6771\u4eac\u306e\u5199\u771f\u30a2\u30eb\u30d0\u30e0\u30fb\u4e8c\u3007\u4e8c\u516d\u5e74\u51ac\u306e\u65c5\u884c\u8a18\u9332.jpg",
+      "/home/test/Downloads/\ud83c\udf89 party invite (final) (final v2).png",
       "/home/test/Downloads/a",
       "/home/test/Downloads/x.tar.gz",
       "/home/test/Downloads/_deeply_nested_folder_that_has_a_very_long_path_name_indeed_file.txt",
@@ -86738,8 +86738,8 @@
         },
         {
          "id": 2,
-         "path": "/home/test/Downloads/WhatsApp/Lease agreement – flat 4B.pdf",
-         "name": "Lease agreement – flat 4B.pdf",
+         "path": "/home/test/Downloads/WhatsApp/Lease agreement \u2013 flat 4B.pdf",
+         "name": "Lease agreement \u2013 flat 4B.pdf",
          "kind": "pdf",
          "mime": "application/pdf",
          "size": 742243,
@@ -86804,8 +86804,8 @@
         },
         {
          "id": 5,
-         "path": "/home/test/Downloads/WhatsApp/Recipe – dal makhani.pdf",
-         "name": "Recipe – dal makhani.pdf",
+         "path": "/home/test/Downloads/WhatsApp/Recipe \u2013 dal makhani.pdf",
+         "name": "Recipe \u2013 dal makhani.pdf",
          "kind": "pdf",
          "mime": "application/pdf",
          "size": 201337,
@@ -87513,8 +87513,8 @@
         },
         {
          "id": 2,
-         "path": "/home/test/Downloads/WhatsApp/Lease agreement – flat 4B.pdf",
-         "name": "Lease agreement – flat 4B.pdf",
+         "path": "/home/test/Downloads/WhatsApp/Lease agreement \u2013 flat 4B.pdf",
+         "name": "Lease agreement \u2013 flat 4B.pdf",
          "kind": "pdf",
          "mime": "application/pdf",
          "size": 742243,
@@ -87579,8 +87579,8 @@
         },
         {
          "id": 5,
-         "path": "/home/test/Downloads/WhatsApp/Recipe – dal makhani.pdf",
-         "name": "Recipe – dal makhani.pdf",
+         "path": "/home/test/Downloads/WhatsApp/Recipe \u2013 dal makhani.pdf",
+         "name": "Recipe \u2013 dal makhani.pdf",
          "kind": "pdf",
          "mime": "application/pdf",
          "size": 201337,
@@ -87726,16 +87726,16 @@
        "hits": [
         {
          "id": 40,
-         "path": "/home/test/Documents/Archive/2026/Household/Paperwork/Tenancy/Renewal/Scans/Signed/Originals/Final final v7 – signed scan of the tenancy agreement renewal with every annex and the inventory photos included (2).pdf",
-         "name": "Final final v7 – signed scan of the tenancy agreement renewal with every annex and the inventory photos included (2).pdf",
+         "path": "/home/test/Documents/Archive/2026/Household/Paperwork/Tenancy/Renewal/Scans/Signed/Originals/Final final v7 \u2013 signed scan of the tenancy agreement renewal with every annex and the inventory photos included (2).pdf",
+         "name": "Final final v7 \u2013 signed scan of the tenancy agreement renewal with every annex and the inventory photos included (2).pdf",
          "kind": "pdf",
          "mime": "application/pdf",
          "size": 48200000000,
          "mtime": "@now-34560000s",
-         "origin_label": "Gmail · a very long account name at a workplace",
+         "origin_label": "Gmail \u00b7 a very long account name at a workplace",
          "origin": {
           "kind": "gmail",
-          "label": "Gmail · a very long account name at a workplace",
+          "label": "Gmail \u00b7 a very long account name at a workplace",
           "url": "https://mail.google.com/mail/u/0/#inbox"
          },
          "match": {
@@ -87757,8 +87757,8 @@
         },
         {
          "id": 41,
-         "path": "/home/test/Downloads/Telegram Desktop/会議の議事録_第三四半期_最終版.docx",
-         "name": "会議の議事録_第三四半期_最終版.docx",
+         "path": "/home/test/Downloads/Telegram Desktop/\u4f1a\u8b70\u306e\u8b70\u4e8b\u9332_\u7b2c\u4e09\u56db\u534a\u671f_\u6700\u7d42\u7248.docx",
+         "name": "\u4f1a\u8b70\u306e\u8b70\u4e8b\u9332_\u7b2c\u4e09\u56db\u534a\u671f_\u6700\u7d42\u7248.docx",
          "kind": "document",
          "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
          "size": 512,
@@ -87774,13 +87774,13 @@
           "ranges": []
          },
          "thumb": null,
-         "snippet": "第三四半期の売上は前年同期比で十四パーセント増加しました。",
+         "snippet": "\u7b2c\u4e09\u56db\u534a\u671f\u306e\u58f2\u4e0a\u306f\u524d\u5e74\u540c\u671f\u6bd4\u3067\u5341\u56db\u30d1\u30fc\u30bb\u30f3\u30c8\u5897\u52a0\u3057\u307e\u3057\u305f\u3002",
          "score": 8.59
         },
         {
          "id": 42,
-         "path": "/home/test/Music/🎉 party playlist 🎶.m3u",
-         "name": "🎉 party playlist 🎶.m3u",
+         "path": "/home/test/Music/\ud83c\udf89 party playlist \ud83c\udfb6.m3u",
+         "name": "\ud83c\udf89 party playlist \ud83c\udfb6.m3u",
          "kind": "audio",
          "mime": "audio/x-mpegurl",
          "size": 0,
@@ -88863,7 +88863,7 @@
         {
          "id": 73,
          "path": "voxtype-meeting:m-3",
-         "name": "写真チームの週次ミーティング",
+         "name": "\u5199\u771f\u30c1\u30fc\u30e0\u306e\u9031\u6b21\u30df\u30fc\u30c6\u30a3\u30f3\u30b0",
          "kind": "meeting",
          "mime": "text/plain",
          "size": 0,
@@ -88878,7 +88878,7 @@
           "ranges": []
          },
          "thumb": null,
-         "snippet": "来週の撮影スケジュールについて",
+         "snippet": "\u6765\u9031\u306e\u64ae\u5f71\u30b9\u30b1\u30b8\u30e5\u30fc\u30eb\u306b\u3064\u3044\u3066",
          "score": 8.27,
          "source": "meeting"
         },
@@ -88971,6 +88971,12 @@
      "at",
      "items.0.popup",
      true
+    ],
+    [
+     "Notifs",
+     "at",
+     "items.1.body",
+     "PR #42 ready for review"
     ],
     [
      "Notifs",
@@ -89251,8 +89257,8 @@
         "nid": 342,
         "time": "@now-1000ms",
         "app": "Backup",
-        "title": "Nightly backup finished with 3 warnings",
-        "body": "Skipped 3 files that changed while copying; the rest is safe.",
+        "title": "Backup done",
+        "body": "3 warnings",
         "full": "",
         "thread": "",
         "status": "",
@@ -89268,7 +89274,7 @@
         "agentTool": false,
         "url": "",
         "quiet": false,
-        "island": false,
+        "island": true,
         "category": "",
         "urgency": 1,
         "severity": "warning",
@@ -89323,15 +89329,15 @@
      [
       {
        "group": "The notch from the keyboard",
-       "text": "Super+Ctrl+↵ takes the keyboard to what the notch shows: its card first, then the toasts (fanned out, their clocks paused), then the capsules (← → between them, M for the notch menu), else the notch menu. Press it again, or Esc, and the keyboard goes back to your window."
+       "text": "Super+Ctrl+\u21b5 takes the keyboard to what the notch shows: its card first, then the toasts (fanned out, their clocks paused), then the capsules (\u2190 \u2192 between them, M for the notch menu), else the notch menu. Press it again, or Esc, and the keyboard goes back to your window."
       },
       {
        "group": "The notch from the keyboard",
-       "text": "Super+Shift+⌫ dismisses the newest peek, toast or card without taking the keyboard from your window."
+       "text": "Super+Shift+\u232b dismisses the newest peek, toast or card without taking the keyboard from your window."
       },
       {
        "group": "Power & Idle",
-       "text": "Settings → Power & Idle shows every hold keeping the screen awake right now (Caffeine, an app, fullscreen, a call, a screen share) and the next idle step, with per-app rules to keep awake or to ignore."
+       "text": "Settings \u2192 Power & Idle shows every hold keeping the screen awake right now (Caffeine, an app, fullscreen, a call, a screen share) and the next idle step, with per-app rules to keep awake or to ignore."
       },
       {
        "group": "Reliability",

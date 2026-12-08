@@ -579,6 +579,7 @@ Item {
                     delegate: ActionPill {
                         required property var modelData
                         required property int index
+                        maxWidth: parent.width
                         text: card.keyed && index < 3 ? (index + 1) + "  " + modelData.text : modelData.text
                         tone: Ap.actionTone(modelData.text, index, card.critical)
                         onClicked: Notifs.invokeAction(card.item, modelData.id)

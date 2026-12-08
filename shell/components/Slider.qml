@@ -193,12 +193,12 @@ Item {
         s.moved(Math.max(Math.min(s.from, s.to), Math.min(Math.max(s.from, s.to), s.value + dir * step)));
     }
     Keys.onPressed: e => {
-        const span = s.to - s.from, big = e.modifiers & Qt.ShiftModifier;
+        const span = s.to - s.from, big = (e.modifiers & Qt.ShiftModifier) || e.key === Qt.Key_PageUp || e.key === Qt.Key_PageDown;
         const step = Math.max(Math.abs(s.stepSize), Math.abs(span) / (big ? 5 : 20)) * (span < 0 ? -1 : 1);
         let v = null;
         const more = s.vertical ? Qt.Key_Up : Qt.Key_Right, less = s.vertical ? Qt.Key_Down : Qt.Key_Left;
-        if (e.key === more) v = s.value + step;
-        else if (e.key === less) v = s.value - step;
+        if (e.key === more || e.key === Qt.Key_PageUp) v = s.value + step;
+        else if (e.key === less || e.key === Qt.Key_PageDown) v = s.value - step;
         else if (e.key === Qt.Key_Home) v = s.from;
         else if (e.key === Qt.Key_End) v = s.to;
         if (v === null) return;
