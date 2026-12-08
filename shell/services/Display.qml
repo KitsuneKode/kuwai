@@ -26,6 +26,7 @@ Singleton {
     property var outputNames: []
     property var outputMap: ({})
     property bool outputsRead: false
+    property bool rescanning: false
     property int temperature: 6500            // K; 6500 = off (identity)
     readonly property bool nightOn: temperature < 6400
     property int nightWarmth: 4200            // what turning it on restores
@@ -60,6 +61,30 @@ Singleton {
                 root.run([root.script, "set", String(root.pending[name]), "--output", name]);
             root.pending = {};
         }
+    }
+
+    function rescan() {
+        if (rescanning) return;
+        rescanning = true;
+        rescanProc.running = true;
+    }
+    Process {
+        id: rescanProc
+        command: [root.script, "rescan"]
+        onExited: { root.rescanning = false; root.outputsRead = true; }
+        stdout: StdioCollector { onStreamFinished: root.readStatus(text) }
+    }
+    function readStatus(text) {
+        let d;
+        try { d = JSON.parse(text); } catch (e) { return; }
+        const outs = d.outputs || {};
+        root.outputs = Object.keys(outs).sort((a, b) => /^eDP/.test(a) ? 1 : /^eDP/.test(b) ? -1 : a.localeCompare(b))
+            .map(n => ({
+                name: n,
+                value: root.pending[n] ?? (outs[n].pending ?? outs[n].value ?? 0),
+                internal: /^(eDP|LVDS|DSI)-/.test(n),
+                error: outs[n].error || ""
+            }));
     }
 
     function setTemperature(k) {
@@ -331,7 +356,7 @@ Singleton {
         triggeredOnStart: true
         running: root.watching
         onTriggered: {
-            if (!status.running && !sendLater.running) status.running = true;
+            if (!status.running && !sendLater.running && !root.rescanning) status.running = true;
             if (!temp.running && !tempLater.running) temp.running = true;
             if (!mons.running) mons.running = true;
         }
@@ -340,21 +365,7 @@ Singleton {
         id: status
         command: [root.script, "status"]
         onExited: root.outputsRead = true
-        stdout: StdioCollector {
-            onStreamFinished: {
-                let d;
-                try { d = JSON.parse(text); } catch (e) { return; }
-                const outs = d.outputs || {};
-                const list = Object.keys(outs).sort((a, b) => /^eDP/.test(a) ? 1 : /^eDP/.test(b) ? -1 : a.localeCompare(b))
-                    .map(n => ({
-                        name: n,
-                        value: root.pending[n] ?? (outs[n].pending ?? outs[n].value ?? 0),
-                        internal: /^(eDP|LVDS|DSI)-/.test(n),
-                        error: outs[n].error || ""
-                    }));
-                root.outputs = list;
-            }
-        }
+        stdout: StdioCollector { onStreamFinished: root.readStatus(text) }
     }
     Process {
         id: temp

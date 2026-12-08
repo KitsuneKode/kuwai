@@ -25,6 +25,10 @@ import ctypes
 import threading
 
 
+REPROBE_COOLDOWN = 5.0
+RECOVERY_WAIT = 10.0
+
+
 class DDC:
     """External monitors through libddcutil, the display held open for one ramp: a write
     takes ~70 ms instead of ~300 ms for a fresh `ddcutil` process, quick enough
@@ -45,6 +49,8 @@ class DDC:
             lib.ddca_open_display2.argtypes = [ctypes.c_void_p, ctypes.c_bool, ctypes.POINTER(ctypes.c_void_p)]
             lib.ddca_close_display.argtypes = [ctypes.c_void_p]
             lib.ddca_set_non_table_vcp_value.argtypes = [ctypes.c_void_p, ctypes.c_uint8, ctypes.c_uint8, ctypes.c_uint8]
+            if hasattr(lib, 'ddca_redetect_displays'):
+                lib.ddca_redetect_displays.argtypes = []
             self.lib = lib
             self.pool.submit(self._init).result(timeout=10)
         except Exception:
@@ -90,6 +96,11 @@ class DDC:
         for bus in list(self.handles):
             self._release(bus)
 
+    def _redetect(self):
+        self._release_all()
+        redetect = getattr(self.lib, 'ddca_redetect_displays', None)
+        return redetect is None or redetect() == 0
+
     def release_nowait(self, bus):
         if self.lib and bus is not None:
             try:
@@ -113,6 +124,21 @@ class DDC:
                 await asyncio.get_running_loop().run_in_executor(self.pool, self._release_all)
             except Exception:
                 pass
+
+    async def redetect(self, timeout=20):
+        """Close every handle, then let libddcutil rescan the I2C buses, on the
+        worker that owns the handles. A rescan that hangs retires the library:
+        writes fall back to ddcutil processes instead of queueing behind it."""
+        if not self.lib:
+            return False
+        future = asyncio.get_running_loop().run_in_executor(self.pool, self._redetect)
+        try:
+            return await asyncio.wait_for(future, timeout)
+        except TimeoutError:
+            self.lib = None
+            return False
+        except Exception:
+            return False
 
     async def set(self, bus, raw):
         if not self.lib:
@@ -231,6 +257,8 @@ class Controller:
         self.ddc_retry_task = None
         self.ddc_retry_attempt = 0
         self.last_ddc_attempt = 0.0
+        self.last_recovery = 0.0
+        self.rescan_task = None
         self.online = True
         self.notice = None
         self.notice_task = None
@@ -439,8 +467,15 @@ class Controller:
                 pass
         self.ddc_retry_task = asyncio.create_task(_retry())
 
-    async def initialize_ddc(self):
-        self.last_ddc_attempt = asyncio.get_running_loop().time()
+    async def initialize_ddc(self, redetect=False):
+        loop = asyncio.get_running_loop()
+        self.last_ddc_attempt = loop.time()
+        try:
+            await self._initialize_ddc(redetect)
+        finally:
+            self.last_ddc_attempt = loop.time()
+
+    async def _initialize_ddc(self, redetect):
         async with self.topology_lock:
             external = [o for n, o in self.outputs.items() if not internal(n)]
             if not external:
@@ -452,7 +487,14 @@ class Controller:
                 w.cancel()
             if external_workers:
                 await asyncio.gather(*external_workers, return_exceptions=True)
-            await self.ddc.release_all()
+                for o in external:
+                    worker = self.workers.get(o.name)
+                    if worker in external_workers:
+                        o.desired = None
+            if redetect:
+                await self.ddc.redetect()
+            else:
+                await self.ddc.release_all()
             try:
                 buses = parse_detect(await self.run('ddcutil', 'detect', '--brief', timeout=20))
             except (RuntimeError, TimeoutError) as exc:
@@ -627,16 +669,18 @@ class Controller:
             return {'ok': True, 'view': 'all' if self.show_all else 'focused'}
         if action == 'status':
             now = asyncio.get_running_loop().time()
-            has_ddc_err = any(not internal(n) and (o.bus is None or o.value is None or bool(o.error))
-                              for n, o in self.outputs.items())
-            if (has_ddc_err and (not self.initializing or self.initializing.done())
+            has_ddc_err = any(self.needs_recovery(o) for o in self.outputs.values())
+            if (has_ddc_err and not self.discovering()
                     and (not self.ddc_retry_task or self.ddc_retry_task.done())
                     and now - self.last_ddc_attempt >= 10.0):
                 self.ddc_retry_attempt = 0
                 self._schedule_ddc_retry(delay=0.2)
-            return {'ok': True, 'focused': self.focus, 'view': 'all' if self.show_all else 'focused',
-                    'outputs': {n: {'value': o.value, 'pending': o.desired, 'bus': o.bus, 'error': o.error}
-                                for n, o in self.outputs.items()}, 'subscribers': len(self.subscribers)}
+            return self.status()
+        if action == 'rescan':
+            if not self.rescan_task or self.rescan_task.done():
+                self.rescan_task = asyncio.create_task(self.rescan())
+            await asyncio.shield(self.rescan_task)
+            return dict(self.status(), rescanned=True)
         if action == 'refresh':
             if self.initializing and not self.initializing.done():
                 return {'ok': True, 'refreshing': True}
@@ -648,16 +692,21 @@ class Controller:
             raise ValueError('Brightness must be an integer from 0 to 100')
         if action not in ('up', 'i', 'down', 'd', 'set', 'which'):
             raise ValueError('Unknown brightness command')
-        o = self.target(request.get('output'))
         if action == 'which':
-            return {'ok': True, 'output': o.name}
-        if o.value is None and self.initializing:
-            try:
-                await asyncio.shield(self.initializing)
-            except asyncio.CancelledError:
-                if asyncio.current_task().cancelling():
-                    raise
-                raise ValueError('Display connection changed during discovery; retry the command') from None
+            return {'ok': True, 'output': self.target(request.get('output')).name}
+        name = request.get('output')
+        try:
+            o = self.target(name)
+        except ValueError:
+            if not name or internal(name):
+                raise
+            await self.recover(name)
+            o = self.target(name)
+        if o.value is None and self.discovering():
+            await self.await_discovery()
+            o = self.target(o.name)
+        if self.needs_recovery(o):
+            await self.recover(o.name)
             o = self.target(o.name)
         if internal(o.name):
             if o.device is None:
@@ -679,6 +728,70 @@ class Controller:
         if worker is None or worker.done():
             self.workers[o.name] = asyncio.create_task(self.apply(o))
         return {'ok': True, 'output': o.name, 'value': value, 'pending': True}
+
+    def status(self):
+        return {'ok': True, 'focused': self.focus, 'view': 'all' if self.show_all else 'focused',
+                'outputs': {n: {'value': o.value, 'pending': o.desired, 'bus': o.bus, 'error': o.error}
+                            for n, o in self.outputs.items()}, 'subscribers': len(self.subscribers)}
+
+    def needs_recovery(self, o):
+        return not internal(o.name) and (o.bus is None or o.value is None or bool(o.error))
+
+    def discovering(self):
+        return bool(self.initializing) and not self.initializing.done()
+
+    async def await_discovery(self, timeout=None):
+        task = self.initializing
+        if task is None or task.done():
+            return
+        try:
+            await asyncio.wait_for(asyncio.shield(task), timeout)
+        except TimeoutError:
+            raise ValueError('Display discovery is still running; try again in a moment') from None
+        except asyncio.CancelledError:
+            if asyncio.current_task().cancelling():
+                raise
+            raise ValueError('Display connection changed during discovery; retry the command') from None
+
+    def start_discovery(self, redetect=False):
+        self.ddc_retry_attempt = 0
+        self._cancel_ddc_retry()
+        self.initializing = asyncio.create_task(self.initialize_ddc(redetect=redetect))
+
+    async def recover(self, name):
+        """A command for an external screen the controller cannot reach probes
+        again, at most once per REPROBE_COOLDOWN across the daemon, so a held
+        brightness key joins one probe instead of hammering the I2C bus."""
+        if not self.discovering():
+            now = asyncio.get_running_loop().time()
+            if now - max(self.last_ddc_attempt, self.last_recovery) < REPROBE_COOLDOWN:
+                return
+            self.last_recovery = now
+            if not self.online or name not in self.outputs:
+                try:
+                    await self.sync_topology()
+                except (RuntimeError, TimeoutError, ValueError, OSError):
+                    return
+            if name in self.outputs and not self.discovering():
+                self.start_discovery()
+        await self.await_discovery(RECOVERY_WAIT)
+
+    async def rescan(self):
+        try:
+            await self.sync_topology()
+        except (RuntimeError, TimeoutError, ValueError, OSError):
+            pass
+        if self.discovering():
+            await self.await_discovery()
+            if not any(self.needs_recovery(o) for o in self.outputs.values()):
+                return
+        for o in self.outputs.values():
+            if not internal(o.name):
+                o.error = ''
+        self.publish()
+        self.last_recovery = asyncio.get_running_loop().time()
+        self.start_discovery(redetect=True)
+        await self.await_discovery()
 
     async def handle(self, reader, writer):
         queue = None
@@ -834,7 +947,10 @@ async def serve(runtime):
             for task in (c.reload_task, c.notice_task):
                 if task:
                     task.cancel()
-            await asyncio.gather(*tasks, *c.workers.values(), *([c.initializing] if c.initializing else []), return_exceptions=True)
+            if c.rescan_task:
+                c.rescan_task.cancel()
+            await asyncio.gather(*tasks, *c.workers.values(), *([c.initializing] if c.initializing else []),
+                                 *([c.rescan_task] if c.rescan_task else []), return_exceptions=True)
             await c.ddc.release_all()
             address.unlink(missing_ok=True)
             (runtime / 'pid').unlink(missing_ok=True)
@@ -876,7 +992,7 @@ async def client(args, runtime):
                 raise RuntimeError(result.get('error', 'Brightness request failed'))
             if args.action == 'which':
                 print(result['output'])
-            elif args.action in ('watch', 'status'):
+            elif args.action in ('watch', 'status', 'rescan'):
                 print(line.decode().strip(), flush=True)
             if args.action != 'watch':
                 return
@@ -887,7 +1003,7 @@ async def client(args, runtime):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', nargs='?', default='which', choices=['i', 'd', 'up', 'down', 'set', 'which', 'view', 'toggle', 'watch', 'refresh', 'status'])
+    parser.add_argument('action', nargs='?', default='which', choices=['i', 'd', 'up', 'down', 'set', 'which', 'view', 'toggle', 'watch', 'refresh', 'status', 'rescan'])
     parser.add_argument('value', nargs='?')
     parser.add_argument('--output', help='Explicit connected output for diagnostics; keys follow focus')
     parser.add_argument('--serve', action='store_true', help=argparse.SUPPRESS)

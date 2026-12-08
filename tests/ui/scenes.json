@@ -17054,6 +17054,92 @@
    ]
   },
   {
+   "id": "controls/brightness-error",
+   "name": "controls",
+   "panel": "CenterPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "centerTab",
+     "controls"
+    ]
+   ],
+   "late": [
+    [
+     "Display",
+     "outputs",
+     [
+      {
+       "name": "DP-3",
+       "value": 48,
+       "internal": false,
+       "error": "No DDC/CI bus for this connector"
+      },
+      {
+       "name": "eDP-1",
+       "value": 62,
+       "internal": true,
+       "error": ""
+      }
+     ]
+    ],
+    [
+     "Display",
+     "outputsRead",
+     true
+    ],
+    [
+     "Display",
+     "rescanning",
+     false
+    ]
+   ]
+  },
+  {
+   "id": "controls/brightness-rescanning",
+   "name": "controls",
+   "panel": "CenterPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Notifs",
+     "centerTab",
+     "controls"
+    ]
+   ],
+   "late": [
+    [
+     "Display",
+     "outputs",
+     [
+      {
+       "name": "DP-3",
+       "value": 48,
+       "internal": false,
+       "error": "No DDC/CI bus for this connector"
+      },
+      {
+       "name": "eDP-1",
+       "value": 62,
+       "internal": true,
+       "error": ""
+      }
+     ]
+    ],
+    [
+     "Display",
+     "outputsRead",
+     true
+    ],
+    [
+     "Display",
+     "rescanning",
+     true
+    ]
+   ]
+  },
+  {
    "id": "welcome/first-run",
    "name": "welcome",
    "panel": "WelcomePanel",

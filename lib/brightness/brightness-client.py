@@ -13,6 +13,9 @@ import sys
 import time
 
 
+RESCAN_TIMEOUT=90
+
+
 def runtime_dir():
     signature=hashlib.sha256(os.environ.get('HYPRLAND_INSTANCE_SIGNATURE','default').encode()).hexdigest()[:12]
     path=Path(os.environ.get('XDG_RUNTIME_DIR',f'/run/user/{os.getuid()}'))/f'waybar-brightness-{signature}'
@@ -74,14 +77,14 @@ def stop_daemon(runtime,proc=Path('/proc')):
     return False
 
 
-def connect(runtime):
+def connect(runtime,timeout=25):
     daemon=Path(__file__).with_name('brightness.py')
     if (runtime/'pid').exists() and session_copy(daemon) and stale_daemon(runtime,code_id(daemon)):
         stop_daemon(runtime)
 
     def open_socket():
         sock=socket.socket(socket.AF_UNIX)
-        sock.settimeout(25)
+        sock.settimeout(timeout)
         try:
             sock.connect(str(runtime/'control.sock'))
             return sock
@@ -103,8 +106,8 @@ def connect(runtime):
     raise RuntimeError(f'Brightness controller did not start; see {runtime}/service.log')
 
 
-def request(runtime,message):
-    with connect(runtime) as sock:
+def request(runtime,message,timeout=25):
+    with connect(runtime,timeout) as sock:
         sock.sendall((json.dumps(message)+'\n').encode())
         with sock.makefile('r') as stream:
             line=stream.readline()
@@ -168,7 +171,7 @@ def circadian(runtime):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action',nargs='?',default='which',choices=['i','d','up','down','set','which','view','toggle','watch','refresh','status','preset','socket','circadian'])
+    parser.add_argument('action',nargs='?',default='which',choices=['i','d','up','down','set','which','view','toggle','watch','refresh','status','rescan','preset','socket','circadian'])
     parser.add_argument('value',nargs='?',type=int)
     parser.add_argument('--output')
     parser.add_argument('--part')
@@ -203,9 +206,9 @@ def main():
                             raise RuntimeError(result.get('error','Brightness request failed'))
                         print(line.strip(),flush=True)
         else:
-            result=request(runtime,message)
+            result=request(runtime,message,RESCAN_TIMEOUT if args.action=='rescan' else 25)
             if args.action=='which':print(result['output'])
-            elif args.action=='status':print(json.dumps(result))
+            elif args.action in ('status','rescan'):print(json.dumps(result))
         return 0
     except (RuntimeError,ValueError,OSError) as exc:
         if args.action=='watch':

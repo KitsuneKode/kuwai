@@ -423,7 +423,33 @@ Item {
                 width: parent.width
                 spacing: 8
 
-                Label { x: 4; text: "Brightness"; size: Theme.tCallout; weight: Theme.wSemibold; color: Theme.textSecondary }
+                Item {
+                    width: parent.width
+                    height: Math.max(brightnessTitle.implicitHeight, rescanAll.visible ? rescanAll.height : 0)
+                    Label {
+                        id: brightnessTitle
+                        x: Theme.s1
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "Brightness"
+                        size: Theme.tCallout
+                        weight: Theme.wSemibold
+                        color: Theme.textSecondary
+                    }
+                    Button {
+                        id: rescanAll
+                        visible: Display.outputs.some(o => !o.internal || o.error !== "")
+                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                        height: Theme.sp(Theme.s5)
+                        kind: "quiet"
+                        size: Theme.tFootnote
+                        icon: "arrows-clockwise"
+                        busy: Display.rescanning
+                        enabled: !Display.rescanning
+                        text: Display.rescanning ? "Scanning…" : "Rescan"
+                        label: "Find external displays again"
+                        onClicked: Display.rescan()
+                    }
+                }
                 Repeater {
                     model: Display.outputNames
                     Column {
@@ -442,14 +468,32 @@ Item {
                             fillColor: Theme.wash(4)
                             onMoved: v => Display.setBrightness(out.info.name, v)
                         }
-                        Label {
+                        Item {
                             visible: out.info.error !== ""
-                            x: 4
-                            width: parent.width - 8
-                            elide: Text.ElideRight
-                            text: out.info.error
-                            size: Theme.tFootnote
-                            color: Theme.caution
+                            x: Theme.s1
+                            width: parent.width - Theme.s2
+                            height: Math.max(errorText.implicitHeight, retry.visible ? retry.height : 0)
+                            Label {
+                                id: errorText
+                                anchors { left: parent.left; right: retry.visible ? retry.left : parent.right; rightMargin: retry.visible ? Theme.s2 : 0; verticalCenter: parent.verticalCenter }
+                                elide: Text.ElideRight
+                                text: out.info.error
+                                size: Theme.tFootnote
+                                color: Theme.caution
+                            }
+                            Button {
+                                id: retry
+                                visible: !out.info.internal
+                                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                                height: Theme.sp(Theme.s5)
+                                kind: "quiet"
+                                size: Theme.tFootnote
+                                enabled: !Display.rescanning
+                                busy: Display.rescanning
+                                text: Display.rescanning ? "Scanning…" : "Retry"
+                                label: "Retry " + (view.modelOf(out.info.name) || out.info.name)
+                                onClicked: Display.rescan()
+                            }
                         }
                     }
                 }
