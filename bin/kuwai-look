@@ -38,7 +38,7 @@ from look.extract import extract_image
 from look.fonts import sync_desktop_fonts
 from look.omarchy import OmarchyParseError, derive_slug as omarchy_slug, follow as follow_omarchy, load_omarchy, render_theme_toml
 from look.packs import installed_walls
-from look.render import write_generation
+from look.render import render_luciole, write_generation
 from look.roles import build_palette
 from look.screens import (
     apply_awww_output,
@@ -450,9 +450,22 @@ def reload_consumers(image=None, mode="dark", state=None, output=None):
 
 
 def sync_luciole_palette():
-    src = os.path.join(LOOK_DIR, "current", "luciole.toml")
+    cur_dir = os.path.join(LOOK_DIR, "current")
+    src = os.path.join(cur_dir, "luciole.toml")
     if not os.path.isfile(src):
-        return False
+        pal_path = os.path.join(cur_dir, "palette.json")
+        if not os.path.isfile(pal_path):
+            return False
+        try:
+            with open(pal_path, "r", encoding="utf-8") as pf:
+                pal = json.load(pf)
+            rendered = render_luciole(pal)
+            tmp_src = os.path.join(cur_dir, f".luciole.toml.{os.getpid()}.tmp")
+            with open(tmp_src, "w", encoding="utf-8") as wf:
+                wf.write(rendered)
+            os.replace(tmp_src, src)
+        except (OSError, ValueError, KeyError):
+            return False
     cfg_dir = os.path.join(CONFIG_HOME, "luciole")
     if not os.path.isdir(cfg_dir) and not shutil.which("luciole"):
         return False
