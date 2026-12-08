@@ -164,7 +164,7 @@ Item {
             } else if (sheet.open && k === Qt.Key_Escape) {
                 sheet.open = false;
             } else if (sheet.open) {
-                sheet.scroll(k);
+                sheet.scroll(k, !!shift);
             } else if (ctrl && k === Qt.Key_D) {
                 Notifs.toggleUserDnd();
             } else if (ctrl && shift && (k === Qt.Key_Backspace || k === Qt.Key_Delete) && content.center.tab === "notifications") {
@@ -333,11 +333,11 @@ Item {
             anchors.margins: -4
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: { sheet.open = !sheet.open; search.forceActiveFocus(); }
+            onClicked: sheet.open = !sheet.open
             Accessible.role: Accessible.Button
             Accessible.name: "Shortcuts"
             Accessible.description: "Question mark or F1"
-            Accessible.onPressAction: { sheet.open = !sheet.open; search.forceActiveFocus(); }
+            Accessible.onPressAction: sheet.open = !sheet.open
         }
     }
 
@@ -346,6 +346,10 @@ Item {
         order: content.order
         anchors.fill: parent
         z: 10
+        onClosed: {
+            if (!content.searchTucked) search.forceActiveFocus();
+            else if (content.center.tab === "controls") display.focusFirst();
+        }
     }
 
     Tips { id: tipLayer }

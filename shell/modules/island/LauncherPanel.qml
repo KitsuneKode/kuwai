@@ -66,7 +66,7 @@ FocusScope {
     onKuraAskChanged: syncKura()
     onKuraDownChanged: if (kuraDown && kuraAsk) fileSoon.restart()
     function syncKura() {
-        if (kuraLive) Kura.peek(kuraAsk.text, kuraAsk.only);
+        if (kuraLive && kuraAsk) Kura.peek(kuraAsk.text, kuraAsk.only);
         else Kura.peekEnd();
     }
     Component.onDestruction: Kura.peekEnd()

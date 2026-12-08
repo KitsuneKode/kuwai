@@ -5,22 +5,48 @@ import QtQuick
 import qs.config
 import qs.components
 
-Item {
+FocusScope {
     id: sheet
 
     property bool open: false
+    signal closed()
     property var order: ["notifications", "sound", "controls"]
     readonly property var tabRows: (order.length > 1 ? [{ keys: ["Ctrl", "Tab"], label: "Switch tab" }] : [])
         .concat(order.length > 1 ? order.map((id, i) => ({ keys: ["Alt", String(i + 1)], label: ({ notifications: "Notifications", sound: "Sound", controls: "Controls" })[id] })) : [])
     readonly property real p: rise.value
     visible: p > 0.001
+    focus: open
+    onOpenChanged: {
+        if (open) {
+            sheetFlick.contentY = 0;
+            Qt.callLater(() => { if (sheet.open) sheet.forceActiveFocus(); });
+        } else {
+            closed();
+        }
+    }
 
     Spring { id: rise; tier: Theme.springModerate; target: sheet.open ? 1 : 0; epsilon: 0.001 }
-    function scroll(key) {
+    function scroll(key, shift) {
         const f = sheetFlick, page = f.height * 0.85, bottom = Math.max(0, f.contentHeight - f.height);
-        const by = key === Qt.Key_Down ? Theme.s5 : key === Qt.Key_Up ? -Theme.s5 : key === Qt.Key_PageDown ? page : key === Qt.Key_PageUp ? -page
+        const by = key === Qt.Key_Down || key === Qt.Key_J ? Theme.sp(Theme.s5) * 2
+            : key === Qt.Key_Up || key === Qt.Key_K ? -Theme.sp(Theme.s5) * 2
+            : key === Qt.Key_PageDown || (key === Qt.Key_Space && !shift) ? page
+            : key === Qt.Key_PageUp || (key === Qt.Key_Space && shift) ? -page
             : key === Qt.Key_Home ? -f.contentHeight : key === Qt.Key_End ? f.contentHeight : 0;
         f.contentY = Math.max(0, Math.min(bottom, f.contentY + by));
+    }
+    Keys.onPressed: event => {
+        if (!sheet.open) return;
+        const k = event.key;
+        const ctrl = event.modifiers & Qt.ControlModifier;
+        const shift = event.modifiers & Qt.ShiftModifier;
+        if (k === Qt.Key_Escape || k === Qt.Key_Question || k === Qt.Key_F1 || (ctrl && k === Qt.Key_Slash)) {
+            sheet.open = false;
+            event.accepted = true;
+            return;
+        }
+        sheet.scroll(k, !!shift);
+        event.accepted = true;
     }
 
     readonly property var groups: [
@@ -82,8 +108,6 @@ Item {
         opacity: Math.min(1, sheet.p * 1.4)
         MouseArea { anchors.fill: parent }          // clicks on the sheet stay on it
 
-        ScrollFade { flickable: sheetFlick }
-        ScrollHint { flickable: sheetFlick; inside: true }
         Flickable {
             id: sheetFlick
             anchors.fill: parent
@@ -91,56 +115,85 @@ Item {
             anchors.leftMargin: 18
             anchors.rightMargin: 18
             clip: true
+            contentWidth: width
             contentHeight: body.implicitHeight
             boundsBehavior: Flickable.StopAtBounds
             interactive: contentHeight > height
 
-        Column {
-            id: body
-            width: parent.width
-            spacing: 14
+            Column {
+                id: body
+                width: sheetFlick.width
+                spacing: 14
 
-            Item {
-                width: parent.width
-                height: 20
-                Label { text: "Keyboard shortcuts"; size: Theme.tHeadline; weight: Theme.wSemibold }
-                Row {
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 4
-                    KeyCap { text: "?" }
-                    Label { anchors.verticalCenter: parent.verticalCenter; text: " close"; size: Theme.tSub; color: Theme.textTertiary }
-                }
-            }
-
-            Repeater {
-                model: sheet.groups
-                Column {
-                    id: group
-                    required property var modelData
-                    width: body.width
-                    spacing: 6
-                    Label { text: group.modelData.title; size: Theme.tSub; weight: Theme.wSemibold; color: Theme.textTertiary }
-                    Repeater {
-                        model: group.modelData.rows
-                        Item {
-                            id: line
-                            required property var modelData
-                            width: body.width
-                            height: 22
-                            Label {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: line.modelData.label
-                                size: Theme.tBody
-                                color: Theme.textSecondary
+                Item {
+                    width: parent.width
+                    height: Math.max(Theme.sp(20), headLbl.implicitHeight)
+                    Label { id: headLbl; anchors.verticalCenter: parent.verticalCenter; text: "Keyboard shortcuts"; size: Theme.tHeadline; weight: Theme.wSemibold }
+                    Item {
+                        id: closeBtn
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: closeRow.implicitWidth
+                        height: Math.max(Theme.sp(20), closeRow.implicitHeight)
+                        activeFocusOnTab: sheet.open
+                        Accessible.role: Accessible.Button
+                        Accessible.name: "Close shortcuts"
+                        Accessible.onPressAction: sheet.open = false
+                        Keys.onPressed: event => {
+                            if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
+                                sheet.open = false;
+                                event.accepted = true;
                             }
-                            Row {
-                                anchors.right: parent.right
-                                anchors.verticalCenter: parent.verticalCenter
-                                spacing: 3
-                                Repeater {
-                                    model: line.modelData.keys
-                                    KeyCap { required property string modelData; text: modelData }
+                        }
+                        Row {
+                            id: closeRow
+                            anchors.centerIn: parent
+                            spacing: 4
+                            KeyCap { text: "?" }
+                            Label { anchors.verticalCenter: parent.verticalCenter; text: " close"; size: Theme.tSub; color: Theme.textTertiary }
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            anchors.margins: -Theme.s1
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: sheet.open = false
+                        }
+                        FocusRing {}
+                    }
+                }
+
+                Repeater {
+                    model: sheet.groups
+                    Column {
+                        id: group
+                        required property var modelData
+                        width: body.width
+                        spacing: 6
+                        Label { text: group.modelData.title; size: Theme.tSub; weight: Theme.wSemibold; color: Theme.textTertiary }
+                        Repeater {
+                            model: group.modelData.rows
+                            Item {
+                                id: line
+                                required property var modelData
+                                width: body.width
+                                height: Math.max(Theme.sp(22), rowLbl.implicitHeight)
+                                Label {
+                                    id: rowLbl
+                                    anchors { left: parent.left; right: keyRow.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
+                                    elide: Text.ElideRight
+                                    text: line.modelData.label
+                                    size: Theme.tBody
+                                    color: Theme.textSecondary
+                                }
+                                Row {
+                                    id: keyRow
+                                    anchors.right: parent.right
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    spacing: 3
+                                    Repeater {
+                                        model: line.modelData.keys
+                                        KeyCap { required property string modelData; text: modelData }
+                                    }
                                 }
                             }
                         }
@@ -148,6 +201,7 @@ Item {
                 }
             }
         }
-        }
+        ScrollFade { flickable: sheetFlick }
+        ScrollHint { flickable: sheetFlick; inside: true }
     }
 }
