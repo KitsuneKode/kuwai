@@ -2,7 +2,14 @@
 set -eu
 SYS=""
 [ "$(id -u)" = 0 ] || SYS=${KUWAI_SYSROOT:?run with sudo}
-USER_NAME=${SUDO_USER:?run with sudo from your account}
+if [ -n "${SUDO_USER:-}" ]; then
+    USER_NAME=$SUDO_USER
+elif [ -n "${PKEXEC_UID:-}" ] && [[ $PKEXEC_UID =~ ^[0-9]+$ ]] && [ "$PKEXEC_UID" -ne 0 ]; then
+    USER_NAME=$(id -un "$PKEXEC_UID" 2>/dev/null || true)
+else
+    USER_NAME=""
+fi
+: "${USER_NAME:?run with sudo or pkexec from your account}"
 KUWAI="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 # shellcheck source=system/release.sh
 . "$KUWAI/system/release.sh"

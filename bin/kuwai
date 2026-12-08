@@ -53,6 +53,17 @@ STATE=$STATE_DIR/state
 
 lua() { hyprctl repl "$1" 2>/dev/null; }
 live() { [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && hyprctl version >/dev/null 2>&1; }
+as_root() {
+    if [ "$(id -u)" -eq 0 ]; then
+        "$@"
+    elif [ -z "${KUWAI_USE_SUDO:-}" ] && command -v pkexec >/dev/null 2>&1 \
+        && { [ -n "${WAYLAND_DISPLAY:-}" ] || [ -n "${DISPLAY:-}" ]; } \
+        && systemctl --user --quiet is-active kuwai-auth.service 2>/dev/null; then
+        pkexec "$@"
+    else
+        sudo "$@"
+    fi
+}
 
 state_set() {
     mkdir -p "$STATE_DIR"; touch "$STATE"
@@ -528,7 +539,7 @@ cmd_auth() {
                 fi
                 echo "Copies the password prompt from root's copy of kuwai $(basename "$(readlink -f "$lib/current")") to $AUTH_PINNED, owned by root,"
                 echo "after root checks that copy against its signature again. sudo asks once."
-                sudo /usr/bin/python3 -I "$lib/current/bin/kuwai-verify" place auth-prompt >/dev/null || { echo "not pinned" >&2; return 1; }
+                as_root /usr/bin/python3 -I "$lib/current/bin/kuwai-verify" place auth-prompt >/dev/null || { echo "not pinned" >&2; return 1; }
                 local uunit="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/kuwai-auth.service"
                 [ -L "$uunit" ] && rm -f "$uunit"
                 systemctl --user daemon-reload 2>/dev/null
@@ -553,7 +564,7 @@ cmd_auth() {
             usum=$(sha256sum "$tmp/kuwai-auth.service" | cut -c1-64)
             echo "Copies the password prompt (shell-auth/ at $(git -C "$src" rev-parse --short HEAD), tree sha256 $sum) to $AUTH_PINNED and $AUTH_UNIT,"
             echo "owned by root, so the code, fonts, socket helper and systemd unit aren't writable by your account. sudo asks once."
-            sudo sh -c 'set -e; rm -rf "$1.new"; mkdir -p "$(dirname "$1")" "$(dirname "$4")"; cp -RP --no-preserve=all "$2/shell-auth" "$1.new"
+            as_root sh -c 'set -e; rm -rf "$1.new"; mkdir -p "$(dirname "$1")" "$(dirname "$4")"; cp -RP --no-preserve=all "$2/shell-auth" "$1.new"
                         if [ -n "$(find "$1.new" ! -type f ! -type d)" ]; then rm -rf "$1.new"; echo "copy contained non-regular files; nothing pinned" >&2; exit 1; fi
                         chown -R root:root "$1.new"; chmod -R u=rwX,go=rX "$1.new"; chmod 0755 "$1.new/kuwai-auth-ctl"
                         got=$(cd "$1.new" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-64)
@@ -569,7 +580,7 @@ cmd_auth() {
             systemctl --user daemon-reload 2>/dev/null
             systemctl --user reset-failed kuwai-auth.service 2>/dev/null; systemctl --user restart kuwai-auth.service && echo "password prompt now runs from $AUTH_PINNED (unit $AUTH_UNIT)" ;;
         unpin)
-            sudo sh -c 'set -e; rm -rf -- "$1" "$2"; dir=$(dirname "$1"); [ ! -d "$dir" ] || rmdir --ignore-fail-on-non-empty -- "$dir"' sh "$AUTH_PINNED" "$AUTH_UNIT" || return
+            as_root sh -c 'set -e; rm -rf -- "$1" "$2"; dir=$(dirname "$1"); [ ! -d "$dir" ] || rmdir --ignore-fail-on-non-empty -- "$dir"' sh "$AUTH_PINNED" "$AUTH_UNIT" || return
             local udir="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
             if [ ! -e "$udir/kuwai-auth.service" ] && [ -f "$ROOT/systemd/kuwai-auth.service" ]; then
                 mkdir -p "$udir" && ln -sf "$ROOT/systemd/kuwai-auth.service" "$udir/kuwai-auth.service"
@@ -692,7 +703,9 @@ cmd_greeter() {
                 local src
                 src=$(stable_clone) || return 1
                 echo "--stable: the login screen from the stable checkout ($src at $(git -C "$src" rev-parse --short HEAD))" >&2
-                exec sudo "$src/greeter/install" --trust-clone "${args[@]}"
+                as_root "$src/greeter/install" --trust-clone "${args[@]}" || return
+                [ "$sub" = undo ] || "$src/greeter/sync" || true
+                return 0
             fi
             if [ "$trust" -eq 1 ] && [ "$dirty" -eq 0 ] && [ "$sub" != undo ] && clone_dirty "$ROOT" shell greeter; then
                 echo "shell/ or greeter/ in $ROOT has uncommitted changes: commit them, add --dirty to install the working tree, or use --stable for the clean stable checkout ($STABLE_DIR)" >&2
@@ -700,13 +713,16 @@ cmd_greeter() {
             fi
             if [ "$trust" -eq 0 ]; then
                 if [ -x "$LIB/current/greeter/install" ]; then
-                    exec sudo "$LIB/current/greeter/install" "${args[@]}"
+                    as_root "$LIB/current/greeter/install" "${args[@]}" || return
+                    [ "$sub" = undo ] || "$ROOT/greeter/sync" || true
+                    return 0
                 fi
                 echo "The login screen installs from root's checked copy of a signed release, and there isn't one yet: kuwai setup puts it in place." >&2
                 echo "(Developing kuwai: kuwai greeter $sub --trust-clone uses this checkout as it is, --stable the clean stable checkout.)" >&2
                 return 1
             fi
-            exec sudo "$ROOT/greeter/install" --trust-clone "${args[@]}" ;;
+            as_root "$ROOT/greeter/install" --trust-clone "${args[@]}" || return
+            [ "$sub" = undo ] || "$ROOT/greeter/sync" || true ;;
         *)
             echo "kuwai greeter [status|sync|install|update|preview|undo]" >&2; return 2 ;;
     esac

@@ -106,3 +106,47 @@ def test_greeter_unknown_subcommand_exits_2(tmp_path):
     env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path)}
     r = run_kuwai(["greeter", "bogus"], env=env)
     assert r.returncode == 2
+
+
+def test_greeter_update_uses_pkexec_when_kuwai_auth_is_active(tmp_path):
+    sysroot = tmp_path / "sys"
+    rel = sysroot / "usr/local/lib/kuwai/current/greeter"
+    rel.mkdir(parents=True)
+    make_stub(rel / "install", "exit 0")
+
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    pkexec_log = tmp_path / "pkexec.log"
+    make_stub(tools / "pkexec", f'printf "%s\\n" "$*" > "{pkexec_log}"')
+    make_stub(tools / "systemctl", "exit 0")
+    make_stub(tools / "sudo", "exit 99")
+
+    env = {
+        "PATH": f"{tools}:/usr/bin:/bin",
+        "HOME": str(tmp_path),
+        "KUWAI_SYSROOT": str(sysroot),
+        "KUWAI_GREETER_DIR": str(tmp_path / "missing"),
+        "WAYLAND_DISPLAY": "wayland-1",
+    }
+    r = run_kuwai(["greeter", "update", "--yes"], env=env)
+    assert r.returncode == 0, r.stderr
+    assert pkexec_log.read_text().strip() == f"{rel / 'install'} --code --yes"
+
+
+def test_greeter_install_resolves_user_from_pkexec_uid(tmp_path):
+    import os
+    env = {
+        "PATH": "/usr/bin:/bin",
+        "HOME": str(tmp_path),
+        "KUWAI_SYSROOT": str(tmp_path),
+        "PKEXEC_UID": str(os.getuid()),
+    }
+    r = subprocess.run(
+        [str(ROOT / "greeter/install"), "--bogus"],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    assert r.returncode == 2
+    assert "usage:" in r.stderr

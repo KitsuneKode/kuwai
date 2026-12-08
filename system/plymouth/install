@@ -80,8 +80,11 @@ stage() {
     if [ $DIRTY = 1 ] || [ $FROM_RELEASE = 1 ]; then
         (cd "$HERE" && tar -c kuwai) | tar -x -C "$STAGED"
     else
-        local run=()
-        [ -n "${SUDO_USER:-}" ] && [ "$(id -u)" = 0 ] && run=(sudo -u "$SUDO_USER")
+        local run=() caller=${SUDO_USER:-}
+        if [ -z "$caller" ] && [ -n "${PKEXEC_UID:-}" ] && [[ $PKEXEC_UID =~ ^[0-9]+$ ]] && [ "$PKEXEC_UID" -ne 0 ]; then
+            caller=$(id -un "$PKEXEC_UID" 2>/dev/null || true)
+        fi
+        [ -n "$caller" ] && [ "$(id -u)" = 0 ] && run=(sudo -u "$caller")
         if [ -n "$("${run[@]}" git -C "$repo" status --porcelain -- system/plymouth 2>/dev/null)" ]; then
             echo "system/plymouth has uncommitted changes: commit them, or pass --dirty to install the working tree" >&2
             exit 1
