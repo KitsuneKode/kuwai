@@ -216,9 +216,12 @@ is listed here.
   reinstall keeps the old copy until the new one is in place.
 
 ### Under the hood
-- `shell/services/reaperContract.mjs` reads version 1 of Reaper's contract
-  (a recording's phase, screens, pauses and keystroke setting), with tests;
-  the shell doesn't use it yet.
+- `shell/services/reaperContract.mjs` and `Clipboard.qml` wire version 1 of
+  Reaper's recording contract (`state.json`, boot/PID start-tick liveness,
+  keystroke badge on the recording satellite, and seamless fallback to
+  `recording.active`).
+- First-class WhatsApp / ZapZap notification adapter (`NotifAdapters.qml`) and
+  tray-hidden app waking from Notification Centre history (`Notifs.qml`).
 
 ## 0.1.0 — 2026-11-25
 
