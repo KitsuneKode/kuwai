@@ -24,5 +24,9 @@
   "Press ↵ to switch": "↵ drücken zum Umschalten",
   "Stops at 80% to keep the battery healthy": "Stoppt bei 80 %, um den Akku zu schonen",
   "Charges to 100%": "Lädt auf 100 %",
-  "Charging to full this time, then back to 80%": "Lädt diesmal voll, danach wieder bis 80 %"
+  "Charging to full this time, then back to 80%": "Lädt diesmal voll, danach wieder bis 80 %",
+  "Restart into {name}": "Neu starten in {name}",
+  "Hold to restart into {name}": "Zum Neustart in {name} gedrückt halten",
+  "Hold to confirm": "Zum Bestätigen gedrückt halten",
+  "Didn’t restart into {name}": "Kein Neustart in {name}"
 }

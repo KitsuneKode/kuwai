@@ -21,3 +21,4 @@ place instead of drifting inside source files.
 | [ADR-012](ADR-012-shell-tokens-locale-and-test-invariants.md) | Shell Design Tokens, Locale Formatting, and Test Harness Invariants | Accepted |
 | [ADR-013](ADR-013-fullscreen-without-modesets.md) | Films and Fullscreen Without Modesets | Accepted |
 | [ADR-014](ADR-014-hardware-video-decode-and-routes.md) | Hardware Video Decode, GPU Routing, and Browser/Player Defaults | Accepted |
+| [ADR-015](ADR-015-tray-recovery-seat-paste-clip-budgets-and-bootnext.md) | Tray Recovery, Seat-Keymap Paste, Clipboard Secrets and Budgets, One-Shot BootNext | Accepted |

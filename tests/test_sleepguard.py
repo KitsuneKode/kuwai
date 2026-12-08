@@ -2,6 +2,7 @@
 import os
 import re
 import subprocess
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -9,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def run(tmp_path, lock_ok, events):
     bin_ = tmp_path / "bin"
-    bin_.mkdir()
+    bin_.mkdir(exist_ok=True)
     log = tmp_path / "log"
     def stub(name, body):
         (bin_ / name).write_text("#!/bin/bash\n" + body)
@@ -67,3 +68,17 @@ def test_the_guard_is_its_own_unit_outside_the_shell():
     assert "kuwai-sleepguard.service" in (ROOT / "migrations/0008-sleepguard-unit.sh").read_text()
     stop = re.search(r"^    stop\)(.*?);;", (ROOT / "bin/kuwai-ctl").read_text(), re.M | re.S).group(1)
     assert "sleepguard" not in stop, "kuwai stop leaves the guard running"
+
+
+def test_a_wake_asks_once_for_the_tray_icons_back(tmp_path):
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    marks = tmp_path / "tray"
+    (bin_ / "kuwai-tray-recover").write_text(f'#!/bin/bash\necho "$*" >> {marks}\n')
+    (bin_ / "kuwai-tray-recover").chmod(0o755)
+    run(tmp_path, "true", [(0.3, "true"), (0.3, "false")])
+    for _ in range(50):
+        if marks.exists():
+            break
+        time.sleep(0.05)
+    assert marks.read_text().splitlines() == ["--settle 3"], "one pass after the wake, none before sleep"

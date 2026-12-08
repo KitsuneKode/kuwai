@@ -24,8 +24,7 @@ def _paste(tmp, active, hint_addr, hint_class=""):
     bindir = Path(tmp, "bin"); bindir.mkdir(exist_ok=True)
     log = Path(tmp, "typed")
     stubs = {
-        "hyprctl": f"#!/bin/sh\n[ \"$1\" = activewindow ] && printf '%s' '{active}'\nexit 0\n",
-        "wtype": f"#!/bin/sh\necho \"$*\" >> {log}\n",
+        "hyprctl": f"#!/bin/sh\n[ \"$1\" = activewindow ] && printf '%s' '{active}'\ncase \"$2\" in *send_shortcut*) echo \"$2\" >> {log}; echo ok ;; esac\nexit 0\n",
         "wl-copy": "#!/bin/sh\ncat >/dev/null\n",
     }
     for name, body in stubs.items():
@@ -43,7 +42,8 @@ def test_a_paste_is_typed_only_into_the_window_it_was_for():
     with tempfile.TemporaryDirectory() as d:
         r, typed = _paste(d, '{"address": "0xaaa", "class": "kitty"}', "0xaaa", "firefox")
         assert r.returncode == 0, r.stderr
-        assert "-M shift" in typed, "the keys follow the window really in front (a terminal), not the hint"
+        assert 'mods = "CTRL SHIFT"' in typed, "the keys follow the window really in front (a terminal), not the hint"
+        assert 'window = "address:0xaaa"' in typed
 
 
 def test_dictation_paste_uses_history_copy_before_dispatching(tmp_path):
@@ -51,7 +51,7 @@ def test_dictation_paste_uses_history_copy_before_dispatching(tmp_path):
     for name, code in {
         "shuush": f'[ "$*" = "history copy saved-id raw" ] && echo copy >> "{log}"',
         "hyprctl": """[ "$1" != activewindow ] || printf '%s' '{"address":"0xa","class":"kitty"}'""",
-        "wtype": f'printf "%s\n" "$*" >> "{log}"',
+        "wtype": f'printf "wtype %s\n" "$*" >> "{log}"',
     }.items():
         stub = tmp_path / name
         stub.write_text("#!/bin/sh\n" + code + "\n")
@@ -60,7 +60,7 @@ def test_dictation_paste_uses_history_copy_before_dispatching(tmp_path):
     command = [ROOT / "bin/kuwai-clip", "paste-dictation", "saved-id"]
     assert subprocess.run([*command, "raw", "firefox", "0xa"], env=env, timeout=5).returncode == 0
     calls = log.read_text().splitlines()
-    assert calls[0] == "copy" and "-M shift" in calls[1]
+    assert calls[0] == "copy" and calls[1] == "wtype -M ctrl -M shift -k v -m shift -m ctrl", "with Hyprland refusing, wtype is the last resort"
     assert subprocess.run([*command, "clean", "firefox", "0xa"], env=env, timeout=5).returncode == 4
     assert log.read_text().splitlines() == calls
 
@@ -84,16 +84,15 @@ def test_paste_last_pastes_the_newest_dictation_with_the_keys_held_off(tmp_path)
 esac""",
         "hyprctl": f"""case "$1" in
   activewindow) printf '%s' '{{"address":"0xa","class":"firefox"}}' ;;
-  dispatch) echo "dispatch $2" >> "{log}" ;;
+  dispatch) echo "dispatch $2" >> "{log}"; echo ok ;;
 esac""",
-        "wtype": f'printf "wtype %s\\n" "$*" >> "{log}"',
     })
     r = subprocess.run([ROOT / "bin/kuwai-clip", "paste-last"], env=env, capture_output=True, text=True, timeout=10)
     assert r.returncode == 0, r.stderr
     calls = log.read_text().splitlines()
     assert calls[0] == "copy-newest-clean"
     assert calls[1] == "dispatch hl.dsp.submap('voxtype_suppress')", "the chord's own keys can't turn the paste into a shortcut"
-    assert calls[2] == "wtype -M ctrl -k v -m ctrl"
+    assert calls[2] == 'dispatch hl.dsp.send_shortcut({ mods = "CTRL", key = "V", window = "address:0xa" })'
     assert calls[-1] == "dispatch hl.dsp.submap('reset')"
     log.unlink()
     assert subprocess.run([ROOT / "bin/kuwai-clip", "paste-last", "raw"], env=env, timeout=10).returncode == 0
@@ -136,3 +135,36 @@ def test_thumb_refuses_non_image_text_entries(tmp_path):
     assert r.stdout.strip() == ""
     thumbs = tmp_path / "home" / ".cache" / "kuwai" / "clip" / "thumbs"
     assert not list(thumbs.glob("999*"))
+
+
+def test_a_paste_with_no_way_to_press_the_keys_leaves_the_text_and_says_so(tmp_path):
+    log = tmp_path / "calls"
+    env = _stubs(tmp_path, {
+        "hyprctl": f"""case "$1" in
+  activewindow) printf '%s' '{{"address":"0xa","class":"firefox"}}' ;;
+  dispatch) echo "dispatch $2" >> "{log}"; exit 1 ;;
+esac""",
+        "wl-copy": f'cat > "{tmp_path}/clip"',
+    })
+    env["PATH"] = f"{tmp_path}:/usr/bin:/bin"
+    no_wtype = tmp_path / "wtype"
+    no_wtype.write_text("#!/bin/sh\nexit 1\n")
+    no_wtype.chmod(0o755)
+    r = subprocess.run([ROOT / "bin/kuwai-clip", "paste-text", "hello", "firefox", "0xa"], env=env, capture_output=True, text=True, timeout=10)
+    assert r.returncode == 5
+    assert (tmp_path / "clip").read_text() == "hello"
+    assert "left on the clipboard" in r.stderr
+
+
+def test_the_window_class_reaches_the_paste_keys_as_one_argument(tmp_path):
+    log = tmp_path / "calls"
+    env = _stubs(tmp_path, {
+        "hyprctl": f"""case "$1" in
+  activewindow) printf '%s' '{{"address":"0xa","class":"--shift"}}' ;;
+  dispatch) echo "dispatch $2" >> "{log}"; echo ok ;;
+esac""",
+        "wl-copy": "cat >/dev/null",
+    })
+    r = subprocess.run([ROOT / "bin/kuwai-clip", "paste-text", "x"], env=env, capture_output=True, text=True, timeout=10)
+    assert r.returncode == 0, r.stderr
+    assert 'mods = "CTRL"' in log.read_text(), "a class that looks like an option is still only a class"

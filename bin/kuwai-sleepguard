@@ -77,8 +77,16 @@ before_sleep() {
     fi
 }
 
+tray_recover() {
+    local helper
+    helper="$(dirname "$KUWAI")/kuwai-tray-recover"
+    [ -x "$helper" ] || return 0
+    timeout 20 "$helper" --settle 3 >/dev/null 2>&1 &
+}
+
 after_wake() {
     hold
+    tray_recover
     budget=$(budget_ms)
     [ "$missed" = 1 ] || return 0
     missed=0

@@ -76760,6 +76760,72 @@
    ]
   },
   {
+   "id": "power/restart-into",
+   "name": "power",
+   "panel": "PowerPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Battery",
+     "stage",
+     {
+      "present": true,
+      "laptop": true,
+      "percentage": 100,
+      "state": "full",
+      "onBattery": false,
+      "timeToFull": 0,
+      "timeToEmpty": 0
+     }
+    ],
+    [
+     "Battery",
+     "limit",
+     {
+      "supported": true,
+      "enabled": true,
+      "once": false
+     }
+    ],
+    [
+     "Boot",
+     "targets",
+     [
+      {
+       "id": "0004",
+       "title": "Windows Boot Manager"
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "power/restart-into-worst",
+   "name": "power",
+   "panel": "PowerPanel",
+   "kind": "worst",
+   "set": [
+    [
+     "Boot",
+     "targets",
+     [
+      {
+       "id": "auto-windows",
+       "title": "Windows Boot Manager on the Samsung SSD 990 PRO 2TB (second drive)"
+      },
+      {
+       "id": "fedora-workstation-41.conf",
+       "title": "Fedora Linux 41 (Workstation Edition) 6.12.4-200.fc41.x86_64"
+      },
+      {
+       "id": "nixos-generation-412.conf",
+       "title": "NixOS 24.11 (Generation 412, linux 6.6.66)"
+      }
+     ]
+    ]
+   ]
+  },
+  {
    "name": "island",
    "panel": "IslandBar",
    "window": true,

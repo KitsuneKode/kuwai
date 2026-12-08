@@ -116,7 +116,7 @@ OPTIONAL_LIST=$(read_pkg_file "$REPO/packages/optional.txt" || printf '%s\n' \
     'mpvpaper:mpvpaper(live-wallpapers-outside-the-shell)' 'socat:socat(live-wallpapers-outside-the-shell)' \
     'magick:imagemagick(thumbnails)' 'pdftoppm:poppler(PDF-previews)' 'kitty:kitty(terminal)' \
     'secret-tool:libsecret(Gmail-password-in-keyring)' 'gh:github-cli(GitHub-notifications)' \
-    'wtype:wtype(typing-emoji-into-windows)' 'ydotool:ydotool(tests)' 'ddcutil:ddcutil(external-monitor-brightness)')
+    'wtype:wtype(pasting-where-the-virtual-keyboard-is-missing)' 'ydotool:ydotool(tests)' 'ddcutil:ddcutil(external-monitor-brightness)')
 FONTS_LIST=$(read_pkg_file "$REPO/packages/fonts.txt" || printf '%s\n' \
     'Inter:inter-font' 'Symbols Nerd Font:ttf-nerd-fonts-symbols')
 

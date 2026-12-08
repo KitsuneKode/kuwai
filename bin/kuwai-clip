@@ -7,7 +7,8 @@ The clipboard panel's hands (shell/services/Clipboard.qml). History is
 cliphist's (the wl-paste watchers keep feeding it); pins are kuwai's own
 and outlive cliphist's 750-item cap.
 
-  kuwai-clip store                dedupe consecutive identical copies and store in cliphist
+  kuwai-clip store                store a copy in cliphist (never a password manager's;
+                                 text and images under budgets of their own)
   kuwai-clip copy-file PATH       put an image or file on the clipboard
   kuwai-clip list                 cliphist list, wide previews
   kuwai-clip text ID              the entry's text (first 64 KiB)
@@ -28,6 +29,8 @@ and outlive cliphist's 750-item cap.
   kuwai-clip undo-last            take the last dictation back out of its window
 KUWAI_USAGE
 }
+
+here=$(dirname "$(readlink -f "$0")")
 
 dictation() {
     if command -v shuush >/dev/null 2>&1; then
@@ -142,25 +145,7 @@ copy() {
 }
 
 case "${1:-}" in
-    store)
-        store_tmp=$(mktemp "$cache/open/.store.XXXXXX")
-        trap 'rm -f -- "$store_tmp"' EXIT
-        cat > "$store_tmp"
-        size=$(wc -c < "$store_tmp")
-        [ "$size" -gt 0 ] || exit 0
-        if [ "$size" -le 4096 ] && ! grep -q '[^[:space:]]' "$store_tmp" 2>/dev/null; then
-            exit 0
-        fi
-        sum=$(sha256sum "$store_tmp" | cut -d' ' -f1)
-        last_file="$cache/last.sha256"
-        prev=""
-        [ -f "$last_file" ] && prev=$(cat "$last_file" 2>/dev/null || true)
-        if [ "$sum" = "$prev" ]; then
-            exit 0
-        fi
-        umask 077
-        printf '%s\n' "$sum" > "$last_file"
-        cliphist store < "$store_tmp" ;;
+    store) exec python3 -I "$here/../lib/kuwai_clipstore.py" store "$cache" "$(dirname "$pins")/sizes.tsv" ;;
     copy-file)
         [ -f "${2:-}" ] || exit 2
         mime=$(file -b --mime-type "$2")
@@ -229,11 +214,12 @@ case "${1:-}" in
         fi
         class=$(printf '%s' "$active" | jq -r '.class // empty' 2>/dev/null)
         class=${class:-$hint_class}
-        case "${class,,}" in
-            *kitty*|*ghostty*|*foot*|*alacritty*|*wezterm*|*konsole*|*terminal*|*terminator*|*tilix*|drop-term|float-term|kuwai-console|kuwai-edit|kuwai-monitor)
-                wtype -M ctrl -M shift -k v -m shift -m ctrl ;;
-            *)  wtype -M ctrl -k v -m ctrl ;;
-        esac
+        addr=$(printf '%s' "$active" | jq -r '.address // empty' 2>/dev/null)
+        if ! "$here/kuwai-paste" --class="$class" --address="$addr" >/dev/null 2>&1; then
+            rm -f -- "$prev_clip"
+            echo "kuwai-clip: the paste keys couldn't be sent; left on the clipboard" >&2
+            exit 5
+        fi
         if [ -n "$prev_clip" ]; then
             restore_clipboard_later "$prev_clip" "$sent_sum"
         fi ;;
@@ -289,6 +275,7 @@ print(json.dumps(out))
 ' ;;
     stamp)
         cat > /dev/null
+        case "${CLIPBOARD_STATE:-}" in sensitive|clear) exit 0 ;; esac
         now=$(date +%s%3N)
         sleep 0.4
         id=$(cliphist list 2>/dev/null | head -1 | cut -f1)
@@ -345,6 +332,7 @@ print(json.dumps(out))
         [[ "$2" =~ ^[0-9]+$ ]] && rm -f -- "$cache/thumbs/$2".* ;;
     wipe)
         cliphist wipe
+        rm -f -- "$(dirname "$pins")/sizes.tsv"
         rm -f -- "$cache"/thumbs/* "$cache"/open/* "$cache"/open/.[!.]* "$cache"/edit/* "$cache"/edit/.[!.]* 2>/dev/null
         rm -f -- "$cache"/render/mermaid-* 2>/dev/null ;;
     pin)

@@ -1,0 +1,10 @@
+#!/usr/bin/env python3
+"""Tray icons back after a shell restart or a wake (lib/kuwai_tray.py): one pass, then exits."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+import kuwai_tray  # noqa: E402
+
+if __name__ == "__main__":
+    raise SystemExit(kuwai_tray.main())

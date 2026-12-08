@@ -45,17 +45,24 @@ FocusScope {
 
     implicitWidth: Theme.panelM
     // As tall as its tiles and hint (they grow with Text size; it was 236).
-    implicitHeight: row.y + row.height + (limitRow.visible ? Theme.s4 + limitRow.height : 0) + Theme.s5 + hint.implicitHeight + 18
+    implicitHeight: row.y + row.height + (bootRows.visible ? Theme.s4 + bootRows.height : 0) + (limitRow.visible ? Theme.s4 + limitRow.height : 0) + Theme.s5 + hint.implicitHeight + 18
     property real widestLabel: 0
     readonly property bool limitShown: Battery.present && Battery.limit.supported
-    readonly property int limitAt: actions.length
+    readonly property int bootAt: actions.length
+    readonly property int bootCount: Boot.targets.length
+    readonly property int limitAt: actions.length + bootCount
+    readonly property int lastIndex: limitShown ? limitAt : limitAt - 1
+    function isBoot(i) { return i >= bootAt && i < limitAt; }
+    function holds(i) { return isBoot(i) || (i < actions.length && actions[i].hold); }
     property int lastTile: 0
     onCurrentChanged: if (current < actions.length) lastTile = current
     onLimitShownChanged: if (!limitShown && current === limitAt) current = lastTile
-    Component.onCompleted: { forceActiveFocus(); Battery.readLimit(); }
+    onBootCountChanged: if (current >= actions.length) current = lastTile
+    Component.onCompleted: { forceActiveFocus(); Battery.readLimit(); Boot.refresh(); }
     onVisibleChanged: if (visible) forceActiveFocus()
 
     function run(i) {
+        if (isBoot(i)) { Island.close(); Boot.restartInto(Boot.targets[i - bootAt]); return; }
         const a = actions[i];
         if (a.bye) { Island.close(); Goodbye.run(a.bye, a.cmd); return; }
         if (Quickshell.env("KUWAI_DRYRUN") === "1") { Island.close(); console.warn("power (dry run): " + a.cmd.join(" ")); return; }
@@ -65,7 +72,7 @@ FocusScope {
     function press(i) {
         current = i;
         if (i === limitAt) { Battery.setLimit(!Battery.limit.enabled); return; }
-        if (!actions[i].hold) { run(i); return; }
+        if (!holds(i)) { run(i); return; }
         holding = i;
         release.stop();
         fill.from = held;
@@ -89,8 +96,11 @@ FocusScope {
         Island.noteKey();
         const k = event.key;
         if (event.isAutoRepeat) { event.accepted = true; return; }
-        if (current === limitAt && (k === Qt.Key_Up || k === Qt.Key_Left || k === Qt.Key_Right || k === Qt.Key_Tab || k === Qt.Key_Backtab)) current = lastTile;
-        else if (k === Qt.Key_Down && limitShown && current + row.columns >= actions.length) current = limitAt;
+        const inRows = current >= actions.length;
+        if (inRows && (k === Qt.Key_Left || k === Qt.Key_Right || k === Qt.Key_Tab || k === Qt.Key_Backtab)) current = lastTile;
+        else if (inRows && k === Qt.Key_Up) current = current > actions.length ? current - 1 : lastTile;
+        else if (inRows && k === Qt.Key_Down) current = Math.min(current + 1, lastIndex);
+        else if (k === Qt.Key_Down && lastIndex >= actions.length && current + row.columns >= actions.length) current = actions.length;
         else if (k === Qt.Key_Left || k === Qt.Key_Backtab) current = (current + actions.length - 1) % actions.length;
         else if (k === Qt.Key_Right || k === Qt.Key_Tab) current = (current + 1) % actions.length;
         else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space) press(current);
@@ -222,12 +232,81 @@ FocusScope {
         }
     }
 
+    Column {
+        id: bootRows
+        visible: power.bootCount > 0
+        x: Theme.s5
+        y: row.y + row.height + Theme.s4
+        width: power.width - Theme.s5 * 2
+        spacing: Theme.s2
+        Repeater {
+            model: Boot.targets
+            Item {
+                id: bootRow
+                required property var modelData
+                required property int index
+                readonly property int at: power.bootAt + index
+                readonly property bool on: power.current === at
+                readonly property string label: Tr.t("Restart into {name}", { name: modelData.title })
+                width: bootRows.width
+                height: Math.max(Theme.sp(Theme.rowMin), bootLabel.implicitHeight + Theme.s3 * 2)
+                ClippingRectangle {
+                    anchors.fill: parent
+                    radius: Theme.r3
+                    color: bootRow.on ? Theme.wash(3) : bootArea.containsMouse ? Theme.tileHover : Theme.tileRest
+                    border.width: bootRow.on ? 1 : 0
+                    border.color: Theme.edge(3)
+                    Behavior on color { ColorAnimation { duration: Theme.colorMs } }
+                    Rectangle {
+                        visible: bootRow.on && power.held > 0
+                        width: parent.width * power.held
+                        height: parent.height
+                        color: Qt.alpha(Theme.red, 0.55)
+                    }
+                }
+                Icon {
+                    id: bootIcon
+                    x: Theme.s4
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: "arrow-counter-clockwise"
+                    size: Theme.sp(Theme.glyphM)
+                    color: Theme.textSecondary
+                }
+                Label {
+                    id: bootLabel
+                    anchors { left: bootIcon.right; leftMargin: Theme.s3; right: parent.right; rightMargin: Theme.s4; verticalCenter: parent.verticalCenter }
+                    elide: Text.ElideRight
+                    text: bootRow.label
+                    size: Theme.tBody
+                    weight: bootRow.on ? Theme.wMedium : Theme.wRegular
+                    color: bootRow.on ? Theme.textPrimary : Theme.textSecondary
+                }
+                MouseArea {
+                    id: bootArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onPositionChanged: power.current = bootRow.at
+                    onPressed: power.press(bootRow.at)
+                    onReleased: power.letGo()
+                    onCanceled: power.letGo()
+                }
+                FocusRing { focusOf: power; visible: shown && bootRow.on; cornerRadius: Theme.r3 }
+                Accessible.role: Accessible.Button
+                Accessible.name: bootRow.label
+                Accessible.description: Tr.t("Hold to confirm")
+                Accessible.selected: bootRow.on
+                Accessible.onPressAction: { power.current = bootRow.at; power.run(bootRow.at); }
+            }
+        }
+    }
+
     Item {
         id: limitRow
         visible: power.limitShown
         readonly property bool on: power.current === power.limitAt
         x: Theme.s5
-        y: row.y + row.height + Theme.s4
+        y: (bootRows.visible ? bootRows.y + bootRows.height : row.y + row.height) + Theme.s4
         width: power.width - Theme.s5 * 2
         height: Math.max(Theme.sp(52), limitText.implicitHeight + Theme.s3 * 2)
         Rectangle {
@@ -284,7 +363,9 @@ FocusScope {
     Label {
         id: hint
         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 18 }
-        readonly property var a: power.current === power.limitAt ? { hint: Tr.t("Press ↵ to switch") } : power.actions[power.current]
+        readonly property var a: power.current === power.limitAt ? { hint: Tr.t("Press ↵ to switch") }
+                               : power.isBoot(power.current) ? { hint: Tr.t("Hold to restart into {name}", { name: (Boot.targets[power.current - power.bootAt] || {}).title || "" }) }
+                               : power.actions[power.current]
         text: a.hint
         size: Theme.tSub
         color: power.holding >= 0 ? Theme.textPrimary : Theme.textTertiary

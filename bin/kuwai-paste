@@ -1,0 +1,10 @@
+#!/usr/bin/env python3
+"""Ctrl+V (Ctrl+Shift+V in a terminal) into the focused window, in the seat's own keymap (lib/kuwai_paste.py)."""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+import kuwai_paste  # noqa: E402
+
+if __name__ == "__main__":
+    raise SystemExit(kuwai_paste.main())

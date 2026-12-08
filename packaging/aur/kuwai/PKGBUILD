@@ -71,7 +71,7 @@ optdepends=(
   'kitty: terminal'
   'libsecret: Gmail password in keyring'
   'github-cli: GitHub notifications'
-  'wtype: typing emoji into windows'
+  'wtype: pasting where the virtual keyboard is missing'
   'ydotool: tests'
   'ddcutil: external monitor brightness'
   'gpu-screen-recorder: screen recording'
@@ -80,10 +80,11 @@ optdepends=(
   'ripgrep: Cleanup panel'
   'networkmanager: Wi Fi controls'
   'bluez-utils: Bluetooth controls'
-  'python-gobject: apps keeping the screen on for a video or a call, and the account page'
+  'python-gobject: apps keeping the screen on for a video or a call, the account page and tray icons after a restart'
   'accountsservice: your name and picture for other apps and login screens'
   'fprintd: fingerprint login'
   'zenity: choosing a picture file for your account'
+  'efibootmgr: restarting into another system once'
 )
 makedepends=('git')
 install=kuwai.install

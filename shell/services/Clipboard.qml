@@ -979,6 +979,8 @@ Singleton {
             onExited: code => {
                 if (code === 3 && command[1] && command[1].startsWith("paste"))
                     Moments.show({ kind: "copied", glyph: "\u{f018f}", label: "Copied", value: "Its window has gone: paste it where you like", ring: -1, tone: Theme.textPrimary }, 2600);
+                if (code === 5 && command[1] && command[1].startsWith("paste"))
+                    Moments.show({ kind: "copied", glyph: "\u{f018f}", label: "Copied", value: "Couldn’t paste here: press paste yourself", ring: -1, tone: Theme.textPrimary }, 2600);
                 if (code === 4 && command[1] === "paste-dictation")
                     Moments.show({ kind: "error", glyph: "\u{f002c}", label: "Couldn’t paste dictation", ring: -1, tone: Theme.textPrimary }, 2600);
                 destroy();

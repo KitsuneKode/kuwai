@@ -682,8 +682,7 @@ FocusScope {
             // Typed into the window you came from once the island lets go of
             // the keyboard, and left on the clipboard too.
             if (r.kind !== "glyph") Glyphs.used(r.ch);
-            Quickshell.execDetached(["wl-copy", "--", r.ch]);
-            Quickshell.execDetached(["sh", "-c", "sleep 0.18; wtype -- \"$1\"", "sh", r.ch]);
+            Quickshell.execDetached(["sh", "-c", "sleep 0.18; exec \"$1\" paste-text \"$2\"", "sh", Paths.bin + "/kuwai-clip", r.ch]);
         } else if (r.kind === "mode") {
             field.text = r.prefix;
             field.cursorPosition = field.text.length;
