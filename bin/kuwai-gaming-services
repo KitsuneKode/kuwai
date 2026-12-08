@@ -5,7 +5,8 @@ STATE_DIR=${XDG_STATE_HOME:-$HOME/.local/state}/kuwai
 STATE=$STATE_DIR/state
 
 state_get() {
-    sed -n "s/^$1=//p" "$STATE" 2>/dev/null | tail -1
+    [ -f "$STATE" ] || return 0
+    sed -n "s/^$1=//p" "$STATE" | tail -1
 }
 
 state_set() {
@@ -19,39 +20,59 @@ state_set() {
     mv "$tmp" "$STATE"
 }
 
+enter_services() {
+    if command -v systemctl >/dev/null 2>&1 && [ "$(state_get voxtype_paused_by_gaming)" != "1" ]; then
+        if systemctl --user is-active --quiet voxtype.service 2>/dev/null; then
+            state_set voxtype_paused_by_gaming 1
+            systemctl --user stop voxtype.service >/dev/null 2>&1 || true
+        fi
+    fi
+    if command -v powerprofilesctl >/dev/null 2>&1 && [ -z "$(state_get power_before_gaming)" ]; then
+        cur=$(powerprofilesctl get 2>/dev/null | tr -d '[:space:]' || true)
+        if [[ "$cur" =~ ^[a-zA-Z-]+$ ]] && [ "$cur" != "performance" ]; then
+            state_set power_before_gaming "$cur"
+            powerprofilesctl set performance >/dev/null 2>&1 || true
+        fi
+    fi
+}
+
+leave_services() {
+    if [ "$(state_get voxtype_paused_by_gaming)" = "1" ]; then
+        state_set voxtype_paused_by_gaming ""
+        if command -v systemctl >/dev/null 2>&1; then
+            systemctl --user start voxtype.service >/dev/null 2>&1 || true
+        fi
+    fi
+    prev=$(state_get power_before_gaming)
+    if [[ "$prev" =~ ^[a-zA-Z-]+$ ]]; then
+        state_set power_before_gaming ""
+        if command -v powerprofilesctl >/dev/null 2>&1; then
+            powerprofilesctl set "$prev" >/dev/null 2>&1 || true
+        fi
+    fi
+}
+
+enabled() {
+    [ "$(state_get gaming_services)" != "off" ]
+}
+
+status_json() {
+    local on=true voxtype=false power
+    enabled || on=false
+    if [ "$(state_get voxtype_paused_by_gaming)" = "1" ]; then voxtype=true; fi
+    power=$(state_get power_before_gaming)
+    [[ "$power" =~ ^[a-zA-Z-]*$ ]] || power=""
+    printf '{"enabled": %s, "voxtypePaused": %s, "powerBefore": "%s"}\n' "$on" "$voxtype" "$power"
+}
+
 case "${1:-}" in
-    enter)
-        if command -v systemctl >/dev/null 2>&1 && [ "$(state_get voxtype_paused_by_gaming)" != "1" ]; then
-            if systemctl --user is-active --quiet voxtype.service 2>/dev/null; then
-                state_set voxtype_paused_by_gaming 1
-                systemctl --user stop voxtype.service >/dev/null 2>&1 || true
-            fi
-        fi
-        if command -v powerprofilesctl >/dev/null 2>&1 && [ -z "$(state_get power_before_gaming)" ]; then
-            cur=$(powerprofilesctl get 2>/dev/null | tr -d '[:space:]' || true)
-            if [[ "$cur" =~ ^[a-zA-Z-]+$ ]] && [ "$cur" != "performance" ]; then
-                state_set power_before_gaming "$cur"
-                powerprofilesctl set performance >/dev/null 2>&1 || true
-            fi
-        fi
-        ;;
-    leave)
-        if [ "$(state_get voxtype_paused_by_gaming)" = "1" ]; then
-            state_set voxtype_paused_by_gaming ""
-            if command -v systemctl >/dev/null 2>&1; then
-                systemctl --user start voxtype.service >/dev/null 2>&1 || true
-            fi
-        fi
-        prev=$(state_get power_before_gaming)
-        if [[ "$prev" =~ ^[a-zA-Z-]+$ ]]; then
-            state_set power_before_gaming ""
-            if command -v powerprofilesctl >/dev/null 2>&1; then
-                powerprofilesctl set "$prev" >/dev/null 2>&1 || true
-            fi
-        fi
-        ;;
+    enter) if enabled; then enter_services; fi ;;
+    leave) leave_services ;;
+    status) status_json ;;
+    enable) state_set gaming_services ""; status_json ;;
+    disable) state_set gaming_services off; leave_services; status_json ;;
     *)
-        echo "usage: kuwai-gaming-services enter|leave" >&2
+        echo "usage: kuwai-gaming-services enter|leave|status|enable|disable" >&2
         exit 2
         ;;
 esac

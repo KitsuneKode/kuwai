@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import qs.config
 import qs.components
 import qs.components.ui
@@ -15,7 +16,25 @@ Column {
     function place(sit) { return sit === "docked" ? "Docked" : sit === "battery" ? "On battery" : "Plugged in"; }
     readonly property bool firmwareOwn: PowerMode.fw.profile === "" && PowerMode.fw.id !== ""
 
-    Component.onCompleted: { PowerMode.watchingNvidia = true; PowerMode.recheck(); }
+    property var gaming: PanelCache.get("gaming") || ({ enabled: true, voxtypePaused: false, powerBefore: "" })
+    function readGaming(text) {
+        try {
+            const g = JSON.parse(text);
+            if (g && typeof g.enabled === "boolean") { gaming = g; PanelCache.put("gaming", g); }
+        } catch (e) {}
+    }
+    function setGaming(on) {
+        if (gamingProc.running) return;
+        gamingProc.command = [Paths.bin + "/kuwai-gaming-services", on ? "enable" : "disable"];
+        gamingProc.running = true;
+    }
+    Process {
+        id: gamingProc
+        command: [Paths.bin + "/kuwai-gaming-services", "status"]
+        stdout: StdioCollector { onStreamFinished: groups.readGaming(text) }
+    }
+
+    Component.onCompleted: { PowerMode.watchingNvidia = true; PowerMode.recheck(); gamingProc.running = true; }
     Component.onDestruction: PowerMode.watchingNvidia = false
 
     SettingsGroup {
@@ -55,6 +74,22 @@ Column {
                     current: Settings[sitRow.prefKey] || ""
                     onPicked: id => { Settings.set(sitRow.prefKey, id); if (PowerMode.sit === sitRow.modelData) PowerMode.set(id); }
                 }
+            }
+        }
+    }
+
+    SettingsGroup {
+        title: "Gaming"
+        SettingsRow {
+            label: "Gaming background services"
+            detail: !groups.gaming.enabled ? "Gaming mode leaves dictation and the power mode alone"
+                : groups.gaming.voxtypePaused || groups.gaming.powerBefore ? "Paused now: " + [groups.gaming.voxtypePaused ? "dictation" : "", groups.gaming.powerBefore ? "power mode on Performance" : ""].filter(x => x).join(", ")
+                : "Gaming mode pauses dictation and switches to Performance"
+            Toggle {
+                on: groups.gaming.enabled
+                enabled: !gamingProc.running
+                label: "Pause background services in gaming mode"
+                onToggled: groups.setGaming(!groups.gaming.enabled)
             }
         }
     }

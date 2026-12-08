@@ -1656,13 +1656,6 @@
     },
     {
       "page": "about",
-      "label": "Backups",
-      "detail": "Your settings, Hyprland files, reminders, alarms, notes and pins: daily and before every update of the desktop, the newest 30. Put one back: kuwai backup restore NAME",
-      "group": "",
-      "words": "backups your settings, hyprland files, reminders, alarms, notes and pins: daily and before every update of the desktop, the newest 30. put one back: kuwai backup restore name  "
-    },
-    {
-      "page": "about",
       "label": "Restart the shell",
       "detail": "Reloads everything; notifications stay",
       "group": "",
@@ -1884,6 +1877,62 @@
       "detail": "What every app you run is allowed",
       "group": "Permissions",
       "words": "groups what every app you run is allowed groups docker wheel sudo admin input libvirt risky permissions"
+    },
+    {
+      "page": "power",
+      "label": "Power mode",
+      "detail": "Power Saver, Balanced or Performance",
+      "group": "Performance",
+      "words": "power mode power saver balanced performance profile fn+q"
+    },
+    {
+      "page": "power",
+      "label": "Gaming background services",
+      "detail": "Gaming mode pauses dictation and switches to Performance",
+      "group": "Gaming",
+      "words": "gaming background services gaming mode pauses dictation and switches to performance game voxtype pause"
+    },
+    {
+      "page": "about",
+      "label": "Hardware",
+      "detail": "This computer: laptop or desktop, processor",
+      "group": "Hardware",
+      "words": "hardware this computer laptop desktop processor cpu intel amd machine"
+    },
+    {
+      "page": "about",
+      "label": "Graphics",
+      "detail": "The GPUs and NVIDIA's driver kind",
+      "group": "Hardware",
+      "words": "graphics gpu nvidia amd intel gsp open kernel modules driver hardware"
+    },
+    {
+      "page": "about",
+      "label": "External displays",
+      "detail": "Connected monitors and their brightness over DDC/CI",
+      "group": "Hardware",
+      "words": "external displays monitors screens ddc ddc/ci brightness hardware"
+    },
+    {
+      "page": "about",
+      "label": "Backups",
+      "detail": "Daily and before every update",
+      "group": "Backups",
+      "words": "backups backup back up now snapshot snapshots daily restore your settings hyprland files reminders alarms notes pins before every update"
+    },
+    {
+      "page": "about",
+      "label": "Machine profile",
+      "detail": "Packages, services and settings, without keys",
+      "group": "Backups",
+      "words": "machine profile export manifest packages services settings carry new computer"
+    },
+    {
+      "page": "about",
+      "label": "Secrets and keys",
+      "detail": "Screenshots, shell files and SSH keys that may expose a secret",
+      "group": "Privacy & security",
+      "words": "secrets and keys secret screenshots shell plaintext keyring ssh agent privacy security"
     }
   ]
 }

@@ -29,12 +29,12 @@ Singleton {
         { id: "dictation", keys: "dictation voice speech dictate microphone mic warm listen queue takes live words field preedit cleanup tidy offline studio learning corrections vocabulary speed delivered restart voxtype shuush", label: "Dictation", glyph: "microphone" },
         { id: "sound", keys: "sound audio output outputs speakers headphones iem dac bluetooth earbuds hdmi priority order best first eq equalizer preset volume limit loud safe connect ask always never codec", label: "Sound", glyph: "speaker-high" },
         { id: "workspaces", keys: "workspaces screens monitors desktops pills keys", label: "Workspaces", glyph: "squares-four" },
-        { id: "power", keys: "power idle dim lock screen off sleep battery hypridle suspend caffeine music performance mode profile balanced saver fn+q docked gpu graphics nvidia intel", label: "Power & Idle", glyph: "power" },
+        { id: "power", keys: "power idle dim lock screen off sleep battery hypridle suspend caffeine music performance mode power mode profile balanced saver fn+q docked gpu graphics nvidia intel gaming game background services pause dictation", label: "Power & Idle", glyph: "power" },
         { id: "saver", keys: "screensaver dusk live wallpaper still battery", label: "Screensaver", glyph: "monitor-play" },
         { id: "time", keys: "reminders alarms wake notes pomodoro focus timer", label: "Reminders & Alarms", glyph: "alarm" },
         { id: "clipboard", keys: "clipboard pins history secrets", label: "Clipboard", glyph: "clipboard" },
         { id: "updates", keys: "software update aur flatpak check packages", label: "Software Update", glyph: "arrow-circle-up" },
-        { id: "about", keys: "about restart version shell", label: "About", glyph: "info" }
+        { id: "about", keys: "about restart version shell hardware cpu processor gpu graphics nvidia gsp displays ddc backup backups snapshot restore machine profile export secrets keys ssh security privacy", label: "About", glyph: "info" }
     ]
     // The panel's page Components, in sections' order (SettingsPanel's Loader).
     readonly property var pages: ({ accountPage: "account", barPage: "bar", clockPage: "clock", notifPage: "notifs", assistantPage: "assistant", appearancePage: "appearance", motionPage: "motion", keyboardPage: "keyboard", shortcutsPage: "shortcuts", pointerPage: "pointer", displaysPage: "displays", islandRestPage: "island", dictationPage: "dictation", soundPage: "sound", workspacesPage: "workspaces", powerPage: "power", saverPage: "saver", timePage: "time", clipboardPage: "clipboard", updatesPage: "updates", aboutPage: "about" })

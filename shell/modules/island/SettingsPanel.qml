@@ -1840,14 +1840,11 @@ FocusScope {
             SettingsGroup {
                 SettingsRow { label: "Shell"; Label { text: "Quickshell " + (Quickshell.version || ""); size: Theme.tBody; color: Theme.textSecondary } }
                 SettingsRow {
-                    label: "Backups"; detail: "Daily and before every update"
-                    Button { height: Theme.sp(30); size: Theme.tSub; text: "Back up now"; onClicked: Quickshell.execDetached([settings.kuwai, "backup"]) }
-                }
-                SettingsRow {
                     label: "Restart the shell"; detail: "Reloads everything; notifications stay"
                     Button { height: Theme.sp(30); size: Theme.tSub; text: "Restart"; onClicked: Quickshell.execDetached([settings.kuwai, "restart"]) }
                 }
             }
+            MachineGroups { width: parent.width }
         }
     }
 }

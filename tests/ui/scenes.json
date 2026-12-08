@@ -16160,6 +16160,453 @@
    ]
   },
   {
+   "id": "system/security-flagged",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "tab": "security"
+   },
+   "set": [
+    [
+     "PanelCache",
+     "call",
+     "put",
+     [
+      "security",
+      {
+       "firewall": "ufw",
+       "firewallActive": true,
+       "polkitActive": true,
+       "podmanRootless": true,
+       "podmanSocket": true,
+       "dockerActive": false,
+       "exposedPorts": [
+        {
+         "proto": "tcp",
+         "port": 22,
+         "host": "0.0.0.0",
+         "proc": "sshd"
+        }
+       ],
+       "secretShots": 3,
+       "sshKeys": 2,
+       "kernel": {
+        "running": "6.12.4-zen1-1-zen",
+        "needsReboot": false
+       },
+       "tips": [
+        "3 indexed screenshots flagged with secrets",
+        "1 key in plain text in shell startup files",
+        "1 network port listening beyond localhost"
+       ],
+       "secretShotItems": [
+        {
+         "path": "/home/test/Pictures/Screenshots/checkout_20261208_143012.png",
+         "name": "checkout_20261208_143012.png",
+         "reason": "Card number",
+         "mtime": "@now-1800000ms"
+        },
+        {
+         "path": "/home/test/Pictures/Screenshots/terminal-env_20261207_091500.png",
+         "name": "terminal-env_20261207_091500.png",
+         "reason": "API key, GitHub token",
+         "mtime": "@now-90000000ms"
+        },
+        {
+         "path": "/home/test/Pictures/Screenshots/aws-console_20261201_170204.png",
+         "name": "aws-console_20261201_170204.png",
+         "reason": "AWS key",
+         "mtime": "@now-600000000ms"
+        }
+       ],
+       "sshKeyItems": [
+        {
+         "bits": 256,
+         "fingerprint": "SHA256:uqitExQk1MYCpcq3GttDrqKLoHcPNUFijvSJ1lDoM7M",
+         "comment": "work laptop",
+         "type": "ED25519"
+        },
+        {
+         "bits": 256,
+         "fingerprint": "SHA256:T93k7VBELjEpw62DmXyOExJHuZbqVDtzYkwTHVpwGmU",
+         "comment": "kuwai releases",
+         "type": "ED25519"
+        }
+       ],
+       "shellSecrets": [
+        {
+         "name": "OPENAI_API_KEY",
+         "file": "/home/test/.zshrc",
+         "line": 42,
+         "kind": "line",
+         "movable": true
+        }
+       ],
+       "stackHealth": [
+        {
+         "level": "ok",
+         "message": "Quickshell matches the installed Qt"
+        },
+        {
+         "level": "warn",
+         "message": "swap almost full: 310 of 8192 MB free; the next big build can wake the OOM killer"
+        },
+        {
+         "level": "ok",
+         "message": "Hyprland keeps up with its events"
+        }
+       ]
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "system/security-calm",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "tab": "security"
+   },
+   "set": [
+    [
+     "PanelCache",
+     "call",
+     "put",
+     [
+      "security",
+      {
+       "firewall": "ufw",
+       "firewallActive": true,
+       "polkitActive": true,
+       "podmanRootless": true,
+       "podmanSocket": true,
+       "dockerActive": false,
+       "exposedPorts": [],
+       "secretShots": 0,
+       "sshKeys": 0,
+       "kernel": {
+        "running": "6.12.4-zen1-1-zen",
+        "needsReboot": false
+       },
+       "tips": [],
+       "secretShotItems": [],
+       "sshKeyItems": [],
+       "shellSecrets": [],
+       "stackHealth": [
+        {
+         "level": "ok",
+         "message": "Quickshell matches the installed Qt"
+        },
+        {
+         "level": "ok",
+         "message": "Hyprland keeps up with its events"
+        }
+       ]
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "system/security-worst",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "worst",
+   "props": {
+    "tab": "security"
+   },
+   "set": [
+    [
+     "PanelCache",
+     "call",
+     "put",
+     [
+      "security",
+      {
+       "firewall": "off",
+       "firewallActive": false,
+       "polkitActive": false,
+       "podmanRootless": false,
+       "podmanSocket": true,
+       "dockerActive": true,
+       "exposedPorts": [
+        {
+         "proto": "tcp",
+         "port": 1000,
+         "host": "0.0.0.0",
+         "proc": "a-daemon-with-a-long-name-0"
+        },
+        {
+         "proto": "tcp",
+         "port": 1001,
+         "host": "0.0.0.0",
+         "proc": "a-daemon-with-a-long-name-1"
+        },
+        {
+         "proto": "tcp",
+         "port": 1002,
+         "host": "0.0.0.0",
+         "proc": "a-daemon-with-a-long-name-2"
+        },
+        {
+         "proto": "tcp",
+         "port": 1003,
+         "host": "0.0.0.0",
+         "proc": "a-daemon-with-a-long-name-3"
+        },
+        {
+         "proto": "tcp",
+         "port": 1004,
+         "host": "0.0.0.0",
+         "proc": "a-daemon-with-a-long-name-4"
+        },
+        {
+         "proto": "tcp",
+         "port": 1005,
+         "host": "0.0.0.0",
+         "proc": "a-daemon-with-a-long-name-5"
+        },
+        {
+         "proto": "tcp",
+         "port": 1006,
+         "host": "0.0.0.0",
+         "proc": "a-daemon-with-a-long-name-6"
+        },
+        {
+         "proto": "tcp",
+         "port": 1007,
+         "host": "0.0.0.0",
+         "proc": "a-daemon-with-a-long-name-7"
+        },
+        {
+         "proto": "tcp",
+         "port": 1008,
+         "host": "0.0.0.0",
+         "proc": "a-daemon-with-a-long-name-8"
+        },
+        {
+         "proto": "tcp",
+         "port": 1009,
+         "host": "0.0.0.0",
+         "proc": "a-daemon-with-a-long-name-9"
+        },
+        {
+         "proto": "tcp",
+         "port": 1010,
+         "host": "0.0.0.0",
+         "proc": "a-daemon-with-a-long-name-10"
+        },
+        {
+         "proto": "tcp",
+         "port": 1011,
+         "host": "0.0.0.0",
+         "proc": "a-daemon-with-a-long-name-11"
+        }
+       ],
+       "secretShots": 14,
+       "sshKeys": 9,
+       "kernel": {
+        "running": "6.12.4-zen1-1-zen",
+        "needsReboot": true
+       },
+       "tips": [
+        "Enable a host firewall to guard exposed ports",
+        "Reboot to finish switching to the updated kernel",
+        "14 indexed screenshots flagged with secrets",
+        "6 keys in plain text in shell startup files",
+        "The session stack needs attention",
+        "Rootful container daemon is running alongside rootless Podman",
+        "12 network ports listening beyond localhost"
+       ],
+       "secretShotItems": [
+        {
+         "path": "/home/test/Pictures/Screenshots/0-a-screenshot-with-a-name-that-goes-on-far-longer-than-any-row-has-room-for_20261208_143012.png",
+         "name": "0-a-screenshot-with-a-name-that-goes-on-far-longer-than-any-row-has-room-for_20261208_143012.png",
+         "reason": "API key, GitHub token, AWS key, Private key, JWT token, Card number",
+         "mtime": "@now-0000ms"
+        },
+        {
+         "path": "/home/test/Pictures/Screenshots/1-a-screenshot-with-a-name-that-goes-on-far-longer-than-any-row-has-room-for_20261208_143012.png",
+         "name": "1-a-screenshot-with-a-name-that-goes-on-far-longer-than-any-row-has-room-for_20261208_143012.png",
+         "reason": "API key, GitHub token, AWS key, Private key, JWT token, Card number",
+         "mtime": "@now-3600000ms"
+        },
+        {
+         "path": "/home/test/Pictures/Screenshots/2-a-screenshot-with-a-name-that-goes-on-far-longer-than-any-row-has-room-for_20261208_143012.png",
+         "name": "2-a-screenshot-with-a-name-that-goes-on-far-longer-than-any-row-has-room-for_20261208_143012.png",
+         "reason": "API key, GitHub token, AWS key, Private key, JWT token, Card number",
+         "mtime": "@now-7200000ms"
+        },
+        {
+         "path": "/home/test/Pictures/Screenshots/3-a-screenshot-with-a-name-that-goes-on-far-longer-than-any-row-has-room-for_20261208_143012.png",
+         "name": "3-a-screenshot-with-a-name-that-goes-on-far-longer-than-any-row-has-room-for_20261208_143012.png",
+         "reason": "API key, GitHub token, AWS key, Private key, JWT token, Card number",
+         "mtime": "@now-10800000ms"
+        },
+        {
+         "path": "/home/test/Pictures/Screenshots/4-a-screenshot-with-a-name-that-goes-on-far-longer-than-any-row-has-room-for_20261208_143012.png",
+         "name": "4-a-screenshot-with-a-name-that-goes-on-far-longer-than-any-row-has-room-for_20261208_143012.png",
+         "reason": "API key, GitHub token, AWS key, Private key, JWT token, Card number",
+         "mtime": "@now-14400000ms"
+        },
+        {
+         "path": "/home/test/Pictures/Screenshots/5-a-screenshot-with-a-name-that-goes-on-far-longer-than-any-row-has-room-for_20261208_143012.png",
+         "name": "5-a-screenshot-with-a-name-that-goes-on-far-longer-than-any-row-has-room-for_20261208_143012.png",
+         "reason": "API key, GitHub token, AWS key, Private key, JWT token, Card number",
+         "mtime": "@now-18000000ms"
+        },
+        {
+         "path": "/home/test/Pictures/Screenshots/6-a-screenshot-with-a-name-that-goes-on-far-longer-than-any-row-has-room-for_20261208_143012.png",
+         "name": "6-a-screenshot-with-a-name-that-goes-on-far-longer-than-any-row-has-room-for_20261208_143012.png",
+         "reason": "API key, GitHub token, AWS key, Private key, JWT token, Card number",
+         "mtime": "@now-21600000ms"
+        },
+        {
+         "path": "/home/test/Pictures/Screenshots/7-a-screenshot-with-a-name-that-goes-on-far-longer-than-any-row-has-room-for_20261208_143012.png",
+         "name": "7-a-screenshot-with-a-name-that-goes-on-far-longer-than-any-row-has-room-for_20261208_143012.png",
+         "reason": "API key, GitHub token, AWS key, Private key, JWT token, Card number",
+         "mtime": "@now-25200000ms"
+        },
+        {
+         "path": "/home/test/Pictures/Screenshots/8-a-screenshot-with-a-name-that-goes-on-far-longer-than-any-row-has-room-for_20261208_143012.png",
+         "name": "8-a-screenshot-with-a-name-that-goes-on-far-longer-than-any-row-has-room-for_20261208_143012.png",
+         "reason": "API key, GitHub token, AWS key, Private key, JWT token, Card number",
+         "mtime": "@now-28800000ms"
+        },
+        {
+         "path": "/home/test/Pictures/Screenshots/9-a-screenshot-with-a-name-that-goes-on-far-longer-than-any-row-has-room-for_20261208_143012.png",
+         "name": "9-a-screenshot-with-a-name-that-goes-on-far-longer-than-any-row-has-room-for_20261208_143012.png",
+         "reason": "API key, GitHub token, AWS key, Private key, JWT token, Card number",
+         "mtime": "@now-32400000ms"
+        }
+       ],
+       "sshKeyItems": [
+        {
+         "bits": 4096,
+         "fingerprint": "SHA256:00000000000000000000000000000000000000000000",
+         "comment": "someone@a-host-with-a-very-long-name.example.internal.corp 0",
+         "type": "RSA"
+        },
+        {
+         "bits": 4096,
+         "fingerprint": "SHA256:00000000000000000000000000000000000000000001",
+         "comment": "someone@a-host-with-a-very-long-name.example.internal.corp 1",
+         "type": "RSA"
+        },
+        {
+         "bits": 4096,
+         "fingerprint": "SHA256:00000000000000000000000000000000000000000002",
+         "comment": "someone@a-host-with-a-very-long-name.example.internal.corp 2",
+         "type": "RSA"
+        },
+        {
+         "bits": 4096,
+         "fingerprint": "SHA256:00000000000000000000000000000000000000000003",
+         "comment": "someone@a-host-with-a-very-long-name.example.internal.corp 3",
+         "type": "RSA"
+        },
+        {
+         "bits": 4096,
+         "fingerprint": "SHA256:00000000000000000000000000000000000000000004",
+         "comment": "someone@a-host-with-a-very-long-name.example.internal.corp 4",
+         "type": "RSA"
+        },
+        {
+         "bits": 4096,
+         "fingerprint": "SHA256:00000000000000000000000000000000000000000005",
+         "comment": "someone@a-host-with-a-very-long-name.example.internal.corp 5",
+         "type": "RSA"
+        },
+        {
+         "bits": 4096,
+         "fingerprint": "SHA256:00000000000000000000000000000000000000000006",
+         "comment": "someone@a-host-with-a-very-long-name.example.internal.corp 6",
+         "type": "RSA"
+        },
+        {
+         "bits": 4096,
+         "fingerprint": "SHA256:00000000000000000000000000000000000000000007",
+         "comment": "someone@a-host-with-a-very-long-name.example.internal.corp 7",
+         "type": "RSA"
+        },
+        {
+         "bits": 4096,
+         "fingerprint": "SHA256:00000000000000000000000000000000000000000008",
+         "comment": "someone@a-host-with-a-very-long-name.example.internal.corp 8",
+         "type": "RSA"
+        }
+       ],
+       "shellSecrets": [
+        {
+         "name": "A_VERY_LONG_SERVICE_NAME_THAT_KEEPS_GOING_API_KEY_0",
+         "file": "/home/test/.config/zsh/conf.d/a-deeply-nested-startup-file-0.zsh",
+         "line": 1200,
+         "kind": "line",
+         "movable": true
+        },
+        {
+         "name": "A_VERY_LONG_SERVICE_NAME_THAT_KEEPS_GOING_API_KEY_1",
+         "file": "/home/test/.config/zsh/conf.d/a-deeply-nested-startup-file-1.zsh",
+         "line": 1201,
+         "kind": "inline",
+         "movable": false
+        },
+        {
+         "name": "A_VERY_LONG_SERVICE_NAME_THAT_KEEPS_GOING_API_KEY_2",
+         "file": "/home/test/.config/zsh/conf.d/a-deeply-nested-startup-file-2.zsh",
+         "line": 1202,
+         "kind": "commented",
+         "movable": false
+        },
+        {
+         "name": "A_VERY_LONG_SERVICE_NAME_THAT_KEEPS_GOING_API_KEY_3",
+         "file": "/home/test/.config/zsh/conf.d/a-deeply-nested-startup-file-3.zsh",
+         "line": 1203,
+         "kind": "fish",
+         "movable": false
+        },
+        {
+         "name": "A_VERY_LONG_SERVICE_NAME_THAT_KEEPS_GOING_API_KEY_4",
+         "file": "/home/test/.config/zsh/conf.d/a-deeply-nested-startup-file-4.zsh",
+         "line": 1204,
+         "kind": "line",
+         "movable": true
+        },
+        {
+         "name": "A_VERY_LONG_SERVICE_NAME_THAT_KEEPS_GOING_API_KEY_5",
+         "file": "/home/test/.config/zsh/conf.d/a-deeply-nested-startup-file-5.zsh",
+         "line": 1205,
+         "kind": "inline",
+         "movable": false
+        }
+       ],
+       "stackHealth": [
+        {
+         "level": "bad",
+         "message": "Quickshell was built against Qt 6.9.1 but Qt 6.10.0 is installed: rebuild or update quickshell, then kuwai restart"
+        },
+        {
+         "level": "bad",
+         "message": "NVIDIA 580.95.05 is loaded but 580.105.08-1 is installed: restart the computer before logging in again"
+        },
+        {
+         "level": "warn",
+         "message": "swap almost full: 12 of 8192 MB free; the next big build can wake the OOM killer"
+        },
+        {
+         "level": "warn",
+         "message": "Hyprland's event loop fell 4210 ms behind (37 times recently); input can be lost: log out and back in to reset its memory"
+        }
+       ]
+      }
+     ]
+    ]
+   ]
+  },
+  {
    "id": "sweep/typical",
    "name": "sweep",
    "panel": "SweepPanel",
@@ -17514,6 +17961,91 @@
    "props": {
     "initialPage": "pointer"
    }
+  },
+  {
+   "id": "settings/about-backups",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "about"
+   },
+   "set": [
+    [
+     "PanelCache",
+     "call",
+     "put",
+     [
+      "machine-hw",
+      {
+       "cpu": "intel",
+       "laptop": true,
+       "vm": "no",
+       "fingerprint": false,
+       "ddc": true,
+       "external_displays": [
+        "DP-1"
+       ],
+       "gpu": [
+        "intel",
+        "nvidia"
+       ],
+       "gpus": [
+        {
+         "vendor": "intel",
+         "slot": "00:02.0",
+         "id": "8086:a7a0"
+        },
+        {
+         "vendor": "nvidia",
+         "slot": "01:00.0",
+         "id": "10de:28e0",
+         "gsp": true
+        }
+       ],
+       "nvidia_gsp": "yes",
+       "wireless": true,
+       "regdom": "IN",
+       "kernels": [
+        "linux-zen"
+       ]
+      }
+     ]
+    ],
+    [
+     "PanelCache",
+     "call",
+     "put",
+     [
+      "machine-backups",
+      "20261208-143000    12K  by hand\n20261208-030000    12K  automatic\n20261207-090102-1  1.1M  before restoring 20261201-000000\n20261201-000000    11K  before updating 31 packages\n"
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "settings/power-gaming",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "searchText": "gaming"
+   },
+   "set": [
+    [
+     "PanelCache",
+     "call",
+     "put",
+     [
+      "gaming",
+      {
+       "enabled": true,
+       "voxtypePaused": true,
+       "powerBefore": "balanced"
+      }
+     ]
+    ]
+   ]
   },
   {
    "id": "settings/island-dnd-first",

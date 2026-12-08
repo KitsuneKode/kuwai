@@ -5,6 +5,7 @@ export const KEY = Object.freeze({
     Return: 0x01000004, Enter: 0x01000005, Delete: 0x01000007,
     Home: 0x01000010, End: 0x01000011, Left: 0x01000012, Up: 0x01000013, Right: 0x01000014, Down: 0x01000015,
     PageUp: 0x01000016, PageDown: 0x01000017, Menu: 0x01000055, F10: 0x01000039, Space: 0x20,
+    Digit1: 0x31, Digit9: 0x39, BracketLeft: 0x5b, BracketRight: 0x5d,
 });
 
 export const MOD = Object.freeze({ Shift: 0x02000000, Control: 0x04000000, Alt: 0x08000000, Meta: 0x10000000 });
@@ -144,6 +145,26 @@ export function tabCycle(key, modifiers) {
     if (!(m & MOD.Control) || (m & (MOD.Alt | MOD.Meta))) return "";
     if (key === KEY.Backtab || (key === KEY.Tab && (m & MOD.Shift))) return "previous";
     if (key === KEY.Tab) return "next";
+    return "";
+}
+
+/** @param {number} key @param {number} modifiers @param {number} count @returns {number} */
+export function digitTab(key, modifiers, count) {
+    const m = modifiers || 0;
+    if (!(m & MOD.Control) || (m & (MOD.Alt | MOD.Meta | MOD.Shift))) return -1;
+    if (key < KEY.Digit1 || key > KEY.Digit9) return -1;
+    const at = key - KEY.Digit1;
+    return at < Math.max(0, Math.floor(count || 0)) ? at : -1;
+}
+
+/**
+ * @param {number} key @param {number} modifiers @param {boolean} typing
+ * @returns {"next" | "previous" | ""}
+ */
+export function bracketStep(key, modifiers, typing) {
+    if (typing || chorded(modifiers || 0)) return "";
+    if (key === KEY.BracketLeft) return "previous";
+    if (key === KEY.BracketRight) return "next";
     return "";
 }
 

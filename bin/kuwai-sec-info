@@ -7,6 +7,11 @@ import sqlite3
 import subprocess
 from pathlib import Path
 
+BIN = os.path.dirname(os.path.realpath(__file__))
+SECRET_SHOT_ITEMS = 10
+SSH_LINE = re.compile(r"^(\d+)\s+(\S+)\s+(.*?)\s*\(([A-Za-z0-9_-]+)\)\s*$")
+LEVELS = ("ok", "warn", "bad")
+
 
 def run_cmd(cmd, timeout=2.0):
     try:
@@ -57,26 +62,74 @@ def exposed_ports():
     return ports[:12]
 
 
-def secret_shots_count():
+def secret_shots():
     db = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "kuwai" / "shots-index.db"
     if not db.is_file():
-        return 0
+        return []
     try:
         conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
-        row = conn.execute("SELECT COUNT(*) FROM shots WHERE has_secret = 1").fetchone()
+        columns = {row[1] for row in conn.execute("PRAGMA table_info(shots)")}
+        reason = "COALESCE(secret_reason, '')" if "secret_reason" in columns else "''"
+        dismissed = "AND COALESCE(secret_dismissed, 0) = 0 " if "secret_dismissed" in columns else ""
+        rows = conn.execute(
+            f"SELECT path, mtime, {reason} FROM shots WHERE has_secret = 1 {dismissed}ORDER BY mtime DESC"
+        ).fetchall()
         conn.close()
-        return int(row[0]) if row else 0
     except sqlite3.Error:
-        return 0
+        return []
+    return [
+        {"path": path, "name": os.path.basename(path), "reason": why or "Secret", "mtime": int((mtime or 0) * 1000)}
+        for path, mtime, why in rows
+        if isinstance(path, str) and os.path.isfile(path)
+    ]
 
 
-def ssh_keys():
+def ssh_key_items():
     if not shutil.which("ssh-add"):
-        return 0
+        return []
     rc, out = run_cmd(["ssh-add", "-l"])
     if rc != 0 or not out or "no identities" in out.lower():
-        return 0
-    return len([ln for ln in out.splitlines() if ln.strip()])
+        return []
+    items = []
+    for line in out.splitlines():
+        m = SSH_LINE.match(line.strip())
+        if m:
+            items.append({"bits": int(m.group(1)), "fingerprint": m.group(2), "comment": m.group(3), "type": m.group(4)})
+        elif line.strip():
+            items.append({"bits": 0, "fingerprint": "", "comment": "", "type": ""})
+    return items
+
+
+def shell_secrets():
+    rc, out = run_cmd([os.path.join(BIN, "kuwai-secrets"), "scan", "--json"], timeout=4.0)
+    if rc != 0 or not out:
+        return []
+    try:
+        hits = json.loads(out)
+    except ValueError:
+        return []
+    items = []
+    for h in hits if isinstance(hits, list) else []:
+        if not isinstance(h, dict) or not isinstance(h.get("name"), str):
+            continue
+        items.append({
+            "name": h["name"],
+            "file": str(h.get("file") or ""),
+            "line": int(h.get("line") or 0),
+            "kind": str(h.get("kind") or ""),
+            "movable": bool(h.get("movable")),
+        })
+    return items
+
+
+def stack_health():
+    rc, out = run_cmd([os.path.join(BIN, "kuwai-stack-health")], timeout=6.0)
+    rows = []
+    for line in out.splitlines():
+        level, _, message = line.partition("\t")
+        if level in LEVELS and message:
+            rows.append({"level": level, "message": message})
+    return rows
 
 
 def kernel_drift():
@@ -96,8 +149,12 @@ def main():
     docker_on = unit_active("docker.service")
     has_podman = bool(shutil.which("podman"))
     ports = exposed_ports()
-    secrets = secret_shots_count()
-    keys = ssh_keys()
+    shots = secret_shots()
+    secrets = len(shots)
+    key_items = ssh_key_items()
+    keys = len(key_items)
+    plain = shell_secrets()
+    health = stack_health()
     kern = kernel_drift()
     tips = []
     if fw_name == "off":
@@ -108,6 +165,11 @@ def main():
         tips.append(f"{secrets} indexed screenshot{'s' if secrets != 1 else ''} flagged with secrets")
     if docker_on:
         tips.append("Rootful container daemon is running alongside rootless Podman")
+    exposed = len({h["name"] for h in plain})
+    if exposed:
+        tips.append(f"{exposed} key{'s' if exposed != 1 else ''} in plain text in shell startup files")
+    if any(h["level"] == "bad" for h in health):
+        tips.append("The session stack needs attention")
     if len(ports) > 0:
         tips.append(f"{len(ports)} network port{'s' if len(ports) != 1 else ''} listening beyond localhost")
     print(json.dumps({
@@ -122,6 +184,10 @@ def main():
         "sshKeys": keys,
         "kernel": kern,
         "tips": tips,
+        "secretShotItems": shots[:SECRET_SHOT_ITEMS],
+        "sshKeyItems": key_items,
+        "shellSecrets": plain,
+        "stackHealth": health,
     }))
 
 
