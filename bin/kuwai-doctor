@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -u
+case "${LC_ALL:-${LANG:-}}" in *[Uu][Tt][Ff]-8*|*[Uu][Tt][Ff]8*) ;; *) export LC_ALL=C.UTF-8 ;; esac
 KUWAI="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 QUIET=0
 for a in "$@"; do [ "$a" = --quiet ] && QUIET=1; done
@@ -81,14 +82,15 @@ else
 fi
 
 [ "$QUIET" = 1 ] || echo "Shell"
-if qs list --all --json 2>/dev/null | jq -e 'any(.[]; .config_path | endswith("/shell/shell.qml"))' >/dev/null; then
+live_root=$(qs list --all --json 2>/dev/null | jq -r '[.[] | select(.config_path | endswith("/shell/shell.qml"))][0].config_path // empty | sub("/shell/shell.qml$"; "")')
+if [ -n "$live_root" ]; then
     if ! "$KUWAI/bin/kuwai-check" --quiet; then
         "$KUWAI/bin/kuwai-check" || fail=1
     else
         ok "kuwai-check passed"
     fi
     if command -v qs >/dev/null 2>&1; then
-        lim=$(qs ipc -p "$KUWAI/shell" call limits state 2>/dev/null || true)
+        lim=$(qs ipc -p "$live_root/shell" call limits state 2>/dev/null || true)
         [ -n "$lim" ] && note "agent limits: $lim"
     fi
 else

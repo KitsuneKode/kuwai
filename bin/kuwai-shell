@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -u
+case "${LC_ALL:-${LANG:-}}" in *[Uu][Tt][Ff]-8*|*[Uu][Tt][Ff]8*) ;; *) export LC_ALL=C.UTF-8 ;; esac
 RT=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}; { [ -d "$RT" ] && [ -O "$RT" ]; } || RT="${XDG_STATE_HOME:-$HOME/.local/state}/kuwai/run"
 mkdir -p -m 700 "$RT/kuwai" "$RT/voxtype"
 

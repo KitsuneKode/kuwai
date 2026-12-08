@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -u
+case "${LC_ALL:-${LANG:-}}" in *[Uu][Tt][Ff]-8*|*[Uu][Tt][Ff]8*) ;; *) export LC_ALL=C.UTF-8 ;; esac
 QUIET=0; SHOTS=0; SOAK=0; STRICT_GPU=0
 for a in "$@"; do case $a in --quiet) QUIET=1 ;; --shots) SHOTS=1 ;; --soak) SOAK=1 ;; --strict-gpu) STRICT_GPU=1 ;; esac; done
 BUDGET=${KUWAI_MEM_BUDGET_MB:-450}

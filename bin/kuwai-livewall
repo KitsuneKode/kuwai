@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 
 set -u
+case "${LC_ALL:-${LANG:-}}" in *[Uu][Tt][Ff]-8*|*[Uu][Tt][Ff]8*) ;; *) export LC_ALL=C.UTF-8 ;; esac
 
 GLOBAL_LIB="$HOME/Pictures/live-wallpapers"
 SOCK_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/kuwai"
