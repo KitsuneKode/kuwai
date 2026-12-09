@@ -673,6 +673,10 @@ Singleton {
     readonly property var surfaceOut: ({ stiffness: 560, damping: 47.3 })
     readonly property var surfaceKeyIn: ({ stiffness: 560, damping: 47.3 })
     readonly property var surfaceKeyOut: ({ stiffness: 900, damping: 60 })
+    readonly property int springWatchMs: 90
+    readonly property int springStallMs: 85
+    readonly property int springGiveUpMs: 2000
+    readonly property int launcherCapsMs: 10 * 60 * 1000
 
     readonly property int toastWidth: 368
     readonly property int stackGap: 14

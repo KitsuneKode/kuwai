@@ -19,14 +19,17 @@ QtObject {
     property real velocity: 0
     property real epsilon: 0.0005       // rest threshold, in the value's own units
     property bool settled: true
+    property real lastTickMs: 0
+    property real movedMs: 0
 
     // Reduce motion: no spring moves anything. A new target is simply where
     // the value is (STATES.md: fades only; the surfaces that grow fade
     // instead, see IslandBar's panel), and an impulse settles at once.
     onTargetChanged: {
         if (Theme.reduceMotion) { value = target; velocity = 0; settled = true; }
-        else settled = false;
+        else { settled = false; movedMs = Date.now(); }
     }
+    onSettledChanged: if (!settled) { lastTickMs = Date.now(); movedMs = lastTickMs; }
     onValueChanged: wake()
     function wake() {
         if (settled && !Theme.reduceMotion && Math.abs(value - target) >= epsilon) settled = false;
@@ -53,16 +56,21 @@ QtObject {
 
     function step(dt) {
         if (Theme.reduceMotion) { settle(); return; }
+        const now = Date.now();
+        let given = dt;
+        if (!(isFinite(dt) && dt > 0)) given = lastTickMs > 0 ? (now - lastTickMs) / 1000 : 0;
+        if (!(given > 0)) return;
+        lastTickMs = now;
         const k = tier.stiffness, c = tier.damping;
-        let t = Math.min(dt, 0.05);
-        let x = value, v = velocity;
+        let t = Math.min(given, 0.12);
+        let x = isFinite(value) ? value : target, v = isFinite(velocity) ? velocity : 0;
         while (t > 0) {
             const h = Math.min(t, 0.002);
             v += (-k * (x - target) - c * v) * h;
             x += v * h;
             t -= h;
         }
-        if (Math.abs(x - target) < epsilon && Math.abs(v) < epsilon * 20) {
+        if (!isFinite(x) || !isFinite(v) || (Math.abs(x - target) < epsilon && Math.abs(v) < epsilon * 20)) {
             value = target;
             velocity = 0;
             settled = true;
@@ -72,8 +80,20 @@ QtObject {
         }
     }
 
+    function recover(now) {
+        if (settled) return;
+        if (now - movedMs > Theme.springGiveUpMs) { settle(); return; }
+        if (now - lastTickMs >= Theme.springStallMs) step((now - lastTickMs) / 1000);
+    }
+
     readonly property FrameAnimation ticker: FrameAnimation {
         running: !s.settled
         onTriggered: s.step(frameTime)
+    }
+    readonly property Timer watchdog: Timer {
+        interval: Theme.springWatchMs
+        repeat: true
+        running: !s.settled
+        onTriggered: s.recover(Date.now())
     }
 }

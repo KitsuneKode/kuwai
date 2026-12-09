@@ -40,6 +40,13 @@ describe("progressive media: skeleton, fade in, one fallback, then an icon", () 
         expect(comp).toMatch(/onStatusChanged: if \(status === Image\.Error && Media\.canFallBack\(media\.input\)\) media\.fullTried = true/);
     });
 
+    test("the file to load never reads the image's own status, so loading it cannot loop back through input", () => {
+        const line = comp.match(/readonly property string file: (.*)/)[1];
+        expect(line).not.toContain("input");
+        expect(line).not.toContain("status");
+        expect(comp).toMatch(/source: media\.file !== "" && !media\.pending \? "file:\/\/" \+ media\.file : ""/);
+    });
+
     test("Themes uses it for the cards and the large preview, and re-lists while thumbnails are pending", () => {
         expect((theme.match(/ProgressiveImage \{/g) || []).length).toBe(2);
         expect(theme).toMatch(/pending: !!card\.modelData\.thumbPending/);
