@@ -72,6 +72,13 @@ FocusScope {
         const what = /^(eDP|LVDS|DSI)-/.test(m.name) ? "Built-in" : String(m.identity || m.description || "").trim();
         return what ? m.name + " · " + what : m.name;
     }
+    function screenShort(m) {
+        if (!m) return "All screens";
+        if (Theme.textScale >= 1.5) return m.name;
+        const what = /^(eDP|LVDS|DSI)-/.test(m.name) ? "Built-in" : String(m.identity || m.description || "").trim().split(/\s+/)[0] || "";
+        return what ? m.name + " · " + what : m.name;
+    }
+    property bool targetsOpen: false
     readonly property var targetEntries: [{ kind: "checkbox", text: "All screens", checked: wallTarget === "", toggled: () => picker.wallTarget = "" }, { kind: "separator" }]
         .concat(wallTargets.map(m => ({
             kind: "checkbox", text: screenLabel(m), checked: wallTarget === m.name,
@@ -362,7 +369,7 @@ FocusScope {
             }
         }
     }
-    Component.onCompleted: Qt.callLater(() => picker.settled = true)
+    Component.onCompleted: Qt.callLater(() => { picker.settled = true; if (picker.targetsOpen) picker.openTargets(); })
     // Built: from here a change fades (the skeleton giving way to the cards);
     // an open that had the kept listing from the start shows it, no fade.
     property bool settled: false
@@ -988,7 +995,7 @@ FocusScope {
                                     elideText: true
                                     enabled: !pairer.running
                                     icon: modelData === "day" ? "sun" : "moon"
-                                    text: modelData === "day" ? (paired ? "Day ✓" : "Set day") : (paired ? "Night ✓" : "Set night")
+                                    text: modelData === "day" ? (paired ? "Day ✓" : Theme.textScale >= 1.5 ? "Day" : "Set day") : (paired ? "Night ✓" : Theme.textScale >= 1.5 ? "Night" : "Set night")
                                     onClicked: picker.pairWall(modelData)
                                 }
                             }
@@ -1120,7 +1127,7 @@ FocusScope {
                         height: Theme.sp(30); size: Theme.tSub
                         elideText: true
                         icon: "monitor"
-                        text: picker.screenLabel(picker.wallTargetInfo)
+                        text: picker.screenShort(picker.wallTargetInfo)
                         onClicked: picker.openTargets()
                     }
                     Ui.ContextMenu {

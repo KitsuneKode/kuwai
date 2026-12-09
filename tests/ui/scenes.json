@@ -4826,12 +4826,9 @@
       "eDP-1": "/home/test/walls/harbour.png"
      }
     },
-    "wallTarget": ""
-   },
-   "open": [
-    "openTargets",
-    []
-   ]
+    "wallTarget": "",
+    "targetsOpen": true
+   }
   },
   {
    "name": "theme",
