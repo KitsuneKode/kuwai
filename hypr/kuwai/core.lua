@@ -41,6 +41,11 @@ function K.exists(path)
 	return false
 end
 
+function K.saved_walls()
+	local text = K.read(K.state_dir .. "/wallpapers.json") or ""
+	return text:find('"default"%s*:%s*"[^"]') ~= nil or text:find('"screens"%s*:%s*{%s*"') ~= nil
+end
+
 K.platform_marker = env("KUWAI_PLATFORM_MARKER") or "/usr/share/omarchy/default/hypr/bootstrap.lua"
 function K.detect_platform(exists, getenv)
 	local forced = getenv("KUWAI_PLATFORM")

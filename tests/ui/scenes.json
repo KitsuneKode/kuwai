@@ -4682,41 +4682,348 @@
    }
   },
   {
-   "id": "theme/this-screen",
    "name": "theme",
    "panel": "ThemePanel",
+   "set": [
+    [
+     "Island",
+     "screen",
+     "DP-3"
+    ]
+   ],
+   "id": "theme/wall-target",
+   "kind": "worst",
    "props": {
     "loading": false,
     "mode": "wallpapers",
     "info": {
      "current": "earthlight",
+     "mode": 0,
+     "modes": [
+      "theme",
+      "auto",
+      "dark",
+      "light"
+     ],
      "themes": [],
      "wallpapers": [
       {
        "name": "Aurora from orbit",
        "path": "/home/test/cover-sample.png",
        "thumb": "/home/test/cover-sample.png",
+       "variant": "night",
+       "palette": []
+      },
+      {
+       "name": "02-sunrise-over-the-alps",
+       "path": "/home/test/walls/sunrise.png",
+       "thumb": "/home/test/cover-sample.png",
+       "variant": "day",
+       "palette": []
+      },
+      {
+       "name": "Harbour at dusk",
+       "path": "/home/test/walls/harbour.png",
+       "thumb": "/home/test/cover-sample.png",
+       "variant": "",
        "palette": []
       }
      ],
      "monitors": [
       {
        "name": "DP-3",
-       "identity": "Acer XV272U V",
-       "wallpaper": "/home/test/cover-sample.png"
+       "description": "Acer Technologies XV272U V 0x0000A1B2",
+       "identity": "Acer Technologies XV272U V 0x0000A1B2",
+       "focused": true,
+       "wallpaper": "/home/test/cover-sample.png",
+       "custom": true
+      },
+      {
+       "name": "eDP-1",
+       "description": "BOE 0x095F",
+       "identity": "BOE 0x095F",
+       "focused": false,
+       "wallpaper": "/home/test/walls/harbour.png",
+       "custom": false
       }
      ],
      "screenWallpapers": {
-      "DP-3": "/home/test/cover-sample.png"
+      "DP-3": "/home/test/cover-sample.png",
+      "eDP-1": "/home/test/walls/harbour.png"
      }
     },
-    "wallScope": "this"
+    "wallTarget": "DP-3"
+   }
+  },
+  {
+   "name": "theme",
+   "panel": "ThemePanel",
+   "set": [
+    [
+     "Island",
+     "screen",
+     "DP-3"
+    ]
+   ],
+   "id": "theme/wall-target-menu",
+   "kind": "worst",
+   "props": {
+    "loading": false,
+    "mode": "wallpapers",
+    "info": {
+     "current": "earthlight",
+     "mode": 0,
+     "modes": [
+      "theme",
+      "auto",
+      "dark",
+      "light"
+     ],
+     "themes": [],
+     "wallpapers": [
+      {
+       "name": "Aurora from orbit",
+       "path": "/home/test/cover-sample.png",
+       "thumb": "/home/test/cover-sample.png",
+       "variant": "night",
+       "palette": []
+      },
+      {
+       "name": "02-sunrise-over-the-alps",
+       "path": "/home/test/walls/sunrise.png",
+       "thumb": "/home/test/cover-sample.png",
+       "variant": "day",
+       "palette": []
+      },
+      {
+       "name": "Harbour at dusk",
+       "path": "/home/test/walls/harbour.png",
+       "thumb": "/home/test/cover-sample.png",
+       "variant": "",
+       "palette": []
+      }
+     ],
+     "monitors": [
+      {
+       "name": "DP-3",
+       "description": "Acer Technologies XV272U V 0x0000A1B2",
+       "identity": "Acer Technologies XV272U V 0x0000A1B2",
+       "focused": true,
+       "wallpaper": "/home/test/cover-sample.png",
+       "custom": true
+      },
+      {
+       "name": "eDP-1",
+       "description": "BOE 0x095F",
+       "identity": "BOE 0x095F",
+       "focused": false,
+       "wallpaper": "/home/test/walls/harbour.png",
+       "custom": false
+      }
+     ],
+     "screenWallpapers": {
+      "DP-3": "/home/test/cover-sample.png",
+      "eDP-1": "/home/test/walls/harbour.png"
+     }
+    },
+    "wallTarget": ""
+   },
+   "open": [
+    "openTargets",
+    []
+   ]
+  },
+  {
+   "name": "theme",
+   "panel": "ThemePanel",
+   "id": "theme/wall-daynight",
+   "kind": "typical",
+   "props": {
+    "loading": false,
+    "mode": "wallpapers",
+    "info": {
+     "current": "earthlight",
+     "mode": 0,
+     "modes": [
+      "theme",
+      "auto",
+      "dark",
+      "light"
+     ],
+     "themes": [],
+     "wallpapers": [
+      {
+       "name": "Aurora from orbit",
+       "path": "/home/test/cover-sample.png",
+       "thumb": "/home/test/cover-sample.png",
+       "variant": "night",
+       "palette": []
+      },
+      {
+       "name": "02-sunrise-over-the-alps",
+       "path": "/home/test/walls/sunrise.png",
+       "thumb": "/home/test/cover-sample.png",
+       "variant": "day",
+       "palette": []
+      },
+      {
+       "name": "Harbour at dusk",
+       "path": "/home/test/walls/harbour.png",
+       "thumb": "/home/test/cover-sample.png",
+       "variant": "",
+       "palette": []
+      }
+     ],
+     "monitors": [
+      {
+       "name": "DP-3",
+       "description": "Acer Technologies XV272U V 0x0000A1B2",
+       "identity": "Acer Technologies XV272U V 0x0000A1B2",
+       "focused": true,
+       "wallpaper": "/home/test/cover-sample.png",
+       "custom": true
+      },
+      {
+       "name": "eDP-1",
+       "description": "BOE 0x095F",
+       "identity": "BOE 0x095F",
+       "focused": false,
+       "wallpaper": "/home/test/walls/harbour.png",
+       "custom": false
+      }
+     ],
+     "screenWallpapers": {
+      "DP-3": "/home/test/cover-sample.png",
+      "eDP-1": "/home/test/walls/harbour.png"
+     },
+     "dayNight": {
+      "default": {
+       "day": "/home/test/walls/sunrise.png",
+       "night": ""
+      },
+      "screens": {
+       "DP-3": {
+        "day": "",
+        "night": "/home/test/cover-sample.png"
+       }
+      }
+     }
+    },
+    "wallTarget": "",
+    "touched": true,
+    "current": 1
    },
    "set": [
     [
      "Island",
      "screen",
      "DP-3"
+    ],
+    [
+     "Settings",
+     "call",
+     "set",
+     [
+      "wallDayNight",
+      true
+     ]
+    ]
+   ]
+  },
+  {
+   "name": "theme",
+   "panel": "ThemePanel",
+   "id": "theme/wall-daynight-screen",
+   "kind": "typical",
+   "props": {
+    "loading": false,
+    "mode": "wallpapers",
+    "info": {
+     "current": "earthlight",
+     "mode": 0,
+     "modes": [
+      "theme",
+      "auto",
+      "dark",
+      "light"
+     ],
+     "themes": [],
+     "wallpapers": [
+      {
+       "name": "Aurora from orbit",
+       "path": "/home/test/cover-sample.png",
+       "thumb": "/home/test/cover-sample.png",
+       "variant": "night",
+       "palette": []
+      },
+      {
+       "name": "02-sunrise-over-the-alps",
+       "path": "/home/test/walls/sunrise.png",
+       "thumb": "/home/test/cover-sample.png",
+       "variant": "day",
+       "palette": []
+      },
+      {
+       "name": "Harbour at dusk",
+       "path": "/home/test/walls/harbour.png",
+       "thumb": "/home/test/cover-sample.png",
+       "variant": "",
+       "palette": []
+      }
+     ],
+     "monitors": [
+      {
+       "name": "DP-3",
+       "description": "Acer Technologies XV272U V 0x0000A1B2",
+       "identity": "Acer Technologies XV272U V 0x0000A1B2",
+       "focused": true,
+       "wallpaper": "/home/test/cover-sample.png",
+       "custom": true
+      },
+      {
+       "name": "eDP-1",
+       "description": "BOE 0x095F",
+       "identity": "BOE 0x095F",
+       "focused": false,
+       "wallpaper": "/home/test/walls/harbour.png",
+       "custom": false
+      }
+     ],
+     "screenWallpapers": {
+      "DP-3": "/home/test/cover-sample.png",
+      "eDP-1": "/home/test/walls/harbour.png"
+     },
+     "dayNight": {
+      "default": {
+       "day": "/home/test/walls/sunrise.png",
+       "night": ""
+      },
+      "screens": {
+       "DP-3": {
+        "day": "",
+        "night": "/home/test/cover-sample.png"
+       }
+      }
+     }
+    },
+    "wallTarget": "DP-3",
+    "touched": true,
+    "current": 0
+   },
+   "set": [
+    [
+     "Island",
+     "screen",
+     "DP-3"
+    ],
+    [
+     "Settings",
+     "call",
+     "set",
+     [
+      "wallDayNight",
+      true
+     ]
     ]
    ]
   },

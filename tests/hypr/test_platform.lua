@@ -66,7 +66,7 @@ local function startup(platform)
         exec_cmd = function(cmd) execs[#execs + 1] = cmd end,
     }
     package.loaded['kuwai.core'] = {
-        platform = platform, bin = '/fixture/bin', hyde = true, cursor = { theme = 't', size = 24 },
+        platform = platform, bin = '/fixture/bin', hyde = true, cursor = { theme = 't', size = 24 }, saved_walls = function() return false end,
         exists = function() return false end, has = function() return false end, read = function() return nil end,
         q = function(s) return "'" .. s .. "'" end,
     }

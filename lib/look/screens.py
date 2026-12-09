@@ -97,7 +97,27 @@ def load_screen_walls(state_home):
     boundary = raw.get("sunBoundary") if isinstance(raw.get("sunBoundary"), str) else ""
     mode = raw.get("colorMode")
     return {"schema": 1, "default": default_wall, "screens": screens, "sunBoundary": boundary,
-            "colorMode": mode if mode in ("theme", "auto", "dark", "light") else ""}
+            "colorMode": mode if mode in ("theme", "auto", "dark", "light") else "",
+            "dayNight": clean_day_night(raw.get("dayNight"))}
+
+
+PHASES = ("day", "night")
+
+
+def clean_pair(raw):
+    raw = raw if isinstance(raw, dict) else {}
+    return {phase: raw[phase] if isinstance(raw.get(phase), str) else "" for phase in PHASES}
+
+
+def clean_day_night(raw):
+    raw = raw if isinstance(raw, dict) else {}
+    screens_raw = raw.get("screens") if isinstance(raw.get("screens"), dict) else {}
+    screens = {}
+    for ident, pair in screens_raw.items():
+        pair = clean_pair(pair)
+        if isinstance(ident, str) and ident.strip() and any(pair.values()):
+            screens[ident] = pair
+    return {"default": clean_pair(raw.get("default")), "screens": screens}
 
 
 def save_screen_walls(state_home, data):
@@ -111,6 +131,9 @@ def save_screen_walls(state_home, data):
         "sunBoundary": data.get("sunBoundary") or "",
         "colorMode": data.get("colorMode") or "",
     }
+    day_night = clean_day_night(data.get("dayNight"))
+    if any(day_night["default"].values()) or day_night["screens"]:
+        payload["dayNight"] = day_night
     tmp = os.path.join(parent, f".wallpapers-{os.getpid()}-{time.time_ns()}.tmp")
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(payload, f, indent=2)
@@ -150,6 +173,68 @@ def wall_for_monitor(data, monitor, fallback_wall=""):
     if fallback_wall and os.path.isfile(fallback_wall):
         return os.path.realpath(fallback_wall)
     return ""
+
+
+def set_day_night(state_home, phase, image_path, output_id=""):
+    if phase not in PHASES:
+        raise ValueError(phase)
+    data = load_screen_walls(state_home)
+    real = os.path.realpath(image_path)
+    ident = str(output_id or "").strip()
+    if ident:
+        data["dayNight"]["screens"].setdefault(ident, clean_pair({}))[phase] = real
+    else:
+        data["dayNight"]["default"][phase] = real
+    return save_screen_walls(state_home, data)
+
+
+def clear_day_night(state_home, phase, output_id=""):
+    if phase not in PHASES:
+        raise ValueError(phase)
+    data = load_screen_walls(state_home)
+    ident = str(output_id or "").strip()
+    if ident:
+        pair = data["dayNight"]["screens"].get(ident)
+        if pair:
+            pair[phase] = ""
+            if not any(pair.values()):
+                data["dayNight"]["screens"].pop(ident)
+    else:
+        data["dayNight"]["default"][phase] = ""
+    return save_screen_walls(state_home, data)
+
+
+def existing(path):
+    return os.path.realpath(path) if path and os.path.isfile(path) else ""
+
+
+def day_night_for_monitor(data, monitor, fallback_day="", fallback_night=""):
+    ident = output_identity(monitor)
+    day_night = clean_day_night((data or {}).get("dayNight"))
+    own = day_night["screens"].get(ident)
+    fixed = ident in ((data or {}).get("screens") or {}) and not own
+    fallback = {"day": fallback_day, "night": fallback_night}
+    out = {}
+    for phase in PHASES:
+        mine = existing((own or {}).get(phase))
+        if mine or fixed:
+            out[phase] = mine
+        else:
+            out[phase] = existing(day_night["default"][phase]) or existing(fallback[phase])
+    return out
+
+
+def day_night_listing(data, monitors):
+    day_night = clean_day_night((data or {}).get("dayNight"))
+    screens = {}
+    for m in monitors or []:
+        if not isinstance(m, dict):
+            continue
+        name = str(m.get("name") or "").strip()
+        pair = day_night["screens"].get(output_identity(m))
+        if name and pair:
+            screens[name] = pair
+    return {"default": day_night["default"], "screens": screens}
 
 
 def connected_screen_walls(state_home, fallback_wall="", monitors=None):

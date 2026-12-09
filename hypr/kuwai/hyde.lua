@@ -13,7 +13,9 @@ hl.on("hyprland.start", function()
 	if K.has("awww-daemon") then
 		hl.exec_cmd("awww-daemon --format xrgb")
 	end
-	hl.exec_cmd("WALLPAPER_AWWW_TRANSITION_DEFAULT=none " .. hyde("wallpaper.sh") .. " --start --global")
+	if not K.saved_walls() then
+		hl.exec_cmd("WALLPAPER_AWWW_TRANSITION_DEFAULT=none " .. hyde("wallpaper.sh") .. " --start --global")
+	end
 	hl.exec_cmd("systemctl --user start hyde-config.service")
 end)
 

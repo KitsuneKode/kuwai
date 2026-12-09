@@ -5,6 +5,8 @@
     kuwai-themes photos               ["PATH", ...]: the current theme's own wallpapers, nothing hashed (the Photos screensaver)
     kuwai-themes theme NAME [--wait]  switch theme (HyDE's theme.switch.sh: GTK, kitty, Hyprland, Waybar, wallpaper)
     kuwai-themes wallpaper PATH       set the wallpaper (HyDE's wallpaper.sh --global; wallbash recolours from it)
+    kuwai-themes daynight day|night IMAGE|--clear [--output OUT]
+                                     the picture a screen (or every screen) changes to at sunrise or sunset
     kuwai-themes colormode MODE       theme | auto | dark | light: where apps take colours from (HyDE's wallbash
                                      mode: the theme's own palette, or the wallpaper's in its own/dark/light tone)
     kuwai-themes thumbs PATH...       make the missing thumbnails for these wallpapers (list starts it in the background)
@@ -34,7 +36,7 @@ if os.path.join(ROOT, "lib") not in sys.path:
     sys.path.insert(0, os.path.join(ROOT, "lib"))
 
 from look.packs import installed_walls
-from look.screens import connected_screen_walls
+from look.screens import connected_screen_walls, day_night_listing, load_screen_walls
 
 HOME = os.path.expanduser("~")
 STATE_HOME = os.environ.get("XDG_STATE_HOME") or os.path.join(HOME, ".local/state")
@@ -325,6 +327,22 @@ def color_mode() -> int:
     return 0
 
 
+def variants(theme_dir: str) -> dict:
+    out = {}
+    try:
+        lines = open(os.path.join(theme_dir, "wallpapers.tsv"), encoding="utf-8", errors="replace").read().splitlines()
+    except OSError:
+        return out
+    for line in lines:
+        parts = line.strip().split("\t")
+        if line.strip().startswith("#") or len(parts) < 7:
+            continue
+        variant = parts[6].strip().lower()
+        if variant in ("day", "night"):
+            out[parts[0].strip()] = variant
+    return out
+
+
 def listing() -> dict:
     cache = load_cache()
     known = len(cache)
@@ -333,6 +351,7 @@ def listing() -> dict:
     wd = os.path.join(THEMES, cur, "wallpapers")
     names = sorted(os.listdir(THEMES), key=str.lower) if os.path.isdir(THEMES) else []
     own = sorted(os.listdir(wd)) if os.path.isdir(wd) else []
+    tagged = variants(os.path.join(THEMES, cur)) if cur else {}
     packed = installed_walls(ROOT)
     to_warm = ([os.path.realpath(os.path.join(THEMES, n, "wall.set")) for n in names]
                + [os.path.join(wd, f) for f in own if f.lower().endswith(IMG)]
@@ -361,7 +380,8 @@ def listing() -> dict:
         for f in own:
             p = os.path.join(wd, f)
             if f.lower().endswith(IMG):
-                walls.append({"path": p, "name": os.path.splitext(f)[0], **thumbed(p),
+                stem = os.path.splitext(f)[0]
+                walls.append({"path": p, "name": stem, **thumbed(p), "variant": tagged.get(stem, ""),
                               "current": os.path.realpath(p) == active, "palette": wall_palette(p, cache)})
     native_wall = os.path.join(STATE_HOME, "kuwai", "wallpaper")
     monitors, screen_walls = connected_screen_walls(STATE_HOME, fallback_wall=active)
@@ -373,7 +393,8 @@ def listing() -> dict:
         active = os.path.realpath(native_wall)
     for item in packed:
         path = item["path"]
-        walls.append({**item, **thumbed(path), "current": path == active, "palette": []})
+        walls.append({**item, **thumbed(path), "variant": tagged.get(os.path.splitext(os.path.basename(path))[0], ""),
+                      "current": path == active, "palette": []})
     if len(cache) != known:
         save(CACHE, json.dumps(cache))
     if pending:
@@ -395,6 +416,7 @@ def listing() -> dict:
         "backend": "themes" if present else "look",
         "monitors": monitors,
         "screenWallpapers": screen_walls,
+        "dayNight": day_night_listing(load_screen_walls(STATE_HOME), monitors),
     }
 
 
@@ -482,6 +504,12 @@ def main(argv):
         if not name:
             return 1
         os.execv(look, [look, *argv, "--theme", name, "--fetch"])
+    elif cmd == "daynight" and len(argv) == 3 and argv[1] in ("day", "night") and (argv[2] == "--clear" or os.path.isfile(argv[2])):
+        look = os.path.join(ROOT, "bin", "kuwai-look")
+        command = [look, "set-day-night", argv[1], argv[2]]
+        if output:
+            command += ["--output", output]
+        return subprocess.run(command, stdin=subprocess.DEVNULL).returncode
     elif cmd == "apply-variant" and (len(argv) == 2 or len(argv) == 4 and argv[2] == "--boundary"):
         look = os.path.join(ROOT, "bin", "kuwai-look")
         cm = color_mode()

@@ -2,7 +2,8 @@
 """kuwai-look: single flock-serialised writer for kuwai's wallpaper and palette contract.
 
     kuwai-look set-wallpaper IMAGE [--mode auto|dark|light] [--output OUT] [--no-apply]
-    kuwai-look restore [--output OUT] [--no-apply]
+    kuwai-look restore [--output OUT] [--fallback-wall IMAGE] [--no-apply]
+    kuwai-look set-day-night day|night IMAGE|--clear [--output OUT]
     kuwai-look focus-wallpaper [--no-apply]
     kuwai-look variant day|night [--theme NAME] [--fetch]
     kuwai-look theme NAME [--mode theme|auto|dark|light] [--no-apply]
@@ -42,7 +43,10 @@ from look.render import render_luciole, write_generation
 from look.roles import build_palette
 from look.screens import (
     apply_awww_output,
+    clear_day_night,
     connected_screen_walls,
+    day_night_for_monitor,
+    day_night_listing,
     load_screen_walls,
     output_identity,
     primary_monitor,
@@ -51,6 +55,7 @@ from look.screens import (
     restore_screens,
     save_screen_walls,
     set_global_wall,
+    set_day_night,
     set_screen_wall,
     wall_for_monitor,
 )
@@ -608,8 +613,8 @@ def cmd_record_wallpaper(image, mode, apply_live=True):
     return 0
 
 
-def cmd_restore(output=None, apply_live=True):
-    res = restore_screens(STATE_HOME, fallback_wall=current_wall(), target_output=output, apply_live=apply_live)
+def cmd_restore(output=None, apply_live=True, fallback_wall=""):
+    res = restore_screens(STATE_HOME, fallback_wall=current_wall() or fallback_wall, target_output=output, apply_live=apply_live)
     cmd_focus_wallpaper(apply_live, wall=res["primary"])
     return {"ok": all(row["ok"] for row in res["restored"]), **res}
 
@@ -965,11 +970,39 @@ def cmd_variant(variant, theme_name=None, fetch=False, boundary=None):
             tname = slug
             repo_dir = all_dirs[slug]
     state_walls = load_screen_walls(STATE_HOME)
-    handled = bool(boundary and state_walls["sunBoundary"] == boundary)
-    path = find_variant_wall(tname, repo_dir, want, fetch=fetch) if repo_dir and not handled else ""
-    outputs = inherited_outputs(state_walls, query_monitors())
-    return {"ok": True, "theme": tname, "variant": want, "path": path, "outputs": outputs,
-            "current": path == (state_walls["default"] or current_wall())}
+    monitors = query_monitors()
+    if boundary and state_walls["sunBoundary"] == boundary:
+        return {"ok": True, "theme": tname, "variant": want, "path": "", "outputs": [], "current": True}
+    theme_path = find_variant_wall(tname, repo_dir, want, fetch=fetch) if repo_dir else ""
+    path, plan = day_night_plan(state_walls, monitors, want, theme_path)
+    res = {"ok": True, "theme": tname, "variant": want, "path": path,
+           "outputs": [name for name, wall in plan.items() if wall == path] if path else [],
+           "current": plan_current(state_walls, monitors, plan, path)}
+    if any(wall != path for wall in plan.values()):
+        res["perOutput"] = plan
+    return res
+
+
+def day_night_plan(state_walls, monitors, phase, theme_path):
+    base = state_walls["dayNight"]["default"][phase]
+    path = os.path.realpath(base) if base and os.path.isfile(base) else theme_path
+    if not monitors:
+        return path, {}
+    plan = {}
+    for m in monitors:
+        name = str(m.get("name") or "") if isinstance(m, dict) else ""
+        wall = day_night_for_monitor(state_walls, m, theme_path, theme_path)[phase] if name else ""
+        if wall:
+            plan[name] = wall
+    return path, plan
+
+
+def plan_current(state_walls, monitors, plan, path):
+    if not plan:
+        return path == (state_walls["default"] or current_wall())
+    fallback = current_wall()
+    return all(wall_for_monitor(state_walls, m, fallback) == plan[m.get("name")]
+               for m in monitors if isinstance(m, dict) and m.get("name") in plan)
 
 
 def inherited_outputs(state_walls, monitors):
@@ -978,25 +1011,64 @@ def inherited_outputs(state_walls, monitors):
 
 
 def cmd_apply_variant(path, apply_live=True, mode=None, boundary=None):
-    real = os.path.realpath(path)
-    if not os.path.isfile(real):
+    real = os.path.realpath(path) if path else ""
+    if real and not os.path.isfile(real):
         return 1
     data = load_screen_walls(STATE_HOME)
     if boundary and data["sunBoundary"] == boundary:
         return 0
     monitors = query_monitors()
-    outputs = inherited_outputs(data, monitors)
-    if apply_live and outputs:
-        if not apply_awww(real, output=",".join(outputs)):
-            return 1
-    data["default"] = real
+    phase = boundary.rsplit(":", 1)[1] if boundary else ""
+    if phase:
+        real, plan = day_night_plan(data, monitors, phase, real)
+    else:
+        plan = {name: real for name in inherited_outputs(data, monitors)}
+    if not real and not plan:
+        return 1
+    groups = {}
+    for name, wall in plan.items():
+        groups.setdefault(wall, []).append(name)
+    if apply_live:
+        for wall, names in groups.items():
+            if not apply_awww(wall, output=",".join(names)):
+                return 1
+    for m in monitors:
+        name = m.get("name") if isinstance(m, dict) else None
+        if name not in plan:
+            continue
+        ident = output_identity(m)
+        if plan[name] == real and not (data["dayNight"]["screens"].get(ident) or {}).get(phase):
+            data["screens"].pop(ident, None)
+        elif ident:
+            data["screens"][ident] = plan[name]
+    if real:
+        data["default"] = real
     if boundary:
         data["sunBoundary"] = boundary
     save_screen_walls(STATE_HOME, data)
     focused = primary_monitor(monitors)
-    if focused is None or focused.get("name") in outputs:
-        cmd_focus_wallpaper(apply_live, wall=real, mode=mode)
+    wall = real if focused is None else plan.get(focused.get("name"), "")
+    if wall:
+        cmd_focus_wallpaper(apply_live, wall=wall, mode=mode)
     return 0
+
+
+def cmd_set_day_night(phase, image, output=None):
+    if phase not in ("day", "night"):
+        raise SystemExit(f"kuwai-look: phase must be day or night, got {phase!r}")
+    ident = ""
+    if output:
+        _connector, ident, monitor = resolve_output(output, query_monitors())
+        if monitor is None or not ident:
+            raise SystemExit("kuwai-look: screen identity unavailable")
+    if image == "--clear":
+        saved = clear_day_night(STATE_HOME, phase, ident)
+    else:
+        if not os.path.isfile(image):
+            raise SystemExit(f"kuwai-look: no such image: {image}")
+        saved = set_day_night(STATE_HOME, phase, image, ident)
+    return {"ok": True, "phase": phase, "output": output or "", "outputId": ident,
+            "dayNight": saved.get("dayNight") or {"default": {"day": "", "night": ""}, "screens": {}}}
 
 
 def theme_pair(theme_dir):
@@ -1117,6 +1189,7 @@ def cmd_list(include_personal=False):
     monitors, screen_walls = connected_screen_walls(STATE_HOME, fallback_wall=cur_wall)
     lock_wall = os.path.realpath(LOCK_WALL_LINK) if os.path.isfile(LOCK_WALL_LINK) else ""
     return {
+        "dayNight": day_night_listing(load_screen_walls(STATE_HOME), monitors),
         "schema": 1,
         "current": cur_theme,
         "mode": cur_mode_idx,
@@ -1195,7 +1268,7 @@ def main(argv):
         print(json.dumps({"ok": True, "lockWallpaper": real}))
         return 0
     if cmd == "restore" and not args:
-        res = with_lock(lambda: cmd_restore(output=output, apply_live=apply_live))
+        res = with_lock(lambda: cmd_restore(output=output, apply_live=apply_live, fallback_wall=fallback_wall))
         print(json.dumps(res))
         return 0 if res["ok"] else 1
     if cmd == "record-wallpaper" and len(args) == 1:
@@ -1205,6 +1278,10 @@ def main(argv):
         return 0
     if cmd == "apply-variant" and len(args) == 1:
         return with_lock(lambda: cmd_apply_variant(args[0], apply_live, mode if "--mode" in rest else None, boundary))
+    if cmd == "set-day-night" and len(args) == 2:
+        res = with_lock(lambda: cmd_set_day_night(args[0], args[1], output=output))
+        print(json.dumps(res))
+        return 0
     if cmd == "variant" and len(args) == 1:
         res = cmd_variant(args[0], theme_name=theme_arg, fetch=fetch_variant, boundary=boundary)
         print(json.dumps(res))

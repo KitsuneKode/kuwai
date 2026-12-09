@@ -23,7 +23,7 @@ assert(without.hyde_lib == tmp .. '/without/.local/lib/hyde')
 local with = core_with_home(tmp .. '/with')
 assert(with.hyde == true, 'HyDE installed: K.hyde must be true')
 
-local function bridge(hyde, rofi_binds, hyde_shell)
+local function bridge(hyde, rofi_binds, hyde_shell, saved)
     local execs, binds, starts = {}, {}, {}
     local apps = {}
     local F = { defaults = {}, describe = {} }
@@ -35,6 +35,7 @@ local function bridge(hyde, rofi_binds, hyde_shell)
     package.loaded['kuwai.core'] = {
         home = '/fixture', hyde = hyde, hyde_lib = '/fixture/.local/lib/hyde', apps = apps, F = F,
         has = function(cmd) return hyde_shell and cmd == 'hyde-shell' end,
+        saved_walls = function() return saved == true end,
         feature = function(name) return name == 'hyde_rofi_binds' and rofi_binds == true end,
         bind = function(keys, what) binds[#binds + 1] = keys .. ' ' .. what end,
         group = function() end,
@@ -53,6 +54,10 @@ assert(apps.monitor == nil, "HyDE: its system monitor script never replaces kuwa
 local wall = false
 for _, c in ipairs(execs) do if c:find('/fixture/.local/lib/hyde/wallpaper.sh', 1, true) then wall = true end end
 assert(wall, "HyDE: its wallpaper starts from HyDE's own folder")
+execs = bridge(true, false, true, true)
+for _, c in ipairs(execs) do
+    assert(not c:find('wallpaper.sh', 1, true), 'HyDE with saved kuwai wallpapers: wallpaper.sh --global never stomps them')
+end
 execs, binds = bridge(true, true)
 for _, keys in ipairs({ 'SUPER + SHIFT + A', 'SUPER + SHIFT + R', 'SUPER + SHIFT + U', 'SUPER + SHIFT + G' }) do
     local found = false

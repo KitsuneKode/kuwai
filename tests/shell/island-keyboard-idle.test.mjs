@@ -193,25 +193,14 @@ test('Themes: arrows in the filter keep the keyboard there, and the first Down h
   expect(theme).toMatch(/FocusRing \{ focusOf: grid; cursor: picker\.filterPicking && card\.on;/);
 });
 
-test('Themes: a card only follows the pointer when the pointer moved, not when the grid scrolls under it, nor drifts a pixel after a key', () => {
-  const Island = { keySeq: 0 };
-  const scope = { hoverAt: null, picker: {}, Island, Theme: { s1: 4 }, Nav: null };
-  return import('../../shell/services/keynav.mjs').then(Nav => {
-    scope.Nav = Nav;
-    const s = functions('shell/modules/island/ThemePanel.qml', ['pointerMoved'], scope);
-    let at = { x: 100, y: 50 };
-    const area = { mapToItem: () => at };
-    expect(s.pointerMoved(area, 1, 1)).toBe(false);
-    expect(s.pointerMoved(area, 30, 90)).toBe(false);
-    at = { x: 104, y: 50 };
-    expect(s.pointerMoved(area, 5, 1)).toBe(true);
-    Island.keySeq++;
-    at = { x: 105, y: 50 };
-    expect(s.pointerMoved(area, 5, 1)).toBe(false);
-    at = { x: 110, y: 50 };
-    expect(s.pointerMoved(area, 5, 1)).toBe(true);
-    expect(theme).toMatch(/onPositionChanged: mouse => \{ if \(picker\.pointerMoved\(cardArea, mouse\.x, mouse\.y\)\) \{ picker\.touched = true; picker\.current = card\.index; \} \}/);
-  });
+test('Themes: hovering a card only tints it; a click selects, a double click or Apply applies', () => {
+  const area = theme.slice(theme.indexOf('id: cardArea'), theme.indexOf('Accessible.onPressAction: picker.apply(card.index)'));
+  expect(area).not.toMatch(/onPositionChanged|onEntered|containsMouse/);
+  expect(area).toMatch(/onClicked: \{ picker\.touched = true; picker\.current = card\.index; \}/);
+  expect(area).toMatch(/onDoubleClicked: \{ picker\.touched = true; picker\.current = card\.index; if \(!card\.modelData\.pond \|\| card\.modelData\.path\) picker\.apply\(card\.index\); \}/);
+  expect(theme).toMatch(/border\.width: card\.on \? 2 : cardArea\.containsMouse \? 1 : 0/);
+  expect(theme).toMatch(/onClicked: picker\.apply\(picker\.current\)/);
+  expect(theme).not.toMatch(/pointerMoved|hoverAt/);
 });
 
 test('Themes: favouriting keeps the selection on the same theme after the favourites re-sort', () => {

@@ -18,7 +18,7 @@ function panel(over = {}) {
         Qt, Nav, log,
         mode: "themes", modes: ["themes", "wallpapers", "lock", "live", "saver"],
         showPacks: false, guide: false, listed: true, canPreview: false, previewPlaying: false,
-        canTargetScreen: true, wallScope: "all", current: 2,
+        wallTargets: [{ name: "DP-3" }, { name: "eDP-1" }], wallTarget: "", current: 2,
         gridKeys: {
             options: () => ({ axis: "grid", columns: 4 }),
             handle: e => { log.push(["grid", e.key]); return false; },
@@ -31,7 +31,7 @@ function panel(over = {}) {
         apply(i) { log.push(["apply", i]); },
         ...over,
     };
-    return functions("shell/modules/island/ThemePanel.qml", ["verb", "gridKey"], scope);
+    return functions("shell/modules/island/ThemePanel.qml", ["verb", "gridKey", "cycleWallTarget"], scope);
 }
 
 describe("Themes keys: modifier-safe verbs, a grid that owns its arrows, a guide that blocks", () => {
@@ -55,7 +55,7 @@ describe("Themes keys: modifier-safe verbs, a grid that owns its arrows, a guide
         expect(p.gridKey(ev(Qt.Key_S, Qt.ControlModifier))).toBe(false);
         expect(p.gridKey(ev(Qt.Key_P, Qt.ControlModifier))).toBe(false);
         expect(p.log).toEqual([["filter", ""]]);
-        expect(p.wallScope).toBe("all");
+        expect(p.wallTarget).toBe("");
     });
 
     test("G opens the packs and G closes them again (K7)", () => {
@@ -69,13 +69,14 @@ describe("Themes keys: modifier-safe verbs, a grid that owns its arrows, a guide
         expect(p.gridKey(ev(Qt.Key_G, Qt.ShiftModifier, "G"))).toBe(false);
     });
 
-    test("S switches the screen target only where there is one to choose", () => {
+    test("S steps through every screen and back to all of them, only where there is one to choose", () => {
         let p = panel({ mode: "wallpapers" });
+        const seen = [];
+        for (let i = 0; i < 3; i++) { p.gridKey(ev(Qt.Key_S, 0, "s")); seen.push(p.wallTarget); }
+        expect(seen).toEqual(["DP-3", "eDP-1", ""]);
+        p = panel({ mode: "wallpapers", wallTargets: [{ name: "eDP-1" }] });
         p.gridKey(ev(Qt.Key_S, 0, "s"));
-        expect(p.wallScope).toBe("this");
-        p = panel({ mode: "wallpapers", canTargetScreen: false });
-        p.gridKey(ev(Qt.Key_S, 0, "s"));
-        expect(p.wallScope).toBe("all");
+        expect(p.wallTarget).toBe("");
         expect(p.log).toEqual([["filter", "s"]]);
     });
 
@@ -128,7 +129,7 @@ describe("Themes keys: modifier-safe verbs, a grid that owns its arrows, a guide
         const theme = read("shell/modules/island/ThemePanel.qml");
         expect(theme).toMatch(/function openPacks\(\) \{\n\s*guide = false;\n\s*closeFilter\(\);/);
         expect(theme).toMatch(/function closePacks\(\) \{\n\s*if \(!showPacks\) return;\n\s*showPacks = false;\n\s*Qt\.callLater\(picker\.toGrid\);/);
-        expect(theme).toMatch(/\["S", picker\.wallScope === "this" \? "All screens" : "This screen"\]/);
+        expect(theme).toMatch(/\["S", picker\.wallTarget \|\| "All screens"\]/);
         expect(theme).toMatch(/Keys\.onPressed: event => \{\n\s*Island\.noteKey\(\);\n\s*if \(gridKey\(event\)\) event\.accepted = true;/);
     });
 });

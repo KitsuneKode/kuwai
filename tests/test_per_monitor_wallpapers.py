@@ -224,3 +224,121 @@ def test_backend_record_replaces_overrides_without_applying_awww_again(tmp_path)
     saved = json.loads((tmp_path / "state/kuwai/wallpapers.json").read_text())
     assert saved["default"] == str(shared) and not saved["screens"]
     assert not awww_log.exists()
+
+
+def run_wall(env, *args):
+    return subprocess.run([str(ROOT / "bin/kuwai-wall"), *args], env=env, capture_output=True, text=True, timeout=30)
+
+
+def test_restore_brings_back_every_screen_from_hyde_wall_when_kuwai_kept_none(tmp_path):
+    monitors = [
+        {"name": "DP-3", "description": "Acer XV272U", "focused": True},
+        {"name": "eDP-1", "description": "BOE 0x095F", "focused": False},
+    ]
+    env, _, awww_log = make_env(tmp_path, monitors)
+    custom = paint(tmp_path / "custom.png", (30, 60, 90))
+    hyde_pick = paint(tmp_path / "hyde.png", (90, 60, 30))
+    state = tmp_path / "state/kuwai"
+    state.mkdir(parents=True)
+    (state / "wallpapers.json").write_text(json.dumps({"schema": 1, "default": "", "screens": {"Acer XV272U": str(custom)}}))
+    hyde_cache = tmp_path / "cache/hyde"
+    hyde_cache.mkdir(parents=True)
+    (hyde_cache / "wall.set").symlink_to(hyde_pick)
+
+    r = run_wall(env, "restore")
+    assert r.returncode == 0, r.stderr
+    log = awww_log.read_text()
+    assert f"img -o DP-3 {custom} --transition-type none" in log
+    assert f"img -o eDP-1 {hyde_pick} --transition-type none" in log
+
+    awww_log.unlink()
+    r = run_wall(env, "restore")
+    assert r.returncode == 0, r.stderr
+    assert f"img -o DP-3 {custom} --transition-type none" in awww_log.read_text()
+
+
+def test_day_night_pairs_keep_the_old_file_shape_until_set(tmp_path):
+    monitors = [
+        {"name": "DP-3", "description": "Acer XV272U", "focused": True},
+        {"name": "eDP-1", "description": "BOE 0x095F", "focused": False},
+    ]
+    env, _, _ = make_env(tmp_path, monitors)
+    one = paint(tmp_path / "one.png", (20, 50, 80))
+    assert run_look(env, "set-wallpaper", str(one), "--no-apply").returncode == 0
+    saved = json.loads((tmp_path / "state/kuwai/wallpapers.json").read_text())
+    assert "dayNight" not in saved
+    listed = json.loads(run_look(env, "list").stdout)
+    assert listed["dayNight"] == {"default": {"day": "", "night": ""}, "screens": {}}
+
+
+def test_day_night_pairs_switch_each_screen_at_the_boundary(tmp_path):
+    monitors = [
+        {"name": "DP-3", "description": "Acer XV272U", "focused": True},
+        {"name": "eDP-1", "description": "BOE 0x095F", "focused": False},
+        {"name": "HDMI-A-1", "description": "Dell U2720Q", "focused": False},
+    ]
+    env, _, awww_log = make_env(tmp_path, monitors)
+    sunrise = paint(tmp_path / "sunrise.png", (220, 140, 80))
+    dusk = paint(tmp_path / "dusk.png", (12, 16, 28))
+    acer_day = paint(tmp_path / "acer-day.png", (200, 200, 120))
+    fixed = paint(tmp_path / "fixed.png", (40, 40, 40))
+
+    assert run_look(env, "set-wallpaper", str(fixed), "--output", "HDMI-A-1", "--no-apply").returncode == 0
+    for phase, image, extra in (("day", sunrise, []), ("night", dusk, []), ("day", acer_day, ["--output", "DP-3"])):
+        r = run_look(env, "set-day-night", phase, str(image), *extra)
+        assert r.returncode == 0, r.stderr
+
+    saved = json.loads((tmp_path / "state/kuwai/wallpapers.json").read_text())
+    assert saved["dayNight"]["default"] == {"day": str(sunrise), "night": str(dusk)}
+    assert saved["dayNight"]["screens"] == {"Acer XV272U": {"day": str(acer_day), "night": ""}}
+    listed = json.loads(run_look(env, "list").stdout)
+    assert listed["dayNight"]["screens"] == {"DP-3": {"day": str(acer_day), "night": ""}}
+
+    day = json.loads(run_look(env, "variant", "day").stdout)
+    assert day["path"] == str(sunrise)
+    assert day["outputs"] == ["eDP-1"]
+    assert day["perOutput"] == {"DP-3": str(acer_day), "eDP-1": str(sunrise)}
+    assert day["current"] is False
+
+    awww_log.write_text("")
+    assert run_look(env, "apply-variant", day["path"], "--boundary", "2026-12-09:day").returncode == 0
+    log = awww_log.read_text()
+    assert f"img -o DP-3 {acer_day} --transition-type none" in log
+    assert f"img -o eDP-1 {sunrise} --transition-type none" in log
+    assert "HDMI-A-1" not in log
+    saved = json.loads((tmp_path / "state/kuwai/wallpapers.json").read_text())
+    assert saved["default"] == str(sunrise)
+    assert saved["screens"] == {"Acer XV272U": str(acer_day), "Dell U2720Q": str(fixed)}
+    assert (tmp_path / "state/kuwai/wallpaper").resolve() == acer_day
+
+    night = json.loads(run_look(env, "variant", "night").stdout)
+    assert night["path"] == str(dusk)
+    assert sorted(night["outputs"]) == ["DP-3", "eDP-1"]
+    assert "perOutput" not in night
+    awww_log.write_text("")
+    assert run_look(env, "apply-variant", night["path"], "--boundary", "2026-12-09:night").returncode == 0
+    assert f"img -o DP-3,eDP-1 {dusk} --transition-type none" in awww_log.read_text()
+    saved = json.loads((tmp_path / "state/kuwai/wallpapers.json").read_text())
+    assert saved["screens"] == {"Dell U2720Q": str(fixed)}
+
+    assert run_look(env, "set-day-night", "day", "--clear", "--output", "DP-3").returncode == 0
+    assert run_look(env, "set-day-night", "night", "--clear").returncode == 0
+    saved = json.loads((tmp_path / "state/kuwai/wallpapers.json").read_text())
+    assert saved["dayNight"] == {"default": {"day": str(sunrise), "night": ""}, "screens": {}}
+
+
+def test_a_screen_pair_alone_switches_without_a_shared_picture(tmp_path):
+    monitors = [
+        {"name": "DP-3", "description": "Acer XV272U", "focused": False},
+        {"name": "eDP-1", "description": "BOE 0x095F", "focused": True},
+    ]
+    env, _, awww_log = make_env(tmp_path, monitors)
+    acer_night = paint(tmp_path / "acer-night.png", (10, 10, 30))
+    assert run_look(env, "set-day-night", "night", str(acer_night), "--output", "DP-3").returncode == 0
+    plan = json.loads(run_look(env, "variant", "night").stdout)
+    assert plan["path"] == "" and plan["outputs"] == []
+    assert plan["perOutput"] == {"DP-3": str(acer_night)}
+    assert run_look(env, "apply-variant", "", "--boundary", "2026-12-09:night").returncode == 0
+    assert f"img -o DP-3 {acer_night} --transition-type none" in awww_log.read_text()
+    saved = json.loads((tmp_path / "state/kuwai/wallpapers.json").read_text())
+    assert saved["screens"] == {"Acer XV272U": str(acer_night)} and saved["default"] == ""

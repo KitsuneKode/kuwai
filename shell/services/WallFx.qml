@@ -100,7 +100,7 @@ Singleton {
                 preparedSun = plan;
                 return false;
             };
-            if (plan.outputs.length) play(plan.path, start, false, plan.outputs, guard, "theme");
+            if (plan.path && plan.outputs.length) play(plan.path, start, false, plan.outputs, guard, "theme");
             else if (guard()) start();
         } else if (pendingSun) {
             variantProc.boundary = pendingSun.boundary;
@@ -117,8 +117,9 @@ Singleton {
         if (!Settings.wallDayNight || boundary !== lastBoundary) return;
         let data;
         try { data = JSON.parse(text); } catch (e) { return; }
-        if (data.path && !data.current && Array.isArray(data.outputs))
-            preparedSun = { path: data.path, outputs: data.outputs, boundary: boundary };
+        const perOutput = data.perOutput && typeof data.perOutput === "object" && Object.keys(data.perOutput).length > 0;
+        if ((data.path || perOutput) && !data.current && Array.isArray(data.outputs))
+            preparedSun = { path: data.path || "", outputs: data.path ? data.outputs : [], boundary: boundary };
     }
     onPhaseChanged: if (phase === "") Qt.callLater(onDayNightReady)
     onSunBlockedChanged: if (!sunBlocked) onDayNightReady()

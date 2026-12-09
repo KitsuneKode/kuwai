@@ -67,3 +67,29 @@ test('busy and blocked states defer the latest boundary and guard the handoff', 
   played[1].start();
   expect(commands[0].slice(-4)).toEqual(['apply-variant', '/w/sunrise.jpg', '--boundary', '2026-11-29:day']);
 });
+
+test('a boundary with per-screen pairs plays the shared picture and lets the helper set the rest', () => {
+  const { fx, played, commands, schedule } = controller();
+  schedule('night', '2026-12-09');
+  fx.variantProc.running = false;
+  fx.applyVariantResult(JSON.stringify({
+    path: '/w/dusk.jpg', outputs: ['eDP-1'], perOutput: { 'DP-3': '/w/acer-night.jpg', 'eDP-1': '/w/dusk.jpg' },
+  }), fx.lastBoundary);
+  fx.onDayNightReady();
+  expect(played[0].path).toBe('/w/dusk.jpg');
+  expect(played[0].outputs).toEqual(['eDP-1']);
+  played[0].start();
+  expect(commands[0].slice(-4)).toEqual(['apply-variant', '/w/dusk.jpg', '--boundary', '2026-12-09:night']);
+});
+
+test('only per-screen pairs, no shared picture: the helper applies them without a transition', () => {
+  const { fx, played, commands, schedule } = controller();
+  schedule('day', '2026-12-10');
+  fx.variantProc.running = false;
+  fx.applyVariantResult(JSON.stringify({ path: '', outputs: [], perOutput: { 'DP-3': '/w/acer-day.jpg' } }), fx.lastBoundary);
+  fx.onDayNightReady();
+  expect(played).toHaveLength(0);
+  expect(commands[0].slice(-4)).toEqual(['apply-variant', '', '--boundary', '2026-12-10:day']);
+  fx.applyVariantResult(JSON.stringify({ path: '', outputs: [], perOutput: {} }), fx.lastBoundary);
+  expect(fx.preparedSun).toBe(null);
+});

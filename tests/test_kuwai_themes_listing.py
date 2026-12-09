@@ -171,3 +171,28 @@ def test_a_thumbnail_that_cannot_be_made_falls_back_to_the_picture_and_is_not_re
     assert alpha["thumb"] == walls["Alpha"][0] and alpha["thumbPending"] is False
     assert walls["Alpha"][0] not in started[0][3:]
     assert m.make_thumbs([walls["Alpha"][0]]) == 0
+
+
+def test_listing_tags_the_theme_day_and_night_wallpapers_and_lists_the_pairs(tmp_path, monkeypatch):
+    m, home, walls = load(tmp_path, monkeypatch)
+    alpha = home / ".config/hyde/themes/Alpha"
+    (alpha / "wallpapers.tsv").write_text(
+        "# name\turl\tpin\tlicence\tauthor\tsource\tvariant\n"
+        "w0\thttps://example.invalid/w0.png\tsha256:" + "a" * 64 + "\tPD\tNASA\thttps://example.invalid\tday\n"
+    )
+    monkeypatch.setattr(m, "STATE_HOME", str(tmp_path / "state"))
+    d = m.listing()
+    assert {w["name"]: w["variant"] for w in d["wallpapers"]} == {"w0": "day"}
+    assert d["dayNight"] == {"default": {"day": "", "night": ""}, "screens": {}}
+
+
+def test_daynight_hands_the_pair_to_kuwai_look(tmp_path, monkeypatch):
+    m, _home, walls = load(tmp_path, monkeypatch)
+    calls = []
+
+    class Done:
+        returncode = 0
+    monkeypatch.setattr(m.subprocess, "run", lambda argv, **kw: calls.append(argv) or Done())
+    assert m.main(["daynight", "night", walls["Alpha"][0], "--output", "DP-3"]) == 0
+    assert calls[0][1:] == ["set-day-night", "night", walls["Alpha"][0], "--output", "DP-3"]
+    assert m.main(["daynight", "dusk", walls["Alpha"][0]]) == 2

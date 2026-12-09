@@ -35,9 +35,9 @@ Every theme keeps kuwai's shared window geometry and motion curves (`hypr/kuwai/
 
 ## Wallpapers
 
-- Open **Themes → Wallpapers** on the display you want to change and choose **This screen** for a display-specific picture or **All screens** for a shared one. kuwai remembers a display by its hardware description when you reconnect it. Wallpaper-based colours follow the focused display.
+- Open **Themes → Wallpapers**, click a picture to look at it, then choose **Apply** (or double-click it, or press `↵`). With more than one display, **Apply to** picks **All screens** or any one display, wherever the panel opened; `S` steps through them. kuwai remembers a display by its hardware description when you reconnect it and puts every display's picture back at login, HyDE or not. Wallpaper-based colours follow the focused display.
 - Choose **Get more** to download Deep Field or Earthlight. The pictures appear in the wallpaper gallery once the full pack verifies. Each downloaded pack includes image credits and source links.
-- Enable **Settings → Screensaver → Day/night** to let a theme with paired pictures change the shared wallpaper at sunrise and sunset. kuwai keeps display-specific choices and waits until the screens are awake and unlocked.
+- Turn on **Day/night** in the Wallpapers tab (or **Settings → Screensaver → Day/night**) to change wallpapers at sunrise and sunset. A theme with paired pictures brings its own; **Set day** and **Set night** under the preview pick your own pair for all screens or for the display chosen in **Apply to** (press again to clear it). A display with a picture of its own keeps it unless it has a pair of its own. kuwai waits until the screens are awake and unlocked. From a terminal: `kuwai-look set-day-night day|night IMAGE|--clear [--output DISPLAY]`.
 
 - Step through still wallpapers with **`Super+Alt+]`** (next) and **`Super+Alt+[`** (previous).
 - Set any image directly without HyDE: `kuwai-wall set ~/Pictures/image.jpg` (restored at login by `kuwai-wallpaper.service`).

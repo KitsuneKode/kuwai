@@ -221,7 +221,9 @@ restore() {
         screens="${XDG_STATE_HOME:-$HOME/.local/state}/kuwai/wallpapers.json"
         look="$(dirname "$(readlink -f "$0")")/kuwai-look"
         if [ -f "$screens" ] && [ -x "$look" ]; then
-            WALLPAPER_AWWW_TRANSITION_DEFAULT=none "$look" restore >/dev/null
+            local hyde_wall="${XDG_CACHE_HOME:-$HOME/.cache}/hyde/wall.set" fallback=()
+            [ -f "$hyde_wall" ] && fallback=(--fallback-wall "$(readlink -f "$hyde_wall")")
+            WALLPAPER_AWWW_TRANSITION_DEFAULT=none "$look" restore "${fallback[@]}" >/dev/null
         else
             [ -e "$STILL" ] || exit 0
             still "$STILL"

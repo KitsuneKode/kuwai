@@ -44,8 +44,10 @@ hl.on("hyprland.start", function()
 	if K.exists(K.bin .. "/kuwai-brightness") then
 		hl.exec_cmd(K.bin .. "/kuwai-brightness circadian")
 	end
-	if not K.hyde then
+	if not K.hyde or K.saved_walls() then
 		hl.exec_cmd(K.bin .. "/kuwai-wall restore")
+	end
+	if not K.hyde then
 		hl.exec_cmd(K.q(K.bin .. "/kuwai-fonts") .. " apply --if-changed")
 	end
 	if K.platform ~= "omarchy" then
