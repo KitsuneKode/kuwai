@@ -460,6 +460,30 @@ Singleton {
         if (screenName) go(screenName); else Screens.refresh(go);
     }
 
+    property var launcherHave: ({})
+    property bool launcherHasQalc: false
+    property var launcherProviders: []
+    property real launcherCapsAt: 0
+    function ensureLauncherCaps() {
+        if (launcherCapsAt > 0 && Date.now() - launcherCapsAt < Theme.launcherCapsMs) return;
+        launcherCapsAt = Date.now();
+        launcherCapsSoon.restart();
+    }
+    Timer { id: launcherCapsSoon; interval: Theme.settleMs; onTriggered: if (!launcherCapsProbe.running) launcherCapsProbe.running = true }
+    Process {
+        id: launcherCapsProbe
+        command: ["sh", "-c", 'k=$(command -v kittymux >/dev/null && echo y); for c in claude codex; do [ -n "$k" ] && command -v "$c" >/dev/null && echo "$c"; done; for d in "${XDG_DATA_HOME:-$HOME/.local/share}/applications" /usr/share/applications; do ls "$d" 2>/dev/null; done | grep -qi "t3" && echo t3; printf "\\036"; command -v qalc >/dev/null && echo y; printf "\\036"; "$1" providers 2>/dev/null; true', "sh", Paths.bin + "/kuwai-ext"]
+        stdout: StdioCollector { onStreamFinished: root.takeLauncherCaps(text) }
+    }
+    function takeLauncherCaps(text) {
+        const parts = text.split("\x1e");
+        const have = {};
+        for (const w of (parts[0] || "").split("\n")) if (w) have[w] = true;
+        launcherHave = have;
+        launcherHasQalc = (parts[1] || "").trim() === "y";
+        try { const p = JSON.parse(parts[2] || "[]"); launcherProviders = Array.isArray(p) ? p : []; } catch (e) {}
+    }
+
     // ── Launcher frecency ────────────────────────────────────────────────
     // Lives here, not in the launcher: a panel is destroyed the moment it
     // closes, and an async file save finishing into a destroyed object

@@ -16,7 +16,7 @@ Item {
     property bool fullTried: false
     readonly property alias image: img
     readonly property var input: ({ thumb: media.thumb, path: media.path, pending: media.pending, status: img.status, fullTried: media.fullTried })
-    readonly property string file: Media.file(input)
+    readonly property string file: Media.file({ thumb: media.thumb, path: media.path, fullTried: media.fullTried })
     readonly property string phase: Media.phase(input)
     readonly property bool loading: phase === "loading" || phase === "retry"
     readonly property bool ready: phase === "ready"

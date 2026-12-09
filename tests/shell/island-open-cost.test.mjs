@@ -1,0 +1,147 @@
+import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { functions } from '../helpers/qml.mjs';
+
+const read = p => readFileSync(new URL('../../' + p, import.meta.url), 'utf8');
+const launcher = read('shell/modules/island/LauncherPanel.qml');
+const island = read('shell/services/Island.qml');
+const bar = read('shell/modules/island/IslandBar.qml');
+const theme = read('shell/config/Theme.qml');
+
+const tierOf = name => {
+  const m = theme.match(new RegExp(`readonly property var ${name}: \\(\\{ stiffness: ([\\d.]+), damping: ([\\d.]+)`));
+  if (!m) throw new Error(name);
+  return { stiffness: Number(m[1]), damping: Number(m[2]) };
+};
+
+describe('opening the launcher forks nothing: its session probes are cached on Island', () => {
+  test('the launcher starts no probe of its own and reads the cached ones', () => {
+    expect(launcher).not.toMatch(/Process \{\s*running: true/);
+    expect(launcher).not.toContain('command -v qalc');
+    expect(launcher).not.toContain('"/kuwai-ext", "providers"');
+    expect(launcher).toContain('readonly property var have: Island.launcherHave');
+    expect(launcher).toContain('readonly property bool hasQalc: Island.launcherHasQalc');
+    expect(launcher).toContain('readonly property var providers: Island.launcherProviders');
+    expect(launcher).toContain('Component.onCompleted: Island.ensureLauncherCaps()');
+  });
+
+  test('Island probes once, after the open has settled, with kuwai-ext as an argument, never at boot', () => {
+    expect(island).toMatch(/Timer \{ id: launcherCapsSoon; interval: Theme\.settleMs;/);
+    expect(island).toMatch(/"\$1" providers 2>\/dev\/null; true', "sh", Paths\.bin \+ "\/kuwai-ext"\]/);
+    const probe = island.slice(island.indexOf('id: launcherCapsProbe'), island.indexOf('function takeLauncherCaps'));
+    expect(probe).not.toContain('running: true');
+  });
+
+  function caps(over = {}) {
+    let restarts = 0;
+    const s = functions('shell/services/Island.qml', ['ensureLauncherCaps', 'takeLauncherCaps'], {
+      Theme: { launcherCapsMs: 600000 }, launcherCapsAt: 0, launcherHave: {}, launcherHasQalc: false, launcherProviders: [],
+      launcherCapsSoon: { restart: () => restarts++ }, ...over,
+    });
+    s.restarts = () => restarts;
+    return s;
+  }
+
+  test('a second open inside ten minutes reuses the probe; an old one is refreshed', () => {
+    const s = caps();
+    s.ensureLauncherCaps();
+    s.ensureLauncherCaps();
+    s.ensureLauncherCaps();
+    expect(s.restarts()).toBe(1);
+    s.launcherCapsAt = Date.now() - 600001;
+    s.ensureLauncherCaps();
+    expect(s.restarts()).toBe(2);
+  });
+
+  test('the one probe fills all three answers', () => {
+    const s = caps();
+    s.takeLauncherCaps('claude\ncodex\nt3\n\x1ey\n\x1e[{"name":"web","prefix":"w"}]\n');
+    expect(s.launcherHave).toEqual({ claude: true, codex: true, t3: true });
+    expect(s.launcherHasQalc).toBe(true);
+    expect(s.launcherProviders).toEqual([{ name: 'web', prefix: 'w' }]);
+    s.takeLauncherCaps('\x1e\x1e');
+    expect(s.launcherHave).toEqual({});
+    expect(s.launcherHasQalc).toBe(false);
+    expect(s.launcherProviders).toEqual([]);
+    s.launcherProviders = [{ name: 'kept' }];
+    s.takeLauncherCaps('\x1ey\n\x1enot json');
+    expect(s.launcherProviders).toEqual([{ name: 'kept' }]);
+  });
+
+  test('reopening mid-close takes the field back once the panel is enabled again', () => {
+    expect(launcher).toMatch(/function reopened\(\) \{[\s\S]*?field\.forceActiveFocus\(\);\n\s*refocusSoon\.restart\(\);\n\s*\}/);
+    expect(launcher).toMatch(/Timer \{ id: refocusSoon; interval: 0; onTriggered: if \(Island\.panel === "launcher" && !field\.activeFocus\) field\.forceActiveFocus\(\) \}/);
+  });
+});
+
+describe('a panel opens at its own size on the first frame', () => {
+  const size = (width, height) => ({ width, height });
+  function sizes(over = {}) {
+    return functions('shell/modules/island/IslandBar.qml', ['knownPanelSize'], {
+      panelSizes: {}, Theme: { panelM: 640, sp: n => n }, maxWinW: 1120, maxWinH: 640, Qt: { size }, ...over,
+    });
+  }
+
+  test('the launcher starts at exactly the size LauncherPanel gives itself', () => {
+    expect(sizes().knownPanelSize('launcher')).toEqual(size(640, 466));
+    expect(sizes({ Theme: { panelM: 640, sp: n => n * 2 } }).knownPanelSize('launcher')).toEqual(size(640, 468));
+    expect(sizes({ maxWinW: 600, maxWinH: 400 }).knownPanelSize('launcher')).toEqual(size(560, 360));
+    expect(launcher).toContain('implicitWidth: Theme.panelM');
+    expect(launcher).toContain('readonly property int rowH: Theme.sp(50)');
+    expect(launcher).toContain('readonly property int maxRows: Math.max(3, Math.floor(350 / rowH))');
+    expect(launcher).toMatch(/readonly property int footH: Theme\.sp\(52\)/);
+    expect(launcher).toContain('implicitHeight: 64 + maxRows * rowH + footH');
+  });
+
+  test('a panel seen before starts at its last size; one never seen keeps the old behaviour', () => {
+    const s = sizes({ panelSizes: { settings: size(800, 580), launcher: size(640, 500) } });
+    expect(s.knownPanelSize('settings')).toEqual(size(800, 580));
+    expect(s.knownPanelSize('launcher')).toEqual(size(640, 500));
+    expect(s.knownPanelSize('power')).toBe(null);
+  });
+
+  test('IslandBar applies it before the panel is chosen, and remembers each panel by name', () => {
+    expect(bar).toMatch(/const known = reused \? null : knownPanelSize\(Island\.panel\);\n\s*if \(known\) panelSize = known;\n\s*shownPanel = Island\.panel;/);
+    expect(bar).toMatch(/onPanelSizeChanged: if \(panelHere && shownPanel === Island\.panel && [^\n]*\) panelSizes\[shownPanel\] = Qt\.size\(panelSize\.width, panelSize\.height\)/);
+  });
+
+  test('a fresh open never builds the panel that was open last time first', () => {
+    expect(bar).toContain('active: (win.panelHere && win.shownPanel === Island.panel) || pv.value > 0.01');
+  });
+});
+
+describe('the island shape never flips between its grow and shrink springs mid-open', () => {
+  const PATHS = [
+    { name: 'launcher from rest', from: 88, to: 640 },
+    { name: 'launcher height from rest', from: 34, to: 466 },
+    { name: 'settings to launcher', from: 800, to: 640 },
+    { name: 'power to launcher', from: 300, to: 466 },
+  ];
+  for (const keyed of [false, true]) {
+    const grow = tierOf(keyed ? 'surfaceKeyIn' : 'surfaceIn'), shrink = tierOf(keyed ? 'surfaceKeyOut' : 'surfaceOut');
+    for (const path of PATHS) {
+      test(`${path.name}${keyed ? ', from a key' : ''}: at most one hand-over, and no crossing back`, () => {
+        const s = functions('shell/components/Spring.qml', ['step', 'settle'], {
+          Theme: { reduceMotion: false }, tier: grow, target: path.to, value: path.from, velocity: 0, epsilon: 0.3, settled: false, lastTickMs: 0,
+        });
+        let flips = 0, crossings = 0, last = null, side = Math.sign(path.to - path.from);
+        for (let i = 0; i < 600 && !s.settled; i++) {
+          const t = s.target >= s.value ? grow : shrink;
+          if (last && t !== last) flips++;
+          last = t;
+          s.tier = t;
+          s.step(1 / 60);
+          const now = Math.sign(path.to - s.value);
+          if (now !== 0 && now !== side) { crossings++; side = now; }
+        }
+        expect(s.settled).toBe(true);
+        expect(flips).toBeLessThanOrEqual(1);
+        expect(crossings).toBeLessThanOrEqual(1);
+      });
+    }
+  }
+  test('the bar still picks the tier from where the shape is against where it is going', () => {
+    expect(bar).toContain('Spring { id: sw; tier: win.targetW >= sw.value ? win.grow : win.shrink; epsilon: 0.3; target: win.targetW; Component.onCompleted: settle() }');
+    expect(bar).toContain('Spring { id: sh; tier: win.targetH >= sh.value ? win.grow : win.shrink; epsilon: 0.3; target: win.targetH; Component.onCompleted: settle() }');
+  });
+});

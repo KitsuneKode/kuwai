@@ -121,12 +121,8 @@ FocusScope {
 
     // ── Sources ──────────────────────────────────────────────────────────
     readonly property var apps: DesktopEntries.applications.values.filter(e => !e.noDisplay)
-    property var have: ({})
-    Process {
-        running: true
-        command: ["sh", "-c", 'k=$(command -v kittymux >/dev/null && echo y); for c in claude codex; do [ -n "$k" ] && command -v "$c" >/dev/null && echo "$c"; done; for d in "${XDG_DATA_HOME:-$HOME/.local/share}/applications" /usr/share/applications; do ls "$d" 2>/dev/null; done | grep -qi "t3" && echo t3; true']
-        stdout: StdioCollector { onStreamFinished: { const h = {}; for (const w of text.split("\n")) if (w) h[w] = true; launcher.have = h; } }
-    }
+    readonly property var have: Island.launcherHave
+    Component.onCompleted: Island.ensureLauncherCaps()
     readonly property var actions: [
         { name: "Lock screen", was: "Lock Screen", sub: "Lock now", glyph: "\u{f033e}", run: () => Quickshell.execDetached(["loginctl", "lock-session"]) },
         { name: "Power", sub: "Sleep, restart, shut down", glyph: "\u{f0425}", run: () => Qt.callLater(() => Island.open("power", Island.screen, "key")), keep: true },
@@ -211,8 +207,7 @@ FocusScope {
             Qt.callLater(() => { fxFetch.running = true; });
         return h;
     }
-    property bool hasQalc: false
-    Process { running: true; command: ["sh", "-c", "command -v qalc >/dev/null"]; onExited: code => launcher.hasQalc = code === 0 }
+    readonly property bool hasQalc: Island.launcherHasQalc
     property string qalcFor: ""
     property string qalcOut: ""
     readonly property string mode: Modes.modeOf(query)
@@ -308,12 +303,7 @@ FocusScope {
                  sub: where + (p.version ? " · " + p.version : "") + weight + (p.installed ? " · installed" : "") + (p.desc ? " · " + p.desc : ""),
                  glyph: p.installed ? "\u{f012c}" : "\u{f03d7}" };
     }
-    property var providers: []
-    Process {
-        running: true
-        command: [Paths.bin + "/kuwai-ext", "providers"]
-        stdout: StdioCollector { onStreamFinished: { try { const p = JSON.parse(text) || []; if (p.length) launcher.providers = p; } catch (e) {} } }
-    }
+    readonly property var providers: Island.launcherProviders
     readonly property var extProvider: {
         const m = query.match(/^(\w+)\s+\S/);
         return m ? providers.find(p => p.prefix === m[1]) || null : null;
@@ -722,7 +712,9 @@ FocusScope {
         current = results.findIndex(r => launcher.isRow(r));
         list.positionViewAtBeginning();
         field.forceActiveFocus();
+        refocusSoon.restart();
     }
+    Timer { id: refocusSoon; interval: 0; onTriggered: if (Island.panel === "launcher" && !field.activeFocus) field.forceActiveFocus() }
 
     function run(r) {
         if (!r) return;

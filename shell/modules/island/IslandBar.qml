@@ -106,6 +106,8 @@ Scope {
                     glanceSeq++;
                     resetGlanceWheel();
                     const reused = shownPanel === Island.panel && !!panelLoader.item;
+                    const known = reused ? null : knownPanelSize(Island.panel);
+                    if (known) panelSize = known;
                     shownPanel = Island.panel;
                     panelLoader.focus = true;
                     if (reused && typeof panelLoader.item.reopened === "function") panelLoader.item.reopened();
@@ -657,6 +659,13 @@ Scope {
                 : Qt.size(Theme.panelS, 300)
             property size panelSize: Qt.size(Theme.panelS, 300)
             Binding on panelSize { value: win.livePanelSize; when: win.panelHere && !!panelLoader.item && panelLoader.item.implicitHeight > 0 && panelLoader.item.implicitWidth > 0; restoreMode: Binding.RestoreNone }
+            property var panelSizes: ({})
+            onPanelSizeChanged: if (panelHere && shownPanel === Island.panel && !!panelLoader.item && panelLoader.item.implicitHeight > 0 && panelLoader.item.implicitWidth > 0) panelSizes[shownPanel] = Qt.size(panelSize.width, panelSize.height)
+            function knownPanelSize(name) {
+                if (panelSizes[name]) return panelSizes[name];
+                if (name === "launcher") return Qt.size(Math.min(Theme.panelM, maxWinW - 40), Math.min(64 + Math.max(3, Math.floor(350 / Theme.sp(50))) * Theme.sp(50) + Theme.sp(52), maxWinH - 40));
+                return null;
+            }
             readonly property size liveMenuSize: notchMenuLoader.item
                 ? Qt.size(Math.min(notchMenuLoader.item.implicitWidth, maxWinW - 40), Math.min(notchMenuLoader.item.implicitHeight, maxWinH - 40))
                 : Qt.size(Theme.sp(272), Theme.sp(380))
@@ -1923,7 +1932,7 @@ Scope {
                             y: win.backH
                             width: panelScope.width
                             height: panelScope.height - win.backH
-                            active: win.panelHere || pv.value > 0.01
+                            active: (win.panelHere && win.shownPanel === Island.panel) || pv.value > 0.01
                             focus: true
                             onStatusChanged: if (status === Loader.Error && win.panelHere) { console.warn("island: the " + win.shownPanel + " panel didn't build; closing it"); Island.close(); }
                             sourceComponent: ({ calendar: calendarPanel, power: powerPanel, launcher: launcherPanel, settings: settingsPanel, system: systemPanel, theme: themePanel, keys: keysPanel, switcher: switcherPanel, updates: updatesPanel, media: mediaPanel, timer: timerPanel, agents: agentsPanel, usage: usagePanel, read: readPanel, cleanup: cleanupPanel, notifications: centerPanel, controls: centerPanel, welcome: welcomePanel, meeting: meetingPanel, dictation: dictationPanel, commands: commandsPanel, kura: kuraPanel })[win.shownPanel] || null
