@@ -244,6 +244,110 @@ function A.focus_screen(delta)
 	end
 end
 
+local function span(m, axis)
+	local lo = m[axis] or 0
+	return lo, lo + (m[axis == "x" and "width" or "height"] or 0) / (m.scale or 1)
+end
+
+local function nearest(here, dir, along, across)
+	local best, bd, bt
+	local hlo, hhi = span(here, across)
+	for _, m in ipairs(hl.get_monitors() or {}) do
+		local off = (m[along] or 0) - (here[along] or 0)
+		local lo, hi = span(m, across)
+		local beside = along == "x" or (lo < hhi and hlo < hi)
+		if m.name ~= here.name and beside and ((dir < 0 and off < 0) or (dir > 0 and off > 0)) then
+			local d, t = math.abs(off), math.abs((m[across] or 0) - (here[across] or 0))
+			if not best or d < bd or (d == bd and t < bt) then
+				best, bd, bt = m, d, t
+			end
+		end
+	end
+	return best
+end
+
+function A.screen_in_dir(here, dir)
+	if not here then
+		return nil
+	end
+	local m = nearest(here, dir, "x", "y") or nearest(here, dir, "y", "x")
+	if m then
+		return m
+	end
+	local ms = hl.get_monitors() or {}
+	if #ms == 2 then
+		return ms[1].name == here.name and ms[2] or ms[1]
+	end
+	return nil
+end
+
+local function pair(t)
+	t = t or {}
+	return t.x or t[1] or 0, t.y or t[2] or 0
+end
+
+local function place(p, origin, room)
+	if room <= 0 then
+		return 0
+	end
+	return math.max(0, math.min(1, (p - origin) / room))
+end
+
+function A.remap_floating_rect(w, from_mon, to_mon)
+	local uf, ut = A.usable(from_mon), A.usable(to_mon)
+	local cw, ch = pair(w.size)
+	local px, py = pair(w.at or w.position)
+	local margin = 16
+	local nw = math.min(cw, math.max(200, ut.w - margin * 2))
+	local nh = math.min(ch, math.max(150, ut.h - margin * 2))
+	local rx, ry = place(px, uf.x, uf.w - cw), place(py, uf.y, uf.h - ch)
+	local nx = ut.x + math.floor(rx * (ut.w - nw) + 0.5)
+	local ny = ut.y + math.floor(ry * (ut.h - nh) + 0.5)
+	nx = math.max(ut.x, math.min(nx, ut.x + ut.w - nw))
+	ny = math.max(ut.y, math.min(ny, ut.y + ut.h - nh))
+	return nx, ny, nw, nh, (nw ~= cw or nh ~= ch)
+end
+
+function A.carry(w, ws, from_mon, to_mon, follow)
+	local addr = sel(w)
+	local remap = w.floating and from_mon and to_mon and from_mon.name ~= to_mon.name
+	local nx, ny, nw, nh, resized
+	if remap then
+		nx, ny, nw, nh, resized = A.remap_floating_rect(w, from_mon, to_mon)
+	end
+	dsp(hl.dsp.window.move({ window = addr, workspace = ws, follow = follow == true }))
+	if remap then
+		if resized then
+			dsp(hl.dsp.window.resize({ window = addr, x = nw, y = nh }))
+		end
+		dsp(hl.dsp.window.move({ window = addr, x = nx, y = ny }))
+	end
+end
+
+function A.window_to_screen(dir)
+	return function()
+		local w = hl.get_active_window()
+		if not w then
+			return
+		end
+		local here = w.monitor or hl.get_active_monitor()
+		local target = A.screen_in_dir(here, dir)
+		local dest = target and target.active_workspace and target.active_workspace.id
+		if not dest then
+			return
+		end
+		local addr, pinned = sel(w), w.pinned
+		if pinned then
+			dsp(hl.dsp.window.pin({ window = addr, action = "disable" }))
+		end
+		A.carry(w, dest, here, target, true)
+		if pinned then
+			dsp(hl.dsp.window.pin({ window = addr, action = "enable" }))
+		end
+		dsp(hl.dsp.focus({ window = addr }))
+	end
+end
+
 function A.exit()
 	if K.has("hyprshutdown") then
 		hl.exec_cmd("hyprshutdown")

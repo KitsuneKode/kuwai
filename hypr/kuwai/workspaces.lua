@@ -889,46 +889,117 @@ hl.on("monitor.added", function()
 end)
 keep_soon()
 
+function W.plan_slot_move(slot, occupied_slots)
+	if not occupied_slots[slot] then
+		return { mode = "direct", dest = slot, shifts = {} }
+	end
+	local r, l
+	for n = slot + 1, 10 do
+		if not occupied_slots[n] then
+			r = n
+			break
+		end
+	end
+	for n = slot - 1, 1, -1 do
+		if not occupied_slots[n] then
+			l = n
+			break
+		end
+	end
+	if not r and not l then
+		return { mode = "swap", dest = slot, shifts = {} }
+	end
+	local shifts = {}
+	if r and (not l or r - slot <= slot - l) then
+		for n = r - 1, slot, -1 do
+			shifts[#shifts + 1] = { from = n, to = n + 1 }
+		end
+	else
+		for n = l + 1, slot do
+			shifts[#shifts + 1] = { from = n, to = n - 1 }
+		end
+	end
+	return { mode = "shift", dest = slot, shifts = shifts }
+end
+
+local function carry_all(A, list, id, from_mon, to_mon)
+	for _, w in ipairs(list or {}) do
+		A.carry(w, id, from_mon, to_mon, false)
+	end
+end
+
 function W.windows_to_screen(dir)
 	return function()
+		local A = require("kuwai.actions")
 		local here = hl.get_active_monitor()
 		local cur = hl.get_active_workspace()
-		if not here or not cur then
-			return
-		end
-		local target
-		for _, m in ipairs(hl.get_monitors() or {}) do
-			if m.name ~= here.name then
-				local right = (m.x or 0) > (here.x or 0)
-				if (dir > 0) == right then
-					if not target or math.abs((m.x or 0) - (here.x or 0)) < math.abs((target.x or 0) - (here.x or 0)) then
-						target = m
-					end
-				end
-			end
-		end
+		local target = here and cur and A.screen_in_dir(here, dir)
 		if not target then
 			return
 		end
-		local base, used = W.base(target), {}
-		for _, ws in ipairs(hl.get_workspaces() or {}) do
-			if ws.id and (ws.windows or 0) > 0 then
-				used[ws.id] = true
-			end
-		end
-		local dest = base + 10
-		for n = 1, 10 do
-			if not used[base + n] then
-				dest = base + n
-				break
-			end
-		end
+		local on = {}
 		for _, w in ipairs(hl.get_windows() or {}) do
-			if w.workspace and w.workspace.id == cur.id then
-				hl.dispatch(dsp.window.move({ window = "address:" .. tostring(w.address), workspace = dest, follow = false }))
+			local id = w.workspace and w.workspace.id
+			if id and not w.pinned then
+				on[id] = on[id] or {}
+				table.insert(on[id], w)
 			end
 		end
-		show(target, dest)
+		local mine = on[cur.id] or {}
+		if #mine == 0 then
+			return
+		end
+		local active, prev_active = hl.get_active_window(), nil
+		for _, w in ipairs(mine) do
+			if active and w.address == active.address then
+				prev_active = w
+			end
+		end
+		local function settle(id)
+			if id then
+				show(target, id)
+			end
+			if prev_active then
+				hl.dispatch(dsp.focus({ window = "address:" .. tostring(prev_active.address) }))
+			elseif not id or showing(target) == id then
+				hl.dispatch(dsp.focus({ monitor = target.name }))
+			end
+		end
+		if not K.feature("per_monitor_ws") then
+			hl.dispatch(dsp.workspace.move({ workspace = cur.id, monitor = target.name }))
+			hl.dispatch(dsp.focus({ workspace = cur.id }))
+			settle(nil)
+			return
+		end
+		local slot, baseB = ((cur.id - 1) % 10) + 1, W.base(target)
+		local occupied = {}
+		for _, ws in ipairs(hl.get_workspaces() or {}) do
+			local n = ws.id and ws.id - baseB
+			if n and n >= 1 and n <= 10 and (ws.windows or 0) > 0 then
+				occupied[n] = true
+			end
+		end
+		for n = 1, 10 do
+			if on[baseB + n] then
+				occupied[n] = true
+			end
+		end
+		local plan = desktops() and { mode = "swap", dest = slot, shifts = {} } or W.plan_slot_move(slot, occupied)
+		local dest = baseB + plan.dest
+		if dest == cur.id then
+			return
+		end
+		if plan.mode == "swap" then
+			local theirs = on[dest]
+			carry_all(A, mine, dest, here, target)
+			carry_all(A, theirs, cur.id, target, here)
+		else
+			for _, s in ipairs(plan.shifts) do
+				carry_all(A, on[baseB + s.from], baseB + s.to)
+			end
+			carry_all(A, mine, dest, here, target)
+		end
+		settle(dest)
 	end
 end
 

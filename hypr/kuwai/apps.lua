@@ -16,7 +16,7 @@ end
 K.apps = {
 	terminal = pick("kitty", "ghostty", "foot", "alacritty", "wezterm"),
 	terminal_raw = pick("kitty", "ghostty", "foot", "alacritty"),
-	files = pick("dolphin", "nautilus", "thunar", "nemo"),
+	files = pick("luciole", "dolphin", "nautilus", "thunar", "nemo"),
 	editor = pick("zeditor", "code", "codium", "cursor"),
 	browser = pick("zen-browser", "firefox", "google-chrome-stable", "chromium", "brave"),
 	monitor = pick(
