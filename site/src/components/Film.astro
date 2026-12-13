@@ -56,16 +56,14 @@ const { src, poster, alt, width, height, class: className = "" } = Astro.props;
   .film-toggle:hover { opacity: 1; }
 </style>
 
-<script is:inline>
+<script>
   (() => {
-    if (window.__kuwaiFilmInit) return;
-    window.__kuwaiFilmInit = true;
     const reduce = matchMedia("(prefers-reduced-motion: reduce)");
     const isStill = () => document.documentElement.hasAttribute("data-still") || reduce.matches;
 
     document.querySelectorAll(".film-frame[data-film-src]").forEach((frame) => {
-      const video = frame.querySelector(".film-video");
-      const btn = frame.querySelector(".film-toggle");
+      const video = frame.querySelector<HTMLVideoElement>(".film-video");
+      const btn = frame.querySelector<HTMLButtonElement>(".film-toggle");
       const src = frame.getAttribute("data-film-src");
       if (!video || !src) return;
       let loaded = false;
