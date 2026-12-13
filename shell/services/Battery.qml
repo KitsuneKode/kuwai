@@ -43,7 +43,7 @@ Singleton {
         }
     }
     onRawChanged: { take(raw); watchPlug(); }
-    Component.onCompleted: { take(raw); watchPlug(); }
+    Component.onCompleted: { take(raw); watchPlug(); Qt.callLater(readLimit); }
     Timer {
         id: wait
         onTriggered: if (root.held.pending) root.take(root.held.pending)
@@ -93,29 +93,49 @@ Singleton {
 
     property var limit: ({ supported: false, enabled: false, once: false })
     property bool limitBusy: false
-    readonly property string limitDetail: PowerLogic.limitDetail(limit)
-    function readLimit() { if (!stage && !limitRead.running) limitRead.running = true; }
-    function setLimit(on) {
-        if (stage || limitBusy || !limit.supported) return;
+    property bool limitFailed: false
+    readonly property bool canTopUp: limit.enabled && present && !onBattery && pct < 100
+    readonly property string limitDetail: limitFailed ? (limit.once ? "Restore failed. Turn the limit on to retry." : "Charge limit unchanged. Try again.")
+        : limitBusy ? "Checking charge limit…" : limit.enabled && onBattery ? "Stops at 80%. Plug in to top up." : PowerLogic.limitDetail(limit)
+    function readLimit() { if (!stage && !limitBusy && !limitRead.running) limitRead.running = true; }
+    function changeLimit(action) {
+        if (stage || limitBusy || limitRead.running || !limit.supported) return;
         limitBusy = true;
-        limit = { supported: true, enabled: on, once: false };
-        limitSet.command = [Paths.bin + "/kuwai-battery-limit", on ? "on" : "off"];
+        limitFailed = false;
+        limitSet.command = [Paths.bin + "/kuwai-battery-limit", action];
         limitSet.running = true;
     }
+    function setLimit(on) { changeLimit(on ? "on" : "off"); }
     function topUpOnce() {
-        if (stage || limitBusy || !limit.supported || !limit.enabled) return;
-        limitBusy = true;
-        limit = { supported: true, enabled: false, once: true };
-        limitSet.command = [Paths.bin + "/kuwai-battery-limit", "once"];
-        limitSet.running = true;
+        if (canTopUp) changeLimit("once");
+    }
+    function reconcile() {
+        if (limit.once && !limitFailed && !Saver.locked) changeLimit("reconcile");
+    }
+    onInfoChanged: if (limit.once && (onBattery || pct >= 100 || (device && device.state === UPowerDeviceState.FullyCharged))) Qt.callLater(reconcile)
+    Connections {
+        target: Saver
+        function onLockedChanged() { if (!Saver.locked) root.reconcile(); }
+    }
+    Timer {
+        running: root.limit.once && !root.stage && !root.limitFailed && !Saver.locked
+        interval: 60000
+        repeat: true
+        onTriggered: root.reconcile()
     }
     Process {
         id: limitRead
         command: [Paths.bin + "/kuwai-battery-limit", "status", "--json"]
-        stdout: StdioCollector { onStreamFinished: root.limit = PowerLogic.limitStatus(text) }
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const pending = root.limit.once;
+                root.limit = PowerLogic.limitStatus(text);
+                if (!pending && root.limit.once) Qt.callLater(root.reconcile);
+            }
+        }
     }
     Process {
         id: limitSet
-        onExited: { root.limitBusy = false; root.readLimit(); }
+        onExited: code => { root.limitFailed = code !== 0; root.limitBusy = false; root.readLimit(); }
     }
 }

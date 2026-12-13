@@ -185,6 +185,21 @@ class Probe:
         self.etc = etc
         self.p_cpus = parse_cpulist(read_text(f"{sysfs}/devices/cpu_core/cpus"))
         self.e_cpus = parse_cpulist(read_text(f"{sysfs}/devices/cpu_atom/cpus"))
+        self.cpu_root = Path(sysfs) / "devices/system/cpu"
+        online = parse_cpulist(read_text(self.cpu_root / "online"))
+        if online:
+            self.p_cpus = sorted(set(self.p_cpus).intersection(online))
+            self.e_cpus = sorted(set(self.e_cpus).intersection(online))
+        else:
+            online = [int(d.name[3:]) for d in self.cpu_root.glob("cpu[0-9]*")
+                      if d.name[3:].isdigit() and read_int(d / "online") != 0]
+            online = online or sorted(set(self.p_cpus + self.e_cpus))
+        self.topology = {
+            "threads": len(online), "cores": self.core_count(online),
+            "pThreads": len(self.p_cpus), "pCores": self.core_count(self.p_cpus),
+            "eThreads": len(self.e_cpus), "eCores": self.core_count(self.e_cpus),
+        }
+        self.prev_throttle = {}
         self.bat_path = find_battery(sysfs)
         self.cons_path = find_conservation_path(sysfs)
         self.nv_pci = find_nvidia_pci(sysfs)
@@ -211,13 +226,25 @@ class Probe:
                 vals.append(khz / 1_000_000.0)
         return round(sum(vals) / len(vals), 2) if vals else None
 
-    def throttle_count(self):
-        total = 0
-        for p in glob.glob(f"{self.sysfs}/devices/system/cpu/cpu*/thermal_throttle/*_throttle_count"):
-            v = read_int(p)
-            if v:
-                total += v
-        return total
+    def core_count(self, cpus):
+        paths = [self.cpu_root / f"cpu{cpu}/topology" for cpu in cpus]
+        ids = [(read_int(p / "physical_package_id"), read_int(p / "core_id")) for p in paths]
+        if ids and all(n is not None and n >= 0 for pair in ids for n in pair):
+            return len(set(ids))
+        siblings = [read_text(p / "core_cpus_list") or read_text(p / "thread_siblings_list") for p in paths]
+        return len(set(siblings)) if siblings and all(siblings) else None
+
+    def throttling(self):
+        counts = {}
+        for path in self.cpu_root.glob("cpu*/thermal_throttle/*_throttle_count"):
+            if path.name not in ("package_throttle_count", "core_throttle_count"):
+                continue
+            value = read_int(path)
+            if value is not None and value >= 0:
+                counts[path] = value
+        increased = any(v > self.prev_throttle.get(p, v) for p, v in counts.items())
+        self.prev_throttle = counts
+        return {"throttleCount": max(counts.values(), default=None), "throttleIncreased": increased}
 
     def sample(self, now=None, allow_smi=True):
         now = time.monotonic() if now is None else now
@@ -303,14 +330,13 @@ class Probe:
                 "platformW": psys_w,
                 "pl1W": round(pl1_uw / 1_000_000.0, 1) if pl1_uw else None,
                 "pl2W": round(pl2_uw / 1_000_000.0, 1) if pl2_uw else None,
-                "pCores": len(self.p_cpus),
-                "eCores": len(self.e_cpus),
+                **self.topology,
                 "pGhz": self.avg_ghz(self.p_cpus),
                 "eGhz": self.avg_ghz(self.e_cpus),
                 "undervolt": self.uv,
                 "scheduler": sched or "cfs",
                 "profile": profile,
-                "throttleCount": self.throttle_count(),
+                **self.throttling(),
             },
             "gpu": gpu,
             "battery": bat,

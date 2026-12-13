@@ -65,6 +65,8 @@ def test_probe_reads_fake_sysfs_and_computes_health_and_watts(tmp_path):
     assert snap["cpu"]["packageW"] == 12.5
     assert snap["cpu"]["pl1W"] == 70.0
     assert snap["cpu"]["pGhz"] == 4.2
+    assert snap["cpu"]["pThreads"] == 2 and snap["cpu"]["pCores"] is None
+    assert snap["cpu"]["throttleCount"] is None
     assert snap["cpu"]["eGhz"] == 2.8
     assert snap["cpu"]["scheduler"] == "lavd"
     assert snap["cpu"]["undervolt"] == {"CPU": -85.0}
@@ -72,6 +74,33 @@ def test_probe_reads_fake_sysfs_and_computes_health_and_watts(tmp_path):
     assert snap["battery"]["powerW"] == 10.0
     assert snap["battery"]["hoursRemaining"] == 4.5
     assert snap["wakeups"][0] == {"name": "i915", "perSec": 210.0}
+
+
+def test_topology_and_overlapping_counters(tmp_path):
+    root = tmp_path / "devices/system/cpu"
+    root.mkdir(parents=True)
+    (root / "online").write_text("0-2")
+    for kind, spec in [("core", "0-1"), ("atom", "2")]:
+        group = tmp_path / f"devices/cpu_{kind}"
+        group.mkdir()
+        (group / "cpus").write_text(spec)
+    for i in range(3):
+        topo = root / f"cpu{i}/topology"
+        topo.mkdir(parents=True)
+        (topo / "physical_package_id").write_text(str(i // 2))
+        (topo / "core_id").write_text("0")
+        counters = topo.parent / "thermal_throttle"
+        counters.mkdir()
+        (counters / "package_throttle_count").write_text("14")
+        (counters / "core_throttle_count").write_text("3")
+    probe = load_probe().Probe(tmp_path, tmp_path, tmp_path)
+    cpu = probe.sample()["cpu"]
+    assert (cpu["cores"], cpu["threads"]) == (2, 3)
+    assert (cpu["pCores"], cpu["pThreads"], cpu["eCores"]) == (1, 2, 1)
+    assert cpu["throttleCount"] == 14 and not cpu["throttleIncreased"]
+    (counters / "core_throttle_count").write_text("4")
+    assert probe.sample()["cpu"]["throttleIncreased"]
+    assert not probe.sample()["cpu"]["throttleIncreased"]
 
 
 def test_gpu_reports_its_pci_power_state_and_why_it_is_awake(tmp_path):

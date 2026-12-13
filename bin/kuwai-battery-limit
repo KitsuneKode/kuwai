@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import fcntl
 import json
 import os
 import subprocess
@@ -30,20 +31,49 @@ def state_file() -> Path:
 
 
 def read_enabled(path: Path) -> bool:
-    return path.read_text(encoding="utf-8").strip() == "1"
+    value = path.read_text(encoding="utf-8").strip()
+    if value not in ("0", "1"):
+        raise ValueError("Unknown battery limit state")
+    return value == "1"
+
+
+def top_up_finished() -> bool:
+    if os.environ.get("KUWAI_BATTERY_LIMIT_SYSFS") and not os.environ.get("KUWAI_POWER_SUPPLY"):
+        return False
+    root = Path(os.environ.get("KUWAI_POWER_SUPPLY", "/sys/class/power_supply"))
+
+    def field(path: Path) -> str:
+        try:
+            return path.read_text().strip()
+        except OSError:
+            return ""
+
+    mains, batteries = [], []
+    for supply in root.glob("*"):
+        kind = field(supply / "type")
+        if kind == "Mains":
+            mains.append(field(supply / "online"))
+        elif kind == "Battery" and field(supply / "scope") != "Device" and field(supply / "present") != "0":
+            batteries.append((field(supply / "status"), field(supply / "capacity")))
+    return (bool(mains) and all(s == "0" for s in mains)) or (
+        bool(batteries) and all(status == "Full" or pct == "100" for status, pct in batteries)
+    ) or (not mains and any(status == "Discharging" for status, _ in batteries))
 
 
 def write_limit(path: Path, on: bool) -> int:
     val = "1" if on else "0"
     try:
         path.write_text(val + "\n", encoding="utf-8")
-        return 0
     except PermissionError:
+        if path not in SYSFS_CANDIDATES:
+            return 1
         proc = subprocess.run(
             ["pkexec", "sh", "-c", 'printf "%s\\n" "$1" > "$2"', "sh", val, str(path)],
             check=False,
         )
-        return proc.returncode
+        if proc.returncode:
+            return proc.returncode
+    return 0 if read_enabled(path) == on else 1
 
 
 def main(argv: list[str]) -> int:
@@ -66,23 +96,26 @@ def main(argv: list[str]) -> int:
         else:
             print("once" if once else ("on" if enabled else "off"))
         return 0
-    if action == "on":
-        once_path.unlink(missing_ok=True)
-        return write_limit(path, True)
-    if action == "off":
-        once_path.unlink(missing_ok=True)
-        return write_limit(path, False)
-    if action == "once":
-        once_path.parent.mkdir(parents=True, exist_ok=True)
-        once_path.write_text("1\n", encoding="utf-8")
-        return write_limit(path, False)
-    if action == "toggle":
-        want = not read_enabled(path)
-        if want:
+    if action not in ("on", "off", "once", "toggle", "reconcile"):
+        print("usage: kuwai-battery-limit [status [--json]|on|off|once|toggle|reconcile]", file=sys.stderr)
+        return 2
+    once_path.parent.mkdir(parents=True, exist_ok=True)
+    with once_path.with_suffix(".lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        enabled = read_enabled(path)
+        if action == "reconcile":
+            if not once_path.exists() or (not enabled and not top_up_finished()):
+                return 0
+            action = "on"
+        if action == "once":
+            if not enabled or top_up_finished():
+                return 1
+            once_path.write_text("1\n", encoding="utf-8")
+        want = not enabled if action == "toggle" else action == "on"
+        rc = 0 if want == enabled else write_limit(path, want)
+        if (not rc and action != "once") or (rc and action == "once" and read_enabled(path)):
             once_path.unlink(missing_ok=True)
-        return write_limit(path, want)
-    print("usage: kuwai-battery-limit [status [--json]|on|off|once|toggle]", file=sys.stderr)
-    return 2
+        return rc
 
 
 if __name__ == "__main__":

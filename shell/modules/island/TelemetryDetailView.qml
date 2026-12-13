@@ -252,7 +252,7 @@ FocusScope {
                             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                             height: Theme.sp(28); size: Theme.tFootnote
                             kind: "secondary"
-                            enabled: !Battery.limitBusy
+                            enabled: !Battery.limitBusy && (!Battery.limit.enabled || Battery.canTopUp)
                             text: Battery.limit.enabled ? "Top up once" : "Limit to 80%"
                             label: Battery.limit.enabled ? "Charge to full once, then back to 80%" : "Limit charge to 80%"
                             onClicked: Battery.limit.enabled ? Battery.topUpOnce() : Battery.setLimit(true)
@@ -266,7 +266,7 @@ FocusScope {
                 x: Theme.s1
                 width: parent.width - Theme.s1 * 2
                 wrapMode: Text.Wrap
-                text: "Saving now: " + tv.savings
+                text: tv.savings
                 size: Theme.tFootnote
                 color: Theme.textTertiary
             }

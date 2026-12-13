@@ -12,16 +12,51 @@ import tempfile
 import time
 
 
+def anon_breakdown(smaps_path):
+    try:
+        text = Path(smaps_path).read_text()
+    except OSError:
+        return None
+    buckets = {'anon': 0, 'jsGcHeap': 0, 'jitCode': 0, 'other': 0}
+    bucket = 'anon'
+    for line in text.splitlines():
+        if line and '-' in line.split(None, 1)[0] and ':' not in line.split(None, 1)[0]:
+            parts = line.split(None, 5)
+            name = parts[5].strip() if len(parts) >= 6 else ''
+            if not name or name == '[anon]' or name == '[heap]':
+                bucket = 'anon'
+            elif 'JSGCHeap' in name:
+                bucket = 'jsGcHeap'
+            elif 'JITCode' in name:
+                bucket = 'jitCode'
+            else:
+                bucket = 'other'
+        elif line.startswith('Anonymous:'):
+            parts = line.split()
+            if len(parts) >= 2 and parts[1].isdigit():
+                buckets[bucket] += int(parts[1])
+    return buckets
+
+
 def collect(pid, proc_root=Path('/proc')):
     sample={'schema':1,'pid':pid,'atNs':time.time_ns(),'monotonicNs':time.monotonic_ns()}
     try:
         root=Path(proc_root)/str(pid)
         stat=(root/'stat').read_text()
-        sample['startTicks']=int(stat.rsplit(')',1)[1].split()[19])
+        fields=stat.rsplit(')',1)[1].split()
+        sample['startTicks']=int(fields[19])
+        sample['cpuUserTicks']=int(fields[11])
+        sample['cpuSysTicks']=int(fields[12])
+        sample['cpuTicks']=sample['cpuUserTicks']+sample['cpuSysTicks']
+        sample['threads']=int(fields[17])
+        sample['clkTck']=os.sysconf('SC_CLK_TCK')
         text=(root/'smaps_rollup').read_text()
-        for name,key in [('Pss_Anon','pssAnonKb'),('Pss','pssKb'),('Rss','rssKb'),('Swap','swapKb'),('SwapPss','swapPssKb')]:
+        for name,key in [('Pss_Anon','pssAnonKb'),('Pss','pssKb'),('Pss_Dirty','pssDirtyKb'),('Rss','rssKb'),('Swap','swapKb'),('SwapPss','swapPssKb')]:
             match=re.search(r'^'+name+r':\s+(\d+)',text,re.M)
             sample[key]=int(match[1]) if match else None
+        breakdown=anon_breakdown(root/'smaps')
+        if breakdown is not None:
+            sample['anonMapKb']=breakdown
         sample['status']='ok'
     except (OSError,ValueError,IndexError):
         sample.update(status='unavailable',error='process sample unavailable')
@@ -76,15 +111,25 @@ def main():
     parser.add_argument('--saver-visible', choices=('yes','no'))
     parser.add_argument('--displays-off', choices=('yes','no'))
     parser.add_argument('--wallpaper-state', choices=('off','hidden','eligible','unknown'), default='unknown')
+    parser.add_argument('--lock-resting', choices=('yes','no'))
+    parser.add_argument('--caffeine', choices=('yes','no'))
+    parser.add_argument('--saver-style', choices=('still','dusk','borealis','night','live','flow','photos','unknown'))
     parser.add_argument('counters',nargs=7,type=int)
     args=parser.parse_args()
     sample=collect(os.getppid())
     sample['configId']=hashlib.sha256(args.config.encode()).hexdigest()[:12]
     sample['renderLoop']=args.render_loop
     sample['outputs']=args.outputs
-    sample['activity']={'saverVisible':None if args.saver_visible is None else args.saver_visible=='yes',
-                        'displaysOff':None if args.displays_off is None else args.displays_off=='yes',
-                        'wallpaper':args.wallpaper_state}
+    activity={'saverVisible':None if args.saver_visible is None else args.saver_visible=='yes',
+              'displaysOff':None if args.displays_off is None else args.displays_off=='yes',
+              'wallpaper':args.wallpaper_state}
+    if args.lock_resting is not None:
+        activity['lockResting']=args.lock_resting=='yes'
+    if args.caffeine is not None:
+        activity['caffeine']=args.caffeine=='yes'
+    if args.saver_style is not None:
+        activity['saverStyle']=args.saver_style
+    sample['activity']=activity
     sample['counters']=dict(zip(('notifications','panels','centers','t3Items','locked','savers','skipped'),args.counters))
     sample['revision']=os.environ.get('KUWAI_REVISION','unknown')
     run=hashlib.sha256((sample['configId']+str(sample['pid'])+str(sample.get('startTicks'))+args.run).encode()).hexdigest()[:32]

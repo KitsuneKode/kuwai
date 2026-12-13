@@ -4,8 +4,8 @@ import * as Sizes from "./sizes.mjs";
 
 /**
  * @typedef {{ packageW: number | null, platformW: number | null, pl1W: number | null, pl2W: number | null,
- *   pCores: number, eCores: number, pGhz: number | null, eGhz: number | null,
- *   undervolt: Record<string, number>, scheduler: string, profile: string, throttleCount: number }} Cpu
+ *   cores: number, threads: number, pThreads: number, eThreads: number, pCores: number, eCores: number, pGhz: number | null, eGhz: number | null,
+ *   undervolt: Record<string, number>, scheduler: string, profile: string, throttleCount: number | null, throttleIncreased: boolean }} Cpu
  * @typedef {{ name: string, powerW: number | null, vramUsedMb: number | null, vramTotalMb: number | null,
  *   clockMHz: number | null, memClockMHz: number | null, tempC: number | null }} Smi
  * @typedef {{ present: boolean, status: string, powerState: string, asleepPct: number | null,
@@ -56,8 +56,11 @@ export function parse(line) {
         cpu: {
             packageW: num(c.packageW), platformW: num(c.platformW), pl1W: num(c.pl1W), pl2W: num(c.pl2W),
             pCores: Math.max(0, num(c.pCores) || 0), eCores: Math.max(0, num(c.eCores) || 0),
+            cores: num(c.cores) || 0, threads: num(c.threads) || 0,
+            pThreads: num(c.pThreads) || 0, eThreads: num(c.eThreads) || 0,
             pGhz: num(c.pGhz), eGhz: num(c.eGhz), undervolt: uv,
-            scheduler: str(c.scheduler), profile: str(c.profile), throttleCount: Math.max(0, num(c.throttleCount) || 0)
+            scheduler: str(c.scheduler), profile: str(c.profile), throttleCount: num(c.throttleCount),
+            throttleIncreased: c.throttleIncreased === true
         },
         gpu: {
             present: g.present === true, status: str(g.status), powerState: str(g.powerState), asleepPct: num(g.asleepPct),
@@ -127,8 +130,8 @@ export function limitsLine(c) {
 /** @param {Cpu} c */
 export function clocksLine(c) {
     const bits = [];
-    if (c.pCores > 0) bits.push(c.pCores + " P " + ghz(c.pGhz));
-    if (c.eCores > 0) bits.push(c.eCores + " E " + ghz(c.eGhz));
+    if (c.pCores > 0 || c.pThreads > 0) bits.push((c.pCores || c.pThreads) + (c.pCores ? " P " : " P threads ") + ghz(c.pGhz));
+    if (c.eCores > 0 || c.eThreads > 0) bits.push((c.eCores || c.eThreads) + (c.eCores ? " E " : " E threads ") + ghz(c.eGhz));
     return bits.join(" · ");
 }
 
@@ -147,10 +150,10 @@ export function profileName(p) {
     return v.charAt(0).toUpperCase() + v.slice(1);
 }
 
-/** @param {number} n */
+/** @param {number | null} n */
 export function throttleText(n) {
-    if (!(n > 0)) return "Never since boot";
-    return n + (n === 1 ? " throttle" : " throttles") + " since boot";
+    if (n === null || n < 0) return "Not reported";
+    return n === 0 ? "None recorded since boot" : "Highest counter since boot: " + n;
 }
 
 /** @param {Cpu} c @param {number} tempC @param {string} tempTone @returns {Row[]} */
@@ -158,12 +161,14 @@ export function cpuRows(c, tempC, tempTone) {
     /** @type {Row[]} */
     const rows = [];
     const clocks = clocksLine(c);
+    if (c.threads > 0) rows.push({ label: "CPU", value: (c.cores > 0 ? c.cores + (c.cores === 1 ? " core · " : " cores · ") : "") + c.threads + (c.threads === 1 ? " thread" : " threads"), tone: "" });
     if (clocks) rows.push({ label: "Clocks", value: clocks, tone: "" });
-    rows.push({ label: "Undervolt", value: undervoltLine(c.undervolt) || "Stock voltages", tone: "" });
+    const offsets = undervoltLine(c.undervolt);
+    if (offsets) rows.push({ label: "Configured offsets", value: offsets, tone: "" });
     rows.push({ label: "Scheduler", value: schedulerName(c.scheduler), tone: "" });
     const profile = profileName(c.profile);
     if (profile) rows.push({ label: "Platform profile", value: profile, tone: "" });
-    rows.push({ label: "Throttling", value: throttleText(c.throttleCount), tone: c.throttleCount > 0 ? "warn" : "" });
+    rows.push({ label: "Throttling", value: c.throttleIncreased ? "Recorded since last reading" : throttleText(c.throttleCount), tone: c.throttleIncreased ? "warn" : "" });
     if (tempC > 0) rows.push({ label: "Temperature", value: Math.round(tempC) + "°", tone: tempTone === "hot" ? "bad" : tempTone === "warm" ? "warn" : "" });
     return rows;
 }
@@ -284,7 +289,7 @@ export function savings(f) {
     const bits = [];
     if (f.gpu.present && gpuAsleep(f.gpu)) bits.push("dGPU asleep");
     if (f.battery.present && f.battery.conservationMode === true) bits.push("80% limit active");
-    if (undervolted(f.cpu.undervolt)) bits.push("Undervolt applied");
+    if (undervolted(f.cpu.undervolt)) bits.push("Offsets configured, not verified");
     return bits.join(" · ");
 }
 

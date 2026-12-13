@@ -21,10 +21,15 @@ Singleton {
     }
     function sample() {
         if (append.running) { root.skipped++; return; }
+        const styles = ["still", "dusk", "borealis", "night", "live", "flow", "photos"];
+        const saverStyle = styles.indexOf(Settings.screensaverStyle) >= 0 ? Settings.screensaverStyle : "unknown";
         append.command = [Paths.bin + "/kuwai-memlog", "--config", Quickshell.shellDir, "--run", root.runId,
                           "--render-loop", Quickshell.env("QSG_RENDER_LOOP") || "default", "--outputs", String(Quickshell.screens.length),
                           "--saver-visible", Saver.showing ? "yes" : "no", "--displays-off", Saver.screensOff ? "yes" : "no",
                           "--wallpaper-state", root.wallpaperState,
+                          "--lock-resting", Idle.lockResting ? "yes" : "no",
+                          "--caffeine", Caffeine.on ? "yes" : "no",
+                          "--saver-style", saverStyle,
                           String(Notifs.items.length), String(panelsOpened), String(centerOpened), String(T3Code.items.length),
                           root.locked ? "1" : "0", String(saverStarts), String(root.skipped)];
         append.running = true;

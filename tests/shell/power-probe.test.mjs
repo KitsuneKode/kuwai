@@ -40,7 +40,8 @@ describe("CPU", () => {
     expect(PP.undervoltLine(frame().cpu.undervolt)).toBe("Core −85 · Cache −75 · iGPU −35 mV");
     expect(PP.undervoltLine({})).toBe("");
     expect(PP.undervoltLine({ CPU: 0 })).toBe("");
-    expect(PP.cpuRows(frame({ cpu: { ...live.cpu, undervolt: {} } }).cpu, 0, "").find(r => r.label === "Undervolt").value).toBe("Stock voltages");
+    expect(PP.cpuRows(frame().cpu, 0, "").find(r => r.label === "Configured offsets").value).toContain("−85");
+    expect(PP.cpuRows(frame({ cpu: {} }).cpu, 0, "").some(r => /offset|stock/i.test(r.label + r.value))).toBe(false);
   });
   test("watts, limits and the share of the sustained limit", () => {
     const c = frame().cpu;
@@ -50,14 +51,17 @@ describe("CPU", () => {
     expect(PP.limitRatio(200, 70)).toBe(1);
     expect(PP.limitRatio(null, 70)).toBe(0);
     expect(PP.clocksLine(c)).toBe("12 P 1.85 GHz · 4 E 3.10 GHz");
+    const hybrid = frame({ cpu: { ...live.cpu, cores: 10, threads: 16, pCores: 6, pThreads: 12 } }).cpu;
+    expect(PP.cpuRows(hybrid, 0, "")[0].value).toBe("10 cores · 16 threads");
+    expect(PP.clocksLine(hybrid)).toStartWith("6 P ");
   });
   test("scheduler, profile and throttling in plain words; only throttling turns amber", () => {
     expect([PP.schedulerName("lavd"), PP.schedulerName("scx_rusty"), PP.schedulerName("cfs"), PP.schedulerName("")]).toEqual(["scx_lavd", "scx_rusty", "EEVDF", "EEVDF"]);
     expect([PP.profileName("balanced"), PP.profileName("low-power"), PP.profileName("")]).toEqual(["Balanced", "Low power", ""]);
-    expect([PP.throttleText(0), PP.throttleText(1), PP.throttleText(12)]).toEqual(["Never since boot", "1 throttle since boot", "12 throttles since boot"]);
-    const calm = PP.cpuRows(frame().cpu, 54, "");
+    expect([PP.throttleText(null), PP.throttleText(0), PP.throttleText(12)]).toEqual(["Not reported", "None recorded since boot", "Highest counter since boot: 12"]);
+    const calm = PP.cpuRows(frame({ cpu: { throttleCount: 3 } }).cpu, 54, "");
     expect(calm.every(r => r.tone === "")).toBe(true);
-    const hot = PP.cpuRows(frame({ cpu: { ...live.cpu, throttleCount: 3 } }).cpu, 97, "hot");
+    const hot = PP.cpuRows(frame({ cpu: { ...live.cpu, throttleCount: 3, throttleIncreased: true } }).cpu, 97, "hot");
     expect(hot.find(r => r.label === "Throttling").tone).toBe("warn");
     expect(hot.find(r => r.label === "Temperature")).toEqual({ label: "Temperature", value: "97°", tone: "bad" });
   });
@@ -106,8 +110,8 @@ describe("Battery", () => {
     expect(PP.batteryRows(frame({ battery: { ...live.battery, healthPct: 71 } }).battery, [])[0].tone).toBe("warn");
   });
   test("the savings line names only what was read, never an estimated watt", () => {
-    expect(PP.savings(frame())).toBe("80% limit active · Undervolt applied");
-    expect(PP.savings(frame({ gpu: { ...live.gpu, status: "suspended" } }))).toBe("dGPU asleep · 80% limit active · Undervolt applied");
+    expect(PP.savings(frame())).toBe("80% limit active · Offsets configured, not verified");
+    expect(PP.savings(frame({ gpu: { ...live.gpu, status: "suspended" } }))).toBe("dGPU asleep · 80% limit active · Offsets configured, not verified");
     expect(PP.savings(frame({ cpu: { ...live.cpu, undervolt: {} }, battery: { ...live.battery, conservationMode: false } }))).toBe("");
     expect(PP.savings(null)).toBe("");
     expect(PP.savings(frame())).not.toMatch(/\d+(\.\d+)? ?W/);

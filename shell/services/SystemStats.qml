@@ -41,14 +41,17 @@ Singleton {
     property real gpuPower: 0            // W
     property string load: ""
     property var coreMHz: []             // current frequency per thread
-    property var pThreads: []            // thread numbers on performance cores (the rest are efficiency cores)
+    property var threadIds: []
+    property var pThreads: []
+    property var eThreads: []
+    property string performanceLine: ""
     property int igpuMHz: 0              // Intel GPU: current and top frequency (it has no busy %)
     property int igpuMax: 0
     property real igpuBusy: -1
     property var igpuPrev: null
     property real compressedUsed: 0
     property real compressedHeld: 0
-    function coreKind(i) { return pThreads.length ? (pThreads.includes(i) ? "Performance core" : "Efficiency core") : "Core"; }
+    function coreKind(i) { return pThreads.includes(i) ? "Performance core" : eThreads.includes(i) ? "Efficiency core" : ""; }
     function ranges(text) { const out = []; for (const part of text.split(",")) { const [a, b] = part.split("-").map(Number); for (let i = a; i <= (isNaN(b) ? a : b); i++) out.push(i); } return out; }
     readonly property int updates: Updates.total   // pending updates (-1: not checked yet); services/Updates owns them
     property bool ready: false
@@ -70,6 +73,7 @@ Singleton {
         prev = ({});
         prevIo = null;
         if (Date.now() - historyAt <= Stats.HISTORY_PERIOD * 3000) return;
+        performanceLine = "";
         cpuHistory = []; memHistory = []; tempHistory = [];
         netRxHistory = []; netTxHistory = []; diskReadHistory = []; diskWriteHistory = [];
         netRxRate = 0; netTxRate = 0; diskReadRate = 0; diskWriteRate = 0;
@@ -108,6 +112,9 @@ Singleton {
         gpuTemp = 0;
         const next = {};
         const cores = [];
+        const ids = [];
+        const mhz = [];
+        let p = [], e = [], temp = 0, memory = NaN, graphics = NaN;
         const zram = [];
         let pool = 0, packed = 0, cpuRead = false;
         const io = { net: null, disk: null };
@@ -118,16 +125,23 @@ Singleton {
                 const use = Stats.busyShare(prev[f[0]], t);
                 next[f[0]] = t;
                 if (f[0] === "cpu") { if (use !== null) { cpu = use; cpuRead = true; } }
-                else cores.push(use === null ? 0 : use);
+                else {
+                    ids.push(Number(f[0].slice(3)));
+                    cores.push(use === null ? 0 : use);
+                }
             } else if (f[0] === "MemTotal:") memTotal = Number(f[1]) * 1024;
-            else if (f[0] === "MemAvailable:") memUsed = memTotal - Number(f[1]) * 1024;
+            else if (f[0] === "MemAvailable:") {
+                memUsed = memTotal - Number(f[1]) * 1024;
+                memory = mem;
+            }
             else if (f[0] === "SwapTotal:") root._swapTotal = Number(f[1]) * 1024;
             else if (f[0] === "SwapFree:") swapUsed = root._swapTotal - Number(f[1]) * 1024;
             else if (f[0] === "Zswap:") pool = Number(f[1]) || 0;
             else if (f[0] === "Zswapped:") packed = Number(f[1]) || 0;
             else if (f[0] === "zram") zram.push({ stored: Number(f[1]) || 0, used: Number(f[2]) || 0 });
             else if (f[0] === "temps") {
-                cpuTemp = Math.round(Number(f[1] || 0) / 1000);
+                temp = Math.round(Number(f[1] || 0) / 1000);
+                cpuTemp = temp;
                 if (Number(f[2]) > 0) gpuTemp = Math.round(Number(f[2]) / 1000);
                 cpuTempCrit = Math.round(Number(f[3] || 0) / 1000);
                 fans = f.slice(4).map(Number).filter(n => !isNaN(n));
@@ -137,6 +151,7 @@ Singleton {
             else if (f[0] === "gpu") {
                 const g = Stats.nvidiaLine(l.slice(4));
                 gpuRead = g !== null;
+                if (g) graphics = g.util;
                 gpu = g ? g.util : 0; gpuMemUsed = g ? g.used : 0; gpuMemTotal = g ? g.total : 0; gpuPower = g ? g.watts : 0;
                 if (g && g.temp > 0) gpuTemp = Math.round(g.temp);
             } else if (f[0] === "load") load = f.slice(1).join(" ");
@@ -144,8 +159,9 @@ Singleton {
                 const pair = [Number(f[1]), Number(f[2])];
                 if (pair.every(Number.isFinite)) io[f[0]] = pair;
             }
-            else if (f[0] === "freq") coreMHz = f.slice(1).map(n => Math.round(Number(n) / 1000));
-            else if (f[0] === "kinds" && f[1]) pThreads = ranges(f[1]);
+            else if (f[0] === "freq") mhz[Number(f[1])] = Math.round(Number(f[2]) / 1000);
+            else if (f[0] === "performance" && f[1]) p = ranges(f[1]);
+            else if (f[0] === "efficiency" && f[1]) e = ranges(f[1]);
             else if (f[0] === "igpu") {
                 igpuMHz = Number(f[1]) || 0; igpuMax = Number(f[2]) || 0;
                 const now = { rc6: f[3] === undefined || f[3] === "" ? -1 : Number(f[3]), at: Date.now() };
@@ -159,7 +175,15 @@ Singleton {
         compressedUsed = c.used;
         compressedHeld = c.held;
         prev = next;
+        threadIds = ids;
+        coreMHz = mhz;
+        pThreads = p;
+        eThreads = e;
         root.cores = cores;
+        performanceLine = Stats.performanceLine({
+            cpu: cpuRead ? cpu : NaN, busiest: Math.max(...cores), memory: memory,
+            gpu: gpuState === "active" ? graphics : NaN, temp: temp, limit: cpuTempCrit
+        });
         record(cpuRead, io);
         ready = true;
     }
@@ -195,8 +219,12 @@ Singleton {
                 fi
                 read -r a b c _ < /proc/loadavg; echo "load $a $b $c"
                 io
-                s=; i=0; while [ -e "/sys/devices/system/cpu/cpu$i/cpufreq/scaling_cur_freq" ]; do read -r v < "/sys/devices/system/cpu/cpu$i/cpufreq/scaling_cur_freq"; s="$s $v"; i=$((i+1)); done; echo "freq$s"
-                [ -r /sys/devices/cpu_core/cpus ] && { read -r p < /sys/devices/cpu_core/cpus; echo "kinds $p"; }
+                for d in /sys/devices/system/cpu/cpu[0-9]*; do
+                    f=$d/cpufreq/scaling_cur_freq
+                    [ -r "$f" ] && read -r v < "$f" && echo "freq \${d##*cpu} $v"
+                done
+                [ -r /sys/devices/cpu_core/cpus ] && { read -r p < /sys/devices/cpu_core/cpus; echo "performance $p"; }
+                [ -r /sys/devices/cpu_atom/cpus ] && { read -r e < /sys/devices/cpu_atom/cpus; echo "efficiency $e"; }
                 for c in /sys/class/drm/card[0-9]; do [ -r "$c/gt_act_freq_mhz" ] && { read -r x < "$c/gt_act_freq_mhz"; read -r y < "$c/gt_max_freq_mhz"; r=$(cat "$c/gt/gt0/rc6_residency_ms" "$c/power/rc6_residency_ms" 2>/dev/null | head -n 1); echo "igpu $x $y $r"; }; done
                 echo '#'
                 sleep $pause

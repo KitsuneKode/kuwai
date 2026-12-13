@@ -118,6 +118,20 @@ export const HISTORY_MAX = 45;
 /** @type {number} seconds between two samples of a history */
 export const HISTORY_PERIOD = 2;
 
+export function performanceLine({ cpu = NaN, busiest = NaN, memory = NaN, gpu = NaN, temp = 0, limit = 0 } = {}) {
+    if (limit >= 70 && limit <= 125 && temp >= limit - 10)
+        return "CPU at " + temp + "° · thermal limit " + limit + "°";
+    if (memory >= 0.9 && memory <= 1)
+        return Math.round(memory * 100) + "% of memory in use · check apps in Activity";
+    if (cpu >= 0.85 && cpu <= 1)
+        return "CPU " + Math.round(cpu * 100) + "% busy · check apps in Activity";
+    if (gpu >= 0.9 && gpu <= 1)
+        return "GPU " + Math.round(gpu * 100) + "% busy · check graphics activity";
+    if (busiest >= 0.95 && busiest <= 1 && cpu >= 0 && cpu < 0.85)
+        return "Busiest thread " + Math.round(busiest * 100) + "% · CPU overall " + Math.round(cpu * 100) + "%";
+    return "";
+}
+
 /** @type {number[]} the percent ceilings a curve may take */
 export const CEILING_STEPS = [5, 10, 15, 20, 30, 40, 50, 75, 100];
 

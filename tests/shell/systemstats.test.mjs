@@ -3,6 +3,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import * as S from "../../shell/services/systemstats.mjs";
+import { functions } from "../helpers/qml.mjs";
 
 const src = readFileSync(new URL("../../shell/services/SystemStats.qml", import.meta.url), "utf8");
 const loop = S.SENSORS_SH + S.IO_SH + eval(/"sh", "-c", Stats\.SENSORS_SH \+ Stats\.IO_SH \+ (`[\s\S]*?`)\]/.exec(src)[1]);
@@ -37,6 +38,35 @@ describe("CPU share", () => {
   test("between two readings it is the busy part of the time that passed", () => {
     expect(S.busyShare([850, 1000], [900, 1200])).toBeCloseTo(0.75, 5);
     expect(S.busyShare([850, 1000], [1050, 1200])).toBe(0);
+  });
+});
+
+describe("performance evidence", () => {
+  test("uses measured shares, not historical throttles, missing limits or idle swap", () => {
+    expect(S.performanceLine({ temp: 98, throttleCount: 40, swapUsed: 1e9 })).toBe("");
+    expect(S.performanceLine({ temp: 96, limit: 100, cpu: 1 })).toContain("96°");
+    expect(S.performanceLine({ memory: 0.93 })).toContain("93% of memory");
+    expect(S.performanceLine({ gpu: 0.97 })).toContain("GPU 97%");
+    expect(S.performanceLine({ cpu: 0.9 })).toContain("CPU 90%");
+    expect(S.performanceLine({ busiest: 1 })).toBe("");
+  });
+  test("sparse CPU IDs keep their type and clock; the cached line expires across a gap", () => {
+    const s = functions("shell/services/SystemStats.qml", ["commit", "coreKind", "ranges", "begin"], {
+      Stats: S, prev: {}, prevIo: null, historyAt: 0, record() {}, gpuTemp: 0, gpuState: "", gpu: 0,
+      gpuRead: false, cpuTempCrit: 0, cpu: 0, compressedUsed: 0, compressedHeld: 0, ready: false,
+      performanceLine: "", threadIds: [], coreMHz: [], pThreads: [], eThreads: [],
+      cpuHistory: [], memHistory: [], tempHistory: [], netRxHistory: [], netTxHistory: [],
+      diskReadHistory: [], diskWriteHistory: [], netRxRate: 0, netTxRate: 0, diskReadRate: 0, diskWriteRate: 0,
+    });
+    s.commit(["cpu 0 0 0 100", "cpu0 0 0 0 50", "cpu7 0 0 0 50"]);
+    expect(s.performanceLine).toBe("");
+    s.commit(["cpu 50 0 0 150", "cpu0 0 0 0 100", "cpu7 50 0 0 50", "performance 0-1", "efficiency 7", "freq 7 2300000"]);
+    expect(s.threadIds).toEqual([0, 7]);
+    expect(s.coreMHz[7]).toBe(2300);
+    expect([s.coreKind(7), s.coreKind(3)]).toEqual(["Efficiency core", ""]);
+    expect(s.performanceLine).toBe("Busiest thread 100% · CPU overall 50%");
+    s.begin();
+    expect(s.performanceLine).toBe("");
   });
 });
 
