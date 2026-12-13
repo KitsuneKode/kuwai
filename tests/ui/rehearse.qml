@@ -506,6 +506,8 @@ ShellRoot {
             }
         }
         Component.onCompleted: {
+            // Only scene fixtures should raise banners, not a timed sample of a staged low battery.
+            Alerts.quiet = true;
             Settings.set("textScale", Number(Quickshell.env("KUWAI_UI_TEXT_SCALE") || 1));
             // A service starts when it is first named, and reads its files a
             // moment later: every service a scene sets is woken now, so what a
