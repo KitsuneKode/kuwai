@@ -22,7 +22,7 @@ Item {
         sourceSize: Qt.size(Math.min(face.width, 2560), Math.min(face.height, 1440))
         scale: face.zoom ? 1.06 : 1
         NumberAnimation on scale {
-            running: face.zoom && face.still !== "" && !Theme.reduceMotion
+            running: face.showing && !face.longDark && face.zoom && face.still !== "" && !Theme.reduceMotion
             from: 1.06; to: 1.12; duration: Theme.saverZoomMs
             easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine
         }
@@ -39,7 +39,7 @@ Item {
         id: ground
         anchors.fill: parent
         opacity: 0
-        source: face.still
+        source: face.longDark ? "" : face.still
         ink: clock.ink
         base: 0.15
         want: 4.5

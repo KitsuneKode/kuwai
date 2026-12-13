@@ -124,14 +124,18 @@ ShellRoot {
                 if (!p || p.count !== 4) { fail("photos: " + (p ? p.count : "none")); return; }
                 console.log("SAVER_PHOTOS first", JSON.stringify({ at: p.at, front: p.front.idx, back: p.back.idx, frontReady: p.front.status === Image.Ready, backReady: p.back.status === Image.Ready }));
                 if (p.front.status !== Image.Ready) { fail("photos: nothing showing"); return; }
+                if (p.back.status !== Image.Null) { fail("photos: extra image held before transition"); return; }
+                const first = p.at;
                 save(stage, "photos-1", () => {
                     if (!p.advance()) { fail("photos: could not start the fade"); return; }
                     settle.run(Theme.saverPhotoFadeMs / 2, () => {
                         console.log("SAVER_PHOTOS mid", JSON.stringify({ fade: p.fade }));
+                        if (p.fade <= 0 || p.fade >= 1) { fail("photos: no crossfade"); return; }
                         save(stage, "photos-mid", () => {
                             settle.run(Theme.saverPhotoFadeMs, () => {
                                 console.log("SAVER_PHOTOS landed", JSON.stringify({ at: p.at, fade: p.fade, front: p.front.idx, back: p.back.idx, bad: Object.keys(p.bad).join(",") }));
-                                if (p.fade !== 0 || p.at !== p.front.idx) { fail("photos: the swap did not land"); return; }
+                                if (p.fade !== 0 || p.at !== p.front.idx || p.at === first || p.front.status !== Image.Ready) { fail("photos: the swap did not land"); return; }
+                                if (p.back.status !== Image.Null) { fail("photos: previous image retained"); return; }
                                 save(stage, "photos-2", () => { photos.active = false; next(); });
                             });
                         });

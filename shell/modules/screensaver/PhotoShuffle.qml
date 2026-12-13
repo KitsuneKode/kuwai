@@ -27,15 +27,22 @@ Item {
     function reset() {
         fadeAnim.stop();
         fade = 0; pending = false; bad = ({}); at = 0; aTop = true;
+        load(imgB, -1);
         load(imgA, count > 0 ? 0 : -1);
-        load(imgB, count > 1 ? 1 : -1);
     }
     onPlanChanged: reset()
     Component.onCompleted: reset()
 
     function advance() {
         if (fadeAnim.running) return false;
-        if (back.idx < 0 || back.status !== Image.Ready) { pending = back.idx >= 0; return false; }
+        if (back.idx < 0) {
+            const next = Photos.after(at, count, bad);
+            if (next < 0) return false;
+            pending = true;
+            load(back, next);
+            return true;
+        }
+        if (back.status !== Image.Ready) return false;
         pending = false;
         fadeAnim.start();
         return true;
@@ -44,15 +51,17 @@ Item {
         at = back.idx;
         aTop = !aTop;
         fade = 0;
-        load(back, Photos.after(at, count, bad));
+        load(back, -1);
     }
     function statusOf(img) {
         if (img.status === Image.Error) {
             const b = Object.assign({}, bad);
             b[img.idx] = true;
             bad = b;
-            if (img === back) load(back, Photos.after(at, count, bad));
-            else if (count > 1) pending = true;
+            if (img === back) load(back, -1);
+            pending = false;
+            advance();
+            return;
         }
         if (pending && back.status === Image.Ready) advance();
     }

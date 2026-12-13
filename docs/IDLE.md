@@ -208,7 +208,10 @@ What follows from it, and why the defaults are what they are:
   off.
 - **On power the richer looks are fine** before the dim and under Caffeine.
   Under Caffeine with the saver set to show, *go dark*
-  (`screensaverLongMins`, 1 h) turns it to a clock on black.
+  (`screensaverLongMins`, 1 h) turns it to a clock on black. It still changes
+  position for burn-in protection, but without six seconds of animated frames.
+  Photo shuffle holds one decoded picture per screen between changes; it loads
+  the next asynchronously when due, then releases the old one after the fade.
 
 ## Lock: never stuck, never two lockers
 

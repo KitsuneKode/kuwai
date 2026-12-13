@@ -30,8 +30,9 @@ ClockFace {
     opacity: 1 - level * (1 - Theme.saverLongDim)
     x: drifting ? Math.round(areaW * margin + driftX * roomX) : Math.round((areaW - width) / 2)
     y: drifting ? Math.round(areaH * margin + driftY * roomY) : Math.max(areaH * margin, Math.round(areaH * 0.42 - height / 2))
-    Behavior on x { enabled: face.drifting && !Theme.reduceMotion; NumberAnimation { duration: Theme.saverMoveMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine } }
-    Behavior on y { enabled: face.drifting && !Theme.reduceMotion; NumberAnimation { duration: Theme.saverMoveMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine } }
+    readonly property bool animateDrift: showing && drifting && !dark && !Theme.reduceMotion
+    Behavior on x { enabled: face.animateDrift; NumberAnimation { duration: Theme.saverMoveMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine } }
+    Behavior on y { enabled: face.animateDrift; NumberAnimation { duration: Theme.saverMoveMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine } }
     onShowingChanged: if (!showing) drifting = false
 
     Timer {
