@@ -1,31 +1,37 @@
 ---
-const VERIFY = `git clone https://github.com/KitsuneKode/kuwai.git ~/Projects/kuwai
+const VERIFY = `git clone https://github.com/KitsuneKode/kuwai.git ~/Projects/kuwai &&
 ~/Projects/kuwai/bin/kuwai-setup --verify-only`;
 
-const INSTALL = `~/Projects/kuwai/bin/kuwai-setup --deps
-kuwai doctor`;
+const INSTALL = `~/Projects/kuwai/bin/kuwai-setup --deps`;
 
 const FINGERPRINT = "7C78 CB85 5D50 4BDF 3E9B 74AF F150 E88B 5072 0270";
 ---
 <ol class="steps">
   <li class="step">
     <div class="step-head">
-      <h3>Check the latest signed release</h3>
-      <button type="button" class="btn btn-ghost btn-compact" data-copy={VERIFY} hidden>Copy</button>
+      <h3>Verify the release first</h3>
+      <button type="button" class="btn btn-ghost btn-compact" data-copy={VERIFY} aria-live="polite" hidden>Copy check</button>
     </div>
+    <p>Run as your regular user. This downloads the installer and checks the release signature and files without installing kuwai.</p>
     <pre class="cmd"><code>{VERIFY}</code></pre>
     <p>
-      The release signer’s fingerprint should read <code class="num">{FINGERPRINT}</code>. If it differs, stop here.
+      Stop if verification fails or the signer’s fingerprint does not match this value:
+      <code class="num">{FINGERPRINT}</code>
     </p>
   </li>
   <li class="step">
     <div class="step-head">
-      <h3>Install and check the session</h3>
-      <button type="button" class="btn btn-ghost btn-compact" data-copy={INSTALL} hidden>Copy</button>
+      <h3>Install the signed release</h3>
+      <button type="button" class="btn btn-ghost btn-compact" data-copy={INSTALL} aria-live="polite" hidden>Copy install</button>
     </div>
+    <p>Setup verifies the latest release again. Review the sudo prompts and package list before you confirm.</p>
     <pre class="cmd"><code>{INSTALL}</code></pre>
+  </li>
+  <li class="step">
+    <h3>Check your new session</h3>
     <p>
-      Choose <strong>kuwai</strong> at login. <a href="https://github.com/KitsuneKode/kuwai/blob/main/docs/manual/install.md" class="link" target="_blank" rel="noopener noreferrer">kuwai doctor</a> checks the session, and <a href="https://github.com/KitsuneKode/kuwai/blob/main/docs/manual/install.md#uninstall" class="link" target="_blank" rel="noopener noreferrer">install.sh --uninstall</a> puts your original files back.
+      Log out and choose <strong>kuwai</strong> at login. Open a terminal and run <code>kuwai doctor</code> to check the shell and services.
+      <a class="link" href="/docs/doctor/">Troubleshoot the session</a> or <a class="link" href="/docs/install/#uninstalling">uninstall kuwai</a>.
     </p>
   </li>
 </ol>
@@ -34,6 +40,7 @@ const FINGERPRINT = "7C78 CB85 5D50 4BDF 3E9B 74AF F150 E88B 5072 0270";
   (() => {
     document.querySelectorAll("[data-copy]").forEach((btn) => {
       let timer = 0;
+      const label = btn.textContent;
       btn.hidden = !navigator.clipboard?.writeText;
       btn.addEventListener("click", async () => {
         try {
@@ -43,7 +50,7 @@ const FINGERPRINT = "7C78 CB85 5D50 4BDF 3E9B 74AF F150 E88B 5072 0270";
           btn.textContent = "Copy failed";
         }
         window.clearTimeout(timer);
-        timer = window.setTimeout(() => { btn.textContent = "Copy"; }, 2200);
+        timer = window.setTimeout(() => { btn.textContent = label; }, 2200);
       });
     });
   })();

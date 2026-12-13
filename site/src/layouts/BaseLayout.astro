@@ -48,7 +48,7 @@ const defaultSchema = {
       "@id": `${siteUrl}/#website`,
       url: `${siteUrl}/`,
       name: "kuwai",
-      description: "An Arch Linux desktop built from a Lua Hyprland 0.57 session and a Quickshell shell.",
+      description: canonicalPath === "/" ? description : "A Hyprland desktop for Arch Linux with a Quickshell island for apps, windows and notifications.",
       inLanguage: "en-GB"
     },
     {
@@ -56,7 +56,8 @@ const defaultSchema = {
       "@id": `${siteUrl}/#software`,
       name: "kuwai",
       applicationCategory: "DesktopEnvironment",
-      operatingSystem: "Arch Linux (Hyprland 0.57+)",
+      operatingSystem: "Arch Linux",
+      softwareRequirements: "Hyprland 0.57 or newer, systemd user session, Quickshell",
       softwareVersion: kuwaiVersion,
       license: "https://www.gnu.org/licenses/gpl-3.0.en.html",
       url: `${siteUrl}/`,
@@ -70,7 +71,7 @@ const defaultSchema = {
 
 const jsonLd = skipSchema ? "" : JSON.stringify(schemaJson ?? defaultSchema);
 const navLinks = [
-  { href: "/#scenes", label: "Surfaces" },
+  { href: "/#scenes", label: "Desktop tour" },
   { href: "/island/", label: "Island" },
   { href: "/docs/", label: "Docs" },
   { href: "/extending/", label: "Extending" },
@@ -190,7 +191,8 @@ const navLinks = [
       <div>
         <h2>Home</h2>
         <ul>
-          <li><a href="/#scenes">Overview</a></li>
+          <li><a href="/#shortcuts">Shortcuts</a></li>
+          <li><a href="/#scenes">Desktop tour</a></li>
           <li><a href="/#install">Install</a></li>
           <li><a href="/#requirements">Requirements</a></li>
           <li><a href="/#security">Security</a></li>

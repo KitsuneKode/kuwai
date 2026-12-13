@@ -13,7 +13,7 @@ const { src, poster, alt, width, height, class: className = "" } = Astro.props;
 <div class={`film-frame ${className}`} data-film-src={src} style={`aspect-ratio: ${width} / ${height};`}>
   <img src={poster} alt={alt} width={width} height={height} loading="lazy" decoding="async" class="film-still" />
   <video class="film-video" width={width} height={height} muted loop playsinline preload="none" aria-hidden="true"></video>
-  <button type="button" class="film-toggle" aria-label="Pause film" aria-pressed="false">❚❚</button>
+  <button type="button" class="film-toggle" aria-label="Pause film" hidden>❚❚</button>
 </div>
 
 <style>
@@ -42,8 +42,8 @@ const { src, poster, alt, width, height, class: className = "" } = Astro.props;
     position: absolute;
     right: 10px;
     bottom: 10px;
-    width: 28px;
-    height: 28px;
+    width: var(--space-xl);
+    height: var(--space-xl);
     border-radius: 999px;
     border: 1px solid var(--color-rule-strong);
     background: rgba(5, 5, 7, 0.72);
@@ -85,8 +85,9 @@ const { src, poster, alt, width, height, class: className = "" } = Astro.props;
           if (isStill()) frame.classList.remove("playing");
         }
         if (btn) {
-          btn.textContent = paused || isStill() ? "▶" : "❚❚";
-          btn.setAttribute("aria-pressed", String(paused));
+          btn.hidden = !loaded || isStill();
+          btn.textContent = paused ? "▶" : "❚❚";
+          btn.setAttribute("aria-label", paused ? "Play film" : "Pause film");
         }
       };
       btn?.addEventListener("click", () => { paused = !paused; sync(); });
@@ -98,6 +99,7 @@ const { src, poster, alt, width, height, class: className = "" } = Astro.props;
       }
       document.addEventListener("visibilitychange", sync);
       reduce.addEventListener?.("change", sync);
+      new MutationObserver(sync).observe(document.documentElement, { attributeFilter: ["data-still"] });
     });
   })();
 </script>
