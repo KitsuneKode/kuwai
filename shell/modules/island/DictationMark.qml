@@ -88,7 +88,7 @@ Item {
             }
         }
         Loader {
-            active: mark.visible && mark.lead && DictationLive.commanding && !DictationLive.hidden
+            active: mark.visible && mark.lead && DictationLive.commanding && !DictationLive.hidden && !Settings.voiceCompanion
             visible: active
             width: mark.companionSize; height: width
             anchors.verticalCenter: parent.verticalCenter
@@ -100,9 +100,9 @@ Item {
             }
         }
         Icon {
-            visible: DictationLive.commanding && DictationLive.hidden
+            visible: DictationLive.commanding && (DictationLive.hidden || Settings.voiceCompanion)
             anchors.verticalCenter: parent.verticalCenter
-            name: "lock-simple"
+            name: DictationLive.hidden ? "lock-simple" : mark.hearing ? "microphone" : "command"
             size: mark.markH
             style: "regular"
             color: Theme.textSecondary

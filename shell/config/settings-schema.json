@@ -1346,6 +1346,18 @@
       "restartScope": "live"
     },
     {
+      "key": "voiceCompanion",
+      "type": "boolean",
+      "default": true,
+      "section": "dictation",
+      "label": "Desktop companion",
+      "detail": "Kuu follows voice commands on the active screen. Does not turn on the microphone.",
+      "group": "Words on screen",
+      "searchTerms": "desktop companion kuu mascot wake voice hey kuwai f10 dictation",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
       "key": "dictationTarget",
       "type": "string",
       "default": "ring",

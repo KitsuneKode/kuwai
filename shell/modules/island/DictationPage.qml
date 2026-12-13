@@ -139,6 +139,12 @@ Column {
             }
         }
         SettingsRow {
+            key: "voiceCompanion"
+            label: "Desktop companion"
+            detail: "Show Kuu for voice commands. This does not turn on the mic."
+            Toggle { on: Settings.voiceCompanion; label: "Desktop companion"; onToggled: Settings.set("voiceCompanion", !Settings.voiceCompanion) }
+        }
+        SettingsRow {
             key: "dictationTarget"
             label: "Target window"
             detail: D.targetDetail(page.targets, Settings.dictationTarget)

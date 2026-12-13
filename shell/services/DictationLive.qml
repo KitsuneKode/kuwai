@@ -50,7 +50,7 @@ Singleton {
     property var hist: []
     property var bars: D.bars([])
 
-    readonly property bool hidden: privateTake || Notifs.sharing
+    readonly property bool hidden: privateTake || sensitiveFile.here || Notifs.sharing
     property bool staged: false
     readonly property real elapsed: listening && since > 0 ? Math.max(0, now - since) : 0
     property bool muted: false
@@ -81,7 +81,7 @@ Singleton {
     readonly property int queued: D.waiting(pending, state, takeId)
     readonly property var shown: hosts && !waking ? D.words({ phase: phase, hidden: hidden, inField: fieldTake || Activities.voxInField, open: wordsOpen, text: Activities.voxText, final: final, hint: seen ? seen.hint : [], options: seen ? seen.options : [], heard: seen ? seen.heard : "", ask: seenDoing && seenDoing.ask ? seenDoing.ask : "", what: seen && seen.what ? seen.what : "", verb: seen ? seen.verb : "" })
                                        : ({ mode: phase === "recovered" ? "note" : "", text: phase === "recovered" ? "Click to bring it back" : "" })
-    readonly property string said: waking ? "Try \"show displays\"" : bringFailed && phase === "recovered" ? "Nothing to bring back" : D.said(phase, app, ending && ending.limit ? "limit" : "", told)
+    readonly property string said: waking ? (Settings.voiceCompanion ? "Say a command" : "Try \"show displays\"") : bringFailed && phase === "recovered" ? "Nothing to bring back" : D.said(phase, app, ending && ending.limit ? "limit" : "", told)
     readonly property string saidPrivate: D.said("private-listening", app, "")
     readonly property string clock: D.clock(elapsed)
     readonly property string glyph: D.glyph(phase, ending ? ending.verb : "")

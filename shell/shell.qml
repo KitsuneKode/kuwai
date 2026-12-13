@@ -97,6 +97,7 @@ ShellRoot {
     VoxtypeHost { id: voxHost }
     PrivacyOverFilm {}
     VoxTarget { host: voxHost }
+    VoiceCompanion {}
     AssistantOverlay {}
     Shortcuts {}
     TestHook {}

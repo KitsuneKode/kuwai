@@ -542,6 +542,31 @@ Island moves takes back into the notch (the section below).
   it sits (notch, floating island, a grown island, mid-glide, another screen)
   and the live-words feed (the final pass, a 20-word burst, a queued take).
 
+## Kuu, the desktop companion
+
+Settings > Dictation > Words on screen > Desktop companion controls the
+floating character, not the microphone. When enabled, the notch keeps a
+small status mark. The original compact character remains available there
+when the floating one is off. Regular dictation stays with the chosen pill.
+
+Kuu appears beside the active window during an F10 command or an opt-in
+Shuush wake turn. Click Kuu to move to the other side. Right-click to
+cancel listening or a spoken reply, or to leave a question unanswered.
+**Open** is for a recognized wake destination. **Review** opens the existing
+decision card without choosing an answer. Neither travel nor a pose
+dispatches an action. Replies use fixed lines only, and mouth movement
+follows the lifetime of local playback, not an estimate of speech duration.
+
+The character is made of independently posed transparent sprites. No
+window or animation runs between turns. Reduce Motion retains fades only;
+battery mode skips continuous character motion. The overlay takes no
+keyboard focus and accepts pointer input only on the character and actions.
+For keyboard-only repositioning, bind `qs ipc -p /path/to/kuwai/shell call
+companion move` to a shortcut. This can only move an already visible Kuu.
+It unmaps immediately for private takes, sharing, recording, lock, the
+screensaver and sleeping outputs. The compositor excludes it from captures,
+so inspect the isolated `companion/` rehearsal scenes for visual changes.
+
 ## The notch's budget
 
 Each place says one kind of thing, and says it in one way:

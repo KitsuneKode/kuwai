@@ -142,6 +142,7 @@ layer({ name = "kuwai-saver", match = { namespace = "^kuwai\\.(screensaver|saver
 layer({ name = "kuwai-wallpaper", match = { namespace = "^kuwai\\.(wallpaper(-video|-shader)?|pond)$" }, no_anim = true })
 layer({ name = "kuwai-wallfx", match = { namespace = "^kuwai\\.wallfx$" }, no_anim = true })
 layer({ name = "kuwai-auth-private", match = { namespace = "^kuwai-auth$" }, no_screen_share = true })
+layer({ name = "kuwai-companion", match = { namespace = "^kuwai\\.companion$" }, no_screen_share = true, no_anim = true })
 layer({ name = "kuwai-scrim", match = { namespace = "^kuwai\\.scrim$" }, no_anim = true })
 layer({ name = "glass-osd", match = { namespace = "^glass-osd$" }, blur = true, ignore_alpha = 0.3, xray = false, no_anim = true })
 layer({ name = "voxtype-osd", match = { namespace = "^voxtype-osd$" }, blur = true, ignore_alpha = 0.5 })
