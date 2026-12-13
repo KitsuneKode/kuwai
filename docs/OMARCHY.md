@@ -3,8 +3,27 @@
 kuwai can run on stock Omarchy 4 as its desktop. In that setup Omarchy's own
 shell never runs: kuwai keeps the island, notifications, lock, sleep, idle and
 the polkit prompt, all with kuwai's own UI. Omarchy keeps the packages,
-updates, boot, login screen and system tuning. This page covers stage 0: the
-work that needs no Omarchy machine and changes nothing on Arch.
+updates, boot, login screen and system tuning.
+
+## Before switching
+
+1. Run `Hyprland --version` in your existing Omarchy session. The overlay
+   requires 0.57 or newer. The [VM trial](#what-stage-1-showed-2026-11-30)
+   used 4.6.0rc1, not 4.5.0. Don't change release channels just to try it.
+2. Back up your own Hyprland configuration and hooks. Check that
+   `OMARCHY_PATH` is set and `/usr/share/omarchy/default/hypr/bootstrap.lua`
+   exists. If either is missing the installer selects the Arch path instead.
+3. Follow [signed release installation](manual/install.md#installing-a-signed-release).
+   Use `bin/kuwai-setup --verify-only` to check a release before installing.
+   For a preview use `./install.sh --dry-run` in a trusted checkout. Do not
+   pass `--dry-run` to the setup wrapper: it can install the system copy first.
+4. Log in again. Expect **one** shell and lock owner. Run `kuwai check`,
+   open Settings with `Super+,` and review Keyboard Shortcuts and Power & Idle.
+   The overlay follows theme colours. It does not merge your personal
+   shortcuts, panel layout or autostart commands.
+5. To return to stock, use `./install.sh --uninstall` from the matching
+   release and log in again. Packages installed with `--deps` remain.
+   Preserve edits made after installation separately before rolling back.
 
 ## The seam
 
@@ -197,11 +216,3 @@ installer makes them. Evidence (logs, screenshots, the memory samples) sits in `
 
   Flat under churn, no swap. Omarchy's own shell on the same VM, two minutes after login:
   656 MB RSS, 503 MB anonymous.
-
-## Stop point
-
-Stage 0 stops here. Arch behaves exactly as before. Each branch runs on both platforms
-in tests with fakes, nothing has been installed, enabled or changed on this
-machine, and no upstream change has been proposed. Upstream patches (a shell-provider
-dispatch, lock/sleep providers, `omarchy-notification-wait` for any notification daemon,
-`omarchy update --no-aur`) come only after stage 1's VM proof, with tests and evidence.

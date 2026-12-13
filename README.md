@@ -68,6 +68,9 @@ More clips, and how each was made: [docs/media/clips/MANIFEST.md](docs/media/cli
 
 ## Install
 
+**Already on Omarchy?** Read the [overlay and rollback guide](docs/OMARCHY.md#before-switching) first.
+This changes which shell and shortcuts you use at login. It is not a second bar layered on top.
+
 You need Arch Linux with systemd and Hyprland 0.57 or newer. The clone only supplies the installer and the release keys; what gets installed is the newest signed release:
 
 ```sh
