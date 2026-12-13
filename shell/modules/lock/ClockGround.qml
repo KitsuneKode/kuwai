@@ -35,13 +35,61 @@ Item {
         const w = Math.min(width, face.width + 2 * Theme.s5);
         return Qt.rect((width - w) / 2 / width, Theme.lockClockTop - 0.01, w / width, Math.min(1, face.height / height + 0.02));
     }
-    onZoneChanged: probe.again()
+    onZoneChanged: sample()
     // How bright it gets behind the clock (0-1, sRGB; what 95 % of the zone is under), and the shade for it.
+    property bool active: true
     property real bright: 0
     property real dim: 0
     property color mood: "black"
+    property var sampledData: null
+    property string sampledSource: ""
+    property string pendingSource: ""
+    readonly property var sampledPixels: sampledData
     property real shade: ClockPalette.shadeFor(Theme.luminance(Qt.rgba(ink.r, ink.g, ink.b, 1)), bright, base, most, want)
-    Behavior on shade { NumberAnimation { duration: Theme.colorMs } }
+    Behavior on shade { enabled: ground.active; NumberAnimation { duration: Theme.colorMs } }
+
+    function sample() {
+        if (!sampledData) return;
+        const z = ground.zone;
+        const w = 32, h = 18;
+        const x0 = Math.floor(z.x * w), y0 = Math.floor(z.y * h);
+        const rw = Math.max(1, Math.ceil(z.width * w)), rh = Math.max(1, Math.ceil(z.height * h));
+        const px = [];
+        for (let y = y0; y < Math.min(h, y0 + rh); y++) {
+            for (let x = x0; x < Math.min(w, x0 + rw); x++) {
+                const i = (y * w + x) * 4;
+                px.push(sampledData[i], sampledData[i + 1], sampledData[i + 2], sampledData[i + 3]);
+            }
+        }
+        const stats = ClockPalette.zoneStats(px);
+        ground.bright = stats.bright;
+        ground.dim = stats.dim;
+        ground.mood = Qt.rgba(stats.mood.r, stats.mood.g, stats.mood.b, 1);
+    }
+    function take() {
+        const src = String(ground.source);
+        if (!src) {
+            pendingSource = "";
+            sampledSource = "";
+            sampledData = null;
+            ground.bright = 0;
+            ground.dim = 0;
+            ground.mood = "black";
+            return;
+        }
+        if (sampledSource === src && sampledData) {
+            pendingSource = "";
+            sample();
+            return;
+        }
+        if (!ground.active) {
+            pendingSource = "";
+            return;
+        }
+        sampledData = null;
+        sampledSource = "";
+        pendingSource = src;
+    }
 
     Rectangle {
         id: band
@@ -59,50 +107,43 @@ Item {
         }
     }
 
-    Canvas {
-        id: probe
+    Loader {
+        id: probeLoader
         width: 32; height: 18
-        opacity: 0                       // painted (a hidden canvas is not), never seen
-        renderStrategy: Canvas.Immediate
-        property string held: ""
-        property var sampled: null
-        function sample() {
-            if (!sampled) return;
-            const z = ground.zone;
-            const x0 = Math.floor(z.x * width), y0 = Math.floor(z.y * height);
-            const rw = Math.max(1, Math.ceil(z.width * width)), rh = Math.max(1, Math.ceil(z.height * height));
-            const px = [];
-            for (let y = y0; y < Math.min(height, y0 + rh); y++) {
-                for (let x = x0; x < Math.min(width, x0 + rw); x++) {
-                    const i = (y * width + x) * 4;
-                    px.push(sampled[i], sampled[i + 1], sampled[i + 2], sampled[i + 3]);
-                }
+        active: ground.active && ground.pendingSource !== ""
+        sourceComponent: Canvas {
+            id: probe
+            width: 32; height: 18
+            opacity: 0
+            renderStrategy: Canvas.Immediate
+            property string held: ""
+            function begin() {
+                const src = ground.pendingSource;
+                if (held && held !== src) unloadImage(held);
+                held = src;
+                if (!src) return;
+                if (isImageLoaded(src)) requestPaint(); else loadImage(src);
             }
-            const stats = ClockPalette.zoneStats(px);
-            ground.bright = stats.bright;
-            ground.dim = stats.dim;
-            ground.mood = Qt.rgba(stats.mood.r, stats.mood.g, stats.mood.b, 1);
+            Connections { target: ground; function onPendingSourceChanged() { probe.begin(); } }
+            onImageLoaded: requestPaint()
+            onPaint: {
+                if (!held || !isImageLoaded(held)) return;
+                const ctx = getContext("2d");
+                ctx.drawImage(held, 0, 0, width, height);
+                const data = ctx.getImageData(0, 0, width, height).data;
+                const done = held;
+                unloadImage(held);
+                held = "";
+                ground.sampledData = data;
+                ground.sampledSource = done;
+                if (ground.pendingSource === done) ground.pendingSource = "";
+                ground.sample();
+            }
+            Component.onCompleted: begin()
+            Component.onDestruction: if (held) unloadImage(held)
         }
-        function again() { if (sampled) sample(); else if (held && isImageLoaded(held)) requestPaint(); }
-        function take() {
-            const src = String(ground.source);
-            if (held && held !== src) unloadImage(held);
-            held = src;
-            sampled = null;
-            if (!src) { ground.bright = 0; ground.dim = 0; ground.mood = "black"; return; }
-            if (isImageLoaded(src)) requestPaint(); else loadImage(src);
-        }
-        onImageLoaded: requestPaint()
-        onPaint: {
-            if (!held || !isImageLoaded(held)) return;
-            const ctx = getContext("2d");
-            ctx.drawImage(held, 0, 0, width, height);
-            sampled = ctx.getImageData(0, 0, width, height).data;
-            unloadImage(held);
-            sample();
-        }
-        Component.onDestruction: if (held) unloadImage(held)
     }
-    onSourceChanged: probe.take()
-    Component.onCompleted: probe.take()
+    onActiveChanged: take()
+    onSourceChanged: take()
+    Component.onCompleted: take()
 }

@@ -3,7 +3,7 @@ pragma Singleton
 // Idle: the ladder of docs/IDLE.md (dim, fade, lock, then the screensaver
 // over the lock and the screens off; sleep), owned by the shell.
 // idleLadder.mjs says when each step comes; this file runs them. A step held
-// never fires. Caffeine holds the lock too; other holds only until lockAnyway.
+// never fires. Only presentation mode suppresses automatic locking for Caffeine.
 //
 // Before any sleep the screen locks first (kuwai-sleepguard), and
 // `loginctl lock-session` locks too. If the shell can't run, kuwai-shell
@@ -101,16 +101,16 @@ Singleton {
                 Hyprland.refreshWorkspaces();
         }
     }
-    readonly property bool inCall: Activities.micInUse || Activities.camInUse
+    readonly property bool inCall: Activities.micHoldsIdle || Activities.camInUse
     readonly property bool sharing: PwState.nodes.some(n => n && /^xdph/.test(String(n.name || "")))
-    readonly property bool watching: inCall || sharing || (Media.playing && (fullscreen || appHeld))
+    readonly property bool watching: inCall || sharing || stWatching !== ""
     readonly property bool stayAwake: Platform.omarchy && Omarchy.stayAwake
-    readonly property bool awake: dictating || fullscreen || inCall || appHeld || allowHeld || (Platform.omarchy && Omarchy.stayAwake)
+    readonly property bool awake: dictating || fullscreen || inCall || sharing || appHeld || allowHeld || (Platform.omarchy && Omarchy.stayAwake)
     readonly property bool held: Caffeine.on || awake
     readonly property var steps: Ladder.ladder({
         battery: battery,
         dim: battery ? Settings.idleDimBattery : Settings.idleDimAc,
-        off: battery ? Settings.idleOffBattery : Settings.idleOffAc,
+        off: !Settings.idlePowerOff ? 0 : battery ? Settings.idleOffBattery : Settings.idleOffAc,
         lock: battery ? Settings.idleLockBattery : Settings.idleLockAc,
         sleep: battery ? Settings.idleSleepBattery : Settings.idleSleepAc,
         saverMins: Settings.screensaverMins,
@@ -118,6 +118,9 @@ Singleton {
         saverBattery: Settings.screensaverBattery,
         lockSaverMins: Settings.lockSaverMins,
         caffeine: Caffeine.on,
+        presentation: Caffeine.presenting,
+        displays: Caffeine.displays,
+        working: Caffeine.working,
         awake: awake,
         watching: watching,
         awakeLock: Settings.idleAwakeLockMins * 60
@@ -130,10 +133,8 @@ Singleton {
     readonly property bool saverAllowed: saverAfter > 0
     readonly property string saverLook: steps.look
     readonly property string saverAfterText: Ladder.afterText(saverAfter > 0 ? saverAfter : Math.max(1, Settings.screensaverMins) * 60)
-    readonly property bool saverCaffeineOnly: Settings.screensaverWhen === "caffeine"
-    readonly property var saverLong: Ladder.longIdle(Settings.screensaverLongMins, steps.saver,
-        saverCaffeineOnly ? 0 : steps.lock || steps.lockAnyway, saverCaffeineOnly ? 0 : steps.off)
-    readonly property int lockDimAfter: Ladder.lockDimAt(steps.lockSaver, steps.lockedOff, Settings.screensaverLongMins)
+    readonly property var saverLong: Ladder.longIdle(Settings.screensaverLongMins, steps.saver, steps.lock || steps.lockAnyway, steps.off)
+    readonly property int lockDimAfter: Caffeine.displays ? 0 : Ladder.lockDimAt(steps.lockSaver, steps.lockedOff, Settings.screensaverLongMins)
     readonly property string lockSaverText: Ladder.afterText(steps.lockSaver)
     readonly property string lockedOffText: Ladder.afterText(steps.lockedOff)
     readonly property int saverLongAfter: saverLong.action === "clock" ? saverLong.at : 0
@@ -161,13 +162,26 @@ Singleton {
         allowApps: allowApps,
         fullscreen: fullscreen,
         fullscreenApps: fullscreenApps,
-        mic: Activities.micInUse,
+        mic: Activities.micHoldsIdle,
         cam: Activities.camInUse,
         sharing: sharing,
         dictating: dictating,
         stayAwake: stayAwake
     })
-    readonly property string nextText: Rules.nextStep({ enabled: enabled, held: held, steps: steps })
+    readonly property bool musicHeld: Settings.idleNoSleepWhilePlaying && Media.playing && steps.sleep > 0
+    readonly property string nextText: Rules.nextStep({ enabled: enabled, held: held || screensHeld || musicHeld || Caffeine.working,
+        steps: Object.assign({}, steps, { off: screensHeld ? 0 : steps.off, sleep: musicHeld ? 0 : steps.sleep }) })
+    readonly property string summary: {
+        if (!enabled) return "External idle timers are in control"
+        const parts = [battery ? "On battery" : "On power"]
+        if (steps.lock || steps.lockAnyway) parts.push("Lock after " + Ladder.afterText(steps.lock || steps.lockAnyway))
+        else if (Caffeine.presenting) parts.push("Lock paused " + Caffeine.endsText)
+        if (screensHeld) parts.push("Screens held for work")
+        else if (steps.lockedOff && steps.lock) parts.push("Screens off " + lockedOffText + " after lock")
+        if (Caffeine.working) parts.push(Caffeine.why)
+        else if (musicHeld) parts.push("Sleep paused for music")
+        return parts.join(" · ")
+    }
     readonly property var ruleKeys: ["idleAllowApps", "idleDenyApps"]
     readonly property int ruleLength: Rules.ruleLength
     function ruleHints() {
@@ -383,7 +397,7 @@ Singleton {
     }
     readonly property string stWatching: ST.watchingClass({
         playing: Media.playing,
-        held: root.appHolds.length > 0,
+        held: !!root.stWatchWindow && Rules.matchesApp(root.effectiveAppHolds.map(h => h.app), root.stWatchWindow.cls),
         window: root.stWatchWindow,
         shownWorkspaces: Hyprland.monitors.values.filter(m => m.activeWorkspace).map(m => m.activeWorkspace.id)
     })

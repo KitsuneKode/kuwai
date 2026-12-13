@@ -15,16 +15,16 @@ Item {
 
     property real level: resting ? 1 : 0
     Behavior on level {
-        enabled: !rest.instant
+        enabled: !rest.instant && !Saver.screensOff
         NumberAnimation { duration: rest.resting ? Theme.saverLongFadeMs : Theme.exitMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
     }
     property real longLevel: dimming ? 1 : 0
     Behavior on longLevel {
-        enabled: !rest.instant
+        enabled: !rest.instant && !Saver.screensOff
         NumberAnimation { duration: rest.dimming ? Theme.saverLongFadeMs : Theme.exitMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut }
     }
     readonly property bool covering: level >= 0.999
-    visible: level > 0.001
+    visible: level > 0.001 && !Saver.screensOff
     opacity: level
 
     Rectangle { anchors.fill: parent; color: "black" }
@@ -35,7 +35,7 @@ Item {
         source: Qt.resolvedUrl("../screensaver/SaverFace.qml")
     }
     Binding { target: face.item; property: "still"; value: rest.still; when: face.item !== null }
-    Binding { target: face.item; property: "showing"; value: rest.resting; when: face.item !== null }
+    Binding { target: face.item; property: "showing"; value: rest.resting && !Saver.screensOff; when: face.item !== null }
     Binding { target: face.item; property: "zoom"; value: false; when: face.item !== null }
     Binding { target: face.item; property: "locked"; value: true; when: face.item !== null }
     Binding { target: face.item; property: "longLevel"; value: rest.longLevel; when: face.item !== null }

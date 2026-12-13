@@ -99,7 +99,11 @@ Scope {
         if (lockLeft > 0) error = Faillock.lockedWords(lockLeft);
         else if (lockedUntil > 0) { lockedUntil = 0; fails = 0; error = ""; listen(); }
     }
-    Timer { interval: 1000; repeat: true; running: root.locked && root.lockedUntil > root.now; onTriggered: root.now = Date.now() }
+    Timer { interval: 1000; repeat: true; running: root.locked && !Saver.screensOff && root.lockedUntil > root.now; onTriggered: root.now = Date.now() }
+    Connections {
+        target: Saver
+        function onScreensOffChanged() { if (!Saver.screensOff && root.locked && root.lockedUntil > 0) root.now = Date.now(); }
+    }
     FileView {
         path: "/etc/security/faillock.conf"
         printErrors: false
@@ -280,15 +284,23 @@ Scope {
     Timer { id: relockWait; interval: 2000; onTriggered: root.resurface() }
     readonly property bool wantBrightnessFeed: root.locked && !Saver.screensOff
     property string brightnessSock: ""
+    property int feedBackoffMs: 2000
     onWantBrightnessFeedChanged: syncBrightnessFeed()
     function syncBrightnessFeed() {
         if (!wantBrightnessFeed) {
             feedRestart.stop();
+            feedBackoffMs = 2000;
             brightnessFeed.connected = false;
             return;
         }
         if (brightnessSock !== "") brightnessFeed.connected = true;
         else if (!brightnessFind.running) brightnessFind.running = true;
+    }
+    function scheduleFeedRestart() {
+        if (!wantBrightnessFeed || feedRestart.running) return;
+        feedRestart.interval = feedBackoffMs;
+        feedBackoffMs = Math.min(30000, feedBackoffMs * 2);
+        feedRestart.start();
     }
     Process {
         id: brightnessFind
@@ -301,16 +313,16 @@ Scope {
                 if (root.wantBrightnessFeed) brightnessFeed.connected = true;
             }
         }
-        onExited: code => { if (code !== 0 && root.wantBrightnessFeed) feedRestart.start(); }
+        onExited: code => { if (code !== 0 && root.wantBrightnessFeed) root.scheduleFeedRestart(); }
     }
     Socket {
         id: brightnessFeed
         path: root.brightnessSock
         onConnectedChanged: {
-            if (connected) { write('{"action":"watch","part":"osd"}\n'); flush(); }
-            else if (root.wantBrightnessFeed) feedRestart.start();
+            if (connected) { root.feedBackoffMs = 2000; write('{"action":"watch","part":"osd"}\n'); flush(); }
+            else if (root.wantBrightnessFeed) root.scheduleFeedRestart();
         }
-        onError: if (root.wantBrightnessFeed) feedRestart.start()
+        onError: if (root.wantBrightnessFeed) root.scheduleFeedRestart()
         parser: SplitParser {
             onRead: line => {
                 let ev;

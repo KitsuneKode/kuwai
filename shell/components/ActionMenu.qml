@@ -171,7 +171,6 @@ Item {
                         keys: row.modelData.keys || []
                         danger: !!row.modelData.danger
                         selected: menu.sel === row.index
-                        onPointed: on => { if (on) menu.sel = row.index; }
                         onActivated: { menu.open = false; menu.picked(row.modelData.id); }
                     }
                 }

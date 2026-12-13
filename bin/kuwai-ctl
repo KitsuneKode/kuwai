@@ -22,7 +22,7 @@ Control the running kuwai.
   kuwai bar [island|waybar]  which top bar: kuwai's island or HyDE's Waybar
   kuwai lock [--wait]        lock with kuwai's lock screen (--wait: until it is locked; hyprlock if the shell is down)
   kuwai fade [start|stop]    darken the screens before the idle lock
-  kuwai caffeine [on [1h|until|charging]|off|toggle|status]   keep the screen as it is (the lock still comes after an hour away)
+  kuwai caffeine [on [1h|until|charging]|off|toggle|status]   prevent idle sleep without disabling automatic locking
   kuwai timer 10m [label]    a timer in the island (cancel · list)
   kuwai pomodoro             start/stop 25/5 focus cycles
   kuwai remind in 20m tea    a reminder ("at 5 call mum", "tomorrow 9am x"; list · clear)

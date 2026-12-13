@@ -101,6 +101,13 @@ Item {
             color: Theme.textTertiary
         }
     }
+    Rectangle {
+        z: -1
+        anchors.fill: parent
+        visible: area.containsMouse && !row.selected
+        color: Theme.rowHover
+        radius: Theme.r2
+    }
     MouseArea {
         id: area
         anchors.fill: parent

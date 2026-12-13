@@ -52,7 +52,9 @@ from the end of the hold or the last input, whichever is later.
 
 | Hold | Saver | Dim | Lock | Screens off | Sleep |
 |---|---|---|---|---|---|
-| Caffeine | held ¹ | held | held | held | held |
+| Caffeine: Computer | chosen look ¹ | normal | normal | normal | held |
+| Caffeine: Computer and displays | chosen look ¹ | held | normal | held | held |
+| Presentation (one hour) | held | held | held | held | held |
 | An app asking (a video in a window: D-Bus or Wayland inhibit) | held | held | until *lock anyway* | held | held |
 | A fullscreen window (a game, a film's menu) | held | held | until *lock anyway* | held | held |
 | An app on your keep-awake list, on a screen you can see | held | held | until *lock anyway* | held | held |
@@ -63,8 +65,7 @@ from the end of the hold or the last input, whichever is later.
 | An agent, a T3 thread or an update working, on power | — | — | — | held ³ | held ⁴ |
 | Omarchy's stay-awake file | held | held | until *lock anyway* | held | held |
 
-1. Unless the saver is set to *Always* or *With Caffeine*: then it is Caffeine's
-   own screen (a desk clock), and the rest stays held.
+1. *Always* and *With Caffeine* show the saver before locking. The saver is not a lock.
 2. `idleNoSleepWhilePlaying`; 10 s after it stops, sleep may come.
 3. `idleScreensWhileWork`: an external monitor that sleeps can disconnect,
    and Hyprland moves its windows. On the lock screen the same hold applies.
@@ -80,16 +81,16 @@ keep the saver or the lock away. `shell/services/idleRules.mjs` holds the
 matching and the *Right now* card at the top of the page, which names every
 hold and the next step as they change.
 
-Once locked, only that last hold applies: the saver over the lock and the
-screens off come whatever else is running, Caffeine included. You locked;
-nobody is reading.
+Once locked, the screen-off timer starts again. It waits for a display hold
+or *Keep screens on while work runs*. Turning off *Turn screens off on idle*
+pauses both timers without replacing their durations. When automatic locking
+is set to Never, the screen-off time starts at the last input instead.
 
 **Lock anyway** (Settings → Idle → *When kept awake, lock after*;
 `idleAwakeLockMins`, 1 h): a hold that can be left behind (a video tab, a game
 on its menu, an app that asked and never let go) can't keep the machine
 unlocked for the night. The screens fade 15 s first, as before any idle lock.
-It never applies with Caffeine on (you asked for it, and it ends on its own
-timer), in a call, during a screen share or while a film plays. With Lock
+It never applies in a presentation, in a call, during a screen share or while a film plays. With Lock
 set to Never it never locks.
 
 ## Caffeine
@@ -97,18 +98,16 @@ set to Never it never locks.
 One switch: the cup in the island's quick controls, Controls → Display, or
 Super+Shift+C (`kuwai caffeine [on [1h|until|charging]|off|toggle|status]`).
 It lasts what `caffeineFor` says: an hour, until you turn it off, or while
-the charger is in. Until then it keeps the screen as it is: no saver, dim,
-fade, lock, screens off or sleep. Super+L, closing the lid and a sleep from
-the menu still lock. Caffeine set to *until you turn it off* and left on
-keeps the desk open all night: that is what it is for, and *1 hour* is the
-setting for a short read.
+the charger is in. A charging-only hold never starts on battery. Changing
+the duration updates an active hold. The default is an hour, not indefinitely.
+*Computer* prevents idle sleep. *Computer and displays* also stops dimming
+and display power-off. Both respect automatic locking.
 
-Before 4 Dec 2026 Caffeine still locked after *lock anyway* (1 h), with no dim
-or fade before it, because Caffeine held both. The screen-time record of
-3 Dec shows it twice: idle from 15:52:19, locked 16:52:18; the shell
-restarted 21:37:17 (the idle clock starts again with it), locked 22:37:18.
-Caffeine was on (`until you turn it off`), so the 5-minute lock was held and
-only the hour's lock could come.
+For a talk, choose **Present for 1 hour** under Power & Idle. It replaces
+the current hold, suppresses notifications without changing your Focus
+setting, and ends on lock, shell restart, expiry or manual cancellation.
+The lid, explicit sleep and Super+L still lock. These settings control
+kuwai's idle timers, not an external idle manager.
 
 When it turns on the notch shows a small cup for a few seconds
 (`Theme.markNewsMs`), the last of its marks, so behind a waiting agent and a
@@ -119,11 +118,11 @@ it again (scenes `island/caffeine`, `island/caffeine-quiet`,
 `island/budget-caffeine`).
 
 Its state is a file in `$XDG_RUNTIME_DIR/kuwai/caffeine`
-(`{"on":true,"until":…}`): a shell restart keeps it, a logout or reboot ends
-it. One whose hour ran out while the shell was down reads back as off, and
+(`{"on":true,"until":…,"span":"hour"}`): a shell restart keeps it. Across
+logins it is restored only with *Keep across restarts*. Expired holds read back as off, and
 a running one is checked every 15 s against the wall clock (a timer alone
-stops counting while the machine sleeps). For hypridle as a fallback it
-holds a `systemd-inhibit --what=idle` that dies with the shell.
+stops counting while the machine sleeps). Only a presentation uses
+`systemd-inhibit --what=idle`, which dies with the shell.
 
 ## Media keys on the saver
 

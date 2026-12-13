@@ -77,7 +77,8 @@ Column {
     }
 
     property real now: Date.now()
-    Timer { interval: 30000; running: stack.groups.length > 0; repeat: true; onTriggered: stack.now = Date.now() }
+    onVisibleChanged: if (visible) now = Date.now()
+    Timer { interval: 30000; running: stack.visible && !Saver.screensOff && stack.groups.length > 0; repeat: true; onTriggered: stack.now = Date.now() }
     function ago(t) {
         const m = Math.floor((now - t) / 60000);
         return m < 1 ? "now" : m < 60 ? m + "m ago" : Math.floor(m / 60) + "h ago";

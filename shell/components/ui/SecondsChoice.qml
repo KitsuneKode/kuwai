@@ -4,11 +4,17 @@
 import QtQuick
 import qs.config
 import qs.components
+import "../../services/idleLadder.mjs" as Ladder
 
 Segmented {
     property string key
     property var values: [60, 120, 300, 600, 0]
-    options: values.map(v => ({ id: String(v), label: v === 0 ? "Never" : v < 60 ? v + " s" : v < 3600 ? (v % 60 ? (v / 60).toFixed(1) : v / 60) + " min" : v / 3600 + " h" }))
+    options: {
+        const chosen = Settings[key];
+        const times = chosen > 0 && !values.includes(chosen)
+            ? values.concat(chosen).sort((a, b) => (a || Infinity) - (b || Infinity)) : values;
+        return times.map(v => ({ id: String(v), label: v === 0 ? "Never" : Ladder.afterText(v) }));
+    }
     current: String(Settings[key])
     onPicked: id => Settings.set(key, Number(id))
 }

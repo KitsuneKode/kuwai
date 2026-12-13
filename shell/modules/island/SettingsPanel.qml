@@ -1244,7 +1244,7 @@ FocusScope {
                 title: "Right now"
                 SettingsRow {
                     label: Idle.nextText
-                    detail: Idle.holdLines.length ? "" : "Nothing is keeping the screen awake"
+                    detail: Idle.summary
                     Icon { name: Idle.held ? "coffee" : "moon-stars"; color: Theme.textSecondary }
                 }
                 Repeater {
@@ -1253,11 +1253,29 @@ FocusScope {
                         required property var modelData
                         label: modelData.text
                         Chip {
-                            text: Idle.steps.lockAnyway > 0 ? "Until lock anyway" : "Holds every step"
+                            text: modelData.kind === "caffeine" ? Caffeine.purpose : Idle.steps.lockAnyway > 0 ? "Until lock anyway" : "Idle paused"
                             tone: Idle.steps.lockAnyway > 0 ? Theme.textSecondary : Theme.orange
                         }
                     }
                 }
+            }
+            SettingsGroup {
+                title: "On power"
+                enabled: Idle.enabled
+                opacity: enabled ? 1 : 0.45
+                SettingsRow { key: "idleDimAc"; label: "Dim the screen"; SecondsChoice { key: "idleDimAc"; values: [120, 180, 300, 0] } }
+                SettingsRow { key: "idleLockAc"; label: "Lock"; SecondsChoice { key: "idleLockAc"; values: [180, 300, 900, 0] } }
+                SettingsRow { key: "idleOffAc"; label: "Screen off"; detail: !Settings.idlePowerOff ? "Timer paused" : Settings.idleLockAc ? "After locking" : "After last input"; SecondsChoice { key: "idleOffAc"; values: [300, 600, 1200, 1800, 0] } }
+                SettingsRow { key: "idleSleepAc"; label: "Sleep"; SecondsChoice { key: "idleSleepAc"; values: [1800, 3600, 0] } }
+            }
+            SettingsGroup {
+                title: "On battery"
+                enabled: Idle.enabled
+                opacity: enabled ? 1 : 0.45
+                SettingsRow { key: "idleDimBattery"; label: "Dim the screen"; SecondsChoice { key: "idleDimBattery"; values: [30, 60, 120, 0] } }
+                SettingsRow { key: "idleLockBattery"; label: "Lock"; SecondsChoice { key: "idleLockBattery"; values: [120, 180, 600, 0] } }
+                SettingsRow { key: "idleOffBattery"; label: "Screen off"; detail: !Settings.idlePowerOff ? "Timer paused" : Settings.idleLockBattery ? "After locking" : "After last input"; SecondsChoice { key: "idleOffBattery"; values: [60, 120, 300, 600, 0] } }
+                SettingsRow { key: "idleSleepBattery"; label: "Sleep"; SecondsChoice { key: "idleSleepBattery"; values: [600, 900, 1800, 0] } }
             }
             PowerModeGroups { width: parent.width }
             // Wellbeing (services/Wellbeing): two quiet nudges on the notch.
@@ -1305,17 +1323,16 @@ FocusScope {
                     }
                 }
                 SettingsRow {
-                    label: "Turn screens off on idle (DPMS)"
-                    detail: (Settings.idleOffAc > 0 || Settings.idleOffBattery > 0)
-                        ? "Screens power down after the timers below"
-                        : "Off — screens stay lit and never enter DPMS off"
+                    key: "idlePowerOff"
+                    label: "Turn screens off on idle"
+                    enabled: Idle.enabled
+                    detail: !Settings.idlePowerOff ? "Timers paused. Your times are saved."
+                        : !Settings.idleOffAc && !Settings.idleOffBattery ? "Choose a time below. Both are set to Never."
+                        : "Use the separate times for power and battery"
                     Toggle {
-                        on: Settings.idleOffAc > 0 || Settings.idleOffBattery > 0
-                        onToggled: {
-                            const enable = !(Settings.idleOffAc > 0 || Settings.idleOffBattery > 0);
-                            Settings.set("idleOffAc", enable ? 300 : 0);
-                            Settings.set("idleOffBattery", enable ? 120 : 0);
-                        }
+                        on: Settings.idlePowerOff
+                        label: "Turn screens off on idle"
+                        onToggled: Settings.set("idlePowerOff", !Settings.idlePowerOff)
                     }
                 }
                 SettingsRow {
@@ -1353,13 +1370,33 @@ FocusScope {
                     }
                 }
                 SettingsRow {
+                    key: "caffeineEffect"
+                    label: "Caffeine keeps on"
+                    detail: "Your automatic lock still applies"
+                    Segmented {
+                        options: [{ id: "awake", label: "Computer" }, { id: "displays", label: "Computer and displays" }]
+                        current: Settings.caffeineEffect
+                        onPicked: id => Settings.set("caffeineEffect", id)
+                    }
+                }
+                SettingsRow {
                     key: "caffeineFor"
                     label: "Caffeine lasts"
-                    detail: Caffeine.on ? "On now, " + Caffeine.endsText : "Keeps the screens on"
+                    detail: Caffeine.needsPower ? "Plug in first or choose a different duration" : Caffeine.on ? Caffeine.purpose + ", " + Caffeine.endsText : "Applies when you turn Caffeine on"
                     Segmented {
                         options: [{ id: "hour", label: "1 hour" }, { id: "until", label: "Until off" }, { id: "charging", label: "While charging" }]
                         current: Settings.caffeineFor
                         onPicked: id => Settings.set("caffeineFor", id)
+                    }
+                }
+                SettingsRow {
+                    label: "Presentation"
+                    detail: Caffeine.presenting ? "Automatic lock paused " + Caffeine.endsText : "Hold the screen, automatic lock and notifications for one hour"
+                    Button {
+                        height: Theme.sp(30); size: Theme.tSub
+                        enabled: Idle.enabled
+                        text: Caffeine.presenting ? "End presentation" : "Present for 1 hour"
+                        onClicked: Caffeine.presenting ? Caffeine.stop() : Caffeine.start("hour", true)
                     }
                 }
                 SettingsRow {
@@ -1371,7 +1408,7 @@ FocusScope {
                 SettingsRow {
                     key: "idleAwakeLockMins"
                     label: "When kept awake, lock after"
-                    detail: "Not with Caffeine, in a call or while a film plays"
+                    detail: "Except during presentations, calls, sharing or video"
                     Segmented {
                         options: [{ id: "30", label: "30 min" }, { id: "60", label: "1 h" }, { id: "120", label: "2 h" }, { id: "240", label: "4 h" }]
                         current: String(Settings.idleAwakeLockMins)
@@ -1481,22 +1518,6 @@ FocusScope {
                         }
                     }
                 }
-            }
-            SettingsGroup {
-                title: "On power"
-                opacity: Settings.idleOwner === "shell" ? 1 : 0.45
-                SettingsRow { key: "idleDimAc"; label: "Dim the screen"; SecondsChoice { key: "idleDimAc"; values: [120, 180, 300, 0] } }
-                SettingsRow { key: "idleLockAc"; label: "Lock"; SecondsChoice { key: "idleLockAc"; values: [180, 300, 900, 0] } }
-                SettingsRow { key: "idleOffAc"; label: "Screen off"; detail: "On the lock screen"; SecondsChoice { key: "idleOffAc"; values: [300, 600, 1200, 1800, 0] } }
-                SettingsRow { key: "idleSleepAc"; label: "Sleep"; SecondsChoice { key: "idleSleepAc"; values: [1800, 3600, 0] } }
-            }
-            SettingsGroup {
-                title: "On battery"
-                opacity: Settings.idleOwner === "shell" ? 1 : 0.45
-                SettingsRow { key: "idleDimBattery"; label: "Dim the screen"; SecondsChoice { key: "idleDimBattery"; values: [30, 60, 120, 0] } }
-                SettingsRow { key: "idleLockBattery"; label: "Lock"; SecondsChoice { key: "idleLockBattery"; values: [120, 180, 600, 0] } }
-                SettingsRow { key: "idleOffBattery"; label: "Screen off"; detail: "On the lock screen"; SecondsChoice { key: "idleOffBattery"; values: [60, 120, 300, 600, 0] } }
-                SettingsRow { key: "idleSleepBattery"; label: "Sleep"; SecondsChoice { key: "idleSleepBattery"; values: [600, 900, 1800, 0] } }
             }
         }
     }

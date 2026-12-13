@@ -18,11 +18,12 @@ Item {
     visible: player !== null
     width: Theme.sp(430); height: Math.max(76, words.implicitHeight + Theme.s5)
 
-    PwObjectTracker { objects: PwState.defaultSink ? [PwState.defaultSink] : [] }
+    PwObjectTracker { objects: media.visible && !Saver.screensOff && PwState.defaultSink ? [PwState.defaultSink] : [] }
     PwNodePeakMonitor {
         id: peak
         node: PwState.defaultSink
-        enabled: media.visible && media.live && media.player && media.player.isPlaying
+        enabled: media.visible && media.live && !Saver.screensOff && !over.hovered && !Theme.reduceMotion && media.player && media.player.isPlaying
+        onEnabledChanged: if (!enabled) media.shown = 0
     }
     // Someone's at the lock screen (LockView.awake): without them the bars
     // rest at a still shape instead of redrawing 20 times a second all night.
@@ -65,7 +66,7 @@ Item {
         x: 13; anchors.verticalCenter: parent.verticalCenter
         width: 50; height: 50; radius: Theme.r2
         color: Theme.wash(2)
-        Image { anchors.fill: parent; source: { const u = media.player ? (media.player.trackArtUrl || "") : ""; return /^file:\/\//i.test(u) ? u : Media.art === u ? Media.safeArt : ""; } sourceSize: Qt.size(100, 100); fillMode: Image.PreserveAspectCrop; asynchronous: true; cache: false }
+        Image { anchors.fill: parent; source: { if (!media.visible || Saver.screensOff) return ""; const u = media.player ? (media.player.trackArtUrl || "") : ""; return /^file:\/\//i.test(u) ? u : Media.art === u ? Media.safeArt : ""; } sourceSize: Qt.size(100, 100); fillMode: Image.PreserveAspectCrop; asynchronous: true; cache: false }
     }
     Column {
         id: words

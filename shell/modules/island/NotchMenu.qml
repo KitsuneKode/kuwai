@@ -59,7 +59,8 @@ FocusScope {
         }
         list.push({ kind: "separator", id: "sep-toggles" });
         list.push({ kind: "checkbox", id: "dnd", text: "Do Not Disturb", icon: "moon-stars", checked: Notifs.dnd, enabled: true });
-        list.push({ kind: "checkbox", id: "caffeine", text: "Caffeine", icon: "coffee", checked: Caffeine.on, enabled: true });
+        list.push({ kind: "checkbox", id: "caffeine", text: "Caffeine", detail: Caffeine.needsPower ? "Plug in" : Caffeine.presenting ? "Presenting" : Caffeine.on ? Caffeine.endsText : "", icon: "coffee", checked: Caffeine.on, enabled: !Caffeine.needsPower });
+        list.push({ kind: "item", id: "idle", text: "Dim, lock & screen off", icon: "monitor", enabled: true });
         return list;
     }
 
@@ -114,6 +115,7 @@ FocusScope {
         else if (id === "show-hidden") root.showHidden();
         else if (id === "dnd") Notifs.toggleUserDnd();
         else if (id === "caffeine") Caffeine.toggle();
+        else if (id === "idle") { Island.settingsPage = "power"; Island.open("settings", root.screenName, root.byKeys ? "key" : "pointer", "island"); }
         else if (id === "updates") Island.open("updates", root.screenName, "pointer", "island");
         else if (id === "lock") Island.lock();
         else if (id === "power") Island.open("power", root.screenName, "pointer", "island");
@@ -145,7 +147,14 @@ FocusScope {
         e.accepted = true;
         const key = e.key;
         const footerStart = root.listEntries.length;
-        if (key === Qt.Key_Escape || key === Qt.Key_Tab || key === Qt.Key_Backtab || key === Qt.Key_Menu) root.shown = false;
+        if (key === Qt.Key_Escape || key === Qt.Key_Menu) root.shown = false;
+        else if (key === Qt.Key_Tab || key === Qt.Key_Backtab) {
+            root.byKeys = true;
+            const back = key === Qt.Key_Backtab || (e.modifiers & Qt.ShiftModifier);
+            root.current = root.current >= footerStart ? (back ? MenuLogic.last(root.listEntries) : MenuLogic.first(root.listEntries))
+                : back ? root.entries.length - 1 : footerStart;
+            root.ensureVisible(root.current);
+        }
         else if (key === Qt.Key_Down) { root.byKeys = true; root.current = MenuLogic.step(root.entries, root.current, 1); root.ensureVisible(root.current); }
         else if (key === Qt.Key_Up) { root.byKeys = true; root.current = MenuLogic.step(root.entries, root.current, -1); root.ensureVisible(root.current); }
         else if (key === Qt.Key_Right && root.current >= footerStart) {
@@ -260,13 +269,13 @@ FocusScope {
                                     id: trailSlot
                                     visible: row.isCheck || !!row.modelData.detail
                                     anchors { right: parent.right; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
-                                    width: row.isCheck ? togglePill.width : detailLabel.implicitWidth
+                                    width: (row.isCheck ? togglePill.width : 0) + (detailLabel.visible ? detailLabel.implicitWidth + (row.isCheck ? Theme.s2 : 0) : 0)
                                     height: parent.height
 
                                     Label {
                                         id: detailLabel
-                                        visible: !row.isCheck && !!row.modelData.detail
-                                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                                        visible: !!row.modelData.detail
+                                        anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                                         text: row.modelData.detail || ""
                                         size: Theme.tFootnote
                                         weight: Theme.wMedium
@@ -295,13 +304,21 @@ FocusScope {
                                 }
                             }
 
+                            Rectangle {
+                                z: -1
+                                anchors.fill: parent
+                                visible: rowArea.containsMouse && root.current !== row.index
+                                color: Theme.rowHover
+                                radius: Theme.r2
+                            }
                             MouseArea {
+                                id: rowArea
                                 anchors.fill: parent
                                 enabled: !row.sep && row.isEnabled
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
                                 onContainsMouseChanged: {
-                                    if (containsMouse) { root.byKeys = false; root.current = row.index; }
+                                    if (containsMouse && !root.byKeys) root.current = row.index;
                                     else if (root.current === row.index && !root.byKeys) root.current = -1;
                                 }
                                 onClicked: root.choose(row.index)
@@ -354,7 +371,7 @@ FocusScope {
                         radius: Theme.r2
                         color: accented
                             ? Qt.alpha(Theme.accent, selected ? 0.28 : 0.16)
-                            : selected ? (root.byKeys ? Theme.wash(3) : Theme.rowHover) : "transparent"
+                            : selected ? (root.byKeys ? Theme.wash(3) : Theme.rowHover) : pillArea.containsMouse ? Theme.rowHover : "transparent"
                         border.width: selected && root.byKeys ? 2 : 0
                         border.color: Theme.edge(4)
                         scale: pillArea.pressed ? Theme.pressScaleSmall : 1
@@ -388,7 +405,7 @@ FocusScope {
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onContainsMouseChanged: {
-                                if (containsMouse) { root.byKeys = false; root.current = pill.entryIndex; }
+                                if (containsMouse && !root.byKeys) root.current = pill.entryIndex;
                                 else if (root.current === pill.entryIndex && !root.byKeys) root.current = -1;
                             }
                             onClicked: root.choose(pill.entryIndex)

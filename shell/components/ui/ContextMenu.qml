@@ -243,7 +243,7 @@ QtObject {
                                 selected: ov.current === index
                                 onCanChanged: if (!can && ov.current === index) ov.current = -1
                                 onPointed: on => {
-                                    if (on) { ov.byKeys = false; ov.current = index; }
+                                    if (on && !ov.byKeys) ov.current = index;
                                     else if (ov.current === index && !ov.byKeys) ov.current = -1;
                                 }
                                 onActivated: menu.choose(index)

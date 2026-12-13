@@ -104,7 +104,8 @@ test('the next step is the ladder\'s first unheld step', () => {
   expect(nextStep({ held: false, steps: ladder({ ...base, saverWhen: 'always' }) })).toBe('Next: Screensaver in 2 min');
   expect(nextStep({ held: false, steps: ladder({ ...base, dim: 0 }) })).toBe('Next: Lock in 5 min');
   expect(nextStep({ held: true, steps: ladder({ ...base, awake: true }) })).toBe('Next: Lock anyway in 1 h');
-  expect(nextStep({ held: true, steps: ladder({ ...base, caffeine: true, saverWhen: 'off' }) })).toBe('All idle timers held');
+  expect(nextStep({ held: true, steps: ladder({ ...base, caffeine: true, saverWhen: 'off' }) })).toBe('Next: Dim in 3 min');
+  expect(nextStep({ held: true, steps: ladder({ ...base, presentation: true }) })).toBe('All idle timers held');
   expect(nextStep({ held: true, steps: ladder({ ...base, caffeine: true }) })).toBe('Next: Screensaver in 2 min');
   expect(nextStep({ held: false, steps: ladder({ ...base, dim: 0, lock: 0, off: 0 }) })).toBe('No idle steps set');
   expect(nextStep({ enabled: false, held: false, steps: ladder(base) })).toBe('Your own setup handles idle');

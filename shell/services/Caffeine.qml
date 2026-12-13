@@ -1,8 +1,3 @@
-// Caffeine: the screen stays as it is (docs/IDLE.md): no screensaver unless
-// you chose it for Caffeine, no dim, no lock, no screens off, no sleep, until
-// it ends. Super+L, the lid and a sleep still lock. It lasts an hour, until
-// turned off, or while charging (Settings.caffeineFor), survives a shell
-// restart (a file in $XDG_RUNTIME_DIR) and ends with the session.
 pragma Singleton
 
 import QtQuick
@@ -17,20 +12,31 @@ Singleton {
     property bool on: false
     property real until: 0
     property bool loaded: false
+    property bool presenting: false
+    readonly property bool displays: on && !presenting && Settings.caffeineEffect === "displays"
+    readonly property string purpose: presenting ? "Presentation" : displays ? "Displays on" : "Keep awake"
+    readonly property bool needsPower: !on && Settings.caffeineFor === "charging" && UPower.onBattery
     function toggle() { if (on) stop(); else start(Settings.caffeineFor); }
-    function start(span) {
-        until = Ladder.caffeineUntil(span || Settings.caffeineFor, Date.now());
-        if (until === -1 && UPower.onBattery) until = 0;
+    function start(span, present = false) {
+        if (!loaded) return;
+        const now = Date.now();
+        const end = Ladder.caffeineUntil(present ? "hour" : span || Settings.caffeineFor, now);
+        if (Ladder.caffeineOver(end, now, UPower.onBattery)) {
+            stop();
+            return;
+        }
+        until = end;
+        presenting = present;
         on = true;
         save();
     }
-    function stop() { on = false; until = 0; save(); }
+    function stop() { on = false; presenting = false; until = 0; save(); }
     property bool news: false
     onOnChanged: { news = on && loaded; if (news) newsFor.restart(); else newsFor.stop(); }
     Timer { id: newsFor; interval: Theme.markNewsMs; onTriggered: root.news = false }
     function save() {
         if (!loaded) return;
-        const body = JSON.stringify({ on: on, until: until }) + "\n";
+        const body = JSON.stringify({ on: on && !presenting, until: until, span: until === 0 ? "until" : until < 0 ? "charging" : "hour" }) + "\n";
         state.setText(body);
         if (Settings.caffeinePersist) savedState.setText(body);
     }
@@ -46,6 +52,7 @@ Singleton {
         onTriggered: root.expire()
     }
     Connections { target: UPower; function onOnBatteryChanged() { root.expire(); } }
+    Connections { target: Saver; function onLockedChanged() { if (Saver.locked && root.presenting) root.stop(); else root.expire(); } }
 
     // Settings → Idle → Keep awake (caffeineMode):
     //   manual   the cup only (default)
@@ -72,25 +79,31 @@ Singleton {
     readonly property var reasons: Settings.caffeineMode === "work" ? workNow : []
     readonly property bool working: reasons.length > 0
     readonly property string why: working ? "Staying up: " + reasons.join(", ") : ""
-    property bool fresh: false            // no state file: a new session
+    property bool runtimeReady: false
+    property string runtimeText: ""
+    property bool fresh: false
     property string persistedText: ""
     property bool persistedReady: false
     function startOn() {
-        if (!fresh || !Settings.loaded || !persistedReady) return;
-        fresh = false;
-        if (Settings.caffeinePersist && persistedText !== "") {
-            const got = Ladder.caffeineRead(persistedText, Date.now(), UPower.onBattery);
-            if (got.on) { on = true; until = got.until; save(); return; }
-        }
-        if (Settings.caffeineMode === "login") start("until");
+        if (loaded || !runtimeReady || !Settings.loaded || !persistedReady) return;
+        const text = fresh ? (Settings.caffeinePersist ? persistedText : "") : runtimeText;
+        const got = Ladder.caffeineRead(text, Date.now(), UPower.onBattery, Settings.caffeineFor);
+        until = got.until;
+        on = got.on;
+        loaded = true;
+        if (fresh && !on && Settings.caffeineMode === "login") start(Settings.caffeineFor);
+        else if (!fresh || on || text) save();
+        adopt.running = true;
     }
     Connections {
         target: Settings
         function onLoadedChanged() { if (Settings.loaded) root.startOn(); }
         function onCaffeinePersistChanged() {
             if (!root.loaded) return;
-            savedState.setText(Settings.caffeinePersist ? JSON.stringify({ on: root.on, until: root.until }) + "\n" : JSON.stringify({ on: false, until: 0 }) + "\n");
+            if (Settings.caffeinePersist) root.save();
+            else savedState.setText(JSON.stringify({ on: false, until: 0 }) + "\n");
         }
+        function onCaffeineForChanged() { if (root.loaded && root.on && !root.presenting) root.start(Settings.caffeineFor); }
     }
     FileView {
         id: savedState
@@ -103,13 +116,8 @@ Singleton {
         id: state
         path: Paths.runtime + "/kuwai/caffeine"
         printErrors: false
-        onLoaded: {
-            const got = Ladder.caffeineRead(text(), Date.now(), UPower.onBattery);
-            root.on = got.on; root.until = got.until; root.loaded = true;
-            if (!got.on) root.save();
-            adopt.running = true;
-        }
-        onLoadFailed: { root.loaded = true; adopt.running = true; root.fresh = true; if (Settings.loaded) root.startOn(); }
+        onLoaded: { root.runtimeText = text(); root.runtimeReady = true; root.startOn(); }
+        onLoadFailed: { root.runtimeReady = true; root.fresh = true; root.startOn(); }
     }
 
     // The old Caffeine (idle-inhibitor-toggle.sh → caffeine-mode.service, a
@@ -120,7 +128,7 @@ Singleton {
         id: adopt
         command: ["sh", "-c", "systemctl --user is-active --quiet caffeine-mode.service && systemctl --user stop caffeine-mode.service && echo adopted"]
         stdout: StdioCollector {
-            onStreamFinished: if (text.trim() === "adopted") root.start("until")
+            onStreamFinished: if (!root.on && text.trim() === "adopted") root.start(Settings.caffeineFor)
         }
     }
 
@@ -131,7 +139,7 @@ Singleton {
     // still blocking idle: eight of them had piled up.
     Process {
         id: hold
-        running: root.loaded && root.on && root.swept
+        running: root.loaded && root.presenting && root.swept
         command: ["setpriv", "--pdeathsig", "KILL", "--", "systemd-inhibit", "--what=idle", "--who=kuwai", "--why=Caffeine", "--mode=block",
                   "setpriv", "--pdeathsig", "KILL", "--", "sleep", "infinity"]
     }
@@ -148,6 +156,6 @@ Singleton {
         function on(span: string): void { root.start(span === "1h" || span === "hour" ? "hour" : span === "charging" ? "charging" : span === "until" ? "until" : Settings.caffeineFor); }
         function off(): void { root.stop(); }
         function toggle(): void { root.toggle(); }
-        function status(): string { return JSON.stringify({ on: root.on, until: root.until, ends: root.endsText }); }
+        function status(): string { return JSON.stringify({ on: root.on, until: root.until, ends: root.endsText, purpose: root.purpose }); }
     }
 }

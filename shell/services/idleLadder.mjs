@@ -15,7 +15,7 @@ const warnAt = t => (t > 2 * fadeLead ? t - fadeLead : 0);
  * later unless something is touched. `off` is a step before any lock only
  * when Lock is Never.
  *
- * Caffeine holds every unlocked step, the lock included, until it ends.
+ * Only a timed presentation holds every unlocked step.
  * `awake` (a fullscreen window, an app's hold, dictation) holds them too,
  * but the lock still comes at `lockAnyway`, after a fade of its own, unless
  * someone is `watching` (a call, a share, a film playing).
@@ -31,13 +31,17 @@ const warnAt = t => (t > 2 * fadeLead ? t - fadeLead : 0);
  * @param {string} o.saverBattery  "still" | "same" | "off"
  * @param {number} o.lockSaverMins  Settings.lockSaverMins; 0 never
  * @param {boolean} o.caffeine
+ * @param {boolean} [o.presentation]
+ * @param {boolean} [o.displays]
+ * @param {boolean} [o.working]
  * @param {boolean} o.awake
  * @param {boolean} o.watching
  * @param {number} o.awakeLock  seconds
  * @returns {{saver: number, dim: number, fade: number, lock: number, anywayFade: number, lockAnyway: number, off: number, sleep: number, lockSaver: number, lockedOff: number, look: "still"|"same"}}
  */
 export function ladder(o) {
-    const dim = secs(o.dim), off = secs(o.off), lock = secs(o.lock), sleep = secs(o.sleep);
+    const dim = o.displays ? 0 : secs(o.dim), off = o.displays ? 0 : secs(o.off);
+    const lock = secs(o.lock), sleep = o.caffeine || o.working ? 0 : secs(o.sleep);
     const awakeLock = secs(o.awakeLock) || awakeLockDefault;
     const when = o.saverWhen || "caffeine";
     const onBattery = !!o.battery;
@@ -47,25 +51,23 @@ export function ladder(o) {
     const look = onBattery && batteryLook === "still" ? "still" : "same";
     const saverOff = when === "off" || (onBattery && batteryLook === "off");
     const caffeine = !!o.caffeine;
-    const held = caffeine || !!o.awake;
+    const held = o.presentation || o.awake;
 
     const lockedOff = off;
     const restAt = saverOff ? 0 : secs(o.lockSaverMins) * 60;
     const lockSaver = restAt > 0 && (lockedOff === 0 || restAt < lockedOff) ? restAt : 0;
-    const lockAnyway = !caffeine && !o.watching && lock > 0 ? Math.max(lock, awakeLock) : 0;
+    const lockAnyway = !o.presentation && !o.watching && lock > 0 ? Math.max(lock, awakeLock) : 0;
     const anywayFade = warnAt(lockAnyway);
     const onLock = { lockSaver, lockedOff, lockAnyway, anywayFade, look };
 
     if (held) {
-        const mine = !saverOff && (when === "caffeine" || when === "always") && caffeine && !o.awake;
-        const cap = lockAnyway > 0 ? (anywayFade || lockAnyway) - fadeLead : Infinity;
-        return Object.assign({ saver: mine ? Math.max(1, Math.min(own, cap)) : 0, dim: 0, fade: 0, lock: 0, off: 0, sleep: 0 }, onLock);
+        return Object.assign({ saver: 0, dim: 0, fade: 0, lock: 0, off: 0, sleep: 0 }, onLock);
     }
 
     const fade = warnAt(lock);
     const offNow = lock > 0 ? 0 : off;
     let saver = 0;
-    if (!saverOff && when === "always") {
+    if (!saverOff && (when === "always" || (when === "caffeine" && caffeine))) {
         const caps = [own];
         if (dim > 0) caps.push(dim);
         const end = lock || offNow;
@@ -137,9 +139,8 @@ export function longIdle(mins, saverAfter, lockAfter, offAfter) {
  * @returns {number}
  */
 export function caffeineUntil(span, now) {
-    if (span === "hour") return now + 3600 * 1000;
     if (span === "charging") return -1;
-    return 0;
+    return span === "until" ? 0 : now + 3600 * 1000;
 }
 
 /**
@@ -148,17 +149,18 @@ export function caffeineUntil(span, now) {
  * @param {string} text
  * @param {number} now  epoch ms
  * @param {boolean} battery
+ * @param {string} [preference]
  * @returns {{on: boolean, until: number}}
  */
-export function caffeineRead(text, now, battery) {
+export function caffeineRead(text, now, battery, preference = "until") {
     const t = String(text || "").trim();
-    if (t === "on") return { on: true, until: 0 };
+    if (t === "on") return { on: preference === "until", until: 0 };
     let v = null;
     try { v = JSON.parse(t); } catch (e) { return { on: false, until: 0 }; }
     if (!v || v.on !== true) return { on: false, until: 0 };
-    const until = Number(v.until) || 0;
-    if (until > 0 && until <= now) return { on: false, until: 0 };
-    if (until === -1 && battery) return { on: false, until: 0 };
+    const until = v.until;
+    if (!Number.isSafeInteger(until) || until < -1 || caffeineOver(until, now, battery)
+        || (until === 0 && (v.span || preference) !== "until")) return { on: false, until: 0 };
     return { on: true, until };
 }
 

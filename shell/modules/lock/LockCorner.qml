@@ -20,16 +20,18 @@ Item {
     opacity: shown
     transform: Translate { x: (1 - corner.shown) * 16 * (Theme.reduceMotion ? 0 : 1) }
 
+    onVisibleChanged: if (!visible && sweep.running) { sweep.stop(); status.shownPct = -1; }
+
     IslandStatus {
         id: status
         tint: Qt.rgba(1, 1, 1, 0.92)
         bluetoothWhenOn: true
         overPicture: true
         // The picture behind is anything; a soft shadow keeps white legible.
-        layer.enabled: true
+        layer.enabled: corner.visible && corner.shown > 0.01 && !Saver.screensOff
         layer.smooth: true
         layer.effect: MultiEffect { shadowEnabled: true; shadowBlur: 0.5; shadowOpacity: 0.45; shadowVerticalOffset: 1; shadowHorizontalOffset: 0 }
-        onOnACChanged: if (onAC) corner.plugged()
+        onOnACChanged: if (onAC && corner.visible && !Saver.screensOff) corner.plugged()
     }
 
     function plugged() {

@@ -555,6 +555,18 @@
       "restartScope": "live"
     },
     {
+      "key": "idlePowerOff",
+      "type": "boolean",
+      "default": true,
+      "section": "power",
+      "label": "Turn screens off on idle",
+      "detail": "Pause both screen-off timers without changing their durations",
+      "group": "",
+      "searchTerms": "screen display off dpms battery power",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
       "key": "idleDimAc",
       "type": "integer",
       "default": 180,
@@ -775,9 +787,23 @@
       "restartScope": "live"
     },
     {
+      "key": "caffeineEffect",
+      "type": "string",
+      "default": "awake",
+      "enum": ["awake", "displays"],
+      "maxLength": 512,
+      "section": "power",
+      "label": "Caffeine keeps on",
+      "detail": "Automatic locking stays on",
+      "group": "",
+      "searchTerms": "caffeine sleep displays dim lock keep awake presentation",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
       "key": "caffeineFor",
       "type": "string",
-      "default": "until",
+      "default": "hour",
       "enum": [
         "hour",
         "until",

@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
+import { functions } from '../helpers/qml.mjs';
 import { ladder, afterText, fadeLead, longIdle, lockStill, lockDimAt, caffeineUntil, caffeineRead, caffeineOver, screensStep } from '../../shell/services/idleLadder.mjs';
 
 const read = p => readFileSync(new URL('../../' + p, import.meta.url), 'utf8');
@@ -56,12 +57,62 @@ test('the chart in docs/IDLE.md is the defaults', () => {
   for (const line of ['3:00', '4:45', '5:00', '1:00', '2:45', '3:00', '20:00', '2:00', '15:00', '1:00:00']) expect(doc).toContain(line);
 });
 
-test('3 Dec: Caffeine on and an hour away no longer locks, and nothing else it holds comes either', () => {
-  const owner = { ...defaults(false), lock: 300, caffeine: true, saverWhen: 'caffeine' };
+test('only presenting suppresses the lock and saver together', () => {
+  const owner = { ...defaults(false), lock: 300, caffeine: true, presentation: true, saverWhen: 'caffeine' };
   const l = ladder(owner);
   expect([l.dim, l.fade, l.lock, l.lockAnyway, l.anywayFade, l.off, l.sleep]).toEqual([0, 0, 0, 0, 0, 0, 0]);
-  expect(walk(l, 6 * 3600, unlockedAt)).toEqual(['active', 'saver']);
+  expect(walk(l, 3600, unlockedAt)).toEqual(['active']);
   expect(ladder({ ...owner, battery: true, sleep: 900 }).sleep).toBe(0);
+});
+
+test('sleep and display holds never cancel the configured lock', () => {
+  for (const battery of [false, true]) {
+    const normal = defaults(battery);
+    const awake = ladder({ ...normal, caffeine: true });
+    expect(awake).toMatchObject({ lock: normal.lock, dim: normal.dim, lockedOff: normal.off, sleep: 0 });
+    const lit = ladder({ ...normal, caffeine: true, displays: true });
+    expect(lit).toMatchObject({ lock: normal.lock, dim: 0, lockedOff: 0, sleep: 0 });
+    expect(ladder({ ...normal, lock: 0, displays: true }).off).toBe(0);
+    expect(ladder({ ...normal, working: true })).toMatchObject({ dim: normal.dim, lock: normal.lock, sleep: 0 });
+  }
+});
+
+test('never turn a charging-only hold or invalid state into an indefinite one', () => {
+  const now = 1000;
+  expect(caffeineRead('{"on":true,"until":0}', now, false, 'charging').on).toBe(false);
+  expect(caffeineRead('{"on":true,"until":0,"span":"until"}', now, false, 'charging').on).toBe(true);
+  for (const until of [null, -4, 'broken', caffeineUntil('charging', now)])
+    expect(caffeineRead(JSON.stringify({ on: true, until }), now, true).on).toBe(false);
+  expect(caffeineUntil('bad', now)).toBe(now + 3600000);
+});
+
+test('Caffeine waits for all three inputs; runtime off beats saved on and login', () => {
+  const writes = [];
+  const svc = functions('shell/services/Caffeine.qml', ['startOn', 'start', 'stop', 'save', 'expire'], {
+    Settings: { loaded: false, caffeineMode: 'login', caffeinePersist: true, caffeineFor: 'charging' },
+    Ladder: { caffeineUntil, caffeineOver, caffeineRead }, UPower: { onBattery: true },
+    loaded: false, runtimeReady: true, fresh: false, persistedReady: true, presenting: false,
+    runtimeText: 'off', persistedText: '{"on":true,"until":0}', adopt: {},
+    on: false, until: 0, state: { setText: s => writes.push(JSON.parse(s)) },
+    savedState: { setText: s => writes.push(JSON.parse(s)) },
+  });
+  svc.startOn();
+  expect(writes).toEqual([]);
+  svc.Settings.loaded = true;
+  svc.startOn();
+  expect(svc.on).toBe(false);
+  svc.start('charging');
+  expect(svc.on).toBe(false);
+  svc.UPower.onBattery = false;
+  svc.start('charging');
+  expect(writes.at(-1)).toMatchObject({ on: true, until: -1 });
+  svc.UPower.onBattery = true;
+  svc.expire();
+  expect(writes.at(-1).on).toBe(false);
+  svc.start('until', true);
+  expect(svc.on).toBe(true);
+  expect(svc.until).toBeGreaterThan(Date.now());
+  expect(writes.slice(-2).map(w => w.on)).toEqual([false, false]);
 });
 
 test('Caffeine never touches the lock screen: once locked by hand its saver and screens off still come', () => {
@@ -117,11 +168,11 @@ test('"Always" brings a saver before the dim and under Caffeine; "With Caffeine"
   expect(ladder({ ...defaults(false), saverWhen: 'caffeine' }).saver).toBe(0);
   expect(ladder({ ...defaults(false), saverWhen: 'caffeine', caffeine: true }).saver).toBe(120);
   expect(ladder({ ...defaults(false), saverWhen: 'always', caffeine: true }).saver).toBe(120);
-  expect(ladder({ ...defaults(false), saverWhen: 'always', caffeine: true, saverMins: 10 }).saver).toBe(600);
+  expect(ladder({ ...defaults(false), saverWhen: 'always', caffeine: true, saverMins: 10 }).saver).toBe(180);
   expect(ladder({ ...defaults(false), saverWhen: 'always', caffeine: true, awake: true }).saver).toBe(0);
   expect(ladder({ ...defaults(false), saverWhen: 'caffeine', caffeine: true, awake: true }).saver).toBe(0);
   expect(ladder({ ...defaults(false), saverWhen: 'caffeine', awake: true }).saver).toBe(0);
-  expect(ladder({ ...defaults(false), saverWhen: 'caffeine', caffeine: true, saverMins: 10 }).saver).toBe(600);
+  expect(ladder({ ...defaults(false), saverWhen: 'caffeine', caffeine: true, saverMins: 10 }).saver).toBe(180);
 });
 
 test('on battery the saver is the still look, or none', () => {

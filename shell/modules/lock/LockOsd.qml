@@ -33,12 +33,12 @@ Item {
     Timer { id: hideLater; interval: 1400; onTriggered: hud.shown = false }
     // Nothing on arrival: values settling aren't news.
     property bool armed: false
-    Timer { interval: 600; running: hud.active; onTriggered: hud.armed = true }
+    Timer { interval: 600; running: hud.active && !Saver.screensOff; onTriggered: hud.armed = true }
     onActiveChanged: if (!active) { armed = false; shown = false; }
 
     // Volume (reactive).
     readonly property var sink: PwState.defaultSink
-    PwObjectTracker { objects: hud.sink ? [hud.sink] : [] }
+    PwObjectTracker { objects: hud.active && !Saver.screensOff && hud.sink ? [hud.sink] : [] }
     readonly property real vol: sink && sink.audio ? sink.audio.volume : -1
     readonly property bool mute: !!sink && !!sink.audio && sink.audio.muted
     onVolChanged: if (armed && vol >= 0 && LockOsdState.matchesVolumeScreen(hud.screenName, Screens.focusedName, Quickshell.screens.length)) show("volume", vol, mute)

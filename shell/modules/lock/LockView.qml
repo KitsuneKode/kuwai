@@ -33,14 +33,19 @@ Item {
     property string previewWall: ""
     property string screenName: ""
     property bool resting: !preview && Idle.lockResting
+    readonly property bool screenHidden: !preview && Saver.screensOff
+    readonly property bool obscured: screenHidden || rest.covering
+    readonly property bool sharpReady: !!(sharpLoader.item && sharpLoader.item.ready)
+    readonly property bool needSharp: !obscured && (u > 0 || (!preview && (asking || lock.checking || lock.leaving)))
 
     readonly property string home: Quickshell.env("HOME")
     readonly property date now: clockFace.now
     // Someone's there: for 30 s after the last key, click or pointer move.
     // Without them the lock draws nothing new (LockMedia rests its bars).
     property bool awake: true
-    function stir() { awake = true; idleFor.restart(); }
-    Timer { id: idleFor; interval: 30000; running: true; onTriggered: view.awake = false }
+    onObscuredChanged: if (obscured) awake = false
+    function stir() { if (obscured) return; awake = true; idleFor.restart(); }
+    Timer { id: idleFor; interval: 30000; running: !view.obscured && view.awake; onTriggered: view.awake = false }
     // The clock's tint: the theme's accent, lifted towards white. That alone does
     // not make it readable over a light wallpaper: ClockGround below does.
     readonly property color tint: Theme.lockTint(Theme.accent)
@@ -98,82 +103,118 @@ Item {
     // ── Background ───────────────────────────────────────────────────────
     Item {
         anchors.fill: parent
+        visible: !view.obscured
         scale: 1 + 0.08 * (1 - view.u) * view.move
         // The wallpaper, decoded small and blurred once: the layer caches the
         // result.
-        Item {
+        Image {
+            id: wall
+            width: Math.ceil(parent.width / 2)
+            height: Math.ceil(parent.height / 2)
+            source: view.obscured ? "" : (view.preview && view.previewWall !== "" ? "file://" + view.previewWall
+                : Hyde.lockWallpaper ? "file://" + Hyde.lockWallpaper : view.desktopSource)      // none: the desktop's ground below (Theme.desktop)
+            sourceSize: Qt.size(640, 360)
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: false
+            cache: false
+            visible: false
+        }
+        Loader {
+            id: wallBlur
             anchors.fill: parent
-            opacity: sharp.status === Image.Ready ? 1 : 1 - view.u
-            layer.enabled: true
-            layer.smooth: true
-            Image {
-                id: wall
+            active: !view.obscured && wall.status === Image.Ready
+            sourceComponent: Item {
                 anchors.fill: parent
-                source: view.preview && view.previewWall !== "" ? "file://" + view.previewWall
-                    : Hyde.lockWallpaper ? "file://" + Hyde.lockWallpaper : view.desktopSource      // none: the desktop's ground below (Theme.desktop)
-                sourceSize: Qt.size(640, 360)
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: false
-                cache: false
-                visible: false
+                opacity: view.sharpReady ? 1 : 1 - view.u
+                Item {
+                    width: Math.ceil(parent.width / 2)
+                    height: Math.ceil(parent.height / 2)
+                    scale: 2
+                    transformOrigin: Item.TopLeft
+                    layer.enabled: true
+                    layer.smooth: true
+                    MultiEffect { anchors.fill: parent; source: wall; blurEnabled: true; blur: 1; blurMax: 24; saturation: 0.55 }
+                }
             }
-            MultiEffect { anchors.fill: parent; source: wall; blurEnabled: true; blur: 1; blurMax: 48; saturation: 0.55 }
         }
         // While music plays, its cover over the wallpaper: blurred a long way
         // and darkened, so it's the room's colour, not a picture to read. One
         // still layer (blurred once, cached); it only redraws while it fades,
         // when the track changes. It goes with the blur on unlock.
+        Image {
+            id: lockArt
+            width: Math.ceil(parent.width / 2)
+            height: Math.ceil(parent.height / 2)
+            source: !view.obscured && Media.playing ? Media.safeArt : ""
+            sourceSize: Qt.size(256, 256)
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            cache: false
+            visible: false
+        }
         Item {
+            id: artWrap
             anchors.fill: parent
-            layer.enabled: visible
-            layer.smooth: true
             property real artFade: view.artShown ? 1 : 0
-            Behavior on artFade { NumberAnimation { duration: Theme.artMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut } }
+            Behavior on artFade { enabled: !view.obscured; NumberAnimation { duration: Theme.artMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut } }
             opacity: artFade * (1 - view.u)
-            visible: opacity > 0.01
-            Image {
-                id: lockArt
+            visible: !view.obscured && opacity > 0.01
+            Loader {
                 anchors.fill: parent
-                source: Media.playing ? Media.safeArt : ""
-                sourceSize: Qt.size(256, 256)
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: true
-                cache: false
-                visible: false
+                active: artWrap.visible && lockArt.status === Image.Ready
+                sourceComponent: Item {
+                    width: Math.ceil(parent.width / 2)
+                    height: Math.ceil(parent.height / 2)
+                    scale: 2
+                    transformOrigin: Item.TopLeft
+                    layer.enabled: true
+                    layer.smooth: true
+                    MultiEffect { anchors.fill: parent; source: lockArt; blurEnabled: true; blur: 1; blurMax: 32; saturation: 0.55; brightness: -0.18 }
+                }
             }
-            MultiEffect { anchors.fill: parent; source: lockArt; blurEnabled: true; blur: 1; blurMax: 64; saturation: 0.55; brightness: -0.18 }
         }
         // The same picture sharp: the lock closes out of it, and opens back onto it.
-        Image {
-            id: sharp
+        Loader {
+            id: sharpLoader
             anchors.fill: parent
-            visible: false
-            source: !view.preview || view.u > 0 ? view.desktopSource : ""
-            sourceSize: Qt.size(Math.round(view.width * Screen.devicePixelRatio), Math.round(view.height * Screen.devicePixelRatio))
-            fillMode: Image.PreserveAspectCrop
-            asynchronous: false
-            cache: false
-        }
-        ShaderEffect {
-            anchors.fill: parent
-            visible: view.u > 0 && sharp.status === Image.Ready
-            property var source: sharp
-            property color accent: view.tint
-            property vector2d size: Qt.vector2d(width, height)
-            property vector2d center: Qt.vector2d(width / 2, height / 2)
-            property real mode: Theme.reduceMotion ? 2 : 1
-            property real t: view.u
-            property real radius: 0
-            fragmentShader: Qt.resolvedUrl("../../shaders/portal.frag.qsb")
+            active: view.needSharp
+            sourceComponent: Item {
+                readonly property bool ready: sharp.status === Image.Ready
+                Image {
+                    id: sharp
+                    anchors.fill: parent
+                    visible: false
+                    source: !view.preview || view.u > 0 ? view.desktopSource : ""
+                    sourceSize: Qt.size(Math.round(view.width * Screen.devicePixelRatio), Math.round(view.height * Screen.devicePixelRatio))
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: false
+                    cache: false
+                }
+                ShaderEffect {
+                    anchors.fill: parent
+                    visible: view.u > 0 && sharp.status === Image.Ready
+                    property var source: sharp
+                    property color accent: view.tint
+                    property vector2d size: Qt.vector2d(width, height)
+                    property vector2d center: Qt.vector2d(width / 2, height / 2)
+                    property real mode: Theme.reduceMotion ? 2 : 1
+                    property real t: view.u
+                    property real radius: 0
+                    fragmentShader: Qt.resolvedUrl("../../shaders/portal.frag.qsb")
+                }
+            }
         }
     }
-    Rectangle { anchors.fill: parent; color: Qt.rgba(0, 0, 0, 0.22 * (1 - view.u)) }
+    Rectangle { anchors.fill: parent; visible: !view.obscured; color: Qt.rgba(0, 0, 0, 0.22 * (1 - view.u)) }
     // Under the date and clock, as much darker as this wallpaper needs (none
     // over a dark one). It goes with the scrim on unlock.
-    ClockGround { id: ground; anchors.fill: parent; source: view.artShown ? lockArt.source : wall.source; ink: view.clockInk; want: ClockPalette.TARGET; base: 0.22; face: clockFace; opacity: 1 - view.u }
-    readonly property bool artShown: Media.playing && lockArt.status === Image.Ready
+    ClockGround { id: ground; anchors.fill: parent; visible: !view.obscured; active: !view.obscured; source: view.artShown ? lockArt.source : wall.source; ink: view.clockInk; want: ClockPalette.TARGET; base: 0.22; face: clockFace; opacity: 1 - view.u }
+    readonly property bool artShown: !view.obscured && Media.playing && lockArt.status === Image.Ready
     WallTone {
         id: tones
+        active: !view.obscured
+        externalPixels: true
+        pixels: ground.sampledPixels
         source: view.artShown ? lockArt.source : wall.source
         zones: [
             Plate.zoneOf(cards, view.width, view.height),
@@ -188,15 +229,15 @@ Item {
         scrim: 0.22, frost: 0, tone: Theme.glassBlack.r, most: Theme.glassIsland.a,
         inks: [{ alpha: 0.85 * view.tint.a, tone: Plate.grey(Theme.luminance(view.tint)), want: 4.5 }]
     })
-    Behavior on plate { NumberAnimation { duration: Theme.artMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut } }
-    Behavior on hintPlate { NumberAnimation { duration: Theme.artMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut } }
+    Behavior on plate { enabled: !view.obscured; NumberAnimation { duration: Theme.artMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut } }
+    Behavior on hintPlate { enabled: !view.obscured; NumberAnimation { duration: Theme.artMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut } }
 
     // ── What sits on the wallpaper (lifts away on unlock) ────────────────
     Item {
         id: content
         anchors.fill: parent
         opacity: 1 - view.u
-        visible: !rest.covering
+        visible: !view.obscured
         transform: Translate { y: -view.u * 40 * view.move }
         scale: 1 + view.u * 0.03 * view.move
 
@@ -214,6 +255,7 @@ Item {
             y: Math.round(parent.height * Theme.lockClockTop) - ask.value * 24 * view.move
             transformOrigin: Item.Top
             scale: 1 - ask.value * 0.16 * view.move
+            running: !view.obscured
             ink: view.clockInk
             screenH: view.height
             Row {
@@ -232,7 +274,7 @@ Item {
             y: Math.round(parent.height * 0.46)
             spacing: 12
             LockEvent { id: nextEvent; anchors.horizontalCenter: parent.horizontalCenter; now: view.now.getTime(); plate: view.plate }
-            LockMedia { id: media; anchors.horizontalCenter: parent.horizontalCenter; plate: view.plate; live: view.awake || view.preview }
+            LockMedia { id: media; anchors.horizontalCenter: parent.horizontalCenter; plate: view.plate; live: !view.obscured && (view.awake || view.preview) }
             LockNotifs {
                 anchors.horizontalCenter: parent.horizontalCenter
                 plate: view.plate
@@ -316,7 +358,7 @@ Item {
 
     // Volume and brightness keys: their HUD (the session's own is under the lock).
     LockOsd {
-        active: !view.preview && !view.lock.leaving
+        active: !view.preview && !view.lock.leaving && !Saver.screensOff
         lock: view.lock
         screenName: view.screenName
         brightnessFeed: true
