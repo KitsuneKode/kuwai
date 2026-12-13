@@ -868,7 +868,7 @@ Singleton {
         Apps.run(["sh", "-c", 'for t in xdg-terminal-exec kitty ghostty foot alacritty wezterm konsole; do command -v "$t" >/dev/null || continue; case $t in xdg-terminal-exec) exec "$t" sh -c "$1" sh "$2" ;; wezterm) exec "$t" start -- sh -c "$1" sh "$2" ;; *) exec "$t" -e sh -c "$1" sh "$2" ;; esac; done',
                   "sh", inner, Paths.bin + "/kuwai-pkgs"]);
     }
-    function restart() { Quickshell.execDetached(["systemctl", "reboot"]); }
+    function restart() { Island.requestRestart(); }
 
     // One password per update: `kuwai update install-helper` puts kuwai-update-root
     // in place (root-owned; asks for the password this once).

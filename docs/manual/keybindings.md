@@ -1,6 +1,6 @@
 # Keybindings
 
-Press **`Super+/`** (or hold **`Super`** for ~0.9 s) to view every live binding in the Shortcuts panel, or run `kuwai binds [word]`.
+Press **`Super+/`** to search and run shortcuts, or hold **`Super`** alone for 0.9 s to peek without taking focus. Release to close. Disable `hold_super` if you prefer only the searchable panel. In a terminal, run `kuwai binds [word]`.
 
 ## Customising shortcuts
 
@@ -110,9 +110,12 @@ Press **`Super+/`** (or hold **`Super`** for ~0.9 s) to view every live binding 
 | `Ctrl+Alt+Enter` | Centre active column |
 | `Super+Alt+F` / `Super+Alt+Shift+F` | Tile two windows side by side (right / left) |
 | `Super+Alt+Tab` / `Super+Alt+Shift+Tab` | Next / previous monitor |
-| `Super+Ctrl+Alt+Left` / `Right` | Move window to monitor (`Shift` moves workspace's windows) |
+| `Super+Ctrl+Alt+Left` / `Right` | Move window to the next screen on that side (`Shift` moves the workspace's windows) |
+| `Super+Ctrl+Alt+Up` / `Down` | Move window to the screen above or below (`Shift` moves the workspace's windows) |
 
 ## Launching apps
+
+Press **`Super+A`**, type **`>model`**, then filter by name or effort. Enter opens a new Devin CLI session in the focused app's folder when available. The list comes from your signed-in CLI, not a bundled list. It does not send your search as a prompt or change an existing chat. For an existing task, type **`>resume`** or search for the project or model instead. The local assistant uses Ollama separately.
 
 | Keys | Action |
 | --- | --- |
@@ -141,6 +144,7 @@ With Reaper installed, Reaper takes these screenshots: a frozen picker across ev
 | `Print` / `Shift+Print` | Screenshot all monitors / current monitor in 3 s |
 | `Super+Shift+P` | Colour picker (`hyprpicker -an`) |
 | `Super+Shift+Alt+R` | Screen recording setup or stop |
+| `Super+Shift+Alt+Space` | Pause or resume a recording. Locking pauses supported recorders; unlock and resume explicitly. |
 | `Super+Ctrl+Alt+R` | Record region (press again to stop) |
 | `XF86AudioRaiseVolume` / `LowerVolume` / `Mute` | Output volume and mute |
 | `XF86AudioMicMute` / `Ctrl+Alt+M` | Toggle microphone mute |
@@ -153,7 +157,7 @@ With Reaper installed, Reaper takes these screenshots: a frozen picker across ev
 
 | Keys | Action |
 | --- | --- |
-| `F9` (hold) | Push-to-talk dictation (tap for hands-free) |
+| `F9` (hold) | Push-to-talk dictation. With double-tap Shuush, double-tap for hands-free, then tap to finish. A lone tap cancels. Older versions start hands-free on a single tap. |
 | `F10` (tap) | Do: send what you dictated (Enter in the window the last take went into, only while it still has focus; in a hands-free take, finish it and send once it is typed). A tap while the island asks confirms |
 | `F10` (hold) | Do: say a command, let go to do it, in the window that had focus when you pressed: send, new line, scratch that, undo, press *key* ("press escape", "press shift tab", "press control c", "press up three times"), go to *app or window*, workspace *n*, next / previous window, scroll up / down, copy that, paste, delete last word / sentence, select all, close window, next agent, what can I say. Nothing said is ever typed; a phrase that isn't a command does nothing and the island says what it heard. Closing a window, and Ctrl+C or Ctrl+D into a terminal that may run an agent, ask first: tap Do or say confirm; Esc leaves it |
 | `Super+Ctrl+D` / `Super+Shift+F23` | Start / stop dictation |

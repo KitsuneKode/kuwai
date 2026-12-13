@@ -32,12 +32,13 @@ export const SYNONYMS = Object.freeze([
     ["close", "kill", "quit"],
     ["settings", "preferences", "prefs", "config"],
     ["wi-fi", "wifi", "network", "internet"],
-    ["agents", "agent", "claude", "codex", "ai"],
+    ["agents", "agent", "claude", "codex", "devin", "gemini", "ai"],
     ["power", "shutdown", "reboot", "restart", "suspend", "logout"],
     ["game", "games", "steam", "gaming"],
     ["wallpaper", "wallpapers", "background"],
     ["brightness", "brighter", "dimmer", "backlight"],
     ["monitor", "btop", "task manager", "htop"],
+    ["screen", "screens", "monitor", "monitors", "display", "displays"],
     ["launcher", "search", "spotlight", "run"]
 ].map(c => Object.freeze(c)));
 

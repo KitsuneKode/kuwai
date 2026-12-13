@@ -173,6 +173,12 @@ do
 	local s = world({ monitors = { top, bottom } })
 	check(name(s.A.screen_in_dir(top, 1)) == "eDP-1", "stacked: next is the screen below")
 	check(name(s.A.screen_in_dir(bottom, -1)) == "DP-3", "stacked: previous is the screen above")
+	check(not s.A.screen_in_dir(top, -1, "y"), "Up at the top does not send a window down")
+	local side = { name = "HDMI-A-1", x = 2560, y = 0, width = 1920, height = 1080 }
+	s = world({ monitors = { bottom, side, top }, focused = top.name })
+	check(name(s.A.screen_in_dir(top, 1, "y")) == bottom.name, "Down chooses the lower display even with a right neighbour")
+	s.A.focus_screen(1)()
+	check(ops(s.log, "dsp.focus")[1].monitor == bottom.name, "screen cycling orders a stack top to bottom, not by connection order")
 end
 
 do

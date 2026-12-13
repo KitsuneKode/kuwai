@@ -233,7 +233,7 @@ Scope {
             else Quickshell.execDetached(["sh", "-c", "pkill -x waybar || exec " + (Hyde.hasShell ? "hyde-shell waybar" : "waybar")]);   // Waybar users: on/off (HyDE's, else plain)
         }
     }
-    GlobalShortcut { appid: "kuwai"; name: "caffeine"; description: "Caffeine: keep the screen on"; onPressed: Caffeine.toggle() }
+    GlobalShortcut { appid: "kuwai"; name: "caffeine"; description: "Caffeine: prevent sleep"; onPressed: Caffeine.toggle() }
     GlobalShortcut {
         appid: "kuwai"
         name: "updates"
@@ -274,13 +274,17 @@ Scope {
         appid: "kuwai"
         name: "keys-open"
         description: "Shortcuts palette: open (hold Super)"
-        onPressed: Island.open("keys", "", "key")
+        onPressed: {
+            if (!Island.panel && !Island.notchMenu && !Island.authShowing && !Notifs.centerOpen
+                    && !Assistant.open && !Saver.showing && !Saver.locked && !Saver.screensOff)
+                Island.preview("keys", Screens.focusedName);
+        }
     }
     GlobalShortcut {
         appid: "kuwai"
         name: "keys-close"
         description: "Shortcuts palette: close"
-        onPressed: if (Island.panel === "keys") Island.close()
+        onPressed: if (Island.panel === "keys" && Island.previewing) Island.close()
     }
     GlobalShortcut {
         appid: "kuwai"

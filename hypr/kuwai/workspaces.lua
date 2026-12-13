@@ -928,12 +928,12 @@ local function carry_all(A, list, id, from_mon, to_mon)
 	end
 end
 
-function W.windows_to_screen(dir)
+function W.windows_to_screen(dir, axis)
 	return function()
 		local A = require("kuwai.actions")
 		local here = hl.get_active_monitor()
 		local cur = hl.get_active_workspace()
-		local target = here and cur and A.screen_in_dir(here, dir)
+		local target = here and cur and A.screen_in_dir(here, dir, axis)
 		if not target then
 			return
 		end

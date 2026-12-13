@@ -528,6 +528,7 @@ FocusScope {
         width: kura.paneW
         height: kura.bodyH - Theme.s2 * 2
         visible: !!kura.sel && !look.visible
+        readonly property bool compact: height - actions.height < Theme.sp(100)
         readonly property real heroWant: Math.min(height * (kura.selDupsShown ? 0.34 : 0.46), height - facts.implicitHeight - actions.height - Theme.s3 * 2 - Theme.sp(36))
 
         ClippingRectangle {
@@ -566,7 +567,7 @@ FocusScope {
                 id: paneName
                 width: parent.width
                 wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-                maximumLineCount: 2
+                maximumLineCount: pane.height - actions.height < Theme.sp(72) || kura.selDupsShown ? 1 : 2
                 elide: Text.ElideRight
                 text: kura.sel ? kura.sel.name : ""
                 size: Theme.tHeadline
@@ -599,6 +600,7 @@ FocusScope {
             }
             Label {
                 id: folderLine
+                visible: !pane.compact && (!kura.selDupsShown || pane.height - actions.height >= Theme.sp(120))
                 width: parent.width
                 elide: Text.ElideMiddle
                 text: K.whereOf(kura.sel, Kura.home)
@@ -618,7 +620,7 @@ FocusScope {
                 readonly property real lineH: snippet.lineCount > 0 ? snippet.implicitHeight / snippet.lineCount : Theme.sp(18)
                 visible: !kura.selDupsShown && snippet.text !== "" && height >= lineH
                 width: parent.width
-                height: Math.floor(parent.height / lineH) * lineH
+                height: Math.max(0, Math.floor(parent.height / lineH)) * lineH
                 contentWidth: width
                 contentHeight: snippet.implicitHeight
                 clip: true

@@ -98,6 +98,7 @@ export function tabOfPick(pick) {
 
 /** @type {Readonly<Record<string, string>>} */
 export const VERBS = Object.freeze({
+    task: "Return", setting: "Open", agentModel: "Start",
     findpkg: "Search", app: "Open", window: "Switch to", action: "Run", calc: "Copy", mode: "Use",
     emoji: "Type", glyph: "Type", symbol: "Type", file: "Open", kura: "Open", web: "Search", timer: "Start", pkg: "Install", proc: "End"
 });
@@ -194,5 +195,31 @@ export function hints(ctx) {
     if (mode === "calc" && kind === "calc") return [["↵", "Copy"], ["Ctrl+↵", "Pin"]].concat(ctx.tape ? [["↑", "Recall"]] : []).concat(big ? [] : [esc]);
     if (ctx.tips) return [["Tab", "Try one"], ["↵", "Fill in"], esc];
     if (mode === "emoji" || mode === "glyph") return [["↑↓", "Choose"], ["↵", "Type"], ["Tab", "Next tab"]].concat(big ? [] : [esc]);
-    return [["↑↓", "Choose"], ["↵", "Open"], esc];
+    return [["↑↓", "Choose"], ["↵", verbOf(row) || "Open"], esc];
+}
+
+export function commandMatch(query = "", name = "", sub = "", aliases = "") {
+    const text = [name, sub, aliases].join(" ").toLowerCase();
+    return query.trim().toLowerCase().split(/\s+/).every(word => text.includes(word));
+}
+
+export function agentModels(raw = "") {
+    const seen = new Set();
+    const rows = [];
+    let data;
+    try { data = JSON.parse(raw); } catch (e) { return []; }
+    if (!data || !Array.isArray(data.families)) return [];
+    for (const family of data.families) {
+        if (!family || !Array.isArray(family.variants)) continue;
+        for (const v of family.variants) {
+            const id = v && v.model_uid;
+            if (typeof id !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(id) || seen.has(id)) continue;
+            seen.add(id);
+            const name = typeof v.label === "string" && v.label.trim() ? v.label.trim().slice(0, 96) : id;
+            const size = Number.isSafeInteger(v.max_context_tokens) && v.max_context_tokens >= 1000
+                ? Math.floor(v.max_context_tokens / 1000) + "k context" : "";
+            rows.push({ kind: "agentModel", id, name, sub: ["Devin CLI", size, "New session"].filter(Boolean).join(" · "), glyph: "\u{f06a9}" });
+        }
+    }
+    return rows;
 }

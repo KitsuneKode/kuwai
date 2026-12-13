@@ -506,7 +506,7 @@ FocusScope {
         anchors { right: parent.right; rightMargin: 20; bottom: parent.bottom; bottomMargin: 15 }
         // Only where it fits beside the keys (at 200 % it ran into "Close").
         visible: pal.width - 20 - implicitWidth > keysFoot.x + keysFoot.width + Theme.s3
-        text: pal.query ? pal.count + (pal.count === 1 ? " match" : " matches") : "Hold Super anywhere to open this"
+        text: pal.query ? pal.count + (pal.count === 1 ? " match" : " matches") : Island.previewing ? "Release to close · Super+/ to search" : "Hold Super to peek"
         size: Theme.tSub; color: Theme.textTertiary
     }
 }

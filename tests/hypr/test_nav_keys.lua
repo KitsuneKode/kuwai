@@ -135,10 +135,11 @@ assert(overview:find('previous_per_monitor', 1, true), 'closed, it goes to the p
 
 package.loaded['kuwai.automation'] = nil
 local handlers = {}
+local delayed
 local core = {
 	bin = '/fixture/bin', state = {}, set_state = function() end, read_line = function() return nil end,
 	notify = function() end, config = function() end, shell_alive = function() return true end,
-	feature = function(name) return name == 'island_switcher' end,
+	feature = function(name) return name == 'island_switcher' or name == 'hold_super' end,
 }
 _G.kuwai = {}
 local saved_hl = _G.hl
@@ -150,7 +151,8 @@ _G.hl = {
 		handlers[event] = handlers[event] or {}
 		table.insert(handlers[event], fn)
 	end,
-	timer = function() end,
+	timer = function(fn) delayed = fn end,
+	get_cursor_pos = function() return { x = 20, y = 100 } end,
 	window_rule = function() return { set_enabled = function() end } end,
 	layer_rule = function() return { set_enabled = function() end } end,
 }
@@ -189,6 +191,24 @@ only(log, 'global kuwai:switch-commit', 'Alt coming up switches')
 log = {}
 key(ALT, 0)
 assert(#log == 0, 'nothing armed, nothing switches')
+
+key(SUPER, 1)
+local first = delayed
+key(SUPER, 0)
+key(SUPER, 1)
+first()
+assert(#log == 0, 'a previous hold cannot open a peek on a new press')
+delayed()
+key(SUPER, 0)
+assert(table.concat(log, ',') == 'global kuwai:keys-open,global kuwai:keys-close', 'the preview lasts exactly until release')
+log = {}
+key(SUPER, 1)
+local chord = delayed
+key(CTRL, 1)
+chord()
+key(CTRL, 0)
+key(SUPER, 0)
+assert(#log == 0, 'a chord never opens or closes a preview')
 
 _G.hl = saved_hl
 os.execute('rm -rf ' .. dir)

@@ -86,7 +86,8 @@ test("no runtime call site assumes a home or project path", () => {
     "shell/services/Kittymux.qml",
     "shell/services/Notifs.qml",
     "shell/modules/island/LauncherPanel.qml",
-    "shell/services/Island.qml"
+    "shell/services/Island.qml",
+    "bin/kuwai-agent"
   ];
   for (const f of files) {
     const src = readFileSync(new URL("../../" + f, import.meta.url), "utf8");
@@ -94,7 +95,6 @@ test("no runtime call site assumes a home or project path", () => {
     expect(src).not.toContain("Projects/kittymux");
   }
   expect(readFileSync(new URL("../../shell/services/Notifs.qml", import.meta.url), "utf8")).toContain("Kittymux.muxBin()");
-  expect(readFileSync(new URL("../../shell/services/Island.qml", import.meta.url), "utf8")).toContain("command -v kittymux");
   const service = readFileSync(new URL("../../" + path, import.meta.url), "utf8");
   expect(service).toContain('command: [root.muxBin(), "pick", "--json"]');
 });

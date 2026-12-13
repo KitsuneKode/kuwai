@@ -226,8 +226,10 @@ FocusScope {
         readings.contentY = Math.max(0, Math.min(storageCard.y, readings.contentHeight - readings.height));
     }
     readonly property real ceiling: Math.min(640, Theme.screenSize(Screen, "height", 1080) - 24) - 40 - Theme.sp(34)
-    readonly property real room: Math.max(120, ceiling - 40 - head.height - tabRow.height - cpuBox.height - tiles.height
-        - (SystemStats.updates > 0 ? upd.height + col.spacing : 0) - col.spacing * 4)
+    readonly property real overviewRoom: Math.min(Island.room(inStrip), Theme.screenSize(Screen, "height", 1080) - 64)
+        - 40 - (inStrip ? 0 : head.height + col.spacing) - tabRow.height - tiles.height
+        - (SystemStats.updates > 0 ? upd.height + col.spacing : 0) - col.spacing * 3
+    readonly property real room: Math.max(0, overviewRoom - cpuBox.height)
     readonly property real activityRoom: Math.min(ceiling, Island.room(inStrip) - 40)
         - (inStrip ? 0 : head.height + col.spacing) - tabRow.height - col.spacing
 
@@ -366,6 +368,7 @@ FocusScope {
             activeFocusOnTab: true
             Accessible.role: Accessible.Button
             Accessible.name: "CPU details: watts, undervolt and clocks"
+            Accessible.description: SystemStats.performanceLine
             Accessible.onPressAction: sys.openDetail("cpu", cpuBox, "key")
             Keys.onPressed: e => { Island.noteKey(); if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { sys.openDetail("cpu", cpuBox, "key"); e.accepted = true; } }
             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; Accessible.ignored: true; onClicked: sys.openDetail("cpu", cpuBox) }
@@ -376,10 +379,12 @@ FocusScope {
                 Row {
                     spacing: 18
                     Column {
-                        width: 128
+                        id: cpuSummary
+                        width: Math.max(128, cpuNumbers.implicitWidth)
                         spacing: 2
                         Label { text: "CPU"; size: Theme.tFootnote; weight: Theme.wMedium; color: Theme.textTertiary }
                         Row {
+                            id: cpuNumbers
                             spacing: 8
                             Label { text: Math.round(SystemStats.cpu * 100) + "%"; size: Theme.tTitle1; weight: Theme.wSemibold; rounded: true; tabular: true }
                             Label {
@@ -399,17 +404,20 @@ FocusScope {
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 4
                         HoverHandler { id: barsHover }
-                        readonly property real room: col.width - 28 - 128 - 18
+                        readonly property real room: col.width - 28 - cpuSummary.width - parent.spacing
                         readonly property real barW: Math.max(3, Math.min(14, (room + spacing) / Math.max(1, SystemStats.cores.length) - spacing))
                         Repeater {
                             model: SystemStats.cores.length
                             Item {
                                 required property int index
                                 readonly property real v: SystemStats.cores[index] || 0
+                                readonly property int thread: SystemStats.threadIds[index] ?? index
+                                readonly property string kind: SystemStats.coreKind(thread)
+                                readonly property real mhz: SystemStats.coreMHz[thread] || 0
                                 width: bars.barW; height: 48
                                 HoverHandler { id: coreHover }
                                 Tip {
-                                    text: "Thread " + parent.index + " · " + SystemStats.coreKind(parent.index) + " · " + Math.round(parent.v * 100) + "%" + (SystemStats.coreMHz[parent.index] ? " · " + (SystemStats.coreMHz[parent.index] / 1000).toFixed(1) + " GHz" : "")
+                                    text: ["Thread " + parent.thread, parent.kind, Math.round(parent.v * 100) + "%", parent.mhz ? (parent.mhz / 1000).toFixed(1) + " GHz" : ""].filter(x => x).join(" · ")
                                     shown: coreHover.hovered
                                 }
                                 Rectangle { anchors.fill: parent; radius: 4; color: Theme.wash(1) }
@@ -425,6 +433,7 @@ FocusScope {
                     }
                 }
                 HistoryCurve {
+                    visible: sys.overviewRoom >= Theme.sp(200)
                     width: parent.width
                     plotH: Theme.sp(28)
                     values: SystemStats.cpuHistory
@@ -437,9 +446,15 @@ FocusScope {
                         return Math.round(SystemStats.cpuHistory[i]) + "%" + (t > 0 ? " · " + Math.round(t) + "°" : "");
                     }
                 }
+                Label {
+                    width: parent.width
+                    text: SystemStats.performanceLine || (SystemStats.cores.length ? SystemStats.cores.length + " threads · " + sys.curveSpan.toLowerCase() : "Reading CPU activity…")
+                    size: Theme.tFootnote; color: Theme.textSecondary; tabular: true
+                    elide: Text.ElideRight
+                }
             }
             DetailChevron { shown: cpuHover.hovered || cpuBox.activeFocus }
-            Tip { text: PP.teaser("cpu"); shown: cpuHover.hovered && !barsHover.hovered; below: true }
+            Tip { text: SystemStats.performanceLine || PP.teaser("cpu"); shown: cpuHover.hovered && !barsHover.hovered; below: true }
             FocusRing { cornerRadius: Theme.r3 }
         }
 
@@ -723,10 +738,13 @@ FocusScope {
                                 Label {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: dpill.modelData.name
+                                    width: Math.min(implicitWidth, Math.max(0, diskPills.width - diskPercent.width - Theme.s3 - 16))
+                                    elide: Text.ElideMiddle
                                     size: Theme.tFootnote; weight: dpill.on ? Theme.wSemibold : Theme.wMedium
                                     color: dpill.on ? Theme.textPrimary : Theme.textSecondary
                                 }
                                 Label {
+                                    id: diskPercent
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: dpill.modelData.pct + "%"
                                     size: Theme.tFootnote; tabular: true
@@ -821,7 +839,7 @@ FocusScope {
         }
         }   // readCol
         }   // readings
-        ScrollFade { flickable: readings }
+        ScrollFade { flickable: readings; reach: Theme.sp(24) }
         ScrollHint { flickable: readings; anchors { right: parent.right; top: parent.top; bottom: parent.bottom; rightMargin: -10 } }
         }
 

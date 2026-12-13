@@ -410,10 +410,14 @@ if K.feature("hold_super") then
 						opened = true
 						hl.dispatch(dsp.global("kuwai:keys-open"))
 					end
-				end, { timeout = 650, type = "oneshot" })
+				end, { timeout = 900, type = "oneshot" })
 			elseif state == 0 then
 				held = false
 				token = token + 1
+				if opened then
+					opened = false
+					hl.dispatch(dsp.global("kuwai:keys-close"))
+				end
 			end
 		elseif state == 1 then
 			token = token + 1

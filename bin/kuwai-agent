@@ -3,11 +3,18 @@ set -u
 agent=${1:-claude}
 case $agent in claude|codex|devin|gemini|opencode|aider) ;; *) echo "kuwai-agent: unknown agent '$agent'" >&2; exit 2 ;; esac
 pid=${2:-}
+model=${3:-}
+if [[ $# -gt 3 || ( -n $pid && ! $pid =~ ^[0-9]+$ ) ]]; then exit 2; fi
+args=("$agent")
+if [[ -n $model ]]; then
+    if [[ $agent != devin || ! $model =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]]; then exit 2; fi
+    args+=(--model "$model" --permission-mode normal)
+fi
 here="$(dirname "$(readlink -f "$0")")"
 dir=$("$here/kuwai-term" --dir "$pid")
 class=$(hyprctl activewindow -j 2>/dev/null | jq -r '.class // ""')
-if [ "$class" = "kitty" ] && command -v kittymux >/dev/null && kittymux spawn "$agent" --tab --cwd "$dir" >/dev/null 2>&1; then
+if [ -z "$model" ] && [ "$class" = "kitty" ] && command -v kittymux >/dev/null && kittymux spawn "$agent" --tab --cwd "$dir" >/dev/null 2>&1; then
     exit 0
 fi
 command -v "$agent" >/dev/null || { "$here/kuwai-notify" -a kuwai "kuwai" "$agent isn't installed — install the CLI or use bin/agents/$agent"; exit 1; }
-exec "$here/kuwai-term" --title "$agent" --dir "$dir" -- "$here/kuwai-batch" "$agent"
+exec "$here/kuwai-term" --title "${model:-$agent}" --dir "$dir" -- "$here/kuwai-batch" "${args[@]}"

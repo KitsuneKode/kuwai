@@ -28,6 +28,7 @@ import "../../services/sizes.mjs" as Sizes
 import "../../services/procrows.mjs" as ProcRows
 import "../../services/appmatch.mjs" as AppMatch
 import "../../services/keynav.mjs" as Nav
+import "../../services/switcher.mjs" as Windows
 import "../../services/calcTape.mjs" as CalcTape
 import "../../services/readline.mjs" as Readline
 import "../../services/symbols.mjs" as Symbols
@@ -40,6 +41,37 @@ FocusScope {
     focus: true
 
     property string query: ""
+    property var tasks: []
+    function taskRows(items, next, done) {
+        const rows = items.map(it => {
+            const pane = it.pane || {}, thread = it.t3 || {}, hook = it.hook || {};
+            const project = pane.project || (thread.project !== "No project" && thread.project) || hook.project
+                || String(pane.where || hook.cwd || "").split("/").filter(Boolean).pop() || "";
+            const first = next && next.key === it.key;
+            const status = it.word || "Working";
+            const model = String(thread.model || hook.model || pane.model || "").slice(0, 96);
+            return { kind: "task", key: it.key, priority: !!first, name: it.title || project || it.agent,
+                sub: [status, project, it.agent, model].filter(Boolean).join(" · "), glyph: "\u{f0e7b}",
+                also: "agent task project " + model.replace(/(\d)[-_](\d)/g, "$1.$2") + (first ? " return resume next away attention" : "") };
+        });
+        if (!next && done > 0) rows.unshift({ kind: "task", priority: true, name: "Review finished work",
+            sub: done + (done === 1 ? " task finished" : " tasks finished") + " since you checked Agents",
+            glyph: "\u{f0e7b}", also: "return resume next away attention" });
+        return rows;
+    }
+    function returnToTask(key) {
+        const screenName = Island.screen;
+        const item = key && Agents.items.find(it => it.key === key);
+        if (item) {
+            Island.close();
+            if (Agents.go(item)) return;
+        }
+        Island.open("agents", screenName, "key");
+    }
+    function workspaceContext(ws) {
+        if (!ws || ws.id <= 0) return "";
+        return ["workspace " + Windows.workspaceLabel(ws.id), ws.monitor && ws.monitor.name].filter(Boolean).join(" · ");
+    }
 
     // ── Files (fd over your home), a moment after you stop typing ────────
     readonly property string home: Quickshell.env("HOME") || ""
@@ -89,19 +121,17 @@ FocusScope {
         }
     }
     // Claude / Codex in the folder of the window you came from (bin/kuwai-agent).
-    function agentHere(name) {
+    readonly property bool choosingModel: /^\s*>\s*models?(?:\s|$)/i.test(query)
+    readonly property var agentModels: choosingModel && have.devin ? Modes.agentModels(Island.agentCatalog) : []
+    readonly property bool needsCatalog: choosingModel && !!have.devin && Island.panel === "launcher"
+    onNeedsCatalogChanged: if (needsCatalog) Island.listAgentModels()
+    function agentHere(name, model) {
         const t = Hyprland.activeToplevel;
         const pid = t && t.lastIpcObject && t.lastIpcObject.pid ? String(t.lastIpcObject.pid) : "";
         Island.close();
-        Apps.run([Paths.bin + "/kuwai-agent", name, pid]);
+        Apps.run([Paths.bin + "/kuwai-agent", name, pid, model || ""]);
     }
     property int current: 0
-    property var lastPointer: null
-    function pointerMoved(g) {
-        lastPointer = Nav.hoverStep(lastPointer, g.x, g.y, Island.keySeq, Theme.s1);
-        return lastPointer.pick;
-    }
-    property bool pointerPicked: false
     // A length that holds text grows with Text size (at 200 % the rows ran into each other).
     readonly property int rowH: Theme.sp(50)
     // Seven rows at 100 %; as rows grow with Text size, fewer of them, so the
@@ -124,7 +154,8 @@ FocusScope {
     readonly property var have: Island.launcherHave
     Component.onCompleted: Island.ensureLauncherCaps()
     readonly property var actions: [
-        { name: "Lock screen", was: "Lock Screen", sub: "Lock now", glyph: "\u{f033e}", run: () => Quickshell.execDetached(["loginctl", "lock-session"]) },
+        { name: "Lock screen", was: "Lock Screen", sub: "Lock now", glyph: "\u{f033e}", run: () => Island.lock(), keep: true },
+        { name: "Restart", sub: "Hold to confirm in Power", also: "reboot computer", glyph: "\u{f0450}", run: () => Island.requestRestart(), keep: true },
         { name: "Power", sub: "Sleep, restart, shut down", glyph: "\u{f0425}", run: () => Qt.callLater(() => Island.open("power", Island.screen, "key")), keep: true },
         { name: "Settings", sub: "Bar, clock, notifications, motion", glyph: "\u{f0493}", run: () => Qt.callLater(() => Island.open("settings", Island.screen, "key")), keep: true },
         { name: "Themes", sub: "Switch the theme or the wallpaper", glyph: "\u{f03d8}", run: () => Qt.callLater(() => { Island.themeMode = "themes"; Island.open("theme", Island.screen, "key"); }), keep: true },
@@ -147,8 +178,11 @@ FocusScope {
         { name: "Screen recording", was: "Screen Recording", sub: "Choose a screen, audio and frame rate", glyph: "\u{f044a}", run: () => Clipboard.recordKey() },
         { name: "Screenshot", sub: "Pick an area or a window, then annotate", glyph: "\u{f0104}", run: () => Apps.run([Paths.bin + "/kuwai-shot", "area"]) },
         { name: "Notifications", sub: "Notification center", glyph: "\u{f009a}", run: () => Notifs.toggleCenter("notifications", "key") },
-        { name: "Claude here", need: "claude", sub: "Claude Code in this folder, as a kittymux tab", glyph: "\u{f06a9}", run: () => launcher.agentHere("claude") },
-        { name: "Codex here", need: "codex", sub: "Codex in this folder, as a kittymux tab", glyph: "\u{f06a9}", run: () => launcher.agentHere("codex") },
+        { name: "Choose agent model", need: "devin", sub: "Devin CLI · type >model to search", also: "opus astra neon", glyph: "\u{f06a9}", keep: true, run: () => launcher.enterMode(">model ") },
+        ...["Claude", "Codex", "Devin", "Gemini", "OpenCode", "Aider"].map(label => ({
+            name: label + " here", need: label.toLowerCase(), sub: "New agent in this folder",
+            glyph: "\u{f06a9}", keep: true, run: () => launcher.agentHere(label.toLowerCase())
+        })),
         { name: "Agents", sub: "Kitty panes and T3 threads", glyph: "\u{f0e7b}", run: () => Qt.callLater(() => Island.open("agents", Island.screen, "key")), keep: true },
         { name: "Agent usage", was: "Agent Usage", sub: "Account quotas and reset timers", glyph: "\u{f029a}", run: () => Qt.callLater(() => Island.open("usage", Island.screen, "key")), keep: true },
         { name: "Files (Shiori)", power: "files", sub: "Find a file by kind, source and date · or type f", also: "shiori kura find search documents pdf photos screenshots downloads", mark: "files", run: () => Qt.callLater(() => Island.open("kura", Island.screen, "key")), keep: true },
@@ -348,7 +382,7 @@ FocusScope {
     }
     onPickerModeChanged: if (!pickerMode) pickerChoice = ""
     readonly property string procQuery: procMode ? Modes.bodyOf(query) : ""
-    function enterMode(prefix) { field.text = prefix; field.cursorPosition = prefix.length; }
+    function enterMode(prefix) { field.text = prefix; field.cursorPosition = prefix.length; field.forceActiveFocus(); }
     property int tapeSel: -1
     property bool recalling: false
     function calcExpr(r) { return String(r.sub || "").replace(/\s*=\s*$/, ""); }
@@ -523,8 +557,17 @@ FocusScope {
         // `>`: every mode and action by name (Settings, Themes… without the keys).
         if (mode === "modes") {
             const n = query.slice(1).trim().toLowerCase();
+            if (choosingModel) {
+                const needle = n.replace(/^models?\s*/, "");
+                const models = agentModels.filter(m => Modes.commandMatch(needle, m.name, m.id));
+                if (models.length) section("Start here · Devin", models);
+                else out.push({ kind: "tips", name: "", sub: !have.devin ? "Install Devin CLI to choose a hosted model"
+                    : !Island.agentCatalog ? "Checking available models…" : !agentModels.length ? "Check your Devin sign-in, then try again" : "No model matches", tips: [] });
+                return out;
+            }
             // `also`: an old name it still answers to ("vitals" → System).
-            const hit = x => !n || x.name.toLowerCase().indexOf(n) >= 0 || x.sub.toLowerCase().indexOf(n) >= 0 || (x.also || "").indexOf(n) >= 0;
+            const hit = x => (!x.need || launcher.have[x.need]) && Modes.commandMatch(n, x.name, x.sub, x.also);
+            section("Resume", tasks.filter(t => n ? hit(t) : t.priority));
             section("Modes", modes.filter(hit).map(m => ({ kind: "mode", name: m.name, sub: m.sub + "  ·  " + m.prefix.trim(), glyph: m.glyph, prefix: m.prefix })));
             section("Run", actions.filter(hit).map(a => ({ kind: "action", action: a, name: a.name, sub: a.sub, glyph: a.glyph, mark: a.mark, brand: a.brand })));
             section("Settings", Modes.settingsJumps(n).map(launcher.jumpRow));
@@ -587,6 +630,7 @@ FocusScope {
             return out;
         }
         if (!q) {
+            section("Resume", tasks.filter(t => t.priority));
             // What you use most as one row of icons (a dock): icons are found
             // faster than names, and one row leaves the list for actions.
             // ←/→ walk it, ↩ opens, ⌥1…⌥8 open one directly. Fewer than
@@ -595,14 +639,19 @@ FocusScope {
                             .map(x => ({ kind: "app", entry: x.e, name: x.e.name, sub: x.e.genericName || x.e.comment || "", icon: x.e.icon }));
             if (top.length >= 3) section("Frequent", [{ kind: "dock", name: "Frequent", items: top }]);
             else section("Frequent", top);
-            section("Actions", actions.slice().sort((a, b) => frecency(launcher.actionKey(b)) - frecency(launcher.actionKey(a))).slice(0, 4)
-                                      .map(a => ({ kind: "action", action: a, name: a.name, sub: a.sub, glyph: a.glyph, mark: a.mark, brand: a.brand })));
+            const frequent = actions.filter(a => !a.need || launcher.have[a.need])
+                .sort((a, b) => frecency(launcher.actionKey(b)) - frecency(launcher.actionKey(a))).slice(0, 3);
+            section("Actions", [commandBrowser, ...frequent.map(a => ({ kind: "action", action: a, name: a.name, sub: a.sub, glyph: a.glyph, mark: a.mark, brand: a.brand }))]);
             // Every app, A to Z, to browse instead of search (scroll or ↓).
             section("All applications", apps.slice().sort((a, b) => a.name.localeCompare(b.name))
                                             .map(e => ({ kind: "app", entry: e, name: e.name, sub: e.genericName || e.comment || "", icon: e.icon })));
             return out;
         }
         const appsHit = [], winHit = [], actHit = [];
+        if (/^(?:commands?|command palette|browse commands|actions|modes)$/.test(q))
+            actHit.push(Object.assign({}, commandBrowser, { rank: launcher.powerLead, lead: launcher.powerLead }));
+        const resume = /^(?:return|resume|next|away|attention)$/.test(q);
+        if (resume) section("Resume", tasks.filter(t => t.priority));
         for (const e of apps) {
             const m = score(q, e.name, [e.genericName, (e.keywords || []).join(" "), e.id]);
             if (m) appsHit.push({ kind: "app", entry: e, name: e.name, pos: m.pos, sub: e.genericName || e.comment || "", icon: e.icon, rank: m.score + Math.min(40, frecency(e.id) * 8) });
@@ -610,8 +659,11 @@ FocusScope {
         for (const t of Hyprland.toplevels.values) {
             const cls = t.lastIpcObject ? (t.lastIpcObject.class || "") : "";
             const app = cls ? DesktopEntries.heuristicLookup(cls) : null;
-            const m = score(q, t.title, [cls, app ? app.name : ""]);
-            if (m) winHit.push({ kind: "window", toplevel: t, name: t.title || cls, pos: m.pos, sub: (app ? app.name : cls) + (t.workspace && t.workspace.id > 0 ? " · workspace " + ((t.workspace.id - 1) % 10 + 1) : ""), icon: app ? app.icon : cls.toLowerCase(), rank: m.score * 0.85 });
+            const context = workspaceContext(t.workspace);
+            const m = /^workspace \d+$/.test(q)
+                ? (t.workspace && "workspace " + Windows.workspaceLabel(t.workspace.id) === q ? { score: launcher.powerLead, pos: [] } : null)
+                : score(q, t.title, [cls, app ? app.name : "", context]);
+            if (m) winHit.push({ kind: "window", toplevel: t, name: t.title || cls, pos: m.pos, sub: [app ? app.name : cls, context].filter(Boolean).join(" · "), icon: app ? app.icon : cls.toLowerCase(), rank: m.score * 0.85 });
         }
         const power = Modes.powerHits(q);
         for (const a of actions) {
@@ -633,6 +685,7 @@ FocusScope {
         if (pomoRow) section("Focus", [{ kind: "pomo", name: Timers.pomo ? "Stop the pomodoro" : "Start a pomodoro", sub: "25 min work · 5 min break · ×4, then 15", glyph: "\u{f13ab}" }]);
         const top = all.filter(keep).sort((a, b) => b.rank - a.rank)[0];
         if (top) section("Top hit", [top]);
+        if (!resume && q.length >= 2) section("Tasks", tasks.filter(t => Modes.commandMatch(q, t.name, t.sub, t.also)).slice(0, 4));
         section("Applications", by(appsHit).filter(r => r !== top).slice(0, 8));
         section("Windows", by(winHit).filter(r => r !== top).slice(0, 5));
         section("Actions", by(actHit).filter(r => r !== top).slice(0, 4));
@@ -648,6 +701,7 @@ FocusScope {
         if (!calcRow && !timerRow && !remindRow && !alarmRow && !noteText && !pomoRow) section("Web", [{ kind: "web", name: "Search the web for “" + query.trim() + "”", sub: "DuckDuckGo", glyph: "\u{f059f}" }]);
         return out;
     }
+    readonly property var commandBrowser: ({ kind: "mode", name: "Browse commands", sub: "Type > for actions and settings", glyph: ">", prefix: ">" })
     function jumpRow(j) { return { kind: "setting", name: j.name, sub: j.sub, glyph: j.glyph, page: j.page }; }
     function symbolRow(sym) { return { kind: "symbol", name: sym.name, sub: sym.code, ch: sym.ch, glyph: sym.ch }; }
     function pickRow(p) {
@@ -704,6 +758,7 @@ FocusScope {
     }
 
     function arrive() {
+        tasks = taskRows(Agents.items, Agents.next, Agents.head.done);
         if (Island.prefill) { field.text = Island.prefill; field.cursorPosition = field.text.length; Island.prefill = ""; }
         else { field.text = Island.lastQuery; field.selectAll(); }
     }
@@ -718,6 +773,8 @@ FocusScope {
 
     function run(r) {
         if (!r) return;
+        if (r.kind === "agentModel") { agentHere("devin", r.id); return; }
+        if (r.kind === "task") { returnToTask(r.key); return; }
         if (r.kind === "ext") {
             if (r.ext.url) { if (Links.safeLink(r.ext.url)) Apps.open(r.ext.url); }
             else if (r.ext.run) Apps.run(r.ext.run);
@@ -732,8 +789,7 @@ FocusScope {
             Glyphs.used(r.ch);
             Quickshell.execDetached(["sh", "-c", "sleep 0.18; exec \"$1\" paste-text \"$2\"", "sh", Paths.bin + "/kuwai-clip", r.ch]);
         } else if (r.kind === "mode") {
-            field.text = r.prefix;
-            field.cursorPosition = field.text.length;
+            enterMode(r.prefix);
             return;
         } else if (r.kind === "calc") {
             if (r.name === "…") return;
@@ -820,7 +876,7 @@ FocusScope {
             name: "magnifying-glass"
             size: Theme.glyphM
             color: field.activeFocus && field.text !== "" ? Theme.accentText : Theme.textTertiary
-            Behavior on color { ColorAnimation { duration: Theme.colorMs } }
+            Behavior on color { enabled: !Theme.reduceMotion; ColorAnimation { duration: Theme.colorMs } }
         }
         TextInput {
             id: field
@@ -865,15 +921,16 @@ FocusScope {
                     if (it) { launcher.run(it); event.accepted = true; return; }
                 }
                 if (launcher.calcMode && launcher.calcKeys(event)) { event.accepted = true; return; }
-                if (launcher.pickerMode && (k === Qt.Key_Tab || k === Qt.Key_Backtab || (alt && k >= Qt.Key_1 && k <= Qt.Key_3))) {
-                    launcher.pickTabTo(k === Qt.Key_Tab ? Modes.stepPicker(launcher.pickTab, 1) : k === Qt.Key_Backtab ? Modes.stepPicker(launcher.pickTab, -1) : Modes.PICKER_TABS[k - Qt.Key_1].id);
+                const tab = Nav.tabStep(k, event.modifiers);
+                if (launcher.pickerMode && (tab || (alt && k >= Qt.Key_1 && k <= Qt.Key_3))) {
+                    launcher.pickTabTo(tab === "next" ? Modes.stepPicker(launcher.pickTab, 1) : tab === "previous" ? Modes.stepPicker(launcher.pickTab, -1) : Modes.PICKER_TABS[k - Qt.Key_1].id);
                     event.accepted = true;
                     return;
                 }
                 if (k === Qt.Key_PageDown || k === Qt.Key_PageUp) launcher.page(k === Qt.Key_PageDown ? 1 : -1);
                 else if (!launcher.selectable && launcher.tipSel >= 0 && (k === Qt.Key_Return || k === Qt.Key_Enter)) launcher.tryTip(launcher.tipsRow.tips[launcher.tipSel]);
-                else if (k === Qt.Key_Down || k === Qt.Key_Tab || (ctrl && (k === Qt.Key_J || k === Qt.Key_N))) launcher.move(1);
-                else if (k === Qt.Key_Up || k === Qt.Key_Backtab || (ctrl && (k === Qt.Key_K || k === Qt.Key_P))) launcher.move(-1);
+                else if (k === Qt.Key_Down || tab === "next" || (ctrl && (k === Qt.Key_J || k === Qt.Key_N))) launcher.move(1);
+                else if (k === Qt.Key_Up || tab === "previous" || (ctrl && (k === Qt.Key_K || k === Qt.Key_P))) launcher.move(-1);
                 else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && Modes.commitOf(launcher.results[launcher.current]) === "hold" && launcher.results[launcher.current].kind === "pkg") {
                     if (!event.isAutoRepeat && launcher.holdPill) launcher.holdPill.begin();
                 }
@@ -904,7 +961,7 @@ FocusScope {
                 visible: !field.text
                 anchors.verticalCenter: parent.verticalCenter
                 // The hints go first when it can't hold them (200 % Text size).
-                text: Theme.textScale >= 1.5 ? "Search apps, windows, actions" : "Search apps, windows, actions    = math   > modes"
+                text: Theme.textScale >= 1.5 ? "Apps, windows, > commands" : "Search apps, windows, actions    = math   > commands"
                 size: Theme.tTitle3
                 color: Theme.textTertiary
             }
@@ -943,7 +1000,7 @@ FocusScope {
         FluidHighlight {
             parent: list.contentItem
             target: list.selRow && list.selRow.lit ? list.selRow : null
-            instant: !launcher.pointerPicked
+            instant: true
             inset: 2
             radius: Theme.r2
             fill: Qt.alpha(Theme.accent, 0.18)
@@ -969,6 +1026,14 @@ FocusScope {
             readonly property bool lit: on && !header && !dock
             onLitChanged: if (lit) list.selRow = row
             Component.onCompleted: if (lit) list.selRow = row
+
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: Theme.s1 / 2
+                radius: Theme.r2
+                visible: rowArea.containsMouse && !row.on
+                color: Theme.rowHover
+            }
 
             Label {
                 visible: row.header && !row.tips
@@ -1024,8 +1089,6 @@ FocusScope {
                             color: tipArea.containsMouse || chosen ? Theme.pillHover : Theme.pill
                             border.width: chosen ? Theme.focusRingW : 1
                             border.color: chosen ? Theme.focusRing : tipArea.containsMouse ? Theme.edge(2) : Theme.edge(1)
-                            Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
-                            Behavior on border.color { ColorAnimation { duration: Theme.hoverMs } }
                             Label { id: tipText; anchors.centerIn: parent; text: parent.modelData; size: Theme.tSub; color: Theme.textSecondary; tabular: true }
                             MouseArea {
                                 id: tipArea
@@ -1146,7 +1209,8 @@ FocusScope {
                     KeyCap { visible: !hint.held && !(hint.proc && row.modelData.end === "none"); anchors.verticalCenter: parent.verticalCenter; text: "↵" }
                     HoldPill {
                         id: endPill
-                        visible: hint.removes || (hint.proc && row.modelData.end !== "none" && (hint.held || holding))
+                        visible: row.on && (hint.removes || (hint.proc && row.modelData.end !== "none" && (hint.held || holding)))
+                        activeFocusOnTab: false
                         anchors.verticalCenter: parent.verticalCenter
                         implicitHeight: Theme.sp(28)
                         size: Theme.tSub
@@ -1189,8 +1253,6 @@ FocusScope {
                             border.width: 1
                             border.color: tile.chosen ? Qt.alpha(Theme.accent, 0.38) : Theme.edge(1)
                             opacity: tile.chosen ? 1 : tileArea.containsMouse ? 0.85 : 0     // instant, like the rows
-                            Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
-                            Behavior on border.color { ColorAnimation { duration: Theme.hoverMs } }
                         }
                         Item {
                             id: tileIcon
@@ -1217,9 +1279,6 @@ FocusScope {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onPositionChanged: mouse => {
-                                if (launcher.pointerMoved(mapToGlobal(mouse.x, mouse.y))) { launcher.current = row.index; launcher.dockSel = tile.index; }
-                            }
                             onClicked: launcher.run(tile.modelData)
                         }
                         Accessible.selected: tile.chosen
@@ -1228,22 +1287,16 @@ FocusScope {
                 }
             }
             MouseArea {
+                id: rowArea
                 anchors.fill: parent
                 enabled: !row.header && !row.dock
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                // Only a pointer that moves picks: one resting where the list
-                // opens must not steal the selection from the keyboard.
-                // (Qt also reports a "move" when rows appear under a still
-                // pointer: compare screen positions.)
-                onPositionChanged: mouse => {
-                    if (launcher.pointerMoved(mapToGlobal(mouse.x, mouse.y)) && launcher.current !== row.index) {
-                        launcher.pointerPicked = true;
-                        launcher.current = row.index;
-                        launcher.pointerPicked = false;
-                    }
-                }
-                onClicked: launcher.run(row.modelData)
+                onClicked: row.activate()
+            }
+            function activate() {
+                if (Modes.commitOf(modelData) === "hold") launcher.current = index;
+                else launcher.run(modelData);
             }
             // Right-click: what the keys do, for the pointer too (⌃↵ force
             // quit, a file's folder and path). Ending asks twice either way.
@@ -1287,7 +1340,7 @@ FocusScope {
             Accessible.name: row.modelData.kind === "header" ? (row.modelData.name || "") : row.tips ? "Try" : row.dock ? "Apps" : (row.modelData.name || "")
             Accessible.description: row.header || row.dock ? "" : (row.modelData.sub || row.modelData.note || "")
             Accessible.selected: row.on && !row.header && !row.dock
-            Accessible.onPressAction: if (!row.header && !row.dock) launcher.run(row.modelData)
+            Accessible.onPressAction: if (!row.header && !row.dock) row.activate()
         }
 
         Label {

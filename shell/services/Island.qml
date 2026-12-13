@@ -232,6 +232,12 @@ Singleton {
         notchMenu = false;
         notchMenuScreen = "";
     }
+    property string powerChoice: ""
+    function requestRestart() {
+        if (Saver.locked || authShowing || Goodbye.kind || panel === "power") return;
+        powerChoice = "reboot";
+        openOn("power", panel ? screen : Screens.focusedName, "key");
+    }
     function lock() {
         closeNotchMenu();
         close();
@@ -303,12 +309,13 @@ Singleton {
         cleanupView = cleanupViews[name];
         return "cleanup";
     }
-    function openOn(name, screenName, how, from) {
+    function openOn(name, screenName, how, from, asPreview) {
+        if (name !== "power") powerChoice = "";
         closeNotchMenu();
         name = cleanupRoute(name);
         name = canon(name);
         if (Notifs.centerOpen && !hostsCenter) Notifs.setCenter(false, how === "key" ? "key" : "pointer");
-        previewing = false;
+        previewing = !!asPreview;
         const s = screenName || Screens.focusedName;
         history = panel && panel !== name && s === screen ? [...history, panel] : from === "island" ? ["island"] : [];
         screen = s;
@@ -389,7 +396,7 @@ Singleton {
         focusNew.addr = addr;
         focusNew.restart();
     }
-    function close() { panel = ""; history = []; layers = []; innerBack = null; innerBackLabel = ""; previewing = false; }
+    function close() { panel = ""; powerChoice = ""; history = []; layers = []; innerBack = null; innerBackLabel = ""; previewing = false; }
     Connections {
         target: Quickshell
         function onScreensChanged() {
@@ -404,7 +411,7 @@ Singleton {
     property bool previewing: false
     readonly property bool keyless: previewing || panel === "dictation"
     readonly property var shown: ({ panel: panel, screen: screen, keyless: keyless })
-    function preview(name, screenName) { openOn(name, screenName, "pointer", "island"); previewing = true; }
+    function preview(name, screenName) { openOn(name, screenName, "pointer", "island", true); }
     // The launcher's last search, kept between openings (selected, so typing replaces it).
     property string lastQuery: ""
     // A mode to open the launcher in (":" emoji, ";" glyphs): placed with the
@@ -472,7 +479,7 @@ Singleton {
     Timer { id: launcherCapsSoon; interval: Theme.settleMs; onTriggered: if (!launcherCapsProbe.running) launcherCapsProbe.running = true }
     Process {
         id: launcherCapsProbe
-        command: ["sh", "-c", 'k=$(command -v kittymux >/dev/null && echo y); for c in claude codex; do [ -n "$k" ] && command -v "$c" >/dev/null && echo "$c"; done; for d in "${XDG_DATA_HOME:-$HOME/.local/share}/applications" /usr/share/applications; do ls "$d" 2>/dev/null; done | grep -qi "t3" && echo t3; printf "\\036"; command -v qalc >/dev/null && echo y; printf "\\036"; "$1" providers 2>/dev/null; true', "sh", Paths.bin + "/kuwai-ext"]
+        command: ["sh", "-c", 'for c in claude codex devin gemini opencode aider; do command -v "$c" >/dev/null && echo "$c"; done; for d in "${XDG_DATA_HOME:-$HOME/.local/share}/applications" /usr/share/applications; do ls "$d" 2>/dev/null; done | grep -qi "t3" && echo t3; printf "\\036"; command -v qalc >/dev/null && echo y; printf "\\036"; "$1" providers 2>/dev/null; true', "sh", Paths.bin + "/kuwai-ext"]
         stdout: StdioCollector { onStreamFinished: root.takeLauncherCaps(text) }
     }
     function takeLauncherCaps(text) {
@@ -482,6 +489,22 @@ Singleton {
         launcherHave = have;
         launcherHasQalc = (parts[1] || "").trim() === "y";
         try { const p = JSON.parse(parts[2] || "[]"); launcherProviders = Array.isArray(p) ? p : []; } catch (e) {}
+    }
+    property string agentCatalog: ""
+    property real agentCatalogAt: 0
+    function listAgentModels() {
+        if (modelList.running || Date.now() - agentCatalogAt < Theme.launcherCapsMs) return;
+        agentCatalog = "";
+        modelList.running = true;
+    }
+    Process {
+        id: modelList
+        command: ["timeout", "8", "devin", "models", "list", "--format", "json"]
+        stdout: StdioCollector { id: modelOutput }
+        onExited: code => {
+            root.agentCatalog = code === 0 && modelOutput.text.trim() ? modelOutput.text : "{}";
+            root.agentCatalogAt = code === 0 ? Date.now() : 0;
+        }
     }
 
     // ── Launcher frecency ────────────────────────────────────────────────

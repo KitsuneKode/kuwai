@@ -57,12 +57,19 @@ FocusScope {
     function holds(i) { return isBoot(i) || (i < actions.length && actions[i].hold); }
     property int lastTile: 0
     onCurrentChanged: {
+        if (holding >= 0 && holding !== current) letGo();
         if (current < actions.length) lastTile = current;
         else if (isBoot(current)) bootList.keepVisible(current - bootAt);
     }
     onLimitShownChanged: if (!limitShown && current === limitAt) current = lastTile
     onBootCountChanged: if (current >= actions.length) current = lastTile
-    Component.onCompleted: { forceActiveFocus(); Battery.readLimit(); Boot.refresh(); }
+    function reopened() {
+        letGo();
+        current = Math.max(0, actions.findIndex(a => a.id === Island.powerChoice));
+        if (Island.powerChoice) Island.powerChoice = "";
+        forceActiveFocus();
+    }
+    Component.onCompleted: { reopened(); Battery.readLimit(); Boot.refresh(); }
     onVisibleChanged: if (visible) forceActiveFocus()
 
     function run(i) {
@@ -74,13 +81,14 @@ FocusScope {
     }
 
     function press(i) {
+        if (holding >= 0) return;
         current = i;
         if (i === limitAt) { Battery.setLimit(!Battery.limit.enabled); return; }
         if (!holds(i)) { run(i); return; }
         holding = i;
         release.stop();
-        fill.from = held;
-        fill.duration = Math.round(Theme.holdMs * (1 - held));
+        fill.from = 0;
+        fill.duration = Theme.holdMs;
         fill.restart();
     }
     function letGo() {
@@ -101,16 +109,17 @@ FocusScope {
         const k = event.key;
         if (event.isAutoRepeat) { event.accepted = true; return; }
         const inRows = current >= actions.length;
-        if (inRows && (k === Qt.Key_Left || k === Qt.Key_Right || k === Qt.Key_Tab || k === Qt.Key_Backtab)) current = lastTile;
+        if (k === Qt.Key_Tab || k === Qt.Key_Backtab) current = (current + lastIndex + 1 + (k === Qt.Key_Backtab || (event.modifiers & Qt.ShiftModifier) ? -1 : 1)) % (lastIndex + 1);
+        else if (inRows && (k === Qt.Key_Left || k === Qt.Key_Right)) current = lastTile;
         else if (inRows && k === Qt.Key_Up) current = current > actions.length ? current - 1 : lastTile;
         else if (inRows && k === Qt.Key_Down) current = Math.min(current + 1, lastIndex);
         else if (k === Qt.Key_Down && lastIndex >= actions.length && current + row.columns >= actions.length) current = actions.length;
-        else if (k === Qt.Key_Left || k === Qt.Key_Backtab) current = (current + actions.length - 1) % actions.length;
-        else if (k === Qt.Key_Right || k === Qt.Key_Tab) current = (current + 1) % actions.length;
+        else if (k === Qt.Key_Left) current = (current + actions.length - 1) % actions.length;
+        else if (k === Qt.Key_Right) current = (current + 1) % actions.length;
         else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space) press(current);
         else if (k >= Qt.Key_1 && k <= Qt.Key_6) current = k - Qt.Key_1;
         else if (k === Qt.Key_Home) current = 0;
-        else if (k === Qt.Key_End) current = actions.length - 1;
+        else if (k === Qt.Key_End) current = lastIndex;
         else if ((k === Qt.Key_Down || k === Qt.Key_Up) && row.columns < actions.length) {
             const to = current + (k === Qt.Key_Down ? row.columns : -row.columns);
             if (to >= 0 && to < actions.length) current = to;
@@ -220,8 +229,8 @@ FocusScope {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onPositionChanged: power.current = tile.index
                     onPressed: power.press(tile.index)
+                    onExited: if (pressed) power.letGo()
                     onReleased: power.letGo()
                     onCanceled: power.letGo()
                 }
@@ -306,8 +315,8 @@ FocusScope {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onPositionChanged: power.current = bootRow.at
                     onPressed: power.press(bootRow.at)
+                    onExited: if (pressed) power.letGo()
                     onReleased: power.letGo()
                     onCanceled: power.letGo()
                 }
@@ -367,7 +376,6 @@ FocusScope {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onPositionChanged: power.current = power.limitAt
             onClicked: power.press(power.limitAt)
         }
         FocusRing { focusOf: power; visible: shown && limitRow.on; cornerRadius: Theme.r3 }

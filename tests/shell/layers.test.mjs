@@ -69,7 +69,12 @@ describe("Escape layers: one stack, innermost first", () => {
     });
 
     test("the island clears layers on close and on a panel change, and the Back strip reads them", () => {
-        expect(island).toMatch(/function close\(\) \{ panel = ""; history = \[\]; layers = \[\];/);
+        const s = functions("shell/services/Island.qml", ["close"], {
+            panel: "power", powerChoice: "reboot", history: ["updates"], layers: [{ id: "choice" }],
+            innerBack: () => {}, innerBackLabel: "Updates", previewing: true
+        });
+        s.close();
+        expect(s).toMatchObject({ panel: "", powerChoice: "", history: [], layers: [], innerBack: null, previewing: false });
         expect(island).toMatch(/readonly property bool canBack: history\.length > 0 \|\| inner/);
         expect(island).toMatch(/readonly property string backLabel: Layers\.stripLabel\(layers\) \|\| innerBackLabel/);
         expect(island).toMatch(/if \(panel !== name\) layers = \[\];/);

@@ -221,9 +221,14 @@ end
 A.focus_or_launch = A.app
 
 local function monitors_by_x()
-	local ms = hl.get_monitors() or {}
+	local ms = {}
+	for _, m in ipairs(hl.get_monitors() or {}) do
+		ms[#ms + 1] = m
+	end
 	table.sort(ms, function(a, b)
-		return (a.x or 0) < (b.x or 0)
+		if (a.x or 0) ~= (b.x or 0) then return (a.x or 0) < (b.x or 0) end
+		if (a.y or 0) ~= (b.y or 0) then return (a.y or 0) < (b.y or 0) end
+		return a.name < b.name
 	end)
 	return ms
 end
@@ -266,9 +271,12 @@ local function nearest(here, dir, along, across)
 	return best
 end
 
-function A.screen_in_dir(here, dir)
+function A.screen_in_dir(here, dir, axis)
 	if not here then
 		return nil
+	end
+	if axis == "y" then
+		return nearest(here, dir, "y", "x")
 	end
 	local m = nearest(here, dir, "x", "y") or nearest(here, dir, "y", "x")
 	if m then
@@ -324,14 +332,14 @@ function A.carry(w, ws, from_mon, to_mon, follow)
 	end
 end
 
-function A.window_to_screen(dir)
+function A.window_to_screen(dir, axis)
 	return function()
 		local w = hl.get_active_window()
 		if not w then
 			return
 		end
 		local here = w.monitor or hl.get_active_monitor()
-		local target = A.screen_in_dir(here, dir)
+		local target = A.screen_in_dir(here, dir, axis)
 		local dest = target and target.active_workspace and target.active_workspace.id
 		if not dest then
 			return
