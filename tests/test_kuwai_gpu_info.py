@@ -6,9 +6,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def load_gpu_info():
-    loader = importlib.machinery.SourceFileLoader("kuwai_gpu_info", str(ROOT / "bin/kuwai-gpu-info"))
-    spec = importlib.util.spec_from_loader("kuwai_gpu_info", loader)
+def load_gpu_info(script="kuwai-gpu-info"):
+    loader = importlib.machinery.SourceFileLoader(Path(script).stem.replace("-", "_"), str(ROOT / "bin" / script))
+    spec = importlib.util.spec_from_loader(loader.name, loader)
     mod = importlib.util.module_from_spec(spec)
     loader.exec_module(mod)
     return mod
@@ -41,6 +41,30 @@ def make_tree(tmp_path, runtime_status="suspended", power_control="auto", power_
     (sysfs / "kernel/sched_ext/state").write_text("enabled\n")
     (sysfs / "kernel/sched_ext/root/ops").write_text("lavd_1.1.5\n")
     return sysfs, proc
+
+
+def test_assistant_limits_queries_to_an_awake_card(tmp_path, monkeypatch):
+    context = load_gpu_info("kuwai_context.py")
+    calls = []
+    monkeypatch.setattr(context, "_out", lambda argv: calls.append(argv) or "GPU")
+    sysfs, proc = make_tree(tmp_path)
+    pci = "0000:01:00.0"
+    dev = sysfs / "bus/pci/devices" / pci
+    driver = sysfs / "bus/pci/drivers/nvidia"
+    driver.mkdir(parents=True)
+    (driver / pci).symlink_to(dev)
+
+    def query():
+        return context.nvidia_query("name", sysfs=sysfs, proc=proc)
+
+    assert not query()
+    (dev / "power/runtime_status").write_text("active\n")
+    assert not query()
+    (dev / "power_state").write_text("D0\n")
+    assert not query()
+    (proc / "driver/nvidia/gpus" / pci / "power").write_text("Video Memory: Active\n")
+    assert query() == "GPU"
+    assert calls == [["nvidia-smi", "-i", pci, "--query-gpu=name", "--format=csv,noheader"]]
 
 
 def test_suspended_d3_and_rtd3_cooling_never_call_nvidia_smi(tmp_path, monkeypatch):

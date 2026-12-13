@@ -531,13 +531,9 @@ def tool_system_info(_args):
             lines.append("Load: " + " ".join(f.read().split()[:3]))
     except OSError:
         pass
-    try:
-        p = _run(["nvidia-smi", "--query-gpu=name,memory.used,memory.total,temperature.gpu",
-                  "--format=csv,noheader,nounits"])
-        if p.returncode == 0 and p.stdout.strip():
-            lines.append("GPU: " + p.stdout.strip() + " (name, MiB used, MiB total, °C)")
-    except ToolError:
-        pass
+    gpu = kuwai_context.nvidia_query("name,memory.used,memory.total,temperature.gpu", units=False)
+    if gpu:
+        lines.append("GPU: " + gpu + " (name, MiB used, MiB total, °C)")
     return "\n".join(lines)
 
 

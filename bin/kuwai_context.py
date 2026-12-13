@@ -43,6 +43,26 @@ def _os_name():
     return "Linux"
 
 
+def nvidia_query(fields, *, units=True, sysfs=Path("/sys"), proc=Path("/proc")):
+    """Only query an already awake card; an unrestricted NVML query can wake it."""
+    for dev in sorted((sysfs / "bus/pci/drivers/nvidia").glob("????:??:??.?")):
+        try:
+            if (dev / "power/runtime_status").read_text().strip() != "active":
+                continue
+            state = dev / "power_state"
+            if state.exists() and state.read_text().strip() != "D0":
+                continue
+            report = proc / "driver/nvidia/gpus" / dev.name / "power"
+            if (dev / "power/control").read_text().strip() == "auto" and report.exists():
+                if re.search(r"^Video Memory:\s*Off\b", report.read_text(), re.M | re.I):
+                    continue
+        except OSError:
+            continue
+        fmt = "csv,noheader" if units else "csv,noheader,nounits"
+        return _out(["nvidia-smi", "-i", dev.name, "--query-gpu=" + fields, "--format=" + fmt])
+    return ""
+
+
 def build_profile():
     lines = [f"- OS: {_os_name()}, kernel {os.uname().release}, host {os.uname().nodename}, user {os.environ.get('USER', '')}"]
     desk = os.environ.get("XDG_CURRENT_DESKTOP") or ("Hyprland" if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE") else "")
@@ -65,7 +85,7 @@ def build_profile():
                 break
     except OSError:
         pass
-    gpu = _out(["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader"])
+    gpu = nvidia_query("name,memory.total")
     try:
         mem_kb = int(next(l for l in open("/proc/meminfo") if l.startswith("MemTotal")).split()[1])
         ram = f"{round(mem_kb / 1048576)} GB RAM"
