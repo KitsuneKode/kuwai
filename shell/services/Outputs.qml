@@ -29,6 +29,11 @@ Singleton {
     PwObjectTracker { objects: root.sinkNodes.concat([PwState.defaultSink, PwState.preferredSink]).filter(n => n) }
 
     readonly property var readySinks: sinkNodes.filter(n => n.ready)
+    readonly property string transportSignature: readySinks.map(n => {
+        const p = n.properties || {};
+        return [p["api.bluez5.address"], p["api.bluez5.profile"], p["api.bluez5.codec"]].join("/");
+    }).join(";")
+    onTransportSignatureChanged: syncLive()
     readonly property int liveSignature: readySinks.reduce((acc, n) => acc + (n.audio ? Math.round((n.audio.volume || 0) * 100) + (n.audio.muted ? 1 : 0) : 0), readySinks.length)
     property var live: []
     onLiveChanged: if (!pinned) settle.restart()
@@ -52,9 +57,12 @@ Singleton {
         const t = Date.now(), f = Object.assign({}, firstSeen);
         for (const d of snap) if (!(d.name in f)) f[d.name] = armed ? t : 0;
         firstSeen = f;
+        const previous = dev(inUse);
         present = snap;
         defaultMoved();
-        changed();
+        const held = interruption && interruption.player;
+        if (armed) checkTransport(previous, dev(inUse));
+        changed(held);
         anchor();
     }
 
@@ -85,7 +93,8 @@ Singleton {
         const look = art && art.kind ? art.kind : kind === "bluetooth" ? "earbuds" : kind;
         return {
             name: n.name, kind: kind, title: title, detail: art && art.via ? art.label : "",
-            codec: String(p["api.bluez5.codec"] || ""), glyph: glyphs[look] || glyphs.other, image: art ? art.image : "",
+            profile: String(p["api.bluez5.profile"] || ""), codec: String(p["api.bluez5.codec"] || ""),
+            glyph: glyphs[look] || glyphs.other, image: art ? art.image : "",
             volume: n.audio ? n.audio.volume : null, muted: n.audio ? n.audio.muted : false,
             battery: bt && bt.batteryAvailable ? bt.battery : -1, address: String(p["api.bluez5.address"] || "").toUpperCase()
         };
@@ -111,6 +120,7 @@ Singleton {
     function choose(name) {
         const n = node(name);
         if (!n || pinned) return false;
+        interruption = null;
         intent = name;
         intentAt = Date.now();
         Pipewire.preferredDefaultAudioSink = n;
@@ -153,7 +163,7 @@ Singleton {
     property var known: []
     property var lastPresent: []
     property var goneList: []
-    function changed() {
+    function changed(held) {
         if (!armed || !storeLoaded) return;
         const names = present.map(p => p.name);
         const added = names.filter(n => known.indexOf(n) < 0);
@@ -162,7 +172,7 @@ Singleton {
         const t = Date.now();
         if (gone.length) goneList = O.recentGone(goneList, t).concat(gone.map(g => Object.assign({ name: g }, store.devices[g] || {}, lastPresent.find(p => p.name === g) || {}, { at: t })));
         lastPresent = present.slice();
-        for (const g of gone) { left(g); store = O.gone(store, g, t); save(); }
+        for (const g of gone) { left(g, held); store = O.gone(store, g, t); save(); }
         for (const a of added) arrived(dev(a));
         noteVolume();
     }
@@ -219,7 +229,9 @@ Singleton {
         }
     }
 
-    function left(name) {
+    function left(name, held) {
+        const current = dev(inUse);
+        if (current && current.address && goneList.some(g => g.name === name && g.address === current.address)) return;
         const used = name === inUse || (name === wasInUse && Date.now() - inUseAt < 3000);
         if (!used) return;
         const fb = O.fallback(store, name, present);
@@ -227,7 +239,7 @@ Singleton {
         spokeAt = Date.now();
         quietUntil = Date.now() + 2500;
         if (liveDefault !== fb) play(fb);
-        armResume((dev(fb) || {}).kind || "");
+        armResume((dev(fb) || {}).kind || "", held);
         fellBack.to = fb;
         fellBack.restart();
     }
@@ -239,6 +251,37 @@ Singleton {
         Moments.show(Object.assign(O.fallbackNote(d), { tone: Theme.textSecondary }), 2400);
     }
 
+    property var interruption: null
+    onPinnedChanged: interruption = null
+    Timer { running: !!root.interruption; interval: 300000; onTriggered: root.interruption = null }
+    function checkTransport(before, after) {
+        const hold = interruption;
+        const mode = O.sonyTransport(after);
+        if (!mode || !before || before.address !== after.address || liveDefault !== inUse
+                || route.name !== inUse || Saver.away || (configured && configured !== inUse)) {
+            interruption = null;
+            return;
+        }
+        const players = Mpris.players.values;
+        const active = players.filter(p => p.playbackState === MprisPlaybackState.Playing);
+        if (hold) {
+            if (mode === "voice" && hold.address === after.address) return;
+            interruption = null;
+            const p = hold.player;
+            if (mode === "music" && hold.address === after.address && hold.paused && !active.length
+                    && players.includes(p) && p.canPlay && p.playbackState === MprisPlaybackState.Paused
+                    && O.musicTrack(p) === hold.track && (!p.positionSupported || p.position === hold.position))
+                p.play();
+            return;
+        }
+        if (mode !== "voice" || O.sonyTransport(before) !== "music" || active.length !== 1) return;
+        const p = active[0], track = O.musicTrack(p);
+        if (!track || !p.canPause || !p.canPlay) return;
+        resumeWatch = null;
+        interruption = { player: p, track: track, address: after.address, at: Date.now(), paused: false };
+        p.pause();
+    }
+
     property var stoppedAt: ({})
     property var resumeWatch: null
     Variants {
@@ -247,10 +290,23 @@ Singleton {
             required property var modelData
             readonly property bool playingNow: modelData.playbackState === MprisPlaybackState.Playing
             onPlayingNowChanged: root.notePlayer(modelData, playingNow)
+            readonly property bool stopped: modelData.playbackState === MprisPlaybackState.Stopped
+            onStoppedChanged: if (stopped && root.interruption && root.interruption.player === modelData) root.interruption = null
+            readonly property var trackId: modelData.uniqueId
+            onTrackIdChanged: if (root.interruption && root.interruption.player === modelData) root.interruption = null
         }
     }
     function playerKey(p) { return String(p.dbusName || p.identity || ""); }
     function notePlayer(p, on) {
+        const hold = interruption;
+        if (hold && (on || hold.player === p)) {
+            if (!on && !hold.paused && p.playbackState === MprisPlaybackState.Paused
+                    && Date.now() - hold.at <= O.RESUME_BEFORE_MS && O.musicTrack(p) === hold.track) {
+                hold.paused = true;
+                hold.position = p.positionSupported ? p.position : null;
+            } else interruption = null;
+            if (!on) return;
+        }
         if (on) return;
         const s = Object.assign({}, stoppedAt);
         s[playerKey(p)] = Date.now();
@@ -263,8 +319,9 @@ Singleton {
         return Mpris.players.values.map(p => ({ name: playerKey(p), playing: p.playbackState === MprisPlaybackState.Playing,
                                                 paused: p.playbackState === MprisPlaybackState.Paused, stoppedAt: stoppedAt[playerKey(p)] }));
     }
-    function armResume(kind) {
-        resumeWatch = O.resumeArm(playerStates(), Date.now(), kind);
+    function armResume(kind, held) {
+        const states = playerStates().filter(p => !held || p.name !== playerKey(held));
+        resumeWatch = O.resumeArm(states, Date.now(), kind);
         if (resumeWatch) resumeCheck.restart();
     }
     Timer { id: resumeCheck; interval: 300; onTriggered: root.resume() }

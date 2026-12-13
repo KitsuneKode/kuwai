@@ -255,10 +255,10 @@ Item {
                 Tile {
                     icon: "coffee"                                   // coffee
                     title: "Caffeine"
-                    subtitle: Caffeine.on ? "On, " + Caffeine.endsText : "Off"
+                    subtitle: Caffeine.needsPower ? "Plug in first" : Caffeine.on ? Caffeine.purpose + ", " + Caffeine.endsText : "Off"
                     on: Caffeine.on
                     tone: Theme.yellow
-                    onToggled: Caffeine.toggle()
+                    onToggled: Caffeine.needsPower ? Island.openSettings("power") : Caffeine.toggle()
                 }
                 Tile {
                     icon: view.micMuted ? "microphone-slash" : "microphone"

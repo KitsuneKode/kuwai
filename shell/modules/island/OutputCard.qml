@@ -9,6 +9,7 @@ Item {
     id: card
     required property var item
     required property var bar
+    enabled: !bar || !(bar.pull > 0)
     property real reveal: 1
     readonly property real rise: Theme.reduceMotion ? 0 : Theme.s2 * (1 - reveal)
     readonly property real battery: item && typeof item.battery === "number" ? item.battery : -1

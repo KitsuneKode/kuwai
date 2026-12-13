@@ -502,10 +502,13 @@ local function screen_named(name)
 	end
 end
 
-local function apply_override(m)
+local function apply_override(m, preset_only)
 	local mons = hl.get_monitors() or {}
 	local r = rule_for(m)
-	local eff, _, shared, mode, cm, icc = compose_screen(m, r, mons, D.current())
+	local eff, base, shared, mode, cm, icc = compose_screen(m, r, mons, D.current())
+	if preset_only and mode == base.mode and cm == base.cm and not icc then
+		return
+	end
 	local ok = pcall(raw_monitor, eff)
 	if ok and r and not shared then
 		r.ref.scale, r.ref.mode, r.ref.cm = eff.scale, mode, cm
@@ -592,10 +595,15 @@ end
 local function apply_saved_overrides(target)
 	local mons = hl.get_monitors() or {}
 	for _, m in ipairs(mons) do
-		if not target or m.name == target or m == target then
+		if not target or m.name == target then
 			local k = screen_key(m, rule_for(m), mons)
 			if K.state[k .. ".scale"] or K.state[k .. ".rate"] then
 				apply_override(m)
+			elseif target and (D.current() ~= "everyday" or D.hdr_active()) then
+				apply_override(m, true)
+			end
+			if target then
+				return true
 			end
 		end
 	end
@@ -609,8 +617,15 @@ hl.on("monitor.added", function(m)
 	if K.shutting_down then
 		return
 	end
-	local name = type(m) == "table" and m.name or (type(m) == "string" and m or nil)
-	apply_saved_overrides(name)
+	local name = type(m) == "string" and m or ((type(m) == "table" or type(m) == "userdata") and m.name)
+	if not name or name == "" or apply_saved_overrides(name) then
+		return
+	end
+	hl.timer(function()
+		if not K.shutting_down then
+			apply_saved_overrides(name)
+		end
+	end, { timeout = 300, type = "oneshot" })
 end)
 
 return D

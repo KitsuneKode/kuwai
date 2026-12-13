@@ -12,7 +12,7 @@
  * @typedef {{
  *   name: string, kind?: string, title?: string, detail?: string,
  *   volume?: number, codec?: string, seen?: number, glyph?: string,
- *   image?: string, address?: string
+ *   image?: string, address?: string, profile?: string
  * }} OutputDevice
  * @typedef {{ readable?: boolean, sinks?: Record<string, { eq?: string | null, legacy?: string | null }> } | null | undefined} EqReport
  * @typedef {{
@@ -445,6 +445,24 @@ export function fallbackNote(to) {
 export const ASKS = ["bluetooth", "usb"];
 export const CHURN_MS = 2000;
 export const REAPPEAR_MS = 5000;
+
+/** @param {OutputDevice | null | undefined} d */
+export function sonyTransport(d) {
+    if (d?.kind !== "bluetooth" || !d.address || !/^(?:Sony\b|WF-C510\b)/i.test(d.title || "")) return "";
+    const profile = d.profile || "";
+    if (/^(?:headset-head-unit|handsfree-head-unit|h[fs]p[-_](?:hf|hs|ag))(?:$|[-_])/i.test(profile)) return "voice";
+    if (/^a2dp[-_]sink(?:$|[-_])/i.test(profile)) return "music";
+    if (profile) return "";
+    if (/^(?:msbc|cvsd)$/i.test(d.codec || "")) return "voice";
+    return /^(?:aac|sbc|sbc_xq|ldac)$/i.test(d.codec || "") ? "music" : "";
+}
+
+/** @param {{identity?: string, dbusName?: string, uniqueId?: number, trackTitle?: string, trackArtist?: string}} p */
+export function musicTrack(p) {
+    const app = p.identity || (p.dbusName || "").replace(/^org\.mpris\.MediaPlayer2\./, "");
+    if (!/^(?:cider|spotify|youtube music)$/i.test(app) || !p.trackTitle?.trim() || !p.trackArtist?.trim()) return "";
+    return JSON.stringify([p.uniqueId, p.trackTitle, p.trackArtist]);
+}
 
 /** @param {{ name?: string, address?: string, title?: string, kind?: string } | null | undefined} a @param {{ name?: string, address?: string, title?: string, kind?: string } | null | undefined} b @returns {boolean} */
 export function sameDevice(a, b) {

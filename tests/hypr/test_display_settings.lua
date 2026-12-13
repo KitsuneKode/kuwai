@@ -68,6 +68,15 @@ modes, scales = {}, {}
 assert(type(handlers["monitor.added"]) == "function", "monitor.added handler registered")
 handlers["monitor.added"]({ name = "DP-3" })
 assert(scales["DP-3"] == 1.25 and modes["DP-3"] == "2560x1440@120", "hotplug reapplies saved scale and rate overrides")
+modes, scales = {}, {}
+handlers["monitor.added"]({})
+assert(next(modes) == nil, "an unidentified event cannot rewrite all monitors")
+hl.get_monitors = function() return { EDP } end
+handlers["monitor.added"]("DP-3")
+assert(#timers == 1 and next(modes) == nil, "wait once for a late monitor")
+hl.get_monitors = function() return { EDP, DP3 } end
+timers[1]()
+assert(scales["DP-3"] == 1.25 and not modes["eDP-1"], "retry targets only the returning output")
 
 local D4, K4 = fresh()
 local EXT_A = { name = "DP-5", description = "Monitor A", refresh_rate = 144, scale = 1, x = 0, y = 0, width = 2560, height = 1440, available_modes = {
@@ -83,6 +92,9 @@ assert(kuwai.screen("DP-5", "reset"):find("3840x2160@60"), "unruled baseline iso
 local D5, K5 = fresh()
 K5.state["display"] = "movie"
 K5.state["display_hdr"] = "on"
+handlers["monitor.added"]({ name = "DP-3" })
+assert(modes["DP-3"] == "2560x1440@120" and cms["DP-3"] == "hdredid" and not modes["eDP-1"], "hotplug restores movie and HDR without saved overrides")
+modes, cms = {}, {}
 D5.apply()
 assert(modes["DP-3"] == "2560x1440@120" and cms["DP-3"] == "hdredid", "movie + HDR applied")
 modes, cms, scales = {}, {}, {}

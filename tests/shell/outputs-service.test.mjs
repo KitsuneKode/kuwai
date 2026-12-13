@@ -9,7 +9,7 @@ const HDMI = "alsa_output.pci-0000_01_00.1.hdmi-stereo";
 const BUDS = "bluez_output.E4_98_E0_03_C9_C4.1";
 const BUDS_ADDR = "E4:98:E0:03:C9:C4";
 
-const NAMES = ["take", "choose", "play", "anchor", "defaultMoved", "quiet", "speaking", "changed", "arrived", "ask", "expect",
+const NAMES = ["take", "checkTransport", "choose", "play", "anchor", "defaultMoved", "quiet", "speaking", "changed", "arrived", "ask", "expect",
                "left", "sayFellBack", "playerKey", "notePlayer", "playerStates", "armResume", "resume", "setVolume", "noteVolume", "setEq", "dev", "node", "eqFor", "knows", "start"];
 
 function world(opts) {
@@ -68,7 +68,7 @@ function world(opts) {
     liveDefault: "", safeLevel: 0.3,
     get configured() { return wp.configured && nodes[wp.configured] ? wp.configured : ""; },
     get live() {
-      return Object.values(nodes).map(n => ({ name: n.name, kind: n.kind, title: n.title, detail: "", codec: n.kind === "bluetooth" ? "aac" : "",
+      return Object.values(nodes).map(n => ({ name: n.name, kind: n.kind, title: n.title, detail: "", profile: n.profile, codec: n.kind === "bluetooth" ? "aac" : "",
                                               glyph: "", image: "", volume: n.audio.volume, muted: false, battery: -1, address: n.address }));
     },
     get inUseVolume() { const d = s.present.find(p => p.name === s.inUse); return d && typeof d.volume === "number" ? d.volume : -1; },
@@ -83,7 +83,7 @@ function world(opts) {
     console: { info() {} },
     MprisPlaybackState: { Stopped: 0, Playing: 1, Paused: 2 },
     Mpris: { players: { values: [] } },
-    stoppedAt: {}, resumeWatch: null, lastPresent: [], goneList: [],
+    stoppedAt: {}, resumeWatch: null, interruption: null, lastPresent: [], goneList: [],
     resumeCheck: { restart() { s.resume(); } },
     askLater: { restart() { s.ask(); } },
     expectFor: { restart() {}, stop() {} },
@@ -121,6 +121,83 @@ function world(opts) {
 
 const BOOT = [[JA11, "usb", "FiiO JA11", 0.36], [SPK, "builtin", "Built-in Speakers", 0.4]];
 const FILES = { [JA11]: "cadenza", [SPK]: O.FLAT, [BUDS]: O.FLAT, [D07]: "cadenza", [HDMI]: O.FLAT };
+
+function sony() {
+  const w = world({ configured: JA11, files: FILES });
+  w.boot(BOOT);
+  w.plug(BUDS, "bluetooth", "Sony WF-C510", 0.4);
+  w.run(() => w.s.play(BUDS));
+  const p = Object.assign(w.player("cider", "playing"), {
+    canPause: true, uniqueId: 7, trackTitle: "Song", trackArtist: "Artist", positionSupported: true, position: 42,
+    pause() { w.pause(p); }
+  });
+  const profile = value => { w.s.node(BUDS).profile = value; w.s.take(); };
+  return { w, p, voice: () => profile("headset-head-unit"), music: () => profile("a2dp-sink") };
+}
+
+test("Sony voice profile pauses once and restores only its own acknowledged pause", () => {
+  const { w, p, voice, music } = sony();
+  voice();
+  expect(p.playbackState).toBe(2);
+  voice();
+  music();
+  music();
+  expect(w.played).toEqual(["cider"]);
+  expect(w.s.inUse).toBe(BUDS);
+});
+
+test("unknown, paused, ambiguous and uncontrollable players are left alone", () => {
+  for (const patch of [{ identity: "Firefox" }, { playbackState: 2 }, { canPause: false }, { trackTitle: "" }, { identity: "VLC" }]) {
+    const { w, p, voice, music } = sony();
+    Object.assign(p, patch, { pause() { throw Error("unexpected pause"); } });
+    voice();
+    music();
+    expect(w.played).toEqual([]);
+  }
+  const { w, p, voice } = sony();
+  w.player("browser", "playing");
+  voice();
+  expect(p.playbackState).toBe(1);
+});
+
+test("seek, replay, track change, output change or disconnect cancel restoration", () => {
+  for (const change of [
+    ({ p }) => p.position++,
+    ({ p }) => p.uniqueId++,
+    ({ w, p }) => { p.playbackState = 1; w.s.notePlayer(p, true); w.pause(p); },
+    ({ w }) => w.run(() => w.s.play(JA11)),
+    ({ w }) => { w.s.node(BUDS).address = "AA:BB:CC:DD:EE:FF"; },
+    ({ w }) => w.unplug(BUDS)
+  ]) {
+    const ctx = sony();
+    ctx.voice();
+    change(ctx);
+    if (ctx.w.s.node(BUDS)) ctx.music();
+    expect(ctx.w.played).toEqual([]);
+  }
+});
+
+test("a late pause is not treated as acknowledgement, even across fallback", () => {
+  for (const disconnect of [false, true]) {
+    const { w, p, voice, music } = sony();
+    p.pause = () => {};
+    voice();
+    if (disconnect) w.unplug(BUDS);
+    w.advance(2000);
+    w.pause(p);
+    if (!disconnect) music();
+    expect(w.played).toEqual([]);
+  }
+});
+
+test("only an identified Sony Bluetooth transport with positive profile or codec evidence counts", () => {
+  const d = { name: BUDS, kind: "bluetooth", address: BUDS_ADDR, title: "WF-C510", codec: "aac" };
+  expect(O.sonyTransport(d)).toBe("music");
+  expect(O.sonyTransport({ ...d, profile: "headset-head-unit-msbc" })).toBe("voice");
+  expect(O.sonyTransport({ ...d, codec: "msbc" })).toBe("voice");
+  for (const patch of [{ address: "" }, { title: "Other" }, { kind: "usb" }, { codec: "" }, { profile: "off" }])
+    expect(O.sonyTransport({ ...d, ...patch })).toBe("");
+});
 
 test("at start kuwai touches nothing: no EQ file, no volume, no default moved", () => {
   const w = world({ configured: JA11, files: FILES });
