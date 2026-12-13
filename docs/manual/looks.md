@@ -120,7 +120,7 @@ kuwai saver remove loop
 kuwai screensaver start                 # show now (or Super+Alt+Shift+S)
 ```
 
-Step between screensavers with **`Super+Ctrl+Alt+]`** and **`Super+Ctrl+Alt+[`**. By default, the screensaver is a step of the idle ladder: your still wallpaper with the time comes up before the screen fades and locks, and the lock keeps its usual time. While Caffeine holds the lock off, it comes after its own minutes (`Settings → Screensaver → When`: `always`, `caffeine` for only while Caffeine is on, or `off`).
+Step between screensavers with **`Super+Ctrl+Alt+]`** and **`Super+Ctrl+Alt+[`**. In Settings → Screensaver → When, choose `always`, `caffeine` for only while Caffeine is on, or `off`. The saver is not a lock. Caffeine still allows the screen to lock; use a timed presentation to pause automatic locking.
 
 ### Going dark after a long wait
 

@@ -35,9 +35,13 @@ FocusScope {
     property string lockSurface: "lock"                     // lock | login
     property string wallTarget: ""
     property string liveOutput: ""
-    readonly property var liveDisplays: Quickshell.screens.map(s => s.name)
+    property var liveDisplays: Quickshell.screens.map(s => s.name)
     readonly property string pondOutput: liveOutput || activeScreen || liveDisplays.find(name => /^eDP-|^LVDS-/.test(name)) || liveDisplays[0] || ""
-    onLiveDisplaysChanged: if (liveOutput && !liveDisplays.includes(liveOutput)) liveOutput = ""
+    function targetAvailable(output) {
+        if (!output || liveDisplays.includes(output)) return true;
+        applyError = output + " disconnected. Choose another screen.";
+        return false;
+    }
     property bool showPacks: false
     function togglePacks() { if (showPacks) closePacks(); else openPacks(); }
     function openPacks() {
@@ -58,10 +62,9 @@ FocusScope {
     }
     readonly property string activeScreen: Island.screen || Screens.focusedName || ""
     readonly property var wallTargets: (info.monitors || []).length
-        ? info.monitors.filter(m => m && m.name && m.identity)
+        ? info.monitors.filter(m => m && m.name && m.identity && liveDisplays.includes(m.name))
         : Quickshell.screens.map(s => ({ name: s.name, description: [s.manufacturer, s.model].filter(x => x).join(" "), identity: "", custom: false }))
     readonly property var wallTargetInfo: wallTargets.find(m => m.name === wallTarget) || null
-    onWallTargetsChanged: if (wallTarget && !wallTargetInfo) wallTarget = ""
     onWallTargetChanged: if (mode === "wallpapers" && !touched && !loading) { current = Math.max(0, items.findIndex(x => isItemCurrent(x))); grid.positionViewAtIndex(current, GridView.Center); }
     function cycleWallTarget() {
         const ids = [""].concat(wallTargets.map(m => m.name));
@@ -103,7 +106,7 @@ FocusScope {
     }
     function pairWall(phase) {
         const it = onIt;
-        if (!it || !it.path || mode !== "wallpapers" || pairer.running) return;
+        if (!it || !it.path || mode !== "wallpapers" || pairer.running || !targetAvailable(wallTarget)) return;
         const clear = dayNightPair[phase] === it.path;
         const command = useLook ? [bin, "set-day-night", phase, clear ? "--clear" : it.path] : [bin, "daynight", phase, clear ? "--clear" : it.path];
         if (wallTarget) command.push("--output", wallTarget);
@@ -433,6 +436,7 @@ FocusScope {
             return;
         }
         if (mode === "live") {
+            if (!targetAvailable(it.interactive ? pondOutput : liveOutput)) return;
             if (it.pond && !it.path) {
                 current = i;
                 touched = true;
@@ -458,6 +462,7 @@ FocusScope {
             Island.close();
             return;
         }
+        if (mode === "wallpapers" && !targetAvailable(wallTarget)) return;
         applyingName = it.name;
         if (mode === "themes") {
             const pair = it.pair || null;
@@ -621,7 +626,7 @@ FocusScope {
     }
     function verb(k) {
         if (k === Qt.Key_G && mode === "wallpapers") { togglePacks(); return true; }
-        if (k === Qt.Key_S && mode === "wallpapers" && wallTargets.length > 1) { cycleWallTarget(); return true; }
+        if (k === Qt.Key_S && mode === "wallpapers" && (wallTargets.length > 1 || wallTarget)) { cycleWallTarget(); return true; }
         if (k === Qt.Key_F && mode === "themes") { toggleFav(current); return true; }
         if (k === Qt.Key_P && mode === "saver") { previewSaver(); return true; }
         if (k === Qt.Key_P && mode === "lock") { previewLockOrLogin(); return true; }
@@ -1107,12 +1112,13 @@ FocusScope {
                     Segmented {
                         width: parent.width
                         options: [{ id: "", label: "All displays" }].concat(picker.liveDisplays.map(name => ({ id: name, label: name })))
+                            .concat(picker.liveOutput && !picker.liveDisplays.includes(picker.liveOutput) ? [{ id: picker.liveOutput, label: picker.liveOutput + " (offline)" }] : [])
                         current: picker.liveOutput
                         onPicked: output => picker.liveOutput = output
                     }
                 }
                 Item {
-                    visible: picker.mode === "wallpapers" && picker.wallTargets.length > 1
+                    visible: picker.mode === "wallpapers" && (picker.wallTargets.length > 1 || picker.wallTarget !== "")
                     width: parent.width
                     height: targetBtn.height
                     Label {
@@ -1127,7 +1133,7 @@ FocusScope {
                         height: Theme.sp(30); size: Theme.tSub
                         elideText: true
                         icon: "monitor"
-                        text: picker.screenShort(picker.wallTargetInfo)
+                        text: picker.wallTarget && !picker.wallTargetInfo ? picker.wallTarget + " (offline)" : picker.screenShort(picker.wallTargetInfo)
                         onClicked: picker.openTargets()
                     }
                     Ui.ContextMenu {
@@ -1461,7 +1467,7 @@ FocusScope {
                 .concat(picker.mode === "lock" ? [["P", "Preview window"]] : [])
                 .concat(picker.mode === "themes" ? [["F", "Favourite"]] : [])
                 .concat(picker.mode === "wallpapers" ? [["G", "Get more"]] : [])
-                .concat(picker.mode === "wallpapers" && picker.wallTargets.length > 1 ? [["S", picker.wallTarget || "All screens"]] : [])
+                .concat(picker.mode === "wallpapers" && (picker.wallTargets.length > 1 || picker.wallTarget) ? [["S", picker.wallTarget || "All screens"]] : [])
             Row {
                 required property var modelData
                 spacing: 6

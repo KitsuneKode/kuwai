@@ -127,7 +127,7 @@ function makeWallFx(screenNames = ['eDP-1', 'DP-3']) {
   };
   fx = functions('shell/services/WallFx.qml', [
     'currentScreens', 'normalizeTargets', 'awwwCommand', 'sameParticipants', 'screensChanged', 'markReady',
-    'play', 'cancelTransition', 'bail', 'drain', 'parse', 'cover',
+    'play', 'playWallpaper', 'cancelTransition', 'bail', 'drain', 'parse', 'cover',
     'enterSettling', 'leave', 'force', 'finish', 'unreadable', 'decodeFailed',
     'verify', 'verified',
   ], scope);
@@ -305,6 +305,20 @@ test('canonical path resolution compares realpath on both sides of awww query an
     expect(Outcome.unchanged(before, Outcome.parseShown(outChangedViaLink), Outcome.parseWanted(outChangedViaLink))).toBe(false);
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a lost still target cancels even during handoff or reduced motion', () => {
+  for (const present of [true, false]) {
+    const { fx, detached, Theme } = makeWallFx();
+    fx.Hyde = { present };
+    fx.playWallpaper('/w/acer.jpg', 'DP-3');
+    fx.Quickshell.screens = [{ name: 'eDP-1' }];
+    fx.screensChanged();
+    expect(fx.phase).toBe('');
+    Theme.reduceMotion = true;
+    fx.playWallpaper('/w/acer.jpg', 'DP-3');
+    expect(detached).toEqual([]);
   }
 });
 

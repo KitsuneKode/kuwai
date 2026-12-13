@@ -39,6 +39,7 @@ from look.extract import extract_image
 from look.fonts import sync_desktop_fonts
 from look.omarchy import OmarchyParseError, derive_slug as omarchy_slug, follow as follow_omarchy, load_omarchy, render_theme_toml
 from look.packs import installed_walls
+from look.picks import still_picks
 from look.render import render_luciole, write_generation
 from look.roles import build_palette
 from look.screens import (
@@ -977,7 +978,7 @@ def cmd_variant(variant, theme_name=None, fetch=False, boundary=None):
     path, plan = day_night_plan(state_walls, monitors, want, theme_path)
     res = {"ok": True, "theme": tname, "variant": want, "path": path,
            "outputs": [name for name, wall in plan.items() if wall == path] if path else [],
-           "current": plan_current(state_walls, monitors, plan, path)}
+           "current": bool(monitors and (path or plan)) and plan_current(state_walls, monitors, plan, path)}
     if any(wall != path for wall in plan.values()):
         res["perOutput"] = plan
     return res
@@ -1019,6 +1020,8 @@ def cmd_apply_variant(path, apply_live=True, mode=None, boundary=None):
         return 0
     monitors = query_monitors()
     phase = boundary.rsplit(":", 1)[1] if boundary else ""
+    if phase and apply_live and not monitors:
+        return 1
     if phase:
         real, plan = day_night_plan(data, monitors, phase, real)
     else:
@@ -1170,7 +1173,9 @@ def cmd_list(include_personal=False):
                             "variant": variant_map.get(stem, ""),
                             "palette": [],
                         })
-    for item in installed_walls(ROOT):
+    packed = installed_walls(ROOT)
+    picks = still_picks(seen.union(item["path"] for item in packed), USER_THEMES, HOME)
+    for item in packed + picks:
         path = os.path.realpath(item["path"])
         if path not in seen:
             seen.add(path)
@@ -1220,7 +1225,7 @@ def main(argv):
     output = None
     if "--output" in args:
         idx = args.index("--output")
-        if idx + 1 >= len(args):
+        if idx + 1 >= len(args) or not args[idx + 1].strip():
             raise SystemExit("kuwai-look: --output needs a value")
         output = args[idx + 1]
         args = args[:idx] + args[idx + 2:]

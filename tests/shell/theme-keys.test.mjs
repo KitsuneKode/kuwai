@@ -167,15 +167,15 @@ describe("tab bars, tab cycles, focus that survives", () => {
         expect(packs).toMatch(/onClicked: if \(!view\.activePack\) view\.download\(card\.modelData\)/);
     });
 
-    test("the launcher's rows follow the pointer only past the slop after a key (K13)", () => {
-        const Island = { keySeq: 0 };
-        const s = functions("shell/modules/island/LauncherPanel.qml", ["pointerMoved"], { lastPointer: null, Nav, Island, Theme: { s1: 4 } });
-        expect(s.pointerMoved({ x: 10, y: 10 })).toBe(false);
-        expect(s.pointerMoved({ x: 11, y: 10 })).toBe(true);
-        Island.keySeq = 1;
-        expect(s.pointerMoved({ x: 12, y: 10 })).toBe(false);
-        expect(s.pointerMoved({ x: 20, y: 10 })).toBe(true);
+    test("hover never changes the Enter target, even after deliberate movement (K13)", () => {
+        for (const panel of ["Launcher", "Switcher"]) {
+            const src = read(`shell/modules/island/${panel}Panel.qml`);
+            expect(src).not.toMatch(/on(?:Entered|PositionChanged|ContainsMouseChanged|HoveredChanged):/);
+            expect(src).toContain("containsMouse && !");
+            expect(src).toContain("Theme.rowHover");
+        }
         const src = read("shell/modules/island/LauncherPanel.qml");
-        expect(src).not.toMatch(/g\.x !== was\.x/);
+        expect(src).toContain("onClicked: launcher.run(tile.modelData)");
+        expect(src).toContain("launcher.run(launcher.results[launcher.current])");
     });
 });

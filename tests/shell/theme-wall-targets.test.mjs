@@ -12,13 +12,27 @@ const info = {
 };
 
 function panel(over = {}) {
-    const scope = { mode: "wallpapers", info, wallTarget: "", touched: false, applyError: "", liveOutput: "", liveDisplays: [], pondOutput: "", Settings: { wallDayNight: true }, ...over };
+    const scope = { mode: "wallpapers", info, wallTarget: "", touched: false, applyError: "", liveOutput: "", liveDisplays: ["DP-3", "eDP-1"], pondOutput: "", Settings: { wallDayNight: true }, ...over };
     scope.dayNightPair = (() => {
         const dn = scope.info.dayNight || {};
         return (scope.wallTarget ? (dn.screens || {})[scope.wallTarget] : dn.default) || { day: "", night: "" };
     })();
-    return functions(PANEL, ["isItemCurrent", "applyLabel", "screenLabel", "dayNightOf", "pairWall"], scope);
+    return functions(PANEL, ["isItemCurrent", "applyLabel", "screenLabel", "dayNightOf", "pairWall", "apply", "targetAvailable"], scope);
 }
+
+test("a lost display blocks still, paired, video and off requests", () => {
+    for (const mode of ["wallpapers", "live"]) {
+        const onIt = { name: "rain", path: "/w/rain" };
+        const p = panel({ mode, onIt, items: [onIt, { name: "off", off: true }], applyingName: "",
+            wallTarget: "DP-3", liveOutput: "DP-3", liveDisplays: ["eDP-1"], applicator: {}, pairer: {} });
+        p.apply(0);
+        expect(p.applyError).toContain("DP-3");
+        if (mode === "live") p.apply(1);
+        else p.pairWall("day");
+        expect(p.applicator.command).toBeUndefined();
+        expect(p.pairer.command).toBeUndefined();
+    }
+});
 
 describe("Wallpapers: any screen can be the target, whichever one the panel opened on", () => {
     test("the check follows the chosen screen's picture; all screens means every one shows it", () => {

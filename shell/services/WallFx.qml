@@ -73,6 +73,7 @@ Singleton {
     property var readyScreens: ({})
     property string nextReal: ""
     property string lastBoundary: ""
+    property bool sunComplete: false
     property var pendingSun: null
     property var preparedSun: null
     readonly property bool sunBlocked: Saver.locked || Saver.screensOff || Saver.showing
@@ -81,19 +82,26 @@ Singleton {
     function onSunSchedule(text) {
         let data;
         try { data = JSON.parse(String(text).trim().split("\n").pop()); } catch (e) { return; }
-        if (!Settings.wallDayNight || !DayNight.newBoundary(lastBoundary, data)) return;
+        if (!Settings.wallDayNight || !DayNight.newBoundary(sunComplete ? lastBoundary : "", data)) return;
+        if (data.boundary === lastBoundary && (pendingSun || preparedSun || variantProc.running || sunApply.running || phase !== "")) return;
         lastBoundary = data.boundary;
+        sunComplete = false;
         pendingSun = data;
         preparedSun = null;
         onDayNightReady();
     }
     function onDayNightReady() {
-        if (!Settings.wallDayNight || sunBlocked || phase !== "" || queued || variantProc.running) return;
+        if (!Settings.wallDayNight || sunBlocked || phase !== "" || queued || variantProc.running || sunApply.running) return;
         if (preparedSun) {
             const plan = preparedSun;
             preparedSun = null;
             const tool = Paths.bin + (Hyde.present ? "/kuwai-themes" : "/kuwai-look");
-            const start = () => Quickshell.execDetached(["env", "WALLPAPER_AWWW_TRANSITION_DEFAULT=none", tool, "apply-variant", plan.path, "--boundary", plan.boundary]);
+            const start = () => {
+                sunApply.boundary = plan.boundary;
+                sunApply.command = ["env", "WALLPAPER_AWWW_TRANSITION_DEFAULT=none", tool, "apply-variant", plan.path, "--boundary", plan.boundary]
+                    .concat(Hyde.present ? ["--wait"] : []);
+                sunApply.running = true;
+            };
             const guard = () => {
                 if (!Settings.wallDayNight || plan.boundary !== lastBoundary) return false;
                 if (!sunBlocked) return true;
@@ -117,9 +125,13 @@ Singleton {
         if (!Settings.wallDayNight || boundary !== lastBoundary) return;
         let data;
         try { data = JSON.parse(text); } catch (e) { return; }
-        const perOutput = data.perOutput && typeof data.perOutput === "object" && Object.keys(data.perOutput).length > 0;
-        if ((data.path || perOutput) && !data.current && Array.isArray(data.outputs))
+        if (!DayNight.validPlan(data)) return;
+        sunComplete = data.current === true;
+        if (!sunComplete && (data.path || Object.keys(data.perOutput || {}).length))
             preparedSun = { path: data.path || "", outputs: data.path ? data.outputs : [], boundary: boundary };
+    }
+    function finishSunApply(code, boundary) {
+        if (Settings.wallDayNight && boundary === lastBoundary) sunComplete = code === 0;
     }
     onPhaseChanged: if (phase === "") Qt.callLater(onDayNightReady)
     onSunBlockedChanged: if (!sunBlocked) onDayNightReady()
@@ -128,6 +140,7 @@ Singleton {
         function onWallDayNightChanged() {
             if (!Settings.wallDayNight) {
                 root.lastBoundary = "";
+                root.sunComplete = false;
                 root.pendingSun = null;
                 root.preparedSun = null;
             }
@@ -145,6 +158,14 @@ Singleton {
         id: sunProbe
         command: ["hyprctl", "repl", "return kuwai.sun_schedule()"]
         stdout: StdioCollector { onStreamFinished: root.onSunSchedule(text) }
+    }
+    Process {
+        id: sunApply
+        property string boundary: ""
+        onExited: code => {
+            root.finishSunApply(code, boundary);
+            Qt.callLater(root.onDayNightReady);
+        }
     }
     Process {
         id: variantProc
@@ -399,7 +420,8 @@ Singleton {
         }
         if (output) command.push("--output", output);
         command.push(path);
-        play(path, () => Quickshell.execDetached(command), false, output ? [output] : []);
+        play(path, () => Quickshell.execDetached(command), false, output ? [output] : [],
+            output ? () => currentScreens().includes(output) : null);
     }
     function liveOff() {
         Quickshell.execDetached([Paths.bin + "/kuwai-wall", "off"]);

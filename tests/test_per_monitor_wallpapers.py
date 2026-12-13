@@ -56,6 +56,30 @@ def run_look(env, *args):
     )
 
 
+def test_live_off_never_restores_all_on_target_loss(tmp_path):
+    env, monitors, log = make_env(tmp_path, [{"name": "DP-3"}, {"name": "eDP-1"}])
+    image = paint(tmp_path / "wall.png", (10, 20, 30))
+    link = tmp_path / "state/kuwai/wallpaper"
+    link.parent.mkdir(parents=True)
+    link.symlink_to(image)
+    command = [ROOT / "bin/kuwai-wall", "off", "--output", "DP-3"]
+    subprocess.run(command, env=env, check=True, timeout=10)
+    assert log.read_text().splitlines() == [f"img -o DP-3 {image} --transition-type none"]
+    monitors.write_text('[{"name":"eDP-1"}]')
+    subprocess.run(command, env=env, check=True, timeout=10)
+    assert len(log.read_text().splitlines()) == 1
+
+
+def test_missing_monitors_do_not_consume_a_boundary(tmp_path):
+    env, monitors, log = make_env(tmp_path, [])
+    image = paint(tmp_path / "wall.png", (10, 20, 30))
+    args = ("apply-variant", str(image), "--boundary", "2026-12-13:day")
+    assert run_look(env, *args).returncode != 0
+    monitors.write_text('[{"name":"eDP-1","description":"Laptop"}]')
+    assert run_look(env, *args).returncode == 0
+    assert "img -o eDP-1" in log.read_text()
+
+
 def test_per_monitor_storage_uses_description_and_colours_follow_primary(tmp_path):
     monitors = [
         {"id": 0, "name": "DP-3", "description": "Acer XV272U V 12345 (DP-3)", "focused": True},

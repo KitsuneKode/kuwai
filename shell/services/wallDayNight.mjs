@@ -6,3 +6,11 @@ export function newBoundary(previous, value) {
         && value.boundary.endsWith(":" + value.phase)
         && value.boundary !== previous;
 }
+
+/** @param {any} data */
+export function validPlan(data) {
+    return data && data.ok !== false && Array.isArray(data.outputs)
+        && data.outputs.every((/** @type {unknown} */ name) => typeof name === "string" && name.trim())
+        && (data.path === undefined || typeof data.path === "string")
+        && (!data.perOutput || (typeof data.perOutput === "object" && !Array.isArray(data.perOutput)));
+}

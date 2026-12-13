@@ -36,6 +36,7 @@ if os.path.join(ROOT, "lib") not in sys.path:
     sys.path.insert(0, os.path.join(ROOT, "lib"))
 
 from look.packs import installed_walls
+from look.picks import still_picks
 from look.screens import connected_screen_walls, day_night_listing, load_screen_walls
 
 HOME = os.path.expanduser("~")
@@ -353,6 +354,7 @@ def listing() -> dict:
     own = sorted(os.listdir(wd)) if os.path.isdir(wd) else []
     tagged = variants(os.path.join(THEMES, cur)) if cur else {}
     packed = installed_walls(ROOT)
+    packed.extend(still_picks([f for f in own if f.lower().endswith(IMG)] + [item["path"] for item in packed], THEMES, HOME))
     to_warm = ([os.path.realpath(os.path.join(THEMES, n, "wall.set")) for n in names]
                + [os.path.join(wd, f) for f in own if f.lower().endswith(IMG)]
                + [item["path"] for item in packed])
@@ -473,7 +475,7 @@ def main(argv):
     output = None
     if "--output" in argv:
         idx = argv.index("--output")
-        if idx + 1 >= len(argv):
+        if idx + 1 >= len(argv) or not argv[idx + 1].strip():
             return 2
         output = argv[idx + 1]
         argv = argv[:idx] + argv[idx + 2:]
