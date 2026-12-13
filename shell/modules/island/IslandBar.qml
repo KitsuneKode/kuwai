@@ -1104,14 +1104,14 @@ Scope {
             // every second only when it shows seconds.
             Timer {
                 id: clockTick
-                running: !Saver.locked && !Saver.screensOff; repeat: true; triggeredOnStart: true
+                running: !Saver.showing && !Saver.locked && !Saver.screensOff; repeat: true; triggeredOnStart: true
                 function next() { return Settings.showSeconds ? 1000 - (Date.now() % 1000) + 5 : 60000 - (Date.now() % 60000) + 20; }
                 interval: 1000
                 onTriggered: { win.now = new Date(); interval = next(); }
             }
             Connections {
                 target: Settings
-                function onShowSecondsChanged() { win.now = new Date(); clockTick.interval = clockTick.next(); clockTick.restart(); }
+                function onShowSecondsChanged() { if (clockTick.running) clockTick.restart(); }
             }
 
             Component { id: calendarPanel; CalendarPanel {} }

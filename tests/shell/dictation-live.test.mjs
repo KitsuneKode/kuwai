@@ -204,7 +204,7 @@ describe('wiring', () => {
     expect(e.enum).toContain('island');
     expect(read('modules/voxtype/VoxtypeHost.qml')).toContain('sh.state.osdSuppressed || Settings.dictationPill === "island"');
     const live = read('services/DictationLive.qml');
-    expect(live).toContain('readonly property bool inIsland: hosts && onStage');
+    expect(live).toContain('readonly property bool inIsland: (hosts && onStage) || waking');
     expect(read('modules/island/IslandBar.qml')).toContain('readonly property bool voxHere: DictationLive.inIsland && (');
   });
   test('the pill shows on the take\'s screen and asks the host for Sound', () => {
@@ -269,6 +269,12 @@ describe('a command take (the Do key held)', () => {
   });
   test('its own phases: never the dictation pink, never mistaken for a take', () => {
     expect(D.phase({ state: 'recording', command: 'listening' })).toBe('do-listening');
+    const wake = { result: 'listening', verb: 'wake', at_ms: 10000 };
+    const command = D.doLive(wake, 10500).state;
+    expect(D.phase({ state: 'idle', command })).toBe('do-listening');
+    expect(D.phase({ state: 'recording', command })).toBe('listening');
+    expect(D.phase({ state: 'transcribing', command })).toBe('writing');
+    expect(D.doLive(wake, 15001)).toBeNull();
     expect(D.phase({ state: 'recording', command: 'listening', quiet: true })).toBe('do-listening');
     expect(D.phase({ state: 'recording', command: 'listening', muted: true })).toBe('muted');
     expect(D.phase({ state: 'transcribing', command: 'listening' })).toBe('do-working');
@@ -421,7 +427,7 @@ describe('a command take (the Do key held)', () => {
     const live = read('services/DictationLive.qml');
     expect(live).toContain('readonly property var seen: hidden ? D.redact(ending) : ending');
     expect(live).toContain('readonly property var seenDoing: hidden ? D.redact(doing) : doing');
-    expect(live).toMatch(/readonly property var told: commanding \? \(\{ heard: hidden \? "" : Activities\.voxText \}\) : seen\n/);
+    expect(live).toMatch(/readonly property var told: commanding \? \(\{ heard: hidden \|\| waking \? "" : Activities\.voxText \}\) : seen\n/);
     expect(live).not.toMatch(/(?:hint|options|heard|what): ending|ask: doing/);
     const panel = read('modules/island/DictationPanel.qml');
     expect(panel).not.toMatch(/DictationLive\.(?:ending|doing)\.(?:say|options|hint|heard|what|ask)/);

@@ -112,7 +112,7 @@ export const HOLD_MS = {
 
 export const DO_FRESH_MS = 4000;
 /** @type {Record<string, number>} */
-export const DO_LIVE_MS = { listening: 120000, hearing: 25000 };
+export const DO_LIVE_MS = { listening: 120000, hearing: 25000, wake: 5000 };
 export const HEARD_CHARS = 60;
 export const ASK_CHARS = 80;
 export const LINE_FIT = 48;
@@ -237,7 +237,7 @@ export function leave(e) {
 /** @param {Record<string, unknown> | null | undefined} record @param {number} now @returns {DoLiveState | null} */
 export function doLive(record, now) {
     if (!record || typeof record !== 'object') return null;
-    const state = String(record.result || '');
+    const state = record.result === 'listening' && record.verb === 'wake' ? 'wake' : String(record.result || '');
     const ttl = DO_LIVE_MS[state];
     const at = Number(record.at_ms) || 0;
     if (!ttl || !(at > 0) || (Number(now) || 0) - at > ttl) return null;
@@ -268,6 +268,7 @@ export const COMMAND_LIVE = ['do-listening', 'do-working'];
 
 /** @param {PhaseInput} s @returns {string} */
 export function phase(s) {
+    if (s.command === 'wake' && s.state === 'idle') return 'do-listening';
     if (s.command === 'listening' && listening(s.state)) return s.muted ? 'muted' : s.silent ? 'silent-mic' : 'do-listening';
     if (s.command === 'hearing' || (s.command === 'listening' && s.state === 'transcribing')) return 'do-working';
     if (listening(s.state)) return s.muted ? 'muted' : s.silent ? 'silent-mic' : s.quiet ? 'quiet' : 'listening';

@@ -47274,6 +47274,40 @@
    ]
   },
   {
+   "id": "dictation/wake",
+   "name": "dictation",
+   "panel": "IslandBar",
+   "kind": "typical",
+   "set": [
+    ["@setting", "dictationPill", "ticker"],
+    ["Notifs", "shareKnown", true],
+    ["DictationLive", "staged", true],
+    ["Activities", "voxState", "idle"],
+    ["Activities", "voxText", "previous take"],
+    ["DictationLive", "app", ""],
+    ["DictationLive", "ending", null],
+    ["DictationLive", "doing", {"state":"wake", "at":"@now-300ms", "take":"", "cls":""}]
+   ],
+   "window": true,
+   "settle": 1600
+  },
+  {
+   "id": "dictation/panel-wake",
+   "name": "dictation",
+   "panel": "DictationPanel",
+   "kind": "typical",
+   "set": [
+    ["@setting", "dictationPill", "island"],
+    ["Notifs", "shareKnown", true],
+    ["DictationLive", "staged", true],
+    ["Activities", "voxState", "idle"],
+    ["Activities", "voxText", "previous take"],
+    ["DictationLive", "app", ""],
+    ["DictationLive", "ending", null],
+    ["DictationLive", "doing", {"state":"wake", "at":"@now-300ms", "take":"", "cls":""}]
+   ]
+  },
+  {
    "id": "dictation/do-listening",
    "name": "dictation",
    "panel": "IslandBar",

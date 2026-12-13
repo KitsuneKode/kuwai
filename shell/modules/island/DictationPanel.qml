@@ -9,7 +9,7 @@ Item {
 
     readonly property string phase: DictationLive.phase
     readonly property bool live: DictationLive.live
-    readonly property string app: DictationLive.app
+    readonly property string app: DictationLive.hidden ? "" : DictationLive.app
     readonly property string full: DictationLive.fullText
     readonly property bool inField: DictationLive.fieldTake || Activities.voxInField
     readonly property string headline: {
@@ -19,7 +19,7 @@ Item {
         case "muted": return "The mic is muted";
         case "silent-mic": return "No sound from the mic";
         case "writing": return "Writing it out";
-        case "do-listening": return "Listening for a command";
+        case "do-listening": return DictationLive.waking ? "Which panel?" : "Listening for a command";
         case "do-working": return "One moment";
         case "do-ask": return DictationLive.seen && DictationLive.seen.say ? DictationLive.seen.say : "Sure?";
         case "do-help": case "do-nothing": return "You can say";
@@ -43,6 +43,7 @@ Item {
         if (phase === "send-none") return "Dictate first, then tap to send it.";
         if (phase === "send-failed") return "The key couldn’t reach the window. Press Enter there.";
         if (phase === "commands") return "A tap sends. Spoken commands are turned off.";
+        if (DictationLive.waking) return "Try \"show displays\" or \"open settings\".";
         if (commanding) return (app ? "For " + app : "") + (panel.asking ? (app ? "\n" : "") + "Waiting: " + panel.asking : "");
         if (phase === "do-ask") return panel.options.length ? "Say the number, or choose it here." : DictationLive.seen && DictationLive.seen.voice ? "Say yes or confirm. No or Esc leaves it." : "Tap Do or say confirm. Esc or no leaves it.";
         if (phase === "do-status") return "Hold Do and say agent and a number to go there.";
@@ -84,7 +85,8 @@ Item {
             DictationMark {
                 id: lead
                 lead: true
-                y: Math.round((title.contentHeight / Math.max(1, title.lineCount) - height) / 2)
+                companionSize: Theme.sp(Theme.s5 + Theme.s4)
+                y: panel.commanding ? 0 : Math.round((title.contentHeight / Math.max(1, title.lineCount) - height) / 2)
             }
             Column {
                 width: parent.width - lead.width - parent.spacing

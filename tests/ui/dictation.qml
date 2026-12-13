@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import qs.components
 import qs.config
+import qs.modules.voxtype
 import qs.services
 
 ShellRoot {
@@ -374,14 +375,14 @@ ShellRoot {
                 if (!more) stage.next();
             });
         }
+        Component { id: targetComponent; VoxTarget {} }
         Timer {
             id: ready
             interval: 900; running: true
             onTriggered: {
                 if (Settings.pending || Settings.error) { stage.fail("settings did not acknowledge"); return; }
-                const vt = Qt.createComponent(Qt.resolvedUrl("modules/voxtype/VoxTarget.qml"));
-                if (vt.status !== Component.Ready) { stage.fail("VoxTarget did not load: " + vt.errorString()); return; }
-                stage.ring = vt.createObject(stage);
+                stage.ring = targetComponent.createObject(stage);
+                if (!stage.ring) { stage.fail("VoxTarget did not load"); return; }
                 stage.pillComp = Qt.createComponent("file:///app/pill/KitsuneHud.qml");
                 if (stage.pillComp.status !== Component.Ready) { stage.fail("the pill did not load: " + stage.pillComp.errorString()); return; }
                 stage.next();

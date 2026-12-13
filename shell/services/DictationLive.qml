@@ -61,10 +61,11 @@ Singleton {
     Binding on silent { when: !root.staged; value: root.listening && D.micSilent({ feeding: voice.enabled && !!root.heard, elapsed: root.elapsed, lastSignal: root.lastSignal }) }
     readonly property string phase: D.phase({ state: state, muted: muted, silent: silent, quiet: quiet, ending: ending, command: doing ? doing.state : "" })
     readonly property bool onStage: phase !== ""
-    readonly property bool inIsland: hosts && onStage
+    readonly property bool inIsland: (hosts && onStage) || waking
     readonly property bool live: D.LIVE.indexOf(phase) >= 0
     readonly property bool writing: phase === "writing"
     readonly property bool commanding: D.COMMAND_LIVE.indexOf(phase) >= 0
+    readonly property bool waking: !!doing && doing.state === "wake" && phase === "do-listening"
     readonly property bool working: writing || phase === "do-working"
     readonly property bool asking: phase === "do-ask"
     readonly property var seen: hidden ? D.redact(ending) : ending
@@ -74,18 +75,18 @@ Singleton {
     property int cleanMs: -1
     readonly property string endedTake: ending && ending.take ? String(ending.take) : takeId
     readonly property string source: hidden || !(phase === "delivered" || phase === "clipboard" || phase === "untyped") ? "" : D.cleanupSource(cleaned, endedTake, cleanMs)
-    readonly property var told: commanding ? ({ heard: hidden ? "" : Activities.voxText }) : seen
+    readonly property var told: commanding ? ({ heard: hidden || waking ? "" : Activities.voxText }) : seen
     property bool warm: false
     Binding on warm { when: !root.staged; value: !Activities.voxActive && Activities.voxStreams.length > 0 }
     readonly property int queued: D.waiting(pending, state, takeId)
-    readonly property var shown: hosts ? D.words({ phase: phase, hidden: hidden, inField: fieldTake || Activities.voxInField, open: wordsOpen, text: Activities.voxText, final: final, hint: seen ? seen.hint : [], options: seen ? seen.options : [], heard: seen ? seen.heard : "", ask: seenDoing && seenDoing.ask ? seenDoing.ask : "", what: seen && seen.what ? seen.what : "", verb: seen ? seen.verb : "" })
+    readonly property var shown: hosts && !waking ? D.words({ phase: phase, hidden: hidden, inField: fieldTake || Activities.voxInField, open: wordsOpen, text: Activities.voxText, final: final, hint: seen ? seen.hint : [], options: seen ? seen.options : [], heard: seen ? seen.heard : "", ask: seenDoing && seenDoing.ask ? seenDoing.ask : "", what: seen && seen.what ? seen.what : "", verb: seen ? seen.verb : "" })
                                        : ({ mode: phase === "recovered" ? "note" : "", text: phase === "recovered" ? "Click to bring it back" : "" })
-    readonly property string said: bringFailed && phase === "recovered" ? "Nothing to bring back" : D.said(phase, app, ending && ending.limit ? "limit" : "", told)
+    readonly property string said: waking ? "Try \"show displays\"" : bringFailed && phase === "recovered" ? "Nothing to bring back" : D.said(phase, app, ending && ending.limit ? "limit" : "", told)
     readonly property string saidPrivate: D.said("private-listening", app, "")
     readonly property string clock: D.clock(elapsed)
     readonly property string glyph: D.glyph(phase, ending ? ending.verb : "")
     readonly property color tone: D.tone(phase) === "quiet" ? Theme.textSecondary : Theme.dictation[D.tone(phase)]
-    readonly property string fullText: hidden || ((fieldTake || Activities.voxInField) && !commanding) ? "" : (live || working || commanding ? Activities.voxText : phase === "delivered" || phase === "clipboard" ? final : "")
+    readonly property string fullText: hidden || waking || ((fieldTake || Activities.voxInField) && !commanding) ? "" : (live || working || commanding ? Activities.voxText : phase === "delivered" || phase === "clipboard" ? final : "")
 
     function wordsHere(screenName) {
         const on = screen === "" ? "" : (Screens.present(screen) ? screen : Screens.focusedName);
@@ -123,12 +124,13 @@ Singleton {
         function onLockedChanged() {
             if (!Saver.locked || root.staged) return;
             root.pressGuess = "";
-            if (Activities.voxActive) root.cancel();
+            if (root.waking || Activities.voxActive) root.cancel();
         }
     }
     Component.onCompleted: { lastState = state; if (listening) begin("idle"); }
 
     function begin(was) {
+        if (doing && doing.state === "wake") { doing = null; doLiveEnd.stop(); }
         if (!D.listening(was) && was !== "transcribing") keep();
         else { keptPeek = null; keptMoment = null; }
         if (takeId && since > 0) prevTake = { id: takeId, since: since };
@@ -276,12 +278,19 @@ Singleton {
         const l = D.doLive(rec, now);
         if (l) {
             if (doing && doing.at === l.at) return;
+            if (l.state === "wake") {
+                if (Activities.voxActive || asking || Saver.locked) return;
+                app = "";
+                screen = Screens.focusedName || "";
+                wordsOpen = false;
+                level = VoxRing.quiet();
+            }
             doing = l;
             doTake = l.take;
             if (l.cls) app = appFor(l.cls);
             ending = null;
             endHold.stop();
-            doLiveEnd.interval = D.DO_LIVE_MS[l.state];
+            doLiveEnd.interval = l.state === "wake" ? Math.max(1, l.at + D.DO_LIVE_MS.wake - now) : D.DO_LIVE_MS[l.state];
             doLiveEnd.restart();
             return;
         }
@@ -444,6 +453,13 @@ Singleton {
     function open(screenName) { Island.openOn("dictation", screenName || screen || Screens.focusedName, "pointer", "island"); }
     function finish() { Activities.voxToggle(); }
     function cancel() {
+        if (waking) {
+            Quickshell.execDetached(["shuush", "wake", "--cancel", String(doing.at)]);
+            doLiveEnd.stop();
+            doing = null;
+            closeIfDone();
+            return;
+        }
         Quickshell.execDetached(["sh", "-c", 's="$1/voxtype-cancel.sh"; [ -x "$s" ] && exec "$s" now; exec voxtype record cancel', "sh", Activities.scripts]);
     }
     function undoLast() { Quickshell.execDetached([Paths.bin + "/kuwai-clip", "undo-last"]); }

@@ -11,6 +11,7 @@ Item {
     property bool lead: true
     property bool moving: true
     property real room: Theme.sp(180)
+    property real companionSize: Theme.sp(Theme.glyphL)
 
     readonly property string phase: DictationLive.phase
     readonly property bool live: DictationLive.live
@@ -75,7 +76,7 @@ Item {
                         const d = Math.abs(wave.sweep * 1.6 - 0.3 - index / 4);
                         return 0.3 + 0.7 * Math.max(0, 1 - d * 2.5);
                     }
-                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.verticalCenter: wave.verticalCenter
                     width: Theme.sp(Theme.dictation.bar); radius: width / 2
                     height: mark.writing ? Math.round(Math.max(mark.barLow + 1, mark.barTop * shape * 0.7))
                           : Math.round(Math.max(mark.barLow, mark.barLow + mark.barTop * (mark.still ? shape * 0.35 : (DictationLive.bars[index] || 0))))
@@ -86,40 +87,25 @@ Item {
                 }
             }
         }
-        Rectangle {
-            id: orb
-            visible: DictationLive.commanding
-            width: mark.markH; height: width; radius: width / 2
+        Loader {
+            active: mark.visible && mark.lead && DictationLive.commanding && !DictationLive.hidden
+            visible: active
+            width: mark.companionSize; height: width
             anchors.verticalCenter: parent.verticalCenter
-            readonly property color ink: Theme.dictation.writing
-            readonly property real energy: visible && mark.hearing && !mark.still
-                ? Math.max(0, Math.min(1, DictationLive.level.glow || 0)) : 0
-            color: Qt.alpha(ink, Theme.tintChip)
-            border.color: Qt.alpha(ink, 0.65)
-            Rectangle {
-                anchors.centerIn: parent
-                width: parent.width * 0.56; height: width; radius: width / 2
-                scale: mark.hearing ? 1 + orb.energy * 0.5 : 0.65
-                gradient: Gradient {
-                    GradientStop { position: 0; color: Theme.textPrimary }
-                    GradientStop { position: 0.65; color: orb.ink }
-                    GradientStop { position: 1; color: Qt.alpha(orb.ink, 0.6) }
-                }
+            sourceComponent: Kuu {
+                thinking: mark.phase === "do-working"
+                moving: !mark.still
+                energy: moving && mark.hearing && !DictationLive.waking
+                    ? Math.max(0, Math.min(1, DictationLive.level.glow || 0)) : 0
             }
-            Item {
-                id: orbit
-                anchors.fill: parent
-                visible: mark.phase === "do-working"
-                RotationAnimator on rotation {
-                    running: orbit.visible && mark.lead && !mark.still
-                    from: 0; to: 360; duration: Theme.spinMs; loops: Animation.Infinite
-                }
-                Rectangle {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    width: Theme.sp(Theme.s1); height: width; radius: width / 2
-                    color: Theme.textPrimary
-                }
-            }
+        }
+        Icon {
+            visible: DictationLive.commanding && DictationLive.hidden
+            anchors.verticalCenter: parent.verticalCenter
+            name: "lock-simple"
+            size: mark.markH
+            style: "regular"
+            color: Theme.textSecondary
         }
         Item {
             id: glyphs

@@ -209,7 +209,7 @@ Item {
         const line = s => { s = String(s || "").trim(); return s.length > 70 ? s.slice(0, 69) + "…" : s; };
         if (activity === "update") return [Updates.phaseLabel || "Updating", line(Updates.currentLine)].filter(x => x).join(" · ") + " · click for details";
         if (activity === "vox") return DictationLive.phase === "recovered" ? "Kept because the window changed · click to bring it back"
-            : DictationLive.commanding ? "A command" + (DictationLive.app ? " for " + DictationLive.app : "") + " · right-click to cancel"
+            : DictationLive.commanding ? "A command" + (!DictationLive.hidden && DictationLive.app ? " for " + DictationLive.app : "") + " · right-click to cancel"
             : DictationLive.phase === "do-ask" ? DictationLive.said + " · click to answer · right-click to leave it"
             : DictationLive.live || DictationLive.writing ? "Dictating" + (DictationLive.app ? " into " + DictationLive.app : "") + " · click for more · right-click to cancel"
             : DictationLive.said;
@@ -1313,7 +1313,7 @@ Item {
             if (rest.activity === "timer") { if (button === Qt.RightButton) { if (Timers.next) Timers.cancel(Timers.next.id); } else Island.open("timer", rest.bar.screenName, "pointer", "island"); return; }
             if (rest.activity === "meet") { if (button === Qt.RightButton) Meeting.togglePause(); else Meeting.openOn(rest.bar.screenName); return; }
             if (rest.activity === "vox") {
-                if (button === Qt.RightButton) { if (DictationLive.phase === "do-ask") DictationLive.dismiss(); else if (Activities.voxActive) DictationLive.cancel(); }
+                if (button === Qt.RightButton) { if (DictationLive.phase === "do-ask") DictationLive.dismiss(); else if (Activities.voxActive || DictationLive.waking) DictationLive.cancel(); }
                 else if (DictationLive.phase === "recovered") DictationLive.bringBack();
                 else DictationLive.open(rest.bar.screenName);
             }
