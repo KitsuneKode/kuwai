@@ -23,6 +23,21 @@ Singleton {
     property bool desktopPinned: false
     property var desktopFeed: []
     property bool desktopReady: false
+    property string lastDesktopJson: ""
+    readonly property bool away: Saver.showing || Saver.locked || Saver.screensOff
+    onAwayChanged: if (!away) {
+        now = Date.now();
+        if (!desktopPinned) {
+            if (desktopReady) desktopFile.reload();
+            if (!desktopInit.running) desktopInit.running = true;
+        }
+    }
+    function applyDesktop(list) {
+        const sig = JSON.stringify(list);
+        if (sig === lastDesktopJson) return;
+        lastDesktopJson = sig;
+        desktopFeed = list;
+    }
     Process {
         id: desktopInit
         command: [root.hookBin, "list"]
@@ -31,7 +46,7 @@ Singleton {
                 if (!root.desktopPinned) {
                     try {
                         const d = JSON.parse(text);
-                        if (Array.isArray(d)) root.desktopFeed = d;
+                        if (Array.isArray(d)) root.applyDesktop(d);
                     } catch (e) {}
                 }
                 root.desktopReady = true;
@@ -48,15 +63,15 @@ Singleton {
             if (root.desktopPinned) return;
             try {
                 const d = JSON.parse(text());
-                if (d && Array.isArray(d.agents)) root.desktopFeed = d.agents;
-                else if (Array.isArray(d)) root.desktopFeed = d;
+                if (d && Array.isArray(d.agents)) root.applyDesktop(d.agents);
+                else if (Array.isArray(d)) root.applyDesktop(d);
             } catch (e) {}
         }
     }
     Component.onCompleted: desktopInit.running = true
     Timer {
         interval: 20000; repeat: true
-        running: !Saver.screensOff && !root.desktopPinned && root.desktopFeed.some(d => d && ["working", "waiting", "needs"].includes(d.state))
+        running: !root.away && !root.desktopPinned && root.desktopFeed.some(d => d && ["working", "waiting", "needs"].includes(d.state))
         onTriggered: if (!desktopInit.running) desktopInit.running = true
     }
 

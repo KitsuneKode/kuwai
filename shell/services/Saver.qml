@@ -16,6 +16,7 @@ import "mediaHold.mjs" as Hold
 Singleton {
     id: root
     property bool showing: false
+    property bool longDark: false
     property real mediaKeyAt: 0
     signal mediaKey()
     property bool locked: false

@@ -145,3 +145,49 @@ describe("the assistant's block HTML", () => {
     expect(Caches.htmlGet(c, md("huge"))).toBeUndefined();
   });
 });
+
+describe("timed panel cache", () => {
+  test("drops expired entries, enforces the cap, and preserves reference when unchanged", () => {
+    let m = {};
+    m = Caches.putTimed(m, "a", { n: 1 }, 1000, 5000, 2);
+    m = Caches.putTimed(m, "b", { n: 2 }, 2000, 5000, 2);
+    expect(Caches.getTimed(m, "a", 3000, 5000)).toEqual({ n: 1 });
+    expect(Caches.pruneTimed(m, 3000, 5000, 2)).toBe(m);
+    m = Caches.putTimed(m, "c", { n: 3 }, 3000, 5000, 2);
+    expect(Object.keys(m).sort()).toEqual(["b", "c"]);
+    expect(Caches.getTimed(m, "b", 8000, 5000)).toBeNull();
+    expect(Object.keys(Caches.pruneTimed(m, 8000, 5000, 2))).toEqual(["c"]);
+  });
+
+  test("long-session puts stay bounded by cap and TTL", () => {
+    let m = {};
+    for (let i = 0; i < 500; i++) {
+      m = Caches.putTimed(m, "report-" + i, { i }, i * 1000, 30000);
+    }
+    expect(Object.keys(m).length).toBeLessThanOrEqual(Caches.PANEL_MAX_ENTRIES);
+    expect(Caches.pruneTimed(m, 600000, 30000)).toEqual({});
+  });
+});
+
+describe("Clipboard cache cooling", () => {
+  test("cooling drops previews but preserves timestamps arriving before their history rows", () => {
+    const s = functions("shell/services/Clipboard.qml", ["setRaw", "liveRefs", "pruneCaches", "coolCaches", "ref"], {
+      ClipState, Caches, raw: [], items: [], holds: ClipState.empty(),
+      pins: [{ pin: "p1.txt", source: "42", preview: "pin", kind: "text" }],
+      renders: { "1": { kind: "md" } }, thumbs: {}, pending: {}, fileInfo: { "1": [] },
+      times: { "1": 100, "42": 200, "999": 50 },
+      shotItems: [{ id: "/tmp/s.png" }], shotState: "ready",
+      dictationItems: [{ id: "d1" }], dictationState: "ready",
+      renderCap: 100,
+    });
+    s.setRaw([{ id: "1", pin: "", preview: "hi", kind: "text" }]);
+    s.coolCaches();
+    expect(s.times["999"]).toBe(50);
+    expect(s.renders).toEqual({});
+    expect(s.fileInfo).toEqual({});
+    expect(s.shotItems).toEqual([]);
+    expect(s.shotState).toBe("loading");
+    expect(s.dictationItems).toEqual([]);
+    expect(s.dictationState).toBe("loading");
+  });
+});

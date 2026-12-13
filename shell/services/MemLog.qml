@@ -30,6 +30,7 @@ Singleton {
                           "--lock-resting", Idle.lockResting ? "yes" : "no",
                           "--caffeine", Caffeine.on ? "yes" : "no",
                           "--saver-style", saverStyle,
+                          "--saver-dark", Saver.longDark ? "yes" : "no",
                           String(Notifs.items.length), String(panelsOpened), String(centerOpened), String(T3Code.items.length),
                           root.locked ? "1" : "0", String(saverStarts), String(root.skipped)];
         append.running = true;

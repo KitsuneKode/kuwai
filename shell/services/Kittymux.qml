@@ -143,11 +143,21 @@ Singleton {
             return Math.max(0, Math.min(100, Math.round(p.pct)));
         return null;
     }
-    // Ages and "resets in" read this, so they move without a new file.
     property real now: Date.now()
-    // Every 15 s while rows carry heartbeats, so a stale kitty's rows go
-    // within ~45 s even when no other kitty rewrites the file.
-    Timer { interval: root.heartbeats ? 15000 : 60000; repeat: true; running: !Saver.screensOff && (root.live || root.tabsLive); onTriggered: root.now = Date.now() }
+    readonly property bool away: Saver.showing || Saver.locked || Saver.screensOff
+    onAwayChanged: if (!away && available) {
+        now = Date.now();
+        inboxFile.reload();
+        if (!feedPinned) agentsFile.reload();
+        tabsFile.reload();
+    }
+    Timer { interval: root.heartbeats ? 15000 : 60000; repeat: true; running: !root.away && (root.live || root.tabsLive); onTriggered: root.now = Date.now() }
+    // Caffeine still needs to see jobs finish while the screen is dark.
+    Timer {
+        interval: 15000; repeat: true
+        running: root.away && root.available && !root.feedPinned && root.live
+        onTriggered: { root.now = Date.now(); agentsFile.reload(); }
+    }
     function ageFrom(since) {
         if (!since) return "";
         const s = Math.max(0, root.now / 1000 - since);
@@ -485,18 +495,24 @@ Singleton {
         }
     }
 
+    property string lastInboxText: ""
+    property string lastTabsText: ""
+    property string lastRowsText: ""
     FileView {
+        id: inboxFile
         path: root.available ? root.stateDir + "/inbox-snapshot.json" : ""
-        watchChanges: true
+        watchChanges: !root.away
         printErrors: false
         onFileChanged: { reload(); refresh.restart(); }
         onLoaded: {
-            try { root.inbox = JSON.parse(text()); } catch (e) {}
+            const raw = text();
+            if (raw === root.lastInboxText) return;
+            try { root.inbox = JSON.parse(raw); root.lastInboxText = raw; } catch (e) {}
         }
     }
 
     function load(text) {
-        if (root.feedPinned) return;       // a test's fake states hold (kittymux heartbeats every ~1 s)
+        if (root.feedPinned) return;
         let doc = null;
         try { doc = JSON.parse(text); } catch (e) { return; }
         const next = FeedLogic.ingest(beatBox.sig, beatBox.beats, doc, Date.now(), staleS);
@@ -508,37 +524,36 @@ Singleton {
         else if (next.revived) root.now = Date.now();
     }
     FileView {
+        id: agentsFile
         path: root.available ? root.stateDir + "/agents.json" : ""
-        watchChanges: true
+        watchChanges: !root.away
         printErrors: false
         onFileChanged: reload()
         onLoaded: root.load(text())
-        onLoadFailed: if (!root.feedPinned) { root.beatBox.sig = ""; root.heartbeats = false; root.feed = null; }           // no file: an older kittymux, so pick stays the source
+        onLoadFailed: if (!root.feedPinned) { root.beatBox.sig = ""; root.heartbeats = false; root.feed = null; }
     }
 
     FileView {
+        id: tabsFile
         path: root.available ? root.stateDir + "/tabs.json" : ""
-        watchChanges: true
+        watchChanges: !root.away
         printErrors: false
         onFileChanged: reload()
         onLoaded: {
-            try { root.tabsDoc = JSON.parse(text()); } catch (e) {}
+            const raw = text();
+            if (raw === root.lastTabsText) return;
+            try { root.tabsDoc = JSON.parse(raw); root.lastTabsText = raw; } catch (e) {}
         }
-        onLoadFailed: root.tabsDoc = null        // not written yet: `tabs` falls back to running agents
+        onLoadFailed: { root.lastTabsText = ""; root.tabsDoc = null; }
     }
 
     Timer { id: refresh; interval: 300; onTriggered: if (!pick.running) pick.running = true }
-    // The island shows who is working: a look every 20 s (the inbox file
-    // already says the moment one needs you or finishes).
-    // With agents.json the feed is live and this look is not needed.
-    Timer { interval: 20000; repeat: true; triggeredOnStart: true; running: root.available && !root.watching && !root.live; onTriggered: if (!pick.running) pick.running = true }
+    Timer { interval: root.away ? 60000 : 20000; repeat: true; triggeredOnStart: true; running: root.available && !root.watching && !root.live; onTriggered: if (!pick.running) pick.running = true }
     readonly property var working: running.filter(r => r.working)
     Timer {
-        // While the Agents tab shows: the running list is live from agents.json, so only the
-        // recent-conversations list (pick's `closed` rows) needs a look, and not as often.
         interval: root.live ? 30000 : 4000
         repeat: true
-        running: root.available && root.watching
+        running: root.available && root.watching && !root.away
         onTriggered: if (!pick.running) pick.running = true
     }
     Process {
@@ -546,7 +561,9 @@ Singleton {
         command: [root.muxBin(), "pick", "--json"]
         stdout: StdioCollector {
             onStreamFinished: {
-                try { root.rows = JSON.parse(text); } catch (e) {}
+                if (text !== root.lastRowsText) {
+                    try { root.rows = JSON.parse(text); root.lastRowsText = text; } catch (e) {}
+                }
                 root.loaded = true;
             }
         }

@@ -57,7 +57,9 @@ test('photos cost one picture on screen and one waiting, decoded off the main th
   expect(q).toMatch(/Photos\.after\(at, count, bad\)/);
   const saver = read('shell/modules/screensaver/Screensaver.qml');
   expect(saver).toMatch(/active: stage\.photosHere && root\.photosListed && !root\.longDark/);
-  expect(saver).toMatch(/running: root\.showing && root\.style === "photos"/);
+  expect(saver).toContain('readonly property bool wantPhotos: showing && style === "photos"');
+  expect(saver).toContain('running: root.wantPhotos');
+  expect(saver).toContain('if (!root.wantPhotos) return;');
   expect(saver).toMatch(/kuwai-saver-photos", Settings\.screensaverFolder/);
 });
 

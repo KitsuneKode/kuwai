@@ -113,3 +113,62 @@ export function htmlPut(c, b, html, now, limits) {
     }
     return c;
 }
+
+export const PANEL_MAX_ENTRIES = 24;
+
+/**
+ * @template T
+ * @param {Record<string, { value: T, at: number }>} map
+ * @param {number} now
+ * @param {number} ttlMs
+ * @param {number} [cap]
+ * @returns {Record<string, { value: T, at: number }>}
+ */
+export function pruneTimed(map, now, ttlMs, cap) {
+    const max = cap === undefined ? PANEL_MAX_ENTRIES : Math.max(0, cap);
+    const keys = Object.keys(map || {});
+    const live = [];
+    for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        const e = map[k];
+        if (!e || typeof e.at !== "number") continue;
+        if (ttlMs > 0 && now - e.at > ttlMs) continue;
+        live.push(k);
+    }
+    if (live.length === keys.length && live.length <= max) return map;
+    live.sort((a, b) => map[b].at - map[a].at);
+    const out = /** @type {Record<string, { value: T, at: number }>} */ ({});
+    for (const k of live.slice(0, max)) out[k] = map[k];
+    return out;
+}
+
+/**
+ * @template T
+ * @param {Record<string, { value: T, at: number }>} map
+ * @param {string} key
+ * @param {T} value
+ * @param {number} now
+ * @param {number} ttlMs
+ * @param {number} [cap]
+ * @returns {Record<string, { value: T, at: number }>}
+ */
+export function putTimed(map, key, value, now, ttlMs, cap) {
+    const next = Object.assign({}, pruneTimed(map, now, ttlMs, cap));
+    next[key] = { value: value, at: now };
+    return pruneTimed(next, now, ttlMs, cap);
+}
+
+/**
+ * @template T
+ * @param {Record<string, { value: T, at: number }>} map
+ * @param {string} key
+ * @param {number} now
+ * @param {number} ttlMs
+ * @returns {T | null}
+ */
+export function getTimed(map, key, now, ttlMs) {
+    const e = map && map[key];
+    if (!e || typeof e.at !== "number") return null;
+    if (ttlMs > 0 && now - e.at > ttlMs) return null;
+    return e.value === undefined ? null : e.value;
+}

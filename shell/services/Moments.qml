@@ -504,7 +504,7 @@ Singleton {
     // event for the shell's life).
     property var announced: ({})
     Timer {
-        interval: 30000; repeat: true; running: Calendar.events.length > 0; triggeredOnStart: true
+        interval: 30000; repeat: true; running: !Saver.locked && !Saver.screensOff && !Saver.showing && Calendar.events.length > 0; triggeredOnStart: true
         onTriggered: {
             const now = Date.now();
             root.announced = MomentsLogic.forgetAnnounced(root.announced, now);

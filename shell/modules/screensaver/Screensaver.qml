@@ -86,22 +86,25 @@ Scope {
     onClipChanged: filmFresh()
     onStyleChanged: filmFresh()
     onVideoChanged: filmFresh()
-    // The screen you were on when it came up: the one Live plays on.
     property string mainScreen: ""
     onShowingChanged: {
         if (showing) { mainScreen = Screens.focusedName; filmFresh(); longFade.stop(); longLevel = 0; }
         else longBlack = false;
         Saver.showing = showing;
+        Saver.longDark = showing && longDark;
     }
-    readonly property string still: Hyde.wallpaper ? "file://" + Hyde.wallpaper : ""   // none: black
+    readonly property string still: Hyde.wallpaper ? "file://" + Hyde.wallpaper : ""
+    readonly property bool wantPhotos: showing && style === "photos"
+    onWantPhotosChanged: if (!wantPhotos && (photoPaths.length > 0 || photosListed)) { photoPaths = []; photosListed = false; }
     property var photoPaths: []
     property bool photosListed: false
     readonly property var photoSet: photoPaths.length ? photoPaths : (Hyde.wallpaper ? [Hyde.wallpaper] : [])
     Process {
-        running: root.showing && root.style === "photos"
+        running: root.wantPhotos
         command: [Paths.bin + "/kuwai-saver-photos", Settings.screensaverFolder]
         stdout: StdioCollector {
             onStreamFinished: {
+                if (!root.wantPhotos) return;
                 let got = [];
                 try { got = JSON.parse(text); } catch (e) {}
                 if (!Array.isArray(got)) got = [];
@@ -262,6 +265,7 @@ Scope {
     property bool longBlack: false
     property real longLevel: 0
     readonly property bool longDark: longLevel >= 0.999
+    onLongDarkChanged: Saver.longDark = showing && longDark
     Timer {
         interval: Idle.saverLongAfter * 1000
         running: root.showing && Idle.saverLongAfter > 0 && !root.longBlack
@@ -290,7 +294,7 @@ Scope {
         LazyLoader {
             id: slot
             required property ShellScreen modelData
-            active: root.showing || root.level > 0
+            active: (root.showing || root.level > 0) && !Saver.isOutputOff(slot.modelData ? slot.modelData.name : "")
             PanelWindow {
                 id: win
                 screen: slot.modelData

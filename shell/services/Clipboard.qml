@@ -975,6 +975,20 @@ Singleton {
         for (const p of pins) live.push("pin:" + p.pin);
         return live;
     }
+    readonly property bool away: Saver.showing || Saver.locked || Saver.screensOff
+    onAwayChanged: if (away && !open) coolCaches()
+    function coolCaches() {
+        if (Object.keys(renders).length > 0) renders = ({});
+        if (Object.keys(fileInfo).length > 0) fileInfo = ({});
+        if (shotItems.length > 0) { shotItems = []; shotState = "loading"; }
+        if (dictationItems.length > 0) { dictationItems = []; dictationState = "loading"; }
+    }
+    Timer {
+        id: cacheCool
+        interval: Theme.panelForgetMs
+        running: !root.open && (Object.keys(root.renders).length > 0 || Object.keys(root.fileInfo).length > 0 || root.shotItems.length > 0 || root.dictationItems.length > 0)
+        onTriggered: root.coolCaches()
+    }
     function pruneCaches() {
         const live = liveRefs();
         renders = Caches.pruneKeyed(renders, live, renderCap);

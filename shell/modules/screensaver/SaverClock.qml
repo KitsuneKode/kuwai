@@ -36,7 +36,7 @@ ClockFace {
     onShowingChanged: if (!showing) drifting = false
 
     Timer {
-        interval: 45000 + Math.random() * 30000; repeat: true
+        interval: face.dark ? 45000 * 4 : 45000 + Math.random() * 30000; repeat: true
         running: face.showing && !Theme.reduceMotion
         onTriggered: {
             if (!face.drifting) {
@@ -46,7 +46,7 @@ ClockFace {
             }
             face.driftX = Math.random();
             face.driftY = Math.random();
-            interval = 45000 + Math.random() * 30000;
+            interval = face.dark ? 45000 * 4 : 45000 + Math.random() * 30000;
         }
     }
 
@@ -55,11 +55,12 @@ ClockFace {
         anchors.horizontalCenter: parent.horizontalCenter
         opacity: face.dim
         glyph: SystemStats.weatherGlyph
-        text: Weather.temp + "°" + (Weather.desc ? " · " + Weather.desc : "")
+        text: !face.dark && Weather.ok ? Weather.temp + "°" + (Weather.desc ? " · " + Weather.desc : "") : ""
         size: face.lineSize; color: face.soft
     }
     SaverEvent {
         id: nextEvent
+        active: face.showing && !face.dark
         visible: !!nextEvent.event && !face.dark
         anchors.horizontalCenter: parent.horizontalCenter
         opacity: face.dim
@@ -72,7 +73,7 @@ ClockFace {
         anchors.horizontalCenter: parent.horizontalCenter
         opacity: face.dim
         glyph: "\u{f075a}"
-        text: Media.active ? Media.title(Media.active) + (Media.active.trackArtist ? " · " + Media.active.trackArtist : "") : ""
+        text: !face.dark && Media.playing && Media.active ? Media.title(Media.active) + (Media.active.trackArtist ? " · " + Media.active.trackArtist : "") : ""
         size: face.lineSize; color: face.soft; maxWidth: face.lineWidth
     }
     MediaPulse {
@@ -80,7 +81,7 @@ ClockFace {
         anchors.horizontalCenter: parent.horizontalCenter
         opacity: face.dim
         active: visible && face.showing
-        title: Media.active ? Media.title(Media.active) + (Media.active.trackArtist ? " · " + Media.active.trackArtist : "") : ""
+        title: !face.dark && Media.playing && Media.active ? Media.title(Media.active) + (Media.active.trackArtist ? " · " + Media.active.trackArtist : "") : ""
         size: face.lineSize
         maxWidth: face.lineWidth
         leftPadding: 0; topPadding: 0

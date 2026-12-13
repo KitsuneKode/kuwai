@@ -62,14 +62,13 @@ Singleton {
         if (hot >= 3) out.push({ id: "temp", level: "crit", glyph: "\u{f050f}", title: "CPU at " + v.cpuTemp + "°", detail: "Running hot for 30 seconds" });
         if (batteryLow) out.push({ id: "battery", level: "crit", glyph: "\u{f008e}", title: "Battery low", detail: "Plug in soon" });
         for (const n of DiskHealth.notices(disks, v.disks)) out.push(n);
-        active = out;
-        // Announce what's new or worse; forget what cleared.
+        if (JSON.stringify(out) !== JSON.stringify(active)) active = out;
         const now = {};
         for (const a of out) {
             now[a.id] = a.level;
             if (!a.disk && shown[a.id] !== a.level && !(shown[a.id] === "crit" && a.level === "warn")) { banner = a; bannerFor.restart(); }
         }
-        shown = now;
+        if (JSON.stringify(now) !== JSON.stringify(shown)) shown = now;
         tellDisks(out, disks);
     }
     function tellDisks(out, list) {
@@ -188,11 +187,12 @@ Singleton {
         if (!trendRead.running) trendRead.running = true;
         if (!heavy.running) heavy.running = true;
     }
+    readonly property bool paused: Saver.locked || Saver.screensOff || Saver.showing
     Timer {
         interval: 600000
         repeat: true
         triggeredOnStart: true
-        running: !Saver.locked && !Saver.screensOff
+        running: !root.paused
         onTriggered: if (!trendRead.running) trendRead.running = true
     }
     Process {
@@ -232,7 +232,7 @@ Singleton {
         interval: 10000
         repeat: true
         triggeredOnStart: true
-        running: !Saver.locked && !Saver.screensOff
+        running: !root.paused
         onTriggered: { if (root.tempPath) tempFile.reload(); meminfo.reload(); }
     }
     function sample(text) {
@@ -248,7 +248,7 @@ Singleton {
         v.hog = last.hog;
         v.top = last.top;
         const high = 1 - (v.MemAvailable || 0) / v.MemTotal >= 0.82;
-        if ((tick % 6 === 0 || high) && !heavy.running) heavy.running = true;   // lands in `last` for the next sample
+        if (!paused && (tick % 6 === 0 || high) && !heavy.running) heavy.running = true;
         tick++;
         commit(v);
     }
@@ -279,8 +279,7 @@ Singleton {
                         out.hog = { kb: Number(f[1]), tab: f[2] === "1", name: f[2] === "1" ? nm + " tab" : nm };
                     } else if (f[0] === "top") out.top = (f[1] || "") + " " + (f[2] ? Sizes.bytes(Sizes.fromKiB(f[2])) : "");
                 }
-                root.last = out;
-                meminfo.reload();
+                if (JSON.stringify(out) !== JSON.stringify(root.last)) root.last = out;
             }
         }
     }

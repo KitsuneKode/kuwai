@@ -8,6 +8,7 @@ import "saverEvent.mjs" as Logic
 Row {
     id: line
 
+    property bool active: true
     property real now: Date.now()
     property bool locked: false
     property int size: Theme.tLockLine
@@ -15,7 +16,7 @@ Row {
     property real maxWidth: 0
 
     readonly property string choice: Settings.screensaverEvent
-    readonly property var event: choice === "off" ? null : Calendar.nextAfter(now, Logic.windowMs)
+    readonly property var event: !active || choice === "off" ? null : Calendar.nextAfter(now, Logic.windowMs)
     readonly property string place: Logic.namePlace(choice, locked || Saver.locked)
     readonly property string named: event && place ? Privacy.eventTitle(event, Notifs.privacyFor(place)) : ""
     readonly property var words: event ? Logic.line(event, now, {

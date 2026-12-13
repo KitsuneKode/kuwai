@@ -248,12 +248,13 @@ Singleton {
         function retry(): void { root.retry(); }
     }
 
-    // Countdowns move once a minute, and only while one is on screen or a
-    // window is used up (its reset has to be noticed); never per second.
+    readonly property bool away: Saver.showing || Saver.locked || Saver.screensOff
+    property string lastProvidersJson: ""
+    onAwayChanged: if (!away) { now = Date.now(); scan(); }
     Timer {
         interval: 60000
         repeat: true
-        running: root.exhausted.length > 0 || root.quotaApproaching.length > 0 || root.panelShown || root.centerShown
+        running: !root.away && (root.exhausted.length > 0 || root.quotaApproaching.length > 0 || root.panelShown || root.centerShown)
         onTriggered: { root.now = Date.now(); root.scan(); }
     }
     onPanelShownChanged: if (panelShown) { now = Date.now(); if (!reader.running && !probe.running) probe.running = true; }
@@ -280,13 +281,19 @@ Singleton {
             onRead: line => {
                 let d;
                 try { d = JSON.parse(line); } catch (e) { return; }
-                root.now = Date.now();
+                const nextProviders = d.providers || [];
+                const nextJson = JSON.stringify(nextProviders);
+                const providersChanged = nextJson !== root.lastProvidersJson;
+                if (providersChanged || !root.away) root.now = Date.now();
                 root.source = d.source || "";
                 root.error = d.t3Error || "";
                 root.checkedAt = d.checkedAt || d.cachedAt || 0;
-                root.providers = d.providers || [];
+                if (providersChanged) {
+                    root.lastProvidersJson = nextJson;
+                    root.providers = nextProviders;
+                }
                 root.loaded = true;
-                root.scan();
+                if (providersChanged || !root.away) root.scan();
             }
         }
     }

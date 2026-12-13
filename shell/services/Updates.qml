@@ -254,8 +254,10 @@ Singleton {
     Timer { id: pacDebounce; interval: 2500; onTriggered: if (!pacStat.running) pacStat.running = true }
     Timer { id: pacRetry; interval: 5000; onTriggered: if (!pacStat.running) pacStat.running = true }
     Component.onCompleted: { pacQuiet = true; pacStat.running = true; }
+    readonly property bool away: Saver.locked || Saver.screensOff || Saver.showing
+    onAwayChanged: if (!away && Settings.updatesCheckHours > 0 && checkedAt > 0 && Date.now() - checkedAt > Settings.updatesCheckHours * 3600 * 1000) check()
     Timer {
-        interval: 120 * 1000; running: true; repeat: true
+        interval: 120 * 1000; running: !root.away; repeat: true
         onTriggered: {
             if (Settings.updatesCheckHours > 0 && root.checkedAt > 0 && Date.now() - root.checkedAt > Settings.updatesCheckHours * 3600 * 1000) root.check();
         }
