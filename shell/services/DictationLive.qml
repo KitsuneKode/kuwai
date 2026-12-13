@@ -15,6 +15,7 @@ Singleton {
     readonly property string dir: Paths.runtime + "/voxtype"
     property string pressGuess: ""
     property real pressAt: 0
+    property real lastTapAt: 0
     property bool dead: false
     readonly property string state: dead ? "idle" : pressGuess !== "" ? pressGuess : Activities.voxState
     readonly property bool listening: D.listening(state)
@@ -173,9 +174,11 @@ Singleton {
     }
     function pressed(kind) {
         if (staged || !kind) return;
-        const g = D.guess(kind, Activities.voxState, state, Date.now() - pressAt);
+        const now = Date.now();
+        const g = D.guess(kind, Activities.voxState, state, now - pressAt, now - lastTapAt);
+        lastTapAt = kind === "release" && now - pressAt < D.TAP_MS ? now : 0;
         if (kind === "hold" || kind === "toggle" || kind === "command") {
-            if (g === "recording") pressAt = Date.now();
+            if (g === "recording" || kind === "hold") pressAt = now;
         }
         if (g === "") return;
         if (g === "idle") {

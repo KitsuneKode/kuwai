@@ -66,7 +66,7 @@ bind("SUPER + CTRL + V", "Paste the last dictation again", CLIP .. " paste-last"
 if K.exists(SCRIPTS .. "voxtype-studio.py") then
 	bind("SUPER + ALT + D", "Shuush Studio (history, corrections, vocabulary, snippets)", K.q(SCRIPTS .. "voxtype-studio.py"))
 end
-K.bind_hold("F9", "Dictate while held (tap: hands-free)", pressed("hold", QTOGGLE .. " hold"), pressed("release", QTOGGLE .. " release"))
+K.bind_hold("F9", "Dictate while held", pressed("hold", QTOGGLE .. " hold"), pressed("release", QTOGGLE .. " release"))
 local DO = SCRIPTS .. "shuush_do.py"
 if K.exists(DO) then
 	K.bind_hold("F10", "Tap to send · hold to say a command", "python3 -I " .. K.q(DO) .. " press", "python3 -I " .. K.q(DO) .. " release")

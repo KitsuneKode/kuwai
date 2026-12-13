@@ -86,21 +86,47 @@ Item {
                 }
             }
         }
+        Rectangle {
+            id: orb
+            visible: DictationLive.commanding
+            width: mark.markH; height: width; radius: width / 2
+            anchors.verticalCenter: parent.verticalCenter
+            readonly property color ink: Theme.dictation.writing
+            readonly property real energy: visible && mark.hearing && !mark.still
+                ? Math.max(0, Math.min(1, DictationLive.level.glow || 0)) : 0
+            color: Qt.alpha(ink, Theme.tintChip)
+            border.color: Qt.alpha(ink, 0.65)
+            Rectangle {
+                anchors.centerIn: parent
+                width: parent.width * 0.56; height: width; radius: width / 2
+                scale: mark.hearing ? 1 + orb.energy * 0.5 : 0.65
+                gradient: Gradient {
+                    GradientStop { position: 0; color: Theme.textPrimary }
+                    GradientStop { position: 0.65; color: orb.ink }
+                    GradientStop { position: 1; color: Qt.alpha(orb.ink, 0.6) }
+                }
+            }
+            Item {
+                id: orbit
+                anchors.fill: parent
+                visible: mark.phase === "do-working"
+                RotationAnimator on rotation {
+                    running: orbit.visible && mark.lead && !mark.still
+                    from: 0; to: 360; duration: Theme.spinMs; loops: Animation.Infinite
+                }
+                Rectangle {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: Theme.sp(Theme.s1); height: width; radius: width / 2
+                    color: Theme.textPrimary
+                }
+            }
+        }
         Item {
             id: glyphs
-            visible: mark.hasGlyph || a.k > 0.01 || b.k > 0.01
+            visible: !DictationLive.commanding && (mark.hasGlyph || a.k > 0.01 || b.k > 0.01)
             width: mark.markH; height: mark.markH
             anchors.verticalCenter: parent.verticalCenter
-            property real breath: 1
-            opacity: listen.running ? breath : 1
-            SequentialAnimation on breath {
-                id: listen
-                running: mark.visible && mark.lead && mark.hearing && !mark.still
-                loops: Animation.Infinite
-                NumberAnimation { to: 0.45; duration: Theme.breatheMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine }
-                NumberAnimation { to: 1; duration: Theme.breatheMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine }
-            }
-            readonly property string want: DictationLive.glyph
+            readonly property string want: DictationLive.commanding ? "" : DictationLive.glyph
             property bool flip: false
             onWantChanged: swap()
             Component.onCompleted: { a.name = want; a.tone = DictationLive.tone; a.bold = mark.boldGlyph; a.settle(); }
@@ -140,16 +166,16 @@ Item {
             color: Theme.textSecondary
         }
         Shimmer {
-            visible: mark.working
+            visible: mark.writing
             anchors.verticalCenter: parent.verticalCenter
-            text: !mark.writing ? DictationLive.said : DictationLive.app ? "Writing into " + DictationLive.app : "Writing it out"
+            text: DictationLive.app ? "Writing into " + DictationLive.app : "Writing it out"
             size: Theme.tBody; weight: Theme.wMedium
             color: Theme.textSecondary
-            active: mark.visible && !mark.lead && !Theme.reduceMotion
+            active: visible && !mark.lead && !mark.still
         }
         Label {
             readonly property string words: DictationLive.privateTake && mark.live && mark.phase === "listening" ? DictationLive.saidPrivate : DictationLive.said
-            visible: !mark.working && words !== ""
+            visible: !mark.writing && words !== ""
             anchors.verticalCenter: parent.verticalCenter
             width: Math.min(implicitWidth, mark.room)
             elide: Text.ElideRight

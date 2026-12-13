@@ -45,7 +45,9 @@ describe('the key press shows before the helpers answer', () => {
     expect(D.guess('hold', 'streaming', 'streaming', 0)).toBe('transcribing');
     expect(D.guess('toggle', 'recording', 'recording', 0)).toBe('transcribing');
   });
-  test('releasing F9 after a hold writes; after a tap it keeps listening hands-free', () => {
+  test('a brief F9 tap defers to Shuush, including a second tap while still listening', () => {
+    expect(D.guess('hold', 'recording', 'recording', 120, 100)).toBe('');
+    expect(D.guess('hold', 'recording', 'recording', 750, 500)).toBe('transcribing');
     expect(D.guess('release', 'idle', 'recording', D.TAP_MS + 50)).toBe('transcribing');
     expect(D.guess('release', 'recording', 'recording', D.TAP_MS - 50)).toBe('');
   });

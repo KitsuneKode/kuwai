@@ -360,7 +360,7 @@ export function said(phase, app, why, e) {
     const d = e || {};
     switch (phase) {
     case 'do-listening': return d.heard ? tail(d.heard, 40) : 'Say a command';
-    case 'do-working': return d.heard ? tail(d.heard, 40) : 'One moment';
+    case 'do-working': return d.heard ? 'Checking · ' + tail(d.heard, 29) : 'Checking command';
     case 'did': return d.say || 'Done';
     case 'do-ask': return d.options && d.options.length ? (d.say || 'Which one?') + ' · say a number' : (d.say || 'Sure?') + (d.voice ? ' · say yes' : ' · tap Do');
     case 'do-status': return d.say || 'No agent is working';
@@ -495,9 +495,10 @@ export function press(raw) {
     return PRESSES.indexOf(word) >= 0 ? word : '';
 }
 
-/** @param {string} kind @param {string} real @param {string} shown @param {number} heldMs @returns {string} */
-export function guess(kind, real, shown, heldMs) {
+/** @param {string} kind @param {string} real @param {string} shown @param {number} heldMs @param {number} [tapGap] @returns {string} */
+export function guess(kind, real, shown, heldMs, tapGap = Infinity) {
     const idle = !real || real === 'idle';
+    if (kind === 'hold' && tapGap >= 0 && tapGap <= 350) return '';
     switch (kind) {
     case 'hold': case 'toggle': return idle ? 'recording' : listening(real) ? 'transcribing' : '';
     case 'command': return idle ? 'recording' : '';
