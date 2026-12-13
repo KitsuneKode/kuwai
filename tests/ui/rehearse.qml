@@ -354,7 +354,9 @@ ShellRoot {
                 if (comp.status !== Component.Ready) { sceneFault("scene " + s.id + ": " + s.panel + " did not load: " + comp.errorString()); return; }
                 hosted = comp.createObject(stage, props);
                 if (!hosted) { sceneFault("scene " + s.id + ": " + s.panel + " did not start: " + comp.errorString()); return; }
-                if (s.workspace) for (const w of windowsOf()) w.screenWs = s.workspace;
+                if (s.workspace) for (const w of RehearsalWindows.store.list) {
+                    if (w && "screenWs" in w) w.screenWs = s.workspace;
+                }
                 for (const w of windowsOf()) for (const k in (s.windows || {})) w[k] = stage.resolve(s.windows[k]);
                 for (const c of (s.calls || [])) hosted[c[0]].apply(hosted, stage.resolve(c[1] || []));
                 for (const k in (s.after || {})) hosted[k] = stage.resolve(s.after[k]);

@@ -13,7 +13,7 @@ test("a T3 run that ends while you're locked is seen, so the screens it held go 
 
 test("the wait under 'Needs you' counts while something waits, from the moment it starts", () => {
     const agents = read("shell/services/Agents.qml");
-    expect(agents).toMatch(/running: root\.tally\.limited > 0 \|\| root\.tally\.needs > 0 \|\| root\.desktopFeed\.length > 0\n\s+onRunningChanged: if \(running\) root\.now = Date\.now\(\)/);
+    expect(agents).toMatch(/running: root\.tally\.limited > 0 \|\| root\.tally\.needs > 0 \|\| root\.desktopFeed\.length > 0\s+triggeredOnStart: true\s+onTriggered: root\.now = Date\.now\(\)/);
 });
 
 test("the capsule blooms on a new ask by its key, not by a longer list (docs/states/agents.md)", () => {

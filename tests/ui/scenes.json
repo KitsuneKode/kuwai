@@ -1000,6 +1000,12 @@
    "panel": "PowerPanel"
   },
   {
+   "id": "power/update-restart",
+   "name": "power",
+   "panel": "PowerPanel",
+   "set": [["Island", "powerChoice", "reboot"]]
+  },
+  {
    "id": "bluetooth/new-machine",
    "name": "bluetooth",
    "panel": "../notifications/BluetoothDevices"
@@ -3474,6 +3480,27 @@
    "kind": "worst"
   },
   {
+   "id": "launcher/resume",
+   "name": "launcher",
+   "panel": "LauncherPanel",
+   "kind": "typical",
+   "set": [
+    ["Island", "lastQuery", ""],
+    ["Agents", "desktopPinned", true],
+    ["Agents", "desktopFeed", [
+     {
+      "id": "launcher-approval",
+      "agent": "claude",
+      "state": "waiting",
+      "ask": "approval",
+      "title": "Check the release build",
+      "project": "rice",
+      "updated_at": "@now-60s"
+     }
+    ]]
+   ]
+  },
+  {
    "id": "launcher/menu",
    "name": "launcher",
    "panel": "LauncherPanel",
@@ -4464,6 +4491,20 @@
    }
   },
   {
+   "id": "theme/live-target-offline",
+   "name": "theme",
+   "panel": "ThemePanel",
+   "kind": "worst",
+   "props": {
+    "mode": "live",
+    "loading": false,
+    "liveListed": true,
+    "liveDisplays": ["eDP-1"],
+    "liveOutput": "DP-3",
+    "applyError": "DP-3 disconnected. Choose another screen."
+   }
+  },
+  {
    "id": "theme/koipond-idle",
    "name": "theme",
    "panel": "ThemePanel",
@@ -4694,6 +4735,7 @@
    "id": "theme/wall-target",
    "kind": "worst",
    "props": {
+    "liveDisplays": ["DP-3", "eDP-1"],
     "loading": false,
     "mode": "wallpapers",
     "info": {
@@ -4768,6 +4810,7 @@
    "id": "theme/wall-target-menu",
    "kind": "worst",
    "props": {
+    "liveDisplays": ["DP-3", "eDP-1"],
     "loading": false,
     "mode": "wallpapers",
     "info": {
@@ -4836,6 +4879,7 @@
    "id": "theme/wall-daynight",
    "kind": "typical",
    "props": {
+    "liveDisplays": ["DP-3", "eDP-1"],
     "loading": false,
     "mode": "wallpapers",
     "info": {
@@ -4933,6 +4977,7 @@
    "id": "theme/wall-daynight-screen",
    "kind": "typical",
    "props": {
+    "liveDisplays": ["DP-3", "eDP-1"],
     "loading": false,
     "mode": "wallpapers",
     "info": {
@@ -20869,20 +20914,39 @@
    ]
   },
   {
+   "id": "launcher/models",
+   "name": "launcher",
+   "panel": "LauncherPanel",
+   "kind": "typical",
+   "set": [
+    ["Island", "launcherCapsAt", "@now-1000ms"],
+    ["Island", "launcherHave", {"devin": true}],
+    ["Island", "agentCatalogAt", "@now-1000ms"],
+    ["Island", "lastQuery", ">model "],
+    ["Island", "agentCatalog", "{\"families\":[{\"variants\":[{\"model_uid\":\"local-example\",\"label\":\"Example Medium\",\"max_context_tokens\":128000},{\"model_uid\":\"second-example\",\"label\":\"Example High\"}]}]}"]
+   ]
+  },
+  {
    "id": "launcher/provider",
    "name": "launcher",
    "panel": "LauncherPanel",
    "kind": "typical",
+   "set": [
+    [
+     "Island",
+     "launcherProviders",
+     [
+      {
+       "name": "gh",
+       "prefix": "gh",
+       "title": "GitHub",
+       "glyph": ""
+      }
+     ]
+    ]
+   ],
    "props": {
     "extPinned": true,
-    "providers": [
-     {
-      "name": "gh",
-      "prefix": "gh",
-      "title": "GitHub",
-      "glyph": ""
-     }
-    ],
     "query": "gh island",
     "extLoaded": true,
     "extHits": [
@@ -22891,11 +22955,6 @@
     ]
    ],
    "kind": "worst",
-   "props": {
-    "forcePid": 4242,
-    "forceStart": "123",
-    "stopNote": ":3000 didn't stop \u00b7 Force stop ends it"
-   },
    "late": [
     [
      "Ports",
@@ -61747,6 +61806,20 @@
    ]
   },
   {
+   "id": "settings/power-custom-off",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "power"
+   },
+   "set": [
+    ["Settings", "call", "set", ["idleLockAc", 900]],
+    ["Settings", "call", "set", ["idleOffAc", 637]],
+    ["Settings", "call", "set", ["idleOffBattery", 0]]
+   ]
+  },
+  {
    "id": "settings/power-battery",
    "name": "settings",
    "panel": "SettingsPanel",
@@ -63212,6 +63285,13 @@
     "tab": "ports"
    },
    "set": [
+    [
+     "Ports",
+     "notes",
+     {
+      "4301:1001:3000": ":3000 didn't stop \u00b7 Force stop ends it"
+     }
+    ],
     [
      "Ports",
      "call",

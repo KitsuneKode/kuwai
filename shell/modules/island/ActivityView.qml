@@ -13,7 +13,8 @@ import "../../services/systemstats.mjs" as Stats
 FocusScope {
     id: av
     property real maxHeight: 400
-    readonly property real rowH: Theme.sp(Theme.rowMin)
+    readonly property bool stacked: width < Theme.sp(560)
+    readonly property real rowH: Theme.sp(Theme.rowMin) + (stacked ? Theme.sp(14) : 0)
     readonly property real cpuW: Theme.sp(48)
     readonly property real memW: Theme.sp(72)
     readonly property real caretW: Theme.sp(14)
@@ -376,16 +377,15 @@ FocusScope {
                 subColor: row.stuck ? Theme.orange : Theme.textTertiary
                 forceStacked: false
                 trail: Item {
-                    width: row.offered ? Math.max(nums.width, acts.width) : nums.width
-                    height: Math.max(nums.height, acts.height)
+                    width: av.stacked ? Math.max(nums.width, acts.width) : nums.width + (row.offered ? acts.width + Theme.s3 : 0)
+                    height: av.stacked ? nums.height + Theme.s1 + acts.height : Math.max(nums.height, acts.height)
                     Row {
                         id: nums
                         anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
+                        y: av.stacked ? 0 : (parent.height - height) / 2
                         spacing: Theme.s2
-                        opacity: row.offered ? 0 : 1
                         Label {
-                            visible: row.tone !== ""
+                            visible: row.tone !== "" && !av.stacked
                             anchors.verticalCenter: parent.verticalCenter
                             text: row.heat
                             size: Theme.tCaption; weight: Theme.wMedium
@@ -415,7 +415,8 @@ FocusScope {
                     Row {
                         id: acts
                         anchors.right: parent.right
-                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.rightMargin: av.stacked ? 0 : nums.width + Theme.s3
+                        y: av.stacked ? nums.height + Theme.s1 : (parent.height - height) / 2
                         spacing: Theme.s1
                         visible: row.offered
                         Ui.Button {
@@ -454,8 +455,9 @@ FocusScope {
                         readonly property var info: row.kidList.find(c => c.pid === modelData.pid) || modelData
                         readonly property var line: A.childLine(info, Activity.cpus)
                         readonly property string note: Activity.childNotes[info.pid] || ""
-                        readonly property bool stoppable: !row.locked && !info.protected && note === "" && !Activity.busy
-                        readonly property bool offered: stoppable && (kidHover.hovered || kidStop.activeFocus || (av.keyboard && av.selKey === row.key))
+                        readonly property bool retry: A.noteWarns(note)
+                        readonly property bool stoppable: !Activity.busy && A.canStopChild(row.locked, info, note)
+                        readonly property bool offered: stoppable && (retry || kidHover.hovered || kidStop.activeFocus || (av.keyboard && av.selKey === row.key))
                         width: kids.width
                         height: av.childH
                         Accessible.role: Accessible.ListItem
@@ -464,31 +466,22 @@ FocusScope {
                         Label {
                             x: Theme.rowInset + Theme.rowMark + Theme.rowGap
                             anchors.verticalCenter: parent.verticalCenter
-                            width: Math.max(0, kidNums.x - x - Theme.s2)
+                            width: Math.max(0, (kid.offered ? kidStop.x : kidNums.x) - x - Theme.s2)
                             elide: Text.ElideRight
-                            text: kid.line.title
-                            size: Theme.tFootnote; color: Theme.textSecondary; tabular: true
+                            text: kid.line.title + (kid.note ? " · " + kid.note : "")
+                            size: Theme.tFootnote; color: kid.retry ? Theme.orange : Theme.textSecondary; tabular: true
+                            Tip { text: parent.text; shown: kidHover.hovered && parent.truncated; below: true }
                         }
                         Row {
                             id: kidNums
                             anchors { right: parent.right; rightMargin: Theme.rowInset; verticalCenter: parent.verticalCenter }
                             spacing: Theme.s2
-                            opacity: kid.offered ? 0 : 1
                             Label {
-                                visible: kid.note !== ""
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: kid.note
-                                size: Theme.tCaption; weight: Theme.wMedium
-                                color: A.noteWarns(kid.note) ? Theme.orange : Theme.textTertiary
-                            }
-                            Label {
-                                visible: kid.note === ""
                                 width: av.cpuW; horizontalAlignment: Text.AlignRight
                                 text: kid.line.cpu
                                 size: Theme.tFootnote; tabular: true; color: Theme.textSecondary
                             }
                             Label {
-                                visible: kid.note === ""
                                 width: av.memW; horizontalAlignment: Text.AlignRight
                                 text: kid.line.mem
                                 size: Theme.tFootnote; tabular: true; color: Theme.textTertiary
@@ -498,11 +491,11 @@ FocusScope {
                         Ui.Button {
                             id: kidStop
                             visible: kid.offered
-                            anchors { right: parent.right; rightMargin: Theme.rowInset; verticalCenter: parent.verticalCenter }
+                            anchors { right: kidNums.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
                             height: Theme.sp(24); size: Theme.tCaption
                             kind: "secondary"
-                            text: "Stop"
-                            label: "Stop " + kid.line.title
+                            text: kid.retry ? "Retry" : "Stop"
+                            label: (kid.retry ? "Retry stopping " : "Stop ") + kid.line.title
                             onClicked: Activity.endChild(row.key, kid.info.pid, kid.info.comm)
                         }
                     }

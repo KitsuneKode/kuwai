@@ -31,18 +31,13 @@ FocusScope {
     // No window: as tall as its empty state, not a row of missing shots.
     implicitHeight: Math.round((count > 0 ? pad + row.height : Theme.s5 + emptyState.implicitHeight + Theme.s5) + Theme.s3 + footer.height + Theme.s3)
 
-    property point lastPointer: Qt.point(-1, -1)
-    function pointerMoved(area, x, y) {
-        const p = area.mapToItem(sw, x, y), was = sw.lastPointer;
-        sw.lastPointer = p;
-        return was.x >= 0 && (Math.abs(p.x - was.x) >= 1 || Math.abs(p.y - was.y) >= 1);
-    }
     Keys.onPressed: event => {
         Island.noteKey();
         const k = event.key;
         if (k === Qt.Key_Right) Switcher.step(1);
         else if (k === Qt.Key_Left) Switcher.step(-1);
-        else if (k === Qt.Key_Tab) Switcher.press("next");
+        else if (k === Qt.Key_Escape) Switcher.cancel();
+        else if (k === Qt.Key_Tab) Switcher.press((event.modifiers & Qt.ShiftModifier) ? "prev" : "next");
         else if (k === Qt.Key_Backtab) Switcher.press("prev");
         else if (k === Qt.Key_QuoteLeft && !Switcher.minimizedOnly) Switcher.press((event.modifiers & Qt.ShiftModifier) ? "ws-prev" : "ws");
         else if (k === Qt.Key_AsciiTilde && !Switcher.minimizedOnly) Switcher.press("ws-prev");
@@ -117,9 +112,9 @@ FocusScope {
                 Rectangle {
                     anchors.fill: parent
                     radius: parent.radius
-                    color: "transparent"
-                    border.width: card.on ? 2 : 1
-                    border.color: card.on ? Theme.accent : Theme.edge(1)
+                    color: cardArea.containsMouse && !card.on ? Theme.rowHover : "transparent"
+                    border.width: card.on ? Theme.focusRingW : 1
+                    border.color: card.on ? Theme.accent : cardArea.containsMouse ? Theme.focusRing : Theme.edge(1)
                 }
                 // App icon, or its initial when there is none.
                 Rectangle {
@@ -175,14 +170,13 @@ FocusScope {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onEntered: if (sw.pointerMoved(cardArea, cardArea.mouseX, cardArea.mouseY)) Switcher.index = card.index
-                onPositionChanged: mouse => { if (sw.pointerMoved(cardArea, mouse.x, mouse.y) && Switcher.index !== card.index) Switcher.index = card.index; }
-                onClicked: { Switcher.index = card.index; Switcher.commit(); }
+                onClicked: card.activate()
             }
+            function activate() { Switcher.index = card.index; Switcher.commit(); }
             Accessible.role: Accessible.ListItem
             Accessible.name: sw.appName(card.modelData) + (card.modelData.title ? ": " + card.modelData.title : "") + (card.origin > 0 ? ", from workspace " + Logic.workspaceLabel(card.origin) : "")
             Accessible.selected: card.on
-            Accessible.onPressAction: { Switcher.index = card.index; Switcher.commit(); }
+            Accessible.onPressAction: card.activate()
         }
     }
     ScrollFade { flickable: row; horizontal: true }
@@ -224,7 +218,7 @@ FocusScope {
         }
         Label {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: Switcher.minimizedOnly ? "Minimize a window with Super+O" : Switcher.workspaceOnly ? "Tab shows every workspace's" : "Open an app from the launcher, Super+A"
+            text: Switcher.minimizedOnly ? "Minimize a window with Super+O" : Switcher.workspaceOnly ? "Tab shows all workspaces" : "Open an app from the launcher, Super+A"
             size: Theme.tSub; color: Theme.textSecondary
         }
     }

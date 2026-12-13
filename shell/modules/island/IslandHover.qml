@@ -815,7 +815,7 @@ Item {
                 readonly property int vol: sink && sink.audio ? Math.round(sink.audio.volume * 100) : 0
                 items: [
                     { id: "caffeine", icon: "coffee", on: Caffeine.on, tone: Theme.yellow, alert: Caffeine.on,
-                      tip: Caffeine.on ? "Caffeine on, " + Caffeine.endsText : Caffeine.working ? Caffeine.why + " (no sleep; screens still lock)" : "Caffeine: keep the screen on", toggle: () => Caffeine.toggle() },
+                      tip: Caffeine.on ? Caffeine.purpose + ", " + Caffeine.endsText : Caffeine.needsPower ? "Caffeine: plug in first" : Caffeine.working ? Caffeine.why + " (no sleep; screens still lock)" : "Caffeine: prevent sleep", toggle: () => Caffeine.toggle() },
                     { id: "mic", icon: "microphone", iconOff: "microphone-slash", on: !micMuted, alert: micMuted,
                       tone: Activities.micInUse ? Theme.orange : Theme.textPrimary, offTone: Theme.red,
                       tip: (micMuted ? "Microphone muted" : "Microphone on")
