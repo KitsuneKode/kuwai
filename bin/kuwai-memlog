@@ -13,28 +13,28 @@ import time
 
 
 def anon_breakdown(smaps_path):
-    try:
-        text = Path(smaps_path).read_text()
-    except OSError:
-        return None
     buckets = {'anon': 0, 'jsGcHeap': 0, 'jitCode': 0, 'other': 0}
     bucket = 'anon'
-    for line in text.splitlines():
-        if line and '-' in line.split(None, 1)[0] and ':' not in line.split(None, 1)[0]:
-            parts = line.split(None, 5)
-            name = parts[5].strip() if len(parts) >= 6 else ''
-            if not name or name == '[anon]' or name == '[heap]':
-                bucket = 'anon'
-            elif 'JSGCHeap' in name:
-                bucket = 'jsGcHeap'
-            elif 'JITCode' in name:
-                bucket = 'jitCode'
-            else:
-                bucket = 'other'
-        elif line.startswith('Anonymous:'):
-            parts = line.split()
-            if len(parts) >= 2 and parts[1].isdigit():
-                buckets[bucket] += int(parts[1])
+    try:
+        with Path(smaps_path).open('rb') as maps:
+            for line in maps:
+                if line.startswith(b'Anonymous:'):
+                    parts = line.split()
+                    if len(parts) >= 2 and parts[1].isdigit():
+                        buckets[bucket] += int(parts[1])
+                elif line[:1] in b'0123456789abcdef' and b'-' in line:
+                    parts = line.split(None, 5)
+                    name = parts[5].strip() if len(parts) >= 6 else b''
+                    if not name or name in (b'[anon]', b'[heap]'):
+                        bucket = 'anon'
+                    elif b'JSGCHeap' in name:
+                        bucket = 'jsGcHeap'
+                    elif b'JITCode' in name:
+                        bucket = 'jitCode'
+                    else:
+                        bucket = 'other'
+    except OSError:
+        return None
     return buckets
 
 

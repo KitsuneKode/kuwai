@@ -52,6 +52,12 @@ def test_collect_records_cpu_ticks_threads_dirty_pss_and_sanitized_anon_breakdow
     assert "private-file" not in json.dumps(sample)
 
 
+def test_non_utf8_mapped_filename_does_not_drop_the_sample(tmp_path):
+    path = tmp_path / "smaps"
+    path.write_bytes(b"abcd-ffff rw-p 00000000 08:01 3 /tmp/image-\xff\nAnonymous: 42 kB\n")
+    assert load_memlog().anon_breakdown(path)["other"] == 42
+
+
 def test_cli_records_extended_saver_and_caffeine_activity_flags(tmp_path):
     result = subprocess.run(
         [
