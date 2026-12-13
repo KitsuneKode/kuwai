@@ -170,7 +170,10 @@ Singleton {
                 igpuPrev = now.rc6 >= 0 ? now : null;
             }
         }
-        if (gpuState !== "active") { gpu = 0; gpuRead = true; }
+        if (gpuState !== "active") {
+            gpu = 0; gpuRead = gpuState === "suspended";
+            gpuMemUsed = 0; gpuMemTotal = 0; gpuPower = 0;
+        }
         const c = Stats.compressed(zram, pool, packed);
         compressedUsed = c.used;
         compressedHeld = c.held;
@@ -193,7 +196,9 @@ Singleton {
         running: root.watchers > 0
         // Dies with the shell (a kill -9 while a panel showed left it looping).
         command: ["setpriv", "--pdeathsig", "KILL", "--", "sh", "-c", Stats.SENSORS_SH + Stats.IO_SH + `
-            gs=; for d in /sys/bus/pci/drivers/nvidia/0000:*; do [ -e "$d/power/runtime_status" ] && gs=$d/power/runtime_status; done
+            gs=; for d in /sys/bus/pci/drivers/nvidia/0000:*; do [ -e "$d/power/runtime_status" ] && gs=$d; done
+            pci=\${gs##*/}
+            nvpower=/proc/driver/nvidia/gpus/$pci/power
             amd=; [ -z "$gs" ] && for c in /sys/class/drm/card[0-9]*; do [ -r "$c/device/gpu_busy_percent" ] && { amd=$c/device; break; }; done
             pause=0.5
             while :; do
@@ -203,9 +208,21 @@ Singleton {
                 for z in /sys/block/zram*; do [ -r "$z/mm_stat" ] && { read -r o _ u _ < "$z/mm_stat"; echo "zram $o $u"; }; done
                 [ -n "$cpu_in$fan_dir" ] && echo "temps $(cat "$cpu_in" 2>/dev/null || echo 0) $(cat "$gpu_in" 2>/dev/null || echo 0) \${cpu_crit:-0} $([ -n "$fan_dir" ] && cat "$fan_dir"/fan*_input 2>/dev/null | tr '\\n' ' ')"
                 if [ -n "$gs" ]; then
-                    read -r st < "$gs"; echo "gpustate $st"; echo "gpuvendor nvidia"
+                    read -r st < "$gs/power/runtime_status" || st=unknown
                     if [ "$st" = active ]; then
-                        v=$(nvidia-smi --query-gpu=utilization.gpu,memory.used,memory.total,power.draw,temperature.gpu --format=csv,noheader,nounits 2>/dev/null) || v=
+                        if [ -r "$gs/power_state" ]; then
+                            read -r ps < "$gs/power_state"
+                            case "$ps" in D0) ;; D3*) st=suspended ;; *) st=unknown ;; esac
+                        fi
+                        if [ "$st" = active ] && [ -r "$gs/power/control" ] && read -r ctrl < "$gs/power/control" && [ "$ctrl" = auto ] && [ -r "$nvpower" ]; then
+                            while read -r key value; do
+                                case "$key $value" in "Video Memory:"*"Off") st=cooling; break ;; esac
+                            done < "$nvpower"
+                        fi
+                    fi
+                    echo "gpustate $st"; echo "gpuvendor nvidia"
+                    if [ "$st" = active ]; then
+                        v=$(nvidia-smi -i "$pci" --query-gpu=utilization.gpu,memory.used,memory.total,power.draw,temperature.gpu --format=csv,noheader,nounits 2>/dev/null) || v=
                         echo "gpu $(printf '%s\\n' "$v" | head -n 1)"
                     fi
                 elif [ -n "$amd" ]; then

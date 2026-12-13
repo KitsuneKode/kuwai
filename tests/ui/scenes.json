@@ -13976,6 +13976,18 @@
    ]
   },
   {
+   "id": "system/gpu-cooling",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "late": [
+    ["SystemStats", "ready", true],
+    ["SystemStats", "gpuVendor", "nvidia"],
+    ["SystemStats", "gpuState", "cooling"],
+    ["SystemStats", "gpuRead", false]
+   ]
+  },
+  {
    "id": "system/gpu-no-reading",
    "name": "system",
    "panel": "SystemPanel",

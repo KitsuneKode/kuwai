@@ -53,7 +53,7 @@ describe("performance evidence", () => {
   test("sparse CPU IDs keep their type and clock; the cached line expires across a gap", () => {
     const s = functions("shell/services/SystemStats.qml", ["commit", "coreKind", "ranges", "begin"], {
       Stats: S, prev: {}, prevIo: null, historyAt: 0, record() {}, gpuTemp: 0, gpuState: "", gpu: 0,
-      gpuRead: false, cpuTempCrit: 0, cpu: 0, compressedUsed: 0, compressedHeld: 0, ready: false,
+      gpuRead: false, gpuMemUsed: 0, gpuMemTotal: 0, gpuPower: 0, cpuTempCrit: 0, cpu: 0, compressedUsed: 0, compressedHeld: 0, ready: false,
       performanceLine: "", threadIds: [], coreMHz: [], pThreads: [], eThreads: [],
       cpuHistory: [], memHistory: [], tempHistory: [], netRxHistory: [], netTxHistory: [],
       diskReadHistory: [], diskWriteHistory: [], netRxRate: 0, netTxRate: 0, diskReadRate: 0, diskWriteRate: 0,
@@ -131,17 +131,29 @@ describe("NVIDIA", () => {
   test("the sampler says nothing for the GPU when nvidia-smi fails, and never wakes a sleeping one", () => {
     const root = mkdtempSync(tmpdir() + "/nv-");
     put(`${root}/nvidia/0000:01:00.0/power/runtime_status`, "active\n");
-    put(`${root}/bin/nvidia-smi`, "#!/bin/sh\necho 'Failed to initialize NVML: Driver/library version mismatch'\nexit 18\n");
+    put(`${root}/bin/nvidia-smi`, `#!/bin/sh\necho "$1 $2" >> "${root}/calls"\necho 'Failed to initialize NVML: Driver/library version mismatch'\nexit 18\n`);
     chmodSync(`${root}/bin/nvidia-smi`, 0o755);
     const run = () => spawnSync("sh", ["-c", loop.replaceAll("/sys/bus/pci/drivers/nvidia", `${root}/nvidia`).replaceAll("/sys/block", `${root}/block`)
-      .replaceAll("/sys/class/drm", `${root}/drm`).replace("sleep $pause", "exit 0")],
+      .replaceAll("/proc/driver/nvidia", `${root}/proc`).replaceAll("/sys/class/drm", `${root}/drm`).replace("sleep $pause", "exit 0")],
       { encoding: "utf8", env: { PATH: `${root}/bin:${process.env.PATH}`, HWMON: `${root}/hwmon` } }).stdout;
     const out = run();
     expect(out).toContain("gpustate active");
     expect(out.split("\n")).toContain("gpu ");
     expect(S.nvidiaLine(out.split("\n").find(l => l.startsWith("gpu ")).slice(4))).toBeNull();
-    put(`${root}/nvidia/0000:01:00.0/power/runtime_status`, "suspended\n");
+    const dev = `${root}/nvidia/0000:01:00.0`;
+    put(`${dev}/power_state`, "D3cold\n");
     expect(run()).not.toMatch(/^gpu /m);
+    put(`${dev}/power_state`, "D0\n");
+    put(`${dev}/power/control`, "auto\n");
+    put(`${root}/proc/gpus/0000:01:00.0/power`, "Runtime D3 status: Enabled\nVideo Memory:       Off\n");
+    const cooling = run();
+    expect(cooling).toContain("gpustate cooling");
+    expect(cooling).not.toMatch(/^gpu /m);
+    put(`${dev}/power_state`, "D3hot\n");
+    expect(run()).toContain("gpustate suspended");
+    put(`${dev}/power/runtime_status`, "suspended\n");
+    expect(run()).not.toMatch(/^gpu /m);
+    expect(readFileSync(`${root}/calls`, "utf8")).toBe("-i 0000:01:00.0\n");
   });
 });
 

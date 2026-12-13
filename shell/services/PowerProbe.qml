@@ -24,7 +24,6 @@ Singleton {
     property int crashes: 0
     property var frame: null
     readonly property bool ready: frame !== null
-    readonly property bool running: stream.running
 
     function forget() {
         frame = null;

@@ -534,6 +534,7 @@ FocusScope {
                     value: asleep || unread ? 0 : SystemStats.gpu
                     big: asleep ? "Asleep" : unread ? "No reading" : Math.round(SystemStats.gpu * 100) + "%"
                     detail: asleep ? "Powered down: nothing is using it"
+                          : SystemStats.gpuState === "cooling" ? "Video memory is off"
                           : unread ? "Driver not answering"
                           : "VRAM " + SystemStats.bytes(Sizes.fromMiB(SystemStats.gpuMemUsed)) + " of " + SystemStats.bytes(Sizes.fromMiB(SystemStats.gpuMemTotal))
                 }
