@@ -116,7 +116,7 @@ Item {
             return;
         }
         readText = text;
-        prevClip = Clipboard.items.length ? Clipboard.items[0] : null;
+        prevClip = Clipboard.raw.length ? Clipboard.raw[0] : null;
         Clipboard.copyText(text);
         showRead();
     }
@@ -126,11 +126,12 @@ Item {
         copiedPill.press();
     }
     function restoreClip() {
-        if (prevClip) Clipboard.copy(prevClip);
-        else Quickshell.execDetached(["wl-copy", "--clear"]);
+        if (readText) Clipboard.run(["undo-copy", prevClip ? Clipboard.ref(prevClip) : ""], readText);
         prevClip = null;
     }
     function afterRead() {
+        readText = "";
+        readParts = [];
         if (phase === "read" || phase === "note") phase = files.length && before === "kept" ? "kept" : "";
     }
 
