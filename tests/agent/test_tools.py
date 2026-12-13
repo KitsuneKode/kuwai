@@ -41,6 +41,7 @@ def test_no_tools_for_incapable_model(run_agent):
     events, fake = run_agent({**USER, "model": "minicpm-v:latest"}, [answer()],
                              caps={"minicpm-v:latest": ["completion", "vision"]})
     assert "tools" not in fake.requests[0]
+    assert "use tools" not in fake.requests[0]["messages"][0]["content"]
     assert events[-1]["status"] == "completed"
 
 

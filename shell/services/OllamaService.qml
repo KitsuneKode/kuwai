@@ -23,13 +23,12 @@ Singleton {
     readonly property string runtimeDir: (Quickshell.env("XDG_RUNTIME_DIR") || ("/run/user/" + Quickshell.env("UID"))) + "/kuwai/ai"
 
     property string status: "offline" // "ready" | "loading" | "offline"
-    property string model: "qwen3.5:4b"
+    property string model: ""
     // Chat (answers, search, prices, what's on screen; reads, never changes) or Agent (files,
     // sandbox, plans, your machine with approval). Saved per chat; a new chat keeps the last one.
     property string mode: "chat"
-    property var availableModels: ["qwen3.5:4b"]
+    property var availableModels: []
     property var runningModels: []
-    // From `kuwai-ollama status`: { name: { capabilities: [...], sizeGb, params } }.
     property var modelInfo: ({})
 
     function hasCap(m, cap) {
@@ -143,7 +142,7 @@ Singleton {
         const nowMs = Date.now();
         const c = root.hold(q.session);
         const msgs = c.messages.concat([{ role: "user", text: q.text || "Look at this.", image: q.image || "", context: q.context || null,
-                                         time: formatTime(nowMs), timestamp: nowMs, model: meta.model || root.model }]);
+                                         time: formatTime(nowMs), timestamp: nowMs, model: meta.model }]);
         root.held = Object.assign({}, root.held, { [q.session]: { messages: msgs, summary: c.summary, summaryUpTo: c.summaryUpTo } });
         root.patchSession(q.session, { count: msgs.length, updatedAt: nowMs });
         root.markDirty(q.session);
@@ -169,33 +168,17 @@ Singleton {
 
     // Tokens the last turn used (prompt + answer) against the window it ran with.
     readonly property int contextUsed: lastStats ? (lastStats.promptEvalCount || 0) + (lastStats.evalCount || 0) : 0
-    // The window each model gets. Qwen3.5's hybrid attention keeps its KV cache
-    // small: 16k fits beside the desktop in 6 GB at 27 tok/s (8k: 36, measured
-    // 2026-11-03). Older 8B models need all of it at 4k.
-    // The 8B gets 8k: the system prompt and 20 tools are ~2,500 tokens, 61% of 4k.
-    function contextFor(m) { return /qwen3\.5/.test(m || "") ? 16384 : /(8b|20b|30b)/.test(m || "") ? 8192 : 4096; }
+    function contextFor(m) {
+        const loaded = root.runningModels.find(r => r.name === m);
+        const limit = (root.modelInfo[m] || {}).contextLength;
+        const requested = loaded && loaded.contextLength > 0 ? loaded.contextLength : 8192;
+        return Math.min(requested, limit || requested, 16384);
+    }
     readonly property int contextTotal: lastStats && lastStats.numCtx ? lastStats.numCtx : contextFor(model)
 
     function modelLabel(m) {
-        if (!m) return "";
-        let base = m.split(":")[0].replace(/^[\w.-]+\//, "");       // huihui_ai/qwen3-abliterated → qwen3-abliterated
-        const uncensored = /-abliterated$/.test(base);
-        base = base.replace(/-abliterated$/, "");
-        const known = { "hermes3": "Hermes 3", "deepseek-r1": "DeepSeek R1", "minicpm-v": "MiniCPM-V", "qwen3.5": "Qwen 3.5",
-                        "qwen3": "Qwen 3", "llama3.2": "Llama 3.2", "llama3.1": "Llama 3.1", "gemma3": "Gemma 3" };
-        const tag = m.indexOf(":") >= 0 ? m.split(":")[1] : "";
-        const size = /^\d+(\.\d+)?b$/i.test(tag) ? " " + tag.toUpperCase() : "";
-        return (known[base] || base) + size + (uncensored ? " Uncensored" : "");
+        return m || (root.status !== "ready" ? "Ollama offline" : root.availableModels.length ? "Choose model" : "No local models");
     }
-
-    // The models worth keeping on this rig (6 GB VRAM), from the partner
-    // benchmark (docs/research/2026-11-03-partner.md). The picker lists these
-    // first with what each is for; anything else installed comes after.
-    readonly property var curated: [
-        { id: "qwen3.5:4b", role: "Everyday", note: "Fastest and most accurate · sees images · 16k context" },
-        { id: "gpt-oss:20b", role: "Deep", note: "Much bigger brain for hard questions · ~17 tok/s, 27 s to load · 8k context" },
-        { id: "huihui_ai/qwen3-abliterated:8b", role: "Uncensored", note: "No refusals · accurate, slower · 8k context" }
-    ]
 
     // Retry: drop the answer at `index` (and everything after) and run the
     // turn again from the message before it, with the current model.
@@ -391,7 +374,7 @@ Singleton {
             root.messages = c.messages;
             root.summary = c.summary;
             root.summaryUpTo = c.summaryUpTo;
-            if (first.model) root.model = first.model;
+            root.model = first.model || (c.messages.length ? "" : root.defaultModel());
             root.mode = first.mode || "chat";
         }
         root.ensureInitialSession();
@@ -460,6 +443,7 @@ Singleton {
 
     function newChat() {
         syncCurrentSession();
+        if (!root.availableModels.includes(root.model)) root.model = root.defaultModel();
         const newId = Date.now().toString();
         const newSess = ChatStore.metaOf({ id: newId, title: "New Chat", model: root.model, mode: root.mode, updatedAt: Date.now() }, 0);
         // Reuse the current chat only if it's the empty one; never overwrite another
@@ -612,7 +596,7 @@ Singleton {
             root.summary = c.summary;
             root.summaryUpTo = c.summaryUpTo;
             root.lastStats = null;
-            if (found.model) root.model = found.model;
+            root.model = found.model || (c.messages.length ? "" : root.defaultModel());
             root.mode = found.mode || "chat";
             root.pendingImage = "";
             root.errorText = "";
@@ -647,7 +631,7 @@ Singleton {
                 root.messages = c.messages;
                 root.summary = c.summary;
                 root.summaryUpTo = c.summaryUpTo;
-                if (filtered[0].model) root.model = filtered[0].model;
+                root.model = filtered[0].model || (c.messages.length ? "" : root.defaultModel());
             } else {
                 ensureInitialSession();
             }
@@ -738,6 +722,27 @@ Singleton {
         }
     }
 
+    function defaultModel() {
+        return root.availableModels.find(m => root.hasCap(m, "tools"))
+            || root.availableModels.find(m => root.hasCap(m, "completion"))
+            || root.availableModels[0] || "";
+    }
+
+    function applyInventory(text) {
+        let data;
+        try { data = JSON.parse(text); } catch (e) { data = null; }
+        const ready = data && data.status === "ready" && Array.isArray(data.models);
+        const names = ready ? data.models.filter(m => typeof m === "string" && m.trim()) : [];
+        root.status = ready ? "ready" : "offline";
+        root.availableModels = names;
+        root.runningModels = names.length && Array.isArray(data.running) ? data.running.filter(r => r && names.includes(r.name)) : [];
+        root.modelInfo = names.length && data.info ? data.info : {};
+        if (!root.messages.length && !root.busyHere && !names.includes(root.model)) {
+            const saved = root.sessions.find(s => s.id === root.activeSessionId);
+            if (!saved || !saved.model) root.model = root.defaultModel();
+        }
+    }
+
     Timer {
         id: probeTimer
         // Only the assistant's own window shows the status and the models
@@ -758,24 +763,7 @@ Singleton {
         id: probeProc
         command: [root.bin, "status"]
         stdout: StdioCollector {
-            onStreamFinished: {
-                const out = text.trim();
-                if (!out) return;
-                try {
-                    const data = JSON.parse(out);
-                    root.status = data.status || "offline";
-                    if (Array.isArray(data.models) && data.models.length > 0) {
-                        root.availableModels = data.models;
-                        if (root.availableModels.indexOf(root.model) === -1 && root.availableModels.length > 0) {
-                            root.model = root.availableModels[0];
-                        }
-                    }
-                    root.runningModels = data.running || [];
-                    if (data.info) root.modelInfo = data.info;
-                } catch (e) {
-                    root.status = "offline";
-                }
-            }
+            onStreamFinished: root.applyInventory(text)
         }
     }
 
@@ -1114,7 +1102,16 @@ function onPanelClosed() {
         const msgs = here ? root.messages : held.messages;
         const summary = here ? root.summary : (held.summary || "");
         const upTo = here ? root.summaryUpTo : (held.summaryUpTo || 0);
-        const model = here ? root.model : (bg.model || root.model);
+        const model = here ? root.model : bg.model;
+        if (!model || !root.availableModels.includes(model)) {
+            const reason = root.status !== "ready" ? "Start Ollama, then try again."
+                : !root.availableModels.length ? "No local chat models found in Ollama."
+                : "Choose a local model, then try again.";
+            if (here) root.errorText = reason;
+            else root.notify("A queued message needs a model", reason);
+            root.probe();
+            return;
+        }
         const mode = here ? root.mode : (bg.mode || "chat");
         if (here) errorText = "";
         root.discardDraft = false;

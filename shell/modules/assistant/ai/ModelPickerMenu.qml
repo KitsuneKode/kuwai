@@ -8,7 +8,7 @@ Item {
 
     property Item anchorItem
     property bool open: false
-    readonly property real menuW: 340
+    readonly property real menuW: Math.min(Theme.sp(390), width - Theme.s4)
     Accessible.role: Accessible.PopupMenu
     Accessible.name: "Models"
     signal closed()
@@ -21,6 +21,7 @@ Item {
     onOpenChanged: {
         query = "";
         if (open) {
+            OllamaService.probe();
             from = anchorItem ? anchorItem.mapToItem(menu, 0, 0, anchorItem.width, anchorItem.height) : Qt.rect(20, height - 60, 120, 30);
             sel = Math.max(0, shown.findIndex(m => m.id === OllamaService.model));
             keyboard = false;
@@ -31,25 +32,29 @@ Item {
         if (Theme.reduceMotion) t.settle();
     }
 
+    function guidance(name) {
+        const caps = (OllamaService.modelInfo[name] || {}).capabilities || [];
+        if (!caps.length) return "Capabilities unknown";
+        const tasks = [];
+        if (caps.includes("tools")) tasks.push("Tools for actions");
+        if (caps.includes("vision")) tasks.push("Vision for images");
+        if (caps.includes("thinking")) tasks.push("Thinking");
+        return tasks.join(" · ") || (caps.includes("completion") ? "Text chat" : caps.join(" · "));
+    }
+    function tokens(n) {
+        return n % 1000 === 0 ? n / 1000 + "k" : String(n);
+    }
     function describe(name) {
         const i = OllamaService.modelInfo[name] || {};
-        const caps = i.capabilities || [];
-        const tools = caps.indexOf("tools") >= 0, think = caps.indexOf("thinking") >= 0, vision = caps.indexOf("vision") >= 0;
-        let what = tools ? "Tools" + (think ? ", thinking" : "") + (vision ? ", vision" : "")
-                 : vision ? "Vision, no tools"
-                 : think ? "Thinking, no tools" : "Chat only";
-        return what + (i.sizeGb ? " · " + i.sizeGb + " GB" : "");
+        const facts = [];
+        if (i.params) facts.push(i.params);
+        if (i.sizeGb) facts.push(i.sizeGb + " GB");
+        facts.push(tokens(OllamaService.contextFor(name)) + " context requested");
+        if (i.contextLength) facts.push(tokens(i.contextLength) + " max");
+        return facts.join(" · ");
     }
-    readonly property var models: {
-        const have = OllamaService.availableModels || [];
-        const picks = OllamaService.curated.filter(c => have.indexOf(c.id) >= 0).map(c => ({
-            id: c.id, label: OllamaService.modelLabel(c.id), role: c.role, detail: c.note,
-            loaded: OllamaService.isLoaded(c.id), other: false }));
-        const rest = have.filter(n => !OllamaService.curated.some(c => c.id === n)).map((n, i) => ({
-            id: n, label: OllamaService.modelLabel(n), role: "", detail: describe(n),
-            loaded: OllamaService.isLoaded(n), other: true, firstOther: i === 0 && picks.length > 0 }));
-        return picks.concat(rest);
-    }
+    readonly property var models: OllamaService.availableModels.map(n => ({
+        id: n, role: guidance(n), detail: describe(n), loaded: OllamaService.isLoaded(n) }))
 
     function rank(text, q) {
         const s = text.toLowerCase();
@@ -64,7 +69,7 @@ Item {
     readonly property var shown: {
         const q = query.toLowerCase().trim();
         if (!q) return models;
-        return models.map(m => ({ m: m, r: Math.min(rank(m.label, q), rank(m.id, q)) }))
+        return models.map(m => ({ m: m, r: Math.min(rank(m.role, q), rank(m.id, q)) }))
             .filter(x => x.r < 9).sort((a, b) => a.r - b.r).map(x => x.m);
     }
     property int sel: 0
@@ -74,6 +79,7 @@ Item {
     function pick(m) {
         if (!m) return;
         OllamaService.model = m.id;
+        OllamaService.syncCurrentSession();
         open = false;
     }
     function pickFork(m) {
@@ -97,7 +103,7 @@ Item {
 
     property rect from: Qt.rect(0, 0, 120, 30)
     readonly property real toW: menuW
-    readonly property real toH: Math.min(460, head.height + list.contentHeight + 14)
+    readonly property real toH: Math.min(height - Theme.s4, Theme.sp(460), head.height + list.contentHeight + 14)
     readonly property real toX: Math.max(8, Math.min(width - toW - 8, from.x))
     readonly property real toY: Math.max(8, from.y - toH - 8)
     Spring { id: t; tier: Theme.springModerate; epsilon: 0.001 }
@@ -133,19 +139,23 @@ Item {
             Item {
                 id: head
                 width: parent.width
-                height: 40
+                height: Theme.sp(40)
                 Label {
                     x: 14
+                    width: Math.max(0, hint.x - x - Theme.s2)
+                    elide: Text.ElideRight
                     anchors.verticalCenter: parent.verticalCenter
-                    text: menu.query ? menu.query : "Model"
+                    text: !menu.models.length ? (OllamaService.status === "ready" ? "No local chat models installed" : "Ollama is offline")
+                        : menu.query || (OllamaService.availableModels.includes(OllamaService.model) ? "Model" : "Choose a local model")
                     size: Theme.tBody
                     weight: menu.query ? Theme.wRegular : Theme.wSemibold
                     color: menu.query ? Theme.textPrimary : Theme.textSecondary
                 }
                 Label {
+                    id: hint
                     anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
-                    text: menu.query ? (menu.shown.length ? "" : "No match")
-                        : OllamaService.messages.length > 0 ? "↵ switch · Ctrl+↵ new chat with it" : "Type to filter"
+                    text: !menu.models.length ? "" : menu.query ? (menu.shown.length ? "" : "No match")
+                        : OllamaService.messages.length > 0 ? "Ctrl+↵ new chat" : "Type to filter"
                     size: Theme.tFootnote
                     color: Theme.textTertiary
                 }
@@ -174,66 +184,41 @@ Item {
                     required property var modelData
                     required property int index
                     readonly property bool current: modelData.id === OllamaService.model
-                    readonly property bool sep: !!modelData.firstOther && !menu.query
-                    readonly property Item hit: hitBox
-                    Item { id: hitBox; width: parent.width; height: 52; anchors.bottom: parent.bottom }
+                    readonly property Item hit: row
                     width: ListView.view.width
-                    height: 52 + (sep ? 28 : 0)
-
-                    Label {
-                        visible: row.sep
-                        x: 12; y: 10
-                        text: "Other installed"
-                        size: Theme.tFootnote
-                        weight: Theme.wMedium
-                        color: Theme.textTertiary
-                    }
+                    height: details.implicitHeight + Theme.s4
 
                     Column {
-                        anchors { left: parent.left; leftMargin: 12; right: marks.left; rightMargin: 8; bottom: parent.bottom; bottomMargin: 9 }
+                        id: details
+                        anchors { left: parent.left; right: parent.right; margins: Theme.s3; verticalCenter: parent.verticalCenter }
                         spacing: 2
-                        Row {
+                        Label {
+                            id: modelName
+                            width: Math.max(0, parent.width - marks.width - Theme.s2)
+                            text: row.modelData.id
+                            size: Theme.tBody
+                            weight: Theme.wMedium
+                            elide: Text.ElideMiddle
+                        }
+                        Label {
                             width: parent.width
-                            spacing: 8
-                            Label {
-                                text: row.modelData.label
-                                size: Theme.tBody
-                                weight: Theme.wMedium
-                                color: row.modelData.other ? Theme.textSecondary : Theme.textPrimary
-                                elide: Text.ElideRight
-                                width: Math.min(implicitWidth, parent.width - roleTag.width - 8)
-                                anchors.verticalCenter: parent.verticalCenter
-                            }
-                            Rectangle {
-                                id: roleTag
-                                visible: !!row.modelData.role
-                                width: visible ? roleText.implicitWidth + 12 : 0
-                                height: 18
-                                radius: 9
-                                color: /Uncensored/.test(row.modelData.role) ? Qt.alpha(Theme.orange, 0.16) : Qt.alpha(Theme.accent, 0.16)
-                                anchors.verticalCenter: parent.verticalCenter
-                                Label {
-                                    id: roleText
-                                    anchors.centerIn: parent
-                                    text: row.modelData.role || ""
-                                    size: Theme.tCaption
-                                    weight: Theme.wSemibold
-                                    color: /Uncensored/.test(row.modelData.role) ? Theme.orange : Theme.accent
-                                }
-                            }
+                            text: row.modelData.role
+                            size: Theme.tSub
+                            color: Theme.textSecondary
+                            wrapMode: Text.Wrap
                         }
                         Label {
                             width: parent.width
                             text: row.modelData.detail
                             size: Theme.tSub
                             color: Theme.textTertiary
-                            elide: Text.ElideRight
+                            wrapMode: Text.Wrap
                         }
                     }
 
                     Row {
                         id: marks
-                        anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter; verticalCenterOffset: row.sep ? 14 : 0 }
+                        anchors { right: parent.right; rightMargin: Theme.s3; top: details.top }
                         spacing: 10
                         Row {
                             visible: row.modelData.loaded
@@ -253,14 +238,16 @@ Item {
                     }
 
                     MouseArea {
+                        id: rowArea
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onEntered: { menu.keyboard = false; menu.sel = row.index; }
                         onClicked: menu.pick(row.modelData)
                     }
+                    Tip { text: row.modelData.id; shown: modelName.truncated && rowArea.containsMouse }
                     Accessible.role: Accessible.MenuItem
-                    Accessible.name: row.modelData.label + (row.modelData.role ? ", " + row.modelData.role : "")
+                    Accessible.name: row.modelData.id + ", " + row.modelData.role
                     Accessible.description: (row.modelData.detail || "") + (row.modelData.loaded ? ". Loaded" : "")
                     Accessible.checkable: true
                     Accessible.checked: row.current

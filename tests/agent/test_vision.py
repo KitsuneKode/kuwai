@@ -12,8 +12,9 @@ def shot(tmp_path):
 
 def test_vision_hop_for_text_model(run_agent, tmp_path):
     req = {"messages": [{"role": "user", "content": "what is this?", "image": shot(tmp_path)}]}
+    caps = {"qwen3.5:4b": ["completion"], **CAPS}
     events, fake = run_agent(req, [[{"message": {"content": "A terminal showing ls."}}, {"done": True}],
-                                   answer("It's a terminal.")], caps=CAPS)
+                                   answer("It's a terminal.")], caps=caps)
     hop, main = fake.requests
     assert hop["model"] == "minicpm-v:latest"
     assert hop["keep_alive"] == 0

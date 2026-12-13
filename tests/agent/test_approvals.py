@@ -1,7 +1,9 @@
 import json
 import signal
 
-from conftest import parse_events, started
+import pytest
+
+from conftest import STUBS, parse_events, started
 from test_tools import answer, call, completion
 
 USER = {"messages": [{"role": "user", "content": "do it"}]}
@@ -79,15 +81,30 @@ def test_open_url_after_accept(run_agent, tmp_path):
     assert (tmp_path / "launched").read_text().strip() == "xdg-open https://example.com"
 
 
-def test_launch_app_resolves_desktop_id(run_agent, tmp_path):
+@pytest.mark.parametrize("reply", ["unavailable", "true", "false"])
+def test_launch_app_resolves_desktop_id(run_agent, tmp_path, reply):
     apps = tmp_path / ".local/share/applications"
     apps.mkdir(parents=True)
     (apps / "org.example.ZebraNotes.desktop").write_text("[Desktop Entry]\nType=Application\nName=Zebra Notes\nExec=zebra\n")
+    qs = tmp_path / "qs"
+    qs.write_text("""#!/bin/sh
+if [ "$4" = show ]; then
+    [ "$REPLY" != unavailable ] || exit 1
+    echo 'target apps'
+else
+    echo "$4 $5 $6 $7" >> "$KUWAI_TEST_TMP/launched"
+    echo "$REPLY"
+fi
+""")
+    qs.chmod(0o700)
     events, _ = run_agent(USER, [[call("launch_app", {"name": "zebra"}), {"done": True}], answer()],
-                          caps=CAPS, stdin_lines=[ACCEPT], env={"XDG_DATA_HOME": str(tmp_path / ".local/share")})
+                          caps=CAPS, stdin_lines=[ACCEPT], env={"XDG_DATA_HOME": str(tmp_path / ".local/share"),
+                          "PATH": f"{tmp_path}:{STUBS}:/usr/bin", "REPLY": reply})
     opened = of_type(events, "request.opened")[0]
     assert opened["kind"] == "launch" and opened["summary"] == "Open Zebra Notes"
-    assert (tmp_path / "launched").read_text().strip() == "gtk-launch org.example.ZebraNotes"
+    route = "gtk-launch" if reply == "unavailable" else "call apps open"
+    assert (tmp_path / "launched").read_text().splitlines() == [f"{route} org.example.ZebraNotes"]
+    assert completion(events, opened["itemId"])["status"] == ("failed" if reply == "false" else "completed")
 
 
 def test_a_tool_not_offered_for_the_request_is_refused(start_agent, tmp_path):

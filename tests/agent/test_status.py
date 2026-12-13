@@ -1,19 +1,49 @@
+import io
 import json
-import os
-import subprocess
+import runpy
+import urllib.request
 
 from conftest import HELPER
-from fake_ollama import FakeOllama
 
 
-def test_status_includes_capabilities_and_size():
+def status(monkeypatch, capsys, models, reports, running=()):
+    def respond(req, timeout):
+        if req.selector == "/api/tags":
+            result = {"models": models}
+        elif req.selector == "/api/ps":
+            result = {"models": running}
+        else:
+            result = reports[json.loads(req.data)["model"]]
+            if result is None:
+                raise TimeoutError
+        return io.BytesIO(json.dumps(result).encode())
+
+    monkeypatch.setenv("OLLAMA_HOST", "http://localhost:11434")
+    monkeypatch.setattr(urllib.request, "urlopen", respond)
+    runpy.run_path(str(HELPER))["cmd_status"]()
+    return json.loads(capsys.readouterr().out)
+
+
+def test_status_includes_capabilities_and_size(monkeypatch, capsys):
     caps = {"hermes3:8b": ["completion", "tools"], "minicpm-v:latest": ["completion", "vision"]}
-    with FakeOllama([], caps) as fake:
-        out = subprocess.run([str(HELPER), "status"], capture_output=True, text=True, timeout=15,
-                             env={**os.environ, "OLLAMA_HOST": fake.url}).stdout
-    data = json.loads(out)
+    data = status(monkeypatch, capsys,
+                  [{"name": name, "size": 4_700_000_000, "details": {"parameter_size": "8.0B"}} for name in caps],
+                  {name: {"capabilities": values} for name, values in caps.items()})
     assert data["status"] == "ready"
     assert data["models"] == ["hermes3:8b", "minicpm-v:latest"]
     info = data["info"]
     assert info["hermes3:8b"] == {"capabilities": ["completion", "tools"], "sizeGb": 4.7, "params": "8.0B"}
     assert info["minicpm-v:latest"]["capabilities"] == ["completion", "vision"]
+
+
+def test_local_context_and_unknown_metadata(monkeypatch, capsys):
+    reports = {"local": {"model_info": {"general.architecture": "text", "vision.context_length": 512,
+                                        "text.context_length": 32768}},
+               "unknown": None, "alias": {"remote_host": "example.org"}, "embed": {"capabilities": ["embedding"]},
+               "remote:cloud": {}}
+    data = status(monkeypatch, capsys, [{"name": name} for name in reports], reports,
+                  [{"name": "local", "context_length": 4096}, {"name": "alias"}])
+    assert data["models"] == ["local", "unknown"]
+    assert data["info"]["local"]["contextLength"] == 32768
+    assert data["info"]["unknown"]["capabilities"] == []
+    assert [r["contextLength"] for r in data["running"]] == [4096]

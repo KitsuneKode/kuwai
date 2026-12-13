@@ -36,34 +36,66 @@ def get_runtime_dir():
     os.makedirs(shots, mode=0o700, exist_ok=True)
     return path, shots
 
+def model_context(info):
+    if not isinstance(info, dict):
+        return 0
+    arch = info.get("general.architecture")
+    keys = [f"{arch}.context_length"] if arch else [k for k in info if k.endswith(".context_length")]
+    if len(keys) != 1:
+        return 0
+    value = info.get(keys[0])
+    return value if type(value) is int and value > 0 else 0
+
+
 def cmd_status():
-    status = {"status": "offline", "models": [], "running": []}
+    status = {"status": "offline", "models": [], "running": [], "info": {}}
     try:
+        if urllib.parse.urlsplit(OLLAMA_HOST).hostname not in ("localhost", "127.0.0.1", "::1"):
+            print(json.dumps(status))
+            return
         req = urllib.request.Request(f"{OLLAMA_HOST}/api/tags", headers={"User-Agent": "kuwai-ollama/1.0"})
         with urllib.request.urlopen(req, timeout=1.5) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-            listed = [m for m in data.get("models", []) if m.get("name")]
-            status["models"] = [m["name"] for m in listed]
-            status["status"] = "ready"
-            status["info"] = {}
-            for m in listed:
-                caps = []
-                try:
-                    body = json.dumps({"model": m["name"]}).encode("utf-8")
-                    show = urllib.request.Request(f"{OLLAMA_HOST}/api/show", data=body,
-                                                  headers={"Content-Type": "application/json", "User-Agent": "kuwai-ollama/1.0"})
-                    with urllib.request.urlopen(show, timeout=1.5) as r:
-                        caps = json.loads(r.read().decode("utf-8")).get("capabilities", []) or []
-                except Exception:
-                    pass
-                status["info"][m["name"]] = {
-                    "capabilities": caps,
-                    "sizeGb": round((m.get("size") or 0) / 1e9, 1),
-                    "params": (m.get("details") or {}).get("parameter_size", ""),
-                }
+            listed = json.load(resp)["models"]
+        if not isinstance(listed, list):
+            raise ValueError
     except Exception:
         print(json.dumps(status))
         return
+
+    status["status"] = "ready"
+    for m in listed:
+        name = m.get("name") if isinstance(m, dict) else None
+        if not isinstance(name, str) or not name.strip() or name in status["info"]:
+            continue
+        if m.get("remote_host") or m.get("remote_model") or name.lower().endswith((":cloud", "-cloud")):
+            continue
+        try:
+            show = urllib.request.Request(f"{OLLAMA_HOST}/api/show", data=json.dumps({"model": name}).encode(),
+                                          headers={"Content-Type": "application/json", "User-Agent": "kuwai-ollama/1.0"})
+            with urllib.request.urlopen(show, timeout=1.5) as r:
+                report = json.load(r)
+        except Exception:
+            report = {}
+        if not isinstance(report, dict):
+            report = {}
+        if report.get("remote_host") or report.get("remote_model"):
+            continue
+        caps = report.get("capabilities")
+        caps = [c for c in caps if isinstance(c, str)] if isinstance(caps, list) else []
+        if "embedding" in caps and "completion" not in caps:
+            continue
+        size = m.get("size")
+        details = m.get("details")
+        info = {
+            "capabilities": caps,
+            "sizeGb": round(size / 1e9, 1) if isinstance(size, (int, float)) and size > 0 else 0,
+            "params": details.get("parameter_size", "") if isinstance(details, dict) else "",
+        }
+        context = model_context(report.get("model_info"))
+        if context:
+            info["contextLength"] = context
+        status["models"].append(name)
+        status["info"][name] = info
 
     try:
         req_ps = urllib.request.Request(f"{OLLAMA_HOST}/api/ps", headers={"User-Agent": "kuwai-ollama/1.0"})
@@ -72,10 +104,12 @@ def cmd_status():
             status["running"] = [
                 {
                     "name": m.get("name", ""),
+                    "contextLength": m.get("context_length", 0),
                     "size_vram": m.get("size_vram", 0),
                     "expires_at": m.get("expires_at", "")
                 }
                 for m in data_ps.get("models", [])
+                if isinstance(m, dict) and m.get("name") in status["info"]
             ]
     except Exception:
         pass

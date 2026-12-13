@@ -79,7 +79,7 @@ function service(disk, opts) {
     stateDir: STATE, chatDir: DIR,
     sessions: [], messages: [], summary: "", summaryUpTo: 0, activeSessionId: "", held: {}, dirty: {}, indexDirty: false,
     storeLoaded: false, legacyDocs: null, streaming: false, draftSessionId: "", discardDraft: false, draft: null,
-    model: "m", mode: "chat", lastStats: null, pendingImage: "", pendingContext: null, pendingAppTitle: "", errorText: "",
+    model: "m", availableModels: ["m"], mode: "chat", lastStats: null, pendingImage: "", pendingContext: null, pendingAppTitle: "", errorText: "",
     unread: {}, queue: [], steering: [], drainAfterTurn: false, compactNext: false, contextUsed: 0, compactAt: 0.75,
     contextFor: () => 16384, formatTime: () => "12:00",
     flushDeltas() {}, notifyDone() {}, abandon() {},

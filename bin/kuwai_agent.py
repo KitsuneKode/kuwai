@@ -26,6 +26,7 @@ import base64
 import json
 import os
 import re
+import shutil
 import signal
 import sys
 import time
@@ -452,11 +453,10 @@ def vision_hop(ids, messages, stats):
     item_id = ids.next("t")
     emit({"type": "item.started", "id": item_id, "itemType": "image_view",
           "title": "Looking at the screenshot", "input": {}})
-    have = installed_models()
-    vision = "qwen3.5:4b" if "qwen3.5:4b" in have else next((m for m in have if "vision" in capabilities(m)), None)
     b64 = read_image(img)
+    vision = next((m for m in installed_models() if "vision" in capabilities(m)), None) if b64 else None
     if not vision or not b64:
-        why = "No vision model is installed" if not vision else "The screenshot is gone"
+        why = "The screenshot is gone" if not b64 else "No vision model is installed"
         emit({"type": "item.completed", "id": item_id, "status": "failed", "output": why})
         messages[last]["content"] += "\n\n[A screenshot was attached but couldn't be read.]"
         return
@@ -1366,13 +1366,20 @@ def find_app(query):
 
 
 def tool_launch_app(args):
-    found = find_app(args.get("name"))
-    if not found:
-        raise ToolError(f"No app called {args.get('name')!r}")
-    p = _run(["gtk-launch", found[0]], timeout=5)
+    desktop_id, name = args["_approved_entry"]
+    qs = shutil.which("qs")
+    if qs:
+        ipc = [qs, "ipc", "-p", str(Path(__file__).resolve().parents[1] / "shell")]
+        targets = _run([*ipc, "show"])
+        if targets.returncode == 0 and re.search(r"(?m)^target apps\s*$", targets.stdout):
+            reply = _run([*ipc, "call", "apps", "open", desktop_id])
+            if reply.returncode or reply.stdout.strip() != "true":
+                raise ToolError(f"Couldn't open {name} through kuwai.")
+            return f"Opened {name}."
+    p = _run(["gtk-launch", desktop_id], timeout=5)
     if p.returncode != 0:
-        raise ToolError(f"Couldn't open {found[1]}: {p.stderr.strip()}")
-    return f"Opened {found[1]}."
+        raise ToolError(f"Couldn't open {name}: {p.stderr.strip()}")
+    return f"Opened {name}."
 
 
 def check_url(args):
@@ -1395,6 +1402,7 @@ def _launch_request(args):
     found = find_app(args.get("name"))
     if not found:
         raise ToolError(f"No app called {args.get('name')!r}")
+    args["_approved_entry"] = found
     return "launch", f"Open {found[1]}", found[0]
 
 
@@ -1885,7 +1893,7 @@ def run_turn(req):
     raw_msgs = req.get("messages") or []
     mode = "chat" if req.get("mode") == "chat" else "agent"
     MODE = mode
-    offered = route_tools(raw_msgs, any((m.get("context") or {}).get("files") for m in raw_msgs[-2:] if isinstance(m.get("context"), dict)), mode)
+    offered = route_tools(raw_msgs, any((m.get("context") or {}).get("files") for m in raw_msgs[-2:] if isinstance(m.get("context"), dict)), mode) if use_tools else set()
     OFFERED = set(offered)
     PRIVATE = _has_private_context(req)
     if PRIVATE:
@@ -1895,12 +1903,11 @@ def run_turn(req):
         last = next((m for m in reversed(raw_msgs) if m.get("role") == "user"), {})
         ask = last.get("content") if isinstance(last.get("content"), str) else last.get("text", "")
         system += kuwai_context.block(ask or "")
-    if mode == "chat":
-        system += CHAT_GUIDE
-    else:
-        system += AGENT_GUIDE
     if use_tools:
-        system += TOOL_GUIDE + (SANDBOX_GUIDE if sandbox_ready() and "sandbox_run" in offered else "")
+        system += CHAT_GUIDE if mode == "chat" else AGENT_GUIDE
+        system += TOOL_GUIDE + (SANDBOX_GUIDE if "sandbox_run" in offered and sandbox_ready() else "")
+    else:
+        system += " Answer from the conversation and attachments only. You have no tools and cannot take desktop actions."
     convo = to_ollama_messages(req.get("messages") or [], "vision" in caps)
     summary = (req.get("summary") or "").strip()
     stats = {"evalCount": 0, "promptEvalCount": 0, "numCtx": int(options.get("num_ctx", 4096)), "tokensPerSec": 0.0}
