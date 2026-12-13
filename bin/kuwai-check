@@ -88,13 +88,22 @@ else
     ok "idle: handed to hypridle"
 fi
 
+shell_scene() {
+    jq -r --argjson pid "$1" '
+        [.. | objects | select(.pid == $pid and .w > 1 and .h > 1) | .namespace] |
+        if index("kuwai.screensaver") then "screensaver"
+        elif index("kuwai.wallpaper-video") then "video wallpaper"
+        elif index("kuwai.wallpaper-shader") then "shader wallpaper"
+        else "" end'
+}
+scene=$(hyprctl layers -j 2>/dev/null | shell_scene "$pid" 2>/dev/null)
 anon=$(awk '/Pss_Anon/ {print int($2/1024)}' /proc/$pid/smaps_rollup 2>/dev/null)
 mem_why=""
-if command -v hyprctl >/dev/null; then
-    lw=$(hyprctl layers -j 2>/dev/null | jq -r '[.. | objects | select(.namespace? and .w > 1) | .namespace] | (if index("kuwai.wallpaper") and (index("kuwai.screensaver") | not) then "playing" else "" end)' 2>/dev/null)
-    if [ "$lw" = playing ]; then BUDGET=$((BUDGET + 750)); mem_why=", a live wallpaper is playing in the shell: about 700 MB of this is its players'"; fi
+if [ "$scene" = "video wallpaper" ]; then
+    BUDGET=$((BUDGET + 750))
+    mem_why=", includes 750 MiB for in-process video"
 fi
-if [ -n "$anon" ] && [ "$anon" -le "$BUDGET" ]; then ok "memory: ${anon} MB (budget $BUDGET$mem_why)"; else bad "memory: ${anon:-?} MB over the $BUDGET MB budget$mem_why"; fi
+if [ -n "$anon" ] && [ "$anon" -le "$BUDGET" ]; then ok "memory: ${anon} MiB (budget $BUDGET$mem_why)"; else bad "memory: ${anon:-?} MiB (budget $BUDGET$mem_why)"; fi
 
 age=$(ps -o etimes= -p "$pid" 2>/dev/null | tr -d ' ')
 [ -n "$age" ] && [ "$age" -lt 15 ] && sleep $((15 - age))
@@ -103,8 +112,8 @@ if command -v playerctl >/dev/null && playerctl -a status 2>/dev/null | grep -qx
 working=$("$root/bin/kuwai-t3" 2>/dev/null | jq -r '.running // 0' 2>/dev/null)
 if [ "${working:-0}" -gt 0 ] 2>/dev/null && [ "$cpu_budget" -lt 10 ]; then cpu_budget=10; cpu_why="while agents work (the island's T3 ring steps every 3 s)"; fi
 if "$root/bin/kuwai-dictating" 2>/dev/null; then cpu_budget=35; cpu_why="while dictating"; fi
-if command -v hyprctl >/dev/null && hyprctl layers -j 2>/dev/null | jq -e '[.. | objects | select(.namespace? and (.namespace | test("^kuwai\\.(screensaver|saver-film|wallpaper)$")) and .w > 1)] | length > 0' >/dev/null 2>&1; then
-    cpu_budget=40; cpu_why="with a film on screen (screensaver or live wallpaper)"
+if [ -n "$scene" ]; then
+    cpu_budget=40; cpu_why="with $scene on screen"
 fi
 tck=$(getconf CLK_TCK); samples=""
 sum_vcs() { awk '/^voluntary_ctxt_switches:/ {s+=$2} END {print s+0}' /proc/$pid/task/*/status 2>/dev/null; }

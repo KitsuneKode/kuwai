@@ -350,6 +350,12 @@ Already in kuwai, and checked here:
 
 Both players are mpvpaper, and both pick their GPU through `lib/igpu.sh`.
 
+`kuwai-check` measures the shell's anonymous PSS, not its children. Only
+the Qt video fallback (`kuwai.wallpaper-video` on the shell PID) gets the
+extra 750 MiB. A frozen frame, shader, separate mpvpaper process or saver
+keeps the normal 450 MiB budget. Older shells use one namespace for all
+wallpapers, so the check applies the normal budget when it cannot tell.
+
 **What woke NVIDIA (measured 2026-12-01, docked, a 1440p60 HEVC 4:4:4 10-bit
 fixture like the koi pond's):**
 - The saver asked mpv for `hwdec=auto-copy-safe`. mpv tries NVDEC first, so every film

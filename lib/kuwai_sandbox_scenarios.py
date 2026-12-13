@@ -523,7 +523,8 @@ def scenario_memory(sb):
 VOX_QML = Path(os.environ.get("KUWAI_VOXTYPE_QML") or Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "voxtype/quickshell")
 VOX_STYLE = Path(os.environ.get("KUWAI_VOXTYPE_STYLE") or Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "voxtype/osd/kitsune-hud")
 VOX_SURFACES = ("voxtype-osd", "kuwai.voxtarget")
-UNDER_RING = ("kuwai.voxtarget", "kuwai.wallpaper", "kuwai.wallfx", "kuwai.scrim")
+UNDER_RING = ("kuwai.voxtarget", "kuwai.wallpaper", "kuwai.wallpaper-video", "kuwai.wallpaper-shader",
+              "kuwai.wallfx", "kuwai.scrim")
 
 
 def _levels(sb):

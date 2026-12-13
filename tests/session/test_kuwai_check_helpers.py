@@ -1,9 +1,27 @@
 """The shell's long-running children kuwai-check should not call strays."""
+import json
 import re
 import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def test_only_a_mapped_in_process_player_counts_as_video():
+    source = (ROOT / "bin/kuwai-check").read_text()
+    function = re.search(r"^shell_scene\(\) \{.*?^\}", source, re.M | re.S).group()
+
+    def scene(*layers):
+        data = {"monitor": {"levels": {"1": layers}}}
+        return subprocess.run(["bash", "-c", function + "\nshell_scene 42"],
+                              input=json.dumps(data), text=True, capture_output=True, check=True).stdout.strip()
+
+    video = {"namespace": "kuwai.wallpaper-video", "pid": 42, "w": 2560, "h": 1440}
+    still = dict(video, namespace="kuwai.wallpaper")
+    assert scene(still, dict(video, pid=43), dict(video, w=1)) == ""
+    assert scene(still, dict(video, namespace="kuwai.wallpaper-shader")) == "shader wallpaper"
+    assert scene(still, video) == "video wallpaper"
+    assert scene(video, dict(video, namespace="kuwai.screensaver")) == "screensaver"
 
 
 def pattern():

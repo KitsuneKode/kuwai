@@ -139,7 +139,7 @@ layer({ name = "kuwai-glass", match = { namespace = "^kuwai-.*$" }, blur = true,
 layer({ name = "kuwai-island-shape", match = { namespace = "^kuwai-(island|islandbar|center|osd|auth)$" }, ignore_alpha = 0.75 })
 layer({ name = "kuwai-toasts", match = { namespace = "^kuwai-notifs$" }, ignore_alpha = 0.72 })
 layer({ name = "kuwai-saver", match = { namespace = "^kuwai\\.(screensaver|saver-film|fade|goodbye|unlock|restart-cover|blank)$" }, no_anim = true })
-layer({ name = "kuwai-wallpaper", match = { namespace = "^kuwai\\.(wallpaper|pond)$" }, no_anim = true })
+layer({ name = "kuwai-wallpaper", match = { namespace = "^kuwai\\.(wallpaper(-video|-shader)?|pond)$" }, no_anim = true })
 layer({ name = "kuwai-wallfx", match = { namespace = "^kuwai\\.wallfx$" }, no_anim = true })
 layer({ name = "kuwai-auth-private", match = { namespace = "^kuwai-auth$" }, no_screen_share = true })
 layer({ name = "kuwai-scrim", match = { namespace = "^kuwai\\.scrim$" }, no_anim = true })
