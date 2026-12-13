@@ -146,3 +146,12 @@ def test_summary_and_unknown_probe(machine, probe):
     r = probe()
     assert r.returncode == 0 and "gpu: nvidia (GSP)" in r.stdout
     assert probe("teleport").returncode == 2
+
+
+def test_suspended_drm_card_external_connectors_are_skipped(machine, probe):
+    write(machine.sys / "class/drm/card0/device/power/runtime_status", "suspended\n")
+    write(machine.sys / "class/drm/card0/device/power_state", "D3cold\n")
+    write(machine.sys / "class/drm/card0-DP-3/status", "connected\n")
+    write(machine.sys / "class/drm/card1/device/power/runtime_status", "active\n")
+    write(machine.sys / "class/drm/card1-HDMI-A-1/status", "connected\n")
+    assert info(probe)["external_displays"] == ["HDMI-A-1"]

@@ -363,6 +363,27 @@ def test_a_linked_state_folder_or_no_battery_writes_nothing(tmp_path):
     assert not (desk / "run/pre").exists() and not (desk / "state").exists()
 
 
+def test_charge_battery_falls_back_to_voltage_now_when_design_voltage_is_missing(tmp_path):
+    sysfs = tmp_path / "sys"
+    bat = sysfs / "class/power_supply/BAT0"
+    acad = sysfs / "class/power_supply/ACAD"
+    bat.mkdir(parents=True)
+    acad.mkdir(parents=True)
+    (bat / "type").write_text("Battery\n")
+    (bat / "charge_now").write_text("4000000\n")
+    (bat / "charge_full").write_text("5000000\n")
+    (bat / "voltage_now").write_text("12000000\n")
+    (acad / "type").write_text("Mains\n")
+    (acad / "online").write_text("0\n")
+    (sysfs / "power").mkdir(exist_ok=True)
+    (sysfs / "power/mem_sleep").write_text("s2idle [deep]\n")
+    stats(tmp_path, "pre", 100.0)
+    (bat / "charge_now").write_text("3900000\n")
+    (bat / "voltage_now").write_text("11500000\n")
+    [row] = rows(stats(tmp_path, "post", 100.0 + 3600))
+    assert row["battery_wh"] == "1.200" and row["watts"] == "1.20"
+
+
 def test_the_drop_ins_parse_and_name_only_keys_their_programs_read():
     sysctl = (TUNE / "etc/sysctl.d/90-kuwai-power.conf").read_text()
     keys = [line.split("=")[0].strip().lstrip("-") for line in sysctl.splitlines() if line and not line.startswith("#")]

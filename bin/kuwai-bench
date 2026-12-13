@@ -1,14 +1,20 @@
 #!/usr/bin/env python3
 """Read-only A/B performance and power measurement harness for kuwai."""
 import argparse
+import datetime
 import glob
 import json
 import os
 import re
+import statistics
 import subprocess
 import sys
 import time
 from pathlib import Path
+
+PROC = os.environ.get("KUWAI_BENCH_PROC", "/proc")
+SYS = os.environ.get("KUWAI_BENCH_SYS", "/sys")
+SLEEP_HISTORY = os.environ.get("KUWAI_SLEEP_HISTORY", "/var/lib/kuwai/sleep-history.tsv")
 
 
 def read_text(path, default=""):
@@ -20,7 +26,7 @@ def read_text(path, default=""):
 
 def parse_psi(kind):
     out = {}
-    for line in read_text(f"/proc/pressure/{kind}").splitlines():
+    for line in read_text(f"{PROC}/pressure/{kind}").splitlines():
         parts = line.split()
         if not parts:
             continue
@@ -39,7 +45,7 @@ def parse_vmstat():
         "kswapd_low_wmark_hit_quickly", "compact_stall", "thp_fault_alloc", "thp_fault_fallback",
     }
     out = {}
-    for line in read_text("/proc/vmstat").splitlines():
+    for line in read_text(f"{PROC}/vmstat").splitlines():
         parts = line.split()
         if len(parts) == 2 and parts[0] in wanted:
             out[parts[0]] = int(parts[1])
@@ -48,38 +54,51 @@ def parse_vmstat():
 
 def read_rapl():
     out = {}
-    for d in sorted(glob.glob("/sys/class/powercap/intel-rapl:*")):
+    for d in sorted(glob.glob(f"{SYS}/class/powercap/intel-rapl:*")):
         name = read_text(f"{d}/name")
         val = read_text(f"{d}/energy_uj")
         if name and val.isdigit():
-            out[os.path.basename(d)] = {"name": name, "energy_uj": int(val)}
+            mx = read_text(f"{d}/max_energy_range_uj")
+            entry = {"name": name, "energy_uj": int(val)}
+            if mx.isdigit():
+                entry["max_energy_range_uj"] = int(mx)
+            out[os.path.basename(d)] = entry
     return out
 
 
 def read_nvme():
     out = {}
-    for d in sorted(glob.glob("/sys/block/nvme*")):
+    for d in sorted(glob.glob(f"{SYS}/block/nvme*")):
         dev = os.path.basename(d)
         sched = read_text(f"{d}/queue/scheduler")
         m = re.search(r"\[([^\]]+)\]", sched)
         ctrl = re.sub(r"n\d+$", "", dev)
         out[dev] = {
             "scheduler": m.group(1) if m else sched,
-            "pm_qos_us": read_text(f"/sys/class/nvme/{ctrl}/power/pm_qos_latency_tolerance_us"),
+            "pm_qos_us": read_text(f"{SYS}/class/nvme/{ctrl}/power/pm_qos_latency_tolerance_us"),
         }
     return out
 
 
 def read_nvidia():
-    gpus = sorted(glob.glob("/proc/driver/nvidia/gpus/*"))
+    gpus = sorted(glob.glob(f"{PROC}/driver/nvidia/gpus/*"))
     if not gpus:
         return {}
     bdf = os.path.basename(gpus[0])
-    status = read_text(f"/sys/bus/pci/devices/{bdf}/power/runtime_status")
+    dev = f"{SYS}/bus/pci/devices/{bdf}"
+    status = read_text(f"{dev}/power/runtime_status")
+    power_state = read_text(f"{dev}/power_state")
+    power_control = read_text(f"{dev}/power/control")
     power_txt = read_text(f"{gpus[0]}/power")
     m = re.search(r"Runtime D3 status:\s*(.+)", power_txt)
-    info = {"bdf": bdf, "runtime_status": status, "rtd3": m.group(1).strip() if m else ""}
-    if status == "active":
+    info = {
+        "bdf": bdf,
+        "runtime_status": status,
+        "power_state": power_state,
+        "rtd3": m.group(1).strip() if m else "",
+    }
+    cooling_rtd3 = power_control == "auto" and "Video Memory: Off" in power_txt
+    if status == "active" and power_state in ("", "D0") and not cooling_rtd3:
         try:
             r = subprocess.run(
                 ["nvidia-smi", "--query-gpu=pstate,power.draw,temperature.gpu,memory.used",
@@ -100,12 +119,30 @@ def read_nvidia():
     return info
 
 
+def read_thermal_throttles():
+    pkg, core = [], []
+    for p in glob.glob(f"{SYS}/devices/system/cpu/cpu[0-9]*/thermal_throttle/package_throttle_count"):
+        v = read_text(p)
+        if v.isdigit():
+            pkg.append(int(v))
+    for p in glob.glob(f"{SYS}/devices/system/cpu/cpu[0-9]*/thermal_throttle/core_throttle_count"):
+        v = read_text(p)
+        if v.isdigit():
+            core.append(int(v))
+    out = {}
+    if pkg:
+        out["package"] = max(pkg)
+    if core:
+        out["core"] = max(core)
+    return out
+
+
 def read_fans_temps():
     fans = []
     temps = {}
-    for h in sorted(glob.glob("/sys/class/hwmon/hwmon*")):
+    for h in sorted(glob.glob(f"{SYS}/class/hwmon/hwmon*")):
         name = read_text(f"{h}/name")
-        if name in ("legion_hwmon", "coretemp", "k10temp"):
+        if name in ("legion_hwmon", "coretemp", "k10temp", "zenpower"):
             t1 = read_text(f"{h}/temp1_input")
             if t1.isdigit():
                 temps[name] = round(int(t1) / 1000.0, 1)
@@ -113,20 +150,20 @@ def read_fans_temps():
                 v = read_text(f)
                 if v.isdigit():
                     fans.append(int(v))
-    return {"temps_c": temps, "fans_rpm": fans}
+    return {"temps_c": temps, "fans_rpm": fans, "throttles": read_thermal_throttles()}
 
 
 def snapshot(label):
-    up_txt = read_text("/proc/uptime").split()
+    up_txt = read_text(f"{PROC}/uptime").split()
     uptime_s = float(up_txt[0]) if up_txt else 0.0
     bat_w = None
-    for b in sorted(glob.glob("/sys/class/power_supply/BAT*/power_now")):
+    for b in sorted(glob.glob(f"{SYS}/class/power_supply/BAT*/power_now")):
         v = read_text(b)
         if v.isdigit():
             bat_w = round(int(v) / 1e6, 2)
             break
     swaps = []
-    for line in read_text("/proc/swaps").splitlines()[1:]:
+    for line in read_text(f"{PROC}/swaps").splitlines()[1:]:
         parts = line.split()
         if len(parts) >= 5:
             swaps.append({"name": parts[0], "size_kb": int(parts[2]), "used_kb": int(parts[3]), "prio": int(parts[4])})
@@ -136,15 +173,15 @@ def snapshot(label):
         "mono_s": time.monotonic(),
         "uptime_s": uptime_s,
         "kernel": os.uname().release,
-        "platform_profile": read_text("/sys/firmware/acpi/platform_profile"),
-        "cpufreq_governor": read_text("/sys/devices/system/cpu/cpufreq/policy0/scaling_governor"),
-        "epp": read_text("/sys/devices/system/cpu/cpufreq/policy0/energy_performance_preference"),
-        "cpuidle_governor": read_text("/sys/devices/system/cpu/cpuidle/current_governor"),
-        "swappiness": read_text("/proc/sys/vm/swappiness"),
-        "tcp_cc": read_text("/proc/sys/net/ipv4/tcp_congestion_control"),
-        "qdisc": read_text("/proc/sys/net/core/default_qdisc"),
-        "zswap_enabled": read_text("/sys/module/zswap/parameters/enabled"),
-        "mglru_min_ttl_ms": read_text("/sys/kernel/mm/lru_gen/min_ttl_ms"),
+        "platform_profile": read_text(f"{SYS}/firmware/acpi/platform_profile"),
+        "cpufreq_governor": read_text(f"{SYS}/devices/system/cpu/cpufreq/policy0/scaling_governor"),
+        "epp": read_text(f"{SYS}/devices/system/cpu/cpufreq/policy0/energy_performance_preference"),
+        "cpuidle_governor": read_text(f"{SYS}/devices/system/cpu/cpuidle/current_governor"),
+        "swappiness": read_text(f"{PROC}/sys/vm/swappiness"),
+        "tcp_cc": read_text(f"{PROC}/sys/net/ipv4/tcp_congestion_control"),
+        "qdisc": read_text(f"{PROC}/sys/net/core/default_qdisc"),
+        "zswap_enabled": read_text(f"{SYS}/module/zswap/parameters/enabled"),
+        "mglru_min_ttl_ms": read_text(f"{SYS}/kernel/mm/lru_gen/min_ttl_ms"),
         "swaps": swaps,
         "psi": {k: parse_psi(k) for k in ("cpu", "memory", "io")},
         "vmstat": parse_vmstat(),
@@ -174,8 +211,21 @@ def compute_diff(a, b):
     watts = {}
     for k, va in a.get("rapl", {}).items():
         vb = b.get("rapl", {}).get(k)
-        if vb and vb["energy_uj"] >= va["energy_uj"]:
-            watts[va["name"]] = round((vb["energy_uj"] - va["energy_uj"]) / (dt * 1e6), 2)
+        if not vb:
+            continue
+        diff = vb["energy_uj"] - va["energy_uj"]
+        mx = va.get("max_energy_range_uj") or vb.get("max_energy_range_uj") or 0
+        if diff < 0 and mx > 0:
+            diff += mx
+        if diff >= 0:
+            watts[va["name"]] = round(diff / (dt * 1e6), 2)
+    ta = a.get("thermals", {}).get("throttles", {})
+    tb = b.get("thermals", {}).get("throttles", {})
+    throttles = {
+        k: max(0, tb[k] - ta[k])
+        for k in ("package", "core")
+        if k in ta and k in tb
+    }
     return {
         "from": a.get("label", ""),
         "to": b.get("label", ""),
@@ -183,8 +233,120 @@ def compute_diff(a, b):
         "avg_watts": watts,
         "psi_stall_ms": psi,
         "vmstat": vm,
+        "throttle_delta": throttles,
         "thermals_b": b.get("thermals", {}),
         "nvidia_b": b.get("nvidia", {}),
+    }
+
+
+def _opt_float(val):
+    if val in (None, "", "-"):
+        return None
+    try:
+        return float(val)
+    except ValueError:
+        return None
+
+
+def _opt_int(val):
+    if val in (None, "", "-"):
+        return None
+    try:
+        return int(val)
+    except ValueError:
+        return None
+
+
+def sleep_report(path=None, last_n=10):
+    p = Path(path or SLEEP_HISTORY)
+    if not p.is_file():
+        return {
+            "path": str(p),
+            "exists": False,
+            "total": 0,
+            "acSleeps": 0,
+            "batterySleeps": 0,
+            "measuredBatterySleeps": 0,
+            "modes": {},
+            "notes": ["no sleep history file found (install sleep-stats via system/tune/install)"],
+            "recent": [],
+        }
+    lines = [l for l in p.read_text(encoding="utf-8", errors="replace").splitlines() if l.strip()]
+    if len(lines) <= 1:
+        return {
+            "path": str(p),
+            "exists": True,
+            "total": 0,
+            "acSleeps": 0,
+            "batterySleeps": 0,
+            "measuredBatterySleeps": 0,
+            "modes": {},
+            "notes": ["no sleeps recorded yet"],
+            "recent": [],
+        }
+    head = lines[0].split("\t")
+    rows = []
+    for line in lines[1:]:
+        cols = line.split("\t")
+        if len(cols) < len(head):
+            continue
+        raw = dict(zip(head, cols))
+        rows.append({
+            "when": _opt_int(raw.get("when")),
+            "mode": raw.get("mode", ""),
+            "seconds": _opt_int(raw.get("seconds")) or 0,
+            "onAc": raw.get("on_ac") == "1",
+            "batteryPct": _opt_float(raw.get("battery_pct")),
+            "batteryWh": _opt_float(raw.get("battery_wh")),
+            "pctPerHour": _opt_float(raw.get("pct_per_hour")),
+            "watts": _opt_float(raw.get("watts")),
+            "s0ixPct": _opt_float(raw.get("s0ix_pct")),
+        })
+    ac_n = sum(1 for r in rows if r["onAc"])
+    bat_rows = [r for r in rows if not r["onAc"]]
+    measured_bat = [r for r in bat_rows if r["watts"] is not None and r["seconds"] >= 300]
+    modes = {}
+    for mode in sorted({r["mode"] for r in rows if r["mode"]}):
+        mr = [r for r in rows if r["mode"] == mode]
+        mb = [r for r in mr if not r["onAc"]]
+        mm = [r for r in mb if r["watts"] is not None and r["seconds"] >= 300]
+        ws = [r["watts"] for r in mm]
+        phs = [r["pctPerHour"] for r in mm if r["pctPerHour"] is not None]
+        s0 = [r["s0ixPct"] for r in mr if r["s0ixPct"] is not None]
+        modes[mode] = {
+            "sleeps": len(mr),
+            "batterySleeps": len(mb),
+            "measuredSleeps": len(mm),
+            "totalHours": round(sum(r["seconds"] for r in mr) / 3600.0, 2),
+            "wattsMean": round(sum(ws) / len(ws), 2) if ws else None,
+            "wattsMedian": round(statistics.median(ws), 2) if ws else None,
+            "wattsMax": round(max(ws), 2) if ws else None,
+            "pctPerHourMean": round(sum(phs) / len(phs), 2) if phs else None,
+            "pctPerHourMedian": round(statistics.median(phs), 2) if phs else None,
+            "s0ixMean": round(sum(s0) / len(s0), 1) if s0 else None,
+        }
+    notes = []
+    if not measured_bat:
+        short_bat = len(bat_rows)
+        notes.append(f"no battery sleeps >= 5 min recorded yet ({ac_n} on AC, {short_bat} short on battery)")
+    deep = modes.get("deep")
+    if deep and deep["wattsMedian"] is not None and deep["wattsMedian"] > 1.0:
+        notes.append(f"deep sleep median drain is {deep['wattsMedian']} W (> 1.0 W)")
+    s2 = modes.get("s2idle")
+    if s2 and s2["wattsMedian"] is not None and s2["wattsMedian"] > 1.5:
+        notes.append(f"s2idle median drain is {s2['wattsMedian']} W (> 1.5 W)")
+    if s2 and s2["s0ixMean"] is not None and s2["s0ixMean"] < 80.0:
+        notes.append(f"s2idle average S0ix residency is {s2['s0ixMean']}% (< 80%)")
+    return {
+        "path": str(p),
+        "exists": True,
+        "total": len(rows),
+        "acSleeps": ac_n,
+        "batterySleeps": len(bat_rows),
+        "measuredBatterySleeps": len(measured_bat),
+        "modes": modes,
+        "notes": notes,
+        "recent": rows[-max(0, last_n):] if last_n > 0 else [],
     }
 
 
@@ -206,7 +368,35 @@ def main(argv):
     dp.add_argument("second")
     dp.add_argument("--json", action="store_true")
     sub.add_parser("list")
+    sl = sub.add_parser("sleep")
+    sl.add_argument("--file", default="", help="sleep-history.tsv path")
+    sl.add_argument("--last", type=int, default=10, help="recent rows to include (10)")
+    sl.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
+
+    if args.cmd == "sleep":
+        rep = sleep_report(args.file or None, last_n=args.last)
+        if args.json:
+            print(json.dumps(rep, indent=2))
+            return 0
+        print(f"sleep history: {rep['path']} ({rep['total']} total: {rep['batterySleeps']} battery, {rep['acSleeps']} AC)")
+        for mode, m in rep["modes"].items():
+            bits = [f"{m['sleeps']} sleeps", f"{m['totalHours']} h"]
+            if m["wattsMedian"] is not None:
+                bits.append(f"median {m['wattsMedian']} W (mean {m['wattsMean']} W, max {m['wattsMax']} W)")
+            if m["pctPerHourMedian"] is not None:
+                bits.append(f"{m['pctPerHourMedian']}%/h")
+            if m["s0ixMean"] is not None:
+                bits.append(f"S0ix {m['s0ixMean']}%")
+            print(f"  {mode}: " + " · ".join(bits))
+        for note in rep["notes"]:
+            print(f"  note: {note}")
+        for r in rep["recent"]:
+            ts = datetime.datetime.fromtimestamp(r["when"]).strftime("%Y-%m-%d %H:%M") if r["when"] else "-"
+            src = "AC" if r["onAc"] else "bat"
+            rate = f"{r['watts']} W ({r['pctPerHour']}%/h)" if r["watts"] is not None else "-"
+            print(f"  {ts}  {r['mode']:<10}  {r['seconds']:>6}s  {src:<3}  {rate}")
+        return 0
 
     if args.cmd == "snapshot":
         safe = re.sub(r"[^A-Za-z0-9_.-]+", "-", args.label).strip("-") or "snap"
@@ -234,6 +424,8 @@ def main(argv):
             print(f"{res['from']} -> {res['to']} ({res['elapsed_s']} s)")
             if res["avg_watts"]:
                 print("  avg_watts:", ", ".join(f"{k}={v}W" for k, v in res["avg_watts"].items()))
+            if res.get("throttle_delta"):
+                print("  throttles:", ", ".join(f"{k}=+{v}" for k, v in res["throttle_delta"].items()))
             for k, v in res["psi_stall_ms"].items():
                 print(f"  psi_{k}_ms:", ", ".join(f"{lv}={ms}ms" for lv, ms in v.items()))
             for k in ("pswpin", "pswpout", "allocstall_movable", "compact_stall", "kswapd_low_wmark_hit_quickly"):

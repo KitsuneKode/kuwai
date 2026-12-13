@@ -25,7 +25,8 @@ your account can change.
 /usr/local/lib/kuwai/current/system/tune/install --dry-run     # what it would do
 sudo /usr/local/lib/kuwai/current/system/tune/install          # all that apply (--only a,b / --skip a,b)
 sudo /usr/local/lib/kuwai/current/system/tune/install --undo   # takes back what is still kuwai's
-column -t -s $'\t' /var/lib/kuwai/sleep-history.tsv | tail     # how much each sleep cost
+kuwai sleep stats                                              # per-mode sleep drain summary
+column -t -s $'\t' /var/lib/kuwai/sleep-history.tsv | tail     # raw sleep history rows
 ```
 
 `--undo` removes only files that are still as kuwai installed them and names any you

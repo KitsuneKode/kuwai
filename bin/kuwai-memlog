@@ -114,6 +114,7 @@ def main():
     parser.add_argument('--lock-resting', choices=('yes','no'))
     parser.add_argument('--caffeine', choices=('yes','no'))
     parser.add_argument('--saver-style', choices=('still','dusk','borealis','night','live','flow','photos','unknown'))
+    parser.add_argument('--saver-dark', choices=('yes','no'))
     parser.add_argument('counters',nargs=7,type=int)
     args=parser.parse_args()
     sample=collect(os.getppid())
@@ -129,6 +130,8 @@ def main():
         activity['caffeine']=args.caffeine=='yes'
     if args.saver_style is not None:
         activity['saverStyle']=args.saver_style
+    if args.saver_dark is not None:
+        activity['saverDark']=args.saver_dark=='yes'
     sample['activity']=activity
     sample['counters']=dict(zip(('notifications','panels','centers','t3Items','locked','savers','skipped'),args.counters))
     sample['revision']=os.environ.get('KUWAI_REVISION','unknown')

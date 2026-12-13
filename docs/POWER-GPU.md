@@ -313,10 +313,13 @@ the DPTF tables (`INTC1041:00`).
 
 Already in kuwai, and checked here:
 - `hypr/kuwai/automation.lua` polls the charger every 15 s.
-- `display.lua` then applies the `battery` preset (eDP-1 at 60 Hz, `mode_for`) after
-  2.5 s, or puts it back to 165 Hz on AC.
-- It is one mode set per change. A movie or a colour app keeps its own preset.
-- `tests/hypr/test_display_presets_and_workspaces.lua` covers 60 → 165.
+- `display.lua` updates the `battery` preset (eDP-1 at 60 Hz, or the panel's lowest
+  40–60 Hz mode when 60 Hz is absent) in the same reload as the battery look mode
+  (`sync_battery`), or puts it back to 165 Hz on AC.
+- It is one mode set and one reload per change. A colour app keeps `accurate`.
+- `tests/hypr/test_display_presets_and_workspaces.lua` and
+  `tests/hypr/test_battery_display_policy.lua` cover 60 ↔ 165 and single-reload
+  transitions.
 - The 15 s poll is the debounce: a flickering plug can't cause a storm.
 
 ## 8. Clamshell
@@ -499,15 +502,18 @@ Expect several watts from D3cold; the research note estimates 8–12 W.
 
 **Sleep.** `sleep-stats` already logs each sleep to
 `/var/lib/kuwai/sleep-history.tsv`: deep vs suspend-then-hibernate overnight, drain
-in W.
+in W. Run `kuwai sleep stats` (or `kuwai-bench sleep --json`) for per-mode median/mean
+watts, `%/h`, S0ix residency and high-drain flags without touching hardware.
 
-**`kuwai perf`: memory, reclaim and frame tails** (from 2026-12-01).
+**`kuwai perf`: memory, reclaim, CPU power/thermals and frame tails** (from 2026-12-01).
 
 Each run writes `~/power-runs/<date>-<case>.txt`: the setup (swappiness and where it
-came from, swaps, zswap, THP, governor, profile, the cgroups' limits, the screens),
-a per-second table, and a summary: PSI (system, Hyprland's scope, `session.slice`),
-`pswpin`/`pswpout`, zswap in/out/writeback, direct reclaim (`allocstall`,
-`pgscan_direct`), refaults, `session.slice`'s `memory.events`, and frame times per
+came from, swaps, zswap, THP, governor, profile, scheduler, the cgroups' limits, the
+screens), a per-second table, and a summary: PSI (system, Hyprland's scope,
+`session.slice`), `pswpin`/`pswpout`, zswap in/out/writeback, direct reclaim
+(`allocstall`, `pgscan_direct`), refaults, passive unprivileged RAPL package/platform
+watts (with wraparound), thermal throttle count deltas (`package`/`core`), mean/max
+CPU temperature from `hwmon`, `session.slice`'s `memory.events`, and frame times per
 screen (p50/p95/p99/max, frames over twice the median, over 50 ms). Frame times
 come from an invisible 1×1 surface per screen that animates like an app
 (`lib/kuwai_frameprobe.py`, in `app.slice`); `--no-frames` leaves the screens alone.

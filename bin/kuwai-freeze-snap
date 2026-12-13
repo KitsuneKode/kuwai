@@ -13,6 +13,23 @@ D="$ROOT/$T"
 mkdir -p "$D"
 LOG=$(ls -t "${XDG_RUNTIME_DIR:-/run/user/$UID}"/hypr/*/hyprland.log 2>/dev/null | head -1)
 
+gpu_line() {
+    local d st ps
+    for d in "${KUWAI_FREEZE_SYS:-/sys}"/bus/pci/devices/*; do
+        [ -r "$d/vendor" ] || continue
+        [ "$(cat "$d/vendor" 2>/dev/null)" = "0x10de" ] || continue
+        case "$(cat "$d/class" 2>/dev/null)" in 0x03*) ;; *) continue ;; esac
+        st=$(cat "$d/power/runtime_status" 2>/dev/null)
+        ps=$(cat "$d/power_state" 2>/dev/null)
+        if [ "$st" != "active" ] || { [ -n "$ps" ] && [ "$ps" != "D0" ]; }; then
+            printf '%s%s\n' "${st:-unknown}" "${ps:+ ($ps)}"
+            return 0
+        fi
+        nvidia-smi --query-gpu=pstate,utilization.gpu,clocks.gr,power.draw --format=csv,noheader 2>/dev/null
+        return 0
+    done
+}
+
 {
     echo "time: $(date '+%F %T.%N')"
     echo "focused: $(hyprctl activewindow -j 2>/dev/null | jq -c '{class, title: .title[0:60], monitor, fullscreen, xwayland}')"
@@ -20,7 +37,7 @@ LOG=$(ls -t "${XDG_RUNTIME_DIR:-/run/user/$UID}"/hypr/*/hyprland.log 2>/dev/null
     [ -n "$LOG" ] && echo "page-flip drops (all session): $(grep -c 'page-flip is awaiting' "$LOG")"
     [ -n "$LOG" ] && echo "input lag warnings (all session): $(grep -c 'lagging behind' "$LOG")"
     echo "load: $(cut -d' ' -f1-3 /proc/loadavg)"
-    echo "gpu: $(nvidia-smi --query-gpu=pstate,utilization.gpu,clocks.gr,power.draw --format=csv,noheader 2>/dev/null)"
+    echo "gpu: $(gpu_line)"
     echo "cursor hidden by typing: $(hyprctl getoption cursor:hide_on_key_press 2>/dev/null | head -1)"
 } > "$D/summary.txt"
 

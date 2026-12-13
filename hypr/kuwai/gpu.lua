@@ -9,12 +9,17 @@ for n = 0, 7 do
 	if vendor then
 		local card = { n = n, dev = "/dev/dri/card" .. n, vendor = VENDORS[vendor] or vendor, outputs = {} }
 		card.pci = ((K.read("/sys/class/drm/card" .. n .. "/device/uevent") or ""):match("PCI_SLOT_NAME=([%x:%.]+)")) or ""
-		for _, kind in ipairs(CONNECTORS) do
-			for i = 1, 8 do
-				local name = kind .. "-" .. i
-				local status = K.read_line("/sys/class/drm/card" .. n .. "-" .. name .. "/status")
-				if status == "connected" then
-					card.outputs[#card.outputs + 1] = name
+		local rt = K.read_line("/sys/class/drm/card" .. n .. "/device/power/runtime_status")
+		local ps = K.read_line("/sys/class/drm/card" .. n .. "/device/power_state")
+		local asleep = rt == "suspended" or rt == "suspending" or ps == "D3cold" or ps == "D3hot" or ps == "D3"
+		if not asleep then
+			for _, kind in ipairs(CONNECTORS) do
+				for i = 1, 8 do
+					local name = kind .. "-" .. i
+					local status = K.read_line("/sys/class/drm/card" .. n .. "-" .. name .. "/status")
+					if status == "connected" then
+						card.outputs[#card.outputs + 1] = name
+					end
 				end
 			end
 		end

@@ -202,8 +202,17 @@ if K.feature("auto_battery") and AC then
 			return
 		end
 		K.set_state("ac_last", now)
+		local mode = K.state["mode"] or "focus"
+		local mode_target
+		if not online and mode ~= "battery" and mode ~= "gaming" then
+			mode_target = "battery"
+		elseif online and mode == "battery" and K.state["mode_before_battery"] then
+			mode_target = K.state["mode_before_battery"]
+		end
 		local display_changed = false
-		if K.feature("auto_display") and K.display and K.display.reconcile then
+		if K.feature("auto_display") and K.display and K.display.sync_battery then
+			display_changed = K.display.sync_battery(mode_target ~= nil)
+		elseif K.feature("auto_display") and K.display and K.display.reconcile then
 			K.display.reconcile()
 		elseif K.feature("auto_display") and K.state["display_auto"] ~= "accurate" then
 			local want = (not online) and "battery" or nil
@@ -213,15 +222,13 @@ if K.feature("auto_battery") and AC then
 				display_changed = true
 			end
 		end
-		local mode = K.state["mode"] or "focus"
-		if not online and mode ~= "battery" and mode ~= "gaming" then
+		if not online and mode_target == "battery" then
 			K.set_state("mode_before_battery", mode)
 			kuwai.mode("battery")
-		elseif online and mode == "battery" and K.state["mode_before_battery"] then
-			local back = K.state["mode_before_battery"]
+		elseif online and mode_target then
 			K.set_state("mode_before_battery", nil)
-			kuwai.mode(back)
-		elseif display_changed then
+			kuwai.mode(mode_target)
+		elseif display_changed and not (K.display and K.display.sync_battery) then
 			hl.dispatch(dsp.reload_config())
 		end
 	end

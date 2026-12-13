@@ -33,8 +33,8 @@ def friendly_proc(name):
     return base or name.strip()
 
 
-def find_nvidia_pci():
-    base = Path("/sys/bus/pci/devices")
+def find_nvidia_pci(sysfs="/sys"):
+    base = Path(sysfs) / "bus/pci/devices"
     if not base.is_dir():
         return ""
     for dev in sorted(base.iterdir()):
@@ -46,13 +46,14 @@ def find_nvidia_pci():
     return ""
 
 
-def read_nvidia():
-    pci = find_nvidia_pci()
+def read_nvidia(sysfs="/sys", proc="/proc"):
+    pci = find_nvidia_pci(sysfs)
     if not pci:
         return {"present": False}
-    runtime_status = read_text(f"/sys/bus/pci/devices/{pci}/power/runtime_status") or "unknown"
-    power_control = read_text(f"/sys/bus/pci/devices/{pci}/power/control") or "unknown"
-    proc_power = read_text(f"/proc/driver/nvidia/gpus/{pci}/power")
+    runtime_status = read_text(f"{sysfs}/bus/pci/devices/{pci}/power/runtime_status") or "unknown"
+    power_control = read_text(f"{sysfs}/bus/pci/devices/{pci}/power/control") or "unknown"
+    power_state = read_text(f"{sysfs}/bus/pci/devices/{pci}/power_state")
+    proc_power = read_text(f"{proc}/driver/nvidia/gpus/{pci}/power")
     rtd3 = ""
     vram_state = ""
     dynamic_boost = False
@@ -64,18 +65,21 @@ def read_nvidia():
         elif line.startswith("Notebook Dynamic Boost:"):
             dynamic_boost = "supported" in line.lower()
 
+    asleep = runtime_status in ("suspended", "suspending") or power_state in ("D3cold", "D3hot", "D3")
+    cooling_rtd3 = power_control == "auto" and vram_state.lower() == "off"
     info = {
         "present": True,
         "pci": pci,
         "runtimeStatus": runtime_status,
         "powerControl": power_control,
+        "powerState": power_state,
         "rtd3": rtd3,
         "vramState": vram_state,
         "dynamicBoost": dynamic_boost,
-        "asleep": runtime_status == "suspended",
+        "asleep": asleep,
         "name": "",
         "driver": "",
-        "pstate": "D3cold" if runtime_status == "suspended" else "",
+        "pstate": power_state if asleep and power_state else ("D3cold" if asleep else ""),
         "temp": 0,
         "powerW": 0.0,
         "powerLimitW": 0.0,
@@ -87,7 +91,7 @@ def read_nvidia():
         "clockMemMHz": 0,
         "processes": [],
     }
-    if runtime_status != "active" or not shutil.which("nvidia-smi"):
+    if asleep or runtime_status != "active" or cooling_rtd3 or not shutil.which("nvidia-smi"):
         return info
 
     try:
@@ -185,8 +189,8 @@ def read_nvidia():
     return info
 
 
-def read_intel():
-    drm = Path("/sys/class/drm")
+def read_intel(sysfs="/sys"):
+    drm = Path(sysfs) / "class/drm"
     if not drm.is_dir():
         return {"present": False}
     for card in sorted(drm.glob("card[0-9]*")):
@@ -215,9 +219,9 @@ def read_intel():
     return {"present": False}
 
 
-def read_scheduler():
-    state = read_text("/sys/kernel/sched_ext/state")
-    ops = read_text("/sys/kernel/sched_ext/root/ops")
+def read_scheduler(sysfs="/sys"):
+    state = read_text(f"{sysfs}/kernel/sched_ext/state")
+    ops = read_text(f"{sysfs}/kernel/sched_ext/root/ops")
     if state == "enabled" and ops:
         m = re.match(r"([a-zA-Z0-9_-]+?)_\d", ops)
         short = m.group(1) if m else ops.split("_")[0]
@@ -225,21 +229,26 @@ def read_scheduler():
     return {"schedExt": False, "name": "EEVDF", "raw": ""}
 
 
-def read_platform_profile():
-    cur = read_text("/sys/firmware/acpi/platform_profile")
-    raw_choices = read_text("/sys/firmware/acpi/platform_profile_choices")
+def read_platform_profile(sysfs="/sys"):
+    cur = read_text(f"{sysfs}/firmware/acpi/platform_profile")
+    raw_choices = read_text(f"{sysfs}/firmware/acpi/platform_profile_choices")
     choices = [c for c in raw_choices.split() if c]
     return {"current": cur, "choices": choices}
 
 
-def main():
-    payload = {
-        "platform": read_platform_profile(),
-        "scheduler": read_scheduler(),
-        "nvidia": read_nvidia(),
-        "intel": read_intel(),
+def collect(sysfs=None, proc=None):
+    sysfs = sysfs or os.environ.get("KUWAI_GPU_INFO_SYSFS", "/sys")
+    proc = proc or os.environ.get("KUWAI_GPU_INFO_PROC", "/proc")
+    return {
+        "platform": read_platform_profile(sysfs),
+        "scheduler": read_scheduler(sysfs),
+        "nvidia": read_nvidia(sysfs, proc),
+        "intel": read_intel(sysfs),
     }
-    print(json.dumps(payload))
+
+
+def main():
+    print(json.dumps(collect()))
 
 
 if __name__ == "__main__":

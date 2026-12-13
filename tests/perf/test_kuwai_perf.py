@@ -128,3 +128,42 @@ def test_it_reads_and_never_writes_outside_its_report(tmp_path):
 def test_kuwai_perf_has_help():
     out = subprocess.run([sys.executable, str(BIN), "--help"], capture_output=True, text=True, timeout=30)
     assert out.returncode == 0 and "kuwai perf run CASE" in out.stdout
+
+
+def test_passive_rapl_and_thermal_telemetry_without_sudo(tmp_path):
+    env = machine(tmp_path)
+    sysd = tmp_path / "sys"
+    rapl = sysd / "class/powercap/intel-rapl:0"
+    rapl.mkdir(parents=True)
+    (rapl / "name").write_text("package-0\n")
+    (rapl / "energy_uj").write_text("90000000\n")
+    (rapl / "max_energy_range_uj").write_text("100000000\n")
+    tt = sysd / "devices/system/cpu/cpu0/thermal_throttle"
+    tt.mkdir(parents=True)
+    (tt / "package_throttle_count").write_text("5\n")
+    (tt / "core_throttle_count").write_text("2\n")
+    hw = sysd / "class/hwmon/hwmon0"
+    hw.mkdir(parents=True)
+    (hw / "name").write_text("coretemp\n")
+    (hw / "temp1_input").write_text("71500\n")
+
+    updater = (
+        f"sleep 0.25; "
+        f"printf '10000000\\n' > '{rapl}/energy_uj'; "
+        f"printf '8\\n' > '{tt}/package_throttle_count'; "
+        f"printf '4\\n' > '{tt}/core_throttle_count'; "
+        f"printf '79500\\n' > '{hw}/temp1_input'; "
+        f"sleep 0.25"
+    )
+    out = perf(env, "run", "thermal", "--interval", "0.15", "--no-frames", "--", "sh", "-c", updater)
+    assert out.returncode == 0, out.stderr
+    text, s = summary(out.stdout.strip())
+    assert float(s["power.package_w"]) > 0
+    assert s["thermal.package_throttles"] == "3"
+    assert s["thermal.core_throttles"] == "2"
+    assert float(s["thermal.cpu_c.max"]) == 79.5
+    assert float(s["thermal.cpu_c.mean"]) >= 71.5
+    assert "scheduler: EEVDF" in text
+    cmp_out = perf(env, "compare", out.stdout.strip())
+    assert cmp_out.returncode == 0
+    assert "power.package_w" in cmp_out.stdout and "thermal.package_throttles" in cmp_out.stdout

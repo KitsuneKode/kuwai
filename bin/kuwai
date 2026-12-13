@@ -237,6 +237,11 @@ cmd_gpu() {
 }
 
 cmd_sleep() {
+    case ${1:-} in
+        stats|history|drain) shift; exec "$HERE/kuwai-bench" sleep "$@" ;;
+        "") ;;
+        *) echo "usage: kuwai sleep [stats [--json] [--last N] [--file PATH]]" >&2; return 2 ;;
+    esac
     if [ -e /etc/systemd/logind.conf.d/30-kuwai-sleep.conf ]; then
         exec systemctl sleep
     fi
@@ -758,7 +763,7 @@ case ${1:-info} in
     play) shift; cmd_play "$@" ;;
     motion) shift; cmd_motion "$@" ;;
     gpu) shift; cmd_gpu "$@" ;;
-    sleep) shift; cmd_sleep ;;
+    sleep) shift; cmd_sleep "$@" ;;
     binds) shift; cmd_binds "$@" ;;
     keys) shift; exec "$HERE/kuwai-keys" "$@" ;;
     wall|walls) shift; exec "$HERE/kuwai-wall" "$@" ;;

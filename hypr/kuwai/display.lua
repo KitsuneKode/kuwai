@@ -160,7 +160,19 @@ local function mode_for(m, base_mode, preset)
 	if preset == "movie" and not internal(m) then
 		return pick(120)
 	elseif preset == "battery" and internal(m) then
-		return pick(60)
+		local sixty = pick(60)
+		if sixty then
+			return sixty
+		end
+		local low
+		for _, r in ipairs(rates) do
+			if r >= 40 and r <= 60.5 and (not low or r < low) then
+				low = r
+			end
+		end
+		if low then
+			return ("%dx%d@%d"):format(w, h, math.floor(low + 0.5))
+		end
 	end
 end
 
@@ -450,6 +462,30 @@ function D.battery_auto()
 	if K.feature("auto_display") and K.feature("auto_battery") and K.ac_online and K.ac_online() == false then
 		return "battery", "On battery"
 	end
+end
+
+function D.sync_battery(defer_reload)
+	if K.shutting_down or not K.feature("auto_display") or D.choice() ~= "everyday" then
+		return false
+	end
+	if find_colour() then
+		return false
+	end
+	local want, why = D.battery_auto()
+	if K.state["display_auto"] == want then
+		return false
+	end
+	local from = D.current()
+	K.set_state("display_auto", want)
+	K.set_state("display_why", want and why or nil)
+	if defer_reload then
+		if from == "accurate" and K.night_sync then
+			K.night_sync(true)
+		end
+	else
+		switch(from, D.current())
+	end
+	return true
 end
 
 local restore_pending = false

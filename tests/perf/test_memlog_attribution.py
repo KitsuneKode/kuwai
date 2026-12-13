@@ -110,9 +110,32 @@ def test_cli_rejects_unbounded_saver_style(tmp_path):
     assert result.returncode != 0
 
 
+def test_cli_records_saver_dark_flag(tmp_path):
+    result = subprocess.run(
+        [
+            str(ROOT / "bin/kuwai-memlog"),
+            "--config", "synthetic",
+            "--run", "synthetic",
+            "--saver-visible", "yes",
+            "--saver-dark", "yes",
+            "0", "0", "0", "0", "0", "1", "0",
+        ],
+        env=dict(os.environ, XDG_STATE_HOME=str(tmp_path), KUWAI_REVISION="fixture-dark"),
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    sample = json.loads(
+        next(p for p in (tmp_path / "kuwai/memlog").glob("*.jsonl") if not p.name.startswith("hypr-")).read_text()
+    )
+    assert sample["activity"]["saverVisible"] is True
+    assert sample["activity"]["saverDark"] is True
+
+
 def test_memlog_qml_passes_bounded_idle_saver_context():
     src = (ROOT / "shell/services/MemLog.qml").read_text()
     assert '"--lock-resting", Idle.lockResting ? "yes" : "no"' in src
     assert '"--caffeine", Caffeine.on ? "yes" : "no"' in src
     assert '"--saver-style", saverStyle' in src
+    assert '"--saver-dark", Saver.longDark ? "yes" : "no"' in src
     assert 'styles.indexOf(Settings.screensaverStyle) >= 0 ? Settings.screensaverStyle : "unknown"' in src

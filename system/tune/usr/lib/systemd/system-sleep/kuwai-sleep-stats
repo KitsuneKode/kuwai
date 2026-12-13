@@ -36,19 +36,27 @@ on_ac() {
 }
 
 battery_uwh() {
-    local s now=0 full=0 n=0 e f c cf v
+    local s now=0 full=0 n=0 e f c cf v saved=${1:-} refs=""
     for s in "$sys"/class/power_supply/*; do
         [[ -r $s/type && $(<"$s/type") == Battery ]] || continue
         [[ -r $s/scope && $(<"$s/scope") == Device ]] && continue
         [[ -r $s/present && $(<"$s/present") == 0 ]] && continue
         if e=$(int_of "$s/energy_now") && f=$(int_of "$s/energy_full") && (( f > 0 )); then
             (( now += e, full += f, n++ ))
-        elif c=$(int_of "$s/charge_now") && cf=$(int_of "$s/charge_full") && v=$(int_of "$s/voltage_min_design") && (( cf > 0 && v > 0 )); then
+        elif c=$(int_of "$s/charge_now") && cf=$(int_of "$s/charge_full") && (( cf > 0 )); then
+            if [[ -n $saved ]]; then
+                v=${saved%%,*}
+                saved=${saved#*,}
+            else
+                v=$(int_of "$s/voltage_min_design") || v=$(int_of "$s/voltage_now") || continue
+            fi
+            [[ $v =~ ^[0-9]+$ ]] && (( v > 0 )) || continue
+            refs+="$v,"
             (( now += c * v / 1000000, full += cf * v / 1000000, n++ ))
         fi
     done
     (( n > 0 && full > 0 )) || return 1
-    printf '%s %s\n' "$now" "$full"
+    printf '%s %s %s\n' "$now" "$full" "${refs:--}"
 }
 
 sleep_mode() {
@@ -79,21 +87,24 @@ own_dir() {
 }
 
 pre() {
-    local energy up
+    local energy up now full refs
     energy=$(battery_uwh) || exit 0
+    read -r now full refs <<<"$energy"
     up=$(uptime_ms) || exit 0
     own_dir "$run_dir" || exit 0
-    printf '%s %s %s %s %s\n' "$up" "$energy" "$(on_ac)" "$(sleep_mode)" "$(idle_us)" | write_atomic "$pre_file"
+    printf '%s %s %s %s %s %s %s\n' "$up" "$now" "$full" "$(on_ac)" "$(sleep_mode)" "$(idle_us)" "$refs" | write_atomic "$pre_file"
 }
 
 post() {
     local up0 now0 full0 ac0 mode idle0 up1 energy now1 ac1 idle1 secs used ac residency
     [[ -r $pre_file && ! -L $pre_file ]] || exit 0
-    read -r up0 now0 full0 ac0 mode idle0 <"$pre_file" || exit 0
+    local refs full1
+    read -r up0 now0 full0 ac0 mode idle0 refs <"$pre_file" || exit 0
     rm -f -- "$pre_file"
     [[ $up0 =~ ^[0-9]+$ && $now0 =~ ^[0-9]+$ && $full0 =~ ^[0-9]+$ ]] || exit 0
-    energy=$(battery_uwh) || exit 0
-    now1=${energy%% *}
+    energy=$(battery_uwh "$refs") || exit 0
+    read -r now1 full1 _ <<<"$energy"
+    [[ $refs == - || $full0 == "$full1" ]] || exit 0
     up1=$(uptime_ms) || exit 0
     ac1=$(on_ac)
     idle1=$(idle_us)

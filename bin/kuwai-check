@@ -130,7 +130,15 @@ for d in /sys/bus/pci/drivers/nvidia/0000:*; do
     if [ "$gstate" = suspended ]; then
         ok "dgpu: suspended"
     else
-        holders=$(nvidia-smi --query-compute-apps=process_name,used_memory --format=csv,noheader 2>/dev/null | tr '\n' ';' | sed 's/;*$//')
+        holders=""
+        power_state=$(cat "$d/power_state" 2>/dev/null)
+        if [[ $gstate == active && ( -z $power_state || $power_state == D0 ) ]]; then
+            while IFS=, read -r gpu_pid used; do
+                [[ $gpu_pid =~ ^[0-9]+$ ]] || continue
+                name=$(cat "/proc/$gpu_pid/comm" 2>/dev/null) || continue
+                holders+="${holders:+; }${name//[[:cntrl:]]/}${used}"
+            done < <(nvidia-smi -i "${d##*/}" --query-compute-apps=pid,used_memory --format=csv,noheader 2>/dev/null)
+        fi
         if [ "$STRICT_GPU" = 1 ] && [ "$cpu_why" = "at rest" ]; then
             bad "dgpu: $gstate${holders:+ ($holders)}"
         else

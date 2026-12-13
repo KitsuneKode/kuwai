@@ -156,12 +156,20 @@ def fingerprint():
 def external_displays():
     base = os.path.join(SYSFS, "class/drm")
     out = []
+    card_asleep = {}
     for name in listdir(base):
-        m = re.match(r"card\d+-(.+)$", name)
-        if not m or m.group(1).startswith(INTERNAL_CONNECTORS):
+        m = re.match(r"(card\d+)-(.+)$", name)
+        if not m or m.group(2).startswith(INTERNAL_CONNECTORS):
+            continue
+        card = m.group(1)
+        if card not in card_asleep:
+            st = read(os.path.join(base, card, "device/power/runtime_status"))
+            ps = read(os.path.join(base, card, "device/power_state"))
+            card_asleep[card] = st in ("suspended", "suspending") or ps in ("D3cold", "D3hot", "D3")
+        if card_asleep[card]:
             continue
         if read(os.path.join(base, name, "status")) == "connected":
-            out.append(m.group(1))
+            out.append(m.group(2))
     return out
 
 
@@ -217,6 +225,7 @@ def kernels():
 
 def probe():
     found = gpus()
+    ext = external_displays()
     return {
         "gpus": found,
         "gpu": gpu_vendors(found),
@@ -225,8 +234,8 @@ def probe():
         "laptop": laptop(),
         "vm": vm(),
         "fingerprint": fingerprint(),
-        "ddc": bool(external_displays()),
-        "external_displays": external_displays(),
+        "ddc": bool(ext),
+        "external_displays": ext,
         "wireless": wireless(),
         "regdom": regdom(),
         "kernels": kernels(),

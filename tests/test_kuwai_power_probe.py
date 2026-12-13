@@ -133,3 +133,51 @@ def test_gpu_reports_its_pci_power_state_and_why_it_is_awake(tmp_path):
     gpu = probe.sample(now=2.0, allow_smi=False)["gpu"]
     assert gpu["powerState"] == "D0"
     assert gpu["connectors"] == ["DP-3"]
+
+
+def test_suspended_and_idle_rtd3_avoid_waking_or_pinging_gpu(tmp_path, monkeypatch):
+    mod = load_probe()
+    sysfs = tmp_path / "sys"
+    proc = tmp_path / "proc"
+    dev = sysfs / "bus/pci/devices/0000:01:00.0"
+    (dev / "power").mkdir(parents=True)
+    (dev / "vendor").write_text("0x10de\n")
+    (dev / "class").write_text("0x030000\n")
+    (dev / "power/runtime_status").write_text("suspended\n")
+    (dev / "power/control").write_text("auto\n")
+    (dev / "power_state").write_text("D3cold\n")
+    conn = dev / "drm/card0/card0-DP-3"
+    conn.mkdir(parents=True)
+    (conn / "status").write_text("disconnected\n")
+    pdir = proc / "driver/nvidia/gpus/0000:01:00.0"
+    pdir.mkdir(parents=True)
+    (pdir / "power").write_text("Runtime D3 status: Enabled (fine-grained)\nVideo Memory: Off\n")
+
+    smi_calls = []
+    conn_calls = []
+    real_connectors = mod.read_card_connectors
+    monkeypatch.setattr(mod, "read_nvidia_smi", lambda: smi_calls.append(1) or {"name": "RTX", "powerW": 5.0})
+    monkeypatch.setattr(mod, "read_card_connectors", lambda s, d: conn_calls.append(1) or real_connectors(s, d))
+
+    probe = mod.Probe(sysfs=str(sysfs), proc=str(proc), etc=str(tmp_path / "etc"))
+    snap = probe.sample(now=10.0, allow_smi=True)["gpu"]
+    assert snap["status"] == "suspended" and snap["connectors"] == [] and snap["smi"] is None
+    assert conn_calls == [] and smi_calls == []
+
+    (dev / "power/runtime_status").write_text("active\n")
+    (dev / "power_state").write_text("D0\n")
+    snap = probe.sample(now=11.0, allow_smi=True)["gpu"]
+    assert snap["smi"] is None and smi_calls == []
+
+    (pdir / "power").write_text("Runtime D3 status: Enabled (fine-grained)\nVideo Memory: Active\n")
+    snap = probe.sample(now=12.0, allow_smi=True)["gpu"]
+    assert len(smi_calls) == 1 and snap["smi"]["name"] == "RTX"
+    probe.sample(now=18.0, allow_smi=True)
+    assert len(smi_calls) == 1
+    probe.sample(now=33.0, allow_smi=True)
+    assert len(smi_calls) == 2
+
+    (dev / "power/runtime_status").write_text("suspended\n")
+    (dev / "power_state").write_text("D3cold\n")
+    snap = probe.sample(now=34.0, allow_smi=True)["gpu"]
+    assert snap["smi"] is None and probe.cached_smi is None

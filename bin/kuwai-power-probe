@@ -213,7 +213,8 @@ class Probe:
         self.prev_irq = None
         self.prev_nv_act = None
         self.prev_nv_sus = None
-        self.last_smi_ts = 0.0
+        self.last_smi_ts = None
+        self.last_holders_ts = None
         self.cached_smi = None
         self.cached_holders = []
         self.uv = parse_undervolt_conf(read_text(f"{etc}/intel-undervolt.conf"))
@@ -276,23 +277,43 @@ class Probe:
         gpu = {"present": self.nv_pci is not None}
         if self.nv_pci:
             status = read_text(f"{self.nv_pci}/power/runtime_status") or "unknown"
+            power_state = read_text(f"{self.nv_pci}/power_state")
+            power_control = read_text(f"{self.nv_pci}/power/control")
             act = read_int(f"{self.nv_pci}/power/runtime_active_time") or 0
             sus = read_int(f"{self.nv_pci}/power/runtime_suspended_time") or 0
             total_ms = act + sus
             asleep_pct = round((sus * 100.0) / total_ms, 1) if total_ms > 0 else 0.0
-            if status == "active" and allow_smi and (now - self.last_smi_ts >= 5.0 or self.last_smi_ts == 0.0):
-                self.cached_smi = read_nvidia_smi()
-                self.cached_holders = read_nvidia_holders(self.proc)
-                self.last_smi_ts = now
-            elif status == "suspended":
+            awake = status == "active" and power_state in ("", "D0")
+            if awake:
+                connectors = read_card_connectors(self.sysfs, self.nv_pci)
+                if self.last_holders_ts is None or now - self.last_holders_ts >= 2.0:
+                    self.cached_holders = read_nvidia_holders(self.proc)
+                    self.last_holders_ts = now
+                holders = self.cached_holders
+                idle_rtd3 = power_control == "auto" and not connectors and not holders
+                vram_off = False
+                if idle_rtd3:
+                    bdf = os.path.basename(self.nv_pci)
+                    vram_off = "Video Memory: Off" in read_text(f"{self.proc}/driver/nvidia/gpus/{bdf}/power")
+                smi_interval = 20.0 if idle_rtd3 else 5.0
+                if allow_smi and not vram_off and (self.last_smi_ts is None or now - self.last_smi_ts >= smi_interval):
+                    self.cached_smi = read_nvidia_smi()
+                    self.last_smi_ts = now
+                elif vram_off:
+                    self.cached_smi = None
+            else:
+                connectors = []
                 self.cached_holders = []
+                self.cached_smi = None
+                self.last_smi_ts = None
+                self.last_holders_ts = None
             gpu.update({
                 "status": status,
-                "powerState": read_text(f"{self.nv_pci}/power_state"),
+                "powerState": power_state,
                 "asleepPct": asleep_pct,
-                "connectors": read_card_connectors(self.sysfs, self.nv_pci),
-                "holders": self.cached_holders if status == "active" else [],
-                "smi": self.cached_smi if status == "active" else None,
+                "connectors": connectors,
+                "holders": self.cached_holders if awake else [],
+                "smi": self.cached_smi if awake else None,
             })
 
         bat = {"present": self.bat_path is not None}

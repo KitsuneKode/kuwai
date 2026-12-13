@@ -87,5 +87,20 @@ f:close()
 assert(text:find('instance=sig%-amd') and text:find('primary=amd'), 'the session file names the session, its renderer and its profile')
 local _, env4 = load(machine{ ac = true, external = true }, nil, 'sig-c', { gpu_leakfix = 'off' })
 assert(env4.__GL_4718a5 == nil, 'kuwai state gpu_leakfix=off leaves the driver default')
+
+local reads = {}
+local suspended_files = machine{ ac = false, external = true }
+suspended_files['/sys/class/drm/card0/device/power/runtime_status'] = 'suspended'
+suspended_files['/sys/class/drm/card0/device/power_state'] = 'D3cold'
+local tracked_files = setmetatable({}, {
+    __index = function(_, p)
+        reads[p] = true
+        return suspended_files[p]
+    end,
+})
+local Gs = load(tracked_files, nil, 'sig-sus')
+assert(Gs.primary == 'intel', 'suspended dGPU card is skipped and Intel renders')
+assert(reads['/sys/class/drm/card0-DP-3/status'] == nil, 'suspended dGPU connectors are never probed')
+
 os.execute('rm -rf ' .. tmp)
 print('gpu pick fixtures pass')
