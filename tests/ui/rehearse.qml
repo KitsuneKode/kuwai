@@ -45,6 +45,7 @@ ShellRoot {
         property Item ref: island
         property var hosted: null
         property Item borrowedFrom: null
+        readonly property var windowComponents: new Map()
 
         QtObject {
             id: fakeLock
@@ -216,7 +217,10 @@ ShellRoot {
         }
 
         function restore() {
-            for (const c of Array.from(holder.children)) c.parent = borrowedFrom;
+            for (const c of Array.from(holder.children)) {
+                c.visible = false;
+                c.parent = borrowedFrom;
+            }
             borrowedFrom = null;
             if (hosted) { hosted.destroy(); hosted = null; }
             clipper.width = 0; clipper.height = 0;
@@ -352,7 +356,9 @@ ShellRoot {
                 props[k] = v === "@lock" ? fakeLock : v === "@center" ? fakeCenter : typeof v === "string" && v.indexOf("@date:") === 0 ? new Date(v.slice(6)) : v;
             }
             if (s.window) {
-                const comp = Qt.createComponent(stage.panelUrl(s));
+                const url = String(stage.panelUrl(s));
+                if (!windowComponents.has(url)) windowComponents.set(url, Qt.createComponent(url, Component.PreferSynchronous, stage));
+                const comp = windowComponents.get(url);
                 if (comp.status !== Component.Ready) { sceneFault("scene " + s.id + ": " + s.panel + " did not load: " + comp.errorString()); return; }
                 hosted = comp.createObject(stage, props);
                 if (!hosted) { sceneFault("scene " + s.id + ": " + s.panel + " did not start: " + comp.errorString()); return; }
