@@ -17,6 +17,9 @@ bin/kuwai-rehearse --gate          # exit 1 on a new fault (run before a promote
 
 ## One at a time
 
+The stage silences automatic alerts. A low-battery sample must not start a
+timer that covers the next fixture; banner scenes supply their own alerts.
+
 A full run is minutes of software rendering on every core. On 2026-12-03 five
 agents ran it at once: eight minutes apiece, a load of 10 to 20, a slow
 desktop, agent providers failing their health probe and results made flaky by
@@ -71,8 +74,9 @@ scene the minute would turn in (the island's clock would roll its digits
 mid-picture; `tests/ui/stagepace.mjs`), waits for Settings to take a scene's
 values, and takes the picture again (three times at most) when what is on the
 frame changed between its facts and its picture. A scene caught mid-change on
-purpose (`lateSettle`) is taken once. A window scene's items are destroyed
-before the window that made them, so their springs never tick on after it.
+purpose (`lateSettle`) is taken once. The capture holder returns the borrowed
+items to their original window before destroying its scope. Destroying the
+items separately left live bindings reading siblings that were already gone.
 
 `--pixels 2` draws the pictures at twice the pixels (text at 100 %, nothing
 judged): it is how the README's tour (`docs/media/tour/`) is made, from the

@@ -44,6 +44,7 @@ ShellRoot {
         property var cur: null
         property Item ref: island
         property var hosted: null
+        property Item borrowedFrom: null
 
         QtObject {
             id: fakeLock
@@ -215,7 +216,8 @@ ShellRoot {
         }
 
         function restore() {
-            for (const c of Array.from(holder.children)) { c.visible = false; c.destroy(); }
+            for (const c of Array.from(holder.children)) c.parent = borrowedFrom;
+            borrowedFrom = null;
             if (hosted) { hosted.destroy(); hosted = null; }
             clipper.width = 0; clipper.height = 0;
             RehearsalWindows.store.list = [];
@@ -445,6 +447,7 @@ ShellRoot {
                 holder.width = it.width; holder.height = it.height;
                 holder.x = -x0; holder.y = -y0;
                 clipper.width = Math.max(1, x1 - x0); clipper.height = Math.max(1, y1 - y0);
+                stage.borrowedFrom = it;
                 for (const c of all) c.parent = holder;
                 it = holder; grab = clipper; stage.ref = clipper;
             } else if (s.window) {
@@ -506,7 +509,6 @@ ShellRoot {
             }
         }
         Component.onCompleted: {
-            // Only scene fixtures should raise banners, not a timed sample of a staged low battery.
             Alerts.quiet = true;
             Settings.set("textScale", Number(Quickshell.env("KUWAI_UI_TEXT_SCALE") || 1));
             // A service starts when it is first named, and reads its files a

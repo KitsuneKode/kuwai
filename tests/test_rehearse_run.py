@@ -328,10 +328,10 @@ def test_the_stage_never_quits_for_one_scene():
     assert "REHEARSE_FAULT" in qml and "REHEARSE_BEGIN" in qml and "id: watchdog" in qml
 
 
-def test_a_hosted_window_s_items_go_before_their_scope():
+def test_borrowed_window_items_return_to_their_owner_before_teardown():
     qml = (ROOT / "tests/ui/rehearse.qml").read_text()
     body = qml[qml.index("function restore()"):]
-    assert body.index("holder.children") < body.index("hosted.destroy()")
+    assert body.index("c.parent = borrowedFrom") < body.index("hosted.destroy()")
 
 
 def test_a_fault_is_not_a_gate_fault_twice(tmp_path, monkeypatch):
