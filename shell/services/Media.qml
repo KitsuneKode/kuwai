@@ -186,8 +186,7 @@ Singleton {
         else if (p.canRaise) p.raise();
     }
     // The window showing this player's track (a browser tab: "ADDICTED - YouTube"),
-    // else the player app's window, else null. ArtImage frames it when the
-    // player sends no cover (a film in a browser).
+    // else the player app's window, else null.
     function windowOf(p) {
         if (!p) return null;
         const norm = x => String(x || "").toLowerCase();
@@ -200,8 +199,7 @@ Singleton {
         return byTitle || ofApp[0] || null;
     }
     // Only the window whose title is this track (the film's tab is the one
-    // showing): ArtImage frames this one. The app's other window, or the same
-    // browser on another tab, would frame the wrong thing.
+    // showing). Captures use the stricter MediaFrame source match instead.
     function windowShowing(p) {
         const t = windowOf(p);
         const want = String(p && p.trackTitle || "").toLowerCase();

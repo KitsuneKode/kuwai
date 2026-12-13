@@ -172,7 +172,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             width: 22; height: 22; radius: 6
             color: Theme.wash(2)
-            ArtImage { anchors.fill: parent; source: glance.playing ? (glance.player.trackArtUrl || "") : ""; px: 44 }
+            ArtImage { anchors.fill: parent; source: glance.playing ? (glance.player.trackArtUrl || "") : ""; px: 44; player: glance.player; frame: MediaFrame }
         }
     }
 

@@ -82,6 +82,7 @@
     "shell/services/lockMarker.mjs",
     "shell/services/lockOsd.mjs",
     "shell/services/lockPlate.mjs",
+    "shell/services/mediaFrame.mjs",
     "shell/services/mediaHold.mjs",
     "shell/services/meeting.mjs",
     "shell/services/moments.mjs",

@@ -1,16 +1,7 @@
-// An album cover that never shows as an empty square: the art when there is
-// some, a music note otherwise (a browser tab often sends no cover, and a
-// paused player can drop it). Fill its parent (a ClippingRectangle with the
-// radius and the pill colour behind).
-//
-//   ArtImage { anchors.fill: parent; source: player ? player.trackArtUrl : ""; px: 40 }
-//
-// With `player` (and room: px ≥ 80), a player that sends no cover shows a
-// frame of its window instead of the note — a film in a browser looks like
-// the film. Local (screencopy of that one window, no network), refreshed every
-// 1.5 s only while it's on screen; nothing captured when hidden. Never pass
-// `player` on the lock screen: it would show the window behind the lock.
-//   ArtImage { …; player: hover.player; px: 96 }
+// The player's art; without it, the one still of its video that MediaFrame
+// keeps per track (docs/design/MEDIA-STILL.md); else a music note.
+//   ArtImage { anchors.fill: parent; source: p ? p.trackArtUrl : ""; px: 40; player: p; frame: MediaFrame }
+// Never pass `player` or `frame` on the lock screen.
 import QtQuick
 import Quickshell.Wayland
 import qs.config
@@ -18,13 +9,45 @@ import qs.config
 Item {
     id: art
     property string source: ""
-    property int px: 40                       // decoded size (2× the shown size)
-    property var windowSource: null
+    property int px: 40
+    property var player: null
+    property var frame: null
     readonly property bool ready: img.status === Image.Ready
-    readonly property real aspect: ready && img.implicitHeight > 0 ? img.implicitWidth / img.implicitHeight : 1
+    readonly property bool mine: !!art.frame && !!art.player && art.frame.player === art.player
+    readonly property bool lacksArt: !art.source || img.status === Image.Error
+    readonly property bool stillShown: !art.ready && still.status === Image.Ready
+    readonly property bool capturing: !!art.frame && art.frame.claimant === art
+    readonly property var shotView: shot.item ? shot.item.view : null
+    readonly property bool framed: art.stillShown
+    readonly property real aspect: art.ready && img.implicitHeight > 0 ? img.implicitWidth / img.implicitHeight
+        : art.stillShown && still.implicitHeight > 0 ? still.implicitWidth / still.implicitHeight
+        : 1
     readonly property bool wide: aspect > 1.3
-    readonly property var win: !art.source && art.px >= 80 && art.visible ? art.windowSource : null
-    readonly property bool framed: !!(win && win.wayland) && shot.hasContent
+    readonly property bool wants: art.mine && art.lacksArt && art.visible && art.frame.wanted
+
+    function settleClaim() {
+        if (!art.frame) return;
+        if (art.wants) art.frame.claim(art);
+        else art.frame.release(art);
+    }
+    function keep() {
+        const v = art.shotView;
+        if (!art.capturing || !v || !v.hasContent) return;
+        const s = art.frame.size(v.sourceSize.width, v.sourceSize.height);
+        const ticket = art.frame.generation;
+        if (!shot.item.grabToImage(r => {
+            if (art.frame && art.frame.generation === ticket) art.frame.store(art, r);
+        }, Qt.size(s.width, s.height))) art.frame.fail(art);
+    }
+    onWantsChanged: settleClaim()
+    Component.onCompleted: settleClaim()
+    Component.onDestruction: if (art.frame) art.frame.release(art)
+    Connections {
+        target: art.frame
+        ignoreUnknownSignals: true
+        function onClaimantChanged() { if (!art.frame.claimant && art.wants) Qt.callLater(art.settleClaim); }
+    }
+
     Image {
         id: img
         anchors.fill: parent
@@ -34,23 +57,35 @@ Item {
         asynchronous: true
         cache: false
     }
-    // A video frame, cropped to the slot like a cover (centred, never
-    // stretched; the slot's ClippingRectangle cuts the sides).
-    ScreencopyView {
-        id: shot
-        readonly property real aspect: sourceSize.height > 0 ? sourceSize.width / sourceSize.height : 16 / 9
-        anchors.centerIn: parent
-        width: aspect >= art.width / Math.max(1, art.height) ? art.height * aspect : art.width
-        height: aspect >= art.width / Math.max(1, art.height) ? art.height : art.width / aspect
-        visible: !art.ready && art.framed
-        captureSource: art.win && art.win.wayland ? art.win.wayland : null
-        live: false
+    Image {
+        id: still
+        anchors.fill: parent
+        visible: art.stillShown
+        source: art.mine && art.lacksArt ? art.frame.url : ""
+        cache: false
+        fillMode: Image.PreserveAspectCrop
+        smooth: true
     }
-    // Every 1.5 s while shown; reduced motion: the first frame only.
-    Timer {
-        interval: 1500; repeat: !Theme.reduceMotion; triggeredOnStart: true
-        running: !!shot.captureSource && art.visible
-        onTriggered: shot.captureFrame()
+    Loader {
+        id: shot
+        width: art.shotView ? art.frame.size(art.shotView.sourceSize.width, art.shotView.sourceSize.height).width : 1
+        height: art.shotView ? art.frame.size(art.shotView.sourceSize.width, art.shotView.sourceSize.height).height : 1
+        visible: false
+        active: art.capturing && !!art.frame.window && !!art.frame.window.wayland
+        sourceComponent: Item {
+            readonly property alias view: view
+            clip: true
+            ScreencopyView {
+                id: view
+                anchors.centerIn: parent
+                width: parent.width * 1.25
+                height: parent.height * 1.25
+                live: false
+                onHasContentChanged: if (hasContent) Qt.callLater(art.keep)
+                onStopped: if (art.frame) art.frame.fail(art)
+                Component.onCompleted: captureSource = art.frame.window.wayland
+            }
+        }
     }
     Icon {
         visible: !art.ready && !art.framed

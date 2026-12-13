@@ -588,8 +588,8 @@ Item {
                 width: rest.videoArt ? 32 : 20; height: rest.videoArt ? 18 : 20; radius: rest.videoArt ? 4 : 5
                 color: Theme.pill
                 // No cover (a browser tab often sends none): a note, not an empty grey square.
-                ArtImage { id: restArt; anchors.fill: parent; source: rest.bar.player ? (rest.bar.player.trackArtUrl || "") : ""; px: 40 }
-                ImageEdge { visible: restArt.ready; radius: rest.videoArt ? 4 : 5 }
+                ArtImage { id: restArt; anchors.fill: parent; source: rest.bar.player ? (rest.bar.player.trackArtUrl || "") : ""; px: 40; player: rest.bar.player; frame: MediaFrame }
+                ImageEdge { visible: restArt.ready || restArt.framed; radius: rest.videoArt ? 4 : 5 }
                 MusicTap {}
             }
         }

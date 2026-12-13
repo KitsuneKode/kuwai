@@ -127,9 +127,10 @@ Split it into two labelled groups and show exceptions only:
 
 - **Clean titles**: strip `Watch `, ` - <Site>`, ` | Netflix`, `(Official Video)`;
   parse `S1 E3`. Subtitle = the site from the URL ("JioHotstar"), not the browser name.
-- **Art fallback chain**: player artwork → **a live frame of the playing window**
-  (Quickshell's ScreencopyView of that toplevel; local, no network, updates every few
-  seconds while the card is visible) → site icon → nothing (never a grey note).
+- **Art fallback chain**: player artwork → **one still of the playing window per
+  track** (Quickshell's ScreencopyView of that toplevel, taken once, kept small and
+  shared by every surface: docs/design/MEDIA-STILL.md) → site icon → nothing
+  (never a grey note).
   Optional, off by default: a poster lookup by cleaned title (sends the title to a
   service; cache it).
 - Video gets the progress bar (the player reports length) and the frame; music keeps

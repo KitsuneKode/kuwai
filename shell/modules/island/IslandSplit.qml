@@ -1190,7 +1190,7 @@ Item {
                     anchors.fill: parent
                     radius: Theme.r1 - 3
                     color: Theme.wash(2)
-                    ArtImage { anchors.fill: parent; source: split.player ? (split.player.trackArtUrl || "") : ""; px: 36 }
+                    ArtImage { anchors.fill: parent; source: split.player ? (split.player.trackArtUrl || "") : ""; px: 36; player: split.player; frame: MediaFrame }
                     Rectangle {
                         visible: !Media.playing
                         anchors.fill: parent
@@ -1567,7 +1567,7 @@ Item {
         return labelFor(k);
     }
     function sourceFor(k) {
-        if (k === "music" && player) return player.trackArtUrl || "";
+        if (k === "music" && player) return player.trackArtUrl || MediaFrame.url;
         if (k === "agents" && agentsSummary.avatars.length) return Kittymux.brand(agentsSummary.avatars[0].agent);
         if (k === "limits" && limitActive) return limitActive.brand || "";
         return "";
@@ -1780,7 +1780,7 @@ Item {
                     }
                     if (isMusic && split.player) {
                         return [{
-                            source: split.player.trackArtUrl || "", glyph: "", icon: "music-notes",
+                            source: split.sourceFor("music"), glyph: "", icon: "music-notes",
                             title: Media.title(split.player) || split.player.identity || "Now Playing",
                             detail: split.player.trackArtist || split.player.identity || "",
                             state: Media.playing ? "" : "Paused",

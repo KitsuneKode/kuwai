@@ -253,8 +253,8 @@ FocusScope {
             readonly property bool video: cover.wide || cover.framed
             width: video ? 96 : 64; height: video ? 54 : 64; radius: video ? Theme.r2 : 14
             color: Theme.wash(2)
-            // The shared cover: art, else a frame of the playing window (a film), else the note.
-            ArtImage { id: cover; anchors.fill: parent; source: Media.art; px: 128; windowSource: np.p && !Media.art ? Media.windowShowing(np.p) : null }
+            // The shared cover: art, else the video's one still (MediaFrame), else the note.
+            ArtImage { id: cover; anchors.fill: parent; source: Media.art; px: 128; player: np.p; frame: MediaFrame }
             ImageEdge { radius: art.radius }
             scale: artArea.pressed ? Theme.pressScaleSmall : 1
             Behavior on scale { NumberAnimation { duration: artArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }

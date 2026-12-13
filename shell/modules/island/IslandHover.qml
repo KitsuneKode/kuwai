@@ -285,7 +285,7 @@ Item {
             x: 9; anchors.verticalCenter: parent.verticalCenter
             width: Theme.sp(48); height: Theme.sp(48); radius: Theme.r1
             color: Theme.wash(2)
-            ArtImage { anchors.fill: parent; source: hover.player ? (hover.player.trackArtUrl || "") : ""; px: 96; windowSource: hover.player && !(hover.player.trackArtUrl || "") ? Media.windowShowing(hover.player) : null }
+            ArtImage { anchors.fill: parent; source: hover.player ? (hover.player.trackArtUrl || "") : ""; px: 96; player: hover.player; frame: MediaFrame }
             ImageEdge { radius: Theme.r1 }
         }
         // The art and the title open Now Playing (MediaPanel); right-click for
