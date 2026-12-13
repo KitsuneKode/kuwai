@@ -191,6 +191,30 @@ def test_presets_120fps_pause_status_json_and_capabilities(recorder, tmp_path):
     assert run('stop').returncode == 0
 
 
+def test_pause_requests_are_idempotent_and_bound_to_the_take(recorder, tmp_path):
+    run, state, _, _, env = recorder
+    signals = tmp_path / "signals"
+    env["REC_TEST_SIGS"] = str(signals)
+    assert run("start", "DP-1", "none", "30").returncode == 0
+    take = json.loads(run("status", "--json").stdout)
+    pid = str(take["pid"])
+    assert run("pause", "on", "1").returncode != 0
+    assert not signals.exists()
+    assert take["canPause"]
+    for _ in range(2):
+        assert run("pause", "on", pid).returncode == 0
+    paused = json.loads(run("status", "--json").stdout)
+    assert paused["paused"] and paused["pausedSince"] >= take["since"]
+    assert json.loads(signals.read_text()) == [signal.SIGUSR2]
+    for _ in range(2):
+        assert run("pause", "off", pid).returncode == 0
+    resumed = json.loads(run("status", "--json").stdout)
+    assert not resumed["paused"] and resumed["pausedTotalMs"] > 0
+    assert json.loads(signals.read_text()) == [signal.SIGUSR2] * 2
+    assert run("stop").returncode == 0
+    assert not state.exists()
+
+
 def test_replay_buffer_start_save_and_stop(recorder, tmp_path):
     run, _, _, _, env = recorder
     args_file = tmp_path / 'replay-args.json'

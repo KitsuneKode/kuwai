@@ -3,6 +3,7 @@
 import os
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -73,6 +74,23 @@ def _stubs(tmp_path, scripts):
     return {"HOME": str(tmp_path / "home"), "PATH": f"{tmp_path}:/usr/bin:/bin"}
 
 
+def test_undo_read_text_does_not_replace_a_new_copy(tmp_path):
+    current = tmp_path / "current"
+    log = tmp_path / "restored"
+    env = _stubs(tmp_path, {
+        "wl-paste": f'cat "{current}"',
+        "wl-copy": f'cat > "{log}"',
+        "cliphist": 'printf "previous"',
+    })
+    for text in ("another copy", "read text\n", "read text"):
+        current.write_text(text)
+        result = subprocess.run([ROOT / "bin/kuwai-clip", "undo-copy", "42"], env=env,
+                                text=True, input="read text", capture_output=True, timeout=5)
+        assert result.returncode == 0, result.stderr
+        assert log.exists() == (text == "read text")
+    assert log.read_text() == "previous"
+
+
 def test_paste_last_pastes_the_newest_dictation_with_the_keys_held_off(tmp_path):
     log = tmp_path / "calls"
     env = _stubs(tmp_path, {
@@ -103,12 +121,61 @@ def test_paste_last_with_no_history_types_nothing(tmp_path):
     log = tmp_path / "calls"
     env = _stubs(tmp_path, {
         "shuush": """[ "$*" = "history list" ] && printf '[]'""",
-        "hyprctl": f'echo "hyprctl $*" >> "{log}"',
+        "hyprctl": f"""if [ "$1" = activewindow ]; then echo '{{"address":"0xa"}}'; else echo "hyprctl $*" >> "{log}"; fi""",
         "wtype": f'echo "wtype $*" >> "{log}"',
     })
     r = subprocess.run([ROOT / "bin/kuwai-clip", "paste-last"], env=env, capture_output=True, text=True, timeout=10)
     assert r.returncode == 4
     assert not log.exists(), "nothing was pasted and no keys were taken"
+
+
+def test_paste_last_does_not_follow_focus_during_history_lookup(tmp_path):
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / "focus").write_text('{"address":"0xabc"}')
+    env = _stubs(tmp_path, {
+        "shuush": """case "$*" in
+            "history list") echo '{"address":"0xdef"}' > "$HOME/focus"; echo '[{"id":"newest"}]' ;;
+            "history copy"*) echo copy >> "$HOME/commands" ;;
+        esac""",
+        "hyprctl": """case "$1" in
+            activewindow) cat "$HOME/focus" ;;
+            dispatch) echo "$2" >> "$HOME/commands"; echo ok ;;
+        esac""",
+        "wl-paste": "exit 1",
+        "wtype": 'echo typed >> "$HOME/commands"',
+    })
+    r = subprocess.run([ROOT / "bin/kuwai-clip", "paste-last"], env=env, capture_output=True, timeout=5)
+    assert r.returncode == 3
+    assert not (home / "commands").exists()
+
+
+def test_dictation_restores_complete_text_but_never_reads_a_private_offer(tmp_path):
+    home = tmp_path / "home"
+    home.mkdir()
+    selection = home / "selection"
+    previous = b"one\ntwo\n\n"
+    selection.write_bytes(previous)
+    env = _stubs(tmp_path, {
+        "hyprctl": """case "$1" in
+            activewindow) echo '{"address":"0xa","class":"firefox"}' ;;
+            dispatch) echo ok ;;
+        esac""",
+        "shuush": 'printf dictated > "$HOME/selection"',
+        "wl-paste": """if [ "$1" = --list-types ]; then echo "$TYPES"
+            else touch "$HOME/read"; cat "$HOME/selection"; fi""",
+        "wl-copy": 'cat > "$HOME/selection"',
+    })
+    cmd = [ROOT / "bin/kuwai-clip", "paste-dictation", "item", "clean", "firefox", "0xa"]
+    env["TYPES"] = "text/plain\nx-kde-passwordManagerHint"
+    assert subprocess.run(cmd, env=env, timeout=4).returncode == 4
+    assert not (home / "read").exists() and selection.read_bytes() == previous
+    env["TYPES"] = "text/plain"
+    assert subprocess.run(cmd, env=env, timeout=4).returncode == 0
+    deadline = time.monotonic() + 3
+    while time.monotonic() < deadline and selection.read_bytes() != previous:
+        time.sleep(0.03)
+    assert selection.read_bytes() == previous
 
 
 def test_undo_last_asks_shuush_to_scratch_the_last_take(tmp_path):

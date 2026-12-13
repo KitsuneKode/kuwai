@@ -204,8 +204,8 @@ Singleton {
         }
         return raw.replace(/^Monitor of /i, "");
     })
-    // Dictation already has its own live activity — don't also flash the privacy dot.
-    readonly property bool micInUse: Meeting.active || (!voxListening && micUsers.length > 0)
+    readonly property bool micHoldsIdle: (Meeting.active && !Meeting.paused) || micUsers.length > 0
+    readonly property bool micInUse: Meeting.active || micUsers.length > 0
     readonly property var mic: PwState.defaultSource
     // Default input label (USB Boya, built-in, …). Prefer voxtype's capture device while dictating.
     readonly property string micName: {

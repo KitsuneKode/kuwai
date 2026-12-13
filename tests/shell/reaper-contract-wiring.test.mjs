@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import * as ReaperContract from "../../shell/services/reaperContract.mjs";
 import * as ClipState from "../../shell/services/clipstate.mjs";
+import * as RecordSeat from "../../shell/services/recordSeat.mjs";
 
 const source = readFileSync(new URL("../../shell/services/Clipboard.qml", import.meta.url), "utf8");
 const BOOT = "11111111-2222-3333-4444-555555555555";
@@ -37,7 +38,8 @@ function binding(name, stop) {
 }
 
 const NAMES = ["syncRecState", "clearReaperRec", "forgetLegacyReaperPending", "clearReaperContract", "showReaperContract",
-  "readReaperContract", "checkReaperContractAlive"];
+  "readReaperContract", "checkReaperContractAlive", "ambiguousRecording", "manualPause", "togglePause",
+  "pauseRecording", "resumeRecording", "recLockStep", "setPaused", "stopRecording"];
 const FUNCS = NAMES.map(fn).join("\n");
 const REAPER_RECORDING = binding("reaperRecording", "\n");
 const RECINFO = binding("recInfo", "\n    readonly property bool recPaused");
@@ -47,7 +49,7 @@ function shell() {
   const calls = { legacyReload: 0, aliveReload: 0 };
   const later = [];
   const root = {
-    kuwaiRecSince: 0, kuwaiRecTarget: "", recSince: 0, recTarget: "", recStopping: false,
+    kuwaiRecSince: 0, kuwaiMeta: null, kuwaiRecPid: "42", kuwaiRecTarget: "", recSince: 0, recTarget: "", recStopping: false,
     reaperRecSince: 0, reaperRecTarget: "", reaperPendingSince: 0, reaperPendingTarget: "", reaperRecPid: "",
     reaperPendingInfo: null, reaperRecInfo: null,
     reaperBootId: BOOT, reaperContractChecked: false, reaperContractOk: false, reaperContractState: null,
@@ -55,13 +57,20 @@ function shell() {
     reaperSavedPrimed: false, reaperSavedKey: "", reaperLastSaved: null,
     reaperRecView: { reload() { calls.legacyReload++; } },
     reaperContractAlive: { reload() { calls.aliveReload++; } },
-    ReaperContract, ClipState,
+    ReaperContract, ClipState, RecordSeat, Saver: { locked: false }, recLockPaused: false,
+    recBin: "native", reaperBin: "reaper", commands: [], errors: [],
+    pauseCommand: { createObject(owner, { command }) { owner.commands.push(command); return {}; } },
+    recordError(message) { root.errors.push(message); },
     Qt: { callLater(f) { later.push(f); } },
     Date: { now: () => NOW * 1000 },
   };
   root.root = root;
   const isReaper = new Function("root", "with (root) { return (" + REAPER_RECORDING + "); }");
   Object.defineProperty(root, "reaperRecording", { get: () => isReaper(root) });
+  for (const key of ["kuwaiMetaReady", "recInfo", "recCanPause", "recPaused", "nativeNeedsPause", "reaperNeedsPause"]) {
+    const value = new Function("root", "with (root) { return (" + (key === "recInfo" ? RECINFO : binding(key, "\n")) + "); }");
+    Object.defineProperty(root, key, { get: () => value(root) });
+  }
   const api = new Function("root", "with (root) {\n" + FUNCS + "\nreturn { " + NAMES.join(", ") + " };\n}")(root);
   Object.assign(root, api);
   const derive = new Function("root", "with (root) { const recInfo = (" + RECINFO + "); return { recInfo, recKeystrokes: (" + KEYS + ") }; }");
@@ -75,8 +84,66 @@ function shell() {
     legacyGone() { run("id: reaperRecView", "onLoadFailed", ""); },
     legacySaved() { run('"/reaper/recording.saved"', "onFileChanged", ""); },
     view() { return derive(root); },
+    lock() {
+      root.Saver.locked = true;
+      for (const name of ["onNativeNeedsPauseChanged", "onReaperNeedsPauseChanged"]) {
+        const at = source.indexOf(name + ":");
+        new Function("root", "with (root) {" + source.slice(at + name.length + 1, block(at).end + 1) + "}")(root);
+      }
+    },
   };
 }
+
+for (const backend of ["native", "reaper"]) {
+  test(backend + " lock pauses once, never resumes while locked, and manual resume uses the same backend", () => {
+    const s = shell(), r = s.root;
+    const info = { since: NOW, paused: false, canPause: true };
+    if (backend === "native") {
+      r.kuwaiRecSince = NOW;
+      r.kuwaiMeta = Object.assign(info, { takePid: "42" });
+      r.syncRecState();
+    } else {
+      r.reaperContractOk = true;
+      r.showReaperContract(info);
+    }
+    const pause = backend === "native" ? [backend, "pause", "on", "42"] : [backend, "pause"];
+    s.lock();
+    expect(r.recLockPaused).toBe(true);
+    info.paused = true;
+    s.lock();
+    r.togglePause();
+    expect(r.commands).toEqual([pause]);
+    r.Saver.locked = false;
+    r.togglePause();
+    expect(r.commands).toEqual([pause, backend === "native" ? [backend, "pause", "off", "42"] : [backend, "resume"]]);
+    expect(r.recLockPaused).toBe(false);
+  });
+}
+
+test("an unsupported native recorder never gets a pause signal", () => {
+  const s = shell(), r = s.root;
+  r.kuwaiRecSince = NOW;
+  r.kuwaiMeta = { takePid: "42", since: NOW, paused: false, canPause: false };
+  r.syncRecState();
+  r.togglePause();
+  s.lock();
+  expect(r.commands).toEqual([]);
+  expect(r.errors).toHaveLength(2);
+});
+
+test("concurrent takes never guess a manual control target, but lock covers both", () => {
+  const s = shell(), r = s.root;
+  r.kuwaiRecSince = NOW;
+  r.kuwaiMeta = { takePid: "42", since: NOW, paused: false, canPause: true };
+  r.reaperContractOk = true;
+  r.showReaperContract({ since: NOW, paused: false });
+  r.togglePause();
+  r.stopRecording();
+  expect(r.errors).toHaveLength(2);
+  expect(r.commands).toEqual([]);
+  s.lock();
+  expect(r.commands).toEqual([["native", "pause", "on", "42"], ["reaper", "pause"]]);
+});
 
 function rec(over = {}) {
   return {

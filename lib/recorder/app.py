@@ -354,7 +354,7 @@ class RecorderWindow(Adw.ApplicationWindow):
             self.rec_btn.set_label("Stop Recording")
             self.rec_btn.remove_css_class("suggested-action")
             self.rec_btn.add_css_class("destructive-action")
-            self.pause_btn.set_sensitive(True)
+            self.pause_btn.set_sensitive(st["can_pause"])
             self.pause_btn.set_label("Resume" if paused else "Pause")
             self.live_pill.set_label(("PAUSED " if paused else "REC ") + format_elapsed(st["elapsed"]))
         else:
@@ -436,7 +436,8 @@ class RecorderWindow(Adw.ApplicationWindow):
         self._run_rec_async(argv, done)
 
     def _on_toggle_pause(self, _btn):
-        self._run_rec_async([self.rec_bin, "pause"], lambda *_: self._poll_status_async())
+        state = "off" if self.status["paused"] else "on"
+        self._run_rec_async([self.rec_bin, "pause", state, self.status["pid"]], lambda *_: self._poll_status_async())
 
     def _on_toggle_replay(self, _btn):
         if self.status["replay"]:

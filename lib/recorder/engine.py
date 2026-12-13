@@ -68,14 +68,17 @@ def parse_json_obj(raw):
 def parse_status(rec_raw, replay_raw="{}", *, now_ts=None):
     d = parse_json_obj(rec_raw)
     r = parse_json_obj(replay_raw)
-    now = int(now_ts if now_ts is not None else time.time())
+    now = now_ts if now_ts is not None else time.time()
     recording = d.get("state") == "recording"
     since = int(d.get("since") or 0)
-    elapsed = max(0, now - since) if recording and since > 0 else 0
+    end = (d.get("pausedSince") or now) if d.get("paused") else now
+    elapsed = max(0, int(end - since - (d.get("pausedTotalMs") or 0) / 1000)) if recording and since > 0 else 0
     replay = r.get("state") == "replay"
     return {
         "recording": recording,
+        "pid": str(d.get("pid") or ""),
         "paused": bool(d.get("paused")) if recording else False,
+        "can_pause": recording and d.get("canPause") is True,
         "replay": replay,
         "elapsed": elapsed,
         "replay_seconds": int(r.get("seconds") or 0),

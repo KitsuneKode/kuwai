@@ -16,7 +16,7 @@ Screen recording with GPU Screen Recorder (NVENC / VA-API) or wf-recorder.
      FPS:    30, 60, or 120
      PRESET: share (h264/aac/mp4), sharp (hevc/full-range/opus/mp4, default),
              showcase (av1/yuv444/full-range/flac/cfr/mkv), hdr (av1_hdr/flac/cfr/mkv)
-  kuwai-rec pause                         pause or resume active recording (SIGUSR2)
+  kuwai-rec pause [on|off [PID]]          toggle, pause or resume the active take
   kuwai-rec stop                          stop and finalize recording
   kuwai-rec status [--json]               "recording PATH SINCE TARGET" or "idle" (or JSON)
   kuwai-rec replay start [SOURCE] [AUDIO] [FPS] [SECONDS] [PRESET]
@@ -128,14 +128,19 @@ write_meta() {
         --arg preset "$preset" --argjson fps "$fps" --arg audio "$audio" \
         --arg codec "$codec" --arg quality "$quality" --arg color "$color" \
         --arg pixfmt "$pixfmt" --arg acodec "$acodec" --arg fm "$fm" \
-        --argjson paused "$paused" \
-        '{preset:$preset,fps:$fps,audio:$audio,codec:$codec,quality:$quality,color:$color,pixfmt:$pixfmt,audioCodec:$acodec,fpsMode:$fm,paused:$paused}' \
+        --argjson paused "$paused" --argjson canPause "${12:-false}" --arg takePid "${13:-}" \
+        '{preset:$preset,fps:$fps,audio:$audio,codec:$codec,quality:$quality,color:$color,pixfmt:$pixfmt,audioCodec:$acodec,fpsMode:$fm,paused:$paused,canPause:$canPause,takePid:$takePid,pausedSince:0,pausedTotalMs:0}' \
         >"${file}.meta.json"
 }
 
 stop() {
     running || { clear_state; return 0; }
-    local pid=$rec_pid since=$rec_since path=$rec_path
+    local pid=$rec_pid since=$rec_since path=$rec_path elapsed=0
+    if [[ $since =~ ^[0-9]{1,10}$ ]]; then
+        elapsed=$(jq -er --argjson since "$since" \
+            '[(if .paused and .pausedSince > 0 then .pausedSince else now end) - $since - ((.pausedTotalMs // 0) / 1000), 0] | max | floor' \
+            "${state}.meta.json" 2>/dev/null) || elapsed=0
+    fi
     kill -INT "$pid" 2>/dev/null || true
     for _ in $(seq 50); do running || break; sleep 0.1; done
     if running; then echo "kuwai-rec: recorder is still stopping; try stop again" >&2; return 1; fi
@@ -143,30 +148,34 @@ stop() {
     [ -s "$path" ] || { echo "kuwai-rec: recorder produced no saved file" >&2; return 1; }
     local thumb="${state}-thumb.jpg"
     timeout 10 ffmpeg -y -loglevel error -ss 0.4 -i "$path" -frames:v 1 -vf scale=360:-1 "$thumb" </dev/null 2>/dev/null || thumb=""
-    local now elapsed=0
+    local now
     now=$(date +%s)
-    if [[ $since =~ ^[0-9]{1,10}$ ]] && [ "$((10#$since))" -le "$now" ]; then elapsed=$((now - 10#$since)); fi
     printf '%s\t%s\t%s\t%s\n' "$now" "$elapsed" "$path" "$thumb" > "${state}-saved"
 }
 
 pause_toggle() {
     running || { echo "kuwai-rec: not recording" >&2; return 1; }
+    [ -z "${2:-}" ] || [ "$2" = "$rec_pid" ] || return 1
+    case ${1:-toggle} in on|off|toggle) ;; *) return 2 ;; esac
     local comm=""
     [ -r "/proc/$rec_pid/comm" ] && comm=$(tr -d '\n' < "/proc/$rec_pid/comm")
     if [[ "$comm" != gpu-screen-rec* ]]; then
         echo "kuwai-rec: pause is only supported with gpu-screen-recorder" >&2
         return 1
     fi
-    kill -USR2 "$rec_pid" 2>/dev/null || { echo "kuwai-rec: couldn't signal recorder" >&2; return 1; }
-    if [ -r "${state}.meta.json" ]; then
-        local tmp
-        tmp=$(mktemp "${state}.meta.XXXXXX")
-        if jq '.paused = ((.paused // false) | not)' "${state}.meta.json" >"$tmp" 2>/dev/null; then
-            mv -f -- "$tmp" "${state}.meta.json"
-        else
-            rm -f -- "$tmp"
-        fi
+    local tmp current
+    current=$(jq -er 'select(.paused | type == "boolean") | if .paused then "on" else "off" end' "${state}.meta.json") || return 1
+    [ "$current" != "${1:-toggle}" ] || return 0
+    tmp=$(mktemp "${state}.meta.XXXXXX") || return 1
+    if ! jq 'now as $t | if .paused then
+        .pausedTotalMs = ((.pausedTotalMs // 0) + ([0, ($t - (.pausedSince // $t)) * 1000] | max | round))
+        | .pausedSince = 0 | .paused = false
+        else .pausedSince = $t | .paused = true end' "${state}.meta.json" >"$tmp" ||
+       ! running || ! kill -USR2 "$rec_pid" 2>/dev/null; then
+        rm -f -- "$tmp"
+        return 1
     fi
+    mv -f -- "$tmp" "${state}.meta.json"
 }
 
 start() {
@@ -227,7 +236,9 @@ start() {
     stamp="$out_dir/Recording_$(date +%Y%m%d_%H%M%S)"; path="$stamp.$ext"
     while [ -e "$path" ]; do index=$((index + 1)); path="$stamp-$index.$ext"; done
 
+    local can_pause=false
     if command -v gpu-screen-recorder >/dev/null; then
+        can_pause=true
         local gsr=(-w "$window" "${args[@]}" -f "$fps" -q "$quality" -cr "$color" -fm "$fm" -cursor "$cursor")
         [ "$codec" != auto ] && gsr+=(-k "$codec")
         [ -n "$pixfmt" ] && gsr+=(-pixfmt "$pixfmt")
@@ -259,7 +270,8 @@ start() {
     fi
     identity_tmp=$(mktemp "${state}.identity.XXXXXX") || { kill -INT "$pid"; return 1; }
     state_tmp=$(mktemp "${state}.XXXXXX") || { rm -f -- "$identity_tmp"; kill -INT "$pid"; return 1; }
-    if ! printf '%s %s\n' "$pid" "$birth" > "$identity_tmp" ||
+    if ! write_meta "$state" "$preset" "$fps" "$audio" "$codec" "$quality" "$color" "$pixfmt" "$acodec" "$fm" false "$can_pause" "$pid" ||
+       ! printf '%s %s\n' "$pid" "$birth" > "$identity_tmp" ||
        ! printf '%s\t%s\t%s\t%s\n' "$pid" "$(date +%s)" "$path" "$window" > "$state_tmp" ||
        ! mv -- "$identity_tmp" "${state}.identity" || ! mv -- "$state_tmp" "$state"; then
         rm -f -- "$identity_tmp" "$state_tmp"
@@ -268,7 +280,6 @@ start() {
         echo "kuwai-rec: could not publish recording state; stopped the new recorder" >&2
         return 1
     fi
-    write_meta "$state" "$preset" "$fps" "$audio" "$codec" "$quality" "$color" "$pixfmt" "$acodec" "$fm" false || true
 }
 
 replay_cmd() {
@@ -377,7 +388,7 @@ capabilities_cmd() {
         [ -n "$audio_devs" ] || audio_devs="[]"
         [ -n "$app_audio" ] || app_audio="[]"
     elif command -v wf-recorder >/dev/null; then
-        backend=wf-recorder
+        backend="wf-recorder"
     fi
     jq -cn \
         --arg backend "$backend" \
@@ -407,7 +418,7 @@ capabilities_cmd() {
 case "${1:-toggle}" in
     toggle)       if running; then stop; else start "${2:-monitor}"; fi ;;
     start)        shift; running || start "$@" ;;
-    pause)        pause_toggle ;;
+    pause)        pause_toggle "${2:-toggle}" "${3:-}" ;;
     stop)         stop ;;
     status)       shift; status_cmd "${1:-}" ;;
     replay)       shift; replay_cmd "$@" ;;

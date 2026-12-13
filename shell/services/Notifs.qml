@@ -49,7 +49,7 @@ Singleton {
     property bool dndMute: false
     property bool shareKnown: false
     property int shareSyncTries: 0
-    readonly property bool muted: root.dnd || root.dndMute
+    readonly property bool muted: root.dnd || root.dndMute || Caffeine.presenting
     Connections {
         target: SessionState
         function syncShare() {
@@ -125,6 +125,7 @@ Singleton {
     readonly property string bellTip: !shareKnown ? "Screen-sharing state unconfirmed · previews held"
         : dnd ? "Do Not Disturb · notifications held"
         : dndMute ? "Sharing your screen · notifications held"
+        : Caffeine.presenting ? "Presenting · notifications held"
         : inbox === 0 ? "Notifications"
         : (inbox > 9 ? "9+ in center" : inbox === 1 ? "1 in center" : inbox + " in center")
 
@@ -450,14 +451,11 @@ Singleton {
         if (c.length === 8) return c.slice(0, 4) + " " + c.slice(4);
         return c;
     }
-    // Copy it (it leaves the clipboard history after a minute, as secrets
-    // do), say so, and the card is done: read, then gone.
     function copyCode(item) {
         const c = otpOf(item);
         if (!c) return;
-        Clipboard.pendingSecret = c;
-        Clipboard.run(["copy-text", "-"], c);
-        Moments.show({ kind: "copied", glyph: "\u{f018f}", label: "Code copied", value: spacedCode(c), ring: -1, tone: Theme.textPrimary }, 1600);
+        Clipboard.run(["copy-temporary"], c);
+        Moments.show({ kind: "copied", glyph: "\u{f018f}", label: "Code copied", value: "For 1 minute", ring: -1, tone: Theme.textPrimary }, 1600);
         const n = item.notification;
         const rd = n ? n.actions.find(x => x.identifier === "read") : null;
         if (rd) rd.invoke();
@@ -501,8 +499,8 @@ Singleton {
         if (!sharing && otpOf(item)) { copyCode(item); return; }
         const t = [String(item.title || ""), bodyHidden(item, true) ? "" : readable(String(item.full || item.body || "")).trim()].filter(x => x).join("\n");
         if (!t) return;
-        Clipboard.copyText(t);
-        Moments.show({ kind: "copied", glyph: "copy", label: "Copied", value: "", ring: -1, tone: Theme.textPrimary }, 1400);
+        Clipboard.run(["copy-temporary"], t);
+        Moments.show({ kind: "copied", glyph: "copy", label: "Copied", value: "For 1 minute", ring: -1, tone: Theme.textPrimary }, 1400);
     }
     function snoozeHour(item) {
         if (!item) return;
@@ -590,7 +588,6 @@ Singleton {
     function wakeApp(cls) {
         if (!cls) return;
         const entry = DesktopEntries.byId(cls);
-        if (entry && Apps.bringBack(entry)) return;
         if (entry) Apps.launch(entry);
         else focusDelay.focus(cls);
     }

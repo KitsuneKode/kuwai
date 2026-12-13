@@ -65,7 +65,9 @@ describe("rank and step", () => {
     let s = start, moved = frame([unit("app-a-1.scope", { cpu: 1 }), unit("app-b-1.scope", { cpu: 80 })]);
     for (let i = 1; i < A.BEAT; i++) { s = A.step(s, moved); expect(s.keys).toEqual(["app-a-1.scope", "app-b-1.scope"]); }
     expect(A.step(s, moved).keys).toEqual(["app-b-1.scope", "app-a-1.scope"]);
-    expect(A.step(s, moved, { freeze: true }).keys).toEqual(["app-a-1.scope", "app-b-1.scope"]);
+    const held = A.step(s, moved, { freeze: true });
+    expect(held.keys).toEqual(["app-a-1.scope", "app-b-1.scope"]);
+    expect(held.rows["app-b-1.scope"].cpu).toBe(80);
   });
   test("an empty frame is an empty list, and the next frame sorts afresh", () => {
     let s = A.step(A.empty(), frame([unit("app-a-1.scope", { cpu: 5 })]));
@@ -484,6 +486,12 @@ describe("the service's sort and process stop", () => {
     s.endChild("app-a-1.scope", 7, "x");
     s.ended("pid:7", "x", { ok: false, why: "your session needs it" });
     expect(s.childNotes[7]).toBe("Couldn't stop x: your session needs it");
+    const kid = s.childrenOf("app-a-1.scope")[0];
+    expect(A.canStopChild(false, kid, s.childNotes[7])).toBe(true);
+    expect(A.canStopChild(false, kid, "Still running")).toBe(true);
+    expect(A.canStopChild(true, kid, "Still running")).toBe(false);
+    expect(A.canStopChild(false, kid, "Stopping…")).toBe(false);
+    expect(A.canStopChild(false, kid, "Stopped")).toBe(false);
   });
 });
 

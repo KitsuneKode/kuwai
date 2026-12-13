@@ -37,6 +37,9 @@ Singleton {
     property bool recordSetup: false
     property real kuwaiRecSince: 0
     property string kuwaiRecTarget: ""
+    property string kuwaiRecPid: ""
+    property var kuwaiMeta: null
+    readonly property bool kuwaiMetaReady: kuwaiRecSince > 0 && !!kuwaiMeta && kuwaiMeta.takePid === kuwaiRecPid
     property bool reaperRecDirReady: false
     property real reaperRecSince: 0
     property string reaperRecTarget: ""
@@ -61,9 +64,10 @@ Singleton {
     property string recTarget: ""
     readonly property bool reaperRecording: kuwaiRecSince <= 0 && reaperRecSince > 0
     readonly property var recInfo: reaperRecording && reaperRecInfo ? reaperRecInfo
+        : root.kuwaiMetaReady ? Object.assign({}, kuwaiMeta, { since: recSince, target: recTarget })
         : ({ since: recSince, paused: false, pausedSince: 0, pausedTotalMs: 0, screens: [], mode: "", target: recTarget })
     readonly property bool recPaused: recInfo.paused === true
-    readonly property bool recCanPause: reaperRecording
+    readonly property bool recCanPause: reaperRecording || (kuwaiMetaReady && kuwaiMeta.canPause === true)
     readonly property var recScreens: recInfo.screens || []
     readonly property string recMode: recInfo.mode || ""
     readonly property bool recKeystrokes: recInfo.keystrokes === true
@@ -83,20 +87,60 @@ Singleton {
         if (recSince > 0 && RecordSeat.switchedScreens(recScreensKey ? recScreensKey.split(",") : [], next)) recSwitchedAt = Date.now();
         recScreensKey = recSince > 0 ? next.join(",") : "";
     }
-    function setPaused(want) { Apps.run(reaperContractOk ? [reaperBin, want ? "pause" : "resume"] : RecordSeat.pauseArgs(want, Paths.runtime + "/reaper/recording.active", reaperBin)); }
-    function pauseRecording() { if (reaperRecording && !recPaused && !recStopping) { recLockStep("manual"); setPaused(true); } }
-    function resumeRecording() { if (reaperRecording && recPaused && !recStopping) { recLockStep("manual"); setPaused(false); } }
+    function setPaused(want, reaper) {
+        const cmd = !reaper ? [recBin, "pause", want ? "on" : "off", kuwaiRecPid]
+            : reaperContractOk ? [reaperBin, want ? "pause" : "resume"]
+            : RecordSeat.pauseArgs(want, Paths.runtime + "/reaper/recording.active", reaperBin);
+        const p = pauseCommand.createObject(root, { command: cmd, pausing: want });
+        p.running = true;
+    }
+    Component {
+        id: pauseCommand
+        Process {
+            property bool pausing
+            onExited: code => {
+                if (code !== 0) root.recordError(pausing ? "Couldn't pause recording" : "Couldn't resume recording");
+                destroy();
+            }
+        }
+    }
+    function recordError(label) {
+        Moments.show({ kind: "error", glyph: "\u{f002c}", label: label, ring: -1, tone: Theme.textPrimary }, 2600);
+    }
+    function ambiguousRecording() {
+        if (kuwaiRecSince <= 0 || reaperRecSince <= 0) return false;
+        recordError("Two recordings active. Use each recorder's controls.");
+        return true;
+    }
+    function manualPause(want) {
+        if (recSince <= 0 || ambiguousRecording() || recStopping || (Saver.locked && !want)) return;
+        if (!recCanPause) { recordError("This recording can't be paused"); return; }
+        if (recPaused === want) return;
+        recLockStep("manual");
+        setPaused(want, reaperRecording);
+    }
+    function pauseRecording() { manualPause(true); }
+    function resumeRecording() { manualPause(false); }
     function togglePause() { if (recPaused) resumeRecording(); else pauseRecording(); }
     property bool recLockPaused: false
     readonly property string recPausedLabel: RecordSeat.pausedLabel(recPaused, recLockPaused)
     function recLockStep(event) {
-        const r = RecordSeat.lockStep({ lockPaused: recLockPaused, paused: recPaused, canPause: reaperRecording, stopping: recStopping }, event);
+        const r = RecordSeat.lockStep({ lockPaused: recLockPaused, paused: recPaused, canPause: recCanPause, stopping: reaperRecording && recStopping }, event);
         recLockPaused = r.lockPaused;
-        if (r.pause) setPaused(true);
+        if (r.pause) setPaused(true, reaperRecording);
     }
     onRecPausedChanged: if (!recPaused) recLockStep("resumed")
     onRecSinceChanged: if (recSince <= 0) recLockStep("ended")
-    Connections { target: Saver; function onLockedChanged() { if (Saver.locked) root.recLockStep("lock"); } }
+    readonly property bool nativeNeedsPause: Saver.locked && kuwaiMetaReady && !kuwaiMeta.paused
+    readonly property bool reaperNeedsPause: Saver.locked && reaperRecSince > 0 && !!reaperRecInfo && !reaperRecInfo.paused && !recStopping
+    onNativeNeedsPauseChanged: if (nativeNeedsPause) {
+        if (recCanPause) recLockStep("lock");
+        else recordError("Recording continues: pause unavailable");
+    }
+    onReaperNeedsPauseChanged: if (reaperNeedsPause) {
+        if (reaperRecording) recLockStep("lock");
+        else setPaused(true, true);
+    }
     IpcHandler {
         target: "record"
         function pause(): void { root.pauseRecording(); }
@@ -197,8 +241,7 @@ Singleton {
     readonly property string recState: Paths.stateHome + "/kuwai/recording"
     function recordKey() {
         if (recStopping) return;
-        if (reaperRecording) { stopRecording(); return; }
-        if (kuwaiRecSince > 0) { recCmd.command = [recBin, "stop"]; recCmd.running = true; return; }
+        if (recSince > 0) { stopRecording(); return; }
         if (!recordSetup) { open = false; screen = Screens.screenNamed(Screens.focusedName); }
         recordSetup = !recordSetup;
     }
@@ -208,7 +251,7 @@ Singleton {
         recStartLater.restart();                 // let the island fold away first (a region pick follows)
     }
     function stopRecording() {
-        if (recStopping) return;
+        if (ambiguousRecording() || recStopping || recSince <= 0) return;
         if (reaperRecording) {
             recStopping = true;
             stoppingGiveUp.restart();
@@ -224,6 +267,17 @@ Singleton {
     Timer { interval: Theme.panelPollMs; repeat: true; running: root.kuwaiRecSince > 0; onTriggered: { if (!recCheck.running) recCheck.running = true; } }
     Process { id: recCheck; command: [root.recBin, "status"] }
     FileView {
+        path: root.kuwaiRecSince > 0 ? root.recState + ".meta.json" : ""
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            try { root.kuwaiMeta = JSON.parse(text()); }
+            catch (e) { root.kuwaiMeta = null; }
+        }
+        onLoadFailed: root.kuwaiMeta = null
+    }
+    FileView {
         path: root.recState
         watchChanges: true
         printErrors: false
@@ -231,6 +285,7 @@ Singleton {
         onLoaded: {
             const raw = text().trim(), f = raw.includes("\t") ? raw.split("\t") : raw.split(/\s+/);
             const since = Number(f[1]), valid = f.length >= 4 && Number.isFinite(since) && since > 0;
+            root.kuwaiRecPid = valid ? f[0] : "";
             root.kuwaiRecSince = valid ? since : 0;
             root.kuwaiRecTarget = valid ? f[3] : "";
             root.recSince = root.kuwaiRecSince > 0 ? root.kuwaiRecSince : (root.reaperRecSince || 0);
@@ -600,14 +655,7 @@ Singleton {
         else if (/^(#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|rgba?\([\d\s.,%]+\)|hsla?\([\d\s.,%deg]+\))$/i.test(t)) e.kind = "color";
         else if (/^(file:\/\/|~\/|\/)[^\s]*$/.test(t)) e.kind = "path";
         else if (/[{};]\s|=>|\bfunction\b|\bconst\b|\bimport\b|\bdef\b|\breturn\b|^\s*(\$|#!)|<\/?\w+>/.test(t)) e.kind = "code";
-        // A one-time code just copied from a notification is a secret too, and
-        // stays one across a restart (secretIds: the entry's id, never the code).
-        const fromNotif = root.pendingSecret !== "" && t.trim() === root.pendingSecret;
-        e.secret = looksSecret(t) || (id !== "" && !!root.secretIds[id]) || fromNotif;
-        if (fromNotif) {
-            root.pendingSecret = "";
-            if (id !== "") root.markSecret(id);
-        }
+        e.secret = looksSecret(t) || (id !== "" && !!root.secretIds[id]);
         return e;
     }
 
@@ -696,18 +744,12 @@ Singleton {
     // to paste, then leave the history (not the clipboard itself, and never
     // a pin: pinning one is saying "keep it").
     readonly property int secretSecs: 60
-    property string pendingSecret: ""         // Notifs.copyCode: the next copy is a code
     // Entries that are secrets because of where they came from (a code copied
     // from a notification), which the text alone wouldn't show after a
     // restart: their ids, kept in the state file with the pins. The deadline
     // is still from when it was copied (times.tsv), so a restart neither
     // forgets a code nor gives it a fresh minute (review 2026-11-10, finding 11).
     property var secretIds: ({})
-    function markSecret(id) {
-        if (secretIds[id]) return;
-        secretIds = Object.assign({}, secretIds, { [id]: true });
-        saveState();
-    }
     function forgetSecret(id) {
         if (!secretIds[id]) return;
         const s = Object.assign({}, secretIds);
@@ -977,6 +1019,11 @@ Singleton {
             property string input
             onStarted: if (stdinEnabled) { write(input); input = ""; stdinEnabled = false; }
             onExited: code => {
+                if (command[1] === "copy-temporary") {
+                    if (code !== 0 && code !== 124) root.recordError("Couldn't copy privately");
+                    destroy();
+                    return;
+                }
                 if (code === 3 && command[1] && command[1].startsWith("paste"))
                     Moments.show({ kind: "copied", glyph: "\u{f018f}", label: "Copied", value: "Its window has gone: paste it where you like", ring: -1, tone: Theme.textPrimary }, 2600);
                 if (code === 5 && command[1] && command[1].startsWith("paste"))

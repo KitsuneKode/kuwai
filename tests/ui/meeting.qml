@@ -64,6 +64,7 @@ ShellRoot {
             if (Meeting.segments.map(s => s.id).join() !== "0,1,2,3,4") return fail("lines out of order: " + Meeting.segments.map(s => s.id).join());
             if (Meeting.lineOf(Meeting.latest) !== "Dana: Only one. The restart banner stays visible after the daemon restarts.") return fail("latest line " + Meeting.lineOf(Meeting.latest));
             if (!Activities.micInUse) return fail("the mic dot is off during a meeting");
+            if (!Activities.micHoldsIdle) return fail("the live meeting did not hold idle");
             if (Meeting.speakers.length !== 2) return fail("speakers " + JSON.stringify(Meeting.speakers));
             if (Meeting.callLevel !== -1) return fail("a silent call track should read -1, got " + Meeting.callLevel);
             panelHost.active = true;
@@ -74,6 +75,7 @@ ShellRoot {
             Meeting.control("pause");
             wait("pause", () => Meeting.status === "paused" && Meeting.asked === "" && called(["meeting", "pause"]), () => {
                 if (!Activities.micInUse) return scene.fail("the mic dot went out while paused");
+                if (Activities.micHoldsIdle) return scene.fail("the paused meeting kept the desktop unlocked");
                 scene.shot("meeting-paused", panelHost.item, resuming);
             });
         }

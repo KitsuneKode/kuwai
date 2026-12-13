@@ -54,7 +54,10 @@ def test_build_start_and_replay_argv_matches_kuwai_rec_cli():
 
 
 def test_real_kuwai_rec_contract_and_status_parsing(tmp_path):
-    env = dict(os.environ, XDG_RUNTIME_DIR=str(tmp_path / "rt"), XDG_STATE_HOME=str(tmp_path / "st"))
+    fake = tmp_path / "gpu-screen-recorder"
+    fake.write_text("#!/bin/sh\nexit 0\n")
+    fake.chmod(0o755)
+    env = dict(HOME=str(tmp_path), PATH=f"{tmp_path}:/usr/bin", XDG_RUNTIME_DIR=str(tmp_path / "rt"), XDG_STATE_HOME=str(tmp_path / "st"))
     (tmp_path / "rt").mkdir()
     caps_proc = subprocess.run([str(ROOT / "bin/kuwai-rec"), "capabilities"], env=env, capture_output=True, text=True, timeout=10)
     assert caps_proc.returncode == 0, caps_proc.stderr
@@ -91,6 +94,14 @@ def test_real_kuwai_rec_contract_and_status_parsing(tmp_path):
     os.utime(new, (now, now))
     items = list_recordings(tmp_path)
     assert [i["name"] for i in items] == ["rec-new.mkv", "rec-old.mp4"]
+
+
+def test_pause_freezes_elapsed_and_resume_excludes_pauses():
+    data = dict(state="recording", since=1000, paused=True, pausedSince=1020.5, pausedTotalMs=2500, canPause=True)
+    paused = parse_status(json.dumps(data), now_ts=1100)
+    assert paused["elapsed"] == 18 and paused["can_pause"]
+    data.update(paused=False, pausedSince=0, pausedTotalMs=82000)
+    assert parse_status(json.dumps(data), now_ts=1101)["elapsed"] == 19
 
 
 def test_kuwai_recorder_cli_check_passes():

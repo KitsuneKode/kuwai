@@ -84,7 +84,8 @@ def test_local_secret_files_are_ignored_by_the_repo_itself(tmp_path):
 def test_a_one_time_code_is_copied_through_stdin():
     notifs = (REPO / "shell/services/Notifs.qml").read_text()
     body = notifs[notifs.index("function copyCode("):notifs.index("function readInIsland(")]
-    assert 'Clipboard.run(["copy-text", "-"], c)' in body
+    assert 'Clipboard.run(["copy-temporary"], c)' in body
+    assert 'Clipboard.run(["copy-temporary"], t)' in notifs
     assert "wl-copy" not in body
 
 
@@ -109,6 +110,17 @@ def clip_env(tmp_path, wlcopy_body):
     stub(fake / "hyprctl", """[ "$1" = activewindow ] && printf '%s' '{"address": "0xaaa", "class": "firefox"}'\nexit 0""")
     stub(fake / "wtype", "exit 0")
     return {"PATH": f"{fake}:/usr/bin:/bin", "HOME": str(tmp_path / "home")}
+
+
+def test_expiring_code_releases_its_own_selection_only(tmp_path):
+    log = tmp_path / "args"
+    env = clip_env(tmp_path, f'echo "$*" >> "{log}"; cat > "{tmp_path}/in"; exec sleep 5')
+    stub(tmp_path / "bin/timeout", f'echo "$1 $2" > "{log}"; shift 2; exec /usr/bin/timeout --foreground 0.3s "$@"')
+    r = subprocess.run([REPO / "bin/kuwai-clip", "copy-temporary"], input="123456", env=env,
+                       capture_output=True, text=True, timeout=5)
+    assert r.returncode == 124
+    assert log.read_text().splitlines() == ["--foreground 60s", "--foreground --sensitive --type text/plain;charset=utf-8"]
+    assert (tmp_path / "in").read_text() == "123456"
 
 
 @pytest.mark.parametrize("cmd", [["copy-text", "-"], ["paste-text", "-", "firefox", "0xaaa"]])

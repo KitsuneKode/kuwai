@@ -275,6 +275,16 @@ def send_wtype(shift):
         return False
 
 
+def still_focused(address):
+    if not address or not ADDRESS.fullmatch(address):
+        return True
+    try:
+        active = json.loads(hyprctl("activewindow", "-j") or "{}")
+    except ValueError:
+        return False
+    return isinstance(active, dict) and active.get("address") == address
+
+
 def paste(window_class="", shift=None, address="", env=None, xkb_factory=Xkb, dry=False):
     env = os.environ if env is None else env
     shift = wants_shift(window_class) if shift is None else shift
@@ -292,6 +302,8 @@ def paste(window_class="", shift=None, address="", env=None, xkb_factory=Xkb, dr
         p, text = None, None
     if dry:
         return 0, {**report, "via": "plan"}
+    if not still_focused(address):
+        return EXIT_NO_KEYS, {**report, "via": None}
     if p is not None and sock_path:
         try:
             send_virtual(sock_path, text, p)
@@ -300,7 +312,7 @@ def paste(window_class="", shift=None, address="", env=None, xkb_factory=Xkb, dr
             pass
     if send_hyprland(shift, address):
         return 0, {**report, "via": "hyprland"}
-    if send_wtype(shift):
+    if still_focused(address) and send_wtype(shift):
         return 0, {**report, "via": "wtype"}
     return EXIT_NO_KEYS, {**report, "via": None}
 

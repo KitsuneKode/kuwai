@@ -299,16 +299,19 @@ export function endCommand(bin, r, force) {
     return [];
 }
 
+/** @param {boolean} locked @param {{pid: number, start: number, protected: boolean}} child @param {string} note */
+export function canStopChild(locked, child, note) {
+    return !locked && !child.protected && child.pid > 1 && child.start > 0 && (!note || noteWarns(note));
+}
+
 /**
- * The command that stops one of an app's processes, or [] when it is not offered: never inside an app the
- * session needs, never a process the session needs, and always pinned by its start time.
  * @param {string} bin
  * @param {{protected: boolean} | null | undefined} row
  * @param {{pid: number, start: number, protected: boolean} | null | undefined} child
  * @returns {string[]}
  */
 export function endChildCommand(bin, row, child) {
-    if (!row || row.protected || !child || child.protected || !(child.pid > 1) || !(child.start > 0)) return [];
+    if (!row || !child || !canStopChild(row.protected, child, "")) return [];
     return [bin + "/kuwai-procs", "--end", String(Math.trunc(child.pid)), "--start", String(Math.trunc(child.start))];
 }
 

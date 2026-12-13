@@ -191,6 +191,8 @@ def fake_hyprctl(devices, calls, dispatch_ok=True):
         calls.append(args)
         if args[:1] == ("devices",):
             return json.dumps(devices)
+        if args[:1] == ("activewindow",):
+            return '{"address":"0xabc"}'
         if args[:1] == ("getoption",):
             return '{"str": "[[EMPTY]]"}'
         if args[:1] == ("dispatch",):
@@ -245,6 +247,21 @@ def test_a_compositor_without_the_protocol_falls_back_to_hyprland(tmp_path, monk
     assert code == 0 and report["via"] == "hyprland"
     d = [c for c in calls if c[0] == "dispatch"]
     assert d == [("dispatch", 'hl.dsp.send_shortcut({ mods = "CTRL SHIFT", key = "V", window = "address:0xabc" })')]
+
+
+def test_focus_change_during_paste_does_not_send_unaddressed_keys(monkeypatch):
+    def moved(*args, **kwargs):
+        if args[0] == "activewindow":
+            return '{"address":"0xdef"}'
+        if args[0] == "dispatch":
+            pytest.fail("dispatched after focus moved")
+        return None
+
+    monkeypatch.setattr(paste, "hyprctl", moved)
+    monkeypatch.setattr(paste, "send_wtype", lambda *_: pytest.fail("typed into another window"))
+    monkeypatch.setattr(paste, "send_virtual", lambda *_: pytest.fail("used virtual keyboard"))
+    for env in ({}, {"WAYLAND_DISPLAY": "/fake"}):
+        assert paste.paste("kitty", address="0xabc", env=env)[0] == paste.EXIT_NO_KEYS
 
 
 def test_a_bad_address_is_never_put_in_the_dispatch(monkeypatch):
