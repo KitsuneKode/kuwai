@@ -151,7 +151,7 @@ main, footer { position: relative; z-index: var(--z-base); }
 }
 .stage { position: relative; min-height: 0; perspective: 2200px; perspective-origin: 50% 0%; }
 .stack {
-  --sw: min(50vw, calc((100svh - 290px) * 1.04), 780px);
+  --sw: min(50vw, calc(max(760px, 100svh) - 350px), 780px);
   position: absolute; left: 50%; top: var(--stack-top, 60%); width: var(--sw); aspect-ratio: 840 / 462; margin: 0;
   transform: translate(-50%, -50%) rotateX(56deg) rotateZ(-30deg) scale(var(--stack-scale, 1)); transform-style: preserve-3d;
 }
