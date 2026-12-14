@@ -18,7 +18,7 @@ from pathlib import Path
 import kuwai_desk as deskmod
 
 SOCK_TIMEOUT_S = 2.0
-IPC_TIMEOUT_S = 3.0
+IPC_TIMEOUT_S = 5.0
 TOOL_TIMEOUT_S = 2.0
 VOLUME_RE = re.compile(r"Volume:\s*([0-9.]+)(\s*\[MUTED\])?")
 

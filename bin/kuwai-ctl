@@ -388,7 +388,7 @@ case ${1:-} in
         ver=$(cat "$KUWAI/VERSION" 2>/dev/null || echo unknown)
         printf '{"v":1,"version":"%s","contracts":["session.v1","reaper.v1","actions.v1","desk.v1","plan.v1","result.v1"],"verbs":true,"ipc":true,"shots":true,"companion":true,"act":true,"mcp":true}\n' "$ver" ;;
     verbs)         exec /usr/bin/python3 -I "$KUWAI/bin/kuwai-act" verbs ;;
-    do)            shift; exec /usr/bin/python3 -I "$KUWAI/bin/kuwai-act" do "${1:-}" ;;
+    do)            shift; exec /usr/bin/python3 -I "$KUWAI/bin/kuwai-act" "do" "${1:-}" ;;
     act)           shift; exec /usr/bin/python3 -I "$KUWAI/bin/kuwai-act" "$@" ;;
     mcp)           shift; exec /usr/bin/python3 -I "$KUWAI/bin/kuwai-act" mcp "$@" ;;
     ipc)

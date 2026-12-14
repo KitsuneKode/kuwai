@@ -1,0 +1,225 @@
+{
+  "v": 1,
+  "verbs": [
+    {
+      "action": "panel.open",
+      "action_args": {
+        "panel": "launcher"
+      },
+      "args": [
+        "open",
+        "launcher"
+      ],
+      "id": "open-launcher",
+      "phrase": "open launcher",
+      "target": "island"
+    },
+    {
+      "action": "panel.open",
+      "action_args": {
+        "panel": "settings"
+      },
+      "args": [
+        "open",
+        "settings"
+      ],
+      "id": "open-settings",
+      "phrase": "open settings",
+      "target": "island"
+    },
+    {
+      "action": "panel.open",
+      "action_args": {
+        "page": "shortcuts",
+        "panel": "settings"
+      },
+      "args": [
+        "settings",
+        "shortcuts"
+      ],
+      "id": "show-shortcuts",
+      "phrase": "show shortcuts",
+      "target": "island"
+    },
+    {
+      "action": "panel.open",
+      "action_args": {
+        "panel": "system"
+      },
+      "args": [
+        "open",
+        "system"
+      ],
+      "id": "show-system",
+      "phrase": "show system",
+      "target": "island"
+    },
+    {
+      "action": "panel.open",
+      "action_args": {
+        "panel": "calendar"
+      },
+      "args": [
+        "open",
+        "calendar"
+      ],
+      "id": "show-calendar",
+      "phrase": "show calendar",
+      "target": "island"
+    },
+    {
+      "action": "panel.open",
+      "action_args": {
+        "page": "displays",
+        "panel": "settings"
+      },
+      "args": [
+        "settings",
+        "displays"
+      ],
+      "id": "show-displays",
+      "phrase": "show displays",
+      "target": "island"
+    },
+    {
+      "action": "panel.toggle",
+      "action_args": {
+        "panel": "controls"
+      },
+      "args": [
+        "toggle",
+        "controls",
+        "voice"
+      ],
+      "id": "open-controls",
+      "phrase": "open controls",
+      "target": "center"
+    },
+    {
+      "action": "panel.toggle",
+      "action_args": {
+        "panel": "sound"
+      },
+      "args": [
+        "toggle",
+        "sound",
+        "voice"
+      ],
+      "id": "show-sound",
+      "phrase": "show sound",
+      "target": "center"
+    },
+    {
+      "action": "panel.toggle",
+      "action_args": {
+        "panel": "notifications"
+      },
+      "args": [
+        "toggle",
+        "notifications",
+        "voice"
+      ],
+      "id": "open-notifications",
+      "phrase": "notifications",
+      "target": "center"
+    },
+    {
+      "action": "panel.toggle",
+      "action_args": {
+        "panel": "clipboard"
+      },
+      "args": [
+        "global",
+        "kuwai:clipboard"
+      ],
+      "id": "open-clipboard",
+      "phrase": "clipboard",
+      "target": "hyprland"
+    },
+    {
+      "action": "panel.open",
+      "action_args": {
+        "panel": "agents"
+      },
+      "args": [
+        "open",
+        "agents"
+      ],
+      "id": "open-agents",
+      "phrase": "open agents",
+      "target": "island"
+    },
+    {
+      "action": "panel.open",
+      "action_args": {
+        "panel": "usage"
+      },
+      "args": [
+        "open",
+        "usage"
+      ],
+      "id": "open-usage",
+      "phrase": "open usage",
+      "target": "island"
+    },
+    {
+      "action": "panel.open",
+      "action_args": {
+        "panel": "media"
+      },
+      "args": [
+        "open",
+        "media"
+      ],
+      "id": "open-media",
+      "phrase": "open media",
+      "target": "island"
+    },
+    {
+      "action": "panel.open",
+      "action_args": {
+        "panel": "theme"
+      },
+      "args": [
+        "open",
+        "theme"
+      ],
+      "id": "open-themes",
+      "phrase": "open themes",
+      "target": "island"
+    },
+    {
+      "action": "panel.open",
+      "action_args": {
+        "panel": "updates"
+      },
+      "args": [
+        "open",
+        "updates"
+      ],
+      "id": "open-updates",
+      "phrase": "open updates",
+      "target": "island"
+    },
+    {
+      "action": "panel.close",
+      "action_args": {},
+      "args": [
+        "close"
+      ],
+      "id": "close-panel",
+      "phrase": "close panel",
+      "target": "island"
+    },
+    {
+      "action": "session.lock",
+      "action_args": {},
+      "args": [
+        "lock"
+      ],
+      "id": "lock-screen",
+      "phrase": "lock screen",
+      "target": "lock"
+    }
+  ]
+}

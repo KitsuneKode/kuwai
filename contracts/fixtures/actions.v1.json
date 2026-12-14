@@ -1,0 +1,1482 @@
+{
+  "actions": [
+    {
+      "args": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "events": [],
+      "id": "desk.state",
+      "idempotent": true,
+      "note": "",
+      "post": [],
+      "pre": [],
+      "principals": [
+        "owner-voice",
+        "owner-key",
+        "kuu",
+        "agent:*"
+      ],
+      "reads_screen": false,
+      "sinks": [],
+      "summary": "Read the desktop",
+      "tier": 0,
+      "timeout_ms": 500,
+      "undo": {
+        "how": "reads only",
+        "kind": "none"
+      }
+    },
+    {
+      "args": {
+        "additionalProperties": false,
+        "properties": {
+          "monitor": {
+            "description": "a monitor: its name, its place left to right (1-based), or a word",
+            "oneOf": [
+              {
+                "enum": [
+                  "eDP-1",
+                  "DP-3"
+                ],
+                "type": "string",
+                "x-enum": "monitors"
+              },
+              {
+                "maximum": 8,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "enum": [
+                  "focused",
+                  "laptop",
+                  "external",
+                  "left",
+                  "right",
+                  "$origin.monitor"
+                ],
+                "type": "string"
+              }
+            ]
+          },
+          "workspace": {
+            "description": "kuwai's workspace number on that monitor (1-10), or where the owner was",
+            "oneOf": [
+              {
+                "maximum": 10,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "enum": [
+                  "$origin.workspace"
+                ],
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "required": [
+          "workspace"
+        ],
+        "type": "object"
+      },
+      "events": [
+        "workspacev2",
+        "focusedmonv2",
+        "activewindowv2"
+      ],
+      "id": "workspace.go",
+      "idempotent": true,
+      "note": "",
+      "post": [
+        "workspace_shown",
+        "monitor_focused"
+      ],
+      "pre": [
+        "unlocked",
+        "monitor_exists"
+      ],
+      "principals": [
+        "owner-voice",
+        "owner-key",
+        "agent:*"
+      ],
+      "reads_screen": false,
+      "sinks": [],
+      "summary": "Go to workspace {workspace} on {monitor}",
+      "tier": 1,
+      "timeout_ms": 1500,
+      "undo": {
+        "how": "put back the workspace each monitor showed and the focused window",
+        "kind": "journal"
+      }
+    },
+    {
+      "args": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "events": [
+        "workspacev2",
+        "focusedmonv2"
+      ],
+      "id": "workspace.back",
+      "idempotent": false,
+      "note": "",
+      "post": [
+        "workspace_changed"
+      ],
+      "pre": [
+        "unlocked"
+      ],
+      "principals": [
+        "owner-voice",
+        "owner-key",
+        "agent:*"
+      ],
+      "reads_screen": false,
+      "sinks": [],
+      "summary": "Go back to the previous workspace",
+      "tier": 1,
+      "timeout_ms": 1500,
+      "undo": {
+        "how": "put back the workspace each monitor showed and the focused window",
+        "kind": "journal"
+      }
+    },
+    {
+      "args": {
+        "additionalProperties": false,
+        "properties": {
+          "monitor": {
+            "description": "a monitor: its name, its place left to right (1-based), or a word",
+            "oneOf": [
+              {
+                "enum": [
+                  "eDP-1",
+                  "DP-3"
+                ],
+                "type": "string",
+                "x-enum": "monitors"
+              },
+              {
+                "maximum": 8,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "enum": [
+                  "focused",
+                  "laptop",
+                  "external",
+                  "left",
+                  "right",
+                  "$origin.monitor"
+                ],
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "required": [
+          "monitor"
+        ],
+        "type": "object"
+      },
+      "events": [
+        "focusedmonv2",
+        "activewindowv2"
+      ],
+      "id": "monitor.focus",
+      "idempotent": true,
+      "note": "",
+      "post": [
+        "monitor_focused"
+      ],
+      "pre": [
+        "unlocked",
+        "monitor_exists"
+      ],
+      "principals": [
+        "owner-voice",
+        "owner-key",
+        "agent:*"
+      ],
+      "reads_screen": false,
+      "sinks": [],
+      "summary": "Focus {monitor}",
+      "tier": 1,
+      "timeout_ms": 1500,
+      "undo": {
+        "how": "put back the workspace each monitor showed and the focused window",
+        "kind": "journal"
+      }
+    },
+    {
+      "args": {
+        "additionalProperties": false,
+        "properties": {
+          "window": {
+            "description": "a window: its address, a word, or the most recent window of an app",
+            "oneOf": [
+              {
+                "enum": [
+                  "0x5010",
+                  "0x5020"
+                ],
+                "pattern": "^0x[0-9a-f]{1,16}$",
+                "type": "string",
+                "x-enum": "windows"
+              },
+              {
+                "enum": [
+                  "focused",
+                  "$origin.window"
+                ],
+                "type": "string"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "app": {
+                    "enum": [
+                      "firefox",
+                      "google-chrome",
+                      "kitty",
+                      "org.gnome.Nautilus"
+                    ],
+                    "type": "string",
+                    "x-enum": "apps"
+                  }
+                },
+                "required": [
+                  "app"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "required": [
+          "window"
+        ],
+        "type": "object"
+      },
+      "events": [
+        "activewindowv2",
+        "workspacev2"
+      ],
+      "id": "window.focus",
+      "idempotent": true,
+      "note": "",
+      "post": [
+        "window_focused"
+      ],
+      "pre": [
+        "unlocked",
+        "window_exists"
+      ],
+      "principals": [
+        "owner-voice",
+        "owner-key",
+        "agent:*"
+      ],
+      "reads_screen": false,
+      "sinks": [],
+      "summary": "Focus {window}",
+      "tier": 1,
+      "timeout_ms": 1500,
+      "undo": {
+        "how": "put back the workspace each monitor showed and the focused window",
+        "kind": "journal"
+      }
+    },
+    {
+      "args": {
+        "additionalProperties": false,
+        "properties": {
+          "follow": {
+            "type": "boolean"
+          },
+          "monitor": {
+            "description": "a monitor: its name, its place left to right (1-based), or a word",
+            "oneOf": [
+              {
+                "enum": [
+                  "eDP-1",
+                  "DP-3"
+                ],
+                "type": "string",
+                "x-enum": "monitors"
+              },
+              {
+                "maximum": 8,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "enum": [
+                  "focused",
+                  "laptop",
+                  "external",
+                  "left",
+                  "right",
+                  "$origin.monitor"
+                ],
+                "type": "string"
+              }
+            ]
+          },
+          "window": {
+            "description": "a window: its address, a word, or the most recent window of an app",
+            "oneOf": [
+              {
+                "enum": [
+                  "0x5010",
+                  "0x5020"
+                ],
+                "pattern": "^0x[0-9a-f]{1,16}$",
+                "type": "string",
+                "x-enum": "windows"
+              },
+              {
+                "enum": [
+                  "focused",
+                  "$origin.window"
+                ],
+                "type": "string"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "app": {
+                    "enum": [
+                      "firefox",
+                      "google-chrome",
+                      "kitty",
+                      "org.gnome.Nautilus"
+                    ],
+                    "type": "string",
+                    "x-enum": "apps"
+                  }
+                },
+                "required": [
+                  "app"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "workspace": {
+            "description": "kuwai's workspace number on that monitor (1-10), or where the owner was",
+            "oneOf": [
+              {
+                "maximum": 10,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "enum": [
+                  "$origin.workspace"
+                ],
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "required": [
+          "window",
+          "workspace"
+        ],
+        "type": "object"
+      },
+      "events": [
+        "movewindowv2",
+        "workspacev2"
+      ],
+      "id": "window.move_to_workspace",
+      "idempotent": true,
+      "note": "",
+      "post": [
+        "window_on_workspace"
+      ],
+      "pre": [
+        "unlocked",
+        "window_exists",
+        "monitor_exists"
+      ],
+      "principals": [
+        "owner-voice",
+        "owner-key",
+        "agent:*"
+      ],
+      "reads_screen": false,
+      "sinks": [],
+      "summary": "Move {window} to workspace {workspace} on {monitor}",
+      "tier": 1,
+      "timeout_ms": 1500,
+      "undo": {
+        "how": "move the window back to the workspace it was on",
+        "kind": "previous"
+      }
+    },
+    {
+      "args": {
+        "additionalProperties": false,
+        "properties": {
+          "monitor": {
+            "description": "a monitor: its name, its place left to right (1-based), or a word",
+            "oneOf": [
+              {
+                "enum": [
+                  "eDP-1",
+                  "DP-3"
+                ],
+                "type": "string",
+                "x-enum": "monitors"
+              },
+              {
+                "maximum": 8,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "enum": [
+                  "focused",
+                  "laptop",
+                  "external",
+                  "left",
+                  "right",
+                  "$origin.monitor"
+                ],
+                "type": "string"
+              }
+            ]
+          },
+          "window": {
+            "description": "a window: its address, a word, or the most recent window of an app",
+            "oneOf": [
+              {
+                "enum": [
+                  "0x5010",
+                  "0x5020"
+                ],
+                "pattern": "^0x[0-9a-f]{1,16}$",
+                "type": "string",
+                "x-enum": "windows"
+              },
+              {
+                "enum": [
+                  "focused",
+                  "$origin.window"
+                ],
+                "type": "string"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "app": {
+                    "enum": [
+                      "firefox",
+                      "google-chrome",
+                      "kitty",
+                      "org.gnome.Nautilus"
+                    ],
+                    "type": "string",
+                    "x-enum": "apps"
+                  }
+                },
+                "required": [
+                  "app"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "required": [
+          "window",
+          "monitor"
+        ],
+        "type": "object"
+      },
+      "events": [
+        "movewindowv2",
+        "workspacev2"
+      ],
+      "id": "window.move_to_monitor",
+      "idempotent": true,
+      "note": "",
+      "post": [
+        "window_on_monitor"
+      ],
+      "pre": [
+        "unlocked",
+        "window_exists",
+        "monitor_exists"
+      ],
+      "principals": [
+        "owner-voice",
+        "owner-key",
+        "agent:*"
+      ],
+      "reads_screen": false,
+      "sinks": [],
+      "summary": "Move {window} to {monitor}",
+      "tier": 1,
+      "timeout_ms": 1500,
+      "undo": {
+        "how": "move the window back to the workspace it was on",
+        "kind": "previous"
+      }
+    },
+    {
+      "args": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "enum": [
+              "fullscreen",
+              "maximized"
+            ],
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "on",
+              "off",
+              "toggle"
+            ],
+            "type": "string"
+          },
+          "window": {
+            "description": "a window: its address, a word, or the most recent window of an app",
+            "oneOf": [
+              {
+                "enum": [
+                  "0x5010",
+                  "0x5020"
+                ],
+                "pattern": "^0x[0-9a-f]{1,16}$",
+                "type": "string",
+                "x-enum": "windows"
+              },
+              {
+                "enum": [
+                  "focused",
+                  "$origin.window"
+                ],
+                "type": "string"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "app": {
+                    "enum": [
+                      "firefox",
+                      "google-chrome",
+                      "kitty",
+                      "org.gnome.Nautilus"
+                    ],
+                    "type": "string",
+                    "x-enum": "apps"
+                  }
+                },
+                "required": [
+                  "app"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "required": [
+          "window"
+        ],
+        "type": "object"
+      },
+      "events": [
+        "fullscreen",
+        "activewindowv2"
+      ],
+      "id": "window.fullscreen",
+      "idempotent": false,
+      "note": "",
+      "post": [
+        "window_fullscreen"
+      ],
+      "pre": [
+        "unlocked",
+        "window_exists"
+      ],
+      "principals": [
+        "owner-voice",
+        "owner-key",
+        "agent:*"
+      ],
+      "reads_screen": false,
+      "sinks": [],
+      "summary": "Fullscreen {window} {state}",
+      "tier": 1,
+      "timeout_ms": 1500,
+      "undo": {
+        "how": "set it back",
+        "kind": "previous"
+      }
+    },
+    {
+      "args": {
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "enum": [
+              "on",
+              "off",
+              "toggle"
+            ],
+            "type": "string"
+          },
+          "window": {
+            "description": "a window: its address, a word, or the most recent window of an app",
+            "oneOf": [
+              {
+                "enum": [
+                  "0x5010",
+                  "0x5020"
+                ],
+                "pattern": "^0x[0-9a-f]{1,16}$",
+                "type": "string",
+                "x-enum": "windows"
+              },
+              {
+                "enum": [
+                  "focused",
+                  "$origin.window"
+                ],
+                "type": "string"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "app": {
+                    "enum": [
+                      "firefox",
+                      "google-chrome",
+                      "kitty",
+                      "org.gnome.Nautilus"
+                    ],
+                    "type": "string",
+                    "x-enum": "apps"
+                  }
+                },
+                "required": [
+                  "app"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "required": [
+          "window"
+        ],
+        "type": "object"
+      },
+      "events": [
+        "changefloatingmode"
+      ],
+      "id": "window.float",
+      "idempotent": false,
+      "note": "",
+      "post": [
+        "window_floating"
+      ],
+      "pre": [
+        "unlocked",
+        "window_exists"
+      ],
+      "principals": [
+        "owner-voice",
+        "owner-key",
+        "agent:*"
+      ],
+      "reads_screen": false,
+      "sinks": [],
+      "summary": "Float {window} {state}",
+      "tier": 1,
+      "timeout_ms": 1500,
+      "undo": {
+        "how": "set it back",
+        "kind": "previous"
+      }
+    },
+    {
+      "args": {
+        "additionalProperties": false,
+        "properties": {
+          "window": {
+            "description": "a window: its address, a word, or the most recent window of an app",
+            "oneOf": [
+              {
+                "enum": [
+                  "0x5010",
+                  "0x5020"
+                ],
+                "pattern": "^0x[0-9a-f]{1,16}$",
+                "type": "string",
+                "x-enum": "windows"
+              },
+              {
+                "enum": [
+                  "focused",
+                  "$origin.window"
+                ],
+                "type": "string"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "app": {
+                    "enum": [
+                      "firefox",
+                      "google-chrome",
+                      "kitty",
+                      "org.gnome.Nautilus"
+                    ],
+                    "type": "string",
+                    "x-enum": "apps"
+                  }
+                },
+                "required": [
+                  "app"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "required": [
+          "window"
+        ],
+        "type": "object"
+      },
+      "events": [
+        "movewindowv2",
+        "windowtitlev2"
+      ],
+      "id": "window.center",
+      "idempotent": true,
+      "note": "",
+      "post": [
+        "window_centered"
+      ],
+      "pre": [
+        "unlocked",
+        "window_exists",
+        "window_is_floating"
+      ],
+      "principals": [
+        "owner-voice",
+        "owner-key",
+        "agent:*"
+      ],
+      "reads_screen": false,
+      "sinks": [],
+      "summary": "Center {window}",
+      "tier": 1,
+      "timeout_ms": 1500,
+      "undo": {
+        "how": "move it back where it was",
+        "kind": "previous"
+      }
+    },
+    {
+      "args": {
+        "additionalProperties": false,
+        "properties": {
+          "app": {
+            "description": "a desktop entry id, without .desktop",
+            "enum": [
+              "firefox",
+              "google-chrome",
+              "kitty",
+              "org.gnome.Nautilus"
+            ],
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$",
+            "type": "string",
+            "x-enum": "apps"
+          }
+        },
+        "required": [
+          "app"
+        ],
+        "type": "object"
+      },
+      "events": [
+        "openwindow",
+        "activewindowv2"
+      ],
+      "id": "app.open",
+      "idempotent": false,
+      "note": "",
+      "post": [
+        "app_window_appeared"
+      ],
+      "pre": [
+        "unlocked",
+        "app_installed",
+        "shell_running"
+      ],
+      "principals": [
+        "owner-voice",
+        "owner-key",
+        "agent:*"
+      ],
+      "reads_screen": false,
+      "sinks": [],
+      "summary": "Open {app}",
+      "tier": 1,
+      "timeout_ms": 8000,
+      "undo": {
+        "how": "the window stays open (closing is not in phase 1); focus goes back",
+        "kind": "none"
+      }
+    },
+    {
+      "args": {
+        "additionalProperties": false,
+        "properties": {
+          "app": {
+            "description": "a desktop entry id, without .desktop",
+            "enum": [
+              "firefox",
+              "google-chrome",
+              "kitty",
+              "org.gnome.Nautilus"
+            ],
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$",
+            "type": "string",
+            "x-enum": "apps"
+          }
+        },
+        "required": [
+          "app"
+        ],
+        "type": "object"
+      },
+      "events": [
+        "openwindow",
+        "activewindowv2"
+      ],
+      "id": "app.focus_or_open",
+      "idempotent": true,
+      "note": "",
+      "post": [
+        "app_window_focused"
+      ],
+      "pre": [
+        "unlocked",
+        "app_installed"
+      ],
+      "principals": [
+        "owner-voice",
+        "owner-key",
+        "agent:*"
+      ],
+      "reads_screen": false,
+      "sinks": [],
+      "summary": "Bring up {app}",
+      "tier": 1,
+      "timeout_ms": 8000,
+      "undo": {
+        "how": "a window it opened stays open; focus goes back",
+        "kind": "none"
+      }
+    },
+    {
+      "args": {
+        "additionalProperties": false,
+        "properties": {
+          "page": {
+            "pattern": "^[a-z][a-z0-9-]{0,31}$",
+            "type": "string"
+          },
+          "panel": {
+            "enum": [
+              "calendar",
+              "power",
+              "launcher",
+              "settings",
+              "system",
+              "theme",
+              "keys",
+              "switcher",
+              "updates",
+              "media",
+              "timer",
+              "agents",
+              "usage",
+              "read",
+              "cleanup",
+              "meeting",
+              "commands",
+              "kura",
+              "notifications",
+              "controls",
+              "sound",
+              "clipboard",
+              "assistant"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "panel"
+        ],
+        "type": "object"
+      },
+      "events": [],
+      "id": "panel.open",
+      "idempotent": true,
+      "note": "panels take the keyboard: the owner's only",
+      "post": [
+        "panel_open"
+      ],
+      "pre": [
+        "unlocked",
+        "shell_running"
+      ],
+      "principals": [
+        "owner-voice",
+        "owner-key"
+      ],
+      "reads_screen": false,
+      "sinks": [],
+      "summary": "Open {panel}",
+      "tier": 1,
+      "timeout_ms": 5000,
+      "undo": {
+        "how": "close it",
+        "kind": "close"
+      }
+    },
+    {
+      "args": {
+        "additionalProperties": false,
+        "properties": {
+          "panel": {
+            "enum": [
+              "calendar",
+              "power",
+              "launcher",
+              "settings",
+              "system",
+              "theme",
+              "keys",
+              "switcher",
+              "updates",
+              "media",
+              "timer",
+              "agents",
+              "usage",
+              "read",
+              "cleanup",
+              "meeting",
+              "commands",
+              "kura",
+              "notifications",
+              "controls",
+              "sound",
+              "clipboard",
+              "assistant"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "panel"
+        ],
+        "type": "object"
+      },
+      "events": [],
+      "id": "panel.toggle",
+      "idempotent": false,
+      "note": "panels take the keyboard: the owner's only",
+      "post": [
+        "panel_toggled"
+      ],
+      "pre": [
+        "unlocked",
+        "shell_running"
+      ],
+      "principals": [
+        "owner-voice",
+        "owner-key"
+      ],
+      "reads_screen": false,
+      "sinks": [],
+      "summary": "Toggle {panel}",
+      "tier": 1,
+      "timeout_ms": 5000,
+      "undo": {
+        "how": "toggle it again",
+        "kind": "self_inverse"
+      }
+    },
+    {
+      "args": {
+        "additionalProperties": false,
+        "properties": {
+          "panel": {
+            "enum": [
+              "calendar",
+              "power",
+              "launcher",
+              "settings",
+              "system",
+              "theme",
+              "keys",
+              "switcher",
+              "updates",
+              "media",
+              "timer",
+              "agents",
+              "usage",
+              "read",
+              "cleanup",
+              "meeting",
+              "commands",
+              "kura",
+              "notifications",
+              "controls",
+              "sound",
+              "clipboard",
+              "assistant"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "events": [],
+      "id": "panel.close",
+      "idempotent": true,
+      "note": "",
+      "post": [
+        "panel_closed"
+      ],
+      "pre": [
+        "shell_running"
+      ],
+      "principals": [
+        "owner-voice",
+        "owner-key"
+      ],
+      "reads_screen": false,
+      "sinks": [],
+      "summary": "Close {panel}",
+      "tier": 1,
+      "timeout_ms": 5000,
+      "undo": {
+        "how": "open it again yourself",
+        "kind": "none"
+      }
+    },
+    {
+      "args": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "events": [],
+      "id": "session.lock",
+      "idempotent": true,
+      "note": "agents may not lock in phase 1",
+      "post": [
+        "session_locking"
+      ],
+      "pre": [
+        "shell_running"
+      ],
+      "principals": [
+        "owner-voice",
+        "owner-key"
+      ],
+      "reads_screen": false,
+      "sinks": [],
+      "summary": "Lock the screen",
+      "tier": 1,
+      "timeout_ms": 5000,
+      "undo": {
+        "how": "unlocking is yours",
+        "kind": "none"
+      }
+    },
+    {
+      "args": {
+        "additionalProperties": false,
+        "properties": {
+          "level": {
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "level"
+        ],
+        "type": "object"
+      },
+      "events": [],
+      "id": "volume.set",
+      "idempotent": true,
+      "note": "",
+      "post": [
+        "volume_is"
+      ],
+      "pre": [
+        "unlocked",
+        "audio_available"
+      ],
+      "principals": [
+        "owner-voice",
+        "owner-key",
+        "agent:*"
+      ],
+      "reads_screen": false,
+      "sinks": [],
+      "summary": "Set the volume to {level}%",
+      "tier": 1,
+      "timeout_ms": 1500,
+      "undo": {
+        "how": "set the old volume back",
+        "kind": "previous"
+      }
+    },
+    {
+      "args": {
+        "additionalProperties": false,
+        "properties": {
+          "delta": {
+            "maximum": 50,
+            "minimum": -50,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "delta"
+        ],
+        "type": "object"
+      },
+      "events": [],
+      "id": "volume.step",
+      "idempotent": false,
+      "note": "",
+      "post": [
+        "volume_is"
+      ],
+      "pre": [
+        "unlocked",
+        "audio_available"
+      ],
+      "principals": [
+        "owner-voice",
+        "owner-key",
+        "agent:*"
+      ],
+      "reads_screen": false,
+      "sinks": [],
+      "summary": "Change the volume by {delta}%",
+      "tier": 1,
+      "timeout_ms": 1500,
+      "undo": {
+        "how": "set the old volume back",
+        "kind": "previous"
+      }
+    },
+    {
+      "args": {
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "enum": [
+              "on",
+              "off",
+              "toggle"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "type": "object"
+      },
+      "events": [],
+      "id": "volume.mute",
+      "idempotent": false,
+      "note": "",
+      "post": [
+        "mute_is"
+      ],
+      "pre": [
+        "unlocked",
+        "audio_available"
+      ],
+      "principals": [
+        "owner-voice",
+        "owner-key",
+        "agent:*"
+      ],
+      "reads_screen": false,
+      "sinks": [],
+      "summary": "Mute {state}",
+      "tier": 1,
+      "timeout_ms": 1500,
+      "undo": {
+        "how": "set it back",
+        "kind": "previous"
+      }
+    },
+    {
+      "args": {
+        "additionalProperties": false,
+        "properties": {
+          "command": {
+            "enum": [
+              "play",
+              "pause",
+              "play-pause",
+              "next",
+              "previous"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "command"
+        ],
+        "type": "object"
+      },
+      "events": [],
+      "id": "media.control",
+      "idempotent": false,
+      "note": "",
+      "post": [
+        "media_state"
+      ],
+      "pre": [
+        "unlocked",
+        "player_available"
+      ],
+      "principals": [
+        "owner-voice",
+        "owner-key",
+        "agent:*"
+      ],
+      "reads_screen": false,
+      "sinks": [],
+      "summary": "Media: {command}",
+      "tier": 1,
+      "timeout_ms": 2000,
+      "undo": {
+        "how": "play/pause swap back; a skipped track is not skipped back",
+        "kind": "inverse"
+      }
+    },
+    {
+      "args": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "events": [
+        "activewindowv2",
+        "workspacev2",
+        "focusedmonv2"
+      ],
+      "id": "origin.return",
+      "idempotent": true,
+      "note": "",
+      "post": [
+        "at_origin"
+      ],
+      "pre": [
+        "unlocked",
+        "origin_known"
+      ],
+      "principals": [
+        "owner-voice",
+        "owner-key",
+        "agent:*"
+      ],
+      "reads_screen": false,
+      "sinks": [],
+      "summary": "Come back to where you were",
+      "tier": 1,
+      "timeout_ms": 1500,
+      "undo": {
+        "how": "put back the workspace each monitor showed and the focused window",
+        "kind": "journal"
+      }
+    }
+  ],
+  "aliases": [
+    {
+      "action": "panel.open",
+      "args": {
+        "panel": "launcher"
+      },
+      "phrase": "open launcher",
+      "verb": "open-launcher"
+    },
+    {
+      "action": "panel.open",
+      "args": {
+        "panel": "settings"
+      },
+      "phrase": "open settings",
+      "verb": "open-settings"
+    },
+    {
+      "action": "panel.open",
+      "args": {
+        "page": "shortcuts",
+        "panel": "settings"
+      },
+      "phrase": "show shortcuts",
+      "verb": "show-shortcuts"
+    },
+    {
+      "action": "panel.open",
+      "args": {
+        "panel": "system"
+      },
+      "phrase": "show system",
+      "verb": "show-system"
+    },
+    {
+      "action": "panel.open",
+      "args": {
+        "panel": "calendar"
+      },
+      "phrase": "show calendar",
+      "verb": "show-calendar"
+    },
+    {
+      "action": "panel.open",
+      "args": {
+        "page": "displays",
+        "panel": "settings"
+      },
+      "phrase": "show displays",
+      "verb": "show-displays"
+    },
+    {
+      "action": "panel.toggle",
+      "args": {
+        "panel": "controls"
+      },
+      "phrase": "open controls",
+      "verb": "open-controls"
+    },
+    {
+      "action": "panel.toggle",
+      "args": {
+        "panel": "sound"
+      },
+      "phrase": "show sound",
+      "verb": "show-sound"
+    },
+    {
+      "action": "panel.toggle",
+      "args": {
+        "panel": "notifications"
+      },
+      "phrase": "notifications",
+      "verb": "open-notifications"
+    },
+    {
+      "action": "panel.toggle",
+      "args": {
+        "panel": "clipboard"
+      },
+      "phrase": "clipboard",
+      "verb": "open-clipboard"
+    },
+    {
+      "action": "panel.open",
+      "args": {
+        "panel": "agents"
+      },
+      "phrase": "open agents",
+      "verb": "open-agents"
+    },
+    {
+      "action": "panel.open",
+      "args": {
+        "panel": "usage"
+      },
+      "phrase": "open usage",
+      "verb": "open-usage"
+    },
+    {
+      "action": "panel.open",
+      "args": {
+        "panel": "media"
+      },
+      "phrase": "open media",
+      "verb": "open-media"
+    },
+    {
+      "action": "panel.open",
+      "args": {
+        "panel": "theme"
+      },
+      "phrase": "open themes",
+      "verb": "open-themes"
+    },
+    {
+      "action": "panel.open",
+      "args": {
+        "panel": "updates"
+      },
+      "phrase": "open updates",
+      "verb": "open-updates"
+    },
+    {
+      "action": "panel.close",
+      "args": {},
+      "phrase": "close panel",
+      "verb": "close-panel"
+    },
+    {
+      "action": "session.lock",
+      "args": {},
+      "phrase": "lock screen",
+      "verb": "lock-screen"
+    }
+  ],
+  "never": [
+    "shell",
+    "exec",
+    "hyprctl dispatch/eval/keyword/kill",
+    "raw Lua",
+    "typing text",
+    "closing windows",
+    "approving an agent's tool call",
+    "changing policy, leases or the audit log",
+    "payments",
+    "sending messages"
+  ],
+  "v": 1
+}

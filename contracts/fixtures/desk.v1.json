@@ -1,0 +1,166 @@
+{
+  "clients": [
+    {
+      "address": "0x5020",
+      "app_id": "t3code",
+      "at": [
+        1930,
+        40
+      ],
+      "class": "t3code",
+      "floating": false,
+      "focus_order": 0,
+      "fullscreen": 0,
+      "hidden": false,
+      "initial_class": "t3code",
+      "mapped": true,
+      "monitor": "DP-3",
+      "pid": 4002,
+      "pinned": false,
+      "size": [
+        800,
+        600
+      ],
+      "title": {
+        "source": "window-title",
+        "text": "T3 Code",
+        "truncated": false,
+        "untrusted": true
+      },
+      "workspace": 12,
+      "workspace_name": "12",
+      "xwayland": false
+    },
+    {
+      "address": "0x5010",
+      "app_id": "kitty",
+      "at": [
+        10,
+        400
+      ],
+      "class": "kitty",
+      "floating": false,
+      "focus_order": 1,
+      "fullscreen": 0,
+      "hidden": false,
+      "initial_class": "kitty",
+      "mapped": true,
+      "monitor": "eDP-1",
+      "pid": 4001,
+      "pinned": false,
+      "size": [
+        800,
+        600
+      ],
+      "title": {
+        "source": "window-title",
+        "text": "~",
+        "truncated": false,
+        "untrusted": true
+      },
+      "workspace": 1,
+      "workspace_name": "1",
+      "xwayland": false
+    }
+  ],
+  "focus": {
+    "monitor": "DP-3",
+    "window": "0x5020",
+    "workspace": 12,
+    "workspace_n": 2
+  },
+  "monitors": [
+    {
+      "base": 0,
+      "description": {
+        "source": "monitor-edid",
+        "text": "Fake eDP-1",
+        "truncated": false,
+        "untrusted": true
+      },
+      "focused": false,
+      "height": 1440,
+      "internal": true,
+      "logical": [
+        1920,
+        1080
+      ],
+      "name": "eDP-1",
+      "ordinal": 1,
+      "scale": 1.3333,
+      "special": null,
+      "width": 2560,
+      "workspace": 1,
+      "workspace_n": 1,
+      "x": 0,
+      "y": 360
+    },
+    {
+      "base": 10,
+      "description": {
+        "source": "monitor-edid",
+        "text": "Fake DP-3",
+        "truncated": false,
+        "untrusted": true
+      },
+      "focused": true,
+      "height": 1440,
+      "internal": false,
+      "logical": [
+        2560,
+        1440
+      ],
+      "name": "DP-3",
+      "ordinal": 2,
+      "scale": 1.0,
+      "special": null,
+      "width": 2560,
+      "workspace": 12,
+      "workspace_n": 2,
+      "x": 1920,
+      "y": 0
+    }
+  ],
+  "privacy": {
+    "any": true,
+    "locked": false,
+    "private_take": null,
+    "secret_field": null,
+    "share_active": false,
+    "unknown": [
+      "private_take",
+      "secret_field"
+    ]
+  },
+  "rev": "788aa01918e66863",
+  "session": {
+    "keyboard_panel": false,
+    "locked": false,
+    "open_panel": "",
+    "palette_path": "/nonexistent/palette.json",
+    "theme": "kuwai-night",
+    "updated_at_ms": 1797280000000,
+    "v": 1
+  },
+  "taken_at_ms": 1797280000001,
+  "v": 1,
+  "workspace_model": "per_screen",
+  "workspaces": [
+    {
+      "id": 1,
+      "monitor": "eDP-1",
+      "n": 1,
+      "name": "1",
+      "special": false,
+      "windows": 1
+    },
+    {
+      "id": 12,
+      "monitor": "DP-3",
+      "n": 2,
+      "name": "12",
+      "special": false,
+      "windows": 1
+    }
+  ]
+}

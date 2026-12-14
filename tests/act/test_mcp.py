@@ -1,0 +1,82 @@
+"""kuwai mcp over stdio against the fake desktop: tools, annotations, a fixed principal, two-step apply."""
+import io
+import json
+
+from common import act, owner_desk
+
+import kuwai_mcp as mcp
+
+
+def session(tmp_path, name="claude"):
+    hy, ex, here = owner_desk(tmp_path)
+    return hy, ex, here, mcp.Server(ex, hy, mcp.agent_principal(name))
+
+
+def call(srv, name, args=None, mid=1):
+    r = srv.handle({"jsonrpc": "2.0", "id": mid, "method": "tools/call", "params": {"name": name, "arguments": args or {}}})
+    return r["result"]["structuredContent"], r["result"]["isError"]
+
+
+def test_handshake_and_tool_annotations(tmp_path):
+    hy, ex, here, srv = session(tmp_path)
+    lines = [json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t"}}}),
+             json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}),
+             json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}),
+             "not json",
+             json.dumps({"jsonrpc": "2.0", "id": 3, "method": "resources/list"})]
+    out = io.StringIO()
+    mcp.serve(srv, io.StringIO("\n".join(lines) + "\n"), out)
+    replies = [json.loads(l) for l in out.getvalue().splitlines()]
+    assert len(replies) == 4
+    assert replies[0]["result"]["protocolVersion"] == "2025-06-18"
+    tools = {t["name"]: t for t in replies[1]["result"]["tools"]}
+    assert set(tools) == {"desk_state", "desk_actions", "desk_plan", "desk_apply", "desk_undo"}
+    assert tools["desk_state"]["annotations"]["readOnlyHint"] is True
+    assert tools["desk_apply"]["annotations"]["readOnlyHint"] is False
+    assert all(t["annotations"]["openWorldHint"] is False for t in tools.values())
+    assert replies[2]["error"]["code"] == -32700 and replies[3]["error"]["code"] == -32601
+
+
+def test_agent_drives_only_with_a_lease_and_only_navigation(tmp_path):
+    hy, ex, here, srv = session(tmp_path)
+    st, err = call(srv, "desk_state")
+    assert not err and all("text" not in c["title"] for c in st["clients"])
+    cat_doc, _ = call(srv, "desk_actions")
+    ids = {a["id"] for a in cat_doc["actions"]}
+    assert "workspace.go" in ids and not any(i.startswith("panel.") for i in ids) and "session.lock" not in ids
+    hy.sharing = None
+    act.grant_lease(ex.store, "agent:claude", 600, hy.wall_ms())
+    res, err = call(srv, "desk_plan", {"steps": [{"action": "workspace.go", "args": {"workspace": 1, "monitor": 1}}]})
+    assert err and res["error"]["code"] == "privacy_sharing"
+    act.revoke_leases(ex.store, hy.wall_ms())
+    hy.sharing = "0"
+    res, err = call(srv, "desk_plan", {"steps": [{"action": "workspace.go", "args": {"workspace": 1, "monitor": 1}}]})
+    assert err and res["error"]["code"] == "lease_required"
+    act.grant_lease(ex.store, "agent:claude", 600, hy.wall_ms())
+    res, err = call(srv, "desk_plan", {"steps": [{"action": "workspace.go", "args": {"workspace": 1, "monitor": 1}}, {"action": "origin.return"}]})
+    assert not err, res
+    pid = res["plan_id"]
+    res, err = call(srv, "desk_apply", {"plan_id": pid})
+    assert not err and res["ok"] and hy.active == here
+    res, err = call(srv, "desk_plan", {"steps": [{"action": "panel.open", "args": {"panel": "launcher"}}]})
+    assert err and res["error"]["code"] == "principal_not_allowed"
+    res, err = call(srv, "desk_plan", {"steps": [{"action": "workspace.go", "args": {"workspace": 1}}], "principal": "owner-key"})
+    assert err and res["error"]["code"] == "bad_request"
+
+
+def test_an_agent_cannot_apply_or_undo_someone_elses_plan(tmp_path):
+    hy, ex, here, srv = session(tmp_path)
+    owner_plan = ex.plan({"v": 1, "principal": "owner-key", "steps": [{"action": "workspace.go", "args": {"workspace": 4}}]})
+    res, err = call(srv, "desk_apply", {"plan_id": owner_plan["plan_id"]})
+    assert err and res["error"]["code"] == "no_such_plan"
+    assert hy.log == []
+    ex.apply(owner_plan["plan_id"])
+    res, err = call(srv, "desk_undo")
+    assert err and res["error"]["code"] == "nothing_to_undo"
+
+
+def test_principal_names_are_sanitized():
+    assert mcp.agent_principal("Claude Code") == "agent:claude-code"
+    assert mcp.agent_principal("owner-key") == "agent:owner-key"
+    assert mcp.agent_principal("") == "agent:mcp"
+    assert act.valid_principal(mcp.agent_principal("../../x;rm"))
