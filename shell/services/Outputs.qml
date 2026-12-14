@@ -34,7 +34,6 @@ Singleton {
         return [p["api.bluez5.address"], p["api.bluez5.profile"], p["api.bluez5.codec"]].join("/");
     }).join(";")
     onTransportSignatureChanged: syncLive()
-    readonly property int liveSignature: readySinks.reduce((acc, n) => acc + (n.audio ? Math.round((n.audio.volume || 0) * 100) + (n.audio.muted ? 1 : 0) : 0), readySinks.length)
     property var live: []
     onLiveChanged: if (!pinned) settle.restart()
     function syncLive() {
@@ -42,7 +41,6 @@ Singleton {
         live = readySinks.map(n => describe(n));
     }
     onReadySinksChanged: syncLive()
-    onLiveSignatureChanged: syncLive()
     onReportChanged: syncLive()
     readonly property string liveDefault: PwState.defaultSink ? PwState.defaultSink.name || "" : ""
     onLiveDefaultChanged: if (!pinned) settle.restart()
@@ -342,7 +340,12 @@ Singleton {
         if (!n || !n.audio || pinned) return;
         n.audio.volume = Math.max(0, Math.min(1, v));
     }
-    readonly property real inUseVolume: { const d = present.find(p => p.name === inUse); return d && typeof d.volume === "number" ? d.volume : -1; }
+    readonly property var inUseNode: node(inUse)
+    readonly property real inUseVolume: {
+        if (inUseNode && inUseNode.audio && typeof inUseNode.audio.volume === "number") return inUseNode.audio.volume;
+        const d = present.find(p => p.name === inUse);
+        return d && typeof d.volume === "number" ? d.volume : -1;
+    }
     onInUseVolumeChanged: if (armed) Qt.callLater(root.noteVolume)
     function noteVolume() {
         if (!armed || pinned || inUseVolume < 0 || !knows(inUse)) return;

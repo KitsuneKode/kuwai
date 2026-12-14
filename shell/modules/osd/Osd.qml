@@ -417,7 +417,7 @@ Scope {
     property var jackPorts: null        // { "analog-input-mic": "available", … }
     Process {
         id: cardWatch
-        running: true
+        running: !Saver.screensOff
         command: ["setpriv", "--pdeathsig", "KILL", "--", "pactl", "subscribe"]
         stdout: SplitParser {
             onRead: line => {
@@ -426,9 +426,16 @@ Scope {
                 else if (root.sinkNeedsFallback && /^Event 'change' on sink #/.test(line)) sinkPoll.restart();
             }
         }
-        onExited: cardRetry.restart()
+        onExited: if (!Saver.screensOff) cardRetry.restart()
     }
-    Timer { id: cardRetry; interval: 5000; onTriggered: cardWatch.running = true }
+    Connections {
+        target: Saver
+        function onScreensOffChanged() {
+            if (Saver.screensOff) cardRetry.stop();
+            else jackCheck.restart();
+        }
+    }
+    Timer { id: cardRetry; interval: 5000; onTriggered: if (!Saver.screensOff) cardWatch.running = true }
     // A change while the list is being read is read again after: unplugging
     // and plugging back in quickly was one read, the second change lost.
     property bool jackAgain: false

@@ -19,10 +19,14 @@ Singleton {
         timer: "/usr/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga"
     })
 
+    property var lastPlayed: ({})
     function play(cue, force) {
         if (!force && (Saver.away || Notifs.muted)) return false;
         const path = cues[cue] || "";
         if (!path) return false;
+        const now = Date.now();
+        if (!force && lastPlayed[cue] && now - lastPlayed[cue] < 150) return false;
+        lastPlayed = Object.assign({}, lastPlayed, { [cue]: now });
         Quickshell.execDetached([
             "sh", "-c",
             '[ -r "$1" ] || exit 0; command -v pw-play >/dev/null && exec pw-play "$1"; command -v paplay >/dev/null && exec paplay "$1"',
