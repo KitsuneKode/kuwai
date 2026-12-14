@@ -34,12 +34,46 @@ Scope {
     readonly property string output: cue ? Screens.focusedName : ""
     property bool otherSide: false
     function moveAside() { if (cue) otherSide = !otherSide; }
+    property string turn: ""
+    property int seq: 0
+    property var dock: null
+    readonly property bool folding: !!dock && dock.state === "fold"
+    signal folded()
+    signal fresh()
+    function tell(state, monitor, at) {
+        seq++;
+        dock = K.dockWish(turn, seq, state, monitor, at);
+        if (folding) foldWait.restart(); else foldWait.stop();
+    }
+    function openAt(monitor, at) { if (turn) tell("open", monitor, at); }
+    function foldOn(monitor) { if (dock && dock.state === "open" && dock.monitor === monitor) tell("fold", monitor, dock); }
+    function foldDone() { foldWait.stop(); if (folding) folded(); }
+    function leave() {
+        if (dock && dock.state !== "gone") tell("gone", dock.monitor, null);
+        turn = "";
+    }
+    FileView {
+        path: root.folding ? Paths.runtime + "/kuwai/voxtype-pill-seat.json" : ""
+        watchChanges: root.folding
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: if (root.folding && K.folded(text(), root.seq)) root.foldDone()
+    }
+    Timer { id: foldWait; interval: Theme.exitMs + Theme.handoffMs; onTriggered: root.foldDone() }
     IpcHandler {
         target: "companion"
         function move(): void { root.moveAside(); }
     }
     onFocusChanged: if (focus) refresh.restart()
-    onCueChanged: if (cue) refresh.restart(); else otherSide = false
+    onCueChanged: {
+        if (cue) {
+            if (!turn) { turn = "t_" + Date.now(); fresh(); }
+            refresh.restart();
+        } else {
+            otherSide = false;
+            leave();
+        }
+    }
     Timer {
         id: refresh
         interval: Theme.durInstant
@@ -59,7 +93,7 @@ Scope {
                 else if (!safe) { hold.stop(); last = null; }
                 else if (last) hold.restart();
             }
-            onHereChanged: sync()
+            onHereChanged: { if (!here) root.foldOn(modelData.name); sync(); }
             onSafeChanged: sync()
             Component.onCompleted: sync()
             Connections {
@@ -119,7 +153,36 @@ Scope {
                         flyY.to = path.to.y;
                         fly.start();
                     }
-                    onPerchChanged: go()
+                    property bool pendingHop: false
+                    function hop() {
+                        if (pendingHop) return;
+                        if (ready && moving && docked && root.dock && root.dock.state === "open" && root.dock.monitor === seat.modelData.name) {
+                            pendingHop = true;
+                            root.foldOn(seat.modelData.name);
+                        } else go();
+                    }
+                    Connections {
+                        target: root
+                        function onFresh() { win.sayOpen(); }
+                        function onFolded() {
+                            if (!win.pendingHop) return;
+                            win.pendingHop = false;
+                            win.go();
+                        }
+                    }
+                    onPerchChanged: hop()
+                    readonly property bool docked: seat.here && ready && !fly.running && !pendingHop
+                        && Math.abs(homeX - perch.x) + Math.abs(homeY - perch.y) < 1
+                    function sayOpen() {
+                        if (!docked) return;
+                        const c = card.character;
+                        root.openAt(seat.modelData.name, K.dock(
+                            { width: Theme.screenSize(seat.modelData, "width", 0), height: Theme.screenSize(seat.modelData, "height", 0) },
+                            { x: homeX + c.x, y: homeY + c.y, w: c.width, h: c.height },
+                            { inset: Theme.s4, gap: Theme.s2, minW: Theme.sp(Theme.tagMaxW), minH: Theme.sp(Theme.s5 * 3),
+                              maxW: Theme.sp(Theme.cardWNarrow), prefer: root.otherSide ? "right" : "left" }));
+                    }
+                    onDockedChanged: sayOpen()
                     ParallelAnimation {
                         id: fly
                         NumberAnimation { id: flyX; target: card; property: "x"; duration: Theme.durSettle; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut }
@@ -128,10 +191,7 @@ Scope {
                     }
                     readonly property bool landed: seat.here && card.opacity > 0.98 && !fly.running
                         && Math.abs(homeX - perch.x) + Math.abs(homeY - perch.y) < 1
-                    mask: Region {
-                        item: win.landed ? card.character : null
-                        Region { item: win.landed && card.actions.visible ? card.actions : null }
-                    }
+                    mask: Region { item: win.landed ? card.character : null }
                     Component.onCompleted: { land(); ready = true; }
                     Connections {
                         target: root
@@ -154,7 +214,6 @@ Scope {
                         cue: seat.last || ({ pose: "rest", line: "" })
                         moving: seat.here && win.moving && !Idle.battery
                         energy: moving && DictationLive.commanding && !DictationLive.waking ? Math.min(1, DictationLive.level.glow || 0) : 0
-                        cancellable: DictationLive.phase === "do-listening" || cue.pose === "speak"
                         opacity: win.ready && seat.here ? 1 : 0
                         Behavior on opacity {
                             NumberAnimation { duration: seat.here ? Theme.enterMs : Theme.exitMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
@@ -176,11 +235,6 @@ Scope {
                                 Quickshell.execDetached(["sh", "-c", 'command -v shuush >/dev/null 2>&1 && exec shuush wake --cancel "$1"', "sh", String(root.reply.at)]);
                                 root.forget();
                             } else if (DictationLive.phase === "do-listening") DictationLive.cancel();
-                        }
-                        onReview: {
-                            if (!win.landed || !DictationLive.asking) return;
-                            if (root.cue.open) DictationLive.confirm(1);
-                            else DictationLive.open(seat.modelData.name);
                         }
                     }
                 }

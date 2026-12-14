@@ -211,7 +211,9 @@ describe('wiring', () => {
     const host = read('modules/voxtype/VoxtypeHost.qml');
     expect(host).toContain('const take = DictationLive.onStage || Activities.voxActive ? DictationLive.takeScreen : "";');
     expect(host).toContain('path: host.runtime + "/kuwai/voxtype-pill-ask"');
-    expect(host).toContain('if (a.open !== "sound" || !(Math.abs(Date.now() - Number(a.at)) < 5000)');
+    expect(host).toContain('if ((a.open !== "sound" && a.open !== "review") || !(Math.abs(Date.now() - Number(a.at)) < 5000)');
+    expect(host).toContain('if (a.open === "review") { if (DictationLive.asking) DictationLive.open(');
+    expect(host).toContain('if (host.kuu && host.kuu.state !== "gone" && host.kuu.monitor && Screens.present(host.kuu.monitor)) return host.kuu.monitor === name;');
     expect(read('modules/voxtype/VoxTarget.qml')).toContain('{ hide: Notifs.sharing, contrast: Theme.contrast, tag: tagAt ? Object.assign({ monitor: box.monitor }, tagAt) : null }');
   });
   test('the dictation panel never takes the keyboard from the window the words go to', () => {

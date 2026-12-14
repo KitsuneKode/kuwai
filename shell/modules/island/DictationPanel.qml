@@ -85,7 +85,6 @@ Item {
             DictationMark {
                 id: lead
                 lead: true
-                companionSize: Theme.sp(Theme.s5 + Theme.s4)
                 y: panel.commanding ? 0 : Math.round((title.contentHeight / Math.max(1, title.lineCount) - height) / 2)
             }
             Column {

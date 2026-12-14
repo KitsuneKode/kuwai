@@ -35,8 +35,13 @@
  *   glide: { stiffness: number, damping: number } | null, still: boolean,
  *   palette?: Record<string, string>, hide?: boolean, contrast?: boolean,
  *   under?: Record<string, number>, away?: boolean, seat?: string, at?: number,
- *   wait?: boolean, tag?: { monitor: string, x: number, y: number, w: number, h: number }
+ *   wait?: boolean, tag?: { monitor: string, x: number, y: number, w: number, h: number },
+ *   kuu?: KuuDock
  * }} PillWish
+ * @typedef {{
+ *   v: number, turn: string, seq: number, state: string, monitor: string,
+ *   anchor?: { x: number, y: number }, side?: string, room?: Rect, maxW?: number
+ * }} KuuDock
  */
 
 export const LOOK_MS = 60;
@@ -535,7 +540,7 @@ export function seatKey(box, field) {
  * @param {{ tier?: { stiffness: number, damping: number }, still?: boolean } | null | undefined} [motion]
  * @param {Record<string, unknown> | null | undefined} [colours]
  * @param {{ hide?: boolean, contrast?: boolean, tag?: { monitor: string, x: number, y: number, w: number, h: number } } | null | undefined} [seen]
- * @param {{ field?: Rect | null, under?: Record<string, number>, away?: boolean, kind?: string, at?: number, wait?: boolean } | null | undefined} [seat]
+ * @param {{ field?: Rect | null, under?: Record<string, number>, away?: boolean, kind?: string, at?: number, wait?: boolean, kuu?: KuuDock | null } | null | undefined} [seat]
  * @returns {PillWish}
  */
 export function pillWish(style, textScale, box, stroke, motion, colours, seen, seat) {
@@ -560,6 +565,11 @@ export function pillWish(style, textScale, box, stroke, motion, colours, seen, s
     if (seat && seat.at && seat.at > 0) wish.at = seat.at;
     if (seat && seat.wait) wish.wait = true;
     if (seen && seen.tag) wish.tag = { monitor: seen.tag.monitor, x: seen.tag.x, y: seen.tag.y, w: seen.tag.w, h: seen.tag.h };
+    const kuu = seat && seat.kuu;
+    if (kuu && kuu.v === 1 && ['open', 'fold', 'gone'].includes(kuu.state)) {
+        wish.kuu = kuu;
+        if (kuu.state !== 'gone') wish.seat = 'kuu';
+    }
     return wish;
 }
 

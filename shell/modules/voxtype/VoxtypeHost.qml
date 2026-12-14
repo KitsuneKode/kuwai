@@ -28,6 +28,7 @@ Scope {
     readonly property string dir: (Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share") + "/voxtype/quickshell"
     readonly property string styleFile: runtime + "/voxtype/quickshell-style.json"
     property bool hosting: false
+    property var kuu: null
     property bool installed: false
     FileView {
         id: stateReaderFile
@@ -195,6 +196,7 @@ Scope {
         if ("activeOutput" in osd) {
             const name = scr.name;
             osd.activeOutput = Qt.binding(() => {
+                if (host.kuu && host.kuu.state !== "gone" && host.kuu.monitor && Screens.present(host.kuu.monitor)) return host.kuu.monitor === name;
                 const take = DictationLive.onStage || Activities.voxActive ? DictationLive.takeScreen : "";
                 return take ? take === name : !Screens.focusedName || Screens.focusedName === name;
             });
@@ -296,8 +298,9 @@ Scope {
         onLoaded: {
             let a = {};
             try { a = JSON.parse(text() || "{}") || {}; } catch (e) { a = {}; }
-            if (a.open !== "sound" || !(Math.abs(Date.now() - Number(a.at)) < 5000) || Number(a.at) <= host.askedAt) return;
+            if ((a.open !== "sound" && a.open !== "review") || !(Math.abs(Date.now() - Number(a.at)) < 5000) || Number(a.at) <= host.askedAt) return;
             host.askedAt = Number(a.at);
+            if (a.open === "review") { if (DictationLive.asking) DictationLive.open(host.kuu && host.kuu.monitor || DictationLive.screen || Screens.focusedName); return; }
             if (!(Notifs.centerOpen && Notifs.centerTab === "sound")) Notifs.toggleCenter("sound", "pointer", DictationLive.screen || Screens.focusedName);
         }
     }

@@ -222,7 +222,7 @@ describe('the ring is wired as it is drawn', () => {
   test('the level comes from the pill\'s own bridge when this shell hosts it, peaks between ticks kept', () => {
     expect(ring).toContain('host && host.audio && host.audio.running ? host.audio : null');
     expect(ring).toMatch(/function onFrameReceived\(p\) \{ root\.held = Math\.max\(root\.held, p\); \}/);
-    expect(readFileSync(new URL('../../shell/shell.qml', import.meta.url), 'utf8')).toContain('VoxTarget { host: voxHost }');
+    expect(readFileSync(new URL('../../shell/shell.qml', import.meta.url), 'utf8')).toContain('VoxTarget { host: voxHost; kuu: companion.dock }');
   });
   test('nothing loops: no infinite animation, sampling only while the mic is heard', () => {
     expect(ring).not.toContain('Animation.Infinite');
@@ -441,7 +441,7 @@ describe('the island says where it ends', () => {
     expect(bar).toContain('onReachChanged: Island.setReach(screenName, reach)');
   });
   test('VoxTarget hands it to the pill, and looks again when focus moves mid-take', () => {
-    expect(target).toContain('{ under: VoxRing.under(Island.reaches, Theme.s2), away: on && address !== "", at: takeAt, kind: seatKind, field: seatKind === "field" ? field : null, wait: waiting }');
+    expect(target).toContain('{ under: VoxRing.under(Island.reaches, Theme.s2), away: on && address !== "", at: takeAt, kind: seatKind, field: seatKind === "field" ? field : null, wait: waiting, kuu: kuu }');
     expect(target).toMatch(/monitorremoved\|activewindowv2\)\//);
   });
 });

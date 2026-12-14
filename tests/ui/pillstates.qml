@@ -3,6 +3,7 @@ import QtQuick.Window
 import Quickshell
 import Quickshell.Io
 import qs.config
+import qs.modules.voxtype
 
 ShellRoot {
     Window {
@@ -69,6 +70,17 @@ ShellRoot {
             ["f-final", "Live words, then the cleaned text replaces them", {}, { take: "101" }, [[200, () => st("streaming")], [260, () => voice = "loud"], [400, () => words("so the idea is")], [600, () => words("so the idea is so the idea is we cache")], [800, () => { voice = "none"; st("transcribing"); }], [900, () => put("voxtype/pp_final", Date.now() + "\nSo the idea is we cache.")], [1400, null]]],
             ["f-burst", "Twenty new words in one update", {}, { take: "101" }, [[200, () => st("streaming")], [260, () => voice = "loud"], [400, () => words("first words here")], [600, () => words("first words here " + burst)], [1100, null]]],
             ["x-seat-gone", "After an ending the seat file is gone", {}, { take: "101" }, ending("ok", 1600)],
+            ["k-listen", "Kuu out, F10 held: the pill docked beside it", {}, { take: "201", kuu: "listen" }, [[100, () => put("voxtype/do.json", rec({ result: "listening", take_id: "201", class: "kitty", verb: "listen" }))], [200, () => st("streaming")], [260, () => voice = "loud"], [700, () => { pill.liveText = "show displays"; }], [1300, null]]],
+            ["k-wake", "Kuu out on the wake phrase: which panel", {}, { kuu: "listen" }, [[200, () => put("voxtype/do.json", rec({ result: "listening", verb: "wake" }))], [900, null]]],
+            ["k-think", "Kuu thinking: the pill matches what was said", {}, { take: "201", kuu: "think" }, [[100, () => put("voxtype/do.json", rec({ result: "listening", take_id: "201", class: "kitty" }))], [200, () => st("streaming")], [260, () => voice = "loud"], [700, () => { pill.liveText = "close kitty"; }], [900, () => { put("voxtype/do.json", rec({ result: "hearing", take_id: "201", class: "kitty" })); voice = "none"; st("transcribing"); }], [1500, null]]],
+            ["k-ask", "Kuu asks a wake question: Open or Leave it", {}, { kuu: "ask" }, [[200, () => put("voxtype/do.json", ask({ verb: "wake", say: "Show displays?", voice: true, choices: ["c0ffee01"] }))], [1000, null]]],
+            ["k-review", "Kuu asks: Review beside the answer", {}, { take: "201", kuu: "ask" }, command(() => ask({ take_id: "201", class: "kitty", verb: "close", say: "Close kitty?", voice: true, choices: ["c0ffee01"] }), 800)],
+            ["k-speak", "Kuu speaks the wake reply: its words in the pill", {}, { kuu: "speak" }, [[200, () => put("voxtype/do.json", rec({ result: "did", verb: "wake", say: "Show sound" }))], [400, () => put("voxtype/wake-speaking.json", JSON.stringify({ at_ms: Date.now(), command: "show sound" }))], [1100, null]]],
+            ["k-done", "Kuu done", {}, { take: "201", kuu: "done" }, command(() => rec({ result: "did", take_id: "201", class: "kitty", verb: "keys", say: "Pressed Enter" }), 600)],
+            ["k-miss", "Kuu missed it", {}, { take: "201", kuu: "miss" }, command(() => rec({ result: "miss", take_id: "201", class: "kitty", verb: "miss", heard: "frobnicate the widget" }), 700)],
+            ["k-cancel", "Kuu leaves it", {}, { take: "201", kuu: "rest" }, command(() => rec({ result: "cancelled", take_id: "201", class: "kitty", verb: "cancel" }), 500)],
+            ["k-fold", "Kuu about to hop: the pill folds toward it and says so", {}, { take: "201", kuu: "done" }, command(() => rec({ result: "did", take_id: "201", class: "kitty", verb: "keys", say: "Pressed Enter" }), 300).slice(0, -1).concat([[1500, () => put("kuwai/voxtype-pill.json", JSON.stringify(Object.assign(stage.wishOf(stage.states[stage.at]), stage.kuuWish("fold", 2))))], [1900, null]])],
+            ["k-gone", "Kuu gone: the pill takes its own seat again", {}, { take: "201", kuu: "gone" }, command(() => rec({ result: "did", take_id: "201", class: "kitty", verb: "keys", say: "Pressed Enter" }), 200).slice(0, -1).concat([[1350, () => put("kuwai/voxtype-pill.json", JSON.stringify(Object.assign(stage.wishOf(stage.states[stage.at]), stage.kuuWish("gone", 3))))], [1700, null]])],
             ["f-queued", "The next take while the last is written", {}, { take: "101" }, [[200, () => st("streaming")], [260, () => voice = "loud"], [400, () => words("the first take")], [600, () => st("transcribing")], [700, () => put("voxtype/take_id", "102")], [800, () => st("streaming")], [900, () => words("")], [1000, () => words("second")], [1200, () => words("second take")], [1600, null]]]
         ]
         readonly property string long: "okay so for the pill I think the thing that matters most is that it never reads the same words out twice"
@@ -168,7 +180,26 @@ ShellRoot {
         Process { id: files; onExited: stage.afterFiles() }
         property var afterFiles: function() {}
         function wishOf(s) {
-            return Object.assign({ style: "ticker", textScale: scale, under: { "": 42 }, palette: { listening: pal.listening, writing: pal.writing, done: pal.done, warn: pal.warn, bad: pal.bad } }, s[2]);
+            const w = Object.assign({ style: "ticker", textScale: scale, under: { "": 42 }, palette: { listening: pal.listening, writing: pal.writing, done: pal.done, warn: pal.warn, bad: pal.bad } }, s[2]);
+            return s[3].kuu ? Object.assign(w, { under: { "R": 42 } }, kuuWish("open", 1)) : w;
+        }
+        readonly property real kuuSize: Math.min(Theme.sp(124), 158)
+        readonly property var kuuBox: ({ x: width - 140 - kuuSize, y: height - Theme.s4 - kuuSize, w: kuuSize, h: kuuSize })
+        function kuuWish(state, seq) {
+            const b = kuuBox;
+            const k = { v: 1, turn: "t_rehearse", seq: seq, state: state, monitor: "R" };
+            if (state !== "gone") Object.assign(k, { anchor: { x: Math.round(b.x + b.w / 2), y: Math.round(b.y + b.h / 2) }, side: "left",
+                                                     room: { x: Theme.s4, y: Theme.s4, w: Math.round(b.x - Theme.s2 - Theme.s4), h: height - Theme.s4 * 2 }, maxW: Theme.sp(Theme.cardWNarrow) });
+            return { seat: state === "gone" ? "" : "kuu", kuu: k };
+        }
+        readonly property string kuuPose: at >= 0 && at < states.length ? String(states[at][3].kuu || "") : ""
+        CompanionCard {
+            id: kuuCard
+            z: 1
+            visible: stage.kuuPose !== "" && stage.kuuPose !== "gone" && !!stage.pill
+            cue: ({ pose: stage.kuuPose || "rest" })
+            x: stage.kuuBox.x + stage.kuuBox.w - width
+            y: stage.kuuBox.y - (height - stage.kuuBox.h) / 2
         }
         function prepare(s, then) {
             afterFiles = then;
@@ -176,7 +207,7 @@ ShellRoot {
             island = s[3].island || [0, 34, 200];
             const before = s[3];
             const mic = before.mic === "unfed" ? JSON.stringify({ ok: false, why: "unfed", say: "Your microphone isn’t reaching dictation", detail: "Easy Effects has no microphone to use" }) : JSON.stringify({ ok: true, why: "ok" });
-            files.command = ["sh", "-c", 'mkdir -p "$1/voxtype" "$1/kuwai"; cd "$1"; rm -f voxtype/sensitive_field voxtype/do.json voxtype/outcome.json voxtype/pid kuwai/vox-press kuwai/voxtype-pill-seat.json;'
+            files.command = ["sh", "-c", 'mkdir -p "$1/voxtype" "$1/kuwai"; cd "$1"; rm -f voxtype/sensitive_field voxtype/do.json voxtype/wake-speaking.json voxtype/outcome.json voxtype/pid kuwai/vox-press kuwai/voxtype-pill-seat.json;'
                              + ' printf %s "$2" > kuwai/voxtype-pill.json; printf %s "$3" > voxtype/take_id; printf %s "$4" > mic.json;'
                              + ' printf %s \'{"address":"0xa","class":"com.t3tools.T3Code","title":"kuwai","pid":7}\' > voxtype/target_window;'
                              + ' [ "$5" = 1 ] && : > voxtype/sensitive_field; [ -n "$6" ] && printf %s "$6" > voxtype/pid; :',
@@ -208,7 +239,7 @@ ShellRoot {
         function begin() {
             const s = states[at];
             t0 = Date.now();
-            pill = pillComp.createObject(pillLayer, { width: stage.width, height: stage.height, theme: fakeTheme, audio: fakeAudio });
+            pill = pillComp.createObject(pillLayer, Object.assign({ width: stage.width, height: stage.height, theme: fakeTheme, audio: fakeAudio }, s[3].kuu ? { screenName: "R" } : {}));
             if (!pill) { fail("the pill did not start: " + pillComp.errorString()); return; }
             steps = s[4].slice();
             stepper.interval = steps[0][0];
@@ -228,7 +259,10 @@ ShellRoot {
             }
             if (!card || card.opacity < 0.5) { fail(s[0] + ": the pill isn't showing"); return; }
             const said = find(card, c => c.text !== undefined && c.visible && c.opacity > 0.3 && String(c.text) !== "" && c.elide !== undefined && c.font && c.font.weight === Font.Medium);
-            console.log("PILL_STATE " + JSON.stringify({ id: s[0], label: s[1], pill: rect(card), said: said ? String(said.text) : "", take: pill.takeId, pending: pill.pending, queued: pill.queued,
+            const kuu = kuuCard.visible ? rect(kuuCard) : null;
+            const r = rect(card);
+            const both = kuu ? [Math.min(r[0], kuu[0]), Math.min(r[1], kuu[1]), Math.max(r[0] + r[2], kuu[0] + kuu[2]) - Math.min(r[0], kuu[0]), Math.max(r[1] + r[3], kuu[1] + kuu[3]) - Math.min(r[1], kuu[1])] : r;
+            console.log("PILL_STATE " + JSON.stringify({ id: s[0], label: s[1], pill: both, card: r, kuu: kuu, docked: pill.kuuHere === true, folded: pill.kuuFolded === true, said: said ? String(said.text) : "", take: pill.takeId, pending: pill.pending, queued: pill.queued,
                                                          line: [pill.tickOldText || "", pill.tickFreshText || ""].filter(x => x).join(" "), seat: pill.seatTop === true, seatFile: seat.trim() }));
             stage.contentItem.grabToImage(result => {
                 if (!result.saveToFile("/out/" + s[0] + ".png")) { stage.fail("capture failed: " + s[0]); return; }
