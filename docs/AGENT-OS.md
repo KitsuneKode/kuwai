@@ -43,6 +43,8 @@ kuwai-sandbox-session scenario bluetooth-forget --id k7q2
 
 `stop --all` stops every sandbox of this user, other agents' too; stop yours by id.
 
+`start --locale-conf FILE` starts Hyprland without `LANG`, as a session the greeter started, with FILE as the fake home's `~/.config/locale.conf`: what a bind starts then shows whether `hypr/kuwai/locale.lua` handed the locale on (`/proc/<pid>/environ` of a bind's child; Hyprland's own shows only its start).
+
 Monitor specifications (`--monitors`) accept presets `single` (`1920x1080@60:1`) and `dual` (`1920x1200@60:1.25,2560x1440@60:1`), or comma-separated `WxH[@HZ][:SCALE][+X+Y]` (shorthand `WxH@SCALE` such as `2560x1440@1,1920x1080@1.25` is also accepted).
 
 `hypr` allows only read-only queries (`monitors [all]`, `workspaces`, `activeworkspace`, `clients`, `activewindow`, `layers`, `binds`, `configerrors`, `devices`, `getoption <name>`, `cursorpos`, `version`, `rollinglog`, `globalshortcuts`, `layouts`, `workspacerules`, `animations`). Mutating requests (`eval`, `repl`, `dispatch`, `keyword`, `kill`, `output`, `plugin`, `setprop`, `reload`) are rejected with `hypr_query_not_allowed`.

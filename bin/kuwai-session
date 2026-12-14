@@ -1,4 +1,24 @@
 #!/bin/sh
+load_locale() {
+    [ -z "${LANG:-}" ] || return 0
+    file=${XDG_CONFIG_HOME:-$HOME/.config}/locale.conf
+    [ -r "$file" ] || file=/etc/locale.conf
+    [ -r "$file" ] || return 0
+    while IFS= read -r line || [ -n "$line" ]; do
+        line=${line#"${line%%[! 	]*}"}
+        line=${line#export }
+        key=${line%%=*}
+        [ "$key" != "$line" ] || continue
+        case $key in LANG|LANGUAGE|LC_*) ;; *) continue ;; esac
+        case $key in *[!A-Z_]*) continue ;; esac
+        eval "[ -z \"\${$key:-}\" ]" || continue
+        val=${line#*=}
+        val=${val%"${val##*[! 	]}"}
+        case $val in \"*\") val=${val#\"}; val=${val%\"} ;; \'*\') val=${val#\'}; val=${val%\'} ;; esac
+        [ -n "$val" ] && export "$key=$val"
+    done <"$file"
+}
+load_locale
 cfg=${XDG_CONFIG_HOME:-$HOME/.config}
 entry=$cfg/kuwai/hypr/hyprland.lua
 [ -f "$entry" ] || { grep -qs KUWAI_ROOT "$cfg/hypr/hyprland.lua" && entry=$cfg/hypr/hyprland.lua; }

@@ -323,6 +323,27 @@ def test_bootstrap_lua_and_fake_home_seeding(tmp_path):
     assert not (home / ".local/state/kuwai/channel").exists()
 
 
+def test_a_greeter_session_starts_without_lang_and_with_the_users_locale_conf(tmp_path):
+    wt = make_fake_worktree(tmp_path / "wt")
+    rt, meta = tmp_path / "rt", tmp_path / "meta"
+    rt.mkdir()
+    meta.mkdir()
+    (meta / "home").mkdir()
+    conf = tmp_path / "locale.conf"
+    conf.write_text("LANG=en_IN.UTF-8\n")
+    sbx.seed_locale_conf(meta / "home", conf)
+    assert (meta / "home/.config/locale.conf").read_text() == "LANG=en_IN.UTF-8\n"
+
+    def env_of(**kw):
+        argv = sbx.build_bwrap_argv(sid="k7q2", worktree=wt, rt_dir=rt, meta_dir=meta, render_node_path="/dev/dri/renderD128", user_fonts=tmp_path / "no-fonts", **kw)
+        return {argv[i + 1]: argv[i + 2] for i, a in enumerate(argv) if a == "--setenv"}
+
+    assert env_of()["LANG"] == "C.UTF-8"
+    assert "LANG" not in env_of(lang=None)
+    with pytest.raises(sbx.SandboxError):
+        sbx.seed_locale_conf(meta / "home", tmp_path)
+
+
 def test_reap_dead_and_idempotent_stop_and_concurrency_cap(tmp_path):
     base = tmp_path / "ksb"
     base.mkdir(mode=0o700)
