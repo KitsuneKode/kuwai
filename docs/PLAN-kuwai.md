@@ -5,6 +5,22 @@ they land. User wants: extremely secure, premium, tasteful, fast, Apple-grade.
 
 **2026-11-16: the order of work toward a public launch is in [PLAN-launch.md](PLAN-launch.md)** (in-flight worktrees, the 12 reported issues, references, pstack verification, clips).
 
+## STATE (2026-12-15) — reliability consolidation, Preview & next gates
+
+Landed in `kuwai/reliability-integration` (merging to `main`):
+- **Power & Idle:** Fixed indefinite Caffeine state blocking dim/lock/DPMS; split Computer vs Display Caffeine; Power & Idle shows effective active timers; verified 45-min dual-monitor idle→dim→lock→DPMS-off→wake cycle (89 MiB anon with displays off).
+- **Preview channel:** `bin/kuwai-preview` (`kuwai preview on|status|off`) stages a frozen session-scoped build without disturbing `stable`.
+- **Launcher, Clipboard, Shazam & UI:** Fixed launcher stale queries & `settings` ranking, Obsidian→`special:notes`, clipboard search/card arrow keys, hover-selection interference, scroll-fade shader, brand SVGs, Shazam waveform + BT monitor + right-click stop + cleanup + history dedupe + no spurious second `songrec` run on ordinary failure, active-time screen-time reminders.
+- **Audio & Sandbox hygiene:** Gated `IslandRest`, `SoundView`, `MediaPanel`, and `IslandHover` PipeWire trackers / `Media.watch()` when hidden; removed hardcoded `~/Depot/kuwai-sandbox` fallback in `OllamaService.qml` (uses `kuwai-ollama status` `sandboxDir` with XDG fallback).
+- **Kuu desktop companion:** Compact notch mark (`Kuu.qml`) + floating sprite companion (`VoiceCompanion.qml`, `Sprout.qml`, `CompanionCard.qml`, 12 layered sprites) reacting to F10 commands and opt-in Shuush wake replies.
+- **Audits archived:** Summary of the three 2026-12-10 Claude Fable 5.2 High audits preserved in [docs/research/2026-12-10-fable-ecosystem-audits.md](research/2026-12-10-fable-ecosystem-audits.md).
+
+Left (toward 9/10 across all disciplines):
+- [ ] **Real-hardware verification & promote:** Overnight NVIDIA memory & screensaver CPU measurement (live Preview measured 371 MiB Pss_Anon / 637 MiB RSS at 7 h 46 m), DDC brightness/DPMS, physical sleep drain, live SongRec BT check, then `kuwai promote` and push `main` + `stable`.
+- [ ] **Remaining P1/P2 audio/media optimizations:** `Media.qml` 1 Hz multi-player timer → reactive `Variants`, `Outputs.qml` decouple volume ticks from descriptor rebuilds, `Osd.qml` `cardWatch` pause on `Saver.screensOff`, `Sound.qml` cue coalesce.
+- [ ] **Sister repos (tracked separately):** `shussh` + `voxtype-fork-live` (Kuu real-voice model, Bluetooth ducking install, focus-per-pane, fork diet — dedicated thread); `reaper` (rename before public launch, native `ext-image-copy-capture-v1`, token sync, `no_screen_share` policy); `kura` (push `fc7fc13` + live OCR sidecars).
+- [ ] **Public-launch gates:** README truth pass, licensed-only media clips, `OllamaService` / Arch / single-monitor / AMD / Intel outside tester matrix (5–10 testers), capture binds 22 → 8.
+
 ## STATE (2026-11-28, early) — what landed overnight, what is left
 
 Landed (main, stable 64a94e8 and before): README tour and six clips over licensed
