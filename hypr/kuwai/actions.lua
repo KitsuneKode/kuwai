@@ -88,6 +88,7 @@ local function shown(w)
 end
 
 A.refused = nil
+local video_rects = {}
 
 function A.on_open(w)
 	if shown(w) and not w.active and A.keyboard_holder() then
@@ -102,6 +103,9 @@ function A.on_active(w, reason)
 end
 
 function A.on_gone(w)
+	if w and w.address then
+		video_rects[w.address] = nil
+	end
 	if w and w.address == A.refused then
 		A.refused = nil
 	end
@@ -292,6 +296,73 @@ end
 local function pair(t)
 	t = t or {}
 	return t.x or t[1] or 0, t.y or t[2] or 0
+end
+
+local function player_pip(w)
+	local addr = sel(w)
+	local old = video_rects[w.address]
+	if old then
+		video_rects[w.address] = nil
+		if not old.pinned and w.pinned then
+			dsp(hl.dsp.window.pin({ window = addr, action = "disable" }))
+		end
+		if old.floating then
+			dsp(hl.dsp.window.resize({ window = addr, x = old.width, y = old.height }))
+			dsp(hl.dsp.window.move({ window = addr, x = old.x, y = old.y }))
+		else
+			dsp(hl.dsp.window.float({ window = addr, action = "disable" }))
+		end
+		if old.fullscreen ~= 0 then
+			dsp(hl.dsp.window.fullscreen_state({ window = addr, action = "set", internal = old.fullscreen, client = old.client }))
+		end
+		return
+	end
+	local u = A.usable(w.monitor or hl.get_active_monitor())
+	local x, y = pair(w.at)
+	local width, height = pair(w.size)
+	video_rects[w.address] = { floating = w.floating, pinned = w.pinned, x = x, y = y, width = width, height = height,
+		fullscreen = w.fullscreen or 0, client = w.fullscreen_client or w.fullscreen or 0 }
+	unmaximize(w)
+	if not w.floating then
+		dsp(hl.dsp.window.float({ window = addr, action = "enable" }))
+	end
+	if not w.pinned then
+		dsp(hl.dsp.window.pin({ window = addr, action = "enable" }))
+	end
+	local scale = math.min(1, (u.w - 32) / PIP_SIZES.small[1], (u.h - 32) / PIP_SIZES.small[2])
+	local pw, ph = math.floor(PIP_SIZES.small[1] * scale), math.floor(PIP_SIZES.small[2] * scale)
+	dsp(hl.dsp.window.resize({ window = addr, x = pw, y = ph }))
+	dsp(hl.dsp.window.move({ window = addr, x = u.x + u.w - pw - 16, y = u.y + u.h - ph - 16 }))
+end
+
+local gecko = { firefox = true, zen = true, librewolf = true, floorp = true, ["app.zen_browser.zen"] = true,
+	["zen-browser"] = true, ["org.mozilla.firefox"] = true, ["io.gitlab.librewolf-community"] = true }
+local chrome = { ["google-chrome"] = true, ["google-chrome-stable"] = true, chrome = true, chromium = true,
+	["chromium-browser"] = true, ["org.chromium.chromium"] = true, ["com.google.chrome"] = true }
+
+function A.video(address, action)
+	if not address:match("^0x%x+$") then
+		return hl.dsp.no_op()
+	end
+	local w = hl.get_window("address:" .. address)
+	if not w or w.mapped == false or w.hidden then
+		return hl.dsp.no_op()
+	end
+	local c = (w.class or ""):lower()
+	local mpv = c == "mpv" or c == "io.mpv.mpv"
+	local vlc = c == "vlc" or c == "org.videolan.vlc"
+	if action == "captions" and (mpv or vlc) then
+		return hl.dsp.send_shortcut({ window = sel(w), mods = vlc and "SHIFT" or "", key = "v" })
+	elseif action == "pip" then
+		if gecko[c] then
+			return hl.dsp.send_shortcut({ window = sel(w), mods = "CTRL SHIFT", key = "bracketright" })
+		elseif chrome[c] then
+			return hl.dsp.send_shortcut({ window = sel(w), mods = "ALT", key = "p" })
+		elseif mpv or vlc then
+			player_pip(w)
+		end
+	end
+	return hl.dsp.no_op()
 end
 
 local function place(p, origin, room)

@@ -759,7 +759,7 @@
     {
       "key": "idleScreensWhileWork",
       "type": "boolean",
-      "default": true,
+      "default": false,
       "section": "power",
       "label": "Keep screens on while work runs",
       "detail": "",

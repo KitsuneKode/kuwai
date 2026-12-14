@@ -67,7 +67,7 @@ from the end of the hold or the last input, whichever is later.
 
 1. *Always* and *With Caffeine* show the saver before locking. The saver is not a lock.
 2. `idleNoSleepWhilePlaying`; 10 s after it stops, sleep may come.
-3. `idleScreensWhileWork`: an external monitor that sleeps can disconnect,
+3. `idleScreensWhileWork` (opt in): an external monitor that sleeps can disconnect,
    and Hyprland moves its windows. On the lock screen the same hold applies.
 4. With Keep awake set to *while work runs*.
 

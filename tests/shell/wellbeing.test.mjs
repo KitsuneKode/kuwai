@@ -117,7 +117,7 @@ describe('wellbeing break tracking', () => {
     expect(mins(s)).toBe(2);
   });
 
-  test('no nudge while away, held off or disabled, and at most one per 20 minutes', () => {
+  test('one nudge per active stretch, never while away, held off or disabled', () => {
     const s = W.create(0);
     tick(s, 0, 60 * MIN);
     expect(W.shouldNudgeBreak(s, 60 * MIN, { ...opts, enabled: false }).show).toBe(false);
@@ -127,9 +127,13 @@ describe('wellbeing break tracking', () => {
     tick(s, 60 * MIN, 79 * MIN);
     expect(W.shouldNudgeBreak(s, 79 * MIN, opts).show).toBe(false);
     W.advance(s, 80 * MIN);
-    expect(W.shouldNudgeBreak(s, 80 * MIN, opts)).toEqual({ show: true, mins: 80, text: '1 h 20 min on screen' });
+    expect(W.shouldNudgeBreak(s, 80 * MIN, opts).show).toBe(false);
     W.setAway(s, 81 * MIN, true, 0);
     expect(W.shouldNudgeBreak(s, 200 * MIN, opts).show).toBe(false);
+    W.setAway(s, 200 * MIN, false);
+    tick(s, 200 * MIN, 249 * MIN);
+    expect(W.shouldNudgeBreak(s, 249.75 * MIN, opts).show).toBe(false);
+    expect(W.shouldNudgeBreak(s, 250 * MIN, opts).show).toBe(true);
   });
 
   test('breakMins under 20 is held at 20', () => {

@@ -1283,13 +1283,13 @@ FocusScope {
                 title: "Wellbeing"
                 SettingsRow {
                     key: "breakReminders"
-                    label: "Break reminders"; detail: "A nudge after long stretches"
+                    label: "Break reminders"; detail: "Once per stretch. Five minutes away resets it."
                     Toggle { on: Settings.breakReminders; label: "Break reminders"; onToggled: Settings.set("breakReminders", !Settings.breakReminders) }
                 }
                 SettingsRow {
                     key: "breakMins"
                     visible: Settings.breakReminders
-                    label: "Every"
+                    label: "After"
                     Segmented {
                         options: [{ id: "40", label: "40 min" }, { id: "50", label: "50 min" }, { id: "60", label: "1 h" }, { id: "90", label: "90 min" }]
                         current: String(Settings.breakMins)

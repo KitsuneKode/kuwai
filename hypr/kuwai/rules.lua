@@ -24,6 +24,7 @@ end
 R.rule, R.layer = rule, layer
 
 rule({ name = "suppress-maximize", match = { class = ".*" }, suppress_event = "maximize" })
+rule({ name = "kuwai-obsidian-notes", match = { class = "(?i)^(md\\.obsidian\\.)?obsidian$" }, workspace = "special:notes" })
 
 rule({ name = "xwayland-menus", match = { class = "^$", title = "^$" }, no_blur = true })
 rule({

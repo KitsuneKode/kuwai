@@ -7,7 +7,6 @@
  */
 
 export const BREAK_RESET_MS = 5 * 60 * 1000;
-export const NUDGE_COOLDOWN_MS = 20 * 60 * 1000;
 export const TICK_MS = 60 * 1000;
 export const SUSPEND_JUMP_MS = 150 * 1000;
 const MAX_BACKDATE_MS = 3600 * 1000;
@@ -78,7 +77,7 @@ export function shouldNudgeBreak(state, now, opts) {
     const mins = Math.round(state.activeMs / 60000);
     if (!opts.enabled || opts.holdOff || state.away) return { show: false, mins };
     const every = Math.max(20, opts.breakMins || 50);
-    if (mins < every || (state.lastNudge > 0 && now - state.lastNudge < NUDGE_COOLDOWN_MS)) return { show: false, mins };
+    if (state.activeMs < every * 60000 || state.lastNudge > 0) return { show: false, mins };
     state.lastNudge = now;
     return { show: true, mins, text: formatOnScreen(mins) };
 }

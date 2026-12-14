@@ -4,7 +4,7 @@
 // ("Time for a break · 50 min on screen"). Time away (idle, the screensaver,
 // the screens off, the lock) never counts; five minutes away is a break and
 // starts the count again. Never over a fullscreen video, a screen share or
-// Focus: it waits, and asks again at most every 20 minutes.
+// Focus: it waits, then asks once per stretch.
 //
 // Sleep: past Settings.sleepAt (00:30) while you're still here, one calm
 // moment ("It's late · time to wind down"), then at most two softer ones,
@@ -20,7 +20,7 @@ import "screentime.mjs" as ST
 Singleton {
     id: root
 
-    readonly property bool holdOff: Notifs.muted || Notifs.fullscreenNow
+    readonly property bool holdOff: Notifs.muted || Notifs.fullscreenNow || Notifs.sharing || Idle.inCall || Idle.dictating || Clipboard.recSince > 0
     readonly property bool away: Saver.showing || Saver.screensOff || Saver.locked || (Idle.stWant.idle && Idle.stWant.watching === "")
     property var track: W.create(Date.now(), false)
     Component.onCompleted: track = W.create(Date.now(), away)
@@ -31,6 +31,7 @@ Singleton {
     }
     IdleMonitor { id: here; enabled: Settings.sleepReminder; timeout: 120; respectInhibitors: false }
     function rested() { W.rest(track, Date.now()); }
+    Connections { target: Settings; function onBreakRemindersChanged() { root.rested(); } }
 
     Timer {
         interval: W.TICK_MS; repeat: true

@@ -237,6 +237,23 @@ Singleton {
         actionProc.running = true;
     }
 
+    readonly property bool away: Saver.showing || Saver.locked || Saver.screensOff
+    function clear() {
+        if (watchers > 0 || staged) return;
+        dayData = ST.emptyDay();
+        weekData = ST.emptyWeek();
+        appData = ST.emptyApp();
+        selectedApp = "";
+        appLoading = false;
+        ready = false;
+        if (typeof gc === "function") Qt.callLater(gc);
+    }
+    onAwayChanged: if (away && watchers === 0 && !staged && ready) clear()
+    Timer {
+        interval: Theme.panelForgetMs
+        running: root.watchers === 0 && !root.staged && root.ready
+        onTriggered: root.clear()
+    }
     Timer {
         interval: Theme.panelPollMs * 3
         repeat: true

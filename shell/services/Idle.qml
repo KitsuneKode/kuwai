@@ -174,12 +174,18 @@ Singleton {
     readonly property string summary: {
         if (!enabled) return "External idle timers are in control"
         const parts = [battery ? "On battery" : "On power"]
+        if (steps.dim) parts.push("Dim after " + Ladder.afterText(steps.dim))
+        else if (Caffeine.displays) parts.push("Caffeine keeps displays on")
         if (steps.lock || steps.lockAnyway) parts.push("Lock after " + Ladder.afterText(steps.lock || steps.lockAnyway))
         else if (Caffeine.presenting) parts.push("Lock paused " + Caffeine.endsText)
         if (screensHeld) parts.push("Screens held for work")
-        else if (steps.lockedOff && steps.lock) parts.push("Screens off " + lockedOffText + " after lock")
+        else if (steps.lockedOff && (steps.lock || steps.lockAnyway)) parts.push("Screens off " + lockedOffText + " after lock")
+        else if (steps.off) parts.push("Screens off after " + Ladder.afterText(steps.off))
+        else if (!Settings.idlePowerOff) parts.push("Screen off disabled")
         if (Caffeine.working) parts.push(Caffeine.why)
         else if (musicHeld) parts.push("Sleep paused for music")
+        else if (Caffeine.on) parts.push("Sleep paused")
+        else if (steps.sleep) parts.push("Sleep after " + Ladder.afterText(steps.sleep))
         return parts.join(" · ")
     }
     readonly property var ruleKeys: ["idleAllowApps", "idleDenyApps"]
