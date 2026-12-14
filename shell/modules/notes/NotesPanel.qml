@@ -43,8 +43,25 @@ Scope {
 
     property var carets: ({})
     property bool resumeNext: false
+    readonly property bool away: Saver.showing || Saver.locked || Saver.screensOff
+    function cool() {
+        if (open || shownAtAll) return;
+        coolTimer.stop();
+        highlighter.clear();
+        editor = null;
+        filterField = null;
+        newField = null;
+        if (!dirty && !Notes.writing[activePath]) {
+            docText = "";
+            savedText = "";
+            docReady = false;
+        }
+    }
+    onAwayChanged: if (away && coolTimer.running) cool()
+    Timer { id: coolTimer; interval: Theme.panelForgetMs; onTriggered: root.cool() }
     onOpenChanged: {
         if (open) {
+            coolTimer.stop();
             query = "";
             sel = 0;
             picking = false;
@@ -54,6 +71,7 @@ Scope {
             if (editor && docReady) editor.seal(editor.cur);
             flush();
             if (editor && docReady) carets[activePath] = { row: editor.cur, pos: editor.caret() };
+            coolTimer.restart();
         }
     }
     onShownNotesChanged: sel = Math.max(0, Math.min(sel, shownNotes.length - 1))

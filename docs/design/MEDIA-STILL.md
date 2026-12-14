@@ -27,7 +27,8 @@ media surface then shows the same small still of the video, taken once:
    track title (`sourceWindow`); ambiguous matches show the note.
    The track and window address must still match when the picture arrives
    (`stillFits`). Losing that match or closing a privacy gate discards the
-   still, not just the visible thumbnail. Only a fresh match can replace it.
+   still, not just the visible thumbnail. The same track and window stay
+   on the note after discard. A new track or source can get a new still.
 4. **Small, then nothing live.** The first surface that shows the track and
    has no still claims the capture; the others wait for it. It makes one
    `ScreencopyView` (`live: false`, assigning the source requests the first
@@ -45,6 +46,11 @@ media surface then shows the same small still of the video, taken once:
    window that reads as private (Private Browsing, Incognito, InPrivate) is
    never captured. The lock screen never passes `player` or `frame`. The
    rehearsal's staged player never captures a real window.
+
+In a sandbox, `ipc ID test mediaStats` reports capture requests, whether a
+capture is pending, whether a still is stored and the position observer count.
+Opening the panel on another output must leave the request count unchanged.
+HTTPS artwork uses the same local download as the colour sampler.
 
 ## Limits
 

@@ -25,7 +25,7 @@ Singleton {
 
     // Players with something to show: a title, or playing. (Chromium apps
     // like T3 Code register an empty player that read "Unknown".)
-    readonly property var players: Mpris.players.values.filter(p => (p.trackTitle || "").trim() !== "" || p.playbackState === MprisPlaybackState.Playing)
+    readonly property var players: Mpris.players.values.filter(p => p.playbackState === MprisPlaybackState.Playing || (p.trackTitle || "").trim() !== "")
     property var active: null
     // What a track is called and where it plays, for people (mediaText.js):
     // browsers hand over page titles ("Watch … - JioHotstar") and their own
@@ -69,8 +69,7 @@ Singleton {
         staged = true;
         active = Object.assign({ positionChanged() {}, togglePlaying() {}, next() {}, previous() {}, raise() {} }, p);
     }
-    // Playback states change without the list changing; a cheap look each second.
-    Timer { interval: 1000; running: root.players.length > 1 || (!root.active && root.players.length > 0); repeat: true; triggeredOnStart: true; onTriggered: root.pick() }
+    onStagedChanged: if (!staged) pick()
 
     // ── Position ─────────────────────────────────────────────────────────
     // Surfaces that show the time say so (watch/unwatch); then it ticks.
@@ -79,7 +78,7 @@ Singleton {
     function unwatch() { watchers = Math.max(0, watchers - 1); }
     Timer {
         interval: 500; repeat: true
-        running: root.watchers > 0 && root.playing && !!root.active && root.active.positionSupported
+        running: root.watchers > 0 && root.playing && !!root.active && root.active.positionSupported && !Saver.showing && !Saver.locked && !Saver.screensOff
         onTriggered: if (root.active && root.active.positionSupported && (root.staged || root.players.indexOf(root.active) >= 0)) root.active.positionChanged()
     }
     readonly property real length: active && active.lengthSupported && (staged || players.indexOf(active) >= 0) ? active.length : 0
@@ -103,17 +102,17 @@ Singleton {
     // only, 6 MB and 6 s at most, a week kept) and quantized from there.
     readonly property bool artRemote: /^https:\/\//.test(art)
     readonly property string safeArt: /^file:\/\//i.test(art) ? art : artRemote ? artLocal : ""
+    readonly property string cover: artRemote ? artLocal : art
     readonly property string artCache: (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache") + "/kuwai/art"
     property string artLocal: ""
     onArtChanged: fetchArt()
     Component.onCompleted: fetchArt()        // a song already playing when the shell starts
     function fetchArt() {
         artLocal = "";
-        if (!artRemote) return;
+        if (!artRemote || artFetch.running) return;
         artFetch.want = art;
         artFetch.file = artCache + "/" + Qt.md5(art);
-        artFetch.running = false;
-        Qt.callLater(() => { artFetch.running = true; });
+        artFetch.running = true;
     }
     Process {
         id: artFetch
@@ -121,11 +120,14 @@ Singleton {
         property string file: ""
         command: ["sh", "-c", 'mkdir -p "$1" || exit 1; if [ ! -s "$2" ]; then curl -fsS --proto =https --max-time 6 --max-filesize 6000000 -o "$2.tmp" "$3" && mv -f "$2.tmp" "$2" || { rm -f "$2.tmp"; exit 1; }; fi; find "$1" -type f -mtime +7 -delete 2>/dev/null; exit 0',
                   "sh", root.artCache, file, want]
-        onExited: code => { if (code === 0 && want === root.art) root.artLocal = "file://" + file; }
+        onExited: code => {
+            if (want !== root.art) Qt.callLater(root.fetchArt);
+            else if (code === 0) root.artLocal = "file://" + file;
+        }
     }
     ColorQuantizer {
         id: quant
-        source: root.artRemote ? root.artLocal : root.art
+        source: root.safeArt
         depth: 3
         rescaleSize: 64
     }

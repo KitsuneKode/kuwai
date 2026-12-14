@@ -34,6 +34,12 @@ Item {
     z: 25
 
     Spring { id: t; tier: Theme.surfaceIn; epsilon: 0.001 }
+    onVisibleChanged: if (!visible && !open) {
+        entry = null;
+        full = "";
+        raw = false;
+        rendered = { kind: "text" };
+    }
     onOpenChanged: {
         t.target = open ? 1 : 0;
         if (Theme.reduceMotion) t.settle();
@@ -108,9 +114,9 @@ Item {
         border.color: ql.editing ? Qt.alpha(Theme.accent, 0.65) : Qt.rgba(1, 1, 1, 0.10 * Math.min(1, t.value))
 
         Image {
-            visible: ql.isImage
+            visible: ql.visible && ql.isImage
             anchors.fill: parent
-            source: ql.isImage ? Clipboard.thumb(ql.entry) : ""
+            source: ql.visible && ql.isImage ? Clipboard.thumb(ql.entry) : ""
             // Decoded at the pixels it lands on, not stretched from a thumbnail.
             sourceSize: Qt.size(Math.round(ql.to.width * 2), Math.round(ql.to.height * 2))
             fillMode: Image.PreserveAspectCrop
@@ -128,7 +134,7 @@ Item {
             visible: !!(first && first.preview)
             anchors.fill: parent
             anchors.margins: 10
-            source: visible ? "file://" + first.preview : ""
+            source: ql.visible && visible ? "file://" + first.preview : ""
             sourceSize: Qt.size(Math.round(ql.to.width * 2), Math.round(ql.to.height * 2))
             fillMode: Image.PreserveAspectFit
             asynchronous: true
@@ -185,10 +191,10 @@ Item {
             }
         }
         Image {
-            visible: ql.rich && ql.rendered.kind === "mermaid" && !!ql.rendered.image
+            visible: ql.visible && ql.rich && ql.rendered.kind === "mermaid" && !!ql.rendered.image
             anchors.fill: parent
             anchors.margins: 22
-            source: ql.rendered.image ? "file://" + ql.rendered.image : ""
+            source: visible ? "file://" + ql.rendered.image : ""
             sourceSize: Qt.size(Math.round(ql.to.width * 2), Math.round(ql.to.height * 2))
             fillMode: Image.PreserveAspectFit
             asynchronous: true

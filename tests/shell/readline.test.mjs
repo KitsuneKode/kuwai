@@ -70,9 +70,12 @@ describe("where readline is wired", () => {
   test("the clipboard search edits only while it has focus in browse, so Ctrl+A on an empty search still marks all", () => {
     const src = read("shell/modules/clipboard/ClipboardPanel.qml");
     const at = src.indexOf("Readline.applyReadline(");
-    const guard = src.slice(src.lastIndexOf("\n", src.lastIndexOf("if (", at)), at);
+    const guard = src.slice(src.lastIndexOf('if (mode === "browse"', at), at);
     expect(guard).toContain('mode === "browse"');
     expect(guard).toContain("field.activeFocus");
+    expect(guard).toContain('field.text !== ""');
+    expect(guard).toContain("Qt.Key_Left");
+    expect(guard).toContain("Qt.Key_Right");
     expect(src).toContain("ctrl && k === Qt.Key_A && field && field.text === \"\") markAll()");
   });
 });

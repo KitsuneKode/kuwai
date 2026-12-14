@@ -146,12 +146,13 @@ Singleton {
             }
         }
     }
+    readonly property bool away: Saver.showing || Saver.locked || Saver.screensOff
     Timer {
         id: sunTimer
         interval: 60000
         repeat: true
         triggeredOnStart: true
-        running: Settings.wallDayNight
+        running: Settings.wallDayNight && !root.away
         onTriggered: if (!sunProbe.running) sunProbe.running = true
     }
     Process {

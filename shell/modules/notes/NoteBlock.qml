@@ -206,7 +206,9 @@ FocusScope {
             visible: block.drawn
             width: Math.min(parent.width, implicitWidth > 0 ? implicitWidth / 2 : parent.width)
             height: implicitWidth > 0 ? width * implicitHeight / implicitWidth : 0
+            sourceSize.width: Math.max(Theme.sp(320), Math.round(parent.width * 2))
             asynchronous: true
+            cache: false
             fillMode: Image.PreserveAspectFit
             source: block.coded && !block.editing && block.lit && block.lit.image ? "file://" + block.lit.image : ""
             Accessible.role: Accessible.Graphic

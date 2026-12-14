@@ -22,7 +22,8 @@ Singleton {
     readonly property string bin: Paths.bin + "/kuwai-ollama"     // the running channel's copy, not the dev checkout
     readonly property string runtimeDir: (Quickshell.env("XDG_RUNTIME_DIR") || ("/run/user/" + Quickshell.env("UID"))) + "/kuwai/ai"
 
-    property string status: "offline" // "ready" | "loading" | "offline"
+    property string status: "offline"
+    property string sandboxRoot: "" // "ready" | "loading" | "offline"
     property string model: ""
     // Chat (answers, search, prices, what's on screen; reads, never changes) or Agent (files,
     // sandbox, plans, your machine with approval). Saved per chat; a new chat keeps the last one.
@@ -732,6 +733,7 @@ Singleton {
         let data;
         try { data = JSON.parse(text); } catch (e) { data = null; }
         const ready = data && data.status === "ready" && Array.isArray(data.models);
+        if (data && typeof data.sandboxDir === "string" && data.sandboxDir.trim()) root.sandboxRoot = data.sandboxDir.trim();
         const names = ready ? data.models.filter(m => typeof m === "string" && m.trim()) : [];
         root.status = ready ? "ready" : "offline";
         root.availableModels = names;
@@ -952,8 +954,8 @@ function onPanelClosed() {
     // (host_root, chat_slug): KUWAI_SANDBOX_DIR overrides the root, and leading
     // dots are stripped so an id cannot land on ".", ".." or ".home".
     function sandboxDir(chatId) {
-        // The jail (bin/kuwai_sandbox.py host_root): ~/Depot/kuwai-sandbox, where you can watch it.
-        const base = (Quickshell.env("KUWAI_SANDBOX_DIR") || (Quickshell.env("HOME") + "/Depot/kuwai-sandbox")).replace(/\/+$/, "");
+        const xdg = (Quickshell.env("XDG_DATA_HOME") || (Quickshell.env("HOME") + "/.local/share")).replace(/\/+$/, "");
+        const base = (Quickshell.env("KUWAI_SANDBOX_DIR") || root.sandboxRoot || (xdg + "/kuwai-data/sandbox")).replace(/\/+$/, "");
         const slug = String(chatId || root.activeSessionId || "").replace(/[^A-Za-z0-9_.-]/g, "").replace(/^\.+/, "").slice(0, 64) || "scratch";
         return base + "/" + slug;
     }
@@ -1337,12 +1339,21 @@ function onPanelClosed() {
         // It restarts on the next request if it ever dies; anything in flight asks again.
         onExited: { root.renderWaiting = ({}); root.renderKeys = ({}); root.renderTick++; }
     }
+    readonly property bool away: Saver.showing || Saver.locked || Saver.screensOff
+    function coolCaches() {
+        if (Assistant.open || Object.keys(root.renderKeys).length > 0) return;
+        renderProc.running = false;
+        htmlCache = Caches.htmlCache();
+        if (searchFor !== "" || Object.keys(searchHits).length > 0) { searchHits = ({}); searchFor = ""; }
+        if (typeof gc === "function") Qt.callLater(gc);
+    }
+    onAwayChanged: if (away && !Assistant.open && !root.streaming) coolCaches()
     Timer {
         id: renderIdle
         interval: 180000
         onTriggered: {
             if (Assistant.open || Object.keys(root.renderKeys).length > 0) restart();
-            else renderProc.running = false;
+            else root.coolCaches();
         }
     }
     Connections {

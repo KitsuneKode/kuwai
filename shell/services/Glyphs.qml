@@ -20,6 +20,23 @@ Singleton {
     property var glyphs: []
     property bool wantEmoji: false
     property bool wantGlyphs: false
+    readonly property bool away: Saver.showing || Saver.locked || Saver.screensOff
+    function cool() {
+        if (Island.panel === "launcher") return;
+        const had = wantEmoji || wantGlyphs || emoji.length > 0 || glyphs.length > 0;
+        if (!had) return;
+        wantEmoji = false;
+        wantGlyphs = false;
+        emoji = [];
+        glyphs = [];
+        if (typeof gc === "function") Qt.callLater(gc);
+    }
+    onAwayChanged: if (away) cool()
+    Timer {
+        interval: Theme.panelForgetMs * 5
+        running: Island.panel !== "launcher" && (root.wantEmoji || root.wantGlyphs || root.emoji.length > 0 || root.glyphs.length > 0)
+        onTriggered: root.cool()
+    }
 
     property var usage: ({})
     FileView {

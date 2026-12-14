@@ -23,18 +23,18 @@ Item {
         : art.stillShown && still.implicitHeight > 0 ? still.implicitWidth / still.implicitHeight
         : 1
     readonly property bool wide: aspect > 1.3
-    readonly property bool wants: art.mine && art.lacksArt && art.visible && art.frame.wanted
+    readonly property bool wants: art.mine && art.lacksArt && (art.visible || art.capturing) && art.frame.wanted
 
     function settleClaim() {
         if (!art.frame) return;
         if (art.wants) art.frame.claim(art);
         else art.frame.release(art);
     }
-    function keep() {
+    function keep(ticket) {
         const v = art.shotView;
-        if (!art.capturing || !v || !v.hasContent) return;
+        if (!art.capturing || !v || !v.hasContent || v.grabbing || art.frame.generation !== ticket) return;
+        v.grabbing = true;
         const s = art.frame.size(v.sourceSize.width, v.sourceSize.height);
-        const ticket = art.frame.generation;
         if (!shot.item.grabToImage(r => {
             if (art.frame && art.frame.generation === ticket) art.frame.store(art, r);
         }, Qt.size(s.width, s.height))) art.frame.fail(art);
@@ -51,7 +51,7 @@ Item {
     Image {
         id: img
         anchors.fill: parent
-        source: art.source || ""
+        source: art.visible ? art.source || "" : ""
         sourceSize: Qt.size(Math.round(art.px * 1.78), 0)
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
@@ -61,7 +61,7 @@ Item {
         id: still
         anchors.fill: parent
         visible: art.stillShown
-        source: art.mine && art.lacksArt ? art.frame.url : ""
+        source: art.visible && art.mine && art.lacksArt ? art.frame.url : ""
         cache: false
         fillMode: Image.PreserveAspectCrop
         smooth: true
@@ -81,9 +81,15 @@ Item {
                 width: parent.width * 1.25
                 height: parent.height * 1.25
                 live: false
-                onHasContentChanged: if (hasContent) Qt.callLater(art.keep)
-                onStopped: if (art.frame) art.frame.fail(art)
-                Component.onCompleted: captureSource = art.frame.window.wayland
+                property bool grabbing: false
+                property int ticket: -1
+                onHasContentChanged: if (hasContent) Qt.callLater(art.keep, ticket)
+                onStopped: if (art.frame && ticket === art.frame.generation) art.frame.fail(art)
+                Component.onCompleted: {
+                    if (!art.frame.begin(art)) return;
+                    ticket = art.frame.generation;
+                    captureSource = art.frame.window.wayland;
+                }
             }
         }
     }

@@ -48,7 +48,9 @@ def model_context(info):
 
 
 def cmd_status():
-    status = {"status": "offline", "models": [], "running": [], "info": {}}
+    sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+    import kuwai_sandbox as sb
+    status = {"status": "offline", "models": [], "running": [], "info": {}, "sandboxDir": str(sb.host_root())}
     try:
         if urllib.parse.urlsplit(OLLAMA_HOST).hostname not in ("localhost", "127.0.0.1", "::1"):
             print(json.dumps(status))

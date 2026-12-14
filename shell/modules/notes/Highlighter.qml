@@ -19,6 +19,14 @@ Scope {
     property real startedAt: 0
     signal ready(string key)
 
+    function clear() {
+        settle.stop();
+        store = C.store(300, 2000000);
+        queue = [];
+        waiting = ({});
+        flight = ({});
+        payload = "";
+    }
     function look(key) {
         return C.get(store, key);
     }
@@ -64,6 +72,8 @@ Scope {
         if (!a) return;
         if (r.image) {
             C.put(store, a.key, { image: r.image });
+            delete waiting[a.key];
+            a.answered = true;
             ready(a.key);
             return;
         }

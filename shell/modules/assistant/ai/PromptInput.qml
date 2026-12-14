@@ -297,6 +297,7 @@ Rectangle {
                                 sourceSize.width: 60
                                 fillMode: Image.PreserveAspectCrop
                                 asynchronous: true
+                                cache: false
                             }
                         }
                         Icon {

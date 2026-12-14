@@ -978,15 +978,19 @@ Singleton {
     readonly property bool away: Saver.showing || Saver.locked || Saver.screensOff
     onAwayChanged: if (away && !open) coolCaches()
     function coolCaches() {
-        if (Object.keys(renders).length > 0) renders = ({});
-        if (Object.keys(fileInfo).length > 0) fileInfo = ({});
-        if (shotItems.length > 0) { shotItems = []; shotState = "loading"; }
-        if (dictationItems.length > 0) { dictationItems = []; dictationState = "loading"; }
+        let dropped = false;
+        if (Object.keys(renders).length > 0) { renders = ({}); dropped = true; }
+        if (Object.keys(fileInfo).length > 0) { fileInfo = ({}); dropped = true; }
+        if (thumbs && Object.keys(thumbs).length > 0) { thumbs = ({}); dropped = true; }
+        if (typeof thumbRetryAt !== "undefined" && thumbRetryAt && Object.keys(thumbRetryAt).length > 0) { thumbRetryAt = ({}); dropped = true; }
+        if (shotItems.length > 0) { shotItems = []; shotState = "loading"; dropped = true; }
+        if (dictationItems.length > 0) { dictationItems = []; dictationState = "loading"; dropped = true; }
+        if (dropped && typeof gc === "function" && typeof Qt !== "undefined") Qt.callLater(gc);
     }
     Timer {
         id: cacheCool
         interval: Theme.panelForgetMs
-        running: !root.open && (Object.keys(root.renders).length > 0 || Object.keys(root.fileInfo).length > 0 || root.shotItems.length > 0 || root.dictationItems.length > 0)
+        running: !root.open && (Object.keys(root.renders).length > 0 || Object.keys(root.fileInfo).length > 0 || Object.keys(root.thumbs).length > 0 || root.shotItems.length > 0 || root.dictationItems.length > 0)
         onTriggered: root.coolCaches()
     }
     function pruneCaches() {

@@ -24,8 +24,8 @@ Singleton {
     property string glyph: "\u{f0599}"
     readonly property string location: Settings.weatherLocation || ""
     readonly property bool automatic: location === ""
-    onLocationChanged: relocate.restart()
-    Timer { id: relocate; interval: 1500; onTriggered: if (!fetch.running) fetch.running = true }
+    onLocationChanged: { fetchedAt = 0; relocate.restart(); }
+    Timer { id: relocate; interval: 1500; onTriggered: if (!root.away && !fetch.running) fetch.running = true }
     property string place: ""                 // the place wttr.in answered for (nearest_area)
 
     // wttr/WWO weather codes → Material Design glyphs (Symbols Nerd Font).
@@ -74,12 +74,13 @@ Singleton {
             }
         }
     }
-    Timer { id: retry; interval: 2 * 60 * 1000; onTriggered: fetch.running = true }
+    readonly property bool away: Saver.showing || Saver.locked || Saver.screensOff
+    Timer { id: retry; interval: 2 * 60 * 1000; onTriggered: if (!root.away && !fetch.running) fetch.running = true }
     Timer {
-        interval: 30 * 60 * 1000; running: true; repeat: true; triggeredOnStart: true
+        interval: 30 * 60 * 1000; running: !root.away; repeat: true; triggeredOnStart: true
         onTriggered: {
             if (root.ok && root.fetchedAt > 0 && Date.now() - root.fetchedAt > 90 * 60 * 1000) root.stale = true;
-            fetch.running = true;
+            if (!fetch.running && (!root.ok || root.stale || Date.now() - root.fetchedAt >= interval - 10000)) fetch.running = true;
         }
     }
 }

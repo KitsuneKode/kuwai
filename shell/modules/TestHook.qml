@@ -179,6 +179,9 @@ Scope {
         }
         // Memory: run the JS garbage collector now (for measuring what it frees).
         function collect(): void { gc(); }
+        function mediaStats(): string {
+            return JSON.stringify({ requests: MediaFrame.generation, pending: !!MediaFrame.claimant, stored: !!MediaFrame.still, observers: Media.watchers });
+        }
         function peek(screen: string, size: string, expanded: string): void {
             const long = size === "long";
             const body = long

@@ -6,6 +6,17 @@ import * as Modes from "../../shell/modules/island/launcherModes.mjs";
 
 const panel = "shell/modules/island/LauncherPanel.qml";
 
+test("exact actions beat partial application names without letting a window title take priority", () => {
+    const { topHit } = functions(panel, ["topHit"], {});
+    const qt = { kind: "app", name: "Qt5 Settings", rank: 370 };
+    const settings = { kind: "action", name: "Settings", rank: 320 };
+    const window = { kind: "window", name: "Settings", rank: 330 };
+    expect(topHit("settings", [qt, window, settings])).toBe(settings);
+    expect(topHit("settings", [settings, window, qt])).toBe(settings);
+    expect(topHit("set", [qt, settings])).toBe(qt);
+    expect(topHit("nothing", [])).toBeNull();
+});
+
 test("the selected catalog variant reaches a new session without the query or a fallback model", () => {
     const model = { model_uid: "example-high", label: "Example High", max_context_tokens: 128000 };
     const rows = Modes.agentModels(JSON.stringify({ families: [null, { variants: [
@@ -48,12 +59,15 @@ test("restart from updates selects the ordinary power confirmation without initi
 test("result navigation skips headings, wraps, and keeps the caret in search", () => {
     const results = ["header", "task", "header", "mode", "tips"].map(kind => ({ kind }));
     const visible = [];
-    const scope = functions(panel, ["move", "isRow", "enterMode"], {
+    const scope = functions(panel, ["move", "isRow", "enterMode", "identity", "remember"], {
+        query: "obs", chosenQuery: "", chosen: "",
         results, current: 1, selectable: 2, ListView: { Contain: 1 },
         list: { positionViewAtIndex: i => visible.push(i), positionViewAtBeginning() {} },
         field: { forceActiveFocus() { this.focused = true; } }
     });
     scope.move(1);
+    expect(scope.chosenQuery).toBe("obs");
+    expect(scope.chosen).toStartWith("mode:");
     scope.move(1);
     scope.move(-1);
     expect(visible).toEqual([3, 1, 3]);

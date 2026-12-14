@@ -90,9 +90,12 @@ Singleton {
                 if out=$(python3 -I "$3" < "$f" 2>/dev/null); then printf '%s\\n' "$out"; else cat "$f"; fi
                 printf '\\nX-RICE-END-OF-FILE\\n'
             done < "$list"`, "sh", root.cacheDir, root.listPath, Paths.bin + "/kuwai-ics-utc"]
-        stdout: StdioCollector { onStreamFinished: { root.events = root.parse(text); root.accounts = Sync.syncOf(text); root.read = true; } }
+        stdout: StdioCollector { onStreamFinished: { root.events = root.parse(text); root.accounts = Sync.syncOf(text); root.read = true; root.fetchedAt = Date.now(); } }
     }
-    Timer { interval: 30 * 60 * 1000; running: root.configured; repeat: true; onTriggered: root.refresh() }
+    property real fetchedAt: 0
+    readonly property bool away: Saver.showing || Saver.locked || Saver.screensOff
+    onAwayChanged: if (!away && configured && (!read || Date.now() - fetchedAt >= 30 * 60 * 1000)) refresh()
+    Timer { interval: 30 * 60 * 1000; running: root.configured && !root.away; repeat: true; onTriggered: root.refresh() }
 
     // ── iCalendar, the useful part ───────────────────────────────────────
     function parseTime(v, params) {

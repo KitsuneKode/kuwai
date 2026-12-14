@@ -489,6 +489,17 @@
    ]
   },
   {
+   "id": "media/shazam-listening",
+   "name": "media",
+   "panel": "MediaPanel",
+   "kind": "typical",
+   "set": [
+    ["Activities", "shazamPanel", true],
+    ["Activities", "shazamListening", true],
+    ["Activities", "shazamLevels", [0.18, 0.44, 0.7, 0.52, 0.94, 0.46, 0.65, 0.31, 0.16]]
+   ]
+  },
+  {
    "id": "media/lyrics",
    "name": "media",
    "panel": "MediaPanel",
@@ -713,6 +724,72 @@
       }
      ]
     ]
+   ]
+  },
+  {
+   "id": "media/video-chrome",
+   "name": "media",
+   "panel": "MediaPanel",
+   "kind": "typical",
+   "set": [
+    ["Media", "active", null],
+    ["Media", "staged", true],
+    ["Media", "call", "stagePlayer", [{
+     "identity": "Chrome",
+     "desktopEntry": "google-chrome",
+     "trackTitle": "The Newsroom S1 Episode 2 on JioHotstar",
+     "trackArtist": "",
+     "trackArtUrl": "",
+     "metadata": {},
+     "playbackState": 1,
+     "isPlaying": true,
+     "lengthSupported": true,
+     "positionSupported": true,
+     "length": 3313,
+     "position": 2985,
+     "canSeek": true,
+     "canTogglePlaying": true,
+     "canControl": true,
+     "canGoNext": false,
+     "canGoPrevious": false,
+     "loopSupported": false,
+     "loopState": 0,
+     "shuffle": false,
+     "shuffleSupported": false
+    }]]
+   ]
+  },
+  {
+   "id": "media/video-subtitles",
+   "name": "media",
+   "panel": "MediaPanel",
+   "kind": "worst",
+   "set": [
+    ["Media", "active", null],
+    ["Media", "staged", true],
+    ["Media", "call", "stagePlayer", [{
+     "identity": "mpv",
+     "desktopEntry": "mpv",
+     "trackTitle": "Little Skylight",
+     "trackArtist": "",
+     "trackArtUrl": "",
+     "metadata": {"xesam:url": "file:///demo/episode.mkv"},
+     "playbackState": 2,
+     "isPlaying": false,
+     "lengthSupported": true,
+     "positionSupported": true,
+     "length": 1514,
+     "position": 402,
+     "canSeek": true,
+     "canTogglePlaying": true,
+     "canControl": true,
+     "canGoNext": true,
+     "canGoPrevious": true,
+     "loopSupported": true,
+     "loopState": 0,
+     "shuffleSupported": true,
+     "shuffle": false
+    }]]
    ]
   },
   {
@@ -3485,7 +3562,6 @@
    "panel": "LauncherPanel",
    "kind": "typical",
    "set": [
-    ["Island", "lastQuery", ""],
     ["Agents", "desktopPinned", true],
     ["Agents", "desktopFeed", [
      {
@@ -3520,11 +3596,6 @@
    "set": [
     [
      "Island",
-     "lastQuery",
-     ""
-    ],
-    [
-     "Island",
      "prefill",
      "alar"
     ]
@@ -3539,11 +3610,6 @@
     "query": "notes"
    },
    "set": [
-    [
-     "Island",
-     "lastQuery",
-     ""
-    ],
     [
      "Island",
      "prefill",
@@ -3588,11 +3654,6 @@
     ],
     [
      "Island",
-     "lastQuery",
-     ""
-    ],
-    [
-     "Island",
      "prefill",
      "= ans * 12"
     ]
@@ -3609,11 +3670,6 @@
    "set": [
     [
      "Island",
-     "lastQuery",
-     ""
-    ],
-    [
-     "Island",
      "prefill",
      "screen ti"
     ]
@@ -3628,11 +3684,6 @@
     "query": "neofetch"
    },
    "set": [
-    [
-     "Island",
-     "lastQuery",
-     ""
-    ],
     [
      "Island",
      "prefill",
@@ -3712,11 +3763,6 @@
     ]
    },
    "set": [
-    [
-     "Island",
-     "lastQuery",
-     ""
-    ],
     [
      "Island",
      "prefill",
@@ -20934,7 +20980,7 @@
     ["Island", "launcherCapsAt", "@now-1000ms"],
     ["Island", "launcherHave", {"devin": true}],
     ["Island", "agentCatalogAt", "@now-1000ms"],
-    ["Island", "lastQuery", ">model "],
+    ["Island", "prefill", ">model "],
     ["Island", "agentCatalog", "{\"families\":[{\"variants\":[{\"model_uid\":\"local-example\",\"label\":\"Example Medium\",\"max_context_tokens\":128000},{\"model_uid\":\"second-example\",\"label\":\"Example High\"}]}]}"]
    ]
   },
@@ -21190,11 +21236,6 @@
    "set": [
     [
      "Island",
-     "lastQuery",
-     ""
-    ],
-    [
-     "Island",
      "prefill",
      "! "
     ]
@@ -21253,11 +21294,6 @@
     ]
    },
    "set": [
-    [
-     "Island",
-     "lastQuery",
-     ""
-    ],
     [
      "Island",
      "prefill",
@@ -21331,11 +21367,6 @@
    "set": [
     [
      "Island",
-     "lastQuery",
-     ""
-    ],
-    [
-     "Island",
      "prefill",
      "! "
     ]
@@ -21393,11 +21424,6 @@
    "set": [
     [
      "Island",
-     "lastQuery",
-     ""
-    ],
-    [
-     "Island",
      "prefill",
      "! node"
     ]
@@ -21415,11 +21441,6 @@
     "procHits": []
    },
    "set": [
-    [
-     "Island",
-     "lastQuery",
-     ""
-    ],
     [
      "Island",
      "prefill",
@@ -21516,11 +21537,6 @@
     ]
    },
    "set": [
-    [
-     "Island",
-     "lastQuery",
-     ""
-    ],
     [
      "Island",
      "prefill",
@@ -21622,11 +21638,6 @@
        ]
       }
      ]
-    ],
-    [
-     "Island",
-     "lastQuery",
-     ""
     ],
     [
      "Island",
@@ -21808,11 +21819,6 @@
     ],
     [
      "Island",
-     "lastQuery",
-     ""
-    ],
-    [
-     "Island",
      "prefill",
      "f "
     ]
@@ -21827,11 +21833,6 @@
     "query": ":heart"
    },
    "set": [
-    [
-     "Island",
-     "lastQuery",
-     ""
-    ],
     [
      "Island",
      "prefill",
@@ -21851,11 +21852,6 @@
    "set": [
     [
      "Island",
-     "lastQuery",
-     ""
-    ],
-    [
-     "Island",
      "prefill",
      ":arrow"
     ]
@@ -21870,11 +21866,6 @@
     "query": "shazam"
    },
    "set": [
-    [
-     "Island",
-     "lastQuery",
-     ""
-    ],
     [
      "Island",
      "prefill",

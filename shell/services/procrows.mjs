@@ -9,6 +9,19 @@ import { bytes, fromMiB } from "./sizes.mjs";
 /** @param {unknown} s */
 export function norm(s) { return String(s || "").toLowerCase().replace(/[^a-z0-9]/g, ""); }
 
+/** @param {string} name */
+export function logo(name) {
+    switch (norm(name)) {
+    case "bun": return "brands/bun.svg";
+    case "cloudflared": case "cloudflare": return "brands/cloudflare.svg";
+    case "nextjs": case "nextserver": case "nextjsserver": return "brands/nextdotjs.svg";
+    case "claude": case "claudecode": return "brands/claude.svg";
+    case "nvim": return "brands/neovim.svg";
+    case "kuwai": case "kuwaishell": return "brand/kuwai-mark-on-dark.svg";
+    default: return "";
+    }
+}
+
 /** How ending it is offered: "none" (another user's, one the session needs, or no owner to be seen), "hold" (a
  * whole app, or one of the system's own), "press" (a process of yours: one ↵).
  * @param {Proc} p @returns {"none" | "hold" | "press"} */

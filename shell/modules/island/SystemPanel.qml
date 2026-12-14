@@ -223,7 +223,7 @@ FocusScope {
     function rateOr(series, rate) { return series.length ? Stats.formatRate(rate) : "–"; }
     function toStorage() {
         if (!storageCard.visible) return;
-        readings.contentY = Math.max(0, Math.min(storageCard.y, readings.contentHeight - readings.height));
+        readings.contentY = Math.max(0, Math.min(storageCard.y - Theme.sp(Theme.s3), readings.contentHeight - readings.height));
     }
     readonly property real ceiling: Math.min(640, Theme.screenSize(Screen, "height", 1080) - 24) - 40 - Theme.sp(34)
     readonly property real overviewRoom: Math.min(Island.room(inStrip), Theme.screenSize(Screen, "height", 1080) - 64)
@@ -474,7 +474,7 @@ FocusScope {
             clip: contentHeight > height
             boundsBehavior: Flickable.StopAtBounds
             interactive: contentHeight > height
-            function toDisks() { if (sys.showDisks && storageCard.visible) contentY = Math.max(0, Math.min(storageCard.y, contentHeight - height)); }
+            function toDisks() { if (sys.showDisks) sys.toStorage(); }
             onContentHeightChanged: toDisks()
             onHeightChanged: toDisks()
             onMovementStarted: sys.showDisks = false

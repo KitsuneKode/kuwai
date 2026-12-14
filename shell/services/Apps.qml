@@ -62,14 +62,17 @@ Singleton {
         return {
             tray: Tray.items,
             players: Mpris.players.values.filter(p => p).map(p => ({ desktopEntry: p.desktopEntry, identity: p.identity, canRaise: p.canRaise, player: p })),
-            windows: Hyprland.toplevels.values.filter(t => t && t.lastIpcObject).map(t => ({ address: t.address, cls: t.lastIpcObject["class"] || "", initialClass: t.lastIpcObject.initialClass || "" }))
+            windows: Hyprland.toplevels.values.filter(t => t && t.lastIpcObject).map(t => ({ address: t.address, cls: t.lastIpcObject["class"] || "", initialClass: t.lastIpcObject.initialClass || "", workspace: t.lastIpcObject.workspace?.name }))
         };
     }
     function bringBack(entry) {
         const b = Match.bringBack(entry, world());
         if (b.how === "focus") {
             const addr = String(b.window.address || "").replace(/^0x/i, "");
-            if (/^[0-9a-fA-F]+$/.test(addr)) Hyprland.dispatch("hl.dsp.focus({window = 'address:0x" + addr + "'})");
+            if (!/^[0-9a-fA-F]+$/.test(addr)) return "";
+            if (Match.entryKeys(entry).includes("obsidian") && b.window.workspace !== "special:notes")
+                Hyprland.dispatch("hl.dsp.window.move({window = 'address:0x" + addr + "', workspace = 'special:notes'})");
+            Hyprland.dispatch("hl.dsp.focus({window = 'address:0x" + addr + "'})");
             return "focus";
         }
         if (b.how === "tray") { b.item.activate(); return "tray"; }

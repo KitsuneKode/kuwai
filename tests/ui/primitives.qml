@@ -3,6 +3,7 @@ import QtQuick.Window
 import Quickshell
 import qs.config
 import qs.components
+import qs.components.ui as Ui
 
 
 ShellRoot {
@@ -13,6 +14,23 @@ ShellRoot {
         color: Theme.glassIsland
         Rectangle { anchors.fill: parent; color: Qt.rgba(0.02, 0.02, 0.027, 1) }
         Component.onCompleted: Settings.set("textScale", Number(Quickshell.env("KUWAI_UI_TEXT_SCALE") || 1))
+        Ui.HoldPill {
+            id: hold
+            visible: false
+            property int confirmations: 0
+            onConfirmed: { confirmations++; enabled = false; }
+            Component.onCompleted: {
+                begin();
+                enabled = false;
+                enabled = true;
+                if (holding || keyHolding || commit.phase !== "idle") {
+                    console.log("UI_SMOKE_FAILED: disabled hold stayed armed");
+                    Qt.quit();
+                    return;
+                }
+                begin();
+            }
+        }
         Column {
             x: 24; y: 24; spacing: 16
             Label { text: "Isolated native control smoke test"; size: Theme.tHeadline }
@@ -54,6 +72,12 @@ ShellRoot {
         Timer {
             interval: 1500; running: true
             onTriggered: {
+                hold.end();
+                if (hold.holding || hold.confirmations !== 1) {
+                    console.log("UI_SMOKE_FAILED: hold must confirm exactly once");
+                    Qt.quit();
+                    return;
+                }
                 if (choices.naturalSum > choices.width && !choices.compact) {
                     console.log("UI_SMOKE_FAILED: long choices overflow their control"); Qt.quit(); return;
                 }

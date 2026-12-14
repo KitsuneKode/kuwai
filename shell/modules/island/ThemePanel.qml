@@ -125,6 +125,7 @@ FocusScope {
     }
     function isItemCurrent(it) {
         if (!it) return false;
+        if (mode === "themes" && info.current) return it.name === info.current;
         if (mode === "live") {
             if (it.interactive) return !!pondOutput && LiveWallState.forOutput(pondOutput).mode === "pond";
             const active = liveOutput ? [liveOutput] : liveDisplays;
@@ -138,7 +139,7 @@ FocusScope {
             return it.follow ? lw === "" : (lw !== "" && it.path === lw);
         }
         if (mode === "wallpapers" && info.screenWallpapers) {
-            if (wallTarget) return it.path === info.screenWallpapers[wallTarget];
+            if (wallTarget && info.screenWallpapers[wallTarget]) return it.path === info.screenWallpapers[wallTarget];
             const paths = Object.values(info.screenWallpapers);
             if (paths.length) return paths.every(path => path === it.path);
         }
@@ -384,7 +385,7 @@ FocusScope {
         info = listing;
         loading = false;
         let i = touched && was ? items.findIndex(x => x.name === was.name) : -1;
-        if (i < 0) i = items.findIndex(x => x.current);
+        if (i < 0) i = items.findIndex(x => isItemCurrent(x));
         current = Math.max(0, i);
         const keep = touched;
         Qt.callLater(() => grid.positionViewAtIndex(picker.current, keep ? GridView.Contain : GridView.Center));
@@ -1270,10 +1271,13 @@ FocusScope {
             required property int index
             readonly property bool on: index === picker.current
             readonly property bool isCurrent: picker.isItemCurrent(modelData)
+            readonly property string applied: isCurrent ? "In use" : picker.mode === "wallpapers" && !picker.wallTarget && modelData.path
+                ? Object.keys(picker.info.screenWallpapers || {}).filter(s => picker.info.screenWallpapers[s] === modelData.path).join(", ") : ""
             width: grid.cellWidth; height: grid.cellHeight
             Accessible.role: Accessible.ListItem
             Accessible.name: String(card.modelData.label || card.modelData.name || "").replace(/-/g, " ")
             Accessible.selected: card.on
+            Accessible.description: card.applied
             FocusRing { focusOf: grid; cursor: picker.filterPicking && card.on; visible: shown && card.on; anchors.fill: shot; cornerRadius: shot.radius }
 
             ClippingRectangle {
@@ -1392,11 +1396,18 @@ FocusScope {
                 Icon { anchors.centerIn: parent; name: parent.phase === "day" ? "sun" : "moon"; size: Theme.sp(Theme.tCaption); color: Theme.textPrimary }
             }
             Rectangle {
-                visible: card.isCurrent
-                anchors { right: shot.right; top: shot.top; margins: 8 }
-                width: 22; height: 22; radius: 11
+                visible: card.applied !== ""
+                anchors { right: shot.right; top: shot.top; margins: Theme.s2 }
+                width: Math.min(shot.width - Theme.s4, appliedLabel.implicitWidth + Theme.s4)
+                height: appliedLabel.implicitHeight + Theme.s2; radius: height / 2
                 color: Theme.accent
-                Icon { anchors.centerIn: parent; color: Theme.onAccent; name: "check"; size: 13 }
+                Label {
+                    id: appliedLabel
+                    anchors.centerIn: parent
+                    width: Math.max(0, parent.width - Theme.s4)
+                    text: card.applied; size: Theme.tCaption; weight: Theme.wSemibold
+                    color: Theme.onAccent; elide: Text.ElideRight
+                }
             }
             Row {
                 anchors { left: shot.left; leftMargin: 2; top: shot.bottom; topMargin: 8 }

@@ -61,6 +61,10 @@ export function playerFor(entry, players) {
  */
 export function bringBack(entry, world) {
     const w = world || {};
+    if (entryKeys(entry).includes("obsidian")) {
+        const notes = w.windows?.find(win => win && [win.cls, win.initialClass].some(c => /^(md\.obsidian\.)?obsidian$/i.test(c || "")));
+        if (notes) return { how: "focus", window: notes };
+    }
     const tray = trayFor(entry, w.tray);
     const player = playerFor(entry, w.players);
     if (!tray && !player) return { how: "launch" };

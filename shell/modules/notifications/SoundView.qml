@@ -88,7 +88,7 @@ Item {
     readonly property var sinks: allSinks.filter(n => center.matchesText(deviceName(n)))
     readonly property var sources: all.filter(n => n.type === PwNodeType.AudioSource && center.matchesText(deviceName(n)))
 
-    PwObjectTracker { objects: [view.sink, view.source, ...view.apps, ...view.allSinks, ...view.sources].filter(n => n) }
+    PwObjectTracker { objects: view.shown ? [view.sink, view.source, ...view.apps, ...view.allSinks, ...view.sources].filter(n => n) : [] }
 
     function dB(v) {
         if (!(v > 0.0005)) return "−∞";
@@ -244,7 +244,7 @@ Item {
         property bool input: false
         readonly property var audio: node && node.audio ? node.audio : null
         // Where an app plays: the sink its links lead to.
-        PwNodeLinkTracker { id: links; node: strip.routable ? strip.node : null }
+        PwNodeLinkTracker { id: links; node: view.shown && strip.routable ? strip.node : null }
         readonly property var target: {
             const g = (links.linkGroups || []).find(l => l.target && !l.target.isStream);
             return g ? g.target : null;

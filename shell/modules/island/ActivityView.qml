@@ -6,6 +6,7 @@ import qs.components
 import qs.components.ui as Ui
 import qs.services
 import "../../services/activity.mjs" as A
+import "../../services/procrows.mjs" as ProcRows
 import "../../services/keynav.mjs" as Nav
 import "../../services/rowFilter.mjs" as F
 import "../../services/systemstats.mjs" as Stats
@@ -326,7 +327,8 @@ FocusScope {
             required property string note
             readonly property var entry: appId !== "" ? DesktopEntries.heuristicLookup(appId) : null
             readonly property string name: entry && entry.name ? entry.name : label
-            readonly property string iconPath: entry && entry.icon ? NotifAdapters.iconSource(entry.icon) : ""
+            readonly property string logo: ProcRows.logo(name)
+            readonly property string iconPath: logo ? Qt.resolvedUrl("../../assets/" + logo) : entry && entry.icon ? NotifAdapters.iconSource(entry.icon) : ""
             readonly property bool lit: av.hoverRow === row || (av.keyboard && av.selKey === key)
             readonly property bool armed: Activity.armedKey === key && Activity.armedAction === "force"
             readonly property Item forcePill: forceBtn

@@ -148,8 +148,21 @@ Scope {
 
     FileView { id: wishFile; path: root.runtime + "/kuwai/voxtype-pill.json"; blockWrites: true; atomicWrites: true; printErrors: false }
     readonly property string wish: JSON.stringify(VoxRing.pillWish(Settings.dictationPill, Theme.textScale, box, stroke, { tier: Theme.springSlow, still: Theme.reduceMotion }, Theme.dictation, { hide: Notifs.sharing, contrast: Theme.contrast, tag: tagAt ? Object.assign({ monitor: box.monitor }, tagAt) : null }, { under: VoxRing.under(Island.reaches, Theme.s2), away: on && address !== "", at: takeAt, kind: seatKind, field: seatKind === "field" ? field : null, wait: waiting }))
-    onWishChanged: wishFile.setText(wish + "\n")
-    Timer { interval: 1500; running: true; onTriggered: wishFile.setText(root.wish + "\n") }
+    readonly property bool wishActive: on || DictationLive.onStage || Activities.voxActive
+    property string writtenWish: ""
+    property string writtenIdleKey: ""
+    readonly property string idleWishKey: JSON.stringify([Settings.dictationPill, Theme.textScale, Theme.reduceMotion, Notifs.sharing, Theme.contrast, Theme.dictation])
+    function flushWish(force) {
+        if (!force && !wishActive && writtenWish !== "" && idleWishKey === writtenIdleKey) return;
+        if (!force && wish === writtenWish) return;
+        writtenWish = wish;
+        writtenIdleKey = idleWishKey;
+        wishFile.setText(wish + "\n");
+    }
+    onWishChanged: Qt.callLater(flushWish, false)
+    onWishActiveChanged: if (wishActive || writtenWish !== "") Qt.callLater(flushWish, true)
+    onIdleWishKeyChanged: Qt.callLater(flushWish, false)
+    Timer { interval: 1500; running: true; onTriggered: root.flushWish(true) }
 
     function read(address, clients, monitors) {
         box = VoxRing.place(address, clients, monitors, { border: border, rounding: rounding, gap: gap, stroke: stroke });

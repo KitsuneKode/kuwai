@@ -705,63 +705,95 @@ Scope {
         target: Saver
         function onLockedChanged() { if (Saver.locked && hud.mapped) hud.dismiss(); }
     }
-    PanelWindow {
+    QtObject {
         id: hud
-
         property bool mapped: false
         property var shownScreen: Quickshell.screens[0]
-        screen: shownScreen
-        visible: mapped
-
-        anchors.top: true
-        // With the island bar, the HUD is the island growing: same place, same black.
-        readonly property bool inIsland: Settings.bar === "island"
-        readonly property bool notch: inIsland && Settings.islandFor(shownScreen ? shownScreen.name : "").notch
-        // The island's own width on this screen: the HUD starts as the island.
-        readonly property real islandW: (Island.restShapes[shownScreen ? shownScreen.name : ""] ? Island.restShapes[shownScreen.name].w : 0) || Island.restWidths[shownScreen ? shownScreen.name : ""] || 220
-        margins.top: inIsland ? 0 : Theme.barGap
-        readonly property real cardW: Theme.sp(316)
-        readonly property real cardH: Math.max(74, osdCol.implicitHeight + 36)
-        implicitWidth: Math.max(cardW, inIsland ? islandW : 0) + 36          // room for concave notch ears too
-        implicitHeight: cardH + 36
-        // On the island it sits where the island is, not under its reserved strip.
-        exclusionMode: inIsland ? ExclusionMode.Ignore : ExclusionMode.Normal
-        color: "transparent"
-
-        WlrLayershell.namespace: "kuwai-osd"
-        WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-
-        // Only the card takes the pointer, and only once it's there: the
-        // margins stay click-through, and a leaving card is never in the way.
-        mask: Region { item: card.reveal > 0.6 ? card : null }
+        property int holdMs: 1600
+        property int pendingStretch: 0
 
         function present(screenName, hold, explicit) {
-            linger.interval = hold || 1600;
-            // Never a screen that's gone; one showing stays unless a monitor is named.
-            const name = OsdState.hudScreen({ asked: screenName, shown: shownScreen ? shownScreen.name : "", showing: mapped && !leave.running,
+            holdMs = hold || 1600;
+            const win = hudLoader.item;
+            const name = OsdState.hudScreen({ asked: screenName, shown: shownScreen ? shownScreen.name : "", showing: mapped && !(win && win.leaving),
                                               explicit: !!explicit, focused: Screens.focusedName, screens: Quickshell.screens.map(x => x.name) });
             const s = Quickshell.screens.find(x => x.name === name) || Screens.focused || Quickshell.screens[0];
             if (mapped && s !== shownScreen) {
-                // Moving a mapped layer surface recreates it; restart cleanly.
-                enter.stop(); leave.stop();
-                card.reveal = 0;
+                if (win) win.resetForMove();
                 mapped = false;
             }
             shownScreen = s;
             mapped = true;
-            leave.stop();
-            if (card.reveal < 1 && !enter.running) enter.start();
-            if (!cardHover.hovered) linger.restart();
+            if (hudLoader.item) hudLoader.item.showNow(holdMs);
         }
 
-        function dismiss() { linger.stop(); osdWheelSnap.stop(); cardArea.wheelSum = 0; cardArea.swiping = false; card.pullY = 0; leave.start(); }
-        onMappedChanged: if (!mapped) { osdWheelSnap.stop(); cardArea.wheelSum = 0; cardArea.swiping = false; card.pullY = 0; }
+        function dismiss() {
+            if (hudLoader.item) hudLoader.item.dismiss();
+            else mapped = false;
+        }
 
         function stretch(direction) {
-            trackScale.origin.x = direction > 0 ? 0 : track.width;
-            rubber.restart();
+            if (hudLoader.item) hudLoader.item.doStretch(direction);
+            else pendingStretch = direction;
         }
+    }
+
+    LazyLoader {
+        id: hudLoader
+        active: hud.mapped
+
+        PanelWindow {
+            id: win
+
+            readonly property var shownScreen: hud.shownScreen
+            readonly property bool leaving: leave.running
+            screen: shownScreen
+            visible: hud.mapped
+
+            anchors.top: true
+            readonly property bool inIsland: Settings.bar === "island"
+            readonly property bool notch: inIsland && Settings.islandFor(shownScreen ? shownScreen.name : "").notch
+            readonly property real islandW: (Island.restShapes[shownScreen ? shownScreen.name : ""] ? Island.restShapes[shownScreen.name].w : 0) || Island.restWidths[shownScreen ? shownScreen.name : ""] || 220
+            margins.top: inIsland ? 0 : Theme.barGap
+            readonly property real cardW: Theme.sp(316)
+            readonly property real cardH: Math.max(74, osdCol.implicitHeight + 36)
+            implicitWidth: Math.max(cardW, inIsland ? islandW : 0) + 36
+            implicitHeight: cardH + 36
+            exclusionMode: inIsland ? ExclusionMode.Ignore : ExclusionMode.Normal
+            color: "transparent"
+
+            WlrLayershell.namespace: "kuwai-osd"
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+
+            mask: Region { item: card.reveal > 0.6 ? card : null }
+
+            function resetForMove() {
+                enter.stop(); leave.stop();
+                card.reveal = 0;
+            }
+
+            function showNow(ms) {
+                linger.interval = ms || 1600;
+                leave.stop();
+                if (card.reveal < 1 && !enter.running) enter.start();
+                if (!cardHover.hovered) linger.restart();
+            }
+
+            function dismiss() { linger.stop(); osdWheelSnap.stop(); cardArea.wheelSum = 0; cardArea.swiping = false; card.pullY = 0; leave.start(); }
+
+            function doStretch(direction) {
+                trackScale.origin.x = direction > 0 ? 0 : track.width;
+                rubber.restart();
+            }
+
+            Component.onCompleted: {
+                showNow(hud.holdMs);
+                if (hud.pendingStretch) {
+                    doStretch(hud.pendingStretch);
+                    hud.pendingStretch = 0;
+                }
+            }
 
         // It answers a keypress, so it's fast and small: 180ms strong
         // ease-out in, 150ms ease-out back up the same 6px path. Both start
@@ -780,15 +812,15 @@ Scope {
             Behavior on pullY { enabled: !cardArea.swiping && !osdWheelSnap.running; NumberAnimation { duration: Theme.settleMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
             onRevealChanged: if (reveal <= 0.01) pullY = 0
             // In the island it grows out of the pill (≈ its rest size) instead of dropping in.
-            width: hud.inIsland ? hud.islandW + (hud.cardW - hud.islandW) * reveal : hud.cardW
-            height: Math.max(34, (hud.inIsland ? 34 + (hud.cardH - 34) * reveal : hud.cardH) - Math.max(0, pullY))
-            radius: hud.inIsland ? 14 + (30 - 14) * reveal : height / 2.9
-            tint: hud.notch ? "transparent" : hud.inIsland ? Qt.rgba(0, 0, 0, 0.9) : Theme.glassTint
-            rimColor: hud.notch ? "transparent" : spec.rim
-            sheen: hud.notch ? 0 : spec.sheen
-            darkRing: hud.notch ? 0 : spec.darkRing
+            width: win.inIsland ? win.islandW + (win.cardW - win.islandW) * reveal : win.cardW
+            height: Math.max(34, (win.inIsland ? 34 + (win.cardH - 34) * reveal : win.cardH) - Math.max(0, pullY))
+            radius: win.inIsland ? 14 + (30 - 14) * reveal : height / 2.9
+            tint: win.notch ? "transparent" : win.inIsland ? Qt.rgba(0, 0, 0, 0.9) : Theme.glassTint
+            rimColor: win.notch ? "transparent" : spec.rim
+            sheen: win.notch ? 0 : spec.sheen
+            darkRing: win.notch ? 0 : spec.darkRing
             NotchShape {
-                visible: hud.notch
+                visible: win.notch
                 z: -1
                 readonly property real grownT: Math.max(0, Math.min(1, (card.height - 34) / 24))
                 x: -ear
@@ -800,11 +832,10 @@ Scope {
                 expand: card.reveal
                 capH: 34
             }
-            x: (hud.width - width) / 2
-            y: hud.inIsland ? (hud.notch ? 0 : 6) : 10 - (1 - reveal) * (Theme.reduceMotion ? 0 : 6)
-            opacity: hud.inIsland ? Math.min(1, reveal * 4) : Math.min(1, reveal * 1.4)
-            // Contents arrive once there's room for them (in the island).
-            readonly property real inner: hud.inIsland ? Math.max(0, Math.min(1, (reveal - 0.45) / 0.45)) : 1
+            x: (win.width - width) / 2
+            y: win.inIsland ? (win.notch ? 0 : 6) : 10 - (1 - reveal) * (Theme.reduceMotion ? 0 : 6)
+            opacity: win.inIsland ? Math.min(1, reveal * 4) : Math.min(1, reveal * 1.4)
+            readonly property real inner: win.inIsland ? Math.max(0, Math.min(1, (reveal - 0.45) / 0.45)) : 1
             scale: (Theme.reduceMotion ? 1 : 0.97 + 0.03 * reveal) * (cardArea.pressed && !cardArea.dragging ? 0.98 : 1)
             transformOrigin: Item.Top
             Behavior on scale { enabled: !enter.running && !leave.running; NumberAnimation { duration: Theme.pressMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
@@ -840,7 +871,7 @@ Scope {
                     if (up > 6) {
                         swiping = true;
                         flicked = true;
-                        card.pullY = PanelSwipe.pullFor(up, hud.cardH - 34);
+                        card.pullY = PanelSwipe.pullFor(up, win.cardH - 34);
                     } else if (swiping) {
                         card.pullY = 0;
                     }
@@ -872,7 +903,7 @@ Scope {
                         if (up === 0) return;
                         wheelSum = Math.max(0, wheelSum + up);
                         if (wheelSum > 0) {
-                            card.pullY = PanelSwipe.pullFor(wheelSum, hud.cardH - 34);
+                            card.pullY = PanelSwipe.pullFor(wheelSum, win.cardH - 34);
                             if (wheelSum >= 28) { wheelSum = 0; osdWheelSnap.stop(); hud.dismiss(); }
                             else osdWheelSnap.restart();
                         } else {
@@ -924,10 +955,11 @@ Scope {
                     anchors.fill: parent
                     anchors.margins: 3
                     visible: root.artImage !== "" && root.kind === "volume" && status === Image.Ready
-                    source: root.kind === "volume" ? root.artImage : ""
+                    source: hud.mapped && root.kind === "volume" ? root.artImage : ""
                     sourceSize: Qt.size(96, 96)
                     fillMode: Image.PreserveAspectFit
                     asynchronous: true
+                    cache: false
                     smooth: true; mipmap: true
                 }
                 Icon {
@@ -1070,6 +1102,7 @@ Scope {
             id: rubber
             NumberAnimation { target: trackScale; property: "xScale"; to: 1.035; duration: Theme.kickMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
             NumberAnimation { target: trackScale; property: "xScale"; to: 1.0; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+        }
         }
     }
 }

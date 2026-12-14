@@ -138,7 +138,9 @@ Scope {
             }
             dispatchSurface({ type: "open", peeking: root.peeking });
             if (ui) ui.reset();
-            if (ui && Notifs.centerTab === "notifications") Qt.callLater(() => ui.notifications.applyHandoff());
+            if (ui && Notifs.centerTab === "notifications") Qt.callLater(() => {
+                if (root.open && root.ui && root.ui.notifications) root.ui.notifications.applyHandoff();
+            });
             foldAnim.stop();
             contentOut.stop();
             contentFade = 1;
@@ -156,12 +158,18 @@ Scope {
         }
     }
 
-    // The card's content is built the first time it opens, on the screen
-    // that shows it, and kept a few minutes after it closes (opening again
-    // is just motion), then released: ~150 MB that sat unused while closed,
-    // a full copy per monitor. The surfaces stay mapped (1×1) as before.
+    // Only the hosting screen keeps the card warm for a quick reopen.
     property bool warm: false
-    Timer { id: coolDown; interval: 180000; onTriggered: root.warm = root.open || root.folding }
+    readonly property bool away: Saver.showing || Saver.locked || Saver.screensOff
+    function dropWarm() {
+        if (root.open || root.folding || !warm) return;
+        coolDown.stop();
+        warm = false;
+        root.ui = null;
+        if (typeof gc === "function") Qt.callLater(gc);
+    }
+    onAwayChanged: if (away) dropWarm()
+    Timer { id: coolDown; interval: Theme.panelForgetMs; onTriggered: root.dropWarm() }
     Component.onCompleted: console.info("center: ready")
     readonly property bool pendingBegin: surfaceOut.pendingBegin
     function begin(seq) {
@@ -251,11 +259,15 @@ Scope {
     // never waits for a new surface.
     Variants {
         model: Island.hostsCenter ? [] : Quickshell.screens
-        PanelWindow {
-            id: scrim
+        LazyLoader {
+            id: scrimSlot
             required property ShellScreen modelData
-            screen: modelData
-            readonly property bool up: root.shownScreen === modelData && (root.open || root.folding)
+            active: root.shownScreen === modelData && (root.open || root.folding)
+            PanelWindow {
+                id: scrim
+                readonly property ShellScreen modelData: scrimSlot.modelData
+                screen: modelData
+                readonly property bool up: root.shownScreen === modelData && (root.open || root.folding)
             anchors { top: true; left: true }
             implicitWidth: up ? Theme.screenSize(modelData, "width", 1) : 1
             implicitHeight: up ? Theme.screenSize(modelData, "height", 1) : 1
@@ -293,16 +305,20 @@ Scope {
                 }
             }
         }
+        }
     }
 
-    // ── The card: one surface per monitor, for good ───────────────────────
     Variants {
         model: Island.hostsCenter ? [] : Quickshell.screens
 
-        PanelWindow {
-            id: win
+        LazyLoader {
+            id: cardSlot
             required property ShellScreen modelData
-            screen: modelData
+            active: root.shownScreen === modelData && (root.open || root.folding || root.warm)
+            PanelWindow {
+                id: win
+                readonly property ShellScreen modelData: cardSlot.modelData
+                screen: modelData
 
             // This monitor hosts the card (and its content).
             readonly property bool hosts: root.shownScreen === modelData
@@ -430,6 +446,7 @@ Scope {
                     }
                 }
             }
+        }
         }
     }
 }

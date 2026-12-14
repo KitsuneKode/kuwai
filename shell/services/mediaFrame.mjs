@@ -31,10 +31,36 @@ function app(value) {
     return match ? match[1] : "";
 }
 
+/** @param {FramePlayer} p */
+function playerApp(p) {
+    return app(p.desktopEntry || "") || app(p.identity || "") || app(p.dbusName || "");
+}
+
+/** @param {FramePlayer | null} p @param {boolean} wideArt */
+export function videoKind(p, wideArt) {
+    if (!p) return "";
+    const who = playerApp(p);
+    const url = String((p.metadata || {})["xesam:url"] || "");
+    const title = String(p.trackTitle || "");
+    const audio = /\.(?:mp3|m4a|flac|wav|ogg|opus|aac|wma|aiff|oga|alac)(?:$|[?#])/i;
+    if (audio.test(url) || audio.test(title)) return "";
+    const film = /\.(?:mkv|mp4|webm|avi|mov|m4v|mpe?g|m3u8|ts)(?:$|[?#])/i;
+    if (who === "mpv" || who === "vlc")
+        return film.test(url) || film.test(title) || wideArt || !hasArt(p) ? who : "";
+    const browser = /^(firefox|zen|librewolf|floorp)$/.test(who) ? "firefox" : who === "chromium" ? "chrome" : "";
+    if (!browser) return "";
+    const host = (url.match(/^https?:\/\/([^/?#:]+)(?:[/?#:]|$)/i) || [])[1] || "";
+    if (/(^|\.)(music\.youtube\.com|spotify\.com|soundcloud\.com|music\.apple\.com|bandcamp\.com)$/i.test(host)
+        || /\bYouTube Music\b/i.test(title)) return "";
+    const site = /(^|\.)(youtube\.com|youtu\.be|hotstar\.com|netflix\.com|primevideo\.com|disneyplus\.com|vimeo\.com|twitch\.tv|crunchyroll\.com|jiocinema\.com|sonyliv\.com|zee5\.com|hulu\.com|max\.com)$/i;
+    const named = /\b(YouTube|(?:Jio)?Hotstar|Netflix|Prime Video|Vimeo|Twitch|Crunchyroll)\b|\bDisney\+/i.test(title);
+    return wideArt || film.test(url) || site.test(host) || named ? browser : "";
+}
+
 /** @param {FramePlayer} p @param {FrameWindow[]} windows */
 export function sourceWindow(p, windows) {
     const title = String(p.trackTitle || "").toLowerCase().trim().replace(/^watch /, "");
-    const who = app(p.desktopEntry || "") || app(p.identity || "") || app(p.dbusName || "");
+    const who = playerApp(p);
     if (!who || title.length < 3) return null;
     const matches = windows.filter(w => {
         const ipc = w.lastIpcObject || {};

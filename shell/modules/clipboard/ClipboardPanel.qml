@@ -21,7 +21,7 @@
 //
 // ↵ pastes the newest copy into the window you came from: it is chosen on open
 // and stays chosen as the list refreshes (ClipState.pick) until you move.
-// ↑↓ always move; ←→ too, and while you type at the caret's end · ⇧↵ copy · ⌃↵ open · Space/⌃Y Quick Look ·
+// ↑↓ always move; ←→ edit a search · ⇧↵ copy · ⌃↵ open · Space/⌃Y Quick Look ·
 // ⌃K every action · ⌃E edit then paste · ⌃P pin · ⌃O text from an image ·
 // ⌃S save image · ⇧⌦/⌃X delete (⌃Z brings it back for a few seconds) ·
 // ⌃H show secret · ⌃R raw/rendered (Quick Look) · ⌃⇥ filter · ⌥1–9 paste the
@@ -357,11 +357,14 @@ Scope {
         return true;
     }
     onQueryChanged: first()
-    onFilterChanged: retarget()
-    onFromMsChanged: retarget()
+    onFilterChanged: first()
+    onFromMsChanged: first()
+    onDateToChanged: first()
     function retarget() { if (listView) listView.letGo(); Qt.callLater(root.settleRows); }
     property bool toStart: true
     function first() {
+        if (listView) listView.letGo();
+        clearMarks();
         selKey = "";
         anchorKey = "";
         toStart = true;
@@ -372,7 +375,11 @@ Scope {
     function backToLast() { if (lastKey && entries.some(r => r.key === lastKey)) selKey = lastKey; }
     function focusSearch() { if (searchField) searchField.forceActiveFocus(); }
     function select(key) { selKey = key; focusSearch(); }
-    function move(step) { if (entries.length) selKey = ClipState.stepKey(entries, curKey, step); }
+    function move(step) {
+        if (!entries.length) return;
+        retarget();
+        selKey = ClipState.stepKey(entries, curKey, step);
+    }
 
     // ── Actions ──────────────────────────────────────────────────────────
     // The entry's full text: Quick Look may already have it; else fetch.
@@ -580,16 +587,16 @@ Scope {
             { k: ["Ctrl", "H"], t: "Show or hide a secret" },
             { k: ["Ctrl", "↵"], t: "Open it where it belongs (Cider, browser…)" } ] },
         { title: "Move", items: [
-            { k: ["←", "→"], t: "Previous or next card (while you type: past the text's ends)" },
+            { k: ["←", "→"], t: "Move the caret, or change cards when search is empty" },
             { k: ["↑", "↓"], t: "Previous or next card, always" },
             { k: ["Shift", "← →"], t: "Search empty: mark several (Ctrl-click one, Shift-click a run, Ctrl+A all)" },
             { k: ["PgUp", "PgDn"], t: "Five at a time" },
-            { k: ["Ctrl", "Home"], t: "First or last (Ctrl+End; Home and End with the search empty)" },
+            { k: ["Home", "End"], t: "First or last card when search is empty" },
             { k: ["Ctrl", "Tab"], t: "Next filter (Ctrl+Shift+Tab back)" },
             { k: ["⌫"], t: "Clear the filter (empty search)" } ] },
         { title: "Keep and tidy", items: [
             { k: ["Ctrl", "P"], t: "Pin or unpin" },
-            { k: ["Shift", "Del"], t: "Delete the card (or Ctrl+X)" },
+            { k: ["Shift", "Del"], t: "Delete the card when search is empty (or Ctrl+X)" },
             { k: ["Ctrl", "Z"], t: "Bring back what you just deleted" },
             { k: ["Ctrl", "Shift", "⌫"], t: "Clear history, twice (pins stay; no undo)" } ] },
         { title: "Images", items: [
@@ -759,8 +766,33 @@ Scope {
     // minutes after it closes, then released: ~100 MB that sat unused while
     // only the pill (or nothing) showed. The surfaces stay mapped as before.
     property bool warm: false
+    readonly property bool away: Saver.showing || Saver.locked || Saver.screensOff
     function warmUp() { warm = true; coolDown.stop(); }
-    Timer { id: coolDown; interval: 180000; onTriggered: root.warm = root.expanded || melt.value > 0.003 }
+    function clearWarmRefs() {
+        selRow = null;
+        searchField = null;
+        listView = null;
+        actionMenu = null;
+        filterMenu = null;
+        quickLook = null;
+        typeButton = null;
+        actionsButton = null;
+        tips = null;
+        keySheet = null;
+        datePicker = null;
+        dateButton = null;
+        setupPanel = null;
+    }
+    function dropWarm() {
+        if (root.expanded || melt.value > 0.003) return;
+        if (!warm) return;
+        coolDown.stop();
+        warm = false;
+        clearWarmRefs();
+        if (typeof gc === "function") Qt.callLater(gc);
+    }
+    onAwayChanged: if (away) dropWarm()
+    Timer { id: coolDown; interval: Theme.panelForgetMs; onTriggered: root.dropWarm() }
     onExpandedChanged: {
         if (expanded) {
             warmUp();
@@ -826,26 +858,32 @@ Scope {
     IpcHandler {
         target: "clipshelf"
         function keys(): string {
-            const w = surfaces.instances.find(x => x.hosts);
+            const s = surfaces.instances.find(x => x.item && x.item.hosts);
+            const w = s ? s.item : null;
             return JSON.stringify(w ? w.keyProbe.report() : KeyProbe.describe(false, null, false));
         }
     }
     Variants {
         id: surfaces
         model: Quickshell.screens
-        PanelWindow {
-            id: win
+        LazyLoader {
+            id: slot
             required property ShellScreen modelData
-            screen: modelData
-            readonly property bool hosts: root.hostScreen === modelData
-            readonly property Item keyProbe: keyProbeItem
-            Item {
-                id: keyProbeItem
-                function report() { const it = Window.activeFocusItem; return Object.assign(KeyProbe.describe(Window.active, it, !!it), { focus: KeyProbe.focusFacts(it, it ? it.Accessible.name : "") }); }
-            }
-            readonly property bool up: hosts && root.shownAtAll
-            onUpChanged: Island.setShelf(modelData.name, up)
-            Component.onDestruction: Island.setShelf(modelData.name, false)
+            active: (root.shownAtAll || root.warm) && root.hostScreen === modelData
+            PanelWindow {
+                id: win
+                readonly property ShellScreen modelData: slot.modelData
+                screen: modelData
+                readonly property bool hosts: root.hostScreen === modelData
+                readonly property Item keyProbe: keyProbeItem
+                Item {
+                    id: keyProbeItem
+                    function report() { const it = Window.activeFocusItem; return Object.assign(KeyProbe.describe(Window.active, it, !!it), { focus: KeyProbe.focusFacts(it, it ? it.Accessible.name : "") }); }
+                }
+                readonly property bool up: hosts && root.shownAtAll
+                onUpChanged: Island.setShelf(modelData.name, up)
+                Component.onCompleted: Island.setShelf(modelData.name, up)
+                Component.onDestruction: Island.setShelf(modelData.name, false)
 
             // The shelf, and the pill it melts out of.
             readonly property real scrW: Theme.screenSize(modelData, "width", 1920)
@@ -1117,11 +1155,11 @@ Scope {
                     sourceComponent: shelfBody
                 }
                 Loader {
-                    active: win.hosts && root.warm
+                    active: win.hosts && root.setup
                     anchors.fill: parent
                     opacity: root.setup ? Math.max(0, Math.min(1, (win.m - 0.55) / 0.4)) : 0
                     visible: opacity > 0.01
-                    sourceComponent: RecordSetup { id: rs; panel: root; Component.onCompleted: root.setupPanel = rs }
+                    sourceComponent: RecordSetup { id: rs; panel: root; Component.onCompleted: root.setupPanel = rs; Component.onDestruction: if (root.setupPanel === rs) root.setupPanel = null }
                 }
                 // Quick Look lives on the island itself, so reading can grow
                 // it past the shelf.
@@ -1187,6 +1225,7 @@ Scope {
                     }
                 }
             }
+        }
         }
     }
 
@@ -1446,7 +1485,7 @@ Scope {
                 function clampX(x) { return Math.max(startX(), Math.min(Math.max(startX(), originX + contentWidth + rightMargin - width), x)); }
                 readonly property real keepIn: Math.max(leftMargin, shelfFade.reach)
                 readonly property bool pointerOwns: wheelGlide.running || scrollSettle.running || moving
-                function letGo() { wheelGlide.stop(); scrollSettle.stop(); cancelFlick(); }
+                function letGo() { wheelGlide.stop(); cancelFlick(); scrollSettle.stop(); }
                 function showStart() {
                     letGo();
                     forceLayout();
@@ -1824,9 +1863,14 @@ Scope {
             event.accepted = true;
             return;
         }
-        if (mode === "browse" && field && field.activeFocus) {
+        if (field && field.inputMethodComposing) return;
+        if (mode === "browse" && field && field.activeFocus && field.text !== "") {
+            if (!alt && (k === Qt.Key_Left || k === Qt.Key_Right || k === Qt.Key_Home || k === Qt.Key_End
+                         || (ctrl && (k === Qt.Key_A || k === Qt.Key_X || k === Qt.Key_Z)) || (shift && k === Qt.Key_Delete))) return;
+            if (ctrl && k === Qt.Key_K) { toggleMode("actions"); event.accepted = true; return; }
             const edit = Readline.applyReadline(k, m, field.text, field.cursorPosition, field.selectionStart, field.selectionEnd);
             if (edit.handled) { field.text = edit.text; field.cursorPosition = edit.cursor; event.accepted = true; return; }
+            if (ctrl && !shift && k === Qt.Key_E) return;
         }
         const c = chordOf(event);
         const r = ClipState.route(mode, c);
@@ -1835,7 +1879,9 @@ Scope {
         if (r.next === "done") { event.accepted = true; return; }
         if (r.next === "overlay") {
             const o = mode === "actions" ? actionMenu : mode === "filter" ? filterMenu : mode === "date" ? datePicker : null;
-            if (o && o.key(event)) { event.accepted = true; return; }
+            if (o) o.key(event);
+            event.accepted = true;
+            return;
         }
         // The shelf's own keys (Quick Look keeps them: ←→ browse inside it).
         if (c === "read") reading = !reading;           // on the shelf: opens Quick Look large
@@ -1861,8 +1907,6 @@ Scope {
         else if (ctrl && k === Qt.Key_A && field && field.text === "") markAll();
         else if (qlOpen && quickLook && !ctrl && !alt && (k === Qt.Key_Up || k === Qt.Key_Down || k === Qt.Key_PageUp || k === Qt.Key_PageDown || k === Qt.Key_Home || k === Qt.Key_End))
             quickLook.scroll(k === Qt.Key_Up ? -56 : k === Qt.Key_Down ? 56 : k === Qt.Key_PageUp ? -0.85 : k === Qt.Key_PageDown ? 0.85 : k === Qt.Key_Home ? -Infinity : Infinity);
-        else if ((k === Qt.Key_Left || k === Qt.Key_Right) && !alt && field && field.text !== ""
-                 && (ctrl || field.selectedText !== "" || (k === Qt.Key_Right ? field.cursorPosition < field.length : field.cursorPosition > 0))) return;
         // (⌃P is Pin: it was also "previous card" here, first, so pinning broke.)
         else if (k === Qt.Key_Right || k === Qt.Key_Down) move(1);
         else if (k === Qt.Key_Left || k === Qt.Key_Up) move(-1);

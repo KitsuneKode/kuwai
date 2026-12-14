@@ -285,7 +285,7 @@ Item {
             x: 9; anchors.verticalCenter: parent.verticalCenter
             width: Theme.sp(48); height: Theme.sp(48); radius: Theme.r1
             color: Theme.wash(2)
-            ArtImage { anchors.fill: parent; source: hover.player ? (hover.player.trackArtUrl || "") : ""; px: 96; player: hover.player; frame: MediaFrame }
+            ArtImage { anchors.fill: parent; source: hover.player ? Media.cover : ""; px: 96; player: hover.player; frame: MediaFrame }
             ImageEdge { radius: Theme.r1 }
         }
         // The art and the title open Now Playing (MediaPanel); right-click for
@@ -316,11 +316,11 @@ Item {
             anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
             width: Theme.sp(112); height: Theme.sp(30)
 
-            PwObjectTracker { objects: PwState.defaultSink ? [PwState.defaultSink] : [] }
+            PwObjectTracker { objects: peak.enabled && PwState.defaultSink ? [PwState.defaultSink] : [] }
             PwNodePeakMonitor {
                 id: peak
                 node: PwState.defaultSink
-                enabled: hover.visible && hover.media && hover.player && hover.player.isPlaying
+                enabled: trail.visible && !cardHover.hovered && !!hover.player && hover.player.isPlaying && !Theme.reduceMotion && !Saver.showing && !Saver.locked && !Saver.screensOff
             }
             readonly property real level: peak.enabled ? (peak.peaks && peak.peaks.length ? Math.max(...peak.peaks) : (peak.peak || 0)) : 0
             // One 20 Hz tick sets the bars straight, as the notch does
@@ -351,7 +351,7 @@ Item {
                         readonly property real jitter: trail.jitter[index]
                         anchors.verticalCenter: parent.verticalCenter
                         width: 3; radius: 1.5
-                        readonly property bool live: hover.player && hover.player.isPlaying
+                        readonly property bool live: peak.enabled
                         readonly property real liveH: Math.max(3, 24 * Math.min(1, trail.shown * shape * jitter * 1.7))
                         readonly property real pauseH: Math.max(4, 22 * shape * 0.42)
                         height: live ? liveH : pauseH
@@ -394,16 +394,28 @@ Item {
         }
         // Where in the song
         Rectangle {
+            id: mediaBar
             anchors { left: art.right; leftMargin: 12; right: parent.right; rightMargin: 14; bottom: parent.bottom; bottomMargin: 7 }
             height: 2; radius: 1
             color: Theme.wash(2)
+            property bool watching: false
+            function syncWatch() {
+                const want = hover.media && card.visible;
+                if (want === watching) return;
+                watching = want;
+                if (want) Media.watch(); else Media.unwatch();
+            }
             Rectangle {
                 width: parent.width * Media.fraction
                 height: parent.height; radius: 1
                 color: Qt.alpha(Media.artColor, 0.85)
             }
-            Component.onCompleted: Media.watch()
-            Component.onDestruction: Media.unwatch()
+            Connections {
+                target: hover
+                function onMediaChanged() { mediaBar.syncWatch(); }
+            }
+            Component.onCompleted: syncWatch()
+            Component.onDestruction: if (watching) { watching = false; Media.unwatch(); }
         }
         Rectangle {
             visible: cardHover.hovered && !!hover.player && !hover.player.isPlaying

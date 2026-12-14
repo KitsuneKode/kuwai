@@ -8,6 +8,13 @@ const discord = { id: "discord", name: "Discord", startupClass: "discord" };
 const ciderTray = { id: "Cider_status_icon_1", title: "", tooltipTitle: "" };
 const ciderPlayer = { desktopEntry: "Cider", identity: "Cider", canRaise: true };
 
+test("Obsidian recalls the notes window without a tray, not OBS or a browser tab", () => {
+  const obs = { cls: "com.obsproject.Studio" };
+  const note = { cls: "md.obsidian.Obsidian" };
+  expect(M.bringBack({ id: "obsidian.desktop" }, { windows: [obs, note] })).toEqual({ how: "focus", window: note });
+  expect(M.bringBack({ id: "md.obsidian.Obsidian" }, { windows: [obs] }).how).toBe("launch");
+});
+
 test("Chromium's tray ids name the app before _status_icon_N", () => {
   expect(M.trayKeys(ciderTray)).toEqual(["cider"]);
   expect(M.trayKeys({ id: "discord-tray", title: "Discord" })).toEqual(["discord"]);

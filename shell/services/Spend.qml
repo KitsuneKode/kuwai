@@ -51,6 +51,20 @@ Singleton {
         return today + " · " + week;
     }
 
+    readonly property bool away: Saver.showing || Saver.locked || Saver.screensOff
+    function clear() {
+        if (wanted) return;
+        if (Object.keys(providers).length > 0) providers = ({});
+        pricesAsOf = "";
+        loaded = false;
+    }
+    onAwayChanged: if (away && !wanted && loaded) clear()
+    Timer {
+        interval: Theme.panelForgetMs
+        running: !root.wanted && root.loaded
+        onTriggered: root.clear()
+    }
+
     Process {
         running: root.wanted
         command: ["setpriv", "--pdeathsig", "KILL", "--", "sh", "-c",

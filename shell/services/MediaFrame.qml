@@ -27,6 +27,7 @@ Singleton {
     property string claimKey: ""
     property string claimAddress: ""
     property int generation: 0
+    property var attempted: new Set()
 
     readonly property bool wanted: Logic.wantsCapture({ key: key, settled: settled, gate: gate, player: player, window: window, stillKey: stillKey, failedKey: failedKey })
     readonly property string url: needsWindow && !!still && stillKey === key && !!address && stillAddress === address ? String(still.url) : ""
@@ -35,6 +36,7 @@ Singleton {
         settled = false;
         if (stillKey !== key) drop();
         failedKey = "";
+        attempted.clear();
         release(claimant);
         if (key) settle.restart();
         else settle.stop();
@@ -51,12 +53,17 @@ Singleton {
     function claim(item) {
         if (!item) return false;
         if (claimant) return claimant === item;
-        if (!wanted) return false;
+        if (!wanted || !address || attempted.has(address)) return false;
         claimKey = key;
         claimAddress = address;
-        generation++;
         claimant = item;
         giveUp.restart();
+        return true;
+    }
+    function begin(item) {
+        if (claimant !== item || !wanted || !address || claimAddress !== address || claimKey !== key || attempted.has(address)) return false;
+        attempted.add(address);
+        generation++;
         return true;
     }
     function release(item) {

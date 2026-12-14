@@ -69,6 +69,18 @@ Singleton {
         if (pinned || reader.running) return;
         reader.running = true;
     }
+    readonly property bool away: Saver.showing || Saver.locked || Saver.screensOff
+    function coolPictures() {
+        if (watchers > 0 || pinned || !picturesLoaded) return;
+        pictures = [];
+        picturesLoaded = false;
+    }
+    onAwayChanged: if (away) coolPictures()
+    Timer {
+        interval: Theme.panelForgetMs
+        running: root.watchers === 0 && !root.pinned && root.picturesLoaded
+        onTriggered: root.coolPictures()
+    }
     function loadPictures() {
         if (pinned || lister.running) return;
         lister.running = true;

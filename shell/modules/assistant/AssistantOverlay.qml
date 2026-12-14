@@ -44,7 +44,16 @@ Scope {
     // quick reopen stays instant). It used to be mapped for good on every
     // screen as a 1×1 surface with the whole chat UI inside.
     property bool alive: open
-    Timer { id: linger; interval: 10000; onTriggered: { root.alive = root.open; if (!root.open) root.surface = Surface.stepSurface(root.surface, { type: "foldDone", seq: root.surface.seq }).state; } }
+    readonly property bool away: Saver.showing || Saver.locked || Saver.screensOff
+    function dropSurface() {
+        linger.stop();
+        if (root.open || !root.alive) return;
+        root.alive = false;
+        root.surface = Surface.stepSurface(root.surface, { type: "foldDone", seq: root.surface.seq }).state;
+        if (typeof gc === "function") Qt.callLater(gc);
+    }
+    onAwayChanged: if (away && !open) dropSurface()
+    Timer { id: linger; interval: 10000; onTriggered: root.dropSurface() }
 
     Timer {
         id: armTimer

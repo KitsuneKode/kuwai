@@ -41,6 +41,12 @@ FocusScope {
     focus: true
 
     property string query: ""
+    readonly property bool showing: Island.panel === "launcher"
+    onShowingChanged: if (!showing) {
+        fileSoon.stop(); qalcSoon.stop(); pkgSoon.stop(); extSoon.stop(); procSoon.stop();
+        if (holdPill) holdPill.end();
+        holdForce = false;
+    }
     property var tasks: []
     function taskRows(items, next, done) {
         const rows = items.map(it => {
@@ -92,10 +98,10 @@ FocusScope {
     readonly property bool kuraLive: Island.panel === "launcher" && !!kuraAsk
     readonly property bool kuraDown: Kura.phase === "missing" || Kura.phase === "error"
     readonly property var kuraRows: Kura.peekHits.slice(0, kuraOnly ? K.PEEK_MORE : K.PEEK_LIMIT)
-        .map(h => K.launcherRow(Object.assign({}, h, { thumb: K.thumbOf(h, Kura.peekThumbs) }), launcher.home, Date.now()))
+        .map(h => K.launcherRow(h, launcher.home, Date.now()))
     readonly property var fileRows: kuraDown ? fileHits : kuraRows
-    onKuraLiveChanged: syncKura()
-    onKuraAskChanged: syncKura()
+    onKuraLiveChanged: Qt.callLater(syncKura)
+    onKuraAskChanged: Qt.callLater(syncKura)
     onKuraDownChanged: if (kuraDown && kuraAsk) fileSoon.restart()
     function syncKura() {
         if (kuraLive && kuraAsk) Kura.peek(kuraAsk.text, kuraAsk.only);
@@ -420,16 +426,23 @@ FocusScope {
     property Item holdPill: null
     readonly property bool holding: !!holdPill && holdPill.holding
     property string procNote: ""
-    onProcQueryChanged: if (!procStaged) { procNote = ""; if (procMode) procSoon.restart(); }
+    onProcQueryChanged: if (!procStaged) { procNote = ""; procLoaded = false; if (procMode) procSoon.restart(); }
     onProcModeChanged: if (procMode && !procStaged) { procLoaded = false; procSoon.restart(); }
-    Timer { id: procSoon; interval: 180; onTriggered: { procs.running = false; procs.running = true; } }
-    Timer { interval: 2500; repeat: true; running: launcher.procMode && !launcher.holding && !procEnd.running; onTriggered: if (!procs.running) procs.running = true }
+    Timer { id: procSoon; interval: 180; onTriggered: procs.refresh() }
+    Timer { interval: 2500; repeat: true; running: launcher.showing && launcher.procMode && !launcher.procStaged && !launcher.holding && !procEnd.running; onTriggered: procs.refresh() }
     Process {
         id: procs
-        command: [Paths.bin + "/kuwai-procs", launcher.procQuery]
+        property string requested: ""
+        function refresh() {
+            if (!launcher.showing || !launcher.procMode || launcher.procStaged || launcher.holding) return;
+            if (running) { procSoon.restart(); return; }
+            requested = launcher.procQuery;
+            command = [Paths.bin + "/kuwai-procs", requested];
+            running = true;
+        }
         stdout: StdioCollector {
             onStreamFinished: {
-                if (launcher.procStaged) return;
+                if (launcher.procStaged || !launcher.showing || !launcher.procMode || launcher.holding || procs.requested !== launcher.procQuery) return;
                 try { launcher.procHits = JSON.parse(text) || []; } catch (e) { launcher.procHits = []; }
                 launcher.procLoaded = true;
             }
@@ -471,6 +484,8 @@ FocusScope {
     }
     property var iconMemo: ({})
     function procIcon(p) {
+        const logo = ProcRows.logo(ProcRows.title(p)) || ProcRows.logo(p.exe || p.name);
+        if (logo) return String(Qt.resolvedUrl("../../assets/" + logo));
         for (const k of ProcRows.iconKeys(p)) {
             if (!(k in iconMemo)) {
                 const e = DesktopEntries.heuristicLookup(k);
@@ -516,6 +531,7 @@ FocusScope {
     // starts count most); the other fields (generic name, keywords) only as
     // a whole word start, so "fire" finds Firefox, not every app whose
     // description has an f, an i, an r and an e somewhere.
+    readonly property var wordStart: new RegExp("(^|[\\s\\-_.,;])" + query.trim().toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
     function score(needle, name, others) {
         const n = String(name || "").toLowerCase();
         let best = null, pos = [];
@@ -528,7 +544,7 @@ FocusScope {
         }
         for (const f of others || []) {
             const t = String(f || "").toLowerCase();
-            const at = t.search(new RegExp("(^|[\\s\\-_.,;])" + needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+            const at = t.search(wordStart);
             if (at >= 0 && (best === null || 18 * needle.length > best)) best = Math.max(best || 0, 18 * needle.length);
         }
         return best === null ? null : { score: best, pos: pos };
@@ -683,7 +699,7 @@ FocusScope {
         if (alarmRow) section("Alarm", [{ kind: "alarm", name: "Alarm " + (Dates.dayOffset(alarmRow.at) === 0 ? Dates.time(alarmRow.at) : Dates.weekdayTime(alarmRow.at)) + (alarmRow.label !== "Alarm" ? " · " + alarmRow.label : ""), sub: Alarms.canWake ? "Wakes the laptop if it's asleep" : "Rings when the laptop is awake (Settings → Reminders & Alarms to wake it)", glyph: "\u{f0020}" }]);
         if (noteText) section("Note", [{ kind: "note", name: "Note “" + noteText + "”", sub: "Added to " + Notes.file.replace(Quickshell.env("HOME"), "~"), glyph: "\u{f0219}", text: noteText }]);
         if (pomoRow) section("Focus", [{ kind: "pomo", name: Timers.pomo ? "Stop the pomodoro" : "Start a pomodoro", sub: "25 min work · 5 min break · ×4, then 15", glyph: "\u{f13ab}" }]);
-        const top = all.filter(keep).sort((a, b) => b.rank - a.rank)[0];
+        const top = topHit(q, all);
         if (top) section("Top hit", [top]);
         if (!resume && q.length >= 2) section("Tasks", tasks.filter(t => Modes.commandMatch(q, t.name, t.sub, t.also)).slice(0, 4));
         section("Applications", by(appsHit).filter(r => r !== top).slice(0, 8));
@@ -700,6 +716,17 @@ FocusScope {
         if (!calcRow && !timerRow && !remindRow && !alarmRow && !noteText && !pomoRow && !appsHit.length && /^[\w.+-]{2,}$/.test(query.trim())) section("Install", [{ kind: "findpkg", name: "Find “" + query.trim() + "” to install", sub: "Arch, AUR and Flatpak", glyph: "\u{f03d7}" }]);
         if (!calcRow && !timerRow && !remindRow && !alarmRow && !noteText && !pomoRow) section("Web", [{ kind: "web", name: "Search the web for “" + query.trim() + "”", sub: "DuckDuckGo", glyph: "\u{f059f}" }]);
         return out;
+    }
+    function topHit(q, rows) {
+        let top = null, exact = false;
+        for (const row of rows) {
+            const match = (row.kind === "app" || row.kind === "action") && row.name.toLowerCase() === q;
+            if (!top || (match !== exact ? match : row.rank > top.rank)) {
+                top = row;
+                exact = match;
+            }
+        }
+        return top;
     }
     readonly property var commandBrowser: ({ kind: "mode", name: "Browse commands", sub: "Type > for actions and settings", glyph: ">", prefix: ">" })
     function jumpRow(j) { return { kind: "setting", name: j.name, sub: j.sub, glyph: j.glyph, page: j.page }; }
@@ -740,19 +767,37 @@ FocusScope {
     // is back at the top on the same frame. No highlight travels between
     // keystrokes (DESIGN.md: searching snaps, no choreography between keys) —
     // each row draws its own selection, like Spotlight.
+    property string chosen: ""
+    property string chosenQuery: ""
+    function identity(r) {
+        if (!r || !isRow(r)) return "";
+        return r.kind + ":" + (r.entry?.id || r.hit?.id || r.toplevel?.address || r.path || r.key || r.name);
+    }
+    function remember() {
+        chosen = identity(results[current]);
+        chosenQuery = query;
+    }
+    function reveal() { if (current >= 0) list.positionViewAtIndex(current, ListView.Contain); }
     onResultsChanged: {
         // Processes refresh under you: the selection stays on the same process
         // (by pid), never slides to another one you might then end.
         if (procMode && selPid) {
             const at = results.findIndex(r => r.kind === "proc" && r.proc.pid === selPid);
-            if (at >= 0) { current = at; Qt.callLater(() => list.positionViewAtIndex(launcher.current, ListView.Contain)); return; }
+            if (at >= 0) { current = at; Qt.callLater(reveal); return; }
             if (selPid === endedPid) { current = -1; endedPid = 0; return; }
         }
+        if (chosen && query === chosenQuery && mode === "search") {
+            const at = results.findIndex(r => identity(r) === chosen);
+            if (at >= 0) { current = at; Qt.callLater(reveal); return; }
+        }
+        chosen = "";
         current = results.findIndex(r => launcher.isRow(r));
+        selPid = procMode && results[current]?.proc ? results[current].proc.pid : 0;
         list.positionViewAtBeginning();
     }
     property int selPid: 0
     onCurrentChanged: {
+        holdForce = false;
         const r = results[current];
         selPid = procMode && r && r.kind === "proc" ? r.proc.pid : 0;
     }
@@ -760,9 +805,10 @@ FocusScope {
     function arrive() {
         tasks = taskRows(Agents.items, Agents.next, Agents.head.done);
         if (Island.prefill) { field.text = Island.prefill; field.cursorPosition = field.text.length; Island.prefill = ""; }
-        else { field.text = Island.lastQuery; field.selectAll(); }
+        else field.text = "";
     }
     function reopened() {
+        chosen = "";
         arrive();
         current = results.findIndex(r => launcher.isRow(r));
         list.positionViewAtBeginning();
@@ -849,6 +895,7 @@ FocusScope {
         let i = current, left = launcher.maxRows;
         for (let j = current + d; j >= 0 && j < results.length && left > 0; j += d) if (isRow(results[j])) { i = j; left--; }
         current = i;
+        remember();
         list.positionViewAtIndex(current, ListView.Contain);
         if (current <= 1) list.positionViewAtBeginning();
     }
@@ -860,6 +907,7 @@ FocusScope {
         let i = current;
         do { i = (i + d + results.length) % results.length; } while (!isRow(results[i]));
         current = i;
+        remember();
         list.positionViewAtIndex(current, ListView.Contain);
         if (current <= 1) list.positionViewAtBeginning();
     }
@@ -892,8 +940,7 @@ FocusScope {
             Accessible.role: Accessible.EditableText
             Accessible.name: "Search apps, windows, actions"
             Accessible.description: launcher.currentName
-            onTextChanged: { launcher.query = text; Island.lastQuery = text; }
-            // The last search comes back, selected: typing replaces it, ↵ repeats it.
+            onTextChanged: launcher.query = text
             Component.onCompleted: launcher.arrive()
             Keys.onPressed: event => {
                 Island.noteKey();
@@ -937,7 +984,7 @@ FocusScope {
                 else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && launcher.results[launcher.current] && launcher.results[launcher.current].kind === "proc") {
                     const r = launcher.results[launcher.current];
                     if (!event.isAutoRepeat) {
-                        if ((ctrl || r.end === "hold") && launcher.holdPill) { launcher.holdForce = !!ctrl; launcher.holdPill.begin(); }
+                        if ((ctrl || launcher.holdForce || r.end === "hold") && launcher.holdPill) { launcher.holdForce = !!ctrl || launcher.holdForce; launcher.holdPill.begin(); }
                         else launcher.endProc(r, false, false);
                     }
                 }
@@ -1123,13 +1170,15 @@ FocusScope {
                     Loader {
                         z: 1
                         anchors.fill: parent
-                        active: row.modelData.kind === "kura" && !!row.modelData.thumb
+                        id: rowPreview
+                        readonly property string path: row.modelData.kind === "kura" ? K.thumbOf(row.modelData.hit, Kura.peekThumbs) : ""
+                        active: path !== ""
                         sourceComponent: ClippingRectangle {
                             radius: Theme.r1
                             color: Theme.pill
                             ProgressiveImage {
                                 anchors.fill: parent
-                                thumb: row.modelData.thumb || ""
+                                thumb: rowPreview.path
                                 sourceSize: Qt.size(Theme.rowMark * 2, Theme.rowMark * 2)
                                 fallback: false
                             }
@@ -1176,7 +1225,7 @@ FocusScope {
                 trailOpacity: row.on || (row.modelData.kind === "kura" && !!row.modelData.pill) ? 1 : 0
                 trail: Item {
                     readonly property bool showPill: row.modelData.kind === "kura" && !!row.modelData.pill && !row.on
-                    implicitWidth: showPill ? kuraPill.implicitWidth : hint.implicitWidth
+                    implicitWidth: row.modelData.kind === "kura" ? Math.max(kuraPill.implicitWidth, hint.implicitWidth) : hint.implicitWidth
                     implicitHeight: Math.max(showPill ? kuraPill.implicitHeight : 0, hint.implicitHeight)
                     KindPill {
                         id: kuraPill
@@ -1191,7 +1240,7 @@ FocusScope {
                         spacing: 8
                     readonly property bool proc: row.modelData.kind === "proc"
                     readonly property bool removes: row.modelData.kind === "pkg" && Modes.commitOf(row.modelData) === "hold"
-                    readonly property bool held: removes || (proc && (row.modelData.end === "hold" || (launcher.holdForce && endPill.holding)))
+                    readonly property bool held: removes || (proc && (row.modelData.end === "hold" || (row.on && launcher.holdForce)))
                     Icon {
                         visible: hint.proc && row.modelData.end === "none"
                         anchors.verticalCenter: parent.verticalCenter
@@ -1214,14 +1263,14 @@ FocusScope {
                         anchors.verticalCenter: parent.verticalCenter
                         implicitHeight: Theme.sp(28)
                         size: Theme.tSub
-                        text: launcher.holdForce && holding ? "Hold to force quit" : Theme.textScale >= 1.5 ? "Hold" : hint.removes ? "Hold to remove" : "Hold to end"
+                        text: launcher.holdForce && row.on ? "Hold to force quit" : Theme.textScale >= 1.5 ? "Hold" : hint.removes ? "Hold to remove" : "Hold to end"
                         settledText: hint.removes ? "Removing" : ""
                         enabled: hint.removes || (hint.proc && row.modelData.end !== "none")
                         readonly property bool mine: row.lit
                         onMineChanged: if (mine) launcher.holdPill = endPill; else if (launcher.holdPill === endPill) { end(); launcher.holdPill = null; }
                         Component.onCompleted: if (mine) launcher.holdPill = endPill
                         Component.onDestruction: if (launcher.holdPill === endPill) launcher.holdPill = null
-                        onHoldingChanged: if (!holding && !launcher.holdPill) launcher.holdForce = false
+                        onHoldingChanged: if (!holding && !fired) launcher.holdForce = false
                         onConfirmed: {
                             if (hint.removes) { launcher.runPkg(row.modelData, true); return; }
                             launcher.endProc(row.modelData, launcher.holdForce, true);
@@ -1315,7 +1364,7 @@ FocusScope {
                     text: Modes.verbOf(row.modelData) || "Open"
                     glyph: rowMenu.proc ? "\u{f0156}" : "\u{f03cc}"
                     shortcut: Modes.commitOf(row.modelData) === "hold" ? "Hold ↵" : "↵"
-                    onTriggered: rowMenu.proc ? launcher.endProc(row.modelData, false, true) : row.modelData.kind === "pkg" ? launcher.runPkg(row.modelData, true) : launcher.run(row.modelData)
+                    onTriggered: row.activate()
                 }
                 ContextMenuItem {
                     visible: rowMenu.endable
@@ -1323,7 +1372,7 @@ FocusScope {
                     glyph: "\u{f0a7a}"
                     shortcut: "Hold Ctrl+↵"
                     variant: "destructive"
-                    onTriggered: launcher.endProc(row.modelData, true, true)
+                    onTriggered: { launcher.current = row.index; launcher.holdForce = true; field.forceActiveFocus(); }
                 }
                 ContextMenuItem { visible: rowMenu.file; text: "Open enclosing folder"; glyph: "\u{f024b}"; shortcut: "Ctrl+↵"; onTriggered: launcher.fileFolder(row.modelData) }
                 // The rehearsal stages a row's menu: menuAt (-2: the first result that has one).

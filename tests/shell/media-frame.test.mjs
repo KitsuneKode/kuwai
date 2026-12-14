@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { MAX_W, MAX_H, trackKey, sourceWindow, windowAddress, privateWindow, allowed, hasArt, wantsCapture, stillFits, stillSize } from "../../shell/services/mediaFrame.mjs";
+import { MAX_W, MAX_H, trackKey, sourceWindow, windowAddress, privateWindow, allowed, hasArt, wantsCapture, stillFits, stillSize, videoKind } from "../../shell/services/mediaFrame.mjs";
 import { blankCode } from "../helpers/qmlsource.mjs";
+import { functions } from "../helpers/qml.mjs";
 
 const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
 const art = blankCode(read("shell/components/ArtImage.qml"));
@@ -12,7 +13,55 @@ const win = { address: "0x55ab12", title: "Episode 3 - The Bridge - YouTube — 
 const open = {};
 const base = { key: trackKey(tab, false), settled: true, gate: open, player: tab, window: win, stillKey: "", failedKey: "" };
 
+describe("Now Playing video controls", () => {
+    test("recognize a browser video from its title, URL or wide artwork, not every audio tab", () => {
+        expect(videoKind({ identity: "Chrome", trackTitle: "The Newsroom S1 Episode 2 on JioHotstar" }, false)).toBe("chrome");
+        expect(videoKind(tab, false)).toBe("firefox");
+        expect(videoKind({ identity: "Mozilla Firefox", trackTitle: "Local film" }, true)).toBe("firefox");
+        expect(videoKind({ identity: "Mozilla Firefox", trackTitle: "Local podcast" }, false)).toBe("");
+        expect(videoKind({ ...tab, metadata: { "xesam:url": "https://youtube.com.example.com/watch" } }, false)).toBe("");
+        expect(videoKind({ ...tab, metadata: { "xesam:url": "https://music.youtube.com/watch?v=abc" } }, true)).toBe("");
+        expect(videoKind({ ...tab, desktopEntry: "spotify", identity: "Spotify", dbusName: "" }, true)).toBe("");
+        expect(videoKind(null, true)).toBe("");
+    });
+    test("local video survives square art while audio-only files don't get CC", () => {
+        for (const identity of ["mpv", "vlc"]) {
+            const file = name => ({ identity, metadata: { "xesam:url": `file:///home/test/${name}` } });
+            expect(videoKind({ ...file("movie.MKV"), trackArtUrl: "cover.png" }, false)).toBe(identity);
+            expect(videoKind(file("song.flac"), true)).toBe("");
+            expect(videoKind({ identity, trackTitle: "Track 2.mp3" }, false)).toBe("");
+        }
+    });
+});
+
 describe("one still per track", () => {
+    test("a panel handoff, late callback or discarded still cannot request another frame", () => {
+        const f = functions("shell/services/MediaFrame.qml", ["claim", "begin", "drop", "release", "store"], {
+            claimant: null, key: base.key, address: "55ab12", wanted: true, attempted: new Set(),
+            generation: 0, claimKey: "", claimAddress: "", still: null, stillKey: "", stillAddress: "",
+            open: true, window: win, Logic: { stillFits, privateWindow }, giveUp: { restart() {}, stop() {} }
+        });
+        const pill = {}, panel = {};
+        expect(f.claim(pill)).toBe(true);
+        expect(f.begin(pill)).toBe(true);
+        expect(f.begin(pill)).toBe(false);
+        expect(f.claim(panel)).toBe(false);
+        f.store(pill, { url: "first" });
+        expect(f.still.url).toBe("first");
+        f.drop();
+        f.store(pill, { url: "late" });
+        expect(f.still).toBeNull();
+        expect(f.claim(panel)).toBe(false);
+        f.address = "777";
+        expect(f.claim(panel)).toBe(true);
+        expect(f.begin(panel)).toBe(true);
+        f.release(panel);
+        expect(f.claim(pill)).toBe(false);
+        f.address = "55ab12";
+        expect(f.claim(pill)).toBe(false);
+        expect(f.generation).toBe(2);
+    });
+
     test("the track is the player, its title and its page", () => {
         expect(trackKey(tab, false)).toBe(trackKey({ ...tab }, false));
         expect(trackKey({ ...tab, trackTitle: "Episode 4 - The Tunnel" }, false)).not.toBe(trackKey(tab, false));
@@ -127,7 +176,7 @@ describe("the component and the service", () => {
         expect(art).toMatch(/Loader\s*\{[\s\S]*active: art\.capturing/);
         expect(art).toMatch(/grabToImage\(/);
         expect(art).toMatch(/art\.frame\.store\(art, r\)/);
-        expect(art).toMatch(/id: img\s+anchors\.fill: parent\s+source: art\.source/);
+        expect(art).toMatch(/id: img\s+anchors\.fill: parent\s+source: art\.visible \? art\.source/);
     });
 
     test("MediaFrame drops the still when the track changes and gates on privacy", () => {

@@ -47,3 +47,11 @@ def test_local_context_and_unknown_metadata(monkeypatch, capsys):
     assert data["info"]["local"]["contextLength"] == 32768
     assert data["info"]["unknown"]["capabilities"] == []
     assert [r["contextLength"] for r in data["running"]] == [4096]
+
+
+def test_status_reports_xdg_sandbox_dir_without_depot(monkeypatch, capsys, tmp_path):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg"))
+    monkeypatch.delenv("KUWAI_SANDBOX_DIR", raising=False)
+    data = status(monkeypatch, capsys, [], {})
+    assert data["sandboxDir"] == str(tmp_path / "xdg" / "kuwai-data" / "sandbox")

@@ -109,18 +109,17 @@ Singleton {
         const limit = more ? K.PEEK_MORE : K.PEEK_LIMIT;
         if (peeking && t === peekText && limit === peekLimit) return;
         peekLimit = limit;
-        if (!peeking) {
-            if (phase === "missing" && users === 0) phase = "idle";
-            peekHits = [];
-            peekAnswered = false;
-        }
+        if (!peeking && phase === "missing" && users === 0) phase = "idle";
+        peekSeq = K.nextPeek(peekSeq);
+        if (peekHits.length) peekHits = [];
+        peekAnswered = false;
         peekText = t;
         peeking = true;
         peekSoon.restart();
     }
     function peekEnd() {
         peekSoon.stop();
-        if (pinned) return;
+        if (pinned || !peeking) return;
         peekText = "";
         peekHits = [];
         peekThumbs = ({});
@@ -225,7 +224,7 @@ Singleton {
             }
         } else if (ev.op === "thumb") {
             if (ev.id === shownId) thumbs = K.addThumb(thumbs, ev);
-            else if (ev.id === peekSeq) peekThumbs = K.addThumb(peekThumbs, ev);
+            else if (peeking && ev.id === peekSeq) peekThumbs = K.addThumb(peekThumbs, ev);
         } else if (ev.op === "dups") {
             if (ev.id === dupsSeq && ev.path === dups.path) dups = { path: ev.path, paths: ev.paths, loading: false };
         } else if (ev.op === "error") {
@@ -251,6 +250,28 @@ Singleton {
             splitMarker: "\n"
             onRead: line => root.take(line)
         }
+    }
+    readonly property bool away: Saver.showing || Saver.locked || Saver.screensOff
+    function cool() {
+        if (wanted || pinned) return;
+        const had = hits.length > 0 || peekHits.length > 0 || chips.length > 0 || Object.keys(thumbs).length > 0 || Object.keys(peekThumbs).length > 0 || dups.paths.length > 0;
+        if (!had) return;
+        hits = [];
+        thumbs = ({});
+        chips = [];
+        peekHits = [];
+        peekThumbs = ({});
+        dups = { path: "", paths: [], loading: false };
+        answered = false;
+        peekAnswered = false;
+        lastLine = "";
+        if (typeof gc === "function") Qt.callLater(gc);
+    }
+    onAwayChanged: if (away) cool()
+    Timer {
+        interval: Theme.panelForgetMs
+        running: !root.wanted && !root.pinned && (root.hits.length > 0 || root.peekHits.length > 0 || root.chips.length > 0 || Object.keys(root.thumbs).length > 0 || Object.keys(root.peekThumbs).length > 0 || root.dups.paths.length > 0)
+        onTriggered: root.cool()
     }
     Timer { id: retry; interval: Theme.undoMs / 3; onTriggered: if (root.wanted && root.phase === "error") root.phase = "idle" }
     function tryAgain() { crashes = 0; if (phase === "error" || phase === "missing") phase = "idle"; }

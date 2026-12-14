@@ -14,7 +14,8 @@ FocusScope {
     property bool keyHolding: false
     readonly property bool fired: commit.phase === "done"
     readonly property bool settled: fired && settledText !== "" && settleClock.running
-    readonly property bool holding: enabled && !fired && (area.pressed || keyHolding)
+    readonly property bool pressing: area.pressed || keyHolding
+    readonly property bool holding: enabled && !fired && pressing
     property var commit: Commit.initial(Commit.policy("hold", { holdMs: Theme.holdMs }))
     signal confirmed()
 
@@ -38,8 +39,10 @@ FocusScope {
     implicitWidth: Math.max(Theme.sp(88), Math.max(word.implicitWidth, doneWord.implicitWidth + Theme.sp(Theme.glyphS) + Theme.s1) + Theme.sp(30))
     activeFocusOnTab: true
 
-    onHoldingChanged: {
-        if (holding) {
+    onPressingChanged: {
+        if (fired) {
+            if (!pressing && !settleClock.running) rearm();
+        } else if (pressing && enabled) {
             drain.stop();
             commit = Commit.drained(commit, held);
             send("press");
@@ -48,16 +51,21 @@ FocusScope {
             fill.restart();
             fireAt.interval = Math.max(1, left);
             fireAt.restart();
-        } else {
+        } else if (commit.phase === "holding") {
             fireAt.stop();
-            if (send("release") !== "commit" && !fired) { fill.stop(); drain.restart(); }
+            if (send(enabled ? "release" : "cancel") !== "commit") { fill.stop(); drain.restart(); }
         }
     }
-    onActiveFocusChanged: if (!activeFocus && keyHolding) { keyHolding = false; send("blur"); fill.stop(); drain.restart(); }
-    onEnabledChanged: if (!enabled && commit.phase === "holding") { send("cancel"); fill.stop(); drain.restart(); }
+    function cancelHold(event) {
+        fireAt.stop();
+        send(event);
+        keyHolding = false;
+        fill.stop();
+        drain.restart();
+    }
+    onActiveFocusChanged: if (!activeFocus && keyHolding) cancelHold("blur")
+    onEnabledChanged: if (!enabled && commit.phase === "holding") cancelHold("cancel")
     Timer { id: fireAt; onTriggered: if (h.holding) h.send("timeout") }
-    readonly property bool pressing: area.pressed || keyHolding
-    onPressingChanged: if (!pressing && fired && !settleClock.running) rearm()
     Timer { id: settleClock; interval: Theme.copiedMs; onTriggered: if (!h.pressing) h.rearm() }
     property real pulseScale: 1
     SequentialAnimation {

@@ -129,26 +129,38 @@ Scope {
     Variants {
         model: Quickshell.screens
 
-        PanelWindow {
-            id: win
+        LazyLoader {
+            id: slot
             required property ShellScreen modelData
             readonly property string name: modelData ? modelData.name : ""
             readonly property var stack: root.laneOf(name)
-            readonly property var live: stack.filter(i => !i.leaving)
             readonly property bool here: stack.length > 0
-            readonly property bool keys: name === root.keyScreen
-            readonly property bool expanded: (root.hoveredOn === name || root.interacting || root.pinnedOpen) && live.length > 1
-            // Only the first three are ever shown (Sonner hides the rest even when
-            // fanned out), so only they take room and input.
-            readonly property var sizes: Lanes.heights(live, Theme.stackVisible, Theme.stackGap)
-            readonly property real frontHeight: sizes.front
-            function offsetOf(index) { return Lanes.offsetOf(live, index, Theme.stackGap); }
-            readonly property var monitor: Hyprland.monitorFor(modelData)
-            property var screenWs: monitor ? monitor.activeWorkspace : null
-            readonly property bool overFilm: !!screenWs && screenWs.hasFullscreen
+            active: root.active && here
+            onActiveChanged: if (!active) {
+                if (root.hoveredOn === name) root.hoveredOn = "";
+                if (root.keyCard && root.keyCard.lane && root.keyCard.lane.name === name) root.keyCard = null;
+            }
 
-            screen: modelData
-            visible: root.active && here && !overFilm
+            PanelWindow {
+                id: win
+                readonly property ShellScreen modelData: slot.modelData
+                readonly property string name: slot.name
+                readonly property var stack: slot.stack
+                readonly property var live: stack.filter(i => !i.leaving)
+                readonly property bool here: slot.here
+                readonly property bool keys: name === root.keyScreen
+                readonly property bool expanded: (root.hoveredOn === name || root.interacting || root.pinnedOpen) && live.length > 1
+                // Only the first three are ever shown (Sonner hides the rest even when
+                // fanned out), so only they take room and input.
+                readonly property var sizes: Lanes.heights(live, Theme.stackVisible, Theme.stackGap)
+                readonly property real frontHeight: sizes.front
+                function offsetOf(index) { return Lanes.offsetOf(live, index, Theme.stackGap); }
+                readonly property var monitor: Hyprland.monitorFor(modelData)
+                property var screenWs: monitor ? monitor.activeWorkspace : null
+                readonly property bool overFilm: !!screenWs && screenWs.hasFullscreen
+
+                screen: modelData
+                visible: !overFilm
 
             anchors.top: true
             anchors.right: !root.fromIsland
@@ -224,6 +236,7 @@ Scope {
                     NotifCard { stack: root; lane: win; islandW: win.islandW }
                 }
             }
+        }
         }
     }
 }

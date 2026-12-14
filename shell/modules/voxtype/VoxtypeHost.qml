@@ -172,9 +172,12 @@ Scope {
         const c = Qt.createComponent("file://" + dir + "/" + file + (generation > 0 ? "?v=" + generation : ""));
         if (c.status !== Component.Ready) {
             console.warn("voxtype host: " + file + ": " + c.errorString());
+            c.destroy();
             return null;
         }
-        return c.createObject(host, props || {});
+        const obj = c.createObject(host, props || {});
+        c.destroy();
+        return obj;
     }
     function makeOsd(scr) {
         const sh = shared;
@@ -222,6 +225,41 @@ Scope {
         osds = next;
         if (p.drop.length || p.add.length) console.info("voxtype host: HUD surfaces " + (p.drop.length ? "-" + p.drop.join(",") + " " : "") + (p.add.length ? "+" + p.add.join(",") : ""));
     }
+    property var picker: null
+    Timer {
+        id: pickerCool
+        interval: Theme.panelForgetMs
+        onTriggered: {
+            if (host.picker && !host.picker.open) {
+                host.picker.destroy();
+                host.picker = null;
+                if (typeof gc === "function") Qt.callLater(gc);
+            }
+        }
+    }
+    function ensurePicker() {
+        if (!hosting || picker) return;
+        const p = make("EnginePicker.qml");
+        if (!p) return;
+        picker = p;
+        p.openChanged.connect(() => {
+            if (host.picker !== p) return;
+            if (p.open) {
+                pickerCool.stop();
+                if (Island.panel) Island.close();
+            } else {
+                pickerCool.restart();
+            }
+        });
+    }
+    FileView {
+        id: pickerFlag
+        path: host.hosting ? host.runtime + "/voxtype/engine-picker.flag" : ""
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: host.ensurePicker()
+    }
     function build() {
         const state = make("voxtype-shared/StateReader.qml");
         const audio = make("voxtype-shared/AudioBridge.qml");
@@ -234,11 +272,7 @@ Scope {
         shared = { state: state, audio: audio, style: style };
         osds = ({});
         syncOsds();
-        const picker = make("EnginePicker.qml");
-        // Their panels take the keyboard; an island panel holding it would
-        // leave them unfocused, so the island steps aside when one opens.
-        if (picker) picker.openChanged.connect(() => { if (picker.open && Island.panel) Island.close(); });
-        parts = [state, audio, style, picker].filter(p => p);
+        parts = [state, audio, style].filter(p => p);
         hosting = true;
         built = Object.assign({}, sigs);
         syncMeeting();
@@ -285,6 +319,8 @@ Scope {
     }
     function teardown() {
         screensSettle.stop();
+        pickerCool.stop();
+        if (picker) { picker.destroy(); picker = null; }
         if (meetingView) { meetingView.destroy(); meetingView = null; }
         for (const n in osds) dropOsd(n);
         osds = ({});

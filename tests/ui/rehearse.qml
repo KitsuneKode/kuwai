@@ -362,9 +362,6 @@ ShellRoot {
                 if (comp.status !== Component.Ready) { sceneFault("scene " + s.id + ": " + s.panel + " did not load: " + comp.errorString()); return; }
                 hosted = comp.createObject(stage, props);
                 if (!hosted) { sceneFault("scene " + s.id + ": " + s.panel + " did not start: " + comp.errorString()); return; }
-                if (s.workspace) for (const w of RehearsalWindows.store.list) {
-                    if (w && "screenWs" in w) w.screenWs = s.workspace;
-                }
                 for (const w of windowsOf()) for (const k in (s.windows || {})) w[k] = stage.resolve(s.windows[k]);
                 for (const c of (s.calls || [])) hosted[c[0]].apply(hosted, stage.resolve(c[1] || []));
                 for (const k in (s.after || {})) hosted[k] = stage.resolve(s.after[k]);
@@ -383,6 +380,9 @@ ShellRoot {
         }
         function settled() {
             const s = stage.scenes[stage.at];
+            if (s.workspace) for (const w of RehearsalWindows.store.list) {
+                if (w && "screenWs" in w && w.screenWs !== s.workspace) w.screenWs = s.workspace;
+            }
             if (s.steps && stage.stepAt < s.steps.length) {
                 const step = s.steps[stage.stepAt];
                 if (!stage.stepReady(step) && stage.windowWaits < 20) { stage.windowWaits++; settle.interval = 250; settle.restart(); return; }

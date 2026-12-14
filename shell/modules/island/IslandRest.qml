@@ -549,19 +549,6 @@ Item {
                 visible: rest.activity === "shazam"
                 anchors.centerIn: parent
                 width: Theme.sp(22); height: Theme.sp(22)
-                Rectangle {
-                    visible: Activities.shazamListening && !Activities.shazamFound
-                    anchors.centerIn: parent
-                    width: parent.width; height: parent.height; radius: width / 2
-                    color: Qt.alpha(Theme.accent, 0.22)
-                    border.width: 1; border.color: Qt.alpha(Theme.accent, 0.65)
-                    SequentialAnimation on scale {
-                        running: rest.onScreen && rest.activity === "shazam" && Activities.shazamListening && !Activities.shazamFound && !Theme.reduceMotion
-                        loops: Animation.Infinite
-                        NumberAnimation { from: 0.92; to: 1.32; duration: Theme.pulseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
-                        NumberAnimation { from: 1.32; to: 0.92; duration: Theme.pulseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine }
-                    }
-                }
                 ClippingRectangle {
                     visible: !!Activities.shazamFound && !!Activities.shazamFound.coverArt
                     anchors.centerIn: parent
@@ -573,12 +560,6 @@ Item {
                     visible: !Activities.shazamFound || !Activities.shazamFound.coverArt
                     anchors.centerIn: parent
                     size: Theme.sp(Theme.glyphS)
-                    SequentialAnimation on scale {
-                        running: rest.onScreen && rest.activity === "shazam" && Activities.shazamListening && !Theme.reduceMotion
-                        loops: Animation.Infinite
-                        NumberAnimation { to: 1.18; duration: Theme.pulseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine }
-                        NumberAnimation { to: 1; duration: Theme.pulseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine }
-                    }
                 }
             }
             // Music: the album art, tiny.
@@ -588,7 +569,7 @@ Item {
                 width: rest.videoArt ? 32 : 20; height: rest.videoArt ? 18 : 20; radius: rest.videoArt ? 4 : 5
                 color: Theme.pill
                 // No cover (a browser tab often sends none): a note, not an empty grey square.
-                ArtImage { id: restArt; anchors.fill: parent; source: rest.bar.player ? (rest.bar.player.trackArtUrl || "") : ""; px: 40; player: rest.bar.player; frame: MediaFrame }
+                ArtImage { id: restArt; anchors.fill: parent; source: rest.bar.player ? Media.cover : ""; px: 40; player: rest.bar.player; frame: MediaFrame }
                 ImageEdge { visible: restArt.ready || restArt.framed; radius: rest.videoArt ? 4 : 5 }
                 MusicTap {}
             }
@@ -1064,8 +1045,13 @@ Item {
                 color: Theme.accent
                 tabular: true
             }
+            Loader {
+                active: rest.activity === "shazam" && Activities.shazamListening && !Activities.shazamFound && rest.onScreen && !Theme.reduceMotion
+                anchors.verticalCenter: parent.verticalCenter
+                sourceComponent: SongBars {}
+            }
             Label {
-                visible: rest.activity === "shazam"
+                visible: rest.activity === "shazam" && (!!Activities.shazamFound || Theme.reduceMotion)
                 anchors.verticalCenter: parent.verticalCenter
                 width: Math.min(implicitWidth, 170)
                 elide: Text.ElideRight
@@ -1094,11 +1080,11 @@ Item {
                     }
                 }
                 MusicTap {}
-                PwObjectTracker { objects: PwState.defaultSink ? [PwState.defaultSink] : [] }
+                PwObjectTracker { objects: restPeak.enabled && PwState.defaultSink ? [PwState.defaultSink] : [] }
                 // Live only on the screen you're on: every notch drew the bars 20 times a
                 // second while music played; the others rest at their still shape (the
                 // same notch, drawn once), and pick it up as you move there.
-                PwNodePeakMonitor { id: restPeak; node: PwState.defaultSink; enabled: (rest.activity === "media" || rest.restMusic) && Media.playing && !Saver.showing && !Saver.locked && !Saver.screensOff && rest.visible && !Theme.reduceMotion && (!rest.bar || rest.bar.screenName === Screens.focusedName) }
+                PwNodePeakMonitor { id: restPeak; node: PwState.defaultSink; enabled: restMediaWave.visible && (rest.activity === "media" || rest.restMusic) && Media.playing && !Saver.showing && !Saver.locked && !Saver.screensOff && rest.visible && !Theme.reduceMotion && (!rest.bar || rest.bar.screenName === Screens.focusedName) }
                 readonly property real level: restPeak.enabled ? (restPeak.peaks && restPeak.peaks.length ? Math.max(...restPeak.peaks) : (restPeak.peak || 0)) : 0
                 // The bars move 20 times a second, set straight (no Behavior).
                 // Following every peak, each one restarting a 90 ms animation,
@@ -1234,6 +1220,7 @@ Item {
 
     TapHandler {
         enabled: !rest.agentMoment && rest.activity !== "timer" && rest.activity !== "meet" && rest.activity !== "vox"
+            && !(rest.activity === "shazam" && Activities.shazamListening)
         acceptedButtons: Qt.RightButton
         onTapped: eventPoint => {
             if (rest.musicHovered) return;
@@ -1306,6 +1293,7 @@ Item {
                 const overTrail = trailingBox.visible && t.x >= -Theme.s1 && t.x <= trailingBox.width + Theme.s1 && t.y >= -Theme.s1 && t.y <= trailingBox.height + Theme.s1;
                 if (!overAct && !overTrail) return;
             }
+            if (button === Qt.RightButton && rest.activity === "shazam") { Activities.shazamStop(); return; }
             if (button === Qt.RightButton && rest.activity !== "timer" && rest.activity !== "meet" && rest.activity !== "vox") return;
             if (rest.activity === "auth") { Island.summonAuth(rest.bar.screenName); return; }
             if (rest.activity === "update") { Island.open("updates", rest.bar.screenName, "pointer", "island"); return; }

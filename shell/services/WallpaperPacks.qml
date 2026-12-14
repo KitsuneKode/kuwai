@@ -15,6 +15,19 @@ Singleton {
     property int total: 0
     signal installed()
 
+    readonly property bool away: Saver.showing || Saver.locked || Saver.screensOff
+    function cool() {
+        if (activePack !== "" || Island.panel === "theme") return;
+        if (catalog.length === 0 && catalogState === "") return;
+        catalog = [];
+        catalogState = "";
+    }
+    onAwayChanged: if (away) cool()
+    Timer {
+        interval: Theme.panelForgetMs
+        running: root.activePack === "" && Island.panel !== "theme" && root.catalog.length > 0
+        onTriggered: root.cool()
+    }
     function refresh() {
         if (listing.running) return;
         catalogState = "loading";

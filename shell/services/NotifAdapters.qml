@@ -437,8 +437,15 @@ Singleton {
         id: iconResolve
         stdout: StdioCollector { onStreamFinished: root.applyIconResolutions(text) }
     }
+    readonly property bool away: Saver.showing || Saver.locked || Saver.screensOff
+    property bool refreshIcons: false
+    onAwayChanged: if (!away && refreshIcons) { refreshIcons = false; iconScan.restart(); }
     Connections {
         target: DesktopEntries
-        function onApplicationsChanged() { if (Object.keys(root.iconCache.misses).length) iconScan.restart(); }
+        function onApplicationsChanged() {
+            if (!Object.keys(root.iconCache.misses).length) return;
+            if (root.away) root.refreshIcons = true;
+            else iconScan.restart();
+        }
     }
 }

@@ -412,8 +412,6 @@ Singleton {
     readonly property bool keyless: previewing || panel === "dictation"
     readonly property var shown: ({ panel: panel, screen: screen, keyless: keyless })
     function preview(name, screenName) { openOn(name, screenName, "pointer", "island", true); }
-    // The launcher's last search, kept between openings (selected, so typing replaces it).
-    property string lastQuery: ""
     // A mode to open the launcher in (":" emoji, ";" glyphs): placed with the
     // cursor after it, not selected, so typing continues the search.
     property string prefill: ""

@@ -958,7 +958,8 @@ Singleton {
         for (const i of Tidy.t3Settled(items, T3Code, Date.now())) remove(i);
     }
     Connections { target: T3Code; function onRawItemsChanged() { root.settleT3(); } }
-    Timer { interval: 600000; running: root.loaded; repeat: true; triggeredOnStart: true; onTriggered: root.sweepSeen() }
+    readonly property bool away: Saver.showing || Saver.locked || Saver.screensOff
+    Timer { interval: 600000; running: root.loaded && !root.away; repeat: true; triggeredOnStart: true; onTriggered: root.sweepSeen() }
 
     // History: at most maxItems, and at most perApp from any one app, so a
     // noisy app can't push everyone else's out.

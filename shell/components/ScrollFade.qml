@@ -22,13 +22,12 @@
 // can make its mask show (UpdatesPanel set `visible` on the old one, and the
 // mask, a black rectangle, covered the whole list).
 import QtQuick
-import QtQuick.Effects
 import qs.config
 
 QtObject {
     id: fade
     required property Flickable flickable
-    property real reach: Theme.sp(18)
+    property real reach: Theme.sp(24)
     property real ramp: Theme.sp(12)
     property bool active: true
     property bool horizontal: false
@@ -49,37 +48,14 @@ QtObject {
         : horizontal ? Math.max(0, Math.min(1, (flickable.originX + flickable.contentWidth + flickable.rightMargin - flickable.width - flickable.contentX) / Math.max(1, ramp)))
         : Math.max(0, Math.min(1, (flickable.originY + flickable.contentHeight + flickable.bottomMargin - flickable.height - flickable.contentY) / Math.max(1, ramp)))
 
-    // The mask: the list's own rectangle, opaque where rows show and clear
-    // where they fade. Rendered only into the layer, never on screen; a
-    // positioner skips it (not visible), so it never becomes a row.
-    readonly property Item mask: Item {
-        parent: fade.flickable ? fade.flickable.parent : null
-        x: fade.flickable ? fade.flickable.x : 0
-        y: fade.flickable ? fade.flickable.y : 0
-        width: fade.flickable ? fade.flickable.width : 0
-        height: fade.flickable ? fade.flickable.height : 0
-        visible: false
-        layer.enabled: fade.layered
-        layer.smooth: true
-        Rectangle {
-            id: ramp
-            anchors.fill: parent
-            readonly property real edge: fade.span / Math.max(1, fade.horizontal ? width : height)
-            gradient: Gradient {
-                orientation: fade.horizontal ? Gradient.Horizontal : Gradient.Vertical
-                GradientStop { position: 0; color: Qt.rgba(0, 0, 0, 1 - fade.head) }
-                GradientStop { position: Math.max(0.001, ramp.edge * 0.25); color: Qt.rgba(0, 0, 0, 1 - fade.head * 0.74) }
-                GradientStop { position: Math.max(0.002, ramp.edge * 0.55); color: Qt.rgba(0, 0, 0, 1 - fade.head * 0.22) }
-                GradientStop { position: Math.max(0.003, ramp.edge); color: "black" }
-                GradientStop { position: Math.min(0.997, 1 - ramp.edge); color: "black" }
-                GradientStop { position: Math.min(0.998, 1 - ramp.edge * 0.55); color: Qt.rgba(0, 0, 0, 1 - fade.foot * 0.22) }
-                GradientStop { position: Math.min(0.999, 1 - ramp.edge * 0.25); color: Qt.rgba(0, 0, 0, 1 - fade.foot * 0.74) }
-                GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 1 - fade.foot) }
-            }
-        }
-    }
     readonly property Component effect: Component {
-        MultiEffect { maskEnabled: true; maskSource: fade.mask; maskThresholdMin: 0.5; maskSpreadAtMin: 1.0 }
+        ShaderEffect {
+            property variant source
+            readonly property vector2d axis: fade.horizontal ? Qt.vector2d(1, 0) : Qt.vector2d(0, 1)
+            readonly property vector2d strengths: Qt.vector2d(fade.head, fade.foot)
+            readonly property real reach: Math.min(1 / 3, fade.span / Math.max(1, fade.length))
+            fragmentShader: Qt.resolvedUrl("../shaders/scrollfade.frag.qsb")
+        }
     }
 
     // On: the layer, then its effect. Off: the effect while the layer is
@@ -110,5 +86,4 @@ QtObject {
     readonly property Timer settle: Timer { interval: 0; onTriggered: fade.apply() }
     onScrollsChanged: settle.restart()
     Component.onCompleted: apply()
-    Component.onDestruction: if (flickable && layered) { flickable.layer.effect = null; flickable.layer.enabled = false; }
 }
