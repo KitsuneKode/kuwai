@@ -1,5 +1,6 @@
 import QtQuick
 import qs.config
+import qs.services
 import "saverPhotos.mjs" as Photos
 
 Item {
@@ -103,7 +104,7 @@ Item {
     }
     Timer {
         interval: shuffle.holdMs; repeat: true
-        running: shuffle.running && shuffle.count > 1
+        running: shuffle.running && shuffle.visible && shuffle.count > 1 && !Saver.screensOff
         onTriggered: shuffle.advance()
     }
 }

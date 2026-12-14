@@ -1,10 +1,11 @@
 import QtQuick
 import qs.config
+import qs.services
 
 Item {
     id: scene
     property bool running: true
-    readonly property bool moving: running && !Theme.reduceMotion
+    readonly property bool moving: running && visible && !Theme.reduceMotion && !Saver.screensOff
     readonly property real period: Math.PI * 2 / 0.005
     property real t: Math.random() * period
 

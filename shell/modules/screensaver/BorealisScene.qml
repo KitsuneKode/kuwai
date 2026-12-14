@@ -3,12 +3,13 @@
 // offscreen FBOs or particle loops. Reduced motion holds a still frame.
 import QtQuick
 import qs.config
+import qs.services
 
 Item {
     id: scene
     property bool running: true
     property bool soft: true
-    readonly property bool moving: running && !Theme.reduceMotion
+    readonly property bool moving: running && visible && !Theme.reduceMotion && !Saver.screensOff
     readonly property var pal: Theme.borealisPalette
     readonly property real period: 3600
     property real t: Math.random() * 120

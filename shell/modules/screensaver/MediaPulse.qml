@@ -1,5 +1,6 @@
 import QtQuick
 import qs.config
+import qs.services
 
 Row {
     id: pulse
@@ -9,7 +10,7 @@ Row {
     property real size: Theme.tSub
     property real maxWidth: 400
     property real phase: 0.55
-    readonly property bool moving: active && !Theme.reduceMotion
+    readonly property bool moving: active && visible && !Theme.reduceMotion && !Saver.screensOff
     readonly property real reach: 1 - (1 - phase) * (1 - phase)
 
     spacing: Math.round(size * 0.7)

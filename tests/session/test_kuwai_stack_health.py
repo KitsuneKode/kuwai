@@ -94,3 +94,27 @@ def test_a_node_only_or_test_variable_in_the_user_manager_fails_with_its_fix(tmp
     assert code == 1 and "PYTEST_CURRENT_TEST, TMPDIR" in text
     code, levels, text, _ = world(tmp_path / "c")
     assert code == 0 and "user manager: nothing from a Node tool or a test run" in text
+
+
+def test_nvidia_only_flag_and_promote_refusal(tmp_path):
+    sys_ = tmp_path / "sys"
+    pacman = tmp_path / "pacman"
+    (sys_ / "module/nvidia").mkdir(parents=True)
+    (sys_ / "module/nvidia/version").write_text("620.70.06\n")
+    (pacman / "nvidia-utils-620.85-1").mkdir(parents=True)
+    env = {
+        "PATH": "/usr/bin:/bin",
+        "HOME": str(tmp_path),
+        "XDG_STATE_HOME": str(tmp_path / "state"),
+        "KUWAI_SYS": str(sys_),
+        "KUWAI_PACMAN_LOCAL": str(pacman),
+    }
+    r = subprocess.run([ROOT / "bin/kuwai-stack-health", "--nvidia-only"], env=env, capture_output=True, text=True, timeout=10)
+    assert r.returncode == 1 and "NVIDIA 620.70.06 is loaded but 620.85 is installed" in r.stdout
+
+    state = tmp_path / "state/kuwai"
+    state.mkdir(parents=True)
+    (state / "dev-root").write_text(str(ROOT) + "\n")
+    p = subprocess.run([ROOT / "bin/kuwai-ctl", "promote", "--force"], env=env, capture_output=True, text=True, timeout=10)
+    assert p.returncode == 1
+    assert "promote refused" in p.stderr and "620.70.06" in p.stderr

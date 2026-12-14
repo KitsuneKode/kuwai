@@ -274,22 +274,35 @@ case ${1:-} in
     promote)
         dev=$(dev_root)
         [ -n "$dev" ] || { echo "kuwai: no dev clone found (the one install.sh ran from, ~/Projects/kuwai or ~/Projects/rice)" >&2; exit 1; }
+        force=0; allow_nvidia=0
+        for arg in "${@:2}"; do
+            case "$arg" in
+                --force) force=1 ;;
+                --allow-nvidia-mismatch) allow_nvidia=1 ;;
+            esac
+        done
+        if [ "$allow_nvidia" = 0 ] && [ -x "$dev/bin/kuwai-stack-health" ]; then
+            if ! nv_out=$("$dev/bin/kuwai-stack-health" --nvidia-only 2>&1); then
+                printf 'kuwai: promote refused — %s\n' "${nv_out#*$'\t'}" >&2
+                exit 1
+            fi
+        fi
         if [ "$(git -C "$STABLE" rev-parse HEAD 2>/dev/null)" = "$(git -C "$dev" rev-parse HEAD 2>/dev/null)" ]; then
             echo "kuwai: stable is already at $(git -C "$STABLE" log --oneline -1); nothing to promote"
             exit 0
         fi
-        if [ "${2:-}" != --force ] && ! "$dev/bin/kuwai-check" --quiet; then
+        if [ "$force" = 0 ] && ! "$dev/bin/kuwai-check" --quiet; then
             echo "kuwai: kuwai-check failed (above); fix it, or kuwai promote --force" >&2
             exit 1
         fi
         head=$(git -C "$dev" rev-parse HEAD) || exit 1
-        if [ "${2:-}" = --force ]; then
+        if [ "$force" = 1 ]; then
             echo "kuwai: --force: tests not run"
         elif [ -x "$dev/bin/kuwai-gate" ] && ! "$dev/bin/kuwai-gate" "$head" --repo "$dev" --since "$(git -C "$STABLE" rev-parse HEAD)"; then
             echo "kuwai: a test failed on $(git -C "$dev" log --oneline -1 "$head") (above); stable left as it is; fix it, or kuwai promote --force" >&2
             exit 1
         fi
-        if ! bak=$("$dev/bin/kuwai-backup" auto "before promote" 2>&1) && [ "${2:-}" != --force ]; then
+        if ! bak=$("$dev/bin/kuwai-backup" auto "before promote" 2>&1) && [ "$force" = 0 ]; then
             printf '%s\n' "$bak" >&2
             echo "kuwai: no snapshot of your files could be taken (above); fix it, or kuwai promote --force" >&2
             exit 1

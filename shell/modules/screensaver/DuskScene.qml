@@ -4,11 +4,12 @@
 // or particle loops. Reduced motion holds a still frame.
 import QtQuick
 import qs.config
+import qs.services
 
 Item {
     id: scene
     property bool running: true
-    readonly property bool moving: running && !Theme.reduceMotion
+    readonly property bool moving: running && visible && !Theme.reduceMotion && !Saver.screensOff
     readonly property var pal: Theme.duskPalette
     readonly property real period: 3600
     property real t: Math.random() * 120
