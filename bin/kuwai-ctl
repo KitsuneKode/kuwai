@@ -274,12 +274,11 @@ case ${1:-} in
     promote)
         dev=$(dev_root)
         [ -n "$dev" ] || { echo "kuwai: no dev clone found (the one install.sh ran from, ~/Projects/kuwai or ~/Projects/rice)" >&2; exit 1; }
-        force=0; allow_nvidia=0
+        force=""; allow_nvidia=0
         for arg in "${@:2}"; do
-            case "$arg" in
-                --force) force=1 ;;
-                --allow-nvidia-mismatch) allow_nvidia=1 ;;
-            esac
+            if [ "$arg" = --force ]; then force=--force
+            elif [ "$arg" = --allow-nvidia-mismatch ]; then allow_nvidia=1
+            fi
         done
         if [ "$allow_nvidia" = 0 ] && [ -x "$dev/bin/kuwai-stack-health" ]; then
             if ! nv_out=$("$dev/bin/kuwai-stack-health" --nvidia-only 2>&1); then
@@ -291,18 +290,18 @@ case ${1:-} in
             echo "kuwai: stable is already at $(git -C "$STABLE" log --oneline -1); nothing to promote"
             exit 0
         fi
-        if [ "$force" = 0 ] && ! "$dev/bin/kuwai-check" --quiet; then
+        if [ "$force" != --force ] && ! "$dev/bin/kuwai-check" --quiet; then
             echo "kuwai: kuwai-check failed (above); fix it, or kuwai promote --force" >&2
             exit 1
         fi
         head=$(git -C "$dev" rev-parse HEAD) || exit 1
-        if [ "$force" = 1 ]; then
+        if [ "$force" = --force ]; then
             echo "kuwai: --force: tests not run"
         elif [ -x "$dev/bin/kuwai-gate" ] && ! "$dev/bin/kuwai-gate" "$head" --repo "$dev" --since "$(git -C "$STABLE" rev-parse HEAD)"; then
             echo "kuwai: a test failed on $(git -C "$dev" log --oneline -1 "$head") (above); stable left as it is; fix it, or kuwai promote --force" >&2
             exit 1
         fi
-        if ! bak=$("$dev/bin/kuwai-backup" auto "before promote" 2>&1) && [ "$force" = 0 ]; then
+        if ! bak=$("$dev/bin/kuwai-backup" auto "before promote" 2>&1) && [ "$force" != --force ]; then
             printf '%s\n' "$bak" >&2
             echo "kuwai: no snapshot of your files could be taken (above); fix it, or kuwai promote --force" >&2
             exit 1
