@@ -1,0 +1,88 @@
+{
+  "ms": 439,
+  "ok": true,
+  "plan_id": "0123456789ab",
+  "status": "done",
+  "steps": [
+    {
+      "action": "workspace.go",
+      "i": 0,
+      "ms": 3,
+      "observed_post": {
+        "focus": {
+          "monitor": "eDP-1",
+          "window": "0x5010",
+          "workspace": 1,
+          "workspace_n": 1
+        },
+        "shown": {
+          "DP-3": 12,
+          "eDP-1": 1
+        }
+      },
+      "ok": true,
+      "post": true,
+      "pre": true,
+      "replanned": false
+    },
+    {
+      "action": "app.open",
+      "i": 1,
+      "ms": 432,
+      "observed_post": {
+        "focus": {
+          "monitor": "eDP-1",
+          "window": "0x5030",
+          "workspace": 1,
+          "workspace_n": 1
+        },
+        "shown": {
+          "DP-3": 12,
+          "eDP-1": 1
+        },
+        "window": {
+          "address": "0x5030",
+          "class": "google-chrome",
+          "floating": false,
+          "fullscreen": 0,
+          "monitor": "eDP-1",
+          "workspace": 1
+        }
+      },
+      "ok": true,
+      "post": true,
+      "pre": true,
+      "replanned": false
+    },
+    {
+      "action": "origin.return",
+      "i": 2,
+      "ms": 3,
+      "observed_post": {
+        "focus": {
+          "monitor": "DP-3",
+          "window": "0x5020",
+          "workspace": 12,
+          "workspace_n": 2
+        },
+        "shown": {
+          "DP-3": 12,
+          "eDP-1": 1
+        },
+        "window": {
+          "address": "0x5020",
+          "class": "t3code",
+          "floating": false,
+          "fullscreen": 0,
+          "monitor": "DP-3",
+          "workspace": 12
+        }
+      },
+      "ok": true,
+      "post": true,
+      "pre": true,
+      "replanned": false
+    }
+  ],
+  "v": 1
+}

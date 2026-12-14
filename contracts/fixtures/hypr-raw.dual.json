@@ -1,0 +1,133 @@
+{
+  "activewindow": {
+    "address": "0x5020"
+  },
+  "clients": [
+    {
+      "address": "0x5010",
+      "at": [
+        10,
+        400
+      ],
+      "class": "kitty",
+      "floating": false,
+      "focusHistoryID": 1,
+      "fullscreen": 0,
+      "hidden": false,
+      "initialClass": "kitty",
+      "mapped": true,
+      "monitor": 0,
+      "pid": 4001,
+      "pinned": false,
+      "size": [
+        800,
+        600
+      ],
+      "title": "~",
+      "workspace": {
+        "id": 1,
+        "name": "1"
+      },
+      "xwayland": false
+    },
+    {
+      "address": "0x5020",
+      "at": [
+        1930,
+        40
+      ],
+      "class": "t3code",
+      "floating": false,
+      "focusHistoryID": 0,
+      "fullscreen": 0,
+      "hidden": false,
+      "initialClass": "t3code",
+      "mapped": true,
+      "monitor": 1,
+      "pid": 4002,
+      "pinned": false,
+      "size": [
+        800,
+        600
+      ],
+      "title": "T3 Code",
+      "workspace": {
+        "id": 12,
+        "name": "12"
+      },
+      "xwayland": false
+    }
+  ],
+  "kstate": {
+    "sharing": "0",
+    "workspace_model": "per_screen",
+    "wsbase.DP-3": "10",
+    "wsbase.eDP-1": "0"
+  },
+  "monitors": [
+    {
+      "activeWorkspace": {
+        "id": 1,
+        "name": "1"
+      },
+      "description": "Fake eDP-1",
+      "disabled": false,
+      "focused": false,
+      "height": 1440,
+      "id": 0,
+      "name": "eDP-1",
+      "scale": 1.3333334,
+      "specialWorkspace": {
+        "id": 0,
+        "name": ""
+      },
+      "width": 2560,
+      "x": 0,
+      "y": 360
+    },
+    {
+      "activeWorkspace": {
+        "id": 12,
+        "name": "12"
+      },
+      "description": "Fake DP-3",
+      "disabled": false,
+      "focused": true,
+      "height": 1440,
+      "id": 1,
+      "name": "DP-3",
+      "scale": 1.0,
+      "specialWorkspace": {
+        "id": 0,
+        "name": ""
+      },
+      "width": 2560,
+      "x": 1920,
+      "y": 0
+    }
+  ],
+  "now_ms": 1797280000001,
+  "session": {
+    "keyboard_panel": false,
+    "locked": false,
+    "open_panel": "",
+    "palette_path": "/nonexistent/palette.json",
+    "theme": "kuwai-night",
+    "updated_at_ms": 1797280000000,
+    "v": 1
+  },
+  "workspaces": [
+    {
+      "id": 1,
+      "monitor": "eDP-1",
+      "monitorID": 0,
+      "name": "1"
+    },
+    {
+      "id": 12,
+      "monitor": "DP-3",
+      "monitorID": 1,
+      "name": "12"
+    }
+  ]
+}

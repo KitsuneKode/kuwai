@@ -6,6 +6,7 @@ export function buildSessionV1(input) {
         v: SESSION_CONTRACT_VERSION,
         locked: !!o.locked,
         keyboard_panel: !!o.keyboardPanel,
+        open_panel: String(o.openPanel || ""),
         theme: String(o.theme || ""),
         palette_path: String(o.palettePath || ""),
         updated_at_ms: Number.isFinite(o.updatedAtMs) && o.updatedAtMs >= 0 ? Math.floor(o.updatedAtMs) : 0
@@ -31,6 +32,7 @@ export function parseSessionV1(raw) {
             v: SESSION_CONTRACT_VERSION,
             locked: doc.locked,
             keyboard_panel: doc.keyboard_panel,
+            open_panel: typeof doc.open_panel === "string" ? doc.open_panel : "",
             theme: doc.theme,
             palette_path: doc.palette_path,
             updated_at_ms: Number.isSafeInteger(doc.updated_at_ms) && doc.updated_at_ms >= 0 ? doc.updated_at_ms : 0

@@ -1,0 +1,1107 @@
+"""kuwai act: typed, verified desktop actions (plan.v1 in, result.v1 out).
+
+The safety is here, never in whoever wrote the plan: every step is checked against the
+catalog (kuwai_act_catalog), the live desk (kuwai_desk), the principal's tier and the privacy
+flags; then each step runs snapshot, pre, act, wait for Hyprland's event, post. A post that
+fails puts back what the plan changed. Words like "laptop" or "$origin.window" are resolved
+when the plan is made, so "come back here" means where the owner was when they spoke.
+"""
+import hashlib
+import json
+import os
+import re
+import secrets
+import time
+from pathlib import Path
+
+import kuwai_act_catalog as cat
+import kuwai_desk as deskmod
+
+PLAN_VERSION = 1
+RESULT_VERSION = 1
+PLAN_TTL_MS = 10 * 60 * 1000
+MAX_STEPS = 6
+KEEP_PLANS = 200
+AGENT_PER_S = 2
+AGENT_PER_MIN = 30
+FAILS_TO_PAUSE = 3
+LEASE_MAX_S = 30 * 60
+AGENT_NAME = re.compile(r"^agent:[a-z0-9][a-z0-9_.-]{0,31}$")
+PLAN_ID = re.compile(r"^[0-9a-f]{12}$")
+LUA_SAFE = re.compile(r"^[A-Za-z0-9_.:-]{1,48}$")
+
+SAY = {
+    "bad_request": "That request isn't a plan I can read.",
+    "too_many_steps": "That's more steps than I'll do at once.",
+    "unknown_action": "I don't know how to do that.",
+    "bad_args": "Something in that step doesn't fit.",
+    "bad_principal": "I don't know who's asking.",
+    "principal_not_allowed": "That isn't something you can ask for here.",
+    "kuu_suggests_only": "Kuu can suggest that, not do it.",
+    "needs_confirmation": "That needs your yes first.",
+    "refused": "I won't do that.",
+    "wake_capped": "Hold the key for that one.",
+    "lease_required": "An agent needs your permission to drive the desktop.",
+    "lease_paused": "An agent's permission is paused after failed steps.",
+    "rate_limited": "Slow down: too many actions in a row.",
+    "privacy_locked": "Not while the screen is locked.",
+    "privacy_sharing": "Not while your screen may be shared.",
+    "privacy_withheld": "Held back for privacy.",
+    "no_such_monitor": "I can't find that screen.",
+    "no_such_window": "I can't find that window.",
+    "no_such_app": "That app isn't installed.",
+    "no_origin": "I don't know where you were.",
+    "no_audio": "There's no sound output to change.",
+    "no_player": "Nothing is playing.",
+    "no_shell": "kuwai's shell isn't running.",
+    "not_floating": "That window isn't floating.",
+    "pre_failed": "Things changed before I could do that.",
+    "post_failed": "That didn't take, so I put things back.",
+    "act_failed": "That didn't go through, so I put things back.",
+    "no_such_plan": "I can't find that plan.",
+    "expired": "That plan is too old; make it again.",
+    "already_applied": "That plan already ran.",
+    "nothing_to_undo": "There's nothing to undo.",
+    "changed": "The desktop changed since that plan; here's the new one.",
+}
+
+
+class ActError(Exception):
+    def __init__(self, code, step=None, detail=None):
+        super().__init__(code)
+        self.code = code
+        self.step = step
+        self.detail = detail
+
+    def doc(self):
+        d = {"code": self.code, "say": SAY.get(self.code, SAY["refused"])}
+        if self.step is not None:
+            d["step"] = self.step
+        if self.detail:
+            d["detail"] = self.detail
+        return d
+
+
+def canon(obj):
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+
+
+def digest(obj):
+    return hashlib.sha256(canon(obj).encode()).hexdigest()[:16]
+
+
+def lua_str(s):
+    s = str(s)
+    if not LUA_SAFE.match(s):
+        raise ActError("bad_args", detail="unsafe value")
+    return '"' + s + '"'
+
+
+def lua_addr(a):
+    a = str(a)
+    if not deskmod.ADDRESS.match(a):
+        raise ActError("no_such_window")
+    return '"address:' + a + '"'
+
+
+def lua_int(n, lo=-1000000, hi=1000000):
+    if isinstance(n, bool) or not isinstance(n, int) or not lo <= n <= hi:
+        raise ActError("bad_args", detail="not a number in range")
+    return str(n)
+
+
+class Store:
+    """Plans, the undo journal, leases, rate counters and the audit log, all 0600 under the state folder."""
+
+    def __init__(self, state_dir):
+        self.dir = Path(state_dir)
+        self.plans = self.dir / "act" / "plans"
+        self.audit_path = self.dir / "act-audit.jsonl"
+        self.journal_path = self.dir / "act-journal.jsonl"
+        self.leases_path = self.dir / "act" / "leases.json"
+        self.rate_path = self.dir / "act" / "rate.json"
+
+    def _ensure(self):
+        for d in (self.dir, self.dir / "act", self.plans):
+            d.mkdir(parents=True, exist_ok=True)
+        for d in (self.dir / "act", self.plans):
+            os.chmod(d, 0o700)
+
+    def _write(self, path, doc):
+        self._ensure()
+        tmp = path.with_name("." + path.name + "." + secrets.token_hex(4))
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w") as f:
+            f.write(canon(doc) + "\n")
+        os.replace(tmp, path)
+
+    def _read(self, path, default=None):
+        try:
+            return json.loads(path.read_text())
+        except (OSError, ValueError):
+            return default
+
+    def _append(self, path, doc):
+        self._ensure()
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        try:
+            os.fchmod(fd, 0o600)
+            os.write(fd, (canon(doc) + "\n").encode())
+        finally:
+            os.close(fd)
+
+    def save_plan(self, plan):
+        self._write(self.plans / (plan["plan_id"] + ".json"), plan)
+        self._prune()
+
+    def load_plan(self, plan_id):
+        if not PLAN_ID.match(str(plan_id or "")):
+            return None
+        return self._read(self.plans / (plan_id + ".json"))
+
+    def _prune(self):
+        try:
+            files = sorted(self.plans.glob("*.json"), key=lambda p: p.stat().st_mtime)
+        except OSError:
+            return
+        for p in files[:-KEEP_PLANS]:
+            try:
+                p.unlink()
+            except OSError:
+                pass
+
+    def recent_plans(self, n=20):
+        try:
+            files = sorted(self.plans.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+        except OSError:
+            return []
+        out = []
+        for p in files:
+            d = self._read(p)
+            if isinstance(d, dict):
+                out.append(d)
+        out.sort(key=lambda d: d.get("updated_ms", d.get("created_ms", 0)), reverse=True)
+        return out[:n]
+
+    def audit(self, **fields):
+        self._append(self.audit_path, fields)
+
+    def journal(self, **fields):
+        self._append(self.journal_path, fields)
+
+    def leases(self):
+        d = self._read(self.leases_path, {})
+        return d.get("leases", []) if isinstance(d, dict) else []
+
+    def save_leases(self, leases):
+        self._write(self.leases_path, {"v": 1, "leases": leases})
+
+    def rate(self):
+        d = self._read(self.rate_path, {})
+        return d if isinstance(d, dict) else {}
+
+    def save_rate(self, d):
+        self._write(self.rate_path, d)
+
+
+def valid_principal(p):
+    return p in cat.OWNER or p == "kuu" or bool(AGENT_NAME.match(str(p or "")))
+
+
+def live_lease(store, principal, now_ms, scope="nav"):
+    for l in store.leases():
+        if l.get("principal") == principal and scope in (l.get("scope") or []) and int(l.get("expires_ms", 0)) > now_ms:
+            return l
+    return None
+
+
+def policy(action, principal, desk, wake=False, store=None, now_ms=0):
+    """None when the principal may run this action now, else the reason code."""
+    if not valid_principal(principal):
+        return "bad_principal"
+    tier = action["tier"]
+    if tier >= 3:
+        return "refused"
+    if principal == "kuu" and (tier >= 1 or action["reads_screen"]):
+        return "kuu_suggests_only"
+    if not cat.principal_allowed(action, principal):
+        return "principal_not_allowed"
+    if tier >= 2:
+        return "needs_confirmation"
+    if wake and tier > 1:
+        return "wake_capped"
+    priv = desk["privacy"]
+    is_agent = principal.startswith("agent:")
+    if tier >= 1 and priv["locked"] is not False:
+        return "privacy_locked"
+    if tier >= 1 and is_agent and priv["share_active"] is not False:
+        return "privacy_sharing"
+    if action["reads_screen"] and not deskmod.screen_readable(priv):
+        return "privacy_withheld"
+    if is_agent and (tier >= 1 or action["reads_screen"]):
+        lease = live_lease(store, principal, now_ms) if store else None
+        if not lease:
+            return "lease_required"
+        if lease.get("paused"):
+            return "lease_paused"
+    return None
+
+
+def _monitor_ref(ref, desk, origin):
+    mons = desk["monitors"]
+    if isinstance(ref, bool):
+        raise ActError("bad_args")
+    if isinstance(ref, int):
+        m = next((m for m in mons if m["ordinal"] == ref), None)
+    elif ref == "focused":
+        m = deskmod.monitor(desk, desk["focus"]["monitor"])
+    elif ref == "$origin.monitor":
+        m = deskmod.monitor(desk, (origin or {}).get("monitor"))
+        if m is None:
+            raise ActError("no_origin")
+    elif ref == "laptop":
+        m = next((m for m in mons if m["internal"]), None)
+    elif ref == "external":
+        ext = [m for m in mons if not m["internal"]]
+        m = ext[0] if len(ext) == 1 else None
+    elif ref in ("left", "right"):
+        m = (mons[0] if ref == "left" else mons[-1]) if len(mons) > 1 else None
+    elif isinstance(ref, str) and deskmod.MONITOR_NAME.match(ref):
+        m = deskmod.monitor(desk, ref)
+    else:
+        raise ActError("bad_args")
+    if m is None:
+        raise ActError("no_such_monitor")
+    return m["name"]
+
+
+def _window_ref(ref, desk, origin, apps):
+    if isinstance(ref, dict):
+        if set(ref) != {"app"}:
+            raise ActError("bad_args")
+        entry = _app_ref(ref["app"], apps)
+        hit = next((c for c in desk["clients"] if deskmod.window_matches(entry, c)), None)
+        if hit is None:
+            raise ActError("no_such_window")
+        return hit["address"]
+    if ref == "$last.window":
+        return "$last.window"
+    if ref == "focused":
+        addr = desk["focus"]["window"]
+    elif ref == "$origin.window":
+        addr = (origin or {}).get("window")
+        if not addr:
+            raise ActError("no_origin")
+    elif isinstance(ref, str) and deskmod.ADDRESS.match(ref):
+        addr = ref
+    else:
+        raise ActError("bad_args")
+    if not addr or deskmod.client(desk, addr) is None:
+        raise ActError("no_such_window")
+    return addr
+
+
+def _app_ref(ref, apps):
+    if not isinstance(ref, str) or not deskmod.DESKTOP_ID.match(ref):
+        raise ActError("bad_args")
+    want = re.sub(r"\.desktop$", "", ref)
+    entry = next((a for a in apps if a["id"] == want), None)
+    if entry is None:
+        raise ActError("no_such_app")
+    return entry
+
+
+def _workspace_id(n, mon_name, desk):
+    if desk["workspace_model"] == "global":
+        return n
+    m = deskmod.monitor(desk, mon_name)
+    return (m["base"] if m else 0) + n
+
+
+def _check_args(action, args):
+    schema = action["args"]
+    if not isinstance(args, dict):
+        raise ActError("bad_args")
+    extra = set(args) - set(schema["properties"])
+    if extra:
+        raise ActError("bad_args", detail="unknown argument")
+    for k in schema["required"]:
+        if k not in args:
+            raise ActError("bad_args", detail="missing argument")
+    for k, v in args.items():
+        spec = schema["properties"][k]
+        if "enum" in spec and v not in spec["enum"]:
+            raise ActError("bad_args", detail="not one of the choices")
+        if spec.get("type") == "integer" and (isinstance(v, bool) or not isinstance(v, int)
+                                              or not spec.get("minimum", v) <= v <= spec.get("maximum", v)):
+            raise ActError("bad_args", detail="number out of range")
+        if spec.get("type") == "boolean" and not isinstance(v, bool):
+            raise ActError("bad_args")
+        if spec.get("type") == "string" and "pattern" in spec and not (isinstance(v, str) and re.match(spec["pattern"], v)):
+            raise ActError("bad_args")
+
+
+def resolve_step(step, desk, origin, apps):
+    """A step's arguments as the desk names them (monitor names, workspace ids, addresses, desktop ids)."""
+    if not isinstance(step, dict) or set(step) - {"action", "args"}:
+        raise ActError("bad_request")
+    action = cat.BY_ID.get(step.get("action"))
+    if action is None:
+        raise ActError("unknown_action")
+    args = step.get("args") or {}
+    _check_args(action, args)
+    aid = action["id"]
+    r = {}
+    if "monitor" in args:
+        r["monitor"] = _monitor_ref(args["monitor"], desk, origin)
+    if "window" in args:
+        r["window"] = _window_ref(args["window"], desk, origin, apps)
+    if "workspace" in args:
+        w = args["workspace"]
+        if w == "$origin.workspace":
+            if not origin or origin.get("workspace") is None:
+                raise ActError("no_origin")
+            r["id"] = int(origin["workspace"])
+            r.setdefault("monitor", origin.get("monitor"))
+        elif isinstance(w, int) and not isinstance(w, bool) and 1 <= w <= 10:
+            r["n"] = w
+            if "monitor" in r:
+                r["id"] = _workspace_id(w, r["monitor"], desk)
+        else:
+            raise ActError("bad_args")
+    if "app" in args:
+        e = _app_ref(args["app"], apps)
+        r["app"] = e["id"]
+        r["app_name"] = e.get("name") or e["id"]
+    for k in ("panel", "page", "state", "mode", "level", "delta", "command", "follow"):
+        if k in args:
+            r[k] = args[k]
+    if aid == "window.fullscreen":
+        r.setdefault("state", "toggle")
+        r.setdefault("mode", "fullscreen")
+    if aid in ("window.float",):
+        r.setdefault("state", "toggle")
+    if aid == "window.move_to_workspace":
+        r.setdefault("follow", False)
+    if aid == "origin.return":
+        if not origin or not origin.get("monitor"):
+            raise ActError("no_origin")
+        r.update({"monitor": origin["monitor"], "id": origin.get("workspace"), "window": origin.get("window")})
+    return {"action": aid, "args": args, "resolved": r, "tier": action["tier"]}
+
+
+def summary(resolved_step, desk, apps):
+    action = cat.BY_ID[resolved_step["action"]]
+    r = resolved_step["resolved"]
+    def show_window(a):
+        if a == "$last.window":
+            return "that window"
+        c = deskmod.client(desk, a) if a else None
+        return (c["class"] or "a window") if c else "a window"
+    vals = {
+        "workspace": r.get("n") if r.get("n") is not None else r.get("id"),
+        "monitor": r.get("monitor") or "this screen",
+        "window": show_window(r.get("window")),
+        "app": r.get("app_name") or r.get("app"),
+        "panel": r.get("panel"),
+        "state": r.get("state", ""),
+        "level": r.get("level"),
+        "delta": r.get("delta"),
+        "command": r.get("command"),
+    }
+    return action["summary"].format(**{k: ("" if v is None else v) for k, v in vals.items()}).replace("  ", " ").strip()
+
+
+def bind_origin(given, desk):
+    """$origin: the caller's (taken when the owner started speaking) if it still names this desk, else now."""
+    if isinstance(given, dict) and given.get("monitor"):
+        mon = given.get("monitor")
+        if deskmod.monitor(desk, mon) is None:
+            raise ActError("no_origin")
+        win = given.get("window")
+        if win is not None and not (isinstance(win, str) and deskmod.ADDRESS.match(win)):
+            raise ActError("bad_request")
+        ws = given.get("workspace")
+        if ws is not None and (isinstance(ws, bool) or not isinstance(ws, int)):
+            raise ActError("bad_request")
+        return {"monitor": mon, "workspace": ws, "workspace_n": given.get("workspace_n"),
+                "window": win if win and deskmod.client(desk, win) else None,
+                "at_ms": int(given.get("at_ms") or desk["taken_at_ms"]), "rev": str(given.get("rev") or "")[:16],
+                "given": True}
+    o = deskmod.origin(desk)
+    o["given"] = False
+    return o
+
+
+def make_plan(request, desk, apps, store=None, now_ms=None):
+    """plan.v1 from a request; raises ActError when any step can't run."""
+    if not isinstance(request, dict) or request.get("v", 1) != PLAN_VERSION:
+        raise ActError("bad_request")
+    allowed = {"v", "principal", "steps", "origin", "wake", "lease", "ref"}
+    if set(request) - allowed:
+        raise ActError("bad_request", detail="unknown field")
+    principal = request.get("principal")
+    if not valid_principal(principal):
+        raise ActError("bad_principal")
+    steps = request.get("steps")
+    if not isinstance(steps, list) or not steps:
+        raise ActError("bad_request")
+    if len(steps) > MAX_STEPS:
+        raise ActError("too_many_steps")
+    now_ms = desk["taken_at_ms"] if now_ms is None else now_ms
+    origin = bind_origin(request.get("origin"), desk)
+    out = []
+    for i, s in enumerate(steps):
+        try:
+            rs = resolve_step(s, desk, origin, apps)
+        except ActError as e:
+            e.step = i
+            raise
+        why = policy(cat.BY_ID[rs["action"]], principal, desk, bool(request.get("wake")), store, now_ms)
+        if why:
+            raise ActError(why, step=i)
+        rs["i"] = i
+        rs["summary"] = summary(rs, desk, apps)
+        rs["undo"] = cat.BY_ID[rs["action"]]["undo"]["kind"]
+        out.append(rs)
+    plan = {
+        "v": PLAN_VERSION,
+        "plan_id": secrets.token_hex(6),
+        "created_ms": now_ms,
+        "principal": principal,
+        "wake": bool(request.get("wake")),
+        "origin": origin,
+        "tier": max(s["tier"] for s in out),
+        "steps": out,
+        "summary": [s["summary"] for s in out],
+        "desk_rev": desk["rev"],
+        "status": "planned",
+        "request": {k: v for k, v in request.items() if k in ("v", "principal", "steps", "wake", "ref")},
+    }
+    plan["hash"] = digest({"p": principal, "o": {k: origin.get(k) for k in ("monitor", "workspace", "window")},
+                           "s": [(s["action"], s["resolved"]) for s in out]})
+    return plan
+
+
+def predicate(name, r, desk, ctx, backend):
+    """Each pre/post predicate the catalog names, over a fresh desk."""
+    mon = r.get("monitor") or ctx.get("monitor_at_act")
+    win = ctx.get("window") or r.get("window")
+    c = deskmod.client(desk, win) if win and win != "$last.window" else None
+    if name == "unlocked":
+        return desk["privacy"]["locked"] is False
+    if name == "monitor_exists":
+        return not r.get("monitor") or deskmod.monitor(desk, r["monitor"]) is not None
+    if name == "window_exists":
+        return c is not None
+    if name == "window_is_floating":
+        return c is not None and c["floating"]
+    if name == "app_installed":
+        return any(a["id"] == r.get("app") for a in ctx.get("apps") or [])
+    if name == "shell_running":
+        return backend.shell_running()
+    if name == "audio_available":
+        return backend.volume() is not None
+    if name == "player_available":
+        return backend.media() is not None
+    if name == "origin_known":
+        o = ctx.get("origin") or {}
+        return deskmod.monitor(desk, o.get("monitor")) is not None or bool(o.get("window") and deskmod.client(desk, o["window"]))
+    if name == "workspace_shown":
+        want = ctx.get("want_id")
+        if desk["workspace_model"] == "global" and not ctx.get("monitor_given"):
+            return desk["focus"]["workspace"] == want
+        return deskmod.shown(desk).get(mon) == want
+    if name == "monitor_focused":
+        if desk["workspace_model"] == "global" and not ctx.get("monitor_given"):
+            return True
+        return desk["focus"]["monitor"] == mon
+    if name == "workspace_changed":
+        before = ctx.get("before_shown") or {}
+        m = ctx.get("monitor_at_act")
+        return deskmod.shown(desk).get(m) != before.get(m) or desk["focus"]["monitor"] != m
+    if name == "window_focused":
+        return desk["focus"]["window"] == win
+    if name == "window_on_workspace":
+        return c is not None and c["workspace"] == ctx.get("want_id")
+    if name == "window_on_monitor":
+        return c is not None and c["monitor"] == mon
+    if name == "window_fullscreen":
+        want = ctx.get("want_state")
+        return c is not None and ((c["fullscreen"] != 0) == want)
+    if name == "window_floating":
+        return c is not None and c["floating"] == ctx.get("want_state")
+    if name == "window_centered":
+        if c is None:
+            return False
+        m = deskmod.monitor(desk, c["monitor"])
+        if m is None:
+            return False
+        cx = c["at"][0] + c["size"][0] / 2
+        mx = m["x"] + m["logical"][0] / 2
+        return abs(cx - mx) <= 24
+    if name == "app_window_appeared":
+        hit = _app_window(desk, ctx, new_only=True)
+        if hit is None:
+            brought = _app_window(desk, ctx, focused_only=True)
+            hit = brought if brought and brought["address"] != (ctx.get("before_focus") or {}).get("window") else None
+        if hit:
+            ctx["last_window"] = hit["address"]
+            ctx["window"] = hit["address"]
+        return hit is not None
+    if name == "app_window_focused":
+        hit = _app_window(desk, ctx, focused_only=True)
+        if hit:
+            ctx["last_window"] = hit["address"]
+            ctx["window"] = hit["address"]
+        return hit is not None
+    if name == "panel_open":
+        return _panel_state(desk) == _panel_key(r.get("panel"))
+    if name == "panel_toggled":
+        return _panel_state(desk) != ctx.get("before_panel")
+    if name == "panel_closed":
+        now = _panel_state(desk)
+        p = r.get("panel")
+        return now != _panel_key(p) if p else now in ("", None)
+    if name == "session_locking":
+        ok, out = backend.ipc("lock", "state")
+        return ok and out.strip() in ("locked", "locking")
+    if name == "volume_is":
+        v = backend.volume()
+        return v is not None and abs(v["level"] - ctx["want_level"]) <= 1
+    if name == "mute_is":
+        v = backend.volume()
+        return v is not None and v["muted"] == ctx["want_state"]
+    if name == "media_state":
+        m = backend.media()
+        if m is None:
+            return False
+        cmd = r.get("command")
+        before = ctx.get("before_media") or {}
+        if cmd == "play":
+            return m["status"] == "Playing"
+        if cmd == "pause":
+            return m["status"] != "Playing"
+        if cmd == "play-pause":
+            return m["status"] != before.get("status")
+        return m["track"] != before.get("track")
+    if name == "at_origin":
+        o = ctx.get("origin") or {}
+        ow = o.get("window")
+        if ow and deskmod.client(desk, ow):
+            return desk["focus"]["window"] == ow
+        return desk["focus"]["monitor"] == o.get("monitor") and (o.get("workspace") is None or deskmod.shown(desk).get(o["monitor"]) == o["workspace"])
+    raise ActError("bad_args", detail="unknown predicate")
+
+
+def _app_window(desk, ctx, new_only=False, focused_only=False):
+    entry = next((a for a in ctx.get("apps") or [] if a["id"] == ctx.get("app")), None)
+    if entry is None:
+        return None
+    for c in desk["clients"]:
+        if not deskmod.window_matches(entry, c):
+            continue
+        if new_only and c["address"] in ctx.get("before_addrs", set()):
+            continue
+        if focused_only and desk["focus"]["window"] != c["address"]:
+            continue
+        return c
+    return None
+
+
+def _panel_key(panel):
+    return panel or ""
+
+
+def _panel_state(desk):
+    s = desk.get("session") or {}
+    if "open_panel" in s:
+        return s.get("open_panel") or ""
+    return "?" if s.get("keyboard_panel") else ""
+
+
+class Executor:
+    """Runs plans against a backend (kuwai_act_live.LiveBackend, or the test simulator)."""
+
+    def __init__(self, backend, store):
+        self.b = backend
+        self.store = store
+
+    def desk(self):
+        return deskmod.build(self.b.snapshot())
+
+    def apps(self):
+        return self.b.apps()
+
+    def plan(self, request):
+        desk = self.desk()
+        apps = self.apps()
+        plan = make_plan(request, desk, apps, self.store, self.b.wall_ms())
+        self.store.save_plan(plan)
+        self.store.audit(ts=self.b.wall_ms(), principal=plan["principal"], plan_id=plan["plan_id"], phase="plan",
+                         tier=plan["tier"], actions=[s["action"] for s in plan["steps"]],
+                         args_hash=[digest(s["args"]) for s in plan["steps"]], ok=True)
+        return plan
+
+    def check(self, request):
+        desk = self.desk()
+        return make_plan(request, desk, self.apps(), self.store, self.b.wall_ms())
+
+    def _rate(self, principal, n):
+        if not principal.startswith("agent:"):
+            return None
+        now = self.b.wall_ms()
+        d = self.store.rate()
+        hist = [h for h in d.get(principal, []) if isinstance(h, list) and now - h[0] < 60000]
+        if sum(h[1] for h in hist) + n > AGENT_PER_MIN or len([h for h in hist if now - h[0] < 1000]) + 1 > AGENT_PER_S:
+            return "rate_limited"
+        d[principal] = hist + [[now, n]]
+        self.store.save_rate(d)
+        return None
+
+    def _lease_result(self, principal, ok):
+        if not principal.startswith("agent:"):
+            return
+        leases = self.store.leases()
+        changed = False
+        for l in leases:
+            if l.get("principal") == principal:
+                l["fails"] = 0 if ok else int(l.get("fails", 0)) + 1
+                if l["fails"] >= FAILS_TO_PAUSE:
+                    l["paused"] = True
+                changed = True
+        if changed:
+            self.store.save_leases(leases)
+
+    def apply(self, plan_id):
+        t0 = self.b.now()
+        plan = self.store.load_plan(plan_id)
+        if plan is None:
+            raise ActError("no_such_plan")
+        if plan.get("status") != "planned":
+            raise ActError("already_applied")
+        if self.b.wall_ms() - int(plan.get("created_ms", 0)) > PLAN_TTL_MS:
+            raise ActError("expired")
+        desk = self.desk()
+        apps = self.apps()
+        req = dict(plan["request"])
+        req["origin"] = {k: plan["origin"].get(k) for k in ("monitor", "workspace", "workspace_n", "window", "at_ms", "rev")}
+        try:
+            fresh = make_plan(req, desk, apps, self.store, self.b.wall_ms())
+        except ActError as e:
+            self._finish(plan, "refused", [], desk, t0, error=e.doc())
+            return self._result(plan, "refused", [], t0, error=e.doc())
+        if fresh["hash"] != plan["hash"]:
+            fresh["replaces"] = plan["plan_id"]
+            self.store.save_plan(fresh)
+            plan["status"] = "replaced"
+            plan["replaced_by"] = fresh["plan_id"]
+            plan["updated_ms"] = self.b.wall_ms()
+            self.store.save_plan(plan)
+            return {"v": RESULT_VERSION, "ok": False, "changed": True, "plan_id": plan["plan_id"], "status": "changed",
+                    "say": SAY["changed"], "plan": fresh}
+        why = self._rate(plan["principal"], len(plan["steps"]))
+        if why:
+            err = ActError(why).doc()
+            return self._result(plan, "refused", [], t0, error=err)
+        before = {"shown": deskmod.shown(desk), "focus": dict(desk["focus"])}
+        plan["before"] = before
+        ctxs = []
+        receipts = []
+        status = "done"
+        error = None
+        last_window = None
+        for s in plan["steps"]:
+            rec, ctx = self._run_step(plan, s, apps, last_window)
+            receipts.append(rec)
+            if ctx.get("last_window"):
+                last_window = ctx["last_window"]
+            if rec["ok"]:
+                ctxs.append((s, ctx))
+                self.store.journal(ts=self.b.wall_ms(), plan_id=plan["plan_id"], step=s["i"], action=s["action"],
+                                   undo=self._undo_record(s, ctx))
+                continue
+            status = "stopped" if rec.get("why") == "pre_failed" else "failed"
+            error = ActError(rec.get("why") or "post_failed", step=s["i"]).doc()
+            break
+        undone = None
+        if status == "failed":
+            undone = self._undo(plan, [(s, c) for s, c in ctxs], before)
+        plan["receipts"] = receipts
+        plan["undo_steps"] = [self._undo_record(s, c) for s, c in ctxs]
+        self._lease_result(plan["principal"], status == "done")
+        self._finish(plan, status if undone is None else "undone_after_failure", receipts, None, t0, error=error)
+        return self._result(plan, status, receipts, t0, error=error, undone=undone)
+
+    def _finish(self, plan, status, receipts, desk, t0, error=None):
+        plan["status"] = status
+        plan["updated_ms"] = self.b.wall_ms()
+        plan["ms"] = round((self.b.now() - t0) * 1000)
+        self.store.save_plan(plan)
+
+    def _result(self, plan, status, receipts, t0, error=None, undone=None):
+        r = {"v": RESULT_VERSION, "ok": status == "done", "plan_id": plan["plan_id"], "status": status,
+             "steps": receipts, "ms": round((self.b.now() - t0) * 1000)}
+        if error:
+            r["error"] = error
+        if undone is not None:
+            r["undone"] = undone
+        return r
+
+    def _run_step(self, plan, s, apps, last_window, replanned=False):
+        t0 = self.b.now()
+        action = cat.BY_ID[s["action"]]
+        r = dict(s["resolved"])
+        if r.get("window") == "$last.window":
+            r["window"] = last_window
+        desk = self.desk()
+        ctx = {"apps": apps, "origin": plan["origin"], "app": r.get("app"), "window": r.get("window"),
+               "last_window": None}
+        pre_ok = r.get("window", "") is not None and all(predicate(p, r, desk, ctx, self.b) for p in action["pre"])
+        if not pre_ok and not replanned:
+            try:
+                fresh = resolve_step({"action": s["action"], "args": s["args"]}, desk, plan["origin"], apps)
+            except ActError:
+                fresh = None
+            if fresh is not None and fresh["resolved"] != s["resolved"] and "$last.window" not in json.dumps(fresh["resolved"]):
+                s2 = dict(s, resolved=fresh["resolved"])
+                rec, ctx = self._run_step(plan, s2, apps, last_window, replanned=True)
+                rec["replanned"] = True
+                return rec, ctx
+        rec = {"i": s["i"], "action": s["action"], "pre": pre_ok, "post": False, "ok": False, "replanned": replanned}
+        if not pre_ok:
+            rec.update(why="pre_failed", ms=round((self.b.now() - t0) * 1000))
+            self._audit_step(plan, s, rec)
+            return rec, ctx
+        self._prepare(s["action"], r, desk, ctx)
+        ok = True
+        with self.b.watch() as w:
+            try:
+                ok = self._act(s["action"], r, desk, ctx)
+            except ActError:
+                ok = False
+            post_ok = False
+            if ok:
+                post_ok = self._wait_post(action, r, ctx, w)
+        rec["post"] = post_ok
+        rec["ok"] = ok and post_ok
+        if not ok:
+            rec["why"] = "act_failed"
+        elif not post_ok:
+            rec["why"] = "post_failed"
+        rec["observed_post"] = self._observed(s["action"], r, ctx)
+        rec["ms"] = round((self.b.now() - t0) * 1000)
+        self._audit_step(plan, s, rec)
+        return rec, ctx
+
+    def _audit_step(self, plan, s, rec):
+        self.store.audit(ts=self.b.wall_ms(), principal=plan["principal"], plan_id=plan["plan_id"], phase="step",
+                         step=s["i"], action=s["action"], args_hash=digest(s["args"]), tier=s["tier"],
+                         pre=rec["pre"], post=rec["post"], ok=rec["ok"], why=rec.get("why"), ms=rec.get("ms"))
+
+    def _wait_post(self, action, r, ctx, w):
+        deadline = self.b.now() + action["timeout_ms"] / 1000.0
+        cap = 0.25 if action["events"] else 0.05
+        while True:
+            desk = self.desk()
+            ctx["desk"] = desk
+            if all(predicate(p, r, desk, ctx, self.b) for p in action["post"]):
+                return True
+            left = deadline - self.b.now()
+            if left <= 0:
+                return False
+            w.next(min(left, cap), action["events"])
+
+    def _observed(self, aid, r, ctx):
+        d = ctx.get("desk")
+        if not d:
+            return {}
+        o = {"focus": d["focus"], "shown": deskmod.shown(d)}
+        win = ctx.get("window")
+        c = deskmod.client(d, win) if win else None
+        if c:
+            o["window"] = {k: c[k] for k in ("address", "class", "workspace", "monitor", "floating", "fullscreen")}
+        if aid.startswith("panel.") or aid == "session.lock":
+            o["panel"] = _panel_state(d)
+        return o
+
+    def _prepare(self, aid, r, desk, ctx):
+        ctx["before_shown"] = deskmod.shown(desk)
+        ctx["before_focus"] = dict(desk["focus"])
+        ctx["before_addrs"] = {c["address"] for c in desk["clients"]}
+        ctx["monitor_given"] = bool(r.get("monitor"))
+        ctx["monitor_at_act"] = r.get("monitor") or desk["focus"]["monitor"]
+        ctx["before_panel"] = _panel_state(desk)
+        win = r.get("window")
+        c = deskmod.client(desk, win) if win else None
+        if c:
+            ctx["before_window"] = {k: c[k] for k in ("workspace", "monitor", "floating", "fullscreen", "at", "size")}
+        if aid == "workspace.go":
+            mon = ctx["monitor_at_act"]
+            ctx["want_id"] = r["id"] if "id" in r else _workspace_id(r["n"], mon, desk)
+            r["id"] = ctx["want_id"]
+            r["monitor"] = mon
+        if aid == "window.move_to_workspace":
+            mon = r.get("monitor") or (c["monitor"] if c else desk["focus"]["monitor"])
+            ctx["want_id"] = r["id"] if "id" in r else _workspace_id(r["n"], mon, desk)
+            r["id"] = ctx["want_id"]
+        if aid in ("window.fullscreen", "window.float") and c:
+            cur = (c["fullscreen"] != 0) if aid == "window.fullscreen" else c["floating"]
+            st = r.get("state", "toggle")
+            ctx["want_state"] = (not cur) if st == "toggle" else st == "on"
+            ctx["cur_state"] = cur
+        if aid.startswith("volume."):
+            v = self.b.volume() or {"level": 0, "muted": False}
+            ctx["before_volume"] = v
+            if aid == "volume.set":
+                ctx["want_level"] = r["level"]
+            elif aid == "volume.step":
+                ctx["want_level"] = max(0, min(100, v["level"] + r["delta"]))
+            else:
+                st = r.get("state", "toggle")
+                ctx["want_state"] = (not v["muted"]) if st == "toggle" else st == "on"
+        if aid == "media.control":
+            ctx["before_media"] = self.b.media() or {}
+        if aid == "origin.return":
+            o = ctx["origin"]
+            ctx["want_id"] = o.get("workspace")
+
+    def _dispatch(self, lua):
+        return self.b.dispatch(lua)
+
+    def _act(self, aid, r, desk, ctx):
+        b = self.b
+        kuwai_lua = b.has_kuwai_lua()
+        if aid == "workspace.go":
+            if kuwai_lua and r.get("n"):
+                return self._dispatch("kuwai.desktop(%s, %s)" % (lua_int(r["n"], 1, 10), lua_str(r["monitor"])))
+            if kuwai_lua:
+                return self._show(r["monitor"], r["id"], desk)
+            ok = not ctx.get("monitor_given") or self._dispatch("hl.dsp.focus({ monitor = %s })" % lua_str(r["monitor"]))
+            return ok and self._dispatch("hl.dsp.focus({ workspace = %s })" % lua_int(r["id"]))
+        if aid == "workspace.back":
+            return self._dispatch('hl.dsp.focus({ workspace = "previous_per_monitor" })')
+        if aid == "monitor.focus":
+            return self._dispatch("hl.dsp.focus({ monitor = %s })" % lua_str(r["monitor"]))
+        if aid == "window.focus":
+            return self._dispatch("hl.dsp.focus({ window = %s })" % lua_addr(r["window"]))
+        if aid == "window.move_to_workspace":
+            ok = self._dispatch("hl.dsp.window.move({ window = %s, workspace = %s, follow = false })" % (lua_addr(r["window"]), lua_int(ctx["want_id"])))
+            if ok and r.get("follow"):
+                ok = self._dispatch("hl.dsp.focus({ window = %s })" % lua_addr(r["window"]))
+            return ok
+        if aid == "window.move_to_monitor":
+            return self._dispatch("hl.dsp.window.move({ window = %s, monitor = %s })" % (lua_addr(r["window"]), lua_str(r["monitor"])))
+        if aid == "window.fullscreen":
+            if ctx.get("cur_state") == ctx.get("want_state"):
+                return True
+            mode = "maximized" if r.get("mode") == "maximized" else "fullscreen"
+            return self._dispatch('hl.dsp.window.fullscreen({ mode = "%s", window = %s })' % (mode, lua_addr(r["window"])))
+        if aid == "window.float":
+            if ctx.get("cur_state") == ctx.get("want_state"):
+                return True
+            act = "enable" if ctx["want_state"] else "disable"
+            return self._dispatch('hl.dsp.window.float({ window = %s, action = "%s" })' % (lua_addr(r["window"]), act))
+        if aid == "window.center":
+            return self._dispatch("hl.dsp.window.center({ window = %s })" % lua_addr(r["window"]))
+        if aid == "app.open":
+            ok, out = b.ipc("apps", "open", r["app"])
+            return ok and out.strip() != "false"
+        if aid == "app.focus_or_open":
+            entry = next((a for a in ctx["apps"] if a["id"] == r["app"]), None)
+            hit = next((c for c in desk["clients"] if deskmod.window_matches(entry, c)), None) if entry else None
+            if hit:
+                return self._dispatch("hl.dsp.focus({ window = %s })" % lua_addr(hit["address"]))
+            ok, out = b.ipc("apps", "open", r["app"])
+            return ok and out.strip() != "false"
+        if aid in ("panel.open", "panel.toggle", "panel.close", "session.lock"):
+            if aid == "panel.open" and _panel_state(desk) == _panel_key(r.get("panel")) and not r.get("page"):
+                return True
+            call = cat.panel_call(aid, r)
+            if call[0] == "global":
+                if aid == "panel.open" and _panel_state(desk) == "clipboard":
+                    return True
+                if aid == "panel.close" and _panel_state(desk) != "clipboard":
+                    return True
+                return self._dispatch("hl.dsp.global(%s)" % lua_str(call[1]))
+            ok, out = b.ipc(*call[1:])
+            return ok
+        if aid == "volume.set":
+            return b.set_volume(r["level"])
+        if aid == "volume.step":
+            return b.set_volume(ctx["want_level"])
+        if aid == "volume.mute":
+            return b.set_mute(ctx["want_state"])
+        if aid == "media.control":
+            return b.media_cmd(r["command"])
+        if aid == "origin.return":
+            return self._return_to(ctx["origin"], desk)
+        raise ActError("unknown_action")
+
+    def _show(self, mon, wid, desk):
+        if self.b.has_kuwai_lua():
+            return self._dispatch("kuwai.show_ws(%s, %s)" % (lua_str(mon), lua_int(wid)))
+        return self._dispatch("hl.dsp.focus({ workspace = %s })" % lua_int(wid))
+
+    def _return_to(self, o, desk):
+        win = o.get("window")
+        if win and deskmod.client(desk, win):
+            c = deskmod.client(desk, win)
+            if deskmod.shown(desk).get(c["monitor"]) != c["workspace"] and c["workspace"] > 0:
+                self._show(c["monitor"], c["workspace"], desk)
+            return self._dispatch("hl.dsp.focus({ window = %s })" % lua_addr(win))
+        mon = o.get("monitor")
+        if deskmod.monitor(desk, mon) is None:
+            return False
+        if o.get("workspace") is not None and deskmod.shown(desk).get(mon) != o["workspace"]:
+            return self._show(mon, o["workspace"], desk)
+        return self._dispatch("hl.dsp.focus({ monitor = %s })" % lua_str(mon))
+
+    def _undo_record(self, s, ctx):
+        aid = s["action"]
+        bw = ctx.get("before_window")
+        win = ctx.get("window")
+        if aid in ("window.move_to_workspace", "window.move_to_monitor") and bw:
+            return {"kind": "move_back", "window": win, "workspace": bw["workspace"]}
+        if aid in ("window.fullscreen", "window.float") and bw:
+            return {"kind": "set_back", "action": aid, "window": win, "state": "on" if ctx.get("cur_state") else "off",
+                    "mode": s["resolved"].get("mode", "fullscreen")}
+        if aid == "window.center" and bw:
+            return {"kind": "place_back", "window": win, "at": bw["at"]}
+        if aid.startswith("volume.") and ctx.get("before_volume"):
+            return {"kind": "volume_back", "level": ctx["before_volume"]["level"], "muted": ctx["before_volume"]["muted"]}
+        if aid == "media.control" and s["resolved"].get("command") in ("play", "pause", "play-pause"):
+            st = (ctx.get("before_media") or {}).get("status")
+            return {"kind": "media_back", "command": "play" if st == "Playing" else "pause"}
+        if aid == "panel.open":
+            return {"kind": "panel_close", "panel": s["resolved"].get("panel")}
+        if aid == "app.open" or aid == "app.focus_or_open":
+            return {"kind": "kept", "window": ctx.get("last_window")}
+        return {"kind": "nav"}
+
+    def _undo_one(self, u):
+        desk = self.desk()
+        k = u.get("kind")
+        try:
+            if k == "move_back" and deskmod.client(desk, u["window"]):
+                return self._dispatch("hl.dsp.window.move({ window = %s, workspace = %s, follow = false })" % (lua_addr(u["window"]), lua_int(u["workspace"])))
+            if k == "set_back" and deskmod.client(desk, u["window"]):
+                c = deskmod.client(desk, u["window"])
+                want = u["state"] == "on"
+                if u["action"] == "window.float":
+                    if c["floating"] != want:
+                        return self._dispatch('hl.dsp.window.float({ window = %s, action = "%s" })' % (lua_addr(u["window"]), "enable" if want else "disable"))
+                    return True
+                if (c["fullscreen"] != 0) != want:
+                    return self._dispatch('hl.dsp.window.fullscreen({ mode = "%s", window = %s })' % ("maximized" if u.get("mode") == "maximized" else "fullscreen", lua_addr(u["window"])))
+                return True
+            if k == "place_back" and deskmod.client(desk, u["window"]):
+                return self._dispatch("hl.dsp.window.move({ window = %s, x = %s, y = %s })" % (lua_addr(u["window"]), lua_int(u["at"][0]), lua_int(u["at"][1])))
+            if k == "volume_back":
+                return self.b.set_volume(int(u["level"])) and self.b.set_mute(bool(u["muted"]))
+            if k == "media_back":
+                return self.b.media_cmd(u["command"])
+            if k == "panel_close":
+                call = cat.panel_call("panel.close", {"panel": u.get("panel")})
+                if call[0] == "global":
+                    return _panel_state(desk) != "clipboard" or self._dispatch("hl.dsp.global(%s)" % lua_str(call[1]))
+                return self.b.ipc(*call[1:])[0]
+        except ActError:
+            return False
+        return True
+
+    def _restore_nav(self, before):
+        desk = self.desk()
+        focus = before.get("focus") or {}
+        fmon = focus.get("monitor")
+        ok = True
+        order = [m for m in before.get("shown", {}) if m != fmon] + ([fmon] if fmon in before.get("shown", {}) else [])
+        for mon in order:
+            wid = before["shown"][mon]
+            if deskmod.monitor(desk, mon) is None or wid is None:
+                continue
+            if deskmod.shown(desk).get(mon) != wid:
+                try:
+                    ok = self._show(mon, wid, desk) and ok
+                except ActError:
+                    ok = False
+                desk = self.desk()
+        win = focus.get("window")
+        try:
+            if win and deskmod.client(desk, win):
+                ok = self._dispatch("hl.dsp.focus({ window = %s })" % lua_addr(win)) and ok
+            elif fmon and deskmod.monitor(desk, fmon):
+                ok = self._dispatch("hl.dsp.focus({ monitor = %s })" % lua_str(fmon)) and ok
+        except ActError:
+            ok = False
+        desk = self.desk()
+        back = desk["focus"]["window"] == win if win and deskmod.client(desk, win) else desk["focus"]["monitor"] == fmon
+        return ok and back
+
+    def _undo(self, plan, done, before):
+        steps = []
+        for s, ctx in reversed(done):
+            u = self._undo_record(s, ctx)
+            if u["kind"] in ("nav", "kept"):
+                steps.append({"i": s["i"], "kind": u["kind"], "ok": True})
+                continue
+            steps.append({"i": s["i"], "kind": u["kind"], "ok": bool(self._undo_one(u))})
+        nav_ok = self._restore_nav(before)
+        self.store.audit(ts=self.b.wall_ms(), principal=plan["principal"], plan_id=plan["plan_id"], phase="undo",
+                         ok=nav_ok and all(x["ok"] for x in steps), steps=len(steps))
+        return {"ok": nav_ok and all(x["ok"] for x in steps), "steps": steps, "focus_back": nav_ok}
+
+    def undo(self, plan_id=None):
+        t0 = self.b.now()
+        plan = None
+        if plan_id:
+            plan = self.store.load_plan(plan_id)
+            if plan is None:
+                raise ActError("no_such_plan")
+        else:
+            plan = next((p for p in self.store.recent_plans(50) if p.get("status") in ("done", "stopped")), None)
+        if plan is None or plan.get("status") not in ("done", "stopped") or "before" not in plan:
+            raise ActError("nothing_to_undo")
+        steps = []
+        for u in reversed(plan.get("undo_steps") or []):
+            if u.get("kind") in ("nav", "kept"):
+                continue
+            steps.append({"kind": u["kind"], "ok": bool(self._undo_one(u))})
+        nav_ok = self._restore_nav(plan["before"])
+        plan["status"] = "undone"
+        plan["updated_ms"] = self.b.wall_ms()
+        self.store.save_plan(plan)
+        ok = nav_ok and all(x["ok"] for x in steps)
+        self.store.audit(ts=self.b.wall_ms(), principal=plan["principal"], plan_id=plan["plan_id"], phase="undo", ok=ok, steps=len(steps))
+        return {"v": RESULT_VERSION, "ok": ok, "plan_id": plan["plan_id"], "status": "undone" if ok else "undo_partial",
+                "undo": steps, "focus_back": nav_ok, "kept": [u.get("window") for u in plan.get("undo_steps") or [] if u.get("kind") == "kept"],
+                "ms": round((self.b.now() - t0) * 1000)}
+
+    def journal(self, n=20):
+        rows = []
+        for p in self.store.recent_plans(n):
+            rows.append({"plan_id": p["plan_id"], "status": p.get("status"), "principal": p.get("principal"),
+                         "created_ms": p.get("created_ms"), "summary": p.get("summary"), "tier": p.get("tier"),
+                         "ms": p.get("ms")})
+        return {"v": 1, "plans": rows}
+
+
+def grant_lease(store, principal, ttl_s, now_ms, scope=("nav",)):
+    if not AGENT_NAME.match(str(principal or "")):
+        raise ActError("bad_principal")
+    ttl_s = max(10, min(LEASE_MAX_S, int(ttl_s)))
+    leases = [l for l in store.leases() if int(l.get("expires_ms", 0)) > now_ms and l.get("principal") != principal]
+    lease = {"id": secrets.token_hex(4), "principal": principal, "scope": list(scope), "expires_ms": now_ms + ttl_s * 1000,
+             "granted_ms": now_ms, "fails": 0, "paused": False}
+    leases.append(lease)
+    store.save_leases(leases)
+    store.audit(ts=now_ms, principal="owner-key", phase="lease_grant", lease=lease["id"], agent_hash=digest(principal), ttl_s=ttl_s)
+    return lease
+
+
+def revoke_leases(store, now_ms, lease_id=None):
+    leases = store.leases()
+    keep = [l for l in leases if lease_id and l.get("id") != lease_id]
+    store.save_leases(keep)
+    store.audit(ts=now_ms, principal="owner-key", phase="lease_revoke", count=len(leases) - len(keep))
+    return {"v": 1, "ok": True, "revoked": len(leases) - len(keep)}

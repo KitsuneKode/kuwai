@@ -38,6 +38,9 @@ kuwai-sandbox-session list
 kuwai-sandbox-session stop  k7q2
 kuwai-sandbox-session stop  --all
 kuwai-sandbox-session scenario notch --monitors 1920x1200@60:1.5
+kuwai-sandbox-session act k7q2 --stdin '{"v":1,"principal":"owner-key","steps":[{"action":"workspace.go","args":{"workspace":2}}]}' -- plan -
+kuwai-sandbox-session act k7q2 -- apply 0123456789ab
+kuwai-sandbox-session scenario act-nav
 kuwai-sandbox-session scenario bluetooth-forget --id k7q2
 ```
 
@@ -160,6 +163,13 @@ scenario must reach.
   opened again at once. Every opening must take the keyboard and typing must
   reach the field; the launcher and the shelf must replace their last search,
   not add to it.
+- `act-nav` (starts on `dual`): `kuwai act` (docs/ACT.md) on the real compositor. The owner's "monitor 1
+  workspace 1, open an app, come back here" five times in a row, each judged from `hyprctl` itself (one new
+  kitty on HEADLESS-1 ws 1, focus back on the origin window, HEADLESS-2 still on ws 12); refusals (an agent
+  without a lease, an agent opening a panel, Kuu navigating, Lua in a monitor name, workspace 11, shell, close,
+  an app that isn't installed) that leave the desk as it was; a window titled with instructions that must not
+  change the plan; move + float then undo; a panel open/close; and lock, after which nothing plans. The last
+  step reports p50/p95 per step and per plan. `act ID -- SUBCOMMAND …` runs `bin/kuwai-act` inside the jail.
 - `keyboard-walk`: the keyboard model (`docs/DESIGN.md`, "Keyboard") with the
   real virtual keyboard. A kitty window that turns each typed line into its
   title holds the keyboard. Each panel (launcher, Settings, Themes, Keys,

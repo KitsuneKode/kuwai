@@ -1,0 +1,22 @@
+{
+  "principal": "owner-voice",
+  "steps": [
+    {
+      "action": "workspace.go",
+      "args": {
+        "monitor": 1,
+        "workspace": 1
+      }
+    },
+    {
+      "action": "app.open",
+      "args": {
+        "app": "google-chrome"
+      }
+    },
+    {
+      "action": "origin.return"
+    }
+  ],
+  "v": 1
+}

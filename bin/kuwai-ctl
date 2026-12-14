@@ -398,30 +398,11 @@ case ${1:-} in
     wip)           shift; exec "$KUWAI/bin/kuwai-wip" "$@" ;;
     caps)
         ver=$(cat "$KUWAI/VERSION" 2>/dev/null || echo unknown)
-        printf '{"v":1,"version":"%s","contracts":["session.v1","palette.v1","reaper.v1"],"verbs":true,"ipc":true,"shots":true,"palette":true,"companion":true}\n' "$ver" ;;
-    verbs)
-        printf '{"v":1,"verbs":[{"id":"open-launcher","phrase":"open launcher","target":"island","args":["open","launcher"]},{"id":"open-settings","phrase":"open settings","target":"island","args":["open","settings"]},{"id":"show-shortcuts","phrase":"show shortcuts","target":"island","args":["settings","shortcuts"]},{"id":"show-system","phrase":"show system","target":"island","args":["open","system"]},{"id":"show-calendar","phrase":"show calendar","target":"island","args":["open","calendar"]},{"id":"show-displays","phrase":"show displays","target":"island","args":["settings","displays"]},{"id":"open-controls","phrase":"open controls","target":"center","args":["toggle","controls","voice"]},{"id":"show-sound","phrase":"show sound","target":"center","args":["toggle","sound","voice"]},{"id":"open-notifications","phrase":"notifications","target":"center","args":["toggle","notifications","voice"]},{"id":"open-clipboard","phrase":"clipboard","target":"clipboard","args":["toggle"]},{"id":"open-agents","phrase":"open agents","target":"island","args":["open","agents"]},{"id":"open-usage","phrase":"open usage","target":"island","args":["open","usage"]},{"id":"open-media","phrase":"open media","target":"island","args":["open","media"]},{"id":"open-themes","phrase":"open themes","target":"island","args":["open","themes"]},{"id":"open-updates","phrase":"open updates","target":"island","args":["open","updates"]},{"id":"close-panel","phrase":"close panel","target":"island","args":["close"]},{"id":"lock-screen","phrase":"lock screen","target":"lock","args":["lock"]}]}\n' ;;
-    do)
-        case "${2:-}" in
-            open-launcher)      ipc island open launcher ;;
-            open-settings)      ipc island open settings ;;
-            show-shortcuts)     ipc island settings shortcuts ;;
-            show-system)        ipc island open system ;;
-            show-calendar)      ipc island open calendar ;;
-            show-displays)      ipc island settings displays ;;
-            open-controls)      ipc center toggle controls voice ;;
-            show-sound)         ipc center toggle sound voice ;;
-            open-notifications) ipc center toggle notifications voice ;;
-            open-clipboard)     ipc clipboard toggle ;;
-            open-agents)        ipc island open agents ;;
-            open-usage)         ipc island open usage ;;
-            open-media)         ipc island open media ;;
-            open-themes)        ipc island open themes ;;
-            open-updates)       ipc island open updates ;;
-            close-panel)        ipc island close ;;
-            lock-screen)        ipc lock lock ;;
-            *) echo "usage: kuwai do <verb>  (see: kuwai verbs --json)" >&2; exit 2 ;;
-        esac ;;
+        printf '{"v":1,"version":"%s","contracts":["session.v1","palette.v1","reaper.v1","actions.v1","desk.v1","plan.v1","result.v1"],"verbs":true,"ipc":true,"shots":true,"palette":true,"companion":true,"act":true,"mcp":true}\n' "$ver" ;;
+    verbs)         exec /usr/bin/python3 -I "$KUWAI/bin/kuwai-act" verbs ;;
+    do)            shift; exec /usr/bin/python3 -I "$KUWAI/bin/kuwai-act" "do" "${1:-}" ;;
+    act)           shift; exec /usr/bin/python3 -I "$KUWAI/bin/kuwai-act" "$@" ;;
+    mcp)           shift; exec /usr/bin/python3 -I "$KUWAI/bin/kuwai-act" mcp "$@" ;;
     ipc)
         [ $# -ge 3 ] || { echo "usage: kuwai ipc <target> <fn> [args...]" >&2; exit 2; }
         shift; ipc "$@" ;;
@@ -477,27 +458,7 @@ print(json.dumps({
 }))
 PY
         ;;
-    shots)
-        lim=200
-        for a in "${@:2}"; do
-            case "$a" in --json) ;; [0-9]*) lim="$a" ;; esac
-        done
-        python3 -I - "$lim" <<'PY'
-import json, os, sqlite3, sys
-db = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "kuwai", "shots-index.db")
-lim = max(1, min(2000, int(sys.argv[1])))
-rows = []
-if os.path.isfile(db):
-    try:
-        con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
-        cur = con.execute("SELECT path, mtime, text FROM shots ORDER BY mtime DESC LIMIT ?", (lim,))
-        rows = [{"path": p, "mtime": m, "text": t or ""} for p, m, t in cur.fetchall()]
-        con.close()
-    except sqlite3.Error:
-        rows = []
-print(json.dumps({"v": 1, "shots": rows}, ensure_ascii=False))
-PY
-        ;;
+    shots)         shift; exec /usr/bin/python3 -I "$KUWAI/bin/kuwai-act" shots "$@" ;;
     demo)          shift; exec "$KUWAI/bin/kuwai-demo" "$@" ;;
     version|--version|-V)
         printf 'kuwai %s\n' "$(cat "$KUWAI/VERSION" 2>/dev/null || echo unknown)"

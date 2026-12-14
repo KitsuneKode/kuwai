@@ -1,0 +1,92 @@
+{
+  "created_ms": 1797280000002,
+  "desk_rev": "788aa01918e66863",
+  "hash": "be5034c57c6dbf7f",
+  "origin": {
+    "at_ms": 1797280000002,
+    "given": false,
+    "monitor": "DP-3",
+    "rev": "788aa01918e66863",
+    "window": "0x5020",
+    "workspace": 12,
+    "workspace_n": 2
+  },
+  "plan_id": "0123456789ab",
+  "principal": "owner-voice",
+  "request": {
+    "principal": "owner-voice",
+    "steps": [
+      {
+        "action": "workspace.go",
+        "args": {
+          "monitor": 1,
+          "workspace": 1
+        }
+      },
+      {
+        "action": "app.open",
+        "args": {
+          "app": "google-chrome"
+        }
+      },
+      {
+        "action": "origin.return"
+      }
+    ],
+    "v": 1
+  },
+  "status": "planned",
+  "steps": [
+    {
+      "action": "workspace.go",
+      "args": {
+        "monitor": 1,
+        "workspace": 1
+      },
+      "i": 0,
+      "resolved": {
+        "id": 1,
+        "monitor": "eDP-1",
+        "n": 1
+      },
+      "summary": "Go to workspace 1 on eDP-1",
+      "tier": 1,
+      "undo": "journal"
+    },
+    {
+      "action": "app.open",
+      "args": {
+        "app": "google-chrome"
+      },
+      "i": 1,
+      "resolved": {
+        "app": "google-chrome",
+        "app_name": "Google Chrome"
+      },
+      "summary": "Open Google Chrome",
+      "tier": 1,
+      "undo": "none"
+    },
+    {
+      "action": "origin.return",
+      "args": {},
+      "i": 2,
+      "resolved": {
+        "id": 12,
+        "monitor": "DP-3",
+        "window": "0x5020"
+      },
+      "summary": "Come back to where you were",
+      "tier": 1,
+      "undo": "journal"
+    }
+  ],
+  "summary": [
+    "Go to workspace 1 on eDP-1",
+    "Open Google Chrome",
+    "Come back to where you were"
+  ],
+  "tier": 1,
+  "v": 1,
+  "wake": false
+}

@@ -48,6 +48,7 @@ RECORD_NAME_RE = re.compile(r"\.rec-[0-9a-f]{12}-\d{3}\.ppm")
 RECORD_MAX_MS = 30000
 RECORD_MAX_FRAMES = 1800
 MAX_WAIT_TIMEOUT_S = 120.0
+ACT_SUBCOMMANDS = ("state", "catalog", "plan", "check", "apply", "undo", "journal", "lease", "serve", "verbs")
 DEFAULT_SETTLE_MS = 250
 MIN_SETTLE_MS = 50
 MAX_SETTLE_MS = 5000
@@ -2020,6 +2021,25 @@ def _inner_main(sid, worktree_str):
                     time.sleep(0.08)
                 return {"ok": False, "code": "timeout", "message": f"wait timed out after {timeout_s:g}s"}
 
+            if op == "act":
+                argv = [str(a) for a in (req.get("argv") or [])]
+                if not argv or argv[0] not in ACT_SUBCOMMANDS:
+                    return {"ok": False, "code": "bad_act", "message": "act takes one of: " + ", ".join(ACT_SUBCOMMANDS)}
+                t0 = time.monotonic()
+                try:
+                    r = subprocess.run(["/usr/bin/python3", "-I", str(worktree / "bin" / "kuwai-act")] + argv, env=c_env,
+                                       input=str(req.get("stdin") or ""), capture_output=True, text=True,
+                                       timeout=min(MAX_WAIT_TIMEOUT_S, max(1.0, float(req.get("timeout", 30.0)))))
+                except subprocess.TimeoutExpired:
+                    return {"ok": False, "code": "timeout", "message": "kuwai act timed out"}
+                docs = []
+                for line in r.stdout.splitlines():
+                    try:
+                        docs.append(json.loads(line))
+                    except ValueError:
+                        pass
+                return {"ok": True, "exit": r.returncode, "out": docs, "ms": round((time.monotonic() - t0) * 1000)}
+
             if op == "logs":
                 since_ready = bool(req.get("since_ready", False))
                 max_lines = int(req.get("lines", 200))
@@ -2655,6 +2675,12 @@ def build_parser():
     p_launch.add_argument("--timeout", type=float, default=5.0)
     p_launch.add_argument("argv", nargs="*", help="command after --")
 
+    p_act = sub.add_parser("act", help="run kuwai act inside the sandbox (its desktop, never yours)")
+    p_act.add_argument("id")
+    p_act.add_argument("--stdin", default="", help="text for kuwai act's standard input (a plan for `plan -`)")
+    p_act.add_argument("--timeout", type=float, default=30.0)
+    p_act.add_argument("argv", nargs="*", help="kuwai act arguments after --")
+
     p_input = sub.add_parser("input", help="send keyboard or pointer input strictly into the sandbox")
     p_input.add_argument("id")
     in_sub = p_input.add_subparsers(dest="kind", metavar="ACTION")
@@ -2776,7 +2802,7 @@ def dispatch(argv=None, env=None):
     sid_hint = raw_argv[1] if len(raw_argv) >= 2 and not raw_argv[1].startswith("-") else None
     launch_tail = None
     parse_argv = raw_argv
-    if cmd_name == "launch" and "--" in raw_argv:
+    if cmd_name in ("launch", "act") and "--" in raw_argv:
         sep = raw_argv.index("--")
         parse_argv = raw_argv[:sep]
         launch_tail = raw_argv[sep + 1 :]
@@ -2914,6 +2940,18 @@ def dispatch(argv=None, env=None):
             if not reply.get("ok"):
                 raise SandboxError(reply.get("code", "launch_failed"), reply.get("message", "launch failed"), reply.get("hint", ""))
             reply.update({"id": args.id, "cmd": "launch"})
+            print(json.dumps(reply))
+            return 0
+
+        if args.cmd == "act":
+            argv_to_run = [a for a in args.argv if a != "--"] if args.argv else []
+            timeout_s = validate_timeout(args.timeout, MAX_WAIT_TIMEOUT_S)
+            _, _, _, ctl_sock = load_live_sandbox(base, args.id)
+            reply = ctl_request(ctl_sock, {"op": "act", "argv": argv_to_run, "stdin": args.stdin, "timeout": timeout_s},
+                                timeout=timeout_s + 4.0)
+            if not reply.get("ok"):
+                raise SandboxError(reply.get("code", "act_failed"), reply.get("message", "kuwai act failed"), reply.get("hint", ""))
+            reply.update({"id": args.id, "cmd": "act"})
             print(json.dumps(reply))
             return 0
 

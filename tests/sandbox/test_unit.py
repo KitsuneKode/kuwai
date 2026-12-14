@@ -546,3 +546,11 @@ def test_launch_matching_prefers_pid_descendant_or_class():
     assert sbx._match_launched_client([unrelated, child], {"0x1"}, 500, False, "kitty", descends_fn=fake_descends) == child
     assert sbx._match_launched_client([unrelated], {"0x1"}, 500, False, "kitty", descends_fn=fake_descends) is None
     assert sbx._match_launched_client([unrelated], {"0x1"}, 500, True, None, descends_fn=fake_descends) == unrelated
+
+
+def test_act_runs_only_kuwai_act_subcommands_inside_the_sandbox():
+    import kuwai_sandbox_session as sbx
+    args = sbx.build_parser().parse_args(["act", "k7q2", "--stdin", "{}", "plan", "-"])
+    assert args.cmd == "act" and args.argv == ["plan", "-"] and args.stdin == "{}"
+    assert "apply" in sbx.ACT_SUBCOMMANDS and "mcp" not in sbx.ACT_SUBCOMMANDS
+    assert "act-nav" in __import__("kuwai_sandbox_scenarios").SCENARIOS

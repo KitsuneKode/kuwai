@@ -10,11 +10,13 @@ import "paletteContract.mjs" as PaletteContract
 Singleton {
     id: root
     readonly property bool panel: (Island.panel !== "" && !Island.keyless) || Notifs.centerOpen || Assistant.open || Clipboard.open
+    readonly property string openPanel: Island.panel || (Notifs.centerOpen ? Notifs.centerTab : "") || (Assistant.open ? "assistant" : "") || (Clipboard.open ? "clipboard" : "")
     function publish() {
         file.setText(panel ? "panel\n" : "\n");
         sessionFile.setText(JSON.stringify(SessionContract.buildSessionV1({
             locked: Saver.locked,
             keyboardPanel: panel,
+            openPanel: openPanel,
             theme: String(Theme.themeName || ""),
             palettePath: String(Theme.kuwaiLookPath || ""),
             updatedAtMs: Date.now()
@@ -48,6 +50,7 @@ Singleton {
         })) + "\n");
     }
     onPanelChanged: publish()
+    onOpenPanelChanged: publish()
     Connections {
         target: Saver
         function onLockedChanged() { root.publish(); }
