@@ -697,4 +697,12 @@ Singleton {
     }
 
     readonly property int barGap: 6
+    readonly property real kuuTiltThink: -8
+    readonly property real kuuTiltWave: 4
+    readonly property real kuuTiltSpan: 8
+    readonly property real kuuScaleRest: 0.94
+    readonly property real kuuScaleSpan: 0.06
+    readonly property real kuuLeanFlight: -12
+    readonly property real kuuLeanDrift: 13
+    readonly property real kuuScaleFlight: 0.09
 }

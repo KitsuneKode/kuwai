@@ -109,3 +109,26 @@ test('hidden audio surfaces release PipeWire trackers and sandboxDir avoids hard
   expect(ollama).not.toContain('/Depot/kuwai-sandbox');
   expect(ollama).toContain('root.sandboxRoot');
 });
+
+test('updates stay in satellite pill in split mode and audio/notification/Kuu hygiene holds', () => {
+  const rest = readFileSync(new URL('../../shell/modules/island/IslandRest.qml', import.meta.url), 'utf8');
+  expect(rest).toContain('!splitHere && Updates.running ? "update"');
+  expect(rest.indexOf('Settings.restMedia')).toBeLessThan(rest.indexOf('!splitHere && Updates.running'));
+  const sysMarks = readFileSync(new URL('../../shell/modules/island/SysMarks.qml', import.meta.url), 'utf8');
+  expect(sysMarks).toContain('Math.round(Math.max(0, Math.min(1, Updates.progress)) * 100) + "%"');
+  const outputs = readFileSync(new URL('../../shell/services/Outputs.qml', import.meta.url), 'utf8');
+  expect(outputs).not.toContain('onLiveSignatureChanged: syncLive()');
+  const osd = readFileSync(new URL('../../shell/modules/osd/Osd.qml', import.meta.url), 'utf8');
+  expect(osd).toContain('running: !Saver.screensOff');
+  const sound = readFileSync(new URL('../../shell/services/Sound.qml', import.meta.url), 'utf8');
+  expect(sound).toContain('now - lastPlayed[cue] < 150');
+  const adapters = readFileSync(new URL('../../shell/services/NotifAdapters.qml', import.meta.url), 'utf8');
+  expect(adapters).toMatch(/com\.rtosta\.zapzap[\s\S]{0,400}category:\s*"im"/);
+  const item = readFileSync(new URL('../../shell/services/NotifItem.qml', import.meta.url), 'utf8');
+  expect(item).toContain('a.category || (n.hints && n.hints.category)');
+  expect(item).toContain('Notifs.otpOf(item) !== "" ? 12000');
+  const kuu = readFileSync(new URL('../../shell/modules/island/Kuu.qml', import.meta.url), 'utf8');
+  expect(kuu).toContain('Theme.kuuTiltThink');
+  const companion = readFileSync(new URL('../../shell/modules/voxtype/VoiceCompanion.qml', import.meta.url), 'utf8');
+  expect(companion).toContain('Theme.kuuLeanFlight');
+});

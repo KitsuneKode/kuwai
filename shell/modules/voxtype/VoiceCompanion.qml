@@ -129,9 +129,9 @@ Scope {
                         }
                         readonly property real flight: win.moving ? Math.max(arc, 1 - opacity) : 0
                         readonly property real drift: win.moving ? Math.max(-1, Math.min(1, (win.perch.x - win.px) / width)) : 0
-                        lean: flight * -12 + drift * 13
+                        lean: flight * Theme.kuuLeanFlight + drift * Theme.kuuLeanDrift
                         transformOrigin: Item.BottomRight
-                        scale: 1 - flight * 0.09
+                        scale: 1 - flight * Theme.kuuScaleFlight
                         transform: Translate {
                             x: card.flight * Theme.s4
                             y: card.flight * Theme.s5 - Math.sin(Math.abs(card.drift) * Math.PI) * Theme.s3

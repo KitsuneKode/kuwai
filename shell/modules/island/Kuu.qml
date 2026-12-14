@@ -14,8 +14,8 @@ Item {
         id: face
         anchors.fill: parent
         transformOrigin: Item.Bottom
-        rotation: kuu.thinking ? -8 : kuu.animate ? 4 - kuu.energy * 8 : 0
-        scale: kuu.animate ? 0.94 + kuu.energy * 0.06 : 1
+        rotation: kuu.thinking ? Theme.kuuTiltThink : kuu.animate ? Theme.kuuTiltWave - kuu.energy * Theme.kuuTiltSpan : 0
+        scale: kuu.animate ? Theme.kuuScaleRest + kuu.energy * Theme.kuuScaleSpan : 1
         Behavior on rotation {
             enabled: kuu.animate
             NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }

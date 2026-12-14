@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kuwai.kitsunekode.in/contracts/session.v1.schema.json",
+  "title": "KuwaiSessionV1",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["v", "locked", "keyboard_panel", "theme", "palette_path"],
+  "properties": {
+    "v": { "const": 1 },
+    "locked": { "type": "boolean" },
+    "keyboard_panel": { "type": "boolean" },
+    "theme": { "type": "string" },
+    "palette_path": { "type": "string" },
+    "updated_at_ms": { "type": "integer", "minimum": 0 }
+  }
+}
