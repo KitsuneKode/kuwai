@@ -94,10 +94,10 @@ ShellRoot {
     Screensaver { video: liveWallpaper.picked }
     Blank {}
     Overview {}
-    VoxtypeHost { id: voxHost }
+    VoxtypeHost { id: voxHost; kuu: companion.dock }
     PrivacyOverFilm {}
-    VoxTarget { host: voxHost }
-    VoiceCompanion {}
+    VoxTarget { host: voxHost; kuu: companion.dock }
+    VoiceCompanion { id: companion }
     AssistantOverlay {}
     Shortcuts {}
     TestHook {}

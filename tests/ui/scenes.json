@@ -47280,13 +47280,15 @@
    "id": "companion/listen",
    "name": "dictation",
    "panel": "../voxtype/CompanionCard",
-   "props": {"cue":{"pose":"listen","line":"Which panel?","hint":"Try \"show displays\""},"cancellable":true},
+   "wordless": true,
+   "props": {"cue":{"pose":"listen","line":"Which panel?","hint":"Try \"show displays\""}},
    "motion": true
   },
   {
    "id": "companion/think",
    "name": "dictation",
    "panel": "../voxtype/CompanionCard",
+   "wordless": true,
    "props": {"cue":{"pose":"think","line":"Let me think."}},
    "motion": true
   },
@@ -47294,25 +47296,29 @@
    "id": "companion/ask",
    "name": "dictation",
    "panel": "../voxtype/CompanionCard",
+   "wordless": true,
    "props": {"cue":{"pose":"ask","line":"Show displays?","open":true}}
   },
   {
    "id": "companion/review",
    "name": "dictation",
    "panel": "../voxtype/CompanionCard",
+   "wordless": true,
    "props": {"cue":{"pose":"ask","line":"Can you check this?"}}
   },
   {
    "id": "companion/speak",
    "name": "dictation",
    "panel": "../voxtype/CompanionCard",
-   "props": {"cue":{"pose":"speak","line":"Here are your sound controls."},"cancellable":true},
+   "wordless": true,
+   "props": {"cue":{"pose":"speak","line":"Here are your sound controls."}},
    "motion": true
   },
   {
    "id": "companion/done",
    "name": "dictation",
    "panel": "../voxtype/CompanionCard",
+   "wordless": true,
    "props": {"cue":{"pose":"done","line":"There you go."}},
    "motion": true
   },
@@ -47320,12 +47326,14 @@
    "id": "companion/miss",
    "name": "dictation",
    "panel": "../voxtype/CompanionCard",
+   "wordless": true,
    "props": {"cue":{"pose":"miss","line":"I missed that.","hint":"Hold F10 to try again"}}
   },
   {
    "id": "companion/cancel",
    "name": "dictation",
    "panel": "../voxtype/CompanionCard",
+   "wordless": true,
    "props": {"cue":{"pose":"rest","line":"I'll leave it."}}
   },
   {

@@ -11,7 +11,6 @@ Item {
     property bool lead: true
     property bool moving: true
     property real room: Theme.sp(180)
-    property real companionSize: Theme.sp(Theme.glyphL)
 
     readonly property string phase: DictationLive.phase
     readonly property bool live: DictationLive.live
@@ -87,20 +86,8 @@ Item {
                 }
             }
         }
-        Loader {
-            active: mark.visible && mark.lead && DictationLive.commanding && !DictationLive.hidden && !Settings.voiceCompanion
-            visible: active
-            width: mark.companionSize; height: width
-            anchors.verticalCenter: parent.verticalCenter
-            sourceComponent: Kuu {
-                thinking: mark.phase === "do-working"
-                moving: !mark.still
-                energy: moving && mark.hearing && !DictationLive.waking
-                    ? Math.max(0, Math.min(1, DictationLive.level.glow || 0)) : 0
-            }
-        }
         Icon {
-            visible: DictationLive.commanding && (DictationLive.hidden || Settings.voiceCompanion)
+            visible: DictationLive.commanding
             anchors.verticalCenter: parent.verticalCenter
             name: DictationLive.hidden ? "lock-simple" : mark.hearing ? "microphone" : "command"
             size: mark.markH

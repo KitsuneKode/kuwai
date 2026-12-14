@@ -1,5 +1,73 @@
 import { expect, test } from "bun:test";
-import { cue, perch, speech, travel } from "../../shell/modules/voxtype/companion.mjs";
+import { readFileSync } from "node:fs";
+import { cue, dock, dockWish, folded, perch, speech, travel } from "../../shell/modules/voxtype/companion.mjs";
+import { pillWish } from "../../shell/modules/voxtype/voxRing.mjs";
+
+const source = name => readFileSync(new URL("../../shell/modules/voxtype/" + name, import.meta.url), "utf8");
+
+test("Kuu's card is the sprite alone: the pill docked beside it carries every word and button", () => {
+    const card = source("CompanionCard.qml").replace(/\/\/.*$/gm, "");
+    for (const banned of [/\bLabel\s*\{/, /\bText\s*\{/, /\bTextEdit\s*\{/, /Button\s*\{/, /GlassCard\s*\{/, /cue\.line/, /cue\.hint/, /\btext\s*:/])
+        expect(card).not.toMatch(banned);
+    expect(card).toContain("Sprout {");
+    expect(card).toContain("acceptedButtons: Qt.RightButton");
+    expect(card).toContain("card.scoot()");
+});
+
+test("the dock wish names the medallion and the room beside it on Kuu's own monitor", () => {
+    const screen = { width: 1536, height: 960 };
+    const sprite = { x: 1200, y: 700, w: 124, h: 124 };
+    const o = { inset: 16, gap: 8, minW: 200, minH: 72, maxW: 420, prefer: "left" };
+    const at = dock(screen, sprite, o);
+    expect(at.anchor).toEqual({ x: 1262, y: 762 });
+    expect(at.side).toBe("left");
+    expect(at.room).toEqual({ x: 16, y: 16, w: 1176, h: 928 });
+    expect(at.maxW).toBe(420);
+    expect(dock(screen, sprite, { ...o, prefer: "right" }).side).toBe("left");
+    const edge = dock(screen, { x: 20, y: 400, w: 124, h: 124 }, o);
+    expect(edge.side).toBe("right");
+    expect(edge.room.x).toBe(152);
+    const narrow = dock({ width: 400, height: 960 }, { x: 140, y: 100, w: 124, h: 124 }, o);
+    expect(narrow.side).toBe("below");
+    expect(narrow.maxW).toBeLessThanOrEqual(narrow.room.w);
+    const w = dockWish("t_1", 3, "open", "DP-1", at);
+    expect(w).toEqual({ v: 1, turn: "t_1", seq: 3, state: "open", monitor: "DP-1", anchor: at.anchor, side: "left", room: at.room, maxW: 420 });
+    expect(dockWish("t_1", 4, "gone", "DP-1", at)).toEqual({ v: 1, turn: "t_1", seq: 4, state: "gone", monitor: "DP-1" });
+    expect(dockWish("", 4, "open", "DP-1", at)).toBeNull();
+    expect(dockWish("t_1", 4, "wander", "DP-1", at)).toBeNull();
+});
+
+test("seat kuu goes into the existing wish only while Kuu is out; gone hands the pill back its seat", () => {
+    const at = dock({ width: 1536, height: 960 }, { x: 1200, y: 700, w: 124, h: 124 }, { inset: 16, gap: 8, minW: 200, minH: 72, maxW: 420 });
+    const open = pillWish("ticker", 1, null, 3, null, null, null, { kind: "seam", kuu: dockWish("t_1", 1, "open", "DP-1", at) });
+    expect(open.seat).toBe("kuu");
+    expect(open.kuu.anchor).toEqual(at.anchor);
+    expect(open.style).toBe("ticker");
+    const fold = pillWish("ticker", 1, null, 3, null, null, null, { kind: "seam", kuu: dockWish("t_1", 2, "fold", "DP-1", null) });
+    expect(fold.seat).toBe("kuu");
+    expect(fold.kuu.state).toBe("fold");
+    const gone = pillWish("ticker", 1, null, 3, null, null, null, { kind: "seam", kuu: dockWish("t_1", 3, "gone", "DP-1", null) });
+    expect(gone.seat).toBe("seam");
+    expect(gone.kuu.state).toBe("gone");
+    expect(pillWish("ticker", 1, null, 3, null, null, null, { kind: "seam" }).kuu).toBeUndefined();
+    expect(pillWish("ticker", 1, null, 3, null, null, null, { kind: "seam", kuu: { v: 2, state: "open" } }).seat).toBe("seam");
+});
+
+test("Kuu hops only once the pill says it folded for this very fold", () => {
+    expect(folded(JSON.stringify({ monitor: "DP-1", x: 1, y: 2, w: 3, h: 4, docks: 1, kuu_seq: 5, state: "folded" }), 5)).toBe(true);
+    expect(folded(JSON.stringify({ docks: 1, kuu_seq: 4, state: "folded" }), 5)).toBe(false);
+    expect(folded(JSON.stringify({ docks: 1, kuu_seq: 5, state: "open" }), 5)).toBe(false);
+    expect(folded(JSON.stringify({ kuu_seq: 5, state: "folded" }), 5)).toBe(false);
+    expect(folded("{", 5)).toBe(false);
+});
+
+test("the companion writes no wish of its own and keeps the hop handshake bounded", () => {
+    const qml = source("VoiceCompanion.qml");
+    expect(qml).not.toContain("voxtype-pill.json");
+    expect(qml).toContain("interval: Theme.exitMs + Theme.handoffMs");
+    expect(qml).toContain('target: "companion"');
+    expect(qml).not.toContain("onReview");
+});
 
 test("Kuu never repeats dictation, agent messages or untrusted prompts", () => {
     const privateCard = { verb: "tell", say: "SECRET", heard: "SECRET", what: "SECRET", options: [{ say: "SECRET" }] };

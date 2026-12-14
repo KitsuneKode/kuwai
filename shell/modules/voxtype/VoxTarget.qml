@@ -28,6 +28,7 @@ Scope {
     id: root
 
     property var host: null
+    property var kuu: null
     property string variant: "aurora"
     property string targetStyle: Settings.dictationTarget
     readonly property bool targetVisible: targetStyle !== "off"
@@ -147,11 +148,11 @@ Scope {
     readonly property bool waiting: on && ((seeking.running && !fresh) || (fieldWait.running && VoxRing.fieldWait(box, fieldRead, cls, 0)))
 
     FileView { id: wishFile; path: root.runtime + "/kuwai/voxtype-pill.json"; blockWrites: true; atomicWrites: true; printErrors: false }
-    readonly property string wish: JSON.stringify(VoxRing.pillWish(Settings.dictationPill, Theme.textScale, box, stroke, { tier: Theme.springSlow, still: Theme.reduceMotion }, Theme.dictation, { hide: Notifs.sharing, contrast: Theme.contrast, tag: tagAt ? Object.assign({ monitor: box.monitor }, tagAt) : null }, { under: VoxRing.under(Island.reaches, Theme.s2), away: on && address !== "", at: takeAt, kind: seatKind, field: seatKind === "field" ? field : null, wait: waiting }))
-    readonly property bool wishActive: on || DictationLive.onStage || Activities.voxActive
+    readonly property string wish: JSON.stringify(VoxRing.pillWish(Settings.dictationPill, Theme.textScale, box, stroke, { tier: Theme.springSlow, still: Theme.reduceMotion }, Theme.dictation, { hide: Notifs.sharing, contrast: Theme.contrast, tag: tagAt ? Object.assign({ monitor: box.monitor }, tagAt) : null }, { under: VoxRing.under(Island.reaches, Theme.s2), away: on && address !== "", at: takeAt, kind: seatKind, field: seatKind === "field" ? field : null, wait: waiting, kuu: kuu }))
+    readonly property bool wishActive: on || DictationLive.onStage || Activities.voxActive || (!!kuu && kuu.state !== "gone")
     property string writtenWish: ""
     property string writtenIdleKey: ""
-    readonly property string idleWishKey: JSON.stringify([Settings.dictationPill, Theme.textScale, Theme.reduceMotion, Notifs.sharing, Theme.contrast, Theme.dictation])
+    readonly property string idleWishKey: JSON.stringify([Settings.dictationPill, Theme.textScale, Theme.reduceMotion, Notifs.sharing, Theme.contrast, Theme.dictation, kuu ? kuu.seq : 0])
     function flushWish(force) {
         if (!force && !wishActive && writtenWish !== "" && idleWishKey === writtenIdleKey) return;
         if (!force && wish === writtenWish) return;
