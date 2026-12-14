@@ -24,8 +24,13 @@ Column {
 
     function fmt(v) { return v >= 10 ? Math.round(v) + unit : v.toFixed(1) + unit; }
 
+    function paintField() {
+        if (visible && field.width > 0 && field.height > 0) field.requestPaint();
+    }
+    onVisibleChanged: paintField()
+
     function triggerScan() {
-        if (Theme.reduceMotion) { scanPos = 1.2; field.requestPaint(); return; }
+        if (Theme.reduceMotion || !visible) { scanPos = 1.2; paintField(); return; }
         scanSweep.restart();
     }
 
@@ -51,7 +56,7 @@ Column {
             });
         }
         sparks = next;
-        field.requestPaint();
+        paintField();
     }
 
     spacing: Theme.s2
@@ -82,13 +87,13 @@ Column {
         }
         prevOwner = owner.slice();
         prevColors = parts.map(p => p.color);
-        field.requestPaint();
+        paintField();
     }
-    onHotChanged: field.requestPaint()
-    onLimitPctChanged: field.requestPaint()
-    onScanPosChanged: field.requestPaint()
+    onHotChanged: paintField()
+    onLimitPctChanged: paintField()
+    onScanPosChanged: paintField()
     onScanningChanged: {
-        if (scanning && !Theme.reduceMotion) scanPass.restart();
+        if (scanning && visible && !Theme.reduceMotion) scanPass.restart();
         else { scanPass.stop(); triggerScan(); }
     }
     readonly property bool stepping: scanning && visible && !Theme.reduceMotion
@@ -142,7 +147,7 @@ Column {
                 if (s.life > 0.02) alive.push(s);
             }
             sc.sparks = alive;
-            field.requestPaint();
+            sc.paintField();
         }
     }
 
@@ -193,7 +198,7 @@ Column {
             id: field
             anchors.fill: parent
             renderStrategy: Canvas.Cooperative
-            onWidthChanged: requestPaint()
+            onWidthChanged: sc.paintField()
             onPaint: {
                 const ctx = getContext("2d");
                 ctx.reset();

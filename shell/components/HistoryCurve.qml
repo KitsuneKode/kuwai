@@ -58,11 +58,15 @@ Item {
         ctx.lineTo(last.x, last.y);
     }
 
-    onValuesChanged: plot.requestPaint()
-    onSecondaryChanged: plot.requestPaint()
-    onCeilingChanged: plot.requestPaint()
-    onFloorChanged: plot.requestPaint()
-    onToneChanged: plot.requestPaint()
+    function repaint() {
+        if (visible && plot.width > 0 && plot.height > 0) plot.requestPaint();
+    }
+    onVisibleChanged: repaint()
+    onValuesChanged: repaint()
+    onSecondaryChanged: repaint()
+    onCeilingChanged: repaint()
+    onFloorChanged: repaint()
+    onToneChanged: repaint()
 
     Label {
         visible: hc.maxLabel !== ""
@@ -96,8 +100,8 @@ Item {
         height: Math.max(0, parent.height - hc.headH)
         antialiasing: true
         renderStrategy: Canvas.Cooperative
-        onWidthChanged: requestPaint()
-        onHeightChanged: requestPaint()
+        onWidthChanged: hc.repaint()
+        onHeightChanged: hc.repaint()
         onPaint: {
             const ctx = getContext("2d");
             ctx.reset();

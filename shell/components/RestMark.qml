@@ -11,6 +11,7 @@
 //   RestMark { icon: Quickshell.iconPath("t3code"); value: "3"; tone: Theme.orange }
 //   RestMark { glyph: "…"; value: "15h"; ring: "solid" }   a solid ring widens to fit its value
 import QtQuick
+import QtQuick.Shapes
 import Quickshell.Widgets
 import qs.config
 
@@ -100,28 +101,25 @@ Item {
                 border.color: mark.ring === "solid" ? mark.tone : Qt.alpha(mark.tone, 0.25)
                 Behavior on border.color { ColorAnimation { duration: Theme.colorMs } }
             }
-            Canvas {
+            Shape {
                 id: arc
                 visible: mark.ring === "spin"
                 anchors.fill: parent
-                property color ink: mark.tone
-                onInkChanged: requestPaint()
-                onWidthChanged: requestPaint()
-                onHeightChanged: requestPaint()
-                onPaint: {
-                    const c = getContext("2d");
-                    c.reset(); c.lineWidth = 1.5; c.lineCap = "round"; c.strokeStyle = ink;
-                    c.beginPath(); c.arc(width / 2, height / 2, Math.max(0, Math.min(width, height) / 2 - c.lineWidth / 2), -Math.PI / 2, Math.PI); c.stroke();
+                preferredRendererType: Shape.CurveRenderer
+                ShapePath {
+                    strokeColor: mark.tone
+                    strokeWidth: 1.5
+                    fillColor: "transparent"
+                    capStyle: ShapePath.RoundCap
+                    PathAngleArc {
+                        centerX: arc.width / 2
+                        centerY: arc.height / 2
+                        radiusX: Math.max(0, Math.min(arc.width, arc.height) / 2 - 0.75)
+                        radiusY: Math.max(0, Math.min(arc.width, arc.height) / 2 - 0.75)
+                        startAngle: -90
+                        sweepAngle: 270
+                    }
                 }
-                // Steps: a third of a turn every 3 s, gliding 600 ms, then
-                // still (the notch redraws only while it moves: ~1/5 of the
-                // time; a continuous spin cost 15 % CPU at 200 Hz). A bigger
-                // step when the count changes.
-                // On the shared beat (Theme.step), so every ring on the notch
-                // moves together; a count change adds a bigger step of its own.
-                // Only while it shows: a hidden arc turned on every beat still
-                // drew the notch once every 3 s. (No wrap: a modulo spun it
-                // backwards at the wrap.)
                 Behavior on rotation { enabled: arc.visible && !Theme.reduceMotion; NumberAnimation { duration: Theme.stepMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut } }
                 readonly property bool stepping: arc.visible && !Theme.reduceMotion
                 property bool counted: false

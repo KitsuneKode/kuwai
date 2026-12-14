@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Shapes
 import qs.config
 import qs.components
 import qs.services
@@ -28,23 +29,25 @@ Item {
         anchors.centerIn: parent
         spacing: 6
 
-        Canvas {
+        Shape {
             id: ring
             width: 16; height: 16
             anchors.verticalCenter: parent.verticalCenter
+            preferredRendererType: Shape.CurveRenderer
             property real shown: root.ratio
             Behavior on shown { NumberAnimation { duration: Theme.glideMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-            onShownChanged: requestPaint()
-            Connections { target: root; function onToneChanged() { ring.requestPaint(); } }
-            onPaint: {
-                const c = getContext("2d");
-                c.reset();
-                c.lineWidth = 2;
-                c.strokeStyle = Theme.wash(3);
-                c.beginPath(); c.arc(8, 8, 6, 0, Math.PI * 2); c.stroke();
-                c.strokeStyle = root.tone;
-                c.lineCap = "round";
-                c.beginPath(); c.arc(8, 8, 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.02, shown)); c.stroke();
+            ShapePath {
+                strokeColor: Theme.wash(3)
+                strokeWidth: 2
+                fillColor: "transparent"
+                PathAngleArc { centerX: 8; centerY: 8; radiusX: 6; radiusY: 6; startAngle: -90; sweepAngle: 360 }
+            }
+            ShapePath {
+                strokeColor: root.tone
+                strokeWidth: 2
+                fillColor: "transparent"
+                capStyle: ShapePath.RoundCap
+                PathAngleArc { centerX: 8; centerY: 8; radiusX: 6; radiusY: 6; startAngle: -90; sweepAngle: 360 * Math.max(0.02, Math.min(1, ring.shown)) }
             }
         }
         Label {

@@ -362,9 +362,11 @@ Column {
                         id: bars
                         anchors { left: parent.left; right: parent.right; top: parent.top; bottom: parent.bottom; topMargin: chart.headroom }
                         property var rep: sv.rep
-                        onRepChanged: requestPaint()
-                        onWidthChanged: requestPaint()
-                        onHeightChanged: requestPaint()
+                        function repaint() { if (visible && width > 0 && height > 0) requestPaint(); }
+                        onVisibleChanged: repaint()
+                        onRepChanged: repaint()
+                        onWidthChanged: repaint()
+                        onHeightChanged: repaint()
                         onPaint: {
                             const c = getContext("2d");
                             c.reset();
