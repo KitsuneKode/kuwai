@@ -603,6 +603,13 @@ def seed_fake_home(home_dir, worktree, seed_name=None):
                 target.write_text(json.dumps(content), encoding="utf-8")
 
 
+def seed_locale_conf(home_dir, src):
+    if not src.is_file() or src.stat().st_size > 4096:
+        raise SandboxError("bad_locale_conf", f"--locale-conf takes a small regular file, not {src}", "", exit_code=64)
+    (home_dir / ".config").mkdir(parents=True, exist_ok=True)
+    (home_dir / ".config/locale.conf").write_text(src.read_text(encoding="utf-8", errors="replace"), encoding="utf-8")
+
+
 def write_shims(shims_dir):
     shims_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     for name in ("systemctl", "loginctl"):
@@ -704,6 +711,7 @@ def build_bwrap_argv(
     mesa_cache=None,
     user_fonts=None,
     inner_cmd=None,
+    lang="C.UTF-8",
 ):
     env = os.environ if env is None else env
     cmd = ["bwrap", "--unshare-all"]
@@ -766,7 +774,6 @@ def build_bwrap_argv(
         "XDG_DATA_HOME": "/home/sbx/.local/share",
         "XDG_CACHE_HOME": "/home/sbx/.cache",
         "XDG_RUNTIME_DIR": "/run/k",
-        "LANG": "C.UTF-8",
         "KUWAI_ROOT": str(worktree),
         "KUWAI_SANDBOX_SESSION": sid,
         "KUWAI_GPU": "intel",
@@ -778,6 +785,8 @@ def build_bwrap_argv(
         "__EGL_VENDOR_LIBRARY_FILENAMES": "/usr/share/glvnd/egl_vendor.d/50_mesa.json",
         "__GLX_VENDOR_LIBRARY_NAME": "mesa",
     }
+    if lang:
+        sbx_env["LANG"] = lang
     if Path("/usr/share/vulkan/icd.d/intel_icd.json").is_file():
         sbx_env["VK_ICD_FILENAMES"] = "/usr/share/vulkan/icd.d/intel_icd.json"
     for k, v in sbx_env.items():
@@ -2212,6 +2221,9 @@ def cmd_start(args, env=None):
 
     try:
         seed_fake_home(meta_dir / "home", worktree, seed_name=args.seed)
+        locale_conf = getattr(args, "locale_conf", None)
+        if locale_conf:
+            seed_locale_conf(meta_dir / "home", Path(locale_conf))
         write_shims(meta_dir / "shims")
         write_synthetic_passwd_group(meta_dir)
         (meta_dir / "sbx.lua").write_text(render_bootstrap_lua(worktree, monitors, xwayland=args.xwayland), encoding="utf-8")
@@ -2245,6 +2257,7 @@ def cmd_start(args, env=None):
             qml_cache=qml_cache,
             fc_cache=fc_cache,
             mesa_cache=mesa_cache,
+            lang=None if locale_conf else "C.UTF-8",
         )
         (meta_dir / "launch.json").write_text(
             json.dumps({"worktree": str(worktree), "bwrap_argv": bwrap_argv}),
@@ -2628,6 +2641,7 @@ def build_parser():
     p_start.add_argument("--seed", default=None, help="seed fake home from tests/ui/scenes.json")
     p_start.add_argument("--xwayland", action="store_true", help="enable Xwayland inside the sandbox")
     p_start.add_argument("--no-shell", action="store_true", help="boot Hyprland only without Quickshell")
+    p_start.add_argument("--locale-conf", default=None, metavar="FILE", help="start without LANG, with FILE as the fake home's ~/.config/locale.conf (a session the greeter started)")
     p_start.add_argument("--shell-env", action="append", default=[], metavar="KEY=VALUE", help="set MALLOC_CONF or a QSG_/QT_/QML_/QV4_ variable for the shell (repeatable)")
 
     sub.add_parser("list", help="list active sandboxes (reaps dead folders first)")

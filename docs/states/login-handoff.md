@@ -100,7 +100,7 @@ stateDiagram-v2
 | LaunchRequested | 8 s | — | `fail()` | Failed | `shell/greeter.qml:171` |
 | LaunchRequested | `launched` | none | `locked = false`, `start --handoff`, `quitAnyway` 3 s | Launched | `shell/greeter.qml:154-160` |
 | Launched | `--handoff` | — | `handoff` file, `hyprctl exit` | (greetd starts the session) | `greeter/start:6-9`, `greeter/compositor-start:40` |
-| Session | greetd | — | mark `user-session-exec`, `kuwai-session` | Hyprland | `greeter/session-start`, `bin/kuwai-session` |
+| Session | greetd | — | mark `user-session-exec`, locale from `~/.config/locale.conf` or `/etc/locale.conf` when `LANG` is unset (`hypr/kuwai/locale.lua` again at each config load), `kuwai-session` | Hyprland | `greeter/session-start`, `bin/kuwai-session` |
 | Hyprland | `hyprland.start` | not the sandbox | mark `hyprland-start-hook`, session env, `kuwai-shell` | ShellStarting | `hypr/kuwai/startup.lua:14-43` |
 | ShellStarting | `start_unit` | — | prepare, env, sleep guard, screen time, restart the unit | (waits 6 s) | `bin/kuwai-shell:198-216` |
 | ShellStarting | "Failed to load" in the log | — | mark `shell-failed` | ShellFailed | `bin/kuwai-shell:219-224` |

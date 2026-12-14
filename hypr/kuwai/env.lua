@@ -5,6 +5,7 @@ local set = hl.env
 set("XDG_CURRENT_DESKTOP", "Hyprland")
 set("XDG_SESSION_TYPE", "wayland")
 set("XDG_SESSION_DESKTOP", "Hyprland")
+require("kuwai.locale").apply(set, os.getenv, K.read, K.config_home)
 
 set("GDK_BACKEND", "wayland,x11,*")
 set("QT_QPA_PLATFORM", "wayland;xcb")
