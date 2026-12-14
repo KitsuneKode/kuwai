@@ -442,19 +442,29 @@ export function fallbackNote(to) {
     return { kind: "output", glyph: to.glyph || "", label: "Sound on " + short(to.title), value: "", ring: -1 };
 }
 
+export function handoffNote(dev, state) {
+    const label = state === "paused" ? "Paused for " + short(dev.title) : "Resumed on " + short(dev.title);
+    return { kind: "output", glyph: dev.glyph || "", label: label, value: state === "paused" ? "Voice / other device" : "", ring: -1 };
+}
+
 export const ASKS = ["bluetooth", "usb"];
 export const CHURN_MS = 2000;
 export const REAPPEAR_MS = 5000;
 
-/** @param {OutputDevice | null | undefined} d */
-export function sonyTransport(d) {
-    if (d?.kind !== "bluetooth" || !d.address || !/^(?:Sony\b|WF-C510\b)/i.test(d.title || "")) return "";
+export function btTransport(d) {
+    if (d?.kind !== "bluetooth" || !d.address) return "";
     const profile = d.profile || "";
     if (/^(?:headset-head-unit|handsfree-head-unit|h[fs]p[-_](?:hf|hs|ag))(?:$|[-_])/i.test(profile)) return "voice";
     if (/^a2dp[-_]sink(?:$|[-_])/i.test(profile)) return "music";
     if (profile) return "";
-    if (/^(?:msbc|cvsd)$/i.test(d.codec || "")) return "voice";
-    return /^(?:aac|sbc|sbc_xq|ldac)$/i.test(d.codec || "") ? "music" : "";
+    if (/^(?:msbc|cvsd|lc3)$/i.test(d.codec || "")) return "voice";
+    return /^(?:aac|sbc|sbc_xq|ldac|aptx(?:[-_]?(?:hd|ll|adaptive))?)$/i.test(d.codec || "") ? "music" : "";
+}
+
+/** @param {OutputDevice | null | undefined} d */
+export function sonyTransport(d) {
+    if (!/^(?:Sony\b|WF-C510\b)/i.test(d?.title || "")) return "";
+    return btTransport(d);
 }
 
 /** @param {{identity?: string, dbusName?: string, uniqueId?: number, trackTitle?: string, trackArtist?: string}} p */

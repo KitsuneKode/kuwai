@@ -254,7 +254,7 @@ Singleton {
     Timer { running: !!root.interruption; interval: 300000; onTriggered: root.interruption = null }
     function checkTransport(before, after) {
         const hold = interruption;
-        const mode = O.sonyTransport(after);
+        const mode = O.btTransport(after);
         if (!mode || !before || before.address !== after.address || liveDefault !== inUse
                 || route.name !== inUse || Saver.away || (configured && configured !== inUse)) {
             interruption = null;
@@ -268,16 +268,19 @@ Singleton {
             const p = hold.player;
             if (mode === "music" && hold.address === after.address && hold.paused && !active.length
                     && players.includes(p) && p.canPlay && p.playbackState === MprisPlaybackState.Paused
-                    && O.musicTrack(p) === hold.track && (!p.positionSupported || p.position === hold.position))
+                    && O.musicTrack(p) === hold.track && (!p.positionSupported || p.position === hold.position)) {
                 p.play();
+                Moments.show(Object.assign(O.handoffNote(after, "resumed"), { tone: Theme.textPrimary }), 2200);
+            }
             return;
         }
-        if (mode !== "voice" || O.sonyTransport(before) !== "music" || active.length !== 1) return;
+        if (mode !== "voice" || O.btTransport(before) !== "music" || active.length !== 1) return;
         const p = active[0], track = O.musicTrack(p);
         if (!track || !p.canPause || !p.canPlay) return;
         resumeWatch = null;
         interruption = { player: p, track: track, address: after.address, at: Date.now(), paused: false };
         p.pause();
+        Moments.show(Object.assign(O.handoffNote(after, "paused"), { tone: Theme.textSecondary }), 2600);
     }
 
     property var stoppedAt: ({})

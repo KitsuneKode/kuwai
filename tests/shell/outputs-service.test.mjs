@@ -79,7 +79,7 @@ function world(opts) {
     Saver: { away: false },
     Apps: { run() {} },
     Moments: { showCard(c) { sim.cards.push(c); }, dropCard() {}, show(m) { sim.notes.push(m); } },
-    Theme: { textSecondary: "grey" },
+    Theme: { textSecondary: "grey", textPrimary: "white" },
     console: { info() {} },
     MprisPlaybackState: { Stopped: 0, Playing: 1, Paused: 2 },
     Mpris: { players: { values: [] } },
@@ -197,6 +197,28 @@ test("only an identified Sony Bluetooth transport with positive profile or codec
   expect(O.sonyTransport({ ...d, codec: "msbc" })).toBe("voice");
   for (const patch of [{ address: "" }, { title: "Other" }, { kind: "usb" }, { codec: "" }, { profile: "off" }])
     expect(O.sonyTransport({ ...d, ...patch })).toBe("");
+});
+
+test("BlueZ multipoint handoff works for any Bluetooth headset and shows pause/resume moments", () => {
+  const w = world({ configured: JA11, files: FILES });
+  w.boot(BOOT);
+  const AIR = "bluez_output.11_22_33_44_55_66.1";
+  w.plug(AIR, "bluetooth", "Nothing Ear", 0.4);
+  w.run(() => w.s.play(AIR));
+  const p = Object.assign(w.player("cider", "playing"), {
+    canPause: true, uniqueId: 9, trackTitle: "Track", trackArtist: "Band", positionSupported: true, position: 10,
+    pause() { w.pause(p); }
+  });
+  w.s.node(AIR).profile = "headset-head-unit-msbc";
+  w.s.take();
+  expect(p.playbackState).toBe(2);
+  expect(w.notes.some(n => n.label === "Paused for " + O.short("Nothing Ear"))).toBe(true);
+  w.s.node(AIR).profile = "a2dp-sink";
+  w.s.take();
+  expect(w.played).toEqual(["cider"]);
+  expect(w.notes.some(n => n.label === "Resumed on " + O.short("Nothing Ear"))).toBe(true);
+  expect(O.btTransport({ name: AIR, kind: "bluetooth", address: "11:22:33:44:55:66", codec: "aptx_hd" })).toBe("music");
+  expect(O.btTransport({ name: AIR, kind: "bluetooth", address: "11:22:33:44:55:66", codec: "lc3" })).toBe("voice");
 });
 
 test("at start kuwai touches nothing: no EQ file, no volume, no default moved", () => {
