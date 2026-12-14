@@ -34,6 +34,8 @@ assert(os.execute('mkdir -p ' .. dir .. '/kuwai'))
 
 local K = require('kuwai.core')
 K.config_home = dir
+K.state_home = dir
+K.state_dir = dir .. '/kuwai'
 K.state = {}
 K.lock_flag = dir .. '/locked'
 K.load('kuwai.features')
