@@ -55,3 +55,11 @@ export function perch(screen, win, width, height, inset, otherSide) {
     return { x: clamp(otherSide ? nearLeft : nearRight, screen.width - width),
              y: clamp(y + h - height - inset, screen.height - height - inset) };
 }
+
+export function travel(from, to, width, height) {
+    if (Math.abs(from.x - to.x) + Math.abs(from.y - to.y) < 1) return null;
+    const x = Math.floor(Math.min(from.x, to.x));
+    const y = Math.floor(Math.min(from.y, to.y));
+    return { x, y, width: Math.ceil(Math.max(from.x, to.x) - x + width), height: Math.ceil(Math.max(from.y, to.y) - y + height),
+             from: { x: from.x - x, y: from.y - y }, to: { x: to.x - x, y: to.y - y } };
+}

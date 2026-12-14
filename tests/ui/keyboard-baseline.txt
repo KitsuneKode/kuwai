@@ -99,3 +99,5 @@ shell/modules/overview/Overview.qml#Lay:MouseArea:1 # Mission Control's + (a new
 shell/modules/overview/Overview.qml#win:MouseArea:1 # Mission Control: arrows pick a window, Enter goes, Delete closes
 shell/modules/overview/OverviewCard.qml#grab:MouseArea:1 # Mission Control: arrows pick a window, Enter goes, Shift+arrows or Shift+digit move it to a space
 shell/modules/overview/OverviewSpace.qml#tile:MouseArea:1 # Mission Control: ↑ past the top row reaches the spaces, a digit shows one and twice goes there
+shell/modules/voxtype/CompanionCard.qml#buddy:TapHandler:1 # Kuu's overlay never takes the keyboard; a shortcut bound to `qs ipc … call companion move` moves it
+shell/modules/voxtype/CompanionCard.qml#buddy:TapHandler:2 # Kuu's overlay never takes the keyboard; its Cancel and Leave it buttons do what the right-click does

@@ -91,12 +91,6 @@ Item {
         Accessible.role: Accessible.Button
         Accessible.name: "Move Kuu to the other side"
         Accessible.onPressAction: card.scoot()
-        activeFocusOnTab: true
-        Keys.onSpacePressed: card.scoot()
-        Keys.onReturnPressed: card.scoot()
-        Keys.onEnterPressed: card.scoot()
-        Keys.onEscapePressed: card.dismiss()
-        FocusRing { cornerRadius: buddy.width / 2 }
         TapHandler { onTapped: card.scoot() }
         TapHandler { acceptedButtons: Qt.RightButton; onTapped: card.dismiss() }
         HoverHandler { cursorShape: Qt.PointingHandCursor }

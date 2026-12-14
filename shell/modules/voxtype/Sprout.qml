@@ -13,17 +13,29 @@ Item {
     readonly property bool happy: pose === "done"
     readonly property bool listen: pose === "listen"
     readonly property bool animate: moving && visible && !Theme.reduceMotion
+    readonly property bool joyful: happy || pose === "rest"
+    readonly property string mouth: speaking ? "talk" : thinking || asking ? "oh" : pose === "miss" ? "hmm" : "smile"
+    readonly property int pixels: Math.ceil(width * (Screen.devicePixelRatio || 1))
     property real beat: 0
     property real jaw: 0
     property real hop: 0
 
     component Part: Image {
         required property string part
+        property bool shown: true
         width: sprout.width
         height: width
-        source: "../../assets/kuu/" + part + ".png"
+        source: sprout.pixels > 0 ? "../../assets/kuu/" + part + ".png" : ""
+        sourceSize: Qt.size(sprout.pixels, sprout.pixels)
+        asynchronous: true
         smooth: true
         mipmap: true
+        opacity: shown ? 1 : 0
+        visible: opacity > 0
+        Behavior on opacity {
+            enabled: sprout.visible
+            NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+        }
     }
     component Tilt: NumberAnimation {
         duration: Theme.enterMs
@@ -74,18 +86,22 @@ Item {
                         : sprout.listen ? 8 * sprout.pulse + 15 * sprout.energy : -sprout.lean
                 }
             }
-            Part {
-                part: sprout.happy || sprout.pose === "rest" ? "joy" : "eyes"
+            Item {
+                width: sprout.width
+                height: width
                 x: sprout.width * (sprout.thinking ? 0.043 : sprout.asking ? -0.025 : 0)
                 y: sprout.height * (sprout.thinking ? -0.038 : sprout.pose === "miss" ? 0.035 : 0)
                 Behavior on x { enabled: sprout.animate; Tilt {} }
                 Behavior on y { enabled: sprout.animate; Tilt {} }
+                Part { part: "eyes"; shown: !sprout.joyful }
+                Part { part: "joy"; shown: sprout.joyful }
                 transform: Scale {
                     id: lids
                     origin.y: sprout.height * 0.47
                     yScale: 1
                     SequentialAnimation on yScale {
-                        running: sprout.animate && sprout.listen
+                        running: sprout.animate && !sprout.joyful
+                        loops: Animation.Infinite
                         PauseAnimation { duration: Theme.breatheMs * 3 }
                         NumberAnimation { to: 0.08; duration: Theme.durInstant }
                         NumberAnimation { to: 1; duration: Theme.durInstant }
@@ -93,25 +109,38 @@ Item {
                     }
                 }
             }
-            Part {
-                part: sprout.speaking ? "talk" : sprout.thinking || sprout.asking ? "oh" : sprout.pose === "miss" ? "hmm" : "smile"
+            Item {
+                width: sprout.width
+                height: width
                 transform: Scale {
                     origin.y: sprout.height * 0.55
                     yScale: sprout.speaking && sprout.animate ? 0.3 + 0.8 * sprout.jaw : 1
+                }
+                Repeater {
+                    model: ["talk", "oh", "hmm", "smile"]
+                    Part {
+                        required property string modelData
+                        part: modelData
+                        shown: modelData === sprout.mouth
+                    }
                 }
             }
         }
         Part {
             part: "left"
             x: sprout.thinking ? width * 0.15 : 0
-            y: -height * (sprout.thinking ? 0.1 + 0.025 * sprout.pulse : sprout.asking ? 0.13 : sprout.lift * 0.08)
+            y: -height * (sprout.thinking ? 0.1 : sprout.asking ? 0.13 : 0)
             Behavior on x { enabled: sprout.animate; Tilt {} }
+            Behavior on y { enabled: sprout.animate; Tilt {} }
+            transform: Translate { y: -sprout.width * (sprout.thinking ? 0.025 * sprout.pulse : sprout.asking ? 0 : sprout.lift * 0.08) }
         }
         Part {
             part: "right"
             x: sprout.listen ? width * 0.084 : 0
-            y: -height * (sprout.listen ? 0.16 + 0.026 * sprout.energy : sprout.happy ? 0.13 + sprout.lift * 0.08 : 0)
+            y: -height * (sprout.listen ? 0.16 : sprout.happy ? 0.13 : 0)
             Behavior on x { enabled: sprout.animate; Tilt {} }
+            Behavior on y { enabled: sprout.animate; Tilt {} }
+            transform: Translate { y: -sprout.width * (sprout.listen ? 0.026 * sprout.energy : sprout.happy ? sprout.lift * 0.08 : 0) }
         }
     }
 }

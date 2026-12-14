@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { cue, perch, speech } from "../../shell/modules/voxtype/companion.mjs";
+import { cue, perch, speech, travel } from "../../shell/modules/voxtype/companion.mjs";
 
 test("Kuu never repeats dictation, agent messages or untrusted prompts", () => {
     const privateCard = { verb: "tell", say: "SECRET", heard: "SECRET", what: "SECRET", options: [{ say: "SECRET" }] };
@@ -41,4 +41,20 @@ test("a perch is output-local, fits a narrow monitor and can switch sides", () =
         expect(at.x >= 0 && at.x + 640 <= screen.width).toBe(true);
         expect(at.y >= 0 && at.y + 204 <= screen.height).toBe(true);
     }
+});
+
+test("a move keeps the window still: one box covers the whole path, the card flies inside it", () => {
+    expect(travel({ x: 716, y: 412 }, { x: 716.4, y: 412.3 }, 372, 172)).toBeNull();
+    const left = travel({ x: 716, y: 412 }, { x: 32, y: 300 }, 372, 172);
+    expect(left).toEqual({ x: 32, y: 300, width: 1056, height: 284, from: { x: 684, y: 112 }, to: { x: 0, y: 0 } });
+    const back = travel({ x: 32, y: 300 }, { x: 716, y: 412 }, 372, 172);
+    expect([back.x, back.y, back.width, back.height]).toEqual([32, 300, 1056, 284]);
+    expect(back.from).toEqual({ x: 0, y: 0 });
+    expect(back.to).toEqual({ x: 684, y: 112 });
+    const caught = travel({ x: 400.6, y: 350.2 }, { x: 716, y: 412 }, 372, 172);
+    expect(Number.isInteger(caught.x) && Number.isInteger(caught.y)).toBe(true);
+    expect(caught.x + caught.from.x).toBeCloseTo(400.6);
+    expect(caught.x + caught.to.x).toBe(716);
+    expect(caught.x + caught.width).toBeGreaterThanOrEqual(716 + 372);
+    expect(caught.y + caught.height).toBeGreaterThanOrEqual(412 + 172);
 });
