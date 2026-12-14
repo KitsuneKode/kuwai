@@ -112,7 +112,7 @@ QtObject {
         quiet = !!a.quiet;
         bulk = !!a.bulk;
         island = !!a.island;
-        category = String((n.hints && n.hints.category) || "");
+        category = String(a.category || (n.hints && n.hints.category) || "");
         urgency = n.urgency;
         severity = a.severity;
         hasDefault = n.actions.some(x => x.identifier === "default") || !!a.clickArgv;
@@ -124,6 +124,7 @@ QtObject {
         // low-priority ones get out of the way sooner.
         expireMs = severity === "critical" ? 0
                  : n.expireTimeout > 0 ? Math.max(3000, n.expireTimeout)
+                 : Notifs.otpOf(item) !== "" ? 12000
                  : severity === "warning" ? 9000
                  : severity === "low" ? 3500 : 5500;
         remaining = expireMs;

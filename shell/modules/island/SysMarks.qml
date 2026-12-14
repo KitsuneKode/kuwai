@@ -38,7 +38,7 @@ Row {
         visible: sys.showUpdates && sys.updateOffStage
         anchors.verticalCenter: parent.verticalCenter
         glyph: "arrow-clockwise"
-        value: String(Math.round(Math.max(0, Math.min(0.99, Updates.progress)) * 100))
+        value: Math.round(Math.max(0, Math.min(1, Updates.progress)) * 100) + "%"
         ring: "spin"
         tone: Theme.accent
         previews: true

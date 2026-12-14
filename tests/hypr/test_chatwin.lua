@@ -62,4 +62,24 @@ dispatched = {}
 active = right
 handlers['window.active'](right)
 assert(#timers == 0, 'switched off: nothing happens')
+
+feats.chat_autoexpand = true
+dispatched = {}
+local mid = { address = '0xm', class = 'com.rtosta.zapzap', floating = true, at = { x = 1150, y = 100 }, size = { x = 380, y = 600 } }
+windows = { mid, { address = '0xk', class = 'kitty', floating = false } }
+active = mid
+handlers['window.active'](mid)
+local stale = timers[1]
+active = windows[2]
+handlers['window.active'](windows[2])
+active = mid
+handlers['window.active'](mid)
+stale.fn()
+assert(not C.big['0xm'], 'stale focus timer ignored after bounce')
+run()
+assert(C.big['0xm'] and C.side['0xm'] == 'right', 'expanded and anchored side remembered')
+mid.at.x = 660
+mid.size.x = 870
+local sx = C.target(mid, false, u)
+assert(sx == 660 + 870 - 380, 'shrinking returns to original right edge without drifting left')
 print('test_chatwin: ok')

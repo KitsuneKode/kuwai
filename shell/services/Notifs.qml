@@ -223,7 +223,7 @@ Singleton {
         // toast on screen instead of pushing everyone else's off. The earlier
         // ones stay in the history; the toast counts them (+13).
         if (item.popup && item.severity !== "critical") {
-            const prev = items.filter(i => i.popup && !i.leaving && i.app === item.app && i.severity !== "critical");
+            const prev = items.filter(i => i.popup && !i.leaving && i.app === item.app && i.severity !== "critical" && !(otpOf(i) !== "" && otpOf(item) === ""));
             for (const p of prev) { item.burst += 1 + p.burst; p.leaving = true; }
         }
         items = [item, ...items];

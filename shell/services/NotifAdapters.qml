@@ -182,6 +182,7 @@ Singleton {
                 icon: root.imageOrIcon(n) || root.entryIcon("com.rtosta.zapzap"),
                 groupKey: n.summary ? "whatsapp:" + n.summary : "",
                 focusClass: "com.rtosta.zapzap",
+                category: "im",
                 severity: "normal"
             })
         },

@@ -52,7 +52,6 @@ for _, cls in ipairs(B.classes) do
 		},
 		float = true,
 		center = true,
-		no_anim = true,
 		enabled = false,
 	})
 	if ok and h then
@@ -125,17 +124,34 @@ local function decide(w)
 	end
 end
 
+local arm_seq = {}
 hl.on("window.open_early", function(w)
 	if w and is_browser[w.class] and extra[w.class] then
-		extra[w.class]:set_enabled(others_of(w.class, w.address))
+		local cls = w.class
+		local on = others_of(cls, w.address)
+		extra[cls]:set_enabled(on)
+		if on then
+			local n = (arm_seq[cls] or 0) + 1
+			arm_seq[cls] = n
+			hl.timer(function()
+				if not K.shutting_down and arm_seq[cls] == n then
+					extra[cls]:set_enabled(false)
+				end
+			end, { timeout = 500, type = "oneshot" })
+		end
 	end
 end)
 
 hl.on("window.open", function(w)
-	if not (w and is_browser[w.class] and w.floating) then
+	if not (w and is_browser[w.class]) then
 		return
 	end
-	if not (extra[w.class] and extra[w.class]:is_enabled()) then
+	local armed = extra[w.class] and extra[w.class]:is_enabled()
+	if extra[w.class] then
+		arm_seq[w.class] = (arm_seq[w.class] or 0) + 1
+		extra[w.class]:set_enabled(false)
+	end
+	if not (w.floating and armed) then
 		return
 	end
 	pending[w.address] = true

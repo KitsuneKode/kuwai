@@ -67,9 +67,15 @@ if K.exists(SCRIPTS .. "voxtype-studio.py") then
 	bind("SUPER + ALT + D", "Shuush Studio (history, corrections, vocabulary, snippets)", K.q(SCRIPTS .. "voxtype-studio.py"))
 end
 K.bind_hold("F9", "Dictate while held", pressed("hold", QTOGGLE .. " hold"), pressed("release", QTOGGLE .. " release"))
+if type(K.voxtype_mouse_hold) == "string" and K.voxtype_mouse_hold ~= "" then
+	K.bind_hold(K.voxtype_mouse_hold, "Dictate while mouse button held", pressed("hold", QTOGGLE .. " hold"), pressed("release", QTOGGLE .. " release"))
+end
 local DO = SCRIPTS .. "shuush_do.py"
 if K.exists(DO) then
 	K.bind_hold("F10", "Tap to send · hold to say a command", "python3 -I " .. K.q(DO) .. " press", "python3 -I " .. K.q(DO) .. " release")
+	if type(K.voxtype_mouse_do) == "string" and K.voxtype_mouse_do ~= "" then
+		K.bind_hold(K.voxtype_mouse_do, "Mouse button · tap to send · hold for command", "python3 -I " .. K.q(DO) .. " press", "python3 -I " .. K.q(DO) .. " release")
+	end
 end
 bind("SUPER + CTRL + E", "Edit the selection by voice", pressed("command", QTOGGLE .. " command"))
 

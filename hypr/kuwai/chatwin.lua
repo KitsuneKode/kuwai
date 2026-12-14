@@ -40,6 +40,15 @@ local function clamp(v, lo, hi)
 	return math.max(lo, math.min(hi, v))
 end
 
+C.big = {}
+C.side = {}
+C.seq = {}
+
+local function expanded_now(w)
+	local s, l = C.opt("small"), C.opt("large")
+	return w and w.size and w.size.x >= math.floor((s[1] + l[1]) / 2)
+end
+
 function C.target(w, big, u)
 	local sz = big and C.opt("large") or C.opt("small")
 	local gap = C.opt("gap")
@@ -48,15 +57,15 @@ function C.target(w, big, u)
 		return u.x + u.w - sz[1] - m[1], u.y + m[2], sz[1], sz[2]
 	end
 	local at, cur = w.at or { x = u.x, y = u.y }, w.size or { x = sz[1], y = sz[2] }
-	local x = at.x
-	if at.x + cur.x / 2 > u.x + u.w / 2 then
-		x = at.x + cur.x - sz[1]
+	local addr = w.address
+	local right_edge = (addr and C.side[addr] == "right") or (not (addr and C.side[addr]) and (at.x + cur.x / 2 > u.x + u.w / 2))
+	if addr and big then
+		C.side[addr] = right_edge and "right" or "left"
 	end
+	local x = right_edge and (at.x + cur.x - sz[1]) or at.x
 	local y = at.y
 	return clamp(x, u.x + gap, u.x + u.w - sz[1] - gap), clamp(y, u.y + gap, u.y + u.h - sz[2] - gap), sz[1], sz[2]
 end
-
-C.big = {}
 
 function C.resize(w, big)
 	if K.shutting_down then
@@ -76,6 +85,9 @@ function C.resize(w, big)
 		hl.dispatch(hl.dsp.window.move({ window = sel, x = x, y = y }))
 	end
 	C.big[w.address] = big or nil
+	if not big then
+		C.side[w.address] = nil
+	end
 end
 
 function C.toggle()
@@ -89,7 +101,9 @@ function C.toggle()
 		end
 	end
 	if C.is_chat(w) then
-		C.resize(w, not C.big[w.address])
+		local is_big = C.big[w.address] or expanded_now(w)
+		C.seq[w.address] = (C.seq[w.address] or 0) + 1
+		C.resize(w, not is_big)
 	end
 end
 
@@ -102,10 +116,15 @@ function C.on_active(w)
 	if K.shutting_down or not K.feature("chat_autoexpand") then
 		return
 	end
+	if C.is_chat(w) and expanded_now(w) then
+		C.big[w.address] = true
+	end
 	for addr in pairs(C.big) do
 		if not w or w.address ~= addr then
+			local n = (C.seq[addr] or 0) + 1
+			C.seq[addr] = n
 			hl.timer(function()
-				if K.shutting_down then
+				if K.shutting_down or C.seq[addr] ~= n then
 					return
 				end
 				local cur = hl.get_window("address:" .. addr)
@@ -114,14 +133,19 @@ function C.on_active(w)
 					C.resize(cur, false)
 				elseif not cur then
 					C.big[addr] = nil
+					C.side[addr] = nil
 				end
 			end, { timeout = C.opt("linger"), type = "oneshot" })
+		else
+			C.seq[addr] = (C.seq[addr] or 0) + 1
 		end
 	end
 	if C.is_chat(w) and not C.big[w.address] then
 		local addr = w.address
+		local n = (C.seq[addr] or 0) + 1
+		C.seq[addr] = n
 		hl.timer(function()
-			if K.shutting_down then
+			if K.shutting_down or C.seq[addr] ~= n then
 				return
 			end
 			local cur = still(addr)
@@ -139,6 +163,8 @@ hl.on("window.destroy", function(w)
 	end
 	if w then
 		C.big[w.address] = nil
+		C.side[w.address] = nil
+		C.seq[w.address] = nil
 	end
 end)
 

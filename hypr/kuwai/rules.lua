@@ -51,7 +51,7 @@ rule({ name = "dialogs-initial", match = { initial_title = "^(Open File|Save As.
 rule({ name = "modals", match = { modal = true }, float = true, center = true })
 rule({
 	name = "portals",
-	match = { class = "^(xdg-desktop-portal-gtk|[Xx]dg-desktop-portal-gtk|org\\.freedesktop\\.impl\\.portal\\.desktop\\.(hyprland|gtk|kde))$" },
+	match = { class = "^(xdg-desktop-portal-gtk|[Xx]dg-desktop-portal-gtk|org\\.freedesktop\\.impl\\.portal\\.desktop\\.(hyprland|gtk|kde)|dev\\.noctalia\\.luciole-chooser)$" },
 	float = true,
 	center = true,
 	fullscreen_state = "0 0",
@@ -126,6 +126,7 @@ rule({ name = "voxtype-studio", match = { class = "^(dev\\.kitsunekode\\.voxtype
 rule({ name = "reaper-studio", match = { class = "^(io\\.github\\.kitsunekode\\.Reaper|dev\\.kuwai\\.reaper)$" }, float = true, center = true, size = "monitor_w*0.84 monitor_h*0.84" })
 rule({ name = "reaper-annotate-win", match = { class = "^(io\\.github\\.kitsunekode\\.Reaper\\.Overlay|dev\\.kuwai\\.reaper\\.overlay)$", title = "^(Reaper Quick Annotate)$" }, float = true, center = true, border_size = 0, rounding = 16, no_shadow = true, no_glow = true, no_anim = true })
 rule({ name = "kura-finder", match = { class = "^(kura)$" }, float = true, center = true, size = "880 560", border_size = 0, rounding = 0, no_shadow = true, no_glow = true, stay_focused = true })
+rule({ name = "luciole", match = { class = "^(dev\\.noctalia\\.luciole|luciole)$" }, float = true, center = true, size = "monitor_w*0.68 monitor_h*0.72" })
 rule({ name = "recorder-picker", match = { initial_class = "^(recorder-picker)$" }, float = true, center = true, size = "500 250", stay_focused = true })
 rule({ name = "kittymux-hud", match = { class = "^(kittymux-hud)$" }, float = true, center = true, fullscreen_state = "0 0", size = "700 420" })
 rule({ name = "float-term", match = { class = "^(float-term)$" }, float = true, fullscreen_state = "0 0", size = "730 480", move = "(monitor_w-760) (monitor_h-510)" })

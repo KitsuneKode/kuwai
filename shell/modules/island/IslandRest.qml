@@ -259,9 +259,9 @@ Item {
         : Moments.now ? "moment"
         : Meeting.active ? "meet"
         : Timers.next ? "timer"
-        : Updates.running ? "update"
         : (Activities.shazamListening || Activities.shazamFound) ? "shazam"
         : bar.player && bar.player.isPlaying && Settings.restMedia && !bar.mediaAside ? "media"
+        : !splitHere && Updates.running ? "update"
         // A warning never takes the stage: it's a mark with its value
         // (SysMarks, e.g. 🌡 96°) beside the time or the music. Alone on the
         // stage it left an icon at one end and a number at the other with

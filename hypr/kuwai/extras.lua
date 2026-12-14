@@ -40,6 +40,7 @@ end
 local PLACE_SKIP = {
 	cider = true,
 	["com.mitchellh.ghostty"] = true,
+	["com.rtosta.zapzap"] = true,
 	["google-chrome"] = true,
 	["brave-browser"] = true,
 }
