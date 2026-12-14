@@ -13,6 +13,7 @@
 import QtQuick
 import QtQuick.Effects
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Widgets
 import Quickshell.Services.Mpris
@@ -20,6 +21,7 @@ import Quickshell.Services.Pipewire
 import qs.config
 import qs.components
 import qs.services
+import "../../services/mediaFrame.mjs" as Frame
 import "../../services/shazam.mjs" as ShazamLogic
 import "lyrics.mjs" as L
 
@@ -30,13 +32,13 @@ FocusScope {
     Accessible.name: Island.titleOf("media")
     Accessible.description: np.p ? (Media.title(np.p) || "Unknown") + ". Space plays or pauses, Left and Right seek, N and P skip" : "Nothing playing"
     implicitWidth: Theme.textScale > 1.4 ? Theme.panelM : Theme.panelS
-    readonly property real shazamWantH: Theme.s4 * 2 + Theme.sp(44) + Theme.s2 + Theme.sp(32) + Theme.s2 + (np.shazamItems.length > 0 ? Math.max(Theme.sp(56), shzList.contentHeight) + Theme.s2 : Theme.sp(140))
-    implicitHeight: np.lyricsOpen && !np.shazamOpen ? Math.min(Theme.panelMaxH - Theme.s5 * 2, Theme.sp(396)) : np.shazamOpen ? Math.min(Theme.panelMaxH - Theme.s5 * 2, Math.min(Theme.sp(396), shazamWantH)) : (212 + titleSpill + Theme.sp(48) - 48 + (Island.via === "key" && np.p ? Theme.sp(30) : 0))
+    implicitHeight: np.lyricsOpen || np.shazamOpen ? Math.min(Theme.panelMaxH - Theme.s5 * 2, Theme.sp(396)) : (212 + titleSpill + Theme.sp(48) - 48 + (Island.via === "key" && np.p ? Theme.sp(30) : 0))
     readonly property real titleSpill: Math.max(0, titles.height - art.height)
 
     property bool shazamOpen: Activities.shazamPanel
     property string shazamQuery: ""
-    readonly property var shazamItems: ShazamLogic.filterHistory(Activities.shazamHistory || [], shazamQuery)
+    readonly property var shazamItems: shazamOpen ? ShazamLogic.filterHistory(Activities.shazamHistory || [], shazamQuery) : []
+    onShazamQueryChanged: shzList.positionViewAtBeginning()
     onShazamOpenChanged: if (Activities.shazamPanel !== shazamOpen) Activities.shazamPanel = shazamOpen
     Connections {
         target: Activities
@@ -105,9 +107,37 @@ FocusScope {
     readonly property color tint: Media.artColor
     Component.onCompleted: { Media.watch(); readLove(); }
 
+    readonly property string videoKind: Frame.videoKind(p, cover.ready && cover.wide)
+    readonly property string videoKey: visible && !shazamOpen && !lyricsOpen && videoKind && !Media.staged && MediaFrame.open ? MediaFrame.key : ""
+    readonly property var videoWindow: videoKey && p ? Frame.sourceWindow(p, Hyprland.toplevels.values) : null
+    readonly property string videoAddress: Frame.windowAddress(videoWindow)
+    readonly property bool video: !!videoKind && (Media.staged || (!!videoAddress && Hyprland.usingLua))
+    readonly property bool captions: video && (videoKind === "mpv" || videoKind === "vlc")
+    onVideoKeyChanged: {
+        chromeHint.stop();
+        if (videoKey && !videoAddress && !MediaFrame.needsWindow) Hyprland.refreshToplevels();
+    }
+    function chromePipVisible() {
+        return Hyprland.toplevels.values.some(w => /^picture[- ]in[- ]picture\b/i.test(w.title || ""));
+    }
+    Timer {
+        id: chromeHint
+        interval: Theme.panelFirstPollMs
+        onTriggered: if (np.video && np.videoKind === "chrome" && !np.chromePipVisible()) np.say("Check Chrome's Alt+P PiP extension")
+    }
+    function videoAction(cc) {
+        if (Media.staged || !video || !videoKey || !videoAddress || (cc && !captions)) return;
+        const source = Frame.sourceWindow(p, Hyprland.toplevels.values);
+        if (!MediaFrame.open || Frame.windowAddress(source) !== videoAddress) return;
+        if (videoKind === "chrome" && !chromePipVisible()) chromeHint.restart();
+        Hyprland.dispatch(`kuwai.actions.video("0x${videoAddress}", "${cc ? "captions" : "pip"}")`);
+    }
+
     function button(id, p, playing, shuffle, loop) {
         const none = !p;
         switch (id) {
+        case "pip": return { g: "picture-in-picture", tip: np.videoKind === "chrome" ? "Picture-in-picture (Alt+P extension)" : "Picture-in-picture", show: np.video, ok: np.video, size: Theme.glyphL, act: () => np.videoAction(false) };
+        case "captions": return { g: "closed-captioning", tip: "Toggle subtitles", show: np.captions, ok: np.captions, size: Theme.glyphL, act: () => np.videoAction(true) };
         case "shuffle": return { g: "shuffle", tip: "Shuffle", show: !none && p.shuffleSupported, on: !none && shuffle, ok: !none && p.canControl, size: Theme.glyphM, act: () => p.shuffle = !p.shuffle };
         case "previous": return { g: "skip-back", tip: "Previous", show: true, ok: !none && p.canGoPrevious, size: Theme.tTitle1, act: () => p.previous() };
         case "play": return { g: playing ? "pause" : "play", tip: playing ? "Pause" : "Play", show: true, ok: !none && p.canTogglePlaying, size: Theme.glyphPlay, big: true, act: () => p.togglePlaying() };
@@ -126,7 +156,14 @@ FocusScope {
         const k = event.key, shift = event.modifiers & Qt.ShiftModifier;
         if (k === Qt.Key_Z && !shazamInput.activeFocus) { np.shazamOpen = !np.shazamOpen; event.accepted = true; return; }
         if (k === Qt.Key_Y && !np.shazamOpen) { np.lyricsOpen = !np.lyricsOpen; event.accepted = true; return; }
-        if (np.shazamOpen) return;
+        if (np.shazamOpen) {
+            if (k === Qt.Key_Escape) {
+                if (shazamInput.text) shazamInput.clear();
+                else np.shazamOpen = false;
+                event.accepted = true;
+            }
+            return;
+        }
         if (!p) return;
         if (k === Qt.Key_Space) p.togglePlaying();
         else if (k === Qt.Key_Right) nudge(shift ? 30 : 10);
@@ -254,7 +291,7 @@ FocusScope {
             width: video ? 96 : 64; height: video ? 54 : 64; radius: video ? Theme.r2 : 14
             color: Theme.wash(2)
             // The shared cover: art, else the video's one still (MediaFrame), else the note.
-            ArtImage { id: cover; anchors.fill: parent; source: Media.art; px: 128; player: np.p; frame: MediaFrame }
+            ArtImage { id: cover; anchors.fill: parent; source: Media.cover; px: 128; player: np.p; frame: MediaFrame }
             ImageEdge { radius: art.radius }
             scale: artArea.pressed ? Theme.pressScaleSmall : 1
             Behavior on scale { NumberAnimation { duration: artArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
@@ -352,8 +389,8 @@ FocusScope {
             id: wave
             anchors { right: parent.right; verticalCenter: art.verticalCenter }
             width: 40; height: 24
-            PwObjectTracker { objects: PwState.defaultSink ? [PwState.defaultSink] : [] }
-            PwNodePeakMonitor { id: peak; node: PwState.defaultSink; enabled: Media.playing }
+            PwObjectTracker { objects: peak.enabled && PwState.defaultSink ? [PwState.defaultSink] : [] }
+            PwNodePeakMonitor { id: peak; node: PwState.defaultSink; enabled: wave.visible && Media.playing && !Theme.reduceMotion && !Saver.showing && !Saver.locked && !Saver.screensOff }
             readonly property real level: peak.enabled ? (peak.peaks && peak.peaks.length ? Math.max(...peak.peaks) : (peak.peak || 0)) : 0
             // One 20 Hz tick sets the bars straight, as the notch does
             // (IslandRest): a 90 ms Behavior restarted by every peak, plus a
@@ -383,7 +420,7 @@ FocusScope {
                         width: 3; radius: 1.5
                         readonly property real liveH: Math.max(3, 22 * Math.min(1, wave.shown * shape * jitter * 1.8))
                         readonly property real pauseH: Math.max(4, 20 * shape * 0.45)
-                        height: Media.playing ? liveH : pauseH
+                        height: peak.enabled ? liveH : pauseH
                         color: np.tint
                         opacity: Media.playing ? 1 : 0.55
                         // Settling to the pause silhouette still eases; live bars don't.
@@ -467,15 +504,21 @@ FocusScope {
         // ── Controls ─────────────────────────────────────────────────────
         Item {
             id: transport
+            readonly property bool extras: np.video && !!np.p && (np.p.shuffleSupported || np.p.loopSupported)
+            readonly property int slotsNeeded: extras ? 8 : 6
+            readonly property real room: width - Theme.sp(48) - Theme.s2 * 2
+            readonly property real slot: Math.max(0, Math.min(Theme.sp(np.video ? 40 : 36), room / slotsNeeded))
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: keyHints.visible ? keyHints.height + Theme.s2 : 0 }
             height: Theme.sp(48)
             CtlButton { id: shazamBtn; kind: "shazam"; anchors.left: parent.left }
             Row {
                 id: mid
                 x: Math.max(shazamBtn.width + Theme.s1, Math.min((transport.width - width) / 2, transport.width - outBtn.width - Theme.s2 - width))
-                spacing: 18
+                spacing: Math.max(0, Math.min(Theme.s4, (transport.room - transport.slotsNeeded * transport.slot) / (transport.slotsNeeded - 2)))
                 Repeater {
-                    model: ["shuffle", "previous", "play", "next", "loop"]
+                    model: !np.video ? ["shuffle", "previous", "play", "next", "loop"]
+                        : transport.extras ? ["shuffle", "captions", "previous", "play", "next", "pip", "loop"]
+                        : ["captions", "previous", "play", "next", "pip"]
                     CtlButton { required property string modelData; kind: modelData }
                 }
             }
@@ -664,31 +707,19 @@ FocusScope {
                 MouseArea { id: shzBackArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: np.shazamOpen = false }
             }
             Column {
-                anchors { left: shzBack.right; leftMargin: Theme.s3; right: shzListenOrb.left; rightMargin: Theme.s3; verticalCenter: parent.verticalCenter }
+                anchors { left: shzBack.right; leftMargin: Theme.s3; right: songMeter.left; rightMargin: Theme.s3; verticalCenter: parent.verticalCenter }
                 spacing: Theme.s1
-                Label { text: Activities.shazamListening ? "Listening for music…" : "Shazam"; size: Theme.tHeadline; weight: Theme.wSemibold }
+                Label { width: parent.width; elide: Text.ElideRight; text: Activities.shazamListening ? "Listening for music…" : "Shazam"; size: Theme.tHeadline; weight: Theme.wSemibold }
                 Label {
-                    text: Activities.shazamHistory.length + " saved · songrec"
+                    text: Activities.shazamHistory.length + " saved"
                     size: Theme.tCaption; color: Theme.textTertiary
                 }
             }
-            Rectangle {
-                id: shzDedupe
-                visible: Activities.shazamHistory.length > 0
+            Loader {
+                id: songMeter
+                active: shazamView.visible && Activities.shazamListening
                 anchors { right: shzListenOrb.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
-                implicitWidth: shzDedupeLbl.implicitWidth + Theme.s3 * 2
-                height: Theme.sp(26); radius: height / 2
-                color: shzDedupeArea.containsMouse ? Theme.pillHover : Theme.wash(2)
-                activeFocusOnTab: visible
-                Keys.onSpacePressed: Activities.shazamPrune()
-                Keys.onReturnPressed: Activities.shazamPrune()
-                Keys.onEnterPressed: Activities.shazamPrune()
-                FocusRing {}
-                Accessible.role: Accessible.Button
-                Accessible.name: "Deduplicate Shazam history"
-                Accessible.onPressAction: Activities.shazamPrune()
-                Label { id: shzDedupeLbl; anchors.centerIn: parent; text: "Dedupe"; size: Theme.tCaption; color: Theme.textSecondary }
-                MouseArea { id: shzDedupeArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Activities.shazamPrune() }
+                sourceComponent: SongBars {}
             }
             Item {
                 id: shzListenOrb
@@ -703,31 +734,26 @@ FocusScope {
                 Accessible.name: Activities.shazamListening ? "Stop Shazam listening" : "Listen with Shazam"
                 Accessible.onPressAction: Activities.shazamToggle()
                 Rectangle {
-                    visible: Activities.shazamListening
-                    anchors.centerIn: parent
-                    width: parent.width; height: parent.height; radius: width / 2
-                    color: Qt.alpha(Theme.accent, 0.25)
-                    SequentialAnimation on scale {
-                        running: shazamView.visible && Activities.shazamListening && !Theme.reduceMotion
-                        loops: Animation.Infinite
-                        NumberAnimation { from: 0.96; to: 1.32; duration: Theme.pulseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
-                        NumberAnimation { from: 1.32; to: 0.96; duration: Theme.pulseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeSine }
-                    }
-                }
-                Rectangle {
                     anchors.centerIn: parent
                     width: Theme.sp(36); height: Theme.sp(36); radius: width / 2
-                    color: Activities.shazamListening ? Theme.accent : (shzOrbArea.containsMouse ? Theme.pillHover : Theme.wash(3))
+                    color: shzOrbArea.pressed ? Theme.accentSoft : Activities.shazamListening ? Theme.accent : (shzOrbArea.containsMouse ? Theme.pillHover : Theme.wash(3))
                     border.width: 1; border.color: Activities.shazamListening ? Theme.accent : Theme.edge(2)
                     Behavior on color { ColorAnimation { duration: Theme.colorMs } }
                     ShazamMark {
+                        visible: !Activities.shazamListening
                         anchors.centerIn: parent
                         size: Theme.sp(Theme.glyphL)
                         badge: false
                         color: Activities.shazamListening ? Theme.contrastInk(Theme.accent) : Theme.textPrimary
                     }
                 }
-                MouseArea { id: shzOrbArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Activities.shazamToggle() }
+                Icon { visible: Activities.shazamListening; anchors.centerIn: parent; name: "stop"; size: Theme.glyphM; color: Theme.onAccent }
+                MouseArea {
+                    id: shzOrbArea
+                    anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                    acceptedButtons: Qt.LeftButton | (Activities.shazamListening ? Qt.RightButton : Qt.NoButton)
+                    onClicked: mouse => mouse.button === Qt.RightButton ? Activities.shazamStop() : Activities.shazamToggle()
+                }
                 Tip { text: Activities.shazamListening ? "Stop listening" : "Listen now"; shown: shzOrbArea.containsMouse; below: true }
             }
         }
@@ -741,6 +767,8 @@ FocusScope {
             Icon { id: shzSearchIco; anchors { left: parent.left; leftMargin: Theme.s3; verticalCenter: parent.verticalCenter } name: "magnifying-glass"; size: Theme.glyphS; color: Theme.textTertiary }
             TextInput {
                 id: shazamInput
+                activeFocusOnTab: true
+                Accessible.name: "Filter saved songs"
                 anchors { left: shzSearchIco.right; leftMargin: Theme.s2; right: shzClearBtn.visible ? shzClearBtn.left : parent.right; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
                 text: np.shazamQuery
                 onTextChanged: np.shazamQuery = text
@@ -749,7 +777,7 @@ FocusScope {
                 font.family: Theme.fontText
                 font.pixelSize: Theme.sp(Theme.tSub)
                 clip: true
-                Label { visible: shazamInput.text === ""; anchors.verticalCenter: parent.verticalCenter; text: "Filter recognized songs, artists, albums…"; size: Theme.tSub; color: Theme.textTertiary }
+                Label { visible: shazamInput.text === ""; width: parent.width; elide: Text.ElideRight; anchors.verticalCenter: parent.verticalCenter; text: "Filter songs, artists or albums"; size: Theme.tSub; color: Theme.textTertiary }
             }
             Rectangle {
                 id: shzClearBtn
@@ -811,8 +839,7 @@ FocusScope {
                     spacing: Theme.s1
                     Rectangle {
                         visible: !!shzRow.modelData.appleId || !!shzRow.modelData.id
-                        implicitWidth: ciderLbl.implicitWidth + Theme.s3 * 2
-                        height: Theme.sp(26); radius: height / 2
+                        width: Theme.sp(30); height: width; radius: width / 2
                         color: ciderArea.containsMouse ? Theme.accent : Theme.wash(3)
                         activeFocusOnTab: visible
                         Keys.onSpacePressed: Activities.shazamOpenCider(shzRow.modelData)
@@ -822,12 +849,12 @@ FocusScope {
                         Accessible.role: Accessible.Button
                         Accessible.name: "Play " + shzRow.modelData.title + " in Cider"
                         Accessible.onPressAction: Activities.shazamOpenCider(shzRow.modelData)
-                        Label { id: ciderLbl; anchors.centerIn: parent; text: "Cider"; size: Theme.tCaption; weight: Theme.wMedium; color: Theme.textPrimary }
+                        IconImage { anchors.centerIn: parent; width: Theme.sp(18); height: width; source: Quickshell.iconPath("cider", "audio-x-generic") }
+                        Tip { text: "Open in Cider"; shown: ciderArea.containsMouse }
                         MouseArea { id: ciderArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Activities.shazamOpenCider(shzRow.modelData) }
                     }
                     Rectangle {
-                        implicitWidth: ytLbl.implicitWidth + Theme.s3 * 2
-                        height: Theme.sp(26); radius: height / 2
+                        width: Theme.sp(30); height: width; radius: width / 2
                         color: ytArea.containsMouse ? Theme.pillHover : Theme.wash(2)
                         border.width: 1; border.color: Theme.edge(1)
                         activeFocusOnTab: true
@@ -838,15 +865,17 @@ FocusScope {
                         Accessible.role: Accessible.Button
                         Accessible.name: "Play " + shzRow.modelData.title + " on YouTube Music"
                         Accessible.onPressAction: Activities.shazamOpenYtMusic(shzRow.modelData)
-                        Label { id: ytLbl; anchors.centerIn: parent; text: "YT Music"; size: Theme.tCaption; color: Theme.textSecondary }
+                        Image { anchors.centerIn: parent; width: Theme.sp(18); height: width; sourceSize: Qt.size(width * 2, height * 2); source: "../../assets/brands/youtubemusic.svg" }
+                        Tip { text: "YouTube Music"; shown: ytArea.containsMouse }
                         MouseArea { id: ytArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Activities.shazamOpenYtMusic(shzRow.modelData) }
                     }
                     Rectangle {
-                        visible: shzRowHover.hovered && !!shzRow.modelData.id
-                        width: Theme.sp(24); height: Theme.sp(24); radius: width / 2
+                        enabled: !!shzRow.modelData.id
+                        opacity: enabled ? (activeFocus || shzRowHover.hovered ? 1 : 0.7) : 0
+                        width: Theme.sp(30); height: width; radius: width / 2
                         anchors.verticalCenter: parent.verticalCenter
                         color: delArea.containsMouse ? Theme.pillHover : "transparent"
-                        activeFocusOnTab: visible
+                        activeFocusOnTab: enabled
                         Keys.onSpacePressed: Activities.shazamDelete(shzRow.modelData)
                         Keys.onReturnPressed: Activities.shazamDelete(shzRow.modelData)
                         Keys.onEnterPressed: Activities.shazamDelete(shzRow.modelData)
@@ -866,26 +895,31 @@ FocusScope {
                 ShazamMark { anchors.horizontalCenter: parent.horizontalCenter; size: Theme.sp(Theme.tTitle2); badge: false; color: Theme.textTertiary }
                 Label {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: np.shazamQuery !== "" ? "No matching songs" : "Tap the Shazam orb to identify what’s playing"
+                    width: Math.min(implicitWidth, shzList.width - Theme.s4)
+                    wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter
+                    text: np.shazamQuery !== "" ? "No matching songs" : Activities.shazamListening ? "Play a song on this device" : "Tap the Shazam orb to identify what’s playing"
                     size: Theme.tSub; color: Theme.textSecondary
                 }
             }
         }
     }
 
+    ScrollFade { flickable: shzList }
+    ScrollHint { flickable: shzList; inside: true }
+
     component CtlButton: Item {
         id: btn
         property string kind
         readonly property var b: np.button(kind, np.p, np.p ? np.p.isPlaying : false, np.p ? np.p.shuffle : false, np.p ? np.p.loopState : 0)
-        visible: b.show || kind === "shuffle" || kind === "loop"
+        visible: b.show || kind === "shuffle" || kind === "loop" || kind === "captions"
         enabled: b.show
         Accessible.ignored: true
-        width: Theme.sp(b.big ? 48 : 36); height: Theme.sp(48)
+        width: b.big ? Theme.sp(48) : transport.slot; height: Theme.sp(48)
         opacity: !b.show ? 0 : b.ok ? 1 : 0.3
         Rectangle {
             id: face
             anchors.centerIn: parent
-            width: Theme.sp(btn.b.big ? 48 : 34); height: width; radius: width / 2
+            width: Math.min(btn.width, Theme.sp(btn.b.big ? 48 : 34)); height: width; radius: width / 2
             color: btnArea.containsMouse ? Theme.ghostHover : btn.b.on ? Qt.alpha(np.tint, 0.18) : "transparent"
             Behavior on color { ColorAnimation { duration: Theme.colorMs } }
             activeFocusOnTab: btn.b.ok

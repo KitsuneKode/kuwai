@@ -109,7 +109,7 @@ describe("the panel keeps the house rules", () => {
   });
   test("scrolling follows reduced motion and the height stays inside panelMaxH", () => {
     expect(panel).toMatch(/highlightMoveDuration: Theme\.reduceMotion \? 0 : Theme\.durSlow/);
-    expect(panel).toMatch(/np\.lyricsOpen && !np\.shazamOpen \? Math\.min\(Theme\.panelMaxH - Theme\.s5 \* 2, Theme\.sp\(396\)\)/);
+    expect(panel).toMatch(/np\.lyricsOpen \|\| np\.shazamOpen \? Math\.min\(Theme\.panelMaxH - Theme\.s5 \* 2, Theme\.sp\(396\)\)/);
   });
   test("lyrics scenes exist", () => {
     const ids = JSON.parse(read("tests/ui/scenes.json")).scenes.map(s => s.id);

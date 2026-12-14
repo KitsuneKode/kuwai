@@ -65,7 +65,7 @@ export function extractEntry(raw) {
         ytMusicUrl,
         shazamUrl,
         timestamp,
-        count: 1,
+        count: Number.isSafeInteger(raw.count) && raw.count > 0 ? raw.count : 1,
     };
 }
 
@@ -94,7 +94,7 @@ export function parseHistory(jsonlText) {
                 album: newer.album || older.album,
                 ytMusicUrl: newer.ytMusicUrl || older.ytMusicUrl,
                 shazamUrl: newer.shazamUrl || older.shazamUrl,
-                count: prev.count + 1,
+                count: prev.count + entry.count,
             }));
         }
     }

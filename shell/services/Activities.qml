@@ -77,6 +77,23 @@ Singleton {
     property var shazamFound: null
     property var shazamHistory: []
     property bool shazamPanel: false
+    property int shazamMeters: 0
+    property var shazamLevels: []
+    onShazamListeningChanged: if (shazamListening) { shazamFound = null; foundFor.stop(); }
+    PwNodePeakMonitor {
+        id: songPeak
+        enabled: root.shazamListening && root.shazamMeters > 0 && !Theme.reduceMotion && !Saver.showing && !Saver.screensOff && !Saver.locked && !!PwState.defaultSink
+        node: enabled ? PwState.defaultSink : null
+        onEnabledChanged: if (!enabled) root.shazamLevels = []
+    }
+    Timer {
+        running: songPeak.enabled
+        interval: 50; repeat: true
+        onTriggered: {
+            const peak = songPeak.peaks?.length ? Math.max(...songPeak.peaks) : songPeak.peak;
+            root.shazamLevels = root.shazamLevels.slice(-8).concat(Math.sqrt(Math.max(0, Math.min(1, peak || 0))));
+        }
+    }
     // kuwai-shazam writes its pid to recognize.pid while it listens and
     // removes it when it ends. The file is watched (its folder has to exist
     // for that, so it's made once); /proc/<pid> says the listener is alive,
@@ -103,13 +120,16 @@ Singleton {
     }
     FileView {
         id: shazamAlive
-        path: root.shazamPid ? "/proc/" + root.shazamPid + "/stat" : ""
+        path: root.shazamPid ? "/proc/" + root.shazamPid + "/cmdline" : ""
         printErrors: false
-        onLoaded: root.shazamListening = root.shazamPid !== ""
+        onLoaded: {
+            const argv = text().split("\0");
+            root.shazamListening = !!root.shazamPid && /(^|\/)kuwai-shazam$/.test(argv[1] || "") && ["recognize", "r"].includes(argv[2]);
+        }
         onLoadFailed: root.shazamListening = false
     }
     Timer { interval: 5000; repeat: true; running: root.shazamListening; onTriggered: shazamAlive.reload() }
-    property string lastKey: ""
+    property real lastDetection: 0
     property bool historyRead: false
     FileView {
         path: (Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share") + "/shazam-now/history.jsonl"
@@ -120,12 +140,12 @@ Singleton {
             const list = ShazamLogic.parseHistory(text());
             root.shazamHistory = list;
             const latest = list.length ? list[0] : null;
-            const key = latest ? (latest.key || (latest.title + latest.artist)) + ":" + latest.timestamp : "";
-            if (root.historyRead && latest && key && key !== root.lastKey) {
+            if (root.historyRead && latest && latest.timestamp > root.lastDetection) {
                 root.shazamFound = latest;
                 foundFor.restart();
             }
-            root.lastKey = key;
+            if (root.shazamFound && !list.some(e => e.id === root.shazamFound.id)) root.shazamFound = null;
+            root.lastDetection = latest ? latest.timestamp : 0;
             root.historyRead = true;
         }
     }
@@ -148,9 +168,7 @@ Singleton {
         if (!entry || !entry.id) return;
         Quickshell.execDetached([Paths.bin + "/kuwai-shazam", "__delete_id", String(entry.id)]);
     }
-    function shazamPrune() {
-        Quickshell.execDetached([Paths.bin + "/kuwai-shazam", "prune"]);
-    }
+    function shazamStop() { if (shazamListening) Quickshell.execDetached([Paths.bin + "/kuwai-shazam", "stop"]); }
     function shazamOpen(screen) {
         shazamPanel = true;
         Island.open("media", screen || "", "pointer", "island");

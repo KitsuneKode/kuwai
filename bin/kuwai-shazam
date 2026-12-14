@@ -10,7 +10,7 @@ have() {
 
 detect_default_monitor() {
   if have pactl; then
-    local sink mon
+    local sink
     sink="$(pactl get-default-sink 2>/dev/null || true)"
 
     if [ -n "$sink" ]; then
@@ -18,11 +18,6 @@ detect_default_monitor() {
       return 0
     fi
 
-    mon="$(pactl list short sources 2>/dev/null | awk '$2 ~ /\.monitor$/ {print $2; exit}' || true)"
-    if [ -n "$mon" ]; then
-      printf '%s' "$mon"
-      return 0
-    fi
   fi
 
   printf '%s' ""
@@ -33,7 +28,7 @@ RT=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}; { [ -d "$RT" ] && [ -O "$RT" ]; } || 
 RUNTIME_DIR="$RT/shazam-now"
 
 HISTORY_FILE="${SONGREC_HISTORY:-$DATA_DIR/history.jsonl}"
-DEVICE="${SONGREC_DEVICE:-$(detect_default_monitor)}"
+DEVICE="${SONGREC_DEVICE:-}"
 
 ICON="${SHAZAM_ICON:-audio-headphones}"
 
@@ -83,7 +78,7 @@ die() {
 check_core_deps() {
   local missing=()
 
-  for dep in songrec jq flock timeout sha256sum; do
+  for dep in songrec jq flock timeout sha256sum python3; do
     have "$dep" || missing+=("$dep")
   done
 
@@ -135,7 +130,11 @@ read_state() {
   fi
 
   RECOGNIZER_PID="$(cat "$PID_FILE" 2>/dev/null || true)"
-  [ -n "${RECOGNIZER_PID:-}" ] || return 1
+  [[ $RECOGNIZER_PID =~ ^[1-9][0-9]*$ ]] || return 1
+  local -a args=()
+  mapfile -d '' -t args 2>/dev/null <"/proc/$RECOGNIZER_PID/cmdline" || return 1
+  (( ${#args[@]} >= 3 )) || return 1
+  [[ ${args[1]##*/} == kuwai-shazam && ( ${args[2]:-} == recognize || ${args[2]:-} == r ) ]]
 }
 
 is_recognizing() {
@@ -204,13 +203,14 @@ cmd_stop() {
     return 0
   fi
 
-  read_state || true
-
   local pgid=""
   pgid="$(process_pgid "${RECOGNIZER_PID:-}" || true)"
 
-  kill_process_group_soft_hard "$pgid"
-  kill_pid_soft_hard "${RECOGNIZER_PID:-}"
+  if [ "$pgid" = "$RECOGNIZER_PID" ]; then
+    kill_process_group_soft_hard "$pgid"
+  else
+    kill_pid_soft_hard "$RECOGNIZER_PID"
+  fi
 
   rm -f "$PID_FILE"
   refresh_waybar
@@ -623,10 +623,8 @@ run_songrec_recognize() {
   : >"$out_file"
   : >"$err_file"
 
-  set +e
-  timeout "${RECOGNIZE_TIMEOUT}s" songrec recognize -d "$DEVICE" --json >"$out_file" 2>"$err_file"
-  status=$?
-  set -e
+  status=0
+  timeout --foreground -k 1 "${RECOGNIZE_TIMEOUT}s" songrec recognize -d "$DEVICE" --json >"$out_file" 2>"$err_file" || status=$?
 
   if [ -s "$out_file" ] && parse_detection_output "$out_file" >/dev/null 2>&1; then
     return 0
@@ -636,18 +634,21 @@ run_songrec_recognize() {
     return 124
   fi
 
-  log "JSON recognize failed or unsupported; falling back to plain recognize."
+  if ! grep -qiE 'unexpected argument.*--json|unknown (flag|option).*--json|unrecognized option.*--json' "$err_file"; then
+    return "${status:-1}"
+  fi
+
+  log "JSON recognize unsupported; falling back to plain recognize."
   log "json stderr: $(tr '\n' ' ' <"$err_file")"
 
   : >"$out_file"
   : >"$err_file"
 
-  set +e
-  timeout "${RECOGNIZE_TIMEOUT}s" songrec recognize -d "$DEVICE" >"$out_file" 2>"$err_file"
-  status=$?
-  set -e
+  timeout --foreground -k 1 "${RECOGNIZE_TIMEOUT}s" songrec recognize -d "$DEVICE" >"$out_file" 2>"$err_file"
+}
 
-  return "$status"
+history_change() {
+  python3 -I "$(dirname "$SELF")/../lib/kuwai_shazam.py" "$HISTORY_FILE" "$@"
 }
 
 save_detection() {
@@ -661,34 +662,19 @@ save_detection() {
 
   [ -n "$track_key" ] || return 1
 
-  if [ "$DUP_WINDOW" != "0" ]; then
-    local recent_duplicate
-    recent_duplicate="$(
-      jq -r --arg key "$track_key" --argjson now "$now" --argjson win "$DUP_WINDOW" '
-        select((.track.key // "") == $key)
-        | select((($now - (.timestamp // 0)) <= $win))
-        | .track.key
-      ' "$HISTORY_FILE" 2>/dev/null | tail -n 1
-    )"
-
-    if [ -n "$recent_duplicate" ]; then
-      return 2
-    fi
-  fi
-
   id="$(hash_key "${now}:${track_key}:${artist}:${title}")"
 
   jq -c \
     --argjson ts "$now" \
     --arg device "$DEVICE" \
     --arg id "$id" \
-    '. + {timestamp:$ts, device:$device, id:$id}' <<<"$json_output" >>"$HISTORY_FILE"
-
-  return 0
+    '. + {timestamp:$ts, device:$device, id:$id}' <<<"$json_output" | history_change save "$DUP_WINDOW"
 }
 
 cmd_recognize() {
   check_core_deps
+  DEVICE="${DEVICE:-$(detect_default_monitor)}"
+  [ -n "$DEVICE" ] || die "No audio output available. Connect a speaker or headphones and try again."
 
   exec 9>"$LOCK_FILE"
 
@@ -710,19 +696,14 @@ cmd_recognize() {
   }
 
   trap cleanup EXIT
-  trap 'cleanup; exit 0' INT TERM
+  trap 'exit 0' INT TERM
 
-  notify "Shazam" "Recognising…" "normal"
   log "Recognition started. device=$DEVICE timeout=${RECOGNIZE_TIMEOUT}s"
 
-  set +e
-  run_songrec_recognize "$out_file" "$err_file"
-  status=$?
-  set -e
+  status=0
+  run_songrec_recognize "$out_file" "$err_file" || status=$?
 
   log "songrec status=$status"
-  log "songrec stdout=$(tr '\n' ' ' <"$out_file")"
-  log "songrec stderr=$(tr '\n' ' ' <"$err_file")"
 
   if ! json_output="$(parse_detection_output "$out_file" 2>/dev/null)"; then
     if [ "$status" = "124" ]; then
@@ -738,21 +719,18 @@ cmd_recognize() {
   track_name="$(jq -r '(.track.subtitle // "Unknown") + " - " + (.track.title // "Unknown")' <<<"$json_output")"
   track_key="$(jq -r '.track.key // empty' <<<"$json_output")"
 
-  notify "Shazam" "Found: $track_name" "normal"
   log "Detected: $track_name key=$track_key"
 
   if save_detection "$json_output"; then
-    notify "Shazam" "Saved to history" "low"
+    notify "Shazam" "Found: $track_name" "normal"
   else
     case "$?" in
-    2) notify "Shazam" "Recently saved already, skipped duplicate" "low" ;;
+    2) notify "Shazam" "Found: $track_name" "low" ;;
     *) notify "Shazam" "Could not save detection" "critical" ;;
     esac
   fi
 
-  log "Auto-open disabled after detection: $track_name"
-
-  refresh_waybar
+  exit 0
 }
 
 get_entry_by_key_ts() {
@@ -918,36 +896,7 @@ cmd___delete_id() {
   local id="${1:-}"
   [ -n "$id" ] || return 1
 
-  local tmp before after
-  tmp="$(mktemp)"
-
-  jq -c --arg id "$id" 'select((.id // "") != $id)' "$HISTORY_FILE" >"$tmp" 2>/dev/null
-
-  before="$(wc -l <"$HISTORY_FILE" | tr -d ' ')"
-  after="$(wc -l <"$tmp" | tr -d ' ')"
-
-  if [ "$after" -lt "$before" ]; then
-    mv "$tmp" "$HISTORY_FILE"
-    refresh_waybar
-    notify "Shazam" "Deleted history entry" "low"
-    return 0
-  fi
-
-  : >"$tmp"
-  while IFS= read -r line; do
-    [ -n "$line" ] || continue
-    local ts key artist title computed
-    ts="$(jq -r '.timestamp // 0' <<<"$line")"
-    key="$(jq -r '.track.key // ""' <<<"$line")"
-    artist="$(jq -r '.track.subtitle // "Unknown"' <<<"$line")"
-    title="$(jq -r '.track.title // "Unknown"' <<<"$line")"
-    computed="$(hash_key "${ts}:${key}:${artist}:${title}")"
-    if [ "$computed" != "$id" ]; then
-      printf '%s\n' "$line" >>"$tmp"
-    fi
-  done <"$HISTORY_FILE"
-
-  mv "$tmp" "$HISTORY_FILE"
+  history_change delete "$id"
   refresh_waybar
   notify "Shazam" "Deleted history entry" "low"
 }
@@ -1243,23 +1192,9 @@ cmd_prune() {
     return 0
   fi
 
-  local before after tmp
-  before="$(wc -l <"$HISTORY_FILE" | tr -d ' ')"
-  tmp="$(mktemp)"
-
-  jq -s -c '
-    group_by(.track.key // "")
-    | map(max_by(.timestamp // 0))
-    | sort_by(.timestamp // 0)
-    | .[]
-  ' "$HISTORY_FILE" >"$tmp"
-
-  mv "$tmp" "$HISTORY_FILE"
-  after="$(wc -l <"$HISTORY_FILE" | tr -d ' ')"
+  history_change prune
 
   refresh_waybar
-  notify "Shazam" "Pruned: $before -> $after" "normal"
-  printf 'Pruned history: %s -> %s entries\n' "$before" "$after"
 }
 
 cmd_export() {
@@ -1316,7 +1251,7 @@ Environment:
   CIDER_PROTOCOL                  music | cider | itms | itmss | itunes
   CIDER_ACTION                    play (default) — ignored by Cider LinkHandler
   SHAZAM_TIMEOUT                  Recognition timeout; default: 45
-  SHAZAM_DUP_WINDOW               Duplicate skip window; default: 600; 0 = save all
+  SHAZAM_DUP_WINDOW               Skip repeat counts for 600s; 0 = count every match
   SHAZAM_WAYBAR_RECENT_WINDOW     Waybar song visibility seconds; default: 300
   SHAZAM_WAYBAR_SIGNAL            Waybar refresh signal; default: 8
 EOF
