@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kuwai.kitsunekode.in/contracts/palette.v1.schema.json",
+  "title": "KuwaiPaletteV1",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["v", "theme", "mode", "colors", "radii", "spacing", "fonts"],
+  "properties": {
+    "v": { "const": 1 },
+    "theme": { "type": "string" },
+    "mode": { "enum": ["dark", "light"] },
+    "high_contrast": { "type": "boolean" },
+    "reduce_motion": { "type": "boolean" },
+    "text_scale": { "type": "number", "minimum": 1, "maximum": 2 },
+    "colors": {
+      "type": "object",
+      "required": ["accent", "accent_text", "on_accent", "bg", "fg", "surface", "surface_solid", "red", "orange", "green", "blue", "pink"],
+      "properties": {
+        "accent": { "type": "string" },
+        "accent_text": { "type": "string" },
+        "on_accent": { "type": "string" },
+        "bg": { "type": "string" },
+        "fg": { "type": "string" },
+        "surface": { "type": "string" },
+        "surface_solid": { "type": "string" },
+        "red": { "type": "string" },
+        "orange": { "type": "string" },
+        "green": { "type": "string" },
+        "blue": { "type": "string" },
+        "pink": { "type": "string" }
+      }
+    },
+    "radii": {
+      "type": "object",
+      "required": ["r1", "r2", "r3", "r4"],
+      "properties": {
+        "r1": { "type": "integer", "minimum": 0 },
+        "r2": { "type": "integer", "minimum": 0 },
+        "r3": { "type": "integer", "minimum": 0 },
+        "r4": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "spacing": {
+      "type": "object",
+      "required": ["s1", "s2", "s3", "s4", "s5"],
+      "properties": {
+        "s1": { "type": "integer", "minimum": 0 },
+        "s2": { "type": "integer", "minimum": 0 },
+        "s3": { "type": "integer", "minimum": 0 },
+        "s4": { "type": "integer", "minimum": 0 },
+        "s5": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "fonts": {
+      "type": "object",
+      "required": ["sans", "mono"],
+      "properties": {
+        "sans": { "type": "string" },
+        "mono": { "type": "string" }
+      }
+    },
+    "updated_at_ms": { "type": "integer", "minimum": 0 }
+  }
+}

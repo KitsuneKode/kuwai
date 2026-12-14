@@ -204,8 +204,9 @@ def write_generation(look_dir, palette, custom_templates_dir=None, keep=3):
     gen_dir = os.path.join(look_dir, gen_name)
     os.makedirs(gen_dir, exist_ok=True)
 
+    palette_doc = {"v": 1, **palette} if "v" not in palette else palette
     outputs = {
-        "palette.json": json.dumps(palette, indent=2) + "\n",
+        "palette.json": json.dumps(palette_doc, indent=2) + "\n",
         "palette.lua": render_lua(palette),
         "kitty.conf": render_kitty(palette),
         "gtk.css": render_gtk_css(palette),
