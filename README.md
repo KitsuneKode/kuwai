@@ -25,10 +25,10 @@ kuwai is two parts: a Hyprland 0.57 session configured in Lua (`hypr/`) and a Qu
 
 | Signal | Measured | Notes |
 | --- | --- | --- |
-| **Live shell memory** | **203 MB** | Budget 450 MB; measured live with `bin/kuwai-check` |
+| **Live shell memory** | **~250–380 MB** | Budget 450 MB; measured live with `bin/kuwai-check` (`Pss_Anon`) |
 | **Idle CPU** | **~1%** | 0 orphan processes; streaming helpers die with the shell (`pdeathsig`) |
-| **Automated tests** | **4,334** | 2,509 Bun + 1,784 pytest + 41 Lua tests run on every `kuwai promote` |
-| **Visual UI scenes** | **691** | Rendered and verified at two text sizes via `bin/kuwai-rehearse` |
+| **Automated tests** | **5,650+** | 3,435+ Bun + 2,175+ pytest + 51 Lua tests run on every `kuwai promote` |
+| **Visual UI scenes** | **892** | Rendered and verified at two text sizes via `bin/kuwai-rehearse` |
 | **Developer panels** | **Built-in** | Live Dev Network (RSSI, ping sparkline, DNS, SSH) & Security Posture tabs |
 | **Zero-friction capture** | **1-click** | OTP Copy across notch/toasts/center, Visual OCR Screenshots, Notch Drop Shelf |
 | **Supply chain** | **Signed tags** | GPG-verified releases; root only runs verified release copies |

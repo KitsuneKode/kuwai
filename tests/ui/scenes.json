@@ -91479,6 +91479,60 @@
      ]
     ]
    ]
+  },
+  {
+   "id": "companion/still",
+   "name": "dictation",
+   "panel": "../voxtype/CompanionCard",
+   "props": {
+    "cue": {
+     "pose": "listen",
+     "line": "Listening quietly.",
+     "hint": "Reduced motion active"
+    },
+    "moving": false,
+    "cancellable": true
+   }
+  },
+  {
+   "id": "companion/light",
+   "name": "dictation",
+   "panel": "../voxtype/CompanionCard",
+   "set": [
+    [
+     "Theme",
+     "themeBg",
+     "#f2efe9"
+    ],
+    [
+     "Theme",
+     "colorMode",
+     3
+    ]
+   ],
+   "props": {
+    "cue": {
+     "pose": "ask",
+     "line": "Open Displays?",
+     "hint": "Light theme check",
+     "open": true
+    }
+   }
+  },
+  {
+   "id": "companion/worst",
+   "name": "dictation",
+   "panel": "../voxtype/CompanionCard",
+   "kind": "worst",
+   "props": {
+    "cue": {
+     "pose": "ask",
+     "line": "Should I open System Settings, switch Displays to 144Hz, and review \u65e5\u672c\u8a9e\u30fb\u9577\u6587\u30c6\u30b9\u30c8\u901a\u77e5 before applying?",
+     "hint": "Long worst-case copy with CJK characters and two action buttons to verify wrapping and spacing at 2x text scale",
+     "open": true
+    },
+    "cancellable": true
+   }
   }
  ]
 }
