@@ -1,0 +1,275 @@
+#!/usr/bin/env python3
+"""kuwai act: typed, verified desktop actions. One JSON line out per request.
+
+  kuwai act state [--origin] [--principal P]   desk.v1 (or just $origin) of the desktop now
+  kuwai act catalog [--principal P]            actions.v1 with today's choices filled in
+  kuwai act plan JSON|-                        make a plan.v1 (validated, $origin bound); prints it
+  kuwai act check JSON|-|PLAN_ID               validate only, store nothing
+  kuwai act apply PLAN_ID                      run it (re-checked against the desktop now)
+  kuwai act undo [PLAN_ID]                     put back what a plan changed (the last one by default)
+  kuwai act journal [N]                        the last plans and how they ended
+  kuwai act lease grant agent:NAME [--ttl S] | list | revoke [ID]
+  kuwai act serve                              JSON lines on stdin: {"op": "plan", ...} → one line each
+  kuwai mcp [--agent NAME]                     the navigation tier as an MCP server on stdio
+"""
+import json
+import os
+import sqlite3
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+import kuwai_act as act  # noqa: E402
+import kuwai_act_catalog as cat  # noqa: E402
+import kuwai_act_live as live  # noqa: E402
+import kuwai_desk as deskmod  # noqa: E402
+
+USAGE = 64
+
+
+def out(doc):
+    sys.stdout.write(json.dumps(doc, ensure_ascii=False, separators=(",", ":")) + "\n")
+    sys.stdout.flush()
+
+
+def fail(code, **extra):
+    d = {"v": 1, "ok": False, "error": act.ActError(code).doc()}
+    d.update(extra)
+    return d
+
+
+def executor(env=None):
+    env = dict(os.environ if env is None else env)
+    b = live.LiveBackend(env)
+    return act.Executor(b, act.Store(live.state_dir(env))), b
+
+
+def enums(b, desk):
+    return {
+        "monitors": [m["name"] for m in desk["monitors"]],
+        "windows": [c["address"] for c in desk["clients"]],
+        "apps": [a["id"] for a in b.apps()],
+    }
+
+
+def read_request(arg):
+    raw = sys.stdin.read() if arg == "-" else arg
+    try:
+        return json.loads(raw)
+    except (TypeError, ValueError):
+        raise act.ActError("bad_request")
+
+
+def opt(argv, name, default=None):
+    if name in argv:
+        i = argv.index(name)
+        if i + 1 < len(argv):
+            return argv[i + 1]
+    return default
+
+
+def op_state(ex, b, args):
+    desk = ex.desk()
+    principal = args.get("principal")
+    if args.get("origin"):
+        return {"v": 1, "ok": True, "origin": deskmod.origin(desk)}
+    return dict(deskmod.for_principal(desk, principal), ok=True)
+
+
+def op_catalog(ex, b, args):
+    desk = ex.desk()
+    doc = cat.catalog_doc(enums(b, desk), principal=args.get("principal"), max_tier=int(args.get("max_tier", 3)))
+    doc["ok"] = True
+    return doc
+
+
+def op_plan(ex, b, args):
+    return dict(ex.plan(args["request"]), ok=True)
+
+
+def op_check(ex, b, args):
+    if isinstance(args.get("plan_id"), str):
+        p = ex.store.load_plan(args["plan_id"])
+        if p is None:
+            raise act.ActError("no_such_plan")
+        req = dict(p["request"], origin=p["origin"])
+        fresh = ex.check(req)
+        return {"v": 1, "ok": True, "plan_id": p["plan_id"], "changed": fresh["hash"] != p["hash"], "summary": fresh["summary"],
+                "tier": fresh["tier"]}
+    p = ex.check(args["request"])
+    p.pop("plan_id", None)
+    return dict(p, ok=True, stored=False)
+
+
+def op_apply(ex, b, args):
+    return ex.apply(args.get("plan_id"))
+
+
+def op_undo(ex, b, args):
+    return ex.undo(args.get("plan_id"))
+
+
+def op_journal(ex, b, args):
+    return dict(ex.journal(int(args.get("n", 20))), ok=True)
+
+
+OPS = {"state": op_state, "catalog": op_catalog, "plan": op_plan, "check": op_check, "apply": op_apply,
+       "undo": op_undo, "journal": op_journal}
+
+
+def run_op(ex, b, name, args):
+    fn = OPS.get(name)
+    if fn is None:
+        return fail("bad_request")
+    try:
+        return fn(ex, b, args)
+    except act.ActError as e:
+        return {"v": 1, "ok": False, "error": e.doc()}
+
+
+def serve():
+    ex, b = executor()
+    for line in sys.stdin:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            req = json.loads(line)
+        except ValueError:
+            out(fail("bad_request"))
+            continue
+        if not isinstance(req, dict):
+            out(fail("bad_request"))
+            continue
+        b._apps = None
+        res = run_op(ex, b, str(req.get("op") or ""), req)
+        if "id" in req and isinstance(req["id"], (int, str)):
+            res["id"] = req["id"]
+        out(res)
+    return 0
+
+
+def do_verb(name):
+    v = cat.VERB_BY_ID.get(name)
+    if v is None:
+        sys.stderr.write("usage: kuwai do <verb>  (see: kuwai verbs --json)\n")
+        return 2
+    _, b = executor()
+    call = cat.panel_call(v[2], v[3])
+    if call[0] == "global":
+        ok = b.dispatch("hl.dsp.global(%s)" % act.lua_str(call[1]))
+    else:
+        ok = b.ipc(*call[1:])[0]
+    try:
+        act.Store(live.state_dir(os.environ)).audit(ts=b.wall_ms(), principal="owner-key", phase="do", action=v[2],
+                                                     args_hash=act.digest(v[3]), ok=ok)
+    except OSError:
+        pass
+    return 0 if ok else 1
+
+
+def shots(argv):
+    lim = 200
+    for a in argv:
+        if a.isdigit():
+            lim = int(a)
+    lim = max(1, min(2000, lim))
+    env = os.environ
+    rt = live.runtime_dir(env)
+    priv = deskmod.privacy_flags(live.read_json(rt / "kuwai" / "session.json"), live.read_kstate(live.state_dir(env) / "state"))
+    if not deskmod.stored_shots_readable(priv):
+        out({"v": 1, "shots": [], "withheld": "privacy", "say": act.SAY["privacy_withheld"],
+             "privacy": {k: priv[k] for k in ("locked", "share_active", "unknown")}})
+        return 0
+    db = Path(env.get("XDG_CACHE_HOME") or Path(env.get("HOME") or "/nonexistent") / ".cache") / "kuwai" / "shots-index.db"
+    rows = []
+    if db.is_file():
+        try:
+            con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+            cur = con.execute("SELECT path, mtime, text FROM shots ORDER BY mtime DESC LIMIT ?", (lim,))
+            rows = [{"path": p, "mtime": m, "text": deskmod.untrusted(t or "", "ocr", 4000)} for p, m, t in cur.fetchall()]
+            con.close()
+        except sqlite3.Error:
+            rows = []
+    out({"v": 1, "shots": rows})
+    return 0
+
+
+def lease(argv):
+    store = act.Store(live.state_dir(os.environ))
+    b = live.LiveBackend()
+    now = b.wall_ms()
+    sub = argv[0] if argv else "list"
+    try:
+        if sub == "grant" and len(argv) >= 2:
+            l = act.grant_lease(store, argv[1], int(opt(argv, "--ttl", "600")), now)
+            out({"v": 1, "ok": True, "lease": l})
+            return 0
+        if sub == "revoke":
+            out(act.revoke_leases(store, now, argv[1] if len(argv) > 1 and argv[1] != "--all" else None))
+            return 0
+        if sub == "list":
+            out({"v": 1, "ok": True, "leases": [l for l in store.leases() if int(l.get("expires_ms", 0)) > now]})
+            return 0
+    except (act.ActError, ValueError) as e:
+        out(fail(e.code if isinstance(e, act.ActError) else "bad_request"))
+        return 1
+    sys.stderr.write(__doc__)
+    return USAGE
+
+
+def main(argv):
+    if not argv or argv[0] in ("-h", "--help", "help"):
+        sys.stderr.write(__doc__)
+        return 0 if argv else USAGE
+    cmd, rest = argv[0], argv[1:]
+    if cmd == "verbs":
+        out(cat.verbs_doc())
+        return 0
+    if cmd == "do":
+        return do_verb(rest[0] if rest else "")
+    if cmd == "shots":
+        return shots(rest)
+    if cmd == "lease":
+        return lease(rest)
+    if cmd == "serve":
+        return serve()
+    if cmd == "mcp":
+        import kuwai_mcp
+        return kuwai_mcp.main(rest)
+    args = {}
+    try:
+        if cmd == "state":
+            args = {"origin": "--origin" in rest, "principal": opt(rest, "--principal")}
+        elif cmd == "catalog":
+            args = {"principal": opt(rest, "--principal"), "max_tier": opt(rest, "--max-tier", "3")}
+        elif cmd == "plan":
+            if not rest:
+                return USAGE
+            args = {"request": read_request(rest[0])}
+        elif cmd == "check":
+            if not rest:
+                return USAGE
+            args = {"plan_id": rest[0]} if act.PLAN_ID.match(rest[0]) else {"request": read_request(rest[0])}
+        elif cmd == "apply":
+            if not rest:
+                return USAGE
+            args = {"plan_id": rest[0]}
+        elif cmd == "undo":
+            args = {"plan_id": rest[0] if rest else None}
+        elif cmd == "journal":
+            args = {"n": rest[0] if rest and rest[0].isdigit() else 20}
+        else:
+            sys.stderr.write(__doc__)
+            return USAGE
+    except act.ActError as e:
+        out({"v": 1, "ok": False, "error": e.doc()})
+        return 1
+    ex, b = executor()
+    res = run_op(ex, b, cmd, args)
+    out(res)
+    return 0 if res.get("ok") else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

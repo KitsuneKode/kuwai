@@ -1,0 +1,243 @@
+"""The one table of what kuwai act can do (actions.v1).
+
+Every consumer reads this table: `kuwai act catalog` (with enums filled from the live desk),
+`kuwai verbs --json` and `kuwai do <verb>` (the legacy verb names are aliases of actions here),
+the executor's validation and policy, and the MCP server's navigation tier.
+"""
+
+CATALOG_VERSION = 1
+
+OWNER = ("owner-voice", "owner-key")
+AGENT = "agent:*"
+NAV = OWNER + (AGENT,)
+
+PANELS_ISLAND = (
+    "calendar", "power", "launcher", "settings", "system", "theme", "keys", "switcher", "updates",
+    "media", "timer", "agents", "usage", "read", "cleanup", "meeting", "commands", "kura",
+)
+PANELS_CENTER = ("notifications", "controls", "sound")
+PANELS_OTHER = ("clipboard", "assistant")
+PANELS = PANELS_ISLAND + PANELS_CENTER + PANELS_OTHER
+
+MONITOR_WORDS = ("focused", "laptop", "external", "left", "right", "$origin.monitor")
+WINDOW_WORDS = ("focused", "$origin.window")
+MEDIA_COMMANDS = ("play", "pause", "play-pause", "next", "previous")
+
+MONITOR_REF = {
+    "description": "a monitor: its name, its place left to right (1-based), or a word",
+    "oneOf": [
+        {"type": "string", "x-enum": "monitors"},
+        {"type": "integer", "minimum": 1, "maximum": 8},
+        {"type": "string", "enum": list(MONITOR_WORDS)},
+    ],
+}
+WORKSPACE_REF = {
+    "description": "kuwai's workspace number on that monitor (1-10), or where the owner was",
+    "oneOf": [
+        {"type": "integer", "minimum": 1, "maximum": 10},
+        {"type": "string", "enum": ["$origin.workspace"]},
+    ],
+}
+WINDOW_REF = {
+    "description": "a window: its address, a word, or the most recent window of an app",
+    "oneOf": [
+        {"type": "string", "pattern": "^0x[0-9a-f]{1,16}$", "x-enum": "windows"},
+        {"type": "string", "enum": list(WINDOW_WORDS)},
+        {"type": "object", "required": ["app"], "additionalProperties": False,
+         "properties": {"app": {"type": "string", "x-enum": "apps"}}},
+    ],
+}
+APP_REF = {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$", "x-enum": "apps",
+           "description": "a desktop entry id, without .desktop"}
+PANEL_REF = {"type": "string", "enum": list(PANELS)}
+ON_OFF = {"type": "string", "enum": ["on", "off", "toggle"]}
+
+
+def _obj(props=None, required=()):
+    return {"type": "object", "additionalProperties": False, "properties": dict(props or {}), "required": list(required)}
+
+
+def _action(id, summary, args, tier, principals, undo, pre, post, timeout_ms, idempotent, events,
+            reads_screen=False, sinks=(), note=""):
+    return {
+        "id": id, "summary": summary, "args": args, "tier": tier, "principals": list(principals),
+        "undo": undo, "pre": list(pre), "post": list(post), "timeout_ms": timeout_ms,
+        "idempotent": idempotent, "reads_screen": reads_screen, "sinks": list(sinks),
+        "events": list(events), "note": note,
+    }
+
+
+NAV_UNDO = {"kind": "journal", "how": "put back the workspace each monitor showed and the focused window"}
+
+ACTIONS = [
+    _action("desk.state", "Read the desktop", _obj(), 0, OWNER + ("kuu", AGENT), {"kind": "none", "how": "reads only"},
+            [], [], 500, True, []),
+    _action("workspace.go", "Go to workspace {workspace} on {monitor}",
+            _obj({"workspace": WORKSPACE_REF, "monitor": MONITOR_REF}, ["workspace"]), 1, NAV, NAV_UNDO,
+            ["unlocked", "monitor_exists"], ["workspace_shown", "monitor_focused"], 1500, True,
+            ["workspacev2", "focusedmonv2", "activewindowv2"]),
+    _action("workspace.back", "Go back to the previous workspace", _obj(), 1, NAV, NAV_UNDO,
+            ["unlocked"], ["workspace_changed"], 1500, False, ["workspacev2", "focusedmonv2"]),
+    _action("monitor.focus", "Focus {monitor}", _obj({"monitor": MONITOR_REF}, ["monitor"]), 1, NAV, NAV_UNDO,
+            ["unlocked", "monitor_exists"], ["monitor_focused"], 1500, True, ["focusedmonv2", "activewindowv2"]),
+    _action("window.focus", "Focus {window}", _obj({"window": WINDOW_REF}, ["window"]), 1, NAV, NAV_UNDO,
+            ["unlocked", "window_exists"], ["window_focused"], 1500, True, ["activewindowv2", "workspacev2"]),
+    _action("window.move_to_workspace", "Move {window} to workspace {workspace} on {monitor}",
+            _obj({"window": WINDOW_REF, "workspace": WORKSPACE_REF, "monitor": MONITOR_REF,
+                  "follow": {"type": "boolean"}}, ["window", "workspace"]), 1, NAV,
+            {"kind": "previous", "how": "move the window back to the workspace it was on"},
+            ["unlocked", "window_exists", "monitor_exists"], ["window_on_workspace"], 1500, True,
+            ["movewindowv2", "workspacev2"]),
+    _action("window.move_to_monitor", "Move {window} to {monitor}",
+            _obj({"window": WINDOW_REF, "monitor": MONITOR_REF}, ["window", "monitor"]), 1, NAV,
+            {"kind": "previous", "how": "move the window back to the workspace it was on"},
+            ["unlocked", "window_exists", "monitor_exists"], ["window_on_monitor"], 1500, True,
+            ["movewindowv2", "workspacev2"]),
+    _action("window.fullscreen", "Fullscreen {window} {state}",
+            _obj({"window": WINDOW_REF, "state": ON_OFF, "mode": {"type": "string", "enum": ["fullscreen", "maximized"]}},
+                 ["window"]), 1, NAV, {"kind": "previous", "how": "set it back"},
+            ["unlocked", "window_exists"], ["window_fullscreen"], 1500, False, ["fullscreen", "activewindowv2"]),
+    _action("window.float", "Float {window} {state}", _obj({"window": WINDOW_REF, "state": ON_OFF}, ["window"]), 1, NAV,
+            {"kind": "previous", "how": "set it back"}, ["unlocked", "window_exists"], ["window_floating"], 1500, False,
+            ["changefloatingmode"]),
+    _action("window.center", "Center {window}", _obj({"window": WINDOW_REF}, ["window"]), 1, NAV,
+            {"kind": "previous", "how": "move it back where it was"}, ["unlocked", "window_exists", "window_is_floating"],
+            ["window_centered"], 1500, True, ["movewindowv2", "windowtitlev2"]),
+    _action("app.open", "Open {app}", _obj({"app": APP_REF}, ["app"]), 1, NAV,
+            {"kind": "none", "how": "the window stays open (closing is not in phase 1); focus goes back"},
+            ["unlocked", "app_installed", "shell_running"], ["app_window_appeared"], 8000, False,
+            ["openwindow", "activewindowv2"]),
+    _action("app.focus_or_open", "Bring up {app}", _obj({"app": APP_REF}, ["app"]), 1, NAV,
+            {"kind": "none", "how": "a window it opened stays open; focus goes back"},
+            ["unlocked", "app_installed"], ["app_window_focused"], 8000, True, ["openwindow", "activewindowv2"]),
+    _action("panel.open", "Open {panel}", _obj({"panel": PANEL_REF, "page": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"}},
+                                                ["panel"]), 1, OWNER, {"kind": "close", "how": "close it"},
+            ["unlocked", "shell_running"], ["panel_open"], 1500, True, [],
+            note="panels take the keyboard: the owner's only"),
+    _action("panel.toggle", "Toggle {panel}", _obj({"panel": PANEL_REF}, ["panel"]), 1, OWNER,
+            {"kind": "self_inverse", "how": "toggle it again"}, ["unlocked", "shell_running"], ["panel_toggled"], 1500, False,
+            [], note="panels take the keyboard: the owner's only"),
+    _action("panel.close", "Close {panel}", _obj({"panel": PANEL_REF}), 1, OWNER, {"kind": "none", "how": "open it again yourself"},
+            ["shell_running"], ["panel_closed"], 1500, True, []),
+    _action("session.lock", "Lock the screen", _obj(), 1, OWNER, {"kind": "none", "how": "unlocking is yours"},
+            ["shell_running"], ["session_locking"], 3000, True, [], note="agents may not lock in phase 1"),
+    _action("volume.set", "Set the volume to {level}%", _obj({"level": {"type": "integer", "minimum": 0, "maximum": 100}}, ["level"]),
+            1, NAV, {"kind": "previous", "how": "set the old volume back"}, ["unlocked", "audio_available"], ["volume_is"],
+            1500, True, []),
+    _action("volume.step", "Change the volume by {delta}%", _obj({"delta": {"type": "integer", "minimum": -50, "maximum": 50}}, ["delta"]),
+            1, NAV, {"kind": "previous", "how": "set the old volume back"}, ["unlocked", "audio_available"], ["volume_is"],
+            1500, False, []),
+    _action("volume.mute", "Mute {state}", _obj({"state": ON_OFF}, ["state"]), 1, NAV,
+            {"kind": "previous", "how": "set it back"}, ["unlocked", "audio_available"], ["mute_is"], 1500, False, []),
+    _action("media.control", "Media: {command}", _obj({"command": {"type": "string", "enum": list(MEDIA_COMMANDS)}}, ["command"]),
+            1, NAV, {"kind": "inverse", "how": "play/pause swap back; a skipped track is not skipped back"},
+            ["unlocked", "player_available"], ["media_state"], 2000, False, []),
+    _action("origin.return", "Come back to where you were", _obj(), 1, NAV, NAV_UNDO, ["unlocked", "origin_known"],
+            ["at_origin"], 1500, True, ["activewindowv2", "workspacev2", "focusedmonv2"]),
+]
+
+BY_ID = {a["id"]: a for a in ACTIONS}
+
+NEVER = ("shell", "exec", "hyprctl dispatch/eval/keyword/kill", "raw Lua", "typing text", "closing windows",
+         "approving an agent's tool call", "changing policy, leases or the audit log", "payments", "sending messages")
+
+VERBS = [
+    ("open-launcher", "open launcher", "panel.open", {"panel": "launcher"}),
+    ("open-settings", "open settings", "panel.open", {"panel": "settings"}),
+    ("show-shortcuts", "show shortcuts", "panel.open", {"panel": "settings", "page": "shortcuts"}),
+    ("show-system", "show system", "panel.open", {"panel": "system"}),
+    ("show-calendar", "show calendar", "panel.open", {"panel": "calendar"}),
+    ("show-displays", "show displays", "panel.open", {"panel": "settings", "page": "displays"}),
+    ("open-controls", "open controls", "panel.toggle", {"panel": "controls"}),
+    ("show-sound", "show sound", "panel.toggle", {"panel": "sound"}),
+    ("open-notifications", "notifications", "panel.toggle", {"panel": "notifications"}),
+    ("open-clipboard", "clipboard", "panel.toggle", {"panel": "clipboard"}),
+    ("open-agents", "open agents", "panel.open", {"panel": "agents"}),
+    ("open-usage", "open usage", "panel.open", {"panel": "usage"}),
+    ("open-media", "open media", "panel.open", {"panel": "media"}),
+    ("open-themes", "open themes", "panel.open", {"panel": "theme"}),
+    ("open-updates", "open updates", "panel.open", {"panel": "updates"}),
+    ("close-panel", "close panel", "panel.close", {}),
+    ("lock-screen", "lock screen", "session.lock", {}),
+]
+VERB_BY_ID = {v[0]: v for v in VERBS}
+
+
+def panel_call(action, args):
+    """How a panel action reaches the shell: ("ipc", target, fn, *args) or ("global", name)."""
+    panel = args.get("panel", "")
+    page = args.get("page", "")
+    if action == "session.lock":
+        return ("ipc", "lock", "lock")
+    if action == "panel.close" and not panel:
+        return ("ipc", "island", "close")
+    if panel == "clipboard":
+        return ("global", "kuwai:clipboard")
+    if panel == "assistant":
+        return ("ipc", "assistant", {"panel.open": "open", "panel.toggle": "toggle", "panel.close": "close"}[action])
+    if panel in PANELS_CENTER:
+        if action == "panel.close":
+            return ("ipc", "center", "close")
+        return ("ipc", "center", "open" if action == "panel.open" else "toggle", panel, "voice")
+    if action == "panel.close":
+        return ("ipc", "island", "close")
+    if action == "panel.open" and panel == "settings" and page:
+        return ("ipc", "island", "settings", page)
+    return ("ipc", "island", "open" if action == "panel.open" else "toggle", panel)
+
+
+def verbs_doc():
+    """The legacy `kuwai verbs --json` document, generated from VERBS."""
+    out = []
+    for vid, phrase, action, args in VERBS:
+        call = panel_call(action, args)
+        if call[0] == "ipc":
+            row = {"id": vid, "phrase": phrase, "target": call[1], "args": list(call[2:])}
+        else:
+            row = {"id": vid, "phrase": phrase, "target": "hyprland", "args": ["global", call[1]]}
+        row["action"] = action
+        row["action_args"] = dict(args)
+        out.append(row)
+    return {"v": 1, "verbs": out}
+
+
+def _fill(schema, enums):
+    if isinstance(schema, list):
+        return [_fill(s, enums) for s in schema]
+    if not isinstance(schema, dict):
+        return schema
+    out = {}
+    for k, v in schema.items():
+        out[k] = _fill(v, enums)
+    src = schema.get("x-enum")
+    if src and src in enums and "enum" not in schema:
+        out["enum"] = list(enums[src])
+    return out
+
+
+def catalog_doc(enums=None, principal=None, max_tier=3):
+    """actions.v1: the catalog, with x-enum slots filled from live values when given."""
+    enums = enums or {}
+    acts = []
+    for a in ACTIONS:
+        if a["tier"] > max_tier:
+            continue
+        if principal and not principal_allowed(a, principal):
+            continue
+        row = dict(a)
+        row["args"] = _fill(a["args"], enums)
+        acts.append(row)
+    return {"v": CATALOG_VERSION, "actions": acts, "never": list(NEVER),
+            "aliases": [{"verb": v[0], "phrase": v[1], "action": v[2], "args": v[3]} for v in VERBS]}
+
+
+def principal_kind(principal):
+    if principal in OWNER or principal == "kuu":
+        return principal
+    if isinstance(principal, str) and principal.startswith("agent:"):
+        return AGENT
+    return ""
+
+
+def principal_allowed(action, principal):
+    return principal_kind(principal) in action["principals"]

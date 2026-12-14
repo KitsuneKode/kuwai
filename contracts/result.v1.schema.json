@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kuwai.kitsunekode.in/contracts/result.v1.schema.json",
+  "title": "KuwaiResultV1",
+  "description": "What `kuwai act apply` and `kuwai act undo` return: a receipt per step, then the outcome. `say` strings are fixed; nothing here is model text.",
+  "type": "object",
+  "required": ["v", "ok", "plan_id", "status"],
+  "properties": {
+    "v": { "const": 1 },
+    "ok": { "type": "boolean" },
+    "plan_id": { "type": "string", "pattern": "^[0-9a-f]{12}$" },
+    "status": { "enum": ["done", "failed", "stopped", "refused", "changed", "undone", "undo_partial"] },
+    "changed": { "type": "boolean" },
+    "plan": { "type": "object", "description": "with changed: the new plan; apply it by its id" },
+    "say": { "type": "string" },
+    "ms": { "type": "integer", "minimum": 0 },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["i", "action", "pre", "post", "ok", "ms"],
+        "properties": {
+          "i": { "type": "integer" }, "action": { "type": "string" },
+          "pre": { "type": "boolean" }, "post": { "type": "boolean" }, "ok": { "type": "boolean" },
+          "replanned": { "type": "boolean" },
+          "why": { "enum": ["pre_failed", "post_failed", "act_failed"] },
+          "observed_post": { "type": "object" },
+          "ms": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "undone": {
+      "type": "object",
+      "required": ["ok", "steps", "focus_back"],
+      "properties": { "ok": { "type": "boolean" }, "steps": { "type": "array" }, "focus_back": { "type": "boolean" } }
+    },
+    "undo": { "type": "array" },
+    "focus_back": { "type": "boolean" },
+    "kept": { "type": "array" },
+    "error": {
+      "type": "object",
+      "required": ["code", "say"],
+      "properties": { "code": { "type": "string" }, "say": { "type": "string" }, "step": { "type": "integer" }, "detail": { "type": "string" } }
+    }
+  }
+}

@@ -18,6 +18,10 @@ test("session.v1 golden fixture parses cleanly and matches builder", () => {
         updatedAtMs: 12345
     });
     expect(parseSessionV1(JSON.stringify(built)).ok).toBe(true);
+    expect(built.open_panel).toBe("");
+    const open = buildSessionV1({ keyboardPanel: true, openPanel: "launcher" });
+    expect(parseSessionV1(JSON.stringify(open)).data.open_panel).toBe("launcher");
+    expect(parseSessionV1(raw).data.open_panel).toBe("");
 });
 
 test("session.v1 fault injection rejects missing, truncated, garbage, and unknown versions", () => {
@@ -32,4 +36,6 @@ test("KeyOwner publishes session.json v1 alongside legacy keys", () => {
     const src = readFileSync(new URL("../../shell/services/KeyOwner.qml", import.meta.url), "utf8");
     expect(src).toContain('Paths.runtime + "/kuwai/session.json"');
     expect(src).toContain("SessionContract.buildSessionV1");
+    expect(src).toContain("openPanel: openPanel");
+    expect(src).toContain("onOpenPanelChanged: publish()");
 });
