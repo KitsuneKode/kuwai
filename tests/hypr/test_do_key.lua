@@ -40,6 +40,8 @@ end
 
 local K = require('kuwai.core')
 K.config_home = dir
+K.state_home = dir
+K.state_dir = dir .. '/kuwai'
 K.state = {}
 K.state_dir = dir .. '/state'
 K.counts_path = dir .. '/state/bind-counts.tsv'

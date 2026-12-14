@@ -40,6 +40,8 @@ rawset(hl.dsp, 'exec_cmd', function(cmd) return { exec = cmd } end)
 
 local K = require('kuwai.core')
 K.config_home = dir
+K.state_home = dir
+K.state_dir = dir .. '/kuwai'
 K.runtime = dir .. '/run'
 K.state = {}
 K.state_dir = dir .. '/state'

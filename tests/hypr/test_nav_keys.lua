@@ -47,6 +47,8 @@ assert(os.execute('mkdir -p ' .. dir .. '/kuwai'))
 
 local K = require('kuwai.core')
 K.config_home = dir
+K.state_home = dir
+K.state_dir = dir .. '/kuwai'
 K.state = {}
 K.load('kuwai.features')
 assert(K.feature('island_switcher') and K.feature('overview'), 'the switcher and Mission Control are on by default')

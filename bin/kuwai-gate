@@ -258,7 +258,10 @@ def main():
         env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
         step_shellcheck(tree, env)
         step_types(tree, env)
-        step_lua(tree, env)
+        lua_home = tmp / "lua-home"
+        for sub in ("state", "config", "cache"):
+            (lua_home / sub).mkdir(parents=True, exist_ok=True)
+        step_lua(tree, dict(env, XDG_STATE_HOME=str(lua_home / "state"), XDG_CONFIG_HOME=str(lua_home / "config"), XDG_CACHE_HOME=str(lua_home / "cache")))
         step_bun(tree, env, tmp)
         step_pytest(tree, env, tmp, changed_tests(args.repo, args.since, sha, tree))
     finally:
