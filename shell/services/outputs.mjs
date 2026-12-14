@@ -442,6 +442,7 @@ export function fallbackNote(to) {
     return { kind: "output", glyph: to.glyph || "", label: "Sound on " + short(to.title), value: "", ring: -1 };
 }
 
+/** @param {{ glyph?: string, title?: string }} dev @param {"paused" | "resumed"} state */
 export function handoffNote(dev, state) {
     const label = state === "paused" ? "Paused for " + short(dev.title) : "Resumed on " + short(dev.title);
     return { kind: "output", glyph: dev.glyph || "", label: label, value: state === "paused" ? "Voice / other device" : "", ring: -1 };
@@ -451,6 +452,7 @@ export const ASKS = ["bluetooth", "usb"];
 export const CHURN_MS = 2000;
 export const REAPPEAR_MS = 5000;
 
+/** @param {OutputDevice | null | undefined} d */
 export function btTransport(d) {
     if (d?.kind !== "bluetooth" || !d.address) return "";
     const profile = d.profile || "";
