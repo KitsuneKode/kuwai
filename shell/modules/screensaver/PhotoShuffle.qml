@@ -104,7 +104,7 @@ Item {
     }
     Timer {
         interval: shuffle.holdMs; repeat: true
-        running: shuffle.running && shuffle.visible && shuffle.count > 1 && !Saver.screensOff
+        running: shuffle.running && shuffle.count > 1 && shuffle.visible && !Saver.screensOff
         onTriggered: shuffle.advance()
     }
 }
