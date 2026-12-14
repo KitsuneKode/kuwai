@@ -36,6 +36,7 @@ Control the running kuwai.
                              validate, migrate, restart
   kuwai setup [--system] …   install a signed release, checked before anything in it runs (bin/kuwai-setup; --system: root's copy only)
   kuwai version              the version, the commit stable runs, and the channel
+  kuwai preview [stage|on|off|status]   freeze this build, try it for this session, or restore Stable
   kuwai release vX.Y.Z       tag main's HEAD as a release: git tag -s with your OpenPGP key in release-signers
                              (KUWAI_RELEASE_KEY=FINGERPRINT to choose), the tree's digest in its message; checked as
                              update-self checks it; pushing the tag is left to you
@@ -258,6 +259,7 @@ unknown_command() {
 }
 
 case ${1:-} in
+    preview) shift; exec "$KUWAI/bin/kuwai-preview" "$@" ;;
     channel)
         mkdir -p "$STATE_DIR"
         case ${2:-} in

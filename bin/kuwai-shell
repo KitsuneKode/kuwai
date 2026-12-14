@@ -124,7 +124,9 @@ prune_runs() {
 prepare() {
     prune_runs
     local migration_status=0
-    timeout -k 1s 10s "$KUWAI/bin/kuwai-migrate" </dev/null || migration_status=$?
+    if [[ "$KUWAI" != "${XDG_DATA_HOME:-$HOME/.local/share}"/kuwai-preview/build-* ]]; then
+        timeout -k 1s 10s "$KUWAI/bin/kuwai-migrate" </dev/null || migration_status=$?
+    fi
     if [ "$migration_status" = 124 ] || [ "$migration_status" = 137 ]; then
         echo "kuwai-shell: startup updates exceeded their deadline; starting the shell" >&2
     fi
@@ -174,6 +176,7 @@ env_value() {
 write_env() {
     {
         env_value KUWAI_SHELL_ROOT "$KUWAI"
+        env_value KUWAI_ROOT "$KUWAI"
         [ -n "${KUWAI_SHELL_ENV:-}" ] && env_value KUWAI_SHELL_ENV "$KUWAI_SHELL_ENV"
         if [ -n "${KUWAI_HANDOFF_ID:-}" ]; then env_value KUWAI_HANDOFF_ID "$KUWAI_HANDOFF_ID"; fi
     } >"$ENV_FILE.new" && mv -f -- "$ENV_FILE.new" "$ENV_FILE"

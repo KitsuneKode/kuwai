@@ -85,6 +85,31 @@ Your live desktop runs from `~/.local/share/kuwai` (the **stable** channel).
 | `kuwai export [FILE]` | Exports a portable machine manifest (packages, monitors, settings; no secrets) |
 | `kuwai release vX.Y.Z` | Maintainer command: `git tag -s` on `main` with your OpenPGP key from `release-signers/` (`KUWAI_RELEASE_KEY=FINGERPRINT` to choose), the tree's `kuwai-tree-sha256` in the message; checks the tag the way an install will and deletes it if that fails ([release-signers/README](../../release-signers/README)) |
 
+## Trying a local preview
+
+From a trusted development checkout, run `bin/kuwai preview stage`. This
+copies the current desktop code (including unsaved-to-Git changes) into a
+new build under `$XDG_DATA_HOME/kuwai-preview`. It does not restart anything.
+Use the same checkout's command for the rest, even if the installed Stable
+command is too old to know about Preview:
+
+```sh
+bin/kuwai preview status
+bin/kuwai preview on
+bin/kuwai preview off
+```
+
+Start from an unlocked Stable session. `on` saves the original Hyprland
+entry in the Kuwai state directory, adds a session-specific selector,
+reloads Hyprland and restarts the shell. If the config, shell or IPC check
+fails it attempts to restore Stable. `off` removes the selector and restarts
+Stable. A new login ignores the previous session's selector.
+
+This is not a sandbox. Both versions use your real settings and history;
+returning to Stable does not undo those changes. Exit Preview before
+updating, switching channels or promoting. For an isolated test instead,
+run `bin/kuwai-sandbox-session start --worktree "$PWD" --monitors dual`.
+
 ## Uninstalling
 
 ```sh

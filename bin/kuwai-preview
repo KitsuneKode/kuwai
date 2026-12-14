@@ -1,0 +1,173 @@
+#!/usr/bin/env python3
+"""Try one frozen Kuwai build in the current Hyprland session."""
+import argparse
+import fcntl
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+
+ROOT = Path(__file__).resolve().parents[1]
+HOME = Path.home()
+DATA = Path(os.getenv("XDG_DATA_HOME", HOME / ".local/share"))
+STATE = Path(os.getenv("XDG_STATE_HOME", HOME / ".local/state")) / "kuwai"
+CONFIG = Path(os.getenv("XDG_CONFIG_HOME", HOME / ".config"))
+STABLE = DATA / "kuwai"
+BUILDS = DATA / "kuwai-preview"
+ANCHOR = b'package.path = KUWAI_ROOT .. "/hypr/?.lua;" .. package.path'
+BRIDGE = b'''do
+        local runtime = os.getenv("XDG_RUNTIME_DIR")
+        local session = os.getenv("HYPRLAND_INSTANCE_SIGNATURE")
+        local file = runtime and session and io.open(runtime .. "/kuwai/preview-" .. session, "r")
+        if file then
+                local dir = file:read("l")
+                file:close()
+                local init = dir and io.open(dir .. "/hypr/init.lua", "r")
+                if init then
+                        init:close()
+                        KUWAI_ROOT = dir
+                end
+        end
+end
+'''
+
+
+def atomic(path, content, mode=0o600):
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
+        tmp.write(content)
+        os.fchmod(tmp.fileno(), mode)
+        tmp.flush()
+        os.fsync(tmp.fileno())
+    os.replace(tmp.name, path)
+
+
+def stage():
+    paths = subprocess.check_output([
+        "git", "-C", ROOT, "ls-files", "-z", "--cached", "--others", "--exclude-standard",
+        "--", "VERSION", "CHANGELOG.md", "bin", "shell", "hypr", "lib", "themes", "plugins",
+        "greeter", "docs/manual", "systemd", "shell-auth",
+    ])
+    BUILDS.mkdir(mode=0o700, exist_ok=True, parents=True)
+    build = Path(tempfile.mkdtemp(prefix="build-", dir=BUILDS))
+    for name in paths.split(b"\0"):
+        if not name:
+            continue
+        src = ROOT / os.fsdecode(name)
+        if not src.is_file() and not src.is_symlink():
+            continue
+        if not src.resolve().is_relative_to(ROOT):
+            raise ValueError(f"Cannot freeze external link: {src}")
+        dest = build / src.relative_to(ROOT)
+        dest.parent.mkdir(exist_ok=True, parents=True)
+        shutil.copy2(src, dest, follow_symlinks=False)
+    for name in ("bin/kuwai-shell", "hypr/init.lua", "shell/shell.qml"):
+        if not (build / name).is_file():
+            raise ValueError(f"Missing {name}")
+    atomic(BUILDS / "candidate", os.fsencode(build))
+    print(build)
+
+
+def reload_shell(root):
+    subprocess.run(["hyprctl", "reload"], check=True, timeout=10, stdout=subprocess.DEVNULL)
+    deadline = time.monotonic() + 5
+    while True:
+        loaded = subprocess.check_output(["hyprctl", "repl", "return kuwai.K.root"], text=True, timeout=3).strip()
+        if loaded == str(root):
+            break
+        if time.monotonic() >= deadline:
+            raise RuntimeError(f"Hyprland did not switch to {root}")
+        time.sleep(0.1)
+    errors = subprocess.check_output(["hyprctl", "configerrors"], text=True, timeout=5).strip()
+    if not errors:
+        errors = subprocess.check_output(["hyprctl", "repl", "return kuwai.errors()"], text=True, timeout=3).strip()
+    if errors:
+        raise RuntimeError(errors)
+    subprocess.run([root / "bin/kuwai-shell"], env=dict(os.environ, KUWAI_ROOT=str(root)),
+                   timeout=45, check=True)
+    subprocess.run(["qs", "ipc", "-p", root / "shell", "show"], check=True,
+                   timeout=5, stdout=subprocess.DEVNULL)
+
+
+def switch(activate, marker):
+    if (STATE / "channel").read_text().strip() != "stable" or not (STABLE / "bin/kuwai-shell").is_file():
+        raise ValueError("Start from an installed Stable channel.")
+    entry = CONFIG / "kuwai/hypr/hyprland.lua"
+    if not entry.exists():
+        entry = CONFIG / "hypr/hyprland.lua"
+    original = entry.read_bytes()
+    if entry.is_symlink() or original.count(ANCHOR) != 1:
+        raise ValueError("Not a supported Kuwai entry point. No files changed.")
+    clean = original.replace(BRIDGE + ANCHOR, ANCHOR)
+    mode = entry.stat().st_mode & 0o777
+    if (marker.parent / marker.name.replace("preview-", "locked-", 1)).exists():
+        raise ValueError("Unlock first.")
+    if not activate:
+        if not marker.exists() and original == clean:
+            return
+        if entry.read_bytes() != original:
+            raise ValueError("Entry changed while switching.")
+        marker.unlink(missing_ok=True)
+        if original != clean:
+            atomic(entry, clean, mode)
+        reload_shell(STABLE)
+        return
+    if marker.exists():
+        raise ValueError("Preview is already active. Return to Stable before switching builds.")
+    candidate = Path((BUILDS / "candidate").read_text())
+    if candidate.resolve().parent != BUILDS.resolve() or not candidate.name.startswith("build-") or not (candidate / "bin/kuwai-shell").is_file():
+        raise ValueError("Run 'kuwai preview stage' first.")
+    if subprocess.check_output(["qs", "ipc", "-p", STABLE / "shell", "call", "lock", "state"],
+                               text=True, timeout=5).strip() != "unlocked":
+        raise ValueError("Stable must be running and unlocked.")
+    patched = clean.replace(ANCHOR, BRIDGE + ANCHOR)
+    atomic(STATE / ("entry-before-" + marker.name), clean, 0o600)
+    try:
+        atomic(marker, os.fsencode(candidate))
+        if original != patched:
+            if entry.read_bytes() != original:
+                raise ValueError("Entry changed while switching.")
+            atomic(entry, patched, mode)
+        reload_shell(candidate)
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError, KeyboardInterrupt):
+        marker.unlink(missing_ok=True)
+        if entry.read_bytes() == patched:
+            atomic(entry, clean, mode)
+        print("Preview did not start; restoring Stable.", file=sys.stderr)
+        reload_shell(STABLE)
+        raise
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", nargs="?", default="status", choices=("stage", "on", "off", "status"))
+    action = parser.parse_args().action
+    if action == "stage":
+        stage()
+        return
+    signature = os.getenv("HYPRLAND_INSTANCE_SIGNATURE")
+    if not signature or "/" in signature or not os.getenv("XDG_RUNTIME_DIR"):
+        raise ValueError("Run inside your Kuwai session.")
+    runtime = Path(os.environ["XDG_RUNTIME_DIR"]) / "kuwai"
+    marker = runtime / ("preview-" + signature)
+    if action == "status":
+        print("Preview selected: " + marker.read_text() if marker.exists() else "Preview off")
+        if (STATE / "channel").exists():
+            print("Login channel:", (STATE / "channel").read_text().strip())
+        if (BUILDS / "candidate").exists():
+            print("Staged:", (BUILDS / "candidate").read_text())
+        return
+    with (runtime / "preview.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        switch(action == "on", marker)
+    print("Preview active for this session" if action == "on" else "Stable active")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+        sys.exit(f"kuwai preview: {exc}")
