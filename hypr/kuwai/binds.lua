@@ -253,11 +253,8 @@ bind(S .. " + CTRL + ALT + P", "Screenshot the window you're in", shot .. "windo
 bind(S .. " + SHIFT + ALT + P", "Copy the text in a region (OCR)", shot .. "ocr")
 bind(S .. " + CTRL + SHIFT + P", "Screenshot this monitor", shot .. "monitor", { locked = true })
 bind("Print", "Screenshot every monitor", shot .. "all", { locked = true })
-bind(S .. " + CTRL + SHIFT + ALT + P", "Screenshot every monitor (75%)", shot .. "all", { locked = true })
 bind("SHIFT + Print", "Screenshot this monitor in 3 seconds", shot .. "delay")
-bind(S .. " + CTRL + ALT + L", "Screenshot this monitor in 3 seconds (75%)", shot .. "delay")
 bind(S .. " + Print", "Screenshot a scrolling window or webpage", shot .. "scroll")
-bind(S .. " + CTRL + L", "Screenshot a scrolling window or webpage (75%)", shot .. "scroll")
 bind(S .. " + SHIFT + P", "Pick a color", "hyprpicker -an")
 bind(S .. " + SHIFT + ALT + R", "Screen recording: set up or stop", kuwai("record"))
 bind(S .. " + SHIFT + ALT + space", "Screen recording: pause or resume", kuwai("record-pause"))
@@ -265,10 +262,8 @@ bind(S .. " + CTRL + ALT + R", "Record a region (again to stop)", BIN .. "/kuwai
 local reaper_run = K.q(BIN .. "/kuwai-launch") .. " -- " .. K.q(BIN .. "/kuwai-reaper") .. " "
 bind(S .. " + SHIFT + K", "Reaper: toggle floating capture pill", reaper_run .. "pill")
 bind(S .. " + CTRL + K", "Reaper: freeze-frame screenshot & snap", reaper_run .. "shot freeze")
-bind(S .. " + CTRL + ALT + K", "Reaper: screenshot & annotate", reaper_run .. "shot annotate")
 bind(S .. " + SHIFT + ALT + K", "Reaper: copy text from screen (OCR)", reaper_run .. "shot ocr")
 bind(S .. " + CTRL + SHIFT + K", "Reaper: recent captures & pins tray", reaper_run .. "pins")
-bind(S .. " + CTRL + SHIFT + L", "Reaper: scrolling / webpage screenshot", reaper_run .. "shot scroll")
 bind(S .. " + ALT + K", "Reaper: launch video & screenshot studio", reaper_run .. "studio")
 do
 	local runtime_dir = os.getenv("XDG_RUNTIME_DIR")
