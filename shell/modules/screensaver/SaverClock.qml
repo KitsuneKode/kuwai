@@ -37,7 +37,7 @@ ClockFace {
 
     Timer {
         interval: face.dark ? 45000 * 4 : 45000 + Math.random() * 30000; repeat: true
-        running: face.showing && face.visible && !Theme.reduceMotion && !Saver.screensOff
+        running: face.showing && !Theme.reduceMotion && face.visible && !Saver.screensOff
         onTriggered: {
             if (!face.drifting) {
                 face.driftX = face.roomX > 0 ? (face.x - face.areaW * face.margin) / face.roomX : 0.5;

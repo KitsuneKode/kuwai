@@ -9,7 +9,7 @@ Item {
     id: scene
     property bool running: true
     property bool soft: true
-    readonly property bool moving: running && visible && !Theme.reduceMotion && !Saver.screensOff
+    readonly property bool moving: running && !Theme.reduceMotion && visible && !Saver.screensOff
     readonly property var pal: Theme.borealisPalette
     readonly property real period: 3600
     property real t: Math.random() * 120
