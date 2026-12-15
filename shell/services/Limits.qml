@@ -248,7 +248,7 @@ Singleton {
         function retry(): void { root.retry(); }
     }
 
-    readonly property bool away: Saver.showing || Saver.locked || Saver.screensOff
+    readonly property bool away: Saver.sessionAway
     readonly property bool readerActive: wanted && !away && (panelShown || centerShown || !loaded || Agents.tally.working > 0 || Agents.tally.needs > 0 || exhausted.length > 0)
     property bool parked: false
     property string lastProvidersJson: ""

@@ -21,7 +21,7 @@ Singleton {
     id: root
 
     readonly property bool holdOff: Notifs.muted || Notifs.fullscreenNow || Notifs.sharing || Idle.inCall || Idle.dictating || Clipboard.recSince > 0
-    readonly property bool away: Saver.showing || Saver.screensOff || Saver.locked || (Idle.stWant.idle && Idle.stWant.watching === "")
+    readonly property bool away: Saver.sessionAway || (Idle.stWant.idle && Idle.stWant.watching === "")
     property var track: W.create(Date.now(), false)
     Component.onCompleted: track = W.create(Date.now(), away)
     onAwayChanged: {

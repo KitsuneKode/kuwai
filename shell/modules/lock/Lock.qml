@@ -48,7 +48,7 @@ Scope {
     property var openAfter: null
     property string openAfterRev: ""
     onOpenAfterChanged: openAfterRev = revOf(openAfter)
-    function revOf(i) { return i ? String(i.nid) + ":" + i.time + ":" + i.count : ""; }
+    function revOf(i) { return i ? String(i.nid) + ":" + i.time + ":" + i.count + ":" + i.rev : ""; }
     function pendingOpen() {
         const i = openAfter;
         if (!i || i.discard || Notifs.items.indexOf(i) < 0) return null;

@@ -7,6 +7,52 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def run_shots(tmp_path, missing):
+    source = (ROOT / "bin/kuwai-check").read_text()
+    setup = source[:source.index("read -r pid root")]
+    shots = source[source.index("if [ $SHOTS = 1 ]; then"):]
+    helpers = """
+root=$HOME
+git() { echo fixture; }
+qs() {
+    [[ "$1 $2 $3 $4 $5" == "ipc -p $root/shell call test" ]] || exit 2
+    echo "$6" >> "$HOME/calls"
+    if [[ $6 == "$MISSING" ]]; then echo "No such function" >&2; return 1; fi
+}
+sleep() { :; }
+hyprctl() { echo '[{"name":"fake","x":0,"y":0,"width":1920,"height":1080,"scale":1}]'; }
+grim() { echo captured > "$3"; }
+"""
+    return subprocess.run(["bash", "-c", setup + helpers + shots, "kuwai-check", "--shots"],
+                          env={"HOME": str(tmp_path), "PATH": "/usr/bin:/bin", "MISSING": missing},
+                          capture_output=True, text=True)
+
+
+def test_shots_stops_before_capture_on_compile_only_stable(tmp_path):
+    result = run_shots(tmp_path, "clear")
+    assert result.returncode == 1
+    assert "stable" in result.stderr and "test compile" in result.stderr
+    assert "dev tree" in result.stderr and "bin/kuwai-rehearse" in result.stderr
+    assert "✓ shots" not in result.stdout
+    assert not list(tmp_path.rglob("*.png"))
+
+
+def test_shots_rejects_a_later_failed_mutator_and_clears_the_fixture(tmp_path):
+    result = run_shots(tmp_path, "agents")
+    assert result.returncode == 1
+    assert "test agents" in result.stderr
+    assert "✓ shots" not in result.stdout
+    assert (tmp_path / "calls").read_text().splitlines()[-2:] == ["agents", "clear"]
+    assert not list(tmp_path.rglob("agents-*.png"))
+
+
+def test_shots_with_full_test_hook_captures_each_state(tmp_path):
+    result = run_shots(tmp_path, "")
+    assert result.returncode == 0, result.stderr
+    assert "✓ shots: 7" in result.stdout
+    assert len(list(tmp_path.rglob("*.png"))) == 7
+
+
 def test_only_a_mapped_in_process_player_counts_as_video():
     source = (ROOT / "bin/kuwai-check").read_text()
     function = re.search(r"^shell_scene\(\) \{.*?^\}", source, re.M | re.S).group()

@@ -32,7 +32,7 @@ describe("peeks wait while nobody can see them", () => {
 
   test("Notifs covers peeks while away and judges them from when you left", () => {
     const src = read("shell/services/Notifs.qml");
-    expect(src).toMatch(/readonly property bool away: Saver\.showing \|\| Saver\.locked \|\| Saver\.screensOff/);
+    expect(src).toMatch(/readonly property bool away: Saver\.sessionAway/);
     expect(src).toMatch(/peekObscured: Defer\.obscured\(\{[^}]*away: away \}\)/);
     expect(src).toMatch(/const at = Defer\.judgedAt\(Date\.now\(\), peekAwayAt\);/);
     expect(src).toMatch(/peekEntry\), at, 2\)/);
@@ -73,13 +73,44 @@ describe("a card tapped on the lock opens only that card, only now", () => {
   const lock = (/** @type {any[]} */ items) => functions("shell/modules/lock/Lock.qml", ["revOf", "pendingOpen"], {
     openAfter: null, openAfterRev: "", Notifs: { items }
   });
-  const mail = () => ({ nid: 7, time: T0, count: 1, app: "Mail", discard: false });
+  const mail = () => ({ nid: 7, time: T0, count: 1, rev: 0, app: "Mail", discard: false });
 
   test("the same notification, unchanged: it opens", () => {
     const m = mail();
     const s = lock([m]);
     s.openAfter = m; s.openAfterRev = s.revOf(m);
     expect(s.pendingOpen()).toBe(m);
+  });
+  test("a live refresh invalidates a tap even when time, count and id stay the same", () => {
+    const path = "shell/services/NotifItem.qml";
+    const source = read(path);
+    expect(source).toContain("property int rev: 0");
+    const fields = Array.from(source.matchAll(/property \w+ (\w+)/g), m => [m[1], undefined]);
+    const notification = { id: 7, actions: [], body: "Original" };
+    const m = functions(path, ["apply", "refresh", "absorb"], {
+      ...Object.fromEntries(fields), ...mail(), notification, bumps: 0,
+      NotifAdapters: { adapt: n => ({ app: "Mail", body: n.body }), lastingIcon: () => "" },
+      Notifs: { otpOf: () => "" }
+    });
+    m.item = m;
+    m.refresh();
+    const s = lock([m]);
+    s.openAfter = m;
+    s.openAfterRev = s.revOf(m);
+    expect(s.pendingOpen()).toBe(m);
+    notification.body = "Updated";
+    m.refresh();
+    expect(m.body).toBe("Updated");
+    expect([m.nid, m.time, m.count]).toEqual([7, T0, 1]);
+    expect(s.pendingOpen()).toBe(null);
+    s.openAfterRev = s.revOf(m);
+    notification.actions = [{ identifier: "default" }];
+    m.refresh();
+    expect(m.hasDefault).toBe(true);
+    expect(s.pendingOpen()).toBe(null);
+    const rev = m.rev;
+    m.absorb(notification, { app: "Mail", title: "Replacement" });
+    expect(m.rev).toBeGreaterThan(rev);
   });
   test("replaced in place since the tap, dismissed, or gone: nothing opens", () => {
     const m = mail();

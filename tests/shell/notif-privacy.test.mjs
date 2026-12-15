@@ -16,10 +16,20 @@ describe('where a chat message shows', () => {
     expect(hidden({ app: 'Bank', severity: 'critical', body: 'x' }, ctx({ sharing: true }))).toBe(true);
   });
   test('not a chat app: shown on the lock screen as before', () => expect(hidden({ app: 'Calendar', title: 'Standup', body: 'Room 2' }, ctx({ place: 'lock' }))).toBe(false));
-  test('a sender with no name, or a browser (web chats and mail arrive through it): who, not what, on the lock screen', () => {
-    for (const app of ['', '  ', 'Firefox', 'Google Chrome', 'Chromium', 'Brave', 'Zen', 'Vivaldi']) expect(hidden({ app, title: 'Anna', body: 'lunch at 12?' }, ctx({ place: 'lock' }))).toBe(true);
-    expect(hidden({ app: 'Firefox', title: 'Anna', body: 'x' }, ctx({ place: 'lock', mode: 'never' }))).toBe(false);
-    expect(hidden({ app: 'Firefox', title: 'Download done', body: 'x' }, ctx())).toBe(false);
+  test('the generic adapter keeps an unnamed notification private on the lock screen', () => {
+    const adapter = functions('shell/services/NotifAdapters.qml', ['generic'], { lookupEntry: () => null, imageOrIcon: () => '' });
+    const item = adapter.generic({ summary: 'Anna', body: 'lunch at 12?' });
+    expect(item.app).toBe('Notification');
+    expect(hidden(item, ctx({ place: 'lock' }))).toBe(true);
+    expect(hidden(item, ctx())).toBe(false);
+  });
+  test('unnamed senders and browsers follow lock privacy without changing the desktop', () => {
+    for (const app of ['', '  ', 'Notification', '  nOtIfIcAtIoN  ', 'Firefox', 'Google Chrome', 'Chromium', 'Brave', 'Zen', 'Vivaldi']) {
+      const item = { app, title: 'Anna', body: 'lunch at 12?' };
+      expect(hidden(item, ctx({ place: 'lock' }))).toBe(true);
+      expect(hidden(item, ctx({ place: 'lock', mode: 'never' }))).toBe(false);
+      expect(hidden(item, ctx())).toBe(false);
+    }
   });
 });
 

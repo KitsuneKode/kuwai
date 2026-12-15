@@ -399,7 +399,7 @@ FocusScope {
             property var jitter: Array(6).fill(1)
             property int tick: 0
             Timer {
-                running: peak.enabled; interval: Theme.saverFrameMs; repeat: true
+                running: peak.enabled; interval: Theme.meterFrameMs; repeat: true
                 onTriggered: {
                     wave.tick++;
                     const next = wave.level;

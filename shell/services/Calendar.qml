@@ -93,7 +93,7 @@ Singleton {
         stdout: StdioCollector { onStreamFinished: { root.events = root.parse(text); root.accounts = Sync.syncOf(text); root.read = true; root.fetchedAt = Date.now(); } }
     }
     property real fetchedAt: 0
-    readonly property bool away: Saver.showing || Saver.locked || Saver.screensOff
+    readonly property bool away: Saver.sessionAway
     onAwayChanged: if (!away && configured && (!read || Date.now() - fetchedAt >= 30 * 60 * 1000)) refresh()
     Timer { interval: 30 * 60 * 1000; running: root.configured && !root.away; repeat: true; onTriggered: root.refresh() }
 

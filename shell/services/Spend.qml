@@ -51,7 +51,7 @@ Singleton {
         return today + " · " + week;
     }
 
-    readonly property bool away: Saver.showing || Saver.locked || Saver.screensOff
+    readonly property bool away: Saver.sessionAway
     function clear() {
         if (wanted) return;
         if (Object.keys(providers).length > 0) providers = ({});

@@ -20,9 +20,12 @@ reading only: never edit, never copy code from a GPL one.
 
 ## The live session is the owner's
 
-The running shell is usually this checkout with file watching on: saving a
-file under `shell/` reloads their desktop. Work in `.worktrees/<name>/`, check
-there, then bring the change over in one go.
+Check which tree the running shell uses. Stable has `devWatch` off and exposes
+only `test compile` on the `test` IPC target. Dev checkouts load the full
+`TestHook` for `bin/kuwai-check --shots` and watch files while unlocked.
+Saving under the active dev tree's `shell/` reloads the desktop. Work in
+`.worktrees/<name>/`, check there, then bring the change over in one go.
+`bin/kuwai-rehearse` stages its own scenes in isolation on either channel.
 
 - Never type synthetic text, move the pointer, open a keyboard-grabbing panel,
   or play/pause media to test. Use `qs ipc -p shell call test …` and `grim`.

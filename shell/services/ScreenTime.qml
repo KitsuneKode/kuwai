@@ -237,7 +237,7 @@ Singleton {
         actionProc.running = true;
     }
 
-    readonly property bool away: Saver.showing || Saver.locked || Saver.screensOff
+    readonly property bool away: Saver.sessionAway
     function clear() {
         if (watchers > 0 || staged) return;
         dayData = ST.emptyDay();

@@ -15,7 +15,7 @@ Singleton {
     property int total: 0
     signal installed()
 
-    readonly property bool away: Saver.showing || Saver.locked || Saver.screensOff
+    readonly property bool away: Saver.sessionAway
     function cool() {
         if (activePack !== "" || Island.panel === "theme") return;
         if (catalog.length === 0 && catalogState === "") return;

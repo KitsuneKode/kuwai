@@ -10,6 +10,7 @@ QtObject {
     property Notification notification
     property int nid: -1              // D-Bus id, to reattach after a reload
     property real time: Date.now()
+    property int rev: 0
 
     property string app
     property string title
@@ -90,6 +91,7 @@ QtObject {
     }
 
     function apply(n, a) {
+        rev += 1;
         nid = n.id;
         app = a.app || "";
         title = a.title || "";

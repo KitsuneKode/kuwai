@@ -438,7 +438,7 @@ Singleton {
         id: iconResolve
         stdout: StdioCollector { onStreamFinished: root.applyIconResolutions(text) }
     }
-    readonly property bool away: Saver.showing || Saver.locked || Saver.screensOff
+    readonly property bool away: Saver.sessionAway
     property bool refreshIcons: false
     onAwayChanged: if (!away && refreshIcons) { refreshIcons = false; iconScan.restart(); }
     Connections {

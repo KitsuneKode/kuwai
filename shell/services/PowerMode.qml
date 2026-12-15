@@ -150,7 +150,7 @@ Singleton {
     readonly property string nvPci: watchingNvidia ? gpu.nvidiaPci || "" : ""
     FileView { id: nvPower; path: root.nvPci ? "/proc/driver/nvidia/gpus/" + root.nvPci + "/power" : ""; printErrors: false }
     FileView { id: nvRuntime; path: root.nvPci ? "/sys/bus/pci/devices/" + root.nvPci + "/power/runtime_status" : ""; printErrors: false }
-    readonly property bool away: Saver.showing || Saver.locked || Saver.screensOff
+    readonly property bool away: Saver.sessionAway
     Timer {
         interval: 5000; repeat: true; running: root.watchingNvidia && !root.away
         onTriggered: { nvPower.reload(); nvRuntime.reload(); }

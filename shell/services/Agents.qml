@@ -24,7 +24,7 @@ Singleton {
     property var desktopFeed: []
     property bool desktopReady: false
     property string lastDesktopJson: ""
-    readonly property bool away: Saver.showing || Saver.locked || Saver.screensOff
+    readonly property bool away: Saver.sessionAway
     onAwayChanged: if (!away) {
         now = Date.now();
         if (!desktopPinned) {

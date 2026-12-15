@@ -20,7 +20,7 @@ Singleton {
     property var glyphs: []
     property bool wantEmoji: false
     property bool wantGlyphs: false
-    readonly property bool away: Saver.showing || Saver.locked || Saver.screensOff
+    readonly property bool away: Saver.sessionAway
     function cool() {
         if (Island.panel === "launcher") return;
         const had = wantEmoji || wantGlyphs || emoji.length > 0 || glyphs.length > 0;

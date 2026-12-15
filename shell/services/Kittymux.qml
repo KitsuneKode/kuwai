@@ -144,7 +144,7 @@ Singleton {
         return null;
     }
     property real now: Date.now()
-    readonly property bool away: Saver.showing || Saver.locked || Saver.screensOff
+    readonly property bool away: Saver.sessionAway
     onAwayChanged: if (!away && available) {
         now = Date.now();
         inboxFile.reload();

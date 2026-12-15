@@ -164,7 +164,7 @@ describe('wellbeing break tracking', () => {
 describe('wellbeing wiring', () => {
   const qml = read('shell/services/Wellbeing.qml');
   test('break and sleep follow the same attention as Screen Time', () => {
-    expect(qml).toContain('Saver.showing || Saver.screensOff || Saver.locked || (Idle.stWant.idle && Idle.stWant.watching === "")');
+    expect(qml).toContain('Saver.sessionAway || (Idle.stWant.idle && Idle.stWant.watching === "")');
     expect(qml).toContain('W.setAway(track, now, away, backMs)');
     expect(qml).not.toContain('timeout: 300');
     expect(qml).toMatch(/holdOff \|\| root\.away \|\| here\.isIdle/);
@@ -174,7 +174,7 @@ describe('wellbeing wiring', () => {
   });
   test('the welcome back counts from the start of the whole absence', () => {
     const m = read('shell/services/Moments.qml');
-    expect(m).toContain('readonly property bool screenAway: Saver.showing || Saver.screensOff || Saver.locked');
+    expect(m).toContain('readonly property bool screenAway: Saver.sessionAway');
     expect(m).toContain('const from = awaySince > 0 ? Math.min(awaySince, since) : since;');
     expect(m).toContain('if (recap(from)) return;');
   });

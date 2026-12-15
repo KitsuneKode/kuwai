@@ -59,7 +59,7 @@ Singleton {
 
     readonly property string bin: Paths.bin + "/kuwai-t3"
     readonly property string userdata: Quickshell.env("T3_USERDATA") || Quickshell.env("HOME") + "/.t3/userdata"
-    readonly property bool away: Saver.locked || Saver.screensOff || Saver.showing
+    readonly property bool away: Saver.sessionAway
     property bool settling: false        // the log changed: reading until two answers agree
     property bool lastChanged: false
     FileView {
