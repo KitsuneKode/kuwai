@@ -50,6 +50,15 @@ ClockFace {
         }
     }
 
+    Rectangle {
+        visible: Notifs.awayNews && !face.dark
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: Theme.sp(Theme.s2); height: width; radius: width / 2
+        color: face.soft
+        opacity: face.dim
+        Accessible.role: Accessible.StaticText
+        Accessible.name: "New notifications"
+    }
     ClockChip {
         visible: Weather.ok && !face.dark
         anchors.horizontalCenter: parent.horizontalCenter

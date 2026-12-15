@@ -563,10 +563,11 @@ Singleton {
     readonly property int cardLevelMs: 600
     readonly property int cardGoWaitMs: 260
     readonly property int cardUnlinkMs: 420
-    readonly property int unlockLeadMs: 60
-    readonly property int unlockMs: 460
+    readonly property int unlockLeadMs: 40
+    readonly property int unlockMs: reduceMotion ? durInstant : 380
     readonly property int lockEnterMs: 460
     readonly property int markNewsMs: 4000
+    readonly property int lockPeekMs: 7000
     readonly property int unlockReleaseMs: (reduceMotion ? 0 : unlockLeadMs) + unlockMs + 20
     readonly property int shackleWaitMs: 380
     readonly property int shackleShutMs: 260
@@ -592,6 +593,8 @@ Singleton {
     readonly property int saverMoveMs: 6000
     readonly property int saverFrameMs: 66
     readonly property int saverLongFadeMs: 5000
+    readonly property int saverVeilInMs: 900
+    readonly property int saverVeilOutMs: 220
     readonly property int saverPhotoFadeMs: 4000
     readonly property int saverPulseMs: 3200
     readonly property real saverLongDim: 0.5

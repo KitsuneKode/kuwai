@@ -48,17 +48,29 @@ Item {
     width: 0; height: 0
     onOpenChanged: {
         count(open);
-        if (open) { stack = []; k.target = 1; }
+        if (open) { stack = []; aim(); k.target = 1; }
         else { k.target = 0; byKeys = false; closed(); }
     }
     function close() { open = false; }
+    property real originX: (pop.implicitWidth - 24) / 2
+    function originFor(centre, menuW, roomW) {
+        const half = (menuW - 24) / 2;
+        if (!(roomW > 0) || !Number.isFinite(centre)) return half;
+        const left = Math.max(0, Math.min(roomW - menuW, centre - menuW / 2));
+        return Math.max(0, Math.min(menuW - 24, centre - left - 12));
+    }
+    function aim() {
+        const a = anchorItem;
+        originX = a ? originFor(a.mapToItem(null, a.width / 2, 0).x, pop.implicitWidth, a.Window.width) : (pop.implicitWidth - 24) / 2;
+    }
+    function slideIn() { if (!Theme.reduceMotion) slide.restart(); }
     function trigger(entry) {
         if (!entry || !entry.enabled || entry.isSeparator) return;
-        if (entry.hasChildren) { stack = [...stack, { entry: entry, title: entry.text }]; slide.restart(); if (byKeys) Qt.callLater(lightFirst); return; }
+        if (entry.hasChildren) { stack = [...stack, { entry: entry, title: entry.text }]; slideIn(); if (byKeys) Qt.callLater(lightFirst); return; }
         entry.triggered();
         if (!entry.keepOpen) close();
     }
-    function back() { if (stack.length) { stack = stack.slice(0, -1); slide.restart(); if (byKeys) Qt.callLater(lightFirst); } }
+    function back() { if (stack.length) { stack = stack.slice(0, -1); slideIn(); if (byKeys) Qt.callLater(lightFirst); } }
 
     // 0 hidden → 1 shown: 160 ms ease-out in, 110 ms out.
     QtObject {
@@ -108,8 +120,8 @@ Item {
             implicitHeight: list.contentHeight + (tm.stack.length ? header.height + 4 : 0) + 12
             height: Math.min(560, implicitHeight)
             opacity: k.value
-            scale: 0.96 + 0.04 * k.value
-            transformOrigin: Item.Top
+            readonly property real grow: Theme.reduceMotion ? 1 : 0.96 + 0.04 * k.value
+            transform: Scale { origin.x: tm.originX; origin.y: 0; xScale: card.grow; yScale: card.grow }
             HoverHandler { id: cardHover }
             Accessible.role: Accessible.PopupMenu
             Accessible.name: tm.stack.length ? (tm.stack[tm.stack.length - 1].title || "Menu").replace(/_/g, "") : "Menu"

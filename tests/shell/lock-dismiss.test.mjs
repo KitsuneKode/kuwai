@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import * as Otp from '../../shell/services/otp.mjs';
+import * as Privacy from '../../shell/services/notifPrivacy.mjs';
 import { hidden } from '../../shell/services/notifPrivacy.mjs';
 import { functions } from '../helpers/qml.mjs';
 
@@ -11,9 +12,10 @@ function stack(items, o) {
     items,
     otpOf: Otp.otpOf, otpLikely: Otp.otpLikely, codeShaped: Otp.codeShaped,
     lockHidden: i => hidden(i, ctx),
+    urgent: i => !!i && (i.severity === 'critical' || i.urgency === 2),
     remove(i) { removed.push(i); Notifs.items = Notifs.items.filter(x => x !== i); }
   };
-  const s = functions('shell/modules/lock/LockNotifs.qml', ['key', 'isCode', 'guarded', 'members', 'clear', 'preview', 'heading'], { Notifs });
+  const s = functions('shell/modules/lock/LockNotifs.qml', ['key', 'isCode', 'guarded', 'members', 'clear', 'preview', 'heading'], { Notifs, Privacy });
   s.removed = removed;
   s.Notifs = Notifs;
   return s;
@@ -52,6 +54,23 @@ describe('clearing a notification from the lock screen', () => {
   test('with messages shown in full on the lock, a chat clears like the rest', () => {
     const s = stack([chat], { mode: 'never' });
     expect(s.clear('anna')).toBe(true);
+  });
+  test('a critical alert stays until someone unlocks and deals with it', () => {
+    const fire = { nid: 5, time: 5, app: 'Smoke alarm', title: 'Kitchen', body: 'Smoke detected', severity: 'critical', groupKey: 'smoke' };
+    const urgent = { nid: 6, time: 6, app: 'Pager', title: 'Prod down', body: 'API 500s', urgency: 2, groupKey: 'pager' };
+    const s = stack([fire, urgent, build]);
+    expect(s.clear('smoke')).toBe(false);
+    expect(s.clear('pager')).toBe(false);
+    expect(s.guarded([build, fire])).toBe(true);
+    expect(s.removed).toEqual([]);
+    expect(s.clear('ci')).toBe(true);
+  });
+  test('a long message shows one short line on the lock, never the whole of it', () => {
+    const long = { nid: 7, time: 7, app: 'CI', title: 'Report', body: 'step '.repeat(400) + 'secret-tail', groupKey: 'report' };
+    const line = stack([long]).preview(long);
+    expect(line.length).toBeLessThanOrEqual(Privacy.LOCK_GLANCE);
+    expect(line).not.toContain('secret-tail');
+    expect(line.endsWith('…')).toBe(true);
   });
   test('the card says why in plain words', () => {
     const s = stack([chat, code]);

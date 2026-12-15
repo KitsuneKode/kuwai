@@ -286,7 +286,7 @@ Scope {
     }
 
     property real level: showing ? 1 : 0
-    Behavior on level { NumberAnimation { duration: root.showing ? 900 : 220; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+    Behavior on level { NumberAnimation { duration: root.showing ? Theme.saverVeilInMs : Theme.saverVeilOutMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
     readonly property bool veiling: !Theme.reduceMotion && level > 0.001 && level < 0.999
 
     Variants {

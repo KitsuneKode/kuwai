@@ -10,11 +10,11 @@
 // at the top and the rest make room. A click asks for the password and
 // opens that notification once you're in (`tapped(item)`).
 import QtQuick
-import Quickshell.Services.Notifications
 import Quickshell.Widgets
 import qs.config
 import qs.components
 import qs.services
+import "../../services/notifPrivacy.mjs" as Privacy
 
 Column {
     id: stack
@@ -24,10 +24,7 @@ Column {
     width: Theme.sp(430)
     readonly property real move: Theme.reduceMotion ? 0 : 1
 
-    function notable(i) {
-        return !i.discard && !Notifs.isRead(i)
-            && (i.severity === "critical" || i.severity === "warning" || i.urgency === NotificationUrgency.Critical || i.hasDefault || (i.actions && i.actions.length));
-    }
+    function notable(i) { return Notifs.notable(i); }
     function key(i) { return i.groupKey || (i.nid + ":" + i.time); }
     // Newest first, one entry per group: { k, item (the newest), count }.
     readonly property var groups: {
@@ -41,11 +38,26 @@ Column {
     }
     property real room: Infinity
     function fits(total, room, each, gap, note) {
+        const h = k => Array.isArray(each) ? Number(each[k]) || 0 : each;
         let n = Math.min(3, total);
-        while (n > 0 && n * each + (n - 1) * gap + (n < total ? gap + note : 0) > room) n--;
+        const used = m => { let t = 0; for (let k = 0; k < m; k++) t += h(k); return t; };
+        while (n > 0 && used(n) + (n - 1) * gap + (n < total ? gap + note : 0) > room) n--;
         return n;
     }
-    readonly property var shownGroups: groups.slice(0, fits(groups.length, room, Theme.sp(90), spacing, Theme.sp(18)))
+    function guardNote(g) { return guarded(members(g.k)) && !isCode(g.item) && !Notifs.lockHidden(g.item); }
+    function cardHeight(g) {
+        const i = g.item;
+        const sub = probeSub.implicitHeight;
+        const words = sub + 2 + probeHead.implicitHeight
+            + (preview(i) !== "" ? 2 + probeBody.implicitHeight : 0)
+            + (!!i.status && !Notifs.lockHidden(i) ? 2 + 2 + Math.max(Theme.sp(13), sub) : 0)
+            + (guardNote(g) ? 2 + 2 + sub : 0);
+        return Math.max(Theme.sp(64), Math.max(Theme.sp(38) + 28, words + 27)) + (g.count > 1 ? 8 : 0);
+    }
+    Label { id: probeSub; visible: false; text: "Ag"; size: Theme.tSub; weight: Theme.wMedium }
+    Label { id: probeHead; visible: false; text: "Ag"; size: Theme.tCallout; weight: Theme.wSemibold }
+    Label { id: probeBody; visible: false; text: "Ag"; size: Theme.tBody; weight: Theme.wMedium }
+    readonly property var shownGroups: groups.slice(0, fits(groups.length, room, groups.slice(0, 3).map(cardHeight), spacing, probeBody.implicitHeight + Theme.s2))
     readonly property var byKey: { const m = {}; for (const g of groups) m[g.k] = g; return m; }
 
     // A code can sit in the title as well as the body ("123456 is your
@@ -64,10 +76,10 @@ Column {
     function preview(i) {
         if (isCode(i)) return "Unlock to see the code";
         if (Notifs.lockHidden(i)) return "Unlock to read";
-        return String(i.body || "").replace(/\s+/g, " ").trim();
+        return Privacy.glance(i.body);
     }
 
-    function guarded(list) { return list.some(i => Notifs.lockHidden(i) || isCode(i)); }
+    function guarded(list) { return list.some(i => Notifs.lockHidden(i) || isCode(i) || Notifs.urgent(i)); }
     function members(k) { return Notifs.items.filter(i => key(i) === k); }
     function clear(k) {
         const all = members(k);
@@ -136,7 +148,7 @@ Column {
             readonly property string line: stack.preview(item)
             readonly property bool stacked: group.count > 1
             readonly property bool guarded: stack.guarded(stack.members(k))
-            readonly property bool guardNote: guarded && !stack.isCode(item) && !Notifs.lockHidden(item)
+            readonly property bool guardNote: stack.guardNote(group)
             width: list.width
             height: face.height + (stacked ? 8 : 0)
 
@@ -155,8 +167,10 @@ Column {
                     edgeColor: Theme.edge(1)
                 }
             }
-            Item {
+            Pressable {
                 id: face
+                row: true
+                cornerRadius: faceBg.radius
                 width: parent.width
                 height: Math.max(Theme.sp(64), Math.max(iconBox.height + 28, words.implicitHeight + 27))
 
@@ -164,7 +178,7 @@ Column {
                     id: faceBg
                     anchors.fill: parent
                     radius: 20
-                    property real frost: over.hovered ? Theme.wash(4).a : Theme.platter.a
+                    property real frost: face.hovered ? Theme.wash(4).a : Theme.platter.a
                     Behavior on frost { NumberAnimation { duration: Theme.colorMs } }
                     tint: Theme.plated(stack.plate, frost)
                     sheen: 0
@@ -273,24 +287,18 @@ Column {
                         color: Qt.rgba(1, 1, 1, 0.62)
                     }
                 }
-                HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: stack.tapped(card.item) }
+                onActivated: stack.tapped(card.item)
                 // The keyboard's way to the same two things: Enter asks to open it,
                 // Delete clears the conversation (as a swipe does).
-                activeFocusOnTab: true
-                Keys.onPressed: e => {
-                    if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { stack.tapped(card.item); e.accepted = true; }
-                    else if (e.key === Qt.Key_Delete) {
+                onKeyPressed: e => {
+                    if (e.key === Qt.Key_Delete) {
                         stack.clear(card.k);
                         e.accepted = true;
                     }
                 }
-                FocusRing { cornerRadius: faceBg.radius }
                 // Only what the lock screen already shows (its heading and line, never more).
-                Accessible.role: Accessible.Button
                 Accessible.name: (card.item.app || "Notification") + ": " + stack.heading(card.item)
                 Accessible.description: card.line + (statusRow.visible ? ". " + card.item.status : "") + (card.guardNote ? ". Unlock to clear" : "")
-                Accessible.onPressAction: stack.tapped(card.item)
                 // Swipe it away, either way: the shell's one swipe (components/
                 // SwipeAway), as in the notch's list and the center. It follows the
                 // pointer 1:1 and fades with the distance; past 40 % of its width or

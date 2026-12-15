@@ -68,7 +68,8 @@ class LockEntrance(unittest.TestCase):
         self.assertRegex(view, r"source: !view\.preview \|\| view\.u > 0 \? view\.desktopSource : \"\"\n[^\n]*\n[^\n]*\n\s+asynchronous: false")
         island = read("shell/modules/lock/LockIsland.qml")
         self.assertIn("onEnteredChanged: lockMoment()", island)
-        self.assertIn("LockIsland { lock: view.lock; preview: view.preview; entered: view.entered }", view)
+        self.assertIn("LockIsland { id: lockIsland; lock: view.lock; preview: view.preview; entered: view.entered; resting: view.resting }", view)
+        self.assertLess(view.index("LockRest { id: rest;"), view.index("LockIsland { id: lockIsland;"), "the island draws above the rest")
 
 
 class CaffeineIsQuiet(unittest.TestCase):

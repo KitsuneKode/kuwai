@@ -9,6 +9,8 @@
 export const chatApps = /\b(zapzap|whatsapp|telegram|signal|discord|slack|element|messenger|beeper)\b/i;
 export const mailApps = /\b(gmail|mail|thunderbird|betterbird|evolution|geary|kmail|mailspring|outlook|proton ?mail|tutanota|fastmail)\b/i;
 export const textApps = /\b(sms|messages|kde ?connect|kdeconnect)\b/i;
+export const webApps = /\b(firefox|librewolf|floorp|zen|chrom(e|ium)|brave|vivaldi|opera|microsoft edge|epiphany|gnome web|falkon|qutebrowser)\b/i;
+export const LOCK_GLANCE = 96;
 
 /** @param {PrivacyItem} item @returns {boolean} */
 export function personal(item) {
@@ -17,6 +19,19 @@ export function personal(item) {
 }
 
 export const sensitiveText = /\b(password|passcode|passphrase|cvv|upi pin|atm pin|pin is|card (number|ending)|account (number|no))\b/i;
+
+/** @param {PrivacyItem} item @returns {boolean} */
+export function unvouched(item) {
+    const app = String(item.app || "").trim();
+    return app === "" || webApps.test(app);
+}
+
+/** @param {unknown} text @param {number} [max] @returns {string} */
+export function glance(text, max) {
+    const cap = max || LOCK_GLANCE;
+    const line = String(text || "").replace(/\s+/g, " ").trim();
+    return line.length > cap ? line.slice(0, cap - 1).trimEnd() + "…" : line;
+}
 
 /** @param {unknown} list @returns {string[]} */
 export function senders(list) {
@@ -37,7 +52,7 @@ export function hidden(item, ctx) {
     if (fromPrivateSender(item, ctx.privateSenders)) return true;
     if (sensitiveText.test(String(item.title || "") + " " + String(item.body || ""))) return true;
     const mine = personal(item);
-    if (ctx.place === "lock") return mine && ctx.mode !== "never";
+    if (ctx.place === "lock") return (mine || unvouched(item)) && ctx.mode !== "never";
     if (urgent) return false;
     return mine && ctx.mode === "always";
 }

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { hidden, toggleSender, fromPrivateSender } from '../../shell/services/notifPrivacy.mjs';
+import { hidden, toggleSender, fromPrivateSender, glance, LOCK_GLANCE } from '../../shell/services/notifPrivacy.mjs';
 
 const chat = { app: 'ZapZap', title: 'Anna', body: 'lunch at 12?' };
 const ctx = (o) => Object.assign({ sharing: false, place: 'desktop', mode: 'lock', privateSenders: '' }, o);
@@ -16,6 +16,22 @@ describe('where a chat message shows', () => {
     expect(hidden({ app: 'Bank', severity: 'critical', body: 'x' }, ctx({ sharing: true }))).toBe(true);
   });
   test('not a chat app: shown on the lock screen as before', () => expect(hidden({ app: 'Calendar', title: 'Standup', body: 'Room 2' }, ctx({ place: 'lock' }))).toBe(false));
+  test('a sender with no name, or a browser (web chats and mail arrive through it): who, not what, on the lock screen', () => {
+    for (const app of ['', '  ', 'Firefox', 'Google Chrome', 'Chromium', 'Brave', 'Zen', 'Vivaldi']) expect(hidden({ app, title: 'Anna', body: 'lunch at 12?' }, ctx({ place: 'lock' }))).toBe(true);
+    expect(hidden({ app: 'Firefox', title: 'Anna', body: 'x' }, ctx({ place: 'lock', mode: 'never' }))).toBe(false);
+    expect(hidden({ app: 'Firefox', title: 'Download done', body: 'x' }, ctx())).toBe(false);
+  });
+});
+
+describe('a glance at a message, as the lock shows it', () => {
+  test('one line, at most LOCK_GLANCE characters', () => {
+    expect(glance('  lunch\n\n at 12? ')).toBe('lunch at 12?');
+    const g = glance('word '.repeat(100));
+    expect(g.length).toBeLessThanOrEqual(LOCK_GLANCE);
+    expect(g.endsWith('…')).toBe(true);
+    expect(glance(undefined)).toBe('');
+    expect(glance('abcdef', 4)).toBe('abc…');
+  });
 });
 
 describe('what is sensitive whoever sends it', () => {

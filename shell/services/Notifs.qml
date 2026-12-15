@@ -85,8 +85,8 @@ Singleton {
     property bool held: false
     property bool toastsPinned: false
 
-    // A new toast was shown: the stack follows it to the focused monitor.
-    signal arrived()
+    // A new notification came in, shown or held: the lock's island hears it.
+    signal arrived(var item)
 
     // The front toast as Popups last laid it out ({ screen, height } or
     // null): where the center morphs out of when it opens over the stack.
@@ -113,8 +113,12 @@ Singleton {
     // urgent (critical / a warning) or carrying something to do (an action).
     // The island keeps a dot for them and lists them, with their buttons, when
     // you hover its bell. Newest first.
-    readonly property var missed: items.filter(i => !isRead(i) && !i.popup && !i.discard && !i.quiet && !(Settings.bar === "island" && Triage.isAgent(i))
-        && (i.severity === "critical" || i.severity === "warning" || i.urgency === NotificationUrgency.Critical || i.hasDefault || (i.actions && i.actions.length)))
+    function urgent(i) { return !!i && (i.severity === "critical" || i.urgency === NotificationUrgency.Critical); }
+    function notable(i) {
+        return !!i && !isRead(i) && !i.discard && !i.quiet
+            && (urgent(i) || i.severity === "warning" || i.hasDefault || (i.actions && i.actions.length > 0));
+    }
+    readonly property var missed: items.filter(i => notable(i) && !i.popup && !(Settings.bar === "island" && Triage.isAgent(i)))
         .sort((a, b) => b.time - a.time)
     // Of those, the ones a hidden island stays out for (IslandBar.outNow).
     readonly property bool missedUrgent: missed.some(i => i.severity === "critical" || i.urgency === NotificationUrgency.Critical)
@@ -267,7 +271,7 @@ Singleton {
         // the notch says it then, once.
         else if (item.jump) Moments.kittyNote(item);
         else if (!calm && islandFor(item)) showPeek(item);
-        if (item.popup) arrived();
+        arrived(item);
     }
 
     // ── Privacy: hide message bodies for chat/mail apps (title = who) ─────
@@ -359,14 +363,23 @@ Singleton {
         peekExpanded = false; peekFor.interval = 5000;
         if (!peek) peekOn = ""; else if (!peekOn || !Screens.present(peekOn)) peekOn = Screens.focusedName;
     }
-    readonly property bool peekObscured: Defer.obscured({ authShowing: Island.authShowing, panelOpen: Island.panel !== "", centerOpen: centerOpen })
+    readonly property bool peekObscured: Defer.obscured({ authShowing: Island.authShowing, panelOpen: Island.panel !== "", centerOpen: centerOpen, away: away })
+    property real peekAwayAt: 0
+    property real awaySince: 0
+    onAwayChanged: {
+        awaySince = away ? Date.now() : 0;
+        if (away && peekAwayAt <= 0) peekAwayAt = Date.now();
+    }
+    readonly property bool awayNews: away && awaySince > 0 && items.some(i => i.time >= awaySince && notable(i))
     readonly property bool peekPaused: peekHeld || peekObscured
     readonly property int peekLine: peekObscured ? Defer.MAX_HELD - 1 : 2
     function peekEntry(i) { return Defer.entry(String(i.nid), Defer.classOfPeek({ critical: i.severity === "critical" }, isCode(i)), i.time || Date.now(), 5000, i); }
     onPeekObscuredChanged: {
         if (peekObscured) { peekFor.stop(); return; }
+        const at = Defer.judgedAt(Date.now(), peekAwayAt);
+        peekAwayAt = 0;
         if (!peek) return;
-        const r = Defer.resume(peekEntry(peek), peekQueue.filter(i => !i.discard && !i.leaving).map(peekEntry), Date.now(), 2);
+        const r = Defer.resume(peekEntry(peek), peekQueue.filter(i => !i.discard && !i.leaving).map(peekEntry), at, 2);
         peekQueue = r.rest.map(e => e.payload);
         peek = r.show ? r.show.payload : null;
         if (!peek) return;
@@ -386,7 +399,7 @@ Singleton {
             return;
         }
         // The line is full: a toast instead, so nothing is lost or late.
-        if (!item.popup && interrupts(item)) { item.popup = true; arrived(); }
+        if (!item.popup && interrupts(item)) item.popup = true;
     }
     function nextPeek() {
         const q = peekQueue.filter(i => !i.discard && !i.leaving);

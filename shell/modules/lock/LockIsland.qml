@@ -11,6 +11,7 @@
 // `lock` is the lock's state (Lock.qml: leaving); `preview` skips the
 // locking moment (the off-screen render).
 import QtQuick
+import Quickshell.Widgets
 import qs.config
 import qs.components
 import qs.services
@@ -20,8 +21,9 @@ Item {
     required property var lock
     property bool preview: false
     property bool entered: true
+    property bool resting: false
     anchors.horizontalCenter: parent.horizontalCenter
-    y: Settings.islandStyle === "notch" ? -20 : 10
+    y: Settings.islandStyle === "notch" ? 0 : 10
     width: pill.width; height: pill.height
     readonly property real move: Theme.reduceMotion ? 0 : 1
 
@@ -34,16 +36,36 @@ Item {
     readonly property bool unlocking: !!lock && lock.leaving
 
     property var done: null
-    Connections { target: Timers; function onFinished(t) { island.done = t; doneFor.restart(); bump.restart(); } }
+    Connections { target: Timers; function onFinished(t) { island.done = t; doneFor.restart(); island.swellOnce(); } }
     Timer { id: doneFor; interval: 4000; onTriggered: island.done = null }
     readonly property var timer: done || Timers.next
     property var last: null
     onTimerChanged: if (timer) last = timer
 
-    readonly property string mode: unlocking ? "unlock" : locking ? "lock" : Alarms.ringing ? "alarm" : timer ? "timer" : ""
+    property var peeked: null
+    readonly property var peek: peeked && !peeked.discard ? peeked : null
+    Timer { id: peekFor; interval: Theme.lockPeekMs; onTriggered: island.peeked = null }
+    Connections { target: Notifs; function onArrived(item) { island.offer(item); } }
+    function offer(i) {
+        if (preview || !Notifs.notable(i)) return;
+        if (!Notifs.urgent(i) && (resting || Notifs.muted)) return;
+        peeked = i;
+        peekFor.restart();
+        swellOnce();
+    }
+    function peekTitle(i) {
+        if (!i || Notifs.lockHidden(i) || Notifs.otpOf(i) !== "" || Notifs.otpLikely(i)) return "";
+        return String(i.title || "").replace(/\s+/g, " ").trim();
+    }
+    readonly property bool lifts: !!done || (!!peek && Notifs.urgent(peek))
+
+    readonly property string mode: unlocking ? "unlock" : locking ? "lock" : Alarms.ringing ? "alarm" : peek ? "notif" : timer ? "timer" : ""
     property string drawn: ""
-    onModeChanged: { if (mode) drawn = mode; if (mode === "alarm") bump.restart(); }
-    onUnlockingChanged: if (unlocking) { shackleUp.restart(); bump.restart(); }
+    property var shownPeek: null
+    onPeekChanged: if (peek) shownPeek = peek
+    onModeChanged: { if (mode) drawn = mode; if (mode === "alarm") swellOnce(); }
+    onUnlockingChanged: if (unlocking) { shackleUp.restart(); swellOnce(); }
+    function swellOnce() { if (!Theme.reduceMotion) bump.restart(); }
 
     Spring { id: open; tier: Theme.springSlow; target: island.mode ? 1 : 0 }
     readonly property real o: Theme.reduceMotion ? (mode ? 1 : 0) : Math.max(0, open.value)
@@ -98,104 +120,152 @@ Item {
     }
 
     // ── The pill ─────────────────────────────────────────────────────────
-    Rectangle {
+    Item {
         id: pill
         property real swell: 0
+        readonly property bool notch: Settings.islandStyle === "notch"
         readonly property real full: row.implicitWidth + 28
         anchors.horizontalCenter: parent.horizontalCenter
         width: 34 + (full - 34) * Math.min(1, island.o) + swell * 14
-        height: (Settings.islandStyle === "notch" ? 54 : 36) + swell * 4
+        height: (notch ? 34 : 36) + swell * 4
         Behavior on width { enabled: island.o >= 1 && !Theme.reduceMotion; NumberAnimation { duration: Theme.settleMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-        radius: 18
-        color: "black"
         transform: Translate { y: -(1 - Math.min(1, island.o)) * 14 * island.move }
         opacity: Math.min(1, island.o * 2)
-        clip: true
 
-        Row {
-            id: row
-            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Settings.islandStyle === "notch" ? 9 : 8 }
-            spacing: 9
-            opacity: Math.max(0, (island.o - 0.45) / 0.55)
+        Rectangle { visible: !pill.notch; anchors.fill: parent; radius: height / 2; color: "black" }
+        NotchShape { visible: pill.notch; x: -ear; w: pill.width; h: pill.height; ear: 9; radius: Theme.r3; fill: "black" }
 
-            // Locking, unlocking.
-            Padlock {
-                visible: island.drawn === "lock" || island.drawn === "unlock"
-                anchors.verticalCenter: parent.verticalCenter
-                ink: island.drawn === "unlock" ? Theme.positive : "white"
-            }
-            Label {
-                visible: island.drawn === "unlock"
-                anchors.verticalCenter: parent.verticalCenter
-                text: "Unlocked"
-                size: Theme.tBody; weight: Theme.wSemibold
-                color: Theme.positive
-            }
+        Item {
+            anchors.fill: parent
+            clip: true
+            Row {
+                id: row
+                anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: pill.notch ? 9 : 8 }
+                spacing: 9
+                opacity: Math.max(0, (island.o - 0.45) / 0.55)
 
-            // An alarm, ringing.
-            Icon {
-                visible: island.drawn === "alarm"
-                anchors.verticalCenter: parent.verticalCenter
-                color: Theme.orange
-                name: "alarm"
-                size: Theme.glyphS
-            }
-            Label {
-                visible: island.drawn === "alarm"
-                anchors.verticalCenter: parent.verticalCenter
-                text: Alarms.ringing ? Alarms.ringing.label : ""
-                size: Theme.tBody; weight: Theme.wSemibold
-            }
-            Repeater {
-                model: island.drawn === "alarm" ? [{ id: "snooze", text: "Snooze" }, { id: "stop", text: "Stop" }] : []
-                Rectangle {
-                    required property var modelData
+                // Locking, unlocking.
+                Padlock {
+                    visible: island.drawn === "lock" || island.drawn === "unlock"
                     anchors.verticalCenter: parent.verticalCenter
-                    width: actLabel.implicitWidth + 22; height: 24; radius: Theme.r2
-                    color: modelData.id === "stop" ? Qt.alpha(Theme.orange, actArea.containsMouse ? 0.95 : 0.85) : actArea.containsMouse ? Theme.pillHover : Theme.pill
-                    Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
-                    scale: actArea.pressed ? Theme.pressScale : 1
-                    Behavior on scale { NumberAnimation { duration: actArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-                    Label { id: actLabel; anchors.centerIn: parent; text: parent.modelData.text; size: Theme.tSub; weight: Theme.wSemibold; color: parent.modelData.id === "stop" ? Theme.inkOnLight : Theme.textPrimary }
-                    MouseArea { id: actArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                        onClicked: parent.modelData.id === "stop" ? Alarms.stop() : Alarms.snooze(9) }
-                    activeFocusOnTab: !island.preview
-                    Keys.onPressed: e => {
-                        if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) {
-                            modelData.id === "stop" ? Alarms.stop() : Alarms.snooze(9);
-                            e.accepted = true;
+                    ink: island.drawn === "unlock" ? Theme.positive : "white"
+                }
+                Label {
+                    visible: island.drawn === "unlock"
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "Unlocked"
+                    size: Theme.tBody; weight: Theme.wSemibold
+                    color: Theme.positive
+                }
+
+                // An alarm, ringing.
+                Icon {
+                    visible: island.drawn === "alarm"
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: Theme.orange
+                    name: "alarm"
+                    size: Theme.glyphS
+                }
+                Label {
+                    visible: island.drawn === "alarm"
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: Alarms.ringing ? Alarms.ringing.label : ""
+                    size: Theme.tBody; weight: Theme.wSemibold
+                }
+                Repeater {
+                    model: island.drawn === "alarm" ? [{ id: "snooze", text: "Snooze" }, { id: "stop", text: "Stop" }] : []
+                    Rectangle {
+                        required property var modelData
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: actLabel.implicitWidth + 22; height: 24; radius: Theme.r2
+                        color: modelData.id === "stop" ? Qt.alpha(Theme.orange, actArea.containsMouse ? 0.95 : 0.85) : actArea.containsMouse ? Theme.pillHover : Theme.pill
+                        Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
+                        scale: actArea.pressed ? Theme.pressScale : 1
+                        Behavior on scale { NumberAnimation { duration: actArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                        Label { id: actLabel; anchors.centerIn: parent; text: parent.modelData.text; size: Theme.tSub; weight: Theme.wSemibold; color: parent.modelData.id === "stop" ? Theme.inkOnLight : Theme.textPrimary }
+                        MouseArea { id: actArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                            onClicked: parent.modelData.id === "stop" ? Alarms.stop() : Alarms.snooze(9) }
+                        activeFocusOnTab: !island.preview
+                        Keys.onPressed: e => {
+                            if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) {
+                                modelData.id === "stop" ? Alarms.stop() : Alarms.snooze(9);
+                                e.accepted = true;
+                            }
+                        }
+                        FocusRing {}
+                        Accessible.role: Accessible.Button
+                        Accessible.name: modelData.text + " the alarm"
+                        Accessible.onPressAction: modelData.id === "stop" ? Alarms.stop() : Alarms.snooze(9)
+                    }
+                }
+
+                Item {
+                    visible: island.drawn === "notif"
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Theme.sp(20); height: width
+                    ClippingRectangle {
+                        anchors.fill: parent
+                        radius: width / 4
+                        color: "transparent"
+                        visible: peekIcon.status === Image.Ready
+                        Image {
+                            id: peekIcon
+                            anchors.fill: parent
+                            source: !island.shownPeek ? "" : Notifs.lockHidden(island.shownPeek) ? NotifAdapters.iconForApp(island.shownPeek.app || "") : NotifAdapters.resolveIcon(island.shownPeek)
+                            sourceSize: Qt.size(40, 40)
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                            mipmap: true
                         }
                     }
-                    FocusRing {}
-                    Accessible.role: Accessible.Button
-                    Accessible.name: modelData.text + " the alarm"
-                    Accessible.onPressAction: modelData.id === "stop" ? Alarms.stop() : Alarms.snooze(9)
+                    Icon {
+                        anchors.centerIn: parent
+                        visible: peekIcon.status !== Image.Ready
+                        name: Notifs.urgent(island.shownPeek) ? "warning" : "bell"
+                        color: Notifs.urgent(island.shownPeek) ? Theme.red : "white"
+                        size: Theme.glyphS
+                    }
                 }
-            }
+                Label {
+                    visible: island.drawn === "notif"
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: island.shownPeek ? island.shownPeek.app || "Notification" : ""
+                    size: Theme.tBody; weight: Theme.wSemibold
+                }
+                Label {
+                    visible: island.drawn === "notif" && text !== ""
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.min(implicitWidth, Theme.sp(220))
+                    elide: Text.ElideRight
+                    text: island.peekTitle(island.shownPeek)
+                    size: Theme.tBody; weight: Theme.wMedium
+                    color: Qt.rgba(1, 1, 1, 0.75)
+                }
 
-            // A timer.
-            StatRing {
-                visible: island.drawn === "timer"
-                anchors.verticalCenter: parent.verticalCenter
-                size: 18; stroke: 2.5
-                value: island.done ? 1 : Timers.fraction(island.last)
-                color: island.done ? Theme.positive : Theme.orange
-                text: ""; label: ""
-            }
-            Label {
-                visible: island.drawn === "timer"
-                anchors.verticalCenter: parent.verticalCenter
-                text: island.last ? island.last.label : ""
-                size: Theme.tBody; weight: Theme.wMedium
-                color: Qt.rgba(1, 1, 1, 0.75)
-            }
-            Label {
-                visible: island.drawn === "timer"
-                anchors.verticalCenter: parent.verticalCenter
-                text: island.done ? "Done" : island.last ? Timers.clock(Timers.remaining(island.last)) : ""
-                size: Theme.tBody; weight: Theme.wSemibold; rounded: true
-                color: island.done ? Theme.positive : Theme.orange
-                tabular: true
+                // A timer.
+                StatRing {
+                    visible: island.drawn === "timer"
+                    anchors.verticalCenter: parent.verticalCenter
+                    size: 18; stroke: 2.5
+                    value: island.done ? 1 : Timers.fraction(island.last)
+                    color: island.done ? Theme.positive : Theme.orange
+                    text: ""; label: ""
+                }
+                Label {
+                    visible: island.drawn === "timer"
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: island.last ? island.last.label : ""
+                    size: Theme.tBody; weight: Theme.wMedium
+                    color: Qt.rgba(1, 1, 1, 0.75)
+                }
+                Label {
+                    visible: island.drawn === "timer"
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: island.done ? "Done" : island.last ? Timers.clock(Timers.remaining(island.last)) : ""
+                    size: Theme.tBody; weight: Theme.wSemibold; rounded: true
+                    color: island.done ? Theme.positive : Theme.orange
+                    tabular: true
+                }
             }
         }
     }
