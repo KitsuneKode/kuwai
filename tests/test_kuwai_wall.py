@@ -94,6 +94,15 @@ def test_json_preserves_newlines_in_filenames(wall):
     assert rows[0]['path'] == str(path)
 
 
+def test_json_hides_the_koi_pond_test_renders(wall):
+    run, _, library, _ = wall
+    for name in ('70-koipond-natural-7', '90-koipond-natural-7-laptop-165', '91-koipond-quality', '5-laptop-desk'):
+        (library / f'{name}.mp4').touch()
+    result = run('json')
+    assert result.returncode == 0, result.stderr
+    assert sorted(row['name'] for row in json.loads(result.stdout)) == ['koipond-natural-7', 'laptop-desk']
+
+
 @pytest.mark.skipif(not (Path('/usr/bin/ffmpeg').exists() and Path('/usr/bin/ffprobe').exists()), reason='needs ffmpeg')
 @pytest.mark.parametrize('loop', [True, False], ids=['crossfade-loop', 'as-is'])
 def test_a_loop_is_made_in_colour_a_gpu_decodes(tmp_path, loop):

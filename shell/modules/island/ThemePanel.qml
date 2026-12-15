@@ -171,10 +171,13 @@ FocusScope {
     readonly property var modes: ["themes", "wallpapers", "lock", "live", "saver"]
     function displayName(it) {
         if (!it || !it.name) return "";
-        if (it.follow || mode === "themes" || mode === "live" || mode === "saver")
+        if (it.follow || mode === "themes" || mode === "saver")
             return String(it.name).replace(/-/g, " ");
         const clean = String(it.name).replace(/^[0-9]+[-_]/, "").replace(/[-_]lock$/i, "").replace(/[-_]+/g, " ").trim();
         return clean ? clean.charAt(0).toUpperCase() + clean.slice(1) : String(it.name).replace(/-/g, " ");
+    }
+    function internalRender(name) {
+        return /koipond.*-(laptop|quality)(-[0-9]+)?$/i.test(String(name || ""));
     }
     readonly property string themeLockStem: {
         const cur = (info.themes || []).find(t => t.current);
@@ -224,7 +227,7 @@ FocusScope {
     readonly property bool pondSelected: mode === "live" && !!onIt && !!onIt.pond
     readonly property bool needsRender: pondSelected && !onIt.path
     readonly property var interactiveCard: ({ name: "Interactive pond", interactive: true, thumb: Quickshell.shellDir + "/assets/screensaver/koipond.jpg" })
-    readonly property var liveItems: [{ name: "Off", path: "", thumb: "", off: true }, pondCard, interactiveCard].concat(live.filter(c => c !== pondClip))
+    readonly property var liveItems: [{ name: "Off", path: "", thumb: "", off: true }, pondCard, interactiveCard].concat(live.filter(c => c !== pondClip && !internalRender(c.name)))
     Connections {
         target: KoiRender
         function onFinished() {
@@ -281,7 +284,7 @@ FocusScope {
         return [{ name: "Dusk", style: "dusk", thumb: Quickshell.shellDir + "/assets/screensaver/dusk.jpg", current: st === "dusk" },
                 { name: "Borealis", style: "borealis", thumb: Quickshell.shellDir + "/assets/screensaver/borealis.jpg", current: st === "borealis" },
                 { name: "Flow", style: "flow", thumb: Quickshell.shellDir + "/assets/screensaver/flow.jpg", current: st === "flow" }]
-            .concat(clips.map(c => ({ name: clipName(c), style: "night", clip: c, thumb: saverDir + "/" + c + ".jpg", current: st === "night" && clip === c })))
+            .concat(clips.filter(c => !internalRender(c)).map(c => ({ name: clipName(c), style: "night", clip: c, thumb: saverDir + "/" + c + ".jpg", current: st === "night" && clip === c })))
             .concat([{ name: "Live wallpaper", style: "live", thumb: liveThumb, current: st === "live" },
                      { name: "Still wallpaper", style: "still", thumb: Hyde.wallpaper, current: st === "still" },
                      { name: "Photos", style: "photos", thumb: Quickshell.shellDir + "/assets/screensaver/photos.jpg", current: st === "photos" }]);
@@ -335,11 +338,11 @@ FocusScope {
             folder: home + "/Pictures/wallpapers",
             worth: "A calm, dark top edge: the island and its text sit there." },
         lock: Hyde.present ? { title: "Lock & login wallpaper",
-            steps: ["Pick “Follow desktop” or any wallpaper for the lock and login screens.", "Toggle Lock screen / Login screen under the preview to check clock contrast.", "Press P (or Preview) to open a safe full-window preview · Esc closes."],
+            steps: ["Pick “Follow desktop” or any wallpaper for the lock and login screens.", "Toggle Lock screen / Login screen under the preview to check clock contrast.", "Press Space (or Open preview) to open a safe full-window preview · Esc closes."],
             cmd: "kuwai-themes lockwall ~/Pictures/lock-frame.jpg",
             folder: home + "/.config/hyde/themes/" + (info.current || "") + "/wallpapers",
             worth: "A dark, calm upper centre keeps the clock crisp without shading." } : { title: "Lock & login wallpaper",
-            steps: ["Pick “Follow desktop” or any wallpaper for the lock and login screens.", "Toggle Lock screen / Login screen under the preview to check clock contrast.", "Press P (or Preview) to open a safe full-window preview · Esc closes."],
+            steps: ["Pick “Follow desktop” or any wallpaper for the lock and login screens.", "Toggle Lock screen / Login screen under the preview to check clock contrast.", "Press Space (or Open preview) to open a safe full-window preview · Esc closes."],
             cmd: "kuwai-look lockwall ~/Pictures/lock-frame.jpg",
             folder: home + "/Pictures/wallpapers",
             worth: "A dark, calm upper centre keeps the clock crisp without shading." },
@@ -349,7 +352,7 @@ FocusScope {
             folder: home + "/Pictures/live-wallpapers",
             worth: "Slow motion, dark tones; it pauses when windows cover it." },
         saver: { title: "Add a screensaver",
-            steps: ["Any video: smoke, stars, aurora, ink in water.", "kuwai saver plays it at half speed, forward then back (no seam).", "Pick it here as “Night · Name”; P shows it now."],
+            steps: ["Any video: smoke, stars, aurora, ink in water.", "kuwai saver plays it at half speed, forward then back (no seam).", "Pick it here as “Night · Name”; P uses it and shows it now."],
             cmd: "kuwai saver add ~/Videos/clip.mp4 name",
             folder: home + "/.local/share/kuwai-data/screensavers",
             worth: "Mostly black with slow movement: kind to OLED, never distracting." }
@@ -670,6 +673,7 @@ FocusScope {
         if (guide) return navKey && !Nav.chorded(m);
         if (((k === Qt.Key_Slash && Nav.bare(m)) || (k === Qt.Key_F && (m & Qt.ControlModifier) && !(m & (Qt.AltModifier | Qt.MetaModifier | Qt.ShiftModifier)))) && listed) { openFilter(""); return true; }
         if (k === Qt.Key_Return || k === Qt.Key_Enter) { if (!event.isAutoRepeat && !Nav.chorded(m)) apply(current); return true; }
+        if (k === Qt.Key_Space && mode === "lock") { if (onIt && !event.isAutoRepeat && !Nav.chorded(m)) previewLockOrLogin(); return true; }
         if (k === Qt.Key_Space) { if (canPreview && !event.isAutoRepeat) previewPlaying = !previewPlaying; return true; }
         if (Nav.navigates(k, gridKeys.options())) { if (!Nav.chorded(m)) gridKeys.handle(event); return !Nav.chorded(m); }
         if (Nav.bare(m) && verb(k)) return true;
@@ -712,7 +716,7 @@ FocusScope {
             visible: !picker.searchOpen && picker.mode !== "wallpapers" && (picker.mode !== "live" || x >= tabs.x + tabs.width + Theme.s2)
             anchors { right: guideBtn.left; rightMargin: 14; verticalCenter: parent.verticalCenter }
             text: picker.mode === "saver" ? (Settings.screensaverWhen === "off" ? "Off · Settings → Screensaver"
-                    : (Settings.screensaverWhen === "caffeine" ? "With Caffeine on" : "Before the lock") + " · after " + Idle.saverAfterText + " · P to see it")
+                    : (Settings.screensaverWhen === "caffeine" ? "With Caffeine on" : "Before the lock") + " · after " + Idle.saverAfterText + " · P to use and show")
                 : picker.mode === "lock" ? (picker.lockLoginSplit ? "Separate lock & login" : "Lock & login")
                 : picker.mode === "live" ? "Pauses behind windows" : (picker.info.current || "").replace(/-/g, " ")
             size: Theme.tBody; weight: Theme.wMedium; color: Theme.textSecondary
@@ -925,7 +929,7 @@ FocusScope {
                         visible: picker.mode === "lock" && !!preview.it
                         anchors { right: parent.right; top: parent.top; margins: Theme.s2 }
                         height: Theme.sp(28); size: Theme.tCaption
-                        text: "Preview"
+                        text: "Open preview"
                         onClicked: picker.previewLockOrLogin()
                     }
                     Row {
@@ -935,7 +939,7 @@ FocusScope {
                         Ui.Button {
                             height: Theme.sp(30); size: Theme.tSub
                             visible: picker.mode === "saver"
-                            text: "Full screen"
+                            text: "Use and show"
                             onClicked: picker.previewSaver()
                         }
                         Ui.Button {
@@ -1445,6 +1449,23 @@ FocusScope {
                 Icon { anchors.centerIn: parent; name: parent.phase === "day" ? "sun" : "moon"; size: Theme.sp(Theme.tCaption); color: Theme.textPrimary }
             }
             Rectangle {
+                visible: picker.mode === "lock" && !!card.modelData.themeLock
+                anchors { left: shot.left; bottom: shot.bottom; margins: Theme.s2 }
+                width: Math.min(shot.width - Theme.s4, themeTag.implicitWidth + Theme.s4)
+                height: Theme.sp(22); radius: height / 2
+                color: Qt.alpha(Theme.glassBlack, 0.76)
+                border.width: 1; border.color: Theme.edge(1)
+                Accessible.role: Accessible.StaticText
+                Accessible.name: "Paired with the current theme"
+                Label {
+                    id: themeTag
+                    anchors.centerIn: parent
+                    width: Math.min(implicitWidth, Math.max(0, parent.width - Theme.s4))
+                    text: "Theme"; size: Theme.tCaption; weight: Theme.wMedium
+                    color: Theme.textPrimary; elide: Text.ElideRight
+                }
+            }
+            Rectangle {
                 visible: card.applied !== ""
                 anchors { right: shot.right; top: shot.top; margins: Theme.s2 }
                 width: Math.min(shot.width - Theme.s4, appliedLabel.implicitWidth + Theme.s4)
@@ -1523,8 +1544,8 @@ FocusScope {
             model: [["← → ↑ ↓", "Choose"], ...((picker.needsRender && KoiRender.state === "rendering") ? [] : [["↵", picker.needsRender ? "Render" : picker.mode === "saver" ? "Use" : "Apply"]]),
                     ["Ctrl+Tab", ({ themes: "Wallpapers", wallpapers: "Lock", lock: "Live", live: "Screensaver", saver: "Themes" })[picker.mode]]]
                 .concat(picker.canPreview ? [["space", picker.previewPlaying ? "Stop preview" : "Preview"]] : [])
-                .concat(picker.mode === "saver" ? [["P", "Use and show now"]] : [])
-                .concat(picker.mode === "lock" ? [["P", "Preview window"]] : [])
+                .concat(picker.mode === "saver" ? [["P", "Use and show"]] : [])
+                .concat(picker.mode === "lock" ? [["space", "Open preview"]] : [])
                 .concat(picker.mode === "themes" ? [["F", "Favourite"]] : [])
                 .concat(picker.mode === "wallpapers" ? [["G", "Get more"]] : [])
                 .concat(picker.mode === "wallpapers" && (picker.wallTargets.length > 1 || picker.wallTarget) ? [["S", picker.wallTarget || "All screens"]] : [])

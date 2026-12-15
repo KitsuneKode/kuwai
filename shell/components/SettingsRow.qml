@@ -39,6 +39,24 @@ Item {
         }
         return null;
     }
+    function optionFor(it, id) {
+        for (const c of it.children) {
+            const list = c.options;
+            if (list && typeof list.length === "number") {
+                for (let i = 0; i < list.length; i++) if (list[i] && String(list[i].id) === id) return list[i];
+            }
+            const d = row.optionFor(c, id);
+            if (d) return d;
+        }
+        return null;
+    }
+    function defaultText() {
+        const d = Settings.defaultOf(row.key);
+        if (typeof d === "boolean") return d ? "On" : "Off";
+        if (d === undefined || d === null || typeof d === "object") return "";
+        const o = row.optionFor(slot, String(d));
+        return o && o.label ? String(o.label) : "";
+    }
     function pulse() { if (!Theme.reduceMotion) pulseIn.restart(); }
     NumberAnimation { id: pulseIn; target: row; property: "pulseK"; from: 1; to: 0; duration: Theme.breathOutMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
     Rectangle {
@@ -75,6 +93,7 @@ Item {
     Icon {
         id: resetMark
         readonly property bool changed: row.key !== "" && !Settings.isDefault(row.key)
+        readonly property string defaultLabel: changed ? row.defaultText() : ""
         visible: changed
         x: row.stacked ? row.width - width - 14 : slot.x - width - 10
         y: row.stacked ? text.y : (row.height - height) / 2
@@ -88,7 +107,7 @@ Item {
             hoverEnabled: true; cursorShape: Qt.PointingHandCursor
             onClicked: Settings.reset(row.key)
         }
-        Tip { text: "Back to the default (" + JSON.stringify(Settings.defaultOf(row.key)) + ")"; shown: resetArea.containsMouse; below: true }
+        Tip { text: resetMark.defaultLabel ? "Back to the default (" + resetMark.defaultLabel + ")" : "Back to the default"; shown: resetArea.containsMouse; below: true }
         Accessible.role: Accessible.Button
         Accessible.name: "Reset " + row.label + " to the default"
         activeFocusOnTab: changed

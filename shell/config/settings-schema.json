@@ -145,7 +145,7 @@
       "label": "Keep seen notifications",
       "detail": "How long dismissed-but-unread rows stay in the center",
       "group": "",
-      "searchTerms": "keep seen notifications how long dismissed-but-unread rows stay in the center centre 6 h 1 day 3 days never ",
+      "searchTerms": "keep seen notifications how long dismissed-but-unread rows stay in the center centre 6 h 1 day 3 days never until cleared ",
       "requires": [],
       "restartScope": "live"
     },
@@ -198,8 +198,8 @@
       "section": "bar",
       "label": "Music at rest",
       "detail": "Tiny art and bars beside the island while something plays",
-      "group": "On hover",
-      "searchTerms": "music at rest tiny art and bars beside the island while something plays  on hover",
+      "group": "",
+      "searchTerms": "music at rest tiny art and bars beside the island while something plays  ",
       "requires": [],
       "restartScope": "live"
     },

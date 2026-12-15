@@ -37,7 +37,7 @@ function overrides(doc, active, queue) {
     return result;
 }
 function rows(schema) {
-    const result = schema.settings.map(e => ({page:e.section, label:e.label, detail:e.detail, group:e.group || "", words:(e.label + " " + e.detail + " " + e.searchTerms).toLowerCase()})).concat(schema.additionalRows || []);
+    const result = schema.settings.map(e => ({page:e.section, key:e.key, label:e.label, detail:e.detail, group:e.group || "", words:(e.label + " " + e.detail + " " + e.searchTerms).toLowerCase()})).concat(schema.additionalRows || []);
     const seen = new Set();
     return result.filter(r => { const key = JSON.stringify([r.page,r.label,r.group]); if (seen.has(key)) return false; seen.add(key); return true; });
 }

@@ -1,0 +1,28 @@
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+
+const read = path => readFileSync(new URL("../../" + path, import.meta.url), "utf8");
+const panel = read("shell/modules/island/SettingsPanel.qml");
+
+test("seen notifications kept with no time limit say until cleared, not never", () => {
+    expect(panel).toContain('{ id: "0", label: "Until cleared" }]\n                        current: String(Settings.notifKeepSeenHours)');
+});
+
+test("More… beside the films opens Themes on its Screensaver tab", () => {
+    expect(panel).toContain('text: "More…"\n                            onClicked: { Island.themeMode = "saver"; Island.open("theme", Island.screen, Island.via); }');
+});
+
+test("the diagnose prompt opens Settings on Assistant, where the opt-in is", () => {
+    const crashes = read("shell/services/Crashes.qml");
+    expect(crashes).toMatch(/if \(!Settings\.assistantOptIn\) \{\n\s*Settings\.set\("seenAssistantPrompt", true\);\n\s*Island\.settingsPage = "assistant";\n\s*Island\.open\("settings"/);
+});
+
+test("Music at rest is a row of the bar at rest, not of On hover; the workspace count has one control", () => {
+    const bar = /id: barPage[\s\S]*?\n    Component \{/.exec(panel)[0];
+    const hover = bar.slice(bar.indexOf('title: "On hover"'));
+    expect(bar).toContain('label: "Music at rest"');
+    expect(hover).not.toContain('label: "Music at rest"');
+    expect(panel.match(/key: "workspaceCount"/g).length).toBe(1);
+    const schema = JSON.parse(read("shell/config/settings-schema.json"));
+    expect(schema.settings.find(e => e.key === "restMedia").group).toBe("");
+});

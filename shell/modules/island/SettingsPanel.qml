@@ -45,14 +45,16 @@ FocusScope {
     property int pick: 0
     property string target: ""            // the row the search points at
     property string targetGroup: ""       // and its group (Lock is in On power and On battery)
-    onResultsChanged: { pick = 0; if (results.length) show(0, false); else if (query !== "") target = ""; }
-    onQueryChanged: { sideFlick.contentY = 0; if (!query) { target = ""; markLater.restart(); } }
+    property string targetKey: ""
+    onResultsChanged: { pick = 0; if (results.length) show(0, false); else if (query !== "") { target = ""; targetKey = ""; } }
+    onQueryChanged: { sideFlick.contentY = 0; if (!query) { target = ""; targetKey = ""; markLater.restart(); } }
     property bool goPending: false
     function show(i, go) {
         const r = results[i];
         if (!r) return;
         pick = i;
         target = r.row ? r.row.label : "";
+        targetKey = r.row ? (r.row.key || "") : "";
         targetGroup = r.row ? r.row.group : "";
         goPending = go;
         sideFlick.revealAt(i * (Theme.sp(44) + 2), Theme.sp(44));
@@ -67,21 +69,21 @@ FocusScope {
         const go = goPending;
         goPending = false;
         if (!page.item) return;
-        let hit = null;
+        const rows = [];
         const walk = (it, group) => {
             for (const c of it.children) {
                 const g = c.hasOwnProperty("title") && typeof c.title === "string" ? c.title : group;
                 if (c.hasOwnProperty("found") && c.hasOwnProperty("detail")) {
-                    const on = settings.target !== "" && c.label === settings.target
-                        && (settings.targetGroup === "" || g === settings.targetGroup);
-                    c.found = on;
-                    if (on && !hit) hit = c;
+                    c.found = false;
+                    rows.push({ row: c, group: g });
                 }
                 walk(c, g);
             }
         };
         walk(page.item, "");
+        const hit = settings.foundRow(rows, settings.target, settings.targetKey, settings.targetGroup);
         if (!hit) return;
+        hit.found = true;
         const y = hit.mapToItem(page, 0, 0).y;
         const to = Math.max(0, Math.min(pageFlick.contentHeight + pageFlick.bottomMargin - pageFlick.height, y - pageFlick.height * 0.3));
         if (Theme.reduceMotion) pageFlick.contentY = to;
@@ -91,6 +93,17 @@ FocusScope {
             const stop = settings.firstStop(hit);
             if (stop) stop.forceActiveFocus(Qt.TabFocusReason);
         }
+    }
+    function foundRow(rows, label, key, group) {
+        if (label === "" && key === "") return null;
+        const inGroup = x => group === "" || x.group === group;
+        const tiers = key !== "" ? [x => x.row.key === key && inGroup(x), x => x.row.key === key, x => x.row.label === label && inGroup(x)]
+            : [x => x.row.label === label && inGroup(x)];
+        for (const tier of tiers) {
+            const found = rows.find(tier);
+            if (found) return found.row;
+        }
+        return null;
     }
     function firstStop(it) {
         if (!it || !it.visible || it.enabled === false) return null;
@@ -436,6 +449,11 @@ FocusScope {
                     Toggle { on: Settings.restStatus; onToggled: Settings.set("restStatus", !Settings.restStatus) }
                 }
                 SettingsRow {
+                    key: "restMedia"
+                    label: "Music at rest"; detail: "Art and bars beside the island"
+                    Toggle { on: Settings.restMedia; onToggled: Settings.set("restMedia", !Settings.restMedia) }
+                }
+                SettingsRow {
                     key: "workspaceCount"
                     label: "Workspaces shown"; detail: "More appear as they fill"
                     Segmented {
@@ -480,11 +498,6 @@ FocusScope {
             }
             SettingsGroup {
                 title: "On hover"
-                SettingsRow {
-                    key: "restMedia"
-                    label: "Music at rest"; detail: "Art and bars beside the island"
-                    Toggle { on: Settings.restMedia; onToggled: Settings.set("restMedia", !Settings.restMedia) }
-                }
                 SettingsRow {
                     key: "restWeather"
                     label: "Weather"; detail: "For " + (Settings.weatherLocation || Weather.place || "where you are")
@@ -596,7 +609,7 @@ FocusScope {
                     label: "Keep seen notifications"
                     detail: "Dismissed but unread, in the center"
                     Segmented {
-                        options: [{ id: "6", label: "6 h" }, { id: "24", label: "1 day" }, { id: "72", label: "3 days" }, { id: "0", label: "Never" }]
+                        options: [{ id: "6", label: "6 h" }, { id: "24", label: "1 day" }, { id: "72", label: "3 days" }, { id: "0", label: "Until cleared" }]
                         current: String(Settings.notifKeepSeenHours)
                         onPicked: id => Settings.set("notifKeepSeenHours", Number(id))
                     }
@@ -1122,7 +1135,6 @@ FocusScope {
                 })
                 readonly property var sp: Settings.islandFor(activeScreen)
                 SettingsRow {
-                    key: "islandScreens"
                     visible: perScreenGroup.screenOptions.length > 1
                     label: "Monitor"
                     detail: "Override how the island looks on one screen"
@@ -1631,7 +1643,7 @@ FocusScope {
                         }
                         Button {
                             height: Theme.sp(30); size: Theme.tSub; text: "More…"
-                            onClicked: Island.open("theme", Island.screen, Island.via)
+                            onClicked: { Island.themeMode = "saver"; Island.open("theme", Island.screen, Island.via); }
                         }
                     }
                 }
@@ -1781,13 +1793,8 @@ FocusScope {
                     }
                 }
                 SettingsRow {
-                    key: "workspaceCount"
-                    label: "Pills shown at least"; detail: "More appear as you use them"
-                    Segmented {
-                        options: [{ id: "3", label: "3" }, { id: "5", label: "5" }, { id: "7", label: "7" }, { id: "10", label: "10" }]
-                        current: String(Settings.workspaceCount)
-                        onPicked: id => Settings.set("workspaceCount", parseInt(id))
-                    }
+                    label: "Workspaces shown"; detail: "At least " + Settings.workspaceCount + " · set in Bar & Island"
+                    Button { height: Theme.sp(30); size: Theme.tSub; text: "Change"; onClicked: settings.goTo("bar") }
                 }
             }
             SettingsGroup {

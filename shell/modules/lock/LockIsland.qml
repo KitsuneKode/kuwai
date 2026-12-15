@@ -53,6 +53,10 @@ Item {
         peekFor.restart();
         swellOnce();
     }
+    function stagePeek(i) {
+        if (!preview) return;
+        peeked = i || null;
+    }
     function peekTitle(i) {
         if (!i || Notifs.lockHidden(i) || Notifs.otpOf(i) !== "" || Notifs.otpLikely(i)) return "";
         return String(i.title || "").replace(/\s+/g, " ").trim();

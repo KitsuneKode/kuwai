@@ -121,3 +121,15 @@ describe("Lock & login: separate targets, badges, and apply commands", () => {
         expect(applicator.command).toEqual(["/k/kuwai-themes", "lockwall", "--target", "lock", "/w/serpent.jpg"]);
     });
 });
+
+test("Live names read like Wallpapers and Lock; the koi test renders stay out of Live and Screensaver", () => {
+    const live = panel({ mode: "live" });
+    expect(live.displayName({ name: "tokyo-street-night" })).toBe("Tokyo street night");
+    expect(live.displayName({ name: "Koi pond", pond: true })).toBe("Koi pond");
+    const r = functions(PANEL, ["internalRender"], {});
+    expect(r.internalRender("koipond-natural-7-laptop-165")).toBe(true);
+    expect(r.internalRender("koipond-laptop-165")).toBe(true);
+    expect(r.internalRender("koipond-quality")).toBe(true);
+    expect(r.internalRender("koipond-natural-7")).toBe(false);
+    expect(r.internalRender("laptop-desk")).toBe(false);
+});

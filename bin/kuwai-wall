@@ -171,6 +171,10 @@ thumbs() {
     local p
     while IFS= read -r -d '' p; do thumb_of "$p"; done < <(live_files)
 }
+internal_render() {
+    local re='koipond.*-(laptop|quality)(-[0-9]+)?$'
+    [[ ${1,,} =~ $re ]]
+}
 json() {
     local cur missing=0
     mkdir -p "$THUMBS"
@@ -180,6 +184,7 @@ json() {
     while IFS= read -r -d '' p; do
         local f base thumb
         f=$(basename "$p"); base="${f%.*}"; thumb="$THUMBS/${base}.jpg"
+        internal_render "$base" && continue
         if [ ! -s "$thumb" ] || [ "$thumb" -ot "$p" ]; then thumb=""; missing=1; fi
         [ $first = 1 ] || printf ','
         first=0

@@ -89,6 +89,19 @@ describe("Themes keys: modifier-safe verbs, a grid that owns its arrows, a guide
         expect(p.previewPlaying).toBe(true);
     });
 
+    test("Space on Lock opens the lock or login preview once, even with no clip to play", () => {
+        const p = panel({ mode: "lock", onIt: { name: "rain", path: "/w/rain" } });
+        expect(p.gridKey(ev(Qt.Key_Space, 0, " "))).toBe(true);
+        expect(p.gridKey(ev(Qt.Key_Space, 0, " ", true))).toBe(true);
+        expect(p.previewPlaying).toBe(false);
+        expect(p.log).toEqual([["lockPreview"]]);
+        const theme = read("shell/modules/island/ThemePanel.qml");
+        expect(theme).toContain('text: "Open preview"');
+        expect(theme).toContain('[["space", "Open preview"]]');
+        expect(theme).toContain('text: "Use and show"');
+        expect(theme).toContain('" · P to use and show")');
+    });
+
     test("Return applies once: a held key repeats nothing", () => {
         const p = panel();
         expect(p.gridKey(ev(Qt.Key_Return))).toBe(true);
