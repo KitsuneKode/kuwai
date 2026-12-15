@@ -219,7 +219,13 @@ if [ $SHOTS = 1 ]; then
     commit=$(git -C "$root" rev-parse --short HEAD 2>/dev/null || echo unknown)
     dir=${XDG_CACHE_HOME:-$HOME/.cache}/kuwai/shots/$commit
     mkdir -p "$dir"
-    T() { qs ipc -p "$root/shell" call test "$@" </dev/null >/dev/null 2>&1; }
+    T() {
+        if ! qs ipc -p "$root/shell" call test "$@" </dev/null >/dev/null; then
+            bad "--shots failed on test $1. The stable shell only exposes test compile. Use the dev tree or bin/kuwai-rehearse." >&2
+            if [ "$1" != clear ]; then qs ipc -p "$root/shell" call test clear </dev/null >/dev/null; fi
+            exit 1
+        fi
+    }
     snap() {
         sleep "${2:-0.9}"
         hyprctl monitors -j | jq -r '.[] | "\(.name) \(.x) \(.y) \(.width) \(.height) \(.scale)"' |

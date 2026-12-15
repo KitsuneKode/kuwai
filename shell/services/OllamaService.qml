@@ -1339,7 +1339,7 @@ function onPanelClosed() {
         // It restarts on the next request if it ever dies; anything in flight asks again.
         onExited: { root.renderWaiting = ({}); root.renderKeys = ({}); root.renderTick++; }
     }
-    readonly property bool away: Saver.showing || Saver.locked || Saver.screensOff
+    readonly property bool away: Saver.sessionAway
     function coolCaches() {
         if (Assistant.open || Object.keys(root.renderKeys).length > 0) return;
         renderProc.running = false;

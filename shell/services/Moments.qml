@@ -436,7 +436,7 @@ Singleton {
                go: () => open(""), list: open, dismiss: () => {} }, 9000);
         return true;
     }
-    readonly property bool screenAway: Saver.showing || Saver.screensOff || Saver.locked
+    readonly property bool screenAway: Saver.sessionAway
     property real awaySince: 0
     property bool awayWasLocked: false
     onScreenAwayChanged: {
@@ -504,7 +504,7 @@ Singleton {
     // event for the shell's life).
     property var announced: ({})
     Timer {
-        interval: 30000; repeat: true; running: !Saver.locked && !Saver.screensOff && !Saver.showing && Calendar.events.length > 0; triggeredOnStart: true
+        interval: 30000; repeat: true; running: !Saver.sessionAway && Calendar.events.length > 0; triggeredOnStart: true
         onTriggered: {
             const now = Date.now();
             root.announced = MomentsLogic.forgetAnnounced(root.announced, now);

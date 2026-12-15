@@ -975,7 +975,7 @@ Singleton {
         for (const p of pins) live.push("pin:" + p.pin);
         return live;
     }
-    readonly property bool away: Saver.showing || Saver.locked || Saver.screensOff
+    readonly property bool away: Saver.sessionAway
     onAwayChanged: if (away && !open) coolCaches()
     function coolCaches() {
         let dropped = false;

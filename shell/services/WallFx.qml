@@ -76,7 +76,7 @@ Singleton {
     property bool sunComplete: false
     property var pendingSun: null
     property var preparedSun: null
-    readonly property bool sunBlocked: Saver.locked || Saver.screensOff || Saver.showing
+    readonly property bool sunBlocked: Saver.sessionAway
         || Quickshell.screens.some(screen => Saver.isOutputOff(screen.name))
 
     function onSunSchedule(text) {
@@ -146,7 +146,7 @@ Singleton {
             }
         }
     }
-    readonly property bool away: Saver.showing || Saver.locked || Saver.screensOff
+    readonly property bool away: Saver.sessionAway
     Timer {
         id: sunTimer
         interval: 60000

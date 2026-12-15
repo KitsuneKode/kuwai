@@ -74,7 +74,7 @@ Singleton {
             }
         }
     }
-    readonly property bool away: Saver.showing || Saver.locked || Saver.screensOff
+    readonly property bool away: Saver.sessionAway
     Timer { id: retry; interval: 2 * 60 * 1000; onTriggered: if (!root.away && !fetch.running) fetch.running = true }
     Timer {
         interval: 30 * 60 * 1000; running: !root.away; repeat: true; triggeredOnStart: true

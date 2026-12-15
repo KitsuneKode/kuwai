@@ -1097,7 +1097,7 @@ Item {
                 property var jitter: [1, 1, 1, 1, 1]
                 property int tick: 0
                 Timer {
-                    running: restPeak.enabled; interval: Theme.saverFrameMs; repeat: true
+                    running: restPeak.enabled; interval: Theme.meterFrameMs; repeat: true
                     onTriggered: {
                         restMediaWave.tick++;
                         const next = restMediaWave.level;

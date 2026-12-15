@@ -187,7 +187,7 @@ Singleton {
         if (!trendRead.running) trendRead.running = true;
         if (!heavy.running) heavy.running = true;
     }
-    readonly property bool paused: Saver.locked || Saver.screensOff || Saver.showing
+    readonly property bool paused: Saver.sessionAway
     Timer {
         interval: 600000
         repeat: true

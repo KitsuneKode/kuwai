@@ -78,7 +78,7 @@ Singleton {
     function unwatch() { watchers = Math.max(0, watchers - 1); }
     Timer {
         interval: 500; repeat: true
-        running: root.watchers > 0 && root.playing && !!root.active && root.active.positionSupported && !Saver.showing && !Saver.locked && !Saver.screensOff
+        running: root.watchers > 0 && root.playing && !!root.active && root.active.positionSupported && !Saver.sessionAway
         onTriggered: if (root.active && root.active.positionSupported && (root.staged || root.players.indexOf(root.active) >= 0)) root.active.positionChanged()
     }
     readonly property real length: active && active.lengthSupported && (staged || players.indexOf(active) >= 0) ? active.length : 0
@@ -104,6 +104,7 @@ Singleton {
     readonly property string safeArt: /^file:\/\//i.test(art) ? art : artRemote ? artLocal : ""
     readonly property string cover: artRemote ? artLocal : art
     readonly property string artCache: (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache") + "/kuwai/art"
+    readonly property int artCacheMaxBytes: 52428800
     property string artLocal: ""
     onArtChanged: fetchArt()
     Component.onCompleted: fetchArt()        // a song already playing when the shell starts
@@ -118,8 +119,8 @@ Singleton {
         id: artFetch
         property string want: ""
         property string file: ""
-        command: ["sh", "-c", 'mkdir -p "$1" || exit 1; if [ ! -s "$2" ]; then curl -fsS --proto =https --max-time 6 --max-filesize 6000000 -o "$2.tmp" "$3" && mv -f "$2.tmp" "$2" || { rm -f "$2.tmp"; exit 1; }; find "$1" -type f -mtime +7 -delete 2>/dev/null; find "$1" -maxdepth 1 -type f -printf "%T@ %s %p\\n" 2>/dev/null | sort -rn | awk "BEGIN{t=0} {t+=\\$2; if(t>52428800){\\$1=\\"\\"; \\$2=\\"\\"; sub(/^  /,\\"\\"); print}}" | xargs -r -d "\\n" rm -f 2>/dev/null; fi; exit 0',
-                  "sh", root.artCache, file, want]
+        command: ["sh", "-c", 'mkdir -p "$1" || exit 1; if [ ! -s "$2" ]; then curl -fsS --proto =https --max-time 6 --max-filesize 6000000 -o "$2.tmp" "$3" && mv -f "$2.tmp" "$2" || { rm -f "$2.tmp"; exit 1; }; find "$1" -type f -mtime +7 -delete 2>/dev/null; find "$1" -maxdepth 1 -type f -printf "%T@ %s %p\\n" 2>/dev/null | sort -rn | awk -v max="$4" "BEGIN{t=0} {t+=\\$2; if(t>max){\\$1=\\"\\"; \\$2=\\"\\"; sub(/^  /,\\"\\"); print}}" | xargs -r -d "\\n" rm -f 2>/dev/null; fi; exit 0',
+                  "sh", root.artCache, file, want, String(root.artCacheMaxBytes)]
         onExited: code => {
             if (want !== root.art) Qt.callLater(root.fetchArt);
             else if (code === 0) root.artLocal = "file://" + file;

@@ -69,7 +69,7 @@ Singleton {
         if (pinned || reader.running) return;
         reader.running = true;
     }
-    readonly property bool away: Saver.showing || Saver.locked || Saver.screensOff
+    readonly property bool away: Saver.sessionAway
     function coolPictures() {
         if (watchers > 0 || pinned || !picturesLoaded) return;
         pictures = [];

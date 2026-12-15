@@ -82,7 +82,7 @@ Singleton {
     onShazamListeningChanged: if (shazamListening) { shazamFound = null; foundFor.stop(); }
     PwNodePeakMonitor {
         id: songPeak
-        enabled: root.shazamListening && root.shazamMeters > 0 && !Theme.reduceMotion && !Saver.showing && !Saver.screensOff && !Saver.locked && !!PwState.defaultSink
+        enabled: root.shazamListening && root.shazamMeters > 0 && !Theme.reduceMotion && !Saver.sessionAway && !!PwState.defaultSink
         node: enabled ? PwState.defaultSink : null
         onEnabledChanged: if (!enabled) root.shazamLevels = []
     }

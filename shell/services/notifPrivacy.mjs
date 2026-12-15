@@ -23,7 +23,7 @@ export const sensitiveText = /\b(password|passcode|passphrase|cvv|upi pin|atm pi
 /** @param {PrivacyItem} item @returns {boolean} */
 export function unvouched(item) {
     const app = String(item.app || "").trim();
-    return app === "" || webApps.test(app);
+    return app === "" || app.toLowerCase() === "notification" || webApps.test(app);
 }
 
 /** @param {unknown} text @param {number} [max] @returns {string} */

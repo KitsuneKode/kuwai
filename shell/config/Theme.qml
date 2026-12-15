@@ -551,6 +551,7 @@ Singleton {
     readonly property int holdMs: 800
     readonly property int holdShortMs: 350
     readonly property int caretBlinkMs: 530
+    readonly property int meterFrameMs: 66
     readonly property int peakFollowMs: 60
     readonly property int peakFallMs: 1600
     readonly property int waveSettleMs: 380

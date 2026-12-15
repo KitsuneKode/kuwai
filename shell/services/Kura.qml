@@ -251,7 +251,7 @@ Singleton {
             onRead: line => root.take(line)
         }
     }
-    readonly property bool away: Saver.showing || Saver.locked || Saver.screensOff
+    readonly property bool away: Saver.sessionAway
     function cool() {
         if (wanted || pinned) return;
         const had = hits.length > 0 || peekHits.length > 0 || chips.length > 0 || Object.keys(thumbs).length > 0 || Object.keys(peekThumbs).length > 0 || dups.paths.length > 0;

@@ -9,7 +9,7 @@ Singleton {
     id: root
     property var store: ({})
     readonly property int ttlMs: Theme.panelForgetMs * 5
-    readonly property bool away: Saver.showing || Saver.locked || Saver.screensOff
+    readonly property bool away: Saver.sessionAway
     onAwayChanged: if (away) clear()
     function get(key) { return Caches.getTimed(store, key, Date.now(), ttlMs); }
     function put(key, value) {

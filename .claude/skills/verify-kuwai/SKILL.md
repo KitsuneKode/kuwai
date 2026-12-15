@@ -23,15 +23,20 @@ and the final `bin/kuwai-check` before `bin/kuwai promote`.
 The user works in the same session while you test. Rules that came from real incidents: never move the
 pointer (follow_mouse moves focus), never type text (ydotool/wtype), never open a keyboard-grabbing panel
 for a screenshot, never pause/play their media. Everything below is read-only or uses the shell's own
-test hooks. `q` below is `qs ipc -p ~/Projects/rice/shell call` (zsh: write a function,
-`q() { qs ipc -p $HOME/Projects/rice/shell call "$@"; }`; a `$Q` string variable does not split).
+test hooks. Use `qs list --all --json` to find the running shell. Set `shellDir` to the
+directory containing its `shell.qml` and define `q() { qs ipc -p "$shellDir" call "$@"; }`.
 
 ## Launch
-The live shell runs from the dev checkout (`~/Projects/rice/shell`, file watching on): saving a file
-reloads it. Stable (`~/.local/share/kuwai`) moves only with `bin/kuwai promote` (runs `kuwai-check`).
+Stable (`~/.local/share/kuwai`) has `devWatch` off and exposes only `test compile` on the
+`test` IPC target. It moves only with `bin/kuwai promote` (runs `kuwai-check`).
+Dev checkouts load the full `TestHook` and watch files while unlocked. Saving a file there
+reloads the active dev shell. The other `q test` calls below and `bin/kuwai-check --shots`
+require that full hook. For isolated captures on either channel, `bin/kuwai-rehearse`
+stages scenes directly through `tests/ui/rehearse.qml` without calling live IPC.
+
 Ready = the log's last reload line is `Configuration Loaded`:
-`qs log -p ~/Projects/rice/shell | grep -nE "Reloading|Failed to load|caused by|Configuration Loaded" | tail -3`
-A failed reload keeps the previous shell running: the log is the only sign. Touch the file to retry.
+`qs log -p "$shellDir" | grep -nE "Reloading|Failed to load|caused by|Configuration Loaded" | tail -3`
+A failed reload keeps the previous shell running. Check the log and touch the file to retry in a dev checkout.
 Bringing many files in at once (`git apply`, a merge, a checkout) races **both** watchers. The shell's reload can start
 while a folder is half-written and fail with `module "qs.modules.<x>" is not installed`; Hyprland reloads `hypr/` the
 same way and can stop half-configured (2026-11-17: 74 of 270 binds until a clean reload; bd218bb guards a missing
