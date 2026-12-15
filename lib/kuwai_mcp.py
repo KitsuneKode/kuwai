@@ -128,7 +128,7 @@ class Server:
                 res = self.call(name, params.get("arguments"))
                 err = res.get("ok") is False
             except act.ActError as e:
-                res, err = {"ok": False, "error": e.doc()}, True
+                res, err = e.result(), True
             return self._ok(mid, {"content": [{"type": "text", "text": json.dumps(res, ensure_ascii=False)}],
                                   "structuredContent": res, "isError": err})
         return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32601, "message": "method not found"}}

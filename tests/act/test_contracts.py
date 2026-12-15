@@ -26,6 +26,21 @@ def built(tmp_path):
     res = ex.apply(plan["plan_id"])
     for d in (plan, res):
         d["plan_id"] = FIXED_ID
+    hy.add_window("kitty", wid=12, focus=False)
+    with pytest.raises(act.Ask) as ask:
+        ex.check({"principal": "owner-voice", "steps": [{"action": "app.focus_or_open", "args": {"app": "kitty"}}]})
+    act.grant_lease(ex.store, "agent:test", 60, hy.wall_ms())
+    agent = ex.plan({"principal": "agent:test", "steps": [
+        {"action": "workspace.go", "args": {"workspace": n}} for n in (3, 4)]})
+    show = hy._show
+
+    def share_after_show(*args, **kwargs):
+        show(*args, **kwargs)
+        hy.sharing = "1"
+
+    hy._show = share_after_show
+    stopped = ex.apply(agent["plan_id"])
+    stopped["plan_id"] = FIXED_ID
     return {
         "hypr-raw.dual.json": raw,
         "desk.v1.json": desk,
@@ -33,6 +48,8 @@ def built(tmp_path):
         "plan.v1.request.json": OWNER_EXAMPLE,
         "plan.v1.json": plan,
         "result.v1.json": res,
+        "result.v1.ask.json": ask.value.result(),
+        "result.v1.stopped.json": stopped,
         "verbs.json": cat.verbs_doc(),
     }
 
@@ -49,7 +66,8 @@ def test_golden_fixtures(tmp_path):
 
 
 @pytest.mark.parametrize("name,kind", [("desk.v1.json", "desk"), ("actions.v1.json", "actions"), ("plan.v1.request.json", "plan"),
-                                       ("plan.v1.json", "plan"), ("result.v1.json", "result"), ("session.v1.json", "session")])
+                                       ("plan.v1.json", "plan"), ("result.v1.json", "result"), ("session.v1.json", "session"),
+                                       ("result.v1.ask.json", "result"), ("result.v1.stopped.json", "result")])
 def test_fixtures_match_their_schema(name, kind):
     valid(kind, json.loads((FIXTURES / name).read_text()))
 

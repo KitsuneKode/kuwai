@@ -1,0 +1,25 @@
+{
+  "error": {
+    "candidates": [
+      {
+        "id": "0x5010",
+        "label": "kitty · Workspace 1 · eDP-1",
+        "monitor": "eDP-1",
+        "workspace": 1
+      },
+      {
+        "id": "0x5040",
+        "label": "kitty · Workspace 2 · DP-3",
+        "monitor": "DP-3",
+        "workspace": 12
+      }
+    ],
+    "code": "ask",
+    "field": "window",
+    "say": "Which one did you mean?",
+    "step": 0
+  },
+  "ok": false,
+  "status": "ask",
+  "v": 1
+}

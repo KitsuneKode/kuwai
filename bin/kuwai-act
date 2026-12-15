@@ -124,7 +124,7 @@ def run_op(ex, b, name, args):
     try:
         return fn(ex, b, args)
     except act.ActError as e:
-        return {"v": 1, "ok": False, "error": e.doc()}
+        return e.result()
 
 
 def serve():

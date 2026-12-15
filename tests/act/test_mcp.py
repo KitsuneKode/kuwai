@@ -80,3 +80,12 @@ def test_principal_names_are_sanitized():
     assert mcp.agent_principal("owner-key") == "agent:owner-key"
     assert mcp.agent_principal("") == "agent:mcp"
     assert act.valid_principal(mcp.agent_principal("../../x;rm"))
+
+
+def test_agent_gets_a_title_free_choice(tmp_path):
+    hy, ex, _, srv = session(tmp_path)
+    act.grant_lease(ex.store, "agent:claude", 60, hy.wall_ms())
+    hy.add_window("kitty", title="private title")
+    res, err = call(srv, "desk_plan", {"steps": [{"action": "app.focus_or_open", "args": {"app": "kitty"}}]})
+    assert err and res["status"] == "ask" and len(res["error"]["candidates"]) == 2
+    assert "private title" not in json.dumps(res) and not hy.log and not hy.ipc_log

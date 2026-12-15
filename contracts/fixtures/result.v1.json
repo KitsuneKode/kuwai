@@ -1,5 +1,5 @@
 {
-  "ms": 439,
+  "ms": 442,
   "ok": true,
   "plan_id": "0123456789ab",
   "status": "done",
@@ -7,7 +7,7 @@
     {
       "action": "workspace.go",
       "i": 0,
-      "ms": 3,
+      "ms": 4,
       "observed_post": {
         "focus": {
           "monitor": "eDP-1",
@@ -28,7 +28,7 @@
     {
       "action": "app.open",
       "i": 1,
-      "ms": 432,
+      "ms": 433,
       "observed_post": {
         "focus": {
           "monitor": "eDP-1",
@@ -57,7 +57,7 @@
     {
       "action": "origin.return",
       "i": 2,
-      "ms": 3,
+      "ms": 4,
       "observed_post": {
         "focus": {
           "monitor": "DP-3",

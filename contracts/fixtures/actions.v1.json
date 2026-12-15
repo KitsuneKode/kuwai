@@ -223,7 +223,7 @@
         "additionalProperties": false,
         "properties": {
           "window": {
-            "description": "a window: its address, a word, or the most recent window of an app",
+            "description": "a window: its address, a word, or the only matching window of an app",
             "oneOf": [
               {
                 "enum": [
@@ -334,7 +334,7 @@
             ]
           },
           "window": {
-            "description": "a window: its address, a word, or the most recent window of an app",
+            "description": "a window: its address, a word, or the only matching window of an app",
             "oneOf": [
               {
                 "enum": [
@@ -460,7 +460,7 @@
             ]
           },
           "window": {
-            "description": "a window: its address, a word, or the most recent window of an app",
+            "description": "a window: its address, a word, or the only matching window of an app",
             "oneOf": [
               {
                 "enum": [
@@ -556,7 +556,7 @@
             "type": "string"
           },
           "window": {
-            "description": "a window: its address, a word, or the most recent window of an app",
+            "description": "a window: its address, a word, or the only matching window of an app",
             "oneOf": [
               {
                 "enum": [
@@ -643,7 +643,7 @@
             "type": "string"
           },
           "window": {
-            "description": "a window: its address, a word, or the most recent window of an app",
+            "description": "a window: its address, a word, or the only matching window of an app",
             "oneOf": [
               {
                 "enum": [
@@ -721,7 +721,7 @@
         "additionalProperties": false,
         "properties": {
           "window": {
-            "description": "a window: its address, a word, or the most recent window of an app",
+            "description": "a window: its address, a word, or the only matching window of an app",
             "oneOf": [
               {
                 "enum": [

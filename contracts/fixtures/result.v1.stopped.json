@@ -1,0 +1,44 @@
+{
+  "error": {
+    "code": "privacy_sharing",
+    "say": "Not while your screen may be shared.",
+    "step": 1
+  },
+  "ms": 6,
+  "ok": false,
+  "plan_id": "0123456789ab",
+  "status": "stopped",
+  "steps": [
+    {
+      "action": "workspace.go",
+      "i": 0,
+      "ms": 4,
+      "observed_post": {
+        "focus": {
+          "monitor": "DP-3",
+          "window": null,
+          "workspace": 13,
+          "workspace_n": 3
+        },
+        "shown": {
+          "DP-3": 13,
+          "eDP-1": 1
+        }
+      },
+      "ok": true,
+      "post": true,
+      "pre": true,
+      "replanned": false
+    },
+    {
+      "action": "workspace.go",
+      "i": 1,
+      "ms": 1,
+      "ok": false,
+      "post": false,
+      "pre": false,
+      "why": "pre_failed"
+    }
+  ],
+  "v": 1
+}
