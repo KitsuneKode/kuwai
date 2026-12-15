@@ -1,5 +1,5 @@
 {
-  "total_comment_lines": 6328,
+  "total_comment_lines": 6327,
   "files_with_comments": 247,
   "files": {
     "shell/components/ActionMenu.qml": 21,
@@ -105,7 +105,7 @@
     "shell/modules/island/SwitcherPanel.qml": 10,
     "shell/modules/island/SysMarks.qml": 24,
     "shell/modules/island/SystemPanel.qml": 46,
-    "shell/modules/island/ThemePanel.qml": 67,
+    "shell/modules/island/ThemePanel.qml": 66,
     "shell/modules/island/TrayRow.qml": 10,
     "shell/modules/island/UpdatesPanel.qml": 65,
     "shell/modules/island/UsagePanel.qml": 37,
