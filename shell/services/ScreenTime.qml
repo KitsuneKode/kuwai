@@ -257,7 +257,7 @@ Singleton {
     Timer {
         interval: Theme.panelPollMs * 3
         repeat: true
-        running: root.watchers > 0 && !root.staged && !root.failed
+        running: root.watchers > 0 && !root.staged && !root.failed && !Saver.screensOff && !Saver.locked
         onTriggered: root.refresh()
     }
 

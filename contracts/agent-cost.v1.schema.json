@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kuwai.kitsunekode.in/contracts/agent-cost.v1.schema.json",
+  "title": "KuwaiAgentCostV1",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["v", "available", "threads", "today"],
+  "properties": {
+    "v": { "const": 1 },
+    "source": { "enum": ["feed", "sqlite", "none"] },
+    "available": { "type": "boolean" },
+    "threads": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "priced": { "type": "boolean" },
+          "cost": { "type": "number", "minimum": 0 },
+          "tokens": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "today": {
+      "type": "object",
+      "required": ["cost", "tokens", "unpriced", "gaps"],
+      "properties": {
+        "cost": { "type": "number", "minimum": 0 },
+        "tokens": { "type": "integer", "minimum": 0 },
+        "unpriced": { "type": "integer", "minimum": 0 },
+        "gaps": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}

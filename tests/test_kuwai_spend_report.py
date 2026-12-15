@@ -146,4 +146,21 @@ def test_no_t3_no_costs(tmp_path):
     runner = shutil.which("bun") or shutil.which("node")
     env = {"PATH": os.environ.get("PATH", ""), "HOME": str(tmp_path), "T3CODE_HOME": str(tmp_path / "t3")}
     out = subprocess.run([runner, str(ROOT / "bin/kuwai-agent-cost"), "th1"], env=env, capture_output=True, text=True, timeout=60, check=True)
-    assert json.loads(out.stdout)["available"] is False
+    d = json.loads(out.stdout)
+    assert d["available"] is False and d["v"] == 1 and d["source"] == "none"
+
+
+def test_agent_cost_prefers_versioned_feed_over_sqlite(tmp_path):
+    runner = shutil.which("bun") or shutil.which("node")
+    fixture = ROOT / "contracts/fixtures/agent-cost.v1.json"
+    env = {"PATH": os.environ.get("PATH", ""), "HOME": str(tmp_path), "T3CODE_HOME": str(tmp_path / "t3"), "KUWAI_AGENT_COST_FEED": str(fixture)}
+    out = subprocess.run([runner, str(ROOT / "bin/kuwai-agent-cost"), "th1"], env=env, capture_output=True, text=True, timeout=60, check=True)
+    d = json.loads(out.stdout)
+    assert d["v"] == 1 and d["source"] == "feed" and d["available"] is True
+    assert list(d["threads"].keys()) == ["th1"] and d["threads"]["th1"]["cost"] == 1.42
+
+    bad_feed = tmp_path / "bad.json"
+    bad_feed.write_text('{"v": 99, "threads": {}, "today": {}}')
+    env["KUWAI_AGENT_COST_FEED"] = str(bad_feed)
+    out2 = subprocess.run([runner, str(ROOT / "bin/kuwai-agent-cost"), "th1"], env=env, capture_output=True, text=True, timeout=60, check=True)
+    assert json.loads(out2.stdout)["source"] == "none"

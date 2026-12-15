@@ -75,7 +75,7 @@ Singleton {
     Timer {
         interval: 45000
         repeat: true
-        running: root.coreDirKnown && !root.coreDirOk
+        running: root.coreDirKnown && !root.coreDirOk && !Saver.screensOff && !Saver.locked
         onTriggered: root.poll()
     }
     Component.onCompleted: root.poll()

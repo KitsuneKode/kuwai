@@ -6,19 +6,52 @@ import { fileURLToPath } from "node:url";
 import { costSql, costs } from "../lib/t3usage.mjs";
 
 const HOME = process.env.HOME || "";
+const RUNTIME = process.env.XDG_RUNTIME_DIR || "";
 const T3_HOME = process.env.T3CODE_HOME || join(HOME, ".t3");
 const DB = join(process.env.T3_USERDATA || join(T3_HOME, "userdata"), "statev2.sqlite");
+const FEED = process.env.KUWAI_AGENT_COST_FEED || (RUNTIME ? join(RUNTIME, "kuwai", "agent-cost.v1.json") : "");
 const here = dirname(fileURLToPath(import.meta.url));
 const now = Number(process.env.KUWAI_NOW_MS) || Date.now();
+const wanted = process.argv.slice(2);
 
-let prices = { models: [] };
-try { prices = JSON.parse(readFileSync(join(here, "../lib/spend-prices.json"), "utf8")); } catch {}
-const midnight = new Date(now);
-midnight.setHours(0, 0, 0, 0);
-let out = { available: false, threads: {}, today: { cost: 0, tokens: 0, unpriced: 0, gaps: 0 } };
-try {
-  const raw = execFileSync("sqlite3", ["-readonly", "-json", "-cmd", ".timeout 3000", `file:${DB}?mode=ro`, costSql(process.argv.slice(2), midnight.toISOString())],
-    { encoding: "utf8", timeout: 15000, maxBuffer: 16 << 20, stdio: ["ignore", "pipe", "ignore"] });
-  out = Object.assign({ available: true }, costs(raw.trim() ? JSON.parse(raw) : [], prices));
-} catch {}
+function readFeed(path, ids) {
+  if (!path) return null;
+  let doc;
+  try { doc = JSON.parse(readFileSync(path, "utf8")); } catch { return null; }
+  if (!doc || typeof doc !== "object" || Array.isArray(doc) || doc.v !== 1) return null;
+  if (!doc.threads || typeof doc.threads !== "object" || Array.isArray(doc.threads)) return null;
+  if (!doc.today || typeof doc.today !== "object" || Array.isArray(doc.today)) return null;
+  const threads = {};
+  const keys = ids.length ? ids : Object.keys(doc.threads);
+  for (const id of keys) {
+    const row = doc.threads[id];
+    if (row && typeof row === "object") threads[id] = row;
+  }
+  return {
+    v: 1,
+    source: "feed",
+    available: doc.available !== false,
+    threads,
+    today: {
+      cost: Number(doc.today.cost) || 0,
+      tokens: Number(doc.today.tokens) || 0,
+      unpriced: Number(doc.today.unpriced) || 0,
+      gaps: Number(doc.today.gaps) || 0,
+    },
+  };
+}
+
+let out = readFeed(FEED, wanted);
+if (!out) {
+  let prices = { models: [] };
+  try { prices = JSON.parse(readFileSync(join(here, "../lib/spend-prices.json"), "utf8")); } catch {}
+  const midnight = new Date(now);
+  midnight.setHours(0, 0, 0, 0);
+  out = { v: 1, source: "none", available: false, threads: {}, today: { cost: 0, tokens: 0, unpriced: 0, gaps: 0 } };
+  try {
+    const raw = execFileSync("sqlite3", ["-readonly", "-json", "-cmd", ".timeout 3000", `file:${DB}?mode=ro`, costSql(wanted, midnight.toISOString())],
+      { encoding: "utf8", timeout: 15000, maxBuffer: 16 << 20, stdio: ["ignore", "pipe", "ignore"] });
+    out = Object.assign({ v: 1, source: "sqlite", available: true }, costs(raw.trim() ? JSON.parse(raw) : [], prices));
+  } catch {}
+}
 process.stdout.write(JSON.stringify(out) + "\n");

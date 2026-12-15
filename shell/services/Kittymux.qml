@@ -150,6 +150,7 @@ Singleton {
         inboxFile.reload();
         if (!feedPinned) agentsFile.reload();
         tabsFile.reload();
+        if (!watching && !live && !pick.running) pick.running = true;
     }
     Timer { interval: root.heartbeats ? 15000 : 60000; repeat: true; running: !root.away && (root.live || root.tabsLive); onTriggered: root.now = Date.now() }
     // Caffeine still needs to see jobs finish while the screen is dark.
@@ -548,7 +549,7 @@ Singleton {
     }
 
     Timer { id: refresh; interval: 300; onTriggered: if (!pick.running) pick.running = true }
-    Timer { interval: root.away ? 60000 : 20000; repeat: true; triggeredOnStart: true; running: root.available && !root.watching && !root.live; onTriggered: if (!pick.running) pick.running = true }
+    Timer { interval: 20000; repeat: true; triggeredOnStart: true; running: root.available && !root.watching && !root.live && !root.away; onTriggered: if (!pick.running) pick.running = true }
     readonly property var working: running.filter(r => r.working)
     Timer {
         interval: root.live ? 30000 : 4000

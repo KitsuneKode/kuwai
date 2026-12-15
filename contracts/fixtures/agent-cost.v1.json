@@ -1,0 +1,14 @@
+{
+  "v": 1,
+  "available": true,
+  "threads": {
+    "th1": { "priced": true, "cost": 1.42, "tokens": 250000 },
+    "th2": { "priced": false, "cost": 0, "tokens": 12000 }
+  },
+  "today": {
+    "cost": 1.42,
+    "tokens": 262000,
+    "unpriced": 1,
+    "gaps": 0
+  }
+}

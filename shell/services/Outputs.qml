@@ -447,7 +447,7 @@ Singleton {
         });
     }
 
-    Timer { interval: 60000; repeat: true; running: root.armed || root.pinned; onTriggered: root.now = Date.now() }
+    Timer { interval: 60000; repeat: true; running: (root.armed || root.pinned) && !Saver.screensOff && !Saver.locked; onTriggered: root.now = Date.now() }
 
     IpcHandler {
         target: "outputs"
