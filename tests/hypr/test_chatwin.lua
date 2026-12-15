@@ -82,4 +82,15 @@ mid.at.x = 660
 mid.size.x = 870
 local sx = C.target(mid, false, u)
 assert(sx == 660 + 870 - 380, 'shrinking returns to original right edge without drifting left')
+
+dispatched = {}
+timers = {}
+local wide = { address = '0xw', class = 'com.rtosta.zapzap', floating = true, at = { x = 800, y = 200 }, size = { x = 960, y = 700 } }
+windows = { wide, { address = '0xk', class = 'kitty', floating = false } }
+active = wide
+handlers['window.active'](wide)
+active = windows[2]
+handlers['window.active'](windows[2])
+run()
+assert(#dispatched == 0 and not C.big['0xw'], 'an already-wide two-pane chat window is never collapsed or jumped on focus/blur')
 print('test_chatwin: ok')
