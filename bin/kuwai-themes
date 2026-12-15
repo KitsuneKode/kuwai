@@ -406,12 +406,15 @@ def listing() -> dict:
             pass
     present = hyde_here()
     lock_link = os.path.join(STATE_HOME, "kuwai", "lock-wallpaper")
+    login_link = os.path.join(STATE_HOME, "kuwai", "login-wallpaper")
     lock_wall = os.path.realpath(lock_link) if os.path.isfile(lock_link) else ""
+    login_wall = os.path.realpath(login_link) if os.path.isfile(login_link) else ""
     return {
         "current": cur,
         "themes": themes,
         "wallpapers": walls,
         "lockWallpaper": lock_wall,
+        "loginWallpaper": login_wall,
         "mode": color_mode(),
         "modes": MODES,
         "hyde": present,
@@ -526,22 +529,40 @@ def main(argv):
             command = ["sh", "-c", '"$1" -s "$2" && "$3" record-wallpaper --mode theme "$4"',
                        "kuwai-themes", command[0], argv[1], look, wall]
         return bar_after(launch(command, wait), wait)
-    elif cmd == "lockwall" and len(argv) == 2 and (argv[1] == "--follow" or os.path.isfile(argv[1])):
-        link = os.path.join(STATE_HOME, "kuwai", "lock-wallpaper")
-        os.makedirs(os.path.dirname(link), exist_ok=True)
-        if argv[1] == "--follow":
-            try:
-                os.unlink(link)
-            except FileNotFoundError:
-                pass
-        else:
-            tmp = link + ".tmp"
+    elif cmd in ("lockwall", "loginwall"):
+        target = "login" if cmd == "loginwall" else "both"
+        rest = argv[1:]
+        if len(rest) >= 2 and rest[0] == "--target" and rest[1] in ("both", "lock", "login"):
+            target = rest[1]
+            rest = rest[2:]
+        if len(rest) != 1 or not (rest[0] in ("--follow", "--follow-lock") or os.path.isfile(rest[0])):
+            return 2
+        val = rest[0]
+        lock_link = os.path.join(STATE_HOME, "kuwai", "lock-wallpaper")
+        login_link = os.path.join(STATE_HOME, "kuwai", "login-wallpaper")
+        os.makedirs(os.path.dirname(lock_link), exist_ok=True)
+        def _set_link(link_path, img):
+            if not img:
+                try:
+                    os.unlink(link_path)
+                except FileNotFoundError:
+                    pass
+                return
+            tmp = link_path + ".tmp"
             try:
                 os.unlink(tmp)
             except FileNotFoundError:
                 pass
-            os.symlink(os.path.realpath(argv[1]), tmp)
-            os.replace(tmp, link)
+            os.symlink(os.path.realpath(img), tmp)
+            os.replace(tmp, link_path)
+        real = "" if val in ("--follow", "--follow-lock") else os.path.realpath(val)
+        if target == "both":
+            _set_link(lock_link, real)
+            _set_link(login_link, "")
+        elif target == "lock":
+            _set_link(lock_link, real)
+        else:
+            _set_link(login_link, real)
         sync_bin = os.path.join(ROOT, "greeter", "sync")
         if os.path.isfile(sync_bin) and os.access(sync_bin, os.X_OK):
             launch([sync_bin], wait=False)

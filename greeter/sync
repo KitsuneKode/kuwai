@@ -40,6 +40,11 @@ if [ -e "$HOME/.local/state/kuwai/lock-wallpaper" ]; then
 else
     rm -f "$H/.local/state/kuwai/lock-wallpaper"
 fi
+if [ -e "$HOME/.local/state/kuwai/login-wallpaper" ]; then
+    copy .local/state/kuwai/login-wallpaper
+else
+    rm -f "$H/.local/state/kuwai/login-wallpaper"
+fi
 copy .local/state/kuwai/look/current/palette.json
 copy .local/state/kuwai/look/state.json
 copy .local/state/kuwai/look/screens.json

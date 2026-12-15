@@ -72,6 +72,7 @@ LOOK_DIR = os.path.join(KUWAI_STATE, "look")
 STATE_WALLS = os.path.join(KUWAI_STATE, "wallpapers")
 WALL_LINK = os.path.join(KUWAI_STATE, "wallpaper")
 LOCK_WALL_LINK = os.path.join(KUWAI_STATE, "lock-wallpaper")
+LOGIN_WALL_LINK = os.path.join(KUWAI_STATE, "login-wallpaper")
 PALETTE_CACHE = os.path.join(CACHE_HOME, "kuwai", "palettes")
 CUSTOM_TEMPLATES = os.path.join(CONFIG_HOME, "kuwai", "custom", "templates")
 CUSTOM_HOOKS = os.path.join(CONFIG_HOME, "kuwai", "custom", "hooks", "look-changed.d")
@@ -504,21 +505,21 @@ def sync_greeter():
             pass
 
 
-def set_lock_wall_symlink(image):
+def set_lock_wall_symlink(image, link=LOCK_WALL_LINK):
     os.makedirs(KUWAI_STATE, exist_ok=True)
     if not image:
         try:
-            os.unlink(LOCK_WALL_LINK)
+            os.unlink(link)
         except FileNotFoundError:
             pass
         return
-    tmp = LOCK_WALL_LINK + ".tmp"
+    tmp = link + ".tmp"
     try:
         os.unlink(tmp)
     except FileNotFoundError:
         pass
     os.symlink(os.path.realpath(image), tmp)
-    os.replace(tmp, LOCK_WALL_LINK)
+    os.replace(tmp, link)
 
 
 def with_lock(fn):
@@ -1193,6 +1194,7 @@ def cmd_list(include_personal=False):
         })
     monitors, screen_walls = connected_screen_walls(STATE_HOME, fallback_wall=cur_wall)
     lock_wall = os.path.realpath(LOCK_WALL_LINK) if os.path.isfile(LOCK_WALL_LINK) else ""
+    login_wall = os.path.realpath(LOGIN_WALL_LINK) if os.path.isfile(LOGIN_WALL_LINK) else ""
     return {
         "dayNight": day_night_listing(load_screen_walls(STATE_HOME), monitors),
         "schema": 1,
@@ -1202,6 +1204,7 @@ def cmd_list(include_personal=False):
         "themes": themes,
         "wallpapers": walls,
         "lockWallpaper": lock_wall,
+        "loginWallpaper": login_wall,
         "monitors": monitors,
         "screenWallpapers": screen_walls,
     }
@@ -1257,20 +1260,38 @@ def main(argv):
         res = with_lock(lambda: cmd_set_wallpaper(args[0], mode=mode, apply_live=apply_live, output=output, fallback_wall=fallback_wall))
         print(json.dumps(res))
         return 0
-    if cmd == "set-lock-wallpaper" and len(args) == 1:
-        if args[0] == "--follow":
-            with_lock(lambda: set_lock_wall_symlink(""))
-            if apply_live:
-                sync_greeter()
-            print(json.dumps({"ok": True, "lockWallpaper": ""}))
-            return 0
-        real = os.path.realpath(args[0])
-        if not os.path.isfile(real):
-            raise SystemExit(f"kuwai-look: no such image: {args[0]}")
-        with_lock(lambda: set_lock_wall_symlink(real))
+    if cmd in ("set-lock-wallpaper", "set-login-wallpaper"):
+        target = "login" if cmd == "set-login-wallpaper" else "both"
+        wall_args = list(args)
+        if "--target" in wall_args:
+            idx = wall_args.index("--target")
+            if idx + 1 >= len(wall_args) or wall_args[idx + 1] not in ("both", "lock", "login"):
+                raise SystemExit("kuwai-look: --target must be both, lock, or login")
+            target = wall_args[idx + 1]
+            wall_args = wall_args[:idx] + wall_args[idx + 2:]
+        if len(wall_args) != 1:
+            raise SystemExit(f"kuwai-look: {cmd} needs one image or --follow")
+        val = wall_args[0]
+        if val in ("--follow", "--follow-lock"):
+            real = ""
+        else:
+            real = os.path.realpath(val)
+            if not os.path.isfile(real):
+                raise SystemExit(f"kuwai-look: no such image: {val}")
+        def _apply_lock_target():
+            if target == "both":
+                set_lock_wall_symlink(real, LOCK_WALL_LINK)
+                set_lock_wall_symlink("", LOGIN_WALL_LINK)
+            elif target == "lock":
+                set_lock_wall_symlink(real, LOCK_WALL_LINK)
+            else:
+                set_lock_wall_symlink(real, LOGIN_WALL_LINK)
+        with_lock(_apply_lock_target)
         if apply_live:
             sync_greeter()
-        print(json.dumps({"ok": True, "lockWallpaper": real}))
+        cur_lock = os.path.realpath(LOCK_WALL_LINK) if os.path.isfile(LOCK_WALL_LINK) else ""
+        cur_login = os.path.realpath(LOGIN_WALL_LINK) if os.path.isfile(LOGIN_WALL_LINK) else ""
+        print(json.dumps({"ok": True, "target": target, "lockWallpaper": cur_lock, "loginWallpaper": cur_login}))
         return 0
     if cmd == "restore" and not args:
         res = with_lock(lambda: cmd_restore(output=output, apply_live=apply_live, fallback_wall=fallback_wall))

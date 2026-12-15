@@ -12,12 +12,12 @@ const info = {
 };
 
 function panel(over = {}) {
-    const scope = { mode: "wallpapers", info, wallTarget: "", touched: false, applyError: "", liveOutput: "", liveDisplays: ["DP-3", "eDP-1"], pondOutput: "", Settings: { wallDayNight: true }, ...over };
+    const scope = { mode: "wallpapers", info, wallTarget: "", lockTarget: "both", touched: false, applyError: "", liveOutput: "", liveDisplays: ["DP-3", "eDP-1"], pondOutput: "", Settings: { wallDayNight: true }, ...over };
     scope.dayNightPair = (() => {
         const dn = scope.info.dayNight || {};
         return (scope.wallTarget ? (dn.screens || {})[scope.wallTarget] : dn.default) || { day: "", night: "" };
     })();
-    return functions(PANEL, ["isItemCurrent", "applyLabel", "screenLabel", "dayNightOf", "pairWall", "apply", "targetAvailable"], scope);
+    return functions(PANEL, ["isItemCurrent", "applyLabel", "lockBadge", "displayName", "screenLabel", "dayNightOf", "pairWall", "apply", "targetAvailable"], scope);
 }
 
 test("a lost display blocks still, paired, video and off requests", () => {
@@ -79,5 +79,45 @@ describe("Wallpapers: day and night pictures", () => {
         p.pairWall("day");
         expect(pairer.command).toEqual(["/k/kuwai-themes", "daynight", "day", "--clear"]);
         expect(pairer.note).toBe("Day picture cleared");
+    });
+});
+
+describe("Lock & login: separate targets, badges, and apply commands", () => {
+    const lockInfo = { ...info, lockWallpaper: "/w/serpent.jpg", loginWallpaper: "/w/lantern.jpg" };
+    const sharedInfo = { ...info, lockWallpaper: "/w/serpent.jpg", loginWallpaper: "" };
+
+    test("unified lock & login shows a single In use badge; split targets badge Lock and Login separately", () => {
+        const shared = panel({ mode: "lock", info: sharedInfo, lockTarget: "both" });
+        expect(shared.lockBadge({ path: "/w/serpent.jpg" })).toBe("In use");
+        expect(shared.lockBadge({ path: "/w/lantern.jpg" })).toBe("");
+        expect(shared.isItemCurrent({ path: "/w/serpent.jpg" })).toBe(true);
+        expect(shared.applyLabel({ path: "/w/lantern.jpg" })).toBe("Apply to both");
+
+        const split = panel({ mode: "lock", info: lockInfo, lockTarget: "login" });
+        expect(split.lockBadge({ path: "/w/serpent.jpg" })).toBe("Lock");
+        expect(split.lockBadge({ path: "/w/lantern.jpg" })).toBe("Login");
+        expect(split.isItemCurrent({ path: "/w/lantern.jpg" })).toBe(true);
+        expect(split.isItemCurrent({ path: "/w/serpent.jpg" })).toBe(false);
+        expect(split.applyLabel({ path: "/w/serpent.jpg" })).toBe("Apply to login");
+
+        const splitLock = panel({ mode: "lock", info: lockInfo, lockTarget: "lock" });
+        expect(splitLock.isItemCurrent({ path: "/w/serpent.jpg" })).toBe(true);
+        expect(splitLock.applyLabel({ path: "/w/lantern.jpg" })).toBe("Apply to lock");
+    });
+
+    test("apply passes --target both|lock|login to kuwai-look and kuwai-themes", () => {
+        const applicator = { running: false };
+        const items = [{ name: "Follow lock", follow: true, path: "" }, { name: "11-white-serpent", path: "/w/serpent.jpg" }];
+        const pLook = panel({ mode: "lock", info: lockInfo, lockTarget: "login", items, useLook: true, bin: "/k/kuwai-look", applyingName: "", applicator, said: () => {} });
+        pLook.apply(1);
+        expect(applicator.command).toEqual(["/k/kuwai-look", "set-lock-wallpaper", "--target", "login", "/w/serpent.jpg"]);
+        applicator.running = false;
+        pLook.apply(0);
+        expect(applicator.command).toEqual(["/k/kuwai-look", "set-lock-wallpaper", "--target", "login", "--follow"]);
+
+        applicator.running = false;
+        const pThemes = panel({ mode: "lock", info: lockInfo, lockTarget: "lock", items, useLook: false, bin: "/k/kuwai-themes", applyingName: "", applicator, said: () => {} });
+        pThemes.apply(1);
+        expect(applicator.command).toEqual(["/k/kuwai-themes", "lockwall", "--target", "lock", "/w/serpent.jpg"]);
     });
 });
