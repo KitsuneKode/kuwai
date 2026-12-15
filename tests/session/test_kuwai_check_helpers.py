@@ -59,3 +59,38 @@ def test_a_young_one_shot_brightness_call_is_not_a_stray_but_a_young_watcher_is(
     assert not re.search(pattern, "/usr/bin/python3 /x/lib/brightness/brightness-client.py status")
     assert re.search(pattern, "/usr/bin/python3 /x/lib/brightness/brightness-client.py watch --part waybar")
     assert re.search(pattern, "/x/bin/kuwai-render --open")
+
+
+def unit_pss(procs, proc):
+    source = (ROOT / "bin/kuwai-check").read_text()
+    function = re.search(r"^unit_pss\(\) \{.*?^\}", source, re.M | re.S).group()
+    return subprocess.run(["bash", "-c", function + '\nunit_pss "$1" "$2"', "bash", str(procs), str(proc)],
+                          text=True, capture_output=True)
+
+
+def test_the_whole_unit_is_every_live_process_in_its_cgroup(tmp_path):
+    proc = tmp_path / "proc"
+    for pid, pss, swap in ((10, 409600, 2048), (11, 20480, 0), (12, 1023, 1024)):
+        (proc / str(pid)).mkdir(parents=True)
+        (proc / str(pid) / "smaps_rollup").write_text(
+            "Rss: 999999 kB\nPss: %d kB\nPss_Anon: 1 kB\nPss_File: 2 kB\nSwapPss: %d kB\n" % (pss, swap))
+    procs = tmp_path / "cgroup.procs"
+    procs.write_text("10\n11\n12\n13\n")
+    done = unit_pss(procs, proc)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.split() == ["420", "3", "3"]
+
+
+def test_a_unit_with_nothing_readable_reports_nothing(tmp_path):
+    procs = tmp_path / "cgroup.procs"
+    procs.write_text("13\n")
+    assert unit_pss(procs, tmp_path / "proc").returncode == 1
+    assert unit_pss(tmp_path / "missing", tmp_path / "proc").returncode == 1
+
+
+def test_the_shell_budget_line_stays_beside_the_whole_unit_line():
+    source = (ROOT / "bin/kuwai-check").read_text()
+    budget = source.index('ok "memory: ${anon} MiB (budget $BUDGET$mem_why)"')
+    whole = source.index("memory with helpers: %s MiB PSS across %s processes in kuwai-shell.service")
+    assert budget < whole
+    assert "BUDGET" not in source[whole:source.index("\n", whole)]
