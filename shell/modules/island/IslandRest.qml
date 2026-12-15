@@ -1084,7 +1084,7 @@ Item {
                 // Live only on the screen you're on: every notch drew the bars 20 times a
                 // second while music played; the others rest at their still shape (the
                 // same notch, drawn once), and pick it up as you move there.
-                PwNodePeakMonitor { id: restPeak; node: PwState.defaultSink; enabled: restMediaWave.visible && (rest.activity === "media" || rest.restMusic) && Media.playing && !Saver.showing && !Saver.locked && !Saver.screensOff && rest.visible && !Theme.reduceMotion && (!rest.bar || rest.bar.screenName === Screens.focusedName) }
+                PwNodePeakMonitor { id: restPeak; node: PwState.defaultSink; enabled: restMediaWave.visible && (rest.activity === "media" || rest.restMusic) && Media.playing && !Saver.showing && !Saver.locked && !Saver.screensOff && rest.visible && !Theme.reduceMotion && (!rest.bar || (rest.bar.screenName === Screens.focusedName && !rest.bar.screenFullscreen)) }
                 readonly property real level: restPeak.enabled ? (restPeak.peaks && restPeak.peaks.length ? Math.max(...restPeak.peaks) : (restPeak.peak || 0)) : 0
                 // The bars move 20 times a second, set straight (no Behavior).
                 // Following every peak, each one restarting a 90 ms animation,
@@ -1097,12 +1097,14 @@ Item {
                 property var jitter: [1, 1, 1, 1, 1]
                 property int tick: 0
                 Timer {
-                    running: restPeak.enabled; interval: 50; repeat: true
+                    running: restPeak.enabled; interval: Theme.saverFrameMs; repeat: true
                     onTriggered: {
                         restMediaWave.tick++;
-                        if (!Theme.reduceMotion && restMediaWave.tick % 3 === 0)
+                        const next = restMediaWave.level;
+                        const moved = Math.abs(next - restMediaWave.shown) > 0.005;
+                        if (!Theme.reduceMotion && restMediaWave.tick % 3 === 0 && (next > 0.005 || moved))
                             restMediaWave.jitter = restMediaWave.jitter.map(() => 0.7 + Math.random() * 0.5);
-                        restMediaWave.shown = restMediaWave.level;
+                        if (moved) restMediaWave.shown = next;
                     }
                 }
                 Row {

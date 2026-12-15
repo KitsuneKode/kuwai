@@ -249,16 +249,41 @@ Singleton {
     }
 
     readonly property bool away: Saver.showing || Saver.locked || Saver.screensOff
+    readonly property bool readerActive: wanted && !away && (panelShown || centerShown || !loaded || Agents.tally.working > 0 || Agents.tally.needs > 0 || exhausted.length > 0)
+    property bool parked: false
     property string lastProvidersJson: ""
-    onAwayChanged: if (!away) { now = Date.now(); scan(); }
+    onAwayChanged: {
+        if (!away) { now = Date.now(); scan(); }
+        syncReader();
+    }
+    onReaderActiveChanged: syncReader()
     Timer {
         interval: 60000
         repeat: true
         running: !root.away && (root.exhausted.length > 0 || root.quotaApproaching.length > 0 || root.panelShown || root.centerShown)
         onTriggered: { root.now = Date.now(); root.scan(); }
     }
-    onPanelShownChanged: if (panelShown) { now = Date.now(); if (!reader.running && !probe.running) probe.running = true; }
-    onCenterShownChanged: if (centerShown) now = Date.now()
+    Timer {
+        id: readerPark
+        interval: root.away ? 30000 : 120000
+        onTriggered: {
+            if (!root.readerActive && reader.running) {
+                root.parked = true;
+                reader.running = false;
+            }
+        }
+    }
+    function syncReader() {
+        if (readerActive) {
+            readerPark.stop();
+            parked = false;
+            maybeStart();
+        } else if (reader.running) {
+            readerPark.restart();
+        }
+    }
+    onPanelShownChanged: if (panelShown) { now = Date.now(); syncReader(); if (!reader.running && !probe.running) probe.running = true; }
+    onCenterShownChanged: if (centerShown) { now = Date.now(); syncReader(); }
 
     Process {
         id: reader
@@ -268,9 +293,10 @@ Singleton {
         command: ["setpriv", "--pdeathsig", "KILL", "--", "sh", "-c",
                   'ionice -c 3 -p $$ 2>/dev/null; chrt --idle -p 0 $$ 2>/dev/null || renice -n 15 -p $$ >/dev/null 2>&1; command -v bun >/dev/null 2>&1 && exec bun "$1" --watch; exec node "$1" --watch', "kuwai-usage", root.bin]
         property real since: 0
-        onStarted: { root.alive = true; since = Date.now(); }
+        onStarted: { root.alive = true; root.parked = false; since = Date.now(); }
         onExited: {
             root.alive = false;
+            if (root.parked) return;
             // A run that lasted a while was healthy: start the backoff over.
             if (Date.now() - since > 120000) root.fails = 0;
             root.fails += 1;
@@ -294,17 +320,18 @@ Singleton {
                 }
                 root.loaded = true;
                 if (providersChanged || !root.away) root.scan();
+                root.syncReader();
             }
         }
     }
-    Timer { id: backoff; onTriggered: reader.running = true }
-    function retry() { backoff.stop(); fails = 0; if (!reader.running) reader.running = true; }
+    Timer { id: backoff; onTriggered: if (root.readerActive) reader.running = true }
+    function retry() { backoff.stop(); readerPark.stop(); parked = false; fails = 0; if (!reader.running) reader.running = true; }
 
     property bool t3Home: false
     readonly property bool wanted: t3Home || Kittymux.available
     function maybeStart() {
-        if (wanted) { if (!reader.running && !backoff.running) reader.running = true; }
-        else if (!reader.running) loaded = true;
+        if (readerActive) { readerPark.stop(); parked = false; if (!reader.running && !backoff.running) reader.running = true; }
+        else if (!wanted && !reader.running) loaded = true;
     }
     Process {
         id: probe

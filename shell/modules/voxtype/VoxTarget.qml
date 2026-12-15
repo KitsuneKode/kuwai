@@ -262,8 +262,15 @@ Scope {
     property var flow: VoxRing.calm()
     FrameAnimation {
         id: flowClock
+        property real accumMs: 0
         running: (root.hearing || root.edgeSweep) && !root.still && root.edgeGlow && !root.battery
-        onTriggered: root.flow = VoxRing.flowStep(root.flow, root.hearing ? root.level.glow : 0, frameTime * 1000, { tickMs: root.paint.tickMs, sweepMs: Theme.shimmerMs, sweeping: root.edgeSweep })
+        onTriggered: {
+            accumMs += frameTime * 1000;
+            if (accumMs < Theme.saverFrameMs / 2) return;
+            const dt = accumMs;
+            accumMs = 0;
+            root.flow = VoxRing.flowStep(root.flow, root.hearing ? root.level.glow : 0, dt, { tickMs: root.paint.tickMs, sweepMs: Theme.shimmerMs, sweeping: root.edgeSweep });
+        }
         onRunningChanged: root.flow = VoxRing.calm()
     }
     readonly property real glowNow: flowClock.running ? flow.level : level.glow
