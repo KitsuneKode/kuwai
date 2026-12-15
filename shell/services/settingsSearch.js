@@ -29,7 +29,7 @@ function search(sections, rows, q, limit) {
         }
         if (!ok || !own) continue;
         if (lab.includes(words[0])) score += 1;          // what you typed first is what you mean most
-        out.push({ section: s, row: { label: r.label, detail: r.detail, group: r.group }, score });
+        out.push({ section: s, row: { key: r.key || "", label: r.label, detail: r.detail, group: r.group }, score });
     }
     // The page itself too, when its name or keywords hold every word; first
     // when its name is what you typed.

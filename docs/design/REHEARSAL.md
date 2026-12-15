@@ -161,7 +161,11 @@ keys through the scope's own `key` (`"Right"`, `"Ctrl+End"`) and `set` puts
 services in state as `set` does (`["Clipboard", "open", false]` closes it).
 The clipboard's `clipboard/shelf-*` scenes are built so: a search typed over
 a selection, from the far end, after the wheel, Home and End, a cleared
-search, a reopen.
+search, a reopen. Steps run on a panel scene too, and a name that starts
+with `~` and a type reaches the first item of that type inside the panel:
+`lock/notif-peek` calls `["~LockIsland.stagePeek", ["@notif:0"]]`, which
+opens the lock's island on a notification only in a preview (live, a peek
+comes only from a notification arriving).
 
 A scene may carry `scales` (a list of text sizes) with a `why` when its surface
 does not follow Text size yet. Since the clipboard shelf learned Text size

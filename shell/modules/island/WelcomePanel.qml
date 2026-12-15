@@ -89,6 +89,10 @@ FocusScope {
         { keys: ["Super", "A"], what: "Launcher" },
         { keys: ["Super", "Ctrl", "A"], what: "The agent that needs you" }
     ]
+    function unshown(list, shown) {
+        return list.filter(e => !shown.some(c => c.keys.join("+") === e.keys.join("+")));
+    }
+    readonly property var essentialsShown: first ? unshown(essentials, chords) : essentials
     property real capW: 0
 
     Flickable {
@@ -221,7 +225,7 @@ FocusScope {
                     }
                 }
                 Repeater {
-                    model: wp.essentials
+                    model: wp.essentialsShown
                     Item {
                         id: essRow
                         required property var modelData

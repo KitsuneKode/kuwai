@@ -254,10 +254,19 @@ ShellRoot {
             if (v && typeof v === "object") { const o = {}; for (const k in v) o[k] = resolve(v[k]); return o; }
             return v;
         }
+        function ofKind(item, name) {
+            if (!item) return null;
+            if (kind(item) === name) return item;
+            const kids = item.children || [];
+            for (let i = 0; i < kids.length; i++) { const found = ofKind(kids[i], name); if (found) return found; }
+            return null;
+        }
         function holderOf(path) {
             const parts = path.split(".");
             let h = hosted || panel.item;
-            for (let i = 0; i < parts.length - 1 && h; i++) h = h[parts[i]];
+            let i = 0;
+            if (parts.length > 1 && parts[0].charAt(0) === "~") { h = ofKind(h, parts[0].slice(1)); i = 1; }
+            for (; i < parts.length - 1 && h; i++) h = h[parts[i]];
             return { on: h, name: parts[parts.length - 1] };
         }
         function pressKey(chord) {

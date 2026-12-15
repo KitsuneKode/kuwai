@@ -33,6 +33,8 @@ FocusScope {
         ? Settings.islandFor(root.screenName)
         : ({ rest: Settings.islandRest, tucked: Settings.islandTucked, shape: Settings.islandStyle || "notch", notch: Settings.islandStyle !== "floating", split: Settings.islandSplit !== false, activities: "all", customized: false })
 
+    readonly property bool perScreen: typeof Settings.setIslandScreen === "function" && Quickshell.screens.length > 1 && root.screenName !== ""
+
     readonly property var listEntries: {
         const p = root.screenPrefs;
         const list = [
@@ -42,8 +44,8 @@ FocusScope {
             { kind: "item", id: "notes", text: "Quick Notes", icon: "note-pencil", enabled: true },
             { kind: "item", id: "keys", text: "Keyboard Shortcuts", icon: "keyboard", enabled: true },
             { kind: "separator", id: "sep-island" },
-            { kind: "item", id: "island-style", text: "Minimal ⇄ Everything", icon: "arrows-left-right", detail: p.rest === "full" ? "Everything" : "Minimal", enabled: true },
-            { kind: "checkbox", id: "island-tuck", text: "Tuck bar", icon: p.tucked ? "eye" : "eye-slash", checked: p.tucked, enabled: Settings.bar === "island" },
+            { kind: "item", id: "island-style", text: "Minimal ⇄ Everything", icon: "arrows-left-right", detail: p.tucked ? "Hidden" : p.rest === "full" ? "Everything" : "Minimal", enabled: true },
+            { kind: "checkbox", id: "island-tuck", text: root.perScreen ? "Hide on this screen" : "Tuck bar", icon: p.tucked ? "eye" : "eye-slash", checked: p.tucked, enabled: Settings.bar === "island" },
             { kind: "item", id: "island-shape", text: "Notch ⇄ Island", icon: "app-window", detail: p.notch ? "Notch" : "Island", enabled: Settings.bar === "island" },
             { kind: "item", id: "island-activities", text: "Live activities", icon: "sparkle", detail: p.activities === "focused" ? "Focused" : p.activities === "quiet" ? "Quiet" : "All", enabled: Settings.bar === "island" }
         ];

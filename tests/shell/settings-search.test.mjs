@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { functions } from "../helpers/qml.mjs";
 
 const lib = readFileSync(new URL("../../shell/services/settingsSearch.js", import.meta.url), "utf8").replace(/^\.pragma library\s*$/m, "");
 const { search } = new Function(lib + "\nreturn { search };")();
@@ -48,5 +49,24 @@ describe("searching", () => {
   test("the desktop suite is found on About", () => {
     for (const q of ["suite", "apps", "luciole", "install", "file manager"])
       expect(search(sections, rows, q).some(r => r.section.id === "about" && r.row === null)).toBe(true);
+  });
+});
+
+describe("the found row is the setting, not a label that matches", () => {
+  const { foundRow } = functions("shell/modules/island/SettingsPanel.qml", ["foundRow"], {});
+  const row = (key, label, group) => ({ row: { key, label }, group });
+  test("a result carries its setting's key", () => expect(first("hover delay").row.key).toBe("hoverDelay"));
+  test("a row whose label differs from the index is found by its key", () => {
+    const rows = [row("other", "Hover delay", "On hover"), row("hoverDelay", "Delay before it opens", "On hover")];
+    expect(foundRow(rows, "Hover delay", "hoverDelay", "On hover").key).toBe("hoverDelay");
+  });
+  test("of two rows with one key, the one in the group", () => {
+    const rows = [row("idleLockAc", "Lock", "On power"), row("idleLockAc", "Lock", "On battery")];
+    expect(foundRow(rows, "Lock", "idleLockAc", "On battery")).toBe(rows[1].row);
+    expect(foundRow(rows, "Lock", "idleLockAc", "Elsewhere")).toBe(rows[0].row);
+  });
+  test("a row without a key is found by its label", () => {
+    expect(foundRow([row("", "Top bar", "")], "Top bar", "", "").label).toBe("Top bar");
+    expect(foundRow([row("", "Top bar", "")], "", "", "")).toBe(null);
   });
 });

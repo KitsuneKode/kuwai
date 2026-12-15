@@ -87,7 +87,6 @@ describe("NotchMenu curated sections, actions, keyboard navigation, and accessib
             "Quick Notes",
             "Keyboard Shortcuts",
             "Minimal ⇄ Everything",
-            "Tuck bar",
             "Do Not Disturb",
             "Caffeine",
             "Updates",
@@ -96,6 +95,8 @@ describe("NotchMenu curated sections, actions, keyboard navigation, and accessib
         ]) {
             expect(menu).toContain(`text: "${label}"`);
         }
+        expect(menu).toContain('text: root.perScreen ? "Hide on this screen" : "Tuck bar"');
+        expect(menu).toContain('detail: p.tucked ? "Hidden" : p.rest === "full" ? "Everything" : "Minimal"');
         expect(menu).toContain("radius: Theme.r3");
         expect(menu).toContain("radius: Theme.r2");
         expect(menu).toContain("Theme.accent");

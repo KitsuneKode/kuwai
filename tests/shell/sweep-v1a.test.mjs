@@ -396,3 +396,11 @@ describe("cleaning an idle project from the island", () => {
         expect(sweep).not.toMatch(/"--trash"|spacePanel|Updates\./);
     });
 });
+
+test("the mark-off footnote names the Settings page it is on", () => {
+    const p = panelOf(widget(), { markOff: true });
+    expect(p.footnote).toContain("Settings → Island Behaviour.");
+    const panel = read("shell/modules/island/SettingsPanel.qml");
+    const page = /id: islandRestPage[\s\S]*?\n    Component \{/.exec(panel)[0];
+    expect(page).toContain('label: "Idle projects mark"');
+});
