@@ -274,6 +274,8 @@ Column {
                     height: Theme.sp(26); radius: Theme.r1
                     width: joinLabel.implicitWidth + 20
                     color: psk.text.length >= 8 ? Theme.accent : Theme.pill
+                    scale: joinArea.pressed ? Theme.pressScale : 1
+                    Behavior on scale { NumberAnimation { duration: joinArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                     function join() {
                         if (psk.text.length < 8) return;
                         row.net.connectWithPsk(psk.text);
@@ -281,7 +283,7 @@ Column {
                         wifi.center.ui.search.forceActiveFocus();
                     }
                     Label { id: joinLabel; anchors.centerIn: parent; text: "Join"; size: Theme.tSub; weight: Theme.wSemibold }
-                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: joinBtn.join() }
+                    MouseArea { id: joinArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: joinBtn.join() }
                     activeFocusOnTab: true
                     Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { joinBtn.join(); e.accepted = true; } else if (e.key === Qt.Key_Escape) { wifi.asking = null; row.forceActiveFocus(); e.accepted = true; } }
                     FocusRing { cornerRadius: joinBtn.radius }

@@ -1422,7 +1422,8 @@ FocusScope {
         anchors { left: parent.left; right: parent.right; leftMargin: 20; rightMargin: 20; bottom: parent.bottom; bottomMargin: Theme.s5 }
         height: Theme.sp(20)
         Row {
-            anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+            anchors { left: parent.left; right: countLbl.text !== "" ? countLbl.left : parent.right; rightMargin: countLbl.text !== "" ? Theme.s2 : 0; verticalCenter: parent.verticalCenter }
+            clip: true
             spacing: 16
             Repeater {
                 readonly property var cur: launcher.results[launcher.current] || null
@@ -1436,6 +1437,7 @@ FocusScope {
             }
         }
         Label {
+            id: countLbl
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
             text: launcher.query && !launcher.procMode ? launcher.selectable + (launcher.selectable === 1 ? " result" : " results") : ""
             size: Theme.tSub

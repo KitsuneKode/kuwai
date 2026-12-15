@@ -312,6 +312,7 @@ FocusScope {
         MouseArea {
             id: artArea
             anchors { left: art.left; right: titles.right; top: art.top; bottom: art.bottom }
+            hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: { Media.goTo(); Island.close(); }
             Accessible.role: Accessible.Button

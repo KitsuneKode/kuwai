@@ -174,7 +174,7 @@ Item {
     }
     ConfirmationDialog {
         id: forgetDialog
-        title: bt.forgetTarget ? "Forget " + (bt.forgetTarget.name || "it") + "?" : ""
+        title: bt.forgetTarget ? "Forget " + bt.label(bt.forgetTarget) + "?" : ""
         message: "You'll pair it again to connect."
         onConfirmed: bt.confirmForget()
         onRejected: bt.forgetTarget = null
@@ -191,9 +191,9 @@ Item {
         color: row.activeFocus && bt.hoverRow !== row ? Theme.rowHover : "transparent"
         Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
         activeFocusOnTab: true
-        Keys.onReturnPressed: bt.act(row.dev)
-        Keys.onEnterPressed: bt.act(row.dev)
-        Keys.onSpacePressed: bt.act(row.dev)
+        Keys.onReturnPressed: if (!row.dev.connected) bt.act(row.dev)
+        Keys.onEnterPressed: if (!row.dev.connected) bt.act(row.dev)
+        Keys.onSpacePressed: if (!row.dev.connected) bt.act(row.dev)
         Keys.onDeletePressed: bt.requestForget(row.dev)
         Keys.onPressed: e => { if (e.key === Qt.Key_R && (e.modifiers & Qt.ControlModifier)) { bt.rescan(); e.accepted = true; } }
         FocusRing { cornerRadius: Theme.r2 }
@@ -205,8 +205,8 @@ Item {
             }
             anchors.fill: parent
             hoverEnabled: true
-            cursorShape: bt.busy(row.dev) ? Qt.BusyCursor : Qt.PointingHandCursor
-            onClicked: bt.act(row.dev)
+            cursorShape: bt.busy(row.dev) ? Qt.BusyCursor : row.dev.connected ? Qt.ArrowCursor : Qt.PointingHandCursor
+            onClicked: if (!row.dev.connected) bt.act(row.dev)
         }
         ListRow {
             id: lrow
@@ -225,13 +225,27 @@ Item {
             subColor: bt.busy(row.dev) ? Theme.accent
                 : bt.errors[row.dev.address] ? Theme.orange
                 : row.dev.connected && row.dev.batteryAvailable && Battery.accessory(row.dev.battery).level !== "normal" ? Battery.accessoryTone(row.dev.battery) : Theme.textTertiary
-            trailOpacity: row.dev.paired && (rowArea.containsMouse || forget.hovered || row.activeFocus) ? 1 : 0
-            trail: RestMark {
-                id: forget
-                objectName: "bt-forget " + (row.dev.name || row.dev.address || "")
-                glyph: "\u{f0a7a}"
-                tip: "Forget this device (Delete)"
-                onClicked: bt.requestForget(row.dev)
+            trailOpacity: (row.dev.paired || row.dev.connected) && (rowArea.containsMouse || disconnectBtn.hovered || forget.hovered || row.activeFocus) ? 1 : 0
+            trail: Row {
+                spacing: Theme.s1
+                RestMark {
+                    id: disconnectBtn
+                    visible: row.dev.connected
+                    anchors.verticalCenter: parent.verticalCenter
+                    objectName: "bt-disconnect " + (row.dev.name || row.dev.address || "")
+                    glyph: "\u{f05ad}"
+                    tip: "Disconnect"
+                    onClicked: bt.act(row.dev)
+                }
+                RestMark {
+                    id: forget
+                    visible: row.dev.paired
+                    anchors.verticalCenter: parent.verticalCenter
+                    objectName: "bt-forget " + (row.dev.name || row.dev.address || "")
+                    glyph: "\u{f0a7a}"
+                    tip: "Forget this device (Delete)"
+                    onClicked: bt.requestForget(row.dev)
+                }
             }
         }
         Accessible.role: Accessible.ListItem

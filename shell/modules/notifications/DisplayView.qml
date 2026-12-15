@@ -477,7 +477,14 @@ Item {
                                 id: errorText
                                 anchors { left: parent.left; right: retry.visible ? retry.left : parent.right; rightMargin: retry.visible ? Theme.s2 : 0; verticalCenter: parent.verticalCenter }
                                 elide: Text.ElideRight
-                                text: out.info.error
+                                text: {
+                                    const raw = String(out.info.error || "");
+                                    if (!raw) return "";
+                                    if (/ddc|i2c|vcp|timeout/i.test(raw)) return "Monitor didn't answer brightness control";
+                                    if (/permission|denied|access/i.test(raw)) return "Brightness control isn't allowed for this display";
+                                    if (/\/|errno|exit|stderr|traceback/i.test(raw)) return "Brightness control unavailable";
+                                    return raw;
+                                }
                                 size: Theme.tFootnote
                                 color: Theme.caution
                             }
