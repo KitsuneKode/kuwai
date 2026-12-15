@@ -104,6 +104,7 @@ rule({
 	no_auto_hdr = true,
 })
 rule({ name = "no-auto-hdr-browsers", match = { class = BROWSER_CLASS }, no_auto_hdr = true })
+rule({ name = "zapzap-surface", match = { class = "^(com\\.rtosta\\.zapzap)$" }, no_blur = true, no_auto_hdr = true })
 
 rule({ name = "vrr-off", match = { class = ".*" }, no_vrr = true })
 rule({ name = "vrr-games", match = { content = "game" }, no_vrr = false })
@@ -163,5 +164,6 @@ layer({ name = "instant", match = { namespace = "^(selection|hyprpicker|walker|o
 
 pcall(hl.workspace_rule, { workspace = "special:special", gaps_out = 30 })
 pcall(hl.workspace_rule, { workspace = "special:notes", gaps_out = 30 })
+pcall(hl.workspace_rule, { workspace = "special:whatsapp", gaps_out = 24 })
 
 return R

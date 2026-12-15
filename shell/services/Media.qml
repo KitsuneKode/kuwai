@@ -118,7 +118,7 @@ Singleton {
         id: artFetch
         property string want: ""
         property string file: ""
-        command: ["sh", "-c", 'mkdir -p "$1" || exit 1; if [ ! -s "$2" ]; then curl -fsS --proto =https --max-time 6 --max-filesize 6000000 -o "$2.tmp" "$3" && mv -f "$2.tmp" "$2" || { rm -f "$2.tmp"; exit 1; }; find "$1" -type f -mtime +7 -delete 2>/dev/null; fi; exit 0',
+        command: ["sh", "-c", 'mkdir -p "$1" || exit 1; if [ ! -s "$2" ]; then curl -fsS --proto =https --max-time 6 --max-filesize 6000000 -o "$2.tmp" "$3" && mv -f "$2.tmp" "$2" || { rm -f "$2.tmp"; exit 1; }; find "$1" -type f -mtime +7 -delete 2>/dev/null; find "$1" -maxdepth 1 -type f -printf "%T@ %s %p\\n" 2>/dev/null | sort -rn | awk "BEGIN{t=0} {t+=\\$2; if(t>52428800){\\$1=\\"\\"; \\$2=\\"\\"; sub(/^  /,\\"\\"); print}}" | xargs -r -d "\\n" rm -f 2>/dev/null; fi; exit 0',
                   "sh", root.artCache, file, want]
         onExited: code => {
             if (want !== root.art) Qt.callLater(root.fetchArt);

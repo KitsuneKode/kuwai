@@ -115,4 +115,32 @@ describe("long-session service work suppression and deduplication", () => {
     expect(clip).toContain("onAwayChanged: if (away && !open) coolCaches()");
     expect(clip).toContain("onTriggered: root.coolCaches()");
   });
+
+  test("active hotpaths throttle flow/visualizer cadence, park idle kuwai-usage, cap art cache, and scope voxtype reclamation", () => {
+    const target = read("shell/modules/voxtype/VoxTarget.qml");
+    expect(target).toContain("if (accumMs < Theme.saverFrameMs / 2) return;");
+
+    const rest = read("shell/modules/island/IslandRest.qml");
+    expect(rest).toContain("!rest.bar.screenFullscreen");
+    expect(rest).toContain("running: restPeak.enabled; interval: Theme.saverFrameMs; repeat: true");
+    expect(rest).toContain("if (moved) restMediaWave.shown = next;");
+
+    const mediaPanel = read("shell/modules/island/MediaPanel.qml");
+    expect(mediaPanel).toContain("running: peak.enabled; interval: Theme.saverFrameMs; repeat: true");
+    expect(mediaPanel).toContain("if (moved) wave.shown = next;");
+
+    const lim = read("shell/services/Limits.qml");
+    expect(lim).toContain("readonly property bool readerActive:");
+    expect(lim).toContain("id: readerPark");
+    expect(lim).toContain("if (root.parked) return;");
+
+    const media = read("shell/services/Media.qml");
+    expect(media).toContain("t>52428800");
+    expect(media).toContain('%T@ %s %p\\\\n');
+
+    const vox = read("shell/modules/voxtype/VoxtypeHost.qml");
+    expect(vox).toContain('pgrep -u "$(id -u)" -f "^qs -p .*/voxtype/quickshell$"');
+    expect(vox).toContain('pgrep -u "$(id -u)" -f "/voxtype-audio-bridge$"');
+    expect(vox).toContain('pkill -u "$(id -u)" -f "^qs -p .*/voxtype/quickshell$"');
+  });
 });

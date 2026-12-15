@@ -399,12 +399,14 @@ FocusScope {
             property var jitter: Array(6).fill(1)
             property int tick: 0
             Timer {
-                running: peak.enabled; interval: 50; repeat: true
+                running: peak.enabled; interval: Theme.saverFrameMs; repeat: true
                 onTriggered: {
                     wave.tick++;
-                    if (!Theme.reduceMotion && wave.tick % 3 === 0)
+                    const next = wave.level;
+                    const moved = Math.abs(next - wave.shown) > 0.005;
+                    if (!Theme.reduceMotion && wave.tick % 3 === 0 && (next > 0.005 || moved))
                         wave.jitter = wave.jitter.map(() => 0.7 + Math.random() * 0.5);
-                    wave.shown = wave.level;
+                    if (moved) wave.shown = next;
                 }
             }
             Row {

@@ -116,9 +116,6 @@ function C.on_active(w)
 	if K.shutting_down or not K.feature("chat_autoexpand") then
 		return
 	end
-	if C.is_chat(w) and expanded_now(w) then
-		C.big[w.address] = true
-	end
 	for addr in pairs(C.big) do
 		if not w or w.address ~= addr then
 			local n = (C.seq[addr] or 0) + 1
@@ -140,7 +137,7 @@ function C.on_active(w)
 			C.seq[addr] = (C.seq[addr] or 0) + 1
 		end
 	end
-	if C.is_chat(w) and not C.big[w.address] then
+	if C.is_chat(w) and not C.big[w.address] and not expanded_now(w) then
 		local addr = w.address
 		local n = (C.seq[addr] or 0) + 1
 		C.seq[addr] = n
