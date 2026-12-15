@@ -24,6 +24,7 @@ Item {
     // The count in a ring (live work): "spin" while it works, "solid" when it
     // needs you, "" for a plain count.
     property string ring: ""
+    property real progress: -1
     property string value: ""
     property color tone: Theme.textSecondary
     property string tip: ""
@@ -64,8 +65,18 @@ Item {
             size: Theme.tBody; weight: Theme.wBold; rounded: true
             color: mark.tone
         }
+        StatRing {
+            visible: mark.progress >= 0
+            anchors.verticalCenter: parent.verticalCenter
+            size: Math.round(Theme.sp(Theme.glyphS))
+            stroke: Theme.chartStroke
+            value: Math.max(0, Math.min(1, mark.progress))
+            color: mark.tone
+            text: ""
+            label: ""
+        }
         Icon {
-            visible: mark.glyph !== "" && mark.icon === "" && mark.wordmark === ""
+            visible: mark.progress < 0 && mark.glyph !== "" && mark.icon === "" && mark.wordmark === ""
             anchors.verticalCenter: parent.verticalCenter
             color: mark.tone
             Behavior on color { ColorAnimation { duration: Theme.colorMs } }
@@ -73,7 +84,7 @@ Item {
             size: Theme.sp(14)
         }
         IconImage {
-            visible: mark.icon !== "" && mark.wordmark === ""
+            visible: mark.progress < 0 && mark.icon !== "" && mark.wordmark === ""
             anchors.verticalCenter: parent.verticalCenter
             implicitSize: 14
             source: mark.icon
@@ -93,7 +104,7 @@ Item {
             anchors.verticalCenterOffset: 1
             // A longer value ("15h") stretches a solid ring into a pill.
             width: Math.max(18, ringValue.implicitWidth + Theme.s2, mark.ring === "spin" ? ringValue.implicitHeight + Theme.s1 : 0)
-            height: mark.ring === "spin" ? width : Math.max(18, ringValue.implicitHeight + Theme.s1)
+            height: mark.ring === "spin" && ringValue.implicitWidth <= ringValue.implicitHeight + Theme.s1 ? width : Math.max(18, ringValue.implicitHeight + Theme.s1)
             Rectangle {
                 anchors.fill: parent; radius: height / 2
                 color: "transparent"

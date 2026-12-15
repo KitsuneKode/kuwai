@@ -37,9 +37,8 @@ Row {
         interactive: sys.interactive
         visible: sys.showUpdates && sys.updateOffStage
         anchors.verticalCenter: parent.verticalCenter
-        glyph: "arrow-clockwise"
+        progress: Math.max(0, Math.min(1, Updates.progress))
         value: Math.round(Math.max(0, Math.min(1, Updates.progress)) * 100) + "%"
-        ring: "spin"
         tone: Theme.accent
         previews: true
         onPreviewRequested: if (Island.panel === "" && sys.bar) Island.preview("updates", sys.bar.screenName)
