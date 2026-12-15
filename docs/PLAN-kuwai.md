@@ -5,21 +5,20 @@ they land. User wants: extremely secure, premium, tasteful, fast, Apple-grade.
 
 **2026-11-16: the order of work toward a public launch is in [PLAN-launch.md](PLAN-launch.md)** (in-flight worktrees, the 12 reported issues, references, pstack verification, clips).
 
-## STATE (2026-12-15) — reliability consolidation, Preview & next gates
+## STATE (2026-12-15) — reliability consolidation, 9.5/10 waves & remaining gates
 
-Landed in `kuwai/reliability-integration` (merging to `main`):
-- **Power & Idle:** Fixed indefinite Caffeine state blocking dim/lock/DPMS; split Computer vs Display Caffeine; Power & Idle shows effective active timers; verified 45-min dual-monitor idle→dim→lock→DPMS-off→wake cycle (89 MiB anon with displays off).
-- **Preview channel:** `bin/kuwai-preview` (`kuwai preview on|status|off`) stages a frozen session-scoped build without disturbing `stable`.
-- **Launcher, Clipboard, Shazam & UI:** Fixed launcher stale queries & `settings` ranking, Obsidian→`special:notes`, clipboard search/card arrow keys, hover-selection interference, scroll-fade shader, brand SVGs, Shazam waveform + BT monitor + right-click stop + cleanup + history dedupe + no spurious second `songrec` run on ordinary failure, active-time screen-time reminders.
-- **Audio & Sandbox hygiene:** Gated `IslandRest`, `SoundView`, `MediaPanel`, and `IslandHover` PipeWire trackers / `Media.watch()` when hidden; removed hardcoded `~/Depot/kuwai-sandbox` fallback in `OllamaService.qml` (uses `kuwai-ollama status` `sandboxDir` with XDG fallback).
-- **Kuu desktop companion:** Compact notch mark (`Kuu.qml`) + floating sprite companion (`VoiceCompanion.qml`, `Sprout.qml`, `CompanionCard.qml`, 12 layered sprites) reacting to F10 commands and opt-in Shuush wake replies.
-- **Audits archived:** Summary of the three 2026-12-10 Claude Fable 5.2 High audits preserved in [docs/research/2026-12-10-fable-ecosystem-audits.md](research/2026-12-10-fable-ecosystem-audits.md).
+Landed and promoted to `stable`:
+- **Power & Idle:** Fixed indefinite Caffeine state blocking dim/lock/DPMS; split Computer vs Display Caffeine; Power & Idle shows effective active timers; verified 45-min dual-monitor idle→dim→lock→DPMS-off→wake cycle (89 MiB anon with displays off); gated all screensaver scenes/clocks/pulses and background service timers (`Agents`, `Kittymux`, `Outputs`, `Battery`, `ScreenTime`, `Crashes`) on `Saver.screensOff` / `away`.
+- **Preview & Hygiene:** `bin/kuwai-preview`, `bin/kuwai-wip --check` (max 5 job worktrees), `bin/kuwai-soak` (long-run `Pss_Anon` + `Swap` leak slope detector), automatic NVIDIA kernel/userspace mismatch refusal in `kuwai promote`, broader `Failed to load` reload guard in `kuwai-check`.
+- **Island, Browser, Chat & Audio Polish:** Split `updatesPill` satellite with `%` spinner (never hijacks center notch); Chrome `no_anim` leak fixed; ZapZap jitter/drift/12 s OTP & burst fixes; Luciole floating rule; Wave 5D universal BlueZ multipoint handoff for all headsets; trimmed 5 duplicate capture shortcuts; decoupled `Outputs` volume ticks, `Osd` `cardWatch`, `Sound` cue coalesce, `Media` art cache pruning.
+- **GPU & Chart Performance:** Replaced CPU `Canvas` rings in `RestMark` and `ContextMeter` with GPU `QtQuick.Shapes` (`Shape.CurveRenderer`); gated `HistoryCurve`, `SpendView`, and `StorageScanner` `Canvas.requestPaint()` on `visible`.
+- **Versioned Contracts & Decoupling:** Published `session.v1`, `palette.v1` (`kuwai palette --json`), `agent-cost.v1` (feed-first in `bin/kuwai-agent-cost` before SQLite fallback), `kuwai caps/verbs/do/ipc/shots`, and `kuwai act` phase 1; reduced `kuwai-hyde-ratchet` non-adapter files from 17 → 11.
+- **Kuu & Docs:** Kuu motion tokens promoted to `Theme.qml`; added `companion/still`, `companion/light`, and `companion/worst` scenes (`892` scenes total, rehearsal gate green); updated `README.md` measured stats; archived the three 2026-12-10 Claude Fable 5.2 High audits in [docs/research/2026-12-10-fable-ecosystem-audits.md](research/2026-12-10-fable-ecosystem-audits.md).
 
-Left (toward 9/10 across all disciplines):
-- [ ] **Real-hardware verification & promote:** Overnight NVIDIA memory & screensaver CPU measurement (live Preview measured 371 MiB Pss_Anon / 637 MiB RSS at 7 h 46 m), DDC brightness/DPMS, physical sleep drain, live SongRec BT check, then `kuwai promote` and push `main` + `stable`.
-- [ ] **Remaining P1/P2 audio/media optimizations:** `Media.qml` 1 Hz multi-player timer → reactive `Variants`, `Outputs.qml` decouple volume ticks from descriptor rebuilds, `Osd.qml` `cardWatch` pause on `Saver.screensOff`, `Sound.qml` cue coalesce.
-- [ ] **Sister repos (tracked separately):** `shussh` + `voxtype-fork-live` (Kuu real-voice model, Bluetooth ducking install, focus-per-pane, fork diet — dedicated thread); `reaper` (rename before public launch, native `ext-image-copy-capture-v1`, token sync, `no_screen_share` policy); `kura` (push `fc7fc13` + live OCR sidecars).
-- [ ] **Public-launch gates:** README truth pass, licensed-only media clips, `OllamaService` / Arch / single-monitor / AMD / Intel outside tester matrix (5–10 testers), capture binds 22 → 8.
+Remaining (toward public signed `v0.3.0`):
+- [ ] **Real-hardware verification:** Overnight NVIDIA soak (`bin/kuwai-soak --hours 8`), physical s2idle/deep sleep drain, real DDC brightness/DPMS wake, live Bluetooth multipoint handoff, live SongRec BT check.
+- [ ] **Cross-repo adoption (tracked in sister threads):** Wire `turn.v1` into `DictationLive.qml` once Shuush finalizes it; adopt `palette.v1.json` in `reaper-bridge`, `kura`, and `kittymux`.
+- [ ] **Public-launch gates:** Film clips strictly on the 3 licensed Wikimedia themes, rename Reaper (Cockos trademark), automated clean-Arch VM install check, and 5–10 external AMD/Intel/single-monitor testers before signed `v0.3.0`.
 
 ## STATE (2026-11-28, early) — what landed overnight, what is left
 

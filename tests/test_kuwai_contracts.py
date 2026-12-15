@@ -19,7 +19,7 @@ def test_kuwai_caps_verbs_and_shots_json(tmp_path):
 
     env = {"HOME": str(tmp_path), "XDG_CACHE_HOME": str(tmp_path / "cache"), "XDG_RUNTIME_DIR": str(tmp_path / "run"), "XDG_STATE_HOME": str(tmp_path / "state"), "PATH": "/usr/bin:/bin"}
     caps = json.loads(subprocess.check_output([str(CTL), "caps", "--json"], env=env, text=True))
-    assert caps["v"] == 1 and {"session.v1", "palette.v1"} <= set(caps["contracts"]) and caps["verbs"] is True and caps["palette"] is True
+    assert caps["v"] == 1 and {"session.v1", "palette.v1", "agent-cost.v1"} <= set(caps["contracts"]) and caps["verbs"] is True and caps["palette"] is True
 
     pal_default = json.loads(subprocess.check_output([str(CTL), "palette", "--json"], env=env, text=True))
     assert pal_default["v"] == 1 and pal_default["mode"] == "dark" and pal_default["radii"]["r3"] == 16
