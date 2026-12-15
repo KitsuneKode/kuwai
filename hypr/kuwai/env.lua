@@ -54,6 +54,10 @@ local function add(dir, front)
 	end
 end
 local others = {}
+if K.platform == "omarchy" then
+	add(K.bin .. "/compat")
+	add(K.data_home .. "/kuwai/bin/compat")
+end
 for _, root in ipairs({ K.home .. "/Projects/rice", K.home .. "/Projects/kuwai", (os.getenv("XDG_DATA_HOME") or (K.home .. "/.local/share")) .. "/kuwai" }) do
 	others[root .. "/bin"] = true
 	others[root .. "/bin/compat"] = true

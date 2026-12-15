@@ -43,6 +43,7 @@ while [ $# -gt 0 ]; do
         --source) SOURCE=${2:?--source URL}; shift ;;
         --system) MODE=system ;;
         --verify-only) MODE=verify ;;
+        --dry-run) echo "kuwai-setup: --dry-run is unsupported. Use --verify-only to check a release without installing it." >&2; exit 2 ;;
         -h|--help) usage; exit 0 ;;
         *) PASS+=("$1") ;;
     esac

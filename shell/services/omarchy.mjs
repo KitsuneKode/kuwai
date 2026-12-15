@@ -1,4 +1,5 @@
 // @ts-check
+import * as Links from "./links.mjs";
 
 export const MAX_TEXT = 8192;
 export const MAX_ARG = 2048;
@@ -7,7 +8,7 @@ export const MAX_ACTIONS = 3;
 export const MAX_LABEL = 40;
 export const ACTION_PREFIX = "omarchy-action-";
 
-const PROGRAM = /^(omarchy-[a-z0-9][a-z0-9-]*|xdg-open)$/;
+const LAUNCHERS = new Set(["omarchy-launch-about", "omarchy-launch-manual"]);
 
 /** @param {unknown} value @returns {unknown} */
 function decode(value) {
@@ -24,8 +25,11 @@ export function parseArgv(value) {
     for (const a of argv) {
         if (typeof a !== "string" || a.length > MAX_ARG || a.indexOf("\u0000") >= 0) return null;
     }
-    if (!PROGRAM.test(argv[0])) return null;
-    return argv.slice();
+    if (argv[0] === "xdg-open") {
+        if (argv.length !== 2 || !Links.safeLink(argv[1]) || /[\s\u0000-\u001f\u007f-\u009f]/.test(argv[1])) return null;
+        return argv.slice();
+    }
+    return argv.length === 1 && LAUNCHERS.has(argv[0]) ? argv.slice() : null;
 }
 
 /** @param {unknown} value @returns {{ text: string, argv: string[] }[]} */

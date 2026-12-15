@@ -21,6 +21,8 @@ Capsules: a small capsule of your own beside the island, from any script.
 import json
 import os
 import re
+import select
+import signal
 import stat
 import subprocess
 import sys
@@ -34,6 +36,7 @@ RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")) / 
 CAPSULES = RUNTIME / "capsules.json"
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
 TONES = {"accent", "green", "orange", "red"}
+MAX_OUTPUT = 200_000
 
 
 def clip(v, n):
@@ -90,17 +93,36 @@ def own_file(p):
     return st.st_uid == os.getuid() and not st.st_mode & 0o022
 
 
+def provider_output(command, env):
+    with subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                          start_new_session=True, env=env) as proc:
+        deadline = time.monotonic() + 2
+        output = bytearray()
+        try:
+            while len(output) <= MAX_OUTPUT:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0 or not select.select([proc.stdout], [], [], remaining)[0]:
+                    break
+                chunk = os.read(proc.stdout.fileno(), min(65536, MAX_OUTPUT + 1 - len(output)))
+                if not chunk:
+                    proc.wait(timeout=deadline - time.monotonic())
+                    return output.decode()
+                output.extend(chunk)
+            return ""
+        finally:
+            if proc.returncode is None:
+                os.killpg(proc.pid, signal.SIGKILL)
+
+
 def query(name, text):
     p = next((x for x in providers() if x["name"] == name), None)
     if not p:
         return []
     env = {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": str(HOME), "LANG": os.environ.get("LANG", "C.UTF-8")}
     try:
-        r = subprocess.run(p["command"] + [clip(text, 200)], stdin=subprocess.DEVNULL, capture_output=True,
-                           text=True, timeout=2, env=env)
-    except (OSError, subprocess.TimeoutExpired):
+        raw = provider_output(p["command"] + [clip(text, 200)], env).strip()
+    except (OSError, subprocess.TimeoutExpired, UnicodeDecodeError):
         return []
-    raw = r.stdout[:200_000].strip()
     items = []
     try:
         parsed = json.loads(raw)
