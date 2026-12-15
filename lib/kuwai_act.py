@@ -237,7 +237,7 @@ def live_lease(store, principal, now_ms, scope="nav"):
     return None
 
 
-def policy(action, principal, desk, wake=False, store=None, now_ms=0):
+def policy(action, principal, desk, wake=False, store=None, now_ms=0, lease_id=None):
     """None when the principal may run this action now, else the reason code."""
     if not valid_principal(principal):
         return "bad_principal"
@@ -262,7 +262,7 @@ def policy(action, principal, desk, wake=False, store=None, now_ms=0):
         return "privacy_withheld"
     if is_agent and (tier >= 1 or action["reads_screen"]):
         lease = live_lease(store, principal, now_ms) if store else None
-        if not lease:
+        if not lease or (lease_id is not None and lease.get("id") != lease_id):
             return "lease_required"
         if lease.get("paused"):
             return "lease_paused"
@@ -684,10 +684,14 @@ class _Effects:
         self.executor = executor
         self.plan = plan
         self.count = 0
+        self.lease_id = None
+        if plan["principal"].startswith("agent:"):
+            lease = live_lease(executor.store, plan["principal"], executor.b.wall_ms())
+            self.lease_id = (lease or {}).get("id", "")
 
     def check(self, aid, desk):
         why = policy(cat.BY_ID[aid], self.plan["principal"], desk, self.plan.get("wake", False),
-                     self.executor.store, self.executor.b.wall_ms())
+                     self.executor.store, self.executor.b.wall_ms(), self.lease_id)
         if why:
             raise Denied(why)
 
@@ -739,13 +743,13 @@ class Executor:
         self.store.save_rate(d)
         return None
 
-    def _lease_result(self, principal, ok):
-        if not principal.startswith("agent:"):
+    def _lease_result(self, principal, lease_id, ok):
+        if not lease_id:
             return
         leases = self.store.leases()
         changed = False
         for l in leases:
-            if l.get("principal") == principal:
+            if l.get("principal") == principal and l.get("id") == lease_id:
                 l["fails"] = 0 if ok else int(l.get("fails", 0)) + 1
                 if l["fails"] >= FAILS_TO_PAUSE:
                     l["paused"] = True
@@ -824,9 +828,9 @@ class Executor:
             break
         plan["receipts"] = receipts
         plan["undo_steps"] = undo_steps
-        undone = self._undo(plan, rollback=True) if status == "failed" else None
+        undone = self._undo(plan, effects, rollback=True) if status == "failed" else None
         if status in ("done", "failed"):
-            self._lease_result(plan["principal"], status == "done")
+            self._lease_result(plan["principal"], effects.lease_id, status == "done")
         saved_status = status
         if undone and undone.get("error"):
             status = saved_status = "stopped"
@@ -1171,8 +1175,8 @@ class Executor:
         back = desk["focus"]["window"] == win if win and deskmod.client(desk, win) else desk["focus"]["monitor"] == fmon
         return ok and back
 
-    def _undo(self, plan, rollback=False):
-        effects = _Effects(self, plan)
+    def _undo(self, plan, effects, rollback=False):
+        count = effects.count
         steps = []
         result = {"ok": False, "steps": steps, "focus_back": False}
         try:
@@ -1187,7 +1191,7 @@ class Executor:
             nav_ok = plan["tier"] == 0 or self._restore_nav(plan["before"], effects)
             result.update(ok=nav_ok and all(x["ok"] for x in steps), focus_back=nav_ok)
         except Denied as e:
-            result.update(error=e.doc(), partial=bool(effects.count))
+            result.update(error=e.doc(), partial=effects.count > count)
         self.store.audit(ts=self.b.wall_ms(), principal=plan["principal"], plan_id=plan["plan_id"], phase="undo",
                          ok=result["ok"], steps=len(steps), why=result.get("error", {}).get("code"))
         return result
@@ -1203,7 +1207,7 @@ class Executor:
             plan = next((p for p in self.store.recent_plans(50) if p.get("status") in ("done", "stopped")), None)
         if plan is None or plan.get("status") not in ("done", "stopped") or "before" not in plan:
             raise ActError("nothing_to_undo")
-        result = self._undo(plan)
+        result = self._undo(plan, _Effects(self, plan))
         status = "undone" if result["ok"] else "undo_partial"
         if "error" in result:
             status = "undo_partial" if result["partial"] else "refused"

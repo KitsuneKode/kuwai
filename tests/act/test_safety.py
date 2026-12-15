@@ -95,7 +95,8 @@ def test_wake_is_an_explicit_subset(tmp_path):
 
 @pytest.mark.parametrize("change,code", [
     ("share", "privacy_sharing"), ("lock", "privacy_locked"), ("expire", "lease_required"),
-    ("revoke", "lease_required"), ("pause", "lease_paused"), ("tier", "needs_confirmation"),
+    ("revoke", "lease_required"), ("replace", "lease_required"), ("pause", "lease_paused"),
+    ("tier", "needs_confirmation"),
     ("principal", "principal_not_allowed"),
 ])
 def test_authority_changes_after_one_step(tmp_path, monkeypatch, change, code):
@@ -111,6 +112,8 @@ def test_authority_changes_after_one_step(tmp_path, monkeypatch, change, code):
             hy.advance(60)
         elif change == "revoke":
             act.revoke_leases(ex.store, hy.wall_ms())
+        elif change == "replace":
+            act.grant_lease(ex.store, AGENT, 60, hy.wall_ms())
         elif change == "pause":
             ex.store.save_leases([dict(ex.store.leases()[0], paused=True)])
         elif change == "tier":
@@ -240,3 +243,22 @@ def test_authority_expires_during_preparation(tmp_path):
     res = ex.apply(pid)
     assert res["status"] == "refused" and res["error"]["code"] == "privacy_locked"
     assert hy.volume_state["level"] == 40 and not hy.log and not hy.ipc_log
+
+
+def test_rollback_cannot_borrow_a_replacement_lease(tmp_path):
+    hy, ex, _ = owner_desk(tmp_path)
+    hy.launch_fail.add("firefox")
+    pid = leased(ex, GO, {"action": "app.open", "args": {"app": "firefox"}})
+    hy.later(1, lambda: act.grant_lease(ex.store, AGENT, 60, hy.wall_ms()))
+    res = ex.apply(pid)
+    assert res["status"] == "stopped" and res["undone"]["error"]["code"] == "lease_required"
+    assert len(hy.log) == 1 and ex.store.leases()[0]["fails"] == 0
+
+
+def test_duplicate_labels_remain_distinguishable_and_title_free(tmp_path):
+    hy, ex, _ = owner_desk(tmp_path)
+    hy.add_window("kitty", wid=1, title="private title", focus=False)
+    req = {"principal": "owner-voice", "steps": [BRING]}
+    res = RUN_OP(ex, hy, "plan", {"request": req})
+    assert len({c["label"] for c in res["error"]["candidates"]}) == 2
+    assert "private title" not in json.dumps(res)

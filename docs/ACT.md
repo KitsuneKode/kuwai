@@ -43,7 +43,8 @@ An ask or refusal runs no desktop effects. Get the owner's choice and submit a f
 | `workspace` | Several existing per-screen workspaces have that local number and the monitor was omitted | Keep the local number and set `args.monitor` to the candidate's `monitor`. The candidate ID is the absolute workspace ID. |
 
 **Stopped.** The executor rechecks principal, current catalog tier, wake scope, lease and privacy before
-every write, including retries, follow-up focus, undo and automatic rollback. If eligibility changes after
+every write, including retries, follow-up focus, undo and automatic rollback. A replacement lease
+cannot authorize the rest of a running plan or its rollback. If eligibility changes after
 an effect, apply returns [`status: "stopped"`](../contracts/fixtures/result.v1.stopped.json) with the reason
 in `error.code` (for example `privacy_sharing` or `lease_required`). An ambiguity that first appears
 mid-plan also stops execution and carries the same `error.code: "ask"` and choices. Inspect the receipts
