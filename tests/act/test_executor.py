@@ -135,26 +135,24 @@ def test_window_gone_mid_step_fails_and_undoes(tmp_path):
 
 def test_replans_once_onto_another_window_of_the_app(tmp_path):
     hy, ex, here = owner_desk(tmp_path)
-    first = hy.add_window("kitty", wid=12, title="a", focus=False)
     req = {"v": 1, "principal": "owner-key", "steps": [
         {"action": "window.focus", "args": {"window": {"app": "kitty"}}},
     ]}
     plan = ex.plan(req)
     target = plan["steps"][0]["resolved"]["window"]
-    res = None
     hy.close(target)
+    replacement = hy.add_window("kitty", wid=12, title="a", focus=False)
     desk_now = ex.desk()
     assert deskmod.client(desk_now, target) is None
     res = ex.apply(plan["plan_id"])
     assert res["changed"] is True
     res = ex.apply(res["plan"]["plan_id"])
     assert res["ok"]
-    assert hy.active in (first, hy.clients[0]["address"]) and hy.active != target
+    assert hy.active == replacement and hy.active != target
 
 
 def test_replan_during_run(tmp_path):
     hy, ex, here = owner_desk(tmp_path)
-    other = hy.add_window("kitty", wid=13, title="b", focus=False)
     req = {"v": 1, "principal": "owner-key", "steps": [
         {"action": "workspace.go", "args": {"workspace": 4}},
         {"action": "window.focus", "args": {"window": {"app": "kitty"}}},
@@ -163,6 +161,7 @@ def test_replan_during_run(tmp_path):
     first = plan["steps"][1]["resolved"]["window"]
     hy.effect_delay = 0.03
     hy.later(0.035, lambda: hy.close(first))
+    hy.later(0.035, lambda: hy.add_window("kitty", wid=13, title="b", focus=False))
     res = ex.apply(plan["plan_id"])
     assert res["ok"], res
     assert res["steps"][1].get("replanned") is True

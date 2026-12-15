@@ -12,6 +12,7 @@ import os
 import re
 import secrets
 import time
+from functools import partial
 from pathlib import Path
 
 import kuwai_act_catalog as cat
@@ -31,6 +32,7 @@ PLAN_ID = re.compile(r"^[0-9a-f]{12}$")
 LUA_SAFE = re.compile(r"^[A-Za-z0-9_.:-]{1,48}$")
 
 SAY = {
+    "ask": "Which one did you mean?",
     "bad_request": "That request isn't a plan I can read.",
     "too_many_steps": "That's more steps than I'll do at once.",
     "unknown_action": "I don't know how to do that.",
@@ -80,6 +82,26 @@ class ActError(Exception):
         if self.detail:
             d["detail"] = self.detail
         return d
+
+    def result(self):
+        return {"v": RESULT_VERSION, "ok": False, "error": self.doc()}
+
+
+class Ask(ActError):
+    def __init__(self, field, candidates):
+        super().__init__("ask")
+        self.field = field
+        self.candidates = candidates
+
+    def doc(self):
+        return dict(super().doc(), field=self.field, candidates=self.candidates)
+
+    def result(self):
+        return dict(super().result(), status="ask")
+
+
+class Denied(ActError):
+    """A fresh policy check stopped execution before the next effect."""
 
 
 def canon(obj):
@@ -215,7 +237,7 @@ def live_lease(store, principal, now_ms, scope="nav"):
     return None
 
 
-def policy(action, principal, desk, wake=False, store=None, now_ms=0):
+def policy(action, principal, desk, wake=False, store=None, now_ms=0, lease_id=None):
     """None when the principal may run this action now, else the reason code."""
     if not valid_principal(principal):
         return "bad_principal"
@@ -228,7 +250,7 @@ def policy(action, principal, desk, wake=False, store=None, now_ms=0):
         return "principal_not_allowed"
     if tier >= 2:
         return "needs_confirmation"
-    if wake and tier > 1:
+    if wake and action["id"] not in cat.WAKE_ACTIONS:
         return "wake_capped"
     priv = desk["privacy"]
     is_agent = principal.startswith("agent:")
@@ -240,7 +262,7 @@ def policy(action, principal, desk, wake=False, store=None, now_ms=0):
         return "privacy_withheld"
     if is_agent and (tier >= 1 or action["reads_screen"]):
         lease = live_lease(store, principal, now_ms) if store else None
-        if not lease:
+        if not lease or (lease_id is not None and lease.get("id") != lease_id):
             return "lease_required"
         if lease.get("paused"):
             return "lease_paused"
@@ -252,38 +274,57 @@ def _monitor_ref(ref, desk, origin):
     if isinstance(ref, bool):
         raise ActError("bad_args")
     if isinstance(ref, int):
-        m = next((m for m in mons if m["ordinal"] == ref), None)
+        hits = [m for m in mons if m["ordinal"] == ref]
     elif ref == "focused":
-        m = deskmod.monitor(desk, desk["focus"]["monitor"])
+        hits = [m for m in mons if m["focused"]]
     elif ref == "$origin.monitor":
-        m = deskmod.monitor(desk, (origin or {}).get("monitor"))
-        if m is None:
+        hits = [m for m in mons if m["name"] == (origin or {}).get("monitor")]
+        if not hits:
             raise ActError("no_origin")
-    elif ref == "laptop":
-        m = next((m for m in mons if m["internal"]), None)
-    elif ref == "external":
-        ext = [m for m in mons if not m["internal"]]
-        m = ext[0] if len(ext) == 1 else None
+    elif ref in ("laptop", "external"):
+        hits = [m for m in mons if m["internal"] == (ref == "laptop")]
     elif ref in ("left", "right"):
-        m = (mons[0] if ref == "left" else mons[-1]) if len(mons) > 1 else None
-    elif isinstance(ref, str) and deskmod.MONITOR_NAME.match(ref):
-        m = deskmod.monitor(desk, ref)
+        edge = min if ref == "left" else max
+        x = edge(m["x"] for m in mons) if len(mons) > 1 else None
+        hits = [m for m in mons if m["x"] == x]
+    elif isinstance(ref, str) and deskmod.MONITOR_NAME.fullmatch(ref):
+        hits = [m for m in mons if m["name"] == ref]
     else:
         raise ActError("bad_args")
-    if m is None:
+    if not hits:
         raise ActError("no_such_monitor")
-    return m["name"]
+    if len(hits) > 1:
+        raise Ask("monitor", [{"id": m["name"], "label": m["name"]} for m in hits])
+    return hits[0]["name"]
+
+
+def _app_target(entry, desk):
+    hits = [c for c in desk["clients"] if deskmod.window_matches(entry, c)]
+    if len(hits) > 1:
+        choices = []
+        for c in sorted(hits, key=lambda c: c["address"]):
+            mon = deskmod.monitor(desk, c["monitor"])
+            n = c["workspace"] - mon["base"] if mon else c["workspace"]
+            label = f'{entry["id"]} · Workspace {n}'
+            if mon:
+                label += f' · {mon["name"]}'
+            choices.append({"id": c["address"], "label": label, "monitor": c["monitor"], "workspace": c["workspace"]})
+        labels = [c["label"] for c in choices]
+        if len(set(labels)) < len(labels):
+            for choice in choices:
+                choice["label"] += " · " + choice["id"]
+        raise Ask("window", choices)
+    return hits[0]["address"] if hits else None
 
 
 def _window_ref(ref, desk, origin, apps):
     if isinstance(ref, dict):
         if set(ref) != {"app"}:
             raise ActError("bad_args")
-        entry = _app_ref(ref["app"], apps)
-        hit = next((c for c in desk["clients"] if deskmod.window_matches(entry, c)), None)
-        if hit is None:
+        addr = _app_target(_app_ref(ref["app"], apps), desk)
+        if addr is None:
             raise ActError("no_such_window")
-        return hit["address"]
+        return addr
     if ref == "$last.window":
         return "$last.window"
     if ref == "focused":
@@ -341,13 +382,18 @@ def _check_args(action, args):
             raise ActError("bad_args")
 
 
-def resolve_step(step, desk, origin, apps):
-    """A step's arguments as the desk names them (monitor names, workspace ids, addresses, desktop ids)."""
+def _step_action(step):
     if not isinstance(step, dict) or set(step) - {"action", "args"}:
         raise ActError("bad_request")
-    action = cat.BY_ID.get(step.get("action"))
+    action = cat.BY_ID.get(step.get("action")) if isinstance(step.get("action"), str) else None
     if action is None:
         raise ActError("unknown_action")
+    return action
+
+
+def resolve_step(step, desk, origin, apps):
+    """A step's arguments as the desk names them (monitor names, workspace ids, addresses, desktop ids)."""
+    action = _step_action(step)
     args = step.get("args") or {}
     _check_args(action, args)
     aid = action["id"]
@@ -367,12 +413,21 @@ def resolve_step(step, desk, origin, apps):
             r["n"] = w
             if "monitor" in r:
                 r["id"] = _workspace_id(w, r["monitor"], desk)
+            elif desk["workspace_model"] != "global":
+                hits = [ws for ws in desk["workspaces"] if ws["n"] == w and not ws["special"] and ws["monitor"]]
+                if len(hits) > 1:
+                    raise Ask("workspace", [{"id": ws["id"], "monitor": ws["monitor"],
+                                             "label": f'Workspace {w} · {ws["monitor"]}'} for ws in hits])
         else:
             raise ActError("bad_args")
     if "app" in args:
         e = _app_ref(args["app"], apps)
         r["app"] = e["id"]
         r["app_name"] = e.get("name") or e["id"]
+        if aid == "app.focus_or_open":
+            target = _app_target(e, desk)
+            if target:
+                r["window"] = target
     for k in ("panel", "page", "state", "mode", "level", "delta", "command", "follow"):
         if k in args:
             r[k] = args[k]
@@ -453,13 +508,13 @@ def make_plan(request, desk, apps, store=None, now_ms=None):
     out = []
     for i, s in enumerate(steps):
         try:
+            why = policy(_step_action(s), principal, desk, bool(request.get("wake")), store, now_ms)
+            if why:
+                raise ActError(why)
             rs = resolve_step(s, desk, origin, apps)
         except ActError as e:
             e.step = i
             raise
-        why = policy(cat.BY_ID[rs["action"]], principal, desk, bool(request.get("wake")), store, now_ms)
-        if why:
-            raise ActError(why, step=i)
         rs["i"] = i
         rs["summary"] = summary(rs, desk, apps)
         rs["undo"] = cat.BY_ID[rs["action"]]["undo"]["kind"]
@@ -551,6 +606,8 @@ def predicate(name, r, desk, ctx, backend):
         return hit is not None
     if name == "app_window_focused":
         hit = _app_window(desk, ctx, focused_only=True)
+        if hit and r.get("window") and hit["address"] != r["window"]:
+            return False
         if hit:
             ctx["last_window"] = hit["address"]
             ctx["window"] = hit["address"]
@@ -620,6 +677,33 @@ def _panel_state(desk):
     return "?" if s.get("keyboard_panel") else ""
 
 
+class _Effects:
+    """One apply or undo. Every backend write passes through call, including compound steps."""
+
+    def __init__(self, executor, plan):
+        self.executor = executor
+        self.plan = plan
+        self.count = 0
+        self.lease_id = None
+        if plan["principal"].startswith("agent:"):
+            lease = live_lease(executor.store, plan["principal"], executor.b.wall_ms())
+            self.lease_id = (lease or {}).get("id", "")
+
+    def check(self, aid, desk):
+        why = policy(cat.BY_ID[aid], self.plan["principal"], desk, self.plan.get("wake", False),
+                     self.executor.store, self.executor.b.wall_ms(), self.lease_id)
+        if why:
+            raise Denied(why)
+
+    def call(self, aid, write, *args, validate=None):
+        desk = self.executor.desk()
+        self.check(aid, desk)
+        if validate:
+            validate(desk)
+        self.count += 1
+        return write(*args)
+
+
 class Executor:
     """Runs plans against a backend (kuwai_act_live.LiveBackend, or the test simulator)."""
 
@@ -659,13 +743,13 @@ class Executor:
         self.store.save_rate(d)
         return None
 
-    def _lease_result(self, principal, ok):
-        if not principal.startswith("agent:"):
+    def _lease_result(self, principal, lease_id, ok):
+        if not lease_id:
             return
         leases = self.store.leases()
         changed = False
         for l in leases:
-            if l.get("principal") == principal:
+            if l.get("principal") == principal and l.get("id") == lease_id:
                 l["fails"] = 0 if ok else int(l.get("fails", 0)) + 1
                 if l["fails"] >= FAILS_TO_PAUSE:
                     l["paused"] = True
@@ -689,8 +773,9 @@ class Executor:
         try:
             fresh = make_plan(req, desk, apps, self.store, self.b.wall_ms())
         except ActError as e:
-            self._finish(plan, "refused", [], desk, t0, error=e.doc())
-            return self._result(plan, "refused", [], t0, error=e.doc())
+            status = "ask" if isinstance(e, Ask) else "refused"
+            self._finish(plan, status, [], desk, t0, error=e.doc())
+            return self._result(plan, status, [], t0, error=e.doc())
         if fresh["hash"] != plan["hash"]:
             fresh["replaces"] = plan["plan_id"]
             self.store.save_plan(fresh)
@@ -706,31 +791,53 @@ class Executor:
             return self._result(plan, "refused", [], t0, error=err)
         before = {"shown": deskmod.shown(desk), "focus": dict(desk["focus"])}
         plan["before"] = before
-        ctxs = []
+        effects = _Effects(self, plan)
+        undo_steps = []
         receipts = []
         status = "done"
         error = None
         last_window = None
         for s in plan["steps"]:
-            rec, ctx = self._run_step(plan, s, apps, last_window)
+            started = self.b.now()
+            count = effects.count
+            ctx = {}
+            try:
+                rec = self._run_step(plan, s, apps, last_window, effects, ctx)
+            except (Denied, Ask) as e:
+                e.step = s["i"]
+                error = e.doc()
+                status = "stopped" if effects.count else ("ask" if isinstance(e, Ask) else "refused")
+                rec = {"i": s["i"], "action": s["action"], "pre": False, "post": False, "ok": False,
+                       "why": "pre_failed", "ms": round((self.b.now() - started) * 1000)}
+                if effects.count > count:
+                    rec["partial"] = True
+                self._audit_step(plan, s, rec)
             receipts.append(rec)
             if ctx.get("last_window"):
                 last_window = ctx["last_window"]
-            if rec["ok"]:
-                ctxs.append((s, ctx))
+            if rec["ok"] or rec.get("partial"):
+                undo_steps.append(self._undo_record(s, ctx))
                 self.store.journal(ts=self.b.wall_ms(), plan_id=plan["plan_id"], step=s["i"], action=s["action"],
-                                   undo=self._undo_record(s, ctx))
+                                   undo=undo_steps[-1])
+            if error:
+                break
+            if rec["ok"]:
                 continue
             status = "stopped" if rec.get("why") == "pre_failed" else "failed"
             error = ActError(rec.get("why") or "post_failed", step=s["i"]).doc()
             break
-        undone = None
-        if status == "failed":
-            undone = self._undo(plan, [(s, c) for s, c in ctxs], before)
         plan["receipts"] = receipts
-        plan["undo_steps"] = [self._undo_record(s, c) for s, c in ctxs]
-        self._lease_result(plan["principal"], status == "done")
-        self._finish(plan, status if undone is None else "undone_after_failure", receipts, None, t0, error=error)
+        plan["undo_steps"] = undo_steps
+        undone = self._undo(plan, effects, rollback=True) if status == "failed" else None
+        if status in ("done", "failed"):
+            self._lease_result(plan["principal"], effects.lease_id, status == "done")
+        saved_status = status
+        if undone and undone.get("error"):
+            status = saved_status = "stopped"
+            error = undone["error"]
+        elif undone:
+            saved_status = "undone_after_failure"
+        self._finish(plan, saved_status, receipts, None, t0, error=error)
         return self._result(plan, status, receipts, t0, error=error, undone=undone)
 
     def _finish(self, plan, status, receipts, desk, t0, error=None):
@@ -748,36 +855,59 @@ class Executor:
             r["undone"] = undone
         return r
 
-    def _run_step(self, plan, s, apps, last_window, replanned=False):
+    def _run_step(self, plan, s, apps, last_window, effects, ctx, replanned=False):
         t0 = self.b.now()
         action = cat.BY_ID[s["action"]]
         r = dict(s["resolved"])
         if r.get("window") == "$last.window":
             r["window"] = last_window
         desk = self.desk()
-        ctx = {"apps": apps, "origin": plan["origin"], "app": r.get("app"), "window": r.get("window"),
-               "last_window": None}
+        effects.check(s["action"], desk)
+        step = {"action": s["action"], "args": s["args"]}
+
+        def resolve(current):
+            return resolve_step(step, current, plan["origin"], apps)["resolved"]
+
+        if s["action"] == "app.focus_or_open":
+            r = resolve(desk)
+        ctx.update(apps=apps, origin=plan["origin"], app=r.get("app"), window=r.get("window"), last_window=None)
         pre_ok = r.get("window", "") is not None and all(predicate(p, r, desk, ctx, self.b) for p in action["pre"])
         if not pre_ok and not replanned:
             try:
-                fresh = resolve_step({"action": s["action"], "args": s["args"]}, desk, plan["origin"], apps)
+                fresh = resolve(desk)
+            except Ask:
+                raise
             except ActError:
                 fresh = None
-            if fresh is not None and fresh["resolved"] != s["resolved"] and "$last.window" not in json.dumps(fresh["resolved"]):
-                s2 = dict(s, resolved=fresh["resolved"])
-                rec, ctx = self._run_step(plan, s2, apps, last_window, replanned=True)
-                rec["replanned"] = True
-                return rec, ctx
+            if fresh and fresh != s["resolved"] and fresh.get("window") != "$last.window":
+                return self._run_step(plan, dict(s, resolved=fresh), apps, last_window, effects, ctx, replanned=True)
         rec = {"i": s["i"], "action": s["action"], "pre": pre_ok, "post": False, "ok": False, "replanned": replanned}
         if not pre_ok:
             rec.update(why="pre_failed", ms=round((self.b.now() - t0) * 1000))
             self._audit_step(plan, s, rec)
-            return rec, ctx
+            return rec
         self._prepare(s["action"], r, desk, ctx)
-        ok = True
+        count = effects.count
+
+        def validate(current):
+            if effects.count != count:
+                return
+            try:
+                target = resolve(current)
+            except Ask:
+                raise
+            except ActError as e:
+                raise Denied(e.code) from e
+            if s["action"] == "app.focus_or_open" or isinstance(s["args"].get("window"), dict):
+                if target.get("window") != r.get("window"):
+                    raise Denied("pre_failed")
+
+        write = partial(effects.call, s["action"], validate=validate)
         with self.b.watch() as w:
             try:
-                ok = self._act(s["action"], r, desk, ctx)
+                ok = self._act(s["action"], r, desk, ctx, write)
+            except (Denied, Ask):
+                raise
             except ActError:
                 ok = False
             post_ok = False
@@ -792,7 +922,7 @@ class Executor:
         rec["observed_post"] = self._observed(s["action"], r, ctx)
         rec["ms"] = round((self.b.now() - t0) * 1000)
         self._audit_step(plan, s, rec)
-        return rec, ctx
+        return rec
 
     def _audit_step(self, plan, s, rec):
         self.store.audit(ts=self.b.wall_ms(), principal=plan["principal"], plan_id=plan["plan_id"], phase="step",
@@ -866,53 +996,48 @@ class Executor:
             o = ctx["origin"]
             ctx["want_id"] = o.get("workspace")
 
-    def _dispatch(self, lua):
-        return self.b.dispatch(lua)
-
-    def _act(self, aid, r, desk, ctx):
+    def _act(self, aid, r, desk, ctx, write):
         b = self.b
+        dispatch = partial(write, b.dispatch)
         kuwai_lua = b.has_kuwai_lua()
+        if aid == "desk.state":
+            return True
         if aid == "workspace.go":
             if kuwai_lua and r.get("n"):
-                return self._dispatch("kuwai.desktop(%s, %s)" % (lua_int(r["n"], 1, 10), lua_str(r["monitor"])))
+                return dispatch("kuwai.desktop(%s, %s)" % (lua_int(r["n"], 1, 10), lua_str(r["monitor"])))
             if kuwai_lua:
-                return self._show(r["monitor"], r["id"], desk)
-            ok = not ctx.get("monitor_given") or self._dispatch("hl.dsp.focus({ monitor = %s })" % lua_str(r["monitor"]))
-            return ok and self._dispatch("hl.dsp.focus({ workspace = %s })" % lua_int(r["id"]))
+                return self._show(r["monitor"], r["id"], dispatch)
+            ok = not ctx.get("monitor_given") or dispatch("hl.dsp.focus({ monitor = %s })" % lua_str(r["monitor"]))
+            return ok and dispatch("hl.dsp.focus({ workspace = %s })" % lua_int(r["id"]))
         if aid == "workspace.back":
-            return self._dispatch('hl.dsp.focus({ workspace = "previous_per_monitor" })')
+            return dispatch('hl.dsp.focus({ workspace = "previous_per_monitor" })')
         if aid == "monitor.focus":
-            return self._dispatch("hl.dsp.focus({ monitor = %s })" % lua_str(r["monitor"]))
+            return dispatch("hl.dsp.focus({ monitor = %s })" % lua_str(r["monitor"]))
         if aid == "window.focus":
-            return self._dispatch("hl.dsp.focus({ window = %s })" % lua_addr(r["window"]))
+            return dispatch("hl.dsp.focus({ window = %s })" % lua_addr(r["window"]))
         if aid == "window.move_to_workspace":
-            ok = self._dispatch("hl.dsp.window.move({ window = %s, workspace = %s, follow = false })" % (lua_addr(r["window"]), lua_int(ctx["want_id"])))
+            ok = dispatch("hl.dsp.window.move({ window = %s, workspace = %s, follow = false })" % (lua_addr(r["window"]), lua_int(ctx["want_id"])))
             if ok and r.get("follow"):
-                ok = self._dispatch("hl.dsp.focus({ window = %s })" % lua_addr(r["window"]))
+                ok = dispatch("hl.dsp.focus({ window = %s })" % lua_addr(r["window"]))
             return ok
         if aid == "window.move_to_monitor":
-            return self._dispatch("hl.dsp.window.move({ window = %s, monitor = %s })" % (lua_addr(r["window"]), lua_str(r["monitor"])))
+            return dispatch("hl.dsp.window.move({ window = %s, monitor = %s })" % (lua_addr(r["window"]), lua_str(r["monitor"])))
         if aid == "window.fullscreen":
             if ctx.get("cur_state") == ctx.get("want_state"):
                 return True
             mode = "maximized" if r.get("mode") == "maximized" else "fullscreen"
-            return self._dispatch('hl.dsp.window.fullscreen({ mode = "%s", window = %s })' % (mode, lua_addr(r["window"])))
+            return dispatch('hl.dsp.window.fullscreen({ mode = "%s", window = %s })' % (mode, lua_addr(r["window"])))
         if aid == "window.float":
             if ctx.get("cur_state") == ctx.get("want_state"):
                 return True
             act = "enable" if ctx["want_state"] else "disable"
-            return self._dispatch('hl.dsp.window.float({ window = %s, action = "%s" })' % (lua_addr(r["window"]), act))
+            return dispatch('hl.dsp.window.float({ window = %s, action = "%s" })' % (lua_addr(r["window"]), act))
         if aid == "window.center":
-            return self._dispatch("hl.dsp.window.center({ window = %s })" % lua_addr(r["window"]))
-        if aid == "app.open":
-            ok, out = b.ipc("apps", "open", r["app"])
-            return ok and out.strip() != "false"
-        if aid == "app.focus_or_open":
-            entry = next((a for a in ctx["apps"] if a["id"] == r["app"]), None)
-            hit = next((c for c in desk["clients"] if deskmod.window_matches(entry, c)), None) if entry else None
-            if hit:
-                return self._dispatch("hl.dsp.focus({ window = %s })" % lua_addr(hit["address"]))
-            ok, out = b.ipc("apps", "open", r["app"])
+            return dispatch("hl.dsp.window.center({ window = %s })" % lua_addr(r["window"]))
+        if aid in ("app.open", "app.focus_or_open"):
+            if r.get("window"):
+                return dispatch("hl.dsp.focus({ window = %s })" % lua_addr(r["window"]))
+            ok, out = write(b.ipc, "apps", "open", r["app"])
             return ok and out.strip() != "false"
         if aid in ("panel.open", "panel.toggle", "panel.close", "session.lock"):
             if aid == "panel.open" and _panel_state(desk) == _panel_key(r.get("panel")) and not r.get("page"):
@@ -923,39 +1048,39 @@ class Executor:
                     return True
                 if aid == "panel.close" and _panel_state(desk) != "clipboard":
                     return True
-                return self._dispatch("hl.dsp.global(%s)" % lua_str(call[1]))
-            ok, out = b.ipc(*call[1:])
+                return dispatch("hl.dsp.global(%s)" % lua_str(call[1]))
+            ok, out = write(b.ipc, *call[1:])
             return ok
         if aid == "volume.set":
-            return b.set_volume(r["level"])
+            return write(b.set_volume, r["level"])
         if aid == "volume.step":
-            return b.set_volume(ctx["want_level"])
+            return write(b.set_volume, ctx["want_level"])
         if aid == "volume.mute":
-            return b.set_mute(ctx["want_state"])
+            return write(b.set_mute, ctx["want_state"])
         if aid == "media.control":
-            return b.media_cmd(r["command"])
+            return write(b.media_cmd, r["command"])
         if aid == "origin.return":
-            return self._return_to(ctx["origin"], desk)
+            return self._return_to(ctx["origin"], desk, dispatch)
         raise ActError("unknown_action")
 
-    def _show(self, mon, wid, desk):
+    def _show(self, mon, wid, dispatch):
         if self.b.has_kuwai_lua():
-            return self._dispatch("kuwai.show_ws(%s, %s)" % (lua_str(mon), lua_int(wid)))
-        return self._dispatch("hl.dsp.focus({ workspace = %s })" % lua_int(wid))
+            return dispatch("kuwai.show_ws(%s, %s)" % (lua_str(mon), lua_int(wid)))
+        return dispatch("hl.dsp.focus({ workspace = %s })" % lua_int(wid))
 
-    def _return_to(self, o, desk):
+    def _return_to(self, o, desk, dispatch):
         win = o.get("window")
         if win and deskmod.client(desk, win):
             c = deskmod.client(desk, win)
             if deskmod.shown(desk).get(c["monitor"]) != c["workspace"] and c["workspace"] > 0:
-                self._show(c["monitor"], c["workspace"], desk)
-            return self._dispatch("hl.dsp.focus({ window = %s })" % lua_addr(win))
+                self._show(c["monitor"], c["workspace"], dispatch)
+            return dispatch("hl.dsp.focus({ window = %s })" % lua_addr(win))
         mon = o.get("monitor")
         if deskmod.monitor(desk, mon) is None:
             return False
         if o.get("workspace") is not None and deskmod.shown(desk).get(mon) != o["workspace"]:
-            return self._show(mon, o["workspace"], desk)
-        return self._dispatch("hl.dsp.focus({ monitor = %s })" % lua_str(mon))
+            return self._show(mon, o["workspace"], dispatch)
+        return dispatch("hl.dsp.focus({ monitor = %s })" % lua_str(mon))
 
     def _undo_record(self, s, ctx):
         aid = s["action"]
@@ -979,38 +1104,46 @@ class Executor:
             return {"kind": "kept", "window": ctx.get("last_window")}
         return {"kind": "nav"}
 
-    def _undo_one(self, u):
+    def _undo_one(self, u, effects):
         desk = self.desk()
         k = u.get("kind")
         try:
             if k == "move_back" and deskmod.client(desk, u["window"]):
-                return self._dispatch("hl.dsp.window.move({ window = %s, workspace = %s, follow = false })" % (lua_addr(u["window"]), lua_int(u["workspace"])))
+                dispatch = partial(effects.call, "window.move_to_workspace", self.b.dispatch)
+                return dispatch("hl.dsp.window.move({ window = %s, workspace = %s, follow = false })" % (lua_addr(u["window"]), lua_int(u["workspace"])))
             if k == "set_back" and deskmod.client(desk, u["window"]):
+                dispatch = partial(effects.call, u["action"], self.b.dispatch)
                 c = deskmod.client(desk, u["window"])
                 want = u["state"] == "on"
                 if u["action"] == "window.float":
                     if c["floating"] != want:
-                        return self._dispatch('hl.dsp.window.float({ window = %s, action = "%s" })' % (lua_addr(u["window"]), "enable" if want else "disable"))
+                        return dispatch('hl.dsp.window.float({ window = %s, action = "%s" })' % (lua_addr(u["window"]), "enable" if want else "disable"))
                     return True
                 if (c["fullscreen"] != 0) != want:
-                    return self._dispatch('hl.dsp.window.fullscreen({ mode = "%s", window = %s })' % ("maximized" if u.get("mode") == "maximized" else "fullscreen", lua_addr(u["window"])))
+                    return dispatch('hl.dsp.window.fullscreen({ mode = "%s", window = %s })' % ("maximized" if u.get("mode") == "maximized" else "fullscreen", lua_addr(u["window"])))
                 return True
             if k == "place_back" and deskmod.client(desk, u["window"]):
-                return self._dispatch("hl.dsp.window.move({ window = %s, x = %s, y = %s })" % (lua_addr(u["window"]), lua_int(u["at"][0]), lua_int(u["at"][1])))
+                dispatch = partial(effects.call, "window.center", self.b.dispatch)
+                return dispatch("hl.dsp.window.move({ window = %s, x = %s, y = %s })" % (lua_addr(u["window"]), lua_int(u["at"][0]), lua_int(u["at"][1])))
             if k == "volume_back":
-                return self.b.set_volume(int(u["level"])) and self.b.set_mute(bool(u["muted"]))
+                return (effects.call("volume.set", self.b.set_volume, int(u["level"]))
+                        and effects.call("volume.mute", self.b.set_mute, bool(u["muted"])))
             if k == "media_back":
-                return self.b.media_cmd(u["command"])
+                return effects.call("media.control", self.b.media_cmd, u["command"])
             if k == "panel_close":
+                dispatch = partial(effects.call, "panel.close", self.b.dispatch)
                 call = cat.panel_call("panel.close", {"panel": u.get("panel")})
                 if call[0] == "global":
-                    return _panel_state(desk) != "clipboard" or self._dispatch("hl.dsp.global(%s)" % lua_str(call[1]))
-                return self.b.ipc(*call[1:])[0]
+                    return _panel_state(desk) != "clipboard" or dispatch("hl.dsp.global(%s)" % lua_str(call[1]))
+                return effects.call("panel.close", self.b.ipc, *call[1:])[0]
+        except Denied:
+            raise
         except ActError:
             return False
         return True
 
-    def _restore_nav(self, before):
+    def _restore_nav(self, before, effects):
+        dispatch = partial(effects.call, "workspace.go", self.b.dispatch)
         desk = self.desk()
         focus = before.get("focus") or {}
         fmon = focus.get("monitor")
@@ -1022,34 +1155,46 @@ class Executor:
                 continue
             if deskmod.shown(desk).get(mon) != wid:
                 try:
-                    ok = self._show(mon, wid, desk) and ok
+                    ok = self._show(mon, wid, dispatch) and ok
+                except Denied:
+                    raise
                 except ActError:
                     ok = False
                 desk = self.desk()
         win = focus.get("window")
         try:
             if win and deskmod.client(desk, win):
-                ok = self._dispatch("hl.dsp.focus({ window = %s })" % lua_addr(win)) and ok
+                ok = effects.call("window.focus", self.b.dispatch, "hl.dsp.focus({ window = %s })" % lua_addr(win)) and ok
             elif fmon and deskmod.monitor(desk, fmon):
-                ok = self._dispatch("hl.dsp.focus({ monitor = %s })" % lua_str(fmon)) and ok
+                ok = effects.call("monitor.focus", self.b.dispatch, "hl.dsp.focus({ monitor = %s })" % lua_str(fmon)) and ok
+        except Denied:
+            raise
         except ActError:
             ok = False
         desk = self.desk()
         back = desk["focus"]["window"] == win if win and deskmod.client(desk, win) else desk["focus"]["monitor"] == fmon
         return ok and back
 
-    def _undo(self, plan, done, before):
+    def _undo(self, plan, effects, rollback=False):
+        count = effects.count
         steps = []
-        for s, ctx in reversed(done):
-            u = self._undo_record(s, ctx)
-            if u["kind"] in ("nav", "kept"):
-                steps.append({"i": s["i"], "kind": u["kind"], "ok": True})
-                continue
-            steps.append({"i": s["i"], "kind": u["kind"], "ok": bool(self._undo_one(u))})
-        nav_ok = self._restore_nav(before)
+        result = {"ok": False, "steps": steps, "focus_back": False}
+        try:
+            for i, u in reversed(list(enumerate(plan.get("undo_steps") or []))):
+                aid = plan["steps"][i]["action"]
+                effects.check(aid, self.desk())
+                if u["kind"] in ("nav", "kept"):
+                    if rollback:
+                        steps.append({"i": i, "kind": u["kind"], "ok": True})
+                    continue
+                steps.append({"i": i, "kind": u["kind"], "ok": bool(self._undo_one(u, effects))})
+            nav_ok = plan["tier"] == 0 or self._restore_nav(plan["before"], effects)
+            result.update(ok=nav_ok and all(x["ok"] for x in steps), focus_back=nav_ok)
+        except Denied as e:
+            result.update(error=e.doc(), partial=effects.count > count)
         self.store.audit(ts=self.b.wall_ms(), principal=plan["principal"], plan_id=plan["plan_id"], phase="undo",
-                         ok=nav_ok and all(x["ok"] for x in steps), steps=len(steps))
-        return {"ok": nav_ok and all(x["ok"] for x in steps), "steps": steps, "focus_back": nav_ok}
+                         ok=result["ok"], steps=len(steps), why=result.get("error", {}).get("code"))
+        return result
 
     def undo(self, plan_id=None):
         t0 = self.b.now()
@@ -1062,20 +1207,18 @@ class Executor:
             plan = next((p for p in self.store.recent_plans(50) if p.get("status") in ("done", "stopped")), None)
         if plan is None or plan.get("status") not in ("done", "stopped") or "before" not in plan:
             raise ActError("nothing_to_undo")
-        steps = []
-        for u in reversed(plan.get("undo_steps") or []):
-            if u.get("kind") in ("nav", "kept"):
-                continue
-            steps.append({"kind": u["kind"], "ok": bool(self._undo_one(u))})
-        nav_ok = self._restore_nav(plan["before"])
-        plan["status"] = "undone"
-        plan["updated_ms"] = self.b.wall_ms()
-        self.store.save_plan(plan)
-        ok = nav_ok and all(x["ok"] for x in steps)
-        self.store.audit(ts=self.b.wall_ms(), principal=plan["principal"], plan_id=plan["plan_id"], phase="undo", ok=ok, steps=len(steps))
-        return {"v": RESULT_VERSION, "ok": ok, "plan_id": plan["plan_id"], "status": "undone" if ok else "undo_partial",
-                "undo": steps, "focus_back": nav_ok, "kept": [u.get("window") for u in plan.get("undo_steps") or [] if u.get("kind") == "kept"],
-                "ms": round((self.b.now() - t0) * 1000)}
+        result = self._undo(plan, _Effects(self, plan))
+        status = "undone" if result["ok"] else "undo_partial"
+        if "error" in result:
+            status = "undo_partial" if result["partial"] else "refused"
+        else:
+            plan["status"] = "undone"
+            plan["updated_ms"] = self.b.wall_ms()
+            self.store.save_plan(plan)
+        result["undo"] = result.pop("steps")
+        result.update(v=RESULT_VERSION, plan_id=plan["plan_id"], status=status, ms=round((self.b.now() - t0) * 1000),
+                      kept=[u.get("window") for u in plan.get("undo_steps") or [] if u.get("kind") == "kept"])
+        return result
 
     def journal(self, n=20):
         rows = []

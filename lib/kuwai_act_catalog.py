@@ -10,6 +10,11 @@ CATALOG_VERSION = 1
 OWNER = ("owner-voice", "owner-key")
 AGENT = "agent:*"
 NAV = OWNER + (AGENT,)
+WAKE_ACTIONS = frozenset({
+    "workspace.go", "workspace.back", "monitor.focus", "window.focus",
+    "app.open", "app.focus_or_open", "origin.return", "media.control",
+    "volume.set", "volume.step", "volume.mute",
+})
 
 PANELS_ISLAND = (
     "calendar", "power", "launcher", "settings", "system", "theme", "keys", "switcher", "updates",
@@ -39,7 +44,7 @@ WORKSPACE_REF = {
     ],
 }
 WINDOW_REF = {
-    "description": "a window: its address, a word, or the most recent window of an app",
+    "description": "a window: its address, a word, or the only matching window of an app",
     "oneOf": [
         {"type": "string", "pattern": "^0x[0-9a-f]{1,16}$", "x-enum": "windows"},
         {"type": "string", "enum": list(WINDOW_WORDS)},

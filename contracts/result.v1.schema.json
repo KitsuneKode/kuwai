@@ -2,14 +2,23 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://kuwai.kitsunekode.in/contracts/result.v1.schema.json",
   "title": "KuwaiResultV1",
-  "description": "What `kuwai act apply` and `kuwai act undo` return: a receipt per step, then the outcome. `say` strings are fixed; nothing here is model text.",
+  "description": "Apply and undo receipts, and clarification requests from plan, check or apply. `say` strings are fixed; nothing here is model text.",
   "type": "object",
-  "required": ["v", "ok", "plan_id", "status"],
+  "required": ["v", "ok", "status"],
+  "if": { "properties": { "status": { "const": "ask" } } },
+  "then": {
+    "required": ["error"],
+    "properties": {
+      "ok": { "const": false },
+      "error": { "properties": { "code": { "const": "ask" } } }
+    }
+  },
+  "else": { "required": ["plan_id"] },
   "properties": {
     "v": { "const": 1 },
     "ok": { "type": "boolean" },
     "plan_id": { "type": "string", "pattern": "^[0-9a-f]{12}$" },
-    "status": { "enum": ["done", "failed", "stopped", "refused", "changed", "undone", "undo_partial"] },
+    "status": { "enum": ["done", "failed", "stopped", "refused", "ask", "changed", "undone", "undo_partial"] },
     "changed": { "type": "boolean" },
     "plan": { "type": "object", "description": "with changed: the new plan; apply it by its id" },
     "say": { "type": "string" },
@@ -23,6 +32,7 @@
           "i": { "type": "integer" }, "action": { "type": "string" },
           "pre": { "type": "boolean" }, "post": { "type": "boolean" }, "ok": { "type": "boolean" },
           "replanned": { "type": "boolean" },
+          "partial": { "type": "boolean" },
           "why": { "enum": ["pre_failed", "post_failed", "act_failed"] },
           "observed_post": { "type": "object" },
           "ms": { "type": "integer", "minimum": 0 }
@@ -32,15 +42,38 @@
     "undone": {
       "type": "object",
       "required": ["ok", "steps", "focus_back"],
-      "properties": { "ok": { "type": "boolean" }, "steps": { "type": "array" }, "focus_back": { "type": "boolean" } }
+      "properties": { "ok": { "type": "boolean" }, "steps": { "type": "array" }, "focus_back": { "type": "boolean" },
+                      "error": { "$ref": "#/$defs/error" }, "partial": { "type": "boolean" } }
     },
     "undo": { "type": "array" },
     "focus_back": { "type": "boolean" },
     "kept": { "type": "array" },
+    "partial": { "type": "boolean" },
+    "error": { "$ref": "#/$defs/error" }
+  },
+  "$defs": {
     "error": {
       "type": "object",
       "required": ["code", "say"],
-      "properties": { "code": { "type": "string" }, "say": { "type": "string" }, "step": { "type": "integer" }, "detail": { "type": "string" } }
+      "properties": { "code": { "type": "string" }, "say": { "type": "string" }, "step": { "type": "integer" }, "detail": { "type": "string" } },
+      "if": { "properties": { "code": { "const": "ask" } } },
+      "then": {
+        "required": ["step", "field", "candidates"],
+        "properties": {
+          "field": { "enum": ["window", "monitor", "workspace"] },
+          "candidates": {
+            "type": "array", "minItems": 2,
+            "items": {
+              "type": "object", "additionalProperties": false,
+              "required": ["id", "label"],
+              "properties": {
+                "id": { "type": ["string", "integer"] }, "label": { "type": "string" },
+                "monitor": { "type": ["string", "null"] }, "workspace": { "type": "integer" }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }
