@@ -638,3 +638,22 @@ def test_uninstall_cleans_overlay_without_overwriting_edits_or_original_masks(in
         assert dropin.read_text() == 'custom'
     else:
         assert not dropin.exists() and not backup.exists()
+
+
+def test_overlay_restores_preexisting_launcher_and_dropin(install_env):
+    i = install_env
+    i.env['KUWAI_PLATFORM'] = 'omarchy'
+    shim = i.home / '.local/share/kuwai/bin/compat/omarchy-launch-shell'
+    dropin = i.cfg / 'systemd/user/kuwai-shell.service.d/50-omarchy-fallback.conf'
+    target = i.home / 'custom-launcher'
+    target.write_text('mine')
+    shim.parent.mkdir(parents=True)
+    shim.symlink_to(target)
+    dropin.parent.mkdir(parents=True)
+    dropin.write_text('original')
+    i.run()
+    assert target.read_text() == 'mine'
+    assert not shim.is_symlink() and os.access(shim, os.X_OK)
+    i.run('--uninstall')
+    assert shim.readlink() == target
+    assert dropin.read_text() == 'original'
