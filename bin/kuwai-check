@@ -104,6 +104,22 @@ if [ "$scene" = "video wallpaper" ]; then
     mem_why=", includes 750 MiB for in-process video"
 fi
 if [ -n "$anon" ] && [ "$anon" -le "$BUDGET" ]; then ok "memory: ${anon} MiB (budget $BUDGET$mem_why)"; else bad "memory: ${anon:-?} MiB (budget $BUDGET$mem_why)"; fi
+unit_pss() {
+    local procs=$1 proc=${2:-/proc} p v w n=0 kb=0 swap=0
+    [ -r "$procs" ] || return 1
+    while read -r p; do
+        read -r v w < <(awk '/^Pss:/ {a=$2} /^SwapPss:/ {b=$2} END {if (a != "") print a, b+0}' "$proc/$p/smaps_rollup" 2>/dev/null) || continue
+        kb=$((kb + v)); swap=$((swap + w)); n=$((n + 1))
+    done < "$procs"
+    [ "$n" -gt 0 ] || return 1
+    printf '%d %d %d\n' $((kb / 1024)) "$n" $((swap / 1024))
+}
+unit_dir=$(awk -F: '$1 == "0" && $3 ~ /\/kuwai-shell\.service$/ {print "/sys/fs/cgroup" $3}' "/proc/$pid/cgroup" 2>/dev/null)
+if [ $QUIET = 0 ] && [ -n "$unit_dir" ] && read -r unit_mb unit_n unit_swap < <(unit_pss "$unit_dir/cgroup.procs"); then
+    unit_why=""
+    [ "$unit_swap" -gt 0 ] && unit_why=", and $unit_swap MiB swapped out"
+    printf '  · memory with helpers: %s MiB PSS across %s processes in kuwai-shell.service (no budget%s)\n' "$unit_mb" "$unit_n" "$unit_why"
+fi
 
 age=$(ps -o etimes= -p "$pid" 2>/dev/null | tr -d ' ')
 [ -n "$age" ] && [ "$age" -lt 15 ] && sleep $((15 - age))

@@ -25,7 +25,7 @@ kuwai is two parts: a Hyprland 0.57 session configured in Lua (`hypr/`) and a Qu
 
 | Signal | Measured | Notes |
 | --- | --- | --- |
-| **Live shell memory** | **~250–380 MB** | Budget 450 MB; measured live with `bin/kuwai-check` (`Pss_Anon`) |
+| **Live memory** | **~250–380 MB** shell alone · **~550–570 MB** with its helpers | Shell alone is its private memory (`Pss_Anon`), the only figure with a budget (450 MB). With its helpers is the whole `kuwai-shell.service` cgroup (PSS): 548–569 MB across 13 processes on one machine on 2026-12-15, and kuwai's other units held about 75 MB more. `bin/kuwai-check` prints both |
 | **Idle CPU** | **~1%** | 0 orphan processes; streaming helpers die with the shell (`pdeathsig`) |
 | **Automated tests** | **5,650+** | 3,435+ Bun + 2,175+ pytest + 51 Lua tests run on every `kuwai promote` |
 | **Visual UI scenes** | **892** | Rendered and verified at two text sizes via `bin/kuwai-rehearse` |
@@ -63,7 +63,7 @@ More clips, and how each was made: [docs/media/clips/MANIFEST.md](docs/media/cli
 
 ## What you can check
 
-- `kuwai check` fails when the shell, at rest, uses 5% of a CPU core or more, or holds more than 450 MB of memory of its own (more while a live wallpaper plays). `kuwai promote` runs it before a change reaches your desktop.
+- `kuwai check` fails when the shell, at rest, uses 5% of a CPU core or more, or holds more than 450 MB of memory of its own (more while a live wallpaper plays). It also prints what the shell and its helpers hold together; that figure is larger and has no budget yet. `kuwai promote` runs it before a change reaches your desktop.
 - Every release is a signed git tag. The installer and `kuwai update-self` refuse a tag that isn't signed by a key in [release-signers/](release-signers/README), and run nothing from it.
 
 ## Install

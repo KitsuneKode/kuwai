@@ -27,6 +27,7 @@ Singleton {
     // from power-off come back as new outputs (their audio too), Bluetooth
     // reconnects; none of that is news.
     readonly property bool away: locked || screensOff || settling.running
+    readonly property bool sessionAway: showing || locked || screensOff
     onLockedChanged: { if (!locked) settling.restart(); probeDpms(); }
     onScreensOffChanged: if (!screensOff) settling.restart()
     Timer { id: settling; interval: 8000 }
