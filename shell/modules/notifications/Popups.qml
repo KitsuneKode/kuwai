@@ -30,14 +30,7 @@ import "../../services/notchKeys.mjs" as NK
 Scope {
     id: root
 
-    // Island bar: toasts pour out of the island (top centre) and go back into
-    // it; with Waybar they keep the top-right corner under the bar.
-    // Toasts keep the top-right corner (the island extends only for the
-    // volume / brightness HUD). Flip to `Settings.bar === "island"` to have
-    // them pour out of the island instead — the code path is kept.
-    readonly property bool fromIsland: false
     readonly property real islandH: 34
-    readonly property real islandTop: Settings.islandStyle === "floating" ? 6 : 0
     readonly property real islandGap: 10
     function islandWidth(screenName) { return Island.restWidths[screenName] || 260; }
 
@@ -163,9 +156,9 @@ Scope {
                 visible: !overFilm
 
             anchors.top: true
-            anchors.right: !root.fromIsland
-            margins.top: root.fromIsland ? 0 : Theme.barGap
-            margins.right: root.fromIsland ? 0 : 4
+            anchors.right: true
+            margins.top: Theme.barGap
+            margins.right: 4
             // Room for the cards, the close button's overhang and swipes,
             // which all happen inside the surface.
             implicitWidth: Theme.toastWidth + 72
@@ -182,10 +175,9 @@ Scope {
 
             Item {
                 id: area
-                anchors.right: root.fromIsland ? undefined : parent.right
+                anchors.right: parent.right
                 anchors.rightMargin: 12
-                anchors.horizontalCenter: root.fromIsland ? parent.horizontalCenter : undefined
-                y: root.fromIsland ? root.islandTop + root.islandH + root.islandGap : 12
+                y: 12
                 width: Theme.toastWidth
                 height: win.expanded ? win.sizes.expanded : win.sizes.collapsed
                 opacity: root.handoff
