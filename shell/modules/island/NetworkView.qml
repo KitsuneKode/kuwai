@@ -10,6 +10,7 @@ Item {
     id: nv
     property real maxHeight: 400
     property var info: null
+    property bool failed: false
     property var wanHist: []
     property var gwHist: []
     property string copied: ""
@@ -57,6 +58,7 @@ Item {
                 try {
                     const d = JSON.parse(text);
                     nv.info = d;
+                    nv.failed = false;
                     if (typeof d.wanMs === "number" && d.wanMs >= 0) {
                         const next = nv.wanHist.concat([d.wanMs]);
                         nv.wanHist = next.slice(-18);
@@ -65,9 +67,12 @@ Item {
                         const nextG = nv.gwHist.concat([d.gatewayMs]);
                         nv.gwHist = nextG.slice(-18);
                     }
-                } catch (e) {}
+                } catch (e) {
+                    if (!nv.info) nv.failed = true;
+                }
             }
         }
+        onExited: code => { if (code !== 0 && !nv.info) nv.failed = true; }
     }
     Timer {
         interval: Theme.panelPollMs
@@ -96,23 +101,36 @@ Item {
                     width: parent.width
                     height: Theme.sp(24)
                     Row {
-                        anchors.verticalCenter: parent.verticalCenter
+                        anchors { left: parent.left; right: signalLbl.visible ? signalLbl.left : (retryNetBtn.visible ? retryNetBtn.left : parent.right); rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
                         spacing: Theme.s2
                         Rectangle {
                             anchors.verticalCenter: parent.verticalCenter
                             width: Theme.s2; height: Theme.s2; radius: width / 2
-                            color: nv.info && nv.info.online ? Theme.green : Theme.red
+                            color: nv.info && nv.info.online ? Theme.green : nv.failed ? Theme.orange : Theme.red
                         }
                         Label {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: !nv.info ? "Checking network…"
+                            width: Math.max(0, parent.width - Theme.s2 - parent.spacing)
+                            elide: Text.ElideRight
+                            text: nv.failed && !nv.info ? "Couldn't read network"
+                                : !nv.info ? "Checking network…"
                                 : nv.info.ssid ? nv.info.ssid + " · " + nv.info.iface
                                 : nv.info.iface ? nv.info.iface
                                 : "Offline"
                             size: Theme.tHeadline; weight: Theme.wSemibold
                         }
                     }
+                    Ui.Button {
+                        id: retryNetBtn
+                        visible: nv.failed && !nv.info
+                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                        height: Theme.sp(24); size: Theme.tFootnote
+                        kind: "quiet"
+                        text: "Try again"
+                        onClicked: { nv.failed = false; if (!probe.running) probe.running = true; }
+                    }
                     Label {
+                        id: signalLbl
                         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                         visible: !!nv.info && (nv.info.rssi < 0 || nv.info.speedMbps > 0)
                         text: [nv.info && nv.info.rssi < 0 ? nv.info.rssi + " dBm" : "", nv.info && nv.info.speedMbps > 0 ? nv.info.speedMbps + " Mbps" : ""].filter(x => x).join(" · ")
@@ -141,8 +159,8 @@ Item {
                     Ui.Button {
                         visible: !!(nv.info && nv.info.tailscale && nv.info.tailscale.installed)
                         height: Theme.sp(28); size: Theme.tFootnote
-                        kind: nv.info && nv.info.tailscale && nv.info.tailscale.active ? "quiet" : "primary"
-                        text: nv.info && nv.info.tailscale && nv.info.tailscale.active ? "Tailscale on" : "Connect Tailscale"
+                        kind: nv.info && nv.info.tailscale && nv.info.tailscale.active ? "secondary" : "primary"
+                        text: nv.info && nv.info.tailscale && nv.info.tailscale.active ? "Disconnect Tailscale" : "Connect Tailscale"
                         onClicked: nv.toggleTailscale()
                     }
                 }

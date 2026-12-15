@@ -923,6 +923,13 @@ Scope {
                                 }
 
                                 model: filteredApps
+                                Label {
+                                    visible: appListView.filteredApps.length === 0
+                                    anchors.centerIn: parent
+                                    text: appSearchInput.text.trim() ? "No matching apps" : "No applications found"
+                                    size: Theme.tSub
+                                    color: Theme.textTertiary
+                                }
 
                                 delegate: Rectangle {
                                     id: appItem
@@ -965,9 +972,12 @@ Scope {
 
                                         Column {
                                             anchors.verticalCenter: parent.verticalCenter
+                                            width: Math.max(0, appItem.width - Theme.sp(110))
                                             spacing: 2
 
                                             Label {
+                                                width: parent.width
+                                                elide: Text.ElideRight
                                                 text: modelData.name || "Application"
                                                 size: Theme.tBody
                                                 weight: Theme.wSemibold
@@ -975,11 +985,11 @@ Scope {
                                             }
 
                                             Label {
+                                                width: parent.width
                                                 text: modelData.comment || modelData.id || "Desktop Application"
                                                 size: Theme.tFootnote
                                                 color: Theme.textTertiary
                                                 elide: Text.ElideRight
-                                                width: 380
                                             }
                                         }
                                     }

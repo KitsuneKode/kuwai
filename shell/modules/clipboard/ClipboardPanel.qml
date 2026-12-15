@@ -1727,7 +1727,7 @@ Scope {
                         visible: !root.dictation || (root.entry && root.entry.hasClean)
                         spacing: 7
                         Icon { anchors.verticalCenter: parent.verticalCenter; name: "clipboard-text"; size: Theme.sp(Theme.glyphS); color: Theme.textSecondary }
-                        Label { anchors.verticalCenter: parent.verticalCenter; text: root.shots ? "Annotate" : root.dictation ? "Paste cleaned" : Clipboard.targetName() ? "Paste to " + Clipboard.targetName() : "Paste"; size: Theme.tBody; weight: Theme.wMedium }
+                        Label { anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, Theme.sp(220)); elide: Text.ElideRight; text: root.shots ? "Annotate" : root.dictation ? "Paste cleaned" : Clipboard.targetName() ? "Paste to " + Clipboard.targetName() : "Paste"; size: Theme.tBody; weight: Theme.wMedium }
                         KeyCap { anchors.verticalCenter: parent.verticalCenter; text: "↵" }
                     }
                     Rectangle { visible: !root.dictation || (root.entry && root.entry.hasClean && root.entry.hasRaw); width: 1; height: Theme.sp(16); anchors.verticalCenter: parent.verticalCenter; color: Theme.wash(2) }

@@ -229,6 +229,14 @@ Item {
                 current: view.source
                 onPicked: n => Pipewire.preferredDefaultAudioSource = n
             }
+            Label {
+                visible: view.sinks.length === 0 && view.sources.length === 0 && !!(view.center && view.center.query)
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: "No matching audio devices"
+                size: Theme.tSub
+                color: Theme.textTertiary
+            }
         }
     }
 
