@@ -607,3 +607,53 @@ def test_an_unpinned_or_wrong_digest_default_wallpaper_is_not_used(install_env):
     out2 = install_env.run()
     assert "isn't the file kuwai Night lists" in out2
     assert not (install_env.home / '.local/state/kuwai/wallpaper').exists()
+
+
+@pytest.mark.parametrize("edited", [True, False])
+def test_uninstall_cleans_overlay_without_overwriting_edits_or_original_masks(install_env, edited):
+    i = install_env
+    i.env['KUWAI_PLATFORM'] = 'omarchy'
+    entry = i.cfg / 'hypr/hyprland.lua'
+    backup = i.cfg / 'kuwai/omarchy-hyprland.lua.bak'
+    shim = i.home / '.local/share/kuwai/bin/compat/omarchy-launch-shell'
+    dropin = i.cfg / 'systemd/user/kuwai-shell.service.d/50-omarchy-fallback.conf'
+    unit = i.cfg / 'systemd/user/owed.service'
+    entry.parent.mkdir(parents=True)
+    entry.write_text('stock')
+    unit.parent.mkdir(parents=True)
+    unit.symlink_to('/dev/null')
+    i.run()
+    i.env['KUWAI_PLATFORM'] = 'arch'
+    i.run('--uninstall', '--dry-run')
+    assert shim.exists() and dropin.exists() and backup.read_text() == 'stock'
+    if edited:
+        entry.write_text('edited')
+        dropin.write_text('custom')
+    i.run('--uninstall')
+    i.run('--uninstall')
+    assert entry.read_text() == ('edited' if edited else 'stock')
+    assert unit.readlink() == Path('/dev/null')
+    assert not shim.exists()
+    if edited:
+        assert dropin.read_text() == 'custom'
+    else:
+        assert not dropin.exists() and not backup.exists()
+
+
+def test_overlay_restores_preexisting_launcher_and_dropin(install_env):
+    i = install_env
+    i.env['KUWAI_PLATFORM'] = 'omarchy'
+    shim = i.home / '.local/share/kuwai/bin/compat/omarchy-launch-shell'
+    dropin = i.cfg / 'systemd/user/kuwai-shell.service.d/50-omarchy-fallback.conf'
+    target = i.home / 'custom-launcher'
+    target.write_text('mine')
+    shim.parent.mkdir(parents=True)
+    shim.symlink_to(target)
+    dropin.parent.mkdir(parents=True)
+    dropin.write_text('original')
+    i.run()
+    assert target.read_text() == 'mine'
+    assert not shim.is_symlink() and os.access(shim, os.X_OK)
+    i.run('--uninstall')
+    assert shim.readlink() == target
+    assert dropin.read_text() == 'original'

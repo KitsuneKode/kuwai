@@ -5,10 +5,24 @@ import { actionArgv, lockPam, notifExtras, parseActions, parseArgv, safeGlyph } 
 const src = p => readFileSync(new URL("../../shell/" + p, import.meta.url), "utf8");
 
 describe("click commands (omarchy-exec-argv)", () => {
-    test("a JSON argv of Omarchy's own commands is kept as words", () => {
-        expect(parseArgv('["omarchy-system","reboot"]')).toEqual(["omarchy-system", "reboot"]);
-        expect(parseArgv('["xdg-open","/home/u/file name.pdf"]')).toEqual(["xdg-open", "/home/u/file name.pdf"]);
-        expect(parseArgv(["omarchy-kernel", "set", "x; rm -rf ~"])).toEqual(["omarchy-kernel", "set", "x; rm -rf ~"]);
+    test("only reviewed launchers without arguments and one safe link are accepted", () => {
+        expect(parseArgv('["omarchy-launch-manual"]')).toEqual(["omarchy-launch-manual"]);
+        expect(parseArgv(["omarchy-launch-about"])).toEqual(["omarchy-launch-about"]);
+        for (const url of ["https://example.org/a?b=c&d=e", "http://example.org", "mailto:user@example.org"])
+            expect(parseArgv(["xdg-open", url])).toEqual(["xdg-open", url]);
+    });
+    test("clicks and buttons reject unsafe commands and extra arguments", () => {
+        for (const argv of [
+            ["omarchy-system", "reboot"], ["omarchy-kernel", "set", "x"], ["omarchy-install"],
+            ["omarchy-update"], ["omarchy-launch-terminal"], ["omarchy-launch-manual", "--help"],
+            ["xdg-open"], ["xdg-open", "https://example.org", "/tmp/bad.desktop"],
+            ...["file:///tmp/x", "javascript:alert(1)", "vscode://x", "/tmp/bad.desktop", "relative",
+                "--help", " https://example.org", "https://example.org\nfile:///tmp/x"].map(url => ["xdg-open", url])
+        ]) {
+            const hints = { "omarchy-exec-argv": JSON.stringify(argv), "omarchy-actions": [{ label: "Open", argv }] };
+            expect(notifExtras(hints)).toEqual({ click: null, actions: [], glyph: "" });
+            expect(actionArgv(hints, "omarchy-action-0")).toBeNull();
+        }
     });
     test("anything else is refused", () => {
         for (const bad of ['["sh","-c","id"]', '["/usr/bin/omarchy-x"]', '["-omarchy"]', '[]', '"omarchy-x"', "not json",
@@ -19,22 +33,22 @@ describe("click commands (omarchy-exec-argv)", () => {
 });
 
 describe("buttons (omarchy-actions)", () => {
-    const hints = { "omarchy-actions": JSON.stringify([{ label: "Reboot", argv: ["omarchy-system", "reboot"] }, { label: "Later\n", argv: ["omarchy-snooze"] }]) };
+    const hints = { "omarchy-actions": JSON.stringify([{ label: "Manual", argv: ["omarchy-launch-manual"] }, { label: "About\n", argv: ["omarchy-launch-about"] }]) };
     test("up to three, each a label and an argv", () => {
-        expect(parseActions(hints["omarchy-actions"])).toEqual([{ text: "Reboot", argv: ["omarchy-system", "reboot"] }, { text: "Later", argv: ["omarchy-snooze"] }]);
-        expect(parseActions(JSON.stringify(Array(4).fill({ label: "x", argv: ["omarchy-x"] })))).toEqual([]);
-        expect(parseActions(JSON.stringify([{ label: "ok", argv: ["omarchy-x"] }, { label: "bad", argv: ["sh"] }]))).toEqual([]);
+        expect(parseActions(hints["omarchy-actions"])).toEqual([{ text: "Manual", argv: ["omarchy-launch-manual"] }, { text: "About", argv: ["omarchy-launch-about"] }]);
+        expect(parseActions(JSON.stringify(Array(4).fill({ label: "x", argv: ["omarchy-launch-manual"] })))).toEqual([]);
+        expect(parseActions(JSON.stringify([{ label: "ok", argv: ["omarchy-launch-manual"] }, { label: "bad", argv: ["sh"] }]))).toEqual([]);
     });
     test("the first is also the click; ids map back to their argv", () => {
         const x = notifExtras(hints);
-        expect(x.click).toEqual(["omarchy-system", "reboot"]);
-        expect(x.actions.map(a => [a.id, a.text])).toEqual([["omarchy-action-0", "Reboot"], ["omarchy-action-1", "Later"]]);
-        expect(actionArgv(hints, "omarchy-action-1")).toEqual(["omarchy-snooze"]);
+        expect(x.click).toEqual(["omarchy-launch-manual"]);
+        expect(x.actions.map(a => [a.id, a.text])).toEqual([["omarchy-action-0", "Manual"], ["omarchy-action-1", "About"]]);
+        expect(actionArgv(hints, "omarchy-action-1")).toEqual(["omarchy-launch-about"]);
         expect(actionArgv(hints, "default")).toBeNull();
         expect(actionArgv(hints, "omarchy-action-7")).toBeNull();
     });
     test("an explicit click command wins over the first button", () => {
-        expect(notifExtras({ ...hints, "omarchy-exec-argv": '["xdg-open","/tmp/x"]' }).click).toEqual(["xdg-open", "/tmp/x"]);
+        expect(notifExtras({ ...hints, "omarchy-exec-argv": '["xdg-open","https://example.org"]' }).click).toEqual(["xdg-open", "https://example.org"]);
     });
     test("no hints: nothing", () => {
         expect(notifExtras({})).toEqual({ click: null, actions: [], glyph: "" });

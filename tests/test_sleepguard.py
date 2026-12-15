@@ -82,3 +82,25 @@ def test_a_wake_asks_once_for_the_tray_icons_back(tmp_path):
             break
         time.sleep(0.05)
     assert marks.read_text().splitlines() == ["--settle 3"], "one pass after the wake, none before sleep"
+
+
+def test_manual_sleep_requires_lock_confirmation(tmp_path):
+    cli = tmp_path / "kuwai"
+    cli.write_bytes((ROOT / "bin/kuwai").read_bytes())
+    cli.chmod(0o755)
+    for name, body in [("kuwai-ctl", 'exit "$LOCK_RESULT"'), ("systemctl", "exit 0")]:
+        stub = tmp_path / name
+        stub.write_text('#!/bin/sh\necho "$*" >> "$HOME/log"\n' + body + '\n')
+        stub.chmod(0o755)
+    log = tmp_path / "log"
+    for status in ("1", "0"):
+        log.write_text("")
+        env = {"HOME": str(tmp_path), "PATH": f"{tmp_path}:/usr/bin:/bin", "LOCK_RESULT": status}
+        result = subprocess.run([cli, "sleep"], env=env, capture_output=True, text=True, timeout=10)
+        calls = log.read_text().splitlines()
+        if status == "1":
+            assert calls == ["lock --wait"]
+            assert result.returncode != 0 and "lock" in result.stderr.lower()
+        else:
+            assert result.returncode == 0
+            assert calls in (["lock --wait", "suspend"], ["lock --wait", "sleep"])

@@ -510,8 +510,20 @@ uninstall_all() {
         say "  Nothing to put back: kuwai was never installed for this user (nothing is kept in $STATE/original)."
         return 0
     fi
-    local rc=0
-    if [ $DRY = 1 ]; then ORIG restore --dry-run; else ORIG restore || rc=$?; fi
+    local rc=0 overlay=0 managed=()
+    if adapter_overlay_present; then
+        overlay=1
+        if ORIG manages "$CFG/hypr/hyprland.lua"; then managed=(--managed); fi
+    fi
+    if [ $DRY = 1 ]; then
+        ORIG restore --dry-run
+        if [ "$overlay" = 1 ]; then say "  would: remove the session overlay"; fi
+    else
+        ORIG restore || rc=$?
+        if [ "$overlay" = 1 ] && [ "$rc" = 0 ]; then
+            bash "$REPO/lib/omarchy.sh" overlay-off "${managed[@]}" || rc=$?
+        fi
+    fi
     say "  The stable checkout ($STABLE), your settings (~/.config/kuwai) and notes stay."
     if [ -f "$STABLE/.git" ]; then say "  Remove the checkout too:  git -C $REPO worktree remove $STABLE"
     else say "  Remove the checkout too:  rm -rf $STABLE"; fi

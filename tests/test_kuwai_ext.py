@@ -1,6 +1,5 @@
 """kuwai-ext: launcher providers you register, capsules any script can raise; both bounded."""
 import json
-import os
 import subprocess
 from pathlib import Path
 
@@ -13,7 +12,7 @@ def run(env, *args):
 
 
 def world(tmp_path):
-    env = {**os.environ, "HOME": str(tmp_path), "XDG_CONFIG_HOME": str(tmp_path / "config"), "XDG_RUNTIME_DIR": str(tmp_path / "run")}
+    env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "XDG_CONFIG_HOME": str(tmp_path / "config"), "XDG_RUNTIME_DIR": str(tmp_path / "run")}
     prov = tmp_path / "config/kuwai/providers"
     prov.mkdir(parents=True)
     tool = tmp_path / "search"
@@ -58,3 +57,27 @@ def test_capsules_are_bounded_private_and_expire(tmp_path):
     assert "brief" not in json.loads(run(env, "capsule", "list").stdout)
     run(env, "capsule", "clear", "deploy")
     assert "deploy" not in json.loads(run(env, "capsule", "list").stdout)
+
+
+def test_provider_output_limit_stops_the_process_group_before_it_finishes(tmp_path):
+    env, _, tool = world(tmp_path)
+    tool.write_text("""#!/bin/sh
+(
+    printf '{"title":"partial"}\\n'
+    head -c 1000000 /dev/zero
+    touch "$HOME/finished"
+) &
+wait
+""")
+    result = run(env, "query", "web", "cats")
+    assert json.loads(result.stdout) == []
+    assert not (tmp_path / "finished").exists()
+
+
+def test_provider_accepts_exactly_the_byte_limit_and_discards_stderr(tmp_path):
+    env, _, tool = world(tmp_path)
+    tool.write_text("""#!/bin/sh
+head -c 300000 /dev/zero >&2
+printf '%-200000s' '{"title":"valid"}'
+""")
+    assert json.loads(run(env, "query", "web", "cats").stdout)[0]["title"] == "valid"

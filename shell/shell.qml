@@ -50,7 +50,8 @@ ShellRoot {
     // The dev tree keeps live reload for editing.
     // And after a crash Quickshell re-execs in place (same PID): the run
     // before it left its helpers running as our children. Stop those once.
-    readonly property bool devWatch: !Quickshell.shellDir.includes("/.local/share/kuwai/")
+    readonly property string dataHome: (Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share").replace(/\/+$/, "")
+    readonly property bool devWatch: !Quickshell.shellDir.includes("/.local/share/kuwai/") && !Quickshell.shellDir.startsWith(dataHome + "/kuwai/")
     function syncWatchFiles() { Quickshell.watchFiles = devWatch && !lockMod.locked; }
     Component.onCompleted: {
         console.info("kuwai-handoff", Quickshell.env("KUWAI_HANDOFF_ID") || "unknown", "shell-config-loaded");
@@ -100,5 +101,16 @@ ShellRoot {
     VoiceCompanion { id: companion }
     AssistantOverlay {}
     Shortcuts {}
-    TestHook {}
+    LazyLoader { active: devWatch; TestHook {} }
+    IpcHandler {
+        enabled: !devWatch
+        target: "test"
+        function compile(file: string): string {
+            if (!/^(modules|components)\/([\w-]+\/)*[\w-]+\.qml$/.test(file)) return "invalid component";
+            const c = Qt.createComponent(Quickshell.shellDir + "/" + file, Component.PreferSynchronous);
+            const result = c.status === Component.Ready ? "ok" : c.errorString();
+            c.destroy();
+            return result;
+        }
+    }
 }

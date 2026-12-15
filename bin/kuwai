@@ -242,6 +242,10 @@ cmd_sleep() {
         "") ;;
         *) echo "usage: kuwai sleep [stats [--json] [--last N] [--file PATH]]" >&2; return 2 ;;
     esac
+    if ! "$HERE/kuwai-ctl" lock --wait; then
+        echo "kuwai: sleep cancelled because the screen lock could not be confirmed" >&2
+        return 1
+    fi
     if [ -e /etc/systemd/logind.conf.d/30-kuwai-sleep.conf ]; then
         exec systemctl sleep
     fi
