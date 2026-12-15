@@ -713,7 +713,7 @@ FocusScope {
             onClicked: picker.togglePacks()
         }
         Label {
-            visible: !picker.searchOpen && picker.mode !== "wallpapers" && (picker.mode !== "live" || x >= tabs.x + tabs.width + Theme.s2)
+            visible: !picker.searchOpen && picker.mode !== "wallpapers" && x >= tabs.x + tabs.width + Theme.s2
             anchors { right: guideBtn.left; rightMargin: 14; verticalCenter: parent.verticalCenter }
             text: picker.mode === "saver" ? (Settings.screensaverWhen === "off" ? "Off · Settings → Screensaver"
                     : (Settings.screensaverWhen === "caffeine" ? "With Caffeine on" : "Before the lock") + " · after " + Idle.saverAfterText + " · P to use and show")
@@ -833,13 +833,13 @@ FocusScope {
                             Label {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: parent.parent.clockText
-                                size: Theme.tTitle1
+                                size: Theme.textScale > 1.5 ? Theme.tHeadline : Theme.tTitle1
                                 weight: Theme.wBold
                                 color: Theme.lockTint(Theme.accent)
                             }
                         }
                         Rectangle {
-                            visible: picker.lockSurface === "lock"
+                            visible: picker.lockSurface === "lock" && Theme.textScale <= 1.5
                             anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Theme.s3 }
                             width: lockHintLbl.implicitWidth + Theme.s4
                             height: lockHintLbl.implicitHeight + Theme.s2
@@ -855,7 +855,7 @@ FocusScope {
                             }
                         }
                         Row {
-                            visible: picker.lockSurface === "login"
+                            visible: picker.lockSurface === "login" && Theme.textScale <= 1.5
                             anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Theme.s3 }
                             spacing: Theme.s2
                             Rectangle {
@@ -925,13 +925,6 @@ FocusScope {
                     Component { id: duskPreview; DuskScene { running: true } }
                     Component { id: borealisPreview; BorealisScene { running: true } }
                     Component { id: flowPreview; FlowScene { running: true } }
-                    Ui.Button {
-                        visible: picker.mode === "lock" && !!preview.it
-                        anchors { right: parent.right; top: parent.top; margins: Theme.s2 }
-                        height: Theme.sp(28); size: Theme.tCaption
-                        text: "Open preview"
-                        onClicked: picker.previewLockOrLogin()
-                    }
                     Row {
                         visible: picker.canPreview || picker.mode === "saver"
                         anchors { right: parent.right; bottom: parent.bottom; margins: 10 }
@@ -1018,6 +1011,15 @@ FocusScope {
                             icon: inUse ? "check" : ""
                             text: picker.applyLabel(preview.it)
                             onClicked: picker.apply(picker.current)
+                        }
+                        Ui.Button {
+                            visible: picker.mode === "lock" && !!preview.it
+                            width: parent.width
+                            height: Theme.sp(30); size: Theme.tSub
+                            kind: "quiet"
+                            elideText: true
+                            text: "Open preview"
+                            onClicked: picker.previewLockOrLogin()
                         }
                         Row {
                             visible: picker.mode === "wallpapers" && Settings.wallDayNight && !!preview.it && !!preview.it.path

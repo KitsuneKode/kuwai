@@ -131,7 +131,7 @@ Item {
         readonly property real full: row.implicitWidth + 28
         anchors.horizontalCenter: parent.horizontalCenter
         width: 34 + (full - 34) * Math.min(1, island.o) + swell * 14
-        height: (notch ? 34 : 36) + swell * 4
+        height: Math.max(notch ? 34 : 36, row.implicitHeight + (notch ? 18 : 16)) + swell * 4
         Behavior on width { enabled: island.o >= 1 && !Theme.reduceMotion; NumberAnimation { duration: Theme.settleMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
         transform: Translate { y: -(1 - Math.min(1, island.o)) * 14 * island.move }
         opacity: Math.min(1, island.o * 2)
