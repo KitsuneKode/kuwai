@@ -46,12 +46,21 @@ Scope {
     property real lockedAt: Date.now()
     // A notification tapped on the lock screen: opened once you're in.
     property var openAfter: null
+    property string openAfterRev: ""
+    onOpenAfterChanged: openAfterRev = revOf(openAfter)
+    function revOf(i) { return i ? String(i.nid) + ":" + i.time + ":" + i.count : ""; }
+    function pendingOpen() {
+        const i = openAfter;
+        if (!i || i.discard || Notifs.items.indexOf(i) < 0) return null;
+        return revOf(i) === openAfterRev ? i : null;
+    }
     Timer { id: release; interval: Theme.unlockReleaseMs; onTriggered: {
         root.unlocked();
         root.leaving = false;
-        if (root.openAfter && !root.openAfter.discard) Notifs.activate(root.openAfter);
-        else welcomeLater.restart();
+        const go = root.pendingOpen();
         root.openAfter = null;
+        if (go) Notifs.activate(go);
+        else welcomeLater.restart();
     } }
     Timer { id: welcomeLater; interval: 520; onTriggered: Moments.welcomeBack(root.lockedAt) }
 
@@ -102,7 +111,14 @@ Scope {
     Timer { interval: 1000; repeat: true; running: root.locked && !Saver.screensOff && root.lockedUntil > root.now; onTriggered: root.now = Date.now() }
     Connections {
         target: Saver
-        function onScreensOffChanged() { if (!Saver.screensOff && root.locked && root.lockedUntil > 0) root.now = Date.now(); }
+        function onScreensOffChanged() {
+            if (Saver.screensOff && !root.leaving) root.openAfter = null;
+            if (!Saver.screensOff && root.locked && root.lockedUntil > 0) root.now = Date.now();
+        }
+    }
+    Connections {
+        target: Idle
+        function onLockRestingChanged() { if (Idle.lockResting && !root.leaving) root.openAfter = null; }
     }
     FileView {
         path: "/etc/security/faillock.conf"
@@ -221,12 +237,14 @@ Scope {
                 release.restart();
             } else if (result === PamResult.Error) {
                 root.password = "";
+                root.openAfter = null;
                 if (root.error === "") root.error = "Couldn't check the password. Try again";
                 fingerAgain.restart();
             } else {
                 root.password = "";
                 root.error = result === PamResult.MaxTries ? "Too many tries" : "Incorrect password";
                 root.missed = true;
+                root.openAfter = null;
                 root.failures++;
                 root.recount();
                 fingerAgain.restart();
@@ -241,6 +259,7 @@ Scope {
             root.held = "";
             root.note = "";
             root.password = "";
+            root.openAfter = null;
             root.error = "Couldn't check the password. Try again";
             root.failures++;
         }

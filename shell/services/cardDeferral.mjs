@@ -3,7 +3,7 @@
 /**
  * @typedef {"alarm" | "otp" | "output" | "device" | "normal"} CardClass
  * @typedef {{ key: string, cls: CardClass, at: number, ms: number, sticky: boolean, payload: any }} Held
- * @typedef {{ authShowing?: boolean, panelOpen?: boolean, centerOpen?: boolean }} Cover
+ * @typedef {{ authShowing?: boolean, panelOpen?: boolean, centerOpen?: boolean, away?: boolean }} Cover
  * @typedef {{ key?: string, kind?: string, sticky?: boolean, critical?: boolean, link?: string, gone?: boolean }} CardLike
  */
 
@@ -18,7 +18,7 @@ const TOLD = ["alarm", "reminder", "timer"];
 
 /** @param {Cover | null | undefined} c @returns {boolean} */
 export function obscured(c) {
-    return !!c && (!!c.authShowing || !!c.panelOpen || !!c.centerOpen);
+    return !!c && (!!c.authShowing || !!c.panelOpen || !!c.centerOpen || !!c.away);
 }
 
 /** @param {CardLike | null | undefined} card @returns {CardClass} */
@@ -54,6 +54,11 @@ export function entry(key, cls, at, ms, payload, sticky) {
 /** @param {Held} e @param {number} now @returns {boolean} */
 export function isStale(e, now) {
     return !e.sticky && now - e.at > STALE_MS;
+}
+
+/** @param {number} now @param {number} awaySince @returns {number} */
+export function judgedAt(now, awaySince) {
+    return awaySince > 0 ? Math.min(now, awaySince) : now;
 }
 
 /** @param {Held} a @param {Held} b @returns {number} */

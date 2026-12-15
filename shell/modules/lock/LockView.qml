@@ -54,6 +54,13 @@ Item {
 
     // Asking for the password, or just showing the time.
     property bool asking: false
+    property var tapped: null
+    onAskingChanged: if (!asking) dropTap()
+    function dropTap() {
+        if (tapped && view.lock.openAfter === tapped && !view.lock.leaving) view.lock.openAfter = null;
+        tapped = null;
+    }
+    function tap(item) { tapped = item; view.lock.openAfter = item; ask(); }
     function ask() { Idle.restTouched(); asking = true; settle.restart(); entry.focusField(); stir(); }
     Timer { id: settle; interval: 12000; onTriggered: if (view.lock.password === "" && !view.lock.checking && view.lock.error === "") view.asking = false }
     Connections {
@@ -278,8 +285,8 @@ Item {
             LockNotifs {
                 anchors.horizontalCenter: parent.horizontalCenter
                 plate: view.plate
-                room: unlockBox.y + hint.y - cards.y - (media.visible ? media.height + cards.spacing : 0) - (nextEvent.visible ? nextEvent.height + cards.spacing : 0) - Theme.s4
-                onTapped: item => { view.lock.openAfter = item; view.ask(); }
+                room: unlockBox.y + Math.min(hint.y, entry.y) - cards.y - (media.visible ? media.height + cards.spacing : 0) - (nextEvent.visible ? nextEvent.height + cards.spacing : 0) - Theme.s4
+                onTapped: item => view.tap(item)
             }
         }
 
@@ -322,7 +329,7 @@ Item {
                 asking: view.asking
                 placeholder: view.lock.challenge ? view.lock.challenge : view.lock.openAfter ? "Unlock to open " + (view.lock.openAfter.app || "it") : "Enter password"
                 onActivity: view.ask()
-                onDismissed: view.asking = false
+                onDismissed: { view.dropTap(); view.asking = false; }
             }
             Avatar {
                 x: entry.x + (entry.width - entry.pillWidth) / 2 - width - Theme.s2
@@ -341,10 +348,10 @@ Item {
         }
     }
 
-    // Above what lifts away: it says "Unlocked" until the lock goes.
-    LockIsland { lock: view.lock; preview: view.preview; entered: view.entered }
+    LockRest { id: rest; anchors.fill: parent; resting: view.resting && !view.lock.leaving && !Alarms.ringing && !lockIsland.lifts; instant: view.preview }
 
-    LockRest { id: rest; anchors.fill: parent; resting: view.resting && !view.lock.leaving && !Alarms.ringing; instant: view.preview }
+    // Above what lifts away and the rest: it says "Unlocked" until the lock goes.
+    LockIsland { id: lockIsland; lock: view.lock; preview: view.preview; entered: view.entered; resting: view.resting }
 
     // Any click wakes the password pill too.
     TapHandler { onTapped: view.ask() }

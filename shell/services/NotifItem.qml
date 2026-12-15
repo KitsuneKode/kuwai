@@ -59,11 +59,11 @@ QtObject {
     property real cardHeight: 0       // the toast's natural height, for the stack
 
     // All toasts count down together and all pause while the stack is
-    // expanded or being touched, then resume where they left off.
+    // expanded or touched, or nobody can see it, then resume where they were.
     readonly property Timer expiry: Timer {
         interval: 100
         repeat: true
-        running: item.popup && !item.leaving && item.expireMs > 0 && !Notifs.held
+        running: item.popup && !item.leaving && item.expireMs > 0 && !Notifs.held && !Notifs.away
         onTriggered: {
             item.remaining -= interval;
             if (item.remaining <= 0) item.leaving = true;
