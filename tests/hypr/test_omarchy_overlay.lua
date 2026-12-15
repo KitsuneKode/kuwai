@@ -21,12 +21,16 @@ end
 
 local orig_getenv = os.getenv
 os.getenv = function(k)
+    if k == "PATH" then return "/usr/share/omarchy/bin:/usr/bin:" .. tmp .. "/dev/bin/compat" end
+    if k == "HOME" then return tmp end
+    if k == "XDG_DATA_HOME" then return tmp .. "/data" end
     if k == "KUWAI_PLATFORM" then return "omarchy" end
     if k == "KUWAI_PLATFORM_MARKER" then return tmp .. "/omarchy/default/hypr/bootstrap.lua" end
     if k == "XDG_CONFIG_HOME" then return tmp .. "/cfg" end
     return orig_getenv(k)
 end
-_G.hl = { env = function() end, on = function() end }
+local env = {}
+_G.hl = { env = function(k, v) env[k] = v end, on = function() end }
 
 local M = require("kuwai.omarchy")
 assert(M.active == true, "expected omarchy active")
@@ -40,6 +44,22 @@ assert(calls[2] == "base:false:false", "base must see bindings & gestures disabl
 assert(calls[3] == "user:monitors.lua", "monitors override must load")
 assert(calls[4] == "user:input.lua", "input override must load")
 assert(calls[5] == "user:looknfeel.lua", "looknfeel override must load")
+
+local K = require("kuwai.core")
+local compat = K.bin .. "/compat"
+local function launcher()
+    for dir in env.PATH:gmatch("[^:]+") do
+        if dir == compat or dir == "/usr/bin" or dir == "/usr/share/omarchy/bin" then
+            return dir .. "/omarchy-launch-shell"
+        end
+    end
+end
+K.platform_adapter = M
+for _, bin in ipairs({ K.bin, tmp .. "/dev/bin" }) do
+    K.bin = bin
+    dofile(root .. "/hypr/kuwai/env.lua")
+    assert(launcher() == compat .. "/omarchy-launch-shell", "overlay lost PATH precedence: " .. env.PATH)
+end
 
 os.getenv = orig_getenv
 os.execute("rm -rf " .. tmp)

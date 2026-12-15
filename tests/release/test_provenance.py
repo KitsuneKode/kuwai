@@ -280,3 +280,13 @@ def test_setup_never_runs_as_root():
     text = (ROOT / "bin/kuwai-setup").read_text()
     assert '[ "$(id -u)" != 0 ] ||' in text
     assert text.index('"$VERIFY" fetch') < text.index('"$STAGE/install.sh"'), "the release runs only after fetch checked it"
+
+
+def test_setup_refuses_dry_run_before_installing_root_copy(tmp_path, release_keys):
+    k = release_keys
+    repo = source_repo(tmp_path, k)
+    k.release(repo, "v1.0.0")
+    sysroot = tmp_path / "sys"
+    r = run_setup(tmp_path, setup_dir(tmp_path, k, k.mine), "--source", repo, "--dry-run", sysroot=sysroot)
+    assert not sysroot.exists() and not (tmp_path / "ran").exists()
+    assert r.returncode == 2 and "--dry-run" in r.stderr
