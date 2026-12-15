@@ -32,7 +32,10 @@ FocusScope {
     property bool previewPlaying: false
     onCurrentChanged: { previewPlaying = false; if (grid.currentIndex !== current) grid.currentIndex = current; }
     property string mode: Island.themeMode || "themes"      // themes | wallpapers | lock | live | saver
-    property string lockSurface: "lock"                     // lock | login
+    property string lockTarget: "both"
+    readonly property string lockSurface: lockTarget === "login" ? "login" : "lock"
+    readonly property bool lockLoginSplit: !!(info.loginWallpaper && info.loginWallpaper !== (info.lockWallpaper || ""))
+    onLockTargetChanged: if (mode === "lock" && !touched && !loading) { current = Math.max(0, items.findIndex(x => isItemCurrent(x))); grid.positionViewAtIndex(current, GridView.Center); }
     property string wallTarget: ""
     property string liveOutput: ""
     property var liveDisplays: Quickshell.screens.map(s => s.name)
@@ -120,8 +123,25 @@ FocusScope {
         if (!it) return "";
         if (isItemCurrent(it)) return mode === "wallpapers" && wallTarget ? "In use on " + wallTarget : "In use";
         if (mode === "wallpapers") return wallTarget ? "Apply to " + wallTarget : "Apply";
+        if (mode === "lock") return lockTarget === "lock" ? "Apply to lock" : lockTarget === "login" ? "Apply to login" : "Apply to both";
         if (mode === "live") return it.off ? "Turn off" : it.interactive ? "Start" : "Play";
         return mode === "saver" ? "Use" : "Apply";
+    }
+    function lockBadge(it) {
+        if (!it || mode !== "lock") return "";
+        const lw = info.lockWallpaper || "";
+        const gw = info.loginWallpaper || "";
+        if (it.follow) {
+            if (lockTarget === "login") return gw === "" ? "Following lock" : "";
+            return lw === "" && gw === "" ? "In use" : lw === "" ? "Lock" : "";
+        }
+        if (!it.path) return "";
+        const onLock = lw !== "" && it.path === lw;
+        const onLogin = gw !== "" ? it.path === gw : onLock;
+        if (onLock && onLogin) return "In use";
+        if (onLock) return "Lock";
+        if (onLogin) return "Login";
+        return "";
     }
     function isItemCurrent(it) {
         if (!it) return false;
@@ -136,7 +156,10 @@ FocusScope {
         }
         if (mode === "lock") {
             const lw = info.lockWallpaper || "";
-            return it.follow ? lw === "" : (lw !== "" && it.path === lw);
+            const gw = info.loginWallpaper || "";
+            if (lockTarget === "login") return it.follow ? gw === "" : (gw !== "" && it.path === gw);
+            if (lockTarget === "lock") return it.follow ? lw === "" : (lw !== "" && it.path === lw);
+            return gw === "" && (it.follow ? lw === "" : (lw !== "" && it.path === lw));
         }
         if (mode === "wallpapers" && info.screenWallpapers) {
             if (wallTarget && info.screenWallpapers[wallTarget]) return it.path === info.screenWallpapers[wallTarget];
@@ -160,13 +183,16 @@ FocusScope {
     readonly property var lockItems: {
         const walls = info.wallpapers || [];
         const activeWall = walls.find(w => w.current) || walls[0] || null;
+        const lockWallItem = info.lockWallpaper ? walls.find(w => w.path === info.lockWallpaper) : null;
+        const followRef = lockTarget === "login" ? (lockWallItem || activeWall) : activeWall;
         const followCard = {
-            name: "Follow desktop",
+            name: lockTarget === "login" ? "Follow lock" : "Follow desktop",
             path: "",
-            thumb: activeWall ? (activeWall.thumb || activeWall.path || "") : "",
+            thumb: followRef ? (followRef.thumb || followRef.path || "") : "",
             thumbPending: false,
             follow: true,
-            current: !(info.lockWallpaper || "")
+            followLabel: lockTarget === "login" ? "Auto · Lock" : "Auto · Desktop",
+            current: lockTarget === "login" ? !(info.loginWallpaper || "") : !(info.lockWallpaper || "")
         };
         const stem = themeLockStem;
         const ranked = walls.slice().sort((a, b) => {
@@ -179,7 +205,8 @@ FocusScope {
     function previewLockOrLogin() {
         const it = onIt;
         const activeWall = (info.wallpapers || []).find(w => w.current) || (info.wallpapers || [])[0] || null;
-        const wall = it && it.path ? it.path : (activeWall && activeWall.path ? activeWall.path : (Hyde.wallpaper || ""));
+        const fallbackWall = lockSurface === "login" && info.lockWallpaper ? info.lockWallpaper : (activeWall && activeWall.path ? activeWall.path : (Hyde.wallpaper || ""));
+        const wall = it && it.path ? it.path : fallbackWall;
         const cmd = ["env", "QSG_RENDER_LOOP=basic", "KUWAI_GREETER_FACE=" + home + "/.face"];
         if (wall) cmd.push("KUWAI_GREETER_WALL=" + wall);
         if (lockSurface === "lock") cmd.push("KUWAI_GREETER_DEMO=lock");
@@ -498,8 +525,8 @@ FocusScope {
             applyingName = displayName(it);
             applicator.environment = ({});
             applicator.command = useLook
-                ? [bin, "set-lock-wallpaper", it.follow ? "--follow" : it.path]
-                : [bin, "lockwall", it.follow ? "--follow" : it.path];
+                ? [bin, "set-lock-wallpaper", "--target", lockTarget, it.follow ? "--follow" : it.path]
+                : [bin, "lockwall", "--target", lockTarget, it.follow ? "--follow" : it.path];
             applicator.running = true;
             return;
         }
@@ -686,7 +713,7 @@ FocusScope {
             anchors { right: guideBtn.left; rightMargin: 14; verticalCenter: parent.verticalCenter }
             text: picker.mode === "saver" ? (Settings.screensaverWhen === "off" ? "Off · Settings → Screensaver"
                     : (Settings.screensaverWhen === "caffeine" ? "With Caffeine on" : "Before the lock") + " · after " + Idle.saverAfterText + " · P to see it")
-                : picker.mode === "lock" ? "Lock & login · P to preview"
+                : picker.mode === "lock" ? (picker.lockLoginSplit ? "Separate lock & login" : "Lock & login")
                 : picker.mode === "live" ? "Pauses behind windows" : (picker.info.current || "").replace(/-/g, " ")
             size: Theme.tBody; weight: Theme.wMedium; color: Theme.textSecondary
         }
@@ -894,16 +921,17 @@ FocusScope {
                     Component { id: duskPreview; DuskScene { running: true } }
                     Component { id: borealisPreview; BorealisScene { running: true } }
                     Component { id: flowPreview; FlowScene { running: true } }
+                    Ui.Button {
+                        visible: picker.mode === "lock" && !!preview.it
+                        anchors { right: parent.right; top: parent.top; margins: Theme.s2 }
+                        height: Theme.sp(28); size: Theme.tCaption
+                        text: "Preview"
+                        onClicked: picker.previewLockOrLogin()
+                    }
                     Row {
-                        visible: picker.canPreview || (picker.mode === "lock" && !!preview.it)
+                        visible: picker.canPreview || picker.mode === "saver"
                         anchors { right: parent.right; bottom: parent.bottom; margins: 10 }
                         spacing: 6
-                        Ui.Button {
-                            height: Theme.sp(30); size: Theme.tSub
-                            visible: picker.mode === "lock"
-                            text: "Preview"
-                            onClicked: picker.previewLockOrLogin()
-                        }
                         Ui.Button {
                             height: Theme.sp(30); size: Theme.tSub
                             visible: picker.mode === "saver"
@@ -1059,9 +1087,13 @@ FocusScope {
                             if (picker.pondSelected) return inUse ? "Video loop in use" : "Video loop · ↵ to play";
                             if (preview.it && preview.it.interactive) return inUse ? "Active on " + picker.pondOutput + " · click clear desktop to splash" : "Interactive WebGL pond on " + picker.pondOutput + " · ↵ to start";
                             if (picker.mode === "lock") {
-                                if (inUse) return preview.it && preview.it.follow ? "Following desktop wallpaper" : "In use for lock & login";
-                                if (preview.it && preview.it.follow) return "Match your desktop wallpaper · ↵ to apply";
-                                return (preview.it && preview.it.themeLock ? "Theme's calm lock frame · " : "") + "↵ applies to lock & login · P previews";
+                                if (inUse) {
+                                    if (preview.it && preview.it.follow) return picker.lockTarget === "login" ? "Matches your lock screen" : "Matches your desktop wallpaper";
+                                    if (picker.lockLoginSplit) return picker.lockTarget === "login" ? "Login screen only" : "Lock screen only";
+                                    return "";
+                                }
+                                if (preview.it && preview.it.follow) return picker.lockTarget === "login" ? "Match your lock screen wallpaper" : "Match your desktop wallpaper";
+                                return preview.it && preview.it.themeLock ? "Theme's calm lock frame" : "";
                             }
                             return "";
                         }
@@ -1089,14 +1121,14 @@ FocusScope {
                         visible: Theme.textScale <= 1.5
                         width: parent.width
                         elide: Text.ElideRight
-                        text: "Preview as"
+                        text: "Apply to"
                         size: Theme.tSub; weight: Theme.wMedium; color: Theme.textSecondary
                     }
                     Segmented {
                         width: parent.width
-                        options: [{ id: "lock", label: "Lock screen" }, { id: "login", label: "Login screen" }]
-                        current: picker.lockSurface
-                        onPicked: id => picker.lockSurface = id
+                        options: [{ id: "both", label: "Lock & login" }, { id: "lock", label: "Lock" }, { id: "login", label: "Login" }]
+                        current: picker.lockTarget
+                        onPicked: id => picker.lockTarget = id
                     }
                 }
                 Column {
@@ -1271,11 +1303,12 @@ FocusScope {
             required property int index
             readonly property bool on: index === picker.current
             readonly property bool isCurrent: picker.isItemCurrent(modelData)
-            readonly property string applied: isCurrent ? "In use" : picker.mode === "wallpapers" && !picker.wallTarget && modelData.path
+            readonly property string applied: picker.mode === "lock" ? picker.lockBadge(modelData)
+                : isCurrent ? "In use" : picker.mode === "wallpapers" && !picker.wallTarget && modelData.path
                 ? Object.keys(picker.info.screenWallpapers || {}).filter(s => picker.info.screenWallpapers[s] === modelData.path).join(", ") : ""
             width: grid.cellWidth; height: grid.cellHeight
             Accessible.role: Accessible.ListItem
-            Accessible.name: String(card.modelData.label || card.modelData.name || "").replace(/-/g, " ")
+            Accessible.name: picker.displayName(card.modelData)
             Accessible.selected: card.on
             Accessible.description: card.applied
             FocusRing { focusOf: grid; cursor: picker.filterPicking && card.on; visible: shown && card.on; anchors.fill: shot; cornerRadius: shot.radius }
@@ -1326,6 +1359,22 @@ FocusScope {
                     sourceSize: Qt.size(360, 202)
                     radius: Theme.r2
                     sheen: picker.sheen
+                }
+                Rectangle {
+                    visible: !!card.modelData.follow && !!card.modelData.followLabel
+                    anchors { left: parent.left; bottom: parent.bottom; margins: Theme.s2 }
+                    width: followBadgeLbl.implicitWidth + Theme.s3
+                    height: followBadgeLbl.implicitHeight + Theme.s1
+                    radius: height / 2
+                    color: Qt.alpha(Theme.glassBlack, 0.78)
+                    border.width: 1; border.color: Theme.edge(1)
+                    Label {
+                        id: followBadgeLbl
+                        anchors.centerIn: parent
+                        text: card.modelData.followLabel || ""
+                        size: Theme.tCaption; weight: Theme.wMedium
+                        color: Theme.textPrimary
+                    }
                 }
                 Rectangle {
                     visible: !!card.modelData.interactive || (!!card.modelData.pond && KoiRender.state !== "rendering")
@@ -1455,7 +1504,7 @@ FocusScope {
                 onClicked: { picker.touched = true; picker.current = card.index; }
                 onDoubleClicked: { picker.touched = true; picker.current = card.index; if (!card.modelData.pond || card.modelData.path) picker.apply(card.index); }
                 Accessible.role: Accessible.ListItem
-                Accessible.name: card.modelData.name.replace(/-/g, " ")
+                Accessible.name: picker.displayName(card.modelData)
                 Accessible.selected: card.on
                 Accessible.onPressAction: picker.apply(card.index)
             }

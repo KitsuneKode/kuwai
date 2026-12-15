@@ -31,6 +31,7 @@ Singleton {
     readonly property string wallSet: cache + "/wall.set"
     readonly property string kuwaiWall: Paths.stateHome + "/kuwai/wallpaper"
     readonly property string kuwaiLockWall: Paths.stateHome + "/kuwai/lock-wallpaper"
+    readonly property string kuwaiLoginWall: Paths.stateHome + "/kuwai/login-wallpaper"
 
     // A small text file, read now: present from the first frame, no process.
     FileView { id: marker; path: root.lib + "/globalcontrol.sh"; blockLoading: true; printErrors: false }
@@ -39,6 +40,7 @@ Singleton {
     property bool hasShell: false
     property string wallpaper: ""
     property string lockWallpaper: ""
+    property string loginWallpaper: ""
     // What's there, once at start; refresh() after something may have changed it
     // (the Themes panel calls it when it opens).
     function refresh() { probe.running = true; }
@@ -46,13 +48,14 @@ Singleton {
         id: probe
         running: true
         // Arguments, not pasted into the script: the path is the user's.
-        command: ["sh", "-c", 'command -v hyde-shell >/dev/null && echo shell; [ -e "$1" ] && echo wall; [ -e "$2" ] && echo kuwai; [ -e "$3" ] && echo lock', "sh", root.wallSet, root.kuwaiWall, root.kuwaiLockWall]
+        command: ["sh", "-c", 'command -v hyde-shell >/dev/null && echo shell; [ -e "$1" ] && echo wall; [ -e "$2" ] && echo kuwai; [ -e "$3" ] && echo lock; [ -e "$4" ] && echo login', "sh", root.wallSet, root.kuwaiWall, root.kuwaiLockWall, root.kuwaiLoginWall]
         stdout: StdioCollector {
             onStreamFinished: {
                 const got = text.split("\n");
                 root.hasShell = got.indexOf("shell") >= 0;
                 root.wallpaper = got.indexOf("kuwai") >= 0 ? root.kuwaiWall : got.indexOf("wall") >= 0 ? root.wallSet : "";
                 root.lockWallpaper = got.indexOf("lock") >= 0 ? root.kuwaiLockWall : root.wallpaper;
+                root.loginWallpaper = got.indexOf("login") >= 0 ? root.kuwaiLoginWall : root.lockWallpaper;
             }
         }
     }
