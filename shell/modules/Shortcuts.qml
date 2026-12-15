@@ -230,7 +230,7 @@ Scope {
                     Settings.setIslandScreen(Screens.focusedName, "look", cur.tucked ? (Settings.islandRest === "full" ? "full" : "minimal") : "hidden");
                 } else Settings.set("islandTucked", !Settings.islandTucked);
             }
-            else Quickshell.execDetached(["sh", "-c", "pkill -x waybar || exec " + (Hyde.hasShell ? "hyde-shell waybar" : "waybar")]);   // Waybar users: on/off (HyDE's, else plain)
+            else Hyde.toggleWaybar();
         }
     }
     GlobalShortcut { appid: "kuwai"; name: "caffeine"; description: "Caffeine: prevent sleep"; onPressed: Caffeine.toggle() }

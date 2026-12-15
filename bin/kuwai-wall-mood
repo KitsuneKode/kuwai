@@ -16,20 +16,37 @@ def kuwai_bin(name: str) -> str:
     return str(here) if here.exists() else name
 
 
-def theme_walls(theme_name: str) -> list[Path]:
-    root = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "hyde" / "themes" / theme_name / "wallpapers"
-    if not root.is_dir():
-        return []
-    return sorted(p for p in root.iterdir() if p.is_file() and p.suffix.lower() in EXTS)
-
-
-def current_theme_and_wall() -> tuple[str, str]:
+def current_theme_and_walls() -> tuple[str, str, list[Path]]:
     try:
         out = subprocess.check_output([kuwai_bin("kuwai-themes"), "list"], text=True, timeout=10)
         data = json.loads(out)
-        return str(data.get("theme") or "Lantern Rain"), str(data.get("wallpaper") or "")
+        theme = str(data.get("current") or data.get("theme") or "Lantern Rain")
+        current = str(data.get("wallpaper") or "")
+        walls: list[Path] = []
+        for entry in data.get("wallpapers") or []:
+            if isinstance(entry, dict) and entry.get("path"):
+                p = Path(str(entry["path"]))
+                if p.suffix.lower() in EXTS:
+                    walls.append(p)
+                if entry.get("current") and not current:
+                    current = str(p)
+            elif isinstance(entry, str):
+                p = Path(entry)
+                if p.suffix.lower() in EXTS:
+                    walls.append(p)
+        return theme, current, walls
     except Exception:
-        return "Lantern Rain", ""
+        return "Lantern Rain", "", []
+
+
+def theme_walls(theme_name: str) -> list[Path]:
+    _, _, walls = current_theme_and_walls()
+    return walls
+
+
+def current_theme_and_wall() -> tuple[str, str]:
+    theme, current, _ = current_theme_and_walls()
+    return theme, current
 
 
 def pick_focus(walls: list[Path]) -> Path | None:
@@ -56,8 +73,7 @@ def apply_wall(path: Path) -> int:
 
 def main(argv: list[str]) -> int:
     mode = argv[1] if len(argv) > 1 else "auto"
-    theme, current = current_theme_and_wall()
-    walls = theme_walls(theme)
+    _, current, walls = current_theme_and_walls()
     if mode in ("day", "night"):
         return subprocess.run([kuwai_bin("kuwai-themes"), "variant", mode], check=False).returncode
     if mode == "focus":

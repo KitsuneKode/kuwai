@@ -33,6 +33,7 @@ LAST="$STATE_DIR/last"
 ENABLED="$STATE_DIR/enabled"
 OUTPUTS="$STATE_DIR/outputs.json"
 . "$(dirname "$(readlink -f "$0")")/../lib/igpu.sh"
+. "$(dirname "$(readlink -f "$0")")/../lib/hyde.sh"
 igpu_find
 MPV_COMPOSITOR=$(igpu_compositor)
 MPV_HWDEC=$(igpu_hwdec "$MPV_COMPOSITOR")
@@ -127,8 +128,7 @@ notify() { case $1 in "▶"*|"⏹"*) shell_up 2>/dev/null && return 0 ;; esac; c
 is_video() { case "$1" in *.mp4|*.MP4|*.webm|*.mkv|*.mov) return 0;; *) return 1;; esac; }
 
 theme_live_dir() {
-    local t; t=$(sed -n 's/^HYDE_THEME="\(.*\)"/\1/p' "$HOME/.local/state/hyde/staterc" 2>/dev/null)
-    [ -n "$t" ] && printf '%s' "$HOME/.config/hyde/themes/$t/wallpapers/live"
+    hyde_theme_live_dir
 }
 
 library() {

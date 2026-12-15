@@ -3,7 +3,7 @@ set -uo pipefail
 
 usage() {
 cat <<'KUWAI_USAGE'
-Screenshots for kuwai, in place of HyDE's script (hypr/kuwai/binds.lua).
+Screenshots for kuwai (hypr/kuwai/binds.lua).
 With Reaper installed, Reaper takes every one of these (KUWAI_SHOT_ENGINE=grim
 keeps the grim, slurp and Satty path below).
 

@@ -63,6 +63,9 @@ Singleton {
         missing(what);
         return false;
     }
+    function toggleWaybar() {
+        Quickshell.execDetached(["sh", "-c", "pkill -x waybar || exec " + (hasShell ? "hyde-shell waybar" : "waybar")]);
+    }
     // Once a session per feature: what needed HyDE, in a notification.
     function missing(what) {
         if (said[what]) return;

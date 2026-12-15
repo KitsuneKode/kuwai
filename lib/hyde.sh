@@ -19,3 +19,23 @@ waybar_start() {
     else return 1
     fi
 }
+
+hyde_theme_name() {
+    local t="" cfg="${XDG_CONFIG_HOME:-$HOME/.config}/hyde/themes/theme.conf" st="${XDG_STATE_HOME:-$HOME/.local/state}/hyde/staterc"
+    if [ -r "$cfg" ]; then
+        t=$(sed -n 's/^HYDE_THEME="\?\([^"]*\)"\?$/\1/p' "$cfg" 2>/dev/null | head -1)
+    fi
+    if [ -z "$t" ] && [ -r "$st" ]; then
+        t=$(sed -n 's/^HYDE_THEME="\?\([^"]*\)"\?$/\1/p' "$st" 2>/dev/null | head -1)
+    fi
+    [ -n "$t" ] && printf '%s' "$t"
+}
+
+hyde_theme_live_dir() {
+    local t="${1:-$(hyde_theme_name)}"
+    [ -n "$t" ] && printf '%s' "${XDG_CONFIG_HOME:-$HOME/.config}/hyde/themes/$t/wallpapers/live"
+}
+
+hyde_wall_set() {
+    printf '%s' "${XDG_CACHE_HOME:-$HOME/.cache}/hyde/wall.set"
+}

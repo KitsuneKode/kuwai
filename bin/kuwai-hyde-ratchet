@@ -36,7 +36,7 @@ ADAPTER_FILES = {
 HYDE_RE = re.compile(r"hyde|wallbash|wall\.set|wall\.dcol|staterc", re.I)
 
 
-ADAPTER_USE = re.compile(r"\bHyde\.\w+|\bK\.hyde\w*|kuwai\.hyde\b|lib/hyde\.sh|\bhyde_\w+|kuwai-hyde-waybar|kuwai-themes")
+ADAPTER_USE = re.compile(r"\bHyde\.\w+|\bK\.hyde\w*|kuwai\.hyde\b|lib/hyde\.sh|\bhyde_\w+|kuwai-hyde-waybar|kuwai-hyde-ratchet|kuwai-themes")
 
 
 def code_of(rel, text):

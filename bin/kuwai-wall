@@ -22,18 +22,19 @@ Live wallpapers: add your own, and play them in the shell.
   kuwai-wall off [--output NAME]            return to the still wallpaper
   kuwai-wall pond OUTPUT [FALLBACK.mp4]    run the interactive koi pond
   kuwai-wall set IMAGE                     the still wallpaper, set with awww and
-                                          kept in kuwai's state (no HyDE needed)
+                                          kept in kuwai's state
   kuwai-wall restore                       set the kept one again (at login)
 
-The library is ~/Pictures/live-wallpapers (or a theme's own
-~/.config/hyde/themes/<theme>/wallpapers/live). Names start with a number
-for the order Super+Ctrl+Shift+W steps through.
+The library is ~/Pictures/live-wallpapers (plus the active theme's live
+wallpaper folder). Names start with a number for the order Super+Ctrl+Shift+W
+steps through.
 KUWAI_USAGE
 }
 unset LD_LIBRARY_PATH
 LIB="$HOME/Pictures/live-wallpapers"
 SCRIPT="$(dirname "$(readlink -f "$0")")/kuwai-livewall"
 POND="$(dirname "$SCRIPT")/../lib/koipond"
+. "$(dirname "$SCRIPT")/../lib/hyde.sh"
 mkdir -p "$LIB"
 
 next_number() {
@@ -127,18 +128,16 @@ import() {
 
 THUMBS="${XDG_CACHE_HOME:-$HOME/.cache}/kuwai/live-thumbs"
 live_dirs() {
-    local t=""
+    local t="" hd=""
     printf '%s\0' "$LIB"
-    if [ -r "${XDG_CONFIG_HOME:-$HOME/.config}/hyde/themes/theme.conf" ]; then
-        t=$(sed -n 's/^HYDE_THEME="\?\([^"]*\)"\?$/\1/p' "${XDG_CONFIG_HOME:-$HOME/.config}/hyde/themes/theme.conf" 2>/dev/null | head -1)
-    fi
+    t=$(hyde_theme_name)
     if [ -z "$t" ] && [ -r "${XDG_STATE_HOME:-$HOME/.local/state}/kuwai/look/state.json" ]; then
         t=$(jq -r '.theme // ""' "${XDG_STATE_HOME:-$HOME/.local/state}/kuwai/look/state.json" 2>/dev/null)
     fi
     if [ -n "$t" ]; then
-        for d in "${XDG_CONFIG_HOME:-$HOME/.config}/hyde/themes/$t/wallpapers/live" \
-                 "${XDG_DATA_HOME:-$HOME/.local/share}/kuwai-data/themes/$t/wallpapers/live"; do
-            [ -d "$d" ] && printf '%s\0' "$d"
+        hd=$(hyde_theme_live_dir "$t")
+        for d in "$hd" "${XDG_DATA_HOME:-$HOME/.local/share}/kuwai-data/themes/$t/wallpapers/live"; do
+            [ -n "$d" ] && [ -d "$d" ] && printf '%s\0' "$d"
         done
     fi
 }
@@ -226,8 +225,9 @@ restore() {
         screens="${XDG_STATE_HOME:-$HOME/.local/state}/kuwai/wallpapers.json"
         look="$(dirname "$(readlink -f "$0")")/kuwai-look"
         if [ "$#" -gt 0 ] || { [ -f "$screens" ] && [ -x "$look" ]; }; then
-            local hyde_wall="${XDG_CACHE_HOME:-$HOME/.cache}/hyde/wall.set" fallback=()
-            [ -f "$hyde_wall" ] && fallback=(--fallback-wall "$(readlink -f "$hyde_wall")")
+            local fallback_wall fallback=()
+            fallback_wall=$(hyde_wall_set)
+            [ -f "$fallback_wall" ] && fallback=(--fallback-wall "$(readlink -f "$fallback_wall")")
             WALLPAPER_AWWW_TRANSITION_DEFAULT=none "$look" restore "$@" "${fallback[@]}" >/dev/null
         else
             [ -e "$STILL" ] || exit 0
