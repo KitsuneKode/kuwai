@@ -153,6 +153,7 @@ run() {
 settle() {
     local pid
     for _ in $(seq 60); do
+        [ -n "${MAINPID:-}" ] && [ ! -d "/proc/$MAINPID" ] && exit 0
         pid=$(owner_pid)
         [ -n "$pid" ] && [ "$(cat /proc/"$pid"/comm 2>/dev/null)" = "dunst" ] && pkill -x dunst
         [ -n "$pid" ] && [ "$pid" = "${MAINPID:-}" ] && break
