@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { sessions, counts, stackList, headline, headlineOf, targetOf, limitedOf, ranked, identity, paneKey, merge } from "../../shell/services/agents.mjs";
+import { surface } from "../helpers/surfaces.mjs";
 
 const now = Date.parse("2026-11-26T12:00:00Z");
 const s = now / 1000;
@@ -114,8 +115,8 @@ describe("every surface reads the one list", () => {
   });
   test("the capsule's stack, its light, the notch and the recap", () => {
     expect(src("modules/island/AgentStack.qml")).toContain('Agents.stack("")');
-    expect(src("modules/island/IslandSplit.qml")).toContain("readonly property bool agentsNeed: Agents.tally.needs > 0");
-    expect(src("modules/island/IslandBar.qml")).toContain("readonly property int waitingCount: Agents.needN");
+    expect(surface("shell/modules/island/IslandSplit.qml")).toContain("readonly property bool agentsNeed: Agents.tally.needs > 0");
+    expect(surface("shell/modules/island/IslandBar.qml")).toContain("readonly property int waitingCount: Agents.needN");
     expect(src("services/Moments.qml")).toContain("const waiting = Agents.tally.needs;");
     const a = src("services/Agents.qml");
     expect(a).toContain("readonly property int needN: tally.needs");

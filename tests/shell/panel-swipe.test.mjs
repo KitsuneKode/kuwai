@@ -1,8 +1,9 @@
 import { test, expect } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { pullFor, closes, fromEdge, wheelUpDelta, isTouchpadWheel } from '../../shell/modules/island/panelSwipe.mjs';
+import { surface } from "../helpers/surfaces.mjs";
 
-const bar = readFileSync(new URL('../../shell/modules/island/IslandBar.qml', import.meta.url), 'utf8');
+const bar = surface("shell/modules/island/IslandBar.qml");
 const edge = readFileSync(new URL('../../shell/modules/island/PanelEdgeSwipe.qml', import.meta.url), 'utf8');
 const theme = readFileSync(new URL('../../shell/config/Theme.qml', import.meta.url), 'utf8');
 const num = name => Number(theme.match(new RegExp(`readonly property (?:int|real) ${name}: ([\\d.]+)`))[1]);
@@ -40,7 +41,7 @@ test('the island wires the swipe 1:1, hands its speed to the shape, and the card
   expect(edge).toMatch(/edge\.bar\.panelPull\(-dy\)/);
   expect(edge).toMatch(/edge\.bar\.panelLet\(fling\.vy\(\)\)/);
   expect(bar).toMatch(/sh\.velocity = Math\.min\(0, vy \* 1000\)/);
-  expect(bar).toMatch(/!win\.panelTracking && !cardWheelLet\.running; NumberAnimation/);
+  expect(bar).toMatch(/!win\.panelTracking && !surface\.cardWheelLet\.running; NumberAnimation/);
   expect(bar).toMatch(/v < Theme\.swipeFlick && \(win\.pull >= Theme\.swipeThreshold \|\| v < -Theme\.swipeFlick\)/);
   expect(bar).not.toMatch(/translation\.y < -60/);
 });
@@ -68,7 +69,7 @@ test('the grabber has a 32 x 3 drag-only handle (no click-close, no xdg_popup Ti
   expect(edge).not.toMatch(/TapHandler/);
   expect(bar).toMatch(/id: panelWheelMask/);
   expect(bar).not.toMatch(/id: panelWheelHandler/);
-  expect(bar).toMatch(/Region \{ item: \(win\.panelHere && win\.panelTracking\) \|\| \(win\.grown && win\.glanceDragging\) \? panelWheelMask : null \}/);
+  expect(bar).toMatch(/Region \{ item: \(win\.panelHere && win\.panelTracking\) \|\| \(win\.grown && win\.glanceDragging\) \? surface\.panelWheelMask : null \}/);
 });
 
 test('open panels do not hijack scroll events to close, leaving scrolling strictly to panel content', () => {
@@ -81,7 +82,7 @@ test('a click on the notch closes the open panel, and the notch takes input whil
   expect(band).toMatch(/visible: win\.panelHere/);
   expect(band).toMatch(/onClicked: Island\.close\(\)/);
   expect(band).toMatch(/Accessible\.role: Accessible\.Button/);
-  expect(bar).toMatch(/Region \{ item: notchBand\.visible \? notchBand : null \}/);
+  expect(bar).toMatch(/Region \{ item: surface\.notchBand\.visible \? surface\.notchBand : null \}/);
 });
 
 test('the close bands over the notch are the island frame\'s own children, so resting on them never takes the hover from the open panel', () => {
@@ -118,14 +119,14 @@ test('wheelUpDelta respects Wayland natural scrolling and phased touchpad frames
 });
 
 test('clipboard panel uses accent theming, concentric r3/r2 cards, keeps the leading header unclipped, and supports drag-up close', () => {
-  const clip = readFileSync(new URL('../../shell/modules/clipboard/ClipboardPanel.qml', import.meta.url), 'utf8');
+  const clip = surface('shell/modules/clipboard/ClipboardPanel.qml');
   const card = readFileSync(new URL('../../shell/modules/clipboard/ClipCard.qml', import.meta.url), 'utf8');
   const dp = readFileSync(new URL('../../shell/modules/clipboard/DatePicker.qml', import.meta.url), 'utf8');
   const ql = readFileSync(new URL('../../shell/modules/clipboard/QuickLook.qml', import.meta.url), 'utf8');
   for (const src of [clip, card, dp, ql]) expect(src).not.toMatch(/Theme\.blue\b/);
   expect(card).toMatch(/radius: Theme\.r3/);
   expect(card).toMatch(/radius: Theme\.r2/);
-  expect(clip).toMatch(/const lead = root\.rows\.slice\(0, i\)\.every\(r => r\.header\)/);
+  expect(clip).toMatch(/const lead = panel\.rows\.slice\(0, i\)\.every\(r => r\.header\)/);
   expect(clip).toMatch(/ClipState\.shelfX\(/);
   expect(clip).toMatch(/leftMargin: 16/);
   expect(clip).toMatch(/id: clipGrabber/);

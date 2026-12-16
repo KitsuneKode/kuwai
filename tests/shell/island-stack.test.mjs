@@ -4,8 +4,9 @@ import {
     arrangeStacks, stackOf, nextFront, stackDwell, stackTurns, calmTone,
     STACK_PRIORITY_MS, STACK_ROUTINE_MS
 } from "../../shell/modules/island/islandCarousel.mjs";
+import { surface } from "../helpers/surfaces.mjs";
 
-const split = readFileSync(new URL("../../shell/modules/island/IslandSplit.qml", import.meta.url), "utf8");
+const split = surface("shell/modules/island/IslandSplit.qml");
 const sides = { agents: -1, music: -1, min: -1, sys: 1, updates: 1, limits: 1, custom: 1, caffeine: 1 };
 
 describe("two a side, then a stack in the outer slot", () => {

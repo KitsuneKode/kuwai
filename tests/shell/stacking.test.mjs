@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { drawnOn, drawnWith, filmHole, islandLayer, padded, ringAside, voxLayer } from '../../shell/services/stacking.mjs';
+import { surface } from "../helpers/surfaces.mjs";
 
 const read = (p) => readFileSync(new URL(`../../shell/${p}`, import.meta.url), 'utf8');
 
@@ -51,7 +52,7 @@ describe('the layers: the island over every dictation visual', () => {
 
 describe('wired in', () => {
   test('the island bar, the ring, the hosted pill and the shelf all report to Island', () => {
-    expect(read('modules/island/IslandBar.qml')).toContain('Stacking.islandLayer({ film: screenFullscreen, overFilm: overFilm, vox: voxBelow');
+    expect(surface("shell/modules/island/IslandBar.qml")).toContain('Stacking.islandLayer({ film: screenFullscreen, overFilm: overFilm, vox: voxBelow');
     const target = read('modules/voxtype/VoxTarget.qml');
     expect(target).toContain('WlrLayershell.layer: Island.voxLayer(slot.modelData)');
     expect(target).toContain('Island.setVoxDrawn("ring"');
@@ -59,7 +60,7 @@ describe('wired in', () => {
     expect(host).toContain('osd.WlrLayershell.layer = Qt.binding(() => Island.voxLayer(scr))');
     expect(host).toContain('osd.osdLayer = Qt.binding(() => Island.voxLayer(scr))');
     expect(host).toContain('Island.setVoxDrawn("osd:"');
-    expect(read('modules/clipboard/ClipboardPanel.qml')).toContain('Island.setShelf(n, up)');
+    expect(read('modules/clipboard/ClipboardWindow.qml')).toContain('Island.setShelf(n, up)');
   });
   test("the pill's wish is written in order: a burst of island heights never leaves an old one", () => {
     expect(read('modules/voxtype/VoxTarget.qml')).toMatch(/id: wishFile;[^}]*blockWrites: true; atomicWrites: true/);
@@ -90,8 +91,8 @@ describe('over a fullscreen window the ring and the island share Overlay: the ri
     expect(ringAside({ panel: false, center: false })).toBe(false);
   });
   test('wired in: the bar publishes its hole, the ring and the edge glow cut it', () => {
-    expect(read('modules/island/IslandBar.qml')).toContain('Stacking.filmHole(overFilm && voxBelow && frame.visible');
-    expect(read('modules/island/IslandBar.qml')).toContain('Island.setFilmHole(screenName, filmHole)');
+    expect(surface("shell/modules/island/IslandBar.qml")).toContain('Stacking.filmHole(overFilm && voxBelow && frame.visible');
+    expect(surface("shell/modules/island/IslandBar.qml")).toContain('Island.setFilmHole(screenName, filmHole)');
     const target = read('modules/voxtype/VoxTarget.qml');
     expect(target).toContain('Stacking.padded(Island.filmHoles[box.monitor], Theme.s2)');
     expect(target).toContain('property vector4d hole2: root.islandHole');

@@ -1,11 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { MODES, pick, revealMs, shaderEased, sweepAngle } from '../../shell/services/wallTransition.mjs';
+import { surface } from "../helpers/surfaces.mjs";
 
 const read = p => readFileSync(new URL('../../' + p, import.meta.url), 'utf8');
 const fx = read('shell/services/WallFx.qml');
 const schema = JSON.parse(read('shell/config/settings-schema.json'));
-const settings = read('shell/modules/island/SettingsPanel.qml');
+const settings = surface('shell/modules/island/SettingsPanel.qml');
 const themePanel = read('shell/modules/island/ThemePanel.qml');
 
 describe('which transition a change plays', () => {

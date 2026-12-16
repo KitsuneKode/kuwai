@@ -1,11 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync, statSync } from "node:fs";
+import { surface } from "../helpers/surfaces.mjs";
 
 const root = new URL("../../", import.meta.url);
 const read = (/** @type {string} */ f) => readFileSync(new URL(f, root), "utf8");
 const frag = read("shell/shaders/goobridge.frag");
 const goo = read("shell/components/GooBridge.qml");
-const bar = read("shell/modules/island/IslandBar.qml");
+const bar = surface("shell/modules/island/IslandBar.qml");
 
 /** @param {string} src @param {string} open */
 function blocks(src, open) {

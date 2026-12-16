@@ -1,9 +1,10 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { functions } from '../helpers/qml.mjs';
+import { surface } from "../helpers/surfaces.mjs";
 
 const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
-const bar = read('shell/modules/island/IslandBar.qml');
+const bar = surface("shell/modules/island/IslandBar.qml");
 const island = read('shell/services/Island.qml');
 const theme = read('shell/modules/island/ThemePanel.qml');
 const updates = read('shell/modules/island/UpdatesPanel.qml');

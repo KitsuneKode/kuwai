@@ -130,6 +130,12 @@ def test_the_island_scenes_that_open_a_panel_follow_that_panel():
     assert set(opened) <= set(ids)
 
 
+def test_a_settings_page_of_its_own_file_follows_the_settings_scenes():
+    ids = changed.plan(ROOT, scenes(), "base", ["shell/modules/island/SettingsPowerPage.qml"]).ids
+    opened = [s["id"] for s in scenes() if s["panel"] == "IslandBar" and ["Island", "panel", "settings"] in s.get("set", [])]
+    assert opened and set(opened) <= set(ids)
+
+
 @pytest.mark.parametrize("path", ["shell/config/Theme.qml", "shell/components/ui/Card.qml", "tests/ui/rehearse.qml",
                                   "lib/rehearse/gate.py", "bin/kuwai-rehearse", "bin/kuwai-ui-test"])
 def test_a_shared_file_rehearses_everything_and_says_why(path):

@@ -1,0 +1,30 @@
+{
+  "shell/modules/island/SettingsPanel.qml": [
+    "shell/modules/island/SettingsBarPage.qml",
+    "shell/modules/island/SettingsNotificationsPage.qml",
+    "shell/modules/island/SettingsAppearancePage.qml",
+    "shell/modules/island/SettingsKeyboardPage.qml",
+    "shell/modules/island/SettingsPointerPage.qml",
+    "shell/modules/island/SettingsDisplaysPage.qml",
+    "shell/modules/island/SettingsIslandPage.qml",
+    "shell/modules/island/SettingsPowerPage.qml",
+    "shell/modules/island/SettingsSaverPage.qml"
+  ],
+  "shell/modules/clipboard/ClipboardPanel.qml": [
+    "shell/modules/clipboard/ClipboardWindow.qml",
+    "shell/modules/clipboard/ClipboardShelf.qml",
+    "shell/modules/clipboard/ClipboardKeys.qml"
+  ],
+  "shell/modules/island/IslandSplit.qml": [
+    "shell/modules/island/SplitPill.qml",
+    "shell/modules/island/SplitCapsules.qml",
+    "shell/modules/island/SplitHoverCard.qml"
+  ],
+  "shell/modules/island/IslandBar.qml": [
+    "shell/modules/island/IslandSurface.qml",
+    "shell/modules/island/IslandBody.qml",
+    "shell/modules/island/IslandWorkspaces.qml",
+    "shell/modules/island/IslandPull.qml",
+    "shell/modules/island/IslandProximity.qml"
+  ]
+}

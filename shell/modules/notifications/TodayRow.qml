@@ -7,7 +7,7 @@ import "../../services/notifPrivacy.mjs" as Privacy
 Rectangle {
     id: today
     property real now: Date.now()
-    Timer { interval: 60000; running: today.visible; repeat: true; triggeredOnStart: true; onTriggered: today.now = Date.now() }
+    TickListener { every: "minute"; running: today.visible; triggeredOnStart: true; onTriggered: today.now = Date.now() }
     readonly property var next: {
         const end = new Date(now); end.setHours(23, 59, 59, 999);
         const later = end.getTime() + 86400000;

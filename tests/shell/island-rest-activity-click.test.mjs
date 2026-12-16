@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { surface } from "../helpers/surfaces.mjs";
 
 const ROOT = resolve(import.meta.dir, "../..");
 const read = rel => readFileSync(resolve(ROOT, rel), "utf8");
@@ -33,7 +34,7 @@ describe("IslandRest full-mode click isolation and moment layout", () => {
 
 describe("Update completion Dynamic Island card", () => {
     const updates = read("shell/services/Updates.qml");
-    const bar = read("shell/modules/island/IslandBar.qml");
+    const bar = surface("shell/modules/island/IslandBar.qml");
     const alarm = read("shell/modules/island/AlarmCard.qml");
 
     test("Updates.finishRun shows a Dynamic Island completion card when the panel is closed", () => {

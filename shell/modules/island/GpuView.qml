@@ -63,9 +63,8 @@ FocusScope {
             }
         }
     }
-    Timer {
-        interval: Theme.panelPollMs
-        repeat: true
+    TickListener {
+        every: "fiveSeconds"
         running: gv.visible
         triggeredOnStart: true
         onTriggered: if (!probe.running) probe.running = true

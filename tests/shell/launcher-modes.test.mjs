@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { MODES, PICKER, PICKER_TABS, POWER, VERBS, modeOf, bodyOf, procWords, searchesFiles, commitOf, verbOf, hints, powerHits, pickerTabOf, switchPicker, stepPicker, isNerdGlyph, tabOfPick } from "../../shell/modules/island/launcherModes.mjs";
 import { bump, weekly, weekOf, clean, KEEP_WEEKS } from "../../shell/services/panelCounts.mjs";
+import { surface } from "../helpers/surfaces.mjs";
 
 const read = (/** @type {string} */ f) => readFileSync(new URL("../../" + f, import.meta.url), "utf8");
 
@@ -141,7 +142,7 @@ describe("the launcher uses the table", () => {
     expect(read("shell/modules/island/launcher/CalcTape.qml")).toContain("tabular: true");
   });
   test("a pinned result is a left capsule named calc", () => {
-    const split = read("shell/modules/island/IslandSplit.qml");
+    const split = surface("shell/modules/island/IslandSplit.qml");
     expect(split).toContain('name: "calc"');
     expect(split).toMatch(/sideOf: \(\{[^}]*calc: -1/);
   });

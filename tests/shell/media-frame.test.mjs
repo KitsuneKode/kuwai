@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { MAX_W, MAX_H, trackKey, sourceWindow, windowAddress, privateWindow, allowed, hasArt, wantsCapture, stillFits, stillSize, videoKind } from "../../shell/services/mediaFrame.mjs";
 import { blankCode } from "../helpers/qmlsource.mjs";
 import { functions } from "../helpers/qml.mjs";
+import { surface } from "../helpers/surfaces.mjs";
 
 const read = path => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
 const art = blankCode(read("shell/components/ArtImage.qml"));
@@ -190,10 +191,10 @@ describe("the component and the service", () => {
 
     test("every media surface shares the one still; the lock screen never asks", () => {
         for (const f of ["IslandRest", "IslandSplit", "IslandGlance", "IslandHover", "MediaPanel"]) {
-            expect(read(`shell/modules/island/${f}.qml`)).toMatch(/ArtImage \{[^\n]*player: [^\n]*; frame: MediaFrame \}/);
+            expect(surface(`shell/modules/island/${f}.qml`)).toMatch(/ArtImage \{[^\n]*player: [^\n]*; frame: MediaFrame \}/);
         }
         for (const f of ["IslandRest", "IslandSplit", "IslandHover", "MediaPanel"]) {
-            expect(read(`shell/modules/island/${f}.qml`)).not.toMatch(/windowSource/);
+            expect(surface(`shell/modules/island/${f}.qml`)).not.toMatch(/windowSource/);
         }
         expect(read("shell/modules/lock/LockMedia.qml")).not.toMatch(/MediaFrame|ScreencopyView/);
     });

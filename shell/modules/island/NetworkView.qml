@@ -74,9 +74,8 @@ Item {
         }
         onExited: code => { if (code !== 0 && !nv.info) nv.failed = true; }
     }
-    Timer {
-        interval: Theme.panelPollMs
-        repeat: true
+    TickListener {
+        every: "fiveSeconds"
         running: nv.visible
         triggeredOnStart: true
         onTriggered: if (!probe.running) probe.running = true

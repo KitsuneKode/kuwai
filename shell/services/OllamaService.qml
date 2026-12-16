@@ -866,9 +866,8 @@ function onPanelClosed() {
     property int bgSecs: 0
     property var bgDone: null              // { status, title } for a few seconds after
     property var recentWork: []            // [{ sessionId, title, status, at }], newest first
-    Timer {
-        interval: 1000
-        repeat: true
+    TickListener {
+        every: "second"
         triggeredOnStart: true
         running: root.bgWorking
         onTriggered: { root.bgLabel = root.workLabel(); root.bgSecs = Math.round((Date.now() - root.workStarted) / 1000); }

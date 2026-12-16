@@ -87,9 +87,8 @@ FocusScope {
             sv.refresh();
         }
     }
-    Timer {
-        interval: Theme.panelPollMs
-        repeat: true
+    TickListener {
+        every: "fiveSeconds"
         running: sv.visible
         triggeredOnStart: true
         onTriggered: sv.refresh()

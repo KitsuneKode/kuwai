@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { closeLanding, exitReveal, holdsExpanded, COLLAPSE_HOLD_MS } from '../../shell/modules/island/panelSwipe.mjs';
+import { surface } from "../helpers/surfaces.mjs";
 
-const bar = readFileSync(new URL('../../shell/modules/island/IslandBar.qml', import.meta.url), 'utf8');
+const bar = surface("shell/modules/island/IslandBar.qml");
 const closing = bar.slice(bar.indexOf('onPanelHereChanged: {'), bar.indexOf('Connections {', bar.indexOf('onPanelHereChanged: {')));
 
 describe('a closing panel goes straight home', () => {
@@ -52,9 +53,9 @@ describe('the content leaves with the shape', () => {
   test('drag and glance-wheel state resets cleanly and is sequence-guarded across panel/hover/full changes', () => {
     expect(bar).toMatch(/function resetPanelDrag\(\)/);
     expect(bar).toMatch(/function resetGlanceWheel\(\)/);
-    expect(bar).toMatch(/if \(had\) pull = 0/);
+    expect(bar).toMatch(/if \(had\) win\.pull = 0/);
     expect(bar).toMatch(/onHoverFullChanged: \{ glanceSeq\+\+; if \(!hoverFull\) markExit\(\); resetGlanceWheel\(\); \}/);
-    expect(bar).toMatch(/win\.glanceWheelSeq !== win\.glanceSeq/);
+    expect(bar).toMatch(/pullGesture\.glanceWheelSeq !== win\.glanceSeq/);
     expect(closing).toMatch(/resetPanelDrag\(\)/);
     expect(closing).toMatch(/resetGlanceWheel\(\)/);
   });

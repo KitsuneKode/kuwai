@@ -62,20 +62,21 @@ describe("where readline is wired", () => {
   const read = p => readFileSync(new URL("../../" + p, import.meta.url), "utf8");
 
   test("the launcher, clipboard and lock fields take it, the type check covers it", () => {
-    for (const f of ["shell/modules/island/LauncherPanel.qml", "shell/modules/island/SettingsPanel.qml", "shell/modules/clipboard/ClipboardPanel.qml", "shell/modules/lock/PasswordPill.qml"])
+    for (const f of ["shell/modules/island/LauncherPanel.qml", "shell/modules/island/SettingsPanel.qml", "shell/modules/clipboard/ClipboardKeys.qml", "shell/modules/lock/PasswordPill.qml"])
       expect(read(f)).toContain("Readline.applyReadline(");
     expect(read("tsconfig.check.json")).toContain('"shell/services/readline.mjs"');
   });
 
   test("the clipboard search edits only while it has focus in browse, so Ctrl+A on an empty search still marks all", () => {
-    const src = read("shell/modules/clipboard/ClipboardPanel.qml");
+    const src = read("shell/modules/clipboard/ClipboardKeys.qml");
+    expect(read("shell/modules/clipboard/ClipboardPanel.qml")).toContain("function key(event) { shelfKeys.key(event); }");
     const at = src.indexOf("Readline.applyReadline(");
-    const guard = src.slice(src.lastIndexOf('if (mode === "browse"', at), at);
-    expect(guard).toContain('mode === "browse"');
+    const guard = src.slice(src.lastIndexOf('if (panel.mode === "browse"', at), at);
+    expect(guard).toContain('panel.mode === "browse"');
     expect(guard).toContain("field.activeFocus");
     expect(guard).toContain('field.text !== ""');
     expect(guard).toContain("Qt.Key_Left");
     expect(guard).toContain("Qt.Key_Right");
-    expect(src).toContain("ctrl && k === Qt.Key_A && field && field.text === \"\") markAll()");
+    expect(src).toContain("ctrl && k === Qt.Key_A && field && field.text === \"\") panel.markAll()");
   });
 });

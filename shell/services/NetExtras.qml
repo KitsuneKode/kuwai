@@ -27,7 +27,7 @@ Singleton {
         if (!cups.running) cups.running = true;
         if (!probe.running) probe.running = true;
     }
-    Timer { interval: 5000; repeat: true; running: root.watchers > 0; onTriggered: root.refresh() }
+    TickListener { every: "fiveSeconds"; running: root.watchers > 0; onTriggered: root.refresh() }
 
     Process {
         id: nm

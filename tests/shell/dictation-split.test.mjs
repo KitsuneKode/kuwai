@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import * as D from '../../shell/services/dictationLive.mjs';
+import { surface } from "../helpers/surfaces.mjs";
 
 const take = { phase: 'listening', here: true, away: false };
 
@@ -96,7 +97,7 @@ describe('the take’s screen is its window’s', () => {
 });
 
 describe('the split in the shell', () => {
-  const bar = readFileSync(new URL('../../shell/modules/island/IslandBar.qml', import.meta.url), 'utf8');
+  const bar = surface("shell/modules/island/IslandBar.qml");
   const sat = readFileSync(new URL('../../shell/modules/island/DictationSatellite.qml', import.meta.url), 'utf8');
   const live = readFileSync(new URL('../../shell/services/DictationLive.qml', import.meta.url), 'utf8');
   test('the satellite is its own file, under the island, and takes clicks only while out', () => {

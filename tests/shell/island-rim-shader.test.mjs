@@ -1,11 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
+import { surface } from "../helpers/surfaces.mjs";
 
 const read = p => readFileSync(new URL("../../" + p, import.meta.url), "utf8");
 const code = p => read(p).split("\n").map(l => l.replace(/\/\/.*$/, "")).join("\n");
 const rim = code("shell/shaders/liquidrim.frag");
 const pill = code("shell/shaders/squirclepill.frag");
-const bar = read("shell/modules/island/IslandBar.qml");
+const bar = surface("shell/modules/island/IslandBar.qml");
 const notch = read("shell/components/NotchShape.qml");
 
 function reversed(src) {
@@ -64,7 +65,7 @@ describe("one edge on the expanded notch", () => {
         const hover = read("shell/modules/island/IslandHover.qml");
         expect(hover).toMatch(/width: Theme\.sp\(380\); height: Theme\.sp\(66\); radius: Theme\.r3\n/);
         expect(hover).toMatch(/ImageEdge \{ radius: Theme\.r1 \}/);
-        const split = read("shell/modules/island/IslandSplit.qml");
+        const split = surface("shell/modules/island/IslandSplit.qml");
         expect(split).toMatch(/MenuSurface \{ anchors\.fill: parent; radius: Theme\.r3 \}/);
     });
 });

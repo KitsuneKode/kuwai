@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { functions } from "../helpers/qml.mjs";
+import { surface } from "../helpers/surfaces.mjs";
 
 const read = path => readFileSync(new URL("../../" + path, import.meta.url), "utf8");
 
@@ -26,7 +27,7 @@ describe("the ↺ beside a changed setting names the default the way the row doe
         expect(src).toContain('"Back to the default (" + resetMark.defaultLabel + ")" : "Back to the default"');
     });
     test("the screen picker is not a setting a ↺ could wipe for every screen", () => {
-        const panel = read("shell/modules/island/SettingsPanel.qml");
+        const panel = surface("shell/modules/island/SettingsPanel.qml");
         expect(panel).not.toContain('key: "islandScreens"');
     });
 });

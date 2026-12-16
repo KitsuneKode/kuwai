@@ -16,10 +16,11 @@ FocusScope {
 
     property date today: new Date()
     property date now: new Date()
-    Timer {
+    TickListener {
+        every: "minute"
         running: cal.visible
-        interval: 60000 - (Date.now() % 60000) + 50
-        onTriggered: { cal.now = new Date(); interval = 60000 - (Date.now() % 60000) + 50; restart(); }
+        triggeredOnStart: true
+        onTriggered: cal.now = new Date()
     }
     readonly property Item clockItem: calClock
     property bool clockHidden: false

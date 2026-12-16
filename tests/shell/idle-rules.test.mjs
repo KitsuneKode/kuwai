@@ -125,7 +125,8 @@ test('Idle wires the rules in: deny filters holds and fullscreen, allow joins aw
   expect(settings).toContain('readonly property var idleAllowApps: value("idleAllowApps")');
   expect(settings).toContain('readonly property var idleDenyApps: value("idleDenyApps")');
   const panel = read('shell/modules/island/SettingsPanel.qml');
-  const power = panel.slice(panel.indexOf('id: powerPage'), panel.indexOf('id: saverPage'));
+  expect(/id: powerPage\n\s*SettingsPowerPage \{/.test(panel)).toBe(true);
+  const power = read('shell/modules/island/SettingsPowerPage.qml');
   expect(power.indexOf('title: "Right now"')).toBeLessThan(power.indexOf('PowerModeGroups'));
   expect(power).toContain('label: Idle.nextText');
   expect(power).toContain('model: Idle.holdLines');

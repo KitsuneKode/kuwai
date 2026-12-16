@@ -3,9 +3,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { continuous, accumulate, hitRow, rowLook, WHEEL_IDLE_MS } from "../../shell/components/wheelPick.mjs";
 import { range, contentYAt, dragTo, trackFraction } from "../../shell/components/scrollHint.mjs";
+import { surfaceFiles } from "../helpers/surfaces.mjs";
 
 const ROOT = join(import.meta.dir, "..", "..");
-const code = f => readFileSync(join(ROOT, f), "utf8").split("\n").filter(l => !l.trim().startsWith("//")).join("\n");
+const code = f => surfaceFiles(f).map(p => readFileSync(join(ROOT, p), "utf8")).join("\n").split("\n").filter(l => !l.trim().startsWith("//")).join("\n");
 
 describe("wheel picker: the wheel and the pointer", () => {
     test("a touchpad is continuous, a mouse wheel steps even when it also sends pixels", () => {

@@ -76,7 +76,11 @@ describe("persistent display rollback state machine", () => {
         const panel = readFileSync(new URL("../../shell/modules/island/SettingsPanel.qml", import.meta.url), "utf8");
         expect(panel).toContain("id: rollbackBanner");
         expect(panel).toContain("visible: Display.screenRollbackActive");
-        expect(panel).toContain("Display.applyScreenChange(name, field, value, prevValue)");
+        const page = readFileSync(new URL("../../shell/modules/island/SettingsDisplaysPage.qml", import.meta.url), "utf8");
+        expect(/id: displaysPage\n\s*SettingsDisplaysPage \{/.test(panel)).toBe(true);
+        expect(page).toContain("Display.applyScreenChange(name, field, value, prevValue)");
+        expect(page).not.toContain("id: rollbackBanner");
+        expect(page).not.toContain("id: revertTick");
         expect(panel).toContain("Display.keepScreenChange()");
         expect(panel).toContain("Display.revertScreenChange()");
         expect(panel).not.toContain("id: revertTick");

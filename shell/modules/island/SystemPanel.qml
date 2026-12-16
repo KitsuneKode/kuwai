@@ -159,7 +159,7 @@ FocusScope {
         }
         onExited: (code, status) => { if (code !== 0) sys.memFailed = true; }
     }
-    Timer { interval: Theme.panelPollMs; repeat: true; running: sys.resting; triggeredOnStart: true; onTriggered: if (!memProbe.running) memProbe.running = true }
+    TickListener { every: "fiveSeconds"; running: sys.resting; triggeredOnStart: true; onTriggered: if (!memProbe.running) memProbe.running = true }
 
     // Game mode: HyDE's when it's installed, else kuwai's own gaming mode (the
     // same as Super+Alt+G); both turn animations off, which is what's read.

@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import * as V from "../../shell/services/voiceCommands.mjs";
+import { surface } from "../helpers/surfaces.mjs";
 
 const list = JSON.stringify([
   { area: "Screens", items: [{ say: "next monitor · previous monitor", does: "Focus the next or previous screen" }, { say: "monitor 2", does: "A screen by number" }] },
@@ -80,7 +81,7 @@ test("arrow keys step one row at a time and skip the area headers", () => {
 
 test("the panel loads from its own file, and the island offers no launcher over IPC", () => {
   const root = new URL("../../shell/", import.meta.url);
-  const bar = readFileSync(new URL("modules/island/IslandBar.qml", root), "utf8");
+  const bar = surface("shell/modules/island/IslandBar.qml");
   const island = readFileSync(new URL("services/Island.qml", root), "utf8");
   expect(bar).toMatch(/Component \{ id: commandsPanel; Loader \{ focus: true; source: "CommandsPanel\.qml" \} \}/);
   expect(bar).not.toMatch(/CommandsPanel \{\}/);
