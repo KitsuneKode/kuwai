@@ -126,6 +126,7 @@ Item {
         transform: Translate { y: card.rise }
         Button {
             id: laterBtn
+            Accessible.name: "Keep current audio output"
             kind: "secondary"
             size: Theme.tCallout
             width: (acts.width - acts.spacing) / 2; height: acts.height
@@ -136,6 +137,7 @@ Item {
         }
         Button {
             id: playBtn
+            Accessible.name: "Play on the new audio output"
             kind: "primary"
             size: Theme.tCallout
             width: (acts.width - acts.spacing) / 2; height: acts.height

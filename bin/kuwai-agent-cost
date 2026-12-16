@@ -2,8 +2,8 @@
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
-import { costSql, costs } from "../lib/t3usage.mjs";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { costFeed, costSql, costs } from "../lib/t3usage.mjs";
 
 const HOME = process.env.HOME || "";
 const RUNTIME = process.env.XDG_RUNTIME_DIR || "";
@@ -12,46 +12,45 @@ const DB = join(process.env.T3_USERDATA || join(T3_HOME, "userdata"), "statev2.s
 const FEED = process.env.KUWAI_AGENT_COST_FEED || (RUNTIME ? join(RUNTIME, "kuwai", "agent-cost.v1.json") : "");
 const here = dirname(fileURLToPath(import.meta.url));
 const now = Number(process.env.KUWAI_NOW_MS) || Date.now();
-const wanted = process.argv.slice(2);
+const args = process.argv.slice(2);
+const wanted = args.filter(arg => arg !== "--feed-only");
+const feedOnly = args.includes("--feed-only") || process.env.KUWAI_AGENT_COST_FEED_ONLY === "1";
+const maxAgeMs = Number(process.env.KUWAI_AGENT_COST_MAX_AGE_MS || 900000);
+const unavailable = { v: 1, source: "none", available: false, stale: true, ageMs: null,
+  threads: {}, today: { cost: 0, tokens: 0, unpriced: 0, gaps: 0 } };
 
-function readFeed(path, ids) {
-  if (!path) return null;
-  let doc;
-  try { doc = JSON.parse(readFileSync(path, "utf8")); } catch { return null; }
-  if (!doc || typeof doc !== "object" || Array.isArray(doc) || doc.v !== 1) return null;
-  if (!doc.threads || typeof doc.threads !== "object" || Array.isArray(doc.threads)) return null;
-  if (!doc.today || typeof doc.today !== "object" || Array.isArray(doc.today)) return null;
-  const threads = {};
-  const keys = ids.length ? ids : Object.keys(doc.threads);
-  for (const id of keys) {
-    const row = doc.threads[id];
-    if (row && typeof row === "object") threads[id] = row;
+function readFeed() {
+  if (!FEED) return null;
+  try {
+    const doc = JSON.parse(readFileSync(FEED, "utf8"));
+    if (!Number.isSafeInteger(maxAgeMs) || maxAgeMs < 0) return unavailable;
+    return costFeed(doc, wanted, now, maxAgeMs) || unavailable;
+  } catch (err) {
+    return err.code === "ENOENT" ? null : unavailable;
   }
-  return {
-    v: 1,
-    source: "feed",
-    available: doc.available !== false,
-    threads,
-    today: {
-      cost: Number(doc.today.cost) || 0,
-      tokens: Number(doc.today.tokens) || 0,
-      unpriced: Number(doc.today.unpriced) || 0,
-      gaps: Number(doc.today.gaps) || 0,
-    },
-  };
 }
 
-let out = readFeed(FEED, wanted);
-if (!out) {
+function query(sql) {
+  const raw = execFileSync("sqlite3", ["-init", "/dev/null", "-readonly", "-bail", "-json",
+    "-cmd", ".timeout 3000", "-cmd", "PRAGMA trusted_schema=OFF; PRAGMA query_only=ON;",
+    `${pathToFileURL(DB).href}?mode=ro`, sql],
+    { encoding: "utf8", timeout: 15000, maxBuffer: 16 << 20, stdio: ["ignore", "pipe", "ignore"] });
+  return raw.trim() ? JSON.parse(raw) : [];
+}
+
+let out = readFeed();
+if (!out && !feedOnly) {
   let prices = { models: [] };
   try { prices = JSON.parse(readFileSync(join(here, "../lib/spend-prices.json"), "utf8")); } catch {}
   const midnight = new Date(now);
   midnight.setHours(0, 0, 0, 0);
-  out = { v: 1, source: "none", available: false, threads: {}, today: { cost: 0, tokens: 0, unpriced: 0, gaps: 0 } };
   try {
-    const raw = execFileSync("sqlite3", ["-readonly", "-json", "-cmd", ".timeout 3000", `file:${DB}?mode=ro`, costSql(wanted, midnight.toISOString())],
-      { encoding: "utf8", timeout: 15000, maxBuffer: 16 << 20, stdio: ["ignore", "pipe", "ignore"] });
-    out = Object.assign({ v: 1, source: "sqlite", available: true }, costs(raw.trim() ? JSON.parse(raw) : [], prices));
+    const tables = query(`select name from sqlite_schema where type = 'table' and name in
+      ('orchestration_v2_projection_runs', 'orchestration_v2_projection_provider_turns')`);
+    if (tables.length === 2) {
+      const rows = query(costSql(wanted, midnight.toISOString()));
+      out = Object.assign({ v: 1, source: "sqlite", available: true, stale: false, ageMs: 0 }, costs(rows, prices));
+    }
   } catch {}
 }
-process.stdout.write(JSON.stringify(out) + "\n");
+process.stdout.write(JSON.stringify(out || unavailable) + "\n");

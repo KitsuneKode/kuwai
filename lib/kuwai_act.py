@@ -40,6 +40,9 @@ SAY = {
     "bad_principal": "I don't know who's asking.",
     "principal_not_allowed": "That isn't something you can ask for here.",
     "kuu_suggests_only": "Kuu can suggest that, not do it.",
+    "denied": "The request was declined.",
+    "locked": "Unlock the screen first.",
+    "confirmation_queue_full": "Too many requests are waiting.",
     "needs_confirmation": "That needs your yes first.",
     "refused": "I won't do that.",
     "wake_capped": "Hold the key for that one.",
@@ -248,14 +251,14 @@ def policy(action, principal, desk, wake=False, store=None, now_ms=0, lease_id=N
         return "kuu_suggests_only"
     if not cat.principal_allowed(action, principal):
         return "principal_not_allowed"
-    if tier >= 2:
+    if tier >= 2 and action["id"] not in cat.UI_WRITES:
         return "needs_confirmation"
     if wake and action["id"] not in cat.WAKE_ACTIONS:
         return "wake_capped"
     priv = desk["privacy"]
     is_agent = principal.startswith("agent:")
     if tier >= 1 and priv["locked"] is not False:
-        return "privacy_locked"
+        return "locked" if action["id"] in cat.UI_WRITES else "privacy_locked"
     if tier >= 1 and is_agent and priv["share_active"] is not False:
         return "privacy_sharing"
     if action["reads_screen"] and not deskmod.screen_readable(priv):
@@ -373,6 +376,16 @@ def _check_args(action, args):
         spec = schema["properties"][k]
         if "enum" in spec and v not in spec["enum"]:
             raise ActError("bad_args", detail="not one of the choices")
+        if spec.get("type") == "object" and not isinstance(v, dict):
+            raise ActError("bad_args")
+        if spec.get("type") == "array":
+            if not isinstance(v, list) or not spec["minItems"] <= len(v) <= spec["maxItems"]:
+                raise ActError("bad_args")
+            for step in v:
+                _check_args({"args": spec["items"]}, step)
+                if ("value" in step and "args" in step) or (step["action"] == "set" and "value" not in step
+                                                           and "value" not in step.get("args", {})):
+                    raise ActError("bad_args")
         if spec.get("type") == "integer" and (isinstance(v, bool) or not isinstance(v, int)
                                               or not spec.get("minimum", v) <= v <= spec.get("maximum", v)):
             raise ActError("bad_args", detail="number out of range")
@@ -436,7 +449,7 @@ def resolve_step(step, desk, origin, apps):
             if target:
                 r["window"] = target
     for k in ("panel", "page", "state", "mode", "level", "delta", "command", "follow",
-              "query", "limit", "from", "since", "format", "ref", "value", "action"):
+              "query", "limit", "from", "since", "format", "ref", "value", "action", "steps"):
         if k in args:
             r[k] = args[k]
     if aid in ("ui.snapshot", "ui.query"):
@@ -549,6 +562,19 @@ def make_plan(request, desk, apps, store=None, now_ms=None):
     plan["hash"] = digest({"p": principal, "o": {k: origin.get(k) for k in ("monitor", "workspace", "window")},
                            "s": [(s["action"], s["resolved"]) for s in out]})
     return plan
+
+
+def public_plan(plan):
+    if plan["tier"] != 2:
+        return plan
+
+    def mask(step):
+        if step["action"] not in cat.UI_WRITES:
+            return step
+        return dict(step, **{key: {} for key in ("args", "resolved") if key in step})
+
+    return dict(plan, steps=[mask(s) for s in plan["steps"]],
+                request=dict(plan["request"], steps=[mask(s) for s in plan["request"]["steps"]]))
 
 
 def predicate(name, r, desk, ctx, backend):
@@ -720,7 +746,8 @@ class _Effects:
 class Executor:
     """Runs plans against a backend (kuwai_act_live.LiveBackend, or the test simulator)."""
 
-    def __init__(self, backend, store):
+    def __init__(self, backend, store, *, confirm=True):
+        self.confirm = confirm
         self.b = backend
         self.store = store
 
@@ -774,11 +801,11 @@ class Executor:
         self.store.audit(ts=self.b.wall_ms(), principal=plan["principal"], plan_id=plan["plan_id"], phase="plan",
                          tier=plan["tier"], actions=[s["action"] for s in plan["steps"]],
                          args_hash=[digest(s["args"]) for s in plan["steps"]], ok=True)
-        return plan
+        return public_plan(plan)
 
     def check(self, request):
         desk = self.desk()
-        return make_plan(request, desk, self.apps(), self.store, self.b.wall_ms())
+        return public_plan(make_plan(request, desk, self.apps(), self.store, self.b.wall_ms()))
 
     def _rate(self, principal, n):
         if not principal.startswith("agent:"):
@@ -806,6 +833,61 @@ class Executor:
         if changed:
             self.store.save_leases(leases)
 
+    def _confirmation(self, method, arg):
+        ok, raw = self.b.ipc("actConfirm", method, arg)
+        try:
+            reply = json.loads(raw) if ok else None
+        except (TypeError, ValueError):
+            reply = None
+        if not isinstance(reply, dict):
+            raise Denied("needs_confirmation")
+        return reply
+
+    def _approved_request(self, request):
+        deadline = time.monotonic() + cat.BY_ID[request["action"]]["timeout_ms"] / 1000
+        reply = self._confirmation("submit", canon(request))
+        nonce = reply.get("id")
+        if reply.get("ok") is True and isinstance(nonce, str) and nonce:
+            while time.monotonic() < deadline:
+                reply = self._confirmation("poll", nonce)
+                if reply.get("status") == "approved" and time.monotonic() < deadline:
+                    return nonce
+                if reply.get("status") != "pending":
+                    break
+                time.sleep(0.2)
+        self._refuse_ui(reply)
+
+    @staticmethod
+    def _refuse_ui(reply):
+        reason = reply.get("error")
+        if reason in ("locked", "away"):
+            raise Denied("locked")
+        if reason in ("denied", "privacy_sharing", "confirmation_queue_full", "changed"):
+            raise Denied(reason)
+        if reply.get("status") == "denied" and reason != "timeout":
+            raise Denied("denied")
+        raise Denied("needs_confirmation")
+
+    def _ui_write(self, aid, resolved, effects, ctx):
+        if aid == "ui.act":
+            steps = resolved["steps"]
+        else:
+            steps = [dict(resolved, action=resolved.get("action", "set" if aid == "ui.set" else "press"))]
+        request = {"principal": effects.plan["principal"], "action": aid, "steps": steps}
+        nonce = self._approved_request(request)
+        effects.check(aid, self.desk())
+        delta = self._confirmation("execute", nonce)
+        done = delta.get("done")
+        if (type(done) is not int or not 0 <= done <= len(steps) or not isinstance(delta.get("results"), list)
+                or len(delta["results"]) != done or not isinstance(delta.get("changed"), list)
+                or not isinstance(delta.get("etag"), str) or delta.get("ok") is not (done == len(steps))):
+            self._refuse_ui(delta)
+        effects.count += done
+        ctx["ui"] = delta
+        if not delta["ok"]:
+            raise Denied("act_failed")
+        return True
+
     def apply(self, plan_id):
         t0 = self.b.now()
         plan = self.store.load_plan(plan_id)
@@ -831,10 +913,15 @@ class Executor:
             plan["status"] = "replaced"
             plan["replaced_by"] = fresh["plan_id"]
             plan["updated_ms"] = self.b.wall_ms()
-            self.store.save_plan(plan)
+            self.store.save_plan(public_plan(plan))
             return {"v": RESULT_VERSION, "ok": False, "changed": True, "plan_id": plan["plan_id"], "status": "changed",
-                    "say": SAY["changed"], "plan": fresh}
-        why = self._rate(plan["principal"], len(plan["steps"]))
+                    "say": SAY["changed"], "plan": public_plan(fresh)}
+        if not self.confirm and plan["tier"] == 2:
+            error = ActError("needs_confirmation").doc()
+            self._finish(plan, "refused", [], desk, t0, error=error)
+            return self._result(plan, "refused", [], t0, error=error)
+        cost = sum(len(s["resolved"]["steps"]) if s["action"] == "ui.act" else 1 for s in plan["steps"])
+        why = self._rate(plan["principal"], cost)
         if why:
             err = ActError(why).doc()
             return self._result(plan, "refused", [], t0, error=err)
@@ -860,7 +947,9 @@ class Executor:
                        "why": "pre_failed", "ms": round((self.b.now() - started) * 1000)}
                 if effects.count > count:
                     rec["partial"] = True
-                self._audit_step(plan, s, rec)
+                self._audit_step(plan, s, rec, e.code)
+            if "ui" in ctx:
+                rec["ui"] = ctx["ui"]
             receipts.append(rec)
             if ctx.get("last_window"):
                 last_window = ctx["last_window"]
@@ -875,7 +964,7 @@ class Executor:
             status = "stopped" if rec.get("why") == "pre_failed" else "failed"
             error = ActError(rec.get("why") or "post_failed", step=s["i"]).doc()
             break
-        plan["receipts"] = receipts
+        plan["receipts"] = [{k: v for k, v in rec.items() if k != "ui"} for rec in receipts]
         plan["undo_steps"] = undo_steps
         undone = self._undo(plan, effects, rollback=True) if status == "failed" else None
         if status in ("done", "failed"):
@@ -893,7 +982,7 @@ class Executor:
         plan["status"] = status
         plan["updated_ms"] = self.b.wall_ms()
         plan["ms"] = round((self.b.now() - t0) * 1000)
-        self.store.save_plan(plan)
+        self.store.save_plan(public_plan(plan))
 
     def _result(self, plan, status, receipts, t0, error=None, undone=None):
         r = {"v": RESULT_VERSION, "ok": status == "done", "plan_id": plan["plan_id"], "status": status,
@@ -921,6 +1010,8 @@ class Executor:
             r = resolve(desk)
         ctx.update(apps=apps, origin=plan["origin"], app=r.get("app"), window=r.get("window"), last_window=None)
         pre_ok = r.get("window", "") is not None and all(predicate(p, r, desk, ctx, self.b) for p in action["pre"])
+        if not pre_ok and s["action"] in cat.UI_WRITES:
+            raise Denied("needs_confirmation")
         if not pre_ok and not replanned:
             try:
                 fresh = resolve(desk)
@@ -954,7 +1045,13 @@ class Executor:
         write = partial(effects.call, s["action"], validate=validate)
         with self.b.watch() as w:
             try:
-                ok = self._act(s["action"], r, desk, ctx, write)
+                if s["action"] in ("ui.snapshot", "ui.query"):
+                    ctx["ui"] = self.ui_snapshot(r, plan["principal"])
+                    ok = True
+                elif s["action"] in cat.UI_WRITES:
+                    ok = self._ui_write(s["action"], r, effects, ctx)
+                else:
+                    ok = self._act(s["action"], r, desk, ctx, write)
             except (Denied, Ask):
                 raise
             except ActError:
@@ -973,10 +1070,10 @@ class Executor:
         self._audit_step(plan, s, rec)
         return rec
 
-    def _audit_step(self, plan, s, rec):
+    def _audit_step(self, plan, s, rec, reason=None):
         self.store.audit(ts=self.b.wall_ms(), principal=plan["principal"], plan_id=plan["plan_id"], phase="step",
                          step=s["i"], action=s["action"], args_hash=digest(s["args"]), tier=s["tier"],
-                         pre=rec["pre"], post=rec["post"], ok=rec["ok"], why=rec.get("why"), ms=rec.get("ms"))
+                         pre=rec["pre"], post=rec["post"], ok=rec["ok"], why=reason or rec.get("why"), ms=rec.get("ms"))
 
     def _wait_post(self, action, r, ctx, w):
         deadline = self.b.now() + action["timeout_ms"] / 1000.0
@@ -1051,23 +1148,6 @@ class Executor:
         kuwai_lua = b.has_kuwai_lua()
         if aid == "desk.state":
             return True
-        if aid in ("ui.snapshot", "ui.query"):
-            opts = {k: r[k] for k in ("panel", "query", "limit", "from", "since", "format") if k in r}
-            if desk["privacy"]["share_active"] is not False:
-                opts["redactUntrusted"] = True
-            ok, out = b.ipc("ui", "query" if aid == "ui.query" else "snapshot", json.dumps(opts, separators=(",", ":")))
-            if ok and out.strip():
-                try:
-                    ctx["ui"] = json.loads(out)
-                except ValueError:
-                    return False
-            return ok
-        if aid == "ui.set":
-            ok, _ = write(b.ipc, "test", "controlSet", r["ref"], json.dumps(r["value"], separators=(",", ":")), "false")
-            return ok
-        if aid == "ui.press":
-            ok, _ = write(b.ipc, "test", "controlPress", r["ref"], r.get("action", "press"), "false")
-            return ok
         if aid == "workspace.go":
             if kuwai_lua and r.get("n"):
                 return dispatch("kuwai.desktop(%s, %s)" % (lua_int(r["n"], 1, 10), lua_str(r["monitor"])))
@@ -1164,6 +1244,8 @@ class Executor:
         if aid == "media.control" and s["resolved"].get("command") in ("play", "pause", "play-pause"):
             st = (ctx.get("before_media") or {}).get("status")
             return {"kind": "media_back", "command": "play" if st == "Playing" else "pause"}
+        if aid in cat.UI_WRITES:
+            return {"kind": "none"}
         if aid == "panel.open":
             return {"kind": "panel_close", "panel": s["resolved"].get("panel")}
         if aid == "app.open" or aid == "app.focus_or_open":
@@ -1249,12 +1331,14 @@ class Executor:
             for i, u in reversed(list(enumerate(plan.get("undo_steps") or []))):
                 aid = plan["steps"][i]["action"]
                 effects.check(aid, self.desk())
+                if u["kind"] == "none":
+                    continue
                 if u["kind"] in ("nav", "kept"):
                     if rollback:
                         steps.append({"i": i, "kind": u["kind"], "ok": True})
                     continue
                 steps.append({"i": i, "kind": u["kind"], "ok": bool(self._undo_one(u, effects))})
-            nav_ok = plan["tier"] == 0 or self._restore_nav(plan["before"], effects)
+            nav_ok = not any(s["tier"] == 1 for s in plan["steps"]) or self._restore_nav(plan["before"], effects)
             result.update(ok=nav_ok and all(x["ok"] for x in steps), focus_back=nav_ok)
         except Denied as e:
             result.update(error=e.doc(), partial=effects.count > count)
@@ -1272,6 +1356,8 @@ class Executor:
         else:
             plan = next((p for p in self.store.recent_plans(50) if p.get("status") in ("done", "stopped")), None)
         if plan is None or plan.get("status") not in ("done", "stopped") or "before" not in plan:
+            raise ActError("nothing_to_undo")
+        if plan["tier"] == 2 and not any(s["tier"] == 1 for s in plan["steps"]):
             raise ActError("nothing_to_undo")
         result = self._undo(plan, _Effects(self, plan))
         status = "undone" if result["ok"] else "undo_partial"

@@ -63,6 +63,7 @@
     "shell/services/commandDone.mjs",
     "shell/services/commit.mjs",
     "shell/services/controlsRegistry.mjs",
+    "shell/services/actConfirm.mjs",
     "shell/services/dictation.mjs",
     "shell/services/dictationLive.mjs",
     "shell/services/dismiss.mjs",

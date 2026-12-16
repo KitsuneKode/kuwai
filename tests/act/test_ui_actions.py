@@ -25,14 +25,15 @@ def test_ui_actions_catalog_tiers_and_policy(tmp_path):
             {"action": "ui.set", "args": {"ref": "settings/bar/show-seconds", "value": True}},
             {"action": "ui.press", "args": {"ref": "settings/bar/reset", "action": "press"}},
         ):
-            with pytest.raises(act.ActError) as exc:
-                ex.plan({"v": 1, "principal": principal, "steps": [step]})
-            assert exc.value.code == "needs_confirmation"
+            p = ex.plan({"v": 1, "principal": principal, "steps": [step]})
+            assert p["tier"] == 2
+            assert ex.apply(p["plan_id"])["error"]["code"] == "needs_confirmation"
 
     with pytest.raises(act.ActError) as exc:
         ex.plan({"v": 1, "principal": "kuu", "steps": [{"action": "ui.set", "args": {"ref": "x", "value": 1}}]})
     assert exc.value.code == "kuu_suggests_only"
 
+    hy.advance(1)
     p = ex.plan({"v": 1, "principal": "agent:claude", "steps": [{"action": "ui.snapshot", "args": {"panel": "settings"}}]})
     assert p["tier"] == 0
     assert p["steps"][0]["resolved"]["format"] == "compact"

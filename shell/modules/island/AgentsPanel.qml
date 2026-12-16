@@ -64,12 +64,18 @@ FocusScope {
     readonly property var t3Threads: T3Code.liveItems.map(i => String(i.thread || "")).filter(t => t)
     Process {
         id: costProc
+        onExited: code => { if (code !== 0) ap.costs = null; }
         command: [Paths.bin + "/kuwai-agent-cost"].concat(ap.t3Threads)
         stdout: StdioCollector {
-            onStreamFinished: { try { const v = JSON.parse(text); if (v && v.available) ap.costs = v; } catch (e) {} }
+            onStreamFinished: {
+                try {
+                    const v = JSON.parse(text);
+                    ap.costs = v && v.available && !v.stale && v.today && v.threads ? v : null;
+                } catch (e) { ap.costs = null; }
+            }
         }
     }
-    Timer { interval: Theme.panelPollMs * 12; repeat: true; running: ap.visible && ap.budgeted; triggeredOnStart: true; onTriggered: if (!costProc.running) costProc.running = true }
+    Timer { interval: Theme.panelPollMs * 12; repeat: true; running: ap.visible && ap.budgeted; triggeredOnStart: true; onTriggered: if (!costProc.running) { ap.costs = null; costProc.running = true; } }
     function money(v) { return v >= 100 ? "$" + Math.round(v) : "$" + v.toFixed(2); }
     function costOf(thread) {
         const c = budgeted && costs && thread ? costs.threads[thread] : null;

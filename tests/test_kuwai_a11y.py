@@ -112,3 +112,10 @@ def test_kuwai_a11y_cli_check_passes_on_repo():
     res = subprocess.run([str(REPO / "bin" / "kuwai-a11y"), "--check"], capture_output=True, text=True)
     assert res.returncode == 0, res.stdout + res.stderr
     assert "a11y:" in res.stdout
+
+
+def test_a11y_output_can_be_closed_early():
+    with subprocess.Popen([str(REPO / "bin/kuwai-a11y"), "--json"], stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
+        proc.stdout.close()
+        assert b"BrokenPipeError" not in proc.stderr.read()
+        assert proc.wait(timeout=10) == 0
