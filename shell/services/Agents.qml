@@ -11,8 +11,8 @@ Singleton {
     id: root
 
     property real now: Date.now()
-    Timer {
-        interval: 60000; repeat: true
+    TickListener {
+        every: "minute"
         running: root.tally.limited > 0 || root.tally.needs > 0 || root.desktopFeed.length > 0
         triggeredOnStart: true
         onTriggered: root.now = Date.now()

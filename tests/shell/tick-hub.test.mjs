@@ -1,0 +1,144 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { functions } from "../helpers/qml.mjs";
+import { SURFACES } from "../helpers/surfaces.mjs";
+
+const read = p => readFileSync(new URL("../../" + p, import.meta.url), "utf8");
+const tick = read("shell/services/Tick.qml");
+const listener = read("shell/services/TickListener.qml");
+
+function timerBlocks(source) {
+    const out = [];
+    for (const m of source.matchAll(/\bTimer\s*\{/g)) {
+        let depth = 0, i = m.index + m[0].length - 1;
+        for (; i < source.length; i++) {
+            if (source[i] === "{") depth++;
+            else if (source[i] === "}" && --depth === 0) break;
+        }
+        out.push(source.slice(m.index, i + 1));
+    }
+    return out;
+}
+
+const runningOf = id => {
+    const block = timerBlocks(tick).find(b => b.includes("id: " + id));
+    return block.match(/running: ([^;\n]+)/)[1].trim();
+};
+
+describe("the shared tick", () => {
+    test("one timer per cadence, each counted by its listeners and asleep while the session is away", () => {
+        expect(tick).toMatch(/^pragma Singleton/);
+        expect(tick).toContain("readonly property bool awake: !Saver.sessionAway");
+        expect(timerBlocks(tick)).toHaveLength(3);
+        expect(runningOf("secondTimer")).toBe("root.secondListeners > 0 && root.awake");
+        expect(runningOf("fiveSecondTimer")).toBe("root.fiveSecondListeners > 0 && root.awake");
+        expect(runningOf("minuteTimer")).toBe("root.minuteListeners > 0 && root.awake");
+        for (const signal of ["second", "fiveSeconds", "minute"]) expect(tick).toContain(`signal ${signal}()`);
+    });
+
+    test("nothing runs with nobody listening, nothing runs while away", () => {
+        for (const id of ["secondTimer", "fiveSecondTimer", "minuteTimer"]) {
+            const running = new Function("root", "return " + runningOf(id));
+            for (const listeners of [0, 1, 3]) for (const awake of [true, false]) {
+                const root = { secondListeners: listeners, fiveSecondListeners: listeners, minuteListeners: listeners, awake };
+                expect(running(root)).toBe(listeners > 0 && awake);
+            }
+        }
+    });
+
+    test("listeners are counted per cadence and never go below zero", () => {
+        const s = functions("shell/services/Tick.qml", ["hold"], { secondListeners: 0, fiveSecondListeners: 0, minuteListeners: 0 });
+        s.hold("second", true); s.hold("second", true); s.hold("minute", true);
+        expect([s.secondListeners, s.fiveSecondListeners, s.minuteListeners]).toEqual([2, 0, 1]);
+        s.hold("second", false); s.hold("second", false); s.hold("second", false); s.hold("minute", false); s.hold("minute", false);
+        expect([s.secondListeners, s.fiveSecondListeners, s.minuteListeners]).toEqual([0, 0, 0]);
+        s.hold("hour", true);
+        expect([s.secondListeners, s.fiveSecondListeners, s.minuteListeners]).toEqual([0, 0, 0]);
+    });
+
+    test("the minute lands on the wall clock's minute, and is re-aimed on every start and every tick", () => {
+        const s = functions("shell/services/Tick.qml", ["untilMinute"], {});
+        for (let i = 0; i < 20; i++) {
+            const ms = s.untilMinute();
+            expect(ms).toBeGreaterThan(50);
+            expect(ms).toBeLessThanOrEqual(60050);
+        }
+        const minute = timerBlocks(tick).find(b => b.includes("id: minuteTimer"));
+        expect(minute).toContain("onRunningChanged: if (running) interval = root.untilMinute()");
+        expect(minute).toContain("onTriggered: { root.minute(); interval = root.untilMinute(); }");
+        expect(minute).not.toContain("restart()");
+    });
+});
+
+describe("a listener", () => {
+    test("holds its cadence only while running, once, and lets go when destroyed", () => {
+        const holds = [];
+        const s = functions("shell/services/TickListener.qml", ["sync"], {
+            every: "fiveSeconds", running: true, held: false,
+            Tick: { hold(every, on) { holds.push([every, on]); } },
+        });
+        s.sync(); s.sync();
+        expect(holds).toEqual([["fiveSeconds", true]]);
+        s.running = false; s.sync(); s.sync();
+        s.running = true; s.sync();
+        expect(holds).toEqual([["fiveSeconds", true], ["fiveSeconds", false], ["fiveSeconds", true]]);
+        expect(listener).toContain("Component.onDestruction: if (held) { held = false; Tick.hold(every, false); }");
+    });
+
+    test("hears only its own cadence, only while held, and catches up on start and on return like triggeredOnStart", () => {
+        expect(listener).toContain("readonly property bool live: held && Tick.awake");
+        expect(listener).toContain("onLiveChanged: if (live && triggeredOnStart) triggered()");
+        expect(listener).toContain("enabled: listener.held");
+        expect(listener).toContain('function onSecond() { if (listener.every === "second") listener.triggered(); }');
+        expect(listener).toContain('function onFiveSeconds() { if (listener.every === "fiveSeconds") listener.triggered(); }');
+        expect(listener).toContain('function onMinute() { if (listener.every === "minute") listener.triggered(); }');
+        expect(listener).not.toMatch(/\bTimer\s*\{/);
+    });
+});
+
+const MIGRATED = {
+    "shell/modules/island/IslandRest.qml": "second",
+    "shell/modules/island/MeetingPanel.qml": "second",
+    "shell/services/OllamaService.qml": "second",
+    "shell/modules/notifications/TodayRow.qml": "minute",
+    "shell/modules/island/CalendarPanel.qml": "minute",
+    "shell/services/Agents.qml": "minute",
+    "shell/services/Outputs.qml": "minute",
+    "shell/services/WallFx.qml": "minute",
+    "shell/services/PowerMode.qml": "fiveSeconds",
+    "shell/services/NetExtras.qml": "fiveSeconds",
+    "shell/services/Activity.qml": "fiveSeconds",
+    "shell/modules/island/GpuView.qml": "fiveSeconds",
+    "shell/modules/island/NetworkView.qml": "fiveSeconds",
+    "shell/modules/island/SecurityView.qml": "fiveSeconds",
+    "shell/modules/island/SystemPanel.qml": "fiveSeconds",
+};
+
+describe("the passive clocks share it", () => {
+    test("each of them listens on its cadence and keeps no repeating timer of that cadence", () => {
+        expect(Object.keys(MIGRATED).length).toBeGreaterThanOrEqual(15);
+        const passive = /interval:\s*(1000|5000|60000|Theme\.panelPollMs|60000 - \(Date\.now\(\) % 60000\) \+ 50)\s*[;\n]/;
+        for (const [file, every] of Object.entries(MIGRATED)) {
+            const src = read(file);
+            expect(src, file).toContain(`every: "${every}"`);
+            expect(src, file).toMatch(/\bTickListener\s*\{/);
+            for (const block of timerBlocks(src)) expect(passive.test(block) && /repeat: true|restart\(\)/.test(block), `${file}: ${block.slice(0, 80)}`).toBe(false);
+        }
+    });
+});
+
+describe("the big surfaces stay split", () => {
+    const parents = Object.keys(SURFACES);
+    test("the four former mega files are each under 900 lines, and so is every part split from them", () => {
+        expect(parents.sort()).toEqual([
+            "shell/modules/clipboard/ClipboardPanel.qml",
+            "shell/modules/island/IslandBar.qml",
+            "shell/modules/island/IslandSplit.qml",
+            "shell/modules/island/SettingsPanel.qml",
+        ]);
+        for (const file of parents.concat(...Object.values(SURFACES))) {
+            const lines = read(file).split("\n").length;
+            expect(lines, file).toBeLessThan(900);
+        }
+    });
+});

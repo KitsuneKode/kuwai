@@ -366,9 +366,10 @@ Item {
     }
 
     property real meetNow: Date.now()
-    Timer {
+    TickListener {
+        every: "second"
         running: Meeting.active && rest.onScreen
-        interval: 1000; repeat: true; triggeredOnStart: true
+        triggeredOnStart: true
         onTriggered: rest.meetNow = Date.now()
     }
 

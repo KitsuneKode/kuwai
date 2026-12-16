@@ -24,7 +24,7 @@ FocusScope {
     implicitWidth: Theme.panelS
     implicitHeight: Math.round(Math.min(ceiling, header.height + inset * 2 + Theme.s3 + (hasStatus ? status.height + Theme.s3 : 0) + body.implicitHeight))
 
-    Timer { running: panel.visible && Meeting.active; interval: 1000; repeat: true; triggeredOnStart: true; onTriggered: panel.now = Date.now() }
+    TickListener { every: "second"; running: panel.visible && Meeting.active; triggeredOnStart: true; onTriggered: panel.now = Date.now() }
 
     Component.onCompleted: {
         Meeting.startView = "";

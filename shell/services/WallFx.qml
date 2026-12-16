@@ -146,13 +146,10 @@ Singleton {
             }
         }
     }
-    readonly property bool away: Saver.sessionAway
-    Timer {
-        id: sunTimer
-        interval: 60000
-        repeat: true
+    TickListener {
+        every: "minute"
         triggeredOnStart: true
-        running: Settings.wallDayNight && !root.away
+        running: Settings.wallDayNight
         onTriggered: if (!sunProbe.running) sunProbe.running = true
     }
     Process {

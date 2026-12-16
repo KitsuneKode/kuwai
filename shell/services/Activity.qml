@@ -235,9 +235,8 @@ Singleton {
 
     Timer { id: disarm; interval: Theme.undoMs; onTriggered: { root.armedKey = ""; root.armedAction = ""; } }
 
-    Timer {
-        interval: Theme.panelPollMs
-        repeat: true
+    TickListener {
+        every: "fiveSeconds"
         running: root.watchers > 0 && !root.failed
         onTriggered: if (A.overdue({ ready: root.ready, refreshing: root.refreshing, lastAt: root.lastAt, waitFrom: root.waitFrom, now: Date.now(), poll: Theme.panelPollMs })) root.failed = true
     }
