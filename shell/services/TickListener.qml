@@ -16,8 +16,9 @@ QtObject {
         held = running;
         Tick.hold(every, held);
     }
+    function fireStart() { if (live && triggeredOnStart) triggered(); }
     onRunningChanged: sync()
-    onLiveChanged: if (live && triggeredOnStart) triggered()
+    onLiveChanged: if (live && triggeredOnStart) Qt.callLater(fireStart)
     Component.onCompleted: sync()
     Component.onDestruction: if (held) { held = false; Tick.hold(every, false); }
 
