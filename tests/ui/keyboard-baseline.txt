@@ -73,7 +73,7 @@ shell/modules/island/MediaPanel.qml#artArea:MouseArea:1 # Enter or G goes to the
 shell/modules/island/MediaPanel.qml#ctxArea:MouseArea:1 # L loves the song or copies the link
 shell/modules/island/MediaPanel.qml#trackArea:MouseArea:1 # Left and Right seek (Shift for 30 s)
 shell/modules/island/NotifPeek.qml#copy:TapHandler:1 # Down opens it, as the tap does
-shell/modules/island/ThemeCard.qml#card:MouseArea:1 # F favourites the chosen theme
+shell/modules/island/ThemeCard.qml#starArea:MouseArea:1 # F or Ctrl+D favourites the chosen theme
 shell/modules/island/TrayRow.qml#area:MouseArea:1 # tray icons have no keyboard path yet (see the report)
 shell/modules/island/UpdatesPanel.qml#aurCheck:TapHandler:1 # the row is the Tab stop; Space includes or leaves it out
 shell/modules/island/UpdatesPanel.qml#fpCheck:TapHandler:1 # the row is the Tab stop; Space includes or leaves it out

@@ -181,12 +181,14 @@ Flickable {
                         visible: picker.mode === "saver"
                         text: "Use and show"
                         onClicked: picker.previewSaver()
+                        onChangeRequested: (value, details) => picker.refocus(details)
                     }
                     Ui.Button {
                         height: Theme.sp(30); size: Theme.tSub
                         visible: picker.canPreview
                         text: picker.previewPlaying ? "Stop preview" : "Preview"
                         onClicked: picker.previewPlaying = !picker.previewPlaying
+                        onChangeRequested: (value, details) => picker.refocus(details)
                     }
                 }
                 Timer { id: previewDwell; property bool ready: false; interval: 250; onTriggered: ready = true }
@@ -255,6 +257,25 @@ Flickable {
                         icon: inUse ? "check" : ""
                         text: picker.applyLabel(preview.it)
                         onClicked: picker.apply(picker.current)
+                        onChangeRequested: (value, details) => picker.refocus(details)
+                    }
+                    Row {
+                        visible: picker.mode === "themes" && !!preview.it
+                        spacing: Theme.s2
+                        Ui.Button {
+                            id: favBtn
+                            readonly property bool fav: !!preview.it && picker.favs.includes(preview.it.name)
+                            anchors.verticalCenter: parent.verticalCenter
+                            height: Theme.sp(30); size: Theme.tSub
+                            kind: "quiet"
+                            icon: "star"; iconStyle: fav ? "fill" : "bold"
+                            tone: fav ? Theme.yellow : Theme.textSecondary
+                            text: fav ? "In favourites" : "Add to favourites"
+                            label: (fav ? "Remove from favourites" : "Add to favourites") + " (F)"
+                            onClicked: picker.toggleFav(picker.current)
+                            onChangeRequested: (value, details) => picker.refocus(details)
+                        }
+                        KeyCap { anchors.verticalCenter: parent.verticalCenter; text: "F" }
                     }
                     Ui.Button {
                         visible: picker.mode === "lock" && !!preview.it
@@ -264,6 +285,7 @@ Flickable {
                         elideText: true
                         text: "Open preview"
                         onClicked: picker.previewLockOrLogin()
+                        onChangeRequested: (value, details) => picker.refocus(details)
                     }
                     Row {
                         visible: picker.mode === "wallpapers" && Settings.wallDayNight && !!preview.it && !!preview.it.path
@@ -281,6 +303,7 @@ Flickable {
                                 icon: modelData === "day" ? "sun" : "moon"
                                 text: modelData === "day" ? (paired ? "Day ✓" : Theme.textScale >= 1.5 ? "Day" : "Set day") : (paired ? "Night ✓" : Theme.textScale >= 1.5 ? "Night" : "Set night")
                                 onClicked: picker.pairWall(modelData)
+                                onChangeRequested: (value, details) => picker.refocus(details)
                             }
                         }
                     }
@@ -327,6 +350,7 @@ Flickable {
                     visible: picker.needsRender && KoiRender.state !== "rendering"
                     text: KoiRender.state === "failed" ? "Retry render" : "Render loop"
                     onClicked: { picker.touched = true; KoiRender.start(); }
+                    onChangeRequested: (value, details) => picker.refocus(details)
                 }
                 Label {
                     visible: text !== "" && !picker.needsRender && !applyLine.visible
@@ -379,6 +403,7 @@ Flickable {
                     options: [{ id: "both", label: "Lock & login" }, { id: "lock", label: "Lock" }, { id: "login", label: "Login" }]
                     current: picker.lockTarget
                     onPicked: id => picker.lockTarget = id
+                    onChangeRequested: (value, details) => picker.refocus(details)
                 }
             }
             Column {
@@ -398,6 +423,7 @@ Flickable {
                         .concat(picker.liveOutput && !picker.liveDisplays.includes(picker.liveOutput) ? [{ id: picker.liveOutput, label: picker.liveOutput + " (offline)" }] : [])
                     current: picker.liveOutput
                     onPicked: output => picker.liveOutput = output
+                    onChangeRequested: (value, details) => picker.refocus(details)
                 }
             }
             Item {
@@ -453,6 +479,7 @@ Flickable {
                 options: [{ id: "theme", label: "Theme" }, { id: "auto", label: "Wallpaper" }, { id: "dark", label: "Dark" }, { id: "light", label: "Light" }]
                 current: picker.colorMode
                 onPicked: id => picker.setColorMode(id)
+                onChangeRequested: (value, details) => picker.refocus(details)
             }
         }
     }

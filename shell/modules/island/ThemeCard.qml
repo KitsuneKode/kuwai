@@ -14,6 +14,7 @@ Item {
     required property int index
     readonly property bool on: index === picker.current
     readonly property bool isCurrent: picker.isItemCurrent(modelData)
+    readonly property bool isFav: picker.mode === "themes" && picker.favs.includes(modelData.name)
     readonly property string applied: picker.mode === "lock" ? picker.lockBadge(modelData)
         : isCurrent ? "In use" : picker.mode === "wallpapers" && !picker.wallTarget && modelData.path
         ? Object.keys(picker.info.screenWallpapers || {}).filter(s => picker.info.screenWallpapers[s] === modelData.path).join(", ") : ""
@@ -22,6 +23,7 @@ Item {
     Accessible.name: picker.displayName(card.modelData)
     Accessible.selected: card.on
     Accessible.description: card.applied
+    HoverHandler { id: cardHover }
 
     ClippingRectangle {
         id: shot
@@ -189,7 +191,7 @@ Item {
         spacing: 6
         Label {
             anchors.verticalCenter: parent.verticalCenter
-            width: parent.width - (picker.mode === "themes" ? Theme.sp(30) : 0)
+            width: parent.width - (starBox.visible ? starBox.width + parent.spacing : 0)
             wrapMode: picker.mode === "wallpapers" || picker.mode === "lock" ? Text.Wrap : Text.NoWrap
             maximumLineCount: picker.mode === "wallpapers" || picker.mode === "lock" ? 2 : 1
             elide: Text.ElideRight
@@ -198,24 +200,37 @@ Item {
             color: card.on ? Theme.textPrimary : Theme.textSecondary
         }
         Item {
+            id: starBox
             visible: picker.mode === "themes"
             anchors.verticalCenter: parent.verticalCenter
-            width: 24; height: 24
+            width: Theme.sp(28); height: width
+            opacity: card.isFav || card.on || cardArea.containsMouse || cardHover.hovered || starArea.containsMouse ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: Theme.hoverMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+            Rectangle {
+                anchors.fill: parent
+                radius: height / 2
+                color: starArea.containsMouse ? Theme.rowHover : "transparent"
+                Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
+            }
             Icon {
                 anchors.centerIn: parent
                 name: "star"
-                style: picker.favs.includes(card.modelData.name) ? "fill" : "auto"
+                style: card.isFav ? "fill" : "bold"
                 size: Theme.sp(Theme.tSub)
-                color: picker.favs.includes(card.modelData.name) ? Theme.yellow : (card.on ? Theme.textTertiary : "transparent")
+                color: card.isFav ? Theme.yellow : starArea.containsMouse ? Theme.textPrimary : Theme.textTertiary
+                scale: starArea.pressed ? Theme.pressScaleSmall : starArea.containsMouse && !Theme.reduceMotion ? 1.15 : 1
+                Behavior on scale { NumberAnimation { duration: starArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
             }
             MouseArea {
+                id: starArea
                 anchors.fill: parent
+                hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: picker.toggleFav(card.index)
+                onClicked: { picker.toggleFav(card.index); picker.toGrid(); }
                 Accessible.role: Accessible.CheckBox
                 Accessible.name: "Favourite " + card.modelData.name.replace(/-/g, " ")
                 Accessible.checkable: true
-                Accessible.checked: picker.favs.includes(card.modelData.name)
+                Accessible.checked: card.isFav
                 Accessible.onPressAction: picker.toggleFav(card.index)
                 Accessible.onToggleAction: picker.toggleFav(card.index)
             }
@@ -226,7 +241,7 @@ Item {
         anchors.fill: shot
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        onClicked: { picker.touched = true; picker.current = card.index; }
+        onClicked: { picker.touched = true; picker.current = card.index; picker.toGrid(); }
         onDoubleClicked: { picker.touched = true; picker.current = card.index; if (!card.modelData.pond || card.modelData.path) picker.apply(card.index); }
         Accessible.role: Accessible.ListItem
         Accessible.name: picker.displayName(card.modelData)

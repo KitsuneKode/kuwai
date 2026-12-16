@@ -197,7 +197,7 @@ test('Themes: arrows in the filter keep the keyboard there, and the first Down h
 test('Themes: hovering a card only tints it; a click selects, a double click or Apply applies', () => {
   const area = theme.slice(theme.indexOf('id: cardArea'), theme.indexOf('Accessible.onPressAction: picker.apply(card.index)'));
   expect(area).not.toMatch(/onPositionChanged|onEntered|containsMouse/);
-  expect(area).toMatch(/onClicked: \{ picker\.touched = true; picker\.current = card\.index; \}/);
+  expect(area).toMatch(/onClicked: \{ picker\.touched = true; picker\.current = card\.index; picker\.toGrid\(\); \}/);
   expect(area).toMatch(/onDoubleClicked: \{ picker\.touched = true; picker\.current = card\.index; if \(!card\.modelData\.pond \|\| card\.modelData\.path\) picker\.apply\(card\.index\); \}/);
   expect(theme).toMatch(/border\.width: card\.on \? 2 : cardArea\.containsMouse \? 1 : 0/);
   expect(theme).toMatch(/onClicked: picker\.apply\(picker\.current\)/);
@@ -208,7 +208,7 @@ test('Themes: favouriting keeps the selection on the same theme after the favour
   const later = [];
   const positioned = [];
   const scope = {
-    mode: 'themes', current: 1, touched: false, favs: [],
+    mode: 'themes', current: 1, touched: false, favs: [], favsOnly: false, said() {},
     items: [{ name: 'a' }, { name: 'b' }, { name: 'c' }],
     Settings: { set(_, v) { scope.favs = v; scope.items = [{ name: 'b' }, { name: 'a' }, { name: 'c' }]; } },
     Qt: { callLater: fn => later.push(fn) },

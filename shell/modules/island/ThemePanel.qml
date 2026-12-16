@@ -344,10 +344,12 @@ FocusScope {
         : mode === "themes"
         ? info.themes.slice().sort((a, b) => (favs.includes(b.name) - favs.includes(a.name)) || a.name.toLowerCase().localeCompare(b.name.toLowerCase()))
         : info.wallpapers
+    property bool favsOnly: false
     readonly property var items: {
         const q = searchQuery.trim().toLowerCase();
-        if (!q || !listed) return baseItems;
-        return baseItems.filter(it => String(it.name || "").replace(/-/g, " ").toLowerCase().includes(q));
+        const base = favsOnly && mode === "themes" ? baseItems.filter(it => favs.includes(it.name)) : baseItems;
+        if (!q || !listed) return base;
+        return base.filter(it => String(it.name || "").replace(/-/g, " ").toLowerCase().includes(q));
     }
     property int current: 0
     property string colorMode: (info.modes || ["theme", "auto", "dark", "light"])[info.mode || 0]
@@ -415,7 +417,7 @@ FocusScope {
         loops: Animation.Infinite
     }
     readonly property bool listed: mode === "themes" || mode === "wallpapers" || mode === "lock"
-    onModeChanged: { touched = false; searchOpen = false; searchQuery = ""; showPacks = false; previewPlaying = false; current = Math.max(0, items.findIndex(x => isItemCurrent(x))); grid.positionViewAtIndex(current, GridView.Center); }
+    onModeChanged: { touched = false; favsOnly = false; searchOpen = false; searchQuery = ""; showPacks = false; previewPlaying = false; current = Math.max(0, items.findIndex(x => isItemCurrent(x))); grid.positionViewAtIndex(current, GridView.Center); }
 
     function apply(i) {
         const it = items[i];
@@ -545,15 +547,24 @@ FocusScope {
         const k = f.indexOf(it.name);
         if (k >= 0) f.splice(k, 1); else f.push(it.name);
         Settings.set("favoriteThemes", f);
-        touched = true;
+        touched = true; favsOnly = favsOnly && f.length > 0;
+        said(k < 0 ? "Added to favourites" : "Removed from favourites");
         Qt.callLater(() => picker.reselect(it.name));
+    }
+    function toggleFavsOnly() {
+        if (mode !== "themes") return;
+        if (!favsOnly && !favs.length) { said("No favourites yet · F adds one"); return; }
+        const was = onIt ? onIt.name : "";
+        favsOnly = !favsOnly; touched = true; said(favsOnly ? "Showing favourites" : "Showing every theme");
+        Qt.callLater(() => picker.reselect(was));
     }
     function reselect(name) {
         const j = items.findIndex(x => x.name === name);
-        if (j < 0) return;
-        current = j;
-        grid.positionViewAtIndex(j, GridView.Contain);
+        current = j >= 0 ? j : Math.max(0, Math.min(current, items.length - 1));
+        grid.positionViewAtIndex(current, GridView.Contain);
     }
+    function pickRandom() { if (items.length > 1) show((current + 1 + Math.floor(Math.random() * (items.length - 1))) % items.length); }
+    function refocus(details) { if (details && details.reason === "press") Qt.callLater(picker.toGrid); }
     property Item cards: null
     function toGrid() {
         searchInput.focus = false;
@@ -615,14 +626,22 @@ FocusScope {
         if (k === Qt.Key_G && mode === "wallpapers") { togglePacks(); return true; }
         if (k === Qt.Key_S && mode === "wallpapers" && (wallTargets.length > 1 || wallTarget)) { cycleWallTarget(); return true; }
         if (k === Qt.Key_F && mode === "themes") { toggleFav(current); return true; }
+        if (k === Qt.Key_R && !searchOpen) { pickRandom(); return true; }
         if (k === Qt.Key_P && mode === "saver") { previewSaver(); return true; }
         if (k === Qt.Key_P && mode === "lock") { previewLockOrLogin(); return true; }
+        return false;
+    }
+    function chord(k, m) {
+        const held = m & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier | Qt.ShiftModifier);
+        if (held === Qt.AltModifier && k >= Qt.Key_1 && k < Qt.Key_1 + modes.length) { mode = modes[k - Qt.Key_1]; return true; }
+        if (held === Qt.ControlModifier && k === Qt.Key_D && mode === "themes") { toggleFav(current); return true; }
         return false;
     }
     function gridKey(event) {
         const k = event.key, m = event.modifiers;
         const step = Nav.tabCycle(k, m);
         if (step) { mode = modes[Nav.cycleIndex(modes.indexOf(mode), modes.length, step)]; return true; }
+        if (chord(k, m)) return true;
         if (showPacks) return Nav.bare(m) && k === Qt.Key_G && verb(k);
         if (k === Qt.Key_Question || (k === Qt.Key_Slash && (m & Qt.ShiftModifier))) { guide = !guide; return true; }
         const navKey = Nav.navigates(k, gridKeys.options()) || Nav.activates(k);
@@ -632,6 +651,7 @@ FocusScope {
         if (k === Qt.Key_Space && mode === "lock") { if (onIt && !event.isAutoRepeat && !Nav.chorded(m)) previewLockOrLogin(); return true; }
         if (k === Qt.Key_Space) { if (canPreview && !event.isAutoRepeat) previewPlaying = !previewPlaying; return true; }
         if (Nav.navigates(k, gridKeys.options())) { if (!Nav.chorded(m)) gridKeys.handle(event); return !Nav.chorded(m); }
+        if (k === Qt.Key_F && mode === "themes" && (m & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier | Qt.ShiftModifier)) === Qt.ShiftModifier) { toggleFavsOnly(); return true; }
         if (Nav.bare(m) && verb(k)) return true;
         if (listed && Nav.printable(event.text, m)) { openFilter(event.text); return true; }
         return false;
@@ -652,6 +672,7 @@ FocusScope {
             options: [{ id: "themes", label: "Themes" }, { id: "wallpapers", label: "Wallpapers" }, { id: "lock", label: "Lock" }, { id: "live", label: "Live" }, { id: "saver", label: "Screensaver" }]
             current: picker.mode
             onPicked: id => picker.mode = id
+            onChangeRequested: (value, details) => picker.refocus(details)
         }
         Ui.Button {
             id: guideBtn
@@ -668,9 +689,18 @@ FocusScope {
             text: picker.showPacks ? "Back to wallpapers" : "Get more"
             onClicked: picker.togglePacks()
         }
+        Ui.Button {
+            id: favPill; height: Theme.sp(30); size: Theme.tSub
+            visible: picker.mode === "themes" && !picker.showPacks && (picker.favs.length > 0 || picker.favsOnly) && x >= tabs.x + tabs.width + Theme.s2
+            anchors { right: guideBtn.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
+            kind: picker.favsOnly ? "primary" : "secondary"; icon: "star"; iconStyle: picker.favsOnly ? "fill" : "bold"
+            text: "Favourites"; label: picker.favsOnly ? "Show every theme (Shift+F)" : "Show favourites only (Shift+F)"
+            onClicked: picker.toggleFavsOnly()
+            onChangeRequested: (value, details) => picker.refocus(details)
+        }
         Label {
             visible: !picker.searchOpen && picker.mode !== "wallpapers" && x >= tabs.x + tabs.width + Theme.s2
-            anchors { right: guideBtn.left; rightMargin: 14; verticalCenter: parent.verticalCenter }
+            anchors { right: favPill.visible ? favPill.left : guideBtn.left; rightMargin: 14; verticalCenter: parent.verticalCenter }
             text: picker.mode === "saver" ? (Settings.screensaverWhen === "off" ? "Off · Settings → Screensaver"
                     : (Settings.screensaverWhen === "caffeine" ? "With Caffeine on" : "Before the lock") + " · after " + Idle.saverAfterText + " · P to use and show")
                 : picker.mode === "lock" ? (picker.lockLoginSplit ? "Separate lock & login" : "Lock & login")
@@ -679,7 +709,7 @@ FocusScope {
         }
         Rectangle {
             visible: picker.searchOpen && picker.listed
-            anchors { right: guideBtn.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
+            anchors { right: favPill.visible ? favPill.left : guideBtn.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
             width: Theme.sp(210); height: Theme.sp(30); radius: Theme.r2
             color: Theme.pill
             border.width: 1; border.color: searchInput.activeFocus ? Theme.accent : Theme.edge(2)
@@ -698,7 +728,11 @@ FocusScope {
                 Keys.onDownPressed: { Island.noteKey(); picker.filterStep(1); }
                 Keys.onEscapePressed: { Island.noteKey(); Island.back(); }
                 Keys.onReturnPressed: event => { Island.noteKey(); if (!event.isAutoRepeat) picker.apply(picker.current); }
-                Keys.onEnterPressed: event => { Island.noteKey(); if (!event.isAutoRepeat) picker.apply(picker.current); }
+                Keys.onPressed: event => {
+                    if (event.key !== Qt.Key_Enter && !picker.chord(event.key, event.modifiers)) return;
+                    Island.noteKey(); event.accepted = true;
+                    if (event.key === Qt.Key_Enter && !event.isAutoRepeat) picker.apply(picker.current);
+                }
                 Label {
                     visible: !searchInput.text
                     anchors.verticalCenter: parent.verticalCenter
@@ -762,12 +796,12 @@ FocusScope {
         Label {
             width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
             text: picker.info.hyde === false ? "Themes and wallpapers come from HyDE, which isn't installed"
-                : picker.mode === "themes" ? "No themes found" : picker.useLook ? "No wallpapers yet" : "This theme has no wallpapers of its own"
+                : picker.mode === "themes" ? (picker.favsOnly ? "No favourites match" : "No themes found") : picker.useLook ? "No wallpapers yet" : "This theme has no wallpapers of its own"
             size: Theme.tSub; weight: Theme.wSemibold; color: Theme.textSecondary
         }
         Label {
             width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
-            text: picker.info.hyde === false ? "Live wallpapers and screensavers (their tabs) work without it." : "How to add (top right, or ?) shows where they go."
+            text: picker.info.hyde === false ? "Live wallpapers and screensavers (their tabs) work without it." : picker.favsOnly ? "Shift+F shows every theme." : "How to add (top right, or ?) shows where they go."
             size: Theme.tFootnote; color: Theme.textTertiary
         }
     }
@@ -811,7 +845,8 @@ FocusScope {
     Row {
         id: themeHints
         anchors { left: parent.left; leftMargin: 22; bottom: parent.bottom; bottomMargin: 14 }
-        visible: !picker.showPacks && picker.items.length > 0 && Theme.textScale <= 1.5 && x + width <= side.x - Theme.s2
+        visible: !picker.showPacks && picker.items.length > 0 && Theme.textScale <= 1.5
+        readonly property real room: side.x - Theme.s2 - x
         spacing: 14
         Repeater {
             model: [["← → ↑ ↓", "Choose"], ...((picker.needsRender && KoiRender.state === "rendering") ? [] : [["↵", picker.needsRender ? "Render" : picker.mode === "saver" ? "Use" : "Apply"]]),
@@ -820,10 +855,13 @@ FocusScope {
                 .concat(picker.mode === "saver" ? [["P", "Use and show"]] : [])
                 .concat(picker.mode === "lock" ? [["space", "Open preview"]] : [])
                 .concat(picker.mode === "themes" ? [["F", "Favourite"]] : [])
+                .concat(picker.mode === "themes" && (picker.favs.length || picker.favsOnly) ? [["Shift+F", picker.favsOnly ? "All themes" : "Favourites"]] : [])
                 .concat(picker.mode === "wallpapers" ? [["G", "Get more"]] : [])
                 .concat(picker.mode === "wallpapers" && (picker.wallTargets.length > 1 || picker.wallTarget) ? [["S", picker.wallTarget || "All screens"]] : [])
+                .concat(picker.items.length > 1 && !picker.searchOpen ? [["R", "Random"]] : []).concat([["Alt+1–5", "Tabs"]])
             Row {
                 required property var modelData
+                visible: x + width <= themeHints.room
                 spacing: 6
                 KeyCap { anchors.verticalCenter: parent.verticalCenter; text: parent.modelData[0] }
                 Label { anchors.verticalCenter: parent.verticalCenter; text: parent.modelData[1]; size: Theme.tFootnote; color: Theme.textTertiary }
