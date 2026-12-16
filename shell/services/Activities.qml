@@ -128,7 +128,7 @@ Singleton {
         }
         onLoadFailed: root.shazamListening = false
     }
-    Timer { interval: 5000; repeat: true; running: root.shazamListening; onTriggered: shazamAlive.reload() }
+    TickListener { every: "fiveSeconds"; running: root.shazamListening; onTriggered: shazamAlive.reload() }
     property real lastDetection: 0
     property bool historyRead: false
     FileView {
@@ -274,7 +274,7 @@ Singleton {
     function camCheck() { camSoon.restart(); }
     // Events come in bursts (a window opening is several): one read after.
     Timer { id: camSoon; interval: 250; onTriggered: camRef.reload() }
-    Timer { interval: 5000; repeat: true; running: root.camAwake && root.camInUse; onTriggered: camRef.reload() }
+    TickListener { every: "fiveSeconds"; running: root.camAwake && root.camInUse; onTriggered: camRef.reload() }
     onCamAwakeChanged: if (camAwake) camCheck()
     onCamStreamsChanged: camCheck()
     Connections {

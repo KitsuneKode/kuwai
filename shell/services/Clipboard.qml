@@ -264,7 +264,7 @@ Singleton {
     Timer { id: recStartLater; interval: 260; onTriggered: recCmd.running = true }
     Process { id: recCmd }
     // A crashed recorder cannot update its state file; check only while recording.
-    Timer { interval: Theme.panelPollMs; repeat: true; running: root.kuwaiRecSince > 0; onTriggered: { if (!recCheck.running) recCheck.running = true; } }
+    TickListener { every: "fiveSeconds"; running: root.kuwaiRecSince > 0; onTriggered: { if (!recCheck.running) recCheck.running = true; } }
     Process { id: recCheck; command: [root.recBin, "status"] }
     FileView {
         path: root.kuwaiRecSince > 0 ? root.recState + ".meta.json" : ""
@@ -349,9 +349,8 @@ Singleton {
         onLoaded: root.checkReaperContractAlive(text())
         onLoadFailed: { if (root.reaperContractOk) root.clearReaperContract(); }
     }
-    Timer {
-        interval: Theme.panelPollMs
-        repeat: true
+    TickListener {
+        every: "fiveSeconds"
         running: root.reaperContractLive && root.reaperContractPid !== ""
         onTriggered: reaperContractAlive.reload()
     }
@@ -419,9 +418,8 @@ Singleton {
         }
         onLoadFailed: { if (!root.reaperContractOk) root.clearReaperRec(); }
     }
-    Timer {
-        interval: Theme.panelPollMs
-        repeat: true
+    TickListener {
+        every: "fiveSeconds"
         running: !root.reaperContractOk && root.reaperRecSince > 0 && root.reaperRecPid !== ""
         onTriggered: reaperRecAlive.reload()
     }

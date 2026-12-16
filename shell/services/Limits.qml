@@ -300,9 +300,8 @@ Singleton {
         syncReader();
     }
     onReaderActiveChanged: syncReader()
-    Timer {
-        interval: 60000
-        repeat: true
+    TickListener {
+        every: "minute"
         running: !root.away && (root.exhausted.length > 0 || root.quotaApproaching.length > 0 || root.panelShown || root.centerShown)
         onTriggered: { root.now = Date.now(); root.scan(); }
     }

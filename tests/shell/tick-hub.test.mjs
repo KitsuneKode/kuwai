@@ -127,11 +127,32 @@ const MIGRATED = {
     "shell/modules/island/NetworkView.qml": "fiveSeconds",
     "shell/modules/island/SecurityView.qml": "fiveSeconds",
     "shell/modules/island/SystemPanel.qml": "fiveSeconds",
+    "shell/modules/assistant/ai/ChatMessage.qml": "second",
+    "shell/services/Ports.qml": "second",
+    "shell/services/Activities.qml": "fiveSeconds",
+    "shell/services/Kittymux.qml": "fiveSeconds",
+    "shell/services/Battery.qml": "minute",
+    "shell/services/Limits.qml": "minute",
+    "shell/modules/island/AgentsPanel.qml": "minute",
 };
+
+const AWAKE_ONLY = [
+    ["shell/services/Alarms.qml", "running: root.armed.length > 0"],
+    ["shell/services/Alarms.qml", "running: root.ringing !== null"],
+    ["shell/modules/lock/Lock.qml", "root.lockedUntil > root.now"],
+    ["shell/components/ClockFace.qml", "running: face.running"],
+    ["shell/services/Display.qml", "id: screenRollbackTick"],
+    ["shell/services/T3Code.qml", "running: root.away && root.running > 0"],
+    ["shell/services/Clipboard.qml", "running: root.expiring.length > 0"],
+    ["shell/services/Idle.qml", "running: Settings.idleOwner === \"hypridle\""],
+    ["shell/services/Meeting.qml", "running: follow.running && !root.active"],
+    ["shell/modules/overview/Overview.qml", "running: root.holding"],
+    ["shell/services/Switcher.qml", "running: root.shown"],
+];
 
 describe("the passive clocks share it", () => {
     test("each of them listens on its cadence and keeps no repeating timer of that cadence", () => {
-        expect(Object.keys(MIGRATED).length).toBeGreaterThanOrEqual(15);
+        expect(Object.keys(MIGRATED).length).toBeGreaterThanOrEqual(22);
         const passive = /interval:\s*(1000|5000|60000|Theme\.panelPollMs|60000 - \(Date\.now\(\) % 60000\) \+ 50)\s*[;\n]/;
         for (const [file, every] of Object.entries(MIGRATED)) {
             const src = read(file);
@@ -139,6 +160,21 @@ describe("the passive clocks share it", () => {
             expect(src, file).toMatch(/\bTickListener\s*\{/);
             for (const block of timerBlocks(src)) expect(passive.test(block) && /repeat: true|restart\(\)/.test(block), `${file}: ${block.slice(0, 80)}`).toBe(false);
         }
+    });
+});
+
+describe("what must run while the session is away keeps its own timer", () => {
+    test("alarms, the lock's clocks, a display rollback, secret expiry, idle ownership, a finished meeting's helper and capture holds never sleep with the tick", () => {
+        for (const [file, marker] of AWAKE_ONLY)
+            expect(timerBlocks(read(file)).some(b => b.includes(marker)), `${file}: ${marker}`).toBe(true);
+    });
+
+    test("the clipboard's recording checks listen on the tick; only its secret expiry keeps a timer", () => {
+        const clip = read("shell/services/Clipboard.qml");
+        expect(clip.match(/\bTickListener \{ every: "fiveSeconds"|\bTickListener \{\n\s*every: "fiveSeconds"/g)).toHaveLength(3);
+        const passive = timerBlocks(clip).filter(b => /interval:\s*(5000|Theme\.panelPollMs)\s*[;\n]/.test(b) && /repeat: true/.test(b));
+        expect(passive).toHaveLength(1);
+        expect(passive[0]).toContain("running: root.expiring.length > 0");
     });
 });
 

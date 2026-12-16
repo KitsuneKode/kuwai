@@ -207,10 +207,9 @@ Item {
             width: parent.width
             height: 22
             property int secs: 0
-            Timer {
+            TickListener {
+                every: "second"
                 running: waiting.visible
-                interval: 1000
-                repeat: true
                 onRunningChanged: if (running) waiting.secs = 0
                 onTriggered: waiting.secs++
             }

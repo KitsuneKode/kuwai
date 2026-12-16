@@ -392,8 +392,8 @@ Singleton {
         onExited: root.asksReady = true
     }
     // And while an agent waits, look again now and then (a watch can miss).
-    Timer {
-        interval: Theme.panelPollMs; repeat: true
+    TickListener {
+        every: "fiveSeconds"
         running: root.running.some(r => r.needs) && !Saver.locked && !Saver.showing
         onTriggered: askRead.running = true
     }

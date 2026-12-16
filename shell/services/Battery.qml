@@ -117,10 +117,9 @@ Singleton {
         target: Saver
         function onLockedChanged() { if (!Saver.locked) root.reconcile(); }
     }
-    Timer {
+    TickListener {
+        every: "minute"
         running: root.limit.once && !root.stage && !root.limitFailed && !Saver.locked && !Saver.screensOff
-        interval: 60000
-        repeat: true
         onTriggered: root.reconcile()
     }
     Process {

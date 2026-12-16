@@ -208,11 +208,17 @@ Singleton {
 
     Timer { id: disarm; interval: Theme.undoMs; onTriggered: { root.armedKey = ""; root.armedAction = ""; } }
 
-    Timer {
-        interval: root.polls < 2 ? Theme.panelFirstPollMs : Theme.panelPollMs
-        repeat: true
+    readonly property bool polling: watchers > 0 && !failed && !staged
+    TickListener {
+        every: "second"
+        running: root.polling && root.polls < 2
         triggeredOnStart: true
-        running: root.watchers > 0 && !root.failed && !root.staged
+        onTriggered: if (!poll.running) poll.running = true
+    }
+    TickListener {
+        every: "fiveSeconds"
+        running: root.polling
+        triggeredOnStart: root.polls >= 2
         onTriggered: if (!poll.running) poll.running = true
     }
 

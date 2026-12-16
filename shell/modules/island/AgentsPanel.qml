@@ -75,7 +75,7 @@ FocusScope {
             }
         }
     }
-    Timer { interval: Theme.panelPollMs * 12; repeat: true; running: ap.visible && ap.budgeted; triggeredOnStart: true; onTriggered: if (!costProc.running) { ap.costs = null; costProc.running = true; } }
+    TickListener { every: "minute"; running: ap.visible && ap.budgeted; triggeredOnStart: true; onTriggered: if (!costProc.running) { ap.costs = null; costProc.running = true; } }
     function money(v) { return v >= 100 ? "$" + Math.round(v) : "$" + v.toFixed(2); }
     function costOf(thread) {
         const c = budgeted && costs && thread ? costs.threads[thread] : null;
