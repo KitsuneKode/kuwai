@@ -59,7 +59,7 @@ describe('wired in', () => {
     expect(host).toContain('osd.WlrLayershell.layer = Qt.binding(() => Island.voxLayer(scr))');
     expect(host).toContain('osd.osdLayer = Qt.binding(() => Island.voxLayer(scr))');
     expect(host).toContain('Island.setVoxDrawn("osd:"');
-    expect(read('modules/clipboard/ClipboardPanel.qml')).toContain('Island.setShelf(n, up)');
+    expect(read('modules/clipboard/ClipboardWindow.qml')).toContain('Island.setShelf(n, up)');
   });
   test("the pill's wish is written in order: a burst of island heights never leaves an old one", () => {
     expect(read('modules/voxtype/VoxTarget.qml')).toMatch(/id: wishFile;[^}]*blockWrites: true; atomicWrites: true/);

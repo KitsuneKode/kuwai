@@ -13,15 +13,15 @@ shell/modules/clipboard/ClipCard.qml#body:TapHandler:1 # a card of the shelf; ar
 shell/modules/clipboard/ClipCard.qml#body:TapHandler:2 # a card of the shelf; arrows choose it, Shift and Ctrl arrows mark
 shell/modules/clipboard/ClipCard.qml#qa:MouseArea:1 # every quick action is in the action menu (Ctrl+K)
 shell/modules/clipboard/ClipCard.qml#tap:TapHandler:1 # a card of the shelf; arrows choose it, Shift and Ctrl arrows mark
-shell/modules/clipboard/ClipboardPanel.qml#actArea:MouseArea:1 # Ctrl+K, shown in its tip
-shell/modules/clipboard/ClipboardPanel.qml#clipGrabArea:MouseArea:1 # the folded pill and its grab; Super+V opens the shelf
-shell/modules/clipboard/ClipboardPanel.qml#closeArea:MouseArea:1 # Esc, shown in its tip
-shell/modules/clipboard/ClipboardPanel.qml#dateArea:MouseArea:1 # Ctrl+D, shown in its tip
-shell/modules/clipboard/ClipboardPanel.qml#fhArea:MouseArea:1 # a footer hint; the key it shows does the same
-shell/modules/clipboard/ClipboardPanel.qml#frame:MouseArea:1 # the folded pill and its grab; Super+V opens the shelf
-shell/modules/clipboard/ClipboardPanel.qml#scope:MouseArea:1 # Backspace in an empty search clears the filter
-shell/modules/clipboard/ClipboardPanel.qml#typeArea:MouseArea:1 # Tab turns the types, shown in its tip
-shell/modules/clipboard/ClipboardPanel.qml#whenTag:MouseArea:1 # Backspace in an empty search clears the filter
+shell/modules/clipboard/ClipboardShelf.qml#actArea:MouseArea:1 # Ctrl+K, shown in its tip
+shell/modules/clipboard/ClipboardWindow.qml#clipGrabArea:MouseArea:1 # the folded pill and its grab; Super+V opens the shelf
+shell/modules/clipboard/ClipboardShelf.qml#closeArea:MouseArea:1 # Esc, shown in its tip
+shell/modules/clipboard/ClipboardShelf.qml#dateArea:MouseArea:1 # Ctrl+D, shown in its tip
+shell/modules/clipboard/ClipboardShelf.qml#fhArea:MouseArea:1 # a footer hint; the key it shows does the same
+shell/modules/clipboard/ClipboardWindow.qml#frame:MouseArea:1 # the folded pill and its grab; Super+V opens the shelf
+shell/modules/clipboard/ClipboardShelf.qml#scope:MouseArea:1 # Backspace in an empty search clears the filter
+shell/modules/clipboard/ClipboardShelf.qml#typeArea:MouseArea:1 # Tab turns the types, shown in its tip
+shell/modules/clipboard/ClipboardShelf.qml#whenTag:MouseArea:1 # Backspace in an empty search clears the filter
 shell/modules/clipboard/QuickLook.qml#ql:MouseArea:1 # a scrim; Esc closes it
 shell/modules/clipboard/RecordSetup.qml#chipArea:MouseArea:1 # the key shown on each line picks its chip
 shell/modules/clipboard/RecordSetup.qml#closeArea:MouseArea:1 # Esc closes

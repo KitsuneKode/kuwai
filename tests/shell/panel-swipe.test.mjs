@@ -1,6 +1,7 @@
 import { test, expect } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { pullFor, closes, fromEdge, wheelUpDelta, isTouchpadWheel } from '../../shell/modules/island/panelSwipe.mjs';
+import { surface } from "../helpers/surfaces.mjs";
 
 const bar = readFileSync(new URL('../../shell/modules/island/IslandBar.qml', import.meta.url), 'utf8');
 const edge = readFileSync(new URL('../../shell/modules/island/PanelEdgeSwipe.qml', import.meta.url), 'utf8');
@@ -118,14 +119,14 @@ test('wheelUpDelta respects Wayland natural scrolling and phased touchpad frames
 });
 
 test('clipboard panel uses accent theming, concentric r3/r2 cards, keeps the leading header unclipped, and supports drag-up close', () => {
-  const clip = readFileSync(new URL('../../shell/modules/clipboard/ClipboardPanel.qml', import.meta.url), 'utf8');
+  const clip = surface('shell/modules/clipboard/ClipboardPanel.qml');
   const card = readFileSync(new URL('../../shell/modules/clipboard/ClipCard.qml', import.meta.url), 'utf8');
   const dp = readFileSync(new URL('../../shell/modules/clipboard/DatePicker.qml', import.meta.url), 'utf8');
   const ql = readFileSync(new URL('../../shell/modules/clipboard/QuickLook.qml', import.meta.url), 'utf8');
   for (const src of [clip, card, dp, ql]) expect(src).not.toMatch(/Theme\.blue\b/);
   expect(card).toMatch(/radius: Theme\.r3/);
   expect(card).toMatch(/radius: Theme\.r2/);
-  expect(clip).toMatch(/const lead = root\.rows\.slice\(0, i\)\.every\(r => r\.header\)/);
+  expect(clip).toMatch(/const lead = panel\.rows\.slice\(0, i\)\.every\(r => r\.header\)/);
   expect(clip).toMatch(/ClipState\.shelfX\(/);
   expect(clip).toMatch(/leftMargin: 16/);
   expect(clip).toMatch(/id: clipGrabber/);

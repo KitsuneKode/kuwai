@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import * as Nav from "../../shell/services/keynav.mjs";
 import { functions } from "../helpers/qml.mjs";
+import { surface } from "../helpers/surfaces.mjs";
 
 const read = path => readFileSync(new URL("../../" + path, import.meta.url), "utf8");
 const Qt = {
@@ -151,7 +152,7 @@ describe("tab bars, tab cycles, focus that survives", () => {
     test("System and Clipboard cycle with Ctrl+Tab both ways; bare Tab is left to focus (K9, K10)", () => {
         const sys = read("shell/modules/island/SystemPanel.qml");
         expect(sys).toMatch(/const step = Nav\.tabCycle\(e\.key, e\.modifiers\);/);
-        const clip = read("shell/modules/clipboard/ClipboardPanel.qml");
+        const clip = surface("shell/modules/clipboard/ClipboardPanel.qml");
         expect(clip).toMatch(/else if \(Nav\.tabCycle\(k, m\)\) \{/);
         expect(clip).not.toMatch(/k === Qt\.Key_Tab \|\| k === Qt\.Key_Backtab/);
         expect(clip).toMatch(/\{ k: \["Ctrl", "Tab"\], t: "Next filter \(Ctrl\+Shift\+Tab back\)" \}/);

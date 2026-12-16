@@ -9,5 +9,10 @@
     "shell/modules/island/SettingsIslandPage.qml",
     "shell/modules/island/SettingsPowerPage.qml",
     "shell/modules/island/SettingsSaverPage.qml"
+  ],
+  "shell/modules/clipboard/ClipboardPanel.qml": [
+    "shell/modules/clipboard/ClipboardWindow.qml",
+    "shell/modules/clipboard/ClipboardShelf.qml",
+    "shell/modules/clipboard/ClipboardKeys.qml"
   ]
 }
