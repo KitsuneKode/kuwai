@@ -5413,6 +5413,137 @@
    ]
   },
   {
+   "id": "usage/use-first",
+   "name": "usage",
+   "panel": "UsagePanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Limits",
+     "loaded",
+     true
+    ],
+    [
+     "Limits",
+     "source",
+     "t3"
+    ],
+    [
+     "Limits",
+     "checkedAt",
+     "@now-120000ms"
+    ],
+    [
+     "Limits",
+     "providers",
+     [
+      {
+       "driver": "codex",
+       "label": "Codex",
+       "accounts": [
+        {
+         "key": "codex:1",
+         "driver": "codex",
+         "name": "Codex-1",
+         "checkedAt": "@now-120000ms",
+         "windows": [
+          {
+           "id": "session",
+           "kind": "session",
+           "label": "Session",
+           "used": 0,
+           "resetsAt": "@now+18000000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "weekly",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 47,
+           "resetsAt": "@now+54000000ms",
+           "durationMins": 10080
+          }
+         ]
+        },
+        {
+         "key": "codex:2",
+         "driver": "codex",
+         "name": "Codex-2",
+         "checkedAt": "@now-120000ms",
+         "windows": [
+          {
+           "id": "session",
+           "kind": "session",
+           "label": "Session",
+           "used": 10,
+           "resetsAt": "@now+14400000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "weekly",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 17,
+           "resetsAt": "@now+388800000ms",
+           "durationMins": 10080
+          }
+         ]
+        },
+        {
+         "key": "codex:3",
+         "driver": "codex",
+         "name": "Codex-3",
+         "checkedAt": "@now-120000ms",
+         "windows": [
+          {
+           "id": "session",
+           "kind": "session",
+           "label": "Session",
+           "used": 0,
+           "resetsAt": "@now+18000000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "weekly",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 0,
+           "resetsAt": "@now+604800000ms",
+           "durationMins": 10080
+          }
+         ]
+        },
+        {
+         "key": "codex:4",
+         "driver": "codex",
+         "name": "Codex-4",
+         "checkedAt": "@now-120000ms",
+         "windows": [
+          {
+           "id": "session",
+           "kind": "session",
+           "label": "Session",
+           "used": 0,
+           "resetsAt": "@now+18000000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "weekly",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 0,
+           "resetsAt": "@now+604800000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    ]
+   ]
+  },
+  {
    "id": "usage/typical",
    "name": "usage",
    "panel": "UsagePanel",

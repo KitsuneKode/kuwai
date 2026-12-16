@@ -27,6 +27,7 @@ import Quickshell
 import qs.config
 import Quickshell.Io
 import "limits.mjs" as L
+import "usage.mjs" as U
 import "moments.mjs" as MomentsLogic
 
 Singleton {
@@ -62,13 +63,54 @@ Singleton {
         for (const p of providers)
             for (const a of p.accounts || [])
                 for (const w of a.windows || []) {
-                    const used = Math.max(0, Math.min(1, (w.used || 0) / 100));
+                    const used = U.usedPct(w.used) / 100;
                     const over = !!w.resetsAt && w.resetsAt <= now;   // its reset passed; the data hasn't caught up
                     out.push({ key: alertKey(p, a, w), provider: p, account: a, window: w, used: over ? 0 : used,
                                name: shortName(p, w),
                                level: over ? "" : used >= 1 ? "exhausted" : used >= threshold ? "approaching" : "" });
                 }
         return out;
+    }
+    function accountKey(p, a) { return a.key || a.email || accountLabel(p, a); }
+    readonly property var accountsBy: {
+        const by = {};
+        for (const p of providers) {
+            const pid = p.driver || p.label;
+            by[pid] = (p.accounts || []).map(a => ({
+                key: accountKey(p, a), label: accountLabel(p, a), windows: U.accountWindows(a.windows || []),
+                provider: p, account: a
+            }));
+        }
+        return by;
+    }
+    readonly property var firstUse: {
+        const by = {};
+        for (const pid of Object.keys(accountsBy)) by[pid] = U.useFirst(accountsBy[pid], now);
+        return by;
+    }
+    readonly property var longLimits: {
+        const out = [];
+        for (const pid of Object.keys(accountsBy)) {
+            for (const a of accountsBy[pid]) {
+                const w = U.longOf(a.windows);
+                if (!w) continue;
+                const p = a.provider;
+                out.push({ key: alertKey(p, a.account, w), pid, acct: pid + "|" + a.key, provider: p, account: a.account,
+                           window: w, name: shortName(p, w), forecast: U.lapse(w, now, U.blockedFor(a.windows, now)) });
+            }
+        }
+        return out;
+    }
+    readonly property var lapsing: {
+        const seen = {}, out = [];
+        for (const x of longLimits) {
+            if (!x.forecast) continue;
+            const k = x.name + "|" + Math.round(x.window.resetsAt / 600000);
+            if (seen[k]) continue;
+            seen[k] = true;
+            out.push(x);
+        }
+        return out.sort((a, b) => a.window.resetsAt - b.window.resetsAt);
     }
     readonly property var agentsOut: {
         const seen = {};
@@ -127,12 +169,7 @@ Singleton {
     // "Cursor Models" / "Other Models", Antigravity's "Gemini" and "Claude &
     // GPT"): one empty pool isn't the agent being out. A limit (Session,
     // Weekly, Overall) caps everything.
-    function poolOf(w) {
-        const l = String(w.label || "");
-        const i = l.indexOf(" · ");
-        if (i > 0) return l.slice(0, i);                    // "Gemini · Weekly" → "Gemini"
-        return /models?\b/i.test(l) ? l : "";               // "Other Models"
-    }
+    function poolOf(w) { return U.poolOf(w); }
     // An agent's state from its windows ([{ window, level }]):
     //   { out, partial, near, pool }   pool: the empty pool's name when partial.
     function stateOf(list) {
@@ -253,7 +290,8 @@ Singleton {
     property bool parked: false
     property string lastProvidersJson: ""
     onAwayChanged: {
-        if (!away) { now = Date.now(); scan(); }
+        if (!away) rescan();
+        else lapseWake.stop();
         syncReader();
     }
     onReaderActiveChanged: syncReader()
@@ -291,7 +329,7 @@ Singleton {
         // measured; the same script, the token still read from its 0600 file
         // and sent only as a header), node otherwise.
         command: ["setpriv", "--pdeathsig", "KILL", "--", "sh", "-c",
-                  'ionice -c 3 -p $$ 2>/dev/null; chrt --idle -p 0 $$ 2>/dev/null || renice -n 15 -p $$ >/dev/null 2>&1; command -v bun >/dev/null 2>&1 && exec bun "$1" --watch; exec node "$1" --watch', "kuwai-usage", root.bin]
+                  'ionice -c 3 -p $$ 2>/dev/null; renice -n 10 -p $$ >/dev/null 2>&1; chrt --idle -p 0 $$ 2>/dev/null; command -v bun >/dev/null 2>&1 && exec bun "$1" --watch; exec node "$1" --watch', "kuwai-usage", root.bin]
         property real since: 0
         onStarted: { root.alive = true; root.parked = false; since = Date.now(); }
         onExited: {
@@ -362,8 +400,88 @@ Singleton {
     // Moments only once they're armed (a startup snapshot isn't news yet:
     // it's said a few seconds later), and not under Focus or while sharing
     // (the mark still shows: it's the memory).
-    Connections { target: Moments; function onArmedChanged() { if (Moments.armed) root.scan(); } }
-    Connections { target: Settings; function onLimitAlertsChanged() { root.scan(); } }
+    Connections { target: Moments; function onArmedChanged() { if (Moments.armed) root.rescan(); } }
+    Connections {
+        target: Settings
+        function onLimitAlertsChanged() { root.rescan(); }
+        function onLimitLapseHintsChanged() { root.rescan(); }
+        function onSleepAtChanged() { root.rescan(); }
+    }
+    Connections { target: Notifs; function onMutedChanged() { if (!Notifs.muted) root.rescan(); } }
+    function rescan() { now = Date.now(); scan(); }
+    Timer { id: lapseWake; onTriggered: root.rescan() }
+    function scheduleLapse() {
+        lapseWake.stop();
+        if (away || !Settings.limitAlerts || !Settings.limitLapseHints) return;
+        let next = Infinity;
+        for (const x of longLimits) {
+            const w = x.window;
+            if (!w.resetsAt || U.unstarted(w, now)) continue;
+            const wait = w.resetsAt - now - U.horizon(w);
+            if (wait > 0) next = Math.min(next, wait);
+        }
+        if (!Number.isFinite(next)) return;
+        lapseWake.interval = Math.min(6 * 3600000, Math.max(1000, next));
+        lapseWake.start();
+    }
+    function pastSleepAt(d) {
+        const parts = Settings.sleepAt.split(":");
+        const at = Number(parts[0]) * 60 + Number(parts[1]);
+        const m = d.getHours() * 60 + d.getMinutes();
+        return at <= 300 ? m >= at && m < 300 : m >= at || m < 300;
+    }
+    function trackLapses(t) {
+        let changed = false;
+        for (const k of Object.keys(t)) {
+            if (!k.startsWith("lapse:")) continue;
+            const prev = t[k];
+            if (prev.resetsAt > now) continue;
+            const ignored = "lapse-ignored:" + prev.acct;
+            if (!prev.responded) t[ignored] = { n: ((t[ignored] || {}).n || 0) + 1 };
+            delete t[k];
+            changed = true;
+        }
+        for (const x of longLimits) {
+            const w = x.window;
+            if (!w.resetsAt || w.resetsAt <= now) continue;
+            const k = "lapse:" + x.key, ignored = "lapse-ignored:" + x.acct;
+            const watch = "lapse-watch:" + x.acct;
+            const prev = t[k] || (t[watch] && t[watch].resetsAt > now ? t[watch] : null);
+            if (!prev) {
+                if (t[ignored] && t[ignored].n) {
+                    t[watch] = { used: w.used, resetsAt: w.resetsAt };
+                    changed = true;
+                }
+                continue;
+            }
+            if (prev.responded || Math.abs(prev.resetsAt - w.resetsAt) > 3600000 || w.used - prev.used < 5) continue;
+            if (t[k]) t[k] = Object.assign({}, prev, { responded: true });
+            delete t[watch];
+            t[ignored] = { n: 0 };
+            changed = true;
+        }
+        return changed;
+    }
+    function hintLapse(t) {
+        const d = new Date(now);
+        if (!Settings.limitLapseHints || Notifs.muted || Notifs.fullscreenNow || away || pastSleepAt(d) || U.freshness(checkedAt, now, source).old) return false;
+        const day = d.toDateString();
+        for (const x of lapsing) {
+            const k = "lapse:" + x.key, budget = "lapse-day:" + x.pid;
+            if (t[k] || (t[budget] || {}).day === day || (t["lapse-ignored:" + x.acct] || {}).n >= 2) continue;
+            if (U.freshness(x.account.checkedAt, now, source).old) continue;
+            const w = x.window, left = x.forecast.left;
+            const m = { kind: k, image: brandFor(x.provider), glyph: "gauge", label: providerShort(x.provider) + " " + U.period(w),
+                        value: Math.round(left) + "% left · resets " + (w.resetsAt - now >= 86400000 ? Dates.weekdayTime(w.resetsAt) : Dates.time(w.resetsAt)),
+                        ring: left / 100, tone: Theme.textSecondary };
+            Moments.show(m, Theme.markNewsMs);
+            t[k] = { acct: x.acct, resetsAt: w.resetsAt, used: w.used };
+            t[budget] = { day };
+            delete t["lapse-watch:" + x.acct];
+            return true;
+        }
+        return false;
+    }
 
     function say(x, value, tone, ms) {
         if (Notifs.muted) return;
@@ -379,7 +497,9 @@ Singleton {
     }
 
     function scan() {
-        if (!loaded || !toldLoaded || !Moments.armed || !Settings.limitAlerts) return;
+        if (!loaded || !toldLoaded || !Moments.armed) return;
+        scheduleLapse();
+        if (!Settings.limitAlerts) return;
         const t = Object.assign({}, told);
         let changed = false;
         const seen = {};
@@ -418,6 +538,8 @@ Singleton {
             t[x.key] = cur;
             changed = true;
         }
+        if (trackLapses(t)) changed = true;
+        if (hintLapse(t)) changed = true;
         // A window no longer reported: forgotten once its reset has passed.
         for (const k of Object.keys(t)) {
             if (seen[k] || !t[k].resetsAt || t[k].resetsAt > now) continue;
@@ -435,7 +557,10 @@ Singleton {
     }
     // "Claude Code" + "Weekly" → "Claude weekly"; "5 hour" → "5-hour".
     function providerShort(p) { return String(p.label || p.driver || "Agent").replace(/\s+(Code|Build)$/, ""); }
-    function windowLabel(w) { return String(w.label || w.kind || "Quota").replace(/^(\d+)\s+hour/i, "$1-hour"); }
+    function windowLabel(w) {
+        if (poolOf(w) === "Fable" && !/fable/i.test(w.label || "")) return "Fable · Weekly";
+        return String(w.label || w.kind || "Quota").replace(/^(\d+)\s+hour/i, "$1-hour");
+    }
     function shortName(p, w) { return providerShort(p) + " " + windowLabel(w).toLowerCase(); }
     // "Tue" a day or more away, else the time ("14:30").
     function resetDay(at) {
@@ -450,7 +575,7 @@ Singleton {
     }
 
     // ── T3 Code's arithmetic (packages/shared/src/usageLimits.ts) ─────────
-    function remaining(w) { return Math.round(100 - Math.max(0, Math.min(100, w.used))); }
+    function remaining(w) { return Math.round(U.leftPct(w)); }
     // Share of the window already elapsed, if its length and reset are known.
     function elapsed(w) {
         if (!w.resetsAt || !w.durationMins) return -1;
