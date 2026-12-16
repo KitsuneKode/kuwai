@@ -1549,8 +1549,8 @@
       },
       "events": [],
       "id": "ui.set",
-      "idempotent": true,
-      "note": "tier 2: refused until confirmation cards land; available to the test harness",
+      "idempotent": false,
+      "note": "Tier 2 requires a live island confirmation for this exact request.",
       "post": [],
       "pre": [
         "unlocked",
@@ -1565,10 +1565,10 @@
       "sinks": [],
       "summary": "Set {ref}",
       "tier": 2,
-      "timeout_ms": 2000,
+      "timeout_ms": 30000,
       "undo": {
-        "how": "set the control back to its previous value",
-        "kind": "previous"
+        "how": "UI actions are not automatically undone",
+        "kind": "none"
       }
     },
     {
@@ -1621,7 +1621,7 @@
       "events": [],
       "id": "ui.press",
       "idempotent": false,
-      "note": "tier 2: refused until confirmation cards land; available to the test harness",
+      "note": "Tier 2 requires a live island confirmation for this exact request.",
       "post": [],
       "pre": [
         "unlocked",
@@ -1636,9 +1636,99 @@
       "sinks": [],
       "summary": "Press {ref}",
       "tier": 2,
-      "timeout_ms": 2000,
+      "timeout_ms": 30000,
       "undo": {
-        "how": "a button press is not automatically undone",
+        "how": "UI actions are not automatically undone",
+        "kind": "none"
+      }
+    },
+    {
+      "args": {
+        "additionalProperties": false,
+        "properties": {
+          "steps": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "action": {
+                  "pattern": "^[a-z][a-z0-9_-]{0,31}$",
+                  "type": "string"
+                },
+                "args": {
+                  "type": "object"
+                },
+                "panel": {
+                  "enum": [
+                    "calendar",
+                    "power",
+                    "launcher",
+                    "settings",
+                    "system",
+                    "theme",
+                    "keys",
+                    "switcher",
+                    "updates",
+                    "media",
+                    "timer",
+                    "agents",
+                    "usage",
+                    "read",
+                    "cleanup",
+                    "meeting",
+                    "commands",
+                    "kura",
+                    "notifications",
+                    "controls",
+                    "sound",
+                    "clipboard",
+                    "assistant"
+                  ],
+                  "type": "string"
+                },
+                "ref": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "value": {}
+              },
+              "required": [
+                "ref",
+                "action"
+              ],
+              "type": "object"
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "steps"
+        ],
+        "type": "object"
+      },
+      "events": [],
+      "id": "ui.act",
+      "idempotent": false,
+      "note": "Tier 2 requires a live island confirmation for this exact request.",
+      "post": [],
+      "pre": [
+        "unlocked",
+        "shell_running"
+      ],
+      "principals": [
+        "owner-voice",
+        "owner-key",
+        "agent:*"
+      ],
+      "reads_screen": false,
+      "sinks": [],
+      "summary": "Change UI controls",
+      "tier": 2,
+      "timeout_ms": 30000,
+      "undo": {
+        "how": "UI actions are not automatically undone",
         "kind": "none"
       }
     }

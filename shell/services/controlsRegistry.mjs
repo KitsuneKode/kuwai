@@ -220,7 +220,7 @@ export function createRegistry() {
     function materialize(redactUntrusted) {
         const out = [];
         /** @type {Record<string, number>} */
-        const seenRefs = {};
+        const seenRefs = Object.create(null);
         for (let i = 0; i < records.length; i++) {
             const rec = records[i];
             const sp = rec.spec;
@@ -233,7 +233,7 @@ export function createRegistry() {
             const group = String(readVal(sp.group) || "").trim();
             const explicitRef = String(readVal(sp.ref) || "").trim();
             let ref = makeRef(panel, group, rawName, explicitRef);
-            if (!ref) continue;
+            if (!ref || isForbiddenSurface(ref, panel)) continue;
             if (seenRefs[ref]) {
                 seenRefs[ref] += 1;
                 ref = ref + "--" + seenRefs[ref];
@@ -402,7 +402,7 @@ export function createRegistry() {
      * @param {string} [action]
      * @param {any} [args]
      * @param {string} [source]
-     * @param {{ panel?: string, approved?: boolean }} [opts]
+     * @param {{ panel?: string, approved?: boolean, expected?: string }} [opts]
      * @returns {any}
      */
     function invoke(refOrName, action, args, source, opts) {
@@ -410,16 +410,17 @@ export function createRegistry() {
         const found = resolve(refOrName, o.panel);
         if (!found.ok) return found;
         const row = found.row;
+        if (o.expected && identity(row) !== o.expected) return { ok: false, code: "changed" };
         if (!row.enabled) {
             return { ok: false, code: "disabled", ref: row.ref, error: "Control is disabled" };
         }
-        if (row.confirm && o.approved !== true) {
+        if ((row.confirm || source !== "person") && o.approved !== true) {
             return {
                 ok: false,
                 code: "needs_confirmation",
                 ref: row.ref,
-                confirm: row.confirm,
-                error: "Needs a person: " + row.confirm,
+                confirm: row.confirm || "Allow this change?",
+                error: "Needs a person: " + (row.confirm || row.rawName),
             };
         }
         const act = String(action || (row.actions[0] || "press"));
@@ -448,7 +449,81 @@ export function createRegistry() {
         return { ok: true, ref: row.ref, action: act, source: src };
     }
 
+    /** @param {any} row */
+    function identity(row) {
+        return JSON.stringify([row.handle, row.ref, row.rawPanel, row.rawName, row.confirm, row.secret, row.actions]);
+    }
+
+    /** @param {any[]} steps */
+    function prepare(steps) {
+        if (!Array.isArray(steps) || !steps.length || steps.length > 12) return { ok: false, error: "bad_args" };
+        const targets = [];
+        for (const step of steps) {
+            if (!step || typeof step.ref !== "string" || !step.ref.trim() || step.ref.length > 128
+                || typeof step.action !== "string" || !/^[a-z][a-z0-9_-]{0,31}$/.test(step.action)
+                || (step.panel !== undefined && typeof step.panel !== "string")
+                || (step.args !== undefined && (!step.args || typeof step.args !== "object" || Array.isArray(step.args)))
+                || (step.action === "set" && step.value === undefined && !(step.args && step.args.value !== undefined))
+                || (step.value !== undefined && step.args !== undefined)) return { ok: false, error: "bad_args" };
+            const found = resolve(step.ref, step.panel);
+            if (!found.ok) return { ok: false, error: found.code };
+            const row = found.row;
+            if (!row.enabled) return { ok: false, error: "disabled" };
+            if (row.actions.indexOf(step.action) < 0) return { ok: false, error: "unsupported_action" };
+            const input = step.value !== undefined ? step.value : step.args;
+            let summary = step.action;
+            if (input !== undefined) {
+                if (row.secret) summary += " ••••";
+                else if (step.action === "set" && typeof input === "boolean") summary = input ? "Turn on" : "Turn off";
+                else summary += " " + JSON.stringify(input);
+            }
+            targets.push({
+                identity: identity(row), target: row.rawName, ref: row.ref, confirmText: row.confirm,
+                summary,
+            });
+        }
+        return { ok: true, targets };
+    }
+
+    /** @param {any[]} steps @param {string} source @param {{approved?:boolean, targets?:any[], blocked?:()=>boolean}} [opts] @returns {any} */
+    function act(steps, source, opts = {}) {
+        const plan = prepare(steps);
+        if (!plan.ok) return plan;
+        const targets = opts.targets || plan.targets || [];
+        const confirm = targets.map(t => t.confirmText).filter(Boolean).join("\n");
+        if (opts.approved !== true && (source !== "person" || confirm))
+            return { ok: false, error: "needs_confirmation", confirm: confirm || "Allow these changes?" };
+        if (opts.targets && JSON.stringify(targets) !== JSON.stringify(plan.targets))
+            return { ok: false, error: "changed" };
+        const before = new Map(materialize().filter(r => !r.secret).map(r => [r.handle, JSON.stringify(r.publicEntry.value)]));
+        const results = [];
+        let error = "";
+        for (let i = 0; i < steps.length; i++) {
+            const step = steps[i];
+            if (opts.blocked && opts.blocked()) { error = "locked"; break; }
+            const args = step.value !== undefined ? { value: step.value } : step.args;
+            try {
+                const result = invoke(step.ref, step.action, args, source, {
+                    panel: step.panel, approved: opts.approved, expected: targets[i].identity,
+                });
+                if (!result.ok) { error = result.code; break; }
+                results.push({ ref: result.ref, action: result.action });
+            } catch (e) {
+                error = "act_failed";
+                break;
+            }
+        }
+        const locked = opts.blocked && opts.blocked();
+        const changed = locked ? [] : materialize().filter(r => !r.secret && before.has(r.handle)
+            && before.get(r.handle) !== JSON.stringify(r.publicEntry.value))
+            .map(r => ({ ref: r.ref, value: r.publicEntry.value }));
+        const delta = { ok: !error, done: results.length, results, etag: locked ? "locked" : snapshot().etag, changed };
+        return error ? Object.assign(delta, { error }) : delta;
+    }
+
     return {
+        prepare,
+        act,
         register,
         unregister,
         count,
@@ -493,7 +568,7 @@ export function inferContext(item) {
     let surface = "";
     for (let p = item, k = 0; p && k < 14; p = p.parent, k++) {
         if (!surface && typeof p.agentSurface === "string" && p.agentSurface) surface = p.agentSurface;
-        if (!surface && p.isLockSurface === true) surface = "lock";
+        if (p.isLockSurface === true || isForbiddenSurface(p.agentSurface, p.agentPanel) || isForbiddenSurface("", p.panelId)) surface = "lock";
         if (!panel && typeof p.agentPanel === "string" && p.agentPanel) panel = p.agentPanel;
         if (!panel && typeof p.panelId === "string" && p.panelId) panel = p.panelId;
         if (!group && typeof p.agentGroup === "string" && p.agentGroup) group = p.agentGroup;

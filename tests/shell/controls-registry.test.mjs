@@ -61,7 +61,7 @@ describe("controlsRegistry: low-token snapshots, security, and invocation", () =
         expect(compact1.text).toContain("=***");
         expect(compact1.text).toContain("secret");
 
-        const res = reg.invoke("settings/ai/api-key", "set", { value: "rotated-secret-99999" }, "agent");
+        const res = reg.invoke("settings/ai/api-key", "set", { value: "rotated-secret-99999" }, "agent", { approved: true });
         expect(res.ok).toBe(true);
         expect(token).toBe("rotated-secret-99999");
 
@@ -219,7 +219,7 @@ describe("controlsRegistry: low-token snapshots, security, and invocation", () =
         expect(ambig.code).toBe("ambiguous");
         expect(ambig.matches).toEqual(["settings/a/reset", "settings/b/reset"]);
 
-        const exact = reg.invoke("settings/b/reset", "press", null, "agent");
+        const exact = reg.invoke("settings/b/reset", "press", null, "agent", { approved: true });
         expect(exact.ok).toBe(true);
         expect(seen[0]).toEqual(["b", null, "program", "agent"]);
 
@@ -233,7 +233,7 @@ describe("controlsRegistry: low-token snapshots, security, and invocation", () =
         expect(seen[1]).toEqual(["del", null, "program", "agent"]);
 
         blocked = true;
-        const refused = reg.invoke("Guarded", "toggle", true, "agent");
+        const refused = reg.invoke("Guarded", "toggle", true, "agent", { approved: true });
         expect(refused.ok).toBe(false);
         expect(refused.code).toBe("cancelled");
 
@@ -241,7 +241,7 @@ describe("controlsRegistry: low-token snapshots, security, and invocation", () =
         expect(dis.ok).toBe(false);
         expect(dis.code).toBe("disabled");
 
-        const badAct = reg.invoke("Guarded", "explode", null, "agent");
+        const badAct = reg.invoke("Guarded", "explode", null, "agent", { approved: true });
         expect(badAct.ok).toBe(false);
         expect(badAct.code).toBe("unsupported_action");
     });
@@ -292,7 +292,7 @@ describe("controlsRegistry: low-token snapshots, security, and invocation", () =
     test("Controls.qml IPC target is strictly read-only and refuses while locked", () => {
         const src = readShell("services/Controls.qml");
         expect(src).toContain('target: "ui"');
-        expect(src).toContain("if (Saver.locked)");
+        expect(src).toContain("if (Saver.sessionAway || Saver.locked)");
         const ipcBlock = src.slice(src.indexOf('target: "ui"'));
         const fns = [...ipcBlock.matchAll(/function\s+([A-Za-z0-9_]+)\s*\(/g)].map(m => m[1]);
         expect(fns.sort()).toEqual(["query", "snapshot"]);

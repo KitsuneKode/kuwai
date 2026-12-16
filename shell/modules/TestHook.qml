@@ -219,14 +219,6 @@ Scope {
             }
             return JSON.stringify(Controls.snapshot(opts));
         }
-        function controlSet(ref: string, valueJson: string, approved: bool): string {
-            let val = valueJson;
-            try { val = JSON.parse(valueJson); } catch (e) {}
-            return JSON.stringify(Controls.invoke(ref, "set", { value: val }, "agent", { approved: approved }));
-        }
-        function controlPress(ref: string, action: string, approved: bool): string {
-            return JSON.stringify(Controls.invoke(ref, action || "press", null, "agent", { approved: approved }));
-        }
         function clear(): void {
             hook.beatAgents = 0;
             Island.dragStage = null;

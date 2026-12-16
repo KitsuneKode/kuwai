@@ -83,6 +83,14 @@ def _action(id, summary, args, tier, principals, undo, pre, post, timeout_ms, id
     }
 
 
+UI_WRITES = frozenset({"ui.set", "ui.press", "ui.act"})
+UI_ACTION = {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$"}
+UI_STEP = _obj({"ref": UI_REF, "action": UI_ACTION, "value": {}, "args": {"type": "object"}, "panel": PANEL_REF},
+               ["ref", "action"])
+UI_BATCH = _obj({"steps": {"type": "array", "minItems": 1, "maxItems": 12, "items": UI_STEP}}, ["steps"])
+UI_UNDO = {"kind": "none", "how": "UI actions are not automatically undone"}
+UI_NOTE = "Tier 2 requires a live island confirmation for this exact request."
+
 NAV_UNDO = {"kind": "journal", "how": "put back the workspace each monitor showed and the focused window"}
 
 ACTIONS = [
@@ -156,14 +164,11 @@ ACTIONS = [
             _obj(dict(UI_QUERY_PROPS, query={"type": "string", "minLength": 1, "maxLength": 120}), ["query"]),
             0, OWNER + ("kuu", AGENT), {"kind": "none", "how": "reads only"}, ["shell_running"], [], 1000, True, []),
     _action("ui.set", "Set {ref}", _obj({"ref": UI_REF, "value": {}, "panel": PANEL_REF}, ["ref", "value"]),
-            2, OWNER + (AGENT,), {"kind": "previous", "how": "set the control back to its previous value"},
-            ["unlocked", "shell_running"], [], 2000, True, [],
-            note="tier 2: refused until confirmation cards land; available to the test harness"),
-    _action("ui.press", "Press {ref}",
-            _obj({"ref": UI_REF, "action": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$"}, "panel": PANEL_REF}, ["ref"]),
-            2, OWNER + (AGENT,), {"kind": "none", "how": "a button press is not automatically undone"},
-            ["unlocked", "shell_running"], [], 2000, False, [],
-            note="tier 2: refused until confirmation cards land; available to the test harness"),
+            2, NAV, UI_UNDO, ["unlocked", "shell_running"], [], 30000, False, [], note=UI_NOTE),
+    _action("ui.press", "Press {ref}", _obj({"ref": UI_REF, "action": UI_ACTION, "panel": PANEL_REF}, ["ref"]),
+            2, NAV, UI_UNDO, ["unlocked", "shell_running"], [], 30000, False, [], note=UI_NOTE),
+    _action("ui.act", "Change UI controls", UI_BATCH,
+            2, NAV, UI_UNDO, ["unlocked", "shell_running"], [], 30000, False, [], note=UI_NOTE),
 ]
 
 BY_ID = {a["id"]: a for a in ACTIONS}

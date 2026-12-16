@@ -76,7 +76,7 @@ def test_catalog_is_one_table():
     ids = [a["id"] for a in cat.ACTIONS]
     assert len(ids) == len(set(ids))
     for a in cat.ACTIONS:
-        assert a["tier"] <= 1 or a["id"] in ("ui.set", "ui.press"), "phase 1 is the navigation tier plus gated ui writes"
+        assert a["tier"] <= 1 or a["id"] in ("ui.set", "ui.press", "ui.act")
         assert not a["reads_screen"] and not a["sinks"]
         assert a["args"]["type"] == "object" and a["args"]["additionalProperties"] is False
         if a["id"].startswith("panel.") or a["id"] == "session.lock":

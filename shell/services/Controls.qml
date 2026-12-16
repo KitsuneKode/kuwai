@@ -25,7 +25,7 @@ Singleton {
     }
 
     function snapshot(opts) {
-        if (Saver.locked) {
+        if (Saver.sessionAway || Saver.locked) {
             const wantJson = opts && opts.format === "json";
             return wantJson
                 ? { v: Registry.REGISTRY_VERSION, locked: true, etag: "locked", total: 0, controls: [] }
@@ -39,8 +39,18 @@ Singleton {
     }
 
     function invoke(refOrName, action, args, source, opts) {
-        if (Saver.locked) return { ok: false, code: "privacy_locked", error: "Not while the screen is locked" };
+        if (Saver.sessionAway || Saver.locked) return { ok: false, code: "privacy_locked", error: "Not while the screen is locked" };
         return root._reg.invoke(refOrName, action, args, source, opts);
+    }
+
+    function prepare(steps) {
+        return root._reg.prepare(steps);
+    }
+
+    function act(steps, source, opts) {
+        return root._reg.act(steps, source, Object.assign({}, opts, {
+            blocked: () => Saver.locked || Saver.sessionAway || Island.authShowing || Notifs.sharing
+        }));
     }
 
     IpcHandler {

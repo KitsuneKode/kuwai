@@ -9,6 +9,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Wayland
 import qs.config
 import qs.modules.osd
 import qs.modules.notifications
@@ -86,6 +87,28 @@ ShellRoot {
     ClipboardPanel {}
     NotesPanel {}
     IslandBar {}
+    LazyLoader {
+        active: !!ActConfirm.prompt
+        PanelWindow {
+            screen: Screens.focused
+            anchors.top: true
+            margins.top: Theme.s5 * 2
+            exclusionMode: ExclusionMode.Ignore
+            WlrLayershell.namespace: "kuwai-act-confirm"
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.keyboardFocus: ActConfirm.keyboard ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            color: "transparent"
+            implicitWidth: confirmation.implicitWidth
+            implicitHeight: confirmation.implicitHeight
+            ActConfirmCard {
+                id: confirmation
+                anchors.fill: parent
+                prompt: ActConfirm.prompt
+                keyboard: ActConfirm.keyboard
+                onAnswer: (id, allow) => ActConfirm.answer(id, allow)
+            }
+        }
+    }
     Lock { id: lockMod }
     LoginArrival {}
     readonly property var _look: Look

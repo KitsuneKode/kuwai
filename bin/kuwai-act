@@ -5,7 +5,7 @@
   kuwai act catalog [--principal P]            actions.v1 with today's choices filled in
   kuwai act plan JSON|-                        make a plan.v1 (validated, $origin bound); prints it
   kuwai act check JSON|-|PLAN_ID               validate only, store nothing
-  kuwai act apply PLAN_ID                      run it (re-checked against the desktop now)
+  kuwai act apply PLAN_ID [--no-confirm]       run it (re-checked against the desktop now)
   kuwai act undo [PLAN_ID]                     put back what a plan changed (the last one by default)
   kuwai act journal [N]                        the last plans and how they ended
   kuwai act lease grant agent:NAME [--ttl S] | list | revoke [ID]
@@ -41,7 +41,7 @@ def fail(code, **extra):
 def executor(env=None):
     env = dict(os.environ if env is None else env)
     b = live.LiveBackend(env)
-    return act.Executor(b, act.Store(live.state_dir(env))), b
+    return act.Executor(b, act.Store(live.state_dir(env)), confirm=sys.stdin.isatty()), b
 
 
 def enums(b, desk):
@@ -254,7 +254,7 @@ def main(argv):
         elif cmd == "apply":
             if not rest:
                 return USAGE
-            args = {"plan_id": rest[0]}
+            args = {"plan_id": next((arg for arg in rest if arg != "--no-confirm"), None)}
         elif cmd == "undo":
             args = {"plan_id": rest[0] if rest else None}
         elif cmd == "journal":
@@ -266,6 +266,8 @@ def main(argv):
         out({"v": 1, "ok": False, "error": e.doc()})
         return 1
     ex, b = executor()
+    if "--no-confirm" in rest:
+        ex.confirm = False
     res = run_op(ex, b, cmd, args)
     out(res)
     return 0 if res.get("ok") else 1

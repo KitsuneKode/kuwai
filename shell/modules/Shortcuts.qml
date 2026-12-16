@@ -32,6 +32,10 @@ Scope {
         name: "island-card"
         description: "Notch: take the keyboard (its card, the toasts, the capsules, else the notch menu); again gives it back"
         onPressed: {
+            if (ActConfirm.prompt) {
+                ActConfirm.keyboard = !ActConfirm.keyboard;
+                return;
+            }
             const m = Moments.now;
             if (!Island.cardKeys && Notifs.peek === null && Moments.card === null && m && m.kind === "command" && m.go) {
                 Moments.dismissNow();

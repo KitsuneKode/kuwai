@@ -1,0 +1,71 @@
+pragma Singleton
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import qs.config
+import "actConfirm.mjs" as Confirm
+
+Singleton {
+    id: root
+    readonly property var broker: Confirm.createBroker()
+    readonly property string blocked: Saver.locked ? "locked" : Saver.sessionAway || Island.authShowing ? "away" : Notifs.sharing ? "privacy_sharing" : ""
+    property var prompt: null
+    property bool keyboard: false
+
+    function refresh() {
+        if (blocked) broker.denyAll(blocked);
+        broker.expire();
+        const next = broker.active();
+        if (!next || !prompt || next.id !== prompt.id) {
+            keyboard = false;
+            prompt = next ? { id: next.id, principal: next.principal, targets: next.targets } : null;
+        }
+        expiry.running = broker.size() > 0;
+    }
+
+    onBlockedChanged: if (blocked && broker) { broker.denyAll(blocked); keyboard = false; prompt = null; }
+    Component.onDestruction: broker.denyAll("shutdown")
+    Timer { id: expiry; interval: Theme.stepMs; repeat: true; onTriggered: root.refresh() }
+
+    function answer(id, allow) {
+        if (!blocked && prompt && prompt.id === id) {
+            if (allow) broker.approve(id);
+            else broker.deny(id);
+        }
+        refresh();
+    }
+
+    function submit(raw) {
+        if (blocked) return { ok: false, error: blocked };
+        if (raw.length > 32768) return { ok: false, error: "bad_args" };
+        let req;
+        try { req = JSON.parse(raw); } catch (e) { return { ok: false, error: "bad_args" }; }
+        if (!req || typeof req.principal !== "string" || !/^(owner-key|owner-voice|agent:[a-z0-9][a-z0-9_.-]{0,31})$/.test(req.principal))
+            return { ok: false, error: "bad_principal" };
+        if (["ui.set", "ui.press", "ui.act"].indexOf(req.action) < 0)
+            return { ok: false, error: "bad_args" };
+        const plan = Controls.prepare(req.steps);
+        if (!plan.ok) return plan;
+        const first = plan.targets[0];
+        const result = broker.submit({ principal: req.principal, action: req.action, steps: req.steps,
+            targets: plan.targets, target: first.target, summary: first.summary, confirmText: first.confirmText });
+        refresh();
+        return result;
+    }
+
+    function execute(id) {
+        refresh();
+        if (blocked) return { ok: false, error: blocked };
+        const req = broker.consumeApproved(id);
+        if (!req) return { ok: false, error: "denied" };
+        return Controls.act(req.steps, "agent", { approved: true, targets: req.targets });
+    }
+
+    IpcHandler {
+        target: "actConfirm"
+        function submit(raw: string): string { return JSON.stringify(root.submit(raw)); }
+        function poll(id: string): string { return JSON.stringify(root.broker.poll(id)); }
+        function execute(id: string): string { return JSON.stringify(root.execute(id)); }
+    }
+}

@@ -42395,6 +42395,26 @@
    }
   },
   {
+   "id": "agents/act-confirm",
+   "name": "agents",
+   "panel": "ActConfirmCard",
+   "kind": "typical",
+   "props": {
+    "prompt": {
+     "id": "fixture",
+     "principal": "agent:codex",
+     "targets": [
+      {
+       "target": "Show seconds",
+       "ref": "settings/bar/show-seconds",
+       "summary": "Turn on",
+       "confirmText": "Show seconds in the clock?"
+      }
+     ]
+    }
+   }
+  },
+  {
    "id": "meeting/offer",
    "name": "meeting",
    "panel": "AlarmCard",

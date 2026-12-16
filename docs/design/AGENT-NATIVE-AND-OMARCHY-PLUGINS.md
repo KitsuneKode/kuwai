@@ -158,23 +158,20 @@ Two surfaces never register anything: the lock screen, and the password prompt
 (`shell-auth/`, where `bin/kuwai` already refuses an `IpcHandler`). An agent
 cannot reach them by mistake.
 
-**Reaching the registry.** Three new entries in the action catalog
-(`lib/kuwai_act_catalog.py`), so the existing executor does the checking:
+**Reaching the registry.** The executor checks five actions in `lib/kuwai_act_catalog.py`.
 
 | Action | Tier | What it does |
 |---|---|---|
 | `ui.snapshot` | 0, read | Lists entries for the open panel. Names that came from outside the shell (a notification's title, a window's) are wrapped `{"untrusted": true}`, as `desk.v1` does for window titles |
+| `ui.query` | 0, read | Filters registered controls by name or ref |
 | `ui.set` | 2 | Calls `request(value, "program", "agent")` on one entry |
 | `ui.press` | 2 | Calls a named action on one entry |
+| `ui.act` | 2 | Runs up to 12 registered actions in order after approval |
 
-[ACT.md](../ACT.md) refuses tiers 2 and 3 in phase 1, because confirmation
-cards do not exist yet, and it keeps agents out of panels because panels take
-the keyboard. Both stand. So `ui.set` and `ui.press` ship refused for every
-outside principal, and the first user of the registry is the test harness.
-They open to agents when confirmation cards land, with no change to the
-controls.
-
-`kuwai mcp` gains `desk_ui` for the snapshot only.
+[ACT.md](../ACT.md) describes the confirmation card and lease checks. Agents can
+read controls with `desk_ui` and request changes with `desk_ui_act`. Opening a
+keyboard panel still belongs to the owner. The approval buttons stay outside
+the registry.
 
 ### A5. Proving it
 

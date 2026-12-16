@@ -30,7 +30,7 @@ def test_handshake_and_tool_annotations(tmp_path):
     assert len(replies) == 4
     assert replies[0]["result"]["protocolVersion"] == "2025-06-18"
     tools = {t["name"]: t for t in replies[1]["result"]["tools"]}
-    assert set(tools) == {"desk_state", "desk_ui", "desk_actions", "desk_plan", "desk_apply", "desk_undo"}
+    assert set(tools) == {"desk_state", "desk_ui", "desk_ui_act", "desk_actions", "desk_plan", "desk_apply", "desk_undo"}
     assert tools["desk_state"]["annotations"]["readOnlyHint"] is True
     assert tools["desk_ui"]["annotations"]["readOnlyHint"] is True
     assert tools["desk_apply"]["annotations"]["readOnlyHint"] is False
