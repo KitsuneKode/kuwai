@@ -301,14 +301,14 @@ Scope {
         Quickshell.execDetached([Paths.bin + "/kuwai-shell"]);
     }
     Timer { id: relockWait; interval: 2000; onTriggered: root.resurface() }
-    readonly property bool wantBrightnessFeed: root.locked && !Saver.screensOff
+    readonly property bool wantBrightnessFeed: root.locked
     property string brightnessSock: ""
-    property int feedBackoffMs: 2000
+    property int feedBackoffMs: 250
     onWantBrightnessFeedChanged: syncBrightnessFeed()
     function syncBrightnessFeed() {
         if (!wantBrightnessFeed) {
             feedRestart.stop();
-            feedBackoffMs = 2000;
+            feedBackoffMs = 250;
             brightnessFeed.connected = false;
             return;
         }
@@ -338,7 +338,7 @@ Scope {
         id: brightnessFeed
         path: root.brightnessSock
         onConnectedChanged: {
-            if (connected) { root.feedBackoffMs = 2000; write('{"action":"watch","part":"osd"}\n'); flush(); }
+            if (connected) { root.feedBackoffMs = 250; write('{"action":"watch","part":"osd"}\n'); flush(); }
             else if (root.wantBrightnessFeed) root.scheduleFeedRestart();
         }
         onError: if (root.wantBrightnessFeed) root.scheduleFeedRestart()
@@ -353,7 +353,7 @@ Scope {
     }
     Timer {
         id: feedRestart
-        interval: 2000
+        interval: 250
         onTriggered: {
             if (!root.wantBrightnessFeed || brightnessFeed.connected) return;
             if (!brightnessFind.running) brightnessFind.running = true;

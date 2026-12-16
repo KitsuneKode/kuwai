@@ -25,6 +25,7 @@ import qs.components
 import qs.services
 import "../../services/lockPlate.mjs" as Plate
 import "clockPalette.mjs" as ClockPalette
+import "greeterLook.mjs" as Look
 
 Item {
     id: view
@@ -36,7 +37,8 @@ Item {
     readonly property bool screenHidden: !preview && Saver.screensOff
     readonly property bool obscured: screenHidden || rest.covering
     readonly property bool sharpReady: !!(sharpLoader.item && sharpLoader.item.ready)
-    readonly property bool needSharp: !obscured && (u > 0 || (!preview && (asking || lock.checking || lock.leaving)))
+    readonly property bool sharpSettled: !!(sharpLoader.item && sharpLoader.item.settled)
+    readonly property bool needSharp: !obscured && (u > 0 || !preview)
 
     readonly property string home: Quickshell.env("HOME")
     readonly property date now: clockFace.now
@@ -75,8 +77,12 @@ Item {
     readonly property real move: Theme.reduceMotion ? 0 : 1
     property real u: preview ? 0 : 1
     property bool entered: preview
+    property bool enterQueued: false
+    onSharpSettledChanged: if (sharpSettled && enterQueued) enter()
     function enter() {
         if (entered || view.lock.leaving) return;
+        if (!preview && needSharp && !sharpSettled && enterWait.running) { enterQueued = true; return; }
+        enterQueued = false;
         entered = true;
         enterWait.stop();
         enterAnim.restart();
@@ -105,7 +111,12 @@ Item {
     }
     Connections { target: view.lock; function onLeavingChanged() { if (view.lock.leaving) { enterAnim.stop(); view.entered = true; unlockAnim.restart(); } else if (view.lock.locked) { unlockAnim.stop(); enterAnim.restart(); } } }
 
-    readonly property string desktopSource: Hyde.wallpaper ? "file://" + Hyde.wallpaper : ""
+    readonly property string desktopWall: Hyde.wallpaperFor(view.screenName)
+    readonly property string desktopSource: desktopWall ? "file://" + desktopWall : ""
+    function coverCrop(img) {
+        const c = Look.coverCrop(img.implicitWidth, img.implicitHeight, width, height);
+        return Qt.vector4d(c.x, c.y, c.z, c.w);
+    }
 
     // ── Background ───────────────────────────────────────────────────────
     Item {
@@ -119,10 +130,10 @@ Item {
             width: Math.ceil(parent.width / 2)
             height: Math.ceil(parent.height / 2)
             source: view.obscured ? "" : (view.preview && view.previewWall !== "" ? "file://" + view.previewWall
-                : Hyde.lockWallpaper ? "file://" + Hyde.lockWallpaper : view.desktopSource)      // none: the desktop's ground below (Theme.desktop)
+                : Hyde.lockWallpaper && Hyde.lockWallpaper !== Hyde.wallpaper ? "file://" + Hyde.lockWallpaper : view.desktopSource)      // none: the desktop's ground below (Theme.desktop)
             sourceSize: Qt.size(640, 360)
             fillMode: Image.PreserveAspectCrop
-            asynchronous: false
+            asynchronous: true
             cache: false
             visible: false
         }
@@ -187,6 +198,7 @@ Item {
             active: view.needSharp
             sourceComponent: Item {
                 readonly property bool ready: sharp.status === Image.Ready
+                readonly property bool settled: sharp.status !== Image.Loading
                 Image {
                     id: sharp
                     anchors.fill: parent
@@ -194,7 +206,7 @@ Item {
                     source: !view.preview || view.u > 0 ? view.desktopSource : ""
                     sourceSize: Qt.size(Math.round(view.width * Screen.devicePixelRatio), Math.round(view.height * Screen.devicePixelRatio))
                     fillMode: Image.PreserveAspectCrop
-                    asynchronous: false
+                    asynchronous: true
                     cache: false
                 }
                 ShaderEffect {
@@ -207,6 +219,8 @@ Item {
                     property real mode: Theme.reduceMotion ? 2 : 1
                     property real t: view.u
                     property real radius: 0
+                    property real invert: 0
+                    property vector4d crop: view.coverCrop(sharp)
                     fragmentShader: Qt.resolvedUrl("../../shaders/portal.frag.qsb")
                 }
             }
@@ -351,7 +365,7 @@ Item {
     LockRest { id: rest; anchors.fill: parent; resting: view.resting && !view.lock.leaving && !Alarms.ringing && !lockIsland.lifts; instant: view.preview }
 
     // Above what lifts away and the rest: it says "Unlocked" until the lock goes.
-    LockIsland { id: lockIsland; lock: view.lock; preview: view.preview; entered: view.entered; resting: view.resting }
+    LockIsland { id: lockIsland; lock: view.lock; preview: view.preview; entered: view.entered; resting: view.resting; screenName: view.screenName }
 
     // Any click wakes the password pill too.
     TapHandler { onTapped: view.ask() }
@@ -365,7 +379,7 @@ Item {
 
     // Volume and brightness keys: their HUD (the session's own is under the lock).
     LockOsd {
-        active: !view.preview && !view.lock.leaving && !Saver.screensOff
+        active: !view.preview
         lock: view.lock
         screenName: view.screenName
         brightnessFeed: true

@@ -20,6 +20,7 @@ Item {
     id: bye
     property string kind: ""
     property string name: ""
+    property string shownKind: ""
     signal done()
 
     readonly property real move: Theme.reduceMotion ? 0 : 1
@@ -31,7 +32,7 @@ Item {
         suspend: { title: "Sleeping", line: late ? "Sweet dreams" : "Back when you are" },
         logout: { title: "Logging Out", line: "See you soon" + (name ? ", " + name : "") }
     })
-    readonly property var c: copy[kind] || ({ title: "", line: "" })
+    readonly property var c: copy[shownKind] || ({ title: "", line: "" })
 
     // in: the screen dims and the mark draws; mark: the mark's own motion;
     // out: everything to black.
@@ -39,9 +40,9 @@ Item {
     property real tMark: 0
     property real tOut: 0
     visible: kind !== "" || tIn > 0
-    Component.onCompleted: if (kind) play.restart()
+    Component.onCompleted: if (kind) { shownKind = kind; play.restart(); }
     onKindChanged: {
-        if (kind) { tIn = tMark = tOut = 0; play.restart(); }
+        if (kind) { shownKind = kind; tIn = tMark = tOut = 0; play.restart(); }
         else { play.stop(); back.restart(); }
     }
     SequentialAnimation {
@@ -65,7 +66,7 @@ Item {
         property color coolTint: Theme.indigo
         property vector2d size: Qt.vector2d(width, height)
         property vector2d center: Qt.vector2d(col.x + mark.x + mark.width / 2, col.y + mark.y + mark.height / 2 + bye.shiftY)
-        property real mode: ({ poweroff: 0, reboot: 1, suspend: 2, logout: 3 })[bye.kind] ?? 0
+        property real mode: ({ poweroff: 0, reboot: 1, suspend: 2, logout: 3 })[bye.shownKind] ?? 0
         property real tIn: bye.tIn
         property real tMark: bye.tMark
         property real tOut: bye.tOut
@@ -92,7 +93,7 @@ Item {
             Item {
                 id: turn
                 anchors.fill: parent
-                visible: bye.kind === "reboot"
+                visible: bye.shownKind === "reboot"
                 rotation: bye.tMark * 540 * bye.move
                 scale: 1 - 0.14 * bye.tOut * bye.move
                 readonly property real sweep: 60 + 240 * bye.tIn
@@ -123,7 +124,7 @@ Item {
             // dimming and settling, as a screen does going off.
             Shape {
                 anchors.fill: parent
-                visible: bye.kind === "poweroff"
+                visible: bye.shownKind === "poweroff"
                 preferredRendererType: Shape.CurveRenderer
                 opacity: 1 - 0.6 * bye.tMark
                 scale: 1 - 0.1 * bye.tMark * bye.move
@@ -141,7 +142,7 @@ Item {
             // Sleep: a crescent, breathing.
             Shape {
                 anchors.fill: parent
-                visible: bye.kind === "suspend"
+                visible: bye.shownKind === "suspend"
                 preferredRendererType: Shape.CurveRenderer
                 rotation: -20
                 scale: 0.9 + 0.1 * bye.tIn - 0.06 * Math.sin(bye.tMark * Math.PI) * bye.move
@@ -158,7 +159,7 @@ Item {
             Shape {
                 id: door
                 anchors.fill: parent
-                visible: bye.kind === "logout"
+                visible: bye.shownKind === "logout"
                 preferredRendererType: Shape.CurveRenderer
                 readonly property real shut: bye.move > 0 ? bye.tMark : 1
                 readonly property real leaf: 12 + 22 * shut

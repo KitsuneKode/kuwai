@@ -114,6 +114,7 @@
     "shell/services/restartNotice.mjs",
     "shell/services/rowFilter.mjs",
     "shell/services/screentime.mjs",
+    "shell/services/screenWalls.mjs",
     "shell/services/wellbeing.mjs",
     "shell/services/security.mjs",
     "shell/services/symbols.mjs",
