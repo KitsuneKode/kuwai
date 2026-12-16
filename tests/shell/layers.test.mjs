@@ -2,10 +2,11 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { push, pop, top, stripLabel, shown } from "../../shell/services/layers.mjs";
 import { functions } from "../helpers/qml.mjs";
+import { surface } from "../helpers/surfaces.mjs";
 
 const read = path => readFileSync(new URL("../../" + path, import.meta.url), "utf8");
 const island = read("shell/services/Island.qml");
-const theme = read("shell/modules/island/ThemePanel.qml");
+const theme = surface("shell/modules/island/ThemePanel.qml");
 
 function islandScope(over = {}) {
     const scope = { layers: [], history: [], innerBack: null, closed: 0, close() { scope.closed++; }, Layers: { push, pop, top }, ...over };

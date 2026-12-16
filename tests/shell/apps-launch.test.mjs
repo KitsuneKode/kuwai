@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { surface } from "../helpers/surfaces.mjs";
 import { argList, cleanExecArgs, safeDir, workingDirectoryProp } from "../../shell/services/appsLaunch.mjs";
 
 const root = resolve(import.meta.dir, "../..");
@@ -54,7 +55,7 @@ describe("appsLaunch", () => {
     });
 
     test("IslandRest missed-notification dot opens notifications instead of Controls", () => {
-        const src = readFileSync(resolve(root, "shell/modules/island/IslandRest.qml"), "utf8");
+        const src = surface("shell/modules/island/IslandRest.qml");
         expect(src).toMatch(/id:\s*missedHover[\s\S]{0,260}Notifs\.toggleCenter\("notifications"/);
         expect(src).toContain("!missedHover.hovered");
     });

@@ -6,7 +6,7 @@ import { surface } from "../helpers/surfaces.mjs";
 const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
 const bar = surface("shell/modules/island/IslandBar.qml");
 const island = read('shell/services/Island.qml');
-const theme = read('shell/modules/island/ThemePanel.qml');
+const theme = surface('shell/modules/island/ThemePanel.qml');
 const updates = read('shell/modules/island/UpdatesPanel.qml');
 
 function rootKeyHandler(source) {

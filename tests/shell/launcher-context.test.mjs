@@ -115,7 +115,7 @@ test("window labels disambiguate the same workspace on two monitors", () => {
 
 test("click opens the clicked row, but a protected action only selects for holding", () => {
     const runs = [];
-    const row = functions(panel, ["activate"], {
+    const row = functions("shell/modules/island/LauncherRow.qml", ["activate"], {
         Modes, launcher: { current: 1, run: r => runs.push(r.name) }, index: 3, modelData: { kind: "app", name: "Editor" }
     });
     row.activate();

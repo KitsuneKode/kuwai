@@ -1,22 +1,9 @@
-// Themes and wallpapers, grown out of the island (Super+Shift+T, Super+Shift+W;
-// replaces HyDE's rofi selectors). HyDE still does the switching (GTK, kitty,
-// Hyprland, wallbash); kuwai follows on its own, because its accent is
-// read from the wallpaper's palette. Favourites (★, or F) sort first.
-//
-//   Themes   Wallpapers                                   Abyssal Wave
-//   ┌───────┐ ┌───────┐ ┌───────┐ ┌───────┐
-//   │ image │ │ image │ │ image │ │ image │      ← ↑ → ↓ choose, ↵ apply,
-//   └───────┘ └───────┘ └───────┘ └───────┘        Tab switch, F favourite
-//   ● Dracula ★ ● Nord   …
 import QtQuick
-import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
-import Quickshell.Widgets
 import qs.config
 import qs.components
 import qs.services
-import qs.modules.screensaver
 import qs.components.ui as Ui
 import "../../services/keynav.mjs" as Nav
 
@@ -31,7 +18,7 @@ FocusScope {
 
     property bool previewPlaying: false
     onCurrentChanged: { previewPlaying = false; if (grid.currentIndex !== current) grid.currentIndex = current; }
-    property string mode: Island.themeMode || "themes"      // themes | wallpapers | lock | live | saver
+    property string mode: Island.themeMode || "themes"
     property string lockTarget: "both"
     readonly property string lockSurface: lockTarget === "login" ? "login" : "lock"
     readonly property bool lockLoginSplit: !!(info.loginWallpaper && info.loginWallpaper !== (info.lockWallpaper || ""))
@@ -218,7 +205,6 @@ FocusScope {
         said(lockSurface === "lock" ? "Lock screen preview opened · Esc closes" : "Login screen preview opened · Esc closes");
     }
     readonly property real galleryTop: mode === "wallpapers" ? head.y + head.height + Theme.s3 : 66
-    // Live wallpapers (bin/kuwai-wall json), with "Off" first: back to the still one.
     property var live: []
     readonly property var pondClip: live.slice().reverse().find(c => c.name === "koipond-natural-7")
     readonly property var pondCard: Object.assign({}, pondClip || {}, {
@@ -255,9 +241,6 @@ FocusScope {
     property bool liveListed: false
     readonly property bool liveWaiting: mode === "live" && (!liveListed || live.some(x => !x.thumb))
     Timer { id: thumbsLater; interval: 1500; onTriggered: if (picker.mode === "live" && !liveLister.running) liveLister.running = true }
-    // Screensavers: Dusk and Borealis (drawn live), every film in the folder (drop an .mp4
-    // in, it's listed), your live wallpaper, or the still one. ↵ uses it,
-    // P shows it now. Settings → Screensaver has when and after how long.
     readonly property string saverDir: Quickshell.env("HOME") + "/.local/share/kuwai-data/screensavers"
     property var clips: []
     Process {
@@ -279,8 +262,6 @@ FocusScope {
     readonly property var saverItems: {
         const st = Settings.screensaverStyle || "still", clip = Settings.screensaverClip || "smoke-soft";
         const liveThumb = (live.find(x => x.current) || {}).thumb || "";
-        // Dusk is drawn, so its picture ships with it (it looked in your films'
-        // folder, where none was: a blank card).
         return [{ name: "Dusk", style: "dusk", thumb: Quickshell.shellDir + "/assets/screensaver/dusk.jpg", current: st === "dusk" },
                 { name: "Borealis", style: "borealis", thumb: Quickshell.shellDir + "/assets/screensaver/borealis.jpg", current: st === "borealis" },
                 { name: "Flow", style: "flow", thumb: Quickshell.shellDir + "/assets/screensaver/flow.jpg", current: st === "flow" }]
@@ -289,11 +270,6 @@ FocusScope {
                      { name: "Still wallpaper", style: "still", thumb: Hyde.wallpaper, current: st === "still" },
                      { name: "Photos", style: "photos", thumb: Quickshell.shellDir + "/assets/screensaver/photos.jpg", current: st === "photos" }]);
     }
-    // What the preview pane can play for the one you're on: a live wallpaper's
-    // loop, a screensaver's film, or a drawn scene (Dusk, Borealis) run small.
-    // Space (or the button) plays and stops it. Until now only Live had a
-    // preview, by pointer only; a screensaver could be seen only by P, which
-    // closed the picker and showed whichever one was already set.
     readonly property var onIt: items[current] || null
     function awaitsDownload(it) { return !!it && mode === "themes" && !it.thumb && !it.thumbPending; }
     readonly property string previewPath: !onIt ? "" : mode === "live" ? (onIt.path || "")
@@ -301,22 +277,15 @@ FocusScope {
         : onIt.style === "live" ? ((live.find(x => x.current) || {}).path || "") : ""
     readonly property string previewScene: mode === "saver" && onIt && (onIt.style === "dusk" || onIt.style === "borealis" || onIt.style === "flow") ? onIt.style : ""
     readonly property bool canPreview: previewPath !== "" || previewScene !== ""
-    // P: use the one you're on, then show it full screen (it shows what is
-    // set, so it is set first; it used to show the old one).
     function previewSaver() {
         if (mode === "saver") apply(current);
         Island.close();
         Quickshell.execDetached(["sh", "-c", 'sleep 0.35; exec "$1" screensaver start', "saver", Paths.bin + "/kuwai"]);
     }
 
-    // ── How to add your own (? or the header button): per tab, the steps,
-    // the command (click: copied), the folder (Open), and what's worth adding.
     property bool guide: false
     onGuideChanged: guide ? Island.pushLayer("themes-guide", "Themes", () => { picker.guide = false; }) : Island.popLayer("themes-guide")
     Component.onDestruction: { Island.popLayer("themes-filter"); Island.popLayer("themes-packs"); Island.popLayer("themes-guide"); }
-    property string copied: ""
-    Timer { id: copiedFor; interval: 1600; onTriggered: picker.copied = "" }
-    function copyCmd(t) { Quickshell.execDetached(["sh", "-c", 'printf %s "$1" | wl-copy', "copy", t]); copied = t; copiedFor.restart(); }
     readonly property string home: Quickshell.env("HOME")
     readonly property var guides: ({
         themes: Hyde.present ? { title: "Add a theme",
@@ -358,6 +327,9 @@ FocusScope {
             worth: "Mostly black with slow movement: kind to OLED, never distracting." }
     })
     readonly property var guideNow: guides[mode] || guides.themes
+    readonly property bool applying: applicator.running
+    readonly property bool pairing: pairer.running
+    readonly property var targetMenu: side.menu
 
     property var info: ({ current: "", themes: [], wallpapers: [] })
     property bool loading: true
@@ -388,10 +360,6 @@ FocusScope {
         relist.restart();
     }
 
-    // Opening shows the last listing at once (kuwai-themes keeps it in
-    // ~/.cache/kuwai/themes-list.json; this panel is destroyed on close, so it
-    // used to start from nothing every time), then the fresh one replaces it.
-    // Only the very first open, with no listing kept yet, shows the skeleton.
     Process {
         running: !picker.useLook
         command: ["cat", (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache") + "/kuwai/themes-list.json"]
@@ -404,11 +372,7 @@ FocusScope {
         }
     }
     Component.onCompleted: Qt.callLater(() => { picker.settled = true; if (picker.targetsOpen) picker.openTargets(); })
-    // Built: from here a change fades (the skeleton giving way to the cards);
-    // an open that had the kept listing from the start shows it, no fade.
     property bool settled: false
-    // The selection moved by hand: a fresh listing keeps it (by name), not
-    // the one in use.
     property bool touched: false
     function took(listing) {
         const was = items[current];
@@ -439,11 +403,10 @@ FocusScope {
                 let listing = null;
                 try { listing = JSON.parse(text); } catch (e) {}
                 if (listing) picker.took(listing);
-                else picker.loading = false;      // nothing to show: the empty state says so
+                else picker.loading = false;
             }
         }
     }
-    // One sweep for every placeholder (Skeleton.phase), only while loading.
     property real sheen: 0
     NumberAnimation on sheen {
         running: (picker.loading || picker.liveWaiting || (picker.listed && picker.thumbsPending)) && picker.visible && !Theme.reduceMotion
@@ -451,7 +414,7 @@ FocusScope {
         duration: Theme.shimmerMs
         loops: Animation.Infinite
     }
-    readonly property bool listed: mode === "themes" || mode === "wallpapers" || mode === "lock"     // what kuwai-themes lists
+    readonly property bool listed: mode === "themes" || mode === "wallpapers" || mode === "lock"
     onModeChanged: { touched = false; searchOpen = false; searchQuery = ""; showPacks = false; previewPlaying = false; current = Math.max(0, items.findIndex(x => isItemCurrent(x))); grid.positionViewAtIndex(current, GridView.Center); }
 
     function apply(i) {
@@ -533,17 +496,10 @@ FocusScope {
             applicator.running = true;
             return;
         }
-        // A wallpaper: the shell plays the change (services/WallFx: the new
-        // picture grows out of the island); awww's own transition is off.
         WallFx.playWallpaper(it.path, wallTarget);
         relist.restart();
         Island.close();
     }
-    // What an apply did, said where you are looking: which one is being
-    // applied (and a turning mark on its card), that it landed, or why it
-    // didn't. A screensaver or a live wallpaper used to change with no sign at
-    // all; a theme said "Applying…" in small type and, on failure, "Couldn't
-    // apply the selection" without the reason.
     property string applyError: ""
     property string applyingName: ""
     property bool applyingLive: false
@@ -751,7 +707,6 @@ FocusScope {
                 }
             }
         }
-        // Loading: the theme's name, in its own shape.
         Skeleton {
             visible: picker.loading && picker.mode === "themes"
             anchors { right: guideBtn.left; rightMargin: 14; verticalCenter: parent.verticalCenter }
@@ -760,466 +715,13 @@ FocusScope {
         }
     }
 
-    Flickable {
+    ThemeSide {
         id: side
-        visible: !picker.showPacks
-        anchors { right: parent.right; rightMargin: 22 - Theme.s1; top: parent.top; topMargin: picker.galleryTop; bottom: parent.bottom; bottomMargin: 14 }
-        width: 310 + 2 * Theme.s1
-        contentHeight: sideCol.height
-        interactive: contentHeight > height
-        boundsBehavior: Flickable.StopAtBounds
-        clip: true
-        Column {
-            id: sideCol
-            x: Theme.s1
-            width: side.width - 2 * Theme.s1
-            Item {
-                id: preview
-                width: parent.width
-                height: big.height + 14 + (previewSkeleton.visible ? Theme.s5 * 2 + Theme.s3 : details.implicitHeight)
-                readonly property var it: picker.items[picker.current] || null
-                ClippingRectangle {
-                    id: big
-                    width: parent.width; height: Math.round(width * (Theme.textScale > 1.5 ? 0.36 : 0.5625))
-                    radius: Theme.r3
-                    color: preview.it && preview.it.bg ? preview.it.bg : Theme.pill
-                    ProgressiveImage {
-                        id: bigImg
-                        anchors.fill: parent
-                        thumb: preview.it ? (preview.it.thumb || "") : ""
-                        path: preview.it && picker.mode !== "themes" ? (preview.it.path || "") : ""
-                        pending: !!preview.it && !!preview.it.thumbPending
-                        fallback: !!preview.it && !preview.it.off && !picker.awaitsDownload(preview.it)
-                        sourceSize: Qt.size(620, 349)
-                        radius: big.radius
-                        sheen: picker.sheen
-                        showImage: !(picker.mode === "lock" && picker.lockSurface === "lock")
-                    }
-                    MultiEffect {
-                        anchors.fill: parent
-                        visible: picker.mode === "lock" && picker.lockSurface === "lock" && bigImg.ready
-                        source: bigImg.image
-                        blurEnabled: true
-                        blur: 0.5
-                        blurMax: 24
-                        saturation: 0.65
-                    }
-                    Item {
-                        anchors.fill: parent
-                        visible: picker.mode === "lock" && !!preview.it
-                        readonly property date now: new Date()
-                        readonly property string clockText: Qt.formatTime(now, Settings.clock24 ? "HH:mm" : "h:mm")
-                        readonly property string topLine: picker.lockSurface === "login"
-                            ? (now.getHours() < 5 ? "Up late" : now.getHours() < 12 ? "Good morning" : now.getHours() < 17 ? "Good afternoon" : "Good evening")
-                            : Qt.formatDate(now, "dddd, MMMM d")
-                        Rectangle {
-                            anchors { left: parent.left; right: parent.right; top: parent.top }
-                            height: parent.height * 0.48
-                            gradient: Gradient {
-                                GradientStop { position: 0; color: Theme.cardDrop }
-                                GradientStop { position: 1; color: "transparent" }
-                            }
-                        }
-                        Column {
-                            anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: Theme.s3 }
-                            spacing: Theme.s1
-                            Label {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                text: parent.parent.topLine
-                                size: Theme.tCaption
-                                weight: Theme.wMedium
-                                color: Theme.textPrimary
-                            }
-                            Label {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                text: parent.parent.clockText
-                                size: Theme.textScale > 1.5 ? Theme.tHeadline : Theme.tTitle1
-                                weight: Theme.wBold
-                                color: Theme.lockTint(Theme.accent)
-                            }
-                        }
-                        Rectangle {
-                            visible: picker.lockSurface === "lock" && Theme.textScale <= 1.5
-                            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Theme.s3 }
-                            width: lockHintLbl.implicitWidth + Theme.s4
-                            height: lockHintLbl.implicitHeight + Theme.s2
-                            radius: height / 2
-                            color: Theme.chip
-                            border.width: 1; border.color: Theme.edge(1)
-                            Label {
-                                id: lockHintLbl
-                                anchors.centerIn: parent
-                                text: "Press any key to unlock"
-                                size: Theme.tCaption
-                                color: Theme.textSecondary
-                            }
-                        }
-                        Row {
-                            visible: picker.lockSurface === "login" && Theme.textScale <= 1.5
-                            anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Theme.s3 }
-                            spacing: Theme.s2
-                            Rectangle {
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: Theme.sp(26); height: Theme.sp(26); radius: height / 2
-                                color: Theme.pill
-                                border.width: 2; border.color: Theme.accent
-                                ClippingRectangle {
-                                    anchors { fill: parent; margins: 2 }
-                                    radius: height / 2
-                                    color: "transparent"
-                                    Image {
-                                        anchors.fill: parent
-                                        source: "file://" + picker.home + "/.face"
-                                        sourceSize: Qt.size(48, 48)
-                                        fillMode: Image.PreserveAspectCrop
-                                        asynchronous: true
-                                        cache: false
-                                    }
-                                }
-                            }
-                            Label {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: Quickshell.env("USER") || "user"
-                                size: Theme.tCaption
-                                weight: Theme.wSemibold
-                                color: Theme.textPrimary
-                            }
-                        }
-                    }
-                    Column {
-                        visible: !!preview.it && picker.awaitsDownload(preview.it)
-                        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: Theme.s4 }
-                        spacing: Theme.s2
-                        Icon {
-                            visible: Theme.textScale <= 1.25
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            name: "palette"
-                            size: Theme.glyphL
-                            color: Theme.textSecondary
-                        }
-                        Label {
-                            width: parent.width
-                            horizontalAlignment: Text.AlignHCenter
-                            wrapMode: Text.Wrap
-                            text: "Downloads on first use"
-                            size: Theme.tSub
-                            color: Theme.textSecondary
-                        }
-                    }
-                    // Live: the selected one plays here, muted (the panel's only decoder;
-                    // the cards are stills). A short wait so arrowing past doesn't decode each.
-                    Loader {
-                        id: previewVideo
-                        anchors.fill: parent
-                        active: picker.visible && picker.previewPath !== "" && previewDwell.ready && picker.previewPlaying
-                        source: "../wallpaper/VideoPlayback.qml"
-                    }
-                    Binding { target: previewVideo.item; property: "mediaPath"; value: picker.previewPath; when: !!previewVideo.item }
-                    Binding { target: previewVideo.item; property: "playing"; value: true; when: !!previewVideo.item }
-                    // A drawn screensaver (Dusk, Borealis), running small.
-                    Loader {
-                        anchors.fill: parent
-                        active: picker.visible && picker.previewScene !== "" && previewDwell.ready && picker.previewPlaying
-                        sourceComponent: picker.previewScene === "borealis" ? borealisPreview : picker.previewScene === "flow" ? flowPreview : duskPreview
-                    }
-                    Component { id: duskPreview; DuskScene { running: true } }
-                    Component { id: borealisPreview; BorealisScene { running: true } }
-                    Component { id: flowPreview; FlowScene { running: true } }
-                    Row {
-                        visible: picker.canPreview || picker.mode === "saver"
-                        anchors { right: parent.right; bottom: parent.bottom; margins: 10 }
-                        spacing: 6
-                        Ui.Button {
-                            height: Theme.sp(30); size: Theme.tSub
-                            visible: picker.mode === "saver"
-                            text: "Use and show"
-                            onClicked: picker.previewSaver()
-                        }
-                        Ui.Button {
-                            height: Theme.sp(30); size: Theme.tSub
-                            visible: picker.canPreview
-                            text: picker.previewPlaying ? "Stop preview" : "Preview"
-                            onClicked: picker.previewPlaying = !picker.previewPlaying
-                        }
-                    }
-                    Timer { id: previewDwell; property bool ready: false; interval: 250; onTriggered: ready = true }
-                    Connections { target: picker; function onCurrentChanged() { previewDwell.ready = false; previewDwell.restart(); } function onModeChanged() { previewDwell.ready = false; previewDwell.restart(); } }
-                    Row {
-                        visible: !!preview.it && !!preview.it.off
-                        anchors.centerIn: parent
-                        spacing: Theme.s2
-                        Icon { anchors.verticalCenter: parent.verticalCenter; name: "image"; size: Theme.sp(15); color: Theme.textSecondary }
-                        Label { anchors.verticalCenter: parent.verticalCenter; text: "Still wallpaper"; size: Theme.tCallout; color: Theme.textSecondary }
-                    }
-                }
-                // Loading: the picture, the name and the palette strip, where they'll be.
-                Item {
-                    id: previewSkeleton
-                    visible: picker.loading && picker.listed
-                    width: parent.width
-                    Skeleton { width: big.width; height: big.height; radius: big.radius; phase: picker.sheen }
-                    Skeleton { y: big.height + 14 + 3; width: 170; height: 16; phase: picker.sheen }
-                    Skeleton { y: big.height + 14 + 22 + 6 + 4; width: parent.width; height: 14; radius: 7; phase: picker.sheen }
-                }
-                Column {
-                    id: details
-                    visible: !previewSkeleton.visible
-                    anchors { top: big.bottom; topMargin: 14; left: parent.left; right: parent.right }
-                    spacing: 6
-                    Label {
-                        width: parent.width
-                        wrapMode: picker.mode === "wallpapers" || picker.mode === "lock" ? Text.Wrap : Text.NoWrap
-                        maximumLineCount: picker.mode === "wallpapers" || picker.mode === "lock" ? 2 : 1
-                        elide: Text.ElideRight
-                        text: preview.it ? picker.displayName(preview.it) : ""
-                        size: Theme.tTitle3; weight: Theme.wSemibold
-                    }
-                    // The palette, as one strip: the theme's own colours (its terminal
-                    // palette), or the wallpaper's wallbash colours.
-                    Item {
-                        width: parent.width; height: 22 + palCaption.implicitHeight
-                        visible: !!(preview.it && preview.it.palette && preview.it.palette.length)
-                        ClippingRectangle {
-                            y: 4; width: parent.width; height: 14; radius: 7
-                            color: "transparent"
-                            Row {
-                                anchors.fill: parent
-                                Repeater {
-                                    model: preview.it && preview.it.palette ? preview.it.palette : []
-                                    Rectangle {
-                                        required property var modelData
-                                        width: parent.width / (preview.it.palette.length || 1); height: parent.height
-                                        color: modelData
-                                        Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-                                    }
-                                }
-                            }
-                        }
-                        Label { id: palCaption; y: 22; text: picker.mode === "themes" ? "Theme palette" : "Wallpaper colors"; size: Theme.tFootnote; color: Theme.textTertiary }
-                    }
-                    Column {
-                        visible: !!preview.it && !picker.needsRender
-                        width: parent.width
-                        spacing: Theme.s2
-                        Ui.Button {
-                            id: applyBtn
-                            readonly property bool inUse: picker.isItemCurrent(preview.it)
-                            width: parent.width
-                            kind: inUse ? "secondary" : "primary"
-                            enabled: !inUse && !applicator.running
-                            elideText: true
-                            icon: inUse ? "check" : ""
-                            text: picker.applyLabel(preview.it)
-                            onClicked: picker.apply(picker.current)
-                        }
-                        Ui.Button {
-                            visible: picker.mode === "lock" && !!preview.it
-                            width: parent.width
-                            height: Theme.sp(30); size: Theme.tSub
-                            kind: "quiet"
-                            elideText: true
-                            text: "Open preview"
-                            onClicked: picker.previewLockOrLogin()
-                        }
-                        Row {
-                            visible: picker.mode === "wallpapers" && Settings.wallDayNight && !!preview.it && !!preview.it.path
-                            width: parent.width
-                            spacing: Theme.s2
-                            Repeater {
-                                model: ["day", "night"]
-                                Ui.Button {
-                                    required property string modelData
-                                    readonly property bool paired: !!preview.it && picker.dayNightPair[modelData] === preview.it.path
-                                    width: (parent.width - parent.spacing) / 2
-                                    height: Theme.sp(30); size: Theme.tSub
-                                    elideText: true
-                                    enabled: !pairer.running
-                                    icon: modelData === "day" ? "sun" : "moon"
-                                    text: modelData === "day" ? (paired ? "Day ✓" : Theme.textScale >= 1.5 ? "Day" : "Set day") : (paired ? "Night ✓" : Theme.textScale >= 1.5 ? "Night" : "Set night")
-                                    onClicked: picker.pairWall(modelData)
-                                }
-                            }
-                        }
-                    }
-                    Row {
-                        id: applyLine
-                        readonly property bool busy: applicator.running
-                        readonly property string words: busy ? (picker.applyingName ? "Applying " + picker.applyingName.replace(/-/g, " ") + "…" : "Updating colors…") : picker.applyError !== "" ? picker.applyError : picker.applyNote
-                        visible: words !== ""
-                        spacing: 6
-                        Accessible.role: Accessible.StatusBar
-                        Accessible.name: words
-                        Icon {
-                            anchors.verticalCenter: parent.verticalCenter
-                            name: applyLine.busy ? "spinner" : picker.applyError !== "" ? "warning" : "check"
-                            size: Theme.sp(Theme.tCallout)
-                            color: picker.applyError !== "" && !applyLine.busy ? Theme.orange : applyLine.busy ? Theme.textSecondary : Theme.green
-                            RotationAnimation on rotation { running: applyLine.busy && !Theme.reduceMotion; loops: Animation.Infinite; from: 0; to: 360; duration: Theme.spinMs }
-                            onVisibleChanged: rotation = 0
-                        }
-                        Label {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: Math.min(implicitWidth, preview.width - 24)
-                            wrapMode: Text.Wrap
-                            maximumLineCount: 3
-                            elide: Text.ElideRight
-                            text: applyLine.words
-                            size: Theme.tSub
-                            color: picker.applyError !== "" && !applyLine.busy ? Theme.orange : Theme.textSecondary
-                        }
-                    }
-                    Label {
-                        width: parent.width
-                        wrapMode: Text.Wrap
-                        visible: picker.needsRender
-                        text: KoiRender.state === "failed" ? (KoiRender.message || "The pond couldn’t be rendered.") : KoiRender.state === "rendering"
-                            ? (KoiRender.progress > 0 ? "Rendering · " + KoiRender.progress + "%" : "Preparing the pond…")
-                            : "Render a video loop for the wallpaper and a night version for the screensaver."
-                        size: Theme.tSub
-                        color: KoiRender.state === "failed" ? Theme.orange : Theme.textSecondary
-                        Accessible.role: Accessible.StatusBar
-                    }
-                    Ui.Button {
-                        visible: picker.needsRender && KoiRender.state !== "rendering"
-                        text: KoiRender.state === "failed" ? "Retry render" : "Render loop"
-                        onClicked: { picker.touched = true; KoiRender.start(); }
-                    }
-                    Label {
-                        visible: text !== "" && !picker.needsRender && !applyLine.visible
-                        width: parent.width
-                        wrapMode: Text.Wrap
-                        text: {
-                            const inUse = picker.isItemCurrent(preview.it);
-                            if (picker.pondSelected) return inUse ? "Video loop in use" : "Video loop · ↵ to play";
-                            if (preview.it && preview.it.interactive) return inUse ? "Active on " + picker.pondOutput + " · click clear desktop to splash" : "Interactive WebGL pond on " + picker.pondOutput + " · ↵ to start";
-                            if (picker.mode === "lock") {
-                                if (inUse) {
-                                    if (preview.it && preview.it.follow) return picker.lockTarget === "login" ? "Matches your lock screen" : "Matches your desktop wallpaper";
-                                    if (picker.lockLoginSplit) return picker.lockTarget === "login" ? "Login screen only" : "Lock screen only";
-                                    return "";
-                                }
-                                if (preview.it && preview.it.follow) return picker.lockTarget === "login" ? "Match your lock screen wallpaper" : "Match your desktop wallpaper";
-                                return preview.it && preview.it.themeLock ? "Theme's calm lock frame" : "";
-                            }
-                            return "";
-                        }
-                        size: Theme.tSub
-                        color: Theme.textSecondary
-                    }
-                    Label { visible: picker.mode === "live" && !picker.pondSelected && !(preview.it && preview.it.interactive); width: parent.width; wrapMode: Text.Wrap; text: "Add a clip: kuwai wall add FILE.mp4 \"name\""; size: Theme.tFootnote; color: Theme.textTertiary }
-                    Label { visible: picker.mode === "saver"; width: parent.width; wrapMode: Text.Wrap; text: "Add a clip: kuwai saver add FILE.mp4"; size: Theme.tFootnote; color: Theme.textTertiary }
-                }
-            }
-            Item {
-                width: 1
-                height: Math.max(Theme.s3, side.height - preview.height - (controls.visible ? controls.implicitHeight : 0))
-            }
-            Column {
-                id: controls
-                visible: picker.listed || (picker.mode === "live" && picker.liveDisplays.length > 0)
-                width: parent.width
-                spacing: Theme.s2
-                Column {
-                    visible: picker.mode === "lock"
-                    width: parent.width
-                    spacing: Theme.s1
-                    Label {
-                        visible: Theme.textScale <= 1.5
-                        width: parent.width
-                        elide: Text.ElideRight
-                        text: "Apply to"
-                        size: Theme.tSub; weight: Theme.wMedium; color: Theme.textSecondary
-                    }
-                    Segmented {
-                        width: parent.width
-                        options: [{ id: "both", label: "Lock & login" }, { id: "lock", label: "Lock" }, { id: "login", label: "Login" }]
-                        current: picker.lockTarget
-                        onPicked: id => picker.lockTarget = id
-                    }
-                }
-                Column {
-                    visible: picker.mode === "live"
-                    width: parent.width
-                    spacing: Theme.s1
-                    Label {
-                        visible: Theme.textScale <= 1.5
-                        width: parent.width
-                        elide: Text.ElideRight
-                        text: "Play on"
-                        size: Theme.tSub; weight: Theme.wMedium; color: Theme.textSecondary
-                    }
-                    Segmented {
-                        width: parent.width
-                        options: [{ id: "", label: "All displays" }].concat(picker.liveDisplays.map(name => ({ id: name, label: name })))
-                            .concat(picker.liveOutput && !picker.liveDisplays.includes(picker.liveOutput) ? [{ id: picker.liveOutput, label: picker.liveOutput + " (offline)" }] : [])
-                        current: picker.liveOutput
-                        onPicked: output => picker.liveOutput = output
-                    }
-                }
-                Item {
-                    visible: picker.mode === "wallpapers" && (picker.wallTargets.length > 1 || picker.wallTarget !== "")
-                    width: parent.width
-                    height: targetBtn.height
-                    Label {
-                        id: targetLbl
-                        anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                        text: "Apply to"
-                        size: Theme.tSub; weight: Theme.wMedium; color: Theme.textSecondary
-                    }
-                    Ui.Button {
-                        id: targetBtn
-                        anchors { left: targetLbl.right; leftMargin: Theme.s2; right: parent.right; verticalCenter: parent.verticalCenter }
-                        height: Theme.sp(30); size: Theme.tSub
-                        elideText: true
-                        icon: "monitor"
-                        text: picker.wallTarget && !picker.wallTargetInfo ? picker.wallTarget + " (offline)" : picker.screenShort(picker.wallTargetInfo)
-                        onClicked: picker.openTargets()
-                    }
-                    Ui.ContextMenu {
-                        id: targetMenu
-                        target: targetBtn
-                        bounds: picker
-                        title: "Apply to"
-                        items: picker.targetEntries
-                    }
-                }
-                Item {
-                    visible: picker.mode === "wallpapers"
-                    width: parent.width
-                    height: Math.max(dayNightLbl.implicitHeight, dayNightToggle.height)
-                    Label {
-                        id: dayNightLbl
-                        anchors { left: parent.left; right: dayNightToggle.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
-                        elide: Text.ElideRight
-                        text: "Day/night"
-                        size: Theme.tSub; weight: Theme.wMedium; color: Theme.textSecondary
-                    }
-                    Toggle {
-                        id: dayNightToggle
-                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                        label: "Day and night wallpapers"
-                        on: Settings.wallDayNight
-                        onToggled: Settings.set("wallDayNight", !Settings.wallDayNight)
-                    }
-                }
-                Label { visible: picker.listed && picker.mode !== "lock"; text: "Colors"; size: Theme.tSub; weight: Theme.wMedium; color: Theme.textSecondary }
-                Segmented {
-                    visible: picker.listed && picker.mode !== "lock"
-                    width: parent.width
-                    options: [{ id: "theme", label: "Theme" }, { id: "auto", label: "Wallpaper" }, { id: "dark", label: "Dark" }, { id: "light", label: "Light" }]
-                    current: picker.colorMode
-                    onPicked: id => picker.setColorMode(id)
-                }
-            }
-        }
+        picker: picker
     }
     ScrollFade { flickable: side; active: !picker.showPacks }
     ScrollHint { flickable: side; inside: true }
 
-    // Loading (only the first open ever, or with no listing kept): cards in
-    // the real ones' cells, so nothing moves when they arrive; the field
-    // fades out as they come in. Gone (not hidden) once loaded: nothing of
-    // it runs after.
     Item {
         id: cardsSkeleton
         x: grid.x; y: grid.y
@@ -1252,7 +754,6 @@ FocusScope {
             }
         }
     }
-    // Empty: listed, and nothing there.
     Column {
         visible: !picker.showPacks && !picker.loading && picker.listed && picker.items.length === 0
         anchors.centerIn: grid
@@ -1260,7 +761,6 @@ FocusScope {
         spacing: 6
         Label {
             width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
-            // Themes and their wallpapers are HyDE's (kuwai-themes says when it isn't installed).
             text: picker.info.hyde === false ? "Themes and wallpapers come from HyDE, which isn't installed"
                 : picker.mode === "themes" ? "No themes found" : picker.useLook ? "No wallpapers yet" : "This theme has no wallpapers of its own"
             size: Theme.tSub; weight: Theme.wSemibold; color: Theme.textSecondary
@@ -1271,8 +771,6 @@ FocusScope {
             size: Theme.tFootnote; color: Theme.textTertiary
         }
     }
-
-    // More that way: the rows fade, and a thumb shows while it scrolls.
 
     ScrollFade { flickable: grid; active: !picker.showPacks }
 
@@ -1303,234 +801,10 @@ FocusScope {
         Accessible.name: ({ themes: "Themes", wallpapers: "Wallpapers", lock: "Lock screens", live: "Live wallpapers", saver: "Screensavers" })[picker.mode] || "Themes"
         Accessible.description: picker.items[picker.current] ? String(picker.items[picker.current].label || picker.items[picker.current].name || "") : ""
 
-        delegate: Item {
+        delegate: ThemeCard {
             id: card
-            required property var modelData
-            required property int index
-            readonly property bool on: index === picker.current
-            readonly property bool isCurrent: picker.isItemCurrent(modelData)
-            readonly property string applied: picker.mode === "lock" ? picker.lockBadge(modelData)
-                : isCurrent ? "In use" : picker.mode === "wallpapers" && !picker.wallTarget && modelData.path
-                ? Object.keys(picker.info.screenWallpapers || {}).filter(s => picker.info.screenWallpapers[s] === modelData.path).join(", ") : ""
-            width: grid.cellWidth; height: grid.cellHeight
-            Accessible.role: Accessible.ListItem
-            Accessible.name: picker.displayName(card.modelData)
-            Accessible.selected: card.on
-            Accessible.description: card.applied
-            FocusRing { focusOf: grid; cursor: picker.filterPicking && card.on; visible: shown && card.on; anchors.fill: shot; cornerRadius: shot.radius }
-
-            ClippingRectangle {
-                id: shot
-                x: 6; y: 6
-                width: parent.width - 12
-                height: Math.round(width * 0.5625)
-                radius: Theme.r2
-                color: card.modelData.bg || Theme.pill
-                Icon {
-                    visible: !!card.modelData.off
-                    anchors.centerIn: parent
-                    color: Theme.textTertiary
-                    name: "image"
-                    size: Theme.glyphL
-                }
-                Column {
-                    visible: !card.modelData.off && picker.awaitsDownload(card.modelData)
-                    anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: Theme.s2; verticalCenterOffset: -2 }
-                    spacing: Theme.s1
-                    Icon {
-                        visible: Theme.textScale <= 1.25
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        name: "palette"
-                        size: Theme.glyphS
-                        color: Theme.textSecondary
-                    }
-                    Label {
-                        width: parent.width
-                        horizontalAlignment: Text.AlignHCenter
-                        wrapMode: Text.Wrap
-                        maximumLineCount: 2
-                        elide: Text.ElideRight
-                        text: "Downloads on first use"
-                        size: Theme.tCaption
-                        color: Theme.textSecondary
-                    }
-                }
-                ProgressiveImage {
-                    anchors.fill: parent
-                    visible: !card.modelData.off
-                    thumb: card.modelData.thumb || ""
-                    path: picker.mode === "themes" ? "" : (card.modelData.path || "")
-                    pending: !!card.modelData.thumbPending || (picker.mode === "live" && !card.modelData.thumb)
-                    fallback: !picker.awaitsDownload(card.modelData)
-                    sourceSize: Qt.size(360, 202)
-                    radius: Theme.r2
-                    sheen: picker.sheen
-                }
-                Rectangle {
-                    visible: !!card.modelData.follow && !!card.modelData.followLabel
-                    anchors { left: parent.left; bottom: parent.bottom; margins: Theme.s2 }
-                    width: followBadgeLbl.implicitWidth + Theme.s3
-                    height: followBadgeLbl.implicitHeight + Theme.s1
-                    radius: height / 2
-                    color: Qt.alpha(Theme.glassBlack, 0.78)
-                    border.width: 1; border.color: Theme.edge(1)
-                    Label {
-                        id: followBadgeLbl
-                        anchors.centerIn: parent
-                        text: card.modelData.followLabel || ""
-                        size: Theme.tCaption; weight: Theme.wMedium
-                        color: Theme.textPrimary
-                    }
-                }
-                Rectangle {
-                    visible: !!card.modelData.interactive || (!!card.modelData.pond && KoiRender.state !== "rendering")
-                    anchors { left: parent.left; bottom: parent.bottom; margins: Theme.s2 }
-                    width: pondBadgeLbl.implicitWidth + Theme.s3
-                    height: pondBadgeLbl.implicitHeight + Theme.s1
-                    radius: height / 2
-                    color: Qt.alpha(Theme.glassBlack, 0.76)
-                    border.width: 1
-                    border.color: card.modelData.interactive ? Qt.alpha(Theme.accent, 0.65) : Theme.edge(1)
-                    Label {
-                        id: pondBadgeLbl
-                        anchors.centerIn: parent
-                        text: card.modelData.interactive ? "Interactive" : "Video"
-                        size: Theme.tCaption; weight: Theme.wMedium
-                        color: card.modelData.interactive ? Theme.accent : Theme.textSecondary
-                    }
-                }
-                Ui.LevelBar {
-                    visible: !!card.modelData.pond && KoiRender.state === "rendering"
-                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.s2 }
-                    value: KoiRender.progress / 100
-                    trackColor: Theme.chip
-                    Accessible.name: "Pond render progress"
-                }
-                Row {
-                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                    height: 5
-                    visible: !!(card.modelData.palette && card.modelData.palette.length)
-                    Repeater {
-                        model: card.modelData.palette || []
-                        Rectangle { required property var modelData; width: shot.width / card.modelData.palette.length; height: 5; color: modelData }
-                    }
-                }
-                scale: cardArea.pressed ? Theme.pressScale : 1
-                Behavior on scale { NumberAnimation { duration: cardArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-            }
-            // Selection ring (keyboard / pointer) and the current one's check.
-            Rectangle {
-                x: shot.x - 3; y: shot.y - 3
-                width: shot.width + 6; height: shot.height + 6
-                radius: 15
-                color: "transparent"
-                border.width: card.on ? 2 : cardArea.containsMouse ? 1 : 0
-                border.color: card.on ? Theme.accent : Theme.edge(3)
-            }
-            Rectangle {
-                visible: applicator.running && picker.applyingName === card.modelData.name && !card.isCurrent
-                anchors { right: shot.right; top: shot.top; margins: 8 }
-                width: 22; height: 22; radius: 11
-                color: Theme.chip
-                Icon {
-                    id: spinGlyph
-                    anchors.centerIn: parent; name: "spinner"; size: Theme.sp(Theme.tBody); color: Theme.textPrimary
-                    // By id: `parent` went null while a closing panel tore the cards down (81 warnings a close).
-                    RotationAnimation on rotation { running: spinGlyph.visible && !Theme.reduceMotion; loops: Animation.Infinite; from: 0; to: 360; duration: Theme.spinMs }
-                }
-            }
-            Rectangle {
-                readonly property string phase: picker.dayNightOf(card.modelData)
-                visible: phase !== ""
-                anchors { left: shot.left; top: shot.top; margins: Theme.s2 }
-                width: height; height: Theme.sp(22); radius: height / 2
-                color: Qt.alpha(Theme.glassBlack, 0.76)
-                border.width: 1; border.color: Theme.edge(1)
-                Accessible.role: Accessible.StaticText
-                Accessible.name: phase === "day" ? "Day picture" : "Night picture"
-                Icon { anchors.centerIn: parent; name: parent.phase === "day" ? "sun" : "moon"; size: Theme.sp(Theme.tCaption); color: Theme.textPrimary }
-            }
-            Rectangle {
-                visible: picker.mode === "lock" && !!card.modelData.themeLock
-                anchors { left: shot.left; bottom: shot.bottom; margins: Theme.s2 }
-                width: Math.min(shot.width - Theme.s4, themeTag.implicitWidth + Theme.s4)
-                height: Theme.sp(22); radius: height / 2
-                color: Qt.alpha(Theme.glassBlack, 0.76)
-                border.width: 1; border.color: Theme.edge(1)
-                Accessible.role: Accessible.StaticText
-                Accessible.name: "Paired with the current theme"
-                Label {
-                    id: themeTag
-                    anchors.centerIn: parent
-                    width: Math.min(implicitWidth, Math.max(0, parent.width - Theme.s4))
-                    text: "Theme"; size: Theme.tCaption; weight: Theme.wMedium
-                    color: Theme.textPrimary; elide: Text.ElideRight
-                }
-            }
-            Rectangle {
-                visible: card.applied !== ""
-                anchors { right: shot.right; top: shot.top; margins: Theme.s2 }
-                width: Math.min(shot.width - Theme.s4, appliedLabel.implicitWidth + Theme.s4)
-                height: appliedLabel.implicitHeight + Theme.s2; radius: height / 2
-                color: Theme.accent
-                Label {
-                    id: appliedLabel
-                    anchors.centerIn: parent
-                    width: Math.max(0, parent.width - Theme.s4)
-                    text: card.applied; size: Theme.tCaption; weight: Theme.wSemibold
-                    color: Theme.onAccent; elide: Text.ElideRight
-                }
-            }
-            Row {
-                anchors { left: shot.left; leftMargin: 2; top: shot.bottom; topMargin: 8 }
-                width: shot.width
-                spacing: 6
-                Label {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - (picker.mode === "themes" ? Theme.sp(30) : 0)
-                    wrapMode: picker.mode === "wallpapers" || picker.mode === "lock" ? Text.Wrap : Text.NoWrap
-                    maximumLineCount: picker.mode === "wallpapers" || picker.mode === "lock" ? 2 : 1
-                    elide: Text.ElideRight
-                    text: picker.displayName(card.modelData)
-                    size: Theme.tSub; weight: card.on ? Theme.wMedium : Theme.wRegular
-                    color: card.on ? Theme.textPrimary : Theme.textSecondary
-                }
-                Item {
-                    visible: picker.mode === "themes"
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 24; height: 24
-                    Icon {
-                        anchors.centerIn: parent
-                        name: "star"
-                        style: picker.favs.includes(card.modelData.name) ? "fill" : "auto"
-                        size: Theme.sp(Theme.tSub)
-                        color: picker.favs.includes(card.modelData.name) ? Theme.yellow : (card.on ? Theme.textTertiary : "transparent")
-                    }
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: picker.toggleFav(card.index)
-                        Accessible.role: Accessible.CheckBox
-                        Accessible.name: "Favourite " + card.modelData.name.replace(/-/g, " ")
-                        Accessible.checkable: true
-                        Accessible.checked: picker.favs.includes(card.modelData.name)
-                        Accessible.onPressAction: picker.toggleFav(card.index)
-                        Accessible.onToggleAction: picker.toggleFav(card.index)
-                    }
-                }
-            }
-            MouseArea {
-                id: cardArea
-                anchors.fill: shot
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: { picker.touched = true; picker.current = card.index; }
-                onDoubleClicked: { picker.touched = true; picker.current = card.index; if (!card.modelData.pond || card.modelData.path) picker.apply(card.index); }
-                Accessible.role: Accessible.ListItem
-                Accessible.name: picker.displayName(card.modelData)
-                Accessible.selected: card.on
-                Accessible.onPressAction: picker.apply(card.index)
-            }
+            gallery: grid
+            FocusRing { focusOf: grid; cursor: picker.filterPicking && card.on; visible: shown && card.on; anchors.fill: card.frame; cornerRadius: card.frame.radius; z: -1 }
         }
     }
 
@@ -1540,9 +814,6 @@ FocusScope {
         visible: !picker.showPacks && picker.items.length > 0 && Theme.textScale <= 1.5 && x + width <= side.x - Theme.s2
         spacing: 14
         Repeater {
-            // The keys that work on this tab. (It said "⇥ Themes" on Live, where
-            // Tab goes to Screensaver; nothing after ⇥ on Screensaver; and
-            // "F Favourite" on every tab, though only themes have favourites.)
             model: [["← → ↑ ↓", "Choose"], ...((picker.needsRender && KoiRender.state === "rendering") ? [] : [["↵", picker.needsRender ? "Render" : picker.mode === "saver" ? "Use" : "Apply"]]),
                     ["Ctrl+Tab", ({ themes: "Wallpapers", wallpapers: "Lock", lock: "Live", live: "Screensaver", saver: "Themes" })[picker.mode]]]
                 .concat(picker.canPreview ? [["space", picker.previewPlaying ? "Stop preview" : "Preview"]] : [])
@@ -1576,80 +847,13 @@ FocusScope {
         }
     }
 
-    // ── The guide sheet, over the preview column ─────────────────────────
-    Rectangle {
+    ThemeGuide {
         id: guideSheet
-        x: side.x - Theme.s1; y: 58
+        picker: picker
+        x: side.x - Theme.s1
         width: side.width + Theme.s2
-        height: Math.min(parent.height - y - 14, gcol.implicitHeight + 32)
-        radius: Theme.r3
-        color: Qt.rgba(0.07, 0.07, 0.08, 0.98)
-        border.width: 1; border.color: Theme.edge(1)
-        z: 10
-        visible: opacity > 0.01
-        opacity: picker.guide ? 1 : 0
-        transform: Translate { y: picker.guide || Theme.reduceMotion ? 0 : 8; Behavior on y { NumberAnimation { duration: picker.guide ? Theme.enterMs : Theme.exitMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } } }
-        Behavior on opacity { NumberAnimation { duration: picker.guide ? Theme.enterMs : Theme.exitMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-        MouseArea { anchors.fill: parent }   // keeps clicks off the grid behind
-
-        Column {
-            id: gcol
-            x: 16; y: 16
-            width: parent.width - 32
-            spacing: 12
-            Label { text: picker.guideNow.title; size: Theme.tTitle3; weight: Theme.wSemibold }
-            Repeater {
-                model: picker.guideNow.steps
-                Row {
-                    required property var modelData
-                    required property int index
-                    width: gcol.width
-                    spacing: 10
-                    Rectangle {
-                        width: 20; height: 20; radius: 10
-                        color: Theme.wash(2)
-                        Label { anchors.centerIn: parent; text: String(index + 1); size: Theme.tCaption; weight: Theme.wSemibold; color: Theme.textSecondary }
-                    }
-                    Label { width: gcol.width - 30; wrapMode: Text.Wrap; text: modelData; size: Theme.tBody; color: Theme.textPrimary; lineHeight: 1.3 }
-                }
-            }
-            // The command: click to copy.
-            Rectangle {
-                width: gcol.width
-                height: cmdText.implicitHeight + 20
-                radius: Theme.r2
-                color: cmdArea.containsMouse ? Theme.tileHover : Theme.tileRest
-                Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
-                Label {
-                    id: cmdText
-                    x: 12; y: 10
-                    width: parent.width - 24
-                    wrapMode: Text.WrapAnywhere
-                    text: picker.guideNow.cmd
-                    size: Theme.tSub
-                    font.family: Theme.fontMono
-                    color: Theme.textPrimary
-                }
-                MouseArea { id: cmdArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: picker.copyCmd(picker.guideNow.cmd) }
-                activeFocusOnTab: true
-                Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { picker.copyCmd(picker.guideNow.cmd); e.accepted = true; } }
-                FocusRing {}
-                Accessible.role: Accessible.Button
-                Accessible.name: picker.copied === picker.guideNow.cmd ? "Copied" : "Copy the command"
-                Accessible.description: picker.guideNow.cmd
-                Accessible.onPressAction: picker.copyCmd(picker.guideNow.cmd)
-            }
-            Label {
-                text: picker.copied === picker.guideNow.cmd ? "Copied: paste it in a terminal" : "Click or press ↵ on the command to copy it"
-                size: Theme.tFootnote
-                color: picker.copied === picker.guideNow.cmd ? Theme.green : Theme.textTertiary
-            }
-            Label { width: gcol.width; wrapMode: Text.Wrap; text: picker.guideNow.worth; size: Theme.tSub; color: Theme.textSecondary }
-            Row {
-                spacing: 8
-                Ui.Button { height: Theme.sp(30); size: Theme.tSub; text: "Open folder"; onClicked: Apps.open(picker.guideNow.folder) }
-                Ui.Button { height: Theme.sp(30); size: Theme.tSub; text: "Full guide"; onClicked: Apps.open(Paths.root + "/docs/manual/looks.md") }
-            }
-        }
+    }
+    property Item guideKeys: Item {
+        Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { guideSheet.copyCmd(guideNow.cmd); e.accepted = true; } }
     }
 }

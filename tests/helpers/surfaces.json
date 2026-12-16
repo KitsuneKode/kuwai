@@ -26,5 +26,19 @@
     "shell/modules/island/IslandWorkspaces.qml",
     "shell/modules/island/IslandPull.qml",
     "shell/modules/island/IslandProximity.qml"
+  ],
+  "shell/modules/island/ThemePanel.qml": [
+    "shell/modules/island/ThemeSide.qml",
+    "shell/modules/island/ThemeCard.qml",
+    "shell/modules/island/ThemeGuide.qml"
+  ],
+  "shell/modules/island/LauncherPanel.qml": [
+    "shell/modules/island/LauncherRow.qml",
+    "shell/modules/island/LauncherActions.qml",
+    "shell/modules/island/LauncherSources.qml"
+  ],
+  "shell/modules/island/IslandRest.qml": [
+    "shell/modules/island/IslandRestRight.qml",
+    "shell/modules/island/MusicTap.qml"
   ]
 }

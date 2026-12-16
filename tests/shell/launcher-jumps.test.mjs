@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { SETTINGS_JUMPS, settingsJumps } from "../../shell/modules/island/launcherModes.mjs";
+import { surface } from "../helpers/surfaces.mjs";
 
 const read = p => readFileSync(new URL("../../" + p, import.meta.url), "utf8");
-const launcher = read("shell/modules/island/LauncherPanel.qml");
+const launcher = surface("shell/modules/island/LauncherPanel.qml");
 const index = read("shell/services/SettingsIndex.qml");
 const pages = new Set([...index.matchAll(/\{ id: "([a-z]+)", keys:/g)].map(m => m[1]));
 

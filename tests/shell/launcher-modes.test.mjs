@@ -126,7 +126,7 @@ describe("panel counts", () => {
 });
 
 describe("the launcher uses the table", () => {
-  const src = read("shell/modules/island/LauncherPanel.qml");
+  const src = surface("shell/modules/island/LauncherPanel.qml");
   test("modes come from launcherModes.mjs", () => {
     expect(src).toContain('import "launcherModes.mjs" as Modes');
     expect(src).toContain("modeOf(query)");
@@ -227,7 +227,7 @@ describe("power modes are one word away", () => {
     expect(powerHits("")).toEqual([]);
   });
   test("every power mode is a launcher action that enters its mode", () => {
-    const src = read("shell/modules/island/LauncherPanel.qml");
+    const src = surface("shell/modules/island/LauncherPanel.qml");
     for (const p of POWER) expect(src).toContain('power: "' + p.id + '"');
     expect(src).toContain('run: () => launcher.enterMode("= ")');
     expect(src).toContain('run: () => launcher.enterMode(":")');
@@ -236,7 +236,7 @@ describe("power modes are one word away", () => {
     expect(src).toContain("r.lead > 0 || r.rank - (r.lead || 0) >= bestRank * 0.35");
   });
   test("Shazam is an action with its mark, and toggles the island's listen", () => {
-    const src = read("shell/modules/island/LauncherPanel.qml");
+    const src = surface("shell/modules/island/LauncherPanel.qml");
     expect(src).toContain('name: "Shazam", power: "shazam", brand: "shazam", sub: "Identify song playing"');
     expect(src).toContain("run: () => Activities.shazamToggle()");
     expect(src).toContain('name: "Shazam history"');
@@ -245,7 +245,7 @@ describe("power modes are one word away", () => {
     expect(read("shell/components/ShazamMark.qml")).toContain("Accessible.ignored: true");
   });
   test("the picker's tabs sit over the list and keep the launcher's height", () => {
-    const src = read("shell/modules/island/LauncherPanel.qml");
+    const src = surface("shell/modules/island/LauncherPanel.qml");
     expect(src).toContain("options: Modes.PICKER_TABS.map(t => ({ id: t.id, label: t.label }))");
     expect(src).toContain("height: launcher.maxRows * launcher.rowH - launcher.tabsH");
     expect(src).toContain("Modes.stepPicker(launcher.pickTab, 1)");

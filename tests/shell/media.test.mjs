@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { STATUS, file, canFallBack, phase } from "../../shell/services/media.mjs";
+import { surface } from "../helpers/surfaces.mjs";
 
-const theme = readFileSync(new URL("../../shell/modules/island/ThemePanel.qml", import.meta.url), "utf8");
+const theme = surface("shell/modules/island/ThemePanel.qml");
 const comp = readFileSync(new URL("../../shell/components/ProgressiveImage.qml", import.meta.url), "utf8");
 
 describe("progressive media: skeleton, fade in, one fallback, then an icon", () => {

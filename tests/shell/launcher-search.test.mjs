@@ -5,6 +5,7 @@ import { safeLink } from "../../shell/services/links.mjs";
 import { scoreText, scoreMatch, blendFrecency } from "../../shell/services/appmatch.mjs";
 import { MODES, PICKER, modeOf, bodyOf, hints, verbOf } from "../../shell/modules/island/launcherModes.mjs";
 import { mergeFileRows, shioriJumpRow, peekOf } from "../../shell/services/kuraClient.mjs";
+import { surface } from "../helpers/surfaces.mjs";
 
 const read = p => readFileSync(new URL("../../" + p, import.meta.url), "utf8");
 
@@ -155,7 +156,7 @@ describe("hybrid file search, shell mode, and screenshot commands", () => {
   });
 
   test("LauncherPanel wires settings searchEngine, screenshot commands, and shell mode", () => {
-    const launcher = read("shell/modules/island/LauncherPanel.qml");
+    const launcher = surface("shell/modules/island/LauncherPanel.qml");
     expect(launcher).toContain('import "../../services/launcherSearch.mjs" as WebSearch');
     expect(launcher).toContain("WebSearch.webSearchFor(query, Settings.searchEngine)");
     expect(launcher).toContain("if (r.url && Links.safeLink(r.url)) Apps.open(r.url)");

@@ -1,18 +1,19 @@
 import { test, expect } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { surface } from "../helpers/surfaces.mjs";
 
 const root = resolve(import.meta.dir, "../..");
 const read = (p) => readFileSync(resolve(root, p), "utf8");
 
 test("F3: recording indicator stays visible when another activity takes the island", () => {
-  const src = read("shell/modules/island/IslandRest.qml");
+  const src = surface("shell/modules/island/IslandRest.qml");
   expect(src).toContain('rest.recDot && rest.activity !== "rec"');
   expect(src).toContain('readonly property bool recDot: Clipboard.recSince > 0 && bar.recShow === "dot"');
 });
 
 test("F4: launcher file search drops stale replies via generation counter", () => {
-  const src = read("shell/modules/island/LauncherPanel.qml");
+  const src = surface("shell/modules/island/LauncherPanel.qml");
   expect(src).toContain("property int fileGen: 0");
   expect(src).toContain("if (files.gen !== launcher.fileGen) return;");
 });

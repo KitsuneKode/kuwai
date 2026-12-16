@@ -4,6 +4,7 @@ import {
   SYMBOLS, USAGE_CAP, anyCodepoint, codeOf, codepointQuery, parseUsage, pickOf, recent, recordUse, searchSymbols, symbolOf
 } from "../../shell/services/symbols.mjs";
 import { VERBS, MODES } from "../../shell/modules/island/launcherModes.mjs";
+import { surface } from "../helpers/surfaces.mjs";
 
 const DAY = 86400000;
 const NOW = Date.UTC(2026, 11, 8);
@@ -110,7 +111,7 @@ describe("what you picked comes back first", () => {
 });
 
 describe("the launcher's : mode", () => {
-  const src = readFileSync(new URL("../../shell/modules/island/LauncherPanel.qml", import.meta.url), "utf8");
+  const src = surface("shell/modules/island/LauncherPanel.qml");
   const glyphs = readFileSync(new URL("../../shell/services/Glyphs.qml", import.meta.url), "utf8");
 
   test("an empty query starts with recent picks, then symbols join the emoji", () => {

@@ -43,6 +43,7 @@ test('not locked, or the lock not confirmed yet: nothing happens', () => {
 // cache; nothing else calls Quickshell.iconPath(…, true) by itself.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { surface } from "../helpers/surfaces.mjs";
 test('theme icons are looked up through the one cache', () => {
   const root = new URL('../../shell/', import.meta.url).pathname;
   const hits = [];
@@ -97,7 +98,7 @@ test('a restarted shell is kuwai: its path is in its environment', () => {
 });
 
 test('hidden audio surfaces release PipeWire trackers and sandboxDir avoids hardcoded Depot', () => {
-  const rest = readFileSync(new URL('../../shell/modules/island/IslandRest.qml', import.meta.url), 'utf8');
+  const rest = surface('shell/modules/island/IslandRest.qml');
   expect(rest).toMatch(/PwObjectTracker\s*\{\s*objects:\s*restPeak\.enabled\s*&&\s*PwState\.defaultSink/);
   expect(rest).toMatch(/PwNodePeakMonitor\s*\{\s*id:\s*restPeak;\s*node:\s*PwState\.defaultSink;\s*enabled:\s*restMediaWave\.visible\s*&&/);
   const sound = readFileSync(new URL('../../shell/modules/notifications/SoundView.qml', import.meta.url), 'utf8');
@@ -111,7 +112,7 @@ test('hidden audio surfaces release PipeWire trackers and sandboxDir avoids hard
 });
 
 test('updates stay in satellite pill in split mode and audio/notification/Kuu hygiene holds', () => {
-  const rest = readFileSync(new URL('../../shell/modules/island/IslandRest.qml', import.meta.url), 'utf8');
+  const rest = surface('shell/modules/island/IslandRest.qml');
   expect(rest).toContain('!splitHere && Updates.running ? "update"');
   expect(rest.indexOf('Settings.restMedia')).toBeLessThan(rest.indexOf('!splitHere && Updates.running'));
   const sysMarks = readFileSync(new URL('../../shell/modules/island/SysMarks.qml', import.meta.url), 'utf8');

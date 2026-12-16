@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SHELL = ROOT / "shell"
 SAVER = (SHELL / "modules/screensaver/Screensaver.qml").read_text()
 SETTINGS_PANEL = surface("modules/island/SettingsPanel.qml")
-THEME_PANEL = (SHELL / "modules/island/ThemePanel.qml").read_text()
+THEME_PANEL = surface("modules/island/ThemePanel.qml")
 
 
 def styles():
@@ -87,7 +87,7 @@ class SaverStyles(unittest.TestCase):
 def test_every_picker_tab_names_where_tab_goes_and_no_empty_picture():
     # The Screensaver tab had no ⇥ label (undefined, a warning per showing) and the preview
     # asked for file:/// (a folder) for an item with no picture.
-    qml = (ROOT / "shell/modules/island/ThemePanel.qml").read_text()
+    qml = surface("modules/island/ThemePanel.qml")
     modes = re.findall(r'"(\w+)"', re.search(r"readonly property var modes: \[(.*?)\]", qml)[1])
     nxt = dict(re.findall(r'(\w+): "(\w+)"', re.search(r'\["Ctrl\+Tab", \(\{(.*?)\}\)', qml)[1]))
     assert set(nxt) == set(modes)

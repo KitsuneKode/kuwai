@@ -4,7 +4,7 @@ import { functions } from '../helpers/qml.mjs';
 import { surface } from "../helpers/surfaces.mjs";
 
 const read = p => readFileSync(new URL('../../' + p, import.meta.url), 'utf8');
-const launcher = read('shell/modules/island/LauncherPanel.qml');
+const launcher = surface('shell/modules/island/LauncherPanel.qml');
 const island = read('shell/services/Island.qml');
 const bar = surface("shell/modules/island/IslandBar.qml");
 const theme = read('shell/config/Theme.qml');

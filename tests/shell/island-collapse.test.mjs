@@ -8,7 +8,7 @@ const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
 const theme = read('../../shell/config/Theme.qml');
 const bar = surface("shell/modules/island/IslandBar.qml");
 const body = read('../../shell/modules/island/IslandBody.qml');
-const rest = read('../../shell/modules/island/IslandRest.qml');
+const rest = surface('shell/modules/island/IslandRest.qml');
 
 function tier(name) {
   const m = theme.match(new RegExp(`property var ${name}: \\(\\{ stiffness: ([\\d.]+), damping: ([\\d.]+) \\}\\)`));

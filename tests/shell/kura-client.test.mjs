@@ -334,7 +334,7 @@ describe("Shiori schema v3: meetings, dictations, notes and screenshots", () => 
 });
 
 describe("the launcher blends Shiori without blocking", () => {
-  const launcher = read("shell/modules/island/LauncherPanel.qml");
+  const launcher = surface("shell/modules/island/LauncherPanel.qml");
   const svc = read("shell/services/Kura.qml");
   test("it peeks only while it is the open panel and stops on the way out", () => {
     expect(launcher).toMatch(/readonly property bool kuraLive: Island\.panel === "launcher" && !!kuraAsk/);
@@ -383,7 +383,7 @@ describe("the service and panel keep the house rules", () => {
   test("the panel is registered and has scenes", () => {
     expect(read("shell/services/Island.qml")).toMatch(/kura: "Files"/);
     expect(surface("shell/modules/island/IslandBar.qml")).toMatch(/kura: kuraPanel/);
-    expect(read("shell/modules/island/LauncherPanel.qml")).toMatch(/name: "Files \(Shiori\)"/);
+    expect(surface("shell/modules/island/LauncherPanel.qml")).toMatch(/name: "Files \(Shiori\)"/);
     expect(read("shell/services/Island.qml")).toMatch(/shiori: "kura"/);
     const ids = JSON.parse(read("tests/ui/scenes.json")).scenes.filter(s => s.panel === "KuraPanel").map(s => s.id);
     for (const id of ["kura/empty", "kura/results", "kura/grid", "kura/worst", "kura/recents", "kura/recents-meetings", "kura/recents-none"]) expect(ids).toContain(id);

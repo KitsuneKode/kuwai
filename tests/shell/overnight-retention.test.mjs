@@ -3,6 +3,7 @@ import { mkdtempSync, readdirSync, readFileSync, truncateSync, utimesSync, write
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { functions } from "../helpers/qml.mjs";
+import { surface } from "../helpers/surfaces.mjs";
 import * as Sizes from "../../shell/services/sizes.mjs";
 import * as DiskHealth from "../../shell/services/diskHealth.mjs";
 
@@ -145,7 +146,7 @@ describe("long-session service work suppression and deduplication", () => {
     expect(target).toContain("if (accumMs < Theme.saverFrameMs / 2) return;");
 
     expect(read("shell/config/Theme.qml")).toContain("readonly property int meterFrameMs: 66");
-    const rest = read("shell/modules/island/IslandRest.qml");
+    const rest = surface("shell/modules/island/IslandRest.qml");
     expect(rest).toContain("!rest.bar.screenFullscreen");
     expect(rest).toContain("running: restPeak.enabled; interval: Theme.meterFrameMs; repeat: true");
     expect(rest).toContain("if (moved) restMediaWave.shown = next;");

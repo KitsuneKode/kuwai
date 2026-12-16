@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { surface } from "../helpers/surfaces.mjs";
 import {
   duration, elide, gather, LABEL_MAX, momentFor, parseFinish, shortCommand, showFor, SHOW_MS, FAILED_MS,
   spokenDuration, target, words, worthShowing
@@ -164,7 +165,7 @@ describe("wiring", () => {
   const read = p => readFileSync(new URL("../../" + p, import.meta.url), "utf8");
   test("the shell listens on `command done` and draws the mark in the moment's slot", () => {
     expect(read("shell/services/CommandDone.qml")).toMatch(/target: "command"[\s\S]*function done\(json: string\)/);
-    expect(read("shell/modules/island/IslandRest.qml")).toMatch(/CommandMark \{ visible: momentLead\.m\.kind === "command"/);
+    expect(surface("shell/modules/island/IslandRest.qml")).toMatch(/CommandMark \{ visible: momentLead\.m\.kind === "command"/);
     expect(read("shell/shell.qml")).toMatch(/: CommandDone\b/);
   });
   test("Super+Ctrl+Enter goes to the pane of a finished command", () => {

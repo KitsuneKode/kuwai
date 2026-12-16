@@ -144,12 +144,15 @@ describe("the passive clocks share it", () => {
 
 describe("the big surfaces stay split", () => {
     const parents = Object.keys(SURFACES);
-    test("the four former mega files are each under 900 lines, and so is every part split from them", () => {
+    test("the seven former mega files are each under 900 lines, and so is every part split from them", () => {
         expect(parents.sort()).toEqual([
             "shell/modules/clipboard/ClipboardPanel.qml",
             "shell/modules/island/IslandBar.qml",
+            "shell/modules/island/IslandRest.qml",
             "shell/modules/island/IslandSplit.qml",
+            "shell/modules/island/LauncherPanel.qml",
             "shell/modules/island/SettingsPanel.qml",
+            "shell/modules/island/ThemePanel.qml",
         ]);
         for (const file of parents.concat(...Object.values(SURFACES))) {
             const lines = read(file).split("\n").length;

@@ -7,7 +7,7 @@ const read = p => readFileSync(new URL('../../' + p, import.meta.url), 'utf8');
 const fx = read('shell/services/WallFx.qml');
 const schema = JSON.parse(read('shell/config/settings-schema.json'));
 const settings = surface('shell/modules/island/SettingsPanel.qml');
-const themePanel = read('shell/modules/island/ThemePanel.qml');
+const themePanel = surface('shell/modules/island/ThemePanel.qml');
 
 describe('which transition a change plays', () => {
   test('auto: a theme plays the reeds, a wallpaper the light sweep', () => {

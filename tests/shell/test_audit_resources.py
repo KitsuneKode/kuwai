@@ -11,7 +11,7 @@ def read(path):
 
 def test_video_backend_and_clock_sleep_when_they_are_not_needed():
     wall = read("modules/wallpaper/LiveWallpaper.qml")
-    theme = read("modules/island/ThemePanel.qml")
+    theme = surface("modules/island/ThemePanel.qml")
     bar = read("modules/island/IslandBar.qml").split("id: clockTick", 1)[1]
     assert "import QtMultimedia" not in wall + theme
     assert "source: \"VideoPlayback.qml\"" in wall
@@ -40,4 +40,4 @@ def test_session_state_has_one_watcher_and_panels_do_not_block_file_reads():
         assert "/kuwai/state" not in source
         assert "SessionState" in source
     for panel in ("PowerPanel", "SystemPanel", "ThemePanel"):
-        assert "blockLoading: true" not in read(f"modules/island/{panel}.qml")
+        assert "blockLoading: true" not in surface(f"modules/island/{panel}.qml")

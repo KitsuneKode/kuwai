@@ -98,6 +98,9 @@ test("no runtime call site assumes a home or project path", () => {
     "shell/services/Kittymux.qml",
     "shell/services/Notifs.qml",
     "shell/modules/island/LauncherPanel.qml",
+    "shell/modules/island/LauncherRow.qml",
+    "shell/modules/island/LauncherActions.qml",
+    "shell/modules/island/LauncherSources.qml",
     "shell/services/Island.qml",
     "bin/kuwai-agent"
   ];

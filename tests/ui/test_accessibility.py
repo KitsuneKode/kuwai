@@ -19,6 +19,7 @@ only fail on the owner's desktop.
 
 Run as a script for the inventory: python tests/ui/test_accessibility.py [-v]
 """
+import json
 import os
 import re
 import shutil
@@ -233,6 +234,13 @@ def test_parser_finds_the_known_patterns():
 
 
 KEYBOARD_BASELINE = Path(__file__).with_name("keyboard-baseline.txt")
+SURFACES = json.loads((REPO / "tests/helpers/surfaces.json").read_text())
+PART_OF = {part: parent for parent, parts in SURFACES.items() for part in parts}
+
+
+def surface_text(rel):
+    parent = PART_OF.get(rel, rel)
+    return "\n".join(blank((REPO / f).read_text()) for f in [parent, *SURFACES.get(parent, [])])
 LIST_KEYS = re.compile(r"\b(ListKeys\s*\{|Key_Down\b|Key_Up\b|Key_Right\b|Key_Left\b|onDownPressed|onUpPressed)")
 OFF = re.compile(r"\bactiveFocusOnTab\s*:\s*false\b")
 
@@ -255,7 +263,7 @@ def keyboard_inventory():
     for d in ROOTS:
         for f in sorted((REPO / d).rglob("*.qml")):
             rel = f.relative_to(REPO).as_posix()
-            text = blank(f.read_text())
+            text = surface_text(rel)
             seen = {}
             for h in parse(f.read_text()):
                 if h.type not in HANDLERS or not acts(h):

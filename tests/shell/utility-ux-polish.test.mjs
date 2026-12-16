@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { surface } from "../helpers/surfaces.mjs";
 
 const read = rel => readFileSync(resolve(import.meta.dir, "../..", rel), "utf8");
 
@@ -37,7 +38,7 @@ describe("utility panel UX & consistency polish", () => {
     test("Clipboard, Launcher, Sound, and Assistant prevent footer overlap and blank empty search states", () => {
         const clip = read("shell/modules/clipboard/ClipboardShelf.qml");
         expect(clip).toContain('width: Math.min(implicitWidth, Theme.sp(220)); elide: Text.ElideRight; text: panel.shots ? "Annotate"');
-        const launch = read("shell/modules/island/LauncherPanel.qml");
+        const launch = surface("shell/modules/island/LauncherPanel.qml");
         expect(launch).toContain("id: countLbl");
         expect(launch).toContain("right: countLbl.text !== \"\" ? countLbl.left : parent.right");
         const sound = read("shell/modules/notifications/SoundView.qml");

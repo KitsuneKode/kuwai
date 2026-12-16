@@ -53,14 +53,14 @@ shell/modules/island/IslandHover.qml#updArea:MouseArea:1 # the notch at rest nev
 shell/modules/island/IslandHover.qml#workArea:MouseArea:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/IslandRest.qml#actChip:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/IslandRest.qml#clock:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
-shell/modules/island/IslandRest.qml#meetAside:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
-shell/modules/island/IslandRest.qml#missedDot:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
-shell/modules/island/IslandRest.qml#privacyRow:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
-shell/modules/island/IslandRest.qml#rest:MouseArea:1 # the notch at rest never takes the keyboard; its binds open the same panels
+shell/modules/island/IslandRestRight.qml#meetAside:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
+shell/modules/island/IslandRestRight.qml#missedDot:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
+shell/modules/island/IslandRestRight.qml#privacyRow:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
+shell/modules/island/MusicTap.qml#musicTap:MouseArea:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/IslandRest.qml#rest:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/IslandRest.qml#rest:TapHandler:2 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/IslandRest.qml#rest:TapHandler:3 # the notch at rest never takes the keyboard; its binds open the same panels
-shell/modules/island/IslandRest.qml#statusRow:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
+shell/modules/island/IslandRestRight.qml#statusRow:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/SplitHoverCard.qml#fanRow:MouseArea:1 # a row of the pinned hover card; its arrows choose it, Enter opens, Delete closes
 shell/modules/island/SplitHoverCard.qml#minCloseArea:MouseArea:1 # a row of the pinned hover card; its arrows choose it, Enter opens, Delete closes
 shell/modules/island/SplitCapsules.qml#minPill:TapHandler:1 # the notch at rest never takes the keyboard; Super+Tab and the switcher reach the same windows
@@ -73,7 +73,7 @@ shell/modules/island/MediaPanel.qml#artArea:MouseArea:1 # Enter or G goes to the
 shell/modules/island/MediaPanel.qml#ctxArea:MouseArea:1 # L loves the song or copies the link
 shell/modules/island/MediaPanel.qml#trackArea:MouseArea:1 # Left and Right seek (Shift for 30 s)
 shell/modules/island/NotifPeek.qml#copy:TapHandler:1 # Down opens it, as the tap does
-shell/modules/island/ThemePanel.qml#card:MouseArea:1 # F favourites the chosen theme
+shell/modules/island/ThemeCard.qml#card:MouseArea:1 # F favourites the chosen theme
 shell/modules/island/TrayRow.qml#area:MouseArea:1 # tray icons have no keyboard path yet (see the report)
 shell/modules/island/UpdatesPanel.qml#aurCheck:TapHandler:1 # the row is the Tab stop; Space includes or leaves it out
 shell/modules/island/UpdatesPanel.qml#fpCheck:TapHandler:1 # the row is the Tab stop; Space includes or leaves it out

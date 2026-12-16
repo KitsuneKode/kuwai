@@ -11,7 +11,7 @@ const bar = surface("shell/modules/island/IslandBar.qml");
 const menu = read("shell/modules/island/NotchMenu.qml");
 const hover = read("shell/modules/island/IslandHover.qml");
 const glance = read("shell/modules/island/IslandGlance.qml");
-const rest = read("shell/modules/island/IslandRest.qml");
+const rest = surface("shell/modules/island/IslandRest.qml");
 const island = read("shell/services/Island.qml");
 
 describe("in-notch context menu lifecycle and disappearing-bug fixes", () => {

@@ -57,7 +57,7 @@ describe("islandGestures", () => {
     });
 
     test("IslandRest wires horizontal swipe through IslandBar.sideSwipe", () => {
-        const rest = readFileSync(resolve(root, "shell/modules/island/IslandRest.qml"), "utf8");
+        const rest = surface("shell/modules/island/IslandRest.qml");
         const bar = surface("shell/modules/island/IslandBar.qml");
         expect(rest).toContain("bar.sideSwipe");
         expect(bar).toContain("IslandGestures.notchSwipeOutcome");
@@ -102,7 +102,7 @@ describe("islandGestures", () => {
         expect(bar).toMatch(/running: IslandGestures\.mediaFolds\(/);
         expect(bar).toMatch(/onTriggered: win\.detachMedia\(\)/);
         expect(bar).toMatch(/readonly property bool mediaAside: IslandGestures\.mediaAside\(\{ split: splitOn, detached: mediaDetached, focused: focusedHere \}\)/);
-        const rest = readFileSync(resolve(root, "shell/modules/island/IslandRest.qml"), "utf8");
+        const rest = surface("shell/modules/island/IslandRest.qml");
         expect(rest).toMatch(/musicInPill: splitHere && \(!!bar\.mediaAside/);
         expect(rest).toMatch(/!bar\.mediaAside \? "media"/);
         const split = surface("shell/modules/island/IslandSplit.qml");

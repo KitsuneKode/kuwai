@@ -96,7 +96,7 @@ describe("Themes keys: modifier-safe verbs, a grid that owns its arrows, a guide
         expect(p.gridKey(ev(Qt.Key_Space, 0, " ", true))).toBe(true);
         expect(p.previewPlaying).toBe(false);
         expect(p.log).toEqual([["lockPreview"]]);
-        const theme = read("shell/modules/island/ThemePanel.qml");
+        const theme = surface("shell/modules/island/ThemePanel.qml");
         expect(theme).toContain('text: "Open preview"');
         expect(theme).toContain('[["space", "Open preview"]]');
         expect(theme).toContain('text: "Use and show"');
@@ -140,7 +140,7 @@ describe("Themes keys: modifier-safe verbs, a grid that owns its arrows, a guide
     });
 
     test("opening the packs closes the filter; closing them gives the grid the keyboard back", () => {
-        const theme = read("shell/modules/island/ThemePanel.qml");
+        const theme = surface("shell/modules/island/ThemePanel.qml");
         expect(theme).toMatch(/function openPacks\(\) \{\n\s*guide = false;\n\s*closeFilter\(\);/);
         expect(theme).toMatch(/function closePacks\(\) \{\n\s*if \(!showPacks\) return;\n\s*showPacks = false;\n\s*Qt\.callLater\(picker\.toGrid\);/);
         expect(theme).toMatch(/\["S", picker\.wallTarget \|\| "All screens"\]/);
@@ -183,12 +183,12 @@ describe("tab bars, tab cycles, focus that survives", () => {
 
     test("hover never changes the Enter target, even after deliberate movement (K13)", () => {
         for (const panel of ["Launcher", "Switcher"]) {
-            const src = read(`shell/modules/island/${panel}Panel.qml`);
+            const src = surface(`shell/modules/island/${panel}Panel.qml`);
             expect(src).not.toMatch(/on(?:Entered|PositionChanged|ContainsMouseChanged|HoveredChanged):/);
             expect(src).toContain("containsMouse && !");
             expect(src).toContain("Theme.rowHover");
         }
-        const src = read("shell/modules/island/LauncherPanel.qml");
+        const src = surface("shell/modules/island/LauncherPanel.qml");
         expect(src).toContain("onClicked: launcher.run(tile.modelData)");
         expect(src).toContain("launcher.run(launcher.results[launcher.current])");
     });

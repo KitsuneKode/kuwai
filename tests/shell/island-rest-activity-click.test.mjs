@@ -7,7 +7,7 @@ const ROOT = resolve(import.meta.dir, "../..");
 const read = rel => readFileSync(resolve(ROOT, rel), "utf8");
 
 describe("IslandRest full-mode click isolation and moment layout", () => {
-    const rest = read("shell/modules/island/IslandRest.qml");
+    const rest = surface("shell/modules/island/IslandRest.qml");
 
     test("full-mode taps outside actChip/trailingBox do not open live activities or hijack the clock", () => {
         expect(rest).toMatch(/if \(!rest\.compact\) \{\s*const a = actChip\.mapFromItem\(rest, point\.position\.x, point\.position\.y\);/);

@@ -81,7 +81,7 @@ describe('Notifications list craft', () => {
 });
 
 describe('Launcher panel craft', () => {
-  const l = read('modules/island/LauncherPanel.qml');
+  const l = surface('modules/island/LauncherPanel.qml');
 
   test('search input, match highlight, rows and dock tiles use Theme.accent and concentric radii', () => {
     expect(l).toContain('Theme.accentText');
@@ -89,7 +89,7 @@ describe('Launcher panel craft', () => {
     expect(l).toContain('cursorDelegate: SpringCaret { color: Theme.accent }');
     expect(l).toContain('fill: Qt.alpha(Theme.accent, 0.18)');
     expect(l).toContain('edge: Qt.alpha(Theme.accent, 0.36)');
-    expect(l).toContain('anchors.fill: parent; radius: Theme.r1\n                        color: Theme.pill\n                        border.width: 1\n                        border.color: Theme.edge(1)');
+    expect(l).toContain('anchors.fill: parent; radius: Theme.r1\n                color: Theme.pill\n                border.width: 1\n                border.color: Theme.edge(1)');
     expect(l).toContain('color: tile.chosen ? Qt.alpha(Theme.accent, 0.18) : Theme.wash(2)');
   });
 
