@@ -237,19 +237,49 @@ local function monitors_by_x()
 	return ms
 end
 
+local function same(a, b)
+	if not a or not b then
+		return false
+	end
+	if a.name ~= nil and b.name ~= nil then
+		return a.name == b.name
+	end
+	return a.id ~= nil and a.id == b.id
+end
+
+local function resolve(here)
+	if type(here) == "number" then
+		here = { id = here }
+	elseif type(here) == "string" then
+		here = { name = here }
+	end
+	for _, m in ipairs(hl.get_monitors() or {}) do
+		if same(m, here) then
+			return m
+		end
+	end
+	return nil
+end
+
+function A.screen_after(here, delta)
+	local ms = monitors_by_x()
+	if #ms < 2 or not here then
+		return nil
+	end
+	for i, m in ipairs(ms) do
+		if same(m, here) then
+			return ms[((i - 1 + delta) % #ms) + 1]
+		end
+	end
+	return nil
+end
+
 function A.focus_screen(delta)
 	return function()
-		local ms, cur = monitors_by_x(), hl.get_active_monitor()
-		if #ms < 2 or not cur then
-			return
+		local target = A.screen_after(hl.get_active_monitor(), delta)
+		if target then
+			dsp(hl.dsp.focus({ monitor = target.name }))
 		end
-		local i = 1
-		for j, m in ipairs(ms) do
-			if m.name == cur.name then
-				i = j
-			end
-		end
-		dsp(hl.dsp.focus({ monitor = ms[((i - 1 + delta) % #ms) + 1].name }))
 	end
 end
 
@@ -276,8 +306,12 @@ local function nearest(here, dir, along, across)
 end
 
 function A.screen_in_dir(here, dir, axis)
+	here = resolve(here)
 	if not here then
 		return nil
+	end
+	if axis == "next" then
+		return A.screen_after(here, dir)
 	end
 	if axis == "y" then
 		return nearest(here, dir, "y", "x")
@@ -288,7 +322,7 @@ function A.screen_in_dir(here, dir, axis)
 	end
 	local ms = hl.get_monitors() or {}
 	if #ms == 2 then
-		return ms[1].name == here.name and ms[2] or ms[1]
+		return same(ms[1], here) and ms[2] or ms[1]
 	end
 	return nil
 end
@@ -409,7 +443,7 @@ function A.window_to_screen(dir, axis)
 		if not w then
 			return
 		end
-		local here = w.monitor or hl.get_active_monitor()
+		local here = resolve(w.monitor) or hl.get_active_monitor()
 		local target = A.screen_in_dir(here, dir, axis)
 		local dest = target and target.active_workspace and target.active_workspace.id
 		if not dest then

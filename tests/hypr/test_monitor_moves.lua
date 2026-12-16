@@ -189,6 +189,29 @@ do
 	check(name(s.A.screen_in_dir(mid, 1)) == "HDMI-A-1", "three screens: the nearest one to the right wins")
 	check(name(s.A.screen_in_dir(mid, -1)) == "eDP-1", "three screens: the nearest one to the left wins")
 	check(s.A.screen_in_dir(s.named("eDP-1"), -1) == nil, "three screens: no wrap past the edge")
+	check(name(s.A.screen_in_dir(s.named("DP-2"), 1, "next")) == "eDP-1", "three screens: next wraps from the last to the first")
+	check(name(s.A.screen_in_dir(s.named("eDP-1"), -1, "next")) == "DP-2", "three screens: previous wraps from the first to the last")
+	check(name(s.A.screen_in_dir(mid, 1, "next")) == "HDMI-A-1", "three screens: next follows the screens left to right")
+end
+
+do
+	local s = world({})
+	check(name(s.A.screen_in_dir("DP-3", 1)) == "eDP-1", "a screen given by name still finds the other one")
+	check(name(s.A.screen_in_dir({ name = "eDP-1" }, 1)) == "DP-3", "a screen given without its geometry is looked up")
+	check(name(s.A.screen_in_dir(s.named("eDP-1"), 1, "next")) == "DP-3", "two screens: next is the other one")
+	check(name(s.A.screen_in_dir(s.named("DP-3"), 1, "next")) == "eDP-1", "two screens: next wraps back")
+	check(s.A.screen_in_dir({ name = "HDMI-9" }, 1) == nil, "a screen that is gone moves nothing")
+end
+
+do
+	local mons = { edp(), dp3() }
+	local w = { address = "0xn", floating = false, workspace = { id = 3 }, monitor = "eDP-1" }
+	local s = world({ monitors = mons, windows = { w }, active = w, focused = "eDP-1" })
+	s.A.window_to_screen(-1)()
+	check(w.workspace.id == 11, "two screens: the dead arrow still sends the window to the other screen")
+	s.log = {}
+	s.A.window_to_screen(1, "next")()
+	check(#ops(s.log, "dsp.window.move") == 1, "next screen: the window moves")
 end
 
 do
@@ -255,23 +278,24 @@ end
 do
 	local W = world({}).W
 	local p = W.plan_slot_move(4, {})
-	check(p.mode == "direct" and p.dest == 4 and #p.shifts == 0, "plan: free slot lands directly")
+	check(p.mode == "direct" and p.dest == 4, "plan: free slot lands directly")
 	p = W.plan_slot_move(3, { [2] = true, [3] = true })
-	check(p.mode == "shift" and p.dest == 3 and #p.shifts == 1 and p.shifts[1].from == 3 and p.shifts[1].to == 4, "plan: shorter shift to the right")
+	check(p.mode == "near" and p.dest == 4, "plan: taken, the nearest free slot to the right")
 	p = W.plan_slot_move(3, { [3] = true, [4] = true, [5] = true })
-	check(p.mode == "shift" and #p.shifts == 1 and p.shifts[1].from == 3 and p.shifts[1].to == 2, "plan: shorter shift to the left")
+	check(p.mode == "near" and p.dest == 2, "plan: taken, the nearest free slot to the left")
 	p = W.plan_slot_move(3, { [3] = true })
-	check(p.mode == "shift" and #p.shifts == 1 and p.shifts[1].to == 4, "plan: a tie shifts right")
+	check(p.mode == "near" and p.dest == 4, "plan: a tie goes right")
 	p = W.plan_slot_move(10, { [9] = true, [10] = true })
-	check(#p.shifts == 2 and p.shifts[1].from == 9 and p.shifts[1].to == 8 and p.shifts[2].from == 10 and p.shifts[2].to == 9, "plan: right edge shifts left, far end first")
+	check(p.mode == "near" and p.dest == 8, "plan: right edge looks left")
 	p = W.plan_slot_move(3, { [3] = true, [4] = true, [5] = true, [1] = true, [2] = true })
-	check(#p.shifts == 3 and p.shifts[1].from == 5 and p.shifts[3].from == 3 and p.shifts[3].to == 4, "plan: longer right shift runs far end inward")
+	check(p.mode == "near" and p.dest == 6, "plan: past a run of taken slots")
+	check(p.shifts == nil, "plan: nothing else is renumbered")
 	local full = {}
 	for n = 1, 10 do
 		full[n] = true
 	end
 	p = W.plan_slot_move(6, full)
-	check(p.mode == "swap" and p.dest == 6 and #p.shifts == 0, "plan: all ten full swaps")
+	check(p.mode == "swap" and p.dest == 6, "plan: all ten full swaps")
 end
 
 local function ws_world(slot, taken, extra)
@@ -311,21 +335,22 @@ end
 do
 	local s, mine = ws_world(3, { 2, 3 })
 	s.W.windows_to_screen(1)()
-	check(mine.workspace.id == 13 and on_ws(s, 13) == "0xm", "right shift: lands alone in 13")
-	check(on_ws(s, 14) == "0x03" and on_ws(s, 12) == "0x02", "right shift: 13 moved to 14, 12 untouched")
+	check(mine.workspace.id == 14 and on_ws(s, 14) == "0xm", "taken: lands alone in the nearest free slot, 14")
+	check(on_ws(s, 13) == "0x03" and on_ws(s, 12) == "0x02", "taken: 13 and 12 keep their numbers")
+	check(#ops(s.log, "dsp.window.move") == 1, "taken: only the moved workspace's window moves")
 end
 
 do
 	local s, mine = ws_world(3, { 3, 4, 5 })
 	s.W.windows_to_screen(1)()
-	check(mine.workspace.id == 13 and on_ws(s, 13) == "0xm", "left shift: lands alone in 13")
-	check(on_ws(s, 12) == "0x03" and on_ws(s, 14) == "0x04" and on_ws(s, 15) == "0x05", "left shift: only 13 moved to 12")
+	check(mine.workspace.id == 12 and on_ws(s, 12) == "0xm", "taken to the right: lands in 12")
+	check(on_ws(s, 13) == "0x03" and on_ws(s, 14) == "0x04" and on_ws(s, 15) == "0x05", "taken to the right: 13, 14 and 15 untouched")
 end
 
 do
 	local s, mine = ws_world(3, { 3 })
 	s.W.windows_to_screen(1)()
-	check(mine.workspace.id == 13 and on_ws(s, 14) == "0x03" and on_ws(s, 12) == "", "tie: shifts right")
+	check(mine.workspace.id == 14 and on_ws(s, 13) == "0x03" and on_ws(s, 12) == "", "tie: lands right, 13 untouched")
 end
 
 do
@@ -343,9 +368,28 @@ do
 		},
 	})
 	s.W.windows_to_screen(1)()
-	check(on_ws(s, 20) == "0xm" and on_ws(s, 19) == "0x10" and on_ws(s, 18) == "0x09", "right edge: 19→18, 20→19, lands in 20")
-	local mv = ops(s.log, "dsp.window.move")
-	check(mv[1].window == "address:0x09" and mv[2].window == "address:0x10", "right edge: the far end moves first")
+	check(on_ws(s, 18) == "0xm" and on_ws(s, 19) == "0x09" and on_ws(s, 20) == "0x10", "right edge: lands in 18, 19 and 20 untouched")
+	local f = ops(s.log, "dsp.focus")
+	check(f[1] and f[1].workspace == 18, "right edge: the target shows where it landed")
+end
+
+do
+	local mons = { edp(), dp3() }
+	mons[1].active_workspace = { id = 4 }
+	local a = { address = "0xa", workspace = { id = 4 }, monitor = mons[1], at = { x = 960, y = 0 } }
+	local b = { address = "0xb", workspace = { id = 4 }, monitor = mons[1], at = { x = 0, y = 540 } }
+	local c = { address = "0xc", workspace = { id = 4 }, monitor = mons[1], at = { x = 0, y = 0 } }
+	local f = { address = "0xf", floating = true, workspace = { id = 4 }, monitor = mons[1], at = { x = 10, y = 10 }, size = { x = 300, y = 200 } }
+	local s = world({ monitors = mons, windows = { a, f, b, c }, active = a, focused = "eDP-1" })
+	s.W.windows_to_screen(1)()
+	local order = {}
+	for _, mv in ipairs(ops(s.log, "dsp.window.move")) do
+		if mv.workspace then
+			order[#order + 1] = mv.window
+		end
+	end
+	check(table.concat(order, ",") == "address:0xc,address:0xb,address:0xa,address:0xf", "windows move in layout order, left to right and top to bottom, floating last: " .. table.concat(order, ","))
+	check(s.focus == "0xa", "layout order: the active window keeps focus")
 end
 
 do

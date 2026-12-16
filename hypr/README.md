@@ -72,7 +72,7 @@ Rules: `kuwai.K.rules.rule({ name = …, match = { class = "^(app)$" }, float = 
 | `auto_game` | a fullscreen game turns blur/shadows/animations off, live | — |
 | `night_light` | warm screens sunset→sunrise (K.night lat/lon in user.lua); the centre's Night Shift still works in between | — |
 | `persistent_size` | floating apps reopen at the size you left them | — |
-| `hold_super` | hold Super alone ~0.9 s → Shortcuts panel while held | Super (hold) |
+| `hold_super` | hold Super alone ~0.9 s → Shortcuts panel, kept after release (Esc or a tap of Super closes it; a shortcut pressed during the hold closes it as Super comes up) | Super (hold) |
 | `wobble` | a little spring in windows you drag | — |
 | `overview` | Mission Control: every space of this screen, its windows live; drag a window onto a space to move it | Super+Tab, 4-finger pinch in |
 | `resize_mode` | arrows resize until Enter/Esc (Shift = faster, −/= column width) | Super+Ctrl+S |

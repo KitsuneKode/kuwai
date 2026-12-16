@@ -891,39 +891,47 @@ keep_soon()
 
 function W.plan_slot_move(slot, occupied_slots)
 	if not occupied_slots[slot] then
-		return { mode = "direct", dest = slot, shifts = {} }
+		return { mode = "direct", dest = slot }
 	end
-	local r, l
-	for n = slot + 1, 10 do
-		if not occupied_slots[n] then
-			r = n
-			break
+	for d = 1, 9 do
+		for _, n in ipairs({ slot + d, slot - d }) do
+			if n >= 1 and n <= 10 and not occupied_slots[n] then
+				return { mode = "near", dest = n }
+			end
 		end
 	end
-	for n = slot - 1, 1, -1 do
-		if not occupied_slots[n] then
-			l = n
-			break
-		end
+	return { mode = "swap", dest = slot }
+end
+
+local function corner(w)
+	local at = w.at or {}
+	return at.x or at[1] or 0, at.y or at[2] or 0
+end
+
+function W.layout_order(list)
+	local out = {}
+	for i, w in ipairs(list or {}) do
+		out[i] = w
 	end
-	if not r and not l then
-		return { mode = "swap", dest = slot, shifts = {} }
-	end
-	local shifts = {}
-	if r and (not l or r - slot <= slot - l) then
-		for n = r - 1, slot, -1 do
-			shifts[#shifts + 1] = { from = n, to = n + 1 }
+	table.sort(out, function(a, b)
+		if (a.floating == true) ~= (b.floating == true) then
+			return b.floating == true
 		end
-	else
-		for n = l + 1, slot do
-			shifts[#shifts + 1] = { from = n, to = n - 1 }
+		local ax, ay = corner(a)
+		local bx, by = corner(b)
+		if ax ~= bx then
+			return ax < bx
 		end
-	end
-	return { mode = "shift", dest = slot, shifts = shifts }
+		if ay ~= by then
+			return ay < by
+		end
+		return tostring(a.address) < tostring(b.address)
+	end)
+	return out
 end
 
 local function carry_all(A, list, id, from_mon, to_mon)
-	for _, w in ipairs(list or {}) do
+	for _, w in ipairs(W.layout_order(list)) do
 		A.carry(w, id, from_mon, to_mon, false)
 	end
 end
@@ -984,21 +992,14 @@ function W.windows_to_screen(dir, axis)
 				occupied[n] = true
 			end
 		end
-		local plan = desktops() and { mode = "swap", dest = slot, shifts = {} } or W.plan_slot_move(slot, occupied)
+		local plan = desktops() and { mode = "swap", dest = slot } or W.plan_slot_move(slot, occupied)
 		local dest = baseB + plan.dest
 		if dest == cur.id then
 			return
 		end
-		if plan.mode == "swap" then
-			local theirs = on[dest]
-			carry_all(A, mine, dest, here, target)
-			carry_all(A, theirs, cur.id, target, here)
-		else
-			for _, s in ipairs(plan.shifts) do
-				carry_all(A, on[baseB + s.from], baseB + s.to)
-			end
-			carry_all(A, mine, dest, here, target)
-		end
+		local theirs = plan.mode == "swap" and on[dest] or nil
+		carry_all(A, mine, dest, here, target)
+		carry_all(A, theirs, cur.id, target, here)
 		settle(dest)
 	end
 end

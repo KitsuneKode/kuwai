@@ -401,12 +401,11 @@ end
 
 if K.feature("hold_super") then
 	local SUPER = { [133] = true, [134] = true }
-	local token, opened, held, pos = 0, false, false, nil
+	local token, opened, held, chord, pos = 0, false, false, false, nil
 	hl.on("input.keyboard.key", function(code, _, state)
 		if SUPER[code] then
 			if state == 1 then
-				held = true
-				opened = false
+				held, opened, chord = true, false, false
 				token = token + 1
 				local mine = token
 				pos = hl.get_cursor_pos()
@@ -418,19 +417,20 @@ if K.feature("hold_super") then
 						hl.dispatch(dsp.global("kuwai:keys-open"))
 					end
 				end, { timeout = 900, type = "oneshot" })
-			elseif state == 0 then
+			elseif state == 0 and held then
 				held = false
 				token = token + 1
-				if opened then
-					opened = false
+				local tapped = not opened and not chord
+				local fired = opened and chord
+				opened = false
+				if tapped or fired then
 					hl.dispatch(dsp.global("kuwai:keys-close"))
 				end
 			end
 		elseif state == 1 then
 			token = token + 1
-			if held and opened then
-				opened = false
-				hl.dispatch(dsp.global("kuwai:keys-close"))
+			if held then
+				chord = true
 			end
 		end
 	end)
