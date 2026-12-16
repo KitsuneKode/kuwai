@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 import { readFileSync, writeFileSync, renameSync, mkdirSync, readdirSync } from "node:fs";
-import { execFileSync } from "node:child_process";
 import { homedir } from "node:os";
 import { t3Token } from "./kuwai_t3token.mjs";
 
@@ -260,7 +259,15 @@ async function devinAccount(file, n) {
 }
 
 async function fromDevin() {
-  const list = await Promise.all(devinProfiles().map((f, i) => devinAccount(f, i)));
+  const files = devinProfiles(), list = [];
+  let next = 0;
+  async function collect() {
+    while (next < files.length) {
+      const i = next++;
+      list[i] = await devinAccount(files[i], i);
+    }
+  }
+  await Promise.all([collect(), collect()]);
   return list.filter(Boolean);
 }
 
@@ -312,9 +319,12 @@ const fallback = (t3Error) => ({ ...(fromCache() || fromKittymux() || group([], 
 if (process.argv.includes("--watch")) {
   let last = "", lastSaved = "", base = null, devin = [];
   const emit = (o) => { base = o; const out = withExtra(o, devin); const line = JSON.stringify({ ...out, checkedAt: 0 }); if (line !== last) { last = line; print(out); } };
-  const refreshDevin = async () => { devin = await fromDevin(); if (base) emit(base); };
+  const refreshDevin = async () => {
+    devin = await fromDevin();
+    if (base) emit(base);
+    setTimeout(refreshDevin, 300000).unref();
+  };
   refreshDevin();
-  setInterval(refreshDevin, 300000).unref();
   for (let wait = 2000; ; ) {
     const ep = t3Endpoint();
     if (ep) {

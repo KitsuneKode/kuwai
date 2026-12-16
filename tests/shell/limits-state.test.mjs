@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { functions } from "../helpers/qml.mjs";
+import * as U from "../../shell/services/usage.mjs";
 
-const L = functions("shell/services/Limits.qml", ["poolOf", "stateOf"], {});
+const L = functions("shell/services/Limits.qml", ["poolOf", "stateOf"], { U });
 const w = (label, level) => ({ window: { label }, level });
 
 test("every pool exhausted, some in two windows, is out", () => {

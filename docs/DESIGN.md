@@ -597,6 +597,63 @@ Each place says one kind of thing, and says it in one way:
   the main thing (privacy dots lead; `IslandRest.markBudget`), and a quiet dot
   says more are held; hovering the island shows them all.
 
+## Usage: unused quota (2026-12-16)
+
+The Usage header leads with providers that are out across all accounts. Next
+comes quota about to expire, then partial outages, early exhaustion forecasts
+and finally “All agents have room”. A quiet card can show “53% left · resets
+09:40” in secondary ink. Existing warnings keep their chip. The rows carry
+no extra warning about unused time.
+
+**Which window counts.** The collector and `usage.mjs` use percentage points
+from 0 to 100. The flat `Limits.windows` rows carry a fraction for rings.
+Pass their raw `window` to the math, or convert a fraction with
+`usedPct(value, true)`. Guessing by magnitude would turn 1% into 100%.
+Account-wide limits take precedence. With pools alone, compare windows within
+the pool with the longest period. Fable and Claude & GPT each have their own
+pool. The longest limit lasting at least two days sets the pace. Only a
+missing duration calls for the weekly or monthly kind, so Cursor's seven-day
+“monthly” window reads as a week.
+
+Under 0.5% used, a known period counts as unstarted during its first 2% or
+30 minutes, whichever lasts longer. A missing duration means the reset is
+calendar-based. A reserve row shows a dash until first use. When some
+accounts have started, the panel lists the untouched accounts together in
+one footnote. When all are untouched, each stays visible.
+
+**What could expire.** Subtract the longest wait for any spent limit from
+time to reset, with a floor of zero. An unknown reset on a spent limit
+blocks the whole period. After ten minutes, divide percentage used by elapsed
+time and multiply by usable time. Subtract that forecast from the percentage
+left, flooring at zero. Until elapsed time is known and reaches ten minutes,
+use a rate of zero. Show expiry only with at least one usable hour and at
+least 30 percentage points both left now and projected unused. The horizon
+is 12% of the period, bounded to 24–72 hours, or 24 hours for an unknown
+duration. A single timer wakes for the next future horizon, between one
+second and six hours away. Crossing it never starts a polling loop.
+
+**Use first.** Two accounts must be open. Reserves count but cannot win.
+Skip blocked accounts and require at least ten points left now and projected
+unused. Start with the earliest reset. Within six hours or 5% of its period,
+whichever is longer, prefer the largest projected remainder. The newest
+running session with at least 1% used identifies the active account, favouring
+sessions below 99.5%. With an active account, suggest another only if it
+resets at least a day or 15% of its period earlier, whichever is longer.
+The caption explains the gap on hover and disappears on readings over three
+hours old or from a closed T3 Code.
+
+**One quiet Moment.** Shared readings with the same name and reset rounded
+to ten minutes count once. The logo and remaining ring appear for four
+seconds, once per window per period and at most once per provider per local
+day. There is no toast, history item, capsule or resting mark. Both limit
+alerts and unused quota hints must be enabled. Wait for Moments to arm and
+suppress hints while muted, away, fullscreen, past bedtime until 05:00, or
+on old readings. A separate `lapse:` record survives ordinary threshold
+cleanup. If fewer than five more points were used by reset, count one
+ignore for that account. Two consecutive ignores silence its Moments.
+A five-point increase clears the streak, including during silence. The
+panel keeps showing useful resets throughout.
+
 ## Power: one indicator (2026-12-03, plug and moments 2026-12-04)
 
 The charge is one state, read once and drawn one way everywhere.

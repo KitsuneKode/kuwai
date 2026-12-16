@@ -1,18 +1,12 @@
 // What the Usage panel says beyond "N % left": whether a limit will run out
 // before it resets at the rate it has been spent, and how old a reading is.
 //
-// The panel used to say "↗ Ahead of pace / On pace / ↘ Under pace" under
-// every window. Two of those three are no news, and "ahead of pace" asks the
-// reader to work out what it means for them. The one thing worth a line is the
-// consequence: "at this rate it runs out in 1h 40m" (with the reset after
-// that), said only when it is true.
-//
 // Plain ES for Qt's engine (no lookbehind, no spread, no named groups), typed
 // with JSDoc and checked by tsc (tsconfig.check.json). Quickshell reloads on
 // QML changes only: after changing this file, save a QML file too.
 // @ts-check
 
-/** A usage window as kuwai-usage reports it. @typedef {{ used: number, resetsAt?: number, durationMins?: number }} UsageWindow */
+/** A usage window as kuwai-usage reports it. @typedef {{ used: number, resetsAt?: number, durationMins?: number, id?: string, kind?: string, label?: string }} UsageWindow */
 
 const MIN = 60000;
 
@@ -79,4 +73,141 @@ export function freshness(checkedAt, now, source) {
 export function sourceName(source) {
     return source === "t3" ? "T3 Code" : source === "t3-cached" ? "T3 Code (closed: its last reading)"
         : source === "kittymux" ? "kittymux" : "";
+}
+
+const HOUR = 60 * MIN, DAY = 24 * HOUR;
+
+/** @param {number} used @param {boolean} [fraction] */
+export function usedPct(used, fraction = false) {
+    return Math.max(0, Math.min(100, (Number(used) || 0) * (fraction ? 100 : 1)));
+}
+
+/** @param {UsageWindow} w */
+export function leftPct(w) { return 100 - usedPct(w.used); }
+
+/** @param {UsageWindow} w */
+function lengthMs(w) {
+    return w.durationMins && Number.isFinite(w.durationMins) && w.durationMins > 0 ? w.durationMins * MIN : 0;
+}
+
+/** @param {UsageWindow} w @param {number} now */
+export function unstarted(w, now) {
+    const len = lengthMs(w);
+    return len > 0 && !!w.resetsAt && usedPct(w.used) < 0.5 && len - (w.resetsAt - now) <= Math.max(0.02 * len, 30 * MIN);
+}
+
+/** @param {UsageWindow} w */
+export function isLong(w) {
+    const len = lengthMs(w);
+    return len ? len >= 2 * DAY : w.kind === "weekly" || w.kind === "monthly";
+}
+
+/** @param {UsageWindow} w */
+export function horizon(w) { return Math.max(DAY, Math.min(3 * DAY, 0.12 * lengthMs(w))); }
+
+/** @param {UsageWindow} w */
+export function period(w) {
+    return (lengthMs(w) ? lengthMs(w) > 14 * DAY : w.kind === "monthly") ? "monthly" : "weekly";
+}
+
+/** @param {UsageWindow} w */
+export function poolOf(w) {
+    const label = w.label || "";
+    if (/fable/i.test(label) || /seven_day_fable/i.test(w.id || "")) return "Fable";
+    if (/claude\s*(and|&)\s*gpt/i.test(label)) return "Claude & GPT";
+    const i = label.indexOf(" · ");
+    if (i > 0) return label.slice(0, i);
+    return /models?\b/i.test(label) ? label : "";
+}
+
+/** @param {UsageWindow[]} ws */
+function longest(ws) {
+    const size = (/** @type {UsageWindow} */ w) => lengthMs(w) || (w.kind === "monthly" ? 30 : 7) * DAY;
+    return ws.filter(isLong).sort((a, b) => size(b) - size(a))[0] || null;
+}
+
+/** @param {UsageWindow[]} ws */
+export function accountWindows(ws) {
+    const limits = ws.filter(w => !poolOf(w));
+    if (limits.length) return limits;
+    const w = longest(ws);
+    return w ? ws.filter(other => poolOf(other) === poolOf(w)) : ws;
+}
+
+/** @param {UsageWindow[]} ws */
+export function longOf(ws) { return longest(accountWindows(ws)); }
+
+/** @param {UsageWindow[]} ws @param {number} now */
+export function blockedFor(ws, now) {
+    let wait = 0;
+    for (const w of accountWindows(ws)) {
+        if (usedPct(w.used) < 99.5) continue;
+        if (!w.resetsAt || !Number.isFinite(w.resetsAt)) return Infinity;
+        wait = Math.max(wait, w.resetsAt - now);
+    }
+    return wait;
+}
+
+/** @param {UsageWindow} w @param {number} now @param {number} blockedMs */
+function projection(w, now, blockedMs) {
+    const inMs = (w.resetsAt || 0) - now;
+    if (!isLong(w) || !Number.isFinite(inMs) || inMs <= 0 || unstarted(w, now)) return null;
+    const left = leftPct(w), usableMs = Math.max(0, inMs - blockedMs);
+    const gone = lengthMs(w) - inMs;
+    const rate = gone >= 10 * MIN ? usedPct(w.used) / gone : 0;
+    return { left, inMs, usableMs, lapse: Math.max(0, left - rate * usableMs) };
+}
+
+/** @param {UsageWindow} w @param {number} now @param {number} [blockedMs] */
+export function lapse(w, now, blockedMs = 0) {
+    const p = projection(w, now, blockedMs);
+    return p && p.inMs <= horizon(w) && p.usableMs >= HOUR && p.left >= 30 && p.lapse >= 30 ? p : null;
+}
+
+/** @param {UsageWindow[]} ws @param {number} now */
+export function expiring(ws, now) {
+    const w = longOf(ws);
+    return w ? lapse(w, now, blockedFor(ws, now)) : null;
+}
+
+/** @typedef {{ key: string, windows: UsageWindow[] }} UsageAccount */
+
+/** @param {UsageAccount[]} accounts @param {number} now */
+export function activeOf(accounts, now) {
+    let key = "", start = -Infinity, spent = true;
+    for (const a of accounts) {
+        for (const w of accountWindows(a.windows)) {
+            const len = lengthMs(w);
+            if (!len || len >= DAY || !w.resetsAt || w.resetsAt <= now || usedPct(w.used) < 1) continue;
+            const since = w.resetsAt - len, out = usedPct(w.used) >= 99.5;
+            if (since > now || (spent !== out ? out : since <= start)) continue;
+            key = a.key;
+            start = since;
+            spent = out;
+        }
+    }
+    return key;
+}
+
+/** @param {UsageAccount[]} accounts @param {number} now */
+export function useFirst(accounts, now) {
+    const active = activeOf(accounts, now);
+    let open = 0, activeReset = 0;
+    const candidates = [];
+    for (const a of accounts) {
+        const w = longOf(a.windows);
+        if (!w || !w.resetsAt || w.resetsAt <= now) continue;
+        if (a.key === active) activeReset = w.resetsAt;
+        if (blockedFor(a.windows, now) > 0) continue;
+        open++;
+        const p = projection(w, now, 0);
+        if (p && p.left >= 10 && p.lapse >= 10) candidates.push({ key: a.key, len: lengthMs(w), p });
+    }
+    if (open < 2 || !candidates.length) return null;
+    candidates.sort((a, b) => a.p.inMs - b.p.inMs);
+    const first = candidates[0], band = Math.max(6 * HOUR, 0.05 * first.len);
+    const pick = candidates.reduce((best, c) => c.p.inMs - first.p.inMs <= band && c.p.lapse > best.p.lapse ? c : best);
+    const aheadMs = active ? activeReset - now - pick.p.inMs : 0;
+    if (pick.key === active || (active && aheadMs < Math.max(DAY, 0.15 * pick.len))) return null;
+    return { key: pick.key, left: pick.p.left, inMs: pick.p.inMs, lapse: pick.p.lapse, aheadMs, active };
 }

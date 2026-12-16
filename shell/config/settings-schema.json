@@ -1140,6 +1140,18 @@
       "restartScope": "live"
     },
     {
+      "key": "limitLapseHints",
+      "type": "boolean",
+      "default": true,
+      "section": "bar",
+      "label": "Unused quota hints",
+      "detail": "One quiet moment when a week or month resets soon with a lot left",
+      "group": "",
+      "searchTerms": "unused quota hints one quiet moment when a week or month resets soon with a lot left  ",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
       "key": "awayRecap",
       "type": "boolean",
       "default": true,

@@ -126,6 +126,7 @@ Singleton {
     readonly property bool assistantOptIn: value("assistantOptIn")
     readonly property bool seenAssistantPrompt: value("seenAssistantPrompt")
     readonly property bool limitAlerts: value("limitAlerts")
+    readonly property bool limitLapseHints: value("limitLapseHints")
     readonly property bool awayRecap: value("awayRecap")
     readonly property bool breakReminders: value("breakReminders")
     readonly property int breakMins: value("breakMins")
