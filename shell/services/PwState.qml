@@ -17,9 +17,12 @@ Singleton {
         root.linkGroups = Pipewire.linkGroups.values.slice();
     }
     function takeDefaults() {
-        root.defaultSink = Pipewire.defaultAudioSink;
-        root.defaultSource = Pipewire.defaultAudioSource;
-        root.preferredSink = Pipewire.preferredDefaultAudioSink;
+        const s = Pipewire.defaultAudioSink;
+        const src = Pipewire.defaultAudioSource;
+        const pref = Pipewire.preferredDefaultAudioSink;
+        if (root.defaultSink !== s) root.defaultSink = s;
+        if (root.defaultSource !== src) root.defaultSource = src;
+        if (root.preferredSink !== pref) root.preferredSink = pref;
     }
     Connections { target: Pipewire.nodes; function onValuesChanged() { Qt.callLater(root.take); } }
     Connections { target: Pipewire.linkGroups; function onValuesChanged() { Qt.callLater(root.take); } }

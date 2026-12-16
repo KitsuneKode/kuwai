@@ -59,7 +59,7 @@ describe('wired in', () => {
     expect(host).toContain('osd.WlrLayershell.layer = Qt.binding(() => Island.voxLayer(scr))');
     expect(host).toContain('osd.osdLayer = Qt.binding(() => Island.voxLayer(scr))');
     expect(host).toContain('Island.setVoxDrawn("osd:"');
-    expect(read('modules/clipboard/ClipboardPanel.qml')).toContain('Island.setShelf(modelData.name, up)');
+    expect(read('modules/clipboard/ClipboardPanel.qml')).toContain('Island.setShelf(n, up)');
   });
   test("the pill's wish is written in order: a burst of island heights never leaves an old one", () => {
     expect(read('modules/voxtype/VoxTarget.qml')).toMatch(/id: wishFile;[^}]*blockWrites: true; atomicWrites: true/);
@@ -96,7 +96,7 @@ describe('over a fullscreen window the ring and the island share Overlay: the ri
     expect(target).toContain('Stacking.padded(Island.filmHoles[box.monitor], Theme.s2)');
     expect(target).toContain('property vector4d hole2: root.islandHole');
     expect(target).toContain('hole2: root.islandHole');
-    expect(target).toContain('Notifs.centerOpen && !Island.hostsCenter && Notifs.centerScreen === modelData.name');
+    expect(target).toContain('Notifs.centerOpen && !Island.hostsCenter && Notifs.centerScreen === screenName');
     expect(read('modules/voxtype/VoxEdgeGlow.qml')).toContain('property vector4d hole2: edge.hole2');
     expect(read('shaders/voxring.frag')).toContain('vec4 hole2;');
     expect(read('shaders/voxedge.frag')).toContain('vec4 hole2;');

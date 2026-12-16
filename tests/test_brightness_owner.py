@@ -54,6 +54,18 @@ def test_stale_when_another_copy_changed_code_or_no_owner(tmp_path):
     assert bc.stale_daemon(tmp_path, mine) is True
 
 
+def test_same_preview_code_avoids_ping_pong_when_sha_matches(tmp_path):
+    stable = {"path": "/home/u/.local/share/kuwai/lib/brightness/brightness.py", "sha": "same"}
+    preview = {"path": "/home/u/.local/share/kuwai-preview/build-abc/lib/brightness/brightness.py", "sha": "same"}
+    preview_changed = {"path": preview["path"], "sha": "other"}
+    (tmp_path / "owner").write_text(json.dumps(stable))
+    assert bc.same_preview_code(tmp_path, preview) is True
+    assert bc.same_preview_code(tmp_path, preview_changed) is False
+    (tmp_path / "owner").write_text(json.dumps(preview))
+    assert bc.same_preview_code(tmp_path, stable) is True
+    assert bc.same_preview_code(tmp_path, {"path": "/dev/brightness.py", "sha": "other"}) is False
+
+
 def test_stop_only_signals_the_controller(tmp_path):
     # A bystander of yours whose pid ends up in the file is never signalled.
     bystander = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])

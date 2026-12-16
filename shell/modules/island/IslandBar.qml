@@ -55,7 +55,7 @@ Scope {
             // This screen, not the focused one: a film on the Acer must not
             // reserve a strip, and must not lift the laptop's notch.
             readonly property bool screenFullscreen: !!screenWs && screenWs.hasFullscreen
-            readonly property string screenName: modelData ? modelData.name : screen ? screen.name : (Quickshell.screens[0] ? Quickshell.screens[0].name : "")
+            readonly property string screenName: modelData ? modelData.name : screen ? screen.name : ""
             // The dynamic island floats below the edge (the reference); the
             // notch hangs from it (Settings → Bar & Island → Shape).
             readonly property var screenPrefs: Settings.islandFor(screenName)
@@ -470,6 +470,7 @@ Scope {
             // Why this screen's island is out (read-only):
             //   qs ipc -p ~/.local/share/kuwai/shell call islandbar-eDP-1 dump
             IpcHandler {
+                enabled: win.screenName !== ""
                 target: "islandbar-" + win.screenName
                 // Grow as if hovered, for recordings and screenshots (no
                 // pointer): glance | full | off.

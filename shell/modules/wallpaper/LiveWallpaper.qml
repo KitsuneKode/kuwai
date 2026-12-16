@@ -271,21 +271,27 @@ Scope {
 
             // ── mpv plays it: the latest decision, one command at a time ──
             property string sent: ""                 // "play FILE", "pause FILE", "stop": what mpv was last told
+            property string boundScreen: ""
             property string frozenPath: ""
+            Component.onCompleted: boundScreen = slot.modelData ? slot.modelData.name : ""
             readonly property bool showStill: slot.hasVideo && !slot.slotObscured && frozenPath !== "" && (LiveWallState.viaMpv || (slot.released && !slot.shouldPlay)) && (slot.want === "pause" || (slot.want === "stop" && slot.released) || (slot.want === "play" && LiveWallState.viaMpv && slot.sent !== "play " + slot.video))
             function parseFrozen(text) {
-                if (ctl.video !== slot.video || slot.video === "") return;
+                const name = slot.modelData ? slot.modelData.name : slot.boundScreen;
+                if (!name || ctl.video !== slot.video || slot.video === "") return;
                 for (const l of String(text || "").split("\n")) {
                     const m = l.match(/^(\S+) (\/.+)$/);
-                    if (m && m[1] === slot.modelData.name) slot.frozenPath = m[2];
+                    if (m && m[1] === name) slot.frozenPath = m[2];
                 }
             }
             function drive() {
                 if (!LiveWallState.viaMpv) return;
+                const name = slot.modelData ? slot.modelData.name : slot.boundScreen;
+                if (!name) return;
+                slot.boundScreen = name;
                 const next = slot.want === "stop" ? "stop" : slot.want + " " + slot.video;
                 if (next === slot.sent && !ctl.running) return;
                 if (ctl.running) { ctl.again = true; return; }
-                const name = slot.modelData.name, bin = Paths.bin + "/kuwai-livewall";
+                const bin = Paths.bin + "/kuwai-livewall";
                 ctl.command = slot.want === "stop" ? [bin, "out-stop", name]
                             : slot.want === "play" ? [bin, "out-play", name, slot.video]
                             : [bin, "out-play", name, slot.video, "paused"];
@@ -311,8 +317,11 @@ Scope {
                 }
             }
             // A screen that goes away takes its player with it.
-            Component.onDestruction: if (LiveWallState.viaMpv && slot.sent !== "" && slot.sent !== "stop")
-                Quickshell.execDetached([Paths.bin + "/kuwai-livewall", "out-stop", slot.modelData.name])
+            Component.onDestruction: {
+                const name = (slot.modelData ? slot.modelData.name : "") || slot.boundScreen;
+                if (name && LiveWallState.viaMpv && slot.sent !== "" && slot.sent !== "stop")
+                    Quickshell.execDetached([Paths.bin + "/kuwai-livewall", "out-stop", name]);
+            }
 
         LazyLoader {
             active: LiveWallState.ready && !LiveWallState.viaMpv && slot.hasVideo && !slot.slotObscured && !(slot.released && !slot.shouldPlay)

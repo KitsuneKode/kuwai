@@ -56,6 +56,13 @@ Scope {
     // for the HUD's events and each event is a line. Held for good: with no
     // HUD subscribed the controller falls back to a notification.
     property string brightnessSock: ""
+    property int feedBackoffMs: 250
+    function scheduleFeedRestart() {
+        if (feedRestart.running) return;
+        feedRestart.interval = feedBackoffMs;
+        feedBackoffMs = Math.min(2000, feedBackoffMs * 2);
+        feedRestart.start();
+    }
     Process {
         id: brightnessFind
         running: true
@@ -68,16 +75,16 @@ Scope {
                 brightnessFeed.connected = true;
             }
         }
-        onExited: code => { if (code !== 0) feedRestart.start(); }
+        onExited: code => { if (code !== 0) root.scheduleFeedRestart(); }
     }
     Socket {
         id: brightnessFeed
         path: root.brightnessSock
         onConnectedChanged: {
-            if (connected) { write('{"action":"watch","part":"osd"}\n'); flush(); }
-            else feedRestart.start();               // the controller restarted or went away
+            if (connected) { root.feedBackoffMs = 250; write('{"action":"watch","part":"osd"}\n'); flush(); }
+            else root.scheduleFeedRestart();
         }
-        onError: feedRestart.start()
+        onError: root.scheduleFeedRestart()
         parser: SplitParser {
             onRead: line => {
                 let ev;
@@ -86,7 +93,7 @@ Scope {
             }
         }
     }
-    Timer { id: feedRestart; interval: 2000; onTriggered: if (!brightnessFeed.connected && !brightnessFind.running) brightnessFind.running = true }
+    Timer { id: feedRestart; interval: 250; onTriggered: if (!brightnessFeed.connected && !brightnessFind.running) brightnessFind.running = true }
 
     function brightnessGlyph(v) {
         return v === null || v < 34 ? "sun" : v < 67 ? "sun" : "sun";
@@ -128,9 +135,12 @@ Scope {
     // Ignore the burst of property changes while PipeWire binds at startup,
     // and right after the default sink switches (handled as "connected").
     property bool armed: false
-    // 3 s: on a cold start (a crash, the lock's restart) nodes bind their
-    // properties over a second or two; a USB device read late was "plugged in".
-    Timer { running: Pipewire.ready; interval: 3000; onTriggered: { root.armed = true; root.remember(); } }
+    property bool keysArmed: false
+    property string lastSinkName: ""
+    readonly property bool sinkReadyNow: !!sink && !!sink.ready && !!sink.audio
+    onSinkReadyNowChanged: if (sinkReadyNow && !keysArmed) keysArmDelay.restart()
+    Timer { id: keysArmDelay; running: Pipewire.ready && !root.keysArmed; interval: 400; onTriggered: root.keysArmed = true }
+    Timer { running: Pipewire.ready; interval: 3000; onTriggered: { root.keysArmed = true; root.armed = true; root.remember(); } }
     property real sinkSwitchedAt: 0
 
     readonly property bool sourceNeedsFallback: !!source && !source.audio
@@ -186,14 +196,20 @@ Scope {
     // A device being unplugged drops to 0 just before it goes: wait a moment
     // on a fall to 0, and say nothing if the output changed meanwhile.
     onSinkVolumeChanged: {
-        const d = OsdState.volumeDecision(root, sinkVolume, Date.now());
+        const d = OsdState.volumeDecision({ armed: root.keysArmed, sinkSwitchedAt: root.sinkSwitchedAt }, sinkVolume, Date.now());
         if (d === "holdZero") zeroHold.restart();
         else if (d === "show") showVolume(false);
     }
-    Timer { id: zeroHold; interval: OsdState.ZERO_HOLD_MS; onTriggered: if (OsdState.shouldFireZeroHold(root, root.sinkVolume, Date.now())) root.showVolume(false) }
-    onSinkMutedChanged: if (OsdState.shouldShowMute(root, Date.now()) && (!sinkNeedsFallback || fallbackSinkReady)) showVolume(false)
-    onMicMutedChanged: if (armed && (!sourceNeedsFallback || fallbackMicReady)) showMic()
-    onSinkChanged: sinkSwitchedAt = Date.now()
+    Timer { id: zeroHold; interval: OsdState.ZERO_HOLD_MS; onTriggered: if (OsdState.shouldFireZeroHold({ armed: root.keysArmed, sinkSwitchedAt: root.sinkSwitchedAt }, root.sinkVolume, Date.now())) root.showVolume(false) }
+    onSinkMutedChanged: if (OsdState.shouldShowMute({ armed: root.keysArmed, sinkSwitchedAt: root.sinkSwitchedAt }, Date.now()) && (!sinkNeedsFallback || fallbackSinkReady)) showVolume(false)
+    onMicMutedChanged: if (keysArmed && (!sourceNeedsFallback || fallbackMicReady)) showMic()
+    onSinkChanged: {
+        const name = sink ? (sink.name || "") : "";
+        if (name !== lastSinkName) {
+            lastSinkName = name;
+            sinkSwitchedAt = Date.now();
+        }
+    }
     // The sound moved to another device: the default changed, or EasyEffects
     // was pointed at the other DAC. The default changing to EasyEffects in
     // front of the same DAC is no move.
@@ -589,7 +605,7 @@ Scope {
         // connects there; anything else just says where sound went.
         const wired = !bt && (type === "usb" || !!art);
         const live = bt || wired;
-        remember();
+        if (connected || !lastOut || lastOut.name !== out.name) remember();
         if (connected && Settings.bar === "island") {
             if (boot && !live) return;
             Moments.outputSwitched({
@@ -725,10 +741,7 @@ Scope {
             const name = OsdState.hudScreen({ asked: screenName, shown: shownScreen ? shownScreen.name : "", showing: mapped && !(win && win.leaving),
                                               explicit: !!explicit, focused: Screens.focusedName, screens: Quickshell.screens.map(x => x.name) });
             const s = Quickshell.screens.find(x => x.name === name) || Screens.focused || Quickshell.screens[0];
-            if (mapped && s !== shownScreen) {
-                if (win) win.resetForMove();
-                mapped = false;
-            }
+            if (mapped && s !== shownScreen && win) win.resetForMove();
             shownScreen = s;
             mapped = true;
             if (hudLoader.item) hudLoader.item.showNow(holdMs);
@@ -747,7 +760,7 @@ Scope {
 
     LazyLoader {
         id: hudLoader
-        active: hud.mapped
+        active: root.keysArmed || root.armed || hud.mapped
 
         PanelWindow {
             id: win
@@ -760,7 +773,8 @@ Scope {
             anchors.top: true
             readonly property bool inIsland: Settings.bar === "island"
             readonly property bool notch: inIsland && Settings.islandFor(shownScreen ? shownScreen.name : "").notch
-            readonly property real islandW: (Island.restShapes[shownScreen ? shownScreen.name : ""] ? Island.restShapes[shownScreen.name].w : 0) || Island.restWidths[shownScreen ? shownScreen.name : ""] || 220
+            readonly property string shownScreenName: shownScreen ? shownScreen.name : ""
+            readonly property real islandW: Math.max(Island.restWidths[shownScreenName] || 0, Island.restShapes[shownScreenName] ? Island.restShapes[shownScreenName].w : 0) || 220
             margins.top: inIsland ? 0 : Theme.barGap
             readonly property real cardW: Theme.sp(316)
             readonly property real cardH: Math.max(74, osdCol.implicitHeight + 36)
@@ -795,7 +809,7 @@ Scope {
             }
 
             Component.onCompleted: {
-                showNow(hud.holdMs);
+                if (hud.mapped) showNow(hud.holdMs);
                 if (hud.pendingStretch) {
                     doStretch(hud.pendingStretch);
                     hud.pendingStretch = 0;
@@ -835,7 +849,7 @@ Scope {
                 h: card.height
                 ear: 9 + 5 * grownT
                 radius: 14 + 16 * grownT
-                fill: Qt.rgba(0, 0, 0, 0.94)
+                fill: "black"
                 expand: card.reveal
                 capH: 34
             }

@@ -26,6 +26,7 @@ import threading
 
 
 REPROBE_COOLDOWN = 5.0
+DISCOVERY_WAIT = 1.5
 RECOVERY_WAIT = 10.0
 
 
@@ -703,18 +704,30 @@ class Controller:
             await self.recover(name)
             o = self.target(name)
         if o.value is None and self.discovering():
-            await self.await_discovery()
+            try:
+                await self.await_discovery(DISCOVERY_WAIT)
+            except ValueError as exc:
+                self.queue_notify(o.name, error=str(exc))
+                raise
             o = self.target(o.name)
         if self.needs_recovery(o):
-            await self.recover(o.name)
+            try:
+                await self.recover(o.name)
+            except ValueError as exc:
+                self.queue_notify(o.name, error=str(exc))
+                raise
             o = self.target(o.name)
         if internal(o.name):
             if o.device is None:
-                raise ValueError(o.error or 'Backlight device unavailable')
+                err = o.error or 'Backlight device unavailable'
+                self.queue_notify(o.name, error=err)
+                raise ValueError(err)
             if o.desired is None:
                 self.read_backlight(o)
         elif o.bus is None or o.value is None:
-            raise ValueError(o.error or 'External brightness unavailable; middle-click to retry')
+            err = o.error or 'External brightness unavailable; middle-click to retry'
+            self.queue_notify(o.name, error=err)
+            raise ValueError(err)
         current = o.desired if o.desired is not None else o.value
         value = request['value'] if action == 'set' else next_value(current, action in ('up', 'i'), internal(o.name))
         if value == current and o.desired is None:

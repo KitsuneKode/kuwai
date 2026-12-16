@@ -285,19 +285,27 @@ Scope {
         LazyLoader {
             id: slot
             required property ShellScreen modelData
-            readonly property bool here: root.on && root.fresh && !!root.box && root.box.monitor === modelData.name
-                && !Stacking.ringAside({ panel: Island.panel !== "" && Island.screen === modelData.name, center: Notifs.centerOpen && !Island.hostsCenter && Notifs.centerScreen === modelData.name })
-            readonly property bool wanted: root.shownOn === modelData.name
+            readonly property string screenName: modelData ? modelData.name : ""
+            readonly property bool here: root.on && root.fresh && !!root.box && screenName !== "" && root.box.monitor === screenName
+                && !Stacking.ringAside({ panel: Island.panel !== "" && Island.screen === screenName, center: Notifs.centerOpen && !Island.hostsCenter && Notifs.centerScreen === screenName })
+            readonly property bool wanted: screenName !== "" && root.shownOn === screenName
             property bool used: false
             onWantedChanged: if (wanted) used = true
             active: wanted || used
             PanelWindow {
                 id: ringWindow
                 screen: slot.modelData
+                property string boundScreen: ""
                 visible: slot.wanted
-                onVisibleChanged: Island.setVoxDrawn("ring", slot.modelData.name, visible)
-                Component.onCompleted: Island.setVoxDrawn("ring", slot.modelData.name, visible)
-                Component.onDestruction: Island.setVoxDrawn("ring", slot.modelData.name, false)
+                onVisibleChanged: {
+                    const n = slot.screenName || boundScreen;
+                    if (n) { boundScreen = n; Island.setVoxDrawn("ring", n, visible); }
+                }
+                Component.onCompleted: {
+                    boundScreen = slot.screenName;
+                    if (boundScreen) Island.setVoxDrawn("ring", boundScreen, visible);
+                }
+                Component.onDestruction: if (boundScreen) Island.setVoxDrawn("ring", boundScreen, false)
                 anchors { top: true; bottom: true; left: true; right: true }
                 exclusionMode: ExclusionMode.Ignore
                 WlrLayershell.layer: Island.voxLayer(slot.modelData)

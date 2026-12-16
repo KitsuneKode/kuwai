@@ -175,7 +175,7 @@ Singleton {
         if (r.next) showCard(r.next.payload, Defer.dwell(r.next.ms));
     }
     function showCard(c, ms) {
-        console.info("[moments] card", c.key, c.state, c.detail || "");
+        console.info("[moments] card", c.key, c.state || c.title || "", c.detail || c.sub || "");
         if (cardObscured) {
             if (card && card.key === c.key)
                 card = Object.assign({}, card, c, { battery: c.battery >= 0 ? c.battery : card.battery, detail: c.detail || card.detail });
@@ -598,8 +598,8 @@ Singleton {
                 displayAdded.names = displayAdded.names.concat([name]);
                 Hyprland.refreshMonitors();
                 displayAdded.restart();
-            } else if (event.name === "monitorremovedv2" || event.name === "monitorremoved") {
-                const name = event.name === "monitorremovedv2" ? String(event.data).split(",")[1] : String(event.data);
+            } else if (event.name === "monitorremovedv2") {
+                const name = String(event.data).split(",")[1] || "";
                 const t = root.displays[name];
                 if (!t || !root.armed) return;
                 root.lastGone = { key: "display:" + name, at: Date.now() };

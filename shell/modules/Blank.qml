@@ -107,7 +107,7 @@ Scope {
         LazyLoader {
             id: slot
             required property ShellScreen modelData
-            active: root.blanked.indexOf(modelData.name) >= 0
+            active: !!modelData && root.blanked.indexOf(modelData.name) >= 0
             PanelWindow {
                 screen: slot.modelData
                 anchors { top: true; bottom: true; left: true; right: true }

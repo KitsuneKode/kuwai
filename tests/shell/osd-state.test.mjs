@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import {
     createOsdState,
     diffExternalInputs,
@@ -106,5 +107,26 @@ describe("osd audio/hotplug state machine", () => {
         expect(parseWpctlVolume("Volume: 1.00 [MUTED]\n")).toEqual({ volume: 1, muted: true });
         expect(parseWpctlVolume("Volume: 0.57\n")).toEqual({ volume: 0.57, muted: false });
         expect(parseWpctlVolume("")).toBeNull();
+    });
+
+    test("Osd keeps HUD loader alive, reconnects fast, guards hotplug surfaces, and scales badges", () => {
+        const osd = readFileSync(new URL("../../shell/modules/osd/Osd.qml", import.meta.url), "utf8");
+        expect(osd).toContain("active: root.keysArmed || root.armed || hud.mapped");
+        expect(osd).toContain("property int feedBackoffMs: 250");
+        expect(osd).toContain('fill: "black"');
+        expect(osd).toContain("if (name !== lastSinkName)");
+
+        const blank = readFileSync(new URL("../../shell/modules/Blank.qml", import.meta.url), "utf8");
+        expect(blank).toContain("active: !!modelData && root.blanked.indexOf(modelData.name) >= 0");
+
+        const bar = readFileSync(new URL("../../shell/modules/island/IslandBar.qml", import.meta.url), "utf8");
+        expect(bar).toContain('enabled: win.screenName !== ""');
+        expect(bar).not.toContain("Quickshell.screens[0].name");
+
+        const moments = readFileSync(new URL("../../shell/services/Moments.qml", import.meta.url), "utf8");
+        expect(moments).toContain('else if (event.name === "monitorremovedv2")');
+
+        const card = readFileSync(new URL("../../shell/modules/island/OutputCard.qml", import.meta.url), "utf8");
+        expect(card).toContain("width: Theme.sp(22); height: width");
     });
 });

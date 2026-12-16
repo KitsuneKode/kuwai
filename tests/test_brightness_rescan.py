@@ -453,3 +453,21 @@ def test_client_status_keeps_its_ordinary_timeout(monkeypatch, tmp_path, capsys)
 def test_the_daemon_cli_accepts_rescan():
     text = (REPO / "lib/brightness/brightness.py").read_text()
     assert "'status', 'rescan']" in text
+
+
+def test_unavailable_brightness_notifies_osd_and_bounds_discovery(monkeypatch, tmp_path):
+    async def scenario():
+        monkeypatch.setattr(bd, "DISCOVERY_WAIT", 0.05)
+        gate = asyncio.Event()
+        bus = Bus(gate=gate)
+        c = controller(monkeypatch, tmp_path, bus)
+        notices = []
+        c.queue_notify = lambda name, error=None, limit=False: notices.append((name, error))
+        c.initializing = asyncio.create_task(c.initialize_ddc())
+        with pytest.raises(ValueError, match="still running"):
+            await c.command({"action": "up"})
+        assert notices and notices[-1][0] == "DP-3" and "still running" in (notices[-1][1] or "")
+        gate.set()
+        await c.initializing
+
+    asyncio.run(scenario())

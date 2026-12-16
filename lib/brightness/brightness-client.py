@@ -77,9 +77,28 @@ def stop_daemon(runtime,proc=Path('/proc')):
     return False
 
 
+def preview_copy(path):
+    try:
+        parts=Path(path).parts
+        return any(parts[i]=='kuwai-preview' and parts[i+1].startswith('build-') for i in range(len(parts)-1))
+    except (OSError,ValueError):
+        return False
+
+
+def same_preview_code(runtime,mine):
+    try:
+        owner=json.loads((runtime/'owner').read_text())
+    except (OSError,ValueError):
+        return False
+    if not isinstance(owner,dict) or not mine.get('sha') or owner.get('sha')!=mine.get('sha'):
+        return False
+    return preview_copy(owner.get('path','')) or preview_copy(mine.get('path',''))
+
+
 def connect(runtime,timeout=25):
     daemon=Path(__file__).with_name('brightness.py')
-    if (runtime/'pid').exists() and session_copy(daemon) and stale_daemon(runtime,code_id(daemon)):
+    mine=code_id(daemon)
+    if (runtime/'pid').exists() and session_copy(daemon) and stale_daemon(runtime,mine) and not same_preview_code(runtime,mine):
         stop_daemon(runtime)
 
     def open_socket():

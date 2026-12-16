@@ -881,9 +881,16 @@ Scope {
                     function report() { const it = Window.activeFocusItem; return Object.assign(KeyProbe.describe(Window.active, it, !!it), { focus: KeyProbe.focusFacts(it, it ? it.Accessible.name : "") }); }
                 }
                 readonly property bool up: hosts && root.shownAtAll
-                onUpChanged: Island.setShelf(modelData.name, up)
-                Component.onCompleted: Island.setShelf(modelData.name, up)
-                Component.onDestruction: Island.setShelf(modelData.name, false)
+                property string boundScreen: ""
+                onUpChanged: {
+                    const n = (modelData ? modelData.name : "") || boundScreen;
+                    if (n) { boundScreen = n; Island.setShelf(n, up); }
+                }
+                Component.onCompleted: {
+                    boundScreen = modelData ? modelData.name : "";
+                    if (boundScreen) Island.setShelf(boundScreen, up);
+                }
+                Component.onDestruction: if (boundScreen) Island.setShelf(boundScreen, false)
 
             // The shelf, and the pill it melts out of.
             readonly property real scrW: Theme.screenSize(modelData, "width", 1920)

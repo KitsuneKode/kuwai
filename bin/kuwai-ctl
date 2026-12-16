@@ -369,6 +369,9 @@ case ${1:-} in
         fi
         git -C "$STABLE" diff --quiet "$prev" HEAD -- systemd || systemctl --user daemon-reload 2>/dev/null
         if [ "$(cat "$STATE_DIR/channel" 2>/dev/null)" = stable ]; then
+            if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && [ -e "${XDG_RUNTIME_DIR:-}/kuwai/preview-${HYPRLAND_INSTANCE_SIGNATURE}" ]; then
+                "$STABLE/bin/kuwai-preview" off >/dev/null 2>&1 || rm -f -- "${XDG_RUNTIME_DIR}/kuwai/preview-${HYPRLAND_INSTANCE_SIGNATURE}"
+            fi
             KUWAI_ERRS_BEFORE=$(hyprctl configerrors 2>/dev/null)
             if ! ( switch_to "$STABLE" ); then
                 unset KUWAI_ERRS_BEFORE
@@ -611,6 +614,9 @@ PY
             echo "kuwai: root's copy (login entry, login screen, alarms, password prompt, update helper) is still $held: kuwai setup --system --tag $ref brings it along"
         fi
         if [ "$(cat "$STATE_DIR/channel" 2>/dev/null)" = stable ]; then
+            if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && [ -e "${XDG_RUNTIME_DIR:-}/kuwai/preview-${HYPRLAND_INSTANCE_SIGNATURE}" ]; then
+                "$STABLE/bin/kuwai-preview" off >/dev/null 2>&1 || rm -f -- "${XDG_RUNTIME_DIR}/kuwai/preview-${HYPRLAND_INSTANCE_SIGNATURE}"
+            fi
             KUWAI_ERRS_BEFORE=$(hyprctl configerrors 2>/dev/null)
             if ! ( switch_to "$STABLE" ); then
                 unset KUWAI_ERRS_BEFORE
