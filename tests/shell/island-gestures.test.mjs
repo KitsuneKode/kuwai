@@ -58,7 +58,7 @@ describe("islandGestures", () => {
 
     test("IslandRest wires horizontal swipe through IslandBar.sideSwipe", () => {
         const rest = readFileSync(resolve(root, "shell/modules/island/IslandRest.qml"), "utf8");
-        const bar = readFileSync(resolve(root, "shell/modules/island/IslandBar.qml"), "utf8");
+        const bar = surface("shell/modules/island/IslandBar.qml");
         expect(rest).toContain("bar.sideSwipe");
         expect(bar).toContain("IslandGestures.notchSwipeOutcome");
         expect(bar).toContain("function sideSwipe(");
@@ -97,7 +97,7 @@ describe("islandGestures", () => {
         expect(mediaFolds(on)).toBe(true);
         for (const k of ["hovered", "panel", "grown"]) expect(mediaFolds({ ...on, [k]: true })).toBe(false);
         for (const k of ["split", "focused", "onStage"]) expect(mediaFolds({ ...on, [k]: false })).toBe(false);
-        const bar = readFileSync(resolve(root, "shell/modules/island/IslandBar.qml"), "utf8");
+        const bar = surface("shell/modules/island/IslandBar.qml");
         expect(bar).toMatch(/interval: IslandGestures\.MEDIA_FOLD_MS/);
         expect(bar).toMatch(/running: IslandGestures\.mediaFolds\(/);
         expect(bar).toMatch(/onTriggered: win\.detachMedia\(\)/);
@@ -130,7 +130,7 @@ describe("islandGestures", () => {
         const glance = readFileSync(resolve(root, "shell/modules/island/IslandGlance.qml"), "utf8");
         expect(glance).toMatch(/acceptedButtons: Qt\.NoButton/);
         expect(glance).toMatch(/glance\.bar\.glanceWheel\(up\)/);
-        const bar = readFileSync(resolve(root, "shell/modules/island/IslandBar.qml"), "utf8");
+        const bar = surface("shell/modules/island/IslandBar.qml");
         expect(bar).toMatch(/function glanceWheel\(up\)/);
         expect(bar).toMatch(/visible: opacity > 0\.01 \|\| \(win\.glanceDragging && win\.grown && win\.hoverFull\)/);
     });

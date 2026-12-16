@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { fitIn, panelFit, settledPanel } from '../../shell/modules/island/islandMorph.mjs';
+import { surface } from "../helpers/surfaces.mjs";
 
-const bar = readFileSync(new URL('../../shell/modules/island/IslandBar.qml', import.meta.url), 'utf8');
+const bar = surface("shell/modules/island/IslandBar.qml");
 
 function play({ from, to, panel, settled, steps = 20 }) {
   const seen = [];
@@ -60,6 +61,8 @@ describe('a panel growing in place never flashes empty glass', () => {
     expect(bar).toMatch(/onShownPanelChanged: \{[^\n]*fitPanel = ""; Qt\.callLater\(settleFit\); \}/);
     expect(bar).toMatch(/onPanelHereChanged: \{\n\s+panelSeq\+\+;\n\s+resetPanelDrag\(\);\n\s+fitPanel = "";/);
     expect(bar).toMatch(/onFitShownChanged: win\.settleFit\(\)/);
-    expect(bar).toMatch(/id: body\n[\s\S]{0,200}clip: true/);
+    const body = readFileSync(new URL('../../shell/modules/island/IslandBody.qml', import.meta.url), 'utf8');
+    expect(body).toMatch(/^Item \{\n    id: body\n/m);
+    expect(body).toMatch(/\n    clip: true\n/);
   });
 });

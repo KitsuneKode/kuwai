@@ -34,9 +34,9 @@ shell/modules/island/Capsules.qml#dotArea:MouseArea:1 # the notch at rest never 
 shell/modules/island/Capsules.qml#spArea:MouseArea:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/DictationSatellite.qml#sat:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/HiddenBud.qml#bud:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
-shell/modules/island/IslandBar.qml#notchBandArea:MouseArea:1 # a band or grab outside the panel; Esc closes
-shell/modules/island/IslandBar.qml#notchMenuBandArea:MouseArea:1 # a band or grab outside the panel; Esc closes
-shell/modules/island/IslandBar.qml#panelGrabArea:MouseArea:1 # a band or grab outside the panel; Esc closes
+shell/modules/island/IslandSurface.qml#notchBandArea:MouseArea:1 # a band or grab outside the panel; Esc closes
+shell/modules/island/IslandSurface.qml#notchMenuBandArea:MouseArea:1 # a band or grab outside the panel; Esc closes
+shell/modules/island/IslandBody.qml#panelGrabArea:MouseArea:1 # a band or grab outside the panel; Esc closes
 shell/modules/island/IslandGlance.qml#glance:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/IslandGlance.qml#glance:TapHandler:2 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/IslandGlance.qml#hiddenArea:MouseArea:1 # the notch at rest never takes the keyboard; its binds open the same panels

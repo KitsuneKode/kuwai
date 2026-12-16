@@ -4,7 +4,7 @@ import { functions } from '../helpers/qml.mjs';
 import * as Lay from '../../shell/modules/overview/overview.mjs';
 test('proximity follows visible monitor center rather than capped host center',()=>{
  const rules=new Function(readFileSync(new URL('../../shell/services/proximity.js',import.meta.url),'utf8').replace(/^\.pragma library\s*$/m,'')+'\nreturn { inZone };')();
- const s=functions('shell/modules/island/IslandBar.qml',['inZone'],{onThisScreen:true,localX:960,localY:25,width:1120,screen:{width:1920},zoneW:260,restW:900,restH:30,top:0,Proximity:rules});
+ const s=functions('shell/modules/island/IslandProximity.qml',['inZone'],{onThisScreen:true,localX:960,localY:25,zoneW:260,win:{width:1120,screen:{width:1920},restW:900,restH:30,top:0},Proximity:rules});
  expect(s.inZone(0)).toBe(true);s.localX=560;expect(s.inZone(0)).toBe(false);
  s.localX=1360;expect(s.inZone(20)).toBe(false);
 });

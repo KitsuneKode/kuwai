@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { functions } from '../helpers/qml.mjs';
 import { readFileSync } from 'node:fs';
+import { surface } from "../helpers/surfaces.mjs";
 
 test('minimized windows return to the workspace of the clicked island', () => {
   const calls = [];
@@ -44,10 +45,13 @@ test('rotated monitor hot bands use logical rotated width', () => {
 });
 
 function wantsProximity(values = {}) {
-  const source = readFileSync(new URL('../../shell/modules/island/IslandBar.qml', import.meta.url), 'utf8');
-  const scope = {showBar:true,screenFullscreen:false,hovered:false,tucked:false,near:false,
+  expect(surface("shell/modules/island/IslandBar.qml")).toContain("readonly property alias wantsProximity: proximity.wantsProximity");
+  const source = readFileSync(new URL('../../shell/modules/island/IslandProximity.qml', import.meta.url), 'utf8');
+  const all = {showBar:true,screenFullscreen:false,hovered:false,tucked:false,near:false,
     Settings:{islandProximity:true,islandRest:'minimal'},restRow:{compact:true},
     Saver:{showing:false,locked:false,screensOff:false},...values};
+  const {near, Settings, Saver, ...win} = all;
+  const scope = {near, Settings, Saver, win};
   const available = source.match(/readonly property bool proximityAvailable: (.+)/);
   if (available) scope.proximityAvailable = new Function('s','with(s){return '+available[1]+'}')(scope);
   return new Function('s','with(s){return '+source.match(/readonly property bool wantsProximity: (.+)/)[1]+'}')(scope);
@@ -68,7 +72,7 @@ test('auto proximity keeps tracking the exit after its compact row expands', () 
 
 test('pointer subscriptions are idempotent across initialization and rapid visibility changes', () => {
   let held = 0;
-  const s = functions('shell/modules/island/IslandBar.qml', ['syncPointerRequest'], {
+  const s = functions('shell/modules/island/IslandProximity.qml', ['syncPointerRequest'], {
     pointerReady:false, wantsProximity:true, proximitySubscribed:false,
     Pointer:{want(){held++;},unwant(){held--; if(held<0) throw new Error('unbalanced');}},
   });

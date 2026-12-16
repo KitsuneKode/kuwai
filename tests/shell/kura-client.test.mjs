@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import * as K from "../../shell/services/kuraClient.mjs";
+import { surface } from "../helpers/surfaces.mjs";
 
 const read = p => readFileSync(new URL("../../" + p, import.meta.url), "utf8");
 
@@ -379,7 +380,7 @@ describe("the service and panel keep the house rules", () => {
 
   test("the panel is registered and has scenes", () => {
     expect(read("shell/services/Island.qml")).toMatch(/kura: "Files"/);
-    expect(read("shell/modules/island/IslandBar.qml")).toMatch(/kura: kuraPanel/);
+    expect(surface("shell/modules/island/IslandBar.qml")).toMatch(/kura: kuraPanel/);
     expect(read("shell/modules/island/LauncherPanel.qml")).toMatch(/name: "Files \(Shiori\)"/);
     expect(read("shell/services/Island.qml")).toMatch(/shiori: "kura"/);
     const ids = JSON.parse(read("tests/ui/scenes.json")).scenes.filter(s => s.panel === "KuraPanel").map(s => s.id);

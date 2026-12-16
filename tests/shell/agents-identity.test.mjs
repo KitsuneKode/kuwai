@@ -116,7 +116,7 @@ describe("every surface reads the one list", () => {
   test("the capsule's stack, its light, the notch and the recap", () => {
     expect(src("modules/island/AgentStack.qml")).toContain('Agents.stack("")');
     expect(surface("shell/modules/island/IslandSplit.qml")).toContain("readonly property bool agentsNeed: Agents.tally.needs > 0");
-    expect(src("modules/island/IslandBar.qml")).toContain("readonly property int waitingCount: Agents.needN");
+    expect(surface("shell/modules/island/IslandBar.qml")).toContain("readonly property int waitingCount: Agents.needN");
     expect(src("services/Moments.qml")).toContain("const waiting = Agents.tally.needs;");
     const a = src("services/Agents.qml");
     expect(a).toContain("readonly property int needN: tally.needs");

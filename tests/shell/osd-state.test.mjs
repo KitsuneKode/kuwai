@@ -16,6 +16,7 @@ import {
     updateFirstSeen,
     volumeDecision
 } from "../../shell/modules/osd/state.mjs";
+import { surface } from "../helpers/surfaces.mjs";
 
 describe("osd audio/hotplug state machine", () => {
     test("volume and mute changes settle cleanly across sink switches and unplug zero-drops", () => {
@@ -129,7 +130,7 @@ describe("osd audio/hotplug state machine", () => {
         const blank = readFileSync(new URL("../../shell/modules/Blank.qml", import.meta.url), "utf8");
         expect(blank).toContain("active: !!modelData && root.blanked.indexOf(modelData.name) >= 0");
 
-        const bar = readFileSync(new URL("../../shell/modules/island/IslandBar.qml", import.meta.url), "utf8");
+        const bar = surface("shell/modules/island/IslandBar.qml");
         expect(bar).toContain('enabled: win.screenName !== ""');
         expect(bar).not.toContain("Quickshell.screens[0].name");
 

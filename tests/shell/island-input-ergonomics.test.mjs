@@ -3,9 +3,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { continuous, accumulate, hitRow, rowLook, WHEEL_IDLE_MS } from "../../shell/components/wheelPick.mjs";
 import { range, contentYAt, dragTo, trackFraction } from "../../shell/components/scrollHint.mjs";
+import { surfaceFiles } from "../helpers/surfaces.mjs";
 
 const ROOT = join(import.meta.dir, "..", "..");
-const code = f => readFileSync(join(ROOT, f), "utf8").split("\n").filter(l => !l.trim().startsWith("//")).join("\n");
+const code = f => surfaceFiles(f).map(p => readFileSync(join(ROOT, p), "utf8")).join("\n").split("\n").filter(l => !l.trim().startsWith("//")).join("\n");
 
 describe("wheel picker: the wheel and the pointer", () => {
     test("a touchpad is continuous, a mouse wheel steps even when it also sends pixels", () => {
@@ -82,7 +83,7 @@ describe("source: what the island and controls promise", () => {
     });
 
     test("paused music stays until its player closes or it is dismissed", () => {
-        for (const f of ["shell/modules/island/IslandRest.qml", "shell/modules/island/IslandSplit.qml", "shell/modules/island/SplitPill.qml", "shell/modules/island/SplitCapsules.qml", "shell/modules/island/SplitHoverCard.qml", "shell/modules/island/IslandBar.qml"])
+        for (const f of ["shell/modules/island/IslandRest.qml", "shell/modules/island/IslandSplit.qml", "shell/modules/island/IslandBar.qml"])
             expect(code(f)).not.toMatch(/pauseStale/i);
         const rest = code("shell/modules/island/IslandRest.qml");
         expect(rest).toMatch(/down && rest\.musicSides && rest\.overMusic\([^)]*\)\) Island\.open\("media"/);

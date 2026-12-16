@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import * as D from '../../shell/services/dictationLive.mjs';
+import { surface } from "../helpers/surfaces.mjs";
 
 const take = { id: '1795883552041990133', since: 1795883552206 };
 const record = (over) => ({ outcome: 'delivered', take_id: take.id, session_started_at_ms: take.since, chars: 42, limit_reached: false, at_ms: take.since + 9000, ...over });
@@ -205,7 +206,7 @@ describe('wiring', () => {
     expect(read('modules/voxtype/VoxtypeHost.qml')).toContain('sh.state.osdSuppressed || Settings.dictationPill === "island"');
     const live = read('services/DictationLive.qml');
     expect(live).toContain('readonly property bool inIsland: (hosts && onStage) || waking');
-    expect(read('modules/island/IslandBar.qml')).toContain('readonly property bool voxHere: DictationLive.inIsland && (');
+    expect(surface("shell/modules/island/IslandBar.qml")).toContain('readonly property bool voxHere: DictationLive.inIsland && (');
   });
   test('the pill shows on the take\'s screen and asks the host for Sound', () => {
     const host = read('modules/voxtype/VoxtypeHost.qml');
@@ -218,7 +219,7 @@ describe('wiring', () => {
   });
   test('the dictation panel never takes the keyboard from the window the words go to', () => {
     expect(read('services/Island.qml')).toContain('readonly property bool keyless: previewing || panel === "dictation"');
-    const bar = read('modules/island/IslandBar.qml');
+    const bar = surface("shell/modules/island/IslandBar.qml");
     expect(bar).toContain('(panelHere && !Island.keyless)');
     expect(bar).toContain('active: win.panelHere && win.armed && !Island.keyless');
     expect(bar).not.toContain('!Island.previewing');

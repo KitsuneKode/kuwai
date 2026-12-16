@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
+import { surface } from "../helpers/surfaces.mjs";
 
-const bar = readFileSync(new URL('../../shell/modules/island/IslandBar.qml', import.meta.url), 'utf8');
+const bar = surface("shell/modules/island/IslandBar.qml");
 
 test('a closing panel keeps the size it had open: its hidden content can no longer re-size it and feed a layout loop', () => {
   expect(bar).toMatch(/readonly property size livePanelSize: panelLoader\.item/);

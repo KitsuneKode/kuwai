@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { ATTACK_MS, BATTERY_TICK_MS, COMMAND_MOTION, DRIFT_PER_S, EDGE_REACH, EDGE_SPILL_MIN, EDGE_STYLES, EDGE_VEIL, RELEASE_MS, RING_TONE, TARGET_STYLES, VARIANTS, breathe, dictationPalette, drift, edgeFrame, edgeLook, travel, ribbonPlace, targetKind, variantMix, captionWanted, fieldBox, fieldWait, pillSeat, seatKey, COMPOSERS, FIELD_WAIT_MS, TERMINAL, listen, logical, notchRect, others, pillRect, pillWish, place, quiet, ringKind, ringLook, shift, tagSpot, under } from '../../shell/modules/voxtype/voxRing.mjs';
 import { tone, words, LIVE } from '../../shell/services/dictationLive.mjs';
 import { readFileSync } from 'node:fs';
+import { surface } from "../helpers/surfaces.mjs";
 
 const look = { border: 2, rounding: 18, gap: 3, stroke: 3 };
 const dp = { id: 0, name: 'DP-3', x: 1920, y: 0, width: 2560, height: 1440, scale: 1, transform: 0, reserved: [0, 36, 0, 0],
@@ -434,7 +435,7 @@ describe('the pill sits under the island, on the take\'s screen', () => {
 });
 
 describe('the island says where it ends', () => {
-  const bar = readFileSync(new URL('../../shell/modules/island/IslandBar.qml', import.meta.url), 'utf8');
+  const bar = surface("shell/modules/island/IslandBar.qml");
   const target = readFileSync(new URL('../../shell/modules/voxtype/VoxTarget.qml', import.meta.url), 'utf8');
   test('its target height (grown, peeking, a panel) while it shows, published per screen', () => {
     expect(bar).toContain('readonly property real reach: (showBar ? outNow : panelHere || grown || bannerHere || peekHere || deviceHere) ? Math.round(top + targetH) : 0');

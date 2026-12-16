@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
+import { surface } from "../helpers/surfaces.mjs";
 
-const bar = readFileSync(new URL('../../shell/modules/island/IslandBar.qml', import.meta.url), 'utf8');
+const bar = surface("shell/modules/island/IslandBar.qml");
 
 test("a panel's title and status stop before the centred section tabs, cut with … instead of running under them", () => {
   expect(bar).toMatch(/id: secRow\n\s*visible: win\.sectioned\n\s*anchors\.horizontalCenter: parent\.horizontalCenter/);

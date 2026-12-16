@@ -154,7 +154,7 @@ describe('a capsule hover card (owner report 2026-12-03: "inconsistent")', () =>
 
 describe('the island runs that chart, and nothing in a capsule takes its hover', () => {
   const split = surface("shell/modules/island/IslandSplit.qml");
-  const bar = read('../../shell/modules/island/IslandBar.qml');
+  const bar = surface("shell/modules/island/IslandBar.qml");
   const marks = read('../../shell/modules/island/SysMarks.qml');
   const mark = read('../../shell/components/RestMark.qml');
 
@@ -181,7 +181,7 @@ describe('the island runs that chart, and nothing in a capsule takes its hover',
   });
 
   test('a pointer on a capsule, on its card, or coming up under a capsule neither brings the details out nor folds them', () => {
-    expect(bar).toMatch(/readonly property bool onCapsule: onThisScreen && \(split\.hitAt\(splitX, localY, 10\) \|\| split\.cardAt\(splitX, localY\) \|\| \(split\.laneAt\(splitX, 10\) && inZone\(20\)\)\)/);
+    expect(bar).toMatch(/readonly property bool onCapsule: onThisScreen && \(win\.split\.hitAt\(splitX, localY, 10\) \|\| win\.split\.cardAt\(splitX, localY\) \|\| \(win\.split\.laneAt\(splitX, 10\) && inZone\(20\)\)\)/);
     expect(split).toMatch(/function cardAt\(x, y\)/);
     expect(split).toMatch(/function laneAt\(x, margin\)/);
   });

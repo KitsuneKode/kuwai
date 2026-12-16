@@ -6,7 +6,7 @@ const read = p => readFileSync(new URL("../../" + p, import.meta.url), "utf8");
 const code = p => read(p).split("\n").map(l => l.replace(/\/\/.*$/, "")).join("\n");
 const rim = code("shell/shaders/liquidrim.frag");
 const pill = code("shell/shaders/squirclepill.frag");
-const bar = read("shell/modules/island/IslandBar.qml");
+const bar = surface("shell/modules/island/IslandBar.qml");
 const notch = read("shell/components/NotchShape.qml");
 
 function reversed(src) {

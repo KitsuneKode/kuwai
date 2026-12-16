@@ -80,7 +80,7 @@ describe("islandCarousel", () => {
     });
 
     test("the notch menu gives the keyboard back when you click another window", () => {
-        const bar = readFileSync(resolve(ROOT, "shell/modules/island/IslandBar.qml"), "utf8");
+        const bar = surface("shell/modules/island/IslandBar.qml");
         expect(bar).toMatch(/HyprlandFocusGrab \{\s*windows: \[win\]\s*active: win\.notchMenuOpen && win\.menuArmed && !win\.panelHere/);
     });
 

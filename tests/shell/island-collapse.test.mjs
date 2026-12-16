@@ -2,10 +2,12 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { reveal, restIn, exitScale, fitIn } from '../../shell/modules/island/islandMorph.mjs';
 import { exitReveal } from '../../shell/modules/island/panelSwipe.mjs';
+import { surface } from "../helpers/surfaces.mjs";
 
 const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
 const theme = read('../../shell/config/Theme.qml');
-const bar = read('../../shell/modules/island/IslandBar.qml');
+const bar = surface("shell/modules/island/IslandBar.qml");
+const body = read('../../shell/modules/island/IslandBody.qml');
 const rest = read('../../shell/modules/island/IslandRest.qml');
 
 function tier(name) {
@@ -112,7 +114,7 @@ describe('a shape folding home never blinks (owner report 2026-12-03)', () => {
   test('every surface that grows out of the island takes no input once it is leaving', () => {
     for (const [id, on] of [['glanceLoader', 'win.grown || win.glanceDragging'], ['hoverLoader', '(win.grown && win.hoverFull) || win.glanceDragging'],
                             ['alertLoader', 'win.bannerHere'], ['peekLoader', 'win.peekHere'], ['deviceLoader', 'win.deviceHere']])
-      expect(bar).toContain(`id: ${id}\n                        enabled: ${on}\n`);
+      expect(body).toContain(`id: ${id}\n        enabled: ${on}\n`);
   });
 
   test('the rehearsal counts a click target only where Qt would deliver to it (enabled all the way down)', () => {

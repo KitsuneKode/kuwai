@@ -19,5 +19,12 @@
     "shell/modules/island/SplitPill.qml",
     "shell/modules/island/SplitCapsules.qml",
     "shell/modules/island/SplitHoverCard.qml"
+  ],
+  "shell/modules/island/IslandBar.qml": [
+    "shell/modules/island/IslandSurface.qml",
+    "shell/modules/island/IslandBody.qml",
+    "shell/modules/island/IslandWorkspaces.qml",
+    "shell/modules/island/IslandPull.qml",
+    "shell/modules/island/IslandProximity.qml"
   ]
 }

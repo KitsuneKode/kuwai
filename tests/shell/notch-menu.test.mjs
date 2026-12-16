@@ -2,11 +2,12 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { functions } from "../helpers/qml.mjs";
+import { surface } from "../helpers/surfaces.mjs";
 
 const ROOT = resolve(import.meta.dir, "../..");
 const read = rel => readFileSync(resolve(ROOT, rel), "utf8");
 
-const bar = read("shell/modules/island/IslandBar.qml");
+const bar = surface("shell/modules/island/IslandBar.qml");
 const menu = read("shell/modules/island/NotchMenu.qml");
 const hover = read("shell/modules/island/IslandHover.qml");
 const glance = read("shell/modules/island/IslandGlance.qml");
@@ -58,7 +59,7 @@ describe("in-notch context menu lifecycle and disappearing-bug fixes", () => {
 
     test("notch click, bottom grabber drag-up, and slop click-outside all dismiss the menu", () => {
         expect(bar).toMatch(/id: notchMenuBand[\s\S]*onClicked: Island\.closeNotchMenu\(\)/);
-        expect(bar).toMatch(/Region \{ item: notchMenuBand\.visible \? notchMenuBand : null \}/);
+        expect(bar).toMatch(/Region \{ item: surface\.notchMenuBand\.visible \? surface\.notchMenuBand : null \}/);
         expect(bar).toMatch(/else if \(win\.notchMenuOpen\) Island\.closeNotchMenu\(\);/);
         expect(bar).toMatch(/visible: \(win\.panelHere \|\| win\.notchMenuOpen\) && body\.height >= win\.restH \+ height/);
         expect(bar).toMatch(/function menuPull\(up\)/);
