@@ -61,10 +61,10 @@ def test_same_preview_code_avoids_ping_pong_when_sha_matches(tmp_path):
     for f in (stable_file, preview_file):
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text("x\n")
-    stable = {"path": str(stable_file), "sha": "same"}
-    preview = {"path": str(preview_file), "sha": "same"}
+    stable = bc.code_id(stable_file)
+    preview = bc.code_id(preview_file)
     preview_changed = {"path": str(preview_file), "sha": "other"}
-    stale_preview = {"path": str(deleted_preview), "sha": "same"}
+    stale_preview = dict(preview, path=str(deleted_preview))
 
     (tmp_path / "owner").write_text(json.dumps(stable))
     assert bc.same_preview_code(tmp_path, preview) is True
@@ -72,6 +72,8 @@ def test_same_preview_code_avoids_ping_pong_when_sha_matches(tmp_path):
     (tmp_path / "owner").write_text(json.dumps(preview))
     assert bc.same_preview_code(tmp_path, stable) is True
     assert bc.same_preview_code(tmp_path, {"path": "/dev/brightness.py", "sha": "other"}) is False
+    preview_file.write_text("changed")
+    assert bc.same_preview_code(tmp_path, stable) is False
     (tmp_path / "owner").write_text(json.dumps(stale_preview))
     assert bc.same_preview_code(tmp_path, stable) is False
 

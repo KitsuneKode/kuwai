@@ -265,7 +265,7 @@ def test_a_recent_background_probe_counts_toward_the_cooldown(monkeypatch, tmp_p
 
 def test_slow_recovery_answers_instead_of_hanging(monkeypatch, tmp_path):
     async def scenario():
-        monkeypatch.setattr(bd, "RECOVERY_WAIT", 0.05)
+        monkeypatch.setattr(bd, "DISCOVERY_WAIT", 0.05)
         gate = asyncio.Event()
         bus = Bus(gate=gate)
         c = controller(monkeypatch, tmp_path, bus)
@@ -499,7 +499,7 @@ def test_discovery_step_queue_applies_relative_delta_from_discovered_value(monke
 
 def test_missing_output_during_discovery_fails_fast_without_waiting_recovery(monkeypatch, tmp_path):
     async def scenario():
-        monkeypatch.setattr(bd, "RECOVERY_WAIT", 10.0)
+        monkeypatch.setattr(bd, "DISCOVERY_WAIT", 10.0)
         gate = asyncio.Event()
         bus = Bus(gate=gate)
         c = controller(monkeypatch, tmp_path, bus)
@@ -528,3 +528,50 @@ def test_failed_discovery_with_queued_wish_notifies_osd_error(monkeypatch, tmp_p
         assert notices and notices[-1][0] == "DP-3" and "i2c failure" in (notices[-1][1] or "")
 
     asyncio.run(scenario())
+
+
+def test_missing_output_queues_after_topology_refresh(monkeypatch, tmp_path):
+    async def scenario():
+        monkeypatch.setattr(bd, "DISCOVERY_WAIT", 0.02)
+        gate = asyncio.Event()
+        c = controller(monkeypatch, tmp_path, Bus(gate=gate), outputs=())
+
+        async def sync():
+            c.monitors = [{"name": "DP-3"}]
+            c.outputs["DP-3"] = bd.Output("DP-3")
+
+        c.sync_topology = sync
+        result = await asyncio.wait_for(c.command({"action": "set", "output": "DP-3", "value": 64}), 0.5)
+        assert result["queued"]
+        gate.set()
+        await c.initializing
+        await settle(c)
+        assert c.ddc.writes[-1] == (15, 64)
+
+    asyncio.run(scenario())
+
+
+def test_unknown_level_replays_opposing_presses_in_order(monkeypatch, tmp_path):
+    async def scenario():
+        monkeypatch.setattr(bd, "DISCOVERY_WAIT", 0.02)
+        gate = asyncio.Event()
+        c = controller(monkeypatch, tmp_path, Bus(gate=gate, vcp="VCP 10 C 100 100\n"))
+        c.start_discovery()
+        for action in ("up", "down"):
+            assert (await c.command({"action": action}))["queued"]
+        gate.set()
+        await c.initializing
+        await settle(c)
+        assert c.ddc.writes[-1] == (15, 95)
+
+    asyncio.run(scenario())
+
+
+def test_brightness_error_event_has_no_stale_level(monkeypatch, tmp_path):
+    c = controller(monkeypatch, tmp_path, Bus())
+    c.outputs["DP-3"].value = 61
+    queue = asyncio.Queue()
+    c.osd_queues.add(queue)
+    bd.Controller.queue_notify(c, "DP-3", error="disconnected")
+    event = queue.get_nowait()
+    assert event["error"] == "disconnected" and event["value"] is None

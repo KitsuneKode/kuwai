@@ -6,7 +6,7 @@ session-local Unix socket; only this process reads topology and writes hardware.
 """
 import argparse
 import asyncio
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import fcntl
 import hashlib
 import html
@@ -27,7 +27,6 @@ import threading
 
 REPROBE_COOLDOWN = 5.0
 DISCOVERY_WAIT = 1.5
-RECOVERY_WAIT = 10.0
 
 
 class DDC:
@@ -232,7 +231,7 @@ class Output:
     value: int | None = None
     maximum: int = 100
     desired: int | None = None
-    pending_steps: int = 0
+    pending_steps: list[bool] = field(default_factory=list)
     bus: int | None = None
     device: Path | None = None
     error: str = ''
@@ -410,7 +409,7 @@ class Controller:
         if self.osd_queues and o is not None:
             event = {'kind': 'brightness', 'output': name, 'internal': internal(name),
                      'label': 'Built-in Display' if internal(name) else self.label(name),
-                     'value': o.desired if o.desired is not None else o.value,
+                     'value': None if error else o.desired if o.desired is not None else o.value,
                      'error': error or '', 'limit': limit}
             for queue in self.osd_queues:
                 if queue.full():
@@ -493,7 +492,7 @@ class Controller:
                     worker = self.workers.get(o.name)
                     if worker in external_workers:
                         o.desired = None
-                        o.pending_steps = 0
+                        o.pending_steps.clear()
             if redetect:
                 await self.ddc.redetect()
             else:
@@ -502,9 +501,9 @@ class Controller:
                 buses = parse_detect(await self.run('ddcutil', 'detect', '--brief', timeout=20))
             except (RuntimeError, TimeoutError) as exc:
                 for o in external:
-                    had_wish = o.desired is not None or o.pending_steps != 0
+                    had_wish = o.desired is not None or bool(o.pending_steps)
                     o.desired = None
-                    o.pending_steps = 0
+                    o.pending_steps.clear()
                     o.error = f'DDC discovery failed: {str(exc) or "timed out"}'
                     if had_wish:
                         self.queue_notify(o.name, error=o.error)
@@ -519,9 +518,9 @@ class Controller:
                     return
                 o.bus = buses.get(o.name)
                 if o.bus is None:
-                    had_wish = o.desired is not None or o.pending_steps != 0
+                    had_wish = o.desired is not None or bool(o.pending_steps)
                     o.desired = None
-                    o.pending_steps = 0
+                    o.pending_steps.clear()
                     o.error = 'No DDC/CI bus for this connector'
                     if had_wish:
                         self.queue_notify(o.name, error=o.error)
@@ -531,13 +530,11 @@ class Controller:
                         value, maximum = parse_vcp(text)
                         if self.outputs.get(o.name) is o:
                             o.value, o.maximum, o.error = value, maximum, ''
-                            if o.desired is None and o.pending_steps != 0:
-                                target = o.value
-                                step_up = o.pending_steps > 0
-                                for _ in range(abs(o.pending_steps)):
-                                    target = next_value(target, step_up, internal(o.name))
-                                o.pending_steps = 0
-                                o.desired = target
+                            if o.desired is None and o.pending_steps:
+                                o.desired = o.value
+                                for step_up in o.pending_steps:
+                                    o.desired = next_value(o.desired, step_up, False)
+                                o.pending_steps.clear()
                             if o.desired is not None:
                                 w = self.workers.get(o.name)
                                 if w is None or w.done():
@@ -545,9 +542,9 @@ class Controller:
                                 self.queue_notify(o.name)
                     except (RuntimeError, TimeoutError, ValueError) as exc:
                         if self.outputs.get(o.name) is o:
-                            had_wish = o.desired is not None or o.pending_steps != 0
+                            had_wish = o.desired is not None or bool(o.pending_steps)
                             o.desired = None
-                            o.pending_steps = 0
+                            o.pending_steps.clear()
                             o.error = f'DDC read failed: {str(exc) or "timed out"}'
                             if had_wish:
                                 self.queue_notify(o.name, error=o.error)
@@ -588,7 +585,8 @@ class Controller:
                 if not internal(name):
                     if name in self.workers:
                         self.workers[name].cancel()
-                    output.bus, output.value, output.desired, output.pending_steps = None, None, None, 0
+                    output.bus, output.value, output.desired = None, None, None
+                    output.pending_steps.clear()
         self.monitors = monitors
         if self.focus_revision == focus_revision or self.focus not in names:
             self.focus = next((m['name'] for m in monitors if m.get('focused')), monitors[0]['name'] if monitors else '')
@@ -731,20 +729,15 @@ class Controller:
                 raise
             await self.recover(name)
             o = self.target(name)
-        if o.value is None and self.discovering():
+        else:
+            if self.needs_recovery(o):
+                await self.recover(o.name)
+                o = self.target(o.name)
+        if self.needs_recovery(o) and self.discovering():
             try:
                 await self.await_discovery(DISCOVERY_WAIT)
             except ValueError as exc:
-                if self.discovering() and 'still running' in str(exc):
-                    return self.queue_during_discovery(o, action, request)
-                self.queue_notify(o.name, error=str(exc))
-                raise
-            o = self.target(o.name)
-        if self.needs_recovery(o):
-            try:
-                await self.recover(o.name)
-            except ValueError as exc:
-                if self.discovering() and 'still running' in str(exc):
+                if self.discovering() and self.outputs.get(o.name) is o:
                     return self.queue_during_discovery(o, action, request)
                 self.queue_notify(o.name, error=str(exc))
                 raise
@@ -804,28 +797,19 @@ class Controller:
         self.initializing = asyncio.create_task(self.initialize_ddc(redetect=redetect))
 
     def queue_during_discovery(self, o, action, request):
+        current = o.desired if o.desired is not None else o.value
         if action == 'set':
             o.desired = request['value']
-            o.pending_steps = 0
-            o.error = ''
-            o.revision += 1
-            self.publish()
-            self.queue_notify(o.name)
-            return {'ok': True, 'output': o.name, 'value': o.desired, 'pending': True, 'queued': True}
-        if o.desired is not None or o.value is not None:
-            current = o.desired if o.desired is not None else o.value
-            value = next_value(current, action in ('up', 'i'), internal(o.name))
-            o.desired = value
-            o.pending_steps = 0
-            o.error = ''
-            o.revision += 1
-            self.publish()
-            self.queue_notify(o.name)
-            return {'ok': True, 'output': o.name, 'value': value, 'pending': True, 'queued': True}
-        o.pending_steps += 1 if action in ('up', 'i') else -1
+            o.pending_steps.clear()
+        elif current is not None:
+            o.desired = next_value(current, action in ('up', 'i'), False)
+        else:
+            o.pending_steps.append(action in ('up', 'i'))
         o.revision += 1
         self.publish()
-        return {'ok': True, 'output': o.name, 'value': None, 'pending': True, 'queued': True}
+        if o.desired is not None:
+            self.queue_notify(o.name)
+        return {'ok': True, 'output': o.name, 'value': o.desired, 'pending': True, 'queued': True}
 
     async def recover(self, name):
         """A command for an external screen the controller cannot reach probes
@@ -845,9 +829,6 @@ class Controller:
                 return
             if not self.discovering():
                 self.start_discovery()
-        elif name not in self.outputs:
-            return
-        await self.await_discovery(RECOVERY_WAIT)
 
     async def rescan(self):
         try:
