@@ -310,7 +310,6 @@ doesn't need HyDE; HyDE themes import into it.
 (nothing referenced them). Every bin/ script is referenced somewhere.
 
 **Remove or move next (your call):**
-- `plugins/kitty-sidebar/` (C++ plugin spike + evidence) → kittymux's repo or delete.
 - `refs/` (1.5 GB of reference clones, untracked) → move to Depot.
 - Running leftovers: `caffeine-mode.service` (fails every boot), `nm-applet`,
   `hyde-config`; Docker + searxng at boot (~0.3 GB) → socket/on demand.
