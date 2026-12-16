@@ -8,18 +8,19 @@ fallback_lock_dir() {
 }
 
 fallback_lock_is_mine() {
-    local pid=$1 proc=${KUWAI_PROC:-/proc} uid sig envfile
+    local pid=$1 proc=${KUWAI_PROC:-/proc} uid key
     case $pid in ''|*[!0-9]*) return 1 ;; esac
     [ -d "$proc/$pid" ] || return 1
     uid=$(stat -c %u "$proc/$pid" 2>/dev/null) || return 1
     [ "$uid" = "$(id -u)" ] || return 1
     [ "$(cat "$proc/$pid/comm" 2>/dev/null)" = hyprlock ] || return 1
-    sig=${HYPRLAND_INSTANCE_SIGNATURE:-}
-    envfile="$proc/$pid/environ"
-    if [ -n "$sig" ] && [ -r "$envfile" ]; then
-        tr '\0' '\n' <"$envfile" 2>/dev/null | grep -Fqx "HYPRLAND_INSTANCE_SIGNATURE=$sig" || return 1
-    fi
-    return 0
+    for key in HYPRLAND_INSTANCE_SIGNATURE WAYLAND_DISPLAY XDG_SESSION_ID XDG_RUNTIME_DIR; do
+        if [ -n "${!key:-}" ]; then
+            grep -Fzxq -- "$key=${!key}" "$proc/$pid/environ" 2>/dev/null
+            return $?
+        fi
+    done
+    return 1
 }
 
 fallback_lock_pid() {

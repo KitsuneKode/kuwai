@@ -13,6 +13,11 @@ WINDOW="${KUWAI_LOCK_RECOVER_WINDOW:-30}"
 # shellcheck source=lib/fallback-lock.sh
 . "$KUWAI/lib/fallback-lock.sh"
 
+if [ "${1:-}" = --confirmed ]; then
+    fallback_lock_confirmed
+    exit $?
+fi
+
 fallback_lock_running && exit 0
 [ -e "$FLAG" ] || exit 0
 

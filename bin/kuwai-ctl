@@ -660,8 +660,8 @@ PY
             exit 1
         else
             fallback_lock_start || { echo "kuwai: the shell isn't answering and hyprlock isn't installed: not locked" >&2; exit 1; }
-            for _ in $(seq 20); do pidof hyprlock >/dev/null && break; sleep 0.05; done
-            pidof hyprlock >/dev/null || { echo "kuwai: hyprlock didn't start: not locked" >&2; exit 1; }
+            for _ in $(seq 20); do fallback_lock_running && break; sleep 0.05; done
+            fallback_lock_running || { echo "kuwai: hyprlock didn't start or report readiness: not locked" >&2; exit 1; }
             [ "${2:-}" = --wait ] || exit 0
             for _ in $(seq 60); do fallback_lock_confirmed && exit 0; sleep 0.05; done
             echo "kuwai: hyprlock is running, but its lock readiness isn't confirmed: not locked" >&2

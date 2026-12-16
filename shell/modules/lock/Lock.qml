@@ -377,7 +377,7 @@ Scope {
     }
     Process {
         id: otherLocker
-        command: ["pidof", "-q", "hyprlock"]
+        command: [Paths.bin + "/kuwai-lock-recover", "--confirmed"]
         onExited: code => {
             if (code !== 0 || !root.locked || root.secure) return;
             console.warn("lock: hyprlock holds the session lock; this shell stands down so the next lock is its own");

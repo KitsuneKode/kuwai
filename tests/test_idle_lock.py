@@ -19,7 +19,7 @@ class LockNeverStuck(unittest.TestCase):
     def test_the_shell_stands_down_when_hyprlock_holds_the_lock(self):
         lock = read("shell/modules/lock/Lock.qml")
         self.assertRegex(lock, r"running: root\.locked && !root\.secure && !root\.leaving\n\s+onTriggered: otherLocker\.running = true")
-        self.assertRegex(lock, r'command: \["pidof", "-q", "hyprlock"\]')
+        self.assertIn('command: [Paths.bin + "/kuwai-lock-recover", "--confirmed"]', lock)
         self.assertRegex(lock, r"if \(code !== 0 \|\| !root\.locked \|\| root\.secure\) return;")
 
     def test_a_restart_while_locked_does_not_flash_hyprlands_warning(self):

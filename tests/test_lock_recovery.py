@@ -208,3 +208,23 @@ def test_lock_greeter_screensaver_and_osd_hardening_invariants():
     osd_qml = (ROOT / "shell/modules/osd/Osd.qml").read_text()
     assert "if (Saver.locked || quietFor(\"controls\")) return;" in osd_qml
     assert "if (Saver.locked && hud.mapped) hud.dismiss();" in osd_qml
+
+
+def test_confirmed_requires_session_and_readiness(tmp_path):
+    repo, run, _, trace, env = setup_recover_fixture(tmp_path)
+    proc = make_fake_proc(tmp_path, 5152, "hyprlock", "sig1")
+    env["KUWAI_PROC"] = str(proc)
+    (run / "kuwai/hyprlock.pid").write_text("5152\n")
+
+    def confirmed():
+        return subprocess.run([repo / "bin/kuwai-lock-recover", "--confirmed"], env=env, timeout=5).returncode == 0
+
+    assert not confirmed()
+    (run / "kuwai/hyprlock.log").write_text("onLockLocked\n")
+    assert confirmed()
+    environ = proc / "5152/environ"
+    environ.write_bytes(b"OTHER=x\nHYPRLAND_INSTANCE_SIGNATURE=sig1\0")
+    assert not confirmed()
+    environ.unlink()
+    assert not confirmed()
+    assert not trace.exists()
