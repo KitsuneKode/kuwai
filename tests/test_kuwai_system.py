@@ -1,6 +1,6 @@
 """Isolated tests for `kuwai system status` and `kuwai system sync`."""
 import json
-import os
+import shutil
 from pathlib import Path
 import subprocess
 
@@ -168,6 +168,9 @@ def test_system_sync_stable_updates_all_drifted_pieces_in_one_pkexec_call(tmp_pa
     r3 = run_kuwai(["system", "sync", "--stable"], env=env)
     assert r3.returncode == 0, r3.stderr
     assert len(pkexec_count.read_text().splitlines()) == 1
+    (sysroot / "usr/local/share/kuwai/shell-auth/assets/fonts/test.ttf").write_text("old font")
+    changed = run_kuwai(["system", "status", "--stable", "--json"], env=env)
+    assert json.loads(changed.stdout)["drifted"] == ["auth"]
 
 
 def test_system_sync_tag_syncs_specific_git_tag(tmp_path):
@@ -227,3 +230,45 @@ def test_system_status_no_installed_pieces_is_clean(tmp_path):
     assert data["pieces"]["greeter"]["state"] == "not_installed"
     assert data["pieces"]["auth"]["state"] == "unpinned"
     assert data["pieces"]["units"]["state"] == "not_installed"
+
+
+def test_signed_release_sync_prepares_without_installing_and_prompts_once(tmp_path, release_keys):
+    repo, rev1, _ = make_stable_repo(tmp_path)
+    release_keys.signers(repo / "release-signers", release_keys.mine)
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "signers")
+    release_keys.release(repo, "v9.8.7")
+    sysroot = tmp_path / "sysroot"
+    populate_drifted_sysroot(sysroot, rev1)
+    setup = tmp_path / "setup"
+    tools = setup / "bin"
+    tools.mkdir(parents=True)
+    release_keys.signers(setup / "release-signers", release_keys.mine)
+    shutil.copy2(ROOT / "bin/kuwai-setup", tools / "setup")
+    shutil.copy2(ROOT / "bin/kuwai-verify", tools / "kuwai-verify")
+    make_stub(tools / "kuwai-setup", 'exec "$(dirname "$0")/setup" "$@" --source "$TEST_REPO"')
+    count = tmp_path / "prompts"
+    make_stub(tools / "pkexec", f'echo call >> "{count}"\nexec "$@"')
+    make_stub(tools / "systemctl", "exit 0")
+    make_stub(tools / "sudo", "exit 99")
+    env = {
+        "PATH": f"{tools}:/usr/bin:/bin", "HOME": str(tmp_path / "home"),
+        "KUWAI_ROOT": str(setup), "KUWAI_SYSROOT": str(sysroot),
+        "WAYLAND_DISPLAY": "wayland-test", "TEST_REPO": str(repo),
+    }
+    args = [ROOT / "bin/kuwai-system", "sync", "--tag", "v9.8.7", "--json"]
+    current = sysroot / "usr/local/lib/kuwai/current"
+    dry = subprocess.run([*args, "--dry-run"], env=env, capture_output=True, text=True, timeout=30)
+    assert dry.returncode == 0, dry.stderr
+    assert "greeter" in json.loads(dry.stdout)["would_sync"]
+    assert not count.exists() and not current.exists()
+    sync = subprocess.run(args, env=env, capture_output=True, text=True, timeout=30)
+    assert sync.returncode == 0, sync.stderr
+    assert json.loads(sync.stdout)["in_sync"]
+    assert count.read_text().splitlines() == ["call"]
+    assert current.resolve().name == "v9.8.7"
+    assert (sysroot / "var/lib/kuwai-greeter/code-revision").read_text().strip() == "v9.8.7"
+    again = subprocess.run(args, env=env, capture_output=True, text=True, timeout=30)
+    assert again.returncode == 0, again.stderr
+    assert json.loads(again.stdout)["synced"] == []
+    assert count.read_text().splitlines() == ["call"]

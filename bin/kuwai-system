@@ -101,7 +101,7 @@ def git_is_clean(repo: Path, paths=None) -> bool:
 def git_rev_verify(repo: Path, ref: str) -> str:
     if not repo.is_dir():
         return ""
-    r = git(repo, "rev-parse", "--verify", f"{ref}^{{commit}}")
+    r = git(repo, "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}")
     return r.stdout.strip() if r.returncode == 0 else ""
 
 
@@ -116,14 +116,14 @@ def sha256_file(path: Path) -> str:
         return ""
 
 
-def tree_sha256(base: Path, exclude_names=()) -> str:
+def tree_sha256(base: Path, exclude_names=(), suffix="") -> str:
     if not base.is_dir():
         return ""
     rows = []
     for root, dirs, files in os.walk(base, followlinks=False):
         dirs[:] = sorted(d for d in dirs if d not in exclude_names)
         for name in sorted(files):
-            if name in exclude_names:
+            if name in exclude_names or not name.endswith(suffix):
                 continue
             p = Path(root) / name
             if p.is_symlink() or not p.is_file():
@@ -147,7 +147,7 @@ def git_show_bytes(repo: Path, rev: str, relpath: str):
     return r.stdout if r.returncode == 0 else None
 
 
-def git_tree_sha256(repo: Path, rev: str, subtree: str, exclude_names=()) -> str:
+def git_tree_sha256(repo: Path, rev: str, subtree: str, exclude_names=(), suffix="") -> str:
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL="/dev/null", GIT_TERMINAL_PROMPT="0", LC_ALL="C")
     r = subprocess.run(
@@ -170,7 +170,7 @@ def git_tree_sha256(repo: Path, rev: str, subtree: str, exclude_names=()) -> str
                     continue
                 rel = member.name[len(prefix):] if member.name.startswith(prefix) else member.name
                 parts = Path(rel).parts
-                if any(part in exclude_names for part in parts):
+                if not rel.endswith(suffix) or any(part in exclude_names for part in parts):
                     continue
                 extracted = tf.extractfile(member)
                 if extracted is None:
@@ -211,13 +211,13 @@ def resolve_target(mode: str, tag_ref: str, for_sync: bool):
         if not tag_ref:
             raise RuntimeError("--tag requires a ref or release tag")
         rel_dir = sysroot_path(f"/usr/local/lib/kuwai/releases/{tag_ref}")
-        if rel_dir.is_dir():
+        if RELEASE_TAG_RE.fullmatch(tag_ref) and rel_dir.is_dir():
             return {"channel": "tag", "ref": tag_ref, "rev": tag_ref, "short": tag_ref, "source": str(rel_dir), "git_repo": ""}
         for candidate in (sdir, ROOT):
             rev = git_rev_verify(candidate, tag_ref)
             if rev:
                 return {"channel": "tag", "ref": tag_ref, "rev": rev, "short": rev[:8], "source": str(candidate.resolve()), "git_repo": str(candidate.resolve())}
-        if for_sync and RELEASE_TAG_RE.match(tag_ref):
+        if for_sync and RELEASE_TAG_RE.fullmatch(tag_ref):
             return {"channel": "tag", "ref": tag_ref, "rev": tag_ref, "short": tag_ref, "source": "", "git_repo": "", "fetch_release": True}
         raise RuntimeError(f"--tag: couldn't resolve '{tag_ref}'")
 
@@ -264,10 +264,10 @@ def read_target_file(target: dict, relpath: str):
         return None
 
 
-def read_target_tree_sha(target: dict, subtree: str, exclude_names=()) -> str:
+def read_target_tree_sha(target: dict, subtree: str, exclude_names=(), suffix="") -> str:
     if target.get("git_repo"):
-        return git_tree_sha256(Path(target["git_repo"]), target["rev"], subtree, exclude_names=exclude_names)
-    return tree_sha256(Path(target["source"]) / subtree, exclude_names=exclude_names)
+        return git_tree_sha256(Path(target["git_repo"]), target["rev"], subtree, exclude_names=exclude_names, suffix=suffix)
+    return tree_sha256(Path(target["source"]) / subtree, exclude_names=exclude_names, suffix=suffix)
 
 
 def inspect_greeter(target: dict) -> dict:
@@ -285,16 +285,14 @@ def inspect_greeter(target: dict) -> dict:
     commits_behind = None
     if not installed:
         state = "drifted"
-    elif target["channel"] == "release" and (installed == target_rev or installed.startswith(f"{target_rev},")):
-        state = "current"
-    elif installed == target_rev:
+    elif installed in (target_rev, f"{target_rev}, root's checked copy") and (dest / "shell/shell.qml").is_file():
         state = "current"
     else:
         state = "drifted"
         clean_rev = installed.split("+", 1)[0]
         if target.get("git_repo") and clean_rev and target_rev:
             r = git(Path(target["git_repo"]), "rev-list", "--count", f"{clean_rev}..{target_rev}")
-            if r.returncode == 0 and r.stdout.strip().isdigit():
+            if r.returncode == 0 and r.stdout.strip().isdigit() and int(r.stdout.strip()) > 0:
                 commits_behind = int(r.stdout.strip())
     info = {
         "state": state,
@@ -311,10 +309,12 @@ def inspect_greeter(target: dict) -> dict:
 def inspect_auth(target: dict) -> dict:
     pinned = auth_pinned_dir()
     unit = auth_unit_path()
-    if not (pinned / "shell.qml").is_file():
+    if not pinned.is_dir():
         return {"state": "unpinned", "drifted": False, "path": str(pinned), "unit": str(unit)}
     installed_tree = tree_sha256(pinned, exclude_names=("assets", "kuwai-auth-ctl"))
     target_tree = read_target_tree_sha(target, "shell-auth", exclude_names=("assets", "kuwai-auth-ctl"))
+    installed_fonts = tree_sha256(pinned / "assets/fonts", suffix=".ttf")
+    target_fonts = read_target_tree_sha(target, "shell/assets/fonts", suffix=".ttf")
     installed_ctl = sha256_file(pinned / "kuwai-auth-ctl")
     ctl_bytes = read_target_file(target, "bin/kuwai-auth-ctl")
     target_ctl = sha256_bytes(ctl_bytes) if ctl_bytes is not None else ""
@@ -324,6 +324,7 @@ def inspect_auth(target: dict) -> dict:
     matches = (
         bool(target_tree)
         and installed_tree == target_tree
+        and installed_fonts == target_fonts
         and bool(target_ctl)
         and installed_ctl == target_ctl
         and bool(target_unit)
@@ -350,9 +351,7 @@ def inspect_units(target: dict) -> dict:
     drifted_files = []
     for key, rel in mapping.items():
         expected = read_target_file(target, rel)
-        if expected is None:
-            continue
-        if sha256_file(paths[key]) != sha256_bytes(expected):
+        if expected is None or sha256_file(paths[key]) != sha256_bytes(expected):
             drifted_files.append(rel)
     return {
         "state": "current" if not drifted_files else "drifted",
@@ -470,6 +469,8 @@ def stage_pieces(target: dict, drifted: list, stage: Path) -> dict:
     if "updater" in drifted:
         needed.add("bin/kuwai-update-root")
 
+    if "shell" in needed:
+        needed.discard("shell/assets/fonts")
     extract_target(target, stage, sorted(needed))
     manifest = {"pieces": drifted, "digests": {}}
 
@@ -545,6 +546,16 @@ AUTH_TREE_SHA=$2
 AUTH_UNIT_SHA=$3
 UNITS_SHA=$4
 UPDATER_SHA=$5
+shift 5
+if [ "$(id -u)" -eq 0 ] && { [ -n "$SYSROOT" ] || [ "$GREETER_DIR" != /var/lib/kuwai-greeter ]; }; then
+    echo "refusing overridden install paths as root" >&2
+    exit 1
+fi
+if [ "$#" -gt 0 ]; then
+    verifier=$1
+    shift
+    /usr/bin/python3 -I "$verifier" install "$@" >&2
+fi
 
 tree_sum() {
     (cd "$1" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -c1-64)
@@ -605,6 +616,7 @@ if [ -n "$AUTH_TREE_SHA" ]; then
     [ "$got" = "$AUTH_TREE_SHA" ] || { rm -rf "$AUTH_DIR.new"; echo "auth stage changed after check" >&2; exit 1; }
     u=$(mktemp)
     cp -P -- "$STAGE/_kuwai-auth.service" "$u"
+    [ -f "$u" ] && [ ! -L "$u" ] || exit 1
     [ "$(sha256sum "$u" | cut -c1-64)" = "$AUTH_UNIT_SHA" ] || { rm -rf "$AUTH_DIR.new" "$u"; echo "auth unit changed after check" >&2; exit 1; }
     if [ -n "$OWN" ]; then
         install -o root -g root -m 0644 "$u" "$AUTH_UNIT"
@@ -639,6 +651,7 @@ fi
 if [ -n "$UPDATER_SHA" ]; then
     u=$(mktemp)
     cp -P -- "$STAGE/_kuwai-update-root" "$u"
+    [ -f "$u" ] && [ ! -L "$u" ] || exit 1
     [ "$(sha256sum "$u" | cut -c1-64)" = "$UPDATER_SHA" ] || { rm -f "$u"; echo "updater changed after check" >&2; exit 1; }
     mkdir -p "$(dirname "$UPDATER_BIN")"
     if [ -n "$OWN" ]; then
@@ -747,6 +760,9 @@ def cmd_status(args) -> int:
 
 
 def cmd_sync(args) -> int:
+    if os.geteuid() == 0:
+        print("kuwai system sync: run as yourself to authorize only installation", file=sys.stderr)
+        return 1
     mode = "stable" if args.stable else "tag" if args.tag else "trust-clone" if args.trust_clone else "auto"
     try:
         target = resolve_target(mode, args.tag or "", for_sync=True)
@@ -754,13 +770,22 @@ def cmd_sync(args) -> int:
         print(f"kuwai system sync: {exc}", file=sys.stderr)
         return 1
 
-    if target.get("fetch_release"):
-        setup = ROOT / "bin/kuwai-setup"
-        r = subprocess.run([str(setup), "--system", "--tag", target["ref"]], check=False)
-        if r.returncode != 0:
-            return r.returncode
-        target = resolve_target("tag", target["ref"], for_sync=True)
+    if not target.get("fetch_release"):
+        return sync_target(args, target, [])
+    with tempfile.TemporaryDirectory(prefix="kuwai-system-release-") as cache:
+        prepared = subprocess.run(
+            [str(ROOT / "bin/kuwai-setup"), "--prepare-sync", "--tag", target["ref"]],
+            env=dict(os.environ, XDG_CACHE_HOME=cache),
+            stdout=subprocess.PIPE, text=True, stdin=subprocess.DEVNULL,
+        )
+        if prepared.returncode:
+            return prepared.returncode
+        release = json.loads(prepared.stdout)
+        target["source"] = release["stage"]
+        return sync_target(args, target, [release["verifier"], *release["args"]])
 
+
+def sync_target(args, target, install_release) -> int:
     report = compute_status(target)
     drifted = report["drifted"]
     if not drifted:
@@ -781,7 +806,7 @@ def cmd_sync(args) -> int:
         stage = Path(td)
         try:
             manifest = stage_pieces(target, drifted, stage)
-        except RuntimeError as exc:
+        except (RuntimeError, OSError) as exc:
             print(f"kuwai system sync: {exc}", file=sys.stderr)
             return 1
 
@@ -807,6 +832,7 @@ def cmd_sync(args) -> int:
             d.get("auth_unit", ""),
             d.get("units", ""),
             d.get("updater", ""),
+            *install_release,
         ]
         r = subprocess.run(cmd, check=False)
         if r.returncode != 0:

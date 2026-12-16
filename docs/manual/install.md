@@ -27,6 +27,12 @@ It prints the fingerprint of the key that signed the release; the release key is
 
 `kuwai-setup --system` only brings root's copy to a release (after `kuwai update-self`, which says when root's copy is behind).
 
+### Keeping installed system files up to date
+
+`kuwai system status` compares the installed login screen, pinned password prompt, wake units and update helper with the stable checkout when available. Add `--json` to read `in_sync` and `drifted`. A successful check exits zero even when files differ.
+
+Run `kuwai system sync --stable --dry-run` to preview changes. Remove `--dry-run` to update only the installed pieces that differ, with one authorization prompt. This trusts the clean stable checkout. For an installed signed release, use `kuwai system sync` without a flag. With `--tag REF`, an installed release takes precedence over a local Git ref. A local ref trusts that commit. For a missing release tag such as `v1.2.3`, sync fetches and verifies the signed release before requesting authorization. A dry run can download the release but leaves installed files alone.
+
 Developing kuwai: `./install.sh` in a clone installs that clone for you (`--dry-run` previews it). The root scripts refuse to run from a clone unless given `--trust-clone`, which says that it trusts every file in it.
 
 Useful `install.sh` flags (also accepted by `kuwai-setup`):

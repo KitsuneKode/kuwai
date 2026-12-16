@@ -43,6 +43,7 @@ while [ $# -gt 0 ]; do
         --source) SOURCE=${2:?--source URL}; shift ;;
         --system) MODE=system ;;
         --verify-only) MODE=verify ;;
+        --prepare-sync) MODE=prepare ;;
         --dry-run) echo "kuwai-setup: --dry-run is unsupported. Use --verify-only to check a release without installing it." >&2; exit 2 ;;
         -h|--help) usage; exit 0 ;;
         *) PASS+=("$1") ;;
@@ -58,6 +59,7 @@ KEEP=0
 cleanup() { [ $KEEP = 1 ] || rm -rf -- "$STAGE"; }
 trap cleanup EXIT
 
+if [ "$MODE" = prepare ]; then exec 3>&1 1>&2; fi
 echo "Fetching ${TAG:-the newest release} from $SOURCE into a folder of its own; checking it before anything in it runs."
 info=$(/usr/bin/python3 -I "$VERIFY" fetch "$SOURCE" ${TAG:+"$TAG"} --signers "$SIGNERS" --into "$STAGE") \
     || { echo "kuwai-setup: nothing was installed." >&2; exit 1; }
@@ -87,11 +89,17 @@ root_verifier() {
 }
 
 checker=$(root_verifier) || checker=$VERIFY
-root_cmd=(/usr/bin/python3 -I "$checker" install --from "$STAGE" --tag-file "$STAGE/.git/kuwai-release.tag" --name "$name" --digest "$digest")
-[ -n "${KUWAI_SYSROOT:-}" ] || root_cmd=(sudo "${root_cmd[@]}")
+install_args=(--from "$STAGE" --tag-file "$STAGE/.git/kuwai-release.tag" --name "$name" --digest "$digest")
 if [ ! -e "$LIB/signers/fingerprints" ] && [ ! -L "$LIB/signers/fingerprints" ]; then
-    for f in $fprs; do root_cmd+=(--signer "$f"); done
+    for f in $fprs; do install_args+=(--signer "$f"); done
 fi
+if [ "$MODE" = prepare ]; then
+    /usr/bin/python3 -I -c 'import json, sys; print(json.dumps({"stage": sys.argv[1], "verifier": sys.argv[2], "args": sys.argv[3:]}))' "$STAGE" "$checker" "${install_args[@]}" >&3
+    KEEP=1
+    exit 0
+fi
+root_cmd=(/usr/bin/python3 -I "$checker" install "${install_args[@]}")
+[ -n "${KUWAI_SYSROOT:-}" ] || root_cmd=(sudo "${root_cmd[@]}")
 if [ "$(readlink "$LIB/current" 2>/dev/null)" = "releases/$name" ]; then
     echo "Root's copy is $name already."
 elif [ -n "${KUWAI_SYSROOT:-}" ] || { [ -t 0 ] && [ -t 1 ] && command -v sudo >/dev/null; }; then
