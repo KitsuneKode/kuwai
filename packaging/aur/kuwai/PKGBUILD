@@ -44,6 +44,8 @@ depends=(
   'python'
   'qt6-multimedia'
   'quickshell'
+  'xorg-server-xvfb'
+  'xorg-xauth'
   'slurp'
   'sound-theme-freedesktop'
   'sqlite'

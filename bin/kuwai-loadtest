@@ -13,7 +13,6 @@ import tempfile
 
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
 HARNESS_NAME = "_kuwai_loadtest.qml"
-TOP_ENTRIES = {"shell.qml", "greeter.qml", "film.qml"}
 
 
 def strip_ansi(text: str) -> str:
@@ -23,7 +22,7 @@ def strip_ansi(text: str) -> str:
 def clean_error(err: str, temp_root: Path) -> str:
     prefix = f"file://{temp_root}/"
     cleaned = strip_ansi(err).replace(prefix, "").replace(f"{temp_root}/", "")
-    return cleaned.strip()
+    return re.sub(r"@([^\n]+?\.qml)\[(\d+):(\d+)\]", r"\1:\2:\3", cleaned).strip()
 
 
 def unpack_shell(repo: Path, rev: str, dest: Path) -> None:
@@ -44,6 +43,7 @@ def unpack_shell(repo: Path, rev: str, dest: Path) -> None:
 
 
 def collect_qml(shell_dir: Path, entry: str):
+    namespaces = {}
     singletons = []
     files = []
     for p in sorted(shell_dir.rglob("*.qml")):
@@ -51,64 +51,28 @@ def collect_qml(shell_dir: Path, entry: str):
         if rel == HARNESS_NAME:
             continue
         text = p.read_text(encoding="utf-8", errors="replace")
-        if "pragma Singleton" in text:
-            if p.parent.name in ("services", "config"):
-                singletons.append(p.stem)
+        for module in re.findall(r"^\s*import\s+(qs(?:\.\w+)+)", text, re.MULTILINE):
+            namespaces.setdefault(module, f"Group{len(namespaces)}")
+        if re.search(r"^\s*pragma\s+Singleton\b", text, re.MULTILINE):
+            module = ".".join(("qs", *p.parent.relative_to(shell_dir).parts))
+            alias = namespaces.setdefault(module, f"Group{len(namespaces)}")
+            singletons.append(f"{alias}.{p.stem}")
         else:
-            if rel in TOP_ENTRIES and rel != entry:
-                continue
             files.append(rel)
-    if entry not in files and (shell_dir / entry).is_file():
-        files.append(entry)
-    return files, sorted(set(singletons))
+    files.sort(key=lambda name: name != entry)
+    imports = [f"import {module} as {alias}" for module, alias in namespaces.items()]
+    return files, imports, singletons
 
 
-def build_imports(shell_dir: Path, entry: str) -> list:
-    entry_lines = (shell_dir / entry).read_text(encoding="utf-8", errors="replace").splitlines()
-    found = [line.strip() for line in entry_lines if line.strip().startswith("import qs.")]
-    candidates = [
-        ("config", "import qs.config"),
-        ("services", "import qs.services"),
-        ("components", "import qs.components"),
-        ("components/ui", "import qs.components.ui"),
-    ]
-    for subdir, stmt in candidates:
-        if (shell_dir / subdir).is_dir() and stmt not in found:
-            found.append(stmt)
-    return sorted(set(found))
-
-
-def build_harness(imports: list, singletons: list, with_x11: bool) -> str:
-    if with_x11:
-        imp_block = "\n".join(imports)
-        touch = f"function _touchSingletons() {{ return [{', '.join(singletons)}]; }}" if singletons else ""
-        return (
-            "import QtQuick\n"
-            "import Quickshell\n"
-            f"{imp_block}\n"
-            "ShellRoot {\n"
-            f"    {touch}\n"
-            "    Timer {\n"
-            "        interval: 10; running: true\n"
-            "        onTriggered: {\n"
-            "            const base = Quickshell.env(\"KUWAI_LOADTEST_DIR\");\n"
-            "            const files = JSON.parse(Quickshell.env(\"KUWAI_LOADTEST_FILES\") || \"[]\");\n"
-            "            const errors = [];\n"
-            "            for (const f of files) {\n"
-            "                const c = Qt.createComponent(\"file://\" + base + \"/\" + f, Component.PreferSynchronous);\n"
-            "                if (c.status === Component.Error) errors.push(c.errorString().trim());\n"
-            "                c.destroy();\n"
-            "            }\n"
-            "            console.log(\"KUWAI_LOADTEST_JSON \" + JSON.stringify({ count: files.length, errors: errors }));\n"
-            "            Qt.quit();\n"
-            "        }\n"
-            "    }\n"
-            "}\n"
-        )
+def build_harness(imports: list, singletons: list) -> str:
+    imp_block = "\n".join(imports)
+    touch = f"function _touchSingletons() {{ return [{', '.join(singletons)}]; }}" if singletons else ""
     return (
         "import QtQuick\n"
         "import Quickshell\n"
+        f"{imp_block}\n"
         "ShellRoot {\n"
+        f"    {touch}\n"
         "    Timer {\n"
         "        interval: 10; running: true\n"
         "        onTriggered: {\n"
@@ -117,12 +81,9 @@ def build_harness(imports: list, singletons: list, with_x11: bool) -> str:
         "            const errors = [];\n"
         "            for (const f of files) {\n"
         "                const c = Qt.createComponent(\"file://\" + base + \"/\" + f, Component.PreferSynchronous);\n"
-        "                if (c.status === Component.Error) {\n"
-        "                    const msg = c.errorString().trim();\n"
-        "                    if (!/No PanelWindow backend loaded/.test(msg) && !/pragma Singleton used with a non composite singleton/.test(msg))\n"
-        "                        errors.push(msg);\n"
-        "                }\n"
+        "                if (c.status !== Component.Ready) errors.push(c.errorString().trim() || f + \" did not compile synchronously\");\n"
         "                c.destroy();\n"
+        "                if (errors.length) break;\n"
         "            }\n"
         "            console.log(\"KUWAI_LOADTEST_JSON \" + JSON.stringify({ count: files.length, errors: errors }));\n"
         "            Qt.quit();\n"
@@ -133,11 +94,9 @@ def build_harness(imports: list, singletons: list, with_x11: bool) -> str:
 
 
 def run_compile_gate(temp_root: Path, shell_dir: Path, entry: str, timeout_s: int):
-    files, singletons = collect_qml(shell_dir, entry)
-    use_x11 = shutil.which("Xvfb") is not None and os.environ.get("KUWAI_LOADTEST_BACKEND") != "offscreen"
-    imports = build_imports(shell_dir, entry) if use_x11 else []
+    files, imports, singletons = collect_qml(shell_dir, entry)
     harness_path = shell_dir / HARNESS_NAME
-    harness_path.write_text(build_harness(imports, singletons, use_x11), encoding="utf-8")
+    harness_path.write_text(build_harness(imports, singletons), encoding="utf-8")
 
     home = temp_root / "home"
     run_dir = temp_root / "run"
@@ -147,6 +106,9 @@ def run_compile_gate(temp_root: Path, shell_dir: Path, entry: str, timeout_s: in
     env = {
         "PATH": "/usr/bin:/bin",
         "HOME": str(home),
+        "TMPDIR": str(temp_root),
+        "DBUS_SYSTEM_BUS_ADDRESS": f"unix:path={temp_root}/no-system-bus",
+        "QT_QPA_PLATFORM": "xcb",
         "XDG_RUNTIME_DIR": str(run_dir),
         "XDG_STATE_HOME": str(home / ".local/state"),
         "XDG_CACHE_HOME": str(home / ".cache"),
@@ -160,43 +122,13 @@ def run_compile_gate(temp_root: Path, shell_dir: Path, entry: str, timeout_s: in
         "LANG": "C.UTF-8",
     }
 
-    xvfb = None
-    try:
-        if use_x11:
-            r_fd, w_fd = os.pipe()
-            os.set_inheritable(w_fd, True)
-            xvfb = subprocess.Popen(
-                ["Xvfb", "-displayfd", str(w_fd), "-screen", "0", "1280x720x24", "-nolisten", "tcp"],
-                pass_fds=(w_fd,),
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
-            os.close(w_fd)
-            disp_num = os.read(r_fd, 64).decode("utf-8", errors="replace").strip()
-            os.close(r_fd)
-            if not disp_num.isdigit():
-                raise RuntimeError("Xvfb failed to report a display number")
-            env["QT_QPA_PLATFORM"] = "xcb"
-            env["DISPLAY"] = f":{disp_num}"
-        else:
-            env["QT_QPA_PLATFORM"] = "offscreen"
-
-        cmd = [
-            "timeout", "-k", "2", str(timeout_s),
-            "setsid", "dbus-run-session", "--",
-            "qs", "-p", str(harness_path),
-        ]
-        res = subprocess.run(cmd, cwd=str(temp_root), env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True)
-        return res.returncode, res.stdout + "\n" + res.stderr
-    finally:
-        if xvfb is not None:
-            xvfb.terminate()
-            try:
-                xvfb.wait(timeout=3)
-            except subprocess.TimeoutExpired:
-                xvfb.kill()
-                xvfb.wait()
+    cmd = [
+        "timeout", "-k", "2", str(timeout_s),
+        "dbus-run-session", "--", "xvfb-run", "-a", "-w", "0",
+        "qs", "-p", str(harness_path),
+    ]
+    res = subprocess.run(cmd, cwd=temp_root, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    return res.returncode, res.stdout + "\n" + res.stderr
 
 
 def label_rev(repo: Path, rev: str) -> str:
@@ -213,9 +145,12 @@ def main(argv) -> int:
     parser.add_argument("--timeout", type=int, default=25)
     args = parser.parse_args(argv)
 
-    if not shutil.which("qs") or not shutil.which("dbus-run-session"):
-        print("kuwai-loadtest: needs qs and dbus-run-session; can't check", file=sys.stderr)
-        return 2
+    if args.timeout <= 0:
+        parser.error("--timeout must be positive")
+    for tool in ("qs", "dbus-run-session", "Xvfb", "xvfb-run", "xauth"):
+        if not shutil.which(tool):
+            print(f"kuwai-loadtest: needs {tool}; can't check", file=sys.stderr)
+            return 2
 
     entry = args.entry or "shell.qml"
     target_label = str(args.tree) if args.tree else label_rev(args.repo, args.rev)

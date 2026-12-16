@@ -1,5 +1,7 @@
 Hyprland:hyprland
 qs:quickshell
+xvfb-run:xorg-server-xvfb
+xauth:xorg-xauth
 cliphist:cliphist
 wl-copy:wl-clipboard
 jq:jq

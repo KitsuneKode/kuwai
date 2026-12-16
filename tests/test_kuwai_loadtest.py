@@ -8,10 +8,12 @@ ROOT = Path(__file__).resolve().parents[1]
 LOADTEST = ROOT / "bin/kuwai-loadtest"
 
 
-@pytest.mark.skipif(
-    shutil.which("qs") is None or shutil.which("dbus-run-session") is None,
-    reason="needs qs and dbus-run-session",
+pytestmark = pytest.mark.skipif(
+    not all(shutil.which(tool) for tool in ("qs", "dbus-run-session", "Xvfb", "xvfb-run", "xauth")),
+    reason="needs Quickshell, a private D-Bus and Xvfb",
 )
+
+
 def test_loadtest_passes_clean_head_and_greeter():
     r_shell = subprocess.run([str(LOADTEST), "HEAD"], capture_output=True, text=True, timeout=30)
     assert r_shell.returncode == 0, r_shell.stderr
@@ -19,10 +21,6 @@ def test_loadtest_passes_clean_head_and_greeter():
     assert r_greeter.returncode == 0, r_greeter.stderr
 
 
-@pytest.mark.skipif(
-    shutil.which("qs") is None or shutil.which("dbus-run-session") is None,
-    reason="needs qs and dbus-run-session",
-)
 def test_loadtest_catches_duplicate_on_completed_with_file_and_line(tmp_path):
     tree = tmp_path / "shell"
     shutil.copytree(ROOT / "shell", tree)
@@ -40,10 +38,6 @@ def test_loadtest_catches_duplicate_on_completed_with_file_and_line(tmp_path):
     assert "Property value set multiple times" in r.stderr
 
 
-@pytest.mark.skipif(
-    shutil.which("qs") is None or shutil.which("dbus-run-session") is None,
-    reason="needs qs and dbus-run-session",
-)
 def test_loadtest_catches_broken_component_in_git_rev(tmp_path):
     repo = tmp_path / "repo"
     (repo / "shell/components").mkdir(parents=True)
@@ -63,3 +57,24 @@ def test_loadtest_catches_broken_component_in_git_rev(tmp_path):
     assert r.returncode == 1
     assert "BrokenCard.qml:4:" in r.stderr
     assert "Property value set multiple times" in r.stderr
+
+
+def test_loadtest_reports_unreferenced_singleton_location(tmp_path):
+    services = tmp_path / "modules/extra"
+    services.mkdir(parents=True)
+    (tmp_path / "shell.qml").write_text("import QtQuick\nimport Quickshell\nShellRoot {}\n")
+    (services / "Broken.qml").write_text(
+        "pragma Singleton\nimport QtQuick\nimport Quickshell\nSingleton {\n"
+        "    Component.onCompleted: {}\n    Component.onCompleted: {}\n}\n"
+    )
+    result = subprocess.run([LOADTEST, "--tree", tmp_path], capture_output=True, text=True, timeout=10)
+    assert result.returncode == 1
+    assert "modules/extra/Broken.qml:6:" in result.stderr
+
+
+def test_missing_backend_is_an_unavailable_gate(tmp_path):
+    for tool in ("python3", "qs", "dbus-run-session"):
+        (tmp_path / tool).symlink_to(shutil.which(tool))
+    result = subprocess.run([LOADTEST], env={"PATH": str(tmp_path)}, capture_output=True, text=True, timeout=5)
+    assert result.returncode == 2
+    assert "needs Xvfb" in result.stderr
