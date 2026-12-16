@@ -14,6 +14,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.config
+import "reminderQuickAdd.mjs" as QuickAdd
 
 Singleton {
     id: root
@@ -22,42 +23,7 @@ Singleton {
     readonly property var next: items.length ? items[0] : null
 
     // ── Words → { at, text } or null ─────────────────────────────────────
-    function parse(input) {
-        let s = String(input || "").trim().replace(/^remind( me)?\s*/i, "").replace(/\s+/g, " ");
-        if (!s) return null;
-        const now = new Date();
-        let at = null, rest = s;
-        // in 20m / in 1h30m / in 2 hours
-        let m = /^in\s+((?:\d+(?:\.\d+)?\s*(?:h|hr|hrs|hours?|m|min|mins|minutes?|s|sec|secs|seconds?)\s*)+)\s*(?:to\s+)?(.*)$/i.exec(s);
-        if (m) {
-            const secs = Timers.parse(m[1]);
-            if (secs > 0) { at = new Date(now.getTime() + secs * 1000); rest = m[2]; }
-        }
-        if (!at) {
-            // [tomorrow] [at] 5 / 5pm / 17:30 / 5:30 pm [to] text
-            m = /^(tomorrow\s+)?(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b\s*(?:tomorrow\s*)?(?:to\s+)?(.*)$/i.exec(s);
-            if (m) {
-                const tomorrow = !!m[1] || /\btomorrow\b/i.test(s.slice(0, s.length - m[5].length));
-                let h = +m[2], min = +(m[3] || 0);
-                const ap = (m[4] || "").toLowerCase();
-                if (h > 23 || min > 59 || (ap && (h < 1 || h > 12))) return null;
-                if (ap === "pm" && h < 12) h += 12;
-                if (ap === "am" && h === 12) h = 0;
-                const d = new Date(now);
-                d.setSeconds(0, 0);
-                if (tomorrow) d.setDate(d.getDate() + 1);
-                d.setHours(h, min);
-                // "at 5" with no am/pm: the next 5 o'clock that's ahead.
-                if (!ap && !tomorrow && h < 12 && d <= now) { d.setHours(h + 12); }
-                if (!ap && !tomorrow && h < 12 && d <= now) { d.setDate(d.getDate() + 1); d.setHours(h, min); }
-                else if (!tomorrow && d <= now) d.setDate(d.getDate() + 1);
-                at = d; rest = m[5];
-            }
-        }
-        if (!at) return null;
-        rest = rest.replace(/^to\s+/i, "").trim();
-        return { at: at.getTime(), text: rest || "Reminder" };
-    }
+    function parse(input) { return QuickAdd.parse(input); }
     function when(ms) {
         const d = new Date(ms), now = new Date();
         const same = d.toDateString() === now.toDateString();

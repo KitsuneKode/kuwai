@@ -4,6 +4,8 @@ import qs.config
 import qs.components
 import qs.components.ui as Ui
 import qs.services
+import "../../services/links.mjs" as Links
+import "../../services/meeting.mjs" as MeetingLogic
 import "../../services/calendarGrid.mjs" as G
 import "../../services/calendarSync.mjs" as Sync
 
@@ -249,9 +251,8 @@ FocusScope {
                         actionLabel: "Add a calendar"
                         onActionTriggered: { Apps.run(["sh", "-c", 'mkdir -p "$(dirname "$1")" && touch "$1" && xdg-open "$1"', "sh", Calendar.listPath]); Island.close(); }
                     }
-                    readonly property int fits: Theme.textScale >= 1.5 ? 1 : Theme.textScale > 1 ? 3 : 5
                     Repeater {
-                        model: dayList.dayEvents.slice(0, dayList.fits)
+                        model: dayList.dayEvents
                         Row {
                             id: evRow
                             required property var modelData
@@ -264,7 +265,7 @@ FocusScope {
                             }
                             Column {
                                 id: evCol
-                                width: cal.innerW - 3 - Theme.s3
+                                width: cal.innerW - 3 - Theme.s3 - (joinCall.visible ? joinCall.width + Theme.s3 : 0)
                                 spacing: 1
                                 Label {
                                     width: parent.width; elide: Text.ElideRight
@@ -279,12 +280,17 @@ FocusScope {
                                     tabular: true
                                 }
                             }
+                            Ui.Button {
+                                id: joinCall
+                                readonly property string url: MeetingLogic.callLink(evRow.modelData.call)
+                                visible: Links.safeLink(url)
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "Join"
+                                label: "Join " + evRow.modelData.title
+                                icon: "video-camera"
+                                onClicked: if (Links.safeLink(url)) Apps.open(url)
+                            }
                         }
-                    }
-                    Label {
-                        visible: dayList.dayEvents.length > dayList.fits
-                        text: "+" + (dayList.dayEvents.length - dayList.fits) + " more"
-                        size: Theme.tFootnote; color: Theme.textTertiary
                     }
                 }
             }
@@ -322,7 +328,7 @@ FocusScope {
                         Ui.Field {
                             id: remindField
                             width: cal.innerW - remindGo.width - Theme.s2
-                            placeholder: "in 20m stretch, tomorrow 9am dentist"
+                            placeholder: "Call mom tomorrow 5pm"
                             name: "Reminder, with when"
                             onAccepted: cal.addReminder()
                             takesEscape: true
@@ -340,7 +346,7 @@ FocusScope {
                         visible: remindField.text.trim() !== ""
                         width: cal.innerW
                         elide: Text.ElideRight
-                        text: spec ? spec.text + " · " + Reminders.when(spec.at) : "Say when: in 20m, at 5, 5pm or tomorrow 9am"
+                        text: spec ? spec.text + " · " + Reminders.when(spec.at) : "Try “Walk in 20m” or “Standup Fri 10:30”"
                         size: Theme.tFootnote
                         color: spec ? Theme.textSecondary : Theme.textTertiary
                     }

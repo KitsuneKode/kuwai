@@ -19,12 +19,57 @@ Scope {
     readonly property bool shownAtAll: root.open || grow.value > 0.003
 
     property string query: ""
-    readonly property var shownNotes: N.filterNotes(Notes.notes, root.query)
+    property bool makingFolder: false
+    property bool confirming: false
+    property bool deleting: false
+    property bool failedRead: false
+    readonly property var shownNotes: {
+        const folders = Notes.folders.filter(f => f.toLowerCase().includes(query.trim().toLowerCase()))
+            .map(f => ({ folder: true, title: f, path: Notes.folder + "/" + f }));
+        if (Notes.folder !== Notes.dir) folders.unshift({ folder: true, title: "Up one level", path: Notes.folder.slice(0, Notes.folder.lastIndexOf("/")), up: true });
+        const hits = new Set(Notes.query === query ? Notes.matches : []);
+        return folders.concat(N.filterNotes(Notes.notes, query, hits));
+    }
+    onQueryChanged: {
+        Notes.matches = [];
+        Notes.query = query;
+        search.restart();
+    }
+    Timer { id: search; interval: Theme.durBase; onTriggered: if (root.open) Notes.refresh() }
+    function browse(path) {
+        confirming = false;
+        makingFolder = false;
+        if (filterField) filterField.clear();
+        if (newField) newField.clear();
+        Notes.browse(path);
+        sel = 0;
+    }
+    function removeNote() {
+        if (!docReady || deleting || dirty || Notes.writing[activePath]) return;
+        confirming = false;
+        deleting = true;
+        const path = activePath;
+        Notes.deleteNote(path, ok => {
+            root.deleting = false;
+            if (ok) {
+                root.docReady = false;
+                delete root.carets[path];
+                root.load(Notes.file, true);
+            }
+        });
+    }
+    function restore() {
+        Notes.problem = "";
+        Notes.undoDelete(path => {
+            root.browse(path.slice(0, path.lastIndexOf("/")));
+            root.load(path, true);
+        });
+    }
     property int sel: 0
     property bool picking: false
     property string activePath: Notes.file
     readonly property var activeNote: Notes.notes.find(n => n.path === root.activePath) || null
-    readonly property string activeTitle: root.activeNote ? root.activeNote.title : N.titleOf(root.activePath.slice(Notes.dir.length + 1), new Date())
+    readonly property string activeTitle: root.activeNote ? root.activeNote.title : N.titleOf(root.activePath.split("/").pop(), new Date())
     property string docText: ""
     property string savedText: ""
     property bool docReady: false
@@ -62,6 +107,8 @@ Scope {
     onOpenChanged: {
         if (open) {
             coolTimer.stop();
+            confirming = false;
+            makingFolder = false;
             query = "";
             sel = 0;
             picking = false;
@@ -77,7 +124,10 @@ Scope {
     onShownNotesChanged: sel = Math.max(0, Math.min(sel, shownNotes.length - 1))
 
     function load(path, again) {
-        if (!Notes.owns(path)) return;
+        if (deleting || !Notes.owns(path)) return;
+        Notes.problem = "";
+        failedRead = false;
+        confirming = false;
         if (path === activePath && docReady && !again) return;
         flush();
         const keep = path === activePath && docReady;
@@ -85,8 +135,9 @@ Scope {
         docReady = false;
         saveFailed = false;
         const seq = ++loadSeq;
-        Notes.readNote(path, text => {
+        Notes.readNote(path, (text, ok) => {
             if (seq !== root.loadSeq) return;
+            if (!ok) { root.failedRead = true; return; }
             root.adopt(text, keep);
         });
     }
@@ -103,6 +154,7 @@ Scope {
     }
     function edited() {
         if (!docReady) return;
+        confirming = false;
         unsaved = true;
         saveTimer.restart();
     }
@@ -129,33 +181,36 @@ Scope {
 
     function handoff() {
         const path = activePath;
-        if (!Notes.owns(path)) return;
+        if (!docReady || deleting || !Notes.owns(path)) return;
         saveTimer.stop();
         collect();
         if (dirty || Notes.writing[path]) {
             const body = docText;
-            savedText = body;
-            Notes.writeNote(path, body, () => Notes.openInEditor(path));
-        } else {
-            Notes.openInEditor(path);
-        }
-        Notes.hide();
+            Notes.writeNote(path, body, ok => {
+                if (path !== root.activePath) return;
+                root.saveFailed = !ok;
+                if (!ok) return;
+                root.savedText = body;
+                if (!root.dirty && Notes.openInEditor(path)) Notes.hide();
+            });
+        } else if (Notes.openInEditor(path)) Notes.hide();
     }
 
     function checklist() {
         if (editor && docReady) editor.checklist();
     }
     function step(d) {
-        const list = shownNotes;
+        const list = shownNotes.filter(n => !n.folder);
         if (!list.length) return;
         const at = list.findIndex(n => n.path === activePath);
         const i = Math.max(0, Math.min(list.length - 1, (at < 0 ? 0 : at) + d));
-        sel = i;
+        sel = shownNotes.indexOf(list[i]);
         load(list[i].path);
     }
     function pickSel() {
         const n = shownNotes[sel];
         if (!n) return;
+        if (n.folder) { browse(n.path); return; }
         load(n.path);
         focusEditor();
     }
@@ -167,9 +222,14 @@ Scope {
     function create(name) {
         const t = String(name || "").trim();
         if (!t) return;
+        Notes.problem = "";
+        if (makingFolder) {
+            Notes.createFolder(t, path => { root.browse(path); root.focusNew(); });
+            return;
+        }
         Notes.createNote(t, path => {
             if (!path) return;
-            root.query = "";
+            if (root.filterField) root.filterField.clear();
             root.load(path);
             if (root.newField) root.newField.clear();
             root.focusEditor();
@@ -179,7 +239,7 @@ Scope {
     function key(e) {
         const ctrl = (e.modifiers & Qt.ControlModifier) !== 0;
         const alt = (e.modifiers & Qt.AltModifier) !== 0;
-        if (e.key === Qt.Key_Escape && !ctrl && !alt) { Notes.hide(); return true; }
+        if (e.key === Qt.Key_Escape && !ctrl && !alt) { if (confirming) confirming = false; else Notes.hide(); return true; }
         if (alt && !ctrl && (e.key === Qt.Key_Up || e.key === Qt.Key_Down)) { step(e.key === Qt.Key_Up ? -1 : 1); return true; }
         if (!ctrl) return false;
         if (e.key === Qt.Key_E) handoff();
@@ -198,8 +258,9 @@ Scope {
         return false;
     }
 
-    function iconOf(n) { return n.isInbox ? "tray" : n.isToday ? "sun" : "note"; }
+    function iconOf(n) { return n.up ? "arrow-up" : n.folder ? "folder" : n.isInbox ? "tray" : n.isToday ? "sun" : "note"; }
     function subOf(n) {
+        if (n.folder) return n.up ? Notes.folder.split("/").pop() : "Folder";
         if (n.isToday) return Dates.shortDate(new Date());
         if (!n.exists) return "Empty";
         return N.ago(n.mtime, new Date());
@@ -355,7 +416,7 @@ Scope {
                             NoteField {
                                 id: filter
                                 width: parent.width
-                                placeholder: "Filter notes…"
+                                placeholder: "Search notes and text…"
                                 icon: "magnifying-glass"
                                 handle: e => root.filterKey(e)
                                 onTextChanged: { root.query = text; root.sel = 0; }
@@ -380,7 +441,7 @@ Scope {
                                     required property int index
                                     readonly property bool active: modelData.path === root.activePath
                                     readonly property bool keyed: root.picking && filter.typing && index === root.sel
-                                    readonly property bool divides: index === 1 && list.count > 2 && root.query === ""
+                                    readonly property bool divides: modelData.isToday === true && list.count > 2 && root.query === ""
                                     width: ListView.view.width
                                     height: Theme.sp(44) + (divides ? Theme.s2 + 1 : 0)
                                     Rectangle {
@@ -426,13 +487,13 @@ Scope {
                                             anchors.fill: parent
                                             hoverEnabled: true
                                             cursorShape: Qt.PointingHandCursor
-                                            onClicked: { root.sel = row.index; root.load(row.modelData.path); root.focusEditor(); }
+                                            onClicked: { root.sel = row.index; root.pickSel(); }
                                         }
                                         Accessible.role: Accessible.ListItem
                                         Accessible.name: row.modelData.title
                                         Accessible.description: root.subOf(row.modelData)
                                         Accessible.selected: row.active
-                                        Accessible.onPressAction: { root.sel = row.index; root.load(row.modelData.path); root.focusEditor(); }
+                                        Accessible.onPressAction: { root.sel = row.index; root.pickSel(); }
                                     }
                                     Rectangle {
                                         visible: row.divides
@@ -459,13 +520,21 @@ Scope {
                             NoteField {
                                 id: newNote
                                 anchors.bottom: parent.bottom
-                                width: parent.width
-                                placeholder: "New note"
+                                width: parent.width - folderButton.width - Theme.s1
+                                placeholder: root.makingFolder ? "Folder name" : "New note"
                                 icon: "plus"
                                 handle: e => e.key !== Qt.Key_Escape && root.key(e)
                                 onAccepted: root.create(text)
-                                onEscaped: { if (text !== "") clear(); else root.focusEditor(); }
+                                onEscaped: { if (text !== "") clear(); else if (root.makingFolder) root.makingFolder = false; else root.focusEditor(); }
                                 Component.onCompleted: root.newField = newNote
+                            }
+                            Ui.Button {
+                                id: folderButton
+                                anchors { right: parent.right; verticalCenter: newNote.verticalCenter }
+                                kind: "quiet"
+                                icon: root.makingFolder ? "x" : "folder-plus"
+                                label: root.makingFolder ? "Cancel new folder" : "New folder"
+                                onClicked: { root.makingFolder = !root.makingFolder; root.focusNew(); }
                             }
                         }
 
@@ -494,9 +563,34 @@ Scope {
                                     anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                                     spacing: Theme.s1
                                     Ui.Button {
+                                        visible: root.confirming
+                                        kind: "quiet"
+                                        text: "Cancel"
+                                        onClicked: root.confirming = false
+                                    }
+                                    Ui.Button {
+                                        visible: !root.confirming && !!Notes.deleted
+                                        text: "Undo"
+                                        label: "Undo delete"
+                                        onClicked: root.restore()
+                                    }
+                                    Ui.Button {
+                                        visible: root.activePath !== Notes.file && root.docReady && (!root.activeNote || root.activeNote.exists)
+                                        enabled: !root.dirty && !Notes.writing[root.activePath] && !root.deleting
+                                        kind: root.confirming ? "danger" : "quiet"
+                                        icon: "trash"
+                                        text: root.confirming ? "Delete" : ""
+                                        label: root.confirming ? "Confirm deletion" : "Delete note"
+                                        agentConfirm: "Delete note"
+                                        onClicked: { if (root.confirming) root.removeNote(); else root.confirming = true; }
+                                    }
+                                    Ui.Button {
+                                        visible: !root.confirming
+                                        enabled: root.docReady && !root.deleting
                                         kind: "secondary"
                                         icon: "terminal-window"
-                                        text: "Open in Neovim"
+                                        text: head.width > Theme.sp(440) && !Notes.deleted ? "Open in editor" : ""
+                                        label: "Open in editor"
                                         size: Theme.tSub
                                         onClicked: root.handoff()
                                     }
@@ -519,11 +613,11 @@ Scope {
                                     Label {
                                         width: parent.width
                                         elide: Text.ElideRight
-                                        text: (!root.docReady ? "Opening…" : root.saveFailed ? "Couldn’t save · Ctrl+S tries again" : root.dirty || Notes.writing[root.activePath] ? "Saving…" : "Saved")
+                                        text: Notes.problem || (root.failedRead ? "Couldn’t read note" : root.confirming ? "Delete this note?" : !root.docReady ? "Opening…" : root.saveFailed ? "Couldn’t save · Ctrl+S tries again" : root.dirty || Notes.writing[root.activePath] ? "Saving…" : "Saved")
                                             + (root.docReady && root.tasksAll > 0 ? " · " + root.tasksDone + " of " + root.tasksAll + " done" : "")
                                         tabular: true
                                         size: Theme.tCaption
-                                        color: root.saveFailed ? Theme.orange : Theme.textTertiary
+                                        color: root.saveFailed || root.failedRead || Notes.problem ? Theme.orange : Theme.textTertiary
                                     }
                                 }
                             }
@@ -537,7 +631,8 @@ Scope {
                                     id: editor
                                     anchors.fill: parent
                                     focus: true
-                                    ready: root.docReady
+                                    visible: root.docReady
+                                    ready: root.docReady && !root.deleting
                                     name: "Note: " + root.activeTitle
                                     keys: e => root.key(e)
                                     highlighter: root.highlighter
@@ -565,7 +660,7 @@ Scope {
                             x: body.pad
                             width: body.width - body.pad * 2
                             y: body.height - body.footH + Theme.s1
-                            hints: [["Ctrl E", "Neovim"], ["/", "Blocks"], ["Ctrl L", "Checklist"], ["Ctrl N", "New"], ["Esc", "Close"]]
+                            hints: [["Ctrl E", "Editor"], ["/", "Blocks"], ["Ctrl L", "Checklist"], ["Ctrl N", "New"], ["Esc", "Close"]]
                         }
                     }
 

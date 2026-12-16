@@ -402,11 +402,12 @@ Item {
             Column {
                 width: parent.width
                 spacing: 8
-                visible: !!view.sinkAudio
+                visible: !!view.sinkAudio || outputPicker.devices.length > 1
                 Label { x: 4; text: "Sound"; size: Theme.tCallout; weight: Theme.wSemibold; color: Theme.textSecondary }
                 Slider {
                     width: parent.width
                     from: 0; to: 1; stepSize: 0.01
+                    visible: !!view.sinkAudio
                     value: view.sinkAudio ? view.sinkAudio.volume : 0
                     dim: view.sinkAudio ? view.sinkAudio.muted : false
                     icon: dim ? "speaker-none" : "speaker-high"
@@ -415,6 +416,28 @@ Item {
                     fillColor: Qt.alpha(Theme.accent, 0.3)
                     onMoved: v => { if (view.sinkAudio) view.sinkAudio.volume = v; }
                     onRightClicked: if (view.sinkAudio) view.sinkAudio.muted = !view.sinkAudio.muted
+                }
+                Flow {
+                    id: outputPicker
+                    readonly property var devices: view.shown ? Outputs.rows.filter(d => d.present) : []
+                    visible: devices.length > 1
+                    width: parent.width
+                    spacing: Theme.s1
+                    Repeater {
+                        model: outputPicker.devices
+                        Button {
+                            required property var modelData
+                            readonly property bool selected: Outputs.inUse === modelData.name
+                            width: Math.floor((outputPicker.width - Theme.s1) / 2)
+                            kind: selected ? "primary" : "secondary"
+                            icon: selected ? "check" : "speaker-high"
+                            label: (selected ? "Playing on " : "Play on ") + modelData.title
+                            text: modelData.title
+                            elideText: true
+                            size: Theme.tSub
+                            onClicked: if (!selected) Outputs.play(modelData.name)
+                        }
+                    }
                 }
             }
 

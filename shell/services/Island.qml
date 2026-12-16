@@ -82,9 +82,51 @@ Singleton {
     property var shelfStage: null
     property string shelfOpenOn: ""
     signal shelfShow(string screenName)
-    function shelfKeep(paths) { shelfFiles = DropShelfLogic.keep(shelfFiles, paths); }
-    function shelfRemove(path) { shelfFiles = shelfFiles.filter(p => p !== path); }
-    function shelfClear() { shelfFiles = []; }
+    readonly property string shelfHelper: Paths.root + "/lib/kuwai_shelf.py"
+    readonly property string shelfPath: Paths.stateHome + "/kuwai/shelf.json"
+    property bool shelfLoaded: false
+    property bool shelfPending: false
+    property bool shelfReset: false
+    property var shelfRemoved: []
+    function shelfKeep(paths) { shelfFiles = DropShelfLogic.keep(shelfFiles, paths); saveShelf(); }
+    function shelfRemove(path) {
+        if (!shelfLoaded) shelfRemoved = shelfRemoved.concat([path]);
+        shelfFiles = shelfFiles.filter(p => p !== path);
+        saveShelf();
+    }
+    function shelfClear() { shelfReset = true; shelfFiles = []; saveShelf(); }
+    function saveShelf() {
+        shelfPending = !shelfLoaded || shelfWriter.running;
+        if (!shelfPending) shelfWriter.running = true;
+    }
+    Process {
+        command: ["python3", root.shelfHelper, "load", root.shelfPath]
+        running: true
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let restored = [];
+                try { restored = JSON.parse(text); } catch (e) {}
+                if (!root.shelfReset) root.shelfFiles = DropShelfLogic.keep(restored.filter(p => !root.shelfRemoved.includes(p)), root.shelfFiles);
+                root.shelfRemoved = [];
+                root.shelfLoaded = true;
+                if (root.shelfPending) root.saveShelf();
+            }
+        }
+    }
+    Process {
+        id: shelfWriter
+        command: ["python3", root.shelfHelper, "save", root.shelfPath]
+        onStarted: {
+            write(JSON.stringify(root.shelfFiles));
+            stdinEnabled = false;
+        }
+        onExited: code => {
+            stdinEnabled = true;
+            if (root.shelfPending) root.saveShelf();
+            else if (code !== 0) Moments.show({ kind: "shelf", glyph: "warning", label: "Couldn’t save kept files", value: "", ring: -1, tone: Theme.orange }, Theme.undoMs);
+        }
+        stdinEnabled: true
+    }
     function stageShelf(stage) { shelfStage = Object.assign({ screen: "", mode: "keep", paths: [], text: "", note: "" }, stage || {}); }
     function filmOn(screen) {
         const m = screen ? Hyprland.monitorFor(screen) : null;

@@ -1,0 +1,46 @@
+<section class="container flows" aria-label="Everyday shortcuts">
+  <article>
+    <div class="sample files" aria-hidden="true">
+      <span>PDF</span><span>MD</span><b>2 files kept</b>
+    </div>
+    <h3>Keep a file close</h3>
+    <p>Drag a PDF onto the notch. DropShelf holds its place across restarts so you can copy it into a reply later.</p>
+  </article>
+  <article>
+    <div class="sample search" aria-hidden="true">
+      <div><strong>! 3000</strong><br/>node <small>localhost:3000</small></div>
+    </div>
+    <h3>Find what’s listening</h3>
+    <p>Press Super + A to search. Type <code>! 3000</code> to see which process has the port your dev server needs.</p>
+  </article>
+  <article>
+    <div class="sample pace" aria-hidden="true">
+      <div><span>Claude <small>48% left</small></span><meter min="0" max="100" value="48"></meter>
+      <span>Codex <small>72% left</small></span><meter min="0" max="100" value="72"></meter></div>
+    </div>
+    <h3>Plan the next run</h3>
+    <p>Check remaining quota and reset times across subscriptions before handing a long task to an agent.</p>
+  </article>
+</section>
+<style>
+  .flows { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: var(--gap-columns); margin-top: var(--section-gap-s); }
+  h3 { font-size: var(--text-xl); margin: 1.4rem 0 .6rem; }
+  p { color: var(--color-ink-2); }
+  .sample { height: 13rem; background: var(--tex-card-tint), var(--color-paper-2); border-radius: var(--radius-r4); border: 1px solid var(--color-rule-strong); display: grid; place-items: center; font-size: .9rem; }
+  .sample > * { grid-area: 1/1; transition: transform var(--dur-slow) var(--ease-out); box-shadow: 0 12px 24px var(--color-shadow-soft); }
+  .sample div, .files b { width: min(85%,15rem); padding: 1rem; background: var(--color-cutout); border: 1px solid var(--color-rule-strong); border-radius: var(--radius-r3); }
+  .files span { padding: .7rem; width: 4.5rem; height: 5.6rem; border-radius: .5rem; background: var(--color-ink); color: var(--color-paper-2); font: 600 .8rem var(--font-mono); transform: translate(-30%,-16%) rotate(-14deg); }
+  .files span + span { background: #92cabc; transform: translate(30%,-10%) rotate(12deg); }
+  .files b { width: auto; padding: .45rem 1rem; margin-top: 5.4rem; font-weight: 500; }
+  strong { display: inline-block; font: 1rem var(--font-mono); margin-bottom: 1rem; border-right: 2px solid #92cabc; padding-right: .3rem; }
+  small { float: right; font-size: .8rem; color: var(--color-ink-2); }
+  meter { display: block; width: 100%; margin-top: .25rem; }
+  meter:first-of-type { margin-bottom: .75rem; }
+  meter::-webkit-meter-optimum-value { background: #92cabc; }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    article:hover .files span:first-child { transform: translate(-52%,-20%) rotate(-22deg); }
+    article:hover .files span + span { transform: translate(52%,-18%) rotate(19deg); }
+    article:hover .sample div { transform: translateY(-5px); }
+  }
+  @media (max-width: 53rem) { .flows { grid-template-columns: 1fr; gap: 2.5rem; } }
+</style>

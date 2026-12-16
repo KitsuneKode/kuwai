@@ -2,7 +2,9 @@ import QtQuick
 import QtQuick.Window
 import QtTest
 import Quickshell
+import Quickshell.Io
 import qs.config
+import qs.services
 import qs.modules.notes
 
 ShellRoot {
@@ -182,7 +184,47 @@ ShellRoot {
             interval: 400; running: true
             onTriggered: scene.run()
         }
+        FileView {
+            id: shelfState
+            path: Island.shelfPath
+            printErrors: false
+            blockLoading: true
+            blockAllReads: true
+        }
+        function kept(expected) {
+            shelfState.reload();
+            try { return JSON.stringify(JSON.parse(shelfState.text())) === JSON.stringify(expected); }
+            catch (e) { return false; }
+        }
+        function storage() {
+            let folder = "", file = "", body = "", done = false;
+            Notes.createFolder("Study", path => folder = path);
+            if (!until(() => folder !== "", 1500)) return "folder";
+            Notes.browse(folder);
+            Notes.createNote("Plan", path => file = path);
+            if (!until(() => file !== "", 1500)) return "create";
+            Notes.query = "first";
+            Notes.writeNote(file, "First draft", ok => done = ok);
+            if (!until(() => done && Notes.matches.includes("plan.md"), 2000)) return "search";
+            Island.shelfKeep([file]);
+            Island.shelfKeep([folder]);
+            if (!until(() => kept([file, folder]), 2000)) return "shelf";
+            Island.shelfRemove(folder);
+            if (!until(() => kept([file]), 2000)) return "shelf removal";
+            Island.shelfClear();
+            if (!until(() => kept([]), 2000)) return "shelf clear";
+            Notes.readNote(file, text => body = text);
+            if (!until(() => body === "First draft", 1500)) return "read";
+            Notes.deleteNote(file, ok => done = ok);
+            if (!until(() => !!Notes.deleted, 1500)) return "delete";
+            body = "";
+            Notes.undoDelete(path => Notes.readNote(path, text => body = text));
+            if (!until(() => body === "First draft", 1500)) return "restore";
+            return "";
+        }
         function run() {
+            const problem = storage();
+            if (problem) { fail("Storage failed at " + problem); return; }
             spare.show("a\nb", true);
             t.wait(20);
             if (spare.view.count !== 2 || spare.text() !== "a\nb") { fail("a new editor shown a note to keep showed " + spare.view.count + " rows"); return; }

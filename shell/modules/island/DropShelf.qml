@@ -171,10 +171,23 @@ Item {
         Apps.open(p);
     }
     function sendPhone() {
-        if (files.length !== 1) return;
-        const p = files[0];
-        Apps.run(["sh", "-c", 'id=$(kdeconnect-cli -a --id-only 2>/dev/null | head -n 1); [ -n "$id" ] && exec kdeconnect-cli -d "$id" --share "$1"', "share", p]);
-        Moments.show({ kind: "copied", glyph: "device-mobile", label: "Sent to phone", value: DropShelfLogic.nameOf(p), ring: -1, tone: Theme.accent }, Theme.copiedMs);
+        if (files.length !== 1 || phone.running) return;
+        phone.command = ["python3", Island.shelfHelper, "share", files[0]];
+        phone.running = true;
+    }
+    Process {
+        id: phone
+        onExited: code => {
+            const messages = {
+                0: "Transfer requested · Check your phone",
+                2: "Choose a readable file to share",
+                3: "No paired device within reach",
+                4: "Connect just one device to share",
+                5: "Phone sharing isn’t set up"
+            };
+            const message = messages[code] || "Couldn’t confirm the transfer";
+            Moments.show({ kind: "shelf", glyph: "device-mobile", label: message, value: "", ring: -1, tone: code === 0 ? Theme.accent : Theme.orange }, Theme.undoMs);
+        }
     }
     function kindIcon(p) {
         const k = DropShelfLogic.kindOf(p);
@@ -483,7 +496,8 @@ Item {
                 visible: !shelf.clearing && shelf.files.length === 1
                 height: Theme.sp(28); size: Theme.tFootnote
                 kind: "secondary"
-                text: "Send to phone"
+                enabled: !phone.running
+                text: phone.running ? "Requesting…" : "Send to phone"
                 onClicked: shelf.sendPhone()
             }
             Ui.Button {

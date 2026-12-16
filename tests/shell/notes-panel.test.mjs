@@ -89,10 +89,11 @@ test("the notes service keeps its old API and passes paths as arguments", () => 
     expect(src).toMatch(/KUWAI_NOTES/);
     for (const ipc of ["add(text: string): bool", "open(): void", "toggle(): void", "show(): void", "hide(): void", "list(): string"])
         expect(src).toContain("function " + ipc);
-    expect(src).toMatch(/mktemp[^\n]*&& mv -f "\$t" "\$1"/);
+    expect(read("lib/kuwai_notes.py")).toContain("os.replace(out.name, name)");
     expect(src).toMatch(/if \(!owns\(path\)\) \{ if \(cb\) cb\(/);
     expect(src).toMatch(/Apps\.run\(\[Paths\.bin \+ "\/kuwai-term"/);
-    expect(src).toMatch(/exec nvim -- "\$f"/);
+    expect(src).toContain('"python3", helper, "editor", dir, path');
+    expect(read("lib/kuwai_notes.py")).toContain('os.execl(editor, editor, "--", name)');
     expect(src).not.toMatch(/"sh", "-c", [^\n]*\+ *(path|want|root\.file)/);
 });
 
@@ -148,4 +149,12 @@ test("the notes shortcut is registered without taking a bound key", () => {
     expect(shortcuts).toMatch(/if \(Notes\.shown\) Notes\.hide\(\);/);
     expect(read("shell/shell.qml")).toMatch(/import qs\.modules\.notes[\s\S]*NotesPanel \{\}/);
     expect(read("hypr/kuwai/binds.lua")).toMatch(/bind\(S \.\. " \+ N", "Notifications", kuwai\("center"\)\)/);
+});
+
+test("matching body hits keep their note metadata and folders reject traversal", () => {
+    const list = N.parseListing("1\tideas.md", "/n", NOW);
+    expect(N.filterNotes(list, "body", new Set(["ideas.md"]))).toEqual([list[2]]);
+    for (const folder of ["..", "../escape", "foo/../bar", "foo\\bar", ".hidden", "", "bad\nname"])
+        expect(N.safeFolder(folder)).toBe(false);
+    expect(N.safeFolder("Week 2")).toBe(true);
 });

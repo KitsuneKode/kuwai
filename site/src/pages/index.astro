@@ -1,6 +1,8 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import InstallBlock from "../components/InstallBlock.astro";
+import DesktopTools from "../components/DesktopTools.astro";
+import DailyFlows from "../components/DailyFlows.astro";
 import Film from "../components/Film.astro";
 
 const repo = "https://github.com/KitsuneKode/kuwai";
@@ -21,30 +23,23 @@ const words = "so the idea is that we cache the tokens once, and every later tak
 >
   <main>
     <section class="hero" aria-labelledby="hero-title">
-      <div class="stage">
-        <figure class="stack" aria-label="The kuwai desktop taken apart: the island on top, Notification Centre under it, the desktop at the bottom">
-          <div class="floor" aria-hidden="true"></div>
-          <div class="layer layer-desk">
-            <div class="pane"><img src="/media/hero/desktop-1600.webp" srcset="/media/hero/desktop-800.webp 800w, /media/hero/desktop-1600.webp 1600w, /media/hero/desktop.webp 2560w" sizes="(max-width: 60rem) min(72vw, 560px), min(50vw, 780px)" alt="A kuwai desktop over a koi pond: an agent waiting to run a build, a release checklist and passing tests" width="1600" height="900" fetchpriority="high"></div>
-          </div>
-          <div class="layer layer-centre">
-            <div class="pane"><img src="/media/hero/centre-460.webp" srcset="/media/hero/centre-460.webp 460w, /media/hero/centre.webp 920w" sizes="(max-width: 60rem) min(29vw, 224px), min(20vw, 312px)" alt="Notification Centre with calendar, mail and Slack alerts grouped by app" width="460" height="572"></div>
-          </div>
-          <div class="layer layer-island">
-            <div class="pane"><img src="/media/hero/island-721.webp" srcset="/media/hero/island-721.webp 721w, /media/hero/island.webp 1442w" sizes="(max-width: 60rem) min(66vw, 515px), min(46vw, 718px)" alt="The island opened as a glance: the desktop, the time and date, CPU, memory, GPU and temperature" width="721" height="145"></div>
-          </div>
-        </figure>
-      </div>
       <div class="container hero-text">
-        <h1 id="hero-title" class="hero-title">kuwai <em class="script-accent">for</em> <br>Hyprland</h1>
-        <div class="hero-side">
-          <p class="hero-lead">Find a window, check a build or answer a coding agent without leaving the keyboard. One island at the top of your Arch Linux desktop brings it all together.</p>
-          <div class="actions">
-            <a href="#install" class="btn btn-primary">Set up kuwai</a>
-            <button type="button" class="btn btn-ghost" popovertarget="island-clip">Watch the island</button>
-          </div>
+        <h1 id="hero-title" class="hero-title">kuwai <em class="script-accent">for</em> Hyprland</h1>
+        <p class="hero-lead">One small notch for your windows, notifications and coding agents. A desktop for Arch Linux.</p>
+        <div class="actions">
+          <a href="#install" class="btn btn-primary">Set up kuwai</a>
+          <button type="button" class="btn btn-ghost" popovertarget="island-clip">Watch the island</button>
         </div>
       </div>
+      <figure class="desktop">
+        <img src="/media/hero/desktop-1600.webp" srcset="/media/hero/desktop-800.webp 800w, /media/hero/desktop-1600.webp 1600w, /media/hero/desktop.webp 2560w" sizes="(max-width: 1100px) 94vw, 1040px" width="1600" height="900" fetchpriority="high" alt="Three terminal windows over a koi pond, with a coding agent waiting for approval" />
+        <details class="demo">
+          <summary aria-label="Toggle the island’s notification panel">
+            <img src="/media/hero/island.webp" alt="Desktop, clock, system meters and five alerts" width="1442" height="290" />
+          </summary>
+          <img src="/media/hero/centre.webp" width="920" height="1144" alt="Notification Centre with a release sync, mail and Slack messages" />
+        </details>
+      </figure>
       <div id="island-clip" class="clip-pop" popover aria-label="The island in motion">
         <figure>
           <video
@@ -70,6 +65,9 @@ const words = "so the idea is that we cache the tokens once, and every later tak
         })();
       </script>
     </section>
+
+    <DesktopTools />
+    <DailyFlows />
 
     <section class="shortcuts texture" id="shortcuts" aria-labelledby="shortcuts-title">
       <div class="container">

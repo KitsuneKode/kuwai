@@ -860,6 +860,7 @@
        "start": 1794994200000,
        "end": 1794996000000,
        "title": "Stand-up",
+       "call": "https://meet.google.com/abc-defg-hij",
        "location": "Meet",
        "allDay": false
       },
@@ -1055,6 +1056,13 @@
    ]
   },
   {
+   "id": "calendar/quick-add",
+   "name": "calendar",
+   "panel": "CalendarPanel",
+   "kind": "typical",
+   "set": [["Island", "calendarTab", "reminders"]]
+  },
+  {
    "id": "calendar/alarms-from-launcher",
    "name": "calendar",
    "panel": "CalendarPanel",
@@ -1159,6 +1167,21 @@
        "state": 0,
        "pairing": false
       }
+     ]
+    }
+   }
+  },
+  {
+   "id": "bluetooth/switching",
+   "name": "bluetooth",
+   "panel": "../notifications/BluetoothDevices",
+   "kind": "typical",
+   "props": {
+    "stage": {
+     "adapter": {"enabled": true, "discovering": false},
+     "devices": [
+      {"name": "Headphones", "address": "AC:80:0A:11:22:33", "icon": "audio-headphones", "paired": true, "connected": false, "state": 3, "pairing": false},
+      {"name": "Desk speaker", "address": "AC:80:0A:11:22:34", "icon": "audio-card", "paired": true, "connected": true, "state": 2, "pairing": false}
      ]
     }
    }
@@ -18937,6 +18960,21 @@
      "centerTab",
      "controls"
     ]
+   ]
+  },
+  {
+   "id": "controls/outputs",
+   "name": "controls",
+   "panel": "CenterPanel",
+   "kind": "typical",
+   "set": [
+    ["Notifs", "centerTab", "controls"],
+    ["Outputs", "pinned", true],
+    ["Outputs", "present", [
+     {"name": "alsa_output.speaker", "kind": "builtin", "title": "Speakers"},
+     {"name": "bluez_output.headset", "kind": "bluetooth", "title": "Headphones"}
+    ]],
+    ["Outputs", "inUse", "alsa_output.speaker"]
    ]
   },
   {
@@ -81790,6 +81828,33 @@
     ]
    ],
    "lateSettle": 70
+  },
+  {
+   "id": "notes/confirm-delete",
+   "name": "notes",
+   "panel": "../notes/NotesPanel",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    ["Notes", "folders", ["Research", "Work"]],
+    ["Notes", "shown", true]
+   ],
+   "steps": [
+    {"after": {"activePath": "/home/test/Notes/plan.md"}, "calls": [["adopt", ["# Plan", false]]]},
+    {"after": {"confirming": true}}
+   ]
+  },
+  {
+   "id": "notes/undo-delete",
+   "name": "notes",
+   "panel": "../notes/NotesPanel",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    ["Notes", "deleted", {"path": "/home/test/Notes/plan.md"}],
+    ["Notes", "shown", true]
+   ],
+   "steps": [{"after": {"makingFolder": true}, "calls": [["adopt", ["# Inbox", false]]]}]
   },
   {
    "id": "notes/mixed",

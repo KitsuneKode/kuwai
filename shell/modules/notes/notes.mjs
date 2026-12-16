@@ -76,10 +76,10 @@ export function parseListing(listing, dir, now) {
 }
 
 /** @param {{ title: string, name: string }[]} list @param {string} query */
-export function filterNotes(list, query) {
+export function filterNotes(list, query, matches = new Set()) {
     const q = String(query || "").trim().toLowerCase();
     if (!q) return list;
-    return list.filter(n => n.title.toLowerCase().includes(q) || n.name.toLowerCase().includes(q));
+    return list.filter(n => matches.has(n.name) || n.title.toLowerCase().includes(q) || n.name.toLowerCase().includes(q));
 }
 
 /** @param {string} text @param {number} at */
@@ -141,4 +141,8 @@ export function ago(ms, now) {
     if (s < 86400) return Math.floor(s / 3600) + " h ago";
     const days = Math.floor(s / 86400);
     return days === 1 ? "Yesterday" : days + " days ago";
+}
+
+export function safeFolder(name = "") {
+    return !!name && !name.startsWith(".") && !name.includes("..") && !/[/\\\x00-\x1f\x7f]/.test(name);
 }

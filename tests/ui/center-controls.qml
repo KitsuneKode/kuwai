@@ -45,10 +45,18 @@ ShellRoot {
         Timer {
             interval: 600; running: true
             onTriggered: {
+                Outputs.pinned = true;
+                Outputs.present = [{ name: "alsa_output.speaker", title: "Speakers", kind: "builtin" },
+                                   { name: "bluez_output.headset", title: "Headphones", kind: "bluetooth" }];
+                Outputs.inUse = "alsa_output.speaker";
                 Notifs.centerTab = "controls";
                 t.wait(400);
                 const d = content.display;
                 scene.picture("controls-home");
+                if (!scene.find(d, c => c.visible && c.label === "Play on Headphones")
+                        || !scene.find(d, c => c.visible && c.label === "Playing on Speakers")) {
+                    scene.fail("missing inline output choices"); return;
+                }
                 d.openModule("wifi");
                 t.wait(500);
                 scene.picture("controls-wifi");

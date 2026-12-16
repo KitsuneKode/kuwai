@@ -23,107 +23,121 @@ Singleton {
     property bool listed: false
     signal touched(string path)
 
-    // The line goes in as an argument ("$2"), never into the command.
+    readonly property string helper: Paths.root + "/lib/kuwai_notes.py"
+    property string folder: dir
+    property string query: ""
+    property var folders: []
+    property var matches: []
+    property string problem: ""
+    property var deleted: null
+
+    function request(action, path, payload, cb, args) {
+        worker.createObject(root, { command: ["python3", helper, action, dir, path].concat(args || []),
+                                   payload: payload, done: cb });
+    }
+    Component {
+        id: worker
+        Process {
+            property string payload
+            property var done
+            running: true
+            stdinEnabled: true
+            stdout: StdioCollector { id: result }
+            onStarted: {
+                if (payload) write(payload);
+                payload = "";
+                stdinEnabled = false;
+            }
+            onExited: code => {
+                done(code === 0, result.text);
+                destroy();
+            }
+        }
+    }
     function add(text) {
         const t = String(text || "").trim();
         if (!t) return false;
-        // ISO, not the locale (config/Dates): a stamp in a text file sorts and greps.
         const stamp = Qt.formatDateTime(new Date(), "yyyy-MM-dd HH:mm");
-        appender.createObject(root, { line: t, stamp: stamp });
-        added++;
-        Moments.show({ kind: "note", glyph: "\u{f0219}", label: "Noted", value: "", ring: -1, tone: Theme.textPrimary }, 1400);
+        request("append", file, "- " + stamp + " · " + t + "\n", ok => {
+            if (ok) { root.added++; root.touched(root.file); root.refresh(); }
+            Moments.show({ kind: "note", glyph: "note", label: ok ? "Noted" : "Couldn’t save note", value: "", ring: -1, tone: ok ? Theme.textPrimary : Theme.orange }, Theme.copiedMs);
+        });
         return true;
     }
-    Component {
-        id: appender
-        Process {
-            property string line
-            property string stamp
-            running: true
-            command: ["sh", "-c", 'mkdir -p "$(dirname "$1")" && printf -- "- %s · %s\\n" "$3" "$2" >> "$1"', "sh", root.file, line, stamp]
-            onExited: { root.touched(root.file); root.refresh(); destroy(); }
-        }
-    }
-    function open() { Apps.run(["sh", "-c", 'mkdir -p "$(dirname "$1")" && { [ -s "$1" ] || printf "# Notes\\n\\n" >> "$1"; } && { gio open "$1" 2>/dev/null || xdg-open "$1"; }', "sh", root.file]); }
+    function open() { request("ensure", file, "", ok => { if (ok) Apps.open(root.file); }); }
 
     function show(screenName) {
         root.screen = screenName ? Screens.screenNamed(screenName) : Screens.focused;
         if (Clipboard.open) Clipboard.open = false;
         if (Island.panel !== "" && !Island.keyless) Island.close();
+        query = "";
+        matches = [];
         refresh();
         shown = true;
     }
-    function hide() { shown = false; }
+    function hide() { shown = false; query = ""; matches = []; }
     function toggle(screenName) {
         if (shown) hide();
         else show(screenName);
     }
 
-    function owns(path) { return N.inside(root.dir, path); }
-    function pathOf(name) { return root.dir + "/" + name; }
-
+    function owns(path) {
+        if (typeof path !== "string") return false;
+        const parent = path.slice(0, path.lastIndexOf("/"));
+        return N.inside(dir, path) || (parent.startsWith(dir + "/") && parent.slice(dir.length + 1).split("/").every(N.safeFolder) && N.inside(parent, path));
+    }
+    property bool listing: false
     property bool relist: false
     function refresh() {
-        if (lister.running) { relist = true; return; }
-        lister.running = true;
+        if (listing) { relist = true; return; }
+        listing = true;
+        const target = folder, q = query;
+        request("list", target, q, (ok, text) => {
+            root.listing = false;
+            if (root.relist) { root.relist = false; root.refresh(); return; }
+            if (target !== root.folder || q !== root.query) return;
+            if (!ok) { root.problem = "Couldn’t read this folder"; return; }
+            const data = JSON.parse(text);
+            root.folders = data.folders;
+            root.matches = data.rows.filter(r => r[2]).map(r => r[1]);
+            const rows = N.parseListing(data.rows.map(r => r[0] + "\t" + r[1]).join("\n"), target, new Date());
+            root.notes = target === root.dir ? rows : rows.filter(n => n.exists).map(n => Object.assign({}, n, { isInbox: false, isToday: false, title: n.name.slice(0, -3) }));
+            root.listed = true;
+        });
     }
-    Process {
-        id: lister
-        command: ["sh", "-c", 'mkdir -p "$1" && find "$1" -maxdepth 1 -type f -name "*.md" -printf "%T@\\t%f\\n"', "sh", root.dir]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                root.notes = N.parseListing(text, root.dir, new Date());
-                root.listed = true;
-            }
-        }
-        onExited: if (root.relist) { root.relist = false; running = true; }
+    function browse(target) {
+        if (target !== dir && !(target.startsWith(dir + "/") && target.slice(dir.length + 1).split("/").every(N.safeFolder))) return;
+        problem = "";
+        folder = target;
+        query = "";
+        folders = [];
+        matches = [];
+        notes = [];
+        refresh();
     }
-
+    function createFolder(name, cb) {
+        if (!N.safeFolder(name)) { problem = "Choose a plain folder name"; return; }
+        const target = folder + "/" + name;
+        request("mkdir", target, "", ok => {
+            if (ok) cb(target);
+            else root.problem = "Couldn’t create folder";
+        });
+    }
     function createNote(name, cb) {
         const title = String(name || "").trim();
         const fileName = N.freeName(N.slug(title), root.notes.map(n => n.name));
         if (!N.safeName(fileName)) { if (cb) cb(""); return ""; }
-        const path = root.pathOf(fileName);
-        creator.createObject(root, { want: path, title: title || "Untitled", done: cb || null });
+        const path = folder + "/" + fileName;
+        request("create", path, title || "Untitled", ok => {
+            if (!ok) root.problem = "Couldn’t create note";
+            root.refresh();
+            if (cb) cb(ok ? path : "");
+        });
         return path;
     }
-    Component {
-        id: creator
-        Process {
-            property string want
-            property string title
-            property var done
-            running: true
-            command: ["sh", "-c", 'mkdir -p "$(dirname "$1")" && { set -C; printf "# %s\\n\\n" "$2" > "$1"; } 2>/dev/null; [ -f "$1" ]', "sh", want, title]
-            onExited: code => {
-                const cb = done;
-                done = null;
-                root.refresh();
-                if (cb) cb(code === 0 ? want : "");
-                destroy();
-            }
-        }
-    }
-
     function readNote(path, cb) {
         if (!owns(path)) { if (cb) cb("", false); return; }
-        reader.createObject(root, { want: path, done: cb || null });
-    }
-    Component {
-        id: reader
-        Process {
-            property string want
-            property var done
-            running: true
-            command: ["cat", "--", want]
-            stdout: StdioCollector { id: readOut }
-            onExited: code => {
-                const cb = done;
-                done = null;
-                if (cb) cb(code === 0 ? readOut.text : "", code === 0);
-                destroy();
-            }
-        }
+        request("read", path, "", (ok, text) => cb(ok ? text : "", ok));
     }
 
     property var writing: ({})
@@ -144,7 +158,7 @@ Singleton {
         const w = Object.assign({}, writing);
         w[path] = true;
         writing = w;
-        writer.createObject(root, { want: path, payload: body, done: cbs });
+        request("write", path, body, ok => root.wrote(path, ok, cbs));
     }
     function wrote(path, ok, cbs) {
         const w = Object.assign({}, writing);
@@ -158,53 +172,30 @@ Singleton {
         queued = next;
         startWrite(path, q.content, q.cbs);
     }
-    Component {
-        id: writer
-        Process {
-            property string want
-            property string payload
-            property var done: []
-            running: true
-            stdinEnabled: true
-            command: ["sh", "-c", 'd=$(dirname "$1") && mkdir -p "$d" && t=$(mktemp "$d/.kuwai-note.XXXXXX") || exit 1; cat > "$t" && mv -f "$t" "$1" || { rm -f "$t"; exit 1; }', "sh", want]
-            onStarted: {
-                write(payload);
-                payload = "";
-                stdinEnabled = false;
-            }
-            onExited: code => {
-                root.wrote(want, code === 0, done);
-                destroy();
-            }
-        }
-    }
-
     function deleteNote(path, cb) {
-        if (!owns(path) || path === root.file) { if (cb) cb(false); return; }
-        trasher.createObject(root, { want: path, done: cb || null });
+        if (!owns(path) || path === file || writing[path]) { cb(false); return; }
+        request("delete", path, "", (ok, token) => {
+            if (ok) root.deleted = { path: path, token: token.trim() };
+            else root.problem = "Couldn’t delete note";
+            root.refresh();
+            cb(ok);
+        });
     }
-    Component {
-        id: trasher
-        Process {
-            property string want
-            property var done
-            running: true
-            command: ["sh", "-c", 'gio trash -- "$1"', "sh", want]
-            onExited: code => {
-                const cb = done;
-                done = null;
-                root.refresh();
-                if (cb) cb(code === 0);
-                destroy();
-            }
-        }
+    function undoDelete(cb) {
+        const item = deleted;
+        if (!item) return;
+        request("restore", item.path, "", ok => {
+            if (!ok) { root.problem = "Couldn’t restore · Check the name"; return; }
+            if (root.deleted === item) root.deleted = null;
+            root.refresh();
+            cb(item.path);
+        }, [item.token]);
     }
-
     function openInEditor(path) {
         if (!owns(path)) return false;
         Apps.lastUserLaunchAt = Date.now();
-        Apps.run([Paths.bin + "/kuwai-term", "--title", N.titleOf(path.slice(root.dir.length + 1), new Date()), "--",
-                  "sh", "-c", 'f="$1"; mkdir -p "$(dirname "$f")"; [ -e "$f" ] || : > "$f"; command -v nvim >/dev/null 2>&1 && exec nvim -- "$f"; set -- ${VISUAL:-${EDITOR:-vi}}; exec "$@" "$f"', "sh", path]);
+        Apps.run([Paths.bin + "/kuwai-term", "--title", N.titleOf(path.split("/").pop(), new Date()), "--",
+                  "python3", helper, "editor", dir, path]);
         return true;
     }
 

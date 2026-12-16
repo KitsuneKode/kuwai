@@ -84,8 +84,8 @@ Item {
         localWantConnect = next;
     }
     function act(d) {
-        if (!stage) { BluetoothState.act(d); return; }
         if (!d || busy(d)) return;
+        if (!stage) { BluetoothState.act(d); return; }
         setLocalError(d.address, "");
         if (!d.paired) {
             setLocalWantConnect(d.address, true);
@@ -191,10 +191,10 @@ Item {
         color: row.activeFocus && bt.hoverRow !== row ? Theme.rowHover : "transparent"
         Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
         activeFocusOnTab: true
-        Keys.onReturnPressed: if (!row.dev.connected) bt.act(row.dev)
-        Keys.onEnterPressed: if (!row.dev.connected) bt.act(row.dev)
-        Keys.onSpacePressed: if (!row.dev.connected) bt.act(row.dev)
-        Keys.onDeletePressed: bt.requestForget(row.dev)
+        Keys.onReturnPressed: bt.act(row.dev)
+        Keys.onEnterPressed: bt.act(row.dev)
+        Keys.onSpacePressed: bt.act(row.dev)
+        Keys.onDeletePressed: if (!bt.busy(row.dev)) bt.requestForget(row.dev)
         Keys.onPressed: e => { if (e.key === Qt.Key_R && (e.modifiers & Qt.ControlModifier)) { bt.rescan(); e.accepted = true; } }
         FocusRing { cornerRadius: Theme.r2 }
         MouseArea {
@@ -205,8 +205,8 @@ Item {
             }
             anchors.fill: parent
             hoverEnabled: true
-            cursorShape: bt.busy(row.dev) ? Qt.BusyCursor : row.dev.connected ? Qt.ArrowCursor : Qt.PointingHandCursor
-            onClicked: if (!row.dev.connected) bt.act(row.dev)
+            cursorShape: bt.busy(row.dev) ? Qt.BusyCursor : Qt.PointingHandCursor
+            onClicked: bt.act(row.dev)
         }
         ListRow {
             id: lrow
@@ -230,7 +230,7 @@ Item {
                 spacing: Theme.s1
                 RestMark {
                     id: disconnectBtn
-                    visible: row.dev.connected
+                    visible: row.dev.connected && !bt.busy(row.dev)
                     anchors.verticalCenter: parent.verticalCenter
                     objectName: "bt-disconnect " + (row.dev.name || row.dev.address || "")
                     glyph: "\u{f05ad}"
@@ -239,7 +239,7 @@ Item {
                 }
                 RestMark {
                     id: forget
-                    visible: row.dev.paired
+                    visible: row.dev.paired && !bt.busy(row.dev)
                     anchors.verticalCenter: parent.verticalCenter
                     objectName: "bt-forget " + (row.dev.name || row.dev.address || "")
                     glyph: "\u{f0a7a}"
@@ -248,8 +248,8 @@ Item {
                 }
             }
         }
-        Accessible.role: Accessible.ListItem
-        Accessible.name: bt.label(row.dev)
+        Accessible.role: Accessible.Button
+        Accessible.name: (bt.busy(row.dev) ? "" : row.dev.connected ? "Disconnect " : row.dev.paired ? "Connect " : "Pair ") + bt.label(row.dev)
         Accessible.description: bt.status(row.dev)
         Accessible.onPressAction: bt.act(row.dev)
     }

@@ -55,6 +55,9 @@ def main():
         app, home = private/'app', private/'home'
         home.mkdir()
         shutil.copytree(root/'shell', app/'shell')
+        (app/'lib').mkdir()
+        for helper in ('kuwai_notes.py', 'kuwai_shelf.py'):
+            shutil.copy2(root/'lib'/helper, app/'lib'/helper)
         if args.case == 'rehearse':
             shutil.copytree(root/'shell-auth/components', app/'shell/shell-auth/components')
         if args.case in ('dictation', 'pillstates'):

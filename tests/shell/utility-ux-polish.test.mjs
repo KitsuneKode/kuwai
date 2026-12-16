@@ -5,10 +5,13 @@ import { resolve } from "node:path";
 const read = rel => readFileSync(resolve(import.meta.dir, "../..", rel), "utf8");
 
 describe("utility panel UX & consistency polish", () => {
-    test("Bluetooth connected rows require explicit Disconnect action and Forget uses device label", () => {
+    test("Bluetooth rows toggle unless busy and Forget uses device label", () => {
         const bt = read("shell/modules/notifications/BluetoothDevices.qml");
         expect(bt).toContain('title: bt.forgetTarget ? "Forget " + bt.label(bt.forgetTarget) + "?" : ""');
-        expect(bt).toContain("onClicked: if (!row.dev.connected) bt.act(row.dev)");
+        expect(bt).toContain("onClicked: bt.act(row.dev)");
+        expect(bt).toContain("Keys.onSpacePressed: bt.act(row.dev)");
+        expect(bt).toContain("if (!d || busy(d)) return;");
+        expect(read("shell/modules/notifications/DisplayView.qml")).toContain("Outputs.play(modelData.name)");
         expect(bt).toContain('tip: "Disconnect"');
     });
 

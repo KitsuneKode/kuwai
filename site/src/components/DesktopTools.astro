@@ -1,0 +1,87 @@
+---
+const tools = [
+  {
+    name: "kuwai-ctl", title: "Run the desktop from your shell",
+    detail: "Start a timer, open Controls or put a build result on the island from a script.",
+    command: "kuwai-ctl timer 10m Stretch\n$ kuwai-ctl timer list",
+    result: '[{\n  "id": 1797480000000,\n  "label": "Stretch",\n  "start": 1797480000000,\n  "end": 1797480600000\n}]'
+  },
+  {
+    name: "desk_ui / ui.act", title: "Address controls by name",
+    detail: "Read a panel’s controls over MCP. Use a reference from the snapshot to request a change.",
+    command: 'desk_ui({ "panel": "clock" })',
+    result: 'ui.act\n{\n  "steps": [{\n    "ref": "clock/seconds",\n    "action": "set",\n    "value": true\n  }]\n}'
+  },
+  {
+    name: "ActConfirm", title: "Review changes on the island",
+    detail: "See who asked and what will change. Only the desktop card can approve a request. It expires after 30 seconds.",
+    command: "kuwai act apply 0123456789ab --no-confirm",
+    result: "needs_confirmation\n\nSuper + Ctrl + Enter    Review\nY                       Allow once\nN                       Deny"
+  },
+  {
+    name: "kuwai-verify-states", title: "Check every modeled state",
+    detail: "The formal verifier explores five state machines. Its self-test introduces faults and checks that each one is caught.",
+    command: "kuwai-verify-states --self-test",
+    result: "✓ actConfirm          489 states\n✓ displayRollback     337 states\n✓ dismiss             190 states\n✓ controlsRegistry    160 states\n✓ idleLadder        2,304 states\n\n3,480 states verified"
+  },
+  {
+    name: "kuwai-system sync", title: "Preview system changes",
+    detail: "Check which installed system pieces differ from the selected release before syncing them with one password prompt.",
+    command: "kuwai-system sync --dry-run --json",
+    result: '{\n  "would_sync": ["greeter"],\n  "in_sync": false\n}'
+  },
+  {
+    name: "kuwai-sandbox-session", title: "Test in a second session",
+    detail: "Boot an isolated Hyprland desktop with two virtual displays. Send it a click and capture the result while you keep working.",
+    command: "kuwai-sandbox-session start --monitors dual",
+    result: "$ kuwai-sandbox-session selftest k7q2\n$ kuwai-sandbox-session input k7q2 click\n$ kuwai-sandbox-session capture k7q2\n$ kuwai-sandbox-session stop k7q2"
+  }
+];
+---
+<section class="container tools" aria-labelledby="tools-title">
+  <h2 id="tools-title">No more screen scraping,<br/><span>just proper APIs.</span></h2>
+  <div class="split-tools" role="radiogroup" aria-label="Desktop tools">
+    {tools.map((tool, i) => (
+      <div class="choice">
+        <input class="visually-hidden" type="radio" id={`tool-${i}`} name="tool" checked={i === 0} aria-describedby={`preview-${i}`} />
+        <label for={`tool-${i}`}>
+          <code>{tool.name}</code>
+          <span>{tool.detail}</span>
+        </label>
+        <div class="terminal" id={`preview-${i}`}>
+          <header><i aria-hidden="true"></i>kuwai &nbsp; / &nbsp; example {i + 1} of 6</header>
+          <h3>{tool.title}</h3>
+          <pre><b>{i === 1 ? "›" : "$"}</b> {tool.command}</pre>
+          <pre>{tool.result}</pre>
+        </div>
+      </div>
+    ))}
+  </div>
+</section>
+<style>
+  .tools { margin-top: var(--section-gap); }
+  h2 { max-width: none; margin-bottom: var(--space-2xl); }
+  h2 span { color: var(--color-muted); }
+  .split-tools { display: grid; grid-template-columns: minmax(18rem, 2fr) minmax(0, 3fr); column-gap: 6%; }
+  .choice { display: contents; }
+  label { grid-column: 1; padding: 1.15rem 0; border-top: 1px solid var(--color-rule-strong); cursor: pointer; color: var(--color-ink-2); }
+  label::before { float: right; content: "+"; color: var(--color-muted); }
+  label:hover, input:checked + label { color: var(--color-ink); }
+  input:checked + label::before { content: "−"; }
+  input:focus-visible + label { outline: 2px solid var(--color-focus); outline-offset: 4px; }
+  label span { display: none; margin-top: .65rem; font-size: .98rem; color: var(--color-ink-2); }
+  .terminal { display: none; grid-column: 2; grid-row: 1 / 7; padding: clamp(1rem,3vw,3rem); border-radius: var(--radius-r4); background: var(--tex-card-tint), var(--color-paper-2); border: 1px solid var(--color-rule-strong); box-shadow: var(--shadow-card); }
+  input:checked + label span, input:checked ~ .terminal { display: block; }
+  header { display: flex; align-items: center; gap: 1rem; color: var(--color-ink-2); font: var(--text-xs) var(--font-mono); }
+  i { width: .6rem; height: .6rem; border-radius: 50%; background: var(--color-muted); box-shadow: 1rem 0 var(--color-faint), 2rem 0 var(--color-paper-4); margin-right: 2rem; }
+  h3 { margin: 2.4rem 0 1.6rem; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: clamp(.8rem,1.15vw,1rem); line-height: 1.65; }
+  pre:last-child { color: var(--color-ink-2); }
+  b { color: var(--color-success); }
+  @media (max-width: 50rem) {
+    .split-tools { display: block; }
+    label { display: block; }
+    .terminal { margin-bottom: 1rem; }
+    h2 { margin-bottom: 2rem; }
+  }
+</style>

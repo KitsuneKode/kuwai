@@ -139,7 +139,7 @@ Singleton {
         function expand(e, lo, hi, into) {
             if (!e.start || e.cancelled) return;
             const dur = e.end ? Math.max(0, e.end.ms - e.start.ms) : (e.start.allDay ? 86400000 : 3600000);
-            const call = MeetingLogic.callLink((e.location || "") + " " + (e.links || ""));
+            const call = MeetingLogic.callLink([e.location, e.links, e.title].join(" "));
             const push = s => {
                 if (s + dur < lo || s > hi || e.exdates.indexOf(s) >= 0) return;
                 into.push({ start: s, end: s + dur, title: e.title || "(No title)", location: e.location || "", allDay: e.start.allDay, private: !!e.private, call: call });

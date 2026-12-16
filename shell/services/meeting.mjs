@@ -340,14 +340,14 @@ export function titleOr(m, fallback) {
     return m && m.title ? m.title : fallback;
 }
 
-const CALL_HOSTS = /^(?:[\w-]+\.)*(?:meet\.google\.com|zoom\.us|zoomgov\.com|teams\.microsoft\.com|teams\.live\.com|webex\.com|meet\.jit\.si|whereby\.com|gotomeeting\.com|meet\.goto\.com|chime\.aws|bluejeans\.com|around\.co|meet\.lync\.com|discord\.gg|app\.slack\.com)$/i;
+const CALL_HOSTS = /^(?:[\w-]+\.)*(?:meet\.google\.com|zoom\.us|zoom\.com|zoomgov\.com|teams\.microsoft\.com|teams\.live\.com|teams\.cloud\.microsoft|webex\.com|meet\.jit\.si|whereby\.com|gotomeeting\.com|meet\.goto\.com|chime\.aws|bluejeans\.com|around\.co|meet\.lync\.com|discord\.gg|app\.slack\.com)$/i;
 
 /** @param {unknown} text @returns {string} */
 export function callLink(text) {
     const found = String(text || "").match(/https:\/\/[^\s<>"'\\]+/gi) || [];
     for (const raw of found) {
         const url = raw.replace(/[),.;]+$/, "");
-        const m = /^https:\/\/([^/:?#]+)/i.exec(url);
+        const m = /^https:\/\/([^/:?#]+)(?::443)?(?:[/?#]|$)/i.exec(url);
         if (m && CALL_HOSTS.test(m[1])) return url;
     }
     return "";
