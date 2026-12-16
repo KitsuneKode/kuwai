@@ -271,12 +271,15 @@ def test_slow_recovery_answers_instead_of_hanging(monkeypatch, tmp_path):
         c = controller(monkeypatch, tmp_path, bus)
         c.outputs["DP-3"].value = 50
         c.outputs["DP-3"].error = "Brightness write failed: timed out; last known value shown"
-        with pytest.raises(ValueError, match="still running"):
-            await c.command({"action": "up"})
+        res = await c.command({"action": "up"})
+        assert res["ok"] is True and res["queued"] is True and res["value"] == 55
         assert c.discovering()
         gate.set()
         await c.initializing
+        await settle(c)
         assert c.outputs["DP-3"].error == ""
+        assert c.outputs["DP-3"].value == 55
+        assert c.ddc.writes and c.ddc.writes[-1] == (15, 55)
 
     asyncio.run(scenario())
 
@@ -455,19 +458,73 @@ def test_the_daemon_cli_accepts_rescan():
     assert "'status', 'rescan']" in text
 
 
-def test_unavailable_brightness_notifies_osd_and_bounds_discovery(monkeypatch, tmp_path):
+def test_discovery_queues_user_input_and_applies_when_ready(monkeypatch, tmp_path):
     async def scenario():
         monkeypatch.setattr(bd, "DISCOVERY_WAIT", 0.05)
         gate = asyncio.Event()
         bus = Bus(gate=gate)
         c = controller(monkeypatch, tmp_path, bus)
+        c.initializing = asyncio.create_task(c.initialize_ddc())
+        res = await c.command({"action": "up"})
+        assert res["ok"] is True and res["queued"] is True and res["output"] == "DP-3"
+        res2 = await c.command({"action": "set", "value": 75})
+        assert res2["ok"] is True and res2["queued"] is True and res2["value"] == 75
+        gate.set()
+        await c.initializing
+        await settle(c)
+        assert c.outputs["DP-3"].value == 75
+        assert c.ddc.writes and c.ddc.writes[-1] == (15, 75)
+
+    asyncio.run(scenario())
+
+
+def test_discovery_step_queue_applies_relative_delta_from_discovered_value(monkeypatch, tmp_path):
+    async def scenario():
+        monkeypatch.setattr(bd, "DISCOVERY_WAIT", 0.05)
+        gate = asyncio.Event()
+        bus = Bus(gate=gate, vcp="VCP 10 C 40 100\n")
+        c = controller(monkeypatch, tmp_path, bus)
+        c.initializing = asyncio.create_task(c.initialize_ddc())
+        r1 = await c.command({"action": "up"})
+        r2 = await c.command({"action": "up"})
+        assert r1["queued"] is True and r2["queued"] is True
+        gate.set()
+        await c.initializing
+        await settle(c)
+        assert c.outputs["DP-3"].value == 50
+        assert c.ddc.writes and c.ddc.writes[-1] == (15, 50)
+
+    asyncio.run(scenario())
+
+
+def test_missing_output_during_discovery_fails_fast_without_waiting_recovery(monkeypatch, tmp_path):
+    async def scenario():
+        monkeypatch.setattr(bd, "RECOVERY_WAIT", 10.0)
+        gate = asyncio.Event()
+        bus = Bus(gate=gate)
+        c = controller(monkeypatch, tmp_path, bus)
+        c.initializing = asyncio.create_task(c.initialize_ddc())
+        with pytest.raises(ValueError, match="disconnected"):
+            await asyncio.wait_for(c.command({"action": "set", "value": 50, "output": "HDMI-A-1"}), timeout=0.5)
+        gate.set()
+        await c.initializing
+
+    asyncio.run(scenario())
+
+
+def test_failed_discovery_with_queued_wish_notifies_osd_error(monkeypatch, tmp_path):
+    async def scenario():
+        monkeypatch.setattr(bd, "DISCOVERY_WAIT", 0.05)
+        gate = asyncio.Event()
+        bus = Bus(detect=RuntimeError("i2c failure"), gate=gate)
+        c = controller(monkeypatch, tmp_path, bus)
         notices = []
         c.queue_notify = lambda name, error=None, limit=False: notices.append((name, error))
         c.initializing = asyncio.create_task(c.initialize_ddc())
-        with pytest.raises(ValueError, match="still running"):
-            await c.command({"action": "up"})
-        assert notices and notices[-1][0] == "DP-3" and "still running" in (notices[-1][1] or "")
+        res = await c.command({"action": "set", "value": 60})
+        assert res["queued"] is True
         gate.set()
         await c.initializing
+        assert notices and notices[-1][0] == "DP-3" and "i2c failure" in (notices[-1][1] or "")
 
     asyncio.run(scenario())

@@ -23,7 +23,7 @@
 Description=kuwai shell (island, notifications, lock screen)
 PartOf=graphical-session.target
 After=graphical-session.target
-# Five failed starts in 30 s is a shell that can't load (a broken file):
+# Five failed starts in 90 s is a shell that can't load (a broken file):
 # Waybar and a notice instead, until the next save (kuwai-shell --broken).
 StartLimitIntervalSec=90
 StartLimitBurst=5

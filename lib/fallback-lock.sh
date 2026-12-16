@@ -7,13 +7,36 @@ fallback_lock_dir() {
     printf '%s/kuwai' "$rt"
 }
 
+fallback_lock_is_mine() {
+    local pid=$1 proc=${KUWAI_PROC:-/proc} uid sig envfile
+    case $pid in ''|*[!0-9]*) return 1 ;; esac
+    [ -d "$proc/$pid" ] || return 1
+    uid=$(stat -c %u "$proc/$pid" 2>/dev/null) || return 1
+    [ "$uid" = "$(id -u)" ] || return 1
+    [ "$(cat "$proc/$pid/comm" 2>/dev/null)" = hyprlock ] || return 1
+    sig=${HYPRLAND_INSTANCE_SIGNATURE:-}
+    envfile="$proc/$pid/environ"
+    if [ -n "$sig" ] && [ -r "$envfile" ]; then
+        tr '\0' '\n' <"$envfile" 2>/dev/null | grep -Fqx "HYPRLAND_INSTANCE_SIGNATURE=$sig" || return 1
+    fi
+    return 0
+}
+
 fallback_lock_pid() {
     local d pid
     d=$(fallback_lock_dir)
     pid=$(cat "$d/hyprlock.pid" 2>/dev/null)
-    case $pid in ''|*[!0-9]*) return 1 ;; esac
-    [ "$(cat "/proc/$pid/comm" 2>/dev/null)" = hyprlock ] || return 1
+    fallback_lock_is_mine "$pid" || return 1
     printf '%s' "$pid"
+}
+
+fallback_lock_running() {
+    fallback_lock_pid >/dev/null && return 0
+    local p
+    for p in $(pidof hyprlock 2>/dev/null); do
+        fallback_lock_is_mine "$p" && return 0
+    done
+    return 1
 }
 
 fallback_lock_confirmed() {
@@ -30,8 +53,7 @@ fallback_lock_start() {
         conf=(-c "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/hyprlock.conf")
     (
         flock -w 2 9 || exit 1
-        fallback_lock_pid >/dev/null && exit 0
-        pidof hyprlock >/dev/null && exit 0
+        fallback_lock_running && exit 0
         : >"$d/hyprlock.log"
         local own=()
         command -v systemd-run >/dev/null && systemd-run --user --scope --quiet --collect -- true 2>/dev/null &&

@@ -46,3 +46,15 @@ export function shouldPollBacklight(active, brightnessFeed, screensOff, screenNa
     const screen = typeof screenName === "string" ? screenName.trim() : "";
     return screen === "" || isInternalScreen(screen);
 }
+
+/** @param {any} ev @returns {{ output: string, value: number, error: string } | null} */
+export function parseBrightnessEvent(ev) {
+    if (!ev || ev.kind !== "brightness") return null;
+    const output = typeof ev.output === "string" ? ev.output : "";
+    const error = typeof ev.error === "string" ? ev.error.trim() : "";
+    const hasValue = typeof ev.value === "number" && Number.isFinite(ev.value);
+    if (error || !hasValue) {
+        return { output: output, value: -1, error: error || "Brightness unavailable" };
+    }
+    return { output: output, value: Math.max(0, Math.min(1, ev.value / 100)), error: "" };
+}

@@ -96,7 +96,7 @@ Scope {
     Timer { id: feedRestart; interval: 250; onTriggered: if (!brightnessFeed.connected && !brightnessFind.running) brightnessFind.running = true }
 
     function brightnessGlyph(v) {
-        return v === null || v < 34 ? "sun" : v < 67 ? "sun" : "sun";
+        return OsdState.brightnessGlyph(v);
     }
 
     // The center's Sound / Display tab is the control itself: no HUD on top.
@@ -849,7 +849,7 @@ Scope {
                 h: card.height
                 ear: 9 + 5 * grownT
                 radius: 14 + 16 * grownT
-                fill: "black"
+                fill: Theme.satelliteFill
                 expand: card.reveal
                 capH: 34
             }

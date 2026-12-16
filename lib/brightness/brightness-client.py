@@ -92,7 +92,10 @@ def same_preview_code(runtime,mine):
         return False
     if not isinstance(owner,dict) or not mine.get('sha') or owner.get('sha')!=mine.get('sha'):
         return False
-    return preview_copy(owner.get('path','')) or preview_copy(mine.get('path',''))
+    owner_path=owner.get('path','')
+    if preview_copy(owner_path) and not Path(owner_path).is_file():
+        return False
+    return preview_copy(owner_path) or preview_copy(mine.get('path',''))
 
 
 def connect(runtime,timeout=25):

@@ -55,15 +55,25 @@ def test_stale_when_another_copy_changed_code_or_no_owner(tmp_path):
 
 
 def test_same_preview_code_avoids_ping_pong_when_sha_matches(tmp_path):
-    stable = {"path": "/home/u/.local/share/kuwai/lib/brightness/brightness.py", "sha": "same"}
-    preview = {"path": "/home/u/.local/share/kuwai-preview/build-abc/lib/brightness/brightness.py", "sha": "same"}
-    preview_changed = {"path": preview["path"], "sha": "other"}
+    stable_file = tmp_path / "kuwai/lib/brightness/brightness.py"
+    preview_file = tmp_path / "kuwai-preview/build-abc/lib/brightness/brightness.py"
+    deleted_preview = tmp_path / "kuwai-preview/build-old/lib/brightness/brightness.py"
+    for f in (stable_file, preview_file):
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text("x\n")
+    stable = {"path": str(stable_file), "sha": "same"}
+    preview = {"path": str(preview_file), "sha": "same"}
+    preview_changed = {"path": str(preview_file), "sha": "other"}
+    stale_preview = {"path": str(deleted_preview), "sha": "same"}
+
     (tmp_path / "owner").write_text(json.dumps(stable))
     assert bc.same_preview_code(tmp_path, preview) is True
     assert bc.same_preview_code(tmp_path, preview_changed) is False
     (tmp_path / "owner").write_text(json.dumps(preview))
     assert bc.same_preview_code(tmp_path, stable) is True
     assert bc.same_preview_code(tmp_path, {"path": "/dev/brightness.py", "sha": "other"}) is False
+    (tmp_path / "owner").write_text(json.dumps(stale_preview))
+    assert bc.same_preview_code(tmp_path, stable) is False
 
 
 def test_stop_only_signals_the_controller(tmp_path):

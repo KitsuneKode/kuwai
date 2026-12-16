@@ -232,6 +232,7 @@ class Output:
     value: int | None = None
     maximum: int = 100
     desired: int | None = None
+    pending_steps: int = 0
     bus: int | None = None
     device: Path | None = None
     error: str = ''
@@ -492,6 +493,7 @@ class Controller:
                     worker = self.workers.get(o.name)
                     if worker in external_workers:
                         o.desired = None
+                        o.pending_steps = 0
             if redetect:
                 await self.ddc.redetect()
             else:
@@ -500,7 +502,12 @@ class Controller:
                 buses = parse_detect(await self.run('ddcutil', 'detect', '--brief', timeout=20))
             except (RuntimeError, TimeoutError) as exc:
                 for o in external:
+                    had_wish = o.desired is not None or o.pending_steps != 0
+                    o.desired = None
+                    o.pending_steps = 0
                     o.error = f'DDC discovery failed: {str(exc) or "timed out"}'
+                    if had_wish:
+                        self.queue_notify(o.name, error=o.error)
                 self.publish()
                 self._schedule_ddc_retry()
                 return
@@ -508,21 +515,42 @@ class Controller:
                 if self.outputs.get(o.name) is not o:
                     return
                 worker = self.workers.get(o.name)
-                if o.desired is not None or (worker and not worker.done()):
+                if worker and not worker.done():
                     return
                 o.bus = buses.get(o.name)
                 if o.bus is None:
+                    had_wish = o.desired is not None or o.pending_steps != 0
+                    o.desired = None
+                    o.pending_steps = 0
                     o.error = 'No DDC/CI bus for this connector'
+                    if had_wish:
+                        self.queue_notify(o.name, error=o.error)
                 else:
-                    revision = o.revision
                     try:
                         text = await self.run('ddcutil', '--bus', str(o.bus), '--brief', 'getvcp', '10')
                         value, maximum = parse_vcp(text)
-                        if self.outputs.get(o.name) is o and o.desired is None and o.revision == revision:
+                        if self.outputs.get(o.name) is o:
                             o.value, o.maximum, o.error = value, maximum, ''
+                            if o.desired is None and o.pending_steps != 0:
+                                target = o.value
+                                step_up = o.pending_steps > 0
+                                for _ in range(abs(o.pending_steps)):
+                                    target = next_value(target, step_up, internal(o.name))
+                                o.pending_steps = 0
+                                o.desired = target
+                            if o.desired is not None:
+                                w = self.workers.get(o.name)
+                                if w is None or w.done():
+                                    self.workers[o.name] = asyncio.create_task(self.apply(o))
+                                self.queue_notify(o.name)
                     except (RuntimeError, TimeoutError, ValueError) as exc:
-                        if self.outputs.get(o.name) is o and o.revision == revision:
+                        if self.outputs.get(o.name) is o:
+                            had_wish = o.desired is not None or o.pending_steps != 0
+                            o.desired = None
+                            o.pending_steps = 0
                             o.error = f'DDC read failed: {str(exc) or "timed out"}'
+                            if had_wish:
+                                self.queue_notify(o.name, error=o.error)
                 self.publish()
             await asyncio.gather(*(bootstrap(o) for o in external))
             if any(o.bus is None or o.value is None for o in external):
@@ -560,7 +588,7 @@ class Controller:
                 if not internal(name):
                     if name in self.workers:
                         self.workers[name].cancel()
-                    output.bus, output.value, output.desired = None, None, None
+                    output.bus, output.value, output.desired, output.pending_steps = None, None, None, 0
         self.monitors = monitors
         if self.focus_revision == focus_revision or self.focus not in names:
             self.focus = next((m['name'] for m in monitors if m.get('focused')), monitors[0]['name'] if monitors else '')
@@ -707,6 +735,8 @@ class Controller:
             try:
                 await self.await_discovery(DISCOVERY_WAIT)
             except ValueError as exc:
+                if self.discovering() and 'still running' in str(exc):
+                    return self.queue_during_discovery(o, action, request)
                 self.queue_notify(o.name, error=str(exc))
                 raise
             o = self.target(o.name)
@@ -714,6 +744,8 @@ class Controller:
             try:
                 await self.recover(o.name)
             except ValueError as exc:
+                if self.discovering() and 'still running' in str(exc):
+                    return self.queue_during_discovery(o, action, request)
                 self.queue_notify(o.name, error=str(exc))
                 raise
             o = self.target(o.name)
@@ -771,6 +803,30 @@ class Controller:
         self._cancel_ddc_retry()
         self.initializing = asyncio.create_task(self.initialize_ddc(redetect=redetect))
 
+    def queue_during_discovery(self, o, action, request):
+        if action == 'set':
+            o.desired = request['value']
+            o.pending_steps = 0
+            o.error = ''
+            o.revision += 1
+            self.publish()
+            self.queue_notify(o.name)
+            return {'ok': True, 'output': o.name, 'value': o.desired, 'pending': True, 'queued': True}
+        if o.desired is not None or o.value is not None:
+            current = o.desired if o.desired is not None else o.value
+            value = next_value(current, action in ('up', 'i'), internal(o.name))
+            o.desired = value
+            o.pending_steps = 0
+            o.error = ''
+            o.revision += 1
+            self.publish()
+            self.queue_notify(o.name)
+            return {'ok': True, 'output': o.name, 'value': value, 'pending': True, 'queued': True}
+        o.pending_steps += 1 if action in ('up', 'i') else -1
+        o.revision += 1
+        self.publish()
+        return {'ok': True, 'output': o.name, 'value': None, 'pending': True, 'queued': True}
+
     async def recover(self, name):
         """A command for an external screen the controller cannot reach probes
         again, at most once per REPROBE_COOLDOWN across the daemon, so a held
@@ -785,8 +841,12 @@ class Controller:
                     await self.sync_topology()
                 except (RuntimeError, TimeoutError, ValueError, OSError):
                     return
-            if name in self.outputs and not self.discovering():
+            if name not in self.outputs:
+                return
+            if not self.discovering():
                 self.start_discovery()
+        elif name not in self.outputs:
+            return
         await self.await_discovery(RECOVERY_WAIT)
 
     async def rescan(self):
