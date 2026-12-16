@@ -1,6 +1,8 @@
 import QtQuick
 import qs.config
 import qs.components
+import "../../services/change.mjs" as Change
+import "../../services/controlsRegistry.mjs" as ControlRegistry
 
 FocusScope {
     id: f
@@ -11,14 +13,48 @@ FocusScope {
     property string name: placeholder
     property string description: ""
     property bool tabbable: true
+    property string agentRef: ""
+    property string agentPanel: ""
+    property string agentGroup: ""
+    property string agentConfirm: ""
+    property bool agentSecret: false
+    property bool agentHidden: false
+    property bool agentUntrusted: false
+    property string _regId: ""
     readonly property bool typing: input.activeFocus
     signal keyPressed(var event)
+    signal changeRequested(var value, var details)
+
+    function request(value, reason, source) {
+        if (!f.enabled) return false;
+        const next = String(value === undefined || value === null ? "" : value);
+        const details = Change.details(reason || "program", source || "person");
+        f.changeRequested(next, details);
+        if (details.cancelled) return false;
+        input.text = next;
+        return true;
+    }
 
     function take(selectAll) {
         input.forceActiveFocus();
         if (selectAll) input.selectAll();
     }
-    function clear() { input.text = ""; }
+    function clear() { f.request("", "program", "person"); }
+
+    Component.onCompleted: {
+        f._regId = ControlRegistry.registerControl(f, {
+            role: "search",
+            name: () => f.name || f.placeholder,
+            value: () => input.text,
+            enabled: () => f.enabled,
+            actions: ["set", "clear"],
+            request: (v, r, s) => f.request(v, r, s),
+            invokeAction: (act, args, src) => act === "clear"
+                ? f.request("", "program", src)
+                : f.request(args && args.value !== undefined ? args.value : args, "program", src),
+        });
+    }
+    Component.onDestruction: ControlRegistry.unregisterControl(f._regId)
     function insert(at, s) { input.insert(at, s); }
     function selectAll() { input.selectAll(); }
     function claims(event) {

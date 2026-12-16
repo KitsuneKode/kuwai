@@ -5,6 +5,8 @@
 import QtQuick
 import QtQuick.Layouts
 import qs.config
+import "../services/change.mjs" as Change
+import "../services/controlsRegistry.mjs" as ControlRegistry
 
 Item {
     id: row
@@ -13,6 +15,37 @@ Item {
     // The setting this row changes (config/Settings): a ↺ beside the control
     // when it isn't the default, to put the default back.
     property string key: ""
+    property string agentRef: ""
+    property string agentPanel: ""
+    property string agentGroup: ""
+    property string agentConfirm: ""
+    property bool agentSecret: false
+    property bool agentHidden: false
+    property bool agentUntrusted: false
+    property string _regId: ""
+    signal changeRequested(var value, var details)
+
+    function requestReset(reason, source) {
+        if (!row.key || Settings.isDefault(row.key)) return false;
+        const details = Change.details(reason || "program", source || "person");
+        row.changeRequested(Settings.defaultOf(row.key), details);
+        if (details.cancelled) return false;
+        Settings.reset(row.key);
+        return true;
+    }
+
+    Component.onCompleted: {
+        if (!row.key) return;
+        row._regId = ControlRegistry.registerControl(row, {
+            role: "button",
+            name: () => "Reset " + row.label + " to the default",
+            enabled: () => resetMark.changed,
+            actions: ["reset"],
+            request: (v, r, s) => row.requestReset(r, s),
+            invokeAction: (act, args, src) => row.requestReset("program", src),
+        });
+    }
+    Component.onDestruction: ControlRegistry.unregisterControl(row._regId)
     // For a screen reader only: sighted, the ↺ beside the control says it.
     readonly property string provenance: key && !Settings.isDefault(key) ? "Changed from the default" : ""
     Accessible.role: Accessible.Grouping
@@ -105,19 +138,18 @@ Item {
             id: resetArea
             anchors.fill: parent; anchors.margins: -6
             hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-            onClicked: Settings.reset(row.key)
+            onClicked: row.requestReset("press", "person")
         }
         Tip { text: resetMark.defaultLabel ? "Back to the default (" + resetMark.defaultLabel + ")" : "Back to the default"; shown: resetArea.containsMouse; below: true }
         Accessible.role: Accessible.Button
         Accessible.name: "Reset " + row.label + " to the default"
         activeFocusOnTab: changed
-        Accessible.onPressAction: Settings.reset(row.key)
+        Accessible.onPressAction: row.requestReset("program", "person")
         Keys.onPressed: e => {
             if (e.key !== Qt.Key_Return && e.key !== Qt.Key_Enter && e.key !== Qt.Key_Space) return;
             e.accepted = true;
             const next = row.firstStop(slot);
-            Settings.reset(row.key);
-            if (next) next.forceActiveFocus(Qt.TabFocusReason);
+            if (row.requestReset("key", "person") && next) next.forceActiveFocus(Qt.TabFocusReason);
         }
         FocusRing { cornerRadius: Theme.r1 }
     }

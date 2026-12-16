@@ -56,6 +56,17 @@ APP_REF = {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$", "
            "description": "a desktop entry id, without .desktop"}
 PANEL_REF = {"type": "string", "enum": list(PANELS)}
 ON_OFF = {"type": "string", "enum": ["on", "off", "toggle"]}
+UI_FORMAT = {"type": "string", "enum": ["compact", "json"]}
+UI_ETAG = {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$"}
+UI_REF = {"type": "string", "minLength": 1, "maxLength": 128}
+UI_QUERY_PROPS = {
+    "panel": PANEL_REF,
+    "query": {"type": "string", "maxLength": 120},
+    "limit": {"type": "integer", "minimum": 1, "maximum": 200},
+    "from": {"type": "integer", "minimum": 0, "maximum": 10000},
+    "since": UI_ETAG,
+    "format": UI_FORMAT,
+}
 
 
 def _obj(props=None, required=()):
@@ -139,6 +150,20 @@ ACTIONS = [
             ["unlocked", "player_available"], ["media_state"], 2000, False, []),
     _action("origin.return", "Come back to where you were", _obj(), 1, NAV, NAV_UNDO, ["unlocked", "origin_known"],
             ["at_origin"], 1500, True, ["activewindowv2", "workspacev2", "focusedmonv2"]),
+    _action("ui.snapshot", "Read UI controls", _obj(UI_QUERY_PROPS), 0, OWNER + ("kuu", AGENT),
+            {"kind": "none", "how": "reads only"}, ["shell_running"], [], 1000, True, []),
+    _action("ui.query", "Search UI controls for {query}",
+            _obj(dict(UI_QUERY_PROPS, query={"type": "string", "minLength": 1, "maxLength": 120}), ["query"]),
+            0, OWNER + ("kuu", AGENT), {"kind": "none", "how": "reads only"}, ["shell_running"], [], 1000, True, []),
+    _action("ui.set", "Set {ref}", _obj({"ref": UI_REF, "value": {}, "panel": PANEL_REF}, ["ref", "value"]),
+            2, OWNER + (AGENT,), {"kind": "previous", "how": "set the control back to its previous value"},
+            ["unlocked", "shell_running"], [], 2000, True, [],
+            note="tier 2: refused until confirmation cards land; available to the test harness"),
+    _action("ui.press", "Press {ref}",
+            _obj({"ref": UI_REF, "action": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$"}, "panel": PANEL_REF}, ["ref"]),
+            2, OWNER + (AGENT,), {"kind": "none", "how": "a button press is not automatically undone"},
+            ["unlocked", "shell_running"], [], 2000, False, [],
+            note="tier 2: refused until confirmation cards land; available to the test harness"),
 ]
 
 BY_ID = {a["id"]: a for a in ACTIONS}

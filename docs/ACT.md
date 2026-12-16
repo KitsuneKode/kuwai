@@ -83,7 +83,7 @@ kuwai act apply PLAN_ID
 kuwai act undo [PLAN_ID]
 kuwai act journal
 kuwai act serve                     # JSON lines: {"op":"plan","request":{…}} → one line each
-kuwai mcp --agent claude            # desk_state, desk_actions, desk_plan, desk_apply, desk_undo
+kuwai mcp --agent claude            # desk_state, desk_ui, desk_actions, desk_plan, desk_apply, desk_undo
 ```
 
 Never `kuwai act apply` on the owner's session from a test: the fake desktop (`tests/act/fakehypr.py`) and

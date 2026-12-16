@@ -1,0 +1,364 @@
+#!/usr/bin/env python3
+"""Accessibility and agent-readiness ratchet for kuwai QML surfaces.
+
+Tracks two metrics per QML file under shell/ and shell-auth/:
+  unnamed_interactive  acting MouseArea/TapHandler or activeFocusOnTab item
+                       without Accessible.name (or Accessible.ignored: true)
+  adhoc_keys           Keys.on... handlers outside the shared binders
+
+Usage:
+  kuwai-a11y                     summary vs baseline
+  kuwai-a11y --check             exit 1 if any file exceeds its baseline
+  kuwai-a11y --update            lower baseline to current counts (never raises)
+  kuwai-a11y --list [paths...]   list every counted finding
+  kuwai-a11y --json [paths...]   dump findings as JSON
+
+The baseline lives at docs/design/a11y-baseline.json. Any file absent from
+the baseline has a budget of 0 for both metrics.
+"""
+import json
+import os
+import re
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+SHELLS = (os.path.join(ROOT, "shell"), os.path.join(ROOT, "shell-auth"))
+BASE = os.path.join(ROOT, "docs", "design", "a11y-baseline.json")
+
+BINDER_FILES = frozenset({
+    "shell/components/ListKeys.qml",
+    "shell/components/PanelKeys.qml",
+    "shell/components/Dismissable.qml",
+})
+
+HANDLERS = ("MouseArea", "TapHandler")
+ACTS = re.compile(
+    r"\bon(Clicked|Pressed|Released|DoubleClicked|PressAndHold|Tapped|SingleTapped|DoubleTapped|LongPressed)\s*:\s*(.*)"
+)
+SWALLOW = re.compile(
+    r"^(\{\s*\}|\w+\s*=>\s*\{?\s*\w+\.accepted\s*=\s*(true|false)\s*;?\s*\}?|\(\)\s*=>\s*\{\s*\}|;?)\s*;?\s*(\}.*)?$"
+)
+OBJECT_HEAD = re.compile(r"(?:^|[\s;{}:])((?:\w+\.)*[A-Z]\w*)(?:\s+on\s+[\w.]+)?\s*$")
+TAB_ON = re.compile(r"\bactiveFocusOnTab\s*:\s*([^\n;}]+)")
+TAB_FALSE = re.compile(r"^\s*false\s*$")
+ADHOC_KEYS = re.compile(r"\bKeys\.(on[A-Z]\w*)\s*:")
+KINDS = ("unnamed_interactive", "adhoc_keys")
+
+
+def blank(src):
+    """Replace comments and string contents with spaces while keeping line numbers."""
+    out, i, n = [], 0, len(src)
+    while i < n:
+        c = src[i]
+        if src.startswith("//", i):
+            j = src.find("\n", i)
+            j = n if j < 0 else j
+            out.append(" " * (j - i))
+            i = j
+        elif src.startswith("/*", i):
+            j = src.find("*/", i + 2)
+            j = n if j < 0 else j + 2
+            out.append("".join(ch if ch == "\n" else " " for ch in src[i:j]))
+            i = j
+        elif c in "\"'`":
+            j = i + 1
+            while j < n and src[j] != c:
+                j += 2 if src[j] == "\\" else 1
+            body = src[i + 1 : j]
+            out.append(c + "".join(ch if ch == "\n" else "_" for ch in body) + c)
+            i = j + 1
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out)
+
+
+class Obj:
+    def __init__(self, typ, line, parent):
+        self.type = typ
+        self.line = line
+        self.parent = parent
+        self.own = []
+        self.children = []
+        self.id = None
+
+    def text(self):
+        return "".join(self.own)
+
+
+def parse(src):
+    """Parse a QML source string into a flat list of Obj nodes with parent/children links."""
+    text = blank(src)
+    root = Obj("<file>", 0, None)
+    stack = [root]
+    objs = []
+    line, seg = 1, 0
+
+    def owner():
+        return next(o for o in reversed(stack) if o is not None)
+
+    for i, c in enumerate(text):
+        if c == "{":
+            owner().own.append(text[seg : i + 1])
+            seg = i + 1
+            start = max(text.rfind("\n", 0, i), text.rfind(";", 0, i), text.rfind("{", 0, i), text.rfind("}", 0, i))
+            head = text[start + 1 : i]
+            m = OBJECT_HEAD.search(head)
+            if m and not re.search(r"(=>|\)|\bfunction\b[^{]*)\s*$", head):
+                o = Obj(m.group(1).split(".")[-1], line, owner())
+                owner().children.append(o)
+                stack.append(o)
+                objs.append(o)
+            else:
+                stack.append(None)
+        elif c == "}":
+            owner().own.append(text[seg:i])
+            seg = i
+            if len(stack) > 1:
+                stack.pop()
+        elif c == "\n":
+            line += 1
+    for o in objs:
+        m = re.search(r"(?:^|[\s;{])id\s*:\s*(\w+)", o.text())
+        o.id = m.group(1) if m else None
+    return text, objs
+
+
+def acts(handler):
+    """Return True when a MouseArea or TapHandler acts on press."""
+    t = handler.text()
+    if handler.type == "MouseArea" and re.search(r"\bdrag\.target\s*:", t):
+        return True
+    for m in ACTS.finditer(t):
+        if not SWALLOW.match(m.group(2).strip()):
+            return True
+    return False
+
+
+def target(handler):
+    """Resolve the item a pointer handler represents."""
+    if handler.type == "TapHandler":
+        return handler.parent
+    near = [handler.parent.id] + [c.id for c in handler.parent.children if c is not handler]
+    parent_re = r"(parent|" + "|".join(re.escape(i) for i in near if i) + r")\b"
+    if re.search(r"\banchors\.fill\s*:\s*" + parent_re, handler.text()) or re.search(
+        r"\banchors\s*\{[^}]*\bfill\s*:\s*" + parent_re, handler.text()
+    ):
+        return handler.parent
+    return handler
+
+
+def has_a11y_name(item):
+    """Return True when item declares Accessible.name or Accessible.ignored: true."""
+    if item is None:
+        return False
+    t = item.text()
+    if re.search(r"\bAccessible\.ignored\s*:\s*true\b", t):
+        return True
+    return bool(re.search(r"\bAccessible\.name\s*:", t))
+
+
+def focus_scope_named_child(item):
+    """Return True when a FocusScope delegates focus to a named descendant."""
+    if item.type != "FocusScope":
+        return False
+    for child in item.children:
+        if has_a11y_name(child):
+            return True
+    return False
+
+
+def scan_source(relpath, src):
+    """Scan one QML source string and return list of findings."""
+    blanked, objs = parse(src)
+    hits = []
+    counted_items = set()
+
+    for o in objs:
+        if o.type in HANDLERS and acts(o):
+            t = target(o)
+            if not (has_a11y_name(t) or has_a11y_name(o)):
+                counted_items.add(id(t))
+                hits.append({
+                    "kind": "unnamed_interactive",
+                    "path": relpath,
+                    "line": o.line,
+                    "detail": f"{o.type} on {t.type}",
+                })
+
+    for o in objs:
+        if id(o) in counted_items:
+            continue
+        m = TAB_ON.search(o.text())
+        if not m or TAB_FALSE.match(m.group(1)):
+            continue
+        if has_a11y_name(o) or focus_scope_named_child(o):
+            continue
+        hits.append({
+            "kind": "unnamed_interactive",
+            "path": relpath,
+            "line": o.line,
+            "detail": f"{o.type} activeFocusOnTab",
+        })
+
+    if relpath not in BINDER_FILES:
+        for m in ADHOC_KEYS.finditer(blanked):
+            ln = blanked.count("\n", 0, m.start()) + 1
+            hits.append({
+                "kind": "adhoc_keys",
+                "path": relpath,
+                "line": ln,
+                "detail": "Keys." + m.group(1),
+            })
+
+    hits.sort(key=lambda h: (h["line"], h["kind"], h["detail"]))
+    return hits
+
+
+def iter_qml_files(filter_paths=None):
+    """Yield sorted repo-relative paths for all QML files under SHELLS."""
+    prefixes = None
+    if filter_paths:
+        prefixes = [os.path.relpath(os.path.abspath(p), ROOT).rstrip("/") for p in filter_paths]
+    found = []
+    for shell_root in SHELLS:
+        if not os.path.isdir(shell_root):
+            continue
+        for d, dirs, files in os.walk(shell_root):
+            dirs.sort()
+            for f in sorted(files):
+                if not f.endswith(".qml"):
+                    continue
+                full = os.path.join(d, f)
+                rel = os.path.relpath(full, ROOT).replace(os.sep, "/")
+                if prefixes and not any(rel == p or rel.startswith(p + "/") for p in prefixes):
+                    continue
+                found.append((rel, full))
+    return sorted(found)
+
+
+def scan_all(filter_paths=None):
+    """Scan all QML files and return (per_file_counts, all_hits)."""
+    per_file = {}
+    all_hits = []
+    for rel, full in iter_qml_files(filter_paths):
+        text = open(full, encoding="utf-8", errors="replace").read()
+        hits = scan_source(rel, text)
+        counts = {k: 0 for k in KINDS}
+        for h in hits:
+            counts[h["kind"]] += 1
+        per_file[rel] = counts
+        all_hits.extend(hits)
+    return per_file, all_hits
+
+
+def load_baseline(path=None):
+    target_path = BASE if path is None else path
+    try:
+        data = json.load(open(target_path, encoding="utf-8"))
+        if isinstance(data, dict) and isinstance(data.get("files"), dict):
+            return data["files"]
+    except (OSError, ValueError):
+        return None
+    return None
+
+
+def save_baseline(per_file, path=None):
+    target_path = BASE if path is None else path
+    clean = {}
+    totals = {k: 0 for k in KINDS}
+    for rel, counts in sorted(per_file.items()):
+        nz = {k: int(counts.get(k, 0)) for k in KINDS if int(counts.get(k, 0)) > 0}
+        if nz:
+            clean[rel] = nz
+            for k, v in nz.items():
+                totals[k] += v
+    payload = {"totals": totals, "files": clean}
+    os.makedirs(os.path.dirname(target_path), exist_ok=True)
+    with open(target_path, "w", encoding="utf-8") as fp:
+        json.dump(payload, fp, indent=2)
+        fp.write("\n")
+    return payload
+
+
+def compare(per_file, base):
+    """Compare current per-file counts against baseline; return (regressions, improvements, totals)."""
+    regressions = []
+    improvements = {k: 0 for k in KINDS}
+    totals = {k: 0 for k in KINDS}
+    for rel, counts in sorted(per_file.items()):
+        allowed_row = base.get(rel, {})
+        for k in KINDS:
+            now_n = int(counts.get(k, 0))
+            allow_n = int(allowed_row.get(k, 0))
+            totals[k] += now_n
+            if now_n > allow_n:
+                regressions.append((rel, k, allow_n, now_n))
+            elif now_n < allow_n:
+                improvements[k] += allow_n - now_n
+    for rel, allowed_row in base.items():
+        if rel not in per_file:
+            for k in KINDS:
+                improvements[k] += int(allowed_row.get(k, 0))
+    return regressions, improvements, totals
+
+
+def main(argv=None):
+    args = sys.argv[1:] if argv is None else list(argv)
+    mode = ""
+    paths = []
+    for a in args:
+        if a in ("--check", "--update", "--list", "--json"):
+            mode = a
+        else:
+            paths.append(a)
+
+    per_file, all_hits = scan_all(paths if paths else None)
+
+    if mode == "--list":
+        for h in all_hits:
+            print(f"{h['kind']:20} {h['path']}:{h['line']}  {h['detail']}")
+        return 0
+
+    if mode == "--json":
+        print(json.dumps(all_hits, indent=2))
+        return 0
+
+    base = load_baseline()
+    if mode == "--update" or base is None:
+        if base is None:
+            new_base = per_file
+        else:
+            new_base = {}
+            for rel, counts in per_file.items():
+                allowed_row = base.get(rel, {})
+                new_base[rel] = {k: min(int(counts.get(k, 0)), int(allowed_row.get(k, 0))) for k in KINDS}
+        payload = save_baseline(new_base)
+        t = payload["totals"]
+        print(
+            f"baseline: unnamed_interactive {t['unnamed_interactive']}, adhoc_keys {t['adhoc_keys']} "
+            f"across {len(payload['files'])} files"
+        )
+        return 0
+
+    regressions, improvements, totals = compare(per_file, base)
+    if mode == "--check":
+        if regressions:
+            for rel, k, a, b in regressions:
+                print(f"a11y budget exceeded: {rel} {k} {a} -> {b}")
+            return 1
+        improved_sum = sum(improvements.values())
+        hint = f" ({improved_sum} below baseline: run bin/kuwai-a11y --update)" if improved_sum else ""
+        print(f"a11y: unnamed_interactive {totals['unnamed_interactive']}, adhoc_keys {totals['adhoc_keys']}{hint}")
+        return 0
+
+    base_totals = {k: sum(int(r.get(k, 0)) for r in base.values()) for k in KINDS}
+    print(f"now:      unnamed_interactive {totals['unnamed_interactive']}, adhoc_keys {totals['adhoc_keys']}")
+    print(f"baseline: unnamed_interactive {base_totals['unnamed_interactive']}, adhoc_keys {base_totals['adhoc_keys']}")
+    for rel, k, a, b in regressions[:20]:
+        print(f"  UP   {rel} {k}: {a} -> {b}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

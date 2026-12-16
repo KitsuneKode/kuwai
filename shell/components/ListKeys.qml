@@ -1,5 +1,6 @@
 import QtQuick
 import "../services/keynav.mjs" as Nav
+import "../services/focusRecovery.mjs" as Recovery
 
 QtObject {
     id: nav
@@ -9,6 +10,8 @@ QtObject {
     property int columns: 1
     property int page: 8
     property bool wrap: false
+    property bool rtl: false
+    property bool recoverOnShrink: true
     property var skip: null
     property var labels: null
     property bool activate: true
@@ -16,9 +19,23 @@ QtObject {
     property real typedAt: 0
     signal moved(int index)
     signal activated(int index)
+    signal focusLost()
 
     function options() {
-        return { axis: nav.axis, columns: nav.columns, page: nav.page, wrap: nav.wrap, skip: nav.skip };
+        return { axis: nav.axis, columns: nav.columns, page: nav.page, wrap: nav.wrap, rtl: nav.rtl, skip: nav.skip };
+    }
+    function recover(removedIndex) {
+        const next = removedIndex !== undefined && removedIndex >= 0
+            ? Recovery.recoverAfterRemoval(nav.current, removedIndex, nav.count, nav.skip)
+            : Recovery.recoverIndex(nav.current, nav.count, nav.skip);
+        if (next === nav.current) return next;
+        if (next >= 0) nav.moved(next);
+        else nav.focusLost();
+        return next;
+    }
+    onCountChanged: {
+        if (!nav.recoverOnShrink || nav.current < 0) return;
+        if (nav.current >= nav.count || (nav.skip && nav.skip(nav.current))) nav.recover();
     }
     function label(i) {
         const l = nav.labels;

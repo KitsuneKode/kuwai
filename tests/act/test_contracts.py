@@ -76,7 +76,7 @@ def test_catalog_is_one_table():
     ids = [a["id"] for a in cat.ACTIONS]
     assert len(ids) == len(set(ids))
     for a in cat.ACTIONS:
-        assert a["tier"] <= 1, "phase 1 is the navigation tier"
+        assert a["tier"] <= 1 or a["id"] in ("ui.set", "ui.press"), "phase 1 is the navigation tier plus gated ui writes"
         assert not a["reads_screen"] and not a["sinks"]
         assert a["args"]["type"] == "object" and a["args"]["additionalProperties"] is False
         if a["id"].startswith("panel.") or a["id"] == "session.lock":
@@ -114,7 +114,7 @@ def test_catalog_filters_by_principal():
     agent = cat.catalog_doc(ENUMS, principal="agent:claude")
     assert not any(a["id"].startswith("panel.") for a in agent["actions"])
     kuu = cat.catalog_doc(ENUMS, principal="kuu")
-    assert [a["id"] for a in kuu["actions"]] == ["desk.state"]
+    assert [a["id"] for a in kuu["actions"]] == ["desk.state", "ui.snapshot", "ui.query"]
     full = cat.catalog_doc(ENUMS)
     go = next(a for a in full["actions"] if a["id"] == "workspace.go")
     assert go["args"]["properties"]["monitor"]["oneOf"][0]["enum"] == ["eDP-1", "DP-3"]

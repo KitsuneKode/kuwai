@@ -52,6 +52,10 @@ describe("keynav: one keyboard model for every list, grid and tab strip", () => 
         expect(move(KEY.Down, 0, 3, h)).toBe(-1);
         expect(navigates(KEY.PageDown, h)).toBe(false);
         expect(navigates(KEY.Left)).toBe(false);
+        const rtl = { axis: /** @type {"horizontal"} */ ("horizontal"), rtl: true };
+        expect(move(KEY.Left, 0, 3, rtl)).toBe(1);
+        expect(move(KEY.Right, 1, 3, rtl)).toBe(0);
+        expect(move(KEY.Left, 2, 3, { ...rtl, wrap: true })).toBe(0);
     });
 
     test("a grid moves by one across and by a row down", () => {

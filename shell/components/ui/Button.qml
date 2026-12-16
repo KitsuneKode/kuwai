@@ -14,6 +14,8 @@
 import QtQuick
 import qs.config
 import qs.components
+import "../../services/change.mjs" as Change
+import "../../services/controlsRegistry.mjs" as ControlRegistry
 
 FocusScope {
     id: b
@@ -29,10 +31,40 @@ FocusScope {
     property string label: ""               // what it does, when the face is only a glyph
     property color tone: Theme.textSecondary // quiet: the glyph's colour (a state's tone)
     property bool busy: false                // quiet: the glyph turns (a check running)
+    property string agentRef: ""
+    property string agentPanel: ""
+    property string agentGroup: ""
+    property string agentConfirm: ""
+    property bool agentSecret: false
+    property bool agentHidden: false
+    property bool agentUntrusted: false
+    property string _regId: ""
     readonly property bool iconOnly: text === "" && (glyph !== "" || icon !== "")
     readonly property bool hovered: kind === "quiet" ? qArea.containsMouse : raised.lit
     signal clicked()
+    signal changeRequested(var value, var details)
     onBusyChanged: if (!busy) qglyph.rotation = 0
+
+    function request(value, reason, source) {
+        if (!b.enabled) return false;
+        const details = Change.details(reason || "program", source || "person");
+        b.changeRequested(true, details);
+        if (details.cancelled) return false;
+        b.clicked();
+        return true;
+    }
+
+    Component.onCompleted: {
+        b._regId = ControlRegistry.registerControl(b, {
+            role: "button",
+            name: () => b.label || b.text,
+            enabled: () => b.enabled,
+            actions: ["press"],
+            request: (v, r, s) => b.request(v, r, s),
+            invokeAction: (act, args, src) => b.request(true, "program", src),
+        });
+    }
+    Component.onDestruction: ControlRegistry.unregisterControl(b._regId)
 
     implicitHeight: Theme.sp(34)
     implicitWidth: kind === "quiet" ? (iconOnly ? implicitHeight : quiet.implicitWidth) : raised.implicitWidth
@@ -43,7 +75,7 @@ FocusScope {
         focus: b.kind !== "quiet"
         anchors.fill: parent
         text: b.text; label: b.label; glyph: b.glyph; icon: b.icon; iconStyle: b.iconStyle; kind: b.kind; enabled: b.enabled; elideText: b.elideText; size: b.size
-        onClicked: b.clicked()
+        onClicked: b.request(true, "press", "person")
     }
     Rectangle {
         id: quiet
@@ -73,13 +105,13 @@ FocusScope {
             }
             Label { visible: b.text !== ""; anchors.verticalCenter: parent.verticalCenter; text: b.text; size: b.size; weight: Theme.wMedium; color: b.enabled ? Theme.textSecondary : Theme.textTertiary }
         }
-        MouseArea { id: qArea; anchors.fill: parent; hoverEnabled: true; enabled: b.enabled; cursorShape: Qt.PointingHandCursor; onClicked: b.clicked() }
+        MouseArea { id: qArea; anchors.fill: parent; hoverEnabled: true; enabled: b.enabled; cursorShape: Qt.PointingHandCursor; onClicked: b.request(true, "press", "person") }
         activeFocusOnTab: b.kind === "quiet" && b.enabled
         Accessible.role: Accessible.Button
         Accessible.name: b.label || b.text
         Accessible.description: b.busy ? "busy" : ""
-        Accessible.onPressAction: if (b.enabled) b.clicked()
-        Keys.onPressed: e => { if (b.enabled && (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) { b.clicked(); e.accepted = true; } }
+        Accessible.onPressAction: if (b.enabled) b.request(true, "program", "person")
+        Keys.onPressed: e => { if (b.enabled && (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) { b.request(true, "key", "person"); e.accepted = true; } }
         FocusRing {}
     }
     Tip { text: b.label; shown: b.iconOnly && b.label !== "" && qArea.containsMouse; below: true }

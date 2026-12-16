@@ -1,0 +1,354 @@
+{
+  "totals": {
+    "unnamed_interactive": 2,
+    "adhoc_keys": 326
+  },
+  "files": {
+    "shell-auth/components/RaisedButton.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/components/ConfirmationDialog.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/components/Pressable.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/components/QuickIcon.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/components/RaisedButton.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/components/RestMark.qml": {
+      "adhoc_keys": 2
+    },
+    "shell/components/SectionChips.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/components/Segmented.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/components/SettingsRow.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/components/Slider.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/components/Toggle.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/components/TrayMenu.qml": {
+      "adhoc_keys": 2
+    },
+    "shell/components/WheelPicker.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/components/ui/ActionPill.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/components/ui/Button.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/components/ui/CommitPill.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/components/ui/ContextMenu.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/components/ui/ControlTile.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/components/ui/DeclarativePanel.qml": {
+      "adhoc_keys": 2
+    },
+    "shell/components/ui/Field.qml": {
+      "adhoc_keys": 4
+    },
+    "shell/components/ui/HoldPill.qml": {
+      "adhoc_keys": 2
+    },
+    "shell/components/ui/SearchField.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/components/ui/SortHeader.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/components/ui/Tile.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/greeter.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/assistant/AssistantOverlay.qml": {
+      "adhoc_keys": 11
+    },
+    "shell/modules/assistant/ai/ChatMessage.qml": {
+      "adhoc_keys": 7
+    },
+    "shell/modules/assistant/ai/ChatSidebar.qml": {
+      "adhoc_keys": 9
+    },
+    "shell/modules/assistant/ai/MessageAction.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/assistant/ai/PromptInput.qml": {
+      "adhoc_keys": 17
+    },
+    "shell/modules/assistant/ai/ReasoningBlock.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/assistant/ai/Suggestion.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/assistant/ai/Tool.qml": {
+      "adhoc_keys": 3
+    },
+    "shell/modules/assistant/ai/ToolGroup.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/clipboard/ClipboardPanel.qml": {
+      "adhoc_keys": 5
+    },
+    "shell/modules/clipboard/DatePicker.qml": {
+      "adhoc_keys": 7
+    },
+    "shell/modules/clipboard/QuickLook.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/clipboard/RecordSetup.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/island/AccountCrop.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/island/AccountPicture.qml": {
+      "adhoc_keys": 2
+    },
+    "shell/modules/island/ActivityView.qml": {
+      "adhoc_keys": 2
+    },
+    "shell/modules/island/AgentStack.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/island/AgentsPanel.qml": {
+      "adhoc_keys": 2
+    },
+    "shell/modules/island/AlarmCard.qml": {
+      "adhoc_keys": 3
+    },
+    "shell/modules/island/AlertBanner.qml": {
+      "adhoc_keys": 3
+    },
+    "shell/modules/island/CalendarPanel.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/island/CalendarTimers.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/island/CleanupPanel.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/island/CommandsPanel.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/island/DeviceCard.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/island/DropShelf.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/island/DropShelfChip.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/island/IslandBar.qml": {
+      "adhoc_keys": 3
+    },
+    "shell/modules/island/IslandHover.qml": {
+      "adhoc_keys": 6
+    },
+    "shell/modules/island/IslandSplit.qml": {
+      "adhoc_keys": 13
+    },
+    "shell/modules/island/KeysPanel.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/island/KuraChip.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/island/KuraPanel.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/island/LauncherPanel.qml": {
+      "adhoc_keys": 2
+    },
+    "shell/modules/island/MediaPanel.qml": {
+      "adhoc_keys": 34
+    },
+    "shell/modules/island/MeetingPanel.qml": {
+      "adhoc_keys": 2
+    },
+    "shell/modules/island/NotchMenu.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/island/NotifPeek.qml": {
+      "adhoc_keys": 7
+    },
+    "shell/modules/island/OutputCard.qml": {
+      "unnamed_interactive": 2,
+      "adhoc_keys": 1
+    },
+    "shell/modules/island/PackagesView.qml": {
+      "adhoc_keys": 3
+    },
+    "shell/modules/island/PortsView.qml": {
+      "adhoc_keys": 5
+    },
+    "shell/modules/island/PowerCard.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/island/PowerModePill.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/island/PowerPanel.qml": {
+      "adhoc_keys": 2
+    },
+    "shell/modules/island/PreflightRow.qml": {
+      "adhoc_keys": 3
+    },
+    "shell/modules/island/ReadPanel.qml": {
+      "adhoc_keys": 2
+    },
+    "shell/modules/island/RestartRow.qml": {
+      "adhoc_keys": 3
+    },
+    "shell/modules/island/ReviewFiles.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/island/ScreenTimeView.qml": {
+      "adhoc_keys": 6
+    },
+    "shell/modules/island/SecurityView.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/island/SettingsPanel.qml": {
+      "adhoc_keys": 2
+    },
+    "shell/modules/island/ShortcutsPage.qml": {
+      "adhoc_keys": 3
+    },
+    "shell/modules/island/SoundOutputRow.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/island/SpendView.qml": {
+      "adhoc_keys": 4
+    },
+    "shell/modules/island/SweepPanel.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/island/SwitcherPanel.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/island/SysMarks.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/island/SystemPanel.qml": {
+      "adhoc_keys": 10
+    },
+    "shell/modules/island/TelemetryDetailView.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/island/ThemePanel.qml": {
+      "adhoc_keys": 7
+    },
+    "shell/modules/island/TimerPanel.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/island/UpdatesPanel.qml": {
+      "adhoc_keys": 4
+    },
+    "shell/modules/island/UsagePanel.qml": {
+      "adhoc_keys": 7
+    },
+    "shell/modules/island/WelcomePanel.qml": {
+      "adhoc_keys": 7
+    },
+    "shell/modules/island/launcher/CalcTape.qml": {
+      "adhoc_keys": 2
+    },
+    "shell/modules/lock/GreeterView.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/lock/HoldButton.qml": {
+      "adhoc_keys": 2
+    },
+    "shell/modules/lock/LockIsland.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/lock/LockMedia.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/lock/LockView.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/lock/PasswordPill.qml": {
+      "adhoc_keys": 4
+    },
+    "shell/modules/notes/NoteBlock.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/notes/NoteEditor.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/notes/NoteField.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/notes/NotesPanel.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/notifications/BluetoothDevices.qml": {
+      "adhoc_keys": 14
+    },
+    "shell/modules/notifications/CenterGroup.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/notifications/CenterRow.qml": {
+      "adhoc_keys": 3
+    },
+    "shell/modules/notifications/DeviceList.qml": {
+      "adhoc_keys": 2
+    },
+    "shell/modules/notifications/DisplayView.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/notifications/NotifCard.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/notifications/NotificationsView.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/notifications/Popups.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/notifications/RowChip.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/notifications/ShortcutSheet.qml": {
+      "adhoc_keys": 2
+    },
+    "shell/modules/notifications/SoundView.qml": {
+      "adhoc_keys": 3
+    },
+    "shell/modules/notifications/TodayRow.qml": {
+      "adhoc_keys": 3
+    },
+    "shell/modules/notifications/WifiList.qml": {
+      "adhoc_keys": 6
+    },
+    "shell/modules/overview/Overview.qml": {
+      "adhoc_keys": 2
+    },
+    "shell/modules/screensaver/Screensaver.qml": {
+      "adhoc_keys": 1
+    }
+  }
+}
