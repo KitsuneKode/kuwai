@@ -37,7 +37,8 @@ export const FORBIDDEN_SURFACES = Object.freeze(["lock", "shell-auth", "auth"]);
  *   from?: number,
  *   since?: string,
  *   format?: "compact" | "json",
- *   redactUntrusted?: boolean
+ *   redactUntrusted?: boolean,
+ *   locked?: boolean
  * }} SnapshotOptions
  */
 
@@ -315,12 +316,17 @@ export function createRegistry() {
      */
     function snapshot(opts) {
         const o = opts || {};
+        const format = o.format === "json" ? "json" : "compact";
+        if (o.locked) {
+            return format === "json"
+                ? { v: REGISTRY_VERSION, locked: true, etag: "locked", total: 0, controls: [] }
+                : { v: REGISTRY_VERSION, locked: true, etag: "locked", total: 0, text: "" };
+        }
         const wantPanel = String(o.panel || "").trim().toLowerCase();
         const needle = String(o.query || "").trim().toLowerCase();
         const from = Math.max(0, Math.floor(Number(o.from) || 0));
         const rawLimit = o.limit !== undefined ? Math.floor(Number(o.limit)) : DEFAULT_LIMIT;
         const limit = Math.max(1, Math.min(MAX_LIMIT, rawLimit || DEFAULT_LIMIT));
-        const format = o.format === "json" ? "json" : "compact";
         const since = String(o.since || "").trim();
 
         const all = materialize(!!o.redactUntrusted);
@@ -402,11 +408,12 @@ export function createRegistry() {
      * @param {string} [action]
      * @param {any} [args]
      * @param {string} [source]
-     * @param {{ panel?: string, approved?: boolean, expected?: string }} [opts]
+     * @param {{ panel?: string, approved?: boolean, expected?: string, locked?: boolean }} [opts]
      * @returns {any}
      */
     function invoke(refOrName, action, args, source, opts) {
         const o = opts || {};
+        if (o.locked) return { ok: false, code: "privacy_locked", error: "Not while the screen is locked" };
         const found = resolve(refOrName, o.panel);
         if (!found.ok) return found;
         const row = found.row;

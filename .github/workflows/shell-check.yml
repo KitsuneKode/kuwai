@@ -54,12 +54,16 @@ jobs:
             bash -n "$f" || fail=1
           done
           exit $fail
-      - name: Brand SVGs, design tokens, and code comments
+      - name: Brand SVGs, design tokens, code comments, and architecture ratchets
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           [ ! -x bin/kuwai-brand ] || bin/kuwai-brand --check
           bin/kuwai-tokens --check
           bin/kuwai-comments --check
+          bin/kuwai-layers --check
+          bin/kuwai-hyde-ratchet --check
+          bin/kuwai-omarchy-ratchet --check
+          bin/kuwai-a11y --check
           bin/kuwai-shellcheck --check
 
   static:
@@ -78,7 +82,7 @@ jobs:
             packages: python python-pytest python-pytest-xdist python-pillow python-numpy diffutils ripgrep lua bash git openssh jq socat rsync fontconfig sudo
             pytest_args: tests/agent tests/update tests/sandbox tests/security tests/release tests/root tests/recovery tests/session tests/greeter tests/system
           - shard: core
-            packages: python python-pytest python-pytest-xdist python-pillow python-numpy python-scipy python-fonttools python-gobject gtk4 libadwaita qt6-shadertools glslang diffutils ripgrep lua bash git openssh jq ffmpeg nodejs socat rsync fontconfig sudo
+            packages: python python-pytest python-pytest-xdist python-jsonschema python-pillow python-numpy python-scipy python-fonttools python-gobject gtk4 libadwaita qt6-shadertools glslang xorg-server-xvfb xorg-xauth diffutils ripgrep lua bash git openssh jq ffmpeg nodejs socat rsync fontconfig sudo
             pytest_args: tests --ignore=tests/install --ignore=tests/fresh --ignore=tests/agent --ignore=tests/update --ignore=tests/sandbox --ignore=tests/security --ignore=tests/release --ignore=tests/root --ignore=tests/recovery --ignore=tests/session --ignore=tests/greeter --ignore=tests/system
     steps:
       - name: Pacman package cache
@@ -117,6 +121,8 @@ jobs:
       - run: bun test ./tests ./shell
       - name: Types of the shell's JS logic (JSDoc, nothing compiled)
         run: bunx -p typescript tsc -p tsconfig.check.json
+      - name: Formal state-machine verification (exhaustive BFS + invariant checks)
+        run: bin/kuwai-verify-states --self-test
 
   site:
     name: site

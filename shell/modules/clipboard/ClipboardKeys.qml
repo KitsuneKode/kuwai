@@ -129,7 +129,7 @@ QtObject {
         else if ((k === Qt.Key_Home || k === Qt.Key_End) && (ctrl || (field && field.text === ""))) panel.move(k === Qt.Key_Home ? -1e6 : 1e6);
         else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && ctrl) panel.run("open");
         else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && shift) panel.run("copy");
-        else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && !panel.entry && emptyNote.off) Welcome.setCollecting("clipboard", true);
+        else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && !panel.entry && !panel.dictation && !panel.query && panel.filter !== "pinned" && !Welcome.collecting("clipboard")) Welcome.setCollecting("clipboard", true);
         else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && !panel.entry && panel.dictation && Clipboard.dictationState === "unavailable") Clipboard.refreshDictation();
         else if (k === Qt.Key_Return || k === Qt.Key_Enter) panel.run("paste");
         else if (ctrl && shift && k === Qt.Key_E) panel.run("nvim");

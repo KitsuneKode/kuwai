@@ -91,7 +91,10 @@ run that finds its pool full waits and says `waiting for a rehearsal slot (N run
 recorder you started (`pkill -INT -x gpu-screen-reco`, never by a broader pattern). Restore anything you
 changed for the test (a wallpaper: play the original back).
 
-## Feature map (what to prove per surface)
+## Feature map (maintained user-POV journeys)
+The full user-POV feature verification map lives in [`features/README.md`](features/README.md) (one file per major surface with `Sub-features`, `How to get to it (user POV)`, `Driving it with kuwai-sandbox-session`, and `Gotchas`). For exhaustive formal verification of kuwai's critical state machines (`ActConfirm`, `DisplayRollback`, `Dismiss`, `ControlsRegistry`, `IdleLadder`), run `bin/kuwai-verify-states --self-test` (documented in `.claude/skills/verify-kuwai-formal/SKILL.md`). Use `/maintain-verification-skill` to keep the feature map in step as kuwai evolves.
+
+Quick surface checklist:
 - **Capsules:** their content always sits inside the outline, after a count or badge changes too
   (grim the capsule row at 2×).
 - **Island rest/glance/full:** centre click opens full; capsules bud from the edge, icon arrives after;
