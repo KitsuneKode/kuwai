@@ -24,6 +24,7 @@ QtObject {
         { title: "Look", items: [
             { k: ["Space"], t: "Quick Look" },
             { k: ["Shift", "Space"], t: "Read it large" },
+            { k: ["Ctrl", "C"], t: "Copy selection" },
             { k: ["Ctrl", "R"], t: "Rendered or raw (Markdown, code)" },
             { k: ["Ctrl", "H"], t: "Show or hide a secret" },
             { k: ["Ctrl", "↵"], t: "Open it where it belongs (Cider, browser…)" } ] },
@@ -41,7 +42,8 @@ QtObject {
             { k: ["Ctrl", "Z"], t: "Bring back what you just deleted" },
             { k: ["Ctrl", "Shift", "⌫"], t: "Clear history, twice (pins stay; no undo)" } ] },
         { title: "Images", items: [
-            { k: ["Ctrl", "O"], t: "Copy the text in it (OCR)" },
+            { k: ["Ctrl", "O"], t: "Detect text (OCR)" },
+            { k: ["Ctrl", "Shift", "C"], t: "Copy all detected text" },
             { k: ["Ctrl", "S"], t: "Save to Screenshots, named" } ] },
         { title: "When", items: [
             { k: ["Ctrl", "D"], t: "Calendar: a day, Shift-click a range" },
@@ -79,6 +81,24 @@ QtObject {
         if (event.isAutoRepeat && ((ctrl && shift && k === Qt.Key_Backspace) || (shift && k === Qt.Key_Delete) || (ctrl && k === Qt.Key_X))) {
             event.accepted = true;
             return;
+        }
+        if (panel.qlOpen && panel.quickLook) {
+            const look = panel.quickLook;
+            if (k === Qt.Key_Escape && look.ocrOpen) {
+                look.closeText();
+                event.accepted = true;
+                return;
+            }
+            if (ctrl && !alt && k === Qt.Key_C) {
+                look.copyText(!!shift);
+                event.accepted = true;
+                return;
+            }
+            if (ctrl && !alt && k === Qt.Key_A && !look.editing) {
+                look.selectText();
+                event.accepted = true;
+                return;
+            }
         }
         if (field && field.inputMethodComposing) return;
         if (panel.mode === "browse" && field && field.activeFocus && field.text !== "") {

@@ -556,7 +556,7 @@ Singleton {
     }
     Process {
         id: shotLister
-        command: [Paths.bin + "/kuwai-shots-index", "list", "--limit", "60"]
+        command: [Paths.bin + "/kuwai-shots-index", "list", "--limit", "60", "--full-ocr"]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
@@ -1002,10 +1002,14 @@ Singleton {
     }
     onPinsChanged: pruneCaches()
     // Text out of an image; an image saved as a file. cb(output).
-    function ocr(e, cb) { capture(["ocr", ref(e)], cb); }
+    function ocr(e, cb) {
+        if (e.shot) captureCommand([Paths.bin + "/kuwai-ocr", e.path], cb);
+        else capture(["ocr", ref(e)], cb);
+    }
     function save(e, cb) { capture(["save", ref(e)], cb); }
-    function capture(args, cb) {
-        const p = capturer.createObject(root, { command: [root.bin, ...args], done: cb });
+    function capture(args, cb) { captureCommand([root.bin, ...args], cb); }
+    function captureCommand(command, cb) {
+        const p = capturer.createObject(root, { command: command, done: cb });
         p.running = true;
     }
     Component {

@@ -370,7 +370,15 @@ Scope {
         toStart = true;
         Qt.callLater(root.settleRows);
     }
-    onCurKeyChanged: { revealed = false; retarget(); }
+    property bool pointerSelecting: false
+    function followPointer(key) {
+        pointerSelecting = true;
+        try { selKey = key; } finally { pointerSelecting = false; }
+    }
+    onCurKeyChanged: {
+        revealed = false;
+        if (!pointerSelecting) retarget();
+    }
     property string lastKey: ""
     function backToLast() { if (lastKey && entries.some(r => r.key === lastKey)) selKey = lastKey; }
     function focusSearch() { if (searchField) searchField.forceActiveFocus(); }
@@ -414,7 +422,7 @@ Scope {
             const actions = [
                 { id: "paste", label: "Annotate in Reaper", glyph: "\u{f03eb}", keys: ["↵"] },
                 { id: "copy", label: "Copy image", glyph: "\u{f018f}", keys: ["Shift", "↵"] },
-                { id: "ocr", label: "Copy OCR text", glyph: "\u{f05e7}", keys: ["Ctrl", "O"] },
+                { id: "ocr", label: "Detect text (OCR)", glyph: "\u{f05e7}", keys: ["Ctrl", "O"] },
                 { id: "open", label: "Open file", glyph: "\u{f03cc}", keys: ["Ctrl", "↵"] }
             ];
             if (!Clipboard.shotBusy) actions.push({ id: "rename", label: "Smart rename", glyph: "\u{f0455}" });
@@ -435,7 +443,7 @@ Scope {
         if (txt) a.push({ id: "edit", label: "Edit, then paste", glyph: "\u{f03eb}", keys: ["Ctrl", "E"], section: "Entry" });
         if (txt) a.push({ id: "nvim", label: "Edit in Neovim (the edit is copied)", glyph: "\u{f06e5}", keys: ["Ctrl", "Shift", "E"], section: "Entry" });
         if (img) {
-            a.push({ id: "ocr", label: "Copy text from image", glyph: "\u{f05e7}", keys: ["Ctrl", "O"], section: "Image" });
+            a.push({ id: "ocr", label: "Detect text (OCR)", glyph: "\u{f05e7}", keys: ["Ctrl", "O"], section: "Image" });
             a.push({ id: "save", label: "Save to Screenshots…", glyph: "\u{f0193}", keys: ["Ctrl", "S"], section: "Image" });
         }
         if (txt) {
@@ -471,6 +479,11 @@ Scope {
     }
     function run(id) {
         if (dictation) { runDictation(id); return; }
+        if (id === "ocr") {
+            if (entry && entry.kind === "image" && (qlOpen || openQuickLook())) quickLook.detectText();
+            return;
+        }
+        if (id === "quicklook") { toggleQuickLook(); return; }
         if (shots) { runShot(id); return; }
         if (markedCount && runMarked(id)) return;
         const e = entry;
@@ -480,7 +493,6 @@ Scope {
         case "copy": Clipboard.copy(e); break;
         case "open": Clipboard.openWith(e); break;
         case "pin": say(Clipboard.isPinned(e) ? "Unpinned" : "Pinned"); anchorAround([curKey]); Clipboard.togglePin(e); break;
-        case "quicklook": toggleQuickLook(); break;
         case "read": reading = !reading; break;
         case "nvim": Clipboard.editIn(e); break;
         case "edit":
@@ -491,14 +503,6 @@ Scope {
             break;
         case "reveal": revealed = !revealed; break;
         case "delete": anchorAround([curKey]); deleted(Clipboard.hold([e])); break;
-        case "ocr":
-            say("Reading text…", true);
-            Clipboard.ocr(e, txt => {
-                if (!txt) { say("No text found in the image"); return; }
-                Clipboard.run(["copy-text", "-"], txt);
-                say(`Copied ${txt.length.toLocaleString()} characters of text`);
-            });
-            break;
         case "save":
             // Images get a name first (prefilled; Enter keeps it), then go to ~/Pictures/Screenshots.
             if (e.kind === "image") { setMode("naming"); nameField.text = "Screenshot_" + new Date().toISOString().replace(/[-:]/g, "").replace("T", "_").slice(0, 15); nameField.selectAll(); nameField.forceActiveFocus(); }
@@ -540,14 +544,7 @@ Scope {
         if (id === "paste") Clipboard.annotateShot(e.path);
         else if (id === "copy") Clipboard.copyShotFile(e.path);
         else if (id === "open") { Clipboard.open = false; Apps.open(e.path); }
-        else if (id === "ocr") {
-            if (e.ocr) {
-                Clipboard.run(["copy-text", "-"], e.ocr);
-                say(`Copied ${e.ocr.length.toLocaleString()} characters of text`);
-            } else {
-                say("No text indexed in this screenshot");
-            }
-        } else if (id === "rename" && !Clipboard.shotBusy) {
+        else if (id === "rename" && !Clipboard.shotBusy) {
             say("Renaming…", true);
             Clipboard.renameShot(e.path);
         }
@@ -608,6 +605,7 @@ Scope {
     function toggleQuickLook() { if (qlOpen) setMode("browse"); else openQuickLook(); }
     function openQuickLook() {
         if (!quickLook || !entry || dictation) return false;
+        selKey = curKey;
         quickLook.entry = entry;
         quickLook.from = selRow ? selRow.markItem.mapToItem(quickLook, 0, 0, selRow.markItem.width, selRow.markItem.height)
                                 : Qt.rect(quickLook.width / 2 - 16, quickLook.height / 2 - 16, 32, 32);
@@ -617,7 +615,9 @@ Scope {
         if (["image", "files"].includes(entry.kind) || entry.kind === "path") reading = true;
         return true;
     }
-    onEntryChanged: if (quickLook && qlOpen && entry) {
+    onEntryChanged: if (quickLook && qlOpen) {
+        if (!entry) { setMode("browse"); return; }
+        if (quickLook.entry && Clipboard.ref(quickLook.entry) === Clipboard.ref(entry)) return;
         quickLook.entry = entry;
         if (selRow) quickLook.from = selRow.markItem.mapToItem(quickLook, 0, 0, selRow.markItem.width, selRow.markItem.height);
     }
@@ -643,6 +643,7 @@ Scope {
         return parts.filter(x => x).join("  ·  ");
     }
     function detailOf(e, full) {
+        if (e.shot) return e.title || "Screenshot";
         if (e.kind === "image") return [e.ext.toUpperCase(), e.dims.replace("x", " × "), e.size].filter(x => x).join("  ·  ");
         const t = full || e.preview;
         const lines = t ? t.split("\n").length : 0;

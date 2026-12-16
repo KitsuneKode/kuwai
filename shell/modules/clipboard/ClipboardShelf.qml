@@ -197,6 +197,8 @@ Item {
         }
         Rectangle {
             id: typeBtn
+            Component.onCompleted: panel.typeButton = typeBtn
+            Component.onDestruction: if (panel.typeButton === typeBtn) panel.typeButton = null
             anchors { right: closeBtn.left; rightMargin: 6; verticalCenter: parent.verticalCenter }
             height: Theme.sp(30); radius: Theme.r2
             width: typeRow.implicitWidth + 20
@@ -313,7 +315,7 @@ Item {
                 const cards = panel.rows.map((r, j) => { const it = shelf.itemAtIndex(j); return it ? { x: it.x, w: it.width, header: !!r.header } : null; });
                 const j = ClipState.followScroll(cards, panel.rows.findIndex(r => r.key === panel.curKey),
                                                  { at: shelf.contentX, width: shelf.width, keep: shelf.keepIn }, shelf.lastDir);
-                if (j >= 0) panel.selKey = panel.rows[j].key;
+                if (j >= 0) panel.followPointer(panel.rows[j].key);
             }
         }
     }
@@ -504,6 +506,8 @@ Item {
         }
         Rectangle {
             id: actionsBtn
+            Component.onCompleted: panel.actionsButton = actionsBtn
+            Component.onDestruction: if (panel.actionsButton === actionsBtn) panel.actionsButton = null
             anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
             height: Theme.sp(30); radius: Theme.r2
             width: actRow.implicitWidth + 20

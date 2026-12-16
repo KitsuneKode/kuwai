@@ -13,6 +13,7 @@ import QtQuick
 import Quickshell.Widgets
 import qs.config
 import qs.components
+import qs.components.ui as Ui
 import qs.services
 
 Item {
@@ -29,7 +30,52 @@ Item {
     property string full: ""
     property var rendered: ({ kind: "text" })
 
+    property bool ocrOpen: false
+    property bool detecting: false
+    property string detectedText: ""
+    property int ocrRequest: 0
+    readonly property bool canEdit: !!entry && !editing && !masked && !isImage && !isColor && !["file", "files"].includes(entry.kind)
+
+    function resetText() {
+        ++ocrRequest;
+        ocrOpen = false;
+        detecting = false;
+        detectedText = "";
+        ocrView.contentY = 0;
+    }
+    function closeText() {
+        resetText();
+        panel.focusSearch();
+    }
+    function detectText() {
+        if (!entry || entry.kind !== "image" || detecting || detectedText) return;
+        const request = ++ocrRequest;
+        ocrOpen = true;
+        detectedText = entry.shot && entry.ocr ? entry.ocr : "";
+        if (detectedText.trim()) return;
+        detectedText = "";
+        detecting = true;
+        Clipboard.ocr(entry, text => {
+            if (request !== ql.ocrRequest) return;
+            ql.detectedText = text;
+            ql.detecting = false;
+        });
+    }
+    function selectText() {
+        const view = ocrOpen ? ocrText : richView.visible ? richText : rawView.visible && !masked ? editor : null;
+        if (view) { view.forceActiveFocus(); view.selectAll(); }
+    }
+    function copyText(all) {
+        if (!open || masked || (all && !ocrOpen)) return;
+        const selected = ocrOpen ? (all ? detectedText : ocrText.selectedText)
+                       : richView.visible ? richText.selectedText : rawView.visible ? editor.selectedText : "";
+        if (!selected) return;
+        Clipboard.run(["copy-text", "-"], selected);
+        panel.say(all ? "Copied all text" : "Copied selection");
+    }
+
     anchors.fill: parent
+    Keys.forwardTo: ql.open && !ql.editing ? [ql.panel.searchKeys] : []
     visible: t.value > 0.002 || open
     z: 25
 
@@ -41,13 +87,14 @@ Item {
         rendered = { kind: "text" };
     }
     onOpenChanged: {
+        if (!open) resetText();
         t.target = open ? 1 : 0;
         if (Theme.reduceMotion) t.settle();
     }
     onEditingChanged: if (editing) { editor.forceActiveFocus(); editor.cursorPosition = editor.length; }
     function lerp(a, b, k) { return a + (b - a) * k; }
     function scroll(by) {
-        const f = richView.visible ? richView : rawView.visible ? rawView : null;
+        const f = ocrOpen ? ocrView : richView.visible ? richView : rawView.visible ? rawView : null;
         if (!f) return;
         const top = f.originY || 0, bottom = top + Math.max(0, f.contentHeight - f.height);
         const dy = Math.abs(by) < 1 ? by * f.height : by;
@@ -63,16 +110,18 @@ Item {
         return m ? { w: +m[1], h: +m[2] } : { w: 4, h: 3 };
     }
     // The view: an image keeps its aspect; everything else gets the room.
-    readonly property real pad: 22
+    readonly property real pad: Theme.s5
     readonly property rect to: {
-        const W = width - pad * 2, H = height - pad * 2 - 26;
-        if (!isImage) return Qt.rect(pad, pad, W, H);
+        const W = width - pad * 2, H = height - pad * 2 - bar.height;
+        if (!isImage || ocrOpen || !entry || !entry.dims) return Qt.rect(pad, pad, W, H);
         const s = Math.min(W / dims.w, H / dims.h, 1.5);
         const w = Math.round(dims.w * s), h = Math.round(dims.h * s);
         return Qt.rect(Math.round((width - w) / 2), Math.round(pad + (H - h) / 2), w, h);
     }
 
     onEntryChanged: {
+        if (open && ocrOpen) panel.focusSearch();
+        resetText();
         full = "";
         raw = false;
         if (editing) panel.setMode("quicklook");    // an edit belongs to the copy it started on
@@ -116,15 +165,92 @@ Item {
         Image {
             visible: ql.visible && ql.isImage
             anchors.fill: parent
-            source: ql.visible && ql.isImage ? Clipboard.thumb(ql.entry) : ""
+            anchors.rightMargin: ql.ocrOpen ? pane.width : 0
+            source: !ql.visible || !ql.isImage || !ql.entry ? ""
+                  : ql.entry.shot ? "file://" + ql.entry.path.split("/").map(encodeURIComponent).join("/") : Clipboard.thumb(ql.entry)
             // Decoded at the pixels it lands on, not stretched from a thumbnail.
             sourceSize: Qt.size(Math.round(ql.to.width * 2), Math.round(ql.to.height * 2))
-            fillMode: Image.PreserveAspectCrop
+            fillMode: Image.PreserveAspectFit
             asynchronous: true
             cache: false
             smooth: true
             mipmap: true
             retainWhileLoading: true
+        }
+
+        Rectangle {
+            id: pane
+            visible: ql.ocrOpen
+            anchors { top: parent.top; bottom: parent.bottom; right: parent.right }
+            width: Math.min(parent.width * 0.65, Math.max(Theme.sp(300), parent.width * 0.38))
+            color: Theme.glassTintElevated
+            MouseArea { anchors.fill: parent; onClicked: {} }
+            Label {
+                id: heading
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.s4 }
+                text: "Detected text"
+                size: Theme.tHeadline
+                weight: Theme.wSemibold
+                wrapMode: Text.Wrap
+            }
+            Flickable {
+                id: ocrView
+                anchors { top: heading.bottom; bottom: actions.top; left: parent.left; right: parent.right; margins: Theme.s4 }
+                clip: true
+                contentHeight: ocrText.implicitHeight
+                boundsBehavior: Flickable.StopAtBounds
+                TextEdit {
+                    id: ocrText
+                    width: ocrView.width
+                    readOnly: true
+                    selectByMouse: true
+                    persistentSelection: true
+                    textFormat: Text.PlainText
+                    wrapMode: TextEdit.Wrap
+                    text: ql.detectedText
+                    color: Theme.textPrimary
+                    selectionColor: editor.selectionColor
+                    font.family: Theme.fontText
+                    font.pixelSize: Theme.sp(Theme.tCallout)
+                    Accessible.role: Accessible.EditableText
+                    Accessible.name: "Detected text"
+                    Accessible.readOnly: true
+                    Accessible.multiLine: true
+                    Keys.forwardTo: ql.open ? [ql.panel.searchKeys] : []
+                }
+                Label {
+                    visible: !ql.detectedText
+                    width: ocrView.width
+                    wrapMode: Text.Wrap
+                    text: ql.detecting ? "Detecting text…" : "No text found in the image"
+                    color: Theme.textSecondary
+                }
+            }
+            ScrollFade { flickable: ocrView }
+            ScrollHint { flickable: ocrView; inside: true }
+            Flow {
+                id: actions
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.s3 }
+                spacing: Theme.s2
+                Ui.Button {
+                    text: "Copy selection"
+                    size: Theme.tSub
+                    enabled: ocrText.selectedText !== ""
+                    onClicked: ql.copyText(false)
+                }
+                Ui.Button {
+                    text: "Copy all"
+                    size: Theme.tSub
+                    enabled: ql.detectedText !== ""
+                    onClicked: ql.copyText(true)
+                }
+                Ui.Button {
+                    text: "Close text"
+                    size: Theme.tSub
+                    kind: "quiet"
+                    onClicked: ql.closeText()
+                }
+            }
         }
 
         // Files: the first one's page or picture, big (PDFs re-rendered at the size they're shown).
@@ -180,6 +306,7 @@ Item {
                 width: parent.width
                 readOnly: true
                 selectByMouse: true
+                Keys.forwardTo: ql.open ? [ql.panel.searchKeys] : []
                 textFormat: TextEdit.RichText
                 wrapMode: TextEdit.Wrap
                 text: ql.rich ? (ql.rendered.html || "") : ""
@@ -216,21 +343,17 @@ Item {
             TextEdit {
                 id: editor
                 width: parent.width
+                textFormat: Text.PlainText
                 readOnly: !ql.editing
                 selectByMouse: true
                 wrapMode: TextEdit.Wrap
-                text: ql.masked ? "•".repeat(32) : (ql.full || (ql.entry ? ql.entry.preview : ""))
+                text: ql.masked ? "•".repeat(32) : (ql.full || (ql.entry && ql.entry.preview) || "")
                 color: ql.masked ? Theme.textTertiary : Theme.textPrimary
                 selectionColor: Qt.alpha(Theme.accent, 0.45)
                 font.family: ql.entry && (ql.entry.kind === "code" || ql.rendered.kind === "code") ? Theme.fontMono : Theme.fontText
                 font.pixelSize: Theme.sp(ql.entry && (ql.entry.kind === "code" || ql.rendered.kind === "code") ? Theme.tBody : Theme.tHeadline)
                 renderType: Text.NativeRendering
                 cursorDelegate: SpringCaret {}
-                // Double-click the text to edit it in place (⌃E does the same).
-                TapHandler {
-                    enabled: !ql.editing && !ql.masked
-                    onDoubleTapped: ql.panel.run("edit")
-                }
                 // The text itself never goes in the name (it may be a secret); the field reads it.
                 Accessible.role: Accessible.EditableText
                 Accessible.name: ql.editing ? "Editing the copied text" : "Copied text"
@@ -238,6 +361,7 @@ Item {
                 Accessible.readOnly: !ql.editing
                 Accessible.multiLine: true
                 Accessible.onPressAction: if (!ql.editing && !ql.masked) ql.panel.run("edit")
+                Keys.forwardTo: ql.open ? [ql.panel.searchKeys] : []
                 Keys.onPressed: event => {
                     if (!ql.editing) return;
                     if (event.key === Qt.Key_Escape) { ql.panel.setMode("quicklook"); event.accepted = true; }   // one level: back to Quick Look
@@ -257,17 +381,33 @@ Item {
         ScrollFade { flickable: rawView }
     }
 
-    Label {
-        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 12 }
+    Row {
+        id: bar
+        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Theme.s2 }
+        height: Theme.sp(36)
+        spacing: Theme.s2
         opacity: Math.max(0, Math.min(1, (t.value - 0.6) / 0.4))
-        text: !ql.entry ? ""
-            : ql.editing ? "Ctrl+S keep  ·  Ctrl+↵ paste  ·  Esc cancel"
-            : [({ markdown: "Markdown", code: "Code", mermaid: "Diagram" })[ql.rendered.kind] || "",
-               ql.rendered.kind === "code" ? ql.rendered.lang : "",
-               ql.panel.detailOf(ql.entry, ql.full),
-               ql.rendered.kind !== "text" ? (ql.raw ? "Ctrl+R rendered" : "Ctrl+R raw") : "",
-               ql.masked ? "" : "Ctrl+E edit"].filter(x => x).join("  ·  ")
-        size: Theme.tFootnote
-        color: Theme.textTertiary
+        Label {
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(implicitWidth, Math.max(0, ql.width - ql.pad * 2 - (editAction.visible ? editAction.width + bar.spacing : 0)))
+            elide: Text.ElideRight
+            text: !ql.entry ? "" : ql.panel.status || (ql.editing ? "Ctrl+S keep  ·  Ctrl+↵ paste  ·  Esc cancel"
+                : [({ markdown: "Markdown", code: "Code", mermaid: "Diagram" })[ql.rendered.kind] || "",
+                   ql.rendered.kind === "code" ? ql.rendered.lang : "",
+                   ql.panel.detailOf(ql.entry, ql.full),
+                   ql.rendered.kind !== "text" ? (ql.raw ? "Ctrl+R rendered" : "Ctrl+R raw") : ""].filter(x => x).join("  ·  "))
+            size: Theme.tFootnote
+            color: ql.panel.status ? Theme.textPrimary : Theme.textSecondary
+        }
+        Ui.Button {
+            id: editAction
+            visible: ql.canEdit
+            anchors.verticalCenter: parent.verticalCenter
+            kind: "quiet"
+            size: Theme.tSub
+            text: "Edit"
+            icon: "pencil-simple"
+            onClicked: ql.panel.run("edit")
+        }
     }
 }

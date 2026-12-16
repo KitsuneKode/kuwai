@@ -118,6 +118,14 @@ def world(tmp_path):
                               "db": home / ".cache/kuwai/shots-index.db"})
 
 
+def test_clipboard_can_request_complete_indexed_text_without_expanding_previews(world):
+    text = "word " * shots.OCR_PREVIEW_CAP + "last line"
+    world.shot("long.png", text)
+    world.run("index")
+    assert json.loads(world.run("list").stdout)[0]["ocr"] == text[:shots.OCR_PREVIEW_CAP]
+    assert json.loads(world.run("list", "--limit", "60", "--full-ocr").stdout)[0]["ocr"] == text
+
+
 def test_index_flags_real_secrets_with_their_reason(world):
     card = world.shot("card.png", "Checkout\n4111 1111 1111 1111\nexp 12/29", 1_700_000_300)
     world.shot("order.png", "Order 1733650012345678 shipped", 1_700_000_200)
