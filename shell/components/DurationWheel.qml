@@ -61,8 +61,9 @@ Item {
                 height: dw.height
                 WheelPicker {
                     id: picker
-                    anchors { right: unitLabel.left; rightMargin: Theme.s1; top: parent.top; bottom: parent.bottom }
-                    width: Theme.sp(48)
+                    anchors.fill: parent
+                    inkWidth: Theme.sp(48)
+                    inkX: unitLabel.x - Theme.s1 - inkWidth
                     rowH: dw.rowH
                     model: col.modelData.model
                     loop: true

@@ -12,6 +12,8 @@ Item {
     property real rowH: Theme.sp(36)
     property int labelSize: Theme.tTitle2
     property int rows: 5
+    property real inkWidth: width
+    property real inkX: (width - inkWidth) / 2
     signal picked(int index)
     signal accepted()
     signal sideways(int by)
@@ -30,20 +32,22 @@ Item {
     Accessible.onIncreaseAction: step(1)
     Accessible.onDecreaseAction: step(-1)
 
-    Spring { id: pos; tier: Theme.springModerate; epsilon: 0.002 }
+    property bool ticking: false
+    Spring { id: pos; tier: wheel.ticking ? Theme.springFast : Theme.springModerate; epsilon: 0.002 }
     Component.onCompleted: pos.snap(W.offsetFor(value, 0, count, loop))
     onValueChanged: {
         if (area.dragging || W.indexAt(pos.target, count, loop) === value) return;
         pos.target = W.offsetFor(value, pos.value, count, loop);
     }
 
-    function go(target, velocity) {
+    function go(target, velocity, tick) {
+        ticking = tick === true;
         if (velocity !== undefined) pos.velocity = velocity;
         pos.target = target;
         const i = W.indexAt(target, count, loop);
         if (i !== value) { value = i; picked(i); }
     }
-    function step(by) { go(W.stepBy(pos.target, by, count, loop)); }
+    function step(by, tick) { go(W.stepBy(pos.target, by, count, loop), undefined, tick); }
     function pickRow(i) { go(pos.value + W.delta(W.indexAt(i, count, loop), pos.value, count, loop)); }
 
     Keys.onPressed: e => {
@@ -63,8 +67,9 @@ Item {
 
     Item {
         id: band
-        anchors.centerIn: parent
-        width: parent.width
+        anchors.verticalCenter: parent.verticalCenter
+        x: wheel.inkX
+        width: wheel.inkWidth
         height: wheel.rowH
         FocusRing { focusOf: wheel; cornerRadius: Theme.r2 }
     }
@@ -79,7 +84,8 @@ Item {
             readonly property real d: slot - pos.value
             readonly property var look: W.rowLook(d, wheel.rowH, wheel.rows)
             visible: real && look.shown && wheel.count > 0
-            width: wheel.width
+            x: wheel.inkX
+            width: wheel.inkWidth
             height: wheel.rowH
             y: (wheel.height - wheel.rowH) / 2 + look.y
             opacity: look.opacity
@@ -104,48 +110,50 @@ Item {
         property bool dragging: false
         property real fromY: 0
         property real fromPos: 0
+        property real pressY: 0
+        property real pressPos: 0
         property real acc: 0
+        property real lastWheel: 0
         Fling { id: fling }
         onPressed: m => {
             wheel.forceActiveFocus(Qt.MouseFocusReason);
-            fromY = m.y;
-            fromPos = pos.value;
+            pressY = m.y;
+            pressPos = pos.value;
             fling.reset();
             fling.add(0, 0);
-            pos.snap(pos.value);
         }
         onPositionChanged: m => {
             if (!pressed) return;
+            if (!dragging) {
+                if (Math.abs(m.y - pressY) < Theme.s1) return;
+                dragging = true;
+                wheel.ticking = false;
+                fromY = m.y;
+                fromPos = pos.value;
+                pos.snap(pos.value);
+            }
             const dy = m.y - fromY;
-            if (!dragging && Math.abs(dy) < Theme.s1) return;
-            dragging = true;
             fling.add(0, -dy / wheel.rowH);
             pos.snap(W.rubber(fromPos - dy / wheel.rowH, wheel.count, wheel.loop));
         }
         onReleased: m => {
             if (!dragging) {
-                const dy = m.y - wheel.height / 2;
-                const r = wheel.rowH / (W.STEP_DEG * Math.PI / 180);
-                const theta = Math.asin(Math.max(-1, Math.min(1, dy / r))) * 180 / Math.PI;
-                wheel.pickRow(Math.round(pos.value + theta / W.STEP_DEG));
+                wheel.pickRow(W.hitRow(pressY - wheel.height / 2, pressPos, pos.target, wheel.rowH, wheel.rows));
                 return;
             }
             dragging = false;
             const v = fling.vy() * 1000;
             wheel.go(W.release(pos.value, v, wheel.count, wheel.loop), v);
         }
-        onCanceled: { dragging = false; wheel.go(W.release(pos.value, 0, wheel.count, wheel.loop), 0); }
+        onCanceled: { if (!dragging) return; dragging = false; wheel.go(W.release(pos.value, 0, wheel.count, wheel.loop), 0); }
         onWheel: w => {
             w.accepted = true;
-            if (w.pixelDelta.y !== 0) {
-                pos.snap(W.rubber(pos.value - w.pixelDelta.y / wheel.rowH, wheel.count, wheel.loop));
-                settleTrack.restart();
-                return;
-            }
-            const n = W.notches(acc, -w.angleDelta.y);
+            const smooth = W.continuous(w.pixelDelta.y, w.angleDelta.y, w.phase);
+            const amount = smooth ? -w.pixelDelta.y / wheel.rowH : -w.angleDelta.y / W.NOTCH;
+            const n = W.accumulate(acc, lastWheel, amount, Date.now());
             acc = n.acc;
-            if (n.rows !== 0) wheel.step(n.rows);
+            lastWheel = n.at;
+            if (n.rows !== 0) wheel.step(n.rows, true);
         }
-        Timer { id: settleTrack; interval: Theme.glideMs; onTriggered: wheel.go(W.release(pos.value, 0, wheel.count, wheel.loop), 0) }
     }
 }

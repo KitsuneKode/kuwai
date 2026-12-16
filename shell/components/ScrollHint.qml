@@ -1,7 +1,7 @@
 // A scrollbar that stays out of the way until you reach for it (Fluid
 // Functionalism): a 4px, 8%-white thumb that widens to 6px and darkens on
 // hover; it shows while scrolling (160ms in, 120ms out) and only when there
-// is something to scroll. Drag it to scroll.
+// is something to scroll. Drag it, or click the track to go there.
 //
 //   ScrollHint { flickable: list }   (anchor it to the flickable's right edge)
 //   ScrollHint { flickable: list; inside: true }
@@ -14,6 +14,7 @@
 // scroll).
 import QtQuick
 import qs.config
+import "scrollHint.mjs" as H
 
 Item {
     id: bar
@@ -30,9 +31,10 @@ Item {
     readonly property bool needed: flickable.visible && flickable.contentHeight + flickable.topMargin + flickable.bottomMargin > flickable.height + 1
     property bool recently: false
 
-    width: 10
+    width: Theme.s3
     visible: needed
-    opacity: needed && (recently || hover.hovered || drag.active) ? 1 : 0
+    readonly property bool held: area.dragging
+    opacity: needed && (recently || hover.hovered || held) ? 1 : 0
     Behavior on opacity { NumberAnimation { duration: bar.opacity > 0.5 ? Theme.quickMs : Theme.microMs } }
 
     Connections {
@@ -43,32 +45,48 @@ Item {
 
     HoverHandler { id: hover }
 
+    NumberAnimation { id: jump; target: bar.flickable; property: "contentY"; duration: Theme.glideMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+
+    MouseArea {
+        id: area
+        anchors.fill: parent
+        enabled: bar.opacity > 0
+        preventStealing: true
+        Accessible.ignored: true
+        property bool dragging: false
+        property real fromY: 0
+        property real startY: 0
+        onPressed: m => {
+            jump.stop();
+            const f = bar.flickable;
+            dragging = true;
+            fromY = m.y;
+            if (m.y >= thumb.y && m.y <= thumb.y + thumb.height) { startY = f.contentY; return; }
+            startY = H.contentYAt(H.trackFraction(m.y, bar.height, thumb.height), f);
+            jump.from = f.contentY;
+            jump.to = startY;
+            jump.restart();
+        }
+        onPositionChanged: m => {
+            if (!dragging || Math.abs(m.y - fromY) < 1) return;
+            jump.stop();
+            bar.flickable.contentY = H.dragTo(startY, m.y - fromY, bar.height - thumb.height, bar.flickable);
+        }
+        onReleased: dragging = false
+        onCanceled: dragging = false
+    }
+
     Rectangle {
         id: thumb
         readonly property real ratio: Math.min(1, bar.flickable.visibleArea.heightRatio)
         anchors.right: parent.right
         anchors.rightMargin: 2
-        width: hover.hovered || drag.active ? 6 : 4
+        width: hover.hovered || bar.held ? 6 : 4
         radius: width / 2
         height: Math.max(24, bar.height * ratio)
         y: (bar.height - height) * Math.max(0, Math.min(1, bar.flickable.visibleArea.yPosition / Math.max(0.0001, 1 - ratio)))
-        color: Qt.rgba(1, 1, 1, drag.active ? 0.16 : hover.hovered ? 0.12 : 0.08)
+        color: Qt.rgba(1, 1, 1, bar.held ? 0.16 : hover.hovered ? 0.12 : 0.08)
         Behavior on width { NumberAnimation { duration: Theme.quickMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-
-        DragHandler {
-            id: drag
-            target: null
-            xAxis.enabled: false
-            property real startY: 0
-            onActiveChanged: if (active) startY = bar.flickable.contentY
-            onTranslationChanged: {
-                const f = bar.flickable;
-                const span = bar.height - thumb.height;
-                if (span <= 0) return;
-                const max = f.contentHeight - f.height;
-                f.contentY = Math.max(0, Math.min(max, startY + translation.y / span * max));
-            }
-        }
     }
 }

@@ -87,3 +87,39 @@ export function slots(offset, span) {
     for (let k = -span; k <= span; k++) out.push(base + k);
     return out;
 }
+
+export const WHEEL_IDLE_MS = 180;
+
+/** @param {number} pixelY @param {number} angleY @param {number} [phase] @returns {boolean} */
+export function continuous(pixelY, angleY, phase) {
+    if (phase !== undefined && phase !== 0) return true;
+    return pixelY !== 0 && angleY === 0;
+}
+
+/**
+ * @param {number} acc @param {number} last @param {number} amount @param {number} now @param {number} [idleMs]
+ * @returns {{ rows: number, acc: number, at: number }}
+ */
+export function accumulate(acc, last, amount, now, idleMs = WHEEL_IDLE_MS) {
+    const total = (now - last > idleMs ? 0 : acc) + amount;
+    const rows = Math.trunc(total) + 0;
+    return { rows, acc: total - rows, at: now };
+}
+
+/**
+ * @param {number} dy @param {number} offset @param {number} target @param {number} rowH @param {number} [rows]
+ * @returns {number}
+ */
+export function hitRow(dy, offset, target, rowH, rows) {
+    const span = Math.floor((rows || 5) / 2);
+    const base = Math.round(offset);
+    let best = base, gap = Infinity;
+    for (let k = -span - 1; k <= span + 1; k++) {
+        const look = rowLook(base + k - offset, rowH, rows);
+        if (!look.shown) continue;
+        const d = Math.abs(dy - look.y);
+        if (d < gap) { gap = d; best = base + k; }
+    }
+    const mid = Math.round(target);
+    return Math.max(mid - span, Math.min(mid + span, best));
+}

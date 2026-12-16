@@ -45,14 +45,25 @@ Item {
         border.width: 1
         border.color: Theme.edge(1)
     }
-    Row {
-        anchors.centerIn: parent
-        spacing: Theme.s1
+    Item {
+        id: cols
+        anchors.fill: parent
+        readonly property real inkRow: hw.inkWidth + Theme.s1 + colon.implicitWidth + Theme.s1 + mw.inkWidth + (tw.twelve ? Theme.s1 + pw.inkWidth : 0)
+        readonly property real hourX: (width - inkRow) / 2
+        readonly property real colonX: hourX + hw.inkWidth + Theme.s1
+        readonly property real minuteX: colonX + colon.implicitWidth + Theme.s1
+        readonly property real halfX: minuteX + mw.inkWidth + Theme.s1
+        readonly property real hourEnd: colonX + colon.implicitWidth / 2
+        readonly property real minuteEnd: tw.twelve ? halfX - Theme.s1 / 2 : width
         WheelPicker {
             id: hw
             onAccepted: tw.accepted()
             onSideways: by => tw.side(hw, by)
-            width: Theme.sp(56)
+            anchors.verticalCenter: parent.verticalCenter
+            x: 0
+            width: cols.hourEnd
+            inkWidth: Theme.sp(56)
+            inkX: cols.hourX
             rowH: tw.rowH
             model: tw.twelve ? tw.hours12 : tw.hours24
             loop: true
@@ -61,7 +72,9 @@ Item {
             onPicked: tw.commit()
         }
         Label {
+            id: colon
             anchors.verticalCenter: parent.verticalCenter
+            x: cols.colonX
             text: ":"
             size: Theme.tTitle2
             weight: Theme.wSemibold
@@ -71,7 +84,11 @@ Item {
             id: mw
             onAccepted: tw.accepted()
             onSideways: by => tw.side(mw, by)
-            width: Theme.sp(56)
+            anchors.verticalCenter: parent.verticalCenter
+            x: cols.hourEnd
+            width: cols.minuteEnd - x
+            inkWidth: Theme.sp(56)
+            inkX: cols.minuteX - x
             rowH: tw.rowH
             model: tw.sixty
             loop: true
@@ -84,7 +101,11 @@ Item {
             onAccepted: tw.accepted()
             onSideways: by => tw.side(pw, by)
             visible: tw.twelve
-            width: tw.twelve ? Theme.sp(64) : 0
+            anchors.verticalCenter: parent.verticalCenter
+            x: cols.minuteEnd
+            width: tw.twelve ? cols.width - x : 0
+            inkWidth: Theme.sp(64)
+            inkX: cols.halfX - x
             rowH: tw.rowH
             model: tw.halves
             labelSize: Theme.tHeadline
