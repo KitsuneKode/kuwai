@@ -319,6 +319,8 @@ Scope {
                         property real mode: 3
                         property real t: root.level
                         property real radius: 0
+                        property real invert: 0
+                        property vector4d crop: Qt.vector4d(0, 0, 1, 1)
                         fragmentShader: Qt.resolvedUrl("../../shaders/portal.frag.qsb")
                     }
                     Keys.onPressed: e => { root.dismiss(); e.accepted = true; }

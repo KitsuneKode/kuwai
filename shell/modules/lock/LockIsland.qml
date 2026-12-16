@@ -22,8 +22,10 @@ Item {
     property bool preview: false
     property bool entered: true
     property bool resting: false
+    property string screenName: ""
+    readonly property bool notch: Settings.islandFor(screenName).notch
     anchors.horizontalCenter: parent.horizontalCenter
-    y: Settings.islandStyle === "notch" ? 0 : 10
+    y: island.notch ? 0 : 10
     width: pill.width; height: pill.height
     readonly property real move: Theme.reduceMotion ? 0 : 1
 
@@ -127,7 +129,7 @@ Item {
     Item {
         id: pill
         property real swell: 0
-        readonly property bool notch: Settings.islandStyle === "notch"
+        readonly property bool notch: island.notch
         readonly property real full: row.implicitWidth + 28
         anchors.horizontalCenter: parent.horizontalCenter
         width: 34 + (full - 34) * Math.min(1, island.o) + swell * 14

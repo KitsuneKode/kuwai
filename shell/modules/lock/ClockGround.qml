@@ -45,6 +45,7 @@ Item {
     property string sampledSource: ""
     property string pendingSource: ""
     readonly property var sampledPixels: sampledData
+    readonly property size probeSize: Qt.size(64, 36)
     property real shade: ClockPalette.shadeFor(Theme.luminance(Qt.rgba(ink.r, ink.g, ink.b, 1)), bright, base, most, want)
     Behavior on shade { enabled: ground.active; NumberAnimation { duration: Theme.colorMs } }
 
@@ -122,7 +123,7 @@ Item {
                 if (held && held !== src) unloadImage(held);
                 held = src;
                 if (!src) return;
-                if (isImageLoaded(src)) requestPaint(); else loadImage(src);
+                if (isImageLoaded(src)) requestPaint(); else loadImage(src, ground.probeSize);
             }
             Connections { target: ground; function onPendingSourceChanged() { probe.begin(); } }
             onImageLoaded: requestPaint()

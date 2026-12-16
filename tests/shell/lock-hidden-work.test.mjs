@@ -8,7 +8,7 @@ describe("lock hidden work and memory lifecycle", () => {
         const view = read("shell/modules/lock/LockView.qml");
         expect(view).toContain("readonly property bool screenHidden: !preview && Saver.screensOff");
         expect(view).toContain("readonly property bool obscured: screenHidden || rest.covering");
-        expect(view).toContain("readonly property bool needSharp: !obscured && (u > 0 || (!preview && (asking || lock.checking || lock.leaving)))");
+        expect(view).toContain("readonly property bool needSharp: !obscured && (u > 0 || !preview)");
         expect(view).toContain("onObscuredChanged: if (obscured) awake = false");
         expect(view).toMatch(/Timer \{ id: idleFor; interval: 30000; running: !view\.obscured && view\.awake/);
         expect(view).toMatch(/id: wallBlur[\s\S]*?active: !view\.obscured && wall\.status === Image\.Ready/);
@@ -16,7 +16,7 @@ describe("lock hidden work and memory lifecycle", () => {
         expect(view).toMatch(/id: clockFace[\s\S]*?running: !view\.obscured/);
         expect(view).toMatch(/id: content[\s\S]*?visible: !view\.obscured/);
         expect(view).toMatch(/LockMedia \{ id: media;[^\n]*live: !view\.obscured && \(view\.awake \|\| view\.preview\)/);
-        expect(view).toMatch(/LockOsd \{\s*active: !view\.preview && !view\.lock\.leaving && !Saver\.screensOff/);
+        expect(view).toMatch(/LockOsd \{\s*active: !view\.preview\n/);
     });
 
     test("LockView renders blurred wallpaper and cover art at half resolution and shares sampled pixels", () => {
@@ -61,12 +61,16 @@ describe("lock hidden work and memory lifecycle", () => {
 
         const osd = read("shell/modules/lock/LockOsd.qml");
         expect(osd).toContain("Timer { interval: 600; running: hud.active && !Saver.screensOff; onTriggered: hud.armed = true }");
-        expect(osd).toContain("PwObjectTracker { objects: hud.active && !Saver.screensOff && hud.sink ? [hud.sink] : [] }");
+        expect(osd).toContain("PwObjectTracker { objects: hud.active && hud.sink ? [hud.sink] : [] }");
+        expect(osd).toContain("onActiveChanged: if (!active) { armed = false; shown = false; }");
 
         const lock = read("shell/modules/lock/Lock.qml");
         expect(lock).toContain("running: root.locked && !Saver.screensOff && root.lockedUntil > root.now");
         expect(lock).toContain("function scheduleFeedRestart()");
         expect(lock).toContain("Math.min(30000, feedBackoffMs * 2)");
+        expect(lock).toContain("readonly property bool wantBrightnessFeed: root.locked\n");
+        expect(lock).toContain("property int feedBackoffMs: 250");
+        expect(lock).not.toContain("feedBackoffMs = 2000");
     });
 });
 

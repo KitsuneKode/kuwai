@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -13,15 +12,28 @@ Scope {
     readonly property string stampPath: handoffId !== "" ? Paths.runtime + "/kuwai/handoff-done-" + handoffId.replace(/[^A-Za-z0-9._-]/g, "_") : ""
     property bool active: false
     property real progress: 0
+    property int decoding: 0
+    property bool held: false
+    property bool capped: false
+    onDecodingChanged: reveal()
+    function reveal() {
+        if (!held || revealAnim.running || progress > 0) return;
+        if (decoding > 0 && !capped) return;
+        decodeCap.stop();
+        revealAnim.restart();
+    }
 
     Process {
         id: checkStamp
-        running: root.stampPath !== "" && !Saver.locked
+        running: root.stampPath !== ""
         command: ["sh", "-c", 'mkdir -p "$(dirname "$1")" && if [ -e "$1" ]; then exit 1; else : > "$1"; exit 0; fi', "handoff", root.stampPath]
         onExited: code => {
-            if (code === 0) {
+            if (code === 0 && !Saver.locked) {
                 root.active = true;
+                root.held = false;
+                root.capped = false;
                 holdTimer.restart();
+                decodeCap.restart();
             }
         }
     }
@@ -29,7 +41,13 @@ Scope {
     Timer {
         id: holdTimer
         interval: Theme.reduceMotion ? Theme.enterMs : Theme.unlockLeadMs * 2
-        onTriggered: revealAnim.restart()
+        onTriggered: { root.held = true; root.reveal(); }
+    }
+
+    Timer {
+        id: decodeCap
+        interval: Theme.lockEnterMs
+        onTriggered: { root.capped = true; root.reveal(); }
     }
 
     NumberAnimation {
@@ -71,8 +89,10 @@ Scope {
                         property vector2d size: Qt.vector2d(stage.width, stage.height)
                         property vector2d center: Qt.vector2d(stage.width / 2, stage.height / 2)
                         property real mode: 1
-                        property real t: 1 - root.progress
+                        property real t: root.progress
                         property real radius: 0
+                        property real invert: 1
+                        property vector4d crop: Qt.vector4d(0, 0, 1, 1)
                         fragmentShader: Qt.resolvedUrl("../../shaders/portal.frag.qsb")
                     }
 
@@ -80,23 +100,23 @@ Scope {
                     Image {
                         id: wall
                         anchors.fill: parent
-                        source: (Hyde.lockWallpaper || Hyde.wallpaper) ? "file://" + (Hyde.lockWallpaper || Hyde.wallpaper) : ""
-                        sourceSize: Qt.size(640, 360)
+                        readonly property string path: Hyde.wallpaperFor(slot.modelData ? slot.modelData.name : "")
+                        source: path ? "file://" + path : ""
+                        sourceSize: Qt.size(Theme.screenSize(slot.modelData, "width", 1920), Theme.screenSize(slot.modelData, "height", 1080))
                         fillMode: Image.PreserveAspectCrop
-                        asynchronous: false
+                        asynchronous: true
                         cache: false
-                        visible: false
+                        readonly property bool busy: status === Image.Loading
+                        property bool counted: false
+                        function count(on) {
+                            if (on === counted) return;
+                            counted = on;
+                            root.decoding += on ? 1 : -1;
+                        }
+                        onBusyChanged: count(busy)
+                        Component.onCompleted: count(busy)
+                        Component.onDestruction: count(false)
                     }
-                    MultiEffect {
-                        anchors.fill: parent
-                        visible: wall.status === Image.Ready
-                        source: wall
-                        blurEnabled: true
-                        blur: 1
-                        blurMax: 48
-                        saturation: 0.55
-                    }
-                    Rectangle { anchors.fill: parent; color: Qt.rgba(0, 0, 0, 0.22) }
                     LoginWelcome {
                         anchors.centerIn: parent
                         name: Account.name || Quickshell.env("USER") || ""

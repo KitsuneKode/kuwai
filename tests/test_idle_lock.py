@@ -65,10 +65,12 @@ class LockEntrance(unittest.TestCase):
         self.assertRegex(view, r"id: enterAnim\n\s+target: view; property: \"u\"; to: 0\n\s+duration: Theme\.reduceMotion \? Theme\.enterMs : Theme\.lockEnterMs")
         self.assertRegex(view, r"Timer \{ id: enterWait;[^}]*onTriggered: view\.enter\(\) \}")
         self.assertNotRegex(view, r"NumberAnimation on (reveal|u) \{", "no clock that starts when the view is made")
-        self.assertRegex(view, r"source: !view\.preview \|\| view\.u > 0 \? view\.desktopSource : \"\"\n[^\n]*\n[^\n]*\n\s+asynchronous: false")
+        self.assertRegex(view, r"source: !view\.preview \|\| view\.u > 0 \? view\.desktopSource : \"\"\n[^\n]*\n[^\n]*\n\s+asynchronous: true")
+        self.assertIn("if (!preview && needSharp && !sharpSettled && enterWait.running) { enterQueued = true; return; }", view)
+        self.assertIn("onSharpSettledChanged: if (sharpSettled && enterQueued) enter()", view)
         island = read("shell/modules/lock/LockIsland.qml")
         self.assertIn("onEnteredChanged: lockMoment()", island)
-        self.assertIn("LockIsland { id: lockIsland; lock: view.lock; preview: view.preview; entered: view.entered; resting: view.resting }", view)
+        self.assertIn("LockIsland { id: lockIsland; lock: view.lock; preview: view.preview; entered: view.entered; resting: view.resting; screenName: view.screenName }", view)
         self.assertLess(view.index("LockRest { id: rest;"), view.index("LockIsland { id: lockIsland;"), "the island draws above the rest")
 
 

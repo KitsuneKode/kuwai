@@ -38,7 +38,7 @@ Item {
 
     // Volume (reactive).
     readonly property var sink: PwState.defaultSink
-    PwObjectTracker { objects: hud.active && !Saver.screensOff && hud.sink ? [hud.sink] : [] }
+    PwObjectTracker { objects: hud.active && hud.sink ? [hud.sink] : [] }
     readonly property real vol: sink && sink.audio ? sink.audio.volume : -1
     readonly property bool mute: !!sink && !!sink.audio && sink.audio.muted
     onVolChanged: if (armed && vol >= 0 && LockOsdState.matchesVolumeScreen(hud.screenName, Screens.focusedName, Quickshell.screens.length)) show("volume", vol, mute)

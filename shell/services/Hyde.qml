@@ -18,7 +18,9 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 import qs.config
+import "screenWalls.mjs" as ScreenWalls
 
 Singleton {
     id: root
@@ -41,6 +43,22 @@ Singleton {
     property string wallpaper: ""
     property string lockWallpaper: ""
     property string loginWallpaper: ""
+    readonly property string screenWallsPath: Paths.stateHome + "/kuwai/wallpapers.json"
+    property var screenWalls: ({})
+    FileView {
+        path: root.screenWallsPath
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: root.screenWalls = ScreenWalls.parseScreens(text())
+        onLoadFailed: root.screenWalls = ({})
+    }
+    function monitorList() {
+        try { return Hyprland.monitors ? Hyprland.monitors.values : []; } catch (e) { return []; }
+    }
+    function wallpaperFor(screenName) {
+        return ScreenWalls.wallFor(root.screenWalls, root.monitorList(), screenName, root.wallpaper);
+    }
     // What's there, once at start; refresh() after something may have changed it
     // (the Themes panel calls it when it opens).
     function refresh() { probe.running = true; }
