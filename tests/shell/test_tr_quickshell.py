@@ -35,8 +35,8 @@ def run(env_extra: dict, out_dir: Path) -> dict:
         cat = json.loads(de.read_text())
         cat.update(PLURAL)
         de.write_text(json.dumps(cat, ensure_ascii=False))
-        shutil.rmtree(app / "shell/services")
-        (app / "shell/services").mkdir()
+        for qml in (app / "shell/services").rglob("*.qml"):
+            qml.unlink()
         for name, body in (("Island", "function close() {}"), ("Goodbye", "function run(kind, cmd) {}")):
             (app / f"shell/services/{name}.qml").write_text(
                 f"pragma Singleton\nimport Quickshell\nSingleton {{ {body} }}\n")

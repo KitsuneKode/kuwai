@@ -6,6 +6,8 @@ logged, so a test can prove nothing unexpected reached the compositor. Faults: e
 event reordering, hot-unplug, windows that close (stale ids), focus theft, launches that fail
 or arrive late.
 """
+import hashlib
+import json
 import re
 
 SEL_ADDR = r'"address:(0x[0-9a-f]+)"'
@@ -108,6 +110,7 @@ class FakeHypr:
         self.volume_state = {"level": 40, "muted": False}
         self.player = {"status": "Paused", "track": "t1"}
         self.audio = True
+        self.ui_controls = []
 
     def emit(self, *names):
         names = list(names)
@@ -501,7 +504,82 @@ class FakeHypr:
                 return True, ""
             if fn == "state":
                 return True, ("locked" if self.session["locked"] else "unlocked") + "\n"
+        if target == "ui" and fn in ("snapshot", "query"):
+            return True, json.dumps(self._ui_snapshot(args[0] if args else "{}"), separators=(",", ":")) + "\n"
         return False, ""
+
+    def _ui_snapshot(self, raw_opts):
+        try:
+            opts = json.loads(raw_opts) if raw_opts else {}
+        except ValueError:
+            opts = {}
+        fmt = "json" if opts.get("format") == "json" else "compact"
+        if self.session.get("locked"):
+            return {"v": 1, "locked": True, "etag": "locked", "total": 0, "controls": []} if fmt == "json" else {"v": 1, "locked": True, "etag": "locked", "total": 0, "text": ""}
+        panel = str(opts.get("panel") or "").strip().lower()
+        needle = str(opts.get("query") or "").strip().lower()
+        offset = max(0, int(opts.get("from") or 0))
+        limit = max(1, min(200, int(opts.get("limit") or 50)))
+        redact = bool(opts.get("redactUntrusted"))
+        rows = []
+        for c in self.ui_controls:
+            if c.get("hidden"):
+                continue
+            if panel and str(c.get("panel") or "").lower() != panel:
+                continue
+            name_raw = str(c.get("name") or "")
+            if not name_raw:
+                continue
+            ref = str(c.get("ref") or "")
+            role = str(c.get("role") or "control")
+            if needle and needle not in (ref + " " + name_raw + " " + role).lower():
+                continue
+            entry = {
+                "ref": ref,
+                "panel": str(c.get("panel") or ""),
+                "role": role,
+                "name": ({"untrusted": True, "withheld": "privacy"} if redact else {"untrusted": True, "text": name_raw, "truncated": False}) if c.get("untrusted") else name_raw,
+                "enabled": c.get("enabled", True),
+                "actions": list(c.get("actions") or []),
+                "confirm": str(c.get("confirm") or ""),
+                "secret": bool(c.get("secret")),
+            }
+            if not entry["secret"] and "value" in c:
+                entry["value"] = c["value"]
+            rows.append(entry)
+        total = len(rows)
+        page = rows[offset:offset + limit]
+        more = max(0, total - (offset + len(page)))
+        etag = "u1-" + hashlib.sha256(json.dumps({"total": total, "from": offset, "more": more, "items": page}, sort_keys=True, separators=(",", ":")).encode()).hexdigest()[:16]
+        if opts.get("since") and opts.get("since") == etag:
+            return {"v": 1, "unchanged": True, "etag": etag}
+        if fmt == "json":
+            res = {"v": 1, "etag": etag, "total": total, "controls": page}
+        else:
+            lines = []
+            for e in page:
+                nm = e["name"]
+                nm_s = "untrusted(withheld)" if isinstance(nm, dict) and nm.get("withheld") else (f'untrusted({json.dumps(nm["text"])})' if isinstance(nm, dict) else json.dumps(nm))
+                parts = [e["ref"], f'[{e["role"]}]', nm_s]
+                if e["secret"]:
+                    parts.append("=***")
+                elif "value" in e and e["value"] not in (None, ""):
+                    parts.append("=" + json.dumps(e["value"]))
+                if e["actions"]:
+                    parts.append("(" + ",".join(e["actions"]) + ")")
+                if not e["enabled"]:
+                    parts.append("disabled")
+                if e["secret"]:
+                    parts.append("secret")
+                if e["confirm"]:
+                    parts.append("confirm:" + json.dumps(e["confirm"]))
+                lines.append(" ".join(parts))
+            res = {"v": 1, "etag": etag, "total": total, "text": "\n".join(lines)}
+        if more > 0:
+            res["more"] = more
+        if panel:
+            res["panel"] = panel
+        return res
 
     def _panel(self, name):
         self.session["open_panel"] = name

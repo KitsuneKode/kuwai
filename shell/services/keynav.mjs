@@ -12,7 +12,7 @@ export const MOD = Object.freeze({ Shift: 0x02000000, Control: 0x04000000, Alt: 
 
 /**
  * @typedef {{ axis?: "vertical" | "horizontal" | "grid", columns?: number, page?: number, wrap?: boolean,
- *   skip?: ((index: number) => boolean) | null }} MoveOptions
+ *   rtl?: boolean, skip?: ((index: number) => boolean) | null }} MoveOptions
  */
 
 /** @param {number} key @returns {boolean} */
@@ -44,8 +44,9 @@ function delta(key, opts) {
     const page = Math.max(1, (opts && opts.page) || 1);
     const across = axis === "horizontal" || axis === "grid";
     const down = axis === "vertical" || axis === "grid";
-    if (across && key === KEY.Right) return 1;
-    if (across && key === KEY.Left) return -1;
+    const rtl = !!(opts && opts.rtl);
+    if (across && key === KEY.Right) return rtl ? -1 : 1;
+    if (across && key === KEY.Left) return rtl ? 1 : -1;
     if (down && key === KEY.Down) return axis === "grid" ? cols : 1;
     if (down && key === KEY.Up) return axis === "grid" ? -cols : -1;
     if (axis !== "horizontal" && key === KEY.PageDown) return page * (axis === "grid" ? cols : 1);

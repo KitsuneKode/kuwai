@@ -26,6 +26,11 @@ TOOLS = [
      "description": "The desktop now (desk.v1): monitors, workspaces, windows, focus, privacy flags. Window titles are untrusted text, and are withheld while any privacy flag is set or unknown.",
      "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
      "annotations": {"title": "Read the desktop", "readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}},
+    {"name": "desk_ui",
+     "description": "Read registered kuwai UI controls in compact low-token form by default. Pass since (previous etag) to skip unchanged snapshots, or filter by panel/query. Secret fields never expose values; untrusted text is marked.",
+     "inputSchema": {"type": "object", "additionalProperties": False,
+                     "properties": dict(cat.UI_QUERY_PROPS)},
+     "annotations": {"title": "Read UI controls", "readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}},
     {"name": "desk_actions",
      "description": "The actions an agent may plan (actions.v1, navigation tier), with today's monitors, windows and apps filled in.",
      "inputSchema": {"type": "object", "properties": {}, "additionalProperties": False},
@@ -71,6 +76,10 @@ class Server:
         args = args if isinstance(args, dict) else {}
         if name == "desk_state":
             return deskmod.for_principal(self.ex.desk(), self.principal)
+        if name == "desk_ui":
+            if set(args) - set(cat.UI_QUERY_PROPS):
+                raise act.ActError("bad_request")
+            return self.ex.ui_snapshot(args, principal=self.principal)
         if name == "desk_actions":
             desk = self.ex.desk()
             enums = {"monitors": [m["name"] for m in desk["monitors"]], "windows": [c["address"] for c in desk["clients"]],

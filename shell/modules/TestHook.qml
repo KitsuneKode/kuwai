@@ -212,6 +212,21 @@ Scope {
             if (plug === "done") Moments.powerCard("done");
             else Moments.plugMoment(plug === "out" ? "out" : "in");
         }
+        function controls(optionsJson: string): string {
+            let opts = {};
+            if (optionsJson) {
+                try { opts = JSON.parse(optionsJson); } catch (e) { opts = {}; }
+            }
+            return JSON.stringify(Controls.snapshot(opts));
+        }
+        function controlSet(ref: string, valueJson: string, approved: bool): string {
+            let val = valueJson;
+            try { val = JSON.parse(valueJson); } catch (e) {}
+            return JSON.stringify(Controls.invoke(ref, "set", { value: val }, "agent", { approved: approved }));
+        }
+        function controlPress(ref: string, action: string, approved: bool): string {
+            return JSON.stringify(Controls.invoke(ref, action || "press", null, "agent", { approved: approved }));
+        }
         function clear(): void {
             hook.beatAgents = 0;
             Island.dragStage = null;

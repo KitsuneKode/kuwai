@@ -36,6 +36,7 @@ ShellRoot {
     readonly property var wellbeing: Wellbeing   // breaks and bedtime (services/Wellbeing)
     readonly property var memDiary: MemLog       // ~/.local/state/kuwai/memlog/ every 10 min
     readonly property var keyOwner: KeyOwner
+    readonly property var controls: Controls
     readonly property var welcome: Welcome
     readonly property var dimmer: Dim
     readonly property var screenDimmer: Settings.screenDim ? Display : null

@@ -378,8 +378,15 @@ def _check_args(action, args):
             raise ActError("bad_args", detail="number out of range")
         if spec.get("type") == "boolean" and not isinstance(v, bool):
             raise ActError("bad_args")
-        if spec.get("type") == "string" and "pattern" in spec and not (isinstance(v, str) and re.match(spec["pattern"], v)):
-            raise ActError("bad_args")
+        if spec.get("type") == "string":
+            if not isinstance(v, str):
+                raise ActError("bad_args")
+            if "minLength" in spec and len(v) < spec["minLength"]:
+                raise ActError("bad_args")
+            if "maxLength" in spec and len(v) > spec["maxLength"]:
+                raise ActError("bad_args")
+            if "pattern" in spec and not re.match(spec["pattern"], v):
+                raise ActError("bad_args")
 
 
 def _step_action(step):
@@ -428,9 +435,12 @@ def resolve_step(step, desk, origin, apps):
             target = _app_target(e, desk)
             if target:
                 r["window"] = target
-    for k in ("panel", "page", "state", "mode", "level", "delta", "command", "follow"):
+    for k in ("panel", "page", "state", "mode", "level", "delta", "command", "follow",
+              "query", "limit", "from", "since", "format", "ref", "value", "action"):
         if k in args:
             r[k] = args[k]
+    if aid in ("ui.snapshot", "ui.query"):
+        r.setdefault("format", "compact")
     if aid == "window.fullscreen":
         r.setdefault("state", "toggle")
         r.setdefault("mode", "fullscreen")
@@ -463,6 +473,9 @@ def summary(resolved_step, desk, apps):
         "level": r.get("level"),
         "delta": r.get("delta"),
         "command": r.get("command"),
+        "query": r.get("query"),
+        "ref": r.get("ref"),
+        "action": r.get("action"),
     }
     return action["summary"].format(**{k: ("" if v is None else v) for k, v in vals.items()}).replace("  ", " ").strip()
 
@@ -716,6 +729,42 @@ class Executor:
 
     def apps(self):
         return self.b.apps()
+
+    def ui_snapshot(self, args=None, principal="agent:mcp"):
+        opts = dict(args or {})
+        action = cat.BY_ID["ui.query"] if opts.get("query") else cat.BY_ID["ui.snapshot"]
+        _check_args(action, opts)
+        desk = self.desk()
+        why = policy(action, principal, desk, store=self.store, now_ms=self.b.wall_ms())
+        if why:
+            raise ActError(why)
+        opts.setdefault("format", "compact")
+        if desk["privacy"]["locked"] is not False:
+            if opts["format"] == "json":
+                return {"v": 1, "locked": True, "etag": "locked", "total": 0, "controls": []}
+            return {"v": 1, "locked": True, "etag": "locked", "total": 0, "text": ""}
+        if principal.startswith("agent:") and desk["privacy"]["share_active"] is not False:
+            opts["redactUntrusted"] = True
+        fn = "query" if opts.get("query") else "snapshot"
+        ok, raw = self.b.ipc("ui", fn, json.dumps(opts, separators=(",", ":")))
+        if not ok or not str(raw or "").strip():
+            raise ActError("no_shell")
+        try:
+            doc = json.loads(raw)
+        except ValueError as e:
+            raise ActError("no_shell") from e
+        if not isinstance(doc, dict):
+            raise ActError("no_shell")
+        if isinstance(doc.get("controls"), list):
+            for ctrl in doc["controls"]:
+                if isinstance(ctrl, dict) and ctrl.get("secret"):
+                    ctrl.pop("value", None)
+                if opts.get("redactUntrusted") and isinstance(ctrl, dict):
+                    for key in ("name", "value"):
+                        val = ctrl.get(key)
+                        if isinstance(val, dict) and val.get("untrusted"):
+                            ctrl[key] = {"untrusted": True, "withheld": "privacy"}
+        return doc
 
     def plan(self, request):
         desk = self.desk()
@@ -1002,6 +1051,23 @@ class Executor:
         kuwai_lua = b.has_kuwai_lua()
         if aid == "desk.state":
             return True
+        if aid in ("ui.snapshot", "ui.query"):
+            opts = {k: r[k] for k in ("panel", "query", "limit", "from", "since", "format") if k in r}
+            if desk["privacy"]["share_active"] is not False:
+                opts["redactUntrusted"] = True
+            ok, out = b.ipc("ui", "query" if aid == "ui.query" else "snapshot", json.dumps(opts, separators=(",", ":")))
+            if ok and out.strip():
+                try:
+                    ctx["ui"] = json.loads(out)
+                except ValueError:
+                    return False
+            return ok
+        if aid == "ui.set":
+            ok, _ = write(b.ipc, "test", "controlSet", r["ref"], json.dumps(r["value"], separators=(",", ":")), "false")
+            return ok
+        if aid == "ui.press":
+            ok, _ = write(b.ipc, "test", "controlPress", r["ref"], r.get("action", "press"), "false")
+            return ok
         if aid == "workspace.go":
             if kuwai_lua and r.get("n"):
                 return dispatch("kuwai.desktop(%s, %s)" % (lua_int(r["n"], 1, 10), lua_str(r["monitor"])))

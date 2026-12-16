@@ -1328,6 +1328,319 @@
         "how": "put back the workspace each monitor showed and the focused window",
         "kind": "journal"
       }
+    },
+    {
+      "args": {
+        "additionalProperties": false,
+        "properties": {
+          "format": {
+            "enum": [
+              "compact",
+              "json"
+            ],
+            "type": "string"
+          },
+          "from": {
+            "maximum": 10000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "limit": {
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "panel": {
+            "enum": [
+              "calendar",
+              "power",
+              "launcher",
+              "settings",
+              "system",
+              "theme",
+              "keys",
+              "switcher",
+              "updates",
+              "media",
+              "timer",
+              "agents",
+              "usage",
+              "read",
+              "cleanup",
+              "meeting",
+              "commands",
+              "kura",
+              "notifications",
+              "controls",
+              "sound",
+              "clipboard",
+              "assistant"
+            ],
+            "type": "string"
+          },
+          "query": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "since": {
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "events": [],
+      "id": "ui.snapshot",
+      "idempotent": true,
+      "note": "",
+      "post": [],
+      "pre": [
+        "shell_running"
+      ],
+      "principals": [
+        "owner-voice",
+        "owner-key",
+        "kuu",
+        "agent:*"
+      ],
+      "reads_screen": false,
+      "sinks": [],
+      "summary": "Read UI controls",
+      "tier": 0,
+      "timeout_ms": 1000,
+      "undo": {
+        "how": "reads only",
+        "kind": "none"
+      }
+    },
+    {
+      "args": {
+        "additionalProperties": false,
+        "properties": {
+          "format": {
+            "enum": [
+              "compact",
+              "json"
+            ],
+            "type": "string"
+          },
+          "from": {
+            "maximum": 10000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "limit": {
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "panel": {
+            "enum": [
+              "calendar",
+              "power",
+              "launcher",
+              "settings",
+              "system",
+              "theme",
+              "keys",
+              "switcher",
+              "updates",
+              "media",
+              "timer",
+              "agents",
+              "usage",
+              "read",
+              "cleanup",
+              "meeting",
+              "commands",
+              "kura",
+              "notifications",
+              "controls",
+              "sound",
+              "clipboard",
+              "assistant"
+            ],
+            "type": "string"
+          },
+          "query": {
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "since": {
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "events": [],
+      "id": "ui.query",
+      "idempotent": true,
+      "note": "",
+      "post": [],
+      "pre": [
+        "shell_running"
+      ],
+      "principals": [
+        "owner-voice",
+        "owner-key",
+        "kuu",
+        "agent:*"
+      ],
+      "reads_screen": false,
+      "sinks": [],
+      "summary": "Search UI controls for {query}",
+      "tier": 0,
+      "timeout_ms": 1000,
+      "undo": {
+        "how": "reads only",
+        "kind": "none"
+      }
+    },
+    {
+      "args": {
+        "additionalProperties": false,
+        "properties": {
+          "panel": {
+            "enum": [
+              "calendar",
+              "power",
+              "launcher",
+              "settings",
+              "system",
+              "theme",
+              "keys",
+              "switcher",
+              "updates",
+              "media",
+              "timer",
+              "agents",
+              "usage",
+              "read",
+              "cleanup",
+              "meeting",
+              "commands",
+              "kura",
+              "notifications",
+              "controls",
+              "sound",
+              "clipboard",
+              "assistant"
+            ],
+            "type": "string"
+          },
+          "ref": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "value": {}
+        },
+        "required": [
+          "ref",
+          "value"
+        ],
+        "type": "object"
+      },
+      "events": [],
+      "id": "ui.set",
+      "idempotent": true,
+      "note": "tier 2: refused until confirmation cards land; available to the test harness",
+      "post": [],
+      "pre": [
+        "unlocked",
+        "shell_running"
+      ],
+      "principals": [
+        "owner-voice",
+        "owner-key",
+        "agent:*"
+      ],
+      "reads_screen": false,
+      "sinks": [],
+      "summary": "Set {ref}",
+      "tier": 2,
+      "timeout_ms": 2000,
+      "undo": {
+        "how": "set the control back to its previous value",
+        "kind": "previous"
+      }
+    },
+    {
+      "args": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "pattern": "^[a-z][a-z0-9_-]{0,31}$",
+            "type": "string"
+          },
+          "panel": {
+            "enum": [
+              "calendar",
+              "power",
+              "launcher",
+              "settings",
+              "system",
+              "theme",
+              "keys",
+              "switcher",
+              "updates",
+              "media",
+              "timer",
+              "agents",
+              "usage",
+              "read",
+              "cleanup",
+              "meeting",
+              "commands",
+              "kura",
+              "notifications",
+              "controls",
+              "sound",
+              "clipboard",
+              "assistant"
+            ],
+            "type": "string"
+          },
+          "ref": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref"
+        ],
+        "type": "object"
+      },
+      "events": [],
+      "id": "ui.press",
+      "idempotent": false,
+      "note": "tier 2: refused until confirmation cards land; available to the test harness",
+      "post": [],
+      "pre": [
+        "unlocked",
+        "shell_running"
+      ],
+      "principals": [
+        "owner-voice",
+        "owner-key",
+        "agent:*"
+      ],
+      "reads_screen": false,
+      "sinks": [],
+      "summary": "Press {ref}",
+      "tier": 2,
+      "timeout_ms": 2000,
+      "undo": {
+        "how": "a button press is not automatically undone",
+        "kind": "none"
+      }
     }
   ],
   "aliases": [

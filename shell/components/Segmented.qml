@@ -7,8 +7,10 @@
 import QtQuick
 import Quickshell
 import QtQuick.Layouts
-import QtQuick.Controls as Controls
+import QtQuick.Controls as QtControls
 import qs.config
+import "../services/change.mjs" as Change
+import "../services/controlsRegistry.mjs" as ControlRegistry
 
 Rectangle {
     id: seg
@@ -17,6 +19,14 @@ Rectangle {
     property string current: ""
     property string label: ""
     property Item downTarget: null
+    property string agentRef: ""
+    property string agentPanel: ""
+    property string agentGroup: ""
+    property string agentConfirm: ""
+    property bool agentSecret: false
+    property bool agentHidden: false
+    property bool agentUntrusted: false
+    property string _regId: ""
     readonly property string rowLabel: {
         if (seg.label) return seg.label;
         for (let p = seg.parent, k = 0; p && k < 4; p = p.parent, k++)
@@ -24,6 +34,24 @@ Rectangle {
         return "";
     }
     signal picked(string id)
+    signal changeRequested(var value, var details)
+
+    function request(value, reason, source) {
+        if (!seg.enabled) return false;
+        const id = String(value === undefined || value === null ? "" : value);
+        if (!id) return false;
+        const opts = seg.options || [];
+        let found = false;
+        for (let i = 0; i < opts.length; i++) {
+            if (opts[i] && String(opts[i].id) === id) { found = true; break; }
+        }
+        if (!found) return false;
+        const details = Change.details(reason || "program", source || "person");
+        seg.changeRequested(id, details);
+        if (details.cancelled) return false;
+        seg.picked(id);
+        return true;
+    }
 
     readonly property int pad: 4
     implicitHeight: Math.max(36, Math.ceil(Theme.tBody * Theme.textScale) + 16)
@@ -44,7 +72,7 @@ Rectangle {
     readonly property bool compact: width < naturalSum + pad * 2 - 1
     // Too narrow for its segments: the same choice as a drop-down, drawn as
     // the rest of the shell is (the toolkit's own is a white box).
-    Controls.ComboBox {
+    QtControls.ComboBox {
         id: drop
         anchors.fill: parent
         visible: seg.compact
@@ -54,7 +82,7 @@ Rectangle {
         currentIndex: seg.options.findIndex(o => o.id === seg.current)
         font.pixelSize: Math.round(Theme.tBody * Theme.textScale)
         Accessible.name: seg.rowLabel || "Choose section"
-        onActivated: seg.picked(currentValue)
+        onActivated: seg.request(currentValue, "select", "person")
         background: Item {}
         contentItem: Label {
             leftPadding: 12; rightPadding: 28
@@ -70,7 +98,7 @@ Rectangle {
             size: Theme.glyphS
             color: Theme.textSecondary
         }
-        delegate: Controls.ItemDelegate {
+        delegate: QtControls.ItemDelegate {
             id: choice
             required property var modelData
             required property int index
@@ -86,7 +114,7 @@ Rectangle {
                 size: Theme.tBody; weight: choice.index === drop.currentIndex ? Theme.wSemibold : Theme.wRegular
             }
         }
-        popup: Controls.Popup {
+        popup: QtControls.Popup {
             y: drop.height + 4
             width: drop.width
             padding: 4
@@ -130,7 +158,20 @@ Rectangle {
     function measureLater() { Qt.callLater(() => { if (seg && typeof seg.measure === "function" && typeof seg.pickCurrent === "function") seg.measure(); }); }
     function placeLater() { Qt.callLater(() => { if (seg && typeof seg.place === "function") seg.place(true); }); }
     onExtraChanged: placeLater()
-    Component.onCompleted: placeLater()
+    Component.onCompleted: {
+        placeLater();
+        seg._regId = ControlRegistry.registerControl(seg, {
+            role: "segmented",
+            name: () => seg.Accessible.name,
+            value: () => seg.current,
+            enabled: () => seg.enabled,
+            actions: ["select", "set"],
+            items: () => (seg.options || []).map(o => ({ id: String(o.id), label: String(o.label || o.id) })),
+            request: (v, r, s) => seg.request(v, r, s),
+            invokeAction: (act, args, src) => seg.request(args && args.value !== undefined ? args.value : args, "program", src),
+        });
+    }
+    Component.onDestruction: ControlRegistry.unregisterControl(seg._regId)
     function place(snap) {
         if (!currentItem) return;
         if (snap) { px.snap(currentItem.x); pw.snap(currentItem.width); }
@@ -205,13 +246,13 @@ Rectangle {
                     id: optArea
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: seg.picked(opt.modelData.id)
+                    onClicked: seg.request(opt.modelData.id, "press", "person")
                 }
                 Accessible.role: Accessible.PageTab
                 Accessible.name: opt.modelData.label
                 Accessible.description: (opt.modelData.badge || 0) > 0 ? String(opt.modelData.badge) : ""
                 Accessible.selected: opt.on
-                Accessible.onPressAction: seg.picked(opt.modelData.id)
+                Accessible.onPressAction: seg.request(opt.modelData.id, "program", "person")
             }
         }
     }
@@ -226,7 +267,7 @@ Rectangle {
         activate: false
         count: seg.options.length
         current: seg.options.findIndex(o => o.id === seg.current)
-        onMoved: i => seg.picked(seg.options[i].id)
+        onMoved: i => seg.request(seg.options[i].id, "key", "person")
     }
     function leaveDown() {
         const to = seg.downTarget && seg.downTarget.visible && seg.downTarget.enabled ? seg.downTarget : seg.nextItemInFocusChain(true);

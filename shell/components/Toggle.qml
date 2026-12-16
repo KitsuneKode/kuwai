@@ -5,13 +5,49 @@
 //   Toggle { on: Settings.clock24; onToggled: Settings.set("clock24", !Settings.clock24) }
 import QtQuick
 import qs.config
+import "../services/change.mjs" as Change
+import "../services/controlsRegistry.mjs" as ControlRegistry
 
 Item {
     id: t
     property bool on: false
     property bool enabled: true
     property string label: ""         // what it switches, for screen readers
+    property string agentRef: ""
+    property string agentPanel: ""
+    property string agentGroup: ""
+    property string agentConfirm: ""
+    property bool agentSecret: false
+    property bool agentHidden: false
+    property bool agentUntrusted: false
+    property string _regId: ""
     signal toggled()
+    signal changeRequested(var value, var details)
+
+    function request(value, reason, source) {
+        if (!t.enabled) return false;
+        const next = value === undefined ? !t.on : !!value;
+        const details = Change.details(reason || "program", source || "person");
+        t.changeRequested(next, details);
+        if (details.cancelled) return false;
+        if (next !== t.on) t.toggled();
+        return true;
+    }
+
+    Component.onCompleted: {
+        t._regId = ControlRegistry.registerControl(t, {
+            role: "switch",
+            name: () => t.Accessible.name,
+            value: () => t.on,
+            enabled: () => t.enabled,
+            actions: ["toggle", "set"],
+            request: (v, r, s) => t.request(v, r, s),
+            invokeAction: (act, args, src) => act === "set" && args && args.value !== undefined
+                ? t.request(!!args.value, "program", src)
+                : t.request(!t.on, "program", src),
+        });
+    }
+    Component.onDestruction: ControlRegistry.unregisterControl(t._regId)
 
     implicitWidth: 42
     implicitHeight: 26
@@ -49,7 +85,7 @@ Item {
         anchors.margins: -4
         enabled: t.enabled
         cursorShape: Qt.PointingHandCursor
-        onClicked: t.toggled()
+        onClicked: t.request(!t.on, "press", "person")
     }
 
     // Keyboard and screen readers: a switch; Space/Enter flips it.
@@ -64,8 +100,8 @@ Item {
             if (typeof p.label === "string" && p.label) return p.label;
         return "";
     }
-    Accessible.onToggleAction: if (t.enabled) t.toggled()
-    Accessible.onPressAction: if (t.enabled) t.toggled()
-    Keys.onPressed: e => { if (t.enabled && (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) { t.toggled(); e.accepted = true; } }
+    Accessible.onToggleAction: if (t.enabled) t.request(!t.on, "program", "person")
+    Accessible.onPressAction: if (t.enabled) t.request(!t.on, "program", "person")
+    Keys.onPressed: e => { if (t.enabled && (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) { t.request(!t.on, "key", "person"); e.accepted = true; } }
     FocusRing { cornerRadius: 13 }
 }

@@ -1,6 +1,8 @@
 import QtQuick
 import qs.config
 import qs.components
+import "../../services/change.mjs" as Change
+import "../../services/controlsRegistry.mjs" as ControlRegistry
 
 FocusScope {
     id: field
@@ -15,13 +17,48 @@ FocusScope {
     property bool readOnly: false
     property int maximumLength: 512
     property bool takesEscape: false
+    property string agentRef: ""
+    property string agentPanel: ""
+    property string agentGroup: ""
+    property string agentConfirm: ""
+    property bool agentSecret: secret
+    property bool agentHidden: false
+    property bool agentUntrusted: false
+    property string _regId: ""
     readonly property bool typing: input.activeFocus
     signal accepted()
     signal edited()
     signal escaped()
+    signal changeRequested(var value, var details)
 
-    function clear() { input.text = ""; }
+    function request(value, reason, source) {
+        if (field.readOnly || !field.enabled) return false;
+        const next = String(value === undefined || value === null ? "" : value);
+        const details = Change.details(reason || "program", source || "person");
+        field.changeRequested(next, details);
+        if (details.cancelled) return false;
+        input.text = next;
+        return true;
+    }
+
+    function clear() { field.request("", "program", "person"); }
     function take() { input.forceActiveFocus(); }
+
+    Component.onCompleted: {
+        field._regId = ControlRegistry.registerControl(field, {
+            role: "field",
+            name: () => field.name || field.placeholder,
+            value: () => input.text,
+            enabled: () => field.enabled && !field.readOnly,
+            secret: () => field.secret || field.agentSecret,
+            actions: ["set", "clear"],
+            request: (v, r, s) => field.request(v, r, s),
+            invokeAction: (act, args, src) => act === "clear"
+                ? field.request("", "program", src)
+                : field.request(args && args.value !== undefined ? args.value : args, "program", src),
+        });
+    }
+    Component.onDestruction: ControlRegistry.unregisterControl(field._regId)
 
     implicitWidth: Theme.sp(240)
     implicitHeight: Theme.sp(34)
