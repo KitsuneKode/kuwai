@@ -499,6 +499,12 @@ FocusScope {
                     }
                 }
                 SettingsRow {
+                    key: "limitLapseHints"
+                    visible: Settings.limitAlerts
+                    label: "Unused quota hints"; detail: "One quiet moment when a week or month resets soon with a lot left"
+                    Toggle { on: Settings.limitLapseHints; onToggled: Settings.set("limitLapseHints", !Settings.limitLapseHints) }
+                }
+                SettingsRow {
                     key: "agentBudget"
                     label: "Daily agent budget"; detail: "Estimated at list prices"
                     Segmented {

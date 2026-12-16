@@ -1,6 +1,8 @@
 import QtQuick
 import qs.config
 import "wheelPick.mjs" as W
+import "../services/change.mjs" as Change
+import "../services/controlsRegistry.mjs" as ControlRegistry
 
 Item {
     id: wheel
@@ -14,9 +16,18 @@ Item {
     property int rows: 5
     property real inkWidth: width
     property real inkX: (width - inkWidth) / 2
+    property string agentRef: ""
+    property string agentPanel: ""
+    property string agentGroup: ""
+    property string agentConfirm: ""
+    property bool agentSecret: false
+    property bool agentHidden: false
+    property bool agentUntrusted: false
+    property string _regId: ""
     signal picked(int index)
     signal accepted()
     signal sideways(int by)
+    signal changeRequested(var value, var details)
 
     readonly property int count: model ? model.length : 0
     readonly property int current: W.indexAt(pos.value, count, loop)
@@ -34,10 +45,43 @@ Item {
 
     property bool ticking: false
     Spring { id: pos; tier: wheel.ticking ? Theme.springFast : Theme.springModerate; epsilon: 0.002 }
-    Component.onCompleted: pos.snap(W.offsetFor(value, 0, count, loop))
+    Component.onCompleted: {
+        pos.snap(W.offsetFor(value, 0, count, loop));
+        wheel._regId = ControlRegistry.registerControl(wheel, {
+            role: "spinbox",
+            name: () => wheel.name || wheel.Accessible.name,
+            value: () => wheel.count ? String(wheel.model[wheel.current]) : wheel.value,
+            enabled: () => wheel.enabled,
+            actions: ["set", "increase", "decrease"],
+            request: (v, r, s) => wheel.request(v, r, s),
+            invokeAction: (act, args, src) => {
+                if (act === "increase") return wheel.request(W.indexAt(W.stepBy(pos.target, 1, count, loop), count, loop), "program", src);
+                if (act === "decrease") return wheel.request(W.indexAt(W.stepBy(pos.target, -1, count, loop), count, loop), "program", src);
+                if (args && args.value !== undefined) return wheel.request(args.value, "program", src);
+                return false;
+            },
+        });
+    }
+    Component.onDestruction: ControlRegistry.unregisterControl(wheel._regId)
     onValueChanged: {
         if (area.dragging || W.indexAt(pos.target, count, loop) === value) return;
         pos.target = W.offsetFor(value, pos.value, count, loop);
+    }
+
+    function request(nextVal, reason, source) {
+        if (!wheel.enabled || count <= 0) return false;
+        let idx = Number(nextVal);
+        if (!Number.isFinite(idx) && wheel.model) {
+            idx = wheel.model.indexOf(String(nextVal));
+        }
+        if (!Number.isFinite(idx) || idx < 0) return false;
+        const target = W.offsetFor(Math.round(idx), pos.value, count, loop);
+        const i = W.indexAt(target, count, loop);
+        const details = Change.details(reason || "program", source || "person");
+        wheel.changeRequested(i, details);
+        if (details.cancelled) return false;
+        go(target, undefined, true);
+        return true;
     }
 
     function go(target, velocity, tick) {

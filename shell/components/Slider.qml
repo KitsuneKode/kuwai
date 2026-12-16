@@ -13,6 +13,8 @@
 // step it. `value` is 0..1 (or from..to); the parent applies `moved(v)`.
 import QtQuick
 import qs.config
+import "../services/change.mjs" as Change
+import "../services/controlsRegistry.mjs" as ControlRegistry
 
 Item {
     id: s
@@ -28,10 +30,48 @@ Item {
     property string valueText: Math.round(norm(value) * 100) + "%"
     property color fillColor: Theme.wash(3)
     property bool dim: false                  // muted: the fill goes quiet
+    property string agentRef: ""
+    property string agentPanel: ""
+    property string agentGroup: ""
+    property string agentConfirm: ""
+    property bool agentSecret: false
+    property bool agentHidden: false
+    property bool agentUntrusted: false
+    property string _regId: ""
     signal moved(real value)
+    signal changeRequested(var value, var details)
     // Right-click: a secondary action on the whole track (audio: mute), as
     // in Omarchy's PanelSlider. Dragging stays on the left button.
     signal rightClicked()
+
+    function request(v, reason, source) {
+        const lo = Math.min(s.from, s.to), hi = Math.max(s.from, s.to);
+        const clamped = Math.max(lo, Math.min(hi, Number(v)));
+        if (!Number.isFinite(clamped)) return false;
+        const details = Change.details(reason || "program", source || "person");
+        s.changeRequested(clamped, details);
+        if (details.cancelled) return false;
+        s.moved(clamped);
+        return true;
+    }
+
+    Component.onCompleted: {
+        s._regId = ControlRegistry.registerControl(s, {
+            role: "slider",
+            name: () => s.label || s.Accessible.name,
+            value: () => s.value,
+            enabled: () => s.enabled,
+            actions: ["set", "increase", "decrease"],
+            request: (v, r, src) => s.request(v, r, src),
+            invokeAction: (act, args, src) => {
+                if (act === "increase") return s.nudge(1, "program", src);
+                if (act === "decrease") return s.nudge(-1, "program", src);
+                if (args && args.value !== undefined) return s.request(args.value, "program", src);
+                return false;
+            },
+        });
+    }
+    Component.onDestruction: ControlRegistry.unregisterControl(s._regId)
 
     readonly property bool active: area.pressed
     readonly property bool hot: area.containsMouse || area.pressed
@@ -149,7 +189,7 @@ Item {
             dragged = true;
             const f = fractionAt(mouse.x, mouse.y);
             shown.snap(f);                       // glued to the pointer
-            s.moved(s.denorm(f));
+            s.request(s.denorm(f), "drag", "person");
         }
         onReleased: mouse => {
             if (mouse.button === Qt.RightButton) return;
@@ -157,7 +197,7 @@ Item {
             // A click: spring there.
             const f = fractionAt(mouse.x, mouse.y);
             shown.target = f;
-            s.moved(s.denorm(f));
+            s.request(s.denorm(f), "press", "person");
         }
         // Scrolling scrolls the page, not the slider under the pointer on its
         // way past (that set brightness to nothing while you scrolled
@@ -173,7 +213,7 @@ Item {
             }
             const d = (wheel.angleDelta.y || -wheel.angleDelta.x) / 120;
             const f = Math.max(0, Math.min(1, s.norm(s.value) + d * Math.max(0.01, s.stepSize / Math.abs(s.to - s.from || 1)) * 5));
-            s.moved(s.denorm(f));
+            s.request(s.denorm(f), "wheel", "person");
         }
     }
     property real lastPassWheel: 0
@@ -190,9 +230,9 @@ Item {
     Accessible.name: s.label + (s.valueText ? ", " + s.valueText : "")
     Accessible.onIncreaseAction: s.nudge(1)
     Accessible.onDecreaseAction: s.nudge(-1)
-    function nudge(dir) {
+    function nudge(dir, reason, source) {
         const span = s.to - s.from, step = Math.max(Math.abs(s.stepSize), Math.abs(span) / 20) * (span < 0 ? -1 : 1);
-        s.moved(Math.max(Math.min(s.from, s.to), Math.min(Math.max(s.from, s.to), s.value + dir * step)));
+        return s.request(s.value + dir * step, reason || "program", source || "person");
     }
     Keys.onPressed: e => {
         const span = s.to - s.from, big = (e.modifiers & Qt.ShiftModifier) || e.key === Qt.Key_PageUp || e.key === Qt.Key_PageDown;
@@ -204,8 +244,7 @@ Item {
         else if (e.key === Qt.Key_Home) v = s.from;
         else if (e.key === Qt.Key_End) v = s.to;
         if (v === null) return;
-        const lo = Math.min(s.from, s.to), hi = Math.max(s.from, s.to);
-        s.moved(Math.max(lo, Math.min(hi, v)));
+        s.request(v, "key", "person");
         e.accepted = true;
     }
     FocusRing { cornerRadius: track.radius }
