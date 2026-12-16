@@ -80,6 +80,7 @@ Item {
     z: 25
 
     Spring { id: t; tier: Theme.surfaceIn; epsilon: 0.001 }
+    readonly property real progress: t.value
     onVisibleChanged: if (!visible && !open) {
         entry = null;
         full = "";
@@ -88,6 +89,7 @@ Item {
     }
     onOpenChanged: {
         if (!open) resetText();
+        else if (!editing) ql.forceActiveFocus();
         t.target = open ? 1 : 0;
         if (Theme.reduceMotion) t.settle();
     }

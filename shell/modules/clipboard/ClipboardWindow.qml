@@ -262,8 +262,8 @@ PanelWindow {
             y: win.pull > 0 ? -win.pull : 0
             width: win.shelfW
             height: win.shelfH
-            opacity: (panel.setup ? 0 : Math.max(0, Math.min(1, (win.m - 0.5) / 0.4))) * (1 - 0.5 * Math.min(1, Math.max(0, win.pull) / Math.max(80, win.shelfH * 0.35)))
-            visible: opacity > 0.01 || panel.open || win.dragClosing
+            opacity: (panel.setup ? 0 : Math.max(0, Math.min(1, (win.m - 0.5) / 0.4))) * (1 - 0.5 * Math.min(1, Math.max(0, win.pull) / Math.max(80, win.shelfH * 0.35))) * (panel.quickLook ? Math.max(0, 1 - panel.quickLook.progress) : 1)
+            visible: opacity > 0.01 || ((panel.open && !panel.qlOpen) || win.dragClosing)
             sourceComponent: shelfBody
         }
         Loader {
