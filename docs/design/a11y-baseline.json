@@ -1,6 +1,6 @@
 {
   "totals": {
-    "unnamed_interactive": 2,
+    "unnamed_interactive": 0,
     "adhoc_keys": 326
   },
   "files": {
@@ -194,7 +194,6 @@
       "adhoc_keys": 7
     },
     "shell/modules/island/OutputCard.qml": {
-      "unnamed_interactive": 2,
       "adhoc_keys": 1
     },
     "shell/modules/island/PackagesView.qml": {
