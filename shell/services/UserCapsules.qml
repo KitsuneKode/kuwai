@@ -26,13 +26,14 @@ Singleton {
     }
     Timer { interval: 15000; repeat: true; running: Object.keys(root.raw).length > 0; onTriggered: root.now = Date.now() }
 
-    function activate() {
-        const c = latest;
+    function activate(name) {
+        const c = name ? items.find(i => i.name === name) : latest;
         if (!c) return;
         if (c.url) { if (Links.safeLink(c.url)) Apps.open(c.url); }
         else if (Array.isArray(c.run) && c.run.length) Apps.run(c.run);
     }
-    function dismiss() {
-        if (latest) Quickshell.execDetached([Paths.bin + "/kuwai-ext", "capsule", "clear", latest.name]);
+    function dismiss(name) {
+        const c = name ? items.find(i => i.name === name) : latest;
+        if (c) Quickshell.execDetached([Paths.bin + "/kuwai-ext", "capsule", "clear", c.name]);
     }
 }

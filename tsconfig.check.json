@@ -80,6 +80,7 @@
     "shell/services/screenDim.mjs",
     "shell/services/keychord.mjs",
     "shell/services/keynav.mjs",
+    "shell/services/launcherSearch.mjs",
     "shell/services/layers.mjs",
     "shell/services/media.mjs",
     "shell/services/kittyFeed.mjs",

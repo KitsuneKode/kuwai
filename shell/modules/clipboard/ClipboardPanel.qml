@@ -676,10 +676,20 @@ Scope {
         target: Clipboard
         function onCopied(e) {
             if (Clipboard.open) return;
+            if (e && e.kind === "image" && Date.now() - Notifs.lastShotAt < 2500) return;
             root.toastEntry = e;
             root.toastScreen = Screens.focused;
             root.toasting = true;
             toastTimer.restart();
+        }
+    }
+    Connections {
+        target: Notifs
+        function onLastShotAtChanged() {
+            if (root.toasting && root.toastEntry && root.toastEntry.kind === "image") {
+                root.toasting = false;
+                toastTimer.stop();
+            }
         }
     }
     Timer { id: toastTimer; interval: 1900; onTriggered: root.toasting = false }

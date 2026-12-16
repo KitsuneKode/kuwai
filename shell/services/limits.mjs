@@ -145,9 +145,37 @@ export function summarizeLimits(part, now) {
 }
 
 /**
- * @typedef {LimitEntry & { usedPct?: number }} ApproachingEntry
+ * @typedef {LimitEntry & { usedPct?: number, durationMins?: number, kind?: string }} ApproachingEntry
  * @typedef {{ key: string, id: string, brand: string, tint: string, name: string, account: string, resetsAt: number, windowLabel: string, source: string, tone: "soon" | "out" | "near", usedPct: number, label: string }} CarouselLimit
  */
+
+export const SHORT_WINDOW_MINS = 1440;
+export const RESET_SOON_PILL_MS = 2 * 3600000;
+const LONG_WINDOW_RE = /\b(?:week|weekly|month|monthly|7[- ]?day|30[- ]?day)\b/i;
+
+/**
+ * @param {ApproachingEntry | null | undefined} entry
+ * @param {number} now
+ * @param {number} [thresholdPct]
+ * @returns {boolean}
+ */
+export function shouldPinLimit(entry, now, thresholdPct) {
+    if (!entry || !entry.name) return false;
+    const r = Number(entry.resetsAt || 0);
+    if (r > 0 && r <= now) return false;
+    const pct = Number(entry.usedPct || 0);
+    if (pct >= 99.5) return true;
+    const thresh = thresholdPct && thresholdPct > 0 ? thresholdPct : 80;
+    if (pct < thresh) return false;
+    const inMs = r > now ? r - now : Infinity;
+    if (inMs <= RESET_SOON_PILL_MS) return true;
+    const mins = Number(entry.durationMins || 0);
+    if (mins > 0) return mins <= SHORT_WINDOW_MINS;
+    const kind = String(entry.kind || "").toLowerCase();
+    const label = String(entry.windowLabel || "");
+    if (kind === "weekly" || kind === "monthly" || LONG_WINDOW_RE.test(label)) return false;
+    return inMs <= SHORT_WINDOW_MINS * 60000;
+}
 
 /**
  * @param {LimitEntry[]} quotaExhausted
@@ -155,9 +183,10 @@ export function summarizeLimits(part, now) {
  * @param {LimitEntry[]} sessionLimited
  * @param {number} now
  * @param {number} soonMs
+ * @param {number} [thresholdPct]
  * @returns {CarouselLimit[]}
  */
-export function carouselLimits(quotaExhausted, quotaApproaching, sessionLimited, now, soonMs) {
+export function carouselLimits(quotaExhausted, quotaApproaching, sessionLimited, now, soonMs, thresholdPct) {
     const part = partitionLimits(quotaExhausted, sessionLimited, now, soonMs);
     /** @type {Record<string, boolean>} */
     const seen = {};
@@ -180,9 +209,7 @@ export function carouselLimits(quotaExhausted, quotaApproaching, sessionLimited,
     /** @type {ApproachingEntry[]} */
     const nearList = [];
     for (const x of quotaApproaching || []) {
-        if (!x || !x.name) continue;
-        const r = Number(x.resetsAt || 0);
-        if (r > 0 && r <= now) continue;
+        if (!shouldPinLimit(x, now, thresholdPct)) continue;
         const k = String(x.id || x.name).toLowerCase() + "|" + String(x.account || "").toLowerCase();
         if (seen[k]) continue;
         seen[k] = true;

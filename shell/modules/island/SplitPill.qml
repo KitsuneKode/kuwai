@@ -13,9 +13,19 @@ Item {
     required property var split
     property string name
     property string panel: ""
+    property bool pullable: true
     function openPanel(how = "pointer") {
         if (name === "calc") Island.prefill = "= ";
+        if (name === "limits" && split.limitActive && split.limitActive.id) Limits.usageTab = split.limitActive.id;
         if (panel) Island.open(panel, split.bar.screenName, how);
+    }
+    function pullOpen(how = "pointer") {
+        if (panel) { openPanel(how); return; }
+        if (name === "caffeine") { Notifs.openControls("", how, split.bar.screenName); return; }
+        if (name === "shelf") { Island.shelfShow(split.bar.screenName); return; }
+        if (name === "min") { split.pinHoverCard("min"); return; }
+        if (name === "custom") { split.pinHoverCard("custom"); return; }
+        activate(how);
     }
     function activate(how = "pointer") {
         if (name === "limits") {
@@ -124,9 +134,10 @@ Item {
     DragHandler {
         id: pullDrag
         parent: hitTarget
-        enabled: pill.enabled && (pill.panel !== "" || pill.dismissible || pill.cycles || pill.mergeable)
+        enabled: pill.enabled && (pill.pullable || pill.panel !== "" || pill.dismissible || pill.cycles || pill.mergeable)
         target: null
         dragThreshold: 4
+        grabPermissions: PointerHandler.CanTakeOverFromItems | PointerHandler.CanTakeOverFromHandlersOfDifferentType
         property real grabY: 0
         property real grabX: 0
         property real rawX: 0
@@ -188,8 +199,8 @@ Item {
                 Qt.callLater(() => { if (ended === gesture && pill.enabled && split.atRest && !active) pill.dismissed(); });
                 return;
             }
-            if (outcome === "open" && pill.panel !== "") Qt.callLater(() => {
-                if (ended === gesture && pill.enabled && split.atRest && !active) pill.openPanel();
+            if (outcome === "open" && (pill.pullable || pill.panel !== "")) Qt.callLater(() => {
+                if (ended === gesture && pill.enabled && split.atRest && !active) pill.pullOpen();
             });
         }
         onTranslationChanged: {
@@ -203,9 +214,10 @@ Item {
                 pull.snap(0);
                 return;
             }
-            if (axis === "y" && (pill.panel !== "" || pill.dismissible)) {
+            if (axis === "y" && (pill.pullable || pill.panel !== "" || pill.dismissible)) {
                 const d = grabY + rawY, L = pill.pullLine;
-                pull.snap(d <= 0 ? (pill.dismissible ? d : -Theme.swipeDamp(-d) * 0.25) : pill.panel !== "" ? (d <= L ? d : L + (d - L) * L * 0.55 / (L + 0.55 * (d - L))) : Theme.swipeDamp(d) * 0.25);
+                const canDown = pill.pullable || pill.panel !== "";
+                pull.snap(d <= 0 ? (pill.dismissible ? d : -Theme.swipeDamp(-d) * 0.25) : canDown ? (d <= L ? d : L + (d - L) * L * 0.55 / (L + 0.55 * (d - L))) : Theme.swipeDamp(d) * 0.25);
                 swipeX.snap(0);
             }
         }

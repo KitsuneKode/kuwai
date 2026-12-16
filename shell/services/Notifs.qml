@@ -29,6 +29,7 @@ import "cardDeferral.mjs" as Defer
 
 Singleton {
     property real copyAskedAt: 0
+    property real lastShotAt: 0
     property real muxAt: 0
     Timer {
         id: copyFallback
@@ -172,6 +173,7 @@ Singleton {
             return;
         }
         const a = NotifAdapters.adapt(n);
+        if (a.shot) { lastShotAt = Date.now(); copyFallback.stop(); }
         if (a.silent) {
             // The clipboard pill says it, with what was copied (a thumbnail,
             // the text): one "Copied", not a bare one here and that one too.
@@ -263,14 +265,19 @@ Singleton {
         return p === "notch" && Settings.notifSurface === "both" && !fullscreenNow && !Triage.isAgent(i);
     }
     function deliver(item, calm) {
-        // Agents finishing or waiting are a moment in the island (kittymux's
-        // own panes already are, from its inbox).
-        if (item.app === "T3 Code") Moments.agentNote(item);
-        // A kittymux pane: its popup is kittymux's decision (not for an idle
-        // notice, a repeat, a short run, or the pane you're looking at), so
-        // the notch says it then, once.
-        else if (item.jump) Moments.kittyNote(item);
-        else if (!calm && islandFor(item)) showPeek(item);
+        if (!item.popup) {
+            const onIsland = Settings.bar === "island" && !Settings.islandTucked;
+            const place = placeOf(item);
+            if (item.app === "T3 Code") {
+                if (onIsland && (place === "notch" || place === "none")) Moments.agentNote(item);
+            } else if (item.jump) {
+                if (onIsland && (place === "notch" || place === "none")) Moments.kittyNote(item);
+            } else if (!calm && islandFor(item)) {
+                showPeek(item);
+            } else if (!calm && onIsland && place === "notch" && Triage.isAgent(item) && item.app !== "Assistant") {
+                showPeek(item);
+            }
+        }
         arrived(item);
     }
 

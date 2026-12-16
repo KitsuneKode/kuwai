@@ -33,6 +33,7 @@ import "../../services/calcTape.mjs" as CalcTape
 import "../../services/readline.mjs" as Readline
 import "../../services/symbols.mjs" as Symbols
 import "../../services/kuraClient.mjs" as K
+import "../../services/launcherSearch.mjs" as WebSearch
 import "launcherModes.mjs" as Modes
 import "launcher"
 
@@ -87,22 +88,48 @@ FocusScope {
         fileGen++;
         fileHits = [];
         if (!recalling) tapeSel = -1;
-        if (Modes.searchesFiles(query) || kuraAsk) fileSoon.restart(); else fileSoon.stop();
+        if ((Modes.searchesFiles(query) || kuraAsk) && !webBang) fileSoon.restart(); else fileSoon.stop();
         if (hasQalc && !calcHit && Calc.looksLikeMath(calcQuery)) qalcSoon.restart();
         else { qalcSoon.stop(); qalcOut = ""; qalcFor = ""; }
     }
-    Timer { id: fileSoon; interval: 160; onTriggered: { if (!launcher.kuraDown || launcher.fileAsk.length < 2) return; files.gen = ++launcher.fileGen; files.running = false; files.running = true; } }
-    readonly property var kuraAsk: Modes.modeOf(query) === "search" ? K.peekOf(query) : null
+    Timer {
+        id: fileSoon
+        interval: Theme.durFast + Theme.s5
+        onTriggered: {
+            if (launcher.webBang || launcher.mode !== "search" || launcher.fileAsk.length < 2) return;
+            if (!launcher.kuraDown && (!Kura.peekAnswered || launcher.kuraRows.length >= 3)) return;
+            files.gen = ++launcher.fileGen;
+            files.running = false;
+            files.running = true;
+        }
+    }
+    readonly property var kuraAsk: Modes.modeOf(query) === "search" && !webBang ? K.peekOf(query) : null
     readonly property bool kuraOnly: !!kuraAsk && kuraAsk.only
     readonly property string fileAsk: (kuraAsk ? kuraAsk.text : query).trim()
     readonly property bool kuraLive: Island.panel === "launcher" && !!kuraAsk
     readonly property bool kuraDown: Kura.phase === "missing" || Kura.phase === "error"
     readonly property var kuraRows: Kura.peekHits.slice(0, kuraOnly ? K.PEEK_MORE : K.PEEK_LIMIT)
         .map(h => K.launcherRow(h, launcher.home, Date.now()))
-    readonly property var fileRows: kuraDown ? fileHits : kuraRows
+    readonly property var mergedFiles: kuraDown ? fileHits
+        : K.mergeFileRows(kuraRows, kuraRows.length < 3 ? fileHits : [], kuraOnly ? K.PEEK_MORE : K.PEEK_LIMIT)
+    readonly property var fileRows: {
+        const jump = kuraRows.length > 0 ? K.shioriJumpRow(fileAsk, kuraRows.length) : null;
+        return jump ? mergedFiles.concat([jump]) : mergedFiles;
+    }
     onKuraLiveChanged: Qt.callLater(syncKura)
     onKuraAskChanged: Qt.callLater(syncKura)
     onKuraDownChanged: if (kuraDown && kuraAsk) fileSoon.restart()
+    Connections {
+        target: Kura
+        function onPeekAnsweredChanged() {
+            if (launcher.kuraLive && Kura.peekAnswered && launcher.kuraRows.length < 3 && launcher.fileAsk.length >= 2 && !launcher.fileHits.length)
+                fileSoon.restart();
+        }
+        function onPeekHitsChanged() {
+            if (launcher.kuraLive && Kura.peekAnswered && launcher.kuraRows.length < 3 && launcher.fileAsk.length >= 2 && !launcher.fileHits.length)
+                fileSoon.restart();
+        }
+    }
     function syncKura() {
         if (kuraLive && kuraAsk) Kura.peek(kuraAsk.text, kuraAsk.only);
         else Kura.peekEnd();
@@ -111,8 +138,7 @@ FocusScope {
     Process {
         id: files
         property int gen: 0
-        // The query is an argument ("$1"), never part of the command.
-        command: ["sh", "-c", "cd \"$HOME\" && timeout 1.5 fd --ignore-case --max-results 8 --max-depth 6 --exclude node_modules --exclude .cache --exclude .git --exclude .local/share/Steam --exclude .npm --exclude .cargo --exclude .rustup -- \"$1\" 2>/dev/null", "sh", launcher.fileAsk]
+        command: ["sh", "-c", "cd \"$HOME\" && timeout 1.5 fd --hidden --ignore-case --max-results 8 --max-depth 6 --exclude node_modules --exclude .cache --exclude .git --exclude .local/share/Steam --exclude .npm --exclude .cargo --exclude .rustup -- \"$1\" 2>/dev/null", "sh", launcher.fileAsk]
         stdout: StdioCollector {
             onStreamFinished: {
                 if (files.gen !== launcher.fileGen) return;
@@ -183,6 +209,9 @@ FocusScope {
         { name: "Clipboard", sub: "History and pins", glyph: "\u{f014c}", run: () => Clipboard.toggle("all") },
         { name: "Screen recording", was: "Screen Recording", sub: "Choose a screen, audio and frame rate", glyph: "\u{f044a}", run: () => Clipboard.recordKey() },
         { name: "Screenshot", sub: "Pick an area or a window, then annotate", glyph: "\u{f0104}", run: () => Apps.run([Paths.bin + "/kuwai-shot", "area"]) },
+        { name: "Screenshot OCR", sub: "Pick a region and copy its text", also: "ocr copy text extract read screen", glyph: "\u{f0104}", run: () => Apps.run([Paths.bin + "/kuwai-shot", "ocr"]) },
+        { name: "Screenshot window", sub: "Capture the active window", also: "shot active window capture", glyph: "\u{f0104}", run: () => Apps.run([Paths.bin + "/kuwai-shot", "window"]) },
+        { name: "Screenshot delay", sub: "Capture this monitor after 3 seconds", also: "delayed timer screenshot wait 3s", glyph: "\u{f0104}", run: () => Apps.run([Paths.bin + "/kuwai-shot", "delay"]) },
         { name: "Notifications", sub: "Notification center", glyph: "\u{f009a}", run: () => Notifs.toggleCenter("notifications", "key") },
         { name: "Choose agent model", need: "devin", sub: "Devin CLI · type >model to search", also: "opus astra neon", glyph: "\u{f06a9}", keep: true, run: () => launcher.enterMode(">model ") },
         ...["Claude", "Codex", "Devin", "Gemini", "OpenCode", "Aider"].map(label => ({
@@ -373,7 +402,11 @@ FocusScope {
         }
     }
     readonly property bool procMode: mode === "proc"
-    readonly property int powerLead: 400
+    readonly property bool shellMode: mode === "shell"
+    readonly property string shellQuery: shellMode ? Modes.bodyOf(query).trim() : ""
+    readonly property var webHit: mode === "search" ? WebSearch.webSearchFor(query, Settings.searchEngine) : null
+    readonly property bool webBang: !!webHit && webHit.bang !== ""
+    readonly property int powerLead: 1200
     property string pickerChoice: ""
     readonly property bool pickerMode: mode === "emoji" || mode === "glyph"
     readonly property string pickTab: Modes.pickerTabOf(query, pickerChoice)
@@ -531,23 +564,8 @@ FocusScope {
     // starts count most); the other fields (generic name, keywords) only as
     // a whole word start, so "fire" finds Firefox, not every app whose
     // description has an f, an i, an r and an e somewhere.
-    readonly property var wordStart: new RegExp("(^|[\\s\\-_.,;])" + query.trim().toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
     function score(needle, name, others) {
-        const n = String(name || "").toLowerCase();
-        let best = null, pos = [];
-        const m = Clipboard.fuzzy(needle, n);
-        if (m) {
-            // Contiguous and at a word start beats scattered letters.
-            const at = n.indexOf(needle);
-            best = m.score + (at === 0 ? 60 : at > 0 && /[\s\-_.]/.test(n[at - 1]) ? 40 : at > 0 ? 15 : 0);
-            pos = at >= 0 ? Array.from({ length: needle.length }, (_, k) => at + k) : m.pos;
-        }
-        for (const f of others || []) {
-            const t = String(f || "").toLowerCase();
-            const at = t.search(wordStart);
-            if (at >= 0 && (best === null || 18 * needle.length > best)) best = Math.max(best || 0, 18 * needle.length);
-        }
-        return best === null ? null : { score: best, pos: pos };
+        return AppMatch.scoreMatch(needle, name, others);
     }
 
     // One list, in sections: the best match first (Top Hit), then by kind.
@@ -601,6 +619,11 @@ FocusScope {
                 section("Flatpak", pkgHits.filter(p => p.flatpak).map(pkgRow));
                 if (!pkgDone) out.push({ kind: "tips", name: "", sub: "Searching…", tips: [] });
             }
+            return out;
+        }
+        if (shellMode) {
+            if (shellQuery) section("Shell", [{ kind: "shell", name: shellQuery, sub: "Run in terminal", cmd: shellQuery, glyph: "$" }]);
+            else out.push({ kind: "tips", name: "", prefix: "$ ", sub: "Run a shell command in a terminal", tips: ["htop", "git status", "df -h"] });
             return out;
         }
         if (procMode) {
@@ -663,6 +686,10 @@ FocusScope {
                                             .map(e => ({ kind: "app", entry: e, name: e.name, sub: e.genericName || e.comment || "", icon: e.icon })));
             return out;
         }
+        if (webBang && webHit) {
+            section("Web", [{ kind: "web", name: webHit.title, sub: webHit.label + "  ·  " + webHit.bang, url: webHit.url, glyph: "\u{f059f}" }]);
+            return out;
+        }
         const appsHit = [], winHit = [], actHit = [];
         if (/^(?:commands?|command palette|browse commands|actions|modes)$/.test(q))
             actHit.push(Object.assign({}, commandBrowser, { rank: launcher.powerLead, lead: launcher.powerLead }));
@@ -670,7 +697,7 @@ FocusScope {
         if (resume) section("Resume", tasks.filter(t => t.priority));
         for (const e of apps) {
             const m = score(q, e.name, [e.genericName, (e.keywords || []).join(" "), e.id]);
-            if (m) appsHit.push({ kind: "app", entry: e, name: e.name, pos: m.pos, sub: e.genericName || e.comment || "", icon: e.icon, rank: m.score + Math.min(40, frecency(e.id) * 8) });
+            if (m) appsHit.push({ kind: "app", entry: e, name: e.name, pos: m.pos, sub: e.genericName || e.comment || "", icon: e.icon, rank: AppMatch.blendFrecency(m.score, frecency(e.id), 75) });
         }
         for (const t of Hyprland.toplevels.values) {
             const cls = t.lastIpcObject ? (t.lastIpcObject.class || "") : "";
@@ -686,7 +713,7 @@ FocusScope {
             if (a.need && !launcher.have[a.need]) continue;
             const m = score(q, a.name, [a.sub, a.also || ""]);
             const lead = a.power && power.indexOf(a.power) >= 0 ? launcher.powerLead - power.indexOf(a.power) : 0;
-            if (m || lead) actHit.push({ kind: "action", action: a, name: a.name, pos: m ? m.pos : [], sub: a.sub, glyph: a.glyph, mark: a.mark, brand: a.brand, lead: lead, rank: (m ? m.score * 0.9 : 0) + lead + Math.min(20, frecency(launcher.actionKey(a)) * 4) });
+            if (m || lead) actHit.push({ kind: "action", action: a, name: a.name, pos: m ? m.pos : [], sub: a.sub, glyph: a.glyph, mark: a.mark, brand: a.brand, lead: lead, rank: (m ? AppMatch.blendFrecency(m.score * 0.9, frecency(launcher.actionKey(a)), 35) : 0) + lead });
         }
         // Weak matches go when a strong one exists (fuzzy noise).
         const all = [...appsHit, ...winHit, ...actHit];
@@ -714,7 +741,7 @@ FocusScope {
         }
         // Last: the web, for anything the machine doesn't have.
         if (!calcRow && !timerRow && !remindRow && !alarmRow && !noteText && !pomoRow && !appsHit.length && /^[\w.+-]{2,}$/.test(query.trim())) section("Install", [{ kind: "findpkg", name: "Find “" + query.trim() + "” to install", sub: "Arch, AUR and Flatpak", glyph: "\u{f03d7}" }]);
-        if (!calcRow && !timerRow && !remindRow && !alarmRow && !noteText && !pomoRow) section("Web", [{ kind: "web", name: "Search the web for “" + query.trim() + "”", sub: "DuckDuckGo", glyph: "\u{f059f}" }]);
+        if (!calcRow && !timerRow && !remindRow && !alarmRow && !noteText && !pomoRow && webHit) section("Web", [{ kind: "web", name: webHit.title, sub: webHit.label, url: webHit.url, glyph: "\u{f059f}" }]);
         return out;
     }
     function topHit(q, rows) {
@@ -866,11 +893,17 @@ FocusScope {
             if (!r.onDisk) { Kura.openInPanel(fileAsk, r.hit); return; }
             Kura.noteOpened(r.hit.path);
             Apps.open(r.hit.path);
+        } else if (r.kind === "kuraAll") {
+            Kura.openInPanel(r.query || fileAsk, null);
+            return;
+        } else if (r.kind === "shell") {
+            const cmd = String(r.cmd || "").trim();
+            if (cmd) Apps.run([Paths.bin + "/kuwai-term", "--title", cmd.slice(0, 48), "--", "sh", "-c", 'eval "$1"; printf "\\n[Press Enter to close]"; read -r _', "sh", cmd]);
         } else if (r.kind === "findpkg") {
             enterMode("+ " + query.trim());
             return;
         } else if (r.kind === "web") {
-            Apps.open("https://duckduckgo.com/?q=" + encodeURIComponent(query.trim()));
+            if (r.url && Links.safeLink(r.url)) Apps.open(r.url);
         } else if (r.kind === "window") {
             const addr = String(r.toplevel && r.toplevel.address || "").replace(/^0x/i, "");
             if (/^[0-9a-fA-F]+$/.test(addr)) Hyprland.dispatch("hl.dsp.focus({window = 'address:0x" + addr + "'})");

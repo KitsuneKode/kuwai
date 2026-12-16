@@ -26,6 +26,8 @@ Item {
     readonly property bool isUpdates: kind === "updates"
     readonly property bool isMusic: kind === "music"
     readonly property bool isCaffeine: kind === "caffeine"
+    readonly property bool isCalc: kind === "calc"
+    readonly property bool isShelf: kind === "shelf"
     readonly property bool isCustom: kind === "custom"
     readonly property bool isHiddenL: kind === "hidden-left"
     readonly property bool isHiddenR: kind === "hidden-right"
@@ -41,6 +43,8 @@ Item {
         : isUpdates ? split.updatesPill
         : isMusic ? split.musicPill
         : isCaffeine ? split.caffeinePill
+        : isCalc ? split.calcPill
+        : isShelf ? split.shelfPill
         : isCustom ? split.customPill
         : split.limitsPill
     readonly property var fanData: isAgents ? IslandCarousel.agentFanRows(Agents.sessions, Agents.now, 40) : ({ rows: [], more: 0 })
@@ -50,6 +54,8 @@ Item {
         : isUpdates ? (Updates.running ? "Updating" : "Updates")
         : isMusic ? "Now Playing"
         : isCaffeine ? "Caffeine"
+        : isCalc ? "Calculator"
+        : isShelf ? "Drop shelf"
         : isMin ? "Minimized windows"
         : isHidden ? "Hidden capsules"
         : isCustom ? "Status"
@@ -60,6 +66,8 @@ Item {
         : isUpdates ? "arrow-circle-up"
         : isMusic ? "music-notes"
         : isCaffeine ? "coffee"
+        : isCalc ? "calculator"
+        : isShelf ? "tray"
         : isMin ? "app-window"
         : isHidden ? "eye-slash"
         : isCustom ? "sparkle"
@@ -78,6 +86,8 @@ Item {
             return crits > 0 ? (crits === 1 ? "Critical" : crits + " critical") : Alerts.active.length + (Alerts.active.length === 1 ? " warning" : " warnings");
         }
         if (isCaffeine) return Caffeine.endsText || "On";
+        if (isCalc && Island.calcPin) return String(Island.calcPin.value || "");
+        if (isShelf) return String(Island.shelfFiles.length);
         if (isMin) return String(split.minimized.length);
         if (isHidden) return String(isHiddenL ? split.hiddenLeft : split.hiddenRight);
         return "";
@@ -187,6 +197,36 @@ Item {
                 openControls: true
             }];
         }
+        if (isCalc && Island.calcPin) {
+            return [{
+                source: "", glyph: "", icon: "copy",
+                title: String(Island.calcPin.value || ""),
+                detail: String(Island.calcPin.expr || ""),
+                state: "Copy",
+                loud: true,
+                tone: Theme.accent,
+                copyCalc: true
+            }];
+        }
+        if (isShelf) {
+            const home = Quickshell.env("HOME") || "";
+            return Island.shelfFiles.slice(0, 6).map(p => {
+                const clean = String(p || "").replace(/\/+$/, "");
+                const cut = clean.lastIndexOf("/");
+                const name = cut >= 0 ? clean.slice(cut + 1) : clean;
+                const dir = cut > 0 ? clean.slice(0, cut) : "/";
+                const shortDir = home && (dir === home || dir.indexOf(home + "/") === 0) ? "~" + dir.slice(home.length) : dir;
+                return {
+                    source: "", glyph: "", icon: String(p || "").endsWith("/") ? "folder" : "file",
+                    title: name || p,
+                    detail: shortDir,
+                    state: "Open",
+                    loud: false,
+                    tone: Theme.textSecondary,
+                    shelfFile: p
+                };
+            });
+        }
         if (isCustom) {
             return UserCapsules.items.slice(0, 6).map(u => ({
                 source: "", glyph: u.glyph || "", icon: "sparkle",
@@ -291,16 +331,20 @@ Item {
             limit: { id: r.id }
         }));
     }
-    readonly property int more: isStack ? 0 : isMin ? Math.max(0, split.minimized.length - 6) : isAgents ? fanData.more : isSys ? Math.max(0, Alerts.active.length - 6) : (isUpdates || isMusic || isCaffeine || isCustom || isHidden) ? 0 : Limits.usageGlance.more
+    readonly property int more: isStack ? 0 : isMin ? Math.max(0, split.minimized.length - 6) : isShelf ? Math.max(0, Island.shelfFiles.length - 6) : isAgents ? fanData.more : isSys ? Math.max(0, Alerts.active.length - 6) : (isUpdates || isMusic || isCaffeine || isCalc || isCustom || isHidden) ? 0 : Limits.usageGlance.more
     readonly property string footerLabel: isSys ? "Open System"
         : isUpdates ? (Sweep.fresh && !Updates.fresh && !Updates.running ? "Open Cleanup" : "Open Updates")
         : isCaffeine ? "Turn off"
+        : isCalc ? "Open in Launcher"
+        : isShelf ? "Open shelf"
         : isHidden && (isHiddenL ? split.hiddenLeft : split.hiddenRight) > 1 ? "Show all (" + (isHiddenL ? split.hiddenLeft : split.hiddenRight) + ")"
         : isMin && split.minimized.length > 1 ? "Restore all (" + split.minimized.length + ")"
         : more > 0 ? ("+" + more + " more · Open " + (isAgents ? "Agents" : "Usage"))
         : isLimits ? "Open Usage"
         : ""
     readonly property string footerAltLabel: isCaffeine ? "Display"
+        : isCalc ? "Unpin"
+        : isShelf ? "Clear"
         : isMin ? "Pick"
         : ""
     function runFooter() {
@@ -308,6 +352,8 @@ Item {
         if (isSys) Island.open("system", split.bar.screenName, "pointer");
         else if (isUpdates) Island.open(Sweep.fresh && !Updates.fresh && !Updates.running ? "sweep" : "updates", split.bar.screenName, "pointer");
         else if (isCaffeine) Caffeine.stop();
+        else if (isCalc) { Island.prefill = "= " + (Island.calcPin ? Island.calcPin.expr : ""); Island.open("launcher", split.bar.screenName, "pointer"); }
+        else if (isShelf) Island.shelfShow(split.bar.screenName);
         else if (isHidden) split.restoreSide(isHiddenL ? -1 : 1);
         else if (isMin) split.bringBackAll();
         else if (isAgents) Island.open("agents", split.bar.screenName, "pointer");
@@ -316,6 +362,8 @@ Item {
     function runFooterAlt() {
         split.closeHoverCard();
         if (isCaffeine) Notifs.openControls("", "pointer", split.bar.screenName);
+        else if (isCalc) Island.calcPin = null;
+        else if (isShelf) Island.shelfClear();
         else if (isMin) Switcher.beginMinimized();
     }
     function choose(row) {
@@ -323,6 +371,8 @@ Item {
         if (row.restoreKey) split.restoreOne(row.restoreKey);
         else if (row.restoreAll) split.bringBackAll();
         else if (row.minTarget) split.bringBack(row.minTarget);
+        else if (row.copyCalc) split.copyCalc();
+        else if (row.shelfFile) Apps.open(row.shelfFile);
         else if (row.openControls) Notifs.openControls("", "pointer", split.bar.screenName);
         else if (row.panelTarget) Island.open(row.panelTarget, split.bar.screenName, "pointer");
         else if (row.customName) UserCapsules.activate(row.customName);

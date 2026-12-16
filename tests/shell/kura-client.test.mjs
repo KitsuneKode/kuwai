@@ -341,9 +341,11 @@ describe("the launcher blends Shiori without blocking", () => {
     expect(launcher).toMatch(/Component\.onDestruction: Kura\.peekEnd\(\)/);
     expect(svc).toMatch(/Timer \{ id: peekSoon; interval: Theme\.hoverMs \* 2; onTriggered: root\.peekNow\(\) \}/);
   });
-  test("fd stays the fallback when Shiori is missing", () => {
-    expect(launcher).toMatch(/readonly property var fileRows: kuraDown \? fileHits : kuraRows/);
-    expect(launcher).toMatch(/if \(!launcher\.kuraDown \|\| launcher\.fileAsk\.length < 2\) return;/);
+  test("fd merges as fallback when Shiori is missing or returns fewer than 3 hits", () => {
+    expect(launcher).toMatch(/readonly property var mergedFiles: kuraDown \? fileHits/);
+    expect(launcher).toMatch(/K\.mergeFileRows\(kuraRows, kuraRows\.length < 3 \? fileHits : \[\]/);
+    expect(launcher).toMatch(/K\.shioriJumpRow\(fileAsk, kuraRows\.length\)/);
+    expect(launcher).toMatch(/if \(!launcher\.kuraDown && \(!Kura\.peekAnswered \|\| launcher\.kuraRows\.length >= 3\)\) return;/);
   });
   test("files open through Apps; the rest open in Files or copy their text", () => {
     expect(launcher).toMatch(/if \(!r\.onDisk\) \{ Kura\.openInPanel\(fileAsk, r\.hit\); return; \}/);

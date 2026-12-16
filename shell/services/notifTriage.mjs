@@ -94,9 +94,11 @@ export function levelRank(level) {
     return level === "crit" ? 0 : level === "warn" ? 1 : 3;
 }
 
-const AGENT_NAMES = "claude|codex|devin|gemini|opencode|amp|droid|cursor|grok|qwen|kimi|kilo|auggie|junie|antigravity|agy";
+const AGENT_NAMES = "claude|codex|devin|gemini|opencode|aider|amp|droid|cursor|grok|qwen|kimi|kilo|auggie|junie|antigravity|agy";
+const AGENT_APPS = /^(?:claude(?:\s+code)?|codex|devin|gemini(?:\s+cli)?|opencode|aider|amp|droid|cursor|grok|qwen|kimi|kilo|auggie|junie|antigravity|agy)$/i;
+const TERMINAL_ENTRIES = /^(?:kitty|ghostty|com\.mitchellh\.ghostty|alacritty|foot|wezterm|org\.wezfurlong\.wezterm)$/;
 const AGENT_TITLE = new RegExp("^(?:agent turn complete|approval requested|question requested|plan mode prompt|(?:" + AGENT_NAMES + ")\\b)", "i");
-const AGENT_DONE_TITLE = /^agent turn complete\b/i;
+const AGENT_DONE_TITLE = /^(?:agent turn complete|task completed|turn complete|finished)\b/i;
 const SYSTEM_SENDER = /^(?:system|kuwai|power|battery|upower)$/i;
 export const ECHO_MS = 45000;
 
@@ -106,12 +108,21 @@ export function fromKitty(n) {
     return entry === "kitty" || text(n.app || n.appName).toLowerCase() === "kitty";
 }
 
+/** @param {TriageNotif} n @returns {boolean} */
+export function fromTerminal(n) {
+    const entry = String(n.desktopEntry || "").toLowerCase().replace(/\.desktop$/, "");
+    const app = text(n.app || n.appName).toLowerCase();
+    return TERMINAL_ENTRIES.test(entry) || TERMINAL_ENTRIES.test(app);
+}
+
 /** @param {TriageNotif} n @returns {"" | "needs" | "done"} */
 export function agentEcho(n) {
-    if (!fromKitty(n) || kittyCommandDone(n)) return "";
+    if (!fromTerminal(n) || kittyCommandDone(n)) return "";
     const title = text(n.summary || n.title);
+    const body = text(n.body);
     if (!AGENT_TITLE.test(title)) return "";
-    return AGENT_DONE_TITLE.test(title) ? "done" : "needs";
+    if (AGENT_DONE_TITLE.test(title) || AGENT_DONE_TITLE.test(body)) return "done";
+    return "needs";
 }
 
 /** @param {string} echo @param {number} now @param {number} muxAt @returns {"drop" | "hold"} */
@@ -163,7 +174,7 @@ export const PLACE = {
 
 /** @param {RouteItem} i @returns {boolean} */
 export function isAgent(i) {
-    return !!i.jump || i.app === "T3 Code" || (i.app === "Assistant" && /^Done: /.test(i.title || ""));
+    return !!i.jump || i.app === "T3 Code" || (i.app === "Assistant" && /^Done: /.test(i.title || "")) || AGENT_APPS.test(text(i.app));
 }
 
 /** @param {RouteItem} i @returns {RouteKind} */
@@ -177,7 +188,14 @@ function agentKind(i) {
     }
     if (i.statusTone === "critical") return "agent-error";
     if (/limit/i.test(i.status || "")) return "agent-limit";
-    return i.statusTone === "caution" ? "agent-needs" : "agent-done";
+    if (i.statusTone === "caution") return "agent-needs";
+    if (i.app !== "T3 Code") {
+        const said = text(i.status) + " " + text(i.title) + " " + text(i.body);
+        if (/limit/i.test(said)) return "agent-limit";
+        if (/error|fail/i.test(said)) return "agent-error";
+        if (/needs|asks|permission|approv|waiting|question|input|prompt/i.test(said)) return "agent-needs";
+    }
+    return "agent-done";
 }
 
 /** @param {RouteItem} i @returns {RouteKind} */

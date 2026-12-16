@@ -1,13 +1,14 @@
 // @ts-check
+import { isBangQuery } from "../../services/launcherSearch.mjs";
 
 /**
  * The launcher's modes, by the query's first character, and what each one
  * offers: its title, its footer hints, its verbs, and how a row commits.
  *
  *   =  calculator    +  packages    !  processes and ports
- *   :  emoji         ;  glyphs      >  every mode and action
+ *   $  shell         :  emoji       ;  glyphs      >  every mode and action
  *
- * @typedef {"search" | "calc" | "pkg" | "proc" | "emoji" | "glyph" | "modes"} ModeId
+ * @typedef {"search" | "calc" | "pkg" | "proc" | "emoji" | "glyph" | "modes" | "shell"} ModeId
  * @typedef {{ id: ModeId, prefix: string, title: string, sub: string, glyph: string }} Mode
  * @typedef {"tap" | "hold" | "none"} CommitKind
  * @typedef {{ kind?: string, end?: string, onDisk?: boolean, pkg?: { installed?: boolean, aur?: boolean, flatpak?: boolean } }} Row
@@ -26,11 +27,12 @@ export const MODES = Object.freeze({
     glyph: { id: "glyph", prefix: ";", title: "Glyphs", sub: "Nerd Font symbols", glyph: "\u{f0f3c}" },
     proc: { id: "proc", prefix: "!", title: "Processes", sub: "End a process or free a port (! 3000)", glyph: "\u{f0675}" },
     pkg: { id: "pkg", prefix: "+ ", title: "Packages", sub: "Search Arch, AUR and Flatpak (+ firefox)", glyph: "\u{f03d7}" },
+    shell: { id: "shell", prefix: "$ ", title: "Shell", sub: "Run a command in a terminal ($ htop)", glyph: "$" },
     modes: { id: "modes", prefix: ">", title: "Modes", sub: "Every mode and action", glyph: ">" }
 });
 
 /** @type {ReadonlyArray<ModeId>} */
-export const PICKER = Object.freeze(["calc", "emoji", "glyph", "proc", "pkg"]);
+export const PICKER = Object.freeze(["calc", "emoji", "glyph", "proc", "pkg", "shell"]);
 
 /** @type {ReadonlyArray<PickerTabDef>} */
 export const PICKER_TABS = Object.freeze([
@@ -100,7 +102,7 @@ export function tabOfPick(pick) {
 export const VERBS = Object.freeze({
     task: "Return", setting: "Open", agentModel: "Start",
     findpkg: "Search", app: "Open", window: "Switch to", action: "Run", calc: "Copy", mode: "Use",
-    emoji: "Type", glyph: "Type", symbol: "Type", file: "Open", kura: "Open", web: "Search", timer: "Start", pkg: "Install", proc: "End"
+    emoji: "Type", glyph: "Type", symbol: "Type", file: "Open", kura: "Open", kuraAll: "Open", web: "Search", timer: "Start", pkg: "Install", proc: "End", shell: "Run"
 });
 
 /** @type {ReadonlyArray<SettingsJump>} */
@@ -138,7 +140,8 @@ export function modeOf(query) {
     const q = String(query || "");
     if (/^\s*=/.test(q)) return "calc";
     if (/^\s*\+/.test(q)) return "pkg";
-    if (/^\s*!/.test(q) || procWords(q) !== null) return "proc";
+    if (/^\s*\$(?:\s|$)/.test(q)) return "shell";
+    if ((/^\s*!/.test(q) && !isBangQuery(q)) || procWords(q) !== null) return "proc";
     if (q.startsWith(">")) return "modes";
     if (q.startsWith(":")) return "emoji";
     if (q.startsWith(";")) return "glyph";
@@ -151,6 +154,7 @@ export function bodyOf(query) {
     switch (modeOf(q)) {
     case "calc": return q.replace(/^\s*=\s*/, "");
     case "pkg": return q.replace(/^\s*\+\s*/, "");
+    case "shell": return q.replace(/^\s*\$\s*/, "");
     case "proc": return /^\s*!/.test(q) ? q.replace(/^\s*!\s*/, "") : procWords(q) || "";
     case "modes": case "emoji": case "glyph": return q.slice(1);
     default: return q;
@@ -190,6 +194,7 @@ export function hints(ctx) {
     if (kind === "kura") return [["↵", "Show in Files"], ["Alt+↵", "Copy text"], esc];
     if (ctx.onDock) return [["←→", "App"], ["↵", "Open"], ["Alt+1–8", "Open one"], esc];
     const mode = modeOf(ctx.query);
+    if (mode === "shell") return [["↵", "Run in terminal"], esc];
     if (mode === "proc") return [commitOf(row) === "hold" ? ["Hold ↵", "End"] : ["↵", "End"], ["Hold Ctrl+↵", "Force quit"]].concat(big ? [] : [esc]);
     if (mode === "pkg" && kind === "pkg") return [commitOf(row) === "hold" ? ["Hold ↵", verbOf(row)] : ["↵", verbOf(row)], esc];
     if (mode === "calc" && kind === "calc") return [["↵", "Copy"], ["Ctrl+↵", "Pin"]].concat(ctx.tape ? [["↑", "Recall"]] : []).concat(big ? [] : [esc]);

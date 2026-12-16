@@ -36,6 +36,19 @@ Column {
         }
     }
     SettingsGroup {
+        title: "Launcher"
+        SettingsRow {
+            key: "searchEngine"
+            label: "Web search"
+            detail: "Default engine in the launcher, or use !g, !ddg, !gh, !yt, !arch"
+            Segmented {
+                options: [{ id: "google", label: "Google" }, { id: "duckduckgo", label: "DuckDuckGo" }, { id: "kagi", label: "Kagi" }, { id: "perplexity", label: "Perplexity" }]
+                current: Settings.searchEngine
+                onPicked: id => Settings.set("searchEngine", id)
+            }
+        }
+    }
+    SettingsGroup {
         id: perScreenGroup
         title: "Per screen"
         visible: Quickshell.screens.length > 0

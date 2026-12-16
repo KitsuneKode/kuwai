@@ -74,3 +74,232 @@ export function bringBack(entry, world) {
     if (player && player.canRaise) return { how: "raise", player: player };
     return { how: "launch" };
 }
+
+/**
+ * @typedef {"exact" | "prefix" | "boundary" | "acronym" | "substring" | "fuzzy" | "secondary"} MatchTier
+ * @typedef {{ score: number, pos: number[], tier: MatchTier }} MatchScore
+ */
+
+/** @param {string} ch @returns {boolean} */
+function isSep(ch) {
+    return !ch || /[\s\/\\_\-.:,;()\[\]{}"'@#=+|]/.test(ch);
+}
+
+/**
+ * @param {string} raw
+ * @returns {{ start: number, text: string }[]}
+ */
+function splitWords(raw) {
+    /** @type {{ start: number, text: string }[]} */
+    const words = [];
+    let i = 0;
+    while (i < raw.length) {
+        while (i < raw.length && isSep(raw[i])) i++;
+        if (i >= raw.length) break;
+        const start = i;
+        i++;
+        while (i < raw.length && !isSep(raw[i])) {
+            if (/[a-z]/.test(raw[i - 1]) && /[A-Z]/.test(raw[i])) break;
+            i++;
+        }
+        words.push({ start: start, text: raw.slice(start, i).toLowerCase() });
+    }
+    return words;
+}
+
+/**
+ * @param {string} q
+ * @param {string} raw
+ * @returns {{ pos: number[], startsFirst: boolean, usedAll: boolean, skipped: number } | null}
+ */
+function matchAcronym(q, raw) {
+    if (q.length < 2) return null;
+    const words = splitWords(raw);
+    if (words.length < 2) return null;
+    const maxW = Math.min(words.length, 16);
+    /**
+     * @param {number} qi
+     * @param {number} wi
+     * @param {number} usedWords
+     * @param {number} firstWord
+     * @param {number[]} acc
+     * @returns {{ pos: number[], firstWord: number, lastWord: number, usedWords: number } | null}
+     */
+    function search(qi, wi, usedWords, firstWord, acc) {
+        if (qi === q.length) {
+            if (usedWords < 2) return null;
+            return { pos: acc, firstWord: firstWord, lastWord: wi - 1, usedWords: usedWords };
+        }
+        if (wi >= maxW) return null;
+        const w = words[wi];
+        if (w.text.charAt(0) === q.charAt(qi)) {
+            let maxTake = 0;
+            while (maxTake < w.text.length && qi + maxTake < q.length && w.text.charAt(maxTake) === q.charAt(qi + maxTake)) {
+                maxTake++;
+            }
+            for (let take = 1; take <= maxTake; take++) {
+                const next = acc.slice();
+                for (let k = 0; k < take; k++) next.push(w.start + k);
+                const hit = search(qi + take, wi + 1, usedWords + 1, firstWord < 0 ? wi : firstWord, next);
+                if (hit) return hit;
+            }
+        }
+        return search(qi, wi + 1, usedWords, firstWord, acc);
+    }
+    const hit = search(0, 0, 0, -1, []);
+    if (!hit) return null;
+    const span = hit.lastWord - hit.firstWord + 1;
+    return {
+        pos: hit.pos,
+        startsFirst: hit.firstWord === 0,
+        usedAll: hit.usedWords === words.length,
+        skipped: Math.max(0, span - hit.usedWords)
+    };
+}
+
+/**
+ * @param {string} q
+ * @param {string} raw
+ * @returns {{ score: number, pos: number[] } | null}
+ */
+function fuzzySubseq(q, raw) {
+    const n = raw.toLowerCase();
+    let i = 0, end = -1;
+    for (let j = 0; j < n.length && i < q.length; j++) {
+        if (n[j] === q[i]) {
+            i++;
+            if (i === q.length) end = j;
+        }
+    }
+    if (end < 0) return null;
+    let start = end;
+    for (let k = q.length - 1, j = end; j >= 0; j--) {
+        if (n[j] === q[k]) {
+            start = j;
+            if (--k < 0) break;
+        }
+    }
+    /** @type {number[]} */
+    const pos = [];
+    let rawScore = 0, run = 0, prev = -2;
+    for (let k = 0, j = start; j <= end && k < q.length; j++) {
+        if (n[j] !== q[k]) continue;
+        let s = 12;
+        const atWord = isSep(raw[j - 1]) || (j > 0 && /[a-z]/.test(raw[j - 1]) && /[A-Z]/.test(raw[j]));
+        if (atWord) s += k === 0 ? 10 : 6;
+        run = j === prev + 1 ? run + 1 : 0;
+        s += Math.min(12, run * 3);
+        if (prev >= 0) s -= Math.min(8, j - prev - 1);
+        rawScore += s;
+        pos.push(j);
+        prev = j;
+        k++;
+    }
+    const density = q.length / Math.max(1, end - start + 1);
+    const scaled = Math.max(60, Math.min(230, Math.round(70 + rawScore * 0.45 + density * 60 - Math.min(20, start))));
+    return { score: scaled, pos: pos };
+}
+
+/**
+ * @param {string} needle
+ * @param {string} text
+ * @returns {MatchScore | null}
+ */
+export function scoreText(needle, text) {
+    const q = String(needle || "").trim().toLowerCase();
+    const raw = String(text || "");
+    const n = raw.toLowerCase();
+    if (!q || !n) return null;
+    if (n === q) {
+        /** @type {number[]} */
+        const pos = [];
+        for (let k = 0; k < q.length; k++) pos.push(k);
+        return { score: 1000, pos: pos, tier: "exact" };
+    }
+    if (n.indexOf(q) === 0) {
+        /** @type {number[]} */
+        const pos = [];
+        for (let k = 0; k < q.length; k++) pos.push(k);
+        return { score: 800 + Math.round(40 * (q.length / Math.max(1, n.length))), pos: pos, tier: "prefix" };
+    }
+    let from = 1;
+    while (from <= n.length - q.length) {
+        const at = n.indexOf(q, from);
+        if (at < 0) break;
+        const boundary = isSep(raw[at - 1]) || (/[a-z]/.test(raw[at - 1]) && /[A-Z]/.test(raw[at]));
+        if (boundary) {
+            /** @type {number[]} */
+            const pos = [];
+            for (let k = 0; k < q.length; k++) pos.push(at + k);
+            return {
+                score: 620 + Math.max(0, 30 - at) + Math.round(20 * (q.length / Math.max(1, n.length))),
+                pos: pos,
+                tier: "boundary"
+            };
+        }
+        from = at + 1;
+    }
+    const acro = matchAcronym(q, raw);
+    if (acro) {
+        return {
+            score: 480 + (acro.startsFirst ? 30 : 0) + (acro.usedAll ? 20 : 0) - Math.min(20, acro.skipped * 5),
+            pos: acro.pos,
+            tier: "acronym"
+        };
+    }
+    const subAt = n.indexOf(q);
+    if (subAt > 0) {
+        /** @type {number[]} */
+        const pos = [];
+        for (let k = 0; k < q.length; k++) pos.push(subAt + k);
+        return {
+            score: 320 + Math.max(0, 30 - subAt) + Math.round(20 * (q.length / Math.max(1, n.length))),
+            pos: pos,
+            tier: "substring"
+        };
+    }
+    const fz = fuzzySubseq(q, raw);
+    if (fz) return { score: fz.score, pos: fz.pos, tier: "fuzzy" };
+    return null;
+}
+
+/**
+ * @param {string} needle
+ * @param {string} name
+ * @param {(string | null | undefined)[]} [others]
+ * @returns {MatchScore | null}
+ */
+export function scoreMatch(needle, name, others) {
+    const q = String(needle || "").trim().toLowerCase();
+    if (!q) return null;
+    const primary = scoreText(q, name);
+    let best = primary;
+    const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const wordStart = new RegExp("(^|[\\s\\-_.,;/])" + escaped);
+    for (const f of others || []) {
+        const t = String(f || "").toLowerCase();
+        if (!t) continue;
+        if (t === q) {
+            if (!best || best.score < 280) best = { score: 280, pos: [], tier: "secondary" };
+            continue;
+        }
+        if (wordStart.test(t)) {
+            if (!best || best.score < 240) best = { score: 240, pos: [], tier: "secondary" };
+        }
+    }
+    return best;
+}
+
+/**
+ * @param {number} baseScore
+ * @param {number} frecency
+ * @param {number} [maxBonus]
+ * @returns {number}
+ */
+export function blendFrecency(baseScore, frecency, maxBonus) {
+    const f = Math.max(0, Number(frecency) || 0);
+    const cap = maxBonus && maxBonus > 0 ? maxBonus : 75;
+    if (f <= 0) return baseScore;
+    const bonus = Math.min(cap, Math.round(Math.log(1 + f) / Math.LN2 * 22));
+    return baseScore + bonus;
+}

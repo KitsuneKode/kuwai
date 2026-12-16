@@ -414,8 +414,54 @@ export function peekOf(query) {
     const explicit = /^(?:f\s+|\/)/.exec(q);
     if (explicit) return { text: q.slice(explicit[0].length).trim(), only: true };
     const t = q.trim();
-    if (t.length < PEEK_MIN || /^[=+!>:;]/.test(t)) return null;
+    if (t.length < PEEK_MIN || /^[=+!>:;$]/.test(t)) return null;
     return { text: t, only: false };
+}
+
+/**
+ * @template {{ path?: string, hit?: { path?: string } }} R
+ * @param {R[]} kuraRows
+ * @param {R[]} fdRows
+ * @param {number} maxCount
+ * @returns {R[]}
+ */
+export function mergeFileRows(kuraRows, fdRows, maxCount) {
+    const lim = Math.max(0, Math.floor(maxCount || PEEK_LIMIT));
+    /** @type {R[]} */
+    const out = [];
+    /** @type {Record<string, boolean>} */
+    const seen = {};
+    for (const r of kuraRows || []) {
+        if (out.length >= lim) break;
+        const p = String((r && r.hit && r.hit.path) || (r && r.path) || "").replace(/\/+$/, "");
+        if (p) seen[p] = true;
+        out.push(r);
+    }
+    for (const r of fdRows || []) {
+        if (out.length >= lim) break;
+        const p = String((r && r.hit && r.hit.path) || (r && r.path) || "").replace(/\/+$/, "");
+        if (p && seen[p]) continue;
+        if (p) seen[p] = true;
+        out.push(r);
+    }
+    return out;
+}
+
+/**
+ * @param {string} query
+ * @param {number} count
+ * @returns {{ kind: "kuraAll", name: string, sub: string, query: string, mark: string } | null}
+ */
+export function shioriJumpRow(query, count) {
+    if (!(count > 0)) return null;
+    const q = String(query || "").trim();
+    return {
+        kind: "kuraAll",
+        name: "Open all in Files (Shiori)",
+        sub: q ? "Search “" + q + "” in Files" : "Browse all indexed files",
+        query: q,
+        mark: "files"
+    };
 }
 
 /** @param {string} path @returns {string} */

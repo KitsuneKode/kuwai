@@ -206,10 +206,17 @@ Item {
     readonly property bool limitsLive: limitList.length > 0 && !limitsMasked
     property bool caffeineDismissed: false
     property bool caffeineHidden: !Caffeine.news
+    readonly property string shelfKey: Island.shelfFiles.join("\n")
+    property string shelfHiddenKey: ""
+    readonly property bool shelfPresent: Island.shelfFiles.length > 0 && Island.shelfOpenOn !== split.bar.screenName
+    onShelfPresentChanged: if (!shelfPresent) shelfHiddenKey = ""
+    readonly property bool shelfMasked: (shelfHiddenKey !== "" && shelfKey === shelfHiddenKey) || Island.rehearseHiddenMarks.indexOf("shelf") >= 0
+    readonly property bool shelfLive: shelfPresent && !shelfMasked
     Connections { target: Caffeine; function onOnChanged() { split.caffeineHidden = false; split.caffeineDismissed = false; if (Caffeine.on) caffeineFold.restart(); } }
     Timer { id: caffeineFold; interval: 8000; onTriggered: split.caffeineHidden = true }
     readonly property int hiddenLeft: ((agentsMasked && agentsPresent) || Island.rehearseHiddenMarks.indexOf("agents") >= 0 || Island.rehearseHiddenMarks.indexOf("ask") >= 0 ? 1 : 0)
         + ((musicMasked && !!player) || Island.rehearseHiddenMarks.indexOf("music") >= 0 ? 1 : 0)
+        + ((shelfMasked && shelfPresent) || Island.rehearseHiddenMarks.indexOf("shelf") >= 0 ? 1 : 0)
     readonly property int hiddenRight: ((limitsMasked && limitList.length > 0) || Island.rehearseHiddenMarks.indexOf("limits") >= 0 ? 1 : 0)
         + ((sysMasked && sysPresent) || Island.rehearseHiddenMarks.indexOf("sys") >= 0 ? 1 : 0)
         + ((updatesMasked && updatesPresent) || Island.rehearseHiddenMarks.indexOf("updates") >= 0 ? 1 : 0)
@@ -219,6 +226,7 @@ Item {
         + (updatesMasked && updatesPresent ? 1 : 0)
         + (agentsMasked && agentsPresent ? 1 : 0)
         + (musicMasked && !!player ? 1 : 0)
+        + (shelfMasked && shelfPresent ? 1 : 0)
         + (caffeineDismissed && Caffeine.on ? 1 : 0)
     readonly property bool hasHidden: hiddenCount > 0 || Island.rehearseHiddenMarks.length > 0
     function restoreOne(k) {
@@ -226,6 +234,7 @@ Item {
         let had = false;
         if (k === "agents" || k === "ask") { had = agentsMasked; agentsHiddenKey = ""; }
         else if (k === "music") { had = musicMasked; musicHiddenKey = ""; }
+        else if (k === "shelf") { had = shelfMasked; shelfHiddenKey = ""; }
         else if (k === "limits") { had = limitsMasked; limitsHidden = ""; }
         else if (k === "sys") { had = sysMasked; sysHidden = ""; }
         else if (k === "updates") { had = updatesMasked; updatesHidden = ""; }
@@ -243,6 +252,7 @@ Item {
         updatesHidden = "";
         agentsHiddenKey = "";
         musicHiddenKey = "";
+        shelfHiddenKey = "";
         if (caffeineDismissed) { caffeineDismissed = false; caffeineHidden = false; if (Caffeine.on) caffeineFold.restart(); }
         if (Island.rehearseHiddenMarks.length) Island.rehearseHiddenMarks = [];
         return had;
@@ -252,8 +262,9 @@ Item {
             const had = hiddenLeft > 0;
             agentsHiddenKey = "";
             musicHiddenKey = "";
+            shelfHiddenKey = "";
             if (Island.rehearseHiddenMarks.length)
-                Island.rehearseHiddenMarks = Island.rehearseHiddenMarks.filter(k => k !== "agents" && k !== "ask" && k !== "music");
+                Island.rehearseHiddenMarks = Island.rehearseHiddenMarks.filter(k => k !== "agents" && k !== "ask" && k !== "music" && k !== "shelf");
             return had;
         }
         if (side > 0) {
@@ -276,6 +287,7 @@ Item {
         if (side <= 0) {
             if ((agentsMasked && agentsPresent) || Island.rehearseHiddenMarks.indexOf("agents") >= 0 || Island.rehearseHiddenMarks.indexOf("ask") >= 0) keys.push("agents");
             if ((musicMasked && !!player) || Island.rehearseHiddenMarks.indexOf("music") >= 0) keys.push("music");
+            if ((shelfMasked && shelfPresent) || Island.rehearseHiddenMarks.indexOf("shelf") >= 0) keys.push("shelf");
         }
         if (side >= 0) {
             if ((limitsMasked && limitList.length > 0) || Island.rehearseHiddenMarks.indexOf("limits") >= 0) keys.push("limits");
@@ -331,6 +343,8 @@ Item {
         : updatesPill.shown && updatesPill.hovered && updatesPresent ? "updates"
         : musicPill.shown && musicPill.hovered && !!player ? "music"
         : caffeinePill.shown && caffeinePill.hovered && Caffeine.on ? "caffeine"
+        : calcPill.shown && calcPill.hovered && !!Island.calcPin ? "calc"
+        : shelfPill.shown && shelfPill.hovered && Island.shelfFiles.length > 0 ? "shelf"
         : customPill.shown && customPill.hovered && UserCapsules.items.length > 0 ? "custom"
         : ""
     property var hoverMachine: HoverCard.CLOSED
@@ -352,7 +366,7 @@ Item {
     function closeHoverCard() { hoverEvent("close"); }
     readonly property bool railKeys: Island.railScreen !== "" && Island.railScreen === bar.screenName && pinnedHoverKind !== ""
     function railKindsNow() {
-        const live = ["agents", "music", "min", "limits", "caffeine", "sys", "updates", "custom", "hidden-left", "hidden-right"].filter(k => hoverKindValid(k));
+        const live = ["agents", "music", "calc", "shelf", "min", "limits", "caffeine", "sys", "updates", "custom", "hidden-left", "hidden-right"].filter(k => hoverKindValid(k));
         return NK.railKinds(live, agentsStatus === "needs");
     }
     function railStep(delta) {
@@ -393,6 +407,8 @@ Item {
         if (k === "updates") return updatesPill.shown && updatesPresent;
         if (k === "music") return musicPill.shown && !!player;
         if (k === "caffeine") return caffeinePill.shown && Caffeine.on;
+        if (k === "calc") return calcPill.shown && !!Island.calcPin;
+        if (k === "shelf") return shelfPill.shown && Island.shelfFiles.length > 0;
         if (k === "custom") return customPill.shown && UserCapsules.items.length > 0;
         return false;
     }
@@ -437,7 +453,7 @@ Item {
         custom: on && UserCapsules.latest !== null,
         caffeine: on && Caffeine.on && !caffeineHidden,
         calc: on && !!Island.calcPin,
-        shelf: on && Island.shelfFiles.length > 0 && Island.shelfOpenOn !== split.bar.screenName
+        shelf: on && shelfLive
     })
 
     // ── Who sits where ──
@@ -603,7 +619,7 @@ Item {
         if (k === "sys" && Alerts.active.length) return Alerts.active[0].glyph;
         if (k === "updates" && !Updates.fresh && !Updates.running && Sweep.fresh) return "\u{f00e2}";
         if (k === "updates" && !Updates.fresh && !Updates.running && !Sweep.fresh && Updates.restartPending) return "\u{f0709}";
-        return ({ask: "\u{f0026}", fail: "\u{f0029}", music: "\u{f0387}", agents: "\u{f06a9}", sys: "\u{f0026}", updates: "\u{f06b0}", limits: "\u{f0873}", custom: UserCapsules.latest && UserCapsules.latest.glyph ? UserCapsules.latest.glyph : "\u{f0765}", caffeine: "\u{f0176}", min: "\u{f05b6}"})[k] || "";
+        return ({ask: "\u{f0026}", fail: "\u{f0029}", music: "\u{f0387}", agents: "\u{f06a9}", sys: "\u{f0026}", updates: "\u{f06b0}", limits: "\u{f0873}", custom: UserCapsules.latest && UserCapsules.latest.glyph ? UserCapsules.latest.glyph : "\u{f0765}", caffeine: "\u{f0176}", calc: "\u{f00ec}", shelf: "\u{f0757}", min: "\u{f05b6}"})[k] || "";
     }
     function budEdge(side) {
         let x = side > 0 ? rightEdge : leftEdge;
@@ -741,6 +757,8 @@ Item {
         if (k === "limits") return limitActive ? limitActive.label : "";
         if (k === "custom") return UserCapsules.latest ? UserCapsules.latest.text : "";
         if (k === "caffeine") return Caffeine.endsText;
+        if (k === "calc") return Island.calcPin ? String(Island.calcPin.value || "") : "";
+        if (k === "shelf") return Island.shelfFiles.length + (Island.shelfFiles.length === 1 ? " file" : " files");
         if (k === "min") return minimized.length + (minimized.length === 1 ? " window" : " windows");
         return "";
     }
@@ -748,6 +766,8 @@ Item {
         if (k === "music" && player) return Media.title(player) || player.identity || "Now Playing";
         if (k === "sys" && Alerts.active.length) return Alerts.active[0].title;
         if (k === "agents") return "Agents · " + agentsSummary.total;
+        if (k === "calc" && Island.calcPin) return Island.calcPin.expr || "Pinned result";
+        if (k === "shelf") return Island.shelfFiles.length === 1 ? "1 kept file" : Island.shelfFiles.length + " kept files";
         return labelFor(k);
     }
     function sourceFor(k) {

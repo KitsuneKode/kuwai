@@ -154,16 +154,22 @@ Singleton {
             // sends no app name; its icon name comes through the image hint.
             match: n => n.desktopEntry === "com.mitchellh.ghostty" || /^ghostty$/i.test(n.appName),
             adapt: n => {
-                const claude = /claude/i.test(n.summary);
-                // "Claude Code" as the summary only repeats the header label.
-                const bare = claude && /^claude code$/i.test(n.summary.trim()) && n.body;
+                const sum = String(n.summary || "").trim();
+                const body = String(n.body || "").trim();
+                const am = /^(claude(?:\s+code)?|codex|devin|gemini(?:\s+cli)?|opencode|aider|cursor|grok|qwen|kimi|antigravity)\b/i.exec(sum);
+                const agentApp = am ? (/^claude/i.test(am[1]) ? "Claude Code" : am[1].charAt(0).toUpperCase() + am[1].slice(1)) : "";
+                const bare = !!agentApp && sum.toLowerCase() === agentApp.toLowerCase() && !!body;
+                const said = (sum + " " + body).toLowerCase();
+                const tone = !agentApp ? "" : /fail|error/.test(said) ? "critical"
+                           : /limit|input|approv|waiting|question|permission|needs/.test(said) ? "caution"
+                           : /complet|done|finish/.test(said) ? "positive" : "";
                 return {
-                    app: claude ? "Claude Code" : "Ghostty",
-                    title: bare ? n.body : (n.summary || "Ghostty"),
+                    app: agentApp || "Ghostty",
+                    title: bare ? body : (n.summary || "Ghostty"),
                     body: bare ? "" : n.body,
                     status: "",
                     statusGlyph: "",
-                    statusTone: "",
+                    statusTone: tone,
                     icon: root.entryIcon("com.mitchellh.ghostty"),
                     groupKey: "ghostty:" + n.summary + "\n" + n.body,
                     focusClass: ""
@@ -221,6 +227,8 @@ Singleton {
         const rule = rules.find(r => r.match(n));
         const out = rule ? rule.adapt(n) : generic(n);
         out.file = Links.savedFile(n.hints && n.hints["x-kuwai-file"]);
+        out.shot = (n.hints && n.hints["x-kuwai-shot"] === "1") || (/^screenshot$/i.test(out.app || "") && !!out.file);
+        if (out.shot && !out.groupKey) out.groupKey = "shot:" + (out.file || out.title);
         out.silent = isCopyConfirmation(n) || isNowPlaying(n);
         // A copy you asked for (a screenshot, the colour picker, a capture
         // tool): the island says "Copied" instead of a toast. Plain Ctrl+C

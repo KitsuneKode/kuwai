@@ -38,6 +38,37 @@ Item {
     // On the music's art or waveform: Now Playing opens from there instead
     // of the whole island growing (IslandBar.overPills).
     property int musicHovers: 0
+    function overItem(it, x, y) {
+        if (!it || !it.visible) return false;
+        const p = it.mapFromItem(rest, x, y);
+        return p.x >= -Theme.s1 && p.x <= it.width + Theme.s1 && p.y >= -Theme.s1 && p.y <= it.height + Theme.s1;
+    }
+    function pullDown(x, y) {
+        if (overItem(soonLabel, x, y)) { Island.open("calendar", rest.bar.screenName, "pointer", "island"); return true; }
+        if (overItem(caffeineIcon, x, y)) { Notifs.openControls("", "pointer", rest.bar.screenName); return true; }
+        if (overItem(meetAside, x, y)) { Meeting.openOn(rest.bar.screenName); return true; }
+        if (rest.musicSides && rest.overMusic(x, y)) { Island.open("media", rest.bar.screenName, "pointer", "island"); return true; }
+        const onAct = rest.compact || overItem(actChip, x, y) || overItem(trailingBox, x, y);
+        if (onAct) {
+            if (rest.activity === "auth") { Island.summonAuth(rest.bar.screenName); return true; }
+            if (rest.activity === "timer") { Island.open("timer", rest.bar.screenName, "pointer", "island"); return true; }
+            if (rest.activity === "meet") { Meeting.openOn(rest.bar.screenName); return true; }
+            if (rest.activity === "rec") { Clipboard.recordKey(); return true; }
+            if (rest.activity === "vox") {
+                if (DictationLive.phase === "recovered") DictationLive.bringBack();
+                else DictationLive.open(rest.bar.screenName);
+                return true;
+            }
+            if (rest.activity === "update") { Island.open("updates", rest.bar.screenName, "pointer", "island"); return true; }
+            if (rest.activity === "shazam") { Activities.shazamOpen(rest.bar.screenName); return true; }
+            if (rest.activity === "media") { Island.open("media", rest.bar.screenName, "pointer", "island"); return true; }
+        }
+        if (!Notifs.centerOpen) {
+            Notifs.toggleCenter(x > rest.width * 0.62 ? "controls" : "notifications", "pointer", rest.bar.screenName);
+            return true;
+        }
+        return false;
+    }
     function overMusic(x, y) {
         for (const it of [restArtBox, restMediaWave]) {
             if (!it.visible) continue;
@@ -1212,8 +1243,7 @@ Item {
                 else if (m && up) { if (m.dismiss) m.dismiss(); Moments.dismissNow(); }
                 else if (!m && up && rest.musicSides && !Media.playing) Media.dismiss();
                 else if (!m && down && rest.musicSides && rest.overMusic(centroid.pressPosition.x, centroid.pressPosition.y)) Island.open("media", rest.bar.screenName, "pointer", "island");
-                else if (!m && down && !Notifs.centerOpen)
-                    Notifs.toggleCenter(centroid.pressPosition.x > rest.width * 0.62 ? "controls" : "notifications", "pointer", rest.bar.screenName);
+                else if (!m && down) rest.pullDown(centroid.pressPosition.x, centroid.pressPosition.y);
                 pull.velocity = Theme.reduceMotion ? 0 : vy * 1000;
                 pull.target = 0;
                 nudgeX.target = 0;
@@ -1285,8 +1315,7 @@ Item {
             sum = 0;
             sumX = 0;
             fired = true;
-            if (rest.activity === "auth") { Island.summonAuth(rest.bar.screenName); return; }
-            if (!Notifs.centerOpen) Notifs.toggleCenter(wheel.x > rest.width * 0.62 ? "controls" : "notifications", "pointer", rest.bar.screenName);
+            rest.pullDown(wheel.x, wheel.y);
         }
     }
 

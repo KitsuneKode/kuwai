@@ -1509,6 +1509,25 @@
       "searchTerms": "function keys fn f7 f8 f9 f10 brightness dictation do media plain raw laptop games ide",
       "requires": [],
       "restartScope": "live"
+    },
+    {
+      "key": "searchEngine",
+      "type": "string",
+      "default": "google",
+      "enum": [
+        "google",
+        "duckduckgo",
+        "kagi",
+        "perplexity"
+      ],
+      "maxLength": 512,
+      "section": "island",
+      "label": "Web search",
+      "detail": "Default engine in the launcher, or use !g, !ddg, !gh, !yt, !arch",
+      "group": "Launcher",
+      "searchTerms": "web search engine default google duckduckgo kagi perplexity bangs launcher",
+      "requires": [],
+      "restartScope": "live"
     }
   ],
   "additionalRows": [

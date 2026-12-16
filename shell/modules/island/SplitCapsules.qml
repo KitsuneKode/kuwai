@@ -164,7 +164,9 @@ Item {
         tone: Alerts.active.length ? (Alerts.active[0].level === "crit" ? Theme.red : Theme.orange) : "transparent"
         attention: Alerts.active.length > 0
         dismissible: true
+        hasAlt: true
         onDismissed: { split.sysHidden = split.sysKey; split.stopLinger("sys"); }
+        onAltActivated: sysPill.openPanel()
         SysMarks {
             id: sysMarks
             bar: split.bar
@@ -181,7 +183,9 @@ Item {
         stateKey: Updates.running ? "run" : Updates.fresh ? "updates" : Sweep.fresh ? "sweep" : Updates.restartPending ? "restart" : ""
         panel: Updates.fresh || Updates.running ? "updates" : Sweep.fresh ? "sweep" : "updates"
         dismissible: true
+        hasAlt: true
         onDismissed: { split.updatesHidden = split.updatesKey; split.stopLinger("updates"); }
+        onAltActivated: { if (!Updates.running) Updates.check(); else updatesPill.openPanel(); }
         SysMarks {
             id: updatesMarks
             bar: split.bar
@@ -217,8 +221,10 @@ Item {
         name: "calc"
         panel: "launcher"
         dismissible: true
+        hasAlt: true
         stateKey: Island.calcPin ? Island.calcPin.expr + "=" + Island.calcPin.value : ""
         onDismissed: Island.calcPin = null
+        onAltActivated: calcPill.openPanel()
         Row {
             spacing: Theme.s1
             Label {
@@ -245,8 +251,10 @@ Item {
         split: capsules.split
         name: "shelf"
         dismissible: true
+        hasAlt: true
         stateKey: String(Island.shelfFiles.length)
-        onDismissed: Island.shelfClear()
+        onDismissed: { split.shelfHiddenKey = split.shelfKey; }
+        onAltActivated: Island.shelfShow(split.bar.screenName)
         Row {
             spacing: Theme.s1
             Icon {
@@ -271,7 +279,9 @@ Item {
         stateKey: UserCapsules.latest ? UserCapsules.latest.name : ""
         tone: !UserCapsules.latest ? "transparent" : ({ green: Theme.green, orange: Theme.orange, red: Theme.red })[UserCapsules.latest.tone] || "transparent"
         dismissible: true
+        hasAlt: true
         onDismissed: UserCapsules.dismiss()
+        onAltActivated: split.pinHoverCard("custom")
         Row {
             spacing: Theme.s1
             Text {
@@ -304,10 +314,7 @@ Item {
         hasAlt: true
         onDismissed: { split.limitsHidden = split.limitsKey; split.stopLinger("limits"); }
         onStepped: d => split.stepLimit(d)
-        onAltActivated: {
-            if (split.limitActive && split.limitActive.id) Limits.usageTab = split.limitActive.id;
-            Island.open("usage", split.bar.screenName, "pointer");
-        }
+        onAltActivated: Limits.refresh()
         Row {
             id: limitsContent
             spacing: Theme.s1
@@ -344,6 +351,8 @@ Item {
         id: minPill
         split: capsules.split
         name: "min"
+        hasAlt: true
+        onAltActivated: { if (split.orderedMinimized.length) split.bringBack(split.orderedMinimized[0]); }
         Row {
             spacing: split.minimized.length > 3 ? -4 : 6
             Repeater {

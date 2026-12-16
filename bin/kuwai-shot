@@ -33,9 +33,13 @@ notify() {
     fi
     return 0
 }
+saved_sent=0
 saved() {
+    [ "$saved_sent" -eq 0 ] || return 0
+    [ "${KUWAI_SHOT_QUIET:-0}" = 1 ] && return 0
     [ -s "$out" ] || return 0
-    notify -a "Screenshot" -i "$out" -H "x-kuwai-file=$out" -A "open=Open" -A "reveal=Show in folder" \
+    saved_sent=1
+    notify -a "Screenshot" -i "$out" -H "x-kuwai-file=$out" -H "x-kuwai-shot=1" -A "open=Open" -A "reveal=Show in folder" \
         "Screenshot saved" "${1:-$(basename -- "$out")}"
 }
 
@@ -100,8 +104,8 @@ if [ "$mode" = area ] || [ "$mode" = annotate ] || [ "$mode" = quick ] || [ "$mo
     if ! grim -g "$geo" "$out" 2>/dev/null || [ ! -s "$out" ]; then
         rm -f -- "$out"; notify -a "Screenshot" "Screenshot failed" "grim couldn't capture $geo"; exit 0
     fi
+    case "$mode" in quick) saved; wl-copy --type image/png < "$out"; exit 0 ;; esac
     wl-copy --type image/png < "$out"
-    case "$mode" in quick) saved; exit 0 ;; esac
     shoot=()
 fi
 
@@ -120,8 +124,8 @@ if [ "$mode" = window ]; then
         case "$pw" in ''|*[!0-9.]*) pw=$(hyprctl -j getoption decoration:rounding_power | jq -r '.float') ;; esac
         "$(dirname "$(readlink -f "$0")")/kuwai-shot-round" "$out" "$(jq -r '.size[0]' <<<"$win")" "$r" "$pw" 2>/dev/null
     fi
-    wl-copy --type image/png < "$out"
     saved
+    wl-copy --type image/png < "$out"
     exit 0
 fi
 

@@ -67,7 +67,7 @@ Singleton {
                     const over = !!w.resetsAt && w.resetsAt <= now;   // its reset passed; the data hasn't caught up
                     out.push({ key: alertKey(p, a, w), provider: p, account: a, window: w, used: over ? 0 : used,
                                name: shortName(p, w),
-                               level: over ? "" : used >= 1 ? "exhausted" : used >= threshold ? "approaching" : "" });
+                               level: over ? "" : used >= 0.995 ? "exhausted" : used >= threshold ? "approaching" : "" });
                 }
         return out;
     }
@@ -194,7 +194,10 @@ Singleton {
         name: providerShort(x.provider),
         account: (x.provider.accounts || []).length > 1 ? accountLabel(x.provider, x.account) : "",
         resetsAt: x.window.resetsAt || 0,
+        durationMins: x.window.durationMins || 0,
+        kind: x.window.kind || "",
         windowLabel: windowLabel(x.window),
+        usedPct: x.used * 100,
         source: "quota"
     }))
     readonly property var quotaApproaching: windows.filter(x => x.level === "approaching").map(x => ({
@@ -205,8 +208,10 @@ Singleton {
         name: providerShort(x.provider),
         account: (x.provider.accounts || []).length > 1 ? accountLabel(x.provider, x.account) : "",
         resetsAt: x.window.resetsAt || 0,
+        durationMins: x.window.durationMins || 0,
+        kind: x.window.kind || "",
         windowLabel: windowLabel(x.window),
-        usedPct: Math.round(x.used * 100),
+        usedPct: x.used * 100,
         source: "quota"
     }))
     readonly property var partitioned: L.partitionLimits(quotaExhausted, [], now, soonMs)
@@ -219,7 +224,7 @@ Singleton {
         name: resettingSoon[0].name
     }) : null
     function partitionWith(extra) { return L.partitionLimits(quotaExhausted, extra || [], now, soonMs); }
-    function carouselWith(extra) { return L.carouselLimits(quotaExhausted, quotaApproaching, extra || [], now, soonMs); }
+    function carouselWith(extra) { return L.carouselLimits(quotaExhausted, quotaApproaching, extra || [], now, soonMs, Math.round(threshold * 100)); }
     function summarize(part) { return L.summarizeLimits(part, now); }
     readonly property bool markShown: Settings.limitAlerts && backSoon !== null
     // One entry per account for the hover view's rings: the session window
@@ -364,6 +369,7 @@ Singleton {
     }
     Timer { id: backoff; onTriggered: if (root.readerActive) reader.running = true }
     function retry() { backoff.stop(); readerPark.stop(); parked = false; fails = 0; if (!reader.running) reader.running = true; }
+    function refresh() { now = Date.now(); rescan(); if (reader.running) reader.running = false; retry(); }
 
     property bool t3Home: false
     readonly property bool wanted: t3Home || Kittymux.available

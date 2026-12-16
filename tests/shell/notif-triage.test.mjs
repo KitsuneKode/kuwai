@@ -84,3 +84,58 @@ test("a fleeting update never takes over a kept card, and a kept one makes its c
     expect(src).toContain("const twin = near && !(fleeting && !near.fleeting) ? near : null;");
     expect(src).toContain("twin.fleeting = fleeting;");
 });
+
+test("Ghostty and external terminal agent notices are recognized as agents and deduplicated", async () => {
+    const { isAgent, kindOf, placeFor, agentEcho, fromTerminal } = await import("../../shell/services/notifTriage.mjs");
+    expect(fromTerminal({ desktopEntry: "com.mitchellh.ghostty", app: "" })).toBe(true);
+    expect(agentEcho({ desktopEntry: "com.mitchellh.ghostty", summary: "Claude Code", body: "Agent turn complete" })).toBe("done");
+    expect(agentEcho({ desktopEntry: "com.mitchellh.ghostty", summary: "Codex", body: "Approval requested" })).toBe("needs");
+
+    const claudeNeeds = { app: "Claude Code", title: "Claude needs your permission", body: "", severity: "normal", urgency: 1 };
+    const claudeDone = { app: "Claude Code", title: "Task completed", body: "", severity: "normal", urgency: 1 };
+    const codexLimit = { app: "Codex", title: "Usage limit reached", body: "", severity: "normal", urgency: 1 };
+    expect(isAgent(claudeNeeds)).toBe(true);
+    expect(kindOf(claudeNeeds)).toBe("agent-needs");
+    expect(placeFor(claudeNeeds, { bar: "island" })).toBe("notch");
+    expect(isAgent(claudeDone)).toBe(true);
+    expect(kindOf(claudeDone)).toBe("agent-done");
+    expect(placeFor(claudeDone, { bar: "island" })).toBe("none");
+    expect(kindOf(codexLimit)).toBe("agent-limit");
+});
+
+test("Notifs.deliver never double-fires on both a side toast and Moments/peek", async () => {
+    const { functions } = await import("../helpers/qml.mjs");
+    const calls = [];
+    const mk = (ctx) => functions("shell/services/Notifs.qml", ["deliver"], {
+        Settings: { bar: ctx.bar || "island", islandTucked: !!ctx.tucked },
+        Moments: {
+            agentNote: () => calls.push("agentNote"),
+            kittyNote: () => calls.push("kittyNote")
+        },
+        Triage: { isAgent: i => i.app === "T3 Code" || !!i.jump || i.app === "Claude Code" },
+        placeOf: () => ctx.place || "notch",
+        islandFor: () => !!ctx.islandFor,
+        showPeek: () => calls.push("peek"),
+        arrived: () => calls.push("arrived")
+    });
+
+    calls.length = 0;
+    mk({ bar: "island", place: "side" }).deliver({ app: "T3 Code", popup: true }, false);
+    expect(calls).toEqual(["arrived"]);
+
+    calls.length = 0;
+    mk({ bar: "waybar", place: "notch" }).deliver({ app: "T3 Code", popup: false }, false);
+    expect(calls).toEqual(["arrived"]);
+
+    calls.length = 0;
+    mk({ bar: "island", tucked: true, place: "notch" }).deliver({ app: "Codex", jump: "1:2", popup: false }, false);
+    expect(calls).toEqual(["arrived"]);
+
+    calls.length = 0;
+    mk({ bar: "island", tucked: false, place: "notch" }).deliver({ app: "T3 Code", popup: false }, false);
+    expect(calls).toEqual(["agentNote", "arrived"]);
+
+    calls.length = 0;
+    mk({ bar: "island", islandFor: true, place: "notch" }).deliver({ app: "Battery", popup: true }, false);
+    expect(calls).toEqual(["arrived"]);
+});

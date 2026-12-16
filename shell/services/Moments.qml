@@ -742,6 +742,7 @@ Singleton {
     // a merged repeat (its time moves on) twice. The inbox says when it's
     // answered.
     function kittyNote(item) {
+        if (!item || item.popup || Settings.bar !== "island" || Settings.islandTucked) return;
         const st = item.agentState || (/needs you|asks|permission/i.test(item.status + " " + item.title) ? "waiting" : "done");
         const ev = Kittymux.eventById(item.event);
         const pane = { jump: item.jump };          // not the item: the center may drop it before you tap
@@ -796,6 +797,7 @@ Singleton {
     // T3 Code's threads (Notifs, through its adapter): the thread, and how it
     // ended, in the adapter's tone.
     function agentNote(item) {
+        if (!item || item.popup || Settings.bar !== "island" || Settings.islandTucked) return;
         const s = String(item.status || "").toLowerCase();
         const tone = item.statusTone;
         if (tone !== "critical" && root.splitOwnsNeeds) return;

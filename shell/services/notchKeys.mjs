@@ -36,7 +36,7 @@ export function dismissTarget(s) {
     return "";
 }
 
-export const RAIL_ORDER = Object.freeze(["music", "min", "limits", "caffeine", "sys", "updates", "custom", "hidden-left", "hidden-right"]);
+export const RAIL_ORDER = Object.freeze(["music", "calc", "shelf", "min", "limits", "caffeine", "sys", "updates", "custom", "hidden-left", "hidden-right"]);
 
 /** @param {ReadonlyArray<string>} live @param {boolean} asking @returns {string[]} */
 export function railKinds(live, asking) {
