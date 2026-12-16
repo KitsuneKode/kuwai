@@ -1,7 +1,9 @@
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
+import time
 
 import pytest
 
@@ -15,7 +17,7 @@ def helper(name, *args, body="", ok=True):
     return result.stdout.strip()
 
 
-def test_private_shelf_prunes_missing_and_keeps_folders(tmp_path):
+def test_private_shelf_hides_missing_and_keeps_folders(tmp_path):
     state = tmp_path / "state" / "kuwai" / "shelf.json"
     paths = [tmp_path / f"file #{i}" for i in range(23)]
     for path in paths:
@@ -28,7 +30,7 @@ def test_private_shelf_prunes_missing_and_keeps_folders(tmp_path):
     previous = state.stat().st_ino
     paths[-1].unlink()
     assert json.loads(helper("shelf", "load", state)) == [*map(str, paths[4:-1]), str(tmp_path)]
-    assert str(paths[-1]) not in json.loads(state.read_text())
+    assert json.loads(state.read_text())[-2]["path"] == str(paths[-1])
     assert state.stat().st_ino != previous
     state.write_text("{")
     assert helper("shelf", "load", state) == "[]"
@@ -75,7 +77,7 @@ def test_notes_folder_search_and_nondestructive_restore(tmp_path):
     assert note.read_text() == "new"
     note.unlink()
     helper("notes", "restore", root, note, token)
-    assert helper("notes", "read", root, note) == "# Study\nA Straße appears"
+    assert json.loads(helper("notes", "read", root, note))["text"] == "# Study\nA Straße appears"
     helper("notes", "append", root, root / "inbox.md", body="hello")
     helper("notes", "delete", root, root / "inbox.md", ok=False)
 
@@ -105,3 +107,106 @@ def test_notes_trash_directory_cannot_redirect_delete(tmp_path):
     (root / ".kuwai-trash").symlink_to(tmp_path)
     helper("notes", "delete", root, note, ok=False)
     assert note.read_text() == "# Plans\n\n"
+
+
+def test_notes_detect_external_changes_and_allow_explicit_overwrite(tmp_path):
+    root = tmp_path / "Notes"
+    note = root / "inbox.md"
+
+    def read():
+        return json.loads(helper("notes", "read", root, note))
+
+    assert read() == {"text": "", "mtime_ns": "missing"}
+    body = "# Draft\nStraße\n\n"
+    saved = json.loads(helper("notes", "write", root, note, "missing", body=body))
+    assert saved == {"mtime_ns": str(note.stat().st_mtime_ns)}
+    assert read() == {"text": body, **saved}
+    edited = json.loads(helper("notes", "write", root, note, saved["mtime_ns"], body="Second"))
+    note.write_text("External")
+    stamp = int(edited["mtime_ns"]) + 100
+    os.utime(note, ns=(stamp, stamp))
+    for expected in (edited["mtime_ns"], "missing"):
+        result = helper("notes", "write", root, note, expected, body="Lost", ok=False)
+        assert json.loads(result)["conflict"] is True
+        assert note.read_text() == "External"
+    forced = json.loads(helper("notes", "write", root, note, body=body))
+    assert read() == {"text": body, **forced}
+    note.unlink()
+    assert json.loads(helper("notes", "write", root, note, forced["mtime_ns"], ok=False))["conflict"]
+    assert not note.exists()
+    assert list(root.iterdir()) == []
+
+
+def test_search_descends_only_into_visible_real_folders(tmp_path):
+    root = tmp_path / "Notes"
+    for folder in ["A/week 1", "B", ".kuwai-trash/token", "A/.hidden", "bad..dir"]:
+        where = root / folder
+        where.mkdir(parents=True)
+        (where / "same.md").write_text("Straße")
+    (root / "B/loop").symlink_to(root)
+    (root / "A/alias").symlink_to(root / "B")
+    (root / "B/link.md").symlink_to(root / "A/week 1/same.md")
+    (root / "B/.private.md").write_text("Straße")
+    (root / "B/ignore.txt").write_text("Straße")
+    assert json.loads(helper("notes", "list", root, root)) == {"folders": ["A", "B"], "rows": []}
+    found = json.loads(helper("notes", "list", root, root, body="STRASSE"))
+    assert sorted(r[1:] for r in found["rows"]) == [["A/week 1/same.md", True], ["B/same.md", True]]
+    assert found["folders"] == ["A", "B"]
+    helper("notes", "list", root, root / "A/../B", body="STRASSE", ok=False)
+
+
+def test_notes_trash_prunes_only_entries_older_than_thirty_days(tmp_path):
+    root = tmp_path / "Notes"
+    note = root / "plan.md"
+    trash = root / ".kuwai-trash"
+
+    def discard():
+        helper("notes", "create", root, note)
+        return trash / helper("notes", "delete", root, note)
+
+    stale, recent = discard(), discard()
+    for entry, days in [(stale, 31), (recent, 29)]:
+        stamp = time.time() - days * 86400
+        os.utime(entry, (stamp, stamp))
+    link = trash / "link"
+    link.symlink_to(recent)
+    latest = discard()
+    assert not stale.exists()
+    assert recent.exists() and latest.exists() and link.is_symlink()
+
+
+def test_shelf_missing_grace_survives_saves_and_remount(tmp_path):
+    state = tmp_path / "shelf.json"
+    drive = tmp_path / "drive"
+    state.write_text(json.dumps([str(drive)]))
+    assert helper("shelf", "load", state) == "[]"
+    missing, = json.loads(state.read_text())
+    assert missing["path"] == str(drive)
+    assert 0 <= time.time() - missing["missing_since"] < 60
+    helper("shelf", "save", state, body=json.dumps([str(tmp_path)]))
+    assert json.loads(helper("shelf", "load", state)) == [str(tmp_path)]
+    assert missing in json.loads(state.read_text())
+    assert json.loads(helper("shelf", "status", state)) == {"paths": [str(tmp_path)], "missing": True}
+    drive.mkdir()
+    for _ in range(2):
+        helper("shelf", "save", state, body=json.dumps([str(tmp_path)]))
+    assert json.loads(helper("shelf", "status", state)) == {"paths": [str(drive), str(tmp_path)], "missing": False}
+    assert json.loads(state.read_text()) == [str(drive), str(tmp_path)]
+    drive.rmdir()
+    helper("shelf", "load", state)
+    helper("shelf", "save", state, body="[]")
+    drive.mkdir()
+    assert json.loads(helper("shelf", "load", state)) == []
+
+
+def test_shelf_prunes_expired_missing_items_without_extending_grace(tmp_path):
+    state = tmp_path / "shelf.json"
+    recent, stale = [{"path": str(tmp_path / str(days)), "missing_since": time.time() - days * 86400}
+                     for days in (6, 8)]
+    state.write_text(json.dumps([stale, recent, {"path": str(tmp_path), "missing_since": None}]))
+    assert json.loads(helper("shelf", "load", state)) == [str(tmp_path)]
+    assert json.loads(state.read_text()) == [recent, str(tmp_path)]
+    helper("shelf", "save", state, body=json.dumps({"paths": [], "clear": False}))
+    assert json.loads(state.read_text()) == [recent]
+    helper("shelf", "save", state, body=json.dumps({"paths": [str(tmp_path)], "clear": True}))
+    assert json.loads(state.read_text()) == [str(tmp_path)]

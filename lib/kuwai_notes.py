@@ -1,3 +1,5 @@
+from contextlib import contextmanager
+import fcntl
 import json
 import os
 import re
@@ -22,32 +24,45 @@ def enter(folder):
         os.close(fd)
 
 
-def regular(name):
-    info = os.lstat(name)
+def regular(name, fd=None):
+    info = os.lstat(name, dir_fd=fd)
     if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
         raise ValueError
     return info
 
 
+@contextmanager
+def folder_lock():
+    fd = os.open(".", os.O_DIRECTORY)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(fd)
+
+
 def listing(query):
     rows = []
     folders = []
-    for name in os.listdir():
-        if not valid(name):
-            continue
-        try:
-            if stat.S_ISDIR(os.lstat(name).st_mode):
-                folders.append(name)
-            elif name.lower().endswith(".md"):
-                info = regular(name)
+    for folder, dirs, files, fd in os.fwalk(".", follow_symlinks=False):
+        dirs[:] = [d for d in dirs if valid(d) and not os.path.islink(os.path.join(folder, d))]
+        if folder == ".":
+            folders = dirs.copy()
+        if not query:
+            dirs.clear()
+        for name in files:
+            if not valid(name) or not name.lower().endswith(".md"):
+                continue
+            try:
+                info = regular(name, fd)
                 match = False
                 if query:
-                    with os.fdopen(os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK),
-                                   encoding="utf-8", errors="replace") as src:
+                    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+                    with os.fdopen(os.open(name, flags, dir_fd=fd), encoding="utf-8", errors="replace") as src:
                         match = any(query in line.casefold() for line in src)
-                rows.append([info.st_mtime, name, match])
-        except (OSError, ValueError):
-            continue
+                rows.append([info.st_mtime, os.path.join(folder, name).removeprefix("./"), match])
+            except (OSError, ValueError):
+                continue
     print(json.dumps({"folders": sorted(folders, key=str.casefold), "rows": rows}))
 
 
@@ -101,19 +116,34 @@ def run(action, root, target, *args):
         regular(name)
     except FileNotFoundError:
         if action == "read" and not parts and re.fullmatch(r"inbox\.md|\d{4}-\d{2}-\d{2}\.md", name):
+            print(json.dumps({"text": "", "mtime_ns": "missing"}))
             return
         if action not in ("write", "append", "editor", "ensure"):
             raise
     if action == "read":
         with os.fdopen(os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as src:
-            shutil.copyfileobj(src, sys.stdout.buffer)
+            stamp = os.fstat(src.fileno()).st_mtime_ns
+            text = src.read().decode("utf-8")
+            if os.fstat(src.fileno()).st_mtime_ns != stamp:
+                raise ValueError
+            print(json.dumps({"text": text, "mtime_ns": str(stamp)}))
     elif action == "write":
         with tempfile.NamedTemporaryFile(dir=".", delete=False) as out:
             try:
                 shutil.copyfileobj(sys.stdin.buffer, out)
                 out.flush()
                 os.fsync(out.fileno())
-                os.replace(out.name, name)
+                stamp = os.fstat(out.fileno()).st_mtime_ns
+                with folder_lock():
+                    try:
+                        current = str(regular(name).st_mtime_ns)
+                    except FileNotFoundError:
+                        current = "missing"
+                    if args and args != (current,):
+                        print(json.dumps({"conflict": True}))
+                        sys.exit(2)
+                    os.replace(out.name, name)
+                print(json.dumps({"mtime_ns": str(stamp)}))
             finally:
                 if os.path.lexists(out.name):
                     os.unlink(out.name)
@@ -139,7 +169,7 @@ def run(action, root, target, *args):
             os.close(parent)
         print(token)
     elif action in ("append", "ensure", "editor"):
-        with os.fdopen(os.open(name, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600), "ab") as out:
+        with folder_lock(), os.fdopen(os.open(name, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600), "ab") as out:
             if action == "append":
                 shutil.copyfileobj(sys.stdin.buffer, out)
         if action == "editor":

@@ -28,7 +28,7 @@ Scope {
             .map(f => ({ folder: true, title: f, path: Notes.folder + "/" + f }));
         if (Notes.folder !== Notes.dir) folders.unshift({ folder: true, title: "Up one level", path: Notes.folder.slice(0, Notes.folder.lastIndexOf("/")), up: true });
         const hits = new Set(Notes.query === query ? Notes.matches : []);
-        return folders.concat(N.filterNotes(Notes.notes, query, hits));
+        return folders.concat(N.filterNotes(Notes.notes, query, hits).filter(n => query.trim() || !n.name.includes("/")));
     }
     onQueryChanged: {
         Notes.matches = [];
@@ -71,12 +71,16 @@ Scope {
     readonly property var activeNote: Notes.notes.find(n => n.path === root.activePath) || null
     readonly property string activeTitle: root.activeNote ? root.activeNote.title : N.titleOf(root.activePath.split("/").pop(), new Date())
     property string docText: ""
-    property string savedText: ""
+    property string stamp: ""
+    property var drafts: ({})
+    readonly property var draft: drafts[activePath]
+    readonly property string failedPath: draft && draft.error ? activePath : Object.keys(drafts).find(p => drafts[p].error) || ""
+    readonly property bool conflict: !!draft && draft.error === "conflict"
+    property bool openingEditor: false
     property bool docReady: false
     property int loadSeq: 0
-    property bool saveFailed: false
     property bool unsaved: false
-    readonly property bool dirty: root.docReady && (root.unsaved || root.docText !== root.savedText)
+    readonly property bool dirty: root.docReady && (root.unsaved || !!root.draft)
     property int tasksAll: 0
     property int tasksDone: 0
 
@@ -98,7 +102,7 @@ Scope {
         newField = null;
         if (!dirty && !Notes.writing[activePath]) {
             docText = "";
-            savedText = "";
+            stamp = "";
             docReady = false;
         }
     }
@@ -117,6 +121,7 @@ Scope {
         } else {
             if (editor && docReady) editor.seal(editor.cur);
             flush();
+            openingEditor = false;
             if (editor && docReady) carets[activePath] = { row: editor.cur, pos: editor.caret() };
             coolTimer.restart();
         }
@@ -133,11 +138,17 @@ Scope {
         const keep = path === activePath && docReady;
         activePath = path;
         docReady = false;
-        saveFailed = false;
+        openingEditor = false;
         const seq = ++loadSeq;
-        Notes.readNote(path, (text, ok) => {
+        if (draft) {
+            stamp = draft.stamp;
+            adopt(draft.text, keep);
+            return;
+        }
+        Notes.readNote(path, (text, ok, version) => {
             if (seq !== root.loadSeq) return;
             if (!ok) { root.failedRead = true; return; }
+            root.stamp = version;
             root.adopt(text, keep);
         });
     }
@@ -145,7 +156,6 @@ Scope {
         ++loadSeq;
         unsaved = false;
         docText = text;
-        savedText = text;
         docReady = true;
         docReplaced(!!keep);
         const at = resumeNext ? carets[activePath] : null;
@@ -155,23 +165,61 @@ Scope {
     function edited() {
         if (!docReady) return;
         confirming = false;
+        openingEditor = false;
         unsaved = true;
         saveTimer.restart();
     }
+    function setDraft(path, value) {
+        const next = Object.assign({}, drafts);
+        if (value) next[path] = value;
+        else delete next[path];
+        drafts = next;
+    }
     function collect() {
-        if (unsaved && editor) docText = editor.text();
+        if (!unsaved || !editor) return;
+        docText = editor.text();
+        setDraft(activePath, { text: docText, stamp, error: conflict ? "conflict" : "" });
         unsaved = false;
     }
     Timer { id: saveTimer; interval: 350; onTriggered: root.flush() }
     function flush() {
         saveTimer.stop();
+        const changed = unsaved;
         collect();
-        if (!dirty || !activePath) return;
-        const path = activePath, body = docText;
-        Notes.writeNote(path, body, ok => {
+        if (!docReady || !draft || conflict || (!changed && Notes.writing[activePath])) return;
+        saveDraft(false);
+    }
+    function saveDraft(force) {
+        saveTimer.stop();
+        collect();
+        if (force) setDraft(activePath, { text: draft.text, stamp: draft.stamp, error: "" });
+        const path = activePath, pending = draft;
+        Notes.saveNote(path, pending.text, force ? "" : pending.stamp, (ok, version, changed) => {
+            if (root.drafts[path] !== pending) return;
+            const error = changed || force ? "conflict" : "failed";
+            root.setDraft(path, ok ? null : { text: pending.text, stamp: pending.stamp, error });
             if (path !== root.activePath) return;
-            root.saveFailed = !ok;
-            if (ok) root.savedText = body;
+            if (ok) root.stamp = version;
+            if (ok && root.openingEditor && !root.dirty && Notes.openInEditor(path)) Notes.hide();
+            root.openingEditor = false;
+        });
+    }
+    function reloadNote() {
+        const path = activePath, seq = ++loadSeq;
+        saveTimer.stop();
+        collect();
+        docReady = false;
+        Notes.readNote(path, (text, ok, version) => {
+            if (seq !== root.loadSeq) return;
+            if (!ok) {
+                root.docReady = true;
+                root.failedRead = true;
+                return;
+            }
+            root.setDraft(path, null);
+            root.failedRead = false;
+            root.stamp = version;
+            root.adopt(text, false);
         });
     }
     Connections {
@@ -182,17 +230,10 @@ Scope {
     function handoff() {
         const path = activePath;
         if (!docReady || deleting || !Notes.owns(path)) return;
-        saveTimer.stop();
-        collect();
+        if (conflict) return;
         if (dirty || Notes.writing[path]) {
-            const body = docText;
-            Notes.writeNote(path, body, ok => {
-                if (path !== root.activePath) return;
-                root.saveFailed = !ok;
-                if (!ok) return;
-                root.savedText = body;
-                if (!root.dirty && Notes.openInEditor(path)) Notes.hide();
-            });
+            openingEditor = true;
+            flush();
         } else if (Notes.openInEditor(path)) Notes.hide();
     }
 
@@ -261,6 +302,7 @@ Scope {
     function iconOf(n) { return n.up ? "arrow-up" : n.folder ? "folder" : n.isInbox ? "tray" : n.isToday ? "sun" : "note"; }
     function subOf(n) {
         if (n.folder) return n.up ? Notes.folder.split("/").pop() : "Folder";
+        if (n.name.includes("/")) return n.name.slice(0, n.name.lastIndexOf("/"));
         if (n.isToday) return Dates.shortDate(new Date());
         if (!n.exists) return "Empty";
         return N.ago(n.mtime, new Date());
@@ -586,7 +628,7 @@ Scope {
                                     }
                                     Ui.Button {
                                         visible: !root.confirming
-                                        enabled: root.docReady && !root.deleting
+                                        enabled: root.docReady && !root.deleting && !root.conflict
                                         kind: "secondary"
                                         icon: "terminal-window"
                                         text: head.width > Theme.sp(440) && !Notes.deleted ? "Open in editor" : ""
@@ -613,18 +655,62 @@ Scope {
                                     Label {
                                         width: parent.width
                                         elide: Text.ElideRight
-                                        text: Notes.problem || (root.failedRead ? "Couldn’t read note" : root.confirming ? "Delete this note?" : !root.docReady ? "Opening…" : root.saveFailed ? "Couldn’t save · Ctrl+S tries again" : root.dirty || Notes.writing[root.activePath] ? "Saving…" : "Saved")
+                                        text: Notes.problem || (root.failedRead ? "Couldn’t read note" : root.confirming ? "Delete this note?" : !root.docReady ? "Opening…" : root.draft && root.draft.error ? "Unsaved draft" : root.dirty || Notes.writing[root.activePath] ? "Saving…" : "Saved")
                                             + (root.docReady && root.tasksAll > 0 ? " · " + root.tasksDone + " of " + root.tasksAll + " done" : "")
                                         tabular: true
                                         size: Theme.tCaption
-                                        color: root.saveFailed || root.failedRead || Notes.problem ? Theme.orange : Theme.textTertiary
+                                        color: (root.draft && root.draft.error) || root.failedRead || Notes.problem ? Theme.orange : Theme.textTertiary
                                     }
                                 }
                             }
 
                             Item {
+                                id: warning
+                                anchors.top: head.bottom
+                                width: parent.width
+                                visible: root.failedPath !== ""
+                                height: visible ? actions.height + Theme.s2 : 0
+                                readonly property bool here: root.failedPath === root.activePath
+                                Label {
+                                    anchors { left: parent.left; right: actions.left; rightMargin: Theme.s2; verticalCenter: actions.verticalCenter }
+                                    text: !warning.here ? "Unsaved draft · " + N.titleOf(root.failedPath.split("/").pop(), new Date())
+                                        : root.conflict ? "Changed in another editor" : "Couldn’t save this note"
+                                    size: Theme.tSub
+                                    color: Theme.orange
+                                    elide: Text.ElideRight
+                                }
+                                Row {
+                                    id: actions
+                                    anchors { top: parent.top; topMargin: Theme.s2; right: parent.right }
+                                    spacing: Theme.s1
+                                    Ui.Button {
+                                        visible: !warning.here
+                                        text: "View draft"
+                                        label: "View unsaved draft"
+                                        onClicked: root.load(root.failedPath)
+                                    }
+                                    Ui.Button {
+                                        visible: root.conflict
+                                        enabled: root.docReady && !Notes.writing[root.activePath]
+                                        kind: "quiet"
+                                        text: "Reload"
+                                        label: "Reload from disk and discard draft"
+                                        agentConfirm: "Discard draft"
+                                        onClicked: root.reloadNote()
+                                    }
+                                    Ui.Button {
+                                        visible: warning.here
+                                        enabled: root.docReady && !Notes.writing[root.activePath]
+                                        text: root.conflict ? "Overwrite" : "Retry"
+                                        label: root.conflict ? "Overwrite note with draft" : "Retry saving note"
+                                        agentConfirm: root.conflict ? "Overwrite note" : ""
+                                        onClicked: root.saveDraft(root.conflict)
+                                    }
+                                }
+                            }
+                            Item {
                                 id: page
-                                anchors { top: head.bottom; topMargin: Theme.s3; bottom: parent.bottom }
+                                anchors { top: warning.bottom; topMargin: Theme.s3; bottom: parent.bottom }
                                 width: parent.width
 
                                 NoteEditor {

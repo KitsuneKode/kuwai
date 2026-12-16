@@ -63,11 +63,12 @@ export function parseListing(listing, dir, now) {
         const tab = line.indexOf("\t");
         if (tab < 0) continue;
         const name = line.slice(tab + 1);
-        if (!safeName(name)) continue;
+        const parts = name.split("/");
+        if (!safeName(parts.pop()) || !parts.every(safeFolder)) continue;
         seen.set(name, Math.round(parseFloat(line.slice(0, tab)) * 1000) || 0);
     }
     const make = (/** @type {string} */ name) => ({
-        name, path: d + "/" + name, title: titleOf(name, now), mtime: seen.get(name) || 0,
+        name, path: d + "/" + name, title: titleOf(name.slice(name.lastIndexOf("/") + 1), now), mtime: seen.get(name) || 0,
         exists: seen.has(name), isInbox: name === INBOX, isToday: name === today
     });
     const rest = [...seen.keys()].filter(n => n !== INBOX && n !== today).map(make)

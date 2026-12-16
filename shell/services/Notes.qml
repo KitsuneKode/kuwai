@@ -49,7 +49,7 @@ Singleton {
                 stdinEnabled = false;
             }
             onExited: code => {
-                done(code === 0, result.text);
+                done(code === 0, result.text, code);
                 destroy();
             }
         }
@@ -101,7 +101,7 @@ Singleton {
             root.folders = data.folders;
             root.matches = data.rows.filter(r => r[2]).map(r => r[1]);
             const rows = N.parseListing(data.rows.map(r => r[0] + "\t" + r[1]).join("\n"), target, new Date());
-            root.notes = target === root.dir ? rows : rows.filter(n => n.exists).map(n => Object.assign({}, n, { isInbox: false, isToday: false, title: n.name.slice(0, -3) }));
+            root.notes = target === root.dir ? rows : rows.filter(n => n.exists).map(n => Object.assign({}, n, { isInbox: false, isToday: false, title: n.name.slice(n.name.lastIndexOf("/") + 1, -3) }));
             root.listed = true;
         });
     }
@@ -137,40 +137,52 @@ Singleton {
     }
     function readNote(path, cb) {
         if (!owns(path)) { if (cb) cb("", false); return; }
-        request("read", path, "", (ok, text) => cb(ok ? text : "", ok));
+        request("read", path, "", (ok, text) => {
+            const doc = ok ? JSON.parse(text) : null;
+            cb(ok ? doc.text : "", ok, ok ? doc.mtime_ns : "");
+        });
     }
 
     property var writing: ({})
     property var queued: ({})
     function writeNote(path, content, cb) {
+        saveNote(path, content, "", cb);
+    }
+    function saveNote(path, content, expected, cb) {
         if (!owns(path)) { if (cb) cb(false); return; }
         const body = String(content === undefined || content === null ? "" : content);
         if (writing[path]) {
             const prev = queued[path];
             const next = Object.assign({}, queued);
-            next[path] = { content: body, cbs: (prev ? prev.cbs : []).concat(cb ? [cb] : []) };
+            next[path] = { content: body, expected, cbs: (prev ? prev.cbs : []).concat(cb ? [cb] : []) };
             queued = next;
             return;
         }
-        startWrite(path, body, cb ? [cb] : []);
+        startWrite(path, body, expected, cb ? [cb] : []);
     }
-    function startWrite(path, body, cbs) {
+    function startWrite(path, body, expected, cbs) {
         const w = Object.assign({}, writing);
         w[path] = true;
         writing = w;
-        request("write", path, body, ok => root.wrote(path, ok, cbs));
+        request("write", path, body, (ok, text, code) => {
+            const stamp = ok ? JSON.parse(text).mtime_ns : "";
+            root.wrote(path, ok, stamp, code === 2, cbs);
+        }, expected ? [expected] : []);
     }
-    function wrote(path, ok, cbs) {
+    function wrote(path, ok, stamp, conflict, cbs) {
         const w = Object.assign({}, writing);
         delete w[path];
         writing = w;
-        for (const cb of cbs) cb(ok);
         const q = queued[path];
-        if (!q) { refresh(); return; }
-        const next = Object.assign({}, queued);
-        delete next[path];
-        queued = next;
-        startWrite(path, q.content, q.cbs);
+        if (q) {
+            const next = Object.assign({}, queued);
+            delete next[path];
+            queued = next;
+            if (ok) startWrite(path, q.content, q.expected ? stamp : "", q.cbs);
+            else cbs = cbs.concat(q.cbs);
+        }
+        for (const cb of cbs) cb(ok, stamp, conflict);
+        if (!writing[path]) refresh();
     }
     function deleteNote(path, cb) {
         if (!owns(path) || path === file || writing[path]) { cb(false); return; }

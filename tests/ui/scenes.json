@@ -81830,6 +81830,28 @@
    "lateSettle": 70
   },
   {
+   "id": "notes/conflict",
+   "name": "notes",
+   "panel": "../notes/NotesPanel",
+   "window": true,
+   "kind": "typical",
+   "set": [["Notes", "shown", true]],
+   "steps": [
+    {"after": {"activePath": "/home/test/Notes/plan.md"}, "calls": [["adopt", ["# Plan", false]], ["setDraft", ["/home/test/Notes/plan.md", {"text": "# Plan", "stamp": "1", "error": "conflict"}]]]}
+   ]
+  },
+  {
+   "id": "notes/unsaved",
+   "name": "notes",
+   "panel": "../notes/NotesPanel",
+   "window": true,
+   "kind": "typical",
+   "set": [["Notes", "shown", true]],
+   "steps": [
+    {"calls": [["adopt", ["# Inbox", false]], ["setDraft", ["/home/test/Notes/plan.md", {"text": "# Plan", "stamp": "1", "error": "failed"}]]]}
+   ]
+  },
+  {
    "id": "notes/confirm-delete",
    "name": "notes",
    "panel": "../notes/NotesPanel",

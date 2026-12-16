@@ -4,13 +4,30 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 
 
-def files(items):
-    if not isinstance(items, list):
-        return []
-    return list(dict.fromkeys(p for p in items if isinstance(p, str) and p.startswith("/")
-                              and not any(c in p for c in "\0\r\n") and os.path.exists(p)))[-20:]
+GRACE = 7 * 86400
+
+
+def files(items, restore=True):
+    kept = {}
+    now = time.time()
+    for item in items:
+        path = item.get("path") if isinstance(item, dict) else item
+        if not isinstance(path, str) or not path.startswith("/") or any(c in path for c in "\0\r\n"):
+            continue
+        if path in kept:
+            continue
+        since = item.get("missing_since") if isinstance(item, dict) else None
+        if (restore or since is None) and os.path.exists(path):
+            kept[path] = path
+            continue
+        if not isinstance(since, (float, int)) or not 0 <= since <= now:
+            since = now
+        if now - since < GRACE:
+            kept[path] = {"path": path, "missing_since": since}
+    return list(kept.values())
 
 
 def save(path, items):
@@ -25,16 +42,39 @@ def save(path, items):
             Path(out.name).unlink(missing_ok=True)
 
 
-def load(path):
+def read_state(path):
     try:
         with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)) as src:
             original = json.load(src)
     except (FileNotFoundError, ValueError):
         return []
+    return original if isinstance(original, list) else []
+
+
+def load(path, status=False):
+    original = read_state(path)
     kept = files(original)
-    if kept != original or path.stat().st_mode & 0o077:
+    if kept != original or (path.exists() and path.stat().st_mode & 0o077):
         save(path, kept)
-    return kept
+    active = [item for item in kept if isinstance(item, str)][-20:]
+    if status:
+        return {"paths": active, "missing": any(isinstance(item, dict) for item in kept)}
+    return active
+
+
+def update(path, payload):
+    items = payload.get("paths") if isinstance(payload, dict) else payload
+    reset = payload.get("clear") if isinstance(payload, dict) else payload == []
+    if not isinstance(items, list):
+        raise ValueError
+    previous = [] if reset else read_state(path)
+    current = files(items)[-20:]
+    active = {item for item in current if isinstance(item, str)}
+    retained = [item for item in previous if isinstance(item, dict) and isinstance(item.get("path"), str)
+                and item.get("missing_since") is not None and item["path"] not in active]
+    kept = files(retained + current, restore=False)
+    save(path, kept)
+    return any(isinstance(item, dict) for item in kept)
 
 
 def share(path):
@@ -61,7 +101,7 @@ if __name__ == "__main__":
     action, target = sys.argv[1:]
     if action == "share":
         sys.exit(share(target))
-    if action == "load":
-        print(json.dumps(load(Path(target))))
+    if action in ("load", "status"):
+        print(json.dumps(load(Path(target), action == "status")))
     elif action == "save":
-        save(Path(target), files(json.load(sys.stdin)))
+        print(json.dumps(update(Path(target), json.load(sys.stdin))))

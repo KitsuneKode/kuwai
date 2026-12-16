@@ -10,8 +10,8 @@ const wantJson = args.has("--json");
 const wantSelfTest = args.has("--self-test");
 
 function checkActConfirm(opts = {}) {
-    let explored = 0;
-    const queue = [{ steps: [], now: 1000 }];
+    let exploredTransitions = 0;
+    const queue = [{ steps: [] }];
     const visited = new Set();
     const maxDepth = 5;
 
@@ -19,6 +19,7 @@ function checkActConfirm(opts = {}) {
         let now = 1000;
         const broker = createBroker(() => now);
         const ids = [];
+        const targets = [];
         const consumed = new Set();
         const expired = new Set();
 
@@ -33,7 +34,7 @@ function checkActConfirm(opts = {}) {
                     steps: [{ ref: "settings/bar/show-seconds", action: "toggle" }],
                     timeoutMs: 30000
                 });
-                if (res.ok) ids.push(res.id);
+                if (res.ok) { ids.push(res.id); targets.push("settings/bar/show-seconds"); }
                 if (broker.size() > 8) return { violated: "queue_cap_exceeded", detail: `size=${broker.size()}` };
             } else if (step.op === "fill") {
                 for (let k = 0; k < 10; k++) {
@@ -41,7 +42,7 @@ function checkActConfirm(opts = {}) {
                         principal: "mcp", action: "ui.press", target: "t" + k,
                         summary: "s", confirmText: "c", steps: [], timeoutMs: 30000
                     });
-                    if (r.ok) ids.push(r.id);
+                    if (r.ok) { ids.push(r.id); targets.push("t" + k); }
                 }
                 if (broker.size() > 8) return { violated: "queue_cap_exceeded", detail: `size=${broker.size()}` };
             } else if (step.op === "approve") {
@@ -87,45 +88,50 @@ function checkActConfirm(opts = {}) {
             }
             if (broker.size() > 8) return { violated: "queue_cap_exceeded", detail: `size=${broker.size()}` };
         }
-        return { violated: null, sig: `${broker.size()}|${broker.active() ? 1 : 0}|${consumed.size}|${expired.size}` };
+        const requests = ids.map((id, i) => {
+            const result = broker.poll(id);
+            return [targets[i], result.status, result.error, consumed.has(id), expired.has(id)];
+        });
+        return { violated: null, sig: JSON.stringify([ids.indexOf(broker.active()?.id), requests]) };
     }
 
     const ops = ["submit", "fill", "approve", "consume", "deny", "lock", "away", "timeout"];
     while (queue.length > 0) {
         const node = queue.shift();
         const outcome = runSequence(node.steps);
-        explored++;
+        if (node.steps.length) exploredTransitions++;
         if (outcome.violated) {
             return {
                 name: "actConfirm",
                 ok: false,
-                explored,
+                uniqueStates: visited.size, exploredTransitions,
                 property: outcome.violated,
                 counterexample: node.steps.map(s => s.op),
                 detail: outcome.detail
             };
         }
-        const key = `${node.steps.length}:${outcome.sig}`;
-        if (visited.has(key) || node.steps.length >= maxDepth) continue;
+        const key = outcome.sig;
+        if (visited.has(key)) continue;
         visited.add(key);
+        if (node.steps.length >= maxDepth) continue;
         for (const op of ops) {
             queue.push({ steps: node.steps.concat([{ op }]) });
         }
     }
-    return { name: "actConfirm", ok: true, explored, invariants: 5 };
+    return { name: "actConfirm", ok: true, uniqueStates: visited.size, exploredTransitions, invariants: 5 };
 }
 
 function checkDisplayRollback(opts = {}) {
-    let explored = 0;
+    let exploredTransitions = 0;
     const initial = { state: emptyRollback(), baseline: {}, trace: [] };
     const queue = [initial];
     const visited = new Set();
     const maxDepth = 5;
 
     function sigOf(st, base) {
-        const sKeys = Object.keys(st.snapshots).sort().map(k => k + ":" + JSON.stringify(st.snapshots[k])).join(",");
-        const bKeys = Object.keys(base).sort().map(k => k + ":" + JSON.stringify(base[k])).join(",");
-        return `${st.active}|${st.secondsLeft}|${sKeys}#${bKeys}`;
+        const entries = snapshots => Object.keys(snapshots).sort().map(screen =>
+            [screen, Object.entries(snapshots[screen]).sort()]);
+        return JSON.stringify([st.active, st.secondsLeft, st.lastScreen, entries(st.snapshots), entries(base)]);
     }
 
     const actions = [
@@ -141,7 +147,7 @@ function checkDisplayRollback(opts = {}) {
 
     while (queue.length > 0) {
         const node = queue.shift();
-        explored++;
+        if (node.trace.length) exploredTransitions++;
 
         for (const scr of Object.keys(node.baseline)) {
             for (const fld of Object.keys(node.baseline[scr])) {
@@ -150,7 +156,7 @@ function checkDisplayRollback(opts = {}) {
                     return {
                         name: "displayRollback",
                         ok: false,
-                        explored,
+                        uniqueStates: visited.size, exploredTransitions,
                         property: "original_snapshot_clobbered",
                         counterexample: node.trace,
                         detail: `${scr}.${fld}: expected ${node.baseline[scr][fld]}, got ${got}`
@@ -173,7 +179,7 @@ function checkDisplayRollback(opts = {}) {
                 return {
                     name: "displayRollback",
                     ok: false,
-                    explored,
+                    uniqueStates: visited.size, exploredTransitions,
                     property: "rollback_liveness_or_completeness",
                     counterexample: node.trace,
                     detail: `expired=${expired} reverted=${revertedScreens.join(",")}`
@@ -182,8 +188,9 @@ function checkDisplayRollback(opts = {}) {
         }
 
         const key = sigOf(node.state, node.baseline);
-        if (visited.has(key) || node.trace.length >= maxDepth) continue;
+        if (visited.has(key)) continue;
         visited.add(key);
+        if (node.trace.length >= maxDepth) continue;
 
         for (const act of actions) {
             const nextBase = {};
@@ -197,14 +204,14 @@ function checkDisplayRollback(opts = {}) {
                 const r = confirmRollback(node.state);
                 nextState = r.state;
                 if (nextState.active || Object.keys(nextState.snapshots).length !== 0) {
-                    return { name: "displayRollback", ok: false, explored, property: "confirm_not_clean", counterexample: node.trace.concat([act.label]), detail: JSON.stringify(nextState) };
+                    return { name: "displayRollback", ok: false, uniqueStates: visited.size, exploredTransitions, property: "confirm_not_clean", counterexample: node.trace.concat([act.label]), detail: JSON.stringify(nextState) };
                 }
                 for (const k of Object.keys(nextBase)) delete nextBase[k];
             } else if (act.revert) {
                 const r = revertRollback(node.state);
                 nextState = r.state;
                 if (nextState.active || Object.keys(nextState.snapshots).length !== 0) {
-                    return { name: "displayRollback", ok: false, explored, property: "revert_not_clean", counterexample: node.trace.concat([act.label]), detail: JSON.stringify(nextState) };
+                    return { name: "displayRollback", ok: false, uniqueStates: visited.size, exploredTransitions, property: "revert_not_clean", counterexample: node.trace.concat([act.label]), detail: JSON.stringify(nextState) };
                 }
                 for (const k of Object.keys(nextBase)) delete nextBase[k];
             } else if (act.reset) {
@@ -221,11 +228,11 @@ function checkDisplayRollback(opts = {}) {
             queue.push({ state: nextState, baseline: nextBase, trace: node.trace.concat([act.label]) });
         }
     }
-    return { name: "displayRollback", ok: true, explored, invariants: 3 };
+    return { name: "displayRollback", ok: true, uniqueStates: visited.size, exploredTransitions, invariants: 3 };
 }
 
 function checkDismiss(opts = {}) {
-    let explored = 0;
+    let exploredTransitions = 0;
     const layers = [
         { id: "panel", escape: true, outside: true, passThrough: false, decline: false },
         { id: "field", escape: true, outside: true, passThrough: false, decline: true },
@@ -293,26 +300,37 @@ function checkDismiss(opts = {}) {
                 }
             }
         }
-        return { violated: null, sig: `${stack.depth()}:${stack.top() ? stack.top().id : ""}` };
+        return { violated: null, sig: JSON.stringify([stack.entries().map(e => e.id), alive.has("prev")]) };
     }
 
     while (queue.length > 0) {
         const trace = queue.shift();
         const out = runTrace(trace);
-        explored++;
+        if (trace.length) exploredTransitions++;
         if (out.violated) {
-            return { name: "dismiss", ok: false, explored, property: out.violated, counterexample: trace, detail: out.detail };
+            return { name: "dismiss", ok: false, uniqueStates: visited.size, exploredTransitions, property: out.violated, counterexample: trace, detail: out.detail };
         }
-        const key = `${trace.length}:${out.sig}`;
-        if (visited.has(key) || trace.length >= maxDepth) continue;
+        const key = out.sig;
+        if (visited.has(key)) continue;
         visited.add(key);
+        if (trace.length >= maxDepth) continue;
         for (const ev of events) queue.push(trace.concat([ev]));
     }
-    return { name: "dismiss", ok: true, explored, invariants: 4 };
+    return { name: "dismiss", ok: true, uniqueStates: visited.size, exploredTransitions, invariants: 4 };
 }
 
-function checkControlsRegistry(opts = {}) {
-    let explored = 0;
+async function unredactedRegistry() {
+    const file = new URL("../shell/services/controlsRegistry.mjs", import.meta.url);
+    const source = await Bun.file(file).text();
+    const mutant = source.replace("const secret = readVal(sp.secret) === true;", "const secret = false;");
+    if (mutant === source) throw new Error("Registry redaction mutation did not apply");
+    const module = mutant.replace("./change.mjs", new URL("change.mjs", file).href);
+    return (await import("data:text/javascript;base64," + Buffer.from(module).toString("base64"))).createRegistry;
+}
+
+function checkControlsRegistry(makeRegistry = createRegistry) {
+    let uniqueStates = 0;
+    let exploredTransitions = 0;
     const surfaces = ["island", "settings", "lock", "shell-auth", "auth"];
     const secretVal = "SUPER_SECRET_TOKEN_99";
 
@@ -322,8 +340,8 @@ function checkControlsRegistry(opts = {}) {
                 for (const confirm of ["", "Deletes theme"]) {
                     for (const locked of [false, true]) {
                         for (const approved of [false, true]) {
-                            explored++;
-                            const reg = createRegistry();
+                            uniqueStates++;
+                            const reg = makeRegistry();
                             let value = secret ? secretVal : "off";
                             const h = reg.register({
                                 surface,
@@ -345,7 +363,7 @@ function checkControlsRegistry(opts = {}) {
 
                             const forbidden = surface === "lock" || surface === "shell-auth" || surface === "auth";
                             if (forbidden && h) {
-                                return { name: "controlsRegistry", ok: false, explored, property: "forbidden_surface_registered", counterexample: [surface], detail: h };
+                                return { name: "controlsRegistry", ok: false, uniqueStates, exploredTransitions, property: "forbidden_surface_registered", counterexample: [surface], detail: h };
                             }
 
                             const snap = reg.snapshot({ locked, format: "json" });
@@ -353,25 +371,39 @@ function checkControlsRegistry(opts = {}) {
                             const raw = JSON.stringify(snap) + JSON.stringify(compact);
 
                             if (locked && (snap.total !== 0 || !snap.locked)) {
-                                return { name: "controlsRegistry", ok: false, explored, property: "locked_snapshot_not_empty", counterexample: [surface, "locked"], detail: JSON.stringify(snap) };
+                                return { name: "controlsRegistry", ok: false, uniqueStates, exploredTransitions, property: "locked_snapshot_not_empty", counterexample: [surface, "locked"], detail: JSON.stringify(snap) };
                             }
-                            if ((secret && raw.includes(secretVal)) || (opts.leakSecret && secret && !locked && !hidden && !forbidden)) {
-                                return { name: "controlsRegistry", ok: false, explored, property: "secret_leaked_in_snapshot", counterexample: [surface, "secret"], detail: "secret value exposed" };
+                            if (secret && raw.includes(secretVal)) {
+                                return { name: "controlsRegistry", ok: false, uniqueStates, exploredTransitions, property: "secret_leaked_in_snapshot", counterexample: [surface, "secret"], detail: "secret value exposed" };
                             }
                             if (hidden && snap.total !== 0) {
-                                return { name: "controlsRegistry", ok: false, explored, property: "hidden_control_exposed", counterexample: [surface, "hidden"], detail: JSON.stringify(snap) };
+                                return { name: "controlsRegistry", ok: false, uniqueStates, exploredTransitions, property: "hidden_control_exposed", counterexample: [surface, "hidden"], detail: JSON.stringify(snap) };
                             }
                             if (!locked) {
                                 const delta = reg.snapshot({ locked: false, since: snap.etag, format: "compact" });
                                 if (!delta.unchanged || delta.etag !== snap.etag) {
-                                    return { name: "controlsRegistry", ok: false, explored, property: "etag_delta_mismatch", counterexample: [surface, "since=etag"], detail: JSON.stringify(delta) };
+                                    return { name: "controlsRegistry", ok: false, uniqueStates, exploredTransitions, property: "etag_delta_mismatch", counterexample: [surface, "since=etag"], detail: JSON.stringify(delta) };
+                                }
+                            }
+                            if (!forbidden && !hidden && locked && approved) {
+                                const before = value;
+                                exploredTransitions++;
+                                const direct = reg.invoke("Control A", "toggle", {}, "agent", { locked, approved });
+                                if (direct.ok || direct.code !== "privacy_locked" || value !== before) {
+                                    return { name: "controlsRegistry", ok: false, uniqueStates, exploredTransitions, property: "locked_invoke_allowed", counterexample: [surface, "locked", "approved"], detail: JSON.stringify(direct) };
+                                }
+                                exploredTransitions++;
+                                const batch = reg.act([{ ref: "Control A", action: "toggle" }], "agent", { approved, blocked: () => locked });
+                                if (batch.ok || batch.error !== "locked" || batch.done !== 0 || value !== before) {
+                                    return { name: "controlsRegistry", ok: false, uniqueStates, exploredTransitions, property: "locked_act_allowed", counterexample: [surface, "locked", "approved"], detail: JSON.stringify(batch) };
                                 }
                             }
                             if (!forbidden && !hidden && confirm && !approved) {
+                                exploredTransitions++;
                                 const before = value;
                                 const res = reg.invoke("Control A", "toggle", {}, "agent", { locked, approved: false });
                                 if (res.ok || value !== before) {
-                                    return { name: "controlsRegistry", ok: false, explored, property: "unapproved_confirm_mutated", counterexample: [surface, "agent", "approved=false"], detail: JSON.stringify(res) };
+                                    return { name: "controlsRegistry", ok: false, uniqueStates, exploredTransitions, property: "unapproved_confirm_mutated", counterexample: [surface, "agent", "approved=false"], detail: JSON.stringify(res) };
                                 }
                             }
                         }
@@ -380,11 +412,12 @@ function checkControlsRegistry(opts = {}) {
             }
         }
     }
-    return { name: "controlsRegistry", ok: true, explored, invariants: 6 };
+    return { name: "controlsRegistry", ok: true, uniqueStates, exploredTransitions, invariants: 7 };
 }
 
 function checkIdleLadder(opts = {}) {
-    let explored = 0;
+    let uniqueStates = 0;
+    const exploredTransitions = 0;
     for (const battery of [false, true]) {
         for (const displays of [false, true]) {
             for (const caffeine of [false, true]) {
@@ -395,7 +428,7 @@ function checkIdleLadder(opts = {}) {
                                 for (const saverBattery of ["still", "same", "off"]) {
                                     for (const lock of [0, 300]) {
                                         for (const off of [0, 600]) {
-                                            explored++;
+                                            uniqueStates++;
                                             const cfg = {
                                                 battery, displays, caffeine, presentation, awake, watching,
                                                 saverWhen, saverBattery, lock, off, dim: 120, sleep: 1800,
@@ -408,7 +441,7 @@ function checkIdleLadder(opts = {}) {
                                                     return {
                                                         name: "idleLadder",
                                                         ok: false,
-                                                        explored,
+                                                        uniqueStates, exploredTransitions,
                                                         property: "lock_guarantee_broken",
                                                         counterexample: [JSON.stringify(cfg)],
                                                         detail: `lock=${res.lock} lockAnyway=${res.lockAnyway}`
@@ -419,7 +452,7 @@ function checkIdleLadder(opts = {}) {
                                                 return {
                                                     name: "idleLadder",
                                                     ok: false,
-                                                    explored,
+                                                    uniqueStates, exploredTransitions,
                                                     property: "lockSaver_after_lockedOff",
                                                     counterexample: [JSON.stringify(cfg)],
                                                     detail: `lockSaver=${res.lockSaver} lockedOff=${res.lockedOff}`
@@ -429,7 +462,7 @@ function checkIdleLadder(opts = {}) {
                                                 return {
                                                     name: "idleLadder",
                                                     ok: false,
-                                                    explored,
+                                                    uniqueStates, exploredTransitions,
                                                     property: "fade_lead_mismatch",
                                                     counterexample: [JSON.stringify(cfg)],
                                                     detail: `fade=${res.fade} lock=${res.lock}`
@@ -439,7 +472,7 @@ function checkIdleLadder(opts = {}) {
                                                 return {
                                                     name: "idleLadder",
                                                     ok: false,
-                                                    explored,
+                                                    uniqueStates, exploredTransitions,
                                                     property: "saver_ran_when_battery_off",
                                                     counterexample: [JSON.stringify(cfg)],
                                                     detail: `saver=${res.saver} lockSaver=${res.lockSaver}`
@@ -455,7 +488,7 @@ function checkIdleLadder(opts = {}) {
             }
         }
     }
-    return { name: "idleLadder", ok: true, explored, invariants: 4 };
+    return { name: "idleLadder", ok: true, uniqueStates, exploredTransitions, invariants: 4 };
 }
 
 const results = [
@@ -472,7 +505,7 @@ if (wantSelfTest) {
         checkActConfirm({ allowReplay: true }),
         checkDisplayRollback({ clobberSnapshot: true }),
         checkDismiss({ leakEscape: true }),
-        checkControlsRegistry({ leakSecret: true }),
+        checkControlsRegistry(await unredactedRegistry()),
         checkIdleLadder({ dropAwakeLock: true })
     ];
     selfTests = mutations.map(m => ({
@@ -483,17 +516,18 @@ if (wantSelfTest) {
 }
 
 const allPassed = results.every(r => r.ok) && selfTests.every(s => s.caught);
-const totalStates = results.reduce((sum, r) => sum + r.explored, 0);
+const totalStates = results.reduce((sum, r) => sum + r.uniqueStates, 0);
+const totalTransitions = results.reduce((sum, r) => sum + r.exploredTransitions, 0);
 
 if (wantJson) {
-    console.log(JSON.stringify({ ok: allPassed, totalStates, results, selfTests }, null, 2));
+    console.log(JSON.stringify({ ok: allPassed, totalStates, totalTransitions, results, selfTests }, null, 2));
 } else {
     for (const r of results) {
         const mark = r.ok ? "✓" : "✗";
         if (r.ok) {
-            console.log(`${mark} ${r.name}: ${r.explored} states checked, ${r.invariants} invariants proved`);
+            console.log(`${mark} ${r.name}: ${r.uniqueStates} unique states, ${r.exploredTransitions} transitions explored, ${r.invariants} invariants proved`);
         } else {
-            console.error(`${mark} ${r.name}: VIOLATED ${r.property} (${r.detail}) after ${r.explored} states`);
+            console.error(`${mark} ${r.name}: VIOLATED ${r.property} (${r.detail}) after ${r.uniqueStates} unique states and ${r.exploredTransitions} transitions`);
             console.error(`  counterexample: ${r.counterexample.join(" -> ")}`);
         }
     }
@@ -502,7 +536,7 @@ if (wantJson) {
             console.log(`${s.caught ? "✓" : "✗"} self-test ${s.name}: mutation ${s.caught ? "caught" : "MISSED"} (${s.property})`);
         }
     }
-    console.log(`verify-states: ${totalStates} total states verified (${allPassed ? "PASS" : "FAIL"})`);
+    console.log(`verify-states: ${totalStates} unique states, ${totalTransitions} transitions explored (${allPassed ? "PASS" : "FAIL"})`);
 }
 
 process.exit(allPassed ? 0 : 1);

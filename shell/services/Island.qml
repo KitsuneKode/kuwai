@@ -99,14 +99,34 @@ Singleton {
         shelfPending = !shelfLoaded || shelfWriter.running;
         if (!shelfPending) shelfWriter.running = true;
     }
+    property bool shelfMissing: false
+    function refreshShelf() {
+        if (!shelfLoaded || shelfWriter.running) return;
+        shelfReader.previous = shelfFiles;
+        shelfLoaded = false;
+        shelfReader.running = true;
+    }
+    Timer {
+        interval: Theme.panelForgetMs
+        running: root.shelfMissing && root.shelfLoaded && !shelfWriter.running
+        onTriggered: root.refreshShelf()
+    }
     Process {
-        command: ["python3", root.shelfHelper, "load", root.shelfPath]
+        id: shelfReader
+        property var previous: []
+        command: ["python3", root.shelfHelper, "status", root.shelfPath]
         running: true
         stdout: StdioCollector {
             onStreamFinished: {
-                let restored = [];
-                try { restored = JSON.parse(text); } catch (e) {}
-                if (!root.shelfReset) root.shelfFiles = DropShelfLogic.keep(restored.filter(p => !root.shelfRemoved.includes(p)), root.shelfFiles);
+                let state;
+                try { state = JSON.parse(text); } catch (e) { state = null; }
+                if (state && !root.shelfReset) {
+                    const restored = state.paths.filter(p => !root.shelfRemoved.includes(p));
+                    const added = root.shelfFiles.filter(p => !shelfReader.previous.includes(p) || root.shelfRemoved.includes(p));
+                    root.shelfFiles = DropShelfLogic.keep(restored, added);
+                    root.shelfMissing = state.missing;
+                }
+                shelfReader.previous = [];
                 root.shelfRemoved = [];
                 root.shelfLoaded = true;
                 if (root.shelfPending) root.saveShelf();
@@ -116,8 +136,10 @@ Singleton {
     Process {
         id: shelfWriter
         command: ["python3", root.shelfHelper, "save", root.shelfPath]
+        stdout: StdioCollector { onStreamFinished: if (text.trim()) root.shelfMissing = text.trim() === "true" }
         onStarted: {
-            write(JSON.stringify(root.shelfFiles));
+            write(JSON.stringify({ paths: root.shelfFiles, clear: root.shelfReset }));
+            root.shelfReset = false;
             stdinEnabled = false;
         }
         onExited: code => {

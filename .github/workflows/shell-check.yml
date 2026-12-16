@@ -34,11 +34,15 @@ jobs:
           sed -i -e '/^#\?ParallelDownloads/d' -e '/^\[options\]/a ParallelDownloads = 10\nNoExtract = usr/share/doc/* usr/share/gtk-doc/* usr/share/man/* usr/share/info/*' /etc/pacman.conf
           pacman -Syu --noconfirm --needed python python-fonttools diffutils ripgrep lua qt6-declarative bash git shellcheck
       - uses: actions/checkout@v6
-      - name: QML syntax (every file, parallel)
+      - name: QML syntax and structural checks (every file, parallel)
         run: |
-          find shell shell-auth shell-saver greeter -name '*.qml' -print0 2>/dev/null \
+          set -o pipefail
+          find shell shell-auth shell-saver greeter -name '*.qml' -print0 \
             | xargs -0 -r -P "$(nproc)" -I{} sh -c '
-              out=$(/usr/lib/qt6/bin/qmllint --bare -W 0 --max-warnings -1 --syntax error --duplicate-property-binding error "$1" 2>&1) \
+              out=$(/usr/lib/qt6/bin/qmllint --bare --ignore-settings --only-explicit-categories -W 0 \
+                --syntax error --syntax.duplicate-ids error --duplicate-property-binding error \
+                --duplicate-enum-entries error --duplicate-inline-component error --duplicated-name error \
+                --alias-cycle error --invalid-lint-directive error --unreachable-code error "$1" 2>&1) \
                 || { printf "%s\n" "$out" >&2; echo "::error file=$1::QML syntax"; exit 1; }
             ' _ {}
       - name: Lua syntax & config tests
