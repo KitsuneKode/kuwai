@@ -391,7 +391,23 @@ Singleton {
         command: ["sh", "-c", "mkdir -p \"$1\" && chmod 700 \"$1\"", "sh", root.asksDir]
         onExited: root.asksReady = true
     }
-    // And while an agent waits, look again now and then (a watch can miss).
+    readonly property bool answererLive: root.asksReady && !Saver.locked && !Saver.showing && !Saver.sessionAway
+    Process {
+        id: answererBeat
+        command: ["sh", "-c", "umask 077; [ ! -L \"$1\" ] && : > \"$1.tmp\" && mv -f \"$1.tmp\" \"$1\"", "sh", root.asksDir + "/.answerer"]
+    }
+    Process {
+        id: answererDrop
+        command: ["rm", "-f", root.asksDir + "/.answerer"]
+    }
+    TickListener {
+        every: "fiveSeconds"
+        running: root.answererLive
+        triggeredOnStart: true
+        onTriggered: if (!answererBeat.running) answererBeat.running = true
+    }
+    onAnswererLiveChanged: if (!answererLive && asksReady && !answererDrop.running) answererDrop.running = true
+    Component.onDestruction: if (asksReady) Quickshell.execDetached(["rm", "-f", root.asksDir + "/.answerer"])
     TickListener {
         every: "fiveSeconds"
         running: root.running.some(r => r.needs) && !Saver.locked && !Saver.showing

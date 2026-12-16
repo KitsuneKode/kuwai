@@ -112,4 +112,5 @@ test("no runtime call site assumes a home or project path", () => {
   expect(readFileSync(new URL("../../shell/services/Notifs.qml", import.meta.url), "utf8")).toContain("Kittymux.muxBin()");
   const service = readFileSync(new URL("../../" + path, import.meta.url), "utf8");
   expect(service).toContain('command: [root.muxBin(), "pick", "--json"]');
+  expect(service).toContain('root.asksDir + "/.answerer"');
 });
