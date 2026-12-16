@@ -31,7 +31,7 @@ Item {
     readonly property bool needed: flickable.visible && flickable.contentHeight + flickable.topMargin + flickable.bottomMargin > flickable.height + 1
     property bool recently: false
 
-    width: Theme.s3
+    width: Theme.s5
     visible: needed
     readonly property bool held: area.dragging
     opacity: needed && (recently || hover.hovered || held) ? 1 : 0
@@ -50,6 +50,7 @@ Item {
     MouseArea {
         id: area
         anchors.fill: parent
+        visible: bar.opacity > 0
         enabled: bar.opacity > 0
         preventStealing: true
         Accessible.ignored: true

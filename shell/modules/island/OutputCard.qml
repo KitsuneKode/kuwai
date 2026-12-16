@@ -73,13 +73,13 @@ Item {
             readonly property string link: card.item ? card.item.link || "" : ""
             visible: link === "bluetooth" || link === "usb"
             x: parent.width - width + Theme.s1; y: -Theme.s1
-            width: Theme.sp(22); height: width; radius: width / 2
+            width: Theme.glyphL; height: width; radius: width / 2
             color: Theme.chip
             border.width: 2; border.color: "black"
             Icon {
                 anchors.centerIn: parent
                 name: parent.link
-                size: Theme.tFootnote
+                size: Theme.s3
                 color: parent.link === "bluetooth" ? Theme.blue : Theme.textPrimary
             }
         }

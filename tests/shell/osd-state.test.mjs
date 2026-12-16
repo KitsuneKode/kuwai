@@ -137,6 +137,7 @@ describe("osd audio/hotplug state machine", () => {
         expect(moments).toContain('else if (event.name === "monitorremovedv2")');
 
         const card = readFileSync(new URL("../../shell/modules/island/OutputCard.qml", import.meta.url), "utf8");
-        expect(card).toContain("width: Theme.sp(22); height: width");
+        expect(card).toContain("width: Theme.glyphL; height: width");
+        expect(card).toContain("size: Theme.s3");
     });
 });
