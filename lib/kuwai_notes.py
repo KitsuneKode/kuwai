@@ -6,6 +6,7 @@ import shutil
 import stat
 import sys
 import tempfile
+import time
 
 
 def valid(name):
@@ -124,6 +125,13 @@ def run(action, root, target, *args):
         try:
             os.makedirs(".kuwai-trash", mode=0o700, exist_ok=True)
             enter(".kuwai-trash")
+            cutoff = time.time() - 30 * 86400
+            for entry in os.scandir("."):
+                try:
+                    if entry.is_dir(follow_symlinks=False) and entry.stat(follow_symlinks=False).st_mtime < cutoff:
+                        shutil.rmtree(entry.name)
+                except OSError:
+                    pass
             os.mkdir(token, mode=0o700)
             enter(token)
             os.rename(name, name, src_dir_fd=parent)

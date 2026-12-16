@@ -215,9 +215,8 @@ function answer(src, key, id, decision) {
     const row = c.rows.find(r => r.key === key);
     const inboxDoc = readJson(join(MUX, "inbox-snapshot.json"));
     const pin = Ap.promptPin(row, inboxDoc && inboxDoc.events);
-    const args = pin
-      ? ["answer", key, decision, "--prompt-id", pin]
-      : ["answer", key, decision, "--expect", String(row.question || "")];
+    if (!pin) say({ ok: false, why: "changed" });
+    const args = ["answer", key, decision, "--prompt-id", pin];
     if (process.env.KUWAI_ANSWER_DRYRUN === "1") args.push("--dry-run");
     const r = run(MUX_BIN, args, { timeout: 6000 });
     say(r.code === 0 ? { ok: true, via: "screen" } : { ok: false, why: r.code === 3 ? "changed" : r.code === 1 ? "gone" : "failed" });

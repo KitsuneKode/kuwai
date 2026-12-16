@@ -35,9 +35,19 @@ test("expiry applies to waiting and approved requests without a timer tick", () 
     broker.expire(now);
     expect(broker.poll(b).error).toBe("timeout");
     expect(broker.approve(a)).toBe(true);
-    now = r.expiresAt;
+    now = r.expiresAt + 5000;
     expect(broker.consumeApproved(a)).toBeNull();
     expect(broker.size()).toBe(0);
+});
+
+test("approving near deadline grants a short execution grace window", () => {
+    let now = 1000;
+    const broker = createBroker(() => now);
+    const id = broker.submit(request).id;
+    now = 30900;
+    expect(broker.approve(id)).toBe(true);
+    now = 31500;
+    expect(broker.consumeApproved(id)).not.toBeNull();
 });
 
 for (const reason of ["locked", "away", "shutdown"]) {

@@ -265,7 +265,7 @@ Singleton {
         return p === "notch" && Settings.notifSurface === "both" && !fullscreenNow && !Triage.isAgent(i);
     }
     function deliver(item, calm) {
-        if (!item.popup) {
+        if (!item.popup || Settings.notifSurface === "both") {
             const onIsland = Settings.bar === "island" && !Settings.islandTucked;
             const place = placeOf(item);
             if (item.app === "T3 Code") {

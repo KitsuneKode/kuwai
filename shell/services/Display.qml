@@ -387,6 +387,15 @@ Singleton {
                 const t = text.trim(), i = t.indexOf("[");
                 try { root.screenConfigs = i >= 0 ? JSON.parse(t.slice(i)) : []; } catch (e) { root.screenConfigs = []; }
                 root.screenConfigsRead = true;
+                if (!root.screenRollbackActive) {
+                    const pending = root.screenConfigs.filter(s => s && s.pending && s.name);
+                    if (pending.length > 0) {
+                        let rb = root.screenRollback;
+                        for (const s of pending) rb = Rollback.beginRollback(rb, s.name, "mode", "");
+                        root.screenRollback = rb;
+                        root.syncRollbackCard();
+                    }
+                }
             }
         }
         onExited: root.screenConfigsRead = true

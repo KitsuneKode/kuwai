@@ -287,6 +287,9 @@ FocusScope {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: "Join"
                                 label: "Join " + evRow.modelData.title
+                                agentRef: "calendar/join-" + evRow.index
+                                agentUntrusted: true
+                                agentHidden: Notifs.sharing
                                 icon: "video-camera"
                                 onClicked: if (Links.safeLink(url)) Apps.open(url)
                             }

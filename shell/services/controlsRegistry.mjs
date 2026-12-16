@@ -619,7 +619,7 @@ export function registerControl(item, spec) {
         items: spec.items,
         confirm: spec.confirm !== undefined ? spec.confirm : () => (item && item.agentConfirm ? String(item.agentConfirm) : ""),
         secret: spec.secret !== undefined ? spec.secret : () => !!(item && item.agentSecret),
-        hidden: spec.hidden !== undefined ? spec.hidden : () => !!(item && item.agentHidden),
+        hidden: spec.hidden !== undefined ? spec.hidden : () => !!(item && (item.agentHidden || item.visible === false)),
         untrusted: spec.untrusted !== undefined ? spec.untrusted : () => !!(item && item.agentUntrusted),
         request: spec.request || null,
         invokeAction: spec.invokeAction || null,

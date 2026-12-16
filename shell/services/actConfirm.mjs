@@ -50,6 +50,7 @@ export function createBroker(clock = Date.now) {
         const r = active();
         if (!r || r.id !== id) return false;
         r.status = "approved";
+        r.expiresAt = Math.max(r.expiresAt, clock() + 5000);
         return true;
     }
 

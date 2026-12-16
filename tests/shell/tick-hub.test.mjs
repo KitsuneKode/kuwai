@@ -85,14 +85,29 @@ describe("a listener", () => {
         expect(listener).toContain("Component.onDestruction: if (held) { held = false; Tick.hold(every, false); }");
     });
 
-    test("hears only its own cadence, only while held, and catches up on start and on return like triggeredOnStart", () => {
+    test("hears only its own cadence, only while held, and defers triggeredOnStart via Qt.callLater per instance", () => {
         expect(listener).toContain("readonly property bool live: held && Tick.awake");
-        expect(listener).toContain("onLiveChanged: if (live && triggeredOnStart) triggered()");
+        expect(listener).toContain("onLiveChanged: if (live && triggeredOnStart) Qt.callLater(fireStart)");
         expect(listener).toContain("enabled: listener.held");
         expect(listener).toContain('function onSecond() { if (listener.every === "second") listener.triggered(); }');
         expect(listener).toContain('function onFiveSeconds() { if (listener.every === "fiveSeconds") listener.triggered(); }');
         expect(listener).toContain('function onMinute() { if (listener.every === "minute") listener.triggered(); }');
         expect(listener).not.toMatch(/\bTimer\s*\{/);
+
+        const fired = [];
+        const a = functions("shell/services/TickListener.qml", ["fireStart"], {
+            live: true, triggeredOnStart: true, triggered() { fired.push("a"); },
+        });
+        const b = functions("shell/services/TickListener.qml", ["fireStart"], {
+            live: true, triggeredOnStart: true, triggered() { fired.push("b"); },
+        });
+        const c = functions("shell/services/TickListener.qml", ["fireStart"], {
+            live: false, triggeredOnStart: true, triggered() { fired.push("c"); },
+        });
+        a.fireStart();
+        b.fireStart();
+        c.fireStart();
+        expect(fired).toEqual(["a", "b"]);
     });
 });
 

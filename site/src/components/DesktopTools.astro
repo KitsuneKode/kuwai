@@ -19,8 +19,8 @@ const tools = [
     result: "needs_confirmation\n\nSuper + Ctrl + Enter    Review\nY                       Allow once\nN                       Deny"
   },
   {
-    name: "kuwai-verify-states", title: "Check every modeled state",
-    detail: "The formal verifier explores five state machines. Its self-test introduces faults and checks that each one is caught.",
+    name: "kuwai-verify-states", title: "Bounded state-space verifier",
+    detail: "A bounded BFS verifier explores five pure state-machine modules against 22 invariants and catches 5/5 seeded fault mutations.",
     command: "kuwai-verify-states --self-test",
     result: "✓ actConfirm          489 states\n✓ displayRollback     337 states\n✓ dismiss             190 states\n✓ controlsRegistry    160 states\n✓ idleLadder        2,304 states\n\n3,480 states verified"
   },

@@ -41,7 +41,7 @@ Singleton {
         if (raw.length > 32768) return { ok: false, error: "bad_args" };
         let req;
         try { req = JSON.parse(raw); } catch (e) { return { ok: false, error: "bad_args" }; }
-        if (!req || typeof req.principal !== "string" || !/^(owner-key|owner-voice|agent:[a-z0-9][a-z0-9_.-]{0,31})$/.test(req.principal))
+        if (!req || typeof req.principal !== "string" || !/^agent:[a-z0-9][a-z0-9_.-]{0,31}$/.test(req.principal))
             return { ok: false, error: "bad_principal" };
         if (["ui.set", "ui.press", "ui.act"].indexOf(req.action) < 0)
             return { ok: false, error: "bad_args" };

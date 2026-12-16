@@ -141,4 +141,19 @@ assert(D8.pending_snapshot("DP-3").scale == "1.25", "post-confirm apply snapshot
 assert(kuwai.screen("DP-3", "revert"):find("scale 1.25"))
 assert(K8.state["screen.dp-3.scale"] == "1.25", "revert restores confirmed value")
 
+local D9, K9 = fresh()
+K9.state["screen.dp-3.scale"] = "1.25"
+timers = {}
+assert(kuwai.screen("DP-3", "scale", "1.75"):find("scale 1.75"))
+assert(K9.state["screen.dp-3.rollback"] == "1.25|", "unconfirmed change persists rollback sentinel")
+assert(#timers == 1, "compositor watchdog timer armed")
+timers[1]()
+assert(K9.state["screen.dp-3.scale"] == "1.25" and K9.state["screen.dp-3.rollback"] == nil, "compositor watchdog reverts without shell")
+
+local D10, K10 = fresh()
+K10.state["screen.dp-3.scale"] = "1.75"
+K10.state["screen.dp-3.rollback"] = "1.25|"
+handlers["hyprland.start"]()
+assert(K10.state["screen.dp-3.scale"] == "1.25" and K10.state["screen.dp-3.rollback"] == nil, "compositor restart recovers unconfirmed rollback")
+
 print("display settings pass")

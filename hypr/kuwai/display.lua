@@ -555,6 +555,43 @@ local function apply_override(m, preset_only)
 end
 
 local pending_snapshots = {}
+local pending_gen = 0
+
+local function save_rollback(k, snap)
+	if not snap then
+		K.set_state(k .. ".rollback", nil)
+		return
+	end
+	K.set_state(k .. ".rollback", (snap.scale or "") .. "|" .. (snap.rate or ""))
+end
+
+local function recover_pending_rollbacks()
+	local to_recover = {}
+	for sk, sv in pairs(K.state) do
+		local base = type(sk) == "string" and sk:match("^(.+)%.rollback$")
+		if base and type(sv) == "string" then
+			to_recover[base] = sv
+		end
+	end
+	for base, sv in pairs(to_recover) do
+		local sc, rt = sv:match("^([^|]*)|(.*)$")
+		K.set_state(base .. ".scale", sc ~= "" and sc or nil)
+		K.set_state(base .. ".rate", rt ~= "" and rt or nil)
+		K.set_state(base .. ".rollback", nil)
+	end
+end
+
+local function arm_rollback_timer(name, k, gen)
+	if type(hl.timer) ~= "function" then
+		return
+	end
+	hl.timer(function()
+		local cur = pending_snapshots[k]
+		if cur and cur.gen == gen then
+			kuwai.screen(name, "revert")
+		end
+	end, { timeout = 16000, type = "oneshot" })
+end
 
 function D.pending_snapshot(name)
 	local m = screen_named(name)
@@ -577,6 +614,7 @@ function kuwai.screen(name, field, value)
 	local prev_rate = K.state[k .. ".rate"]
 	if field == "confirm" then
 		pending_snapshots[k] = nil
+		save_rollback(k, nil)
 		return name .. ": confirmed"
 	elseif field == "revert" then
 		local snap = pending_snapshots[k]
@@ -592,6 +630,7 @@ function kuwai.screen(name, field, value)
 			return "couldn't revert " .. name
 		end
 		pending_snapshots[k] = nil
+		save_rollback(k, nil)
 		return name .. ": " .. tostring(applied.mode) .. " · scale " .. tostring(applied.scale)
 	elseif field == "reset" then
 		K.set_state(k .. ".scale", nil)
@@ -603,6 +642,7 @@ function kuwai.screen(name, field, value)
 			return "couldn't apply it to " .. name
 		end
 		pending_snapshots[k] = nil
+		save_rollback(k, nil)
 		return name .. ": " .. tostring(applied.mode) .. " · scale " .. tostring(applied.scale)
 	elseif field == "scale" then
 		local n = tonumber(value)
@@ -610,8 +650,12 @@ function kuwai.screen(name, field, value)
 			return "scale takes 0.5 to 3"
 		end
 		local had_snapshot = pending_snapshots[k] ~= nil
+		pending_gen = pending_gen + 1
 		if not had_snapshot then
-			pending_snapshots[k] = { scale = prev_scale, rate = prev_rate }
+			pending_snapshots[k] = { scale = prev_scale, rate = prev_rate, gen = pending_gen }
+			save_rollback(k, pending_snapshots[k])
+		else
+			pending_snapshots[k].gen = pending_gen
 		end
 		K.set_state(k .. ".scale", ("%g"):format(n))
 		local ok, applied = apply_override(m)
@@ -620,9 +664,11 @@ function kuwai.screen(name, field, value)
 			K.set_state(k .. ".rate", prev_rate)
 			if not had_snapshot then
 				pending_snapshots[k] = nil
+				save_rollback(k, nil)
 			end
 			return "couldn't apply it to " .. name
 		end
+		arm_rollback_timer(name, k, pending_gen)
 		return name .. ": " .. tostring(applied.mode) .. " · scale " .. tostring(applied.scale)
 	elseif field == "rate" then
 		local n, matched = tonumber(value), nil
@@ -643,8 +689,12 @@ function kuwai.screen(name, field, value)
 			and tostring(math.floor(matched + 0.5))
 			or (("%.2f"):format(matched):gsub("0+$", ""):gsub("%.$", ""))
 		local had_snapshot = pending_snapshots[k] ~= nil
+		pending_gen = pending_gen + 1
 		if not had_snapshot then
-			pending_snapshots[k] = { scale = prev_scale, rate = prev_rate }
+			pending_snapshots[k] = { scale = prev_scale, rate = prev_rate, gen = pending_gen }
+			save_rollback(k, pending_snapshots[k])
+		else
+			pending_snapshots[k].gen = pending_gen
 		end
 		K.set_state(k .. ".rate", rate_str)
 		local ok, applied = apply_override(m)
@@ -653,9 +703,11 @@ function kuwai.screen(name, field, value)
 			K.set_state(k .. ".rate", prev_rate)
 			if not had_snapshot then
 				pending_snapshots[k] = nil
+				save_rollback(k, nil)
 			end
 			return "couldn't apply it to " .. name
 		end
+		arm_rollback_timer(name, k, pending_gen)
 		return name .. ": " .. tostring(applied.mode) .. " · scale " .. tostring(applied.scale)
 	else
 		return "usage: scale N | rate HZ | reset | confirm | revert"
@@ -705,6 +757,7 @@ local function apply_saved_overrides(target)
 end
 
 hl.on("hyprland.start", function()
+	recover_pending_rollbacks()
 	apply_saved_overrides(nil)
 end)
 
