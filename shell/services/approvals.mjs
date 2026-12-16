@@ -189,3 +189,23 @@ export function actionTone(text, index, critical) {
     if (/^(allow|approve|accept|yes|confirm|ok|join|answer|install|update|restart now)\b/.test(t)) return "go";
     return "plain";
 }
+
+const PIN_FP = /^[0-9a-f]{16}$/;
+
+/** @param {{key?: string} | null | undefined} row @param {Array<{status?: string, kind?: string, source?: string, pid?: unknown, w?: unknown, prompt_fp?: unknown, prompt_cols?: unknown, prompt_changed?: unknown, prompt_jump?: unknown}> | null | undefined} events @returns {string} */
+export function promptPin(row, events) {
+    const key = str(row && row.key);
+    if (!key || !Array.isArray(events)) return "";
+    for (const e of events) {
+        if (!e || e.status !== "unread" || e.kind !== "permission" || e.source === "tool") continue;
+        if (e.prompt_changed || e.prompt_jump) continue;
+        const pid = Number(e.pid);
+        const wid = Number(e.w);
+        if (!Number.isInteger(pid) || pid <= 0 || !Number.isInteger(wid) || wid <= 0) continue;
+        if ("w" + pid + "." + wid !== key) continue;
+        const fp = str(e.prompt_fp);
+        const cols = Number(e.prompt_cols);
+        if (PIN_FP.test(fp) && Number.isInteger(cols) && cols >= 1 && cols <= 9999) return fp + ":" + cols;
+    }
+    return "";
+}

@@ -141,3 +141,17 @@ describe("notification actions", () => {
     expect(A.actionTone("Allow", 1, true)).toBe("go");
   });
 });
+
+describe("promptPin", () => {
+  test("returns fp:cols only for matching unread bound permission events", () => {
+    const ev = { status: "unread", kind: "permission", pid: 7, w: 2, prompt_fp: "0123456789abcdef", prompt_cols: 100 };
+    expect(A.promptPin({ key: "w7.2" }, [ev])).toBe("0123456789abcdef:100");
+    expect(A.promptPin({ key: "w7.3" }, [ev])).toBe("");
+    expect(A.promptPin({ key: "w7.2" }, [{ ...ev, prompt_changed: true }])).toBe("");
+    expect(A.promptPin({ key: "w7.2" }, [{ ...ev, prompt_jump: "long" }])).toBe("");
+    expect(A.promptPin({ key: "w7.2" }, [{ ...ev, source: "tool" }])).toBe("");
+    expect(A.promptPin({ key: "w7.2" }, [{ ...ev, status: "read" }])).toBe("");
+    expect(A.promptPin({ key: "w7.2" }, [{ ...ev, prompt_fp: "short" }])).toBe("");
+    expect(A.promptPin({ key: "w7.2" }, [{ ...ev, prompt_cols: 0 }])).toBe("");
+  });
+});

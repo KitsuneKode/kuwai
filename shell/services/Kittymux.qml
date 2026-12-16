@@ -368,10 +368,11 @@ Singleton {
     property var answers: ({})
     readonly property bool answerDry: Quickshell.env("KUWAI_ANSWER_DRYRUN") === "1"
     function safeKey(k) { return /^[A-Za-z0-9._-]{1,128}$/.test(String(k || "")) && k !== "." && k !== ".."; }
+    function promptPin(r) { return Ap.promptPin(r, (inbox && inbox.events) || []); }
     function canAnswer(r) {
         if (!r || !safeKey(r.key)) return false;
         if (asks[r.key]) return String(asks[r.key].what || "").trim() !== "";
-        return !!r && !!r.key && r.needs === true && /^(claude|codex)$/.test(String(r.agent || "").toLowerCase()) && String(r.question || "").trim() !== "";
+        return !!r && !!r.key && r.needs === true && /^(claude|codex)$/.test(String(r.agent || "").toLowerCase()) && promptPin(r) !== "";
     }
 
     // ── Asked through the hook (kittymux bin/mux-ask) ───────────────────
@@ -432,7 +433,12 @@ Singleton {
                 "umask 077; printf %s \"$2\" > \"$1.tmp\" && mv -f \"$1.tmp\" \"$1\"", "sh", asksDir + "/" + r.key + ".answer", reply] }).running = true;
             return;
         }
-        const cmd = [muxBin(), "answer", r.key, choice, "--expect", r.question];
+        const pin = promptPin(r);
+        if (!pin) {
+            setAnswer(r.key, { busy: false, done: "", why: Ap.failure("changed") });
+            return;
+        }
+        const cmd = [muxBin(), "answer", r.key, choice, "--prompt-id", pin];
         if (answerDry) cmd.push("--dry-run");
         answerer.createObject(root, { command: cmd, key: r.key, choice: choice }).running = true;
     }

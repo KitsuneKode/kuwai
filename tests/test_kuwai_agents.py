@@ -164,6 +164,11 @@ def test_a_screen_prompt_is_answered_only_while_that_prompt_is_on_screen(world):
     assert doc["why"] == "changed" and len(world.calls()) == 1
     code, doc = world.run("answer", "kitty", "w100.2", sid, "allow", FAKE_MUX_ANSWER="3")
     assert (code, doc["why"]) == (3, "changed")
+    (world.asks.parent / "inbox-snapshot.json").write_text(json.dumps({"events": [
+        {"status": "unread", "kind": "permission", "pid": 100, "w": 2, "prompt_fp": "0123456789abcdef", "prompt_cols": 110}
+    ]}))
+    code, doc = world.run("answer", "kitty", "w100.2", sid, "allow")
+    assert code == 0 and world.calls()[-1] == "kittymux answer w100.2 allow --prompt-id 0123456789abcdef:110"
 
 
 def test_a_t3_approval_goes_through_kuwai_t3_answer(world):

@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 const HERE = dirname(realpathSync(fileURLToPath(import.meta.url)));
 const ROOT = dirname(HERE);
 const A = await import(join(ROOT, "shell/services/agents.mjs"));
+const Ap = await import(join(ROOT, "shell/services/approvals.mjs"));
 
 const HOME = process.env.HOME || "";
 const STATE = process.env.XDG_STATE_HOME || join(HOME, ".local/state");
@@ -212,7 +213,11 @@ function answer(src, key, id, decision) {
   }
   if (ask.via === "screen") {
     const row = c.rows.find(r => r.key === key);
-    const args = ["answer", key, decision, "--expect", String(row.question || "")];
+    const inboxDoc = readJson(join(MUX, "inbox-snapshot.json"));
+    const pin = Ap.promptPin(row, inboxDoc && inboxDoc.events);
+    const args = pin
+      ? ["answer", key, decision, "--prompt-id", pin]
+      : ["answer", key, decision, "--expect", String(row.question || "")];
     if (process.env.KUWAI_ANSWER_DRYRUN === "1") args.push("--dry-run");
     const r = run(MUX_BIN, args, { timeout: 6000 });
     say(r.code === 0 ? { ok: true, via: "screen" } : { ok: false, why: r.code === 3 ? "changed" : r.code === 1 ? "gone" : "failed" });

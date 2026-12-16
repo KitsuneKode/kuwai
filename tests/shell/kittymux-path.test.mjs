@@ -5,16 +5,20 @@ import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { functions } from "../helpers/qml.mjs";
 
+import * as Ap from "../../shell/services/approvals.mjs";
+
 const path = "shell/services/Kittymux.qml";
 
-function service(bin) {
+function service(bin, inbox = { events: [] }) {
   const commands = [];
   const make = (parent, opts) => {
     commands.push(opts.command);
     return { running: false };
   };
-  const s = functions(path, ["muxBin", "act", "jumpEvent", "ack", "ackAll", "openPanel", "run", "safeKey", "canAnswer", "setAnswer", "answer"], {
+  const s = functions(path, ["muxBin", "act", "jumpEvent", "ack", "ackAll", "openPanel", "run", "safeKey", "promptPin", "canAnswer", "setAnswer", "answer"], {
     bin,
+    Ap,
+    inbox,
     commands,
     asks: ({}),
     answers: ({}),
@@ -49,12 +53,20 @@ test("every service action invokes the PATH-discovered executable", () => {
   expect(s.commands[4].slice(1)).toEqual(["panel", "toggle"]);
 });
 
-test("the typed-prompt answer uses the same discovered executable", () => {
-  const s = service("/fake-path/kittymux");
+test("the typed-prompt answer uses --prompt-id on the discovered executable and refuses unbound prompts", () => {
+  const unbound = service("/fake-path/kittymux");
+  expect(unbound.canAnswer({ key: "w7.2", agent: "claude", needs: true, question: "Allow Bash?" })).toBe(false);
+  unbound.answer({ key: "w7.2", agent: "claude", needs: true, question: "Allow Bash?" }, "allow");
+  expect(unbound.commands).toEqual([]);
+
+  const s = service("/fake-path/kittymux", {
+    events: [{ status: "unread", kind: "permission", pid: 7, w: 2, prompt_fp: "0123456789abcdef", prompt_cols: 120 }]
+  });
+  expect(s.canAnswer({ key: "w7.2", agent: "claude", needs: true, question: "Allow Bash?" })).toBe(true);
   s.answer({ key: "w7.2", agent: "claude", needs: true, question: "Allow Bash?" }, "allow");
   const cmd = s.commands[0];
   expect(cmd[0]).toBe("/fake-path/kittymux");
-  expect(cmd.slice(1)).toEqual(["answer", "w7.2", "allow", "--expect", "Allow Bash?"]);
+  expect(cmd.slice(1)).toEqual(["answer", "w7.2", "allow", "--prompt-id", "0123456789abcdef:120"]);
 });
 
 
