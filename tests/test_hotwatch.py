@@ -122,7 +122,7 @@ def test_the_units_and_the_installer_agree():
     assert "kuwai-hotwatch.service kuwai-hotwatch.timer" in units
 
 
-def _fake_voxtype(proc_root, rt, pid, pss_kb, state_word, mtime, outcome_ms=None, start=555):
+def _fake_voxtype(proc_root, rt, pid, pss_kb, state_word, start=555):
     p = proc_root / str(pid)
     p.mkdir(parents=True, exist_ok=True)
     (p / "comm").write_text("voxtype\n")
@@ -130,24 +130,145 @@ def _fake_voxtype(proc_root, rt, pid, pss_kb, state_word, mtime, outcome_ms=None
     (p / "smaps_rollup").write_text(f"Rss: {pss_kb} kB\nPss: {pss_kb} kB\nSwapPss: 0 kB\n")
     vdir = rt / "voxtype"
     vdir.mkdir(parents=True, exist_ok=True)
-    sf = vdir / "state"
-    sf.write_text(state_word + "\n")
-    import os
-    os.utime(sf, (mtime, mtime))
-    if outcome_ms is not None:
-        (vdir / "outcome.json").write_text(json.dumps({"outcome": "ok", "at_ms": outcome_ms}))
+    (vdir / "state").write_text(state_word + "\n")
 
 
-def test_reclaim_idle_voxtype_restarts_only_when_bloated_and_idle_long_enough(tmp_path):
-    proc, rt, state = tmp_path / "proc", tmp_path / "rt", tmp_path / "rt/kuwai/hotwatch.json"
-    calls = []
-    _fake_voxtype(proc, rt, 900, 900 * 1024, "recording", 100.0)
-    assert not hw.reclaim_idle_voxtype(proc, rt, state, 2000.0, restart=lambda: calls.append(1) or True)
-    _fake_voxtype(proc, rt, 900, 900 * 1024, "idle", 1500.0)
-    assert not hw.reclaim_idle_voxtype(proc, rt, state, 2000.0, restart=lambda: calls.append(1) or True)
-    _fake_voxtype(proc, rt, 900, 500 * 1024, "idle", 100.0)
-    assert not hw.reclaim_idle_voxtype(proc, rt, state, 2000.0, restart=lambda: calls.append(1) or True)
-    _fake_voxtype(proc, rt, 900, 950 * 1024, "idle", 100.0, outcome_ms=200_000)
-    assert hw.reclaim_idle_voxtype(proc, rt, state, 2000.0, restart=lambda: calls.append(1) or True)
-    assert not hw.reclaim_idle_voxtype(proc, rt, state, 2100.0, restart=lambda: calls.append(1) or True)
-    assert len(calls) == 1
+def _decision(action, reason, mib=1200.0, idle=219.0, dwell=1860, cooldown=0.0, executed=False):
+    return {"executed": executed, "decision": {
+        "action": action, "reason": reason, "total_mib": mib, "idle_age_secs": idle,
+        "required_dwell_secs": dwell, "cooldown_remaining_secs": cooldown}}
+
+
+def _paths(tmp_path):
+    return tmp_path / "proc", tmp_path / "rt", tmp_path / "rt/kuwai/hotwatch.json"
+
+
+def test_hotwatch_never_restarts_voxtype_itself():
+    src = (ROOT / "bin/kuwai-hotwatch").read_text()
+    assert "try-restart" not in src and "kuwai-dictation" not in src and "systemctl\", \"--user\", \"restart" not in src
+    assert '"idle-memory", "reclaim"' in src
+
+
+def test_shuush_is_asked_only_when_voxtype_is_idle_and_over_budget(tmp_path):
+    proc, rt, state = _paths(tmp_path)
+    asked = []
+    ask = lambda: asked.append(1) or _decision("defer", "recently_active")
+    _fake_voxtype(proc, rt, 900, 900 * 1024, "recording")
+    assert not hw.reclaim_idle_voxtype(proc, rt, state, 2000.0, ask=ask)
+    _fake_voxtype(proc, rt, 900, 500 * 1024, "idle")
+    assert not hw.reclaim_idle_voxtype(proc, rt, state, 2000.0, ask=ask)
+    assert asked == [] and not state.exists()
+    _fake_voxtype(proc, rt, 900, 1200 * 1024, "idle")
+    assert not hw.reclaim_idle_voxtype(proc, rt, state, 2000.0, ask=ask)
+    assert asked == [1]
+    rec = json.loads(state.read_text())["voxReclaim"]
+    assert rec["asked"] is True and rec["action"] == "defer" and rec["reason"] == "recently_active"
+    assert rec["executed"] is False and rec["mib"] == 1200.0 and rec["dwellSecs"] == 1860
+    assert rec["run"] == "900:555" and rec["next"] == 2000.0 + 1860 - 219
+
+
+def test_shuushs_own_dwell_sets_when_it_is_asked_again(tmp_path):
+    proc, rt, state = _paths(tmp_path)
+    asked = []
+    _fake_voxtype(proc, rt, 900, 1200 * 1024, "idle")
+    hw.reclaim_idle_voxtype(proc, rt, state, 2000.0, ask=lambda: asked.append(1) or _decision("defer", "recently_active"))
+    for minute in range(1, 27):
+        hw.reclaim_idle_voxtype(proc, rt, state, 2000.0 + 60 * minute, ask=lambda: asked.append(1) or {})
+    assert asked == [1], "not asked again before shuush's 1,860 s dwell"
+    done = hw.reclaim_idle_voxtype(proc, rt, state, 2000.0 + 1641, ask=lambda: asked.append(2) or _decision(
+        "reclaimed", "guarded_idle_recycle", idle=1860.0, executed=True))
+    assert done and asked == [1, 2]
+    rec = json.loads(state.read_text())["voxReclaim"]
+    assert rec["action"] == "reclaimed" and rec["executed"] is True and "next" not in rec
+
+
+def test_a_new_voxtype_run_is_asked_about_at_once(tmp_path):
+    proc, rt, state = _paths(tmp_path)
+    asked = []
+    _fake_voxtype(proc, rt, 900, 1200 * 1024, "idle")
+    hw.reclaim_idle_voxtype(proc, rt, state, 2000.0, ask=lambda: asked.append(1) or _decision("defer", "recently_active"))
+    _fake_voxtype(proc, rt, 900, 1200 * 1024, "idle", start=556)
+    hw.reclaim_idle_voxtype(proc, rt, state, 2060.0, ask=lambda: asked.append(2) or _decision("defer", "cooldown_active", cooldown=300.0))
+    assert asked == [1, 2]
+    rec = json.loads(state.read_text())["voxReclaim"]
+    assert rec["run"] == "900:556" and rec["next"] == 2060.0 + 300.0
+
+
+def test_a_blocked_or_failed_answer_waits_before_asking_again(tmp_path):
+    proc, rt, state = _paths(tmp_path)
+    _fake_voxtype(proc, rt, 900, 1200 * 1024, "idle")
+    assert not hw.reclaim_idle_voxtype(proc, rt, state, 2000.0, ask=lambda: _decision("blocked", "idle_unload_not_configured"))
+    assert json.loads(state.read_text())["voxReclaim"]["next"] == 2000.0 + hw.VOXTYPE_BLOCKED_RETRY_S
+    state.unlink()
+    assert not hw.reclaim_idle_voxtype(proc, rt, state, 2000.0, ask=lambda: _decision("failed", "restart_failed"))
+    rec = json.loads(state.read_text())["voxReclaim"]
+    assert rec["executed"] is False and rec["next"] == 2000.0 + hw.VOXTYPE_RETRY_S
+
+
+def test_without_shuush_voxtype_is_left_alone_and_the_reason_kept(tmp_path, monkeypatch):
+    proc, rt, state = _paths(tmp_path)
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    _fake_voxtype(proc, rt, 900, 1200 * 1024, "idle")
+    assert not hw.reclaim_idle_voxtype(proc, rt, state, 2000.0)
+    rec = json.loads(state.read_text())["voxReclaim"]
+    assert rec == {"at": 2000.0, "run": "900:555", "asked": False, "action": "none",
+                   "reason": "shuush_missing", "next": 2000.0 + hw.VOXTYPE_RETRY_S}
+
+
+def test_the_step_keeps_the_reclaim_record(tmp_path):
+    proc, rt, state = _paths(tmp_path)
+    _fake_voxtype(proc, rt, 900, 1200 * 1024, "idle")
+    hw.reclaim_idle_voxtype(proc, rt, state, 2000.0, ask=lambda: _decision("defer", "recently_active"))
+    fake_proc(proc, 42, {42: ("qs", 0)})
+    hw.step(42, proc, state, tmp_path / "hot", 2060.0, HZ, notify=lambda: None)
+    assert json.loads(state.read_text())["voxReclaim"]["reason"] == "recently_active"
+
+
+def _fake_shuush(bindir, body):
+    bindir.mkdir(parents=True, exist_ok=True)
+    exe = bindir / "shuush"
+    exe.write_text("#!/bin/sh\n" + 'printf "%s\\n" "$@" > "$(dirname "$0")/argv"\n' + body + "\n")
+    exe.chmod(0o755)
+    return exe
+
+
+def _ask_with(tmp_path, monkeypatch, body, where="path"):
+    data = tmp_path / "data"
+    bindir = tmp_path / "bin" if where == "path" else data / "shuush" / "bin"
+    _fake_shuush(bindir, body)
+    monkeypatch.setenv("PATH", (str(bindir) + ":" if where == "path" else "") + "/usr/bin:/bin")
+    monkeypatch.setenv("XDG_DATA_HOME", str(data))
+    return hw.ask_shuush(), (bindir / "argv").read_text().split()
+
+
+def test_shuush_is_asked_with_the_budget_and_its_answer_read(tmp_path, monkeypatch):
+    answer = json.dumps(_decision("defer", "recently_active"))
+    doc, argv = _ask_with(tmp_path, monkeypatch, f"echo '{answer}'")
+    assert argv == ["idle-memory", "reclaim", "--budget-mib", "800", "--json"]
+    assert doc["decision"]["reason"] == "recently_active"
+
+
+def test_shuush_is_found_where_it_installs_itself(tmp_path, monkeypatch):
+    answer = json.dumps(_decision("noop", "within_budget"))
+    doc, _ = _ask_with(tmp_path, monkeypatch, f"echo '{answer}'", where="data")
+    assert doc["decision"]["action"] == "noop"
+
+
+def test_a_failed_restart_answer_is_still_read(tmp_path, monkeypatch):
+    answer = json.dumps(_decision("failed", "restart_failed"))
+    doc, _ = _ask_with(tmp_path, monkeypatch, f"echo '{answer}'; exit 1")
+    assert doc["decision"]["action"] == "failed"
+
+
+def test_an_old_or_broken_shuush_is_an_answer_of_its_own(tmp_path, monkeypatch):
+    doc, _ = _ask_with(tmp_path, monkeypatch, "echo 'Unknown command: idle-memory' >&2; exit 2")
+    assert doc == {"error": "unsupported"}
+    doc, _ = _ask_with(tmp_path, monkeypatch, "echo 'bad budget' >&2; exit 2")
+    assert doc == {"error": "failed"}
+    doc, _ = _ask_with(tmp_path, monkeypatch, "echo 'not json'")
+    assert doc == {"error": "unreadable"}
+    doc, _ = _ask_with(tmp_path, monkeypatch, "echo '[1]'")
+    assert doc == {"error": "unreadable"}
+    rec = hw.reclaim_record({"error": "unsupported"}, 10.0, "1:2")
+    assert rec["asked"] is False and rec["reason"] == "shuush_unsupported"

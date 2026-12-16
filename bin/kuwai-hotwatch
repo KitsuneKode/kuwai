@@ -6,6 +6,11 @@ which of its threads are busy, what they wait on, its memory and the end of its
 log to $XDG_STATE_HOME/kuwai/hot/<time>/ once per shell run, keeps the newest
 five, and says so once. Nothing about windows, messages or accounts is kept.
 
+When voxtype holds more than its memory budget while idle, it asks shuush's
+guarded reclaimer, which waits out voxtype's own idle unload and every take,
+meeting and delivery first, and keeps what it decided in hotwatch.json. Without
+shuush it leaves voxtype alone and records why.
+
   kuwai-hotwatch            sample now (what the timer runs)
   kuwai-hotwatch --last     the newest capture's summary
 """
@@ -22,9 +27,10 @@ from pathlib import Path
 HOT_PERCENT = 50.0
 HOT_SAMPLES = 2
 KEEP = 5
-VOXTYPE_LIMIT_KB = 800 * 1024
-VOXTYPE_IDLE_S = 900.0
-VOXTYPE_COOLDOWN_S = 900.0
+VOXTYPE_BUDGET_MIB = 800
+VOXTYPE_ASK_TIMEOUT_S = 60
+VOXTYPE_RETRY_S = 900.0
+VOXTYPE_BLOCKED_RETRY_S = 3600.0
 
 
 def state_dir() -> Path:
@@ -73,43 +79,86 @@ def voxtype_run(proc_root: Path) -> tuple[int, str, int] | None:
     return best
 
 
-def voxtype_idle_since(rt: Path) -> float | None:
-    state_file = rt / "voxtype" / "state"
+def voxtype_idle(rt: Path) -> bool:
     try:
-        word = state_file.read_text(encoding="utf-8", errors="replace").strip().lower()
-        since = state_file.stat().st_mtime
+        word = (rt / "voxtype" / "state").read_text(encoding="utf-8", errors="replace").strip().lower()
     except OSError:
-        return None
-    if word != "idle":
-        return None
-    outcome_file = rt / "voxtype" / "outcome.json"
-    try:
-        data = json.loads(outcome_file.read_text(encoding="utf-8", errors="replace"))
-        at_ms = data.get("at_ms") if isinstance(data, dict) else None
-        if isinstance(at_ms, (int, float)) and not isinstance(at_ms, bool):
-            since = max(since, float(at_ms) / 1000.0)
-    except (OSError, ValueError):
-        pass
-    return since
+        return False
+    return word == "idle"
 
 
-def restart_voxtype() -> bool:
-    helper = Path(__file__).resolve().parent / "kuwai-dictation"
+def find_shuush() -> str | None:
+    found = shutil.which("shuush")
+    if found:
+        return found
+    data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
+    candidate = data / "shuush" / "bin" / "shuush"
+    return str(candidate) if os.access(candidate, os.X_OK) else None
+
+
+def ask_shuush(budget_mib: int = VOXTYPE_BUDGET_MIB) -> dict:
+    binary = find_shuush()
+    if not binary:
+        return {"error": "missing"}
     try:
         r = subprocess.run(
-            [str(helper), "restart"],
+            [binary, "idle-memory", "reclaim", "--budget-mib", str(budget_mib), "--json"],
             capture_output=True,
             text=True,
-            timeout=15,
+            timeout=VOXTYPE_ASK_TIMEOUT_S,
             check=False,
             stdin=subprocess.DEVNULL,
         )
-        if r.returncode != 0:
-            return False
-        data = json.loads(r.stdout.strip() or "{}")
-        return bool(data.get("restarted"))
-    except (OSError, subprocess.SubprocessError, ValueError):
-        return False
+    except subprocess.TimeoutExpired:
+        return {"error": "timeout"}
+    except (OSError, subprocess.SubprocessError):
+        return {"error": "failed"}
+    if r.returncode not in (0, 1):
+        return {"error": "unsupported" if "Unknown command" in r.stderr else "failed"}
+    try:
+        doc = json.loads(r.stdout)
+    except ValueError:
+        return {"error": "unreadable"}
+    if not isinstance(doc, dict) or not isinstance(doc.get("decision"), dict):
+        return {"error": "unreadable"}
+    return doc
+
+
+def _number(value) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value)
+
+
+def reclaim_record(doc: dict, now: float, run_id: str) -> dict:
+    if "error" in doc:
+        return {"at": now, "run": run_id, "asked": False, "action": "none",
+                "reason": f"shuush_{doc['error']}", "next": now + VOXTYPE_RETRY_S}
+    d = doc["decision"]
+    action = str(d.get("action") or "unknown")
+    reason = str(d.get("reason") or "unknown")
+    rec = {
+        "at": now,
+        "run": run_id,
+        "asked": True,
+        "action": action,
+        "reason": reason,
+        "executed": doc.get("executed") is True,
+        "mib": _number(d.get("total_mib")),
+        "idleSecs": _number(d.get("idle_age_secs")),
+        "dwellSecs": _number(d.get("required_dwell_secs")),
+    }
+    idle, dwell = rec["idleSecs"], rec["dwellSecs"]
+    cooldown = _number(d.get("cooldown_remaining_secs"))
+    if action == "defer" and reason == "recently_active" and idle is not None and dwell is not None:
+        rec["next"] = now + max(60.0, dwell - idle)
+    elif reason == "cooldown_active" and cooldown:
+        rec["next"] = now + max(60.0, cooldown)
+    elif action == "blocked":
+        rec["next"] = now + VOXTYPE_BLOCKED_RETRY_S
+    elif action == "failed":
+        rec["next"] = now + VOXTYPE_RETRY_S
+    return rec
 
 
 def reclaim_idle_voxtype(
@@ -117,22 +166,21 @@ def reclaim_idle_voxtype(
     rt: Path,
     state_path: Path,
     now: float,
-    restart=restart_voxtype,
+    ask=ask_shuush,
 ) -> bool:
     info = voxtype_run(proc_root)
-    if not info or info[2] < VOXTYPE_LIMIT_KB:
-        return False
-    since = voxtype_idle_since(rt)
-    if since is None or now - since < VOXTYPE_IDLE_S:
+    if not info or info[2] < VOXTYPE_BUDGET_MIB * 1024 or not voxtype_idle(rt):
         return False
     run_id = f"{info[0]}:{info[1]}"
     st = load(state_path)
     prev = st.get("voxReclaim") if isinstance(st.get("voxReclaim"), dict) else {}
-    if prev.get("run") == run_id and now - float(prev.get("at") or 0) < VOXTYPE_COOLDOWN_S:
+    nxt = _number(prev.get("next"))
+    if prev.get("run") == run_id and nxt is not None and now < nxt:
         return False
-    st["voxReclaim"] = {"run": run_id, "at": now}
+    rec = reclaim_record(ask(), now, run_id)
+    st["voxReclaim"] = rec
     save(state_path, st)
-    return bool(restart())
+    return rec.get("executed") is True
 
 
 def shell_pid() -> int:
