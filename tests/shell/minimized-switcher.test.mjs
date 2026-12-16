@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import * as Logic from "../../shell/services/switcher.mjs";
 import { functions } from "../helpers/qml.mjs";
+import { surface } from "../helpers/surfaces.mjs";
 
 const { bareAddress, workspaceLabel, validWorkspace, parseMinimized, originOf, restorePlan } = Logic;
 const meta = [
@@ -180,7 +181,7 @@ describe("restoring from the switcher", () => {
 });
 
 describe("the island's minimized capsule", () => {
-  const split = readFileSync("shell/modules/island/IslandSplit.qml", "utf8");
+  const split = surface("shell/modules/island/IslandSplit.qml");
 
   test("Restore all from the island goes through the same plan, from that screen's workspace", () => {
     const got = [];
@@ -205,7 +206,9 @@ describe("the island's minimized capsule", () => {
   });
 
   test("more than three keep the quiet mark (no count at rest), and it opens every preview", () => {
-    const pill = split.slice(split.indexOf("id: minPill"), split.indexOf("function stateFor("));
+    const caps = readFileSync("shell/modules/island/SplitCapsules.qml", "utf8");
+    expect(caps.indexOf("id: minPill")).toBeGreaterThan(0);
+    const pill = caps.slice(caps.indexOf("id: minPill"));
     expect(pill).toContain("onTapped: split.showAllMinimized()");
     expect(pill).toContain("Accessible.onPressAction: split.showAllMinimized()");
     expect(pill).toContain('Accessible.name: "Show all " + split.minimized.length + " minimized windows"');

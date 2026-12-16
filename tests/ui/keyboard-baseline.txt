@@ -61,11 +61,10 @@ shell/modules/island/IslandRest.qml#rest:TapHandler:1 # the notch at rest never 
 shell/modules/island/IslandRest.qml#rest:TapHandler:2 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/IslandRest.qml#rest:TapHandler:3 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/IslandRest.qml#statusRow:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
-shell/modules/island/IslandSplit.qml#badge:TapHandler:1 # the notch at rest never takes the keyboard; Super+Tab and the switcher reach the same windows
-shell/modules/island/IslandSplit.qml#fanRow:MouseArea:1 # a row of the pinned hover card; its arrows choose it, Enter opens, Delete closes
-shell/modules/island/IslandSplit.qml#minCloseArea:MouseArea:1 # a row of the pinned hover card; its arrows choose it, Enter opens, Delete closes
-shell/modules/island/IslandSplit.qml#minPill:TapHandler:1 # the notch at rest never takes the keyboard; Super+Tab and the switcher reach the same windows
-shell/modules/island/IslandSplit.qml#mw:TapHandler:1 # the notch at rest never takes the keyboard; Super+Tab and the switcher reach the same windows
+shell/modules/island/SplitHoverCard.qml#fanRow:MouseArea:1 # a row of the pinned hover card; its arrows choose it, Enter opens, Delete closes
+shell/modules/island/SplitHoverCard.qml#minCloseArea:MouseArea:1 # a row of the pinned hover card; its arrows choose it, Enter opens, Delete closes
+shell/modules/island/SplitCapsules.qml#minPill:TapHandler:1 # the notch at rest never takes the keyboard; Super+Tab and the switcher reach the same windows
+shell/modules/island/SplitCapsules.qml#mw:TapHandler:1 # the notch at rest never takes the keyboard; Super+Tab and the switcher reach the same windows
 shell/modules/island/IslandStatus.qml#batItem:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/IslandStatus.qml#btItem:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/IslandStatus.qml#netItem:MouseArea:1 # the notch at rest never takes the keyboard; its binds open the same panels

@@ -82,7 +82,7 @@ describe("source: what the island and controls promise", () => {
     });
 
     test("paused music stays until its player closes or it is dismissed", () => {
-        for (const f of ["shell/modules/island/IslandRest.qml", "shell/modules/island/IslandSplit.qml", "shell/modules/island/IslandBar.qml"])
+        for (const f of ["shell/modules/island/IslandRest.qml", "shell/modules/island/IslandSplit.qml", "shell/modules/island/SplitPill.qml", "shell/modules/island/SplitCapsules.qml", "shell/modules/island/SplitHoverCard.qml", "shell/modules/island/IslandBar.qml"])
             expect(code(f)).not.toMatch(/pauseStale/i);
         const rest = code("shell/modules/island/IslandRest.qml");
         expect(rest).toMatch(/down && rest\.musicSides && rest\.overMusic\([^)]*\)\) Island\.open\("media"/);

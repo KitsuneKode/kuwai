@@ -14,5 +14,10 @@
     "shell/modules/clipboard/ClipboardWindow.qml",
     "shell/modules/clipboard/ClipboardShelf.qml",
     "shell/modules/clipboard/ClipboardKeys.qml"
+  ],
+  "shell/modules/island/IslandSplit.qml": [
+    "shell/modules/island/SplitPill.qml",
+    "shell/modules/island/SplitCapsules.qml",
+    "shell/modules/island/SplitHoverCard.qml"
   ]
 }

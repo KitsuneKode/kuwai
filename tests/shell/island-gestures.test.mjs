@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { lockAxis, notchSwipeOutcome, pillSwipeOutcome, mediaAside, canAttachMedia, mediaFolds, MEDIA_FOLD_MS } from "../../shell/modules/island/islandGestures.mjs";
+import { surface } from "../helpers/surfaces.mjs";
 
 const root = resolve(import.meta.dir, "../..");
 
@@ -46,7 +47,7 @@ describe("islandGestures", () => {
     });
 
     test("IslandSplit supports swipe-up/left dismiss, state-key auto-reappear, hideable Agents pill, and compact media pill", () => {
-        const split = readFileSync(resolve(root, "shell/modules/island/IslandSplit.qml"), "utf8");
+        const split = surface("shell/modules/island/IslandSplit.qml");
         expect(split).toContain('property string agentsHiddenKey: ""');
         expect(split).toContain("function restoreHidden()");
         expect(split).toContain("function restoreSide(side)");
@@ -104,13 +105,13 @@ describe("islandGestures", () => {
         const rest = readFileSync(resolve(root, "shell/modules/island/IslandRest.qml"), "utf8");
         expect(rest).toMatch(/musicInPill: splitHere && \(!!bar\.mediaAside/);
         expect(rest).toMatch(/!bar\.mediaAside \? "media"/);
-        const split = readFileSync(resolve(root, "shell/modules/island/IslandSplit.qml"), "utf8");
+        const split = surface("shell/modules/island/IslandSplit.qml");
         expect(split).toMatch(/mergeable: !!split\.bar\.canAttachMedia/);
         expect(split).toMatch(/onMerged: if \(split\.bar\.attachMedia\) split\.bar\.attachMedia\(\)/);
     });
 
     test("dismissing the detached music capsule keeps mediaDetached latched so it never bounces back to the notch", () => {
-        const split = readFileSync(resolve(root, "shell/modules/island/IslandSplit.qml"), "utf8");
+        const split = surface("shell/modules/island/IslandSplit.qml");
         const musicBlock = split.slice(split.indexOf("id: musicPill"), split.indexOf("id: musicPillRow"));
         expect(musicBlock).toContain("onDismissed: { split.musicHiddenKey = split.musicKey; }");
         expect(musicBlock).not.toContain("mediaDetached = false");
@@ -135,7 +136,7 @@ describe("islandGestures", () => {
     });
 
     test("specific restore exposes restoreOne, hiddenItemsFor, and minimized-only Switcher shortcut", () => {
-        const split = readFileSync(resolve(root, "shell/modules/island/IslandSplit.qml"), "utf8");
+        const split = surface("shell/modules/island/IslandSplit.qml");
         expect(split).toContain("function restoreOne(");
         expect(split).toContain("function hiddenItemsFor(");
         expect(split).toContain("function pinHoverCard(");

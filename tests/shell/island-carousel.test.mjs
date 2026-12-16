@@ -12,6 +12,7 @@ import {
 } from "../../shell/modules/island/islandCarousel.mjs";
 import { carouselLimits } from "../../shell/services/limits.mjs";
 import { pillSwipeOutcome, notchSwipeOutcome } from "../../shell/modules/island/islandGestures.mjs";
+import { surface } from "../helpers/surfaces.mjs";
 
 const ROOT = resolve(import.meta.dir, "../..");
 
@@ -128,7 +129,7 @@ describe("islandCarousel", () => {
         ], 0);
         expect(dupes.avatars.map(a => a.agent)).toEqual(["antigravity"]);
 
-        const splitSrc = readFileSync(resolve(ROOT, "shell/modules/island/IslandSplit.qml"), "utf8");
+        const splitSrc = surface("shell/modules/island/IslandSplit.qml");
         expect(splitSrc).not.toContain("id: agentCount");
     });
 

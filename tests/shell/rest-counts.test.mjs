@@ -7,6 +7,9 @@ const ROOT = new URL("../../", import.meta.url).pathname;
 const RESTING = [
     "shell/modules/island/IslandRest.qml",
     "shell/modules/island/IslandSplit.qml",
+    "shell/modules/island/SplitPill.qml",
+    "shell/modules/island/SplitCapsules.qml",
+    "shell/modules/island/SplitHoverCard.qml",
     "shell/modules/island/IslandStatus.qml",
     "shell/modules/island/IslandClock.qml",
     "shell/modules/island/IslandGlance.qml",

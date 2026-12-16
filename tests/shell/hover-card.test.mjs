@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { CLOSED, hoverStep } from '../../shell/modules/island/hoverCard.mjs';
+import { surface } from "../helpers/surfaces.mjs";
 
 const read = p => readFileSync(new URL(p, import.meta.url), 'utf8');
 
@@ -152,7 +153,7 @@ describe('a capsule hover card (owner report 2026-12-03: "inconsistent")', () =>
 });
 
 describe('the island runs that chart, and nothing in a capsule takes its hover', () => {
-  const split = read('../../shell/modules/island/IslandSplit.qml');
+  const split = surface("shell/modules/island/IslandSplit.qml");
   const bar = read('../../shell/modules/island/IslandBar.qml');
   const marks = read('../../shell/modules/island/SysMarks.qml');
   const mark = read('../../shell/components/RestMark.qml');

@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { agentStackSummary, arrangeStacks, distinctMarks, stackTurns } from "../../shell/modules/island/islandCarousel.mjs";
+import { surface } from "../helpers/surfaces.mjs";
 
 const s = (key, agent, state) => ({ key, agent, state, title: key });
-const split = readFileSync(new URL("../../shell/modules/island/IslandSplit.qml", import.meta.url), "utf8");
+const split = surface("shell/modules/island/IslandSplit.qml");
 const line = re => split.split("\n").find(l => re.test(l)) || "";
 const pointer = /hover|near|overPills|heldOpen|reveal|containsMouse|Proximity/;
 
@@ -30,7 +31,8 @@ describe("the agents capsule: each provider once, the most used, no count", () =
     expect(marks.map(m => m.agent)).toEqual(["devin", "codex", "claude"]);
   });
   test("the capsule draws the marks and the dot, never a number", () => {
-    const pill = split.slice(split.indexOf("id: agentsPill"), split.indexOf("// ── A warning"));
+    const pill = split.slice(split.indexOf("id: agentsPill"), split.indexOf("id: sysPill"));
+    expect(pill.length).toBeGreaterThan(0);
     expect(pill).toContain("MarkStack");
     expect(pill).not.toMatch(/text: String\(split\.agentsSummary\.total\)|agentCount/);
   });

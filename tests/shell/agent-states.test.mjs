@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { surface } from "../helpers/surfaces.mjs";
 
 const ROOT = resolve(import.meta.dir, "../..");
 const read = p => readFileSync(resolve(ROOT, p), "utf8");
@@ -17,7 +18,7 @@ test("the wait under 'Needs you' counts while something waits, from the moment i
 });
 
 test("the capsule blooms on a new ask by its key, not by a longer list (docs/states/agents.md)", () => {
-    const split = read("shell/modules/island/IslandSplit.qml");
+    const split = surface("shell/modules/island/IslandSplit.qml");
     expect(split).toContain("IslandCarousel.asksGrew(askKeys, keys)");
     expect(split).not.toContain("askList.length > lastAskList.length");
 });
