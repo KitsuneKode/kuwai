@@ -5,14 +5,25 @@
   "type": "object",
   "additionalProperties": true,
   "required": ["v", "available", "threads", "today"],
+  "anyOf": [
+    { "required": ["generatedAt"] },
+    { "required": ["ts"] },
+    { "required": ["source"], "properties": { "source": { "enum": ["sqlite", "none"] } } }
+  ],
   "properties": {
     "v": { "const": 1 },
+    "generatedAt": { "oneOf": [{ "type": "integer", "minimum": 0 }, { "type": "string", "format": "date-time" }] },
+    "ts": { "$ref": "#/properties/generatedAt" },
+    "maxAgeMs": { "type": "integer", "minimum": 0 },
+    "ageMs": { "type": ["integer", "null"], "minimum": 0 },
+    "stale": { "type": "boolean" },
     "source": { "enum": ["feed", "sqlite", "none"] },
     "available": { "type": "boolean" },
     "threads": {
       "type": "object",
       "additionalProperties": {
         "type": "object",
+        "required": ["cost", "tokens"],
         "properties": {
           "priced": { "type": "boolean" },
           "cost": { "type": "number", "minimum": 0 },

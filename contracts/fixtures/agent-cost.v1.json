@@ -1,6 +1,7 @@
 {
   "v": 1,
   "available": true,
+  "generatedAt": 1795348800000,
   "threads": {
     "th1": { "priced": true, "cost": 1.42, "tokens": 250000 },
     "th2": { "priced": false, "cost": 0, "tokens": 12000 }
