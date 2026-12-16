@@ -1,0 +1,229 @@
+"""Isolated tests for `kuwai system status` and `kuwai system sync`."""
+import json
+import os
+from pathlib import Path
+import subprocess
+
+ROOT = Path(__file__).resolve().parents[1]
+GIT_ENV = {"PATH": "/usr/bin:/bin", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_NOSYSTEM": "1", "LC_ALL": "C"}
+
+
+def git(cwd: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", "-C", str(cwd), *args],
+        env=GIT_ENV,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+
+
+def make_stub(path: Path, body: str) -> None:
+    path.write_text("#!/bin/sh\n" + body + "\n")
+    path.chmod(0o755)
+
+
+def make_stable_repo(tmp_path: Path):
+    repo = tmp_path / "stable"
+    for d in ("shell/assets/fonts", "greeter", "shell-auth", "bin", "system", "systemd"):
+        (repo / d).mkdir(parents=True)
+    (repo / "shell/shell.qml").write_text("import QtQuick\nItem {}\n")
+    (repo / "shell/assets/fonts/test.ttf").write_text("font-v1\n")
+    for s in ("start", "session-start", "compositor-start", "keys", "wait-drm", "login-recover"):
+        p = repo / "greeter" / s
+        p.write_text("#!/bin/sh\necho v1\n")
+        p.chmod(0o755)
+    (repo / "greeter/hyprland.lua").write_text("return 1\n")
+    (repo / "shell-auth/shell.qml").write_text("import QtQuick\nItem { property int v: 1 }\n")
+    (repo / "bin/kuwai-auth-ctl").write_text("#!/bin/sh\necho auth-v1\n")
+    (repo / "bin/kuwai-auth-ctl").chmod(0o755)
+    (repo / "bin/kuwai-update-root").write_text("#!/bin/sh\necho upd-v1\n")
+    (repo / "bin/kuwai-update-root").chmod(0o755)
+    (repo / "systemd/kuwai-auth.service").write_text("[Service]\nExecStart=/usr/bin/qs -p /tmp/dev/shell-auth\n")
+    (repo / "system/kuwai-wake-root").write_text("#!/bin/sh\necho wake-v1\n")
+    (repo / "system/kuwai-wake-root").chmod(0o755)
+    (repo / "system/kuwai-wake.path").write_text("[Path]\nPathChanged=/var/lib/kuwai-wake/at\n")
+    (repo / "system/kuwai-wake.service").write_text("[Service]\nExecStart=/usr/local/libexec/kuwai-wake-root\n")
+
+    git(repo, "init", "-q", "-b", "stable")
+    git(repo, "config", "user.email", "test@example.invalid")
+    git(repo, "config", "user.name", "Test")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "v1")
+    rev1 = git(repo, "rev-parse", "HEAD")
+    git(repo, "tag", "v0.1.0", rev1)
+
+    (repo / "shell/shell.qml").write_text("import QtQuick\nItem { property int v: 2 }\n")
+    (repo / "shell-auth/shell.qml").write_text("import QtQuick\nItem { property int v: 2 }\n")
+    (repo / "system/kuwai-wake-root").write_text("#!/bin/sh\necho wake-v2\n")
+    (repo / "bin/kuwai-update-root").write_text("#!/bin/sh\necho upd-v2\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "v2")
+    rev2 = git(repo, "rev-parse", "HEAD")
+    git(repo, "tag", "v0.2.0", rev2)
+    return repo, rev1, rev2
+
+
+def populate_drifted_sysroot(sysroot: Path, rev1: str):
+    gdir = sysroot / "var/lib/kuwai-greeter"
+    (gdir / "shell").mkdir(parents=True)
+    (gdir / "code-revision").write_text(rev1 + "\n")
+
+    adir = sysroot / "usr/local/share/kuwai/shell-auth"
+    adir.mkdir(parents=True)
+    (adir / "shell.qml").write_text("import QtQuick\nItem { property int v: 1 }\n")
+    (adir / "kuwai-auth-ctl").write_text("#!/bin/sh\necho auth-v1\n")
+    aunit = sysroot / "etc/systemd/user/kuwai-auth.service"
+    aunit.parent.mkdir(parents=True)
+    aunit.write_text("[Service]\nExecStart=/usr/bin/qs -p /usr/local/share/kuwai/shell-auth\n")
+
+    wake_bin = sysroot / "usr/local/libexec/kuwai-wake-root"
+    wake_bin.parent.mkdir(parents=True)
+    wake_bin.write_text("#!/bin/sh\necho wake-v1\n")
+    wake_sys = sysroot / "etc/systemd/system"
+    wake_sys.mkdir(parents=True)
+    (wake_sys / "kuwai-wake.path").write_text("[Path]\nPathChanged=/var/lib/kuwai-wake/at\n")
+    (wake_sys / "kuwai-wake.service").write_text("[Service]\nExecStart=/usr/local/libexec/kuwai-wake-root\n")
+
+    upd = sysroot / "usr/local/lib/kuwai/kuwai-update-root"
+    upd.parent.mkdir(parents=True)
+    upd.write_text("#!/bin/sh\necho upd-v1\n")
+
+
+def run_kuwai(args, *, env):
+    return subprocess.run(
+        [str(ROOT / "bin/kuwai"), *args],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=20,
+    )
+
+
+def test_system_status_reports_drift_in_json_and_check_mode(tmp_path):
+    repo, rev1, rev2 = make_stable_repo(tmp_path)
+    sysroot = tmp_path / "sysroot"
+    populate_drifted_sysroot(sysroot, rev1)
+
+    env = {
+        "PATH": "/usr/bin:/bin",
+        "HOME": str(tmp_path / "home"),
+        "KUWAI_STABLE_DIR": str(repo),
+        "KUWAI_SYSROOT": str(sysroot),
+    }
+    r = run_kuwai(["system", "status", "--stable", "--json"], env=env)
+    assert r.returncode == 0, r.stderr
+    data = json.loads(r.stdout)
+    assert data["in_sync"] is False
+    assert data["target"]["channel"] == "stable"
+    assert data["target"]["rev"] == rev2
+    assert set(data["drifted"]) == {"greeter", "auth", "units", "updater"}
+    assert data["pieces"]["greeter"]["commits_behind"] == 1
+
+    rc = run_kuwai(["system", "status", "--stable", "--check"], env=env)
+    assert rc.returncode == 0, rc.stderr
+    assert "warn\tgreeter is 1 commits behind stable" in rc.stdout
+    assert "warn\tkuwai-auth pin lags behind stable" in rc.stdout
+    assert "warn\tsystem units lag behind stable" in rc.stdout
+
+
+def test_system_sync_stable_updates_all_drifted_pieces_in_one_pkexec_call(tmp_path):
+    repo, rev1, rev2 = make_stable_repo(tmp_path)
+    sysroot = tmp_path / "sysroot"
+    populate_drifted_sysroot(sysroot, rev1)
+
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    pkexec_count = tmp_path / "pkexec.count"
+    make_stub(tools / "pkexec", f'echo call >> "{pkexec_count}"\nexec "$@"')
+    make_stub(tools / "systemctl", "exit 0")
+    make_stub(tools / "sudo", "exit 99")
+
+    env = {
+        "PATH": f"{tools}:/usr/bin:/bin",
+        "HOME": str(tmp_path / "home"),
+        "KUWAI_STABLE_DIR": str(repo),
+        "KUWAI_SYSROOT": str(sysroot),
+        "WAYLAND_DISPLAY": "wayland-1",
+    }
+    r = run_kuwai(["system", "sync", "--stable", "--json"], env=env)
+    assert r.returncode == 0, r.stderr
+    out = json.loads(r.stdout)
+    assert out["in_sync"] is True
+    assert set(out["synced"]) == {"greeter", "auth", "units", "updater"}
+    assert len(pkexec_count.read_text().splitlines()) == 1
+
+    assert (sysroot / "var/lib/kuwai-greeter/code-revision").read_text().strip() == rev2
+    assert "property int v: 2" in (sysroot / "var/lib/kuwai-greeter/shell/shell.qml").read_text()
+    assert "property int v: 2" in (sysroot / "usr/local/share/kuwai/shell-auth/shell.qml").read_text()
+    assert "wake-v2" in (sysroot / "usr/local/libexec/kuwai-wake-root").read_text()
+    assert "upd-v2" in (sysroot / "usr/local/lib/kuwai/kuwai-update-root").read_text()
+
+    r2 = run_kuwai(["system", "status", "--stable", "--json"], env=env)
+    assert r2.returncode == 0, r2.stderr
+    after = json.loads(r2.stdout)
+    assert after["in_sync"] is True
+    assert after["drifted"] == []
+
+    r3 = run_kuwai(["system", "sync", "--stable"], env=env)
+    assert r3.returncode == 0, r3.stderr
+    assert len(pkexec_count.read_text().splitlines()) == 1
+
+
+def test_system_sync_tag_syncs_specific_git_tag(tmp_path):
+    repo, rev1, _ = make_stable_repo(tmp_path)
+    sysroot = tmp_path / "sysroot"
+    populate_drifted_sysroot(sysroot, "0000000000000000000000000000000000000000")
+
+    env = {
+        "PATH": "/usr/bin:/bin",
+        "HOME": str(tmp_path / "home"),
+        "KUWAI_STABLE_DIR": str(repo),
+        "KUWAI_SYSROOT": str(sysroot),
+        "KUWAI_SYSTEM_DIRECT": "1",
+    }
+    r = run_kuwai(["system", "sync", "--tag", "v0.1.0", "--json"], env=env)
+    assert r.returncode == 0, r.stderr
+    out = json.loads(r.stdout)
+    assert out["in_sync"] is True
+    assert (sysroot / "var/lib/kuwai-greeter/code-revision").read_text().strip() == rev1
+    assert "v: 2" not in (sysroot / "var/lib/kuwai-greeter/shell/shell.qml").read_text()
+
+
+def test_system_sync_refuses_dirty_stable_checkout(tmp_path):
+    repo, rev1, _ = make_stable_repo(tmp_path)
+    sysroot = tmp_path / "sysroot"
+    populate_drifted_sysroot(sysroot, rev1)
+    (repo / "shell/shell.qml").write_text("dirty\n")
+
+    env = {
+        "PATH": "/usr/bin:/bin",
+        "HOME": str(tmp_path / "home"),
+        "KUWAI_STABLE_DIR": str(repo),
+        "KUWAI_SYSROOT": str(sysroot),
+        "KUWAI_SYSTEM_DIRECT": "1",
+    }
+    r = run_kuwai(["system", "sync", "--stable"], env=env)
+    assert r.returncode == 1
+    assert "uncommitted changes" in r.stderr
+
+
+def test_system_status_no_installed_pieces_is_clean(tmp_path):
+    repo, _, _ = make_stable_repo(tmp_path)
+    sysroot = tmp_path / "empty-sysroot"
+    sysroot.mkdir()
+
+    env = {
+        "PATH": "/usr/bin:/bin",
+        "HOME": str(tmp_path / "home"),
+        "KUWAI_STABLE_DIR": str(repo),
+        "KUWAI_SYSROOT": str(sysroot),
+    }
+    r = run_kuwai(["system", "status", "--stable", "--json"], env=env)
+    assert r.returncode == 0, r.stderr
+    data = json.loads(r.stdout)
+    assert data["in_sync"] is True
+    assert data["drifted"] == []
+    assert data["pieces"]["greeter"]["state"] == "not_installed"
+    assert data["pieces"]["auth"]["state"] == "unpinned"
+    assert data["pieces"]["units"]["state"] == "not_installed"

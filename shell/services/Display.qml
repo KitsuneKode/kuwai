@@ -16,6 +16,7 @@ import Quickshell.Io
 import Quickshell.Hyprland
 import qs.config
 import "screenDim.mjs" as ScreenDim
+import "displayRollback.mjs" as Rollback
 
 Singleton {
     id: root
@@ -321,6 +322,99 @@ Singleton {
 
     property var hdrOn: ({})                  // screen name → true while in HDR
     property var hdrWire: ({})                // kuwai-hdr's last reading: name → { hdr, eotf, maxNits, colorspace }
+    property var screenConfigs: []
+    property bool screenConfigsRead: false
+    property var screenRollback: Rollback.emptyRollback()
+    readonly property bool screenRollbackActive: !!(screenRollback && screenRollback.active)
+    readonly property int screenRollbackLeft: screenRollback ? Number(screenRollback.secondsLeft) || 0 : 0
+    readonly property string screenRollbackTitle: Rollback.rollbackTitle(screenRollback)
+    readonly property string screenRollbackDetail: Rollback.rollbackDetail(screenRollback)
+    readonly property string kuwaiBin: Paths.bin + "/kuwai"
+    function loadScreenConfigs() {
+        if (!screenReader.running) screenReader.running = true;
+    }
+    function syncRollbackCard() {
+        if (!screenRollbackActive) {
+            Moments.dropCardByKey("display-rollback");
+            return;
+        }
+        Moments.showCard({
+            key: "display-rollback",
+            kind: "update",
+            id: "display-rollback",
+            ok: false,
+            icon: "monitor",
+            sticky: true,
+            critical: true,
+            title: screenRollbackTitle,
+            sub: screenRollbackDetail,
+            act: {
+                secondary: ["Revert", () => root.revertScreenChange()],
+                primary: ["Keep", () => root.keepScreenChange()]
+            }
+        }, (screenRollbackLeft + 2) * 1000);
+    }
+    function applyScreenChange(name, field, value, prevValue) {
+        screenRollback = Rollback.beginRollback(screenRollback, name, field, prevValue);
+        syncRollbackCard();
+        Quickshell.execDetached([kuwaiBin, "screen", String(name), String(field), String(value)]);
+        screenReread.restart();
+        screenRereadLate.restart();
+    }
+    function keepScreenChange() {
+        const res = Rollback.confirmRollback(screenRollback);
+        screenRollback = res.state;
+        Moments.dropCardByKey("display-rollback");
+        for (const s of res.screens)
+            Quickshell.execDetached([kuwaiBin, "screen", s, "confirm"]);
+    }
+    function revertScreenChange() {
+        const res = Rollback.revertRollback(screenRollback);
+        screenRollback = res.state;
+        Moments.dropCardByKey("display-rollback");
+        for (const s of res.screens)
+            Quickshell.execDetached([kuwaiBin, "screen", s, "revert"]);
+        if (res.screens.length > 0) {
+            screenReread.restart();
+            screenRereadLate.restart();
+        }
+    }
+    Process {
+        id: screenReader
+        command: ["hyprctl", "repl", "return kuwai.screens_json()"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const t = text.trim(), i = t.indexOf("[");
+                try { root.screenConfigs = i >= 0 ? JSON.parse(t.slice(i)) : []; } catch (e) { root.screenConfigs = []; }
+                root.screenConfigsRead = true;
+            }
+        }
+        onExited: root.screenConfigsRead = true
+    }
+    Timer { id: screenReread; interval: Theme.durGentle - Theme.durExit; onTriggered: root.loadScreenConfigs() }
+    Timer { id: screenRereadLate; interval: Theme.copiedMs + Theme.durBase; onTriggered: root.loadScreenConfigs() }
+    Timer {
+        id: screenRollbackTick
+        interval: Theme.panelFirstPollMs
+        repeat: true
+        running: root.screenRollbackActive
+        onTriggered: {
+            const res = Rollback.tickRollback(root.screenRollback);
+            root.screenRollback = res.state;
+            if (res.expired) {
+                Moments.dropCardByKey("display-rollback");
+                for (const s of res.screens)
+                    Quickshell.execDetached([root.kuwaiBin, "screen", s, "revert"]);
+                if (res.screens.length > 0) {
+                    screenReread.restart();
+                    screenRereadLate.restart();
+                }
+            } else {
+                root.syncRollbackCard();
+            }
+        }
+    }
+
     Connections {
         target: Hyprland
         function onRawEvent(event) {
@@ -328,6 +422,7 @@ Singleton {
             root.hdrLooks = 0;
             hdrLook.restart();
             if (!mons.running) mons.running = true;
+            if (root.screenConfigsRead || root.screenRollbackActive) screenReread.restart();
         }
     }
     onWatchingChanged: if (watching && !hdrProbe.running) hdrProbe.running = true

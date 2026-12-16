@@ -194,3 +194,9 @@ export function hudScreen(opts) {
     if (has(opts.focused)) return /** @type {string} */ (opts.focused);
     return opts.screens.length ? opts.screens[0] : "";
 }
+
+/** @param {number | null | undefined} v @returns {"sun-horizon" | "sun-dim" | "sun"} */
+export function brightnessGlyph(v) {
+    if (v === null || v === undefined || !Number.isFinite(v) || v < 34) return "sun-horizon";
+    return v < 67 ? "sun-dim" : "sun";
+}

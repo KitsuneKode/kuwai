@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import {
+    brightnessGlyph,
     createOsdState,
     diffExternalInputs,
     isFreshNode,
@@ -109,11 +110,20 @@ describe("osd audio/hotplug state machine", () => {
         expect(parseWpctlVolume("")).toBeNull();
     });
 
+    test("brightnessGlyph returns three distinct Phosphor sun icons across low, medium, and high ranges", () => {
+        expect(brightnessGlyph(null)).toBe("sun-horizon");
+        expect(brightnessGlyph(10)).toBe("sun-horizon");
+        expect(brightnessGlyph(50)).toBe("sun-dim");
+        expect(brightnessGlyph(90)).toBe("sun");
+        expect(new Set([brightnessGlyph(10), brightnessGlyph(50), brightnessGlyph(90)]).size).toBe(3);
+    });
+
     test("Osd keeps HUD loader alive, reconnects fast, guards hotplug surfaces, and scales badges", () => {
         const osd = readFileSync(new URL("../../shell/modules/osd/Osd.qml", import.meta.url), "utf8");
         expect(osd).toContain("active: root.keysArmed || root.armed || hud.mapped");
         expect(osd).toContain("property int feedBackoffMs: 250");
-        expect(osd).toContain('fill: "black"');
+        expect(osd).toContain("fill: Theme.satelliteFill");
+        expect(osd).not.toContain('fill: "black"');
         expect(osd).toContain("if (name !== lastSinkName)");
 
         const blank = readFileSync(new URL("../../shell/modules/Blank.qml", import.meta.url), "utf8");

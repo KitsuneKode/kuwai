@@ -1,21 +1,288 @@
-#!/usr/bin/env bash
-set -u -o pipefail
-dev="$(cd "$(dirname "$0")/.." && pwd)"
-rev="${1:-HEAD}"
-entry="${2:-}"
-command -v qs >/dev/null && command -v dbus-run-session >/dev/null || { echo "kuwai-loadtest: needs qs and dbus-run-session; can't check" >&2; exit 2; }
-t="$(mktemp -d)"; trap 'rm -rf "$t"' EXIT
-mkdir -p "$t/run" "$t/home" && chmod 700 "$t/run"
-git -C "$dev" archive "$rev" shell | tar -x -C "$t" || { echo "kuwai-loadtest: couldn't unpack shell/ at $rev" >&2; exit 1; }
-[ -f "$t/shell/${entry:-shell.qml}" ] || { echo "kuwai-loadtest: $rev has no shell/${entry:-shell.qml}" >&2; exit 1; }
-out="$(cd "$t" && env -i PATH=/usr/bin:/bin HOME="$t/home" XDG_RUNTIME_DIR="$t/run" \
-    XDG_STATE_HOME="$t/home/.local/state" XDG_CACHE_HOME="$t/home/.cache" XDG_DATA_HOME="$t/home/.local/share" XDG_CONFIG_HOME="$t/home/.config" KUWAI_GREETER_USER=nobody \
-    QT_QPA_PLATFORM=offscreen timeout -k 2 15 setsid dbus-run-session -- qs -p "$t/shell${entry:+/$entry}" 2>&1)"
-root="$(printf '%s\n' "$out" | grep -E "caused by|ERROR" | tail -1 | sed 's/\x1b\[[0-9;]*m//g')"
-if grep -q "No PanelWindow backend loaded" <<< "$root"; then exit 0; fi
-if [ -z "$root" ]; then
-    printf 'kuwai-loadtest: %s: no load result (expected the offscreen stop, got nothing recognisable):\n%s\n' "$(git -C "$dev" log --oneline -1 "$rev")" "$(printf '%s\n' "$out" | tail -5)" >&2
-    exit 1
-fi
-printf 'kuwai-loadtest: %s would not load:\n  %s\n' "$(git -C "$dev" log --oneline -1 "$rev")" "$(printf '%s' "$root" | sed 's/^ *ERROR: *//')" >&2
-exit 1
+#!/usr/bin/env python3
+"""Offscreen per-file QML compile gate for kuwai shell and greeter."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+
+ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
+HARNESS_NAME = "_kuwai_loadtest.qml"
+TOP_ENTRIES = {"shell.qml", "greeter.qml", "film.qml"}
+
+
+def strip_ansi(text: str) -> str:
+    return ANSI_RE.sub("", text)
+
+
+def clean_error(err: str, temp_root: Path) -> str:
+    prefix = f"file://{temp_root}/"
+    cleaned = strip_ansi(err).replace(prefix, "").replace(f"{temp_root}/", "")
+    return cleaned.strip()
+
+
+def unpack_shell(repo: Path, rev: str, dest: Path) -> None:
+    r = subprocess.run(
+        ["git", "-C", str(repo), "archive", "--format=tar", rev, "shell"],
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        timeout=30,
+    )
+    if r.returncode != 0:
+        msg = r.stderr.decode("utf-8", errors="replace").strip()
+        raise RuntimeError(f"couldn't unpack shell/ at {rev}: {msg}")
+    with tempfile.SpooledTemporaryFile() as buf:
+        buf.write(r.stdout)
+        buf.seek(0)
+        with tarfile.open(fileobj=buf, mode="r:") as tf:
+            tf.extractall(dest)
+
+
+def collect_qml(shell_dir: Path, entry: str):
+    singletons = []
+    files = []
+    for p in sorted(shell_dir.rglob("*.qml")):
+        rel = p.relative_to(shell_dir).as_posix()
+        if rel == HARNESS_NAME:
+            continue
+        text = p.read_text(encoding="utf-8", errors="replace")
+        if "pragma Singleton" in text:
+            if p.parent.name in ("services", "config"):
+                singletons.append(p.stem)
+        else:
+            if rel in TOP_ENTRIES and rel != entry:
+                continue
+            files.append(rel)
+    if entry not in files and (shell_dir / entry).is_file():
+        files.append(entry)
+    return files, sorted(set(singletons))
+
+
+def build_imports(shell_dir: Path, entry: str) -> list:
+    entry_lines = (shell_dir / entry).read_text(encoding="utf-8", errors="replace").splitlines()
+    found = [line.strip() for line in entry_lines if line.strip().startswith("import qs.")]
+    candidates = [
+        ("config", "import qs.config"),
+        ("services", "import qs.services"),
+        ("components", "import qs.components"),
+        ("components/ui", "import qs.components.ui"),
+    ]
+    for subdir, stmt in candidates:
+        if (shell_dir / subdir).is_dir() and stmt not in found:
+            found.append(stmt)
+    return sorted(set(found))
+
+
+def build_harness(imports: list, singletons: list, with_x11: bool) -> str:
+    if with_x11:
+        imp_block = "\n".join(imports)
+        touch = f"function _touchSingletons() {{ return [{', '.join(singletons)}]; }}" if singletons else ""
+        return (
+            "import QtQuick\n"
+            "import Quickshell\n"
+            f"{imp_block}\n"
+            "ShellRoot {\n"
+            f"    {touch}\n"
+            "    Timer {\n"
+            "        interval: 10; running: true\n"
+            "        onTriggered: {\n"
+            "            const base = Quickshell.env(\"KUWAI_LOADTEST_DIR\");\n"
+            "            const files = JSON.parse(Quickshell.env(\"KUWAI_LOADTEST_FILES\") || \"[]\");\n"
+            "            const errors = [];\n"
+            "            for (const f of files) {\n"
+            "                const c = Qt.createComponent(\"file://\" + base + \"/\" + f, Component.PreferSynchronous);\n"
+            "                if (c.status === Component.Error) errors.push(c.errorString().trim());\n"
+            "                c.destroy();\n"
+            "            }\n"
+            "            console.log(\"KUWAI_LOADTEST_JSON \" + JSON.stringify({ count: files.length, errors: errors }));\n"
+            "            Qt.quit();\n"
+            "        }\n"
+            "    }\n"
+            "}\n"
+        )
+    return (
+        "import QtQuick\n"
+        "import Quickshell\n"
+        "ShellRoot {\n"
+        "    Timer {\n"
+        "        interval: 10; running: true\n"
+        "        onTriggered: {\n"
+        "            const base = Quickshell.env(\"KUWAI_LOADTEST_DIR\");\n"
+        "            const files = JSON.parse(Quickshell.env(\"KUWAI_LOADTEST_FILES\") || \"[]\");\n"
+        "            const errors = [];\n"
+        "            for (const f of files) {\n"
+        "                const c = Qt.createComponent(\"file://\" + base + \"/\" + f, Component.PreferSynchronous);\n"
+        "                if (c.status === Component.Error) {\n"
+        "                    const msg = c.errorString().trim();\n"
+        "                    if (!/No PanelWindow backend loaded/.test(msg) && !/pragma Singleton used with a non composite singleton/.test(msg))\n"
+        "                        errors.push(msg);\n"
+        "                }\n"
+        "                c.destroy();\n"
+        "            }\n"
+        "            console.log(\"KUWAI_LOADTEST_JSON \" + JSON.stringify({ count: files.length, errors: errors }));\n"
+        "            Qt.quit();\n"
+        "        }\n"
+        "    }\n"
+        "}\n"
+    )
+
+
+def run_compile_gate(temp_root: Path, shell_dir: Path, entry: str, timeout_s: int):
+    files, singletons = collect_qml(shell_dir, entry)
+    use_x11 = shutil.which("Xvfb") is not None and os.environ.get("KUWAI_LOADTEST_BACKEND") != "offscreen"
+    imports = build_imports(shell_dir, entry) if use_x11 else []
+    harness_path = shell_dir / HARNESS_NAME
+    harness_path.write_text(build_harness(imports, singletons, use_x11), encoding="utf-8")
+
+    home = temp_root / "home"
+    run_dir = temp_root / "run"
+    home.mkdir(exist_ok=True)
+    run_dir.mkdir(mode=0o700, exist_ok=True)
+
+    env = {
+        "PATH": "/usr/bin:/bin",
+        "HOME": str(home),
+        "XDG_RUNTIME_DIR": str(run_dir),
+        "XDG_STATE_HOME": str(home / ".local/state"),
+        "XDG_CACHE_HOME": str(home / ".cache"),
+        "XDG_DATA_HOME": str(home / ".local/share"),
+        "XDG_CONFIG_HOME": str(home / ".config"),
+        "KUWAI_GREETER_USER": "nobody",
+        "QT_QUICK_BACKEND": "software",
+        "QSG_RENDER_LOOP": "basic",
+        "KUWAI_LOADTEST_DIR": str(shell_dir),
+        "KUWAI_LOADTEST_FILES": json.dumps(files),
+        "LANG": "C.UTF-8",
+    }
+
+    xvfb = None
+    try:
+        if use_x11:
+            r_fd, w_fd = os.pipe()
+            os.set_inheritable(w_fd, True)
+            xvfb = subprocess.Popen(
+                ["Xvfb", "-displayfd", str(w_fd), "-screen", "0", "1280x720x24", "-nolisten", "tcp"],
+                pass_fds=(w_fd,),
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            os.close(w_fd)
+            disp_num = os.read(r_fd, 64).decode("utf-8", errors="replace").strip()
+            os.close(r_fd)
+            if not disp_num.isdigit():
+                raise RuntimeError("Xvfb failed to report a display number")
+            env["QT_QPA_PLATFORM"] = "xcb"
+            env["DISPLAY"] = f":{disp_num}"
+        else:
+            env["QT_QPA_PLATFORM"] = "offscreen"
+
+        cmd = [
+            "timeout", "-k", "2", str(timeout_s),
+            "setsid", "dbus-run-session", "--",
+            "qs", "-p", str(harness_path),
+        ]
+        res = subprocess.run(cmd, cwd=str(temp_root), env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        return res.returncode, res.stdout + "\n" + res.stderr
+    finally:
+        if xvfb is not None:
+            xvfb.terminate()
+            try:
+                xvfb.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                xvfb.kill()
+                xvfb.wait()
+
+
+def label_rev(repo: Path, rev: str) -> str:
+    r = subprocess.run(["git", "-C", str(repo), "log", "--oneline", "-1", rev], capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else rev
+
+
+def main(argv) -> int:
+    parser = argparse.ArgumentParser(prog="kuwai-loadtest")
+    parser.add_argument("rev", nargs="?", default="HEAD")
+    parser.add_argument("entry", nargs="?", default="shell.qml")
+    parser.add_argument("--repo", type=Path, default=Path(__file__).resolve().parents[1])
+    parser.add_argument("--tree", type=Path, default=None)
+    parser.add_argument("--timeout", type=int, default=25)
+    args = parser.parse_args(argv)
+
+    if not shutil.which("qs") or not shutil.which("dbus-run-session"):
+        print("kuwai-loadtest: needs qs and dbus-run-session; can't check", file=sys.stderr)
+        return 2
+
+    entry = args.entry or "shell.qml"
+    target_label = str(args.tree) if args.tree else label_rev(args.repo, args.rev)
+
+    with tempfile.TemporaryDirectory(prefix="kuwai-loadtest-") as td:
+        temp_root = Path(td)
+        shell_dir = temp_root / "shell"
+        if args.tree:
+            src = args.tree.resolve()
+            if (src / "shell").is_dir() and not (src / entry).is_file():
+                src = src / "shell"
+            shutil.copytree(src, shell_dir)
+        else:
+            try:
+                unpack_shell(args.repo, args.rev, temp_root)
+            except RuntimeError as exc:
+                print(f"kuwai-loadtest: {exc}", file=sys.stderr)
+                return 1
+
+        if not (shell_dir / entry).is_file():
+            print(f"kuwai-loadtest: {target_label} has no shell/{entry}", file=sys.stderr)
+            return 1
+
+        try:
+            rc, output = run_compile_gate(temp_root, shell_dir, entry, args.timeout)
+        except RuntimeError as exc:
+            print(f"kuwai-loadtest: {exc}", file=sys.stderr)
+            return 2
+
+        payload = None
+        for line in output.splitlines():
+            clean = strip_ansi(line)
+            if "KUWAI_LOADTEST_JSON " in clean:
+                raw = clean.split("KUWAI_LOADTEST_JSON ", 1)[1].strip()
+                try:
+                    payload = json.loads(raw)
+                except ValueError:
+                    pass
+
+        if payload is None:
+            errs = [
+                clean_error(line, temp_root)
+                for line in output.splitlines()
+                if re.search(r"caused by|ERROR", line)
+            ]
+            if errs:
+                print(f"kuwai-loadtest: {target_label} failed to load:", file=sys.stderr)
+                for line in errs:
+                    print(f"  {line}", file=sys.stderr)
+            else:
+                tail = "\n".join(strip_ansi(l) for l in output.splitlines()[-8:])
+                print(f"kuwai-loadtest: {target_label}: no compile result (rc={rc}):\n{tail}", file=sys.stderr)
+            return 1
+
+        errors = payload.get("errors") or []
+        if errors:
+            print(f"kuwai-loadtest: {target_label} had {len(errors)} QML compile error(s):", file=sys.stderr)
+            for err in errors:
+                print(f"  {clean_error(err, temp_root)}", file=sys.stderr)
+            return 1
+
+        if rc != 0:
+            print(f"kuwai-loadtest: {target_label}: qs exited {rc}", file=sys.stderr)
+            return 1
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

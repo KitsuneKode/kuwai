@@ -389,9 +389,30 @@ FocusScope {
             Accessible.role: Accessible.StaticText
             Accessible.name: text
         }
+        Column {
+            id: rollbackBanner
+            visible: Display.screenRollbackActive
+            x: Theme.s5 + Theme.s1
+            y: saveStatus.visible ? saveStatus.y + saveStatus.height + Theme.s2 : heading.y + heading.height + Theme.s3
+            width: parent.width - (Theme.s5 + Theme.s1) * 2
+            spacing: Theme.s2
+            Notice {
+                width: parent.width
+                icon: "monitor"
+                tone: Theme.orange
+                title: Display.screenRollbackTitle
+                detail: Display.screenRollbackDetail
+                action: "Keep"
+                onActed: Display.keepScreenChange()
+            }
+            Row {
+                spacing: Theme.s2
+                Button { height: Theme.sp(Theme.rowMark); size: Theme.tSub; text: "Revert now"; onClicked: Display.revertScreenChange() }
+            }
+        }
         Flickable {
             id: pageFlick
-            x: 28; y: saveStatus.visible ? saveStatus.y + saveStatus.height + 12 : Math.max(62, heading.y + heading.height + 16)
+            x: 28; y: rollbackBanner.visible ? rollbackBanner.y + rollbackBanner.height + Theme.s3 : saveStatus.visible ? saveStatus.y + saveStatus.height + 12 : Math.max(62, heading.y + heading.height + 16)
             width: parent.width - 56
             height: parent.height - y - Theme.s2
             bottomMargin: Theme.s5
@@ -929,68 +950,12 @@ FocusScope {
         Column {
             id: dpCol
             spacing: 18
-            readonly property string kuwai: Paths.bin + "/kuwai"
-            property var screens: []
-            property bool read: false
-            property string revertScreen: ""
-            property string revertField: ""
-            property string revertValue: ""
-            property int revertLeft: 0
-            function load() { if (!reader.running) reader.running = true; }
+            readonly property var screens: Display.screenConfigs
+            readonly property bool read: Display.screenConfigsRead
+            function load() { Display.loadScreenConfigs(); }
             Component.onCompleted: load()
-            Connections {
-                target: Hyprland
-                function onRawEvent(event) {
-                    if (["configreloaded", "monitoradded", "monitoraddedv2", "monitorremoved", "monitorremovedv2"].includes(event.name))
-                        reread.restart();
-                }
-            }
-            Process {
-                id: reader
-                command: ["hyprctl", "repl", "return kuwai.screens_json()"]
-                stdout: StdioCollector {
-                    onStreamFinished: {
-                        const t = text.trim(), i = t.indexOf("[");
-                        try { dpCol.screens = i >= 0 ? JSON.parse(t.slice(i)) : []; } catch (e) { dpCol.screens = []; }
-                        dpCol.read = true;
-                    }
-                }
-                onExited: dpCol.read = true
-            }
-            Timer { id: reread; interval: 600; onTriggered: dpCol.load() }
-            Timer { id: rereadLate; interval: 1800; onTriggered: dpCol.load() }
-            Timer {
-                id: revertTick
-                interval: 1000
-                repeat: true
-                running: dpCol.revertLeft > 0
-                onTriggered: {
-                    if (--dpCol.revertLeft <= 0) dpCol.doRevert();
-                }
-            }
-            function doRevert() {
-                const name = revertScreen, field = revertField, val = revertValue;
-                revertLeft = 0; revertScreen = ""; revertField = ""; revertValue = "";
-                if (!name || !field) return;
-                Quickshell.execDetached([kuwai, "screen", name, field, val]);
-                reread.restart();
-                rereadLate.restart();
-            }
-            function keepChange() {
-                revertLeft = 0; revertScreen = ""; revertField = ""; revertValue = "";
-            }
             function set(name, field, value, prevValue) {
-                if (field === "scale" || field === "rate") {
-                    revertScreen = name;
-                    revertField = field;
-                    revertValue = String(prevValue);
-                    revertLeft = 15;
-                } else {
-                    keepChange();
-                }
-                Quickshell.execDetached([kuwai, "screen", name, field, String(value)]);
-                reread.restart();
-                rereadLate.restart();
+                Display.applyScreenChange(name, field, value, prevValue);
             }
             function scales(cur) {
                 const std = [1, 1.25, 1.5, 2];
@@ -1011,20 +976,7 @@ FocusScope {
                 title: "Couldn't read your screens"
                 detail: ""
                 action: "Try again"
-                onActed: { dpCol.read = false; dpCol.load(); }
-            }
-            Notice {
-                visible: dpCol.revertLeft > 0
-                icon: "monitor"
-                title: "Keep display change on " + dpCol.revertScreen + "?"
-                detail: "Reverting in " + dpCol.revertLeft + "s"
-                action: "Keep"
-                onActed: dpCol.keepChange()
-            }
-            Row {
-                visible: dpCol.revertLeft > 0
-                spacing: Theme.s2
-                Button { height: Theme.sp(30); size: Theme.tSub; text: "Revert now"; onClicked: dpCol.doRevert() }
+                onActed: { Display.screenConfigsRead = false; dpCol.load(); }
             }
             Repeater {
                 model: dpCol.screens

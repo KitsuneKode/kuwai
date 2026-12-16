@@ -144,7 +144,7 @@ Item {
         }
         Icon {
             anchors.centerIn: parent
-            name: card.kind === "timer" ? "check" : card.kind === "update" ? (card.item && card.item.ok === false ? "warning" : "check") : card.kind === "reminder" ? "bell" : card.kind === "meeting" ? "microphone" : "alarm"
+            name: card.item && card.item.icon ? card.item.icon : card.kind === "timer" ? "check" : card.kind === "update" ? (card.item && card.item.ok === false ? "warning" : "check") : card.kind === "reminder" ? "bell" : card.kind === "meeting" ? "microphone" : "alarm"
             size: Theme.sp(24)
             color: card.tone
             // The bell swings from its top, where it would hang.
@@ -229,7 +229,7 @@ Item {
                 visible: !card.asks
                 anchors.centerIn: parent
                 color: Theme.textPrimary
-                name: acts.a.primary ? ({ "Done": "check", "Next phase": "skip-forward" })[acts.a.primary[0]] || "x" : "x"
+                name: acts.a.primary ? ({ "Done": "check", "Keep": "check", "Next phase": "skip-forward" })[acts.a.primary[0]] || "x" : "x"
                 size: Theme.sp(20)
             }
             Row {

@@ -25,7 +25,7 @@ def setup_recover_fixture(tmp_path: Path):
 
     tools = tmp_path / "tools"
     tools.mkdir()
-    make_stub(tools / "pidof", 'exit "${PIDOF_EXIT:-1}"')
+    make_stub(tools / "pidof", 'if [ -n "${PIDOF_OUT:-}" ]; then echo "$PIDOF_OUT"; exit 0; fi; exit "${PIDOF_EXIT:-1}"')
     make_stub(tools / "hyprlock", f'echo "hyprlock $*" >> "{trace}"\necho onLockLocked')
 
     run = tmp_path / "run"
@@ -43,12 +43,65 @@ def setup_recover_fixture(tmp_path: Path):
     return repo, run, flag, trace, env
 
 
+def make_fake_proc(tmp_path: Path, pid: int, comm: str, sig: str) -> Path:
+    proc = tmp_path / "proc"
+    pdir = proc / str(pid)
+    pdir.mkdir(parents=True, exist_ok=True)
+    (pdir / "comm").write_text(comm + "\n")
+    (pdir / "environ").write_bytes(f"HYPRLAND_INSTANCE_SIGNATURE={sig}\0USER=me\0".encode())
+    return proc
+
+
 def test_lock_recover_noop_when_hyprlock_running(tmp_path):
     repo, _, flag, trace, env = setup_recover_fixture(tmp_path)
+    proc = make_fake_proc(tmp_path, 4242, "hyprlock", "sig1")
     flag.touch()
-    r = subprocess.run([str(repo / "bin/kuwai-lock-recover")], env=dict(env, PIDOF_EXIT="0"), capture_output=True, text=True, timeout=5)
+    r = subprocess.run(
+        [str(repo / "bin/kuwai-lock-recover")],
+        env=dict(env, PIDOF_OUT="4242", KUWAI_PROC=str(proc)),
+        capture_output=True,
+        text=True,
+        timeout=5,
+    )
     assert r.returncode == 0, r.stderr
     assert not trace.exists()
+
+
+def test_lock_recover_ignores_hyprlock_from_other_session(tmp_path):
+    repo, _, flag, trace, env = setup_recover_fixture(tmp_path)
+    proc = make_fake_proc(tmp_path, 4243, "hyprlock", "other-session")
+    flag.touch()
+    r = subprocess.run(
+        [str(repo / "bin/kuwai-lock-recover")],
+        env=dict(env, PIDOF_OUT="4243", KUWAI_PROC=str(proc)),
+        capture_output=True,
+        text=True,
+        timeout=5,
+    )
+    assert r.returncode == 0, r.stderr
+    assert trace.read_text().splitlines() == ["shell-restart"]
+
+
+def test_fallback_lock_pid_rejects_wrong_session_pidfile(tmp_path):
+    proc = make_fake_proc(tmp_path, 5151, "hyprlock", "other-session")
+    run = tmp_path / "run"
+    (run / "kuwai").mkdir(parents=True, mode=0o700)
+    (run / "kuwai/hyprlock.pid").write_text("5151\n")
+    env = {
+        "PATH": "/usr/bin:/bin",
+        "HOME": str(tmp_path),
+        "XDG_RUNTIME_DIR": str(run),
+        "HYPRLAND_INSTANCE_SIGNATURE": "sig1",
+        "KUWAI_PROC": str(proc),
+    }
+    r = subprocess.run(
+        ["bash", "-c", '. "$1" && fallback_lock_pid', "bash", str(ROOT / "lib/fallback-lock.sh")],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=5,
+    )
+    assert r.returncode != 0
 
 
 def test_lock_recover_noop_when_unlocked(tmp_path):
@@ -140,7 +193,7 @@ def test_lock_greeter_screensaver_and_osd_hardening_invariants():
     lock_qml = (ROOT / "shell/modules/lock/Lock.qml").read_text()
     assert "id: claimGuard" in lock_qml
     assert "kuwai-lock-recover" in lock_qml
-    assert "signal brightnessUpdate(string output, real value)" in lock_qml
+    assert "signal brightnessUpdate(string output, real value, string error)" in lock_qml
     assert "screenName: lockSurface.screen ? lockSurface.screen.name : \"\"" in lock_qml
 
     lock_osd = (ROOT / "shell/modules/lock/LockOsd.qml").read_text()

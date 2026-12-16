@@ -195,6 +195,10 @@ Singleton {
         return true;
     }
     function dropCard() { cardFor.stop(); cardHeld = false; card = null; nextHeldCard(); }
+    function dropCardByKey(key) {
+        heldCards = heldCards.filter(e => e.key !== key);
+        if (card && card.key === key) dropCard();
+    }
     Timer { id: cardFor; onTriggered: if (root.cardHeld || root.cardObscured) restart(); else { root.card = null; root.nextHeldCard(); } }
 
     // ── What's been said about each device ──────────────────────────────

@@ -99,6 +99,7 @@ FocusScope {
         Updates.checkIfStale();
         Updates.loadPacnew();
         Updates.watchFirmware();
+        Updates.checkSystem();
         // Read every AUR change now (the service also does on each check), so
         // the list can say which ones are only version bumps.
         for (const p of Updates.aur) if (Updates.aurState(p.name) === "review") Updates.review(p.name);
@@ -288,6 +289,14 @@ FocusScope {
                 onActed: Updates.check()
             }
             UpdaterNotice {}
+            Notice {
+                visible: Updates.systemHasDrift && !Updates.running && up.phase !== "error"
+                icon: "shield-check"; tone: Theme.orange
+                title: "System files need syncing"
+                detail: Updates.systemDriftDetail
+                action: Updates.systemSyncing ? "Syncing…" : "Sync"
+                onActed: Updates.syncSystem()
+            }
             Notice {
                 id: cancelNote
                 property real now: Date.now()
@@ -1126,6 +1135,14 @@ FocusScope {
 
             // What needs you now.
             UpdaterNotice {}
+            Notice {
+                visible: Updates.systemHasDrift && !Updates.running && up.phase !== "error"
+                icon: "shield-check"; tone: Theme.orange
+                title: "System files need syncing"
+                detail: Updates.systemDriftDetail
+                action: Updates.systemSyncing ? "Syncing…" : "Sync"
+                onActed: Updates.syncSystem()
+            }
             Notice {
                 readonly property var why: runCol.res && runCol.res.restartWhy ? runCol.res.restartWhy : []
                 visible: !Updates.running && !!runCol.res && (!!runCol.res.restart || why.length > 0)

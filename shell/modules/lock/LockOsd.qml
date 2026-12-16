@@ -28,8 +28,9 @@ Item {
     property string kind: ""                 // "volume" | "brightness"
     property real value: 0
     property bool muted: false
+    property string errorText: ""
     property bool shown: false
-    function show(k, v, m) { kind = k; value = v; muted = !!m; shown = true; hideLater.restart(); }
+    function show(k, v, m, err) { kind = k; value = v; muted = !!m; errorText = err || ""; shown = true; hideLater.restart(); }
     Timer { id: hideLater; interval: 1400; onTriggered: hud.shown = false }
     // Nothing on arrival: values settling aren't news.
     property bool armed: false
@@ -74,9 +75,9 @@ Item {
     Connections {
         target: hud.lock
         ignoreUnknownSignals: true
-        function onBrightnessUpdate(output, value) {
+        function onBrightnessUpdate(output, value, error) {
             if (hud.active && hud.brightnessFeed && hud.armed && LockOsdState.matchesScreen(output, hud.screenName))
-                hud.show("brightness", value, false);
+                hud.show("brightness", value, false, error);
         }
     }
     property string ddcFile: ""
@@ -108,12 +109,22 @@ Item {
         id: glyph
         x: 18; anchors.verticalCenter: parent.verticalCenter
         size: Theme.sp(18)
-        color: hud.muted ? Theme.textTertiary : Theme.textPrimary
-        name: hud.kind === "brightness" ? "sun"
+        color: hud.errorText !== "" ? Theme.orange : hud.muted ? Theme.textTertiary : Theme.textPrimary
+        name: hud.errorText !== "" ? "warning"
+            : hud.kind === "brightness" ? (hud.value < 0.34 ? "sun-horizon" : hud.value < 0.67 ? "sun-dim" : "sun")
             : hud.muted || hud.value <= 0.001 ? "speaker-x" : hud.value < 0.34 ? "speaker-none" : hud.value < 0.67 ? "speaker-low" : "speaker-high"
+    }
+    Label {
+        visible: hud.errorText !== ""
+        anchors { left: glyph.right; leftMargin: Theme.s3; right: parent.right; rightMargin: Theme.s4; verticalCenter: parent.verticalCenter }
+        elide: Text.ElideRight
+        text: hud.errorText
+        size: Theme.tSub; weight: Theme.wMedium
+        color: Theme.textSecondary
     }
     Rectangle {
         id: track
+        visible: hud.errorText === ""
         anchors { left: glyph.right; leftMargin: 14; right: pct.left; rightMargin: 14; verticalCenter: parent.verticalCenter }
         height: 6; radius: 3
         color: Theme.wash(3)
@@ -126,6 +137,7 @@ Item {
     TextMetrics { id: pctMetrics; font: pct.font; text: pct.text }
     Label {
         id: pct
+        visible: hud.errorText === ""
         anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter }
         width: Math.max(Theme.sp(44), Math.ceil(pctMetrics.advanceWidth))
         horizontalAlignment: Text.AlignRight

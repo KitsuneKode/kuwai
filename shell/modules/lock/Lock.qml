@@ -26,12 +26,13 @@ import qs.services
 import "../../services/faillock.mjs" as Faillock
 import "../../services/pamTurn.mjs" as PamTurn
 import "../../services/pamSession.mjs" as PamSession
+import "../../services/lockOsd.mjs" as LockOsdState
 
 Scope {
     id: root
 
     property bool locked: false
-    signal brightnessUpdate(string output, real value)
+    signal brightnessUpdate(string output, real value, string error)
     onLockedChanged: { Saver.locked = locked; if (locked) Account.load(); syncBrightnessFeed(); }
     onSecureChanged: if (secure) clearRecoverStamp()
     readonly property string face: Account.face
@@ -346,8 +347,8 @@ Scope {
             onRead: line => {
                 let ev;
                 try { ev = JSON.parse(line); } catch (e) { return; }
-                if (ev.kind === "brightness" && typeof ev.value === "number")
-                    root.brightnessUpdate(typeof ev.output === "string" ? ev.output : "", ev.value / 100);
+                const parsed = LockOsdState.parseBrightnessEvent(ev);
+                if (parsed) root.brightnessUpdate(parsed.output, parsed.value, parsed.error);
             }
         }
     }

@@ -10,7 +10,10 @@ FLAG="$RT/kuwai/locked-${HYPRLAND_INSTANCE_SIGNATURE:-session}"
 STAMP="$RT/kuwai/lock-recover"
 WINDOW="${KUWAI_LOCK_RECOVER_WINDOW:-30}"
 
-pidof -q hyprlock 2>/dev/null && exit 0
+# shellcheck source=lib/fallback-lock.sh
+. "$KUWAI/lib/fallback-lock.sh"
+
+fallback_lock_running && exit 0
 [ -e "$FLAG" ] || exit 0
 
 now=$(date +%s)
@@ -20,8 +23,6 @@ case "$last" in
 esac
 
 if [ "$last" -gt 0 ] && [ "$((now - last))" -ge 0 ] && [ "$((now - last))" -lt "$WINDOW" ]; then
-    # shellcheck source=lib/fallback-lock.sh
-    . "$KUWAI/lib/fallback-lock.sh"
     fallback_lock_start
     exit $?
 fi
