@@ -38,6 +38,14 @@ Item {
     // On the music's art or waveform: Now Playing opens from there instead
     // of the whole island growing (IslandBar.overPills).
     property int musicHovers: 0
+    function overMusic(x, y) {
+        for (const it of [restArtBox, restMediaWave]) {
+            if (!it.visible) continue;
+            const p = it.mapFromItem(rest, x, y);
+            if (p.x >= -Theme.s1 && p.x <= it.width + Theme.s1 && p.y >= -Theme.s1 && p.y <= it.height + Theme.s1) return true;
+        }
+        return false;
+    }
     readonly property bool musicHovered: musicHovers > 0
     // Minimal (Settings → Bar & Island): only what's alive; workspaces, time
     // and status come back while you near the island or press Super+Alt+I.
@@ -155,7 +163,7 @@ Item {
         easing.bezierCurve: Theme.easeOut
     }
     // A hello already on stage when this row is built (fresh login) starts hidden too.
-    Component.onCompleted: { if (helloFocus) chromeReveal = 0; if (!Media.playing) pauseStaleT.restart(); if (Moments.now) lastMoment = Moments.now; }
+    Component.onCompleted: { if (helloFocus) chromeReveal = 0; if (Moments.now) lastMoment = Moments.now; }
     Connections {
         target: Moments
         function onNowChanged() {
@@ -179,16 +187,10 @@ Item {
     readonly property int gap: 22
     // Activities whose value sits beside their icon when the full row shows.
     readonly property bool joined: !compact && ["update", "meet", "auth", "timer"].indexOf(activity) >= 0
-    // Paused a while (10 min): the music leaves the notch until it plays
-    // again (a dim cover and a still waveform sat there all afternoon).
+    // Paused, the music stays (dimmed) while its player is open: it leaves
+    // when the player closes, or when you swipe it up or right-click it.
     readonly property bool musicInPill: splitHere && (!!bar.mediaAside || ["vox", "meet", "rec", "timer", "update", "shazam"].indexOf(activity) >= 0)
-    readonly property bool restMusic: activitiesHere && bar.player && Settings.restMedia && !!Media.active && !Media.dismissed && !musicInPill && (Media.playing || !pauseStale)
-    property bool pauseStale: false
-    Timer { id: pauseStaleT; interval: 120000; onTriggered: rest.pauseStale = true }
-    Connections {
-        target: Media
-        function onPlayingChanged() { if (Media.playing) { rest.pauseStale = false; pauseStaleT.stop(); } else pauseStaleT.restart(); }
-    }
+    readonly property bool restMusic: activitiesHere && bar.player && Settings.restMedia && !!Media.active && !Media.dismissed && !musicInPill
 
     // Music owns the two sides (art leading, waveform trailing). Then a
     // second activity doesn't split itself around the clock as well: T3
@@ -219,7 +221,7 @@ Item {
         if (activity === "timer" && Timers.next) return Timers.next.label + " · " + timerLeft + " left" + (Timers.timers.length > 1 ? " · " + (Timers.timers.length - 1) + " more" : "") + " · click for controls, right-click to cancel";
         if (activity === "shazam") return Activities.shazamFound ? "Found: " + Activities.shazamFound.title + " · click for Cider / YT Music" : "Listening for a song… · right-click to stop";
         if (activity === "media") return Media.playing ? "Now playing · click for controls" : "Click for controls";
-        if (restMusic && !Media.playing && activity === "") return "Click to resume · right-click to hide";
+        if (restMusic && !Media.playing && activity === "") return "Paused · click for controls · right-click to hide";
         return "";
     }
 
@@ -235,6 +237,7 @@ Item {
         : activity === "update" ? "Updating"
         : activity === "shazam" ? "Shazam"
         : activity === "media" && bar.player ? "Now playing: " + (Media.title(bar.player) || "Unknown")
+        : musicSides && bar.player ? "Paused: " + (Media.title(bar.player) || "Unknown")
         : Dates.clock(bar.now) + (soonText ? ", " + soonText : "")
     Accessible.description: activityDetail
     Accessible.onPressAction: rest.press()
@@ -246,7 +249,7 @@ Item {
         if (activity === "vox") { if (DictationLive.phase === "recovered") DictationLive.bringBack(); else DictationLive.open(bar.screenName); return; }
         if (activity === "meet") { Meeting.openOn(bar.screenName); return; }
         if (activity === "shazam") { Activities.shazamOpen(bar.screenName); return; }
-        if (activity === "media") { Island.open("media", bar.screenName, "pointer", "island"); return; }
+        if (musicSides) { Island.open("media", bar.screenName, "pointer", "island"); return; }
         bar.full = true; bar.grown = true;
     }
 
@@ -564,7 +567,10 @@ Item {
             }
             // Music: the album art, tiny.
             ClippingRectangle {
+                id: restArtBox
                 visible: rest.activity === "media" || (rest.restMusic && !Media.playing)
+                opacity: Media.playing ? 1 : 0.55
+                Behavior on opacity { NumberAnimation { duration: Theme.colorMs } }
                 anchors.centerIn: parent
                 width: rest.videoArt ? 32 : 20; height: rest.videoArt ? 18 : 20; radius: rest.videoArt ? 4 : 5
                 color: Theme.pill
@@ -1204,6 +1210,7 @@ Item {
                 if (m && down) { Moments.dismissNow(); if (m.list) m.list(rest.bar.screenName); }
                 else if (m && up) { if (m.dismiss) m.dismiss(); Moments.dismissNow(); }
                 else if (!m && up && rest.musicSides && !Media.playing) Media.dismiss();
+                else if (!m && down && rest.musicSides && rest.overMusic(centroid.pressPosition.x, centroid.pressPosition.y)) Island.open("media", rest.bar.screenName, "pointer", "island");
                 else if (!m && down && !Notifs.centerOpen)
                     Notifs.toggleCenter(centroid.pressPosition.x > rest.width * 0.62 ? "controls" : "notifications", "pointer", rest.bar.screenName);
                 pull.velocity = Theme.reduceMotion ? 0 : vy * 1000;

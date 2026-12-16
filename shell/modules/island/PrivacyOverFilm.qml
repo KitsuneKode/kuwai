@@ -16,7 +16,9 @@ Scope {
             required property ShellScreen modelData
             readonly property var monitor: Hyprland.monitorFor(modelData)
             readonly property bool film: !!monitor && !!monitor.activeWorkspace && monitor.activeWorkspace.hasFullscreen
-            readonly property bool wanted: Meeting.active && film && !Saver.locked && !Saver.showing && !Saver.screensOff
+            readonly property bool mic: Activities.micInUse
+            readonly property bool cam: Activities.camInUse
+            readonly property bool wanted: (mic || cam) && film && !Saver.locked && !Saver.showing && !Saver.screensOff
 
             LazyLoader {
                 active: one.wanted
@@ -26,7 +28,7 @@ Scope {
                     anchors.right: true
                     margins.top: Theme.s2
                     margins.right: Theme.s2
-                    implicitWidth: Theme.s4
+                    implicitWidth: dots.implicitWidth + Theme.s2
                     implicitHeight: Theme.s4
                     exclusiveZone: 0
                     color: "transparent"
@@ -34,12 +36,25 @@ Scope {
                     WlrLayershell.layer: WlrLayer.Overlay
                     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
                     mask: Region {}
-                    Rectangle {
+                    Row {
+                        id: dots
                         anchors.centerIn: parent
-                        width: Theme.s2; height: width; radius: width / 2
-                        color: Theme.orange
-                        Accessible.role: Accessible.Indicator
-                        Accessible.name: Meeting.paused ? "Microphone held by a paused meeting" : "Microphone in use by a meeting recording"
+                        spacing: Theme.s1
+                        Rectangle {
+                            visible: one.cam
+                            width: Theme.s2; height: width; radius: width / 2
+                            color: Theme.green
+                            Accessible.role: Accessible.Indicator
+                            Accessible.name: "Camera in use" + (Activities.camUsers.length ? " · " + Activities.camUsers.join(", ") : "")
+                        }
+                        Rectangle {
+                            visible: one.mic
+                            width: Theme.s2; height: width; radius: width / 2
+                            color: Theme.orange
+                            Accessible.role: Accessible.Indicator
+                            Accessible.name: Meeting.active ? (Meeting.paused ? "Microphone held by a paused meeting" : "Microphone in use by a meeting recording")
+                                : "Microphone in use" + (Activities.micUseSummary ? " · " + Activities.micUseSummary : "")
+                        }
                     }
                 }
             }
