@@ -109,11 +109,10 @@ export function canAttachMedia(p) {
 /**
  * The music in the notch of the screen you're on hands itself to its capsule
  * after `MEDIA_FOLD_MS` (the time comes back), waiting while you're on the
- * island or a panel is open; never with separate pills off, or once a long
- * pause has taken it out of the notch anyway.
- * @param {{ split: boolean, focused: boolean, onStage: boolean, hovered: boolean, panel: boolean, grown: boolean, stale: boolean }} p
+ * island or a panel is open; never with separate pills off.
+ * @param {{ split: boolean, focused: boolean, onStage: boolean, hovered: boolean, panel: boolean, grown: boolean }} p
  */
 export function mediaFolds(p) {
-    return !!p.split && !!p.focused && !!p.onStage && !p.hovered && !p.panel && !p.grown && !p.stale;
+    return !!p.split && !!p.focused && !!p.onStage && !p.hovered && !p.panel && !p.grown;
 }
 export const MEDIA_FOLD_MS = 10000;

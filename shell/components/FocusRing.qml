@@ -10,7 +10,22 @@ Rectangle {
     property real cornerRadius: parent && parent.radius !== undefined ? parent.radius : 8
     property Item focusOf: parent
     property bool cursor: false
-    readonly property bool shown: cursor || (!!focusOf && focusOf.activeFocus && focusOf.focusReason !== Qt.MouseFocusReason)
+    property bool keyed: false
+    property Item wired: null
+    readonly property bool focused: !!focusOf && focusOf.activeFocus
+    readonly property var host: Window.window
+    onHostChanged: FocusVia.watch(host)
+    onFocusedChanged: judge()
+    Component.onCompleted: { FocusVia.watch(host); judge(); }
+    function judge() {
+        keyed = focused && FocusVia.keyed(focusOf);
+        if (!focused || wired === focusOf) return;
+        if (wired) wired.Keys.pressed.disconnect(keyHit);
+        wired = focusOf;
+        wired.Keys.pressed.connect(keyHit);
+    }
+    function keyHit() { if (focused) keyed = true; }
+    readonly property bool shown: cursor || (focused && keyed)
     readonly property real at: shown && cramped() ? -1 : gap
     function cramped() {
         for (let p = parent.parent; p; p = p.parent) {

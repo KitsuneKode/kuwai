@@ -61,7 +61,7 @@ Item {
     onMusicHiddenKeyChanged: if (musicHiddenKey !== "" && !Media.playing) Media.dismiss()
     onPlayerChanged: if (player) musicHiddenKey = ""
     readonly property bool musicMasked: musicHiddenKey !== "" && musicKey === musicHiddenKey
-    readonly property bool musicLive: !!player && Settings.restMedia && !musicMasked && !Media.dismissed && Island.rehearseHiddenMarks.indexOf("music") < 0 && (Media.playing || !bar.mediaPauseStale)
+    readonly property bool musicLive: !!player && Settings.restMedia && !musicMasked && !Media.dismissed && Island.rehearseHiddenMarks.indexOf("music") < 0
         && (!!bar.mediaAside || ["vox", "meet", "rec", "timer", "update", "shazam"].indexOf(activity) >= 0)
     // ── What state each is in: the light and the glyph say which ──
     //   waiting on you  orange  edge + halo, steady   (the agent's own ring)

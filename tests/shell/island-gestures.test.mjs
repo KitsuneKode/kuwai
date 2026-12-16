@@ -94,7 +94,7 @@ describe("islandGestures", () => {
         const on = { split: true, focused: true, onStage: true, hovered: false, panel: false, grown: false, stale: false };
         expect(MEDIA_FOLD_MS).toBe(10000);
         expect(mediaFolds(on)).toBe(true);
-        for (const k of ["hovered", "panel", "grown", "stale"]) expect(mediaFolds({ ...on, [k]: true })).toBe(false);
+        for (const k of ["hovered", "panel", "grown"]) expect(mediaFolds({ ...on, [k]: true })).toBe(false);
         for (const k of ["split", "focused", "onStage"]) expect(mediaFolds({ ...on, [k]: false })).toBe(false);
         const bar = readFileSync(resolve(root, "shell/modules/island/IslandBar.qml"), "utf8");
         expect(bar).toMatch(/interval: IslandGestures\.MEDIA_FOLD_MS/);

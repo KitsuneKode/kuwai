@@ -252,8 +252,8 @@ Scope {
         description: "Desktop modes, in the launcher"
         onPressed: Island.openWith("mode ")
     }
-    // Hold Super (kuwai.automation): open — never toggle — and close only if
-    // it was this hold that opened it and a real shortcut followed.
+    // Hold Super (kuwai.automation): open and keep it, never toggle; close on
+    // a tap of Super, or as Super comes up after a shortcut held with it.
     // The switcher (services/Switcher): kuwai sends these from Alt+Tab,
     // Alt+`, Super+Alt+` (Shift: back) and the moment Alt comes back up.
     GlobalShortcut { appid: "kuwai"; name: "emoji"; description: "Emoji (the launcher's : mode)"; onPressed: Island.openWith(":") }
@@ -273,18 +273,18 @@ Scope {
     GlobalShortcut {
         appid: "kuwai"
         name: "keys-open"
-        description: "Shortcuts palette: open (hold Super)"
+        description: "Shortcuts palette: open and keep (hold Super)"
         onPressed: {
             if (!Island.panel && !Island.notchMenu && !Island.authShowing && !Notifs.centerOpen
                     && !Assistant.open && !Saver.showing && !Saver.locked && !Saver.screensOff)
-                Island.preview("keys", Screens.focusedName);
+                Island.open("keys", Screens.focusedName, "key");
         }
     }
     GlobalShortcut {
         appid: "kuwai"
         name: "keys-close"
         description: "Shortcuts palette: close"
-        onPressed: if (Island.panel === "keys" && Island.previewing) Island.close()
+        onPressed: if (Island.panel === "keys") Island.close()
     }
     GlobalShortcut {
         appid: "kuwai"

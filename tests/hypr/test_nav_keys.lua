@@ -197,12 +197,25 @@ assert(#log == 0, 'nothing armed, nothing switches')
 key(SUPER, 1)
 local first = delayed
 key(SUPER, 0)
+only(log, 'global kuwai:keys-close', 'a tap of Super closes the shortcuts')
+log = {}
 key(SUPER, 1)
 first()
 assert(#log == 0, 'a previous hold cannot open a peek on a new press')
 delayed()
 key(SUPER, 0)
-assert(table.concat(log, ',') == 'global kuwai:keys-open,global kuwai:keys-close', 'the preview lasts exactly until release')
+only(log, 'global kuwai:keys-open', 'a hold alone opens the shortcuts and they stay after release')
+log = {}
+key(SUPER, 1)
+key(SUPER, 0)
+only(log, 'global kuwai:keys-close', 'the next tap of Super closes them')
+log = {}
+key(SUPER, 1)
+delayed()
+key(CTRL, 1)
+key(CTRL, 0)
+key(SUPER, 0)
+assert(table.concat(log, ',') == 'global kuwai:keys-open,global kuwai:keys-close', 'a shortcut pressed during the hold closes them as Super comes up')
 log = {}
 key(SUPER, 1)
 local chord = delayed
@@ -210,7 +223,10 @@ key(CTRL, 1)
 chord()
 key(CTRL, 0)
 key(SUPER, 0)
-assert(#log == 0, 'a chord never opens or closes a preview')
+assert(#log == 0, 'a chord never opens or closes the shortcuts')
+log = {}
+key(SUPER, 0)
+assert(#log == 0, 'Super coming up without its press does nothing')
 
 _G.hl = saved_hl
 os.execute('rm -rf ' .. dir)

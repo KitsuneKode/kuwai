@@ -12,6 +12,7 @@
     "lib/t3usage.mjs",
     "shell/components/ui/contextMenu.mjs",
     "shell/components/wheelPick.mjs",
+    "shell/components/scrollHint.mjs",
     "shell/config/dates.mjs",
     "shell/config/dictationPalette.mjs",
     "shell/config/settingsState.mjs",

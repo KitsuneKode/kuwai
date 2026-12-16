@@ -558,7 +558,7 @@ Scope {
                     // Now Playing only from the music's own parts (its art and
                     // waveform, MusicTap); resting on T3 or a dot in between
                     // opened the music too.
-                    if (win.hovered && win.holdCompact && restRow.activity === "media" && restRow.musicHovered && !win.panelHere && !win.notchMenuOpen && !win.pushed) { Island.preview("media", win.screenName); return; }
+                    if (win.hovered && win.holdCompact && restRow.musicSides && restRow.musicHovered && !win.panelHere && !win.notchMenuOpen && !win.pushed) { Island.preview("media", win.screenName); return; }
                     const grow = IslandState.canGrow(
                         { hovered: win.hovered, panelHere: win.panelHere || win.notchMenuOpen, pushed: win.pushed },
                         { overPills: win.overPills, bannerHere: win.bannerHere, peekHere: win.peekHere, deviceHere: win.deviceHere, agentMoment: win.agentMoment }
@@ -578,8 +578,16 @@ Scope {
                 if (hovered) previewOut.stop(); else if (panelHere && Island.previewing) previewOut.restart();
                 if (!hovered && near) fold(450);
             }
-            // A previewed panel (Now Playing from the music's art) folds when you leave.
-            Timer { id: previewOut; interval: Theme.hoverLeaveMs; onTriggered: if (!win.hovered && win.panelHere && Island.previewing && win.menus === 0) Island.close() }
+            // A previewed panel folds when you leave, after a grace, never mid-growth.
+            Timer {
+                id: previewOut
+                interval: Theme.hoverLeaveMs + Theme.durBase
+                onTriggered: {
+                    if (!(Island.previewing && win.panelHere && !win.hovered && win.menus === 0)) return;
+                    if (!sh.settled || !sw.settled) { restart(); return; }
+                    Island.close();
+                }
+            }
             // Super+Alt+I (Island.peek): grow here as if hovered, for a moment.
             readonly property bool peeked: Island.peek && Island.peekScreen === screenName
             onPeekedChanged: {
@@ -706,7 +714,7 @@ Scope {
             readonly property bool voxWords: voxHere && DictationLive.wordsHere(screenName) && restRow.activity === "vox" && !panelHere && !notchMenuOpen && !grown && !cardHere
             Spring { id: wv; tier: win.voxWords ? win.grow : win.shrink; epsilon: 0.001; target: win.voxWords ? 1 : 0 }
             readonly property real voxWordsH: voxWords && voxWordsLoader.item ? voxWordsLoader.item.implicitHeight : 0
-            readonly property bool overFilm: screenFullscreen && (panelHere || notchMenuOpen || mv.value > 0.01 || (filmRest && sh.value > sh.epsilon) || cardHere || askingMoment || voxHere || nv.value > 0.01 || bv.value > 0.01 || dv.value > 0.01 || wv.value > 0.01)
+            readonly property bool overFilm: screenFullscreen && (panelHere || notchMenuOpen || mv.value > 0.01 || cardHere || askingMoment || voxHere || nv.value > 0.01 || bv.value > 0.01 || dv.value > 0.01 || wv.value > 0.01)
             property real pull: 0
             property bool committing: false
             property bool pushed: false
@@ -900,7 +908,7 @@ Scope {
             readonly property real peekH: Notifs.peekExpanded ? (peekLoader.item ? Math.min(peekLoader.item.wantH, maxWinH - 40) : 172) : Theme.sp(76) + (peekLoader.item ? peekLoader.item.restGrow : 0)
             readonly property real bannerH: bannerHere && alertLoader.item ? alertLoader.item.implicitHeight : 72
             readonly property real targetW: panelHere ? panelSize.width : notchMenuOpen ? menuSize.width : grown ? hoverSize.width : bannerHere ? Theme.cardW : peekHere ? Theme.cardW : deviceHere ? deviceLoader.cardW : voxWords ? Math.max(restRow.implicitWidth + 32, Theme.cardW) : restRow.implicitWidth + 32
-            readonly property bool filmRest: screenFullscreen && !panelHere && !notchMenuOpen && !grown && !cardHere && !askingMoment && !voxHere && !Activities.micInUse && !Activities.camInUse
+            readonly property bool filmRest: screenFullscreen && !panelHere && !notchMenuOpen && !grown && !cardHere && !askingMoment && !voxHere
             readonly property real cardH: deviceLoader.item ? Math.min(maxWinH - 40, Math.max(84, deviceLoader.item.implicitHeight)) : 84
             readonly property real targetH: panelHere ? panelSize.height : notchMenuOpen ? menuSize.height : grown ? hoverSize.height : bannerHere ? bannerH : peekHere ? peekH : deviceHere ? cardH : filmRest ? 0 : restH + voxWordsH
             // Published so surfaces that grow out of the island (the HUD, the
@@ -1049,14 +1057,12 @@ Scope {
                 id: mediaFold
                 interval: IslandGestures.MEDIA_FOLD_MS
                 running: IslandGestures.mediaFolds({ split: win.splitOn, focused: win.focusedHere, onStage: win.mediaOnStage,
-                    hovered: win.hovered, panel: win.panelHere, grown: win.grown, stale: win.mediaPauseStale })
+                    hovered: win.hovered, panel: win.panelHere, grown: win.grown })
                 onTriggered: win.detachMedia()
             }
             onPlayerChanged: if (!player) mediaDetached = false
             onMediaDetachedChanged: if (mediaDetached) split.musicHiddenKey = ""
-            onMediaPauseStaleChanged: if (mediaPauseStale) mediaDetached = false
             onSplitOnChanged: if (!splitOn) win.mediaDetached = false
-            readonly property bool mediaPauseStale: restRow.pauseStale
             readonly property bool splitHasHidden: split.hasHidden
             readonly property int splitHiddenCount: Math.max(split.hiddenCount, Island.rehearseHiddenMarks.length)
             readonly property bool askCarousel: split.askCarousel

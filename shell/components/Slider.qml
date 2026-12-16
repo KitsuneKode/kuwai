@@ -161,14 +161,13 @@ Item {
         }
         // Scrolling scrolls the page, not the slider under the pointer on its
         // way past (that set brightness to nothing while you scrolled
-        // Controls). A slider takes the wheel only once the pointer has
-        // rested on it (wheelArm) and the scroll began there, not as the tail
-        // of a page scroll that swept across it.
-        onContainsMouseChanged: { if (containsMouse) wheelArm.restart(); else { wheelArm.stop(); s.wheelReady = false; } }
+        // Controls): while a list it sits in is still moving, or the wheel
+        // kept going to the page a moment ago, the wheel stays with the page.
+        // Resting on the slider, the next notch moves it at once.
         onWheel: wheel => {
-            if (!s.wheelReady || Date.now() - s.lastPassWheel < 350) {
-                s.lastPassWheel = Date.now();
-                wheelArm.restart();          // keep scrolling the page: rest again to adjust
+            const now = Date.now();
+            if (s.pageMoving() || now - s.lastPassWheel < Theme.settleMs) {
+                s.lastPassWheel = now;
                 wheel.accepted = false;
                 return;
             }
@@ -177,9 +176,12 @@ Item {
             s.moved(s.denorm(f));
         }
     }
-    property bool wheelReady: false
     property real lastPassWheel: 0
-    Timer { id: wheelArm; interval: 450; onTriggered: s.wheelReady = true }
+    function pageMoving() {
+        for (let p = s.parent; p; p = p.parent)
+            if (p.flicking !== undefined && p.moving) return true;
+        return false;
+    }
 
     // Keyboard and screen readers: ←→ (a fader: ↑↓) move it a twentieth, Shift a
     // fifth; Home/End to the ends. ↑↓ on a slider lying flat go to the next row.

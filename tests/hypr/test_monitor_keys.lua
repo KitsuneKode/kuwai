@@ -64,6 +64,11 @@ assert(#panel == 1, 'Ctrl+Shift+Escape is bound exactly once, got ' .. #panel)
 assert(press(panel[1]) == 'kuwai:system', 'Ctrl+Shift+Escape opens the System panel')
 local app = bound('SUPER + SHIFT + Escape')
 assert(#app == 1 and type(app[1].d) == 'function', 'Super+Shift+Escape launches the monitor app')
+for _, keys in ipairs({ 'SUPER + SHIFT + period', 'SUPER + SHIFT + comma', 'SUPER + CTRL + period', 'SUPER + CTRL + comma' }) do
+	local b = bound(keys)
+	assert(#b == 1 and type(b[1].d) == 'function', keys .. ' moves to the next or previous screen, bound once')
+end
+assert(#bound('SUPER + SHIFT + M') == 1, 'Super+Shift+M stays Shazam')
 os.execute('rm -rf ' .. dir)
 
 local function apps_with(present)

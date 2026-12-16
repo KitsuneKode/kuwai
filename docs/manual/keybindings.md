@@ -1,6 +1,6 @@
 # Keybindings
 
-Press **`Super+/`** to search and run shortcuts, or hold **`Super`** alone for 0.9 s to peek without taking focus. Release to close. Disable `hold_super` if you prefer only the searchable panel. In a terminal, run `kuwai binds [word]`.
+Press **`Super+/`** to search and run shortcuts, or hold **`Super`** alone for 0.9 s to open it; it stays after you let go. Close it with `Esc`, a click away or a tap of **`Super`**. Press a shortcut while still holding **`Super`** and it closes as **`Super`** comes up. Disable `hold_super` if you prefer only the searchable panel. In a terminal, run `kuwai binds [word]`.
 
 ## Customising shortcuts
 

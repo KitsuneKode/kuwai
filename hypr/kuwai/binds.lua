@@ -109,6 +109,10 @@ bind(S .. " + CTRL + ALT + up", "Window to the screen above", A.window_to_screen
 bind(S .. " + CTRL + ALT + down", "Window to the screen below", A.window_to_screen(1, "y"))
 bind(S .. " + CTRL + ALT + SHIFT + up", "This workspace's windows to the screen above", W.windows_to_screen(-1, "y"))
 bind(S .. " + CTRL + ALT + SHIFT + down", "This workspace's windows to the screen below", W.windows_to_screen(1, "y"))
+bind(S .. " + SHIFT + period", "Window to the next screen", A.window_to_screen(1, "next"))
+bind(S .. " + SHIFT + comma", "Window to the previous screen", A.window_to_screen(-1, "next"))
+bind(S .. " + CTRL + period", "This workspace's windows to the next screen", W.windows_to_screen(1, "next"))
+bind(S .. " + CTRL + comma", "This workspace's windows to the previous screen", W.windows_to_screen(-1, "next"))
 bind(S .. " + CTRL + ALT + Z", "Note a frozen window (for diagnosis)", BIN .. "/kuwai-freeze-snap")
 
 group("Columns")
