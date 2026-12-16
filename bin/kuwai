@@ -22,6 +22,7 @@ command goes to the shell half, bin/kuwai-ctl (channel, promote, bar, notifs, ti
   kuwai auth [status|here|restart|fallback|restore|reset-tries|pin|unpin]   the password prompt (pin: root-owned copy, from root's checked release)
   kuwai greeter [status|sync|install|update|preview|undo]   the boot login screen (/var/lib/kuwai-greeter)
                                   pin, install, update: --trust-clone (this checkout) or --stable (the clean stable one)
+  kuwai system [status|sync [--stable|--tag REF]]   unified status and single-prompt sync for root-owned pieces
   kuwai feature [NAME on|off]     list / switch what kuwai does on its own
   kuwai screen [NAME scale N|rate HZ|reset]  a screen's scale and refresh rate (over monitors.lua)
   kuwai pointer SETTING VALUE     speed, accel, natural scrolling, tap, scroll speed, key repeat (kuwai pointer for the list)
@@ -288,8 +289,8 @@ cmd_screen() {
     [[ "$name" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "kuwai screen: a screen's name, like DP-3 (kuwai screen list)" >&2; return 2; }
     case $field in
         scale|rate) [[ "$value" =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "kuwai screen: $field takes a number" >&2; return 2; } ;;
-        reset) value="" ;;
-        *) echo "usage: kuwai screen NAME scale 1.5 | rate 144 | reset   (kuwai screen list)" >&2; return 2 ;;
+        reset|confirm|revert) value="" ;;
+        *) echo "usage: kuwai screen NAME scale 1.5 | rate 144 | reset | confirm | revert   (kuwai screen list)" >&2; return 2 ;;
     esac
     live || { echo "kuwai screen: needs the running session" >&2; return 1; }
     lua "return kuwai.screen('$name', '$field', '$value')"; echo
@@ -761,6 +762,7 @@ case ${1:-info} in
     doctor) cmd_doctor; rc=$?; if [ "${KUWAI_IN_DOCTOR:-0}" != 1 ] && [ -x "$HERE/kuwai-doctor" ]; then KUWAI_IN_DOCTOR=1 "$HERE/kuwai-doctor" || rc=1; fi; exit $rc ;;
     auth) shift; cmd_auth "$@" ;;
     greeter) shift; cmd_greeter "$@" ;;
+    system) shift; exec "$HERE/kuwai-system" "$@" ;;
     rescue) cmd_rescue ;;
     mode) shift; cmd_mode "$@" ;;
     display) shift; cmd_display "$@" ;;

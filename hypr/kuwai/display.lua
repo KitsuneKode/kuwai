@@ -554,6 +554,18 @@ local function apply_override(m, preset_only)
 	return ok, eff
 end
 
+local pending_snapshots = {}
+
+function D.pending_snapshot(name)
+	local m = screen_named(name)
+	if not m then
+		return nil
+	end
+	local mons = hl.get_monitors() or {}
+	local k = screen_key(m, rule_for(m), mons)
+	return pending_snapshots[k]
+end
+
 function kuwai.screen(name, field, value)
 	local m = screen_named(name)
 	if not m then
@@ -563,15 +575,55 @@ function kuwai.screen(name, field, value)
 	local k = screen_key(m, rule_for(m), mons)
 	local prev_scale = K.state[k .. ".scale"]
 	local prev_rate = K.state[k .. ".rate"]
-	if field == "reset" then
+	if field == "confirm" then
+		pending_snapshots[k] = nil
+		return name .. ": confirmed"
+	elseif field == "revert" then
+		local snap = pending_snapshots[k]
+		if not snap then
+			return "no pending change on " .. name
+		end
+		K.set_state(k .. ".scale", snap.scale)
+		K.set_state(k .. ".rate", snap.rate)
+		local ok, applied = apply_override(m)
+		if not ok then
+			K.set_state(k .. ".scale", prev_scale)
+			K.set_state(k .. ".rate", prev_rate)
+			return "couldn't revert " .. name
+		end
+		pending_snapshots[k] = nil
+		return name .. ": " .. tostring(applied.mode) .. " · scale " .. tostring(applied.scale)
+	elseif field == "reset" then
 		K.set_state(k .. ".scale", nil)
 		K.set_state(k .. ".rate", nil)
+		local ok, applied = apply_override(m)
+		if not ok then
+			K.set_state(k .. ".scale", prev_scale)
+			K.set_state(k .. ".rate", prev_rate)
+			return "couldn't apply it to " .. name
+		end
+		pending_snapshots[k] = nil
+		return name .. ": " .. tostring(applied.mode) .. " · scale " .. tostring(applied.scale)
 	elseif field == "scale" then
 		local n = tonumber(value)
 		if not n or n < 0.5 or n > 3 then
 			return "scale takes 0.5 to 3"
 		end
+		local had_snapshot = pending_snapshots[k] ~= nil
+		if not had_snapshot then
+			pending_snapshots[k] = { scale = prev_scale, rate = prev_rate }
+		end
 		K.set_state(k .. ".scale", ("%g"):format(n))
+		local ok, applied = apply_override(m)
+		if not ok then
+			K.set_state(k .. ".scale", prev_scale)
+			K.set_state(k .. ".rate", prev_rate)
+			if not had_snapshot then
+				pending_snapshots[k] = nil
+			end
+			return "couldn't apply it to " .. name
+		end
+		return name .. ": " .. tostring(applied.mode) .. " · scale " .. tostring(applied.scale)
 	elseif field == "rate" then
 		local n, matched = tonumber(value), nil
 		for _, am in ipairs(m.available_modes or {}) do
@@ -590,17 +642,24 @@ function kuwai.screen(name, field, value)
 		local rate_str = math.abs(matched - math.floor(matched + 0.5)) < 0.01
 			and tostring(math.floor(matched + 0.5))
 			or (("%.2f"):format(matched):gsub("0+$", ""):gsub("%.$", ""))
+		local had_snapshot = pending_snapshots[k] ~= nil
+		if not had_snapshot then
+			pending_snapshots[k] = { scale = prev_scale, rate = prev_rate }
+		end
 		K.set_state(k .. ".rate", rate_str)
+		local ok, applied = apply_override(m)
+		if not ok then
+			K.set_state(k .. ".scale", prev_scale)
+			K.set_state(k .. ".rate", prev_rate)
+			if not had_snapshot then
+				pending_snapshots[k] = nil
+			end
+			return "couldn't apply it to " .. name
+		end
+		return name .. ": " .. tostring(applied.mode) .. " · scale " .. tostring(applied.scale)
 	else
-		return "usage: scale N | rate HZ | reset"
+		return "usage: scale N | rate HZ | reset | confirm | revert"
 	end
-	local ok, applied = apply_override(m)
-	if not ok then
-		K.set_state(k .. ".scale", prev_scale)
-		K.set_state(k .. ".rate", prev_rate)
-		return "couldn't apply it to " .. name
-	end
-	return name .. ": " .. tostring(applied.mode) .. " · scale " .. tostring(applied.scale)
 end
 
 function kuwai.screens_json()
@@ -621,9 +680,9 @@ function kuwai.screens_json()
 		for i, v in ipairs(rates) do
 			rs[i] = tostring(v)
 		end
-		out[#out + 1] = ('{"name":%s,"description":%s,"size":"%d × %d","rate":%d,"scale":%g,"rates":[%s],"changed":%s}'):format(
+		out[#out + 1] = ('{"name":%s,"description":%s,"size":"%d × %d","rate":%d,"scale":%g,"rates":[%s],"changed":%s,"pending":%s}'):format(
 			K.json_str(m.name), K.json_str(m.description or ""), m.width or 0, m.height or 0, math.floor((m.refresh_rate or 0) + 0.5), m.scale or 1,
-			table.concat(rs, ","), tostring(K.state[k .. ".scale"] ~= nil or K.state[k .. ".rate"] ~= nil))
+			table.concat(rs, ","), tostring(K.state[k .. ".scale"] ~= nil or K.state[k .. ".rate"] ~= nil), tostring(pending_snapshots[k] ~= nil))
 	end
 	return "[" .. table.concat(out, ",") .. "]"
 end
