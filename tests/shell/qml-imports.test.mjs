@@ -62,8 +62,8 @@ test("a provided name is never shadowed by a kuwai QML file", () => {
     expect(Object.values(PROVIDERS).flat().filter(n => own.has(n))).toEqual([]);
 });
 
-test("SettingsPanel without import Quickshell.Hyprland is caught", () => {
-    const source = readFileSync(join(ROOT, "shell/modules/island/SettingsPanel.qml"), "utf8");
+test("a Settings page without import Quickshell.Hyprland is caught", () => {
+    const source = readFileSync(join(ROOT, "shell/modules/island/SettingsIslandPage.qml"), "utf8");
     expect(source).toContain("import Quickshell.Hyprland\n");
     const reverted = source.replace("import Quickshell.Hyprland\n", "");
     expect(missingImports(reverted).map(m => m.name)).toContain("Hyprland");

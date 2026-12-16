@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import {
   BASE, MODES, MOST, TARGET, clockInk, contrast, fromOklch, greyLum, luminance, modeOf, ratio, shadeFor, toOklch, wantsDark, zoneStats
 } from "../../shell/modules/lock/clockPalette.mjs";
+import { surface } from "../helpers/surfaces.mjs";
 
 const read = (/** @type {string} */ f) => readFileSync(new URL("../../" + f, import.meta.url), "utf8");
 const rgb = (/** @type {number} */ r, /** @type {number} */ g, /** @type {number} */ b) => ({ r: r / 255, g: g / 255, b: b / 255 });
@@ -179,7 +180,7 @@ describe("the lock and login use it", () => {
     expect(e.enum).toEqual(["auto", "theme", "crisp"]);
     expect(e.section).toBe("saver");
     expect(read("shell/config/Settings.qml")).toContain('readonly property string lockClockColor: value("lockClockColor")');
-    const panel = read("shell/modules/island/SettingsPanel.qml");
+    const panel = surface("shell/modules/island/SettingsPanel.qml");
     expect(panel).toContain('key: "lockClockColor"');
     expect(panel).toContain('Settings.set("lockClockColor", id)');
     expect(read("greeter/sync")).toContain('"lockClockColor"');

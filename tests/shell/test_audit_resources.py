@@ -1,5 +1,7 @@
 from pathlib import Path
 
+from surfaces import surface
+
 SHELL = Path(__file__).resolve().parents[2] / "shell"
 
 
@@ -34,7 +36,7 @@ def test_session_state_has_one_watcher_and_panels_do_not_block_file_reads():
         "modules/island/IslandStatus.qml", "modules/island/SettingsPanel.qml",
     ]
     for consumer in consumers:
-        source = read(consumer)
+        source = surface(consumer)
         assert "/kuwai/state" not in source
         assert "SessionState" in source
     for panel in ("PowerPanel", "SystemPanel", "ThemePanel"):

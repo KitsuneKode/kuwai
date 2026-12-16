@@ -8,10 +8,12 @@ import re
 import unittest
 from pathlib import Path
 
+from surfaces import surface
+
 ROOT = Path(__file__).resolve().parents[2]
 SHELL = ROOT / "shell"
 SAVER = (SHELL / "modules/screensaver/Screensaver.qml").read_text()
-SETTINGS_PANEL = (SHELL / "modules/island/SettingsPanel.qml").read_text()
+SETTINGS_PANEL = surface("modules/island/SettingsPanel.qml")
 THEME_PANEL = (SHELL / "modules/island/ThemePanel.qml").read_text()
 
 

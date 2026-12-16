@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
+import { surface } from "../helpers/surfaces.mjs";
 
 const read = f => readFileSync(new URL('../../shell/' + f, import.meta.url), 'utf8');
 const NUM_RADIUS = /\bradius:\s*(?:[5-9]|\d{2,})(?:\.\d+)?\b(?!\s*[*/+-])/;
@@ -20,7 +21,7 @@ const audited = [
 describe('audited panels share tokens and theme accent', () => {
   for (const f of audited) {
     test(`${f}: no hardcoded pixel radii above 4 and no stray Theme.blue`, () => {
-      const src = read(f);
+      const src = surface(f);
       expect(src).not.toMatch(NUM_RADIUS);
       expect(src).not.toContain('Theme.blue');
       expect(src).not.toContain('Theme.blueFill');
@@ -29,7 +30,7 @@ describe('audited panels share tokens and theme accent', () => {
 });
 
 describe('Settings panel craft', () => {
-  const s = read('modules/island/SettingsPanel.qml');
+  const s = surface('modules/island/SettingsPanel.qml');
 
   test('concentric sidebar and search result geometry with accent selection chrome', () => {
     expect(s).toContain('SearchField {');
