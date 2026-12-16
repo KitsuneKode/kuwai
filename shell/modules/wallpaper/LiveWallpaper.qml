@@ -108,7 +108,7 @@ Scope {
             readonly property string path: shaderMode || selection.mode === "pond" ? "" : selection.path || ""
             property string video: ""
             onPathChanged: resolve()
-            Component.onCompleted: { resolve(); syncPondProc(); }
+            Component.onCompleted: { boundScreen = slot.modelData ? slot.modelData.name : ""; resolve(); syncPondProc(); }
 
             function resolve() {
                 if (path === "") { video = ""; return; }
@@ -273,7 +273,6 @@ Scope {
             property string sent: ""                 // "play FILE", "pause FILE", "stop": what mpv was last told
             property string boundScreen: ""
             property string frozenPath: ""
-            Component.onCompleted: boundScreen = slot.modelData ? slot.modelData.name : ""
             readonly property bool showStill: slot.hasVideo && !slot.slotObscured && frozenPath !== "" && (LiveWallState.viaMpv || (slot.released && !slot.shouldPlay)) && (slot.want === "pause" || (slot.want === "stop" && slot.released) || (slot.want === "play" && LiveWallState.viaMpv && slot.sent !== "play " + slot.video))
             function parseFrozen(text) {
                 const name = slot.modelData ? slot.modelData.name : slot.boundScreen;
