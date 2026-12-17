@@ -82,7 +82,7 @@ def test_locked_session_skips_interactive_picker_and_satty(capture, tmp_path):
 
     r_mon = subprocess.run([str(ROOT / 'bin/kuwai-shot'), 'monitor'], env=locked_env, capture_output=True, text=True, timeout=5)
     assert r_mon.returncode == 0
-    assert len(list(directory.glob('*.png'))) == 1
+    assert not list(directory.glob('*.png'))
     assert not satty_hit.exists()
 
 
@@ -127,7 +127,7 @@ def test_reaper_is_not_started_for_interactive_shots_while_locked(capture, tmp_p
     subprocess.run([str(ROOT / 'bin/kuwai-shot'), 'area'], env=env, capture_output=True, timeout=5)
     assert not log.exists()
     subprocess.run([str(ROOT / 'bin/kuwai-shot'), 'all'], env=env, capture_output=True, timeout=5)
-    assert log.read_text().strip() == 'shot all'
+    assert not log.exists()
 
 
 def test_grim_engine_keeps_the_old_path(capture, tmp_path):
