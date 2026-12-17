@@ -147,7 +147,7 @@ end
 local overview = assert(io.open('shell/modules/overview/Overview.qml')):read('a')
 assert(overview:find('name: "overview-back"', 1, true), 'the shell answers kuwai:overview-back')
 assert(overview:find('root.next(-1)', 1, true), 'in Mission Control it steps back')
-assert(overview:find('previous_per_monitor', 1, true), 'closed, it goes to the previous workspace')
+assert(overview:find('Hyprland.dispatch("kuwai.ws_back()")', 1, true), 'closed, it goes back the way W.back does, every screen at once in desktops mode')
 
 package.loaded['kuwai.automation'] = nil
 local handlers = {}

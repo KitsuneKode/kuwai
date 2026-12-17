@@ -3,7 +3,7 @@ import { createBroker } from "../shell/services/actConfirm.mjs";
 import { DEFAULT_ROLLBACK_SECONDS, beginRollback, confirmRollback, emptyRollback, revertRollback, tickRollback } from "../shell/services/displayRollback.mjs";
 import { createStack } from "../shell/services/dismiss.mjs";
 import { createRegistry } from "../shell/services/controlsRegistry.mjs";
-import { fadeLead, ladder } from "../shell/services/idleLadder.mjs";
+import { caffeineAfterLock, caffeineHoldsUnlocked, caffeineModes, fadeLead, ladder } from "../shell/services/idleLadder.mjs";
 
 const args = new Set(process.argv.slice(2));
 const wantJson = args.has("--json");
@@ -418,66 +418,85 @@ function checkControlsRegistry(makeRegistry = createRegistry) {
 function checkIdleLadder(opts = {}) {
     let uniqueStates = 0;
     const exploredTransitions = 0;
+    const unlockedSteps = ["saver", "dim", "fade", "lock", "anywayFade", "lockAnyway", "off", "sleep"];
+    const fail = (property, cfg, detail) => ({
+        name: "idleLadder", ok: false, uniqueStates, exploredTransitions,
+        property, counterexample: [JSON.stringify(cfg)], detail
+    });
     for (const battery of [false, true]) {
-        for (const displays of [false, true]) {
-            for (const caffeine of [false, true]) {
-                for (const presentation of [false, true]) {
-                    for (const awake of [false, true]) {
-                        for (const watching of [false, true]) {
-                            for (const saverWhen of ["always", "caffeine", "off"]) {
-                                for (const saverBattery of ["still", "same", "off"]) {
-                                    for (const lock of [0, 300]) {
-                                        for (const off of [0, 600]) {
-                                            uniqueStates++;
-                                            const cfg = {
-                                                battery, displays, caffeine, presentation, awake, watching,
-                                                saverWhen, saverBattery, lock, off, dim: 120, sleep: 1800,
-                                                saverMins: 2, lockSaverMins: 2, working: false, awakeLock: 3600
+        for (const effect of ["awake", "displays"]) {
+            for (const mode of caffeineModes) {
+                const caffeine = mode !== "off";
+                const presentation = mode === "presentation";
+                const holdsUnlocked = opts.stayHoldsNothing ? presentation : caffeineHoldsUnlocked(mode);
+                const displays = mode === "normal" && effect === "displays";
+                const afterLock = opts.stayOutlivesLock ? mode : caffeineAfterLock(mode);
+                if (caffeineHoldsUnlocked(afterLock)) {
+                    return fail("stay_survives_manual_lock", { mode }, `after lock mode=${afterLock}`);
+                }
+                for (const awake of [false, true]) {
+                    for (const watching of [false, true]) {
+                        for (const saverWhen of ["always", "caffeine", "off"]) {
+                            for (const saverBattery of ["still", "same", "off"]) {
+                                for (const lock of [0, 300]) {
+                                    for (const off of [0, 600]) {
+                                        uniqueStates++;
+                                        const cfg = {
+                                            battery, displays, caffeine, presentation, holdsUnlocked, awake, watching,
+                                            saverWhen, saverBattery, lock, off, dim: 120, sleep: 1800,
+                                            saverMins: 2, lockSaverMins: 2, working: false, awakeLock: 3600
+                                        };
+                                        const res = ladder(cfg);
+                                        if (opts.dropAwakeLock) res.lockAnyway = 0;
+                                        if (opts.displaysBlankLockedOff && displays) res.lockedOff = 0;
+                                        if (caffeineHoldsUnlocked(mode)) {
+                                            const left = unlockedSteps.filter(k => res[k] !== 0);
+                                            if (left.length) return fail("holdsUnlocked_left_steps", cfg, left.map(k => k + "=" + res[k]).join(" "));
+                                        }
+                                        if (displays && off > 0 && res.lockedOff !== off) {
+                                            return fail("displays_kept_locked_screens_on", cfg, `lockedOff=${res.lockedOff} off=${off}`);
+                                        }
+                                        if (lock > 0 && !caffeineHoldsUnlocked(mode) && !watching) {
+                                            if (res.lock === 0 && res.lockAnyway < lock) {
+                                                return {
+                                                    name: "idleLadder",
+                                                    ok: false,
+                                                    uniqueStates, exploredTransitions,
+                                                    property: "lock_guarantee_broken",
+                                                    counterexample: [JSON.stringify(cfg)],
+                                                    detail: `lock=${res.lock} lockAnyway=${res.lockAnyway}`
+                                                };
+                                            }
+                                        }
+                                        if (res.lockSaver > 0 && res.lockedOff > 0 && res.lockSaver >= res.lockedOff) {
+                                            return {
+                                                name: "idleLadder",
+                                                ok: false,
+                                                uniqueStates, exploredTransitions,
+                                                property: "lockSaver_after_lockedOff",
+                                                counterexample: [JSON.stringify(cfg)],
+                                                detail: `lockSaver=${res.lockSaver} lockedOff=${res.lockedOff}`
                                             };
-                                            const res = ladder(cfg);
-                                            if (opts.dropAwakeLock) res.lockAnyway = 0;
-                                            if (lock > 0 && !presentation && !watching) {
-                                                if (res.lock === 0 && res.lockAnyway < lock) {
-                                                    return {
-                                                        name: "idleLadder",
-                                                        ok: false,
-                                                        uniqueStates, exploredTransitions,
-                                                        property: "lock_guarantee_broken",
-                                                        counterexample: [JSON.stringify(cfg)],
-                                                        detail: `lock=${res.lock} lockAnyway=${res.lockAnyway}`
-                                                    };
-                                                }
-                                            }
-                                            if (res.lockSaver > 0 && res.lockedOff > 0 && res.lockSaver >= res.lockedOff) {
-                                                return {
-                                                    name: "idleLadder",
-                                                    ok: false,
-                                                    uniqueStates, exploredTransitions,
-                                                    property: "lockSaver_after_lockedOff",
-                                                    counterexample: [JSON.stringify(cfg)],
-                                                    detail: `lockSaver=${res.lockSaver} lockedOff=${res.lockedOff}`
-                                                };
-                                            }
-                                            if (res.fade > 0 && res.fade !== res.lock - fadeLead) {
-                                                return {
-                                                    name: "idleLadder",
-                                                    ok: false,
-                                                    uniqueStates, exploredTransitions,
-                                                    property: "fade_lead_mismatch",
-                                                    counterexample: [JSON.stringify(cfg)],
-                                                    detail: `fade=${res.fade} lock=${res.lock}`
-                                                };
-                                            }
-                                            if (battery && saverBattery === "off" && (res.saver !== 0 || res.lockSaver !== 0)) {
-                                                return {
-                                                    name: "idleLadder",
-                                                    ok: false,
-                                                    uniqueStates, exploredTransitions,
-                                                    property: "saver_ran_when_battery_off",
-                                                    counterexample: [JSON.stringify(cfg)],
-                                                    detail: `saver=${res.saver} lockSaver=${res.lockSaver}`
-                                                };
-                                            }
+                                        }
+                                        if (res.fade > 0 && res.fade !== res.lock - fadeLead) {
+                                            return {
+                                                name: "idleLadder",
+                                                ok: false,
+                                                uniqueStates, exploredTransitions,
+                                                property: "fade_lead_mismatch",
+                                                counterexample: [JSON.stringify(cfg)],
+                                                detail: `fade=${res.fade} lock=${res.lock}`
+                                            };
+                                        }
+                                        if (battery && saverBattery === "off" && (res.saver !== 0 || res.lockSaver !== 0)) {
+                                            return {
+                                                name: "idleLadder",
+                                                ok: false,
+                                                uniqueStates, exploredTransitions,
+                                                property: "saver_ran_when_battery_off",
+                                                counterexample: [JSON.stringify(cfg)],
+                                                detail: `saver=${res.saver} lockSaver=${res.lockSaver}`
+                                            };
                                         }
                                     }
                                 }
@@ -488,7 +507,7 @@ function checkIdleLadder(opts = {}) {
             }
         }
     }
-    return { name: "idleLadder", ok: true, uniqueStates, exploredTransitions, invariants: 4 };
+    return { name: "idleLadder", ok: true, uniqueStates, exploredTransitions, invariants: 7 };
 }
 
 const results = [
@@ -506,7 +525,10 @@ if (wantSelfTest) {
         checkDisplayRollback({ clobberSnapshot: true }),
         checkDismiss({ leakEscape: true }),
         checkControlsRegistry(await unredactedRegistry()),
-        checkIdleLadder({ dropAwakeLock: true })
+        checkIdleLadder({ dropAwakeLock: true }),
+        checkIdleLadder({ stayHoldsNothing: true }),
+        checkIdleLadder({ stayOutlivesLock: true }),
+        checkIdleLadder({ displaysBlankLockedOff: true })
     ];
     selfTests = mutations.map(m => ({
         name: m.name,

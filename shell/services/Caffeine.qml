@@ -9,39 +9,62 @@ import "idleLadder.mjs" as Ladder
 
 Singleton {
     id: root
-    property bool on: false
+    property string mode: "off"
     property real until: 0
     property bool loaded: false
-    property bool presenting: false
-    readonly property bool displays: on && !presenting && Settings.caffeineEffect === "displays"
-    readonly property string purpose: presenting ? "Presentation" : displays ? "Displays on" : "Keep awake"
+    readonly property bool on: mode !== "off"
+    readonly property bool presenting: mode === "presentation"
+    readonly property bool stayAwake: mode === "stay"
+    readonly property bool holdsUnlocked: Ladder.caffeineHoldsUnlocked(mode)
+    readonly property bool notificationsHeld: presenting
+    readonly property bool displays: mode === "normal" && Settings.caffeineEffect === "displays"
+    readonly property string label: presenting ? "Presentation" : stayAwake ? "Stay awake" : "Caffeine"
+    readonly property string icon: holdsUnlocked ? "sun" : "coffee"
+    readonly property string purpose: presenting ? "Presentation" : stayAwake ? "Stay awake" : displays ? "Displays on" : "Keep awake"
+    readonly property string markText: holdsUnlocked
+        ? label + " · Automatic lock paused" + (presenting ? " · Notifications held" : "") + " · " + endsText
+        : "Caffeine on, " + endsText
     readonly property bool needsPower: !on && Settings.caffeineFor === "charging" && UPower.onBattery
     function toggle() { if (on) stop(); else start(Settings.caffeineFor); }
+    function toggleStay() { stay("toggle"); }
+    function stay(arg) {
+        const step = Ladder.stayStep(arg, mode);
+        if (step.op === "start") begin("stay", step.span);
+        else if (step.op === "stop") stop();
+    }
+    function present(span) { begin("presentation", Ladder.caffeineSpan(span, "hour")); }
     function start(span, present = false) {
+        if (present) begin("presentation", Ladder.caffeineSpan(span, "hour"));
+        else begin("normal", span || Settings.caffeineFor);
+    }
+    function begin(next, span) {
         if (!loaded) return;
+        if (Ladder.caffeineHoldsUnlocked(next) && Saver.locked) return;
         const now = Date.now();
-        const end = Ladder.caffeineUntil(present ? "hour" : span || Settings.caffeineFor, now);
+        const end = Ladder.caffeineUntil(span, now);
         if (Ladder.caffeineOver(end, now, UPower.onBattery)) {
             stop();
             return;
         }
         until = end;
-        presenting = present;
-        on = true;
+        mode = next;
         save();
     }
-    function stop() { on = false; presenting = false; until = 0; save(); }
+    function stop() { mode = "off"; until = 0; save(); }
     property bool news: false
     onOnChanged: { news = on && loaded; if (news) newsFor.restart(); else newsFor.stop(); }
     Timer { id: newsFor; interval: Theme.markNewsMs; onTriggered: root.news = false }
     function save() {
         if (!loaded) return;
-        const body = JSON.stringify({ on: on && !presenting, until: until, span: until === 0 ? "until" : until < 0 ? "charging" : "hour" }) + "\n";
-        state.setText(body);
-        if (Settings.caffeinePersist) savedState.setText(body);
+        state.setText(Ladder.caffeineWrite(mode, until));
+        if (Settings.caffeinePersist) savedState.setText(Ladder.caffeineWrite(mode, until, true));
     }
     function expire() {
         if (on && Ladder.caffeineOver(until, Date.now(), UPower.onBattery)) stop();
+    }
+    function afterLock() {
+        if (Saver.locked && holdsUnlocked) stop();
+        else expire();
     }
     readonly property string endsText: !on ? "" : until === -1 ? "while charging" : until > 0 ? "until " + Dates.time(new Date(until)) : "until you turn it off"
     Timer {
@@ -52,21 +75,8 @@ Singleton {
         onTriggered: root.expire()
     }
     Connections { target: UPower; function onOnBatteryChanged() { root.expire(); } }
-    Connections { target: Saver; function onLockedChanged() { if (Saver.locked && root.presenting) root.stop(); else root.expire(); } }
+    Connections { target: Saver; function onLockedChanged() { root.afterLock(); } }
 
-    // Settings → Idle → Keep awake (caffeineMode):
-    //   manual   the cup only (default)
-    //   login    the cup comes on with each session (still ends with it: the
-    //            state is in the runtime dir, so a reboot starts from the setting)
-    //   work     while something you started is working — a kittymux agent,
-    //            a T3 Code thread, a software update — on AC power, the laptop
-    //            doesn't fall asleep from idle. Screens still dim and lock
-    //            (you're away; your work isn't), and the lid and the power
-    //            menu still sleep: only the idle timer waits.
-    // Work running on power, whatever Keep awake says: Idle holds the screens
-    // on for it (Settings.idleScreensWhileWork). Turning them off disconnects
-    // an external monitor here (it sleeps deeply), and Hyprland moves its
-    // workspaces onto the laptop's screen and back: agents' windows jumped.
     readonly property var workNow: {
         if (UPower.onBattery) return [];
         const r = [];
@@ -87,9 +97,9 @@ Singleton {
     function startOn() {
         if (loaded || !runtimeReady || !Settings.loaded || !persistedReady) return;
         const text = fresh ? (Settings.caffeinePersist ? persistedText : "") : runtimeText;
-        const got = Ladder.caffeineRead(text, Date.now(), UPower.onBattery, Settings.caffeineFor);
+        const got = Ladder.caffeineRead(text, Date.now(), UPower.onBattery, Settings.caffeineFor, fresh || Saver.locked);
         until = got.until;
-        on = got.on;
+        mode = got.mode;
         loaded = true;
         if (fresh && !on && Settings.caffeineMode === "login") start(Settings.caffeineFor);
         else if (!fresh || on || text) save();
@@ -101,9 +111,9 @@ Singleton {
         function onCaffeinePersistChanged() {
             if (!root.loaded) return;
             if (Settings.caffeinePersist) root.save();
-            else savedState.setText(JSON.stringify({ on: false, until: 0 }) + "\n");
+            else savedState.setText(Ladder.caffeineWrite("off", 0, true));
         }
-        function onCaffeineForChanged() { if (root.loaded && root.on && !root.presenting) root.start(Settings.caffeineFor); }
+        function onCaffeineForChanged() { if (root.loaded && root.mode === "normal") root.start(Settings.caffeineFor); }
     }
     FileView {
         id: savedState
@@ -120,10 +130,6 @@ Singleton {
         onLoadFailed: { root.runtimeReady = true; root.fresh = true; root.startOn(); }
     }
 
-    // The old Caffeine (idle-inhibitor-toggle.sh → caffeine-mode.service, a
-    // systemd-inhibit the island couldn't see). If it's running, this one
-    // takes over: on here, the service stopped, so there's one switch and
-    // the cup always tells the truth.
     Process {
         id: adopt
         command: ["sh", "-c", "systemctl --user is-active --quiet caffeine-mode.service && systemctl --user stop caffeine-mode.service && echo adopted"]
@@ -132,18 +138,12 @@ Singleton {
         }
     }
 
-    // What hypridle actually obeys. Released when On goes false or the shell
-    // exits, including a kill -9 (kuwai-shell restarts that way): both the
-    // inhibitor and the `sleep` holding its lock die with their parent
-    // (setpriv --pdeathsig). Without that every restart left one behind,
-    // still blocking idle: eight of them had piled up.
     Process {
         id: hold
-        running: root.loaded && root.presenting && root.swept
+        running: root.loaded && root.holdsUnlocked && root.swept
         command: ["setpriv", "--pdeathsig", "KILL", "--", "systemd-inhibit", "--what=idle", "--who=kuwai", "--why=Caffeine", "--mode=block",
                   "setpriv", "--pdeathsig", "KILL", "--", "sleep", "infinity"]
     }
-    // Leftovers from an older shell (before the above), swept once at start.
     property bool swept: false
     Process {
         running: true
@@ -153,9 +153,14 @@ Singleton {
 
     IpcHandler {
         target: "caffeine"
-        function on(span: string): void { root.start(span === "1h" || span === "hour" ? "hour" : span === "charging" ? "charging" : span === "until" ? "until" : Settings.caffeineFor); }
+        function on(span: string): void { root.start(Ladder.caffeineSpan(span, Settings.caffeineFor)); }
         function off(): void { root.stop(); }
         function toggle(): void { root.toggle(); }
-        function status(): string { return JSON.stringify({ on: root.on, until: root.until, ends: root.endsText, purpose: root.purpose }); }
+        function stay(arg: string): void { root.stay(arg); }
+        function present(span: string): void { root.present(span); }
+        function status(): string {
+            return JSON.stringify({ on: root.on, mode: root.mode, until: root.until, ends: root.endsText, purpose: root.purpose,
+                holdsUnlocked: root.holdsUnlocked, stayAwake: root.stayAwake, presenting: root.presenting, notificationsHeld: root.notificationsHeld });
+        }
     }
 }

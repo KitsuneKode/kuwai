@@ -38,7 +38,7 @@ Item {
     readonly property bool iwd: NetExtras.backend === "iwd"
     readonly property var vpnOn: NetExtras.vpns.filter(v => v.active)
     Binding { target: Display; property: "watching"; value: view.shown; when: view.hosting }
-    function validModule(m) { return m === "wifi" || m === "bluetooth" || m === "vpn" || m === "printers" ? m : ""; }
+    function validModule(m) { return m === "wifi" || m === "bluetooth" || m === "vpn" || m === "printers" || m === "caffeine" ? m : ""; }
     Component.onCompleted: {
         Hyprland.refreshMonitors();
         if (shown) PowerMode.recheck();
@@ -253,12 +253,17 @@ Item {
                     onToggled: Display.toggleNight()
                 }
                 Tile {
-                    icon: "coffee"                                   // coffee
-                    title: "Caffeine"
-                    subtitle: Caffeine.needsPower ? "Plug in first" : Caffeine.on ? Caffeine.purpose + ", " + Caffeine.endsText : "Off"
+                    icon: Caffeine.icon
+                    title: Caffeine.on ? Caffeine.label : "Caffeine"
+                    subtitle: Caffeine.holdsUnlocked ? "Lock paused · " + Caffeine.endsText
+                            : Caffeine.needsPower ? "Plug in first" : Caffeine.on ? Caffeine.purpose + ", " + Caffeine.endsText : "Off"
                     on: Caffeine.on
                     tone: Theme.yellow
-                    onToggled: Caffeine.needsPower ? Island.openSettings("power") : Caffeine.toggle()
+                    expandable: true
+                    moreText: "Stay awake and duration"
+                    expanded: view.module === "caffeine"
+                    onToggled: Caffeine.needsPower && !Caffeine.on ? Island.openSettings("power") : Caffeine.toggle()
+                    onOpened: view.openModule("caffeine")
                 }
                 Tile {
                     icon: view.micMuted ? "microphone-slash" : "microphone"
@@ -302,7 +307,7 @@ Item {
                 Label {
                     anchors { left: moduleBack.right; leftMargin: Theme.s2; right: moduleSwitch.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
                     elide: Text.ElideRight
-                    text: ({ wifi: "Wi‑Fi", bluetooth: "Bluetooth", vpn: "VPN", printers: "Printers" })[view.module] || ""
+                    text: ({ wifi: "Wi‑Fi", bluetooth: "Bluetooth", vpn: "VPN", printers: "Printers", caffeine: "Keep awake" })[view.module] || ""
                     size: Theme.tHeadline
                     weight: Theme.wSemibold
                 }
@@ -670,6 +675,34 @@ Item {
                         label: modelData.name
                         detail: modelData.kind + (modelData.active ? " · connected" : "")
                         Toggle { on: modelData.active; label: modelData.name; onToggled: NetExtras.setVpn(modelData.uuid, !modelData.active) }
+                    }
+                }
+            }
+            SettingsGroup {
+                visible: view.module === "caffeine"
+                width: parent.width
+                opacity: view.swap
+                SettingsRow {
+                    label: "Caffeine"
+                    detail: Caffeine.mode === "normal" ? Caffeine.purpose + ", " + Caffeine.endsText : "No sleep · Automatic lock still applies"
+                    Toggle { on: Caffeine.mode === "normal"; label: "Caffeine"; onToggled: { if (Caffeine.mode === "normal") Caffeine.stop(); else Caffeine.start(Settings.caffeineFor); } }
+                }
+                SettingsRow {
+                    label: "Stay awake"
+                    detail: Caffeine.stayAwake ? "Automatic lock paused · " + Caffeine.endsText : "Screen on and unlocked · Automatic lock paused"
+                    Segmented {
+                        options: [{ id: "off", label: "Off" }, { id: "hour", label: "1 hour" }, { id: "until", label: "Until off" }]
+                        current: !Caffeine.stayAwake ? "off" : Caffeine.until > 0 ? "hour" : "until"
+                        onPicked: id => Caffeine.stay(id)
+                    }
+                }
+                SettingsRow {
+                    label: "Presentation"
+                    detail: Caffeine.presenting ? "Lock paused, notifications held · " + Caffeine.endsText : "Stay awake and hold notifications for one hour"
+                    Button {
+                        height: Theme.sp(30); size: Theme.tSub
+                        text: Caffeine.presenting ? "End" : "Present"
+                        onClicked: { if (Caffeine.presenting) Caffeine.stop(); else Caffeine.present("hour"); }
                     }
                 }
             }

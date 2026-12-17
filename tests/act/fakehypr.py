@@ -230,7 +230,7 @@ class FakeHypr:
             if self.mon(name):
                 self._effect(lambda: self._show(name, wid))
             return True
-        if lua == 'hl.dsp.focus({ workspace = "previous_per_monitor" })':
+        if lua in ('hl.dsp.focus({ workspace = "previous_per_monitor" })', 'kuwai.ws_back()'):
             fm = self.focused_mon()
             p = self.prev.get(fm["name"]) if fm else None
             if p:

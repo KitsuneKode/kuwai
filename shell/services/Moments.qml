@@ -496,9 +496,10 @@ Singleton {
     // In place of the old "Caffeine Mode · Activated" notification.
     Connections {
         target: Caffeine
-        function onOnChanged() {
+        function onModeChanged() {
             if (!root.armed || !Caffeine.loaded) return;
-            root.show({ kind: "caffeine", glyph: "coffee", label: "Caffeine", value: Caffeine.on ? "" : "Off", ring: -1, tone: Caffeine.on ? Theme.yellow : Theme.textSecondary }, 2400);
+            root.show({ kind: "caffeine", glyph: Caffeine.on ? Caffeine.icon : "coffee", label: Caffeine.on ? Caffeine.label : "Caffeine",
+                value: !Caffeine.on ? "Off" : Caffeine.holdsUnlocked ? "Lock paused" : "", ring: -1, tone: Caffeine.on ? Theme.yellow : Theme.textSecondary }, 2400);
         }
     }
 

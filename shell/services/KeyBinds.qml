@@ -25,6 +25,37 @@ Singleton {
     readonly property var clash: pending && pending.canon && !pending.why ? KC.conflict(pending.canon, editing, entries, live) : null
     readonly property int changed: entries.filter(e => e.custom).length
     readonly property bool canSave: !!pending && !pending.why && !busy && (!clash || clash.kind === "kuwai")
+    readonly property var byAid: {
+        const m = {};
+        for (const e of entries) m[e.aid] = e;
+        return m;
+    }
+    function keysFor(aid, fallback) {
+        const e = byAid[KC.canon(aid)];
+        if (e) return String(e.keys || "");
+        return fallback === undefined ? String(aid || "") : String(fallback);
+    }
+    function capsFor(aid, fallback) { return KC.caps(keysFor(aid, fallback)); }
+    function chordFor(aid, fallback) { return capsFor(aid, fallback).join("+"); }
+    function takePalette(text) {
+        if (pinned) return false;
+        let got = null;
+        try { got = JSON.parse(text); } catch (e) { return false; }
+        if (!Array.isArray(got)) return false;
+        entries = got.filter(e => e && e.kind === "bind" && e.aid);
+        failed = false;
+        loaded = true;
+        return true;
+    }
+    FileView {
+        id: paletteFile
+        path: Paths.runtime + "/kuwai/palette.json"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: if (!root.takePalette(text()) && !root.pinned && !ask.running) ask.running = true
+        onLoadFailed: if (!root.pinned && !ask.running) ask.running = true
+    }
 
     function load() {
         if (pinned) return;
@@ -68,12 +99,7 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: {
                 if (root.pinned) return;
-                try {
-                    root.entries = JSON.parse(text).filter(e => e.kind === "bind" && e.aid);
-                    root.failed = false;
-                } catch (e) {
-                    root.failed = true;
-                }
+                if (!root.takePalette(text)) root.failed = true;
                 root.loaded = true;
             }
         }

@@ -136,7 +136,7 @@ Scope {
         description: "Previous workspace (in Mission Control: back)"
         onPressed: {
             if (root.open) { root.cycled = true; root.next(-1); }
-            else Hyprland.dispatch("hl.dsp.focus({ workspace = \"previous_per_monitor\" })");
+            else Hyprland.dispatch("kuwai.ws_back()");
         }
     }
 

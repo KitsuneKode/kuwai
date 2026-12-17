@@ -120,6 +120,7 @@ Singleton {
         lockSaverMins: Settings.lockSaverMins,
         caffeine: Caffeine.on,
         presentation: Caffeine.presenting,
+        holdsUnlocked: Caffeine.holdsUnlocked,
         displays: Caffeine.displays,
         working: Caffeine.working,
         awake: awake,
@@ -135,7 +136,7 @@ Singleton {
     readonly property string saverLook: steps.look
     readonly property string saverAfterText: Ladder.afterText(saverAfter > 0 ? saverAfter : Math.max(1, Settings.screensaverMins) * 60)
     readonly property var saverLong: Ladder.longIdle(Settings.screensaverLongMins, steps.saver, steps.lock || steps.lockAnyway, steps.off)
-    readonly property int lockDimAfter: Caffeine.displays ? 0 : Ladder.lockDimAt(steps.lockSaver, steps.lockedOff, Settings.screensaverLongMins)
+    readonly property int lockDimAfter: Ladder.lockDimAt(steps.lockSaver, steps.lockedOff, Settings.screensaverLongMins)
     readonly property string lockSaverText: Ladder.afterText(steps.lockSaver)
     readonly property string lockedOffText: Ladder.afterText(steps.lockedOff)
     readonly property int saverLongAfter: saverLong.action === "clock" ? saverLong.at : 0
@@ -178,7 +179,7 @@ Singleton {
         if (steps.dim) parts.push("Dim after " + Ladder.afterText(steps.dim))
         else if (Caffeine.displays) parts.push("Caffeine keeps displays on")
         if (steps.lock || steps.lockAnyway) parts.push("Lock after " + Ladder.afterText(steps.lock || steps.lockAnyway))
-        else if (Caffeine.presenting) parts.push("Lock paused " + Caffeine.endsText)
+        else if (Caffeine.holdsUnlocked) parts.push("Lock paused " + Caffeine.endsText)
         if (screensHeld) parts.push("Screens held for work")
         else if (steps.lockedOff && (steps.lock || steps.lockAnyway)) parts.push("Screens off " + lockedOffText + " after lock")
         else if (steps.off) parts.push("Screens off after " + Ladder.afterText(steps.off))
@@ -334,6 +335,13 @@ Singleton {
         else if (step === "on") { screensDone = false; screens(false); }
     }
     onScreensHeldChanged: syncScreens()
+    function wakeForCaffeine() {
+        if (!Caffeine.holdsUnlocked || Saver.locked) return;
+        if (Dim.wanted) Dim.up();
+        syncWarning();
+        if (screensDone || Saver.screensOff) { screensDone = false; screens(false); }
+    }
+    Connections { target: Caffeine; function onHoldsUnlockedChanged() { if (Caffeine.holdsUnlocked) Qt.callLater(root.wakeForCaffeine); } }
     IdleStep {
         id: sleepIdle
         wanted: root.enabled && !Caffeine.working && root.steps.sleep > 0

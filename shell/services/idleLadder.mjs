@@ -1,4 +1,5 @@
 export const fadeLead = 15;
+export const caffeineModes = ["off", "normal", "stay", "presentation"];
 export const awakeLockDefault = 3600;
 
 const secs = (v = 0) => Math.max(0, Math.round(Number(v) || 0));
@@ -15,7 +16,7 @@ const warnAt = t => (t > 2 * fadeLead ? t - fadeLead : 0);
  * later unless something is touched. `off` is a step before any lock only
  * when Lock is Never.
  *
- * Only a timed presentation holds every unlocked step.
+ * Stay awake and a presentation (`holdsUnlocked`) hold every unlocked step.
  * `awake` (a fullscreen window, an app's hold, dictation) holds them too,
  * but the lock still comes at `lockAnyway`, after a fade of its own, unless
  * someone is `watching` (a call, a share, a film playing).
@@ -32,6 +33,7 @@ const warnAt = t => (t > 2 * fadeLead ? t - fadeLead : 0);
  * @param {number} o.lockSaverMins  Settings.lockSaverMins; 0 never
  * @param {boolean} o.caffeine
  * @param {boolean} [o.presentation]
+ * @param {boolean} [o.holdsUnlocked]
  * @param {boolean} [o.displays]
  * @param {boolean} [o.working]
  * @param {boolean} o.awake
@@ -41,6 +43,7 @@ const warnAt = t => (t > 2 * fadeLead ? t - fadeLead : 0);
  */
 export function ladder(o) {
     const dim = o.displays ? 0 : secs(o.dim), off = o.displays ? 0 : secs(o.off);
+    const holds = !!(o.holdsUnlocked || o.presentation);
     const lock = secs(o.lock), sleep = o.caffeine || o.working ? 0 : secs(o.sleep);
     const awakeLock = secs(o.awakeLock) || awakeLockDefault;
     const when = o.saverWhen || "caffeine";
@@ -51,12 +54,12 @@ export function ladder(o) {
     const look = onBattery && batteryLook === "still" ? "still" : "same";
     const saverOff = when === "off" || (onBattery && batteryLook === "off");
     const caffeine = !!o.caffeine;
-    const held = o.presentation || o.awake;
+    const held = holds || o.awake;
 
-    const lockedOff = off;
+    const lockedOff = secs(o.off);
     const restAt = saverOff ? 0 : secs(o.lockSaverMins) * 60;
     const lockSaver = restAt > 0 && (lockedOff === 0 || restAt < lockedOff) ? restAt : 0;
-    const lockAnyway = !o.presentation && !o.watching && lock > 0 ? Math.max(lock, awakeLock) : 0;
+    const lockAnyway = !holds && !o.watching && lock > 0 ? Math.max(lock, awakeLock) : 0;
     const anywayFade = warnAt(lockAnyway);
     const onLock = { lockSaver, lockedOff, lockAnyway, anywayFade, look };
 
@@ -150,18 +153,82 @@ export function caffeineUntil(span, now) {
  * @param {number} now  epoch ms
  * @param {boolean} battery
  * @param {string} [preference]
- * @returns {{on: boolean, until: number}}
+ * @param {boolean} [normalOnly]
+ * @returns {{on: boolean, until: number, mode: string}}
  */
-export function caffeineRead(text, now, battery, preference = "until") {
+export function caffeineRead(text, now, battery, preference = "until", normalOnly = false) {
+    const none = { on: false, until: 0, mode: "off" };
     const t = String(text || "").trim();
-    if (t === "on") return { on: preference === "until", until: 0 };
+    if (t === "on") return preference === "until" ? { on: true, until: 0, mode: "normal" } : none;
     let v = null;
-    try { v = JSON.parse(t); } catch (e) { return { on: false, until: 0 }; }
-    if (!v || v.on !== true) return { on: false, until: 0 };
+    try { v = JSON.parse(t); } catch (e) { return none; }
+    if (!v || v.on !== true) return none;
     const until = v.until;
     if (!Number.isSafeInteger(until) || until < -1 || caffeineOver(until, now, battery)
-        || (until === 0 && (v.span || preference) !== "until")) return { on: false, until: 0 };
-    return { on: true, until };
+        || (until === 0 && (v.span || preference) !== "until")) return none;
+    const mode = caffeineModes.includes(v.mode) && v.mode !== "off" ? v.mode : "normal";
+    if (normalOnly && mode !== "normal") return none;
+    return { on: true, until, mode };
+}
+
+/**
+ * Whether a Caffeine mode holds every unlocked step (the lock included).
+ * @param {string} mode
+ * @returns {boolean}
+ */
+export function caffeineHoldsUnlocked(mode) {
+    return mode === "stay" || mode === "presentation";
+}
+
+/**
+ * The mode a lock leaves: stay awake and a presentation end with it.
+ * @param {string} mode
+ * @returns {string}
+ */
+export function caffeineAfterLock(mode) {
+    return caffeineHoldsUnlocked(mode) ? "off" : mode;
+}
+
+/**
+ * What a saved Caffeine looks like: the runtime file keeps every mode, the
+ * durable one only the normal cup, so a new login never starts unlocked.
+ * @param {string} mode
+ * @param {number} until
+ * @param {boolean} [durable]
+ * @returns {string}
+ */
+export function caffeineWrite(mode, until, durable = false) {
+    const m = durable && mode !== "normal" ? "off" : mode;
+    const on = m !== "off";
+    return JSON.stringify({ on, mode: m, until: on ? until : 0, span: until === 0 ? "until" : until < 0 ? "charging" : "hour" }) + "\n";
+}
+
+/**
+ * A span word from the command line or a binding, or the fallback.
+ * @param {string} word
+ * @param {string} fallback
+ * @returns {string}
+ */
+export function caffeineSpan(word, fallback) {
+    const w = String(word || "");
+    if (w === "1h" || w === "hour") return "hour";
+    if (w === "until" || w === "charging") return w;
+    return fallback;
+}
+
+/**
+ * What `kuwai caffeine stay ARG` does in a mode.
+ * @param {string} arg  "", "toggle", "on", "off", or a span
+ * @param {string} mode
+ * @returns {{op: "start"|"stop"|"none", span: string}}
+ */
+export function stayStep(arg, mode) {
+    const a = String(arg || "");
+    if (a === "" || a === "toggle") return mode === "stay" ? { op: "stop", span: "" } : { op: "start", span: "until" };
+    if (a === "on") return { op: "start", span: "until" };
+    if (a === "off") return mode === "stay" ? { op: "stop", span: "" } : { op: "none", span: "" };
+    const span = caffeineSpan(a, "");
+    return span ? { op: "start", span } : { op: "none", span: "" };
 }
 
 /**

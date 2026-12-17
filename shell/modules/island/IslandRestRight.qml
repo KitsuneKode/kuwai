@@ -98,7 +98,7 @@ Row {
         || (rest.activitiesHere && agents.list.length > 0 && !rest.stageTaken && !rest.splitHere)
         || (rest.activitiesHere && !rest.mini && trailSys.any && !rest.splitHere && !(rest.compact && rest.activity === "moment"))
         || (!!Display.hdrOn[rest.bar.screenName] && rest.shows("hdr"))
-        || (rest.activitiesHere && Caffeine.on && !rest.splitHere && (rest.mini ? rest.shows("caffeine") : !rest.compact || Caffeine.news))
+        || caffeineIcon.wanted
         || rest.miniHeld.length > 0
         || !rest.compact
     )
@@ -161,15 +161,17 @@ Row {
         }
         Icon {
             id: caffeineIcon
-            visible: rest.activitiesHere && Caffeine.on && !rest.splitHere && (rest.mini ? rest.shows("caffeine") : !rest.compact || Caffeine.news)
+            readonly property bool wanted: rest.activitiesHere && Caffeine.on && !rest.splitHere
+                && (rest.mini ? rest.shows("caffeine") : Caffeine.holdsUnlocked || !rest.compact || Caffeine.news)
+            visible: wanted
             anchors.verticalCenter: parent.verticalCenter
-            name: "coffee"; size: Theme.sp(Theme.tSub)
+            name: Caffeine.icon; size: Theme.sp(Theme.tSub)
             active: true
-            color: Qt.alpha(Theme.yellow, 0.85)
+            color: Caffeine.holdsUnlocked ? Theme.yellow : Qt.alpha(Theme.yellow, 0.85)
             HoverHandler { id: cupHover; margin: Theme.s2 }
-            Tip { text: "Caffeine on, " + Caffeine.endsText; shown: cupHover.hovered; below: true }
+            Tip { text: Caffeine.markText; shown: cupHover.hovered; below: true }
             Accessible.role: Accessible.StaticText
-            Accessible.name: "Caffeine on, " + Caffeine.endsText
+            Accessible.name: Caffeine.markText
         }
         Item {
             id: moreDot

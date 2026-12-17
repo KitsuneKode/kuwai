@@ -125,7 +125,11 @@ warning it waits under `+N`. Then the notch is quiet again: hovering it shows
 the cup lit among the quick switches, with "until HH:MM" (or "while
 charging") beside it. A shell restart that finds Caffeine on doesn't announce
 it again (scenes `island/caffeine`, `island/caffeine-quiet`,
-`island/budget-caffeine`).
+`island/budget-caffeine`). While Stay awake or a presentation runs, a yellow
+sun takes the cup's place and stays: in the minimal, compact and split notch
+alike, after the privacy dots, with the automatic lock named as paused
+(scene `island/caffeine-stay`). Controls → Caffeine's chevron picks Stay awake
+and its duration.
 
 Its state is a file in `$XDG_RUNTIME_DIR/kuwai/caffeine`
 and survives a shell restart. Across

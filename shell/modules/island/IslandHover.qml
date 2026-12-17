@@ -513,8 +513,8 @@ Item {
                 readonly property bool spkMuted: !!sink && !!sink.audio && sink.audio.muted
                 readonly property int vol: sink && sink.audio ? Math.round(sink.audio.volume * 100) : 0
                 items: [
-                    { id: "caffeine", icon: "coffee", on: Caffeine.on, tone: Theme.yellow, alert: Caffeine.on,
-                      tip: Caffeine.on ? Caffeine.purpose + ", " + Caffeine.endsText : Caffeine.needsPower ? "Caffeine: plug in first" : Caffeine.working ? Caffeine.why + " (no sleep; screens still lock)" : "Caffeine: prevent sleep", toggle: () => Caffeine.toggle() },
+                    { id: "caffeine", icon: Caffeine.icon, on: Caffeine.on, tone: Theme.yellow, alert: Caffeine.on,
+                      tip: Caffeine.holdsUnlocked ? Caffeine.markText : Caffeine.on ? Caffeine.purpose + ", " + Caffeine.endsText : Caffeine.needsPower ? "Caffeine: plug in first" : Caffeine.working ? Caffeine.why + " (no sleep; screens still lock)" : "Caffeine: prevent sleep", toggle: () => Caffeine.toggle() },
                     { id: "mic", icon: "microphone", iconOff: "microphone-slash", on: !micMuted, alert: micMuted,
                       tone: Activities.micInUse ? Theme.orange : Theme.textPrimary, offTone: Theme.red,
                       tip: (micMuted ? "Microphone muted" : "Microphone on")
@@ -538,7 +538,7 @@ Item {
                       wheel: steps => Display.cyclePreset(steps > 0 ? 1 : -1) },
                     // The AI assistant: lit while it works, a dot when it needs you; click opens it.
                     { id: "assistant", icon: "sparkle", on: OllamaService.streaming, alert: !!OllamaService.pendingRequest, tone: Theme.accent,
-                      tip: OllamaService.pendingRequest ? "Assistant: needs you" : OllamaService.streaming ? "Assistant: " + (OllamaService.bgLabel || "working") : "Assistant · Super+Ctrl+Shift+A",
+                      tip: OllamaService.pendingRequest ? "Assistant: needs you" : OllamaService.streaming ? "Assistant: " + (OllamaService.bgLabel || "working") : "Assistant · " + KeyBinds.chordFor("SUPER+CTRL+SHIFT+A"),
                       toggle: () => Assistant.show() }
                 ]
             }

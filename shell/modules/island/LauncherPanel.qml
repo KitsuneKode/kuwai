@@ -66,12 +66,14 @@ FocusScope {
 
     readonly property string home: Quickshell.env("HOME") || ""
     property var fileHits: []
+    property string fileFor: ""
     property int fileGen: 0
     onQueryChanged: {
         fileGen++;
-        fileHits = [];
+        const wantFiles = (Modes.searchesFiles(query) || !!kuraAsk) && !webBang;
+        if (!wantFiles || query.trim() === "" || fileAsk.length < 2) { fileHits = []; fileFor = ""; }
         if (!recalling) tapeSel = -1;
-        if ((Modes.searchesFiles(query) || kuraAsk) && !webBang) sources.fileSoon.restart(); else sources.fileSoon.stop();
+        if (wantFiles) sources.fileSoon.restart(); else sources.fileSoon.stop();
         if (hasQalc && !calcHit && Calc.looksLikeMath(calcQuery)) sources.qalcSoon.restart();
         else { sources.qalcSoon.stop(); qalcOut = ""; qalcFor = ""; }
     }
@@ -94,11 +96,11 @@ FocusScope {
     Connections {
         target: Kura
         function onPeekAnsweredChanged() {
-            if (launcher.kuraLive && Kura.peekAnswered && launcher.kuraRows.length < 3 && launcher.fileAsk.length >= 2 && !launcher.fileHits.length)
+            if (launcher.kuraLive && Kura.peekAnswered && launcher.kuraRows.length < 3 && launcher.fileAsk.length >= 2 && launcher.fileFor !== launcher.fileAsk)
                 sources.fileSoon.restart();
         }
         function onPeekHitsChanged() {
-            if (launcher.kuraLive && Kura.peekAnswered && launcher.kuraRows.length < 3 && launcher.fileAsk.length >= 2 && !launcher.fileHits.length)
+            if (launcher.kuraLive && Kura.peekAnswered && launcher.kuraRows.length < 3 && launcher.fileAsk.length >= 2 && launcher.fileFor !== launcher.fileAsk)
                 sources.fileSoon.restart();
         }
     }
@@ -321,7 +323,19 @@ FocusScope {
         return AppMatch.scoreMatch(needle, name, others);
     }
 
-    readonly property var results: {
+    property var windowSnap: []
+    readonly property int windowCount: Hyprland.toplevels.values.length
+    onWindowCountChanged: if (showing) snapWindows()
+    function snapWindows() {
+        windowSnap = Hyprland.toplevels.values.map(t => {
+            const o = t.lastIpcObject || {};
+            const ws = t.workspace;
+            return { toplevel: t, title: String(t.title || ""), cls: String(o.class || ""), context: workspaceContext(ws),
+                     wsName: ws ? "workspace " + Windows.workspaceLabel(ws.id) : "" };
+        });
+    }
+    readonly property var results: Modes.keyRows(plainResults)
+    readonly property var plainResults: {
         const q = query.trim().toLowerCase();
         const out = [];
         const section = (title, rows) => { if (rows.length) out.push({ kind: "header", name: title }, ...rows); };
@@ -440,14 +454,14 @@ FocusScope {
             const m = score(q, e.name, [e.genericName, (e.keywords || []).join(" "), e.id]);
             if (m) appsHit.push({ kind: "app", entry: e, name: e.name, pos: m.pos, sub: e.genericName || e.comment || "", icon: e.icon, rank: AppMatch.blendFrecency(m.score, frecency(e.id), 75) });
         }
-        for (const t of Hyprland.toplevels.values) {
-            const cls = t.lastIpcObject ? (t.lastIpcObject.class || "") : "";
+        for (const w of windowSnap) {
+            const cls = w.cls;
             const app = cls ? DesktopEntries.heuristicLookup(cls) : null;
-            const context = workspaceContext(t.workspace);
+            const context = w.context;
             const m = /^workspace \d+$/.test(q)
-                ? (t.workspace && "workspace " + Windows.workspaceLabel(t.workspace.id) === q ? { score: launcher.powerLead, pos: [] } : null)
-                : score(q, t.title, [cls, app ? app.name : "", context]);
-            if (m) winHit.push({ kind: "window", toplevel: t, name: t.title || cls, pos: m.pos, sub: [app ? app.name : cls, context].filter(Boolean).join(" · "), icon: app ? app.icon : cls.toLowerCase(), rank: m.score * 0.85 });
+                ? (w.wsName === q ? { score: launcher.powerLead, pos: [] } : null)
+                : score(q, w.title, [cls, app ? app.name : "", context]);
+            if (m) winHit.push({ kind: "window", toplevel: w.toplevel, name: w.title || cls, pos: m.pos, sub: [app ? app.name : cls, context].filter(Boolean).join(" · "), icon: app ? app.icon : cls.toLowerCase(), rank: m.score * 0.85 });
         }
         const power = Modes.powerHits(q);
         for (const a of actions) {
@@ -562,6 +576,7 @@ FocusScope {
 
     function arrive() {
         tasks = taskRows(Agents.items, Agents.next, Agents.head.done);
+        snapWindows();
         if (Island.prefill) { field.text = Island.prefill; field.cursorPosition = field.text.length; Island.prefill = ""; }
         else field.text = "";
     }
@@ -795,7 +810,7 @@ FocusScope {
         height: launcher.maxRows * launcher.rowH - launcher.tabsH
         bottomMargin: Theme.s2
         clip: true
-        model: launcher.results
+        model: ScriptModel { values: launcher.results; objectProp: "rowKey" }
         boundsBehavior: Flickable.StopAtBounds
         currentIndex: -1
         highlightFollowsCurrentItem: false

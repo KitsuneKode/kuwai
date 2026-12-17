@@ -14,7 +14,7 @@ Column {
         SettingsRow {
             label: Idle.nextText
             detail: Idle.summary
-            Icon { name: Idle.held ? "coffee" : "moon-stars"; color: Theme.textSecondary }
+            Icon { name: Caffeine.holdsUnlocked ? Caffeine.icon : Idle.held ? "coffee" : "moon-stars"; color: Caffeine.holdsUnlocked ? Theme.yellow : Theme.textSecondary }
         }
         Repeater {
             model: Idle.holdLines
@@ -158,19 +158,29 @@ Column {
             }
         }
         SettingsRow {
+            label: "Stay awake"
+            detail: Caffeine.stayAwake ? "Automatic lock paused " + Caffeine.endsText : "Keep the screen on and unlocked; ends when you lock"
+            Segmented {
+                enabled: Idle.enabled
+                options: [{ id: "off", label: "Off" }, { id: "hour", label: "1 hour" }, { id: "until", label: "Until off" }, { id: "charging", label: "While charging" }]
+                current: !Caffeine.stayAwake ? "off" : Caffeine.until > 0 ? "hour" : Caffeine.until < 0 ? "charging" : "until"
+                onPicked: id => Caffeine.stay(id)
+            }
+        }
+        SettingsRow {
             label: "Presentation"
             detail: Caffeine.presenting ? "Automatic lock paused " + Caffeine.endsText : "Hold the screen, automatic lock and notifications for one hour"
             Button {
                 height: Theme.sp(30); size: Theme.tSub
                 enabled: Idle.enabled
                 text: Caffeine.presenting ? "End presentation" : "Present for 1 hour"
-                onClicked: Caffeine.presenting ? Caffeine.stop() : Caffeine.start("hour", true)
+                onClicked: Caffeine.presenting ? Caffeine.stop() : Caffeine.present("hour")
             }
         }
         SettingsRow {
             key: "caffeinePersist"
             label: "Keep across restarts"
-            detail: Settings.caffeinePersist ? "Remembers Caffeine after a reboot or logout" : "This session only"
+            detail: Settings.caffeinePersist ? "Remembers Caffeine after a reboot or logout; never Stay awake" : "This session only"
             Toggle { on: Settings.caffeinePersist; onToggled: Settings.set("caffeinePersist", !Settings.caffeinePersist) }
         }
         SettingsRow {

@@ -1,5 +1,6 @@
 // @ts-check
 import { isBangQuery } from "../../services/launcherSearch.mjs";
+import { withKeys } from "../../services/rowKeys.mjs";
 
 /**
  * The launcher's modes, by the query's first character, and what each one
@@ -227,4 +228,43 @@ export function agentModels(raw = "") {
         }
     }
     return rows;
+}
+
+/**
+ * A stable key for a launcher row, so a list keeps its rows (and their icons)
+ * while the query changes instead of making them again.
+ * @param {any} r
+ * @returns {string}
+ */
+export function rowKeyOf(r) {
+    if (!r) return "none";
+    const k = String(r.kind || "row");
+    const id = k === "header" ? r.name
+        : k === "app" ? r.entry && r.entry.id
+        : k === "window" ? r.toplevel && r.toplevel.address
+        : k === "task" ? r.key || r.name
+        : k === "action" ? r.action && (r.action.was || r.action.name)
+        : k === "kura" ? r.hit && r.hit.id
+        : k === "file" ? r.path
+        : k === "calc" || k === "dock" || k === "shell" || k === "kuraAll" ? ""
+        : k === "tips" ? r.name
+        : k === "web" ? r.url
+        : k === "pkg" ? r.pkg && ((r.pkg.flatpak ? "flatpak:" + r.pkg.id : r.pkg.aur ? "aur:" : "") + r.pkg.name)
+        : k === "proc" ? r.proc && r.proc.pid
+        : k === "emoji" || k === "glyph" || k === "symbol" ? r.ch
+        : k === "setting" ? r.page
+        : k === "mode" ? r.prefix
+        : k === "ext" ? r.ext && (r.ext.id || r.ext.url || r.ext.title)
+        : k === "agentModel" ? r.id
+        : r.name;
+    return id === "" ? k : k + ":" + String(id === undefined || id === null ? r.name || "" : id);
+}
+
+/**
+ * The rows with a unique `rowKey` each; a repeated key gets a count.
+ * @param {any[]} rows
+ * @returns {any[]}
+ */
+export function keyRows(rows) {
+    return withKeys(rows, rowKeyOf);
 }

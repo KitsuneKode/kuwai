@@ -218,7 +218,7 @@ FocusScope {
         }
         Label {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: Switcher.minimizedOnly ? "Minimize a window with Super+O" : Switcher.workspaceOnly ? "Tab shows all workspaces" : "Open an app from the launcher, Super+A"
+            text: Switcher.minimizedOnly ? "Minimize a window with " + KeyBinds.chordFor("SUPER+O") : Switcher.workspaceOnly ? "Tab shows all workspaces" : "Open an app from the launcher, " + KeyBinds.chordFor("SUPER+A")
             size: Theme.tSub; color: Theme.textSecondary
         }
     }

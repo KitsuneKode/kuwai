@@ -18,6 +18,7 @@ import qs.components.ui as Ui
 import qs.services
 import "../../services/shortcutMeta.mjs" as SM
 import "../../services/readline.mjs" as Readline
+import "../../services/rowKeys.mjs" as RowKeys
 
 FocusScope {
     id: pal
@@ -316,7 +317,7 @@ FocusScope {
             edge: Theme.edge(0)
         }
         boundsBehavior: Flickable.StopAtBounds
-        model: pal.rows
+        model: ScriptModel { values: RowKeys.withKeys(pal.rows, RowKeys.shortcutRowKey); objectProp: "rowKey" }
 
         delegate: Item {
             id: row

@@ -90,6 +90,7 @@ describe("NotchMenu curated sections, actions, keyboard navigation, and accessib
             "Minimal ⇄ Everything",
             "Do Not Disturb",
             "Caffeine",
+            "Stay awake",
             "Updates",
             "Lock",
             "Power"
@@ -136,7 +137,7 @@ describe("NotchMenu curated sections, actions, keyboard navigation, and accessib
                 get islandTucked() { return settingsState.islandTucked; },
                 set(k, v) { settingsState[k] = v; calls.push(["Settings.set", k, v]); }
             },
-            Caffeine: { toggle() { calls.push(["Caffeine.toggle"]); } }
+            Caffeine: { holdsUnlocked: false, toggle() { calls.push(["Caffeine.toggle"]); }, stay(a) { calls.push(["Caffeine.stay", a]); }, stop() { calls.push(["Caffeine.stop"]); } }
         };
         const fns = functions("shell/modules/island/NotchMenu.qml", ["trigger"], scope);
 
@@ -151,6 +152,9 @@ describe("NotchMenu curated sections, actions, keyboard navigation, and accessib
         fns.trigger("show-hidden");
         fns.trigger("dnd");
         fns.trigger("caffeine");
+        fns.trigger("caffeine-stay");
+        scope.Caffeine.holdsUnlocked = true;
+        fns.trigger("caffeine-stay");
         fns.trigger("updates");
         fns.trigger("lock");
         fns.trigger("power");
@@ -169,6 +173,8 @@ describe("NotchMenu curated sections, actions, keyboard navigation, and accessib
             ["showHidden"],
             ["Notifs.toggleUserDnd"],
             ["Caffeine.toggle"],
+            ["Caffeine.stay", "on"],
+            ["Caffeine.stop"],
             ["Island.open", "updates", "DP-1", "pointer", "island"],
             ["Island.lock"],
             ["Island.open", "power", "DP-1", "pointer", "island"]

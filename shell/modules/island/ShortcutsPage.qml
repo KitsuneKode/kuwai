@@ -49,6 +49,15 @@ Column {
     }
     Connections { target: KeyBinds; function onEntriesChanged() { Qt.callLater(page.settle); } }
     property bool captured: false
+    property bool captureSeen: false
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) {
+            if (event.name !== "submap" || !page.captured) return;
+            if (String(event.data || "") === "kuwai_capture") page.captureSeen = true;
+            else if (page.captureSeen) { page.captured = false; page.captureSeen = false; page.stop(true); }
+        }
+    }
     readonly property var groups: KC.groupsOf(KeyBinds.entries, filter)
 
     Component.onCompleted: { KeyBinds.load(); take(); }
@@ -71,6 +80,7 @@ Column {
         KeyBinds.pending = null;
         KeyBinds.error = "";
         captured = true;
+        captureSeen = false;
         Hyprland.dispatch("hl.dsp.submap('kuwai_capture')");
         catcher.forceActiveFocus();
     }

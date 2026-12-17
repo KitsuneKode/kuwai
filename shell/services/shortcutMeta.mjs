@@ -8,7 +8,7 @@
 /** @typedef {{ id: string, label: string, count: number }} ChipEntry */
 
 export const GROUP_ORDER = Object.freeze(["Launch", "Apps", "Shell", "Capture", "Windows", "Workspaces", "Columns", "Screens", "Media", "Dictation", "Hardware", "Pickers", "Theming", "Zoom", "Utilities", "Features", "Modes"]);
-export const CHIPS = Object.freeze(["All", "Launch", "Apps", "Shell", "Capture", "Windows", "Workspaces", "Media", "Dictation", "Features", "Modes"]);
+export const CHIPS = Object.freeze(["All", "Launch", "Apps", "Shell", "Capture", "Windows", "Screens", "Workspaces", "Media", "Dictation", "Features", "Modes"]);
 export const WS_KEEP = 3;
 
 /** @param {string | undefined} g @returns {number} */

@@ -4,6 +4,7 @@
 import QtQuick
 import qs.config
 import qs.components
+import qs.services
 
 FocusScope {
     id: sheet
@@ -74,14 +75,14 @@ FocusScope {
             { keys: ["Type"], label: "Search everything" },
             { keys: ["Esc"], label: "Clear search, then close" } ] },
         { title: "Anywhere", rows: [
-            { keys: ["Super", "N"], label: "Notifications" },
-            { keys: ["Super", "Ctrl", "Space"], label: "Controls" },
-            { keys: ["Super", "Ctrl", "Alt", "W"], label: "Wi‑Fi networks" },
-            { keys: ["Super", "Shift", "N"], label: "Agents" },
-            { keys: ["Super", "Alt", "N"], label: "Do Not Disturb" },
-            { keys: ["Super", "Shift", "Alt", "N"], label: "Open the newest notification" },
-            { keys: ["Super", "Ctrl", "↵"], label: "The notch: its card, the toasts, the capsules" },
-            { keys: ["Super", "Shift", "⌫"], label: "Dismiss the newest, keeping your window" } ] }
+            { keys: KeyBinds.capsFor("SUPER+N"), label: "Notifications" },
+            { keys: KeyBinds.capsFor("SUPER+CTRL+SPACE"), label: "Controls" },
+            { keys: KeyBinds.capsFor("SUPER+CTRL+ALT+W"), label: "Wi‑Fi networks" },
+            { keys: KeyBinds.capsFor("SUPER+SHIFT+N"), label: "Agents" },
+            { keys: KeyBinds.capsFor("SUPER+ALT+N"), label: "Do Not Disturb" },
+            { keys: KeyBinds.capsFor("SUPER+ALT+SHIFT+N"), label: "Open the newest notification" },
+            { keys: KeyBinds.capsFor("SUPER+CTRL+RETURN"), label: "The notch: its card, the toasts, the capsules" },
+            { keys: KeyBinds.capsFor("SUPER+SHIFT+BACKSPACE"), label: "Dismiss the newest, keeping your window" } ].filter(r => r.keys.length > 0) }
     ]
 
     // Dim what's behind, so the sheet is the one thing in focus.

@@ -15,6 +15,7 @@ import qs.config
 import qs.components
 import qs.components.ui
 import qs.services
+import "../../services/rowKeys.mjs" as RowKeys
 
 FocusScope {
     id: settings
@@ -303,7 +304,7 @@ FocusScope {
             Accessible.role: Accessible.List
             Accessible.name: "Search results"
             Repeater {
-                model: settings.results
+                model: ScriptModel { values: RowKeys.withKeys(settings.results, RowKeys.settingRowKey); objectProp: "rowKey" }
                 Rectangle {
                     id: res
                     required property var modelData
@@ -458,7 +459,7 @@ FocusScope {
             spacing: 18
             SettingsGroup {
                 SettingsRow {
-                    label: "Local assistant"; detail: Settings.assistantOptIn ? "Opens with Super+Ctrl+Shift+A" : "Off"
+                    label: "Local assistant"; detail: Settings.assistantOptIn ? "Opens with " + KeyBinds.chordFor("SUPER+CTRL+SHIFT+A") : "Off"
                     Toggle {
                         on: Settings.assistantOptIn
                         onToggled: {
@@ -601,7 +602,7 @@ FocusScope {
             }
             SettingsGroup {
                 title: "Notes and focus"
-                SettingsRow { label: "Quick note"; detail: "Super+Ctrl+J, or \"note …\" in the launcher"
+                SettingsRow { label: "Quick note"; detail: KeyBinds.chordFor("SUPER+CTRL+J") + ", or \"note …\" in the launcher"
                     Button { height: Theme.sp(30); size: Theme.tSub; text: "Open"; onClicked: Notes.open() } }
                 SettingsRow { label: "Pomodoro"; detail: "\"pomodoro\" in the launcher" }
             }
@@ -630,11 +631,12 @@ FocusScope {
             }
             SettingsGroup {
                 title: "Keys"
-                SettingsRow { label: "Go to 1–9"; detail: "Super+1…9" }
-                SettingsRow { label: "Previous / next"; detail: "Super+Ctrl+← →" }
-                SettingsRow { label: "Move a window there"; detail: "Super+Shift+1…9" }
-                SettingsRow { label: "Window to the other screen"; detail: "Super+Ctrl+Alt+← →" }
-                SettingsRow { label: "See everything"; detail: "Super+Tab or Super+Ctrl+↑" }
+                SettingsRow { label: "Go to 1–10"; detail: KeyBinds.chordFor("SUPER+1") + "…" + KeyBinds.capsFor("SUPER+0").slice(-1).join("") + " · press it again to go back or find it on another screen" }
+                SettingsRow { label: "Previous / next"; detail: KeyBinds.chordFor("SUPER+CTRL+LEFT") + " " + KeyBinds.capsFor("SUPER+CTRL+RIGHT").slice(-1).join("") }
+                SettingsRow { label: "Move a window there"; detail: KeyBinds.chordFor("SUPER+SHIFT+1") + "…" + KeyBinds.capsFor("SUPER+SHIFT+0").slice(-1).join("") }
+                SettingsRow { label: "Focus another screen"; detail: KeyBinds.chordFor("SUPER+ALT+COMMA") + " " + KeyBinds.capsFor("SUPER+ALT+PERIOD").slice(-1).join("") }
+                SettingsRow { label: "Window to the other screen"; detail: KeyBinds.chordFor("SUPER+CTRL+ALT+LEFT") + " " + KeyBinds.capsFor("SUPER+CTRL+ALT+RIGHT").slice(-1).join("") }
+                SettingsRow { label: "See everything"; detail: KeyBinds.chordFor("SUPER+TAB") + " or " + KeyBinds.chordFor("SUPER+CTRL+UP") }
             }
         }
     }

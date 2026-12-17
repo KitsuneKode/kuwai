@@ -111,7 +111,7 @@ Singleton {
         peekLimit = limit;
         if (!peeking && phase === "missing" && users === 0) phase = "idle";
         peekSeq = K.nextPeek(peekSeq);
-        if (peekHits.length) peekHits = [];
+        if (t === "" && peekHits.length) peekHits = [];
         peekAnswered = false;
         peekText = t;
         peeking = true;

@@ -110,8 +110,11 @@ Item {
     Timer { id: freshTimer; interval: Theme.springFast.exitMs; onTriggered: h.fresh = true }
     Timer { id: outTimer; interval: Theme.handoffMs; onTriggered: if (!h.target) { h.lit = false; freshTimer.restart(); } }
 
+    property int deferrals: 0
     function follow() {
         if (!target || !parent) return;
+        if (target.y === 0 && target.index > 0 && deferrals < 3) { deferrals++; scheduleFollow(); return; }
+        deferrals = 0;
         const p = target.mapToItem(parent, 0, 0);
         // Reduced motion: no glide, just the fade at the new item. Keys: no glide.
         const x = p.x + inset, w = Math.max(0, target.width - inset * 2);

@@ -126,6 +126,7 @@
     "shell/services/readline.mjs",
     "shell/services/restartNotice.mjs",
     "shell/services/rowFilter.mjs",
+    "shell/services/rowKeys.mjs",
     "shell/services/screentime.mjs",
     "shell/services/screenWalls.mjs",
     "shell/services/wellbeing.mjs",

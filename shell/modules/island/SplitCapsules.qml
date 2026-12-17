@@ -204,16 +204,16 @@ Item {
         name: "caffeine"
         dismissible: true
         hasAlt: true
-        stateKey: String(Caffeine.until)
+        stateKey: Caffeine.mode + ":" + Caffeine.until
         onDismissed: { split.caffeineDismissed = true; split.caffeineHidden = true; split.stopLinger("caffeine"); }
         onAltActivated: Caffeine.stop()
         Icon {
-            name: "coffee"
+            name: Caffeine.icon
             size: Theme.sp(Theme.tSub)
             active: true
-            color: Qt.alpha(Theme.yellow, 0.9)
+            color: Caffeine.holdsUnlocked ? Theme.yellow : Qt.alpha(Theme.yellow, 0.9)
         }
-        Accessible.name: "Caffeine on, " + Caffeine.endsText
+        Accessible.name: Caffeine.markText
     }
     SplitPill {
         id: calcPill

@@ -61,7 +61,8 @@ FocusScope {
         }
         list.push({ kind: "separator", id: "sep-toggles" });
         list.push({ kind: "checkbox", id: "dnd", text: "Do Not Disturb", icon: "moon-stars", checked: Notifs.dnd, enabled: true });
-        list.push({ kind: "checkbox", id: "caffeine", text: "Caffeine", detail: Caffeine.needsPower ? "Plug in" : Caffeine.presenting ? "Presenting" : Caffeine.on ? Caffeine.endsText : "", icon: "coffee", checked: Caffeine.on, enabled: !Caffeine.needsPower });
+        list.push({ kind: "checkbox", id: "caffeine", text: "Caffeine", detail: Caffeine.needsPower ? "Plug in" : Caffeine.mode === "normal" ? Caffeine.endsText : "", icon: "coffee", checked: Caffeine.on, enabled: !Caffeine.needsPower });
+        list.push({ kind: "checkbox", id: "caffeine-stay", text: "Stay awake", detail: Caffeine.presenting ? "Presenting" : Caffeine.holdsUnlocked ? "Lock paused · " + Caffeine.endsText : "No automatic lock", icon: "sun", checked: Caffeine.holdsUnlocked, enabled: true });
         list.push({ kind: "item", id: "idle", text: "Dim, lock & screen off", icon: "monitor", enabled: true });
         return list;
     }
@@ -117,6 +118,7 @@ FocusScope {
         else if (id === "show-hidden") root.showHidden();
         else if (id === "dnd") Notifs.toggleUserDnd();
         else if (id === "caffeine") Caffeine.toggle();
+        else if (id === "caffeine-stay") { if (Caffeine.holdsUnlocked) Caffeine.stop(); else Caffeine.stay("on"); }
         else if (id === "idle") { Island.settingsPage = "power"; Island.open("settings", root.screenName, root.byKeys ? "key" : "pointer", "island"); }
         else if (id === "updates") Island.open("updates", root.screenName, "pointer", "island");
         else if (id === "lock") Island.lock();

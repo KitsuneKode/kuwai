@@ -53,7 +53,7 @@ Item {
         : isSys ? "System alerts"
         : isUpdates ? (Updates.running ? "Updating" : "Updates")
         : isMusic ? "Now Playing"
-        : isCaffeine ? "Caffeine"
+        : isCaffeine ? Caffeine.label
         : isCalc ? "Calculator"
         : isShelf ? "Drop shelf"
         : isMin ? "Minimized windows"
@@ -65,7 +65,7 @@ Item {
         : isSys ? "warning-circle"
         : isUpdates ? "arrow-circle-up"
         : isMusic ? "music-notes"
-        : isCaffeine ? "coffee"
+        : isCaffeine ? Caffeine.icon
         : isCalc ? "calculator"
         : isShelf ? "tray"
         : isMin ? "app-window"
@@ -188,8 +188,8 @@ Item {
         }
         if (isCaffeine) {
             return [{
-                source: "", glyph: "", icon: "coffee",
-                title: "Keeping screen awake",
+                source: "", glyph: "", icon: Caffeine.icon,
+                title: Caffeine.holdsUnlocked ? "Screen on · Automatic lock paused" : "Keeping screen awake",
                 detail: Caffeine.endsText || "Active",
                 state: "On",
                 loud: true,
@@ -665,7 +665,7 @@ Item {
             KeyCap {
                 visible: hoverCard.isMin
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter; verticalCenterOffset: 2 }
-                text: "Super+Alt+O"
+                text: KeyBinds.chordFor("SUPER+ALT+O")
             }
         }
         KeyHints {

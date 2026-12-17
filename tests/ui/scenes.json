@@ -55338,8 +55338,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     false
+     "mode",
+     "off"
     ],
     [
      "Island",
@@ -55397,8 +55397,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     false
+     "mode",
+     "off"
     ],
     [
      "Island",
@@ -55456,8 +55456,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     true
+     "mode",
+     "normal"
     ],
     [
      "Caffeine",
@@ -55516,8 +55516,68 @@
     ],
     [
      "Caffeine",
-     "on",
-     true
+     "mode",
+     "normal"
+    ],
+    [
+     "Caffeine",
+     "until",
+     0
+    ],
+    [
+     "Caffeine",
+     "news",
+     false
+    ]
+   ]
+  },
+  {
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1600,
+   "id": "island/caffeine-stay",
+   "set": [
+    [
+     "Moments",
+     "armed",
+     false
+    ],
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "@setting",
+     "dictationPill",
+     "ticker"
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "Caffeine",
+     "mode",
+     "stay"
     ],
     [
      "Caffeine",
@@ -55629,8 +55689,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     true
+     "mode",
+     "normal"
     ],
     [
      "Caffeine",
@@ -55689,8 +55749,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     false
+     "mode",
+     "off"
     ],
     [
      "Updates",
@@ -59942,8 +60002,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     true
+     "mode",
+     "normal"
     ],
     [
      "Caffeine",
@@ -60311,8 +60371,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     true
+     "mode",
+     "normal"
     ],
     [
      "Caffeine",
@@ -60503,8 +60563,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     true
+     "mode",
+     "normal"
     ],
     [
      "Caffeine",
@@ -60707,8 +60767,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     true
+     "mode",
+     "normal"
     ],
     [
      "Caffeine",
@@ -60976,8 +61036,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     true
+     "mode",
+     "normal"
     ],
     [
      "Caffeine",
@@ -77492,8 +77552,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     false
+     "mode",
+     "off"
     ],
     [
      "@setting",
@@ -77585,8 +77645,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     false
+     "mode",
+     "off"
     ],
     [
      "@setting",
@@ -77678,8 +77738,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     false
+     "mode",
+     "off"
     ],
     [
      "@setting",
@@ -77771,8 +77831,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     false
+     "mode",
+     "off"
     ],
     [
      "@setting",
@@ -77864,8 +77924,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     false
+     "mode",
+     "off"
     ],
     [
      "@setting",
@@ -77957,8 +78017,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     false
+     "mode",
+     "off"
     ],
     [
      "@setting",
@@ -78055,8 +78115,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     false
+     "mode",
+     "off"
     ],
     [
      "@setting",
@@ -78153,8 +78213,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     false
+     "mode",
+     "off"
     ],
     [
      "@setting",
@@ -78251,8 +78311,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     false
+     "mode",
+     "off"
     ],
     [
      "@setting",
@@ -78349,8 +78409,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     false
+     "mode",
+     "off"
     ],
     [
      "@setting",
@@ -78447,8 +78507,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     false
+     "mode",
+     "off"
     ],
     [
      "@setting",
@@ -78545,8 +78605,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     false
+     "mode",
+     "off"
     ],
     [
      "@setting",
@@ -78643,8 +78703,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     false
+     "mode",
+     "off"
     ],
     [
      "@setting",
@@ -78741,8 +78801,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     false
+     "mode",
+     "off"
     ],
     [
      "@setting",
@@ -78839,8 +78899,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     false
+     "mode",
+     "off"
     ],
     [
      "@setting",
@@ -78941,8 +79001,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     false
+     "mode",
+     "off"
     ],
     [
      "@setting",
@@ -79043,8 +79103,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     false
+     "mode",
+     "off"
     ],
     [
      "@setting",
@@ -79145,8 +79205,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     false
+     "mode",
+     "off"
     ],
     [
      "@setting",
@@ -79247,8 +79307,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     false
+     "mode",
+     "off"
     ],
     [
      "@setting",
@@ -79350,8 +79410,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     false
+     "mode",
+     "off"
     ],
     [
      "@setting",
@@ -79453,8 +79513,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     false
+     "mode",
+     "off"
     ],
     [
      "@setting",
@@ -79560,8 +79620,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     false
+     "mode",
+     "off"
     ],
     [
      "@setting",
@@ -79666,8 +79726,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     false
+     "mode",
+     "off"
     ],
     [
      "@setting",
@@ -79974,8 +80034,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     false
+     "mode",
+     "off"
     ],
     [
      "@setting",
@@ -88532,8 +88592,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     false
+     "mode",
+     "off"
     ],
     [
      "Island",
@@ -88612,8 +88672,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     false
+     "mode",
+     "off"
     ],
     [
      "Island",
@@ -88692,8 +88752,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     false
+     "mode",
+     "off"
     ],
     [
      "Island",
@@ -88777,8 +88837,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     false
+     "mode",
+     "off"
     ],
     [
      "Island",
@@ -88867,8 +88927,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     false
+     "mode",
+     "off"
     ],
     [
      "Island",
@@ -88947,8 +89007,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     false
+     "mode",
+     "off"
     ],
     [
      "Island",
@@ -89027,8 +89087,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     false
+     "mode",
+     "off"
     ],
     [
      "Island",
@@ -89107,8 +89167,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     false
+     "mode",
+     "off"
     ],
     [
      "Island",
@@ -89185,8 +89245,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     false
+     "mode",
+     "off"
     ],
     [
      "Island",
@@ -89289,8 +89349,8 @@
     ],
     [
      "Caffeine",
-     "on",
-     false
+     "mode",
+     "off"
     ],
     [
      "Island",

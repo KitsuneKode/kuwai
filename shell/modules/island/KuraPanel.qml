@@ -8,6 +8,7 @@ import qs.services
 import "../../services/kuraClient.mjs" as K
 import "../../services/links.mjs" as Links
 import "../../services/readline.mjs" as Readline
+import "../../services/rowKeys.mjs" as RowKeys
 
 FocusScope {
     id: kura
@@ -17,6 +18,7 @@ FocusScope {
     implicitHeight: Math.min(Theme.panelMaxH - Theme.s5 * 2, Theme.sp(500))
 
     readonly property var hits: Kura.shown
+    readonly property var keyedHits: RowKeys.withKeys(hits, h => "kura:" + h.id + ":" + h.path)
     property int current: 0
     property bool navigated: false
     property bool pointerPicked: false
@@ -330,7 +332,7 @@ FocusScope {
             topMargin: Theme.s2
             bottomMargin: Theme.s2
             clip: true
-            model: kura.grid ? [] : kura.hits
+            model: ScriptModel { values: kura.grid ? [] : kura.keyedHits; objectProp: "rowKey" }
             boundsBehavior: Flickable.StopAtBounds
             currentIndex: -1
             highlightFollowsCurrentItem: false
@@ -414,7 +416,7 @@ FocusScope {
             topMargin: Theme.s2
             bottomMargin: Theme.s2
             clip: true
-            model: kura.grid ? kura.hits : []
+            model: ScriptModel { values: kura.grid ? kura.keyedHits : []; objectProp: "rowKey" }
             cellWidth: kura.cellW
             cellHeight: kura.cellH
             boundsBehavior: Flickable.StopAtBounds

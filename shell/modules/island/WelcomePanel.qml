@@ -4,6 +4,7 @@ import qs.components
 import qs.components.ui as Ui
 import qs.services
 import "../../services/welcomeNotes.mjs" as W
+import "../../services/shortcutMeta.mjs" as SM
 
 FocusScope {
     id: wp
@@ -74,21 +75,23 @@ FocusScope {
     }
 
     readonly property var chords: [
-        { keys: ["Super", "A"], what: "Search: apps, files, settings, actions" },
-        { keys: ["Super", "N"], what: "Notifications (or click the notch)" },
-        { keys: ["Super", "V"], what: "Clipboard" },
-        { keys: ["Super", "/"], what: "Every shortcut" }
-    ]
-    readonly property var essentials: [
-        { keys: ["Super", "Ctrl", "↵"], what: "The notch: its card, the toasts, the capsules" },
-        { keys: ["Super", "Shift", "⌫"], what: "Dismiss the newest, keeping your window" },
-        { keys: ["Super", "Shift", "Alt", "N"], what: "Open the newest notification" },
-        { keys: ["Super", "N"], what: "Notifications, to read and answer" },
-        { keys: ["Super", "Ctrl", "Space"], what: "Controls: Wi‑Fi, Bluetooth, sound" },
-        { keys: ["Super", "⌫"], what: "Power menu · Settings → Power & Idle" },
-        { keys: ["Super", "A"], what: "Launcher" },
-        { keys: ["Super", "Ctrl", "A"], what: "The agent that needs you" }
-    ]
+        { keys: KeyBinds.capsFor("SUPER+A"), what: "Search: apps, files, settings, actions" },
+        { keys: KeyBinds.capsFor("SUPER+N"), what: "Notifications (or click the notch)" },
+        { keys: KeyBinds.capsFor("SUPER+V"), what: "Clipboard" },
+        { keys: KeyBinds.capsFor("SUPER+SLASH"), what: "Every shortcut" }
+    ].filter(c => c.keys.length > 0)
+    readonly property var essentialWords: ({
+        "SUPER+CTRL+RETURN": "The notch: its card, the toasts, the capsules",
+        "SUPER+SHIFT+BACKSPACE": "Dismiss the newest, keeping your window",
+        "SUPER+ALT+SHIFT+N": "Open the newest notification",
+        "SUPER+N": "Notifications, to read and answer",
+        "SUPER+CTRL+SPACE": "Controls: Wi‑Fi, Bluetooth, sound",
+        "SUPER+BACKSPACE": "Power menu · Settings → Power & Idle",
+        "SUPER+A": "Launcher",
+        "SUPER+CTRL+A": "The agent that needs you"
+    })
+    readonly property var essentials: SM.ESSENTIALS.map(aid => ({ keys: KeyBinds.capsFor(aid), what: essentialWords[aid] || "" }))
+        .filter(e => e.keys.length > 0 && e.what)
     function unshown(list, shown) {
         return list.filter(e => !shown.some(c => c.keys.join("+") === e.keys.join("+")));
     }

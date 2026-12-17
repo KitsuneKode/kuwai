@@ -212,7 +212,7 @@ Item {
     onShelfPresentChanged: if (!shelfPresent) shelfHiddenKey = ""
     readonly property bool shelfMasked: (shelfHiddenKey !== "" && shelfKey === shelfHiddenKey) || Island.rehearseHiddenMarks.indexOf("shelf") >= 0
     readonly property bool shelfLive: shelfPresent && !shelfMasked
-    Connections { target: Caffeine; function onOnChanged() { split.caffeineHidden = false; split.caffeineDismissed = false; if (Caffeine.on) caffeineFold.restart(); } }
+    Connections { target: Caffeine; function onModeChanged() { split.caffeineHidden = false; split.caffeineDismissed = false; if (Caffeine.on) caffeineFold.restart(); } }
     Timer { id: caffeineFold; interval: 8000; onTriggered: split.caffeineHidden = true }
     readonly property int hiddenLeft: ((agentsMasked && agentsPresent) || Island.rehearseHiddenMarks.indexOf("agents") >= 0 || Island.rehearseHiddenMarks.indexOf("ask") >= 0 ? 1 : 0)
         + ((musicMasked && !!player) || Island.rehearseHiddenMarks.indexOf("music") >= 0 ? 1 : 0)
@@ -280,7 +280,7 @@ Item {
         return restoreHidden();
     }
     function iconFor(k) {
-        return ({ agents: "robot", music: "music-notes", sys: "warning-circle", updates: "arrow-circle-up", limits: "timer", custom: "sparkle", caffeine: "coffee", calc: "calculator", shelf: "tray", min: "app-window" })[k] || "eye";
+        return ({ agents: "robot", music: "music-notes", sys: "warning-circle", updates: "arrow-circle-up", limits: "timer", custom: "sparkle", caffeine: Caffeine.icon, calc: "calculator", shelf: "tray", min: "app-window" })[k] || "eye";
     }
     function hiddenItemsFor(side) {
         const keys = [];
@@ -451,7 +451,7 @@ Item {
         updates: on && !updatesMasked && (updatesLive || updatesLinger.running),
         limits: on && !limitsMasked && (limitsLive || limitsLinger.running),
         custom: on && UserCapsules.latest !== null,
-        caffeine: on && Caffeine.on && !caffeineHidden,
+        caffeine: on && Caffeine.on && (Caffeine.holdsUnlocked ? !caffeineDismissed : !caffeineHidden),
         calc: on && !!Island.calcPin,
         shelf: on && shelfLive
     })
@@ -613,13 +613,13 @@ Item {
             return "Agents, " + a.total + (state ? ", " + state : "");
         }
         if (k === "sys" && Alerts.active.length) return "Warning, " + Alerts.active[0].title;
-        return ({ask: "Needs you", fail: "Failed agent", music: "Now Playing", sys: "System status", updates: "Updates", limits: "Usage limits", custom: "Status", caffeine: "Caffeine", calc: "Pinned result", shelf: "Kept files", min: "Restore minimized window"})[k] || k;
+        return ({ask: "Needs you", fail: "Failed agent", music: "Now Playing", sys: "System status", updates: "Updates", limits: "Usage limits", custom: "Status", caffeine: Caffeine.label, calc: "Pinned result", shelf: "Kept files", min: "Restore minimized window"})[k] || k;
     }
     function glyphFor(k) {
         if (k === "sys" && Alerts.active.length) return Alerts.active[0].glyph;
         if (k === "updates" && !Updates.fresh && !Updates.running && Sweep.fresh) return "\u{f00e2}";
         if (k === "updates" && !Updates.fresh && !Updates.running && !Sweep.fresh && Updates.restartPending) return "\u{f0709}";
-        return ({ask: "\u{f0026}", fail: "\u{f0029}", music: "\u{f0387}", agents: "\u{f06a9}", sys: "\u{f0026}", updates: "\u{f06b0}", limits: "\u{f0873}", custom: UserCapsules.latest && UserCapsules.latest.glyph ? UserCapsules.latest.glyph : "\u{f0765}", caffeine: "\u{f0176}", calc: "\u{f00ec}", shelf: "\u{f0757}", min: "\u{f05b6}"})[k] || "";
+        return ({ask: "\u{f0026}", fail: "\u{f0029}", music: "\u{f0387}", agents: "\u{f06a9}", sys: "\u{f0026}", updates: "\u{f06b0}", limits: "\u{f0873}", custom: UserCapsules.latest && UserCapsules.latest.glyph ? UserCapsules.latest.glyph : "\u{f0765}", caffeine: Caffeine.holdsUnlocked ? "\u{f0599}" : "\u{f0176}", calc: "\u{f00ec}", shelf: "\u{f0757}", min: "\u{f05b6}"})[k] || "";
     }
     function budEdge(side) {
         let x = side > 0 ? rightEdge : leftEdge;

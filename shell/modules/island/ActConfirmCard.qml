@@ -93,7 +93,7 @@ FocusScope {
             wrapMode: Text.Wrap
             size: Theme.tCaption
             color: Theme.textSecondary
-            text: card.keyboard ? "Enter to allow · Esc to deny" : "Super+Ctrl+Enter to use the keyboard"
+            text: card.keyboard ? "Enter to allow · Esc to deny" : KeyBinds.chordFor("SUPER+CTRL+RETURN") + " to use the keyboard"
         }
         Row {
             width: parent.width

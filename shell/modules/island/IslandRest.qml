@@ -111,6 +111,7 @@ Item {
         if (!mini || helloFocus) return [];
         const want = [];
         if (privacyOn) want.push("privacy");
+        if (activitiesHere && Caffeine.holdsUnlocked && !splitHere) want.push("caffeine");
         if (activitiesHere) {
             const t3 = T3Code.total > 0 && !musicSides && !splitHere;
             if (t3 && T3Code.waiting > 0) want.push("t3");
@@ -121,7 +122,7 @@ Item {
             if (Notifs.missed.length > 0) want.push("missed");
         }
         if (!!Display.hdrOn[bar.screenName]) want.push("hdr");
-        if (activitiesHere && Caffeine.on && Caffeine.news && !splitHere) want.push("caffeine");
+        if (activitiesHere && Caffeine.on && Caffeine.news && !splitHere && !Caffeine.holdsUnlocked) want.push("caffeine");
         return want;
     }
     readonly property var miniShown: miniMarks.slice(0, markBudget)

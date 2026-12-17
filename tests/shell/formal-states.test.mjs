@@ -34,6 +34,7 @@ describe("formal state-machine verification (bin/kuwai-verify-states)", () => {
         expect(data.selfTests.map(s => s.property)).toEqual([
             "replay_consumed", "original_snapshot_clobbered", "escape_leaked_below_top",
             "secret_leaked_in_snapshot", "lock_guarantee_broken",
+            "holdsUnlocked_left_steps", "stay_survives_manual_lock", "displays_kept_locked_screens_on",
         ]);
         for (const s of data.selfTests) expect(s.caught).toBe(true);
     });

@@ -53,7 +53,7 @@ class SaverClockIsMeasuredByItsInk(unittest.TestCase):
 
     def test_the_saver_has_scenes_at_both_sizes(self):
         scenes = read("tests/ui/scenes.json")
-        for sid in ("saver/qhd", "saver/laptop", "saver/night", "saver/long-dark", "lock/caps", "lock/finger", "lock/locked-out", "island/caffeine", "island/budget-caffeine"):
+        for sid in ("saver/qhd", "saver/laptop", "saver/night", "saver/long-dark", "lock/caps", "lock/finger", "lock/locked-out", "island/caffeine", "island/budget-caffeine", "island/caffeine-stay"):
             self.assertIn(f'"id": "{sid}"', scenes)
 
 
@@ -77,7 +77,8 @@ class LockEntrance(unittest.TestCase):
 class CaffeineIsQuiet(unittest.TestCase):
     def test_the_cup_is_news_for_a_moment_then_lives_in_the_hover(self):
         rest = read("shell/modules/island/IslandRest.qml")
-        self.assertIn('if (activitiesHere && Caffeine.on && Caffeine.news && !splitHere) want.push("caffeine");', rest)
+        self.assertIn('if (activitiesHere && Caffeine.on && Caffeine.news && !splitHere && !Caffeine.holdsUnlocked) want.push("caffeine");', rest)
+        self.assertLess(rest.index('if (privacyOn) want.push("privacy");'), rest.index('if (activitiesHere && Caffeine.holdsUnlocked && !splitHere) want.push("caffeine");'))
         split = read("shell/modules/island/IslandSplit.qml")
         self.assertIn("property bool caffeineHidden: !Caffeine.news", split)
         caf = read("shell/services/Caffeine.qml")
