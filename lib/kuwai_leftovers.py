@@ -142,7 +142,10 @@ def keep_runs(base, prefix, passed_keep=3, failed_days=14, legacy_s=LEGACY_S):
             continue
         v, age = verdict(d), _age(d, now)
         if v is True:
-            passed.append((d.stat().st_mtime, d))
+            try:
+                passed.append((d.stat().st_mtime, d))
+            except OSError:
+                continue
         elif (v is False and age > failed_days * 86400) or (v is None and age > legacy_s):
             shutil.rmtree(d, ignore_errors=True)
             gone.append(str(d))
