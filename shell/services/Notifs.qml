@@ -465,7 +465,7 @@ Singleton {
         if (!item) return;
         const first = snoozeChoices()[0];
         if (peek === item) dropPeek();
-        snooze(item, first.until);
+        if (!snooze(item, first.until)) return;
         Moments.show({ kind: "note", glyph: "clock", label: "Snoozed", value: first.label, ring: -1, tone: Theme.textPrimary }, 1400);
     }
     function expandPeek() {
@@ -633,7 +633,7 @@ Singleton {
 
     property var snoozed: []
     NotifsHold { id: holdCtl; notifs: root }
-    function snooze(item, until) { holdCtl.snooze(item, until); }
+    function snooze(item, until) { return holdCtl.snooze(item, until); }
     function wake(item) { holdCtl.wake(item); }
     function snoozeChoices() { return holdCtl.snoozeChoices(); }
 

@@ -5,6 +5,7 @@ import Quickshell.Io
 import qs.config
 import qs.components
 import qs.services
+import "../../../services/readline.mjs" as Readline
 
 Rectangle {
     id: root
@@ -468,6 +469,7 @@ Rectangle {
                         if (root.editIndex >= 0) { root.editIndex = -1; inputArea.text = ""; return; }
                         root.escapeRequested();
                     }
+                    Readline.handleKey(inputArea, event, { multiline: true });
                 }
 
                 Keys.onUpPressed: event => {

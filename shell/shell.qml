@@ -82,6 +82,16 @@ ShellRoot {
             gc();
         }
     }
+    IdleMonitor {
+        timeout: Hygiene.ACTIVE_GC_IDLE_S
+        respectInhibitors: false
+        onIsIdleChanged: {
+            const now = Date.now();
+            if (!Hygiene.activeGcDue({ idle: isIdle && !shellRoot.sessionAway, busy: Island.panel !== "" || Clipboard.open || Notifs.centerOpen, lastGcAt: shellRoot.lastGcAt, now: now })) return;
+            shellRoot.lastGcAt = now;
+            gc();
+        }
+    }
     property string _fontSyncSig: ""
     readonly property string _wantFontSig: Settings.fontProfile + "|" + Settings.monoFont + "|" + (Settings.appsUseKuwaiFonts ? "1" : "0")
     readonly property bool _fontsSettled: Settings.loaded && !Settings.pending

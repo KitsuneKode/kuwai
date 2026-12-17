@@ -5,6 +5,7 @@ import qs.components
 import qs.components.ui as Ui
 import qs.services
 import "../../services/voiceCommands.mjs" as V
+import "../../services/readline.mjs" as Readline
 
 FocusScope {
     id: cmds
@@ -44,6 +45,7 @@ FocusScope {
             font.variableAxes: Theme.axesFor(Theme.tTitle3)
             color: Theme.textPrimary
             selectionColor: Qt.alpha(Theme.accent, 0.4)
+            selectByMouse: true
             onTextChanged: cmds.query = text
             Accessible.name: "Search voice commands"
             Keys.onPressed: event => {
@@ -51,7 +53,7 @@ FocusScope {
                 if (event.key === Qt.Key_Down) cmds.move(1);
                 else if (event.key === Qt.Key_Up) cmds.move(-1);
                 else if (event.key === Qt.Key_Escape) { if (text) text = ""; else Island.back(); }
-                else return;
+                else if (!Readline.handleKey(field, event)) return;
                 event.accepted = true;
             }
             Label {

@@ -16,6 +16,7 @@ import qs.components
 import qs.components.ui as Ui
 import qs.services
 import "ocrText.mjs" as OcrText
+import "../../services/readline.mjs" as Readline
 
 Item {
     id: ql
@@ -485,6 +486,7 @@ Item {
                         Clipboard.pasteText(editor.text);
                         event.accepted = true;
                     }
+                    else Readline.handleKey(editor, event, { multiline: true });
                 }
             }
         }

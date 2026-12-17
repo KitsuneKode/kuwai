@@ -7,6 +7,7 @@ import qs.components.ui as Ui
 import qs.services
 import "../../services/kuraClient.mjs" as K
 import "../../services/links.mjs" as Links
+import "../../services/readline.mjs" as Readline
 
 FocusScope {
     id: kura
@@ -187,7 +188,7 @@ FocusScope {
         else if (ctrl && k === Qt.Key_S && sel) Kura.shelve(sel);
         else if (ctrl && k === Qt.Key_D && sel) dupsOpen = !dupsOpen;
         else if (ctrl && k === Qt.Key_Z && Kura.canUndo) Kura.undoTrash();
-        else return;
+        else if (!Readline.handleKey(input, event)) return;
         event.accepted = true;
     }
 
@@ -219,6 +220,7 @@ FocusScope {
             selectedTextColor: Theme.textPrimary
             renderType: Text.NativeRendering
             cursorDelegate: SpringCaret { color: Theme.accent }
+            selectByMouse: true
             Accessible.role: Accessible.EditableText
             Accessible.name: "Search files"
             Accessible.description: kura.sel ? kura.sel.name : ""

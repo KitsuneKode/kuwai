@@ -6,6 +6,7 @@ import qs.config
 import qs.components
 import qs.services
 import qs.components.ui as Ui
+import "../../services/readline.mjs" as Readline
 
 Item {
     id: content
@@ -180,6 +181,8 @@ Item {
                 Notifs.centerTab = content.order[(i + (k === Qt.Key_Backtab ? n - 1 : 1)) % n];
             } else if (alt && k >= Qt.Key_1 && k < Qt.Key_1 + content.order.length) {
                 Notifs.centerTab = content.order[k - Qt.Key_1];
+            } else if (Readline.handleKey(search, event)) {
+                return;
             } else if (!content.currentView().key(event, search.text === "")) {
                 return;
             }

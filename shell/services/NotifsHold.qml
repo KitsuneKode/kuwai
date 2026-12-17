@@ -11,14 +11,18 @@ Scope {
 
     function snooze(item, until) {
         const n = hold.notifs;
+        const others = n.snoozed.filter(i => i !== item);
+        if (!Hygiene.snoozeFits(others.length)) {
+            Moments.show({ kind: "note", glyph: "bell-z", label: "Can't snooze", value: Hygiene.SNOOZED_CAP + " already waiting", ring: -1, tone: Theme.textPrimary }, 2400);
+            return false;
+        }
         item.snoozedUntil = until;
         item.popup = false;
         item.leaving = false;
         n.items = n.items.filter(i => i !== item);
-        const capped = Hygiene.capOldest([...n.snoozed.filter(i => i !== item), item], Hygiene.SNOOZED_CAP);
-        n.snoozed = capped.kept;
-        for (const i of capped.dropped) n.release(i);
+        n.snoozed = [...others, item];
         n.save();
+        return true;
     }
     function wake(item) {
         const n = hold.notifs;

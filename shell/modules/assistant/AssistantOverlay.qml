@@ -16,6 +16,7 @@ import qs.services
 import qs.components.ui as Ui
 import "../../services/surfaceState.mjs" as Surface
 import "../island/panelSwipe.mjs" as PanelSwipe
+import "../../services/readline.mjs" as Readline
 
 Scope {
     id: root
@@ -847,6 +848,16 @@ Scope {
                                         font.pixelSize: 14
                                         selectByMouse: true
                                         clip: true
+                                        Keys.onPressed: event => {
+                                            const k = event.key, n = appListView.count;
+                                            if (k === Qt.Key_Down || k === Qt.Key_Tab || k === Qt.Key_Up || k === Qt.Key_Backtab) {
+                                                if (n > 0) appListView.currentIndex = (appListView.currentIndex + (k === Qt.Key_Down || k === Qt.Key_Tab ? 1 : n - 1)) % n;
+                                            }
+                                            else if (k === Qt.Key_Return || k === Qt.Key_Enter) { if (appListView.currentItem) appListView.currentItem.launch(); }
+                                            else if (k === Qt.Key_Escape) root.appLauncherOpen = false;
+                                            else { Readline.handleKey(appSearchInput, event); return; }
+                                            event.accepted = true;
+                                        }
 
                                         Label {
                                             text: "Search apps to launch… (↑↓ to select, ↵ to run)"
@@ -855,27 +866,6 @@ Scope {
                                             visible: !appSearchInput.text && !appSearchInput.inputMethodComposing
                                         }
 
-                                        Keys.onDownPressed: {
-                                            if (appListView.count > 0) {
-                                                appListView.currentIndex = (appListView.currentIndex + 1) % appListView.count;
-                                            }
-                                        }
-                                        Keys.onUpPressed: {
-                                            if (appListView.count > 0) {
-                                                appListView.currentIndex = (appListView.currentIndex - 1 + appListView.count) % appListView.count;
-                                            }
-                                        }
-                                        Keys.onReturnPressed: {
-                                            if (appListView.currentItem) {
-                                                appListView.currentItem.launch();
-                                            }
-                                        }
-                                        Keys.onEscapePressed: {
-                                            root.appLauncherOpen = false;
-                                        }
-                                        Keys.onEnterPressed: { if (appListView.currentItem) appListView.currentItem.launch(); }
-                                        Keys.onTabPressed: { if (appListView.count > 0) appListView.currentIndex = (appListView.currentIndex + 1) % appListView.count; }
-                                        Keys.onBacktabPressed: { if (appListView.count > 0) appListView.currentIndex = (appListView.currentIndex - 1 + appListView.count) % appListView.count; }
                                         Accessible.role: Accessible.EditableText
                                         Accessible.name: "Search apps to launch"
                                         Accessible.description: appListView.currentItem && appListView.currentItem.Accessible ? String(appListView.currentItem.Accessible.name || "") : ""

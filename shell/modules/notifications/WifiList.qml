@@ -14,6 +14,7 @@ import Quickshell
 import Quickshell.Networking
 import qs.config
 import qs.components
+import "../../services/readline.mjs" as Readline
 
 Column {
     id: wifi
@@ -253,6 +254,7 @@ Column {
                     id: psk
                     anchors { left: parent.left; right: joinBtn.left; leftMargin: 10; rightMargin: 8; verticalCenter: parent.verticalCenter }
                     echoMode: TextInput.Password
+                    selectByMouse: false
                     activeFocusOnTab: true
                     Accessible.role: Accessible.EditableText
                     Accessible.passwordEdit: true
@@ -264,8 +266,10 @@ Column {
                     clip: true
                     onVisibleChanged: if (visible) { text = ""; forceActiveFocus(); }
                     Label { visible: psk.text === ""; anchors.verticalCenter: parent.verticalCenter; text: "Password"; size: Theme.tBody; color: Theme.textTertiary }
-                    Keys.onReturnPressed: joinBtn.join()
-                    Keys.onEnterPressed: joinBtn.join()
+                    Keys.onPressed: event => {
+                        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { joinBtn.join(); event.accepted = true; }
+                        else Readline.handleKey(psk, event);
+                    }
                     Keys.onEscapePressed: { wifi.asking = null; row.forceActiveFocus(); }    // back where you were
                 }
                 Rectangle {

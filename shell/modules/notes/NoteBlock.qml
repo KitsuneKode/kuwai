@@ -5,6 +5,7 @@ import qs.components.ui as Ui
 import qs.services
 import "blocks.mjs" as B
 import "code.mjs" as C
+import "../../services/readline.mjs" as Readline
 
 FocusScope {
     id: block
@@ -268,7 +269,7 @@ FocusScope {
                 font.variableAxes: Theme.axesFor(block.px)
                 renderType: Text.NativeRendering
                 cursorDelegate: SpringCaret {}
-                Keys.onPressed: e => { if (block.host.keyIn(block.index, input, e)) e.accepted = true; }
+                Keys.onPressed: e => { if (block.host.keyIn(block.index, input, e)) e.accepted = true; else Readline.handleKey(input, e, { multiline: true }); }
                 onTextChanged: if (!quiet) block.host.typed(block.index, input)
                 onCursorPositionChanged: if (!quiet) block.host.moved(block.index, input)
                 onCursorRectangleChanged: block.host.reveal(input)

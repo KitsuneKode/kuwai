@@ -2,6 +2,7 @@ import QtQuick
 import qs.config
 import qs.components
 import qs.services
+import "../../../services/readline.mjs" as Readline
 
 Rectangle {
     id: root
@@ -123,8 +124,12 @@ Rectangle {
                     selectionColor: Qt.alpha(Theme.accent, 0.5)
                     clip: true
                     onTextChanged: root.query = text
-                    Keys.onEscapePressed: event => { if (text) text = ""; else root.dismissed(); event.accepted = true; }
-                    Keys.onDownPressed: root.focusRow(0)
+                    selectByMouse: true
+                    Keys.onPressed: event => {
+                        if (event.key === Qt.Key_Escape) { if (text) text = ""; else root.dismissed(); event.accepted = true; }
+                        else if (event.key === Qt.Key_Down) { root.focusRow(0); event.accepted = true; }
+                        else Readline.handleKey(search, event);
+                    }
                     activeFocusOnTab: true
                     Accessible.role: Accessible.EditableText
                     Accessible.name: "Search chats"
@@ -220,9 +225,12 @@ Rectangle {
                         selectionColor: Qt.alpha(Theme.accent, 0.5)
                         clip: true
                         onVisibleChanged: if (visible) { text = row.chat ? row.chat.title : ""; selectAll(); forceActiveFocus(); }
-                        Keys.onReturnPressed: { OllamaService.renameSession(row.chat.id, text); root.renaming = ""; row.forceActiveFocus(Qt.TabFocusReason); }
-                        Keys.onEnterPressed: { OllamaService.renameSession(row.chat.id, text); root.renaming = ""; row.forceActiveFocus(Qt.TabFocusReason); }
-                        Keys.onEscapePressed: event => { root.renaming = ""; row.forceActiveFocus(Qt.TabFocusReason); event.accepted = true; }
+                        selectByMouse: true
+                        Keys.onPressed: event => {
+                            if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) OllamaService.renameSession(row.chat.id, text);
+                            else if (event.key !== Qt.Key_Escape) { Readline.handleKey(renameField, event); return; }
+                            root.renaming = ""; row.forceActiveFocus(Qt.TabFocusReason); event.accepted = true;
+                        }
                         Accessible.role: Accessible.EditableText
                         Accessible.name: "Chat name"
                         onActiveFocusChanged: if (!activeFocus && row.renamingThis) root.renaming = ""

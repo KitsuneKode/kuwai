@@ -732,6 +732,7 @@ Scope {
         Keys.onPressed: event => {
             if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { root.finishNaming(true); event.accepted = true; }
             else if (event.key === Qt.Key_Escape) { root.finishNaming(false); event.accepted = true; }
+            else Readline.handleKey(root.nameField, event);
         }
     }
     property Item namingKeys: Item { Keys.onEscapePressed: root.finishNaming(false) }

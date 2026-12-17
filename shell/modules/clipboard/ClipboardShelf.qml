@@ -122,6 +122,7 @@ Item {
             renderType: Text.NativeRendering
             cursorDelegate: SpringCaret {}
             clip: true
+            selectByMouse: true
             onTextChanged: panel.query = text
             Label {
                 visible: search.text === ""
@@ -429,6 +430,7 @@ Item {
             renderType: Text.NativeRendering
             cursorDelegate: SpringCaret {}
             clip: true
+            selectByMouse: true
             Keys.forwardTo: [panel.nameKeys]
         }
         Label { id: ext; anchors { right: nameActs.left; rightMargin: 10; verticalCenter: parent.verticalCenter } text: "." + (panel.entry && panel.entry.ext ? panel.entry.ext : "png"); size: Theme.tBody; color: Theme.textTertiary }

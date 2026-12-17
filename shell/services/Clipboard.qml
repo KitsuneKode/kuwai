@@ -553,7 +553,7 @@ Singleton {
             if (root.previewOwners[r] !== owner || owner.fileRequest !== request) return;
             let d = [];
             try { d = JSON.parse(out); } catch (err) {}
-            root.fileInfo = Object.assign({}, root.fileInfo, { [r]: d });
+            root.fileInfo = Hygiene.putCapped(root.fileInfo, r, d, root.liveRefs(), Hygiene.FILE_INFO_CAP);
             if (cb) cb(d);
         });
     }

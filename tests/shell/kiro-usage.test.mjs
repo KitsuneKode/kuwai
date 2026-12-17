@@ -63,6 +63,51 @@ test("no invented quota and a spent bonus does not block the base", () => {
   expect(U.longOf(a.windows)).toBe(a.windows[1]);
 });
 
+test("a reset or expiry reads the same as epoch seconds, epoch milliseconds or an ISO date", () => {
+  const iso = new Date(1798761600000).toISOString();
+  for (const nextDateReset of [1798761600, 1798761600000, "1798761600", iso])
+    expect(shape({ nextDateReset }).windows.find(w => w.id === "kiro:monthly").resetsAt).toBe(1798761600000);
+  for (const nextDateReset of [0, -5, "", "soon", true])
+    expect(shape({ nextDateReset, bonuses: [] }).windows[0].resetsAt).toBeNull();
+  const ms = { ...bonus, expiresAt: bonus.expiresAt * 1000, redeemedAt: new Date(bonus.redeemedAt * 1000).toISOString() };
+  const a = shape({ bonuses: [ms] });
+  expect(a.windows[0]).toMatchObject({ id: "bonus:season", resetsAt: 1798790400000 });
+  expect(a.windows[0].durationMins).toBeCloseTo((bonus.expiresAt - bonus.redeemedAt) / 60, 2);
+});
+
+test("a free trial counts with plain usageLimit / currentUsage as well as the precise fields", () => {
+  const freeTrialInfo = { freeTrialStatus: "ACTIVE", usageLimit: 100, currentUsage: 40, freeTrialExpiry: now / 1000 + 10 * day };
+  const a = shape({ bonuses: [], freeTrialInfo });
+  expect(a.note).toBe("50 monthly · 60 trial left");
+  expect(a.windows[0]).toMatchObject({ label: "Trial credits", id: "bonus:free-trial", used: 40 });
+  expect(shape({ bonuses: [], freeTrialInfo: { ...freeTrialInfo, usageLimit: 0 } }).note).toBe("50 monthly left");
+});
+
+test("two active bonuses with the same code keep separate windows", () => {
+  const near = { ...bonus, currentUsage: 10, usageLimit: 20, expiresAt: now / 1000 + day };
+  const a = shape({ bonuses: [bonus, near] });
+  const ids = a.windows.map(w => w.id);
+  expect(new Set(ids).size).toBe(ids.length);
+  expect(ids).toContain("bonus:season");
+  expect(ids).toContain("bonus:season:1");
+  const nameless = { ...near, bonusCode: "", displayName: "" };
+  const b = shape({ bonuses: [nameless, { ...nameless, currentUsage: 5 }] });
+  expect(b.windows.map(w => w.id).filter(id => id.startsWith("bonus:"))).toEqual(["bonus:0", "bonus:1"]);
+});
+
+test("only a credit breakdown is read: an unrelated resource is never taken for the quota", () => {
+  const other = { resourceType: "OTHER", usageLimit: 999, currentUsage: 1 };
+  expect(shapeKiroUsage({ usageBreakdownList: [other] }, {}, now)).toBeNull();
+  expect(shapeKiroUsage({ usageBreakdownList: [other, { resourceType: "SPEC", usageLimit: 5 }] }, {}, now)).toBeNull();
+  expect(shapeKiroUsage({ usageBreakdown: other }, {}, now)).toBeNull();
+  const vibe = { resourceType: "AGENTIC_REQUEST", unit: "INVOCATIONS", usageLimit: 50, currentUsage: 5, nextDateReset: 1798761600 };
+  expect(shapeKiroUsage({ usageBreakdownList: [other, vibe] }, {}, now).note).toBe("45 monthly left");
+  const credit = { resourceType: "CREDIT", usageLimit: 20, currentUsage: 0 };
+  expect(shapeKiroUsage({ usageBreakdownList: [vibe, credit] }, {}, now).note).toBe("20 monthly left");
+  expect(shapeKiroUsage({ usageBreakdownList: [null, "x", credit] }, {}, now).note).toBe("20 monthly left");
+  expect(shapeKiroUsage({ usageBreakdown: [{ usageLimit: 50 }] }, {}, now).note).toBe("50 monthly left");
+});
+
 const service = "shell/services/Limits.qml";
 const panel = "shell/modules/island/UsagePanel.qml";
 function binding(path, prop, scope) {

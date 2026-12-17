@@ -1,6 +1,7 @@
 import QtQuick
 import qs.config
 import qs.components
+import "../../services/readline.mjs" as Readline
 
 FocusScope {
     id: field
@@ -54,10 +55,12 @@ FocusScope {
         font.letterSpacing: Theme.tracking(Theme.sp(Theme.tSub), false)
         renderType: Text.NativeRendering
         cursorDelegate: SpringCaret {}
+        selectByMouse: true
         Keys.onPressed: e => {
             if (field.handle && field.handle(e)) { e.accepted = true; return; }
             if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { field.accepted(); e.accepted = true; }
             else if (e.key === Qt.Key_Escape) { field.escaped(); e.accepted = true; }
+            else Readline.handleKey(input, e);
         }
         Accessible.role: Accessible.EditableText
         Accessible.name: field.name

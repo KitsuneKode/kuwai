@@ -3,6 +3,7 @@ import qs.config
 import qs.components
 import "../../services/change.mjs" as Change
 import "../../services/controlsRegistry.mjs" as ControlRegistry
+import "../../services/readline.mjs" as Readline
 
 FocusScope {
     id: field
@@ -81,6 +82,7 @@ FocusScope {
         focus: true
         clip: true
         readOnly: field.readOnly
+        selectByMouse: !field.secret
         maximumLength: field.maximumLength
         echoMode: field.secret ? TextInput.NoEcho : TextInput.Normal
         inputMethodHints: field.secret ? (Qt.ImhHiddenText | Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase) : Qt.ImhNone
@@ -94,7 +96,7 @@ FocusScope {
         renderType: Text.NativeRendering
         cursorDelegate: SpringCaret {}
         onTextChanged: field.edited()
-        Keys.onPressed: e => { e.accepted = e.key === Qt.Key_Up || e.key === Qt.Key_Down; }
+        Keys.onPressed: e => { if (!Readline.handleKey(input, e)) e.accepted = e.key === Qt.Key_Up || e.key === Qt.Key_Down; }
         Keys.onReturnPressed: field.accepted()
         Keys.onEnterPressed: field.accepted()
         Keys.onEscapePressed: e => { field.escaped(); e.accepted = field.takesEscape; }

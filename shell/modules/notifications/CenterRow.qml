@@ -8,6 +8,7 @@ import qs.config
 import qs.components
 import qs.components.ui
 import qs.services
+import "../../services/readline.mjs" as Readline
 
 Item {
     id: row
@@ -473,12 +474,14 @@ Item {
                 cursorDelegate: SpringCaret { color: Theme.accent }
                 font.family: Theme.fontText; font.pixelSize: Theme.sp(Theme.tSub)
                 clip: true
+                selectByMouse: true
                 Accessible.role: Accessible.EditableText
                 Accessible.name: "Reply to " + (row.it.app || "the app")
                 Keys.onPressed: event => {
                     // Either way the keyboard goes back to the search (it was dropped).
                     if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { Notifs.reply(row.item, text); text = ""; row.replying = false; row.backToSearch(""); event.accepted = true; }
                     else if (event.key === Qt.Key_Escape) { text = ""; row.replying = false; row.backToSearch(""); event.accepted = true; }
+                    else Readline.handleKey(replyField, event);
                 }
                 Label {
                     visible: replyField.text === ""

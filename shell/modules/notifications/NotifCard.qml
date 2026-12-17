@@ -41,6 +41,7 @@ import qs.components.ui
 import "../../services/approvals.mjs" as Ap
 import "../../services/notchKeys.mjs" as NK
 import qs.services
+import "../../services/readline.mjs" as Readline
 
 Item {
     id: card
@@ -78,9 +79,14 @@ Item {
     readonly property bool canReply: Notifs.canReply(item)
     property bool replying: false
     readonly property bool typingHere: card.engaged && card.canReply && card.replying
-    onTypingHereChanged: card.stack.typing = Math.max(0, card.stack.typing + (typingHere ? 1 : -1))
+    onTypingHereChanged: {
+        card.stack.typing = Math.max(0, card.stack.typing + (typingHere ? 1 : -1));
+        if (typingHere) card.stack.typingOn = card.lane.name;
+        else if (card.stack.typing === 0) card.stack.typingOn = "";
+    }
     Component.onDestruction: {
         if (typingHere) card.stack.typing = Math.max(0, card.stack.typing - 1);
+        if (card.stack.typing === 0) card.stack.typingOn = "";
         if (card.stack.keyCard === card) card.stack.keyCard = null;
     }
 
@@ -610,6 +616,7 @@ Item {
                     font.pixelSize: Theme.sp(Theme.tSub)
                     clip: true
                     activeFocusOnTab: true
+                    selectByMouse: true
                     Accessible.role: Accessible.EditableText
                     Accessible.name: "Reply to " + (card.item.app || "the app")
                     Component.onCompleted: if (card.replying) forceActiveFocus()
@@ -625,6 +632,8 @@ Item {
                             text = "";
                             card.replying = false;
                             event.accepted = true;
+                        } else {
+                            Readline.handleKey(toastReply, event);
                         }
                     }
                     Label {

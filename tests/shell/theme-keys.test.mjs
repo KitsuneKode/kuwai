@@ -64,7 +64,7 @@ describe("Themes keys: modifier-safe verbs, a grid that owns its arrows, a guide
         expect(p.gridKey(ev(Qt.Key_D, Qt.ControlModifier))).toBe(false);
         expect(p.log).toEqual([]);
         const theme = surface("shell/modules/island/ThemePanel.qml");
-        expect(theme).toMatch(/Keys\.onPressed: event => \{\n\s*if \(event\.key !== Qt\.Key_Enter && !picker\.chord\(event\.key, event\.modifiers\)\) return;\n\s*Island\.noteKey\(\); event\.accepted = true;/);
+        expect(theme).toMatch(/Keys\.onPressed: event => \{\n\s*if \(event\.key !== Qt\.Key_Enter && !picker\.chord\(event\.key, event\.modifiers\)\) \{ if \(Readline\.handleKey\(searchInput, event\)\) searchInput\.textEdited\(\); return; \}\n\s*Island\.noteKey\(\); event\.accepted = true;/);
     });
 
     test("Shift+F shows only the favourites on Themes; elsewhere it types into the filter", () => {

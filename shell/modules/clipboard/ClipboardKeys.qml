@@ -120,8 +120,7 @@ QtObject {
             if (!alt && (k === Qt.Key_Left || k === Qt.Key_Right || k === Qt.Key_Home || k === Qt.Key_End
                          || (ctrl && (k === Qt.Key_A || k === Qt.Key_X || k === Qt.Key_Z)) || (shift && k === Qt.Key_Delete))) return;
             if (ctrl && k === Qt.Key_K) { panel.toggleMode("actions"); event.accepted = true; return; }
-            const edit = Readline.applyReadline(k, m, field.text, field.cursorPosition, field.selectionStart, field.selectionEnd);
-            if (edit.handled) { field.text = edit.text; field.cursorPosition = edit.cursor; event.accepted = true; return; }
+            if (Readline.handleKey(field, event)) return;
             if (ctrl && !shift && k === Qt.Key_E) return;
         }
         const c = chordOf(event);

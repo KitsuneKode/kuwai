@@ -6,6 +6,7 @@ import qs.components
 import qs.services
 import qs.components.ui as Ui
 import "../../services/keynav.mjs" as Nav
+import "../../services/readline.mjs" as Readline
 
 FocusScope {
     id: picker
@@ -729,7 +730,7 @@ FocusScope {
                 Keys.onEscapePressed: { Island.noteKey(); Island.back(); }
                 Keys.onReturnPressed: event => { Island.noteKey(); if (!event.isAutoRepeat) picker.apply(picker.current); }
                 Keys.onPressed: event => {
-                    if (event.key !== Qt.Key_Enter && !picker.chord(event.key, event.modifiers)) return;
+                    if (event.key !== Qt.Key_Enter && !picker.chord(event.key, event.modifiers)) { if (Readline.handleKey(searchInput, event)) searchInput.textEdited(); return; }
                     Island.noteKey(); event.accepted = true;
                     if (event.key === Qt.Key_Enter && !event.isAutoRepeat) picker.apply(picker.current);
                 }

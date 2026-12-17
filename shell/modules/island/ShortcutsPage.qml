@@ -8,6 +8,7 @@ import qs.components.ui
 import qs.services
 import "../../services/keychord.mjs" as KC
 import "../../services/shortcutMeta.mjs" as SM
+import "../../services/readline.mjs" as Readline
 
 Column {
     id: page
@@ -162,10 +163,12 @@ Column {
                     font.pixelSize: Theme.sp(Theme.tSub)
                     clip: true
                     activeFocusOnTab: true
+                    selectByMouse: true
                     onTextChanged: page.filter = text
                     Keys.onPressed: ev => {
                         if (ev.key === Qt.Key_Escape && text !== "") { text = ""; ev.accepted = true; }
                         else if (ev.key === Qt.Key_Up || ev.key === Qt.Key_Down) ev.accepted = true;
+                        else Readline.handleKey(field, ev);
                     }
                     Label {
                         visible: field.text === ""

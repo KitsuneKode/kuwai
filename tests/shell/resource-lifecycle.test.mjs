@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { functions } from '../helpers/qml.mjs';
+import * as Hygiene from '../../shell/services/memoryHygiene.mjs';
 
 const wallpaperPath = 'shell/modules/wallpaper/LiveWallpaper.qml';
 const source = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
@@ -159,7 +160,7 @@ test('committing deletion clears the card while the helper is still pending', ()
 test('older file metadata cannot replace a newer reply', () => {
   const pending = [];
   const c = functions(clipboardPath, ['ref','files'], {
-    previewOwners:{'1':{}}, fileInfo:{}, capture(args, cb){pending.push(cb);},
+    previewOwners:{'1':{}}, fileInfo:{}, Hygiene, liveRefs:() => ['1'], capture(args, cb){pending.push(cb);},
   });
   c.files({id:'1',pin:''}); c.files({id:'1',pin:''});
   pending[1]('[{"name":"new"}]'); pending[0]('[{"name":"old"}]');

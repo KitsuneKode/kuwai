@@ -42,6 +42,7 @@ Scope {
     readonly property bool hovered: hoveredOn !== ""
     property bool interacting: false
     property int typing: 0
+    property string typingOn: ""
     readonly property bool pinnedOpen: Notifs.toastsPinned
     property int focusedIdx: 0
     property Item keyCard: null
@@ -139,7 +140,8 @@ Scope {
                 id: win
                 readonly property ShellScreen modelData: slot.modelData
                 readonly property string name: slot.name
-                readonly property var stack: slot.stack
+                readonly property bool typingHere: root.typing > 0 && root.typingOn === name
+                readonly property var stack: overFilm && !typingHere && !(root.pinnedOpen && keys) ? slot.stack.filter(i => Notifs.fullscreenRankOk(i, true)) : slot.stack
                 readonly property var live: stack.filter(i => !i.leaving)
                 readonly property bool here: slot.here
                 readonly property bool keys: name === root.keyScreen
@@ -152,7 +154,7 @@ Scope {
                 readonly property var monitor: Hyprland.monitorFor(modelData)
                 property var screenWs: monitor ? monitor.activeWorkspace : null
                 readonly property bool overFilm: Island.filmWs(screenWs)
-                readonly property bool allowOverFilm: FilmState.toastsAllowedOverFilm({ typing: root.typing > 0 && here, pinned: root.pinnedOpen && keys, ranksOk: live.map(i => Notifs.fullscreenRankOk(i, true)) })
+                readonly property bool allowOverFilm: FilmState.toastsAllowedOverFilm({ typing: typingHere, pinned: root.pinnedOpen && keys, ranksOk: live.map(i => Notifs.fullscreenRankOk(i, true)) })
                 readonly property bool shown: FilmState.toastsShown({ film: overFilm, allowed: allowOverFilm })
 
                 screen: modelData
@@ -171,8 +173,8 @@ Scope {
             readonly property real islandW: root.islandWidth(modelData ? modelData.name : "")
 
             WlrLayershell.namespace: "kuwai-notifs"
-            WlrLayershell.layer: (overFilm && allowOverFilm) || root.typing > 0 || root.pinnedOpen ? WlrLayer.Overlay : WlrLayer.Top
-            WlrLayershell.keyboardFocus: FilmState.toastsTakeKeys({ shown: win.shown, wants: (root.typing > 0 && win.here) || (root.pinnedOpen && win.keys) }) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            WlrLayershell.layer: (overFilm && allowOverFilm) || win.typingHere || root.pinnedOpen ? WlrLayer.Overlay : WlrLayer.Top
+            WlrLayershell.keyboardFocus: FilmState.toastsTakeKeys({ shown: win.shown, wants: win.typingHere || (root.pinnedOpen && win.keys) }) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
             mask: Region { item: hitArea }
 

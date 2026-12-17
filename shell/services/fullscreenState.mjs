@@ -28,15 +28,15 @@ export function workspaceHasTrueFullscreen(ws, toplevels) {
     if (!ws || !ws.hasFullscreen) return false;
     const all = toplevels ? Array.from(toplevels) : [];
     const here = all.filter(t => !!t && workspaceOf(t) === ws.id);
-    let maximized = false;
+    let known = false;
     for (const t of here) {
         if (!t) continue;
         if (t.wayland && t.wayland.fullscreen) return true;
         const mode = modeOf(t);
         if (mode !== null && mode >= 2) return true;
-        if (mode === 1) maximized = true;
+        if (mode !== null || (t.wayland && t.wayland.fullscreen === false)) known = true;
     }
-    return !maximized;
+    return !known;
 }
 
 /** @param {{ fullscreen: boolean, wants: boolean, folding: boolean }} s @returns {boolean} */

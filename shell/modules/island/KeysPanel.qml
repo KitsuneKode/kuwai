@@ -17,6 +17,7 @@ import qs.components
 import qs.components.ui as Ui
 import qs.services
 import "../../services/shortcutMeta.mjs" as SM
+import "../../services/readline.mjs" as Readline
 
 FocusScope {
     id: pal
@@ -181,6 +182,7 @@ FocusScope {
             font.pixelSize: Theme.sp(Theme.glyphM)
             color: Theme.textPrimary
             selectionColor: Qt.alpha(Theme.accent, 0.4)
+            selectByMouse: true
             Accessible.role: Accessible.EditableText
             Accessible.name: "Search shortcuts, apps, features and modes"
             Accessible.description: {
@@ -203,7 +205,7 @@ FocusScope {
                 else if (ctrl && k === Qt.Key_E) pal.edit(pal.rows[pal.current]);
                 else if (k === Qt.Key_Return || k === Qt.Key_Enter) pal.run(pal.rows[pal.current]);
                 else if (k === Qt.Key_Escape) { if (text) text = ""; else if (pal.chip !== "All") pal.chip = "All"; else Island.back(); }
-                else return;
+                else if (!Readline.handleKey(field, event)) return;
                 event.accepted = true;
             }
             Label {

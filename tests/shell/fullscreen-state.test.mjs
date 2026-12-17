@@ -21,6 +21,13 @@ describe("true fullscreen, not a maximized window", () => {
         expect(workspaceHasTrueFullscreen(ws(1), [top(1, 1), top(1, 0)])).toBe(false);
         expect(workspaceHasTrueFullscreen(ws(1), [top(1, "1")])).toBe(false);
     });
+    test("maximizing never flashes a film while Hyprland's fresh reply is on its way", () => {
+        expect(workspaceHasTrueFullscreen(ws(1), [top(1, 0)])).toBe(false);
+        expect(workspaceHasTrueFullscreen(ws(1), [top(1, 0), top(1, undefined)])).toBe(false);
+        expect(workspaceHasTrueFullscreen(ws(1), [top(1, undefined, { wayland: { fullscreen: false } })])).toBe(false);
+        expect(workspaceHasTrueFullscreen(ws(1), [top(1, 0), top(1, 2)])).toBe(true);
+        expect(workspaceHasTrueFullscreen(ws(1), [top(1, 0, { wayland: { fullscreen: true } })])).toBe(true);
+    });
     test("a movie, a game or F11 is a film: fullscreen 2 or 3", () => {
         expect(workspaceHasTrueFullscreen(ws(1), [top(1, 2)])).toBe(true);
         expect(workspaceHasTrueFullscreen(ws(1), [top(1, 3)])).toBe(true);
@@ -32,7 +39,7 @@ describe("true fullscreen, not a maximized window", () => {
         expect(workspaceHasTrueFullscreen(ws(1), null)).toBe(true);
         expect(workspaceHasTrueFullscreen(ws(1), [top(1, undefined)])).toBe(true);
         expect(workspaceHasTrueFullscreen(ws(1), [{ workspace: { id: 1 }, lastIpcObject: null }])).toBe(true);
-        expect(workspaceHasTrueFullscreen(ws(1), [top(1, 0)])).toBe(true);
+        expect(workspaceHasTrueFullscreen(ws(1), [top(2, 1)])).toBe(true);
     });
     test("the live Wayland state wins over a stale Hyprland reply", () => {
         expect(workspaceHasTrueFullscreen(ws(1), [top(1, undefined, { wayland: { fullscreen: true } })])).toBe(true);
@@ -134,7 +141,23 @@ describe("toasts over a film", () => {
         const popups = read("shell/modules/notifications/Popups.qml");
         expect(popups).toContain("visible: shown");
         expect(popups).toContain("FilmState.toastsTakeKeys({ shown: win.shown");
-        expect(popups).toContain("(overFilm && allowOverFilm) || root.typing > 0 || root.pinnedOpen ? WlrLayer.Overlay : WlrLayer.Top");
+        expect(popups).toContain("(overFilm && allowOverFilm) || win.typingHere || root.pinnedOpen ? WlrLayer.Overlay : WlrLayer.Top");
+    });
+    test("typing a reply claims the keyboard on that toast's screen only", () => {
+        const popups = read("shell/modules/notifications/Popups.qml");
+        const card = read("shell/modules/notifications/NotifCard.qml");
+        expect(popups).toContain('property string typingOn: ""');
+        expect(popups).toContain("readonly property bool typingHere: root.typing > 0 && root.typingOn === name");
+        expect(popups).toContain("wants: win.typingHere || (root.pinnedOpen && win.keys)");
+        expect(popups).toContain("FilmState.toastsAllowedOverFilm({ typing: typingHere,");
+        expect(popups).not.toMatch(/root\.typing > 0 && (win\.)?here/);
+        expect(card).toContain("if (typingHere) card.stack.typingOn = card.lane.name;");
+    });
+    test("over a film only the toasts allowed there are drawn: a quiet one never rides along with a critical one", () => {
+        const popups = read("shell/modules/notifications/Popups.qml");
+        expect(popups).toContain("readonly property var stack: overFilm && !typingHere && !(root.pinnedOpen && keys) ? slot.stack.filter(i => Notifs.fullscreenRankOk(i, true)) : slot.stack");
+        expect(popups).toContain("readonly property var live: stack.filter(i => !i.leaving)");
+        expect(popups).toContain("model: ScriptModel { values: win.stack }");
         expect(popups).toContain("readonly property bool overFilm: Island.filmWs(screenWs)");
     });
     test("an agent's toast over a film follows the same fullscreen setting as the notch", () => {

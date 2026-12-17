@@ -7,7 +7,7 @@ test("one search field: / and Ctrl+F take it, Esc clears before it lets the pane
     const f = read("components/ui/SearchField.qml");
     expect(f).toMatch(/function claims\(event\)[\s\S]*Qt\.Key_F[\s\S]*event\.text === "\/"/);
     expect(f).toMatch(/function shortcut\(event\) \{\n\s*if \(input\.activeFocus \|\| !claims\(event\)\) return false;/);
-    expect(f).toMatch(/f\.keyPressed\(event\);\n\s*if \(event\.accepted\) return;\n\s*if \(event\.key === Qt\.Key_Escape && input\.text !== ""\) \{\n\s*input\.text = "";\n\s*event\.accepted = true;/);
+    expect(f).toMatch(/f\.keyPressed\(event\);\n\s*if \(event\.accepted \|\| Readline\.handleKey\(input, event\)\) return;\n\s*if \(event\.key === Qt\.Key_Escape && input\.text !== ""\) \{\n\s*input\.text = "";\n\s*event\.accepted = true;/);
     expect(f).not.toMatch(/\b\d+px\b|#[0-9a-fA-F]{3,8}\b/);
 });
 

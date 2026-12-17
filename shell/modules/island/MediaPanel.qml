@@ -24,6 +24,7 @@ import qs.services
 import "../../services/mediaFrame.mjs" as Frame
 import "../../services/shazam.mjs" as ShazamLogic
 import "lyrics.mjs" as L
+import "../../services/readline.mjs" as Readline
 
 FocusScope {
     id: np
@@ -668,6 +669,8 @@ FocusScope {
                 anchors { left: shzSearchIco.right; leftMargin: Theme.s2; right: shzClearBtn.visible ? shzClearBtn.left : parent.right; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
                 text: np.shazamQuery
                 onTextChanged: np.shazamQuery = text
+                selectByMouse: true
+                Keys.onPressed: event => Readline.handleKey(shazamInput, event)
                 color: Theme.textPrimary
                 selectionColor: Theme.accent
                 font.family: Theme.fontText
@@ -682,9 +685,10 @@ FocusScope {
                 width: Theme.sp(20); height: Theme.sp(20); radius: width / 2
                 color: shzClearArea.containsMouse ? Theme.pillHover : "transparent"
                 activeFocusOnTab: visible
-                Keys.onSpacePressed: { np.shazamQuery = ""; shazamInput.text = ""; }
-                Keys.onReturnPressed: { np.shazamQuery = ""; shazamInput.text = ""; }
-                Keys.onEnterPressed: { np.shazamQuery = ""; shazamInput.text = ""; }
+                Keys.onPressed: event => {
+                    if (event.key !== Qt.Key_Space && event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter) return;
+                    np.shazamQuery = ""; shazamInput.text = ""; event.accepted = true;
+                }
                 FocusRing {}
                 Accessible.role: Accessible.Button
                 Accessible.name: "Clear Shazam search"

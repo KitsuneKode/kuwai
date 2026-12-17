@@ -698,6 +698,7 @@ FocusScope {
             selectionColor: Qt.alpha(Theme.accent, 0.45)
             selectedTextColor: Theme.textPrimary
             cursorDelegate: SpringCaret { color: Theme.accent }
+            selectByMouse: true
             Accessible.role: Accessible.EditableText
             Accessible.name: "Search apps, windows, actions"
             Accessible.description: launcher.currentName
@@ -708,8 +709,7 @@ FocusScope {
                 const k = event.key, ctrl = event.modifiers & Qt.ControlModifier;
                 const alt = event.modifiers & Qt.AltModifier;
                 if (k === Qt.Key_Escape && field.text !== "") { field.text = ""; event.accepted = true; return; }
-                const edit = Readline.applyReadline(k, event.modifiers, field.text, field.cursorPosition, field.selectionStart, field.selectionEnd);
-                if (edit.handled) { field.text = edit.text; field.cursorPosition = edit.cursor; event.accepted = true; return; }
+                if (Readline.handleKey(field, event, { home: true })) return;
                 if (k === Qt.Key_Menu || (k === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
                     const it = list.itemAtIndex(launcher.current);
                     if (it && it.menu && it.menu.enabled) { list.positionViewAtIndex(launcher.current, ListView.Contain); it.menu.popup(it.width * 0.55, it.height / 2); }

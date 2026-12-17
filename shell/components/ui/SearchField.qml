@@ -3,6 +3,7 @@ import qs.config
 import qs.components
 import "../../services/change.mjs" as Change
 import "../../services/controlsRegistry.mjs" as ControlRegistry
+import "../../services/readline.mjs" as Readline
 
 FocusScope {
     id: f
@@ -95,6 +96,7 @@ FocusScope {
         id: input
         focus: true
         activeFocusOnTab: f.tabbable
+        selectByMouse: true
         anchors { left: glyph.right; right: clearButton.left; leftMargin: Theme.s2; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
         height: Math.min(f.height, Theme.sp(36))
         verticalAlignment: TextInput.AlignVCenter
@@ -122,7 +124,7 @@ FocusScope {
 
         Keys.onPressed: event => {
             f.keyPressed(event);
-            if (event.accepted) return;
+            if (event.accepted || Readline.handleKey(input, event)) return;
             if (event.key === Qt.Key_Escape && input.text !== "") {
                 input.text = "";
                 event.accepted = true;

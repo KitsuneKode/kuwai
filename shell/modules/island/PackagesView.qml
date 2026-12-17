@@ -7,6 +7,7 @@ import qs.components.ui
 import qs.services
 import "../../services/links.mjs" as Links
 import "../../services/sizes.mjs" as Sizes
+import "../../services/readline.mjs" as Readline
 
 FocusScope {
     id: pv
@@ -68,6 +69,7 @@ FocusScope {
                 Keys.onPressed: e => {
                     if (e.key === Qt.Key_Home || e.key === Qt.Key_End || e.key === Qt.Key_Space) return;
                     if (pv.keys.handle(e)) e.accepted = true;
+                    else Readline.handleKey(field, e);
                 }
                 anchors { fill: parent; leftMargin: Theme.s3; rightMargin: Theme.s3 }
                 verticalAlignment: TextInput.AlignVCenter
