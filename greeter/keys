@@ -1,77 +1,100 @@
 #!/bin/sh
-set -u
+set -eu
 run="${KUWAI_GREETER_RUN:-${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/kuwai-greeter}"
-[ -L "$run" ] && { echo "kuwai greeter: $run is a link; not using it" >&2; exit 1; }
+[ ! -L "$run" ] && [ ! -L "$run/brightness" ] || exit 1
+umask 077
 mkdir -p "$run"
 case "${1:-} ${2:-}" in
+    "brightness stop") [ -f "$run/controller" ] || exit 0 ;;
     "brightness up") sign=+ ;;
     "brightness down") sign=- ;;
     *) echo "usage: keys brightness up|down" >&2; exit 2 ;;
 esac
 
-out=$(hyprctl monitors 2>/dev/null | awk '/^Monitor /{ m = $2 } /^[[:space:]]*focused: yes/{ print m; exit }')
+out=""
+if [ "$2" != stop ]; then
+    out=$(hyprctl monitors 2>/dev/null | awk '/^Monitor /{ m = $2 } /^[[:space:]]*focused: yes/{ print m; exit }')
+    case "$out" in ""|*[!A-Za-z0-9_.-]*) exit 0 ;; esac
+fi
+exec 9<"$run"
+flock -w 3 9 || exit 0
+lib="$(dirname "$0")/lib/brightness"
+if [ -e "$lib/brightness-client.py" ] || [ -e "$lib/brightness.py" ]; then
+    unset PYTHONPATH PYTHONHOME KUWAI_ROOT
+    export PYTHONNOUSERSITE=1 PYTHONSAFEPATH=1
+    exec /usr/bin/python3 -I -B - "$lib" "$run" "$out" "$2" <<'PY'
+from pathlib import Path
+import runpy
+import stat
+import sys
+import time
 
-panel() {
-    brightnessctl -e4 -n2 set "5%$sign" >/dev/null 2>&1 || return 1
-    pct=$(brightnessctl -m 2>/dev/null | awk -F, 'NR==1 { gsub(/%/, "", $4); print $4 }')
-    case "$pct" in
-        ''|*[!0-9]*) return 0 ;;
-    esac
-    if [ -n "$out" ]; then
-        printf '%s %s\n' "$out" "$pct" >"$run/brightness"
-    else
-        printf '%s\n' "$pct" >"$run/brightness"
-    fi
-}
+lib, run, output, action = sys.argv[1:]
+lib = Path(lib).absolute()
+client = lib / "brightness-client.py"
+daemon = lib / "brightness.py"
+for path in (*reversed(lib.parents), lib, client, daemon):
+    st = path.lstat()
+    kind = stat.S_ISREG if path in (client, daemon) else stat.S_ISDIR
+    if not kind(st.st_mode) or st.st_uid != 0 or st.st_mode & 0o022:
+        sys.exit("Unsafe brightness installation")
+api = runpy.run_path(str(client))
+try:
+    runtime = api["runtime_dir"]()
+    if action == "stop":
+        api["stop_daemon"](runtime)
+        sys.exit(0)
+    (Path(run) / "controller").touch()
+    request = api["request"]
+    result = request(runtime, {"action": action, "output": output})
+    value = result.get("value")
+    if result.get("output") != output:
+        sys.exit(1)
+    if value is None and result.get("queued"):
+        for _ in range(40):
+            time.sleep(0.05)
+            state = request(runtime, {"action": "status"})["outputs"].get(output)
+            if not state or state.get("error"):
+                sys.exit(1)
+            value = state.get("pending")
+            if value is None:
+                value = state.get("value")
+            if value is not None:
+                break
+    if type(value) is int and 0 <= value <= 100:
+        (Path(run) / "brightness").write_text(f"{output} {value}\n")
+except (OSError, RuntimeError, ValueError, KeyError) as exc:
+    sys.exit(str(exc))
+PY
+fi
+
+[ "$2" != stop ] || exit 0
 case "$out" in
-    ""|eDP*|LVDS*|DSI*) panel; exit 0 ;;
-esac
-
-command -v ddcutil >/dev/null || exit 0
-exec 9>"$run/ddc-state.lock"
-flock 9 || exit 0
-if [ ! -s "$run/ddc-map" ]; then
-    ddcutil detect --terse 2>/dev/null | awk '
-        /^Display/ { ok = 1; bus = "" } /^Invalid/ { ok = 0 }
-        ok && /I2C bus:/ { sub(/.*i2c-/, ""); bus = $0 }
-        ok && /DRM.connector:/ { c = $NF; sub(/^card[0-9]+-/, "", c); if (bus != "") print c, bus }
-    ' >"$run/ddc-map"
-fi
-bus=$(awk -v o="$out" '$1 == o { print $2; exit }' "$run/ddc-map")
-[ -n "$bus" ] || exit 0
-cur_file="$run/ddc-cur-$bus"
-tgt_file="$run/ddc-target-$bus"
-cur=
-max=
-if [ -r "$cur_file" ]; then
-    read -r cur max <"$cur_file" || true
-fi
-case "$cur$max" in
-    ""|*[!0-9]*)
-        set -- $(ddcutil --bus "$bus" getvcp 10 --terse 2>/dev/null)
-        cur=${4:-}; max=${5:-}
+    eDP*|LVDS*|DSI*)
+        brightnessctl -e4 -n2 set "5%$sign" >/dev/null 2>&1 || exit 0
+        pct=$(brightnessctl -m 2>/dev/null | awk -F, 'NR==1 { gsub(/%/, "", $4); print $4 }')
+        ;;
+    *)
+        command -v ddcutil >/dev/null || exit 0
+        bus=$(ddcutil detect --terse 2>/dev/null | awk -v o="$out" '
+            /^Display/ { bus = "" } /^Invalid/ { bus = "" }
+            /I2C bus:/ { sub(/.*i2c-/, ""); bus = $0 }
+            /DRM.connector:/ { c = $NF; sub(/^card[0-9]+-/, "", c); if (c == o) { print bus; exit } }
+        ')
+        case "$bus" in ""|*[!0-9]*) exit 0 ;; esac
+        values=$(ddcutil --bus "$bus" getvcp 10 --terse 2>/dev/null) || exit 0
+        read -r _ _ _ cur max <<EOF
+$values
+EOF
+        case "$cur:$max" in :*|*:|*[!0-9:]*) exit 0 ;; esac
+        [ "$max" -gt 0 ] || exit 0
+        step=$(( (max * 5 + 50) / 100 )); [ "$step" -ge 1 ] || step=1
+        if [ "$sign" = + ]; then new=$((cur + step)); else new=$((cur - step)); fi
+        [ "$new" -gt "$max" ] && new=$max
+        [ "$new" -lt 0 ] && new=0
+        ddcutil --bus "$bus" --noverify --sleep-multiplier 0.4 setvcp 10 "$new" >/dev/null 2>&1 || exit 0
+        pct=$(( (new * 100 + max / 2) / max ))
         ;;
 esac
-case "$cur$max" in ""|*[!0-9]*) exit 0 ;; esac
-[ "$max" -gt 0 ] || exit 0
-step=$(( (max * 5 + 50) / 100 )); [ "$step" -ge 1 ] || step=1
-if [ "$sign" = + ]; then new=$((cur + step)); else new=$((cur - step)); fi
-[ "$new" -gt "$max" ] && new=$max
-[ "$new" -lt 0 ] && new=0
-printf '%s %s\n' "$new" "$max" >"$cur_file"
-printf '%s\n' "$new" >"$tgt_file"
-printf '%s %s\n' "$out" "$(( (new * 100 + max / 2) / max ))" >"$run/brightness"
-exec 9>&-
-
-(
-    exec 8>"$run/ddc-apply-$bus.lock"
-    flock -n 8 || exit 0
-    last=""
-    while :; do
-        want=$(cat "$tgt_file" 2>/dev/null)
-        case "$want" in ""|*[!0-9]*) break ;; esac
-        [ "$want" = "$last" ] && break
-        ddcutil --bus "$bus" --noverify --sleep-multiplier 0.4 setvcp 10 "$want" >/dev/null 2>&1 || break
-        last=$want
-    done
-) </dev/null >/dev/null 2>&1 &
+case "$pct" in ""|*[!0-9]*) exit 0 ;; esac
+printf '%s %s\n' "$out" "$pct" >"$run/brightness"

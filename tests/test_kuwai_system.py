@@ -34,6 +34,9 @@ def make_stable_repo(tmp_path: Path):
         p.write_text("#!/bin/sh\necho v1\n")
         p.chmod(0o755)
     (repo / "greeter/hyprland.lua").write_text("return 1\n")
+    (repo / "lib/brightness").mkdir(parents=True)
+    for name in ("brightness.py", "brightness-client.py"):
+        shutil.copyfile(ROOT / "lib/brightness" / name, repo / "lib/brightness" / name)
     (repo / "shell-auth/shell.qml").write_text("import QtQuick\nItem { property int v: 1 }\n")
     (repo / "bin/kuwai-auth-ctl").write_text("#!/bin/sh\necho auth-v1\n")
     (repo / "bin/kuwai-auth-ctl").chmod(0o755)

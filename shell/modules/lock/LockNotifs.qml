@@ -28,7 +28,7 @@ Column {
     function key(i) { return i.groupKey || (i.nid + ":" + i.time); }
     // Newest first, one entry per group: { k, item (the newest), count }.
     readonly property var groups: {
-        const out = [], at = {};
+        const out = [], at = Object.create(null);
         for (const i of Notifs.items.filter(notable).sort((a, b) => b.time - a.time)) {
             const k = key(i);
             if (at[k] === undefined) { at[k] = out.length; out.push({ k: k, item: i, count: 1 }); }
@@ -57,8 +57,13 @@ Column {
     Label { id: probeSub; visible: false; text: "Ag"; size: Theme.tSub; weight: Theme.wMedium }
     Label { id: probeHead; visible: false; text: "Ag"; size: Theme.tCallout; weight: Theme.wSemibold }
     Label { id: probeBody; visible: false; text: "Ag"; size: Theme.tBody; weight: Theme.wMedium }
-    readonly property var shownGroups: groups.slice(0, fits(groups.length, room, groups.slice(0, 3).map(cardHeight), spacing, probeBody.implicitHeight + Theme.s2))
-    readonly property var byKey: { const m = {}; for (const g of groups) m[g.k] = g; return m; }
+    readonly property bool privateStack: groups.length > 0 && groups.every(g => Notifs.lockHidden(g.item))
+    readonly property var shownGroups: privateStack ? [] : groups.slice(0, fits(groups.length, room, groups.slice(0, 3).map(cardHeight), spacing, probeBody.implicitHeight + Theme.s2))
+    readonly property var byKey: { const m = Object.create(null); for (const g of shownGroups) m[g.k] = g; return m; }
+
+    readonly property int remaining: groups.slice(shownGroups.length).reduce((n, group) => n + group.count, 0)
+    readonly property string summary: remaining === 0 ? "" : shownGroups.length ? remaining + " more"
+        : remaining === 1 ? "1 notification" : remaining + " notifications"
 
     // A code can sit in the title as well as the body ("123456 is your
     // code"), and the title is drawn on its own line: both are checked, both hidden.
@@ -115,6 +120,7 @@ Column {
     ListView {
         id: list
         width: parent.width
+        visible: stack.shownGroups.length > 0
         height: contentHeight
         interactive: false
         spacing: 8
@@ -274,7 +280,7 @@ Column {
                         }
                         Label {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: card.item.status || ""
+                            text: statusRow.visible ? card.item.status : ""
                             size: Theme.tSub; weight: Theme.wMedium
                             color: card.statusColor
                         }
@@ -320,16 +326,18 @@ Column {
     }
     Item {
         anchors.horizontalCenter: parent.horizontalCenter
-        visible: stack.groups.length > stack.shownGroups.length
+        visible: stack.remaining > 0 && height <= stack.room
         width: more.width + Theme.s5; height: more.height + Theme.s2
         GlassCard { anchors.fill: parent; radius: height / 2; tint: Theme.plated(stack.plate, Theme.platter.a); sheen: 0; darkRing: 0 }
         Label {
             id: more
             anchors.centerIn: parent
-            text: stack.shownGroups.length ? (stack.groups.length - stack.shownGroups.length) + " more"
-                : stack.groups.length === 1 ? "1 notification" : stack.groups.length + " notifications"
+            text: stack.summary
+            Accessible.role: Accessible.StaticText
+            Accessible.name: stack.summary
+            tabular: true
             size: Theme.tBody; weight: Theme.wMedium
-            color: Qt.rgba(1, 1, 1, 0.72)
+            color: Theme.textPrimary
         }
     }
 }

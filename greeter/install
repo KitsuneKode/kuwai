@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -eu
+set -euo pipefail
 SYS=""
 [ "$(id -u)" = 0 ] || SYS=${KUWAI_SYSROOT:?run with sudo}
 if [ -n "${SUDO_USER:-}" ]; then
@@ -41,23 +41,32 @@ sync_greeter() { if [ -z "$SYS" ]; then sudo -u "$USER_NAME" -H --preserve-env=H
 stage_code() {
     local out=$1 rev
     if [ $TRUST = 0 ]; then
-        cp -R -- "$KUWAI/shell" "$KUWAI/greeter" "$out/"
+        cp -R -- "$KUWAI/greeter" "$out/"
+        if command -v rsync >/dev/null; then
+            rsync -r --no-links "$KUWAI/shell/" "$out/shell/"
+        else
+            cp -R -- "$KUWAI/shell" "$out/"
+        fi
+        if [ -d "$KUWAI/lib/brightness" ]; then
+            mkdir "$out/lib"
+            cp -R -- "$KUWAI/lib/brightness" "$out/lib/"
+        fi
         rev="$(basename "$KUWAI"), root's checked copy"
     elif rev=$(as_user git -C "$KUWAI" rev-parse HEAD 2>/dev/null); then
-        if [ -n "$(as_user git -C "$KUWAI" status --porcelain -- shell greeter)" ] && [ $DIRTY = 0 ]; then
-            echo "shell/ or greeter/ has uncommitted changes: commit them, or pass --dirty to install the working tree" >&2
+        if [ -n "$(as_user git -C "$KUWAI" status --porcelain -- shell greeter lib/brightness)" ] && [ $DIRTY = 0 ]; then
+            echo "shell/, greeter/ or lib/brightness/ has uncommitted changes: commit them, or pass --dirty to install the working tree" >&2
             return 1
         fi
         if [ $DIRTY = 1 ]; then
-            (cd "$KUWAI" && tar -c shell greeter) | tar -x -C "$out"
+            (cd "$KUWAI" && tar -c shell greeter lib/brightness) | tar -x -C "$out"
             rev="$rev+dirty"
         else
-            as_user git -C "$KUWAI" archive HEAD shell greeter | tar -x -C "$out"
+            as_user git -C "$KUWAI" archive HEAD shell greeter lib/brightness | tar -x -C "$out"
         fi
     else
         rev=unknown
         [ $DIRTY = 1 ] || { echo "$KUWAI isn't a git checkout: pass --dirty to install it as it is" >&2; return 1; }
-        (cd "$KUWAI" && tar -c shell greeter) | tar -x -C "$out"
+        (cd "$KUWAI" && tar -c shell greeter lib/brightness) | tar -x -C "$out"
         rev="$rev+dirty"
     fi
     if [ -n "$(find "$out" ! -type f ! -type d)" ]; then
@@ -71,26 +80,19 @@ stage_code() {
 STAGED=""
 stage_once() {
     [ -n "$STAGED" ] && return 0
-    STAGED=$(mktemp -d) || exit 1
-    trap "rm -rf -- $(printf %q "$STAGED")" EXIT
-    stage_code "$STAGED" || exit 1
-    SUM=$(cd "$STAGED" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-64)
+    /usr/bin/python3 -I "$KUWAI/greeter/stage.py" check
+    if [ -z "$SYS" ]; then STAGED=$(mktemp -d /var/lib/.kuwai-stage.XXXXXXXX)
+    else STAGED=$(mktemp -d "$SYS/.kuwai-stage.XXXXXXXX"); fi
+    trap 'rm -rf -- "$STAGED"' EXIT
+    stage_code "$STAGED"
+    SUM=$("$KUWAI/greeter/sync" --stage-code "$STAGED") || exit 1
 }
 
 install_code() {
     stage_once
-    local src=$STAGED chown_to=(--chown=root:root)
-    [ -z "$SYS" ] || chown_to=()
+    /usr/bin/python3 -I "$KUWAI/greeter/stage.py" check
     install -d -m755 "${own[@]}" "$DEST"
-    [ -n "$SYS" ] || chown root:root "$DEST"
-    chmod 755 "$DEST"
-    rsync -r --delete --no-links "${chown_to[@]}" --chmod=Du=rwx,Dgo=rx,Fu=rw,Fgo=r "$src/shell/" "$DEST/shell/"
-    [ -n "$SYS" ] || chown -R root:root "$DEST/shell"
-    for f in start session-start compositor-start keys wait-drm login-recover; do
-        install -m755 "${own[@]}" "$src/greeter/$f" "$DEST/$f"
-    done
-    install -m644 "${own[@]}" "$src/greeter/hyprland.lua" "$DEST/hyprland.lua"
-    install -m644 "${own[@]}" "$src/code-revision" "$DEST/code-revision"
+    /usr/bin/python3 -I "$KUWAI/greeter/stage.py" publish "$STAGED" "$SUM"
     [ ! -L "$DEST/home" ] || { echo "refused: $DEST/home is a symlink" >&2; exit 1; }
     if greeter_group; then
         install -d -m2750 -o "$USER_NAME" -g greeter "$DEST/home"
@@ -104,13 +106,13 @@ install_code() {
         old=$DEST/${pair%%:*}; new=$DEST/home/${pair#*:}
         if [ -f "$old" ] && [ ! -L "$old" ]; then
             if [ ! -e "$new" ] && [ ! -L "$new" ]; then
-                tmp_mig=$(mktemp "$DEST/home/.mig.XXXXXX")
+                tmp_mig=$(mktemp "$DEST/.mig.XXXXXX")
                 if [ -z "$SYS" ]; then
                     install -m644 -o "$USER_NAME" "$old" "$tmp_mig"
                 else
                     install -m644 "$old" "$tmp_mig"
                 fi
-                mv -n -- "$tmp_mig" "$new"
+                mv -nT -- "$tmp_mig" "$new"
                 rm -f -- "$tmp_mig"
             fi
             rm -f "$old"
@@ -199,6 +201,7 @@ if [ $MODE = undo ]; then
         echo "Put back /etc/pam.d/greetd and /etc/greetd/config.toml by hand if you changed them; greetd is left as it is." >&2
         exit 1
     fi
+    /usr/bin/python3 -I "$KUWAI/greeter/stage.py" check
     was=""
     skipped=0
     failed=0

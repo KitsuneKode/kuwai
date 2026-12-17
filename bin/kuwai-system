@@ -6,6 +6,8 @@ import json
 import os
 from pathlib import Path
 import re
+import runpy
+from types import SimpleNamespace
 import shutil
 import stat
 import subprocess
@@ -22,7 +24,10 @@ GIT_SAFE = [
     "-c", "protocol.ext.allow=never",
     "-c", "advice.detachedHead=false",
 ]
-GREETER_SCRIPTS = ("start", "session-start", "compositor-start", "keys", "wait-drm", "login-recover")
+STAGE_LIB = Path(__file__).resolve().parents[1] / "greeter/stage.py"
+staging = SimpleNamespace(**runpy.run_path(str(STAGE_LIB)))
+APPLY_LIBRARY = "__name__ = 'stage'\n" + STAGE_LIB.read_text()
+BOOTSTRAP_VERIFIER = Path(__file__).resolve().with_name("kuwai-verify")
 
 
 def sysroot_path(rel: str) -> Path:
@@ -226,7 +231,7 @@ def resolve_target(mode: str, tag_ref: str, for_sync: bool):
         rev = git_head(real)
         if not rev:
             raise RuntimeError(f"--trust-clone: {real} isn't a git checkout")
-        tracked = ["shell", "greeter", "shell-auth", "bin/kuwai-auth-ctl", "bin/kuwai-update-root", "system", "systemd/kuwai-auth.service"]
+        tracked = ["shell", "greeter", "lib/brightness", "shell-auth", "bin/kuwai-auth-ctl", "bin/kuwai-update-root", "system", "systemd/kuwai-auth.service"]
         if for_sync and not git_is_clean(real, tracked):
             raise RuntimeError(f"--trust-clone: {real} has uncommitted changes in root-owned sources")
         return {"channel": "checkout", "ref": "HEAD", "rev": rev, "short": rev[:8], "source": str(real), "git_repo": str(real)}
@@ -272,37 +277,52 @@ def read_target_tree_sha(target: dict, subtree: str, exclude_names=(), suffix=""
 
 def inspect_greeter(target: dict) -> dict:
     dest = greeter_dir()
-    if not dest.is_dir():
-        return {"state": "not_installed", "drifted": False, "path": str(dest)}
-    rev_file = dest / "code-revision"
-    installed = ""
-    if rev_file.is_file():
-        try:
-            installed = rev_file.read_text(encoding="utf-8", errors="replace").splitlines()[0].strip()
-        except (OSError, IndexError):
-            installed = ""
+    top = sysroot_path("/")
+    uid = os.geteuid() if os.environ.get("KUWAI_SYSROOT") else 0
     target_rev = target.get("rev", "")
-    commits_behind = None
-    if not installed:
-        state = "drifted"
-    elif installed in (target_rev, f"{target_rev}, root's checked copy") and (dest / "shell/shell.qml").is_file():
-        state = "current"
-    else:
-        state = "drifted"
-        clean_rev = installed.split("+", 1)[0]
-        if target.get("git_repo") and clean_rev and target_rev:
-            r = git(Path(target["git_repo"]), "rev-list", "--count", f"{clean_rev}..{target_rev}")
-            if r.returncode == 0 and r.stdout.strip().isdigit() and int(r.stdout.strip()) > 0:
-                commits_behind = int(r.stdout.strip())
-    info = {
-        "state": state,
-        "drifted": state == "drifted",
-        "path": str(dest),
-        "installed": installed or "unknown",
-        "target": target_rev,
-    }
-    if commits_behind is not None:
-        info["commits_behind"] = commits_behind
+    stable = target_rev if target["channel"] == "stable" else git_head(stable_dir())
+    info = {"path": str(dest), "target": target_rev, "stable": stable, "installed": "unknown",
+            "manifest_valid": False, "manifest": "missing", "brightness_parity": False,
+            "state": "drifted", "drifted": True}
+    try:
+        staging.secure(dest, top, uid)
+        if not dest.exists():
+            return dict(info, state="not_installed", drifted=False)
+        names = [name for name in staging.CODE if os.path.lexists(dest / name)]
+        actual = staging.inventory(dest, names, uid)
+        stamp = dest / staging.STAMP
+        staging.secure(stamp, top, uid)
+        installed = (dest / "code-revision").read_text(errors="replace").strip() if "code-revision" in actual else ""
+        info["installed"] = installed or "unknown"
+    except (OSError, RuntimeError) as exc:
+        return dict(info, manifest="invalid", error=str(exc))
+    if stamp.exists():
+        info["manifest"] = "invalid"
+        try:
+            recorded = json.loads(stamp.read_bytes())
+            if not isinstance(recorded, dict) or not all(isinstance(v, str) for v in recorded.values()):
+                raise ValueError("Invalid manifest format")
+            info["changed"] = sorted(k for k in actual.keys() | recorded.keys() if actual.get(k) != recorded.get(k))
+            if not info["changed"] and all(k in actual for k in (*staging.SCRIPTS, "hyprland.lua", "code-revision", "shell/shell.qml")):
+                info.update(manifest="valid", manifest_valid=True)
+        except (OSError, ValueError) as exc:
+            info["error"] = str(exc)
+    brightness = {}
+    for name in staging.MODULES:
+        path = "lib/brightness/" + name
+        expected = read_target_file(target, path)
+        brightness[name] = {"installed": actual.get(path), "target": sha256_bytes(expected) if expected is not None else None}
+    info["brightness"] = brightness
+    info["brightness_parity"] = all(m["installed"] == m["target"] for m in brightness.values())
+    clean_rev = installed.split("+", 1)[0]
+    if target.get("git_repo") and re.fullmatch(r"[0-9a-f]{40,64}", clean_rev) and clean_rev != target_rev:
+        r = git(Path(target["git_repo"]), "rev-list", "--count", f"{clean_rev}..{target_rev}")
+        if r.returncode == 0 and r.stdout.strip().isdigit() and int(r.stdout.strip()) > 0:
+            info["commits_behind"] = int(r.stdout.strip())
+    matches = installed in (target_rev, f"{target_rev}, root's checked copy")
+    info["revision_matches"] = matches
+    if matches and info["manifest_valid"] and info["brightness_parity"]:
+        info.update(state="current", drifted=False)
     return info
 
 
@@ -444,11 +464,23 @@ def extract_target(target: dict, stage: Path, subpaths: list) -> None:
                 for member in tf.getmembers():
                     if not (member.isfile() or member.isdir()):
                         raise RuntimeError(f"Refusing non-regular entry in archive: {member.name}")
-                tf.extractall(stage)
+                tf.extractall(stage, filter="data")
     else:
         src = Path(target["source"])
+        top = sysroot_path("/")
+        uid = os.geteuid() if os.environ.get("KUWAI_SYSROOT") else 0
+        if not target.get("fetch_release") and (
+            src.parent != lib_current_dir().parent / "releases" or not RELEASE_TAG_RE.fullmatch(src.name)
+        ):
+            raise RuntimeError("Source is outside the installed releases")
         for sub in subpaths:
             s = src / sub
+            if not target.get("fetch_release"):
+                staging.secure(s, top, uid)
+                if s.is_dir():
+                    staging.inventory(s, ["."], uid, verify_paths_only=True)
+            elif s.is_symlink() or s.resolve() != s:
+                raise RuntimeError(f"Refusing linked source: {s}")
             d = stage / sub
             if s.is_dir():
                 shutil.copytree(s, d, symlinks=True)
@@ -462,6 +494,8 @@ def stage_pieces(target: dict, drifted: list, stage: Path) -> dict:
     needed = set()
     if "greeter" in drifted:
         needed.update(["shell", "greeter"])
+        if any(read_target_file(target, f"lib/brightness/{name}") is not None for name in staging.MODULES):
+            needed.update(f"lib/brightness/{name}" for name in staging.MODULES)
     if "auth" in drifted:
         needed.update(["shell-auth", "bin/kuwai-auth-ctl", "shell/assets/fonts", "systemd/kuwai-auth.service"])
     if "units" in drifted:
@@ -472,24 +506,17 @@ def stage_pieces(target: dict, drifted: list, stage: Path) -> dict:
     if "shell" in needed:
         needed.discard("shell/assets/fonts")
     extract_target(target, stage, sorted(needed))
-    manifest = {"pieces": drifted, "digests": {}}
+    payload = stage / "_system"
+    payload.mkdir()
+    manifest = {}
 
     if "greeter" in drifted:
-        gstage = stage / "_greeter"
-        shutil.copytree(stage / "shell", gstage / "shell")
-        gstage_g = gstage / "greeter"
-        gstage_g.mkdir(parents=True, exist_ok=True)
-        for name in GREETER_SCRIPTS:
-            shutil.copy2(stage / "greeter" / name, gstage_g / name)
-            (gstage_g / name).chmod(0o755)
-        shutil.copy2(stage / "greeter/hyprland.lua", gstage_g / "hyprland.lua")
-        rev_text = f"{target['rev']}, root's checked copy\n" if target["channel"] == "release" else f"{target['rev']}\n"
-        (gstage / "code-revision").write_text(rev_text, encoding="utf-8")
-        assert_only_plain_files(gstage)
-        manifest["digests"]["greeter"] = tree_sha256(gstage)
+        rev_text = f"{target['rev']}, root's checked copy" if target["channel"] == "release" else target["rev"]
+        (stage / "code-revision").write_text(rev_text + "\n")
+        manifest["greeter"] = staging.prepare(stage, stage / "_greeter")
 
     if "auth" in drifted:
-        astage = stage / "_auth"
+        astage = payload / "shell-auth"
         shutil.copytree(stage / "shell-auth", astage)
         fonts_dst = astage / "assets/fonts"
         fonts_dst.mkdir(parents=True, exist_ok=True)
@@ -501,166 +528,90 @@ def stage_pieces(target: dict, drifted: list, stage: Path) -> dict:
         (astage / "kuwai-auth-ctl").chmod(0o755)
         assert_only_plain_files(astage)
         unit_raw = (stage / "systemd/kuwai-auth.service").read_bytes()
-        unit_file = stage / "_kuwai-auth.service"
+        unit_file = payload / "kuwai-auth.service"
         unit_file.write_bytes(pinned_auth_unit_bytes(unit_raw))
-        manifest["digests"]["auth_tree"] = tree_sha256(astage)
-        manifest["digests"]["auth_unit"] = sha256_file(unit_file)
 
     if "units" in drifted:
-        ustage = stage / "_units"
-        ustage.mkdir(parents=True, exist_ok=True)
-        for rel, mode in (
-            ("system/kuwai-wake-root", 0o755),
-            ("system/kuwai-wake.path", 0o644),
-            ("system/kuwai-wake.service", 0o644),
-        ):
-            dst = ustage / Path(rel).name
-            shutil.copy2(stage / rel, dst)
-            dst.chmod(mode)
-        assert_only_plain_files(ustage)
-        manifest["digests"]["units"] = tree_sha256(ustage)
+        for path in wake_paths().values():
+            shutil.copyfile(stage / "system" / path.name, payload / path.name)
 
     if "updater" in drifted:
-        upfile = stage / "_kuwai-update-root"
-        shutil.copy2(stage / "bin/kuwai-update-root", upfile)
-        upfile.chmod(0o755)
-        manifest["digests"]["updater"] = sha256_file(upfile)
+        shutil.copyfile(stage / "bin/kuwai-update-root", payload / "kuwai-update-root")
 
+    if any(payload.iterdir()):
+        manifest["system"] = staging.digest(payload, ["."])
     return manifest
 
 
 ROOT_APPLY_SCRIPT = r"""
-set -eu
-STAGE=$1
-SYSROOT=$2
-GREETER_DIR=$3
-AUTH_DIR=$4
-AUTH_UNIT=$5
-WAKE_BIN=$6
-WAKE_PATH=$7
-WAKE_SVC=$8
-UPDATER_BIN=$9
-shift 9
-GREETER_SHA=$1
-AUTH_TREE_SHA=$2
-AUTH_UNIT_SHA=$3
-UNITS_SHA=$4
-UPDATER_SHA=$5
-shift 5
-if [ "$(id -u)" -eq 0 ] && { [ -n "$SYSROOT" ] || [ "$GREETER_DIR" != /var/lib/kuwai-greeter ]; }; then
-    echo "refusing overridden install paths as root" >&2
-    exit 1
-fi
-if [ "$#" -gt 0 ]; then
-    verifier=$1
-    shift
-    /usr/bin/python3 -I "$verifier" install "$@" >&2
-fi
+def apply():
+    stage, prefix, dest, manifest, *release = sys.argv[1:]
+    top = Path(prefix or "/")
+    uid = os.geteuid()
+    os.umask(0o022)
+    if uid == 0:
+        if prefix or dest != "/var/lib/kuwai-greeter":
+            raise RuntimeError("Refusing overridden install paths as root")
+        os.environ["PATH"] = "/usr/bin:/bin"
+    stage = Path(stage)
+    dest = Path(dest)
+    hashes = json.loads(manifest)
+    paths = {
+        "shell-auth": top / "usr/local/share/kuwai/shell-auth",
+        "kuwai-auth.service": top / "etc/systemd/user/kuwai-auth.service",
+        "kuwai-wake-root": top / "usr/local/libexec/kuwai-wake-root",
+        "kuwai-wake.path": top / "etc/systemd/system/kuwai-wake.path",
+        "kuwai-wake.service": top / "etc/systemd/system/kuwai-wake.service",
+        "kuwai-update-root": top / "usr/local/lib/kuwai/kuwai-update-root",
+    }
+    if "greeter" in hashes:
+        check_dest(dest, top, uid)
+    if "system" in hashes:
+        for path in paths.values():
+            secure(path, top, uid)
+        if paths["shell-auth"].exists():
+            inventory(paths["shell-auth"], ["."], uid, verify_paths_only=True)
+    if release:
+        base = top / "usr/local/lib/kuwai"
+        secure(base / "releases", top, uid)
+        secure(base / "signers", top, uid)
+        if (base / "signers").exists():
+            inventory(base, ["signers"], uid, verify_paths_only=True)
+        if os.path.lexists(base / "current"):
+            verifier = (base / "current").resolve() / "bin/kuwai-verify"
+            if not verifier.is_relative_to(base / "releases"):
+                raise RuntimeError("Verifier is outside the installed releases")
+            secure(verifier, top, uid)
+            command = [str(verifier)]
+        else:
+            command = ["-c", release[0]]
+        subprocess.run(["/usr/bin/python3", "-I", *command, "install", *release[1:]],
+                       stdout=sys.stderr, check=True)
+    if "system" in hashes:
+        with tempfile.TemporaryDirectory(dir=top / "usr" if (top / "usr").is_dir() else top) as tmp:
+            payload = Path(tmp) / "payload"
+            copy_checked(stage / "_system", payload, hashes["system"],
+                         ("kuwai-update-root", "kuwai-wake-root", "shell-auth/kuwai-auth-ctl"))
+            for src in payload.iterdir():
+                path = paths[src.name]
+                path.parent.mkdir(parents=True, exist_ok=True)
+                with tempfile.TemporaryDirectory(dir=path.parent) as work:
+                    fresh = Path(work) / src.name
+                    if src.is_dir():
+                        shutil.copytree(src, fresh)
+                    else:
+                        shutil.copy2(src, fresh)
+                    swap(fresh, path)
+            if uid == 0 and (payload / "kuwai-wake.path").exists():
+                subprocess.run(["systemctl", "daemon-reload"], check=False)
+    if "greeter" in hashes:
+        publish(stage / "_greeter", dest, top, hashes["greeter"])
 
-tree_sum() {
-    (cd "$1" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -c1-64)
-}
-plain_only() {
-    [ -z "$(find "$1" ! -type f ! -type d)" ]
-}
-own_args() {
-    if [ -z "$SYSROOT" ] && [ "$(id -u)" -eq 0 ]; then
-        printf '%s' "root"
-    fi
-}
-OWN=$(own_args)
 
-if [ -n "$GREETER_SHA" ]; then
-    work=$(mktemp -d)
-    cp -RP --no-preserve=all "$STAGE/_greeter" "$work/g"
-    plain_only "$work/g" || { rm -rf "$work"; echo "greeter stage contained non-regular files" >&2; exit 1; }
-    got=$(tree_sum "$work/g")
-    [ "$got" = "$GREETER_SHA" ] || { rm -rf "$work"; echo "greeter stage changed after check" >&2; exit 1; }
-    if [ -n "$OWN" ]; then
-        chown -R root:root "$work/g"
-    fi
-    chmod -R u=rwX,go=rX "$work/g"
-    mkdir -p "$GREETER_DIR"
-    rm -rf "$GREETER_DIR/shell.new"
-    cp -a "$work/g/shell" "$GREETER_DIR/shell.new"
-    rm -rf "$GREETER_DIR/shell"
-    mv "$GREETER_DIR/shell.new" "$GREETER_DIR/shell"
-    for f in start session-start compositor-start keys wait-drm login-recover; do
-        if [ -n "$OWN" ]; then
-            install -o root -g root -m 0755 "$work/g/greeter/$f" "$GREETER_DIR/$f"
-        else
-            install -m 0755 "$work/g/greeter/$f" "$GREETER_DIR/$f"
-        fi
-    done
-    if [ -n "$OWN" ]; then
-        install -o root -g root -m 0644 "$work/g/greeter/hyprland.lua" "$GREETER_DIR/hyprland.lua"
-        install -o root -g root -m 0644 "$work/g/code-revision" "$GREETER_DIR/code-revision"
-    else
-        install -m 0644 "$work/g/greeter/hyprland.lua" "$GREETER_DIR/hyprland.lua"
-        install -m 0644 "$work/g/code-revision" "$GREETER_DIR/code-revision"
-    fi
-    rm -rf "$work"
-fi
-
-if [ -n "$AUTH_TREE_SHA" ]; then
-    rm -rf "$AUTH_DIR.new"
-    mkdir -p "$(dirname "$AUTH_DIR")" "$(dirname "$AUTH_UNIT")"
-    cp -RP --no-preserve=all "$STAGE/_auth" "$AUTH_DIR.new"
-    plain_only "$AUTH_DIR.new" || { rm -rf "$AUTH_DIR.new"; echo "auth stage contained non-regular files" >&2; exit 1; }
-    if [ -n "$OWN" ]; then
-        chown -R root:root "$AUTH_DIR.new"
-    fi
-    chmod -R u=rwX,go=rX "$AUTH_DIR.new"
-    chmod 0755 "$AUTH_DIR.new/kuwai-auth-ctl"
-    got=$(tree_sum "$AUTH_DIR.new")
-    [ "$got" = "$AUTH_TREE_SHA" ] || { rm -rf "$AUTH_DIR.new"; echo "auth stage changed after check" >&2; exit 1; }
-    u=$(mktemp)
-    cp -P -- "$STAGE/_kuwai-auth.service" "$u"
-    [ -f "$u" ] && [ ! -L "$u" ] || exit 1
-    [ "$(sha256sum "$u" | cut -c1-64)" = "$AUTH_UNIT_SHA" ] || { rm -rf "$AUTH_DIR.new" "$u"; echo "auth unit changed after check" >&2; exit 1; }
-    if [ -n "$OWN" ]; then
-        install -o root -g root -m 0644 "$u" "$AUTH_UNIT"
-    else
-        install -m 0644 "$u" "$AUTH_UNIT"
-    fi
-    rm -f "$u"
-    rm -rf "$AUTH_DIR"
-    mv "$AUTH_DIR.new" "$AUTH_DIR"
-fi
-
-if [ -n "$UNITS_SHA" ]; then
-    work=$(mktemp -d)
-    cp -RP --no-preserve=all "$STAGE/_units" "$work/u"
-    plain_only "$work/u" || { rm -rf "$work"; echo "units stage contained non-regular files" >&2; exit 1; }
-    got=$(tree_sum "$work/u")
-    [ "$got" = "$UNITS_SHA" ] || { rm -rf "$work"; echo "units stage changed after check" >&2; exit 1; }
-    mkdir -p "$(dirname "$WAKE_BIN")" "$(dirname "$WAKE_PATH")"
-    if [ -n "$OWN" ]; then
-        install -o root -g root -m 0755 "$work/u/kuwai-wake-root" "$WAKE_BIN"
-        install -o root -g root -m 0644 "$work/u/kuwai-wake.path" "$WAKE_PATH"
-        install -o root -g root -m 0644 "$work/u/kuwai-wake.service" "$WAKE_SVC"
-        systemctl daemon-reload 2>/dev/null || true
-    else
-        install -m 0755 "$work/u/kuwai-wake-root" "$WAKE_BIN"
-        install -m 0644 "$work/u/kuwai-wake.path" "$WAKE_PATH"
-        install -m 0644 "$work/u/kuwai-wake.service" "$WAKE_SVC"
-    fi
-    rm -rf "$work"
-fi
-
-if [ -n "$UPDATER_SHA" ]; then
-    u=$(mktemp)
-    cp -P -- "$STAGE/_kuwai-update-root" "$u"
-    [ -f "$u" ] && [ ! -L "$u" ] || exit 1
-    [ "$(sha256sum "$u" | cut -c1-64)" = "$UPDATER_SHA" ] || { rm -f "$u"; echo "updater changed after check" >&2; exit 1; }
-    mkdir -p "$(dirname "$UPDATER_BIN")"
-    if [ -n "$OWN" ]; then
-        install -o root -g root -m 0755 "$u" "$UPDATER_BIN"
-    else
-        install -m 0755 "$u" "$UPDATER_BIN"
-    fi
-    rm -f "$u"
-fi
+try:
+    apply()
+except (OSError, RuntimeError, subprocess.CalledProcessError) as exc:
+    sys.exit(f"kuwai system: {exc}")
 """
 
 
@@ -704,6 +655,8 @@ def print_status_text(report: dict) -> None:
                 behind = info.get("commits_behind")
                 if behind is not None:
                     extra = f" ({behind} commits behind {t['channel']})"
+                elif info.get("revision_matches"):
+                    extra = " (brightness differs)" if not info["brightness_parity"] else f" (manifest {info['manifest']})"
                 else:
                     extra = f" ({info.get('installed', 'unknown')[:8]} != {t['short']})"
             print(f"  ✗ {labels[key]}: drifted{extra}")
@@ -726,6 +679,9 @@ def print_status_check(report: dict) -> None:
             behind = info.get("commits_behind")
             if behind is not None:
                 print(f"warn\tgreeter is {behind} commits behind {t['channel']} (kuwai system sync{flag})")
+            elif info.get("revision_matches"):
+                reason = "brightness differs" if not info["brightness_parity"] else f"manifest {info['manifest']}"
+                print(f"warn\tgreeter {reason} (kuwai system sync{flag})")
             else:
                 print(f"warn\tgreeter lags behind {t['channel']} (kuwai system sync{flag})")
         elif key == "auth":
@@ -782,7 +738,7 @@ def cmd_sync(args) -> int:
             return prepared.returncode
         release = json.loads(prepared.stdout)
         target["source"] = release["stage"]
-        return sync_target(args, target, [release["verifier"], *release["args"]])
+        return sync_target(args, target, [BOOTSTRAP_VERIFIER.read_text(), *release["args"]])
 
 
 def sync_target(args, target, install_release) -> int:
@@ -810,28 +766,9 @@ def sync_target(args, target, install_release) -> int:
             print(f"kuwai system sync: {exc}", file=sys.stderr)
             return 1
 
-        d = manifest["digests"]
-        wp = wake_paths()
         cmd = [
-            *as_root_prefix(),
-            "/bin/sh",
-            "-c",
-            ROOT_APPLY_SCRIPT,
-            "kuwai-system-apply",
-            str(stage),
-            os.environ.get("KUWAI_SYSROOT", ""),
-            str(greeter_dir()),
-            str(auth_pinned_dir()),
-            str(auth_unit_path()),
-            str(wp["root_bin"]),
-            str(wp["path_unit"]),
-            str(wp["service_unit"]),
-            str(updater_path()),
-            d.get("greeter", ""),
-            d.get("auth_tree", ""),
-            d.get("auth_unit", ""),
-            d.get("units", ""),
-            d.get("updater", ""),
+            *as_root_prefix(), "/usr/bin/python3", "-I", "-c", APPLY_LIBRARY + ROOT_APPLY_SCRIPT, str(stage),
+            os.environ.get("KUWAI_SYSROOT", ""), str(greeter_dir()), json.dumps(manifest),
             *install_release,
         ]
         r = subprocess.run(cmd, check=False)
