@@ -263,6 +263,7 @@ unknown_command() {
 }
 
 case ${1:-} in
+    report) shift; exec "$KUWAI/bin/kuwai-doctor" --report "$@" ;;
     preview) shift; exec "$KUWAI/bin/kuwai-preview" "$@" ;;
     channel)
         mkdir -p "$STATE_DIR"

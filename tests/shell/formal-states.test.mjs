@@ -6,7 +6,7 @@ import { createRegistry } from "../../shell/services/controlsRegistry.mjs";
 const ROOT = join(import.meta.dir, "..", "..");
 
 describe("formal state-machine verification (bin/kuwai-verify-states)", () => {
-    test("proves all invariants across all 5 state machines and catches all 5 seeded mutations", () => {
+    test("proves all invariants across six state machines and catches every seeded mutation", () => {
         const res = spawnSync(join(ROOT, "bin/kuwai-verify-states"), ["--self-test", "--json"], {
             cwd: ROOT,
             encoding: "utf8",
@@ -22,6 +22,7 @@ describe("formal state-machine verification (bin/kuwai-verify-states)", () => {
             [82, 322],
             [160, 24],
             [2304, 0],
+            [20, 160],
         ]);
         expect(data.results.map(r => r.name)).toEqual([
             "actConfirm",
@@ -29,13 +30,17 @@ describe("formal state-machine verification (bin/kuwai-verify-states)", () => {
             "dismiss",
             "controlsRegistry",
             "idleLadder",
+            "lockLifecycle",
         ]);
         for (const r of data.results) expect(r.ok).toBe(true);
         expect(data.selfTests.map(s => s.property)).toEqual([
             "replay_consumed", "original_snapshot_clobbered", "escape_leaked_below_top",
             "secret_leaked_in_snapshot", "lock_guarantee_broken",
             "holdsUnlocked_left_steps", "stay_survives_manual_lock", "displays_kept_locked_screens_on",
+            "incorrect_consumption", "lock_lost",
         ]);
+        expect(data.selfTests.at(-2).counterexample).toEqual(["fill", "approve", "consume"]);
+        expect(data.selfTests.at(-1).counterexample).toEqual(["lock", "shell_crash"]);
         for (const s of data.selfTests) expect(s.caught).toBe(true);
     });
 

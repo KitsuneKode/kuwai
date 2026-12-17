@@ -320,3 +320,60 @@ def test_status_checks_activation_even_when_files_match(monkeypatch):
     report = compute(dict(channel="stable", ref="stable", rev="abc", short="abc", source="fixture"))
     assert not report["drifted"]
     assert not report["in_sync"] and not report["service_ok"] and report["service_error"]
+
+
+def test_status_rejects_metadata_drift_with_unchanged_content(tmp_path):
+    repo, rev, _ = make_stable_repo(tmp_path)
+    root = tmp_path / "sysroot"
+    populate_drifted_sysroot(root, rev)
+    env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "KUWAI_SYSROOT": str(root),
+           "KUWAI_STABLE_DIR": str(repo), "KUWAI_SYSTEM_DIRECT": "1"}
+    result = run_kuwai(["system", "sync", "--stable", "--json"], env=env)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(run_kuwai(["system", "status", "--stable", "--json"], env=env).stdout)["metadata_ok"]
+    (root / "var/lib/kuwai-greeter/start").chmod(0o644)
+    (root / "usr/local/share/kuwai/shell-auth/shell.qml").chmod(0o666)
+    (root / "etc/systemd/system").chmod(0o775)
+    updater = root / "usr/local/lib/kuwai/kuwai-update-root"
+    saved = updater.rename(tmp_path / "helper")
+    updater.symlink_to(saved)
+    data = json.loads(run_kuwai(["system", "status", "--stable", "--json"], env=env).stdout)
+    assert not data["in_sync"] and not data["metadata_ok"]
+    for name, piece in data["pieces"].items():
+        assert not piece["metadata_ok"] and piece["drifted"]
+        assert piece["security_issues"] == data["security_issues"][name]
+        assert piece["security_issues"]
+
+
+def test_status_compares_greeter_to_target_even_when_manifest_matches(tmp_path):
+    import hashlib
+
+    repo, rev, _ = make_stable_repo(tmp_path)
+    root = tmp_path / "sysroot"
+    populate_drifted_sysroot(root, rev)
+    env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "KUWAI_SYSROOT": str(root),
+           "KUWAI_STABLE_DIR": str(repo), "KUWAI_SYSTEM_DIRECT": "1"}
+    assert run_kuwai(["system", "sync", "--stable"], env=env).returncode == 0
+    base = root / "var/lib/kuwai-greeter"
+    (base / "shell/shell.qml").write_bytes(b"changed")
+    manifest = base / "code-manifest.json"
+    hashes = json.loads(manifest.read_text())
+    hashes["shell/shell.qml"] = hashlib.sha256(b"changed").hexdigest()
+    manifest.write_text(json.dumps(hashes))
+    report = json.loads(run_kuwai(["system", "status", "--stable", "--json"], env=env).stdout)
+    assert report["metadata_ok"] and report["pieces"]["greeter"]["manifest_valid"]
+    assert not report["in_sync"] and report["drifted"] == ["greeter"]
+
+
+def test_status_rejects_unexpected_owner_and_group(tmp_path, monkeypatch):
+    import os
+    import runpy
+
+    monkeypatch.setenv("KUWAI_SYSROOT", str(tmp_path))
+    inspect = runpy.run_path(str(ROOT / "bin/kuwai-system"))["inspect_updater"]
+    for method in ("geteuid", "getegid"):
+        with monkeypatch.context() as patch:
+            wrong = getattr(os, method)() + 1
+            patch.setattr(os, method, lambda: wrong)
+            piece = inspect({})
+            assert not piece["metadata_ok"] and piece["drifted"] and piece["security_issues"]

@@ -7,6 +7,7 @@ kuwai — the desktop from the command line. This file is the Hyprland half; any
 command goes to the shell half, bin/kuwai-ctl (channel, promote, bar, notifs, timers, …).
 
   kuwai info                      version, mode, GPU, theme
+  kuwai report [--json]           save redacted diagnostics or print JSON
   kuwai doctor                    check config, session, scripts; exit 1 on problems
   kuwai mode [NAME|--pick|list]   focus · default · glass · gaming · battery
   kuwai display [NAME|list]       everyday · accurate · design · photo · video · movie · gaming · battery

@@ -11,7 +11,7 @@ in {
       default = pkgs.callPackage ./package.nix { };
       description = "The kuwai package to run.";
     };
-    systemd.enable = lib.mkEnableOption "the kuwai shell user service";
+    systemd.enable = lib.mkEnableOption "the kuwai shell and sleep guard user services";
     settings = lib.mkOption {
       type = lib.types.nullOr (lib.types.attrsOf json.type);
       default = null;
@@ -35,9 +35,25 @@ in {
         dofile(KUWAI_ROOT .. "/hypr/init.lua")
       '';
     };
+    systemd.user.services.kuwai-sleepguard = lib.mkIf cfg.systemd.enable {
+      Unit = {
+        Description = "kuwai sleep guard";
+        PartOf = [ "graphical-session.target" ];
+        After = [ "graphical-session.target" ];
+        StartLimitIntervalSec = 0;
+      };
+      Service = {
+        ExecStart = "${cfg.package}/bin/kuwai-sleepguard ${cfg.package}/bin/kuwai";
+        Restart = "always";
+        RestartSec = 1;
+        Slice = "session.slice";
+      };
+      Install.WantedBy = [ "graphical-session.target" ];
+    };
     systemd.user.services.kuwai-shell = lib.mkIf cfg.systemd.enable {
       Unit = {
         Description = "kuwai shell";
+        Wants = [ "kuwai-sleepguard.service" ];
         PartOf = [ "graphical-session.target" ];
         After = [ "graphical-session.target" ];
         ConditionEnvironment = "WAYLAND_DISPLAY";

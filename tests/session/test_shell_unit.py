@@ -273,3 +273,12 @@ def test_what_the_shell_opens_goes_before_the_session_under_memory_pressure():
     for path in ("shell/services/Apps.qml", "bin/kuwai-feeds"):
         assert '"--property=OOMScoreAdjust=500"' in (REPO / path).read_text(), path
     assert "OOMScoreAdjust" not in "".join(unit("kuwai-shell.service")), "the shell keeps the manager's default"
+
+
+def test_app_launches_scrub_preview_roots():
+    src = (REPO / "shell/services/Apps.qml").read_text()
+    unset = re.search(r'UnsetEnvironment=([^"]+)', src).group(1).split()
+    for name in ("KUWAI_ROOT", "KUWAI_SHELL_ROOT"):
+        assert name in unset
+        assert f"{name}: null" in src
+    assert src.count("environment: scrub") == 3

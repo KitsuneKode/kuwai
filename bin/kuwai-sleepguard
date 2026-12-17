@@ -5,10 +5,49 @@ guard=""
 missed=0
 TITLE="The screen wasn’t locked before sleep"
 
+health_dir=${XDG_RUNTIME_DIR:-/run/user/$UID}/kuwai
+mkdir -p "$health_dir"
+
+health() {
+    local held=false tmp
+    if [ "$1" = held ]; then held=true; fi
+    printf 'kuwai-sleepguard: inhibitor %s\n' "$1" >&2
+    tmp=$(mktemp "$health_dir/.sleepguard.XXXXXXXX") || return
+    printf '{"status":"%s","held":%s}\n' "$1" "$held" >"$tmp" &&
+        mv -f "$tmp" "$health_dir/sleepguard-health.json"
+}
+
+supervise() {
+    local child="" fd ready delay=1 started
+    trap 'if [ -n "$child" ]; then kill "$child" 2>/dev/null; wait "$child" 2>/dev/null; fi; exit 0' TERM
+    health degraded
+    while :; do
+        exec {fd}< <(exec setpriv --pdeathsig KILL -- systemd-inhibit --what=sleep --mode=delay --who=kuwai \
+            --why="Lock the screen before sleeping" setpriv --pdeathsig KILL -- sh -c 'echo ready; exec sleep infinity')
+        child=$!
+        if read -r -t 3 ready <&"$fd" && [ "$ready" = ready ]; then
+            health held
+            started=$SECONDS
+            wait "$child"
+            if (( SECONDS - started >= 30 )); then delay=1; fi
+        else
+            kill -KILL "$child" 2>/dev/null
+            wait "$child" 2>/dev/null
+        fi
+        child=""
+        exec {fd}<&-
+        health degraded
+        sleep "$delay" &
+        child=$!
+        wait "$child"
+        child=""
+        if (( delay < 16 )); then delay=$((delay * 2)); fi
+    done
+}
+
 hold() {
     [ -n "$guard" ] && kill -0 "$guard" 2>/dev/null && return
-    setpriv --pdeathsig KILL -- systemd-inhibit --what=sleep --mode=delay --who=kuwai \
-        --why="Lock the screen before sleeping" setpriv --pdeathsig KILL -- sleep infinity &
+    supervise &
     guard=$!
 }
 
@@ -17,6 +56,7 @@ drop() {
     kill "$guard" 2>/dev/null
     wait "$guard" 2>/dev/null
     guard=""
+    health "${1:-released}"
 }
 
 UPTIME=${KUWAI_UPTIME_FILE:-/proc/uptime}
@@ -47,7 +87,7 @@ fresh_env() {
         case $line in
             WAYLAND_DISPLAY=*|DISPLAY=*|HYPRLAND_INSTANCE_SIGNATURE=*) export "${line?}" ;;
         esac
-    done < <(systemctl --user show-environment 2>/dev/null)
+    done < <(timeout -k 0.2 3 systemctl --user show-environment 2>/dev/null)
 }
 
 locked() { timeout --kill-after=0.2 "$1" "$KUWAI" lock --wait >/dev/null 2>&1; }
@@ -98,7 +138,7 @@ after_wake() {
     fi
 }
 
-trap 'drop; exit 0' TERM INT HUP
+trap 'drop degraded; exit 0' TERM INT HUP
 hold
 budget=$(budget_ms)
 while read -r line; do
@@ -107,5 +147,5 @@ while read -r line; do
         *PrepareForSleep*false*) after_wake ;;
     esac
 done < <(setpriv --pdeathsig KILL -- gdbus monitor --system --dest org.freedesktop.login1 --object-path /org/freedesktop/login1)
-drop
+drop degraded
 exit 1

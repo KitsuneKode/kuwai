@@ -17,7 +17,8 @@ Landed and promoted to `stable`:
 
 Remaining (toward public signed `v0.3.0`):
 - [ ] **Real-hardware verification:** Overnight NVIDIA soak (`bin/kuwai-soak --hours 8`), physical s2idle/deep sleep drain, real DDC brightness/DPMS wake, live Bluetooth multipoint handoff, live SongRec BT check.
-- [ ] **Cross-repo adoption (tracked in sister threads):** Wire `turn.v1` into `DictationLive.qml` once Shuush finalizes it; adopt `palette.v1.json` in `reaper-bridge`, `kura`, and `kittymux`.
+- [x] Shiori (`kura`) and Reaper (`reaper-bridge` and overlay) read kuwai’s `palette.v1.json` from the runtime directory and fall back to the saved palette.
+- [ ] Add `palette.v1.json` support to `kittymux` and wire `turn.v1` into `DictationLive.qml` once Shuush finalizes it.
 - [ ] **Public-launch gates:** Film clips strictly on the 3 licensed Wikimedia themes, rename Reaper (Cockos trademark), automated clean-Arch VM install check, and 5–10 external AMD/Intel/single-monitor testers before signed `v0.3.0`.
 
 ## STATE (2026-11-28, early) — what landed overnight, what is left

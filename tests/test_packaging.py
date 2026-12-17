@@ -38,3 +38,16 @@ def test_the_package_is_the_signed_release_and_sets_up_from_it():
     assert not (PKG / "kuwai-setup").exists(), "no wrapper that runs an unchecked clone"
     setup = (ROOT / "bin/kuwai-setup").read_text()
     assert '[ "$(id -u)" != 0 ] ||' in setup and 'SIGNERS=$HERE/release-signers' in setup
+
+
+def test_contract_runtime_and_independent_nix_sleep_guard():
+    assert "python-jsonschema" in array((PKG / "PKGBUILD").read_text(), "depends")
+    package = (ROOT / "nix/package.nix").read_text()
+    assert "systemd" in re.search(r"cp -R (.*)", package).group(1).split()
+    assert "kuwai-sleepguard" in package
+    module = (ROOT / "nix/hm-module.nix").read_text()
+    guard = module.split("systemd.user.services.kuwai-sleepguard =")[1].split("systemd.user.services.")[0]
+    assert 'Restart = "always"' in guard and "StartLimitIntervalSec = 0" in guard
+    assert 'Install.WantedBy = [ "graphical-session.target" ]' in guard
+    assert "kuwai-shell.service" not in guard
+    assert 'Wants = [ "kuwai-sleepguard.service" ]' in module

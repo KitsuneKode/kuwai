@@ -21,6 +21,8 @@
 
 kuwai is two parts: a Hyprland 0.57 session configured in Lua (`hypr/`) and a Quickshell shell (`shell/`) for the island, its panels, notifications, the lock screen and the login screen. One design system covers all of them ([docs/DESIGN.md](docs/DESIGN.md)).
 
+Four optional companions work with the island. **Reaper** captures and annotates screenshots and records the screen. **KirX** connects coding agents and their terminal panes. **Shuush** handles voice dictation. **Shiori** finds local files and screenshots. Run `kuwai suite status --json` to see which are installed.
+
 ## Highlights
 
 | Signal | Measured | Notes |

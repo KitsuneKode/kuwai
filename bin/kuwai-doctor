@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
+from datetime import datetime, timezone
 import json
 import os
+import shlex
 import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -117,11 +120,82 @@ def read(path):
         return ""
 
 
+def channel_integrity(live=None):
+    home = Path.home()
+    state = state_home() / "kuwai"
+    data = Path(os.environ.get("XDG_DATA_HOME") or home / ".local/share")
+    stable = Path(os.environ.get("KUWAI_STABLE_DIR") or data / "kuwai").resolve()
+    if read(state / "channel") != "stable" and not (live and Path(live).resolve().is_relative_to(stable)):
+        return check("channel-integrity", "skipped", "Stable channel inactive")
+    roots = [home / "Projects" / name for name in ("rice", "kuwai", "kittymux", "kirx")]
+    roots.append(home / ".t3/worktrees/rice")
+    dev = read(state / "dev-root")
+    if dev and Path(dev).is_absolute():
+        roots.append(Path(dev))
+    roots = [root.resolve() for root in roots]
+
+    def misplaced(path):
+        try:
+            target = path.resolve()
+            if target.is_relative_to(stable):
+                return False
+            if any(target.is_relative_to(root) for root in roots):
+                return True
+            if not target.exists() and any(part.startswith(("kuwai-preview", "preview-")) for part in target.parts):
+                return True
+            return any((parent / ".git").exists() and
+                       ((parent / "bin/kuwai").exists() or (parent / "bin/kirx-mcp").exists())
+                       for parent in target.parents)
+        except (OSError, RuntimeError, ValueError):
+            return True
+
+    def references_dev(value):
+        if not isinstance(value, str):
+            return False
+        value = value.replace("${HOME}", str(home)).replace("$HOME", str(home))
+        if value.startswith(("/", "~/")) and misplaced(Path(value).expanduser()):
+            return True
+        try:
+            words = shlex.split(value, comments=True)
+        except ValueError:
+            return False
+        return any(word.startswith(("/", "~/")) and misplaced(Path(word).expanduser()) for word in words)
+
+    problems = []
+    for name in ("kuwai", "kirx-mcp"):
+        link = home / ".local/bin" / name
+        if link.is_symlink():
+            if misplaced(link) or not link.exists():
+                problems.append(name)
+        elif link.is_file() and link.stat().st_size <= 16384 and references_dev(read(link)):
+            problems.append(name)
+    providers = Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config") / "kuwai/providers"
+    for path in sorted(providers.glob("*.json")):
+        if misplaced(path):
+            problems.append(path.name)
+            continue
+        if not path.is_file():
+            continue
+        try:
+            provider = json.loads(read(path))
+        except (ValueError, RecursionError):
+            continue
+        command = provider.get("command") if isinstance(provider, dict) else None
+        args = command if isinstance(command, list) else [command]
+        if any(references_dev(arg) for arg in args):
+            problems.append(path.name)
+    if problems:
+        return check("channel-integrity", "bad", "Stale or development references in " + ", ".join(problems),
+                     "Point these launchers and providers at the stable installation")
+    return check("channel-integrity", "ok", "Stable launchers and providers")
+
+
 def session():
     if not (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")):
         for name in ("config", "notifications", "notify-send", "kuwai-notify", "focus", "shell", "limits",
                      "compile", "kuwai-feeds.service", "kuwai-clipboard.service", "zapzap", "channel"):
             yield check(name, "skipped", "No desktop session")
+        yield channel_integrity()
         return
     if os.environ.get("KUWAI_IN_DOCTOR") != "1" and os.access(BIN / "kuwai", os.X_OK):
         os.environ.update(KUWAI_IN_DOCTOR="1", KUWAI_ROOT=str(ROOT))
@@ -181,11 +255,111 @@ def session():
         yield check("zapzap", "ok" if pid and not dunst else "bad", "notification routing", "kuwai restart")
     elif shutil.which("zapzap") or works("flatpak", "info", "com.rtosta.zapzap"):
         yield check("zapzap", "warn", "installed but inactive", "zapzap" if shutil.which("zapzap") else "flatpak run com.rtosta.zapzap")
+    yield channel_integrity(live)
     channel = read(state / "channel")
     yield check("channel", "ok", channel if channel in ("dev", "stable") else "default")
 
 
+def report_status(*args):
+    result = run([str(BIN / "kuwai"), *args, "--json"], timeout=90)
+    if result:
+        try:
+            data = json.loads(result.stdout)
+            if isinstance(data, dict):
+                return data
+        except (ValueError, RecursionError):
+            pass
+    return {}
+
+
+def log_excerpts(argv):
+    result = run(argv)
+    if not result or result.returncode:
+        return None
+    phrases = ("Configuration Loaded", "Failed to load", "TypeError", "ReferenceError", "SyntaxError",
+               "Binding loop", "inhibitor degraded", "inhibitor held", "inhibitor released",
+               "Main process exited", "Scheduled restart", "Failed with result", "Out of memory",
+               "segmentation fault", "permission denied", "timed out", "warning", "error", "failed")
+    return [next((text for text in phrases if text.lower() in line.lower()), "[redacted]")
+            for line in result.stdout.splitlines()[-40:]]
+
+
+def support_report(args):
+    if args not in ([], ["--json"]):
+        print("usage: kuwai report [--json]", file=sys.stderr)
+        return 2
+    os.environ["KUWAI_DOCTOR_NO_SMOKE"] = "1"
+    doctor = report_status("doctor")
+    suite = report_status("suite", "status")
+    system = report_status("system", "status")
+
+    def fields(source, names):
+        if not isinstance(source, dict):
+            return {}
+        return {key: source[key] for key in names if isinstance(source.get(key), bool)}
+
+    def section(source, key):
+        value = source.get(key)
+        return value if isinstance(value, dict) else {}
+
+    def version(value):
+        return version_number(value) if isinstance(value, str) else ""
+
+    versions = {"kuwai": version(read(ROOT / "VERSION"))}
+    checks = []
+    known = set(("distro hyprland quickshell pipewire tesseract pipewire.service xdg-desktop-portal.service "
+                 "xdg-desktop-portal-hyprland.service reaper-overlay kirx-mcp shuush kura greeter stack qt "
+                 "config notifications notify-send kuwai-notify focus shell limits compile kuwai-feeds.service "
+                 "kuwai-clipboard.service zapzap channel channel-integrity").split())
+    items = doctor.get("checks")
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, dict) or not isinstance(item.get("id"), str) or item["id"] not in known:
+            continue
+        name = item["id"]
+        if item.get("status") in ("ok", "bad", "warn", "skipped"):
+            checks.append({"id": name, "status": item["status"]})
+        if name in ("hyprland", "quickshell", "pipewire", "tesseract"):
+            versions[name] = version(item.get("message"))
+    tools = {}
+    for name in ("kuwai", "kirx", "reaper", "shuush", "kura"):
+        tool = section(section(suite, "tools"), name)
+        if tool:
+            tools[name] = fields(tool, ("installed", "available"))
+            tools[name]["version"] = version(tool.get("version"))
+            tools[name]["capabilities"] = fields(tool.get("capabilities"), ("ocr_select",))
+    pieces = {}
+    for name in ("greeter", "auth", "units", "updater"):
+        piece = section(section(system, "pieces"), name)
+        if piece:
+            pieces[name] = fields(piece, ("metadata_ok", "drifted", "manifest_valid", "brightness_parity"))
+            if piece.get("state") in ("current", "drifted", "not_installed", "unpinned"):
+                pieces[name]["state"] = piece["state"]
+    now = datetime.now(timezone.utc)
+    report = {
+        "created": now.isoformat(), "versions": versions,
+        "doctor": dict(fields(doctor, ("ok",)), checks=checks) if doctor else None,
+        "suite": {"tools": tools, "contracts": fields(suite.get("contracts"), ("ok",))} if suite else None,
+        "system": dict(fields(system, ("in_sync", "service_ok", "metadata_ok")), pieces=pieces) if system else None,
+        "journal": log_excerpts(["journalctl", "--user", "--no-pager", "-o", "cat", "-n", "40",
+                                 "-u", "kuwai-shell.service", "-u", "kuwai-sleepguard.service"]),
+        "shell_log": log_excerpts(["qs", "log", "-p", str(ROOT / "shell"), "--tail", "40"]),
+    }
+    content = json.dumps(report, indent=2)
+    if args:
+        print(content)
+    else:
+        directory = state_home() / "kuwai/reports"
+        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile("w", dir=directory, prefix=now.strftime("kuwai-report-%Y%m%dT%H%M%SZ-"),
+                                         suffix=".json", delete=False) as out:
+            print(content, file=out)
+        print(out.name)
+    return 0
+
+
 def main(args):
+    if args[:1] == ["--report"]:
+        return support_report(args[1:])
     machine = "--json" in args
     checks = [*dependencies(), *greeter(), *stack(), *session()]
     ok = all(item["status"] != "bad" for item in checks)

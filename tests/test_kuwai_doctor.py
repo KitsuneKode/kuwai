@@ -150,3 +150,73 @@ esac""")
     for name in ("shell", "notifications", "limits", "channel"):
         assert checks[name]["status"] == "ok"
     assert checks["kuwai-clipboard.service"]["status"] == "warn"
+
+
+def test_stable_channel_checks_launchers_and_provider_commands(tmp_path):
+    env = world(tmp_path)
+    state = tmp_path / ".local/state/kuwai"
+    state.mkdir(parents=True)
+    (state / "channel").write_text("stable")
+    dev = tmp_path / "custom-checkout"
+    (state / "dev-root").write_text(str(dev))
+    launch = tmp_path / ".local/bin"
+    launch.mkdir()
+    (launch / "kuwai").symlink_to(dev / "bin/kuwai")
+    (launch / "kirx-mcp").symlink_to(tmp_path / ".local/share/kuwai-preview/gone/bin/kirx-mcp")
+    providers = tmp_path / ".config/kuwai/providers"
+    providers.mkdir(parents=True)
+    (providers / "search.json").write_text(json.dumps({"command": ["python", str(dev / "search")]}))
+    (providers / "good.json").write_text(json.dumps({"command": ["/usr/bin/true"]}))
+
+    def integrity():
+        result = json.loads(doctor(env, "--json").stdout)
+        return next(item for item in result["checks"] if item["id"] == "channel-integrity")
+
+    item = integrity()
+    assert item["status"] == "bad"
+    assert all(name in item["message"] for name in ("kuwai", "kirx-mcp", "search.json"))
+    assert "good.json" not in item["message"] and str(tmp_path) not in item["message"]
+    (launch / "kuwai").unlink()
+    fake(launch / "kuwai", 'exec "$HOME/Projects/rice/bin/kuwai" "$@"')
+    assert "kuwai" in integrity()["message"]
+    (state / "channel").write_text("dev")
+    assert integrity()["status"] == "skipped"
+
+
+def test_report_is_private_redacted_and_tolerates_failed_checks(tmp_path):
+    env = world(tmp_path)
+    tools = tmp_path / "bin"
+    for name in ("kuwai", "kuwai-ctl", "kuwai-doctor"):
+        shutil.copy(ROOT / "bin" / name, tools)
+    for name in ("bash", "dirname", "readlink"):
+        (tools / name).symlink_to("/usr/bin/" + name)
+    (tmp_path / "lib").symlink_to(ROOT / "lib")
+    (tmp_path / "VERSION").write_text("0.2.1")
+    fake(tools / "Hyprland", 'echo "Hyprland 0.57.1 $API_TOKEN"')
+    fake(tools / "kuwai-suite", """
+[ "$*" = "status --json" ] || exit 2
+echo '{"tools":{"kirx":{"installed":true,"version":"1.2.3","path":"/home/alice/secret","token":"hidden_value"}}}'
+""")
+    fake(tools / "kuwai-system", """
+[ "$*" = "status --json" ] || exit 2
+echo '{"in_sync":false,"pieces":{"auth":{"state":"drifted","metadata_ok":false,"password":"hidden_value"}}}'
+exit 1
+""")
+    fake(tools / "journalctl", 'echo "inhibitor degraded Bearer hidden_value /home/alice/secret"')
+    fake(tools / "qs", 'echo "Failed to load /home/alice/secret?apiKey=$API_TOKEN"')
+    for args in (["--json"], []):
+        result = subprocess.run([tools / "kuwai", "report", *args], env=env, capture_output=True,
+                                text=True, timeout=12, check=True)
+        if args:
+            content = result.stdout
+        else:
+            path = Path(result.stdout.strip())
+            assert path.name.startswith("kuwai-report-") and path.stat().st_mode & 0o777 == 0o600
+            content = path.read_text()
+        assert "hidden_value" not in content + result.stderr and "/home/alice" not in content
+        report = json.loads(content)
+        assert report["versions"]["hyprland"] == "0.57.1"
+        assert report["doctor"]["ok"] is False and report["doctor"]["checks"]
+        assert report["suite"]["tools"]["kirx"]["version"] == "1.2.3"
+        assert report["system"]["pieces"]["auth"]["metadata_ok"] is False
+        assert report["journal"] == ["inhibitor degraded"] and report["shell_log"] == ["Failed to load"]

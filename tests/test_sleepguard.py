@@ -1,5 +1,5 @@
 """kuwai-sleepguard: sleep waits for a confirmed lock, never lets go of it unlocked, locks again on waking and says so, and runs as its own unit."""
-import os
+import json
 import re
 import subprocess
 import time
@@ -8,14 +8,21 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def run(tmp_path, lock_ok, events):
+def run(tmp_path, lock_ok, events, fail_first=""):
     bin_ = tmp_path / "bin"
     bin_.mkdir(exist_ok=True)
     log = tmp_path / "log"
     def stub(name, body):
         (bin_ / name).write_text("#!/bin/bash\n" + body)
         (bin_ / name).chmod(0o755)
-    stub("systemd-inhibit", f'echo hold >> {log}\ntrap \'echo release >> {log}; kill $s; exit 0\' TERM\nsleep 120 >/dev/null 2>&1 & s=$!; wait\n')
+    stub("systemd-inhibit", f"""
+echo hold >> {log}
+while [[ $1 == --* ]]; do shift; done
+{fail_first}
+trap 'echo release >> {log}; kill "$s"; exit 0' TERM
+"$@" & s=$!
+wait
+""")
     stub("busctl", 'echo "t 2000000"\n')
     stub("systemctl", 'echo WAYLAND_DISPLAY=wayland-test\n')
     stub("notify-send", f'echo "tell ${{@: -2:1}} · ${{@: -1}}" >> {log}\n')
@@ -24,7 +31,7 @@ def run(tmp_path, lock_ok, events):
         f'echo "/org/freedesktop/login1: org.freedesktop.login1.Manager.PrepareForSleep ({v},)"\n'
         for d, v in events) + "sleep 0.5\n")
     stub("kuwai", f'n=$(( $(cat {tmp_path}/n 2>/dev/null || echo 0) + 1 )); echo $n > {tmp_path}/n; echo "lock $n" >> {log}; {lock_ok}\n')
-    env = dict(os.environ, PATH=f"{bin_}:{os.environ['PATH']}")
+    env = {"HOME": str(tmp_path), "XDG_RUNTIME_DIR": str(tmp_path), "PATH": f"{bin_}:/usr/bin:/bin"}
     p = subprocess.run([str(ROOT / "bin/kuwai-sleepguard"), str(bin_ / "kuwai")], env=env, capture_output=True, text=True, timeout=30)
     return p.returncode, log.read_text().split("\n")[:-1]
 
@@ -104,3 +111,26 @@ def test_manual_sleep_requires_lock_confirmation(tmp_path):
         else:
             assert result.returncode == 0
             assert calls in (["lock --wait", "suspend"], ["lock --wait", "sleep"])
+
+def test_inhibitor_crash_degrades_then_reacquires(tmp_path):
+    health = tmp_path / "kuwai/sleepguard-health.json"
+    first = f"""
+if [[ ! -e {tmp_path}/attempt ]]; then
+    touch {tmp_path}/attempt
+    echo ready
+    sleep 0.2
+    exit 1
+fi
+cp {health} {tmp_path}/after
+"""
+    _, log = run(tmp_path, f"cp {health} {tmp_path}/recovered", [(1.8, "true")], first)
+    assert log[:2] == ["hold", "hold"]
+    assert json.loads((tmp_path / "after").read_text()) == {"status": "degraded", "held": False}
+    assert json.loads((tmp_path / "recovered").read_text())["held"] is True
+
+
+def test_inhibitor_failure_before_ready_never_reports_held(tmp_path):
+    health = tmp_path / "kuwai/sleepguard-health.json"
+    _, log = run(tmp_path, f"cp {health} {tmp_path}/failed", [(0.3, "true")], "exit 1")
+    assert log.count("hold") == 1
+    assert json.loads((tmp_path / "failed").read_text())["status"] == "degraded"

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Unified status and single-prompt sync for kuwai's root-owned pieces."""
 import argparse
+from functools import wraps
 import hashlib
 import json
 import os
@@ -275,10 +276,75 @@ def read_target_tree_sha(target: dict, subtree: str, exclude_names=(), suffix=""
     return tree_sha256(Path(target["source"]) / subtree, exclude_names=exclude_names, suffix=suffix)
 
 
+def verify_metadata(piece):
+    top = sysroot_path("/")
+    uid, gid = (os.geteuid(), os.getegid()) if top != Path("/") else (0, 0)
+
+    def secure(path):
+        staging.secure(path, top, uid)
+        for parent in (path, *path.parents):
+            if os.path.lexists(parent) and parent.lstat().st_gid != gid:
+                raise RuntimeError(f"Unexpected group: {parent}")
+            if parent == top:
+                break
+
+    def entry(path, directory=False, executable=False):
+        st = path.lstat()
+        correct_type = stat.S_ISDIR(st.st_mode) if directory else stat.S_ISREG(st.st_mode) and st.st_nlink == 1
+        mode = 0o755 if directory or executable else 0o644
+        if not correct_type or (st.st_uid, st.st_gid) != (uid, gid) or stat.S_IMODE(st.st_mode) != mode:
+            raise RuntimeError(f"Unexpected type, ownership or mode: {path}")
+        if directory:
+            for child in path.iterdir():
+                is_ctl = child == auth_pinned_dir() / "kuwai-auth-ctl"
+                entry(child, not is_ctl and stat.S_ISDIR(child.lstat().st_mode), is_ctl)
+
+    if piece == "greeter":
+        dest = greeter_dir()
+        secure(dest)
+        if not dest.exists():
+            return
+        base = staging.check_dest(dest, top, uid)
+        secure(base)
+        if base != dest:
+            entry(dest / "keys", executable=True)
+            for name in ("current", *staging.ENTRIES):
+                if (dest / name).lstat().st_gid != gid:
+                    raise RuntimeError(f"Unexpected group: {dest / name}")
+        for name in staging.ENTRIES:
+            if os.path.lexists(base / name):
+                entry(base / name, name in ("shell", "lib"), name in staging.SCRIPTS)
+        return
+    if piece == "auth":
+        paths = (auth_pinned_dir(), auth_unit_path())
+    elif piece == "units":
+        paths = tuple(wake_paths().values())
+    else:
+        paths = (updater_path(),)
+    for path in paths:
+        secure(path)
+        if path.exists():
+            entry(path, path == auth_pinned_dir(), path.name in ("kuwai-wake-root", "kuwai-update-root"))
+
+
+def verified(piece):
+    def decorate(inspect):
+        @wraps(inspect)
+        def checked(target):
+            try:
+                verify_metadata(piece)
+            except (OSError, RuntimeError) as exc:
+                return {"state": "drifted", "drifted": True, "metadata_ok": False, "security_issues": [str(exc)]}
+            return dict(inspect(target), metadata_ok=True, security_issues=[])
+        return checked
+    return decorate
+
+
+@verified("greeter")
 def inspect_greeter(target: dict) -> dict:
     dest = greeter_dir()
     top = sysroot_path("/")
-    uid = os.geteuid() if os.environ.get("KUWAI_SYSROOT") else 0
+    uid = os.geteuid() if top != Path("/") else 0
     target_rev = target.get("rev", "")
     stable = target_rev if target["channel"] == "stable" else git_head(stable_dir())
     info = {"path": str(dest), "target": target_rev, "stable": stable, "installed": "unknown",
@@ -323,14 +389,24 @@ def inspect_greeter(target: dict) -> dict:
     matches = installed in (target_rev, f"{target_rev}, root's checked copy")
     info["revision_matches"] = matches
     if matches and info["manifest_valid"] and info["brightness_parity"]:
-        info.update(state="current", drifted=False)
+        rows = [f"{actual[path]}  ./{path.removeprefix('shell/')}\n" for path in sorted(actual) if path.startswith("shell/")]
+        shell_matches = sha256_bytes("".join(rows).encode()) == read_target_tree_sha(target, "shell")
+        scripts_match = all(
+            (source := read_target_file(target, "greeter/" + name)) is not None
+            and actual.get(name) == sha256_bytes(source)
+            for name in (*staging.SCRIPTS, "hyprland.lua")
+        )
+        info["content_matches"] = shell_matches and scripts_match
+        if info["content_matches"]:
+            info.update(state="current", drifted=False)
     return info
 
 
+@verified("auth")
 def inspect_auth(target: dict) -> dict:
     pinned = auth_pinned_dir()
     unit = auth_unit_path()
-    if not pinned.is_dir():
+    if not pinned.is_dir() and not unit.exists():
         return {"state": "unpinned", "drifted": False, "path": str(pinned), "unit": str(unit)}
     installed_tree = tree_sha256(pinned, exclude_names=("assets", "kuwai-auth-ctl"))
     target_tree = read_target_tree_sha(target, "shell-auth", exclude_names=("assets", "kuwai-auth-ctl"))
@@ -359,6 +435,7 @@ def inspect_auth(target: dict) -> dict:
     }
 
 
+@verified("units")
 def inspect_units(target: dict) -> dict:
     paths = wake_paths()
     installed_any = any(p.exists() for p in paths.values())
@@ -381,6 +458,7 @@ def inspect_units(target: dict) -> dict:
     }
 
 
+@verified("updater")
 def inspect_updater(target: dict) -> dict:
     dest = updater_path()
     if not dest.exists():
@@ -410,6 +488,7 @@ def compute_status(target: dict) -> dict:
         "updater": inspect_updater(target),
     }
     drifted = [name for name, info in pieces.items() if info.get("drifted")]
+    issues = {name: info["security_issues"] for name, info in pieces.items() if info.get("security_issues")}
     service_error = ""
     if pieces["auth"]["state"] == "current" and not os.environ.get("KUWAI_SYSROOT") and not auth_active():
         service_error = "kuwai-auth is inactive or unavailable"
@@ -421,7 +500,9 @@ def compute_status(target: dict) -> dict:
             "short": target["short"],
             "source": target["source"],
         },
-        "in_sync": not drifted and not service_error,
+        "metadata_ok": not issues,
+        "security_issues": issues,
+        "in_sync": not drifted and not service_error and not issues,
         "service_ok": not service_error,
         "service_error": service_error,
         "drifted": drifted,
@@ -663,10 +744,14 @@ def print_status_text(report: dict) -> None:
             print(f"  ✓ {labels[key]}: current")
         elif st == "drifted":
             extra = ""
-            if key == "greeter":
+            if info.get("security_issues"):
+                extra = " (" + ", ".join(info["security_issues"]) + ")"
+            elif key == "greeter":
                 behind = info.get("commits_behind")
                 if behind is not None:
                     extra = f" ({behind} commits behind {t['channel']})"
+                elif info.get("content_matches") is False:
+                    extra = " (code differs)"
                 elif info.get("revision_matches"):
                     extra = " (brightness differs)" if not info["brightness_parity"] else f" (manifest {info['manifest']})"
                 else:
@@ -691,10 +776,14 @@ def print_status_check(report: dict) -> None:
         return
     for key in report["drifted"]:
         info = report["pieces"][key]
+        for issue in info.get("security_issues", []):
+            print(f"warn\t{key} security: {issue}")
         if key == "greeter":
             behind = info.get("commits_behind")
             if behind is not None:
                 print(f"warn\tgreeter is {behind} commits behind {t['channel']} (kuwai system sync{flag})")
+            elif info.get("content_matches") is False:
+                print(f"warn\tgreeter code differs (kuwai system sync{flag})")
             elif info.get("revision_matches"):
                 reason = "brightness differs" if not info["brightness_parity"] else f"manifest {info['manifest']}"
                 print(f"warn\tgreeter {reason} (kuwai system sync{flag})")
@@ -783,8 +872,7 @@ def sync_target(args, target, install_release) -> int:
     drifted = report["drifted"]
     if not drifted and report["service_ok"]:
         if args.json:
-            print(json.dumps({"synced": [], "in_sync": True, "service_ok": True, "service_error": "",
-                              "target": report["target"]}))
+            print(json.dumps(dict(report, synced=[])))
         else:
             print(f"system: all installed root pieces are current with {report['target']['channel']} ({report['target']['short']})")
         return 0
@@ -805,15 +893,16 @@ def sync_target(args, target, install_release) -> int:
             return result
 
     service_error = run_post_sync(target, post_sync)
-    service_ok = not service_error
+    after = compute_status(target)
+    if service_error:
+        after.update(in_sync=False, service_ok=False, service_error=service_error)
     if args.json:
-        print(json.dumps({"synced": drifted, "in_sync": service_ok, "target": report["target"],
-                          "service_ok": service_ok, "service_error": service_error}))
-    elif service_error:
-        print(f"kuwai system sync: files installed but {service_error}", file=sys.stderr)
+        print(json.dumps(dict(after, synced=drifted)))
+    elif not after["in_sync"]:
+        print_status_text(after)
     else:
         print(f"system: synced {', '.join(post_sync)} to {report['target']['channel']} ({report['target']['short']})")
-    return int(not service_ok)
+    return int(not after["in_sync"])
 
 
 def main(argv) -> int:

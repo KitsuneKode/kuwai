@@ -17,7 +17,7 @@ function checkActConfirm(opts = {}) {
 
     function runSequence(steps) {
         let now = 1000;
-        const broker = createBroker(() => now);
+        const broker = (opts.makeBroker || createBroker)(() => now);
         const ids = [];
         const targets = [];
         const consumed = new Set();
@@ -37,11 +37,14 @@ function checkActConfirm(opts = {}) {
                 if (res.ok) { ids.push(res.id); targets.push("settings/bar/show-seconds"); }
                 if (broker.size() > 8) return { violated: "queue_cap_exceeded", detail: `size=${broker.size()}` };
             } else if (step.op === "fill") {
+                const free = 8 - broker.size();
                 for (let k = 0; k < 10; k++) {
                     const r = broker.submit({
                         principal: "mcp", action: "ui.press", target: "t" + k,
                         summary: "s", confirmText: "c", steps: [], timeoutMs: 30000
                     });
+                    if (r.ok !== (k < free) || (!r.ok && r.error !== "confirmation_queue_full"))
+                        return { violated: "wrong_queue_admission", detail: `slot=${k}` };
                     if (r.ok) { ids.push(r.id); targets.push("t" + k); }
                 }
                 if (broker.size() > 8) return { violated: "queue_cap_exceeded", detail: `size=${broker.size()}` };
@@ -50,7 +53,10 @@ function checkActConfirm(opts = {}) {
                 if (act) broker.approve(act.id);
             } else if (step.op === "consume") {
                 for (const id of ids) {
+                    const approved = broker.poll(id).status === "approved";
                     const got = broker.consumeApproved(id);
+                    if (approved !== !!got || (got && got.id !== id))
+                        return { violated: "incorrect_consumption", detail: `size=${broker.size()}` };
                     if (got) {
                         if (consumed.has(id) && !opts.allowReplay) {
                             return { violated: "replay_consumed", detail: id };
@@ -92,7 +98,10 @@ function checkActConfirm(opts = {}) {
             const result = broker.poll(id);
             return [targets[i], result.status, result.error, consumed.has(id), expired.has(id)];
         });
-        return { violated: null, sig: JSON.stringify([ids.indexOf(broker.active()?.id), requests]) };
+        const depth = requests.filter(r => r[1] === "pending" || r[1] === "approved").length;
+        if (depth !== broker.size() || new Set(ids).size !== ids.length)
+            return { violated: "queue_accounting", detail: `size=${broker.size()} depth=${depth}` };
+        return { violated: null, sig: JSON.stringify([broker.size(), ids.indexOf(broker.active()?.id), requests]) };
     }
 
     const ops = ["submit", "fill", "approve", "consume", "deny", "lock", "away", "timeout"];
@@ -118,7 +127,7 @@ function checkActConfirm(opts = {}) {
             queue.push({ steps: node.steps.concat([{ op }]) });
         }
     }
-    return { name: "actConfirm", ok: true, uniqueStates: visited.size, exploredTransitions, invariants: 5 };
+    return { name: "actConfirm", ok: true, uniqueStates: visited.size, exploredTransitions, invariants: 8 };
 }
 
 function checkDisplayRollback(opts = {}) {
@@ -510,12 +519,73 @@ function checkIdleLadder(opts = {}) {
     return { name: "idleLadder", ok: true, uniqueStates, exploredTransitions, invariants: 7 };
 }
 
+async function saturatedBroker() {
+    const source = await Bun.file(new URL("../shell/services/actConfirm.mjs", import.meta.url)).text();
+    const mutant = source.replace("function consumeApproved(id) {", "$& if (requests.length === 8) return null;");
+    if (mutant === source) throw new Error("Queue mutation did not apply");
+    return (await import("data:text/javascript;base64," + Buffer.from(mutant).toString("base64"))).createBroker;
+}
+
+function checkLockLifecycle(opts = {}) {
+    const name = "lockLifecycle";
+    const initial = { marker: false, shell: true, owner: "none", suspended: false, preview: false };
+    const queue = [{ state: initial, trace: [] }];
+    const visited = new Set();
+    let exploredTransitions = 0;
+    const ops = ["lock", "shell_crash", "restart", "fallback_lock", "suspend", "resume", "preview_switch", "authenticate"];
+    while (queue.length) {
+        const { state, trace } = queue.shift();
+        const key = JSON.stringify(state);
+        if (visited.has(key)) continue;
+        visited.add(key);
+        if (trace.length >= 8) continue;
+        for (const op of ops) {
+            const next = { ...state };
+            if (op === "lock" && state.shell && !state.marker) {
+                next.marker = true;
+                next.owner = "shell";
+            } else if (op === "shell_crash" && state.shell) {
+                next.shell = false;
+                if (state.owner === "shell") next.owner = "compositor";
+                if (opts.loseMarker) next.marker = false;
+            } else if (op === "restart" && !state.shell) {
+                next.shell = true;
+                if (state.owner === "compositor") next.owner = state.marker ? "fallback" : "none";
+            } else if (op === "fallback_lock" && !state.shell) {
+                next.marker = true;
+                next.owner = "fallback";
+            } else if (op === "suspend") {
+                next.marker = true;
+                if (state.owner === "none") next.owner = state.shell ? "shell" : "fallback";
+                next.suspended = true;
+            } else if (op === "resume") {
+                next.suspended = false;
+            } else if (op === "preview_switch" && !state.marker && state.shell) {
+                next.preview = !state.preview;
+            } else if (op === "authenticate" && !state.suspended && ["shell", "fallback"].includes(state.owner)) {
+                next.marker = false;
+                next.owner = "none";
+            }
+            exploredTransitions++;
+            const counterexample = trace.concat(op);
+            const required = (state.marker && op !== "authenticate") || next.suspended || next.owner === "compositor";
+            const lost = required && (!next.marker || next.owner === "none");
+            if (lost || (state.marker && next.preview !== state.preview))
+                return { name, ok: false, uniqueStates: visited.size, exploredTransitions, counterexample,
+                    property: lost ? "lock_lost" : "switched_while_locked", detail: JSON.stringify(next) };
+            queue.push({ state: next, trace: counterexample });
+        }
+    }
+    return { name, ok: true, uniqueStates: visited.size, exploredTransitions, invariants: 2 };
+}
+
 const results = [
     checkActConfirm(),
     checkDisplayRollback(),
     checkDismiss(),
     checkControlsRegistry(),
-    checkIdleLadder()
+    checkIdleLadder(),
+    checkLockLifecycle()
 ];
 
 let selfTests = [];
@@ -528,11 +598,14 @@ if (wantSelfTest) {
         checkIdleLadder({ dropAwakeLock: true }),
         checkIdleLadder({ stayHoldsNothing: true }),
         checkIdleLadder({ stayOutlivesLock: true }),
-        checkIdleLadder({ displaysBlankLockedOff: true })
+        checkIdleLadder({ displaysBlankLockedOff: true }),
+        checkActConfirm({ makeBroker: await saturatedBroker() }),
+        checkLockLifecycle({ loseMarker: true })
     ];
     selfTests = mutations.map(m => ({
         name: m.name,
         caught: !m.ok,
+        counterexample: m.counterexample,
         property: m.property || "MISSED"
     }));
 }
