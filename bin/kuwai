@@ -759,7 +759,8 @@ cmd_rescue() {
 
 case ${1:-info} in
     info) live && lua 'return kuwai.info()' && echo || echo "kuwai (not running) · mode $(state_get mode || echo focus)" ;;
-    doctor) cmd_doctor; rc=$?; if [ "${KUWAI_IN_DOCTOR:-0}" != 1 ] && [ -x "$HERE/kuwai-doctor" ]; then KUWAI_IN_DOCTOR=1 "$HERE/kuwai-doctor" || rc=1; fi; exit $rc ;;
+    doctor) shift; if [ "${1:-}" = --json ] && [ -x "$HERE/kuwai-doctor" ]; then exec "$HERE/kuwai-doctor" "$@"; fi; cmd_doctor; rc=$?; if [ "${KUWAI_IN_DOCTOR:-0}" != 1 ] && [ -x "$HERE/kuwai-doctor" ]; then KUWAI_IN_DOCTOR=1 "$HERE/kuwai-doctor" "$@" || rc=1; fi; exit $rc ;;
+    suite) shift; exec "$HERE/kuwai-suite" "$@" ;;
     auth) shift; cmd_auth "$@" ;;
     greeter) shift; cmd_greeter "$@" ;;
     system) shift; exec "$HERE/kuwai-system" "$@" ;;

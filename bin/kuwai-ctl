@@ -634,6 +634,7 @@ PY
     profile)       shift; exec "$KUWAI/bin/kuwai-profile" "$@" ;;
     migrations)    shift; exec "$KUWAI/bin/kuwai-migrations" "$@" ;;
     doctor)        shift; exec "$KUWAI/bin/kuwai-doctor" "$@" ;;
+    suite)         shift; exec "$KUWAI/bin/kuwai-suite" "$@" ;;
     start|restart) exec "$KUWAI/bin/kuwai-shell" ;;
     stop)          systemctl --user stop kuwai-shell.service kuwai-shell-broken.service 2>/dev/null
                    for pid in $(qs list -p "$SHELL_DIR" --json 2>/dev/null | jq -r ".[].pid"); do kill -9 "$pid"; done ;;

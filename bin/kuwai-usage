@@ -31,6 +31,16 @@ const readText = (path) => {
   try { return readFileSync(path, "utf8").trim(); } catch { return ""; }
 };
 
+function redactError(raw, maxLen = 300) {
+  if (raw == null) return null;
+  return String(raw)
+    .replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/gi, "$1 [REDACTED]")
+    .replace(/\beyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]*/g, "[REDACTED]")
+    .replace(/\bsk-(?:ant-)?[A-Za-z0-9_-]{8,}/g, "[REDACTED]")
+    .replace(/((?:access|refresh|auth|t3)?_?token|api[_-]?key|password|secret|authorization)(["']?\s*[:=]\s*["']?)([^\s"',}\]]+)/gi, "$1$2[REDACTED]")
+    .slice(0, maxLen);
+}
+
 function rpc(url, token, tag, payload, timeoutMs = 4000) {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(url, { headers: { Authorization: `Bearer ${token}` } });
@@ -46,10 +56,10 @@ function rpc(url, token, tag, payload, timeoutMs = 4000) {
         if (m?._tag === "Ping") ws.send(JSON.stringify({ _tag: "Pong" }));
         if (m?._tag === "Exit" && String(m.requestId) === "1") {
           if (m.exit?._tag === "Success") done(resolve, m.exit.value);
-          else done(reject, new Error(JSON.stringify(m.exit?.cause ?? m.exit).slice(0, 300)));
+          else done(reject, new Error(redactError(JSON.stringify(m.exit?.cause ?? m.exit), 300)));
         }
         if (m?._tag === "Defect" || m?._tag === "ClientProtocolError")
-          done(reject, new Error(JSON.stringify(m).slice(0, 300)));
+          done(reject, new Error(redactError(JSON.stringify(m), 300)));
       }
     };
   });
@@ -156,7 +166,7 @@ function watchT3(ep, onState) {
       for (const m of Array.isArray(messages) ? messages : [messages]) {
         if (m?._tag === "Ping") ws.send(JSON.stringify({ _tag: "Pong" }));
         if (m?._tag === "Exit" || m?._tag === "Defect" || m?._tag === "ClientProtocolError")
-          return end(JSON.stringify(m).slice(0, 200));
+          return end(redactError(JSON.stringify(m), 200));
         if (m?._tag !== "Chunk" || String(m.requestId) !== "1") continue;
         let changed = false;
         for (const e of m.values || []) {
