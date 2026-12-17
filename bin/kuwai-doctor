@@ -52,8 +52,7 @@ def dependencies():
             fix = distro.install_hint(unit)
         yield check(unit + ".service", "ok" if active else "warn", "active" if active else "inactive or unavailable", fix)
     tools = ecosystem()
-    for name, binary, package in (("reaper", "reaper-overlay", "reaper-studio"), ("kirx", "kirx-mcp", "kirx"),
-                                  ("shuush", "shuush", "shuush"), ("kura", "kura", "shiori")):
+    for name, binary in (("reaper", "reaper-overlay"), ("kirx", "kirx-mcp"), ("shuush", "shuush"), ("kura", "kura")):
         tool = tools[name]
         present = binary in tool["binaries"] or (name == "kirx" and "kittymux" in tool["binaries"])
         message = next(iter(tool["binaries"])) if present else "missing"
@@ -62,7 +61,7 @@ def dependencies():
         if name == "reaper" and present:
             present = tool["capabilities"]["ocr_select"]
             message += " with --ocr-select" if present else " lacks --ocr-select"
-        yield check(binary, "ok" if present else "warn", message, distro.install_hint(package))
+        yield check(binary, "ok" if present else "warn", message, distro.install_hint(binary))
 
 
 def greeter():
@@ -119,6 +118,11 @@ def read(path):
 
 
 def session():
+    if not (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")):
+        for name in ("config", "notifications", "notify-send", "kuwai-notify", "focus", "shell", "limits",
+                     "compile", "kuwai-feeds.service", "kuwai-clipboard.service", "zapzap", "channel"):
+            yield check(name, "skipped", "No desktop session")
+        return
     if os.environ.get("KUWAI_IN_DOCTOR") != "1" and os.access(BIN / "kuwai", os.X_OK):
         os.environ.update(KUWAI_IN_DOCTOR="1", KUWAI_ROOT=str(ROOT))
         valid = works(str(BIN / "kuwai"), "doctor", timeout=60)
@@ -183,9 +187,7 @@ def session():
 
 def main(args):
     machine = "--json" in args
-    checks = [*dependencies(), *greeter(), *stack()]
-    if not machine:
-        checks.extend(session())
+    checks = [*dependencies(), *greeter(), *stack(), *session()]
     ok = all(item["status"] != "bad" for item in checks)
     if machine:
         print(json.dumps({"ok": ok, "distro": distro.detect_distro(), "checks": checks}))
@@ -193,7 +195,7 @@ def main(args):
         for item in checks:
             if "--quiet" in args and item["status"] != "bad":
                 continue
-            mark = {"ok": "✓", "warn": "•", "bad": "✗"}[item["status"]]
+            mark = {"ok": "✓", "warn": "•", "bad": "✗", "skipped": "–"}[item["status"]]
             print(f"  {mark} {item['id']}: {item['message']}")
             if item["fix"]:
                 print("      → " + item["fix"])

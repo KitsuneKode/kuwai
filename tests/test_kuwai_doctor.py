@@ -50,10 +50,14 @@ def test_missing_tools_have_fixes(tmp_path, family, command):
     assert command in checks["tesseract"]["fix"]
     for name in ("reaper-overlay", "kirx-mcp", "shuush", "kura", "pipewire", "xdg-desktop-portal.service"):
         assert checks[name]["status"] == "warn"
+    for name in ("reaper-overlay", "kirx-mcp", "shuush", "kura"):
+        assert "https://github.com/KitsuneKode/" in checks[name]["fix"]
+    for name in ("shell", "notifications", "focus", "kuwai-feeds.service"):
+        assert checks[name]["status"] == "skipped"
     for item in report["checks"]:
-        assert item["status"] in ("ok", "warn", "bad")
+        assert item["status"] in ("ok", "warn", "bad", "skipped")
         assert item["message"]
-        if item["status"] != "ok":
+        if item["status"] in ("bad", "warn"):
             assert item["fix"]
 
 
@@ -124,3 +128,25 @@ def test_kittymux_and_pipewire_runtime(tmp_path):
     assert checks["kirx-mcp"]["message"] == "kittymux 2.4.0"
     assert checks["kirx-mcp"]["status"] == "ok"
     assert checks["pipewire"]["message"] == "1.6.12"
+
+
+@pytest.mark.parametrize("variable", ["WAYLAND_DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE"])
+def test_json_session_checks_with_fake_desktop(tmp_path, variable):
+    env = world(tmp_path)
+    env[variable] = "fixture"
+    tools = tmp_path / "bin"
+    fake(tools / "busctl", 'echo "u 17"')
+    fake(tools / "qs", """case "$1" in
+    list) echo '[{"config_path":"/fixture/shell/shell.qml"}]' ;;
+    ipc) echo "available" ;;
+    *) echo v1.2.3 ;;
+esac""")
+    for name in ("kuwai-stack-health", "kuwai-doctor"):
+        shutil.copy(ROOT / "bin" / name, tools)
+    (tmp_path / "lib").symlink_to(ROOT / "lib")
+    fake(tools / "kuwai-check", "exit 0")
+    fake(tools / "kuwai-notify", "exit 1")
+    checks = {c["id"]: c for c in json.loads(doctor(env, "--json", root=tmp_path).stdout)["checks"]}
+    for name in ("shell", "notifications", "limits", "channel"):
+        assert checks[name]["status"] == "ok"
+    assert checks["kuwai-clipboard.service"]["status"] == "warn"

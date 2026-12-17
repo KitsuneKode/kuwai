@@ -4,70 +4,112 @@ name: Release
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing signed release tag (defaults to the selected ref name)
+        type: string
+        required: false
+      require_minisign:
+        description: Fail if the Minisign key is missing
+        type: boolean
+        default: false
+
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+  RELEASE_SIGNER: "7C78CB855D504BDF3E9B74AFF150E88B50720270"
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ inputs.tag || github.ref_name }}
 
 jobs:
   verify:
+    outputs:
+      commit: ${{ steps.guard.outputs.commit }}
+      tag_object: ${{ steps.guard.outputs.tag_object }}
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
+          ref: ${{ github.event.repository.default_branch }}
           fetch-depth: 0
           persist-credentials: false
       - name: Verify release tag
+        id: guard
+        shell: bash
         run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          ref="refs/tags/$RELEASE_TAG"
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            [[ "$GITHUB_REF" == "$ref" && "$(git rev-parse "$ref^{commit}")" == "$GITHUB_SHA" ]]
+          fi
+          verified=$(bin/kuwai-verify tag . "$RELEASE_TAG" --signers release-signers)
+          [[ "$(jq -er .signer <<< "$verified")" == "$RELEASE_SIGNER" ]]
+          commit=$(jq -er .commit <<< "$verified")
+          git checkout --detach "$commit"
           version=$(cat VERSION)
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          [[ "$GITHUB_REF" == "refs/tags/v$version" ]]
+          [[ "$RELEASE_TAG" == "v$version" ]]
           [[ "$(sed -n 's/^pkgver=//p' packaging/aur/kuwai/PKGBUILD)" == "$version" ]]
           [[ "$(sed -n 's/^[[:space:]]*pkgver = //p' packaging/aur/kuwai/.SRCINFO)" == "$version" ]]
-          [[ "$(git rev-parse "$GITHUB_REF^{commit}")" == "$(git rev-parse HEAD)" ]]
-          bin/kuwai-verify tag . "v$version" --signers release-signers
-      - uses: oven-sh/setup-bun@v2
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "tag_object=$(git rev-parse "$ref")" >> "$GITHUB_OUTPUT"
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: "1.4.5"
       - name: Run release checks
         run: |
           bun test
-          bunx -p typescript tsc -p tsconfig.check.json
+          bunx -p typescript@5.8.3 tsc -p tsconfig.check.json
           bin/kuwai-verify-states --self-test
           bin/kuwai-tokens --check
           bin/kuwai-comments --check
           bin/kuwai-a11y --check
       - name: Archive signed commit
+        env:
+          VERIFIED_COMMIT: ${{ steps.guard.outputs.commit }}
         shell: bash
         run: |
-          base="kuwai-${GITHUB_REF_NAME#v}"
-          git archive --format=tar --prefix="$base/" "$GITHUB_SHA" | gzip -n -9 > "$base.tar.gz"
-      - uses: actions/upload-artifact@v4
+          base="kuwai-${RELEASE_TAG#v}"
+          git archive --format=tar --prefix="$base/" "$VERIFIED_COMMIT" | gzip -n -9 > "$base.tar.gz"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: release
           path: kuwai-*.tar.gz
           if-no-files-found: error
           compression-level: 0
 
-  publish:
+  checks:
     needs: verify
+    uses: ./.github/workflows/shell-check.yml
+    with:
+      commit: ${{ needs.verify.outputs.commit }}
+
+  publish:
+    needs: [verify, checks]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
       id-token: write
       attestations: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: release
       - name: Checksum archive
-        run: sha256sum "kuwai-${GITHUB_REF_NAME#v}.tar.gz" > SHA256SUMS
+        run: sha256sum "kuwai-${RELEASE_TAG#v}.tar.gz" > SHA256SUMS
       - name: Sign checksums when configured
         env:
+          REQUIRE_MINISIGN: ${{ inputs.require_minisign || false }}
           MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
         run: |
           if [[ -z "$MINISIGN_SECRET_KEY" ]]; then
-            echo "Minisign is not configured. Publishing checksums and GitHub provenance."
+            if [[ "$REQUIRE_MINISIGN" == true ]]; then
+              echo "::error::Minisign is required but the signing key is missing."
+              exit 1
+            fi
+            echo "::notice::Minisign is not configured. Publishing checksums and GitHub provenance."
             exit 0
           fi
           umask 077
@@ -78,7 +120,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y minisign
           minisign -S -s "$key" -m SHA256SUMS
-      - uses: actions/attest-build-provenance@v2
+          test -s SHA256SUMS.minisig
+          echo "::notice::Minisign signed SHA256SUMS."
+      - uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be
         id: provenance
         with:
           subject-path: |
@@ -87,8 +131,11 @@ jobs:
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG_OBJECT: ${{ needs.verify.outputs.tag_object }}
           BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
         run: |
+          remote=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG" --jq .object.sha)
+          [[ "$remote" == "$TAG_OBJECT" ]]
           cp "$BUNDLE" provenance.jsonl
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
-            "kuwai-${GITHUB_REF_NAME#v}.tar.gz" SHA256SUMS* provenance.jsonl
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
+            "kuwai-${RELEASE_TAG#v}.tar.gz" SHA256SUMS* provenance.jsonl

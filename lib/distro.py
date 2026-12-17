@@ -16,6 +16,8 @@ INSTALL = {
     "fedora": "sudo dnf install",
     "debian": "sudo apt install",
 }
+COMPANIONS = {"reaper-studio": "reaper", "reaper-overlay": "reaper", "kirx": "kirx", "kirx-mcp": "kirx",
+              "shuush": "shuush", "shiori": "shiori", "kura": "shiori"}
 PACKAGES = {
     "nixos": {"python-jsonschema": "python3Packages.jsonschema"},
     "debian": {"python-jsonschema": "python3-jsonschema", "tesseract": "tesseract-ocr",
@@ -62,7 +64,14 @@ def supports_pacman() -> bool:
 def install_hint(pkg: str) -> str:
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9.+_-]*", pkg):
         raise ValueError("Invalid package name")
+    if pkg in COMPANIONS:
+        return f"Follow the upstream installation guide at https://github.com/KitsuneKode/{COMPANIONS[pkg]}"
     family = detect_distro()
+    if family == "debian":
+        if pkg == "hyprland":
+            return "Build Hyprland >= 0.57 using https://wiki.hypr.land/Getting-Started/Installation/"
+        if pkg == "quickshell":
+            return "Follow the installation guide at https://quickshell.org/docs/guide/install-setup/"
     name = PACKAGES.get(family, {}).get(pkg, pkg)
     if family == "nixos":
         name = "nixpkgs#" + name

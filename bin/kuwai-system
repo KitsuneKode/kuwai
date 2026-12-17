@@ -288,6 +288,7 @@ def inspect_greeter(target: dict) -> dict:
         staging.secure(dest, top, uid)
         if not dest.exists():
             return dict(info, state="not_installed", drifted=False)
+        dest = staging.active_code(dest, top, uid)
         names = [name for name in staging.CODE if os.path.lexists(dest / name)]
         actual = staging.inventory(dest, names, uid)
         stamp = dest / staging.STAMP
@@ -393,6 +394,14 @@ def inspect_updater(target: dict) -> dict:
     }
 
 
+def auth_active() -> bool:
+    try:
+        return subprocess.run(["systemctl", "--user", "--quiet", "is-active", "kuwai-auth.service"],
+                              stdin=subprocess.DEVNULL, capture_output=True, timeout=3).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
 def compute_status(target: dict) -> dict:
     pieces = {
         "greeter": inspect_greeter(target),
@@ -401,6 +410,9 @@ def compute_status(target: dict) -> dict:
         "updater": inspect_updater(target),
     }
     drifted = [name for name, info in pieces.items() if info.get("drifted")]
+    service_error = ""
+    if pieces["auth"]["state"] == "current" and not os.environ.get("KUWAI_SYSROOT") and not auth_active():
+        service_error = "kuwai-auth is inactive or unavailable"
     return {
         "target": {
             "channel": target["channel"],
@@ -409,7 +421,9 @@ def compute_status(target: dict) -> dict:
             "short": target["short"],
             "source": target["source"],
         },
-        "in_sync": len(drifted) == 0,
+        "in_sync": not drifted and not service_error,
+        "service_ok": not service_error,
+        "service_error": service_error,
         "drifted": drifted,
         "pieces": pieces,
     }
@@ -420,18 +434,8 @@ def as_root_prefix() -> list:
         return []
     use_sudo = bool(os.environ.get("KUWAI_USE_SUDO"))
     has_display = bool(os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY"))
-    if not use_sudo and has_display and shutil.which("pkexec"):
-        try:
-            active = subprocess.run(
-                ["systemctl", "--user", "--quiet", "is-active", "kuwai-auth.service"],
-                stdin=subprocess.DEVNULL,
-                capture_output=True,
-                timeout=3,
-            ).returncode == 0
-        except OSError:
-            active = False
-        if active:
-            return ["pkexec"]
+    if not use_sudo and has_display and shutil.which("pkexec") and auth_active():
+        return ["pkexec"]
     return ["sudo"]
 
 
@@ -552,7 +556,7 @@ def apply():
     if uid == 0:
         if prefix or dest != "/var/lib/kuwai-greeter":
             raise RuntimeError("Refusing overridden install paths as root")
-        os.environ["PATH"] = "/usr/bin:/bin"
+        os.environ["PATH"] = "/usr/sbin:/usr/bin:/sbin:/bin:/run/current-system/sw/bin"
     stage = Path(stage)
     dest = Path(dest)
     hashes = json.loads(manifest)
@@ -585,7 +589,7 @@ def apply():
             command = [str(verifier)]
         else:
             command = ["-c", release[0]]
-        subprocess.run(["/usr/bin/python3", "-I", *command, "install", *release[1:]],
+        subprocess.run([sys.executable, "-I", *command, "install", *release[1:]],
                        stdout=sys.stderr, check=True)
     if "system" in hashes:
         with tempfile.TemporaryDirectory(dir=top / "usr" if (top / "usr").is_dir() else top) as tmp:
@@ -603,7 +607,7 @@ def apply():
                         shutil.copy2(src, fresh)
                     swap(fresh, path)
             if uid == 0 and (payload / "kuwai-wake.path").exists():
-                subprocess.run(["systemctl", "daemon-reload"], check=False)
+                subprocess.run(["systemctl", "daemon-reload"], check=True)
     if "greeter" in hashes:
         publish(stage / "_greeter", dest, top, hashes["greeter"])
 
@@ -615,13 +619,20 @@ except (OSError, RuntimeError, subprocess.CalledProcessError) as exc:
 """
 
 
-def run_post_sync(target: dict, drifted: list) -> None:
+def run_post_sync(target: dict, drifted: list) -> str:
     if os.environ.get("KUWAI_SYSROOT"):
-        return
+        return ""
+    errors = []
+
+    def attempt(label, argv):
+        try:
+            subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, check=True, timeout=60)
+        except (OSError, subprocess.SubprocessError):
+            errors.append(label + " failed")
+
     if "greeter" in drifted:
         sync_bin = Path(target["source"]) / "greeter/sync"
-        if sync_bin.is_file() and os.access(sync_bin, os.X_OK):
-            subprocess.run([str(sync_bin)], stdin=subprocess.DEVNULL, check=False)
+        attempt("greeter data sync", [str(sync_bin)])
     if "auth" in drifted:
         cfg = Path(os.environ.get("XDG_CONFIG_HOME") or (Path.home() / ".config"))
         uunit = cfg / "systemd/user/kuwai-auth.service"
@@ -629,10 +640,11 @@ def run_post_sync(target: dict, drifted: list) -> None:
             try:
                 uunit.unlink()
             except OSError:
-                pass
-        subprocess.run(["systemctl", "--user", "daemon-reload"], stdin=subprocess.DEVNULL, check=False)
-        subprocess.run(["systemctl", "--user", "reset-failed", "kuwai-auth.service"], stdin=subprocess.DEVNULL, check=False)
-        subprocess.run(["systemctl", "--user", "restart", "kuwai-auth.service"], stdin=subprocess.DEVNULL, check=False)
+                errors.append("removing the user service override failed")
+        attempt("user daemon-reload", ["systemctl", "--user", "daemon-reload"])
+        for action in ("reset-failed", "restart", "is-active"):
+            attempt("kuwai-auth " + action, ["systemctl", "--user", action, "kuwai-auth.service"])
+    return ", ".join(errors)
 
 
 def print_status_text(report: dict) -> None:
@@ -662,6 +674,8 @@ def print_status_text(report: dict) -> None:
             print(f"  ✗ {labels[key]}: drifted{extra}")
         else:
             print(f"  • {labels[key]}: {st.replace('_', ' ')}")
+    if report["service_error"]:
+        print(f"  ✗ {report['service_error']}")
     if report["drifted"]:
         flag = " --stable" if t["channel"] == "stable" else f" --tag {t['ref']}" if t["channel"] == "tag" else ""
         print(f"sync all drifted pieces in one prompt: kuwai system sync{flag}")
@@ -670,7 +684,9 @@ def print_status_text(report: dict) -> None:
 def print_status_check(report: dict) -> None:
     t = report["target"]
     flag = " --stable" if t["channel"] == "stable" else ""
-    if not report["drifted"]:
+    if report["service_error"]:
+        print(f"warn\t{report['service_error']}")
+    if report["in_sync"]:
         print(f"ok\troot pieces in sync with {t['channel']} ({t['short']})")
         return
     for key in report["drifted"]:
@@ -741,23 +757,7 @@ def cmd_sync(args) -> int:
         return sync_target(args, target, [BOOTSTRAP_VERIFIER.read_text(), *release["args"]])
 
 
-def sync_target(args, target, install_release) -> int:
-    report = compute_status(target)
-    drifted = report["drifted"]
-    if not drifted:
-        if args.json:
-            print(json.dumps({"synced": [], "in_sync": True, "target": report["target"]}))
-        else:
-            print(f"system: all installed root pieces are current with {report['target']['channel']} ({report['target']['short']})")
-        return 0
-
-    if args.dry_run:
-        if args.json:
-            print(json.dumps({"would_sync": drifted, "in_sync": False, "target": report["target"]}))
-        else:
-            print(f"system: would sync {', '.join(drifted)} to {report['target']['channel']} ({report['target']['short']})")
-        return 0
-
+def install_pieces(target, drifted, install_release) -> int:
     with tempfile.TemporaryDirectory(prefix="kuwai-system-sync-") as td:
         stage = Path(td)
         try:
@@ -766,21 +766,54 @@ def sync_target(args, target, install_release) -> int:
             print(f"kuwai system sync: {exc}", file=sys.stderr)
             return 1
 
+        python = shutil.which("python3", path="/usr/sbin:/usr/bin:/sbin:/bin:/run/current-system/sw/bin")
+        if not python:
+            print("kuwai system sync: no system Python interpreter", file=sys.stderr)
+            return 1
         cmd = [
-            *as_root_prefix(), "/usr/bin/python3", "-I", "-c", APPLY_LIBRARY + ROOT_APPLY_SCRIPT, str(stage),
+            *as_root_prefix(), python, "-I", "-c", APPLY_LIBRARY + ROOT_APPLY_SCRIPT, str(stage),
             os.environ.get("KUWAI_SYSROOT", ""), str(greeter_dir()), json.dumps(manifest),
             *install_release,
         ]
-        r = subprocess.run(cmd, check=False)
-        if r.returncode != 0:
-            return r.returncode
+        return subprocess.run(cmd, check=False).returncode
 
-    run_post_sync(target, drifted)
+
+def sync_target(args, target, install_release) -> int:
+    report = compute_status(target)
+    drifted = report["drifted"]
+    if not drifted and report["service_ok"]:
+        if args.json:
+            print(json.dumps({"synced": [], "in_sync": True, "service_ok": True, "service_error": "",
+                              "target": report["target"]}))
+        else:
+            print(f"system: all installed root pieces are current with {report['target']['channel']} ({report['target']['short']})")
+        return 0
+
+    post_sync = list(drifted)
+    if not report["service_ok"] and "auth" not in post_sync:
+        post_sync.append("auth")
+    if args.dry_run:
+        if args.json:
+            print(json.dumps({"would_sync": post_sync, "in_sync": False, "target": report["target"]}))
+        else:
+            print(f"system: would sync {', '.join(post_sync)} to {report['target']['channel']} ({report['target']['short']})")
+        return 0
+
+    if drifted:
+        result = install_pieces(target, drifted, install_release)
+        if result:
+            return result
+
+    service_error = run_post_sync(target, post_sync)
+    service_ok = not service_error
     if args.json:
-        print(json.dumps({"synced": drifted, "in_sync": True, "target": report["target"]}))
+        print(json.dumps({"synced": drifted, "in_sync": service_ok, "target": report["target"],
+                          "service_ok": service_ok, "service_error": service_error}))
+    elif service_error:
+        print(f"kuwai system sync: files installed but {service_error}", file=sys.stderr)
     else:
-        print(f"system: synced {', '.join(drifted)} to {report['target']['channel']} ({report['target']['short']})")
-    return 0
+        print(f"system: synced {', '.join(post_sync)} to {report['target']['channel']} ({report['target']['short']})")
+    return int(not service_ok)
 
 
 def main(argv) -> int:

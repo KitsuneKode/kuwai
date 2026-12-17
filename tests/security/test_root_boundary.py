@@ -32,6 +32,7 @@ def system(tmp_path):
 
 
 @pytest.mark.parametrize("rel", [
+    "var/lib/kuwai-greeter/current", "var/lib/kuwai-greeter/generations",
     "var", "var/lib/kuwai-greeter", "var/lib/kuwai-greeter/shell",
     "var/lib/kuwai-greeter/lib", "var/lib/kuwai-greeter/home", "var/lib/kuwai-greeter/keys",
     "var/lib/kuwai-greeter/code-manifest.json", "etc/systemd", "etc/systemd/user/kuwai-auth.service",
@@ -178,3 +179,19 @@ def request(runtime, msg):
     assert result.returncode == 0, result.stderr
     assert (lib / "request").read_text() == str({"action": action, "output": output})
     assert (run / "brightness").read_text() == f"{output} {value}\n"
+
+
+@pytest.mark.parametrize("rel", ["current", "shell", "keys", "current/lib/brightness/brightness.py"])
+def test_generation_rejects_redirected_code(system, rel):
+    top, call, _, _ = system
+    assert call().returncode == 0
+    dest = top / "var/lib/kuwai-greeter"
+    path = dest / rel
+    path.unlink()
+    outside = top.parent / "untrusted"
+    outside.write_text("unchanged")
+    path.symlink_to(outside)
+    result = call()
+    assert result.returncode != 0
+    assert path.is_symlink()
+    assert outside.read_text() == "unchanged"

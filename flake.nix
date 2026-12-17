@@ -16,6 +16,10 @@
           default = kuwai;
         });
 
+      checks = eachLinux (system: {
+        inherit (self.packages.${system}) kuwai;
+      });
+
       homeManagerModules = {
         kuwai = import ./nix/hm-module.nix;
         default = self.homeManagerModules.kuwai;

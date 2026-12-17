@@ -4,6 +4,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -61,9 +63,28 @@ def test_invalid_and_missing_contracts_fail_without_dumping_contents(tmp_path):
     directory = tmp_path / "contracts"
     directory.mkdir()
     assert not report(tmp_path, tmp_path, 1)["contracts"]["ok"]
-    (directory / "valid.v1.json").write_text('{"$schema":"draft"}')
-    (directory / "broken.v1.schema.json").write_text('{"private_value"')
-    (directory / "broken.v1.json").write_text("[]")
+    files = report(tmp_path, tmp_path, 1)["contracts"]["files"]
+    assert len(files) == 7 and not any(files.values())
+
+
+@pytest.mark.parametrize("damage", ["missing", "metaschema", "fixture", "unresolvable", "malformed"])
+def test_every_required_contract_is_validated_offline(tmp_path, damage):
+    for name in ("bin/kuwai-suite", "lib/kuwai_suite.py"):
+        (tmp_path / name).parent.mkdir()
+        shutil.copy(ROOT / name, tmp_path / name)
+    folder = tmp_path / "contracts"
+    shutil.copytree(ROOT / "contracts", folder)
+    path = folder / "session.v1.schema.json"
+    if damage == "missing":
+        path.unlink()
+    elif damage == "fixture":
+        (folder / "fixtures/session.v1.json").write_text('["private_value"]')
+    elif damage == "malformed":
+        path.write_text('{"private_value"')
+    else:
+        schema = json.loads(path.read_text())
+        schema.update({"type": "private_value"} if damage == "metaschema" else {"$ref": "missing.json"})
+        path.write_text(json.dumps(schema))
     contracts = report(tmp_path, tmp_path, 1)["contracts"]
-    assert not contracts["ok"]
-    assert contracts["files"] == {"valid.v1.json": True, "broken.v1.schema.json": False, "broken.v1.json": False}
+    assert not contracts["ok"] and not contracts["files"][path.name]
+    assert len(contracts["files"]) == 7

@@ -33,7 +33,15 @@ def test_family_and_commands(tmp_path, monkeypatch, identity, family, manager, o
     assert distro.supports_pacman() == (family == "arch")
     assert distro.install_hint("tesseract").endswith(" " + ocr)
     for name in ("hyprland", "quickshell", "grim", "wl-clipboard", "python-jsonschema"):
-        assert manager in distro.install_hint(name).split()
+        hint = distro.install_hint(name)
+        if family == "debian" and name in ("hyprland", "quickshell"):
+            assert "https://" in hint and "apt install" not in hint
+            if name == "hyprland":
+                assert ">= 0.57" in hint
+        else:
+            assert manager in hint.split()
+    for pkg, repo in (("kirx", "kirx"), ("reaper-studio", "reaper"), ("shuush", "shuush"), ("shiori", "shiori")):
+        assert distro.install_hint(pkg).endswith("https://github.com/KitsuneKode/" + repo)
     if family in ("debian", "fedora"):
         assert distro.install_hint("python-jsonschema").endswith(" python3-jsonschema")
 
@@ -89,8 +97,12 @@ def test_nix_outputs_and_payload():
     assert {"packages", "homeManagerModules", "devShells"} <= set(re.findall(r"(\w+)\s*=", flake.read_text()))
     assert flake.read_text().count("default =") >= 3
     assert "makeWrapper" in package.read_text() and "$out/share/kuwai" in package.read_text()
-    for path in ("shell", "hypr", "bin", "lib", "contracts", "VERSION"):
+    for path in ("shell", "hypr", "bin", "lib", "greeter", "contracts", "VERSION"):
         assert (ROOT / path).exists() and path in package.read_text().split()
+    runtime = package.read_text().split("runtime = [")[1].split("in stdenvNoCC")[0].split()
+    for name in ("nodejs", "bun", "hyprland", "tesseract", "playerctl", "brightnessctl", "cliphist", "libnotify",
+                 "jq", "ripgrep", "fd", "wl-clipboard", "grim", "slurp", "ps.jsonschema"):
+        assert name in runtime
     for option in ("programs.kuwai", "systemd.enable", "hyprland.enable", "kuwai/settings.json", "cfg.package"):
         assert option in module.read_text()
 
@@ -104,7 +116,7 @@ def test_fedora_smoke_uses_real_commands():
 
 
 @pytest.mark.parametrize("args,expected", [
-    (["suite", "status"], "kuwai-suite status --json"),
+    (["suite", "status"], "kuwai-suite status"),
     (["suite", "status", "--json"], "kuwai-suite status --json"),
     (["suite", "set-files", "luciole"], "kuwai-suite set-files luciole"),
     (["doctor", "--json"], "kuwai-doctor --json"),

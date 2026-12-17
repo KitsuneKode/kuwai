@@ -13,6 +13,7 @@ packages, boot and login. Check for Hyprland 0.57 or newer before switching.
 NixOS and Home Manager (experimental)
 -------------------------------------
 
+NixOS support remains experimental until CI runs `nix build`.
 In the checkout, use `nix build .#kuwai` or `nix develop`. The flake targets
 x86_64-linux and aarch64-linux. Pin the input in your own flake lock file.
 
@@ -53,7 +54,7 @@ Pop!_OS checks use fixtures. Package names are suggestions. Your repositories
 may lack the required versions or third-party companions. Verify the upstream
 before installing them. Use your distribution's update tools.
 
-Run these from a checkout with Python 3 installed.
+Run these from a checkout with Python 3 and jsonschema 4.18 or newer installed.
 
 ```sh
 python3 lib/distro.py
@@ -64,13 +65,15 @@ bin/kuwai-suite status --json
 
 Outside Arch, stack health reports runtime versions and skips the pacman
 NVIDIA comparison. Qt mismatch logs still fail. Doctor returns 1 for a
-`bad` check. Warnings include optional services and tools. Each finding
-has a suggested `fix`. Doctor runs no repairs. Omit `--json` for additional
-session checks, including a notification unless `KUWAI_DOCTOR_NO_SMOKE=1`.
+`bad` check. Warnings include optional services and tools. Doctor runs no repairs. Both output
+formats include session checks. Headless checks show `skipped` when neither
+`WAYLAND_DISPLAY` nor `HYPRLAND_INSTANCE_SIGNATURE` is set. Set
+`KUWAI_DOCTOR_NO_SMOKE=1` to suppress the notification delivery test.
 
 The suite report lists binaries on PATH, their versions when available,
 Reaper's `--ocr-select` support and each v1 schema file. Missing or invalid
-contract sets return 1. The check parses JSON and checks for a schema
-declaration. It does not validate payloads. Plain `kuwai-suite status` keeps
+contract sets return 1. The check validates all seven Draft 2020-12 schemas
+and their fixtures with a local registry. Missing validation support also
+returns 1. Plain `kuwai suite status` keeps
 the Settings panel's list. The Nix wrapper also accepts
 `kuwai suite status --json` and `kuwai doctor --json`.

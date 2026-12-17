@@ -123,17 +123,44 @@ def reject_constant(value):
     raise ValueError("Invalid JSON number")
 
 
+CONTRACTS = ("actions", "agent-cost", "desk", "palette", "plan", "result", "session")
+
+
 def contract_status() -> dict:
-    files = {}
-    for path in sorted((ROOT / "contracts").glob("*.json")):
-        if not path.name.endswith((".v1.json", ".v1.schema.json")):
-            continue
+    directory = ROOT / "contracts"
+    files = {f"{name}.v1.schema.json": False for name in CONTRACTS}
+    try:
+        from jsonschema import Draft202012Validator, SchemaError, ValidationError
+        from referencing import Registry, Resource
+        from referencing.exceptions import Unresolvable
+    except ImportError:
+        return {"ok": False, "files": files, "error": "Install jsonschema with Draft 2020-12 and referencing support"}
+
+    def load(path):
+        return json.loads(path.read_text(encoding="utf-8"), parse_constant=reject_constant)
+
+    registry = Registry()
+    schemas = {}
+    for name in files:
         try:
-            schema = json.loads(path.read_text(encoding="utf-8"), parse_constant=reject_constant)
-            files[path.name] = isinstance(schema, dict) and isinstance(schema.get("$schema"), str)
-        except (OSError, ValueError, RecursionError):
-            files[path.name] = False
-    return {"ok": bool(files) and all(files.values()), "files": files}
+            schema = load(directory / name)
+            if not isinstance(schema, dict) or schema.get("$schema") != Draft202012Validator.META_SCHEMA["$id"]:
+                continue
+            if schema.get("$id") != "https://kuwai.kitsunekode.in/contracts/" + name:
+                continue
+            Draft202012Validator.check_schema(schema)
+            registry = registry.with_resource(schema["$id"], Resource.from_contents(schema))
+            schemas[name] = schema
+        except (OSError, ValueError, RecursionError, SchemaError):
+            continue
+    for name, schema in schemas.items():
+        try:
+            validator = Draft202012Validator(schema, registry=registry)
+            validator.validate(load(directory / "fixtures" / name.replace(".schema.json", ".json")))
+            files[name] = True
+        except (OSError, ValueError, RecursionError, ValidationError, Unresolvable):
+            continue
+    return {"ok": all(files.values()), "files": files}
 
 
 def pacman_versions(names: list[str]) -> dict[str, str]:

@@ -129,3 +129,21 @@ def test_usage_discards_auth_failure_headers_and_body(tmp_path):
     assert set(seen) == {"Bearer t3-canary", TOKEN}
     assert r.returncode == 0 and json.loads(r.stdout)["providers"] == []
     clean(r.stdout + r.stderr)
+
+
+def test_journal_is_private_bounded_and_scrubs_legacy_rows(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    store = act.Store(tmp_path)
+    store.journal_path.write_text("broken\n" + "".join(
+        json.dumps({"i": i, "detail": TOKEN}) + "\n" for i in range(510)))
+    store.journal_path.chmod(0o644)
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(lambda secret: store.journal(text=secret, args={"password": "input-canary"},
+                                                    nested=[{"secret": True, "value": "text-canary"}]), SECRETS))
+    text = store.journal_path.read_text()
+    clean(text)
+    rows = [json.loads(line) for line in text.splitlines()]
+    assert len(rows) == 500 and rows[0]["i"] == 10 + len(SECRETS)
+    assert all(row["text"] == "[secret removed]" for row in rows[-len(SECRETS):])
+    assert store.journal_path.stat().st_mode & 0o777 == 0o600

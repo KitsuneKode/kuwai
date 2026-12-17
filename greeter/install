@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
+if [ "$EUID" -eq 0 ]; then
+    export PATH=/usr/sbin:/usr/bin:/sbin:/bin:/run/current-system/sw/bin
+fi
+PYTHON=$(command -v python3)
 SYS=""
 [ "$(id -u)" = 0 ] || SYS=${KUWAI_SYSROOT:?run with sudo}
 if [ -n "${SUDO_USER:-}" ]; then
@@ -80,7 +84,7 @@ stage_code() {
 STAGED=""
 stage_once() {
     [ -n "$STAGED" ] && return 0
-    /usr/bin/python3 -I "$KUWAI/greeter/stage.py" check
+    "$PYTHON" -I "$KUWAI/greeter/stage.py" check
     if [ -z "$SYS" ]; then STAGED=$(mktemp -d /var/lib/.kuwai-stage.XXXXXXXX)
     else STAGED=$(mktemp -d "$SYS/.kuwai-stage.XXXXXXXX"); fi
     trap 'rm -rf -- "$STAGED"' EXIT
@@ -90,9 +94,9 @@ stage_once() {
 
 install_code() {
     stage_once
-    /usr/bin/python3 -I "$KUWAI/greeter/stage.py" check
+    "$PYTHON" -I "$KUWAI/greeter/stage.py" check
     install -d -m755 "${own[@]}" "$DEST"
-    /usr/bin/python3 -I "$KUWAI/greeter/stage.py" publish "$STAGED" "$SUM"
+    "$PYTHON" -I "$KUWAI/greeter/stage.py" publish "$STAGED" "$SUM"
     [ ! -L "$DEST/home" ] || { echo "refused: $DEST/home is a symlink" >&2; exit 1; }
     if greeter_group; then
         install -d -m2750 -o "$USER_NAME" -g greeter "$DEST/home"
@@ -201,7 +205,7 @@ if [ $MODE = undo ]; then
         echo "Put back /etc/pam.d/greetd and /etc/greetd/config.toml by hand if you changed them; greetd is left as it is." >&2
         exit 1
     fi
-    /usr/bin/python3 -I "$KUWAI/greeter/stage.py" check
+    "$PYTHON" -I "$KUWAI/greeter/stage.py" check
     was=""
     skipped=0
     failed=0

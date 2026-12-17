@@ -73,3 +73,58 @@ def test_approval_is_distinct_from_execution(tmp_path):
     rows = [r for r in ex.store.audit_entries() if r["verb"] == "ui.act"]
     assert [r["outcome"] for r in rows] == ["requested", "approved", "denied"]
     assert rows[-1]["reason"] == "locked"
+
+
+def test_revoke_waits_for_inflight_result(tmp_path, monkeypatch):
+    from threading import Event
+
+    hy, ex, _ = owner_desk(tmp_path)
+    now = hy.wall_ms()
+    principal = "agent:helper"
+    lease = act.grant_lease(ex.store, principal, 60, now)
+    other = act.Store(ex.store.dir)
+    writing, resume, revoking = Event(), Event(), Event()
+    save = ex.store.save_leases
+
+    def pause(leases):
+        writing.set()
+        assert resume.wait(5)
+        save(leases)
+
+    def revoke():
+        revoking.set()
+        return act.revoke_leases(other, now, lease["id"])
+
+    monkeypatch.setattr(ex.store, "save_leases", pause)
+    with ThreadPoolExecutor(2) as pool:
+        update = pool.submit(ex._lease_result, principal, lease["id"], False)
+        assert writing.wait(5)
+        pending = pool.submit(revoke)
+        try:
+            assert revoking.wait(5)
+            with pytest.raises(TimeoutError):
+                pending.result(timeout=0.15)
+        finally:
+            resume.set()
+        update.result()
+        assert pending.result()["revoked"] == 1
+    assert other.leases() == []
+
+
+@pytest.mark.parametrize("expiry", ["never", None, True, {}, "9999999999999"])
+def test_malformed_lease_denied(tmp_path, expiry):
+    hy, ex, _ = owner_desk(tmp_path)
+    now = hy.wall_ms()
+    principal = "agent:helper"
+    ex.store.save_leases([dict(principal=principal, scope=["nav"], expires_ms=expiry)])
+    assert act.live_lease(ex.store, principal, now) is None
+    act.grant_lease(ex.store, principal, 60, now)
+    assert len(ex.store.leases()) == 1
+
+
+def test_parallel_rate_updates_cannot_oversubscribe(tmp_path):
+    _, ex, _ = owner_desk(tmp_path)
+    with ThreadPoolExecutor(8) as pool:
+        results = list(pool.map(lambda _: ex._rate("agent:helper", 1), range(act.AGENT_PER_S * 3)))
+    assert results.count(None) == act.AGENT_PER_S
+    assert results.count("rate_limited") == act.AGENT_PER_S * 2

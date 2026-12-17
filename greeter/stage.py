@@ -1,9 +1,11 @@
 from contextlib import ExitStack
+import ctypes
 import fcntl
 import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import stat
 import subprocess
@@ -83,19 +85,50 @@ def prepare(src, dst):
     return digest(dst, (*CODE, STAMP))
 
 
-def check_dest(dest, top, uid):
+KEYS_LAUNCHER = b'#!/bin/sh\nexec "$(readlink -f -- "$(dirname -- "$0")/current/keys")" "$@"\n'
+ENTRIES = (*CODE, STAMP)
+
+
+def active_code(dest, top, uid):
     secure(dest, top, uid)
-    for name in (*CODE, STAMP):
+    secure(dest / "generations", top, uid)
+    link = dest / "current"
+    if not os.path.lexists(link):
+        return dest
+    if not link.is_symlink() or link.lstat().st_uid != uid:
+        raise RuntimeError("Unsafe greeter generation link")
+    target = os.readlink(link)
+    if not re.fullmatch(r"generations/[0-9a-f]{64}", target):
+        raise RuntimeError("Invalid greeter generation")
+    base = dest / target
+    secure(base, top, uid)
+    if not base.is_dir():
+        raise RuntimeError("Missing greeter generation")
+    for name in ENTRIES:
         path = dest / name
+        if name == "keys":
+            secure(path, top, uid)
+            if path.read_bytes() != KEYS_LAUNCHER or not path.stat().st_mode & 0o111:
+                raise RuntimeError("Invalid greeter keys launcher")
+        elif not path.is_symlink() or path.lstat().st_uid != uid or os.readlink(path) != "current/" + name:
+            raise RuntimeError(f"Invalid greeter entry: {path}")
+    return base
+
+
+def check_dest(dest, top, uid):
+    base = active_code(dest, top, uid)
+    for name in ENTRIES:
+        path = base / name
         if os.path.lexists(path):
             secure(path, top, uid)
             if path.is_dir() != (name in ("lib", "shell")):
                 raise RuntimeError(f"Unexpected type: {path}")
             if path.is_dir():
-                inventory(dest, [name], uid, verify_paths_only=True)
+                inventory(base, [name], uid, verify_paths_only=True)
     home = dest / "home"
     if home.is_symlink() or (home.exists() and not home.is_dir()):
         raise RuntimeError("Refusing unsafe greeter home")
+    return base
 
 
 def copy_checked(src, dst, expected, executable=()):
@@ -120,10 +153,47 @@ def copy_checked(src, dst, expected, executable=()):
 
 
 def swap(src, dest):
-    if dest.exists():
-        subprocess.run(["/usr/bin/mv", "--exchange", "--no-copy", "-T", src, dest], check=True)
-    else:
+    if not os.path.lexists(dest):
         src.rename(dest)
+        return
+    libc = ctypes.CDLL(None, use_errno=True)
+    at_fdcwd, rename_exchange = -100, 2
+    if libc.renameat2(at_fdcwd, os.fsencode(src), at_fdcwd, os.fsencode(dest), rename_exchange):
+        error = ctypes.get_errno()
+        raise OSError(error, os.strerror(error), dest)
+
+
+def migrate_entries(dest, top, uid, work, rollback):
+    old = work / "previous"
+    old.mkdir()
+    for name in ENTRIES:
+        path = dest / name
+        if path.is_dir():
+            shutil.copytree(path, old / name)
+        elif path.exists():
+            shutil.copy2(path, old / name)
+    if any(old.iterdir()):
+        previous = dest / "generations" / digest(old, ["."])
+        secure(previous, top, uid)
+        if not previous.exists():
+            old.rename(previous)
+            rollback.callback(previous.rename, old)
+        else:
+            inventory(previous, ["."], uid, verify_paths_only=True)
+            if digest(previous, ["."]) != previous.name:
+                raise RuntimeError("Invalid previous greeter generation")
+        (dest / "current").symlink_to(previous.relative_to(dest))
+        rollback.callback((dest / "current").unlink)
+    for name in ENTRIES:
+        path = dest / name
+        entry = work / name
+        if name == "keys":
+            entry.write_bytes(KEYS_LAUNCHER)
+            entry.chmod(0o755)
+        else:
+            entry.symlink_to("current/" + name)
+        swap(entry, path)
+        rollback.callback(swap, path, entry)
 
 
 def publish(src, dest, top, expected):
@@ -133,23 +203,38 @@ def publish(src, dest, top, expected):
         lock = os.open(dest, os.O_DIRECTORY | os.O_NOFOLLOW)
         stack.callback(os.close, lock)
         fcntl.flock(lock, fcntl.LOCK_EX)
-        check_dest(dest, top, uid)
-        with tempfile.TemporaryDirectory(dir=dest) as tmp:
-            fresh = Path(tmp) / "code"
+        base = check_dest(dest, top, uid)
+        with tempfile.TemporaryDirectory(dir=dest) as tmp, ExitStack() as rollback:
+            work = Path(tmp)
+            fresh = work / "code"
             copy_checked(src, fresh, expected, SCRIPTS)
             if (fresh / STAMP).read_bytes() != encode(inventory(fresh, CODE, uid)):
                 raise RuntimeError("Invalid greeter manifest")
-            replaced = []
-            try:
-                for name in (*CODE, STAMP):
-                    swap(fresh / name, dest / name)
-                    replaced.append(name)
-                if digest(dest, (*CODE, STAMP)) != expected:
-                    raise RuntimeError("Installed greeter failed verification")
-            except BaseException:
-                for name in reversed(replaced):
-                    swap(dest / name, fresh / name)
-                raise
+            generations = dest / "generations"
+            generations.mkdir(mode=0o755, exist_ok=True)
+            if base == dest:
+                migrate_entries(dest, top, uid, work, rollback)
+            generation = generations / expected
+            secure(generation, top, uid)
+            if generation.exists():
+                inventory(generation, ["."], uid, verify_paths_only=True)
+            if not generation.exists() or digest(generation, ["."]) != expected:
+                swap(fresh, generation)
+                rollback.callback(swap, generation, fresh)
+            current = dest / "current"
+            pending = work / "next"
+            pending.symlink_to(generation.relative_to(dest))
+            backup = work / "restore"
+            if current.is_symlink():
+                backup.symlink_to(os.readlink(current))
+            pending.replace(current)
+            if backup.is_symlink():
+                rollback.callback(backup.replace, current)
+            else:
+                rollback.callback(current.unlink)
+            if digest(active_code(dest, top, uid), ["."]) != expected:
+                raise RuntimeError("Installed greeter failed verification")
+            rollback.pop_all()
 
 
 def install_paths(top):

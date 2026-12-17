@@ -275,3 +275,48 @@ def test_signed_release_sync_prepares_without_installing_and_prompts_once(tmp_pa
     assert again.returncode == 0, again.stderr
     assert json.loads(again.stdout)["synced"] == []
     assert count.read_text().splitlines() == ["call"]
+
+
+def test_failed_activation_never_looks_synced(tmp_path, monkeypatch, capsys):
+    import runpy
+    from types import SimpleNamespace
+
+    module = runpy.run_path(str(ROOT / "bin/kuwai-system"))
+    sync = module["sync_target"]
+    target = {"source": str(tmp_path)}
+    monkeypatch.setitem(sync.__globals__, "compute_status", lambda _: {"drifted": ["auth"], "target": target, "service_ok": True})
+    monkeypatch.setitem(sync.__globals__, "stage_pieces", lambda *_: {})
+    monkeypatch.setitem(sync.__globals__, "as_root_prefix", lambda: [])
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    monkeypatch.delenv("KUWAI_SYSROOT", raising=False)
+
+    def fake(argv, **kwargs):
+        if argv[:3] == ["systemctl", "--user", "restart"]:
+            raise subprocess.CalledProcessError(1, argv)
+        return subprocess.CompletedProcess(argv, 0)
+
+    monkeypatch.setattr(subprocess, "run", fake)
+    assert sync(SimpleNamespace(json=True, dry_run=False), target, []) == 1
+    report = json.loads(capsys.readouterr().out)
+    assert report["synced"] == ["auth"]
+    assert not report["service_ok"] and not report["in_sync"]
+    assert "restart" in report["service_error"]
+
+    monkeypatch.setitem(sync.__globals__, "compute_status", lambda _: {"drifted": [], "target": target, "service_ok": False})
+    monkeypatch.setitem(sync.__globals__, "install_pieces", lambda *_: 99)
+    assert sync(SimpleNamespace(json=True, dry_run=False), target, []) == 1
+    retry = json.loads(capsys.readouterr().out)
+    assert not retry["synced"] and not retry["in_sync"] and not retry["service_ok"]
+
+
+def test_status_checks_activation_even_when_files_match(monkeypatch):
+    import runpy
+
+    compute = runpy.run_path(str(ROOT / "bin/kuwai-system"))["compute_status"]
+    for name in ("greeter", "auth", "units", "updater"):
+        monkeypatch.setitem(compute.__globals__, "inspect_" + name, lambda _: {"state": "current", "drifted": False})
+    monkeypatch.delenv("KUWAI_SYSROOT", raising=False)
+    monkeypatch.setitem(compute.__globals__, "auth_active", lambda: False)
+    report = compute(dict(channel="stable", ref="stable", rev="abc", short="abc", source="fixture"))
+    assert not report["drifted"]
+    assert not report["in_sync"] and not report["service_ok"] and report["service_error"]

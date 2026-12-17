@@ -15,6 +15,7 @@ import secrets
 import sys
 import time
 from collections import deque
+from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
 
@@ -235,14 +236,15 @@ class Store:
         except (OSError, ValueError):
             return default
 
-    def _append(self, path, doc):
+    @contextmanager
+    def locked(self):
         self._ensure()
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        lock = os.open(self.dir / "act", os.O_DIRECTORY | os.O_RDONLY | os.O_NOFOLLOW)
         try:
-            os.fchmod(fd, 0o600)
-            os.write(fd, (canon(doc) + "\n").encode())
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            yield
         finally:
-            os.close(fd)
+            os.close(lock)
 
     def save_plan(self, plan):
         self._write(self.plans / (plan["plan_id"] + ".json"), plan)
@@ -277,12 +279,11 @@ class Store:
         out.sort(key=lambda d: d.get("updated_ms", d.get("created_ms", 0)), reverse=True)
         return out[:n]
 
-    def audit_entries(self, limit=KEEP_AUDIT):
-        rows = deque(maxlen=limit)
+    def _entries(self, path):
         try:
-            fd = os.open(self.audit_path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+            fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
         except FileNotFoundError:
-            return []
+            return
         with os.fdopen(fd, "rb") as f:
             for line in f:
                 try:
@@ -290,29 +291,34 @@ class Store:
                 except (ValueError, RecursionError):
                     continue
                 if isinstance(fields, dict):
-                    rows.extend(audit_rows(fields))
-        return list(rows)
+                    yield fields
+
+    def audit_entries(self, limit=KEEP_AUDIT):
+        rows = (row for fields in self._entries(self.audit_path) for row in audit_rows(fields))
+        return list(deque(rows, maxlen=limit))
 
     def audit(self, **fields):
         principal = fields.pop("principal", None)
         if principal is not None:
             fields["caller"] = "agent:" + digest(principal) if cat.principal_kind(principal) == cat.AGENT else principal
-        self._ensure()
-        lock = os.open(self.dir / "act", os.O_DIRECTORY | os.O_RDONLY)
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX)
+        with self.locked():
             entries = self.audit_entries()
             entries.extend(audit_rows(fields))
             self._replace(self.audit_path, "".join(canon(row) + "\n" for row in entries[-KEEP_AUDIT:]))
-        finally:
-            os.close(lock)
 
     def journal(self, **fields):
-        self._append(self.journal_path, fields)
+        with self.locked():
+            entries = deque(self._entries(self.journal_path), maxlen=KEEP_AUDIT)
+            entries.append(fields)
+            self._replace(self.journal_path, "".join(canon(redact(row)) + "\n" for row in entries))
 
     def leases(self):
         d = self._read(self.leases_path, {})
-        return d.get("leases", []) if isinstance(d, dict) else []
+        rows = d.get("leases") if isinstance(d, dict) else None
+        if not isinstance(rows, list):
+            return []
+        return [row for row in rows if isinstance(row, dict) and type(row.get("expires_ms")) is int
+                and isinstance(row.get("scope"), list)]
 
     def save_leases(self, leases):
         self._write(self.leases_path, {"v": 1, "leases": leases})
@@ -331,7 +337,7 @@ def valid_principal(p):
 
 def live_lease(store, principal, now_ms, scope="nav"):
     for l in store.leases():
-        if l.get("principal") == principal and scope in (l.get("scope") or []) and int(l.get("expires_ms", 0)) > now_ms:
+        if l.get("principal") == principal and scope in (l.get("scope") or []) and l["expires_ms"] > now_ms:
             return l
     return None
 
@@ -913,28 +919,30 @@ class Executor:
     def _rate(self, principal, n):
         if not principal.startswith("agent:"):
             return None
-        now = self.b.wall_ms()
-        d = self.store.rate()
-        hist = [h for h in d.get(principal, []) if isinstance(h, list) and now - h[0] < 60000]
-        if sum(h[1] for h in hist) + n > AGENT_PER_MIN or len([h for h in hist if now - h[0] < 1000]) + 1 > AGENT_PER_S:
-            return "rate_limited"
-        d[principal] = hist + [[now, n]]
-        self.store.save_rate(d)
+        with self.store.locked():
+            now = self.b.wall_ms()
+            d = self.store.rate()
+            hist = [h for h in d.get(principal, []) if isinstance(h, list) and now - h[0] < 60000]
+            if sum(h[1] for h in hist) + n > AGENT_PER_MIN or len([h for h in hist if now - h[0] < 1000]) + 1 > AGENT_PER_S:
+                return "rate_limited"
+            d[principal] = hist + [[now, n]]
+            self.store.save_rate(d)
         return None
 
     def _lease_result(self, principal, lease_id, ok):
         if not lease_id:
             return
-        leases = self.store.leases()
-        changed = False
-        for l in leases:
-            if l.get("principal") == principal and l.get("id") == lease_id:
-                l["fails"] = 0 if ok else int(l.get("fails", 0)) + 1
-                if l["fails"] >= FAILS_TO_PAUSE:
-                    l["paused"] = True
-                changed = True
-        if changed:
-            self.store.save_leases(leases)
+        with self.store.locked():
+            leases = self.store.leases()
+            changed = False
+            for l in leases:
+                if l.get("principal") == principal and l.get("id") == lease_id:
+                    l["fails"] = 0 if ok else int(l.get("fails", 0)) + 1
+                    if l["fails"] >= FAILS_TO_PAUSE:
+                        l["paused"] = True
+                    changed = True
+            if changed:
+                self.store.save_leases(leases)
 
     def _confirmation(self, method, arg):
         ok, raw = self.b.ipc("actConfirm", method, arg)
@@ -1498,18 +1506,20 @@ def grant_lease(store, principal, ttl_s, now_ms, scope=("nav",)):
     if not AGENT_NAME.match(str(principal or "")):
         raise ActError("bad_principal")
     ttl_s = max(10, min(LEASE_MAX_S, int(ttl_s)))
-    leases = [l for l in store.leases() if int(l.get("expires_ms", 0)) > now_ms and l.get("principal") != principal]
-    lease = {"id": secrets.token_hex(4), "principal": principal, "scope": list(scope), "expires_ms": now_ms + ttl_s * 1000,
-             "granted_ms": now_ms, "fails": 0, "paused": False}
-    leases.append(lease)
-    store.save_leases(leases)
+    with store.locked():
+        leases = [l for l in store.leases() if l["expires_ms"] > now_ms and l.get("principal") != principal]
+        lease = {"id": secrets.token_hex(4), "principal": principal, "scope": list(scope), "expires_ms": now_ms + ttl_s * 1000,
+                 "granted_ms": now_ms, "fails": 0, "paused": False}
+        leases.append(lease)
+        store.save_leases(leases)
     store.audit(ts=now_ms, principal="owner-key", verb="lease_grant", outcome="approved")
     return lease
 
 
 def revoke_leases(store, now_ms, lease_id=None):
-    leases = store.leases()
-    keep = [l for l in leases if lease_id and l.get("id") != lease_id]
-    store.save_leases(keep)
+    with store.locked():
+        leases = store.leases()
+        keep = [l for l in leases if lease_id and l.get("id") != lease_id]
+        store.save_leases(keep)
     store.audit(ts=now_ms, principal="owner-key", verb="lease_revoke", outcome="approved")
     return {"v": 1, "ok": True, "revoked": len(leases) - len(keep)}
