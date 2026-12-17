@@ -6,18 +6,25 @@ flags; then each step runs snapshot, pre, act, wait for Hyprland's event, post. 
 fails puts back what the plan changed. Words like "laptop" or "$origin.window" are resolved
 when the plan is made, so "come back here" means where the owner was when they spoke.
 """
+import fcntl
 import hashlib
 import json
 import os
 import re
 import secrets
+import sys
 import time
+from collections import deque
 from functools import partial
 from pathlib import Path
 
 import kuwai_act_catalog as cat
 import kuwai_desk as deskmod
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bin"))
+from kuwai_redact import SECRET_TOKEN
+
+KEEP_AUDIT = 500
 PLAN_VERSION = 1
 RESULT_VERSION = 1
 PLAN_TTL_MS = 10 * 60 * 1000
@@ -71,6 +78,23 @@ SAY = {
 }
 
 
+CREDENTIAL = re.compile(
+    r"sk-ant-|eyJhbGci|bearer\s+|windsurf_api_key|refresh[_-]?token|t3[_-]?token|"
+    r"(?:password|passwd|api[_-]?key|authorization|access[_-]?token|token)[\"']?\s*[:=]", re.I)
+SECRET_KEY = re.compile(r"password|passwd|authorization|(?:windsurf_)?api[_-]?key|(?:refresh|access|t3)?[_-]?token", re.I)
+
+
+def redact(value):
+    if isinstance(value, str):
+        return "[secret removed]" if CREDENTIAL.search(value) or SECRET_TOKEN.search(value) else value
+    if isinstance(value, list):
+        return [redact(item) for item in value]
+    if isinstance(value, dict):
+        return {redact(k): redact(v) for k, v in value.items()
+                if not SECRET_KEY.fullmatch(k) and not (value.get("secret") is True and k == "value")}
+    return value
+
+
 class ActError(Exception):
     def __init__(self, code, step=None, detail=None):
         super().__init__(code)
@@ -79,11 +103,12 @@ class ActError(Exception):
         self.detail = detail
 
     def doc(self):
-        d = {"code": self.code, "say": SAY.get(self.code, SAY["refused"])}
-        if self.step is not None:
+        code = self.code if self.code in SAY else "refused"
+        d = {"code": code, "say": SAY[code]}
+        if type(self.step) is int:
             d["step"] = self.step
         if self.detail:
-            d["detail"] = self.detail
+            d["detail"] = redact(self.detail)
         return d
 
     def result(self):
@@ -97,7 +122,7 @@ class Ask(ActError):
         self.candidates = candidates
 
     def doc(self):
-        return dict(super().doc(), field=self.field, candidates=self.candidates)
+        return dict(super().doc(), field=redact(self.field), candidates=redact(self.candidates))
 
     def result(self):
         return dict(super().result(), status="ask")
@@ -135,6 +160,44 @@ def lua_int(n, lo=-1000000, hi=1000000):
     return str(n)
 
 
+AUDIT_SCOPES = {a["id"]: a["scope"] for a in cat.ACTIONS}
+AUDIT_SCOPES.update({"lease_grant": "mutate", "lease_revoke": "mutate", "undo": "mutate",
+                     "apply": "mutate", "plan": "read", "catalog": "read", "unknown": "mutate"})
+
+
+def audit_rows(fields):
+    ts = fields.get("ts")
+    if type(ts) is not int or not 0 <= ts < 10**16:
+        return
+    caller = fields.get("caller", fields.get("principal"))
+    if not isinstance(caller, str) or not re.fullmatch("agent:[0-9a-f]{16}", caller):
+        caller = cat.principal_kind(caller) or "unknown"
+    phase = fields.get("phase")
+    reason = fields.get("reason") or fields.get("why")
+    if reason is not None and (not isinstance(reason, str) or reason not in SAY):
+        reason = "refused"
+    outcome = fields.get("outcome")
+    if outcome not in ("requested", "approved", "executed", "denied", "failed"):
+        if phase == "plan":
+            outcome = "requested"
+        elif fields.get("ok") is True or phase in ("lease_grant", "lease_revoke"):
+            outcome = "approved"
+        else:
+            outcome = "denied"
+    actions = fields.get("actions")
+    if not isinstance(actions, list):
+        actions = [fields.get("verb") or fields.get("action") or phase]
+    for verb in actions[:MAX_STEPS]:
+        if not isinstance(verb, str) or verb not in AUDIT_SCOPES:
+            verb = "unknown"
+        row = {"ts": ts, "verb": verb, "scope": AUDIT_SCOPES[verb], "caller": caller,
+               "outcome": outcome, "reason": reason}
+        hashed = fields.get("args_hash")
+        if isinstance(hashed, str) and re.fullmatch("[0-9a-f]{16}", hashed):
+            row.update(action=verb, args_hash=hashed, ok=outcome in ("approved", "executed"), why=reason)
+        yield row
+
+
 class Store:
     """Plans, the undo journal, leases, rate counters and the audit log, all 0600 under the state folder."""
 
@@ -154,11 +217,17 @@ class Store:
 
     def _write(self, path, doc):
         self._ensure()
+        self._replace(path, canon(doc) + "\n")
+
+    def _replace(self, path, text):
         tmp = path.with_name("." + path.name + "." + secrets.token_hex(4))
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        with os.fdopen(fd, "w") as f:
-            f.write(canon(doc) + "\n")
-        os.replace(tmp, path)
+        try:
+            with os.fdopen(fd, "w") as f:
+                f.write(text)
+            os.replace(tmp, path)
+        finally:
+            tmp.unlink(missing_ok=True)
 
     def _read(self, path, default=None):
         try:
@@ -180,7 +249,7 @@ class Store:
         self._prune()
 
     def load_plan(self, plan_id):
-        if not PLAN_ID.match(str(plan_id or "")):
+        if not isinstance(plan_id, str) or not PLAN_ID.fullmatch(plan_id):
             return None
         return self._read(self.plans / (plan_id + ".json"))
 
@@ -208,8 +277,35 @@ class Store:
         out.sort(key=lambda d: d.get("updated_ms", d.get("created_ms", 0)), reverse=True)
         return out[:n]
 
+    def audit_entries(self, limit=KEEP_AUDIT):
+        rows = deque(maxlen=limit)
+        try:
+            fd = os.open(self.audit_path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        except FileNotFoundError:
+            return []
+        with os.fdopen(fd, "rb") as f:
+            for line in f:
+                try:
+                    fields = json.loads(line)
+                except (ValueError, RecursionError):
+                    continue
+                if isinstance(fields, dict):
+                    rows.extend(audit_rows(fields))
+        return list(rows)
+
     def audit(self, **fields):
-        self._append(self.audit_path, fields)
+        principal = fields.pop("principal", None)
+        if principal is not None:
+            fields["caller"] = "agent:" + digest(principal) if cat.principal_kind(principal) == cat.AGENT else principal
+        self._ensure()
+        lock = os.open(self.dir / "act", os.O_DIRECTORY | os.O_RDONLY)
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            entries = self.audit_entries()
+            entries.extend(audit_rows(fields))
+            self._replace(self.audit_path, "".join(canon(row) + "\n" for row in entries[-KEEP_AUDIT:]))
+        finally:
+            os.close(lock)
 
     def journal(self, **fields):
         self._append(self.journal_path, fields)
@@ -793,19 +889,26 @@ class Executor:
                             ctrl[key] = {"untrusted": True, "withheld": "privacy"}
         return doc
 
+    def _audit_plan(self, request, reason=None):
+        req = request if isinstance(request, dict) else {}
+        steps = req.get("steps")
+        actions = [s.get("action") for s in steps[:MAX_STEPS] if isinstance(s, dict)] if isinstance(steps, list) else []
+        self.store.audit(ts=self.b.wall_ms(), principal=req.get("principal"), actions=actions or ["plan"],
+                         outcome="denied" if reason else "requested", reason=reason)
+
     def plan(self, request):
-        desk = self.desk()
-        apps = self.apps()
-        plan = make_plan(request, desk, apps, self.store, self.b.wall_ms())
+        try:
+            plan = make_plan(request, self.desk(), self.apps(), self.store, self.b.wall_ms())
+        except ActError as e:
+            self._audit_plan(request, e.code)
+            raise
         self.store.save_plan(plan)
-        self.store.audit(ts=self.b.wall_ms(), principal=plan["principal"], plan_id=plan["plan_id"], phase="plan",
-                         tier=plan["tier"], actions=[s["action"] for s in plan["steps"]],
-                         args_hash=[digest(s["args"]) for s in plan["steps"]], ok=True)
-        return public_plan(plan)
+        self._audit_plan(plan)
+        return redact(public_plan(plan))
 
     def check(self, request):
         desk = self.desk()
-        return public_plan(make_plan(request, desk, self.apps(), self.store, self.b.wall_ms()))
+        return redact(public_plan(make_plan(request, desk, self.apps(), self.store, self.b.wall_ms())))
 
     def _rate(self, principal, n):
         if not principal.startswith("agent:"):
@@ -875,6 +978,7 @@ class Executor:
             steps = [dict(resolved, action=resolved.get("action", "set" if aid == "ui.set" else "press"))]
         request = {"principal": effects.plan["principal"], "action": aid, "steps": steps}
         nonce = self._approved_request(request)
+        self.store.audit(ts=self.b.wall_ms(), principal=request["principal"], verb=aid, outcome="approved")
         effects.check(aid, self.desk())
         delta = self._confirmation("execute", nonce)
         done = delta.get("done")
@@ -894,8 +998,10 @@ class Executor:
         if plan is None:
             raise ActError("no_such_plan")
         if plan.get("status") != "planned":
+            self._audit_plan(plan, "already_applied")
             raise ActError("already_applied")
         if self.b.wall_ms() - int(plan.get("created_ms", 0)) > PLAN_TTL_MS:
+            self._audit_plan(plan, "expired")
             raise ActError("expired")
         desk = self.desk()
         apps = self.apps()
@@ -908,6 +1014,8 @@ class Executor:
             self._finish(plan, status, [], desk, t0, error=e.doc())
             return self._result(plan, status, [], t0, error=e.doc())
         if fresh["hash"] != plan["hash"]:
+            self._audit_plan(plan, "changed")
+            self._audit_plan(fresh)
             fresh["replaces"] = plan["plan_id"]
             self.store.save_plan(fresh)
             plan["status"] = "replaced"
@@ -915,7 +1023,7 @@ class Executor:
             plan["updated_ms"] = self.b.wall_ms()
             self.store.save_plan(public_plan(plan))
             return {"v": RESULT_VERSION, "ok": False, "changed": True, "plan_id": plan["plan_id"], "status": "changed",
-                    "say": SAY["changed"], "plan": public_plan(fresh)}
+                    "say": SAY["changed"], "plan": redact(public_plan(fresh))}
         if not self.confirm and plan["tier"] == 2:
             error = ActError("needs_confirmation").doc()
             self._finish(plan, "refused", [], desk, t0, error=error)
@@ -985,13 +1093,15 @@ class Executor:
         self.store.save_plan(public_plan(plan))
 
     def _result(self, plan, status, receipts, t0, error=None, undone=None):
+        if error and not receipts:
+            self._audit_plan(plan, error["code"])
         r = {"v": RESULT_VERSION, "ok": status == "done", "plan_id": plan["plan_id"], "status": status,
              "steps": receipts, "ms": round((self.b.now() - t0) * 1000)}
         if error:
             r["error"] = error
         if undone is not None:
             r["undone"] = undone
-        return r
+        return redact(r)
 
     def _run_step(self, plan, s, apps, last_window, effects, ctx, replanned=False):
         t0 = self.b.now()
@@ -1071,9 +1181,12 @@ class Executor:
         return rec
 
     def _audit_step(self, plan, s, rec, reason=None):
-        self.store.audit(ts=self.b.wall_ms(), principal=plan["principal"], plan_id=plan["plan_id"], phase="step",
-                         step=s["i"], action=s["action"], args_hash=digest(s["args"]), tier=s["tier"],
-                         pre=rec["pre"], post=rec["post"], ok=rec["ok"], why=reason or rec.get("why"), ms=rec.get("ms"))
+        if rec["ok"]:
+            outcome = "executed" if s["action"] in cat.UI_WRITES else "approved"
+        else:
+            outcome = "denied" if reason and reason != "act_failed" else "failed"
+        self.store.audit(ts=self.b.wall_ms(), principal=plan["principal"], verb=s["action"], args_hash=digest(s["args"]),
+                         outcome=outcome, reason=reason or rec.get("why"))
 
     def _wait_post(self, action, r, ctx, w):
         deadline = self.b.now() + action["timeout_ms"] / 1000.0
@@ -1342,8 +1455,8 @@ class Executor:
             result.update(ok=nav_ok and all(x["ok"] for x in steps), focus_back=nav_ok)
         except Denied as e:
             result.update(error=e.doc(), partial=effects.count > count)
-        self.store.audit(ts=self.b.wall_ms(), principal=plan["principal"], plan_id=plan["plan_id"], phase="undo",
-                         ok=result["ok"], steps=len(steps), why=result.get("error", {}).get("code"))
+        self.store.audit(ts=self.b.wall_ms(), principal=plan["principal"], verb="undo",
+                         outcome="approved" if result["ok"] else "denied", reason=result.get("error", {}).get("code"))
         return result
 
     def undo(self, plan_id=None):
@@ -1390,7 +1503,7 @@ def grant_lease(store, principal, ttl_s, now_ms, scope=("nav",)):
              "granted_ms": now_ms, "fails": 0, "paused": False}
     leases.append(lease)
     store.save_leases(leases)
-    store.audit(ts=now_ms, principal="owner-key", phase="lease_grant", lease=lease["id"], agent_hash=digest(principal), ttl_s=ttl_s)
+    store.audit(ts=now_ms, principal="owner-key", verb="lease_grant", outcome="approved")
     return lease
 
 
@@ -1398,5 +1511,5 @@ def revoke_leases(store, now_ms, lease_id=None):
     leases = store.leases()
     keep = [l for l in leases if lease_id and l.get("id") != lease_id]
     store.save_leases(keep)
-    store.audit(ts=now_ms, principal="owner-key", phase="lease_revoke", count=len(leases) - len(keep))
+    store.audit(ts=now_ms, principal="owner-key", verb="lease_revoke", outcome="approved")
     return {"v": 1, "ok": True, "revoked": len(leases) - len(keep)}

@@ -78,6 +78,21 @@ class Server:
 
     def call(self, name, args):
         args = args if isinstance(args, dict) else {}
+        reads = {"desk_state": "desk.state", "desk_ui": "ui.query" if args.get("query") else "ui.snapshot",
+                 "desk_actions": "catalog"}
+        try:
+            result = self._call(name, args)
+        except act.ActError as error:
+            if name in reads or error.code in ("no_such_plan", "nothing_to_undo") or (
+                    name == "desk_plan" and set(args) - {"steps"}):
+                self.ex.store.audit(ts=self.b.wall_ms(), principal=self.principal, outcome="denied",
+                                    verb=reads.get(name, name.removeprefix("desk_")), reason=error.code)
+            raise
+        if name in reads:
+            self.ex.store.audit(ts=self.b.wall_ms(), principal=self.principal, verb=reads[name], outcome="approved")
+        return act.redact(result)
+
+    def _call(self, name, args):
         if name == "desk_state":
             return deskmod.for_principal(self.ex.desk(), self.principal)
         if name == "desk_ui":

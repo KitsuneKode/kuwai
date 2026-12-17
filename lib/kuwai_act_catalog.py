@@ -73,10 +73,10 @@ def _obj(props=None, required=()):
     return {"type": "object", "additionalProperties": False, "properties": dict(props or {}), "required": list(required)}
 
 
-def _action(id, summary, args, tier, principals, undo, pre, post, timeout_ms, idempotent, events,
+def _action(id, scope, summary, args, tier, principals, undo, pre, post, timeout_ms, idempotent, events,
             reads_screen=False, sinks=(), note=""):
     return {
-        "id": id, "summary": summary, "args": args, "tier": tier, "principals": list(principals),
+        "id": id, "scope": scope, "summary": summary, "args": args, "tier": tier, "principals": list(principals),
         "undo": undo, "pre": list(pre), "post": list(post), "timeout_ms": timeout_ms,
         "idempotent": idempotent, "reads_screen": reads_screen, "sinks": list(sinks),
         "events": list(events), "note": note,
@@ -94,80 +94,80 @@ UI_NOTE = "Tier 2 requires a live island confirmation for this exact request."
 NAV_UNDO = {"kind": "journal", "how": "put back the workspace each monitor showed and the focused window"}
 
 ACTIONS = [
-    _action("desk.state", "Read the desktop", _obj(), 0, OWNER + ("kuu", AGENT), {"kind": "none", "how": "reads only"},
+    _action("desk.state", "read", "Read the desktop", _obj(), 0, OWNER + ("kuu", AGENT), {"kind": "none", "how": "reads only"},
             [], [], 500, True, []),
-    _action("workspace.go", "Go to workspace {workspace} on {monitor}",
+    _action("workspace.go", "ui", "Go to workspace {workspace} on {monitor}",
             _obj({"workspace": WORKSPACE_REF, "monitor": MONITOR_REF}, ["workspace"]), 1, NAV, NAV_UNDO,
             ["unlocked", "monitor_exists"], ["workspace_shown", "monitor_focused"], 1500, True,
             ["workspacev2", "focusedmonv2", "activewindowv2"]),
-    _action("workspace.back", "Go back to the previous workspace", _obj(), 1, NAV, NAV_UNDO,
+    _action("workspace.back", "ui", "Go back to the previous workspace", _obj(), 1, NAV, NAV_UNDO,
             ["unlocked"], ["workspace_changed"], 1500, False, ["workspacev2", "focusedmonv2"]),
-    _action("monitor.focus", "Focus {monitor}", _obj({"monitor": MONITOR_REF}, ["monitor"]), 1, NAV, NAV_UNDO,
+    _action("monitor.focus", "ui", "Focus {monitor}", _obj({"monitor": MONITOR_REF}, ["monitor"]), 1, NAV, NAV_UNDO,
             ["unlocked", "monitor_exists"], ["monitor_focused"], 1500, True, ["focusedmonv2", "activewindowv2"]),
-    _action("window.focus", "Focus {window}", _obj({"window": WINDOW_REF}, ["window"]), 1, NAV, NAV_UNDO,
+    _action("window.focus", "ui", "Focus {window}", _obj({"window": WINDOW_REF}, ["window"]), 1, NAV, NAV_UNDO,
             ["unlocked", "window_exists"], ["window_focused"], 1500, True, ["activewindowv2", "workspacev2"]),
-    _action("window.move_to_workspace", "Move {window} to workspace {workspace} on {monitor}",
+    _action("window.move_to_workspace", "mutate", "Move {window} to workspace {workspace} on {monitor}",
             _obj({"window": WINDOW_REF, "workspace": WORKSPACE_REF, "monitor": MONITOR_REF,
                   "follow": {"type": "boolean"}}, ["window", "workspace"]), 1, NAV,
             {"kind": "previous", "how": "move the window back to the workspace it was on"},
             ["unlocked", "window_exists", "monitor_exists"], ["window_on_workspace"], 1500, True,
             ["movewindowv2", "workspacev2"]),
-    _action("window.move_to_monitor", "Move {window} to {monitor}",
+    _action("window.move_to_monitor", "mutate", "Move {window} to {monitor}",
             _obj({"window": WINDOW_REF, "monitor": MONITOR_REF}, ["window", "monitor"]), 1, NAV,
             {"kind": "previous", "how": "move the window back to the workspace it was on"},
             ["unlocked", "window_exists", "monitor_exists"], ["window_on_monitor"], 1500, True,
             ["movewindowv2", "workspacev2"]),
-    _action("window.fullscreen", "Fullscreen {window} {state}",
+    _action("window.fullscreen", "mutate", "Fullscreen {window} {state}",
             _obj({"window": WINDOW_REF, "state": ON_OFF, "mode": {"type": "string", "enum": ["fullscreen", "maximized"]}},
                  ["window"]), 1, NAV, {"kind": "previous", "how": "set it back"},
             ["unlocked", "window_exists"], ["window_fullscreen"], 1500, False, ["fullscreen", "activewindowv2"]),
-    _action("window.float", "Float {window} {state}", _obj({"window": WINDOW_REF, "state": ON_OFF}, ["window"]), 1, NAV,
+    _action("window.float", "mutate", "Float {window} {state}", _obj({"window": WINDOW_REF, "state": ON_OFF}, ["window"]), 1, NAV,
             {"kind": "previous", "how": "set it back"}, ["unlocked", "window_exists"], ["window_floating"], 1500, False,
             ["changefloatingmode"]),
-    _action("window.center", "Center {window}", _obj({"window": WINDOW_REF}, ["window"]), 1, NAV,
+    _action("window.center", "mutate", "Center {window}", _obj({"window": WINDOW_REF}, ["window"]), 1, NAV,
             {"kind": "previous", "how": "move it back where it was"}, ["unlocked", "window_exists", "window_is_floating"],
             ["window_centered"], 1500, True, ["movewindowv2", "windowtitlev2"]),
-    _action("app.open", "Open {app}", _obj({"app": APP_REF}, ["app"]), 1, NAV,
+    _action("app.open", "mutate", "Open {app}", _obj({"app": APP_REF}, ["app"]), 1, NAV,
             {"kind": "none", "how": "the window stays open (closing is not in phase 1); focus goes back"},
             ["unlocked", "app_installed", "shell_running"], ["app_window_appeared"], 8000, False,
             ["openwindow", "activewindowv2"]),
-    _action("app.focus_or_open", "Bring up {app}", _obj({"app": APP_REF}, ["app"]), 1, NAV,
+    _action("app.focus_or_open", "mutate", "Bring up {app}", _obj({"app": APP_REF}, ["app"]), 1, NAV,
             {"kind": "none", "how": "a window it opened stays open; focus goes back"},
             ["unlocked", "app_installed"], ["app_window_focused"], 8000, True, ["openwindow", "activewindowv2"]),
-    _action("panel.open", "Open {panel}", _obj({"panel": PANEL_REF, "page": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"}},
+    _action("panel.open", "ui", "Open {panel}", _obj({"panel": PANEL_REF, "page": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"}},
                                                 ["panel"]), 1, OWNER, {"kind": "close", "how": "close it"},
             ["unlocked", "shell_running"], ["panel_open"], 5000, True, [],
             note="panels take the keyboard: the owner's only"),
-    _action("panel.toggle", "Toggle {panel}", _obj({"panel": PANEL_REF}, ["panel"]), 1, OWNER,
+    _action("panel.toggle", "ui", "Toggle {panel}", _obj({"panel": PANEL_REF}, ["panel"]), 1, OWNER,
             {"kind": "self_inverse", "how": "toggle it again"}, ["unlocked", "shell_running"], ["panel_toggled"], 5000, False,
             [], note="panels take the keyboard: the owner's only"),
-    _action("panel.close", "Close {panel}", _obj({"panel": PANEL_REF}), 1, OWNER, {"kind": "none", "how": "open it again yourself"},
+    _action("panel.close", "ui", "Close {panel}", _obj({"panel": PANEL_REF}), 1, OWNER, {"kind": "none", "how": "open it again yourself"},
             ["shell_running"], ["panel_closed"], 5000, True, []),
-    _action("session.lock", "Lock the screen", _obj(), 1, OWNER, {"kind": "none", "how": "unlocking is yours"},
+    _action("session.lock", "mutate", "Lock the screen", _obj(), 1, OWNER, {"kind": "none", "how": "unlocking is yours"},
             ["shell_running"], ["session_locking"], 5000, True, [], note="agents may not lock in phase 1"),
-    _action("volume.set", "Set the volume to {level}%", _obj({"level": {"type": "integer", "minimum": 0, "maximum": 100}}, ["level"]),
+    _action("volume.set", "mutate", "Set the volume to {level}%", _obj({"level": {"type": "integer", "minimum": 0, "maximum": 100}}, ["level"]),
             1, NAV, {"kind": "previous", "how": "set the old volume back"}, ["unlocked", "audio_available"], ["volume_is"],
             1500, True, []),
-    _action("volume.step", "Change the volume by {delta}%", _obj({"delta": {"type": "integer", "minimum": -50, "maximum": 50}}, ["delta"]),
+    _action("volume.step", "mutate", "Change the volume by {delta}%", _obj({"delta": {"type": "integer", "minimum": -50, "maximum": 50}}, ["delta"]),
             1, NAV, {"kind": "previous", "how": "set the old volume back"}, ["unlocked", "audio_available"], ["volume_is"],
             1500, False, []),
-    _action("volume.mute", "Mute {state}", _obj({"state": ON_OFF}, ["state"]), 1, NAV,
+    _action("volume.mute", "mutate", "Mute {state}", _obj({"state": ON_OFF}, ["state"]), 1, NAV,
             {"kind": "previous", "how": "set it back"}, ["unlocked", "audio_available"], ["mute_is"], 1500, False, []),
-    _action("media.control", "Media: {command}", _obj({"command": {"type": "string", "enum": list(MEDIA_COMMANDS)}}, ["command"]),
+    _action("media.control", "mutate", "Media: {command}", _obj({"command": {"type": "string", "enum": list(MEDIA_COMMANDS)}}, ["command"]),
             1, NAV, {"kind": "inverse", "how": "play/pause swap back; a skipped track is not skipped back"},
             ["unlocked", "player_available"], ["media_state"], 2000, False, []),
-    _action("origin.return", "Come back to where you were", _obj(), 1, NAV, NAV_UNDO, ["unlocked", "origin_known"],
+    _action("origin.return", "ui", "Come back to where you were", _obj(), 1, NAV, NAV_UNDO, ["unlocked", "origin_known"],
             ["at_origin"], 1500, True, ["activewindowv2", "workspacev2", "focusedmonv2"]),
-    _action("ui.snapshot", "Read UI controls", _obj(UI_QUERY_PROPS), 0, OWNER + ("kuu", AGENT),
+    _action("ui.snapshot", "read", "Read UI controls", _obj(UI_QUERY_PROPS), 0, OWNER + ("kuu", AGENT),
             {"kind": "none", "how": "reads only"}, ["shell_running"], [], 1000, True, []),
-    _action("ui.query", "Search UI controls for {query}",
+    _action("ui.query", "read", "Search UI controls for {query}",
             _obj(dict(UI_QUERY_PROPS, query={"type": "string", "minLength": 1, "maxLength": 120}), ["query"]),
             0, OWNER + ("kuu", AGENT), {"kind": "none", "how": "reads only"}, ["shell_running"], [], 1000, True, []),
-    _action("ui.set", "Set {ref}", _obj({"ref": UI_REF, "value": {}, "panel": PANEL_REF}, ["ref", "value"]),
+    _action("ui.set", "mutate", "Set {ref}", _obj({"ref": UI_REF, "value": {}, "panel": PANEL_REF}, ["ref", "value"]),
             2, NAV, UI_UNDO, ["unlocked", "shell_running"], [], 30000, False, [], note=UI_NOTE),
-    _action("ui.press", "Press {ref}", _obj({"ref": UI_REF, "action": UI_ACTION, "panel": PANEL_REF}, ["ref"]),
+    _action("ui.press", "mutate", "Press {ref}", _obj({"ref": UI_REF, "action": UI_ACTION, "panel": PANEL_REF}, ["ref"]),
             2, NAV, UI_UNDO, ["unlocked", "shell_running"], [], 30000, False, [], note=UI_NOTE),
-    _action("ui.act", "Change UI controls", UI_BATCH,
+    _action("ui.act", "mutate", "Change UI controls", UI_BATCH,
             2, NAV, UI_UNDO, ["unlocked", "shell_running"], [], 30000, False, [], note=UI_NOTE),
 ]
 
@@ -221,7 +221,7 @@ def panel_call(action, args):
     return ("ipc", "island", "open" if action == "panel.open" else "toggle", panel)
 
 
-def verbs_doc():
+def verbs_doc(scoped=False):
     """The legacy `kuwai verbs --json` document, generated from VERBS."""
     out = []
     for vid, phrase, action, args in VERBS:
@@ -232,8 +232,13 @@ def verbs_doc():
             row = {"id": vid, "phrase": phrase, "target": "hyprland", "args": ["global", call[1]]}
         row["action"] = action
         row["action_args"] = dict(args)
+        if scoped:
+            row["scope"] = BY_ID[action]["scope"]
         out.append(row)
-    return {"v": 1, "verbs": out}
+    doc = {"v": 1, "verbs": out}
+    if scoped:
+        doc["actions"] = [{"id": a["id"], "scope": a["scope"]} for a in ACTIONS]
+    return doc
 
 
 def _fill(schema, enums):
@@ -260,6 +265,7 @@ def catalog_doc(enums=None, principal=None, max_tier=3):
         if principal and not principal_allowed(a, principal):
             continue
         row = dict(a)
+        del row["scope"]
         row["args"] = _fill(a["args"], enums)
         acts.append(row)
     return {"v": CATALOG_VERSION, "actions": acts, "never": list(NEVER),

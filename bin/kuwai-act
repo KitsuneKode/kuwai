@@ -7,6 +7,8 @@
   kuwai act check JSON|-|PLAN_ID               validate only, store nothing
   kuwai act apply PLAN_ID [--no-confirm]       run it (re-checked against the desktop now)
   kuwai act undo [PLAN_ID]                     put back what a plan changed (the last one by default)
+  kuwai act audit [--limit N] [--json]        recent requests and decisions, newest first
+  kuwai act verbs --json                       verb and action scopes
   kuwai act journal [N]                        the last plans and how they ended
   kuwai act lease grant agent:NAME [--ttl S] | list | revoke [ID]
   kuwai act serve                              JSON lines on stdin: {"op": "plan", ...} → one line each
@@ -28,7 +30,7 @@ USAGE = 64
 
 
 def out(doc):
-    sys.stdout.write(json.dumps(doc, ensure_ascii=False, separators=(",", ":")) + "\n")
+    sys.stdout.write(json.dumps(act.redact(doc), ensure_ascii=False, separators=(",", ":")) + "\n")
     sys.stdout.flush()
 
 
@@ -71,6 +73,7 @@ def opt(argv, name, default=None):
 def op_state(ex, b, args):
     desk = ex.desk()
     principal = args.get("principal")
+    ex.store.audit(ts=b.wall_ms(), principal=principal or "owner-key", verb="desk.state", outcome="approved")
     if args.get("origin"):
         return {"v": 1, "ok": True, "origin": deskmod.origin(desk)}
     return dict(deskmod.for_principal(desk, principal), ok=True)
@@ -78,7 +81,11 @@ def op_state(ex, b, args):
 
 def op_catalog(ex, b, args):
     desk = ex.desk()
-    doc = cat.catalog_doc(enums(b, desk), principal=args.get("principal"), max_tier=int(args.get("max_tier", 3)))
+    try:
+        tier = int(args.get("max_tier", 3))
+    except (TypeError, ValueError):
+        raise act.ActError("bad_args") from None
+    doc = cat.catalog_doc(enums(b, desk), principal=args.get("principal"), max_tier=tier)
     doc["ok"] = True
     return doc
 
@@ -124,6 +131,8 @@ def run_op(ex, b, name, args):
     try:
         return fn(ex, b, args)
     except act.ActError as e:
+        if name in ("apply", "undo") and e.code in ("no_such_plan", "nothing_to_undo"):
+            ex.store.audit(ts=b.wall_ms(), verb=name, outcome="denied", reason=e.code)
         return e.result()
 
 
@@ -161,8 +170,9 @@ def do_verb(name):
     else:
         ok = b.ipc(*call[1:])[0]
     try:
-        act.Store(live.state_dir(os.environ)).audit(ts=b.wall_ms(), principal="owner-key", phase="do", action=v[2],
-                                                     args_hash=act.digest(v[3]), ok=ok)
+        act.Store(live.state_dir(os.environ)).audit(ts=b.wall_ms(), principal="owner-key", verb=v[2],
+                                                     outcome="approved" if ok else "failed",
+                                                     reason=None if ok else "act_failed")
     except OSError:
         pass
     return 0 if ok else 1
@@ -218,13 +228,40 @@ def lease(argv):
     return USAGE
 
 
+def audit(argv):
+    options = [a for a in argv if a != "--json"]
+    limit = 20
+    if options:
+        if len(options) != 2 or options[0] != "--limit" or not options[1].isdecimal() or len(options[1]) > 3:
+            out(fail("bad_request"))
+            return USAGE
+        limit = int(options[1])
+        if not 1 <= limit <= act.KEEP_AUDIT:
+            out(fail("bad_request"))
+            return USAGE
+    try:
+        rows = act.Store(live.state_dir(os.environ)).audit_entries(limit)
+    except OSError:
+        out(fail("refused"))
+        return 1
+    rows.reverse()
+    if "--json" in argv:
+        out({"v": 1, "ok": True, "entries": rows})
+    else:
+        for row in rows:
+            print(row["ts"], row["caller"], row["verb"], row["scope"], row["outcome"], row["reason"] or "")
+    return 0
+
+
 def main(argv):
     if not argv or argv[0] in ("-h", "--help", "help"):
         sys.stderr.write(__doc__)
         return 0 if argv else USAGE
     cmd, rest = argv[0], argv[1:]
+    if cmd == "audit":
+        return audit(rest)
     if cmd == "verbs":
-        out(cat.verbs_doc())
+        out(cat.verbs_doc(scoped="--json" in rest))
         return 0
     if cmd == "do":
         return do_verb(rest[0] if rest else "")
