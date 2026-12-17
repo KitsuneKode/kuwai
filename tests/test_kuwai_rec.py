@@ -24,8 +24,12 @@ import json, os, signal, sys
 from pathlib import Path
 if os.environ.get('FAIL_START'): sys.exit(1)
 with open(os.environ['REC_TEST_STARTED'], 'a') as f: f.write(str(os.getpid()) + '\\n')
+def write_atomic(path, payload):
+    tmp = f'{path}.tmp.{os.getpid()}'
+    Path(tmp).write_text(json.dumps(payload))
+    os.replace(tmp, path)
 if os.environ.get('REC_TEST_ARGS'):
-    Path(os.environ['REC_TEST_ARGS']).write_text(json.dumps(sys.argv[1:]))
+    write_atomic(os.environ['REC_TEST_ARGS'], sys.argv[1:])
 if '--list-monitors' in sys.argv:
     print('DP-3|2560x1440')
     sys.exit(0)
@@ -41,7 +45,7 @@ sigs = []
 def note(signum, _):
     sigs.append(signum)
     if os.environ.get('REC_TEST_SIGS'):
-        Path(os.environ['REC_TEST_SIGS']).write_text(json.dumps(sigs))
+        write_atomic(os.environ['REC_TEST_SIGS'], sigs)
 def stop(*_):
     if not out.is_dir():
         out.write_bytes(b'finalized')
