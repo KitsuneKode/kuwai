@@ -35,9 +35,11 @@ Under Projects, Enter opens Sweep for review. Holding Backspace on an eligible p
 
 For sign-in notifications, **Copy** copies only the detected code temporarily. The desktop needs the code in the notification or in the enabled Gmail feed. A hidden or truncated phone or browser preview can omit it. Kuwai never opens a sign-in link to find the code.
 
-**Files (Shiori)** opens from the launcher (*Files (Shiori)*): a file finder in the island that searches by kind, source and date, folds finished words into chips, shows images and screenshots as a grid (`Tab` switches), and previews the chosen file beside the list. A file sent to the Trash waits behind an Undo. It needs Shiori's `kura` helper on your `PATH`, which runs only while the panel is open.
+Open **Files (Shiori)** from the launcher to search by kind, source or date. Shiori turns completed filters into chips and previews the selected file beside the list. Press `Tab` to switch between list and grid. After choosing **Move to Trash**, press `Ctrl+Z` to undo it before the timer expires or you close the panel. If a search fails, press `Enter` to try again.
 
-The launcher also asks Shiori as you type (three letters, or `f ` / `/` for files alone) and lists files, screenshots, meetings, dictations and notes under apps and actions. Files opens on a **Recents** shelf with All, Files, Shots, Meetings and Dictations filters (`Alt+1`–`5`).
+Install Shiori File Finder (`shiori-finder`). The island checks `~/.local/bin` and then `PATH` for the finder, skipping the unrelated Shiori bookmark manager. To use a custom build, set `SHIORI_BIN` to its executable path. This override takes priority over automatic detection.
+
+The launcher also asks Shiori as you type (three letters, or `f ` / `/` for files alone) and lists files, screenshots, meetings, dictations and notes under apps and actions. Files opens on a **Recents** shelf with All, Files, Shots, Meetings, Dictations and Notes filters (`Alt+1`–`6`).
 
 Custom capsules can also be published from scripts with `kuwai capsule set NAME --text "…"`.
 

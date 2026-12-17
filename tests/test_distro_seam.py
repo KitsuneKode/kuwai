@@ -40,7 +40,8 @@ def test_family_and_commands(tmp_path, monkeypatch, identity, family, manager, o
                 assert ">= 0.57" in hint
         else:
             assert manager in hint.split()
-    for pkg, repo in (("kirx", "kirx"), ("reaper-studio", "reaper"), ("shuush", "shuush"), ("shiori", "shiori")):
+    for pkg, repo in (("kirx", "kirx"), ("reaper-studio", "reaper"), ("shuush", "shuush"), ("shiori", "shiori"),
+                      ("shiori-finder", "shiori")):
         assert distro.install_hint(pkg).endswith("https://github.com/KitsuneKode/" + repo)
     if family in ("debian", "fedora"):
         assert distro.install_hint("python-jsonschema").endswith(" python3-jsonschema")

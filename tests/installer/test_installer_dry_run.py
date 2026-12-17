@@ -110,11 +110,25 @@ def test_install_sh_is_still_the_user_half():
 def test_every_suite_app_has_a_script_and_a_manifest_entry():
     import json
     manifest = json.loads((INSTALL / "suite/manifest.json").read_text())
-    assert set(manifest) == {"luciole", "voxtype", "reaper", "shiori"}
+    assert set(manifest) == {"luciole", "voxtype", "reaper", "shiori", "kirx", "shuush"}
     for name, entry in manifest.items():
         assert os.access(INSTALL / f"suite/{name}.sh", os.X_OK)
         assert entry["upstream"].startswith("https://")
     assert manifest["reaper"]["package"] != "reaper"
+    assert manifest["shiori"]["package"] == "shiori-finder"
+    for name in ("shiori", "kirx", "shuush"):
+        assert manifest[name]["upstream"] == f"https://github.com/KitsuneKode/{name}"
+
+
+def test_installer_rejects_the_shiori_bookmark_manager(fakes, home):
+    env = base_env(fakes, home, KUWAI_DRY="1")
+    fakes.repo("shiori-finder", "https://github.com/KitsuneKode/shiori")
+    command = [INSTALL / "suite/shiori.sh", "packages"]
+    fakes.tool("shiori", '#!/bin/sh\necho "go-shiori 1.0"')
+    assert run(command, env).stdout.strip() == "shiori-finder"
+    if os.geteuid() != 0:
+        fakes.tool("shiori", '#!/bin/sh\necho "shiori-finder 1.0"')
+        assert run(command, env).stdout == ""
 
 
 def test_first_run_unit_runs_once_per_user():

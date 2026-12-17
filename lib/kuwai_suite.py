@@ -35,7 +35,7 @@ ITEMS = (
     {"id": "reaper", "name": "Reaper", "summary": "Screenshots, annotation and recording",
      "pkg": "reaper-studio", "repo": "suite", "bins": ("reaper-studio", "reaper", "reaper-overlay")},
     {"id": "kura", "name": "Shiori", "summary": "Finds files and what you saw",
-     "pkg": "shiori", "repo": "suite", "bins": ("kura",)},
+     "pkg": "shiori-finder", "repo": "suite", "bins": ("shiori", "kura")},
     {"id": "shuush", "name": "Shuush", "summary": "Voice dictation",
      "pkg": "voxtype", "repo": "suite", "bins": ("shuush", "voxtype"),
      "also": ("voxtype-bin", "voxtype-git")},
@@ -74,9 +74,8 @@ def run(argv: list[str], timeout: float = 5) -> subprocess.CompletedProcess | No
 TOOLS = {
     "kuwai": ("kuwai",),
     "reaper": ("reaper-overlay", "reaper-studio", "reaper"),
-    "kirx": ("kirx-mcp", "kittymux"),
+    "kirx": ("kittymux", "kirx", "kirx-mcp"),
     "shuush": ("shuush",),
-    "kura": ("kura",),
 }
 
 
@@ -87,11 +86,76 @@ def version_number(text: str) -> str:
     return match[1] if match else ""
 
 
-def binary_version(binary: str) -> str:
+def version_banner(binary: str) -> str | None:
     result = run([binary, "--version"], timeout=2)
     if not result or result.returncode:
-        return ""
-    return version_number(result.stdout + "\n" + result.stderr)
+        return None
+    return result.stdout + "\n" + result.stderr
+
+
+def binary_version(binary: str) -> str:
+    return version_number(version_banner(binary) or "")
+
+
+def finder_banner(banner: str) -> bool:
+    return bool(re.search(r"(?im)^\s*(?:usage:\s*)?(?:shiori-finder|kura)(?=[:\s]|$)", banner)
+                and "go-shiori" not in banner.lower())
+
+
+def finder_candidates():
+    override = os.environ.get("SHIORI_BIN")
+    if override and os.path.isfile(override) and os.access(override, os.X_OK):
+        yield "override", os.path.abspath(override)
+    for name in ("shiori", "kura"):
+        local = Path.home() / ".local/bin" / name
+        if local.is_file() and os.access(local, os.X_OK):
+            yield name, str(local.absolute())
+        path = shutil.which(name)
+        if path and os.path.abspath(path) != str(local.absolute()):
+            yield name, os.path.abspath(path)
+
+
+def resolve_finder() -> tuple[str, str | None, str | None]:
+    rejected = None
+    for name, path in finder_candidates():
+        if name != "shiori":
+            return name, path, None
+        banner = version_banner(path)
+        if banner and finder_banner(banner):
+            return name, path, banner
+        rejected = rejected or banner
+    return "", None, rejected
+
+
+def finder_status() -> dict:
+    name, path, banner = resolve_finder()
+    if path and banner is None:
+        banner = version_banner(path)
+    foreign = "go-shiori" in (banner or "").lower()
+    if foreign:
+        path = None
+    version = version_number(banner or "") if path else ""
+    compatible = bool(path and (version or finder_banner(banner or "")))
+    binary = "kura" if name == "kura" else "shiori"
+    return {"installed": bool(path), "available": compatible, "runnable": banner is not None,
+            "compatible": compatible, "path": path, "binaries": {binary: path} if path else {},
+            "version": version, "capabilities": {}}
+
+
+def finish_trash(path: str, op: str) -> int:
+    if not os.path.isabs(path) or op not in ("forget", "trash"):
+        return 2
+    result = run(["gio", "trash", "--", path], timeout=30)
+    if not result or result.returncode:
+        return 1
+    _, binary, _ = resolve_finder()
+    if binary:
+        try:
+            subprocess.run([binary, "serve", "--stdio"], input=json.dumps({"op": op, "path": path}) + "\n",
+                           text=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+        except (OSError, subprocess.SubprocessError):
+            return 1
+    return 0
 
 
 def ecosystem() -> dict:
@@ -100,22 +164,28 @@ def ecosystem() -> dict:
         paths = {alias: path for alias in aliases if (path := shutil.which(alias))}
         if name == "kuwai" and not paths and os.access(ROOT / "bin/kuwai", os.X_OK):
             paths[name] = str(ROOT / "bin/kuwai")
-        path = next(iter(paths.values()), None)
+        path = next((p for alias, p in paths.items() if alias != "kirx-mcp"), None)
         capabilities = {}
         if name == "kuwai" and path and Path(path).resolve() == ROOT / "bin/kuwai":
             try:
                 version = version_number((ROOT / "VERSION").read_text())
             except (OSError, UnicodeError):
                 version = ""
+            runnable = bool(version)
         else:
-            version = binary_version(path) if path else ""
+            banner = version_banner(path) if path else None
+            runnable = banner is not None
+            version = version_number(banner or "")
         if name == "reaper":
             overlay = paths.get("reaper-overlay")
             help_text = run([overlay, "--help"], timeout=2) if overlay else None
             usage = help_text.stdout + "\n" + help_text.stderr if help_text and not help_text.returncode else ""
             capabilities["ocr_select"] = bool(re.search(r"(?<![\w-])--ocr-select(?![\w-])", usage))
-        tools[name] = {"installed": bool(path), "available": bool(path), "path": path, "binaries": paths,
+        compatible = bool(version) and (name != "reaper" or capabilities["ocr_select"])
+        tools[name] = {"installed": bool(paths), "available": runnable, "path": path, "binaries": paths,
+                       "runnable": runnable, "compatible": compatible,
                        "version": version, "capabilities": capabilities}
+    tools["shiori"] = tools["kura"] = finder_status()
     return tools
 
 
@@ -205,7 +275,8 @@ def luciole_synced() -> bool:
 def item_status(item: dict, versions: dict[str, str]) -> dict:
     pkgs = (item["pkg"],) + tuple(item.get("also", ()))
     version = next((versions[p] for p in pkgs if p in versions), "")
-    installed = bool(version) or any(shutil.which(b) for b in item["bins"])
+    installed = bool(version) or (bool(resolve_finder()[1]) if item["id"] == "kura"
+                                  else any(shutil.which(b) for b in item["bins"]))
     detail = version
     actions: list[str] = []
     out = {k: item[k] for k in ("id", "name", "summary", "pkg", "repo")}
@@ -254,6 +325,15 @@ def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if args in (["-h"], ["--help"]):
         print(__doc__.strip())
+        return 0
+    if len(args) == 3 and args[0] == "finish-trash":
+        return finish_trash(args[1], args[2])
+    if args in (["serve-shiori"], ["has-shiori"]):
+        _, path, _ = resolve_finder()
+        if not path:
+            return 127
+        if args == ["serve-shiori"]:
+            os.execv(path, [path, "serve", "--stdio"])
         return 0
     if args == ["status", "--json"]:
         contracts = contract_status()

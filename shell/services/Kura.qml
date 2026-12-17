@@ -15,7 +15,8 @@ Singleton {
     property int users: 0
     property bool pinned: false
     property bool peeking: false
-    readonly property bool wanted: (users > 0 || peeking) && !pinned
+    readonly property bool wanted: (users > 0 || peeking || trashBusy || drain.running) && !pinned
+    readonly property bool trashBusy: trashPending.some(x => x.state === "pending" || x.state === "committing")
     property string phase: "idle"
     property var caps: []
     property var folded: []
@@ -27,6 +28,7 @@ Singleton {
     property var thumbs: ({})
     property bool searching: false
     property bool answered: false
+    property string problem: ""
     property int seq: 0
     property int shownId: 0
     property string sentKey: ""
@@ -47,21 +49,22 @@ Singleton {
     readonly property var shown: K.inScope(K.shownHits(hits, trashPending), scope)
     readonly property bool gridAuto: K.wantsGrid(chips.concat(folded))
     readonly property bool empty: field === "" && folded.length === 0
-    readonly property bool canUndo: trashPending.length > 0
-    readonly property string undoLabel: trashPending.length ? "Moved " + K.nameOf(trashPending[trashPending.length - 1].path) + " to Trash" : ""
+    readonly property string undoPath: K.undoTrash(trashPending).restored
+    readonly property bool canUndo: !!undoPath
+    readonly property string undoLabel: canUndo ? "Moved " + K.nameOf(undoPath) + " to Trash" : ""
     signal refolded(int cursor)
 
     function hold() {
         users++;
         if (pinned) return;
         if (phase === "missing") phase = "idle";
-        crashes = 0;
         queryNow();
     }
     function release() {
         users = Math.max(0, users - 1);
         if (users > 0) return;
-        if (!peeking) retry.stop();
+        commitTrash(true);
+        if (!peeking && !trashBusy) retry.stop();
         querySoon.stop();
         reset();
     }
@@ -75,6 +78,7 @@ Singleton {
         thumbs = ({});
         searching = false;
         answered = false;
+        problem = "";
         lastLine = "";
         sentKey = "";
         dups = { path: "", paths: [], loading: false };
@@ -85,7 +89,8 @@ Singleton {
         const v = d && typeof d === "object" ? d : {};
         pinned = true;
         phase = typeof v.phase === "string" ? v.phase : "ready";
-        answered = v.answered !== false;
+        problem = typeof v.problem === "string" ? v.problem : "";
+        answered = !problem && v.answered !== false;
         folded = (Array.isArray(v.folded) ? v.folded : []).map(K.cleanChip).filter(c => !!c);
         chips = (Array.isArray(v.chips) ? v.chips : []).map(K.cleanChip).filter(c => !!c);
         hits = (Array.isArray(v.hits) ? v.hits : []).map(K.cleanHit).filter(h => !!h);
@@ -185,6 +190,8 @@ Singleton {
         seq++;
         sentKey = keyOf();
         searching = true;
+        problem = "";
+        answered = false;
         proc.write(K.queryLine(seq, folded, field, removed, K.LIMIT, scope));
     }
 
@@ -195,23 +202,25 @@ Singleton {
             if (!K.speaks(ev)) { crashes = 3; phase = "error"; return; }
             caps = ev.caps;
             phase = "ready";
-            crashes = 0;
+            for (const x of trashPending) if (x.state === "completed") forget(x.path);
             lastLine = "";
             queryNow();
             peekNow();
         } else if (ev.op === "result" && K.isPeek(ev.id)) {
             if (ev.id !== peekSeq || !peeking) return;
+            crashes = 0;
             peekAnswered = true;
             peekThumbs = ({});
-            peekHits = ev.hits;
+            peekHits = K.shownHits(ev.hits, trashPending);
         } else if (ev.op === "result") {
-            if (ev.id !== seq) return;
+            if (ev.id !== seq || !searching) return;
+            crashes = 0;
             searching = false;
             answered = true;
             shownId = ev.id;
             chips = ev.chips;
             thumbs = ({});
-            hits = ev.hits;
+            hits = K.shownHits(ev.hits, trashPending.filter(x => x.state === "completed"));
             if (sentKey === keyOf()) {
                 const f = K.fold(ev.chips, folded, field, cursor);
                 if (f.changed) {
@@ -228,7 +237,21 @@ Singleton {
         } else if (ev.op === "dups") {
             if (ev.id === dupsSeq && ev.path === dups.path) dups = { path: ev.path, paths: ev.paths, loading: false };
         } else if (ev.op === "error") {
+            if (ev.path) {
+                if (ev.id === dupsSeq && ev.path === dups.path) dups = { path: ev.path, paths: [], loading: false, failed: true };
+                return;
+            }
+            if (K.isPeek(ev.id) || (!ev.id && peeking && !searching)) {
+                if (peeking && (!ev.id || ev.id === peekSeq)) { peekHits = []; peekAnswered = true; }
+                return;
+            }
+            if (ev.id && (ev.id !== seq || !searching)) return;
             searching = false;
+            answered = false;
+            hits = [];
+            thumbs = ({});
+            problem = ev.message;
+            lastLine = "";
         }
     }
 
@@ -236,12 +259,16 @@ Singleton {
         id: proc
         running: root.wanted && root.phase !== "missing" && root.phase !== "error"
         stdinEnabled: true
-        command: ["setpriv", "--pdeathsig", "TERM", "--", "sh", "-c", 'PATH="$PATH:$HOME/.local/bin"; command -v kura >/dev/null 2>&1 || exit 127; exec kura serve --stdio']
+        command: ["setpriv", "--pdeathsig", "TERM", "--", Paths.bin + "/kuwai-suite", "serve-shiori"]
         onStarted: { root.phase = "starting"; root.lastLine = ""; }
         onExited: code => {
+            if (root.pinned) return;
             root.searching = false;
+            root.answered = false;
+            root.hits = [];
+            root.peekHits = [];
             root.peekAnswered = root.peeking;
-            if (!root.wanted) { root.phase = "idle"; return; }
+            if (!root.wanted) { root.phase = "idle"; root.trashPending = []; return; }
             if (code === 127) { root.phase = "missing"; return; }
             root.phase = "error";
             if (++root.crashes < 3) retry.restart();
@@ -274,7 +301,11 @@ Singleton {
         onTriggered: root.cool()
     }
     Timer { id: retry; interval: Theme.undoMs / 3; onTriggered: if (root.wanted && root.phase === "error") root.phase = "idle" }
-    function tryAgain() { crashes = 0; if (phase === "error" || phase === "missing") phase = "idle"; }
+    function tryAgain() {
+        retry.stop();
+        if (phase === "error" || phase === "missing") phase = "idle";
+        else queryNow();
+    }
 
     function noteOpened(path) {
         const line = K.openedLine(path);
@@ -300,7 +331,7 @@ Singleton {
     }
     function openInPanel(text, hit) {
         prefill = String(text || "");
-        prefillScope = hit && hit.kind === "meeting" ? "meetings" : hit && hit.kind === "dictation" ? "dictations" : "all";
+        prefillScope = hit && hit.kind === "meeting" ? "meetings" : hit && hit.kind === "dictation" ? "dictation" : "all";
         Qt.callLater(() => Island.open("kura", Island.screen, "key"));
     }
     function takePrefill() {
@@ -346,36 +377,65 @@ Singleton {
     function closeDups() { dups = { path: "", paths: [], loading: false }; }
 
     function trash(hit) {
-        if (!hit || !hit.path || !hit.onDisk) return;
+        if (pinned || !hit || !hit.path || !hit.onDisk) return;
         trashPending = K.stageTrash(trashPending, hit.path, Date.now());
-        trashTick.restart();
+        scheduleTrash();
     }
     function undoTrash() {
         const u = K.undoTrash(trashPending);
         trashPending = u.pending;
+        scheduleTrash();
         return u.restored !== "";
     }
-    Timer {
-        id: trashTick
-        interval: Theme.undoMs
-        onTriggered: {
-            const d = K.dueTrash(root.trashPending, Date.now(), Theme.undoMs);
-            for (const p of d.due) {
-                const argv = K.trashArgv(["gio"], p);
-                if (!argv.length) continue;
-                const t = trasher.createObject(root, { path: p, command: argv });
-                if (t) t.running = true;
-            }
-            root.trashPending = d.pending;
-            if (d.pending.length) restart();
+    Timer { id: trashTick; onTriggered: root.commitTrash(false) }
+    Timer { id: drain; interval: Theme.hoverMs * 2 }
+    function commitTrash(flush) {
+        trashTick.stop();
+        const batch = K.dueTrash(trashPending, Date.now(), flush ? 0 : Theme.undoMs);
+        trashPending = batch.pending;
+        for (const path of batch.due) {
+            const t = trasher.createObject(root, { path, command: K.trashArgv(["gio"], path) });
+            if (t) t.running = true;
+            else finishTrash(path, false);
+        }
+        scheduleTrash();
+    }
+    function scheduleTrash() {
+        trashTick.stop();
+        const next = trashPending.find(x => x.state === "pending");
+        if (next) {
+            trashTick.interval = Math.max(1, next.at + Theme.undoMs - Date.now());
+            trashTick.start();
+        }
+    }
+    function forget(path) {
+        if (!proc.running || phase !== "ready") return;
+        proc.write(K.forgetLine(path, caps));
+        drain.restart();
+    }
+    function finishTrash(path, ok) {
+        const next = K.finishTrash(trashPending, path, ok);
+        if (ok) {
+            hits = hits.filter(h => h.path !== path);
+            peekHits = peekHits.filter(h => h.path !== path);
+            forget(path);
+        } else {
+            Moments.show({ kind: "launch", glyph: "warning", label: "Couldn’t move to Trash", value: K.nameOf(path), ring: -1, tone: Theme.orange }, Theme.copiedMs);
+        }
+        trashPending = next.filter(x => x.state !== "failed");
+    }
+    Component.onDestruction: {
+        for (const x of trashPending) {
+            if (x.state !== "pending") continue;
+            Quickshell.execDetached([Paths.bin + "/kuwai-suite", "finish-trash", x.path, K.forgetOp(caps)]);
         }
     }
     Component {
         id: trasher
         Process {
             property string path
-            onExited: code => {
-                if (code !== 0) Moments.show({ kind: "launch", glyph: "warning", label: "Couldn’t move to Trash", value: K.nameOf(path), ring: -1, tone: Theme.orange }, 3200);
+            onExited: (code, status) => {
+                root.finishTrash(path, code === 0 && status === 0);
                 destroy();
             }
         }

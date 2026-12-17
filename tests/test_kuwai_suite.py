@@ -75,6 +75,41 @@ def test_installed_reads_pacman_and_path(tmp_path):
     assert items["kura"]["installed"] and items["reaper"]["installed"]
 
 
+def test_finder_resolution_skips_bookmark_server_and_execs_absolute_path(tmp_path):
+    env, _ = world(tmp_path, pacman="shiori 1.0.0")
+    folder = Path(env["PATH"])
+    local = Path(env["HOME"]) / ".local/bin"
+    local.mkdir(parents=True)
+    foreign = 'if [ "$1" = --version ]; then echo "go-shiori 1.0"; else echo unsafe; fi'
+    finder = 'if [ "$1" = --version ]; then echo "shiori-finder 2.0"; else echo "$0 $*"; fi'
+    fake(local / "shiori", foreign)
+    fake(folder / "shiori", foreign)
+    assert not by_id(suite(env, "status"))["kura"]["installed"]
+    missing = suite(env, "serve-shiori")
+    assert missing.returncode == 127 and not missing.stdout
+    for candidate in (folder / "kura", local / "kura", folder / "shiori", local / "shiori", folder / "my finder"):
+        fake(candidate, finder)
+        if candidate.name == "my finder":
+            env["SHIORI_BIN"] = str(candidate)
+        result = suite(env, "serve-shiori")
+        assert result.returncode == 0 and result.stdout.strip() == f"{candidate} serve --stdio"
+    env["SHIORI_BIN"] = str(folder / "missing")
+    fake(local / "shiori", 'if [ "$1" = --version ]; then echo "kura: local visual file finder" >&2; else echo "$0"; fi')
+    assert suite(env, "serve-shiori").stdout.strip() == str(local / "shiori")
+
+
+def test_shutdown_only_forgets_after_successful_trash(tmp_path):
+    env, _ = world(tmp_path)
+    folder = Path(env["PATH"])
+    fake(folder / "gio", '[ "$1" = trash ] && [ "$2" = -- ] && [ "$3" = "/a b" ]')
+    fake(folder / "kura", 'test "$*" = "serve --stdio" && read -r line && echo "$line" > "$HOME/request"')
+    request = Path(env["HOME"]) / "request"
+    assert suite(env, "finish-trash", "/missing", "forget").returncode == 1
+    assert not request.exists()
+    assert suite(env, "finish-trash", "/a b", "forget").returncode == 0
+    assert json.loads(request.read_text()) == {"op": "forget", "path": "/a b"}
+
+
 def test_set_files_refuses_without_the_desktop_file(tmp_path):
     env, log = world(tmp_path, pacman="luciole 1.0.0-2")
     r = suite(env, "set-files", "luciole")

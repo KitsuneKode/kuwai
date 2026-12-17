@@ -92590,6 +92590,31 @@
    ]
   },
   {
+   "id": "kura/search-error",
+   "name": "kura",
+   "panel": "KuraPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Kura",
+     "pinned",
+     true
+    ],
+    [
+     "Kura",
+     "call",
+     "stage",
+     [
+      {
+       "problem": "Couldn’t search the index.",
+       "answered": false,
+       "hits": []
+      }
+     ]
+    ]
+   ]
+  },
+  {
    "id": "kura/grid",
    "name": "kura",
    "panel": "KuraPanel",

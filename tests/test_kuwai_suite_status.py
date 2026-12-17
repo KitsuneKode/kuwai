@@ -33,16 +33,41 @@ esac
         path.chmod(0o755)
     data = report(tmp_path)
     tools = data["tools"]
-    assert set(tools) == {"kuwai", "reaper", "kirx", "shuush", "kura"}
+    assert set(tools) == {"kuwai", "reaper", "kirx", "shuush", "shiori", "kura"}
     for name, tool in tools.items():
-        assert tool["available"] and tool["installed"]
+        assert tool["available"] and tool["installed"] and tool["runnable"] and tool["compatible"]
         assert Path(tool["path"]).parent == tmp_path
         assert tool["version"] == "1.2.3"
+    assert tools["shiori"] == tools["kura"]
     assert set(tools["kirx"]["binaries"]) == {"kirx-mcp", "kittymux"}
     assert tools["reaper"]["capabilities"]["ocr_select"]
     contracts = data["contracts"]
     assert contracts["ok"]
     assert set(contracts["files"]) == {p.name for p in (ROOT / "contracts").glob("*.v1*.json")}
+
+
+def test_mcp_is_never_invoked_and_broken_tools_are_distinct(tmp_path):
+    for name, body in (("kirx-mcp", 'echo bad > "$HOME/invoked"'), ("shuush", "exit 1"),
+                       ("shiori", 'echo "go-shiori 1.1.0"')):
+        path = tmp_path / name
+        path.write_text("#!/bin/sh\n" + body)
+        path.chmod(0o755)
+    tools = report(tmp_path)["tools"]
+    assert not (tmp_path / "invoked").exists()
+    for name in ("kirx", "shuush"):
+        assert tools[name]["installed"] and not tools[name]["runnable"] and not tools[name]["compatible"]
+    finder = tools["shiori"]
+    assert finder["runnable"] and not finder["compatible"]
+    assert not finder["installed"] and not finder["available"] and not finder["path"]
+    for name, banner in (("kirx", "kirx 2.0"), ("shiori", "shiori-finder v1.2.3")):
+        path = tmp_path / name
+        path.write_text(f'#!/bin/sh\n[ "$1" = --version ] && echo "{banner}"')
+        path.chmod(0o755)
+    tools = report(tmp_path)["tools"]
+    assert not (tmp_path / "invoked").exists()
+    assert tools["kirx"]["version"] == "2.0"
+    assert tools["shiori"]["compatible"] and tools["shiori"]["version"] == "1.2.3"
+    assert tools["shiori"]["binaries"] == {"shiori": str(tmp_path / "shiori")}
 
 
 def test_missing_companions_and_empty_path(tmp_path):

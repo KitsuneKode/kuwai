@@ -20,7 +20,8 @@ export const SCOPES = Object.freeze([
     { id: "files", label: "Files", word: "", noun: "files" },
     { id: "shots", label: "Shots", word: "type:screenshot", noun: "screenshots" },
     { id: "meetings", label: "Meetings", word: "type:meeting", noun: "meetings" },
-    { id: "dictations", label: "Dictations", word: "type:dictation", noun: "dictations" }
+    { id: "dictation", label: "Dictations", word: "type:dictation", noun: "dictations" },
+    { id: "notes", label: "Notes", word: "type:note", noun: "notes" }
 ]);
 
 /**
@@ -34,10 +35,10 @@ export const SCOPES = Object.freeze([
  * @typedef {{ op: "result", id: number, chips: Chip[], hits: Hit[] }} ResultEvent
  * @typedef {{ op: "thumb", id: number, hitId: number, file: string }} ThumbEvent
  * @typedef {{ op: "dups", id: number, path: string, paths: string[] }} DupsEvent
- * @typedef {{ op: "error", message: string }} ErrorEvent
+ * @typedef {{ op: "error", id: number, message: string, path: string }} ErrorEvent
  * @typedef {HelloEvent | ResultEvent | ThumbEvent | DupsEvent | ErrorEvent} KuraEvent
  * @typedef {{ folded: Chip[], field: string, cursor: number, changed: boolean }} Folding
- * @typedef {{ path: string, at: number }} PendingTrash
+ * @typedef {{ path: string, at: number, state: "pending" | "committing" | "completed" | "failed" }} PendingTrash
  */
 
 /** @param {unknown} v @param {number} max @returns {string} */
@@ -138,11 +139,17 @@ export function parseLine(line) {
     let d;
     try { d = JSON.parse(line); } catch (e) { return null; }
     if (!d || typeof d !== "object" || Array.isArray(d)) return null;
-    if (d.kura !== undefined) {
+    if (d.shiori !== undefined || d.kura !== undefined) {
         const caps = Array.isArray(d.caps) ? d.caps.filter(/** @param {unknown} c */ c => typeof c === "string").slice(0, 32) : [];
-        return { op: "hello", version: Math.floor(num(d.kura)), caps };
+        return { op: "hello", version: num(d.shiori ?? d.kura), caps };
     }
     const id = Math.floor(num(d.id));
+    if (d.op === "error" || ((d.op === "result" || d.op === "dups") && (d.error || d.message))) {
+        const message = str(d.error?.message, 120) || str(d.message, 120) || str(d.error, 120);
+        const safe = message.trim().replace(/\s+/g, " ");
+        return { op: "error", id, path: d.op === "dups" ? cleanPath(d.path) : "",
+            message: safe && safe.length <= 60 && !/[/\\]|\bexit (status|code)\b/i.test(safe) ? safe : "The index is unavailable." };
+    }
     if (d.op === "result") {
         const chips = [], hits = [];
         for (const c of Array.isArray(d.chips) ? d.chips.slice(0, MAX_CHIPS) : []) { const x = cleanChip(c); if (x) chips.push(x); }
@@ -159,7 +166,6 @@ export function parseLine(line) {
         const paths = (Array.isArray(d.paths) ? d.paths : []).map(cleanPath).filter(/** @param {string} p */ p => p && p !== path).slice(0, MAX_DUPS);
         return { op: "dups", id, path, paths };
     }
-    if (d.op === "error") return { op: "error", message: str(d.message, 400) };
     return null;
 }
 
@@ -178,7 +184,7 @@ export function compose(folded, field) {
 
 /** @param {string} id @returns {Scope} */
 export function scopeOf(id) {
-    return SCOPES.find(s => s.id === id) || SCOPES[0];
+    return SCOPES.find(s => s.id === (id === "dictations" ? "dictation" : id)) || SCOPES[0];
 }
 
 /** @param {string} text @param {string} scope @returns {string} */
@@ -194,15 +200,19 @@ export function scoped(text, scope) {
  * @returns {string}
  */
 export function queryLine(id, folded, field, removed, limit, scope) {
-    const text = scoped(compose(folded, field).text, scope || "all");
-    return JSON.stringify({ op: "query", id, text, removed: (removed || []).slice(), limit: limit || LIMIT }) + "\n";
+    const filter = scopeOf(scope || "all");
+    const text = scoped(compose(folded, field).text, filter.id);
+    return JSON.stringify({ op: "query", id, text, scope: filter.id, removed: (removed || []).slice(), limit: limit || LIMIT }) + "\n";
 }
 
 /** @param {Hit[]} hits @param {string} scope @returns {Hit[]} */
 export function inScope(hits, scope) {
     const all = hits || [];
-    if (scope !== "files") return all;
-    return all.filter(h => h.onDisk && h.kind !== "screenshot" && h.kind !== "note");
+    const filter = scopeOf(scope);
+    if (filter.id === "files") return all.filter(h => h.onDisk && !Object.prototype.hasOwnProperty.call(PILLS, h.kind));
+    if (!filter.word) return all;
+    const kind = filter.word.slice("type:".length);
+    return all.filter(h => h.kind === kind);
 }
 
 /** @param {Hit | null} hit @returns {string} */
@@ -224,7 +234,7 @@ export function copyText(hit) {
 /** @param {string} text @param {number} id @param {number} [limit] @returns {string} */
 export function peekLine(text, id, limit) {
     const n = Math.max(1, Math.min(PEEK_MORE, Math.floor(limit || PEEK_LIMIT)));
-    return JSON.stringify({ op: "query", id, text: String(text || "").trim(), removed: [], limit: n }) + "\n";
+    return queryLine(id, [], String(text || "").trim(), [], n, "all");
 }
 
 /** @param {number} id @returns {boolean} */
@@ -547,31 +557,45 @@ export function iconOf(hit) {
 /** @param {PendingTrash[]} pending @param {string} path @param {number} now @returns {PendingTrash[]} */
 export function stageTrash(pending, path, now) {
     const p = cleanPath(path);
-    if (!p) return pending || [];
-    return (pending || []).filter(x => x.path !== p).concat([{ path: p, at: now }]);
+    if (!p || pending.some(x => x.path === p)) return pending;
+    return pending.concat([{ path: p, at: now, state: "pending" }]);
 }
 
 /** @param {PendingTrash[]} pending @returns {{ pending: PendingTrash[], restored: string }} */
 export function undoTrash(pending) {
-    const all = pending || [];
-    if (!all.length) return { pending: all, restored: "" };
-    return { pending: all.slice(0, -1), restored: all[all.length - 1].path };
+    const item = pending.filter(x => x.state === "pending").pop();
+    return item ? { pending: pending.filter(x => x !== item), restored: item.path } : { pending, restored: "" };
 }
 
 /** @param {PendingTrash[]} pending @param {number} now @param {number} holdMs @returns {{ due: string[], pending: PendingTrash[] }} */
 export function dueTrash(pending, now, holdMs) {
-    /** @type {PendingTrash[]} */
-    const due = [];
-    /** @type {PendingTrash[]} */
-    const keep = [];
-    for (const x of pending || []) (now - x.at >= holdMs ? due : keep).push(x);
-    return { due: due.map(x => x.path), pending: keep };
+    const due = pending.filter(x => x.state === "pending" && (holdMs === 0 || now - x.at >= holdMs));
+    return {
+        due: due.map(x => x.path),
+        pending: pending.map(x => due.includes(x) ? { path: x.path, at: x.at, state: "committing" } : x)
+    };
+}
+
+/** @param {PendingTrash[]} pending @param {string} path @param {boolean} ok @returns {PendingTrash[]} */
+export function finishTrash(pending, path, ok) {
+    return pending.map(x => x.path === path && x.state === "committing"
+        ? { path: x.path, at: x.at, state: ok ? "completed" : "failed" } : x);
+}
+
+/** @param {string[]} caps */
+export function forgetOp(caps) {
+    return caps.includes("trash") && !caps.includes("forget") ? "trash" : "forget";
+}
+
+/** @param {string} path @param {string[]} caps */
+export function forgetLine(path, caps) {
+    return cleanPath(path) ? JSON.stringify({ op: forgetOp(caps), path }) + "\n" : "";
 }
 
 /** @param {Hit[]} hits @param {PendingTrash[]} pending @returns {Hit[]} */
 export function shownHits(hits, pending) {
     if (!pending || !pending.length) return hits || [];
-    const gone = new Set(pending.map(x => x.path));
+    const gone = new Set(pending.filter(x => x.state !== "failed").map(x => x.path));
     return (hits || []).filter(h => !gone.has(h.path));
 }
 

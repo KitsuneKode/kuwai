@@ -17,7 +17,7 @@ INSTALL = {
     "debian": "sudo apt install",
 }
 COMPANIONS = {"reaper-studio": "reaper", "reaper-overlay": "reaper", "kirx": "kirx", "kirx-mcp": "kirx",
-              "shuush": "shuush", "shiori": "shiori", "kura": "shiori"}
+              "shuush": "shuush", "shiori-finder": "shiori", "shiori": "shiori", "kura": "shiori"}
 PACKAGES = {
     "nixos": {"python-jsonschema": "python3Packages.jsonschema"},
     "debian": {"python-jsonschema": "python3-jsonschema", "tesseract": "tesseract-ocr",

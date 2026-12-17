@@ -18,6 +18,8 @@ FocusScope {
     implicitHeight: Math.min(Theme.panelMaxH - Theme.s5 * 2, Theme.sp(500))
 
     readonly property var hits: Kura.shown
+    readonly property bool failed: Kura.phase === "error" || !!Kura.problem
+    readonly property bool waiting: !failed && Kura.phase !== "missing" && !Kura.answered
     readonly property var keyedHits: RowKeys.withKeys(hits, h => "kura:" + h.id + ":" + h.path)
     property int current: 0
     property bool navigated: false
@@ -185,6 +187,7 @@ FocusScope {
         else if (k === Qt.Key_End && !shift) go("end");
         else if (k === Qt.Key_Tab || k === Qt.Key_Backtab) { gridOverride = !grid; Qt.callLater(kura.reveal); }
         else if (k === Qt.Key_Space && sel && (shift || free || lookOpen)) lookOpen = !lookOpen;
+        else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && failed) Kura.tryAgain();
         else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && sel) { if (shift) Kura.reveal(sel); else openSel(); }
         else if (ctrl && k === Qt.Key_C && sel && (shift || input.selectedText === "")) { if (shift) Kura.copyPath(sel); else Kura.copyUri(sel); }
         else if (ctrl && k === Qt.Key_S && sel) Kura.shelve(sel);
@@ -504,24 +507,26 @@ FocusScope {
         }
 
         SkeletonRows {
-            visible: kura.hits.length === 0 && (Kura.phase === "starting" || (Kura.phase === "ready" && !Kura.answered))
+            visible: kura.hits.length === 0 && kura.waiting
             anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: Theme.s3 }
         }
         Ui.EmptyState {
-            visible: kura.hits.length === 0 && !(Kura.phase === "starting" || (Kura.phase === "ready" && !Kura.answered))
+            visible: kura.hits.length === 0 && !kura.waiting
             anchors.centerIn: parent
             width: Math.min(parent.width - Theme.s5 * 2, Theme.sp(320))
-            icon: Kura.phase === "missing" ? "files" : Kura.phase === "error" ? "warning" : "magnifying-glass"
+            icon: Kura.phase === "missing" ? "files" : kura.failed ? "warning" : "magnifying-glass"
             title: Kura.phase === "missing" ? "File search isn’t available"
+                 : Kura.problem ? "Search failed"
                  : Kura.phase === "error" ? "File search stopped"
                  : Kura.empty && Kura.scope !== "all" ? "No recent " + kura.scopeInfo.noun
                  : Kura.empty ? "Nothing indexed yet" : "No files match"
             body: Kura.phase === "missing" ? "Its search engine isn’t installed on this computer."
+                : Kura.problem ? Kura.problem
                 : Kura.phase === "error" ? "It quit before answering."
                 : Kura.empty && Kura.scope !== "all" ? "They show up here once Shiori has read them."
                 : Kura.empty ? "Files you download and save show up here." : "Try fewer words, or remove a filter."
-            actionLabel: Kura.phase === "error" ? "Try again" : Kura.phase !== "ready" ? "" : !Kura.empty ? "Clear search" : Kura.scope !== "all" ? "Show all" : ""
-            onActionTriggered: Kura.phase === "error" ? Kura.tryAgain() : !Kura.empty ? Kura.clear() : Kura.setScope("all")
+            actionLabel: kura.failed ? "Try again" : Kura.phase !== "ready" ? "" : !Kura.empty ? "Clear search" : Kura.scope !== "all" ? "Show all" : ""
+            onActionTriggered: kura.failed ? Kura.tryAgain() : !Kura.empty ? Kura.clear() : Kura.setScope("all")
         }
     }
 
@@ -648,7 +653,7 @@ FocusScope {
                 spacing: Theme.s1
                 Label {
                     id: dupsHead
-                    text: Kura.dups.loading ? "Looking for copies…" : Kura.dups.paths.length === 0 ? "No other copies" : Kura.dups.paths.length === 1 ? "1 other copy" : Kura.dups.paths.length + " other copies"
+                    text: Kura.dups.failed ? "Couldn’t check for copies" : Kura.dups.loading ? "Looking for copies…" : Kura.dups.paths.length === 0 ? "No other copies" : Kura.dups.paths.length === 1 ? "1 other copy" : Kura.dups.paths.length + " other copies"
                     size: Theme.tFootnote
                     weight: Theme.wSemibold
                     color: Theme.textTertiary
@@ -777,9 +782,10 @@ FocusScope {
             width: parent.width
             height: Theme.sp(22)
             clip: true
-            hints: Theme.textScale >= 1.5
+            hints: kura.failed ? [["↩", "Try again"], ["esc", "Back"]]
+                : Theme.textScale >= 1.5
                 ? [["↩", "Open"], ["space", "Look"], ["esc", "Back"]]
-                : kura.recents ? [["↩", kura.sel && !kura.sel.onDisk ? "Copy" : "Open"], ["⇧↩", "Show in folder"], ["space", "Look"], ["⌥1–5", "Filter"], ["tab", kura.grid ? "List" : "Grid"], ["esc", "Back"]]
+                : kura.recents ? [["↩", kura.sel && !kura.sel.onDisk ? "Copy" : "Open"], ["⇧↩", "Show in folder"], ["space", "Look"], ["⌥1–" + K.SCOPES.length, "Filter"], ["tab", kura.grid ? "List" : "Grid"], ["esc", "Back"]]
                 : [["↩", "Open"], ["⇧↩", "Show in folder"], ["space", "Look"], ["tab", kura.grid ? "List" : "Grid"], ["⌃D", "Copies"], ["⌃S", "Shelf"], ["esc", "Back"]]
         }
         Label {

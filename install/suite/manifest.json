@@ -23,8 +23,22 @@
   "shiori": {
     "name": "Shiori",
     "what": "the index behind the island's Files panel",
-    "package": "shiori",
+    "package": "shiori-finder",
     "upstream": "https://github.com/KitsuneKode/shiori",
-    "bin": "kura"
+    "bin": "shiori"
+  },
+  "kirx": {
+    "name": "KirX",
+    "what": "terminal panes and agent approvals",
+    "package": "kirx",
+    "upstream": "https://github.com/KitsuneKode/kirx",
+    "bin": "kirx"
+  },
+  "shuush": {
+    "name": "Shuush",
+    "what": "voice dictation",
+    "package": "shuush",
+    "upstream": "https://github.com/KitsuneKode/shuush",
+    "bin": "shuush"
   }
 }

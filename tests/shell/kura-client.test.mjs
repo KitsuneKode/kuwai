@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import * as K from "../../shell/services/kuraClient.mjs";
+import { functions } from "../helpers/qml.mjs";
 import { surface } from "../helpers/surfaces.mjs";
 
 const read = p => readFileSync(new URL("../../" + p, import.meta.url), "utf8");
@@ -26,6 +27,7 @@ const RESULT = JSON.stringify({
 describe("the protocol", () => {
   test("the hello names version 1 and what it can do", () => {
     const ev = K.parseLine(HELLO);
+    expect(K.parseLine(HELLO.replace("kura", "shiori"))).toEqual(ev);
     expect(ev).toEqual({ op: "hello", version: 1, caps: ["query", "chips", "thumbs", "opened", "dups"] });
     expect(K.speaks(/** @type {any} */ (ev))).toBe(true);
     expect(K.speaks({ op: "hello", version: 2, caps: ["query"] })).toBe(false);
@@ -53,7 +55,16 @@ describe("the protocol", () => {
     expect(K.parseLine('{"op":"thumb","id":3,"hitId":9,"file":"/t/x.png"}')).toEqual({ op: "thumb", id: 3, hitId: 9, file: "/t/x.png" });
     expect(K.parseLine('{"op":"thumb","id":3,"hitId":9,"file":"x.png"}')).toBe(null);
     expect(K.parseLine('{"op":"dups","id":2,"path":"/a","paths":["/b","/a","rel","/c"]}')).toEqual({ op: "dups", id: 2, path: "/a", paths: ["/b", "/c"] });
-    expect(K.parseLine('{"message":"unknown variant","op":"error"}')).toEqual({ op: "error", message: "unknown variant" });
+    expect(K.parseLine('{"message":"unknown variant","op":"error"}')).toEqual({ op: "error", id: 0, path: "", message: "unknown variant" });
+  });
+
+  test("structured failures keep request identity and never turn into empty results", () => {
+    for (const error of [{ message: "Index busy", detail: "/private" }, "Index busy"]) {
+      const result = K.parseLine(JSON.stringify({ op: "result", id: 9, hits: [], error }));
+      expect(result).toEqual({ op: "error", id: 9, path: "", message: "Index busy" });
+    }
+    expect(K.parseLine('{"op":"result","id":7,"message":"Try again"}')).toMatchObject({ op: "error", id: 7, message: "Try again" });
+    expect(K.parseLine('{"op":"dups","id":9,"path":"/a","error":true}')).toMatchObject({ op: "error", id: 9, path: "/a" });
   });
 
   test("anything else is ignored", () => {
@@ -65,7 +76,7 @@ describe("the protocol", () => {
     const folded = [{ id: "kind:pdf", kind: "kind", label: "Type: pdf", raw: "pdf", span: [0, 0] }];
     const line = K.queryLine(4, folded, "report", ["date:today"]);
     expect(line.endsWith("\n")).toBe(true);
-    expect(JSON.parse(line)).toEqual({ op: "query", id: 4, text: "pdf report", removed: ["date:today"], limit: 40 });
+    expect(JSON.parse(line)).toEqual({ op: "query", id: 4, text: "pdf report", scope: "all", removed: ["date:today"], limit: 40 });
     expect(JSON.parse(K.openedLine("/a b/c"))).toEqual({ op: "opened", path: "/a b/c" });
     expect(K.openedLine("rel")).toBe("");
     expect(JSON.parse(K.dupsLine(9, "/x"))).toEqual({ op: "dups", id: 9, path: "/x" });
@@ -244,7 +255,20 @@ describe("trash waits for its undo", () => {
     expect(u.pending.map(x => x.path)).toEqual(["/a"]);
     const d = K.dueTrash(p, 7500, 6000);
     expect(d.due).toEqual(["/a"]);
-    expect(d.pending.map(x => x.path)).toEqual(["/b"]);
+    expect(d.pending.map(x => x.state)).toEqual(["committing", "pending"]);
+    expect(K.shownHits(hits, d.pending)).toEqual([{ path: "/c" }]);
+    expect(K.dueTrash(d.pending, 9000, 6000).due).toEqual(["/b"]);
+    expect(K.undoTrash(K.undoTrash(d.pending).pending).restored).toBe("");
+    expect(K.stageTrash(d.pending, "/a", 9000)).toBe(d.pending);
+    const success = K.finishTrash(d.pending, "/a", true);
+    expect(success[0].state).toBe("completed");
+    expect(K.shownHits(hits, success)).toEqual([{ path: "/c" }]);
+    const failure = K.finishTrash(d.pending, "/a", false);
+    expect(failure[0].state).toBe("failed");
+    expect(K.shownHits(hits, failure)).toEqual([{ path: "/a" }, { path: "/c" }]);
+    expect(JSON.parse(K.forgetLine("/a", ["forget", "trash"]))).toEqual({ op: "forget", path: "/a" });
+    expect(JSON.parse(K.forgetLine("/a", ["trash"]))).toEqual({ op: "trash", path: "/a" });
+    expect(K.forgetLine("relative", [])).toBe("");
   });
 
   test("trash is an argument list, the path after --", () => {
@@ -299,10 +323,16 @@ describe("Shiori schema v3: meetings, dictations, notes and screenshots", () => 
     expect(K.scoped("x", "bogus")).toBe("x");
     expect(JSON.parse(K.queryLine(4, [], "", [], 40, "dictations")).text).toBe("type:dictation");
     expect(JSON.parse(K.queryLine(4, [], "q", [])).text).toBe("q");
-    expect(K.SCOPES.map(s => s.label)).toEqual(["All", "Files", "Shots", "Meetings", "Dictations"]);
+    expect(K.SCOPES.map(s => s.label)).toEqual(["All", "Files", "Shots", "Meetings", "Dictations", "Notes"]);
   });
 
-  test("the Files scope keeps only ordinary files", () => {
+  test("each scope reaches the backend and also filters legacy results locally", () => {
+    for (const [scope, id] of [["dictation", 1], ["meetings", 2], ["shots", 3], ["notes", 4], ["files", 5]]) {
+      expect(JSON.parse(K.queryLine(4, [], "x", [], 40, scope))).toMatchObject({ scope, limit: 40 });
+      expect(K.inScope(hits, scope).map(h => h.id)).toEqual([id]);
+    }
+    expect(JSON.parse(K.queryLine(1, [], "", [], 40, "dictations")).scope).toBe("dictation");
+    expect(JSON.parse(K.queryLine(1, [], "", [], 40, "bogus")).scope).toBe("all");
     expect(K.inScope(hits, "files").map(h => h.id)).toEqual([5]);
     expect(K.inScope(hits, "all")).toBe(hits);
   });
@@ -313,7 +343,7 @@ describe("Shiori schema v3: meetings, dictations, notes and screenshots", () => 
     expect(K.nextPeek(first)).toBe(first + 1);
     expect(K.isPeek(first)).toBe(true);
     expect(K.isPeek(7)).toBe(false);
-    expect(JSON.parse(K.peekLine("  report ", first))).toEqual({ op: "query", id: first, text: "report", removed: [], limit: K.PEEK_LIMIT });
+    expect(JSON.parse(K.peekLine("  report ", first))).toEqual({ op: "query", id: first, text: "report", scope: "all", removed: [], limit: K.PEEK_LIMIT });
     expect(JSON.parse(K.peekLine("", first, 99)).limit).toBe(K.PEEK_MORE);
   });
 
@@ -359,11 +389,59 @@ describe("the service and panel keep the house rules", () => {
   const panel = read("shell/modules/island/KuraPanel.qml");
 
   test("the helper runs only while the panel wants it, under pdeathsig", () => {
-    expect(svc).toMatch(/readonly property bool wanted: \(users > 0 \|\| peeking\) && !pinned/);
+    expect(svc).toMatch(/readonly property bool wanted: \(users > 0 \|\| peeking \|\| trashBusy \|\| drain\.running\) && !pinned/);
     expect(svc).toMatch(/running: root\.wanted && /);
-    expect(svc).toMatch(/command: \["setpriv", "--pdeathsig", "TERM", "--", "sh", "-c", '[^']*exec kura serve --stdio'\]/);
+    expect(svc).toContain('["setpriv", "--pdeathsig", "TERM", "--", Paths.bin + "/kuwai-suite", "serve-shiori"]');
     expect(panel).toMatch(/Kura\.hold\(\);/);
     expect(panel).toMatch(/Kura\.release\(\);/);
+  });
+
+  function service() {
+    const lines = [];
+    const noop = () => {};
+    return functions("shell/services/Kura.qml", ["take", "queryNow", "keyOf", "tryAgain", "finishTrash", "forget"], {
+      K, proc: { running: true, write: line => lines.push(JSON.parse(line)) }, lines,
+      phase: "starting", crashes: 2, caps: [], users: 1, pinned: false, peeking: false,
+      seq: 0, shownId: 0, searching: false, answered: false, problem: "", lastLine: "", sentKey: "",
+      hits: [], peekHits: [], thumbs: {}, chips: [], folded: [], field: "", cursor: 0, scope: "all", removed: [],
+      trashPending: [], drain: { restart: noop }, peekNow: noop, querySoon: { stop: noop }, retry: { stop: noop },
+      Moments: { show: noop }, Theme: {}
+    });
+  }
+
+  test("only successful answers restore the crash budget and retry resends the same query", () => {
+    const s = service();
+    s.take(HELLO);
+    expect(s.crashes).toBe(2);
+    s.take('{"op":"result","id":1,"error":{"message":"Index busy"},"hits":[]}');
+    expect(s.answered).toBe(false);
+    expect(s.problem).toBe("Index busy");
+    expect(s.crashes).toBe(2);
+    s.tryAgain();
+    expect(s.lines[1]).toEqual({ ...s.lines[0], id: 2 });
+    s.take('{"op":"error","id":1,"message":"Stale"}');
+    expect(s.searching).toBe(true);
+    s.take('{"op":"result","id":2,"hits":[]}');
+    expect(s.crashes).toBe(0);
+    expect(s.answered).toBe(true);
+    expect(s.problem).toBe("");
+    expect(panel).toContain('actionLabel: kura.failed ? "Try again"');
+  });
+
+  test("a committed path stays gone even if a stale result arrives, a failed trash restores it", () => {
+    for (const ok of [true, false]) {
+      const s = service();
+      s.take(HELLO);
+      s.hits = s.peekHits = [{ path: "/a" }];
+      s.trashPending = K.dueTrash(K.stageTrash([], "/a", 1), 2, 0).pending;
+      s.finishTrash("/a", ok);
+      expect(s.hits.length).toBe(ok ? 0 : 1);
+      expect(s.peekHits.length).toBe(ok ? 0 : 1);
+      expect(s.lines[1]).toEqual(ok ? { op: "forget", path: "/a" } : undefined);
+      s.take('{"op":"result","id":1,"hits":[{"path":"/a"}]}');
+      expect(s.hits.length).toBe(ok ? 0 : 1);
+    }
+    expect(svc).toContain("commitTrash(true)");
   });
 
   test("files open through Apps, links only after safeLink, copies as argv", () => {
@@ -386,7 +464,7 @@ describe("the service and panel keep the house rules", () => {
     expect(surface("shell/modules/island/LauncherPanel.qml")).toMatch(/name: "Files \(Shiori\)"/);
     expect(read("shell/services/Island.qml")).toMatch(/shiori: "kura"/);
     const ids = JSON.parse(read("tests/ui/scenes.json")).scenes.filter(s => s.panel === "KuraPanel").map(s => s.id);
-    for (const id of ["kura/empty", "kura/results", "kura/grid", "kura/worst", "kura/recents", "kura/recents-meetings", "kura/recents-none"]) expect(ids).toContain(id);
+    for (const id of ["kura/empty", "kura/search-error", "kura/results", "kura/grid", "kura/worst", "kura/recents", "kura/recents-meetings", "kura/recents-none"]) expect(ids).toContain(id);
     const launch = JSON.parse(read("tests/ui/scenes.json")).scenes.filter(s => s.panel === "LauncherPanel").map(s => s.id);
     for (const id of ["launcher/shiori", "launcher/shiori-files"]) expect(launch).toContain(id);
   });

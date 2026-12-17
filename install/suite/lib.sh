@@ -13,10 +13,20 @@ field() {
         "$SUITE_HERE/manifest.json" "$1" "$2"
 }
 
+suite_binary() {
+    case $1 in
+        shiori)
+            (( EUID != 0 )) || return 1
+            python3 -I "$SUITE_HERE/../../bin/kuwai-suite" has-shiori ;;
+        kirx) command -v kittymux >/dev/null 2>&1 || command -v kirx >/dev/null 2>&1 ;;
+        *) command -v "$1" >/dev/null 2>&1 ;;
+    esac
+}
+
 suite_packages() {
     local app=$1 pkg upstream bin
     pkg=$(field "$app" package); upstream=$(field "$app" upstream); bin=$(field "$app" bin)
-    if command -v "$bin" >/dev/null 2>&1; then return 0; fi
+    if suite_binary "$bin"; then return 0; fi
     if pkg_from_upstream "$pkg" "$upstream" >/dev/null; then
         printf '%s\n' "$pkg"
     else
@@ -28,7 +38,7 @@ suite_packages() {
 suite_present() {
     local app=$1 bin name
     bin=$(field "$app" bin); name=$(field "$app" name)
-    if command -v "$bin" >/dev/null 2>&1; then
+    if suite_binary "$bin"; then
         ok "$name: installed ($(field "$app" what))"
         summary_add installed "$name"
         return 0
