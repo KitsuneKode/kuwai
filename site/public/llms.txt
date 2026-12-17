@@ -4,10 +4,10 @@
 
 ## Pages
 - [Home](https://kuwai.kitsunekode.in/): Overview, capabilities, requirements, signed install, privacy and security, credits and licence.
-- [Docs](https://kuwai.kitsunekode.in/docs/): Full human- and agent-readable manual with `.md` twins and `⌘K` search.
+- [Docs](https://kuwai.kitsunekode.in/docs/): Full human- and agent-readable manual with `.md` twins and keyboard search.
 - [Island](https://kuwai.kitsunekode.in/island/): Top-edge notch states, split agent and usage capsules, drop shelf, Files (Shiori), CPU, GPU and battery detail, and idle project cleanup.
 - [Extending](https://kuwai.kitsunekode.in/extending/): Custom launcher providers, custom capsules, Omarchy theme import, and declarative JSON panels.
-- [Changelog](https://kuwai.kitsunekode.in/changelog/): Tagged release notes (0.1.0, 0.2.0).
+- [Changelog](https://kuwai.kitsunekode.in/changelog/): Development changes and tagged releases through 0.2.1.
 - [Brand](https://kuwai.kitsunekode.in/brand/): Deterministic SVG marks, wordmarks, and semantic colour tokens from shell/config/Theme.qml.
 
 ## Agent-Native Docs
@@ -24,6 +24,8 @@
 ## Facts
 - Licence: GPL-3.0-or-later (https://github.com/KitsuneKode/kuwai)
 - Platform: Arch Linux, Hyprland 0.57+ (Lua), Quickshell (QtQuick/QML), systemd user services
-- Measured live footprint: ~203 MB RSS, ~1% idle CPU, 0 orphan processes (verified by `bin/kuwai-check`)
-- Automated verification: 2,821 Bun tests, 1,941 pytest tests, 42 Lua tests, 827 UI rehearsal scenes
+- Distribution support: Arch Linux, Omarchy overlay, experimental NixOS flake, Fedora diagnostics only
+- Optional companions: Reaper, KirX, Shuush and Kura (Shiori)
+- One cold shell sample at a63c40ae: 215 MiB PSS, 0% median idle CPU, excluding helpers
+- Verification at 45b20006: 3,841 Bun tests, 2,562 Python tests, 3,510 states explored, 0 unnamed interactive controls in the QML scan
 - Privacy: Clipboard history, GitHub/Gmail feeds, and local assistant are opt-in; no telemetry

@@ -71,13 +71,10 @@ const defaultSchema = {
 
 const jsonLd = skipSchema ? "" : JSON.stringify(schemaJson ?? defaultSchema);
 const navLinks = [
-  { href: "/#scenes", label: "Desktop tour" },
   { href: "/island/", label: "Island" },
   { href: "/docs/", label: "Docs" },
-  { href: "/extending/", label: "Extending" },
   { href: "/changelog/", label: "Changelog" },
-  { href: "/brand/", label: "Brand" },
-  { href: repo, label: "GitHub", external: true }
+  { href: "/#suite", label: "Suite" }
 ];
 ---
 <!DOCTYPE html>
@@ -88,7 +85,7 @@ const navLinks = [
   <title>{title}</title>
   <meta name="description" content={description}>
   <meta name="robots" content={noindex ? "noindex, nofollow" : "index, follow, max-image-preview:large"}>
-  <meta name="theme-color" content="#050507">
+  <meta name="theme-color" content="#10120f">
   <meta name="color-scheme" content="dark">
   {canonicalUrl && <link rel="canonical" href={canonicalUrl}>}
 
@@ -120,7 +117,6 @@ const navLinks = [
   <link rel="author" href="/humans.txt">
   <link rel="preload" href="/fonts/Geist-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/Geist-Regular.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/fonts/PinyonScript-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <script is:inline>
     (() => {
       const root = document.documentElement;
@@ -136,39 +132,18 @@ const navLinks = [
 <body>
   <a class="skip" href="#main">Skip to content</a>
 
-  <nav class="isl" id="isl" aria-label="Primary">
-    <span class="isl-ear isl-ear-l" aria-hidden="true"></span>
-    <span class="isl-ear isl-ear-r" aria-hidden="true"></span>
-    <div class="isl-rim" aria-hidden="true"></div>
-    <div class="isl-shape">
-      <button class="isl-rest" type="button" aria-expanded="false" aria-controls="isl-panel" aria-label="kuwai menu">
-        <img src="/assets/brand/kuwai-mark.svg" alt="" width="20" height="20">
-        <span aria-hidden="true">kuwai</span>
-      </button>
-      <div class="isl-panel" id="isl-panel">
-        <div class="isl-head">
-          <a href="/" class="isl-home" aria-current={currentPath === "/" ? "page" : undefined}>kuwai</a>
-          <span class="isl-ver">Version {kuwaiVersion}</span>
-        </div>
-        <ul class="isl-links">
-          {navLinks.map((l) => (
-            <li>
-              <a
-                href={l.href}
-                aria-current={!l.external && l.href.length > 2 && currentPath.startsWith(l.href) ? "page" : undefined}
-                target={l.external ? "_blank" : undefined}
-                rel={l.external ? "noopener noreferrer" : undefined}
-              >{l.label}</a>
-            </li>
-          ))}
-        </ul>
-        <div class="isl-foot">
-          <button type="button" class="btn btn-ghost btn-compact" data-still-toggle aria-pressed="false" hidden>Still</button>
-          <a href="/#install" class="btn btn-primary btn-compact">Install</a>
-        </div>
-      </div>
-    </div>
-  </nav>
+  <header class:list={["mast", { landing: currentPath === "/" }]}>
+    <nav aria-label="Primary">
+      <a class="brand-home" href="/" aria-label="kuwai home">
+        <img src="/assets/brand/kuwai-mark.svg" alt="" width="34" height="34" />
+        <span>kuwai</span>
+      </a>
+      {navLinks.map(({ href, label }) => (
+        <a href={href} aria-current={currentPath === href ? "page" : undefined}>{label}</a>
+      ))}
+      <a href="/#install" class="btn btn-primary btn-compact">Install</a>
+    </nav>
+  </header>
 
   <div id="main">
     <slot />
@@ -183,8 +158,8 @@ const navLinks = [
           Other marks belong to their owners (<a class="link" href="https://github.com/KitsuneKode/kuwai/blob/main/NOTICE.md" target="_blank" rel="noopener noreferrer">NOTICE.md</a>).
         </p>
         <div class="foot-actions">
-          <a class="btn btn-ghost btn-compact" href={repo} target="_blank" rel="noopener noreferrer">★ Star on GitHub</a>
-          <a class="btn btn-ghost btn-compact" href="https://buymeacoffee.com/kitsunekode" target="_blank" rel="noopener noreferrer">☕ Buy a coffee</a>
+          <a class="btn btn-ghost btn-compact" href={repo} target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a class="btn btn-ghost btn-compact" href="https://buymeacoffee.com/kitsunekode" target="_blank" rel="noopener noreferrer">Buy a coffee</a>
           <button type="button" class="btn btn-ghost btn-compact foot-still" data-still-toggle aria-pressed="false" hidden>Still</button>
         </div>
       </div>
@@ -231,46 +206,12 @@ const navLinks = [
   <script is:inline>
     (() => {
       const root = document.documentElement;
-      const isl = document.getElementById("isl");
-      const rest = isl?.querySelector(".isl-rest");
-      const setOpen = (open) => {
-        if (!isl || !rest) return;
-        if (open) { isl.removeAttribute("data-closing"); isl.setAttribute("data-open", ""); }
-        else if (isl.hasAttribute("data-open")) { isl.removeAttribute("data-open"); isl.setAttribute("data-closing", ""); }
-        rest.setAttribute("aria-expanded", String(open));
-      };
-      if (isl && rest) {
-        rest.addEventListener("click", () => {
-          const open = isl.hasAttribute("data-dismissed") || !isl.hasAttribute("data-open");
-          isl.removeAttribute("data-dismissed");
-          setOpen(open);
-        });
-        isl.addEventListener("focusin", () => {
-          if (isl.hasAttribute("data-dismissed")) return;
-          isl.removeAttribute("data-closing");
-          rest.setAttribute("aria-expanded", "true");
-        });
-        isl.addEventListener("focusout", (e) => {
-          if (isl.contains(e.relatedTarget)) return;
-          isl.removeAttribute("data-dismissed");
-          setOpen(false);
-          rest.setAttribute("aria-expanded", "false");
-        });
-        isl.addEventListener("pointerenter", () => { if (!isl.hasAttribute("data-dismissed")) isl.removeAttribute("data-closing"); });
-        isl.addEventListener("pointerleave", () => { if (!isl.contains(document.activeElement)) isl.removeAttribute("data-dismissed"); });
-        document.addEventListener("keydown", (e) => {
-          if (e.key !== "Escape" || isl.hasAttribute("data-dismissed") || !isl.matches(":focus-within, [data-open], :hover")) return;
-          setOpen(false);
-          isl.setAttribute("data-closing", "");
-          isl.setAttribute("data-dismissed", "");
-          rest.setAttribute("aria-expanded", "false");
-          if (isl.contains(document.activeElement)) rest.focus();
-        });
-        document.addEventListener("pointerdown", (e) => { if (!isl.contains(e.target)) setOpen(false); });
+      const mast = document.querySelector(".mast.landing");
+      if (mast) {
+        const reveal = () => mast.classList.toggle("visible", scrollY > 64);
+        reveal();
+        addEventListener("scroll", reveal, { passive: true });
       }
-
-      const reduce = matchMedia("(prefers-reduced-motion: reduce)");
-      const still = () => root.hasAttribute("data-still") || reduce.matches;
       const toggles = document.querySelectorAll("[data-still-toggle]");
       const syncToggles = () => toggles.forEach((b) => { b.hidden = false; b.setAttribute("aria-pressed", String(root.hasAttribute("data-still"))); });
       toggles.forEach((b) => b.addEventListener("click", () => {
@@ -278,44 +219,8 @@ const navLinks = [
         root.toggleAttribute("data-still", on);
         try { localStorage.setItem("kuwai-still", on ? "1" : "0"); } catch {}
         syncToggles();
-        refresh();
       }));
       syncToggles();
-
-      const clips = [...document.querySelectorAll("img[data-clip], video[data-clip]")];
-      const plays = [...document.querySelectorAll("[data-play]")];
-      const seen = new Set();
-      const apply = (el) => {
-        const on = seen.has(el) && !still() && !document.hidden;
-        if (el.matches("img[data-clip]")) {
-          const want = on ? el.dataset.clip : el.dataset.still;
-          if (el.getAttribute("src") !== want) el.setAttribute("src", want);
-        } else if (el.matches("video[data-clip]")) {
-          if (on && !el.getAttribute("src")) el.setAttribute("src", el.dataset.clip);
-          if (on) el.play().catch(() => {});
-          else { el.pause(); if (still() && el.getAttribute("src")) { el.removeAttribute("src"); el.load(); } }
-        } else {
-          el.classList.toggle("play", on);
-        }
-      };
-      const refresh = () => { clips.forEach(apply); plays.forEach(apply); };
-      if ("IntersectionObserver" in window) {
-        const io = new IntersectionObserver((entries) => entries.forEach((e) => {
-          if (e.isIntersecting) seen.add(e.target); else seen.delete(e.target);
-          apply(e.target);
-        }), { threshold: 0.4 });
-        clips.forEach((c) => io.observe(c));
-        plays.forEach((p) => io.observe(p));
-      }
-      document.addEventListener("visibilitychange", refresh);
-      reduce.addEventListener?.("change", refresh);
-
-      const pop = document.getElementById("island-clip");
-      const popImg = pop?.querySelector("img");
-      pop?.addEventListener("beforetoggle", (e) => {
-        if (!popImg) return;
-        popImg.setAttribute("src", e.newState === "open" && !still() ? popImg.dataset.clip : popImg.dataset.still);
-      });
     })();
   </script>
 </body>

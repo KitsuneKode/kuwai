@@ -29,9 +29,9 @@ const next = idx >= 0 && idx + 1 < docs.length ? docs[idx + 1] : null;
     <aside class="docs-nav" aria-label="Documentation">
       <div class="docs-nav-top">
         <a href="/docs/" class="docs-brand">Manual</a>
-        <button type="button" class="docs-search-btn" data-doc-search-open aria-label="Search docs">
+        <button type="button" class="docs-search-btn" data-doc-search-open>
           <span>Search</span>
-          <kbd>⌘K</kbd>
+          <kbd>Ctrl K</kbd>
         </button>
       </div>
       <details class="docs-nav-drawer" id="docs-nav-drawer" open>
@@ -85,7 +85,7 @@ const next = idx >= 0 && idx + 1 < docs.length ? docs[idx + 1] : null;
 
   <dialog id="doc-search-modal" class="doc-search-modal" aria-label="Search documentation">
     <div class="doc-search-box">
-      <input id="doc-search-input" type="search" placeholder="Search kuwai manual…" autocomplete="off" />
+      <input id="doc-search-input" aria-label="Search the manual" type="search" placeholder="Search kuwai manual…" autocomplete="off" />
       <ul id="doc-search-results" class="doc-search-results"></ul>
     </div>
   </dialog>
@@ -119,7 +119,7 @@ const next = idx >= 0 && idx + 1 < docs.length ? docs[idx + 1] : null;
     .docs-group { margin-bottom: 18px; }
     .docs-group-title {
       font-family: var(--font-mono); font-size: 0.7rem; text-transform: uppercase;
-      letter-spacing: 0.08em; color: var(--color-faint); margin: 0 0 6px;
+      letter-spacing: 0.08em; color: var(--color-muted); margin: 0 0 6px;
     }
     .docs-group ul { list-style: none; padding: 0; margin: 0; }
     .docs-group li a {
@@ -128,14 +128,14 @@ const next = idx >= 0 && idx + 1 < docs.length ? docs[idx + 1] : null;
     }
     .docs-group li a:hover, .docs-group li a[aria-current="page"] { color: var(--color-ink); font-weight: 500; }
     .docs-toc { padding-left: 12px !important; margin: 4px 0 8px !important; border-left: 1px solid var(--color-rule); }
-    .docs-toc li a { font-size: 0.78rem; color: var(--color-faint); }
+    .docs-toc li a { font-size: 0.78rem; color: var(--color-muted); }
     .docs-agent-links {
       display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; padding-top: 14px;
       border-top: 1px solid var(--color-rule); font-family: var(--font-mono); font-size: 0.74rem;
     }
     .docs-agent-links a { color: var(--color-muted); text-decoration: none; }
     .docs-agent-links a:hover { color: var(--color-ink); }
-    .docs-article { max-width: 720px; min-width: 0; }
+    .docs-article { max-width: 720px; min-width: 0; overflow-wrap: anywhere; }
     .docs-meta-row {
       display: flex; justify-content: space-between; align-items: center; gap: 12px;
       margin-bottom: 20px; font-family: var(--font-mono); font-size: 0.75rem;
@@ -165,10 +165,11 @@ const next = idx >= 0 && idx + 1 < docs.length ? docs[idx + 1] : null;
       border-radius: 6px; background: var(--color-paper-2); color: var(--color-ink);
     }
     .docs-prose :global(pre) {
-      overflow-x: auto; padding: 14px 16px; border-radius: 12px;
+      white-space: pre-wrap; padding: 14px 16px; border-radius: 12px;
       background: var(--color-paper-2); border: 1px solid var(--color-rule);
     }
     .docs-prose :global(pre code) { padding: 0; background: none; font-size: 0.82rem; }
+    .docs-prose :global(.doc-table-wrap) { overflow-x: auto; overflow-wrap: normal; }
     .docs-prose :global(table) { width: 100%; border-collapse: collapse; margin: 18px 0; font-size: 0.88rem; }
     .docs-prose :global(th), .docs-prose :global(td) {
       text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--color-rule);
@@ -199,7 +200,7 @@ const next = idx >= 0 && idx + 1 < docs.length ? docs[idx + 1] : null;
     .doc-search-results :global(small) { display: block; color: var(--color-muted); font-size: 0.78rem; margin-top: 2px; }
     .docs-nav-toggle { display: none; cursor: pointer; font-family: var(--font-mono); font-size: 0.78rem; color: var(--color-ink-2); padding: 8px 10px; border-radius: 8px; background: var(--color-paper-2); border: 1px solid var(--color-rule); }
     @media (max-width: 860px) {
-      .docs-shell { grid-template-columns: 1fr; gap: 20px; padding-top: 84px; }
+      .docs-shell { grid-template-columns: minmax(0, 1fr); gap: 20px; padding-top: 84px; }
       .docs-nav { position: static; max-height: none; border-right: none; border-bottom: 1px solid var(--color-rule); padding-right: 0; padding-bottom: 14px; }
       .docs-nav-top { flex-direction: row; align-items: center; justify-content: space-between; margin-bottom: 10px; }
       .docs-search-btn { width: auto; min-width: 140px; }

@@ -3,239 +3,107 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import InstallBlock from "../components/InstallBlock.astro";
 import DesktopTools from "../components/DesktopTools.astro";
 import DailyFlows from "../components/DailyFlows.astro";
-import Film from "../components/Film.astro";
+import IslandStage from "../components/IslandStage.astro";
+import "../styles/home.css";
 
 const repo = "https://github.com/KitsuneKode/kuwai";
-const shortcuts = [
-  { key: "A", action: "Launch an app", hint: "Type its name, then press Enter." },
-  { key: "Tab", action: "Find a window", hint: "Search across workspaces by title or app." },
-  { key: "N", action: "Catch up on alerts", hint: "Filter notifications by app or unread status." },
-  { key: "/", action: "Look up a shortcut", hint: "Search for an action and run it from the list." }
+const suite = [
+  ["kuwai", "The desktop, island and panels."],
+  ["Reaper", "Capture, annotate and read text in an image."],
+  ["KirX", "Follow terminal panes and answer agent requests."],
+  ["Shuush", "Dictate into the focused window."],
+  ["Kura", "Find files and screenshots through Shiori."]
 ];
-
-const words = "so the idea is that we cache the tokens once, and every later take reads them from the cache".split(" ");
-
+const shortcuts = [
+  ["Super+A", "Launch an app", "Type a name, a sum or a port number."],
+  ["Super+Tab", "Switch windows", "Search across workspaces by title or app."],
+  ["Super+N", "Read notifications", "Filter by app or show only unread alerts."],
+  ["Super+V", "Open the clipboard", "Press Space for Quick Look with history enabled."],
+  ["Super+Ctrl+A", "Jump to an agent", "Focus the pane that needs a decision."],
+  ["Super+/", "Find a shortcut", "Search by action and run it from the list."]
+];
+const measures = [
+  ["215 MiB", "Cold shell PSS"],
+  ["0%", "Median idle CPU"],
+  ["3,841", "Bun tests"],
+  ["2,562", "Python tests"],
+  ["3,510", "States explored by BFS"],
+  ["0", "Unnamed interactive controls"]
+];
 ---
 <BaseLayout
-  title="kuwai: a Hyprland desktop for Arch Linux"
-  description="Launch apps, find windows and read alerts with kuwai on Arch Linux. Try the shortcuts and learn how to verify a signed release for Hyprland 0.57+."
+  title="kuwai — An agent-native Hyprland desktop for Arch Linux"
+  description="Try kuwai’s island, read text in screenshots, compare agent limits and review commands. Explore the suite and install a signed release on Arch Linux."
   canonicalPath="/"
 >
-  <main>
+  <main class="home">
     <section class="hero" aria-labelledby="hero-title">
-      <div class="container hero-text">
-        <h1 id="hero-title" class="hero-title">kuwai <em class="script-accent">for</em> Hyprland</h1>
-        <p class="hero-lead">One small notch for your windows, notifications and coding agents. A desktop for Arch Linux.</p>
+      <div class="intro tile">
+        <img src="/assets/brand/kuwai-mark-tile.svg" width="80" height="80" alt="" />
+        <h1 id="hero-title">Meet kuwai.<br /><span>The calm, <span>agent-native</span> <span>Hyprland desktop.</span></span></h1>
         <div class="actions">
-          <a href="#install" class="btn btn-primary">Set up kuwai</a>
-          <button type="button" class="btn btn-ghost" popovertarget="island-clip">Watch the island</button>
+          <a href="#install" class="btn btn-primary">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v15m-6-6 6 6 6-6" /></svg>
+            Install
+          </a>
+          <a href="/docs/" class="btn btn-ghost">Docs</a>
         </div>
+        <a href="#requirements" class="platforms">Arch Linux · Omarchy · NixOS (exp.) · Hyprland 0.57+</a>
       </div>
-      <figure class="desktop">
-        <img src="/media/hero/desktop-1600.webp" srcset="/media/hero/desktop-800.webp 800w, /media/hero/desktop-1600.webp 1600w, /media/hero/desktop.webp 2560w" sizes="(max-width: 1100px) 94vw, 1040px" width="1600" height="900" fetchpriority="high" alt="Three terminal windows over a koi pond, with a coding agent waiting for approval" />
-        <details class="demo">
-          <summary aria-label="Toggle the island’s notification panel">
-            <img src="/media/hero/island.webp" alt="Desktop, clock, system meters and five alerts" width="1442" height="290" />
-          </summary>
-          <img src="/media/hero/centre.webp" width="920" height="1144" alt="Notification Centre with a release sync, mail and Slack messages" />
-        </details>
-      </figure>
-      <div id="island-clip" class="clip-pop" popover aria-label="The island in motion">
-        <figure>
-          <video
-            src="/media/clips/island-opens.mp4"
-            poster="/media/clips/island-glance-900.webp"
-            width="900" height="210"
-            muted controls playsinline preload="none"
-            aria-label="The pointer rests on the island at the top of the screen and it grows into the glance: the desktop, workspaces, the time and date, CPU, memory, GPU and temperature"
-          ></video>
-          <figcaption>Hover over the island to see workspaces, the clock and system usage.</figcaption>
-        </figure>
-        <button type="button" class="btn btn-ghost btn-compact" popovertarget="island-clip" popovertargetaction="hide">Close</button>
-      </div>
-      <script is:inline>
-        (() => {
-          const pop = document.getElementById("island-clip");
-          const vid = pop.querySelector("video");
-          pop.addEventListener("toggle", (e) => {
-            const still = document.documentElement.hasAttribute("data-still") || matchMedia("(prefers-reduced-motion: reduce)").matches;
-            if (e.newState === "open" && !still) vid.play().catch(() => {});
-            else vid.pause();
-          });
-        })();
-      </script>
+      <IslandStage />
     </section>
 
-    <DesktopTools />
     <DailyFlows />
+    <DesktopTools />
 
-    <section class="shortcuts texture" id="shortcuts" aria-labelledby="shortcuts-title">
-      <div class="container">
-        <div class="section-head">
-          <h2 id="shortcuts-title">Start with the Super key</h2>
-          <p>On most keyboards, Super is the Windows key. Try these defaults once you log in to kuwai.</p>
-        </div>
-        <ul class="shortcut-list">
-          {shortcuts.map(({ key, action, hint }) => (
-            <li>
-              <div class="chord"><kbd>Super</kbd> + <kbd>{key}</kbd></div>
-              <h3>{action}</h3>
-              <p>{hint}</p>
-            </li>
-          ))}
-        </ul>
-        <a class="link" href="/docs/keybindings/">See all keyboard shortcuts</a>
-      </div>
+    <section class="pair" aria-label="Inside the island">
+      <article class="tile">
+        <video poster="/media/clips/agent-ask-allow-poster.webp" src="/media/clips/agent-ask-allow.mp4" muted playsinline controls preload="none" width="760" height="480" aria-label="An agent asks to build. The orange capsule opens Agents, where holding Allow starts the build."></video>
+        <h2>Decide from the island</h2>
+        <p>Open the orange capsule to see what an agent wants to run. Hold to allow it, or jump back to the pane for context.</p>
+      </article>
+      <article class="tile">
+        <video poster="/media/clips/meeting-mark-poster.webp" src="/media/clips/meeting-mark.mp4" muted playsinline controls preload="none" width="680" height="400" aria-label="Opening the meeting timer reveals the live transcript."></video>
+        <h2>Keep a meeting in view</h2>
+        <p>Start a recording with the optional meeting integration. The notch keeps time and hides transcript lines while you share your screen.</p>
+      </article>
     </section>
 
-    <section class="surfaces" id="scenes" aria-labelledby="surfaces-title">
-      <div class="container">
-        <div class="section-head">
-          <h2 id="surfaces-title">A tour of the desktop</h2>
-          <p>Hyprland arranges your windows. Quickshell draws the island, its panels and the lock screen.</p>
-        </div>
-        <ol class="cards">
-          <li class="card" style="--i: 0">
-            <div class="card-text">
-              <h3>Return to a waiting agent</h3>
-              <p>Connect an optional coding agent to see its requests in an orange capsule. Press <kbd>Super+Ctrl+A</kbd> to jump to the waiting pane.</p>
-            </div>
-            <figure class="card-media pair">
-              <img class="shot" src="/media/clips/island-glance-900.webp" srcset="/media/clips/island-glance-900.webp 900w, /media/clips/island-glance.webp 1800w" sizes="(max-width: 60rem) 92vw, 640px" alt="The island's glance: the desktop, workspaces, the time and date, CPU, memory, GPU and temperature" width="900" height="210" loading="lazy">
-              <Film class="pair-panel" src="/media/clips/agent-ask-allow.mp4" poster="/media/clips/agent-ask-allow-poster.webp" width={760} height={480} alt="An agent asks to run a build. A click on its orange capsule opens the Agents panel, Hold to allow is held, and the pane prints the build" />
-            </figure>
-          </li>
-          <li class="card" style="--i: 1">
-            <div class="card-text">
-              <h3>Find a missed message</h3>
-              <p>Pull down the island to open Notification Centre. Search for a word in the message or scan alerts grouped by app.</p>
-            </div>
-            <figure class="card-media">
-              <img class="tall" src="/media/surfaces/notifications.webp" alt="Notification Centre: a search field, filters for All, Unread and Important, and alerts from Slack, Mail and Calendar" width="460" height="600" loading="lazy">
-            </figure>
-          </li>
-          <li class="card" style="--i: 2">
-            <div class="card-text">
-              <h3>Lock your screen</h3>
-              <p>Press <kbd>Super+L</kbd> before you step away. The lock screen shows the time and date. The matching greetd login screen is optional.</p>
-            </div>
-            <figure class="card-media">
-              <img class="shot" src="/media/surfaces/lock.webp" alt="The kuwai lock screen over a blurred aurora: the date and a large clock, a Messages notification that says Unlock to read, and Press any key to unlock" width="1280" height="720" loading="lazy">
-            </figure>
-          </li>
-          <li class="card" style="--i: 3">
-            <div class="card-text">
-              <h3>Dictate a reply</h3>
-              <p>With the optional voxtype integration, place the cursor in a text field and hold <kbd>F9</kbd> while you speak. Release it to insert the text.</p>
-            </div>
-            <figure class="card-media">
-              <div class="dict" data-play>
-                <div class="dict-island" role="img" aria-label="The island while dictating into Kitty, writing: so the idea is that we cache the tokens once, and every later take reads them from the cache">
-                  <div class="dict-row" aria-hidden="true">
-                    <span class="dict-dot"></span>
-                    <span class="dict-bars">
-                      {[0.5, 0.9, 0.65, 1, 0.45].map((h, n) => <span style={`--h: ${h}; --n: ${n}`}></span>)}
-                    </span>
-                    <span class="dict-app">Writing into Kitty</span>
-                  </div>
-                  <p class="dict-words" aria-hidden="true">{words.map((w, n) => <span style={`--n: ${n}`}>{w} </span>)}</p>
-                </div>
-                <Film class="dict-meeting shot" src="/media/clips/meeting-mark.mp4" poster="/media/clips/meeting-mark-poster.webp" width={680} height={400} alt="A meeting is recording: the red mark and its clock rest in the notch, and a click opens the meeting with its live transcript" />
-              </div>
-            </figure>
-          </li>
-          <li class="card" style="--i: 4">
-            <div class="card-text">
-              <h3>Review package updates</h3>
-              <p>Press <kbd>Super+Ctrl+Shift+U</kbd> to open Software Update. Review pending Arch packages before installing them with the optional update helper.</p>
-            </div>
-            <figure class="card-media">
-              <img src="/media/surfaces/updates.webp" alt="Software Update: a new kernel, five Arch packages and two AUR packages to review" width="800" height="560" loading="lazy">
-            </figure>
-          </li>
-          <li class="card" style="--i: 5">
-            <div class="card-text">
-              <h3>Calculate in the launcher</h3>
-              <p>Press <kbd>Super+A</kbd> and type <code>=1440*1.25</code> to see 1,800. If you enable clipboard history, <kbd>Super+V</kbd> brings back earlier copies.</p>
-            </div>
-            <figure class="card-media">
-              <video class="shot" poster="/media/clips/launcher-math-poster.webp" data-clip="/media/clips/launcher-math.mp4" width="722" height="480" muted loop playsinline preload="none" aria-label="The launcher's calculator answering 1440 times 1.25 as it is typed"></video>
-              <img class="over" src="/media/surfaces/clipboard.webp" alt="The clipboard shelf: recent copies as cards, newest first" width="1028" height="388" loading="lazy">
-            </figure>
-          </li>
-          <li class="card" style="--i: 6">
-            <div class="card-text">
-              <h3>Change the wallpaper</h3>
-              <p>Use <kbd>Super+Shift+W</kbd> to pick a background. To change the shell colours with it, choose a theme with <kbd>Super+Shift+T</kbd>.</p>
-            </div>
-            <figure class="card-media">
-              <img class="shot" src="/media/surfaces/themes-still.webp" data-clip="/media/clips/themes.webp" data-still="/media/surfaces/themes-still.webp" alt="The theme picker with Pixel Dusk chosen among twelve themes" width="780" height="395" loading="lazy">
-            </figure>
-          </li>
-          <li class="card" style="--i: 7">
-            <div class="card-text">
-              <h3>Share part of your screen</h3>
-              <p>Press <kbd>Super+Alt+P</kbd> and select a region to copy and save a screenshot. Reaper Studio, shown in the reel, is a separate optional app.</p>
-            </div>
-            <figure class="card-media">
-              <Film class="shot" src="/media/clips/kuwai-launch-3d.mp4" poster="/media/clips/kuwai-launch-3d-poster.webp" width={960} height={540} alt="Optical 3D showcase sweeping from the kuwai Dynamic Island to Reaper Studio and active coding agents" />
-            </figure>
-          </li>
-        </ol>
+    <section class="suite tile" id="suite" aria-labelledby="suite-title">
+      <h2 id="suite-title">One desktop, four optional tools</h2>
+      <p>Start with kuwai. Add the tools you use and check what’s connected with <code>kuwai suite status --json</code>.</p>
+      <div class="companions">
+        {suite.map(([name, description]) => <div><h3>{name}</h3><p>{description}</p></div>)}
       </div>
+      <a class="link" href="/changelog/#unreleased">What’s changed since the signed release?</a>
     </section>
 
-    <section class="install texture" id="install" aria-labelledby="install-title">
-      <div class="container">
-        <div class="section-head" id="requirements">
-          <h2 id="install-title">Set up kuwai on Arch Linux</h2>
-          <p>
-            Start with a systemd user session and <strong>Hyprland 0.57 or newer</strong> for Lua support. You need Git, Python 3 and GnuPG to verify the release.
-          </p>
-          <p>
-            On Omarchy, read the <a class="link" href={`${repo}/blob/main/docs/OMARCHY.md#before-switching`}>overlay and rollback guide</a> first. Setup changes your shell and shortcuts at login.
-          </p>
-        </div>
-        <div class="install-grid">
-          <InstallBlock />
-          <div class="needs">
-            <h3>What setup changes</h3>
-            <ul>
-              <li><strong>Session.</strong> On standard Arch, kuwai adds a login option. The signed release runs from <code>~/.local/share/kuwai</code>. Its Lua configuration lives in <code>~/.config/kuwai/hypr</code>, leaving <code>~/.config/hypr</code> alone.</li>
-              <li><strong>Packages.</strong> The <code>--deps</code> flag asks pacman to install missing <a class="link" href={`${repo}/blob/main/packages/core.txt`}>core packages</a> and fonts, including Quickshell, <code>qt6-multimedia</code>, PipeWire and WirePlumber.</li>
-              <li><strong>Services.</strong> Setup links systemd user units for the shell and its helpers. Clipboard history and notification feeds are opt-in.</li>
-            </ul>
-            <a class="link" href="/docs/install/">Installation and removal guide</a>
-            <a class="link" href={`${repo}/blob/main/packages/optional.txt`}>Optional packages</a>
-          </div>
-        </div>
-      </div>
+    <section id="shortcuts" class="strip" aria-label="Keyboard shortcuts">
+      {shortcuts.map(([key, title, description]) => (
+        <article class="tile">
+          <div class="chord">{key.split("+").map(k => <kbd>{k}</kbd>)}</div>
+          <h3>{title}</h3>
+          <p>{description}</p>
+        </article>
+      ))}
     </section>
 
-    <section class="trust" id="security" aria-labelledby="security-title">
-      <div class="container">
-        <div class="section-head">
-          <h2 id="security-title">Privacy and permissions</h2>
-        </div>
-        <ul class="trust-grid">
-          <li>
-            <h3>Clipboard history</h3>
-            <p>If you enable history, kuwai keeps previous copies for the clipboard panel. Leave it off if you only need the current selection.</p>
-          </li>
-          <li>
-            <h3>Notification previews</h3>
-            <p>Use Settings → Notifications to hide sensitive message text on the lock screen, in pop-ups and on the island.</p>
-          </li>
-          <li>
-            <h3>System access</h3>
-            <p>Setup uses sudo for the system copy and login entry. The greetd login screen and alarm wake helper each require a separate install.</p>
-          </li>
-        </ul>
-        <div class="trust-links">
-          <a class="link" href="/docs/security/">Read the security guide</a>
-          <a class="link" href={`${repo}/blob/main/SECURITY.md`}>Report a security issue</a>
-        </div>
+    <section class="measures tile" aria-labelledby="checks-title">
+      <h2 id="checks-title">Under the hood</h2>
+      <dl>{measures.map(([value, name]) => <div><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+      <p>One Arch machine, cold start and idle sample on <a href={`${repo}/commit/a63c40ae`}>a63c40ae</a>. Helpers and active workloads add to memory use. Recorded test counts and bounded state checks cover <a href={`${repo}/commit/45b20006`}>45b20006</a>.</p>
+    </section>
+
+    <section class="install tile" id="install" aria-labelledby="install-title">
+      <div id="requirements">
+        <h2 id="install-title">Install on Arch Linux</h2>
+        <p>Use Hyprland 0.57 or newer with systemd, Git, Python 3 and GnuPG. Setup adds a separate session at login and leaves your Hyprland configuration in place.</p>
+        <p>Choose the signed release or build the <a href="/docs/install/#aur-package">AUR package</a>. CI tests installation and removal in a clean Arch container.</p>
+        <p>On Omarchy, follow the <a href={`${repo}/blob/main/docs/OMARCHY.md`}>overlay and rollback guide</a>. The <a href={`${repo}/blob/main/docs/DISTRO.md`}>NixOS flake</a> is experimental. Fedora support covers diagnostics only.</p>
+        <p id="security">Clipboard history and notification feeds are opt-in. <a href="/docs/security/">Review permissions</a> or read the <a href="/docs/install/">installation guide</a>.</p>
+        <a class="btn btn-ghost btn-compact" href="/changelog/">Release notes ↗</a>
       </div>
+      <InstallBlock />
     </section>
   </main>
 </BaseLayout>

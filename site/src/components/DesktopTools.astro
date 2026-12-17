@@ -1,87 +1,126 @@
 ---
-const tools = [
+const examples = [
   {
-    name: "kuwai-ctl", title: "Run the desktop from your shell",
-    detail: "Start a timer, open Controls or put a build result on the island from a script.",
-    command: "kuwai-ctl timer 10m Stretch\n$ kuwai-ctl timer list",
-    result: '[{\n  "id": 1797480000000,\n  "label": "Stretch",\n  "start": 1797480000000,\n  "end": 1797480600000\n}]'
+    title: "Run checked desktop actions",
+    command: "kuwai act do open-usage",
+    detail: "Open the Usage panel by its registered name. Run kuwai verbs to list the available actions.",
+    image: "/media/tour/usage-typical.png",
+    alt: "Usage shows session and weekly limits for Claude and Codex."
   },
   {
-    name: "desk_ui / ui.act", title: "Address controls by name",
-    detail: "Read a panel’s controls over MCP. Use a reference from the snapshot to request a change.",
-    command: 'desk_ui({ "panel": "clock" })',
-    result: 'ui.act\n{\n  "steps": [{\n    "ref": "clock/seconds",\n    "action": "set",\n    "value": true\n  }]\n}'
+    title: "Inspect agent decisions",
+    command: "kuwai act audit --limit 5 --json",
+    detail: "Read the five most recent decisions, newest first. Each entry names the caller, action and outcome.",
+    output: `{
+  "v": 1,
+  "ok": true,
+  "entries": [{
+    "caller": "owner-key",
+    "verb": "panel.open",
+    "outcome": "approved",
+    "reason": null
+  }]
+}`
   },
   {
-    name: "ActConfirm", title: "Review changes on the island",
-    detail: "See who asked and what will change. Only the desktop card can approve a request. It expires after 30 seconds.",
-    command: "kuwai act apply 0123456789ab --no-confirm",
-    result: "needs_confirmation\n\nSuper + Ctrl + Enter    Review\nY                       Allow once\nN                       Deny"
+    title: "Check all five tools",
+    command: "kuwai suite status --json",
+    detail: "Find installed binaries, check Reaper for Live Text support and inspect the suite’s schema files.",
+    output: `{
+  "tools": {
+    "kuwai":  { "installed": true },
+    "reaper": { "installed": true },
+    "kirx":   { "installed": true },
+    "shuush": { "installed": true },
+    "kura":   { "installed": false }
+  },
+  "contracts": { "ok": true }
+}`
   },
   {
-    name: "kuwai-verify-states", title: "Bounded state-space verifier",
-    detail: "A bounded BFS verifier explores five pure state-machine modules against 22 invariants and catches 5/5 seeded fault mutations.",
-    command: "kuwai-verify-states --self-test",
-    result: "✓ actConfirm          489 states\n✓ displayRollback     337 states\n✓ dismiss             190 states\n✓ controlsRegistry    160 states\n✓ idleLadder        2,304 states\n\n3,480 states verified"
+    title: "Diagnose hardware, ABI & OCR",
+    command: "kuwai doctor --json",
+    detail: "Check drivers, library compatibility and text recognition. Review suggested repairs before making changes.",
+    output: `{
+  "distro": "arch",
+  "checks": [{
+    "id": "reaper-overlay",
+    "status": "ok",
+    "message": "reaper-overlay with --ocr-select",
+    "fix": ""
+  }]
+}`
   },
   {
-    name: "kuwai-system sync", title: "Preview system changes",
-    detail: "Check which installed system pieces differ from the selected release before syncing them with one password prompt.",
-    command: "kuwai-system sync --dry-run --json",
-    result: '{\n  "would_sync": ["greeter"],\n  "in_sync": false\n}'
+    title: "Select text from a saved image",
+    command: "reaper-overlay --ocr-select ~/Shots/screen.png",
+    detail: "Open a saved screenshot in Reaper and drag across the words you need.",
+    selection: "kuwai suite status --json"
   },
   {
-    name: "kuwai-sandbox-session", title: "Test in a second session",
-    detail: "Boot an isolated Hyprland desktop with two virtual displays. Send it a click and capture the result while you keep working.",
-    command: "kuwai-sandbox-session start --monitors dual",
-    result: "$ kuwai-sandbox-session selftest k7q2\n$ kuwai-sandbox-session input k7q2 click\n$ kuwai-sandbox-session capture k7q2\n$ kuwai-sandbox-session stop k7q2"
+    title: "Drive panes & approvals from MCP",
+    pane: true,
+    command: "kirx-mcp",
+    detail: "Connect an MCP client to KirX for bounded pane reads and approval requests. KirX redacts recognised secrets.",
+    output: `Pane 03    web · Claude
+
+$ bun run build
+API_TOKEN=[redacted]
+
+Approval requested
+Run the test suite?
+
+  bun test`
   }
 ];
 ---
-<section class="container tools" aria-labelledby="tools-title">
-  <h2 id="tools-title">No more screen scraping,<br/><span>just proper APIs.</span></h2>
-  <div class="split-tools" role="radiogroup" aria-label="Desktop tools">
-    {tools.map((tool, i) => (
+<section class="tools tile" aria-labelledby="tools-title">
+  <h2 id="tools-title">A desktop your agents and scripts can drive</h2>
+  <div class="examples" role="group" aria-labelledby="tools-title">
+    {examples.map((example, index) => (
       <div class="choice">
-        <input class="visually-hidden" type="radio" id={`tool-${i}`} name="tool" checked={i === 0} aria-describedby={`preview-${i}`} />
-        <label for={`tool-${i}`}>
-          <code>{tool.name}</code>
-          <span>{tool.detail}</span>
-        </label>
-        <div class="terminal" id={`preview-${i}`}>
-          <header><i aria-hidden="true"></i>kuwai &nbsp; / &nbsp; example {i + 1} of 6</header>
-          <h3>{tool.title}</h3>
-          <pre><b>{i === 1 ? "›" : "$"}</b> {tool.command}</pre>
-          <pre>{tool.result}</pre>
+        <input class="visually-hidden" type="radio" name="command" id={`cmd-${index}`} checked={index === 0} aria-describedby={`example-${index}`} />
+        <label for={`cmd-${index}`}>{example.title}</label>
+        <div id={`example-${index}`} class="example">
+          <code><span>$</span> {example.command}</code>
+          <p>{example.detail}</p>
+          <div class="stage">
+            {example.image ? <img src={example.image} alt={example.alt} loading="lazy" /> :
+              <div class="output">
+                <div class="caption">Example {example.selection ? "selection" : example.pane ? "pane" : "excerpt"}</div>
+                {example.selection ? <pre>$ <mark>{example.selection}</mark></pre> : <pre>{example.output}</pre>}
+              </div>}
+          </div>
         </div>
       </div>
     ))}
   </div>
 </section>
 <style>
-  .tools { margin-top: var(--section-gap); }
-  h2 { max-width: none; margin-bottom: var(--space-2xl); }
-  h2 span { color: var(--color-muted); }
-  .split-tools { display: grid; grid-template-columns: minmax(18rem, 2fr) minmax(0, 3fr); column-gap: 6%; }
-  .choice { display: contents; }
-  label { grid-column: 1; padding: 1.15rem 0; border-top: 1px solid var(--color-rule-strong); cursor: pointer; color: var(--color-ink-2); }
-  label::before { float: right; content: "+"; color: var(--color-muted); }
-  label:hover, input:checked + label { color: var(--color-ink); }
-  input:checked + label::before { content: "−"; }
-  input:focus-visible + label { outline: 2px solid var(--color-focus); outline-offset: 4px; }
-  label span { display: none; margin-top: .65rem; font-size: .98rem; color: var(--color-ink-2); }
-  .terminal { display: none; grid-column: 2; grid-row: 1 / 7; padding: clamp(1rem,3vw,3rem); border-radius: var(--radius-r4); background: var(--tex-card-tint), var(--color-paper-2); border: 1px solid var(--color-rule-strong); box-shadow: var(--shadow-card); }
-  input:checked + label span, input:checked ~ .terminal { display: block; }
-  header { display: flex; align-items: center; gap: 1rem; color: var(--color-ink-2); font: var(--text-xs) var(--font-mono); }
-  i { width: .6rem; height: .6rem; border-radius: 50%; background: var(--color-muted); box-shadow: 1rem 0 var(--color-faint), 2rem 0 var(--color-paper-4); margin-right: 2rem; }
-  h3 { margin: 2.4rem 0 1.6rem; }
-  pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: clamp(.8rem,1.15vw,1rem); line-height: 1.65; }
-  pre:last-child { color: var(--color-ink-2); }
-  b { color: var(--color-success); }
-  @media (max-width: 50rem) {
-    .split-tools { display: block; }
-    label { display: block; }
-    .terminal { margin-bottom: 1rem; }
-    h2 { margin-bottom: 2rem; }
+  .tools { position: relative; padding: clamp(2rem, 6vw, 7rem); }
+  .tools h2 { max-width: 19ch; font-size: clamp(1.8rem, 2.6vw, 2.5rem); margin-bottom: 2rem; }
+  h2, .examples { width: 45%; }
+  label { display: flex; align-items: center; gap: 1rem; padding-block: .8rem; cursor: pointer; color: var(--color-ink-2); letter-spacing: -.015em; }
+  label::before { content: ""; flex: none; width: .45rem; height: .45rem; border: solid currentColor; border-width: 0 1px 1px 0; transform: rotate(-45deg); }
+  input:focus-visible + label { outline: 2px solid var(--color-focus); }
+  label:hover, input:checked + label { color: white; }
+  input:checked + label::before { transform: rotate(45deg); }
+  .example { display: none; }
+  input:checked ~ .example { display: block; }
+  code { display: block; background: var(--color-paper-3); padding: .9rem 1rem; border-radius: var(--radius-r1); font-size: var(--text-sm); overflow-wrap: anywhere; }
+  span { color: #a9d9cf; }
+  .example p { font-size: var(--text-sm); margin: .8rem 0 1.4rem; max-width: 46ch; }
+  .stage { position: absolute; inset: 0 0 0 50%; display: grid; place-items: center; background: radial-gradient(#ffffff18 1px, transparent 1px) center / 17px 17px; }
+  .stage img { width: min(79%, 26rem); filter: drop-shadow(0 18px 18px #0005); }
+  .output { width: min(82%, 32rem); border-radius: var(--radius-r3); background: #101217; box-shadow: 0 16px 32px #0004; }
+  .caption { font-size: var(--text-xs); color: var(--color-ink-2); border-bottom: 1px solid var(--color-rule); padding: 1rem 1.5rem; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--text-sm); color: #c1dfda; margin: 0; padding: 1.5rem; }
+  mark { background: #335f90; color: white; }
+  @media (max-width: 56rem) {
+    .tools { padding: var(--pad); }
+    h2, .examples { width: auto; }
+    .stage { position: static; padding-block: 1rem; margin-bottom: 1rem; }
+    .output { width: 100%; }
+    pre { font-size: var(--text-xs); padding: 1rem; }
   }
 </style>

@@ -103,7 +103,7 @@ export function renderMarkdown(md: string): string {
     if (!inTable || tableRows.length === 0) return;
     const head = tableRows[0]!;
     const body = tableRows.slice(2);
-    out.push('<div class="doc-table-wrap"><table><thead><tr>');
+    out.push('<div class="doc-table-wrap" tabindex="0"><table><thead><tr>');
     for (const c of head) out.push(`<th>${inlineMd(c)}</th>`);
     out.push("</tr></thead><tbody>");
     for (const r of body) {
