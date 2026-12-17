@@ -21,9 +21,9 @@ import "notifUndo.mjs" as Undo
 import "notifTidy.mjs" as Tidy
 import "notifTriage.mjs" as Triage
 import "notifMarkup.mjs" as Markup
+import "notifReadable.mjs" as Readable
 import "notifPrivacy.mjs" as Privacy
 import "links.mjs" as Links
-import "panelToggle.mjs" as PanelToggle
 import "notchKeys.mjs" as NK
 import "cardDeferral.mjs" as Defer
 
@@ -99,12 +99,7 @@ Singleton {
     property real closedAt: 0
     property string centerVia: "key"                // what opened/closed it: key | pointer
     property string centerModule: ""
-    function openControls(module, via, screenName) {
-        centerModule = module || "";
-        const sameScreen = !screenName || screenName === (Island.hostsCenter ? Island.screen : centerScreen);
-        if (centerOpen && centerTab === "controls" && sameScreen) return;
-        toggleCenter("controls", via || "key", screenName || "");
-    }
+    function openControls(module, via, screenName) { centerCtl.openControls(module, via, screenName); }
     property real lastSeen: 0
     function isRead(i) { return i.time <= lastSeen || (!!i.event && Kittymux.answered(i.event)); }
     readonly property int unread: items.filter(i => !isRead(i)).length
@@ -312,42 +307,10 @@ Singleton {
         if (bodyHidden(item, true)) return bodyForDisplay(item, true);
         return Tidy.preview(readable(String(item.full || item.body || "")));
     }
-    // Markdown and mail clutter to plain reading text (GitHub comments and
-    // newsletters showed **, [text](url), # and long tracking links as-is).
-    // Not Qt's MarkdownText: it could fetch remote images (tracking pixels).
-    readonly property var entities: ({ amp: "&", lt: "<", gt: ">", quot: "\"", apos: "'", nbsp: " ", ndash: "–", mdash: "—", hellip: "…", rsquo: "’", lsquo: "‘", rdquo: "”", ldquo: "“", copy: "©", reg: "®", trade: "™", middot: "·", bull: "•" })
-    function decodeEntities(t) {
-        return t.replace(/&(#x[0-9a-f]{1,6}|#\d{1,7}|[a-z]{2,8});/gi, (m, e) => {
-            if (e[0] === "#") {
-                const n = e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
-                return n > 0 && n <= 0x10ffff && !(n >= 0xd800 && n <= 0xdfff) ? String.fromCodePoint(n) : m;
-            }
-            const v = root.entities[e.toLowerCase()];
-            return v === undefined ? m : v;
-        });
-    }
+    function decodeEntities(t) { return Readable.decodeEntities(t); }
     function styledSafe(t) { return Markup.styledSafe(t); }
     function plainStyled(t) { return Markup.plainStyled(t); }
-    function readable(t) {
-        return decodeEntities(String(t || "")
-            .replace(/\r\n?/g, "\n")
-            .replace(/[\u200b-\u200d\ufeff]/g, "")                        // zero-width
-            .replace(/<!--[\s\S]*?-->/g, "")
-            .replace(/<(br|\/p|\/div|\/li|\/tr|\/h\d)\b[^>]*>/gi, "\n")
-            .replace(/<[^>]+>/g, ""))
-            .replace(/^[ \t]*(```|~~~).*$/gm, "")                           // code fences (the code stays)
-            .replace(/^[ \t]*\|?[ \t]*:?-{3,}:?[ \t]*(\|[ \t]*:?-{3,}:?[ \t]*)*\|?[ \t]*$/gm, "")  // table rules
-            .replace(/^[ \t]*\|(.*)\|[ \t]*$/gm, (m, row) => row.split("|").map(c => c.trim()).filter(c => c).join("  ·  "))
-            .replace(/!\[[^\]]*\]\([^)]*\)/g, "")                       // images
-            .replace(/\[([^\]]+)\]\((?:[^()]|\([^)]*\))*\)/g, "$1")          // [text](url) → text
-            .replace(/https?:\/\/(?:www\.)?([^\/\s?#]+)[^\s)]*/g, "$1…")    // bare links → their site
-            .replace(/^\s{0,3}#{1,6}\s+/gm, "")                           // headings
-            .replace(/^([ \t]*)[-*+]\s+(?:\[[ xX]\]\s+)?/gm, (m, ind) => "  ".repeat(Math.min(3, Math.floor(ind.replace(/\t/g, "  ").length / 2))) + "• ")  // bullets, nesting kept
-            .replace(/(\*\*|__)(.+?)\1/g, "$2").replace(/`([^`]+)`/g, "$1")  // bold, code
-            .replace(/\*\*/g, "")                                          // an unclosed **
-            .replace(/^\s*>\s?/gm, "")                                    // quotes
-            .replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
-    }
+    function readable(t) { return Readable.readable(t); }
 
     property var peek: null
     function activateLatest() {
@@ -427,30 +390,6 @@ Singleton {
     readonly property bool peekWaits: !!peek && rank(peek) > 0 && peek !== DictationLive.keptPeek && (DictationLive.live || DictationLive.writing)
     onPeekWaitsChanged: if (!peekWaits && peek && !peekPaused) peekFor.restart()
 
-    // Read one in the island: the expanded peek (the whole message when the
-    // sender gave it, Reply under it), from the bell's list or the center.
-    // Held 45 s, and for as long as the pointer rests on it.
-    // A window opening while the center holds the keyboard (a screenshot's
-    // satty, an app from a notification): the center steps aside and the new
-    // window gets focus. It kept the keyboard before, so Super+Q closed the
-    // window behind instead of the one under your eyes.
-    Connections {
-        target: Hyprland
-        function onRawEvent(event) {
-            if (event.name !== "openwindow" || !root.centerOpen || Island.hostsCenter) return;
-            const addr = Island.windowToFollow(event.data, false);
-            if (!addr) return;
-            root.setCenter(false, "pointer");
-            focusNew.addr = addr;
-            focusNew.restart();
-        }
-    }
-    Timer {
-        id: focusNew
-        property string addr: ""
-        interval: 120
-        onTriggered: Hyprland.dispatch("hl.dsp.focus({window = 'address:0x" + addr + "'})")
-    }
     // Read it in the island: the Read & Reply panel (modules/island/
     // ReadPanel), with the keyboard, so you can answer right there. (It used
     // to expand the floating peek, which can't take typing.)
@@ -692,40 +631,11 @@ Singleton {
         else forget.later(item);
     }
 
-    // Snooze: out of the list (and the island's "missed") until `until`,
-    // then back as a fresh toast. Kept across restarts.
     property var snoozed: []
-    function snooze(item, until) {
-        item.snoozedUntil = until;
-        item.popup = false;
-        item.leaving = false;
-        items = items.filter(i => i !== item);
-        snoozed = [...snoozed.filter(i => i !== item), item];
-        save();
-    }
-    function wake(item) {
-        item.snoozedUntil = 0;
-        snoozed = snoozed.filter(i => i !== item);
-        item.time = Date.now();
-        item.discard = false;
-        item.popup = toastsFor(item);
-        items = [item, ...items];
-        deliver(item, false);
-        save();
-    }
-    Timer {
-        interval: 20000; repeat: true; triggeredOnStart: true
-        running: root.snoozed.length > 0
-        onTriggered: { for (const i of root.snoozed.slice()) if (i.snoozedUntil <= Date.now()) root.wake(i); }
-    }
-    // The choices, from now: an hour; this evening (before 6 pm); tomorrow 9.
-    function snoozeChoices() {
-        const now = new Date(), out = [{ label: "1 hour", until: Date.now() + 3600000 }];
-        if (now.getHours() < 18) { const e = new Date(now); e.setHours(19, 0, 0, 0); out.push({ label: "This evening", until: e.getTime() }); }
-        const t = new Date(now); t.setDate(t.getDate() + 1); t.setHours(9, 0, 0, 0);
-        out.push({ label: "Tomorrow", until: t.getTime() });
-        return out;
-    }
+    NotifsHold { id: holdCtl; notifs: root }
+    function snooze(item, until) { holdCtl.snooze(item, until); }
+    function wake(item) { holdCtl.wake(item); }
+    function snoozeChoices() { return holdCtl.snoozeChoices(); }
 
     // Close button, right click or swipe: gone from history as well.
     function dismiss(item) {
@@ -777,49 +687,10 @@ Singleton {
     readonly property string undoLabel: Undo.label(undo)
     readonly property int undoCount: undo ? undo.held.length : 0
     function isCode(item) { return otpOf(item) !== "" || otpLikely(item); }
-    function clear(gone, surface) {
-        const r = surface ? Undo.take(undo, surface, items, gone, i => !i.discard && !isCode(i))
-                          : { batch: undo, end: gone };
-        const held = r.batch ? r.batch.held.filter(i => gone.includes(i)) : [];
-        undo = r.batch;
-        if (!undo) undoClock.stop();
-        else if (surface) undoClock.restart();
-        for (const i of r.end) endNow(i);
-        if (!held.length) return;
-        if (peek && held.includes(peek)) nextPeek();
-        peekQueue = peekQueue.filter(i => !held.includes(i));
-        // A toast leaves the screen as it always did (left() then parks it);
-        // a row leaves the list now.
-        for (const i of held) if (i.popup) { i.discard = true; i.leaving = true; }
-        items = items.filter(i => i.popup || !held.includes(i));
-        save();
-    }
-    function undoClear() {
-        const b = undo;
-        if (!b) return 0;
-        undo = null;
-        undoClock.stop();
-        for (const i of b.held) { i.discard = false; i.leaving = false; i.popup = false; i.hovered = false; }
-        items = Undo.restore(b, items);
-        save();
-        return b.held.length;
-    }
-    // The window passed: each one ends the way a clear always ended it.
-    function commitUndo() {
-        const b = undo;
-        undo = null;
-        undoClock.stop();
-        if (!b) return;
-        for (const i of b.held) if (!items.includes(i)) release(i);    // a toast still leaving: left() ends it
-    }
-    // Its app took it back during the window: it can't come back.
-    function unhold(item) {
-        undo = Undo.forget(undo, item);
-        if (!undo) undoClock.stop();
-    }
-    Timer { id: undoClock; interval: Theme.undoMs; onTriggered: root.commitUndo() }
-    // A reload ends the window: its senders are told now, not never.
-    Component.onDestruction: commitUndo()
+    function clear(gone, surface) { holdCtl.clear(gone, surface); }
+    function undoClear() { return holdCtl.undoClear(); }
+    function commitUndo() { holdCtl.commitUndo(); }
+    function unhold(item) { holdCtl.unhold(item); }
     // End one for good: off the screen first if it's on it.
     function endNow(item) {
         if (!items.includes(item)) release(item);
@@ -869,88 +740,11 @@ Singleton {
         onTriggered: { for (const i of queue) if (root.items.includes(i)) root.remove(i); queue = []; }
     }
 
-    // Toggle the center onto a tab; with it open on the other tab, switch.
-    // `screenName`: the screen the click was on (a surface passes its own);
-    // without it (a shortcut) Hyprland is asked which screen has focus.
     property string centerScreen: ""
-    function toggleCenter(tab, via, screenName) {
-        // Agents moved to the notch's Agents panel (one place to act on them).
-        if (tab === "agents") { Island.toggle("agents", screenName || "", via || "key"); return; }
-        const go = s => {
-            const t = ["sound", "controls"].includes(tab) ? tab : "notifications";
-            if (Island.hostsCenter) {
-                const name = t === "notifications" ? "notifications" : "controls";
-                const here = Island.isCenter(Island.panel) && PanelToggle.heldFrom(Island.shown, s);
-                if (here && Island.panel === name && centerTab !== t) { centerTab = t; return; }
-                if (here && Island.panel === name) { Island.close(); return; }
-                if (via === "pointer" && Date.now() - closedAt < 350) return;
-                centerTab = t;
-                if (here) Island.switchTo(name); else Island.openOn(name, s, via || "key");
-                return;
-            }
-            if (centerOpen && centerTab !== t && s === centerScreen) { centerTab = t; return; }
-            if (centerOpen && s !== centerScreen) {           // open elsewhere: bring it here
-                // (closedAt cleared: the reopen fell inside the click guard and was
-                // dropped, so the center closed on one screen and never came up here)
-                centerTab = t; centerScreen = s; setCenter(false, via); closedAt = 0; Qt.callLater(() => setCenter(true, via)); return;
-            }
-            centerTab = t;
-            if (!centerOpen) centerScreen = s;
-            setCenter(!centerOpen, via);
-        };
-        if (screenName) go(screenName); else Screens.refresh(go);
-    }
-
-    function setCenter(open, via) {
-        console.info("center: " + (open ? "open" : "close") + " via " + via + (open === centerOpen ? " (no change)" : ""));
-        if (open === centerOpen) return;
-        if (Island.hostsCenter) {
-            if (!open) { if (Island.isCenter(Island.panel)) Island.close(); return; }
-            if (via === "pointer" && Date.now() - closedAt < 350) return;
-            Island.openOn(centerTab === "notifications" ? "notifications" : "controls", centerScreen || Screens.focusedName, via);
-            return;
-        }
-        centerVia = via === "pointer" ? "pointer" : "key";
-        // A click on the bell while open first closes it (focus grab), then
-        // the bell toggles: don't let that one click reopen it. Keys are
-        // never swallowed.
-        if (open && via === "pointer" && Date.now() - closedAt < 350) return;
-        centerOpen = open;
-        if (open && Island.panel !== "") Island.close();
-        // Toasts on screen are handed to the center by Popups (it fades them
-        // as the center morphs out of the front one).
-        if (!open) {
-            closedAt = Date.now();
-            // Badge is the inbox (rows until dismissed). lastSeen only retires the
-            // "missed" dot and the Unread filter after you've opened the center.
-            markSeen();
-        }
-    }
-
-    function centerBack() {
-        if (Island.hostsCenter && Island.isCenter(Island.panel)) Island.back();
-        else setCenter(false, "key");
-    }
-    Connections {
-        target: Island
-        function onPanelChanged() { root.followIsland(); }
-        function onScreenChanged() { root.followIsland(); }
-    }
-    function followIsland() {
-        if (!Island.hostsCenter) return;
-        const here = Island.isCenter(Island.panel);
-        if (here) {
-            if (Island.panel === "notifications") centerTab = "notifications";
-            else if (centerTab === "notifications") centerTab = "controls";
-            centerScreen = Island.screen;
-            centerVia = Island.via;
-            centerMorphFrom = "";
-            centerMorphFromRect = null;
-        }
-        if (here === centerOpen) return;
-        centerOpen = here;
-        if (!here) { closedAt = Date.now(); markSeen(); }
-    }
+    NotifsCenter { id: centerCtl; notifs: root }
+    function toggleCenter(tab, via, screenName) { centerCtl.toggleCenter(tab, via, screenName); }
+    function setCenter(open, via) { centerCtl.setCenter(open, via); }
+    function centerBack() { centerCtl.centerBack(); }
 
     function remove(item) {
         items = items.filter(i => i !== item);
@@ -1098,92 +892,5 @@ Singleton {
         }
     }
 
-    // ── IPC: `qs ipc -p <shell> call notifs <fn>` (wrapped by bin/kuwai) ──
-    IpcHandler {
-        target: "notifs"
-
-        function toggleDnd(): bool {
-            root.toggleUserDnd();
-            return root.dnd;
-        }
-        function setDnd(on: bool): void {
-            root.dnd = on;
-        }
-        function setDndMute(on: bool): void {
-            root.dndMute = on;
-            root.shareKnown = true;
-        }
-        function isDnd(): bool {
-            return root.muted;
-        }
-        // Remove notifications by app and exact title (scripts, tests).
-        function removeMatching(app: string, title: string): int {
-            const hits = root.items.filter(i => i.app === app && i.title === title);
-            for (const i of hits) {
-                if (i.popup) root.dismiss(i);
-                else root.remove(i);
-            }
-            return hits.length;
-        }
-        function count(): int {
-            return root.items.length;
-        }
-        function dismissPopups(): void {
-            for (const i of root.popups) i.leaving = true;
-        }
-        function clear(): void {
-            root.clearAll();
-        }
-        // Undo the last clear while its line shows; how many came back.
-        function undo(): int {
-            return root.undoClear();
-        }
-        // Act on the newest toast on screen, as if it were clicked.
-        function openLatest(): void { root.activateLatest(); }
-        // Bring the most recent notification back on screen.
-        function showLast(): void {
-            const last = root.items.find(i => !i.popup);
-            if (last) {
-                last.remaining = last.expireMs || 5000;
-                last.popup = true;
-            }
-        }
-        // The bell: unread count (cleared by opening the center), DND state.
-        function waybar(): string {
-            const n = root.unread;
-            const alt = (root.muted ? "dnd" : "") + (root.muted && n ? "-" : "") + (n ? "notification" : (root.muted ? "" : "none"));
-            const recent = root.items.slice(0, 8).map(i => ` ${i.app}: ${i.title}`).join("\n");
-            const why = root.dnd ? (root.dndMute ? " (focus + sharing)" : " (focus)") : (root.dndMute ? " (sharing)" : "");
-            return JSON.stringify({
-                text: n ? String(n) : "",
-                alt: alt,
-                class: alt,
-                tooltip: "󰎟 Notifications" + (root.muted ? " (do not disturb)" + why : "")
-                       + `\n${n} unread · ${root.items.length} total`
-                       + "\n󰳽 click: open · right: do not disturb · middle: clear"
-                       + (recent ? "\n\n" + recent : "")
-            });
-        }
-    }
-
-    IpcHandler {
-        target: "center"
-
-        // toggle/open take a tab: "notifications" (default), "sound" or "controls";
-        // "agents" opens the notch's Agents panel instead.
-        // Toggling to the other tab while open switches instead of closing.
-        // via: "key" (shortcuts) or "pointer" (the bell). The center morphs
-        // for the pointer and appears instantly for keys.
-        function toggle(tab: string, via: string): void {
-            root.toggleCenter(tab, via);
-        }
-        function open(tab: string, via: string): void {
-            if (tab === "agents") { Island.open("agents", "", via || "key"); return; }
-            root.centerTab = ["sound", "controls"].includes(tab) ? tab : "notifications";
-            root.setCenter(true, via);
-        }
-        function close(): void {
-            root.setCenter(false);
-        }
-    }
+    NotifsIpc { notifs: root }
 }

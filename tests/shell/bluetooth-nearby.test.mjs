@@ -133,6 +133,6 @@ test("DisplayView shares Bluetooth search matching, refreshes PowerMode on open,
   expect(dispSrc).toContain("readonly property bool profilesAvailable: PowerMode.available");
   expect(dispSrc).toContain("PowerMode.set(names[(i + 1) % 3])");
   expect(menuSrc).toContain('Notifs.toggleCenter("controls", "pointer", root.screenName)');
-  expect(notifsSrc).toContain("const sameScreen = !screenName || screenName === (Island.hostsCenter ? Island.screen : centerScreen);");
+  expect(readFileSync(resolve(root, "shell/services/NotifsCenter.qml"), "utf8")).toContain("const sameScreen = !screenName || screenName === (Island.hostsCenter ? Island.screen : n.centerScreen);");
   expect(linkedSrc).toContain("index < lb.owner.length ? lb.owner[index] : -1");
 });

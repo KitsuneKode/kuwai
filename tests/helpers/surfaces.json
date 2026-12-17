@@ -40,5 +40,26 @@
   "shell/modules/island/IslandRest.qml": [
     "shell/modules/island/IslandRestRight.qml",
     "shell/modules/island/MusicTap.qml"
+  ],
+  "shell/services/Clipboard.qml": [
+    "shell/services/ClipboardRecorder.qml"
+  ],
+  "shell/services/Notifs.qml": [
+    "shell/services/NotifsCenter.qml",
+    "shell/services/NotifsHold.qml",
+    "shell/services/NotifsIpc.qml"
+  ],
+  "shell/services/Updates.qml": [
+    "shell/services/UpdatesFirmware.qml",
+    "shell/services/UpdatesPacnew.qml",
+    "shell/services/UpdatesSystem.qml"
+  ],
+  "shell/modules/island/IslandHover.qml": [
+    "shell/modules/island/HoverMachine.qml",
+    "shell/modules/island/HoverMediaRow.qml"
+  ],
+  "shell/modules/island/MediaPanel.qml": [
+    "shell/modules/island/MediaWave.qml",
+    "shell/modules/island/MediaScrub.qml"
   ]
 }

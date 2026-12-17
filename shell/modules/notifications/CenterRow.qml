@@ -221,7 +221,7 @@ Item {
                     anchors.verticalCenter: titleText.verticalCenter
                     height: Theme.sp(18); radius: height / 2
                     width: chip.implicitWidth + 12
-                    color: Qt.alpha(row.accent, 0.24)
+                    color: Qt.tint(Theme.glassBlack, Qt.alpha(row.accent, 0.24))
                     border.width: 1
                     border.color: Qt.alpha(row.accent, 0.35)
                     Label {

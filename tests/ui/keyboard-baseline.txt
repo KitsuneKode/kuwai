@@ -40,12 +40,12 @@ shell/modules/island/IslandBody.qml#panelGrabArea:MouseArea:1 # a band or grab o
 shell/modules/island/IslandGlance.qml#glance:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/IslandGlance.qml#glance:TapHandler:2 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/IslandGlance.qml#hiddenArea:MouseArea:1 # the notch at rest never takes the keyboard; its binds open the same panels
-shell/modules/island/IslandHover.qml#ag:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
+shell/modules/island/HoverMachine.qml#ag:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/IslandHover.qml#card:MouseArea:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/IslandHover.qml#leftCol:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
-shell/modules/island/IslandHover.qml#machine:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
-shell/modules/island/IslandHover.qml#mag:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
-shell/modules/island/IslandHover.qml#mediaRow:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
+shell/modules/island/HoverMachine.qml#machine:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
+shell/modules/island/HoverMediaRow.qml#mag:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
+shell/modules/island/HoverMediaRow.qml#row:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/IslandHover.qml#nowArea:MouseArea:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/IslandHover.qml#tbArea:MouseArea:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/IslandHover.qml#timeChip:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
@@ -71,7 +71,7 @@ shell/modules/island/IslandStatus.qml#netItem:MouseArea:1 # the notch at rest ne
 shell/modules/island/KeysPanel.qml#editArea:MouseArea:1 # Ctrl+E edits the chosen shortcut
 shell/modules/island/MediaPanel.qml#artArea:MouseArea:1 # Enter or G goes to the player
 shell/modules/island/MediaPanel.qml#ctxArea:MouseArea:1 # L loves the song or copies the link
-shell/modules/island/MediaPanel.qml#trackArea:MouseArea:1 # Left and Right seek (Shift for 30 s)
+shell/modules/island/MediaScrub.qml#trackArea:MouseArea:1 # Left and Right seek (Shift for 30 s)
 shell/modules/island/NotifPeek.qml#copy:TapHandler:1 # Down opens it, as the tap does
 shell/modules/island/ThemeCard.qml#starArea:MouseArea:1 # F or Ctrl+D favourites the chosen theme
 shell/modules/island/TrayRow.qml#area:MouseArea:1 # tray icons have no keyboard path yet (see the report)

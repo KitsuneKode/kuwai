@@ -50,7 +50,7 @@ test('a window follows the keyboard only when it was just launched or would have
 });
 
 test('the floating center steps aside only for a window that follows, and never when the island hosts it', () => {
-  const notifs = read('shell/services/Notifs.qml');
+  const notifs = read('shell/services/NotifsCenter.qml');
   const handler = notifs.match(/function onRawEvent\(event\) \{\s*if \(event\.name !== "openwindow"[\s\S]*?\n {8}\}/);
   expect(handler).not.toBeNull();
   const body = handler[0];
@@ -58,7 +58,7 @@ test('the floating center steps aside only for a window that follows, and never 
   const follow = body.indexOf('Island.windowToFollow(event.data, false)');
   expect(follow).toBeGreaterThan(-1);
   expect(body.indexOf('if (!addr) return;')).toBeGreaterThan(follow);
-  expect(body.indexOf('root.setCenter(false')).toBeGreaterThan(body.indexOf('if (!addr) return;'));
+  expect(body.indexOf('center.setCenter(false')).toBeGreaterThan(body.indexOf('if (!addr) return;'));
   const island = read('shell/services/Island.qml');
   expect(island).toMatch(/function windowToFollow\(data, keyless\) \{[\s\S]*?NewWindow\.follows\(data, shownWorkspaces\(\), launched, keyless\)/);
   expect(island).toMatch(/const addr = root\.windowToFollow\(event\.data, root\.keyless\);/);

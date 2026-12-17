@@ -24,420 +24,46 @@ import Quickshell.Io
 // changing clipstate.mjs, save a QML file too (or restart).
 import "clipstate.mjs" as ClipState
 import "caches.mjs" as Caches
-import "recordSeat.mjs" as RecordSeat
-import "reaperContract.mjs" as ReaperContract
+import "clipMatch.mjs" as ClipMatch
+import "memoryHygiene.mjs" as Hygiene
 
 Singleton {
     id: root
 
     property bool open: false
 
-    // ── Screen recording (bin/kuwai-rec), shown by the island ─────────────
-    // recordSetup: the island's setup panel (source, audio, frame rate).
-    property bool recordSetup: false
-    property real kuwaiRecSince: 0
-    property string kuwaiRecTarget: ""
-    property string kuwaiRecPid: ""
-    property var kuwaiMeta: null
-    readonly property bool kuwaiMetaReady: kuwaiRecSince > 0 && !!kuwaiMeta && kuwaiMeta.takePid === kuwaiRecPid
-    property bool reaperRecDirReady: false
-    property real reaperRecSince: 0
-    property string reaperRecTarget: ""
-    property real reaperPendingSince: 0
-    property string reaperPendingTarget: ""
-    property string reaperRecPid: ""
-    property var reaperPendingInfo: null
-    property var reaperRecInfo: null
-    property bool reaperBootRead: false
-    property string reaperBootId: ""
-    property bool reaperContractChecked: false
-    property bool reaperContractOk: false
-    property var reaperContractState: null
-    property string reaperContractPid: ""
-    property string reaperContractKey: ""
-    property var reaperContractPending: null
-    property bool reaperContractLive: false
-    property bool reaperSavedPrimed: false
-    property string reaperSavedKey: ""
-    property var reaperLastSaved: null
-    property real recSince: 0                  // epoch seconds while recording, else 0
-    property string recTarget: ""
-    readonly property bool reaperRecording: kuwaiRecSince <= 0 && reaperRecSince > 0
-    readonly property var recInfo: reaperRecording && reaperRecInfo ? reaperRecInfo
-        : root.kuwaiMetaReady ? Object.assign({}, kuwaiMeta, { since: recSince, target: recTarget })
-        : ({ since: recSince, paused: false, pausedSince: 0, pausedTotalMs: 0, screens: [], mode: "", target: recTarget })
-    readonly property bool recPaused: recInfo.paused === true
-    readonly property bool recCanPause: reaperRecording || (kuwaiMetaReady && kuwaiMeta.canPause === true)
-    readonly property var recScreens: recInfo.screens || []
-    readonly property string recMode: recInfo.mode || ""
-    readonly property bool recKeystrokes: recInfo.keystrokes === true
-    function recSeconds(nowSec) { return ClipState.recordedSeconds(recInfo, nowSec); }
-    property real recNow: Date.now() / 1000
-    Timer { running: root.recSince > 0 && !root.recPaused && !root.recStopping; interval: 500; repeat: true; triggeredOnStart: true; onTriggered: root.recNow = Date.now() / 1000 }
-    readonly property real recElapsed: recSince > 0 ? recSeconds(recPaused ? recInfo.pausedSince : recNow) : 0
-    property var screenNames: Quickshell.screens.map(s => s.name)
-    readonly property var recordedOn: recSince > 0 ? RecordSeat.recordedScreens(screenNames, recScreens, recInfo.target || recTarget) : []
-    readonly property bool recKnown: recordedOn.length > 0 && recordedOn.length < screenNames.length
-    readonly property bool recAnyFree: recordedOn.length < screenNames.length
-    function recClock(secs) { return ClipState.recordClock(secs); }
-    property real recSwitchedAt: 0
-    property string recScreensKey: ""
-    onRecScreensChanged: {
-        const next = recScreens.slice();
-        if (recSince > 0 && RecordSeat.switchedScreens(recScreensKey ? recScreensKey.split(",") : [], next)) recSwitchedAt = Date.now();
-        recScreensKey = recSince > 0 ? next.join(",") : "";
-    }
-    function setPaused(want, reaper) {
-        const cmd = !reaper ? [recBin, "pause", want ? "on" : "off", kuwaiRecPid]
-            : reaperContractOk ? [reaperBin, want ? "pause" : "resume"]
-            : RecordSeat.pauseArgs(want, Paths.runtime + "/reaper/recording.active", reaperBin);
-        const p = pauseCommand.createObject(root, { command: cmd, pausing: want });
-        p.running = true;
-    }
-    Component {
-        id: pauseCommand
-        Process {
-            property bool pausing
-            onExited: code => {
-                if (code !== 0) root.recordError(pausing ? "Couldn't pause recording" : "Couldn't resume recording");
-                destroy();
-            }
-        }
-    }
-    function recordError(label) {
-        Moments.show({ kind: "error", glyph: "\u{f002c}", label: label, ring: -1, tone: Theme.textPrimary }, 2600);
-    }
-    function ambiguousRecording() {
-        if (kuwaiRecSince <= 0 || reaperRecSince <= 0) return false;
-        recordError("Two recordings active. Use each recorder's controls.");
-        return true;
-    }
-    function manualPause(want) {
-        if (recSince <= 0 || ambiguousRecording() || recStopping || (Saver.locked && !want)) return;
-        if (!recCanPause) { recordError("This recording can't be paused"); return; }
-        if (recPaused === want) return;
-        recLockStep("manual");
-        setPaused(want, reaperRecording);
-    }
-    function pauseRecording() { manualPause(true); }
-    function resumeRecording() { manualPause(false); }
-    function togglePause() { if (recPaused) resumeRecording(); else pauseRecording(); }
-    property bool recLockPaused: false
-    readonly property string recPausedLabel: RecordSeat.pausedLabel(recPaused, recLockPaused)
-    function recLockStep(event) {
-        const r = RecordSeat.lockStep({ lockPaused: recLockPaused, paused: recPaused, canPause: recCanPause, stopping: reaperRecording && recStopping }, event);
-        recLockPaused = r.lockPaused;
-        if (r.pause) setPaused(true, reaperRecording);
-    }
-    onRecPausedChanged: if (!recPaused) recLockStep("resumed")
-    onRecSinceChanged: if (recSince <= 0) recLockStep("ended")
-    readonly property bool nativeNeedsPause: Saver.locked && kuwaiMetaReady && !kuwaiMeta.paused
-    readonly property bool reaperNeedsPause: Saver.locked && reaperRecSince > 0 && !!reaperRecInfo && !reaperRecInfo.paused && !recStopping
-    onNativeNeedsPauseChanged: if (nativeNeedsPause) {
-        if (recCanPause) recLockStep("lock");
-        else recordError("Recording continues: pause unavailable");
-    }
-    onReaperNeedsPauseChanged: if (reaperNeedsPause) {
-        if (reaperRecording) recLockStep("lock");
-        else setPaused(true, true);
-    }
-    IpcHandler {
-        target: "record"
-        function pause(): void { root.pauseRecording(); }
-        function resume(): void { root.resumeRecording(); }
-        function stop(): void { if (root.recSince > 0) root.stopRecording(); }
-        function state(): string {
-            return JSON.stringify({ recording: root.recSince > 0, reaper: root.reaperRecording, paused: root.recPaused, lockPaused: root.recLockPaused, seconds: Math.floor(root.recElapsed),
-                on: root.recordedOn, mode: root.recMode, switchedAt: root.recSwitchedAt, keystrokes: root.recKeystrokes, contract: root.reaperContractOk });
-        }
-    }
-    function syncRecState() {
-        recSince = kuwaiRecSince > 0 ? kuwaiRecSince : reaperRecSince;
-        recTarget = kuwaiRecSince > 0 ? kuwaiRecTarget : reaperRecTarget;
-    }
-    function clearReaperRec() {
-        reaperPendingSince = 0;
-        reaperPendingTarget = "";
-        reaperRecSince = 0;
-        reaperRecTarget = "";
-        reaperRecPid = "";
-        reaperPendingInfo = null;
-        reaperRecInfo = null;
-        recStopping = false;
-        syncRecState();
-    }
-    function forgetLegacyReaperPending() {
-        reaperPendingSince = 0;
-        reaperPendingTarget = "";
-        reaperPendingInfo = null;
-        reaperRecPid = "";
-    }
-    function clearReaperContract() {
-        reaperContractState = null;
-        reaperContractPid = "";
-        reaperContractKey = "";
-        reaperContractPending = null;
-        reaperContractLive = false;
-        clearReaperRec();
-    }
-    function showReaperContract(info) {
-        reaperRecInfo = info;
-        reaperRecSince = info.since;
-        reaperRecTarget = info.target;
-        recStopping = !!info.stopping;
-        syncRecState();
-    }
-    function readReaperContract(raw) {
-        const step = ReaperContract.contractStep(raw, { nowSec: Date.now() / 1000, bootId: reaperBootId, seenSaved: reaperSavedKey, primed: reaperSavedPrimed });
-        reaperContractChecked = true;
-        if (!step.authoritative) {
-            if (!reaperContractOk) return;
-            reaperContractOk = false;
-            clearReaperContract();
-            reaperRecView.reload();
-            return;
-        }
-        if (!reaperContractOk) {
-            reaperContractOk = true;
-            forgetLegacyReaperPending();
-        }
-        reaperSavedKey = step.savedKey;
-        reaperSavedPrimed = true;
-        if (step.saved) {
-            reaperLastSaved = step.saved;
-            recStopping = false;
-        }
-        const rec = step.recording;
-        if (!rec || !step.info) {
-            if (reaperContractKey !== "" || reaperRecSince > 0) clearReaperContract();
-            return;
-        }
-        const key = ReaperContract.recordingKey(rec);
-        reaperContractState = { v: 1, recording: rec, lastSaved: null };
-        reaperContractPending = step.info;
-        if (reaperContractLive && key === reaperContractKey) { showReaperContract(step.info); return; }
-        reaperContractLive = false;
-        reaperContractKey = key;
-        reaperContractPid = String(rec.pid);
-        Qt.callLater(() => { if (root.reaperContractPid) reaperContractAlive.reload(); });
-    }
-    function checkReaperContractAlive(stat) {
-        if (!reaperContractOk || !reaperContractState) return;
-        const ticks = ReaperContract.statStartTicks(stat);
-        const pid = reaperContractPid;
-        const live = ReaperContract.isReaperRecordingLive(reaperContractState,
-            { bootId: reaperBootId, startTicksForPid: p => String(p) === pid ? ticks : null });
-        if (!live) { clearReaperContract(); return; }
-        if (!reaperContractLive) {
-            reaperContractLive = true;
-            if (reaperContractPending) showReaperContract(reaperContractPending);
-        }
-    }
-    property bool recStopping: false
-    Timer { id: stoppingGiveUp; interval: 15000; onTriggered: root.recStopping = false }
-    property var recSaved: null                // { at, duration, path, thumb } just after a stop
-    readonly property string recBin: Paths.bin + "/kuwai-rec"
-    readonly property string reaperBin: Paths.bin + "/kuwai-reaper"
-    readonly property string recState: Paths.stateHome + "/kuwai/recording"
-    function recordKey() {
-        if (recStopping) return;
-        if (recSince > 0) { stopRecording(); return; }
-        if (!recordSetup) { open = false; screen = Screens.screenNamed(Screens.focusedName); }
-        recordSetup = !recordSetup;
-    }
-    function startRecording(source, audio, fps, preset) {
-        recordSetup = false;
-        recCmd.command = [recBin, "start", source, audio, String(fps), preset || "sharp"];
-        recStartLater.restart();                 // let the island fold away first (a region pick follows)
-    }
-    function stopRecording() {
-        if (ambiguousRecording() || recStopping || recSince <= 0) return;
-        if (reaperRecording) {
-            recStopping = true;
-            stoppingGiveUp.restart();
-            Apps.run([reaperBin, "stop"]);
-            return;
-        }
-        recCmd.command = [recBin, "stop"];
-        recCmd.running = true;
-    }
-    Timer { id: recStartLater; interval: 260; onTriggered: recCmd.running = true }
-    Process { id: recCmd }
-    // A crashed recorder cannot update its state file; check only while recording.
-    TickListener { every: "fiveSeconds"; running: root.kuwaiRecSince > 0; onTriggered: { if (!recCheck.running) recCheck.running = true; } }
-    Process { id: recCheck; command: [root.recBin, "status"] }
-    FileView {
-        path: root.kuwaiRecSince > 0 ? root.recState + ".meta.json" : ""
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
-        onLoaded: {
-            try { root.kuwaiMeta = JSON.parse(text()); }
-            catch (e) { root.kuwaiMeta = null; }
-        }
-        onLoadFailed: root.kuwaiMeta = null
-    }
-    FileView {
-        path: root.recState
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
-        onLoaded: {
-            const raw = text().trim(), f = raw.includes("\t") ? raw.split("\t") : raw.split(/\s+/);
-            const since = Number(f[1]), valid = f.length >= 4 && Number.isFinite(since) && since > 0;
-            root.kuwaiRecPid = valid ? f[0] : "";
-            root.kuwaiRecSince = valid ? since : 0;
-            root.kuwaiRecTarget = valid ? f[3] : "";
-            root.recSince = root.kuwaiRecSince > 0 ? root.kuwaiRecSince : (root.reaperRecSince || 0);
-            root.recTarget = root.kuwaiRecSince > 0 ? root.kuwaiRecTarget : (root.reaperRecTarget || "");
-        }
-        onLoadFailed: { root.kuwaiRecSince = 0; root.kuwaiRecTarget = ""; root.syncRecState(); }
-    }
-    property string hostStarted: ""
-    property var controlScreens: ({})
-    readonly property bool hostControls: Object.keys(controlScreens).some(k => controlScreens[k])
-    property string hostUiText: ""
-    function reportControls(screen, can) {
-        if (!screen || (controlScreens[screen] === true) === can) return;
-        const next = Object.assign({}, controlScreens);
-        if (can) next[screen] = true; else delete next[screen];
-        controlScreens = next;
-    }
-    onHostControlsChanged: Qt.callLater(writeHostUi)
-    onHostStartedChanged: Qt.callLater(writeHostUi)
-    function writeHostUi() {
-        if (!reaperRecDirReady) return;
-        const t = "kuwai " + Quickshell.processId + "\nstarted " + hostStarted + "\ncontrols " + (hostControls ? 1 : 0) + "\n";
-        if (t === hostUiText) return;
-        hostUiText = t;
-        hostUi.setText(t);
-    }
-    Process {
-        running: true
-        command: ["sh", "-c", "mkdir -p \"$1\" && sed 's/.*) //' /proc/$PPID/stat | cut -d' ' -f20", "sh", Paths.runtime + "/reaper"]
-        stdout: StdioCollector { onStreamFinished: root.hostStarted = /^[0-9]+$/.test(text.trim()) ? text.trim() : "" }
-        onExited: {
-            root.reaperRecDirReady = true;
-            Qt.callLater(root.writeHostUi);
-        }
-    }
-    FileView {
-        id: hostUi
-        path: root.reaperRecDirReady ? Paths.runtime + "/reaper/host-ui" : ""
-        atomicWrites: true
-        printErrors: false
-    }
-    FileView {
-        path: "/proc/sys/kernel/random/boot_id"
-        printErrors: false
-        onLoaded: { root.reaperBootId = ReaperContract.bootIdOf(text()); root.reaperBootRead = true; }
-        onLoadFailed: root.reaperBootRead = true
-    }
-    FileView {
-        id: reaperStateView
-        path: root.reaperRecDirReady && root.reaperBootRead ? Paths.runtime + "/reaper/state.json" : ""
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
-        onLoaded: root.readReaperContract(text())
-        onLoadFailed: root.readReaperContract("")
-    }
-    FileView {
-        id: reaperContractAlive
-        path: root.reaperContractPid ? "/proc/" + root.reaperContractPid + "/stat" : ""
-        printErrors: false
-        onLoaded: root.checkReaperContractAlive(text())
-        onLoadFailed: { if (root.reaperContractOk) root.clearReaperContract(); }
-    }
-    TickListener {
-        every: "fiveSeconds"
-        running: root.reaperContractLive && root.reaperContractPid !== ""
-        onTriggered: reaperContractAlive.reload()
-    }
-    FileView {
-        path: root.reaperRecDirReady ? Paths.runtime + "/reaper/recording.saved" : ""
-        watchChanges: true
-        printErrors: false
-        onFileChanged: { if (!root.reaperContractOk) root.recStopping = false; }
-    }
-    FileView {
-        id: reaperRecView
-        path: root.reaperRecDirReady && root.reaperContractChecked ? Paths.runtime + "/reaper/recording.active" : ""
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
-        onLoaded: {
-            if (root.reaperContractOk) return;
-            const r = ClipState.parseReaperRecording(text(), Date.now() / 1000);
-            if (!r.active) { root.clearReaperRec(); return; }
-            if (r.pid && r.pid === root.reaperRecPid && root.reaperRecSince > 0) {
-                root.reaperRecInfo = r;
-                root.reaperRecSince = r.since;
-                root.reaperRecTarget = r.target;
-                root.recStopping = !!r.stopping;
-                root.syncRecState();
-                return;
-            }
-            if (r.pid) {
-                root.reaperPendingInfo = r;
-                root.reaperPendingSince = r.since;
-                root.reaperPendingTarget = r.target;
-                root.reaperRecPid = r.pid;
-                Qt.callLater(() => { if (root.reaperRecPid) reaperRecAlive.reload(); });
-                return;
-            }
-            root.reaperPendingSince = 0;
-            root.reaperPendingTarget = "";
-            root.reaperRecPid = "";
-            root.reaperPendingInfo = null;
-            root.reaperRecInfo = r;
-            root.reaperRecSince = r.since;
-            root.reaperRecTarget = r.target;
-            root.recStopping = !!r.stopping;
-            root.syncRecState();
-        }
-        onLoadFailed: { if (!root.reaperContractOk) root.clearReaperRec(); }
-    }
-    FileView {
-        id: reaperRecAlive
-        path: root.reaperRecPid ? "/proc/" + root.reaperRecPid + "/cmdline" : ""
-        printErrors: false
-        onLoaded: {
-            if (root.reaperContractOk) return;
-            if (!ClipState.reaperCmdlineAlive(text())) { root.clearReaperRec(); return; }
-            if (root.reaperPendingSince > 0) {
-                root.reaperRecInfo = root.reaperPendingInfo;
-                root.reaperPendingInfo = null;
-                root.reaperRecSince = root.reaperPendingSince;
-                root.reaperRecTarget = root.reaperPendingTarget;
-                root.reaperPendingSince = 0;
-                root.reaperPendingTarget = "";
-                root.recStopping = !!(root.reaperRecInfo && root.reaperRecInfo.stopping);
-                root.syncRecState();
-            }
-        }
-        onLoadFailed: { if (!root.reaperContractOk) root.clearReaperRec(); }
-    }
-    TickListener {
-        every: "fiveSeconds"
-        running: !root.reaperContractOk && root.reaperRecSince > 0 && root.reaperRecPid !== ""
-        onTriggered: reaperRecAlive.reload()
-    }
-    FileView {
-        path: root.recState + "-saved"
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
-        onLoaded: {
-            const raw = text().trim(), f = raw.includes("\t") ? raw.split("\t") : raw.split(/\s+/);
-            const at = Number(f[0]), duration = Number(f[1]), age = Date.now() / 1000 - at;
-            if (f.length >= 3 && Number.isFinite(at) && Number.isFinite(duration) && duration >= 0 && age >= 0 && age < 8) {
-                root.recSaved = { at, duration, path: f[2], thumb: f[3] || "" };
-                savedClear.restart();
-            } else root.recSaved = null;
-        }
-    }
-    Timer { id: savedClear; interval: 5000; onTriggered: root.recSaved = null }
+    ClipboardRecorder { id: recorder; clip: root }
+    property alias recordSetup: recorder.recordSetup
+    property alias recSince: recorder.recSince
+    property alias recSaved: recorder.recSaved
+    readonly property alias recordedOn: recorder.recordedOn
+    readonly property alias recMode: recorder.recMode
+    readonly property alias recPaused: recorder.recPaused
+    readonly property alias recKnown: recorder.recKnown
+    readonly property alias recElapsed: recorder.recElapsed
+    property alias recSwitchedAt: recorder.recSwitchedAt
+    property alias recStopping: recorder.recStopping
+    property alias recLockPaused: recorder.recLockPaused
+    property alias screenNames: recorder.screenNames
+    readonly property alias recPausedLabel: recorder.recPausedLabel
+    readonly property alias recKeystrokes: recorder.recKeystrokes
+    readonly property alias recCanPause: recorder.recCanPause
+    readonly property alias recAnyFree: recorder.recAnyFree
+    readonly property alias recInfo: recorder.recInfo
+    property alias recTarget: recorder.recTarget
+    readonly property alias reaperRecording: recorder.reaperRecording
+    property alias reaperRecInfo: recorder.reaperRecInfo
+    property alias reaperRecSince: recorder.reaperRecSince
+    function recClock(secs) { return recorder.recClock(secs); }
+    function recSeconds(nowSec) { return recorder.recSeconds(nowSec); }
+    function togglePause() { return recorder.togglePause(); }
+    function pauseRecording() { return recorder.pauseRecording(); }
+    function resumeRecording() { return recorder.resumeRecording(); }
+    function reportControls(screen, can) { return recorder.reportControls(screen, can); }
+    function stopRecording() { return recorder.stopRecording(); }
+    function recordKey() { return recorder.recordKey(); }
+    function startRecording(source, audio, fps, preset) { return recorder.startRecording(source, audio, fps, preset); }
+    function recordError(label) { return recorder.recordError(label); }
     property var screen: null
     property string startFilter: "all"
 
@@ -657,23 +283,7 @@ Singleton {
         return e;
     }
 
-    // ── Secrets ──────────────────────────────────────────────────────────
-    function entropy(s) {
-        const n = {};
-        for (const c of s) n[c] = (n[c] || 0) + 1;
-        let h = 0;
-        for (const c in n) { const p = n[c] / s.length; h -= p * Math.log2(p); }
-        return h;
-    }
-    function looksSecret(t) {
-        if (/\b(sk-(ant-|proj-)?[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|glpat-[A-Za-z0-9_-]{20,}|xox[abpr]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|npm_[A-Za-z0-9]{30,}|hf_[A-Za-z0-9]{30,})\b/.test(t)) return true;
-        if (/eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\./.test(t)) return true;
-        if (/-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(t)) return true;
-        // One long random-looking word: mixed classes, high entropy, no path or URL shape.
-        if (/^\S{24,200}$/.test(t) && !/^(https?:|file:|\/|~)/.test(t)
-            && /[a-z]/.test(t) && /[A-Z]/.test(t) && /\d/.test(t) && entropy(t) > 4.0) return true;
-        return false;
-    }
+    function looksSecret(t) { return ClipMatch.looksSecret(t); }
 
     // ── When things were copied ──────────────────────────────────────────
     // wl-paste prints a line on every clipboard change; the next list says
@@ -997,8 +607,9 @@ Singleton {
         const t = Caches.pruneKeyed(thumbs, live, live.length);
         if (t !== thumbs) thumbs = t;
         pending = Caches.pruneKeyed(pending, live, live.length);
-        const f = Caches.pruneKeyed(fileInfo, live, live.length);
+        const f = Caches.pruneKeyed(fileInfo, live, Hygiene.FILE_INFO_CAP);
         if (f !== fileInfo) fileInfo = f;
+        thumbRetryAt = Hygiene.keepLive(thumbRetryAt, live);
     }
     onPinsChanged: pruneCaches()
     // Text out of an image; an image saved as a file. cb(output).
@@ -1180,84 +791,7 @@ Singleton {
     }
     Component.onCompleted: { previewReady = true; syncPreviews(); refresh(); }
 
-    // ── fzf-style matching ───────────────────────────────────────────────
-    // Terms are ANDed. A term is fuzzy (letters in order) unless marked:
-    // 'exact  ^prefix  suffix$  !negated. Smart case: an uppercase letter
-    // makes the term case-sensitive. Returns { score, pos } or null.
-    function terms(q) {
-        return q.split(/\s+/).filter(t => t).map(t => {
-            const o = { neg: false, mode: "fuzzy", text: t };
-            if (o.text.startsWith("!")) { o.neg = true; o.text = o.text.slice(1); o.mode = "exact"; }
-            if (o.text.startsWith("'")) { o.mode = "exact"; o.text = o.text.slice(1); }
-            if (o.text.startsWith("^")) { o.mode = "prefix"; o.text = o.text.slice(1); }
-            if (o.text.endsWith("$") && o.text.length > 1) { o.mode = o.mode === "prefix" ? "equal" : "suffix"; o.text = o.text.slice(0, -1); }
-            o.cased = /[A-Z]/.test(o.text);
-            return o;
-        }).filter(o => o.text);
-    }
-    function isBoundary(c) { return c === undefined || /[\s\/\\_\-.:,;()\[\]{}"'@#=+|]/.test(c); }
-    function fuzzy(needle, hay) {
-        // Forward: does it match at all, and where does it end?
-        let i = 0, end = -1;
-        for (let j = 0; j < hay.length && i < needle.length; j++) if (hay[j] === needle[i]) { i++; if (i === needle.length) end = j; }
-        if (end < 0) return null;
-        // Backward from the end: the tightest window (fzf v1).
-        let start = end;
-        for (let k = needle.length - 1, j = end; j >= 0; j--) if (hay[j] === needle[k]) { start = j; if (--k < 0) break; }
-        // Score that window: 16 a letter, word starts +8 (first letter ×2),
-        // runs +4 a step, gaps −1 a skipped char.
-        const pos = [];
-        let score = 0, run = 0, prev = -2;
-        for (let k = 0, j = start; j <= end && k < needle.length; j++) {
-            if (hay[j] !== needle[k]) continue;
-            let s = 16;
-            const atWord = isBoundary(hay[j - 1]) || (hay[j - 1] && /[a-z]/.test(hay[j - 1]) && /[A-Z]/.test(hay[j]));
-            if (atWord) s += k === 0 ? 16 : 8;
-            run = j === prev + 1 ? run + 1 : 0;
-            s += run * 4;
-            if (prev >= 0) s -= Math.min(8, j - prev - 1);
-            score += s;
-            pos.push(j);
-            prev = j;
-            k++;
-        }
-        return { score: score - Math.min(16, start) * 0.25, pos: pos };
-    }
-    function match(ts, text) {
-        if (!ts.length) return { score: 0, pos: [] };
-        const lower = text.toLowerCase();
-        let score = 0, pos = [];
-        for (const t of ts) {
-            const hay = t.cased ? text : lower;
-            const needle = t.cased ? t.text : t.text.toLowerCase();
-            let m = null;
-            if (t.mode === "fuzzy") m = fuzzy(needle, hay);
-            else {
-                const at = t.mode === "prefix" ? (hay.startsWith(needle) ? 0 : -1)
-                         : t.mode === "suffix" ? (hay.endsWith(needle) ? hay.length - needle.length : -1)
-                         : t.mode === "equal" ? (hay === needle ? 0 : -1)
-                         : hay.indexOf(needle);
-                if (at >= 0) m = { score: needle.length * 20 + (isBoundary(hay[at - 1]) ? 16 : 0), pos: [...Array(needle.length).keys()].map(x => x + at) };
-            }
-            if (t.neg) { if (m) return null; continue; }
-            if (!m) return null;
-            score += m.score;
-            pos = pos.concat(m.pos);
-        }
-        return { score: score, pos: pos };
-    }
-    // Text with matched characters marked (StyledText), escaped.
-    function marked(text, pos, color) {
-        const esc = c => c === "&" ? "&amp;" : c === "<" ? "&lt;" : c === ">" ? "&gt;" : c;
-        if (!pos || !pos.length) return [...text].map(esc).join("");
-        const set = new Set(pos);
-        let out = "", open = false;
-        for (let i = 0; i < text.length; i++) {
-            const on = set.has(i);
-            if (on && !open) { out += `<font color="${color}"><b>`; open = true; }
-            if (!on && open) { out += "</b></font>"; open = false; }
-            out += esc(text[i]);
-        }
-        return out + (open ? "</b></font>" : "");
-    }
+    function terms(q) { return ClipMatch.terms(q); }
+    function match(ts, text) { return ClipMatch.match(ts, text); }
+    function marked(text, pos, color) { return ClipMatch.marked(text, pos, color); }
 }

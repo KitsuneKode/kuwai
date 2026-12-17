@@ -343,7 +343,7 @@ Item {
                 size: Theme.tSub
                 weight: Theme.wSemibold
                 tabular: true
-                color: split.limitTint
+                color: split.limitActive && split.limitActive.tone === "out" ? Theme.redText : split.limitTint
             }
         }
     }

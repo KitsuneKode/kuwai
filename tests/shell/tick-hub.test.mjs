@@ -170,7 +170,7 @@ describe("what must run while the session is away keeps its own timer", () => {
     });
 
     test("the clipboard's recording checks listen on the tick; only its secret expiry keeps a timer", () => {
-        const clip = read("shell/services/Clipboard.qml");
+        const clip = read("shell/services/Clipboard.qml") + "\n" + read("shell/services/ClipboardRecorder.qml");
         expect(clip.match(/\bTickListener \{ every: "fiveSeconds"|\bTickListener \{\n\s*every: "fiveSeconds"/g)).toHaveLength(3);
         const passive = timerBlocks(clip).filter(b => /interval:\s*(5000|Theme\.panelPollMs)\s*[;\n]/.test(b) && /repeat: true/.test(b));
         expect(passive).toHaveLength(1);
@@ -180,15 +180,20 @@ describe("what must run while the session is away keeps its own timer", () => {
 
 describe("the big surfaces stay split", () => {
     const parents = Object.keys(SURFACES);
-    test("the seven former mega files are each under 900 lines, and so is every part split from them", () => {
+    test("the twelve former mega files are each under 900 lines, and so is every part split from them", () => {
         expect(parents.sort()).toEqual([
             "shell/modules/clipboard/ClipboardPanel.qml",
             "shell/modules/island/IslandBar.qml",
+            "shell/modules/island/IslandHover.qml",
             "shell/modules/island/IslandRest.qml",
             "shell/modules/island/IslandSplit.qml",
             "shell/modules/island/LauncherPanel.qml",
+            "shell/modules/island/MediaPanel.qml",
             "shell/modules/island/SettingsPanel.qml",
             "shell/modules/island/ThemePanel.qml",
+            "shell/services/Clipboard.qml",
+            "shell/services/Notifs.qml",
+            "shell/services/Updates.qml",
         ]);
         for (const file of parents.concat(...Object.values(SURFACES))) {
             const lines = read(file).split("\n").length;

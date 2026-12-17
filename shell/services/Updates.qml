@@ -22,7 +22,6 @@ import Quickshell.Services.UPower
 import qs.config
 import "sizes.mjs" as Sizes
 import "restartNotice.mjs" as RestartNotice
-import "firmware.mjs" as Firmware
 import "jobs.mjs" as Jobs
 import "updatesPreflight.mjs" as Preflight
 
@@ -150,66 +149,15 @@ Singleton {
     }
 
     property bool unplugged: UPower.onBattery
-    property var firmware: []
-    property real firmwareAt: 0
-    property string firmwareBusy: ""
-    property string firmwareNote: ""
-    property bool firmwareFailed: false
-    property bool firmwareRestart: false
-    onUnpluggedChanged: if (!unplugged) checkFirmware(false)
-    function checkFirmware(force) {
-        if (fwChecker.running || running || !Firmware.due(firmwareAt, Date.now(), unplugged, !!force)) return;
-        fwChecker.running = true;
-    }
-    Process {
-        id: fwChecker
-        command: Firmware.checkArgs()
-        stdout: StdioCollector { onStreamFinished: root.firmware = Firmware.parse(text) }
-        onExited: root.firmwareAt = Date.now()
-    }
-    function updateFirmware(id) {
-        const args = Firmware.applyArgs(Paths.bin + "/kuwai-job", id);
-        if (!args.length || firmwareBusy !== "" || running || unplugged || !firmware.some(d => d.id === id)) return false;
-        firmwareBusy = id;
-        firmwareNote = "";
-        firmwareFailed = false;
-        firmwareRestart = false;
-        fwStarter.command = args;
-        fwStarter.running = true;
-        return true;
-    }
-    function watchFirmware() { if (!fwWatcher.running) fwWatcher.running = true; }
-    Process {
-        id: fwStarter
-        stdout: StdioCollector {
-            onStreamFinished: {
-                if (Firmware.started(text)) { root.watchFirmware(); return; }
-                root.firmwareBusy = "";
-                root.firmwareFailed = true;
-                root.firmwareNote = "Couldn't start the firmware update. Try again when you're ready.";
-            }
-        }
-    }
-    Process {
-        id: fwWatcher
-        command: [Paths.bin + "/kuwai-job", "status", "firmware"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const job = Jobs.parse(text);
-                if (Jobs.running(job)) { root.firmwareBusy = job.label; fwAgain.restart(); return; }
-                root.firmwareBusy = "";
-                if (!Jobs.unseen(job)) return;
-                const out = Firmware.outcome(job, root.firmware);
-                root.firmwareNote = out.note;
-                root.firmwareFailed = !out.ok;
-                root.firmwareRestart = out.restart;
-                fwAck.running = true;
-                root.checkFirmware(true);
-            }
-        }
-    }
-    Timer { id: fwAgain; interval: 1000; onTriggered: root.watchFirmware() }
-    Process { id: fwAck; command: [Paths.bin + "/kuwai-job", "ack", "firmware"] }
+    UpdatesFirmware { id: fw; running: root.running; unplugged: root.unplugged }
+    property alias firmware: fw.firmware
+    property alias firmwareBusy: fw.firmwareBusy
+    property alias firmwareNote: fw.firmwareNote
+    property alias firmwareFailed: fw.firmwareFailed
+    property alias firmwareRestart: fw.firmwareRestart
+    function checkFirmware(force) { fw.checkFirmware(force); }
+    function updateFirmware(id) { return fw.updateFirmware(id); }
+    function watchFirmware() { fw.watchFirmware(); }
     // Packages changed outside the panel (sysup or paru in a terminal, pacman
     // by hand): check again, so the list isn't the one from before. pacman's
     // local and sync folders change on every transaction and sync; a stat
@@ -918,95 +866,21 @@ Singleton {
         return [newV.slice(0, i), newV.slice(i)];
     }
 
-    // ── Config files an update left beside yours (X.pacnew) ─────────────
-    // bin/kuwai-pacnew says what each new default would change and what it
-    // recommends: keep yours (it would undo your settings), take the new one
-    // (you never changed it), or review. Your choices apply behind one
-    // password, through the root helper. Nothing happens until you press Apply.
-    property var pacnew: []                 // [{ path, name, rec, why, gone, added, readable }]
-    property var pacnewChoice: ({})          // path → "keep" | "take"
-    property string pacnewResult: ""
-    property bool pacnewBusy: false
-    readonly property int pacnewChosen: Object.keys(pacnewChoice).length
-    function loadPacnew() { if (!pacnewLister.running) pacnewLister.running = true; }
-    function choosePacnew(path, action) {
-        const c = Object.assign({}, pacnewChoice);
-        if (c[path] === action) delete c[path]; else c[path] = action;
-        pacnewChoice = c;
-    }
-    function applyPacnew() {
-        const items = Object.keys(pacnewChoice).map(p => ({ path: p, action: pacnewChoice[p] }));
-        if (!items.length || pacnewBusy) return;
-        pacnewBusy = true;
-        pacnewResult = "";
-        pacnewApplier.command = [root.bin.replace(/kuwai-update$/, "kuwai-pacnew"), "apply", JSON.stringify(items)];
-        pacnewApplier.running = true;
-    }
-    Process {
-        id: pacnewLister
-        running: true
-        command: [root.bin.replace(/kuwai-update$/, "kuwai-pacnew"), "list"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                let l = [];
-                try { l = JSON.parse(text); } catch (e) {}
-                root.pacnew = l;
-                // Start each one on its recommendation (review: undecided).
-                const c = {};
-                for (const it of l) if (it.rec === "keep" || it.rec === "take") c[it.path] = it.rec;
-                root.pacnewChoice = c;
-            }
-        }
-    }
-    Process {
-        id: pacnewApplier
-        stdout: StdioCollector {
-            onStreamFinished: {
-                let r = {};
-                try { r = JSON.parse(text); } catch (e) {}
-                root.pacnewBusy = false;
-                const failed = r.failed || [];
-                root.pacnewResult = r.ok ? "Done: " + (r.done || 0) + " config files sorted"
-                    : (r.done || 0) > 0 ? "Sorted " + r.done + "; " + failed.length + " refused: " + failed.map(f => f.path.replace(/^\/etc\//, "")).join(", ")
-                    : failed.length ? "Not applied: " + failed.map(f => f.path.replace(/^\/etc\//, "") + " (" + f.why + ")").join(", ")
-                    : (r.log && r.log.length ? r.log[r.log.length - 1] : "Not applied (cancelled at the password prompt?)");
-                root.loadPacnew();
-            }
-        }
-    }
+    UpdatesPacnew { id: pacnewCtl; bin: root.bin }
+    property alias pacnew: pacnewCtl.pacnew
+    property alias pacnewChoice: pacnewCtl.pacnewChoice
+    property alias pacnewResult: pacnewCtl.pacnewResult
+    property alias pacnewBusy: pacnewCtl.pacnewBusy
+    readonly property alias pacnewChosen: pacnewCtl.pacnewChosen
+    function loadPacnew() { pacnewCtl.loadPacnew(); }
+    function choosePacnew(path, action) { pacnewCtl.choosePacnew(path, action); }
+    function applyPacnew() { pacnewCtl.applyPacnew(); }
 
-    property var systemDrift: null
-    property bool systemSyncing: false
-    readonly property var systemDriftedPieces: systemDrift && Array.isArray(systemDrift.drifted) ? systemDrift.drifted : []
-    readonly property bool systemHasDrift: systemDriftedPieces.length > 0
-    readonly property string systemDriftDetail: {
-        if (!systemHasDrift) return "";
-        const names = { greeter: "login screen", auth: "password prompt", units: "wake units", updater: "update helper" };
-        const list = systemDriftedPieces.map(k => names[k] || k);
-        const joined = list.length === 1 ? list[0] : list.slice(0, -1).join(", ") + " and " + list[list.length - 1];
-        return "Your " + joined + (list.length === 1 ? " is" : " are") + " behind the desktop version. Asks for your password once.";
-    }
-    function checkSystem() {
-        if (!systemChecker.running) systemChecker.running = true;
-    }
-    function syncSystem() {
-        if (!systemHasDrift || systemSyncing) return;
-        systemSyncing = true;
-        const ch = systemDrift && systemDrift.target ? systemDrift.target.channel : "";
-        const cmd = ch === "stable" ? [Paths.bin + "/kuwai", "system", "sync", "--stable"] : [Paths.bin + "/kuwai", "system", "sync"];
-        Apps.run(cmd);
-        systemRecheck.restart();
-    }
-    Process {
-        id: systemChecker
-        command: [Paths.bin + "/kuwai-system", "status", "--json"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try { root.systemDrift = JSON.parse(text); } catch (e) {}
-                root.systemSyncing = false;
-            }
-        }
-        onExited: code => { if (code !== 0) root.systemSyncing = false; }
-    }
-    Timer { id: systemRecheck; interval: Theme.panelPollMs; onTriggered: root.checkSystem() }
+    UpdatesSystem { id: systemCtl }
+    property alias systemDrift: systemCtl.systemDrift
+    property alias systemSyncing: systemCtl.systemSyncing
+    readonly property alias systemHasDrift: systemCtl.systemHasDrift
+    readonly property alias systemDriftDetail: systemCtl.systemDriftDetail
+    function checkSystem() { systemCtl.checkSystem(); }
+    function syncSystem() { systemCtl.syncSystem(); }
 }

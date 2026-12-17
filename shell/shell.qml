@@ -24,8 +24,10 @@ import qs.modules.wallpaper
 import qs.modules.screensaver
 import qs.modules
 import qs.services
+import "services/memoryHygiene.mjs" as Hygiene
 
 ShellRoot {
+    id: shellRoot
     // Idle (dim, lock, screens off, sleep) lives in services/Idle: wake it up.
     readonly property bool idleOwned: Idle.enabled
     // Reminders fire from the shell, so they load with it (not on first use).
@@ -58,11 +60,27 @@ ShellRoot {
     Component.onCompleted: {
         console.info("kuwai-handoff", Quickshell.env("KUWAI_HANDOFF_ID") || "unknown", "shell-config-loaded");
         syncWatchFiles();
+        awaySince = sessionAway ? Date.now() : 0;
         reaper.running = true;
     }
     Connections {
         target: lockMod
         function onLockedChanged() { syncWatchFiles(); }
+    }
+    readonly property bool sessionAway: Saver.sessionAway
+    property real awaySince: 0
+    property real lastGcAt: 0
+    onSessionAwayChanged: awaySince = sessionAway ? Date.now() : 0
+    Timer {
+        interval: Theme.panelForgetMs
+        repeat: true
+        running: shellRoot.sessionAway
+        onTriggered: {
+            const now = Date.now();
+            if (!Hygiene.gcDue({ away: shellRoot.sessionAway, awaySince: shellRoot.awaySince, lastGcAt: shellRoot.lastGcAt, now: now })) return;
+            shellRoot.lastGcAt = now;
+            gc();
+        }
     }
     property string _fontSyncSig: ""
     readonly property string _wantFontSig: Settings.fontProfile + "|" + Settings.monoFont + "|" + (Settings.appsUseKuwaiFonts ? "1" : "0")

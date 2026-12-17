@@ -450,335 +450,22 @@ Item {
     // agent, its tightest account (outer: session, inner: weekly, its logo
     // inside). Click: System, or that agent in Usage.
     property string hotText: ""
-    Row {
+    HoverMediaRow {
         id: mediaRow
+        host: hover
+        agents: centreRow.agents
         visible: hover.media
         anchors.horizontalCenter: parent.horizontalCenter
         y: card.y + card.height + 10
-        height: 28
-        spacing: 8
-        readonly property int ring: 28
-        // Room across the island (the side columns end above this row).
-        readonly property int room: Math.max(1, Math.floor((hover.width - 56 - 4 * (ring + 8) - 17 + 8) / (ring + 8)))
-        // One per provider: the account with the least session left.
-        readonly property var tight: {
-            const by = {}, order = [];
-            for (const e of Limits.usable) {
-                const left = e.session ? e.session.left : e.weekly ? e.weekly.left : 1;
-                if (!by[e.pid]) { order.push(e.pid); by[e.pid] = e; }
-                else {
-                    const b = by[e.pid], bl = b.session ? b.session.left : b.weekly ? b.weekly.left : 1;
-                    if (left < bl) by[e.pid] = e;
-                }
-            }
-            return order.map(k => by[k]);
-        }
-        property int machineLit: 0
-        Repeater {
-            model: [
-                { k: "CPU", g: "cpu", on: 0.70, off: 0.55, v: () => SystemStats.cpu, line: () => "CPU " + Math.round(SystemStats.cpu * 100) + "% · " + SystemStats.cores.length + " threads" },
-                { k: "Memory", g: "memory", on: 0.85, off: 0.78, v: () => SystemStats.mem, line: () => "Memory " + Math.round(SystemStats.mem * 100) + "% · " + SystemStats.bytes(SystemStats.memUsed) + " of " + SystemStats.bytes(SystemStats.memTotal) },
-                { k: "GPU", g: "circuitry", on: 0.70, off: 0.55, v: () => SystemStats.gpuState === "suspended" || !SystemStats.gpuRead ? 0 : SystemStats.gpu, line: () => SystemStats.gpuState === "suspended" ? "NVIDIA asleep · Intel drives the screens" : !SystemStats.gpuRead ? "GPU: no reading" : "GPU " + Math.round(SystemStats.gpu * 100) + "% · " + SystemStats.gpuTemp + "°" },
-                { k: "Temp", g: "thermometer", on: 0.90, off: 0.85, v: () => Math.min(1, SystemStats.cpuTemp / (SystemStats.cpuTempCrit || 100)), line: () => "CPU " + SystemStats.cpuTemp + "° · GPU " + SystemStats.gpuTemp + "°", temp: true }
-            ]
-            delegate: StatRing {
-                required property var modelData
-                // Shown while high, with a lower line to go again (no flicker).
-                property bool lit: false
-                readonly property real reading: modelData.v()
-                onReadingChanged: lit = lit ? reading > modelData.off : reading > modelData.on
-                onLitChanged: mediaRow.machineLit += lit ? 1 : -1
-                Component.onDestruction: if (lit) mediaRow.machineLit -= 1
-                visible: lit
-                size: mediaRow.ring; stroke: 2.5
-                value: reading
-                text: ""; label: ""
-                color: !modelData.temp ? Theme.accent : SystemStats.tempTone(SystemStats.cpuTemp) === "hot" ? Theme.red : SystemStats.tempTone(SystemStats.cpuTemp) === "warm" ? Theme.orange : Theme.green
-                // What it measures, inside the ring (chip, memory, card, thermometer):
-                // four bare rings beside the agents' logos read as four more agents.
-                Icon {
-                    anchors.centerIn: parent
-                    name: parent.modelData.g
-                    size: Theme.sp(12)
-                    color: Theme.textSecondary
-                }
-                HoverHandler {
-                    cursorShape: Qt.PointingHandCursor
-                    onHoveredChanged: hover.hotText = hovered ? parent.modelData.line() : (hover.hotText === parent.modelData.line() ? "" : hover.hotText)
-                }
-                TapHandler { onTapped: Island.open("system", hover.bar.screenName, "pointer", "island") }
-                Accessible.role: Accessible.Button
-                Accessible.name: modelData.line()
-                Accessible.description: "Opens System"
-                Accessible.onPressAction: Island.open("system", hover.bar.screenName, "pointer", "island")
-            }
-        }
-        Rectangle {
-            visible: hover.agentsHere && mediaRow.machineLit > 0
-            anchors.verticalCenter: parent.verticalCenter
-            width: 1; height: 20
-            color: Theme.cardEdge
-        }
-        Flickable {
-            id: mediaFlick
-            visible: hover.agentsHere && mediaRow.tight.length > 0
-            width: Math.min(mediaRow.tight.length, mediaRow.room) * (mediaRow.ring + mediaRow.spacing) - mediaRow.spacing
-                   - (mediaRow.tight.length > mediaRow.room && mediaRow.room > 1 ? (mediaRow.ring + mediaRow.spacing) / 2 : 0)
-            height: mediaRow.ring
-            clip: true
-            contentWidth: mediaRings.width
-            contentHeight: height
-            flickableDirection: Flickable.HorizontalFlick
-            boundsBehavior: Flickable.StopAtBounds
-            interactive: contentWidth > width + 1
-            WheelHandler {
-                enabled: mediaFlick.interactive
-                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                onWheel: event => {
-                    const d = event.angleDelta.x !== 0 ? event.angleDelta.x : event.angleDelta.y;
-                    mediaFlick.contentX = Math.max(0, Math.min(mediaFlick.contentWidth - mediaFlick.width, mediaFlick.contentX - d / 120 * (mediaRow.ring + mediaRow.spacing)));
-                    event.accepted = true;
-                }
-            }
-            Row {
-                id: mediaRings
-                spacing: mediaRow.spacing
-                Repeater {
-                    model: ScriptModel { values: hover.agentsHere ? mediaRow.tight : []; objectProp: "id" }
-                    delegate: Item {
-                        id: mag
-                        required property var modelData
-                        readonly property var e: modelData
-                        width: mediaRow.ring; height: mediaRow.ring
-                        function ink(w) { return !w ? Theme.track : w.out ? Theme.red : w.near ? Theme.orange : Theme.accent; }
-                        StatRing {
-                            size: mediaRow.ring; stroke: 2.5
-                            value: mag.e.session ? Math.max(0, mag.e.session.left) : 0
-                            color: mag.ink(mag.e.session)
-                            text: ""; label: ""
-                        }
-                        StatRing {
-                            visible: !!mag.e.weekly
-                            x: 5; y: 5
-                            size: mediaRow.ring - 10; stroke: 2
-                            value: mag.e.weekly ? Math.max(0, mag.e.weekly.left) : 0
-                            color: mag.ink(mag.e.weekly)
-                            text: ""; label: ""
-                            opacity: 0.85
-                        }
-                        Image {
-                            anchors.centerIn: parent
-                            width: 10; height: 10
-                            source: mag.e.brand
-                            sourceSize: Qt.size(20, 20)
-                            asynchronous: true
-                        }
-                        HoverHandler {
-                            cursorShape: Qt.PointingHandCursor
-                            onHoveredChanged: agents.hot = hovered ? mag.e : (agents.hot === mag.e ? null : agents.hot)
-                        }
-                        TapHandler { onTapped: { Limits.usageTab = mag.e.pid; Island.open("usage", hover.bar.screenName, "pointer", "island"); } }
-                        Accessible.role: Accessible.Button
-                        Accessible.name: (mag.e.n > 1 ? mag.e.name : mag.e.label) + (mag.e.session ? ", " + agents.line(mag.e.session) : "")
-                        Accessible.description: mag.e.weekly ? agents.line(mag.e.weekly) : ""
-                        Accessible.onPressAction: { Limits.usageTab = mag.e.pid; Island.open("usage", hover.bar.screenName, "pointer", "island"); }
-                    }
-                }
-            }
-        }
-        ScrollFade { flickable: mediaFlick; horizontal: true }
     }
 
-    // Nothing playing: how hard the machine works.
-    Row {
+    HoverMachine {
         id: centreRow
+        host: hover
+        tight: mediaRow.tight
         visible: !hover.media
         anchors.horizontalCenter: parent.horizontalCenter
-        // With agents beside the machine: tighter. No offset: the island's
-        // width (needW) keeps both sides clear.
         y: timeChip.y + timeChip.height + Theme.s3
-        spacing: hover.agentsHere ? 14 : 22
-        // The machine. With your agents beside it there's room for two rings:
-        // CPU and Memory, and resting on them a moment turns the page to GPU
-        // and Temp (a crossfade with a small lift; leaving turns it back).
-        // Without agents all four sit in one row.
-        Item {
-            id: machine
-            readonly property bool paged: hover.agentsHere
-            property int page: 0
-            width: paged ? Math.max(pageA.width, pageB.width) : pageA.width + 22 + pageB.width
-            height: pageA.height
-            HoverHandler { id: machineHover }
-            Timer { interval: 700; running: machine.paged && machineHover.hovered && machine.page === 0; onTriggered: machine.page = 1 }
-            Timer { interval: Theme.hoverLeaveMs; running: machine.page === 1 && !machineHover.hovered; onTriggered: machine.page = 0 }
-            Spring { id: pageASpring; tier: Theme.springModerate; epsilon: 0.25; target: !machine.paged || machine.page === 0 || Theme.reduceMotion ? 0 : -4; Component.onCompleted: settle() }
-            Spring { id: pageBSpring; tier: Theme.springModerate; epsilon: 0.25; target: !machine.paged || machine.page === 1 || Theme.reduceMotion ? 0 : 4; Component.onCompleted: settle() }
-            Row {
-                id: pageA
-                spacing: hover.agentsHere ? 14 : 22
-                opacity: !machine.paged || machine.page === 0 ? 1 : 0
-                y: pageASpring.value
-                visible: opacity > 0.01
-                Behavior on opacity { NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-                StatRing {
-                    value: SystemStats.cpu; label: "CPU"; size: Theme.statRingSize
-                    HoverHandler { id: h1 }
-                    Tip { text: SystemStats.cores.length + " threads · load " + (SystemStats.load.split(" ")[0] || "–"); shown: h1.hovered }
-                }
-                StatRing {
-                    value: SystemStats.mem; label: "Memory"; size: Theme.statRingSize
-                    HoverHandler { id: h2 }
-                    Tip { text: SystemStats.bytes(SystemStats.memUsed) + " of " + SystemStats.bytes(SystemStats.memTotal) + (SystemStats.swapUsed > 1073741824 ? " · swap " + SystemStats.bytes(SystemStats.swapUsed) : ""); shown: h2.hovered }
-                }
-            }
-            Row {
-                id: pageB
-                x: machine.paged ? 0 : pageA.width + 22
-                spacing: hover.agentsHere ? 14 : 22
-                opacity: !machine.paged || machine.page === 1 ? 1 : 0
-                y: pageBSpring.value
-                visible: opacity > 0.01
-                Behavior on opacity { NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-                StatRing {
-                    value: SystemStats.gpuRead ? SystemStats.gpu : 0; label: "GPU"; size: Theme.statRingSize
-                    text: SystemStats.gpuState === "suspended" ? "off" : !SystemStats.gpuRead ? "–" : Math.round(SystemStats.gpu * 100) + "%"
-                    HoverHandler { id: h3 }
-                    Tip { text: SystemStats.gpuState === "suspended" ? "NVIDIA asleep · Intel drives the screens" : !SystemStats.gpuRead ? "NVIDIA: no reading · Intel " + SystemStats.igpuMHz + " MHz" : "NVIDIA " + SystemStats.gpuTemp + "° · " + Math.round(SystemStats.gpuPower) + " W · Intel " + SystemStats.igpuMHz + " MHz"; shown: h3.hovered }
-                }
-                StatRing {
-                    value: Math.min(1, SystemStats.cpuTemp / (SystemStats.cpuTempCrit || 100)); label: "Temp"; size: Theme.statRingSize
-                    text: SystemStats.cpuTemp ? SystemStats.cpuTemp + "°" : "–"
-                    color: SystemStats.tempTone(SystemStats.cpuTemp) === "hot" ? Theme.red : SystemStats.tempTone(SystemStats.cpuTemp) === "warm" ? Theme.orange : Theme.green
-                    HoverHandler { id: h4 }
-                    Tip { text: "CPU " + SystemStats.cpuTemp + "° · GPU " + SystemStats.gpuTemp + "°" + (SystemStats.fans.length ? " · fans " + SystemStats.fans.join(" / ") + " rpm" : ""); shown: h4.hovered }
-                }
-            }
-            // Its own click (System); the agents' rings have theirs (Usage), so a
-            // click on Claude no longer falls through to System.
-            TapHandler { onTapped: Island.open("system", hover.bar.screenName, "pointer", "island") }
-            Accessible.role: Accessible.Button
-            Accessible.name: "CPU " + Math.round(SystemStats.cpu * 100) + "%, memory " + Math.round(SystemStats.mem * 100) + "%, GPU " + (SystemStats.gpuState === "suspended" ? "off" : Math.round(SystemStats.gpu * 100) + "%") + (SystemStats.cpuTemp ? ", " + SystemStats.cpuTemp + "°" : "")
-            Accessible.description: "Opens System"
-            Accessible.onPressAction: Island.open("system", hover.bar.screenName, "pointer", "island")
-        }
-        // Your agents beside the machine: what each has LEFT (its worst
-        // window), in its own colour, its logo inside; red when out. Claude
-        // first, then the tightest. The notch at rest stays quiet about usage;
-        // this is where you look (click: the Usage panel).
-        Rectangle {
-            visible: hover.agentsHere
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.verticalCenterOffset: -8
-            width: 1; height: 28
-            color: Theme.cardEdge
-        }
-        // Every account you can use now (outer ring: the session window,
-        // inner: the weekly one); spent ones are left out (Limits.usable), the
-        // Usage panel lists every one. Click: that agent's tab in Usage.
-        Item {
-            id: agents
-            visible: hover.agentsHere
-            // One per agent (its tightest account), like the row under the music
-            // card: nine rings named "Claude-2", "Grok-2"… read as nine agents.
-            readonly property var all: mediaRow.tight
-            // Each column the same width (a ring and its name under it): the name
-            // used to widen its ring's StatRing, centring the outer ring on
-            // "Antigravity 1" while the inner ring and logo stayed put.
-            readonly property int col: Theme.statRingSize + 26
-            // Columns that fit at the island's widest (14 + divider + 14 before
-            // the strip). More accounts than that: the strip scrolls (rule 6).
-            readonly property int room: Math.max(1, Math.floor((hover.maxW - 2 * (hover.sideW + hover.gap) - machine.width - 29 + 6) / (col + 6)))
-            readonly property int cols: Math.min(all.length, room)
-            readonly property real peek: all.length > room && room > 1 ? (col + 6) / 2 : 0
-            width: Math.max(col, cols * col + Math.max(0, cols - 1) * 6 - peek)
-            height: Theme.statRingSize + Theme.sp(18)
-            // The account under the pointer. Its windows stay in the island:
-            // a popup below the ring drew on the window underneath, with no pill.
-            property var hot: null
-            function line(w) {
-                if (!w) return "";
-                return w.label + ": " + (w.out ? "out · back in " : Math.round(w.left * 100) + "% left · resets in ") + Limits.resetsIn(w.window);
-            }
-            Flickable {
-                id: agentsFlick
-                anchors.fill: parent
-                clip: true
-                contentWidth: agentsRow.width
-                contentHeight: height
-                flickableDirection: Flickable.HorizontalFlick
-                boundsBehavior: Flickable.StopAtBounds
-                interactive: contentWidth > width + 1
-                WheelHandler {
-                    enabled: agentsFlick.interactive
-                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                    onWheel: event => {
-                        const d = event.angleDelta.x !== 0 ? event.angleDelta.x : event.angleDelta.y;
-                        agentsFlick.contentX = Math.max(0, Math.min(agentsFlick.contentWidth - agentsFlick.width, agentsFlick.contentX - d / 120 * (agents.col + 6)));
-                        event.accepted = true;
-                    }
-                }
-                Row {
-                    id: agentsRow
-                    spacing: 6
-                    Repeater {
-                        model: ScriptModel { values: agents.all; objectProp: "id" }
-                        delegate: Item {
-                            id: ag
-                            required property var modelData
-                            readonly property var e: modelData
-                            width: agents.col
-                            height: agents.height
-                            readonly property real rx: (width - Theme.statRingSize) / 2
-                            function ink(w) { return !w ? Theme.track : w.out ? Theme.red : w.near ? Theme.orange : Theme.accent; }
-                            // Outer: the session window.
-                            StatRing {
-                                x: ag.rx
-                                size: Theme.statRingSize; stroke: 3
-                                value: ag.e.session ? Math.max(0, ag.e.session.left) : 0
-                                color: ag.ink(ag.e.session)
-                                text: ""; label: ""
-                            }
-                            // Inner: the weekly window.
-                            StatRing {
-                                visible: !!ag.e.weekly
-                                x: ag.rx + 6; y: 6
-                                size: Theme.statRingSize - 12; stroke: 2.5
-                                value: ag.e.weekly ? Math.max(0, ag.e.weekly.left) : 0
-                                color: ag.ink(ag.e.weekly)
-                                text: ""; label: ""
-                                opacity: 0.85
-                            }
-                            // The name, under its ring, the same type as CPU/Memory's.
-                            Label {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                y: Theme.statRingSize + 4         // StatRing's own spacing: on CPU/Memory's baseline
-                                width: Math.min(implicitWidth, ag.width)
-                                horizontalAlignment: Text.AlignHCenter
-                                elide: Text.ElideRight
-                                text: ag.e.n > 1 ? ag.e.name : ag.e.label      // a provider ring says the provider
-                                size: Theme.tFootnote; weight: Theme.wMedium; color: Theme.textSecondary
-                            }
-                            Image {
-                                x: ag.rx + (Theme.statRingSize - width) / 2; y: (Theme.statRingSize - height) / 2
-                                width: 12; height: 12
-                                source: ag.e.brand
-                                sourceSize: Qt.size(24, 24)
-                                asynchronous: true
-                            }
-                            HoverHandler {
-                                onHoveredChanged: agents.hot = hovered ? ag.e : (agents.hot === ag.e ? null : agents.hot)
-                            }
-                            TapHandler { onTapped: { Limits.usageTab = ag.e.pid; Island.open("usage", hover.bar.screenName, "pointer", "island"); } }
-                            Accessible.role: Accessible.Button
-                            Accessible.name: (ag.e.n > 1 ? ag.e.name : ag.e.label) + (ag.e.session ? ", " + agents.line(ag.e.session) : "")
-                            Accessible.description: ag.e.weekly ? agents.line(ag.e.weekly) : ""
-                            Accessible.onPressAction: { Limits.usageTab = ag.e.pid; Island.open("usage", hover.bar.screenName, "pointer", "island"); }
-                        }
-                    }
-                }
-            }
-            ScrollFade { flickable: agentsFlick; horizontal: true }
-        }
     }
     // The account under the pointer. Inside the island: a popup under the
     // ring sat on the window below, and the line had no pill.
@@ -790,12 +477,12 @@ Item {
         horizontalAlignment: Text.AlignHCenter
         elide: Text.ElideRight
         text: {
-            const e = agents.hot;
+            const e = centreRow.agents.hot;
             if (!e) return hover.media ? hover.hotText : "";
             // Under the music card a ring is a provider: say when it stands for
             // several accounts (it shows the tightest one).
             const many = e.n > 1 ? " (tightest of " + e.n + ")" : "";
-            return e.label + many + " · " + [agents.line(e.session), agents.line(e.weekly)].filter(x => x).join(" · ");
+            return e.label + many + " · " + [centreRow.agents.line(e.session), centreRow.agents.line(e.weekly)].filter(x => x).join(" · ");
         }
         size: Theme.tFootnote
         weight: Theme.wMedium

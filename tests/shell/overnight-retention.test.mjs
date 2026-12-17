@@ -151,7 +151,7 @@ describe("long-session service work suppression and deduplication", () => {
     expect(rest).toContain("running: restPeak.enabled; interval: Theme.meterFrameMs; repeat: true");
     expect(rest).toContain("if (moved) restMediaWave.shown = next;");
 
-    const mediaPanel = read("shell/modules/island/MediaPanel.qml");
+    const mediaPanel = surface("shell/modules/island/MediaPanel.qml");
     expect(mediaPanel).toContain("running: peak.enabled; interval: Theme.meterFrameMs; repeat: true");
     expect(mediaPanel).toContain("if (moved) wave.shown = next;");
 

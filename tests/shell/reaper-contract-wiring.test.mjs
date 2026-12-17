@@ -4,7 +4,7 @@ import * as ReaperContract from "../../shell/services/reaperContract.mjs";
 import * as ClipState from "../../shell/services/clipstate.mjs";
 import * as RecordSeat from "../../shell/services/recordSeat.mjs";
 
-const source = readFileSync(new URL("../../shell/services/Clipboard.qml", import.meta.url), "utf8");
+const source = readFileSync(new URL("../../shell/services/ClipboardRecorder.qml", import.meta.url), "utf8");
 const BOOT = "11111111-2222-3333-4444-555555555555";
 const NOW = 1796679000;
 

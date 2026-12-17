@@ -5,7 +5,7 @@ import { functions } from "../helpers/qml.mjs";
 const ID = "9ec2f35557ba426df27002d8b03f67b0d4d2e7a3";
 
 function updates(over = {}) {
-  return functions("shell/services/Updates.qml", ["checkFirmware", "updateFirmware", "watchFirmware"], Object.assign({
+  return functions("shell/services/UpdatesFirmware.qml", ["checkFirmware", "updateFirmware", "watchFirmware"], Object.assign({
     Firmware, Paths: { bin: "/k" }, Date,
     running: false, unplugged: false, firmwareAt: 0, firmwareBusy: "", firmwareNote: "old", firmwareFailed: true, firmwareRestart: true,
     firmware: [{ id: ID, name: "System Firmware", current: "1", next: "2", needsReboot: false }],

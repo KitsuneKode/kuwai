@@ -5,6 +5,7 @@ import { describe, expect, test } from "bun:test";
 import * as Caches from "../../shell/services/caches.mjs";
 import * as ClipState from "../../shell/services/clipstate.mjs";
 import { functions } from "../helpers/qml.mjs";
+import * as Hygiene from "../../shell/services/memoryHygiene.mjs";
 
 describe("pruneKeyed", () => {
   test("drops refs that left the history, keeps the newest up to the cap", () => {
@@ -26,7 +27,7 @@ describe("pruneKeyed", () => {
 // oldest out, secrets expire, and the preview renders whatever is selected.
 function clipboard() {
   const s = functions("shell/services/Clipboard.qml", ["setRaw", "render", "liveRefs", "pruneCaches", "ref"], {
-    ClipState, Caches, raw: [], items: [], holds: ClipState.empty(), pins: [], renders: {}, thumbs: {}, pending: {}, fileInfo: {},
+    ClipState, Caches, Hygiene, raw: [], items: [], holds: ClipState.empty(), pins: [], renders: {}, thumbs: {}, pending: {}, fileInfo: {}, thumbRetryAt: {},
     // render() asks who owns an entry's preview (so a render that comes back
     // for an entry that has gone is dropped): here every entry has an owner.
     previewOwners: new Proxy({}, { get: (t, k) => (k in t ? t[k] : (t[k] = {})) }),
@@ -172,7 +173,7 @@ describe("timed panel cache", () => {
 describe("Clipboard cache cooling", () => {
   test("cooling drops previews but preserves timestamps arriving before their history rows", () => {
     const s = functions("shell/services/Clipboard.qml", ["setRaw", "liveRefs", "pruneCaches", "coolCaches", "ref"], {
-      ClipState, Caches, raw: [], items: [], holds: ClipState.empty(),
+      ClipState, Caches, Hygiene, raw: [], items: [], holds: ClipState.empty(), thumbRetryAt: {},
       pins: [{ pin: "p1.txt", source: "42", preview: "pin", kind: "text" }],
       renders: { "1": { kind: "md" } }, thumbs: {}, pending: {}, fileInfo: { "1": [] },
       times: { "1": 100, "42": 200, "999": 50 },

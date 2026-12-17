@@ -385,123 +385,16 @@ FocusScope {
             }
         }
 
-        // Live level of what's playing, in the art's colour; flat while paused.
-        Item {
+        MediaWave {
             id: wave
+            host: np
             anchors { right: parent.right; verticalCenter: art.verticalCenter }
-            width: 40; height: 24
-            PwObjectTracker { objects: peak.enabled && PwState.defaultSink ? [PwState.defaultSink] : [] }
-            PwNodePeakMonitor { id: peak; node: PwState.defaultSink; enabled: wave.visible && Media.playing && !Theme.reduceMotion && !Saver.showing && !Saver.locked && !Saver.screensOff }
-            readonly property real level: peak.enabled ? (peak.peaks && peak.peaks.length ? Math.max(...peak.peaks) : (peak.peak || 0)) : 0
-            // One 20 Hz tick sets the bars straight, as the notch does
-            // (IslandRest): a 90 ms Behavior restarted by every peak, plus a
-            // timer per bar, redrew the panel on every frame while it played.
-            property real shown: 0
-            property var jitter: Array(6).fill(1)
-            property int tick: 0
-            Timer {
-                running: peak.enabled; interval: Theme.meterFrameMs; repeat: true
-                onTriggered: {
-                    wave.tick++;
-                    const next = wave.level;
-                    const moved = Math.abs(next - wave.shown) > 0.005;
-                    if (!Theme.reduceMotion && wave.tick % 3 === 0 && (next > 0.005 || moved))
-                        wave.jitter = wave.jitter.map(() => 0.7 + Math.random() * 0.5);
-                    if (moved) wave.shown = next;
-                }
-            }
-            Row {
-                anchors.centerIn: parent
-                spacing: 3
-                Repeater {
-                    model: 6
-                    Rectangle {
-                        required property int index
-                        readonly property real shape: [0.45, 0.8, 1, 0.7, 0.9, 0.5][index]
-                        readonly property real jitter: wave.jitter[index]
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 3; radius: 1.5
-                        readonly property real liveH: Math.max(3, 22 * Math.min(1, wave.shown * shape * jitter * 1.8))
-                        readonly property real pauseH: Math.max(4, 20 * shape * 0.45)
-                        height: peak.enabled ? liveH : pauseH
-                        color: np.tint
-                        opacity: Media.playing ? 1 : 0.55
-                        // Settling to the pause silhouette still eases; live bars don't.
-                        Behavior on height { enabled: !Media.playing; NumberAnimation { duration: Theme.waveSettleMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-                        Behavior on opacity { NumberAnimation { duration: Theme.colorMs } }
-                        Behavior on color { ColorAnimation { duration: Theme.artMs } }
-                    }
-                }
-            }
         }
 
-        // ── Time and scrubber ────────────────────────────────────────────
-        Item {
+        MediaScrub {
             id: scrub
+            host: np
             anchors { left: parent.left; right: parent.right; top: art.bottom; topMargin: 18 + np.titleSpill }
-            height: 18
-            readonly property bool can: !!np.p && np.p.canSeek && Media.length > 0
-            // While dragging, the knob follows you; the player seeks on release.
-            property real dragF: -1
-            readonly property real f: dragF >= 0 ? dragF : Media.fraction
-            Label {
-                id: elapsed
-                anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                width: Theme.sp(44)        // holds a time: grows with the text
-                text: Media.clock(scrub.f * Media.length)
-                size: Theme.tFootnote; color: Theme.textTertiary
-                tabular: true
-            }
-            Label {
-                id: remain
-                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                width: Theme.sp(44); horizontalAlignment: Text.AlignRight
-                text: Media.length > 0 ? "−" + Media.clock(Media.length - scrub.f * Media.length) : ""
-                size: Theme.tFootnote; color: Theme.textTertiary
-                tabular: true
-            }
-            Item {
-                id: track
-                anchors { left: elapsed.right; right: remain.left; leftMargin: 6; rightMargin: 6; verticalCenter: parent.verticalCenter }
-                height: 18
-                // Screen readers: a slider (value 0–1, the item's own from/to/value), a twentieth a step.
-                readonly property real value: scrub.f
-                readonly property real from: 0
-                readonly property real to: 1
-                Accessible.role: Accessible.Slider
-                Accessible.name: "Position, " + Media.clock(scrub.f * Media.length) + " of " + Media.clock(Media.length)
-                Accessible.onIncreaseAction: if (scrub.can) Media.seekTo(Math.min(1, Media.fraction + 0.05))
-                Accessible.onDecreaseAction: if (scrub.can) Media.seekTo(Math.max(0, Media.fraction - 0.05))
-                readonly property bool active: trackArea.containsMouse || trackArea.pressed
-                Rectangle {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width
-                    height: track.active ? 8 : 5; radius: height / 2
-                    color: Theme.wash(3)
-                    Behavior on height { NumberAnimation { duration: Theme.quickMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-                    Rectangle {
-                        width: parent.width * scrub.f
-                        height: parent.height; radius: parent.radius
-                        color: track.active ? np.tint : Qt.rgba(1, 1, 1, 0.85)
-                        Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-                    }
-                }
-                MouseArea {
-                    id: trackArea
-                    anchors { fill: parent; topMargin: -6; bottomMargin: -6 }
-                    enabled: scrub.can
-                    hoverEnabled: true
-                    cursorShape: scrub.can ? Qt.PointingHandCursor : Qt.ArrowCursor
-                    preventStealing: true
-                    function at(x) { return Math.max(0, Math.min(1, x / width)); }
-                    onPressed: mouse => scrub.dragF = at(mouse.x)
-                    onPositionChanged: mouse => { if (pressed) scrub.dragF = at(mouse.x); }
-                    onReleased: mouse => { Media.seekTo(at(mouse.x)); release.restart(); }
-                    onCanceled: scrub.dragF = -1
-                }
-                // Hold the dropped spot until the player reports its new position.
-                Timer { id: release; interval: 350; onTriggered: scrub.dragF = -1 }
-            }
         }
 
         // ── Controls ─────────────────────────────────────────────────────
