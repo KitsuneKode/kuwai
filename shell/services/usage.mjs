@@ -71,7 +71,7 @@ export function freshness(checkedAt, now, source) {
 
 /** Where the numbers come from, in words. @param {string} source */
 export function sourceName(source) {
-    return source === "t3" ? "T3 Code" : source === "t3-cached" ? "T3 Code (closed: its last reading)"
+    return source === "direct" ? "providers" : source === "t3" ? "T3 Code" : source === "t3-cached" ? "T3 Code (closed: its last reading)"
         : source === "kittymux" ? "kittymux" : "";
 }
 
@@ -90,8 +90,12 @@ function lengthMs(w) {
     return w.durationMins && Number.isFinite(w.durationMins) && w.durationMins > 0 ? w.durationMins * MIN : 0;
 }
 
+export function isBonus(id = "") { return String(id).startsWith("bonus:"); }
+function creditPool(id = "") { return id === "kiro:monthly" || isBonus(id); }
+
 /** @param {UsageWindow} w @param {number} now */
 export function unstarted(w, now) {
+    if (creditPool(w.id)) return false;
     const len = lengthMs(w);
     return len > 0 && !!w.resetsAt && usedPct(w.used) < 0.5 && len - (w.resetsAt - now) <= Math.max(0.02 * len, 30 * MIN);
 }
@@ -113,6 +117,7 @@ export function period(w) {
 /** @param {UsageWindow} w */
 export function poolOf(w) {
     const label = w.label || "";
+    if (creditPool(w.id)) return label || "Bonus";
     if (/fable/i.test(label) || /seven_day_fable/i.test(w.id || "")) return "Fable";
     if (/claude\s*(and|&)\s*gpt/i.test(label)) return "Claude & GPT";
     const i = label.indexOf(" · ");
@@ -128,6 +133,8 @@ function longest(ws) {
 
 /** @param {UsageWindow[]} ws */
 export function accountWindows(ws) {
+    if (ws[0] && creditPool(ws[0].id))
+        return [ws.find(w => usedPct(w.used) < 99.5) || ws[0]];
     const limits = ws.filter(w => !poolOf(w));
     if (limits.length) return limits;
     const w = longest(ws);

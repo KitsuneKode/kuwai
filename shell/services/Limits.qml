@@ -71,6 +71,7 @@ Singleton {
                 }
         return out;
     }
+    readonly property var headlineWindows: windows.filter(x => !x.account.direct || x.provider.driver !== "kiro" || x.window === U.accountWindows(x.account.windows)[0])
     function accountKey(p, a) { return a.key || a.email || accountLabel(p, a); }
     readonly property var accountsBy: {
         const by = {};
@@ -105,7 +106,7 @@ Singleton {
         const seen = {}, out = [];
         for (const x of longLimits) {
             if (!x.forecast) continue;
-            const k = x.name + "|" + Math.round(x.window.resetsAt / 600000);
+            const k = x.pid === "kiro" ? x.key : x.name + "|" + Math.round(x.window.resetsAt / 600000);
             if (seen[k]) continue;
             seen[k] = true;
             out.push(x);
@@ -121,9 +122,9 @@ Singleton {
     // "Claude & GPT (shared)") reported it twice, so it was said twice.
     readonly property var exhausted: {
         const seen = {}, out = [];
-        for (const x of windows) {
+        for (const x of headlineWindows) {
             if (x.level !== "exhausted") continue;
-            const k = x.name + "|" + Math.round((x.window.resetsAt || 0) / 600000);
+            const k = x.provider.driver === "kiro" ? x.key : x.name + "|" + Math.round((x.window.resetsAt || 0) / 600000);
             if (seen[k]) continue;
             seen[k] = true; out.push(x);
         }
@@ -151,7 +152,8 @@ Singleton {
         const n = String((p && (p.driver || p.label)) || "").toLowerCase();
         const f = /claude/.test(n) ? "claude" : /codex|openai|gpt/.test(n) ? "openai" : /cursor/.test(n) ? "cursor"
             : /antigravity|agy/.test(n) ? "antigravity" : /grok/.test(n) ? "grok" : /gemini/.test(n) ? "googlegemini"
-            : /opencode/.test(n) ? "opencode" : /kimi/.test(n) ? "kimi" : /qwen/.test(n) ? "qwen" : /devin/.test(n) ? "devin" : "";
+            : /opencode/.test(n) ? "opencode" : /kimi/.test(n) ? "kimi" : /qwen/.test(n) ? "qwen" : /devin/.test(n) ? "devin"
+            : /kiro/.test(n) ? "kiro" : "";
         return f ? brandDir + "/" + f + ".svg" : "";
     }
     // The soonest reset among exhausted windows (ms from now, -1 if none known).
@@ -200,7 +202,7 @@ Singleton {
         usedPct: x.used * 100,
         source: "quota"
     }))
-    readonly property var quotaApproaching: windows.filter(x => x.level === "approaching").map(x => ({
+    readonly property var quotaApproaching: headlineWindows.filter(x => x.level === "approaching").map(x => ({
         key: x.key,
         id: String(x.provider.driver || x.provider.label || ""),
         brand: brandFor(x.provider),
@@ -233,7 +235,7 @@ Singleton {
     // first, then the tightest.
     readonly property var perAccount: {
         const by = {}, count = {};
-        for (const x of windows) {
+        for (const x of headlineWindows) {
             const pid = x.provider.driver || x.provider.label;
             const id = pid + "|" + (x.account.key || x.account.email || x.account.name || "");
             let e = by[id];
@@ -270,7 +272,7 @@ Singleton {
     // One entry per agent for the hover view: its worst window, what's left.
     readonly property var perAgent: {
         const by = {};
-        for (const x of windows) {
+        for (const x of headlineWindows) {
             const id = x.provider.driver || x.provider.label;
             const left = 1 - x.used;
             if (!by[id] || left < by[id].left)
@@ -371,7 +373,7 @@ Singleton {
     function refresh() { now = Date.now(); rescan(); if (reader.running) reader.running = false; retry(); }
 
     property bool t3Home: false
-    readonly property bool wanted: t3Home || Kittymux.available
+    readonly property bool wanted: t3Home || Kittymux.available || panelShown || centerShown
     function maybeStart() {
         if (readerActive) { readerPark.stop(); parked = false; if (!reader.running && !backoff.running) reader.running = true; }
         else if (!wanted && !reader.running) loaded = true;
@@ -469,15 +471,18 @@ Singleton {
     }
     function hintLapse(t) {
         const d = new Date(now);
-        if (!Settings.limitLapseHints || Notifs.muted || Notifs.fullscreenNow || away || pastSleepAt(d) || U.freshness(checkedAt, now, source).old) return false;
+        if (!Settings.limitLapseHints || Notifs.muted || Notifs.fullscreenNow || away || pastSleepAt(d)) return false;
         const day = d.toDateString();
         for (const x of lapsing) {
             const k = "lapse:" + x.key, budget = "lapse-day:" + x.pid;
             if (t[k] || (t[budget] || {}).day === day || (t["lapse-ignored:" + x.acct] || {}).n >= 2) continue;
-            if (U.freshness(x.account.checkedAt, now, source).old) continue;
+            if (!x.account.direct && U.freshness(checkedAt, now, source).old) continue;
+            if (U.freshness(x.account.checkedAt, now, x.account.direct ? "direct" : source).old) continue;
             const w = x.window, left = x.forecast.left;
-            const m = { kind: k, image: brandFor(x.provider), glyph: "gauge", label: providerShort(x.provider) + " " + U.period(w),
-                        value: Math.round(left) + "% left · resets " + (w.resetsAt - now >= 86400000 ? Dates.weekdayTime(w.resetsAt) : Dates.time(w.resetsAt)),
+            const bonus = U.isBonus(w.id);
+            const label = x.pid === "kiro" ? (x.account.name || "Kiro") + " " + (bonus ? w.label : "monthly") : providerShort(x.provider) + " " + U.period(w);
+            const m = { kind: k, image: brandFor(x.provider), glyph: "gauge", label,
+                        value: Math.round(left) + (bonus ? "% left · expires " : "% left · resets ") + (w.resetsAt - now >= 86400000 ? Dates.weekdayTime(w.resetsAt) : Dates.time(w.resetsAt)),
                         ring: left / 100, tone: Theme.textSecondary };
             Moments.show(m, Theme.markNewsMs);
             t[k] = { acct: x.acct, resetsAt: w.resetsAt, used: w.used };
@@ -561,7 +566,7 @@ Singleton {
         return Agents.providerId(p.driver || p.label || "p") + ":" + (a.email || a.key || a.name || "") + ":" + windowLabel(w).toLowerCase().replace(/\s+/g, " ");
     }
     // "Claude Code" + "Weekly" → "Claude weekly"; "5 hour" → "5-hour".
-    function providerShort(p) { return String(p.label || p.driver || "Agent").replace(/\s+(Code|Build)$/, ""); }
+    function providerShort(p) { return p.driver === "kiro" ? "Kiro" : String(p.label || p.driver || "Agent").replace(/\s+(Code|Build)$/, ""); }
     function windowLabel(w) {
         if (poolOf(w) === "Fable" && !/fable/i.test(w.label || "")) return "Fable · Weekly";
         return String(w.label || w.kind || "Quota").replace(/^(\d+)\s+hour/i, "$1-hour");

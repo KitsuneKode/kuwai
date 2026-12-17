@@ -5436,6 +5436,87 @@
    ]
   },
   {
+   "id": "usage/kiro",
+   "name": "usage",
+   "panel": "UsagePanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Limits",
+     "loaded",
+     true
+    ],
+    [
+     "Limits",
+     "source",
+     "direct"
+    ],
+    [
+     "Limits",
+     "checkedAt",
+     "@now-120000ms"
+    ],
+    [
+     "Limits",
+     "providers",
+     [
+      {
+       "driver": "kiro",
+       "label": "Kiro",
+       "accounts": [
+        {
+         "key": "kiro:1",
+         "driver": "kiro",
+         "name": "Kiro",
+         "plan": "Free",
+         "direct": true,
+         "note": "1,807 bonus · 50 monthly · 500 trial left",
+         "checkedAt": "@now-120000ms",
+         "windows": [
+          {
+           "id": "bonus:season",
+           "kind": "monthly",
+           "label": "kiroween-20-26",
+           "used": 54.833,
+           "resetsAt": "@now+86400000ms",
+           "durationMins": 66705
+          },
+          {
+           "id": "kiro:monthly",
+           "kind": "monthly",
+           "label": "Monthly",
+           "used": 0,
+           "resetsAt": "@now+1080000000ms",
+           "durationMins": 43200
+          }
+         ]
+        },
+        {
+         "key": "kiro:2",
+         "driver": "kiro",
+         "name": "Kiro-2",
+         "plan": "Pro+",
+         "direct": true,
+         "note": "72 monthly · 500 trial left",
+         "checkedAt": "@now-120000ms",
+         "windows": [
+          {
+           "id": "kiro:monthly",
+           "kind": "monthly",
+           "label": "Monthly",
+           "used": 28,
+           "resetsAt": "@now+1080000000ms",
+           "durationMins": 43200
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    ]
+   ]
+  },
+  {
    "id": "usage/use-first",
    "name": "usage",
    "panel": "UsagePanel",

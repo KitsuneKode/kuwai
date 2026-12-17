@@ -25,7 +25,7 @@ FocusScope {
     readonly property var expiring: Limits.lapsing[0] || null
     readonly property string headerMeta: phase !== "content" ? "" : outCount
         ? outCount + " out" + (partCount ? " · " + partCount + " partly" : "") + (backIn(firstBack) ? " · first back in " + backIn(firstBack) : "")
-        : expiring ? Limits.providerShort(expiring.provider) + ": " + Math.round(expiring.forecast.left) + "% left, resets in " + Usage.span(expiring.forecast.inMs)
+        : expiring ? Limits.providerShort(expiring.provider) + ": " + Math.round(expiring.forecast.left) + (Usage.isBonus(expiring.window.id) ? "% left, expires in " : "% left, resets in ") + Usage.span(expiring.forecast.inMs)
         : partCount ? partCount + " partly out · the rest have room"
         : earlyCount ? earlyCount + " on pace to run out early · the rest have room" : "All agents have room"
     readonly property color headerMetaTone: outCount ? Theme.redText : expiring ? Theme.textSecondary
@@ -110,6 +110,7 @@ FocusScope {
             const k = acct + "|" + (x.window.id || Limits.windowLabel(x.window));
             if (g.rows[k]) continue;
             g.rows[k] = { key: x.key, label: Limits.windowLabel(x.window), acct: acct, window: x.window, used: x.used, level: x.level,
+                          note: x.account.direct ? x.account.note || "" : "", direct: !!x.account.direct,
                           name: Limits.accountLabel(x.provider, x.account), plan: x.account.plan || "", checkedAt: x.account.checkedAt || 0 };
             const early = x.level !== "exhausted" && !!Usage.runsOut(x.window, Limits.now);
             if (early) g.early = true;
@@ -133,12 +134,15 @@ FocusScope {
             const first = Limits.firstUse[g.id];
             const active = first && (Limits.accountsBy[g.id] || []).find(a => a.key === first.active);
             const sections = Object.keys(accts).map(key => {
-                const list = accts[key].sort(order);
-                return { name: list[0].name, rows: list, state: Limits.stateOf(list), plan: list[0].plan, checkedAt: list[0].checkedAt,
+                const list = g.id === "kiro" ? accts[key] : accts[key].sort(order);
+                const account = list[0];
+                const action = Usage.isBonus(account.window.id) ? "Expires" : "Resets";
+                return { name: account.name, note: account.note, direct: account.direct, rows: list,
+                         state: Limits.stateOf(list), plan: account.plan, checkedAt: account.checkedAt,
                          reserve: list.every(r => Usage.unstarted(r.window, Limits.now)),
                          tip: !first || key !== first.key ? "" : active
-                            ? "Resets in " + Usage.span(first.inMs) + ", " + Usage.span(first.aheadMs) + " before " + active.label
-                            : "Resets first, in " + Usage.span(first.inMs) };
+                            ? action + " in " + Usage.span(first.inMs) + ", " + Usage.span(first.aheadMs) + " before " + active.label
+                            : action + " first, in " + Usage.span(first.inMs) };
             }).sort((a, b) => a.name.length - b.name.length || a.name.localeCompare(b.name));
             const fold = sections.length > 1 && sections.some(s => !s.reserve);
             const reserve = fold ? sections.filter(s => s.reserve).map(s => s.name) : [];
@@ -417,7 +421,7 @@ FocusScope {
                                 text: card.g.rank === 2 ? "Out" + (usage.backIn(card.g.back) ? " · back in " + usage.backIn(card.g.back) : "")
                                     : card.g.rank === 1.5 ? card.g.why
                                     : card.g.rank === 1 && card.g.early ? "Runs out early"
-                                    : card.g.rank < 1 && card.g.lapse ? Math.round(card.g.lapse.forecast.left) + "% left · resets " + usage.at(card.g.lapse.window.resetsAt)
+                                    : card.g.rank < 1 && card.g.lapse ? Math.round(card.g.lapse.forecast.left) + (Usage.isBonus(card.g.lapse.window.id) ? "% left · expires " : "% left · resets ") + usage.at(card.g.lapse.window.resetsAt)
                                     : Math.round(card.g.top * 100) + "% used"
                             }
                             Label {
@@ -450,7 +454,7 @@ FocusScope {
                                     && Math.abs((sec.modelData.checkedAt || 0) - Limits.checkedAt) > 5 * 60000
                                 readonly property string who: (card.g.accounts > 1 ? sec.modelData.name : "")
                                     + (card.g.accounts > 1 && sec.modelData.plan ? " · " + sec.modelData.plan : "")
-                                readonly property bool chosen: !!sec.modelData.tip && !fresh.old && !foot.fresh.old
+                                readonly property bool chosen: !!sec.modelData.tip && !fresh.old && (sec.modelData.direct || !foot.fresh.old)
                                 visible: who !== "" || behind || chosen
                                 width: parent.width
                                 height: visible ? Math.max(Theme.sp(14), whoLbl.implicitHeight) : 0
@@ -501,6 +505,7 @@ FocusScope {
                                 readonly property int usedPct: Math.max(0, Math.min(100, 100 - leftPct))
                                 readonly property int paceAt: Limits.paceLeft(w.r.window)
                                 readonly property int paceUsed: paceAt >= 0 ? Math.max(0, Math.min(100, 100 - paceAt)) : -1
+                                readonly property bool bonus: Usage.isBonus(w.r.window.id)
                                 readonly property bool out: w.r.level === "exhausted"
                                 readonly property bool near: w.r.level === "approaching"
                                 readonly property var forecast: w.out ? null : Usage.runsOut(w.r.window, Limits.now)
@@ -508,7 +513,7 @@ FocusScope {
                                 readonly property string inS: !reserve && w.r.window.resetsAt ? Limits.resetsIn(w.r.window) : ""
                                 Accessible.role: Accessible.ListItem
                                 Accessible.name: w.r.label + ": " + (w.out ? "out" : w.usedPct + " percent used, " + w.leftPct + " percent left")
-                                    + (w.reserve ? ", starts when you first use it" : w.inS && w.inS !== "now" ? ", resets in " + w.inS : "") + (note.visible ? ". " + note.text : "")
+                                    + (w.reserve ? ", starts when you first use it" : w.inS && w.inS !== "now" ? (w.bonus ? ", expires in " : ", resets in ") + w.inS : "") + (note.visible ? ". " + note.text : "")
                                 Item {
                                     id: line
                                     width: parent.width
@@ -587,7 +592,7 @@ FocusScope {
                                         shown: lineHover.hovered
                                         below: true
                                         text: w.reserve ? "Starts when you first use it" : w.r.label
-                                            + (w.r.window.resetsAt ? "\n" + (w.out ? "Back " : "Resets ") + usage.at(w.r.window.resetsAt) : "")
+                                            + (w.r.window.resetsAt ? "\n" + (w.bonus ? "Expires " : w.out ? "Back " : "Resets ") + usage.at(w.r.window.resetsAt) : "")
                                             + "\n" + w.usedPct + "% used · " + w.leftPct + "% left"
                                             + (w.paceUsed >= 0 ? " · " + w.paceUsed + "% of window elapsed (tick)" : "")
                                     }
@@ -598,12 +603,21 @@ FocusScope {
                                     width: parent.width
                                     wrapMode: Text.Wrap
                                     text: w.out ? "Spent"
-                                        : w.forecast ? "On pace to run out ~" + Usage.span(w.forecast.earlyMs) + " before reset" : ""
+                                        : w.forecast ? "On pace to run out ~" + Usage.span(w.forecast.earlyMs) + (w.bonus ? " before expiry" : " before reset") : ""
                                     size: Theme.tCaption
                                     color: w.out ? Theme.redText : Theme.orange
                                     tabular: true
                                 }
                             }
+                          }
+                          Label {
+                              visible: text !== ""
+                              width: parent.width
+                              wrapMode: Text.Wrap
+                              text: sec.modelData.note
+                              size: Theme.tFootnote
+                              color: Theme.textSecondary
+                              tabular: true
                           }
                           }
                         }
@@ -724,7 +738,7 @@ FocusScope {
             width: parent.width
             height: Math.max(Theme.sp(14), footLabel.implicitHeight, retry.visible ? retry.height : 0)
             readonly property var fresh: Usage.freshness(Limits.checkedAt, Limits.now, Limits.source)
-            readonly property bool live: Limits.source === "t3" && !Limits.down && !(fresh.known && fresh.stale)
+            readonly property bool live: (Limits.source === "t3" || Limits.source === "direct") && !Limits.down && !(fresh.known && fresh.stale)
             Rectangle {
                 id: dot
                 anchors { left: parent.left; verticalCenter: parent.verticalCenter }

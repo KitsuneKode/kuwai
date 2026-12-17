@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync, renameSync, mkdirSync, readdirSync } from "node:fs";
+import { readFileSync, writeFileSync, renameSync, mkdirSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { shapeKiroUsage } from "./kuwai_kiro_usage.mjs";
 import { homedir } from "node:os";
 import { t3Token } from "./kuwai_t3token.mjs";
 
@@ -16,6 +18,7 @@ const PROVIDERS = {
   antigravity: { label: "Antigravity", color: "#8c7bd1" },
   pi: { label: "Pi", color: "#4d9f8a" },
   muse: { label: "Muse Code", color: "#0866ff" },
+  kiro: { label: "Kiro", color: "#9046ff" },
   devin: { label: "Devin", color: "#5ac8fa" },
 };
 const ORDER = Object.keys(PROVIDERS);
@@ -258,23 +261,120 @@ async function devinAccount(file, n) {
   } catch { return null; } finally { clearTimeout(timer); }
 }
 
-async function fromDevin() {
-  const files = devinProfiles(), list = [];
+async function collectProfiles(files, read) {
+  const list = [];
   let next = 0;
   async function collect() {
     while (next < files.length) {
       const i = next++;
-      list[i] = await devinAccount(files[i], i);
+      list[i] = await read(files[i], i);
     }
   }
   await Promise.all([collect(), collect()]);
   return list.filter(Boolean);
 }
 
+const fromDevin = () => collectProfiles(devinProfiles(), devinAccount);
+
+function kiroProfiles() {
+  const data = process.env.XDG_DATA_HOME || `${HOME}/.local/share`;
+  const paths = process.env.KUWAI_KIRO_DB_PATHS?.split(":") ?? [`${data}/kiro-cli/data.sqlite3`];
+  if (process.env.KUWAI_KIRO_DB_PATHS === undefined) {
+    try {
+      for (const name of readdirSync(HOME).sort())
+        if (name.startsWith(".kiro")) paths.push(`${HOME}/${name}/data/kiro-cli/data.sqlite3`);
+    } catch {}
+    try {
+      for (const name of readdirSync(data).sort()) paths.push(`${data}/${name}/kiro-cli/data.sqlite3`);
+    } catch {}
+  }
+  const files = new Set();
+  for (const path of paths) {
+    try {
+      if (path && statSync(path).isFile()) files.add(realpathSync(path));
+    } catch {}
+  }
+  return [...files];
+}
+
+function kiroCredentials(DatabaseSync, file) {
+  const db = new DatabaseSync(file, { readOnly: true });
+  try {
+    const auth = db.prepare("SELECT value FROM auth_kv WHERE key = ?");
+    const row = auth.get("kirocli:social:token") ?? auth.get("kirocli:odic:token") ?? auth.get("kirocli:oidc:token");
+    if (!row) return null;
+    const token = JSON.parse(row.value);
+    const arn = token.profile_arn || JSON.parse(db.prepare("SELECT value FROM state WHERE key = 'api.codewhisperer.profile'").get()?.value || "null")?.arn;
+    if (!arn) return null;
+    const expiry = Number(token.expires_at);
+    return { arn, access: token.access_token, refresh: token.refresh_token,
+      expires: expiry ? expiry * (expiry < 1e12 ? 1000 : 1) : Date.parse(token.expires_at) };
+  } finally { db.close(); }
+}
+
+function kiroUrl(origin, path) {
+  const url = new URL(origin);
+  if (url.username || url.password || (url.protocol !== "https:" && !(url.protocol === "http:" && url.hostname === "127.0.0.1")))
+    throw new Error("Invalid Kiro endpoint");
+  if (url.pathname === "/") url.pathname = path;
+  return url;
+}
+
+async function kiroRequest(url, options) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const res = await fetch(url, { ...options, redirect: "error", signal: ctl.signal });
+    if (res.ok) return { status: res.status, data: await res.json() };
+    await res.body?.cancel();
+    return { status: res.status };
+  } finally { clearTimeout(timer); }
+}
+
+async function kiroAccount(DatabaseSync, file, index) {
+  try {
+    const tok = kiroCredentials(DatabaseSync, file);
+    if (!tok) return null;
+    const api = kiroUrl(process.env.KUWAI_KIRO_API_URL ?? "https://q.us-east-1.amazonaws.com", "/getUsageLimits");
+    api.search = new URLSearchParams({ isEmailRequired: "false", origin: "AI_EDITOR", resourceType: "AGENTIC_REQUEST", profileArn: tok.arn });
+    const usage = access => kiroRequest(api, { headers: { Authorization: `Bearer ${access}`, Accept: "application/json", "User-Agent": "KiroCLI" } });
+    const refresh = async () => {
+      const auth = kiroUrl(process.env.KUWAI_KIRO_AUTH_URL ?? "https://prod.us-east-1.auth.desktop.kiro.dev", "/refreshToken");
+      const { data } = await kiroRequest(auth, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refreshToken: tok.refresh }) });
+      return data?.accessToken || data?.access_token;
+    };
+    const stale = tok.refresh && (!tok.access || !(tok.expires > Date.now() + 60000));
+    const access = stale ? await refresh() : tok.access;
+    if (!access) return null;
+    let result = await usage(access);
+    if (!stale && tok.refresh && (result.status === 401 || result.status === 403)) {
+      const renewed = await refresh();
+      if (!renewed) return null;
+      result = await usage(renewed);
+    }
+    const key = "kiro:" + createHash("sha256").update(file).digest("hex").slice(0, 16);
+    return shapeKiroUsage(result.data, { key, name: index ? `Kiro-${index + 1}` : "Kiro" });
+  } catch { return null; }
+}
+
+async function fromKiro() {
+  const files = kiroProfiles();
+  if (!files.length) return [];
+  const sqlite = await import("node:sqlite").catch(() => null);
+  return sqlite?.DatabaseSync ? collectProfiles(files, (file, i) => kiroAccount(sqlite.DatabaseSync, file, i)) : [];
+}
+
+const collectors = [fromDevin, fromKiro];
+
 function withExtra(o, extra) {
   if (!extra.length) return o;
-  const base = (o.providers || []).flatMap((p) => p.accounts).filter((a) => a.driver !== "devin" || !extra.some((x) => x.key === a.key));
-  return { ...o, providers: group([...base, ...extra], o.source).providers };
+  const keys = new Set(extra.map(a => a.key));
+  const base = o.providers.flatMap(p => p.accounts).filter(a =>
+    !keys.has(a.key) && !(o.source === "kittymux" && extra.some(x => x.driver === a.driver)));
+  const live = extra.map(a => ({ ...a, direct: true }));
+  const merged = group([...base, ...live], base.length ? o.source : "direct");
+  return base.length ? { ...o, providers: merged.providers } : merged;
 }
 
 function group(accounts, source) {
@@ -317,36 +417,42 @@ function fromCache() {
 const fallback = (t3Error) => ({ ...(fromCache() || fromKittymux() || group([], "none")), t3Error });
 
 if (process.argv.includes("--watch")) {
-  let last = "", lastSaved = "", base = null, devin = [];
-  const emit = (o) => { base = o; const out = withExtra(o, devin); const line = JSON.stringify({ ...out, checkedAt: 0 }); if (line !== last) { last = line; print(out); } };
-  const refreshDevin = async () => {
-    devin = await fromDevin();
-    if (base) emit(base);
-    setTimeout(refreshDevin, 300000).unref();
+  let last = "", lastSaved = "", base = null;
+  const extra = new Map();
+  const emit = (o) => {
+    base = o;
+    const out = withExtra(o, collectors.flatMap(read => extra.get(read) || []));
+    const line = JSON.stringify({ ...out, checkedAt: 0 });
+    if (line !== last) { last = line; print(out); }
   };
-  refreshDevin();
+  async function refresh(read) {
+    extra.set(read, await read());
+    if (base || extra.get(read).length) emit(base || fallback(null));
+    setTimeout(() => refresh(read), 300000).unref();
+  }
+  for (const read of collectors) refresh(read);
   for (let wait = 2000; ; ) {
     const ep = t3Endpoint();
     if (ep) {
-      let live = false;
       const why = await watchT3(ep, (state) => {
-        live = true;
         wait = 2000;
         const key = JSON.stringify({ ...state, checkedAt: 0 });
         if (key !== lastSaved) { lastSaved = key; saveT3(state); }
         emit(state);
       });
-      if (!live) { cachedT3Token = null; emit(fallback(why)); }
+      cachedT3Token = null;
+      emit(fallback(why));
     } else { cachedT3Token = null; emit(fallback(null)); }
     await new Promise((r) => setTimeout(r, wait));
     wait = Math.min(60000, wait * 2);
   }
 }
 
+const direct = Promise.all(collectors.map(read => read()));
 let out = null;
 let t3Error = null;
 try { out = await fromT3(); } catch (e) { t3Error = e.message; }
 if (out && out.providers.length) saveT3(out);
 else out = fallback(t3Error);
-print(withExtra(out, await fromDevin()));
+print(withExtra(out, (await direct).flat()));
 process.exit(0);
