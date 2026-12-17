@@ -16,7 +16,7 @@ init); nothing of this machine's home, config or session is read or written.
   --keep          leave the container running afterwards (docker exec -it NAME bash)
   --gpu           pass this machine's /dev/dri/renderD128 in (hardware GL for the
                   headless compositor instead of software rendering)
-  --image IMAGE   the base image (default archlinux:latest)
+  --image IMAGE   the base image (default quay.io/archlinux/archlinux:latest)
   --no-hostcache  don't use this machine's /var/cache/pacman/pkg as a read-only
                   package source (it makes a run minutes shorter on a slow line)
   --drop-cache    delete the container package cache volume first
@@ -32,7 +32,7 @@ exit "${1:-2}"
 }
 
 ROOT=$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd)
-COMMITTED=0; KEEP=0; GPU=0; IMAGE=archlinux:latest; HOSTCACHE=1; DROP=0; ONLY=""; OUT=""
+COMMITTED=0; KEEP=0; GPU=0; IMAGE=quay.io/archlinux/archlinux:latest; HOSTCACHE=1; DROP=0; ONLY=""; OUT=""
 while [ $# -gt 0 ]; do
     case $1 in
         --committed) COMMITTED=1 ;;

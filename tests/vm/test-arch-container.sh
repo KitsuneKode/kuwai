@@ -5,7 +5,7 @@ ROOT="$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd)"
 RUNTIME="${CONTAINER_RUNTIME:-$(command -v podman || command -v docker || true)}"
 [ -n "$RUNTIME" ] || { echo "test-arch-container: podman or docker required" >&2; exit 2; }
 
-exec "$RUNTIME" run --rm -v "$ROOT:/src:ro" archlinux:base bash -euo pipefail -c '
+exec "$RUNTIME" run --rm -v "$ROOT:/src:ro" quay.io/archlinux/archlinux:base bash -euo pipefail -c '
     pacman -Syu --noconfirm --needed git python lua jq >/dev/null
     useradd -m tester
     su - tester -c "

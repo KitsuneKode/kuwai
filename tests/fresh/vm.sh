@@ -10,7 +10,7 @@ the login screen would start), Hyprland on a virtual KMS display (bochs VGA), an
 Hyprland 0.57 without a GPU or a screen: a container has no KMS device.
 
 Nothing is downloaded but packages: the guest's disk is built from the
-archlinux:latest docker image plus the linux-zen kernel (once, about 3 GB sparse,
+quay.io/archlinux/archlinux:latest docker image plus the linux-zen kernel (once, about 3 GB sparse,
 kept in the cache directory), each run boots a copy-on-write overlay of it, and
 the guest installs kuwai the way a stranger would (./install.sh --deps --yes).
 Test files go in on a second disk; logs and screenshots come back the same way.
@@ -131,7 +131,7 @@ sync
 echo "KUWAI-FRESH-DONE rc=$rc"
 [ -e /in/interactive ] || { umount /in; poweroff; }
 BOOT
-    docker run --rm --name "kuwai-fresh-build-$$" -e HUID="$(id -u)" -e HGID="$(id -g)" "${hc[@]}" -v kuwai-fresh-pkgcache:/var/cache/pacman/pkg -v "$CACHE:/w" archlinux:latest bash /w/build.sh || { echo "vm: building the base disk failed" >&2; rm -f "$CACHE/base.img"; exit 2; }
+    docker run --rm --name "kuwai-fresh-build-$$" -e HUID="$(id -u)" -e HGID="$(id -g)" "${hc[@]}" -v kuwai-fresh-pkgcache:/var/cache/pacman/pkg -v "$CACHE:/w" quay.io/archlinux/archlinux:latest bash /w/build.sh || { echo "vm: building the base disk failed" >&2; rm -f "$CACHE/base.img"; exit 2; }
     chmod a+r "$CACHE"/vmlinuz "$CACHE"/initramfs.img "$CACHE"/base.img 2>/dev/null
 fi
 

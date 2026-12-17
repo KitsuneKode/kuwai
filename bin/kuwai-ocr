@@ -18,6 +18,13 @@ OK, USAGE, MISSING, EMPTY, UNSUPPORTED = 0, 2, 3, 4, 5
 LIMIT_S = "30"
 TEXT_PAGES = "20"
 SCAN_PAGES = "5"
+DARK_MEAN = 128
+SMALL_SIDE = 400
+SHORT_STRIP = 220
+TINY_STRIP = 80
+MAX_SIDE = 4096
+BORDER = 16
+READER_ENV = {"OMP_THREAD_LIMIT": "2", "OPENBLAS_NUM_THREADS": "1"}
 
 
 class Missing(Exception):
@@ -40,9 +47,10 @@ def need(*tools):
             raise Missing(tool)
 
 
-def run(argv):
+def run(argv, extra_env=None):
+    env = dict(os.environ, **extra_env) if extra_env else None
     try:
-        done = subprocess.run(gentle(argv), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
+        done = subprocess.run(gentle(argv), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, env=env)
     except OSError:
         return ""
     if done.returncode != 0:
@@ -55,9 +63,110 @@ def mime(path):
     return run(["file", "-b", "--mime-type", "--", path]).strip().lower()
 
 
+def plan(width, height, mean):
+    """What a picture needs before tesseract: (invert it, the scale factor).
+
+    Light text on a dark ground is inverted; a small picture or a short strip
+    is enlarged two times (three for a tiny strip), never past MAX_SIDE."""
+    invert = mean < DARK_MEAN
+    factor = 1
+    if width > 0 and height > 0 and (min(width, height) < SMALL_SIDE or height < SHORT_STRIP):
+        factor = 3 if height < TINY_STRIP else 2
+        while factor > 1 and max(width, height) * factor > MAX_SIDE:
+            factor -= 1
+    return invert, factor
+
+
+def prepare_pillow(path, out):
+    try:
+        from PIL import Image, ImageOps, ImageStat
+    except ImportError:
+        return None
+    try:
+        with Image.open(path) as img:
+            img.seek(0)
+            if "A" in img.getbands() or "transparency" in img.info:
+                flat = img.convert("RGBA")
+                ground = Image.new("RGBA", flat.size, (255, 255, 255, 255))
+                img = Image.alpha_composite(ground, flat)
+            probe = img.reduce(max(1, max(img.size) // 256)).convert("L")
+            invert, factor = plan(img.width, img.height, ImageStat.Stat(probe).mean[0])
+            if not invert and factor == 1:
+                return False
+            gray = img.convert("L")
+    except Exception:
+        return False
+    if invert:
+        gray = ImageOps.invert(gray)
+    if factor > 1:
+        lanczos = getattr(Image, "Resampling", Image).LANCZOS
+        gray = gray.resize((gray.width * factor, gray.height * factor), lanczos)
+    gray = ImageOps.expand(gray, border=BORDER, fill=255)
+    gray.save(out, "PNG")
+    return True
+
+
+def magick_tools():
+    if shutil.which("magick"):
+        return ["magick", "identify"], ["magick"]
+    if shutil.which("convert") and shutil.which("identify"):
+        return ["identify"], ["convert"]
+    return None, None
+
+
+def prepare_magick(path, out):
+    identify, convert = magick_tools()
+    if not identify:
+        return False
+    source = os.path.abspath(path) + "[0]"
+    fields = run(identify + ["-format", "%w %h %[fx:mean]", source]).split()
+    try:
+        width, height, mean = int(fields[0]), int(fields[1]), float(fields[2]) * 255
+    except (IndexError, ValueError):
+        return False
+    invert, factor = plan(width, height, mean)
+    if not invert and factor == 1:
+        return False
+    argv = convert + [source, "-colorspace", "Gray"]
+    if invert:
+        argv.append("-negate")
+    if factor > 1:
+        argv += ["-filter", "Lanczos", "-resize", f"{factor * 100}%"]
+    argv += ["-bordercolor", "white", "-border", str(BORDER), "png:" + out]
+    run(argv)
+    return os.path.isfile(out) and os.path.getsize(out) > 0
+
+
+def prepare(path, out):
+    """Write a clearer copy of the picture to out; False when the original is best."""
+    done = prepare_pillow(path, out)
+    if done is None:
+        done = prepare_magick(path, out)
+    return bool(done)
+
+
+def tesseract(path):
+    text = run(["tesseract", path, "-"], READER_ENV)
+    if text.strip():
+        return text
+    return run(["tesseract", path, "-", "--psm", "6"], READER_ENV)
+
+
 def read_image(path):
     need("tesseract")
-    return run(["tesseract", path, "-"])
+    fd, clearer = tempfile.mkstemp(prefix="kuwai-ocr-", suffix=".png")
+    os.close(fd)
+    try:
+        try:
+            use = clearer if prepare(path, clearer) else path
+        except Exception:
+            use = path
+        return tesseract(use)
+    finally:
+        try:
+            os.unlink(clearer)
+        except OSError:
+            pass
 
 
 def read_pdf(path):
@@ -72,7 +181,7 @@ def read_pdf(path):
         out = []
         for name in sorted(os.listdir(pages)):
             if name.endswith(".png"):
-                out.append(run(["tesseract", os.path.join(pages, name), "-"]))
+                out.append(tesseract(os.path.join(pages, name)))
         return "\n".join(t.strip() for t in out if t.strip())
     finally:
         shutil.rmtree(pages, ignore_errors=True)

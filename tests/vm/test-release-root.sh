@@ -8,4 +8,4 @@ TAR=$(mktemp --suffix=.tar)
 trap 'rm -f -- "$TAR"' EXIT
 (cd "$ROOT" && git ls-files -co --exclude-standard -z | xargs -0 -I{} sh -c '[ -e "$1" ] || [ -L "$1" ] && printf "%s\0" "$1"' sh {} | tar --null -cf "$TAR" -T -)
 "$RUNTIME" run --rm -v "$TAR:/kuwai-src.tar:ro" -v "$ROOT/tests/vm/release-root-inside.sh:/check.sh:ro" \
-    archlinux:latest bash /check.sh
+    quay.io/archlinux/archlinux:latest bash /check.sh
