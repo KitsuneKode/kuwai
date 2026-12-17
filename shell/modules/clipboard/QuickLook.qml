@@ -39,7 +39,8 @@ Item {
     property bool finding: false
     property string findQuery: ""
     property int findAt: -1
-    property alias findText: findField.text
+    property string findText: ""
+    onFindTextChanged: if (findField.text !== findText) findField.text = findText
     readonly property string shownText: joinLines ? OcrText.joinLines(detectedText) : detectedText
     readonly property var findHits: finding ? OcrText.findMatches(shownText, findQuery) : []
     readonly property string liveTextPath: OcrText.liveTextPath(entry)
@@ -52,6 +53,7 @@ Item {
         detectedText = "";
         joinLines = false;
         finding = false;
+        findText = "";
         findQuery = "";
         findAt = -1;
         ocrView.contentY = 0;
@@ -71,6 +73,7 @@ Item {
     function closeFind() {
         if (!finding) return;
         finding = false;
+        findText = "";
         findQuery = "";
         findAt = -1;
         ocrText.deselect();
@@ -252,7 +255,10 @@ Item {
                     name: "Find in detected text"
                     description: "Enter goes to the next match, Shift+Enter the previous, Escape closes"
                     tabbable: ql.finding
-                    onTextChanged: if (ql.finding) { ql.findQuery = text; ql.findAt = -1; ql.stepFind(1); }
+                    onTextChanged: {
+                        if (ql.findText !== text) ql.findText = text;
+                        if (ql.finding) { ql.findQuery = text; ql.findAt = -1; ql.stepFind(1); }
+                    }
                     onKeyPressed: event => {
                         if (event.key === Qt.Key_Escape) { ql.closeFind(); event.accepted = true; }
                         else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {

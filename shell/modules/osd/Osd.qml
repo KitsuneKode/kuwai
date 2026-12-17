@@ -37,7 +37,7 @@ Scope {
     // ── What the card is showing ─────────────────────────────────────────
     property string glyph: ""
     property string title: ""
-    property string subtitle: ""          // shown instead of the track
+    property string subtitle: ""
     property string artImage: ""          // the device's photo (DeviceArt), in place of the glyph
     property real accessoryLevel: -1
     property string linkGlyph: ""         // how it's attached: Bluetooth or USB
