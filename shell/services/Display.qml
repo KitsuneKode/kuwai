@@ -465,11 +465,7 @@ Singleton {
                     if (!hdrNow) continue;
                     on[m.name] = true;
                     if (!root.hdrOn[m.name]) {
-                        // The resting notch is under a fullscreen window, so
-                        // the line grows out of it (the same card as a device)
-                        // and IslandBar lifts that card onto the overlay.
-                        const fs = !!(Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.hasFullscreen);
-                        if (fs)
+                        if (Island.filmWs(Hyprland.focusedWorkspace))
                             Moments.showCard({ key: "hdr:" + m.name, glyph: "\u{f0379}", title: "HDR",
                                                state: (w && w.hdr ? w.eotf + (w.maxNits ? " · " + w.maxNits + " nits" : "") + " · " : "") + (m.model || m.name), tone: Theme.yellow, battery: -1, quiet: true }, 2200);
                         else

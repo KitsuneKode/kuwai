@@ -1,7 +1,6 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
-import Quickshell.Hyprland
 import qs.config
 import qs.services
 
@@ -14,11 +13,11 @@ Scope {
         Scope {
             id: one
             required property ShellScreen modelData
-            readonly property var monitor: Hyprland.monitorFor(modelData)
-            readonly property bool film: !!monitor && !!monitor.activeWorkspace && monitor.activeWorkspace.hasFullscreen
+            readonly property bool film: Island.filmOn(modelData)
             readonly property bool mic: Activities.micInUse
             readonly property bool cam: Activities.camInUse
-            readonly property bool wanted: (mic || cam) && film && !Saver.locked && !Saver.showing && !Saver.screensOff
+            readonly property bool rec: Clipboard.recSince > 0
+            readonly property bool wanted: (mic || cam || rec) && film && !Saver.locked && !Saver.showing && !Saver.screensOff
 
             LazyLoader {
                 active: one.wanted
@@ -54,6 +53,13 @@ Scope {
                             Accessible.role: Accessible.Indicator
                             Accessible.name: Meeting.active ? (Meeting.paused ? "Microphone held by a paused meeting" : "Microphone in use by a meeting recording")
                                 : "Microphone in use" + (Activities.micUseSummary ? " · " + Activities.micUseSummary : "")
+                        }
+                        Rectangle {
+                            visible: one.rec
+                            width: Theme.s2; height: width; radius: width / 2
+                            color: Theme.red
+                            Accessible.role: Accessible.Indicator
+                            Accessible.name: "Screen recording active"
                         }
                     }
                 }

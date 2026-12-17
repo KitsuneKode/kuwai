@@ -38,6 +38,7 @@ import "../../services/dictationLive.mjs" as DL
 import "../../services/recordSeat.mjs" as RecordSeat
 import "../../services/stacking.mjs" as Stacking
 import "../../services/keyProbe.mjs" as KeyProbe
+import "../../services/fullscreenState.mjs" as FilmState
 
 Scope {
     id: root
@@ -54,7 +55,7 @@ Scope {
             property var screenWs: monitor ? monitor.activeWorkspace : null
             // This screen, not the focused one: a film on the Acer must not
             // reserve a strip, and must not lift the laptop's notch.
-            readonly property bool screenFullscreen: !!screenWs && screenWs.hasFullscreen
+            readonly property bool screenFullscreen: Island.filmWs(screenWs)
             readonly property string screenName: modelData ? modelData.name : screen ? screen.name : ""
             // The dynamic island floats below the edge (the reference); the
             // notch hangs from it (Settings → Bar & Island → Shape).
@@ -296,8 +297,6 @@ Scope {
             exclusiveZone: showBar && !tucked && !screenFullscreen ? restH + top + (notch ? 2 : 6) : 0
             color: "transparent"
             WlrLayershell.namespace: "kuwai-islandbar"
-            // The resting notch stays under a fullscreen window. A peek, a
-            // warning or a moment lifts this window for that card only.
             readonly property bool voxBelow: Stacking.drawnOn(Island.voxDrawn, screenName)
             WlrLayershell.layer: Stacking.islandLayer({ film: screenFullscreen, overFilm: overFilm, vox: voxBelow, shelf: Stacking.drawnOn(Island.shelves, screenName) }) === "overlay" ? WlrLayer.Overlay : WlrLayer.Top
             readonly property var filmHole: Stacking.filmHole(overFilm && voxBelow && frame.visible && frame.opacity > 0.01, screenW, frame.width, top + frame.height)
@@ -406,7 +405,7 @@ Scope {
                 }
                 function dump(): string {
                     return JSON.stringify({ tucked: win.tucked, outNow: win.outNow, near: win.near, hovered: win.hovered, grown: win.grown, full: win.full,
-                        panelHere: win.panelHere, notchMenuOpen: win.notchMenuOpen, menuArmed: win.menuArmed, bannerHere: win.bannerHere, peekHere: win.peekHere, deviceHere: win.deviceHere,
+                        panelHere: win.panelHere, notchMenuOpen: win.notchMenuOpen, film: win.screenFullscreen, overFilm: win.overFilm, filmPeek: win.filmPeek, menuArmed: win.menuArmed, bannerHere: win.bannerHere, peekHere: win.peekHere, deviceHere: win.deviceHere,
                         peek: Island.peek && Island.peekScreen === win.screenName, activity: restRow.activity, missedUrgent: Notifs.missedUrgent,
                         wantsProximity: win.wantsProximity, nearHover: nearHover.hovered, frameHover: frameHover.hovered, slopHover: surface.slopHover.hovered,
                         overPills: win.overPills, compact: restRow.compact, menus: win.menus, nearOff: nearOff.running, zoneHits: win.zoneHits,
@@ -617,18 +616,17 @@ Scope {
             // release past 18 px or a flick), scroll on it, or right-click.
             // The island then stays at rest until the pointer leaves.
             readonly property bool cardHere: bannerHere || peekHere || deviceHere
-            // Springs included, so the card can finish folding before the
-            // window drops back under the film.
-            // Over a fullscreen window only for that moment: a card, a peek, a
-            // warning, a device — and an agent asking you (Moments.allowed), unless
-            // Settings → fullscreen notifications is off.
-            readonly property bool askingMoment: agentMoment && !!Moments.now && (!!Moments.now.sticky || !!Moments.now.asks) && (Settings.notifFullscreen || "important") === "important"
+            readonly property bool askingMoment: agentMoment && !!Moments.now && (!!Moments.now.sticky || !!Moments.now.asks) && Notifs.fullscreenLevelOk(Moments.now.sticky ? "crit" : "warn", screenFullscreen)
             readonly property string voxScreen: DictationLive.screen === "" ? "" : (Screens.present(DictationLive.screen) ? DictationLive.screen : Screens.focusedName)
             readonly property bool voxHere: DictationLive.inIsland && (voxScreen === "" || voxScreen === screenName)
             readonly property bool voxWords: voxHere && DictationLive.wordsHere(screenName) && restRow.activity === "vox" && !panelHere && !notchMenuOpen && !grown && !cardHere
             Spring { id: wv; tier: win.voxWords ? win.grow : win.shrink; epsilon: 0.001; target: win.voxWords ? 1 : 0 }
             readonly property real voxWordsH: voxWords && surface.voxWordsLoader.item ? surface.voxWordsLoader.item.implicitHeight : 0
-            readonly property bool overFilm: screenFullscreen && (panelHere || notchMenuOpen || mv.value > 0.01 || cardHere || askingMoment || voxHere || nv.value > 0.01 || bv.value > 0.01 || dv.value > 0.01 || wv.value > 0.01)
+            property bool filmPeek: false
+            readonly property bool filmWants: panelHere || notchMenuOpen || grown || cardHere || askingMoment || voxHere || peeked || filmPeek || dropShelf.visible
+            readonly property bool filmFolding: sh.value > 1 || pv.value > 0.01 || mv.value > 0.01 || m.value > 0.01 || nv.value > 0.01 || bv.value > 0.01 || dv.value > 0.01 || wv.value > 0.01
+            readonly property bool overFilm: FilmState.overFilm({ fullscreen: screenFullscreen, wants: filmWants, folding: filmFolding })
+            IslandFilmEdge { win: win }
             property var foldTail: null
             function foldedByWheel() {
                 foldTail = Flick.folded(Date.now(), 1);
@@ -712,7 +710,7 @@ Scope {
             readonly property real peekH: Notifs.peekExpanded ? (peekLoader.item ? Math.min(peekLoader.item.wantH, maxWinH - 40) : 172) : Theme.sp(76) + (peekLoader.item ? peekLoader.item.restGrow : 0)
             readonly property real bannerH: bannerHere && surface.alertLoader.item ? surface.alertLoader.item.implicitHeight : 72
             readonly property real targetW: panelHere ? panelSize.width : notchMenuOpen ? menuSize.width : grown ? hoverSize.width : bannerHere ? Theme.cardW : peekHere ? Theme.cardW : deviceHere ? surface.deviceLoader.cardW : voxWords ? Math.max(restRow.implicitWidth + 32, Theme.cardW) : restRow.implicitWidth + 32
-            readonly property bool filmRest: screenFullscreen && !panelHere && !notchMenuOpen && !grown && !cardHere && !askingMoment && !voxHere
+            readonly property bool filmRest: screenFullscreen && !filmWants
             readonly property real cardH: surface.deviceLoader.item ? Math.min(maxWinH - 40, Math.max(84, surface.deviceLoader.item.implicitHeight)) : 84
             readonly property real targetH: panelHere ? panelSize.height : notchMenuOpen ? menuSize.height : grown ? hoverSize.height : bannerHere ? bannerH : peekHere ? peekH : deviceHere ? cardH : filmRest ? 0 : restH + voxWordsH
             // Published so surfaces that grow out of the island (the HUD, the

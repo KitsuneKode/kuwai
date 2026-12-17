@@ -275,7 +275,7 @@ Scope {
             color: "transparent"
             mask: Region {}
             WlrLayershell.namespace: "kuwai.scrim"
-            WlrLayershell.layer: WlrLayer.Top
+            WlrLayershell.layer: Island.filmOn(modelData) ? WlrLayer.Overlay : WlrLayer.Top
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
             // A spotlight from the bell: darkest far away, lighter toward the
             // card, and nothing under the card itself (its glass shows the

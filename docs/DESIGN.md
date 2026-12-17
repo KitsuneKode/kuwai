@@ -190,7 +190,14 @@ grouped and quiet. Each event reaches you once, in one place
   film: the notch takes what `notifFullscreen` allows and the rest wait in
   the centre. A panel covering the island turns a notch row into a toast;
   the Agents panel open sends an agent's to the centre, where the panel
-  already shows it. Without the island as the bar an agent's is a toast.
+  already shows it. Without the island as the bar an agent's is a toast,
+  and over a film only one `notifFullscreen` allows.
+- **A film is true fullscreen** (`fullscreen` 2 or 3: a movie, a game,
+  F11), never a maximized window, which keeps the bar, its strip and the
+  idle timer (`services/fullscreenState.mjs`, `Island.filmOn`). Over a film
+  the resting notch hides; a 320 ms dwell on the top-centre edge, the peek
+  key, a card or a drop shelf lifts it onto the overlay, and it folds back
+  into the edge before dropping under the film again.
 - **One event, one row.** kittymux is the host's source for agents in kitty:
   a kitty notification carrying an agent's own words ("Approval requested",
   "Agent turn complete", a title naming the agent) is that event's echo. Done

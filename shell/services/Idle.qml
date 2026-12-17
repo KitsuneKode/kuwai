@@ -20,6 +20,7 @@ import qs.config
 import "idleLadder.mjs" as Ladder
 import "idleRules.mjs" as Rules
 import "screentime.mjs" as ST
+import "fullscreenState.mjs" as FilmState
 
 Singleton {
     id: root
@@ -74,7 +75,7 @@ Singleton {
     readonly property bool dictating: Activities.voxBusy && dictationLive
     readonly property var shownWorkspaces: Hyprland.monitors.values.filter(m => m.activeWorkspace).map(m => m.activeWorkspace.id)
     readonly property var fullscreenSpaces: Hyprland.workspaces.values.filter(w => w.hasFullscreen
-        && Hyprland.monitors.values.some(m => m.activeWorkspace === w)).map(w => ({ id: w.id, hasFullscreen: true }))
+        && Hyprland.monitors.values.some(m => m.activeWorkspace === w) && FilmState.workspaceHasTrueFullscreen(w, Hyprland.toplevels.values)).map(w => ({ id: w.id, hasFullscreen: true }))
     readonly property bool rulesOn: Settings.idleAllowApps.length > 0 || Settings.idleDenyApps.length > 0
     function windowsNow() {
         return Hyprland.toplevels.values.filter(t => t && t.workspace).map(t => {
@@ -82,7 +83,7 @@ Singleton {
             return {
                 cls: String((t.wayland && t.wayland.appId) || o.class || o.initialClass || ""),
                 workspace: t.workspace.id,
-                fullscreen: !!(t.wayland && t.wayland.fullscreen) || Number(o.fullscreen) > 0
+                fullscreen: !!(t.wayland && t.wayland.fullscreen) || Number(o.fullscreen) >= 2
             };
         });
     }

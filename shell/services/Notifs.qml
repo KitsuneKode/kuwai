@@ -247,7 +247,7 @@ Singleton {
     }
 
     function rank(i) { return Triage.rankOf(i); }
-    readonly property bool fullscreenNow: !!Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.hasFullscreen
+    readonly property bool fullscreenNow: Island.filmWs(Hyprland.focusedWorkspace)
     function fullscreenRankOk(i, fullscreen = fullscreenNow) { return !fullscreen || Triage.fullscreenAllows(Settings.notifFullscreen, rank(i), muted); }
     function fullscreenLevelOk(level, fullscreen) { return !fullscreen || Triage.fullscreenAllows(Settings.notifFullscreen, Triage.levelRank(level), muted); }
     function fullscreenCardOk(card, fullscreen) { return !fullscreen || Triage.fullscreenAllows(Settings.notifFullscreen, Triage.cardRank(card), muted); }

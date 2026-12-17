@@ -26,6 +26,7 @@ import qs.config
 import qs.services
 import "toastLanes.mjs" as Lanes
 import "../../services/notchKeys.mjs" as NK
+import "../../services/fullscreenState.mjs" as FilmState
 
 Scope {
     id: root
@@ -150,10 +151,12 @@ Scope {
                 function offsetOf(index) { return Lanes.offsetOf(live, index, Theme.stackGap); }
                 readonly property var monitor: Hyprland.monitorFor(modelData)
                 property var screenWs: monitor ? monitor.activeWorkspace : null
-                readonly property bool overFilm: !!screenWs && screenWs.hasFullscreen
+                readonly property bool overFilm: Island.filmWs(screenWs)
+                readonly property bool allowOverFilm: FilmState.toastsAllowedOverFilm({ typing: root.typing > 0 && here, pinned: root.pinnedOpen && keys, ranksOk: live.map(i => Notifs.fullscreenRankOk(i, true)) })
+                readonly property bool shown: FilmState.toastsShown({ film: overFilm, allowed: allowOverFilm })
 
                 screen: modelData
-                visible: !overFilm
+                visible: shown
 
             anchors.top: true
             anchors.right: true
@@ -168,8 +171,8 @@ Scope {
             readonly property real islandW: root.islandWidth(modelData ? modelData.name : "")
 
             WlrLayershell.namespace: "kuwai-notifs"
-            WlrLayershell.layer: root.typing > 0 || root.pinnedOpen ? WlrLayer.Overlay : WlrLayer.Top
-            WlrLayershell.keyboardFocus: root.typing > 0 && win.here ? WlrKeyboardFocus.Exclusive : (root.pinnedOpen && win.keys ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None)
+            WlrLayershell.layer: (overFilm && allowOverFilm) || root.typing > 0 || root.pinnedOpen ? WlrLayer.Overlay : WlrLayer.Top
+            WlrLayershell.keyboardFocus: FilmState.toastsTakeKeys({ shown: win.shown, wants: (root.typing > 0 && win.here) || (root.pinnedOpen && win.keys) }) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
             mask: Region { item: hitArea }
 

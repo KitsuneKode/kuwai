@@ -230,7 +230,9 @@ export function placeFor(i, ctx) {
     if (isAgent(i)) {
         if (c.agentsOpen) return "centre";
         if (c.bar === "island" && !c.covered) return "notch";
-        return c.centerOpen || c.muted || c.fullscreen ? "centre" : "side";
+        if (c.centerOpen || c.muted) return "centre";
+        if (c.fullscreen) return fullscreenAllows(c.fullscreenMode, rankOf(i), c.muted) ? "side" : "centre";
+        return "side";
     }
     if (c.centerOpen) return "centre";
     if (c.muted && kind !== "critical") return "centre";

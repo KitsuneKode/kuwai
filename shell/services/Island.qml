@@ -25,6 +25,7 @@ import "panelCounts.mjs" as PanelCounts
 import "newWindow.mjs" as NewWindow
 import "panelToggle.mjs" as PanelToggle
 import "stacking.mjs" as Stacking
+import "fullscreenState.mjs" as FilmState
 
 Singleton {
     id: root
@@ -150,9 +151,26 @@ Singleton {
         stdinEnabled: true
     }
     function stageShelf(stage) { shelfStage = Object.assign({ screen: "", mode: "keep", paths: [], text: "", note: "" }, stage || {}); }
+    function filmWs(ws) { return FilmState.workspaceHasTrueFullscreen(ws, Hyprland.toplevels.values); }
     function filmOn(screen) {
         const m = screen ? Hyprland.monitorFor(screen) : null;
-        return !!m && !!m.activeWorkspace && m.activeWorkspace.hasFullscreen;
+        return !!m && filmWs(m.activeWorkspace);
+    }
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) {
+            if (event.name === "fullscreen" || event.name === "openwindow") { filmLook.always = true; filmLook.restart(); }
+            else if (event.name === "movewindowv2" || event.name === "workspacev2" || event.name === "activespecialv2") filmLook.restart();
+        }
+    }
+    Timer {
+        id: filmLook
+        property bool always: false
+        interval: 40
+        onTriggered: {
+            if (always || Hyprland.monitors.values.some(m => !!m.activeWorkspace && m.activeWorkspace.hasFullscreen)) Hyprland.refreshToplevels();
+            always = false;
+        }
     }
     function voxLayer(screen) { return Stacking.voxLayer(filmOn(screen)) === "overlay" ? WlrLayer.Overlay : WlrLayer.Top; }
     function setRestShape(screenName, w, h, top, notch) {
