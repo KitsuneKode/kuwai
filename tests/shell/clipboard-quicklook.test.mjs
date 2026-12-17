@@ -45,6 +45,8 @@ function fixture(entry) {
     const Clipboard = {
         run: (args, input) => writes.push([args, input]),
         ocr: (item, done) => requests.push({ item, done }),
+        probes: 0,
+        probeLiveText() { Clipboard.probes++; },
     };
     const panel = functions(dir + "ClipboardPanel.qml", ["run"], {
         entry, shots: !!entry.shot, dictation: false, mode: "browse", qlOpen: false,
@@ -54,10 +56,11 @@ function fixture(entry) {
     });
     const ql = functions(dir + "QuickLook.qml", ["detectText", "resetText", "closeText", "copyText"], {
         panel, entry, Clipboard, open: true, masked: false, ocrOpen: false, detecting: false,
-        detectedText: "", ocrRequest: 0, ocrView: {}, ocrText: { selectedText: "" },
+        detectedText: "", ocrRequest: 0, ocrView: {}, finding: false, liveTextPath: entry.shot ? entry.path || "" : "", ocrText: { selectedText: "" },
         rawView: { visible: true }, richView: { visible: false },
         editor: { selectedText: "" }, richText: { selectedText: "" },
     });
+    Object.defineProperty(ql, "shownText", { get: () => ql.detectedText });
     panel.quickLook = ql.ql = ql;
     const Qt = new Proxy({ ControlModifier: 1, ShiftModifier: 2, AltModifier: 4 }, {
         get: (object, key) => object[key] ?? key,
@@ -68,7 +71,7 @@ function fixture(entry) {
         keys.key(event);
         expect(event.accepted).toBe(true);
     }
-    return { panel, ql, press, writes, requests, messages };
+    return { panel, ql, press, writes, requests, messages, Clipboard };
 }
 
 test("Ctrl+C copies only visible raw, edited or rendered text, preserving whitespace", () => {
@@ -116,8 +119,9 @@ test("indexed screenshot opens instantly, selection and all are explicit, Esc ba
 
 for (const entry of [{ kind: "image", id: "9" }, { kind: "image", shot: true, path: "/shots/a #1.png", ocr: "" }]) {
     test(`OCR for ${entry.path || entry.id} ignores stale replies and never auto-copies`, () => {
-        const { ql, requests, press, writes } = fixture(entry);
+        const { ql, requests, press, writes, Clipboard } = fixture(entry);
         press("O");
+        expect(Clipboard.probes).toBe(entry.shot ? 1 : 0);
         expect(ql.detecting).toBe(true);
         press("C", 3);
         press("Escape", 0);

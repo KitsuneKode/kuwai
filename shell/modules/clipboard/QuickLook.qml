@@ -15,6 +15,7 @@ import qs.config
 import qs.components
 import qs.components.ui as Ui
 import qs.services
+import "ocrText.mjs" as OcrText
 
 Item {
     id: ql
@@ -34,6 +35,13 @@ Item {
     property bool detecting: false
     property string detectedText: ""
     property int ocrRequest: 0
+    property bool joinLines: false
+    property bool finding: false
+    property string findQuery: ""
+    property int findAt: -1
+    readonly property string shownText: joinLines ? OcrText.joinLines(detectedText) : detectedText
+    readonly property var findHits: finding ? OcrText.findMatches(shownText, findQuery) : []
+    readonly property string liveTextPath: OcrText.liveTextPath(entry)
     readonly property bool canEdit: !!entry && !editing && !masked && !isImage && !isColor && !["file", "files"].includes(entry.kind)
 
     function resetText() {
@@ -41,7 +49,41 @@ Item {
         ocrOpen = false;
         detecting = false;
         detectedText = "";
+        joinLines = false;
+        finding = false;
+        findQuery = "";
+        findAt = -1;
         ocrView.contentY = 0;
+    }
+    function toggleJoin() {
+        if (!ocrOpen || !detectedText) return;
+        joinLines = !joinLines;
+        findAt = -1;
+        if (finding) stepFind(1);
+    }
+    function openFind() {
+        if (!ocrOpen || !detectedText) return;
+        finding = true;
+        findField.text = findQuery;
+        findField.take(true);
+    }
+    function closeFind() {
+        if (!finding) return;
+        finding = false;
+        findQuery = "";
+        findAt = -1;
+        ocrText.deselect();
+        ql.forceActiveFocus();
+    }
+    function stepFind(dir) {
+        const hits = findHits;
+        findAt = OcrText.stepMatch(findAt, hits.length, dir);
+        if (findAt < 0) { ocrText.deselect(); return; }
+        const hit = hits[findAt];
+        ocrText.select(hit.start, hit.end);
+        const r = ocrText.positionToRectangle(hit.start);
+        if (r.y < ocrView.contentY || r.y + r.height > ocrView.contentY + ocrView.height)
+            ocrView.contentY = Math.max(0, Math.min(ocrView.contentHeight - ocrView.height, r.y - ocrView.height / 3));
     }
     function closeText() {
         resetText();
@@ -51,6 +93,7 @@ Item {
         if (!entry || entry.kind !== "image" || detecting || detectedText) return;
         const request = ++ocrRequest;
         ocrOpen = true;
+        if (liveTextPath) Clipboard.probeLiveText();
         detectedText = entry.shot && entry.ocr ? entry.ocr : "";
         if (detectedText.trim()) return;
         detectedText = "";
@@ -67,7 +110,7 @@ Item {
     }
     function copyText(all) {
         if (!open || masked || (all && !ocrOpen)) return;
-        const selected = ocrOpen ? (all ? detectedText : ocrText.selectedText)
+        const selected = ocrOpen ? (all ? shownText : ocrText.selectedText)
                        : richView.visible ? richText.selectedText : rawView.visible ? editor.selectedText : "";
         if (!selected) return;
         Clipboard.run(["copy-text", "-"], selected);
@@ -195,9 +238,41 @@ Item {
                 weight: Theme.wSemibold
                 wrapMode: Text.Wrap
             }
+            Item {
+                id: findBar
+                visible: ql.finding
+                anchors { left: parent.left; right: parent.right; top: heading.bottom; leftMargin: Theme.s4; rightMargin: Theme.s4; topMargin: visible ? Theme.s2 : 0 }
+                height: visible ? Theme.sp(36) : 0
+                Ui.SearchField {
+                    id: findField
+                    anchors { left: parent.left; right: findCount.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
+                    height: parent.height
+                    placeholder: "Find in text"
+                    name: "Find in detected text"
+                    description: "Enter goes to the next match, Shift+Enter the previous, Escape closes"
+                    tabbable: ql.finding
+                    onTextChanged: if (ql.finding) { ql.findQuery = text; ql.findAt = -1; ql.stepFind(1); }
+                    onKeyPressed: event => {
+                        if (event.key === Qt.Key_Escape) { ql.closeFind(); event.accepted = true; }
+                        else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                            ql.stepFind((event.modifiers & Qt.ShiftModifier) ? -1 : 1);
+                            event.accepted = true;
+                        }
+                        else if (event.key === Qt.Key_F && (event.modifiers & Qt.ControlModifier)) { findField.selectAll(); event.accepted = true; }
+                    }
+                }
+                Label {
+                    id: findCount
+                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                    text: OcrText.matchLabel(ql.findAt, ql.findHits.length, ql.findQuery)
+                    size: Theme.tFootnote
+                    color: Theme.textSecondary
+                    tabular: true
+                }
+            }
             Flickable {
                 id: ocrView
-                anchors { top: heading.bottom; bottom: actions.top; left: parent.left; right: parent.right; margins: Theme.s4 }
+                anchors { top: findBar.bottom; bottom: actions.top; left: parent.left; right: parent.right; margins: Theme.s4 }
                 clip: true
                 contentHeight: ocrText.implicitHeight
                 boundsBehavior: Flickable.StopAtBounds
@@ -209,7 +284,7 @@ Item {
                     persistentSelection: true
                     textFormat: Text.PlainText
                     wrapMode: TextEdit.Wrap
-                    text: ql.detectedText
+                    text: ql.shownText
                     color: Theme.textPrimary
                     selectionColor: editor.selectionColor
                     font.family: Theme.fontText
@@ -245,6 +320,32 @@ Item {
                     size: Theme.tSub
                     enabled: ql.detectedText !== ""
                     onClicked: ql.copyText(true)
+                }
+                Ui.Button {
+                    text: ql.joinLines ? "Keep lines" : "Join lines"
+                    label: ql.joinLines ? "Keep the line breaks (J)" : "Join wrapped lines (J)"
+                    size: Theme.tSub
+                    kind: "quiet"
+                    enabled: ql.detectedText !== ""
+                    onClicked: ql.toggleJoin()
+                }
+                Ui.Button {
+                    text: "Find"
+                    label: "Find in text (Ctrl+F)"
+                    icon: "magnifying-glass"
+                    size: Theme.tSub
+                    kind: "quiet"
+                    enabled: ql.detectedText !== ""
+                    onClicked: ql.finding ? ql.closeFind() : ql.openFind()
+                }
+                Ui.Button {
+                    visible: ql.liveTextPath !== "" && Clipboard.liveTextBin !== ""
+                    text: "Live Text"
+                    label: "Select text on the picture in Reaper"
+                    icon: "cursor-text"
+                    size: Theme.tSub
+                    kind: "quiet"
+                    onClicked: Clipboard.liveText(ql.liveTextPath)
                 }
                 Ui.Button {
                     text: "Close text"

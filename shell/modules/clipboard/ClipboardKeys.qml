@@ -84,6 +84,21 @@ QtObject {
         }
         if (panel.qlOpen && panel.quickLook) {
             const look = panel.quickLook;
+            if (k === Qt.Key_Escape && look.finding) {
+                look.closeFind();
+                event.accepted = true;
+                return;
+            }
+            if (look.ocrOpen && ctrl && !alt && !shift && k === Qt.Key_F) {
+                look.openFind();
+                event.accepted = true;
+                return;
+            }
+            if (look.ocrOpen && !look.finding && !ctrl && !alt && !shift && k === Qt.Key_J) {
+                look.toggleJoin();
+                event.accepted = true;
+                return;
+            }
             if (k === Qt.Key_Escape && look.ocrOpen) {
                 look.closeText();
                 event.accepted = true;

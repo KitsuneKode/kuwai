@@ -17,6 +17,7 @@
     "shell/config/dictationPalette.mjs",
     "shell/config/settingsState.mjs",
     "shell/config/tr.mjs",
+    "shell/modules/clipboard/ocrText.mjs",
     "shell/modules/island/hoverCard.mjs",
     "shell/modules/island/islandCarousel.mjs",
     "shell/modules/island/islandGestures.mjs",

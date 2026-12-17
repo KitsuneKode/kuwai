@@ -1006,6 +1006,24 @@ Singleton {
         if (e.shot) captureCommand([Paths.bin + "/kuwai-ocr", e.path], cb);
         else capture(["ocr", ref(e)], cb);
     }
+    property string liveTextBin: ""
+    property bool liveTextProbed: false
+    function probeLiveText() {
+        if (liveTextProbed) return;
+        liveTextProbed = true;
+        liveTextProbe.running = true;
+    }
+    function liveText(path) {
+        if (!liveTextBin || !path) return;
+        Apps.run([liveTextBin, "--ocr-select", path]);
+    }
+    Process {
+        id: liveTextProbe
+        command: ["sh", "-c", 'p=$(command -v reaper-overlay) && grep -qaF -- --ocr-select "$p" && printf %s "$p"']
+        stdout: StdioCollector {
+            onStreamFinished: root.liveTextBin = text.startsWith("/") ? text.trim() : ""
+        }
+    }
     function save(e, cb) { capture(["save", ref(e)], cb); }
     function capture(args, cb) { captureCommand([root.bin, ...args], cb); }
     function captureCommand(command, cb) {
