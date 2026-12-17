@@ -51,12 +51,22 @@ while [ $# -gt 0 ]; do
     shift
 done
 
+if [[ -n "$TAG" && ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    echo "kuwai-setup: expected a tag like v1.2.3" >&2
+    exit 2
+fi
 fprs=$(/usr/bin/python3 -I "$VERIFY" signers "$SIGNERS") || exit 1
 CACHE=${XDG_CACHE_HOME:-$HOME/.cache}/kuwai/releases
-mkdir -p "$CACHE" && chmod 700 "$CACHE"
-STAGE=$(mktemp -u "$CACHE/${TAG:-newest}.XXXXXX")
+if [ -L "${CACHE%/*}" ] || [ -L "$CACHE" ]; then
+    echo "kuwai-setup: refusing a linked release cache" >&2
+    exit 1
+fi
+(umask 077 && mkdir -p -- "$CACHE")
+chmod 700 -- "$CACHE"
+WORK=$(mktemp -d -- "$CACHE/${TAG:-newest}.XXXXXXXX")
+STAGE=$WORK/tree
 KEEP=0
-cleanup() { [ $KEEP = 1 ] || rm -rf -- "$STAGE"; }
+cleanup() { [ $KEEP = 1 ] || rm -rf -- "$WORK"; }
 trap cleanup EXIT
 
 if [ "$MODE" = prepare ]; then exec 3>&1 1>&2; fi
@@ -65,6 +75,34 @@ info=$(/usr/bin/python3 -I "$VERIFY" fetch "$SOURCE" ${TAG:+"$TAG"} --signers "$
     || { echo "kuwai-setup: nothing was installed." >&2; exit 1; }
 field() { /usr/bin/python3 -I -c 'import json, sys; print(json.loads(sys.argv[1])[sys.argv[2]])' "$info" "$1"; }
 name=$(field name); digest=$(field digest); signer=$(field signer)
+/usr/bin/python3 -I - "$STAGE" "$digest" <<'PYTHON'
+import os
+import re
+import sys
+from pathlib import Path
+
+tree = Path(sys.argv[1])
+if not re.fullmatch("[0-9a-f]{64}", sys.argv[2]) or tree.is_symlink() or not tree.is_dir():
+    sys.exit("kuwai-setup: invalid release tree or SHA-256 digest")
+
+def fail(error):
+    sys.exit("kuwai-setup: cannot inspect the checked release")
+
+for folder, dirs, files in os.walk(tree, onerror=fail):
+    parent = Path(folder)
+    if parent == tree:
+        dirs.remove(".git")
+    for name in dirs + files:
+        path = parent / name
+        if not path.is_symlink():
+            continue
+        target = os.readlink(path)
+        if parent == tree / "bin/compat" and re.fullmatch(r"\.\./kuwai[-a-z0-9]*", target):
+            dest = tree / "bin" / target[3:]
+            if not dest.is_symlink() and dest.is_file():
+                continue
+        sys.exit("kuwai-setup: refusing an unsafe link in the release")
+PYTHON
 echo "Verified kuwai $name: signed by $signer; every file is the one the signature names (tree sha256 $digest)."
 
 if [ $MODE = verify ]; then
