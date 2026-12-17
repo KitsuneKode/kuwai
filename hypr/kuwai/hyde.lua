@@ -37,7 +37,7 @@ group("Pickers")
 bind("SUPER + SHIFT + A", "Rofi style", rofi(hyde("rofiselect.sh")))
 
 group("Theming")
-bind("SUPER + SHIFT + R", "Wallbash mode", rofi(hyde("wallbashtoggle.sh") .. " -m"), { locked = true })
+bind("SUPER + SHIFT + R", "Wallbash mode", rofi(hyde("wallbashtoggle.sh") .. " -m"))
 bind("SUPER + SHIFT + U", "Lock screen layout", rofi(hyde("hyprlock.sh") .. " --select"))
 
 group("Utilities")

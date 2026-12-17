@@ -13,9 +13,10 @@ local function stub()
 	})
 end
 
-local live = {}
+local live, reject = {}, nil
 _G.hl = stub()
 rawset(hl, 'bind', function(keys, d, opts)
+	if reject == keys then error("invalid chord") end
 	local b = { keys = keys, d = d, opts = opts }
 	b.remove = function(self)
 		live[self] = nil
@@ -148,5 +149,64 @@ M.apply()
 assert(bound('F7') == 1 and bound('F8') == 1 and not M.hidden[K.bind_id('F7')], 'switching back binds them again')
 assert(bound('F9') == 1 and bound('F10') == 1 and released('F9') == 1 and released('F10') == 1, 'F9 and F10 come back with their key-up binds')
 
+for n = 1, 10 do
+	assert(K.bind_id('SUPER+' .. (n % 10)) == K.bind_id('SUPER+code:' .. (n + 9)))
+end
+for _, key in ipairs({ 'SUPER + L', 'F9', 'F10', 'CTRL + F12' }) do
+	write({ 'SUPER+E\t' .. key .. '\tFiles' })
+	M.apply()
+	assert(bound(key) == 1 and bound('SUPER+E') == 1 and M.current(files) == files.keys, key)
+	assert(released(key) == (key == 'SUPER + L' and 0 or 1))
+end
+
+write({ 'SUPER+E\tSUPER + ALT + F12\tFiles' })
+M.apply()
+reject = 'SUPER + T'
+write({ 'SUPER+E\tSUPER + T\tFiles', 'SUPER+L\tSUPER + ALT + F11\tLock' })
+M.apply()
+assert(bound('SUPER + ALT + F12') == 1 and M.current(files) == 'SUPER + ALT + F12')
+assert(bound('SUPER + T') == 1 and bound('SUPER + L') == 1 and bound('SUPER + ALT + F11') == 0)
+reject = nil
+write({ 'SUPER+L\tSUPER + E\tLock', 'SUPER+T\tSUPER + E\tTerminal' })
+M.apply()
+assert(bound('SUPER + L') == 1 and bound('SUPER + T') == 1)
+write({ 'SUPER+1\tSUPER + T\tWorkspace 1', 'SUPER+T\tSUPER + 1\tTerminal' })
+M.apply()
+assert(bound('SUPER + T') == 1 and bound('SUPER + 1') == 1)
+assert(select(2, bound('SUPER + 1')).d == K.bind_spec[entry('Terminal').id].d)
+
+local getenv = os.getenv
+local runtime = dir
+os.getenv = function(k)
+	if k == 'XDG_RUNTIME_DIR' then return runtime end
+	return getenv(k)
+end
+local original_load = K.load
+K.load = function(name) if name == 'kuwai.keys' then return M end end
+K.load_user = function() end
+dofile('hypr/init.lua')
+K.load = original_load
+local path = dir .. '/kuwai/palette.json'
+assert(K.read(path) == kuwai.palette(true) and not K.exists(path .. '.tmp'))
+local first = K.read(path)
+write({ 'SUPER+E\t\tFiles' })
+kuwai.keys_apply()
+assert(K.read(path) ~= first and K.read(path) == kuwai.palette(true))
+assert(K.read(path):find('"text":"Files","keys":""', 1, true))
+runtime = ''
+os.remove(path)
+kuwai.keys_apply()
+assert(not K.exists(path))
+os.getenv = getenv
+
+local id = K.bind_id('CTRL + F12')
+K.unbind('CTRL + F12')
+assert(not K.palette_index[id] and not K.bind_spec[id] and not K.bind_spec[id .. '#release'])
+assert(not kuwai.palette(true):find('Hold to talk', 1, true))
+K.bind('CTRL + 1', 'Same', 'true')
+K.bind('CTRL + code:10', 'Same', 'true')
+assert(#K.conflicts == 1 and bound('CTRL + 1') == 1)
+K.unbind('CTRL + code:10')
+assert(bound('CTRL + 1') == 0)
 os.execute('rm -rf ' .. dir)
 print('keys fixtures pass')

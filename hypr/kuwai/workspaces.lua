@@ -1,4 +1,5 @@
 local K = require("kuwai.core")
+local A = require("kuwai.actions")
 
 local W = {}
 local dsp = hl.dsp
@@ -250,60 +251,114 @@ local function last_window(id)
 	return best
 end
 
+local function dismiss_special(m)
+	local sp = m and (m.special_workspace or m.active_special_workspace)
+	local name = sp and sp.name or ""
+	if name ~= "" then
+		hl.dispatch(dsp.workspace.toggle_special((name:gsub("^special:", ""))))
+		return true
+	end
+end
+
+local function focus_slot(m, id)
+	local w = last_window(id)
+	hl.dispatch(w and dsp.focus({ window = "address:" .. tostring(w.address) }) or dsp.focus({ monitor = m.name }))
+end
+
 local function land(m, id)
 	if showing(m) ~= id then
 		hl.dispatch(dsp.focus({ workspace = id }))
 	else
-		local w = last_window(id)
-		K.config({ cursor = { no_warps = true } })
-		hl.dispatch(w and dsp.focus({ window = "address:" .. tostring(w.address) }) or dsp.focus({ monitor = m.name }))
-		K.config({ cursor = { no_warps = false } })
+		A.with_no_warps(function() focus_slot(m, id) end)
 	end
-	local now = monitor_named(m.name)
-	local sp = now and (now.special_workspace or now.active_special_workspace)
-	local name = sp and sp.name or ""
-	if name ~= "" then
-		hl.dispatch(dsp.workspace.toggle_special((name:gsub("^special:", ""))))
-	end
+	dismiss_special(monitor_named(m.name))
 end
-
-local prev_desktop
 
 function W.go(n, on)
 	n = math.max(1, math.min(10, n))
 	local here = on or hl.get_active_monitor()
-	local put = on and land or show
 	if not desktops() then
+		local put = on and land or show
 		put(here, W.base(here) + n)
 		return
 	end
 	local was = W.current()
-	K.config({ cursor = { no_warps = true } })
-	for _, m in ipairs(hl.get_monitors() or {}) do
-		if not here or m.name ~= here.name then
-			show(m, W.base(m) + n)
+	A.with_no_warps(function()
+		for _, m in ipairs(hl.get_monitors() or {}) do
+			if not here or m.name ~= here.name then
+				show(m, W.base(m) + n)
+			end
 		end
-	end
-	if here then
-		put(here, W.base(here) + n)
-	end
-	K.config({ cursor = { no_warps = false } })
+		if here then
+			local id = W.base(here) + n
+			if showing(here) == id then
+				focus_slot(here, id)
+			else
+				show(here, id)
+			end
+			if on then
+				dismiss_special(monitor_named(here.name))
+			end
+		end
+	end)
 	if was ~= n then
-		prev_desktop = was
+		K.set_state("desktop_prev", was)
 	end
 	K.set_state("desktop", n)
 end
 
+function W.back(here)
+	if desktops() then
+		local prev = tonumber(K.state.desktop_prev)
+		if prev then
+			W.go(prev, here)
+		end
+	else
+		hl.dispatch(dsp.focus({ workspace = "previous_per_monitor" }))
+	end
+end
+
+local function occupied()
+	local busy = {}
+	for _, ws in ipairs(hl.get_workspaces() or {}) do
+		if ws.id and (ws.windows or 0) > 0 then
+			busy[ws.id] = true
+		end
+	end
+	return busy
+end
+
+local function next_slot(here, mons, n)
+	local busy = occupied()
+	for i, m in ipairs(mons) do
+		if m.name == here.name then
+			for step = 1, #mons - 1 do
+				local target = mons[(i + step - 1) % #mons + 1]
+				local id = W.base(target) + n
+				if showing(target) == id or busy[id] then
+					show(target, id)
+					focus_slot(target, id)
+					return
+				end
+			end
+			hl.dispatch(dsp.focus({ monitor = mons[i % #mons + 1].name }))
+			return
+		end
+	end
+end
+
 function W.focus(n)
 	return function()
-		if showing(hl.get_active_monitor()) ~= W.ws(n) then
+		local here = hl.get_active_monitor()
+		if showing(here) ~= W.ws(n) then
 			W.go(n)
-		elseif desktops() then
-			if prev_desktop then
-				W.go(prev_desktop)
+		elseif not dismiss_special(here) then
+			local mons = A.monitors_by_x()
+			if K.feature("per_monitor_ws") and #mons >= 2 then
+				A.with_no_warps(function() next_slot(here, mons, n) end, false)
+			else
+				W.back(here)
 			end
-		else
-			hl.dispatch(dsp.focus({ workspace = W.ws(n) }))
 		end
 	end
 end
@@ -343,12 +398,7 @@ end
 
 function W.busy(delta)
 	return function()
-		local busy = {}
-		for _, ws in ipairs(hl.get_workspaces() or {}) do
-			if ws.id and (ws.windows or 0) > 0 then
-				busy[ws.id] = true
-			end
-		end
+		local busy = occupied()
 		local base = W.base()
 		local function is_busy(n)
 			if busy[base + n] then
@@ -379,12 +429,7 @@ end
 function W.empty()
 	return function()
 		local base = W.base()
-		local used = {}
-		for _, ws in ipairs(hl.get_workspaces() or {}) do
-			if ws.id and (ws.windows or 0) > 0 then
-				used[ws.id] = true
-			end
-		end
+		local used = occupied()
 		for n = 1, 10 do
 			local empty = not used[base + n]
 			if empty and desktops() then
@@ -689,8 +734,8 @@ local function owned(id, mons)
 	end
 end
 local homes = {}
-for addr, id in (K.state["wshomes"] or ""):gmatch("([%w]+)=(%d+)") do
-	homes[addr] = tonumber(id)
+for addr, home, temp in (K.state["wshomes"] or ""):gmatch("([%w]+)=(%d+):(%d+)") do
+	homes[addr] = { home = tonumber(home), temp = tonumber(temp) }
 end
 hl.on("hyprland.start", function()
 	homes = {}
@@ -700,8 +745,8 @@ hl.on("hyprland.start", function()
 end)
 local function save_homes()
 	local parts = {}
-	for addr, id in pairs(homes) do
-		parts[#parts + 1] = addr .. "=" .. id
+	for addr, place in pairs(homes) do
+		parts[#parts + 1] = addr .. "=" .. place.home .. ":" .. place.temp
 	end
 	K.set_state("wshomes", #parts > 0 and table.concat(parts, ";") or nil)
 end
@@ -745,8 +790,10 @@ hl.on("monitor.removed", function()
 			local id = wsid(w)
 			if id and id > 0 and not owned(id, mons) then
 				local n = (id - 1) % 10 + 1
-				homes[tostring(w.address)] = homes[tostring(w.address)] or id
-				hl.dispatch(dsp.window.move({ window = "address:" .. tostring(w.address), workspace = base + n, follow = false }))
+				local addr, dest = tostring(w.address), base + n
+				local old = homes[addr]
+				homes[addr] = { home = old and old.temp == id and old.home or id, temp = dest }
+				hl.dispatch(dsp.window.move({ window = "address:" .. addr, workspace = dest, follow = false }))
 				moved = true
 			end
 		end
@@ -765,24 +812,17 @@ hl.on("monitor.added", function(m)
 		for _, w in ipairs(hl.get_windows() or {}) do
 			live[tostring(w.address)] = w
 		end
-		local back = false
-		for addr, home in pairs(homes) do
-			local w = live[addr]
-			if not w then
+		for addr, place in pairs(homes) do
+			if wsid(live[addr]) ~= place.temp then
 				homes[addr] = nil
-			elseif owned(home, mons) then
-				if wsid(w) ~= home then
-					hl.dispatch(dsp.window.move({ window = "address:" .. addr, workspace = home, follow = false }))
-				end
+			elseif owned(place.home, mons) then
+				hl.dispatch(dsp.window.move({ window = "address:" .. addr, workspace = place.home, follow = false }))
 				homes[addr] = nil
-				back = true
 			end
 		end
 		save_homes()
 		if desktops() then
-			if back then
-				W.go(W.current())
-			end
+			W.go(W.current())
 			return
 		end
 		local mon
@@ -795,15 +835,15 @@ hl.on("monitor.added", function(m)
 		if mon and was and owned(was, { mon }) then
 			local here = hl.get_active_monitor()
 			local stay = here and here.name ~= mon.name and K.state["wsfocus"] ~= key_of(mon)
-			K.config({ cursor = { no_warps = true } })
-			show(mon, was)
-			if stay then
-				local cur = here.active_workspace and here.active_workspace.id
-				if cur then
-					hl.dispatch(dsp.focus({ workspace = cur }))
+			A.with_no_warps(function()
+				show(mon, was)
+				if stay then
+					local cur = here.active_workspace and here.active_workspace.id
+					if cur then
+						hl.dispatch(dsp.focus({ workspace = cur }))
+					end
 				end
-			end
-			K.config({ cursor = { no_warps = false } })
+			end)
 		end
 	end, { timeout = 250, type = "oneshot" })
 end)
@@ -861,9 +901,9 @@ local function keep_home()
 					end
 				end
 				if visible then
-					K.config({ cursor = { no_warps = true } })
-					hl.dispatch(dsp.focus({ workspace = dest }))
-					K.config({ cursor = { no_warps = false } })
+					A.with_no_warps(function()
+						hl.dispatch(dsp.focus({ workspace = dest }))
+					end)
 				end
 			end
 		end
@@ -938,10 +978,9 @@ end
 
 function W.windows_to_screen(dir, axis)
 	return function()
-		local A = require("kuwai.actions")
 		local here = hl.get_active_monitor()
 		local cur = hl.get_active_workspace()
-		local target = here and cur and A.screen_in_dir(here, dir, axis)
+		local target = here and cur and cur.id and cur.id > 0 and A.screen_in_dir(here, dir, axis)
 		if not target then
 			return
 		end
@@ -1002,6 +1041,11 @@ function W.windows_to_screen(dir, axis)
 		carry_all(A, theirs, cur.id, target, here)
 		settle(dest)
 	end
+end
+
+function kuwai.ws_back()
+	W.back(hl.get_active_monitor())
+	return hl.dsp.no_op()
 end
 
 function kuwai.desktop(n, screen)

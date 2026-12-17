@@ -24,7 +24,7 @@ Press **`Super+/`** to search and run shortcuts, or hold **`Super`** alone for 0
 | `Super+Shift+N` | Agents panel (every kitty pane, T3 thread, and hooked agent) |
 | `Super+Ctrl+A` | Jump to the agent waiting on you |
 | `Super+V` | Clipboard island |
-| `Super+Shift+V` / `Super+Alt+V` | Clipboard pins |
+| `Super+Shift+V` | Clipboard pins |
 | `Super+Ctrl+J` | Quick note (`~/Notes/inbox.md`) |
 | `Super+Ctrl+Shift+J` | Remind me |
 | `Super+Alt+C` | Calendar |
@@ -40,11 +40,12 @@ Press **`Super+/`** to search and run shortcuts, or hold **`Super`** alone for 0
 | `Super+/` | Keyboard shortcuts sheet |
 | `Super+Shift+/` | Desktop mode picker (focus, default, glass, gaming, battery) |
 | `Super+Alt+G` | Toggle Gaming mode |
-| `Super+Shift+C` | Toggle Caffeine (keep awake) |
+| `Super+Shift+C` | Toggle Caffeine to prevent idle sleep. Automatic locking still works. |
+| `Super+Ctrl+Shift+C` | Toggle Stay awake to keep the screen on and unlocked until you stop it, the hold expires or you lock manually. |
 | `Super+Ctrl+G` | Focus session (25 min DND; press again to stop) |
 | `Super+,` / `Super+.` | Emoji (`:`) / Nerd Font glyphs (`;`) |
 | `Super+Alt+I` | Peek island details (in minimal mode) |
-| `Super+Alt+Shift+I` | Tuck/untuck the island (or toggle Waybar when using Waybar) |
+| `Super+Alt+Shift+I` | Tuck/untuck the island |
 | `Super+Ctrl+Alt+I` | Toggle island rest style (minimal / everything) |
 
 ## Wallpapers and screensavers
@@ -82,6 +83,7 @@ Press **`Super+/`** to search and run shortcuts, or hold **`Super`** alone for 0
 | `Super+Left Click` / `Super+Z` | Drag to move window |
 | `Super+Right Click` / `Super+X` | Drag to resize window |
 | `Super+1`…`0` | Switch workspace 1–10 on this screen (`Shift` moves window, `Alt` sends without following) |
+| Repeat `Super+1`…`0` | Close the scratchpad or console first. Otherwise focus the next screen showing or using that number, or its current workspace if no match exists. On one screen or with global workspaces, go back. |
 | `Super+Ctrl+Left` / `Right` | Previous / next workspace (`Shift` carries window) |
 | `Super+Ctrl+Down` | First empty workspace on this screen |
 | `Super+Alt+Shift+H` / `L` | Previous / next busy workspace (also `Super+Scroll`) |
@@ -90,7 +92,7 @@ Press **`Super+/`** to search and run shortcuts, or hold **`Super`** alone for 0
 | `Super+\`` / `Super+Shift+\`` | Drop-down console / move window to console |
 | `Super+O` / `Super+Shift+O` | Minimise window / restore last minimised |
 | `Super+Alt+W` / `Super+Alt+Shift+W` | Picture-in-picture: next corner / other screen |
-| `Super+Ctrl+K` | Click a window to kill it |
+| `Super+Ctrl+Shift+BackSpace` | Click a window to kill it |
 | `Super+Delete` | Quit Hyprland |
 
 ### Scrolling columns and multi-monitor
@@ -109,6 +111,9 @@ Press **`Super+/`** to search and run shortcuts, or hold **`Super`** alone for 0
 | `Super+Alt+Shift+G` | Hold the tape still on this workspace |
 | `Ctrl+Alt+Enter` | Centre active column |
 | `Super+Alt+F` / `Super+Alt+Shift+F` | Tile two windows side by side (right / left) |
+| `Super+Alt+,` / `Super+Alt+.` | Focus the previous / next screen |
+| `Super+Shift+,` / `Super+Shift+.` | Move the window to the previous / next screen |
+| `Super+Ctrl+,` / `Super+Ctrl+.` | Move this workspace's windows to the previous / next screen |
 | `Super+Alt+Tab` / `Super+Alt+Shift+Tab` | Next / previous monitor |
 | `Super+Ctrl+Alt+Left` / `Right` | Move window to the next screen on that side (`Shift` moves the workspace's windows) |
 | `Super+Ctrl+Alt+Up` / `Down` | Move window to the screen above or below (`Shift` moves the workspace's windows) |
@@ -131,13 +136,14 @@ Press **`Super+A`**, type **`>model`**, then filter by name or effort. Enter ope
 
 ## Capture, hardware, and zoom
 
-With Reaper installed, Reaper takes these screenshots: a frozen picker across every monitor, window snapping, an editor that keeps the shot even on Esc, and a thumbnail with Open and Delete. Without it, or with `KUWAI_SHOT_ENGINE=grim`, grim, slurp and Satty do. Either way the shot is copied and saved to `~/Pictures/Screenshots`.
+Screenshots are disabled while locked. With Reaper installed, Reaper takes these screenshots: a frozen picker across every monitor, window snapping, an editor that keeps the shot even on Esc, and a thumbnail with Open and Delete. Without it, or with `KUWAI_SHOT_ENGINE=grim`, grim, slurp and Satty do. Either way the shot is copied and saved to `~/Pictures/Screenshots`.
 
 | Keys | Action |
 | --- | --- |
-| `Super+P` | Screenshot region and annotate |
+| `Super+P` | Screenshot a region with a side preview in Reaper |
 | `Super+Alt+P` | Screenshot region (no editor) |
-| `Super+Ctrl+P` | Freeze screen, then screenshot region |
+| `Super+Ctrl+P` | Screenshot a region and annotate |
+| `Super+Ctrl+K` | Reaper freeze-frame capture with window snapping |
 | `Super+Ctrl+Alt+P` | Screenshot active window |
 | `Super+Shift+Alt+P` | OCR region to clipboard |
 | `Super+Ctrl+Shift+P` | Screenshot current monitor |
@@ -147,7 +153,7 @@ With Reaper installed, Reaper takes these screenshots: a frozen picker across ev
 | `Super+Shift+Alt+Space` | Pause or resume a recording. Locking pauses supported recorders; unlock and resume explicitly. |
 | `Super+Ctrl+Alt+R` | Record region (press again to stop) |
 | `XF86AudioRaiseVolume` / `LowerVolume` / `Mute` | Output volume and mute |
-| `XF86AudioMicMute` / `Ctrl+Alt+M` | Toggle microphone mute |
+| `XF86AudioMicMute` / `Ctrl+Alt+M` | Toggle microphone mute (mute only while locked) |
 | `XF86AudioPlay` / `Prev` / `Next` (`Super+F7` / `F6` / `F8`) | Media play/pause, previous, next |
 | `XF86MonBrightnessUp` / `Down` (`F8` / `F7`) | Brightness (`Super+Alt+F7` toggles focused screen vs all screens) |
 | `Super+K` | Next keyboard layout (bound only when multiple layouts are configured) |

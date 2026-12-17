@@ -34,6 +34,13 @@ def path() -> Path:
     return Path(base) / "kuwai" / "keys.tsv"
 
 
+def normalize(aid: str) -> str:
+    prefix, _, key = aid.rpartition("+")
+    if prefix and re.fullmatch("[0-9]", key):
+        return f"{prefix}+CODE:{19 if key == '0' else int(key) + 9}"
+    return aid
+
+
 def chord(keys: str) -> str | None:
     """The canonical id of a chord, as hypr/kuwai/core.lua's K.chord makes it; None when it isn't one."""
     parts = [p.strip() for p in keys.split("+")]
@@ -45,7 +52,7 @@ def chord(keys: str) -> str | None:
         return None
     if not (set(up) - {"SHIFT"}) and not re.match(r"^(F\d{1,2}|Print|Pause)$", key):
         return None
-    return "+".join([m for m in MODS if m in up] + [key.upper()])
+    return normalize("+".join([m for m in MODS if m in up] + [key.upper()]))
 
 
 def clean(text: str) -> str:
@@ -61,7 +68,7 @@ def read() -> dict[str, dict[str, str]]:
     for line in lines:
         f = line.split("\t")
         if len(f) == 3 and AID.match(f[0]) and (f[1] == "" or chord(f[1])):
-            out[f[0]] = {"keys": f[1], "text": f[2]}
+            out[normalize(f[0])] = {"keys": f[1], "text": f[2]}
     return out
 
 
@@ -95,6 +102,25 @@ def fail(msg: str) -> int:
     return 2
 
 
+def protected_chords() -> tuple[set[str], set[str]]:
+    fixed = {"F9", "F10"}
+    locks = {"SUPER+L"}
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    if runtime:
+        try:
+            palette = json.loads((Path(runtime) / "kuwai/palette.json").read_text())
+        except (OSError, ValueError):
+            palette = []
+        for entry in palette if isinstance(palette, list) else []:
+            if not isinstance(entry, dict) or not isinstance(entry.get("aid"), str):
+                continue
+            if entry.get("fixed"):
+                fixed.add(normalize(entry["aid"]))
+            if entry.get("text") == "Lock":
+                locks.add(normalize(entry["aid"]))
+    return fixed, locks
+
+
 def main(argv: list[str]) -> int:
     no_apply = "--no-apply" in argv
     as_json = "--json" in argv
@@ -114,15 +140,22 @@ def main(argv: list[str]) -> int:
         rest = args[1:]
         if not rest or len(rest) % 3:
             return fail("usage: kuwai keys set ACTION KEYS NAME [ACTION KEYS NAME …]")
+        fixed, locks = protected_chords()
         for i in range(0, len(rest), 3):
             aid, keys, text = rest[i], rest[i + 1].strip(), clean(rest[i + 2])
             if not AID.match(aid):
                 return fail(f"not an action: {aid!r}")
-            if keys and not chord(keys):
+            dest = chord(keys)
+            if keys and not dest:
                 return fail(f"not a chord: {keys!r} (e.g. \"SUPER + CTRL + E\")")
-            if not keys and text == "Lock":
+            aid = normalize(aid)
+            if aid in fixed or dest in fixed:
+                return fail("a hold shortcut cannot be moved or replaced")
+            if dest in locks and dest != aid:
+                return fail("Lock cannot be replaced")
+            if not keys and (text == "Lock" or aid in locks):
                 return fail("Lock always keeps a shortcut; give it another one instead")
-            if keys and chord(keys) == aid:
+            if dest == aid:
                 over.pop(aid, None)
             else:
                 over[aid] = {"keys": keys, "text": text}
@@ -135,7 +168,7 @@ def main(argv: list[str]) -> int:
                 taken[c] = aid
     elif cmd == "reset":
         for aid in args[1:]:
-            over.pop(aid, None)
+            over.pop(normalize(aid), None)
     elif cmd == "reset-all":
         over = {}
     else:

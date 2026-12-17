@@ -74,7 +74,7 @@ Rules: `kuwai.K.rules.rule({ name = …, match = { class = "^(app)$" }, float = 
 | `persistent_size` | floating apps reopen at the size you left them | — |
 | `hold_super` | hold Super alone ~0.9 s → Shortcuts panel, kept after release (Esc or a tap of Super closes it; a shortcut pressed during the hold closes it as Super comes up) | Super (hold) |
 | `wobble` | a little spring in windows you drag | — |
-| `overview` | Mission Control: every space of this screen, its windows live; drag a window onto a space to move it | Super+Tab, 4-finger pinch in |
+| `overview` | Mission Control: every space of this screen, its windows live; drag a window onto a space to move it | Super+Tab, Super+Ctrl+↑, 4-finger pinch in |
 | `resize_mode` | arrows resize until Enter/Esc (Shift = faster, −/= column width) | Super+Ctrl+S |
 | `remember_place` | floating apps reopen where you left them on the screen | — |
 | `pip_dodge` | picture-in-picture steps aside for a pointer passing fast, stays for one reaching for it or chasing it; a Super+drag settles in the corner (and screen) it was thrown to. Super+Alt+W next corner, +Shift other screen | — |
@@ -85,8 +85,22 @@ Overrides that must apply before kuwai loads go in an optional
 
 Context keys: Super+[ / ] = previous/next (tab in a group, window in monocle,
 column on the tape, else window); Super+J = rearrange for the layout; Super+Esc
-= the window that needs you, or back. Screens: Super+Alt+Tab next screen,
-Super+Ctrl+Alt+←/→ window to that screen, Super+Ctrl+Alt+Shift+←/→ workspace to it.
+= the window that needs you, or back.
+
+Use `Super+Alt+,` and `Super+Alt+.` to focus the previous and next screen.
+Replace Alt with Shift to move a window or Ctrl to move the workspace's windows.
+`Super+Alt+Tab` still cycles screens, with Shift to reverse. Use
+`Super+Ctrl+Alt+Arrows` for directional moves, including stacked screens.
+
+Press the current workspace number with Super again to dismiss a scratchpad
+or console, then to find that number on another screen. A visible or occupied
+workspace wins. Otherwise the next screen keeps its current workspace.
+With one screen or global workspaces, the repeat goes back.
+
+`Super+Shift+C` toggles Caffeine and leaves automatic locking enabled.
+`Super+Ctrl+Shift+C` toggles Stay awake and keeps the screen on and unlocked.
+Both work with Mission Control disabled. The effective shortcuts are written
+to `$XDG_RUNTIME_DIR/kuwai/palette.json` on load and after a shortcut edit.
 
 ## How it's built (and why)
 

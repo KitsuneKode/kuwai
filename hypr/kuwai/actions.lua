@@ -10,9 +10,18 @@ local function dsp(d)
 	return hl.dispatch(d)
 end
 
+local function logical_size(m)
+	local w, h = m.width or 0, m.height or 0
+	if (m.transform or 0) % 2 == 1 then
+		w, h = h, w
+	end
+	local scale = m.scale or 1
+	return w / scale, h / scale
+end
+
 function A.usable(m)
-	local s = m.scale or 1
-	local w, h = math.floor(m.width / s), math.floor(m.height / s)
+	local width, height = logical_size(m)
+	local w, h = math.floor(width), math.floor(height)
 	local r = m.reserved or {}
 	local top, bot = r.top or 0, r.bottom or 0
 	local left, right = r.left or 0, r.right or 0
@@ -237,6 +246,8 @@ local function monitors_by_x()
 	return ms
 end
 
+A.monitors_by_x = monitors_by_x
+
 local function same(a, b)
 	if not a or not b then
 		return false
@@ -274,18 +285,36 @@ function A.screen_after(here, delta)
 	return nil
 end
 
+function A.with_no_warps(fn, value)
+	local current = K.get("cursor.no_warps")
+	local before = current == true or current == 1
+	local desired = value ~= false
+	if before == desired then
+		return fn()
+	end
+	K.config({ cursor = { no_warps = desired } })
+	local ok, err = pcall(fn)
+	K.config({ cursor = { no_warps = before } })
+	if not ok then
+		error(err, 0)
+	end
+end
+
 function A.focus_screen(delta)
 	return function()
 		local target = A.screen_after(hl.get_active_monitor(), delta)
 		if target then
-			dsp(hl.dsp.focus({ monitor = target.name }))
+			A.with_no_warps(function()
+				dsp(hl.dsp.focus({ monitor = target.name }))
+			end, false)
 		end
 	end
 end
 
 local function span(m, axis)
 	local lo = m[axis] or 0
-	return lo, lo + (m[axis == "x" and "width" or "height"] or 0) / (m.scale or 1)
+	local w, h = logical_size(m)
+	return lo, lo + (axis == "x" and w or h)
 end
 
 local function nearest(here, dir, along, across)
@@ -446,16 +475,19 @@ function A.window_to_screen(dir, axis)
 		local here = resolve(w.monitor) or hl.get_active_monitor()
 		local target = A.screen_in_dir(here, dir, axis)
 		local dest = target and target.active_workspace and target.active_workspace.id
-		if not dest then
+		if not dest or dest <= 0 then
 			return
 		end
 		local addr, pinned = sel(w), w.pinned
 		if pinned then
 			dsp(hl.dsp.window.pin({ window = addr, action = "disable" }))
 		end
-		A.carry(w, dest, here, target, true)
+		local ok, err = pcall(A.carry, w, dest, here, target, true)
 		if pinned then
 			dsp(hl.dsp.window.pin({ window = addr, action = "enable" }))
+		end
+		if not ok then
+			error(err, 0)
 		end
 		dsp(hl.dsp.focus({ window = addr }))
 	end

@@ -269,6 +269,9 @@ function K.chord(keys)
 			out[#out + 1] = m
 		end
 	end
+	if key:match("^%d$") then
+		key = "CODE:" .. (key == "0" and 19 or tonumber(key) + 9)
+	end
 	out[#out + 1] = key
 	return table.concat(out, "+")
 end
@@ -402,24 +405,24 @@ function K.bind(keys, desc, action, opts)
 			return hl.dispatch(d)
 		end
 	end
-	if K.binds[id] then
-		local src = (debug.getinfo(2, "S") or {}).short_src or ""
-		local was = K.bind_desc[id]
-		if not src:find("user%.lua") and was and was ~= opts.description then
-			K.conflicts[#K.conflicts + 1] = keys .. ": " .. tostring(was) .. " ← replaced by " .. tostring(opts.description)
-		end
-		pcall(function()
-			K.binds[id]:remove()
-		end)
-	end
 	local spec = {}
 	for k, v in pairs(opts) do
 		spec[k] = v
 	end
 	local ok, b = pcall(hl.bind, keys, act, opts)
-	if not ok then
+	if not ok or not b then
 		K.err("bind '" .. keys .. "': " .. tostring(b))
 		return nil
+	end
+	if K.binds[id] then
+		local src = (debug.getinfo(2, "S") or {}).short_src or ""
+		local was = K.bind_desc[id]
+		if not src:find("user%.lua") then
+			K.conflicts[#K.conflicts + 1] = keys .. ": " .. tostring(was) .. " ← replaced by " .. tostring(opts.description)
+		end
+		pcall(function()
+			K.binds[id]:remove()
+		end)
 	end
 	K.binds[id] = b
 	K.bind_desc[id] = opts.description
@@ -468,6 +471,13 @@ function K.unbind(keys)
 				K.binds[id]:remove()
 			end)
 			K.binds[id] = nil
+		end
+		K.bind_desc[id], K.bind_spec[id], K.palette_index[id] = nil, nil, nil
+		for i, entry in ipairs(K.palette_order) do
+			if entry == id then
+				table.remove(K.palette_order, i)
+				break
+			end
 		end
 	end
 end

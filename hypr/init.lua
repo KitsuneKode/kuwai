@@ -146,3 +146,7 @@ function kuwai.run(id)
 	end
 	return hl.dsp.no_op()
 end
+
+if K.keys then
+	K.keys.export()
+end

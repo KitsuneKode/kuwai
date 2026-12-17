@@ -477,6 +477,39 @@ do
 	check(require("kuwai.apps").files == "dolphin", "files: dolphin when luciole is missing")
 end
 
+for transform = 0, 7 do
+	local m = dp3()
+	m.transform, m.scale = transform, 2
+	m.reserved = { top = 25, left = 10 }
+	local s = world({ monitors = { m, edp() } })
+	local u = s.A.usable(m)
+	local odd = transform % 2 == 1
+	check(u.w == (odd and 710 or 1270) and u.h == (odd and 1255 or 695), "logical size " .. transform)
+	check(s.A.monitors_by_x()[1].name == "eDP-1", "spatial order")
+end
+
+do
+	local left, above = edp(), dp3()
+	left.transform, above.x = 1, 1500
+	local s = world({ monitors = { left, above } })
+	check(not s.A.screen_in_dir(left, -1, "y"), "rotated screen does not overlap the one above")
+	local w = { address = "0xa", pinned = true, workspace = { id = 3 } }
+	s = world({ windows = { w }, active = w })
+	s.named("DP-3").active_workspace = nil
+	s.A.window_to_screen(1)()
+	check(#s.log == 0 and w.pinned, "missing workspace leaves the pin alone")
+	s.named("DP-3").active_workspace = { id = 12 }
+	s.A.window_to_screen(1)()
+	check(w.workspace.id == 12 and w.pinned, "pin follows a moved window")
+	s.A.carry = function() error("failed move") end
+	check(not pcall(s.A.window_to_screen(1)) and w.pinned, "failed move restores pin")
+	w.workspace, w.pinned = { id = -99 }, false
+	s.named("eDP-1").active_workspace = w.workspace
+	s.log = {}
+	s.W.windows_to_screen(1)()
+	check(#s.log == 0, "special workspace stays put")
+end
+
 if fails > 0 then
 	os.exit(1)
 end

@@ -46,12 +46,15 @@ saved() {
 mode="${1:-area}"
 case "$mode" in area|annotate|quick|freeze|window|delay|ocr|monitor|all|scroll) ;; *) usage; exit 2 ;; esac
 lock_flag="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/kuwai/locked-${HYPRLAND_INSTANCE_SIGNATURE:-session}"
-locked=0
-[ -e "$lock_flag" ] && locked=1
-if [ "$locked" -eq 1 ]; then
-    case "$mode" in area|annotate|quick|freeze|window|ocr|scroll) exit 0 ;; esac
-fi
+unlocked() {
+    if [ -e "$lock_flag" ]; then
+        if [ -n "${1:-}" ]; then rm -f -- "$1"; fi
+        exit 0
+    fi
+}
+unlocked
 if [ "${KUWAI_SHOT_ENGINE:-reaper}" = reaper ] && rb=$("$(dirname "$(readlink -f "$0")")/kuwai-reaper" --which 2>/dev/null); then
+    unlocked
     case "$mode" in
         area) exec "$rb" shot freeze ;;
         annotate) exec "$rb" shot annotate ;;
@@ -101,9 +104,11 @@ if [ "$mode" = area ] || [ "$mode" = annotate ] || [ "$mode" = quick ] || [ "$mo
     geo=$(pick); ok=$?
     if [ -n "$frz" ]; then kill "$frz" 2>/dev/null || true; frz=""; fi
     [ $ok -eq 0 ] && [ -n "$geo" ] || exit 0
+    unlocked
     if ! grim -g "$geo" "$out" 2>/dev/null || [ ! -s "$out" ]; then
         rm -f -- "$out"; notify -a "Screenshot" "Screenshot failed" "grim couldn't capture $geo"; exit 0
     fi
+    unlocked "$out"
     case "$mode" in quick) saved; wl-copy --type image/png < "$out"; exit 0 ;; esac
     wl-copy --type image/png < "$out"
     shoot=()
@@ -114,6 +119,7 @@ if [ "$mode" = window ]; then
     addr=$(jq -r '.address // empty' <<<"$win")
     [ -n "$addr" ] || exit 0
     geo=$(jq -r '"\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"' <<<"$win")
+    unlocked
     if ! grim -g "$geo" "$out" 2>/dev/null || [ ! -s "$out" ]; then
         rm -f -- "$out"; notify -a "Screenshot" "Screenshot failed" "grim couldn't capture the window"; exit 0
     fi
@@ -124,6 +130,7 @@ if [ "$mode" = window ]; then
         case "$pw" in ''|*[!0-9.]*) pw=$(hyprctl -j getoption decoration:rounding_power | jq -r '.float') ;; esac
         "$(dirname "$(readlink -f "$0")")/kuwai-shot-round" "$out" "$(jq -r '.size[0]' <<<"$win")" "$r" "$pw" 2>/dev/null
     fi
+    unlocked "$out"
     saved
     wl-copy --type image/png < "$out"
     exit 0
@@ -137,8 +144,9 @@ case "$mode" in
     ocr)
         command -v tesseract >/dev/null || { notify -a "Screenshot" "Reading text needs Tesseract" "Install tesseract and tesseract-data-eng, then try again."; exit 0; }
         tmp=$(mktemp --suffix=.png)
-        if geo=$(slurp 2>/dev/null) && grim -g "$geo" "$tmp" 2>/dev/null && [ -s "$tmp" ]; then
+        if geo=$(slurp 2>/dev/null) && unlocked "$tmp" && grim -g "$geo" "$tmp" 2>/dev/null && [ -s "$tmp" ]; then
             text=$(tesseract "$tmp" - 2>/dev/null | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}')
+            unlocked "$tmp"
             if [ -n "$text" ]; then
                 printf '%s' "$text" | wl-copy
             else
@@ -154,14 +162,16 @@ case "$mode" in
     *) usage; exit 2 ;;
 esac
 
+unlocked
 errf=$(mktemp)
 rc=0
 if [ ${#shoot[@]} -gt 0 ]; then
     "${shoot[@]}" "$out" >/dev/null 2>"$errf" </dev/null
     rc=$?
-    [ $rc -eq 0 ] && [ -s "$out" ] && wl-copy --type image/png < "$out"
 fi
 err=$(cat "$errf"); rm -f -- "$errf"
+unlocked "$out"
+if [ ${#shoot[@]} -gt 0 ] && [ $rc -eq 0 ] && [ -s "$out" ]; then wl-copy --type image/png < "$out"; fi
 if [ $rc -ne 0 ] || [ ! -s "$out" ]; then
     rm -f -- "$out"
     if [ -n "$err" ] && ! grep -qi "cancel" <<< "$err"; then
@@ -171,7 +181,7 @@ if [ $rc -ne 0 ] || [ ! -s "$out" ]; then
 fi
 
 case "$mode" in quick|window|delay) exit 0 ;; esac
-[ "$locked" -eq 1 ] && exit 0
+unlocked
 
 if ! command -v satty >/dev/null; then
     saved "Copied too. Install satty to mark it up first."

@@ -96,6 +96,8 @@ for _, keys in ipairs({ 'ALT + Tab', 'ALT + SHIFT + Tab', 'ALT + grave', 'ALT + 
 end
 
 monitors = { { name = 'DP-3', x = 0, y = 0 }, { name = 'eDP-1', x = 2560, y = 0 } }
+only(press('SUPER + ALT + comma'), 'focus eDP-1', 'comma focuses the previous screen')
+only(press('SUPER + ALT + period'), 'focus eDP-1', 'period focuses the next screen')
 got = press('SUPER + ALT + Tab')
 only(got, 'focus eDP-1', 'Super+Alt+Tab focuses the next screen')
 got = press('SUPER + ALT + SHIFT + Tab')
@@ -107,6 +109,18 @@ got = press('SUPER + Tab')
 only(got, 'global kuwai:overview', 'Super+Tab is Mission Control')
 got = press('SUPER + SHIFT + Tab')
 only(got, 'global kuwai:overview-back', 'Super+Shift+Tab asks Mission Control to step back (or goes to the previous workspace when it is closed)')
+
+for key, name in pairs({
+	['SUPER + CTRL + up'] = 'overview',
+	['SUPER + SHIFT + C'] = 'caffeine',
+	['SUPER + CTRL + SHIFT + C'] = 'caffeine-stay',
+	['SUPER + ALT + I'] = 'island-peek',
+	['SUPER + ALT + H'] = 'island-unhide',
+	['SUPER + SHIFT + V'] = 'clipboard-pins',
+}) do
+	only(press(key), 'global kuwai:' .. name, key)
+end
+assert(count('SUPER + ALT + V') == 0 and count('SUPER + CTRL + C') == 0)
 
 local moved = {
 	['SUPER + ALT + E'] = 'fit visible',

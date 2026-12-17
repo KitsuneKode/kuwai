@@ -1,6 +1,6 @@
 local K = require("kuwai.core")
 
-local M = { applied = {}, displaced = {}, hidden = {}, overrides = {}, fkeys = { "F7", "F8", "F9", "F10" } }
+local M = { changed = {}, hidden = {}, overrides = {}, fkeys = { "F7", "F8", "F9", "F10" } }
 
 function M.path()
 	return K.config_home .. "/kuwai/keys.tsv"
@@ -67,79 +67,106 @@ local function copy(t)
 	return o
 end
 
-local function drop(id)
-	local b = K.binds[id]
-	if not b then
-		return false
-	end
-	pcall(function()
-		b:remove()
-	end)
-	K.binds[id] = nil
-	M.displaced[id] = true
-	return true
+local function lock(e)
+	return e.text == "Lock" or e.aid == "SUPER+L"
 end
 
-local function restore(id)
-	local spec = K.bind_spec[id]
-	if not spec or K.binds[id] then
-		return
+local function allowed(e, dest)
+	if M.fixed(e) or dest == e.id then
+		return false
 	end
-	local ok, b = pcall(hl.bind, spec.keys, spec.d, copy(spec.opts))
-	if ok and b then
-		K.binds[id] = b
+	if not dest then
+		return not lock(e)
 	end
+	local target = K.palette_index[dest]
+	return dest ~= "|SUPER+L" and not K.bind_spec[dest .. "#release"] and not (target and lock(target))
 end
 
 function M.apply()
-	for _, r in pairs(M.applied) do
-		if K.binds[r.id] == r.bind then
-			pcall(function()
-				r.bind:remove()
-			end)
-			K.binds[r.id] = nil
+	local changes, overrides, hidden = {}, {}, {}
+	for _, o in ipairs(M.read()) do
+		local e = K.palette_index["|" .. K.chord(o.aid)]
+		local dest = o.keys ~= "" and K.bind_id(o.keys) or nil
+		if e and e.text == o.text and not overrides[e.id] and allowed(e, dest) then
+			if dest and changes[dest] then
+				K.err("duplicate override: " .. o.keys)
+				return
+			end
+			overrides[e.id] = o.keys
+			changes[e.id] = changes[e.id] or false
+			if dest then
+				local spec = K.bind_spec[e.id]
+				changes[dest] = { keys = o.keys, d = spec.d, opts = spec.opts }
+			end
 		end
 	end
-	local back = M.displaced
-	M.applied, M.displaced, M.hidden, M.overrides = {}, {}, {}, {}
-	for id in pairs(back) do
-		restore(id)
-	end
-	local list = {}
-	for _, o in ipairs(M.read()) do
-		local e = K.palette_index["|" .. o.aid]
-		if e and e.text == o.text and not M.fixed(e) and not M.overrides[e.id] and not (o.keys == "" and e.text == "Lock") then
-			o.entry = e
-			list[#list + 1] = o
-			M.overrides[e.id] = o.keys
-			drop(e.id)
+	for id, spec in pairs(changes) do
+		if spec and K.palette_index[id] and not overrides[id] then
+			overrides[id] = ""
 		end
 	end
 	if M.plain() then
 		for _, k in ipairs(M.fkeys) do
 			local id = K.bind_id(k)
-			if K.palette_index[id] and not M.overrides[id] and drop(id) then
-				M.hidden[id] = true
-				drop(K.bind_id(k, true))
+			if K.palette_index[id] and not overrides[id] then
+				hidden[id] = true
+				changes[id] = false
+				if M.fixed(K.palette_index[id]) then
+					changes[id .. "#release"] = false
+				end
 			end
 		end
 	end
-	for _, o in ipairs(list) do
-		local spec = K.bind_spec[o.entry.id]
-		if o.keys ~= "" and spec then
-			local nid = K.bind_id(o.keys)
-			drop(nid)
-			if K.palette_index[nid] and M.overrides[nid] == nil then
-				M.overrides[nid] = ""
-			end
-			local ok, b = pcall(hl.bind, o.keys, spec.d, copy(spec.opts))
-			if ok and b then
-				K.binds[nid] = b
-				M.applied[o.entry.id] = { id = nid, bind = b, keys = o.keys }
-			else
-				K.err("bind '" .. o.keys .. "': " .. tostring(b))
-			end
+	local pending, staged = copy(changes), {}
+	for id in pairs(M.changed) do
+		if pending[id] == nil then
+			pending[id] = K.bind_spec[id] or false
 		end
+	end
+	for id, spec in pairs(pending) do
+		if spec then
+			local ok, b = pcall(hl.bind, spec.keys, spec.d, copy(spec.opts))
+			if not ok or not b then
+				for _, handle in pairs(staged) do
+					handle:remove()
+				end
+				K.err("bind '" .. spec.keys .. "': " .. tostring(b))
+				return
+			end
+			staged[id] = b
+		end
+	end
+	for id in pairs(pending) do
+		if K.binds[id] then
+			K.binds[id]:remove()
+		end
+		K.binds[id] = staged[id]
+	end
+	M.changed, M.overrides, M.hidden = changes, overrides, hidden
+end
+
+function M.export()
+	local runtime = os.getenv("XDG_RUNTIME_DIR")
+	if not runtime or runtime == "" then
+		return
+	end
+	local dir = runtime .. "/kuwai"
+	local path = dir .. "/palette.json"
+	local tmp = path .. ".tmp"
+	local data = kuwai.palette(true)
+	local f = io.open(tmp, "w")
+	if not f then
+		os.execute("mkdir -p -m 700 " .. K.q(dir))
+		f = io.open(tmp, "w")
+	end
+	if not f then
+		K.err("cannot open " .. tmp)
+		return
+	end
+	local wrote = f:write(data)
+	if not f:close() or not wrote or not os.rename(tmp, path) then
+		os.remove(tmp)
+		K.err("cannot write " .. path)
 	end
 end
 
@@ -172,7 +199,10 @@ end)
 _G.kuwai = _G.kuwai or {}
 
 function kuwai.keys_apply()
-	local ok, err = pcall(M.apply)
+	local ok, err = pcall(function()
+		M.apply()
+		M.export()
+	end)
 	if not ok then
 		K.notify("kuwai: " .. tostring(err), 4000, "error")
 	end

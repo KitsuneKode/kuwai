@@ -36,6 +36,16 @@ With Mission Control closed, `Super+Shift+Tab` goes back to the previous workspa
 
 ## Workspaces
 
+Press `Super+3` to open workspace 3. Press it again to focus the next screen
+where 3 is visible or has windows. The search runs left to right, then top
+to bottom for screens at the same position, and wraps. If no other screen
+uses 3, focus moves to the next screen without changing what it shows.
+
+An open scratchpad or console closes on the repeat before focus moves.
+On one screen or with global workspaces, repeating goes back. In synced
+desktop mode, going back restores the previous desktop on every screen.
+With Mission Control disabled, both `Super+Tab` and `Super+Shift+Tab` go back.
+
 | Keys | What it does |
 | --- | --- |
 | `Super+1`…`0` | Workspace 1–10 on this screen (`Shift` takes the window along, `Alt` sends it and stays) |
@@ -65,9 +75,13 @@ With Mission Control closed, `Super+Shift+Tab` goes back to the previous workspa
 
 | Keys | What it does |
 | --- | --- |
+| `Super+Alt+,` / `Super+Alt+.` | Focus the previous / next screen |
+| `Super+Shift+,` / `Super+Shift+.` | Move the window to the previous / next screen |
+| `Super+Ctrl+,` / `Super+Ctrl+.` | Move this workspace's windows to the previous / next screen |
 | `Super+Alt+Tab` / `Super+Alt+Shift+Tab` | Focus the next / previous screen |
 | `Super+Ctrl+Alt+←` / `→` | Move the window to that screen |
 | `Super+Ctrl+Alt+Shift+←` / `→` | Move this workspace's windows to that screen |
+| `Super+Ctrl+Alt+↑` / `↓` | Move the window to the screen above or below. Add `Shift` to move this workspace's windows. |
 
 ## The island
 
@@ -76,7 +90,7 @@ With Mission Control closed, `Super+Shift+Tab` goes back to the previous workspa
 | Hover the notch | The glance: app, workspaces, time, machine and agents |
 | Click the notch, or pull it down | The full panel; a capsule opens its own panel |
 | `Super+Alt+I` | Peek at the details when the island is minimal |
-| `Super+Alt+Shift+I` | Tuck the island away or bring it back (Waybar: on / off) |
+| `Super+Alt+Shift+I` | Tuck the island away or bring it back |
 | `Super+Ctrl+Alt+I` | Minimal ⇄ everything (workspaces, time, status) |
 | `Super+Alt+H` | Show hidden capsules |
 | `Super+Ctrl+Enter` | Take the keyboard to the notch: its card, the toasts, the capsules, else the notch menu |
@@ -95,6 +109,8 @@ With Mission Control closed, `Super+Shift+Tab` goes back to the previous workspa
 | `Super+Shift+N` / `Super+Ctrl+A` | Agents / the agent waiting on you |
 | `Super+Ctrl+I` | Settings |
 | `Super+Shift+T` / `Super+Shift+W` | Themes / wallpapers |
+| `Super+Shift+C` | Toggle Caffeine to prevent idle sleep. Automatic locking still works. |
+| `Super+Ctrl+Shift+C` | Toggle Stay awake to keep the screen on and unlocked until you stop it, the hold expires or you lock manually. |
 | `Super+Backspace` | Power |
 | `Super+/` | Every shortcut |
 

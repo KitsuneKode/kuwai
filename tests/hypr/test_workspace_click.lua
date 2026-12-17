@@ -20,6 +20,8 @@ local function session(opts)
 		{ name = "eDP-1", description = "Laptop panel", x = 0, active_workspace = { id = opts.shown and opts.shown[1] or 1 }, special_workspace = { name = "" } },
 		{ name = "DP-3", description = "Acer XV272U", x = 1920, active_workspace = { id = opts.shown and opts.shown[2] or 11 }, special_workspace = { name = "" } },
 	}
+	if opts.single then mons[2] = nil end
+	if opts.third then mons[3] = opts.third end
 	local focused = opts.focused or "eDP-1"
 	for _, m in ipairs(mons) do
 		if opts.special and opts.special[m.name] then
@@ -63,7 +65,7 @@ local function session(opts)
 	hl.get_monitors = function() return mons end
 	hl.get_active_monitor = function() return named(focused) end
 	hl.get_active_workspace = function() return named(focused).active_workspace end
-	hl.get_workspaces = function() return {} end
+	hl.get_workspaces = function() return opts.workspaces or {} end
 	hl.get_windows = function() return windows end
 	hl.on = function() end
 	hl.timer = function() end
@@ -77,6 +79,7 @@ local function session(opts)
 		if a.op == "dsp.workspace.toggle_special" then
 			named(focused).special_workspace = { name = "" }
 		elseif args.workspace then
+			if args.workspace == "previous_per_monitor" then return end
 			local m = owner(args.workspace)
 			focused = m.name
 			m.active_workspace = { id = args.workspace }
@@ -93,11 +96,12 @@ local function session(opts)
 			end
 		end
 	end
-	local state = {}
+	local state = opts.state or {}
 	local K = {
 		state = state,
 		feature = function(f) return features[f] == true end,
 		set_state = function(k, v) state[k] = v ~= nil and tostring(v) or nil end,
+		get = function(key) assert(key == "cursor.no_warps"); return opts.no_warps end,
 		config = function(c) cfg[#cfg + 1] = c.cursor and c.cursor.no_warps end,
 	}
 	setmetatable(K, { __index = function(_, k) return auto("K." .. k) end })
@@ -106,7 +110,7 @@ local function session(opts)
 	log = {}
 	return {
 		log = function() return log end,
-		cfg = cfg,
+		cfg = cfg, state = state, mons = mons,
 		focused = function() return focused end,
 		special = function(n) return named(n).special_workspace.name end,
 	}
@@ -207,6 +211,61 @@ do
 	local s = session({ focused = "DP-3", shown = { 1, 2 }, features = {} })
 	kuwai.show_ws("DP-3", 1)
 	check((last_focus(s.log()) or {}).workspace == 1 and s.focused() == "eDP-1", "global: a pill for a workspace shown elsewhere goes to it on its screen")
+end
+
+do
+	local s = session({ shown = { 3, 12 } })
+	kuwai.workspaces.focus(2)()
+	check(s.focused() == "eDP-1" and s.mons[1].active_workspace.id == 2, "first press goes to the local slot")
+	kuwai.workspaces.focus(2)()
+	check(s.focused() == "DP-3" and last_focus(s.log()).monitor == "DP-3", "second press focuses the visible slot")
+	kuwai.workspaces.focus(2)()
+	check(s.focused() == "eDP-1", "repeats wrap")
+end
+
+do
+	local s = session({ shown = { 3, 12 }, special = { ["eDP-1"] = "special:console" } })
+	kuwai.workspaces.focus(3)()
+	check(s.special("eDP-1") == "" and not last_focus(s.log()), "repeating closes the console first")
+	kuwai.workspaces.focus(3)()
+	check(last_focus(s.log()).monitor == "DP-3" and s.mons[2].active_workspace.id == 12, "no matching slot leaves the other screen alone")
+end
+
+do
+	local s = session({ shown = { 3, 12 }, no_warps = true, workspaces = { { id = 13, windows = 1, name = "13" } },
+		windows = { { address = "0xa", workspace = { id = 13 } } } })
+	kuwai.workspaces.focus(3)()
+	check(last_focus(s.log()).window == "address:0xa" and s.mons[2].active_workspace.id == 13, "busy hidden slot lands on its last window")
+	check(s.cfg[1] == false and s.cfg[2] == true, "keyboard focus warps then restores the preference")
+	hl.dispatch = function() error("failed focus") end
+	check(not pcall(require("kuwai.actions").focus_screen(1)) and s.cfg[3] == false and s.cfg[4] == true, "failed focus restores warps")
+end
+
+do
+	local s = session({ shown = { 3, 12 }, third = { name = "DP-4", x = 3840, active_workspace = { id = 23 } } })
+	kuwai.workspaces.focus(3)()
+	check(s.focused() == "DP-4" and #s.log() == 1, "skip the intervening screen with an empty slot")
+end
+
+for _, opts in ipairs({ { single = true }, { features = {} } }) do
+	local s = session(opts)
+	kuwai.workspaces.focus(1)()
+	check(last_focus(s.log()).workspace == "previous_per_monitor", "single and global go back")
+end
+
+do
+	local features = { per_monitor_ws = true, desktops = true }
+	local s = session({ features = features, shown = { 4, 11 }, no_warps = true })
+	kuwai.desktop(4)
+	check(s.focused() == "eDP-1" and s.mons[2].active_workspace.id == 14, "sync returns to an already visible desktop")
+	check(#s.cfg == 0, "sync preserves disabled warps")
+	kuwai.desktop(2)
+	check(s.state.desktop_prev == "4", "previous desktop saved")
+	s = session({ features = features, shown = { 2, 12 }, state = s.state })
+	kuwai.ws_back()
+	check(s.mons[1].active_workspace.id == 4 and s.mons[2].active_workspace.id == 14, "back after reload synchronises every screen")
+	kuwai.workspaces.focus(4)()
+	check(s.focused() == "DP-3" and s.state.desktop_prev == "2", "repeated desktop focuses the other screen without changing history")
 end
 
 if fails > 0 then

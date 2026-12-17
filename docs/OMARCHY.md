@@ -18,7 +18,7 @@ updates, boot, login screen and system tuning.
    For a preview use `./install.sh --dry-run` in a trusted checkout. Do not
    pass `--dry-run` to the setup wrapper: it can install the system copy first.
 4. Log in again. Expect **one** shell and lock owner. Run `kuwai check`,
-   open Settings with `Super+,` and review Keyboard Shortcuts and Power & Idle.
+   open Settings with `Super+Ctrl+I` (`Super+,` opens Emoji) and review Keyboard Shortcuts and Power & Idle.
    The overlay follows theme colours. It does not merge your personal
    shortcuts, panel layout or autostart commands.
 5. To return to stock, use `./install.sh --uninstall` from the matching

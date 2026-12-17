@@ -106,7 +106,7 @@ local function fresh_hl()
 	local K = {
 		state = state,
 		feature = function(f)
-			return f == "per_monitor_ws"
+			return f == "per_monitor_ws" or (f == "desktops" and world.desktops)
 		end,
 		set_state = function(k, v)
 			state[k] = v ~= nil and tostring(v) or nil
@@ -244,6 +244,25 @@ table.remove(world.windows, 3)
 plug(dp)
 run_timers()
 check("closed: homes cleared", state["wshomes"], nil)
+
+setup("eDP-1")
+dp = unplug()
+run_timers()
+world.windows[2].workspace = { id = 4 }
+fresh_hl()
+plug(dp)
+run_timers()
+check("manual moves survive reconnect", where("0xb"), 4)
+check("temporary placement returns home", where("0xc"), 11)
+
+setup("eDP-1")
+world.desktops = true
+world.windows = {}
+dp = unplug()
+run_timers()
+plug(dp)
+run_timers()
+check("desktop sync without displaced windows", dp.active_workspace.id, 12)
 
 if failed > 0 then
 	print(failed .. " failed")
