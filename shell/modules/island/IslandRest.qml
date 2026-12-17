@@ -169,7 +169,7 @@ Item {
     }
     implicitWidth: helloFocus ? Math.max(120, momentLead.implicitWidth + 28)
                  : mini ? Math.max(56, miniContent)
-                 : compact ? (momentUnified || recSolo ? Math.max(56, leftW + gaps)
+                 : compact ? ((momentUnified && !rightAny) || recSolo ? Math.max(56, leftW + gaps)
                               : Math.max(activity === "moment" ? 220 : 78, leftW + rightW + gaps
                                          + (t3centre.visible ? t3centre.implicitWidth + gap : 0)))
                  : balanced ? side * 2 + clockW + gaps

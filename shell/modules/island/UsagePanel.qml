@@ -518,13 +518,16 @@ FocusScope {
                                     id: line
                                     width: parent.width
                                     readonly property bool stack: Theme.textScale >= 1.5
-                                    readonly property real first: Math.max(Theme.sp(18), name.implicitHeight, pcRow.implicitHeight)
-                                    height: stack ? first + Theme.s2 + bucket.height : first
+                                    readonly property bool splitHead: stack && name.implicitWidth + Theme.sp(66) + back.width + Theme.s2 * 2 > width
+                                    readonly property real first: splitHead ? name.implicitHeight : Math.max(Theme.sp(18), name.implicitHeight, pcRow.implicitHeight)
+                                    readonly property real metaY: splitHead ? first + Theme.s1 : 0
+                                    readonly property real metaH: splitHead ? Math.max(pcRow.implicitHeight, back.implicitHeight) : first
+                                    height: stack ? metaY + metaH + Theme.s2 + bucket.height : first
                                     Label {
                                         id: name
                                         anchors.left: parent.left
-                                        y: (line.first - implicitHeight) / 2
-                                        width: line.stack ? Math.max(0, pcBox.x - Theme.s2) : Math.min(Math.max(implicitWidth, card.labelW), Math.round(parent.width * 0.4))
+                                        y: line.splitHead ? 0 : (line.first - implicitHeight) / 2
+                                        width: line.splitHead ? parent.width : line.stack ? Math.max(0, pcBox.x - Theme.s2) : Math.min(Math.max(implicitWidth, card.labelW), Math.round(parent.width * 0.4))
                                         onImplicitWidthChanged: card.labelW = Math.max(card.labelW, implicitWidth)
                                         Component.onCompleted: card.labelW = Math.max(card.labelW, implicitWidth)
                                         elide: Text.ElideRight
@@ -534,7 +537,7 @@ FocusScope {
                                     Label {
                                         id: back
                                         anchors.right: parent.right
-                                        y: (line.first - implicitHeight) / 2
+                                        y: line.metaY + (line.metaH - implicitHeight) / 2
                                         width: Theme.sp(60)
                                         horizontalAlignment: Text.AlignRight
                                         text: w.reserve ? "—" : w.inS === "now" ? "resetting" : w.inS
@@ -544,13 +547,14 @@ FocusScope {
                                     }
                                     Item {
                                         id: pcBox
-                                        anchors { right: back.left; rightMargin: Theme.s2 }
-                                        y: (line.first - height) / 2
-                                        width: Theme.sp(66)
+                                        x: line.splitHead ? 0 : back.x - Theme.s2 - width
+                                        y: line.metaY + (line.metaH - height) / 2
+                                        width: line.splitHead ? pcRow.implicitWidth : Theme.sp(66)
                                         height: pcRow.implicitHeight
                                         Row {
                                             id: pcRow
-                                            anchors.right: parent.right
+                                            anchors.right: line.splitHead ? undefined : parent.right
+                                            anchors.left: line.splitHead ? parent.left : undefined
                                             spacing: 2
                                             Label {
                                                 id: pcNum
@@ -572,7 +576,7 @@ FocusScope {
                                     Ui.LevelBar {
                                         id: bucket
                                         x: line.stack ? 0 : name.width + Theme.s2
-                                        y: line.stack ? line.first + Theme.s2 : (line.first - height) / 2
+                                        y: line.stack ? line.metaY + line.metaH + Theme.s2 : (line.first - height) / 2
                                         width: line.stack ? line.width : Math.max(0, pcBox.x - Theme.s2 - x)
                                         height: 6
                                         property real k: 0
