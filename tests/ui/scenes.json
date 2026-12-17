@@ -23797,6 +23797,131 @@
    ]
   },
   {
+   "id": "clipboard/detected-text-joined",
+   "name": "clipboard",
+   "panel": "../clipboard/ClipboardPanel",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Clipboard",
+     "startFilter",
+     "shots"
+    ],
+    [
+     "Clipboard",
+     "open",
+     true
+    ]
+   ],
+   "steps": [
+    {
+     "set": [
+      [
+       "Clipboard",
+       "shotItems",
+       [
+        {
+         "id": "/home/test/cover-sample.png",
+         "shot": true,
+         "kind": "image",
+         "path": "/home/test/cover-sample.png",
+         "preview": "Build report",
+         "title": "Build report",
+         "pin": "",
+         "ext": "png",
+         "dims": "",
+         "size": 1024,
+         "secret": false,
+         "ocr": "Build report\n\nAll checks passed.\nhttps://example.org/reports/17"
+        }
+       ]
+      ],
+      [
+       "Clipboard",
+       "shotState",
+       "ready"
+      ]
+     ]
+    },
+    {
+     "keys": [
+      "Ctrl+O"
+     ]
+    },
+    {
+     "keys": [
+      "J"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "clipboard/detected-text-find",
+   "name": "clipboard",
+   "panel": "../clipboard/ClipboardPanel",
+   "window": true,
+   "kind": "typical",
+   "set": [
+    [
+     "Clipboard",
+     "startFilter",
+     "shots"
+    ],
+    [
+     "Clipboard",
+     "open",
+     true
+    ]
+   ],
+   "steps": [
+    {
+     "set": [
+      [
+       "Clipboard",
+       "shotItems",
+       [
+        {
+         "id": "/home/test/cover-sample.png",
+         "shot": true,
+         "kind": "image",
+         "path": "/home/test/cover-sample.png",
+         "preview": "Build report",
+         "title": "Build report",
+         "pin": "",
+         "ext": "png",
+         "dims": "",
+         "size": 1024,
+         "secret": false,
+         "ocr": "Build report\n\nAll checks passed.\nhttps://example.org/reports/17"
+        }
+       ]
+      ],
+      [
+       "Clipboard",
+       "shotState",
+       "ready"
+      ]
+     ]
+    },
+    {
+     "keys": [
+      "Ctrl+O"
+     ]
+    },
+    {
+     "keys": [
+      "Ctrl+F"
+     ]
+    },
+    {
+     "after": {
+      "quickLook.findText": "re"
+     }
+    }
+   ]
+  },
+  {
    "id": "clipboard/detecting",
    "name": "clipboard",
    "panel": "../clipboard/ClipboardPanel",

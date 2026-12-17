@@ -123,8 +123,10 @@ describe("osd audio/hotplug state machine", () => {
         const osd = readFileSync(new URL("../../shell/modules/osd/Osd.qml", import.meta.url), "utf8");
         expect(osd).toContain("active: root.keysArmed || root.armed || hud.mapped");
         expect(osd).toContain("property int feedBackoffMs: 250");
-        expect(osd).toContain("fill: Theme.satelliteFill");
-        expect(osd).not.toContain('fill: "black"');
+        const hudWindow = readFileSync(new URL("../../shell/modules/osd/OsdWindow.qml", import.meta.url), "utf8");
+        expect(osd).toContain("OsdWindow {");
+        expect(hudWindow).toContain("fill: Theme.satelliteFill");
+        expect(hudWindow).not.toContain('fill: "black"');
         expect(osd).toContain("if (name !== lastSinkName)");
 
         const blank = readFileSync(new URL("../../shell/modules/Blank.qml", import.meta.url), "utf8");

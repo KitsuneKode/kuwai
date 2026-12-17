@@ -33,7 +33,7 @@ FocusScope {
     property alias restartOpen: restartRow.open
     property alias preflightOpen: preflight.open
     readonly property real ceiling: Island.room(Island.canBack) - Theme.s5 - Theme.s4
-    implicitHeight: Math.min(ceiling, (view === "review" || view === "pkgs" ? ceiling : view === "run" ? runCol.implicitHeight + Theme.s5 + Theme.s4
+    implicitHeight: Math.min(ceiling, (view === "review" || view === "pkgs" ? ceiling : view === "run" ? runFlick.bodyHeight + Theme.s5 + Theme.s4
         : listFlick.contentHeight + listFlick.anchors.bottomMargin + listFoot.height + listFoot.anchors.bottomMargin))
 
     // A result only keeps the run view when this session actually started the job.
@@ -87,7 +87,7 @@ FocusScope {
         if (view === "list" && v !== "list") up.opener = keyed ? it : null;
         view = v;
         if (v === "list" && up.opener) { const o = up.opener; up.opener = null; Qt.callLater(() => { if (o && o.visible) o.forceActiveFocus(Qt.TabFocusReason); }); }
-        else if (v === "review" && keyed) Qt.callLater(() => { if (approveBtn.enabled) approveBtn.forceActiveFocus(Qt.TabFocusReason); else up.forceActiveFocus(); });
+        else if (v === "review" && keyed) Qt.callLater(() => { if (reviewView.approveButton.enabled) reviewView.approveButton.forceActiveFocus(Qt.TabFocusReason); else up.forceActiveFocus(); });
         else if (v !== "list" && keyed) up.forceActiveFocus();
         if (Theme.reduceMotion) return;
         enterSpring.value = Math.min(enterSpring.value, 0.4);
@@ -125,109 +125,6 @@ FocusScope {
 
     readonly property real enter: Theme.reduceMotion ? 1 : Math.max(0, Math.min(1, enterSpring.value))
     Spring { id: enterSpring; tier: Theme.springModerate; target: 1; epsilon: 0.005; Component.onCompleted: settle() }
-
-    // ── Small building blocks ────────────────────────────────────────────
-    // Chip, Button, Card, Notice: components/ui (one primitive per job).
-    component Version: Row {
-        property string from
-        property string to
-        readonly property var split: Updates.versionSplit(from, to)
-        spacing: 0
-        Label { text: parent.from; size: Theme.tFootnote; color: Theme.textTertiary; tabular: true }
-        Label { text: "  →  "; size: Theme.tFootnote; color: Theme.textTertiary }
-        Label { text: parent.split[0]; size: Theme.tFootnote; color: Theme.textSecondary; tabular: true }
-        Label { text: parent.split[1]; size: Theme.tFootnote; weight: Theme.wSemibold; color: Theme.accentText; tabular: true }
-    }
-
-
-    // Config files an update left beside yours (Updates.pacnew): each with
-    // what the new default would change, a recommendation, and Keep mine /
-    // Use new. One password applies them all.
-    component ConfigReview: Card {
-        visible: Updates.pacnew.length > 0 && !Updates.running
-        Row {
-            width: parent.width
-            spacing: 8
-            Icon { anchors.verticalCenter: parent.verticalCenter; name: "file-text"; size: Theme.glyphS; color: Theme.textSecondary }
-            Column {
-                width: parent.width - 30
-                spacing: 2
-                Label { text: Updates.pacnew.length + " config files from updates"; size: Theme.tCallout; weight: Theme.wSemibold }
-                Label { width: parent.width; wrapMode: Text.Wrap; text: "New config defaults (.pacnew) wait beside yours until reviewed."; size: Theme.tFootnote; color: Theme.textTertiary }
-            }
-        }
-        Repeater {
-            model: Updates.pacnew
-            Item {
-                id: row
-                required property var modelData
-                readonly property string choice: Updates.pacnewChoice[modelData.path] || ""
-                width: parent.width
-                height: Math.max(info.implicitHeight, choices.height) + 12
-                Column {
-                    id: info
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - choices.width - 12
-                    spacing: 2
-                    Row {
-                        spacing: 6
-                        Label { text: row.modelData.name; size: Theme.tSub; weight: Theme.wMedium; font.family: Theme.fontMono || Theme.fontText }
-                        Chip {
-                            anchors.verticalCenter: parent.verticalCenter
-                            height: 18
-                            text: ({ keep: "keep yours", take: "use new", review: "look first" })[row.modelData.rec] || row.modelData.rec
-                            tone: row.modelData.rec === "review" ? Theme.orange : Theme.textSecondary
-                        }
-                    }
-                    Label { width: parent.width; wrapMode: Text.Wrap; text: row.modelData.why; size: Theme.tFootnote; color: Theme.textSecondary }
-                    Label {
-                        visible: (row.modelData.gone || []).length > 0
-                        width: parent.width; elide: Text.ElideRight
-                        text: "New default drops: " + (row.modelData.gone || []).join(", ")
-                        size: Theme.tFootnote; color: Theme.textTertiary
-                    }
-                    Label {
-                        visible: (row.modelData.added || []).length > 0
-                        width: parent.width; elide: Text.ElideRight
-                        text: "Adds: " + (row.modelData.added || []).join(", ")
-                        size: Theme.tFootnote; color: Theme.textTertiary
-                    }
-                    Label {
-                        visible: !row.modelData.readable
-                        width: parent.width; wrapMode: Text.Wrap
-                        text: "See it: sudo diff /etc/" + row.modelData.name + "{,.pacnew}"
-                        size: Theme.tFootnote; color: Theme.textTertiary
-                    }
-                }
-                // Keep mine / Use new: one choice of two, the Segmented primitive.
-                Segmented {
-                    id: choices
-                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                    options: [{ id: "keep", label: "Keep mine" }, { id: "take", label: "Use new" }]
-                    current: row.choice
-                    onPicked: id => Updates.choosePacnew(row.modelData.path, id)
-                    Accessible.name: "Config file " + row.modelData.name
-                }
-            }
-        }
-        Row {
-            width: parent.width
-            spacing: 10
-            Button {
-                id: applyChoices
-                primary: true
-                text: Updates.pacnewBusy ? "Applying…" : "Apply " + Updates.pacnewChosen + (Updates.pacnewChosen === 1 ? " choice" : " choices")
-                enabled: Updates.pacnewChosen > 0 && !Updates.pacnewBusy
-                onClicked: Updates.applyPacnew()
-            }
-            Label {
-                anchors.verticalCenter: parent.verticalCenter
-                width: parent.width - applyChoices.width - parent.spacing; wrapMode: Text.Wrap
-                text: Updates.pacnewResult || "Use new keeps a backup of your file first; system permission files are checked before saving."
-                size: Theme.tFootnote; color: Updates.pacnewResult ? Theme.textSecondary : Theme.textTertiary
-            }
-        }
-    }
 
     // ═════════════════════════════════════════════════════════════════════
     // List
@@ -322,7 +219,7 @@ FocusScope {
                 Skeleton { width: listCol.width; height: 48; radius: 14 }
             }
 
-            ConfigReview {}
+            UpdatesConfigReview {}
 
             // Arch packages
             Card {
@@ -415,7 +312,7 @@ FocusScope {
                                 width: parent.width - x
                                 spacing: 1
                                 Label { width: parent.width; elide: Text.ElideRight; text: modelData.name; size: Theme.tBody; weight: Theme.wMedium; color: repoRow.held ? Theme.textSecondary : Theme.textPrimary }
-                                Version { visible: !repoRow.held; from: modelData.old; to: modelData.new }
+                                UpdateVersion { visible: !repoRow.held; from: modelData.old; to: modelData.new }
                                 Label { visible: repoRow.held; text: "Held at " + modelData.old; size: Theme.tFootnote; color: Theme.textSecondary }
                             }
                             Label { anchors.right: parent.right; text: modelData.repo; size: Theme.tCaption; color: Theme.textTertiary; visible: modelData.repo !== "" && modelData.repo !== "extra" }
@@ -580,7 +477,7 @@ FocusScope {
                             width: parent.width - x - stateChip.width - Theme.s5 - Theme.s4
                             spacing: 1
                             Label { width: parent.width; elide: Text.ElideRight; text: aurRow.modelData.name; size: Theme.tBody; weight: Theme.wMedium }
-                            Version { from: aurRow.modelData.old; to: aurRow.modelData.new }
+                            UpdateVersion { from: aurRow.modelData.old; to: aurRow.modelData.new }
                         }
                         Chip {
                             id: stateChip
@@ -683,7 +580,7 @@ FocusScope {
                                 text: fpRow.modelData.name + "  ·  " + (fpRow.modelData.app || fpRow.modelData.id)
                                     + (fpRow.modelData.runtime ? "  ·  runtime" : "") + (fpRow.modelData.install === "system" ? "  ·  system-wide" : "")
                             }
-                            Version { visible: fpRow.modelData.old !== ""; from: fpRow.modelData.old; to: fpRow.modelData.new }
+                            UpdateVersion { visible: fpRow.modelData.old !== ""; from: fpRow.modelData.old; to: fpRow.modelData.new }
                         }
                     }
                 }
@@ -788,481 +685,20 @@ FocusScope {
         }
     }
 
-    // ═════════════════════════════════════════════════════════════════════
-    // Review
-    // ═════════════════════════════════════════════════════════════════════
-    Item {
+    UpdatesReview {
         id: reviewView
+        panel: up
         visible: up.view === "review"
         opacity: up.view === "review" ? up.enter : 0
         x: (1 - up.enter) * Theme.s2
         width: parent.width; height: parent.height
-        readonly property var r: Updates.reviewOf(up.pkg)
-        readonly property var p: Updates.aur.find(a => a.name === up.pkg) || null
-        readonly property var file: r && r.files && r.files.length ? r.files[Math.min(up.fileIx, r.files.length - 1)] : null
-
-        // Back + title
-        Item {
-            id: rvHead
-            x: 22; y: 12
-            width: parent.width - 44; height: Math.max(Theme.sp(44), rvTitle.implicitHeight)
-            Column {
-                id: rvTitle
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 2
-                Label { text: up.pkg; size: Theme.tTitle3; weight: Theme.wSemibold }
-                Version { visible: !!reviewView.p; from: reviewView.p ? reviewView.p.old : ""; to: reviewView.p ? reviewView.p.new : "" }
-            }
-            Row {
-                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                spacing: 8
-                Chip {
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: !!reviewView.r && !reviewView.r.error
-                    readonly property var r: reviewView.r
-                    readonly property int flagged: r && r.flags ? r.flags.length : 0
-                    text: !r ? "" : r.firstTime ? "First time: every file is new" : r.routine && !flagged ? "Only versions and checksums changed" : flagged ? flagged + " lines worth a look" : "Changes beyond a version bump"
-                    tone: !r ? Theme.textTertiary : r.routine && !flagged ? Theme.green : (r.firstTime || flagged) ? Theme.orange : Theme.textSecondary
-                }
-                Button {
-                    readonly property string page: reviewView.r ? Links.webLink(reviewView.r.url) : ""
-                    anchors.verticalCenter: parent.verticalCenter
-                    icon: "arrow-square-out"; text: "AUR"
-                    enabled: page !== ""
-                    onClicked: Apps.open(page)
-                }
-            }
-        }
-
-        // Commits + flags
-        Column {
-            id: rvInfo
-            x: 22; y: rvHead.y + rvHead.height + 10
-            width: parent.width - 44
-            spacing: 6
-            Repeater {
-                model: reviewView.r && reviewView.r.commits ? reviewView.r.commits.slice(0, 2) : []
-                Row {
-                    required property var modelData
-                    spacing: 8
-                    Label { text: modelData.sha; size: Theme.tFootnote; font.family: Theme.fontMono; color: Theme.accent }
-                    Label { text: modelData.subject; size: Theme.tSub; color: Theme.textSecondary; width: Math.min(implicitWidth, rvInfo.width - 260); elide: Text.ElideRight }
-                    Label { text: modelData.author + " · " + modelData.when; size: Theme.tFootnote; color: Theme.textTertiary }
-                }
-            }
-            // Its standing in the AUR: how many use it, who keeps it, how old.
-            Row {
-                readonly property var c: reviewView.r ? reviewView.r.community : null
-                visible: !!c
-                spacing: 6
-                Chip {
-                    id: standing
-                    readonly property var c: parent.c
-                    text: c ? (c.established ? "Established" : "Not established") : ""
-                    tone: c && c.established ? Theme.green : Theme.orange
-                    icon: c && c.established ? "check" : "warning"
-                }
-                Label {
-                    anchors.verticalCenter: parent.verticalCenter
-                    readonly property var c: parent.c
-                    readonly property real years: c ? (Date.now() / 1000 - c.firstSubmitted) / (365 * 86400) : 0
-                    text: !c ? "" : [c.votes + (c.votes === 1 ? " vote" : " votes"), "popularity " + c.popularity,
-                                     c.maintainer ? "kept by " + c.maintainer : "orphaned",
-                                     years >= 1 ? Math.floor(years) + (Math.floor(years) === 1 ? " year" : " years") + " on the AUR" : Math.max(1, Math.round(years * 12)) + " months on the AUR",
-                                     c.outOfDate ? "flagged out of date" : "",
-                                     c.binary ? "prebuilt program (not reviewable)" : ""].filter(x => x).join(" · ")
-                    width: rvInfo.width - standing.width - 6
-                    wrapMode: Text.Wrap
-                    size: Theme.tFootnote; color: Theme.textTertiary
-                }
-            }
-            Flow {
-                width: parent.width
-                spacing: 6
-                readonly property var waiting: reviewView.r && reviewView.r.aurDeps
-                    ? reviewView.r.aurDeps.filter(d => !d.pkg).concat(reviewView.r.aurDeps.filter(d => d.pkg && !(d.trusted || d.approved))) : []
-                visible: waiting.length > 0
-                Button {
-                    readonly property var first: parent.waiting.length ? parent.waiting[0] : null
-                    readonly property string more: parent.waiting.length > 1 ? " · " + (parent.waiting.length - 1) + " more" : ""
-                    kind: "quiet"
-                    size: Theme.tFootnote
-                    tone: first && first.pkg ? Theme.orange : Theme.red
-                    icon: first && first.pkg ? "eye" : "warning"
-                    text: !first ? "" : first.pkg ? "Needs " + first.pkg + " from the AUR · review it first" + more
-                        : "Needs " + first.dep + ", which the AUR doesn't have" + more
-                    enabled: !!(first && first.pkg)
-                    onClicked: up.openReview(first.pkg)
-                }
-            }
-            Flow {
-                width: parent.width
-                spacing: 6
-                visible: !!(reviewView.r && reviewView.r.flags && reviewView.r.flags.length)
-                Repeater {
-                    model: reviewView.r && reviewView.r.flags ? reviewView.r.flags : []
-                    // A line worth a look: pressing it shows that line (a Button, not a
-                    // clickable Chip; its mark keeps the flag's orange).
-                    Button {
-                        required property var modelData
-                        kind: "quiet"
-                        size: Theme.tFootnote
-                        tone: Theme.orange; icon: "warning"
-                        text: modelData.why + " · " + modelData.path + ":" + modelData.line
-                        label: modelData.why + ", " + modelData.path + " line " + modelData.line
-                        onClicked: {
-                            const i = reviewView.r.files.findIndex(f => f.path === modelData.path);
-                            if (i >= 0) up.fileIx = i;
-                            Qt.callLater(() => diff.scrollToLine(modelData.line));
-                        }
-                    }
-                }
-            }
-        }
-
-        ReviewFiles {
-            id: fileList
-            visible: !!(reviewView.r && !reviewView.r.error && reviewView.r.files && reviewView.r.files.length > 1)
-            x: Theme.s5 - 2
-            anchors { top: rvInfo.bottom; topMargin: 10; bottom: rvFoot.top; bottomMargin: 12 }
-            width: Math.min(Theme.sp(200), (reviewView.width - 44) * 0.4)
-            files: visible ? reviewView.r.files : []
-            current: up.fileIx
-            onPicked: i => up.fileIx = i
-        }
-        DiffView {
-            id: diff
-            x: 22 + (fileList.visible ? fileList.width + Theme.s3 : 0)
-            anchors { top: rvInfo.bottom; topMargin: 10; bottom: rvFoot.top; bottomMargin: 12 }
-            width: parent.width - 44 - (fileList.visible ? fileList.width + Theme.s3 : 0)
-            file: reviewView.file
-            flags: reviewView.r ? reviewView.r.flags : []
-            visible: !!reviewView.r && !reviewView.r.error
-        }
-        Skeleton {
-            visible: !reviewView.r
-            x: 22; width: parent.width - 44
-            anchors { top: rvInfo.bottom; topMargin: 10; bottom: rvFoot.top; bottomMargin: 12 }
-            radius: Theme.r2
-        }
-        Notice {
-            visible: !!(reviewView.r && reviewView.r.error)
-            anchors { top: diff.top; left: diff.left; right: diff.right }
-            icon: "warning"; tone: Theme.red
-            title: "Couldn't review this package"
-            detail: reviewView.r ? (reviewView.r.error || "") : ""
-            action: "Retry"
-            onActed: Updates.review(up.pkg, true)
-        }
-
-        Item {
-            id: rvFoot
-            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 22; rightMargin: 22; bottomMargin: 18 }
-            height: Theme.sp(34)
-            Label {
-                visible: Updates.mutationError !== ""
-                text: Updates.mutationError
-                color: Theme.orange
-                anchors { bottom: parent.top; bottomMargin: 8 }
-                size: Theme.tSub
-            }
-            Row {
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 10
-                Toggle {
-                    anchors.verticalCenter: parent.verticalCenter
-                    label: "Trust " + up.pkg
-                    on: Updates.trusted.indexOf(up.pkg) >= 0
-                    onToggled: Updates.setTrusted(up.pkg, !on)
-                }
-                Column {
-                    anchors.verticalCenter: parent.verticalCenter
-                    Label { text: "Trust " + up.pkg; size: Theme.tSub; weight: Theme.wMedium }
-                    Label { text: "Skip reviewing its future updates"; size: Theme.tFootnote; color: Theme.textTertiary }
-                }
-            }
-            Row {
-                anchors.right: parent.right
-                spacing: 8
-                Button {
-                    visible: Updates.aurState(up.pkg) === "approved"
-                    text: "Withdraw"
-                    onClicked: Updates.unapprove(up.pkg)
-                }
-                Button {
-                    id: approveBtn
-                    primary: true
-                    readonly property bool done: Updates.aurState(up.pkg) === "approved" || Updates.aurState(up.pkg) === "trusted"
-                    enabled: !!reviewView.r && !reviewView.r.error && (up.installing ? !Updates.running && Updates.installPending === "" : !done)
-                    icon: done && !up.installing ? "check" : ""
-                    text: up.installing ? (done ? "Install" : "Approve and install") : done ? "Approved" : "Approve this change"
-                    onClicked: up.approveHere()
-                }
-            }
-        }
     }
-
-    // ═════════════════════════════════════════════════════════════════════
-    // Run (and the result)
-    // ═════════════════════════════════════════════════════════════════════
-    Flickable {
+    UpdatesRun {
         id: runFlick
+        panel: up
         visible: up.view === "run"
         opacity: up.view === "run" ? up.enter : 0
         anchors.fill: parent
-        contentHeight: runCol.y + runCol.implicitHeight + 20
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
-        Column {
-            id: runCol
-            x: 22 + (1 - up.enter) * Theme.s2; y: 20
-            width: up.width - 44
-            spacing: 14
-            readonly property var res: Updates.result
-            readonly property bool ok: !!res && res.ok && !Updates.runError
-
-            Item {
-                width: parent.width; height: Math.max(44, runHead.implicitHeight)
-                Rectangle {
-                    id: runBadge
-                    width: 44; height: 44; radius: Theme.r4
-                    color: Updates.running ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.18)
-                         : runCol.ok ? Qt.rgba(0.19, 0.82, 0.35, 0.18) : Qt.rgba(1, 0.62, 0.04, 0.18)
-                    Icon {
-                        anchors.centerIn: parent
-                        name: Updates.running ? "arrow-clockwise" : runCol.ok ? "check" : "warning"
-                        size: Theme.glyphM
-                        color: Updates.running ? Theme.accent : runCol.ok ? Theme.green : Theme.orange
-                        RotationAnimation on rotation { running: Updates.running && !Theme.reduceMotion; loops: Animation.Infinite; from: 0; to: 360; duration: Theme.spinMs }
-                    }
-                }
-                Column {
-                    id: runHead
-                    x: 56; anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - 56
-                    spacing: 2
-                    Label {
-                        readonly property var p: Updates.plan
-                        readonly property bool onlyChange: !p.repo && !(p.aur || []).length && !(p.flatpak || []).length
-                        text: Updates.running ? (onlyChange && ((p.add || []).length || (p.flatpakAdd || []).length) ? "Installing" : onlyChange && ((p.remove || []).length || (p.flatpakRemove || []).length) ? "Removing" : "Updating") : runCol.ok ? "All done" : (runCol.res && runCol.res.cancelled) ? "Cancelled"
-                            : (runCol.res && runCol.res.partial && !runCol.res.unknown) ? "Partly updated" : "Update stopped"
-                        size: Theme.tTitle3; weight: Theme.wSemibold
-                    }
-                    Label {
-                        width: parent.width
-                        wrapMode: !Updates.running && Updates.runError ? Text.Wrap : Text.NoWrap
-                        maximumLineCount: !Updates.running && Updates.runError ? 3 : 1
-                        elide: Text.ElideRight
-                        text: Updates.running ? Updates.phaseLabel
-                            : Updates.runError || (runCol.res && !runCol.res.ok && runCol.res.reason ? runCol.res.reason : "") || (runCol.res ? [runCol.res.repo ? "Arch packages updated" : "", runCol.res.installed && runCol.res.installed.length ? runCol.res.installed.length + " AUR installed" : "",
-                                                                 runCol.res.added && runCol.res.added.length ? runCol.res.added.join(", ") + " installed" : "",
-                                                                 runCol.res.removed && runCol.res.removed.length ? runCol.res.removed.join(", ") + " removed" : ""].filter(x => x).join(" · ") : "")
-                        size: Theme.tSub; color: Updates.runError || (runCol.res && !runCol.res.ok && runCol.res.reason) ? Theme.orange : Theme.textTertiary
-                    }
-                }
-            }
-
-            // Progress
-            Item {
-                visible: Updates.running
-                width: parent.width; height: 26
-                Rectangle {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width; height: 6; radius: 3
-                    color: Theme.pill
-                    Rectangle {
-                        width: parent.width * Updates.progress; height: parent.height; radius: 3
-                        color: Theme.accent
-                        Behavior on width { NumberAnimation { duration: Theme.glideMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-                    }
-                }
-            }
-
-            // Steps
-            Column {
-                width: parent.width
-                spacing: 6
-                Repeater {
-                    model: [
-                        { id: "check", label: "Space and power" },
-                        ...(Updates.plan.repo ? [{ id: "repo", label: "Arch packages" }] : []),
-                        ...(Updates.plan.aur.length ? [{ id: "build", label: "Build AUR packages, as you" }, { id: "install", label: "Install AUR packages" }] : []),
-                        ...(Updates.plan.flatpak && Updates.plan.flatpak.length ? [{ id: "flatpak", label: "Flatpak" }] : []),
-                        ...(Updates.plan.add && Updates.plan.add.length ? [{ id: "add", label: "Install " + Updates.plan.add.join(", ") }] : []),
-                        ...(Updates.plan.remove && Updates.plan.remove.length ? [{ id: "remove", label: "Remove " + Updates.plan.remove.join(", ") }] : []),
-                        ...(Updates.plan.flatpakAdd && Updates.plan.flatpakAdd.length ? [{ id: "flatpak-add", label: "Install " + Updates.plan.flatpakAdd.map(a => a.replace(/^.*:/, "")).join(", ") }] : []),
-                        ...(Updates.plan.flatpakRemove && Updates.plan.flatpakRemove.length ? [{ id: "flatpak-remove", label: "Remove " + Updates.plan.flatpakRemove.join(", ") }] : []),
-                        { id: "after", label: "Finish up" }
-                    ]
-                    Row {
-                        required property var modelData
-                        readonly property bool seen: Updates.phasesSeen.indexOf(modelData.id) >= 0
-                        readonly property bool now: Updates.running && Updates.phase === modelData.id
-                        readonly property bool failed: !Updates.running && !!runCol.res && !runCol.ok && !runCol.res.cancelled
-                            && (modelData.id === Updates.phase || (modelData.id === "repo" && runCol.res.repo === false))
-                        // The run is over and this step never ran (its packages were skipped):
-                        // say so, instead of an empty circle that looks like it stalled.
-                        // (Not after a run that ended unexplained: "skipped" would be a guess.)
-                        readonly property bool skipped: !Updates.running && !!runCol.res && !runCol.res.unknown && !seen && !failed
-                        spacing: 10
-                        Icon {
-                            width: Theme.sp(Theme.glyphS)
-                            anchors.verticalCenter: parent.verticalCenter
-                            name: parent.now ? "arrow-circle-down" : parent.failed ? "warning" : parent.seen ? "check" : parent.skipped ? "minus" : "circle-dashed"
-                            size: Theme.sp(Theme.tSub)
-                            color: parent.now ? Theme.accent : parent.failed ? Theme.orange : parent.seen ? Theme.green : Theme.textTertiary
-                        }
-                        Label {
-                            id: stepLabel
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: Math.min(implicitWidth, runCol.width - parent.spacing - Theme.sp(Theme.glyphS))
-                            elide: Text.ElideRight
-                            text: modelData.label + (parent.failed ? " · failed" : parent.skipped ? " · skipped" : ""); size: Theme.tBody; weight: parent.now || parent.failed ? Theme.wSemibold : Theme.wRegular; color: parent.failed ? Theme.orange : parent.seen || parent.now ? Theme.textPrimary : Theme.textTertiary
-                            HoverHandler { id: stepHover }
-                            Tip { text: stepLabel.text; shown: stepHover.hovered && stepLabel.truncated; below: true }
-                        }
-                    }
-                }
-            }
-
-            // The current line, then the log on request.
-            Label {
-                visible: Updates.running && !up.showLog
-                width: parent.width; elide: Text.ElideRight
-                text: Updates.currentLine
-                size: Theme.tFootnote; font.family: Theme.fontMono; color: Theme.textTertiary
-            }
-
-            // What needs you now.
-            UpdaterNotice {}
-            Notice {
-                visible: Updates.systemHasDrift && !Updates.running && up.phase !== "error"
-                icon: "shield-check"; tone: Theme.orange
-                title: "System files need syncing"
-                detail: Updates.systemDriftDetail
-                action: Updates.systemSyncing ? "Syncing…" : "Sync"
-                onActed: Updates.syncSystem()
-            }
-            Notice {
-                readonly property var why: runCol.res && runCol.res.restartWhy ? runCol.res.restartWhy : []
-                visible: !Updates.running && !!runCol.res && (!!runCol.res.restart || why.length > 0)
-                icon: "arrow-counter-clockwise"; tone: Theme.accent
-                title: runCol.res && runCol.res.restart ? "Restart to finish" : "Restart when you're ready"
-                detail: runCol.res && runCol.res.restart ? "A new kernel is installed; the running one's modules are gone until you restart."
-                    : why.length ? why.join(", ").replace(/^./, c => c.toUpperCase()) + " changed. Running apps keep the old copy until then." : ""
-                action: "Restart"
-                onActed: Updates.restart()
-            }
-            Notice {
-                visible: !Updates.running && !!runCol.res && runCol.res.deferred === "system"
-                icon: "arrow-counter-clockwise"; tone: Theme.accent
-                title: "Arch packages update with " + Omarchy.label
-                detail: "Its own update runs them; the rest is done here."
-                action: "Terminal"
-                onActed: { Island.close(); Updates.terminal(); }
-            }
-            Item {
-                visible: !Updates.running && !!runCol.res && !!runCol.res.warnings
-                width: parent.width; height: Math.max(Theme.sp(20), warnLine.implicitHeight)
-                Icon { id: warnMark; anchors.verticalCenter: parent.verticalCenter; name: "warning"; size: Theme.sp(Theme.tSub); color: Theme.orange }
-                Label {
-                    id: warnLine
-                    x: warnMark.width + Theme.s2; anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - x
-                    elide: Text.ElideRight
-                    text: runCol.res && runCol.res.warnings ? runCol.res.warnings : ""
-                    size: Theme.tFootnote; color: Theme.textSecondary
-                    HoverHandler { id: warnHover }
-                    Tip { text: warnLine.text; shown: warnHover.hovered && warnLine.truncated; below: true }
-                }
-            }
-            Notice {
-                readonly property var names: runCol.res && runCol.res.orphans ? runCol.res.orphans : []
-                visible: !Updates.running && names.length > 0
-                icon: "package"; tone: Theme.textSecondary
-                title: names.length + (names.length === 1 ? " package nothing needs now" : " packages nothing needs now")
-                detail: names.join(" · ")
-                action: "Remove"
-                onActed: Updates.removeOrphans()
-            }
-            Repeater {
-                model: !Updates.running && runCol.res && runCol.res.skipped ? runCol.res.skipped : []
-                Notice {
-                    required property var modelData
-                    icon: "warning"
-                    title: modelData.pkg + " wasn't updated"
-                    detail: modelData.why
-                }
-            }
-            // Asked more than once: offer the one-password helper (asks once more, to set it up).
-            Notice {
-                visible: !Updates.running && !!runCol.res && runCol.res.oneprompt === false && (runCol.res.prompts || 0) > 1 && Updates.helperState !== "done"
-                icon: "key"; tone: Theme.accent
-                title: Updates.helperState !== "failed" ? "Asked for your password " + (runCol.res ? runCol.res.prompts : 0) + " times"
-                     : Updates.helperError ? "Not set up" : "Not set up (cancelled?)"
-                detail: Updates.helperState === "failed" && Updates.helperError ? Updates.helperError
-                      : "Set up once (your password one more time) and every update after asks just once."
-                detailLines: 8
-                action: Updates.helperState === "working" ? "" : "Set up"
-                onActed: Updates.setupOnePrompt()
-            }
-            ConfigReview {}
-            Notice {
-                visible: !Updates.running && !!runCol.res && !!runCol.res.failedUnits && runCol.res.failedUnits.length > 0
-                icon: "warning"; tone: Theme.red
-                title: "Services that failed"
-                detail: runCol.res && runCol.res.failedUnits ? runCol.res.failedUnits.join(" · ") : ""
-            }
-
-            Rectangle {
-                visible: up.showLog
-                width: parent.width; height: 190; radius: Theme.r2
-                color: Qt.rgba(0, 0, 0, 0.35)
-                ListView {
-                    id: logList
-                    anchors { fill: parent; margins: 10 }
-                    clip: true
-                    model: Updates.log
-                    onCountChanged: if (atYEnd || count < 3) positionViewAtEnd()
-                    delegate: Label {
-                        required property var modelData
-                        width: logList.width
-                        text: modelData
-                        elide: Text.ElideRight
-                        size: Theme.tCaption
-                        font.family: Theme.fontMono; font.letterSpacing: 0
-                        color: /error|failed|warning/i.test(modelData) ? Theme.orange : Theme.textSecondary
-                    }
-                }
-            }
-
-            Item {
-                width: parent.width; height: 34
-                Button {
-                    anchors.left: parent.left
-                    icon: "file-text"
-                    text: up.showLog ? "Hide log" : "Show log"
-                    onClicked: up.showLog = !up.showLog
-                }
-                Row {
-                    anchors.right: parent.right
-                    spacing: 8
-                    Button {
-                        visible: Updates.running
-                        enabled: !Updates.cancelling
-                        text: Updates.cancelling ? "Cancelling…" : "Cancel"
-                        onClicked: Updates.cancel()
-                    }
-                    Button { visible: !Updates.running && !!runCol.res && !!runCol.res.log; text: "Open log file"; onClicked: Updates.openLog() }
-                    Button {
-                        visible: !Updates.running
-                        primary: true
-                        text: "Done"
-                        onClicked: { Updates.result = null; up.go("list"); }
-                    }
-                }
-            }
-        }
     }
     ScrollFade { flickable: runFlick }
     ScrollHint { flickable: runFlick; anchors { right: parent.right; top: runFlick.top; bottom: runFlick.bottom; rightMargin: 4 } }

@@ -39,6 +39,7 @@ Item {
     property bool finding: false
     property string findQuery: ""
     property int findAt: -1
+    property alias findText: findField.text
     readonly property string shownText: joinLines ? OcrText.joinLines(detectedText) : detectedText
     readonly property var findHits: finding ? OcrText.findMatches(shownText, findQuery) : []
     readonly property string liveTextPath: OcrText.liveTextPath(entry)

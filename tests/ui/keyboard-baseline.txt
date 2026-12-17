@@ -91,9 +91,9 @@ shell/modules/notifications/NotifCard.qml#card:TapHandler:1 # toasts never take 
 shell/modules/notifications/NotifCard.qml#closeArea:MouseArea:1 # toasts never take the keyboard; Super+N opens the same in the centre
 shell/modules/notifications/ShortcutSheet.qml#sheet:MouseArea:1 # a scrim; Esc closes it
 shell/modules/notifications/WifiList.qml#actArea:MouseArea:1 # Delete forgets or disconnects the chosen network
-shell/modules/osd/Osd.qml#cardArea:MouseArea:1 # the OSD never takes the keyboard; every action has a hardware key or bind
-shell/modules/osd/Osd.qml#platterArea:MouseArea:1 # the OSD never takes the keyboard; every action has a hardware key or bind
-shell/modules/osd/Osd.qml#track:MouseArea:1 # the OSD never takes the keyboard; every action has a hardware key or bind
+shell/modules/osd/OsdWindow.qml#cardArea:MouseArea:1 # the OSD never takes the keyboard; every action has a hardware key or bind
+shell/modules/osd/OsdWindow.qml#platterArea:MouseArea:1 # the OSD never takes the keyboard; every action has a hardware key or bind
+shell/modules/osd/OsdWindow.qml#track:MouseArea:1 # the OSD never takes the keyboard; every action has a hardware key or bind
 shell/modules/overview/Overview.qml#Lay:MouseArea:1 # Mission Control's + (a new space): Shift+→ past the last space moves the window to a new one; its digit twice goes there
 shell/modules/overview/Overview.qml#win:MouseArea:1 # Mission Control: arrows pick a window, Enter goes, Delete closes
 shell/modules/overview/OverviewCard.qml#grab:MouseArea:1 # Mission Control: arrows pick a window, Enter goes, Shift+arrows or Shift+digit move it to a space
