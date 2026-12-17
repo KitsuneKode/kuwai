@@ -17,6 +17,29 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  fedora-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    container: quay.io/fedora/fedora:latest
+    steps:
+      - run: dnf -y install python3 python3-pytest git-core
+      - uses: actions/checkout@v6
+      - name: Verify headless Fedora diagnostics
+        run: |
+          test "$(python3 lib/distro.py)" = fedora
+          bin/kuwai-stack-health
+          bin/kuwai-doctor --json > doctor.json || test "$?" = 1
+          python3 - <<'PYTHON'
+          import json
+          with open("doctor.json") as source:
+              report = json.load(source)
+          assert report["distro"] == "fedora"
+          failures = {c["id"] for c in report["checks"] if c["status"] == "bad"}
+          assert failures == {"hyprland", "quickshell"}, failures
+          PYTHON
+          bin/kuwai-suite status --json
+          python3 -m pytest -q -p no:cacheprovider tests/test_distro_seam.py
+
   lint:
     name: lint
     runs-on: ubuntu-latest

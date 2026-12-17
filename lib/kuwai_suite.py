@@ -2,6 +2,7 @@
 
   kuwai-suite status               the suite as JSON: [{id, name, summary, pkg, repo, installed,
                                    version, detail, actions}, ...]
+  kuwai-suite status --json        five tools, paths, versions, capabilities and contract checks
   kuwai-suite set-files luciole    Luciole opens folders (xdg-mime, the .desktop checked first)
                                    and takes the current palette
   kuwai-suite sync-palettes        the current palette copied into the apps that take one
@@ -14,6 +15,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -64,9 +66,74 @@ def data_dirs() -> list[Path]:
 
 def run(argv: list[str], timeout: float = 5) -> subprocess.CompletedProcess | None:
     try:
-        return subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=timeout)
+        return subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", timeout=timeout)
     except (OSError, subprocess.SubprocessError):
         return None
+
+
+TOOLS = {
+    "kuwai": ("kuwai",),
+    "reaper": ("reaper-overlay", "reaper-studio", "reaper"),
+    "kirx": ("kirx-mcp", "kittymux"),
+    "shuush": ("shuush",),
+    "kura": ("kura",),
+}
+
+
+def version_number(text: str) -> str:
+    match = re.search(
+        r"(?im)^\s*(?:linked with libpipewire |[a-z][a-z0-9_-]*[ \t]+)?"
+        r"(?:version[ \t]+)?v?(\d{1,6}(?:\.\d{1,6}){1,3})(?=\s|[-+,]|$)", text)
+    return match[1] if match else ""
+
+
+def binary_version(binary: str) -> str:
+    result = run([binary, "--version"], timeout=2)
+    if not result or result.returncode:
+        return ""
+    return version_number(result.stdout + "\n" + result.stderr)
+
+
+def ecosystem() -> dict:
+    tools = {}
+    for name, aliases in TOOLS.items():
+        paths = {alias: path for alias in aliases if (path := shutil.which(alias))}
+        if name == "kuwai" and not paths and os.access(ROOT / "bin/kuwai", os.X_OK):
+            paths[name] = str(ROOT / "bin/kuwai")
+        path = next(iter(paths.values()), None)
+        capabilities = {}
+        if name == "kuwai" and path and Path(path).resolve() == ROOT / "bin/kuwai":
+            try:
+                version = version_number((ROOT / "VERSION").read_text())
+            except (OSError, UnicodeError):
+                version = ""
+        else:
+            version = binary_version(path) if path else ""
+        if name == "reaper":
+            overlay = paths.get("reaper-overlay")
+            help_text = run([overlay, "--help"], timeout=2) if overlay else None
+            usage = help_text.stdout + "\n" + help_text.stderr if help_text and not help_text.returncode else ""
+            capabilities["ocr_select"] = bool(re.search(r"(?<![\w-])--ocr-select(?![\w-])", usage))
+        tools[name] = {"installed": bool(path), "available": bool(path), "path": path, "binaries": paths,
+                       "version": version, "capabilities": capabilities}
+    return tools
+
+
+def reject_constant(value):
+    raise ValueError("Invalid JSON number")
+
+
+def contract_status() -> dict:
+    files = {}
+    for path in sorted((ROOT / "contracts").glob("*.json")):
+        if not path.name.endswith((".v1.json", ".v1.schema.json")):
+            continue
+        try:
+            schema = json.loads(path.read_text(encoding="utf-8"), parse_constant=reject_constant)
+            files[path.name] = isinstance(schema, dict) and isinstance(schema.get("$schema"), str)
+        except (OSError, ValueError, RecursionError):
+            files[path.name] = False
+    return {"ok": bool(files) and all(files.values()), "files": files}
 
 
 def pacman_versions(names: list[str]) -> dict[str, str]:
@@ -76,7 +143,7 @@ def pacman_versions(names: list[str]) -> dict[str, str]:
     out: dict[str, str] = {}
     for line in (r.stdout if r else "").splitlines():
         parts = line.split()
-        if len(parts) == 2:
+        if len(parts) == 2 and parts[0] in names and re.fullmatch(r"[0-9][a-zA-Z0-9.:+_~-]*", parts[1]):
             out[parts[0]] = parts[1]
     return out
 
@@ -161,6 +228,10 @@ def main(argv: list[str] | None = None) -> int:
     if args in (["-h"], ["--help"]):
         print(__doc__.strip())
         return 0
+    if args == ["status", "--json"]:
+        contracts = contract_status()
+        print(json.dumps({"tools": ecosystem(), "contracts": contracts}))
+        return 0 if contracts["ok"] else 1
     if args in ([], ["status"]):
         print(json.dumps(status()))
         return 0

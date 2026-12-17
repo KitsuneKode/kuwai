@@ -1,0 +1,69 @@
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def report(tools, root=ROOT, code=0):
+    env = {"HOME": str(tools), "PATH": str(tools), "API_TOKEN": "private_value"}
+    result = subprocess.run([sys.executable, root / "bin/kuwai-suite", "status", "--json"],
+                            capture_output=True, env=env, text=True, timeout=10)
+    assert result.returncode == code, result.stderr
+    assert "private_value" not in result.stdout + result.stderr
+    return json.loads(result.stdout)
+
+
+def test_discovers_the_five_tools_and_contracts(tmp_path):
+    for name in ("kuwai", "reaper-overlay", "kirx-mcp", "kittymux", "shuush", "kura"):
+        path = tmp_path / name
+        path.write_text("""#!/bin/sh
+echo "$API_TOKEN" >&2
+case "$1" in
+    --version) echo "v1.2.3 $API_TOKEN" ;;
+    --help) echo "--ocr-select" ;;
+    *) exit 1 ;;
+esac
+""")
+        path.chmod(0o755)
+    data = report(tmp_path)
+    tools = data["tools"]
+    assert set(tools) == {"kuwai", "reaper", "kirx", "shuush", "kura"}
+    for name, tool in tools.items():
+        assert tool["available"] and tool["installed"]
+        assert Path(tool["path"]).parent == tmp_path
+        assert tool["version"] == "1.2.3"
+    assert set(tools["kirx"]["binaries"]) == {"kirx-mcp", "kittymux"}
+    assert tools["reaper"]["capabilities"]["ocr_select"]
+    contracts = data["contracts"]
+    assert contracts["ok"]
+    assert set(contracts["files"]) == {p.name for p in (ROOT / "contracts").glob("*.v1*.json")}
+
+
+def test_missing_companions_and_empty_path(tmp_path):
+    (tmp_path / "voxtype").symlink_to(sys.executable)
+    tools = report(tmp_path)["tools"]
+    assert tools["kuwai"]["version"] == (ROOT / "VERSION").read_text().strip()
+    assert tools.pop("kuwai")["path"] == str(ROOT / "bin/kuwai")
+    for tool in tools.values():
+        assert not tool["installed"] and not tool["available"] and tool["path"] is None
+    assert not tools["reaper"]["capabilities"]["ocr_select"]
+
+
+def test_invalid_and_missing_contracts_fail_without_dumping_contents(tmp_path):
+    (tmp_path / "bin").mkdir()
+    shutil.copy(ROOT / "bin/kuwai-suite", tmp_path / "bin")
+    (tmp_path / "lib").mkdir()
+    shutil.copy(ROOT / "lib/kuwai_suite.py", tmp_path / "lib")
+    directory = tmp_path / "contracts"
+    directory.mkdir()
+    assert not report(tmp_path, tmp_path, 1)["contracts"]["ok"]
+    (directory / "valid.v1.json").write_text('{"$schema":"draft"}')
+    (directory / "broken.v1.schema.json").write_text('{"private_value"')
+    (directory / "broken.v1.json").write_text("[]")
+    contracts = report(tmp_path, tmp_path, 1)["contracts"]
+    assert not contracts["ok"]
+    assert contracts["files"] == {"valid.v1.json": True, "broken.v1.schema.json": False, "broken.v1.json": False}

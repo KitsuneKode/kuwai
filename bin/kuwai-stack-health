@@ -11,7 +11,7 @@ Prints one line per check, `ok|warn|bad<TAB>message`, and exits 1 when any is ba
   warn  the journal no longer reaches back to this boot's start (the login's logs are gone)
   bad   the user manager carries a Node-only or test variable (ELECTRON_RUN_AS_NODE, PYTEST_*, a kuwai-pytest path)
 
-  kuwai-stack-health [--shell-log PATH] [--hypr-log PATH]
+  kuwai-stack-health [--shell-log PATH] [--hypr-log PATH] [--no-versions]
 
 KUWAI_PROC, KUWAI_SYS and KUWAI_PACMAN_LOCAL replace /proc, /sys and /var/lib/pacman/local (for tests);
 KUWAI_MANAGER_ENV is a file read instead of asking the user manager.
@@ -22,6 +22,11 @@ import re
 import subprocess
 import sys
 import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+import distro
+from kuwai_suite import binary_version
 
 PROC = os.environ.get("KUWAI_PROC", "/proc")
 SYS = os.environ.get("KUWAI_SYS", "/sys")
@@ -81,7 +86,13 @@ def installed(package):
     return None
 
 
+def pacman_local():
+    return bool(os.environ.get("KUWAI_PACMAN_LOCAL")) or distro.supports_pacman()
+
+
 def nvidia_mismatch():
+    if not pacman_local():
+        return ("ok", f"{distro.detect_distro()}: NVIDIA package comparison skipped (requires pacman)")
     loaded = read(os.path.join(SYS, "module/nvidia/version")).decode(errors="replace").strip()
     if not loaded:
         return None
@@ -192,6 +203,8 @@ def manager_env():
     stray = []
     for line in text.splitlines():
         name, _, value = line.partition("=")
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
+            continue
         if name in NODE_ONLY or name.startswith("PYTEST_") or "kuwai-pytest" in value:
             stray.append(name)
     if not stray:
@@ -203,12 +216,15 @@ def manager_env():
 def main(argv):
     shell_log = hypr_log = None
     nvidia_only = False
+    versions = True
     args = iter(argv)
     for a in args:
         if a == "--shell-log":
             shell_log = next(args, None)
         elif a == "--hypr-log":
             hypr_log = next(args, None)
+        elif a == "--no-versions":
+            versions = False
         elif a == "--nvidia-only":
             nvidia_only = True
         elif a in ("-h", "--help"):
@@ -230,6 +246,10 @@ def main(argv):
             journal_reach(),
             manager_env(),
         ]
+        if versions and not pacman_local():
+            for tool in ("Hyprland", "qs"):
+                version = binary_version(tool) or "version unavailable"
+                results.append(("ok", f"{tool}: {version}"))
     bad = False
     for result in filter(None, results):
         level, message = result

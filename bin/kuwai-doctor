@@ -1,146 +1,204 @@
-#!/usr/bin/env bash
-set -u
-case "${LC_ALL:-${LANG:-}}" in *[Uu][Tt][Ff]-8*|*[Uu][Tt][Ff]8*) ;; *) export LC_ALL=C.UTF-8 ;; esac
-KUWAI="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
-QUIET=0
-for a in "$@"; do [ "$a" = --quiet ] && QUIET=1; done
-fail=0
-ok()   { [ "$QUIET" = 1 ] || printf '  \033[32m✓\033[0m %s\n' "$*"; }
-bad()  { printf '  \033[31m✗\033[0m %s\n' "$*"; fail=1; }
-note() { [ "$QUIET" = 1 ] || printf '  \033[33m•\033[0m %s\n' "$*"; }
-fix()  { [ "$QUIET" = 1 ] || printf '      → %s\n' "$*"; }
+#!/usr/bin/env python3
+import json
+import os
+import shutil
+import sys
+from pathlib import Path
 
-notif_owner() {
-    busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus \
-        GetConnectionUnixProcessID s org.freedesktop.Notifications 2>/dev/null | awk '{print $2}'
-}
+ROOT = Path(__file__).resolve().parents[1]
+BIN = ROOT / "bin"
+sys.path.insert(0, str(ROOT / "lib"))
+import distro
+from kuwai_suite import binary_version, ecosystem, run, state_home, version_number
 
-notify_send_broken() {
-    command -v notify-send >/dev/null 2>&1 || return 1
-    notify-send --version >/dev/null 2>&1
-}
 
-[ "$QUIET" = 1 ] || echo "kuwai doctor · session checks (kuwai + Hyprland + shell)"
+def check(name, status, message, fix=""):
+    return {"id": name, "status": status, "message": message, "fix": fix if status != "ok" else ""}
 
-if [ "${KUWAI_IN_DOCTOR:-0}" != 1 ] && [ -x "$KUWAI/bin/kuwai" ]; then
-    [ "$QUIET" = 1 ] || echo "Hyprland & kuwai"
-    KUWAI_IN_DOCTOR=1 KUWAI_ROOT="$KUWAI" "$KUWAI/bin/kuwai" doctor || fail=1
-    [ "$QUIET" = 1 ] || echo
-fi
 
-[ "$QUIET" = 1 ] || echo "Notifications"
-npid=$(notif_owner)
-if [ -z "$npid" ]; then
-    bad "no org.freedesktop.Notifications owner (start the shell: kuwai restart)"
-    fix "kuwai restart · or systemctl --user start dunst if you use dunst alone"
-elif [ "$(cat /proc/"$npid"/comm 2>/dev/null)" = dunst ]; then
-    note "notification server: dunst (pid $npid) — kuwai shell is not owning the bus"
-    fix "kuwai restart while logged in to hand notifications to the shell"
-else
-    ok "notification server: kuwai shell (pid $npid, $(cat /proc/"$npid"/comm 2>/dev/null))"
-fi
+def works(*args, timeout=3):
+    result = run(list(args), timeout=timeout)
+    return bool(result and result.returncode == 0)
 
-if notify_send_broken; then
-    ok "notify-send works (libnotify)"
-else
-    if command -v notify-send >/dev/null 2>&1; then
-        note "notify-send broken (libnotify) — use bin/kuwai-notify in scripts (expected on some installs)"
-    else
-        note "notify-send not installed (fine if everything uses kuwai-notify)"
-    fi
-fi
 
-if [ "${KUWAI_DOCTOR_NO_SMOKE:-0}" = 1 ]; then
-    [ -x "$KUWAI/bin/kuwai-notify" ] || bad "missing $KUWAI/bin/kuwai-notify"
-elif [ -x "$KUWAI/bin/kuwai-notify" ]; then
-    if [ -n "$npid" ] && [ "$(cat /proc/"$npid"/comm 2>/dev/null)" != dunst ]; then
-        if "$KUWAI/bin/kuwai-notify" -u low -t "Doctor" "Smoke test (ignore)" >/dev/null 2>&1; then
-            ok "kuwai-notify → D-Bus Notify"
-        else
-            bad "kuwai-notify could not reach the notification server"
-            fix "kuwai restart · confirm org.freedesktop.Notifications is owned by qs (not dunst)"
-        fi
-    else
-        note "kuwai-notify smoke skipped (no kuwai shell on D-Bus yet)"
-    fi
-else
-    bad "missing $KUWAI/bin/kuwai-notify"
-    fail=1
-fi
+def json_output(*args):
+    result = run(list(args))
+    if result and result.returncode == 0:
+        try:
+            return json.loads(result.stdout)
+        except (ValueError, RecursionError):
+            pass
+    return None
 
-STATE="${XDG_STATE_HOME:-$HOME/.local/state}/kuwai/notifications.json"
-if [ -f "$STATE" ]; then
-    dnd=$(jq -r '.dnd // false' "$STATE" 2>/dev/null)
-    if [ "$dnd" = true ]; then
-        note "Focus / DND is ON (saved in notifications.json) — normal toasts are suppressed"
-        fix "kuwai notifs dnd-off · or toggle Focus in the island"
-    else
-        ok "Focus / DND: off"
-    fi
-else
-    note "no notification history file yet ($STATE)"
-fi
 
-[ "$QUIET" = 1 ] || echo "Shell"
-live_root=$(qs list --all --json 2>/dev/null | jq -r '[.[] | select(.config_path | endswith("/shell/shell.qml"))][0].config_path // empty | sub("/shell/shell.qml$"; "")')
-if [ -n "$live_root" ]; then
-    if ! "$KUWAI/bin/kuwai-check" --quiet; then
-        "$KUWAI/bin/kuwai-check" || fail=1
-    else
-        ok "kuwai-check passed"
-    fi
-    if command -v qs >/dev/null 2>&1; then
-        lim=$(qs ipc -p "$live_root/shell" call limits state 2>/dev/null || true)
-        [ -n "$lim" ] && note "agent limits: $lim"
-    fi
-else
-    bad "Quickshell kuwai shell is not running"
-    fix "kuwai restart · or log in again (Hyprland starts kuwai-shell)"
-    if command -v qs >/dev/null 2>&1 && qs -p "$KUWAI/shell" --compile >/dev/null 2>&1; then
-        ok "shell compiles offline (qs --compile)"
-    else
-        bad "shell compile check failed or qs missing"
-    fi
-fi
+def dependencies():
+    yield check("distro", "ok", distro.detect_distro())
+    version = binary_version("Hyprland")
+    if not version:
+        result = run(["hyprctl", "version"])
+        if result and result.returncode == 0:
+            version = version_number(result.stdout)
+    current = version and tuple(map(int, version.split(".")[:2])) >= (0, 57)
+    yield check("hyprland", "ok" if current else "bad", f"{version or 'unavailable'} (need 0.57 or later)",
+                distro.install_hint("hyprland"))
+    for name, binary, severity in (("quickshell", "qs", "bad"), ("pipewire", "pipewire", "warn"),
+                                   ("tesseract", "tesseract", "warn")):
+        version = binary_version(binary)
+        yield check(name, "ok" if version else severity, version or "version unavailable", distro.install_hint(name))
+    for unit in ("pipewire", "xdg-desktop-portal", "xdg-desktop-portal-hyprland"):
+        active = works("systemctl", "--user", "is-active", "--quiet", unit + ".service")
+        fix = f"systemctl --user start {unit}.service"
+        if not active and not works("systemctl", "--user", "cat", unit + ".service"):
+            fix = distro.install_hint(unit)
+        yield check(unit + ".service", "ok" if active else "warn", "active" if active else "inactive or unavailable", fix)
+    tools = ecosystem()
+    for name, binary, package in (("reaper", "reaper-overlay", "reaper-studio"), ("kirx", "kirx-mcp", "kirx"),
+                                  ("shuush", "shuush", "shuush"), ("kura", "kura", "shiori")):
+        tool = tools[name]
+        present = binary in tool["binaries"] or (name == "kirx" and "kittymux" in tool["binaries"])
+        message = next(iter(tool["binaries"])) if present else "missing"
+        if present and tool["version"]:
+            message += " " + tool["version"]
+        if name == "reaper" and present:
+            present = tool["capabilities"]["ocr_select"]
+            message += " with --ocr-select" if present else " lacks --ocr-select"
+        yield check(binary, "ok" if present else "warn", message, distro.install_hint(package))
 
-[ "$QUIET" = 1 ] || echo "Services"
-for u in kuwai-feeds.service kuwai-clipboard.service; do
-    st=$(systemctl --user is-active "$u" 2>/dev/null)
-    case $st in
-        active) ok "$u" ;;
-        inactive|failed) note "$u: $st (optional unless you use GitHub/Gmail feeds)" ;;
-        *) note "$u: $st" ;;
-    esac
-done
-if pgrep -x zapzap >/dev/null 2>&1; then
-    if [ -n "$npid" ] && [ "$(cat /proc/"$npid"/comm 2>/dev/null)" != dunst ]; then
-        ok "ZapZap running · WhatsApp → D-Bus → kuwai"
-    else
-        bad "ZapZap running but notifications are not owned by kuwai shell"
-        fix "kuwai restart · then restart ZapZap if it disabled its backend after a shell outage"
-    fi
-elif command -v zapzap >/dev/null 2>&1 || flatpak info com.rtosta.zapzap >/dev/null 2>&1; then
-    note "ZapZap installed but not running (WhatsApp notifications need it)"
-fi
 
-[ "$QUIET" = 1 ] || echo "Stack and memory"
-while IFS=$'\t' read -r level message; do
-    case $level in ok) ok "$message" ;; warn) note "$message" ;; bad) bad "$message" ;; esac
-done < <("$KUWAI/bin/kuwai-stack-health")
-[ "$QUIET" = 1 ] || echo
+def greeter():
+    default = Path(os.environ.get("KUWAI_SYSROOT") or "/") / "var/lib/kuwai-greeter"
+    installed = Path(os.environ.get("KUWAI_GREETER_DIR") or default).is_dir()
+    if not installed and not distro.supports_pacman():
+        return
+    report = json_output(str(BIN / "kuwai-system"), "status", "--json")
+    try:
+        state = report["pieces"]["greeter"]["state"]
+    except (KeyError, TypeError):
+        state = "unknown" if installed else "not_installed"
+    if state == "drifted":
+        stable = report.get("target", {}).get("channel") == "stable"
+        yield check("greeter", "warn", "out of sync", "kuwai system sync" + (" --stable" if stable else ""))
+    elif state in ("current", "not_installed"):
+        yield check("greeter", "ok", state.replace("_", " "))
+    else:
+        yield check("greeter", "warn", "cannot verify sync", "kuwai system status")
 
-CH="${XDG_STATE_HOME:-$HOME/.local/state}/kuwai/channel"
-[ "$QUIET" = 1 ] || echo "Channel"
-if [ -f "$CH" ]; then
-    ok "kuwai channel $(cat "$CH")"
-else
-    note "no channel file (defaults to dev checkout)"
-fi
 
-[ "$QUIET" = 1 ] || echo
-if [ "$fail" -eq 0 ]; then
-    [ "$QUIET" = 1 ] || echo "kuwai: all good"
-else
-    echo "Session: fix notifications/shell above, then kuwai doctor again"
-fi
-exit "$fail"
+def stack():
+    result = run([str(BIN / "kuwai-stack-health"), "--no-versions"], timeout=20)
+    if not result or result.returncode not in (0, 1):
+        yield check("stack", "bad", "health probe failed", "kuwai check")
+        return
+    for line in result.stdout.splitlines():
+        level, _, message = line.partition("\t")
+        if level not in ("ok", "warn", "bad"):
+            continue
+        name = "stack"
+        fix = "kuwai check"
+        if message.startswith("Quickshell"):
+            name = "qt"
+            fix = distro.install_hint("quickshell")
+        elif message.startswith("NVIDIA"):
+            fix = "systemctl reboot"
+        elif message.startswith("user manager carries"):
+            message, _, fix = message.partition(" · fix: ")
+        elif message.startswith("the journal"):
+            fix = "journalctl --disk-usage"
+        elif message.startswith("voxtype holds"):
+            fix = "kuwai dictation restart"
+        elif message.startswith("swap"):
+            fix = "free -h"
+        yield check(name, level, message, fix)
+
+
+def read(path):
+    try:
+        return path.read_text().strip()
+    except (OSError, UnicodeError):
+        return ""
+
+
+def session():
+    if os.environ.get("KUWAI_IN_DOCTOR") != "1" and os.access(BIN / "kuwai", os.X_OK):
+        os.environ.update(KUWAI_IN_DOCTOR="1", KUWAI_ROOT=str(ROOT))
+        valid = works(str(BIN / "kuwai"), "doctor", timeout=60)
+        yield check("config", "ok" if valid else "bad", "kuwai and Hyprland", "kuwai doctor")
+    owner = run(["busctl", "--user", "call", "org.freedesktop.DBus", "/org/freedesktop/DBus",
+                 "org.freedesktop.DBus", "GetConnectionUnixProcessID", "s", "org.freedesktop.Notifications"])
+    fields = owner.stdout.split() if owner and not owner.returncode else []
+    pid = fields[1] if len(fields) == 2 and fields[1].isdigit() else ""
+    proc = Path(os.environ.get("KUWAI_PROC", "/proc"))
+    dunst = pid and read(proc / pid / "comm") == "dunst"
+    if not pid:
+        yield check("notifications", "bad", "no org.freedesktop.Notifications owner", "kuwai restart")
+    elif dunst:
+        yield check("notifications", "warn", "dunst owns notifications", "kuwai restart")
+    else:
+        yield check("notifications", "ok", "notification server running")
+    if works("notify-send", "--version"):
+        yield check("notify-send", "ok", "available")
+    else:
+        yield check("notify-send", "warn", "unavailable", distro.install_hint("libnotify"))
+    notify = BIN / "kuwai-notify"
+    if not os.access(notify, os.X_OK):
+        yield check("kuwai-notify", "bad", "missing", "kuwai setup")
+    elif pid and not dunst and os.environ.get("KUWAI_DOCTOR_NO_SMOKE") != "1":
+        sent = works(str(notify), "-u", "low", "-t", "Doctor", "Smoke test (ignore)")
+        yield check("kuwai-notify", "ok" if sent else "bad", "notification delivery", "kuwai restart")
+    state = state_home() / "kuwai"
+    try:
+        history = json.loads(read(state / "notifications.json"))
+    except (ValueError, RecursionError):
+        history = None
+    if isinstance(history, dict) and history.get("dnd"):
+        yield check("focus", "warn", "toasts suppressed", "kuwai notifs dnd-off")
+    else:
+        yield check("focus", "ok", "off" if isinstance(history, dict) else "no history yet")
+    instances = json_output("qs", "list", "--all", "--json")
+    paths = [item.get("config_path") for item in instances if isinstance(item, dict)] if isinstance(instances, list) else []
+    live = next((p for p in paths if isinstance(p, str) and p.endswith("/shell/shell.qml")), None)
+    if live:
+        healthy = works(str(BIN / "kuwai-check"), "--quiet", timeout=60)
+        if not healthy:
+            healthy = works(str(BIN / "kuwai-check"), timeout=60)
+        yield check("shell", "ok" if healthy else "bad", "kuwai-check", "kuwai check")
+        limits = run(["qs", "ipc", "-p", str(Path(live).parent), "call", "limits", "state"])
+        if limits and limits.stdout.strip():
+            yield check("limits", "ok", "agent limits available")
+    else:
+        yield check("shell", "bad", "Quickshell kuwai shell is not running", "kuwai restart")
+        compiled = works("qs", "-p", str(ROOT / "shell"), "--compile", timeout=20)
+        yield check("compile", "ok" if compiled else "bad", "shell compile check", distro.install_hint("quickshell"))
+    for unit in ("kuwai-feeds.service", "kuwai-clipboard.service"):
+        active = works("systemctl", "--user", "is-active", "--quiet", unit)
+        yield check(unit, "ok" if active else "warn", "active" if active else "optional, inactive",
+                    f"systemctl --user start {unit}")
+    if works("pgrep", "-x", "zapzap"):
+        yield check("zapzap", "ok" if pid and not dunst else "bad", "notification routing", "kuwai restart")
+    elif shutil.which("zapzap") or works("flatpak", "info", "com.rtosta.zapzap"):
+        yield check("zapzap", "warn", "installed but inactive", "zapzap" if shutil.which("zapzap") else "flatpak run com.rtosta.zapzap")
+    channel = read(state / "channel")
+    yield check("channel", "ok", channel if channel in ("dev", "stable") else "default")
+
+
+def main(args):
+    machine = "--json" in args
+    checks = [*dependencies(), *greeter(), *stack()]
+    if not machine:
+        checks.extend(session())
+    ok = all(item["status"] != "bad" for item in checks)
+    if machine:
+        print(json.dumps({"ok": ok, "distro": distro.detect_distro(), "checks": checks}))
+    else:
+        for item in checks:
+            if "--quiet" in args and item["status"] != "bad":
+                continue
+            mark = {"ok": "✓", "warn": "•", "bad": "✗"}[item["status"]]
+            print(f"  {mark} {item['id']}: {item['message']}")
+            if item["fix"]:
+                print("      → " + item["fix"])
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
