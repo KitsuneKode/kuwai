@@ -278,6 +278,7 @@ Singleton {
         if (out.event) out.groupKey = "kittymux:" + out.event;
         out.agentState = out.jump && kittymuxStates[kst] ? kst : "";
         out.agentTool = out.jump && h["x-kittymux-source"] === "tool";
+        brandWebNotification(out);
         if (!out.icon) out.icon = imageOrIcon(n);
         out.severity = severityOf(n, out.severity);
         if (Platform.omarchy) Omarchy.adaptNotif(h, out);
@@ -369,8 +370,20 @@ Singleton {
         const alias = ({ "t3 code": "t3code", "t3": "t3code", "whatsapp": "com.rtosta.zapzap", "zapzap": "com.rtosta.zapzap" })[app.toLowerCase()];
         return (alias && entryIcon(alias)) || iconForApp(app);
     }
-    // For history entries that lost their icon: the app's, by name.
+    readonly property string xTile: Qt.resolvedUrl("../assets/brands/tiles/x.svg").toString()
+
+    function brandWebNotification(item) {
+        if (item.app === "Google Chrome") {
+            const origin = /^(?:https:\/\/)?x\.com\r?\n\r?\n/i.exec(item.body || "");
+            if (!origin) return;
+            item.app = "X · Google Chrome";
+            item.body = item.body.slice(origin[0].length);
+        }
+        if (item.app === "X · Google Chrome") item.icon = xTile;
+    }
+
     function iconForApp(app) {
+        if (app === "X · Google Chrome" || /^chrome-x\.com__notifications-Profile_\d+$/i.test(app)) return xTile;
         const e = DesktopEntries.heuristicLookup(app);
         return e ? iconSource(e.icon) : "";
     }

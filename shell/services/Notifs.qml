@@ -838,8 +838,10 @@ Singleton {
             root.dnd = !!data.dnd;
             root.lastSeen = data.lastSeen || 0;
             // Older entries may hold an in-memory image handle from a past run.
-            for (const h of data.history || [])
+            for (const h of data.history || []) {
                 if (/^image:\/\/qsimage\/|\/tmp\//.test(h.icon || "")) h.icon = "";
+                NotifAdapters.brandWebNotification(h);
+            }
             let dropped = 0;
             const restored = (data.history || []).map(h => itemComp.createObject(root, h)).filter(i => {
                 if (!Otp.secretForHistory(i) && !(i.severity !== "critical" && Triage.storedStatus({ app: i.app, title: i.title }))) return true;
