@@ -9,7 +9,7 @@
 export const chatApps = /\b(zapzap|whatsapp|telegram|signal|discord|slack|element|messenger|beeper)\b/i;
 export const mailApps = /\b(gmail|mail|thunderbird|betterbird|evolution|geary|kmail|mailspring|outlook|proton ?mail|tutanota|fastmail)\b/i;
 export const textApps = /\b(sms|messages|kde ?connect|kdeconnect)\b/i;
-export const webApps = /\b(firefox|librewolf|floorp|zen|chrom(e|ium)|brave|vivaldi|opera|microsoft edge|epiphany|gnome web|falkon|qutebrowser)\b/i;
+export const webApps = /\b(firefox|librewolf|floorp|zen|ardia|chrom(e|ium)|brave|vivaldi|opera|microsoft edge|epiphany|gnome web|falkon|qutebrowser)\b/i;
 export const LOCK_GLANCE = 96;
 
 /** @param {PrivacyItem} item @returns {boolean} */

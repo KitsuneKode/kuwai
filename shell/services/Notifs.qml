@@ -157,9 +157,6 @@ Singleton {
 
     function receive(n) {
         n.tracked = true;
-        // Carried over by a hot reload (keepOnReload): it's already in the
-        // history restored from disk, so reattach it there instead of adding
-        // (and toasting) it twice.
         if (n.lastGeneration) {
             // Before the history is read, hold it: it was dropped, and its
             // row came back dead (Reply, Archive, Mark as Read did nothing).
@@ -191,6 +188,7 @@ Singleton {
             for (const e of Triage.heldEchoes(items, muxAt)) remove(e);
         }
         const fleeting = !!n.transient || verdict === "toast";
+        if (!fleeting && NotifAdapters.mergeWebCopy(items, n, a)) { save(); return; }
         const near = a.groupKey ? items.find(i => i.groupKey === a.groupKey && !i.leaving && (i.popup || (!!a.jump && !i.discard))) : null;
         const twin = near && !(fleeting && !near.fleeting) ? near : null;
         if (twin) {

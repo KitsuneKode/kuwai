@@ -2,9 +2,11 @@ import { expect, test } from "bun:test";
 import { functions } from "../helpers/qml.mjs";
 import { hidden } from "../../shell/services/notifPrivacy.mjs";
 import { grouped } from "../../shell/services/notifGroups.mjs";
+import * as Web from "../../shell/services/notifWeb.mjs";
 
+const tileDir = new URL("../../shell/assets/brands/tiles/", import.meta.url).href;
 const xTile = new URL("../../shell/assets/brands/tiles/x.svg", import.meta.url).href;
-const api = functions("shell/services/NotifAdapters.qml", ["brandWebNotification", "iconForApp"], { xTile });
+const api = functions("shell/services/NotifAdapters.qml", ["brandWebNotification", "iconForApp"], { Web, tileDir });
 const chrome = { app: "Google Chrome", title: "Reply", icon: "chrome", body: "x.com\n\nHello", time: 0 };
 
 test("Chrome X notifications use the local mark, keep the browser attribution and retain actions", async () => {

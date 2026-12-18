@@ -1,4 +1,5 @@
 // @ts-check
+import * as Web from "./notifWeb.mjs";
 
 /**
  * @typedef {{
@@ -23,7 +24,7 @@ export function norm(s) {
 
 /** @param {TidyItem | null | undefined} a @param {TidyItem | null | undefined} b @returns {boolean} */
 export function sameMessage(a, b) {
-    return !!a && !!b && a.app === b.app && norm(a.title) === norm(b.title) && norm(a.body) === norm(b.body) && norm(a.status) === norm(b.status);
+    return !!a && !!b && a.app === b.app && !Web.service(a.app) && norm(a.title) === norm(b.title) && norm(a.body) === norm(b.body) && norm(a.status) === norm(b.status);
 }
 
 /** @param {TidyItem[] | null | undefined} items @param {TidyItem} fresh @returns {TidyItem[]} */

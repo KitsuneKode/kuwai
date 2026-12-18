@@ -3,6 +3,7 @@
 // invoked; items restored from history have none.
 import QtQuick
 import Quickshell.Services.Notifications
+import "notifTriage.mjs" as Triage
 
 QtObject {
     id: item
@@ -122,6 +123,7 @@ QtObject {
                            .map(x => ({ id: x.identifier, text: x.text }))
                            .concat(a.extraActions || []);
         replyable = n.hasInlineReply || n.actions.some(x => x.identifier === "inline-reply");
+        if (!quiet && Triage.kindOf(item) === "quiet") quiet = true;
         // Critical stays until dealt with; warnings get time to be read;
         // low-priority ones get out of the way sooner.
         expireMs = severity === "critical" ? 0

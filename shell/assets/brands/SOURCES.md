@@ -6,3 +6,9 @@ owners and identify the corresponding product or service.
 
 The [X mark](https://github.com/simple-icons/simple-icons/blob/15.0.0/icons/x.svg)
 uses the same CC0 release, placed on a dark tile for small notification icons.
+
+The [GitHub](https://github.com/simple-icons/simple-icons/blob/15.0.0/icons/github.svg)
+and [Gmail](https://github.com/simple-icons/simple-icons/blob/15.0.0/icons/gmail.svg)
+notification tiles use Simple Icons v15. The
+[LinkedIn](https://github.com/simple-icons/simple-icons/blob/11.0.0/icons/linkedin.svg)
+tile uses [Simple Icons v11 (CC0)](https://github.com/simple-icons/simple-icons/blob/11.0.0/LICENSE.md).

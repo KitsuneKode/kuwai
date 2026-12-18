@@ -459,10 +459,10 @@ Item {
                             color: card.critical ? Theme.textPrimary : Theme.orange
                         }
                     }
-                    Label {
+                    NotifSender {
                         anchors.verticalCenter: parent.verticalCenter
-                        width: Math.min(implicitWidth, parent.width - x)
-                        text: card.item.app
+                        available: parent.width - x
+                        sender: card.item.app
                         size: Theme.tFootnote
                         weight: Theme.wMedium
                         elide: Text.ElideRight

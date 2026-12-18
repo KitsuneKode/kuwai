@@ -122,11 +122,11 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 entry: group.modelData
             }
-            Label {
+            NotifSender {
                 anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(implicitWidth, group.width - moreRow.width - Theme.sp(60))
+                available: group.width - moreRow.width - Theme.sp(60)
                 elide: Text.ElideRight
-                text: group.title
+                sender: group.title
                 size: Theme.tBody
                 weight: Theme.wSemibold
                 color: Theme.textSecondary

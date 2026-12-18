@@ -1,4 +1,5 @@
 // @ts-check
+import * as Web from "./notifWeb.mjs";
 
 /**
  * @typedef {{ identifier?: string, id?: string }} NotifAction
@@ -210,7 +211,7 @@ export function kindOf(i) {
     if (i.island || (i.severity === "warning" && SYSTEM_SENDER.test(text(i.app)))) return "system";
     if (i.severity === "warning") return "warning";
     if (i.replyable || /^im(?:\.|$)/i.test(i.category || "")) return "message";
-    return "news";
+    return Web.priority(i);
 }
 
 /** @param {RouteItem} i @returns {0 | 1 | 2 | 3} */

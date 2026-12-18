@@ -109,6 +109,7 @@
     "shell/services/notifTidy.mjs",
     "shell/services/notifTriage.mjs",
     "shell/services/notifUndo.mjs",
+    "shell/services/notifWeb.mjs",
     "shell/services/omarchy.mjs",
     "shell/services/otp.mjs",
     "shell/services/outputs.mjs",

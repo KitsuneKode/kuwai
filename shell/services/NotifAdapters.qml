@@ -27,6 +27,7 @@ import Quickshell.Io
 import Quickshell.Services.Notifications
 import qs.config
 import "links.mjs" as Links
+import "notifWeb.mjs" as Web
 
 Singleton {
     id: root
@@ -370,20 +371,31 @@ Singleton {
         const alias = ({ "t3 code": "t3code", "t3": "t3code", "whatsapp": "com.rtosta.zapzap", "zapzap": "com.rtosta.zapzap" })[app.toLowerCase()];
         return (alias && entryIcon(alias)) || iconForApp(app);
     }
-    readonly property string xTile: Qt.resolvedUrl("../assets/brands/tiles/x.svg").toString()
+    readonly property string tileDir: Qt.resolvedUrl("../assets/brands/tiles/").toString()
 
     function brandWebNotification(item) {
-        if (item.app === "Google Chrome") {
-            const origin = /^(?:https:\/\/)?x\.com\r?\n\r?\n/i.exec(item.body || "");
-            if (!origin) return;
-            item.app = "X · Google Chrome";
-            item.body = item.body.slice(origin[0].length);
+        Web.brand(item, tileDir);
+    }
+
+    function mergeWebCopy(items, n, a) {
+        const row = Web.copyOf(items, a, n, Date.now());
+        if (!row) return false;
+        if (row.notification === n) return true;
+        if (row.app === Web.service(a.app) && row.app !== a.app) {
+            n.expire();
+        } else {
+            const remaining = row.remaining;
+            row.letGo();
+            row.notification = n;
+            row.apply(n, a);
+            row.remaining = remaining;
         }
-        if (item.app === "X · Google Chrome") item.icon = xTile;
+        return true;
     }
 
     function iconForApp(app) {
-        if (app === "X · Google Chrome" || /^chrome-x\.com__notifications-Profile_\d+$/i.test(app)) return xTile;
+        const tile = Web.icon(app, tileDir);
+        if (tile) return tile;
         const e = DesktopEntries.heuristicLookup(app);
         return e ? iconSource(e.icon) : "";
     }
