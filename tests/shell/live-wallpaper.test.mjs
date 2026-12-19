@@ -320,3 +320,30 @@ test('the shader wallpaper draws at half size, only while it is not obscured, fr
   expect(qml).toMatch(/hideSource: true/);
   expect(qml).toMatch(/readonly property bool hasVideo: [^\n]*!shaderMode/);
 });
+
+test('idle entry recovers a missed display-off event and activity rechecks sleeping screens', () => {
+  const ui = read('shell/modules/screensaver/Screensaver.qml');
+  const body = ui.match(/onIsIdleChanged: \{([\s\S]*?)\n        \}/)[1];
+  const idle = new Function('isIdle', 'Saver', 'root', 'mediaHold', body);
+  const visible = new Function('Saver', 'root', 'Idle', 'with (root) { return ' +
+    ui.match(/readonly property bool showing: ([^\n]+\n\s+&& [^\n]+)/)[1] + '; }');
+  const root = { idleShown: false, forced: false, held: false, allowed: true,
+    dismissed: false, fullscreenAnywhere: false };
+  const s = saver();
+  const hold = { release() {}, woke() {} };
+  idle(true, s, root, hold);
+  expect(s.dpmsProbe.running).toBe(true);
+  s.applyMonitors(JSON.stringify([{ name: 'eDP-1', dpmsStatus: false }]));
+  s.dpmsProbe.running = false;
+  expect(visible(s, root, {})).toBe(false);
+  idle(false, s, root, hold);
+  expect(s.dpmsProbe.running).toBe(true);
+  s.applyMonitors(JSON.stringify([{ name: 'eDP-1', dpmsStatus: true }]));
+  s.dpmsProbe.running = false;
+  expect(visible(s, root, {})).toBe(false);
+  idle(true, s, root, hold);
+  expect(visible(s, root, {})).toBe(true);
+  s.dpmsProbe.running = false;
+  idle(false, s, root, hold);
+  expect(s.dpmsProbe.running).toBe(false);
+});
