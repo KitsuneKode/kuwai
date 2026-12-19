@@ -357,11 +357,50 @@ def support_report(args):
     return 0
 
 
+SSH_AGENTS = {
+    "gcr": ("GNOME Keyring", lambda home, run: [run / "gcr" / "ssh"],
+            "systemctl --user enable --now gcr-ssh-agent.socket"),
+    "bitwarden": ("Bitwarden", lambda home, run: [home / ".bitwarden-ssh-agent.sock",
+                                                   home / ".var/app/com.bitwarden.desktop/data/.bitwarden-ssh-agent.sock",
+                                                   home / "snap/bitwarden/current/.bitwarden-ssh-agent.sock"],
+                  "open Bitwarden, Settings → App settings → Enable SSH agent (keep it running in the background)"),
+    "1password": ("1Password", lambda home, run: [home / ".1password/agent.sock"],
+                  "open 1Password, Settings → Developer → Use the SSH agent"),
+}
+
+
+def ssh_agent():
+    """Whether the agent `kuwai ssh-agent` points ssh at is actually listening."""
+    choice = ""
+    for line in read(state_home() / "kuwai" / "state").splitlines():
+        if line.startswith("ssh_agent="):
+            choice = line.split("=", 1)[1].strip()
+    if choice == "none":
+        yield check("ssh-agent", "ok", "left to the login session (kuwai ssh-agent none)")
+        return
+    if choice not in SSH_AGENTS:
+        yield check("ssh-agent", "ok", "GNOME Keyring (default)")
+        return
+    name, sockets, fix = SSH_AGENTS[choice]
+    home = Path(os.environ.get("HOME", "~")).expanduser()
+    run_dir = Path(os.environ.get("XDG_RUNTIME_DIR") or "/run/user/%d" % os.getuid())
+    live = next((s for s in sockets(home, run_dir) if s.is_socket()), None)
+    if not live:
+        yield check("ssh-agent", "warn", f"{name}'s agent is not listening; ssh falls back to the keys in ~/.ssh", fix)
+        return
+    current = os.environ.get("SSH_AUTH_SOCK", "")
+    if current and Path(current) != live:
+        yield check("ssh-agent", "warn", f"{name}'s agent is up, but this shell still uses {current}",
+                    "open a new terminal, or log out and back in")
+        return
+    yield check("ssh-agent", "ok", f"{name} ({live})")
+
+
 def main(args):
     if args[:1] == ["--report"]:
         return support_report(args[1:])
     machine = "--json" in args
-    checks = [*dependencies(), *greeter(), *stack(), *session()]
+    checks = [*dependencies(), *greeter(), *stack(), *session(), *ssh_agent()]
     ok = all(item["status"] != "bad" for item in checks)
     if machine:
         print(json.dumps({"ok": ok, "distro": distro.detect_distro(), "checks": checks}))
