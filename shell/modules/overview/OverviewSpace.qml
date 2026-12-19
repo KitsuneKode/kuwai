@@ -77,6 +77,7 @@ Item {
         anchors.bottom: parent.bottom
         spacing: Theme.s1
         Icon {
+            id: spaceIcon
             visible: tile.space.id < 0
             anchors.verticalCenter: parent.verticalCenter
             name: Lay.specialInfo(tile.space.name).icon
@@ -85,7 +86,7 @@ Item {
         }
         Label {
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.min(implicitWidth, view.tileW + view.leadW)
+            width: Math.min(implicitWidth, Math.max(0, view.tileW - (spaceIcon.visible ? spaceIcon.width + parent.spacing : 0)))
             elide: Text.ElideRight
             text: tile.label
             size: Theme.tFootnote

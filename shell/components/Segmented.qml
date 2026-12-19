@@ -225,7 +225,7 @@ Rectangle {
                         text: opt.modelData.label
                         size: Theme.tBody
                         weight: opt.on ? Theme.wSemibold : Theme.wRegular
-                        color: !opt.enabled ? Theme.textDisabled : opt.on ? Theme.textPrimary : Theme.textSecondary
+                        color: opt.modelData.disabled ? Theme.textTertiary : opt.on ? Theme.textPrimary : Theme.textSecondary
                     }
                     Rectangle {
                         visible: (opt.modelData.badge || 0) > 0

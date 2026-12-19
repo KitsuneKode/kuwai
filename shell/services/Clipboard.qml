@@ -54,6 +54,8 @@ Singleton {
     readonly property alias reaperRecording: recorder.reaperRecording
     property alias reaperRecInfo: recorder.reaperRecInfo
     property alias reaperRecSince: recorder.reaperRecSince
+    property alias reaperRecTarget: recorder.reaperRecTarget
+    function syncRecState() { recorder.syncRecState(); }
     function recClock(secs) { return recorder.recClock(secs); }
     function recSeconds(nowSec) { return recorder.recSeconds(nowSec); }
     function togglePause() { return recorder.togglePause(); }
