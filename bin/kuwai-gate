@@ -3,7 +3,7 @@
 
   kuwai-gate [REV] [--since STABLE_REV] [--repo DIR] [--keep]
 
-REV (default HEAD) is checked out into a clone of its own under /tmp, so what
+REV (default HEAD) is checked out into a clone of its own under KUWAI_GATE_TMPDIR (default /tmp), so what
 is tested is exactly the commit, not the working tree. In order:
 
   shellcheck  bin/kuwai-shellcheck --check (new findings over docs/shellcheck-baseline.json)
@@ -13,7 +13,7 @@ is tested is exactly the commit, not the working tree. In order:
   bun         bun test ./tests ./shell
   pytest      every pytest file under tests/ but the installer's (LEFT_OUT below), dealt into
               JOBS shards (KUWAI_GATE_JOBS) that run side by side, each with -x and a short
-              --basetemp under /tmp. tests/install/ (2.5 min serially), tests/fresh/ and
+              --basetemp under the clone’s parent. tests/install/ (2.5 min serially), tests/fresh/ and
               tests/cleanroom/ cover install.sh, which promote never runs; they still run when
               their files, or a file their tests are named after, changed since STABLE_REV
 
@@ -247,10 +247,10 @@ def main():
     ap.add_argument("rev", nargs="?", default="HEAD")
     ap.add_argument("--since", help="the commit stable is at: tests whose files changed since it run too")
     ap.add_argument("--repo", default=str(ROOT))
-    ap.add_argument("--keep", action="store_true", help="keep the clone under /tmp")
+    ap.add_argument("--keep", action="store_true", help="keep the temporary clone")
     args = ap.parse_args()
     start = time.monotonic()
-    tmp = Path(tempfile.mkdtemp(prefix="kg.", dir="/tmp"))
+    tmp = Path(tempfile.mkdtemp(prefix="kg.", dir=os.environ.get("KUWAI_GATE_TMPDIR") or "/tmp"))
     try:
         sha, tree = checkout(args.repo, args.rev, tmp)
         line = subprocess.run(["git", "-C", str(tree), "log", "--oneline", "-1"], capture_output=True, text=True).stdout.strip()
