@@ -23,6 +23,7 @@ command goes to the shell half, bin/kuwai-ctl (channel, promote, bar, notifs, ti
   kuwai motion [full|reduced|off]
   kuwai gpu [auto|nvidia|intel]   renderer for the next login (Docked · Balanced · Battery)
   kuwai gpu sync [stock|workaround|report|cancel|reset]  compare hybrid GPU sync for one login
+  kuwai ssh-agent [gcr|bitwarden|1password|none]  which agent ssh and git use (SSH_AUTH_SOCK)
   kuwai sleep                     sleep (suspend-then-hibernate on battery when set up)
   kuwai rescue                    password prompt, clipboard, island, idle: back to working
   kuwai auth [status|here|restart|fallback|restore|reset-tries|pin|unpin]   the password prompt (pin: root-owned copy, from root's checked release)
@@ -230,6 +231,22 @@ cmd_motion() {
         *) echo "usage: kuwai motion [full|reduced|off]" >&2; return 2 ;;
     esac
     live && hyprctl reload >/dev/null; echo "motion: $1"
+}
+
+cmd_ssh_agent() {
+    case ${1:-} in
+        "") echo "choice: $(state_get ssh_agent || true)$([ -z "$(state_get ssh_agent)" ] && echo "gcr (default)")  ·  this shell: ${SSH_AUTH_SOCK:-unset}"; return 0 ;;
+        gcr) state_set ssh_agent "" ;;
+        bitwarden|1password|none) state_set ssh_agent "$1" ;;
+        *) echo "usage: kuwai ssh-agent [gcr|bitwarden|1password|none]" >&2; return 2 ;;
+    esac
+    if live; then
+        hyprctl reload >/dev/null
+        hyprctl dispatch "hl.dsp.exec_cmd('dbus-update-activation-environment --systemd SSH_AUTH_SOCK')" >/dev/null 2>&1
+        echo "ssh agent: $1 (apps and terminals opened from now on; open ones keep the old agent)"
+    else
+        echo "ssh agent: $1 (from the next login)"
+    fi
 }
 
 cmd_gpu() {
@@ -833,6 +850,7 @@ case ${1:-info} in
     play) shift; cmd_play "$@" ;;
     motion) shift; cmd_motion "$@" ;;
     gpu) shift; cmd_gpu "$@" ;;
+    ssh-agent) shift; cmd_ssh_agent "$@" ;;
     sleep) shift; cmd_sleep "$@" ;;
     binds) shift; cmd_binds "$@" ;;
     keys) shift; exec "$HERE/kuwai-keys" "$@" ;;
