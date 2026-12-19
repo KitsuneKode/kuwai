@@ -15,6 +15,7 @@ and outlive cliphist's 750-item cap.
   kuwai-clip thumb ID EXT         decode an image entry into the cache, print its path
   kuwai-clip copy ID|pin:N        put an entry (or pin) on the clipboard
   kuwai-clip copy-temporary       serve stdin privately for at most one minute
+  kuwai-clip copy-temporary --vault  serve stdin from memory for 30 seconds
   kuwai-clip undo-copy [ID]       undo only if the clipboard still matches stdin
   kuwai-clip paste ID|pin:N       copy, then paste into the focused window
   kuwai-clip paste-dictation ID FIELD CLASS ADDRESS
@@ -49,6 +50,9 @@ if [ "${1:-}" = dictation ]; then
 fi
 
 if [ "${1:-}" = copy-temporary ]; then
+    if [ "${2:-}" = --vault ]; then
+        exec setpriv --pdeathsig KILL -- python3 -B "$here/../lib/kuwai_private_copy.py"
+    fi
     exec timeout --foreground 60s setpriv --pdeathsig KILL -- wl-copy --foreground --sensitive --type 'text/plain;charset=utf-8'
 fi
 

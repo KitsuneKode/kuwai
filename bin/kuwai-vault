@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+import json
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+CLIP = Path(__file__).resolve().with_name("kuwai-clip")
+ENTRY_ID = re.compile(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
+
+
+def rbw(*args, timeout=10, stdout=subprocess.PIPE):
+    return subprocess.run(["rbw", *args], stdin=subprocess.DEVNULL, stdout=stdout,
+                          stderr=subprocess.DEVNULL, timeout=timeout)
+
+
+def status():
+    if not shutil.which("rbw"):
+        return "missing"
+    config = rbw("config", "show")
+    if config.returncode or not (json.loads(config.stdout).get("email") or "").strip():
+        return "setup"
+    return "locked" if rbw("unlocked").returncode else "ready"
+
+
+def entries():
+    result = rbw("list", "--raw")
+    result.check_returncode()
+    rows = []
+    for item in json.loads(result.stdout):
+        if item.get("type") != "Login" or not ENTRY_ID.fullmatch(item.get("id") or ""):
+            continue
+        rows.append({key: item.get(key) or "" for key in ("id", "name", "user", "folder")})
+    return rows
+
+
+def copy(entry, field):
+    if not ENTRY_ID.fullmatch(entry) or field not in ("password", "username", "totp"):
+        return 2
+    if status() != "ready":
+        return 1
+    args = ["code", entry] if field == "totp" else ["get", "--field", field, entry]
+    with subprocess.Popen([CLIP, "copy-temporary", "--vault"], stdin=subprocess.PIPE,
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as owner:
+        try:
+            rbw(*args, stdout=owner.stdin).check_returncode()
+            owner.stdin.close()
+            return owner.wait(timeout=40)
+        finally:
+            if owner.poll() is None:
+                owner.kill()
+
+
+def main(args):
+    listing = args in (["list", "--json"], ["status", "--json"])
+    try:
+        if listing:
+            state = status()
+            data = {"status": state}
+            if state == "ready" and args[0] == "list":
+                data["entries"] = entries()
+            print(json.dumps(data))
+            return 0
+        if args == ["unlock"]:
+            return rbw("unlock", timeout=120).returncode
+        if len(args) == 3 and args[0] == "copy":
+            return copy(*args[1:])
+        return 2
+    except (OSError, subprocess.SubprocessError, ValueError, TypeError, AttributeError):
+        if listing:
+            print(json.dumps({"status": "error"}))
+            return 0
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
