@@ -48,7 +48,7 @@ Scope {
     }
     property bool tail: false
     onTakingChanged: { if (taking) begin(); tail = !taking && (kind !== "" || DictationLive.phase === ""); if (taking) tailHold.stop(); else tailHold.restart(); }
-    Timer { id: tailHold; interval: Theme.durSlow; onTriggered: root.tail = false }
+    Timer { id: tailHold; interval: Theme.durSlow; onTriggered: if (!DictationLive.staged) root.tail = false }
     readonly property bool on: taking || tail
     readonly property bool light: Theme.luminance(Theme.themeBg) > 0.5
     readonly property var ringPaint: VoxRing.ringLook(shownKind, { contrast: Theme.contrast, light: light, still: still, hearing: Activities.voxListening, battery: battery })
