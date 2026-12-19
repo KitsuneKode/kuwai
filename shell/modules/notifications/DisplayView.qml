@@ -585,6 +585,7 @@ Item {
                 Label { x: 4; text: "Display"; size: Theme.tCallout; weight: Theme.wSemibold; color: Theme.textSecondary }
                 Segmented {
                     width: parent.width
+                    label: "Display preset"
                     options: Display.topPresets
                     current: Display.creator ? "accurate" : Display.preset
                     onPicked: id => Display.pickTop(id)
@@ -592,6 +593,7 @@ Item {
                 Segmented {
                     visible: Display.creator
                     width: parent.width
+                    label: "Accurate workflow"
                     options: Display.creatorPresets
                     current: Display.preset
                     onPicked: id => Display.setPreset(id)

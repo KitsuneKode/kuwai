@@ -103,7 +103,7 @@ FocusScope {
                 color: b.enabled ? b.tone : Theme.textTertiary
                 RotationAnimation on rotation { running: b.busy && !Theme.reduceMotion; loops: Animation.Infinite; from: 0; to: 360; duration: Theme.spinMs }
             }
-            Label { transformed: quiet.scale !== 1; visible: b.text !== ""; anchors.verticalCenter: parent.verticalCenter; text: b.text; size: b.size; weight: Theme.wMedium; color: b.enabled ? Theme.textSecondary : Theme.textTertiary }
+            Label { visible: b.text !== ""; anchors.verticalCenter: parent.verticalCenter; text: b.text; size: b.size; weight: Theme.wMedium; color: b.enabled ? Theme.textSecondary : Theme.textTertiary }
         }
         MouseArea { id: qArea; anchors.fill: parent; hoverEnabled: true; enabled: b.enabled; cursorShape: Qt.PointingHandCursor; onClicked: b.request(true, "press", "person") }
         activeFocusOnTab: b.kind === "quiet" && b.enabled

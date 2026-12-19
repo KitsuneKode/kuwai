@@ -97,7 +97,8 @@ the same content. Motion starts only once Hyprland has mapped the surface.
 
 **Text and pixel alignment.** Stationary labels use native text. Scaled or
 rotated labels and large icons use curve rendering. Set `transformed` on a
-label when its parent supplies the transform. For one physical pixel, use
+label for a sustained parent transform. Keep button labels on native text
+through a brief press so their weight stays consistent. For one physical pixel, use
 `1 / Theme.pixelRatio(item)` so the window decides the scale. Qt can report
 an integer screen scale for a fractional window. See [Rendering and display
 checks](design/RENDERING.md) for text choices and the mixed-scale test.
