@@ -75819,11 +75819,6 @@
    "set": [
     [
      "@setting",
-     "islandRest",
-     "minimal"
-    ],
-    [
-     "@setting",
      "islandSplit",
      true
     ],
