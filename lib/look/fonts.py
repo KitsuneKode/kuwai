@@ -690,13 +690,19 @@ def restore_app_fonts(config_home, state_home, apply_live=True, dry_run=False, e
                 continue
             path = Path(raw_path)
             if name == "xresources":
-                if path.name != ".Xresources":
+                if path != _xresources_path(env_map.get("HOME") or Path.home()):
                     errors.append(f"refused path: {raw_path}")
                     continue
                 if path.is_symlink():
                     errors.append(f"left a linked file alone: {raw_path}")
                     continue
                 if meta.get("exists") and isinstance(meta.get("content"), str):
+                    current = _read_text_safe(path) if path.is_file() else None
+                    if current == meta["content"]:
+                        continue
+                    if current != strip_stale_xft_dpi(meta["content"]):
+                        errors.append(f"left a changed or missing file alone: {raw_path}")
+                        continue
                     if not dry_run:
                         try:
                             if _atomic_write_if_changed(path, meta["content"], follow_symlinks=False, allowed_roots=(path.parent,)):

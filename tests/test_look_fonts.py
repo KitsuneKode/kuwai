@@ -508,6 +508,32 @@ def test_a_stale_xft_dpi_goes_only_through_the_sync_with_the_original_kept_and_r
     assert xres.read_text() == original
 
 
+@pytest.mark.parametrize("replacement", ["Xcursor.size: 40\n", "Xft.dpi: 110\n", None])
+def test_font_restore_preserves_later_xresources_edits_and_keeps_the_receipt(tmp_path, replacement):
+    env = _base_env(tmp_path)
+    cfg, state, home = Path(env["XDG_CONFIG_HOME"]), Path(env["XDG_STATE_HOME"]), Path(env["HOME"])
+    home.mkdir(parents=True)
+    (cfg / "kuwai").mkdir(parents=True)
+    (cfg / "kuwai/settings.json").write_text(json.dumps({"fontProfile": "inter", "appsUseKuwaiFonts": True}))
+    xres = home / ".Xresources"
+    original = "Xcursor.size: 24\nXft.dpi: 128\n"
+    xres.write_text(original)
+    apply_app_fonts(cfg, state, home=home, apply_live=False, installed={"Inter"}, env=env)
+    assert xres.read_text() == "Xcursor.size: 24\n"
+    if replacement is None:
+        xres.unlink()
+    else:
+        xres.write_text(replacement)
+    for preview in (True, False):
+        result = restore_app_fonts(cfg, state, apply_live=False, dry_run=preview, env=env)
+        assert not result["ok"] and result["receiptKept"]
+        assert str(xres) not in result["written"]
+        assert (xres.read_text() if xres.exists() else None) == replacement
+    xres.write_text(strip_stale_xft_dpi(original))
+    assert restore_app_fonts(cfg, state, apply_live=False, env=env)["ok"]
+    assert xres.read_text() == original
+
+
 def test_a_linked_xresources_is_left_alone(tmp_path):
     env = _base_env(tmp_path)
     cfg, state, home = Path(env["XDG_CONFIG_HOME"]), Path(env["XDG_STATE_HOME"]), Path(env["HOME"])
