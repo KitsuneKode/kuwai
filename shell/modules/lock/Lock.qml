@@ -78,10 +78,15 @@ Scope {
         recount();
         enrolled.running = true;
         lockMarker.request(true);
+        lockedHint(true);
         locked = true;
         fading = false;
         // Type the password in your first layout, not whatever was last on.
         Quickshell.execDetached(["hyprctl", "switchxkblayout", "all", "0"]);
+    }
+    function lockedHint(on) {
+        Quickshell.execDetached(["busctl", "call", "org.freedesktop.login1", "/org/freedesktop/login1/session/auto",
+            "org.freedesktop.login1.Session", "SetLockedHint", "b", on ? "true" : "false"]);
     }
     function clearRecoverStamp() {
         Quickshell.execDetached(["rm", "-f", "--", Paths.runtime + "/kuwai/lock-recover"]);
@@ -89,6 +94,7 @@ Scope {
     function unlocked() {
         fingerAgain.stop();
         lockMarker.request(false);
+        lockedHint(false);
         clearRecoverStamp();
         locked = false;
     }
