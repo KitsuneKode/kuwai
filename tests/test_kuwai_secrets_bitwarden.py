@@ -245,3 +245,30 @@ def test_prune_keeps_logins_with_more_than_a_key(home):
     assert call(home, "backend").stdout == "keyring\n"
     assert call(home, "get", "APP_TOKEN").stdout == VALUE
     assert json.loads((home / "vault").read_text()) == [item]
+
+
+def test_helpers_never_inherit_exported_keys(home):
+    rc = home / ".profile"
+    rc.write_text(f"APP_TOKEN='{VALUE}'\n")
+    exports = {"APP_TOKEN": VALUE, "UNRELATED": OTHER, "DBUS_SESSION_BUS_ADDRESS": "unix:path=/fake"}
+    assert call(home, "move", "APP_TOKEN", **exports).returncode == 0
+    assert call(home, "migrate", "--to", "bitwarden", "--prune", **exports).returncode == 0
+    for record in (home / "calls").read_text().splitlines():
+        argv, env = json.loads(record)
+        assert "APP_TOKEN" not in env and "UNRELATED" not in env
+        assert ("DBUS_SESSION_BUS_ADDRESS" in env) == argv[0].endswith("secret-tool")
+    assert all(VALUE not in file.read_text() for file in (home / "state/kuwai").iterdir())
+    assert not list(home.glob(".kuwai-secrets.*"))
+
+
+@pytest.mark.parametrize("command", ["move", "get", "run"])
+def test_accidental_assignment_is_never_echoed_or_forwarded(home, command):
+    tail = ["--", "true"] if command == "run" else []
+    result = call(home, command, "APP_TOKEN=" + VALUE, *tail)
+    assert result.returncode and not result.stdout
+    assert not (home / "calls").read_text()
+
+
+def test_multiline_keyring_value_cannot_inject_list_entries(home):
+    (home / "keyring/APP_TOKEN").write_text(VALUE + "\nattribute.key = INJECTED\n")
+    assert call(home, "list").stdout == "APP_TOKEN\n"
