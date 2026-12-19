@@ -93,7 +93,7 @@ ShellRoot {
         }
     }
     property string _fontSyncSig: ""
-    readonly property string _wantFontSig: Settings.fontProfile + "|" + Settings.monoFont + "|" + (Settings.appsUseKuwaiFonts ? "1" : "0")
+    readonly property string _wantFontSig: Settings.fontProfile + "|" + Settings.monoFont + "|" + Settings.appsFontRendering + "|" + (Settings.appsUseKuwaiFonts ? "1" : "0")
     readonly property bool _fontsSettled: Settings.loaded && !Settings.pending
     on_FontsSettledChanged: _maybeSyncAppFonts()
     on_WantFontSigChanged: _maybeSyncAppFonts()

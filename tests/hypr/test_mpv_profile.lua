@@ -16,6 +16,7 @@ local function make_ctx(opts)
 			return mtimes[p]
 		end,
 		situation_path = '/state/kuwai/power-situation',
+		state_path = '/state/kuwai/state',
 		gpu_path = '/run/kuwai-gpu',
 		power_supply_dir = '/sys/class/power_supply',
 	}
@@ -124,5 +125,125 @@ local f3 = P.parse_cli_flags('mpv\0--\0--profile=ignored\0')
 assert(not f3.has_profile and not f3.has_hwdec)
 local f4 = P.parse_cli_flags('mpv\0--no-config\0clip.mkv\0')
 assert(f4.no_config)
+local f5 = P.parse_cli_flags('mpv\0--interpolation\0--no-deband\0--video-sync=display-resample\0--target-colorspace-hint\0yes\0clip.mkv\0')
+assert(not f5.has_profile and not f5.has_hwdec)
+assert(f5.opts.interpolation and f5.opts.deband and f5.opts['video-sync'] and f5.opts['target-colorspace-hint'])
+
+for _, preset in ipairs({ 'accurate', 'design', 'photo', 'video' }) do
+	local ca = P.choose(make_ctx({
+		files = {
+			['/run/kuwai-gpu'] = 'primary=nvidia\nprofile=docked\n',
+			['/state/kuwai/power-situation'] = 'docked\n',
+			['/state/kuwai/state'] = 'display=' .. preset .. '\ndisplay_hdr=on\n',
+		},
+	}))
+	assert(ca.profile == 'accurate' and ca.display == preset and ca.hdr == false and ca.source == 'display-state')
+	assert(eq_list(ca.profiles, { 'kuwai-nvidia', 'kuwai-accurate' }))
+
+	local ci = P.choose(make_ctx({
+		files = {
+			['/run/kuwai-gpu'] = 'primary=intel\nprofile=balanced\n',
+			['/state/kuwai/power-situation'] = 'balanced\n',
+			['/state/kuwai/state'] = 'display=' .. preset .. '\ndisplay_hdr=on\n',
+		},
+	}))
+	assert(ci.profile == 'accurate' and ci.hdr == false)
+	assert(eq_list(ci.profiles, { 'kuwai-igpu', 'kuwai-accurate' }))
+end
+
+local c_auto_acc = P.choose(make_ctx({
+	files = {
+		['/run/kuwai-gpu'] = 'primary=nvidia\nprofile=docked\n',
+		['/state/kuwai/state'] = 'display_auto=accurate\ndisplay_hdr=on\n',
+	},
+}))
+assert(c_auto_acc.profile == 'accurate' and c_auto_acc.source == 'display-auto' and c_auto_acc.hdr == false)
+
+local c_movie_acer = P.choose(make_ctx({
+	files = {
+		['/run/kuwai-gpu'] = 'primary=nvidia\nprofile=docked\n',
+		['/state/kuwai/power-situation'] = 'docked\n',
+		['/state/kuwai/state'] = 'display=movie\n',
+	},
+}))
+assert(c_movie_acer.profile == 'movie' and c_movie_acer.hdr == false and c_movie_acer.source == 'display-state')
+assert(eq_list(c_movie_acer.profiles, { 'kuwai-nvidia', 'kuwai-movie' }))
+
+local c_movie_acer_hdr = P.choose(make_ctx({
+	files = {
+		['/run/kuwai-gpu'] = 'primary=nvidia\nprofile=docked\n',
+		['/state/kuwai/power-situation'] = 'docked\n',
+		['/state/kuwai/state'] = 'display=movie\ndisplay_hdr=on\n',
+	},
+}))
+assert(c_movie_acer_hdr.profile == 'movie' and c_movie_acer_hdr.hdr == true)
+assert(eq_list(c_movie_acer_hdr.profiles, { 'kuwai-nvidia', 'kuwai-movie', 'kuwai-hdr' }))
+
+local c_movie_laptop = P.choose(make_ctx({
+	files = {
+		['/run/kuwai-gpu'] = 'primary=intel\nprofile=balanced\n',
+		['/state/kuwai/power-situation'] = 'balanced\n',
+		['/state/kuwai/state'] = 'display=movie\n',
+	},
+}))
+assert(c_movie_laptop.profile == 'movie-60' and c_movie_laptop.hdr == false)
+assert(eq_list(c_movie_laptop.profiles, { 'kuwai-igpu', 'kuwai-movie-60' }))
+
+local c_movie_bat = P.choose(make_ctx({
+	files = {
+		['/run/kuwai-gpu'] = 'primary=nvidia\nprofile=docked\n',
+		['/state/kuwai/power-situation'] = 'battery\n',
+		['/state/kuwai/state'] = 'display=movie\n',
+	},
+}))
+assert(c_movie_bat.profile == 'movie-60')
+assert(eq_list(c_movie_bat.profiles, { 'kuwai-nvidia', 'kuwai-movie-60' }))
+
+local c_stale_auto_movie = P.choose(make_ctx({
+	files = {
+		['/run/kuwai-gpu'] = 'primary=nvidia\nprofile=docked\n',
+		['/state/kuwai/power-situation'] = 'docked\n',
+		['/state/kuwai/state'] = 'display_auto=movie\n',
+	},
+}))
+assert(c_stale_auto_movie.display == 'everyday' and c_stale_auto_movie.profile == 'quality')
+
+local c_gaming = P.choose(make_ctx({
+	files = {
+		['/run/kuwai-gpu'] = 'primary=nvidia\nprofile=docked\n',
+		['/state/kuwai/power-situation'] = 'docked\n',
+		['/state/kuwai/state'] = 'display=gaming\n',
+	},
+}))
+assert(c_gaming.profile == 'gaming' and c_gaming.hdr == false)
+assert(eq_list(c_gaming.profiles, { 'kuwai-nvidia', 'kuwai-gaming' }))
+
+local c_disp_bat = P.choose(make_ctx({
+	files = {
+		['/run/kuwai-gpu'] = 'primary=nvidia\nprofile=docked\n',
+		['/state/kuwai/power-situation'] = 'docked\n',
+		['/state/kuwai/state'] = 'display=battery\n',
+	},
+}))
+assert(c_disp_bat.profile == 'battery' and c_disp_bat.source == 'display-state')
+assert(eq_list(c_disp_bat.profiles, { 'kuwai-battery' }))
+
+local c_off = P.choose(make_ctx({
+	env = { KUWAI_VIDEO_PROFILE = 'off' },
+	files = {
+		['/run/kuwai-gpu'] = 'primary=nvidia\nprofile=docked\n',
+		['/state/kuwai/state'] = 'display=accurate\n',
+	},
+}))
+assert(c_off.profile == 'off' and eq_list(c_off.profiles, {}))
+
+local c_forced_acc = P.choose(make_ctx({
+	files = {
+		['/run/kuwai-gpu'] = 'primary=nvidia\nprofile=docked\n',
+		['/state/kuwai/state'] = 'display_hdr=on\n',
+	},
+}), 'accurate')
+assert(c_forced_acc.profile == 'accurate' and c_forced_acc.hdr == false)
+assert(eq_list(c_forced_acc.profiles, { 'kuwai-nvidia', 'kuwai-accurate' }))
 
 print('mpv profile fixtures pass')

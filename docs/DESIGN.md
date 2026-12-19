@@ -44,7 +44,7 @@ One face, resolved live by `shell/config/Fonts.qml` (`Settings → Appearance` o
 - Sizes are decimal (1 kB = 1000 B, 1 GB = 1000 MB) from `shell/services/sizes.mjs`.
 - CPU shares of an app or a server are of the whole machine (100 % is every thread busy) and are measured between two readings, never since a process started. An app's memory is what it holds that can't be dropped, shared pages split, with what it has in swap said beside it, so the parts of Memory never add up to more than is in use.
 - Words: sentence case for actions, rows and section labels; a panel's own name keeps its capitals ("Software Update", "Now Playing"). "Island Behaviour" keeps its British spelling: the owner's call (2026-12-03), not to be asked again.
-- Over glass, text uses `.96 / .72 / .56` opacity; primary raised buttons use `#0071e3` (`Theme.blueFill`) or `Theme.accentFill` (darkened for >= 4.5:1 white ink on light theme accents), and danger `#d72621` (`Theme.redFill`).
+- Over glass, text uses `.96 / .72 / .60` opacity; primary raised buttons use `#0071e3` (`Theme.blueFill`) or `Theme.accentFill` (darkened for >= 4.5:1 white ink on light theme accents), and danger `#d72621` (`Theme.redFill`).
 
 ## Colour and severity
 
@@ -95,9 +95,12 @@ Agents, Usage, System and Cleanup switch with). With Waybar it is a 420px
 glass card at the right corner instead, over a `kuwai.scrim` backdrop, with
 the same content. Motion starts only once Hyprland has mapped the surface.
 
-**Text renders with FreeType** (`renderType: Text.NativeRendering` in Label):
-Qt's distance-field atlas drew some labels blank or overlapped with a
-variable font at many weight/size combinations.
+**Text and pixel alignment.** Stationary labels use native text. Scaled or
+rotated labels and large icons use curve rendering. Set `transformed` on a
+label when its parent supplies the transform. For one physical pixel, use
+`1 / Theme.pixelRatio(item)` so the window decides the scale. Qt can report
+an integer screen scale for a fractional window. See [Rendering and display
+checks](design/RENDERING.md) for text choices and the mixed-scale test.
 
 **Fluid hover** (`components/FluidHighlight.qml`): one highlight per list
 gliding on the fast spring; fades in fresh where the pointer lands; doubles

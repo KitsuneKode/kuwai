@@ -19629,6 +19629,64 @@
    ]
   },
   {
+   "id": "settings/displays-qhd",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "props": {"initialPage": "displays"},
+   "late": [
+    ["Display","screenConfigsRead",true],
+    ["Display","screenConfigs",[
+     {"name":"DP-3","description":"Acer XV272U X1","size":"2560 × 1440","scale":1,"rate":200,"rates":[60,120,144,165,180,200],"profile":false,"changed":false},
+     {"name":"eDP-1","description":"Built-in","size":"2560 × 1440","scale":1.33333,"rate":165,"rates":[60,165],"profile":false,"changed":false}
+    ]]
+   ]
+  },
+  {
+   "id": "settings/displays-laptop",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "props": {"initialPage": "displays"},
+   "set": [["@setting","screenTextRendering",["DP-3=adaptive","eDP-1=smooth"]]],
+   "late": [
+    ["Display","screenConfigsRead",true],
+    ["Display","screenConfigs",[{"name":"eDP-1","description":"Built-in","size":"2560 × 1440","scale":1.33333,"rate":165,"rates":[60,165],"profile":false,"changed":false}]]
+   ]
+  },
+  {
+   "id": "settings/displays-profiles",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "props": {"initialPage": "displays"},
+   "late": [
+    ["Display", "screenConfigsRead", true],
+    ["Display", "screenConfigs", [
+     {"name":"DP-3","description":"Studio monitor","size":"2560 × 1440","scale":1,"rate":200,"rates":[60,120,200],"changed":false,"profile":true,"profileSelected":true,"profileUse":"always"},
+     {"name":"eDP-1","description":"Built-in","size":"2560 × 1440","scale":1.333333,"rate":165,"rates":[60,165],"changed":false,"profile":false}
+    ]]
+   ]
+  },
+  {
+   "id": "controls/creator-design",
+   "name": "controls",
+   "panel": "CenterPanel",
+   "set": [["Notifs","centerTab","controls"],["Display","choice","design"]],
+   "steps": [{"set": [["Display","screenConfigs",[{"name":"DP-3","profile":false}]]]}, {"calls": [["~DisplayView.revealPresets",[]]]}]
+  },
+  {
+   "id": "controls/creator-video",
+   "name": "controls",
+   "panel": "CenterPanel",
+   "set": [["Notifs","centerTab","controls"],["Display","choice","video"],["Display","hdrChoice",true]],
+   "steps": [{"set": [["Display","screenConfigs",[{"name":"DP-3","profile":true,"profileSelected":true},{"name":"eDP-1","profile":false}]],["Display","outputs",[{"name":"DP-3","internal":false,"value":48,"error":""}]]]}, {"calls": [["~DisplayView.revealPresets",[]]]}]
+  },
+  {
+   "id": "controls/creator-photo",
+   "name": "controls",
+   "panel": "CenterPanel",
+   "set": [["Notifs","centerTab","controls"],["Display","choice","photo"],["@setting","screenDim",true],["@setting","screenDimLevel",70]],
+   "steps": [{"set": [["Display","screenConfigs",[{"name":"DP-3","profile":true,"profileSelected":true}]]]}, {"calls": [["~DisplayView.revealPresets",[]]]}]
+  },
+  {
    "id": "settings/displays",
    "name": "settings",
    "panel": "SettingsPanel",
@@ -62486,6 +62544,28 @@
     "pull": 48
    },
    "midway": true
+  },
+  {
+   "id": "settings/app-smoothing",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "props": {"searchText": "App font smoothing"},
+   "steps": [{"calls": [["show", [0, true]]]}],
+   "set": [["@setting", "appsUseKuwaiFonts", true], ["@setting", "appsFontRendering", "grayscale-slight"]]
+  },
+  {
+   "id": "settings/appearance-adaptive",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "props": {"initialPage": "appearance"},
+   "set": [["@setting", "textRendering", "adaptive"], ["@setting", "fontProfile", "geist"]]
+  },
+  {
+   "id": "settings/appearance-smooth",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "props": {"initialPage": "appearance"},
+   "set": [["@setting", "textRendering", "smooth"], ["@setting", "highContrast", true]]
   },
   {
    "id": "settings/appearance",

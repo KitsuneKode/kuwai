@@ -8,7 +8,10 @@
       alternates the two cases (A B, B A, A B, ...) so drift (heat, caches, a leak) hits both;
       before each run it runs --set-a/--set-b (yours, through sh -c) or asks you to switch
   kuwai perf compare FILE...
-      the summaries side by side, with each case's mean
+      the summaries side by side, with each case's mean, and the GPU path each run had
+  kuwai perf gpu
+      this login's GPU route: which card renders, which card drives each screen, and
+      which multi-GPU sync path Hyprland started with (stock or workaround)
 
 What it records, every --interval (1 s):
   memory, CPU and I/O pressure (PSI) for the system, Hyprland's login scope and session.slice;
@@ -16,7 +19,12 @@ What it records, every --interval (1 s):
   refaults; swap and available memory; session.slice's memory.events (throttled, capped, killed);
   frame times on every screen (lib/kuwai_frameprobe.py, one invisible 1x1 surface per screen
   that animates like an app; --no-frames leaves the screens alone);
-  turbostat (package watts, busy %, MHz, temperature) only with --turbostat, through sudo.
+  turbostat (package watts, busy %, MHz, temperature) only with --turbostat, through sudo;
+  the GPU route of this login, so runs from a stock and a workaround login compare honestly.
+
+Sync paths are chosen once per login (Hyprland reads them at start). To compare them, record
+the same case name prefix in one login of each and compare the files; a [limits] section in
+each report says what the frame probe could not see.
 
 It changes nothing and needs no root; turbostat is the one reader that does, and says so."""
 import argparse
@@ -39,6 +47,7 @@ SYS = Path(os.environ.get("KUWAI_PERF_SYS", "/sys"))
 CGROUP = Path(os.environ.get("KUWAI_PERF_CGROUP", "/sys/fs/cgroup"))
 PROBE = Path(os.environ.get("KUWAI_PERF_PROBE", str(ROOT / "lib/kuwai_frameprobe.py")))
 LAYER_SHELL = "/usr/lib/libgtk4-layer-shell.so"
+VENDORS = {"0x10de": "nvidia", "0x8086": "intel", "0x1002": "amd"}
 
 VMSTAT = ("pswpin", "pswpout", "zswpin", "zswpout", "zswpwb", "pgscan_direct", "pgsteal_direct",
           "pgscan_kswapd", "pgsteal_kswapd", "workingset_refault_anon", "workingset_refault_file",
@@ -199,14 +208,91 @@ def percentile(sorted_values, q):
     return sorted_values[i]
 
 
-def frame_stats(name, data):
+def runtime_dir():
+    return Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}")
+
+
+def state_value(key):
+    home = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local/state")
+    for line in reversed(read(Path(home) / "kuwai/state").splitlines()):
+        if line.startswith(key + "="):
+            return line[len(key) + 1:].strip()
+    return ""
+
+
+def routing():
+    session = {}
+    for line in read(runtime_dir() / "kuwai-gpu").splitlines():
+        k, sep, v = line.partition("=")
+        if sep:
+            session[k.strip()] = v.strip()
+    instance = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", "")
+    current = bool(session) and bool(instance) and session.get("instance") == instance
+    outputs = {}
+    drm = SYS / "class/drm"
+    for card in sorted(drm.glob("card[0-9]")):
+        vendor = read(card / "device/vendor").strip()
+        if not vendor or read(card / "device/power/runtime_status").strip() in ("suspended", "suspending"):
+            continue
+        for conn in sorted(drm.glob(card.name + "-*")):
+            if read(conn / "status").strip() == "connected":
+                outputs[conn.name[len(card.name) + 1:]] = {"card": card.name, "vendor": VENDORS.get(vendor, vendor)}
+    primary = session.get("primary", "") if current else ""
+    primary = primary or (os.environ.get("KUWAI_GPU_PRIMARY", "") if current else "")
+    sync = (session.get("sync", "") if current else "") or "unknown"
+    source = session.get("sync_source", "") if current and session.get("sync") else ""
+    for o in outputs.values():
+        o["cross_gpu"] = bool(primary) and primary != "none" and o["vendor"] != primary
+    return {"current": current, "primary": primary or "unknown", "sync": sync, "sync_source": source,
+            "outputs": outputs, "next": state_value("gpu_sync_next"), "saved": "stock" if state_value("gpu_mgpu_fix") == "off" else "workaround"}
+
+
+def routing_rows(r):
+    rows = [f"gpu_primary: {r['primary']}",
+            f"gpu_sync: {r['sync']}" + (f" ({r['sync_source']})" if r["sync_source"] else "")]
+    if not r["current"]:
+        rows.append("gpu_session: not recorded for this login")
+    for name, o in sorted(r["outputs"].items()):
+        rows.append(f"output: {name} {o['card']} {o['vendor']}" + (" cross-gpu" if o["cross_gpu"] else ""))
+    return rows
+
+
+def limits(frames, route):
+    notes = []
+    for name, data in sorted((frames or {}).get("monitors", {}).items()):
+        n = len(data.get("intervals_ms", []))
+        t = data.get("timings") or {}
+        shown = t.get("presented", len(data.get("presented_ms", [])))
+        if not n:
+            notes.append(f"{name}: no frame callbacks arrived")
+            continue
+        if t:
+            n = sum(t.get(k, 0) for k in ("presented", "untimed", "aged"))
+        if shown < max(30, n // 10):
+            why = ", ".join(f"{t[k]} {k}" for k in ("untimed", "aged") if t.get(k))
+            notes.append(f"{name}: {shown} of {n} frames came back with a presentation time"
+                         + (f" ({why})" if why else "")
+                         + "; displayed frame rate is not measured, callback gaps show only when Hyprland let the app draw")
+        refresh, comp = data.get("refresh_ms") or 0.0, data.get("compositor_refresh_ms") or 0.0
+        if refresh and comp and abs(refresh - comp) > 0.25:
+            notes.append(f"{name}: GTK expected {refresh} ms per refresh, the compositor reported {comp} ms")
+        o = (route or {}).get("outputs", {}).get(name)
+        if o and o.get("cross_gpu"):
+            notes.append(f"{name}: drawn on {route['primary']} and copied to {o['vendor']}; its gaps include the copy and the sync path ({route['sync']})")
+    if route and not route.get("current"):
+        notes.append("GPU routing was not recorded for this login. Skip GPU comparisons.")
+    return notes
+
+
+def frame_stats(name, data, route=None):
     iv = sorted(data.get("intervals_ms") or [])
     if not iv:
         return {}
     med = percentile(iv, 0.5)
     refresh = data.get("refresh_ms") or 0.0
     key = re.sub(r"[^A-Za-z0-9]+", "_", name)
-    return {
+    presented = sorted(v for v in data.get("presented_ms", []) if v > 0)
+    stats = {
         f"frames.{key}.n": len(iv),
         f"frames.{key}.refresh_ms": refresh,
         f"frames.{key}.p50_ms": med,
@@ -216,9 +302,30 @@ def frame_stats(name, data):
         f"frames.{key}.over_2x_median": sum(1 for v in iv if v > 2 * med),
         f"frames.{key}.over_50ms": sum(1 for v in iv if v > 50),
     }
+    if refresh > 0:
+        stats[f"frames.{key}.late_callbacks"] = sum(v > refresh * 1.5 for v in iv)
+    if presented:
+        stats[f"frames.{key}.presented_n"] = len(presented)
+        stats[f"frames.{key}.presented_p95_ms"] = percentile(presented, 0.95)
+    span = data.get("seconds") or sum(iv) / 1000.0
+    if span > 0:
+        stats[f"frames.{key}.callback_hz"] = round(len(iv) / span, 2)
+    t = data.get("timings")
+    if t:
+        total = t.get("presented", 0) + t.get("untimed", 0) + t.get("aged", 0)
+        for k in ("presented", "untimed", "aged"):
+            stats[f"frames.{key}.timings_{k}"] = t.get(k, 0)
+        if total:
+            stats[f"frames.{key}.presented_share"] = round(t.get("presented", 0) / total, 4)
+    if data.get("compositor_refresh_ms"):
+        stats[f"frames.{key}.compositor_refresh_ms"] = data["compositor_refresh_ms"]
+    o = (route or {}).get("outputs", {}).get(name)
+    if o is not None:
+        stats[f"frames.{key}.cross_gpu"] = 1 if o.get("cross_gpu") else 0
+    return stats
 
 
-def summarise(first, last, frames, workload, turbo, temps=None):
+def summarise(first, last, frames, workload, turbo, temps=None, route=None):
     dt = last["t"] - first["t"]
     s = {"seconds": round(dt, 1)}
     for r in ("cpu", "memory", "io"):
@@ -262,7 +369,7 @@ def summarise(first, last, frames, workload, turbo, temps=None):
         s[f"{name}.ram_mib.end"] = g1["current"] // 1048576
         s[f"{name}.swap_mib.end"] = g1["swap"] // 1048576
     for name, data in sorted((frames or {}).get("monitors", {}).items()):
-        s.update(frame_stats(name, data))
+        s.update(frame_stats(name, data, route))
     if workload:
         s["workload.exit"] = workload["exit"]
         s["workload.seconds"] = workload["seconds"]
@@ -270,7 +377,7 @@ def summarise(first, last, frames, workload, turbo, temps=None):
     return s
 
 
-def header(case, seconds, groups):
+def header(case, seconds, groups, route=None):
     rows = [f"case: {case}", f"started: {datetime.datetime.now().isoformat(timespec='seconds')}",
             f"kernel: {read(PROC / 'sys/kernel/osrelease').strip()}",
             f"swappiness: {read(PROC / 'sys/vm/swappiness').strip()}",
@@ -299,6 +406,8 @@ def header(case, seconds, groups):
                 rows.append(f"monitor: {m.get('name')} {m.get('width')}x{m.get('height')}@{round(m.get('refreshRate', 0), 2)} vrr={m.get('vrr')}")
         except (OSError, ValueError, subprocess.SubprocessError):
             pass
+    if route is not None:
+        rows += routing_rows(route)
     return rows
 
 
@@ -406,7 +515,8 @@ def record(case, args, workload_cmd):
     notes.append(note)
     if probe is not None:
         time.sleep(1.0)
-    rows = header(case, seconds, groups) + notes
+    route = routing()
+    rows = header(case, seconds, groups, route) + notes
     first = prev = snapshot(groups)
     samples = []
     temps = [first["cpu_c"]] if first.get("cpu_c") is not None else []
@@ -463,7 +573,7 @@ def record(case, args, workload_cmd):
         frames = {}
     if frames.get("error"):
         rows.append(f"frames: {frames['error']}")
-    summary = summarise(first, prev, frames, workload, turbostat_summary(turbo_text), temps)
+    summary = summarise(first, prev, frames, workload, turbostat_summary(turbo_text), temps, route)
     with path.open("w") as f:
         f.write(f"# kuwai perf · {case}\n")
         for r in rows:
@@ -473,6 +583,11 @@ def record(case, args, workload_cmd):
         f.write("\n[summary]\n")
         for k, v in summary.items():
             f.write(f"{k} = {v}\n")
+        notes_out = limits(frames, route)
+        if notes_out:
+            f.write("\n[limits]\n")
+            for n in notes_out:
+                f.write(n + "\n")
         f.write("\n[samples]\n")
         if samples:
             cols = list(samples[0])
@@ -488,6 +603,15 @@ def record(case, args, workload_cmd):
                 f.write("presented_ms: " + " ".join(str(v) for v in data["presented_ms"]) + "\n")
     print(str(path))
     return path
+
+
+def read_header(path, key):
+    for line in Path(path).read_text().splitlines():
+        if line.startswith(key + ": "):
+            return line[len(key) + 2:].strip()
+        if line == "[summary]":
+            break
+    return ""
 
 
 def read_summary(path):
@@ -518,21 +642,45 @@ KEY_ORDER = ("psi.memory.full_pct", "psi.memory.some_pct", "psi.cpu.some_pct", "
 
 def compare(files):
     runs = [read_summary(f) for f in files]
+    paths = [(c, read_header(f, "gpu_sync").split(" ")[0] or "unknown") for f, (c, _) in zip(files, runs)]
     cases = []
     for c, _ in runs:
         if c not in cases:
             cases.append(c)
     keys = [k for k in KEY_ORDER if any(k in s for _, s in runs)]
-    keys += sorted({k for _, s in runs for k in s if k.startswith("frames.") and k.endswith(("p50_ms", "p99_ms", "max_ms", "over_50ms"))})
+    keys += sorted({k for _, s in runs for k in s if k.startswith("frames.") and k.endswith(("p50_ms", "p99_ms", "max_ms", "over_50ms", "late_callbacks", "presented_p95_ms", "callback_hz", "presented_share"))})
     keys += sorted({k for _, s in runs for k in s if k.startswith("turbostat.") and k.endswith(".mean")})
-    width = max([len(k) for k in keys] + [10])
+    width = max([len(k) for k in keys + ["gpu_sync"]] + [10])
     print(" " * width + "".join(f"{c[:16]:>18}" for c in cases))
+    syncs = {c: sorted({p for cc, p in paths if cc == c}) for c in cases}
+    print(f"{'gpu_sync':<{width}}" + "".join(f"{'/'.join(syncs[c])[:16]:>18}" for c in cases))
     for k in keys:
         cells = []
         for c in cases:
             vals = [s[k] for cc, s in runs if cc == c and k in s]
             cells.append(f"{sum(vals) / len(vals):>12.2f} (n={len(vals)})" if vals else f"{'-':>18}")
         print(f"{k:<{width}}" + "".join(f"{x:>18}" for x in cells))
+    recorded = any(v != ["unknown"] for v in syncs.values())
+    for c in cases:
+        if len(syncs[c]) > 1:
+            print(f"note: {c} mixes runs from {' and '.join(syncs[c])} logins; its means blend both paths")
+        elif syncs[c] == ["unknown"] and recorded:
+            print(f"note: {c} has no recorded GPU sync path")
+    if any(k.endswith("presented_share") and s[k] < 0.1 for _, s in runs for k in s):
+        print("note: under a tenth of frames came back with a presentation time; read callback gaps as scheduling, not displayed frames")
+    return 0
+
+
+def gpu_report():
+    r = routing()
+    for row in routing_rows(r):
+        print(row)
+    if r["sync"] == "none" and not any(o["cross_gpu"] for o in r["outputs"].values()):
+        print("nothing crosses GPUs in this login; there is no sync path to compare")
+    if r["next"] in ("stock", "workaround"):
+        print(f"next login: {r['next']} sync, once; then {r['saved']} again")
+    else:
+        print(f"next login: {r['saved']} sync")
     return 0
 
 
@@ -586,10 +734,13 @@ def main(argv):
     run_options(ab)
     c = sub.add_parser("compare", help="summaries side by side")
     c.add_argument("files", nargs="+")
+    sub.add_parser("gpu", help="this login's GPU route and sync path")
     args = ap.parse_args(argv)
 
     if args.cmd == "compare":
         return compare(args.files)
+    if args.cmd == "gpu":
+        return gpu_report()
     if args.interval <= 0 or (args.seconds is not None and args.seconds <= 0):
         ap.error("--seconds and --interval are positive")
     if args.cmd == "run":

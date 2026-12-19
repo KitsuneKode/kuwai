@@ -922,6 +922,34 @@
       "restartScope": "live"
     },
     {
+      "key": "screenTextRendering",
+      "type": "array",
+      "default": [],
+      "maxItems": 64,
+      "maxLength": 112,
+      "section": "displays",
+      "label": "Screen text",
+      "detail": "Choose text rendering for one display",
+      "group": "",
+      "searchTerms": "per monitor screen text smoothing adaptive font hinting",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
+      "key": "textRendering",
+      "type": "string",
+      "default": "adaptive",
+      "enum": ["standard", "adaptive", "smooth"],
+      "maxLength": 16,
+      "section": "appearance",
+      "label": "Text rendering",
+      "detail": "Choose how small text is drawn on each screen",
+      "group": "Typography",
+      "searchTerms": "text rendering font smoothing antialiasing hinting small labels contrast adaptive",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
       "key": "clockFont",
       "type": "string",
       "default": "auto",
@@ -972,6 +1000,20 @@
       "detail": "Match desktop apps and browsers to your font choices",
       "group": "Typography",
       "searchTerms": "apps use kuwai fonts match desktop apps browsers typography",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
+      "key": "appsFontRendering",
+      "type": "string",
+      "default": "preserve",
+      "enum": ["preserve", "grayscale-slight"],
+      "maxLength": 32,
+      "section": "appearance",
+      "label": "App font smoothing",
+      "detail": "Use grayscale antialiasing and light hinting in compatible apps",
+      "group": "Typography",
+      "searchTerms": "app font smoothing grayscale antialiasing hinting",
       "requires": [],
       "restartScope": "live"
     },

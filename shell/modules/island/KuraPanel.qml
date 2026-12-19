@@ -369,7 +369,7 @@ FocusScope {
                             ProgressiveImage {
                                 anchors.fill: parent
                                 thumb: row.thumb
-                                sourceSize: Qt.size(Theme.rowMark * 2, Theme.rowMark * 2)
+                                sourceSize: Qt.size(Theme.rowMark, Theme.rowMark)
                                 fallback: false
                             }
                             ImageEdge { radius: Theme.r1 }
@@ -448,7 +448,7 @@ FocusScope {
                         ProgressiveImage {
                             anchors.fill: parent
                             thumb: tile.thumb
-                            sourceSize: Qt.size(kura.cellW * 2, kura.cellW * 2)
+                            sourceSize: Qt.size(kura.cellW, kura.cellW)
                         }
                         Icon {
                             visible: tile.thumb === ""
@@ -548,7 +548,7 @@ FocusScope {
                     required property string modelData
                     anchors.fill: parent
                     thumb: modelData
-                    sourceSize: Qt.size(Math.round(hero.width * 2), Math.round(hero.height * 2))
+                    sourceSize: Qt.size(Math.round(hero.width), Math.round(hero.height))
                     fillMode: Image.PreserveAspectFit
                 }
             }

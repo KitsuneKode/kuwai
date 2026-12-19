@@ -1,0 +1,591 @@
+#!/usr/bin/env python3
+"""Read-only display quality report from Hyprland monitor metadata.
+
+Usage:
+    kuwai-display-report [--json] [--input FILE]
+"""
+import argparse
+from fractions import Fraction
+import json
+import math
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+
+MM_PER_INCH = 25.4
+FPS_24 = 24.0
+FPS_23976 = 24000.0 / 1001.0
+FPS_60 = 60.0
+FPS_5994 = 60000.0 / 1001.0
+EXACT_REL_TOL = 0.00025
+DRIFT_REL_TOL = 0.0015
+MAX_PIXELS = 100000
+MAX_MM = 100000
+MAX_HZ = 10000.0
+MAX_SCALE = 16.0
+
+INTERNAL_RE = re.compile(r"^(?:eDP|LVDS|DSI)-")
+MODE_STR_RE = re.compile(r"^\s*(\d+)\s*[xX]\s*(\d+)\s*@\s*(\d+(?:\.\d+)?)\s*(?:Hz)?\s*$", re.I)
+CTRL_RE = re.compile(r"[\x00-\x1f\x7f]+")
+
+DISCLAIMER = (
+    "Estimates use compositor modes and reported screen dimensions. The "
+    "white point, gamut and tone response are unmeasured."
+)
+
+
+def _clean_text(value):
+    if not isinstance(value, str):
+        return None
+    return " ".join(CTRL_RE.sub(" ", value).split()) or None
+
+
+def _pos_int(value, upper):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if not (0 < value <= upper) or not math.isfinite(value):
+        return None
+    rounded = round(value)
+    return int(rounded) if abs(value - rounded) <= 1e-6 else None
+
+
+def _pos_float(value, upper):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if not (0 < value <= upper) or not math.isfinite(value):
+        return None
+    return float(value)
+
+
+def _fmt_hz(rate):
+    if abs(rate - round(rate)) < 0.01:
+        return str(round(rate))
+    return f"{rate:.2f}".rstrip("0").rstrip(".")
+
+
+def _scale_label(scale):
+    if abs(scale - round(scale)) < 0.001:
+        return f"{round(scale)}x"
+    frac = Fraction(scale).limit_denominator(12)
+    if abs(float(frac) - scale) < 0.001 and frac.denominator in (3, 6, 7, 9, 12):
+        return f"{frac.numerator}/{frac.denominator} ({scale:.2f}x)"
+    return f"{scale:.2f}".rstrip("0").rstrip(".") + "x"
+
+
+def _parse_bit_depth(fmt):
+    if not fmt:
+        return None
+    upper = fmt.upper()
+    for token, depth in (("16161616", 16), ("2101010", 10), ("1010102", 10), ("8888", 8), ("888", 8), ("565", 6)):
+        if token in upper:
+            return depth
+    return None
+
+
+def _parse_modes(raw):
+    if not isinstance(raw, list):
+        return []
+    modes = []
+    for entry in raw:
+        if isinstance(entry, str):
+            match = MODE_STR_RE.match(entry)
+            if not match or len(entry) > 128:
+                continue
+            w = _pos_int(int(match.group(1)), MAX_PIXELS)
+            h = _pos_int(int(match.group(2)), MAX_PIXELS)
+            hz = _pos_float(float(match.group(3)), MAX_HZ)
+        elif isinstance(entry, dict):
+            w = _pos_int(entry.get("width"), MAX_PIXELS)
+            h = _pos_int(entry.get("height"), MAX_PIXELS)
+            hz_raw = entry.get("refreshRate")
+            hz = _pos_float(entry.get("refresh_rate") if hz_raw is None else hz_raw, MAX_HZ)
+        else:
+            continue
+        if w and h and hz:
+            modes.append((w, h, hz))
+    return modes
+
+
+def _dedupe_rates(rates):
+    unique = []
+    for rate in sorted(rates, reverse=True):
+        if not unique or abs(unique[-1] - rate) >= 0.005:
+            unique.append(round(rate, 3))
+    return unique
+
+
+def _cadence(refresh_hz, fps):
+    ratio = refresh_hz / fps
+    if refresh_hz < fps * 0.95:
+        return {"kind": "sub_rate", "ratio": ratio, "mult": 0, "rel_err": 1.0,
+                "delta_hz": refresh_hz - fps, "step_ms": 1000.0 / refresh_hz}
+    mult = max(1, round(ratio))
+    ideal = mult * fps
+    rel_err = abs(refresh_hz - ideal) / ideal
+    if rel_err <= EXACT_REL_TOL:
+        kind = "exact"
+    elif rel_err <= DRIFT_REL_TOL:
+        kind = "drift"
+    elif abs(ratio - 2.5) <= 0.02:
+        kind = "pulldown_3_2"
+    else:
+        kind = "uneven"
+    return {"kind": kind, "ratio": ratio, "mult": mult, "rel_err": rel_err,
+            "delta_hz": refresh_hz - ideal, "step_ms": 1000.0 / refresh_hz}
+
+
+def _prefer_rate(pool, floor_hz):
+    near_120 = [r for r in pool if abs(r - 120.0) <= 0.5]
+    if near_120:
+        return min(near_120, key=lambda r: abs(r - 120.0))
+    high = [r for r in pool if r >= floor_hz]
+    return min(high) if high else max(pool)
+
+
+def _pick_desktop(current_hz, native_rates):
+    if current_hz is not None:
+        note = "retain configured rate"
+        if native_rates and native_rates[0] > current_hz + 0.5:
+            note = f"retain configured rate (highest native is {_fmt_hz(native_rates[0])} Hz)"
+        return {"hz": round(current_hz, 3), "basis": "configured", "note": note}
+    if native_rates:
+        return {"hz": native_rates[0], "basis": "highest_native",
+                "note": "current refresh unavailable; showing highest native rate"}
+    return {"hz": None, "basis": "unavailable", "note": "refresh rate unavailable"}
+
+
+def _pick_film24(candidates):
+    if not candidates:
+        return {"hz": None, "cadence": "unknown", "exact23976Hz": None,
+                "alternatesHz": [], "note": "supported refresh rates unavailable"}
+    exact_24 = [r for r in candidates if _cadence(r, FPS_24)["kind"] == "exact"]
+    exact_23976 = [r for r in candidates if _cadence(r, FPS_23976)["kind"] == "exact"]
+    if exact_24:
+        pick = _prefer_rate(exact_24, 71.0)
+        alts = [r for r in exact_24 if r != pick]
+        pick_23976 = _prefer_rate(exact_23976, 71.0) if exact_23976 else None
+        parts = [f"exact {_cadence(pick, FPS_24)['mult']}x for 24p"]
+        if alts:
+            parts.append(f"{', '.join(_fmt_hz(a) + ' Hz' for a in alts)} also even")
+        if pick_23976 is not None:
+            parts.append(f"{_fmt_hz(pick_23976)} Hz exact for 23.976")
+        else:
+            parts.append("0.1% drift on 23.976 without resampling or VRR")
+        return {"hz": pick, "cadence": "exact", "exact23976Hz": pick_23976,
+                "alternatesHz": alts, "note": "; ".join(parts)}
+    if exact_23976:
+        pick = _prefer_rate(exact_23976, 71.0)
+        alts = [r for r in exact_23976 if r != pick]
+        mult = _cadence(pick, FPS_23976)["mult"]
+        return {"hz": pick, "cadence": "exact_23976", "exact23976Hz": pick,
+                "alternatesHz": alts, "note": f"exact {mult}x for 23.976p; 0.1% drift on integer 24p"}
+    pick = candidates[0]
+    fit = _cadence(pick, FPS_24)
+    has_60 = any(abs(r - 60.0) <= 0.5 for r in candidates)
+    if fit["kind"] == "pulldown_3_2":
+        note = f"no exact multiple of 24 Hz · 3:2 pulldown judder ({fit['step_ms']:.2f} ms step)"
+    elif fit["kind"] == "uneven":
+        suffix = " vs 60 Hz 3:2 pulldown" if has_60 and pick > 61.0 else ""
+        note = f"no exact multiple of 24 Hz · uneven {fit['ratio']:.2f}x, {fit['step_ms']:.2f} ms step{suffix}"
+    else:
+        note = "below 24 fps; frames will drop"
+    return {"hz": pick, "cadence": fit["kind"], "exact23976Hz": None, "alternatesHz": [], "note": note}
+
+
+def _pick_video30_60(candidates):
+    if not candidates:
+        return {"hz": None, "cadence": "unknown", "ntscHz": None,
+                "alternatesHz": [], "note": "supported refresh rates unavailable"}
+    exact_60 = [r for r in candidates if _cadence(r, FPS_60)["kind"] == "exact"]
+    near_60 = [r for r in candidates if _cadence(r, FPS_60)["kind"] == "drift"]
+    exact_5994 = [r for r in candidates if _cadence(r, FPS_5994)["kind"] == "exact"]
+    if exact_60:
+        pick = _prefer_rate(exact_60, 59.0)
+        alts = [r for r in exact_60 if r != pick]
+        ntsc_pick = _prefer_rate(exact_5994, 59.0) if exact_5994 else None
+        mult60 = _cadence(pick, FPS_60)["mult"]
+        parts = [f"exact {mult60 * 2}x 30p / {mult60}x 60p"]
+        if alts:
+            parts.append(f"{', '.join(_fmt_hz(a) + ' Hz' for a in alts)} also even")
+        if ntsc_pick is not None:
+            fit5994 = _cadence(ntsc_pick, FPS_5994)
+            fit60 = _cadence(ntsc_pick, FPS_60)
+            if abs(fit5994["delta_hz"]) >= 0.005:
+                ideal60 = fit60["mult"] * 60
+                parts.append(
+                    f"{_fmt_hz(ntsc_pick)} Hz is {fit5994['delta_hz']:+.2f} Hz vs {fit5994['mult'] * FPS_5994:.2f} "
+                    f"and {fit60['delta_hz']:+.2f} Hz vs {ideal60}"
+                )
+            else:
+                parts.append(f"{_fmt_hz(ntsc_pick)} Hz exact for 29.97/59.94")
+        else:
+            parts.append("0.1% drift on 29.97/59.94")
+        return {"hz": pick, "cadence": "exact", "ntscHz": ntsc_pick,
+                "alternatesHz": alts, "note": "; ".join(parts)}
+    if near_60:
+        pick = _prefer_rate(near_60, 59.0)
+        alts = [r for r in near_60 if r != pick]
+        fit5994 = _cadence(pick, FPS_5994)
+        fit60 = _cadence(pick, FPS_60)
+        ntsc_pick = pick if fit5994["kind"] == "exact" else None
+        ideal60 = fit60["mult"] * 60.0
+        if abs(fit5994["delta_hz"]) >= 0.005:
+            note = (
+                f"{fit5994['delta_hz']:+.2f} Hz vs {fit5994['mult'] * FPS_5994:.2f} "
+                f"and {fit60['delta_hz']:+.2f} Hz vs {ideal60:.2f}"
+            )
+        else:
+            note = f"exact for 29.97/59.94; {fit60['delta_hz']:+.2f} Hz drift vs {ideal60:.2f}"
+        return {"hz": pick, "cadence": "drift", "ntscHz": ntsc_pick, "alternatesHz": alts, "note": note}
+    above_60 = [r for r in candidates if r >= 59.0]
+    pick = above_60[0] if above_60 else candidates[0]
+    fit60 = _cadence(pick, FPS_60)
+    note = (
+        "below 60 fps; 60p frames will drop"
+        if fit60["kind"] == "sub_rate"
+        else f"no 60x mode; uneven {fit60['ratio']:.2f}x, {fit60['step_ms']:.2f} ms step"
+    )
+    return {"hz": pick, "cadence": fit60["kind"], "ntscHz": None, "alternatesHz": [], "note": note}
+
+
+def _pick_mixed(candidates, film24, video30_60):
+    if not candidates:
+        return {"hz": None, "cadence": "unknown", "note": "supported refresh rates unavailable"}
+    common_exact = [
+        r for r in candidates
+        if _cadence(r, FPS_24)["kind"] == "exact" and _cadence(r, FPS_60)["kind"] == "exact"
+    ]
+    common_near = [
+        r for r in candidates
+        if _cadence(r, FPS_24)["kind"] in ("exact", "drift")
+        and _cadence(r, FPS_60)["kind"] in ("exact", "drift")
+    ]
+    near_120 = [r for r in common_near if abs(r - 120.0) <= 0.5]
+    if near_120:
+        pick = min(near_120, key=lambda r: abs(r - 120.0))
+        fit24, fit60 = _cadence(pick, FPS_24), _cadence(pick, FPS_60)
+        if fit24["kind"] == "exact" and fit60["kind"] == "exact":
+            ntsc_120 = [r for r in near_120 if _cadence(r, FPS_23976)["kind"] == "exact"]
+            extra = (
+                f"; {_fmt_hz(ntsc_120[0])} Hz exact for 23.976/29.97/59.94"
+                if ntsc_120
+                else "; 0.1% drift on 23.976/29.97/59.94"
+            )
+            return {"hz": pick, "cadence": "exact_integer",
+                    "note": f"exact {fit24['mult']}x 24p, {fit60['mult'] * 2}x 30p, {fit60['mult']}x 60p{extra}"}
+        fit23976, fit5994 = _cadence(pick, FPS_23976), _cadence(pick, FPS_5994)
+        return {"hz": pick, "cadence": "exact_ntsc",
+                "note": f"exact {fit23976['mult']}x 23.976p and {fit5994['mult']}x 59.94p; 0.1% drift on integer 24/30/60"}
+    if common_exact:
+        pick = min(common_exact)
+        fit24, fit60 = _cadence(pick, FPS_24), _cadence(pick, FPS_60)
+        return {"hz": pick, "cadence": "exact_integer",
+                "note": f"120 Hz unavailable; exact {fit24['mult']}x 24p, {fit60['mult'] * 2}x 30p, "
+                        f"{fit60['mult']}x 60p; 0.1% drift on 23.976/29.97/59.94"}
+    if common_near:
+        pick = min(common_near)
+        fit23976, fit5994 = _cadence(pick, FPS_23976), _cadence(pick, FPS_5994)
+        return {"hz": pick, "cadence": "exact_ntsc",
+                "note": f"120 Hz unavailable; exact {fit23976['mult']}x 23.976p and "
+                        f"{fit5994['mult']}x 59.94p; 0.1% drift on integer 24/30/60"}
+    highest = candidates[0]
+    v60 = video30_60["hz"]
+    if film24["cadence"] in ("exact", "exact_23976") and film24["hz"] is not None:
+        pick = film24["hz"]
+        alt = (
+            f", or {_fmt_hz(v60)} Hz for exact 30/60 with 3:2 pulldown on 24p"
+            if v60 is not None and abs(v60 - pick) > 0.5
+            else ""
+        )
+        return {"hz": pick, "cadence": "partial",
+                "note": f"no 120 Hz or common 24/60 multiple; {_fmt_hz(pick)} Hz is exact for 24p, uneven for 30/60{alt}"}
+    if highest >= 100.0:
+        alt = (
+            f", or {_fmt_hz(v60)} Hz for exact 30/60 with 3:2 pulldown on 24p"
+            if v60 is not None and video30_60["cadence"] in ("exact", "drift") and abs(v60 - highest) > 0.5
+            else ""
+        )
+        return {"hz": highest, "cadence": "uneven",
+                "note": f"no 120 Hz or common 24/60 multiple; {_fmt_hz(highest)} Hz keeps step to {1000.0 / highest:.2f} ms{alt}"}
+    if v60 is not None and video30_60["cadence"] in ("exact", "drift"):
+        return {"hz": v60, "cadence": "partial",
+                "note": f"no 120 Hz or 24x mode; {_fmt_hz(v60)} Hz fits 30/60 with 3:2 pulldown on 24/23.976"}
+    return {"hz": highest, "cadence": "uneven",
+            "note": f"no 120 Hz or even 24/60 mode; {_fmt_hz(highest)} Hz is uneven, {1000.0 / highest:.2f} ms step"}
+
+
+def _display_identity(make, model):
+    if make and model:
+        return model if model.lower().startswith(make.lower()) else f"{make} {model}"
+    return model or make
+
+
+def analyze_monitor(raw, index):
+    missing = []
+    name = _clean_text(raw.get("name"))
+    if not name:
+        name = f"monitor-{index + 1}"
+        missing.append("name")
+    panel = "built-in" if INTERNAL_RE.match(name) else "external"
+    make = _clean_text(raw.get("make"))
+    model = _clean_text(raw.get("model"))
+
+    disabled = raw.get("disabled") is True
+    mirror_raw = _clean_text(raw.get("mirrorOf"))
+    mirror_of = mirror_raw if mirror_raw and mirror_raw.lower() != "none" else None
+    status = "disabled" if disabled else ("mirror" if mirror_of else "active")
+
+    width = _pos_int(raw.get("width"), MAX_PIXELS)
+    height = _pos_int(raw.get("height"), MAX_PIXELS)
+    resolution = {"width": width, "height": height} if width and height else None
+    if resolution is None:
+        missing.append("resolution")
+
+    phys_w = _pos_int(raw.get("physicalWidth"), MAX_MM)
+    phys_h = _pos_int(raw.get("physicalHeight"), MAX_MM)
+    physical_mm = {"width": phys_w, "height": phys_h} if phys_w and phys_h else None
+    if physical_mm is None:
+        missing.append("physical dimensions")
+
+    diagonal_in = raw_ppi = ppi = None
+    if physical_mm is not None:
+        diag_in = math.hypot(phys_w, phys_h) / MM_PER_INCH
+        diagonal_in = round(diag_in, 1)
+        if resolution is not None:
+            raw_ppi = math.hypot(width, height) / diag_in
+            ppi = round(raw_ppi, 1)
+
+    scale = _pos_float(raw.get("scale"), MAX_SCALE)
+    scale_label = _scale_label(scale) if scale is not None else None
+    fractional = (abs(scale - round(scale)) >= 0.001) if scale is not None else None
+    if scale is None:
+        missing.append("scale")
+
+    transform = raw.get("transform")
+    rotated = isinstance(transform, int) and not isinstance(transform, bool) and transform in (1, 3, 5, 7)
+    logical = effective_ppi = None
+    if resolution is not None and scale is not None:
+        lw = (height if rotated else width) / scale
+        lh = (width if rotated else height) / scale
+        logical = {"width": round(lw), "height": round(lh)}
+        if raw_ppi is not None:
+            effective_ppi = round(raw_ppi / scale, 1)
+
+    refresh_hz = _pos_float(raw.get("refreshRate"), MAX_HZ)
+    frame_budget_ms = round(1000.0 / refresh_hz, 2) if refresh_hz is not None else None
+    if refresh_hz is None:
+        missing.append("refresh rate")
+
+    parsed_modes = _parse_modes(raw.get("availableModes"))
+    native_res = None
+    native_rates = []
+    if parsed_modes:
+        max_area = max(w * h for w, h, _ in parsed_modes)
+        top_res = sorted({(w, h) for w, h, _ in parsed_modes if w * h == max_area}, reverse=True)
+        native_res = (width, height) if resolution is not None and (width, height) in top_res else top_res[0]
+        native_rates = _dedupe_rates([hz for w, h, hz in parsed_modes if (w, h) == native_res])
+    else:
+        missing.append("available modes")
+        if resolution is not None:
+            native_res = (width, height)
+
+    highest_native_hz = native_rates[0] if native_rates else None
+
+    fmt = _clean_text(raw.get("currentFormat"))
+    bit_depth = _parse_bit_depth(fmt)
+    if fmt is None:
+        missing.append("output format")
+
+    color_mode = _clean_text(raw.get("colorManagementPreset"))
+    if color_mode is None:
+        missing.append("color mode")
+
+    vrr = raw.get("vrr") if isinstance(raw.get("vrr"), bool) else None
+
+    current_rates = _dedupe_rates([hz for w, h, hz in parsed_modes if (w, h) == (width, height)])
+    candidates = current_rates or ([round(refresh_hz, 3)] if refresh_hz is not None else [])
+    desktop = _pick_desktop(refresh_hz, native_rates)
+    film24 = _pick_film24(candidates)
+    video30_60 = _pick_video30_60(candidates)
+    mixed = _pick_mixed(candidates, film24, video30_60)
+
+    compromises = []
+    if disabled:
+        compromises.append("output is disabled")
+    if mirror_of:
+        compromises.append(f"mirroring {mirror_of}")
+    if resolution is not None and native_res is not None and (width, height) != native_res:
+        compromises.append(f"running at {width}x{height} below highest advertised mode {native_res[0]}x{native_res[1]}")
+    if fractional:
+        compromises.append(f"fractional {scale_label} scale; non-fractional Wayland and XWayland apps may rescale")
+    if ppi is not None and ppi < 120.0 and scale is not None and scale <= 1.05:
+        compromises.append(f"{ppi:.1f} PPI at {scale_label} gives fewer physical pixels per glyph than HiDPI")
+    if bit_depth == 8:
+        if color_mode and "hdr" in color_mode.lower():
+            compromises.append(f"8-bit output ({fmt}) active with HDR color mode")
+        else:
+            compromises.append(f"8-bit output ({fmt}) has higher gradient banding risk than 10-bit")
+    if candidates:
+        if mixed["cadence"] not in ("exact_integer", "exact_ntsc"):
+            compromises.append("no 120 Hz or common 24/60 integer multiple supported at native resolution")
+        elif film24["exact23976Hz"] is None and film24["cadence"] == "exact":
+            compromises.append(
+                f"no exact 23.976x mode ({_fmt_hz(film24['hz'])} Hz drifts ~0.1% on 23.976 fps without resampling or VRR)"
+            )
+        for rate in [r for r in native_rates if 59.945 <= r <= 59.975]:
+            compromises.append(
+                f"{_fmt_hz(rate)} Hz mode is {rate - 60.0:+.2f} Hz vs 60.00 Hz ({rate - FPS_5994:+.2f} Hz vs 59.94 Hz)"
+            )
+        if (
+            refresh_hz is not None
+            and mixed["hz"] is not None
+            and mixed["cadence"] in ("exact_integer", "exact_ntsc")
+            and abs(refresh_hz - mixed["hz"]) > 0.5
+        ):
+            if (
+                _cadence(refresh_hz, FPS_24)["kind"] not in ("exact", "drift")
+                or _cadence(refresh_hz, FPS_60)["kind"] not in ("exact", "drift")
+            ):
+                compromises.append(
+                    f"configured {_fmt_hz(refresh_hz)} Hz is uneven for 24/30/60 playback; "
+                    f"switch to {_fmt_hz(mixed['hz'])} Hz when watching"
+                )
+        if highest_native_hz is not None and refresh_hz is not None and highest_native_hz > refresh_hz + 0.5:
+            compromises.append(
+                f"configured {_fmt_hz(refresh_hz)} Hz is below highest native {_fmt_hz(highest_native_hz)} Hz"
+            )
+    if missing:
+        compromises.append(f"incomplete metadata: {', '.join(missing)}")
+
+    return {
+        "name": name, "panel": panel, "make": make, "model": model, "status": status,
+        "resolution": resolution, "physicalMm": physical_mm, "diagonalInches": diagonal_in, "ppi": ppi,
+        "scale": round(scale, 4) if scale is not None else None, "scaleLabel": scale_label,
+        "fractionalScale": fractional, "logical": logical, "effectivePpi": effective_ppi,
+        "refreshHz": round(refresh_hz, 3) if refresh_hz is not None else None,
+        "currentRatesHz": current_rates, "frameBudgetMs": frame_budget_ms, "highestNativeHz": highest_native_hz, "nativeRatesHz": native_rates,
+        "format": fmt, "bitDepth": bit_depth, "colorMode": color_mode, "vrr": vrr,
+        "playback": {"desktop": desktop, "mixed": mixed, "film24": film24, "video30_60": video30_60},
+        "compromises": compromises, "missingMetadata": missing,
+    }
+
+
+def preset_rate(monitor, docked):
+    current = monitor["refreshHz"]
+    if monitor["status"] != "active" or not current:
+        return None
+    if docked and monitor["panel"] == "built-in":
+        return current
+
+    def score(hz):
+        return sum(abs(hz / fps - round(hz / fps)) <= round(hz / fps) * 0.0025 for fps in (24, 30, 60))
+
+    choices = [current, *monitor["currentRatesHz"]]
+    return max(choices, key=lambda rate: (score(rate), -abs(rate - current)))
+
+
+def build_report(raw_monitors):
+    monitors = [analyze_monitor(entry, idx) for idx, entry in enumerate(raw_monitors) if isinstance(entry, dict)]
+    docked = any(m["panel"] == "external" and m["status"] == "active" for m in monitors)
+    for m in monitors:
+        m["playback"]["presetHz"] = preset_rate(m, docked)
+    return {"monitors": monitors, "note": DISCLAIMER}
+
+
+def format_report(report):
+    if not report["monitors"]:
+        return f"No monitors reported.\n\n{report['note']}\n"
+    blocks = []
+    for m in report["monitors"]:
+        ident = _display_identity(m["make"], m["model"]) if m["panel"] == "external" else None
+        head = [m["name"], ident, m["panel"], m["status"] if m["status"] != "active" else None]
+        lines = [" · ".join(x for x in head if x)]
+        physical, pixels, logical = m["physicalMm"], m["resolution"], m["logical"]
+        dimensions = f"{physical['width']}x{physical['height']} mm" if physical else "size unknown"
+        res = f"{pixels['width']}x{pixels['height']}" if pixels else "resolution unknown"
+        density = f"{m['ppi']} PPI" if m["ppi"] else "PPI unknown"
+        lines.append(f"  {res} · {dimensions} · {density}")
+        if logical:
+            lines.append(f"  {m['scaleLabel']} · {logical['width']}x{logical['height']} workspace")
+        if m["refreshHz"]:
+            lines.append(f"  {_fmt_hz(m['refreshHz'])} Hz · {m['frameBudgetMs']:.2f} ms/frame")
+        if m["nativeRatesHz"]:
+            lines.append("  Rates at highest resolution · " + ", ".join(_fmt_hz(r) for r in m["nativeRatesHz"]) + " Hz")
+        output = [m["format"], f"{m['bitDepth']}-bit" if m["bitDepth"] else None, m["colorMode"]]
+        if m["vrr"] is not None:
+            output.append("VRR on" if m["vrr"] else "VRR off")
+        lines.append("  " + (" · ".join(x for x in output if x) or "Output format unknown"))
+        pb = m["playback"]
+        rate = pb["presetHz"]
+        if rate:
+            label = f"  Movie and SDR video · {_fmt_hz(rate)} Hz"
+            if m["panel"] == "built-in" and any(x["panel"] == "external" and x["status"] == "active" for x in report["monitors"]):
+                alone = preset_rate(m, False)
+                label += f" while docked · {_fmt_hz(alone)} Hz alone"
+            lines.append(label)
+        for key, label in (("film24", "24 fps"), ("video30_60", "30/60 fps")):
+            choice = pb[key]
+            if choice["hz"]:
+                note = choice["note"].replace("; ", " · ")
+                lines.append(f"  {label} at {_fmt_hz(choice['hz'])} Hz · {note}")
+        if m["missingMetadata"]:
+            lines.append("  Missing " + ", ".join(m["missingMetadata"]))
+        blocks.append("\n".join(lines))
+    return "\n\n".join(blocks) + f"\n\n{report['note']}\n"
+
+
+def _load_monitors(input_path):
+    if input_path is not None:
+        try:
+            raw_text = sys.stdin.read() if input_path == "-" else Path(input_path).read_text(encoding="utf-8")
+        except OSError as err:
+            raise ValueError(f"could not read monitor input: {err}") from err
+    else:
+        exe = shutil.which("hyprctl")
+        if not exe:
+            raise ValueError("hyprctl not found in PATH")
+        try:
+            proc = subprocess.run(
+                [exe, "monitors", "-j"],
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=5,
+            )
+        except (OSError, subprocess.TimeoutExpired) as err:
+            raise ValueError(f"could not query monitors: {err}") from err
+        if proc.returncode != 0:
+            raise ValueError("hyprctl monitors -j failed")
+        raw_text = proc.stdout
+
+    try:
+        data = json.loads(raw_text)
+    except ValueError as err:
+        raise ValueError(f"invalid monitor JSON: {err}") from err
+    if not isinstance(data, list):
+        raise ValueError("monitor JSON must be a list")
+    return data
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Read-only display quality report from Hyprland monitor metadata.")
+    parser.add_argument("--json", action="store_true", help="emit machine-readable JSON")
+    parser.add_argument("--input", metavar="FILE", help="read hyprctl monitors -j list from FILE (or - for stdin)")
+    args = parser.parse_args(argv)
+    try:
+        raw_monitors = _load_monitors(args.input)
+    except ValueError as err:
+        print(f"kuwai-display-report: {err}", file=sys.stderr)
+        return 1
+    report = build_report(raw_monitors)
+    if args.json:
+        print(json.dumps(report, indent=2))
+    else:
+        sys.stdout.write(format_report(report))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

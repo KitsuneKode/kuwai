@@ -10,6 +10,9 @@ Singleton {
     id: root
     readonly property bool contrast: Settings.highContrast
     readonly property real textScale: Math.max(1, Math.min(2, Settings.textScale || 1))
+    function pixelRatio(item) {
+        return item.Window.window?.devicePixelRatio || item.Screen.devicePixelRatio || 1;
+    }
     function sp(n) { return Math.round(n * textScale); }
     readonly property color glassTint: Qt.rgba(0.067, 0.067, 0.078, contrast ? 0.94 : 0.74)
     readonly property color glassTintThick: Qt.rgba(0.067, 0.067, 0.078, contrast ? 0.96 : 0.78)
@@ -145,8 +148,8 @@ Singleton {
 
     readonly property color textPrimary: Qt.rgba(1, 1, 1, 0.96)
     readonly property color textSecondary: Qt.rgba(1, 1, 1, contrast ? 0.88 : 0.72)
-    readonly property color textTertiary: Qt.rgba(1, 1, 1, contrast ? 0.74 : 0.56)
-    readonly property color textDim: Qt.rgba(1, 1, 1, contrast ? 0.76 : 0.55)
+    readonly property color textTertiary: Qt.rgba(1, 1, 1, contrast ? 0.74 : 0.60)
+    readonly property color textDim: Qt.rgba(1, 1, 1, contrast ? 0.76 : 0.60)
     readonly property color textDisabled: Qt.rgba(1, 1, 1, contrast ? 0.56 : 0.38)
     readonly property real leadRead: 1.5
 

@@ -219,6 +219,7 @@ Rectangle {
                     anchors.centerIn: parent
                     spacing: 6
                     Label {
+                        transformed: opt.scale !== 1
                         anchors.verticalCenter: parent.verticalCenter
                         text: opt.modelData.label
                         size: Theme.tBody

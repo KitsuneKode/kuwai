@@ -42,7 +42,7 @@ Item {
     height: implicitHeight
     // Whole device pixels (the laptop runs at 1.33×: a 7 px pill there is
     // 9.33 real pixels, and its edges smear).
-    readonly property real dpr: Screen.devicePixelRatio || 1
+    readonly property real dpr: Theme.pixelRatio(this)
     function px(v) { return Math.round(v * dpr) / dpr; }
     // What's open on a workspace, for the tooltips: "Firefox, Kitty +2".
     function apps(id) {

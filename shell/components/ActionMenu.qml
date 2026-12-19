@@ -129,7 +129,7 @@ Item {
                     size: Theme.tFootnote
                     color: Theme.textTertiary
                 }
-                Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 1; color: Theme.menuEdge }
+                Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 1 / Theme.pixelRatio(this); color: Theme.menuEdge }
             }
             ListView {
                 id: list

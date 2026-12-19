@@ -342,7 +342,7 @@ Scope {
                     anchors.fill: parent
                     visible: slot.frozenPath !== ""
                     source: slot.frozenPath !== "" ? "file://" + slot.frozenPath : ""
-                    sourceSize: Qt.size(width, height)
+                    sourceSize: Qt.size(Math.round(width * Theme.pixelRatio(this)), Math.round(height * Theme.pixelRatio(this)))
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                     cache: false
@@ -372,7 +372,7 @@ Scope {
                 Image {
                     anchors.fill: parent
                     source: slot.frozenPath !== "" ? "file://" + slot.frozenPath : ""
-                    sourceSize: Qt.size(width, height)
+                    sourceSize: Qt.size(Math.round(width * Theme.pixelRatio(this)), Math.round(height * Theme.pixelRatio(this)))
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                     cache: false
@@ -395,7 +395,7 @@ Scope {
                 Image {
                     anchors.fill: parent
                     source: Qt.resolvedUrl("../../assets/screensaver/koipond.jpg")
-                    sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
+                    sourceSize: Qt.size(Math.round(width * Theme.pixelRatio(this)), Math.round(height * Theme.pixelRatio(this)))
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                     cache: false

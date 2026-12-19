@@ -6,10 +6,32 @@ local SIT_TO_PROFILE = {
 	battery = "battery",
 }
 
+local CREATOR_PRESETS = {
+	accurate = true,
+	design = true,
+	photo = true,
+	video = true,
+}
+
+local VALID_DISPLAY_PRESETS = {
+	everyday = true,
+	accurate = true,
+	design = true,
+	photo = true,
+	video = true,
+	movie = true,
+	gaming = true,
+	battery = true,
+}
+
 local VALID_PROFILES = {
 	quality = true,
 	balanced = true,
 	battery = true,
+	accurate = true,
+	movie = true,
+	["movie-60"] = true,
+	gaming = true,
 }
 
 local VALID_ROUTES = {
@@ -33,6 +55,43 @@ local LABELS = {
 	quality = "Quality",
 	balanced = "Balanced",
 	battery = "Battery",
+	accurate = "Accurate",
+	movie = "Movie",
+	["movie-60"] = "Movie 60 Hz",
+	gaming = "Game",
+	off = "Off",
+}
+
+local VALUE_OPTS = {
+	hwdec = true,
+	["gpu-hwdec-interop"] = true,
+	scale = true,
+	["scale-antiring"] = true,
+	cscale = true,
+	["cscale-antiring"] = true,
+	dscale = true,
+	dither = true,
+	["dither-depth"] = true,
+	["target-colorspace-hint"] = true,
+	["target-colorspace-hint-mode"] = true,
+	["wayland-content-type"] = true,
+	["tone-mapping"] = true,
+	["hdr-compute-peak"] = true,
+	["hdr-peak-percentile"] = true,
+	["hdr-contrast-recovery"] = true,
+	["video-sync"] = true,
+	tscale = true,
+}
+
+local FLAG_OPTS = {
+	["vulkan-async-compute"] = true,
+	["correct-downscaling"] = true,
+	["linear-downscaling"] = true,
+	["sigmoid-upscaling"] = true,
+	deband = true,
+	["allow-delayed-peak-detect"] = true,
+	["inverse-tone-mapping"] = true,
+	interpolation = true,
 }
 
 local function trim(s)
@@ -62,7 +121,7 @@ local function parse_kv(text)
 		return out
 	end
 	for line in text:gmatch("[^\r\n]+") do
-		local k, v = line:match("^([%w_]+)=(.*)$")
+		local k, v = line:match("^([%w_%.%-]+)=(.*)$")
 		if k then
 			out[k] = trim(v)
 		end
@@ -71,7 +130,7 @@ local function parse_kv(text)
 end
 
 function M.parse_cli_flags(raw)
-	local flags = { has_profile = false, has_hwdec = false, no_config = false }
+	local flags = { has_profile = false, has_hwdec = false, no_config = false, opts = {} }
 	if type(raw) ~= "string" or raw == "" then
 		return flags
 	end
@@ -91,11 +150,35 @@ function M.parse_cli_flags(raw)
 		elseif a == "--profile" and i < #args then
 			flags.has_profile = true
 			i = i + 1
-		elseif a:match("^%-%-hwdec=") or a == "--no-hwdec" then
-			flags.has_hwdec = true
-		elseif a == "--hwdec" and i < #args then
-			flags.has_hwdec = true
-			i = i + 1
+		elseif a:sub(1, 5) == "--no-" then
+			local opt = a:sub(6)
+			if VALUE_OPTS[opt] or FLAG_OPTS[opt] then
+				flags.opts[opt] = true
+				if opt == "hwdec" then
+					flags.has_hwdec = true
+				end
+			end
+		elseif a:sub(1, 2) == "--" then
+			local eq_opt = a:match("^%-%-([%w%-]+)=")
+			if eq_opt then
+				if VALUE_OPTS[eq_opt] or FLAG_OPTS[eq_opt] then
+					flags.opts[eq_opt] = true
+					if eq_opt == "hwdec" then
+						flags.has_hwdec = true
+					end
+				end
+			else
+				local opt = a:sub(3)
+				if VALUE_OPTS[opt] and i < #args then
+					flags.opts[opt] = true
+					if opt == "hwdec" then
+						flags.has_hwdec = true
+					end
+					i = i + 1
+				elseif FLAG_OPTS[opt] then
+					flags.opts[opt] = true
+				end
+			end
 		end
 		i = i + 1
 	end
@@ -103,6 +186,9 @@ function M.parse_cli_flags(raw)
 end
 
 local function make_ctx(ctx)
+	if type(ctx) == "table" and ctx._ready then
+		return ctx
+	end
 	ctx = ctx or {}
 	local getenv = ctx.getenv or os.getenv
 	local read = ctx.read or default_read
@@ -115,13 +201,16 @@ local function make_ctx(ctx)
 	local runtime_dir = getenv("XDG_RUNTIME_DIR") or ""
 	local power_dir = ctx.power_supply_dir or getenv("KUWAI_POWER_SUPPLY_DIR") or "/sys/class/power_supply"
 	local sit_path = ctx.situation_path or (state_home ~= "" and (state_home .. "/kuwai/power-situation") or nil)
+	local state_path = ctx.state_path or (state_home ~= "" and (state_home .. "/kuwai/state") or nil)
 	local gpu_path = ctx.gpu_path or (runtime_dir ~= "" and (runtime_dir .. "/kuwai-gpu") or nil)
 	return {
+		_ready = true,
 		getenv = getenv,
 		read = read,
 		mtime = mtime,
 		power_dir = power_dir,
 		sit_path = sit_path,
+		state_path = state_path,
 		gpu_path = gpu_path,
 	}
 end
@@ -147,17 +236,49 @@ function M.resolve_route(raw_ctx)
 	return "none", gpu_kv
 end
 
-function M.resolve_profile(raw_ctx, route, gpu_kv)
+function M.resolve_display(raw_ctx)
+	local ctx = make_ctx(raw_ctx)
+	local state_kv = parse_kv(ctx.read(ctx.state_path))
+	local preset = "everyday"
+	local source = "default"
+
+	local env_disp = trim(ctx.getenv("KUWAI_DISPLAY_PRESET"))
+	if env_disp and VALID_DISPLAY_PRESETS[env_disp] then
+		preset = env_disp
+		source = "env-display"
+	elseif state_kv.display and VALID_DISPLAY_PRESETS[state_kv.display] and state_kv.display ~= "everyday" then
+		preset = state_kv.display
+		source = "display-state"
+	elseif
+		state_kv.display_auto
+		and VALID_DISPLAY_PRESETS[state_kv.display_auto]
+		and state_kv.display_auto ~= "everyday"
+		and state_kv.display_auto ~= "movie"
+	then
+		preset = state_kv.display_auto
+		source = "display-auto"
+	end
+
+	local env_hdr = trim(ctx.getenv("KUWAI_DISPLAY_HDR"))
+	local hdr_choice
+	if env_hdr == "on" then
+		hdr_choice = true
+	elseif env_hdr == "off" then
+		hdr_choice = false
+	else
+		hdr_choice = state_kv.display_hdr == "on"
+	end
+	local hdr_active = hdr_choice and not CREATOR_PRESETS[preset]
+
+	return preset, source, hdr_active
+end
+
+function M.resolve_situation(raw_ctx, route, gpu_kv)
 	local ctx = make_ctx(raw_ctx)
 	if not route then
 		route, gpu_kv = M.resolve_route(ctx)
 	elseif not gpu_kv then
 		gpu_kv = parse_kv(ctx.read(ctx.gpu_path))
-	end
-
-	local env_override = trim(ctx.getenv("KUWAI_VIDEO_PROFILE"))
-	if env_override and VALID_PROFILES[env_override] then
-		return env_override, "env"
 	end
 
 	local sit_raw = trim(ctx.read(ctx.sit_path))
@@ -169,19 +290,19 @@ function M.resolve_profile(raw_ctx, route, gpu_kv)
 			local gm = ctx.mtime(ctx.gpu_path)
 			local sm = ctx.mtime(ctx.sit_path)
 			if gm and sm and gm > sm then
-				return gpu_prof, "kuwai-gpu"
+				return gpu_prof, "kuwai-gpu", gpu_kv.profile
 			end
 		end
-		return sit_prof, "power-situation"
+		return sit_prof, "power-situation", sit_raw
 	elseif sit_prof then
-		return sit_prof, "power-situation"
+		return sit_prof, "power-situation", sit_raw
 	elseif gpu_prof then
-		return gpu_prof, "kuwai-gpu"
+		return gpu_prof, "kuwai-gpu", gpu_kv.profile
 	end
 
 	local env_gpu_prof = trim(ctx.getenv("KUWAI_GPU_PROFILE"))
 	if env_gpu_prof and SIT_TO_PROFILE[env_gpu_prof] then
-		return SIT_TO_PROFILE[env_gpu_prof], "env-gpu-profile"
+		return SIT_TO_PROFILE[env_gpu_prof], "env-gpu-profile", env_gpu_prof
 	end
 
 	local saw_ac = false
@@ -198,21 +319,82 @@ function M.resolve_profile(raw_ctx, route, gpu_kv)
 	end
 	if saw_ac then
 		if not on_ac then
-			return "battery", "sysfs-battery"
+			return "battery", "sysfs-battery", "battery"
 		end
-		return route == "nvidia" and "quality" or "balanced", "sysfs-ac"
+		if route == "nvidia" then
+			return "quality", "sysfs-ac", "docked"
+		end
+		return "balanced", "sysfs-ac", "balanced"
 	end
 
-	return route == "nvidia" and "quality" or "balanced", "route-default"
+	if route == "nvidia" then
+		return "quality", "route-default", "docked"
+	end
+	return "balanced", "route-default", "balanced"
+end
+
+function M.resolve_profile(raw_ctx, route, gpu_kv)
+	local ctx = make_ctx(raw_ctx)
+	if not route then
+		route, gpu_kv = M.resolve_route(ctx)
+	elseif not gpu_kv then
+		gpu_kv = parse_kv(ctx.read(ctx.gpu_path))
+	end
+
+	local env_override = trim(ctx.getenv("KUWAI_VIDEO_PROFILE"))
+	if env_override == "off" or env_override == "none" then
+		return "off", "env"
+	end
+	if env_override and VALID_PROFILES[env_override] then
+		return env_override, "env"
+	end
+
+	local display_preset, disp_source = M.resolve_display(ctx)
+	local sit_prof, sit_source, sit_name = M.resolve_situation(ctx, route, gpu_kv)
+
+	if CREATOR_PRESETS[display_preset] then
+		return "accurate", disp_source
+	elseif display_preset == "movie" then
+		if route == "nvidia" and sit_name ~= "battery" then
+			return "movie", disp_source
+		end
+		return "movie-60", disp_source
+	elseif display_preset == "gaming" then
+		return "gaming", disp_source
+	elseif display_preset == "battery" then
+		return "battery", disp_source
+	end
+
+	return sit_prof, sit_source
 end
 
 function M.choose(raw_ctx, forced_profile)
 	local route, gpu_kv = M.resolve_route(raw_ctx)
+	local display_preset, _, hdr_active = M.resolve_display(raw_ctx)
 	local profile, source
-	if forced_profile and VALID_PROFILES[forced_profile] then
+	if forced_profile == "off" or forced_profile == "none" then
+		profile, source = "off", "manual"
+	elseif forced_profile and VALID_PROFILES[forced_profile] then
 		profile, source = forced_profile, "manual"
 	else
 		profile, source = M.resolve_profile(raw_ctx, route, gpu_kv)
+	end
+
+	if profile == "off" then
+		return {
+			route = route,
+			profile = "off",
+			label = LABELS.off,
+			source = source,
+			display = display_preset,
+			hdr = false,
+			profiles = {},
+			force_hwdec_no = false,
+		}
+	end
+
+	if profile == "accurate" then
+		hdr_active = false
 	end
 
 	local profiles = {}
@@ -230,12 +412,17 @@ function M.choose(raw_ctx, forced_profile)
 		end
 		profiles[#profiles + 1] = "kuwai-" .. profile
 	end
+	if hdr_active then
+		profiles[#profiles + 1] = "kuwai-hdr"
+	end
 
 	return {
 		route = route,
 		profile = profile,
 		label = LABELS[profile] or profile,
 		source = source,
+		display = display_preset,
+		hdr = hdr_active,
 		profiles = profiles,
 		force_hwdec_no = force_hwdec_no,
 	}
@@ -253,6 +440,10 @@ if ok_mp and type(mp) == "table" and mp.commandv then
 	end
 
 	local cli = M.parse_cli_flags(default_read("/proc/self/cmdline"))
+	local saved_cli_opts = {}
+	for opt in pairs(cli.opts) do
+		saved_cli_opts[opt] = mp.get_property_native(opt)
+	end
 	local manual_override = nil
 	local last_key = nil
 
@@ -271,12 +462,18 @@ if ok_mp and type(mp) == "table" and mp.commandv then
 
 	local function apply_choice(forced, announce)
 		local choice = M.choose({ mtime = mtime_fn }, forced)
-		local key = choice.route .. ":" .. choice.profile .. ":" .. (forced or "auto")
+		local key = choice.route .. ":" .. choice.profile .. ":" .. tostring(choice.hdr) .. ":" .. (forced or "auto")
 		if key == last_key and not announce then
 			return choice
 		end
+		if choice.profile == "off" then
+			last_key = key
+			if announce then
+				mp.osd_message("Video profile: Off", 1.8)
+			end
+			return choice
+		end
 		local avail = known_profiles()
-		local saved_hwdec = cli.has_hwdec and mp.get_property("hwdec") or nil
 		local applied = {}
 		for _, name in ipairs(choice.profiles) do
 			if avail[name] then
@@ -284,10 +481,13 @@ if ok_mp and type(mp) == "table" and mp.commandv then
 				applied[#applied + 1] = name
 			end
 		end
-		if cli.has_hwdec and saved_hwdec then
-			mp.set_property("hwdec", saved_hwdec)
-		elseif choice.force_hwdec_no then
+		if choice.force_hwdec_no and not cli.opts["hwdec"] then
 			mp.set_property("hwdec", "no")
+		end
+		for opt, val in pairs(saved_cli_opts) do
+			if val ~= nil then
+				mp.set_property_native(opt, val)
+			end
 		end
 		last_key = key
 		if #applied > 0 then
@@ -320,11 +520,14 @@ if ok_mp and type(mp) == "table" and mp.commandv then
 		if req == "auto" or req == nil then
 			manual_override = nil
 			apply_choice(nil, true)
+		elseif req == "off" or req == "none" then
+			manual_override = "off"
+			apply_choice("off", true)
 		elseif VALID_PROFILES[req] then
 			manual_override = req
 			apply_choice(req, true)
 		else
-			mp.osd_message("kuwai-profile: expected auto, quality, balanced, or battery", 2.0)
+			mp.osd_message("kuwai-profile: expected auto, off, quality, balanced, battery, accurate, movie, movie-60, or gaming", 2.0)
 		end
 	end)
 end

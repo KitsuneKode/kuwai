@@ -57,7 +57,7 @@ QtObject {
         { name: "Battery mode", sub: "Light effects for battery", also: "desktop mode", glyph: "\u{f0079}", run: () => Apps.run([Paths.bin + "/kuwai", "mode", "battery"]) },
         { name: "Controls", sub: "Wi-Fi, Bluetooth, DND, brightness, sound · " + KeyBinds.chordFor("SUPER+CTRL+SPACE"), glyph: "\u{f0493}", run: () => Notifs.toggleCenter("controls", "key") },
         { name: "Wi-Fi", sub: "Networks and connections · " + KeyBinds.chordFor("SUPER+CTRL+ALT+W"), glyph: "\u{f05a9}", run: () => Notifs.openControls("wifi") },
-        { name: "Dim screen", sub: Settings.screenDim ? "On · turn off" : "Off · softer than the dimmest backlight", also: "flashbang night gamma dark dimmer", mark: "moon", run: () => Display.toggleDim() },
+        { name: "Dim screen", sub: Display.dimHeld ? "Paused for color work" : Settings.screenDim ? "On · turn off" : "Off · softer than the dimmest backlight", also: "flashbang night gamma dark dimmer", mark: "moon", run: () => Display.toggleDim() },
         { name: "Display", sub: "Brightness and night light", also: "brightness screen monitor night", mark: "sun", run: () => Notifs.openControls("", "key") },
         { name: "Kill process", was: "Kill Process", power: "proc", sub: "End a process · or type kill zen", glyph: "\u{f0675}", run: () => launcher.enterMode("! "), keep: true },
         { name: "Kill port", was: "Kill Port", power: "port", sub: "Free a port · or type kill 3000", glyph: "\u{f0675}", run: () => launcher.enterMode("! :"), keep: true },

@@ -4,6 +4,7 @@ import qs.config
 import qs.components
 import qs.components.ui
 import qs.services
+import "../../config/displayText.mjs" as DisplayText
 
 Column {
     id: dpCol
@@ -14,12 +15,6 @@ Column {
     Component.onCompleted: load()
     function set(name, field, value, prevValue) {
         Display.applyScreenChange(name, field, value, prevValue);
-    }
-    function scales(cur) {
-        const std = [1, 1.25, 1.5, 2];
-        const r = Math.round(cur * 100) / 100;
-        return (std.some(v => Math.abs(v - cur) < 0.01) ? std : std.concat([r]).sort((a, b) => a - b))
-            .map(v => ({ id: String(v), label: v + "×" }));
     }
     Label {
         width: parent.width
@@ -41,20 +36,23 @@ Column {
         SettingsGroup {
             id: scrGroup
             required property var modelData
+            readonly property string textChoice: Settings.textByScreen[modelData.name] || "follow"
+            readonly property string effectiveMode: textChoice === "follow" ? Settings.textRendering : textChoice
             title: modelData.description ? modelData.description + " · " + modelData.name : modelData.name
             SettingsRow {
                 label: "Scale"
-                detail: scrGroup.modelData.size + " pixels"
+                detail: DisplayText.workspace(scrGroup.modelData.size, scrGroup.modelData.scale) + " workspace"
                 Segmented {
-                    readonly property var opts: dpCol.scales(scrGroup.modelData.scale)
+                    readonly property var opts: DisplayText.scales(scrGroup.modelData.scale, scrGroup.modelData.size)
                     options: opts
-                    current: String((opts.find(o => Math.abs(Number(o.id) - scrGroup.modelData.scale) < 0.01) || opts[0] || { id: "" }).id)
+                    current: String((opts.find(o => Math.abs(Number(o.id) - scrGroup.modelData.scale) < 0.0001) || opts[0] || { id: "" }).id)
                     onPicked: id => dpCol.set(scrGroup.modelData.name, "scale", id, scrGroup.modelData.scale)
                 }
             }
             SettingsRow {
-                visible: scrGroup.modelData.rates.length > 1 && scrGroup.modelData.rates.length <= 4
+                visible: scrGroup.modelData.rates.length > 1
                 label: "Refresh rate"
+                detail: DisplayText.frameTime(scrGroup.modelData.rate)
                 Segmented {
                     options: scrGroup.modelData.rates.map(r => ({ id: String(r), label: r + " Hz" }))
                     current: String(scrGroup.modelData.rate)
@@ -62,24 +60,30 @@ Column {
                 }
             }
             SettingsRow {
-                visible: scrGroup.modelData.rates.length > 4
-                label: "Refresh rate"
-                detail: scrGroup.modelData.rate + " Hz"
-                Flow {
-                    width: Math.min(Theme.sp(260), dpCol.width * 0.56)
-                    spacing: Theme.s1
-                    Repeater {
-                        model: scrGroup.modelData.rates
-                        delegate: Button {
-                            required property var modelData
-                            readonly property bool on: Number(modelData) === Number(scrGroup.modelData.rate)
-                            height: Theme.sp(28)
-                            size: Theme.tFootnote
-                            kind: on ? "primary" : "quiet"
-                            text: modelData + " Hz"
-                            onClicked: dpCol.set(scrGroup.modelData.name, "rate", modelData, scrGroup.modelData.rate)
-                        }
-                    }
+                label: "Screen text"
+                detail: (scrGroup.textChoice === "follow" ? "Uses " + scrGroup.effectiveMode + " · " : "") + (scrGroup.effectiveMode === "adaptive"
+                    ? (Math.round(Theme.tCaption * Theme.textScale) * scrGroup.modelData.scale <= Theme.tFootnote ? "Stronger small text" : "Regular weight at this scale")
+                    : scrGroup.effectiveMode === "smooth" ? "Natural letter shapes" : "Vertically aligned letters")
+                Segmented {
+                    label: "Screen text on " + scrGroup.modelData.name
+                    options: [{ id: "follow", label: "Global" }, { id: "standard", label: "Standard" },
+                              { id: "adaptive", label: "Adaptive" }, { id: "smooth", label: "Smooth" }]
+                    current: scrGroup.textChoice
+                    onPicked: id => Settings.setScreenText(scrGroup.modelData.name, id)
+                }
+            }
+            SettingsRow {
+                label: "Color profile"
+                detail: Display.profileDetail(scrGroup.modelData)
+            }
+            SettingsRow {
+                visible: !!scrGroup.modelData.profile
+                label: "Keep profile on in SDR"
+                detail: "Applies outside Accurate too, except in Game"
+                Toggle {
+                    label: "Keep the profile on in SDR except in Game"
+                    on: scrGroup.modelData.profileUse === "always"
+                    onToggled: Display.setProfileUse(scrGroup.modelData.name, scrGroup.modelData.profileUse !== "always")
                 }
             }
             SettingsRow {

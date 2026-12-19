@@ -50,6 +50,8 @@ def stage():
         "git", "-C", ROOT, "ls-files", "-z", "--cached", "--others", "--exclude-standard",
         "--", "VERSION", "CHANGELOG.md", "bin", "shell", "hypr", "lib", "themes", "plugins",
         "greeter", "docs/manual", "systemd", "shell-auth",
+        "home/.config/mpv/kuwai-profiles.conf", "home/.config/mpv/scripts/kuwai-profile.lua",
+        "home/.config/kitty/kuwai-rendering.conf",
     ])
     BUILDS.mkdir(mode=0o700, exist_ok=True, parents=True)
     build = Path(tempfile.mkdtemp(prefix="build-", dir=BUILDS))

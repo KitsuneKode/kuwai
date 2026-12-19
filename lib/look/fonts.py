@@ -8,9 +8,19 @@ import subprocess
 from pathlib import Path
 from xml.sax.saxutils import escape
 
+from look.font_conflicts import (
+    FONTCONFIG_FILENAME,
+    KUWAI_MONO_GENERICS,
+    KUWAI_UI_GENERICS,
+    fc_match_family,
+    fc_match_info,
+    inspect_fontconfig_notes,
+    inspect_runtime_fontconfig,
+    inspect_static_conflicts,
+)
+
 ROOT = Path(__file__).resolve().parents[2]
 BUNDLED_FONTS_DIR = ROOT / "shell" / "assets" / "fonts"
-FONTCONFIG_FILENAME = "50-kuwai-fonts.conf"
 
 MONO_CANDIDATES = {
     "sf-mono": ("SF Mono",),
@@ -40,11 +50,44 @@ XFT_DPI_LINE = re.compile(r"^\s*Xft\.dpi\s*:\s*([0-9.]+)\s*$")
 
 GSETTINGS_SCHEMA = "org.gnome.desktop.interface"
 GSETTINGS_KEYS = ("font-name", "document-font-name", "monospace-font-name")
+GSETTINGS_CORE_RENDER_KEYS = ("font-antialiasing", "font-hinting")
+GSETTINGS_OPTIONAL_RENDER_KEYS = ("font-rendering",)
+GSETTINGS_RENDER_KEYS = GSETTINGS_CORE_RENDER_KEYS + GSETTINGS_OPTIONAL_RENDER_KEYS
+GSETTINGS_ALL_KEYS = GSETTINGS_KEYS + GSETTINGS_RENDER_KEYS
+GSETTINGS_GRAYSCALE_SLIGHT = {
+    "font-antialiasing": "grayscale",
+    "font-hinting": "slight",
+    "font-rendering": "manual",
+}
+
+RENDERING_MODES = ("preserve", "grayscale-slight")
+
+GTK_XFT_GRAYSCALE_SLIGHT = {
+    "gtk-xft-antialias": "1",
+    "gtk-xft-hinting": "1",
+    "gtk-xft-hintstyle": "hintslight",
+    "gtk-xft-rgba": "none",
+}
 
 SANS_FALLBACKS = ("Noto Sans", "Noto Sans CJK SC", "Noto Color Emoji")
 MONO_FALLBACKS = ("Noto Sans Mono", "Noto Sans Mono CJK SC", "Noto Color Emoji")
 
 _UNSAFE_FAMILY_RE = re.compile(r"[\x00-\x1f\x7f,]")
+
+
+def normalize_rendering_mode(value, strict=False):
+    if value is None or value is False:
+        return "preserve"
+    if value is True:
+        return "grayscale-slight"
+    raw = str(value).strip().lower()
+    if raw in ("", "preserve", "default", "off", "none", "false"):
+        return "preserve"
+    if raw in ("grayscale-slight", "grayscale_slight", "grayscale"):
+        return "grayscale-slight"
+    if strict:
+        raise ValueError(f"unsupported rendering mode: {value}")
+    return "preserve"
 
 
 def _clean_family(name):
@@ -132,11 +175,14 @@ def ensure_geist_user_fonts(data_home, bundled_dir=None, run_fc_cache=True, env=
     return copied
 
 
-def resolve_desktop_fonts(settings, installed):
+def resolve_desktop_fonts(settings, installed, rendering=None):
     cfg = settings or {}
     profile = str(cfg.get("fontProfile") or "auto").lower()
     mono_pref = str(cfg.get("monoFont") or "auto").lower()
     scale_apps = bool(cfg.get("appsScaleFonts", False))
+    render_mode = normalize_rendering_mode(
+        rendering if rendering is not None else cfg.get("appsFontRendering")
+    )
     try:
         scale = float(cfg.get("textScale") or 1.0) if scale_apps else 1.0
     except (ValueError, TypeError):
@@ -171,6 +217,7 @@ def resolve_desktop_fonts(settings, installed):
         "monoSpec": f"{mono} {mono_pt}" if mono else "",
         "pt": pt,
         "monoPt": mono_pt,
+        "rendering": render_mode,
     }
 
 
@@ -230,10 +277,22 @@ def _read_text_safe(path):
         return None
 
 
-def upsert_gtk_ini(path, font_spec):
+def upsert_gtk_ini(
+    path,
+    font_spec,
+    rendering=None,
+    original_content=None,
+    revert_rendering=False,
+    allowed_roots=None,
+):
     target = Path(path)
     if target.is_symlink():
-        target = target.resolve()
+        resolved = target.resolve(strict=False)
+        if allowed_roots is not None and not _within_roots(resolved, allowed_roots):
+            return False
+        target = resolved
+    if allowed_roots is not None and not _within_roots(target, allowed_roots):
+        return False
     orig = ""
     if target.is_file():
         orig = _read_text_safe(target)
@@ -243,17 +302,53 @@ def upsert_gtk_ini(path, font_spec):
         parser = _parse_ini(orig)
     except configparser.Error:
         return False
+
+    changed = False
     if font_spec:
         if not parser.has_section("Settings"):
             parser.add_section("Settings")
-        if parser.get("Settings", "gtk-font-name", fallback=None) == font_spec:
-            return False
-        parser.set("Settings", "gtk-font-name", font_spec)
+        if parser.get("Settings", "gtk-font-name", fallback=None) != font_spec:
+            parser.set("Settings", "gtk-font-name", font_spec)
+            changed = True
     else:
-        if not parser.has_section("Settings") or not parser.has_option("Settings", "gtk-font-name"):
-            return False
-        parser.remove_option("Settings", "gtk-font-name")
-    return _atomic_write_if_changed(target, _dump_ini(parser))
+        if parser.has_section("Settings") and parser.has_option("Settings", "gtk-font-name"):
+            parser.remove_option("Settings", "gtk-font-name")
+            changed = True
+
+    render_mode = normalize_rendering_mode(rendering) if rendering is not None else None
+    if render_mode == "grayscale-slight":
+        if not parser.has_section("Settings"):
+            parser.add_section("Settings")
+        for key, want_val in GTK_XFT_GRAYSCALE_SLIGHT.items():
+            if parser.get("Settings", key, fallback=None) != want_val:
+                parser.set("Settings", key, want_val)
+                changed = True
+    elif revert_rendering:
+        orig_parser = None
+        if isinstance(original_content, str) and original_content.strip():
+            try:
+                orig_parser = _parse_ini(original_content)
+            except configparser.Error:
+                orig_parser = None
+        for key in GTK_XFT_GRAYSCALE_SLIGHT:
+            orig_val = (
+                orig_parser.get("Settings", key, fallback=None)
+                if orig_parser is not None and orig_parser.has_section("Settings")
+                else None
+            )
+            if orig_val is not None:
+                if not parser.has_section("Settings"):
+                    parser.add_section("Settings")
+                if parser.get("Settings", key, fallback=None) != orig_val:
+                    parser.set("Settings", key, orig_val)
+                    changed = True
+            elif parser.has_section("Settings") and parser.has_option("Settings", key):
+                parser.remove_option("Settings", key)
+                changed = True
+
+    if not changed:
+        return False
+    return _atomic_write_if_changed(target, _dump_ini(parser), follow_symlinks=False, allowed_roots=allowed_roots)
 
 
 def qt_font_string(family, pt):
@@ -263,10 +358,15 @@ def qt_font_string(family, pt):
     return f"{clean},{pt},-1,5,400,0,0,0,0,0,0,0,0,0,0,1"
 
 
-def upsert_qtct_conf(path, ui_family, ui_pt, mono_family, mono_pt, clear_general=False):
+def upsert_qtct_conf(path, ui_family, ui_pt, mono_family, mono_pt, clear_general=False, allowed_roots=None):
     target = Path(path)
     if target.is_symlink():
-        target = target.resolve()
+        resolved = target.resolve(strict=False)
+        if allowed_roots is not None and not _within_roots(resolved, allowed_roots):
+            return False
+        target = resolved
+    if allowed_roots is not None and not _within_roots(target, allowed_roots):
+        return False
     orig = ""
     if target.is_file():
         orig = _read_text_safe(target)
@@ -299,13 +399,18 @@ def upsert_qtct_conf(path, ui_family, ui_pt, mono_family, mono_pt, clear_general
                     changed = True
     if not changed:
         return False
-    return _atomic_write_if_changed(target, _dump_ini(parser))
+    return _atomic_write_if_changed(target, _dump_ini(parser), follow_symlinks=False, allowed_roots=allowed_roots)
 
 
-def upsert_kdeglobals(path, ui_family, ui_pt, mono_family, mono_pt):
+def upsert_kdeglobals(path, ui_family, ui_pt, mono_family, mono_pt, allowed_roots=None):
     target = Path(path)
     if target.is_symlink():
-        target = target.resolve()
+        resolved = target.resolve(strict=False)
+        if allowed_roots is not None and not _within_roots(resolved, allowed_roots):
+            return False
+        target = resolved
+    if allowed_roots is not None and not _within_roots(target, allowed_roots):
+        return False
     if not target.is_file():
         return False
     orig = _read_text_safe(target)
@@ -332,36 +437,67 @@ def upsert_kdeglobals(path, ui_family, ui_pt, mono_family, mono_pt):
             changed = True
     if not changed:
         return False
-    return _atomic_write_if_changed(target, _dump_ini(parser))
+    return _atomic_write_if_changed(target, _dump_ini(parser), follow_symlinks=False, allowed_roots=allowed_roots)
 
 
-def render_fontconfig_xml(ui_family, mono_family):
+def render_fontconfig_xml(ui_family, mono_family, rendering="preserve"):
     ui = _clean_family(ui_family)
     mono = _clean_family(mono_family)
+    render_mode = normalize_rendering_mode(rendering)
     lines = [
         '<?xml version="1.0"?>',
         '<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">',
         "<fontconfig>",
     ]
     if ui:
-        sans_list = [ui] + [f for f in SANS_FALLBACKS if f != ui]
-        for alias in ("sans-serif", "system-ui"):
+        sans_fallbacks = [f for f in SANS_FALLBACKS if f != ui]
+        sans_list = [ui] + sans_fallbacks
+        for alias in KUWAI_UI_GENERICS:
+            if alias == "system-ui":
+                lines.append('  <alias binding="same">')
+                lines.append("    <family>system-ui</family>")
+                lines.append("    <prefer>")
+                lines.append(f"      <family>{escape(ui)}</family>")
+                lines.append("    </prefer>")
+                lines.append("  </alias>")
+                if sans_fallbacks:
+                    lines.append("  <alias>")
+                    lines.append("    <family>system-ui</family>")
+                    lines.append("    <prefer>")
+                    for fam in sans_fallbacks:
+                        lines.append(f"      <family>{escape(fam)}</family>")
+                    lines.append("    </prefer>")
+                    lines.append("  </alias>")
+            else:
+                lines.append("  <alias>")
+                lines.append(f"    <family>{escape(alias)}</family>")
+                lines.append("    <prefer>")
+                for fam in sans_list:
+                    lines.append(f"      <family>{escape(fam)}</family>")
+                lines.append("    </prefer>")
+                lines.append("  </alias>")
+    if mono:
+        mono_list = [mono] + [f for f in MONO_FALLBACKS if f != mono]
+        for alias in KUWAI_MONO_GENERICS:
             lines.append("  <alias>")
             lines.append(f"    <family>{escape(alias)}</family>")
             lines.append("    <prefer>")
-            for fam in sans_list:
+            for fam in mono_list:
                 lines.append(f"      <family>{escape(fam)}</family>")
             lines.append("    </prefer>")
             lines.append("  </alias>")
-    if mono:
-        mono_list = [mono] + [f for f in MONO_FALLBACKS if f != mono]
-        lines.append("  <alias>")
-        lines.append("    <family>monospace</family>")
-        lines.append("    <prefer>")
-        for fam in mono_list:
-            lines.append(f"      <family>{escape(fam)}</family>")
-        lines.append("    </prefer>")
-        lines.append("  </alias>")
+    if render_mode == "grayscale-slight":
+        lines.extend(
+            [
+                '  <match target="font">',
+                '    <edit name="antialias" mode="assign"><bool>true</bool></edit>',
+                '    <edit name="hinting" mode="assign"><bool>true</bool></edit>',
+                '    <edit name="hintstyle" mode="assign"><const>hintslight</const></edit>',
+                '    <edit name="rgba" mode="assign"><const>none</const></edit>',
+                '    <edit name="lcdfilter" mode="assign"><const>lcdnone</const></edit>',
+                "  </match>",
+            ]
+        )
     lines.append("</fontconfig>")
     return "\n".join(lines) + "\n"
 
@@ -436,7 +572,7 @@ def _gsettings_set(key, value, env=None):
     if not _can_gsettings(env):
         return (False, False)
     current = _gsettings_get(key, env=env)
-    if current == value:
+    if current == value or (value == "" and current is None):
         return (True, False)
     cmd = (
         ["gsettings", "set", GSETTINGS_SCHEMA, key, value]
@@ -519,33 +655,19 @@ def _plan_signature(plan):
         "monoSpec": plan["monoSpec"],
         "pt": plan["pt"],
         "monoPt": plan["monoPt"],
+        "rendering": plan.get("rendering", "preserve"),
     }, sort_keys=True)
 
 
-def inspect_fontconfig_notes(config_home):
-    conf_dir = Path(config_home) / "fontconfig" / "conf.d"
-    notes = []
-    if not conf_dir.is_dir():
-        return notes
-    for entry in sorted(conf_dir.iterdir()):
-        if entry.name == FONTCONFIG_FILENAME or not entry.is_file():
-            continue
-        text = _read_text_safe(entry)
-        if text is None:
-            continue
-        if 'name="rgba"' in text or 'name="hinting"' in text or 'name="hintstyle"' in text:
-            notes.append(f"{entry.name}: sets rendering options (preserved)")
-    return notes
-
-
-def fc_match_family(alias, env=None):
-    env_map = os.environ if env is None else env
-    if not shutil.which("fc-match", path=env_map.get("PATH")):
-        return ""
-    res = _safe_run(["fc-match", "-f", "%{family}", alias], timeout=5, env=env_map)
-    if res is None or res.returncode != 0:
-        return ""
-    return res.stdout.strip().split(",")[0].strip()
+def _is_empty_ini(path):
+    text = _read_text_safe(path)
+    if text is None:
+        return False
+    try:
+        parser = _parse_ini(text)
+    except configparser.Error:
+        return False
+    return all(len(parser.options(sec)) == 0 for sec in parser.sections())
 
 
 def restore_app_fonts(config_home, state_home, apply_live=True, dry_run=False, env=None):
@@ -620,7 +742,7 @@ def restore_app_fonts(config_home, state_home, apply_live=True, dry_run=False, e
             gs_complete = False
         else:
             for key, val in gs_items:
-                if key not in GSETTINGS_KEYS:
+                if key not in GSETTINGS_ALL_KEYS:
                     continue
                 if not dry_run:
                     ok, changed = _gsettings_set(key, val, env=env_map)
@@ -674,6 +796,7 @@ def apply_app_fonts(
     dry_run=False,
     if_changed=False,
     force=False,
+    rendering=None,
     installed=None,
     env=None,
 ):
@@ -709,32 +832,71 @@ def apply_app_fonts(
         if copied:
             families = installed_font_families(env=env_map)
 
-    plan = resolve_desktop_fonts(settings, families)
+    plan = resolve_desktop_fonts(settings, families, rendering=rendering)
     sig = _plan_signature(plan)
     receipt = _read_receipt(state_home)
     if if_changed and receipt is not None and receipt.get("appliedSignature") == sig:
         return {"ok": True, "skipped": "unchanged", "changed": False, "plan": plan, "written": [], "gsettings": []}
 
     paths = _managed_paths(config_home, state_home)
+    cfg_root = (Path(config_home),)
     written = []
     gsettings_changed = []
     errors = []
     live_complete = True
+    want_render = plan["rendering"] == "grayscale-slight"
 
     if not dry_run:
         if receipt is None:
             receipt = _capture_originals(paths, env=env_map)
             _write_receipt(state_home, receipt)
 
-        if plan["uiFamily"] or plan["monoFamily"]:
-            fc_xml = render_fontconfig_xml(plan["uiFamily"], plan["monoFamily"])
-            if _atomic_write_if_changed(paths["fontconfig"], fc_xml):
-                written.append(str(paths["fontconfig"]))
+        was_managed_rendering = bool(receipt.get("managedRendering", False))
+        revert_render = (not want_render) and was_managed_rendering
 
+        if plan["uiFamily"] or plan["monoFamily"] or want_render:
+            fc_xml = render_fontconfig_xml(plan["uiFamily"], plan["monoFamily"], rendering=plan["rendering"])
+            if _atomic_write_if_changed(paths["fontconfig"], fc_xml, allowed_roots=cfg_root):
+                written.append(str(paths["fontconfig"]))
+        elif (paths["fontconfig"].exists() or paths["fontconfig"].is_symlink()) and _within_roots(
+            paths["fontconfig"], cfg_root
+        ):
+            try:
+                paths["fontconfig"].unlink(missing_ok=True)
+                written.append(str(paths["fontconfig"]))
+            except OSError as exc:
+                errors.append(f"remove failed for {paths['fontconfig']}: {exc}")
+
+        receipt_files = receipt.get("files") if isinstance(receipt.get("files"), dict) else {}
         for key in ("gtk3", "gtk4"):
             ini = paths[key]
-            if plan["uiSpec"] or ini.exists():
-                if upsert_gtk_ini(ini, plan["uiSpec"]):
+            orig_meta = receipt_files.get(key) if isinstance(receipt_files.get(key), dict) else {}
+            orig_exists = bool(orig_meta.get("exists", False))
+            orig_content = orig_meta.get("content") if orig_exists else None
+            if plan["uiSpec"] or want_render or revert_render or ini.exists():
+                ini_changed = upsert_gtk_ini(
+                    ini,
+                    plan["uiSpec"],
+                    rendering=plan["rendering"] if want_render else None,
+                    original_content=orig_content,
+                    revert_rendering=revert_render,
+                    allowed_roots=cfg_root,
+                )
+                if (
+                    revert_render
+                    and not plan["uiSpec"]
+                    and not orig_exists
+                    and ini.is_file()
+                    and not ini.is_symlink()
+                    and _within_roots(ini, cfg_root)
+                    and _is_empty_ini(ini)
+                ):
+                    try:
+                        ini.unlink(missing_ok=True)
+                        ini_changed = True
+                    except OSError as exc:
+                        errors.append(f"remove failed for {ini}: {exc}")
+                if ini_changed:
                     written.append(str(ini))
 
         if _qtct_active(config_home, env=env_map):
@@ -748,10 +910,18 @@ def apply_app_fonts(
                         plan["monoFamily"],
                         plan["monoPt"],
                         clear_general=(profile == "system"),
+                        allowed_roots=cfg_root,
                     ):
                         written.append(str(conf))
 
-        if upsert_kdeglobals(paths["kdeglobals"], plan["uiFamily"], plan["pt"], plan["monoFamily"], plan["monoPt"]):
+        if upsert_kdeglobals(
+            paths["kdeglobals"],
+            plan["uiFamily"],
+            plan["pt"],
+            plan["monoFamily"],
+            plan["monoPt"],
+            allowed_roots=cfg_root,
+        ):
             written.append(str(paths["kdeglobals"]))
 
         if plan["monoFamily"]:
@@ -770,6 +940,7 @@ def apply_app_fonts(
                 if _atomic_write_if_changed(xres, after, follow_symlinks=False, allowed_roots=(xres.parent,)):
                     written.append(str(xres))
 
+        saved_gs = receipt.setdefault("gsettings", {})
         if apply_live:
             want_gs = []
             if plan["uiSpec"]:
@@ -780,18 +951,28 @@ def apply_app_fonts(
                 want_gs.append(("document-font-name", ""))
             if plan["monoSpec"]:
                 want_gs.append(("monospace-font-name", plan["monoSpec"]))
+            if want_render:
+                for rkey in GSETTINGS_CORE_RENDER_KEYS:
+                    want_gs.append((rkey, GSETTINGS_GRAYSCALE_SLIGHT[rkey]))
+                if _can_gsettings(env_map):
+                    for rkey in GSETTINGS_OPTIONAL_RENDER_KEYS:
+                        if rkey in saved_gs or _gsettings_get(rkey, env=env_map) is not None:
+                            want_gs.append((rkey, GSETTINGS_GRAYSCALE_SLIGHT[rkey]))
+            elif revert_render:
+                for rkey in GSETTINGS_RENDER_KEYS:
+                    if rkey in saved_gs:
+                        want_gs.append((rkey, saved_gs[rkey]))
+
             if want_gs and _has_gsettings_binary(env_map):
                 if not _can_gsettings(env_map):
                     live_complete = False
                 else:
-                    saved_gs = receipt.setdefault("gsettings", {})
                     captured_new = False
                     for key, _ in want_gs:
                         if key not in saved_gs:
                             orig_val = _gsettings_get(key, env=env_map)
-                            if orig_val is not None:
-                                saved_gs[key] = orig_val
-                                captured_new = True
+                            saved_gs[key] = orig_val if orig_val is not None else ""
+                            captured_new = True
                     if captured_new:
                         _write_receipt(state_home, receipt)
                     for key, val in want_gs:
@@ -806,10 +987,21 @@ def apply_app_fonts(
         else:
             live_complete = False
 
+        if want_render:
+            if not receipt.get("managedRendering"):
+                receipt["managedRendering"] = True
+                _write_receipt(state_home, receipt)
+        elif revert_render:
+            has_pending_render_gs = any(k in saved_gs for k in GSETTINGS_RENDER_KEYS)
+            if live_complete or not has_pending_render_gs:
+                receipt["managedRendering"] = False
+                _write_receipt(state_home, receipt)
+
         if live_complete and not errors:
             receipt["appliedSignature"] = sig
             _write_receipt(state_home, receipt)
 
+    static_diag = inspect_static_conflicts(config_home, plan, home=home, env=env_map)
     return {
         "ok": not errors,
         "dryRun": bool(dry_run),
@@ -818,6 +1010,8 @@ def apply_app_fonts(
         "plan": plan,
         "written": written,
         "gsettings": gsettings_changed,
+        "fontconfigNotes": static_diag["notes"],
+        "conflicts": static_diag["conflicts"],
         "errors": errors,
     }
 
@@ -828,29 +1022,42 @@ def status_app_fonts(config_home, state_home, home=None, installed=None, env=Non
     families = set(installed) if installed is not None else installed_font_families(env=env_map)
     plan = resolve_desktop_fonts(settings, families)
     receipt = _read_receipt(state_home)
+    static_diag = inspect_static_conflicts(config_home, plan, home=home, env=env_map)
+    check_applied = bool(settings.get("appsUseKuwaiFonts", False)) or (receipt is not None)
+    runtime_diag = inspect_runtime_fontconfig(
+        plan,
+        families,
+        redirected_families=static_diag["redirectedExplicitFamilies"],
+        check_applied=check_applied,
+        env=env_map,
+    )
+    severity_rank = {"warning": 0, "info": 1}
+    all_conflicts = static_diag["conflicts"] + runtime_diag["conflicts"]
+    all_conflicts.sort(key=lambda c: (severity_rank.get(c["severity"], 2), c["layer"], c["source"], c["kind"]))
     return {
         "ok": True,
         "enabled": bool(settings.get("appsUseKuwaiFonts", False)),
         "externalManager": bool(hyde_owner(home=home, env=env_map)),
         "receiptActive": receipt is not None,
         "inSync": receipt is not None and receipt.get("appliedSignature") == _plan_signature(plan),
+        "rendering": plan["rendering"],
         "plan": plan,
-        "fcMatch": {
-            "sans-serif": fc_match_family("sans-serif", env=env_map),
-            "system-ui": fc_match_family("system-ui", env=env_map),
-            "monospace": fc_match_family("monospace", env=env_map),
-        },
-        "fontconfigNotes": inspect_fontconfig_notes(config_home),
+        "fcMatch": runtime_diag["fcMatch"],
+        "fcRendering": runtime_diag["fcRendering"],
+        "documentFontChecks": runtime_diag["documentFontChecks"],
+        "fontconfigNotes": static_diag["notes"],
+        "conflicts": all_conflicts,
     }
 
 
-def sync_desktop_fonts(config_home, state_home, apply_live=True, dry_run=False, installed=None, env=None):
+def sync_desktop_fonts(config_home, state_home, apply_live=True, dry_run=False, rendering=None, installed=None, env=None):
     return apply_app_fonts(
         config_home,
         state_home,
         apply_live=apply_live,
         dry_run=dry_run,
         force=True,
+        rendering=rendering,
         installed=installed,
         env=env,
     )

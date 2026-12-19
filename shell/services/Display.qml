@@ -17,6 +17,7 @@ import Quickshell.Hyprland
 import qs.config
 import "screenDim.mjs" as ScreenDim
 import "displayRollback.mjs" as Rollback
+import "displayPresets.mjs" as Presets
 
 Singleton {
     id: root
@@ -36,7 +37,8 @@ Singleton {
     readonly property bool dimOn: dimDraft ? dimDraft.on : Settings.screenDim
     readonly property int dimLevel: ScreenDim.clampLevel(dimDraft ? dimDraft.level : Settings.screenDimLevel)
     readonly property int gamma: ScreenDim.gammaOf(dimOn, dimLevel)
-    readonly property string dimLabel: ScreenDim.label(dimOn, dimLevel)
+    readonly property string dimLabel: ScreenDim.heldLabel(dimHeld, dimOn, dimLevel)
+    readonly property bool dimHeld: nightHeld
     property bool tempKnown: false
     property bool gammaPending: false
     onGammaChanged: {
@@ -44,11 +46,13 @@ Singleton {
         else gammaPending = true;
     }
     function setDim(v) {
+        if (dimHeld) return;
         const want = ScreenDim.fromSlider(v);
         dimDraft = { on: want.on, level: want.on ? want.level : dimLevel };
         dimCommit.restart();
     }
     function toggleDim() {
+        if (dimHeld) return;
         dimDraft = { on: !dimOn, level: dimLevel };
         dimCommit.restart();
     }
@@ -136,7 +140,7 @@ Singleton {
             if (warm.running) { root.warmGen++; warm.running = false; restart(); return; }
             root.warmGen++;
             warm.at = root.warmGen;
-            warm.command = ScreenDim.argv({ temperature: root.temperature, on: root.dimOn, level: root.dimLevel });
+            warm.command = ScreenDim.argv({ temperature: root.temperature, on: root.dimOn, level: root.dimLevel, held: root.nightHeld });
             warm.running = true;
         }
     }
@@ -149,18 +153,18 @@ Singleton {
     }
     // The accurate preset holds Night Shift off; the switch says so instead.
     function toggleNight() { if (!nightHeld) setTemperature(nightOn ? 6500 : nightWarmth); }
-    readonly property bool nightHeld: preset === "accurate"
+    readonly property bool nightHeld: Presets.holdsLight(preset)
 
     // ── Display presets (kuwai.display in hypr/kuwai/display.lua) ────────
     // choice = what you picked; auto = what kuwai put on top of everyday
     // (an open colour app → accurate, unplugged → battery); preset = in effect.
-    readonly property var presets: [
-        { id: "everyday", label: "Everyday",  about: "Each screen at its configured refresh rate" },
-        { id: "accurate", label: "Accurate",  about: "Night Shift held off · strict color pipeline, for judging color" },
-        { id: "movie",    label: "Movie",     about: "Use 120 Hz on supported external screens for even film cadence" },
-        { id: "gaming",   label: "Game",      about: "Game look: no blur, shadows or animation · tearing allowed" },
-        { id: "battery",  label: "Battery",   about: "Built-in screen at 60 Hz" }
-    ]
+    readonly property var presets: Presets.PRESETS
+    readonly property var topPresets: Presets.topOptions()
+    readonly property var creatorPresets: Presets.creatorOptions()
+    readonly property bool creator: Presets.isCreator(preset)
+    readonly property string profileNote: Presets.profileNote(screenConfigs, preset)
+    function profileDetail(s) { return Presets.profileDetail(s, preset); }
+    function pickTop(id) { setPreset(Presets.pickTop(id, requestedPreset || preset)); }
     property string choice: "everyday"
     property string auto: ""
     property string autoWhy: ""
@@ -168,12 +172,13 @@ Singleton {
     // A change shows in the notch for a moment (not the one read at start).
     property bool presetKnown: false
     onPresetChanged: {
+        if (screenConfigsRead) screenReread.restart();
         if (!presetKnown) return;
         const automatic = auto !== "" && choice === "everyday";
         Moments.show({ kind: "display", glyph: "\u{f0379}", label: "Display",
                        value: presetInfo(preset).label + (automatic ? " · auto" : ""), ring: -1, tone: Theme.cyan }, 1800);
     }
-    function presetInfo(id) { return presets.find(p => p.id === id) || presets[0]; }
+    function presetInfo(id) { return Presets.info(id); }
     function setPreset(id) {
         if (!presets.some(p => p.id === id)) return;
         presetDeadline.stop();
@@ -214,7 +219,7 @@ Singleton {
         onTriggered: root.setPreset(root.requestedPreset)
     }
     property bool hdrChoice: false
-    readonly property bool hdrHeld: preset === "accurate"
+    readonly property bool hdrHeld: Presets.holdsLight(preset)
     readonly property bool hdrActive: hdrChoice && !hdrHeld
     property bool hdrPending: false
     property bool hdrRequested: false
@@ -361,6 +366,11 @@ Singleton {
         screenReread.restart();
         screenRereadLate.restart();
     }
+    function setProfileUse(name, always) {
+        Quickshell.execDetached([kuwaiBin, "screen", String(name), "icc", always ? "always" : "creator"]);
+        screenReread.restart();
+        screenRereadLate.restart();
+    }
     function keepScreenChange() {
         const res = Rollback.confirmRollback(screenRollback);
         screenRollback = res.state;
@@ -434,7 +444,11 @@ Singleton {
             if (root.screenConfigsRead || root.screenRollbackActive) screenReread.restart();
         }
     }
-    onWatchingChanged: if (watching && !hdrProbe.running) hdrProbe.running = true
+    onWatchingChanged: {
+        if (!watching) return;
+        if (!hdrProbe.running) hdrProbe.running = true;
+        loadScreenConfigs();
+    }
     property int hdrLooks: 0
     Timer {
         id: hdrLook

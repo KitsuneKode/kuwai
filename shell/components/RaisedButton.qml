@@ -116,6 +116,7 @@ Item {
             }
             Label {
                 anchors.verticalCenter: parent.verticalCenter
+                transformed: plate.scale !== 1
                 text: b.text
                 width: b.elideText ? Math.min(implicitWidth, Math.max(0, b.width - 2 * Theme.s3 - (glyphIcon.visible ? glyphIcon.width + row.spacing : 0))) : implicitWidth
                 elide: b.elideText ? Text.ElideRight : Text.ElideNone

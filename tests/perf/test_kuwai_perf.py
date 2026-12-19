@@ -44,7 +44,7 @@ def machine(tmp_path):
     probe = tmp_path / "probe.py"
     probe.write_text("import json, signal, sys, time\n"
                      "signal.signal(signal.SIGTERM, lambda *a: (print(json.dumps({'monitors': {'DP-3': {'refresh_ms': 5.0, "
-                     "'intervals_ms': [5.0] * 98 + [17.0, 162.0]}}, 'error': ''})), sys.stdout.flush(), sys.exit(0)))\n"
+                     "'presented_ms': [5.0, 9.0], 'intervals_ms': [5.0] * 98 + [17.0, 162.0]}}, 'error': ''})), sys.stdout.flush(), sys.exit(0)))\n"
                      "time.sleep(60)\n")
     env = {"PATH": f"{bin_dir}:{os.environ['PATH']}", "HOME": str(tmp_path / "home"), "KUWAI_PERF_PROC": str(proc),
            "KUWAI_PERF_SYS": str(sysd), "KUWAI_PERF_CGROUP": str(cg), "KUWAI_PERF_PROBE": str(probe),
@@ -76,6 +76,8 @@ def test_a_run_records_pressure_swap_reclaim_and_frame_tails_into_power_runs(tmp
     for key in ("psi.memory.full_pct", "psi.cpu.some_pct", "vm.pswpin", "vm.pswpout", "vm.allocstall", "vm.pgscan_direct",
                 "hyprland.memory.full_pct", "session.events.high"):
         assert key in s, key
+    assert s["frames.DP_3.late_callbacks"] == "2"
+    assert s["frames.DP_3.presented_n"] == "2" and s["frames.DP_3.presented_p95_ms"] == "9.0"
     assert s["frames.DP_3.p50_ms"] == "5.0" and s["frames.DP_3.max_ms"] == "162.0"
     assert s["frames.DP_3.over_50ms"] == "1" and s["frames.DP_3.over_2x_median"] == "2"
     again = perf(env, "run", "zswap 60", "--seconds", "0.5", "--interval", "0.25", "--no-frames")

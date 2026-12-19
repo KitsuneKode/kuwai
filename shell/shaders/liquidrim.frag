@@ -93,7 +93,8 @@ void main() {
         la = clamp(g * tint.a, 0.0, 1.0);
         lit = straight(tint) * la;
     }
-    if (d > 0.5) { fragColor = vec4(lit, la) * qt_Opacity; return; }
+    float halfPixel = max(0.5 * fwidth(d), 0.0001);
+    if (d > halfPixel) { fragColor = vec4(lit, la) * qt_Opacity; return; }
 
     // Edge normal from the SDF's gradient.
     vec2 e = vec2(0.75, 0.0);
@@ -112,7 +113,7 @@ void main() {
     float a = hair * (0.26 + 0.38 * facing * (0.45 + 0.55 * near))
             + bevel * 0.06 * facing
             + sheen;
-    a *= strength * fall(-0.5, 0.5, d);
+    a *= strength * fall(-halfPixel, halfPixel, d);
     a *= mix(1.0, smoothstep(0.0, 2.5, px.y), step(0.5, ear));   // the ears' line dissolves into the edge
     a = clamp(a, 0.0, 1.0);
     float oa = clamp(a + la * (1.0 - a), 0.0, 1.0);

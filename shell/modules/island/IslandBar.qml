@@ -404,7 +404,11 @@ Scope {
                     return JSON.stringify(out);
                 }
                 function dump(): string {
-                    return JSON.stringify({ tucked: win.tucked, outNow: win.outNow, near: win.near, hovered: win.hovered, grown: win.grown, full: win.full,
+                    const ratio = Theme.pixelRatio(win.contentItem);
+                    return JSON.stringify({ rendering: { windowScale: ratio, screenScale: win.screen.devicePixelRatio,
+                        textMode: Settings.textByScreen[win.screen.name] || Settings.textRendering,
+                        logical: [win.width, win.height], expectedPixels: [Math.round(win.width * ratio), Math.round(win.height * ratio)] },
+                        tucked: win.tucked, outNow: win.outNow, near: win.near, hovered: win.hovered, grown: win.grown, full: win.full,
                         panelHere: win.panelHere, notchMenuOpen: win.notchMenuOpen, film: win.screenFullscreen, overFilm: win.overFilm, filmPeek: win.filmPeek, menuArmed: win.menuArmed, bannerHere: win.bannerHere, peekHere: win.peekHere, deviceHere: win.deviceHere,
                         peek: Island.peek && Island.peekScreen === win.screenName, activity: restRow.activity, missedUrgent: Notifs.missedUrgent,
                         wantsProximity: win.wantsProximity, nearHover: nearHover.hovered, frameHover: frameHover.hovered, slopHover: surface.slopHover.hovered,

@@ -15,7 +15,7 @@ Item {
     readonly property bool animate: moving && visible && !Theme.reduceMotion
     readonly property bool joyful: happy || pose === "rest"
     readonly property string mouth: speaking ? "talk" : thinking || asking ? "oh" : pose === "miss" ? "hmm" : "smile"
-    readonly property int pixels: Math.ceil(width * (Screen.devicePixelRatio || 1))
+    readonly property int pixels: Math.ceil(width * Theme.pixelRatio(this))
     property real beat: 0
     property real jaw: 0
     property real hop: 0

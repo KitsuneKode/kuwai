@@ -61,6 +61,21 @@ describe("hyprsunset gets arguments, never pasted text", () => {
   });
 });
 
+describe("a held preset keeps light neutral and the dim choice for later", () => {
+  test("held sends neutral, full gamma and identity whatever was asked", () => {
+    expect(D.planArgs({ temperature: 3000, on: true, level: 60, held: true })).toEqual(["6500", "100", "1"]);
+    expect(D.planArgs({ temperature: 6500, on: false, level: 60, held: true })).toEqual(["6500", "100", "1"]);
+  });
+  test("not held is unchanged", () => {
+    expect(D.planArgs({ temperature: 3000, on: true, level: 60, held: false })).toEqual(D.planArgs({ temperature: 3000, on: true, level: 60 }));
+  });
+  test("the label says it's held and what comes back", () => {
+    expect(D.heldLabel(true, true, 70)).toBe("Held · 70 %");
+    expect(D.heldLabel(true, false, 70)).toBe("Held");
+    expect(D.heldLabel(false, true, 70)).toBe("70 %");
+  });
+});
+
 describe("state lives in Settings and the shell restores it", () => {
   const schema = JSON.parse(read("shell/config/settings-schema.json"));
   const entry = k => schema.settings.find(s => s.key === k);
@@ -72,7 +87,7 @@ describe("state lives in Settings and the shell restores it", () => {
     const svc = read("shell/services/Display.qml");
     expect(svc).toMatch(/Settings\.set\("screenDimLevel", d\.level\)/);
     expect(svc).toMatch(/Settings\.set\("screenDim", d\.on\)/);
-    expect(svc).toMatch(/warm\.command = ScreenDim\.argv\(\{ temperature: root\.temperature, on: root\.dimOn, level: root\.dimLevel \}\)/);
+    expect(svc).toMatch(/warm\.command = ScreenDim\.argv\(\{ temperature: root\.temperature, on: root\.dimOn, level: root\.dimLevel, held: root\.nightHeld \}\)/);
   });
   test("a dimmed screen is restored at start without loading Display otherwise", () => {
     expect(read("shell/shell.qml")).toMatch(/readonly property var screenDimmer: Settings\.screenDim \? Display : null/);

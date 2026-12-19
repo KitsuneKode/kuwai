@@ -52,7 +52,8 @@ Item {
         id: img
         anchors.fill: parent
         source: art.visible ? art.source || "" : ""
-        sourceSize: Qt.size(Math.round(art.px * 1.78), 0)
+        sourceSize: Qt.size(Math.ceil(art.px * 1.78 * Theme.pixelRatio(art)), 0)
+        mipmap: true
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         cache: false

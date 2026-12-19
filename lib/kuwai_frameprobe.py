@@ -7,14 +7,66 @@ compositor that stalls for 160 ms shows as a 160 ms gap. presented_ms are the ga
 presentation times, for the frames GTK asked the compositor to time (wp_presentation; few).
 The probe runs as an ordinary app, so a starved app shows here too: that is the point.
 
+What it cannot see, counted per screen so a report can say so: frames whose timing came back
+without a presentation time (untimed: the display outcome is unknown), frames whose
+timing was still pending when GTK's short history dropped it (aged), and the refresh interval
+the compositor itself reported (compositor_refresh_ms, 0 when none came back). A callback gap
+is when Hyprland let the app draw again, not when a frame reached the panel.
+
 Runs for --seconds, or until SIGTERM/SIGINT, then prints one JSON object on stdout:
-{"monitors": {"DP-3": {"refresh_ms": 5.0, "intervals_ms": [...], "presented_ms": [...]}}, "error": ""}.
+{"monitors": {"DP-3": {"refresh_ms": 5.0, "scale": 1.0, "seconds": 60.0, "intervals_ms": [...],
+"presented_ms": [...], "timings": {"presented": 7, "untimed": 0, "aged": 4000},
+"compositor_refresh_ms": 5.0}}, "error": ""}.
 Needs GTK 4 and gtk4-layer-shell, loaded first (LD_PRELOAD=libgtk4-layer-shell.so);
 kuwai perf starts it that way."""
 import argparse
 import json
 import signal
 import sys
+
+HISTORY = 15
+PENDING = 8
+
+
+def drain(state, counter, timings_of):
+    out = state["out"]
+    counts = out["timings"]
+    start = max(state["last"] + 1, counter - HISTORY)
+    if state["last"] >= 0 and start > state["last"] + 1:
+        counts["aged"] += start - state["last"] - 1
+        state["prev"] = 0
+    c = start
+    while c < counter:
+        t = timings_of(c)
+        if t is not None and not t.get_complete() and counter - c < PENDING:
+            break
+        if t is None or not t.get_complete():
+            counts["aged"] += 1
+            state["prev"] = 0
+        else:
+            p = t.get_presentation_time()
+            if p:
+                counts["presented"] += 1
+                if state["prev"]:
+                    out["presented_ms"].append(round((p - state["prev"]) / 1000.0, 3))
+                state["prev"] = p
+                r = t.get_refresh_interval()
+                if r:
+                    state["refresh"].append(r)
+            else:
+                counts["untimed"] += 1
+                state["prev"] = 0
+        state["last"] = c
+        c += 1
+
+
+def finish(state, ended):
+    out = state["out"]
+    if state["started"]:
+        out["seconds"] = round((ended - state["started"]) / 1e6, 3)
+    r = sorted(state["refresh"])
+    out["compositor_refresh_ms"] = round(r[len(r) // 2] / 1000.0, 3) if r else 0.0
+    return out
 
 
 def main():
@@ -40,6 +92,7 @@ def main():
 
     app = Gtk.Application(application_id=None)
     seen = {}
+    states = []
     windows = []
 
     def tick(widget, clock, state):
@@ -48,19 +101,9 @@ def main():
         if state["tick"]:
             out["intervals_ms"].append(round((now - state["tick"]) / 1000.0, 3))
         state["tick"] = now
-        counter = clock.get_frame_counter()
-        c = max(state["last"] + 1, counter - 15)
-        while c < counter:
-            t = clock.get_timings(c)
-            if t is not None and not t.get_complete() and counter - c < 8:
-                break
-            p = t.get_presentation_time() if t is not None and t.get_complete() else 0
-            if p:
-                if state["prev"]:
-                    out["presented_ms"].append(round((p - state["prev"]) / 1000.0, 3))
-                state["prev"] = p
-            state["last"] = c
-            c += 1
+        if not state["started"]:
+            state["started"] = now
+        drain(state, clock.get_frame_counter(), clock.get_timings)
         state["flip"] = not state["flip"]
         widget.queue_draw()
         return GLib.SOURCE_CONTINUE
@@ -88,8 +131,11 @@ def main():
             if args.monitor and name not in args.monitor:
                 continue
             rate = mon.get_refresh_rate()
-            state = {"last": -1, "prev": 0, "tick": 0, "flip": False,
-                     "out": {"refresh_ms": round(1e6 / rate, 3) if rate else 0.0, "intervals_ms": [], "presented_ms": []}}
+            state = {"last": -1, "prev": 0, "tick": 0, "started": 0, "flip": False, "refresh": [],
+                     "out": {"refresh_ms": round(1e6 / rate, 3) if rate else 0.0, "scale": mon.get_scale() if hasattr(mon, "get_scale") else mon.get_scale_factor(),
+                             "seconds": 0.0, "intervals_ms": [], "presented_ms": [],
+                             "timings": {"presented": 0, "untimed": 0, "aged": 0}, "compositor_refresh_ms": 0.0}}
+            states.append(state)
             seen[name] = state["out"]
             win = Gtk.Window(application=app)
             win.add_css_class("kuwai-frameprobe")
@@ -119,6 +165,9 @@ def main():
         GLib.timeout_add(int(args.seconds * 1000), stop)
 
     def stop(*_):
+        ended = GLib.get_monotonic_time()
+        for state in states:
+            finish(state, ended)
         for win in windows:
             win.destroy()
         app.quit()

@@ -110,7 +110,7 @@ Item {
 
     Rectangle {
         visible: !row.Positioner.isFirstItem
-        x: 14; width: parent.width - 14; height: 1
+        x: 14; width: parent.width - 14; height: 1 / Theme.pixelRatio(this)
         color: Theme.wash(1)
     }
     Column {

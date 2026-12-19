@@ -46,7 +46,7 @@ K.config({
 		direct_scanout = 2,
 		cm_enabled = true,
 		cm_auto_hdr = 0,
-		send_content_type = true,
+		send_content_type = K.state["mode"] == "gaming",
 		async_commit = true,
 	},
 

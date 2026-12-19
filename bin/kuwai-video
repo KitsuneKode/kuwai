@@ -5,12 +5,13 @@ Usage:
   kuwai-video route [--json]
   kuwai-video profile [--json | --doctor]
   kuwai-video apply [--config-dir DIR] [--backup-dir DIR] [--targets LIST] [--dry-run]
-  kuwai-video mpv [--config-dir DIR] [--backup-dir DIR] [--defaults-dir DIR] [--dry-run] [--undo]
+  kuwai-video mpv [--config-dir DIR] [--backup-dir DIR] [--defaults-dir DIR] [--helpers-only] [--force] [--dry-run] [--undo]
   kuwai-video doctor
   kuwai-video packages
 """
 import argparse
 import glob
+import hashlib
 import json
 import os
 import platform
@@ -55,10 +56,28 @@ V4L2_FEATURES = (
 )
 V4L2_FLAGS = ("--use-angle=gles-egl",)
 SIT_TO_PROFILE = {"docked": "quality", "balanced": "balanced", "battery": "battery"}
-PROFILE_LABELS = {"quality": "Quality", "balanced": "Balanced", "battery": "Battery"}
+CREATOR_PRESETS = ("accurate", "design", "photo", "video")
+VALID_DISPLAY_PRESETS = ("everyday", "accurate", "design", "photo", "video", "movie", "gaming", "battery")
+PROFILE_LABELS = {
+    "quality": "Quality",
+    "balanced": "Balanced",
+    "battery": "Battery",
+    "accurate": "Accurate",
+    "movie": "Movie",
+    "movie-60": "Movie 60 Hz",
+    "gaming": "Game",
+}
 PROFILE_TO_SIT = {"quality": "docked", "balanced": "balanced", "battery": "battery"}
 AC_NAMES = ("ACAD", "AC", "AC0", "ADP0", "ADP1", "ACAD0")
 MPV_HELPER_FILES = ("kuwai-profiles.conf", "scripts/kuwai-profile.lua")
+KNOWN_SHIPPED_HELPER_SHA256 = {
+    "kuwai-profiles.conf": frozenset({
+        "1d0c304e661ddd1f9c60abbde1a7b2200c12741110511a449e4e67ef80a21c55",
+    }),
+    "scripts/kuwai-profile.lua": frozenset({
+        "4994e41d97a4ea6bf1b5197e98d2e22465d3e2cb4625c73a5eb95f04cd1495ec",
+    }),
+}
 HARDCODED_NVDEC = ("nvdec", "nvdec-copy", "cuda", "cuda-copy")
 SECTION_RE = re.compile(r"^\s*\[([^\]]+)\]\s*(?:#.*)?$")
 HWDEC_RE = re.compile(r"^([ \t]*)hwdec\s*=\s*(.+?)\s*(#.*)?$")
@@ -128,58 +147,140 @@ def mtime_of(path):
         return None
 
 
+def read_kuwai_state():
+    state_home = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local/state")
+    state_path = Path(state_home) / "kuwai" / "state"
+    kv = {}
+    if not state_path.is_file():
+        return kv
+    for line in read_text(state_path).splitlines():
+        if "=" in line:
+            k, v = line.split("=", 1)
+            kv[k.strip()] = v.strip()
+    return kv
+
+
+def detect_display():
+    state = read_kuwai_state()
+    preset = "everyday"
+    source = "default"
+
+    env_disp = os.environ.get("KUWAI_DISPLAY_PRESET", "").strip()
+    if env_disp in VALID_DISPLAY_PRESETS:
+        preset, source = env_disp, "env-display"
+    else:
+        raw_disp = state.get("display", "")
+        raw_auto = state.get("display_auto", "")
+        if raw_disp in VALID_DISPLAY_PRESETS and raw_disp != "everyday":
+            preset, source = raw_disp, "display-state"
+        elif raw_auto in VALID_DISPLAY_PRESETS and raw_auto not in ("everyday", "movie"):
+            preset, source = raw_auto, "display-auto"
+
+    env_hdr = os.environ.get("KUWAI_DISPLAY_HDR", "").strip()
+    if env_hdr == "on":
+        hdr_choice = True
+    elif env_hdr == "off":
+        hdr_choice = False
+    else:
+        hdr_choice = state.get("display_hdr") == "on"
+    hdr_active = hdr_choice and preset not in CREATOR_PRESETS
+    return preset, source, hdr_active
+
+
+def detect_situation(route):
+    state_home = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local/state")
+    sit_path = Path(state_home) / "kuwai" / "power-situation"
+    sit_raw = read_text(sit_path) if sit_path.is_file() else ""
+    sit_prof = SIT_TO_PROFILE.get(sit_raw)
+
+    gpu_path, gpu_kv = read_gpu_session()
+    gpu_sit = gpu_kv.get("profile", "")
+    gpu_prof = SIT_TO_PROFILE.get(gpu_sit)
+
+    if sit_prof and gpu_prof:
+        gm = mtime_of(gpu_path) if gpu_path else None
+        sm = mtime_of(sit_path)
+        if gm is not None and sm is not None and gm > sm:
+            return gpu_prof, gpu_sit, "kuwai-gpu"
+        return sit_prof, sit_raw, "power-situation"
+    if sit_prof:
+        return sit_prof, sit_raw, "power-situation"
+    if gpu_prof:
+        return gpu_prof, gpu_sit, "kuwai-gpu"
+
+    env_gpu_sit = os.environ.get("KUWAI_GPU_PROFILE", "").strip()
+    if env_gpu_sit in SIT_TO_PROFILE:
+        return SIT_TO_PROFILE[env_gpu_sit], env_gpu_sit, "env-gpu-profile"
+
+    power_dir = os.environ.get("KUWAI_POWER_SUPPLY_DIR", "/sys/class/power_supply")
+    saw_ac = False
+    on_ac = False
+    for name in AC_NAMES:
+        val = read_text(os.path.join(power_dir, name, "online"))
+        if val:
+            saw_ac = True
+            if val == "1":
+                on_ac = True
+                break
+    if saw_ac:
+        if not on_ac:
+            return "battery", "battery", "sysfs-battery"
+        if route["route"] == "nvidia":
+            return "quality", "docked", "sysfs-ac"
+        return "balanced", "balanced", "sysfs-ac"
+    if route["route"] == "nvidia":
+        return "quality", "docked", "route-default"
+    return "balanced", "balanced", "route-default"
+
+
 def detect_profile(route):
+    display_preset, disp_source, hdr_active = detect_display()
+    sit_prof, sit, sit_source = detect_situation(route)
+
     env_override = os.environ.get("KUWAI_VIDEO_PROFILE", "").strip()
+    if env_override in ("off", "none"):
+        return {
+            "profile": "off",
+            "label": "Off",
+            "mpv_profile": "",
+            "mpv_profiles": [],
+            "display": display_preset,
+            "hdr": False,
+            "situation": sit,
+            "source": "env",
+            "route": route["route"],
+            "mpv_hwdec": "no" if route["route"] == "none" else route["mpv_hwdec"],
+        }
     if env_override in PROFILE_LABELS:
         prof, source = env_override, "env"
-        sit = PROFILE_TO_SIT[prof]
+        if prof in PROFILE_TO_SIT:
+            sit = PROFILE_TO_SIT[prof]
+    elif display_preset in CREATOR_PRESETS:
+        prof, source = "accurate", disp_source
+    elif display_preset == "movie":
+        prof = "movie" if route["route"] == "nvidia" and sit != "battery" else "movie-60"
+        source = disp_source
+    elif display_preset == "gaming":
+        prof, source = "gaming", disp_source
+    elif display_preset == "battery":
+        prof, source = "battery", disp_source
     else:
-        state_home = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local/state")
-        sit_path = Path(state_home) / "kuwai" / "power-situation"
-        sit_raw = read_text(sit_path) if sit_path.is_file() else ""
-        sit_prof = SIT_TO_PROFILE.get(sit_raw)
+        prof, source = sit_prof, sit_source
 
-        gpu_path, gpu_kv = read_gpu_session()
-        gpu_sit = gpu_kv.get("profile", "")
-        gpu_prof = SIT_TO_PROFILE.get(gpu_sit)
+    if prof == "accurate":
+        hdr_active = False
 
-        if sit_prof and gpu_prof:
-            gm = mtime_of(gpu_path) if gpu_path else None
-            sm = mtime_of(sit_path)
-            if gm is not None and sm is not None and gm > sm:
-                prof, sit, source = gpu_prof, gpu_sit, "kuwai-gpu"
-            else:
-                prof, sit, source = sit_prof, sit_raw, "power-situation"
-        elif sit_prof:
-            prof, sit, source = sit_prof, sit_raw, "power-situation"
-        elif gpu_prof:
-            prof, sit, source = gpu_prof, gpu_sit, "kuwai-gpu"
-        else:
-            env_gpu_sit = os.environ.get("KUWAI_GPU_PROFILE", "").strip()
-            if env_gpu_sit in SIT_TO_PROFILE:
-                prof, sit, source = SIT_TO_PROFILE[env_gpu_sit], env_gpu_sit, "env-gpu-profile"
-            else:
-                power_dir = os.environ.get("KUWAI_POWER_SUPPLY_DIR", "/sys/class/power_supply")
-                saw_ac = False
-                on_ac = False
-                for name in AC_NAMES:
-                    val = read_text(os.path.join(power_dir, name, "online"))
-                    if val:
-                        saw_ac = True
-                        if val == "1":
-                            on_ac = True
-                            break
-                if saw_ac:
-                    if not on_ac:
-                        prof, sit, source = "battery", "battery", "sysfs-battery"
-                    elif route["route"] == "nvidia":
-                        prof, sit, source = "quality", "docked", "sysfs-ac"
-                    else:
-                        prof, sit, source = "balanced", "balanced", "sysfs-ac"
-                elif route["route"] == "nvidia":
-                    prof, sit, source = "quality", "docked", "route-default"
-                else:
-                    prof, sit, source = "balanced", "balanced", "route-default"
+    mpv_profiles = []
+    if prof == "battery":
+        mpv_profiles.append("kuwai-battery")
+    else:
+        if route["route"] == "nvidia":
+            mpv_profiles.append("kuwai-nvidia")
+        elif route["route"] in ("intel", "amd"):
+            mpv_profiles.append("kuwai-igpu")
+        mpv_profiles.append(f"kuwai-{prof}")
+    if hdr_active:
+        mpv_profiles.append("kuwai-hdr")
 
     if route["route"] == "none":
         hwdec = "no"
@@ -194,6 +295,9 @@ def detect_profile(route):
         "profile": prof,
         "label": PROFILE_LABELS[prof],
         "mpv_profile": f"kuwai-{prof}",
+        "mpv_profiles": mpv_profiles,
+        "display": display_preset,
+        "hdr": hdr_active,
         "situation": sit,
         "source": source,
         "route": route["route"],
@@ -540,68 +644,163 @@ def default_mpv_dir():
     return own
 
 
-def apply_mpv(config_dir, backup_dir, defaults_dir, dry_run=False):
-    conf = safe_mpv_file(config_dir, "mpv.conf")
-    if conf is None:
-        return []
+def sha256_text(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def load_json_file(path, default):
+    if not path.is_file():
+        return default
+    try:
+        loaded = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(loaded, type(default)):
+            return loaded
+    except (OSError, ValueError):
+        pass
+    return default
+
+
+def is_unmodified_helper(rel, dst_text, recorded_hashes):
+    digest = sha256_text(dst_text)
+    if digest in KNOWN_SHIPPED_HELPER_SHA256.get(rel, ()):
+        return True
+    return recorded_hashes.get(rel) == digest
+
+
+def cleanup_empty_parents(path, stop_dir):
+    parent = path.parent
+    while parent != stop_dir and parent.is_dir():
+        try:
+            parent.rmdir()
+        except OSError:
+            break
+        parent = parent.parent
+
+
+def apply_mpv(config_dir, backup_dir, defaults_dir, dry_run=False, helpers_only=False, force=False):
     mpv_dir = Path(config_dir) / "mpv"
     src_dir = Path(defaults_dir)
-    before = conf.read_text(encoding="utf-8", errors="replace")
-    after = migrate_mpv_conf_text(before)
-    conf_changed = after != before
+    bdir = Path(backup_dir)
 
+    conf = None
+    before = ""
+    after = ""
+    conf_changed = False
+    if not helpers_only:
+        conf = safe_mpv_file(config_dir, "mpv.conf")
+        if conf is None:
+            return [], []
+        before = conf.read_text(encoding="utf-8", errors="replace")
+        after = migrate_mpv_conf_text(before)
+        conf_changed = after != before
+
+    recorded_hashes = load_json_file(bdir / "helpers.json", {})
     to_seed = []
+    to_update = []
+    skipped = []
+
     for rel in MPV_HELPER_FILES:
         dst = mpv_dir / rel
         src = src_dir / rel
-        if not dst.exists() and not dst.is_symlink() and src.is_file():
-            to_seed.append((rel, src, dst))
+        if not src.is_file():
+            continue
+        src_text = src.read_text(encoding="utf-8")
+        if safe_rel_target(mpv_dir, rel) is None:
+            skipped.append((rel, "symlink"))
+            continue
+        if not dst.exists():
+            to_seed.append((rel, src, dst, src_text))
+            continue
+        if not dst.is_file():
+            skipped.append((rel, "non-file"))
+            continue
+        dst_text = dst.read_text(encoding="utf-8", errors="replace")
+        if dst_text == src_text:
+            continue
+        if force or is_unmodified_helper(rel, dst_text, recorded_hashes):
+            to_update.append((rel, src, dst, src_text))
+        else:
+            skipped.append((rel, "customized"))
 
     changed = []
     if conf_changed:
         changed.append("mpv.conf")
-    for rel, _, _ in to_seed:
+    for rel, _, _, _ in to_seed:
+        changed.append(rel)
+    for rel, _, _, _ in to_update:
         changed.append(rel)
 
     if not changed or dry_run:
-        return changed
+        return changed, skipped
 
-    bdir = Path(backup_dir)
     bdir.mkdir(parents=True, exist_ok=True)
 
-    if conf_changed:
+    if conf_changed and conf is not None:
         backup = bdir / "mpv.conf"
         if not backup.exists():
             shutil.copy2(conf, backup)
         atomic_write(conf, after, stat.S_IMODE(conf.stat().st_mode))
 
     if to_seed:
-        manifest = bdir / "created.json"
-        created = []
-        if manifest.is_file():
-            try:
-                loaded = json.loads(manifest.read_text(encoding="utf-8"))
-                if isinstance(loaded, list):
-                    created = [str(x) for x in loaded]
-            except (OSError, ValueError):
-                created = []
-        for rel, src, dst in to_seed:
-            atomic_write(dst, src.read_text(encoding="utf-8"), stat.S_IMODE(src.stat().st_mode))
+        manifest_name = "helpers-created.json" if helpers_only else "created.json"
+        manifest = bdir / manifest_name
+        created = [str(x) for x in load_json_file(manifest, [])]
+        for rel, src, dst, src_text in to_seed:
+            atomic_write(dst, src_text, stat.S_IMODE(src.stat().st_mode))
             if rel not in created:
                 created.append(rel)
+            recorded_hashes[rel] = sha256_text(src_text)
         atomic_write(manifest, json.dumps(created, indent=2) + "\n", 0o644)
 
-    return changed
+    if to_update:
+        hbackup_root = bdir / "helpers"
+        for rel, src, dst, src_text in to_update:
+            hbackup = hbackup_root / rel
+            if not hbackup.exists():
+                hbackup.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(dst, hbackup)
+            atomic_write(dst, src_text, stat.S_IMODE(dst.stat().st_mode))
+            recorded_hashes[rel] = sha256_text(src_text)
+
+    if to_seed or to_update:
+        atomic_write(bdir / "helpers.json", json.dumps(recorded_hashes, indent=2, sort_keys=True) + "\n", 0o644)
+
+    return changed, skipped
 
 
-def undo_mpv(config_dir, backup_dir, dry_run=False):
+def safe_rel_target(mpv_dir, rel):
+    if rel not in MPV_HELPER_FILES or mpv_dir.is_symlink():
+        return None
+    mpv_resolved = mpv_dir.resolve() if mpv_dir.exists() else mpv_dir
+    target = mpv_dir / rel
+    if target.is_symlink() or target.parent.is_symlink():
+        return None
+    try:
+        target.resolve().relative_to(mpv_resolved)
+    except (OSError, ValueError):
+        return None
+    return target
+
+
+def undo_mpv(config_dir, backup_dir, dry_run=False, helpers_only=False):
     bdir = Path(backup_dir)
     mpv_dir = Path(config_dir) / "mpv"
     backup = bdir / "mpv.conf"
     manifest = bdir / "created.json"
+    helpers_manifest = bdir / "helpers-created.json"
+    hbackup_root = bdir / "helpers"
+    hashes_file = bdir / "helpers.json"
     restored = []
+    recorded = load_json_file(hashes_file, {})
+    for rel in MPV_HELPER_FILES:
+        if rel not in recorded:
+            continue
+        target = safe_rel_target(mpv_dir, rel)
+        if target is None or (target.exists() and (
+                not target.is_file() or hashlib.sha256(target.read_bytes()).hexdigest() != recorded[rel])):
+            raise ValueError(f"{rel} changed after installation. Kept the current files and backup.")
 
-    if backup.is_file():
+    if not helpers_only and backup.is_file():
         restored.append("mpv.conf")
         if not dry_run:
             conf = mpv_dir / "mpv.conf"
@@ -609,39 +808,75 @@ def undo_mpv(config_dir, backup_dir, dry_run=False):
             atomic_write(conf, backup.read_text(encoding="utf-8", errors="replace"), mode)
             backup.unlink()
 
-    if manifest.is_file():
-        try:
-            created = json.loads(manifest.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            created = []
-        if isinstance(created, list):
-            mpv_resolved = mpv_dir.resolve() if mpv_dir.exists() else mpv_dir
-            for rel in created:
-                if not isinstance(rel, str) or rel.startswith("/") or ".." in Path(rel).parts:
-                    continue
-                target = mpv_dir / rel
-                try:
-                    target.resolve().relative_to(mpv_resolved)
-                except (OSError, ValueError):
-                    continue
-                if target.is_file() or target.is_symlink():
-                    restored.append(rel)
-                    if not dry_run:
-                        target.unlink()
-                        parent = target.parent
-                        if parent != mpv_dir and parent.is_dir():
-                            try:
-                                parent.rmdir()
-                            except OSError:
-                                pass
-        if not dry_run:
-            manifest.unlink()
+    created_to_remove = []
+    if helpers_only:
+        created_to_remove = [str(x) for x in load_json_file(helpers_manifest, [])]
+    else:
+        for mf in (manifest, helpers_manifest):
+            for item in load_json_file(mf, []):
+                if str(item) not in created_to_remove:
+                    created_to_remove.append(str(item))
 
-    if not dry_run and bdir.is_dir():
-        try:
-            bdir.rmdir()
-        except OSError:
-            pass
+    removed_set = set()
+    for rel in created_to_remove:
+        target = safe_rel_target(mpv_dir, rel)
+        if target is None:
+            continue
+        if target.is_file() or target.is_symlink():
+            if rel not in restored:
+                restored.append(rel)
+            removed_set.add(rel)
+            if not dry_run:
+                target.unlink()
+                cleanup_empty_parents(target, mpv_dir)
+        hb = hbackup_root / rel
+        if not dry_run and hb.is_file():
+            hb.unlink()
+            cleanup_empty_parents(hb, hbackup_root)
+
+    for rel in MPV_HELPER_FILES:
+        if rel in removed_set:
+            continue
+        hb = hbackup_root / rel
+        if not hb.is_file():
+            continue
+        target = safe_rel_target(mpv_dir, rel)
+        if target is None:
+            continue
+        if rel not in restored:
+            restored.append(rel)
+        if not dry_run:
+            mode = stat.S_IMODE(hb.stat().st_mode)
+            atomic_write(target, hb.read_text(encoding="utf-8", errors="replace"), mode)
+            hb.unlink()
+            cleanup_empty_parents(hb, hbackup_root)
+
+    if not dry_run:
+        if helpers_manifest.is_file():
+            helpers_manifest.unlink()
+        if not helpers_only and manifest.is_file():
+            manifest.unlink()
+        if hashes_file.is_file():
+            if helpers_only:
+                hashes = load_json_file(hashes_file, {})
+                for rel in restored:
+                    hashes.pop(rel, None)
+                if hashes:
+                    atomic_write(hashes_file, json.dumps(hashes, indent=2, sort_keys=True) + "\n", 0o644)
+                else:
+                    hashes_file.unlink()
+            else:
+                hashes_file.unlink()
+        if hbackup_root.is_dir():
+            try:
+                hbackup_root.rmdir()
+            except OSError:
+                pass
+        if bdir.is_dir():
+            try:
+                bdir.rmdir()
+            except OSError:
+                pass
 
     return restored
 
@@ -750,6 +985,8 @@ def main(argv):
     p_mpv.add_argument("--config-dir", default="")
     p_mpv.add_argument("--backup-dir", default="")
     p_mpv.add_argument("--defaults-dir", default="")
+    p_mpv.add_argument("--helpers-only", action="store_true")
+    p_mpv.add_argument("--force", action="store_true")
     p_mpv.add_argument("--dry-run", action="store_true")
     p_mpv.add_argument("--undo", action="store_true")
 
@@ -793,15 +1030,36 @@ def main(argv):
         bdir = args.backup_dir or os.path.join(state, "kuwai", "backups", "video-mpv")
         ddir = args.defaults_dir or str(default_mpv_dir())
         if args.undo:
-            restored = undo_mpv(cfg, bdir, dry_run=args.dry_run)
+            try:
+                restored = undo_mpv(cfg, bdir, dry_run=args.dry_run, helpers_only=args.helpers_only)
+            except ValueError as exc:
+                print(f"kuwai-video: {exc}", file=sys.stderr)
+                return 1
             if restored:
                 prefix = "would restore" if args.dry_run else "restored mpv"
                 print(f"{prefix}: {', '.join(restored)}")
         else:
-            changed = apply_mpv(cfg, bdir, ddir, dry_run=args.dry_run)
+            changed, skipped = apply_mpv(
+                cfg,
+                bdir,
+                ddir,
+                dry_run=args.dry_run,
+                helpers_only=args.helpers_only,
+                force=args.force,
+            )
             if changed:
-                prefix = "would update" if args.dry_run else "mpv quality profiles"
+                if args.dry_run:
+                    prefix = "would update"
+                elif args.helpers_only:
+                    prefix = "mpv helpers"
+                else:
+                    prefix = "mpv quality profiles"
                 print(f"{prefix}: {', '.join(changed)}")
+            for rel, reason in skipped:
+                if reason == "customized":
+                    print(f"kuwai-video: kept customized helper {rel} (use --force to replace)", file=sys.stderr)
+                else:
+                    print(f"kuwai-video: kept {reason} helper {rel}", file=sys.stderr)
         return 0
 
     if args.cmd == "doctor":

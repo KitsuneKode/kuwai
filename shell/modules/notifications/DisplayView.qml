@@ -63,6 +63,9 @@ Item {
     }
     readonly property Item focusedItem: Window.activeFocusItem
     onFocusedItemChanged: if (focusedItem && keys.owns(focusedItem)) keys.reveal(focusedItem)
+    function revealPresets() {
+        flick.contentY = Math.max(0, Math.min(presetsSection.mapToItem(flick.contentItem, 0, 0).y, flick.contentHeight - flick.height));
+    }
     function reset() { opener = null; flick.contentY = 0; module = validModule(Notifs.centerModule); Notifs.centerModule = ""; }
     Connections {
         target: Notifs
@@ -247,7 +250,7 @@ Item {
                 Tile {
                     icon: "sun-horizon"
                     title: "Night Shift"
-                    subtitle: Display.nightHeld ? "Paused · Accurate" : Display.nightOn ? Display.temperature + " K" : "Off"
+                    subtitle: Display.nightHeld ? "Paused · " + Display.presetInfo(Display.preset).label : Display.nightOn ? Display.temperature + " K" : "Off"
                     on: Display.nightOn
                     tone: Theme.accent
                     onToggled: Display.toggleNight()
@@ -561,6 +564,8 @@ Item {
                     width: parent.width
                     from: 100; to: 55; stepSize: 1
                     value: Display.gamma
+                    enabled: !Display.dimHeld
+                    dim: Display.dimHeld
                     icon: "moon"
                     label: "Dim"
                     valueText: Display.dimLabel
@@ -573,13 +578,21 @@ Item {
             // What the screens are for right now. The line under it says what
             // the preset does, and the rows are Hyprland's own readback.
             Column {
+                id: presetsSection
                 width: parent.width
                 spacing: 8
 
                 Label { x: 4; text: "Display"; size: Theme.tCallout; weight: Theme.wSemibold; color: Theme.textSecondary }
                 Segmented {
                     width: parent.width
-                    options: Display.presets.map(p => ({ id: p.id, label: p.label }))
+                    options: Display.topPresets
+                    current: Display.creator ? "accurate" : Display.preset
+                    onPicked: id => Display.pickTop(id)
+                }
+                Segmented {
+                    visible: Display.creator
+                    width: parent.width
+                    options: Display.creatorPresets
                     current: Display.preset
                     onPicked: id => Display.setPreset(id)
                 }
@@ -601,6 +614,7 @@ Item {
                            ? "\nAutomatic" + (Display.autoWhy ? " · " + Display.autoWhy + (Display.auto === "accurate" ? " is open" : "") : "")
                              + " · Everyday to override"
                            : "")
+                        + (Display.profileNote !== "" ? "\n" + Display.profileNote : "")
                     size: Theme.tSub
                     color: Theme.textTertiary
                 }
@@ -621,7 +635,7 @@ Item {
                         Label {
                             width: parent.width
                             wrapMode: Text.WordWrap
-                            text: Display.hdrHeld ? "Paused · Accurate"
+                            text: Display.hdrHeld ? "Paused · " + Display.presetInfo(Display.preset).label
                                 : Display.hdrPending ? (Display.hdrRequested ? "Turning HDR on…" : "Returning to SDR…")
                                 : Display.hdrError !== "" ? Display.hdrError
                                 : Display.hdrActive ? "On · external display (EDID)"

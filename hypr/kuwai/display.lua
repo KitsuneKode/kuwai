@@ -1,14 +1,20 @@
 local K = require("kuwai.core")
 
 local D = {
-	list = { "everyday", "accurate", "movie", "gaming", "battery" },
+	list = { "everyday", "accurate", "design", "photo", "video", "movie", "gaming", "battery" },
 	describe = {
 		everyday = "Configured rates, Night Shift on schedule",
 		accurate = "Night Shift held off, strict colour management",
-		movie = "External screens at 120 Hz for even film cadence",
+		design = "Accurate for UI and web work in sRGB, configured rates",
+		photo = "Accurate for photo editing, configured rates",
+		video = "Accurate SDR for video, even 24, 30 and 60 fps cadence",
+		movie = "Even 24, 30 and 60 fps cadence, 120 Hz where supported",
 		gaming = "Gaming look: no effects, tearing allowed",
 		battery = "Built-in panel at 60 Hz",
 	},
+	creator = { accurate = true, design = true, photo = true, video = true },
+	cadence = { movie = true, video = true },
+	content_fps = { 24, 30, 60 },
 }
 
 K.colour_apps = K.colour_apps
@@ -40,8 +46,23 @@ function D.hdr_choice()
 	return K.state["display_hdr"] == "on"
 end
 
+function D.creative(preset)
+	return D.creator[preset or D.current()] == true
+end
+
+function D.holds_light(preset)
+	return D.creative(preset)
+end
+
+function D.family(preset)
+	if D.creative(preset) then
+		return "creator"
+	end
+	return preset == "gaming" and "gaming" or "plain"
+end
+
 function D.hdr_active(preset)
-	return D.hdr_choice() and (preset or D.current()) ~= "accurate"
+	return D.hdr_choice() and not D.creative(preset)
 end
 
 if K.state["display_auto"] == "movie" then
@@ -101,21 +122,20 @@ local function internal(m)
 end
 
 local function rule_for(m)
-	local best, best_len = nil, -1
+	local best, best_len, named = nil, -1, nil
 	local desc = m.description or ""
 	for _, r in ipairs(rules) do
 		local o = r.base.output
 		if o == m.name then
-			return r
-		end
-		if o:sub(1, 5) == "desc:" then
+			named = r
+		elseif o:sub(1, 5) == "desc:" then
 			local pref = o:sub(6)
-			if desc:sub(1, #pref) == pref and #pref > best_len then
+			if desc:sub(1, #pref) == pref and #pref >= best_len then
 				best, best_len = r, #pref
 			end
 		end
 	end
-	return best
+	return named or best
 end
 
 local function rule_shared(r, mons)
@@ -141,12 +161,60 @@ local function screen_key(m, r, mons)
 	return key_of(m.name)
 end
 
-local function mode_for(m, base_mode, preset)
+local function in_use(m)
+	return m.enabled ~= false and not m.disabled
+end
+
+local function external_in_use(mons, except)
+	for _, x in ipairs(mons or {}) do
+		if x ~= except and x.name ~= except.name and not internal(x) and in_use(x) then
+			return true
+		end
+	end
+	return false
+end
+
+function D.hz_text(r)
+	local whole = math.floor(r + 0.5)
+	if math.abs(r - whole) < 0.01 then
+		return tostring(whole)
+	end
+	return (("%.2f"):format(r):gsub("0+$", ""):gsub("%.$", ""))
+end
+
+function D.cadence_score(hz)
+	local n = 0
+	for _, fps in ipairs(D.content_fps) do
+		local whole = math.floor(hz / fps + 0.5)
+		if whole >= 1 and math.abs(hz - whole * fps) <= whole * fps * 0.0025 then
+			n = n + 1
+		end
+	end
+	return n
+end
+
+function D.cadence_rate(rates, base_hz)
+	local best, best_score = nil, base_hz and D.cadence_score(base_hz) or -1
+	for _, r in ipairs(rates) do
+		local s = D.cadence_score(r)
+		local closer = best and base_hz and math.abs(r - base_hz) < math.abs(best - base_hz)
+		if s > best_score or (best and s == best_score and closer) then
+			best, best_score = r, s
+		end
+	end
+	return best
+end
+
+local function mode_rate(mode)
+	return tonumber(tostring(mode or ""):match("@([%d%.]+)"))
+end
+
+local function mode_for(m, base_mode, preset, mons)
 	local w, h = tostring(base_mode or ""):match("^(%d+)x(%d+)")
 	w, h = tonumber(w) or m.width, tonumber(h) or m.height
 	local rates = {}
 	for _, am in ipairs(m.available_modes or {}) do
-		if am.width == w and am.height == h then
+		if am.width == w and am.height == h and am.refresh_rate then
 			rates[#rates + 1] = am.refresh_rate
 		end
 	end
@@ -157,8 +225,15 @@ local function mode_for(m, base_mode, preset)
 			end
 		end
 	end
-	if preset == "movie" and not internal(m) then
-		return pick(120)
+	if D.cadence[preset] and (not internal(m) or not external_in_use(mons or hl.get_monitors(), m)) then
+		local base_hz = mode_rate(base_mode)
+		if not base_hz and tostring(base_mode or ""):match("^%d+x%d+") and m.refresh_rate and m.refresh_rate > 0 then
+			base_hz = m.refresh_rate
+		end
+		local even = D.cadence_rate(rates, base_hz)
+		if even then
+			return ("%dx%d@%s"):format(w, h, D.hz_text(even))
+		end
 	elseif preset == "battery" and internal(m) then
 		local sixty = pick(60)
 		if sixty then
@@ -180,14 +255,31 @@ function D.icc_name(m)
 	local d = (m.description or m.name or ""):gsub("%s+%x+$", "")
 	return (d:lower():gsub("[^%w]+", "-"):gsub("^-+", ""):gsub("-+$", ""))
 end
+local function icc_id(m)
+	return ((m.description or "") ~= "" and m.description or m.name or ""):lower():gsub("[^%w]+", "-"):gsub("^-+", ""):gsub("-+$", "")
+end
+
 function D.icc_for(m)
 	local base = K.home .. "/.local/share/kuwai-data/icc/"
-	local full = ((m.description or "") ~= "" and m.description or m.name or ""):lower():gsub("[^%w]+", "-"):gsub("^-+", ""):gsub("-+$", "")
+	local full = icc_id(m)
 	if full ~= "" and K.exists(base .. full .. ".icc") then
 		return base .. full .. ".icc"
 	end
 	local path = base .. D.icc_name(m) .. ".icc"
 	return K.exists(path) and path or nil
+end
+
+function D.icc_always(k)
+	return K.state[k .. ".icc"] == "always"
+end
+
+function D.icc_wanted(m, k, preset, hdr_on)
+	if hdr_on then
+		return nil
+	end
+	if D.creative(preset) or (preset ~= "gaming" and D.icc_always(k)) then
+		return D.icc_for(m)
+	end
 end
 
 local function hdr_capable(m, r)
@@ -216,32 +308,59 @@ local function unruled_key(m)
 	return (m.name or "") .. "|" .. (m.description or "")
 end
 
+local function held_key(m)
+	return key_of(m.name) .. ".held"
+end
+
+local function has_mode(m, mode)
+	local w, h = tostring(mode or ""):match("^(%d+)x(%d+)")
+	local hz = mode_rate(mode)
+	if not (w and hz) then
+		return false
+	end
+	for _, am in ipairs(m.available_modes or {}) do
+		if am.width == tonumber(w) and am.height == tonumber(h) and am.refresh_rate and math.abs(am.refresh_rate - hz) < 0.5 then
+			return true
+		end
+	end
+	return false
+end
+
+local function held_mode(m)
+	local rec = K.state[held_key(m)]
+	local mode, desc = tostring(rec or ""):match("^([^|]+)|(.*)$")
+	if mode and desc == (m.description or "") and has_mode(m, mode) then
+		return mode
+	end
+end
+
 local function unruled_base(m)
 	local uk = unruled_key(m)
 	if not unruled[uk] then
-		local mode
-		if m.width and m.height then
-			local hz = m.refresh_rate and m.refresh_rate > 0 and math.floor(m.refresh_rate + 0.5) or 0
+		local mode = held_mode(m)
+		if not mode and m.width and m.height then
+			local hz = m.refresh_rate and m.refresh_rate > 0 and m.refresh_rate or 0
 			local cur_preset = D.current()
-			if cur_preset == "battery" or cur_preset == "movie" then
-				local best = hz
+			if cur_preset == "battery" or D.cadence[cur_preset] then
 				for _, am in ipairs(m.available_modes or {}) do
-					if am.width == m.width and am.height == m.height and am.refresh_rate and am.refresh_rate > best then
-						best = math.floor(am.refresh_rate + 0.5)
+					if am.width == m.width and am.height == m.height and am.refresh_rate and am.refresh_rate > hz then
+						hz = am.refresh_rate
 					end
 				end
-				hz = best
 			end
 			if hz > 0 then
-				mode = ("%dx%d@%d"):format(m.width, m.height, hz)
+				mode = ("%dx%d@%s"):format(m.width, m.height, D.hz_text(hz))
 			else
 				mode = ("%dx%d"):format(m.width, m.height)
 			end
-		else
+		elseif not mode then
 			mode = "preferred"
 		end
 		local pos = (m.x ~= nil and m.y ~= nil) and ("%dx%d"):format(m.x, m.y) or "auto"
 		unruled[uk] = { output = m.name, mode = mode, position = pos, scale = m.scale or "auto" }
+		if tostring(m.current_format or m.format or ""):match("2101010") then
+			unruled[uk].bitdepth = 10
+		end
 	end
 	local spec = {}
 	for k, v in pairs(unruled[uk]) do
@@ -279,9 +398,10 @@ local function compose_screen(m, r, mons, preset)
 		base = D.override(spec, m, k)
 	end
 	local hdr = D.hdr_active(preset)
-	local mode = mode_for(m, base.mode, preset) or base.mode
-	local cm = (hdr and hdr_capable(m, r)) and "hdredid" or base.cm
-	local icc = preset == "accurate" and D.icc_for(m) or nil
+	local mode = mode_for(m, base.mode, preset, mons) or base.mode
+	local hdr_on = hdr and hdr_capable(m, r)
+	local cm = hdr_on and "hdredid" or base.cm
+	local icc = D.icc_wanted(m, k, preset, hdr_on)
 	local eff = {}
 	for sk, sv in pairs(base) do
 		eff[sk] = sv
@@ -299,7 +419,23 @@ local function compose_screen(m, r, mons, preset)
 	return eff, base, shared, mode, cm, icc
 end
 
-local function apply_screens(preset)
+local function live_differs(m, mode)
+	local w, h = tostring(mode or ""):match("^(%d+)x(%d+)")
+	local hz = mode_rate(mode)
+	if not (hz and m.refresh_rate and m.refresh_rate > 0 and has_mode(m, mode)) then
+		return false
+	end
+	return math.abs(m.refresh_rate - hz) >= 0.5 or (m.width and tonumber(w) ~= m.width) or (m.height and tonumber(h) ~= m.height) or false
+end
+
+local function remember_held(m, r, base, changed)
+	local want = not r and changed and mode_rate(base.mode) and (base.mode .. "|" .. (m.description or "")) or nil
+	if K.state[held_key(m)] ~= want then
+		K.set_state(held_key(m), want)
+	end
+end
+
+local function apply_screens(preset, settled)
 	local mons = hl.get_monitors() or {}
 	for _, m in ipairs(mons) do
 		local r = rule_for(m)
@@ -311,30 +447,43 @@ local function apply_screens(preset)
 		end
 		local changed = mode ~= base.mode or cm ~= base.cm or icc ~= nil
 		local prev = applied_screens[m.name]
-		local revert = (not r or shared) and prev ~= nil and (prev.mode ~= mode or prev.cm ~= cm or prev.icc ~= icc)
-		if changed or revert then
+		local revert = prev ~= nil and (prev.mode ~= mode or prev.cm ~= cm or prev.icc ~= icc)
+		local stale = live_differs(m, mode)
+		local same = settled and prev ~= nil and not revert and not stale
+		if (changed or revert or stale) and not same then
 			if eff.cm == nil and revert and prev.cm ~= nil then
 				eff.cm = "srgb"
 			end
-			pcall(raw_monitor, eff)
-			if not r or shared then
+			local ok, err = pcall(raw_monitor, eff)
+			if ok then
 				applied_screens[m.name] = changed and { mode = mode, cm = cm, icc = icc } or nil
+				remember_held(m, r, base, changed and mode ~= base.mode)
+			else
+				K.err("display " .. m.name .. ": " .. tostring(err))
 			end
 		end
 	end
 end
 
-function D.apply()
+function D.apply(settled)
 	local p = D.current()
 	local ok, err = pcall(function()
-		apply_screens(p)
-		if p == "accurate" then
-			K.config({ render = { non_shader_cm = 0, direct_scanout = 0 } })
+		apply_screens(p, settled == true)
+		if D.creative(p) then
+			K.config({ render = { non_shader_cm = 0, direct_scanout = 0, send_content_type = false } })
 			hl.exec_cmd(K.night_off)
 		end
 	end)
 	if not ok then
 		K.err("display " .. p .. ": " .. tostring(err))
+	end
+end
+
+local function restore_light()
+	if K.night_sync then
+		K.night_sync(true)
+	elseif K.day_light and K.setting and K.setting("screenDim") == true then
+		hl.exec_cmd(K.day_light())
 	end
 end
 
@@ -359,12 +508,16 @@ local function switch(from, to)
 			K.sync_gaming_services(false)
 		end
 	end
-	if to == "accurate" then
+	if D.creative(to) and not D.creative(from) then
 		hl.exec_cmd(K.night_off)
-	elseif from == "accurate" and K.night_sync then
-		K.night_sync(true)
+	elseif D.creative(from) and not D.creative(to) then
+		restore_light()
 	end
-	hl.dispatch(hl.dsp.reload_config())
+	if D.family(from) == D.family(to) and D.family(to) ~= "gaming" then
+		D.apply(true)
+	else
+		hl.dispatch(hl.dsp.reload_config())
+	end
 end
 
 _G.kuwai = _G.kuwai or {}
@@ -381,7 +534,11 @@ function kuwai.display(name)
 	K.set_state("display", name ~= "everyday" and name or nil)
 	K.set_state("display_auto", nil)
 	K.set_state("display_why", nil)
-	switch(from, D.current())
+	if from == name and D.creative(name) then
+		D.apply()
+	else
+		switch(from, D.current())
+	end
 	return name
 end
 
@@ -397,11 +554,37 @@ function D.auto(preset, why)
 	end
 end
 
+local function screen_profile(m, mons)
+	local r = rule_for(m)
+	local k = screen_key(m, r, mons)
+	local found = D.icc_for(m)
+	local preset = D.current()
+	local hdr_on = D.hdr_active(preset) and hdr_capable(m, r)
+	local selected = D.icc_wanted(m, k, preset, hdr_on) ~= nil
+	local use = D.icc_always(k) and "always" or "creator"
+	return {
+		path = found or (K.home .. "/.local/share/kuwai-data/icc/" .. icc_id(m) .. ".icc"),
+		found = found ~= nil,
+		selected = selected,
+		use = use,
+		hdr = hdr_on == true,
+	}
+end
+
+function kuwai.display_icc_targets()
+	local rows = {}
+	for _, m in ipairs(hl.get_monitors() or {}) do
+		rows[#rows + 1] = ("[%s,%s]"):format(K.json_str(m.name), K.json_str(icc_id(m)))
+	end
+	return "[" .. table.concat(rows, ",") .. "]"
+end
+
 function kuwai.display_profiles()
 	local out = {}
-	for _, m in ipairs(hl.get_monitors() or {}) do
-		local path = K.home .. "/.local/share/kuwai-data/icc/" .. D.icc_name(m) .. ".icc"
-		out[#out + 1] = m.name .. "\t" .. (m.description or "") .. "\t" .. path .. "\t" .. (K.exists(path) and "yes" or "no")
+	local mons = hl.get_monitors() or {}
+	for _, m in ipairs(mons) do
+		local p = screen_profile(m, mons)
+		out[#out + 1] = table.concat({ m.name, m.description or "", p.path, p.found and "yes" or "no", p.selected and "selected" or "idle", p.use }, "\t")
 	end
 	return table.concat(out, "\n")
 end
@@ -479,8 +662,8 @@ function D.sync_battery(defer_reload)
 	K.set_state("display_auto", want)
 	K.set_state("display_why", want and why or nil)
 	if defer_reload then
-		if from == "accurate" and K.night_sync then
-			K.night_sync(true)
+		if D.creative(from) and not D.creative(D.current()) then
+			restore_light()
 		end
 	else
 		switch(from, D.current())
@@ -542,14 +725,17 @@ local function apply_override(m, preset_only)
 	local mons = hl.get_monitors() or {}
 	local r = rule_for(m)
 	local eff, base, shared, mode, cm, icc = compose_screen(m, r, mons, D.current())
-	if preset_only and mode == base.mode and cm == base.cm and not icc then
+	if preset_only and mode == base.mode and cm == base.cm and not icc and not live_differs(m, mode) then
 		return
 	end
 	local ok = pcall(raw_monitor, eff)
+	local changed = mode ~= base.mode or cm ~= base.cm or icc ~= nil
 	if ok and r and not shared then
 		r.ref.scale, r.ref.mode, r.ref.cm = eff.scale, mode, cm
-	elseif ok and (not r or shared) then
-		applied_screens[m.name] = { mode = mode, cm = cm, icc = icc }
+	end
+	if ok then
+		applied_screens[m.name] = changed and { mode = mode, cm = cm, icc = icc } or nil
+		remember_held(m, r, base, mode ~= base.mode)
 	end
 	return ok, eff
 end
@@ -657,7 +843,7 @@ function kuwai.screen(name, field, value)
 		else
 			pending_snapshots[k].gen = pending_gen
 		end
-		K.set_state(k .. ".scale", ("%g"):format(n))
+		K.set_state(k .. ".scale", ("%.12g"):format(n))
 		local ok, applied = apply_override(m)
 		if not ok then
 			K.set_state(k .. ".scale", prev_scale)
@@ -709,8 +895,21 @@ function kuwai.screen(name, field, value)
 		end
 		arm_rollback_timer(name, k, pending_gen)
 		return name .. ": " .. tostring(applied.mode) .. " · scale " .. tostring(applied.scale)
+	elseif field == "icc" then
+		if value ~= "always" and value ~= "creator" then
+			return "icc takes always or creator"
+		end
+		if value == "always" and not D.icc_for(m) then
+			return name .. ": no ICC profile yet"
+		end
+		local want = value == "always" and "always" or nil
+		if K.state[k .. ".icc"] ~= want then
+			K.set_state(k .. ".icc", want)
+			hl.dispatch(hl.dsp.reload_config())
+		end
+		return name .. ": profile " .. (want and "in SDR presets except Game" or "in Accurate presets only")
 	else
-		return "usage: scale N | rate HZ | reset | confirm | revert"
+		return "usage: scale N | rate HZ | reset | confirm | revert | icc always|creator"
 	end
 end
 
@@ -732,9 +931,11 @@ function kuwai.screens_json()
 		for i, v in ipairs(rates) do
 			rs[i] = tostring(v)
 		end
-		out[#out + 1] = ('{"name":%s,"description":%s,"size":"%d × %d","rate":%d,"scale":%g,"rates":[%s],"changed":%s,"pending":%s}'):format(
+		local p = screen_profile(m, mons)
+		out[#out + 1] = ('{"name":%s,"description":%s,"size":"%d × %d","rate":%d,"scale":%.12g,"rates":[%s],"changed":%s,"pending":%s,"profile":%s,"profileSelected":%s,"profileUse":%s,"hdr":%s}'):format(
 			K.json_str(m.name), K.json_str(m.description or ""), m.width or 0, m.height or 0, math.floor((m.refresh_rate or 0) + 0.5), m.scale or 1,
-			table.concat(rs, ","), tostring(K.state[k .. ".scale"] ~= nil or K.state[k .. ".rate"] ~= nil), tostring(pending_snapshots[k] ~= nil))
+			table.concat(rs, ","), tostring(K.state[k .. ".scale"] ~= nil or K.state[k .. ".rate"] ~= nil), tostring(pending_snapshots[k] ~= nil),
+			tostring(p.found), tostring(p.selected), K.json_str(p.use), tostring(p.hdr))
 	end
 	return "[" .. table.concat(out, ",") .. "]"
 end
@@ -746,7 +947,7 @@ local function apply_saved_overrides(target)
 			local k = screen_key(m, rule_for(m), mons)
 			if K.state[k .. ".scale"] or K.state[k .. ".rate"] then
 				apply_override(m)
-			elseif target and (D.current() ~= "everyday" or D.hdr_active()) then
+			elseif target and (D.current() ~= "everyday" or D.hdr_active() or D.icc_always(k)) then
 				apply_override(m, true)
 			end
 			if target then
@@ -761,17 +962,37 @@ hl.on("hyprland.start", function()
 	apply_saved_overrides(nil)
 end)
 
+local pending_cadence = false
+local function refresh_cadence()
+	if pending_cadence or K.shutting_down or not D.cadence[D.current()] then
+		return
+	end
+	pending_cadence = true
+	hl.timer(function()
+		pending_cadence = false
+		if not K.shutting_down and D.cadence[D.current()] then
+			apply_screens(D.current(), true)
+		end
+	end, { timeout = 300, type = "oneshot" })
+end
+
+hl.on("monitor.removed", refresh_cadence)
 hl.on("monitor.added", function(m)
 	if K.shutting_down then
 		return
 	end
 	local name = type(m) == "string" and m or ((type(m) == "table" or type(m) == "userdata") and m.name)
-	if not name or name == "" or apply_saved_overrides(name) then
+	if not name or name == "" then
+		return
+	end
+	if apply_saved_overrides(name) then
+		refresh_cadence()
 		return
 	end
 	hl.timer(function()
 		if not K.shutting_down then
 			apply_saved_overrides(name)
+			refresh_cadence()
 		end
 	end, { timeout = 300, type = "oneshot" })
 end)

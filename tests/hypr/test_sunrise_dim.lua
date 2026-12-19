@@ -1,9 +1,9 @@
 package.path = 'hypr/?.lua;hypr/?/init.lua;' .. package.path
 
 local real_date = os.date
-local NIGHT_OFF = 'hyprctl hyprsunset temperature 6500; hyprctl hyprsunset identity'
+local NIGHT_OFF = 'hyprctl hyprsunset temperature 6500; hyprctl hyprsunset gamma 100; hyprctl hyprsunset identity'
 
-local function sunrise(settings, display)
+local function light_at(hour, settings, display)
     local commands = {}
     _G.kuwai = {}
     _G.hl = {
@@ -32,15 +32,26 @@ local function sunrise(settings, display)
     package.loaded['kuwai.core'] = core
     os.date = function(fmt)
         if fmt == '*t' then
-            return { hour = 7, min = 0 }
+            return { hour = hour, min = 0 }
         end
         return real_date(fmt)
     end
     dofile('hypr/kuwai/automation.lua')
     core.night_sync()
     os.date = real_date
-    assert(state.night_phase == 'day', '07:00 is day for 20..6')
-    return commands[#commands]
+    return commands[#commands], state.night_phase
+end
+
+local function sunrise(settings, display)
+    local cmd, phase = light_at(7, settings, display)
+    assert(phase == 'day', '07:00 is day for 20..6')
+    return cmd
+end
+
+local function nightfall(settings, display)
+    local cmd, phase = light_at(22, settings, display)
+    assert(phase == 'night', '22:00 is night for 20..6')
+    return cmd
 end
 
 local function preserves(cmd, gamma)
@@ -59,4 +70,15 @@ preserves(sunrise({ screenDim = true }), 75)
 preserves(sunrise({ screenDim = true, screenDimLevel = 'bright' }), 75)
 assert(sunrise({ screenDim = true, screenDimLevel = 70 }, { current = function() return 'accurate' end }) == NIGHT_OFF,
     'the accurate display preset still resets everything')
+assert(nightfall({}) == 'hyprctl hyprsunset temperature 4200', 'no Screen Dim: night is warmth alone')
+assert(nightfall({ screenDim = true, screenDimLevel = 70 }) == 'hyprctl hyprsunset temperature 4200; hyprctl hyprsunset gamma 70',
+    'Screen Dim comes back at night too, after a held preset reset it')
+assert(nightfall({ screenDim = true, screenDimLevel = 10 }):find('gamma 55', 1, true), 'night Screen Dim keeps the floor')
+for _, preset in ipairs({ 'accurate', 'design', 'photo', 'video' }) do
+    local held = { current = function() return preset end, holds_light = function() return true end }
+    assert(sunrise({ screenDim = true, screenDimLevel = 70 }, held) == NIGHT_OFF, preset .. ' holds neutral light by day')
+    assert(nightfall({ screenDim = true, screenDimLevel = 70 }, held) == NIGHT_OFF, preset .. ' holds neutral light at night')
+end
+local movie = { current = function() return 'movie' end, holds_light = function() return false end }
+assert(nightfall({}, movie) == 'hyprctl hyprsunset temperature 4200', 'movie keeps Night Shift')
 print('test_sunrise_dim: ok')

@@ -50,14 +50,14 @@ Rectangle {
         x: card.radius
         y: card.height
         width: card.width - card.radius * 2
-        height: 1
+        height: 1 / Theme.pixelRatio(this)
         color: Theme.cardDrop
     }
 
     Rectangle {
         x: card.radius; y: 1
         width: card.width - card.radius * 2
-        height: 1
+        height: 1 / Theme.pixelRatio(this)
         gradient: Gradient {
             orientation: Gradient.Horizontal
             GradientStop { position: 0; color: "transparent" }

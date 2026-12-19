@@ -36,7 +36,7 @@ Item {
     Rectangle {
         visible: row.sep
         anchors.verticalCenter: parent.verticalCenter
-        x: Theme.s1; width: parent.width - 2 * Theme.s1; height: 1
+        x: Theme.s1; width: parent.width - 2 * Theme.s1; height: 1 / Theme.pixelRatio(this)
         color: Theme.menuEdge
     }
     Item {

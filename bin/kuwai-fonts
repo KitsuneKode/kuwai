@@ -2,7 +2,7 @@
 """Apply or restore desktop app font settings from kuwai's Appearance profile.
 
 Usage:
-    kuwai-fonts apply [--if-changed] [--force] [--no-apply] [--dry-run] [--json]
+    kuwai-fonts apply [--if-changed] [--force] [--no-apply] [--dry-run] [--json] [--rendering MODE] [--grayscale-slight]
     kuwai-fonts restore [--no-apply] [--dry-run] [--json]
     kuwai-fonts status [--json]
 """
@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT / "lib") not in sys.path:
     sys.path.insert(0, str(ROOT / "lib"))
 
-from look.fonts import apply_app_fonts, restore_app_fonts, status_app_fonts
+from look.fonts import apply_app_fonts, normalize_rendering_mode, restore_app_fonts, status_app_fonts
 
 
 def _xdg(name, default_suffix):
@@ -25,16 +25,58 @@ def _xdg(name, default_suffix):
     return Path(os.environ.get("HOME", os.path.expanduser("~"))) / default_suffix
 
 
+def _parse_args(cmd, args):
+    flags = set()
+    rendering = None
+    known_common = {"--json"}
+    known_by_cmd = {
+        "apply": known_common | {"--if-changed", "--force", "--no-apply", "--dry-run", "--grayscale-slight"},
+        "restore": known_common | {"--no-apply", "--dry-run"},
+        "status": known_common,
+    }
+    allowed = known_by_cmd.get(cmd, set())
+    idx = 0
+    while idx < len(args):
+        arg = args[idx]
+        if cmd == "apply" and arg == "--rendering":
+            if idx + 1 >= len(args):
+                return None, None, "kuwai-fonts: --rendering requires a mode (preserve or grayscale-slight)"
+            try:
+                rendering = normalize_rendering_mode(args[idx + 1], strict=True)
+            except ValueError as exc:
+                return None, None, f"kuwai-fonts: {exc}"
+            idx += 2
+            continue
+        if cmd == "apply" and arg.startswith("--rendering="):
+            try:
+                rendering = normalize_rendering_mode(arg.split("=", 1)[1], strict=True)
+            except ValueError as exc:
+                return None, None, f"kuwai-fonts: {exc}"
+            idx += 1
+            continue
+        if arg == "--grayscale-slight" and cmd == "apply":
+            rendering = "grayscale-slight"
+            idx += 1
+            continue
+        if arg not in allowed:
+            return None, None, f"kuwai-fonts: unknown option: {arg}"
+        flags.add(arg)
+        idx += 1
+    return flags, rendering, ""
+
+
 def main(argv):
     if not argv or argv[0] in ("-h", "--help"):
         print(__doc__.strip())
         return 0
     cmd = argv[0]
-    flags = set(argv[1:])
-    known = {"--if-changed", "--force", "--no-apply", "--dry-run", "--json"}
-    unknown = flags - known
-    if unknown:
-        print(f"kuwai-fonts: unknown option: {' '.join(sorted(unknown))}", file=sys.stderr)
+    if cmd not in ("apply", "restore", "status"):
+        print(f"kuwai-fonts: unknown command: {cmd}", file=sys.stderr)
+        return 2
+
+    flags, rendering, err = _parse_args(cmd, argv[1:])
+    if err:
+        print(err, file=sys.stderr)
         return 2
 
     cfg = _xdg("XDG_CONFIG_HOME", ".config")
@@ -54,14 +96,12 @@ def main(argv):
             dry_run=dry_run,
             if_changed="--if-changed" in flags,
             force="--force" in flags,
+            rendering=rendering,
         )
     elif cmd == "restore":
         res = restore_app_fonts(cfg, state, apply_live=apply_live, dry_run=dry_run)
-    elif cmd == "status":
-        res = status_app_fonts(cfg, state, home=home)
     else:
-        print(f"kuwai-fonts: unknown command: {cmd}", file=sys.stderr)
-        return 2
+        res = status_app_fonts(cfg, state, home=home)
 
     print(json.dumps(res))
     return 0 if res.get("ok") else 1

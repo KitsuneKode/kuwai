@@ -6,6 +6,7 @@ import Quickshell.Io
 import "settingsSchema.js" as Contract
 import "settingsState.mjs" as SettingsState
 import "islandScreens.mjs" as IslandScreens
+import "displayText.mjs" as DisplayText
 
 Singleton {
     id: root
@@ -111,9 +112,17 @@ Singleton {
     readonly property var idleDenyApps: value("idleDenyApps")
     readonly property bool highContrast: value("highContrast")
     readonly property real textScale: value("textScale")
+    readonly property string textRendering: value("textRendering")
+    readonly property var screenTextRendering: value("screenTextRendering")
+    readonly property var textByScreen: DisplayText.perScreen(screenTextRendering)
+    function setScreenText(name, mode) {
+        const entries = DisplayText.change(screenTextRendering, name, mode);
+        return entries.length ? set("screenTextRendering", entries) : reset("screenTextRendering");
+    }
     readonly property string fontProfile: value("fontProfile")
     readonly property string clockFont: value("clockFont")
     readonly property string monoFont: value("monoFont")
+    readonly property string appsFontRendering: value("appsFontRendering")
     readonly property bool appsUseKuwaiFonts: value("appsUseKuwaiFonts")
     readonly property bool screenDim: value("screenDim")
     readonly property int screenDimLevel: value("screenDimLevel")

@@ -69,13 +69,33 @@ for line in (K.read(G.session_file) or ""):gmatch("[^\n]+") do
 		kept[k] = v
 	end
 end
-if instance ~= "" and kept.instance == instance then
+local same_session = instance ~= "" and kept.instance == instance
+if same_session then
 	for _, c in ipairs(cards) do
 		if c.vendor == kept.primary then
 			primary = c
 		end
 	end
 	on_ac = kept.ac == "1"
+end
+
+local SYNCS = { stock = true, workaround = true, none = true }
+local hybrid = nv ~= nil and primary == nv and igpu ~= nil and #igpu.outputs > 0
+local trial = K.state["gpu_sync_next"]
+local sync, sync_source = "none", "single-gpu"
+if same_session and SYNCS[kept.sync] then
+	sync, sync_source = kept.sync, kept.sync_source or "session"
+elseif hybrid then
+	if not same_session and (trial == "stock" or trial == "workaround") then
+		sync, sync_source = trial, "trial"
+	elseif K.state["gpu_mgpu_fix"] == "off" then
+		sync, sync_source = "stock", "state"
+	else
+		sync, sync_source = "workaround", "default"
+	end
+end
+if not same_session and instance ~= "" and trial and K.set_state then
+	K.set_state("gpu_sync_next", nil)
 end
 
 local function profile_of(p)
@@ -87,19 +107,29 @@ end
 G.mode, G.primary = mode, primary and primary.vendor or "none"
 G.profile = profile_of(primary)
 G.leakfix = K.state["gpu_leakfix"] ~= "off"
+G.sync, G.sync_source = sync, sync_source
 
 if instance ~= "" and kept.instance ~= instance then
 	local f = io.open(G.session_file .. ".new", "w")
 	if f then
-		f:write(("instance=%s\nprimary=%s\nprofile=%s\nmode=%s\nac=%s\nnvidia_outputs=%s\nnvidia_pci=%s\n"):format(
-			instance,
-			G.primary,
-			G.profile,
-			mode,
-			on_ac and "1" or "0",
-			nv and table.concat(nv.outputs, ",") or "",
-			nv and nv.pci or ""
-		))
+		f:write(
+			(
+				"instance=%s\nprimary=%s\nprofile=%s\nmode=%s\nac=%s\nnvidia_outputs=%s\nnvidia_pci=%s\n"
+				.. "igpu=%s\nigpu_outputs=%s\nsync=%s\nsync_source=%s\n"
+			):format(
+				instance,
+				G.primary,
+				G.profile,
+				mode,
+				on_ac and "1" or "0",
+				nv and table.concat(nv.outputs, ",") or "",
+				nv and nv.pci or "",
+				igpu and igpu.vendor or "",
+				igpu and table.concat(igpu.outputs, ",") or "",
+				sync,
+				sync_source
+			)
+		)
 		f:close()
 		os.rename(G.session_file .. ".new", G.session_file)
 	end
@@ -126,7 +156,7 @@ if nv then
 		end
 		hl.env("GBM_BACKEND", "nvidia-drm")
 		hl.env("__GLX_VENDOR_LIBRARY_NAME", "nvidia")
-		if igpu and #igpu.outputs > 0 and K.state["gpu_mgpu_fix"] ~= "off" then
+		if sync == "workaround" then
 			hl.env("AQ_MGPU_NO_EXPLICIT", "1")
 			hl.env("AQ_FORCE_LINEAR_BLIT", "0")
 		end
@@ -152,11 +182,14 @@ G.video_route = (G.primary == "intel" or G.primary == "amd" or G.primary == "nvi
 hl.env("KUWAI_GPU_PRIMARY", G.primary)
 hl.env("KUWAI_GPU_PROFILE", G.profile)
 hl.env("KUWAI_VIDEO_ROUTE", G.video_route)
-print(("[kuwai] gpu: mode=%s primary=%s profile=%s nvidia_outputs=%s"):format(
+hl.env("KUWAI_GPU_SYNC", sync)
+print(("[kuwai] gpu: mode=%s primary=%s profile=%s nvidia_outputs=%s sync=%s (%s)"):format(
 	mode,
 	G.primary,
 	G.profile,
-	nv and table.concat(nv.outputs, ",") or "-"
+	nv and table.concat(nv.outputs, ",") or "-",
+	sync,
+	sync_source
 ))
 
 K.config({

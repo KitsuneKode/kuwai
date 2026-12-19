@@ -202,7 +202,7 @@ function K.run(d)
 	end
 end
 
-K.night_off = "hyprctl hyprsunset temperature 6500; hyprctl hyprsunset identity"
+K.night_off = "hyprctl hyprsunset temperature 6500; hyprctl hyprsunset gamma 100; hyprctl hyprsunset identity"
 
 function K.notify(text, ms, icon)
 	pcall(hl.notification.create, { text = text, timeout = ms or 2500, icon = icon or "ok" })

@@ -529,7 +529,7 @@ Item {
                     { id: "dnd", icon: "moon-stars", on: Notifs.dnd, alert: Notifs.dnd, tone: Theme.textPrimary,
                       tip: Notifs.dnd ? "Do Not Disturb is on: notifications held" : "Do Not Disturb", toggle: () => { Notifs.toggleUserDnd(); } },
                     { id: "night", icon: "sun-horizon", on: Display.nightOn, alert: false, tone: Theme.accent,
-                      tip: Display.nightHeld ? "Night Shift paused while Accurate" : Display.nightOn ? "Night Shift on" : "Night Shift", toggle: () => Display.toggleNight() },
+                      tip: Display.nightHeld ? "Night Shift paused while " + Display.presetInfo(Display.preset).label : Display.nightOn ? "Night Shift on" : "Night Shift", toggle: () => Display.toggleNight() },
                     // Display preset: scroll through them here; click opens Controls.
                     { id: "display", icon: "monitor", on: Display.preset !== "everyday", alert: false, tone: Theme.cyan,
                       tip: "Display: " + Display.presetInfo(Display.preset).label

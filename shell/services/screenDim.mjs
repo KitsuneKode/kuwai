@@ -18,7 +18,7 @@ export const SCRIPT = 'apply() { hyprctl hyprsunset temperature "$1" >/dev/null 
 
 /**
  * @typedef {{ on: boolean, level: number }} DimState
- * @typedef {{ temperature: number, on: boolean, level: number }} Plan
+ * @typedef {{ temperature: number, on: boolean, level: number, held?: boolean }} Plan
  */
 
 /** @param {unknown} v @returns {number} */
@@ -50,6 +50,7 @@ export function clampTemperature(k) {
 
 /** @param {Plan} plan @returns {string[]} */
 export function planArgs(plan) {
+    if (plan.held) return [String(NEUTRAL), String(OFF), "1"];
     const t = clampTemperature(plan.temperature);
     const g = gammaOf(!!plan.on, plan.level);
     const neutral = t >= NIGHT_BELOW;
@@ -65,4 +66,10 @@ export function argv(plan) {
 /** @param {boolean} on @param {unknown} level @returns {string} */
 export function label(on, level) {
     return on ? clampLevel(level) + " %" : "Off";
+}
+
+/** @param {boolean} held @param {boolean} on @param {unknown} level @returns {string} */
+export function heldLabel(held, on, level) {
+    if (!held) return label(on, level);
+    return on ? "Held · " + clampLevel(level) + " %" : "Held";
 }

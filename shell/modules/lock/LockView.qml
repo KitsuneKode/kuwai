@@ -204,7 +204,7 @@ Item {
                     anchors.fill: parent
                     visible: false
                     source: !view.preview || view.u > 0 ? view.desktopSource : ""
-                    sourceSize: Qt.size(Math.round(view.width * Screen.devicePixelRatio), Math.round(view.height * Screen.devicePixelRatio))
+                    sourceSize: Qt.size(Math.round(view.width * Theme.pixelRatio(this)), Math.round(view.height * Theme.pixelRatio(this)))
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                     cache: false

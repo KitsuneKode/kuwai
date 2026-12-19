@@ -113,7 +113,7 @@ do
 	check(kuwai.display_hdr() == "paused", "HDR isn't paused under Accurate")
 	modes, cms, last_cfg = {}, {}, {}
 	D.apply()
-	check(cms["DP-3"] == nil, "Accurate still applied hdredid to DP-3")
+	check(cms["DP-3"] == "srgb", "Accurate still applied hdredid to DP-3")
 	check(last_cfg.render and last_cfg.render.direct_scanout == 0, "Accurate let a fullscreen window skip colour management")
 	kuwai.display("everyday")
 	check(kuwai.display_hdr() == "on", "HDR didn't resume after leaving Accurate")

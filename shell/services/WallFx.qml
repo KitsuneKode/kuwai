@@ -566,7 +566,7 @@ Singleton {
                 required property var modelData
                 screen: modelData
                 readonly property bool participating: root.participants.indexOf(modelData.name) >= 0
-                readonly property real dpr: modelData.devicePixelRatio || 1
+                readonly property real dpr: Theme.pixelRatio(w.contentItem)
                 readonly property string oldPath: root.before[modelData.name] || root.next
                 anchors { top: true; bottom: true; left: true; right: true }
                 exclusionMode: ExclusionMode.Ignore

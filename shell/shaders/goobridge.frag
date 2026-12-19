@@ -94,8 +94,9 @@ void main() {
     float k = clamp(bridge, 0.0, 1.0) * reach;
     float dm = smin(dn, db, k);
     float own = step(0.5, blobOwn);
-    float outside = smoothstep(-0.5, 0.5, dn) * mix(smoothstep(-0.5, 0.5, db), 1.0, own);
-    float body = fall(-0.5, 0.5, dm) * outside;
+    vec3 halfPixel = max(0.5 * fwidth(vec3(dn, db, dm)), vec3(0.0001));
+    float outside = smoothstep(-halfPixel.x, halfPixel.x, dn) * mix(smoothstep(-halfPixel.y, halfPixel.y, db), 1.0, own);
+    float body = fall(-halfPixel.z, halfPixel.z, dm) * outside;
     float hair = fall(0.0, 1.0, abs(dm + 0.5)) * smoothstep(0.0, 1.5, dn) * mix(smoothstep(0.0, 1.5, db), 1.0, own);
     vec4 base = fill * body;
     float ha = clamp(hair * edge.a, 0.0, 1.0);

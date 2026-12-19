@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+import argparse
+import io
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+
+
+def validate(path):
+    from PIL import ImageCms
+    if not path.is_file():
+        raise ValueError("Choose a regular ICC file.")
+    with path.open("rb") as source:
+        data = source.read(16 * 1024 * 1024 + 1)
+    if not 132 <= len(data) <= 16 * 1024 * 1024 or int.from_bytes(data[:4], "big") != len(data) or data[36:40] != b"acsp":
+        raise ValueError("Invalid ICC header or size.")
+    profile = ImageCms.ImageCmsProfile(io.BytesIO(data))
+    if profile.profile.device_class != "mntr" or profile.profile.xcolor_space != "RGB ":
+        raise ValueError("Only RGB display profiles are supported.")
+    try:
+        ImageCms.buildTransformFromOpenProfiles(ImageCms.createProfile("sRGB"), profile, "RGB", "RGB")
+    except ImageCms.PyCMSError as exc:
+        raise ValueError("Cannot build the RGB display transform.") from exc
+    return data
+
+
+def target(screen):
+    result = subprocess.run(["hyprctl", "repl", "return kuwai.display_icc_targets()"],
+                            check=True, timeout=5, text=True, capture_output=True)
+    rows = json.loads(result.stdout)
+    keys = [key for name, key in rows if name == screen]
+    if len(keys) != 1 or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,225}", keys[0]):
+        raise ValueError("Choose a connected display with a usable identifier.")
+    if sum(key == keys[0] for _, key in rows) != 1:
+        raise ValueError("Two displays have the same identifier. Cannot assign a profile safely.")
+    root = Path.home() / ".local/share/kuwai-data/icc"
+    if root.is_symlink() or root.parent.is_symlink():
+        raise ValueError("Refusing to follow a linked profile directory.")
+    return root / (keys[0] + ".icc")
+
+
+def install(screen, data):
+    dest = target(screen)
+    dest.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if dest.is_symlink() or (dest.exists() and not dest.is_file()):
+        raise ValueError("Refusing to replace a linked or non-file profile.")
+    with tempfile.TemporaryDirectory(dir=dest.parent) as temp:
+        new = Path(temp) / "new"
+        with new.open("xb") as out:
+            os.fchmod(out.fileno(), 0o600)
+            out.write(data)
+            out.flush()
+            os.fsync(out.fileno())
+        if dest.exists():
+            if dest.stat().st_size == len(data) and dest.read_bytes() == data:
+                print("The same profile is already installed.")
+                return
+            backup = Path(temp) / "previous"
+            os.link(dest, backup)
+            backup.replace(dest.with_suffix(".icc.previous"))
+        new.replace(dest)
+    print(f"Installed for {screen}. Select Accurate to request the profile.")
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="kuwai display profile")
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("check").add_argument("file", type=Path)
+    add = commands.add_parser("install")
+    add.add_argument("screen")
+    add.add_argument("file", type=Path)
+    args = parser.parse_args()
+    try:
+        data = validate(args.file)
+        if args.command == "install":
+            install(args.screen, data)
+        else:
+            print("Readable RGB display profile. Screen identity and accuracy require measurement.")
+    except ImportError:
+        parser.error("Install Pillow with LittleCMS support to check profiles.")
+    except (OSError, ValueError, TypeError, subprocess.SubprocessError) as exc:
+        parser.error(str(exc))
+
+
+if __name__ == "__main__":
+    main()

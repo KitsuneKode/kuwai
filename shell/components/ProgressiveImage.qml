@@ -9,6 +9,7 @@ Item {
     property bool pending: false
     property bool fallback: true
     property bool showImage: true
+    readonly property real decodeScale: Math.min(2, Math.max(1, Theme.pixelRatio(media)))
     property size sourceSize: Qt.size(360, 202)
     property int fillMode: Image.PreserveAspectCrop
     property real sheen: -1
@@ -41,7 +42,8 @@ Item {
         id: img
         anchors.fill: parent
         source: media.file !== "" && !media.pending ? "file://" + media.file : ""
-        sourceSize: media.sourceSize
+        sourceSize: Qt.size(Math.ceil(media.sourceSize.width * media.decodeScale), Math.ceil(media.sourceSize.height * media.decodeScale))
+        mipmap: true
         fillMode: media.fillMode
         asynchronous: true
         cache: false

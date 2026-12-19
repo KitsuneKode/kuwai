@@ -9,14 +9,18 @@ command goes to the shell half, bin/kuwai-ctl (channel, promote, bar, notifs, ti
   kuwai info                      version, mode, GPU, theme
   kuwai doctor                    check config, session, scripts; exit 1 on problems
   kuwai mode [NAME|--pick|list]   focus · default · glass · gaming · battery
-  kuwai display [NAME|list]       everyday · accurate · movie · gaming · battery (what the screens are for)
+  kuwai display [NAME|list]       everyday · accurate · design · photo · video · movie · gaming · battery
   kuwai display hdr [on|off|toggle] explicit HDR (hdredid) on external HDR screens (for browser HDR)
   kuwai display calibrate [SCREEN] adjust a screen by eye with test patterns (→ next, q done)
-  kuwai display profile           measured (colorimeter) profiles: where they go, which are loaded
+  kuwai display report [--json]   resolution, density, frame timing and playback rates by screen
+  kuwai display profile           ICC profiles: where they go and which are selected
+  kuwai display profile check FILE         validate an RGB display profile
+  kuwai display profile install SCREEN FILE   import a measured profile for this panel
   kuwai play [URL]                open a URL (or clipboard link) in mpv
   kuwai wall [list|play|add|koipond|off …]   live wallpapers (kuwai wall --help)
   kuwai motion [full|reduced|off]
   kuwai gpu [auto|nvidia|intel]   renderer for the next login (Docked · Balanced · Battery)
+  kuwai gpu sync [stock|workaround|cancel]  compare hybrid GPU sync for one login
   kuwai sleep                     sleep (suspend-then-hibernate on battery when set up)
   kuwai rescue                    password prompt, clipboard, island, idle: back to working
   kuwai auth [status|here|restart|fallback|restore|reset-tries|pin|unpin]   the password prompt (pin: root-owned copy, from root's checked release)
@@ -25,6 +29,7 @@ command goes to the shell half, bin/kuwai-ctl (channel, promote, bar, notifs, ti
   kuwai system [status|sync [--stable|--tag REF]]   unified status and single-prompt sync for root-owned pieces
   kuwai feature [NAME on|off]     list / switch what kuwai does on its own
   kuwai screen [NAME scale N|rate HZ|reset]  a screen's scale and refresh rate (over monitors.lua)
+  kuwai screen NAME icc always|creator      use its ICC in SDR presets except Game, or only in Accurate ones
   kuwai pointer SETTING VALUE     speed, accel, natural scrolling, tap, scroll speed, key repeat (kuwai pointer for the list)
   kuwai keyboard [LAYOUTS [VARIANTS]] [--switch alt-shift|caps|win-space|ctrl-shift|none]
                                   e.g. `kuwai keyboard us,de` · `kuwai keyboard --switch alt-shift`
@@ -40,6 +45,7 @@ command goes to the shell half, bin/kuwai-ctl (channel, promote, bar, notifs, ti
   kuwai fonts apply|restore|status   the interface font for GTK, Qt and Electron apps (kuwai fonts --help)
   kuwai disk [--json]             each disk: how full, its limit, how soon it gets there
   kuwai batch [--weight N] -- CMD run a build or an agent at low CPU weight: idle cores yes, the desktop first
+  kuwai perf gpu                  show the renderer, output wiring and sync path
   kuwai perf run CASE | ab A B | compare FILES   record memory pressure, swap, reclaim and frame times (kuwai perf --help)
   kuwai reload
 KUWAI_USAGE
@@ -106,25 +112,26 @@ cmd_mode() {
     echo "mode: $m — $(describe "$m")"
 }
 
+profile_status() {
+    local have=$1 selected=$2 use=$3 when
+    [ "$have" = yes ] || { echo "none yet · colours follow the screen's own settings"; return; }
+    [ "$use" = always ] && when="SDR presets except Game" || when="Accurate presets"
+    [ "$selected" = selected ] && echo "selected now · $when" || echo "found · loads in $when"
+}
+
 display_profile() {
     live || { echo "kuwai: needs the running desktop" >&2; return 1; }
-    echo "Measured colour profiles (used by the accurate preset):"
-    lua 'return kuwai.display_profiles()' | while IFS=$'\t' read -r name desc path have; do
-        printf '  %-7s %s\n          %s  [%s]\n' "$name" "$desc" "$path" "$([ "$have" = yes ] && echo loaded in Accurate || echo none yet)"
+    echo "ICC profile selection by screen (application and accuracy require verification)"
+    lua 'return kuwai.display_profiles()' | while IFS=$'\t' read -r name desc path have selected use; do
+        printf '  %-7s %s\n          %s  [%s]\n' "$name" "$desc" "$path" "$(profile_status "$have" "$selected" "$use")"
     done
     echo
-    if command -v dispcal >/dev/null; then
-        echo "ArgyllCMS is installed. With the colorimeter plugged in, on the screen to measure:"
-    else
-        echo "To make one: a colorimeter (e.g. Calibrite Display Plus HL, Datacolor SpyderX) and ArgyllCMS (sudo pacman -S argyllcms). Then:"
-    fi
-    cat <<'STEPS'
-  1. Monitor menu as you'll use it: 6500 K, contrast 50, brightness where you work, Black Boost 0.
-  2. kuwai display accurate            (Night Shift off, strict colour)
-  3. dispcal -v -d1 -t6500 -g2.2 -qm screen     (-d: display number from `dispcal -?`; follow its prompts)
-  4. targen -v -d3 -f250 screen && dispread -v -d1 -k screen.cal screen && colprof -v -qm -aS screen
-  5. cp screen.icc to the path shown above, then: kuwai display accurate
-STEPS
+    echo "A profile describes the screen at the settings used for measurement."
+    echo "Re-measure after changing the monitor's own settings, and check it with your colorimeter."
+    echo
+    echo "Measure each display separately at its working brightness. Choose the instrument and output in your profiling tool."
+    echo "Check and install its RGB display profile with kuwai display profile install SCREEN FILE."
+    echo "kuwai display calibrate SCREEN shows visual checks only."
 }
 
 display_calibrate() {
@@ -152,7 +159,7 @@ display_calibrate() {
 }
 
 cmd_display() {
-    local all="everyday accurate movie gaming battery" m=${1:-}
+    local all="everyday accurate design photo video movie gaming battery" m=${1:-}
     case $m in
         "") if live; then lua 'return kuwai.display()'; echo; else c=$(state_get display); echo "${c:-everyday}"; fi; return ;;
         hdr)
@@ -176,11 +183,18 @@ cmd_display() {
                 *) echo "usage: kuwai display hdr [on|off|toggle]" >&2; return 2 ;;
             esac ;;
         calibrate) shift; display_calibrate "$@"; return ;;
-        profile) display_profile; return ;;
+        report) shift; "$HERE/kuwai-display-report" "$@"; return ;;
+        profile)
+            shift
+            if [ "$#" = 0 ]; then display_profile; else "$HERE/kuwai-icc" "$@"; fi
+            return ;;
         list) printf '%s\n' \
             "everyday  configured refresh rates, Night Shift on its schedule" \
-            "accurate  Night Shift held off, strict colour management" \
-            "movie     external screens at 120 Hz for even film cadence" \
+            "accurate  Night Shift and Screen Dim held off, strict colour management, available ICC profiles" \
+            "design    accurate, for UI and web work in sRGB, configured refresh rates" \
+            "photo     accurate, for photo editing, configured refresh rates" \
+            "video     accurate SDR, refresh matched to common playback rates" \
+            "movie     match common playback rates on external displays or the laptop alone" \
             "gaming    the gaming look: no effects, tearing allowed" \
             "battery   built-in panel at 60 Hz"; return ;;
     esac
@@ -225,6 +239,35 @@ cmd_gpu() {
             return 0 ;;
         auto) state_set gpu "" ;;
         nvidia|intel) state_set gpu "$1" ;;
+        sync)
+            local trial="" installed
+            case ${2:-} in
+                "") "$HERE/kuwai-perf" gpu; return ;;
+                stock|workaround) trial=$2 ;;
+                cancel) ;;
+                *) echo "usage: kuwai gpu sync [stock|workaround|cancel]" >&2; return 2 ;;
+            esac
+            if [ -n "$trial" ] && [ "$(cat "$STATE_DIR/channel" 2>/dev/null)" = stable ]; then
+                installed=${XDG_DATA_HOME:-$HOME/.local/share}/kuwai/hypr/kuwai/gpu.lua
+                if ! grep -q 'gpu_sync_next' "$installed" 2>/dev/null; then
+                    echo "The Stable login build needs the one-login sync control first. Nothing queued." >&2
+                    return 1
+                fi
+            fi
+            if live; then
+                local cmd
+                case $trial in
+                    stock) cmd='kuwai.K.set_state("gpu_sync_next", "stock")' ;;
+                    workaround) cmd='kuwai.K.set_state("gpu_sync_next", "workaround")' ;;
+                    *) cmd='kuwai.K.set_state("gpu_sync_next", nil)' ;;
+                esac
+                hyprctl eval "$cmd" >/dev/null || return 1
+            else
+                state_set gpu_sync_next "$trial" || return 1
+            fi
+            [ "$(state_get gpu_sync_next || true)" = "$trial" ] || return 1
+            if [ -n "$trial" ]; then echo "Next login only: $trial hybrid sync."; else echo "Sync trial cancelled."; fi
+            return 0 ;;
         leakfix)
             case ${2:-} in
                 on) state_set gpu_leakfix "" ;;
@@ -232,7 +275,7 @@ cmd_gpu() {
                 *) echo "usage: kuwai gpu leakfix on|off" >&2; return 2 ;;
             esac
             echo "gpu leakfix: $2 — takes effect at the next login"; return 0 ;;
-        *) echo "usage: kuwai gpu [auto|nvidia|intel|leakfix on|off]" >&2; return 2 ;;
+        *) echo "usage: kuwai gpu [auto|nvidia|intel|sync [stock|workaround|cancel]|leakfix on|off]" >&2; return 2 ;;
     esac
     echo "gpu: $1 — takes effect at the next login (Hyprland picks its renderer once; your windows stay until you log out)"
 }
@@ -290,7 +333,8 @@ cmd_screen() {
     case $field in
         scale|rate) [[ "$value" =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "kuwai screen: $field takes a number" >&2; return 2; } ;;
         reset|confirm|revert) value="" ;;
-        *) echo "usage: kuwai screen NAME scale 1.5 | rate 144 | reset | confirm | revert   (kuwai screen list)" >&2; return 2 ;;
+        icc) [[ "$value" =~ ^(always|creator)$ ]] || { echo "kuwai screen: icc takes always or creator" >&2; return 2; } ;;
+        *) echo "usage: kuwai screen NAME scale 1.5 | rate 144 | reset | confirm | revert | icc always|creator   (kuwai screen list)" >&2; return 2 ;;
     esac
     live || { echo "kuwai screen: needs the running session" >&2; return 1; }
     lua "return kuwai.screen('$name', '$field', '$value')"; echo

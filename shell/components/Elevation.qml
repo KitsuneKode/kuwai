@@ -33,7 +33,7 @@ Item {
     RectangularShadow {
         anchors.fill: parent
         radius: e.radius
-        offset.y: 1
+        offset.y: 1 / Theme.pixelRatio(this)
         blur: 3
         color: Qt.rgba(0, 0, 0, 0.35 * e.strength)
     }

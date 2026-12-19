@@ -3,6 +3,7 @@ local tmp = os.tmpname()
 os.remove(tmp)
 os.execute('mkdir -p ' .. tmp)
 local real_getenv = os.getenv
+local cleared = {}
 local function load(files, mode, instance, state)
     local env = {}
     _G.hl = { env = function(k, v) env[k] = v end }
@@ -15,6 +16,7 @@ local function load(files, mode, instance, state)
     st.gpu = mode
     package.loaded['kuwai.core'] = {
         state = st, config = function() end, runtime = tmp,
+        set_state = function(k, v) st[k] = v; cleared[#cleared + 1] = k end,
         read_line = function(p) return files[p] end,
         read = function(p)
             local f = io.open(p)
@@ -101,6 +103,51 @@ local tracked_files = setmetatable({}, {
 local Gs = load(tracked_files, nil, 'sig-sus')
 assert(Gs.primary == 'intel', 'suspended dGPU card is skipped and Intel renders')
 assert(reads['/sys/class/drm/card0-DP-3/status'] == nil, 'suspended dGPU connectors are never probed')
+
+local function session_text()
+    local fh = io.open(tmp .. '/kuwai-gpu')
+    local t = fh:read('a')
+    fh:close()
+    return t
+end
+local Gw, envw = load(machine{ ac = true, external = true }, nil, 'sig-w')
+assert(Gw.sync == 'workaround' and Gw.sync_source == 'default' and envw.KUWAI_GPU_SYNC == 'workaround', 'hybrid NVIDIA primary: the workaround stays the default')
+assert(session_text():find('sync=workaround') and session_text():find('igpu_outputs=eDP%-1'), 'the session file records the sync path and what Intel drives')
+local Gst, envst = load(machine{ ac = true, external = true }, nil, 'sig-st', { gpu_mgpu_fix = 'off' })
+assert(Gst.sync == 'stock' and Gst.sync_source == 'state', 'gpu_mgpu_fix=off: stock Hyprland sync')
+assert(envst.AQ_MGPU_NO_EXPLICIT == nil and envst.AQ_FORCE_LINEAR_BLIT == nil and envst.KUWAI_GPU_SYNC == 'stock', 'stock sync leaves both multi-GPU variables unset')
+assert(envst.GBM_BACKEND == 'nvidia-drm' and envst.__GL_4718a5 == '0', 'stock sync changes nothing but the two multi-GPU variables')
+
+cleared = {}
+local trial_state = { gpu_sync_next = 'stock' }
+local Gt, envt = load(machine{ ac = true, external = true }, nil, 'sig-t', trial_state)
+assert(Gt.sync == 'stock' and Gt.sync_source == 'trial' and envt.AQ_MGPU_NO_EXPLICIT == nil, 'a stock trial applies to this login')
+assert(cleared[1] == 'gpu_sync_next' and trial_state.gpu_sync_next == nil, 'the trial is used once')
+assert(session_text():find('sync_source=trial'), 'the session file says the sync came from a trial')
+local Gr, envr = load(machine{ ac = true, external = true }, nil, 'sig-t', {})
+assert(Gr.sync == 'stock' and Gr.sync_source == 'trial' and envr.AQ_MGPU_NO_EXPLICIT == nil, 'a reload in the trial login keeps the sync Hyprland started with')
+local Gn = load(machine{ ac = true, external = true }, nil, 'sig-n', {})
+assert(Gn.sync == 'workaround', 'the next login returns to the saved choice')
+
+local Gwt, envwt = load(machine{ ac = true, external = true }, nil, 'sig-wt', { gpu_mgpu_fix = 'off', gpu_sync_next = 'workaround' })
+assert(Gwt.sync == 'workaround' and envwt.AQ_MGPU_NO_EXPLICIT == '1', 'a workaround trial overrides a saved stock choice for one login')
+
+cleared = {}
+local Gl, envl = load(machine{ ac = true, up = 3600 }, nil, 'sig-l', { gpu_sync_next = 'stock' })
+assert(Gl.sync == 'none' and Gl.sync_source == 'single-gpu' and envl.KUWAI_GPU_SYNC == 'none', 'Intel renders alone: no cross-GPU path to compare')
+assert(cleared[1] == 'gpu_sync_next', 'a trial is spent on the next login, even one without a cross-GPU path')
+local Gd, envd = load(machine{ ac = true, external = true }, 'nvidia', 'sig-d', {})
+local nv_only = machine{ ac = true, external = true }
+nv_only['/sys/class/drm/card1-eDP-1/status'] = 'disconnected'
+local Go, envo = load(nv_only, nil, 'sig-o', {})
+assert(Go.sync == 'none' and envo.AQ_MGPU_NO_EXPLICIT == nil, 'NVIDIA alone (lid shut): nothing crosses GPUs')
+local Gx = load(machine{ ac = true, external = true }, nil, 'sig-o', {})
+assert(Gx.sync == 'none', 'a reload after the lid opens keeps the sync Hyprland started with')
+assert(Gd.sync == 'workaround' and envd.AQ_FORCE_LINEAR_BLIT == '0', 'forced NVIDIA with the laptop screen: workaround')
+
+cleared = {}
+load(machine{ ac = true, external = true }, nil, '', { gpu_sync_next = 'stock' })
+assert(#cleared == 0, 'without a Hyprland instance the trial is left for the real login')
 
 os.execute('rm -rf ' .. tmp)
 print('gpu pick fixtures pass')

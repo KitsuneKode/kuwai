@@ -27,6 +27,17 @@ Column {
             }
         }
         SettingsRow {
+            key: "textRendering"
+            label: "Text rendering"
+            detail: Settings.textRendering === "adaptive" ? "Strengthen small labels up to 12 physical pixels"
+                : Settings.textRendering === "smooth" ? "Keep the natural shape of letters" : "Align letters vertically to the pixel grid"
+            Segmented {
+                options: [{ id: "standard", label: "Standard" }, { id: "adaptive", label: "Adaptive" }, { id: "smooth", label: "Smooth" }]
+                current: Settings.textRendering
+                onPicked: id => Settings.set("textRendering", id)
+            }
+        }
+        SettingsRow {
             key: "clockFont"
             label: "Clock"
             detail: Settings.clockFont === "auto" ? "Auto · using " + Fonts.clockLabel : "Island and lock screen numerals"
@@ -65,6 +76,18 @@ Column {
             Toggle {
                 on: Settings.appsUseKuwaiFonts
                 onToggled: Settings.set("appsUseKuwaiFonts", !on)
+            }
+        }
+        SettingsRow {
+            key: "appsFontRendering"
+            label: "App font smoothing"
+            detail: Settings.appsUseKuwaiFonts ? "Use grayscale and light hinting. Reopen apps to see changes."
+                : "Turn on Apps use kuwai’s fonts to adjust smoothing"
+            Toggle {
+                enabled: Settings.appsUseKuwaiFonts
+                label: "App font smoothing"
+                on: Settings.appsFontRendering === "grayscale-slight"
+                onToggled: Settings.set("appsFontRendering", on ? "preserve" : "grayscale-slight")
             }
         }
     }

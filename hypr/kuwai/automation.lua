@@ -326,15 +326,39 @@ end
 
 K.dim = { floor = 55, ceil = 95, default = 75, neutral = 6500 }
 
-function K.day_light()
+local function dim_gamma()
 	local setting = K.setting or function() end
 	if setting("screenDim") ~= true then
-		return K.night_off
+		return nil
 	end
 	local n = tonumber(setting("screenDimLevel"))
 	n = n and math.floor(n + 0.5) or K.dim.default
-	n = math.max(K.dim.floor, math.min(K.dim.ceil, n))
+	return math.max(K.dim.floor, math.min(K.dim.ceil, n))
+end
+
+function K.day_light()
+	local n = dim_gamma()
+	if not n then
+		return K.night_off
+	end
 	return ("hyprctl hyprsunset temperature %d; hyprctl hyprsunset gamma %d"):format(K.dim.neutral, n)
+end
+
+function K.night_light()
+	local cmd = "hyprctl hyprsunset temperature " .. K.night.warm
+	local n = dim_gamma()
+	return n and (cmd .. "; hyprctl hyprsunset gamma " .. n) or cmd
+end
+
+function K.light_held()
+	local d = K.display
+	if not d then
+		return false
+	end
+	if d.holds_light then
+		return d.holds_light() == true
+	end
+	return d.current and d.current() == "accurate" or false
 end
 
 if K.feature("night_light") then
@@ -342,10 +366,10 @@ if K.feature("night_light") then
 		return K.sun_phase()
 	end
 	local function apply(p)
-		if K.display and K.display.current() == "accurate" then
+		if K.light_held() then
 			hl.exec_cmd(K.night_off)
 		elseif p == "night" then
-			hl.exec_cmd("hyprctl hyprsunset temperature " .. K.night.warm)
+			hl.exec_cmd(K.night_light())
 		else
 			hl.exec_cmd(K.day_light())
 		end

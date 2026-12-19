@@ -127,7 +127,7 @@ Item {
                     ProgressiveImage {
                         anchors.fill: parent
                         thumb: rowPreview.path
-                        sourceSize: Qt.size(Theme.rowMark * 2, Theme.rowMark * 2)
+                        sourceSize: Qt.size(Theme.rowMark, Theme.rowMark)
                         fallback: false
                     }
                     ImageEdge { radius: Theme.r1 }

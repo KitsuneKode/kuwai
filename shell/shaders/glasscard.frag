@@ -36,7 +36,8 @@ void main() {
     vec2 hs = s * 0.5;
     float r = clamp(radius, 0.0, min(hs.x, hs.y));
     float d = sdBox(px - hs, hs, r);
-    float aa = 1.0 - smoothstep(-0.5, 0.5, d);
+    float halfPixel = max(0.5 * fwidth(d), 0.0001);
+    float aa = 1.0 - smoothstep(-halfPixel, halfPixel, d);
     if (aa <= 0.0001) {
         fragColor = vec4(0.0);
         return;

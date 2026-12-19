@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""Render the same Kuwai controls in private Mesa windows at five device scales."""
+import argparse
+import json
+import math
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+from PIL import Image, ImageChops, ImageDraw, ImageFont
+
+ROOT = Path(__file__).resolve().parents[1]
+MODES = ("standard", "adaptive", "smooth")
+SCALES = (("1x", 1), ("1.25x", 1.25), ("4-3x", 4 / 3), ("1.5x", 1.5), ("2x", 2))
+
+
+def inspect(image, sample, ratio):
+    if not math.isclose(sample["ratio"], ratio, abs_tol=0.001):
+        raise ValueError("The window did not adopt the requested device scale")
+    if image.size != tuple(round(d * ratio) for d in sample["logical"]):
+        raise ValueError("The capture was rescaled")
+    for x, light in ((120, False), (414, True)):
+        column = [image.getpixel((round(x * ratio), round(240 * ratio) + dy))[0] for dy in range(-3, 4)]
+        if sum((value < 128) == light for value in column) != 1:
+            raise ValueError(f"Expected one physical pixel in the separator, found {column}")
+        ramp = [image.getpixel((round((x + dx) * ratio), round(270 * ratio)))[0] for dx in range(-72, 145, 12)]
+        if ramp[-1] - ramp[0] < 180 or sorted(ramp) != ramp:
+            raise ValueError("The grayscale ramp is missing or reversed")
+
+
+def changed_pixels(before, after):
+    red, green, blue = ImageChops.difference(before, after).split()
+    peak = ImageChops.lighter(red, ImageChops.lighter(green, blue))
+    return sum(peak.histogram()[1:])
+
+
+def capture(out, ratio, stems="default"):
+    run = subprocess.run([str(ROOT / "bin/kuwai-ui-test"), "--backend", "x11", "--case", "rendering",
+                          "--pixels", str(ratio), "--stems", stems, "--output", str(out)])
+    if run.returncode:
+        raise SystemExit(run.returncode)
+    raw = (out / "runtime.log").read_text(errors="replace")
+    samples = [json.loads(s) for s in re.findall(r"RENDER_SAMPLE (\{.*\})", raw)]
+    if [s["mode"] for s in samples] != list(MODES):
+        raise ValueError("Missing rendering measurements")
+    images = []
+    for sample in samples:
+        image = Image.open(out / (sample["mode"] + ".png")).convert("RGB")
+        inspect(image, sample, ratio)
+        images.append(image)
+        sample["changedPixels"] = changed_pixels(images[0], image)
+        sample["pixels"] = image.size
+    if ratio == 1 and not samples[1]["changedPixels"]:
+        raise ValueError("Adaptive caption weight had no effect at 1x")
+    return samples, images
+
+
+def sandbox(*args):
+    result = subprocess.run([str(ROOT / "bin/kuwai-sandbox-session"), *args], text=True, stdout=subprocess.PIPE)
+    reply = json.loads(result.stdout)
+    if result.returncode or not reply.get("ok"):
+        raise ValueError(reply.get("error", "Sandbox failed"))
+    return reply
+
+
+def mixed_scale():
+    spec = "2560x1440@200:1,2560x1440@165:1.333333,2880x1800@60:2"
+    session = sandbox("start", "--worktree", str(ROOT), "--monitors", spec, "--ttl", "2m")
+    key = session["id"]
+    try:
+        measurements = {}
+        for output in session["outputs"]:
+            name = output["name"]
+            deadline = time.monotonic() + 10
+            while True:
+                response = sandbox("ipc", key, "islandbar-" + name, "dump")
+                state = json.loads(response["out"])["rendering"]
+                if math.isclose(state["windowScale"], output["scale"], abs_tol=0.001) and min(state["logical"]) > 1:
+                    break
+                if time.monotonic() > deadline:
+                    raise ValueError(f"{name} did not settle at {output['scale']}×: {state}")
+                time.sleep(0.15)
+            size = [output["w"], output["h"]]
+            scale = output["scale"]
+            desktop = [round(n / scale) for n in size]
+            measurements[name] = dict(state, compositorScale=scale, outputPixels=size,
+                                      workspace=desktop, reportedHz=output["hz"])
+        actual = sorted((m["outputPixels"], m["workspace"]) for m in measurements.values())
+        expected = [([2560, 1440], [1920, 1080]), ([2560, 1440], [2560, 1440]), ([2880, 1800], [1440, 900])]
+        if actual != expected:
+            raise ValueError(f"Unexpected output geometry {actual}")
+        return measurements
+    finally:
+        sandbox("stop", key)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", required=True, type=Path, help="a new folder for the sheet, raw PNGs and metrics")
+    parser.add_argument("--compare-stems", action="store_true", help="test CFF and auto-hinter darkening in separate processes at 1× and 4/3×")
+    parser.add_argument("--wayland", action="store_true", help="also check real window scales in isolated Hyprland")
+    args = parser.parse_args()
+    out = args.out.resolve()
+    out.mkdir(mode=0o700, parents=True, exist_ok=False)
+    rows = [capture(out / name, ratio) for name, ratio in SCALES]
+    metrics = [sample for samples, _ in rows for sample in samples]
+    (out / "measurements.json").write_text(json.dumps(metrics, indent=2) + "\n")
+    width = max(images[0].width for _, images in rows)
+    sheet = Image.new("RGB", (3 * (width + 12), sum(images[0].height + 48 for _, images in rows)), "#17181b")
+    draw = ImageDraw.Draw(sheet)
+    face = ImageFont.load_default(size=18)
+    y = 0
+    for samples, images in rows:
+        for index, (s, image) in enumerate(zip(samples, images)):
+            x = index * (width + 12)
+            draw.text((x, y + 12), f"{s['ratio']:.3g}×    {s['mode'].title()}    {s['family']}", font=face)
+            sheet.paste(image, (x, y + 40))
+        y += images[0].height + 48
+    sheet.save(out / "sheet.png")
+    print(out / "sheet.png")
+    if args.compare_stems:
+        results = []
+        for (name, ratio), (_, baseline) in zip(SCALES, rows):
+            if ratio not in (1, 4 / 3):
+                continue
+            for stems in ("cff", "cff-auto"):
+                samples, images = capture(out / (name + "-" + stems), ratio, stems)
+                for sample, before, after in zip(samples, baseline, images):
+                    results.append(dict(ratio=ratio, mode=sample["mode"], stems=stems, family=sample["family"],
+                                        changedPixels=changed_pixels(before, after)))
+        (out / "stems.json").write_text(json.dumps(results, indent=2) + "\n")
+        print(out / "stems.json")
+    if args.wayland:
+        (out / "wayland.json").write_text(json.dumps(mixed_scale(), indent=2) + "\n")
+        print(out / "wayland.json")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, OSError) as err:
+        sys.exit(f"Rendering check failed: {err}")

@@ -50,7 +50,8 @@ void main() {
         outCol = vec4(toneRgb * ha, ha);
     }
 
-    float aa = fall(-0.55, 0.55, d);
+    float halfPixel = max(0.5 * fwidth(d), 0.0001);
+    float aa = fall(-halfPixel, halfPixel, d);
     if (aa <= 0.0001) {
         fragColor = outCol * qt_Opacity;
         return;

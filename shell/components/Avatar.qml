@@ -32,6 +32,7 @@ Item {
             id: pic
             anchors.fill: parent
             source: avatar.path ? "file://" + avatar.path + (avatar.stamp ? "?v=" + avatar.stamp : "") : ""
+            mipmap: true
             sourceSize: Qt.size(Math.ceil(avatar.width * 2), Math.ceil(avatar.height * 2))
             fillMode: Image.PreserveAspectCrop
             autoTransform: true

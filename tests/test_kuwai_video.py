@@ -681,3 +681,378 @@ def test_mpv_runtime_selects_profile_and_respects_cli_overrides(tmp_path):
     assert r_cli.returncode == 0, r_cli.stderr
     assert "kuwai-profile:" not in r_cli.stdout
 
+
+def test_profile_selection_handles_display_presets_hdr_and_overrides(tmp_path):
+    m_nv = make_machine(
+        tmp_path / "nv",
+        cards={"renderD128": "0x8086", "renderD129": "0x10de"},
+        drivers=("iHD", "nvidia"),
+        primary="nvidia",
+    )
+    sit_nv = m_nv["state"] / "kuwai" / "power-situation"
+    sit_nv.parent.mkdir(parents=True, exist_ok=True)
+    sit_nv.write_text("docked\n")
+    state_nv = m_nv["state"] / "kuwai" / "state"
+
+    for preset in ("accurate", "design", "photo", "video"):
+        state_nv.write_text(f"display={preset}\ndisplay_hdr=on\n")
+        d = json.loads(run_video(m_nv["env"], "profile", "--json").stdout)
+        assert d["profile"] == "accurate"
+        assert d["display"] == preset
+        assert d["hdr"] is False
+        assert d["source"] == "display-state"
+        assert d["mpv_profiles"] == ["kuwai-nvidia", "kuwai-accurate"]
+        assert d["mpv_hwdec"] == "nvdec,auto-safe"
+        assert run_video(m_nv["env"], "profile", "--doctor").stdout.strip() == "Video profile: Accurate (nvidia)"
+
+    state_nv.write_text("display=movie\n")
+    d_mov = json.loads(run_video(m_nv["env"], "profile", "--json").stdout)
+    assert d_mov["profile"] == "movie"
+    assert d_mov["hdr"] is False
+    assert d_mov["mpv_profiles"] == ["kuwai-nvidia", "kuwai-movie"]
+    assert run_video(m_nv["env"], "profile", "--doctor").stdout.strip() == "Video profile: Movie (nvidia)"
+
+    state_nv.write_text("display=movie\ndisplay_hdr=on\n")
+    d_mov_hdr = json.loads(run_video(m_nv["env"], "profile", "--json").stdout)
+    assert d_mov_hdr["profile"] == "movie"
+    assert d_mov_hdr["hdr"] is True
+    assert d_mov_hdr["mpv_profiles"] == ["kuwai-nvidia", "kuwai-movie", "kuwai-hdr"]
+
+    state_nv.write_text("display=gaming\n")
+    d_game = json.loads(run_video(m_nv["env"], "profile", "--json").stdout)
+    assert d_game["profile"] == "gaming"
+    assert d_game["mpv_profiles"] == ["kuwai-nvidia", "kuwai-gaming"]
+    assert d_game["mpv_hwdec"] == "nvdec,auto-safe"
+    assert run_video(m_nv["env"], "profile", "--doctor").stdout.strip() == "Video profile: Game (nvidia)"
+
+    state_nv.write_text("display=battery\n")
+    d_bat = json.loads(run_video(m_nv["env"], "profile", "--json").stdout)
+    assert d_bat["profile"] == "battery"
+    assert d_bat["mpv_profiles"] == ["kuwai-battery"]
+    assert d_bat["mpv_hwdec"] == "vaapi"
+
+    d_off = json.loads(run_video(dict(m_nv["env"], KUWAI_VIDEO_PROFILE="off"), "profile", "--json").stdout)
+    assert d_off["profile"] == "off"
+    assert d_off["mpv_profiles"] == []
+
+    m_igpu = make_machine(
+        tmp_path / "igpu",
+        cards={"renderD128": "0x8086", "renderD129": "0x10de"},
+        drivers=("iHD", "nvidia"),
+        primary="intel",
+    )
+    sit_i = m_igpu["state"] / "kuwai" / "power-situation"
+    sit_i.parent.mkdir(parents=True, exist_ok=True)
+    sit_i.write_text("balanced\n")
+    state_i = m_igpu["state"] / "kuwai" / "state"
+    state_i.write_text("display=movie\n")
+    d_m60 = json.loads(run_video(m_igpu["env"], "profile", "--json").stdout)
+    assert d_m60["profile"] == "movie-60"
+    assert d_m60["mpv_profiles"] == ["kuwai-igpu", "kuwai-movie-60"]
+    assert d_m60["mpv_hwdec"] == "vaapi"
+    assert run_video(m_igpu["env"], "profile", "--doctor").stdout.strip() == "Video profile: Movie 60 Hz (intel)"
+
+    state_i.write_text("display_auto=accurate\ndisplay_hdr=on\n")
+    d_auto = json.loads(run_video(m_igpu["env"], "profile", "--json").stdout)
+    assert d_auto["profile"] == "accurate"
+    assert d_auto["source"] == "display-auto"
+    assert d_auto["hdr"] is False
+    assert d_auto["mpv_profiles"] == ["kuwai-igpu", "kuwai-accurate"]
+
+
+def test_mpv_helpers_only_updates_changed_protects_customizations_and_undoes(tmp_path):
+    m = make_machine(tmp_path, cards={"renderD128": "0x8086"}, drivers=("iHD",), primary="intel")
+    mpv_dir = m["cfg"] / "mpv"
+    (mpv_dir / "scripts").mkdir(parents=True)
+    (mpv_dir / "script-opts").mkdir(parents=True)
+
+    user_conf = "vo=gpu-next\nhwdec=nvdec\nosc=no\nslang=en,eng\n"
+    user_input = "Alt+d af toggle @night\n"
+    user_uosc = "languages=en\nscale=0.5\n"
+    (mpv_dir / "mpv.conf").write_text(user_conf)
+    (mpv_dir / "input.conf").write_text(user_input)
+    (mpv_dir / "script-opts/uosc.conf").write_text(user_uosc)
+
+    v1_dir = tmp_path / "defaults_v1"
+    (v1_dir / "scripts").mkdir(parents=True)
+    (v1_dir / "kuwai-profiles.conf").write_text("[kuwai-balanced]\ndeband=no\n")
+    (v1_dir / "scripts/kuwai-profile.lua").write_text("return { v = 1 }\n")
+
+    v2_dir = tmp_path / "defaults_v2"
+    (v2_dir / "scripts").mkdir(parents=True)
+    (v2_dir / "kuwai-profiles.conf").write_text("[kuwai-balanced]\ndeband=no\nwayland-content-type=none\n")
+    (v2_dir / "scripts/kuwai-profile.lua").write_text("return { v = 2 }\n")
+
+    r_seed = run_video(m["env"], "mpv", "--helpers-only", "--defaults-dir", str(v1_dir))
+    assert r_seed.returncode == 0, r_seed.stderr
+    assert "kuwai-profiles.conf" in r_seed.stdout
+    assert "scripts/kuwai-profile.lua" in r_seed.stdout
+    assert (mpv_dir / "mpv.conf").read_text() == user_conf
+    assert (mpv_dir / "input.conf").read_text() == user_input
+    assert (mpv_dir / "script-opts/uosc.conf").read_text() == user_uosc
+
+    r_dry = run_video(m["env"], "mpv", "--helpers-only", "--dry-run", "--defaults-dir", str(v2_dir))
+    assert r_dry.returncode == 0, r_dry.stderr
+    assert "would update: kuwai-profiles.conf, scripts/kuwai-profile.lua" in r_dry.stdout
+    assert (mpv_dir / "kuwai-profiles.conf").read_text() == "[kuwai-balanced]\ndeband=no\n"
+
+    custom_profiles = "[kuwai-balanced]\ndeband=yes\n"
+    (mpv_dir / "kuwai-profiles.conf").write_text(custom_profiles)
+
+    r_upd = run_video(m["env"], "mpv", "--helpers-only", "--defaults-dir", str(v2_dir))
+    assert r_upd.returncode == 0, r_upd.stderr
+    assert "scripts/kuwai-profile.lua" in r_upd.stdout
+    assert "kuwai-profiles.conf" not in r_upd.stdout
+    assert "kept customized helper kuwai-profiles.conf" in r_upd.stderr
+    assert (mpv_dir / "kuwai-profiles.conf").read_text() == custom_profiles
+    assert (mpv_dir / "scripts/kuwai-profile.lua").read_text() == "return { v = 2 }\n"
+    assert (mpv_dir / "mpv.conf").read_text() == user_conf
+
+    r_noop = run_video(m["env"], "mpv", "--helpers-only", "--defaults-dir", str(v2_dir))
+    assert r_noop.returncode == 0 and r_noop.stdout == ""
+    assert "kept customized helper kuwai-profiles.conf" in r_noop.stderr
+
+    r_force = run_video(m["env"], "mpv", "--helpers-only", "--force", "--defaults-dir", str(v2_dir))
+    assert r_force.returncode == 0, r_force.stderr
+    assert "kuwai-profiles.conf" in r_force.stdout
+    assert (mpv_dir / "kuwai-profiles.conf").read_text() == (v2_dir / "kuwai-profiles.conf").read_text()
+
+    r_undo = run_video(m["env"], "mpv", "--helpers-only", "--undo")
+    assert r_undo.returncode == 0, r_undo.stderr
+    assert (mpv_dir / "mpv.conf").read_text() == user_conf
+    assert (mpv_dir / "input.conf").read_text() == user_input
+    assert (mpv_dir / "script-opts/uosc.conf").read_text() == user_uosc
+    assert not (mpv_dir / "kuwai-profiles.conf").exists()
+    assert not (mpv_dir / "scripts/kuwai-profile.lua").exists()
+
+
+def test_mpv_helpers_only_preserves_preexisting_files_on_undo_and_skips_symlinks(tmp_path):
+    m = make_machine(tmp_path, cards={"renderD128": "0x8086"}, drivers=("iHD",), primary="intel")
+    mpv_dir = m["cfg"] / "mpv"
+    (mpv_dir / "scripts").mkdir(parents=True)
+    user_conf = "vo=gpu-next\nhwdec=auto-safe\ninclude=~~/kuwai-profiles.conf\n"
+    (mpv_dir / "mpv.conf").write_text(user_conf)
+
+    external = tmp_path / "external.conf"
+    external.write_text("[custom]\n")
+    (mpv_dir / "kuwai-profiles.conf").symlink_to(external)
+
+    orig_lua = "return { custom = true }\n"
+    (mpv_dir / "scripts/kuwai-profile.lua").write_text(orig_lua)
+
+    r_skip = run_video(m["env"], "mpv", "--helpers-only")
+    assert r_skip.returncode == 0
+    assert r_skip.stdout == ""
+    assert "kept symlink helper kuwai-profiles.conf" in r_skip.stderr
+    assert "kept customized helper scripts/kuwai-profile.lua" in r_skip.stderr
+    assert (mpv_dir / "kuwai-profiles.conf").is_symlink()
+    assert external.read_text() == "[custom]\n"
+
+    r_force = run_video(m["env"], "mpv", "--helpers-only", "--force")
+    assert r_force.returncode == 0
+    assert "scripts/kuwai-profile.lua" in r_force.stdout
+    assert "kuwai-profiles.conf" not in r_force.stdout
+    assert (mpv_dir / "kuwai-profiles.conf").is_symlink()
+    assert (mpv_dir / "scripts/kuwai-profile.lua").read_text() == (ROOT / "home/.config/mpv/scripts/kuwai-profile.lua").read_text()
+
+    r_undo = run_video(m["env"], "mpv", "--helpers-only", "--undo")
+    assert r_undo.returncode == 0
+    assert (mpv_dir / "scripts/kuwai-profile.lua").read_text() == orig_lua
+    assert (mpv_dir / "mpv.conf").read_text() == user_conf
+
+
+@pytest.mark.skipif(not shutil.which("mpv"), reason="mpv not installed")
+def test_mpv_runtime_properties_for_sdr_creator_movie_gaming_and_overrides(tmp_path):
+    m = make_machine(
+        tmp_path,
+        cards={"renderD128": "0x8086", "renderD129": "0x10de"},
+        drivers=("iHD", "nvidia"),
+        primary="nvidia",
+    )
+    mpv_dir = m["cfg"] / "mpv"
+    (mpv_dir / "scripts").mkdir(parents=True)
+    shutil.copy2(ROOT / "home/.config/mpv/kuwai-profiles.conf", mpv_dir / "kuwai-profiles.conf")
+    shutil.copy2(ROOT / "home/.config/mpv/scripts/kuwai-profile.lua", mpv_dir / "scripts/kuwai-profile.lua")
+
+    (mpv_dir / "mpv.conf").write_text(
+        "vo=gpu-next\n"
+        "profile=high-quality\n"
+        "gpu-api=vulkan\n"
+        "gpu-context=waylandvk\n"
+        "hwdec=auto-safe\n"
+        "include=~~/kuwai-profiles.conf\n"
+        "target-colorspace-hint=auto\n"
+        "target-colorspace-hint-mode=source\n"
+        "tone-mapping=bt.2446a\n"
+        "deband=yes\n"
+        "deband-grain=5\n"
+        "video-sync=audio\n"
+        "interpolation=no\n"
+        "\n"
+        "[smooth-motion]\n"
+        "video-sync=display-resample\n"
+        "interpolation=yes\n"
+        "tscale=oversample\n"
+        "\n"
+        "[low-latency]\n"
+        "profile=fast\n"
+        "video-sync=audio\n"
+        "interpolation=no\n"
+        "deband=no\n"
+    )
+
+    probe_lua = tmp_path / "probe.lua"
+    probe_lua.write_text(
+        'local mp = require("mp")\n'
+        'local utils = require("mp.utils")\n'
+        'local props = {\n'
+        '  "hwdec", "gpu-hwdec-interop", "scale", "scale-antiring", "dscale",\n'
+        '  "sigmoid-upscaling", "deband", "dither", "target-colorspace-hint",\n'
+        '  "target-colorspace-hint-mode", "wayland-content-type", "hdr-compute-peak",\n'
+        '  "hdr-contrast-recovery", "inverse-tone-mapping", "video-sync", "interpolation"\n'
+        '}\n'
+        'mp.add_timeout(0.05, function()\n'
+        '  local out = {}\n'
+        '  for _, k in ipairs(props) do out[k] = mp.get_property(k) end\n'
+        '  print("KUWAI_PROBE=" .. utils.format_json(out))\n'
+        '  mp.command("quit")\n'
+        'end)\n'
+    )
+
+    sit = m["state"] / "kuwai" / "power-situation"
+    sit.parent.mkdir(parents=True, exist_ok=True)
+    state_file = m["state"] / "kuwai" / "state"
+    gpu_file = Path(m["env"]["XDG_RUNTIME_DIR"]) / "kuwai-gpu"
+
+    def probe(extra_args=(), extra_env=None):
+        env = dict(m["env"], PATH=os.environ.get("PATH", "/usr/bin:/bin"), MPV_HOME=str(mpv_dir))
+        if extra_env:
+            env.update(extra_env)
+        r = subprocess.run(
+            [
+                shutil.which("mpv"),
+                "--vo=null",
+                "--ao=null",
+                "--idle=yes",
+                "--msg-level=kuwai_profile=info",
+                f"--script={probe_lua}",
+                *extra_args,
+            ],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        assert r.returncode == 0, r.stdout + r.stderr
+        for line in r.stdout.splitlines():
+            if "KUWAI_PROBE=" in line:
+                return json.loads(line.split("KUWAI_PROBE=", 1)[1]), r.stdout
+        raise AssertionError("missing KUWAI_PROBE in output: " + r.stdout + r.stderr)
+
+    sit.write_text("docked\n")
+    gpu_file.write_text("primary=nvidia\nprofile=docked\n")
+    os.utime(gpu_file, (1000, 1000))
+    os.utime(sit, (2000, 2000))
+
+    for preset in ("accurate", "design", "photo", "video"):
+        state_file.write_text(f"display={preset}\ndisplay_hdr=on\n")
+        p, _ = probe()
+        assert p["hwdec"] == "nvdec,auto-safe"
+        assert p["target-colorspace-hint"] == "no"
+        assert p["wayland-content-type"] == "none"
+        assert p["deband"] == "no"
+        assert p["hdr-compute-peak"] == "no"
+        assert float(p["hdr-contrast-recovery"]) == 0.0
+        assert p["sigmoid-upscaling"] == "no"
+        assert float(p["scale-antiring"]) == 0.0
+        assert p["inverse-tone-mapping"] == "no"
+        assert p["video-sync"] == "audio"
+        assert p["interpolation"] == "no"
+
+    state_file.write_text("display=movie\n")
+    p_mov, _ = probe()
+    assert p_mov["hwdec"] == "nvdec,auto-safe"
+    assert p_mov["scale"] == "ewa_lanczossharp"
+    assert p_mov["deband"] == "yes"
+    assert p_mov["video-sync"] == "display-resample"
+    assert p_mov["interpolation"] == "no"
+    assert p_mov["target-colorspace-hint"] == "no"
+    assert p_mov["wayland-content-type"] == "none"
+
+    state_file.write_text("display=movie\ndisplay_hdr=on\n")
+    p_mov_hdr, _ = probe()
+    assert p_mov_hdr["target-colorspace-hint"] == "auto"
+    assert p_mov_hdr["target-colorspace-hint-mode"] == "source"
+
+    p_hdr_cli_no, _ = probe(("--target-colorspace-hint=no",))
+    assert p_hdr_cli_no["target-colorspace-hint"] == "no"
+
+    state_file.write_text("display=movie\n")
+    sit.write_text("balanced\n")
+    gpu_file.write_text("primary=intel\nprofile=balanced\n")
+    os.utime(gpu_file, (1000, 1000))
+    os.utime(sit, (2000, 2000))
+    p_m60, _ = probe()
+    assert p_m60["hwdec"] == "vaapi"
+    assert p_m60["gpu-hwdec-interop"] == "vaapi"
+    assert p_m60["scale"] == "spline36"
+    assert p_m60["dscale"] == "hermite"
+    assert p_m60["deband"] == "no"
+    assert p_m60["hdr-compute-peak"] == "no"
+    assert float(p_m60["hdr-contrast-recovery"]) == 0.0
+    assert p_m60["video-sync"] == "display-resample"
+    assert p_m60["interpolation"] == "no"
+    assert p_m60["target-colorspace-hint"] == "no"
+    assert p_m60["wayland-content-type"] == "none"
+
+    p_smooth, out_smooth = probe(("--profile=smooth-motion",))
+    assert "kuwai-profile:" not in out_smooth
+    assert p_smooth["video-sync"] == "display-resample"
+    assert p_smooth["interpolation"] == "yes"
+
+    p_cli_ovr, _ = probe(("--interpolation=yes", "--hwdec=vulkan"))
+    assert p_cli_ovr["interpolation"] == "yes"
+    assert p_cli_ovr["hwdec"] == "vulkan"
+
+    sit.write_text("docked\n")
+    gpu_file.write_text("primary=nvidia\nprofile=docked\n")
+    os.utime(gpu_file, (1000, 1000))
+    os.utime(sit, (2000, 2000))
+    state_file.write_text("display=gaming\n")
+    p_game, _ = probe()
+    assert p_game["hwdec"] == "nvdec,auto-safe"
+    assert p_game["scale"] == "bilinear"
+    assert p_game["deband"] == "no"
+    assert p_game["dither"] == "no"
+    assert p_game["video-sync"] == "audio"
+    assert p_game["interpolation"] == "no"
+    assert p_game["target-colorspace-hint"] == "no"
+    assert p_game["wayland-content-type"] == "none"
+
+    state_file.write_text("display=movie\n")
+    p_nodeband, _ = probe(("--no-deband",))
+    assert p_nodeband["deband"] == "no"
+
+    p_off, out_off = probe(extra_env={"KUWAI_VIDEO_PROFILE": "off"})
+    assert "kuwai-profile:" not in out_off
+    assert p_off["target-colorspace-hint"] == "auto"
+    assert p_off["deband"] == "yes"
+
+
+
+def test_helper_upgrade_keeps_symlinked_script_dirs_and_post_install_edits(tmp_path):
+    m = make_machine(tmp_path, cards={"renderD128": "0x8086"}, drivers=("iHD",), primary="intel")
+    mpv = m["cfg"] / "mpv"
+    mpv.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (mpv / "scripts").symlink_to(outside)
+    r = run_video(m["env"], "mpv", "--helpers-only")
+    assert r.returncode == 0 and "kept symlink" in r.stderr
+    assert not list(outside.iterdir())
+    profile = mpv / "kuwai-profiles.conf"
+    assert profile.exists()
+    profile.write_text("owner edits")
+    r = run_video(m["env"], "mpv", "--helpers-only", "--undo")
+    assert r.returncode == 1 and "changed after installation" in r.stderr
+    assert profile.read_text() == "owner edits"
