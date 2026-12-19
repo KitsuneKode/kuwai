@@ -32,7 +32,8 @@ def test_cover_fetch_verifies_content_and_replaces_bad_cached_data(tmp_path, mon
     assert cover["fetch"](source,tmp_path) == tmp_path / key
     assert len(called) == 1
     assert not cover["source"]("file:///private")
-    assert not cover["source"]("https://name:password@music.apple.com/a")
+    for userinfo in ("user", "user:pw", ":pw"):
+        assert not cover["source"](f"https://{userinfo}@example.invalid/a")
 
 
 def test_budget_retains_newest_and_does_not_prune_unrelated_files(tmp_path, cover):
