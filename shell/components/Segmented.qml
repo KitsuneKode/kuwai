@@ -16,6 +16,7 @@ Rectangle {
     id: seg
 
     property var options: []
+    readonly property var available: (options || []).filter(o => o && !o.disabled)
     property string current: ""
     property string label: ""
     property Item downTarget: null
@@ -40,7 +41,7 @@ Rectangle {
         if (!seg.enabled) return false;
         const id = String(value === undefined || value === null ? "" : value);
         if (!id) return false;
-        const opts = seg.options || [];
+        const opts = seg.available;
         let found = false;
         for (let i = 0; i < opts.length; i++) {
             if (opts[i] && String(opts[i].id) === id) { found = true; break; }
@@ -76,10 +77,10 @@ Rectangle {
         id: drop
         anchors.fill: parent
         visible: seg.compact
-        model: seg.options
+        model: seg.available
         textRole: "label"
         valueRole: "id"
-        currentIndex: seg.options.findIndex(o => o.id === seg.current)
+        currentIndex: seg.available.findIndex(o => o.id === seg.current)
         font.pixelSize: Math.round(Theme.tBody * Theme.textScale)
         Accessible.name: seg.rowLabel || "Choose section"
         onActivated: seg.request(currentValue, "select", "person")
@@ -166,7 +167,7 @@ Rectangle {
             value: () => seg.current,
             enabled: () => seg.enabled,
             actions: ["select", "set"],
-            items: () => (seg.options || []).map(o => ({ id: String(o.id), label: String(o.label || o.id) })),
+            items: () => seg.available.map(o => ({ id: String(o.id), label: String(o.label || o.id) })),
             request: (v, r, s) => seg.request(v, r, s),
             invokeAction: (act, args, src) => seg.request(args && args.value !== undefined ? args.value : args, "program", src),
         });
@@ -206,6 +207,7 @@ Rectangle {
                 id: opt
                 required property var modelData
                 readonly property string optionId: modelData.id
+                enabled: !modelData.disabled
                 readonly property bool on: seg.current === modelData.id
                 readonly property real natural: inner.implicitWidth + 20
                 onNaturalChanged: seg.measureLater()
@@ -223,7 +225,7 @@ Rectangle {
                         text: opt.modelData.label
                         size: Theme.tBody
                         weight: opt.on ? Theme.wSemibold : Theme.wRegular
-                        color: opt.on ? Theme.textPrimary : Theme.textSecondary
+                        color: !opt.enabled ? Theme.textDisabled : opt.on ? Theme.textPrimary : Theme.textSecondary
                     }
                     Rectangle {
                         visible: (opt.modelData.badge || 0) > 0
@@ -266,6 +268,8 @@ Rectangle {
         axis: "horizontal"
         activate: false
         count: seg.options.length
+        skip: i => !!seg.options[i]?.disabled
+        recoverOnShrink: false
         current: seg.options.findIndex(o => o.id === seg.current)
         onMoved: i => seg.request(seg.options[i].id, "key", "person")
     }
@@ -280,5 +284,5 @@ Rectangle {
             e.accepted = true;
         }
     }
-    FocusRing {}
+    FocusRing { focusOf: seg.compact ? drop : seg }
 }

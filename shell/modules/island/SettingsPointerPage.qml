@@ -24,6 +24,7 @@ Column {
             detail: "How far the pointer moves"
             Slider {
                 Layout.fillWidth: true; Layout.preferredWidth: Theme.sp(180); Layout.maximumWidth: Theme.sp(180); implicitHeight: Theme.sp(28)
+                Accessible.name: "Pointer speed, " + valueText
                 from: -1; to: 1
                 value: Number(ptCol.get("speed"))
                 valueText: Math.round((value + 1) * 50) + "%"

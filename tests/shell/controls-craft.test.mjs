@@ -1,4 +1,5 @@
 import { test, expect } from 'bun:test';
+import { functions } from '../helpers/qml.mjs';
 import { readFileSync } from 'node:fs';
 
 const read = f => readFileSync(new URL('../../shell/' + f, import.meta.url), 'utf8');
@@ -45,4 +46,31 @@ test('alert banner: concentric mark, edged Details button, accent for calm notes
   expect(b.match(/border\.color: banner\.calm \? Theme\.edge\(2\) : Qt\.alpha\(banner\.tone, 0\.35\)/g)).toHaveLength(2);
   expect(b).toContain('color: banner.calm ? Theme.accentText : Qt.lighter(banner.tone, 1.15)');
   expect(b).not.toContain('Theme.blue');
+});
+
+test('disabled sliders and unavailable choices reject requests from assistive actions', () => {
+  const moved = [];
+  const Change = { details: () => ({ cancelled: false }) };
+  const s = { enabled: false, from: 0, to: 1, stepSize: 0.01, value: 0.55,
+    changeRequested() {}, moved: value => moved.push(value) };
+  const slider = functions('shell/components/Slider.qml', ['request', 'nudge'], { s, Change });
+  s.request = slider.request;
+  expect(slider.nudge(1)).toBe(false);
+  expect(moved).toEqual([]);
+  s.enabled = true;
+  expect(slider.nudge(1)).toBe(true);
+  expect(moved[0]).toBeCloseTo(0.6);
+  const seg = { enabled: true, options: [{ id: 'auto' }, { id: 'missing', disabled: true }],
+    changeRequested() {}, picked: id => moved.push(id) };
+  seg.available = seg.options.filter(o => !o.disabled);
+  const control = functions('shell/components/Segmented.qml', ['request'], { seg, Change });
+  expect(control.request('missing')).toBe(false);
+  expect(control.request('auto')).toBe(true);
+  expect(moved.slice(1)).toEqual(['auto']);
+});
+
+test('bright green and orange control tiles use dark ink', () => {
+  const Qt = { color: c => c, colorEqual: (a, b) => a === b };
+  const ink = functions('shell/config/Theme.qml', ['inkOnFill'], { Qt, yellow: 'yellow', green: 'green', orange: 'orange', inkOnLight: 'dark' });
+  for (const tone of ['green', 'orange']) expect(ink.inkOnFill(tone)).toBe('dark');
 });

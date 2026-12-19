@@ -189,8 +189,8 @@ Singleton {
     }
     function inkOnFill(tone) {
         const c = Qt.color(tone);
-        if (Qt.colorEqual(c, yellow)) return inkOnLight;
-        if (Qt.colorEqual(c, blue) || Qt.colorEqual(c, green) || Qt.colorEqual(c, orange) || Qt.colorEqual(c, red)
+        if (Qt.colorEqual(c, yellow) || Qt.colorEqual(c, green) || Qt.colorEqual(c, orange)) return inkOnLight;
+        if (Qt.colorEqual(c, blue) || Qt.colorEqual(c, red)
             || Qt.colorEqual(c, purple) || Qt.colorEqual(c, indigo) || Qt.colorEqual(c, pink)) return textPrimary;
         return contrastRatio(c, inkOnLight) > contrastRatio(c, textPrimary) ? inkOnLight : textPrimary;
     }

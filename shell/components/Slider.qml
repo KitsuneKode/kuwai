@@ -45,6 +45,7 @@ Item {
     signal rightClicked()
 
     function request(v, reason, source) {
+        if (!s.enabled) return false;
         const lo = Math.min(s.from, s.to), hi = Math.max(s.from, s.to);
         const clamped = Math.max(lo, Math.min(hi, Number(v)));
         if (!Number.isFinite(clamped)) return false;
@@ -225,7 +226,7 @@ Item {
 
     // Keyboard and screen readers: ←→ (a fader: ↑↓) move it a twentieth, Shift a
     // fifth; Home/End to the ends. ↑↓ on a slider lying flat go to the next row.
-    activeFocusOnTab: true
+    activeFocusOnTab: s.enabled
     Accessible.role: Accessible.Slider
     Accessible.name: s.label + (s.valueText ? ", " + s.valueText : "")
     Accessible.onIncreaseAction: s.nudge(1)
