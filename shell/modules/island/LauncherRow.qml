@@ -323,7 +323,8 @@ Item {
         readonly property bool pinned: !!app && (Settings.launcherPins || []).includes(app.id)
         readonly property bool full: !!app && !pinned && launcher.installedPins.length >= 8
         trigger.enabled: rowMenu.enabled && !row.dock
-        title: rowMenu.app?.name || row.modelData.name || ""
+        readonly property bool vault: row.modelData.kind === "vault"
+        title: vault ? "Bitwarden" : rowMenu.app?.name || row.modelData.name || ""
         readonly property bool proc: row.modelData.kind === "proc"
         readonly property bool file: row.modelData.kind === "file"
         readonly property bool kura: row.modelData.kind === "kura"
@@ -331,7 +332,7 @@ Item {
         readonly property bool endable: proc && row.modelData.end !== "none"
         ContextMenuItem {
             visible: !rowMenu.proc || rowMenu.endable
-            text: row.dock && rowMenu.app ? "Open " + rowMenu.app.name : Modes.verbOf(row.modelData) || "Open"
+            text: rowMenu.vault ? "Copy password" : row.dock && rowMenu.app ? "Open " + rowMenu.app.name : Modes.verbOf(row.modelData) || "Open"
             glyph: row.modelData.kind === "todoDone" ? "\u{f012c}" : row.modelData.kind === "todoReopen" ? "\u{f054c}" : rowMenu.proc ? "\u{f0156}" : "\u{f03cc}"
             shortcut: Modes.commitOf(row.modelData) === "hold" ? "Hold ↵" : "↵"
             onTriggered: row.activate()
@@ -344,6 +345,8 @@ Item {
             variant: "destructive"
             onTriggered: { launcher.current = row.index; launcher.holdForce = true; launcher.focusField(); }
         }
+        ContextMenuItem { visible: rowMenu.vault; text: "Copy username"; shortcut: "Alt+↵"; onTriggered: launcher.runVault(row.modelData, false, true) }
+        ContextMenuItem { visible: rowMenu.vault; text: "Copy code"; shortcut: "Ctrl+↵"; onTriggered: launcher.runVault(row.modelData, true, false) }
         ContextMenuItem { visible: rowMenu.file; text: "Open enclosing folder"; glyph: "\u{f024b}"; shortcut: "Ctrl+↵"; onTriggered: launcher.fileFolder(row.modelData) }
         ContextMenuItem {
             visible: !!rowMenu.app

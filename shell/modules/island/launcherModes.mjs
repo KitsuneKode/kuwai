@@ -3,13 +3,12 @@ import { isBangQuery } from "../../services/launcherSearch.mjs";
 import { withKeys } from "../../services/rowKeys.mjs";
 
 /**
- * The launcher's modes, by the query's first character, and what each one
- * offers: its title, its footer hints, its verbs, and how a row commits.
+ * Launcher modes, their prefixes and how rows commit.
  *
  *   =  calculator    +  packages    !  processes and ports
  *   $  shell         :  emoji       ;  glyphs      >  every mode and action
  *
- * @typedef {"search" | "calc" | "pkg" | "proc" | "emoji" | "glyph" | "modes" | "shell"} ModeId
+ * @typedef {"search" | "vault" | "calc" | "pkg" | "proc" | "emoji" | "glyph" | "modes" | "shell"} ModeId
  * @typedef {{ id: ModeId, prefix: string, title: string, sub: string, glyph: string }} Mode
  * @typedef {"tap" | "hold" | "none"} CommitKind
  * @typedef {{ kind?: string, items?: any[], end?: string, onDisk?: boolean, pkg?: { installed?: boolean, aur?: boolean, flatpak?: boolean } }} Row
@@ -23,6 +22,7 @@ import { withKeys } from "../../services/rowKeys.mjs";
 /** @type {Readonly<Record<ModeId, Mode>>} */
 export const MODES = Object.freeze({
     search: { id: "search", prefix: "", title: "Search", sub: "Apps, windows, actions and files", glyph: "" },
+    vault: { id: "vault", prefix: "pw ", title: "Bitwarden", sub: "Search logins", glyph: "key" },
     calc: { id: "calc", prefix: "= ", title: "Calculator", sub: "Math, units, currencies", glyph: "=" },
     emoji: { id: "emoji", prefix: ":", title: "Emoji", sub: "Emoji and symbols, by name or U+ code", glyph: "\u{f0785}" },
     glyph: { id: "glyph", prefix: ";", title: "Glyphs", sub: "Nerd Font symbols", glyph: "\u{f0f3c}" },
@@ -102,7 +102,7 @@ export function tabOfPick(pick) {
 /** @type {Readonly<Record<string, string>>} */
 export const VERBS = Object.freeze({
     todoAdd: "Add", todoRetry: "Retry", todoDone: "Complete", todoReopen: "Reopen", todoSwitch: "Show",
-    task: "Return", setting: "Open", agentModel: "Start",
+    vault: "Copy", vaultUnlock: "Unlock", task: "Return", setting: "Open", agentModel: "Start",
     findpkg: "Search", app: "Open", window: "Switch to", action: "Run", calc: "Copy", mode: "Use",
     emoji: "Type", glyph: "Type", symbol: "Type", file: "Open", kura: "Open", kuraAll: "Open", web: "Search", timer: "Start", pkg: "Install", proc: "End", shell: "Run"
 });
@@ -140,6 +140,7 @@ export function procWords(query) {
 /** @param {string} query @returns {ModeId} */
 export function modeOf(query) {
     const q = String(query || "");
+    if (q.startsWith(MODES.vault.prefix)) return "vault";
     if (/^\s*=/.test(q)) return "calc";
     if (/^\s*\+/.test(q)) return "pkg";
     if (/^\s*\$(?:\s|$)/.test(q)) return "shell";
@@ -154,6 +155,7 @@ export function modeOf(query) {
 export function bodyOf(query) {
     const q = String(query || "");
     switch (modeOf(q)) {
+    case "vault": return q.slice(MODES.vault.prefix.length);
     case "calc": return q.replace(/^\s*=\s*/, "");
     case "pkg": return q.replace(/^\s*\+\s*/, "");
     case "shell": return q.replace(/^\s*\$\s*/, "");
@@ -185,6 +187,16 @@ export function verbOf(row) {
     return VERBS[row.kind] || "";
 }
 
+const VAULT_COPIES = Object.freeze({
+    enter: { key: "↵", label: "Password", field: "password" },
+    alt: { key: "Alt+↵", label: "Username", field: "username" },
+    ctrl: { key: "Ctrl+↵", label: "Code", field: "totp" }
+});
+
+export function vaultField(ctrl = false, alt = false) {
+    return VAULT_COPIES[ctrl ? "ctrl" : alt ? "alt" : "enter"].field;
+}
+
 /** @param {HintContext} ctx @returns {string[][]} */
 export function hints(ctx) {
     const esc = ["esc", ctx.query !== "" ? "Clear" : "Close"];
@@ -193,6 +205,9 @@ export function hints(ctx) {
     const big = (ctx.textScale || 1) >= 1.5;
     if (kind && kind.startsWith("todo")) return [["↵", verbOf(row)], ["↑↓", "Choose"], ["esc", "Clear"]];
     if (!kind && /^\s*todos?\b/i.test(ctx.query)) return [esc];
+    if (kind === "vault") return Object.values(VAULT_COPIES).map(action => [action.key, action.label]);
+    if (kind === "vaultUnlock") return [["↵", "Unlock"], esc];
+    if (modeOf(ctx.query) === "vault") return [esc];
     if (kind === "file") return [["↵", "Open"], ["Ctrl+↵", "Folder"], ["Alt+↵", "Copy path"], esc];
     if (kind === "kura" && row && row.onDisk) return [["↵", "Open"], ["Ctrl+↵", "Folder"], ["Alt+↵", "Copy path"]].concat(big ? [] : [esc]);
     if (kind === "kura") return [["↵", "Show in Files"], ["Alt+↵", "Copy text"], esc];
@@ -243,6 +258,25 @@ export function commandMatch(query = "", name = "", sub = "", aliases = "") {
     return query.trim().toLowerCase().split(/\s+/).every(word => text.includes(word));
 }
 
+/** @param {{status: string, entries?: {id: string, name: string, user: string, folder: string}[]} | null} snapshot */
+export function vaultRows(snapshot, query = "", sharing = true) {
+    if (sharing || modeOf(query) !== "vault") return [];
+    const status = snapshot && snapshot.status;
+    if (status === "locked") return [{ kind: "vaultUnlock", name: "Unlock Bitwarden", sub: "Continue in the password prompt", mark: "lock-simple" }];
+    if (snapshot && status === "ready" && snapshot.entries) {
+        const needle = bodyOf(query);
+        const singleLine = (text = "") => text.replace(/[\r\n\t\u2028\u2029]+/g, " ");
+        return snapshot.entries.filter(e => commandMatch(needle, e.name, e.user, e.folder))
+            .map(e => ({ kind: "vault", id: e.id, name: singleLine(e.name) || "Untitled login",
+                sub: [e.user, e.folder].filter(Boolean).map(t => singleLine(t)).join(" · "), mark: "key" }));
+    }
+    const sub = !snapshot || status === "loading" ? "Opening Bitwarden…"
+        : status === "missing" ? "Install rbw with pacman -S rbw"
+        : status === "setup" ? "Run rbw config set email … then rbw login"
+        : "Couldn’t read Bitwarden. Try again.";
+    return [{ kind: "tips", name: "", sub, tips: [] }];
+}
+
 export function agentModels(raw = "") {
     const seen = new Set();
     const rows = [];
@@ -290,7 +324,7 @@ export function rowKeyOf(r) {
         : k === "setting" ? r.page
         : k === "mode" ? r.prefix
         : k === "ext" ? r.ext && (r.ext.id || r.ext.url || r.ext.title)
-        : k === "agentModel" ? r.id
+        : k === "agentModel" || k === "vault" ? r.id
         : r.name;
     return id === "" ? k : k + ":" + String(id === undefined || id === null ? r.name || "" : id);
 }
