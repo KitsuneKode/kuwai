@@ -26,7 +26,9 @@ with (home / "calls").open("a") as log:
 if cmd == "unlocked":
     sys.exit(int(mode in ("locked", "logged-out")))
 assert mode not in ("locked", "logged-out")
-if cmd == "list":
+if cmd == "sync":
+    sys.exit(int(mode == "offline"))
+elif cmd == "list":
     assert args == ["--raw"]
     print(json.dumps([{k: v for k, v in item.items() if k != "data"} for item in entries]))
 elif cmd == "get":
@@ -35,6 +37,9 @@ elif cmd == "get":
     if mode == "moved":
         item["folder"] = "personal"
     print(json.dumps(item))
+elif cmd == "remove":
+    assert args[:2] == ["--folder", "kuwai-env"]
+    vault.write_text(json.dumps([e for e in entries if e["id"] != args[2]]))
 elif cmd == "add":
     assert args[:2] == ["--folder", "kuwai-env"]
     assert not sys.stdin.isatty()
@@ -52,6 +57,34 @@ else:
 '''
 
 
+KEYRING = r"""
+import json, os, sys
+from pathlib import Path
+
+home = Path.home()
+keys = home / "keyring"
+cmd, *args = sys.argv[1:]
+with (home / "calls").open("a") as log:
+    print(json.dumps([sys.argv, dict(os.environ)]), file=log)
+if cmd == "search":
+    assert args == ["--all", "service", "kuwai-env"]
+    for key in keys.iterdir():
+        print("secret = " + key.read_text())
+        print("attribute.key = " + key.name, file=sys.stderr)
+else:
+    assert args[-4:-1] == ["service", "kuwai-env", "key"]
+    path = keys / args[-1]
+    if cmd == "store":
+        path.write_text(sys.stdin.read())
+    elif cmd == "lookup" and path.is_file():
+        sys.stdout.write(path.read_text())
+    elif cmd == "clear":
+        path.unlink()
+    else:
+        sys.exit(1)
+"""
+
+
 def login(name, value=VALUE, folder="kuwai-env", kind="Login"):
     return dict(id=str(uuid4()), name=name, folder=folder, type=kind, data=dict(password=value))
 
@@ -63,6 +96,9 @@ def home(tmp_path):
     (tools / "python3").symlink_to(sys.executable)
     (tools / "rbw").write_text("#!/usr/bin/env python3\n" + RBW)
     (tools / "rbw").chmod(0o700)
+    (tools / "secret-tool").write_text("#!/usr/bin/env python3\n" + KEYRING)
+    (tools / "secret-tool").chmod(0o700)
+    (tmp_path / "keyring").mkdir()
     (tmp_path / "vault").write_text("[]")
     (tmp_path / "mode").write_text("ok")
     (tmp_path / "calls").touch()
@@ -145,3 +181,67 @@ def test_exact_login_only(home):
     entries.append(login("APP_TOKEN_X"))
     (home / "vault").write_text(json.dumps(entries))
     assert call(home, "get", "APP_TOKEN_X").returncode == 1
+
+
+def test_round_trip_and_prune_later(home):
+    rc = home / ".bashrc"
+    rc.write_text(f"  export APP_TOKEN='{VALUE}'\n")
+    assert call(home, "move", "APP_TOKEN").returncode == 0
+    assert "secret-tool lookup" in rc.read_text()
+    keys = home / "keyring"
+    (keys / "SECOND_KEY").write_text(OTHER)
+    vault = home / "vault"
+    unrelated = login("APP_TOKEN", OTHER, folder="personal")
+    vault.write_text(json.dumps([unrelated]))
+    forward = ("migrate", "--to", "bitwarden")
+    result = call(home, *forward)
+    assert result.returncode == 0 and result.stdout == "Copied 2, verified 2, pruned 0.\n"
+    assert call(home, "backend").stdout == "bitwarden\n"
+    assert "kuwai secrets get APP_TOKEN" in rc.read_text() and "secret-tool" not in rc.read_text()
+    assert (keys / "APP_TOKEN").read_text() == VALUE
+    assert call(home, "get", "SECOND_KEY").stdout == OTHER
+    (home / "mode").write_text("locked")
+    assert call(home, "get", "APP_TOKEN").returncode == 1
+    (home / "mode").write_text("ok")
+    assert call(home, *forward, "--prune").stdout == "Copied 0, verified 2, pruned 2.\n"
+    assert not list(keys.iterdir())
+    assert call(home, "migrate", "--to", "keyring", "--prune").returncode == 0
+    assert call(home, "backend").stdout == "keyring\n"
+    assert json.loads(vault.read_text()) == [unrelated]
+    assert call(home, "get", "APP_TOKEN").stdout == VALUE
+    assert (keys / "SECOND_KEY").read_text() == OTHER
+
+
+@pytest.mark.parametrize("mode", ["corrupt", "conflict", "locked", "offline", "multiline"])
+def test_failed_migration_keeps_originals_and_backend(home, mode):
+    key = home / "keyring/APP_TOKEN"
+    original = VALUE + ("\nsecond" if mode == "multiline" else "")
+    key.write_text(original)
+    (home / "mode").write_text(mode)
+    if mode == "conflict":
+        (home / "vault").write_text(json.dumps([login("APP_TOKEN", OTHER)]))
+    result = call(home, "migrate", "--to", "bitwarden", "--prune")
+    assert result.returncode == 1 and "APP_TOKEN" not in result.stdout + result.stderr
+    assert call(home, "backend").stdout == "keyring\n"
+    assert key.read_text() == original
+
+
+def test_delayed_prune_refuses_changed_copy(home):
+    key = home / "keyring/APP_TOKEN"
+    key.write_text(VALUE)
+    args = ("migrate", "--to", "bitwarden")
+    assert call(home, *args).returncode == 0
+    key.write_text(OTHER)
+    assert call(home, *args, "--prune").returncode == 1
+    assert key.read_text() == OTHER and call(home, "get", "APP_TOKEN").stdout == VALUE
+
+
+def test_prune_keeps_logins_with_more_than_a_key(home):
+    item = login("APP_TOKEN") | {"notes": "keep this"}
+    (home / "vault").write_text(json.dumps([item]))
+    assert call(home, "backend", "bitwarden").returncode == 0
+    result = call(home, "migrate", "--to", "keyring", "--prune")
+    assert result.returncode == 1 and "pruned 0" in result.stdout
+    assert call(home, "backend").stdout == "keyring\n"
+    assert call(home, "get", "APP_TOKEN").stdout == VALUE
+    assert json.loads((home / "vault").read_text()) == [item]
