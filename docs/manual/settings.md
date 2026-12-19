@@ -62,6 +62,7 @@ kuwai motion full|reduced|off         # Hyprland motion tier
 kuwai feature                         # list automatic Hyprland features
 kuwai feature wobble off              # disable one automatic feature
 kuwai gpu auto|nvidia|intel           # choose compositor GPU for the next login
+kuwai ssh-agent bitwarden              # ssh/git use Bitwarden's agent (gcr · 1password · none)
 ```
 
 See [docs/SETTINGS.md](../SETTINGS.md) for the full schema and concurrency contract.

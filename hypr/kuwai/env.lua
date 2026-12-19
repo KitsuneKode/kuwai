@@ -35,8 +35,15 @@ set("HYPRCURSOR_THEME", cursor_theme)
 set("HYPRCURSOR_SIZE", cursor_size)
 K.cursor = { theme = cursor_theme, size = cursor_size }
 
-if K.exists("/usr/lib/systemd/user/gcr-ssh-agent.socket") then
-	set("SSH_AUTH_SOCK", K.runtime .. "/gcr/ssh")
+local ssh_sock = require("kuwai.sshagent").socket(
+	K.state["ssh_agent"],
+	K.home,
+	K.runtime,
+	K.exists,
+	K.exists("/usr/lib/systemd/user/gcr-ssh-agent.socket")
+)
+if ssh_sock then
+	set("SSH_AUTH_SOCK", ssh_sock)
 end
 
 set("HYPRLAND_CONFIG", K.user_dir .. "/hyprland.lua")
