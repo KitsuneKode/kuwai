@@ -150,3 +150,64 @@ esac""")
     for name in ("shell", "notifications", "limits", "channel"):
         assert checks[name]["status"] == "ok"
     assert checks["kuwai-clipboard.service"]["status"] == "warn"
+
+
+def ssh_check(tmp_path, choice=None, sock=None, current=None):
+    import os
+    import socket as so
+    env = world(tmp_path)
+    state = tmp_path / ".local/state/kuwai"
+    state.mkdir(parents=True, exist_ok=True)
+    if choice is not None:
+        (state / "state").write_text(f"mode=focus\nssh_agent={choice}\n")
+    server = None
+    if sock:
+        path = tmp_path / sock
+        path.parent.mkdir(parents=True, exist_ok=True)
+        server = so.socket(so.AF_UNIX)
+        here = os.getcwd()
+        os.chdir(path.parent)
+        try:
+            server.bind(path.name)
+        finally:
+            os.chdir(here)
+    if current:
+        env["SSH_AUTH_SOCK"] = str(tmp_path / current)
+    try:
+        report = json.loads(doctor(env, "--json").stdout)
+    finally:
+        if server:
+            server.close()
+    return {c["id"]: c for c in report["checks"]}["ssh-agent"]
+
+
+def test_ssh_agent_default_is_ok(tmp_path):
+    item = ssh_check(tmp_path)
+    assert item["status"] == "ok" and "default" in item["message"]
+
+
+def test_ssh_agent_bitwarden_not_listening_warns_with_fix(tmp_path):
+    item = ssh_check(tmp_path, "bitwarden")
+    assert item["status"] == "warn"
+    assert "Bitwarden" in item["message"] and "Enable SSH agent" in item["fix"]
+
+
+def test_ssh_agent_bitwarden_listening_is_ok(tmp_path):
+    item = ssh_check(tmp_path, "bitwarden", ".bitwarden-ssh-agent.sock", ".bitwarden-ssh-agent.sock")
+    assert item["status"] == "ok" and ".bitwarden-ssh-agent.sock" in item["message"]
+
+
+def test_ssh_agent_flatpak_socket_counts(tmp_path):
+    flat = ".var/app/com.bitwarden.desktop/data/.bitwarden-ssh-agent.sock"
+    item = ssh_check(tmp_path, "bitwarden", flat, flat)
+    assert item["status"] == "ok"
+
+
+def test_ssh_agent_stale_shell_warns(tmp_path):
+    item = ssh_check(tmp_path, "bitwarden", ".bitwarden-ssh-agent.sock", "gcr/ssh")
+    assert item["status"] == "warn" and "new terminal" in item["fix"]
+
+
+def test_ssh_agent_none_is_ok(tmp_path):
+    item = ssh_check(tmp_path, "none")
+    assert item["status"] == "ok"
