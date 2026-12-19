@@ -23,33 +23,41 @@ class Keyring:
             raise StoreError("needs secret-tool (libsecret) and a running keyring")
 
     def call(self, *args, value=None):
-        return subprocess.run(["secret-tool", *args], input=value, text=True, capture_output=True, timeout=30)
+        return subprocess.run(["secret-tool", *args], input=value, capture_output=True, timeout=30)
 
     def names(self):
         p = self.call("search", "--all", "service", SERVICE)
         if p.returncode:
             raise StoreError("couldn't list the keyring")
-        attributes = p.stderr if "secret = " in p.stdout else p.stderr + "\n" + p.stdout
-        keys = re.findall(r"^attribute\.key = (\S+)$", attributes, re.M)
+        attributes = p.stderr if b"secret = " in p.stdout else p.stderr + b"\n" + p.stdout
+        keys = re.findall(r"^attribute\.key = (\S+)$", attributes.decode(), re.M)
         if len(set(keys)) != len(keys):
             raise StoreError("duplicate keys in the keyring")
         return {key for key in keys if NAME.fullmatch(key)}
 
     def lookup(self, name):
         p = self.call("lookup", "service", SERVICE, "key", name)
-        return p.stdout if p.returncode == 0 else None
+        return p.stdout.decode() if p.returncode == 0 else None
 
     def store(self, name, value):
-        p = self.call("store", "--label", f"kuwai: {name}", "service", SERVICE, "key", name, value=value)
+        p = self.call("store", "--label", f"kuwai: {name}", "service", SERVICE, "key", name, value=value.encode())
         return p.returncode == 0 and self.lookup(name) == value
+
+    def remove(self, name, expected):
+        if self.lookup(name) != expected:
+            raise StoreError("copies changed. Stopped pruning")
+        if self.call("clear", "service", SERVICE, "key", name).returncode:
+            raise StoreError("couldn't prune the keyring")
 
 
 class Bitwarden:
     label = "Bitwarden"
 
-    def __init__(self):
+    def __init__(self, *, sync=False):
         if not shutil.which("rbw"):
             raise StoreError("install rbw (sudo pacman -S rbw), then run rbw login and rbw unlock")
+        if sync:
+            self.call("sync")
         self.items = self.inventory()
 
     def call(self, *args, value=None):
@@ -88,13 +96,16 @@ class Bitwarden:
     def lookup(self, name):
         if name not in self.items:
             return None
-        item = json.loads(self.call("get", "--raw", self.items[name]))
-        if item["id"] != self.items[name] or item["folder"] != SERVICE or item["name"] != name:
-            raise StoreError("Bitwarden item changed during lookup")
-        value = item["data"]["password"]
+        value = self.item(name)["data"]["password"]
         if not isinstance(value, str) or "\0" in value:
             raise StoreError("invalid Bitwarden password")
         return value
+
+    def item(self, name):
+        item = json.loads(self.call("get", "--raw", self.items[name]))
+        if item["id"] != self.items[name] or item["folder"] != SERVICE or item["name"] != name:
+            raise StoreError("Bitwarden item changed during lookup")
+        return item
 
     def store(self, name, value):
         if name not in self.items:
@@ -103,6 +114,15 @@ class Bitwarden:
             self.call("add", "--folder", SERVICE, name, value=(value + "\n").encode())
             self.items = self.inventory()
         return self.lookup(name) == value
+
+    def remove(self, name, expected):
+        item = self.item(name)
+        if item["data"]["password"] != expected:
+            raise StoreError("copies changed. Stopped pruning")
+        if (item.get("notes") or item.get("fields") or item.get("history")
+                or any(item["data"].get(k) for k in ("username", "totp", "uris"))):
+            raise StoreError("won't prune a Bitwarden login with additional data")
+        self.call("remove", "--folder", SERVICE, self.items[name])
 
 
 STORES = {"keyring": Keyring, "bitwarden": Bitwarden}
