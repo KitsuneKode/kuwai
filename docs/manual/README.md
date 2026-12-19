@@ -18,7 +18,7 @@ One page per area. Every keybinding, path, and command below reflects the curren
 | [audio.md](audio.md) | Sound panel, PipeWire/EasyEffects routing, custom device cards (`devices.json`) |
 | [assistant.md](assistant.md) | Opt-in local Ollama assistant, tools, secret redaction, crash diagnosis |
 | [doctor.md](doctor.md) | `kuwai doctor`, `kuwai-check`, `kuwai rescue`, and common fixes |
-| [security.md](security.md) | Privilege boundaries, root helpers, data storage, signed releases, known limitations |
+| [security.md](security.md) | API keys in the login keyring or Bitwarden, privilege boundaries, root helpers, data storage, signed releases, known limitations |
 | [keyboard-lighting.md](keyboard-lighting.md) | Matching RGB keyboard lighting to kuwai's theme accents |
 
 Quick commands: `kuwai doctor` (health check) · `kuwai status` (shell unit) · `kuwai version` (release and channel) · `kuwai demo` (45-second tour).

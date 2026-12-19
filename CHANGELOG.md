@@ -7,6 +7,12 @@ is listed here.
 
 ## Unreleased
 
+### API keys in Bitwarden
+- `kuwai secrets migrate --to bitwarden` copies your keys into Bitwarden
+  through `rbw` and checks each copy before switching. Your login keyring
+  stays the default and keeps its copies until you add `--prune`.
+  Use `--to keyring` to go back.
+
 ### Files (Shiori) everywhere
 - The launcher searches Shiori as you type (three letters, or `f ` / `/` for
   files alone): files, screenshots by their text, meetings, dictations and
