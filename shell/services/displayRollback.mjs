@@ -40,7 +40,7 @@ export function beginRollback(state, screen, field, prevValue, seconds) {
     const target = String(screen || "").trim();
     if (!target) return state || emptyRollback();
     const snapshots = cloneSnapshots(state && state.snapshots);
-    if (field === "scale" || field === "rate") {
+    if (field === "scale" || field === "rate" || field === "mode") {
         const existing = snapshots[target] ? Object.assign({}, snapshots[target]) : {};
         if (!(field in existing)) existing[field] = prevValue !== undefined && prevValue !== null ? String(prevValue) : "";
         snapshots[target] = existing;

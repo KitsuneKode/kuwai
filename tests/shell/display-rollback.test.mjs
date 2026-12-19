@@ -62,6 +62,12 @@ describe("persistent display rollback state machine", () => {
         expect(reverted.snapshots).toEqual({ "DP-3": { rate: "200" } });
     });
 
+    test("rebuilds the keep or revert prompt from pending monitors after shell restart", () => {
+        const state = beginRollback(emptyRollback(), "DP-3", "mode", "");
+        expect(state.active).toBe(true);
+        expect(revertRollback(state).screens).toEqual(["DP-3"]);
+    });
+
     test("reset removes only the reset screen from pending rollback", () => {
         let state = beginRollback(emptyRollback(), "DP-3", "scale", 1);
         state = beginRollback(state, "eDP-1", "scale", 1.25);

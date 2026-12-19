@@ -767,6 +767,8 @@ local function recover_pending_rollbacks()
 	end
 end
 
+recover_pending_rollbacks()
+
 local function arm_rollback_timer(name, k, gen)
 	if type(hl.timer) ~= "function" then
 		return

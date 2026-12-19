@@ -7,13 +7,13 @@ local EDP = { name = "eDP-1", description = "Panel", refresh_rate = 165, scale =
 
 local W, active, timers, modes, cms, last_cfg, reloads, handlers
 local scales = {}
-local function fresh()
+local function fresh(state)
 	for k in pairs(package.loaded) do
 		if k:match("^kuwai") then package.loaded[k] = nil end
 	end
 	_G.__kuwai_raw_monitor, _G.kuwai = nil, nil
 	W, active, timers, modes, cms, last_cfg, reloads, handlers = {}, nil, {}, {}, {}, {}, 0, {}
-	local K = { state = {}, home = "/nonexistent", night_off = "true", colour_apps = {} }
+	local K = { state = state or {}, home = "/nonexistent", night_off = "true", colour_apps = {} }
 	function K.set_state(k, v) K.state[k] = v ~= nil and tostring(v) or nil end
 	function K.feature(name) return name == "auto_display" end
 	function K.config(c) last_cfg = c end
@@ -155,5 +155,13 @@ K10.state["screen.dp-3.scale"] = "1.75"
 K10.state["screen.dp-3.rollback"] = "1.25|"
 handlers["hyprland.start"]()
 assert(K10.state["screen.dp-3.scale"] == "1.25" and K10.state["screen.dp-3.rollback"] == nil, "compositor restart recovers unconfirmed rollback")
+
+local _, K11 = fresh({
+    ["screen.dp-3.scale"] = "1.75",
+    ["screen.dp-3.rate"] = "120",
+    ["screen.dp-3.rollback"] = "1.25|200",
+})
+assert(scales["DP-3"] == 1.25 and K11.state["screen.dp-3.rate"] == "200", "reload recovers the confirmed mode before registering rules")
+assert(K11.state["screen.dp-3.rollback"] == nil, "reload consumes the interrupted change")
 
 print("display settings pass")
