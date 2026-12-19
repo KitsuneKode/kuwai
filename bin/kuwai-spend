@@ -36,39 +36,60 @@ const ROOTS = {
 };
 
 let state = { version: 2, files: {}, days: {} };
-try { const s = JSON.parse(readFileSync(statePath, "utf8")); if (s && s.version === 2) state = s; } catch {}
+let dirty = true;
+try {
+  const s = JSON.parse(readFileSync(statePath, "utf8"));
+  if (s && s.version === 2) { state = s; dirty = false; }
+} catch {}
 
-const since = Date.now() - KEEP * 86400000;
-function walk(dir, want, out, depth = 0) {
+function forget(path) {
+  if (Object.hasOwn(state.files, path)) {
+    dirty = true;
+    delete state.files[path];
+  }
+}
+
+let since = Date.now() - KEEP * 86400000;
+function* walk(dir, extension, depth = 0) {
   let names;
-  try { names = readdirSync(dir, { withFileTypes: true }); } catch { return out; }
+  try { names = readdirSync(dir, { withFileTypes: true }); } catch { return; }
   for (const e of names) {
-    const p = join(dir, e.name);
-    if (e.isDirectory()) { if (depth < 6) walk(p, want, out, depth + 1); }
-    else if (want(e.name)) {
-      try { const st = statSync(p); if (st.mtimeMs >= since) out.push([p, st]); } catch {}
+    const path = join(dir, e.name);
+    if (e.isDirectory()) {
+      if (depth < 6) yield* walk(path, extension, depth + 1);
+    } else if (e.name.endsWith(extension)) {
+      yield path;
     }
   }
-  return out;
 }
 
 const CHUNK = 8 << 20, LONGEST = 64 << 20;
 function eachNewLine(path, st, want, onLine) {
   const f = state.files[path];
   let from = f && f.ino === st.ino && f.offset <= st.size ? f.offset : 0;
+  if (f && f.ino === st.ino && f.offset === st.size) return f;
+  dirty = true;
   if (f && from === 0) delete state.files[path];
   const meta = (state.files[path] ||= { ino: st.ino, offset: 0 });
   meta.ino = st.ino;
   if (from >= st.size) { meta.offset = from; return meta; }
-  const fd = openSync(path, "r");
+  let fd;
+  try { fd = openSync(path, "r"); }
+  catch (error) {
+    if (error.code !== "ENOENT") throw error;
+    forget(path);
+    return meta;
+  }
   try {
     let carry = Buffer.alloc(0), skipping = false, pos = from;
     while (pos < st.size) {
       const n = Math.min(CHUNK, st.size - pos);
       const buf = Buffer.alloc(n);
-      readSync(fd, buf, 0, n, pos);
-      pos += n;
-      let data = carry.length ? Buffer.concat([carry, buf]) : buf;
+      const bytes = readSync(fd, buf, 0, n, pos);
+      if (!bytes) break;
+      pos += bytes;
+      const chunk = bytes === n ? buf : buf.subarray(0, bytes);
+      const data = carry.length ? Buffer.concat([carry, chunk]) : chunk;
       let start = 0;
       for (let nl = data.indexOf(10, start); nl >= 0; nl = data.indexOf(10, start)) {
         if (!skipping) {
@@ -104,67 +125,100 @@ function count(meta, provider, root, path, rec) {
   for (const [m, v] of Object.entries(d.models)) into.models[m] = (into.models[m] || 0) + v;
 }
 
-function scan() {
-  let changed = false;
+function* logs(root, extension, pending, unseen) {
+  const paths = pending ? pending.get(root) || [] : walk(root, extension);
+  for (const path of paths) {
+    unseen?.delete(path);
+    let st;
+    try { st = statSync(path); }
+    catch (error) {
+      if (error.code === "ENOENT") forget(path);
+      continue;
+    }
+    if (st.isFile() && st.mtimeMs >= since) yield [path, st];
+    else forget(path);
+  }
+}
+
+function scan(pending = null) {
+  since = Date.now() - KEEP * 86400000;
+  const unseen = pending ? null : new Set(Object.keys(state.files));
   const usage = has('"usage"');
-  for (const root of ROOTS.claude) for (const [path, st] of walk(root, (n) => n.endsWith(".jsonl"), [])) {
+  for (const root of ROOTS.claude) for (const [path, st] of logs(root, ".jsonl", pending, unseen)) {
     eachNewLine(path, st, usage, (l, meta) => {
       let o; try { o = JSON.parse(l); } catch { return; }
       const r = claudeLine(o);
       if (!r || r.id === meta.lastId) return;
       meta.lastId = r.id;
-      count(meta, "claude", root, path, r); changed = true;
+      count(meta, "claude", root, path, r);
     });
   }
   const tokenOrModel = (line) => line.indexOf(TOKEN) >= 0 || line.indexOf(CONTEXT) >= 0 || line.indexOf(META) >= 0;
-  for (const root of ROOTS.codex) for (const [path, st] of walk(root, (n) => n.endsWith(".jsonl"), [])) {
+  for (const root of ROOTS.codex) for (const [path, st] of logs(root, ".jsonl", pending, unseen)) {
     const known = state.files[path];
     const ctx = { model: (known && known.model) || "" };
     const meta = eachNewLine(path, st, tokenOrModel, (l, m) => {
       let o; try { o = JSON.parse(l); } catch { return; }
       const r = codexLine(o, ctx);
-      if (r) { count(m, "codex", root, path, r); changed = true; }
+      if (r) { count(m, "codex", root, path, r); }
     });
-    meta.model = ctx.model;
+    if (meta.model !== ctx.model) { meta.model = ctx.model; dirty = true; }
   }
-  for (const [path, st] of ROOTS.opencode.flatMap(dir => walk(dir, (n) => n.endsWith(".json"), []))) {
+  for (const [path, st] of logs(ROOTS.opencode[0], ".json", pending, unseen)) {
     const f = state.files[path];
     if (f && f.size === st.size && f.mtime === st.mtimeMs) continue;
     if (f && f.counted) continue;
     let o; try { o = JSON.parse(readFileSync(path, "utf8")); } catch { continue; }
     const r = opencodeMessage(o);
     const done = !!(o && o.time && o.time.completed);
+    dirty = true;
     state.files[path] = { size: st.size, mtime: st.mtimeMs, counted: done, sid: String((o && o.sessionID) || "") };
-    if (r && done) { count(state.files[path], "opencode", "", path, r); changed = true; }
+    if (r && done) { count(state.files[path], "opencode", "", path, r); }
   }
-  for (const p of Object.keys(state.files)) {
-    try { if (statSync(p).mtimeMs < since) delete state.files[p]; } catch { delete state.files[p]; }
+  if (unseen) for (const p of unseen) {
+    try { if (statSync(p).mtimeMs < since) forget(p); }
+    catch (error) { if (error.code === "ENOENT") forget(p); }
   }
   const today = dayOf(Date.now());
-  prune(state.days, today, KEEP);
+  if (prune(state.days, today, KEEP)) dirty = true;
+  if (!dirty) return;
   try {
     mkdirSync(cacheDir, { recursive: true });
     writeFileSync(statePath + ".tmp", JSON.stringify(state));
     renameSync(statePath + ".tmp", statePath);
+    dirty = false;
   } catch {}
-  return changed;
+}
+
+let t3Snapshot;
+function t3Version(since) {
+  const parts = [since];
+  for (const suffix of ["", "-wal", "-journal"]) {
+    const st = statSync(T3_DB + suffix, { bigint: true, throwIfNoEntry: false });
+    if (!st && !suffix) return null;
+    parts.push(st ? [st.dev, st.ino, st.size, st.mtimeNs, st.ctimeNs].join("/") : "-");
+  }
+  return parts.join(":");
 }
 
 function t3Providers(today) {
   try {
-    statSync(T3_DB);
-  } catch {
-    return null;
-  }
-  try {
     const since = new Date(Date.parse(dayOf(Date.now() - 6 * 86400000) + "T00:00:00")).toISOString();
+    const version = t3Version(since);
+    if (!version) return null;
     const sql = q => {
       const out = execFileSync("sqlite3", ["-readonly", "-json", "-cmd", ".timeout 1500", `file:${T3_DB}?mode=ro`, q],
         { encoding: "utf8", timeout: 5000, maxBuffer: 32 << 20, stdio: ["ignore", "pipe", "ignore"] });
       return out.trim() ? JSON.parse(out) : [];
     };
-    const { buckets } = toBuckets(sql(turnsSql(since)), prices, false);
-    const native = new Set(sql(NATIVE_SQL).map(r => String(r.id)));
+    let snapshot = t3Snapshot;
+    if (!snapshot || snapshot.version !== version) {
+      const { buckets } = toBuckets(sql(turnsSql(since)), prices, false);
+      const native = new Set(sql(NATIVE_SQL).map(r => String(r.id)));
+      snapshot = { version, buckets, native };
+      t3Snapshot = t3Version(since) === version ? snapshot : null;
+    }
+    const { buckets, native } = snapshot;
     const first = dayOf(Date.now() - 6 * 86400000);
     const local = outsideT3(state, native, first, prices);
     const out = {};
@@ -205,13 +259,40 @@ function emit() {
 }
 
 scan();
-emit();
 if (process.argv.includes("--watch")) {
-  let soon = null;
-  const later = () => { clearTimeout(soon); soon = setTimeout(() => { scan(); emit(); }, 1500); };
-  let watching = 0;
-  for (const dir of Object.values(ROOTS).flat()) {
-    try { watch(dir, { recursive: true }, later); watching++; } catch {}
+  let soon = null, full = false, watching = 0;
+  const pending = new Map();
+  function flush() {
+    clearTimeout(soon);
+    soon = null;
+    scan(full ? null : pending);
+    full = false;
+    pending.clear();
+    emit();
   }
-  setInterval(() => { if (!watching) scan(); emit(); }, watching ? 60000 : 15000);
+  function later(dir, event, name) {
+    const path = name && join(dir, String(name));
+    if (event !== "change" || !path || !Object.hasOwn(state.files, path) || !path.startsWith(dir + "/")) {
+      full = true;
+    } else {
+      if (!pending.has(dir)) pending.set(dir, new Set());
+      pending.get(dir).add(path);
+    }
+    if (!soon) soon = setTimeout(flush, 1500);
+  }
+  for (const dir of Object.values(ROOTS).flat()) {
+    try {
+      const watcher = watch(dir, { recursive: true }, (event, name) => later(dir, event, name));
+      watcher.on("error", () => { watcher.close(); watching--; later(dir); });
+      watching++;
+    } catch {}
+  }
+  let ticks = 0, lastDay = dayOf(Date.now());
+  setInterval(() => {
+    const today = dayOf(Date.now());
+    if (!watching || today !== lastDay || ++ticks % 5 === 0) { full = true; flush(); }
+    else emit();
+    lastDay = today;
+  }, watching ? 60000 : 15000);
 }
+emit();

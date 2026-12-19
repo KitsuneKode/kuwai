@@ -45534,12 +45534,14 @@
    "name": "",
    "panel": "IslandBar",
    "window": true,
+   "noWindow": true,
    "kind": "typical",
    "wordless": true,
    "workspace": {
     "hasFullscreen": true
    },
    "expectWindow": {
+    "visible": false,
     "screenFullscreen": true,
     "peekHere": false,
     "overFilm": false,
@@ -76843,12 +76845,14 @@
    "name": "",
    "panel": "IslandBar",
    "window": true,
+   "noWindow": true,
    "kind": "typical",
    "wordless": true,
    "workspace": {
     "hasFullscreen": true
    },
    "expectWindow": {
+    "visible": false,
     "screenFullscreen": true,
     "exclusiveZone": 0,
     "bannerHere": false,
@@ -76947,12 +76951,14 @@
    "name": "",
    "panel": "IslandBar",
    "window": true,
+   "noWindow": true,
    "kind": "typical",
    "wordless": true,
    "workspace": {
     "hasFullscreen": true
    },
    "expectWindow": {
+    "visible": false,
     "screenFullscreen": true,
     "exclusiveZone": 0,
     "deviceHere": false,

@@ -191,3 +191,18 @@ def test_symlinked_relocated_xdg_dir_stays_denied(tmp_path, monkeypatch):
         kuwai_files.read(link_cfg / "kuwai/secrets/key.txt")
     with pytest.raises(kuwai_files.FileError):
         kuwai_files.read(secret)
+
+
+@needs_rg
+@pytest.mark.parametrize("op", ["find", "grep"])
+def test_search_fails_closed_if_a_protected_root_moves(tree, monkeypatch, op):
+    original = kuwai_files.is_secret
+    destination = tree / "src"
+
+    def move(*args):
+        monkeypatch.setenv("XDG_CONFIG_HOME", str(destination))
+        return original(*args)
+
+    monkeypatch.setattr(kuwai_files, "is_secret", move)
+    with pytest.raises(kuwai_files.FileError, match="Protected paths changed"):
+        getattr(kuwai_files, op)("*" if op == "find" else "NEEDLE", tree)

@@ -25,6 +25,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 MIB = 1 << 20
 BUDGETS = {
@@ -57,7 +58,7 @@ def kind_of(head):
     return "text"
 
 
-def read_capped(stream, cap=READ_CAP, chunk=1 << 16):
+def read_capped(stream, cap=None, chunk=1 << 16):
     """Up to cap + 1 bytes kept (none for a negative cap); the rest read and dropped. Returns (data, total size)."""
     buf = bytearray()
     total = 0
@@ -66,10 +67,12 @@ def read_capped(stream, cap=READ_CAP, chunk=1 << 16):
         if not block:
             break
         total += len(block)
-        room = cap + 1 - len(buf)
+        if cap is None and total >= 16:
+            cap = BUDGETS[kind_of(bytes(buf) + block[:16])]["item"]
+        room = (READ_CAP if cap is None else cap) + 1 - len(buf)
         if room > 0:
             buf += block[:room]
-    return bytes(buf), total
+    return buf, total
 
 
 def drain(stream):
@@ -146,6 +149,24 @@ def offered_types():
     return r.stdout.decode("utf-8", "replace").splitlines()
 
 
+def delete_entries(ids):
+    if not ids:
+        return set()
+    result = run(["cliphist", "delete"], data="".join(f"{i}\t\n" for i in ids).encode())
+    if len(ids) == 1:
+        return set(ids) if result and result.returncode == 0 else set()
+    listing = run(["cliphist", "list"])
+    if listing is None or listing.returncode:
+        return set()
+    remaining = set(live_ids(listing.stdout.decode("utf-8", "replace"))).intersection(ids)
+    deleted = set(ids) - remaining
+    for i in remaining:
+        result = run(["cliphist", "delete"], data=f"{i}\t\n".encode())
+        if result and result.returncode == 0:
+            deleted.add(i)
+    return deleted
+
+
 def store(stream, cache, ledger_path, env=None):
     """One copy in. Returns what happened, for the log and the tests."""
     env = os.environ if env is None else env
@@ -185,13 +206,11 @@ def store(stream, cache, ledger_path, env=None):
     ledger = read_ledger(ledger_path)
     if live:
         ledger[live[0]] = (kind, size)
-    gone = evict(live, ledger)
-    for i in gone:
-        run(["cliphist", "delete"], data=f"{i}\t\n".encode())
-        ledger.pop(i, None)
+    gone = delete_entries(evict(live, ledger))
+    if gone:
         thumbs = os.path.join(cache, "thumbs")
-        for name in os.listdir(thumbs) if os.path.isdir(thumbs) else ():
-            if name.split(".", 1)[0] == i:
+        for name in os.listdir(thumbs) if not os.path.islink(thumbs) and os.path.isdir(thumbs) else ():
+            if name.split(".", 1)[0] in gone:
                 try:
                     os.unlink(os.path.join(thumbs, name))
                 except OSError:
@@ -201,10 +220,37 @@ def store(stream, cache, ledger_path, env=None):
     return "stored" + (f" evicted {len(gone)}" if gone else "")
 
 
+def sweep(cache):
+    stamp = os.path.join(cache, ".swept")
+    now = time.time()
+    try:
+        try:
+            if 0 <= now - os.lstat(stamp).st_mtime < 3600:
+                return
+        except FileNotFoundError:
+            os.mkdir(stamp, 0o700)
+        for folder, days in (("thumbs", 7), ("open", 1), ("edit", 1)):
+            try:
+                directory = os.open(os.path.join(cache, folder), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            except OSError:
+                continue
+            try:
+                with os.scandir(directory) as files:
+                    for entry in files:
+                        if entry.is_file(follow_symlinks=False) and now - entry.stat(follow_symlinks=False).st_mtime > days * 86400:
+                            os.unlink(entry.name, dir_fd=directory)
+            finally:
+                os.close(directory)
+        os.utime(stamp, follow_symlinks=False)
+    except OSError:
+        pass
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if len(argv) == 3 and argv[0] == "store":
         what = store(sys.stdin.buffer, argv[1], argv[2])
+        sweep(argv[1])
         if what not in ("stored", "same", "blank", "empty"):
             print(f"kuwai-clip store: {what}", file=sys.stderr)
         return 0

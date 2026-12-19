@@ -172,3 +172,26 @@ def test_shell_auth_has_no_auth_pending_or_summon_files():
     assert 'command: ["setpriv", "--pdeathsig", "TERM", "--", root.ctlBin, "serve"]' in src
     theme = (ROOT / "shell-auth/config/Theme.qml").read_text()
     assert "../assets/fonts/" in theme
+
+
+def test_watcher_before_server_and_idle_termination(tmp_path):
+    import select
+
+    sock = tmp_path / "kuwai/auth.sock"
+    env = _clean_env(sock)
+    watcher = subprocess.Popen([CTL, "watch"], env=env, stdout=subprocess.PIPE)
+    srv = None
+    try:
+        assert select.select([watcher.stdout], [], [], 3)[0]
+        assert json.loads(watcher.stdout.readline())["pid"] == ""
+        srv = subprocess.Popen([CTL, "serve"], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        assert select.select([watcher.stdout], [], [], 3)[0]
+        assert json.loads(watcher.stdout.readline())["pid"] == str(os.getpid())
+        srv.terminate()
+        assert srv.wait(timeout=2) == 0
+        assert not sock.exists()
+    finally:
+        for proc in (watcher, srv):
+            if proc and proc.poll() is None:
+                proc.kill()
+                proc.wait(timeout=3)

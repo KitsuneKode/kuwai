@@ -41,7 +41,24 @@ describe("peeks wait while nobody can see them", () => {
 
   test("toasts stop counting down while away and pick up where they were", () => {
     const item = read("shell/services/NotifItem.qml");
-    expect(item).toMatch(/running: item\.popup && !item\.leaving && item\.expireMs > 0 && !Notifs\.held && !Notifs\.away/);
+    expect(item).toMatch(/counting: popup && !leaving && expireMs > 0 && !Notifs\.held && !Notifs\.away/);
+    let now = 100;
+    const expiry = { running: false, interval: 0, restart() { this.running = true; }, stop() { this.running = false; } };
+    const m = functions("shell/services/NotifItem.qml", ["syncExpiry", "timeLeft"], {
+      Date: { now: () => now }, expiry, expirySince: 0, remaining: 5500, counting: true
+    });
+    m.syncExpiry();
+    expect(expiry.interval).toBe(5500);
+    now += 1250;
+    m.counting = false;
+    m.syncExpiry();
+    expect(expiry.running).toBe(false);
+    now += 60000;
+    m.counting = true;
+    m.syncExpiry();
+    expect(expiry.interval).toBe(4250);
+    now += 4200;
+    expect(m.timeLeft()).toBe(50);
   });
 });
 
@@ -89,7 +106,7 @@ describe("a card tapped on the lock opens only that card, only now", () => {
     const fields = Array.from(source.matchAll(/property \w+ (\w+)/g), m => [m[1], undefined]);
     const notification = { id: 7, actions: [], body: "Original" };
     const m = functions(path, ["apply", "refresh", "absorb"], {
-      ...Object.fromEntries(fields), ...mail(), notification, bumps: 0, Triage,
+      ...Object.fromEntries(fields), ...mail(), notification, bumps: 0, Triage, syncExpiry() {},
       NotifAdapters: { adapt: n => ({ app: "Mail", body: n.body }), lastingIcon: () => "" },
       Notifs: { otpOf: () => "" }
     });

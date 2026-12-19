@@ -479,3 +479,37 @@ def test_stale_logind_idle_clears_when_the_shell_says_active():
     assert d.settle_logind_flags(False, False, True, False, True, True) == (True, False)
     assert d.settle_logind_flags(True, True, True, True, True, True) == (True, True)
     assert d.settle_logind_flags(False, True, False, False, True, False) == (True, False)
+
+
+def test_focus_includes_every_span_overlapping_the_day():
+    store = ScreenTimeStore(":memory:", desktop_dirs=[])
+    try:
+        db = store.conn
+        db.execute("insert into app values(1,'kitty','development')")
+        db.execute("insert into app values(2,'firefox','browser')")
+        db.execute("insert into capture_epoch values(1,'boot',1000000,2000000,'UTC')")
+        db.executemany("insert into segment values(1,?,?,?,'switch')",
+                       [(1000000, 31000000, 1), (5000000, 15000000, 2), (11000000, 12000000, 2)])
+        focus = store._focus_analytics(11000000, 26000000, 0, {}, [])
+        assert focus["longest_seconds"] == 15
+    finally:
+        store.close()
+
+
+def test_range_query_includes_older_long_spans_once_and_obeys_endpoints():
+    from lib.screentime.store import HOUR_US as hour, OVERLAPPING
+    store = ScreenTimeStore(":memory:", desktop_dirs=[])
+    try:
+        db = store.conn
+        db.execute("INSERT INTO app VALUES (1,'kitty','development')")
+        db.execute("INSERT INTO capture_epoch VALUES (1,'boot',?,?,'UTC')", (hour, 2 * hour))
+        spans = [(0, 6), (1, 4), (2, 3), (3, 6), (4, 5), (5, 6)]
+        db.executemany("INSERT INTO segment VALUES (1,?,?,1,'switch')",
+                       [(start * hour, end * hour) for start, end in spans])
+        for start in (4 * hour, 5 * hour - 1, 5 * hour, 5 * hour + 1):
+            end = start + hour
+            got = db.execute(OVERLAPPING + "SELECT su, eu FROM spans ORDER BY su", (start, end)).fetchall()
+            assert got == [((a + 1) * hour, (b + 1) * hour) for a, b in spans
+                           if (a + 1) * hour < end and (b + 1) * hour > start]
+    finally:
+        store.close()

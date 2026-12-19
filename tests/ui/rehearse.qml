@@ -387,6 +387,13 @@ ShellRoot {
             id: settle
             onTriggered: { try { stage.settled(); } catch (e) { stage.sceneFault(e); } }
         }
+        function checkWindow(s, win) {
+            if (!win) { sceneFault(s.id + ": missing window object"); return false; }
+            for (const k in (s.expectWindow || {})) {
+                if (win[k] !== s.expectWindow[k]) { sceneFault(s.id + ": expected " + k + " = " + s.expectWindow[k] + ", got " + win[k]); return false; }
+            }
+            return true;
+        }
         function settled() {
             const s = stage.scenes[stage.at];
             if (s.workspace) for (const w of RehearsalWindows.store.list) {
@@ -433,6 +440,7 @@ ShellRoot {
                 const wins = stage.windowsOf().filter(w => w.contentItem.width > 1 && w.contentItem.height > 1);
                 if (wins.length && stage.windowWaits < 8) { stage.windowWaits++; settle.interval = 250; settle.restart(); return; }
                 if (wins.length) { stage.sceneFault("scene " + s.id + ": expected no window, got " + wins.length); return; }
+                if (s.expectWindow && !stage.checkWindow(s, RehearsalWindows.store.list.find(w => w && w.contentItem && !w.visible))) return;
                 holder.width = 40; holder.height = 40;
                 holder.x = 0; holder.y = 0;
                 clipper.width = 40; clipper.height = 40;
@@ -440,9 +448,7 @@ ShellRoot {
             } else if (s.window && stage.ref !== clipper) {
                 const wins = stage.windowsOf().filter(w => w.contentItem.width > 1 && w.contentItem.height > 1);
                 if (!wins.length) { stage.sceneFault("scene " + s.id + ": " + s.panel + " opened no window"); return; }
-                for (const k in (s.expectWindow || {})) {
-                    if (wins[0][k] !== s.expectWindow[k]) { stage.sceneFault(s.id + ": expected " + k + " = " + s.expectWindow[k] + ", got " + wins[0][k]); return; }
-                }
+                if (!stage.checkWindow(s, wins[0])) return;
                 it = wins[0].contentItem;
                 const all = Array.from(it.children).filter(c => c.visible && c.width > 1 && c.height > 1);
                 const limit = 0.9 * it.width * it.height;

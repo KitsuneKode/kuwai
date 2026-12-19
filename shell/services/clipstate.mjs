@@ -189,7 +189,8 @@ export function hold(h, entries, pins, now, ms) {
         if (e.pin !== "") {
             const at = pins.findIndex(p => p.pin === e.pin);
             if (at >= 0 && !b.pins.some(p => p.pin === e.pin)) b.pins.push({ pin: e.pin, at: at, entry: pins[at] });
-        } else if (e.id !== "" && !seen[e.id] && b.ids.indexOf(e.id) < 0) {
+        } else if (e.id !== "" && !seen[e.id]) {
+            seen[e.id] = true;
             b.ids.push(e.id);
             if (e.secret) b.secrets.push(e.id);
         }

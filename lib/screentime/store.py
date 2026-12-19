@@ -18,7 +18,9 @@ from .identity import (
 )
 from .reducer import SWITCH_MIN_US
 
-SCHEMA = """
+HOUR_US = 3_600_000_000
+
+SCHEMA = f"""
 CREATE TABLE IF NOT EXISTS app (
   id INTEGER PRIMARY KEY,
   key TEXT NOT NULL UNIQUE,
@@ -47,6 +49,9 @@ CREATE TABLE IF NOT EXISTS segment (
   CHECK (end_us > start_us),
   PRIMARY KEY (epoch_id, start_us)
 ) STRICT, WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS segment_long ON segment(epoch_id, end_us)
+WHERE end_us - start_us > {HOUR_US};
 
 CREATE TABLE IF NOT EXISTS open_span (
   slot INTEGER PRIMARY KEY CHECK (slot = 1),
@@ -104,8 +109,27 @@ CREATE TABLE IF NOT EXISTS coverage_gap (
 VALID_STATES = ("active", "idle", "locked", "sleep", "paused", "agent")
 DEEP_FOCUS_MIN_S = 1500.0
 DEEP_FOCUS_MERGE_GAP_S = 120.0
+OVERLAPPING = f"""
+WITH spans(app_id, su, eu) AS (
+    SELECT s.app_id, e.anchor_utc_us + (s.start_us - e.anchor_mono_us),
+           e.anchor_utc_us + (s.end_us - e.anchor_mono_us)
+    FROM capture_epoch e
+    CROSS JOIN segment s ON s.epoch_id = e.id
+    WHERE s.start_us >= ?1 - e.anchor_utc_us + e.anchor_mono_us - {HOUR_US}
+      AND s.start_us < ?2 - e.anchor_utc_us + e.anchor_mono_us
+      AND s.end_us > ?1 - e.anchor_utc_us + e.anchor_mono_us
+    UNION ALL
+    SELECT s.app_id, e.anchor_utc_us + (s.start_us - e.anchor_mono_us),
+           e.anchor_utc_us + (s.end_us - e.anchor_mono_us)
+    FROM capture_epoch e
+    CROSS JOIN segment s INDEXED BY segment_long ON s.epoch_id = e.id
+    WHERE s.end_us - s.start_us > {HOUR_US}
+      AND s.start_us < ?1 - e.anchor_utc_us + e.anchor_mono_us - {HOUR_US}
+      AND s.end_us > ?1 - e.anchor_utc_us + e.anchor_mono_us
+)
+"""
+
 SCHEMA_VERSION = 1
-HOUR_US = 3_600_000_000
 
 
 def rejudge_segments(segs):
@@ -750,20 +774,14 @@ class ScreenTimeStore:
         return round(total_s / max(1, len(rows)), 1)
 
     def _focus_analytics(self, start_utc, end_utc, total_s, cats, hourly_series, *, live=None):
-        rows = list(self.conn.execute(
-            """
-            SELECT a.key, a.category,
-                   (e.anchor_utc_us + (s.start_us - e.anchor_mono_us)) AS su,
-                   (e.anchor_utc_us + (s.end_us - e.anchor_mono_us)) AS eu
-            FROM segment s
-            JOIN app a ON a.id = s.app_id
-            JOIN capture_epoch e ON e.id = s.epoch_id
-            WHERE (e.anchor_utc_us + (s.end_us - e.anchor_mono_us)) > ?
-              AND (e.anchor_utc_us + (s.start_us - e.anchor_mono_us)) < ?
+        rows = self.conn.execute(
+            OVERLAPPING + """
+            SELECT a.key, a.category, su, eu
+            FROM spans CROSS JOIN app a ON a.id = spans.app_id
             ORDER BY su ASC
             """,
             (start_utc, end_utc),
-        ).fetchall())
+        ).fetchall()
         if live and live["end_utc"] > start_utc and live["start_utc"] < end_utc:
             rows.append((live["key"], live["category"], live["start_utc"], live["end_utc"]))
             rows.sort(key=lambda r: r[2])
@@ -1121,31 +1139,20 @@ class ScreenTimeStore:
                 day_map[b_utc] = day_map.get(b_utc, 0.0) + used_us / 1_000_000
 
             cnt_row = self.conn.execute(
-                """
-                SELECT COUNT(*)
-                FROM segment s
-                JOIN capture_epoch e ON e.id = s.epoch_id
-                WHERE s.app_id = ?
-                  AND (MIN(e.anchor_utc_us + (s.end_us - e.anchor_mono_us), ?)
-                       - MAX(e.anchor_utc_us + (s.start_us - e.anchor_mono_us), ?)) >= 1000000
+                OVERLAPPING + """
+                SELECT COUNT(*) FROM spans
+                WHERE app_id = ?3 AND MIN(eu, ?2) - MAX(su, ?1) >= 1000000
                 """,
-                (app_id, today_end, today_start),
+                (today_start, today_end, app_id),
             ).fetchone()
             total_session_count = int(cnt_row[0]) if cnt_row else 0
 
             seg_rows = self.conn.execute(
-                """
-                SELECT (e.anchor_utc_us + (s.start_us - e.anchor_mono_us)) AS su,
-                       (e.anchor_utc_us + (s.end_us - e.anchor_mono_us)) AS eu
-                FROM segment s
-                JOIN capture_epoch e ON e.id = s.epoch_id
-                WHERE s.app_id = ?
-                  AND (e.anchor_utc_us + (s.end_us - e.anchor_mono_us)) > ?
-                  AND (e.anchor_utc_us + (s.start_us - e.anchor_mono_us)) < ?
-                ORDER BY su DESC
-                LIMIT 20
+                OVERLAPPING + """
+                SELECT su, eu FROM spans
+                WHERE app_id = ?3 ORDER BY su DESC LIMIT 20
                 """,
-                (app_id, today_start, today_end),
+                (today_start, today_end, app_id),
             ).fetchall()
             for su, eu in seg_rows:
                 c_su = max(su, today_start)

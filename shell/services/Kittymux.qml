@@ -389,24 +389,47 @@ Singleton {
     Process {
         running: true
         command: ["sh", "-c", "mkdir -p \"$1\" && chmod 700 \"$1\"", "sh", root.asksDir]
-        onExited: root.asksReady = true
+        onExited: code => root.asksReady = code === 0
     }
-    readonly property bool answererLive: root.asksReady && !Saver.locked && !Saver.showing && !Saver.sessionAway
+    readonly property bool answererLive: root.asksReady && (root.available || root.live || root.tabsLive) && !Saver.locked && !Saver.showing && !Saver.sessionAway
+    property bool markerReady: false
+    function heartbeat() {
+        if (!answererLive || answererBeat.running || answererCreate.running || answererDrop.running) return;
+        if (markerReady) answererBeat.running = true;
+        else answererCreate.running = true;
+    }
     Process {
         id: answererBeat
-        command: ["sh", "-c", "umask 077; [ ! -L \"$1\" ] && : > \"$1.tmp\" && mv -f \"$1.tmp\" \"$1\"", "sh", root.asksDir + "/.answerer"]
+        command: ["touch", "-h", "--", root.asksDir + "/.answerer"]
+        stderr: StdioCollector {}
+        onExited: code => {
+            if (root.answererLive && code !== 0) answererCreate.running = true;
+            else if (!root.answererLive) answererDrop.running = true;
+        }
+    }
+    Process {
+        id: answererCreate
+        command: ["sh", "-c", "umask 077; tmp=$(mktemp -- \"$1.tmp.XXXXXX\") && mv -fT -- \"$tmp\" \"$1\"", "sh", root.asksDir + "/.answerer"]
+        onExited: code => {
+            root.markerReady = root.answererLive && code === 0;
+            if (!root.answererLive) answererDrop.running = true;
+        }
     }
     Process {
         id: answererDrop
         command: ["rm", "-f", root.asksDir + "/.answerer"]
+        onExited: if (root.answererLive) Qt.callLater(root.heartbeat)
     }
     TickListener {
         every: "fiveSeconds"
         running: root.answererLive
         triggeredOnStart: true
-        onTriggered: if (!answererBeat.running) answererBeat.running = true
+        onTriggered: root.heartbeat()
     }
-    onAnswererLiveChanged: if (!answererLive && asksReady && !answererDrop.running) answererDrop.running = true
+    onAnswererLiveChanged: if (!answererLive && asksReady) {
+        markerReady = false;
+        if (!answererDrop.running) answererDrop.running = true;
+    }
     Component.onDestruction: if (asksReady) Quickshell.execDetached(["rm", "-f", root.asksDir + "/.answerer"])
     TickListener {
         every: "fiveSeconds"

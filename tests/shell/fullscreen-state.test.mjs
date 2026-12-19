@@ -68,8 +68,9 @@ describe("the island over a film", () => {
     test("a peek, the edge, a glance or a drop shelf lifts it, and closing one folds before it drops", () => {
         const bar = read("shell/modules/island/IslandBar.qml");
         const wants = bar.match(/readonly property bool filmWants:[^\n]*/)[0];
-        for (const k of ["panelHere", "notchMenuOpen", "grown", "cardHere", "askingMoment", "voxHere", "peeked", "filmPeek", "dropShelf.visible"])
+        for (const k of ["panelHere", "notchMenuOpen", "grown", "cardHere", "askingMoment", "voxHere", "peeked", "filmPeek", "dropShelf.open"])
             expect(wants).toContain(k);
+        expect(bar).toContain("visible: !filmRest || filmFolding || voxSat.out || recSat.out");
         const folding = bar.match(/readonly property bool filmFolding:[^\n]*/)[0];
         for (const k of ["sh.value > 1", "pv.value", "mv.value", "m.value", "nv.value", "bv.value", "dv.value", "wv.value"])
             expect(folding).toContain(k);

@@ -161,6 +161,9 @@ def serve():
         nonlocal stop
         stop = True
 
+    wake_read, wake_write = os.pipe2(os.O_NONBLOCK | os.O_CLOEXEC)
+    previous_wakeup = signal.set_wakeup_fd(wake_write)
+    sel.register(wake_read, selectors.EVENT_READ, ("signal", None))
     signal.signal(signal.SIGTERM, handle_sig)
     signal.signal(signal.SIGINT, handle_sig)
 
@@ -245,11 +248,19 @@ def serve():
                 if conn not in watchers and now - started >= CLIENT_IDLE_S:
                     drop_client(conn)
             try:
-                events = sel.select(timeout=0.5)
+                deadline = min(client_since.values(), default=None)
+                if deadline is not None:
+                    deadline += CLIENT_IDLE_S
+                if accept_paused_until:
+                    deadline = min(deadline or accept_paused_until, accept_paused_until)
+                events = sel.select(None if deadline is None else max(0, deadline - now))
             except InterruptedError:
                 continue
             for key, _ in events:
                 kind, meta = key.data
+                if kind == "signal":
+                    os.read(wake_read, 4096)
+                    break
                 if kind == "accept":
                     try:
                         conn, _ = srv.accept()
@@ -328,6 +339,9 @@ def serve():
                     else:
                         buffers[conn] = buf
     finally:
+        signal.set_wakeup_fd(previous_wakeup)
+        os.close(wake_read)
+        os.close(wake_write)
         for conn in list(buffers):
             drop_client(conn)
         try:
@@ -378,6 +392,33 @@ def client_request(payload):
         sock.close()
 
 
+def wait_for_socket(path):
+    import ctypes
+    import select
+
+    directory = os.path.dirname(os.path.abspath(path))
+    libc = ctypes.CDLL(None)
+    fd = -1
+    try:
+        os.makedirs(directory, mode=0o700, exist_ok=True)
+        fd = libc.inotify_init1(os.O_CLOEXEC | os.O_NONBLOCK)
+        create_or_move = 0x100 | 0x80 | 0x400 | 0x800
+        if fd >= 0 and libc.inotify_add_watch(fd, os.fsencode(directory), create_or_move) >= 0:
+            end = time.monotonic() + 30
+            while not os.path.lexists(path):
+                if not select.select([fd], [], [], max(0, end - time.monotonic()))[0]:
+                    return
+                if not os.read(fd, 65536) or not os.path.isdir(directory):
+                    return
+            return
+    except (OSError, AttributeError, ValueError):
+        pass
+    finally:
+        if fd >= 0:
+            os.close(fd)
+    time.sleep(1.0)
+
+
 def watch():
     path = socket_path()
     empty = {"pending": "", "screen": "", "pid": "", "state": ""}
@@ -395,7 +436,10 @@ def watch():
             sock, spid = connect_verified(path, timeout=2.0)
         except (OSError, PermissionError):
             emit(empty)
-            time.sleep(1.0)
+            if os.path.lexists(path):
+                time.sleep(1.0)
+            else:
+                wait_for_socket(path)
             continue
         try:
             parent_pid = server_peer_info(spid)

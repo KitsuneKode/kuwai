@@ -240,9 +240,9 @@ Item {
         Component.onDestruction: if (panel.listView === shelf) panel.listView = null
         onCountChanged: Qt.callLater(panel.settleRows)
         onWidthChanged: { panel.toStart = true; Qt.callLater(panel.settleRows); }
-        anchors { left: parent.left; right: parent.right; top: head.bottom }
-        leftMargin: 16
-        rightMargin: 16
+        anchors { left: parent.left; right: parent.right; top: head.bottom; leftMargin: 1; rightMargin: 1 }
+        leftMargin: Theme.s4 - 1
+        rightMargin: Theme.s4 - 1
         height: panel.cardH
         orientation: ListView.Horizontal
         spacing: 8

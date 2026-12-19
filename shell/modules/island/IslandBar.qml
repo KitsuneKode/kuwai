@@ -294,6 +294,7 @@ Scope {
             readonly property string recSeat: !showBar || !outNow ? "alone" : recNeedW <= screenW ? "beside" : "below"
             implicitWidth: Math.max(maxWinW, voxSplit || voxSat.out ? Math.min(screenW, voxNeedW) : 0, recOut || recSat.out ? Math.min(screenW, recNeedW) : 0)
             implicitHeight: maxWinH
+            visible: !filmRest || filmFolding || voxSat.out || recSat.out
             exclusiveZone: showBar && !tucked && !screenFullscreen ? restH + top + (notch ? 2 : 6) : 0
             color: "transparent"
             WlrLayershell.namespace: "kuwai-islandbar"
@@ -627,7 +628,7 @@ Scope {
             Spring { id: wv; tier: win.voxWords ? win.grow : win.shrink; epsilon: 0.001; target: win.voxWords ? 1 : 0 }
             readonly property real voxWordsH: voxWords && surface.voxWordsLoader.item ? surface.voxWordsLoader.item.implicitHeight : 0
             property bool filmPeek: false
-            readonly property bool filmWants: panelHere || notchMenuOpen || grown || cardHere || askingMoment || voxHere || peeked || filmPeek || dropShelf.visible
+            readonly property bool filmWants: panelHere || notchMenuOpen || grown || cardHere || askingMoment || voxHere || peeked || filmPeek || dropShelf.open
             readonly property bool filmFolding: sh.value > 1 || pv.value > 0.01 || mv.value > 0.01 || m.value > 0.01 || nv.value > 0.01 || bv.value > 0.01 || dv.value > 0.01 || wv.value > 0.01
             readonly property bool overFilm: FilmState.overFilm({ fullscreen: screenFullscreen, wants: filmWants, folding: filmFolding })
             IslandFilmEdge { win: win }

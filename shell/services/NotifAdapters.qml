@@ -384,11 +384,12 @@ Singleton {
         if (row.app === Web.service(a.app) && row.app !== a.app) {
             n.expire();
         } else {
-            const remaining = row.remaining;
+            const remaining = row.timeLeft ? row.timeLeft() : row.remaining;
             row.letGo();
             row.notification = n;
             row.apply(n, a);
             row.remaining = remaining;
+            if (row.syncExpiry) row.syncExpiry();
         }
         return true;
     }
