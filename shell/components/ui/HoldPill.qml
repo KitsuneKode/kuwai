@@ -14,12 +14,18 @@ FocusScope {
     property bool keyHolding: false
     readonly property bool fired: commit.phase === "done"
     readonly property bool settled: fired && settledText !== "" && settleClock.running
-    readonly property bool pressing: area.pressed || keyHolding
+    property bool abandoned: false
+    readonly property bool pressing: (area.pressed && !abandoned) || keyHolding
+    function abort() {
+        if (area.pressed) abandoned = true;
+        if (commit.phase === "holding" || keyHolding) cancelHold("cancel");
+    }
+    onVisibleChanged: if (!visible) { abort(); prompt.active = false; }
     readonly property bool holding: enabled && !fired && pressing
     property var commit: Commit.initial(Commit.policy("hold", { holdMs: Theme.holdMs }))
     signal confirmed()
 
-    function begin() { if (enabled) keyHolding = true; }
+    function begin() { if (enabled && visible && !prompt.active) keyHolding = true; }
     function end() { keyHolding = false; }
     function rearm() { settleClock.stop(); commit = Commit.reset(commit); if (!holding) drain.restart(); }
     function send(event) {
@@ -64,7 +70,7 @@ FocusScope {
         drain.restart();
     }
     onActiveFocusChanged: if (!activeFocus && keyHolding) cancelHold("blur")
-    onEnabledChanged: if (!enabled && commit.phase === "holding") cancelHold("cancel")
+    onEnabledChanged: if (!enabled) { abort(); prompt.active = false; }
     Timer { id: fireAt; onTriggered: if (h.holding) h.send("timeout") }
     Timer { id: settleClock; interval: Theme.copiedMs; onTriggered: if (!h.pressing) h.rearm() }
     property real pulseScale: 1
@@ -142,6 +148,9 @@ FocusScope {
         enabled: h.enabled
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
+        onPressed: h.abandoned = false
+        onExited: if (pressed) h.abort()
+        onCanceled: h.abort()
     }
     Keys.onPressed: e => {
         if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) {
@@ -158,5 +167,25 @@ FocusScope {
     FocusRing { cornerRadius: h.height / 2 }
     Accessible.role: Accessible.Button
     Accessible.name: h.settled ? h.settledText : h.text
-    Accessible.onPressAction: if (h.enabled && !h.fired) h.confirmed()
+    Accessible.onPressAction: if (h.enabled && h.visible && !h.fired && !h.pressing) prompt.active = true
+    Loader {
+        id: prompt
+        active: false
+        sourceComponent: ConfirmationDialog {
+            parent: h.Window.window?.contentItem ?? h
+            returnFocus: h
+            property string intended: ""
+            title: intended + "?"
+            confirmLabel: "Confirm"
+            Component.onCompleted: {
+                intended = (h.Accessible.name || h.text).replace(/^Hold to /i, "");
+                open();
+            }
+            onConfirmed: {
+                if (h.visible && h.enabled && !h.fired && intended === (h.Accessible.name || h.text).replace(/^Hold to /i, ""))
+                    h.confirmed();
+            }
+            onClosed: prompt.active = false
+        }
+    }
 }

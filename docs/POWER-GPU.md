@@ -541,6 +541,30 @@ kuwai perf run w20 -- kuwai batch -- make -j16; kuwai perf run w100 -- kuwai bat
 kuwai perf compare ~/power-runs/2026-12-0*-swap*.txt
 ```
 
+**Pacing acceptance** (from 2026-12-19). Each report has a `[pacing]` section: per
+screen, the share of refreshes the probe missed (a gap of n refreshes misses n−1), the
+longest gap, and how much of the run its frames covered. A screen passes at most 1 %
+missed and no gap over 50 ms (`--max-missed-pct`, `--max-gap-ms`); a gap over a second
+fails it (a stall, or the screen was off: repeat the run if it was), and under 90 %
+coverage it is unmeasured, never passed. The gaps are frame callbacks unless most frames
+came back with a presentation time, and the section says which. `--gate` makes `run`
+and `ab` exit 1 on a failure and 3 on an unmeasured screen; `kuwai perf pacing FILE…`
+judges recorded reports again with other limits. Callback gaps estimate when the app
+could draw. They cannot establish which frames reached the screen. For an acceptance
+run, add `--require-presented` to `run --gate`, `ab --gate` or `pacing`. A verdict then
+needs presentation times for at least 95% of timing records, at least 30 intervals,
+and coverage of at least 95% of the run.
+
+**Hybrid GPU comparisons.** `gpu_card:` rows record each card's runtime-PM state and
+`gpu.<card>_<vendor>.awake_pct` how long it was awake during the run (from
+`runtime_active_time`, read without waking it). `compare` shows each case's median and,
+for two cases, `B-A` with `*` only when every run of one case is beyond every run of the
+other; runs whose workload failed are left out and named. It also names what differed
+between the cases or within one (kernel, power source, platform profile, EPP, scheduler,
+render GPU, screen modes, which card drives a screen), since any of them can move a
+GPU result more than the change being tested. Two rounds at least; with one run per
+case it says so.
+
 Keep 60 unless 100 has fewer `over_50ms` frames and less `hyprland.memory.full_pct`
 with the build no slower. Keep `session-noswap` unless `session.events.high` climbs
 (the caps are throttling) or the build gets OOM-killed.

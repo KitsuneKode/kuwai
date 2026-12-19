@@ -2,18 +2,68 @@
 
 Open the Sound view inside Controls (**`Super+Ctrl+Space` → Sound**) or right-click the media card in the island. It lists per-app PipeWire streams, output devices, input devices, and live microphone levels.
 
+The first section shows the current output, mute state and available
+devices. Select one by clicking or use Tab to reach the choices, Left
+and Right to move, and Enter or Space to switch. Home and End go to the
+ends of the list. Search accepts both the displayed name and device
+details. The master fader and application routing controls remain below.
+
+With a mixer strip focused, Left and Right move among strips and Up and
+Down adjust the selected fader. Enter or Space on a fader toggles mute.
+Menu or Shift+F10 opens the app’s output picker. Escape closes it.
+
+## When a saved DAC disappears
+
+Open **Settings → Sound** and expand the saved USB output. **Check** reads
+the USB and audio state once. **Check again** repeats that check after a
+reconnect. You can also run:
+
+```sh
+kuwai sound doctor
+kuwai sound doctor --json
+```
+
+Kuwai matches saved USB outputs against current audio sinks and USB
+product names. It uses the current boot's available kernel messages for
+last-known ports. A port problem is a clue about the connection. A port
+can have different devices attached at different times, and similar DACs
+can share names. A missing journal or a custom device name can limit
+identification. The check does not reset USB, restart audio services,
+start playback or change your route. Transient detection failures get
+up to three short retries after 250 ms, 750 ms and 1.5 s. A healthy output,
+an explicitly disabled profile or an ordinary unplug requires no retry.
+Checks stop after a bounded probe. The diagnostic also reports repeated
+parent hub disconnects and checks whether the running kernel has its module
+directory. The disconnect count includes deliberate unplugs.
+
+If two DACs vanish together, check the hub and its upstream connection.
+Avoid resetting a hub that also carries a keyboard or receiver. The shell
+never power cycles an input device. It waits for USB to enumerate the
+devices again, then resolves the audio route.
+
+* **Missing from USB** — connect the DAC directly to the computer. If
+  that works, test the hub and its upstream cable separately.
+* **USB detected without an audio card** — check the driver. If kernel
+  packages changed since boot, check whether the running kernel still
+  has its modules.
+* **Audio card without an output** — check the playback profile and
+  the audio service. An inactive card can have its profile set to Off.
+* **Available** — choose the device in Sound. If a single app still
+  uses another output, check that app’s output selector.
+
 ## Choosing the output: nothing jumps
 
 kuwai decides where sound plays so you don't have to, and never moves it to something new without asking.
 
 - **Something connects** (Bluetooth earbuds, a USB DAC): the notch asks **"Play through Sony WF-C510?"** with **Not now** and **Play**. Sound stays where it is until you say Play: the music never moves or stops while it asks. For Bluetooth the question is the one card for the connection; it carries the battery.
 - **The output playing goes away** (the earbuds switch off, the DAC is unplugged): the next output in your list that is here plays, and the notch says so once ("Playing on JA11"), in place of the Disconnected card. Tap the card for the other outputs that are here.
+- **Brief USB resets** restore the same previously playing output if it returns within eight seconds and the fallback is still selected. A manual choice in Sound cancels restoration. A longer disconnect follows the device’s connection policy. The fallback order alone does not switch to a returning DAC.
 - **HDMI** plugged in for a display never takes the sound unless you set it to.
 - **New devices start quiet**: the first time an output appears its volume is brought down to 30 % (Settings → Sound → First volume), so IEMs never start at full volume. After that each output keeps the volume WirePlumber restores for it; kuwai doesn't set it again.
 
 ### Settings → Sound
 
-**Outputs, best first** lists every output kuwai has seen, here or not, remembered by its stable PipeWire node name. Open one to set:
+**Outputs in fallback order** lists every output kuwai has seen, here or not, remembered by its stable PipeWire node name. Open one to set:
 
 - **When it connects**: Ask (the default), Always (switch to it as soon as it is here), or Never.
 - **EQ**: None or one of your EasyEffects output presets, for an output that is here. kuwai writes EasyEffects' own per-device autoload file, so EasyEffects loads it whenever that output plays; None loads an empty chain called "No effects". For the output playing it changes at once. An output seen for the first time with no file of its own gets None once, so another device's EQ never carries over to it.

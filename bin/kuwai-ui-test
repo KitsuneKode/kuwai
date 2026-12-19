@@ -75,6 +75,13 @@ def main():
             if args.backend != 'x11' or not 1 <= args.pixels <= 3:
                 parser.error('rendering needs --backend x11 and --pixels between 1 and 3')
             shutil.copy2(root/'tests/ui/fixtures/wall-busy.jpg', app/'shell/sample.jpg')
+            if shutil.which('fc-match'):
+                font = subprocess.run(['fc-match','-f','%{file}',':lang=ja:charset=65e5'], text=True, capture_output=True, timeout=5)
+                cjk = Path(font.stdout).resolve()
+                local = (Path.home()/'.local/share/fonts').resolve()
+                if cjk.is_relative_to(local) and cjk.suffix.lower() in ('.ttc','.otf','.ttf') and cjk.is_file() and cjk.stat().st_size < 32 * 1024 * 1024:
+                    (home/'data/fonts').mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(cjk, home/'data/fonts'/cjk.name)
         if args.case == 'voxhost':
             shutil.copytree(root/'tests/ui/fixtures/voxhost/quickshell', home/'data/voxtype/quickshell')
         if args.case in ('rehearse', 'dictation', 'voxpress', 'dialog-scrim'):
@@ -159,6 +166,8 @@ def main():
                 return 2
             env.update(QT_QPA_PLATFORM='xcb', QT_QUICK_BACKEND='rhi', QSG_RHI_BACKEND='opengl', DISPLAY=':99',
                        LIBGL_ALWAYS_SOFTWARE='true', __GLX_VENDOR_LIBRARY_NAME='mesa', __EGL_VENDOR_LIBRARY_FILENAMES=str(vendors[0]))
+        if args.case == 'rehearse':
+            env['KUWAI_SWEEP_ROOT'] = '/home/ada/Projects'
         if args.case == 'rendering':
             env['QT_SCALE_FACTOR'] = str(args.pixels)
             if args.stems != 'default':
@@ -174,7 +183,7 @@ def main():
             launch = 'mkdir -p /run/test; chmod 700 /run/test; ' + ('mkdir -p /run/test/kuwai /run/test/voxtype; printf idle > /run/test/voxtype/state; ' if args.case == 'voxpress' else '')
             if args.backend == 'x11':
                 launch += ('mkdir -p /tmp/.X11-unix; chmod 1777 /tmp/.X11-unix; '
-                           'Xvfb :99 -screen 0 ' + ('2640x1520x24 -extension RANDR' if args.case in ('rehearse', 'rendering') else '1600x1000x24' if args.case == 'dictation' else '1280x720x24') + ' -nolisten tcp >/out/xvfb.log 2>&1 & server=$!; '
+                           'Xvfb :99 -screen 0 ' + ('2640x1520x24 -extension RANDR' if args.case == 'rehearse' else '2640x1520x24' if args.case == 'rendering' else '1600x1000x24' if args.case == 'dictation' else '1280x720x24') + ' -nolisten tcp >/out/xvfb.log 2>&1 & server=$!; '
                            'i=0; while [ ! -S /tmp/.X11-unix/X99 ] && [ $i -lt 100 ]; do '
                            'kill -0 "$server" 2>/dev/null || exit 2; i=$((i+1)); sleep 0.02; done; '
                            '[ -S /tmp/.X11-unix/X99 ] || exit 2; ')

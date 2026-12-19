@@ -105,7 +105,7 @@ Item {
         NumberAnimation { target: card; property: "link"; to: 0; duration: Theme.cardUnlinkMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut }
     }
 
-    HoverHandler { onHoveredChanged: Moments.cardHeld = hovered }
+    HoverHandler { onHoveredChanged: Moments.cardHeld = hovered || Island.cardKeys }
     Accessible.role: Accessible.Button
     Accessible.name: card.item ? [card.item.title, card.item.state].filter(x => x).join(", ") : ""
     Accessible.description: card.item ? card.item.detail || "" : ""

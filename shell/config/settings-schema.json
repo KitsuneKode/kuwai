@@ -122,6 +122,18 @@
       "restartScope": "live"
     },
     {
+      "key": "quietPills",
+      "type": "boolean",
+      "default": true,
+      "section": "bar",
+      "label": "Group background activity",
+      "detail": "One pill per side. Hover to see the list or scroll to switch.",
+      "group": "",
+      "searchTerms": "group background activity one pill per side. hover to see the list or scroll to switch.",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
       "key": "workspaceCount",
       "type": "integer",
       "default": 5,
@@ -883,6 +895,56 @@
       "detail": "Secondary text brighter, edges stronger, the glass nearly opaque (less of what's behind shows through)",
       "group": "Seeing",
       "searchTerms": "increase contrast secondary text brighter, edges stronger, the glass nearly opaque (less of what's behind shows through)  seeing",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
+      "key": "reduceTransparency",
+      "type": "boolean",
+      "default": false,
+      "section": "motion",
+      "label": "Reduce transparency",
+      "detail": "Make glass surfaces opaque",
+      "group": "Seeing",
+      "searchTerms": "reduce transparency make glass surfaces opaque",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
+      "key": "largerTargets",
+      "type": "boolean",
+      "default": false,
+      "section": "motion",
+      "label": "Larger controls",
+      "detail": "Give buttons, sliders and switches more room",
+      "group": "Seeing",
+      "searchTerms": "larger controls give buttons, sliders and switches more room",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
+      "key": "focusZoom",
+      "type": "boolean",
+      "default": false,
+      "section": "motion",
+      "label": "Magnify keyboard focus",
+      "detail": "Show a larger copy of the focused control",
+      "group": "Seeing",
+      "searchTerms": "magnify keyboard focus show a larger copy of the focused control",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
+      "key": "holdDuration",
+      "type": "number",
+      "default": 800,
+      "min": 600,
+      "max": 2000,
+      "section": "motion",
+      "label": "Hold duration",
+      "detail": "Time to hold a button to confirm an action",
+      "group": "Seeing",
+      "searchTerms": "hold duration time to hold a button to confirm an action",
       "requires": [],
       "restartScope": "live"
     },

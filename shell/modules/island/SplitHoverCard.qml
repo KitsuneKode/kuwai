@@ -170,7 +170,7 @@ Item {
                 if (Updates.repoLive.length) out.push({ source: "", glyph: "", icon: "package", title: "Arch packages", state: String(Updates.repoLive.length), loud: false, tone: Theme.accent, panelTarget: "updates" });
                 if (Updates.aurLive.length) out.push({ source: "", glyph: "", icon: "cube", title: "AUR packages", detail: Updates.waitingReview ? Updates.waitingReview + " waiting review" : "", state: String(Updates.aurLive.length), loud: Updates.waitingReview > 0, tone: Updates.waitingReview > 0 ? Theme.orange : Theme.textSecondary, panelTarget: "updates" });
                 if (Updates.flatpak.length) out.push({ source: "", glyph: "", icon: "squares-four", title: "Flatpak apps", state: String(Updates.flatpak.length), loud: false, tone: Theme.textSecondary, panelTarget: "updates" });
-                if (Updates.restartPending) out.push({ source: "", glyph: "", icon: "arrow-clockwise", title: "Restart when ready", detail: Updates.restartSummary || "", state: "Ready", loud: false, tone: Theme.orange, panelTarget: "updates" });
+                if (Updates.restartPending) out.push({ source: "", glyph: "", icon: "arrow-clockwise", title: Updates.restartReview ? "Review update" : "Restart when ready", detail: Updates.restartSummary || "", state: Updates.restartReview ? "Check" : "Ready", loud: false, tone: Theme.orange, panelTarget: "updates" });
                 if (Sweep.fresh) out.push({ source: "", glyph: "", icon: "broom", title: "Reclaimable build files", detail: Sweep.tip || "", state: Sweep.compact, loud: false, tone: Theme.textSecondary, panelTarget: "sweep" });
             }
             return out.slice(0, 6);

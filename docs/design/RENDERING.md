@@ -106,6 +106,23 @@ Accurate workflows select the profile. `kuwai screen DP-3 icc always` extends
 selection to other SDR presets except Game. Use the name from
 `kuwai screen list` and switch back with `kuwai screen DP-3 icc creator`.
 
+`kuwai display profile verify --screen DP-3` reads the installed profile
+and the panel's EDID: it says whether the profile records this unit (an
+`EDID_md5`, or model and serial, in its `meta` tag as DisplayCAL and colord
+write them), another unit, or nothing. Install refuses a profile that
+names another unit or model unless given `--any-panel`. To check accuracy,
+read fresh patches from the panel with ArgyllCMS `dispread` (same monitor
+settings, the profile's calibration curves loaded if it has any) and add
+`--measurements read.ti3`. LittleCMS predicts each patch from the profile
+(relative colorimetric, D50) and the measured XYZ is adapted from the
+measured white with Bradford. The report gives CIEDE2000 mean, 95th
+percentile and maximum, the measured white (xy, approximate CCT,
+luminance) and contrast. It exits 1 when the mean exceeds 1.0 or the
+95th percentile exceeds 2.0 (`--max-mean`, `--max-p95`). If the
+measurements are the profile's own build patches (its `targ` tag), the
+report says so: that checks the fit, not the panel today. Nothing here
+calibrates, and without measurements accuracy is reported as unmeasured.
+
 Selection describes the requested configuration. Check actual output with
 a colorimeter and a color-managed reference viewer. The presets cannot
 certify a white point, gamut or transfer function. Choose the project and
@@ -177,3 +194,77 @@ attaches a small frame probe to each screen. Compare equal-length runs with
 `kuwai perf compare`. A late callback exceeds 1.5 refresh intervals.
 Presentation gaps use the subset of frames timed by the compositor.
 Neither metric counts dropped frames in a video editor.
+
+## Move between windows and the island
+
+Hold Super to find the current bindings, including personal overrides.
+Super+Tab opens the overview. Alt+Tab switches windows and Super+Ctrl+Tab
+limits the list to the current workspace. Super+wheel visits occupied
+workspaces. Super+Alt+Tab moves to the next display.
+
+Super+Ctrl+Enter gives the current prompt keyboard focus. On the sound
+prompt, Left selects **Not now**, Right selects **Play**, Enter activates
+the selection and Down opens Sound. Escape dismisses the prompt. Clicking
+the title also opens Sound. Without a prompt, the shortcut reaches
+notifications, grouped activity or the island menu. Press it again to leave.
+For the tray, open Controls with Super+Ctrl+Space and Tab to an icon.
+Use Enter to activate it or Shift+F10 to open its menu.
+
+In **Bar & Island**, turn off **Group background activity** to see more
+individual pills. With grouping on, hover to inspect the list and scroll
+to change items. With keyboard focus, use Left and Right to step through
+the group and Enter to open an item.
+
+## Fit windows on any display
+
+The current monitor's usable area determines each resize step. The same
+shortcuts work on portrait, fractional and offset displays. The operations
+affect the active workspace. A second screen keeps its own layout.
+
+| Goal | Keyboard | Pointer |
+| --- | --- | --- |
+| Maximize or restore the window, keeping the bar | Super+Shift+F | Super+middle click |
+| Change width | Super+Alt+Left or Right | Super+Alt+wheel |
+| Change height | Super+Alt+Up or Down | Super+right drag |
+| Fit all scrolling columns, including hidden ones | Super+Alt+A | Super+Alt+middle click |
+
+Super+Ctrl+Alt+L switches between scrolling and split tiles. In split
+tiles, drag the divider to trade space between neighbors. Scrolling lets
+columns extend past the screen and can recenter them. New columns start
+at half width and a lone column fills the workspace. Super+Alt+F pairs
+the focused column with a neighbor. Super+Alt+E fits visible columns and
+Ctrl+Alt+F fills the screen with the current column.
+
+For repeated adjustments, enter resize mode with Super+Ctrl+S. Use the
+arrows or H/J/K/L, holding Shift for larger steps. In scrolling mode,
+A fits all columns, V fits visible columns and F fills the current column.
+Enter or Escape leaves resize mode. Super+Alt+L cycles all layouts,
+including one window at a time and floating.
+
+## Accessibility and safe display previews
+
+In **Accessibility & Motion**, choose **Reduce transparency**, **Larger
+controls**, **Magnify keyboard focus** or a hold duration from 0.6 to 2
+seconds. Focus magnification shows a larger copy of the focused shell
+control when there is space above or below it. External applications keep
+their own zoom settings.
+
+**Displays → Preview saved** temporarily uses the monitor rule's scale
+and refresh rate together. The equivalent command is `kuwai screen NAME
+preview`. Use `kuwai screen list` to identify the connector. Keep the change
+within 16 seconds or the previous pair returns. Each screen has its own
+deadline. A confirmation for an older preview cannot accept a newer one.
+The CLI's `reset` command immediately removes overrides.
+
+Run `bin/kuwai-render-check --recovery --out "$out/recovery"` with a fresh
+output directory to exercise automatic rollback on one of three virtual
+outputs. The report records all three scales before, during and after the
+timeout. This check needs Zenity. The rendering sheet includes multilingual
+samples. The contrast numbers describe captured swatches. Inspect the
+glyphs for missing characters and clipped lines separately.
+
+Use `kuwai perf run editing --seconds 60 --gate --require-presented` for
+a strict check. It requires at least 30 presentation intervals, timestamps
+for 95% of frames and 95% time coverage. With insufficient presentation
+feedback, the result is unmeasured. Callback timing alone cannot verify
+the physical refresh cadence.

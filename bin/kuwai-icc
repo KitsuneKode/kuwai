@@ -1,21 +1,55 @@
 #!/usr/bin/env python3
+"""kuwai display profile: check, install and verify measured RGB display profiles.
+
+  check FILE                      the file is a readable RGB display profile
+  install SCREEN FILE             import it for this panel (refused when it names another unit)
+  verify [FILE] [--screen SCREEN] [--measurements TI3] [--json]
+      what the profile records, whether it was made on this panel (EDID), and, given a
+      fresh colorimeter read of device RGB patches (ArgyllCMS .ti3), how far the profile's
+      prediction is from what the panel shows today (CIEDE2000). Nothing here calibrates:
+      without measurements the colour accuracy stays unmeasured."""
 import argparse
+import ctypes
+import ctypes.util
+import datetime
+import hashlib
 import io
 import json
+import math
 import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
+
+SYS = Path(os.environ.get("KUWAI_ICC_SYS", "/sys"))
+MAX_ICC = 16 * 1024 * 1024
+MAX_TI3 = 8 * 1024 * 1024
+D50 = (0.9642, 1.0, 0.8249)
+BRADFORD = ((0.8951, 0.2664, -0.1614), (-0.7502, 1.7135, 0.0367), (0.0389, -0.0685, 1.0296))
+BRADFORD_INV = ((0.9869929, -0.1470543, 0.1599627), (0.4323053, 0.5183603, 0.0492912), (-0.0085287, 0.0400428, 0.9684867))
+TYPE_RGB_DBL = (1 << 22) | (4 << 16) | (3 << 3)
+TYPE_LAB_DBL = (1 << 22) | (10 << 16) | (3 << 3)
+RELATIVE = 1
+NOOPTIMIZE = 0x0100
+MIN_PATCHES = 8
+
+
+def read_capped(path, cap):
+    if not path.is_file():
+        raise ValueError(f"Choose a regular file: {path.name}")
+    with path.open("rb") as source:
+        data = source.read(cap + 1)
+    if len(data) > cap:
+        raise ValueError(f"{path.name} is too large.")
+    return data
 
 
 def validate(path):
     from PIL import ImageCms
-    if not path.is_file():
-        raise ValueError("Choose a regular ICC file.")
-    with path.open("rb") as source:
-        data = source.read(16 * 1024 * 1024 + 1)
-    if not 132 <= len(data) <= 16 * 1024 * 1024 or int.from_bytes(data[:4], "big") != len(data) or data[36:40] != b"acsp":
+    data = read_capped(path, MAX_ICC)
+    if not 132 <= len(data) or int.from_bytes(data[:4], "big") != len(data) or data[36:40] != b"acsp":
         raise ValueError("Invalid ICC header or size.")
     profile = ImageCms.ImageCmsProfile(io.BytesIO(data))
     if profile.profile.device_class != "mntr" or profile.profile.xcolor_space != "RGB ":
@@ -27,23 +61,333 @@ def validate(path):
     return data
 
 
-def target(screen):
+def tag_table(data):
+    if len(data) < 132:
+        return {}
+    count = int.from_bytes(data[128:132], "big")
+    if count > (len(data) - 132) // 12:
+        return {}
+    tags = {}
+    for i in range(count):
+        entry = data[132 + 12 * i:144 + 12 * i]
+        off, size = int.from_bytes(entry[4:8], "big"), int.from_bytes(entry[8:12], "big")
+        if off + size <= len(data) and size >= 8:
+            tags.setdefault(entry[:4].decode("latin-1"), data[off:off + size])
+    return tags
+
+
+def utf16(blob, off, size):
+    if size == 0 or off + size > len(blob) or size % 2:
+        return ""
+    return blob[off:off + size].decode("utf-16-be", "replace")
+
+
+def meta_dict(tags):
+    blob = tags.get("meta", b"")
+    if blob[:4] != b"dict" or len(blob) < 16:
+        return {}
+    count, rec = int.from_bytes(blob[8:12], "big"), int.from_bytes(blob[12:16], "big")
+    if rec not in (16, 24, 32) or 16 + count * rec > len(blob):
+        return {}
+    out = {}
+    for i in range(count):
+        r = blob[16 + i * rec:16 + i * rec + 16]
+        fields = [int.from_bytes(r[j:j + 4], "big") for j in range(0, 16, 4)]
+        name, value = utf16(blob, fields[0], fields[1]), utf16(blob, fields[2], fields[3])
+        if name:
+            out[name] = value
+    return out
+
+
+def header_date(data):
+    try:
+        y, mo, d, h, mi, s = (int.from_bytes(data[24 + 2 * i:26 + 2 * i], "big") for i in range(6))
+        return datetime.datetime(y, mo, d, h, mi, s)
+    except ValueError:
+        return None
+
+
+def edid_for(screen):
+    if not re.fullmatch(r"[A-Za-z0-9-]{1,64}", screen or ""):
+        return None
+    for path in sorted((SYS / "class/drm").glob(f"card[0-9]*-{screen}/edid")):
+        try:
+            raw = path.read_bytes()[:32768]
+        except OSError:
+            continue
+        if len(raw) >= 128 and raw[:8] == b"\x00\xff\xff\xff\xff\xff\xff\x00":
+            return raw
+    return None
+
+
+def edid_identity(raw):
+    v = int.from_bytes(raw[8:10], "big")
+    out = {"md5": hashlib.md5(raw).hexdigest(),
+           "manufacturer": "".join(chr(((v >> s) & 31) + 64) for s in (10, 5, 0)),
+           "product": int.from_bytes(raw[10:12], "little"),
+           "serial_number": int.from_bytes(raw[12:16], "little"), "name": "", "serial": ""}
+    for base in (54, 72, 90, 108):
+        d = raw[base:base + 18]
+        if d[:3] == b"\x00\x00\x00" and d[3] in (0xFC, 0xFF):
+            text = d[5:18].split(b"\x0a", 1)[0].decode("cp437", "replace").strip()
+            out["name" if d[3] == 0xFC else "serial"] = text
+    return out
+
+
+def same(a, b):
+    return bool(a) and bool(b) and a.strip().lower() == b.strip().lower()
+
+
+def panel_match(meta, panel):
+    if panel is None:
+        return "unreadable", "This panel's EDID is unreadable, so the profile's origin cannot be checked."
+    recorded = {k: meta.get(k, "") for k in ("EDID_md5", "EDID_model", "EDID_serial", "EDID_mnft")}
+    if not any(recorded.values()):
+        return "unrecorded", "The profile records no panel identity. Only you know which panel it was measured on."
+    serials = [s for s in (panel["serial"], str(panel["serial_number"]) if panel["serial_number"] else "") if s]
+    if same(recorded["EDID_md5"], panel["md5"]):
+        return "same", "The profile was measured on this panel (EDID matches)."
+    if recorded["EDID_mnft"] and not same(recorded["EDID_mnft"], panel["manufacturer"]):
+        return "other", f"The profile was measured on a {recorded['EDID_mnft']} display, not this {panel['manufacturer']} panel."
+    if recorded["EDID_model"] and panel["name"] and not same(recorded["EDID_model"], panel["name"]):
+        return "other", f"The profile was measured on a {recorded['EDID_model']}, not this {panel['name']}."
+    if recorded["EDID_serial"] and serials:
+        if any(same(recorded["EDID_serial"], s) for s in serials):
+            return "same", "The profile was measured on this unit (serial matches; its EDID has changed since, so check the monitor's settings)."
+        return "other", "The profile was measured on another unit of this model. Panels of one model differ."
+    return "model", "The profile names this model but not the unit. Panels of one model differ."
+
+
+def lcms():
+    name = ctypes.util.find_library("lcms2") or "liblcms2.so.2"
+    lib = ctypes.CDLL(name)
+    lib.cmsOpenProfileFromMem.restype = ctypes.c_void_p
+    lib.cmsOpenProfileFromMem.argtypes = (ctypes.c_char_p, ctypes.c_uint32)
+    lib.cmsCreateLab4Profile.restype = ctypes.c_void_p
+    lib.cmsCreateLab4Profile.argtypes = (ctypes.c_void_p,)
+    lib.cmsCreateTransform.restype = ctypes.c_void_p
+    lib.cmsCreateTransform.argtypes = (ctypes.c_void_p, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_uint32, ctypes.c_uint32, ctypes.c_uint32)
+    lib.cmsDoTransform.argtypes = (ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint32)
+    lib.cmsDeleteTransform.argtypes = (ctypes.c_void_p,)
+    lib.cmsCloseProfile.argtypes = (ctypes.c_void_p,)
+    return lib
+
+
+def predict_lab(data, rgbs):
+    lib = lcms()
+    src = lib.cmsOpenProfileFromMem(data, len(data))
+    lab = lib.cmsCreateLab4Profile(None)
+    xf = lib.cmsCreateTransform(src, TYPE_RGB_DBL, lab, TYPE_LAB_DBL, RELATIVE, NOOPTIMIZE) if src and lab else None
+    try:
+        if not xf:
+            raise ValueError("LittleCMS cannot build this profile's RGB to Lab transform.")
+        n = len(rgbs)
+        inp = (ctypes.c_double * (3 * n))(*[c for rgb in rgbs for c in rgb])
+        out = (ctypes.c_double * (3 * n))()
+        lib.cmsDoTransform(xf, inp, out, n)
+        return [tuple(out[3 * i:3 * i + 3]) for i in range(n)]
+    finally:
+        if xf:
+            lib.cmsDeleteTransform(xf)
+        for p in (src, lab):
+            if p:
+                lib.cmsCloseProfile(p)
+
+
+def mat(m, v):
+    return tuple(sum(m[i][j] * v[j] for j in range(3)) for i in range(3))
+
+
+def adapt(xyz, white):
+    src, dst = mat(BRADFORD, white), mat(BRADFORD, D50)
+    cone = mat(BRADFORD, xyz)
+    return mat(BRADFORD_INV, tuple(cone[i] * dst[i] / src[i] for i in range(3)))
+
+
+def lab_d50(xyz):
+    def f(t):
+        return t ** (1 / 3) if t > 216 / 24389 else (24389 / 27 * t + 16) / 116
+    fx, fy, fz = (f(xyz[i] / D50[i]) for i in range(3))
+    return (116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz))
+
+
+def de2000(lab1, lab2):
+    L1, a1, b1 = lab1
+    L2, a2, b2 = lab2
+    c_bar = (math.hypot(a1, b1) + math.hypot(a2, b2)) / 2
+    g = 0.5 * (1 - math.sqrt(c_bar ** 7 / (c_bar ** 7 + 25 ** 7)))
+    a1p, a2p = a1 * (1 + g), a2 * (1 + g)
+    c1p, c2p = math.hypot(a1p, b1), math.hypot(a2p, b2)
+    h1p = math.degrees(math.atan2(b1, a1p)) % 360 if c1p else 0.0
+    h2p = math.degrees(math.atan2(b2, a2p)) % 360 if c2p else 0.0
+    dl, dc = L2 - L1, c2p - c1p
+    dh = 0.0
+    if c1p * c2p:
+        dh = h2p - h1p
+        if dh > 180:
+            dh -= 360
+        elif dh < -180:
+            dh += 360
+    dH = 2 * math.sqrt(c1p * c2p) * math.sin(math.radians(dh / 2))
+    l_bar, cp_bar = (L1 + L2) / 2, (c1p + c2p) / 2
+    if c1p * c2p == 0:
+        h_bar = h1p + h2p
+    elif abs(h1p - h2p) <= 180:
+        h_bar = (h1p + h2p) / 2
+    else:
+        h_bar = (h1p + h2p + 360) / 2 if h1p + h2p < 360 else (h1p + h2p - 360) / 2
+    t = (1 - 0.17 * math.cos(math.radians(h_bar - 30)) + 0.24 * math.cos(math.radians(2 * h_bar))
+         + 0.32 * math.cos(math.radians(3 * h_bar + 6)) - 0.20 * math.cos(math.radians(4 * h_bar - 63)))
+    sl = 1 + 0.015 * (l_bar - 50) ** 2 / math.sqrt(20 + (l_bar - 50) ** 2)
+    sc, sh = 1 + 0.045 * cp_bar, 1 + 0.015 * cp_bar * t
+    rt = (-2 * math.sqrt(cp_bar ** 7 / (cp_bar ** 7 + 25 ** 7))
+          * math.sin(math.radians(60 * math.exp(-(((h_bar - 275) / 25) ** 2)))))
+    return math.sqrt((dl / sl) ** 2 + (dc / sc) ** 2 + (dH / sh) ** 2 + rt * (dc / sc) * (dH / sh))
+
+
+def cgats(text):
+    fields, rows, keywords, mode = [], [], {}, ""
+    for line in text.splitlines():
+        s = line.strip()
+        if not s or s.startswith("#"):
+            continue
+        if s in ("BEGIN_DATA_FORMAT", "END_DATA_FORMAT", "BEGIN_DATA", "END_DATA"):
+            mode = {"BEGIN_DATA_FORMAT": "format", "BEGIN_DATA": "data"}.get(s, "")
+            continue
+        if mode == "format":
+            fields += s.split()
+        elif mode == "data":
+            rows.append(s.split())
+        else:
+            key, _, value = s.partition(" ")
+            keywords[key] = value.strip().strip('"')
+    return fields, rows, keywords
+
+
+def patches(text):
+    fields, rows, keywords = cgats(text)
+    need = ("RGB_R", "RGB_G", "RGB_B", "XYZ_X", "XYZ_Y", "XYZ_Z")
+    if any(f not in fields for f in need):
+        raise ValueError("The measurement file needs RGB_R RGB_G RGB_B and XYZ_X XYZ_Y XYZ_Z columns (an ArgyllCMS .ti3).")
+    idx = [fields.index(f) for f in need]
+    out = []
+    for r in rows:
+        if len(r) != len(fields):
+            continue
+        try:
+            v = [float(r[i]) for i in idx]
+        except ValueError:
+            continue
+        if all(math.isfinite(x) for x in v) and all(0 <= x <= 100 for x in v[:3]) and min(v[3:]) >= 0:
+            out.append((tuple(x / 100 for x in v[:3]), tuple(v[3:])))
+    if len(out) < MIN_PATCHES:
+        raise ValueError(f"The measurement file has {len(out)} usable patches; verification needs at least {MIN_PATCHES}.")
+    return out, keywords
+
+
+def percentile(values, q):
+    s = sorted(values)
+    return s[min(len(s) - 1, max(0, int(round(q * (len(s) - 1)))))]
+
+
+def rounded_set(items):
+    return {(tuple(round(c, 3) for c in rgb), tuple(round(c, 2) for c in xyz)) for rgb, xyz in items}
+
+
+def measure(data, tags, text, max_mean, max_p95):
+    pts, keywords = patches(text)
+    white = next((xyz for rgb, xyz in pts if rgb == (1.0, 1.0, 1.0)), None)
+    if white is None or white[1] <= 0:
+        raise ValueError("The measurement file has no white patch (RGB 100 100 100), so it cannot be compared.")
+    black = next((xyz for rgb, xyz in pts if rgb == (0.0, 0.0, 0.0)), None)
+    predicted = predict_lab(data, [rgb for rgb, _ in pts])
+    rel_white = tuple(c / white[1] for c in white)
+    errors = []
+    for (rgb, xyz), lab_p in zip(pts, predicted):
+        lab_m = lab_d50(adapt(tuple(c / white[1] for c in xyz), rel_white))
+        errors.append((de2000(lab_p, lab_m), rgb))
+    des = [e for e, _ in errors]
+    worst = max(errors)
+    total = sum(white)
+    x, y = white[0] / total, white[1] / total
+    n = (x - 0.3320) / (0.1858 - y)
+    result = {"patches": len(pts), "mean_de2000": round(sum(des) / len(des), 3),
+              "p95_de2000": round(percentile(des, 0.95), 3), "max_de2000": round(worst[0], 3),
+              "worst_rgb": [round(c * 100, 1) for c in worst[1]],
+              "white_xy": [round(x, 4), round(y, 4)], "white_cct_k": round(449 * n ** 3 + 3525 * n ** 2 + 6823.3 * n + 5520.33)}
+    lum = keywords.get("LUMINANCE_XYZ_CDM2", "").split()
+    if len(lum) == 3:
+        try:
+            result["white_cd_m2"] = round(float(lum[1]), 1)
+        except ValueError:
+            pass
+    if black is not None and black[1] > 0:
+        result["contrast"] = round(white[1] / black[1])
+    targ = tags.get("targ", b"")
+    in_sample = False
+    if targ[:4] == b"text":
+        try:
+            built, _ = patches(targ[8:].decode("latin-1"))
+            in_sample = rounded_set(pts) <= rounded_set(built)
+        except ValueError:
+            pass
+    result["in_sample"] = in_sample
+    ok = result["mean_de2000"] <= max_mean and result["p95_de2000"] <= max_p95
+    result["verdict"] = "fits" if ok else "drifted"
+    result["thresholds"] = {"mean": max_mean, "p95": max_p95}
+    return result
+
+
+def describe(data):
+    from PIL import ImageCms
+    prof = ImageCms.ImageCmsProfile(io.BytesIO(data)).profile
+    tags = tag_table(data)
+    made = header_date(data)
+    facts = {"description": (prof.profile_description or "").strip(), "version": prof.version,
+             "made": made.isoformat() if made else "", "age_days": (datetime.datetime.now() - made).days if made else None,
+             "matrix_shaper": bool(prof.is_matrix_shaper), "lut": "A2B0" in tags,
+             "calibration_curves": "vcgt" in tags, "build_patches": "targ" in tags,
+             "sha256": hashlib.sha256(data).hexdigest()}
+    return facts, tags
+
+
+def target_rows():
     result = subprocess.run(["hyprctl", "repl", "return kuwai.display_icc_targets()"],
                             check=True, timeout=5, text=True, capture_output=True)
-    rows = json.loads(result.stdout)
+    return json.loads(result.stdout)
+
+
+def target(screen):
+    rows = target_rows()
     keys = [key for name, key in rows if name == screen]
     if len(keys) != 1 or not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,225}", keys[0]):
         raise ValueError("Choose a connected display with a usable identifier.")
     if sum(key == keys[0] for _, key in rows) != 1:
         raise ValueError("Two displays have the same identifier. Cannot assign a profile safely.")
     root = Path.home() / ".local/share/kuwai-data/icc"
-    if root.is_symlink() or root.parent.is_symlink():
+    home = Path.home().resolve()
+    base = root.parent.resolve()
+    if base != home / ".local/share/kuwai-data":
+        if not base.is_relative_to(home) or base.parts[-3:] != (".local", "share", "kuwai-data"):
+            raise ValueError("Refusing to follow a linked profile directory.")
+        for directory in (base, *base.parents):
+            if directory == home:
+                break
+            info = directory.stat()
+            if info.st_uid != os.getuid() or info.st_mode & 0o022:
+                raise ValueError("Refusing an untrusted profile directory.")
+    root = base / "icc"
+    if root.is_symlink():
         raise ValueError("Refusing to follow a linked profile directory.")
     return root / (keys[0] + ".icc")
 
 
-def install(screen, data):
+def install(screen, data, any_panel):
     dest = target(screen)
+    panel = edid_for(screen)
+    verdict, why = panel_match(meta_dict(tag_table(data)), edid_identity(panel) if panel else None)
+    if verdict == "other" and not any_panel:
+        raise ValueError(why + " Measure this panel, or pass --any-panel to install it anyway.")
     dest.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     if dest.is_symlink() or (dest.exists() and not dest.is_file()):
         raise ValueError("Refusing to replace a linked or non-file profile.")
@@ -62,28 +406,102 @@ def install(screen, data):
             os.link(dest, backup)
             backup.replace(dest.with_suffix(".icc.previous"))
         new.replace(dest)
-    print(f"Installed for {screen}. Select Accurate to request the profile.")
+    if verdict != "same":
+        print(why)
+    print(f"Installed for {screen}. Choose Accurate, Design, Photo or SDR Video, or enable the profile for other SDR presets.")
+
+
+def verify(args):
+    if args.file is None:
+        if not args.screen:
+            raise ValueError("Give a profile file, or --screen to verify the one installed for that screen.")
+        path = target(args.screen)
+        if not path.is_file() or path.is_symlink():
+            raise ValueError(f"No profile is installed for {args.screen}.")
+    else:
+        path = args.file
+    data = validate(path)
+    facts, tags = describe(data)
+    report = {"profile": facts}
+    if args.screen:
+        panel = edid_for(args.screen)
+        ident = edid_identity(panel) if panel else None
+        verdict, why = panel_match(meta_dict(tags), ident)
+        report["panel"] = {"screen": args.screen, "match": verdict, "note": why,
+                           "edid": {k: ident[k] for k in ("manufacturer", "product", "name", "serial")} if ident else None}
+    if args.measurements is not None:
+        text = read_capped(args.measurements, MAX_TI3).decode("latin-1")
+        report["measurement"] = measure(data, tags, text, args.max_mean, args.max_p95)
+    if args.json:
+        print(json.dumps(report, indent=2))
+    else:
+        sys.stdout.write(format_verify(report))
+    m = report.get("measurement")
+    return 1 if m and m["verdict"] != "fits" else 0
+
+
+def format_verify(report):
+    f = report["profile"]
+    kind = "LUT" if f["lut"] else ("matrix/curves" if f["matrix_shaper"] else "other")
+    lines = [f"{f['description'] or 'Unnamed profile'} · ICC {f['version']} · {kind}"]
+    if f["made"]:
+        lines.append(f"  made {f['made'][:10]} ({f['age_days']} days ago)")
+    lines.append("  calibration curves (vcgt): " + ("present; whether the compositor loads them is not checked here" if f["calibration_curves"] else "none"))
+    if "panel" in report:
+        lines.append(f"  {report['panel']['screen']}: {report['panel']['note']}")
+    m = report.get("measurement")
+    if m is None:
+        lines.append("  Accuracy: unmeasured. Verify with --measurements FILE.ti3: a fresh ArgyllCMS dispread of this panel")
+        lines.append("  at the monitor settings the profile was made with, its own calibration curves loaded if it has any.")
+    else:
+        lines.append(f"  {m['patches']} patches · ΔE2000 mean {m['mean_de2000']} · p95 {m['p95_de2000']} · max {m['max_de2000']} at RGB {' '.join(str(c) for c in m['worst_rgb'])}")
+        white = f"  white x {m['white_xy'][0]} y {m['white_xy'][1]} · about {m['white_cct_k']} K"
+        if "white_cd_m2" in m:
+            white += f" · {m['white_cd_m2']} cd/m²"
+        if "contrast" in m:
+            white += f" · {m['contrast']}:1"
+        lines.append(white)
+        t = m["thresholds"]
+        if m["verdict"] == "fits":
+            lines.append(f"  The profile still describes this panel (mean ≤ {t['mean']}, p95 ≤ {t['p95']}).")
+        else:
+            lines.append(f"  The panel has moved from its profile (limits mean {t['mean']}, p95 {t['p95']}). Measure it again.")
+        if m["in_sample"]:
+            lines.append("  These are the patches the profile was built from: this checks its fit, not today's panel.")
+    return "\n".join(lines) + "\n"
 
 
 def main():
-    parser = argparse.ArgumentParser(prog="kuwai display profile")
+    parser = argparse.ArgumentParser(prog="kuwai display profile", description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("check").add_argument("file", type=Path)
     add = commands.add_parser("install")
     add.add_argument("screen")
     add.add_argument("file", type=Path)
+    add.add_argument("--any-panel", action="store_true", help="install a profile that names another panel")
+    ver = commands.add_parser("verify")
+    ver.add_argument("file", type=Path, nargs="?")
+    ver.add_argument("--screen", help="compare with this connected screen's EDID")
+    ver.add_argument("--measurements", type=Path, help="fresh ArgyllCMS .ti3 read of this panel")
+    ver.add_argument("--max-mean", type=float, default=1.0, help="largest mean ΔE2000 that still fits (1.0)")
+    ver.add_argument("--max-p95", type=float, default=2.0, help="largest 95th percentile ΔE2000 that still fits (2.0)")
+    ver.add_argument("--json", action="store_true")
     args = parser.parse_args()
     try:
+        if args.command == "verify":
+            return verify(args)
         data = validate(args.file)
         if args.command == "install":
-            install(args.screen, data)
+            install(args.screen, data, args.any_panel)
         else:
             print("Readable RGB display profile. Screen identity and accuracy require measurement.")
     except ImportError:
         parser.error("Install Pillow with LittleCMS support to check profiles.")
     except (OSError, ValueError, TypeError, subprocess.SubprocessError) as exc:
         parser.error(str(exc))
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

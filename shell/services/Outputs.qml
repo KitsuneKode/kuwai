@@ -23,9 +23,50 @@ Singleton {
     property real now: Date.now()
     property var stagedRoute: null
     property string openRow: ""
+    readonly property var missingUsb: O.missingPreferred(rows)
+    property var usbChecks: []
+    property bool usbCheckFailed: false
+    readonly property bool checkingUsb: usbProbe.running
+    readonly property string connectionKey: present.map(d => d.name).sort().join("\n")
+    onConnectionKeyChanged: if (!pinned) { usbChecks = []; usbCheckFailed = false; }
+    function usbMessage(row) {
+        if (!row || row.present || row.kind !== "usb") return "";
+        if (checkingUsb) return "Checking the connection…";
+        if (usbCheckFailed) return "Couldn’t check this output. Try again.";
+        const key = Qt.md5(O.usbBase(row.name));
+        const found = usbChecks.find(d => d.deviceKey === key || (pinned && d.title === row.title));
+        if (found) return found.detail;
+        if (present.some(d => O.usbBase(d.name) === O.usbBase(row.name))) return "Connected with another audio profile.";
+        return usbChecks.length ? "No matching output found. Check the cable and try another port." : "";
+    }
+    function checkUsb() {
+        if (pinned || checkingUsb) return;
+        usbProbe.startedWith = connectionKey;
+        usbProbe.running = true;
+    }
+    Process {
+        id: usbProbe
+        property string startedWith: ""
+        command: ["setpriv", "--pdeathsig", "KILL", "--", Paths.bin + "/kuwai-sound", "doctor", "--json"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (root.pinned || usbProbe.startedWith !== root.connectionKey) return;
+                let result = null;
+                try { result = JSON.parse(text); } catch (e) {}
+                root.usbChecks = Array.isArray(result?.devices) ? result.devices : [];
+                root.usbCheckFailed = !Array.isArray(result?.devices);
+            }
+        }
+        onExited: code => {
+            if (root.pinned || usbProbe.startedWith !== root.connectionKey) return;
+            if (code !== 0) root.usbCheckFailed = true;
+            else if (!root.usbCheckFailed) root.refresh();
+        }
+    }
+    Timer { running: usbProbe.running; interval: 12000; onTriggered: if (usbProbe.running) usbProbe.signal(9) }
     readonly property var route: pinned && stagedRoute ? stagedRoute : AudioRoute.summary
 
-    readonly property var sinkNodes: PwState.nodes.filter(n => n && n.type === PwNodeType.AudioSink && !n.isStream && !O.isEffects(n.name))
+    readonly property var sinkNodes: PwState.nodes.filter(n => n && n.type === PwNodeType.AudioSink && !n.isStream && O.validName(n.name))
     PwObjectTracker { objects: root.sinkNodes.concat([PwState.defaultSink, PwState.preferredSink]).filter(n => n) }
 
     readonly property var readySinks: sinkNodes.filter(n => n.ready)
@@ -54,13 +95,14 @@ Singleton {
         const snap = live;
         const t = Date.now(), f = Object.assign({}, firstSeen);
         for (const d of snap) if (!(d.name in f)) f[d.name] = armed ? t : 0;
+        for (const name of Object.keys(f)) if (!snap.some(d => d.name === name)) delete f[name];
         firstSeen = f;
         const previous = dev(inUse);
         present = snap;
         defaultMoved();
         const held = interruption && interruption.player;
         if (armed) checkTransport(previous, dev(inUse));
-        changed(held);
+        changed(held, previous);
         anchor();
     }
 
@@ -113,6 +155,7 @@ Singleton {
         return [eq, d ? O.codecLabel(d.codec) : ""].filter(x => x).join(" · ");
     }
 
+    property var lostUsb: null
     property string intent: ""
     property real intentAt: 0
     function choose(name) {
@@ -126,6 +169,7 @@ Singleton {
     }
     function play(name) {
         if (pinned) return;
+        lostUsb = null;
         choose(name);
     }
     function anchor() {
@@ -147,7 +191,8 @@ Singleton {
                             store: store, present: names, kind: O.kindOf({}, next), behind: AudioRoute.target ? AudioRoute.target.name : "" });
         if (d === "revert") { quietUntil = Date.now() + 2500; choose(inUse); return; }
         if (d === "behind") { choose(AudioRoute.target.name); return; }
-        if (O.isEffects(next)) return;
+        if (!O.validName(next)) return;
+        if (lostUsb && names.includes(lostUsb.to) && next !== lostUsb.to && next !== lostUsb.name) lostUsb = null;
         wasInUse = inUse; inUse = next; inUseAt = Date.now();
         playing = next;
         if (armed) refresh();
@@ -161,16 +206,23 @@ Singleton {
     property var known: []
     property var lastPresent: []
     property var goneList: []
-    function changed(held) {
+    function changed(held, previous) {
         if (!armed || !storeLoaded) return;
         const names = present.map(p => p.name);
         const added = names.filter(n => known.indexOf(n) < 0);
         const gone = known.filter(n => names.indexOf(n) < 0);
         known = names;
         const t = Date.now();
-        if (gone.length) goneList = O.recentGone(goneList, t).concat(gone.map(g => Object.assign({ name: g }, store.devices[g] || {}, lastPresent.find(p => p.name === g) || {}, { at: t })));
+        if (gone.length) goneList = goneList.filter(g => t - g.at < O.USB_RESET_MS).concat(gone.map(g => Object.assign({ name: g }, store.devices[g] || {}, lastPresent.find(p => p.name === g) || {}, { at: t })));
         lastPresent = present.slice();
-        for (const g of gone) { left(g, held); store = O.gone(store, g, t); save(); }
+        for (const g of gone) {
+            if (intent === g) { intent = ""; intentAt = 0; }
+            if (asking === g) { asking = ""; askLater.stop(); }
+            Moments.dropCardByKey("output:" + g);
+            left(g, held, previous);
+            store = O.gone(store, g, t);
+            save();
+        }
         for (const a of added) arrived(dev(a));
         noteVolume();
     }
@@ -180,12 +232,28 @@ Singleton {
         const r = O.appear(store, d, Date.now(), safeLevel, st.eq === O.FLAT ? "" : st.eq || st.legacy || undefined);
         store = r.store;
         save();
-        if (r.volume !== null && d.name !== inUse) setVolume(d.name, r.volume);
-        refresh(() => { if (O.needsFlat(root.report, d.name, r.isNew)) root.helper(["eq", d.name, ""], () => root.refresh()); });
+        if (r.volume !== null) setVolume(d.name, r.volume);
+        if (r.isNew) refresh(() => {
+            if (root.dev(d.name) && !root.store.devices[d.name]?.eq && O.needsFlat(root.report, d.name, true))
+                root.helper(["eq", d.name, ""], () => root.refresh());
+        });
+        else refresh();
         const waiting = expecting && (!expecting.address || expecting.address === d.address) ? expecting : null;
         if (waiting) { expecting = null; expectFor.stop(); }
         if (d.name === inUse) return;
+        if (r.action === "ask" && O.returningUsb(lostUsb, d, inUse, Date.now()) && (liveDefault === inUse || liveDefault === d.name)) {
+            if (asking && dev(asking)?.kind === "usb") {
+                askLater.stop();
+                Moments.dropCardByKey("output:" + asking);
+                asking = "";
+            }
+            fellBack.stop();
+            play(d.name);
+            return;
+        }
         if (r.action === "switch") { spokeAt = Date.now(); play(d.name); return; }
+        if (d.kind === "usb" && lostUsb && inUse === lostUsb.to && Date.now() - lostUsb.at < O.USB_RESET_MS
+                && goneList.some(g => g.name === d.name && Math.abs(g.at - lostUsb.at) < O.CHURN_MS)) return;
         if (r.action === "ask" && O.freshConnect(d, goneList, Date.now())) { asking = d.name; askBattery = waiting ? waiting.battery : -1; spokeAt = Date.now(); askLater.restart(); return; }
         if (waiting && waiting.card) { spokeAt = Date.now(); Moments.showCard(Object.assign({}, waiting.card, { detail: "Sound stays on " + O.short((dev(inUse) || {}).title || "") }), 3400); }
     }
@@ -194,12 +262,12 @@ Singleton {
     Timer { id: askLater; interval: 700; onTriggered: root.ask() }
     function ask() {
         const d = dev(asking);
-        if (!d || d.name === inUse || Saver.away) return;
+        if (!d || d.name === inUse || Saver.away || O.policy(store, d.name, d.kind) !== "ask") return;
         spokeAt = Date.now();
         const c = O.askCard(d);
         const b = d.battery >= 0 ? d.battery : askBattery;
         if (b >= 0) c.battery = b;
-        c.act = { secondary: ["Not now", () => {}], primary: ["Play", () => root.play(c.name)] };
+        c.act = { secondary: ["Not now", () => {}], primary: ["Play", () => { if (root.dev(c.name) && O.policy(root.store, c.name, d.kind) === "ask") root.play(c.name); }] };
         Moments.showCard(c, 12000);
     }
 
@@ -227,16 +295,23 @@ Singleton {
         }
     }
 
-    function left(name, held) {
+    function left(name, held, previous) {
         const current = dev(inUse);
         if (current && current.address && goneList.some(g => g.name === name && g.address === current.address)) return;
         const used = name === inUse || (name === wasInUse && Date.now() - inUseAt < 3000);
         if (!used) return;
         const fb = O.fallback(store, name, present);
-        if (!fb) return;
+        if (!fb) {
+            if (!dev(inUse)) { inUse = ""; playing = ""; }
+            lostUsb = null;
+            return;
+        }
         spokeAt = Date.now();
         quietUntil = Date.now() + 2500;
+        const cascade = lostUsb && lostUsb.to === name && Date.now() - lostUsb.at < O.USB_RESET_MS ? lostUsb : null;
         if (liveDefault !== fb) play(fb);
+        if (cascade) lostUsb = { name: cascade.name, at: cascade.at, to: fb };
+        else if (previous?.kind === "usb" && previous.name === name) lostUsb = { name, at: Date.now(), to: fb };
         armResume((dev(fb) || {}).kind || "", held);
         fellBack.to = fb;
         fellBack.restart();
@@ -244,7 +319,7 @@ Singleton {
     Timer { id: fellBack; property string to: ""; interval: 400; onTriggered: root.sayFellBack(to) }
     function sayFellBack(to) {
         const d = dev(to);
-        if (!d || Saver.away) return;
+        if (!d || Saver.away || to !== liveDefault) return;
         spokeAt = Date.now();
         Moments.show(Object.assign(O.fallbackNote(d), { tone: Theme.textSecondary }), 2400);
     }
@@ -359,7 +434,12 @@ Singleton {
     }
 
     function move(name, delta) { store = O.move(store, present, name, delta); save(); }
-    function setPolicy(d, v) { store = O.setField(store, d, "onConnect", v); save(); }
+    function setPolicy(d, v) {
+        store = O.setField(store, d, "onConnect", v);
+        if (v !== "ask") Moments.dropCardByKey("output:" + d.name);
+        if (lostUsb?.name === d.name) lostUsb = null;
+        save();
+    }
     function setLimit(d, v) { store = O.setField(store, d, "limit", v); save(); if (d.name === inUse) noteVolume(); }
     function setEq(d, preset) {
         store = O.setField(store, d, "eq", preset);
@@ -378,14 +458,16 @@ Singleton {
     property var jobs: []
     function helper(args, then) {
         if (pinned) return;
+        if (args[0] === "eq") jobs = jobs.filter(j => j.args[0] !== "eq" || j.args[1] !== args[1]);
+        if (args[0] === "start" && (runner.job?.args[0] === "start" || jobs.some(j => j.args[0] === "start"))) return;
         jobs = jobs.concat([{ args: args, then: then || null }]);
         if (!runner.running) next();
     }
     function next() {
-        if (!jobs.length) return;
+        if (!jobs.length || runner.job || runner.running) return;
         runner.job = jobs[0];
         jobs = jobs.slice(1);
-        runner.command = [Paths.bin + "/kuwai-sound"].concat(runner.job.args);
+        runner.command = ["setpriv", "--pdeathsig", "KILL", "--", Paths.bin + "/kuwai-sound"].concat(runner.job.args);
         runner.running = true;
     }
     Process {
@@ -394,17 +476,25 @@ Singleton {
         stdout: StdioCollector { id: out }
         onExited: {
             const j = runner.job;
-            runner.job = null;
             if (j && j.args[0] === "status") {
                 try { const r = JSON.parse(out.text); if (r && typeof r === "object") { root.report = r; root.reportLoaded = true; } } catch (e) {}
             }
-            if (j && j.then) j.then();
-            root.next();
+            try { if (j && j.then) j.then(); }
+            finally { runner.job = null; Qt.callLater(root.next); }
         }
     }
+    Timer { running: runner.running; interval: 30000; onTriggered: if (runner.running) runner.signal(9) }
     function refresh(then) {
-        if (!then && jobs.some(j => j.args[0] === "status" && !j.then)) return;
-        helper(["status"], then);
+        const last = jobs[jobs.length - 1];
+        if (last?.args[0] === "status") {
+            if (then) last.callbacks.push(then);
+            return;
+        }
+        const callbacks = then ? [then] : [];
+        const job = { args: ["status"], callbacks, then: () => { for (const f of callbacks) f(); } };
+        if (pinned) return;
+        jobs = jobs.concat([job]);
+        next();
     }
 
     FileView {
@@ -440,8 +530,9 @@ Singleton {
             root.firstSeen = f;
             root.known = root.present.map(p => p.name);
             root.lastPresent = root.present.slice();
-            root.inUse = root.liveDefault;
-            root.playing = root.liveDefault;
+            const current = root.liveDefault;
+            root.inUse = O.isEffects(current) ? (AudioRoute.target?.name || "") : O.validName(current) ? current : "";
+            root.playing = root.inUse;
             root.armed = true;
             root.anchor();
         });

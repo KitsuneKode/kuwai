@@ -9,7 +9,7 @@ if K.feature("resize_mode") then
 	bind("SUPER + CTRL + S", "Resize mode (arrows; Enter/Esc to leave)", dsp.submap("resize"))
 	K.group(nil)
 	local function r(x, y)
-		return dsp.window.resize({ x = x, y = y, relative = true })
+		return A.resize_step(x / 800, y / 800)
 	end
 	K.submap("resize", function()
 		local rep = { repeating = true }
@@ -17,6 +17,11 @@ if K.feature("resize_mode") then
 			bind(key, "", r(d[1], d[2]), rep)
 			bind("SHIFT + " .. key, "", r(d[1] * 5, d[2] * 5), rep)
 		end
+		bind("A", "", dsp.layout("fit all"))
+		bind("F", "", dsp.layout("fit active"))
+		bind("V", "", dsp.layout("fit visible"))
+		bind("mouse_up", "", r(20, 0))
+		bind("mouse_down", "", r(-20, 0))
 		bind("equal", "", dsp.layout("colresize +0.05"), rep)
 		bind("minus", "", dsp.layout("colresize -0.05"), rep)
 		bind("Return", "", dsp.submap("reset"))
@@ -26,7 +31,7 @@ if K.feature("resize_mode") then
 	local note
 	hl.on("keybinds.submap", function(name)
 		if name == "resize" then
-			local ok, n = pcall(hl.notification.create, { text = "Resize — arrows (Shift: faster), Enter to finish", timeout = 600000, icon = "info" })
+			local ok, n = pcall(hl.notification.create, { text = "Resize · Arrows or wheel · Shift for larger steps · A fit all · F fill · Esc done", timeout = 600000, icon = "info" })
 			note = ok and n or nil
 		elseif note then
 			pcall(function()

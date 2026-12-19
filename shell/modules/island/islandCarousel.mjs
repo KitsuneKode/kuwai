@@ -194,7 +194,7 @@ export function agentFanRows(sessions, nowMs, maxRows) {
  * @param {Record<string, string>} [fronts]  per side ("-1", "0", "1"), the stack member in front
  * @returns {SlotPlan}
  */
-export function arrangeStacks(keys, preferred, leftSlots, rightSlots, perSide, fronts) {
+export function arrangeStacks(keys, preferred, leftSlots, rightSlots, perSide, fronts, keepSides = false) {
     const most = Math.max(0, Math.trunc(perSide || 0));
     /** @type {Record<string, number>} */
     const cap = { "-1": Math.max(0, Math.min(most, Math.trunc(leftSlots || 0))), "1": Math.max(0, Math.min(most, Math.trunc(rightSlots || 0))) };
@@ -205,7 +205,7 @@ export function arrangeStacks(keys, preferred, leftSlots, rightSlots, perSide, f
     for (const key of Array.isArray(keys) ? keys : []) {
         const pref = (preferred && preferred[key]) === 1 ? 1 : -1;
         if (lanes[pref].length < cap[pref]) lanes[pref].push(key);
-        else if (lanes[-pref].length < cap[-pref]) lanes[-pref].push(key);
+        else if ((!keepSides || !cap[pref]) && lanes[-pref].length < cap[-pref]) lanes[-pref].push(key);
         else spill[cap[pref] > 0 ? pref : cap[-pref] > 0 ? -pref : 0].push(key);
     }
     /** @type {Record<string, number>} */

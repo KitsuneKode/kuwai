@@ -24,7 +24,16 @@ FocusScope {
     property int focused: -1
     property bool barKeys: false
     property Item hoverRow: null
-    onRowsChanged: sel = Math.min(sel, rows.length - 1)
+    property Item activeHold: null
+    property int heldKey: 0
+    function cancelActiveHold() {
+        if (activeHold) activeHold.abort();
+        activeHold = null;
+        heldKey = 0;
+    }
+    onRowsChanged: { cancelActiveHold(); sel = Math.min(sel, rows.length - 1); }
+    onActiveFocusChanged: if (!activeFocus) cancelActiveHold()
+    onVisibleChanged: if (!visible) cancelActiveHold()
     onVisChanged: focused = vis ? Math.min(focused, vis.buckets.length - 1) : -1
 
     implicitWidth: Theme.panelS
@@ -70,7 +79,7 @@ FocusScope {
         if (!it) return;
         reveal(flick, it.mapToItem(col, 0, 0).y + pad, it.height);
     }
-    onSelChanged: Qt.callLater(showSel)
+    onSelChanged: { cancelActiveHold(); Qt.callLater(showSel); }
     function holdKey(e) {
         return (e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) && sel >= 0 && sel < rows.length && rows[sel].holdId !== "";
     }
@@ -79,15 +88,18 @@ FocusScope {
         return it ? it.pill : null;
     }
     Keys.onReleased: e => {
-        if (!holdKey(e) || e.isAutoRepeat) return;
-        const h = holdPill(sel);
-        if (h) h.end();
+        if (!activeHold || e.key !== heldKey || e.isAutoRepeat) return;
+        const h = activeHold;
+        activeHold = null;
+        heldKey = 0;
+        h.end();
         e.accepted = true;
     }
     Keys.onPressed: e => {
-        if (holdKey(e)) {
+        if (activeHold && e.key !== heldKey) cancelActiveHold();
+        if (holdKey(e) && !(e.modifiers & (Qt.ControlModifier | Qt.MetaModifier | Qt.AltModifier))) {
             const h = holdPill(sel);
-            if (h && !e.isAutoRepeat) { keyboard = true; h.begin(); }
+            if (h && !e.isAutoRepeat && !activeHold) { keyboard = true; activeHold = h; heldKey = e.key; h.begin(); }
             e.accepted = true;
             return;
         }
@@ -282,6 +294,7 @@ FocusScope {
                         required property int index
                         width: list.width
                         readonly property bool acts: modelData.actionId !== ""
+                        onModelDataChanged: if (hold) hold.abort()
                         readonly property bool holds: modelData.holdId !== ""
                         readonly property alias pill: hold
                         readonly property bool pillBelow: holds && Math.max(rowTitle.implicitWidth, rowMeta.implicitWidth) + Theme.s3 + hold.implicitWidth > width
@@ -347,6 +360,7 @@ FocusScope {
                             height: Theme.sp(28)
                             size: Theme.tSub
                             text: row.modelData.holdLabel
+                            Accessible.name: text + " " + row.modelData.title
                             settledText: "Started"
                             onConfirmed: dp.fire(row.modelData.holdId, row.modelData.id, "")
                         }

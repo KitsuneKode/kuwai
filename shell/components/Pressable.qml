@@ -6,6 +6,7 @@ Item {
     signal activated()
     signal keyPressed(var event)
     property bool row: false
+    property bool handlePointer: true
     property string label: ""
     property real cornerRadius: Theme.r2
     property int cursorShape: Qt.PointingHandCursor
@@ -26,8 +27,8 @@ Item {
         }
         press.keyPressed(e);
     }
-    HoverHandler { id: hover; cursorShape: press.cursorShape }
-    TapHandler { id: tap; onTapped: press.activate() }
+    HoverHandler { id: hover; enabled: press.handlePointer; cursorShape: press.cursorShape }
+    TapHandler { id: tap; enabled: press.handlePointer; onTapped: press.activate() }
     FocusRing { cornerRadius: press.cornerRadius }
 
     Accessible.role: Accessible.Button

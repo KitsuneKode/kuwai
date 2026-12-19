@@ -12,7 +12,7 @@ Column {
 
     readonly property var rows: Outputs.rows
     readonly property var route: Outputs.route
-    readonly property var playingRow: rows.find(r => r.name === Outputs.playing) || null
+    readonly property var playingRow: rows.find(r => r.present && r.name === Outputs.playing) || null
     property string open: Outputs.openRow
 
     Component.onCompleted: Outputs.refresh()
@@ -33,7 +33,7 @@ Column {
     }
 
     SettingsGroup {
-        title: "Outputs, best first"
+        title: "Outputs in fallback order"
         visible: page.rows.length > 0
         Repeater {
             model: SettledModel { source: page.rows; objectProp: "name" }
@@ -54,7 +54,7 @@ Column {
         visible: page.rows.length > 0
         x: Theme.s3 + 2; width: parent.width - x * 2
         wrapMode: Text.Wrap
-        text: "If one goes away, the next one plays"
+        text: "If an output disconnects, the first available one plays. Choose Always to switch back when it reconnects."
         size: Theme.tFootnote
         color: Theme.textTertiary
     }

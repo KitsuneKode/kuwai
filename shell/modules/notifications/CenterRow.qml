@@ -38,7 +38,7 @@ Item {
     // Live buttons: the app's actions (while it's still listening) and Reply.
     readonly property var liveActions: it.notification ? (it.actions || []).slice(0, 3) : []
     readonly property bool canReply: Notifs.canReply(item)
-    readonly property string otp: Notifs.sharing ? "" : Notifs.otpOf(row.item)
+    readonly property string otp: Notifs.bodyHidden(row.item, row.selected) ? "" : Notifs.otpOf(row.item)
     readonly property bool canOpen: Notifs.jumpable(row.item)
     readonly property bool reading: row.selected && !!row.it.full && !Notifs.bodyHidden(row.it, true)
     readonly property bool chat: !!row.it.replyable || Notifs.sensitiveApps.test(String(row.it.app || ""))
@@ -144,7 +144,7 @@ Item {
     }
     // Screen readers: one notification; press selects it (↵ opens), its buttons dismiss and snooze.
     Accessible.role: Accessible.ListItem
-    Accessible.name: (row.it.app || "Notification") + ": " + (row.it.title || "") + (row.unread ? ", new" : "")
+    Accessible.name: (row.it.app || "Notification") + ": " + Notifs.titleForDisplay(row.it) + (row.unread ? ", new" : "")
     Accessible.description: Notifs.readable(Notifs.bodyForDisplay(row.it, row.selected))
     Accessible.selected: row.selected
     Accessible.onPressAction: row.selectRow()
@@ -164,7 +164,7 @@ Item {
         id: rowMenu
         target: row
         enabled: !row.replying
-        title: row.it.title || row.it.app || ""
+        title: Notifs.titleForDisplay(row.it) || row.it.app || ""
         onOpened: row.selectRow()
         items: [
             { visible: row.otp !== "", text: "Copy code", glyph: "copy", triggered: () => Notifs.copyCode(row.item) },
@@ -237,7 +237,7 @@ Item {
                 Label {
                     id: titleText
                     width: titleRow.width - (row.critical || row.warning ? chip.implicitWidth + 18 : 0)
-                    text: row.center ? row.center.highlight(row.it.title) : Notifs.plainStyled(row.it.title)
+                    text: row.center ? row.center.highlight(Notifs.titleForDisplay(row.it)) : Notifs.plainStyled(Notifs.titleForDisplay(row.it))
                     textFormat: Text.StyledText
                     // Two lines, like the toasts: the title is what tells them apart.
                     wrapMode: Text.Wrap
@@ -344,7 +344,7 @@ Item {
 
         Label {
             width: parent.width
-            visible: row.reading || ((row.it.body !== "" || Notifs.bodyRedacted(row.it)) && text !== "")
+            visible: row.reading || (row.otp === "" && (row.it.body !== "" || Notifs.bodyRedacted(row.it)) && text !== "")
             text: {
                 if (row.reading) return Notifs.fullForDisplay(row.it);
                 const plain = Notifs.bodyForDisplay(row.it, row.selected).replace(/<[^>]*>/g, "");
@@ -379,7 +379,7 @@ Item {
         }
 
         Row {
-            visible: !!row.it.status && String(row.it.status).toLowerCase() !== String(row.it.title || "").toLowerCase()
+            visible: !!row.it.status && String(row.it.status).toLowerCase() !== Notifs.titleForDisplay(row.it).toLowerCase()
             spacing: 6
             topPadding: 2
             Icon {

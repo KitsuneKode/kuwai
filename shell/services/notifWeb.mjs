@@ -10,9 +10,9 @@ import { secretForHistory } from "./otp.mjs";
  */
 
 const BROWSER = /^(Google Chrome|Chromium|Firefox|Zen Browser|Zen|Ardia|Brave)$/i;
-const ORIGIN = /^(?:https:\/\/)?(x\.com|github\.com|mail\.google\.com|(?:www\.)?linkedin\.com)\r?\n\r?\n/i;
+const ORIGIN = /^(?:https:\/\/)?(x\.com|github\.com|mail\.google\.com|web\.whatsapp\.com|(?:www\.)?linkedin\.com)\r?\n\r?\n/i;
 /** @type {Record<string,string>} */
-const SITES = { "x.com": "X", "github.com": "GitHub", "mail.google.com": "Gmail", "linkedin.com": "LinkedIn", "www.linkedin.com": "LinkedIn" };
+const SITES = { "x.com": "X", "github.com": "GitHub", "mail.google.com": "Gmail", "web.whatsapp.com": "WhatsApp", "linkedin.com": "LinkedIn", "www.linkedin.com": "LinkedIn" };
 const SEP = " · ";
 const WINDOW_MS = 10000;
 
@@ -22,7 +22,7 @@ export function service(app = "") {
     if (app === "Gmail" || app === "GitHub") return app;
     if (!app.includes(SEP)) return "";
     const parts = app.split(SEP);
-    return parts.length === 2 && BROWSER.test(parts[1]) && /^(X|GitHub|Gmail|LinkedIn)$/.test(parts[0]) ? parts[0] : "";
+    return parts.length === 2 && BROWSER.test(parts[1]) && /^(X|GitHub|Gmail|WhatsApp|LinkedIn)$/.test(parts[0]) ? parts[0] : "";
 }
 
 /** @param {string} app */
@@ -33,7 +33,7 @@ export function label(app) {
 /** @param {string} app @param {string} dir */
 export function icon(app, dir) {
     const name = /^chrome-x\.com__notifications-Profile_\d+$/i.test(app) ? "X" : service(app);
-    return name ? dir + name.toLowerCase() + ".svg" : "";
+    return name && name !== "WhatsApp" ? dir + name.toLowerCase() + ".svg" : "";
 }
 
 /** @param {Notice} item @param {string} dir */
@@ -45,6 +45,8 @@ export function brand(item, dir) {
         if (!match) return;
         item.app = SITES[match[1].toLowerCase()] + SEP + app;
         item.body = body.slice(match[0].length);
+        if (service(item.app) === "WhatsApp" && item.title && !item.groupKey)
+            item.groupKey = "whatsapp:" + app + ":" + item.title;
     }
     const tile = icon(item.app || "", dir);
     if (tile) item.icon = tile;
@@ -61,6 +63,7 @@ function protectedNotice(i) {
 /** @param {Notice} i @returns {"message"|"quiet"|"news"} */
 export function priority(i) {
     const name = service(i.app);
+    if (name === "WhatsApp") return "message";
     if (!name || name === i.app) return "news";
     const title = i.title || "";
     if (/\b(mentioned you|replied to you|sent you a message|new (direct )?message|requested your review|review requested|assigned to you)\b/i.test(title)) return "message";

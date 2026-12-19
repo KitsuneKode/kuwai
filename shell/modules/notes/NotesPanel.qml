@@ -89,6 +89,7 @@ Scope {
     property Item filterField: null
     property Item newField: null
     signal docReplaced(bool keep)
+    signal restoreDeleteFocus()
 
     property var carets: ({})
     property bool resumeNext: false
@@ -280,7 +281,7 @@ Scope {
     function key(e) {
         const ctrl = (e.modifiers & Qt.ControlModifier) !== 0;
         const alt = (e.modifiers & Qt.AltModifier) !== 0;
-        if (e.key === Qt.Key_Escape && !ctrl && !alt) { if (confirming) confirming = false; else Notes.hide(); return true; }
+        if (e.key === Qt.Key_Escape && !ctrl && !alt) { if (confirming) { confirming = false; restoreDeleteFocus(); } else Notes.hide(); return true; }
         if (alt && !ctrl && (e.key === Qt.Key_Up || e.key === Qt.Key_Down)) { step(e.key === Qt.Key_Up ? -1 : 1); return true; }
         if (!ctrl) return false;
         if (e.key === Qt.Key_E) handoff();
@@ -605,10 +606,16 @@ Scope {
                                     anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                                     spacing: Theme.s1
                                     Ui.Button {
+                                        id: cancelDelete
                                         visible: root.confirming
                                         kind: "quiet"
                                         text: "Cancel"
-                                        onClicked: root.confirming = false
+                                        label: "Keep note"
+                                        onClicked: {
+                                            const keyed = cancelDelete.activeFocus;
+                                            root.confirming = false;
+                                            if (keyed) Qt.callLater(() => deleteNote.forceActiveFocus(Qt.TabFocusReason));
+                                        }
                                     }
                                     Ui.Button {
                                         visible: !root.confirming && !!Notes.deleted
@@ -617,6 +624,13 @@ Scope {
                                         onClicked: root.restore()
                                     }
                                     Ui.Button {
+                                        id: deleteNote
+                                        Connections {
+                                            target: root
+                                            function onRestoreDeleteFocus() {
+                                                if (deleteNote.visible && deleteNote.enabled) deleteNote.forceActiveFocus(Qt.TabFocusReason);
+                                            }
+                                        }
                                         visible: root.activePath !== Notes.file && root.docReady && (!root.activeNote || root.activeNote.exists)
                                         enabled: !root.dirty && !Notes.writing[root.activePath] && !root.deleting
                                         kind: root.confirming ? "danger" : "quiet"
@@ -624,7 +638,12 @@ Scope {
                                         text: root.confirming ? "Delete" : ""
                                         label: root.confirming ? "Confirm deletion" : "Delete note"
                                         agentConfirm: "Delete note"
-                                        onClicked: { if (root.confirming) root.removeNote(); else root.confirming = true; }
+                                        onClicked: {
+                                            if (root.confirming) { root.removeNote(); return; }
+                                            const keyed = deleteNote.activeFocus;
+                                            root.confirming = true;
+                                            if (keyed) Qt.callLater(() => cancelDelete.forceActiveFocus(Qt.TabFocusReason));
+                                        }
                                     }
                                     Ui.Button {
                                         visible: !root.confirming

@@ -12,6 +12,9 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "lib"))
+from rehearse.gate import contrast
+
 MODES = ("standard", "adaptive", "smooth")
 SCALES = (("1x", 1), ("1.25x", 1.25), ("4-3x", 4 / 3), ("1.5x", 1.5), ("2x", 2))
 
@@ -21,6 +24,26 @@ def inspect(image, sample, ratio):
         raise ValueError("The window did not adopt the requested device scale")
     if image.size != tuple(round(d * ratio) for d in sample["logical"]):
         raise ValueError("The capture was rescaled")
+    if "languagesWidth" in sample:
+        def rgb(x, y):
+            return tuple(c / 255 for c in image.getpixel((round(x * ratio), round(y * ratio)))[:3])
+        ratios = {}
+        for shift in (0, 294):
+            for x in (56, 168):
+                value = contrast(rgb(x + shift, 369), rgb(x + shift + 56, 369))
+                if value < 4.5:
+                    raise ValueError(f"Text contrast {value:.2f} below 4.5")
+                ratios[f"{shift}-{x}"] = round(value, 2)
+            for y in (359, 366, 373):
+                line = math.floor(y * ratio + 0.5)
+                column = [image.getpixel((round((260 + shift) * ratio), line + off))[0] for off in range(-2, 3)]
+                if sum((v < 128) == bool(shift) for v in column) != 1:
+                    raise ValueError(f"Offset separator is not one physical pixel at {y}: {column}")
+                ink = tuple(c / 255 for c in image.getpixel((round((260 + shift) * ratio), line))[:3])
+                bg = rgb(260 + shift, y - 2)
+                if contrast(ink, bg) < 3:
+                    raise ValueError(f"Separator contrast below 3 at {y}")
+        sample["textContrast"] = ratios
     for x, light in ((120, False), (414, True)):
         column = [image.getpixel((round(x * ratio), round(240 * ratio) + dy))[0] for dy in range(-3, 4)]
         if sum((value < 128) == light for value in column) != 1:
@@ -65,7 +88,32 @@ def sandbox(*args):
     return reply
 
 
-def mixed_scale():
+def check_recovery(key):
+    def scales():
+        rows = sandbox("hypr", key, "monitors")["data"]
+        return {r["name"]: r["scale"] for r in rows}
+
+    before = scales()
+    if before.get("HEADLESS-1") != 1:
+        raise ValueError("Recovery test requires a 1× headless output")
+    command = ('test "$KUWAI_SANDBOX_SESSION" = "$1" && test -n "$1" || exit 1; '
+               '"$KUWAI_ROOT/bin/kuwai" screen HEADLESS-1 scale 1.25; '
+               'exec zenity --info --text="Testing display recovery" --timeout=3')
+    sandbox("launch", key, "--", "sh", "-ec", command, "sh", key)
+    expected = {**before, "HEADLESS-1": 1.25}
+    for target, timeout in [(expected, 5), (before, 19)]:
+        end = time.monotonic() + timeout
+        while True:
+            current = scales()
+            if current == target:
+                break
+            if time.monotonic() >= end or any(current.get(k) != v for k, v in before.items() if k != "HEADLESS-1"):
+                raise ValueError(f"Expected display scales {target}, found {current}")
+            time.sleep(0.25)
+    return dict(initial=before, preview=expected, restored=current)
+
+
+def mixed_scale(recovery=False):
     spec = "2560x1440@200:1,2560x1440@165:1.333333,2880x1800@60:2"
     session = sandbox("start", "--worktree", str(ROOT), "--monitors", spec, "--ttl", "2m")
     key = session["id"]
@@ -91,6 +139,8 @@ def mixed_scale():
         expected = [([2560, 1440], [1920, 1080]), ([2560, 1440], [2560, 1440]), ([2880, 1800], [1440, 900])]
         if actual != expected:
             raise ValueError(f"Unexpected output geometry {actual}")
+        if recovery:
+            measurements["recovery"] = check_recovery(key)
         return measurements
     finally:
         sandbox("stop", key)
@@ -101,6 +151,7 @@ def main():
     parser.add_argument("--out", required=True, type=Path, help="a new folder for the sheet, raw PNGs and metrics")
     parser.add_argument("--compare-stems", action="store_true", help="test CFF and auto-hinter darkening in separate processes at 1× and 4/3×")
     parser.add_argument("--wayland", action="store_true", help="also check real window scales in isolated Hyprland")
+    parser.add_argument("--recovery", action="store_true", help="include the Wayland check and verify automatic scale rollback (requires zenity)")
     args = parser.parse_args()
     out = args.out.resolve()
     out.mkdir(mode=0o700, parents=True, exist_ok=False)
@@ -132,8 +183,8 @@ def main():
                                         changedPixels=changed_pixels(before, after)))
         (out / "stems.json").write_text(json.dumps(results, indent=2) + "\n")
         print(out / "stems.json")
-    if args.wayland:
-        (out / "wayland.json").write_text(json.dumps(mixed_scale(), indent=2) + "\n")
+    if args.wayland or args.recovery:
+        (out / "wayland.json").write_text(json.dumps(mixed_scale(args.recovery), indent=2) + "\n")
         print(out / "wayland.json")
 
 

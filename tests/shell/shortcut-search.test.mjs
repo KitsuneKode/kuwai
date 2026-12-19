@@ -277,3 +277,16 @@ describe("the panels use it", () => {
     for (const s of [keys, page]) expect(s).not.toMatch(/\bradius:\s*(?:[5-9]|\d{2,})\b/);
   });
 });
+
+test("everyday words find window and island actions even after rebinding", () => {
+  const entries = [
+    b("Shell", "Focus the island prompt, notifications or status", "SUPER + B", { aid: "SUPER+CTRL+RETURN" }),
+    b("Columns", "Fit all columns on this workspace", "SUPER + ALT + A", { aid: "SUPER+ALT+A" }),
+    b("Columns", "Tile two side by side", "SUPER + ALT + F", { aid: "SUPER+ALT+F" }),
+    b("Windows", "Maximise (bar and gaps stay)", "SUPER + SHIFT + F", { aid: "SUPER+SHIFT+F" }),
+  ];
+  for (const [query, index] of [["headphones", 0], ["audio prompt", 0], ["fit windows", 1], ["split screen", 2], ["maximize window", 3]])
+    expect(rank(entries, query)[0]?.aid).toBe(entries[index].aid);
+  expect(rank(entries, "super+ctrl+enter")).toEqual([]);
+  expect(rank(entries, "super+b")[0]?.aid).toBe(entries[0].aid);
+});

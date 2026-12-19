@@ -14,6 +14,8 @@ Item {
     required property string verb      // "restart": "Hold to restart"
     property color accent: Theme.accent
     signal fired()
+    signal confirmRequested()
+    property bool firedThisHold: false
     property real pulseScale: 1
     SequentialAnimation {
         id: confirmPulse
@@ -23,6 +25,7 @@ Item {
     function fireHeld() {
         if (!btn.holding) return;
         btn.held = 0;
+        btn.firedThisHold = true;
         if (typeof Theme !== "undefined" && !Theme.reduceMotion && typeof confirmPulse !== "undefined") confirmPulse.restart();
         btn.fired();
     }
@@ -38,22 +41,33 @@ Item {
     activeFocusOnTab: true
     Accessible.role: Accessible.Button
     Accessible.name: label
-    Accessible.description: "Hold Space or Enter to " + verb
-    // A screen reader's press is one deliberate act: it does what a completed hold does.
-    Accessible.onPressAction: { btn.held = 0; btn.fired(); }
+    Accessible.description: "Hold Space or Enter to " + verb + ", or press to confirm first"
+    Accessible.onPressAction: btn.askConfirm()
+    function askConfirm() {
+        btn.keyboardHolding = false;
+        btn.confirmRequested();
+    }
+    function releaseHold() {
+        const fired = btn.firedThisHold;
+        btn.firedThisHold = false;
+        return !fired;
+    }
     Keys.onPressed: e => {
         if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) {
-            if (!e.isAutoRepeat) keyboardHolding = true;
+            if (!e.isAutoRepeat && !keyboardHolding) { firedThisHold = false; keyboardHolding = true; }
             e.accepted = true;
         }
     }
     Keys.onReleased: e => {
         if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) {
-            if (!e.isAutoRepeat) keyboardHolding = false;
+            if (!e.isAutoRepeat && keyboardHolding) {
+                keyboardHolding = false;
+                if (btn.releaseHold()) btn.askConfirm();
+            }
             e.accepted = true;
         }
     }
-    onActiveFocusChanged: if (!activeFocus) keyboardHolding = false
+    onActiveFocusChanged: if (!activeFocus) { keyboardHolding = false; firedThisHold = false; }
     FocusRing { cornerRadius: Theme.r2 }
 
     NumberAnimation {
@@ -102,8 +116,14 @@ Item {
         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }
         text: btn.holding || btn.held > 0 ? "Hold to " + btn.verb : btn.label
         size: Theme.tSub; weight: Theme.wMedium
-        color: Qt.rgba(1, 1, 1, btn.holding ? 0.95 : over.hovered ? 0.85 : 0.62)
+        color: Qt.rgba(1, 1, 1, btn.holding ? 0.95 : over.hovered ? 0.94 : 0.78)
     }
     HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
-    TapHandler { id: press; gesturePolicy: TapHandler.WithinBounds; longPressThreshold: 10 }
+    TapHandler {
+        id: press
+        gesturePolicy: TapHandler.WithinBounds
+        longPressThreshold: 10
+        onPressedChanged: if (pressed) btn.firedThisHold = false
+        onTapped: if (btn.releaseHold()) btn.askConfirm()
+    }
 }

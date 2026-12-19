@@ -28,7 +28,7 @@ Row {
     readonly property bool baseNews: showUpdates && ((Updates.fresh && !Updates.running && !quiet) || (Sweep.fresh && !quiet) || updateOffStage)
     readonly property bool warns: showWarn && Alerts.active.length > 0
     readonly property bool others: baseNews || warns || (showLimit && Limits.markShown)
-    readonly property bool restartShown: showUpdates && !!Updates.restartPending && !Updates.running && !quiet && !others && !yieldRestart
+    readonly property bool restartShown: showUpdates && !!Updates.restartPending && !Updates.restartDeferred && !Updates.running && !quiet && !others && !yieldRestart
     readonly property bool news: baseNews || restartShown
     readonly property bool any: news || warns || (showLimit && Limits.markShown)
     readonly property bool hovered: upd.hovered || swp.hovered || warn.hovered || (showLimit && lim.hovered) || updRun.hovered || rst.hovered
@@ -64,7 +64,7 @@ Row {
         anchors.verticalCenter: parent.verticalCenter
         glyph: "arrow-counter-clockwise"
         tone: Theme.textTertiary
-        tip: sys.suppressTip ? "" : ("Restart when ready · " + Updates.restartSummary)
+        tip: sys.suppressTip ? "" : (Updates.restartReview ? Updates.restartReasons : "Restart when ready · " + Updates.restartSummary)
         onClicked: Island.open("updates", sys.bar ? sys.bar.screenName : "", "pointer", "island")
     }
     RestMark {
@@ -91,7 +91,7 @@ Row {
         glyph: worst ? worst.glyph : ""
         // The number that matters (96°, 91 %), when the title has one.
         value: worst ? ((worst.title.match(/\d+\s*[%°]/) || [""])[0]).replace(/\s+/g, "") : ""
-        tone: worst && worst.level === "crit" ? Theme.red : Theme.orange
+        tone: worst && worst.level === "crit" ? (Settings.quietPills && !sys.interactive ? Theme.textPrimary : Theme.redText) : Settings.quietPills && !sys.interactive ? Theme.textSecondary : Theme.orange
         tip: sys.suppressTip ? "" : (Alerts.active.length ? Alerts.active.map(a => a.title).join(" · ") + " · click for System" : "")
         onClicked: Island.open(worst && worst.panel ? worst.panel : "system", sys.bar ? sys.bar.screenName : "", "pointer", "island")
     }

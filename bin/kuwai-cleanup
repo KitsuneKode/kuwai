@@ -2,28 +2,14 @@
 """kuwai-cleanup: what your agents carry that they don't use, and the leftovers.
 
   kuwai-cleanup [--days 30|90|180] [--fresh]   JSON: skills + leftovers (cached 30 min)
-  kuwai-cleanup trash PATH… [--with-external]  move listed skills (by their own path) to the Trash
-                                               and remove their links; a linked skill whose
-                                               folder lives elsewhere (a checkout of yours)
-                                               only loses its links, unless --with-external
-  kuwai-cleanup trash-path PATH…               move a listed leftover to the Trash
-  kuwai-cleanup restore                        put back the last batch (earlier ones stay,
-                                               and anything that couldn't go back stays listed)
-
-Skills: every SKILL.md under ~/.agents/skills (the store) and the agents' own
-folders (~/.claude*/skills, ~/.cursor/skills, ~/.codex/skills). Each one is
-listed to the agent in every session (its name and description: the tokens it
-costs before you type anything). Used = a Claude Code Skill call
-("skill":"name"), a slash command (<command-name>/name), or an agent reading
-skills/name/SKILL.md, in any transcript of the window (Claude Code both
-accounts, Codex sessions). Plugin skills are never listed (they come and go
-with their plugin).
-
-Nothing is deleted: `trash` uses the freedesktop Trash (gio), records what it
-moved and which links pointed at it, and `restore` puts both back.
-Read-only otherwise; one ripgrep pass over the transcripts, results cached in
-~/.cache/kuwai/cleanup-<days>.json for 30 minutes.
+  kuwai-cleanup trash PATH…       move a local skill or unlink an external checkout
+  kuwai-cleanup trash-path PATH…  move eligible downloads to desktop Trash
+  kuwai-cleanup restore [ID]      restore a batch without overwriting new files
+  kuwai-cleanup keep|unkeep ID    pin or unpin a cleanup row
 """
+import tempfile
+import uuid
+import fcntl
 import json
 import os
 import re
@@ -32,6 +18,10 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+from kuwai_in_use import busy_paths
+from kuwai_recovery import receipts, restore_moves
 
 HOME = Path.home()
 CACHE = Path(os.environ.get("XDG_CACHE_HOME", HOME / ".cache")) / "kuwai"
@@ -44,7 +34,7 @@ TTL = 1800
 CLAUDE_VERSIONS = HOME / ".local/share/claude/versions"
 NPX_CACHE = HOME / ".npm/_npx"
 PLAYWRIGHT = HOME / ".cache/ms-playwright"
-COMES_BACK = "Comes back on its own"
+MIN_SHOWN = 1 << 20
 
 
 def frontmatter(md):
@@ -115,23 +105,29 @@ def skills():
 def usage(days):
     """skill name → last use (unix seconds) within the window."""
     since = time.time() - days * 86400
-    files = []
+    files, covered = [], set()
     for root in TRANSCRIPTS:
         if root.is_dir():
             for p in root.rglob("*.jsonl"):
                 try:
                     if p.stat().st_mtime >= since:
                         files.append(p)
+                        covered.add(str((root.parent / "skills").resolve()))
                 except OSError:
-                    pass
+                    return None
     last = {}
     if not files or not shutil.which("rg"):
-        return last
+        return None
     pat = r'"skill":"([A-Za-z0-9:._-]+)"|<command-name>/?([A-Za-z0-9:._-]+)</command-name>|skills/([A-Za-z0-9._-]+)/SKILL\.md'
     for i in range(0, len(files), 400):
         chunk = files[i:i + 400]
-        r = subprocess.run(["rg", "--no-messages", "-o", "--with-filename", "-r", "$1$2$3", pat, *map(str, chunk)],
-                           capture_output=True, text=True)
+        try:
+            r = subprocess.run(["rg", "--no-messages", "-o", "--with-filename", "-r", "$1$2$3", pat, *map(str, chunk)],
+                               capture_output=True, text=True, timeout=45)
+        except (OSError, subprocess.TimeoutExpired, UnicodeError):
+            return None
+        if r.returncode not in (0, 1):
+            return None
         mt = {}
         for line in r.stdout.splitlines():
             f, _, name = line.rpartition(":")
@@ -143,39 +139,71 @@ def usage(days):
                 try:
                     t = mt[f] = os.path.getmtime(f)
                 except OSError:
-                    t = mt[f] = 0
+                    return None
             if t > last.get(name, 0):
                 last[name] = t
-    return last
+    return last, covered
+
+
+def eligible_skill(s, measured):
+    if not measured or s["copies"] != 1 or protected(s):
+        return False
+    last, covered = measured
+    path = Path(s["path"])
+    return str(path.parent) in covered and not last.get(s["name"]) and not last.get(path.name)
 
 
 def du(path):
     try:
-        out = subprocess.run(["du", "-sb", str(path)], capture_output=True, text=True, timeout=60).stdout
+        out = subprocess.run(["nice", "-n", "19", "ionice", "-c3", "du", "-sx", "--block-size=1", "--", str(path)], capture_output=True, text=True, timeout=60).stdout
         return int(out.split()[0]) if out else 0
     except (subprocess.SubprocessError, ValueError, IndexError):
         return 0
 
 
 def leftovers():
-    """Disk that only exists because something was built or cloned once."""
-    out = []
-    aur = CACHE / "aur"
-    if aur.is_dir():
-        scratch = [p for d in aur.iterdir() if d.is_dir() for p in (d / "src", d / "pkg") if p.is_dir()]
-        size = sum(du(p) for p in scratch)
-        if size:
-            out.append({"id": "aur-scratch", "label": "AUR build scratch", "detail": f"src/ and pkg/ of {len(scratch) // 2 or 1} recipes · rebuilt on the next update",
-                        "bytes": size, "paths": [str(p) for p in scratch], "safe": True})
-    for p, label, detail in [
-        (HOME / "Projects/rice/refs", "Reference clones", "other dotfiles kept to study · re-clonable"),
-        (HOME / ".cache/.bun/install/cache", "bun's second cache", "bun also keeps ~/.bun/install/cache; one is enough"),
-    ]:
-        if p.is_dir():
-            out.append({"id": str(p), "label": label, "detail": detail, "bytes": du(p), "paths": [str(p)],
-                        "safe": False})
-    out += agent_leftovers()
-    return sorted(out, key=lambda x: -x["bytes"])
+    out = agent_leftovers()
+    checkout = Path(__file__).resolve().parents[1]
+    refs = Path(os.environ.get("KUWAI_REFS_DIR") or (checkout / "refs" if (checkout / "refs").is_dir() else HOME / "Projects/rice/refs"))
+    if refs.is_dir() and not refs.is_symlink():
+        out.append({"id": "refs", "label": "Reference clones", "detail": "Kept for research · may include local work",
+                    "bytes": du(refs), "paths": [str(refs)], "safe": False})
+    scratch = CACHE / "aur"
+    if scratch.is_dir():
+        out.append({"id": "aur-scratch", "label": "Build files", "detail": "Managed by Software Update",
+                    "bytes": du(scratch), "paths": [str(scratch)], "safe": False})
+    pins = kept()
+    for item in out:
+        item["kept"] = item["id"] in pins
+        item["eligible"] = item["safe"]
+        if item["kept"]:
+            item.update(safe=False, detail="Kept by you")
+        item["identities"] = [identity(p) for p in item["paths"]]
+    return sorted((item for item in out if item["bytes"] >= MIN_SHOWN), key=lambda x: -x["bytes"])
+
+
+def identity(p):
+    try:
+        st = os.lstat(p)
+        return f"{st.st_dev}:{st.st_ino}:{st.st_mtime_ns}"
+    except OSError:
+        return ""
+
+
+def kept():
+    try:
+        return set(json.loads((STATE / "cleanup-kept.json").read_text()))
+    except (OSError, ValueError, TypeError):
+        return set()
+
+
+def private_save(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with tempfile.NamedTemporaryFile(dir=path.parent, mode="w", delete=False) as tmp:
+        json.dump(value, tmp)
+        tmp.flush()
+        os.fsync(tmp.fileno())
+    os.replace(tmp.name, path)
 
 
 def claude_in_use():
@@ -187,100 +215,135 @@ def claude_in_use():
 
 
 def agent_leftovers():
-    """What coding agents fetched once and fetch again when they need it."""
-    out = []
+    rows = []
     current = claude_in_use() if CLAUDE_VERSIONS.is_dir() else None
-    if current is not None:
-        old = [p for p in sorted(CLAUDE_VERSIONS.iterdir()) if p.resolve() != current]
-        size = sum(du(p) for p in old)
-        if old and size:
-            out.append({"id": "claude-versions", "label": "Older Claude Code versions",
-                        "detail": f"{COMES_BACK} · {len(old)} besides {current.name}, the one in use",
-                        "tag": COMES_BACK, "bytes": size, "paths": [str(p) for p in old], "safe": True})
-    for p, ident, label, detail in [
-        (NPX_CACHE, "npx-cache", "npx downloads", "npx fetches a package again the next time it runs"),
-        (PLAYWRIGHT, "playwright-browsers", "Playwright browsers", "downloaded again by the next Playwright install"),
-    ]:
-        size = du(p) if p.is_dir() else 0
+    groups = [(NPX_CACHE, "npx-cache", "npx downloads", "Downloads again on demand · needs a network connection"),
+              (PLAYWRIGHT, "playwright-browsers", "Playwright browsers", "Browser tests may need a new Playwright install")]
+    candidates = [([p], key, title, note) for p, key, title, note in groups if p.is_dir() and not p.is_symlink()]
+    if current and current.is_file() and re.fullmatch(r"\d+\.\d+\.\d+", current.name):
+        def version(p):
+            return tuple(map(int, p.name.split(".")))
+        old = sorted((p for p in CLAUDE_VERSIONS.iterdir() if p.is_file() and not p.is_symlink()
+                      and re.fullmatch(r"\d+\.\d+\.\d+", p.name) and version(p) < version(current)), key=version)
+        if len(old) > 1:
+            candidates.append((old[:-1], "claude-versions", "Older Claude Code versions",
+                               f"Keep {current.name} and {old[-1].name} for rollback"))
+    busy = busy_paths([p for group, *_ in candidates for p in group])
+    for paths, key, title, note in candidates:
+        if any(str(p) in busy for p in paths):
+            safe, note = False, "In use · close the app before cleaning"
+        else:
+            safe = True
+        size = sum(du(p) for p in paths)
         if size:
-            out.append({"id": ident, "label": label, "detail": f"{COMES_BACK} · {detail}", "tag": COMES_BACK,
-                        "bytes": size, "paths": [str(p)], "safe": True})
-    return out
+            rows.append(dict(id=key, label=title, detail=note, bytes=size, paths=list(map(str, paths)), safe=safe))
+    return rows
+
+
+def protected(s):
+    return (s["external"] or bool(s["links"]) or len(s["agents"]) != 1
+            or any(d.is_symlink() and d.resolve() == Path(s["path"]).parent for d in AGENT_DIRS)
+            or "Cursor" in s["agents"] or Path(s["path"]).is_relative_to(STORE.resolve()))
 
 
 def report(days, fresh):
     cache = CACHE / f"cleanup-{days}.json"
-    if not fresh and cache.is_file() and time.time() - cache.stat().st_mtime < TTL:
-        return json.loads(cache.read_text())
-    used = usage(days)
-    now = time.time()
-    rows = []
-    for s in skills():
-        t = used.get(s["name"]) or used.get(Path(s["path"]).name)
-        s["lastUsed"] = int(t) if t else 0
-        s["idleDays"] = int((now - t) / 86400) if t else None
-        rows.append(s)
-    seen, unused = set(), []
-    idle = [s for s in rows if not s["lastUsed"]]
-    for s in sorted(idle, key=lambda s: -s["tokens"]):
-        if s["name"] in seen:
+    if not fresh and cache.is_file():
+        try:
+            data = json.loads(cache.read_text())
+            if data.get("version") == 2 and time.time() - data["at"] < TTL:
+                return {**data, "recovery": recovery()}
+        except (OSError, ValueError, KeyError, AttributeError, TypeError):
+            pass
+    measured = usage(days)
+    used = measured[0] if measured else None
+    rows = skills()
+    unused = []
+    pinned = kept()
+    for s in rows:
+        if not eligible_skill(s, measured):
             continue
-        seen.add(s["name"])
-        same = [c for c in idle if c["name"] == s["name"]]
-        s["paths"] = [c["path"] for c in same]
-        s["externalPaths"] = [c["path"] for c in same if c["external"]]
-        s["tokens"] *= s["copies"]
+        s["paths"] = [s["path"]]
+        s["identity"] = identity(s["path"])
+        s["kept"] = s["path"] in pinned
         unused.append(s)
-    out = {"days": days, "at": int(now), "skills": len(rows), "used": len(rows) - len(unused),
+    unused.sort(key=lambda x: -x["tokens"])
+    coverage = ("Usage unavailable · all skills kept" if used is None else
+                "Based on available Claude and Codex history. Shared and linked skills stay protected.")
+    out = {"version": 2, "days": days, "at": int(time.time()), "skills": len(rows),
+           "used": sum(bool((used or {}).get(s["name"]) or (used or {}).get(Path(s["path"]).name)) for s in rows),
            "unused": unused, "unusedTokens": sum(s["tokens"] for s in unused),
-           "listTokens": sum(s["tokens"] for s in rows), "leftovers": leftovers()}
-    CACHE.mkdir(parents=True, exist_ok=True)
-    tmp = cache.with_suffix(".tmp")
-    tmp.write_text(json.dumps(out))
-    tmp.replace(cache)
-    return out
+           "listTokens": sum(s["tokens"] for s in rows), "coverage": coverage, "leftovers": leftovers()}
+    private_save(cache, out)
+    return {**out, "recovery": recovery()}
+
+
+def gio(*args):
+    try:
+        result = subprocess.run(["gio", "trash", *args], capture_output=True, text=True,
+                                stdin=subprocess.DEVNULL, timeout=30)
+    except (OSError, subprocess.TimeoutExpired, UnicodeError):
+        return None
+    return result if result.returncode == 0 else None
+
+
+def trash_entries():
+    r = gio("--list")
+    if r is None:
+        return None
+    return {uri: path for line in r.stdout.splitlines() for uri, tab, path in [line.partition("\t")] if tab}
 
 
 def gio_trash(path):
-    return subprocess.run(["gio", "trash", "--", path], capture_output=True).returncode == 0
+    before = trash_entries()
+    if before is None or gio("--", path) is None:
+        return False
+    new = [uri for uri, old in (trash_entries() or {}).items() if uri not in before and old == path]
+    return new[0] if len(new) == 1 else True
 
 
-def trash_skills(args):
-    with_external = "--with-external" in args
-    listed = {s["path"]: s for s in skills()}
-    moved, seen, rc = [], set(), 0
-    for p in (a for a in args if a != "--with-external"):
-        s = listed.get(p)
-        if not s:
-            print(f"not a listed skill: {p}", file=sys.stderr)
-            rc = 1
-            continue
-        if p in seen:
-            continue
-        seen.add(p)
-        gone = []
-        for link in s["links"]:
-            try:
-                os.unlink(link)
-                gone.append(link)
-            except OSError:
-                print(f"couldn't remove the link {link}", file=sys.stderr)
-        if s["external"] and not with_external:
-            if gone:
-                moved.append({"kind": "unlink", "path": s["path"], "links": gone})
-            continue
-        if not gio_trash(s["path"]):
-            print(f"couldn't trash {s['path']}", file=sys.stderr)
-            relink(s["path"], gone)
-            rc = 1
-            continue
-        moved.append({"kind": "trash", "path": s["path"], "links": gone})
+def finish(moved, failed):
     record(moved)
-    for c in CACHE.glob("cleanup-*.json"):
-        c.unlink(missing_ok=True)
+    invalidate()
     print(json.dumps({"moved": [m["path"] for m in moved if m["kind"] == "trash"],
-                      "unlinked": [m["path"] for m in moved if m["kind"] == "unlink"]}))
-    return 0 if moved and not rc else 1
+                      "unlinked": [m["path"] for m in moved if m["kind"] == "unlink"], "failed": failed}))
+    return 0 if moved and not failed else 1
+
+
+def trash_skills(args, checks=None, days=30):
+    listed = {s["path"]: s for s in skills()}
+    used = usage(days) if checks is not None else None
+    moved, failed = [], []
+    busy = busy_paths(args)
+    for p in dict.fromkeys(args):
+        s = listed.get(p)
+        if not s or p in kept() or p in busy or (checks is not None and
+                (not checks.get(p) or identity(p) != checks[p] or not eligible_skill(s, used))):
+            failed.append(p)
+            continue
+        if s["external"]:
+            gone = []
+            for link in s["links"]:
+                try:
+                    if Path(link).is_symlink() and Path(link).resolve() == Path(p):
+                        os.unlink(link)
+                        gone.append(link)
+                    else:
+                        failed.append(link)
+                except OSError:
+                    failed.append(link)
+            if gone:
+                moved.append({"kind": "unlink", "path": p, "links": gone})
+            continue
+        if protected(s):
+            failed.append(p)
+            continue
+        uri = gio_trash(p)
+        if not uri:
+            failed.append(p)
+            continue
+        moved.append({"kind": "trash", "path": p, "links": [], "uri": uri if isinstance(uri, str) else ""})
+    return finish(moved, failed)
 
 
 def relink(target, links):
@@ -297,20 +360,26 @@ def relink(target, links):
     return back
 
 
-def trash_paths(paths):
-    allowed = {p for l in leftovers() if l["safe"] for p in l["paths"]}
-    moved = []
-    for p in paths:
-        if p not in allowed:
-            print(f"not a listed leftover: {p}", file=sys.stderr)
+def trash_paths(paths, checks=None):
+    allowed = {p for row in leftovers() if row["safe"] for p in row["paths"]}
+    moved, failed = [], []
+    busy = busy_paths(paths)
+    for path in dict.fromkeys(paths):
+        if path not in allowed or path in busy or (checks is not None and
+                (not checks.get(path) or identity(path) != checks[path])):
+            failed.append(path)
             continue
-        if gio_trash(p):
-            moved.append({"kind": "trash", "path": p, "links": []})
-    record(moved)
+        uri = gio_trash(path)
+        if not uri:
+            failed.append(path)
+            continue
+        moved.append({"kind": "trash", "path": path, "links": [], "uri": uri if isinstance(uri, str) else ""})
+    return finish(moved, failed)
+
+
+def invalidate():
     for c in CACHE.glob("cleanup-*.json"):
         c.unlink(missing_ok=True)
-    print(json.dumps({"moved": [m["path"] for m in moved]}))
-    return 0 if moved else 1
 
 
 JOURNAL = STATE / "cleanup-undo.json"
@@ -325,58 +394,100 @@ def batches():
 
 
 def save_batches(b):
-    STATE.mkdir(parents=True, exist_ok=True)
-    tmp = JOURNAL.with_suffix(".tmp")
-    tmp.write_text(json.dumps(b[-20:]))
-    tmp.replace(JOURNAL)
+    private_save(JOURNAL, b)
 
 
 def record(moved):
     if moved:
-        save_batches(batches() + [{"at": int(time.time()), "moved": moved}])
+        save_batches(batches() + [{"id": uuid.uuid4().hex, "at": int(time.time()), "moved": moved}])
 
 
-def restore():
+def batch_id(batch):
+    return batch.get("id") or str(batch.get("at", 0)) + "-" + Path(batch["moved"][0]["path"]).name
+
+
+def recovery():
+    rows = [{"id": batch_id(b), "at": b.get("at", 0), "count": len(b["moved"]),
+             "label": ", ".join(Path(m["path"]).name for m in b["moved"])[:120]}
+            for b in reversed(batches()) if b.get("moved")]
+    rows.extend({"id": "sweep-" + file.stem, "at": entry["at"], "count": len(entry["moves"]),
+                 "label": "Sweep · " + Path(entry["project"]).name} for file, entry in receipts(STATE))
+    return sorted(rows, key=lambda r: r["at"], reverse=True)
+
+
+def restore(which=None):
+    if which and which.startswith("sweep-"):
+        result = restore_moves(STATE, which, private_save)
+        print(json.dumps(result))
+        return 1 if result["notRestored"] else 0
     b = batches()
     legacy = STATE / "cleanup-last.json"
     if not b and legacy.is_file():
         try:
             b = [json.loads(legacy.read_text())]
         except ValueError:
-            b = []
+            return 1
+        save_batches(b)
         legacy.unlink(missing_ok=True)
-    if not b:
-        print("nothing to put back", file=sys.stderr)
+    matches = [i for i, batch in enumerate(b) if batch.get("moved") and batch_id(batch) == which] if which else [len(b)-1]
+    if not b or len(matches) != 1:
         return 1
-    last = b.pop()
-    listing = subprocess.run(["gio", "trash", "--list"], capture_output=True, text=True).stdout
+    index = matches[0]
+    last = b.pop(index)
+    listing = trash_entries() or {}
     back, left = [], []
     for m in last["moved"]:
+        path = m["path"]
         if m.get("kind", "trash") == "trash":
-            uri = next((l.split("\t")[0] for l in listing.splitlines() if l.split("\t")[-1] == m["path"]), None)
-            if not uri or subprocess.run(["gio", "trash", "--restore", uri], capture_output=True).returncode != 0:
+            found = [uri for uri, old in listing.items() if old == path and (not m.get("uri") or m["uri"] == uri)]
+            if len(found) != 1 or os.path.lexists(path) or gio("--restore", found[0]) is None:
                 left.append(m)
                 continue
-        missing = [l for l in m["links"] if l not in relink(m["path"], m["links"])]
+        if not os.path.exists(path):
+            left.append(m)
+            continue
+        links = m.get("links", [])
+        linked = relink(path, links)
+        missing = [link for link in links if link not in linked]
         if missing:
             left.append({**m, "kind": "unlink", "links": missing})
-        back.append(m["path"])
+        else:
+            back.append(path)
     if left:
-        b.append({"at": last.get("at", 0), "moved": left})
+        b.insert(index, {**last, "moved": left})
     save_batches(b)
-    for c in CACHE.glob("cleanup-*.json"):
-        c.unlink(missing_ok=True)
+    invalidate()
     print(json.dumps({"restored": back, "notRestored": [m["path"] for m in left]}))
     return 0 if back and not left else 1
 
 
 def main(argv):
-    if argv and argv[0] == "trash":
-        return trash_skills(argv[1:])
-    if argv and argv[0] == "trash-path":
-        return trash_paths(argv[1:])
-    if argv and argv[0] == "restore":
-        return restore()
+    if argv and argv[0] in ("trash", "trash-path", "restore", "keep", "unkeep"):
+        STATE.mkdir(parents=True, exist_ok=True, mode=0o700)
+        with (STATE / "cleanup.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            op, *args = argv
+            if op == "restore":
+                return restore(args[0] if args else None)
+            if op in ("keep", "unkeep") and len(args) == 1:
+                pins = kept()
+                (pins.add if op == "keep" else pins.discard)(args[0])
+                private_save(STATE / "cleanup-kept.json", sorted(pins))
+                invalidate()
+                print(json.dumps({"kept": op == "keep"}))
+                return 0
+            checks = None
+            days = 30
+            if args[:1] == ["--checked"]:
+                if len(args) < 4 or args[1] not in {"30", "90", "180"}:
+                    return 1
+                days = int(args[1])
+                args = args[2:]
+                if len(args) % 2:
+                    return 1
+                checks = dict(zip(args[::2], args[1::2]))
+                args = list(checks)
+            return trash_skills(args, checks, days) if op == "trash" else trash_paths(args, checks)
     if argv and argv[0] in ("-h", "--help"):
         print(__doc__.strip())
         return 0

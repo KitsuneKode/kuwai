@@ -6,6 +6,7 @@ import qs.components.ui as Ui
 QC.Dialog {
     id: dialog
     property string message: ""
+    property bool destructive: true
     property string confirmLabel: "Forget"
     signal confirmed()
     modal: true
@@ -71,11 +72,12 @@ QC.Dialog {
             spacing: Theme.s2
             Ui.Button {
                 id: cancelBtn
+                Accessible.description: dialog.title
                 text: "Cancel"
                 onClicked: dialog.reject()
             }
             Ui.Button {
-                kind: "danger"
+                kind: dialog.destructive ? "danger" : "primary"
                 text: dialog.confirmLabel
                 onClicked: dialog.accept()
             }
@@ -86,7 +88,7 @@ QC.Dialog {
     onAboutToShow: { const w = dialog.parent ? dialog.parent.Window.window : null; prevFocus = w ? w.activeFocusItem : null; }
     onOpened: cancelBtn.forceActiveFocus(Qt.TabFocusReason)
     onClosed: {
-        const to = prevFocus && prevFocus.visible ? prevFocus : returnFocus && returnFocus.visible ? returnFocus : null;
+        const to = returnFocus && returnFocus.visible ? returnFocus : prevFocus && prevFocus.visible ? prevFocus : null;
         if (to) to.forceActiveFocus(Qt.TabFocusReason);
     }
     onAccepted: confirmed()

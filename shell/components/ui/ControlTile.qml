@@ -32,11 +32,15 @@ Rectangle {
     Accessible.role: Accessible.CheckBox
     Accessible.checkable: true
     Accessible.checked: tile.on
+    Accessible.expandable: tile.expandable
+    Accessible.expanded: tile.expandable && tile.expanded
     Accessible.name: tile.title
     Accessible.description: tile.expandable ? tile.subtitle + ". Space: turn " + (tile.on ? "off" : "on") + ". Return: " + tile.moreText : tile.subtitle
     Accessible.onPressAction: tile.toggled()
     Accessible.onToggleAction: tile.toggled()
     Keys.onPressed: e => {
+        const activates = e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter || (e.key === Qt.Key_Right && tile.expandable);
+        if (activates && e.isAutoRepeat) { e.accepted = true; return; }
         if (e.key === Qt.Key_Space) { tile.toggled(); e.accepted = true; }
         else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { if (tile.expandable) tile.opened(); else tile.toggled(); e.accepted = true; }
         else if (e.key === Qt.Key_Right && tile.expandable) { tile.opened(); e.accepted = true; }

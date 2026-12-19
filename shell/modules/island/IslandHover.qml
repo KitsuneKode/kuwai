@@ -20,47 +20,113 @@ import qs.components
 import qs.services
 import "islandGestures.mjs" as IslandGestures
 
-Item {
+FocusScope {
     id: hover
+    focus: hover.bar.peekKeysHere
     readonly property bool agentsHere: Settings.limitAlerts && Limits.usable.length > 0
     required property var bar
+    readonly property string openVia: hover.bar.peekKeysHere ? "key" : "pointer"
     readonly property Item clockItem: hoverClock
     property bool clockHidden: false
     readonly property var player: bar.player
     readonly property bool media: bar.showMedia
-    // Go to the window that's playing: the one whose title carries the track
-    // (a browser tab: "ADDICTED - YouTube"), else the player app's window,
-    // else ask the player to raise itself (MPRIS Raise).
     function goToPlayer(p) { Media.goTo(p); }
-    // This screen's window (bar.screenWin), not the one focused on another screen.
     readonly property var focusWin: bar.screenWin
     readonly property var topInfo: focusWin && focusWin.lastIpcObject ? focusWin.lastIpcObject : ({})
-    // Hyprland's class; else the Wayland app id (a window the shell hasn't asked Hyprland about yet).
     readonly property string winClass: topInfo.class || (focusWin && focusWin.wayland ? (focusWin.wayland.appId || "") : "")
     readonly property var app: winClass ? DesktopEntries.heuristicLookup(winClass) : null
 
-    // Wide enough that the centre row (the machine's rings and your agents'),
-    // centred, never runs under the workspaces on the left or the status rows
-    // on the right: 720 normally, wider with many accounts, never past the
-    // window (IslandBar takes this as the grown shape's width). Past that the
-    // agents strip shows what fits and a "+N" (agents.room).
-    readonly property real gap: 16
-    readonly property real sideW: Math.max(28 + leftCol.width, 28 + caps.width, 28 + rightCol.width)
-    readonly property real maxW: Math.max(720, bar.implicitWidth - 40)
-    // With music the card is the centre: the right column (the updates chip,
-    // the status icons) ran under it at a fixed 720.
-    readonly property real needW: Math.ceil(2 * (sideW + gap) + (hover.media ? card.width : centreRow.width))
-    // While open it may grow (an account arrives) but never shrinks back: a
-    // chip or the quick shelf changing size under the pointer would otherwise
-    // resize the island and slide everything centred in it. Each opening
-    // starts over (the view is loaded fresh).
+    function hoverLayout(spec) {
+        const maxW = Math.max(320, Number(spec.maxW) || 720);
+        const sidePad = maxW < 680 ? Theme.s4 : 28;
+        const gap = maxW < 680 ? Theme.s3 : Theme.s4;
+        const clockCoreW = Math.max(0, Number(spec.clockCoreW) || 0);
+        const weatherW = Math.max(0, Number(spec.weatherW) || 0);
+        const minSideForWeather = Math.max(0, Number(spec.minSideForWeather) || 0);
+        const showWeather = !!spec.wantWeather && (maxW - (clockCoreW + weatherW) - 2 * sidePad - 2 * gap) >= 2 * minSideForWeather;
+        const timeW = Math.min(maxW - 2 * sidePad, clockCoreW + (showWeather ? weatherW : 0));
+        const topSideRoom = Math.max(0, Math.floor((maxW - timeW) / 2 - sidePad - gap));
+        const topStacked = topSideRoom < Math.max(0, Number(spec.minTopSide) || 0);
+        const sideCap = topStacked ? Math.max(Theme.sp(110), Math.floor((maxW - 2 * sidePad - gap) / 2)) : topSideRoom;
+        const tightRight = !!spec.media || sideCap < Math.max(0, Number(spec.tightRightAt) || 0);
+        return {
+            maxW: maxW,
+            sidePad: sidePad,
+            gap: gap,
+            showWeather: showWeather,
+            timeW: timeW,
+            topSideRoom: topSideRoom,
+            topStacked: topStacked,
+            sideCap: sideCap,
+            tightRight: tightRight
+        };
+    }
+
+
+    PanelKeys { id: hoverKeys; scope: hover }
+    function focusFirst() {
+        const stops = hoverKeys.path.stops();
+        if (stops.length) hoverKeys.path.focusOn(stops[0], true);
+        else hover.forceActiveFocus(Qt.TabFocusReason);
+    }
+    Keys.onEscapePressed: e => {
+        if (quickShelf.open) {
+            quickShelf.open = false;
+            quickShelf.forceActiveFocus(Qt.TabFocusReason);
+            e.accepted = true;
+            return;
+        }
+        hover.bar.closePeekKeys();
+        e.accepted = true;
+    }
+    Keys.onPressed: e => {
+        const target = hover.Window.window?.activeFocusItem;
+        if (target?.activateFromKey && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space)) {
+            if (!e.isAutoRepeat) target.activateFromKey();
+            e.accepted = true;
+            return;
+        }
+        if (hoverKeys.handle(e, hover.Window.window)) { e.accepted = true; return; }
+        e.accepted = false;
+    }
+
+    readonly property real maxW: Math.max(320, (bar.maxWinW !== undefined ? bar.maxWinW : bar.implicitWidth) - 40)
+    readonly property var layout: hoverLayout({
+        maxW: maxW,
+        clockCoreW: hoverClock.implicitWidth + timeRow.spacing + dateLabel.implicitWidth + 22,
+        weatherW: wxDot.implicitWidth + wxRow.implicitWidth + 2 * timeRow.spacing,
+        wantWeather: Settings.restWeather && Weather.ok,
+        minSideForWeather: Theme.sp(140),
+        minTopSide: Theme.sp(140),
+        tightRightAt: Theme.sp(220),
+        media: hover.media
+    })
+    readonly property real sidePad: layout.sidePad
+    readonly property real gap: layout.gap
+    readonly property real leftW: Math.min(layout.sideCap, Math.max(leftCol.width, caps.width))
+    readonly property real rightW: Math.min(layout.sideCap, rightCol.width)
+    readonly property real sideW: sidePad + Math.max(leftW, rightW)
+    readonly property real centerSideRoom: Math.max(0, maxW - 2 * (sideW + gap))
+    readonly property real minBodyW: hover.media
+        ? Math.min(Theme.sp(380), Theme.sp(300))
+        : centreRow.machineWidth + (hover.agentsHere ? 2 * centreRow.spacing + 1 + centreRow.minAgentWidth : 0)
+    readonly property bool stackedBody: layout.topStacked || centerSideRoom < minBodyW
+    readonly property real agentAvailW: stackedBody ? Math.max(0, maxW - 2 * sidePad) : centerSideRoom
+    readonly property real cardW: Math.min(Theme.sp(380), Math.max(Math.min(Theme.sp(240), maxW - 2 * sidePad), stackedBody ? maxW - 2 * sidePad : centerSideRoom))
+    readonly property real needW: stackedBody
+        ? Math.ceil(Math.max(layout.timeW + 2 * sidePad, 2 * sidePad + leftW + gap + rightW, 2 * sidePad + (hover.media ? cardW : centreRow.width)))
+        : Math.ceil(Math.max(2 * (sideW + gap) + layout.timeW, 2 * (sideW + gap) + (hover.media ? cardW : centreRow.width)))
     property real heldW: 720
     onNeedWChanged: if (needW > heldW) heldW = needW
-    implicitWidth: Math.min(maxW, Math.max(720, heldW))
-    // Music playing: a second row under Now Playing for the machine and your
-    // agents (they used to vanish, then to widen the island beside the card).
+    onMaxWChanged: if (heldW > maxW) heldW = maxW
+    implicitWidth: Math.min(maxW, Math.max(Math.min(720, maxW), heldW))
+    readonly property real bodyY: stackedBody
+        ? Math.max(timeChip.y + timeChip.height, leftCol.y + leftCol.height, rightCol.y + rightCol.height) + Theme.s3
+        : timeChip.y + timeChip.height + Theme.s3
     readonly property real mediaRowH: hover.media ? Theme.sp(42) : 0
-    implicitHeight: Theme.sp(148) + mediaRowH + (OllamaService.recentWork.length || OllamaService.bgWorking ? Theme.sp(38) : 0)
+    readonly property real detailY: hover.media ? mediaRow.y + mediaRow.height + 3 : centreRow.y + centreRow.height + 6
+    readonly property real baseH: Math.max(Theme.sp(148) + mediaRowH, detailY + Theme.sp(18) + Theme.s1)
+    implicitHeight: baseH + (OllamaService.recentWork.length || OllamaService.bgWorking ? Theme.sp(38) : 0)
 
     Item {
         id: menuBackdrop
@@ -78,12 +144,10 @@ Item {
         }
     }
 
-    // Recent background work from the assistant (done or failed while its panel
-    // was closed): click one to open that chat.
     Row {
         visible: OllamaService.recentWork.length > 0 || OllamaService.bgWorking
-        x: 18
-        y: Theme.sp(148) + hover.mediaRowH
+        x: hover.sidePad
+        y: hover.baseH
         height: Theme.sp(30)
         spacing: Theme.s2
         Label {
@@ -93,14 +157,17 @@ Item {
             weight: Theme.wSemibold
             color: Theme.textTertiary
         }
-        // What it's doing right now, in the shimmer the panel uses for thinking.
         Rectangle {
+            id: nowChip
             visible: OllamaService.bgWorking
             height: Theme.sp(26)
             width: nowRow.implicitWidth + 18
             radius: height / 2
             color: Qt.rgba(1, 1, 1, nowArea.containsMouse ? 0.12 : 0.07)
             Behavior on color { ColorAnimation { duration: Theme.colorMs } }
+            activeFocusOnTab: visible
+            FocusRing { cornerRadius: nowChip.radius }
+            function activateFromKey() { OllamaService.openSession(OllamaService.draftSessionId) }
             Row {
                 id: nowRow
                 anchors.centerIn: parent
@@ -127,7 +194,7 @@ Item {
             Accessible.onPressAction: OllamaService.openSession(OllamaService.draftSessionId)
         }
         Repeater {
-            model: OllamaService.recentWork.slice(0, OllamaService.bgWorking ? 1 : 2)   // two fit on the row
+            model: OllamaService.recentWork.slice(0, OllamaService.bgWorking ? 1 : 2)
             Rectangle {
                 id: workChip
                 required property var modelData
@@ -136,6 +203,9 @@ Item {
                 radius: height / 2
                 color: Qt.rgba(1, 1, 1, workArea.containsMouse ? 0.12 : 0.07)
                 Behavior on color { ColorAnimation { duration: Theme.colorMs } }
+                activeFocusOnTab: visible
+                FocusRing { cornerRadius: workChip.radius }
+                function activateFromKey() { OllamaService.openSession(workChip.modelData.sessionId) }
                 Row {
                     id: workRow
                     anchors.centerIn: parent
@@ -144,7 +214,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         name: workChip.modelData.status === "done" ? "check-circle" : "warning-circle"
                         style: "fill"
-                        size: 12
+                        size: Theme.sp(Theme.tFootnote)
                         color: workChip.modelData.status === "done" ? Theme.green : Theme.red
                     }
                     Label {
@@ -164,18 +234,20 @@ Item {
         }
     }
 
-    Component.onCompleted: { SystemStats.watch(); heldW = Math.max(720, needW); }
+    Component.onCompleted: { SystemStats.watch(); heldW = Math.min(maxW, Math.max(Math.min(720, maxW), needW)); }
     Component.onDestruction: SystemStats.unwatch()
 
-    // ── Left: where ──────────────────────────────────────────────────────
     Column {
         id: leftCol
-        x: 28; y: 24
+        x: hover.sidePad; y: hover.layout.topStacked ? timeChip.y + timeChip.height + Theme.s2 : 24
         spacing: Theme.s4
         Row {
+            id: appBtn
             spacing: Theme.s2
-            // Quieter on a screen that isn't focused, like its pills.
             opacity: hover.bar.focusedHere ? 1 : 0.55
+            activeFocusOnTab: visible
+            FocusRing { cornerRadius: Theme.r1 }
+            function activateFromKey() { Island.open("launcher", hover.bar.screenName, hover.openVia, "island") }
             Item {
                 id: appIcon
                 width: Theme.glyphM; height: Theme.glyphM
@@ -186,61 +258,64 @@ Item {
             }
             Label {
                 anchors.verticalCenter: parent.verticalCenter
-                width: Math.min(implicitWidth, Theme.sp(170))
+                width: Math.min(implicitWidth, Math.max(0, Math.min(Theme.sp(170), hover.layout.sideCap - appIcon.width - Theme.s2)))
                 elide: Text.ElideRight
                 text: hover.app ? hover.app.name : hover.winClass ? hover.winClass.charAt(0).toUpperCase() + hover.winClass.slice(1) : "Desktop"
                 size: Theme.tCallout; weight: Theme.wMedium
             }
             HoverHandler { id: appHover; margin: Math.max(0, Math.ceil((Theme.hitMin - parent.height) / 2)); cursorShape: Qt.PointingHandCursor }
-            TapHandler { margin: Math.max(0, Math.ceil((Theme.hitMin - parent.height) / 2)); onTapped: Island.open("launcher", hover.bar.screenName, "pointer", "island") }
+            TapHandler { margin: Math.max(0, Math.ceil((Theme.hitMin - parent.height) / 2)); onTapped: Island.open("launcher", hover.bar.screenName, hover.openVia, "island") }
             Accessible.role: Accessible.Button
             Accessible.name: (hover.app ? hover.app.name : hover.winClass ? hover.winClass.charAt(0).toUpperCase() + hover.winClass.slice(1) : "Desktop") + ", open the launcher"
             Accessible.description: hover.focusWin ? (hover.focusWin.title || "") : ""
-            Accessible.onPressAction: Island.open("launcher", hover.bar.screenName, "pointer", "island")
+            Accessible.onPressAction: Island.open("launcher", hover.bar.screenName, hover.openVia, "island")
         }
         Capsules { id: caps; bar: hover.bar; scale: 1.1 }
     }
     Item {
-        x: 28; y: 24; width: Theme.sp(200); height: Theme.glyphM
+        x: leftCol.x; y: leftCol.y; width: Math.min(Theme.sp(200), hover.layout.sideCap); height: Theme.glyphM
         Tip { anchors.horizontalCenter: undefined; x: 0; text: hover.focusWin ? (hover.focusWin.title || "") : ""; shown: appHover.hovered; below: true }
     }
 
-    // ── Centre: when, and what's playing ─────────────────────────────────
     Rectangle {
         id: timeChip
         anchors.horizontalCenter: parent.horizontalCenter
-        y: 12
+        y: Theme.s3
         height: Math.max(Theme.sp(38), timeRow.implicitHeight + 10); radius: Theme.r2
-        width: timeRow.implicitWidth + 22
+        width: Math.min(timeRow.implicitWidth + 22, hover.maxW - 2 * hover.sidePad)
         color: chipHover.hovered ? Theme.ghostHover : "transparent"
         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
+        activeFocusOnTab: visible
+        FocusRing { cornerRadius: timeChip.radius }
+        function activateFromKey() { hover.bar.clockFrom(hoverClock); Island.open("calendar", hover.bar.screenName, hover.openVia, "island"); }
         Row {
             id: timeRow
             anchors.centerIn: parent
             spacing: 10
             IslandClock {
                 id: hoverClock
-                opacity: hover.clockHidden ? 0 : 1   // not visible: the Row would close up under the flying clock
+                opacity: hover.clockHidden ? 0 : 1
                 now: hover.bar.now; size: Theme.tClock
                 rounded: false; weight: Theme.wMedium
                 color: Theme.clockInk
                 anchors.verticalCenter: parent.verticalCenter
             }
             Label {
+                id: dateLabel
                 anchors.verticalCenter: parent.verticalCenter
                 text: Dates.shortDate(hover.bar.now)
                 size: Theme.tHeadline; weight: Theme.wMedium
                 color: Theme.textTertiary
             }
-            // Weather beside the date (services/Weather): glyph and degrees,
-            // conditions in the tooltip. Not on the resting island.
             Label {
-                visible: Settings.restWeather && Weather.ok
+                id: wxDot
+                visible: hover.layout.showWeather
                 anchors.verticalCenter: parent.verticalCenter
                 text: "·"; size: Theme.tHeadline; color: Theme.textTertiary
             }
             Row {
-                visible: Settings.restWeather && Weather.ok
+                id: wxRow
+                visible: hover.layout.showWeather
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 5
                 Icon {
@@ -255,27 +330,25 @@ Item {
                     color: Theme.textSecondary
                 }
                 HoverHandler { id: wxHover }
-                // Where it is for, when kuwai found the place itself (and how to choose one).
                 Tip { text: Weather.desc + " · feels " + Weather.feels + "° · " + Weather.humidity + "% humidity · " + Weather.wind + " km/h"
                             + (Weather.automatic ? "\n" + (Weather.place ? "Near " + Weather.place : "Near you") + ", from your connection · set a town in Settings → Island" : "")
                       shown: wxHover.hovered; below: true }
             }
         }
         HoverHandler { id: chipHover; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: { hover.bar.clockFrom(hoverClock); Island.open("calendar", hover.bar.screenName, "pointer", "island"); } }
+        TapHandler { onTapped: { hover.bar.clockFrom(hoverClock); Island.open("calendar", hover.bar.screenName, hover.openVia, "island"); } }
         Accessible.role: Accessible.Button
         Accessible.name: Dates.clock(hover.bar.now) + ", " + Dates.longDate(hover.bar.now) + ", open the calendar"
-        Accessible.description: Settings.restWeather && Weather.ok ? Weather.temp + "°, " + Weather.desc : ""
-        Accessible.onPressAction: { hover.bar.clockFrom(hoverClock); Island.open("calendar", hover.bar.screenName, "pointer", "island"); }
+        Accessible.description: hover.layout.showWeather ? Weather.temp + "°, " + Weather.desc : ""
+        Accessible.onPressAction: { hover.bar.clockFrom(hoverClock); Island.open("calendar", hover.bar.screenName, hover.openVia, "island"); }
     }
 
-    // Now playing
     Rectangle {
         id: card
         visible: hover.media
         anchors.horizontalCenter: parent.horizontalCenter
-        y: timeChip.y + timeChip.height + Theme.s3
-        width: Theme.sp(380); height: Theme.sp(66); radius: Theme.r3
+        y: hover.bodyY
+        width: hover.cardW; height: Theme.sp(66); radius: Theme.r3
         color: Qt.rgba(1, 1, 1, cardHover.hovered ? 0.07 : 0.045)
         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
         HoverHandler { id: cardHover }
@@ -288,20 +361,24 @@ Item {
             ArtImage { anchors.fill: parent; source: hover.player ? Media.cover : ""; px: 96; player: hover.player; frame: MediaFrame }
             ImageEdge { radius: Theme.r1 }
         }
-        // The art and the title open Now Playing (MediaPanel); right-click for
-        // the sound panel (outputs, per-app volume).
-        MouseArea {
+        Item {
+            id: mediaOpen
             anchors { left: parent.left; top: parent.top; bottom: parent.bottom; right: trail.left }
-            cursorShape: Qt.PointingHandCursor
-            acceptedButtons: Qt.LeftButton | Qt.RightButton
-            onClicked: mouse => {
-                // Click: Now Playing (scrub, shuffle, repeat, output). Right-click: the Sound tab.
-                if (mouse.button === Qt.RightButton) Notifs.toggleCenter("sound", "pointer", hover.bar.screenName);
-                else Island.open("media", hover.bar.screenName, "pointer", "island");
+            activeFocusOnTab: card.visible
+            FocusRing { cornerRadius: Theme.r3 }
+            function activateFromKey() { Island.open("media", hover.bar.screenName, hover.openVia, "island") }
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                onClicked: mouse => {
+                    if (mouse.button === Qt.RightButton) Notifs.toggleCenter("sound", "pointer", hover.bar.screenName);
+                    else Island.open("media", hover.bar.screenName, hover.openVia, "island");
+                }
             }
             Accessible.role: Accessible.Button
             Accessible.name: "Now playing: " + (hover.player ? (Media.title(hover.player) || "Unknown") : "") + (Media.byline(hover.player) ? ", " + Media.byline(hover.player) : "")
-            Accessible.onPressAction: Island.open("media", hover.bar.screenName, "pointer", "island")
+            Accessible.onPressAction: Island.open("media", hover.bar.screenName, hover.openVia, "island")
         }
         Column {
             anchors { left: art.right; leftMargin: 12; right: trail.left; rightMargin: 10; verticalCenter: parent.verticalCenter }
@@ -341,7 +418,7 @@ Item {
             Row {
                 anchors.centerIn: parent
                 spacing: 4
-                opacity: cardHover.hovered ? 0 : 1
+                opacity: cardHover.hovered || hover.bar.peekKeysHere ? 0 : 1
                 Behavior on opacity { NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                 Repeater {
                     model: 13
@@ -366,7 +443,7 @@ Item {
             Row {
                 anchors.centerIn: parent
                 spacing: 4
-                opacity: cardHover.hovered ? 1 : 0
+                opacity: cardHover.hovered || hover.bar.peekKeysHere ? 1 : 0
                 visible: opacity > 0.01
                 Behavior on opacity { NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                 Repeater {
@@ -383,6 +460,9 @@ Item {
                         color: tbArea.containsMouse ? Theme.pillHover : "transparent"
                         scale: tbArea.pressed ? Theme.pressScaleSmall : 1
                         Behavior on scale { NumberAnimation { duration: tbArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                        activeFocusOnTab: card.visible && modelData.ok
+                        FocusRing { cornerRadius: tb.radius }
+                        function activateFromKey() { if (tb.modelData.ok) tb.modelData.on() }
                         Icon { anchors.centerIn: parent; nerd: tb.modelData.g; style: "fill"; size: tb.modelData.big ? Theme.sp(Theme.tTitle3) : Theme.sp(Theme.tCallout); color: Theme.textPrimary }
                         MouseArea { id: tbArea; anchors.fill: parent; enabled: tb.modelData.ok; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: tb.modelData.on() }
                         Accessible.role: Accessible.Button
@@ -423,9 +503,7 @@ Item {
             width: Theme.sp(20); height: Theme.sp(20); radius: width / 2
             color: hideMediaArea.containsMouse ? Theme.pillHover : Theme.wash(2)
             activeFocusOnTab: visible
-            Keys.onSpacePressed: Media.dismiss()
-            Keys.onReturnPressed: Media.dismiss()
-            Keys.onEnterPressed: Media.dismiss()
+            function activateFromKey() { Media.dismiss() }
             FocusRing {}
             Icon { anchors.centerIn: parent; nerd: "x"; size: Theme.sp(Theme.tCaption); color: Theme.textSecondary }
             MouseArea {
@@ -465,22 +543,22 @@ Item {
         tight: mediaRow.tight
         visible: !hover.media
         anchors.horizontalCenter: parent.horizontalCenter
-        y: timeChip.y + timeChip.height + Theme.s3
+        y: hover.bodyY
     }
-    // The account under the pointer. Inside the island: a popup under the
-    // ring sat on the window below, and the line had no pill.
     Label {
+        id: detailLabel
         visible: text !== ""
         anchors.horizontalCenter: parent.horizontalCenter
-        y: hover.media ? mediaRow.y + mediaRow.height + 3 : centreRow.y + centreRow.height + 6
-        width: Math.min(implicitWidth, Theme.sp(460))
+        y: hover.detailY
+        width: Math.min(implicitWidth, Math.max(Theme.sp(200), hover.width - 2 * hover.sidePad))
         horizontalAlignment: Text.AlignHCenter
         elide: Text.ElideRight
         text: {
             const e = centreRow.agents.hot;
-            if (!e) return hover.media ? hover.hotText : "";
-            // Under the music card a ring is a provider: say when it stands for
-            // several accounts (it shows the tightest one).
+            if (!e) {
+                if (centreRow.agents.overflowHot && centreRow.agents.overflowText !== "") return centreRow.agents.overflowText;
+                return hover.media ? hover.hotText : "";
+            }
             const many = e.n > 1 ? " (tightest of " + e.n + ")" : "";
             return e.label + many + " · " + [centreRow.agents.line(e.session), centreRow.agents.line(e.weekly)].filter(x => x).join(" · ");
         }
@@ -489,70 +567,66 @@ Item {
         color: Theme.textSecondary
     }
 
-    // ── Right: news and status ───────────────────────────────────────────
     Column {
         id: rightCol
-        anchors { right: parent.right; rightMargin: 28 }
-        y: 22
+        anchors { right: parent.right; rightMargin: hover.sidePad }
+        y: hover.layout.topStacked ? timeChip.y + timeChip.height + Theme.s2 : 22
         spacing: 16
-        // Top right: the quick switches, then the bell.
         Row {
             anchors.right: parent.right
             spacing: 16
             Row {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 4
-                // Quick switches: one shown (pinned; Caffeine first), the rest a
-            // hold away in a shelf (QuickShelf). Adding one is one entry here.
             PwObjectTracker { objects: [PwState.defaultSink, PwState.defaultSource].filter(n => n) }
-            QuickShelf {
+            Item {
+                width: 26; height: 26
                 anchors.verticalCenter: parent.verticalCenter
-                readonly property var src: PwState.defaultSource
-                readonly property var sink: PwState.defaultSink
-                readonly property bool micMuted: !!src && !!src.audio && src.audio.muted
-                readonly property bool spkMuted: !!sink && !!sink.audio && sink.audio.muted
-                readonly property int vol: sink && sink.audio ? Math.round(sink.audio.volume * 100) : 0
-                items: [
-                    { id: "caffeine", icon: Caffeine.icon, on: Caffeine.on, tone: Theme.yellow, alert: Caffeine.on,
-                      tip: Caffeine.holdsUnlocked ? Caffeine.markText : Caffeine.on ? Caffeine.purpose + ", " + Caffeine.endsText : Caffeine.needsPower ? "Caffeine: plug in first" : Caffeine.working ? Caffeine.why + " (no sleep; screens still lock)" : "Caffeine: prevent sleep", toggle: () => Caffeine.toggle() },
-                    { id: "mic", icon: "microphone", iconOff: "microphone-slash", on: !micMuted, alert: micMuted,
-                      tone: Activities.micInUse ? Theme.orange : Theme.textPrimary, offTone: Theme.red,
-                      tip: (micMuted ? "Microphone muted" : "Microphone on")
-                          + (Activities.micName ? " · " + Activities.micName : "")
-                          + (Activities.voxListening ? "" : (!micMuted && Activities.micInUse && Activities.micUseSummary ? " · in use by " + Activities.micUseSummary : "")),
-                      toggle: () => { if (src && src.audio) src.audio.muted = !src.audio.muted; } },
-                    { id: "speaker", icon: vol >= 60 ? "speaker-high" : vol >= 25 ? "speaker-low" : "speaker-none", iconOff: "speaker-x", on: !spkMuted, alert: spkMuted,
-                      tone: Theme.textPrimary, offTone: Theme.red,
-                      tip: (spkMuted ? "Muted" : "Volume " + vol + "%") + " · scroll to change",
-                      toggle: () => { if (sink && sink.audio) sink.audio.muted = !sink.audio.muted; },
-                      wheel: steps => { if (sink && sink.audio) { sink.audio.muted = false; sink.audio.volume = Math.max(0, Math.min(1.5, Math.round((sink.audio.volume + steps * 0.05) * 20) / 20)); } } },
-                    { id: "dnd", icon: "moon-stars", on: Notifs.dnd, alert: Notifs.dnd, tone: Theme.textPrimary,
-                      tip: Notifs.dnd ? "Do Not Disturb is on: notifications held" : "Do Not Disturb", toggle: () => { Notifs.toggleUserDnd(); } },
-                    { id: "night", icon: "sun-horizon", on: Display.nightOn, alert: false, tone: Theme.accent,
-                      tip: Display.nightHeld ? "Night Shift paused while " + Display.presetInfo(Display.preset).label : Display.nightOn ? "Night Shift on" : "Night Shift", toggle: () => Display.toggleNight() },
-                    // Display preset: scroll through them here; click opens Controls.
-                    { id: "display", icon: "monitor", on: Display.preset !== "everyday", alert: false, tone: Theme.cyan,
-                      tip: "Display: " + Display.presetInfo(Display.preset).label
-                          + (Display.auto !== "" && Display.choice === "everyday" ? " (automatic)" : "") + " · scroll to change",
-                      toggle: () => Notifs.toggleCenter("controls", "pointer", hover.bar.screenName),
-                      wheel: steps => Display.cyclePreset(steps > 0 ? 1 : -1) },
-                    // The AI assistant: lit while it works, a dot when it needs you; click opens it.
-                    { id: "assistant", icon: "sparkle", on: OllamaService.streaming, alert: !!OllamaService.pendingRequest, tone: Theme.accent,
-                      tip: OllamaService.pendingRequest ? "Assistant: needs you" : OllamaService.streaming ? "Assistant: " + (OllamaService.bgLabel || "working") : "Assistant · " + KeyBinds.chordFor("SUPER+CTRL+SHIFT+A"),
-                      toggle: () => Assistant.show() }
-                ]
+                QuickShelf {
+                    id: quickShelf
+                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                    readonly property var src: PwState.defaultSource
+                    readonly property var sink: PwState.defaultSink
+                    readonly property bool micMuted: !!src && !!src.audio && src.audio.muted
+                    readonly property bool spkMuted: !!sink && !!sink.audio && sink.audio.muted
+                    readonly property int vol: sink && sink.audio ? Math.round(sink.audio.volume * 100) : 0
+                    items: [
+                        { id: "caffeine", icon: Caffeine.icon, on: Caffeine.on, tone: Theme.yellow, alert: Caffeine.on,
+                          tip: Caffeine.holdsUnlocked ? Caffeine.markText : Caffeine.on ? Caffeine.purpose + ", " + Caffeine.endsText : Caffeine.needsPower ? "Caffeine: plug in first" : Caffeine.working ? Caffeine.why + " (no sleep; screens still lock)" : "Caffeine: prevent sleep", toggle: () => Caffeine.toggle() },
+                        { id: "mic", icon: "microphone", iconOff: "microphone-slash", on: !micMuted, alert: micMuted,
+                          tone: Activities.micInUse ? Theme.orange : Theme.textPrimary, offTone: Theme.red,
+                          tip: (micMuted ? "Microphone muted" : "Microphone on")
+                              + (Activities.micName ? " · " + Activities.micName : "")
+                              + (Activities.voxListening ? "" : (!micMuted && Activities.micInUse && Activities.micUseSummary ? " · in use by " + Activities.micUseSummary : "")),
+                          toggle: () => { if (src && src.audio) src.audio.muted = !src.audio.muted; } },
+                        { id: "speaker", icon: vol >= 60 ? "speaker-high" : vol >= 25 ? "speaker-low" : "speaker-none", iconOff: "speaker-x", on: !spkMuted, alert: spkMuted,
+                          tone: Theme.textPrimary, offTone: Theme.red,
+                          tip: (spkMuted ? "Muted" : "Volume " + vol + "%") + " · scroll to change",
+                          toggle: () => { if (sink && sink.audio) sink.audio.muted = !sink.audio.muted; },
+                          wheel: steps => { if (sink && sink.audio) { sink.audio.muted = false; sink.audio.volume = Math.max(0, Math.min(1.5, Math.round((sink.audio.volume + steps * 0.05) * 20) / 20)); } } },
+                        { id: "dnd", icon: "moon-stars", on: Notifs.dnd, alert: Notifs.dnd, tone: Theme.textPrimary,
+                          tip: Notifs.dnd ? "Do Not Disturb is on: notifications held" : "Do Not Disturb", toggle: () => { Notifs.toggleUserDnd(); } },
+                        { id: "night", icon: "sun-horizon", on: Display.nightOn, alert: false, tone: Theme.accent,
+                          tip: Display.nightHeld ? "Night Shift paused while " + Display.presetInfo(Display.preset).label : Display.nightOn ? "Night Shift on" : "Night Shift", toggle: () => Display.toggleNight() },
+                        { id: "display", icon: "monitor", on: Display.preset !== "everyday", alert: false, tone: Theme.cyan,
+                          tip: "Display: " + Display.presetInfo(Display.preset).label
+                              + (Display.auto !== "" && Display.choice === "everyday" ? " (automatic)" : "") + " · scroll to change",
+                          toggle: () => Notifs.toggleCenter("controls", hover.openVia, hover.bar.screenName),
+                          wheel: steps => Display.cyclePreset(steps > 0 ? 1 : -1) },
+                        { id: "assistant", icon: "sparkle", on: OllamaService.streaming, alert: !!OllamaService.pendingRequest, tone: Theme.accent,
+                          tip: OllamaService.pendingRequest ? "Assistant: needs you" : OllamaService.streaming ? "Assistant: " + (OllamaService.bgLabel || "working") : "Assistant · " + KeyBinds.chordFor("SUPER+CTRL+SHIFT+A"),
+                          toggle: () => Assistant.show() }
+                    ]
+                }
             }
             Label {
-                visible: Caffeine.on && Caffeine.until !== 0
+                visible: Caffeine.on && Caffeine.until !== 0 && !hover.layout.tightRight
                 anchors.verticalCenter: parent.verticalCenter
                 text: Caffeine.until === -1 ? "while charging" : "until " + Dates.time(new Date(Caffeine.until))
                 size: Theme.tFootnote; weight: Theme.wMedium; tabular: true
                 color: Theme.textSecondary
             }
             }
-        // The machine (the System section), with Usage one step along its
-        // strip. A dot when an agent is out of its limit; then it opens Usage,
-        // where that is.
         QuickIcon {
             anchors.verticalCenter: parent.verticalCenter
             icon: "gauge"
@@ -562,13 +636,19 @@ Item {
             badgeTone: Theme.red
             tip: Limits.agentsOut.length ? "Usage: " + Limits.agentsOut.length + " agent" + (Limits.agentsOut.length === 1 ? "" : "s") + " out"
                 : "System: CPU, memory, GPU, modes"
-            onClicked: Island.open(Limits.agentsOut.length ? "usage" : "system", hover.bar.screenName, "pointer", "island")
+            onClicked: Island.open(Limits.agentsOut.length ? "usage" : "system", hover.bar.screenName, hover.openVia, "island")
         }
         Item {
             id: bellRow
+            Accessible.role: Accessible.Button
+            Accessible.name: "Notifications"
+            Accessible.onPressAction: bellRow.activateFromKey()
             anchors.verticalCenter: parent.verticalCenter
             width: bell.implicitWidth
             height: bell.implicitHeight
+            activeFocusOnTab: visible
+            FocusRing { cornerRadius: Theme.r2 }
+            function activateFromKey() { Notifs.toggleCenter("notifications", hover.openVia, hover.bar.screenName) }
             BellIcon {
                 id: bell
                 count: Notifs.inbox
@@ -578,8 +658,7 @@ Item {
                 urgent: Notifs.missed.some(i => i.severity === "critical")
                 badgeTone: Notifs.bellBadgeTone
                 tip: Notifs.bellTip
-                onTapped: Notifs.toggleCenter("notifications", "pointer", hover.bar.screenName)
-                // Right-click / hold: Do Not Disturb on or off.
+                onTapped: Notifs.toggleCenter("notifications", hover.openVia, hover.bar.screenName)
                 onQuickPressed: Notifs.toggleUserDnd()
             }
             HoverHandler { id: bellHover; cursorShape: Qt.PointingHandCursor }
@@ -587,60 +666,16 @@ Item {
         }
         Row {
             anchors.right: parent.right
-            spacing: 14
-            Rectangle {
+            spacing: hover.layout.tightRight ? Theme.s2 : 14
+            HiddenCapsules {
                 id: hiddenChip
-                visible: hover.bar.splitHasHidden
+                bar: hover.bar
+                compact: hover.layout.tightRight
                 anchors.verticalCenter: parent.verticalCenter
-                height: Theme.sp(24); radius: height / 2
-                width: hiddenChipRow.implicitWidth + Theme.s3 + 2
-                scale: hiddenChipArea.pressed ? Theme.pressScaleSmall : 1
-                Behavior on scale { NumberAnimation { duration: hiddenChipArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-                readonly property bool hot: hiddenChipArea.containsMouse
-                color: hot ? Theme.wash(4) : Theme.wash(2)
-                Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-                Row {
-                    id: hiddenChipRow
-                    anchors.centerIn: parent
-                    spacing: Theme.s1
-                    Icon {
-                        anchors.verticalCenter: parent.verticalCenter
-                        name: "eye"; size: Theme.sp(Theme.tSub)
-                        color: hiddenChip.hot ? Theme.textPrimary : Theme.textSecondary
-                    }
-                    Label {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: hover.media ? String(hover.bar.splitHiddenCount) : (hover.bar.splitHiddenCount + " hidden")
-                        size: Theme.tSub; weight: Theme.wMedium; tabular: true
-                        color: hiddenChip.hot ? Theme.textPrimary : Theme.textSecondary
-                    }
-                }
-                MouseArea {
-                    id: hiddenChipArea
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: hover.bar.restoreSplit()
-                }
-                FocusRing { cornerRadius: hiddenChip.radius }
-                activeFocusOnTab: visible
-                Keys.onReturnPressed: hover.bar.restoreSplit()
-                Keys.onEnterPressed: hover.bar.restoreSplit()
-                Keys.onSpacePressed: hover.bar.restoreSplit()
-                Accessible.role: Accessible.Button
-                Accessible.name: hover.bar.splitHiddenCount + (hover.bar.splitHiddenCount === 1 ? " hidden capsule, show" : " hidden capsules, show")
-                Accessible.onPressAction: hover.bar.restoreSplit()
-                Tip {
-                    text: "Show " + (hover.bar.splitHiddenCount === 1 ? "hidden capsule" : hover.bar.splitHiddenCount + " hidden capsules") + " · or pull the tab beside the notch"
-                    shown: hiddenChipArea.containsMouse
-                    below: true
-                }
             }
-            // Updates, only when there are some (or one is running): a quiet
-            // accent chip with the count, the run's ring and % while it
-            // installs. Click: Software Update.
             Rectangle {
                 id: updChip
+                property bool menuFromKeys: false
                 visible: Updates.running || Updates.total > 0
                 anchors.verticalCenter: parent.verticalCenter
                 height: Theme.sp(24); radius: height / 2
@@ -652,8 +687,18 @@ Item {
                 readonly property bool hot: updArea.containsMouse
                 color: Qt.alpha(Theme.accent, Updates.running ? 0.12 : hot ? 0.28 : 0.16)
                 Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-                // Installing: the pill is the progress bar, a fill sweeping
-                // across behind the words.
+                activeFocusOnTab: visible
+                FocusRing { cornerRadius: updChip.radius }
+                function activateFromKey() { Island.open("updates", hover.bar.screenName, hover.openVia, "island") }
+                Keys.onPressed: e => {
+                    const shiftF10 = e.key === Qt.Key_F10 && (e.modifiers & Qt.ShiftModifier);
+                    if (e.key === Qt.Key_Menu || shiftF10 || e.key === Qt.Key_Down) {
+                        updMenu.confirmAll = false;
+                        updChip.menuFromKeys = true;
+                        updMenu.openByKeys();
+                        e.accepted = true;
+                    }
+                }
                 Rectangle {
                     visible: Updates.running
                     height: parent.height
@@ -687,13 +732,8 @@ Item {
                         size: Theme.tSub; weight: Theme.wSemibold
                         color: Theme.accent
                     }
-                    // "4 updates", always: hover only tints it and the tip says
-                    // what a click does. Revealing "· Install" widened the
-                    // chip, which resized the island and slid everything in it.
-                    // With music the chip is just the arrow and the count: the
-                    // word made the right column run under the card.
                     Label {
-                        visible: !Updates.running && !hover.media
+                        visible: !Updates.running && !hover.layout.tightRight
                         anchors.verticalCenter: parent.verticalCenter
                         text: Updates.total === 1 ? "update" : "updates"
                         size: Theme.tSub; weight: Theme.wMedium
@@ -708,23 +748,23 @@ Item {
                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                     onClicked: mouse => {
                         if (mouse.button === Qt.RightButton) { updMenu.confirmAll = false; updMenu.open = !updMenu.open; }
-                        else Island.open("updates", hover.bar.screenName, "pointer", "island");
+                        else Island.open("updates", hover.bar.screenName, hover.openVia, "island");
                     }
                 }
                 Accessible.role: Accessible.Button
                 Accessible.name: Updates.running ? "Installing updates, " + Math.round(Updates.progress * 100) + "%" : Updates.total + (Updates.total === 1 ? " update" : " updates")
-                Accessible.onPressAction: Island.open("updates", hover.bar.screenName, "pointer", "island")
-                // Right-click: the quick routes (same menu as the tray's).
+                Accessible.onPressAction: Island.open("updates", hover.bar.screenName, hover.openVia, "island")
                 TrayMenu {
                     id: updMenu
                     property bool confirmAll: false
                     anchorItem: updChip
                     anchorHovered: updArea.containsMouse
                     window: hover.bar
+                    onClosed: if (updChip.menuFromKeys) { updChip.menuFromKeys = false; if (updChip.visible) updChip.forceActiveFocus(Qt.TabFocusReason); }
                     items: Updates.running ? [
-                        { text: "Show progress", glyph: "arrow-clockwise", triggered: () => Island.open("updates", hover.bar.screenName, "pointer", "island") }
+                        { text: "Show progress", glyph: "arrow-clockwise", triggered: () => Island.open("updates", hover.bar.screenName, hover.openVia, "island") }
                     ] : [
-                        { text: "Review and update", glyph: "arrow-clockwise", triggered: () => Island.open("updates", hover.bar.screenName, "pointer", "island") },
+                        { text: "Review and update", glyph: "arrow-clockwise", triggered: () => Island.open("updates", hover.bar.screenName, hover.openVia, "island") },
                         { text: updMenu.confirmAll ? (Updates.aurLive.length && !Updates.aurReadOnly ? "Click again: AUR without review" : "Click again: update everything") : "Update everything now", glyph: "lightbulb", danger: updMenu.confirmAll, keepOpen: !updMenu.confirmAll,
                           enabled: Updates.runnableCount > 0, triggered: () => { if (!updMenu.confirmAll) { updMenu.confirmAll = true; return; } Updates.runAll(); } },
                         { text: "Update in a terminal", glyph: "terminal", triggered: () => Updates.terminal() },
@@ -739,7 +779,16 @@ Item {
                     below: true
                 }
             }
-            TrayRow { window: hover.bar; anchors.verticalCenter: parent.verticalCenter }
+            TrayRow {
+                id: hoverTray
+                window: hover.bar
+                anchors.verticalCenter: parent.verticalCenter
+                readonly property real usedW: (hiddenChip.visible ? hiddenChip.width + parent.spacing : 0)
+                    + (updChip.visible ? updChip.width + parent.spacing : 0)
+                    + hoverStatus.width + parent.spacing
+                readonly property real naturalW: count > 0 ? count * targetSize + (count - 1) * spacing : 0
+                width: Math.min(naturalW, Math.max(targetSize, hover.layout.sideCap - usedW))
+            }
             IslandStatus { id: hoverStatus; anchors.verticalCenter: parent.verticalCenter; bar: hover.bar; showBluetooth: true }
         }
     }

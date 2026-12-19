@@ -49,7 +49,7 @@ Singleton {
     readonly property bool counted: alive && Contract.counted(summary)
     readonly property real idleBytes: counted ? summary.idleBytes : 0
     readonly property int idleProjects: counted ? summary.idleProjects : 0
-    readonly property string scanRoot: summary.root || configuredRoot
+    readonly property string scanRoot: configuredRoot
     readonly property var apply: Contract.activeApply(applyRaw, now, bootId)
     property var cleanRaw: null
     readonly property var receipt: Contract.newer(Contract.receipt(receiptRaw, now, dismissedId), Contract.receipt(cleanRaw, now, dismissedId))
@@ -312,7 +312,8 @@ Singleton {
     function watchClean() { if (!cleanProbe.running) cleanProbe.running = true; }
     function clean(rowId) {
         markViewed();
-        if (cleaning) return;
+        if (cleaning || reviewing || scanning || apply || staleAfterReview || !counted || summary.checkedAt > Date.now()
+                || Contract.band(summary.checkedAt, Date.now()) === "stale") return;
         const target = Contract.cleanTarget(summary, rowId);
         if (!target) return;
         dismissReceipt();

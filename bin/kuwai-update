@@ -127,10 +127,10 @@ STEADY_DAYS = 7
 PARU_NOWHERE = "https://127.0.0.1:9"
 PARU_NO_ROOT = "/usr/bin/false"
 RESTART_FOR = (
-    (re.compile(r"^linux(-[a-z0-9]+)?$"), "the kernel"),
+    (re.compile(r"^linux(?:-zen|-lts|-hardened|-rt(?:-lts)?)?$"), "the kernel"),
     (re.compile(r"^systemd(-libs)?$"), "systemd"),
     (re.compile(r"^glibc$"), "glibc"),
-    (re.compile(r"^(mesa|vulkan-radeon|vulkan-intel|nvidia(-[a-z0-9]+)?|lib32-nvidia-utils|nvidia-utils)$"), "graphics drivers"),
+    (re.compile(r"^(mesa|vulkan-radeon|vulkan-intel|nvidia(?:-open)?(?:-dkms|-lts)?|lib32-nvidia-utils|nvidia-utils)$"), "graphics drivers"),
     (re.compile(r"^hyprland(-git)?$"), "Hyprland"),
     (re.compile(r"^quickshell(-git)?$"), "Quickshell"),
 )
@@ -635,7 +635,7 @@ def check(flatpak_on=True):
         except (OSError, ValueError):
             pass
     flatpak = flatpak_updates() if flatpak_on else []
-    kernel = any(re.match(r"^linux(-zen|-lts|-hardened|-rt)?$", p["name"]) for p in repo)
+    kernel = any(RESTART_FOR[0][0].fullmatch(p["name"]) for p in repo)
     return {
         "checkedAt": int(time.time()),
         "repo": repo,
@@ -649,6 +649,7 @@ def check(flatpak_on=True):
         "freeBytes": free,
         "power": power,
         "kernel": kernel,
+        "kernelPending": missing_modules(),
         "flatpak": flatpak,
         "channel": {**c, "pin": pin or c["pin"]},
         "handedOff": system_upgrades_itself(),
@@ -2281,7 +2282,25 @@ def aur_deps_of(d, head):
     return out
 
 
-RESTART_NOTE = "restart when you're ready"
+MODULES = "/usr/lib/modules"
+
+
+def running_package():
+    try:
+        with open(os.path.join(MODULES, os.uname().release, "pkgbase")) as stream:
+            return stream.read().strip()
+    except OSError:
+        return ""
+
+
+def missing_modules():
+    path = os.path.join(MODULES, os.uname().release)
+    if os.path.isdir(os.path.join(path, "kernel")):
+        return False
+    try:
+        return any(os.path.isfile(os.path.join(MODULES, v, "pkgbase")) for v in os.listdir(MODULES))
+    except OSError:
+        return False
 
 
 def restart_why(names):
@@ -2304,40 +2323,49 @@ def this_boot():
         return ""
 
 
-def note_restart(why, kernel):
+def note_restart(why, kernel, review=False):
     """Keep what this boot still runs the old copy of, so Software Update and the notch can say
     "restart when ready" until the next boot; a later run in the same boot adds to it."""
     path = os.path.join(STATE, "restart-pending.json")
     boot = this_boot()
-    if not boot or not (why or kernel):
+    if not boot or not (why or kernel or review):
         return
     had = load(path, {})
     if not isinstance(had, dict) or had.get("boot") != boot:
         had = {}
     reasons = [w for w in had.get("why") or [] if isinstance(w, str)]
     reasons += [w for w in why if w not in reasons]
-    save(path, {"boot": boot, "why": reasons, "kernel": bool(kernel or had.get("kernel")), "at": int(time.time())})
+    if had and not why and not review and had.get("kernel"):
+        return had
+    entry = {"boot": boot, "why": reasons, "kernel": bool(kernel or had.get("kernel")),
+             "review": bool(review or had.get("review")), "at": int(time.time()), "id": str(time.time_ns())}
+    save(path, entry)
+    return entry
 
 
-def log_warnings(path):
+def log_report(path):
     """One line for the warnings in this run's log: config files saved as .pacnew, hooks that
     failed, an initramfs that didn't build."""
     try:
         with open(path, errors="replace") as f:
             text = f.read()
     except OSError:
-        return ""
+        return "", False, False
     pacnew = len(re.findall(r"^warning: \S+ installed as \S+\.pacnew", text, re.M))
     hooks = len(re.findall(r"^error: command failed to execute correctly", text, re.M))
-    initramfs = len(re.findall(r"==> ERROR:", text))
+    initramfs = re.search(r"(?im)^.*(?:mkinitcpio|initramfs|dracut|kernel-install).*(?:failed|fatal|error)|^.*(?:error|failed).*(?:mkinitcpio|initramfs|dracut|kernel-install)|^==> ERROR:.*(?:image generation|kernel image|module not found|hook not found)", text)
     words = []
     if pacnew:
         words.append(f"{pacnew} new config file{'s' if pacnew > 1 else ''} beside yours (.pacnew)")
     if hooks:
         words.append(f"{hooks} pacman hook{'s' if hooks > 1 else ''} failed")
     if initramfs:
-        words.append("the initramfs may not have built: check the log before you restart")
-    return " · ".join(words)
+        words.append("the startup image may be incomplete")
+    return " · ".join(words), bool(initramfs), bool(hooks)
+
+
+def log_warnings(path):
+    return log_report(path)[0]
 
 
 def orphans():
@@ -2364,7 +2392,29 @@ def flatpak_remote_installation(remote):
     return ""
 
 
+def restart_report(R, root, result, active_kernel, needs_boot):
+    result["restart"] = missing_modules()
+    changed = set(getattr(R, "touched", ())) | set(result["installed"]) | set(result.get("added") or [])
+    if result["repo"]:
+        changed.update(l.split(" ", 1)[0] for l in getattr(root, "transaction", None) or [])
+    result["restartWhy"] = restart_why(changed)
+    if active_kernel and active_kernel not in changed and "the kernel" in result["restartWhy"] and not result["restart"]:
+        result["restartWhy"].remove("the kernel")
+    if active_kernel and active_kernel in changed and "the kernel" not in result["restartWhy"]:
+        result["restartWhy"].insert(0, "the kernel")
+    result["warnings"], image_error, hook_error = log_report(R.path)
+    review = image_error or (hook_error and
+             (result["restart"] or "the kernel" in result["restartWhy"] or "graphics drivers" in result["restartWhy"]))
+    entry = note_restart(result["restartWhy"], result["restart"], review)
+    result["restartReview"] = bool(entry and entry.get("review")) or review
+    result["restartNew"] = bool(result["restartWhy"] or review or (result["restart"] and not needs_boot))
+    if entry:
+        result["restartId"] = entry["id"] if "id" in entry else str(entry.get("at", ""))
+
+
 def run_locked(args):
+    active_kernel = running_package()
+    needs_boot = missing_modules()
     want_repo = "--repo" in args
     unreviewed = "--unreviewed" in args
     prune = "--prune-cache" in args
@@ -2568,6 +2618,7 @@ def run_locked(args):
                 phase_done("repo", False, transaction=root.transaction)
                 R.emit(e="error", msg="The update's root half stopped before it said how the Arch update went. "
                                       "pacman may still be finishing: check for updates again in a minute.")
+                restart_report(R, root, result, active_kernel, needs_boot)
                 R.emit(e="done", **{**result, "ok": False, "unknown": True})
                 return 1
             if rc == PLAN_CHANGED:
@@ -2593,6 +2644,7 @@ def run_locked(args):
                 R.emit(e="error", msg="pacman stopped before the Arch update finished (see the log). "
                                       "pacman usually refuses before it changes anything; the log says whether it got that far. "
                                       "Nothing was built or installed after it.")
+                restart_report(R, root, result, active_kernel, needs_boot)
                 R.emit(e="done", **{**result, "ok": False})
                 return 1
             if extra_repo_deps:
@@ -2768,16 +2820,11 @@ def run_locked(args):
             R.emit(e="error", msg=f"{app} wasn't removed (see the log).")
 
     R.emit(e="phase", id="after", label="Finishing")
-    running = os.uname().release
-    result["restart"] = not os.path.isdir(f"/usr/lib/modules/{running}")
-    changed = set(getattr(R, "touched", ())) | {l.split(" ", 1)[0] for l in getattr(root, "transaction", None) or []} | set(result["installed"]) | set(result.get("added") or [])
-    result["restartWhy"] = restart_why(changed)
-    note_restart(result["restartWhy"], result["restart"])
+    restart_report(R, root, result, active_kernel, needs_boot)
     pac = sh(["pacdiff", "-o"]).stdout.split() if shutil.which("pacdiff") else []
     result["pacnew"] = pac[:20]
     failed_units = sh(["systemctl", "--failed", "--no-legend", "--plain"]).stdout
     result["failedUnits"] = [l.split()[0] for l in failed_units.splitlines() if l.strip()][:10]
-    result["warnings"] = log_warnings(R.path)
     if result["repo"] or result["installed"] or result.get("removed"):
         result["orphans"] = orphans()
     missed = [x for x in result["skipped"] if not x.get("benign")]

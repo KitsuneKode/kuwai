@@ -138,6 +138,6 @@ Item {
     Accessible.role: Accessible.Button
     Accessible.name: b.label || b.text
     Accessible.onPressAction: if (b.enabled) b.clicked()
-    Keys.onPressed: e => { if (b.enabled && (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) { b.clicked(); e.accepted = true; } }
+    Keys.onPressed: e => { if (b.enabled && (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) { if (!e.isAutoRepeat) b.clicked(); e.accepted = true; } }
     FocusRing { cornerRadius: b.radius; cursor: b.ringed }
 }

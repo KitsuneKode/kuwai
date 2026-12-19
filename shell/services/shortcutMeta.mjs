@@ -115,12 +115,24 @@ export function chordQuery(query) {
     return MODS.filter(m => mods.includes(m)).concat(rest).join("+");
 }
 
+const searchTerms = new Map([
+    ["SUPER+CTRL+RETURN", "headphones earbuds audio output play prompt pill notch action"],
+    ["SUPER+ALT+F", "pair split screen two windows equally half"],
+    ["SUPER+ALT+A", "fit windows screen arrange all reset columns"],
+    ["SUPER+CTRL+ALT+L", "switch layout tile tiling split screen dwindle divider"],
+    ["SUPER+SHIFT+F", "maximize restore fill window space"],
+    ["SUPER+CTRL+S", "resize width height window"],
+    ["SUPER+TAB", "overview workspaces windows"],
+    ["SUPER+CTRL+SPACE", "system tray quick settings"]
+]);
+
 /** @param {Entry} e */
 function fields(e) {
     const parts = String(e.group || "").split("|");
     const keys = [e.keys, e.def].concat(e.altKeys || []).filter(k => !!k).map(String);
     const chordTokens = keys.map(k => keyTokens(k));
     return {
+        terms: searchTerms.get(e.aid || "") || "",
         title: String(e.text || "").toLowerCase(),
         group: parts[0].toLowerCase(),
         sub: (parts.slice(1).join(" ") + " " + String(e.sub || "")).trim().toLowerCase(),
@@ -159,6 +171,7 @@ function wordScore(f, tw, w, allowKeys) {
     const syn = synonymsOf(w);
     if (syn.some(m => boundary(f.title, tw, m))) best = 400;
     else if (f.title.includes(w)) best = 300;
+    if (!best && f.terms && f.terms.split(" ").some(term => term === w || (w.length >= 3 && term.startsWith(w)))) best = 400;
     if (!best && allowKeys && f.tokens.includes(keyNorm(w))) best = 200;
     if (!best && (f.group.includes(w) || f.sub.includes(w) || syn.some(m => f.group === m || wordsOf(f.sub).includes(m)))) best = 100;
     if (!best && f.name.includes(w)) best = 50;

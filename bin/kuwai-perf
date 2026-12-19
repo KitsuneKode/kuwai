@@ -8,7 +8,11 @@
       alternates the two cases (A B, B A, A B, ...) so drift (heat, caches, a leak) hits both;
       before each run it runs --set-a/--set-b (yours, through sh -c) or asks you to switch
   kuwai perf compare FILE...
-      the summaries side by side, with each case's mean, and the GPU path each run had
+      the summaries side by side: each case's median, B-A with a mark when every run of one
+      case is beyond every run of the other, the GPU path each run had, and what else differed
+      between the runs (power source, platform profile, screen modes, which card drives a screen)
+  kuwai perf pacing FILE... [--max-missed-pct P] [--max-gap-ms MS]
+      judges the frame pacing a report recorded again, with other limits
   kuwai perf gpu
       this login's GPU route: which card renders, which card drives each screen, and
       which multi-GPU sync path Hyprland started with (stock or workaround)
@@ -22,6 +26,12 @@ What it records, every --interval (1 s):
   turbostat (package watts, busy %, MHz, temperature) only with --turbostat, through sudo;
   the GPU route of this login, so runs from a stock and a workaround login compare honestly.
 
+Pacing: each screen passes when it missed at most --max-missed-pct of its refreshes (1) and no
+gap between frames was longer than --max-gap-ms (50), over frames that covered at least 90% of
+the run. A gap over a second fails it (a stall, or the screen was off); under 90% coverage it is
+unmeasured. With --gate, run and ab exit 1 on a failure and 3 when a screen went unmeasured.
+How long each graphics card was awake (runtime PM) is recorded as gpu.<card>.awake_pct.
+
 Sync paths are chosen once per login (Hyprland reads them at start). To compare them, record
 the same case name prefix in one login of each and compare the files; a [limits] section in
 each report says what the frame probe could not see.
@@ -29,6 +39,7 @@ each report says what the frame probe could not see.
 It changes nothing and needs no root; turbostat is the one reader that does, and says so."""
 import argparse
 import datetime
+import functools
 import json
 import os
 import re
@@ -104,59 +115,97 @@ def kv(path):
     return out
 
 
-def rapl():
+@functools.lru_cache(maxsize=None)
+def rapl_domains():
     out = {}
     root = SYS / "class/powercap"
     if not root.is_dir():
-        return out
+        return ()
     for d in sorted(root.glob("intel-rapl:[0-9]*")):
         if d.name.count(":") != 1:
             continue
         name = read(d / "name").strip()
-        val = read(d / "energy_uj").strip()
-        if not name or not val.isdigit():
+        if not name or not read(d / "energy_uj").strip().isdigit():
             continue
         key = "package" if name.startswith("package") else ("platform" if name == "psys" else "")
         if not key or key in out:
             continue
         mx = read(d / "max_energy_range_uj").strip()
-        out[key] = {"energy_uj": int(val), "max_uj": int(mx) if mx.isdigit() else 0}
+        out[key] = (d / "energy_uj", int(mx) if mx.isdigit() else 0)
+    return tuple(out.items())
+
+
+def rapl():
+    out = {}
+    for key, (path, mx) in rapl_domains():
+        val = read(path).strip()
+        if val.isdigit():
+            out[key] = {"energy_uj": int(val), "max_uj": mx}
     return out
 
 
-def thermal_throttles():
-    pkg, core = {}, {}
+@functools.lru_cache(maxsize=None)
+def throttle_files():
     root = SYS / "devices/system/cpu"
     if not root.is_dir():
-        return {"package": pkg, "core": core}
-    for path in root.glob("cpu[0-9]*/thermal_throttle/*_throttle_count"):
+        return ()
+    files, seen = [], set()
+    for cpu in sorted(root.glob("cpu[0-9]*"), key=lambda p: int(p.name[3:]) if p.name[3:].isdigit() else 0):
+        package = read(cpu / "topology/physical_package_id").strip() or cpu.name
+        core = read(cpu / "topology/core_id").strip() or cpu.name
+        for kind, unit in (("package", (package,)), ("core", (package, core))):
+            path = cpu / f"thermal_throttle/{kind}_throttle_count"
+            if (kind, unit) not in seen and read(path).strip().isdigit():
+                seen.add((kind, unit))
+                files.append((kind, cpu.name, path))
+    return tuple(files)
+
+
+def thermal_throttles():
+    out = {"package": {}, "core": {}}
+    for kind, cpu, path in throttle_files():
         raw = read(path).strip()
-        if not raw.isdigit():
-            continue
-        cpu = path.parent.parent.name
-        if path.name == "package_throttle_count":
-            pkg[cpu] = int(raw)
-        elif path.name == "core_throttle_count":
-            core[cpu] = int(raw)
-    return {"package": pkg, "core": core}
+        if raw.isdigit():
+            out[kind][cpu] = int(raw)
+    return out
 
 
-def cpu_temp_c():
+@functools.lru_cache(maxsize=None)
+def cpu_temp_path():
     root = SYS / "class/hwmon"
     if not root.is_dir():
         return None
     found = {}
     for h in sorted(root.glob("hwmon*")):
         name = read(h / "name").strip()
-        if name not in ("coretemp", "k10temp", "zenpower", "legion_hwmon"):
-            continue
-        raw = read(h / "temp1_input").strip()
-        if raw.lstrip("-").isdigit():
-            found.setdefault(name, round(int(raw) / 1000.0, 1))
-    for pref in ("coretemp", "k10temp", "zenpower", "legion_hwmon"):
-        if pref in found:
-            return found[pref]
-    return None
+        if name in ("coretemp", "k10temp", "zenpower", "legion_hwmon") and read(h / "temp1_input").strip().lstrip("-").isdigit():
+            found.setdefault(name, h / "temp1_input")
+    return next((found[p] for p in ("coretemp", "k10temp", "zenpower", "legion_hwmon") if p in found), None)
+
+
+def cpu_temp_c():
+    path = cpu_temp_path()
+    raw = read(path).strip() if path else ""
+    return round(int(raw) / 1000.0, 1) if raw.lstrip("-").isdigit() else None
+
+
+@functools.lru_cache(maxsize=None)
+def gpu_cards():
+    out = []
+    for card in sorted((SYS / "class/drm").glob("card[0-9]*")):
+        vendor = read(card / "device/vendor").strip()
+        if re.fullmatch(r"card[0-9]+", card.name) and vendor:
+            out.append((card.name, VENDORS.get(vendor, vendor), card / "device/power"))
+    return tuple(out)
+
+
+def gpu_power():
+    out = {}
+    for name, vendor, power in gpu_cards():
+        active, asleep = read(power / "runtime_active_time").strip(), read(power / "runtime_suspended_time").strip()
+        if active.isdigit() and asleep.isdigit():
+            out[f"{name}_{vendor}"] = {"active": int(active), "suspended": int(asleep)}
+    return out
 
 
 def rapl_delta_w(a, b, dt):
@@ -188,7 +237,7 @@ def session_slice():
 def snapshot(groups):
     snap = {"t": time.monotonic(), "vm": vmstat(), "mem": meminfo(),
             "psi": {r: psi(PROC / "pressure" / r) for r in ("cpu", "memory", "io")},
-            "rapl": rapl(), "throttle": thermal_throttles(), "cpu_c": cpu_temp_c(), "groups": {}}
+            "rapl": rapl(), "throttle": thermal_throttles(), "cpu_c": cpu_temp_c(), "gpu": gpu_power(), "groups": {}}
     for name, path in groups.items():
         snap["groups"][name] = {"memory": psi(path / "memory.pressure"), "cpu": psi(path / "cpu.pressure"),
                                 "events": kv(path / "memory.events"),
@@ -243,8 +292,9 @@ def routing():
     source = session.get("sync_source", "") if current and session.get("sync") else ""
     for o in outputs.values():
         o["cross_gpu"] = bool(primary) and primary != "none" and o["vendor"] != primary
+    cards = {name: {"vendor": vendor, "power": read(power / "runtime_status").strip() or "-"} for name, vendor, power in gpu_cards()}
     return {"current": current, "primary": primary or "unknown", "sync": sync, "sync_source": source,
-            "outputs": outputs, "next": state_value("gpu_sync_next"), "saved": "stock" if state_value("gpu_mgpu_fix") == "off" else "workaround"}
+            "outputs": outputs, "cards": cards, "next": state_value("gpu_sync_next"), "saved": "stock" if state_value("gpu_mgpu_fix") == "off" else "workaround"}
 
 
 def routing_rows(r):
@@ -254,6 +304,8 @@ def routing_rows(r):
         rows.append("gpu_session: not recorded for this login")
     for name, o in sorted(r["outputs"].items()):
         rows.append(f"output: {name} {o['card']} {o['vendor']}" + (" cross-gpu" if o["cross_gpu"] else ""))
+    for name, c in sorted(r.get("cards", {}).items()):
+        rows.append(f"gpu_card: {name} {c['vendor']} {c['power']}")
     return rows
 
 
@@ -284,7 +336,60 @@ def limits(frames, route):
     return notes
 
 
-def frame_stats(name, data, route=None):
+STALL_MS = 1000.0
+
+
+def pacing(data, run_seconds=0.0, max_missed_pct=1.0, max_gap_ms=50.0, min_coverage=0.9, require_presented=False):
+    refresh = data.get("compositor_refresh_ms") or data.get("refresh_ms") or 0.0
+    t = data.get("timings") or {}
+    presented = [v for v in data.get("presented_ms") or [] if v > 0]
+    callbacks = [v for v in data.get("intervals_ms") or [] if v > 0]
+    total = sum(t.get(k, 0) for k in ("presented", "untimed", "aged"))
+    shown = bool(total) and t.get("presented", 0) >= total / 2 and len(presented) >= 30
+    gaps = presented if shown else callbacks
+    out = {"basis": "presented" if shown else "callbacks", "refresh_ms": refresh,
+           "limits": {"missed_pct": max_missed_pct, "gap_ms": max_gap_ms, "coverage": min_coverage}}
+    if require_presented:
+        out["limits"]["coverage"] = min_coverage = max(min_coverage, 0.95)
+        if not shown or t.get("presented", 0) < 0.95 * total:
+            out.update(verdict="unmeasured", why="need presentation timestamps for 95% of frames and at least 30 presentation intervals")
+            return out
+    if not gaps or refresh <= 0:
+        out.update(verdict="unmeasured", why="no frame callbacks arrived" if not gaps else "no refresh interval was reported")
+        return out
+    covered = [v for v in gaps if v <= STALL_MS]
+    blank = [v for v in gaps if v > STALL_MS]
+    span = max(sum(gaps), (data.get("seconds") or 0.0) * 1000.0, (run_seconds or 0.0) * 1000.0)
+    covered_ms = sum(covered)
+    expected = covered_ms / refresh
+    missed = sum(max(0, round(v / refresh) - 1) for v in covered)
+    out.update(missed=missed, expected=round(expected), missed_pct=round(100.0 * missed / expected, 3) if expected else 0.0,
+               longest_ms=round(max(gaps), 3), coverage_pct=round(100.0 * covered_ms / span, 1) if span else 0.0,
+               blank=len(blank), blank_s=round(sum(blank) / 1000.0, 2))
+    if not span or covered_ms < span * min_coverage:
+        why = f"frames covered {out['coverage_pct']:g}% of the run"
+        if blank:
+            why += f"; {len(blank)} gaps over 1 s ({out['blank_s']:g} s): the screen was off, locked or stalled"
+        out.update(verdict="unmeasured", why=why)
+    elif blank:
+        out.update(verdict="fail", why=f"{len(blank)} gaps over 1 s, longest {max(blank) / 1000.0:.2f} s: a stall, or the screen was off; repeat the run if it was")
+    elif out["missed_pct"] > max_missed_pct or out["longest_ms"] > max_gap_ms:
+        out.update(verdict="fail", why=f"over the limits of {max_missed_pct:g}% missed and {max_gap_ms:g} ms")
+    else:
+        out.update(verdict="pass", why=f"within {max_missed_pct:g}% missed and {max_gap_ms:g} ms")
+    return out
+
+
+def pacing_row(name, j):
+    if j["verdict"] == "unmeasured" and "missed" not in j:
+        return f"{name}: unmeasured · {j['why']}"
+    basis = "presentation" if j["basis"] == "presented" else "callback"
+    row = (f"{name}: {j['verdict']} · {j['missed_pct']:g}% estimated {basis} intervals missed ({j['missed']} of {j['expected']})"
+           f" · longest {j['longest_ms']:g} ms · covered {j['coverage_pct']:g}% · from {j['basis']}")
+    return row + f" · {j['why']}"
+
+
+def frame_stats(name, data, route=None, judged=None):
     iv = sorted(data.get("intervals_ms") or [])
     if not iv:
         return {}
@@ -322,10 +427,15 @@ def frame_stats(name, data, route=None):
     o = (route or {}).get("outputs", {}).get(name)
     if o is not None:
         stats[f"frames.{key}.cross_gpu"] = 1 if o.get("cross_gpu") else 0
+    if judged:
+        stats[f"frames.{key}.pacing"] = judged["verdict"]
+        for k in ("missed", "missed_pct", "coverage_pct"):
+            if k in judged:
+                stats[f"frames.{key}.{k}"] = judged[k]
     return stats
 
 
-def summarise(first, last, frames, workload, turbo, temps=None, route=None):
+def summarise(first, last, frames, workload, turbo, temps=None, route=None, judged=None):
     dt = last["t"] - first["t"]
     s = {"seconds": round(dt, 1)}
     for r in ("cpu", "memory", "io"):
@@ -356,6 +466,12 @@ def summarise(first, last, frames, workload, turbo, temps=None, route=None):
     if temp_vals:
         s["thermal.cpu_c.mean"] = round(sum(temp_vals) / len(temp_vals), 1)
         s["thermal.cpu_c.max"] = round(max(temp_vals), 1)
+    for card, b in sorted(last.get("gpu", {}).items()):
+        a = first.get("gpu", {}).get(card)
+        if a:
+            active, asleep = b["active"] - a["active"], b["suspended"] - a["suspended"]
+            if active >= 0 and asleep >= 0 and active + asleep > 0:
+                s[f"gpu.{card}.awake_pct"] = round(100.0 * active / (active + asleep), 1)
     for name in last["groups"]:
         g0, g1 = first["groups"][name], last["groups"][name]
         for res in ("memory", "cpu"):
@@ -369,7 +485,7 @@ def summarise(first, last, frames, workload, turbo, temps=None, route=None):
         s[f"{name}.ram_mib.end"] = g1["current"] // 1048576
         s[f"{name}.swap_mib.end"] = g1["swap"] // 1048576
     for name, data in sorted((frames or {}).get("monitors", {}).items()):
-        s.update(frame_stats(name, data, route))
+        s.update(frame_stats(name, data, route, (judged or {}).get(name)))
     if workload:
         s["workload.exit"] = workload["exit"]
         s["workload.seconds"] = workload["seconds"]
@@ -517,6 +633,9 @@ def record(case, args, workload_cmd):
         time.sleep(1.0)
     route = routing()
     rows = header(case, seconds, groups, route) + notes
+    if args.require_presented:
+        rows.append("pacing_source: presentation required (95% timestamps and time coverage)")
+    rows.append(f"pacing_limits: {args.max_missed_pct:g}% missed, {args.max_gap_ms:g} ms longest gap")
     first = prev = snapshot(groups)
     samples = []
     temps = [first["cpu_c"]] if first.get("cpu_c") is not None else []
@@ -573,7 +692,10 @@ def record(case, args, workload_cmd):
         frames = {}
     if frames.get("error"):
         rows.append(f"frames: {frames['error']}")
-    summary = summarise(first, prev, frames, workload, turbostat_summary(turbo_text), temps, route)
+    run_seconds = prev["t"] - first["t"]
+    judged = {name: pacing(data, run_seconds, args.max_missed_pct, args.max_gap_ms, require_presented=args.require_presented)
+              for name, data in sorted(frames.get("monitors", {}).items())}
+    summary = summarise(first, prev, frames, workload, turbostat_summary(turbo_text), temps, route, judged)
     with path.open("w") as f:
         f.write(f"# kuwai perf · {case}\n")
         for r in rows:
@@ -583,6 +705,10 @@ def record(case, args, workload_cmd):
         f.write("\n[summary]\n")
         for k, v in summary.items():
             f.write(f"{k} = {v}\n")
+        if judged:
+            f.write("\n[pacing]\n")
+            for name, j in judged.items():
+                f.write(pacing_row(name, j) + "\n")
         notes_out = limits(frames, route)
         if notes_out:
             f.write("\n[limits]\n")
@@ -598,20 +724,34 @@ def record(case, args, workload_cmd):
             f.write("\n[turbostat]\n" + turbo_text.strip() + "\n")
         for name, data in sorted(frames.get("monitors", {}).items()):
             f.write(f"\n[frames {name}]\n")
+            f.write(f"refresh_ms: {data.get('refresh_ms') or 0.0}\n")
+            f.write(f"compositor_refresh_ms: {data.get('compositor_refresh_ms') or 0.0}\n")
+            f.write(f"seconds: {data.get('seconds') or 0.0}\n")
+            t = data.get("timings") or {}
+            if t:
+                f.write("timings: " + " ".join(f"{k}={t.get(k, 0)}" for k in ("presented", "untimed", "aged")) + "\n")
             f.write("intervals_ms: " + " ".join(str(v) for v in data.get("intervals_ms", [])) + "\n")
             if data.get("presented_ms"):
                 f.write("presented_ms: " + " ".join(str(v) for v in data["presented_ms"]) + "\n")
+    for name, j in judged.items():
+        print(f"kuwai perf: {pacing_row(name, j)}", file=sys.stderr)
     print(str(path))
-    return path
+    return path, {name: j["verdict"] for name, j in judged.items()}
+
+
+def read_headers(path):
+    out = {}
+    for line in Path(path).read_text().splitlines():
+        if line == "[summary]":
+            break
+        key, sep, value = line.partition(": ")
+        if sep and not key.startswith("#"):
+            out.setdefault(key, []).append(value.strip())
+    return {k: " | ".join(sorted(v)) for k, v in out.items()}
 
 
 def read_header(path, key):
-    for line in Path(path).read_text().splitlines():
-        if line.startswith(key + ": "):
-            return line[len(key) + 2:].strip()
-        if line == "[summary]":
-            break
-    return ""
+    return read_headers(path).get(key, "")
 
 
 def read_summary(path):
@@ -632,43 +772,133 @@ def read_summary(path):
     return case, out
 
 
+def read_frames(path):
+    monitors, name = {}, None
+    for line in Path(path).read_text().splitlines():
+        if line.startswith("[frames ") and line.endswith("]"):
+            name = line[8:-1]
+            monitors[name] = {"intervals_ms": [], "presented_ms": []}
+        elif line.startswith("["):
+            name = None
+        elif name is not None and ": " in line:
+            k, _, v = line.partition(": ")
+            try:
+                if k in ("intervals_ms", "presented_ms"):
+                    monitors[name][k] = [float(x) for x in v.split()]
+                elif k in ("refresh_ms", "compositor_refresh_ms", "seconds"):
+                    monitors[name][k] = float(v)
+                elif k == "timings":
+                    monitors[name]["timings"] = {a: int(b) for a, _, b in (f.partition("=") for f in v.split()) if b.isdigit()}
+            except ValueError:
+                pass
+    _, summary = read_summary(path)
+    for name, data in monitors.items():
+        key = re.sub(r"[^A-Za-z0-9]+", "_", name)
+        for k in ("refresh_ms", "compositor_refresh_ms"):
+            data.setdefault(k, summary.get(f"frames.{key}.{k}", 0.0))
+    return monitors, summary.get("seconds", 0.0)
+
+
+def median(values):
+    v = sorted(values)
+    n = len(v)
+    return (v[n // 2] + v[(n - 1) // 2]) / 2 if n else 0.0
+
+
 KEY_ORDER = ("psi.memory.full_pct", "psi.memory.some_pct", "psi.cpu.some_pct", "psi.io.full_pct",
              "hyprland.memory.full_pct", "session.memory.full_pct", "vm.pswpin", "vm.pswpout",
              "vm.zswpin", "vm.zswpwb", "vm.allocstall", "vm.pgscan_direct", "vm.workingset_refault_anon",
              "session.events.high", "session.events.oom_kill", "power.package_w", "power.platform_w",
              "thermal.cpu_c.mean", "thermal.cpu_c.max", "thermal.package_throttles", "thermal.core_throttles",
              "workload.seconds")
+FRAME_KEYS = ("p50_ms", "p99_ms", "max_ms", "over_50ms", "late_callbacks", "presented_p95_ms", "callback_hz",
+              "presented_share", "missed_pct", "coverage_pct")
+CONFOUNDERS = ("kernel", "ac_online", "platform_profile", "epp", "scheduler", "gpu_primary", "monitor", "output")
 
 
 def compare(files):
-    runs = [read_summary(f) for f in files]
-    paths = [(c, read_header(f, "gpu_sync").split(" ")[0] or "unknown") for f, (c, _) in zip(files, runs)]
+    runs, heads, dropped = [], [], []
+    for f in files:
+        case, summary = read_summary(f)
+        if summary.get("workload.exit", 0) != 0:
+            dropped.append((case, Path(f).name, int(summary["workload.exit"])))
+            continue
+        runs.append((case, summary))
+        heads.append((case, read_headers(f)))
+    paths = [(c, h.get("gpu_sync", "").split(" ")[0] or "unknown") for c, h in heads]
     cases = []
     for c, _ in runs:
         if c not in cases:
             cases.append(c)
     keys = [k for k in KEY_ORDER if any(k in s for _, s in runs)]
-    keys += sorted({k for _, s in runs for k in s if k.startswith("frames.") and k.endswith(("p50_ms", "p99_ms", "max_ms", "over_50ms", "late_callbacks", "presented_p95_ms", "callback_hz", "presented_share"))})
+    keys += sorted({k for _, s in runs for k in s if k.startswith("gpu.") and k.endswith(".awake_pct")})
+    keys += sorted({k for _, s in runs for k in s if k.startswith("frames.") and k.endswith(FRAME_KEYS)})
     keys += sorted({k for _, s in runs for k in s if k.startswith("turbostat.") and k.endswith(".mean")})
+    two = len(cases) == 2
     width = max([len(k) for k in keys + ["gpu_sync"]] + [10])
-    print(" " * width + "".join(f"{c[:16]:>18}" for c in cases))
+    print(" " * width + "".join(f"{c[:16]:>18}" for c in cases) + (f"{'B-A':>14}" if two else ""))
     syncs = {c: sorted({p for cc, p in paths if cc == c}) for c in cases}
     print(f"{'gpu_sync':<{width}}" + "".join(f"{'/'.join(syncs[c])[:16]:>18}" for c in cases))
+    separated = False
     for k in keys:
-        cells = []
+        cells, groups = [], []
         for c in cases:
             vals = [s[k] for cc, s in runs if cc == c and k in s]
-            cells.append(f"{sum(vals) / len(vals):>12.2f} (n={len(vals)})" if vals else f"{'-':>18}")
-        print(f"{k:<{width}}" + "".join(f"{x:>18}" for x in cells))
+            groups.append(vals)
+            cells.append(f"{median(vals):>12.2f} (n={len(vals)})" if vals else f"{'-':>18}")
+        line = f"{k:<{width}}" + "".join(f"{x:>18}" for x in cells)
+        if two and all(groups):
+            a, b = groups
+            mark = " *" if len(a) >= 2 and len(b) >= 2 and (max(a) < min(b) or max(b) < min(a)) else "  "
+            separated = separated or mark == " *"
+            line += f"{median(b) - median(a):>+12.2f}{mark}"
+        print(line)
+    print("medians of each case's runs" + ("; * every run of one case is beyond every run of the other, "
+                                           "unmarked differences are inside run-to-run spread" if two else ""))
+    if two and not separated and all(sum(1 for cc, _ in runs if cc == c) >= 2 for c in cases):
+        print("note: no measure separates the two cases beyond run-to-run spread")
+    if two and any(sum(1 for cc, _ in runs if cc == c) < 2 for c in cases):
+        print("note: a case has one run; run kuwai perf ab with --rounds 2 or more before trusting a difference")
+    for case, name, code in dropped:
+        print(f"note: left out {name} ({case}): its workload exited {code}")
     recorded = any(v != ["unknown"] for v in syncs.values())
     for c in cases:
         if len(syncs[c]) > 1:
-            print(f"note: {c} mixes runs from {' and '.join(syncs[c])} logins; its means blend both paths")
+            print(f"note: {c} mixes runs from {' and '.join(syncs[c])} logins; its medians blend both paths")
         elif syncs[c] == ["unknown"] and recorded:
             print(f"note: {c} has no recorded GPU sync path")
+    for key in CONFOUNDERS:
+        seen = {c: sorted({h[key] for cc, h in heads if cc == c and key in h}) for c in cases}
+        for c in cases:
+            if len(seen[c]) > 1:
+                print(f"note: {c} mixes runs with different {key}: {' / '.join(seen[c])}")
+        values = {tuple(v) for v in seen.values() if v}
+        if len(values) > 1 and all(len(v) <= 1 for v in seen.values()):
+            print(f"note: the cases differ in {key}: " + "; ".join(f"{c} {v[0]}" for c, v in seen.items() if v))
     if any(k.endswith("presented_share") and s[k] < 0.1 for _, s in runs for k in s):
         print("note: under a tenth of frames came back with a presentation time; read callback gaps as scheduling, not displayed frames")
     return 0
+
+
+def judge(files, max_missed_pct, max_gap_ms, require_presented=False):
+    verdicts = []
+    for f in files:
+        monitors, seconds = read_frames(f)
+        print(Path(f).name)
+        if not monitors:
+            print("  no frames recorded")
+            verdicts.append("unmeasured")
+        for name, data in sorted(monitors.items()):
+            j = pacing(data, seconds, max_missed_pct, max_gap_ms, require_presented=require_presented)
+            print("  " + pacing_row(name, j))
+            verdicts.append(j["verdict"])
+    return gate_status(verdicts)
+
+
+def gate_status(verdicts):
+    if any(v == "fail" for v in verdicts):
+        return 1
+    return 3 if not verdicts or any(v != "pass" for v in verdicts) else 0
 
 
 def gpu_report():
@@ -720,6 +950,13 @@ def main(argv):
         p.add_argument("--no-frames", action="store_true", help="don't put the frame probe on the screens")
         p.add_argument("--monitor", action="append", default=[], help="probe only this screen (repeatable)")
         p.add_argument("--turbostat", action="store_true", help="also run turbostat through sudo (asks for the password first)")
+        pacing_options(p)
+        p.add_argument("--gate", action="store_true", help="exit 1 when a screen fails its pacing limits, 3 when one could not be measured")
+
+    def pacing_options(p):
+        p.add_argument("--require-presented", action="store_true", help="require 95%% timestamp and time coverage instead of accepting callback estimates")
+        p.add_argument("--max-missed-pct", type=float, default=1.0, help="most refreshes a screen may miss, in percent (1)")
+        p.add_argument("--max-gap-ms", type=float, default=50.0, help="longest gap between frames that still passes (50)")
 
     r = sub.add_parser("run", help="record one case")
     r.add_argument("case")
@@ -735,28 +972,42 @@ def main(argv):
     c = sub.add_parser("compare", help="summaries side by side")
     c.add_argument("files", nargs="+")
     sub.add_parser("gpu", help="this login's GPU route and sync path")
+    pc = sub.add_parser("pacing", help="judge recorded frame pacing again, with other limits")
+    pc.add_argument("files", nargs="+")
+    pacing_options(pc)
     args = ap.parse_args(argv)
 
     if args.cmd == "compare":
         return compare(args.files)
+    if args.cmd == "pacing":
+        if args.max_missed_pct < 0 or args.max_gap_ms <= 0:
+            ap.error("--max-missed-pct is at least 0 and --max-gap-ms is positive")
+        return judge(args.files, args.max_missed_pct, args.max_gap_ms, args.require_presented)
     if args.cmd == "gpu":
         return gpu_report()
     if args.interval <= 0 or (args.seconds is not None and args.seconds <= 0):
         ap.error("--seconds and --interval are positive")
+    if args.max_missed_pct < 0 or args.max_gap_ms <= 0:
+        ap.error("--max-missed-pct is at least 0 and --max-gap-ms is positive")
+    if args.gate and args.no_frames:
+        ap.error("--gate judges frame pacing; leave out --no-frames")
     if args.cmd == "run":
-        record(args.case, args, workload)
-        return 0
+        _, verdicts = record(args.case, args, workload)
+        return gate_status(list(verdicts.values())) if args.gate else 0
     if args.rounds < 1:
         ap.error("--rounds is at least 1")
-    files = []
+    files, verdicts = [], []
     for label in order(args.rounds):
         case = args.case_a if label == "A" else args.case_b
         if not switch(label, case, args.set_a if label == "A" else args.set_b):
             return 1
         time.sleep(args.settle)
-        files.append(str(record(case, args, workload)))
+        path, judged = record(case, args, workload)
+        files.append(str(path))
+        verdicts += judged.values()
     print("", file=sys.stderr)
-    return compare(files)
+    compare(files)
+    return gate_status(verdicts) if args.gate else 0
 
 
 if __name__ == "__main__":

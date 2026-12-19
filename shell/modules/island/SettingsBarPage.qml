@@ -32,6 +32,12 @@ Column {
             Toggle { on: Settings.islandSplit; onToggled: Settings.set("islandSplit", !Settings.islandSplit) }
         }
         SettingsRow {
+            key: "quietPills"
+            enabled: Settings.islandSplit
+            label: "Group background activity"; detail: "One pill per side. Hover to see the list or scroll to switch."
+            Toggle { on: Settings.quietPills; label: "Group background activity"; onToggled: Settings.set("quietPills", !Settings.quietPills) }
+        }
+        SettingsRow {
             key: "restWorkspaces"
             label: "Workspaces at rest"; detail: "Capsules beside the clock"
             Toggle { on: Settings.restWorkspaces; onToggled: Settings.set("restWorkspaces", !Settings.restWorkspaces) }

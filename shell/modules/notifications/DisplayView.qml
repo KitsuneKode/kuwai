@@ -24,6 +24,7 @@ import qs.config
 import qs.components
 import qs.components.ui
 import qs.services
+import "../island" as Bar
 import "../../services/sizes.mjs" as Sizes
 import "../../services/bluetooth.mjs" as Bt
 
@@ -679,6 +680,20 @@ Item {
                 }
             }
 
+            Column {
+                visible: tray.count > 0
+                width: parent.width
+                spacing: Theme.s2
+                Label { text: "System tray"; size: Theme.tCallout; weight: Theme.wSemibold; color: Theme.textSecondary }
+                Bar.TrayRow {
+                    id: tray
+                    window: view.Window.window
+                    width: parent.width
+                    iconSize: Theme.s5
+                    targetSize: Math.max(Theme.controlMin, Theme.hitMin + Theme.s2)
+                    spacing: Theme.s2
+                }
+            }
             }
             SettingsGroup {
                 visible: view.module === "vpn"

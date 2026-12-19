@@ -63,7 +63,8 @@ describe("one edge on the expanded notch", () => {
 
     test("inner cards are concentric with their surfaces", () => {
         const hover = read("shell/modules/island/IslandHover.qml");
-        expect(hover).toMatch(/width: Theme\.sp\(380\); height: Theme\.sp\(66\); radius: Theme\.r3\n/);
+        expect(hover).toContain("cardW: Math.min(Theme.sp(380)");
+        expect(hover).toMatch(/width: hover\.cardW; height: Theme\.sp\(66\); radius: Theme\.r3\n/);
         expect(hover).toMatch(/ImageEdge \{ radius: Theme\.r1 \}/);
         const split = surface("shell/modules/island/IslandSplit.qml");
         expect(split).toMatch(/MenuSurface \{ anchors\.fill: parent; radius: Theme\.r3 \}/);

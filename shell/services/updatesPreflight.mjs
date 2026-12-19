@@ -50,7 +50,7 @@ export function notes(s) {
     if (st.kernel) {
         out.push({
             id: "kernel", tone: "accent", icon: "arrow-counter-clockwise", title: "Includes a new kernel",
-            detail: "Restart when it's done, so the new kernel and drivers load together.", action: "", link: ""
+            detail: "Install now and restart when ready. Your work stays open until you restart.", action: "", link: ""
         });
     }
     return out;

@@ -21,6 +21,8 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(m, "CLAUDE_VERSIONS", home / ".local/share/claude/versions")
     monkeypatch.setattr(m, "NPX_CACHE", home / ".npm/_npx")
     monkeypatch.setattr(m, "PLAYWRIGHT", home / ".cache/ms-playwright")
+    monkeypatch.setattr(m, "MIN_SHOWN", 1)
+    monkeypatch.setattr(m, "busy_paths", lambda paths: set())
     return m, home
 
 
@@ -45,10 +47,10 @@ def test_older_claude_versions_are_listed_but_never_the_one_in_use(world, monkey
     use_claude(m, monkeypatch, home, current)
     rows = {r["id"]: r for r in m.agent_leftovers()}
     row = rows["claude-versions"]
-    assert row["paths"] == [str(p) for p in old]
+    assert row["paths"] == [str(old[0])]
     assert str(current) not in row["paths"]
-    assert row["safe"] and row["tag"] == "Comes back on its own"
-    assert row["detail"].startswith("Comes back on its own")
+    assert row["safe"] and "rollback" in row["detail"]
+    assert "2.1.336" in row["detail"]
     assert "2.1.337" in row["detail"]
 
 
@@ -78,7 +80,7 @@ def test_npx_and_playwright_caches_come_back_on_their_own(world, monkeypatch):
     assert rows["npx-cache"]["paths"] == [str(m.NPX_CACHE)]
     assert rows["playwright-browsers"]["paths"] == [str(m.PLAYWRIGHT)]
     for r in rows.values():
-        assert r["safe"] and r["tag"] == "Comes back on its own" and r["bytes"] > 0
+        assert r["safe"] and r["detail"] and r["bytes"] > 0
 
 
 def test_empty_or_missing_caches_are_not_listed(world, monkeypatch):
@@ -95,5 +97,42 @@ def test_agent_leftovers_can_be_trashed_through_the_listed_paths(world, monkeypa
     put(m.NPX_CACHE / "abc/package.json")
     gone = []
     monkeypatch.setattr(m, "gio_trash", lambda p: gone.append(p) or True)
-    assert m.trash_paths([str(m.NPX_CACHE), str(home / ".ssh")]) == 0
+    assert m.trash_paths([str(m.NPX_CACHE), str(home / ".ssh")]) == 1
     assert gone == [str(m.NPX_CACHE)]
+
+
+def test_busy_browsers_and_replaced_paths_are_never_moved(world, monkeypatch):
+    m, home = world
+    monkeypatch.setattr(m, "STATE", home / "state")
+    put(m.PLAYWRIGHT / "browser")
+    monkeypatch.setattr(m, "busy_paths", lambda paths: {str(m.PLAYWRIGHT)})
+    monkeypatch.setattr(m, "gio_trash", lambda p: pytest.fail("unexpected move"))
+    assert not m.agent_leftovers()[0]["safe"]
+    assert m.trash_paths([str(m.PLAYWRIGHT)]) == 1
+    monkeypatch.setattr(m, "busy_paths", lambda paths: set())
+    assert m.trash_paths([str(m.PLAYWRIGHT)], {str(m.PLAYWRIGHT): "stale"}) == 1
+
+
+def test_detects_busy_downloads_without_matching_neighbor_directories(world, tmp_path):
+    from kuwai_in_use import busy_paths
+    proc = tmp_path / "proc"
+    pid = proc / "99999991"
+    (pid / "fd").mkdir(parents=True)
+    (pid / "exe").symlink_to("/demo/playwright/browser")
+    (pid / "cwd").symlink_to("/demo/work/project")
+    (pid / "cmdline").write_bytes(b"node\x00/demo/npx/xyz/index.js\x00")
+    (pid / "maps").write_text("0100-0200 r--p 0 0 0 /demo/shared/code.so\n")
+    (pid / "fd/1").symlink_to("/demo/bun/lock")
+    expected = {"/demo/playwright", "/demo/work", "/demo/npx", "/demo/shared", "/demo/bun"}
+    assert busy_paths([*expected, "/demo/play", "/demo/npx2"], proc) == expected
+
+
+def test_pin_survives_rescan_and_keeps_the_helper_from_trashing(world, monkeypatch):
+    m, home = world
+    monkeypatch.setattr(m, "STATE", home / "state")
+    put(m.NPX_CACHE / "download")
+    monkeypatch.setattr(m, "gio_trash", lambda p: pytest.fail("pinned download moved"))
+    assert m.main(["keep", "npx-cache"]) == 0
+    assert m.trash_paths([str(m.NPX_CACHE)]) == 1
+    assert m.main(["unkeep", "npx-cache"]) == 0
+    assert "npx-cache" not in m.kept()

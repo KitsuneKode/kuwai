@@ -237,14 +237,14 @@ Item {
         glyph: "broadcast"
         title: "Sharing your screen"
         detail: "Notifications and previews are held while you share."
-        action: "Stop hiding (I'm not sharing)"
+        action: Theme.textScale >= 1.5 ? "I'm not sharing" : "Stop hiding (I'm not sharing)"
         onActed: Notifs.clearSharing()
     }
 
     TodayRow {
         id: todayRow
         y: shareNote.visible ? shareNote.height + Theme.s3 : 0
-        visible: !!view.center.inIsland && !view.center.terms.length
+        visible: !!view.center.inIsland && !view.center.terms.length && (Theme.textScale < 1.5 || !!todayRow.next || !view.groups.length)
         width: parent.width
     }
 

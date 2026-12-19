@@ -85,8 +85,8 @@ describe("taking turns, weighted by what matters", () => {
     test("the split island wires the stack: no +N pill, turns per side, steps on scroll and swipe, fans out on hover", () => {
         expect(split).not.toMatch(/id: morePill/);
         expect(split).not.toMatch(/"\+" \+ Math\.max/);
-        expect(split).toMatch(/IslandCarousel\.arrangeStacks\(priorityKeys, sideOf, leftSlots, rightSlots, perSide, stackFronts\)/);
-        expect(split).toMatch(/readonly property int marks: Island\.rehearseHover === "held" \? 8 : 4/);
+        expect(split).toMatch(/IslandCarousel\.arrangeStacks\(priorityKeys, sideOf, leftSlots, rightSlots, perSide, Object\.assign\(\{\}, stackFronts, engagedFront\), quiet\)/);
+        expect(split).toMatch(/readonly property int marks: Island\.rehearseHover === "held" \? 8 : quiet \? 2 : 4/);
         for (const side of ["-1", "0", "1"]) expect(split).toContain(`StackTurn { side: ${side} }`);
         expect(split).toMatch(/interval: IslandCarousel\.stackDwell\(front, split\.urgentKeys\)/);
         expect(split).toMatch(/MouseArea \{\s*parent: hitTarget\s*anchors\.fill: parent\s*enabled: pill\.enabled && pill\.cycles\s*acceptedButtons: Qt\.NoButton/);
@@ -104,7 +104,7 @@ describe("taking turns, weighted by what matters", () => {
         expect(pills).not.toContain("morePill");
         const sys = split.slice(split.indexOf("id: sysPill"), split.indexOf("id: updatesPill"));
         expect(sys).toMatch(/showUpdates: false/);
-        expect(sys).toMatch(/attention: Alerts\.active\.length > 0/);
+        expect(sys).toMatch(/attention: Alerts\.active\.some\(a => !split\.quiet \|\| a\.level === "crit"\)/);
         const upd = split.slice(split.indexOf("id: updatesPill"), split.indexOf("id: caffeinePill"));
         expect(upd).toMatch(/showWarn: false/);
         expect(upd).not.toMatch(/tone:|attention: true/);
@@ -132,4 +132,26 @@ describe("glows are for what asks for you", () => {
         const agents = split.slice(split.indexOf("id: agentsPill"), split.indexOf("id: agentsContent"));
         expect(agents).toMatch(/attention: split\.agentsStatus === "needs" \|\| split\.agentsStatus === "error"/);
     });
+});
+
+test("quiet sides keep system and quota together even when work disappears", () => {
+    for (const keys of [["agents","sys","limits"], ["sys","limits"], ["sys","limits","updates","min"]]) {
+        const plan = arrangeStacks(keys, sides, 4, 4, 1, {}, true);
+        expect(plan.sides.sys).toBe(1);
+        expect(plan.stacks[1].members).toContain("limits");
+        expect(Object.keys(plan.sides).length).toBeLessThanOrEqual(2);
+        expect([...Object.keys(plan.sides), ...plan.overflow].sort()).toEqual(keys.slice().sort());
+    }
+    expect(arrangeStacks(["sys","limits"], sides, 2, 0, 1, {}, true).sides.sys).toBe(-1);
+    expect(arrangeStacks(["sys","limits"], sides, 1, 1, 1, {1:"limits"}, true).sides.limits).toBe(1);
+});
+
+test("the engaged item stays put when a critical alert arrives, then gives way", () => {
+    const items = ["sys", "agents", "limits", "music"];
+    const user = {"-1":"music"};
+    const engaged = {1:"limits"};
+    const held = arrangeStacks(items, sides, 1, 1, 1, {...user, ...engaged}, true);
+    expect(held.sides).toEqual({music:-1, limits:1});
+    expect(held.stacks[1].members).toContain("sys");
+    expect(arrangeStacks(items, sides, 1, 1, 1, user, true).sides).toEqual({music:-1, sys:1});
 });

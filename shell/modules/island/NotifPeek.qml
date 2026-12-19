@@ -35,7 +35,7 @@ Item {
     readonly property bool hiddenOpen: !!item && Notifs.bodyHidden(item, true)
     readonly property bool loud: !!item && (item.severity === "critical" || item.severity === "warning")
     readonly property bool canReply: Notifs.canReply(item)
-    readonly property string otp: Notifs.sharing ? "" : Notifs.otpOf(item)
+    readonly property string otp: Notifs.bodyHidden(item, false) ? "" : Notifs.otpOf(item)
     readonly property color tone: item && item.severity === "critical" ? Theme.red : Theme.orange
     readonly property color statusColor: !item ? Theme.textSecondary
         : item.statusTone === "positive" ? Theme.green : item.statusTone === "caution" ? Theme.orange
@@ -161,7 +161,7 @@ Item {
         }
         // The body as the shell shows it (redacted while sharing, the code spaced).
         Accessible.role: Accessible.Button
-        Accessible.name: !peek.item ? "" : (peek.item.app || "Notification") + ": " + (peek.item.title || peek.item.app || "")
+        Accessible.name: !peek.item ? "" : (peek.item.app || "Notification") + ": " + (Notifs.titleForDisplay(peek.item) || peek.item.app || "")
         Accessible.description: !peek.item ? "" : peek.otp !== "" ? "Code " + Notifs.spacedCode(peek.otp) : Notifs.bodyForDisplay(peek.item, false)
         Accessible.expandable: true
         Accessible.expanded: peek.expanded
@@ -180,7 +180,7 @@ Item {
                 id: titleLine
                 width: parent.width; elide: Text.ElideRight
                 wrapMode: Text.Wrap; maximumLineCount: peek.lines
-                text: peek.item ? peek.item.title || peek.item.app : ""
+                text: peek.item ? Notifs.titleForDisplay(peek.item) || peek.item.app : ""
                 size: Theme.tCallout; weight: Theme.wSemibold
             }
             Label {

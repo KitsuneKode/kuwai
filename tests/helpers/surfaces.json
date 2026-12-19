@@ -52,6 +52,7 @@
   "shell/services/Updates.qml": [
     "shell/services/UpdatesFirmware.qml",
     "shell/services/UpdatesPacnew.qml",
+    "shell/services/UpdatesRestart.qml",
     "shell/services/UpdatesSystem.qml"
   ],
   "shell/modules/island/IslandHover.qml": [

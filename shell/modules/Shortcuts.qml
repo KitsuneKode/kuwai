@@ -30,7 +30,7 @@ Scope {
     GlobalShortcut {
         appid: "kuwai"
         name: "island-card"
-        description: "Notch: take the keyboard (its card, the toasts, the capsules, else the notch menu); again gives it back"
+        description: "Focus the island prompt, notifications or status"
         onPressed: {
             if (ActConfirm.prompt) {
                 ActConfirm.keyboard = !ActConfirm.keyboard;
@@ -42,13 +42,14 @@ Scope {
                 m.go();
                 return;
             }
-            const held = Island.cardKeys ? "card" : Notifs.toastsPinned ? "toasts" : Island.railScreen !== "" ? "rail" : Island.notchMenu ? "menu" : "";
+            const held = Island.cardKeys ? "card" : Notifs.toastsPinned ? "toasts" : Island.railScreen !== "" ? "rail" : Island.notchMenu ? "menu" : Island.peekKeys ? "peek" : "";
             const step = NK.smartGrab({ held: held, card: root.cardUp, toasts: Notifs.popups.filter(i => !i.leaving).length });
             if (step === "release") {
                 Island.cardKeys = false;
                 Notifs.toastsPinned = false;
                 Island.releaseRail();
                 Island.closeNotchMenu();
+                Island.closePeek();
             } else if (step === "card") Island.cardKeys = true;
             else if (step === "toasts") Notifs.toastsPinned = true;
             else if (!Island.requestRail(Screens.focusedName)) Island.openNotchMenu(Screens.focusedName);
@@ -77,6 +78,7 @@ Scope {
         description: "Close what holds the keyboard (a panel, the notch menu, the center, the shelf, the assistant), as Esc does"
         onPressed: {
             if (Island.panel !== "" && !Island.keyless) Island.close();
+            Island.closePeek();
             Island.closeNotchMenu();
             if (Notifs.centerOpen) Notifs.setCenter(false, "key");
             if (Clipboard.open || Clipboard.recordSetup) { Clipboard.open = false; Clipboard.recordSetup = false; }
@@ -214,7 +216,7 @@ Scope {
         description: "System: CPU, memory, GPU, updates"
         onPressed: Island.toggle("system", "", "key")
     }
-    GlobalShortcut { appid: "kuwai"; name: "island-peek"; description: "Show the island's details (minimal island)"; onPressed: Island.peekFor(2500) }
+    GlobalShortcut { appid: "kuwai"; name: "island-peek"; description: "Open or close the expanded island for keyboard access"; onPressed: Island.togglePeekKeys() }
     GlobalShortcut { appid: "kuwai"; name: "island-unhide"; description: "Show hidden island capsules"; onPressed: Island.unhide() }
     // Super+Ctrl+Alt+I: the mini notch ⇄ everything (workspaces, time, status).
     GlobalShortcut { appid: "kuwai"; name: "island-style"; description: "Island: minimal ⇄ everything"; onPressed: {
@@ -280,7 +282,7 @@ Scope {
         name: "keys-open"
         description: "Shortcuts palette: open and keep (hold Super)"
         onPressed: {
-            if (!Island.panel && !Island.notchMenu && !Island.authShowing && !Notifs.centerOpen
+            if (!Island.panel && !Island.notchMenu && !Island.peekKeys && !Island.authShowing && !Notifs.centerOpen
                     && !Assistant.open && !Saver.showing && !Saver.locked && !Saver.screensOff)
                 Island.open("keys", Screens.focusedName, "key");
         }

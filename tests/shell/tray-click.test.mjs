@@ -64,7 +64,12 @@ describe("the tray row", () => {
     expect(src).toContain('if (TrayClick.leftClick(it.modelData) === "menu") { it.toggleMenu(); return; }');
     expect(src).toContain("if (mouse.button === Qt.RightButton) it.toggleMenu();");
     expect(src).toContain("interval: Theme.trayAnswerMs");
-    expect(src).toContain("Accessible.onPressAction: it.leftClick()");
+    expect(src).toContain("onActivated:");
+    expect(src).toContain("else leftClick();");
+    const press = readFileSync(new URL("../../shell/components/Pressable.qml", import.meta.url), "utf8");
+    expect(press).toContain("Accessible.onPressAction: press.activate()");
+    const controls = readFileSync(new URL("../../shell/modules/notifications/DisplayView.qml", import.meta.url), "utf8");
+    expect(controls).toContain("Bar.TrayRow {");
   });
 
   test("only items that could fall back wait for an answer", () => {

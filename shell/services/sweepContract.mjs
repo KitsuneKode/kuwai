@@ -165,10 +165,12 @@ export function where(path, name) {
 function fromLegacy(d) {
     const s = blank();
     s.source = "legacy";
+    s.partial = !!(d.partial || d.incomplete || d.truncated);
     if (d.alive === false) { s.installed = false; return s; }
     if (d.alive === true) s.installed = true;
     s.pending = d.pending === true;
     s.refreshing = d.refreshing === true;
+    s.partial = s.partial || d.stale === true;
     s.error = legacyError(d.error);
     s.checkedAt = when(d.checkedAt);
     s.root = str(d.root, 4096);
@@ -215,7 +217,7 @@ function fromWidget(d) {
     if (d.widgetSchemaVersion !== 1) { s.error = "schema_mismatch"; return s; }
     s.root = str(d.targetDir, 4096);
     s.checkedAt = when(d.generatedAt);
-    s.partial = d.partial === true;
+    s.partial = d.partial === true || d.skippedDirs > 0 || d.stale === true;
     if (isObj(d.error)) s.error = ERRORS.indexOf(d.error.code) >= 0 ? d.error.code : "scan_failed";
     const ps = isObj(d.projectsSummary) ? d.projectsSummary : null;
     if (!ps) { s.pending = !s.error && !s.checkedAt; return s; }
@@ -245,11 +247,12 @@ function fromWidget(d) {
 export function summarize(data, root) {
     if (!isObj(data)) return blank();
     const d = /** @type {any} */ (data);
-    if ("widgetSchemaVersion" in d || "entries" in d || d.type === "widget_snapshot") {
-        const snap = snapshotOf(d, root || "");
-        return snap ? fromWidget(snap) : blank();
-    }
-    return fromLegacy(d);
+    const widget = "widgetSchemaVersion" in d || "entries" in d || d.type === "widget_snapshot";
+    const snap = widget ? snapshotOf(d, root || "") : null;
+    const s = widget ? (snap ? fromWidget(snap) : blank()) : fromLegacy(d);
+    if (root && s.root && s.root.replace(/\/+$/, "") !== root.replace(/\/+$/, ""))
+        return Object.assign(blank(), { error: "target_missing", root });
+    return s;
 }
 
 /** @param {Summary} s */
@@ -345,7 +348,8 @@ export function cleanTarget(s, rowId) {
     const dir = p.path;
     const root = String(s.root || "").replace(/\/+$/, "");
     if (!dir.startsWith("/") || CONTROL.test(dir) || /(^|\/)\.\.?(\/|$)/.test(dir)) return null;
-    if (root && !dir.startsWith(root + "/")) return null;
+    if (!root || !dir.startsWith(root + "/") || s.error || s.partial || s.pending || s.refreshing) return null;
+    if (dir.split("/").some(part => ["refs", ".git", ".worktrees", "worktrees", ".sweep-trash"].includes(part))) return null;
     return { dir, name: p.name || dir.slice(dir.lastIndexOf("/") + 1) };
 }
 
@@ -387,6 +391,8 @@ export function receiptNotice(r) {
 function asideNotice(r) {
     const name = r.what || "the project";
     if (r.why === "missing") return { tone: "bad", title: "Couldn't clean " + name, detail: "Sweep isn't installed any more.", actionId: "", actionLabel: "" };
+    if (r.why === "receipt") return { tone: "warn", title: "Moved to project trash", detail: "Recovery record unavailable. Check the project folder.", actionId: "", actionLabel: "" };
+    if (r.why === "busy") return { tone: "warn", title: "Project kept", detail: "In use, modified or protected. Review it in Sweep.", actionId: "reviewProject", actionLabel: "Open in Sweep" };
     if (r.why === "outside") return { tone: "warn", title: "Couldn't clean " + name, detail: "It isn't in your projects folder any more.", actionId: "refresh", actionLabel: "Count again" };
     const what = r.bytes > 0 ? bytes(r.bytes) : count(r.done, "folder", "folders");
     if (r.done === 0 && (r.why || r.failed > 0 || r.stopped)) {
@@ -399,8 +405,9 @@ function asideNotice(r) {
         return { tone: "warn", title: "Moved " + what + " out of " + name + " · " + left,
             detail: "Look at what's left in Sweep.", actionId: "reviewProject", actionLabel: "Open in Sweep" };
     }
+    if (!r.done) return { tone: "info", title: "Nothing moved", detail: "No eligible idle folders remain.", actionId: "refresh", actionLabel: "Count again" };
     return { tone: "good", title: "Moved " + what + " out of " + name,
-        detail: "It waits in a Sweep trash folder inside the project until you empty it in Sweep.", actionId: "", actionLabel: "" };
+        detail: "Still in project trash. Check Cleanup → Recovery or the project’s .sweep-trash folder.", actionId: "", actionLabel: "" };
 }
 
 /** @param {string} code */
@@ -520,7 +527,7 @@ export function toPanel(s, c) {
         const rawTitle = (pr.repo ? pr.repo + " › " : "") + pr.name;
         const title = rawTitle.length > 120 ? rawTitle.slice(0, 119).trim() + "…" : rawTitle;
         const row = { id: "p" + i, title, meta: idleText(pr.idleDays) + " · " + bytes(pr.bytes), actionId: "reviewProject" };
-        return cleanTarget(s, row.id) ? Object.assign(row, { holdId: "trashProject", holdLabel: HOLD_LABEL }) : row;
+        return !scanning && !c.reviewing && age !== "stale" && s.checkedAt <= c.nowMs && cleanTarget(s, row.id) ? Object.assign(row, { holdId: "trashProject", holdLabel: HOLD_LABEL }) : row;
     });
     if (p.rows.length) p.rowsLabel = "Largest";
     if (!p.hero && !p.rows.length) {
@@ -541,7 +548,7 @@ export function toPanel(s, c) {
     if (p.state !== "empty") p.primaryAction = { id: "reviewProject", label: c.reviewing ? "Sweep is open" : "Open in Sweep" };
     const foot = [scanning ? "counting again…" : "counted " + agoText(s.checkedAt, c.nowMs), s.protectedCount > 0 ? s.protectedCount + " protected" : ""]
         .filter(x => x).join(" · ");
-    p.footnote = (foot ? foot.charAt(0).toUpperCase() + foot.slice(1) + "." : "") + (c.markOff ? " Idle projects mark is off in Settings → Island Behaviour." : "");
+    p.footnote = (p.rows.some((/** @type {any} */ r) => r.holdId) ? "Moves to project trash. Space stays used until emptied. " : "") + (foot ? foot.charAt(0).toUpperCase() + foot.slice(1) + "." : "") + (c.markOff ? " Idle projects mark is off in Settings → Island Behaviour." : "");
     return p;
 }
 

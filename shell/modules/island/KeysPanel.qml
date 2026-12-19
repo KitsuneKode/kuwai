@@ -212,7 +212,7 @@ FocusScope {
             Label {
                 visible: !field.text
                 anchors.verticalCenter: parent.verticalCenter
-                text: pal.items.length ? "Search " + pal.items.length + " shortcuts, apps, features and modes" : "Search shortcuts, features and modes"
+                text: "Search shortcuts and actions"
                 size: Theme.tTitle3; color: Theme.textTertiary
             }
         }
@@ -330,7 +330,7 @@ FocusScope {
             readonly property string tag: pal.searching ? [modelData.group, modelData.sub].filter(x => x).join(" · ")
                 : more ? modelData.sub + " · " + modelData.count + " shortcuts" : (modelData.sub || "")
             width: list.width
-            height: header ? Theme.sp(32) : Theme.sp(tag ? 46 : 40)
+            height: header ? Theme.sp(32) : Math.max(Theme.sp(tag ? 46 : 40), words.implicitHeight + Theme.s3, trail.implicitHeight + Theme.s2)
 
             readonly property bool lit: on && !header
             onLitChanged: if (lit) list.selRow = row
@@ -351,10 +351,11 @@ FocusScope {
             }
 
             Column {
+                id: words
                 visible: !row.header
                 anchors { left: mark.right; leftMargin: Theme.s3; right: trail.left; rightMargin: 14; verticalCenter: parent.verticalCenter }
                 spacing: 1
-                Label { width: parent.width; elide: Text.ElideRight; text: row.modelData.text || ""; size: Theme.tBody; weight: Theme.wSemibold }
+                Label { width: parent.width; wrapMode: Text.Wrap; text: row.modelData.text || ""; size: Theme.tBody; weight: Theme.wSemibold }
                 Label { visible: row.tag !== ""; width: parent.width; elide: Text.ElideRight; text: row.tag; size: Theme.tFootnote; color: Theme.textTertiary }
             }
 
@@ -385,9 +386,12 @@ FocusScope {
                 spacing: 4
                 Rectangle {
                     id: editBtn
-                    visible: row.lit && pal.canEdit(row.modelData)
+                    visible: pal.canEdit(row.modelData)
+                    enabled: row.lit
+                    opacity: row.lit ? 1 : 0
+                    Accessible.ignored: !row.lit
                     anchors.verticalCenter: parent.verticalCenter
-                    height: Theme.sp(22)
+                    height: Math.max(Theme.controlMin, Theme.sp(24))
                     width: editRow.implicitWidth + Theme.s2 * 2
                     radius: Theme.r1
                     color: editArea.containsMouse ? Theme.wash(3) : Theme.wash(1)

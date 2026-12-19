@@ -97,3 +97,14 @@ test("only passive website headlines go quiet, with messages and existing delive
         expect(placeFor({ ...i, quiet: true })).toBe("centre");
     }
 });
+
+test("WhatsApp Web uses a per-chat group, retains browser actions and protects sharing", () => {
+    const item = { app: "Google Chrome", title: "Family", body: "web.whatsapp.com\n\nHello", icon:"avatar" };
+    Web.brand(item, dir);
+    expect(item).toMatchObject({app:"WhatsApp · Google Chrome", body:"Hello", icon:"avatar", groupKey:"whatsapp:Google Chrome:Family"});
+    expect(Web.priority(item)).toBe("message");
+    expect(hidden(item, { sharing:true })).toBe(true);
+    const other = { app: "Firefox", title:"Family", body:"web.whatsapp.com.example.org\n\nFake" };
+    Web.brand(other, dir);
+    expect(other.app).toBe("Firefox");
+});

@@ -587,6 +587,7 @@ def html_text(t):
     t = re.sub(r"(?i)<br\s*/?>", "\n", t)
     t = re.sub(r"(?i)<li\b[^>]*>", "\n• ", t)
     t = re.sub(r"(?i)</?(p|div|tr|table|h[1-6]|blockquote|section|article|ul|ol)\b[^>]*>", "\n", t)
+    t = re.sub(r"(?i)</t[dh]>\s*<t[dh]\b[^>]*>", " ", t)
     t = html.unescape(re.sub(r"<[^>]+>", "", t))
     t = t.replace("\u200c", "").replace("\u00a0", " ").replace("\u034f", "")
     return "\n".join(l.strip() for l in t.split("\n"))
@@ -606,7 +607,7 @@ def text_of(msg, full=False):
     t = content(part)
     if t is None:
         return ""
-    if part.get_content_type() == "text/plain" and plain_is_junk(t):
+    if part.get_content_type() == "text/plain" and (not t.strip() or plain_is_junk(t)):
         rich = msg.get_body(preferencelist=("html",))
         richer = content(rich) if rich else None
         if richer is not None:

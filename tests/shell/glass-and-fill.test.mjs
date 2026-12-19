@@ -62,7 +62,7 @@ const read = (p) => readFileSync(resolve(root, p), "utf8");
 const lin = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
 const ratioOf = (a, b) => (Math.max(lin(a), lin(b)) + 0.05) / (Math.min(lin(a), lin(b)) + 0.05);
 function token(name) {
-  const m = themeSrc.match(new RegExp(`property color ${name}: Qt\\.rgba\\(([0-9.]+), [0-9.]+, [0-9.]+, contrast \\? ([0-9.]+) : ([0-9.]+)\\)`));
+  const m = themeSrc.match(new RegExp(`property color ${name}: Qt\\.rgba\\(([0-9.]+), [0-9.]+, [0-9.]+, Settings\\.reduceTransparency \\? 1 : contrast \\? ([0-9.]+) : ([0-9.]+)\\)`));
   expect(m, name).not.toBeNull();
   return { grey: Number(m[1]), hc: Number(m[2]), normal: Number(m[3]) };
 }

@@ -14,6 +14,29 @@ Open **Software Update** from the island's update chip, the launcher, or `Super+
 4. **Atomic Arch upgrade + unprivileged AUR build:** official packages upgrade together with `pacman -Syu` (no partial upgrades). AUR packages build as your user via `makepkg` under `~/.local/share/kuwai-data/aur/` and install together with `pacman -U`.
 5. **Post-update checks:** flags if the running kernel differs from installed modules (restart needed) and lists `.pacnew` config files with diffs.
 
+### Choose when to restart
+
+Kernel updates are part of the full system update. If you will need to connect
+new hardware during a long session, consider waiting to start the update.
+After the installed kernel changes, your current session may be missing
+modules for newly connected devices.
+
+* **Later** keeps your session open. It hides this restart reminder from the
+  island. The reminder stays in Software Update and Power until the next boot.
+* **Restart…** opens Power with Restart selected. Save your work and hold
+  Enter to confirm. Escape takes you back. There is no automatic countdown.
+* **Review updates before restarting** appears in Power when updates are
+  available. Click it or press U. You can review and install them, or skip
+  them and restart normally. Opening Power never starts an update.
+* **Check before restarting** means an update reported a potential problem
+  with the startup image or a related installation step. Inspect the update
+  log and resolve the problem first. A later successful app update cannot
+  clear this warning.
+
+A desktop-only update can take effect at your next login. A new kernel
+or driver update can bring the reminder back. Restarting the shell alone
+preserves your choice.
+
 ### Root helper (`kuwai-update-root`)
 
 Run `kuwai update install-helper` once to install `/usr/local/lib/kuwai/kuwai-update-root` owned by root, from root's checked copy of a signed release (`kuwai-setup` puts it in place; `--trust-clone` installs your checkout's helper as it is, for developing kuwai). From then on, `kuwai-update` invokes it through `pkexec` with the whole transaction on its command line, which the password prompt shows:

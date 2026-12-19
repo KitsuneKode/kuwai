@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Services.Pipewire
 import qs.config
+import qs.services
 import qs.components
 
 // The Sound tab's device lists, pavucontrol's device pages, Control Center style: every device on
@@ -92,7 +93,7 @@ Column {
                         cursorShape: dev.on ? Qt.ArrowCursor : Qt.PointingHandCursor
                         onClicked: if (!dev.on) devList.picked(dev.modelData)
                         activeFocusOnTab: true
-                        Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { if (!dev.on) devList.picked(dev.modelData); e.accepted = true; } }
+                        Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { if (!e.isAutoRepeat && !dev.on) devList.picked(dev.modelData); e.accepted = true; } }
                         FocusRing { cornerRadius: Theme.r2 }
                         Accessible.role: Accessible.RadioButton
                         Accessible.name: devList.view.deviceName(dev.modelData)
@@ -121,7 +122,7 @@ Column {
                             onClicked: if (dev.audio) dev.audio.muted = !dev.audio.muted
                         }
                         activeFocusOnTab: !!dev.audio
-                        Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { if (dev.audio) dev.audio.muted = !dev.audio.muted; e.accepted = true; } }
+                        Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { if (!e.isAutoRepeat && dev.audio) dev.audio.muted = !dev.audio.muted; e.accepted = true; } }
                         FocusRing {}
                         Accessible.role: Accessible.CheckBox
                         Accessible.name: "Mute " + devList.view.deviceName(dev.modelData)
@@ -135,8 +136,8 @@ Column {
                     // the Sound tab is on screen and the device isn't muted.
                     PwNodePeakMonitor {
                         id: peak
-                        node: dev.modelData
-                        enabled: devList.view.shown && !(dev.audio && dev.audio.muted)
+                        node: !Outputs.pinned && dev.modelData?.type !== undefined ? dev.modelData : null
+                        enabled: !!node && devList.view.shown && !(dev.audio && dev.audio.muted)
                     }
                     Column {
                         anchors { left: pick.right; leftMargin: 14; right: parent.right; rightMargin: 14; bottom: parent.bottom; bottomMargin: 1 }

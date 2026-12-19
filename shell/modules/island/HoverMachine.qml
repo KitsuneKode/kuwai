@@ -10,13 +10,35 @@ Row {
     required property var host
     property var tight: []
     readonly property alias agents: agents
+    readonly property real machineWidth: machine.width
+    readonly property real minAgentWidth: agents.moreW
     spacing: row.host.agentsHere ? 14 : 22
+
+    function fitAgentSlots(total, availW, colW, gap, moreW) {
+        const n = Math.max(0, Math.floor(total || 0));
+        if (n === 0) return { shown: 0, overflow: 0, width: 0 };
+        const avail = Math.max(0, Number(availW) || 0);
+        const col = Math.max(1, Number(colW) || 1);
+        const sp = Math.max(0, Number(gap) || 0);
+        const more = Math.max(1, Number(moreW) || col);
+        const allW = n * col + (n - 1) * sp;
+        if (allW <= avail) return { shown: n, overflow: 0, width: allW };
+        const maxShown = Math.floor((avail - more) / (col + sp));
+        const shown = Math.max(0, Math.min(n - 1, maxShown));
+        const overflow = n - shown;
+        const width = shown > 0 ? shown * col + shown * sp + more : more;
+        return { shown: shown, overflow: overflow, width: width };
+    }
+
     Item {
         id: machine
         readonly property bool paged: row.host.agentsHere
         property int page: 0
         width: paged ? Math.max(pageA.width, pageB.width) : pageA.width + 22 + pageB.width
         height: pageA.height
+        activeFocusOnTab: visible
+        function activateFromKey() { Island.open("system", row.host.bar.screenName, row.host.openVia, "island") }
+        FocusRing { cornerRadius: Theme.r2 }
         HoverHandler { id: machineHover }
         Timer { interval: 700; running: machine.paged && machineHover.hovered && machine.page === 0; onTriggered: machine.page = 1 }
         Timer { interval: Theme.hoverLeaveMs; running: machine.page === 1 && !machineHover.hovered; onTriggered: machine.page = 0 }
@@ -62,14 +84,14 @@ Row {
                 Tip { text: "CPU " + SystemStats.cpuTemp + "° · GPU " + SystemStats.gpuTemp + "°" + (SystemStats.fans.length ? " · fans " + SystemStats.fans.join(" / ") + " rpm" : ""); shown: h4.hovered }
             }
         }
-        TapHandler { onTapped: Island.open("system", row.host.bar.screenName, "pointer", "island") }
+        TapHandler { onTapped: Island.open("system", row.host.bar.screenName, row.host.openVia, "island") }
         Accessible.role: Accessible.Button
         Accessible.name: "CPU " + Math.round(SystemStats.cpu * 100) + "%, memory " + Math.round(SystemStats.mem * 100) + "%, GPU " + (SystemStats.gpuState === "suspended" ? "off" : Math.round(SystemStats.gpu * 100) + "%") + (SystemStats.cpuTemp ? ", " + SystemStats.cpuTemp + "°" : "")
         Accessible.description: "Opens System"
-        Accessible.onPressAction: Island.open("system", row.host.bar.screenName, "pointer", "island")
+        Accessible.onPressAction: Island.open("system", row.host.bar.screenName, row.host.openVia, "island")
     }
     Rectangle {
-        visible: row.host.agentsHere
+        visible: row.host.agentsHere && agents.all.length > 0
         anchors.verticalCenter: parent.verticalCenter
         anchors.verticalCenterOffset: -8
         width: 1; height: 28
@@ -77,94 +99,148 @@ Row {
     }
     Item {
         id: agents
-        visible: row.host.agentsHere
+        visible: row.host.agentsHere && all.length > 0
         readonly property var all: row.tight
-        readonly property int col: Theme.statRingSize + 26
-        readonly property int room: Math.max(1, Math.floor((row.host.maxW - 2 * (row.host.sideW + row.host.gap) - machine.width - 29 + 6) / (col + 6)))
-        readonly property int cols: Math.min(all.length, room)
-        readonly property real peek: all.length > room && room > 1 ? (col + 6) / 2 : 0
-        width: Math.max(col, cols * col + Math.max(0, cols - 1) * 6 - peek)
+        readonly property int col: Math.max(Theme.statRingSize + Theme.s5 + 2, Theme.sp(56))
+        readonly property int itemGap: Theme.s2
+        TextMetrics {
+            id: moreMeasure
+            text: "+" + Math.max(9, agents.all.length)
+            font.family: Theme.fontText
+            font.pixelSize: Math.round(Theme.tFootnote * Theme.textScale)
+            font.features: Theme.numeralFeatures(false, true)
+        }
+        readonly property real morePillW: Math.max(Theme.statRingSize, Math.ceil(moreMeasure.advanceWidth) + Theme.s3)
+        readonly property real moreW: Math.max(col, morePillW)
+        readonly property real availW: Math.max(0, row.host.agentAvailW - machine.width - 2 * row.spacing - 1)
+        readonly property var fit: row.fitAgentSlots(all.length, availW, col, itemGap, moreW)
+        readonly property var visibleAgents: all.slice(0, fit.shown)
+        readonly property var overflowAgents: all.slice(fit.shown)
+        readonly property int overflowCount: fit.overflow
+        readonly property string overflowText: overflowCount > 0 ? ("+" + overflowCount + " more in Usage" + (overflowAgents.length ? " · " + overflowAgents.map(e => e.n > 1 ? e.name : e.label).join(", ") : "")) : ""
+        width: fit.width
         height: Theme.statRingSize + Theme.sp(18)
         property var hot: null
+        property bool overflowHot: false
         function line(w) {
             if (!w) return "";
             return w.label + ": " + (w.out ? "out · back in " : Math.round(w.left * 100) + "% left · resets in ") + Limits.resetsIn(w.window);
         }
-        Flickable {
-            id: agentsFlick
-            anchors.fill: parent
-            clip: true
-            contentWidth: agentsRow.width
-            contentHeight: height
-            flickableDirection: Flickable.HorizontalFlick
-            boundsBehavior: Flickable.StopAtBounds
-            interactive: contentWidth > width + 1
-            WheelHandler {
-                enabled: agentsFlick.interactive
-                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                onWheel: event => {
-                    const d = event.angleDelta.x !== 0 ? event.angleDelta.x : event.angleDelta.y;
-                    agentsFlick.contentX = Math.max(0, Math.min(agentsFlick.contentWidth - agentsFlick.width, agentsFlick.contentX - d / 120 * (agents.col + 6)));
-                    event.accepted = true;
+        Row {
+            id: agentsRow
+            spacing: agents.itemGap
+            Repeater {
+                model: ScriptModel { values: agents.visibleAgents; objectProp: "id" }
+                delegate: Item {
+                    id: ag
+                    required property var modelData
+                    readonly property var e: modelData
+                    width: agents.col
+                    height: agents.height
+                    activeFocusOnTab: visible
+                    readonly property real rx: (width - Theme.statRingSize) / 2
+                    function ink(w) { return !w ? Theme.track : w.out ? Theme.red : w.near ? Theme.orange : Theme.accent; }
+                    function openUsage() { Limits.usageTab = ag.e.pid; Island.open("usage", row.host.bar.screenName, row.host.openVia, "island"); }
+                    onActiveFocusChanged: agents.hot = activeFocus ? ag.e : (agents.hot === ag.e ? null : agents.hot)
+                    function activateFromKey() { openUsage() }
+                    FocusRing { cornerRadius: Theme.r2 }
+                    StatRing {
+                        x: ag.rx
+                        size: Theme.statRingSize; stroke: 3
+                        value: ag.e.session ? Math.max(0, ag.e.session.left) : 0
+                        color: ag.ink(ag.e.session)
+                        text: ""; label: ""
+                    }
+                    StatRing {
+                        visible: !!ag.e.weekly
+                        x: ag.rx + 6; y: 6
+                        size: Theme.statRingSize - 12; stroke: 2.5
+                        value: ag.e.weekly ? Math.max(0, ag.e.weekly.left) : 0
+                        color: ag.ink(ag.e.weekly)
+                        text: ""; label: ""
+                        opacity: 0.85
+                    }
+                    Label {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: Theme.statRingSize + Theme.s1
+                        width: Math.min(implicitWidth, ag.width)
+                        horizontalAlignment: Text.AlignHCenter
+                        elide: Text.ElideRight
+                        text: ag.e.n > 1 ? ag.e.name : ag.e.label
+                        size: Theme.tFootnote; weight: Theme.wMedium; color: Theme.textSecondary
+                    }
+                    Image {
+                        x: ag.rx + (Theme.statRingSize - width) / 2; y: (Theme.statRingSize - height) / 2
+                        width: 12; height: 12
+                        source: ag.e.brand
+                        sourceSize: Qt.size(24, 24)
+                        asynchronous: true
+                    }
+                    HoverHandler {
+                        cursorShape: Qt.PointingHandCursor
+                        onHoveredChanged: agents.hot = hovered ? ag.e : (agents.hot === ag.e ? null : agents.hot)
+                    }
+                    TapHandler { onTapped: ag.openUsage() }
+                    Accessible.role: Accessible.Button
+                    Accessible.name: (ag.e.n > 1 ? ag.e.name : ag.e.label) + (ag.e.session ? ", " + agents.line(ag.e.session) : "")
+                    Accessible.description: ag.e.weekly ? agents.line(ag.e.weekly) : ""
+                    Accessible.onPressAction: ag.openUsage()
                 }
             }
-            Row {
-                id: agentsRow
-                spacing: 6
-                Repeater {
-                    model: ScriptModel { values: agents.all; objectProp: "id" }
-                    delegate: Item {
-                        id: ag
-                        required property var modelData
-                        readonly property var e: modelData
-                        width: agents.col
-                        height: agents.height
-                        readonly property real rx: (width - Theme.statRingSize) / 2
-                        function ink(w) { return !w ? Theme.track : w.out ? Theme.red : w.near ? Theme.orange : Theme.accent; }
-                        StatRing {
-                            x: ag.rx
-                            size: Theme.statRingSize; stroke: 3
-                            value: ag.e.session ? Math.max(0, ag.e.session.left) : 0
-                            color: ag.ink(ag.e.session)
-                            text: ""; label: ""
-                        }
-                        StatRing {
-                            visible: !!ag.e.weekly
-                            x: ag.rx + 6; y: 6
-                            size: Theme.statRingSize - 12; stroke: 2.5
-                            value: ag.e.weekly ? Math.max(0, ag.e.weekly.left) : 0
-                            color: ag.ink(ag.e.weekly)
-                            text: ""; label: ""
-                            opacity: 0.85
-                        }
-                        Label {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            y: Theme.statRingSize + 4
-                            width: Math.min(implicitWidth, ag.width)
-                            horizontalAlignment: Text.AlignHCenter
-                            elide: Text.ElideRight
-                            text: ag.e.n > 1 ? ag.e.name : ag.e.label
-                            size: Theme.tFootnote; weight: Theme.wMedium; color: Theme.textSecondary
-                        }
-                        Image {
-                            x: ag.rx + (Theme.statRingSize - width) / 2; y: (Theme.statRingSize - height) / 2
-                            width: 12; height: 12
-                            source: ag.e.brand
-                            sourceSize: Qt.size(24, 24)
-                            asynchronous: true
-                        }
-                        HoverHandler {
-                            onHoveredChanged: agents.hot = hovered ? ag.e : (agents.hot === ag.e ? null : agents.hot)
-                        }
-                        TapHandler { onTapped: { Limits.usageTab = ag.e.pid; Island.open("usage", row.host.bar.screenName, "pointer", "island"); } }
-                        Accessible.role: Accessible.Button
-                        Accessible.name: (ag.e.n > 1 ? ag.e.name : ag.e.label) + (ag.e.session ? ", " + agents.line(ag.e.session) : "")
-                        Accessible.description: ag.e.weekly ? agents.line(ag.e.weekly) : ""
-                        Accessible.onPressAction: { Limits.usageTab = ag.e.pid; Island.open("usage", row.host.bar.screenName, "pointer", "island"); }
+            Item {
+                id: moreAgents
+                visible: agents.overflowCount > 0
+                width: agents.moreW
+                height: agents.height
+                activeFocusOnTab: visible
+                readonly property bool hot: moreHover.hovered || activeFocus
+                function openAllUsage() { Limits.usageTab = ""; Island.open("usage", row.host.bar.screenName, row.host.openVia, "island"); }
+                onActiveFocusChanged: agents.overflowHot = activeFocus || moreHover.hovered
+                function activateFromKey() { openAllUsage() }
+                FocusRing { cornerRadius: Theme.r2 }
+                Rectangle {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: agents.morePillW
+                    height: Theme.statRingSize
+                    radius: height / 2
+                    color: moreAgents.hot ? Theme.wash(4) : Theme.wash(2)
+                    border.width: 1
+                    border.color: moreAgents.hot ? Theme.edge(3) : Theme.cardEdge
+                    scale: moreTap.pressed ? Theme.pressScaleSmall : 1
+                    Behavior on color { ColorAnimation { duration: Theme.colorMs } }
+                    Behavior on border.color { ColorAnimation { duration: Theme.colorMs } }
+                    Behavior on scale { NumberAnimation { duration: moreTap.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+                    Label {
+                        anchors.centerIn: parent
+                        text: "+" + agents.overflowCount
+                        size: Theme.tFootnote
+                        weight: Theme.wSemibold
+                        tabular: true
+                        color: moreAgents.hot ? Theme.textPrimary : Theme.textSecondary
                     }
                 }
+                Label {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: Theme.statRingSize + Theme.s1
+                    width: Math.min(implicitWidth, moreAgents.width)
+                    horizontalAlignment: Text.AlignHCenter
+                    elide: Text.ElideRight
+                    text: "Usage"
+                    size: Theme.tFootnote
+                    weight: Theme.wMedium
+                    color: Theme.textTertiary
+                }
+                HoverHandler {
+                    id: moreHover
+                    cursorShape: Qt.PointingHandCursor
+                    onHoveredChanged: agents.overflowHot = hovered || moreAgents.activeFocus
+                }
+                TapHandler { id: moreTap; onTapped: moreAgents.openAllUsage() }
+                Accessible.role: Accessible.Button
+                Accessible.name: "+" + agents.overflowCount + " more in Usage"
+                Accessible.description: agents.overflowText
+                Accessible.onPressAction: moreAgents.openAllUsage()
             }
         }
-        ScrollFade { flickable: agentsFlick; horizontal: true }
     }
 }

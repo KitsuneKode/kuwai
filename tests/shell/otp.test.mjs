@@ -137,3 +137,31 @@ describe("history never keeps a code", () => {
     expect(secretForHistory({ title: "Order", body: "Order 2024 shipped" })).toBe(false);
   });
 });
+
+describe("sign-in mail and chat previews", () => {
+  for (const body of [
+    "Sign in to Example\nSign-in request Enter this code where you started signing in. WQZTRP Don’t share this code.",
+    "Your verification code is *WQZTRP*",
+    "Your one-time code: <b>W Q Z T R P</b>",
+    "Sign-in request\nWQZTRP",
+    "WQZTRP is your verification code",
+    "Use WQZTRP to sign in",
+  ]) test(body, () => {
+    expect(otpOf(n("Example", body))).toBe("WQZTRP");
+    expect(secretForHistory(n("Example", body))).toBe(true);
+    expect(codeShaped("WQZTRP")).toBe(true);
+  });
+  test("ZapZap rich text and nonbreaking separators", () => {
+    expect(otpOf(n("WhatsApp", "Your WhatsApp code: *123‑987*"))).toBe("123987");
+    expect(otpOf(n("WhatsApp", "Verification code: <b>654&nbsp;321</b>"))).toBe("654321");
+  });
+  test("a conversation protects history without surfacing an older code", () => {
+    const a = { title: "New message", body: "Hello", thread: [{text:"Sign-in request: WQZTRP"}] };
+    expect(otpOf(a)).toBe("");
+    expect(secretForHistory(a)).toBe(true);
+  });
+  for (const body of ["Your verification code is EXPIRED", "Sign in to read this MESSAGE", "Promo code: SUMMER",
+    "Verify your account https://example.org/WQZTRP", "Verification code: WQZTRP. Verification code: MNXZRV",
+    "WARNING: Sign-in request received", "Verification code: 123456 never share it with ANYONE"])
+    test("no stray letters in " + body, () => expect(otpOf(body)).not.toMatch(/^[A-Z]+$/));
+});

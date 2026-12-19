@@ -15,7 +15,7 @@ local gates = {
 	quake = "SUPER+grave SUPER+SHIFT+grave",
 	minimize = "SUPER+O SUPER+SHIFT+O SUPER+ALT+O SUPER+CTRL+SHIFT+O",
 	resize_mode = "SUPER+CTRL+S",
-	layouts = "SUPER+ALT+L",
+	layouts = "SUPER+ALT+L SUPER+CTRL+ALT+L",
 	focus_sessions = "SUPER+CTRL+G",
 	hyde_rofi_binds = "SUPER+SHIFT+A SUPER+SHIFT+R SUPER+SHIFT+U SUPER+SHIFT+G",
 }

@@ -405,3 +405,12 @@ test("the mark-off footnote names the Settings page it is on", () => {
     const page = read("shell/modules/island/SettingsIslandPage.qml");
     expect(page).toContain('label: "Idle projects mark"');
 });
+
+test("unsafe snapshots are review only and a changed root cannot retarget cleanup", () => {
+    for (const data of [legacy({partial:true}),legacy({stale:true}),legacy({refreshing:true}),legacy({error:"timeout"}),legacy({checkedAt:iso(NOW-7200000)}),widget({partial:true})])
+        expect(panelOf(data).rows.some(r => !!r.holdId)).toBe(false);
+    for (const state of [{scanning:true},{reviewing:true}])
+        expect(panelOf(legacy(), state).rows.some(r=>!!r.holdId)).toBe(false);
+    expect(C.summarize(legacy(), "/different").projects).toEqual([]);
+    expect(panelOf(legacy()).rows[1].holdId).toBe("");
+});

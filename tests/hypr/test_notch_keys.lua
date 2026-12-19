@@ -85,7 +85,7 @@ end
 local d = described('SUPER + SHIFT + BackSpace')
 assert(d and d.group == 'Shell' and d.text:find('^Dismiss'), 'Super+Shift+BackSpace is listed in Shell as Dismiss')
 local g = described('SUPER + CTRL + Return')
-assert(g and g.group == 'Shell' and g.text:find('^Notch'), 'Super+Ctrl+Return is listed in Shell as the notch grab')
+assert(g and g.group == 'Shell' and g.text:find('^Focus the island prompt'), 'Super+Ctrl+Return is listed in Shell as focus the island prompt')
 
 local shortcuts = assert(io.open('shell/modules/Shortcuts.qml')):read('a')
 for _, name in ipairs({ 'island-card', 'dismiss-latest' }) do

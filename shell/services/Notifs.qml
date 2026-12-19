@@ -292,6 +292,12 @@ Singleton {
     // reveal: the person opened it on purpose (expanded, selected, the bell
     // list). That shows a chat's body too, unless the screen is being shared.
     function bodyHidden(item, reveal) { return bodyRedacted(item) && (!reveal || sharing); }
+    function titleForDisplay(item) {
+        const title = item?.title || "";
+        if (!title) return "";
+        if (isCode(item) && codeShaped(title)) return "Verification code";
+        return title;
+    }
     function bodyForDisplay(item, reveal) {
         if (!item) return "";
         if (bodyHidden(item, reveal))
@@ -393,14 +399,8 @@ Singleton {
     // to expand the floating peek, which can't take typing.)
     property var reading: null
 
-    // A one-time code in a notification (a sign-in mail, a bank, 2FA texts):
-    // the code itself, so the card can show it big with Copy; "" when there
-    // is none. The rule lives in otp.mjs with its tests (tests/shell/
-    // otp.test.mjs): a number is a code only when the words beside it say so.
     function otpOf(item) { return Otp.otpOf(item); }
-    // The lock screen's wider question: could this hold a code at all?
     function otpLikely(item) { return Otp.otpLikely(item); }
-    // A line that itself shows something code-shaped.
     function codeShaped(text) { return Otp.codeShaped(text); }
     // "482913" → "482 913"; "12345678" → "1234 5678".
     function spacedCode(c) {
@@ -409,6 +409,7 @@ Singleton {
         return c;
     }
     function copyCode(item) {
+        if (!item || sharing || Saver.sessionAway) return;
         const c = otpOf(item);
         if (!c) return;
         Clipboard.run(["copy-temporary"], c);
@@ -430,7 +431,7 @@ Singleton {
         const n = item ? item.notification : null;
         const live = !!n;
         return !item ? null : { jump: item.jump, file: item.file, url: item.url, focusClass: item.focusClass, hasDefault: live && (item.hasDefault || n.actions.length === 1),
-                                actions: live ? item.actions || [] : [], critical: item.severity === "critical", otp: sharing ? "" : otpOf(item) };
+                                actions: live ? item.actions || [] : [], critical: item.severity === "critical", otp: sharing || Saver.sessionAway ? "" : otpOf(item) };
     }
     function jumpable(item) { return NK.jumpable(openable(item)); }
     function primaryOf(item) { return NK.primaryOf(openable(item)); }
@@ -453,7 +454,7 @@ Singleton {
     }
     function copyItem(item) {
         if (!item) return;
-        if (!sharing && otpOf(item)) { copyCode(item); return; }
+        if (!sharing && !Saver.sessionAway && otpOf(item)) { copyCode(item); return; }
         const t = [String(item.title || ""), bodyHidden(item, true) ? "" : readable(String(item.full || item.body || "")).trim()].filter(x => x).join("\n");
         if (!t) return;
         Clipboard.run(["copy-temporary"], t);

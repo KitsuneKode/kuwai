@@ -55,7 +55,7 @@ Rectangle {
     }
 
     readonly property int pad: 4
-    implicitHeight: Math.max(36, Math.ceil(Theme.tBody * Theme.textScale) + 16)
+    implicitHeight: Math.max(Theme.controlMin, 36, Math.ceil(Theme.tBody * Theme.textScale) + 16)
     height: implicitHeight
     Layout.fillWidth: true
     Layout.minimumWidth: 0

@@ -31,6 +31,8 @@ import stat
 import subprocess
 import sys
 import time
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "lib"))
+from kuwai_in_use import busy_paths
 
 HOME = os.path.expanduser("~")
 CACHE = os.environ.get("XDG_CACHE_HOME") or os.path.join(HOME, ".cache")
@@ -377,6 +379,10 @@ def scan():
             continue
         items.append({"id": k["id"], "label": k["label"], "bytes": b, "tag": k["tag"], "why": k["why"],
                       "clearable": k["tag"] == BACK and "clear" in k})
+    guarded = busy_paths([k["path"] for k in KINDS if k.get("clear") and os.path.isdir(k["path"])])
+    for item in items:
+        if any(k["id"] == item["id"] and k["path"] in guarded for k in KINDS):
+            item.update(clearable=False, tag=CHECK, why="In use · close the app before clearing")
     df = docker_df()
     for extra in (docker_item(df), journal_item()):
         if extra:
@@ -468,6 +474,8 @@ def clear(kid):
     k = next((k for k in KINDS if k["id"] == kid), None)
     if not k or k["tag"] != BACK or "clear" not in k:
         return {"ok": False, "why": "that one isn't cleared from here"}
+    if os.path.islink(k["path"]) or busy_paths([k["path"]]):
+        return {"ok": False, "why": "In use or linked elsewhere · nothing cleared"}
     before = size(k["path"])
     if k["clear"] == ["empty"]:
         empty(k["path"])

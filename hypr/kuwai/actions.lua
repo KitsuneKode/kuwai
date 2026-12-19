@@ -21,7 +21,7 @@ end
 
 function A.usable(m)
 	local width, height = logical_size(m)
-	local w, h = math.floor(width), math.floor(height)
+	local w, h = math.floor(width + 0.5), math.floor(height + 0.5)
 	local r = m.reserved or {}
 	local top, bot = r.top or 0, r.bottom or 0
 	local left, right = r.left or 0, r.right or 0
@@ -359,6 +359,45 @@ end
 local function pair(t)
 	t = t or {}
 	return t.x or t[1] or 0, t.y or t[2] or 0
+end
+
+function A.float_slot(area, size, index, count)
+	local width, height = pair(size)
+	local cols = math.min(count, math.max(1, math.floor(math.sqrt(count * area.w / math.max(area.h, 1)) + 0.5)))
+	local row = math.floor((index - 1) / cols)
+	local n = math.min(cols, count - row * cols)
+	local function axis(start, span, length, slot, total)
+		local center = (slot + 0.5) * span / total
+		return start + math.floor(math.max(0, math.min(span - length, center - length / 2)))
+	end
+	return axis(area.x, area.w, width, (index - 1) % cols, n),
+		axis(area.y, area.h, height, row, math.ceil(count / cols))
+end
+
+function A.resize_step(x, y)
+	return function()
+		local w = hl.get_active_window()
+		if not w or (w.fullscreen or 0) ~= 0 then return end
+		local m = w.monitor or hl.get_active_monitor()
+		if not m then return end
+		local u = A.usable(m)
+		local layout = w.workspace and w.workspace.tiled_layout
+		if not w.floating and layout == "scrolling" and x ~= 0 then
+			dsp(hl.dsp.layout(("colresize %+.6f"):format(x)))
+			dsp(hl.dsp.layout("fit_into_view"))
+			return
+		end
+		local dx, dy = math.floor(u.w * math.abs(x) + 0.5), math.floor(u.h * math.abs(y) + 0.5)
+		if x < 0 then dx = -dx end
+		if y < 0 then dy = -dy end
+		if not w.floating and layout == "dwindle" then
+			local px, py = pair(w.at)
+			local width, height = pair(w.size)
+			if px - u.x > u.x + u.w - px - width then dx = -dx end
+			if py - u.y > u.y + u.h - py - height then dy = -dy end
+		end
+		dsp(hl.dsp.window.resize({ x = dx, y = dy, relative = true }))
+	end
 end
 
 local function player_pip(w)

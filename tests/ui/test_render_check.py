@@ -88,3 +88,46 @@ def test_qhd_panel_layout_keeps_window_and_screen_scale_separate(monkeypatch):
     outputs[1]["scale"] = 2
     with pytest.raises(ValueError, match="geometry"):
         probe()
+
+
+def test_recovery_checks_each_output_and_rejects_side_effects(monkeypatch):
+    run = CHECK["check_recovery"]
+    start = {"HEADLESS-1": 1, "HEADLESS-2": 4 / 3}
+    preview = {**start, "HEADLESS-1": 1.25}
+    states = [start, preview, start, start, {**preview, "HEADLESS-2": 1}]
+
+    def inside(*args):
+        assert args[1] == "private"
+        if args[0] == "launch":
+            assert "KUWAI_SANDBOX_SESSION" in args[-3] and args[-1] == "private"
+            return {}
+        assert args[0] == "hypr"
+        return {"data": [{"name": k, "scale": s} for k, s in states.pop(0).items()]}
+
+    monkeypatch.setitem(run.__globals__, "sandbox", inside)
+    assert run("private") == dict(initial=start, preview=preview, restored=start)
+    with pytest.raises(ValueError, match="display scales"):
+        run("private")
+
+
+def test_contrast_must_hold_on_both_composited_surfaces():
+    image, sample = fixture(1)
+    board = Image.new("RGB", (612, 420))
+    board.paste(image)
+    sample.update(logical=[612, 420], languagesWidth=208)
+    paint = ImageDraw.Draw(board)
+    paint.rectangle((306, 324, 612, 420), fill="white")
+    for shift, ink in ((0, "white"), (294, "black")):
+        for x in (56, 168):
+            paint.point((shift + x + 56, 369), fill=ink)
+        for y in (359, 366, 373):
+            paint.point((shift + 260, y), fill=ink)
+    CHECK["inspect"](board, sample, 1)
+    assert len(sample["textContrast"]) == 4
+    paint.point((554, 366), fill=(222, 222, 222))
+    with pytest.raises(ValueError, match="separator|Separator"):
+        CHECK["inspect"](board, sample, 1)
+    paint.point((554, 366), fill="black")
+    paint.point((112, 369), fill=(80, 80, 80))
+    with pytest.raises(ValueError, match="Text contrast"):
+        CHECK["inspect"](board, sample, 1)

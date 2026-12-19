@@ -90,7 +90,7 @@ Column {
                 visible: scrGroup.modelData.changed
                 label: "Changed here"
                 detail: "Differs from the saved layout"
-                Button { height: Theme.sp(30); size: Theme.tSub; text: "Use saved"; onClicked: dpCol.set(scrGroup.modelData.name, "reset", "", "") }
+                Button { height: Theme.sp(30); size: Theme.tSub; text: "Preview saved"; onClicked: dpCol.set(scrGroup.modelData.name, "preview", "", "") }
             }
         }
     }

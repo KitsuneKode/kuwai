@@ -73,7 +73,8 @@ Item {
     readonly property real naturalW: Math.max(split.minimumTarget, split.ph, Math.ceil(slot.childrenRect.width) + Theme.s4 + Theme.s1)
     readonly property real pillGap: belowNotch ? 0 : Math.min(split.gap, Math.max(0, split.spaceFor(name) - split.minimumTarget))
     readonly property real maximumW: Math.max(1, split.spaceFor(name) - pillGap)
-    readonly property real bodyW: Math.min(naturalW, maximumW)
+    readonly property real reservedW: split.quiet && (name === "sys" || name === "limits") ? Theme.sp(Theme.s5 * 3) : 0
+    readonly property real bodyW: Math.min(Math.max(naturalW, reservedW), maximumW)
     readonly property bool compact: naturalW > maximumW + 0.5 || slot.childrenRect.width <= 0.5
     readonly property real w: Math.max(1, Math.min(wv.value, maximumW))
     Spring { id: wv; tier: pill.bodyW > wv.value ? Theme.surfaceIn : Theme.surfaceOut; epsilon: 0.25; target: pill.bodyW; Component.onCompleted: settle() }
@@ -232,6 +233,9 @@ Item {
     activeFocusOnTab: enabled
     Accessible.role: Accessible.Button
     Accessible.name: split.labelFor(name)
+    Accessible.description: stackFront ? (stack.index + 1) + " of " + stack.members.length
+        + ". Also available: " + stack.members.filter(k => k !== name).map(k => split.labelFor(k)).join(", ")
+        + ". Use Left or Right to switch." : ""
     Accessible.onPressAction: activate()
     Item {
         id: hitTarget
@@ -305,7 +309,7 @@ Item {
         }
     }
     Row {
-        visible: pill.stackFront && pill.stack.members.length > 2 && !pill.compact
+        visible: pill.stackFront && pill.stack.members.length > (split.quiet ? 1 : 2) && !pill.compact
         z: 3
         anchors.horizontalCenter: parent.horizontalCenter
         y: split.ph - 4
@@ -315,7 +319,8 @@ Item {
             Rectangle {
                 required property int index
                 width: 2.5; height: 2.5; radius: 1.25
-                color: Qt.rgba(1, 1, 1, index === Math.min(3, pill.stack.index) ? 0.55 : 0.2)
+                color: split.quiet ? (index === Math.min(3, pill.stack.index) ? Theme.textPrimary : Theme.textDim)
+                    : Qt.rgba(1, 1, 1, index === Math.min(3, pill.stack.index) ? 0.55 : 0.2)
             }
         }
     }
@@ -325,8 +330,8 @@ Item {
         spread: 4
         radius: Math.min(split.ph * 0.42, Theme.r3)
         fill: Theme.glassIsland
-        tone: pill.toned ? pill.tone : pill.flash > 0.01 ? Theme.green : "transparent"
-        aura: Math.max(pill.toned && pill.attention ? 1 : 0, pill.flash)
+        tone: split.quiet && !pill.attention ? "transparent" : pill.toned ? pill.tone : pill.flash > 0.01 ? Theme.green : "transparent"
+        aura: split.quiet ? 0 : Math.max(pill.toned && pill.attention ? 1 : 0, pill.flash)
         edgeBoost: pill.pullArmed ? 1.0 : pill.pullP * 0.7
         Behavior on aura { enabled: pill.flash < 0.01; NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
     }

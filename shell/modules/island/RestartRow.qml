@@ -21,7 +21,10 @@ Rectangle {
     Behavior on implicitHeight { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.reflowMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut } }
 
     Accessible.role: Accessible.Button
-    Accessible.name: "Restart when ready. " + Updates.restartReasons
+    readonly property string heading: Updates.restartReview ? "Before restarting" : "Restart when ready"
+    Accessible.name: heading + ". " + Updates.restartReasons
+    Accessible.expanded: open
+    Accessible.onPressAction: open = !open
     activeFocusOnTab: true
     Keys.onSpacePressed: rr.open = !rr.open
     Keys.onReturnPressed: rr.open = !rr.open
@@ -54,7 +57,7 @@ Rectangle {
             width: act.x - x - Theme.s2
             anchors.verticalCenter: parent.verticalCenter
             spacing: 2
-            Label { width: parent.width; elide: Text.ElideRight; text: "Restart when ready"; size: Theme.tBody; weight: Theme.wMedium }
+            Label { width: parent.width; elide: Text.ElideRight; text: rr.heading; size: Theme.tBody; weight: Theme.wMedium }
             Label { width: parent.width; elide: Text.ElideRight; text: Updates.restartSummary; size: Theme.tFootnote; color: Theme.textTertiary; visible: text !== "" }
         }
         Tip { text: Updates.restartReasons; shown: area.containsMouse && !rr.open }
@@ -73,8 +76,8 @@ Rectangle {
             x: caret.x - width - Theme.s2
             anchors.verticalCenter: parent.verticalCenter
             kind: "quiet"
-            text: "Restart"
-            onClicked: Updates.restart()
+            text: Updates.restartReview ? (rr.open ? "Less" : "Details") : "Restart…"
+            onClicked: if (Updates.restartReview) rr.open = !rr.open; else Updates.restart()
         }
     }
     Label {
@@ -86,6 +89,7 @@ Rectangle {
         text: Updates.restartReasons
         size: Theme.tFootnote
         color: Theme.textSecondary
+        Accessible.ignored: !rr.open
         opacity: rr.open ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: rr.open ? Theme.enterMs : Theme.exitMs } }
     }

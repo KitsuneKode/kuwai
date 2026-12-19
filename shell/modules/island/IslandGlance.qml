@@ -34,34 +34,52 @@ Item {
     readonly property string winClass: topInfo.class || (focusWin && focusWin.wayland ? (focusWin.wayland.appId || "") : "")
     readonly property var app: winClass ? DesktopEntries.heuristicLookup(winClass) : null
 
-    readonly property real pad: 22
-    readonly property real gap: 20
-    // One line of type: pad · where · gap · when · gap · what · pad, the gaps
-    // equal, every label on the clock's baseline. Each side is as wide as
-    // its own text, so the time sits a little off centre when the sides
-    // differ. With both sides the width of the longer one (as before) a
-    // short app name left a wide hole on one side of the time and the other
-    // side crowded it.
-    // From the labels' own text widths: the rows' widths depend on these,
-    // and sizing from them settled on almost nothing (the name ran under the clock).
-    readonly property real hiddenW: glance.bar.splitHasHidden ? hiddenBtn.implicitWidth + Theme.s2 : 0
-    readonly property real leftW: Math.min(170, 26 + appName.implicitWidth)
-    readonly property real rightW: Math.min(210, rightText.implicitWidth + (glance.playing ? 30 : 0) + hiddenW)
-    implicitWidth: Math.round(2 * (pad + gap) + leftW + rightW + when.implicitWidth)
-    implicitHeight: 52
+    readonly property real maxW: Math.max(240, (bar.maxWinW !== undefined ? bar.maxWinW : bar.implicitWidth) - 40)
+    readonly property real pad: maxW < 600 ? Theme.s4 : 22
+    readonly property real gap: maxW < 600 ? Theme.s3 : 20
+    readonly property bool showDate: (glanceClock.implicitWidth + 9 + dateLabel.implicitWidth + 2 * pad) <= maxW
+    readonly property real whenW: glanceClock.implicitWidth + (showDate ? 9 + dateLabel.implicitWidth : 0)
+    readonly property real hiddenW: glance.bar.splitHasHidden ? hiddenBtn.implicitWidth + right.spacing : 0
+    readonly property real leftWant: Math.min(Theme.sp(170), appIcon.width + left.spacing + appName.implicitWidth)
+    readonly property real rightWant: Math.min(Theme.sp(210), rightText.implicitWidth + (glance.playing ? art.width + right.spacing : 0) + hiddenW)
+    readonly property var layout: glanceLayout(maxW, whenW, leftWant, rightWant, pad, gap)
+    readonly property real leftW: layout.leftW
+    readonly property real rightW: layout.rightW
+    implicitWidth: layout.width
+    implicitHeight: Math.max(Theme.sp(52), when.implicitHeight + Theme.s4)
 
-    // ── Where ──
+    function glanceLayout(maxW, whenW, leftWant, rightWant, pad, gap) {
+        const cap = Math.max(240, Number(maxW) || 460);
+        const centerW = Math.max(0, Number(whenW) || 0);
+        const lw = Math.max(0, Number(leftWant) || 0);
+        const rw = Math.max(0, Number(rightWant) || 0);
+        const p = Math.max(0, Number(pad) || 0);
+        const g = Math.max(0, Number(gap) || 0);
+        const sideWant = Math.max(lw, rw);
+        const naturalW = Math.round(2 * (p + g + sideWant) + centerW);
+        const width = Math.min(cap, Math.max(Math.round(centerW + 2 * p), naturalW));
+        const sideRoom = Math.max(0, Math.floor((width - centerW) / 2 - p - g));
+        return {
+            width: width,
+            sideRoom: sideRoom,
+            leftW: Math.min(lw, sideRoom),
+            rightW: Math.min(rw, sideRoom)
+        };
+    }
+
+
     Row {
         id: left
+        visible: glance.layout.sideRoom >= appIcon.width
         x: glance.pad
         anchors.baseline: when.baseline
         baselineOffset: appName.y + appName.baselineOffset
         width: glance.leftW
-        spacing: 8
+        spacing: Theme.s2
         opacity: glance.bar.focusedHere ? 1 : 0.55
         Item {
             id: appIcon
-            width: 18; height: 18
+            width: Theme.glyphM; height: Theme.glyphM
             anchors.verticalCenter: parent.verticalCenter
             readonly property string path: glance.app && glance.app.icon ? NotifAdapters.iconSource(glance.app.icon) : ""
             IconImage { anchors.fill: parent; visible: appIcon.path !== ""; source: appIcon.path; asynchronous: true }
@@ -69,33 +87,32 @@ Item {
         }
         Label {
             id: appName
+            visible: glance.leftW >= appIcon.width + left.spacing + Theme.sp(20)
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.min(implicitWidth, glance.leftW - 26)
+            width: Math.min(implicitWidth, Math.max(0, glance.leftW - appIcon.width - left.spacing))
             elide: Text.ElideRight
             text: glance.app ? glance.app.name : glance.winClass ? glance.winClass.charAt(0).toUpperCase() + glance.winClass.slice(1) : "Desktop"
             size: Theme.tCallout; weight: Theme.wMedium
         }
     }
 
-    // ── When ──
     Row {
         id: when
-        // Centred between the sides (from the middle, so it holds while the
-        // island's width springs).
         anchors.horizontalCenter: parent.horizontalCenter
-        anchors.horizontalCenterOffset: (glance.leftW - glance.rightW) / 2
         anchors.verticalCenter: parent.verticalCenter
         baselineOffset: glanceClock.y + glanceClock.baselineOffset
         spacing: 9
         IslandClock {
             id: glanceClock
-            opacity: glance.clockHidden ? 0 : 1   // not visible: the Row would close up under the flying clock
+            opacity: glance.clockHidden ? 0 : 1
             now: glance.bar.now; size: Theme.tTitle2
             rounded: false; weight: Theme.wMedium
             color: Theme.clockInk
             anchors.verticalCenter: parent.verticalCenter
         }
         Label {
+            id: dateLabel
+            visible: glance.showDate
             anchors.baseline: glanceClock.baseline
             text: Dates.shortDate(glance.bar.now)
             size: Theme.tCallout; weight: Theme.wMedium
@@ -103,65 +120,33 @@ Item {
         }
     }
 
-    // ── What's playing, else what's waiting ──
     Row {
         id: right
+        visible: glance.layout.sideRoom >= (hiddenBtn.visible ? hiddenBtn.implicitWidth : art.visible ? art.width : Theme.sp(20))
         anchors.right: parent.right
         anchors.rightMargin: glance.pad
         anchors.baseline: when.baseline
         baselineOffset: rightText.y + rightText.baselineOffset
-        spacing: 8
+        spacing: Theme.s2
         layoutDirection: Qt.RightToLeft
-        Rectangle {
+        HiddenCapsules {
             id: hiddenBtn
-            visible: glance.bar.splitHasHidden
+            bar: glance.bar
+            compact: true
             anchors.verticalCenter: parent.verticalCenter
-            implicitWidth: hiddenRow.implicitWidth + Theme.s3
-            height: Theme.sp(22); radius: height / 2
-            color: hiddenArea.containsMouse ? Theme.wash(3) : Theme.wash(2)
-            Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-            Row {
-                id: hiddenRow
-                anchors.centerIn: parent
-                spacing: Theme.s1
-                Icon {
-                    anchors.verticalCenter: parent.verticalCenter
-                    name: "eye"; size: Theme.sp(Theme.tFootnote)
-                    color: hiddenArea.containsMouse ? Theme.textPrimary : Theme.textSecondary
-                }
-                Label {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: String(glance.bar.splitHiddenCount)
-                    size: Theme.tFootnote; weight: Theme.wMedium; tabular: true
-                    color: hiddenArea.containsMouse ? Theme.textPrimary : Theme.textSecondary
-                }
-            }
-            MouseArea {
-                id: hiddenArea
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: glance.bar.restoreSplit()
-            }
-            Accessible.role: Accessible.Button
-            Accessible.name: "Show " + (glance.bar.splitHiddenCount === 1 ? "hidden capsule" : glance.bar.splitHiddenCount + " hidden capsules")
-            Accessible.onPressAction: glance.bar.restoreSplit()
-            Tip {
-                text: "Show " + (glance.bar.splitHiddenCount === 1 ? "hidden capsule" : glance.bar.splitHiddenCount + " hidden capsules")
-                shown: hiddenArea.containsMouse
-                below: true
-            }
         }
         Label {
             id: rightText
+            readonly property real room: Math.max(0, glance.rightW - (art.visible ? art.width + right.spacing : 0) - glance.hiddenW)
+            visible: room >= Theme.sp(20)
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.min(implicitWidth, Math.max(0, glance.rightW - (art.visible ? 30 : 0) - glance.hiddenW))
+            width: Math.min(implicitWidth, room)
             elide: Text.ElideRight
             text: glance.waiting ? glance.bar.waitingWho
                 : glance.playing ? (Media.title(glance.player) || glance.player.identity || "Playing")
                 : Notifs.missed.length ? (Notifs.missed.length === 1 ? "1 missed" : Notifs.missed.length + " missed")
                 : Notifs.dnd ? "Focus on"
-                : Notifs.inbox ? (Notifs.inbox === 1 ? "1 notification" : Notifs.inbox + " notifications")
+                : Notifs.inbox ? Notifs.inbox + " new"
                 : "All caught up"
             size: Theme.tSub; weight: glance.playing || glance.waiting || Notifs.missed.length ? Theme.wMedium : Theme.wRegular
             color: glance.waiting ? Theme.orange : Notifs.missed.length ? Theme.textPrimary : glance.playing ? Theme.textSecondary : Theme.textTertiary
@@ -170,7 +155,7 @@ Item {
             id: art
             visible: glance.playing
             anchors.verticalCenter: parent.verticalCenter
-            width: 22; height: 22; radius: 6
+            width: Theme.glyphL; height: Theme.glyphL; radius: 6
             color: Theme.wash(2)
             ArtImage { anchors.fill: parent; source: glance.playing ? Media.cover : ""; px: 44; player: glance.player; frame: MediaFrame }
         }
@@ -246,6 +231,10 @@ Item {
     }
     TapHandler {
         onTapped: eventPoint => {
+            if (hiddenBtn.visible) {
+                const hb = hiddenBtn.mapFromItem(glance, eventPoint.position.x, eventPoint.position.y);
+                if (hb.x >= 0 && hb.x <= hiddenBtn.width && hb.y >= 0 && hb.y <= hiddenBtn.height) return;
+            }
             const p = when.mapFromItem(glance, eventPoint.position.x, eventPoint.position.y);
             if (p.x >= -6 && p.x <= when.width + 6 && p.y >= -8 && p.y <= when.height + 8) {
                 glance.bar.full = true;

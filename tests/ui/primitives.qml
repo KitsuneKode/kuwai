@@ -16,7 +16,8 @@ ShellRoot {
         Component.onCompleted: Settings.set("textScale", Number(Quickshell.env("KUWAI_UI_TEXT_SCALE") || 1))
         Ui.HoldPill {
             id: hold
-            visible: false
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
             property int confirmations: 0
             onConfirmed: { confirmations++; enabled = false; }
             Component.onCompleted: {

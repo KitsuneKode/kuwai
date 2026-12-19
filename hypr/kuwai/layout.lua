@@ -4,12 +4,12 @@ K.config({
 	general = { layout = "scrolling" },
 
 	scrolling = {
-		column_width = 0.7,
+		column_width = 0.5,
 		fullscreen_on_one_column = true,
 		follow_focus = 1,
-		follow_min_visible = 0.4,
+		follow_min_visible = 0.85,
 		focus_fit_method = 1,
-		explicit_column_widths = "0.5, 0.67, 0.8, 1.0",
+		explicit_column_widths = "0.333333, 0.5, 0.666667, 0.8, 1.0",
 		wrap_focus = true,
 		wrap_swapcol = true,
 		direction = "right",

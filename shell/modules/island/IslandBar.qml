@@ -1,22 +1,3 @@
-// The island bar (docs/ISLAND.md): kuwai's top bar as one island at the top
-// centre of each monitor, a notch hanging from the top edge (or a floating
-// pill: Settings.islandStyle). On with Settings.bar === "island" (`kuwai bar
-// island`); otherwise it only appears to hold a panel, under Waybar.
-//
-//   rest     ◉  ● ▮ ● ●  23:29  ▂▄▆ ▭  0:07         (IslandRest: + live activities)
-//   hover    app · window / clock · media or rings / workspaces · tray · battery   (IslandHover)
-//   panel    calendar, power, launcher, settings, system, theme   (services/Island)
-//
-// Motion: width and height ride their own springs toward whatever is showing,
-// so a change of mind mid-flight turns around without a seam. Growing uses a
-// softer spring with a little give (Apple's island: response ≈ 0.42 s,
-// damping ≈ 0.78); shrinking is firmer and a touch quicker. The old contents
-// fade out early, the new ones fade in late and settle from 97 % scale, so
-// the shape leads and the content follows.
-//
-// Mouse-only navigation: a panel opened from another one shows a back strip
-// on top; a right click anywhere in a panel, or the mouse's back button, goes
-// back (or closes the first panel). Keys: Esc. A click outside closes.
 import QtQuick
 import QtQuick.Effects
 import Quickshell
@@ -53,12 +34,8 @@ Scope {
 
             readonly property var monitor: Hyprland.monitorFor(modelData)
             property var screenWs: monitor ? monitor.activeWorkspace : null
-            // This screen, not the focused one: a film on the Acer must not
-            // reserve a strip, and must not lift the laptop's notch.
             readonly property bool screenFullscreen: Island.filmWs(screenWs)
             readonly property string screenName: modelData ? modelData.name : screen ? screen.name : ""
-            // The dynamic island floats below the edge (the reference); the
-            // notch hangs from it (Settings → Bar & Island → Shape).
             readonly property var screenPrefs: Settings.islandFor(screenName)
             readonly property bool notch: screenPrefs.notch
             readonly property string restMode: screenPrefs.rest
@@ -67,24 +44,13 @@ Scope {
             readonly property int restH: Math.max(34, Theme.sp(28))
             readonly property real restW: restRow.implicitWidth + 32
             readonly property int top: notch ? 0 : 6
-            // The ears grow with the island (9 at rest → 14 open, on the
-            // corners' own ramp), so a big panel flares out of the edge instead
-            // of hanging from two small hooks. (Clove: shoulders 6 → open.)
             readonly property real ear: notch ? 9 + 5 * Math.max(0, Math.min(1, (frame.height - restH) / 24)) : 0
 
             readonly property bool showBar: Settings.bar === "island"
-            // Tucked (Settings.islandTucked): no reserved strip; out only while
-            // something is alive here or you're near it.
             readonly property bool tucked: showBar && screenPrefs.tucked
             readonly property bool outNow: !tucked || panelHere || notchMenuOpen || bannerHere || peekHere || deviceHere || grown || near || hovered
                                            || (Island.peek && Island.peekScreen === screenName) || (activitiesShown && restRow.activity !== "") || restRow.urgentActivity
                                            || Notifs.missedUrgent
-            // Anything missed used to hold a hidden island out until you opened
-            // the center: nearly every notification has an action, so Hidden
-            // stopped hiding (Ctrl+Alt+W seemed not to work until a restart or a
-            // visit to the list). It already showed as a toast or a moment; now
-            // only an urgent one keeps the island out, and the dot waits there
-            // for when you near it.
             readonly property bool panelHere: Island.panel !== "" && Island.screen === screenName
             property string shownPanel: ""
             property string fitPanel: ""
@@ -99,8 +65,6 @@ Scope {
                 resetPanelDrag();
                 fitPanel = "";
                 Qt.callLater(settleFit);
-                // The calendar opened from a clock you clicked: that clock flies
-                // up into it. Closing, it flies back to the island's clock on show.
                 clockOpening = panelHere && Island.panel === "calendar" && !!clockStart && Date.now() - clockStartAt < 800;
                 if (!panelHere) clockClosing = shownPanel === "calendar" && (hovered || restRow.clockShown);
                 if (panelHere) {
@@ -192,6 +156,7 @@ Scope {
                 function onActiveWorkspaceChanged() {
                     if (win.panelHere) Island.close();
                     if (win.notchMenuOpen) Island.closeNotchMenu();
+                    if (win.peekKeysHere) win.closePeekKeys();
                 }
             }
             // A panel left alone folds back by itself once the pointer has gone:
@@ -236,10 +201,6 @@ Scope {
             }
 
             anchors.top: true
-            // Wide enough for the widest panel (themes, 980) plus its shadow;
-            // the mask keeps the empty sides click-through.
-            // Never wider or taller than the screen itself (a small, portrait or
-            // high-scale output); panels then fit inside it (panelSize).
             readonly property real maxWinW: Math.min(1120, Theme.screenSize(modelData, "width", 1120))
             readonly property real maxWinH: Math.min(640, Theme.screenSize(modelData, "height", 664) - 24)
             readonly property bool notchMenuOpen: Island.notchMenu && (Island.notchMenuScreen === "" || Island.notchMenuScreen === screenName) && !Saver.showing && !Saver.locked && !Saver.screensOff
@@ -308,7 +269,7 @@ Scope {
             // resting the pointer on the notch stole typing from the window,
             // and a window that opened then (Satty) came up without focus.
             // (And for its card while you asked for it: Super+Ctrl+↵, Island.cardKeys.)
-            WlrLayershell.keyboardFocus: !Island.authShowing && ((panelHere && !Island.keyless) || (Island.cardKeys && (peekHere || deviceHere || bannerHere)) || notchMenuOpen || split.pinnedHoverKind !== "")
+            WlrLayershell.keyboardFocus: !Island.authShowing && ((panelHere && !Island.keyless) || (Island.cardKeys && (peekHere || deviceHere || bannerHere)) || notchMenuOpen || peekKeysHere || split.pinnedHoverKind !== "")
                 ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
             mask: Region {
                 item: frame.visible && frame.opacity > 0.01 ? frame : null
@@ -368,25 +329,26 @@ Scope {
                 active: win.notchMenuOpen && win.menuArmed && !win.panelHere && !Island.authShowing
                 onCleared: if (win.notchMenuOpen) Island.closeNotchMenu()
             }
+            property bool peekArmed: false
+            property int peekArmSeq: 0
+            Timer { id: peekArm; property int seq: 0; interval: 160; onTriggered: if (win.peekKeysHere && seq === win.peekArmSeq) win.peekArmed = true }
+            HyprlandFocusGrab {
+                windows: [win]
+                active: win.peekKeysHere && win.peekArmed && !win.panelHere && !win.notchMenuOpen && !Island.authShowing
+                onCleared: if (win.peekKeysHere) win.closePeekKeys()
+            }
             HyprlandFocusGrab {
                 windows: [win]
                 active: split.pinnedHoverKind !== "" && !win.panelHere && !win.notchMenuOpen && !Island.authShowing
                 onCleared: split.closeHoverCard()
             }
 
-            // ── Hover, with intent ───────────────────────────────────────
             property bool hovered: false
             property bool grown: false
-            // Hover shows a glance (IslandGlance, one row); a click on it, or
-            // Super+Alt+I, opens everything (IslandHover). "Everything" in
-            // Settings skips the glance. Folding away starts over at the glance.
             property bool full: false
-            // Why this screen's island is out (read-only):
-            //   qs ipc -p ~/.local/share/kuwai/shell call islandbar-eDP-1 dump
             IpcHandler {
                 enabled: win.screenName !== ""
                 target: "islandbar-" + win.screenName
-                // Grow as if hovered, for recordings and screenshots (no
                 // pointer): glance | full | off.
                 function hover(mode: string): void {
                     win.full = mode === "full";
@@ -411,7 +373,7 @@ Scope {
                         logical: [win.width, win.height], expectedPixels: [Math.round(win.width * ratio), Math.round(win.height * ratio)] },
                         tucked: win.tucked, outNow: win.outNow, near: win.near, hovered: win.hovered, grown: win.grown, full: win.full,
                         panelHere: win.panelHere, notchMenuOpen: win.notchMenuOpen, film: win.screenFullscreen, overFilm: win.overFilm, filmPeek: win.filmPeek, menuArmed: win.menuArmed, bannerHere: win.bannerHere, peekHere: win.peekHere, deviceHere: win.deviceHere,
-                        peek: Island.peek && Island.peekScreen === win.screenName, activity: restRow.activity, missedUrgent: Notifs.missedUrgent,
+                        peek: Island.peek && Island.peekScreen === win.screenName, peekKeysHere: win.peekKeysHere, activity: restRow.activity, missedUrgent: Notifs.missedUrgent,
                         wantsProximity: win.wantsProximity, nearHover: nearHover.hovered, frameHover: frameHover.hovered, slopHover: surface.slopHover.hovered,
                         overPills: win.overPills, compact: restRow.compact, menus: win.menus, nearOff: nearOff.running, zoneHits: win.zoneHits,
                         pointer: [Pointer.x, Pointer.y, Math.round(Pointer.speed), Pointer.wanted], inZone: win.inZone(20),
@@ -489,7 +451,7 @@ Scope {
             // island, but the island must stay grown or the menu loses its anchor.
             property int menus: 0
             onMenusChanged: if (menus === 0 && !hovered) leave.restart()
-            Timer { id: leave; interval: Theme.hoverLeaveMs; onTriggered: if (win.glanceDragging) restart(); else if (!win.hovered && win.menus === 0 && !win.notchMenuOpen) win.grown = false }
+            Timer { id: leave; interval: Theme.hoverLeaveMs; onTriggered: if (win.glanceDragging) restart(); else if (!win.hovered && win.menus === 0 && !win.notchMenuOpen && !win.peeked) win.grown = false }
             onHoveredChanged: {
                 if (notchMenuOpen) { intent.stop(); leave.stop(); }
                 else hovered ? intent.restart() : leave.restart();
@@ -508,9 +470,34 @@ Scope {
             }
             // Super+Alt+I (Island.peek): grow here as if hovered, for a moment.
             readonly property bool peeked: Island.peek && Island.peekScreen === screenName
+            readonly property bool peekKeysHere: peeked && Island.peekKeys && !panelHere && !notchMenuOpen && !Saver.showing && !Saver.locked && !Saver.screensOff
+            function closePeekKeys() {
+                const was = peekKeysHere || peeked;
+                Island.closePeek();
+                if (was) {
+                    markExit();
+                    win.holdNear();
+                    grown = false;
+                    if (hovered) pushed = true;
+                }
+            }
             onPeekedChanged: {
                 if (peeked && !panelHere && !notchMenuOpen) { if (bannerHere) Alerts.dismiss(); pushed = false; grown = true; }
                 else if (!peeked && !hovered && menus === 0) grown = false;
+            }
+            onPeekKeysHereChanged: {
+                if (peekKeysHere) {
+                    intent.stop();
+                    leave.stop();
+                    peekArmed = false;
+                    peekArmSeq++;
+                    peekArm.seq = peekArmSeq;
+                    peekArm.restart();
+                    if (hoverLoader.item) Qt.callLater(() => { if (win.peekKeysHere && hoverLoader.item) hoverLoader.item.focusFirst(); });
+                } else {
+                    peekArmed = false;
+                    peekArmSeq++;
+                }
             }
 
             // Critically damped both ways (ratio 1.0): the shape lands without
@@ -602,9 +589,10 @@ Scope {
             // Its width is IslandHover's own (wider with many agent accounts,
             // so the rings clear both sides); 720 until it's loaded.
             readonly property size hoverSize: !hoverFull
-                ? Qt.size(glanceLoader.item ? Math.min(glanceLoader.item.implicitWidth, maxWinW - 40) : 460, glanceLoader.item ? glanceLoader.item.implicitHeight : 52)
-                : Qt.size(hoverLoader.item ? Math.min(hoverLoader.item.implicitWidth, maxWinW - 40) : 720,
-                          hoverLoader.item ? hoverLoader.item.implicitHeight : 148 + (OllamaService.recentWork.length || OllamaService.bgWorking ? 38 : 0))
+                ? Qt.size(glanceLoader.item ? Math.min(glanceLoader.item.implicitWidth, maxWinW - 40) : Math.min(460, maxWinW - 40),
+                          glanceLoader.item ? Math.min(glanceLoader.item.implicitHeight, maxWinH - 40) : Theme.sp(52))
+                : Qt.size(hoverLoader.item ? Math.min(hoverLoader.item.implicitWidth, maxWinW - 40) : Math.min(720, maxWinW - 40),
+                          hoverLoader.item ? Math.min(hoverLoader.item.implicitHeight, maxWinH - 40) : Theme.sp(148) + (OllamaService.recentWork.length || OllamaService.bgWorking ? Theme.sp(38) : 0))
             // A warning grows the island too (below panels and hover in priority).
             readonly property bool bannerHere: Alerts.banner !== null && Notifs.fullscreenLevelOk(Alerts.banner.level, screenFullscreen) && screenName === (Screens.present(Alerts.bannerOn) ? Alerts.bannerOn : Screens.focusedName) && !panelHere && !notchMenuOpen && !grown
             Spring { id: bv; tier: win.bannerHere ? win.grow : win.shrink; epsilon: 0.001; target: win.bannerHere ? 1 : 0 }
@@ -776,10 +764,12 @@ Scope {
             onMediaDetachedChanged: if (mediaDetached) split.musicHiddenKey = ""
             onSplitOnChanged: if (!splitOn) win.mediaDetached = false
             readonly property bool splitHasHidden: split.hasHidden
-            readonly property int splitHiddenCount: Math.max(split.hiddenCount, Island.rehearseHiddenMarks.length)
+            readonly property int splitHiddenCount: Math.max(split.hiddenCount, split.hiddenItemsAll.length)
+            readonly property var splitHiddenItems: split.hiddenItemsAll
             readonly property bool askCarousel: split.askCarousel
             readonly property bool usageCarousel: split.usageCarousel
             function restoreSplit() { return split.restoreHidden(); }
+            function restoreOneSplit(key) { return split.restoreOne(key); }
             function restoreSplitSide(side) { return split.restoreSide(side); }
             function sideSwipe(rawX, vx) {
                 const act = IslandGestures.notchSwipeOutcome({

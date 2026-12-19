@@ -162,8 +162,7 @@ FocusScope {
             anchors.verticalCenter: parent.verticalCenter
             text: Activity.countText + (Activity.sortBy === "name" ? " · " + (Activity.sortDir === "asc" ? "A–Z" : "Z–A") : "")
             size: Theme.tFootnote; weight: Theme.wSemibold; color: Theme.textTertiary
-            opacity: Activity.refreshing ? 0.6 : 1
-            Behavior on opacity { NumberAnimation { duration: Theme.colorMs } }
+
         }
         Ui.Button {
             id: monitorBtn

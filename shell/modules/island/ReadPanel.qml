@@ -97,7 +97,7 @@ FocusScope {
                 spacing: 2
                 Label {
                     width: parent.width; elide: Text.ElideRight
-                    text: rp.item ? (rp.item.title || rp.item.app || "") : ""
+                    text: rp.item ? (Notifs.titleForDisplay(rp.item) || rp.item.app || "") : ""
                     size: Theme.tCallout; weight: Theme.wSemibold
                 }
                 Label {
@@ -304,7 +304,7 @@ FocusScope {
                     focus: rp.canReply
                     activeFocusOnTab: true
                     Accessible.role: Accessible.EditableText
-                    Accessible.name: "Reply to " + (rp.item ? (rp.item.title || rp.item.app || "") : "")
+                    Accessible.name: "Reply to " + (rp.item ? (Notifs.titleForDisplay(rp.item) || rp.item.app || "") : "")
                     wrapMode: TextEdit.Wrap
                     font.family: Theme.fontText
                     font.pixelSize: Theme.tBody
@@ -328,7 +328,7 @@ FocusScope {
                     }
                     Label {
                         visible: composer.text === ""
-                        text: "Reply to " + (rp.item ? (rp.item.title || rp.item.app || "") : "") + "…"
+                        text: "Reply to " + (rp.item ? (Notifs.titleForDisplay(rp.item) || rp.item.app || "") : "") + "…"
                         size: Theme.tBody; color: Theme.textTertiary
                         width: parent.width; elide: Text.ElideRight
                     }

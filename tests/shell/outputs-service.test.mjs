@@ -63,7 +63,7 @@ function world(opts) {
     O, Date: { now: () => t }, Math, JSON, Object, String, Number, Array,
     pinned: false, armed: false, started: false, storeLoaded: true, store: o.store || O.empty(), present: [], known: [],
     report: { presets: [], sinks: {}, readable: false, running: false },
-    firstSeen: {}, inUse: "", wasInUse: "", inUseAt: 0, intent: "", intentAt: 0, quietUntil: 0, spokeAt: 0,
+    firstSeen: {}, lostUsb: null, inUse: "", wasInUse: "", inUseAt: 0, intent: "", intentAt: 0, quietUntil: 0, spokeAt: 0,
     asking: "", askBattery: -1, expecting: null, playing: "",
     liveDefault: "", safeLevel: 0.3,
     get configured() { return wp.configured && nodes[wp.configured] ? wp.configured : ""; },
@@ -78,16 +78,16 @@ function world(opts) {
     AudioRoute: { target: null },
     Saver: { away: false },
     Apps: { run() {} },
-    Moments: { showCard(c) { sim.cards.push(c); }, dropCard() {}, show(m) { sim.notes.push(m); } },
+    Moments: { dropCardByKey(key) { sim.dropped = key; }, showCard(c) { sim.cards.push(c); }, dropCard() {}, show(m) { sim.notes.push(m); } },
     Theme: { textSecondary: "grey", textPrimary: "white" },
     console: { info() {} },
     MprisPlaybackState: { Stopped: 0, Playing: 1, Paused: 2 },
     Mpris: { players: { values: [] } },
     stoppedAt: {}, resumeWatch: null, interruption: null, lastPresent: [], goneList: [],
     resumeCheck: { restart() { s.resume(); } },
-    askLater: { restart() { s.ask(); } },
+    askLater: { stop() {}, restart() { s.ask(); } },
     expectFor: { restart() {}, stop() {} },
-    fellBack: { to: "", restart() { s.sayFellBack(this.to); } },
+    fellBack: { to: "", stop() { this.to = ""; }, restart() { s.sayFellBack(this.to); } },
     settle: { restart() { pending = true; } },
     helper(args, then) {
       sim.helpers.push(args);
@@ -506,4 +506,119 @@ test("music paused by the app as the earbuds drop plays on through the JA11; to 
   w.advance(O.RESUME_AFTER_MS + 500);
   w.pause(c3);
   expect(w.played).toEqual([]);
+});
+
+test("short USB reset returns to the exact active DAC, preserving EQ and not resuming media", () => {
+  const w = world({ configured: JA11, files: FILES });
+  w.boot(BOOT);
+  w.unplug(JA11);
+  expect(w.s.liveDefault).toBe(SPK);
+  w.advance(2000);
+  w.plug(JA11, "usb", "FiiO JA11", 0.36);
+  expect(w.s.liveDefault).toBe(JA11);
+  expect(w.wp.configured).toBe(JA11);
+  expect(w.cards).toEqual([]);
+  expect(w.played).toEqual([]);
+  expect(w.eqWrites()).toEqual([]);
+});
+
+test("choosing the fallback during a USB reset cancels restoration", () => {
+  const w = world({ configured: JA11, files: FILES });
+  w.boot(BOOT);
+  w.unplug(JA11);
+  w.run(() => w.s.play(SPK));
+  w.advance(2000);
+  w.plug(JA11, "usb", "FiiO JA11", 0.36);
+  expect(w.s.liveDefault).toBe(SPK);
+  expect(w.wp.configured).toBe(SPK);
+});
+
+test("a later return counts as fresh, keeps current audio and offers a choice", () => {
+  const w = world({ configured: JA11, files: FILES });
+  w.boot(BOOT);
+  w.unplug(JA11);
+  w.advance(60_000);
+  w.wp.configured = JA11;
+  w.plug(JA11, "usb", "FiiO JA11", 0.36);
+  expect(w.s.liveDefault).toBe(SPK);
+  expect(w.cards.filter(c => c.kind === "output")).toHaveLength(1);
+});
+
+test("disconnecting an offered output retires its prompt and its action is inert", () => {
+  const w = world({ configured: JA11, files: FILES });
+  w.boot(BOOT);
+  w.plug(D07, "usb", "Audiocular D07", 0.32);
+  const card = w.cards.find(c => c.kind === "output");
+  w.unplug(D07);
+  expect(w.dropped).toBe("output:" + D07);
+  w.run(card.act.primary[1]);
+  expect(w.s.liveDefault).toBe(JA11);
+  expect(w.s.asking).toBe("");
+});
+
+test("a system with no real output drops its playing label and keeps the remembered device", () => {
+  const w = world({ configured: JA11, files: FILES });
+  w.boot([BOOT[0]]);
+  w.unplug(JA11);
+  expect(w.s.playing).toBe("");
+  expect(w.s.inUse).toBe("");
+  expect(w.s.store.devices[JA11].title).toBe("FiiO JA11");
+});
+
+test("a first hotplug with no available fallback still respects first volume", () => {
+  const w = world();
+  w.boot([]);
+  w.plug(D07, "usb", "Audiocular D07", 0.95);
+  expect(w.volume(D07)).toBe(0.3);
+});
+
+test("the full six second hub dropout restores only the lost wired output", () => {
+  const w = world({ configured: JA11, files: FILES });
+  w.boot(BOOT.concat([[D07, "usb", "Audiocular D07", 0.35]]));
+  w.unplug(D07);
+  w.unplug(JA11);
+  expect(w.s.liveDefault).toBe(SPK);
+  w.advance(6180);
+  w.plug(D07, "usb", "Audiocular D07", 0.35);
+  w.plug(JA11, "usb", "FiiO JA11", 0.36);
+  expect(w.s.liveDefault).toBe(JA11);
+  expect(w.eqWrites()).toEqual([]);
+});
+
+test("an audio helper storm keeps one pending status and the last EQ for each device", () => {
+  const runner = { running: true, job: {args:["status"]} };
+  const s = functions("shell/services/Outputs.qml", ["helper","refresh","next"], {runner, jobs:[], pinned:false, Paths:{bin:"/test"}});
+  let called = 0;
+  for (let i = 0; i < 100; i++) s.refresh();
+  s.refresh(() => called++);
+  s.refresh(() => called++);
+  expect(s.jobs.length).toBe(1);
+  s.jobs[0].then();
+  expect(called).toBe(2);
+  for (let i = 0; i < 100; i++) s.helper(["eq", JA11, String(i)]);
+  expect(s.jobs.map(j => j.args)).toEqual([["status"], ["eq", JA11, "99"]]);
+  runner.running = false;
+  s.next();
+  expect(s.jobs.length).toBe(2);
+  runner.job = null;
+  s.next();
+  expect(runner.command).toEqual(["setpriv","--pdeathsig","KILL","--","/test/kuwai-sound","status"]);
+  expect(s.jobs).toHaveLength(1);
+});
+
+test("a shared hub that loses the main DAC before the temporary DAC still restores the main DAC", () => {
+  const w = world({ configured: JA11, files: FILES });
+  w.boot(BOOT.concat([[D07, "usb", "Audiocular D07", 0.35]]));
+  w.unplug(JA11);
+  expect(w.s.liveDefault).toBe(D07);
+  w.advance(100);
+  w.unplug(D07);
+  expect(w.s.liveDefault).toBe(SPK);
+  w.advance(6100);
+  w.plug(D07, "usb", "Audiocular D07", 0.35);
+  w.advance(200);
+  w.plug(JA11, "usb", "FiiO JA11", 0.36);
+  expect(w.s.liveDefault).toBe(JA11);
+  expect(w.s.asking).toBe("");
+  expect(w.cards).toHaveLength(0);
 });

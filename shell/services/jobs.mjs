@@ -57,6 +57,7 @@ function cleanupParts(job) {
 /** @param {Job} job */
 export function cleanupBusy(job) {
     const p = cleanupParts(job);
+    if (job.label.startsWith("pin:")) return "Saving preference…";
     return p.putBack ? "Putting back…" : "Moving " + p.what + " to the Trash…";
 }
 
@@ -64,6 +65,10 @@ export function cleanupBusy(job) {
 export function cleanupNote(job) {
     const p = cleanupParts(job);
     if (job.state === "lost") return p.putBack ? "Putting back stopped before it finished" : "Moving " + p.what + " stopped before it finished";
+    const result = job.result || {};
+    if (typeof result.kept === "boolean") return result.kept ? "Kept until you change it" : "Available for review";
+    if (result.notRestored?.length) return (result.restored?.length || 0) + " restored · " + result.notRestored.length + " need review";
+    if (result.failed?.length) return (result.moved?.length || 0) + " moved · " + result.failed.length + " skipped";
     if (p.putBack) return job.code === 0 ? "Put back" : "Nothing to put back";
     if (job.code !== 0) return "Couldn't move all of " + p.what;
     const kept = job.result && Array.isArray(job.result.unlinked) ? job.result.unlinked.length : 0;
@@ -72,5 +77,6 @@ export function cleanupNote(job) {
 
 /** @param {Job} job */
 export function cleanupPutBack(job) {
-    return job.state === "done" && job.code === 0 && !cleanupParts(job).putBack;
+    return job.state === "done" && !cleanupParts(job).putBack && typeof job.result?.kept !== "boolean"
+        && (job.code === 0 || !!job.result?.moved?.length || !!job.result?.unlinked?.length);
 }

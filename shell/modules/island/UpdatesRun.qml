@@ -17,7 +17,7 @@ Flickable {
         width: panel.width - 44
         spacing: 14
         readonly property var res: Updates.result
-        readonly property bool ok: !!res && res.ok && !Updates.runError
+        readonly property bool ok: !!res && res.ok && !Updates.runError && Updates.restartOutcome !== "review"
 
         Item {
             width: parent.width; height: Math.max(44, runHead.implicitHeight)
@@ -42,7 +42,7 @@ Flickable {
                 Label {
                     readonly property var p: Updates.plan
                     readonly property bool onlyChange: !p.repo && !(p.aur || []).length && !(p.flatpak || []).length
-                    text: Updates.running ? (onlyChange && ((p.add || []).length || (p.flatpakAdd || []).length) ? "Installing" : onlyChange && ((p.remove || []).length || (p.flatpakRemove || []).length) ? "Removing" : "Updating") : runCol.ok ? "All done" : (runCol.res && runCol.res.cancelled) ? "Cancelled"
+                    text: Updates.running ? (onlyChange && ((p.add || []).length || (p.flatpakAdd || []).length) ? "Installing" : onlyChange && ((p.remove || []).length || (p.flatpakRemove || []).length) ? "Removing" : "Updating") : Updates.restartOutcome === "review" ? "Review update" : runCol.ok ? "All done" : (runCol.res && runCol.res.cancelled) ? "Cancelled"
                         : (runCol.res && runCol.res.partial && !runCol.res.unknown) ? "Partly updated" : "Update stopped"
                     size: Theme.tTitle3; weight: Theme.wSemibold
                 }
@@ -135,14 +135,19 @@ Flickable {
             onActed: Updates.syncSystem()
         }
         Notice {
-            readonly property var why: runCol.res && runCol.res.restartWhy ? runCol.res.restartWhy : []
-            visible: !Updates.running && !!runCol.res && (!!runCol.res.restart || why.length > 0)
-            icon: "arrow-counter-clockwise"; tone: Theme.accent
-            title: runCol.res && runCol.res.restart ? "Restart to finish" : "Restart when you're ready"
-            detail: runCol.res && runCol.res.restart ? "A new kernel is installed; the running one's modules are gone until you restart."
-                : why.length ? why.join(", ").replace(/^./, c => c.toUpperCase()) + " changed. Running apps keep the old copy until then." : ""
-            action: "Restart"
-            onActed: Updates.restart()
+            readonly property string next: Updates.restartOutcome
+            readonly property bool review: next === "review" || Updates.restartReview
+            visible: !Updates.running && !!runCol.res && (next !== "" || review)
+            icon: review ? "warning" : "arrow-counter-clockwise"
+            tone: review ? Theme.orange : Theme.accent
+            title: review ? "Check before restarting" : next === "session" ? "Ready at next login" : "Ready to restart?"
+            detailLines: 4
+            detail: review ? "An update step failed. Check the update log before restarting."
+                : next === "session" ? "Your desktop can stay open. Sign out when convenient."
+                : "Save your work first. Choose Later to keep working."
+            action: !review && next === "restart" && runCol.ok ? "Restart…" : ""
+            onActed: if (!review && runCol.ok && !Updates.running) Updates.restart()
+
         }
         Notice {
             visible: !Updates.running && !!runCol.res && runCol.res.deferred === "system"
@@ -247,8 +252,13 @@ Flickable {
                 Button {
                     visible: !Updates.running
                     primary: true
-                    text: "Done"
-                    onClicked: { Updates.result = null; panel.go("list"); }
+                    readonly property bool later: Updates.restartOutcome === "restart" && !Updates.restartReview && runCol.ok
+                    text: later ? "Later" : "Done"
+                    onClicked: {
+                        if (later) Updates.deferRestart(runCol.res.restartId);
+                        Updates.result = null;
+                        panel.go("list");
+                    }
                 }
             }
         }

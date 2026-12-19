@@ -164,4 +164,42 @@ local _, K11 = fresh({
 assert(scales["DP-3"] == 1.25 and K11.state["screen.dp-3.rate"] == "200", "reload recovers the confirmed mode before registering rules")
 assert(K11.state["screen.dp-3.rollback"] == nil, "reload consumes the interrupted change")
 
+local preview, saved = fresh({ ["screen.dp-3.scale"] = "1.25", ["screen.dp-3.rate"] = "120" })
+assert(kuwai.screen("DP-3", "preview"):find("2560x1440@200"))
+assert(preview.pending_snapshot("DP-3").scale == "1.25")
+timers[#timers]()
+assert(saved.state["screen.dp-3.scale"] == "1.25" and saved.state["screen.dp-3.rate"] == "120")
+assert(kuwai.screen("DP-3", "preview"):find("2560x1440@200"))
+assert(kuwai.screen("DP-3", "confirm"):find("confirmed"))
+timers[#timers]()
+assert(saved.state["screen.dp-3.scale"] == nil and saved.state["screen.dp-3.rate"] == nil)
+
+local safety, owner = fresh()
+kuwai.screen("DP-3", "scale", "1.25")
+local first = tostring(safety.pending_snapshot("DP-3").gen)
+kuwai.screen("DP-3", "rate", "120")
+local current = safety.pending_snapshot("DP-3")
+assert(tostring(current.gen) ~= first)
+assert(kuwai.screen("DP-3", "confirm", first):find("stale"))
+assert(kuwai.screen("DP-3", "revert", first):find("stale"))
+assert(kuwai.screens_json():find('"deadline":' .. current.deadline))
+current.deadline = os.time() - 1
+assert(kuwai.screen("DP-3", "confirm", tostring(current.gen)):find("expired"))
+assert(owner.state["screen.dp-3.rate"] == nil and owner.state["screen.dp-3.scale"] == nil)
+kuwai.screen("DP-3", "scale", "1.5")
+handlers["monitor.removed"]("DP-3")
+assert(safety.pending_snapshot("DP-3") == nil and owner.state["screen.dp-3.scale"] == nil)
+
+local sharing = fresh()
+local other = { name = "DP-7", description = "Monitor C", width = 2560, height = 1440, scale = 1, refresh_rate = 144 }
+local attached = { EXT_A }
+hl.get_monitors = function() return attached end
+hl.monitor({output = "desc:Monitor", mode = "2560x1440@144", scale = 1})
+assert(kuwai.screen("DP-5", "scale", "1.5"):find("scale 1.5"))
+local expire = timers[#timers]
+attached = { EXT_A, other }
+assert(not sharing.pending_snapshot("DP-5"))
+expire()
+assert(scales["DP-5"] == 1, "a newly shared rule must restore the visible output after expiry")
+
 print("display settings pass")

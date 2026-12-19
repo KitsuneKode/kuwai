@@ -1,18 +1,3 @@
-// Cleanup: what your agents carry and don't use, and the leftovers on disk
-// (bin/kuwai-cleanup). One big number first (Clove's pattern: the cost you
-// didn't know you were paying), then the list, then one action.
-//
-//   Cleanup                                          30 days · 90 · 180
-//   7,262
-//   tokens every session spends listing 102 skills nobody called in 30 days
-//   ▢ next-partial-prefetching-optimizer   Claude, Codex          89
-//   …
-//   Leftovers   AUR build scratch  6.1 GB   [Move to Trash]
-//   [Move 14 to Trash]                                    ⟲ Put back
-//
-// Nothing is deleted: the Trash, with the skills' links recorded so Put back
-// restores both. Keys: ↑↓ choose, Space mark, ⌫ move the marked (press twice),
-// U put back, Esc back.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -32,7 +17,7 @@ FocusScope {
     focus: true
     implicitWidth: Theme.panelM
     implicitHeight: view === "projects" ? projects.y + projects.implicitHeight : view === "caches" ? caches.y + caches.implicitHeight + 10 : col.y + col.implicitHeight + 20
-    property string view: "skills"
+    property string view: "leftovers"
     function takeView() { if (Island.cleanupView) { view = Island.cleanupView; Island.cleanupView = ""; } }
     Connections { target: Island; function onCleanupViewChanged() { cp.takeView(); } }
 
@@ -46,31 +31,70 @@ FocusScope {
     property int sel: 0
     property bool keyboard: false
     property Item hoverRow: null
-    property bool confirm: false
+    readonly property bool recovering: view === "recovery"
+    readonly property var batches: report?.recovery || []
+    readonly property var downloads: report?.leftovers || []
+    readonly property var reviewRows: recovering ? batches : downloads.filter(r => r.safe).concat(downloads.filter(r => !r.safe))
+    property bool pendingRefresh: false
+    function cached() {
+        const saved = PanelCache.get("cleanup-" + days);
+        return saved?.version === 2 ? saved : null;
+    }
+    onViewChanged: { if (ask.visible) ask.reject(); keyboard = false; }
+    onReportChanged: {
+        if (ask.visible) ask.reject();
+        marked = ({});
+        sel = 0;
+    }
+    ConfirmationDialog {
+        id: ask
+        parent: cp
+        property var args: []
+        property string what: ""
+        confirmLabel: "Move to Trash"
+        onConfirmed: if (!cp.acting && args.length) cp.act(args, false, what)
+    }
+    function askMove(title, detail, args, what) {
+        if (acting || ask.visible || !args.length) return;
+        ask.title = title;
+        ask.message = detail;
+        ask.args = args;
+        ask.what = what;
+        ask.open();
+    }
+    function reviewMove(item) {
+        if (!item.safe || !item.identities || !item.paths.length) return;
+        const args = ["trash-path", "--checked", String(days)];
+        item.paths.forEach((p, i) => args.push(p, item.identities[i]));
+        askMove("Move " + item.label + " to Trash?", item.detail + ". Space stays used until you empty Trash.", args, item.label);
+    }
     property string status: ""
     property bool canPutBack: false
     readonly property var rows: report && report.unused ? report.unused : []
     readonly property string phase: error !== "" ? "error" : !report ? "loading" : report.skills === 0 ? "empty" : "content"
 
     function load(fresh) {
+        if (reader.running) { pendingRefresh = true; return; }
         loading = true;
         error = "";
         reader.command = [Paths.bin + "/kuwai-cleanup", "--days", String(days)].concat(fresh ? ["--fresh"] : []);
         reader.running = true;
     }
-    Component.onCompleted: { takeView(); if (!report) report = PanelCache.get("cleanup-" + days); load(false); watch(); }
-    onDaysChanged: { marked = ({}); confirm = false; report = PanelCache.get("cleanup-" + days); load(false); }
+    Component.onCompleted: { takeView(); if (!report) report = cached(); load(false); watch(); }
+    onDaysChanged: { marked = ({}); report = cached(); load(false); }
 
     Process {
         id: reader
         stdout: StdioCollector {
             onStreamFinished: {
-                try { const fresh = JSON.parse(text); if (!cp.report) cp.sel = 0; cp.report = fresh; PanelCache.put("cleanup-" + cp.days, fresh); }
+                try { const fresh = JSON.parse(text); if (fresh.days === cp.days && fresh.version === 2) { cp.report = fresh; PanelCache.put("cleanup-" + fresh.days, fresh); } }
                 catch (e) { if (!cp.report) cp.error = "Couldn't read the report"; }
                 cp.loading = false;
             }
         }
-        onExited: code => { if (code !== 0) { if (!cp.report) cp.error = "Couldn't look through your agents' skills"; cp.loading = false; } }
+        onExited: code => {
+            if (cp.pendingRefresh) { cp.pendingRefresh = false; Qt.callLater(() => cp.load(true)); return; }
+            if (code !== 0) { if (!cp.report) cp.error = "Couldn't look through your agents' skills"; cp.loading = false; } }
     }
     property var job: null
     property bool starting: false
@@ -99,47 +123,50 @@ FocusScope {
                 cp.status = Jobs.cleanupNote(cp.job);
                 cp.canPutBack = Jobs.cleanupPutBack(cp.job);
                 cp.marked = ({});
-                cp.confirm = false;
+                acker.command = [Paths.bin + "/kuwai-job", "ack", "cleanup", cp.job.id];
                 acker.running = true;
                 cp.load(true);
             }
         }
     }
     Timer { id: again; interval: 1000; onTriggered: cp.watch() }
-    Process { id: acker; command: [Paths.bin + "/kuwai-job", "ack", "cleanup"] }
+    Process { id: acker }
     function act(args, putBack, what) {
         if (acting) return;
         starting = true;
-        starter.command = [Paths.bin + "/kuwai-job", "start", "cleanup", Jobs.cleanupLabel(putBack, what), "--", Paths.bin + "/kuwai-cleanup"].concat(args);
+        starter.command = [Paths.bin + "/kuwai-job", "start", "cleanup", ["keep", "unkeep"].includes(args[0]) ? "pin:" + what : Jobs.cleanupLabel(putBack, what), "--", Paths.bin + "/kuwai-cleanup"].concat(args);
         starter.running = true;
     }
     function toggle(name) {
+        if (!rows.some(r => r.name === name && !r.kept)) return;
         const m = Object.assign({}, marked);
         if (m[name]) delete m[name]; else m[name] = true;
         marked = m;
-        confirm = false;
     }
     function markAll() {
-        const all = rows.length > 0 && markedCount === rows.length;
+        const all = markedCount > 0 && markedCount === rows.filter(r => !r.kept).length;
         const m = {};
-        if (!all) for (const r of rows) m[r.name] = true;
+        if (!all) for (const r of rows) if (!r.kept) m[r.name] = true;
         marked = m;
-        confirm = false;
     }
     function trashMarked() {
         if (!markedCount || acting) return;
-        if (!confirm) { confirm = true; return; }
-        const names = Object.keys(marked);
-        const chosen = rows.filter(r => marked[r.name]);
-        const paths = [].concat(...chosen.map(r => r.paths || [r.path]));
-        act(["trash"].concat(paths), false, names.length === 1 ? names[0] : names.length + " skills");
+        const chosen = rows.filter(r => marked[r.name] && !r.kept && r.identity && r.path);
+        if (chosen.length !== markedCount) { status = "Refresh and review the selection again"; return; }
+        const what = chosen.length === 1 ? chosen[0].name : chosen.length + " skills";
+        const args = ["trash", "--checked", String(days)];
+        chosen.forEach(r => args.push(r.path, r.identity));
+        askMove("Move " + what + " to Trash?", "The selected skills will no longer be available. Restore them in Recovery.", args, what);
     }
-    function num(n) { return Number(n || 0).toLocaleString(Qt.locale("en_US"), "f", 0); }
     function gb(b) { return Sizes.bytes(b); }
 
     Keys.onPressed: e => {
         Island.noteKey();
-        if (e.key === Qt.Key_Escape && confirm) { confirm = false; e.accepted = true; return; }
+        if (ask.visible) return;
+        if (e.isAutoRepeat && [Qt.Key_Backspace, Qt.Key_Delete, Qt.Key_Space, Qt.Key_U, Qt.Key_A].includes(e.key)) { e.accepted = true; return; }
+        if (e.key === Qt.Key_U && !e.modifiers && (canPutBack || batches.length)) {
+            view = "recovery"; e.accepted = true; return;
+        }
         if ((e.key === Qt.Key_Tab || e.key === Qt.Key_Backtab) && (e.modifiers & Qt.ControlModifier)) {
             const ids = viewSwitch.options.map(o => o.id);
             const back = e.key === Qt.Key_Backtab || (e.modifiers & Qt.ShiftModifier);
@@ -153,7 +180,6 @@ FocusScope {
         if (Nav.navigates(e.key) && !(e.modifiers & (Qt.ControlModifier | Qt.AltModifier))) sel = Math.max(0, Nav.move(e.key, sel, rows.length, { page: 8 }));
         else if (e.key === Qt.Key_Space && rows[sel]) toggle(rows[sel].name);
         else if (e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) trashMarked();
-        else if (e.key === Qt.Key_U && canPutBack) act(["restore"], true, "");
         else return;
         list.positionViewAtIndex(sel, ListView.Contain);
         e.accepted = true;
@@ -170,8 +196,10 @@ FocusScope {
     Segmented {
         id: viewSwitch
         x: Theme.s5; y: cp.inStrip ? Theme.s2 : head.y + head.height + Theme.s3
-        options: [{ id: "skills", label: "Skills" }, { id: "projects", label: "Idle projects" }, { id: "caches", label: "Caches" }]
-            .concat(cp.report && cp.report.leftovers && cp.report.leftovers.length ? [{ id: "leftovers", label: "Leftovers" }] : [])
+        width: Math.min(implicitWidth, cp.width - Theme.s5 * 2)
+        label: "Cleanup section"
+        options: [{ id: "leftovers", label: "Review" }, { id: "projects", label: "Projects" },
+                  { id: "caches", label: "Caches" }, { id: "skills", label: "Skills" }, { id: "recovery", label: "Recovery" }]
         current: cp.view
         onPicked: id => cp.view = id
     }
@@ -182,6 +210,7 @@ FocusScope {
         x: below ? 20 : cp.width - 20 - width
         y: below ? viewSwitch.y + viewSwitch.height + Theme.s2 : viewSwitch.y
         options: [{ id: "30", label: "30 days" }, { id: "90", label: "90" }, { id: "180", label: "180" }]
+        label: "Usage period"
         current: String(cp.days)
         onPicked: id => cp.days = Number(id)
     }
@@ -204,7 +233,7 @@ FocusScope {
     Column {
         id: col
         x: 20; y: (daysSwitch.visible && daysSwitch.below ? daysSwitch.y + daysSwitch.height : viewSwitch.y + viewSwitch.height) + 10
-        visible: cp.view === "skills" || cp.view === "leftovers"
+        visible: cp.view === "skills" || cp.view === "leftovers" || cp.recovering
         width: cp.width - 40
         spacing: 14
 
@@ -228,33 +257,17 @@ FocusScope {
                 radius: Theme.r2
             }
             Label {
-                // No number when there is none: a failed look showed "0" in the
-                // big face, which reads as "nothing to clean".
-                visible: cp.phase === "content"
-                text: cp.num(cp.report ? cp.report.unusedTokens : 0)
-                size: Theme.tClock * 2 - 8; weight: Theme.wBold; rounded: true
-                tabular: true
-            }
-            Ui.EmptyState {
-                visible: cp.phase === "empty"
-                width: parent.width
-                topPadding: 8; bottomPadding: 8
-                icon: "atom"
-                title: "No agent skills yet"
-                body: "Skills your agents never use show up here, with what they cost each session."
+                width: parent.width; wrapMode: Text.Wrap
+                text: !cp.report ? "Checking skill usage…" : cp.phase === "empty" ? "No installed skills"
+                    : cp.rows.length ? cp.rows.length + " with no recorded use in " + cp.days + " days" : "No skills to review"
+                size: Theme.tHeadline; weight: Theme.wSemibold
             }
             Label {
-                visible: cp.phase === "loading" || cp.phase === "content"
-                width: parent.width
-                wrapMode: Text.Wrap
-                text: !cp.report ? "Reading your agents' transcripts…"
-                    : cp.report.unused.length === 0 ? "tokens: every skill was used in the last " + cp.days + " days. Nothing to clear."
-                    : "tokens each session spends on " + cp.report.unused.length + " skills unused in " + cp.days + " days · "
-                      + cp.num(cp.report.listTokens) + " for all " + cp.report.skills
+                width: parent.width; wrapMode: Text.Wrap
+                text: cp.report?.coverage || "Usage estimates depend on available history."
                 size: Theme.tSub; color: Theme.textSecondary
             }
         }
-
         // ── The skills nobody used ──────────────────────────────────────
         // More that way: the rows fade, and a thumb shows while it scrolls.
         Column {
@@ -271,7 +284,7 @@ FocusScope {
             width: parent.width
             // Room for the leftovers and the action under it (the island has a ceiling).
             height: Math.min(contentHeight, Math.max(Theme.sp(44) + 2, Island.room(cp.inStrip) - col.y - Theme.s5
-                                - theNumber.height - (leftovers.visible ? leftovers.height + col.spacing : 0) - action.height - 2 * col.spacing))
+                                - theNumber.height - action.height - 2 * col.spacing))
             clip: true
             spacing: 2
             boundsBehavior: Flickable.StopAtBounds
@@ -290,7 +303,7 @@ FocusScope {
                 width: list.width
                 height: Theme.sp(44)
                 Accessible.role: Accessible.CheckBox
-                Accessible.name: modelData.name + ", " + modelData.tokens + " tokens a session" + (on ? ", marked" : "")
+                Accessible.name: modelData.name + ", " + modelData.tokens + " estimated tokens" + (on ? ", marked" : "")
                 Accessible.checked: on
                 Accessible.checkable: true
                 Accessible.selected: cp.sel === row.index
@@ -324,7 +337,7 @@ FocusScope {
                 Label {
                     id: cost
                     anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
-                    text: row.modelData.tokens + " tokens"
+                    text: "≈ " + row.modelData.tokens + " tokens"
                     size: Theme.tSub; color: Theme.textSecondary
                     tabular: true
                 }
@@ -341,75 +354,48 @@ FocusScope {
             }
         }
 
-        // ── Leftovers on disk ───────────────────────────────────────────
-        Column {
-            id: leftovers
-            visible: cp.view === "leftovers" && !!cp.report && cp.report.leftovers.length > 0
+        ScrollFade { flickable: review }
+        CleanupReview {
+            id: review
+            owner: cp
+            visible: cp.view !== "skills" && cp.phase !== "error"
             width: parent.width
-            spacing: 6
-            Label { leftPadding: 10; text: "Leftovers"; size: Theme.tFootnote; weight: Theme.wSemibold; color: Theme.textTertiary }
-            Repeater {
-                model: cp.report ? cp.report.leftovers : []
-                delegate: Item {
-                    id: lo
-                    required property var modelData
-                    width: parent.width
-                    height: Math.max(Theme.sp(36), loText.implicitHeight + Theme.s2)
-                    Column {
-                        id: loText
-                        anchors { left: parent.left; leftMargin: 10; right: loAct.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
-                        spacing: 1
-                        Label { width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; text: lo.modelData.label + "  ·  " + cp.gb(lo.modelData.bytes); size: Theme.tBody; weight: Theme.wMedium }
-                        Label { width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight; text: lo.modelData.detail; size: Theme.tFootnote; color: Theme.textTertiary }
-                    }
-                    Ui.Button {
-                        id: loAct
-                        anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
-                        kind: "secondary"
-                        text: lo.modelData.safe ? "Move to Trash" : "Show"
-                        onClicked: lo.modelData.safe ? cp.act(["trash-path"].concat(lo.modelData.paths), false, lo.modelData.label.toLowerCase())
-                                                     : Apps.open(lo.modelData.paths[0])
-                    }
-                }
-            }
+            available: Math.max(Theme.sp(80), Island.room(cp.inStrip) - col.y - Theme.s5 - (action.visible ? action.height + col.spacing : 0))
         }
-
-        Item {
+        Row {
             id: action
-            visible: cp.view === "skills" && cp.phase === "content"
+            visible: cp.view === "skills" || cp.status !== "" || cp.acting
             width: parent.width
-            height: Theme.sp(34)
+            spacing: Theme.s2
             Ui.Button {
-                anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                visible: cp.markedCount > 0
-                kind: cp.confirm ? "danger" : "primary"
-                text: cp.confirm ? "Press again to move " + cp.markedCount + " to the Trash" : "Move " + cp.markedCount + " to Trash"
+                visible: cp.view === "skills" && cp.markedCount > 0
+                enabled: !cp.acting
+                text: "Review " + cp.markedCount
                 onClicked: cp.trashMarked()
             }
             Label {
-                anchors { left: parent.left; right: actionRight.left; rightMargin: Theme.s3; verticalCenter: parent.verticalCenter }
-                elide: Text.ElideRight
-                visible: cp.markedCount === 0
-                text: cp.status || (cp.rows.length ? "Click a skill (or Space) to mark it" : "")
-                size: Theme.tFootnote; color: Theme.textTertiary
+                visible: !(cp.view === "skills" && cp.markedCount > 0)
+                width: Math.max(0, action.width - (markButton.visible ? markButton.width + action.spacing : 0)
+                    - (recover.visible ? recover.width + action.spacing : 0))
+                height: Math.max(Theme.controlMin, Theme.sp(34))
+                verticalAlignment: Text.AlignVCenter
+                wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
+                text: cp.status || (cp.acting ? "Checking…" : cp.rows.length && cp.view === "skills" ? "Space to select" : "")
+                size: Theme.tFootnote; color: Theme.textSecondary
             }
-            Row {
-                id: actionRight
-                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                spacing: Theme.s2
-                Ui.Button {
-                    visible: cp.rows.length > 1
-                    kind: "quiet"
-                    text: cp.markedCount === cp.rows.length ? "Mark none" : "Mark all " + cp.rows.length
-                    onClicked: cp.markAll()
-                }
-                Ui.Button {
-                    visible: cp.canPutBack
-                    kind: "secondary"
-                    glyph: "arrow-counter-clockwise"
-                    text: "Put back"
-                    onClicked: cp.act(["restore"], true, "")
-                }
+            Ui.Button {
+                id: markButton
+                visible: cp.view === "skills" && cp.rows.length > 1
+                kind: "quiet"
+                text: cp.markedCount ? "Clear selection" : "Select all"
+                onClicked: if (cp.markedCount) cp.marked = ({}); else cp.markAll()
+            }
+            Ui.Button {
+                id: recover
+                visible: !cp.recovering && cp.canPutBack && !cp.markedCount
+                text: "Undo"
+                enabled: !cp.acting
+                onClicked: cp.act(["restore"], true, "")
             }
         }
     }

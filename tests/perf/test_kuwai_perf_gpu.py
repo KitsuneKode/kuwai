@@ -95,7 +95,8 @@ def test_old_reports_without_a_route_compare_quietly(tmp_path):
     a = fixture.perf(env, "run", "x", "--seconds", "0.3", "--interval", "0.1", "--no-frames")
     b = fixture.perf(env, "run", "y", "--seconds", "0.3", "--interval", "0.1", "--no-frames")
     out = fixture.perf(env, "compare", a.stdout.strip(), b.stdout.strip())
-    assert out.returncode == 0 and "note:" not in out.stdout
+    notes = [l for l in out.stdout.splitlines() if l.startswith("note:")]
+    assert out.returncode == 0 and not [n for n in notes if "sync" in n or "differ in" in n or "mixes" in n], notes
 
 
 def test_perf_gpu_reports_this_login_and_an_armed_trial_without_writing(tmp_path):

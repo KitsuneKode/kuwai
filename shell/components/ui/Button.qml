@@ -66,7 +66,7 @@ FocusScope {
     }
     Component.onDestruction: ControlRegistry.unregisterControl(b._regId)
 
-    implicitHeight: Theme.sp(34)
+    implicitHeight: Math.max(Theme.controlMin, Theme.sp(34))
     implicitWidth: kind === "quiet" ? (iconOnly ? implicitHeight : quiet.implicitWidth) : raised.implicitWidth
 
     RaisedButton {
@@ -111,7 +111,7 @@ FocusScope {
         Accessible.name: b.label || b.text
         Accessible.description: b.busy ? "busy" : ""
         Accessible.onPressAction: if (b.enabled) b.request(true, "program", "person")
-        Keys.onPressed: e => { if (b.enabled && (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) { b.request(true, "key", "person"); e.accepted = true; } }
+        Keys.onPressed: e => { if (b.enabled && (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) { if (!e.isAutoRepeat) b.request(true, "key", "person"); e.accepted = true; } }
         FocusRing {}
     }
     Tip { text: b.label; shown: b.iconOnly && b.label !== "" && qArea.containsMouse; below: true }

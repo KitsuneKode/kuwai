@@ -161,8 +161,8 @@ Item {
         name: "sys"
         stateKey: Alerts.active.length ? Alerts.active[0].level + Alerts.active[0].id : ""
         panel: "system"
-        tone: Alerts.active.length ? (Alerts.active[0].level === "crit" ? Theme.red : Theme.orange) : "transparent"
-        attention: Alerts.active.length > 0
+        tone: Alerts.active.some(a => a.level === "crit") ? Theme.red : Alerts.active.length && !split.quiet ? Theme.orange : "transparent"
+        attention: Alerts.active.some(a => !split.quiet || a.level === "crit")
         dismissible: true
         hasAlt: true
         onDismissed: { split.sysHidden = split.sysKey; split.stopLinger("sys"); }
@@ -307,7 +307,7 @@ Item {
         name: "limits"
         panel: "usage"
         stateKey: split.limitActive ? (split.limitActive.key + ":" + split.limitActive.tone + ":" + split.shownLimitList.length) : ""
-        tone: split.limitTint
+        tone: split.quiet ? "transparent" : split.limitTint
         attention: false
         dismissible: true
         carousel: split.shownLimitList.length > 1
@@ -331,7 +331,7 @@ Item {
                         const key = String((p && p.brand) || (p && p.name) || k);
                         if (seen.has(key)) continue;
                         seen.add(key);
-                        out.push({ source: (p && p.brand) || "", icon: "timer", edge: out.length === 0 ? split.limitTint : "" });
+                        out.push({ source: (p && p.brand) || "", icon: "timer", edge: !split.quiet && out.length === 0 ? split.limitTint : "" });
                     }
                     return out;
                 }
@@ -343,7 +343,7 @@ Item {
                 size: Theme.tSub
                 weight: Theme.wSemibold
                 tabular: true
-                color: split.limitActive && split.limitActive.tone === "out" ? Theme.redText : split.limitTint
+                color: split.quiet ? Theme.textSecondary : split.limitActive && split.limitActive.tone === "out" ? Theme.redText : split.limitTint
             }
         }
     }

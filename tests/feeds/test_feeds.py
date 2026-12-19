@@ -385,3 +385,17 @@ def test_dry_run_logs_shapes_not_text(rf, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "Salary" not in out and "offer" not in out
     assert "<title, 13 chars>" in out
+
+
+def test_empty_plain_sign_in_falls_back_to_visible_html_cells(rf):
+    from email.message import EmailMessage
+    msg = EmailMessage()
+    msg["Subject"] = "Sign in to Example"
+    msg["From"] = "Example <noreply@example.org>"
+    msg.set_content(" ")
+    msg.add_alternative('<p>Sign-in request</p><p>Enter this code where you started signing in.</p>'
+                        '<table><tr><td>W</td><td>Q</td><td>Z</td><td>T</td><td>R</td><td>P</td></tr></table>'
+                        '<a href="https://example.org/private">Confirm sign in</a>', subtype="html")
+    card = rf.mail_card(msg.as_bytes(), msg.as_bytes())
+    assert "W Q Z T R P" in card["snippet"]
+    assert "private" not in card["full"]

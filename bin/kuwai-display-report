@@ -32,7 +32,9 @@ CTRL_RE = re.compile(r"[\x00-\x1f\x7f]+")
 
 DISCLAIMER = (
     "Estimates use compositor modes and reported screen dimensions. The "
-    "white point, gamut and tone response are unmeasured."
+    "white point, gamut and tone response are unmeasured: kuwai display profile "
+    "verify --screen NAME --measurements FILE.ti3 compares a colorimeter read with "
+    "the profile. Delivered frame pacing is measured by kuwai perf run CASE --gate."
 )
 
 

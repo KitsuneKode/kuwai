@@ -28,3 +28,22 @@ describe("words", () => {
     expect(R.reasons(null)).toBe("");
   });
 });
+
+describe("ask only when a restart would help", () => {
+  test("a new update offers a choice, an unrelated completion stays quiet", () => {
+    expect(R.outcome({ ok: true, restart: true, restartNew: true })).toBe("restart");
+    expect(R.outcome({ ok: true, restart: true, restartNew: false })).toBe("");
+    expect(R.outcome({ ok: true, restartWhy: ["graphics drivers"] })).toBe("restart");
+    expect(R.outcome({ ok: true, restartWhy: ["Quickshell", "Hyprland"] })).toBe("session");
+    expect(R.pending({ boot: "a", why: ["Quickshell"] }, "a")).toBeNull();
+  });
+  test("incomplete jobs and boot warnings never offer an immediate restart", () => {
+    for (const state of [{ok:false}, {ok:true, partial:true}, {ok:true, unknown:true}])
+      expect(R.outcome({ ...state, restart: true })).toBe("");
+    expect(R.outcome({ ok: true, restart: true, warnings: "the initramfs may not have built" })).toBe("review");
+    expect(R.outcome({ ok: false, restartReview: true })).toBe("review");
+    const saved = { boot: "a", review: true };
+    expect(R.reasons(R.pending(saved, "a"))).toContain("before restarting");
+    expect(R.pending(saved, "b")).toBeNull();
+  });
+});

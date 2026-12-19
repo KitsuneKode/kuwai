@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import {
     DEFAULT_ROLLBACK_SECONDS,
+    observedRollback,
+    samePreview,
     beginRollback,
     confirmRollback,
     emptyRollback,
@@ -97,4 +99,19 @@ describe("persistent display rollback state machine", () => {
         expect(display).toContain('Moments.dropCardByKey("display-rollback")');
         expect(display).toContain('key: "display-rollback"');
     });
+});
+
+test("compositor deadlines survive a late shell start and each output keeps its own generation", () => {
+    const rows = [
+        {name:"DP-3", pending:true, changeId:"90", deadline:110},
+        {name:"eDP-1", pending:true, changeId:"92", deadline:115}
+    ];
+    const offer = observedRollback(rows, 107000);
+    expect(samePreview(offer, observedRollback(rows, 109990))).toBe(true);
+    expect(samePreview(offer, observedRollback(rows, 110000))).toBe(false);
+    expect(samePreview(offer, observedRollback([{...rows[0], changeId:"93"}, rows[1]], 109000))).toBe(false);
+    expect(observedRollback(rows, 107000).secondsLeft).toBe(3);
+    expect(observedRollback(rows, 110000).snapshots).toEqual({"eDP-1": {mode:"92"}});
+    expect(observedRollback(rows, 115000).active).toBe(false);
+    expect(observedRollback([{...rows[0], changeId:""}], 100000).active).toBe(false);
 });

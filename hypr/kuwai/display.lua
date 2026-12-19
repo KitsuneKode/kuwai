@@ -741,7 +741,7 @@ local function apply_override(m, preset_only)
 end
 
 local pending_snapshots = {}
-local pending_gen = 0
+local pending_gen = tonumber(K.state.display_generation) or 0
 
 local function save_rollback(k, snap)
 	if not snap then
@@ -769,14 +769,30 @@ end
 
 recover_pending_rollbacks()
 
+local function discard_preview(k, snap)
+	K.set_state(k .. ".scale", snap.scale)
+	K.set_state(k .. ".rate", snap.rate)
+	pending_snapshots[k] = nil
+	save_rollback(k, nil)
+end
+
 local function arm_rollback_timer(name, k, gen)
+	local snap = pending_snapshots[k]
+	snap.gen, snap.name, snap.deadline = gen, name, os.time() + 16
+	K.set_state("display_generation", tostring(gen))
 	if type(hl.timer) ~= "function" then
 		return
 	end
 	hl.timer(function()
 		local cur = pending_snapshots[k]
 		if cur and cur.gen == gen then
-			kuwai.screen(name, "revert")
+			if D.pending_snapshot(name) == cur then
+				kuwai.screen(name, "revert", tostring(gen))
+			else
+				discard_preview(k, cur)
+				local monitor = screen_named(name)
+				if monitor and not D.pending_snapshot(name) then apply_override(monitor) end
+			end
 		end
 	end, { timeout = 16000, type = "oneshot" })
 end
@@ -800,6 +816,37 @@ function kuwai.screen(name, field, value)
 	local k = screen_key(m, rule_for(m), mons)
 	local prev_scale = K.state[k .. ".scale"]
 	local prev_rate = K.state[k .. ".rate"]
+	local current = pending_snapshots[k]
+	local function preview_mode(scale, rate)
+		if type(hl.timer) ~= "function" then return "preview timer unavailable" end
+		pending_gen = pending_gen + 1
+		if not current then
+			pending_snapshots[k] = { scale = prev_scale, rate = prev_rate, gen = pending_gen }
+			save_rollback(k, pending_snapshots[k])
+		end
+		K.set_state(k .. ".scale", scale)
+		K.set_state(k .. ".rate", rate)
+		local ok, applied = apply_override(m)
+		if not ok then
+			K.set_state(k .. ".scale", prev_scale)
+			K.set_state(k .. ".rate", prev_rate)
+			if not current then
+				pending_snapshots[k] = nil
+				save_rollback(k, nil)
+			end
+			return "couldn't apply it to " .. name
+		end
+		arm_rollback_timer(name, k, pending_gen)
+		return name .. ": " .. tostring(applied.mode) .. " · scale " .. tostring(applied.scale)
+	end
+	if field == "confirm" or field == "revert" then
+		if not current then return "no pending change on " .. name end
+		if value and value ~= "" and tostring(current.gen) ~= value then return "stale display change" end
+		if field == "confirm" and os.time() >= current.deadline then
+			kuwai.screen(name, "revert", tostring(current.gen))
+			return "expired display change"
+		end
+	end
 	if field == "confirm" then
 		pending_snapshots[k] = nil
 		save_rollback(k, nil)
@@ -837,27 +884,9 @@ function kuwai.screen(name, field, value)
 		if not n or n < 0.5 or n > 3 then
 			return "scale takes 0.5 to 3"
 		end
-		local had_snapshot = pending_snapshots[k] ~= nil
-		pending_gen = pending_gen + 1
-		if not had_snapshot then
-			pending_snapshots[k] = { scale = prev_scale, rate = prev_rate, gen = pending_gen }
-			save_rollback(k, pending_snapshots[k])
-		else
-			pending_snapshots[k].gen = pending_gen
-		end
-		K.set_state(k .. ".scale", ("%.12g"):format(n))
-		local ok, applied = apply_override(m)
-		if not ok then
-			K.set_state(k .. ".scale", prev_scale)
-			K.set_state(k .. ".rate", prev_rate)
-			if not had_snapshot then
-				pending_snapshots[k] = nil
-				save_rollback(k, nil)
-			end
-			return "couldn't apply it to " .. name
-		end
-		arm_rollback_timer(name, k, pending_gen)
-		return name .. ": " .. tostring(applied.mode) .. " · scale " .. tostring(applied.scale)
+		return preview_mode(("%.12g"):format(n), prev_rate)
+	elseif field == "preview" then
+		return preview_mode(nil, nil)
 	elseif field == "rate" then
 		local n, matched = tonumber(value), nil
 		for _, am in ipairs(m.available_modes or {}) do
@@ -876,27 +905,7 @@ function kuwai.screen(name, field, value)
 		local rate_str = math.abs(matched - math.floor(matched + 0.5)) < 0.01
 			and tostring(math.floor(matched + 0.5))
 			or (("%.2f"):format(matched):gsub("0+$", ""):gsub("%.$", ""))
-		local had_snapshot = pending_snapshots[k] ~= nil
-		pending_gen = pending_gen + 1
-		if not had_snapshot then
-			pending_snapshots[k] = { scale = prev_scale, rate = prev_rate, gen = pending_gen }
-			save_rollback(k, pending_snapshots[k])
-		else
-			pending_snapshots[k].gen = pending_gen
-		end
-		K.set_state(k .. ".rate", rate_str)
-		local ok, applied = apply_override(m)
-		if not ok then
-			K.set_state(k .. ".scale", prev_scale)
-			K.set_state(k .. ".rate", prev_rate)
-			if not had_snapshot then
-				pending_snapshots[k] = nil
-				save_rollback(k, nil)
-			end
-			return "couldn't apply it to " .. name
-		end
-		arm_rollback_timer(name, k, pending_gen)
-		return name .. ": " .. tostring(applied.mode) .. " · scale " .. tostring(applied.scale)
+		return preview_mode(prev_scale, rate_str)
 	elseif field == "icc" then
 		if value ~= "always" and value ~= "creator" then
 			return "icc takes always or creator"
@@ -911,7 +920,7 @@ function kuwai.screen(name, field, value)
 		end
 		return name .. ": profile " .. (want and "in SDR presets except Game" or "in Accurate presets only")
 	else
-		return "usage: scale N | rate HZ | reset | confirm | revert | icc always|creator"
+		return "usage: scale N | rate HZ | preview | reset | confirm | revert | icc always|creator"
 	end
 end
 
@@ -934,9 +943,10 @@ function kuwai.screens_json()
 			rs[i] = tostring(v)
 		end
 		local p = screen_profile(m, mons)
-		out[#out + 1] = ('{"name":%s,"description":%s,"size":"%d × %d","rate":%d,"scale":%.12g,"rates":[%s],"changed":%s,"pending":%s,"profile":%s,"profileSelected":%s,"profileUse":%s,"hdr":%s}'):format(
+		local snap = pending_snapshots[k]
+		out[#out + 1] = ('{"name":%s,"description":%s,"size":"%d × %d","rate":%d,"scale":%.12g,"rates":[%s],"changed":%s,"pending":%s,"changeId":"%d","deadline":%d,"profile":%s,"profileSelected":%s,"profileUse":%s,"hdr":%s}'):format(
 			K.json_str(m.name), K.json_str(m.description or ""), m.width or 0, m.height or 0, math.floor((m.refresh_rate or 0) + 0.5), m.scale or 1,
-			table.concat(rs, ","), tostring(K.state[k .. ".scale"] ~= nil or K.state[k .. ".rate"] ~= nil), tostring(pending_snapshots[k] ~= nil),
+			table.concat(rs, ","), tostring(K.state[k .. ".scale"] ~= nil or K.state[k .. ".rate"] ~= nil), tostring(snap ~= nil), snap and snap.gen or 0, snap and snap.deadline or 0,
 			tostring(p.found), tostring(p.selected), K.json_str(p.use), tostring(p.hdr))
 	end
 	return "[" .. table.concat(out, ",") .. "]"
@@ -978,7 +988,13 @@ local function refresh_cadence()
 	end, { timeout = 300, type = "oneshot" })
 end
 
-hl.on("monitor.removed", refresh_cadence)
+hl.on("monitor.removed", function(removed)
+	local name = type(removed) == "string" and removed or ((type(removed) == "table" or type(removed) == "userdata") and removed.name)
+	for k, snap in pairs(pending_snapshots) do
+		if snap.name == name or not screen_named(snap.name) then discard_preview(k, snap) end
+	end
+	refresh_cadence()
+end)
 hl.on("monitor.added", function(m)
 	if K.shutting_down then
 		return

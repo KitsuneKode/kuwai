@@ -27,7 +27,7 @@ Item {
     required property var bar
     implicitWidth: Theme.cardW
     implicitHeight: stacked ? Theme.s4 * 2 + words.implicitHeight + Theme.s3 + acts.implicitHeight : Math.max(84, words.implicitHeight + Theme.s5)
-    readonly property bool stacked: asks && width - mark.x - mark.width - 14 - 12 - acts.implicitWidth - 16 < Theme.sp(120)
+    readonly property bool stacked: (asks || kind === "update") && width - mark.x - mark.width - 14 - 12 - acts.implicitWidth - 16 < Theme.sp(120)
 
     readonly property string kind: item ? item.kind || "" : ""
     readonly property color tone: kind === "timer" || (kind === "update" && (!item || item.ok !== false)) ? Theme.green : Theme.orange
@@ -110,7 +110,7 @@ Item {
     }
     NumberAnimation { id: breath; target: card; property: "breathe"; from: 0; to: 1; duration: Theme.breathOutMs; easing.type: Easing.BezierSpline; easing.bezierCurve: card.ease }
 
-    HoverHandler { id: cardHover; onHoveredChanged: Moments.cardHeld = hovered }
+    HoverHandler { id: cardHover; onHoveredChanged: Moments.cardHeld = hovered || Island.cardKeys }
 
     // ── The mark ─────────────────────────────────────────────────────────
     Item {
@@ -155,7 +155,8 @@ Item {
     // ── What and when ────────────────────────────────────────────────────
     Column {
         id: words
-        y: Theme.s4
+        anchors.top: card.stacked ? parent.top : undefined
+        anchors.topMargin: Theme.s4
         anchors { left: mark.right; leftMargin: 14; right: card.stacked ? parent.right : acts.left; rightMargin: card.stacked ? 16 : 12; verticalCenter: card.stacked ? undefined : parent.verticalCenter }
         spacing: 3
         Label {
@@ -183,8 +184,12 @@ Item {
     // button (Stop ✕, Done ✓), grey like iOS's stop, or a meeting's labelled ● Record capsule.
     Row {
         id: acts
-        y: words.y + words.height + Theme.s3
-        anchors { right: parent.right; rightMargin: 16; verticalCenter: card.stacked ? undefined : parent.verticalCenter }
+        anchors {
+            right: parent.right; rightMargin: 16
+            top: card.stacked ? words.bottom : undefined
+            topMargin: Theme.s3
+            verticalCenter: card.stacked ? undefined : parent.verticalCenter
+        }
         spacing: 10
         opacity: card.actsIn
         transform: Translate { x: 6 * (1 - card.actsIn) }
@@ -211,7 +216,7 @@ Item {
             MouseArea { id: secArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: acts.answer("secondary") }
             id: secBtn
             activeFocusOnTab: visible && Island.cardKeys
-            Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { acts.answer("secondary"); e.accepted = true; } }
+            Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { if (!e.isAutoRepeat) acts.answer("secondary"); e.accepted = true; } }
             FocusRing {}
             Accessible.role: Accessible.Button
             Accessible.name: acts.a.secondary ? acts.a.secondary[0] : ""
@@ -220,13 +225,14 @@ Item {
         Rectangle {
             visible: !!acts.a.primary
             anchors.verticalCenter: parent.verticalCenter
-            width: card.asks ? record.implicitWidth + Theme.s5 : 40; height: 40; radius: 20
+            readonly property bool named: card.asks || (card.kind === "update" && acts.a.primary?.[0] === "Later")
+            width: named ? record.implicitWidth + Theme.s5 : 40; height: 40; radius: 20
             color: priArea.containsMouse ? Theme.knobHover : Theme.knob
             scale: priArea.pressed ? Theme.pressScaleSmall : 1
             Behavior on color { ColorAnimation { duration: Theme.colorMs } }
             Behavior on scale { NumberAnimation { duration: priArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
             Icon {
-                visible: !card.asks
+                visible: !priBtn.named
                 anchors.centerIn: parent
                 color: Theme.textPrimary
                 name: acts.a.primary ? ({ "Done": "check", "Keep": "check", "Next phase": "skip-forward" })[acts.a.primary[0]] || "x" : "x"
@@ -234,16 +240,16 @@ Item {
             }
             Row {
                 id: record
-                visible: card.asks
+                visible: priBtn.named
                 anchors.centerIn: parent
                 spacing: Theme.s2
-                Rectangle { anchors.verticalCenter: parent.verticalCenter; width: Theme.sp(Theme.s2 + 2); height: width; radius: width / 2; color: Theme.red }
+                Rectangle { visible: card.asks; anchors.verticalCenter: parent.verticalCenter; width: Theme.sp(Theme.s2 + 2); height: width; radius: width / 2; color: Theme.red }
                 Label { anchors.verticalCenter: parent.verticalCenter; text: acts.a.primary ? acts.a.primary[0] : ""; size: Theme.tCallout; weight: Theme.wSemibold }
             }
             MouseArea { id: priArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: acts.answer("primary") }
             id: priBtn
             activeFocusOnTab: visible && Island.cardKeys
-            Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { acts.answer("primary"); e.accepted = true; } }
+            Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { if (!e.isAutoRepeat) acts.answer("primary"); e.accepted = true; } }
             FocusRing {}
             Accessible.role: Accessible.Button
             Accessible.name: acts.a.primary ? acts.a.primary[0] : ""

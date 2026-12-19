@@ -5,6 +5,28 @@
  */
 export const DEFAULT_ROLLBACK_SECONDS = 15;
 
+/** @param {{name:string,pending:boolean,deadline:number,changeId:string}[]} rows */
+export function observedRollback(rows, now = Date.now()) {
+    let result = emptyRollback();
+    let left = Infinity;
+    for (const row of rows) {
+        if (!row.pending || !/^[A-Za-z0-9_-]+$/.test(row.name) || !/^[1-9][0-9]*$/.test(row.changeId)) continue;
+        const remaining = Math.ceil(row.deadline - now / 1000);
+        if (!Number.isFinite(remaining) || remaining <= 0) continue;
+        left = Math.min(left, remaining, DEFAULT_ROLLBACK_SECONDS);
+        result = beginRollback(result, row.name, "mode", row.changeId, left);
+    }
+    return result;
+}
+
+/** @param {RollbackState} offered @param {RollbackState} current */
+export function samePreview(offered, current) {
+    const names = Object.keys(offered.snapshots);
+    return offered.active && current.active && names.length > 0 &&
+        names.length === Object.keys(current.snapshots).length &&
+        names.every(name => !!offered.snapshots[name].mode && offered.snapshots[name].mode === current.snapshots[name]?.mode);
+}
+
 /** @returns {RollbackState} */
 export function emptyRollback() {
     return {

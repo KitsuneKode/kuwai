@@ -271,3 +271,133 @@ def test_easyeffects_is_started_only_through_its_user_unit(env):
     code, res = run(env, "start")
     assert code == 1 and res["reason"] == "no-unit"
     assert run(env, "status")[1]["unit"] is False
+
+
+@pytest.fixture
+def doctor(monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT / "lib"))
+    import kuwai_usb_audio
+    return kuwai_usb_audio
+
+
+def saved_usb():
+    digital = JA11.replace("analog-stereo", "iec958-stereo")
+    return {"order": [JA11, D07, digital], "devices": {
+        JA11: {"title": "FiiO JA11"}, D07: {"title": "D07"}, digital: {"title": "JA11 digital"}}}
+
+
+def test_usb_diagnosis_correlates_last_known_ports_and_drops_stale_errors(doctor):
+    text = """usb 1-9.4: Product: JadeAudio JA11
+usb 1-9.2: Product: Audiocular D07
+usb 1-9.4: device descriptor read/64, error -110
+usb 1-9-port2: unable to enumerate USB device"""
+    ports = doctor.history(text)
+    rows = doctor.diagnose(saved_usb(), {}, [], {}, ports)
+    assert [r["state"] for r in rows] == ["hub", "hub"]
+    assert rows[0]["lastPort"] == "1-9.4"
+    rows = doctor.diagnose(saved_usb(), {}, [], {}, doctor.history(text + "\nusb 1-9.2: Product: Mouse"))
+    assert [r["state"] for r in rows] == ["port", "absent"]
+    assert doctor.diagnose(saved_usb(), {}, [], {}, {})[0]["state"] == "absent"
+    assert doctor.diagnose(saved_usb(), {}, [], {}, {}, False)[0]["state"] == "unknown"
+
+
+def test_usb_diagnosis_reports_the_first_missing_layer(doctor):
+    usb = {"2-7": {"product": "JadeAudio JA11", "authorized": True, "card": None}}
+    def check(sinks=None, cards=None):
+        return doctor.diagnose(saved_usb(), sinks, cards or [], usb, {})[0]["state"]
+    assert check() == "driver"
+    usb["2-7"]["card"] = "0"
+    assert check() == "service"
+    assert check({}, [{"properties":{"api.alsa.card":"0"}, "active_profile":"off"}]) == "profile"
+    assert check({}, [{"properties":{"alsa.card":1}, "active_profile":"off"}]) == "output"
+    assert check({JA11: {}}) == "ready"
+    assert check({JA11.replace("analog-stereo", "iec958-stereo"): {}}) == "ready"
+    usb["2-7"]["authorized"] = False
+    assert check({}) == "unauthorized"
+    usb["1-2"] = dict(usb["2-7"])
+    assert check({}) == "ambiguous"
+    assert not doctor.matches("JA1", JA11)
+
+
+def test_usb_sysfs_mapping_keeps_device_identity_local(tmp_path, doctor):
+    usb, sound = tmp_path / "devices", tmp_path / "sound"
+    device = usb / "2-7.2"
+    interface = device / "2-7.2:1.0"
+    interface.mkdir(parents=True)
+    (device / "product").write_text("JadeAudio JA11\n")
+    (device / "serial").write_text("private-serial")
+    (sound / "card3").mkdir(parents=True)
+    (sound / "card3/device").symlink_to(interface)
+    found = doctor.hardware(usb, sound)
+    assert found["2-7.2"]["card"] == "3"
+    assert "private-serial" not in json.dumps(found)
+
+
+def test_usb_doctor_is_read_only_and_understands_reverse_journal(doctor, monkeypatch):
+    calls = []
+    def capture(args):
+        calls.append(args[0])
+        if args[0] == "journalctl":
+            assert "--reverse" in args
+            return "usb 1-9-port4: unable to enumerate USB device\nusb 1-9.4: Product: JadeAudio JA11"
+        assert args == ["pactl", "-f", "json", "list", "cards"]
+        return "[]"
+    monkeypatch.setattr(doctor, "capture", capture)
+    monkeypatch.setattr(doctor, "hardware", lambda: {})
+    out = doctor.report(saved_usb(), {})
+    assert out["devices"][0]["state"] == "port"
+    assert calls == ["journalctl", "pactl"]
+    assert JA11 not in json.dumps(out)
+
+
+def test_dac_retries_only_when_a_transient_layer_needs_to_settle(doctor, monkeypatch):
+    sleeps, probes = [], []
+    monkeypatch.setattr(doctor.time, "sleep", sleeps.append)
+    monkeypatch.setattr(doctor, "capture", lambda *a: "[]")
+    monkeypatch.setattr(doctor, "hardware", lambda: {"1-9.4": {"product": "JadeAudio JA11", "card": "3", "authorized": True}})
+    def refresh(timeout):
+        probes.append(timeout)
+        return {JA11: {}} if len(probes) == 2 else {}
+    result = doctor.report(saved_usb(), {}, refresh)
+    assert result["attempts"] == 3 and result["devices"][0]["state"] == "ready"
+    assert sleeps == [0.25, 0.75]
+    assert all(0 < t <= 1.5 for t in probes)
+    assert doctor.report(saved_usb(), {JA11: {}}, refresh)["attempts"] == 1
+    sleeps.clear()
+    assert doctor.report(saved_usb(), None, lambda t: None)["attempts"] == 4
+    assert sleeps == [0.25, 0.75, 1.5]
+
+
+def test_upstream_failures_shared_input_and_last_seen_port(doctor):
+    events = """usb 1-4: Product: JadeAudio JA11
+usb 1-9.4: Product: JadeAudio JA11
+usb 1-9: USB disconnect, device number 11
+usb 1-9: USB disconnect, device number 12
+usb 1-9-port2: cannot reset (err = -71)
+usb usb1-port9: Cannot enable. Maybe the USB cable is bad?"""
+    ports = doctor.history(events)
+    assert ports["1-9.2"]["failed"] is True
+    rows = doctor.diagnose(saved_usb(), {}, [], {"1-9.3": {"product": "Wireless Receiver", "hid": True}}, ports)
+    assert rows[0]["state"] == "hub" and rows[0]["lastPort"] == "1-9.4"
+    assert rows[0]["hubDisconnects"] == 2 and rows[0]["sharesHid"]
+    reordered = saved_usb()
+    reordered["order"].reverse()
+    assert doctor.diagnose(reordered, {}, [], {}, ports)[0]["deviceKey"] == rows[0]["deviceKey"]
+
+
+def test_probe_deadline_stops_further_retries(doctor, monkeypatch):
+    clock = iter([0, 9])
+    monkeypatch.setattr(doctor.time, "monotonic", lambda: next(clock))
+    monkeypatch.setattr(doctor, "capture", lambda *a: "[]")
+    monkeypatch.setattr(doctor, "hardware", lambda: {"1-3": {"product": "JadeAudio JA11", "card": None, "authorized": True}})
+    out = doctor.report(saved_usb(), {}, lambda t: pytest.fail("over budget"))
+    assert out["attempts"] == 1
+
+
+def test_diagnosis_child_process_has_parent_death_signal_and_timeout(doctor, monkeypatch):
+    def spawn(argv, **options):
+        assert argv == ["setpriv", "--pdeathsig", "KILL", "--", "fixture"]
+        assert options["timeout"] == 1
+        raise subprocess.TimeoutExpired(argv, 1)
+    monkeypatch.setattr(doctor.subprocess, "run", spawn)
+    assert doctor.capture(["fixture"], 1) is None

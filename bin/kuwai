@@ -15,7 +15,8 @@ command goes to the shell half, bin/kuwai-ctl (channel, promote, bar, notifs, ti
   kuwai display report [--json]   resolution, density, frame timing and playback rates by screen
   kuwai display profile           ICC profiles: where they go and which are selected
   kuwai display profile check FILE         validate an RGB display profile
-  kuwai display profile install SCREEN FILE   import a measured profile for this panel
+  kuwai display profile install SCREEN FILE [--any-panel]   import a measured profile
+  kuwai display profile verify --screen NAME [--measurements FILE.ti3]   check panel identity and accuracy
   kuwai play [URL]                open a URL (or clipboard link) in mpv
   kuwai wall [list|play|add|koipond|off …]   live wallpapers (kuwai wall --help)
   kuwai motion [full|reduced|off]
@@ -28,7 +29,7 @@ command goes to the shell half, bin/kuwai-ctl (channel, promote, bar, notifs, ti
                                   pin, install, update: --trust-clone (this checkout) or --stable (the clean stable one)
   kuwai system [status|sync [--stable|--tag REF]]   unified status and single-prompt sync for root-owned pieces
   kuwai feature [NAME on|off]     list / switch what kuwai does on its own
-  kuwai screen [NAME scale N|rate HZ|reset]  a screen's scale and refresh rate (over monitors.lua)
+  kuwai screen [NAME scale N|rate HZ|preview|reset]  a screen's scale and refresh rate (over monitors.lua)
   kuwai screen NAME icc always|creator      use its ICC in SDR presets except Game, or only in Accurate ones
   kuwai pointer SETTING VALUE     speed, accel, natural scrolling, tap, scroll speed, key repeat (kuwai pointer for the list)
   kuwai keyboard [LAYOUTS [VARIANTS]] [--switch alt-shift|caps|win-space|ctrl-shift|none]
@@ -45,6 +46,8 @@ command goes to the shell half, bin/kuwai-ctl (channel, promote, bar, notifs, ti
   kuwai fonts apply|restore|status   the interface font for GTK, Qt and Electron apps (kuwai fonts --help)
   kuwai disk [--json]             each disk: how full, its limit, how soon it gets there
   kuwai batch [--weight N] -- CMD run a build or an agent at low CPU weight: idle cores yes, the desktop first
+  kuwai perf pacing FILES [--require-presented]   check timing coverage and missed intervals
+  kuwai sound doctor [--json]     check saved USB audio outputs and connection problems
   kuwai perf gpu                  show the renderer, output wiring and sync path
   kuwai perf run CASE | ab A B | compare FILES   record memory pressure, swap, reclaim and frame times (kuwai perf --help)
   kuwai reload
@@ -332,9 +335,10 @@ cmd_screen() {
     [[ "$name" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "kuwai screen: a screen's name, like DP-3 (kuwai screen list)" >&2; return 2; }
     case $field in
         scale|rate) [[ "$value" =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "kuwai screen: $field takes a number" >&2; return 2; } ;;
-        reset|confirm|revert) value="" ;;
+        reset|preview) value="" ;;
+        confirm|revert) [[ -z "$value" || "$value" =~ ^[1-9][0-9]*$ ]] || return 2 ;;
         icc) [[ "$value" =~ ^(always|creator)$ ]] || { echo "kuwai screen: icc takes always or creator" >&2; return 2; } ;;
-        *) echo "usage: kuwai screen NAME scale 1.5 | rate 144 | reset | confirm | revert | icc always|creator   (kuwai screen list)" >&2; return 2 ;;
+        *) echo "usage: kuwai screen NAME scale 1.5 | rate 144 | preview | reset | confirm | revert | icc always|creator   (kuwai screen list)" >&2; return 2 ;;
     esac
     live || { echo "kuwai screen: needs the running session" >&2; return 1; }
     lua "return kuwai.screen('$name', '$field', '$value')"; echo
@@ -821,6 +825,10 @@ case ${1:-info} in
     disk) shift; if [ "${1:-}" = --json ]; then exec "$HERE/kuwai-storage" disks; else exec "$HERE/kuwai-storage" disks --text; fi ;;
     sandbox) shift; exec "$HERE/kuwai-sandbox-session" "$@" ;;
     batch) shift; exec "$HERE/kuwai-batch" "$@" ;;
+    sound)
+        if [ "${2:-}" = doctor ]; then shift; exec "$HERE/kuwai-sound" "$@"; fi
+        if [ "$#" -eq 1 ]; then exec "$HERE/kuwai-ctl" center sound; fi
+        exec "$HERE/kuwai-ctl" "$@" ;;
     perf) shift; exec "$HERE/kuwai-perf" "$@" ;;
     secrets) shift; exec "$HERE/kuwai-secrets" "$@" ;;
     update|updates) shift; exec "$HERE/kuwai-update" "$@" ;;

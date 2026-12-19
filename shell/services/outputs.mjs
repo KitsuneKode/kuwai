@@ -66,8 +66,9 @@ export function kindOf(props, name) {
     const p = props || {};
     const n = String(name || p["node.name"] || "");
     if (p["device.api"] === "bluez5" || p["api.bluez5.address"] || /^bluez_output\./.test(n)) return "bluetooth";
-    if (/hdmi|displayport|iec958/i.test(String(p["device.profile.name"] || "")) || /\.hdmi-/.test(n)) return "hdmi";
+    if (/hdmi|displayport/i.test(String(p["device.profile.name"] || "")) || /\.hdmi-/.test(n)) return "hdmi";
     if (p["device.bus"] === "usb" || /^alsa_output\.usb-/.test(n)) return "usb";
+    if (/iec958/i.test(String(p["device.profile.name"] || ""))) return "hdmi";
     if (p["device.bus"] === "pci" || p["device.form-factor"] === "internal" || /^alsa_output\.pci-/.test(n)) return "builtin";
     return "other";
 }
@@ -102,7 +103,7 @@ function round2(v) {
 /** @param {string} name @param {Record<string, unknown> | null | undefined} r @returns {OutputRecord | null} */
 function cleanRecord(name, r) {
     if (!r || typeof r !== "object") return null;
-    const kind = typeof r.kind === "string" && Object.prototype.hasOwnProperty.call(RANKS, r.kind) ? r.kind : "other";
+    const kind = /^alsa_output\.usb-.*\.iec958/.test(name) ? "usb" : typeof r.kind === "string" && Object.prototype.hasOwnProperty.call(RANKS, r.kind) ? r.kind : "other";
     const d = defaults(kind);
     /** @type {OutputRecord} */
     const out = {
@@ -121,7 +122,7 @@ function cleanRecord(name, r) {
 
 /** @param {unknown} name @returns {name is string} */
 export function validName(name) {
-    return typeof name === "string" && name.length > 0 && name.length <= 256 && !/[\/\0\n]/.test(name) && !isEffects(name);
+    return typeof name === "string" && name !== "auto_null" && name.length > 0 && name.length <= 256 && !/[\/\0\n]/.test(name) && !isEffects(name);
 }
 
 /** @param {unknown} p @returns {p is string} */
@@ -410,7 +411,7 @@ export function limitChoices() {
 
 /** @param {{ name: string, present: boolean, seen: number }} row @param {string} playing @param {number} now @returns {string} */
 export function status(row, playing, now) {
-    if (row.name === playing) return "Playing";
+    if (row.present && row.name === playing) return "Playing";
     if (row.present) return "Connected";
     if (!row.seen) return "Not connected";
     return "Not connected · " + ago(now - row.seen);
@@ -451,6 +452,25 @@ export function handoffNote(dev, state) {
 export const ASKS = ["bluetooth", "usb"];
 export const CHURN_MS = 2000;
 export const REAPPEAR_MS = 5000;
+export const USB_RESET_MS = 8000;
+
+/** @param {{name:string,to:string,at:number}|null} lost @param {OutputDevice} d @param {string} current @param {number} now */
+export function returningUsb(lost, d, current, now) {
+    return !!lost && d.kind === "usb" && d.name === lost.name && current === lost.to
+        && now >= lost.at && now - lost.at < USB_RESET_MS;
+}
+
+/** @param {string} name */
+export function usbBase(name) {
+    return String(name || "").replace(/\.(?:analog|iec958|pro-output|hdmi|digital)[-.].*$/, "");
+}
+
+/** @param {OutputRow[]} rows */
+export function missingPreferred(rows) {
+    const first = rows.find(r => r.onConnect !== "never");
+    if (!first || first.present || first.kind !== "usb") return null;
+    return rows.some(r => r.present && usbBase(r.name) === usbBase(first.name)) ? null : first;
+}
 
 /** @param {OutputDevice | null | undefined} d */
 export function btTransport(d) {

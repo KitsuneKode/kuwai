@@ -50,13 +50,14 @@ Item {
     Component.onDestruction: ControlRegistry.unregisterControl(t._regId)
 
     implicitWidth: 42
-    implicitHeight: 26
+    implicitHeight: Math.max(26, Theme.controlMin)
     opacity: enabled ? 1 : 0.4
 
     Spring { id: k; tier: Theme.springFast; target: t.on ? 1 : 0; Component.onCompleted: settle() }
 
     Rectangle {
-        anchors.fill: parent
+        anchors.centerIn: parent
+        width: parent.width; height: 26
         radius: height / 2
         color: Qt.tint(Theme.wash(3), Qt.alpha(Theme.green, Math.max(0, Math.min(1, k.value))))
     }
@@ -75,14 +76,14 @@ Item {
         width: 22 + stretch
         height: 22
         radius: 11
-        y: 2
+        y: (t.height - height) / 2
         x: 2 + (t.width - 4 - width) * k.value
         color: "white"
     }
     MouseArea {
         id: area
         anchors.fill: parent
-        anchors.margins: -4
+        anchors.margins: Settings.largerTargets ? 0 : -4
         enabled: t.enabled
         cursorShape: Qt.PointingHandCursor
         onClicked: t.request(!t.on, "press", "person")

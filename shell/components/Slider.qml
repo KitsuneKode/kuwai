@@ -78,7 +78,7 @@ Item {
     readonly property bool hot: area.containsMouse || area.pressed
 
     implicitWidth: vertical ? 44 : 240
-    implicitHeight: vertical ? 180 : 36
+    implicitHeight: vertical ? 180 : Math.max(Theme.controlMin, 36)
 
     function norm(v) { return to === from ? 0 : Math.max(0, Math.min(1, (v - from) / (to - from))); }
     function denorm(f) {

@@ -380,15 +380,39 @@ Item {
         spacing: 30
         opacity: view.shown(view.tPower) * view.mix(0.75, 1, view.f)
         transform: Translate { y: view.lift(view.tPower) }
-        HoldButton { glyph: "moon-stars"; label: "Sleep"; verb: "sleep"; accent: view.accent; onFired: view.lock.power("suspend") }
-        HoldButton { glyph: "arrow-counter-clockwise"; label: "Restart"; verb: "restart"; accent: view.accent; onFired: view.lock.power("reboot") }
-        HoldButton { glyph: "power"; label: "Shut Down"; verb: "shut down"; accent: view.accent; onFired: view.lock.power("poweroff") }
+        HoldButton { id: sleepBtn; glyph: "moon-stars"; label: "Sleep"; verb: "sleep"; accent: view.accent; onFired: view.lock.power("suspend"); onConfirmRequested: view.confirmPower(sleepBtn, "suspend") }
+        HoldButton { id: restartBtn; glyph: "arrow-counter-clockwise"; label: "Restart"; verb: "restart"; accent: view.accent; onFired: view.lock.power("reboot"); onConfirmRequested: view.confirmPower(restartBtn, "reboot") }
+        HoldButton { id: shutBtn; glyph: "power"; label: "Shut Down"; verb: "shut down"; accent: view.accent; onFired: view.lock.power("poweroff"); onConfirmRequested: view.confirmPower(shutBtn, "poweroff") }
+    }
+
+    readonly property Item surfaceScrim: loginScrim
+    SurfaceScrim { id: loginScrim; cornerRadius: 0 }
+    property string pendingPower: ""
+    function requestPower(action) {
+        if (action === "suspend") confirmPower(sleepBtn, action);
+        if (action === "reboot") confirmPower(restartBtn, action);
+        if (action === "poweroff") confirmPower(shutBtn, action);
+    }
+    function confirmPower(button, action) {
+        if (view.lock.leaving || view.lock.farewell) return;
+        view.pendingPower = action;
+        powerConfirm.title = button.label + " now?";
+        powerConfirm.confirmLabel = button.label;
+        powerConfirm.returnFocus = button;
+        powerConfirm.open();
+    }
+    ConfirmationDialog {
+        id: powerConfirm
+        destructive: view.pendingPower !== "suspend"
+        parent: view
+        onConfirmed: { const a = view.pendingPower; view.pendingPower = ""; if (a !== "" && !view.lock.leaving && !view.lock.farewell) view.lock.power(a); }
+        onRejected: view.pendingPower = ""
     }
 
     LockCorner { shown: view.shown(view.tCorner) }
 
     // A click anywhere asks (and puts the keyboard back in the field).
-    TapHandler { onTapped: view.ask() }
+    TapHandler { onTapped: p => { if (!powerConfirm.visible && !power.contains(power.mapFromItem(view, p.position))) view.ask(); } }
     // Keys a control Tab reached doesn't use: Esc or typing goes back to the field.
     Keys.onPressed: e => { view.wake(); if (entry.routeKey(e)) e.accepted = true; }
     Accessible.role: Accessible.Pane

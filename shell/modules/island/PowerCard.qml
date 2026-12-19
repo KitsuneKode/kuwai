@@ -55,7 +55,7 @@ Item {
     Spring { id: land; tier: Theme.springLand; epsilon: 0.002 }
     Spring { id: fill; tier: Theme.springFill; epsilon: 0.001 }
 
-    HoverHandler { onHoveredChanged: Moments.cardHeld = hovered }
+    HoverHandler { onHoveredChanged: Moments.cardHeld = hovered || Island.cardKeys }
     function openIt() {
         const open = card.item ? card.item.open : null;
         Moments.dropCard();

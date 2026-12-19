@@ -14,13 +14,13 @@ Singleton {
         return item.Window.window?.devicePixelRatio || item.Screen.devicePixelRatio || 1;
     }
     function sp(n) { return Math.round(n * textScale); }
-    readonly property color glassTint: Qt.rgba(0.067, 0.067, 0.078, contrast ? 0.94 : 0.74)
-    readonly property color glassTintThick: Qt.rgba(0.067, 0.067, 0.078, contrast ? 0.96 : 0.78)
-    readonly property color glassTintElevated: Qt.rgba(0.067, 0.067, 0.078, contrast ? 0.97 : 0.82)
-    readonly property color glassIsland: Qt.rgba(0.02, 0.02, 0.027, contrast ? 0.98 : 0.86)
-    readonly property color satelliteFill: Qt.rgba(0, 0, 0, 0.94)
-    readonly property color notchGlassMid: Qt.rgba(0.024, 0.024, 0.031, contrast ? 0.97 : 0.80)
-    readonly property color notchGlassBottom: Qt.rgba(0.035, 0.035, 0.045, contrast ? 0.96 : 0.79)
+    readonly property color glassTint: Qt.rgba(0.067, 0.067, 0.078, Settings.reduceTransparency ? 1 : contrast ? 0.94 : 0.74)
+    readonly property color glassTintThick: Qt.rgba(0.067, 0.067, 0.078, Settings.reduceTransparency ? 1 : contrast ? 0.96 : 0.78)
+    readonly property color glassTintElevated: Qt.rgba(0.067, 0.067, 0.078, Settings.reduceTransparency ? 1 : contrast ? 0.97 : 0.82)
+    readonly property color glassIsland: Qt.rgba(0.02, 0.02, 0.027, Settings.reduceTransparency ? 1 : contrast ? 0.98 : 0.86)
+    readonly property color satelliteFill: Qt.rgba(0, 0, 0, Settings.reduceTransparency ? 1 : 0.94)
+    readonly property color notchGlassMid: Qt.rgba(0.024, 0.024, 0.031, Settings.reduceTransparency ? 1 : contrast ? 0.97 : 0.80)
+    readonly property color notchGlassBottom: Qt.rgba(0.035, 0.035, 0.045, Settings.reduceTransparency ? 1 : contrast ? 0.96 : 0.79)
     readonly property color platter: Qt.rgba(1, 1, 1, 0.15)
     readonly property color platterDim: Qt.rgba(1, 1, 1, 0.08)
     readonly property color track: Qt.rgba(1, 1, 1, 0.18)
@@ -112,7 +112,7 @@ Singleton {
     readonly property real batteryNubH: 0.36
     readonly property real batteryNubGap: 0.08
     readonly property real batteryTrack: 0.3
-    readonly property real batteryTrackOverPicture: 0.4
+    readonly property real batteryTrackOverPicture: 0.68
     readonly property real batteryNub: 0.45
     readonly property real batteryNumeral: 0.8
     readonly property real batteryBolt: 0.86
@@ -551,7 +551,8 @@ Singleton {
     readonly property int flashFadeMs: 900
     readonly property int morphMs: 560
     readonly property int morphSmallMs: 320
-    readonly property int holdMs: 800
+    readonly property int holdMs: Settings.holdDuration || 800
+    readonly property int controlMin: Settings.largerTargets ? s5 + s4 : 0
     readonly property int holdShortMs: 350
     readonly property int caretBlinkMs: 530
     readonly property int meterFrameMs: 66

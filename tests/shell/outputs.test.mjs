@@ -275,3 +275,15 @@ test("a device that goes is remembered as seen when it went", () => {
   expect(s.devices[BUDS].seen).toBe(99000);
   expect(O.gone(s, "nobody", 1)).toBe(s);
 });
+
+test("USB digital audio stays USB, including older records without changing policy", () => {
+  const digital = JA11.replace("analog-stereo", "iec958-stereo");
+  expect(O.kindOf({"device.profile.name":"iec958-stereo"}, digital)).toBe("usb");
+  expect(O.validName("auto_null")).toBe(false);
+  const saved = O.parse(JSON.stringify({order:[JA11,digital,"auto_null"],devices:{
+    [JA11]:ja11, [digital]:{kind:"hdmi",onConnect:"never"}, auto_null:{kind:"other"}}}));
+  expect(saved.devices[digital]).toMatchObject({kind:"usb",onConnect:"never"});
+  expect(saved.order).toEqual([JA11,digital]);
+  expect(O.missingPreferred(O.ordered(saved,[spk]))?.name).toBe(JA11);
+  expect(O.missingPreferred(O.ordered(saved,[{...ja11,name:digital}]))).toBeNull();
+});

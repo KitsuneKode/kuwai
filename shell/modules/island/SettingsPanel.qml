@@ -502,6 +502,31 @@ FocusScope {
                     Toggle { on: Settings.highContrast; label: "Increase contrast"; onToggled: Settings.set("highContrast", !Settings.highContrast) }
                 }
                 SettingsRow {
+                    key: "reduceTransparency"
+                    label: "Reduce transparency"; detail: "Make glass surfaces opaque"
+                    Toggle { on: Settings.reduceTransparency; label: "Reduce transparency"; onToggled: Settings.set("reduceTransparency", !Settings.reduceTransparency) }
+                }
+                SettingsRow {
+                    key: "largerTargets"
+                    label: "Larger controls"; detail: "Give buttons, sliders and switches more room"
+                    Toggle { on: Settings.largerTargets; label: "Larger controls"; onToggled: Settings.set("largerTargets", !Settings.largerTargets) }
+                }
+                SettingsRow {
+                    key: "focusZoom"
+                    label: "Magnify keyboard focus"; detail: "Show a larger copy of the focused control"
+                    Toggle { on: Settings.focusZoom; label: "Magnify keyboard focus"; onToggled: Settings.set("focusZoom", !Settings.focusZoom) }
+                }
+                SettingsRow {
+                    key: "holdDuration"
+                    label: "Hold duration"; detail: "Time to hold a button to confirm an action"
+                    Segmented {
+                        label: "Hold duration"
+                        options: [{ id: "600", label: "0.6 s" }, { id: "800", label: "0.8 s" }, { id: "1200", label: "1.2 s" }, { id: "2000", label: "2 s" }]
+                        current: String(Settings.holdDuration)
+                        onPicked: id => Settings.set("holdDuration", Number(id))
+                    }
+                }
+                SettingsRow {
                     key: "textScale"
                     label: "Text size"; detail: "Every label in the shell"
                     Segmented {

@@ -130,8 +130,8 @@ Item {
         enabled: win.grown || win.glanceDragging
         active: (win.grown && !win.hoverFull) || (m.value > 0.01 && fv.value < 0.99 && Settings.hoverView !== "full")
         x: Math.round((body.width - width) / 2)
-        width: item ? item.implicitWidth : 460
-        height: item ? item.implicitHeight : 52
+        width: item ? Math.min(item.implicitWidth, win.maxWinW - 40) : Math.min(460, win.maxWinW - 40)
+        height: item ? Math.min(item.implicitHeight, win.maxWinH - 40) : Theme.sp(52)
         readonly property real k: win.reveal(m.value, win.grown)
         readonly property real fitW: win.fitIn(width, height).w
         opacity: (win.grown || !win.hoverFull ? 1 : 0) * k * (win.glanceDragging || !win.grown ? 1 : win.fitIn(width, height).shown) * Math.max(0, 1 - fv.value * 2.5) * Math.max(0, 1 - Math.max(pv.value, mv.value) * 3)
@@ -145,8 +145,9 @@ Item {
         id: hoverLoader
         enabled: (win.grown && win.hoverFull) || win.glanceDragging
         active: (win.grown && win.hoverFull) || (m.value > 0.01 && fv.value > 0.01)
-        width: item ? Math.min(item.implicitWidth, win.maxWinW - 40) : 720
-        height: item ? item.implicitHeight : 148
+        focus: win.peekKeysHere
+        width: item ? Math.min(item.implicitWidth, win.maxWinW - 40) : Math.min(720, win.maxWinW - 40)
+        height: item ? Math.min(item.implicitHeight, win.maxWinH - 40) : Theme.sp(148)
         x: Math.round((body.width - width) / 2)
         readonly property real k: win.reveal(Math.min(m.value, fv.value), win.grown && win.hoverFull)
         readonly property bool arriving: win.grown && win.hoverFull
@@ -155,6 +156,7 @@ Item {
         scale: arriving || win.glanceDragging ? 0.92 + 0.08 * win.fitIn(width, height).w : win.exitScale(width, height)
         transformOrigin: Item.Top
         visible: opacity > 0.01 || (win.glanceDragging && win.grown && win.hoverFull)
+        onLoaded: if (win.peekKeysHere && item) Qt.callLater(() => { if (win.peekKeysHere && hoverLoader.item) hoverLoader.item.focusFirst(); })
         sourceComponent: IslandHover { bar: win }
     }
 

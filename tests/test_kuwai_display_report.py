@@ -102,6 +102,7 @@ def test_real_dual_fixture_json_and_text(tmp_path):
     payload = json.loads(res_json.stdout)
     assert len(payload["monitors"]) == 2
     assert "unmeasured" in payload["note"].lower()
+    assert "profile verify" in payload["note"] and "--gate" in payload["note"]
 
     edp, dp3 = payload["monitors"]
 

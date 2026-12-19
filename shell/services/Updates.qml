@@ -82,24 +82,16 @@ Singleton {
         viewedFile.setText(setKey + "\n");
     }
     readonly property real checkedAt: data ? data.checkedAt * 1000 : 0
-    property string bootId: ""
-    property var restartSaved: null
-    readonly property var restartPending: RestartNotice.pending(restartSaved, bootId)
-    readonly property string restartReasons: RestartNotice.reasons(restartPending)
-    readonly property string restartSummary: RestartNotice.summary(restartPending)
-    FileView {
-        path: "/proc/sys/kernel/random/boot_id"
-        printErrors: false
-        onLoaded: root.bootId = text().trim()
-    }
-    FileView {
-        path: Paths.stateHome + "/kuwai/restart-pending.json"
-        printErrors: false
-        watchChanges: true
-        onFileChanged: reload()
-        onLoaded: { try { root.restartSaved = JSON.parse(text()); } catch (e) { root.restartSaved = null; } }
-        onLoadFailed: root.restartSaved = null
-    }
+    UpdatesRestart { id: restartState; kernelPending: !!root.data?.kernelPending }
+    property alias bootId: restartState.bootId
+    property alias restartSaved: restartState.restartSaved
+    readonly property alias restartPending: restartState.restartPending
+    readonly property alias restartReview: restartState.restartReview
+    readonly property alias restartDeferred: restartState.restartDeferred
+    readonly property alias restartReasons: restartState.restartReasons
+    readonly property alias restartSummary: restartState.restartSummary
+    readonly property string restartOutcome: RestartNotice.outcome(result)
+    function deferRestart(id) { restartState.deferRestart(id); }
 
     function check() {
         if (checking || running) return;
@@ -738,21 +730,24 @@ Singleton {
             if (result.log) shownFile.setText(result.log + "\n");
             if (Island.panel !== "updates") {
                 const aurN = (result.installed || []).length;
-                const later = (result.restartWhy || []).length > 0 || !!result.restart;
+                const review = restartOutcome === "review" || restartReview;
+                const later = restartOutcome === "restart" && !review && !runError;
+                const receipt = result.restartId || "";
                 const ok = !!result.ok && !result.unknown;
                 const parts = [];
                 if (result.repo) parts.push("Arch packages");
                 if (aurN) parts.push(aurN + (aurN === 1 ? " AUR package" : " AUR packages"));
                 if (result.flatpak) parts.push("Flatpak");
-                const sub = ok ? (later ? "Restart when ready" : parts.length ? parts.join(" · ") : "Everything is up to date")
-                    : (later ? "Restart later" : result.reason || "Open Updates for details");
+                const sub = review ? "Check Updates before restarting" : later ? "Ready to restart?"
+                    : restartOutcome === "session" ? "Changes apply at next login"
+                    : ok ? (parts.length ? parts.join(" · ") : "Everything is up to date") : result.reason || "Open Updates for details";
                 Moments.showCard({
-                    key: "update-done", kind: "update", id: Date.now(), ok: ok,
-                    title: ok ? "System updated" : (result.partial && !result.unknown ? "Partly updated" : "Update stopped"),
+                    key: "update-done", kind: "update", id: Date.now(), ok: ok && !review,
+                    title: review ? "Review update" : ok ? "System updated" : (result.partial && !result.unknown ? "Partly updated" : "Update stopped"),
                     sub: sub,
                     act: {
-                        secondary: later ? ["Restart", () => root.restart()] : ["Details", () => Island.open("updates", Island.screen, "pointer", "island")],
-                        primary: ["Done", () => {}]
+                        secondary: later ? ["Restart…", () => { if (!root.running && !root.restartReview) root.restart(); }] : ["Details", () => Island.open("updates", Island.screen, "pointer", "island")],
+                        primary: later ? ["Later", () => root.deferRestart(receipt)] : ["Done", () => {}]
                     }
                 }, 6000);
             }

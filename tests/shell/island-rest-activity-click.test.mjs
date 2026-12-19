@@ -40,8 +40,10 @@ describe("Update completion Dynamic Island card", () => {
     test("Updates.finishRun shows a Dynamic Island completion card when the panel is closed", () => {
         expect(updates).toContain('if (Island.panel !== "updates") {');
         expect(updates).toContain('key: "update-done", kind: "update"');
-        expect(updates).toContain('title: ok ? "System updated"');
-        expect(updates).toContain('later ? ["Restart", () => root.restart()] : ["Details", () => Island.open("updates", Island.screen, "pointer", "island")]');
+        expect(updates).toContain('title: review ? "Review update" : ok ? "System updated"');
+        expect(updates).toContain('secondary: later ? ["Restart…"');
+        expect(updates).toContain('primary: later ? ["Later", () => root.deferRestart(receipt)]');
+        expect(updates).toContain('if (!root.running && !root.restartReview) root.restart()');
     });
 
     test("IslandBar and AlarmCard render kind update with green check or orange warning", () => {

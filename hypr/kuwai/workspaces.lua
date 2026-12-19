@@ -475,11 +475,17 @@ local function set_layout(id, name, quiet)
 			float_rules[key] = r
 		end
 		if not quiet then
+			local pending = {}
 			for _, w in ipairs(hl.get_workspace_windows(id) or {}) do
-				if not w.floating then
-					local s = "address:" .. w.address
-					hl.dispatch(dsp.window.tag({ window = s, tag = "+kuwai-floated" }))
-					hl.dispatch(dsp.window.float({ window = s, action = "enable" }))
+				if not w.floating then pending[#pending + 1] = w end
+			end
+			for i, w in ipairs(pending) do
+				local s = "address:" .. w.address
+				hl.dispatch(dsp.window.tag({ window = s, tag = "+kuwai-floated" }))
+				hl.dispatch(dsp.window.float({ window = s, action = "enable" }))
+				if #pending > 1 and w.monitor and w.size then
+					local x, y = A.float_slot(A.usable(w.monitor), w.size, i, #pending)
+					hl.dispatch(dsp.window.move({ window = s, x = x, y = y }))
 				end
 			end
 		end
@@ -504,6 +510,20 @@ if K.feature("layouts") then
 	end
 end
 
+local function choose_layout(ws, name)
+	set_layout(ws.id, name)
+	K.set_state("layout." .. ws.id, name)
+	local label = ({ scrolling = "Scrolling", dwindle = "Split tiles", monocle = "One at a time", floating = "Floating" })[name]
+	K.notify("Workspace " .. (ws.id - W.base()) .. ": " .. (label or name), 1200)
+end
+
+function W.toggle_tiles()
+	local ws = hl.get_active_workspace()
+	if not ws or not ws.id or ws.id <= 0 then return end
+	local current = K.state["layout." .. ws.id] or ws.tiled_layout
+	choose_layout(ws, current == "scrolling" and "dwindle" or "scrolling")
+end
+
 function W.layout_next(dir)
 	return function()
 		local ws = hl.get_active_workspace()
@@ -518,9 +538,7 @@ function W.layout_next(dir)
 			end
 		end
 		local nxt = W.cycle[((i - 1 + (dir or 1)) % #W.cycle) + 1]
-		set_layout(ws.id, nxt)
-		K.set_state("layout." .. ws.id, nxt)
-		K.notify("Workspace " .. (ws.id - W.base()) .. ": " .. nxt, 1200)
+		choose_layout(ws, nxt)
 	end
 end
 

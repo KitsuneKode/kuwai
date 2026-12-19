@@ -16,7 +16,7 @@ ClockFace {
     readonly property real dim: 1 - level
     readonly property real margin: 0.06
     readonly property real lineWidth: Math.min(areaW * (1 - 2 * margin), Theme.sp(areaW * 0.4))
-    readonly property color soft: Qt.alpha(ink, 0.72)
+    readonly property color soft: Qt.alpha(ink, Theme.contrast ? 1 : 0.88)
     property bool drifting: false
     property real driftX: 0.5
     property real driftY: 0.5

@@ -622,3 +622,54 @@ def test_a_result_never_reads_finished_next_to_a_failure(m):
     partly = m.human({"e": "done", "ok": False, "partial": True, "reason": "Installing the AUR packages failed."})
     assert partly.startswith("Partly updated: Installing the AUR packages failed.")
     assert "Finished" not in stopped + partly
+
+
+def test_kernel_restart_matches_active_flavour_and_new_modules(m, monkeypatch, tmp_path):
+    modules = tmp_path / "modules"
+    monkeypatch.setattr(m, "MODULES", str(modules))
+    monkeypatch.setattr(m, "this_boot", lambda: "test-boot")
+    old = modules / os.uname().release
+    (old / "kernel").mkdir(parents=True)
+    (old / "pkgbase").write_text("linux-zen\n")
+    assert m.running_package() == "linux-zen"
+    assert not m.missing_modules()
+    assert m.restart_why(["linux-firmware", "linux-headers", "linux-api-headers", "linux-docs"]) == []
+    assert m.restart_why(["nvidia-open-dkms"]) == ["graphics drivers"]
+    runner = SimpleNamespace(path=str(tmp_path / "update.log"), touched=set())
+
+    def report(packages, pending=False, repo=True):
+        result = dict(repo=repo, installed=[])
+        m.restart_report(runner, SimpleNamespace(transaction=packages), result, "linux-zen", pending)
+        return result
+
+    assert not report(["linux-lts 1.2"])["restartNew"]
+    assert not report(["linux-zen 1.2"], repo=False)["restartNew"]
+    (old / "kernel").rmdir()
+    assert m.missing_modules()
+    first = report(["linux-zen 1.2"])
+    assert first["restartNew"] and first["restart"] and first["restartWhy"] == ["the kernel"]
+    next_run = report(["firefox 1.0"], pending=True)
+    assert not next_run["restartNew"] and next_run["restartId"] == first["restartId"]
+    assert not next_run["restartReview"]
+
+
+def test_restart_review_survives_later_runs_until_boot(m, monkeypatch, tmp_path):
+    monkeypatch.setattr(m, "missing_modules", lambda: False)
+    monkeypatch.setattr(m, "this_boot", lambda: "before")
+    path = tmp_path / "update.log"
+    runner = SimpleNamespace(path=path, touched={"linux-zen"})
+    root = SimpleNamespace(transaction=[])
+    def run():
+        result = dict(repo=False, installed=[])
+        m.restart_report(runner, root, result, "linux-zen", False)
+        return result
+    path.write_text("==> ERROR: A failure occurred in build().\n")
+    assert not run()["restartReview"]
+    path.write_text("==> ERROR: module not found: 'nvidia'\n")
+    assert run()["restartReview"]
+    path.write_text("")
+    assert run()["restartReview"]
+    monkeypatch.setattr(m, "this_boot", lambda: "after")
+    assert not run()["restartReview"]
+    path.write_text("error: command failed to execute correctly\n")
+    assert run()["restartReview"]

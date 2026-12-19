@@ -123,6 +123,8 @@ end
 assert(count('SUPER + ALT + V') == 0 and count('SUPER + CTRL + C') == 0)
 
 local moved = {
+	['SUPER + ALT + A'] = 'fit all',
+	['SUPER + ALT + mouse:274'] = 'fit all',
 	['SUPER + ALT + E'] = 'fit visible',
 	['SUPER + ALT + SHIFT + E'] = 'fit expand',
 	['SUPER + ALT + SHIFT + G'] = 'inhibit_scroll',
@@ -243,5 +245,59 @@ key(SUPER, 0)
 assert(#log == 0, 'Super coming up without its press does nothing')
 
 _G.hl = saved_hl
+package.loaded['kuwai.core'] = K
 os.execute('rm -rf ' .. dir)
 print('ok: Super+Ctrl+Tab is this workspace, Super+Alt+Tab the next screen, Super+Shift+Tab steps Mission Control back, column and island keys off Ctrl+Alt')
+
+local A = require('kuwai.actions')
+local focused
+rawset(hl, 'get_active_window', function() return focused end)
+local resize
+rawset(hl.dsp.window, 'resize', function(params) resize = params; return {} end)
+for _, screen in ipairs({
+	{ x = 0, y = 0, width = 2560, height = 1440, scale = 1 },
+	{ x = 2560, y = -400, width = 2560, height = 1440, scale = 4/3 },
+	{ x = -1080, y = 0, width = 1920, height = 1080, scale = 1, transform = 1 },
+}) do
+	local area = A.usable(screen)
+	local size = {x = 640, y = 400}
+	local x1, y1 = A.float_slot(area, size, 1, 2)
+	local x2, y2 = A.float_slot(area, size, 2, 2)
+	assert(x1 >= area.x and y1 >= area.y and x2 + size.x <= area.x + area.w and y2 + size.y <= area.y + area.h)
+	assert(x2 - x1 >= size.x or y2 - y1 >= size.y, 'new floaters have distinct positions on wide and portrait outputs')
+	focused = { monitor = screen, workspace = { tiled_layout = 'dwindle' }, size = {area.w/2,area.h/2}, at = {area.x,area.y} }
+	press('SUPER + ALT + left')
+	local step = math.floor(0.025 * area.w + 0.5)
+	assert(resize.x == -step and resize.y == 0)
+	focused.at = {area.x + area.w/2,area.y + area.h/2}
+	press('SUPER + ALT + left')
+	assert(resize.x == step, 'right edge stays fixed when narrowing the right tile')
+	press('SUPER + ALT + up')
+	assert(resize.y > 0 and resize.x == 0)
+	focused.floating = true
+	press('SUPER + ALT + mouse_down')
+	assert(resize.x == -step)
+	focused.floating = false
+	focused.workspace.tiled_layout = 'scrolling'
+	local messages = press('SUPER + ALT + right')
+	assert(messages[1] == 'layout colresize +0.025000' and messages[2] == 'layout fit_into_view')
+	focused.fullscreen = 2
+	assert(#press('SUPER + ALT + right') == 0)
+end
+assert(A.usable({x=0,y=0,width=2560,height=1440,scale=1.3333334}).w == 1920)
+
+_G.kuwai = {}
+rawset(hl, 'define_submap', function(_, fn) fn() end)
+assert(K.load('kuwai.extras'), table.concat(K.errors, '; '))
+local function in_resize(keys)
+	local spec = assert(K.bind_spec['resize|' .. K.chord(keys)], 'missing resize key ' .. keys)
+	log = {}
+	if type(spec.d) == 'function' then spec.d() else hl.dispatch(spec.d) end
+	return log
+end
+focused.fullscreen = 0
+for key, msg in pairs({ A = 'fit all', F = 'fit active', V = 'fit visible' }) do
+	only(in_resize(key), 'layout ' .. msg, key)
+end
+assert(in_resize('mouse_down')[1] == 'layout colresize -0.025000')
+assert(in_resize('Shift + Right')[1] == 'layout colresize +0.125000')

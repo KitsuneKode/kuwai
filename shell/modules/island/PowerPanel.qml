@@ -27,7 +27,7 @@ FocusScope {
     focus: true
     Accessible.role: Accessible.List
     Accessible.name: "Power"
-    Accessible.description: power.actions[power.current] ? power.actions[power.current].label : ""
+    Accessible.description: [power.actions[power.current]?.label, updateNote.visible ? updateNote.label : ""].filter(Boolean).join(". ")
 
     readonly property var actions: [
         { id: "lock", label: Tr.t("Lock"), hint: Tr.t("Click or press ↵ to lock"), glyph: "lock", hold: false, cmd: [Paths.bin + "/kuwai", "lock"] },
@@ -43,10 +43,15 @@ FocusScope {
     property string uptime: ""
     readonly property string user: { const u = Quickshell.env("USER") || ""; return u.charAt(0).toUpperCase() + u.slice(1); }
 
+    readonly property string updateLine: Updates.running ? "Update in progress"
+        : Updates.restartReview ? "Check Updates before restarting"
+        : Updates.restartPending ? "Updates installed · Restart when ready"
+        : Updates.total > 0 && !Updates.checkError && !Updates.data?.repoError ? "Review updates before restarting" : ""
+    readonly property real noticeHeight: updateNote.visible ? updateNote.height + Theme.s1 : 0
     implicitWidth: Theme.panelM
     // As tall as its tiles and hint (they grow with Text size; it was 236).
-    implicitHeight: Math.min(Theme.panelMaxH, row.y + row.height + (bootList.visible ? Theme.s4 + bootList.height : 0) + (limitRow.visible ? Theme.s4 + limitRow.height : 0) + Theme.s5 + hint.implicitHeight + 18)
-    readonly property real bootMaxH: Math.max(Theme.rowMin, Theme.panelMaxH - (row.y + row.height + Theme.s4) - (limitRow.visible ? Theme.s4 + limitRow.height : 0) - Theme.s5 - hint.implicitHeight - Theme.s5)
+    implicitHeight: Math.min(Theme.panelMaxH, row.y + row.height + (bootList.visible ? Theme.s4 + bootList.height : 0) + (limitRow.visible ? Theme.s4 + limitRow.height : 0) + Theme.s5 + hint.implicitHeight + noticeHeight + 18)
+    readonly property real bootMaxH: Math.max(Theme.rowMin, Theme.panelMaxH - (row.y + row.height + Theme.s4) - (limitRow.visible ? Theme.s4 + limitRow.height : 0) - Theme.s5 - hint.implicitHeight - noticeHeight - Theme.s5)
     property real widestLabel: 0
     readonly property bool limitShown: Battery.present && Battery.limit.supported
     readonly property int bootAt: actions.length
@@ -72,7 +77,47 @@ FocusScope {
     Component.onCompleted: { reopened(); Battery.readLimit(); Boot.refresh(); }
     onVisibleChanged: if (visible) forceActiveFocus()
 
-    function run(i) {
+    function reviewUpdates(source) {
+        letGo();
+        Island.open("updates", Island.screen, source, "island");
+    }
+    function changesSession(i) {
+        return isBoot(i) || ["reboot", "off", "firmware", "logout"].includes(actions[i]?.id);
+    }
+    function confirmAction(i) {
+        if (confirm.visible || i < 0 || i >= limitAt) return;
+        letGo();
+        current = i;
+        if (!holds(i)) { run(i); return; }
+        if (Updates.running && changesSession(i)) { reviewUpdates("key"); return; }
+        confirm.choice = i;
+        confirm.destination = isBoot(i) ? Boot.targets[i - bootAt].id : "";
+        confirm.actionName = isBoot(i) ? Tr.t("Restart into {name}", { name: Boot.targets[i - bootAt].title }) : actions[i].label;
+        confirm.open();
+    }
+    ConfirmationDialog {
+        id: confirm
+        parent: power
+        returnFocus: power
+        property int choice: -1
+        property string destination: ""
+        property string actionName: ""
+        title: actionName + "?"
+        confirmLabel: choice >= power.bootAt ? Tr.t("Restart") : actionName
+        destructive: choice !== 1
+        message: Updates.restartReview && power.changesSession(choice) ? "An update step failed. Check Updates before restarting."
+            : power.changesSession(choice) ? "Save your work first. Open apps will close." : ""
+        onConfirmed: {
+            if (choice < 0 || choice >= power.limitAt) return;
+            if (power.isBoot(choice) && Boot.targets[choice - power.bootAt]?.id !== destination) return;
+            power.run(choice, true);
+        }
+    }
+    function run(i, confirmed) {
+        if (changesSession(i)) {
+            if (Updates.running) { reviewUpdates("key"); return; }
+            if (Updates.restartReview && !confirmed && actions[i]?.id !== "logout") { confirmAction(i); return; }
+        }
         if (isBoot(i)) { Island.close(); Boot.restartInto(Boot.targets[i - bootAt]); return; }
         const a = actions[i];
         if (a.bye) { Island.close(); Goodbye.run(a.bye, a.cmd); return; }
@@ -81,7 +126,7 @@ FocusScope {
     }
 
     function press(i) {
-        if (holding >= 0) return;
+        if (holding >= 0 || confirm.visible) return;
         current = i;
         if (i === limitAt) { Battery.setLimit(!Battery.limit.enabled); return; }
         if (!holds(i)) { run(i); return; }
@@ -109,7 +154,8 @@ FocusScope {
         const k = event.key;
         if (event.isAutoRepeat) { event.accepted = true; return; }
         const inRows = current >= actions.length;
-        if (k === Qt.Key_Tab || k === Qt.Key_Backtab) current = (current + lastIndex + 1 + (k === Qt.Key_Backtab || (event.modifiers & Qt.ShiftModifier) ? -1 : 1)) % (lastIndex + 1);
+        if (k === Qt.Key_U && updateNote.visible && event.modifiers === Qt.NoModifier) reviewUpdates("key");
+        else if (k === Qt.Key_Tab || k === Qt.Key_Backtab) current = (current + lastIndex + 1 + (k === Qt.Key_Backtab || (event.modifiers & Qt.ShiftModifier) ? -1 : 1)) % (lastIndex + 1);
         else if (inRows && (k === Qt.Key_Left || k === Qt.Key_Right)) current = lastTile;
         else if (inRows && k === Qt.Key_Up) current = current > actions.length ? current - 1 : lastTile;
         else if (inRows && k === Qt.Key_Down) current = Math.min(current + 1, lastIndex);
@@ -234,13 +280,12 @@ FocusScope {
                     onReleased: power.letGo()
                     onCanceled: power.letGo()
                 }
-                // A screen reader's press is one deliberate act: it does what a completed hold does.
                 FocusRing { focusOf: power; visible: shown && tile.on; cornerRadius: Theme.r4 }
                 Accessible.role: Accessible.Button
                 Accessible.name: tile.modelData.label
                 Accessible.description: tile.modelData.hold ? "Hold to confirm" : ""
                 Accessible.selected: tile.on
-                Accessible.onPressAction: { power.current = tile.index; power.run(tile.index); }
+                Accessible.onPressAction: power.confirmAction(tile.index)
             }
         }
     }
@@ -325,7 +370,7 @@ FocusScope {
                 Accessible.name: bootRow.label
                 Accessible.description: Tr.t("Hold to confirm")
                 Accessible.selected: bootRow.on
-                    Accessible.onPressAction: { power.current = bootRow.at; power.run(bootRow.at); }
+                Accessible.onPressAction: power.confirmAction(bootRow.at)
                 }
             }
         }
@@ -389,6 +434,30 @@ FocusScope {
         Accessible.onPressAction: power.press(power.limitAt)
     }
 
+    Pressable {
+        id: updateNote
+        visible: power.updateLine !== ""
+        activeFocusOnTab: false
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: hint.top
+        anchors.bottomMargin: Theme.s1
+        width: parent.width - Theme.s5 * 2
+        height: Math.max(Theme.controlMin, Theme.sp(28), noteText.implicitHeight + Theme.s2)
+        label: power.updateLine + ". Press U for Updates"
+        onActivated: power.reviewUpdates("pointer")
+        Row {
+            id: noteText
+            anchors.centerIn: parent
+            spacing: Theme.s2
+            KeyCap { anchors.verticalCenter: parent.verticalCenter; text: "U" }
+            Label {
+                anchors.verticalCenter: parent.verticalCenter
+                text: power.updateLine
+                color: Updates.restartReview ? Theme.orange : updateNote.hovered ? Theme.textPrimary : Theme.textSecondary
+                size: Theme.tSub
+            }
+        }
+    }
     Label {
         id: hint
         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 18 }

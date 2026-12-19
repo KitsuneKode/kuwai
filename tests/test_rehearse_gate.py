@@ -323,3 +323,9 @@ def test_the_dim_behind_a_dialog_is_the_panel_exactly():
     assert "scrim" in rules(dict(frame(), dialog=True, scrims=[]))
     assert "scrim" not in rules(dict(frame(), dialog=True, scrims=[[0, 0, 440, 300]]))
     assert "scrim" not in rules(frame())
+
+
+def test_embedded_panels_apply_calls_as_steps():
+    scenes = json.loads((ROOT / "tests/ui/scenes.json").read_text())["scenes"]
+    ignored = [s["id"] for s in scenes if s.get("calls") and not s.get("window")]
+    assert not ignored, f"Put embedded panel calls inside steps so they run after loading: {ignored}"

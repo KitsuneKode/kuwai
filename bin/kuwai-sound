@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Per-output EQ through EasyEffects' own autoload (Settings → Sound).
 
+  kuwai-sound doctor [--json]   check saved USB outputs, drivers and audio profiles without changing routes
   kuwai-sound status            one JSON object: EasyEffects' output presets, and for every output
                                 PipeWire has now its routes, the active one, the preset EasyEffects
                                 will load for it and any autoload file it no longer reads
@@ -71,10 +72,10 @@ def valid_preset(name):
     return isinstance(name, str) and len(name) <= 128 and not any(c in name for c in "/\\\0\n") and not name.startswith(".")
 
 
-def list_sinks():
+def list_sinks(timeout=6):
     try:
-        out = subprocess.run(["pactl", "-f", "json", "list", "sinks"], capture_output=True, text=True,
-                             timeout=6, stdin=subprocess.DEVNULL)
+        out = subprocess.run(["setpriv", "--pdeathsig", "KILL", "--", "pactl", "-f", "json", "list", "sinks"], capture_output=True, text=True,
+                             timeout=timeout, stdin=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError):
         return None
     if out.returncode != 0:
@@ -208,7 +209,7 @@ UNIT = "easyeffects.service"
 
 def unit_loaded():
     try:
-        out = subprocess.run(["systemctl", "--user", "show", "-p", "LoadState", "--value", UNIT], capture_output=True,
+        out = subprocess.run(["setpriv", "--pdeathsig", "KILL", "--", "systemctl", "--user", "show", "-p", "LoadState", "--value", UNIT], capture_output=True,
                              text=True, timeout=6, stdin=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError):
         return False
@@ -219,7 +220,7 @@ def start_effects():
     if not unit_loaded():
         return {"ok": False, "reason": "no-unit"}
     try:
-        out = subprocess.run(["systemctl", "--user", "start", "--no-block", UNIT], capture_output=True, text=True,
+        out = subprocess.run(["setpriv", "--pdeathsig", "KILL", "--", "systemctl", "--user", "start", "--no-block", UNIT], capture_output=True, text=True,
                              timeout=10, stdin=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError):
         return {"ok": False, "reason": "systemctl"}
@@ -230,7 +231,7 @@ def load_now(name):
     """Loads a preset into the EasyEffects that's running (its own -l, a second instance that hands
     the name over and exits); never starts one."""
     try:
-        out = subprocess.run(["easyeffects", "-l", name], capture_output=True, text=True, timeout=10,
+        out = subprocess.run(["setpriv", "--pdeathsig", "KILL", "--", "easyeffects", "-l", name], capture_output=True, text=True, timeout=10,
                              stdin=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError):
         return False
@@ -291,6 +292,30 @@ def migrate():
 
 
 def main(argv):
+    if argv[1:] in (["doctor"], ["doctor", "--json"]):
+        from pathlib import Path
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+        import kuwai_usb_audio
+        config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+        store = read_json(config / "kuwai" / "outputs.json") or {}
+        def probe(timeout):
+            items = list_sinks(timeout)
+            return None if items is None else sinks(items)
+        report = kuwai_usb_audio.report(store, probe(1.5), probe)
+        if "--json" in argv:
+            print(json.dumps(report))
+        elif not report["devices"]:
+            print("No saved USB outputs. Connect a DAC and open Sound.")
+        else:
+            for row in report["devices"]:
+                location = "USB " + row["port"] if row["port"] else "last on USB " + row["lastPort"] if row["lastPort"] else "USB"
+                print(f'{row["title"]} · {location} · {row["state"]}\n  {row["detail"]}')
+            resets = max((row["hubDisconnects"] for row in report["devices"]), default=0)
+            if resets > 1:
+                print(f"Recent USB log includes {resets} disconnects on a parent hub. Check the upstream connection if drops continue.")
+            if not report["kernel"]["modulesPresent"]:
+                print("Running kernel modules are missing. Restart when ready to use the installed kernel.")
+        return 0
     if len(argv) == 2 and argv[1] == "status":
         print(json.dumps(status()))
         return 0
@@ -306,7 +331,7 @@ def main(argv):
         res = migrate()
         print(json.dumps(res))
         return 0 if res["ok"] else 1
-    sys.stderr.write("usage: kuwai-sound status | eq NODE PRESET [--now] | start | migrate\n")
+    sys.stderr.write("usage: kuwai-sound doctor [--json] | status | eq NODE PRESET [--now] | start | migrate\n")
     return 2
 
 

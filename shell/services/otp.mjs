@@ -60,6 +60,10 @@ function hasSentenceBreak(s) {
 /** @param {unknown} text @returns {string} */
 export function clean(text) {
     return String(text || "")
+        .replace(/[\u200b-\u200f\u2060\ufeff]/g, "")
+        .replace(/<\/?(?:b|i|strong|em|span|br|div|p|td|tr|code)\b[^>]*>/gi, " ")
+        .replace(/&(?:nbsp|#160|#x[aA]0);/g, " ")
+        .replace(/[\u2010\u2011\u2012\u2013\u2212]/g, "-")
         .replace(/\[([^\]]*)\]\(<?[^)\s>]*>?\)/g, "$1")
         .replace(/<?\bhttps?:\/\/[^\s>)\]]+>?/g, " ")
         .replace(/\b[\w.+-]+@[\w-]+\.[\w.-]+\b/g, " ")
@@ -125,6 +129,30 @@ export function originBound(text) {
     return m ? { host: m[1].toLowerCase(), code: m[2] } : null;
 }
 
+const AUTH = /\b(?:signing in|sign[ -]?in|log[ -]?in|verify|verification|authenticat(?:e|ion)|one[ -]?time|otp|2fa)\b/i;
+const ORDINARY = /^(?:VERIFY|SECURE|ACCOUNT|REQUEST|CONFIRM|SIGNIN|CONTINUE|EXPIRES|IGNORE|ACCESS|SECURITY|WARNING|PASSWORD|PLEASE|GOOGLE|ANDROID|SUPPORT|UPDATE|CANCEL|MESSAGE|DEVICE|SUBMIT|NEVER|ALWAYS|ANYONE|ONLINE|NOTICE|EXPIRED|INVALID|SUCCESS|FAILED|RESEND|EMAIL|WHATSAPP|SYSTEM|MINUTES|SECONDS|BUTTON|CHANGE|CHANGED)$/;
+
+/** @param {string} t */
+function letterCode(t) {
+    if (!AUTH.test(t) && !/\bsecurity code\b/i.test(t)) return "";
+    const tokens = /\b(?:[A-Z]{6,8}|[A-Z](?: [A-Z]){5,7})\b/g;
+    let m, hit = "";
+    while ((m = tokens.exec(t)) !== null) {
+        const code = m[0].replace(/ /g, "");
+        const left = t.slice(Math.max(0, m.index - 140), m.index);
+        const right = t.slice(tokens.lastIndex, tokens.lastIndex + 76);
+        if ((m[0].includes(" ") && (/^[ ]+[A-Z]\b/.test(right) || /\b[A-Z] $/.test(left))) || ORDINARY.test(code) || /[/#@$+-]$/.test(left) || /^[-/@]/.test(right)) continue;
+        const direct = /(?:\b(?:verification|security|login|sign[ -]?in|authentication|one[ -]?time|your|this) (?:code|passcode)|\botp)\b\s*(?:is\b|[:=–—-])?\s*[*_"'(\x60]*$/i.test(left);
+        const instruction = /\b(?:enter|use|type) (?:this|the) code (?:where you (?:started|requested) (?:signing|logging) in|to (?:sign in|log in|verify(?: your (?:email|account))?))[.:]?\s*[*_"'(\x60]*$/i.test(left);
+        const standalone = /\b(?:sign[ -]?in|log[ -]?in|verification) (?:request|code)\s*[:.-]?\s*$/i.test(left)
+            || /^(?:sign[ -]?in|log[ -]?in|verification)\s*[:.-]?\s*$/i.test(left);
+        if (!direct && !instruction && !standalone && !IS_YOUR_AFTER.test(right) && !(ASK_BEFORE.test(left) && PURPOSE_AFTER.test(right))) continue;
+        if (hit && hit !== code) return "";
+        hit = code;
+    }
+    return hit;
+}
+
 // The code, or "": the sender's own marking first, else the first candidate
 // whose neighbours call it one.
 /** @param {Notice | string | null | undefined} item @returns {string} */
@@ -134,6 +162,8 @@ export function otpOf(item) {
     if (bound) return bound.code;
     const t = typeof item === "string" ? clean(item) : textOf(item);
     if (t === "") return "";
+    const letters = letterCode(t);
+    if (letters) return letters;
     const list = candidates(t);
     for (let k = 0; k < list.length; k++) {
         const c = list[k];
@@ -177,13 +207,14 @@ export function mentionsCode(text) {
 /** @param {Notice | string | null | undefined} item @returns {boolean} */
 export function otpLikely(item) {
     const t = typeof item === "string" ? clean(item) : textOf(item);
+    if ((AUTH.test(t) || mentionsCode(t)) && /\b(?:[A-Z]{6,8}|[A-Z](?: [A-Z]){5,7})\b/.test(t)) return true;
     if (t === "" || !mentionsCode(t)) return false;
     return candidates(t).some(c => !c.alnum);
 }
 
 // A line that itself shows something code-shaped (the lock hides such a title).
 /** @param {unknown} text @returns {boolean} */
-export function codeShaped(text) { return candidates(clean(text)).length > 0; }
+export function codeShaped(text) { return candidates(clean(text)).length > 0 || /\b(?:[A-Z]{6,8}|[A-Z](?: [A-Z]){5,7})\b/.test(clean(text)); }
 
 /**
  * Never written to history: a code the card would show, a code anywhere in

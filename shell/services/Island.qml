@@ -281,6 +281,7 @@ Singleton {
     // activity, its details too. Again while open: it closes.
     property bool peek: false
     property string peekScreen: ""
+    property bool peekKeys: false
     // Super+Ctrl+↵: the keyboard on the card the island shows (a notification's
     // peek, an alarm, a reminder, a timer done), which never takes it by
     // itself (typing would land in it). Tab or ←→ between its buttons, ↵
@@ -306,6 +307,7 @@ Singleton {
     property string rehearseHover: ""
     property var rehearseHiddenMarks: []
     function openNotchMenu(screenName) {
+        closePeek();
         if (panel !== "") close();
         notchMenuScreen = screenName || Screens.focusedName;
         notchMenu = true;
@@ -321,6 +323,7 @@ Singleton {
         openOn("power", panel ? screen : Screens.focusedName, "key");
     }
     function lock() {
+        closePeek();
         closeNotchMenu();
         close();
         if (Quickshell.env("KUWAI_DRYRUN") === "1") return;
@@ -329,24 +332,43 @@ Singleton {
     Timer { id: lockDelay; interval: 220; onTriggered: Quickshell.execDetached([Paths.bin + "/kuwai", "lock"]) }
     Connections {
         target: Saver
-        function onLockedChanged() { if (Saver.locked) root.closeNotchMenu(); }
-        function onShowingChanged() { if (Saver.showing) root.closeNotchMenu(); }
+        function onLockedChanged() { if (Saver.locked) { root.closePeek(); root.closeNotchMenu(); } }
+        function onShowingChanged() { if (Saver.showing) { root.closePeek(); root.closeNotchMenu(); } }
     }
     function toggleNotchMenu(screenName) {
         const scr = screenName || Screens.focusedName;
         if (notchMenu && (notchMenuScreen === "" || notchMenuScreen === scr)) closeNotchMenu();
         else openNotchMenu(scr);
     }
+    function closePeek() {
+        peek = false;
+        peekKeys = false;
+        peekScreen = "";
+        peekTimer.stop();
+    }
+    function togglePeekKeys() {
+        if (peek && peekKeys) { closePeek(); return; }
+        if (Saver.sessionAway || authShowing) return;
+        closeNotchMenu();
+        if (panel !== "") close();
+        peekTimer.stop();
+        Screens.refresh(n => {
+            root.peekScreen = n || Screens.focusedName;
+            root.peekKeys = true;
+            root.peek = true;
+        });
+    }
     function peekFor(ms) {
-        if (peek) { peek = false; peekTimer.stop(); return; }
+        if (peek) { closePeek(); return; }
         Screens.underPointer(looking => {
             root.peekScreen = looking || Screens.focusedName;
+            root.peekKeys = false;
             root.peek = true;
             peekTimer.interval = ms || 4000;
             peekTimer.restart();
         });
     }
-    Timer { id: peekTimer; onTriggered: root.peek = false }
+    Timer { id: peekTimer; onTriggered: root.closePeek() }
     property string screen: ""
     // "key" opens without the grow (Emil: never animate what a key does
     // a hundred times a day); "pointer" grows out of the island.
@@ -393,6 +415,7 @@ Singleton {
     }
     function openOn(name, screenName, how, from, asPreview) {
         if (name !== "power") powerChoice = "";
+        closePeek();
         closeNotchMenu();
         name = cleanupRoute(name);
         name = canon(name);
@@ -447,6 +470,11 @@ Singleton {
                 if (to) { root.closeNotchMenu(); root.giveFocus(to); }
                 return;
             }
+            if (root.peekKeys && !root.panel && !root.notchMenu) {
+                const to = root.yieldsTo(event.data);
+                if (to) { root.closePeek(); root.giveFocus(to); }
+                return;
+            }
             if (!root.panel || root.panel === "switcher") return;
             const addr = root.windowToFollow(event.data, root.keyless);
             if (!addr) return;
@@ -484,6 +512,7 @@ Singleton {
         function onScreensChanged() {
             const here = n => Quickshell.screens.some(x => x.name === n);
             if (root.panel !== "" && root.screen !== "" && !here(root.screen)) root.close();
+            if (root.peek && root.peekScreen !== "" && !here(root.peekScreen)) root.closePeek();
             if (root.notchMenu && root.notchMenuScreen !== "" && !here(root.notchMenuScreen)) root.closeNotchMenu();
             if (Notifs.centerOpen && Notifs.centerScreen !== "" && !here(Notifs.centerScreen)) Notifs.setCenter(false, "pointer");
         }

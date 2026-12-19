@@ -220,7 +220,7 @@ Item {
     readonly property int hiddenRight: ((limitsMasked && limitList.length > 0) || Island.rehearseHiddenMarks.indexOf("limits") >= 0 ? 1 : 0)
         + ((sysMasked && sysPresent) || Island.rehearseHiddenMarks.indexOf("sys") >= 0 ? 1 : 0)
         + ((updatesMasked && updatesPresent) || Island.rehearseHiddenMarks.indexOf("updates") >= 0 ? 1 : 0)
-        + (caffeineDismissed && Caffeine.on ? 1 : 0)
+        + ((caffeineDismissed && Caffeine.on) || Island.rehearseHiddenMarks.indexOf("caffeine") >= 0 ? 1 : 0)
     readonly property int hiddenCount: (limitsMasked && limitList.length > 0 ? 1 : 0)
         + (sysMasked && sysPresent ? 1 : 0)
         + (updatesMasked && updatesPresent ? 1 : 0)
@@ -242,6 +242,10 @@ Item {
         if (Island.rehearseHiddenMarks.indexOf(k) >= 0) {
             had = true;
             Island.rehearseHiddenMarks = Island.rehearseHiddenMarks.filter(x => x !== k);
+        }
+        if ((k === "agents" || k === "ask") && Island.rehearseHiddenMarks.some(x => x === "agents" || x === "ask")) {
+            had = true;
+            Island.rehearseHiddenMarks = Island.rehearseHiddenMarks.filter(x => x !== "agents" && x !== "ask");
         }
         return had;
     }
@@ -282,6 +286,16 @@ Item {
     function iconFor(k) {
         return ({ agents: "robot", music: "music-notes", sys: "warning-circle", updates: "arrow-circle-up", limits: "timer", custom: "sparkle", caffeine: Caffeine.icon, calc: "calculator", shelf: "tray", min: "app-window" })[k] || "eye";
     }
+    function hiddenNameFor(k) {
+        if (k === "agents" || k === "ask") return "Agents";
+        if (k === "music") return player ? (Media.title(player) || player.identity || "Now Playing") : "Now Playing";
+        if (k === "shelf") return Island.shelfFiles.length > 0 ? titleFor("shelf") : "Kept files";
+        if (k === "limits") return "Usage limits";
+        if (k === "sys") return Alerts.active.length ? Alerts.active[0].title : "System warnings";
+        if (k === "updates") return Updates.running ? "Updating" : Updates.fresh ? "Updates" : Sweep.fresh ? "Cleanup" : Updates.restartPending ? (Updates.restartReview ? "Review update" : "Restart ready") : "Updates";
+        if (k === "caffeine") return Caffeine.label || "Caffeine";
+        return titleFor(k);
+    }
     function hiddenItemsFor(side) {
         const keys = [];
         if (side <= 0) {
@@ -293,12 +307,12 @@ Item {
             if ((limitsMasked && limitList.length > 0) || Island.rehearseHiddenMarks.indexOf("limits") >= 0) keys.push("limits");
             if ((sysMasked && sysPresent) || Island.rehearseHiddenMarks.indexOf("sys") >= 0) keys.push("sys");
             if ((updatesMasked && updatesPresent) || Island.rehearseHiddenMarks.indexOf("updates") >= 0) keys.push("updates");
-            if (caffeineDismissed && Caffeine.on) keys.push("caffeine");
+            if ((caffeineDismissed && Caffeine.on) || Island.rehearseHiddenMarks.indexOf("caffeine") >= 0) keys.push("caffeine");
         }
         return keys.map(k => ({
             key: k,
             title: titleFor(k),
-            name: k === "agents" ? "Agents" : titleFor(k),
+            name: hiddenNameFor(k),
             state: stateFor(k) || "Hidden",
             icon: iconFor(k),
             source: sourceFor(k),
@@ -322,7 +336,7 @@ Item {
     readonly property bool usageCarousel: limitsPill.shown && shownLimitList.length > 1
     property var limits: Limits.summarize(null)
     onLimitsNowChanged: if (limitsNow.items.length) limits = limitsNow
-    readonly property color limitTint: !limitActive ? Theme.orange : limitActive.tone === "out" ? Theme.red : Theme.orange
+    readonly property color limitTint: quiet ? Theme.textSecondary : !limitActive ? Theme.orange : limitActive.tone === "out" ? Theme.red : Theme.orange
     readonly property int hoverStackSide: {
         for (const side of [-1, 0, 1]) {
             const st = arrangement.stacks[side];
@@ -509,28 +523,61 @@ Item {
     function pillOf(k) { return ({ music: musicPill, calc: calcPill, shelf: shelfPill, agents: agentsPill, sys: sysPill, updates: updatesPill, limits: limitsPill, custom: customPill, caffeine: caffeinePill, min: minPill })[k]; }
 
     // Never from the pointer: what shows mustn't change as you come near it.
-    readonly property int marks: Island.rehearseHover === "held" ? 8 : 4
+    readonly property bool quiet: Settings.quietPills
+    readonly property int marks: Island.rehearseHover === "held" ? 8 : quiet ? 2 : 4
     readonly property int perSide: Math.max(1, Math.floor(marks / 2))
     readonly property var activeKeys: order.filter(k => demand[k])
     readonly property var urgentKeys: {
         const urgent = [];
-        if (Alerts.active.length) urgent.push("sys");
+        if (Alerts.active.some(a => !quiet || a.level === "crit")) urgent.push("sys");
         if (agentsStatus === "needs" || agentsStatus === "error") urgent.push("agents");
         return urgent;
     }
     readonly property var priorityKeys: urgentKeys.filter(k => demand[k]).concat(activeKeys.filter(k => !urgentKeys.includes(k)))
+    readonly property string criticalAlert: quiet ? Alerts.active.filter(a => a.level === "crit").map(a => a.id).join("|") : ""
+    readonly property string agentRequest: quiet && urgentKeys.includes("agents") ? agentsKey : ""
+    onCriticalAlertChanged: if (criticalAlert && Object.keys(stackFronts).length) Qt.callLater(split.showCriticalAlert)
+    function showCriticalAlert() { promoteUrgent("sys"); }
+    onAgentRequestChanged: if (agentRequest && Object.keys(stackFronts).length) Qt.callLater(split.showAgentRequest)
+    function showAgentRequest() { promoteUrgent("agents"); }
+    function promoteUrgent(key) {
+        if (!quiet || !urgentKeys.includes(key) || !Object.keys(stackFronts).length) return;
+        const next = Object.assign({}, stackFronts);
+        const side = sideOf[key];
+        delete next[side];
+        if (!(side > 0 ? rightSlots : leftSlots)) delete next[-side];
+        stackFronts = next;
+    }
+    property var engagedFront: ({})
+    readonly property var engagedPill: quiet ? pills.find(p => p.enabled && (p.hovered || p.activeFocus)) : null
+    onEngagedPillChanged: Qt.callLater(rememberEngagement)
+    function rememberEngagement() {
+        const held = {};
+        if (engagedPill) held[engagedPill.lane] = engagedPill.name;
+        engagedFront = held;
+    }
+    onQuietChanged: if (Object.keys(stackFronts).length) stackFronts = ({})
     readonly property real leftRoom: Math.max(0, leftEdge - Theme.s2)
     readonly property real rightRoom: Math.max(0, width - rightEdge - Theme.s2)
     readonly property int leftSlots: Math.floor(leftRoom / (minimumTarget + gap))
     readonly property int rightSlots: Math.floor(rightRoom / (minimumTarget + gap))
     property var stackFronts: ({})
-    readonly property var arrangement: IslandCarousel.arrangeStacks(priorityKeys, sideOf, leftSlots, rightSlots, perSide, stackFronts)
+    readonly property var arrangement: IslandCarousel.arrangeStacks(priorityKeys, sideOf, leftSlots, rightSlots, perSide, Object.assign({}, stackFronts, engagedFront), quiet)
     function stackOf(k) { return IslandCarousel.stackOf(arrangement, k); }
     property var seenKeys: []
     onArrangementChanged: Qt.callLater(frontNewcomers)
     function frontNewcomers() {
         const fresh = activeKeys.filter(k => seenKeys.indexOf(k) < 0);
         seenKeys = activeKeys.slice();
+        if (quiet) {
+            const kept = {};
+            for (const side of Object.keys(stackFronts)) {
+                const st = arrangement.stacks[side];
+                if (st && st.members.includes(stackFronts[side])) kept[side] = stackFronts[side];
+            }
+            if (Object.keys(kept).length !== Object.keys(stackFronts).length) stackFronts = kept;
+            return;
+        }
         let fronts = null;
         for (const k of fresh) {
             const st = stackOf(k);
@@ -547,9 +594,10 @@ Item {
         for (const k of Object.keys(stackFronts)) fronts[k] = stackFronts[k];
         fronts[side] = IslandCarousel.nextFront(st.members, st.front, delta);
         stackFronts = fronts;
+        engagedFront = ({});
         return true;
     }
-    readonly property bool stackTurns: IslandCarousel.stackTurns({ on: on, atRest: atRest, hovered: hovered, card: hoverCardOut,
+    readonly property bool stackTurns: !quiet && IslandCarousel.stackTurns({ on: on, atRest: atRest, hovered: hovered, card: hoverCardOut,
         locked: Saver.locked, off: Saver.screensOff, saver: Saver.showing, reduceMotion: Theme.reduceMotion, rehearsing: Island.rehearseHover !== "" })
     component StackTurn: Timer {
         required property int side
@@ -753,7 +801,7 @@ Item {
         if (k === "agents") { const a = agentsSummary; return a.status === "needs" ? (a.needs > 1 ? a.needs + " need you" : "Needs you") : a.status === "error" ? "Failed" : a.status === "working" ? "Working" : a.status === "done" ? "Done" : ""; }
         if (k === "music") return Media.playing ? "Playing" : "Paused";
         if (k === "sys") return Alerts.active.length ? (Alerts.active[0].level === "crit" ? "Critical" : "Warning") : "";
-        if (k === "updates") return Updates.running ? "Updating" : Updates.fresh ? (Updates.total > 99 ? "99+" : String(Updates.total)) + " waiting" : Sweep.fresh ? Sweep.compact : Updates.restartPending ? "Restart ready" : "";
+        if (k === "updates") return Updates.running ? "Updating" : Updates.fresh ? (Updates.total > 99 ? "99+" : String(Updates.total)) + " waiting" : Sweep.fresh ? Sweep.compact : Updates.restartPending ? (Updates.restartReview ? "Review update" : "Restart ready") : "";
         if (k === "limits") return limitActive ? limitActive.label : "";
         if (k === "custom") return UserCapsules.latest ? UserCapsules.latest.text : "";
         if (k === "caffeine") return Caffeine.endsText;

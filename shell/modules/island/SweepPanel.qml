@@ -18,7 +18,7 @@ FocusScope {
         width: wrap.width
         model: Sweep.panel
         maxHeight: wrap.maxH
-        keyHints: Island.via === "key" && rows.length > 0 ? [["↑↓", "Project"], ["←→", "Part"], ["↵", "Open in Sweep"], ["⌫ hold", "Clean"], ["esc", "Back"]] : []
+        keyHints: Island.via === "key" && rows.length > 0 ? [["↑↓", "Project"], ["←→", "Part"], ["↵", "Open in Sweep"], [rowsHold ? "⌫ hold" : "↵", rowsHold ? "Move aside" : "Review only"], ["esc", "Back"]] : []
         readonly property int dwellMs: 1500
 
         onIntent: (id, rowId, url) => {

@@ -371,7 +371,7 @@ CLEANED = {"protocolVersion": "1", "deletedCount": 3, "failedCount": 0, "totalBy
 
 
 def test_clean_moves_aside_with_a_literal_argv_and_never_deletes(rs):
-    assert rs.clean_argv("/usr/bin/sweep", "/p/old; rm -rf ~") == ["/usr/bin/sweep", "clean", "/p/old; rm -rf ~", "--trash", "--yes", "--json"]
+    assert rs.clean_argv("/usr/bin/sweep", "/p/old; rm -rf ~") == ["/usr/bin/sweep", "clean", "/p/old; rm -rf ~", "--idle", "30d", "--select", "safe", "--trash", "--yes", "--json"]
 
 
 def test_clean_summary_reads_sweeps_pretty_json_into_one_line(rs):
@@ -403,9 +403,12 @@ def test_clean_only_runs_inside_the_root(rs, tmp_path, monkeypatch, capsys):
         assert rs.clean(bad, str(root)) == 1
         assert json.loads(capsys.readouterr().out)["why"] == "outside"
     assert ran == []
-    assert rs.main(["--root", str(root), "--clean", str(root / "old")]) == 0
-    assert json.loads(capsys.readouterr().out)["ok"] is True
-    assert ran == [(["/x/sweep", "clean", str(root / "old"), "--trash", "--yes", "--json"], str(root / "old"))]
+    monkeypatch.setenv("KUWAI_SWEEP_ROOT", str(root))
+    monkeypatch.setattr(rs, "busy_paths", lambda paths: set())
+    assert rs.main(["--root", str(root), "--clean", str(root / "old")]) == 1
+    report = json.loads(capsys.readouterr().out)
+    assert not report["ok"] and report["why"] == "receipt" and report["moved"] == 3
+    assert ran == [(["/x/sweep", "clean", str(root / "old"), "--idle", "30d", "--select", "safe", "--trash", "--yes", "--json"], str(root / "old"))]
 
 
 def test_clean_without_sweep_says_so(rs, tmp_path, monkeypatch, capsys):
@@ -413,3 +416,38 @@ def test_clean_without_sweep_says_so(rs, tmp_path, monkeypatch, capsys):
     (tmp_path / "a").mkdir()
     assert rs.clean(str(tmp_path / "a"), str(tmp_path)) == 1
     assert json.loads(capsys.readouterr().out)["why"] == "missing"
+
+
+def test_local_sweep_recovery_refuses_replacements_and_keeps_conflicts(rs, tmp_path, monkeypatch):
+    import kuwai_recovery as recovery
+    monkeypatch.setenv("KUWAI_SWEEP_ROOT", str(tmp_path))
+    monkeypatch.setattr(recovery, "busy_paths", lambda paths: set())
+    project = tmp_path / "sample"
+    held = project / ".sweep-trash-1" / "node_modules"
+    held.mkdir(parents=True)
+    original = project / "node_modules"
+    state = tmp_path / "state"
+    recovery.record_moves(state, project, {"trashMoves": [
+        {"path": str(original), "destination": str(held)},
+        {"path": str(tmp_path / "outside"), "destination": str(held)},
+    ]}, rs.write_cache)
+    [(file, receipt)] = recovery.receipts(state)
+    assert len(receipt["moves"]) == 1
+    key = "sweep-" + file.stem
+    original.mkdir()
+    assert recovery.restore_moves(state, key, rs.write_cache)["notRestored"] == [str(original)]
+    original.rmdir()
+    assert recovery.restore_moves(state, key, rs.write_cache)["restored"] == [str(original)]
+    assert original.exists() and not held.exists() and not list(recovery.receipts(state))
+
+
+def test_worktrees_refs_and_busy_projects_do_not_run(rs, tmp_path, monkeypatch):
+    monkeypatch.setattr(rs, "busy_paths", lambda paths: set())
+    project = tmp_path / "fixture"
+    project.mkdir()
+    assert rs.protected_project(str(project / "refs" / "study"))
+    assert rs.protected_project(str(project / ".worktrees" / "feat"))
+    (project / ".git").write_text("gitdir: elsewhere")
+    assert rs.protected_project(str(project))
+    monkeypatch.setattr(rs, "busy_paths", lambda paths: set(paths))
+    assert rs.protected_project(str(tmp_path))

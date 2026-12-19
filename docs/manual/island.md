@@ -7,7 +7,7 @@ The island is kuwai's top-edge status surface. At rest it shows workspaces, the 
 - Switch between **Island** (default) and **Waybar**: `Settings → Bar & Island`, or `kuwai bar island|waybar`.
 - Toggle rest density (`minimal` vs `full`): `Super+Ctrl+Alt+I`.
 - Tuck or untuck the island: `Super+Alt+Shift+I`.
-- Peek details while in minimal mode: `Super+Alt+I`.
+- Press **Super+Alt+I** to open details with keyboard focus. Tab through controls, use Enter or Space to activate one and Escape to return to the previous window. Hovering alone leaves focus where it is. The **+N** indicator opens Usage. Choose the eye to restore one hidden activity or show them all.
 - Try every island state without real agents: `kuwai demo` (`--fast`, `--step`, or `--screen NAME`).
 
 ## Capsules and sections
@@ -25,7 +25,13 @@ Background activity floats beside the notch in separate capsules (Settings → B
 - **Agents (`Super+Shift+N`, `Alt+1`)**: Lists kitty/kittymux panes, T3 Code threads, and desktop agents reporting through `bin/kuwai-agent-hook`, waiting items first. `Super+Ctrl+A` jumps straight to the waiting agent. Native `PermissionRequest` hooks (Claude Code/Codex via kittymux) and T3 operate tokens let you click Allow or Deny without typing keystrokes into a pane.
 - **Usage (`kuwai usage`, `Alt+2`)**: Per-account limit bars and reset countdowns plus local token spend (`bin/kuwai-spend`).
 - **System (`kuwai system`, `Alt+3`)**: four sections, Overview, Activity, Network and Security (GPU, Screen time and Ports are switches inside them). Overview's CPU, GPU and Battery cards open a detail view (`1`, `2`, `3` jump between them; `Esc` or `←` goes back): package power from RAPL against its sustained and burst limits, P- and E-core clocks, throttling and undervolt; whether the NVIDIA card is asleep and what holds it awake (a display, or processes with `/dev/nvidia*` open); battery health, cycles and wakeups. `bin/kuwai-power-probe` reads these only while a detail view is open. On Lenovo laptops with conservation mode, the battery detail and Power offer **Limit charge to 80%** and **Top up once** (`bin/kuwai-battery-limit`). Activity and Ports filter as you type (a letter, `/` or `Ctrl+F`; `Esc` clears, then leaves), and memory is counted by app (browsers once).
-- **Cleanup (`Alt+4`)**: Unused agent skills (30/90/180 days) with token counts and Trash + **Put back**, recoverable tool caches (`bin/kuwai-storage`; Docker and the systemd journal are listed "check first" with the commands that shrink them: only `docker image prune` and `docker builder prune` can be run from the panel, after a second click; volumes, stopped containers and the system journal are commands to copy), and idle project builds when `sweep` is installed (`bin/kuwai-sweep`; hold a project to move its build folders aside into its own Sweep trash folder).
+- **Cleanup (Alt+4)** opens Review. Use Ctrl+Tab to cycle through Review, Projects, Caches, Skills and Recovery. Review shows what can move and why other items stay. **Keep** protects a download group until you unpin it. **Show** opens the location. Caches uses the tool’s own clearing command and can remove files permanently. Recovery covers recorded Trash moves, not these permanent operations.
+
+In Skills, the time filter reflects available history. Unmeasured usage can’t prove a skill is obsolete. Shared or linked skills stay out of bulk selection. Space selects an eligible skill. Delete opens a confirmation with Cancel focused. Removing a skill can affect future sessions.
+
+Under Projects, Enter opens Sweep for review. Holding Backspace on an eligible project moves safe build folders to project trash. A moved folder still occupies space. **Recovery** lists individual batches from Cleanup and recorded Sweep moves. Close active projects before restoring. Conflicting destinations remain untouched. A missing receipt requires checking desktop Trash or the project’s own trash folder.
+
+For sign-in notifications, **Copy** copies only the detected code temporarily. The desktop needs the code in the notification or in the enabled Gmail feed. A hidden or truncated phone or browser preview can omit it. Kuwai never opens a sign-in link to find the code.
 
 **Files (Shiori)** opens from the launcher (*Files (Shiori)*): a file finder in the island that searches by kind, source and date, folds finished words into chips, shows images and screenshots as a grid (`Tab` switches), and previews the chosen file beside the list. A file sent to the Trash waits behind an Undo. It needs Shiori's `kura` helper on your `PATH`, which runs only while the panel is open.
 

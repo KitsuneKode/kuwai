@@ -51,6 +51,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 import transient
+from kuwai_in_use import busy_paths
+from kuwai_recovery import record_moves
 
 TTL_S = int(os.environ.get("KUWAI_SWEEP_TTL", str(6 * 3600)))
 FAIL_RETRY_S = 1800
@@ -144,6 +146,8 @@ def write_cache(path: Path, data: dict) -> None:
     try:
         with os.fdopen(fd, "w") as f:
             json.dump(data, f, separators=(",", ":"))
+            f.flush()
+            os.fsync(f.fileno())
         os.chmod(tmp, 0o600)
         os.replace(tmp, path)
     except BaseException:
@@ -380,7 +384,7 @@ def inside(root: str, d: str) -> bool:
 
 
 def clean_argv(exe: str, d: str) -> list[str]:
-    return [exe, "clean", d, "--trash", "--yes", "--json"]
+    return [exe, "clean", d, "--idle", "30d", "--select", "safe", "--trash", "--yes", "--json"]
 
 
 def clean_summary(out: bytes | str | None, code: int) -> dict:
@@ -400,13 +404,34 @@ def clean_summary(out: bytes | str | None, code: int) -> dict:
             "why": "" if ok else "interrupted" if interrupted else "failed" if failed else "refused"}
 
 
+def protected_project(target):
+    p = Path(target)
+    if any(part in {"refs", ".git", ".worktrees", "worktrees"} or part.startswith(".sweep-trash") for part in p.parts):
+        return True
+    if busy_paths([target]) or (p / ".git").is_file() or (p / ".git").is_symlink():
+        return True
+    if (p / ".git").is_dir():
+        try:
+            status = subprocess.run(["git", "--no-optional-locks", "-c", "core.fsmonitor=false", "status",
+                                     "--porcelain", "--untracked-files=normal", "--ignore-submodules=all"],
+                                    cwd=target, stdin=subprocess.DEVNULL, capture_output=True, timeout=8)
+            return bool(status.returncode or status.stdout)
+        except (OSError, subprocess.TimeoutExpired):
+            return True
+    return False
+
+
 def clean(d: str, root: str) -> int:
     exe = find_sweep()
     target = os.path.realpath(os.path.expanduser(d))
     if not exe:
         res = {"ok": False, "moved": 0, "failed": 0, "bytes": 0, "interrupted": False, "why": "missing"}
-    elif not os.path.isdir(target) or not inside(root, target):
+    elif (not os.path.isdir(target) or not inside(root, target)
+          or os.path.abspath(os.path.expanduser(d)) != target
+          or os.path.realpath(os.environ.get("KUWAI_SWEEP_ROOT") or str(Path.home() / "Projects")) != os.path.realpath(root)):
         res = {"ok": False, "moved": 0, "failed": 0, "bytes": 0, "interrupted": False, "why": "outside"}
+    elif protected_project(target):
+        res = {"ok": False, "moved": 0, "failed": 0, "bytes": 0, "interrupted": False, "why": "busy"}
     else:
         cmd = clean_argv(exe, target)
         if shutil.which("ionice"):
@@ -415,6 +440,14 @@ def clean(d: str, root: str) -> int:
             p = subprocess.run(cmd, cwd=target, stdin=subprocess.DEVNULL, capture_output=True, timeout=CLEAN_TIMEOUT_S,
                                check=False, preexec_fn=lambda: os.nice(10))
             res = clean_summary(p.stdout, p.returncode)
+            if res["moved"]:
+                try:
+                    report = json.loads(p.stdout)
+                    recorded = record_moves(state_dir(), Path(target), report, write_cache)
+                    if recorded != res["moved"] or recorded != len(report["trashMoves"]):
+                        res.update(ok=False, why="receipt")
+                except (ValueError, OSError):
+                    res.update(ok=False, why="receipt")
         except subprocess.TimeoutExpired:
             res = {"ok": False, "moved": 0, "failed": 0, "bytes": 0, "interrupted": True, "why": "interrupted"}
         except (OSError, subprocess.SubprocessError):

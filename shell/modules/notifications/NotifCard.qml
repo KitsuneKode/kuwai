@@ -299,7 +299,7 @@ Item {
     // Screen readers: the toast is one item; press does what a click does
     // (open, or show its actions); its Dismiss button is the right-click.
     Accessible.role: Accessible.Button
-    Accessible.name: card.item ? (card.item.app || "Notification") + ": " + (card.item.title || "") : ""
+    Accessible.name: card.item ? (card.item.app || "Notification") + ": " + Notifs.titleForDisplay(card.item) : ""
     Accessible.description: card.item ? Notifs.readable(Notifs.bodyForDisplay(card.item, card.engaged)) : ""
     Accessible.onPressAction: {
         if (Settings.notifToastInstantOpen) Notifs.activate(card.item);
@@ -505,7 +505,7 @@ Item {
             Label {
                 width: parent.width
                 topPadding: 1
-                text: card.item.title
+                text: Notifs.titleForDisplay(card.item)
                 visible: text !== ""
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
@@ -521,7 +521,7 @@ Item {
                 width: parent.width
                 // Opened (engaged) shows a chat's body, never while sharing (bodyHidden).
                 text: Notifs.bodyHidden(card.item, card.engaged) ? Notifs.bodyForDisplay(card.item, card.engaged) : Notifs.styledSafe(card.item.body)
-                visible: text !== "" || Notifs.bodyRedacted(card.item)
+                visible: (card.engaged || !Notifs.otpOf(card.item) || Notifs.bodyRedacted(card.item)) && (text !== "" || Notifs.bodyRedacted(card.item))
                 textFormat: Text.StyledText
                 wrapMode: Text.Wrap
                 maximumLineCount: card.low ? 1 : 3
@@ -537,13 +537,13 @@ Item {
                 code: otp
                 spacedCode: Notifs.spacedCode(otp)
                 stale: !!card.item && Date.now() - card.item.time > 10 * 60000
-                hidden: Notifs.sharing
+                hidden: Notifs.bodyHidden(card.item, card.engaged)
                 width: parent.width
                 onCopyRequested: Notifs.copyCode(card.item)
             }
 
             Row {
-                visible: card.item.status !== "" && String(card.item.status).toLowerCase() !== String(card.item.title || "").toLowerCase()
+                visible: card.item.status !== "" && String(card.item.status).toLowerCase() !== Notifs.titleForDisplay(card.item).toLowerCase()
                 spacing: 6
                 topPadding: 3
                 Icon {

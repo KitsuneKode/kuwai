@@ -17,7 +17,7 @@ Column {
     signal toggled()
     width: parent ? parent.width : 480
 
-    readonly property bool isPlaying: item.name === playing
+    readonly property bool isPlaying: item.present && item.name === playing
     readonly property var look: Outputs.dev(item.name)
     readonly property string glyph: look ? look.glyph : (Outputs.glyphs[item.kind] || Outputs.glyphs.other)
     readonly property string line: O.rowLine(item, playing, now, route)
@@ -71,7 +71,7 @@ Column {
             hoverEnabled: true; cursorShape: Qt.PointingHandCursor
             onClicked: row.toggled()
             activeFocusOnTab: true
-            Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { row.toggled(); e.accepted = true; } }
+            Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { if (!e.isAutoRepeat) row.toggled(); e.accepted = true; } }
             FocusRing { cornerRadius: Theme.r1 }
             Accessible.role: Accessible.Button
             Accessible.name: row.item.title + ", " + row.line
@@ -90,6 +90,18 @@ Column {
     Column {
         width: row.width
         visible: row.open
+        SettingsRow {
+            visible: !row.item.present && row.item.kind === "usb"
+            label: "USB connection"
+            detail: Outputs.usbMessage(row.item) || "Check whether the computer can see this output."
+            Button {
+                text: Outputs.checkingUsb ? "Checking…" : Outputs.usbMessage(row.item) ? "Check again" : "Check"
+                label: "Check USB connection for " + row.item.title
+                enabled: !Outputs.checkingUsb
+                kind: "secondary"
+                onClicked: Outputs.checkUsb()
+            }
+        }
         SettingsRow {
             visible: row.item.kind !== "builtin"
             label: "When it connects"
@@ -122,7 +134,7 @@ Column {
             }
         }
         SettingsRow {
-            label: "Place in the list"
+            label: "Fallback order"
             detail: row.item.index === 0 ? "First: plays whenever it's here" : "Number " + (row.item.index + 1) + " of " + row.count
             Button {
                 kind: "quiet"; glyph: "arrow-up"; label: "Move " + row.item.title + " up"

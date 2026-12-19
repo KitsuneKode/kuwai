@@ -335,6 +335,7 @@ Singleton {
     readonly property string screenRollbackTitle: Rollback.rollbackTitle(screenRollback)
     readonly property string screenRollbackDetail: Rollback.rollbackDetail(screenRollback)
     readonly property string kuwaiBin: Paths.bin + "/kuwai"
+    Component.onCompleted: loadScreenConfigs()
     function loadScreenConfigs() {
         if (!screenReader.running) screenReader.running = true;
     }
@@ -343,6 +344,7 @@ Singleton {
             Moments.dropCardByKey("display-rollback");
             return;
         }
+        const offered = screenRollback;
         Moments.showCard({
             key: "display-rollback",
             kind: "update",
@@ -354,13 +356,13 @@ Singleton {
             title: screenRollbackTitle,
             sub: screenRollbackDetail,
             act: {
-                secondary: ["Revert", () => root.revertScreenChange()],
-                primary: ["Keep", () => root.keepScreenChange()]
+                secondary: ["Revert", () => root.revertScreenChange(offered)],
+                primary: ["Keep", () => root.keepScreenChange(offered)]
             }
         }, (screenRollbackLeft + 2) * 1000);
     }
     function applyScreenChange(name, field, value, prevValue) {
-        screenRollback = Rollback.beginRollback(screenRollback, name, field, prevValue);
+        screenRollback = Rollback.emptyRollback();
         syncRollbackCard();
         Quickshell.execDetached([kuwaiBin, "screen", String(name), String(field), String(value)]);
         screenReread.restart();
@@ -371,23 +373,22 @@ Singleton {
         screenReread.restart();
         screenRereadLate.restart();
     }
-    function keepScreenChange() {
-        const res = Rollback.confirmRollback(screenRollback);
-        screenRollback = res.state;
-        Moments.dropCardByKey("display-rollback");
-        for (const s of res.screens)
-            Quickshell.execDetached([kuwaiBin, "screen", s, "confirm"]);
+    function keepScreenChange(offered) { resolveChange("confirm", offered || screenRollback); }
+    function revertScreenChange(offered) { resolveChange("revert", offered || screenRollback); }
+    function resolveChange(action, offered) {
+        if (!Rollback.samePreview(offered, screenRollback)) return;
+        screenRollback = Rollback.emptyRollback();
+        syncRollbackCard();
+        for (const name of Object.keys(offered.snapshots))
+            Quickshell.execDetached([kuwaiBin, "screen", name, action, offered.snapshots[name].mode]);
+        screenReread.restart();
+        screenRereadLate.restart();
     }
-    function revertScreenChange() {
-        const res = Rollback.revertRollback(screenRollback);
-        screenRollback = res.state;
-        Moments.dropCardByKey("display-rollback");
-        for (const s of res.screens)
-            Quickshell.execDetached([kuwaiBin, "screen", s, "revert"]);
-        if (res.screens.length > 0) {
-            screenReread.restart();
-            screenRereadLate.restart();
-        }
+    function observeRollback() {
+        const next = Rollback.observedRollback(screenConfigs);
+        if (!next.active && !screenRollbackActive) return;
+        screenRollback = next;
+        syncRollbackCard();
     }
     Process {
         id: screenReader
@@ -397,15 +398,7 @@ Singleton {
                 const t = text.trim(), i = t.indexOf("[");
                 try { root.screenConfigs = i >= 0 ? JSON.parse(t.slice(i)) : []; } catch (e) { root.screenConfigs = []; }
                 root.screenConfigsRead = true;
-                if (!root.screenRollbackActive) {
-                    const pending = root.screenConfigs.filter(s => s && s.pending && s.name);
-                    if (pending.length > 0) {
-                        let rb = root.screenRollback;
-                        for (const s of pending) rb = Rollback.beginRollback(rb, s.name, "mode", "");
-                        root.screenRollback = rb;
-                        root.syncRollbackCard();
-                    }
-                }
+                root.observeRollback();
             }
         }
         onExited: root.screenConfigsRead = true
@@ -418,19 +411,8 @@ Singleton {
         repeat: true
         running: root.screenRollbackActive
         onTriggered: {
-            const res = Rollback.tickRollback(root.screenRollback);
-            root.screenRollback = res.state;
-            if (res.expired) {
-                Moments.dropCardByKey("display-rollback");
-                for (const s of res.screens)
-                    Quickshell.execDetached([root.kuwaiBin, "screen", s, "revert"]);
-                if (res.screens.length > 0) {
-                    screenReread.restart();
-                    screenRereadLate.restart();
-                }
-            } else {
-                root.syncRollbackCard();
-            }
+            root.observeRollback();
+            if (!root.screenRollbackActive) screenRereadLate.restart();
         }
     }
 

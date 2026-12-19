@@ -31,6 +31,8 @@ WORKSPACE_CLIENTS="$(
     map(
       select(
         (.workspace.id | tostring) == $ws and
+        (.mapped != false) and
+        (.hidden | not) and
         (.floating | not) and
         (.pinned | not) and
         ((.fullscreen // 0) == 0)
@@ -40,74 +42,26 @@ WORKSPACE_CLIENTS="$(
   ' <<<"$CLIENTS_JSON"
 )"
 
-CLIENT_COUNT="$(jq 'length' <<<"$WORKSPACE_CLIENTS")"
+NEIGHBOR_ADDR="$(jq -r --arg active "$ACTIVE_ADDR" --arg direction "$DEFAULT_DIRECTION" '
+  (map(select(.address == $active)) | first) as $here
+  | if $here == null then empty else
+      ([.[] | select(.at[0] < $here.at[0])] | last) as $left
+      | ([.[] | select(.at[0] > $here.at[0])] | first) as $right
+      | (if $direction == "l" then ($left // $right) else ($right // $left) end)
+      | .address // empty
+    end
+' <<<"$WORKSPACE_CLIENTS")"
 
-if [ "$CLIENT_COUNT" -lt 2 ]; then
+[ -n "$NEIGHBOR_ADDR" ] || exit 0
+
+if [ "$(jq 'map(.at[0]) | unique | length' <<<"$WORKSPACE_CLIENTS")" -eq 2 ]; then
+  d_layoutmsg "fit all"
   exit 0
 fi
 
-ACTIVE_INDEX="$(jq -r --arg active "$ACTIVE_ADDR" 'map(.address) | index($active) // empty' <<<"$WORKSPACE_CLIENTS")"
-if [ -z "$ACTIVE_INDEX" ]; then
-  exit 0
-fi
-
-NEIGHBOR_ADDR=""
-if [ "$CLIENT_COUNT" -eq 2 ]; then
-  NEIGHBOR_ADDR="$(
-    jq -r --arg active "$ACTIVE_ADDR" '
-      map(select(.address != $active)) | .[0].address // empty
-    ' <<<"$WORKSPACE_CLIENTS"
-  )"
-else
-  if [ "$DEFAULT_DIRECTION" = "l" ]; then
-    NEIGHBOR_ADDR="$(
-      jq -r --arg active "$ACTIVE_ADDR" '
-        map(select(.address == $active))[0] as $activeClient
-        | [ .[] | select(.at[0] < $activeClient.at[0]) ]
-        | last
-        | .address // empty
-      ' <<<"$WORKSPACE_CLIENTS"
-    )"
-
-    if [ -z "$NEIGHBOR_ADDR" ]; then
-      NEIGHBOR_ADDR="$(
-        jq -r --arg active "$ACTIVE_ADDR" '
-          map(select(.address == $active))[0] as $activeClient
-          | [ .[] | select(.at[0] > $activeClient.at[0]) ]
-          | first
-          | .address // empty
-        ' <<<"$WORKSPACE_CLIENTS"
-      )"
-    fi
-  else
-    NEIGHBOR_ADDR="$(
-      jq -r --arg active "$ACTIVE_ADDR" '
-        map(select(.address == $active))[0] as $activeClient
-        | [ .[] | select(.at[0] > $activeClient.at[0]) ]
-        | first
-        | .address // empty
-      ' <<<"$WORKSPACE_CLIENTS"
-    )"
-
-    if [ -z "$NEIGHBOR_ADDR" ]; then
-      NEIGHBOR_ADDR="$(
-        jq -r --arg active "$ACTIVE_ADDR" '
-          map(select(.address == $active))[0] as $activeClient
-          | [ .[] | select(.at[0] < $activeClient.at[0]) ]
-          | last
-          | .address // empty
-        ' <<<"$WORKSPACE_CLIENTS"
-      )"
-    fi
-  fi
-fi
-
-if [ -z "$NEIGHBOR_ADDR" ] || [ "$NEIGHBOR_ADDR" = "null" ]; then
-  exit 0
-fi
-
-d_layoutmsg "colresize 0.49999"
+d_layoutmsg "colresize 0.5"
 d_focus "$NEIGHBOR_ADDR"
-d_layoutmsg "colresize 0.49999"
-
+d_layoutmsg "colresize 0.5"
+d_layoutmsg "fit_into_view"
 d_focus "$ACTIVE_ADDR"
+d_layoutmsg "fit_into_view"

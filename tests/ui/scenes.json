@@ -1085,6 +1085,475 @@
    "panel": "PowerPanel"
   },
   {
+   "id": "power/updates-ready",
+   "name": "power",
+   "panel": "PowerPanel",
+   "set": [
+    [
+     "Island",
+     "powerChoice",
+     "reboot"
+    ],
+    [
+     "Updates",
+     "bootId",
+     "boot-k"
+    ],
+    [
+     "Updates",
+     "restartSaved",
+     {
+      "boot": "boot-k",
+      "kernel": true,
+      "review": false,
+      "why": [
+       "the kernel"
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "id": "power/updates-review",
+   "name": "power",
+   "panel": "PowerPanel",
+   "set": [
+    [
+     "Island",
+     "powerChoice",
+     "reboot"
+    ],
+    [
+     "Updates",
+     "bootId",
+     "boot-k"
+    ],
+    [
+     "Updates",
+     "restartSaved",
+     {
+      "boot": "boot-k",
+      "kernel": true,
+      "review": true,
+      "why": [
+       "the kernel"
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "id": "power/updates-available",
+   "name": "power",
+   "panel": "PowerPanel",
+   "set": [
+    [
+     "Island",
+     "powerChoice",
+     "reboot"
+    ],
+    [
+     "Updates",
+     "data",
+     {
+      "repo": [
+       {
+        "name": "linux-zen",
+        "new": "7.3.9"
+       }
+      ],
+      "kernel": true,
+      "checkedAt": "@now-30s"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "power/updates-busy",
+   "name": "power",
+   "panel": "PowerPanel",
+   "set": [
+    [
+     "Island",
+     "powerChoice",
+     "reboot"
+    ],
+    [
+     "Updates",
+     "running",
+     true
+    ]
+   ]
+  },
+  {
+   "id": "power/updates-confirm",
+   "size": [640, 510],
+   "name": "power",
+   "panel": "PowerPanel",
+   "set": [
+    [
+     "Island",
+     "powerChoice",
+     "reboot"
+    ],
+    [
+     "Updates",
+     "bootId",
+     "boot-k"
+    ],
+    [
+     "Updates",
+     "restartSaved",
+     {
+      "boot": "boot-k",
+      "kernel": true,
+      "review": false,
+      "why": [
+       "the kernel"
+      ]
+     }
+    ]
+   ],
+   "open": [
+    "confirmAction",
+    [
+     3
+    ]
+   ]
+  },
+  {
+   "id": "updates/kernel-success",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "kind": "typical",
+   "props": {
+    "view": "run"
+   },
+   "set": [
+    [
+     "Updates",
+     "plan",
+     {
+      "repo": true,
+      "aur": [
+       "quickshell-git"
+      ],
+      "flatpak": [],
+      "add": [],
+      "remove": []
+     }
+    ],
+    [
+     "Updates",
+     "phasesSeen",
+     [
+      "check",
+      "repo",
+      "build",
+      "install",
+      "after"
+     ]
+    ],
+    [
+     "Updates",
+     "result",
+     {
+      "ok": true,
+      "repo": true,
+      "installed": [
+       "quickshell-git"
+      ],
+      "built": [
+       "quickshell-git"
+      ],
+      "skipped": [],
+      "oneprompt": true,
+      "prompts": 1,
+      "restart": true,
+      "restartWhy": [
+       "the kernel"
+      ],
+      "warnings": "",
+      "orphans": [],
+      "restartReview": false,
+      "restartNew": true
+     }
+    ]
+   ]
+  },
+  {
+   "id": "updates/kernel-session",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "kind": "typical",
+   "props": {
+    "view": "run"
+   },
+   "set": [
+    [
+     "Updates",
+     "plan",
+     {
+      "repo": true,
+      "aur": [
+       "quickshell-git"
+      ],
+      "flatpak": [],
+      "add": [],
+      "remove": []
+     }
+    ],
+    [
+     "Updates",
+     "phasesSeen",
+     [
+      "check",
+      "repo",
+      "build",
+      "install",
+      "after"
+     ]
+    ],
+    [
+     "Updates",
+     "result",
+     {
+      "ok": true,
+      "repo": true,
+      "installed": [
+       "quickshell-git"
+      ],
+      "built": [
+       "quickshell-git"
+      ],
+      "skipped": [],
+      "oneprompt": true,
+      "prompts": 1,
+      "restart": false,
+      "restartWhy": [
+       "Quickshell"
+      ],
+      "warnings": "",
+      "orphans": [],
+      "restartReview": false,
+      "restartNew": true
+     }
+    ]
+   ]
+  },
+  {
+   "id": "updates/kernel-review",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "kind": "typical",
+   "props": {
+    "view": "run"
+   },
+   "set": [
+    [
+     "Updates",
+     "plan",
+     {
+      "repo": true,
+      "aur": [
+       "quickshell-git"
+      ],
+      "flatpak": [],
+      "add": [],
+      "remove": []
+     }
+    ],
+    [
+     "Updates",
+     "phasesSeen",
+     [
+      "check",
+      "repo",
+      "build",
+      "install",
+      "after"
+     ]
+    ],
+    [
+     "Updates",
+     "result",
+     {
+      "ok": true,
+      "repo": true,
+      "installed": [
+       "quickshell-git"
+      ],
+      "built": [
+       "quickshell-git"
+      ],
+      "skipped": [],
+      "oneprompt": true,
+      "prompts": 1,
+      "restart": true,
+      "restartWhy": [
+       "the kernel"
+      ],
+      "warnings": "",
+      "orphans": [],
+      "restartReview": true,
+      "restartNew": true
+     }
+    ]
+   ]
+  },
+  {
+   "id": "updates/kernel-check",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "set": [
+    [
+     "Updates",
+     "data",
+     {
+      "checkedAt": "@now-60s",
+      "repo": [],
+      "aur": [],
+      "repoError": false,
+      "lastUpgrade": "@now-86400s",
+      "news": [],
+      "freeBytes": 48000000000,
+      "power": {
+       "ac": true,
+       "battery": 100
+      },
+      "kernel": false,
+      "flatpak": []
+     }
+    ],
+    [
+     "Updates",
+     "checkError",
+     ""
+    ],
+    [
+     "Updates",
+     "bootId",
+     "boot-a"
+    ],
+    [
+     "Updates",
+     "restartSaved",
+     {
+      "boot": "boot-a",
+      "why": [
+       "the kernel",
+       "graphics drivers",
+       "Quickshell"
+      ],
+      "kernel": false,
+      "at": "@now-3600s",
+      "review": true
+     }
+    ]
+   ],
+   "kind": "typical",
+   "props": {
+    "restartOpen": true
+   }
+  },
+  {
+   "id": "island/update-later",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     false
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Alerts",
+     "banner",
+     null
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     false
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Moments",
+     "cardOn",
+     "@screen"
+    ],
+    [
+     "Moments",
+     "card",
+     {
+      "id": 1,
+      "key": "update-done",
+      "kind": "update",
+      "ok": true,
+      "title": "System updated",
+      "sub": "Ready to restart?",
+      "act": {
+       "secondary": [
+        "Restart\u2026",
+        null
+       ],
+       "primary": [
+        "Later",
+        null
+       ]
+      }
+     }
+    ]
+   ]
+  },
+  {
    "id": "power/update-restart",
    "name": "power",
    "panel": "PowerPanel",
@@ -1535,6 +2004,13 @@
    "name": "agents",
    "panel": "AgentsPanel"
   },
+  {"id": "cleanup/safe-review", "name": "cleanup", "panel": "CleanupPanel", "props": {"view": "leftovers", "report": {"days": 30, "unused": [], "skills": 50, "unusedTokens": 0, "listTokens": 1200, "coverage": "Usage unavailable \u00b7 all skills kept", "leftovers": [{"id": "npx-cache", "label": "npx downloads", "detail": "Downloads again on demand \u00b7 needs a network connection", "paths": ["/home/test/.npm/_npx"], "identities": ["demo"], "bytes": 1122210721, "eligible": true, "safe": true}, {"id": "playwright-browsers", "label": "Playwright browsers", "detail": "In use \u00b7 close the app before cleaning", "safe": false, "paths": ["/home/test/.cache/ms-playwright"], "bytes": 753016945}, {"id": "refs", "label": "Reference clones", "detail": "Kept for research \u00b7 may include local work", "safe": false, "paths": ["/home/test/Projects/rice/refs"], "bytes": 3578859443}], "recovery": [{"id": "one", "at": 1797706401, "count": 1, "label": "npx downloads"}, {"id": "two", "at": 1797620000, "count": 1, "label": "old-build"}]}}},
+  {"id": "cleanup/safe-recovery", "name": "cleanup", "panel": "CleanupPanel", "props": {"view": "recovery", "report": {"days": 30, "unused": [], "skills": 50, "unusedTokens": 0, "listTokens": 1200, "coverage": "Usage unavailable \u00b7 all skills kept", "leftovers": [{"id": "npx-cache", "label": "npx downloads", "detail": "Downloads again on demand \u00b7 needs a network connection", "paths": ["/home/test/.npm/_npx"], "identities": ["demo"], "bytes": 1122210721, "eligible": true, "safe": true}, {"id": "playwright-browsers", "label": "Playwright browsers", "detail": "In use \u00b7 close the app before cleaning", "safe": false, "paths": ["/home/test/.cache/ms-playwright"], "bytes": 753016945}, {"id": "refs", "label": "Reference clones", "detail": "Kept for research \u00b7 may include local work", "safe": false, "paths": ["/home/test/Projects/rice/refs"], "bytes": 3578859443}], "recovery": [{"id": "one", "at": 1797706401, "count": 1, "label": "npx downloads"}, {"id": "two", "at": 1797620000, "count": 1, "label": "old-build"}]}}},
+  {"id": "cleanup/safe-confirm", "name": "cleanup", "panel": "CleanupPanel", "props": {"view": "leftovers", "report": {"days": 30, "unused": [], "skills": 50, "unusedTokens": 0, "listTokens": 1200, "coverage": "Usage unavailable \u00b7 all skills kept", "leftovers": [{"id": "npx-cache", "label": "npx downloads", "detail": "Downloads again on demand \u00b7 needs a network connection", "paths": ["/home/test/.npm/_npx"], "identities": ["demo"], "bytes": 1122210721, "eligible": true, "safe": true}, {"id": "playwright-browsers", "label": "Playwright browsers", "detail": "In use \u00b7 close the app before cleaning", "safe": false, "paths": ["/home/test/.cache/ms-playwright"], "bytes": 753016945}, {"id": "refs", "label": "Reference clones", "detail": "Kept for research \u00b7 may include local work", "safe": false, "paths": ["/home/test/Projects/rice/refs"], "bytes": 3578859443}], "recovery": [{"id": "one", "at": 1797706401, "count": 1, "label": "npx downloads"}, {"id": "two", "at": 1797620000, "count": 1, "label": "old-build"}]}}, "size": [640, 520], "open": ["reviewMove", [{"id": "npx-cache", "label": "npx downloads", "detail": "Downloads again on demand \u00b7 needs a network connection", "paths": ["/home/test/.npm/_npx"], "identities": ["demo"], "bytes": 1122210721, "eligible": true, "safe": true}]]},
+  {"id": "cleanup/safe-skills", "name": "cleanup", "panel": "CleanupPanel", "props": {"view": "skills", "report": {"days": 30, "unused": [], "skills": 50, "unusedTokens": 0, "listTokens": 1200, "coverage": "Usage unavailable \u00b7 all skills kept", "leftovers": [{"id": "npx-cache", "label": "npx downloads", "detail": "Downloads again on demand \u00b7 needs a network connection", "paths": ["/home/test/.npm/_npx"], "identities": ["demo"], "bytes": 1122210721, "eligible": true, "safe": true}, {"id": "playwright-browsers", "label": "Playwright browsers", "detail": "In use \u00b7 close the app before cleaning", "safe": false, "paths": ["/home/test/.cache/ms-playwright"], "bytes": 753016945}, {"id": "refs", "label": "Reference clones", "detail": "Kept for research \u00b7 may include local work", "safe": false, "paths": ["/home/test/Projects/rice/refs"], "bytes": 3578859443}], "recovery": [{"id": "one", "at": 1797706401, "count": 1, "label": "npx downloads"}, {"id": "two", "at": 1797620000, "count": 1, "label": "old-build"}]}}},
+  {"id": "notifications/code-mail", "name": "notifications", "panel": "CenterPanel", "kind": "typical", "set": [["Notifs", "centerTab", "notifications"], ["Notifs", "shareKnown", true], ["Notifs", "items", []], ["Notifs", "call", "stageItems", [[{"nid": 501, "time": "@now-60000ms", "app": "Gmail", "title": "Example", "body": "Sign-in request\nEnter this code where you started signing in. WQZTRP", "full": "", "thread": "", "status": "", "statusGlyph": "", "statusTone": "", "icon": "", "savedIcon": "", "groupKey": "gmail:test", "focusClass": "", "jump": "", "event": "", "agentState": "", "agentTool": false, "url": "", "quiet": false, "island": false, "urgency": 1, "severity": "normal", "actions": [], "hasDefault": false, "count": 1, "snoozedUntil": 0, "burst": 0, "bumps": 0, "replyable": true, "fleeting": false, "popup": false, "leaving": false, "discard": false, "hovered": false}]]]]},
+  {"id": "notifications/code-whatsapp", "name": "notifications", "panel": "CenterPanel", "kind": "typical", "set": [["Notifs", "centerTab", "notifications"], ["Notifs", "shareKnown", true], ["Notifs", "items", []], ["Notifs", "call", "stageItems", [[{"nid": 501, "time": "@now-60000ms", "app": "WhatsApp", "title": "Example", "body": "Your verification code is *732-814*", "full": "", "thread": "", "status": "", "statusGlyph": "", "statusTone": "", "icon": "", "savedIcon": "", "groupKey": "whatsapp:Example", "focusClass": "", "jump": "", "event": "", "agentState": "", "agentTool": false, "url": "", "quiet": false, "island": false, "urgency": 1, "severity": "normal", "actions": [], "hasDefault": false, "count": 1, "snoozedUntil": 0, "burst": 0, "bumps": 0, "replyable": true, "fleeting": false, "popup": false, "leaving": false, "discard": false, "hovered": false}]]]]},
+  {"id": "notifications/code-sharing", "name": "notifications", "panel": "CenterPanel", "kind": "typical", "set": [["Notifs", "centerTab", "notifications"], ["Notifs", "shareKnown", true], ["Notifs", "items", []], ["Notifs", "call", "stageItems", [[{"nid": 501, "time": "@now-60000ms", "app": "Gmail", "title": "Example", "body": "Sign-in request\nEnter this code where you started signing in. WQZTRP", "full": "", "thread": "", "status": "", "statusGlyph": "", "statusTone": "", "icon": "", "savedIcon": "", "groupKey": "gmail:test", "focusClass": "", "jump": "", "event": "", "agentState": "", "agentTool": false, "url": "", "quiet": false, "island": false, "urgency": 1, "severity": "normal", "actions": [], "hasDefault": false, "count": 1, "snoozedUntil": 0, "burst": 0, "bumps": 0, "replyable": true, "fleeting": false, "popup": false, "leaving": false, "discard": false, "hovered": false}]]], ["Notifs", "dndMute", true]]},
   {
    "id": "cleanup/new-machine",
    "name": "cleanup",
@@ -1546,6 +2022,7 @@
    "panel": "CleanupPanel",
    "kind": "typical",
    "props": {
+    "view": "skills",
     "report": {
      "unused": [
       {
@@ -2506,6 +2983,8 @@
    "panel": "CleanupPanel",
    "kind": "worst",
    "props": {
+    "view": "skills",
+    "view": "skills",
     "report": {
      "unused": [
       {
@@ -3515,6 +3994,7 @@
    "panel": "CleanupPanel",
    "kind": "typical",
    "props": {
+    "view": "skills",
     "report": {
      "unused": [
       {
@@ -3559,6 +4039,7 @@
    "panel": "CleanupPanel",
    "kind": "typical",
    "props": {
+    "view": "skills",
     "report": {
      "unused": [],
      "listTokens": 0,
@@ -19993,7 +20474,7 @@
        "id": "b133",
        "kind": "bind",
        "group": "Shell",
-       "text": "Notch: take the keyboard (its card, the toasts, the capsules, else the menu)",
+       "text": "Focus the island prompt, notifications or status",
        "keys": "SUPER + CTRL + Return",
        "aid": "SUPER+CTRL+RETURN",
        "def": "SUPER + CTRL + Return",
@@ -20448,7 +20929,7 @@
        "id": "b133",
        "kind": "bind",
        "group": "Shell",
-       "text": "Notch: take the keyboard (its card, the toasts, the capsules, else the menu)",
+       "text": "Focus the island prompt, notifications or status",
        "keys": "SUPER + CTRL + Return",
        "aid": "SUPER+CTRL+RETURN",
        "def": "SUPER + CTRL + Return",
@@ -20912,7 +21393,7 @@
        "id": "b133",
        "kind": "bind",
        "group": "Shell",
-       "text": "Notch: take the keyboard (its card, the toasts, the capsules, else the menu)",
+       "text": "Focus the island prompt, notifications or status",
        "keys": "SUPER + CTRL + Return",
        "aid": "SUPER+CTRL+RETURN",
        "def": "SUPER + CTRL + Return",
@@ -58388,6 +58869,9 @@
     ]
    ]
   },
+  {"id": "island/overview-keyboard", "name": "island", "panel": "IslandBar", "window": true, "kind": "worst", "settle": 1600, "set": [["@setting", "islandRest", "minimal"], ["@setting", "islandSplit", true], ["@setting", "limitAlerts", true], ["Island", "panel", ""], ["Island", "notchMenu", false], ["Island", "rehearseReminder", false], ["Island", "rehearseHover", ""], ["Island", "rehearseHiddenMarks", []], ["Alerts", "active", []], ["Calendar", "events", []], ["T3Code", "alive", true], ["T3Code", "running", 0], ["T3Code", "waiting", 0], ["T3Code", "rawItems", []], ["Moments", "now", null], ["Limits", "providers", [{"driver": "claude", "label": "Claude", "color": "#d97757", "accounts": [{"key": "h0", "name": "main", "windows": [{"id": "s0", "kind": "session", "label": "Session", "used": 40, "resetsAt": "@now+3600000ms", "durationMins": 300}, {"id": "w0", "kind": "weekly", "label": "Weekly", "used": 50, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "codex", "label": "Codex", "color": "#10a37f", "accounts": [{"key": "h1", "name": "main", "windows": [{"id": "s1", "kind": "session", "label": "Session", "used": 62, "resetsAt": "@now+4200000ms", "durationMins": 300}, {"id": "w1", "kind": "weekly", "label": "Weekly", "used": 72, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "gemini", "label": "Gemini", "color": "#4285f4", "accounts": [{"key": "h2", "name": "main", "windows": [{"id": "s2", "kind": "session", "label": "Session", "used": 86, "resetsAt": "@now+4800000ms", "durationMins": 300}, {"id": "w2", "kind": "weekly", "label": "Weekly", "used": 95, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "cursor", "label": "Cursor", "color": "#7c7c7c", "accounts": [{"key": "h3", "name": "main", "windows": [{"id": "s3", "kind": "session", "label": "Session", "used": 20, "resetsAt": "@now+5400000ms", "durationMins": 300}, {"id": "w3", "kind": "weekly", "label": "Weekly", "used": 30, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "grok", "label": "Grok", "color": "#7c7c7c", "accounts": [{"key": "h4", "name": "main", "windows": [{"id": "s4", "kind": "session", "label": "Session", "used": 55, "resetsAt": "@now+6000000ms", "durationMins": 300}, {"id": "w4", "kind": "weekly", "label": "Weekly", "used": 65, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "kiro", "label": "Kiro", "color": "#7c3aed", "accounts": [{"key": "h5", "name": "main", "windows": [{"id": "s5", "kind": "session", "label": "Session", "used": 10, "resetsAt": "@now+6600000ms", "durationMins": 300}, {"id": "w5", "kind": "weekly", "label": "Weekly", "used": 20, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "kimi", "label": "Kimi", "color": "#7c7c7c", "accounts": [{"key": "h6", "name": "main", "windows": [{"id": "s6", "kind": "session", "label": "Session", "used": 72, "resetsAt": "@now+7200000ms", "durationMins": 300}, {"id": "w6", "kind": "weekly", "label": "Weekly", "used": 82, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "qwen", "label": "Qwen", "color": "#7c7c7c", "accounts": [{"key": "h7", "name": "main", "windows": [{"id": "s7", "kind": "session", "label": "Session", "used": 33, "resetsAt": "@now+7800000ms", "durationMins": 300}, {"id": "w7", "kind": "weekly", "label": "Weekly", "used": 43, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "devin", "label": "Devin", "color": "#7c7c7c", "accounts": [{"key": "b8d", "name": "main", "windows": [{"id": "s8", "kind": "session", "label": "Session", "used": 5, "resetsAt": "@now+8400000ms", "durationMins": 300}, {"id": "w8", "kind": "weekly", "label": "Weekly", "used": 15, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}]], ["Island", "peekScreen", "@screen"], ["Island", "peekKeys", true], ["Island", "peek", true]], "windows": {"grown": true, "full": true}},
+  {"id": "island/overview-hidden", "name": "island", "panel": "IslandBar", "window": true, "kind": "worst", "settle": 1600, "set": [["@setting", "islandRest", "minimal"], ["@setting", "islandSplit", true], ["@setting", "limitAlerts", true], ["Island", "panel", ""], ["Island", "notchMenu", false], ["Island", "rehearseReminder", false], ["Island", "rehearseHover", ""], ["Island", "rehearseHiddenMarks", ["agents", "limits", "music"]], ["Alerts", "active", []], ["Calendar", "events", []], ["T3Code", "alive", true], ["T3Code", "running", 0], ["T3Code", "waiting", 0], ["T3Code", "rawItems", []], ["Moments", "now", null], ["Limits", "providers", [{"driver": "claude", "label": "Claude", "color": "#d97757", "accounts": [{"key": "h0", "name": "main", "windows": [{"id": "s0", "kind": "session", "label": "Session", "used": 40, "resetsAt": "@now+3600000ms", "durationMins": 300}, {"id": "w0", "kind": "weekly", "label": "Weekly", "used": 50, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "codex", "label": "Codex", "color": "#10a37f", "accounts": [{"key": "h1", "name": "main", "windows": [{"id": "s1", "kind": "session", "label": "Session", "used": 62, "resetsAt": "@now+4200000ms", "durationMins": 300}, {"id": "w1", "kind": "weekly", "label": "Weekly", "used": 72, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "gemini", "label": "Gemini", "color": "#4285f4", "accounts": [{"key": "h2", "name": "main", "windows": [{"id": "s2", "kind": "session", "label": "Session", "used": 86, "resetsAt": "@now+4800000ms", "durationMins": 300}, {"id": "w2", "kind": "weekly", "label": "Weekly", "used": 95, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "cursor", "label": "Cursor", "color": "#7c7c7c", "accounts": [{"key": "h3", "name": "main", "windows": [{"id": "s3", "kind": "session", "label": "Session", "used": 20, "resetsAt": "@now+5400000ms", "durationMins": 300}, {"id": "w3", "kind": "weekly", "label": "Weekly", "used": 30, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "grok", "label": "Grok", "color": "#7c7c7c", "accounts": [{"key": "h4", "name": "main", "windows": [{"id": "s4", "kind": "session", "label": "Session", "used": 55, "resetsAt": "@now+6000000ms", "durationMins": 300}, {"id": "w4", "kind": "weekly", "label": "Weekly", "used": 65, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "kiro", "label": "Kiro", "color": "#7c3aed", "accounts": [{"key": "h5", "name": "main", "windows": [{"id": "s5", "kind": "session", "label": "Session", "used": 10, "resetsAt": "@now+6600000ms", "durationMins": 300}, {"id": "w5", "kind": "weekly", "label": "Weekly", "used": 20, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "kimi", "label": "Kimi", "color": "#7c7c7c", "accounts": [{"key": "h6", "name": "main", "windows": [{"id": "s6", "kind": "session", "label": "Session", "used": 72, "resetsAt": "@now+7200000ms", "durationMins": 300}, {"id": "w6", "kind": "weekly", "label": "Weekly", "used": 82, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "qwen", "label": "Qwen", "color": "#7c7c7c", "accounts": [{"key": "h7", "name": "main", "windows": [{"id": "s7", "kind": "session", "label": "Session", "used": 33, "resetsAt": "@now+7800000ms", "durationMins": 300}, {"id": "w7", "kind": "weekly", "label": "Weekly", "used": 43, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "devin", "label": "Devin", "color": "#7c7c7c", "accounts": [{"key": "b8d", "name": "main", "windows": [{"id": "s8", "kind": "session", "label": "Session", "used": 5, "resetsAt": "@now+8400000ms", "durationMins": 300}, {"id": "w8", "kind": "weekly", "label": "Weekly", "used": 15, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}]]], "windows": {"grown": true, "full": true}},
+  {"id": "island/overview-glance", "name": "island", "panel": "IslandBar", "window": true, "kind": "worst", "settle": 1600, "set": [["@setting", "islandRest", "minimal"], ["@setting", "islandSplit", true], ["@setting", "limitAlerts", true], ["Island", "panel", ""], ["Island", "notchMenu", false], ["Island", "rehearseReminder", false], ["Island", "rehearseHover", ""], ["Island", "rehearseHiddenMarks", ["agents", "limits", "music"]], ["Alerts", "active", []], ["Calendar", "events", []], ["T3Code", "alive", true], ["T3Code", "running", 0], ["T3Code", "waiting", 0], ["T3Code", "rawItems", []], ["Moments", "now", null], ["Limits", "providers", [{"driver": "claude", "label": "Claude", "color": "#d97757", "accounts": [{"key": "h0", "name": "main", "windows": [{"id": "s0", "kind": "session", "label": "Session", "used": 40, "resetsAt": "@now+3600000ms", "durationMins": 300}, {"id": "w0", "kind": "weekly", "label": "Weekly", "used": 50, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "codex", "label": "Codex", "color": "#10a37f", "accounts": [{"key": "h1", "name": "main", "windows": [{"id": "s1", "kind": "session", "label": "Session", "used": 62, "resetsAt": "@now+4200000ms", "durationMins": 300}, {"id": "w1", "kind": "weekly", "label": "Weekly", "used": 72, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "gemini", "label": "Gemini", "color": "#4285f4", "accounts": [{"key": "h2", "name": "main", "windows": [{"id": "s2", "kind": "session", "label": "Session", "used": 86, "resetsAt": "@now+4800000ms", "durationMins": 300}, {"id": "w2", "kind": "weekly", "label": "Weekly", "used": 95, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "cursor", "label": "Cursor", "color": "#7c7c7c", "accounts": [{"key": "h3", "name": "main", "windows": [{"id": "s3", "kind": "session", "label": "Session", "used": 20, "resetsAt": "@now+5400000ms", "durationMins": 300}, {"id": "w3", "kind": "weekly", "label": "Weekly", "used": 30, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "grok", "label": "Grok", "color": "#7c7c7c", "accounts": [{"key": "h4", "name": "main", "windows": [{"id": "s4", "kind": "session", "label": "Session", "used": 55, "resetsAt": "@now+6000000ms", "durationMins": 300}, {"id": "w4", "kind": "weekly", "label": "Weekly", "used": 65, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "kiro", "label": "Kiro", "color": "#7c3aed", "accounts": [{"key": "h5", "name": "main", "windows": [{"id": "s5", "kind": "session", "label": "Session", "used": 10, "resetsAt": "@now+6600000ms", "durationMins": 300}, {"id": "w5", "kind": "weekly", "label": "Weekly", "used": 20, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "kimi", "label": "Kimi", "color": "#7c7c7c", "accounts": [{"key": "h6", "name": "main", "windows": [{"id": "s6", "kind": "session", "label": "Session", "used": 72, "resetsAt": "@now+7200000ms", "durationMins": 300}, {"id": "w6", "kind": "weekly", "label": "Weekly", "used": 82, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "qwen", "label": "Qwen", "color": "#7c7c7c", "accounts": [{"key": "h7", "name": "main", "windows": [{"id": "s7", "kind": "session", "label": "Session", "used": 33, "resetsAt": "@now+7800000ms", "durationMins": 300}, {"id": "w7", "kind": "weekly", "label": "Weekly", "used": 43, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "devin", "label": "Devin", "color": "#7c7c7c", "accounts": [{"key": "b8d", "name": "main", "windows": [{"id": "s8", "kind": "session", "label": "Session", "used": 5, "resetsAt": "@now+8400000ms", "durationMins": 300}, {"id": "w8", "kind": "weekly", "label": "Weekly", "used": 15, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}]]], "windows": {"grown": true, "full": false}},
   {
    "id": "island/hover-many-accounts",
    "name": "island",
@@ -61535,6 +62019,11 @@
     ]
    ]
   },
+  {"id": "settings/sound-usb-missing", "name": "settings", "panel": "SettingsPanel", "kind": "typical", "props": {"initialPage": "sound"}, "set": [["Outputs", "pinned", true], ["Outputs", "present", [{"name": "alsa_output.pci-0000_00_1f.3.analog-stereo", "kind": "builtin", "title": "Built-in Speakers", "detail": "", "codec": "", "glyph": "󰌢", "image": "", "volume": 0.4, "muted": false, "battery": -1}, {"name": "alsa_output.pci-0000_01_00.1.hdmi-stereo", "kind": "hdmi", "title": "XV272U X1", "detail": "", "codec": "", "glyph": "󰍹", "image": "", "volume": 0.55, "muted": false, "battery": -1}]], ["Outputs", "store", {"version": 1, "order": ["alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo", "alsa_output.usb-TTGK_Technology_Co._Ltd_Audiocular_D07-00.analog-stereo", "bluez_output.41_42_FC_8B_C5_71.1", "alsa_output.pci-0000_00_1f.3.analog-stereo", "alsa_output.pci-0000_01_00.1.hdmi-stereo"], "devices": {"alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo": {"title": "FiiO JA11", "kind": "usb", "onConnect": "ask", "eq": "cadenza", "limit": 0, "volume": 0.36, "seen": "@now-600000ms", "detail": "Kiwi Ears Cadenza"}, "alsa_output.usb-TTGK_Technology_Co._Ltd_Audiocular_D07-00.analog-stereo": {"title": "Audiocular D07", "kind": "usb", "onConnect": "ask", "eq": "cadenza", "limit": 0, "volume": 0.35, "seen": "@now-600000ms", "detail": "Kiwi Ears Cadenza"}, "bluez_output.41_42_FC_8B_C5_71.1": {"title": "Sony WF-C510", "kind": "bluetooth", "onConnect": "ask", "eq": "", "limit": 0, "volume": 0.3, "seen": "@now-259200000ms", "started": 0.3}, "alsa_output.pci-0000_00_1f.3.analog-stereo": {"title": "Built-in Speakers", "kind": "builtin", "onConnect": "ask", "eq": "", "limit": 0, "volume": 0.4, "seen": "@now-600000ms"}, "alsa_output.pci-0000_01_00.1.hdmi-stereo": {"title": "XV272U X1", "kind": "hdmi", "onConnect": "never", "eq": "", "limit": 0, "volume": 0.55, "seen": "@now-600000ms"}}}], ["Outputs", "report", {"presets": ["cadenza"], "flat": "No effects", "sinks": {}, "readable": true}], ["Outputs", "playing", "alsa_output.pci-0000_00_1f.3.analog-stereo"], ["Outputs", "stagedRoute", {"title": "Built-in Speakers", "eq": "", "eqOn": false, "codec": "", "line": "EQ off", "name": "alsa_output.pci-0000_00_1f.3.analog-stereo", "detail": "", "eqLine": "EQ off", "stopped": false, "bypassed": false}], ["Outputs", "openRow", "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo"], ["Outputs", "usbChecks", []]]},
+  {"id": "settings/sound-usb-hub", "name": "settings", "panel": "SettingsPanel", "kind": "typical", "props": {"initialPage": "sound"}, "set": [["Outputs", "pinned", true], ["Outputs", "present", [{"name": "alsa_output.pci-0000_00_1f.3.analog-stereo", "kind": "builtin", "title": "Built-in Speakers", "detail": "", "codec": "", "glyph": "󰌢", "image": "", "volume": 0.4, "muted": false, "battery": -1}, {"name": "alsa_output.pci-0000_01_00.1.hdmi-stereo", "kind": "hdmi", "title": "XV272U X1", "detail": "", "codec": "", "glyph": "󰍹", "image": "", "volume": 0.55, "muted": false, "battery": -1}]], ["Outputs", "store", {"version": 1, "order": ["alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo", "alsa_output.usb-TTGK_Technology_Co._Ltd_Audiocular_D07-00.analog-stereo", "bluez_output.41_42_FC_8B_C5_71.1", "alsa_output.pci-0000_00_1f.3.analog-stereo", "alsa_output.pci-0000_01_00.1.hdmi-stereo"], "devices": {"alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo": {"title": "FiiO JA11", "kind": "usb", "onConnect": "ask", "eq": "cadenza", "limit": 0, "volume": 0.36, "seen": "@now-600000ms", "detail": "Kiwi Ears Cadenza"}, "alsa_output.usb-TTGK_Technology_Co._Ltd_Audiocular_D07-00.analog-stereo": {"title": "Audiocular D07", "kind": "usb", "onConnect": "ask", "eq": "cadenza", "limit": 0, "volume": 0.35, "seen": "@now-600000ms", "detail": "Kiwi Ears Cadenza"}, "bluez_output.41_42_FC_8B_C5_71.1": {"title": "Sony WF-C510", "kind": "bluetooth", "onConnect": "ask", "eq": "", "limit": 0, "volume": 0.3, "seen": "@now-259200000ms", "started": 0.3}, "alsa_output.pci-0000_00_1f.3.analog-stereo": {"title": "Built-in Speakers", "kind": "builtin", "onConnect": "ask", "eq": "", "limit": 0, "volume": 0.4, "seen": "@now-600000ms"}, "alsa_output.pci-0000_01_00.1.hdmi-stereo": {"title": "XV272U X1", "kind": "hdmi", "onConnect": "never", "eq": "", "limit": 0, "volume": 0.55, "seen": "@now-600000ms"}}}], ["Outputs", "report", {"presets": ["cadenza"], "flat": "No effects", "sinks": {}, "readable": true}], ["Outputs", "playing", "alsa_output.pci-0000_00_1f.3.analog-stereo"], ["Outputs", "stagedRoute", {"title": "Built-in Speakers", "eq": "", "eqOn": false, "codec": "", "line": "EQ off", "name": "alsa_output.pci-0000_00_1f.3.analog-stereo", "detail": "", "eqLine": "EQ off", "stopped": false, "bypassed": false}], ["Outputs", "openRow", "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo"], ["Outputs", "usbChecks", [{"index": 0, "state": "hub", "title": "FiiO JA11", "detail": "Several ports on the same hub failed. Try connecting directly to the computer."}]]]},
+  {"id": "settings/sound-usb-profile", "name": "settings", "panel": "SettingsPanel", "kind": "typical", "props": {"initialPage": "sound"}, "set": [["Outputs", "pinned", true], ["Outputs", "present", [{"name": "alsa_output.pci-0000_00_1f.3.analog-stereo", "kind": "builtin", "title": "Built-in Speakers", "detail": "", "codec": "", "glyph": "󰌢", "image": "", "volume": 0.4, "muted": false, "battery": -1}, {"name": "alsa_output.pci-0000_01_00.1.hdmi-stereo", "kind": "hdmi", "title": "XV272U X1", "detail": "", "codec": "", "glyph": "󰍹", "image": "", "volume": 0.55, "muted": false, "battery": -1}]], ["Outputs", "store", {"version": 1, "order": ["alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo", "alsa_output.usb-TTGK_Technology_Co._Ltd_Audiocular_D07-00.analog-stereo", "bluez_output.41_42_FC_8B_C5_71.1", "alsa_output.pci-0000_00_1f.3.analog-stereo", "alsa_output.pci-0000_01_00.1.hdmi-stereo"], "devices": {"alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo": {"title": "FiiO JA11", "kind": "usb", "onConnect": "ask", "eq": "cadenza", "limit": 0, "volume": 0.36, "seen": "@now-600000ms", "detail": "Kiwi Ears Cadenza"}, "alsa_output.usb-TTGK_Technology_Co._Ltd_Audiocular_D07-00.analog-stereo": {"title": "Audiocular D07", "kind": "usb", "onConnect": "ask", "eq": "cadenza", "limit": 0, "volume": 0.35, "seen": "@now-600000ms", "detail": "Kiwi Ears Cadenza"}, "bluez_output.41_42_FC_8B_C5_71.1": {"title": "Sony WF-C510", "kind": "bluetooth", "onConnect": "ask", "eq": "", "limit": 0, "volume": 0.3, "seen": "@now-259200000ms", "started": 0.3}, "alsa_output.pci-0000_00_1f.3.analog-stereo": {"title": "Built-in Speakers", "kind": "builtin", "onConnect": "ask", "eq": "", "limit": 0, "volume": 0.4, "seen": "@now-600000ms"}, "alsa_output.pci-0000_01_00.1.hdmi-stereo": {"title": "XV272U X1", "kind": "hdmi", "onConnect": "never", "eq": "", "limit": 0, "volume": 0.55, "seen": "@now-600000ms"}}}], ["Outputs", "report", {"presets": ["cadenza"], "flat": "No effects", "sinks": {}, "readable": true}], ["Outputs", "playing", "alsa_output.pci-0000_00_1f.3.analog-stereo"], ["Outputs", "stagedRoute", {"title": "Built-in Speakers", "eq": "", "eqOn": false, "codec": "", "line": "EQ off", "name": "alsa_output.pci-0000_00_1f.3.analog-stereo", "detail": "", "eqLine": "EQ off", "stopped": false, "bypassed": false}], ["Outputs", "openRow", "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo"], ["Outputs", "usbChecks", [{"index": 0, "state": "profile", "title": "FiiO JA11", "detail": "The audio profile is off. Enable a playback profile in the audio mixer."}]]]},
+  {"id": "controls/sound-connected", "name": "controls", "panel": "CenterPanel", "kind": "typical", "set": [["Notifs", "centerTab", "sound"], ["Outputs", "pinned", true], ["Outputs", "present", [{"name": "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo", "kind": "usb", "title": "FiiO JA11", "detail": "Kiwi Ears Cadenza", "codec": "", "glyph": "󱡏", "image": "", "volume": 0.36, "muted": false, "battery": -1}, {"name": "alsa_output.usb-TTGK_Technology_Co._Ltd_Audiocular_D07-00.analog-stereo", "kind": "usb", "title": "Audiocular D07", "detail": "Kiwi Ears Cadenza", "codec": "", "glyph": "󱡏", "image": "", "volume": 0.35, "muted": false, "battery": -1}, {"name": "alsa_output.pci-0000_00_1f.3.analog-stereo", "kind": "builtin", "title": "Built-in Speakers", "detail": "", "codec": "", "glyph": "󰌢", "image": "", "volume": 0.4, "muted": false, "battery": -1}, {"name": "alsa_output.pci-0000_01_00.1.hdmi-stereo", "kind": "hdmi", "title": "XV272U X1", "detail": "", "codec": "", "glyph": "󰍹", "image": "", "volume": 0.55, "muted": false, "battery": -1}]], ["Outputs", "store", {"version": 1, "order": ["alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo", "alsa_output.usb-TTGK_Technology_Co._Ltd_Audiocular_D07-00.analog-stereo", "bluez_output.41_42_FC_8B_C5_71.1", "alsa_output.pci-0000_00_1f.3.analog-stereo", "alsa_output.pci-0000_01_00.1.hdmi-stereo"], "devices": {"alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo": {"title": "FiiO JA11", "kind": "usb", "onConnect": "ask", "eq": "cadenza", "limit": 0, "volume": 0.36, "seen": "@now-600000ms", "detail": "Kiwi Ears Cadenza"}, "alsa_output.usb-TTGK_Technology_Co._Ltd_Audiocular_D07-00.analog-stereo": {"title": "Audiocular D07", "kind": "usb", "onConnect": "ask", "eq": "cadenza", "limit": 0, "volume": 0.35, "seen": "@now-600000ms", "detail": "Kiwi Ears Cadenza"}, "bluez_output.41_42_FC_8B_C5_71.1": {"title": "Sony WF-C510", "kind": "bluetooth", "onConnect": "ask", "eq": "", "limit": 0, "volume": 0.3, "seen": "@now-259200000ms", "started": 0.3}, "alsa_output.pci-0000_00_1f.3.analog-stereo": {"title": "Built-in Speakers", "kind": "builtin", "onConnect": "ask", "eq": "", "limit": 0, "volume": 0.4, "seen": "@now-600000ms"}, "alsa_output.pci-0000_01_00.1.hdmi-stereo": {"title": "XV272U X1", "kind": "hdmi", "onConnect": "never", "eq": "", "limit": 0, "volume": 0.55, "seen": "@now-600000ms"}}}], ["Outputs", "report", {"presets": ["cadenza"], "flat": "No effects", "sinks": {}, "readable": true}], ["Outputs", "playing", "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo"], ["Outputs", "stagedRoute", {"title": "FiiO JA11", "eq": "Cadenza", "eqOn": true, "codec": "", "line": "Cadenza EQ", "name": "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo", "detail": "With Kiwi Ears Cadenza", "eqLine": "Cadenza EQ", "stopped": false, "bypassed": false}], ["Outputs", "openRow", "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo"]]},
+  {"id": "controls/sound-dac", "name": "controls", "panel": "CenterPanel", "kind": "typical", "set": [["Notifs", "centerTab", "sound"], ["Outputs", "pinned", true], ["Outputs", "present", [{"name": "alsa_output.pci-0000_00_1f.3.analog-stereo", "kind": "builtin", "title": "Built-in Speakers", "detail": "", "codec": "", "glyph": "󰌢", "image": "", "volume": 0.4, "muted": false, "battery": -1}, {"name": "alsa_output.pci-0000_01_00.1.hdmi-stereo", "kind": "hdmi", "title": "XV272U X1", "detail": "", "codec": "", "glyph": "󰍹", "image": "", "volume": 0.55, "muted": false, "battery": -1}]], ["Outputs", "store", {"version": 1, "order": ["alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo", "alsa_output.usb-TTGK_Technology_Co._Ltd_Audiocular_D07-00.analog-stereo", "bluez_output.41_42_FC_8B_C5_71.1", "alsa_output.pci-0000_00_1f.3.analog-stereo", "alsa_output.pci-0000_01_00.1.hdmi-stereo"], "devices": {"alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo": {"title": "FiiO JA11", "kind": "usb", "onConnect": "ask", "eq": "cadenza", "limit": 0, "volume": 0.36, "seen": "@now-600000ms", "detail": "Kiwi Ears Cadenza"}, "alsa_output.usb-TTGK_Technology_Co._Ltd_Audiocular_D07-00.analog-stereo": {"title": "Audiocular D07", "kind": "usb", "onConnect": "ask", "eq": "cadenza", "limit": 0, "volume": 0.35, "seen": "@now-600000ms", "detail": "Kiwi Ears Cadenza"}, "bluez_output.41_42_FC_8B_C5_71.1": {"title": "Sony WF-C510", "kind": "bluetooth", "onConnect": "ask", "eq": "", "limit": 0, "volume": 0.3, "seen": "@now-259200000ms", "started": 0.3}, "alsa_output.pci-0000_00_1f.3.analog-stereo": {"title": "Built-in Speakers", "kind": "builtin", "onConnect": "ask", "eq": "", "limit": 0, "volume": 0.4, "seen": "@now-600000ms"}, "alsa_output.pci-0000_01_00.1.hdmi-stereo": {"title": "XV272U X1", "kind": "hdmi", "onConnect": "never", "eq": "", "limit": 0, "volume": 0.55, "seen": "@now-600000ms"}}}], ["Outputs", "report", {"presets": ["cadenza"], "flat": "No effects", "sinks": {}, "readable": true}], ["Outputs", "playing", "alsa_output.pci-0000_00_1f.3.analog-stereo"], ["Outputs", "stagedRoute", {"title": "Built-in Speakers", "eq": "", "eqOn": false, "codec": "", "line": "EQ off", "name": "alsa_output.pci-0000_00_1f.3.analog-stereo", "detail": "", "eqLine": "EQ off", "stopped": false, "bypassed": false}], ["Outputs", "openRow", "alsa_output.usb-FIIO_JadeAudio_JA11-00.analog-stereo"], ["Outputs", "usbChecks", [{"index": 0, "state": "hub", "title": "FiiO JA11", "detail": "Several ports on the same hub failed. Try connecting directly to the computer."}]]]},
   {
    "id": "settings/sound-device",
    "name": "settings",
@@ -62358,6 +62847,47 @@
    ]
   },
   {
+   "id": "sound/ask-keyboard",
+   "name": "sound",
+   "panel": "OutputCard",
+   "kind": "typical",
+   "props": {
+    "item": {
+     "key": "output:bluez_output.41_42_FC_8B_C5_71.1",
+     "kind": "output",
+     "id": "bluez_output.41_42_FC_8B_C5_71.1",
+     "name": "bluez_output.41_42_FC_8B_C5_71.1",
+     "title": "Play on WF-C510?",
+     "sub": "",
+     "battery": 0.8,
+     "glyph": "\udb86\udc4f",
+     "image": "",
+     "link": "bluetooth",
+     "act": {
+      "secondary": [
+       "Not now"
+      ],
+      "primary": [
+       "Play"
+      ]
+     }
+    },
+    "bar": {}
+   },
+   "set": [
+    [
+     "Notifs",
+     "shareKnown",
+     true
+    ],
+    [
+     "Island",
+     "cardKeys",
+     true
+    ]
+   ]
+  },
+  {
    "id": "sound/ask-worst",
    "name": "sound",
    "panel": "OutputCard",
@@ -62568,6 +63098,845 @@
    "panel": "SettingsPanel",
    "props": {"initialPage": "appearance"},
    "set": [["@setting", "textRendering", "smooth"], ["@setting", "highContrast", true]]
+  },
+  {
+   "id": "greeter/confirm-suspend",
+   "name": "greeter",
+   "panel": "../lock/GreeterView",
+   "size": [
+    1920,
+    1080
+   ],
+   "kind": "typical",
+   "screen": true,
+   "settle": 2000,
+   "props": {
+    "lock": "@lock",
+    "preview": true
+   },
+   "fake": {
+    "wallpaper": "/home/test/walls/bright.jpg"
+   },
+   "open": [
+    "requestPower",
+    [
+     "suspend"
+    ]
+   ],
+   "set": [
+    [
+     "@setting",
+     "highContrast",
+     false
+    ]
+   ]
+  },
+  {
+   "id": "greeter/confirm-reboot",
+   "name": "greeter",
+   "panel": "../lock/GreeterView",
+   "size": [
+    1920,
+    1080
+   ],
+   "kind": "typical",
+   "screen": true,
+   "settle": 2000,
+   "props": {
+    "lock": "@lock",
+    "preview": true
+   },
+   "fake": {
+    "wallpaper": "/home/test/walls/bright.jpg"
+   },
+   "open": [
+    "requestPower",
+    [
+     "reboot"
+    ]
+   ],
+   "set": [
+    [
+     "@setting",
+     "highContrast",
+     false
+    ]
+   ]
+  },
+  {
+   "id": "greeter/confirm-poweroff",
+   "name": "greeter",
+   "panel": "../lock/GreeterView",
+   "size": [
+    1920,
+    1080
+   ],
+   "kind": "typical",
+   "screen": true,
+   "settle": 2000,
+   "props": {
+    "lock": "@lock",
+    "preview": true
+   },
+   "fake": {
+    "wallpaper": "/home/test/walls/bright.jpg"
+   },
+   "open": [
+    "requestPower",
+    [
+     "poweroff"
+    ]
+   ],
+   "set": [
+    [
+     "@setting",
+     "highContrast",
+     true
+    ]
+   ]
+  },
+  {
+   "id": "settings/access-motion",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "motion"
+   },
+   "set": [
+    [
+     "@setting",
+     "reduceTransparency",
+     true
+    ],
+    [
+     "@setting",
+     "largerTargets",
+     true
+    ],
+    [
+     "@setting",
+     "focusZoom",
+     true
+    ],
+    [
+     "@setting",
+     "quietPills",
+     true
+    ]
+   ]
+  },
+  {
+   "id": "settings/access-bar",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "bar"
+   },
+   "set": [
+    [
+     "@setting",
+     "reduceTransparency",
+     true
+    ],
+    [
+     "@setting",
+     "largerTargets",
+     true
+    ],
+    [
+     "@setting",
+     "focusZoom",
+     true
+    ],
+    [
+     "@setting",
+     "quietPills",
+     true
+    ]
+   ]
+  },
+  {
+   "id": "island/attention-quiet",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "T3Code",
+     "running",
+     1
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "w1",
+       "status": "running",
+       "provider": "claudeAgent",
+       "title": "Refactor island motion"
+      }
+     ]
+    ],
+    [
+     "@setting",
+     "quietPills",
+     true
+    ],
+    [
+     "Limits",
+     "providers",
+     [
+      {
+       "driver": "claude",
+       "label": "Claude",
+       "color": "#d97757",
+       "accounts": [
+        {
+         "key": "a1",
+         "name": "work",
+         "windows": [
+          {
+           "id": "s1",
+           "kind": "session",
+           "label": "Session",
+           "used": 100,
+           "resetsAt": "@now+720000ms",
+           "durationMins": 300
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "codex",
+       "label": "Codex",
+       "color": "#10a37f",
+       "accounts": [
+        {
+         "key": "a2",
+         "name": "main",
+         "windows": [
+          {
+           "id": "w1",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 100,
+           "resetsAt": "@now+7200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "gemini",
+       "label": "Gemini",
+       "color": "#4285f4",
+       "accounts": [
+        {
+         "key": "a3",
+         "name": "main",
+         "windows": [
+          {
+           "id": "d1",
+           "kind": "daily",
+           "label": "Daily",
+           "used": 86,
+           "resetsAt": "@now+10800000ms",
+           "durationMins": 1440
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    ],
+    [
+     "Alerts",
+     "active",
+     [
+      {
+       "id": "mem",
+       "level": "warn",
+       "glyph": "󰍛",
+       "title": "Memory at 82%",
+       "detail": "System disk"
+      }
+     ]
+    ]
+   ],
+   "wordless": true
+  },
+  {
+   "id": "island/attention-detailed",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "T3Code",
+     "running",
+     1
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "w1",
+       "status": "running",
+       "provider": "claudeAgent",
+       "title": "Refactor island motion"
+      }
+     ]
+    ],
+    [
+     "@setting",
+     "quietPills",
+     false
+    ],
+    [
+     "Limits",
+     "providers",
+     [
+      {
+       "driver": "claude",
+       "label": "Claude",
+       "color": "#d97757",
+       "accounts": [
+        {
+         "key": "a1",
+         "name": "work",
+         "windows": [
+          {
+           "id": "s1",
+           "kind": "session",
+           "label": "Session",
+           "used": 100,
+           "resetsAt": "@now+720000ms",
+           "durationMins": 300
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "codex",
+       "label": "Codex",
+       "color": "#10a37f",
+       "accounts": [
+        {
+         "key": "a2",
+         "name": "main",
+         "windows": [
+          {
+           "id": "w1",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 100,
+           "resetsAt": "@now+7200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "gemini",
+       "label": "Gemini",
+       "color": "#4285f4",
+       "accounts": [
+        {
+         "key": "a3",
+         "name": "main",
+         "windows": [
+          {
+           "id": "d1",
+           "kind": "daily",
+           "label": "Daily",
+           "used": 86,
+           "resetsAt": "@now+10800000ms",
+           "durationMins": 1440
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    ],
+    [
+     "Alerts",
+     "active",
+     [
+      {
+       "id": "mem",
+       "level": "warn",
+       "glyph": "󰍛",
+       "title": "Memory at 82%",
+       "detail": "System disk"
+      }
+     ]
+    ]
+   ],
+   "wordless": true
+  },
+  {
+   "id": "island/attention-urgent",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "T3Code",
+     "running",
+     1
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "w1",
+       "status": "running",
+       "provider": "claudeAgent",
+       "title": "Refactor island motion"
+      }
+     ]
+    ],
+    [
+     "@setting",
+     "quietPills",
+     true
+    ],
+    [
+     "Limits",
+     "providers",
+     [
+      {
+       "driver": "claude",
+       "label": "Claude",
+       "color": "#d97757",
+       "accounts": [
+        {
+         "key": "a1",
+         "name": "work",
+         "windows": [
+          {
+           "id": "s1",
+           "kind": "session",
+           "label": "Session",
+           "used": 100,
+           "resetsAt": "@now+720000ms",
+           "durationMins": 300
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "codex",
+       "label": "Codex",
+       "color": "#10a37f",
+       "accounts": [
+        {
+         "key": "a2",
+         "name": "main",
+         "windows": [
+          {
+           "id": "w1",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 100,
+           "resetsAt": "@now+7200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "gemini",
+       "label": "Gemini",
+       "color": "#4285f4",
+       "accounts": [
+        {
+         "key": "a3",
+         "name": "main",
+         "windows": [
+          {
+           "id": "d1",
+           "kind": "daily",
+           "label": "Daily",
+           "used": 86,
+           "resetsAt": "@now+10800000ms",
+           "durationMins": 1440
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    ],
+    [
+     "Alerts",
+     "active",
+     [
+      {
+       "id": "mem",
+       "level": "crit",
+       "glyph": "󰍛",
+       "title": "Memory at 82%",
+       "detail": "System disk"
+      }
+     ]
+    ]
+   ],
+   "wordless": true
+  },
+  {
+   "id": "island/attention-idle",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     []
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "Limits",
+     "providers",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "@setting",
+     "quietPills",
+     true
+    ]
+   ],
+   "wordless": true
   },
   {
    "id": "settings/appearance",
@@ -92159,95 +93528,99 @@
    "name": "keys",
    "panel": "KeysPanel",
    "kind": "typical",
-   "calls": [
-    [
-     "load",
-     [
+   "steps": [
+    {
+     "calls": [
       [
-       {
-        "id": "b1",
-        "kind": "bind",
-        "group": "Shell",
-        "text": "Launcher",
-        "keys": "SUPER + A",
-        "aid": "SUPER+A"
-       },
-       {
-        "id": "b2",
-        "kind": "bind",
-        "group": "Shell",
-        "text": "Notifications",
-        "keys": "SUPER + N",
-        "aid": "SUPER+N"
-       },
-       {
-        "id": "b3",
-        "kind": "bind",
-        "group": "Shell",
-        "text": "Agents: go to the one that needs you",
-        "keys": "SUPER + CTRL + A",
-        "aid": "SUPER+CTRL+A"
-       },
-       {
-        "id": "b4",
-        "kind": "bind",
-        "group": "Shell",
-        "text": "Controls: Wi-Fi, Bluetooth, sound, Do Not Disturb",
-        "keys": "SUPER + CTRL + space",
-        "aid": "SUPER+CTRL+SPACE"
-       },
-       {
-        "id": "b5",
-        "kind": "bind",
-        "group": "Shell",
-        "text": "Open the newest notification",
-        "keys": "SUPER + SHIFT + ALT + N",
-        "aid": "SUPER+ALT+SHIFT+N"
-       },
-       {
-        "id": "b6",
-        "kind": "bind",
-        "group": "Shell",
-        "text": "Notch: take the keyboard (its card, the toasts, the capsules, else the menu)",
-        "keys": "SUPER + CTRL + Return",
-        "aid": "SUPER+CTRL+RETURN"
-       },
-       {
-        "id": "b7",
-        "kind": "bind",
-        "group": "Shell",
-        "text": "Dismiss the newest notification or card (keeps your window focused)",
-        "keys": "SUPER + SHIFT + BackSpace",
-        "aid": "SUPER+SHIFT+BACKSPACE"
-       },
-       {
-        "id": "b8",
-        "kind": "bind",
-        "group": "Shell",
-        "text": "Power menu",
-        "keys": "SUPER + BACKSPACE",
-        "aid": "SUPER+BACKSPACE"
-       },
-       {
-        "id": "b9",
-        "kind": "bind",
-        "group": "Windows",
-        "text": "Close window",
-        "keys": "SUPER + Q",
-        "aid": "SUPER+Q"
-       },
-       {
-        "id": "b10",
-        "kind": "bind",
-        "group": "Launch",
-        "text": "Terminal",
-        "keys": "SUPER + Return",
-        "aid": "SUPER+RETURN"
-       }
-      ],
-      true
+       "load",
+       [
+        [
+         {
+          "id": "b1",
+          "kind": "bind",
+          "group": "Shell",
+          "text": "Launcher",
+          "keys": "SUPER + A",
+          "aid": "SUPER+A"
+         },
+         {
+          "id": "b2",
+          "kind": "bind",
+          "group": "Shell",
+          "text": "Notifications",
+          "keys": "SUPER + N",
+          "aid": "SUPER+N"
+         },
+         {
+          "id": "b3",
+          "kind": "bind",
+          "group": "Shell",
+          "text": "Agents: go to the one that needs you",
+          "keys": "SUPER + CTRL + A",
+          "aid": "SUPER+CTRL+A"
+         },
+         {
+          "id": "b4",
+          "kind": "bind",
+          "group": "Shell",
+          "text": "Controls: Wi-Fi, Bluetooth, sound, Do Not Disturb",
+          "keys": "SUPER + CTRL + space",
+          "aid": "SUPER+CTRL+SPACE"
+         },
+         {
+          "id": "b5",
+          "kind": "bind",
+          "group": "Shell",
+          "text": "Open the newest notification",
+          "keys": "SUPER + SHIFT + ALT + N",
+          "aid": "SUPER+ALT+SHIFT+N"
+         },
+         {
+          "id": "b6",
+          "kind": "bind",
+          "group": "Shell",
+          "text": "Focus the island prompt, notifications or status",
+          "keys": "SUPER + CTRL + Return",
+          "aid": "SUPER+CTRL+RETURN"
+         },
+         {
+          "id": "b7",
+          "kind": "bind",
+          "group": "Shell",
+          "text": "Dismiss the newest notification or card (keeps your window focused)",
+          "keys": "SUPER + SHIFT + BackSpace",
+          "aid": "SUPER+SHIFT+BACKSPACE"
+         },
+         {
+          "id": "b8",
+          "kind": "bind",
+          "group": "Shell",
+          "text": "Power menu",
+          "keys": "SUPER + BACKSPACE",
+          "aid": "SUPER+BACKSPACE"
+         },
+         {
+          "id": "b9",
+          "kind": "bind",
+          "group": "Windows",
+          "text": "Close window",
+          "keys": "SUPER + Q",
+          "aid": "SUPER+Q"
+         },
+         {
+          "id": "b10",
+          "kind": "bind",
+          "group": "Launch",
+          "text": "Terminal",
+          "keys": "SUPER + Return",
+          "aid": "SUPER+RETURN"
+         }
+        ],
+        true
+       ]
+      ]
      ]
-    ]
+    }
    ]
   },
   {
