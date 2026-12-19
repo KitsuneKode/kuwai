@@ -7,6 +7,12 @@ is listed here.
 
 ## Unreleased
 
+### Bitwarden in the launcher
+- Type `pw ` then a name, username or folder to find a login with `rbw`.
+  `↵` copies the password, `Alt+↵` the username and `Ctrl+↵` the current code.
+  Logins stay hidden while you share your screen. Copies skip clipboard
+  history and expire after 30 seconds.
+
 ### Files (Shiori) everywhere
 - The launcher searches Shiori as you type (three letters, or `f ` / `/` for
   files alone): files, screenshots by their text, meetings, dictations and

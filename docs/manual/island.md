@@ -33,6 +33,32 @@ The launcher also asks Shiori as you type (three letters, or `f ` / `/` for file
 
 Custom capsules can also be published from scripts with `kuwai capsule set NAME --text "…"`.
 
+## Bitwarden in the launcher
+
+Press `Super+A` and type `pw ` (including the space), then part of a login’s
+name, username or folder. For example, `pw github work` can narrow two GitHub
+logins to the one in your Work folder. Use the arrow keys to choose a login.
+
+| Press | Copy |
+| --- | --- |
+| `↵` | Password |
+| `Alt+↵` | Username |
+| `Ctrl+↵` | Current one-time code, if the login has one |
+
+Right-click a login for the same choices. Paste within 30 seconds. A later
+copy stays put. [Vault privacy](security.md#bitwarden-copies) covers sharing
+and clipboard history.
+
+The launcher uses the optional [rbw](https://github.com/doy/rbw) client.
+On Arch, install it with `sudo pacman -S rbw`. Set your email with
+`rbw config set email you@example.org`, then run `rbw login`. For a graphical
+prompt under Wayland, run `rbw config set pinentry pinentry-qt` or use
+`pinentry-gnome3` in its place.
+
+If the vault is locked, choose **Unlock Bitwarden**. Enter your master
+password in the separate pinentry prompt, then reopen the launcher and
+type `pw ` again.
+
 ## Gestures and the menu
 
 | On | Do | What happens |
