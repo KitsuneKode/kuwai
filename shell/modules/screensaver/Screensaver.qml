@@ -42,6 +42,7 @@ Scope {
         after: Idle.saverAfter
         respectInhibitors: true
         onIsIdleChanged: {
+            if (isIdle || Saver.screensOff) Saver.probeDpms();
             if (isIdle) { root.idleShown = true; return; }
             const up = (root.forced || root.held || (root.idleShown && !root.dismissed)) && !root.fullscreenAnywhere && !Saver.locked && !Saver.screensOff;
             root.forced = false; root.dismissed = false; root.idleShown = false;
