@@ -20,6 +20,54 @@ kuwai runs as your normal user session (Hyprland, Quickshell, systemd user units
 - **Local assistant:** off by default (`Settings → Assistant`). Secret-shaped text is redacted from clipboard/selection reads and sandbox logs; file reads and searches share one exclusion policy.
 - **Permissions on disk:** `~/.config/kuwai`, `~/.local/state/kuwai`, and `~/.cache/kuwai` are kept mode `0700`. T3 Code tokens (`t3-token`, `t3-operate-token`) are ignored if group/world-readable and can be stored in the system keyring instead.
 
+## API keys in shell startup files
+
+`kuwai secrets scan` finds keys sitting in plain text and reports file names,
+line numbers and variable names. `kuwai secrets move APP_TOKEN` stores a key,
+reads it back and only then rewrites the assignment to fetch it at startup.
+For a key inside a command or a fish configuration, follow the instructions
+it prints. Delete commented-out keys yourself.
+
+`kuwai secrets list` shows names. Only `kuwai secrets get APP_TOKEN` prints
+the value. To give a key to one command and its children, use
+`kuwai secrets run APP_TOKEN -- my-command` and remove any export from your
+startup file. An exported key is available to every child of that shell.
+
+### Use Bitwarden
+
+`kuwai secrets backend` shows the current store. The default is your login
+keyring (`secret-tool`, service `kuwai-env`). To use Bitwarden on Arch, install
+[rbw](https://archlinux.org/packages/extra/x86_64/rbw/) with `sudo pacman -S rbw`.
+Follow the [rbw setup instructions](https://docs.rs/crate/rbw/1.15.0/source/README.md)
+for your account, including `rbw register` on the official service. Run
+`rbw login` and `rbw unlock` yourself.
+
+- **Already have keys in the keyring?** Run `kuwai secrets migrate --to bitwarden`
+  while online. It syncs the vault, copies your keys, verifies each one, then
+  switches stores. Use `kuwai secrets migrate --to keyring` to go back.
+- **Starting fresh?** `kuwai secrets backend bitwarden` or
+  `kuwai secrets backend keyring` switches without copying. The choice lives
+  in `$XDG_STATE_HOME/kuwai/secrets-backend` (normally under `~/.local/state`).
+- **Ready to remove the originals?** Repeat the same migration with
+  `--prune`, for example `kuwai secrets migrate --to bitwarden --prune`.
+  kuwai checks both copies again before removal. If pruning stops, the new
+  store stays selected and some originals may remain.
+
+Reserve the `kuwai-env` folder for these single-line keys. Each login has
+the variable name as its title and the key as its password. The value reaches
+`rbw add` on standard input. A duplicate name or different value stops migration
+before switching. Verified copies may remain in the destination. Resolve the
+conflict and repeat the command. Pruning leaves logins with extra data such as
+notes or password history intact.
+
+Selecting Bitwarden converts kuwai's generated keyring lookups to
+`$(timeout 2 kuwai secrets get APP_TOKEN 2>/dev/null </dev/null)`. Keep
+`kuwai` on your PATH before those lines run. The lookup follows the selected
+store, including after switching back. Custom lookups are left alone.
+If Bitwarden is locked, `get` and `run` fail without trying the keyring, and
+the startup assignment yields an empty value. Run `rbw unlock` and open a
+new shell to load the key.
+
 ## Logging in
 
 - **Your account (Settings → Account, `bin/kuwai-account`):** nothing in kuwai changes your account as root. The name and the picture go to AccountsService (`SetRealName`, `SetIconFile`), which asks polkit; the picture is also `~/.face`, which the login screen copies at your next login and kuwai's lock screen shows. Fingerprints go to fprintd, which asks polkit. The password goes to the system's own `passwd` through PAM: the two passwords reach the helper on stdin and `passwd` through a pseudo-terminal, never a file, an argument or a log, and the reply the shell sees is only what PAM said, with both passwords cut out of it. When your login keyring isn't changed by PAM itself, the helper changes it with the old and the new password over the session bus, or says it kept the old one. `tests/test_kuwai_account.py` runs it against a stand-in `passwd` and stand-in services on a private bus.
