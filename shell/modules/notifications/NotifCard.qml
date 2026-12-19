@@ -411,8 +411,11 @@ Item {
             }
             Rectangle {
                 visible: (card.critical || card.warning) && icon.status === Image.Ready
-                width: 18; height: 18; radius: 9
-                x: parent.width - 13; y: parent.height - 13
+                width: Math.max(18, Theme.sp(Theme.tFootnote) + Theme.s2)
+                height: width
+                radius: width / 2
+                x: parent.width - width + Theme.s1
+                y: parent.height - height + Theme.s1
                 color: card.accent
                 border.width: 2
                 border.color: Qt.rgba(0.08, 0.08, 0.10, 1)

@@ -7,6 +7,7 @@ Paths: relative ones are the chat's sandbox folder (its own workspace);
 writing or editing yours asks first (the caller handles approval).
 """
 import difflib
+from itertools import islice
 import os
 import re
 import shutil
@@ -191,17 +192,17 @@ def check_readable(full):
                 raise FileError(f"{part} looks like a key or secrets place; it isn't read")
 
 
-def is_secret(path, root):
+def is_secret(path, root, denied=None):
     """A descendant `path` found under `root` (the folder already checked):
     secret if it, or any folder between root and it, is a secrets place or
     has a secrets name. Followed links are judged by where they land too."""
     path = Path(path)
     root = Path(root)
     h = home_dir()
-    secrets = secret_paths()
+    secrets = set(secret_paths()) if denied is None else denied
     resolved = path.resolve()
     for p in {path, resolved}:
-        if any(p == s or s in p.parents for s in secrets):
+        if p in secrets or not secrets.isdisjoint(p.parents):
             return True
     try:
         parts = path.relative_to(root).parts
@@ -358,6 +359,11 @@ def ls(full, limit=200):
     return "\n".join(out) or "(empty folder)"
 
 
+def verify_roots(denied):
+    if denied != set(secret_paths()):
+        raise FileError("Protected paths changed during search. Try again.")
+
+
 def find(pattern, full, limit=200):
     if str(pattern).startswith("-"):
         raise FileError("A file pattern can't start with '-'")
@@ -368,8 +374,10 @@ def find(pattern, full, limit=200):
                            capture_output=True, text=True, timeout=15)
         hits = [l for l in p.stdout.splitlines() if l]
     else:
-        hits = [str(x) for x in list(full.rglob(pattern))[:limit + 1]]
-    hits = [h for h in hits if not is_secret(h, full)]
+        hits = [str(x) for x in islice(full.rglob(pattern), limit + 1)]
+    denied = set(secret_paths())
+    hits = [h for h in hits if not is_secret(h, full, denied)]
+    verify_roots(denied)
     more = len(hits) > limit
     hits = [show(Path(h)) for h in hits[:limit]]
     if not hits:
@@ -386,7 +394,8 @@ def grep(pattern, full, glob=None, ignore_case=False, literal=False, limit=60):
             "--max-columns-preview", "--glob", "!.git"]
     full_res = full.resolve()
     excluded = set()
-    for s in secret_paths():
+    denied = set(secret_paths())
+    for s in denied:
         for base in (full, full_res):
             try:
                 rel = s.relative_to(base).as_posix()
@@ -425,11 +434,12 @@ def grep(pattern, full, glob=None, ignore_case=False, literal=False, limit=60):
         if not sep:
             path, rest = str(full), raw
         if path not in cache:
-            cache[path] = not single and is_secret(path, full)
+            cache[path] = not single and is_secret(path, full, denied)
         if cache[path]:
             continue
         line = path + ":" + rest if not single else rest
         lines.append(("~" + line[len(h):]) if line.startswith(h) else line)
+    verify_roots(denied)
     more = len(lines) > limit
     out = "\n".join(lines[:limit]) or "No matches"
     if more:

@@ -323,6 +323,7 @@ FocusScope {
         return AppMatch.scoreMatch(needle, name, others);
     }
 
+    readonly property var searchableApps: apps.map(e => ({ entry: e, fields: [e.genericName, (e.keywords || []).join(" "), e.id] }))
     property var windowSnap: []
     readonly property int windowCount: Hyprland.toplevels.values.length
     onWindowCountChanged: if (showing) snapWindows()
@@ -330,7 +331,8 @@ FocusScope {
         windowSnap = Hyprland.toplevels.values.map(t => {
             const o = t.lastIpcObject || {};
             const ws = t.workspace;
-            return { toplevel: t, title: String(t.title || ""), cls: String(o.class || ""), context: workspaceContext(ws),
+            const cls = String(o.class || "");
+            return { toplevel: t, title: String(t.title || ""), cls: cls, app: cls ? DesktopEntries.heuristicLookup(cls) : null, context: workspaceContext(ws),
                      wsName: ws ? "workspace " + Windows.workspaceLabel(ws.id) : "" };
         });
     }
@@ -450,13 +452,14 @@ FocusScope {
             actHit.push(Object.assign({}, commandBrowser, { rank: launcher.powerLead, lead: launcher.powerLead }));
         const resume = /^(?:return|resume|next|away|attention)$/.test(q);
         if (resume) section("Resume", tasks.filter(t => t.priority));
-        for (const e of apps) {
-            const m = score(q, e.name, [e.genericName, (e.keywords || []).join(" "), e.id]);
+        for (const candidate of searchableApps) {
+            const e = candidate.entry;
+            const m = score(q, e.name, candidate.fields);
             if (m) appsHit.push({ kind: "app", entry: e, name: e.name, pos: m.pos, sub: e.genericName || e.comment || "", icon: e.icon, rank: AppMatch.blendFrecency(m.score, frecency(e.id), 75) });
         }
         for (const w of windowSnap) {
             const cls = w.cls;
-            const app = cls ? DesktopEntries.heuristicLookup(cls) : null;
+            const app = w.app;
             const context = w.context;
             const m = /^workspace \d+$/.test(q)
                 ? (w.wsName === q ? { score: launcher.powerLead, pos: [] } : null)

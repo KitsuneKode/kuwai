@@ -1,6 +1,7 @@
 """Which coding agents are working right now, judged from their own fresh signals."""
 import datetime as dt
 import json
+from functools import lru_cache
 import os
 import sqlite3
 from pathlib import Path
@@ -91,21 +92,33 @@ WHERE r.status IN ('preparing', 'starting', 'running')
 """
 
 
+def _file_version(path):
+    try:
+        st = path.stat()
+    except FileNotFoundError:
+        return None
+    return st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns
+
+
+@lru_cache(maxsize=1)
+def _active_runs(db, version):
+    conn = sqlite3.connect(f"{db.absolute().as_uri()}?mode=ro", uri=True, timeout=2)
+    try:
+        return tuple(conn.execute(T3_QUERY, T3_WAIT_TOOLS + T3_WAIT_TOOLS))
+    finally:
+        conn.close()
+
+
 def t3_providers(userdata, now_s, quiet_s=T3_QUIET_S):
     found = set()
     db = Path(userdata) / "statev2.sqlite"
     if not db.is_file() or not t3_server_alive(userdata):
         return found
     try:
-        conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=2)
-    except sqlite3.Error:
+        version = tuple(_file_version(db.with_name(db.name + suffix)) for suffix in ("", "-wal", "-journal"))
+        rows = _active_runs(db, version)
+    except (OSError, sqlite3.Error):
         return found
-    try:
-        rows = conn.execute(T3_QUERY, T3_WAIT_TOOLS + T3_WAIT_TOOLS).fetchall()
-    except sqlite3.Error:
-        rows = []
-    finally:
-        conn.close()
     for provider, started, last_item, busy, waiting_on_child in rows:
         if waiting_on_child and not busy:
             continue

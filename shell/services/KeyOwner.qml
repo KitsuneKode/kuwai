@@ -11,8 +11,12 @@ Singleton {
     id: root
     readonly property bool panel: (Island.panel !== "" && !Island.keyless) || Notifs.centerOpen || Assistant.open || Clipboard.open
     readonly property string openPanel: Island.panel || (Notifs.centerOpen ? Notifs.centerTab : "") || (Assistant.open ? "assistant" : "") || (Clipboard.open ? "clipboard" : "")
-    function publish() {
+    function publish() { Qt.callLater(root.publishSession); }
+    function publishKeys() {
         file.setText(panel ? "panel\n" : "\n");
+        publish();
+    }
+    function publishSession() {
         sessionFile.setText(JSON.stringify(SessionContract.buildSessionV1({
             locked: Saver.locked,
             keyboardPanel: panel,
@@ -49,11 +53,11 @@ Singleton {
             updatedAtMs: Date.now()
         })) + "\n");
     }
-    onPanelChanged: publish()
+    onPanelChanged: publishKeys()
     onOpenPanelChanged: publish()
     Connections {
         target: Saver
-        function onLockedChanged() { root.publish(); }
+        function onLockedChanged() { root.publishSession(); }
     }
     Connections {
         target: Theme
@@ -66,7 +70,7 @@ Singleton {
         function onThemeBgChanged() { root.publishPalette(); }
         function onThemeFgChanged() { root.publishPalette(); }
     }
-    Component.onCompleted: { publish(); publishPalette(); }
+    Component.onCompleted: { publishKeys(); publishPalette(); }
     FileView {
         id: file
         path: Paths.runtime + "/kuwai/keys"

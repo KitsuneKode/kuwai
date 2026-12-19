@@ -62,14 +62,25 @@ QtObject {
 
     // All toasts count down together and all pause while the stack is
     // expanded or touched, or nobody can see it, then resume where they were.
-    readonly property Timer expiry: Timer {
-        interval: 100
-        repeat: true
-        running: item.popup && !item.leaving && item.expireMs > 0 && !Notifs.held && !Notifs.away
-        onTriggered: {
-            item.remaining -= interval;
-            if (item.remaining <= 0) item.leaving = true;
+    readonly property bool counting: popup && !leaving && expireMs > 0 && !Notifs.held && !Notifs.away
+    property double expirySince: 0
+    function timeLeft() {
+        return expiry.running ? Math.max(1, remaining - Math.max(0, Date.now() - expirySince)) : remaining;
+    }
+    function syncExpiry() {
+        if (!counting) {
+            const left = timeLeft();
+            expiry.stop();
+            remaining = left;
+            return;
         }
+        expirySince = Date.now();
+        expiry.interval = Math.max(1, remaining);
+        expiry.restart();
+    }
+    onCountingChanged: syncExpiry()
+    readonly property Timer expiry: Timer {
+        onTriggered: if (item.counting) item.leaving = true
     }
 
     readonly property Connections live: Connections {
@@ -132,6 +143,7 @@ QtObject {
                  : severity === "warning" ? 9000
                  : severity === "low" ? 3500 : 5500;
         remaining = expireMs;
+        syncExpiry();
     }
 
     function letGo() {

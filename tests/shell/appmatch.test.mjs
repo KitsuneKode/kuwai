@@ -48,3 +48,13 @@ test("matching is by whole names, so short or empty names never catch another ap
   expect(M.trayFor({ id: "c", name: "C" }, [{ id: "c_status_icon_1" }])).toBe(null);
   expect(M.windowFor(kitty, [{ address: "1", cls: "kitty-quick" }])).toBe(null);
 });
+
+test("secondary patterns follow the latest query and preserve punctuation and Unicode", () => {
+  const fields = ["Utility a+b", "日本語"];
+  for (const q of ["a+b", "日本", "a+b"]) {
+    expect(M.scoreMatch(q, "Firefox", fields)).toMatchObject({ score: 240, pos: [], tier: "secondary" });
+    expect(M.scoreMatch("aaab", "Firefox", fields)).toBeNull();
+  }
+  expect(M.scoreMatch("vsc", "Visual Studio Code", ["vsc"])).toMatchObject({ pos: [0, 7, 14], tier: "acronym" });
+  expect(M.scoreText("tttttz", Array(16).fill("Test").join(" "))).toBeNull();
+});

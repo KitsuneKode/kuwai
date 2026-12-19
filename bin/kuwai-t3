@@ -53,7 +53,7 @@ if [ "$(timeout 3 sqlite3 -readonly -cmd ".timeout 2000" "file:$DB?mode=ro" "sel
           where pt.thread_id = th.thread order by pt.started_at desc limit 1)"
 fi
 rows=$(timeout 3 sqlite3 -readonly -json -cmd ".timeout 2000" "file:$DB?mode=ro" "
-  with th as (
+  with th as materialized (
     select t.thread_id as thread, coalesce(t.title, '') as title, t.payload_json as pj
     from orchestration_v2_projection_threads t
     where t.thread_id not like 'thread:%' and t.deleted_at is null and t.archived_at is null
@@ -62,25 +62,10 @@ rows=$(timeout 3 sqlite3 -readonly -json -cmd ".timeout 2000" "file:$DB?mode=ro"
       and json_extract(t.payload_json, '\$.delegatedFrom') is null
       and coalesce(json_extract(t.payload_json, '\$.lineage.sideChat'), 0) != 1
       and coalesce(json_extract(t.payload_json, '\$.lineage.relationshipToParent'), '') != 'subagent'
-      and coalesce(json_extract(t.payload_json, '\$.snoozedUntil'), '') <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-  active as (
-    select r.thread_id as thread, r.run_id as run, r.status as status, r.provider as provider,
-           coalesce(json_extract(r.payload_json, '\$.workStartedAt'), json_extract(r.payload_json, '\$.startedAt'), r.requested_at) as at,
-           row_number() over (partition by r.thread_id order by r.ordinal desc, r.run_id desc) as n
-    from orchestration_v2_projection_runs r
-    where r.status in ('preparing','starting','running','waiting')
-      and coalesce(json_extract(r.payload_json, '\$.silent'), 0) != 1),
-  latest as (
-    select r.thread_id as thread, r.run_id as run, r.status as status, r.provider as provider, r.completed_at as at,
-           row_number() over (partition by r.thread_id
-                              order by r.completed_at is null desc, r.completed_at desc, r.ordinal desc) as n
-    from orchestration_v2_projection_runs r
-    where r.status != 'queued'
-      and not (r.status = 'cancelled' and json_extract(r.payload_json, '\$.startedAt') is null)
-      and coalesce(json_extract(r.payload_json, '\$.silent'), 0) != 1)
+      and coalesce(json_extract(t.payload_json, '\$.snoozedUntil'), '') <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
   select th.thread, th.title,
-         a.status as active, a.at as active_at, coalesce(a.provider, l.provider) as provider,
-         l.status as latest, l.at as latest_at,
+         a.status as active, coalesce(json_extract(a.payload_json, '\$.workStartedAt'), json_extract(a.payload_json, '\$.startedAt'), a.requested_at) as active_at, coalesce(a.provider, l.provider) as provider,
+         l.status as latest, l.completed_at as latest_at,
          json_extract(th.pj, '\$.lastVisitedAt') as visited,
          (select count(*) from orchestration_v2_projection_runtime_requests q
            where q.thread_id = th.thread and q.status = 'pending') as asks,
@@ -97,13 +82,13 @@ rows=$(timeout 3 sqlite3 -readonly -json -cmd ".timeout 2000" "file:$DB?mode=ro"
            order by q.created_at limit 1) as req,
          case when a.status = 'running'
            and exists (select 1 from orchestration_v2_projection_turn_items ti
-                        where ti.thread_id = a.thread and ti.run_id = a.run and ti.status in ('running','waiting')
+                        where ti.thread_id = a.thread_id and ti.run_id = a.run_id and ti.status in ('running','waiting')
                           and ti.type = 'dynamic_tool'
                           and (json_extract(ti.payload_json, '\$.toolName') glob '*t3_thread_wait'
                                or (json_extract(ti.payload_json, '\$.toolName') glob '*delegate_task'
                                    and json_extract(ti.payload_json, '\$.input.mode') = 'wait')))
            and not exists (select 1 from orchestration_v2_projection_turn_items ti
-                        where ti.thread_id = a.thread and ti.run_id = a.run and ti.status in ('running','waiting')
+                        where ti.thread_id = a.thread_id and ti.run_id = a.run_id and ti.status in ('running','waiting')
                           and ti.type in ('command_execution','dynamic_tool','subagent','file_change','file_search','web_search','compaction')
                           and not (ti.type = 'subagent' and json_extract(ti.payload_json, '\$.origin') = 'app_owned')
                           and not (ti.type = 'dynamic_tool'
@@ -112,11 +97,11 @@ rows=$(timeout 3 sqlite3 -readonly -json -cmd ".timeout 2000" "file:$DB?mode=ro"
                                             and json_extract(ti.payload_json, '\$.input.mode') = 'wait'))))
            then 1 else 0 end as blocked,
          (select json_extract(ti.payload_json, '\$.failure.class') from orchestration_v2_projection_turn_items ti
-           where l.status = 'failed' and ti.thread_id = l.thread and ti.run_id = l.run
+           where l.status = 'failed' and ti.thread_id = l.thread_id and ti.run_id = l.run_id
              and ti.type = 'error' and ti.status = 'failed'
            order by ti.updated_at desc limit 1) as failure,
          (select json_extract(ti.payload_json, '\$.failure.resetAt') from orchestration_v2_projection_turn_items ti
-           where l.status = 'failed' and ti.thread_id = l.thread and ti.run_id = l.run
+           where l.status = 'failed' and ti.thread_id = l.thread_id and ti.run_id = l.run_id
              and ti.type = 'error' and ti.status = 'failed'
            order by ti.updated_at desc limit 1) as failure_reset,
          $HOLDING as holding,
@@ -126,15 +111,24 @@ rows=$(timeout 3 sqlite3 -readonly -json -cmd ".timeout 2000" "file:$DB?mode=ro"
          (select pp.title from projection_projects pp where pp.project_id = json_extract(th.pj, '\$.projectId')) as project,
          $CTX as ctx, $WIN as win, $CACHE as cache_until
   from th
-  left join active a on a.thread = th.thread and a.n = 1
-  left join latest l on l.thread = th.thread and l.n = 1
+  left join orchestration_v2_projection_runs a on a.run_id = (
+    select r.run_id from orchestration_v2_projection_runs r
+    where r.thread_id = th.thread and r.status in ('preparing','starting','running','waiting')
+      and coalesce(json_extract(r.payload_json, '\$.silent'), 0) != 1
+    order by r.ordinal desc, r.run_id desc limit 1)
+  left join orchestration_v2_projection_runs l on l.run_id = (
+    select r.run_id from orchestration_v2_projection_runs r
+    where r.thread_id = th.thread and r.status != 'queued'
+      and not (r.status = 'cancelled' and json_extract(r.payload_json, '\$.startedAt') is null)
+      and coalesce(json_extract(r.payload_json, '\$.silent'), 0) != 1
+    order by r.completed_at is null desc, r.completed_at desc, r.ordinal desc limit 1)
   where a.status is not null
      or $HOLDING > 0
      or exists (select 1 from orchestration_v2_projection_runtime_requests q
                  where q.thread_id = th.thread and q.status = 'pending')
      or exists (select 1 from json_each(th.pj, '\$.guestShare.messages') g
                  where json_extract(g.value, '\$.status') = 'pending')
-     or (l.status in ('completed','failed') and l.at >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-3 days'));" 2>/dev/null) || busy
+     or (l.status in ('completed','failed') and l.completed_at >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-3 days'));" 2>/dev/null) || busy
 [ -n "$rows" ] || rows="[]"
 env_id=$(tr -cd 'A-Za-z0-9-' < "$DIR/environment-id" 2>/dev/null)
 jq -cn --argjson rows "$rows" --arg env "$env_id" '

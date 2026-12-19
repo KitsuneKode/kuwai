@@ -240,19 +240,25 @@ Singleton {
     Process {
         id: lister
         command: [root.bin, "list"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const out = [];
-                for (const line of text.split("\n")) {
-                    const tab = line.indexOf("\t");
-                    if (tab < 1) continue;
-                    out.push(root.parse(line.slice(0, tab), line.slice(tab + 1)));
-                }
-                root.stampNew(out);
-                root.holds = ClipState.prune(root.holds, out);
-                root.setRaw(out);
-                root.loaded = true;
+        stdout: StdioCollector { id: history }
+        onExited: code => {
+            if (code !== 0) return;
+            const text = history.text;
+            const out = [];
+            const previous = Object.create(null);
+            for (const e of root.raw) previous[e.id] = e;
+            for (const line of text.split("\n")) {
+                const tab = line.indexOf("\t");
+                if (tab < 1) continue;
+                const key = line.slice(0, tab), preview = line.slice(tab + 1);
+                const old = previous[key];
+                out.push(old && old.preview === preview && !old.secret && !root.secretIds[key]
+                    ? old : root.parse(key, preview));
             }
+            root.stampNew(out);
+            root.holds = ClipState.prune(root.holds, out);
+            root.setRaw(out);
+            root.loaded = true;
         }
     }
 
@@ -313,7 +319,6 @@ Singleton {
         } else if (!list.length) {
             lastTop = "";
         }
-        if (!list.length) return;
         // Secrets already in the history (from before a restart, or copied
         // while the shell was down) get their deadline too: from when they
         // were copied (times.tsv outlives the shell), else from now.
@@ -358,13 +363,6 @@ Singleton {
     // is still from when it was copied (times.tsv), so a restart neither
     // forgets a code nor gives it a fresh minute (review 2026-11-10, finding 11).
     property var secretIds: ({})
-    function forgetSecret(id) {
-        if (!secretIds[id]) return;
-        const s = Object.assign({}, secretIds);
-        delete s[id];
-        secretIds = s;
-        saveState();
-    }
     property var expiring: []                 // [{ id, at }]
     function expireSoon(id, copiedMs) {
         if (expiring.some(x => x.id === id)) return;
@@ -379,13 +377,9 @@ Singleton {
             const due = root.expiring.filter(x => x.at <= now);
             if (!due.length) return;
             root.expiring = root.expiring.filter(x => x.at > now);
-            for (const x of due) {
-                const e = root.raw.find(i => i.id === x.id);
-                if (e && root.isPinned(e)) continue;
-                root.setRaw(root.raw.filter(i => i.id !== x.id));
-                root.run(["delete", x.id]);
-                root.forgetSecret(x.id);
-            }
+            const pinned = new Set(root.pins.map(p => p.source));
+            const ids = due.map(x => x.id).filter(id => !pinned.has(id));
+            if (ids.length) root.purge(ids, []);
         }
     }
 
@@ -529,12 +523,13 @@ Singleton {
     function purge(ids, pinFiles) {
         // The copy on top going isn't a new copy: no "Copied" pill for the one under it.
         if (ids.indexOf(lastTop) >= 0) lastTop = "";
-        expiring = expiring.filter(x => ids.indexOf(x.id) < 0);
-        for (const id of ids) { forgetSecret(id); run(["delete", id]); }
+        const gone = new Set(ids);
+        expiring = expiring.filter(x => !gone.has(x.id));
+        if (ids.length) run(["delete", ...ids]);
         for (const p of pinFiles) run(["unpin", p]);
         // Invalidate the preview owner immediately while the delete runs.
         // Otherwise the old card can reappear and a pending reply can refill it.
-        setRaw(raw.filter(entry => !ids.includes(entry.id)));
+        setRaw(raw.filter(entry => !gone.has(entry.id)));
         saveState();
     }
     function wipe() { commitHeld(); setRaw([]); run(["wipe"]); }
@@ -653,8 +648,7 @@ Singleton {
     // Forget everything that looks like a secret, in one go.
     function forgetSecrets() {
         const s = raw.filter(e => e.secret);
-        setRaw(raw.filter(e => !e.secret));
-        for (const e of s) run(["delete", e.id]);
+        if (s.length) purge(s.map(e => e.id), []);
     }
 
     function run(args, input) {

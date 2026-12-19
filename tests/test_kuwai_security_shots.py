@@ -309,3 +309,15 @@ def test_sec_info_caps_items_and_skips_dismissed(world):
     assert info["secretShotItems"][0]["name"] == "s10.png"
     assert info["sshKeys"] == 0 and info["sshKeyItems"] == []
     assert info["shellSecrets"] == []
+
+
+def test_bulk_cleanup_keeps_fts_in_sync_across_batches():
+    with sqlite3.connect(":memory:") as db:
+        db.execute("create table shots(path text primary key)")
+        db.execute("create virtual table shots_fts using fts5(path unindexed, ocr)")
+        names = [("shot-" + str(i),) for i in range(1024)]
+        db.executemany("insert into shots values(?)", names)
+        db.executemany("insert into shots_fts values(?, 'match')", reversed(names))
+        shots.remove_missing(db, {r[0] for r in names[1:]})
+        assert db.execute("select path from shots").fetchall() == names[:1]
+        assert db.execute("select path from shots_fts where shots_fts match 'match'").fetchall() == names[:1]

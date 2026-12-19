@@ -20,7 +20,7 @@ and outlive cliphist's 750-item cap.
   kuwai-clip paste-dictation ID FIELD CLASS ADDRESS
                                  paste the raw or clean words of a dictation
   kuwai-clip open ID|pin:N        open with the default app (URL, path, image, text)
-  kuwai-clip delete ID            remove from history
+  kuwai-clip delete ID...         remove from history
   kuwai-clip wipe                 clear history (pins stay)
   kuwai-clip copy-text TEXT|-     put this text on the clipboard (edits, transforms;
                                  - reads it from stdin, out of the process list)
@@ -118,9 +118,14 @@ fi
 
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/kuwai/clip"
 pins="${XDG_DATA_HOME:-$HOME/.local/share}/kuwai-data/clipboard/pins"
-mkdir -p "$cache/thumbs" "$cache/open" "$cache/edit" "$pins"
-find "$cache/open" "$cache/edit" -type f -mmin +1440 -delete 2>/dev/null || true
-find "$cache/thumbs" -type f -mtime +7 -delete 2>/dev/null || true
+case "${1:-}" in
+    list) exec cliphist list -preview-width 400 ;;
+    text|delete) ;;
+    *) mkdir -p "$cache/thumbs" "$cache/open" "$cache/edit" "$pins" ;;
+esac
+if [[ "${1:-}" == open || "${1:-}" == edit ]]; then
+    find "$cache/open" "$cache/edit" -type f -mmin +1440 -delete 2>/dev/null || true
+fi
 
 emit() {
     case "$1" in
@@ -174,7 +179,6 @@ case "${1:-}" in
             image/*) wl-copy --type "$mime" < "$2" ;;
             *)       wl-copy < "$2" ;;
         esac ;;
-    list)  cliphist list -preview-width 400 ;;
     text)  emit "$2" | head -c 65536 ;;
     thumb)
         case ${2:-} in ''|*[!0-9]*) case ${2:-} in pin:*) ;; *) exit 2 ;; esac ;; esac
@@ -359,8 +363,32 @@ print(json.dumps(out))
         mv -f -- "$tmp" "$out"
         printf '%s\n' "$out" ;;
     delete)
-        printf '%s\t\n' "$2" | cliphist delete
-        [[ "$2" =~ ^[0-9]+$ ]] && rm -f -- "$cache/thumbs/$2".* ;;
+        shift
+        (( $# )) || exit 2
+        declare -A requested=()
+        for id in "$@"; do
+            [[ "$id" =~ ^[0-9]{1,12}$ ]] || exit 2
+            requested[$id]=1
+        done
+        if (( $# == 1 )); then
+            printf '%s\t\n' "$1" | cliphist delete
+        else
+            printf '%s\t\n' "$@" | cliphist delete || true
+            listing=$(cliphist list)
+            while IFS=$'\t' read -r id _; do
+                if [[ "$id" =~ ^[0-9]{1,12}$ && -n "${requested[$id]:-}" ]]; then
+                    printf '%s\t\n' "$id" | cliphist delete
+                fi
+            done <<< "$listing"
+        fi
+        [[ ! -L "$cache/thumbs" ]] || exit 0
+        files=()
+        for file in "$cache/thumbs/"*.*; do
+            name=${file##*/}
+            id=${name%%.*}
+            if [[ "$id" =~ ^[0-9]{1,12}$ && -n "${requested[$id]:-}" ]]; then files+=("$file"); fi
+        done
+        rm -f -- "${files[@]}" ;;
     wipe)
         cliphist wipe
         rm -f -- "$(dirname "$pins")/sizes.tsv"

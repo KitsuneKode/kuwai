@@ -26,7 +26,7 @@ FocusScope {
     readonly property real innerPad: Theme.s1
     readonly property real footerH: Theme.sp(34)
 
-    implicitWidth: Theme.sp(272)
+    implicitWidth: Theme.sp(304)
     implicitHeight: Math.min(Theme.panelMaxH, topPad + rows.implicitHeight + 2 * innerPad + Theme.s2 + footerH + 2 * innerPad + bottomPad)
 
     readonly property var screenPrefs: typeof Settings.islandFor === "function"

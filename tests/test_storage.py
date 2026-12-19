@@ -133,10 +133,18 @@ esac
 def tools(tmp, docker=False, journalctl=False):
     only = tmp / "fakebin"
     only.mkdir(exist_ok=True)
-    for tool in ("python3", "du", "nice", "ionice", "sh", "env", "cat", "cp"):
+    for tool in ("python3", "nice", "ionice", "sh", "env", "cat", "cp"):
         link = only / tool
         if not link.exists():
             link.symlink_to(subprocess.run(["sh", "-c", "command -v " + tool], capture_output=True, text=True).stdout.strip())
+    du = only / "du"
+    du.write_text("""#!/bin/sh
+case "$*" in
+  *" -- $HOME/"*) exec /usr/bin/du "$@" ;;
+  *) echo 0 ;;
+esac
+""")
+    du.chmod(0o755)
     for name, body, wanted in (("docker", DOCKER, docker), ("journalctl", JOURNALCTL, journalctl)):
         (only / name).unlink(missing_ok=True)
         if wanted:

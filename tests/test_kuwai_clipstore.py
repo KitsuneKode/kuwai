@@ -187,3 +187,61 @@ def test_the_copy_time_stamp_skips_a_secret(tmp_path):
     r = subprocess.run([str(ROOT / "bin/kuwai-clip"), "stamp"], input=b"pw", env=e, capture_output=True, timeout=10)
     assert r.returncode == 0
     assert not (tmp_path / "home/.local/share/kuwai-data/clipboard/times.tsv").exists()
+
+
+def test_short_prefix_reads_keep_images_and_cap_text():
+    class ShortPrefix(io.BytesIO):
+        def read(self, n):
+            return super().read(1 if self.tell() < 16 else n)
+
+    for prefix in (b"RIFF0000WEBP", b"not an image"):
+        data = prefix + b"x" * (2 << 20)
+        stream = ShortPrefix(data)
+        kept, size = cs.read_capped(stream)
+        assert size == stream.tell() == len(data)
+        assert kept == (data if prefix.startswith(b"RIFF") else data[:(1 << 20) + 1])
+
+
+def test_batch_delete_validates_first_and_retries_single_line_cliphist(tmp_path):
+    env, db = stubs(tmp_path)
+    thumbs = Path(env["HOME"]) / ".cache/kuwai/clip/thumbs"
+    thumbs.mkdir(parents=True)
+    for key in ("1", "2", "10"):
+        (db / key).touch()
+        (thumbs / (key + ".png")).touch()
+    cmd = [ROOT / "bin/kuwai-clip", "delete", "1"]
+    assert subprocess.run(cmd + ["bad"], env=env).returncode == 2
+    assert (db / "1").exists()
+    subprocess.run(cmd + ["2"], env=env, check=True)
+    assert sorted(p.name for p in db.iterdir()) == ["10"]
+    assert sorted(p.name for p in thumbs.iterdir()) == ["10.png"]
+
+
+def test_sweep_throttles_and_ignores_symlinks(tmp_path):
+    for folder in ("thumbs", "open", "edit"):
+        (tmp_path / folder).mkdir()
+    old = tmp_path / "thumbs/old.png"
+    old.touch()
+    os.utime(old, (1, 1))
+    link = tmp_path / "open/link"
+    link.symlink_to(old)
+    (tmp_path / "edit").rename(tmp_path / "outside")
+    (tmp_path / "edit").symlink_to(tmp_path / "outside")
+    saved = tmp_path / "outside/keep"
+    saved.touch()
+    os.utime(saved, (1, 1))
+    cs.sweep(tmp_path)
+    assert saved.exists() and link.is_symlink() and not old.exists()
+    old.touch()
+    os.utime(old, (1, 1))
+    cs.sweep(tmp_path)
+    assert old.exists()
+
+
+def test_eviction_falls_back_for_single_line_cliphist(tmp_path, monkeypatch):
+    env, db = stubs(tmp_path)
+    monkeypatch.setenv("PATH", env["PATH"])
+    for key in ("1", "2", "3"):
+        (db / key).touch()
+    assert cs.delete_entries(["1", "2"]) == {"1", "2"}
+    assert [p.name for p in db.iterdir()] == ["3"]

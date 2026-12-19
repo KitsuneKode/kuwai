@@ -479,3 +479,20 @@ def test_recorder_gives_a_watched_videos_time_to_the_player(tmp_path):
     finally:
         store.close()
     assert [k for k, _ in rows] == ["code", "mpv"], rows
+
+
+def test_idle_t3_snapshot_expires_and_sees_uncheckpointed_changes(tmp_path):
+    now = time.time()
+    _t3_db(tmp_path, [("busy", "codex", "running", _iso(now), [])], os.getpid())
+    writer = sqlite3.connect(tmp_path / "statev2.sqlite")
+    try:
+        writer.execute("PRAGMA journal_mode=WAL")
+        writer.execute("PRAGMA wal_autocheckpoint=0")
+        assert agents.t3_providers(tmp_path, now) == {"codex"}
+        assert agents.t3_providers(tmp_path, now + agents.T3_QUIET_S + 5) == set()
+        for status in ("completed", "running", "completed"):
+            writer.execute("update orchestration_v2_projection_runs set status=?", (status,))
+            writer.commit()
+            assert agents.t3_providers(tmp_path, now) == ({"codex"} if status == "running" else set())
+    finally:
+        writer.close()

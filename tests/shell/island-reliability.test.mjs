@@ -108,3 +108,23 @@ test('clock rollback or duplicate sample times do not manufacture huge velocitie
   expect(pointerSample('"x":200,"y":30', 1000).speed).toBe(0);
   expect(pointerSample('"x":200,"y":30', 900).speed).toBe(0);
 });
+
+test('stationary sampling backs off inside the freshness window and resets on motion or edge entry', () => {
+  const path = 'shell/services/Pointer.qml';
+  const source = readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
+  const interval = new Function('root', 'return ' + source.match(/interval: (.*)/)[1]);
+  const body = source.match(/onRead: data => \{([\s\S]*?)\n            \}/)[1];
+  const sample = new Function('root','sock','data','Date',body);
+  const root = pointerSample('"x":100,"y":20');
+  const sock = { connected: false };
+  for (let i = 0; i < 10; ++i)
+    sample(root, sock, '{"x":100,"y":20', { now: () => root.t + interval(root) });
+  expect(interval(root)).toBeGreaterThan(80);
+  expect(interval(root)).toBeLessThan(250);
+  sample(root, sock, '{"x":101,"y":20', { now: () => root.t + interval(root) });
+  expect(interval(root)).toBe(80);
+  const s = functions(path, ['sampleNow'], { wanted: 1, stillSamples: 8, sock });
+  s.sampleNow();
+  expect(s.stillSamples).toBe(0);
+  expect(sock.connected).toBe(true);
+});

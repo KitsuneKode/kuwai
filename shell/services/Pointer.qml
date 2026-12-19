@@ -7,7 +7,7 @@ pragma Singleton
 // process, a few hundred bytes, ~0.1 ms.
 //
 // Only while someone wants it (`want()` / `unwant()`), and adaptively:
-// ~12 Hz while the pointer is in the top band of a screen, 1 Hz elsewhere.
+// ~12 Hz moving in the top band, 5 Hz resting there, 1 Hz elsewhere.
 // (No braces before the pragma: Quickshell's scanner stops at the first.)
 
 import QtQuick
@@ -25,7 +25,13 @@ Singleton {
     property real vx: 0                // its direction, px/s (y grows downward)
     property real vy: 0
     property int wanted: 0
-    function want() { wanted++; }
+    property int stillSamples: 0
+    function sampleNow() {
+        if (!wanted) return;
+        stillSamples = 0;
+        if (!sock.connected) sock.connected = true;
+    }
+    function want() { wanted++; if (wanted === 1) sampleNow(); }
     function unwant() { wanted = Math.max(0, wanted - 1); }
     // Near the top edge of any screen (where the island is): look more often.
     property real hotBand: 140
@@ -62,6 +68,7 @@ Singleton {
                     // After a pause (nobody wanted it) the last sample is old:
                     // that's not movement, so it reads as still.
                     const fresh = dt > 0 && dt < 600;
+                    root.stillSamples = fresh && p.x === root.x && p.y === root.y ? Math.min(8, (root.stillSamples || 0) + 1) : 0;
                     root.vx = fresh ? (p.x - root.x) / dt * 1000 : 0;
                     root.vy = fresh ? (p.y - root.y) / dt * 1000 : 0;
                     root.speed = Math.hypot(root.vx, root.vy);
@@ -75,7 +82,7 @@ Singleton {
         }
     }
     Timer {
-        interval: root.hot ? 80 : 1000
+        interval: root.hot ? (root.stillSamples >= 8 ? 200 : 80) : 1000
         repeat: true
         running: root.wanted > 0
         onTriggered: { if (sock.connected) sock.connected = false; sock.connected = true; }

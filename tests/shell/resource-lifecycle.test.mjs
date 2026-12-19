@@ -283,3 +283,37 @@ test('mpv plays the saver film once for every screen, refusing what it could not
   expect(src).toMatch(/waited >= 8000\) \{[\s\S]*?filmProc\.signal\(9\)/);
   expect(src).toMatch(/readonly property bool filmHere: root\.film !== ""/);
 });
+
+test('clipboard reads at most four items at once and joins them in selection order', () => {
+  const pending = [];
+  const markedEntries = Array.from({ length: 11 }, (_, i) => ({ e: { id: String(i), kind: i === 2 ? "image" : "text" } }));
+  const scope = functions('shell/modules/clipboard/ClipboardPanel.qml', ['joinedText'], {
+    markedEntries, withText(e, done) { pending.push(() => done(e.id)); }
+  });
+  const results = [];
+  scope.joinedText(value => results.push(value));
+  expect(pending).toHaveLength(4);
+  while (pending.length) {
+    expect(pending.length).toBeLessThanOrEqual(4);
+    pending.pop()();
+  }
+  expect(results).toEqual(["0\n1\n3\n4\n5\n6\n7\n8\n9\n10"]);
+});
+
+test('shell JIT and allocator settings stay out of detached apps and unit launches', () => {
+  const launches = [];
+  const apps = functions('shell/services/Apps.qml', ['run', 'start'], {
+    unit: false, lastLaunchAt: 0, lastUserLaunchAt: 0,
+    command: argv => argv, safeDir: dir => dir, stripFieldCodes: argv => argv,
+    Quickshell: { execDetached(options) { launches.push(options); } },
+    starter: { createObject(_, options) { launches.push(options); return {}; } }
+  });
+  apps.run(['app']);
+  apps.run(['app'], '/tmp');
+  apps.unit = true;
+  apps.start({ name: 'example', command: ['app'] });
+  expect(launches).toHaveLength(3);
+  for (const launch of launches) {
+    expect(launch.environment).toMatchObject({ QV4_JIT_CALL_THRESHOLD: null, MALLOC_CONF: null });
+  }
+});

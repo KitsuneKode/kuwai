@@ -143,6 +143,7 @@ run() {
     stop_dunst
     export MALLOC_CONF="${MALLOC_CONF:-narenas:2,tcache_max:4096,background_thread:true,dirty_decay_ms:1000,muzzy_decay_ms:0,thp:never}"
     export QSG_RENDER_LOOP=basic
+    export QV4_JIT_CALL_THRESHOLD="${QV4_JIT_CALL_THRESHOLD:-1000}"
     KUWAI_REVISION=$(git -C "$KUWAI" describe --always --dirty 2>/dev/null || printf unknown)
     export KUWAI_REVISION
     if [ -n "${KUWAI_SHELL_ENV:-}" ]; then read -ra extra <<<"$KUWAI_SHELL_ENV"; export "${extra[@]}"; fi
@@ -248,7 +249,7 @@ start_legacy() {
         stop_dunst
         touch "$MARK"
         envs=("MALLOC_CONF=${MALLOC_CONF:-narenas:2,tcache_max:4096,background_thread:true,dirty_decay_ms:1000,muzzy_decay_ms:0,thp:never}")
-        envs+=("QSG_RENDER_LOOP=basic")
+        envs+=("QSG_RENDER_LOOP=basic" "QV4_JIT_CALL_THRESHOLD=${QV4_JIT_CALL_THRESHOLD:-1000}")
         envs+=("KUWAI_REVISION=$(git -C "$KUWAI" describe --always --dirty 2>/dev/null || printf unknown)")
         envs+=("QS_CONFIG_PATH=$SHELL_DIR")
         if [ -n "${KUWAI_SHELL_ENV:-}" ]; then read -ra extra <<<"$KUWAI_SHELL_ENV"; envs+=("${extra[@]}"); fi

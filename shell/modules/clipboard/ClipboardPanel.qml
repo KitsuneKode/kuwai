@@ -138,6 +138,7 @@ Scope {
         return t > 0 && t >= fromMs && (!toMs || t < toMs);
     }
     readonly property var dayCounts: {
+        if (!open || mode !== "date") return ({});
         const c = {};
         const add = t => { if (!t) return; const d = new Date(t); const k = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); c[k] = (c[k] || 0) + 1; };
         for (const id in Clipboard.times) add(Clipboard.times[id]);
@@ -231,6 +232,7 @@ Scope {
     // left the history) show with @pin, the Pinned filter, or "Pinned first".
     readonly property bool showPins: filter === "pinned" || atKinds.indexOf("pinned") >= 0 || Settings.clipPinsFirst
     readonly property var rows: {
+        if (!open && !warm) return [];
         const pinned = new Set(Clipboard.pins.map(p => p.source).filter(x => x));
         const pool = dictation ? Clipboard.dictationItems.map(e => ({ e: e, pin: false }))
             : shots ? Clipboard.shotItems.map(e => ({ e: e, pin: false }))
@@ -276,12 +278,16 @@ Scope {
     readonly property var entry: current ? current.e : null
     property string anchorKey: ""
     function anchorAround(keys) {
-        const idx = keys.map(k => entries.findIndex(r => r.key === k)).filter(i => i >= 0);
-        if (!idx.length) { anchorKey = ""; return; }
-        const gone = new Set(keys);
-        const after = entries.slice(Math.max(...idx) + 1).find(r => !gone.has(r.key));
-        const before = entries.slice(0, Math.min(...idx)).reverse().find(r => !gone.has(r.key));
-        anchorKey = (after || before || { key: "" }).key;
+        const gone = Object.create(null);
+        for (const key of keys) gone[key] = true;
+        let lo = -1, hi = -1;
+        for (let i = 0; i < entries.length; i++) {
+            if (!gone[entries[i].key]) continue;
+            if (lo < 0) lo = i;
+            hi = i;
+        }
+        if (lo < 0) { anchorKey = ""; return; }
+        anchorKey = (entries[hi + 1] || entries[lo - 1] || { key: "" }).key;
         anchorExpiry.restart();
     }
     Timer { id: anchorExpiry; interval: 4000; onTriggered: root.anchorKey = "" }
@@ -292,7 +298,11 @@ Scope {
             anchorKey = "";
         }
         const keep = {};
-        for (const k in marked) if (entries.some(r => r.key === k)) keep[k] = true;
+        if (markedCount > 4) {
+            for (const r of entries) if (marked[r.key]) keep[r.key] = true;
+        } else {
+            for (const k in marked) if (entries.some(r => r.key === k)) keep[k] = true;
+        }
         if (Object.keys(keep).length !== markedCount) marked = keep;
         if (!listView) return;
         if (toStart) {
@@ -332,7 +342,17 @@ Scope {
         const parts = new Array(list.length);
         let left = list.length;
         if (!left) { cb(""); return; }
-        list.forEach((e, i) => withText(e, t => { parts[i] = t; if (--left === 0) cb(parts.join("\n")); }));
+        let next = 0;
+        function readNext() {
+            if (next >= list.length) return;
+            const i = next++;
+            withText(list[i], t => {
+                parts[i] = t;
+                if (--left === 0) cb(parts.join("\n"));
+                else readNext();
+            });
+        }
+        for (let i = 0; i < Math.min(4, list.length); i++) readNext();
     }
     function runMarked(id) {
         const rs = markedEntries;

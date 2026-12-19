@@ -54,6 +54,7 @@ def open_db():
     conn.execute(
         "CREATE VIRTUAL TABLE IF NOT EXISTS shots_fts USING fts5(path UNINDEXED, title, ocr)"
     )
+    conn.execute("CREATE INDEX IF NOT EXISTS shots_recent ON shots(mtime DESC)")
     columns = {row[1] for row in conn.execute("PRAGMA table_info(shots)")}
     migrated = False
     if "secret_reason" not in columns:
@@ -115,17 +116,31 @@ def detect_secret(text):
 
 
 def rescan_rows(conn):
-    flagged = 0
-    rows = conn.execute("SELECT path, ocr, COALESCE(secret_dismissed, 0) FROM shots").fetchall()
-    for path, ocr, dismissed in rows:
+    flagged = total = 0
+    rows = conn.execute(
+        "SELECT path, ocr, COALESCE(secret_dismissed, 0), has_secret, secret_reason FROM shots ORDER BY rowid"
+    )
+    for path, ocr, dismissed, old_flag, old_reason in rows:
         reasons = secret_reasons(ocr or "")
         has = 1 if reasons and not dismissed else 0
+        reason = ", ".join(reasons)
+        total += 1
         flagged += has
-        conn.execute(
-            "UPDATE shots SET has_secret = ?, secret_reason = ? WHERE path = ?",
-            (has, ", ".join(reasons), path),
-        )
-    return {"rescanned": len(rows), "flagged": flagged}
+        if has != old_flag or reason != old_reason:
+            conn.execute(
+                "UPDATE shots SET has_secret = ?, secret_reason = ? WHERE path = ?",
+                (has, reason, path),
+            )
+    return {"rescanned": total, "flagged": flagged}
+
+
+def remove_missing(conn, paths):
+    paths = list(paths)
+    for start in range(0, len(paths), 500):
+        batch = paths[start:start + 500]
+        slots = ",".join("?" for _ in batch)
+        conn.execute(f"DELETE FROM shots WHERE path IN ({slots})", batch)
+        conn.execute(f"DELETE FROM shots_fts WHERE path IN ({slots})", batch)
 
 
 def smart_title(text, fallback):
@@ -283,19 +298,21 @@ def index_shots(limit=0):
         dismissed = 1 if prev and prev[2] and abs(prev[0] - mtime) < 0.01 else 0
         secret = 1 if reasons and not dismissed else 0
         ensure_thumb(rp, mtime)
-        conn.execute(
-            "INSERT OR REPLACE INTO shots(path, mtime, size, title, ocr, has_secret, secret_reason, secret_dismissed) "
+        conflict = "REPLACE" if prev else "IGNORE"
+        inserted = conn.execute(
+            f"INSERT OR {conflict} INTO shots(path, mtime, size, title, ocr, has_secret, secret_reason, secret_dismissed) "
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (rp, mtime, size, title, ocr, secret, ", ".join(reasons), dismissed),
         )
-        conn.execute("DELETE FROM shots_fts WHERE path = ?", (rp,))
+        if not inserted.rowcount:
+            continue
+        if prev:
+            conn.execute("DELETE FROM shots_fts WHERE path = ?", (rp,))
         conn.execute("INSERT INTO shots_fts(path, title, ocr) VALUES (?, ?, ?)", (rp, title, ocr))
         added += 1
         if added % 4 == 0:
             conn.commit()
-    for gone in set(existing.keys()) - live:
-        conn.execute("DELETE FROM shots WHERE path = ?", (gone,))
-        conn.execute("DELETE FROM shots_fts WHERE path = ?", (gone,))
+    remove_missing(conn, existing.keys() - live)
     conn.commit()
     prune_thumbs()
     total = conn.execute("SELECT COUNT(*) FROM shots").fetchone()[0]
@@ -410,9 +427,7 @@ def flagged_shots(limit=0):
             "mtime": int((mtime or 0) * 1000),
             "exists": True,
         })
-    for path in gone:
-        conn.execute("DELETE FROM shots WHERE path = ?", (path,))
-        conn.execute("DELETE FROM shots_fts WHERE path = ?", (path,))
+    remove_missing(conn, gone)
     if gone:
         conn.commit()
     conn.close()

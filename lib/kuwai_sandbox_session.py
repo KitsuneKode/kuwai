@@ -1568,6 +1568,7 @@ def _inner_main(sid, worktree_str):
         if with_shell:
             qs_env = dict(c_env)
             qs_env["QSG_RENDER_LOOP"] = "basic"
+            qs_env["QV4_JIT_CALL_THRESHOLD"] = "1000"
             qs_env["MALLOC_CONF"] = SHELL_MALLOC_CONF
             qs_env.update(shell_env)
             shell_proc = spawn(["/usr/bin/qs", "-p", str(worktree / "shell")], qs_env, shell_log)

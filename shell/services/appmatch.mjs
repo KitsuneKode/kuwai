@@ -117,6 +117,7 @@ function matchAcronym(q, raw) {
     const words = splitWords(raw);
     if (words.length < 2) return null;
     const maxW = Math.min(words.length, 16);
+    const missed = new Set();
     /**
      * @param {number} qi
      * @param {number} wi
@@ -131,6 +132,8 @@ function matchAcronym(q, raw) {
             return { pos: acc, firstWord: firstWord, lastWord: wi - 1, usedWords: usedWords };
         }
         if (wi >= maxW) return null;
+        const key = (qi * 16 + wi) * 3 + Math.min(usedWords, 2);
+        if (missed.has(key)) return null;
         const w = words[wi];
         if (w.text.charAt(0) === q.charAt(qi)) {
             let maxTake = 0;
@@ -144,7 +147,9 @@ function matchAcronym(q, raw) {
                 if (hit) return hit;
             }
         }
-        return search(qi, wi + 1, usedWords, firstWord, acc);
+        const skipped = search(qi, wi + 1, usedWords, firstWord, acc);
+        if (!skipped) missed.add(key);
+        return skipped;
     }
     const hit = search(0, 0, 0, -1, []);
     if (!hit) return null;
@@ -239,6 +244,14 @@ export function scoreText(needle, text) {
         }
         from = at + 1;
     }
+    if (/^[\x00-\x7f]*$/.test(raw)) {
+        let at = 0;
+        for (let i = 0; i < q.length; i++) {
+            const next = n.indexOf(q.charAt(i), at);
+            if (next < 0) return null;
+            at = next + 1;
+        }
+    }
     const acro = matchAcronym(q, raw);
     if (acro) {
         return {
@@ -263,6 +276,9 @@ export function scoreText(needle, text) {
     return null;
 }
 
+let secondaryNeedle = "";
+let wordStart = /^$/;
+
 /**
  * @param {string} needle
  * @param {string} name
@@ -274,8 +290,12 @@ export function scoreMatch(needle, name, others) {
     if (!q) return null;
     const primary = scoreText(q, name);
     let best = primary;
-    const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const wordStart = new RegExp("(^|[\\s\\-_.,;/])" + escaped);
+    if (best && best.score >= 280) return best;
+    if (secondaryNeedle !== q) {
+        const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        wordStart = new RegExp("(^|[\\s\\-_.,;/])" + escaped);
+        secondaryNeedle = q;
+    }
     for (const f of others || []) {
         const t = String(f || "").toLowerCase();
         if (!t) continue;

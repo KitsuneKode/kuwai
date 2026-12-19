@@ -19,7 +19,7 @@ Item {
         visible: proximity.proximityAvailable && (win.restMode === "minimal" || win.tucked)
         width: Math.max(proximity.zoneW + 160, 360); height: 4
         x: Math.round((win.width - width) / 2); y: 0
-        HoverHandler { id: nearHover; enabled: nearStrip.visible; onHoveredChanged: { proximity.dwellRetries = 0; if (hovered) { nearOff.stop(); nearDwell.restart(); } else { nearDwell.stop(); if (proximity.near) proximity.fold(450); } } }
+        HoverHandler { id: nearHover; enabled: nearStrip.visible; onHoveredChanged: { proximity.dwellRetries = 0; if (hovered) { Pointer.sampleNow(); nearOff.stop(); nearDwell.restart(); } else { nearDwell.stop(); if (proximity.near) proximity.fold(450); } } }
     }
     property int dwellRetries: 0
     Timer {
