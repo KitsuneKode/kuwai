@@ -77,6 +77,15 @@ FocusScope {
         if (hasQalc && !calcHit && Calc.looksLikeMath(calcQuery)) sources.qalcSoon.restart();
         else { sources.qalcSoon.stop(); qalcOut = ""; qalcFor = ""; }
     }
+    property var vaultFixture: null
+    readonly property bool vaultLive: showing && mode === "vault" && !Notifs.sharing && !vaultFixture
+    function runVault(r, ctrl, alt) {
+        if (!vaultLive || !r || Notifs.sharing) return;
+        if (r.kind === "vaultUnlock") Quickshell.execDetached([Paths.bin + "/kuwai-vault", "unlock"]);
+        else if (r.kind === "vault") Quickshell.execDetached([Paths.bin + "/kuwai-vault", "copy", r.id, Modes.vaultField(!!ctrl, !!alt)]);
+        else return;
+        Island.close();
+    }
     readonly property var kuraAsk: Modes.modeOf(query) === "search" && !webBang ? K.peekOf(query) : null
     readonly property bool kuraOnly: !!kuraAsk && kuraAsk.only
     readonly property string fileAsk: (kuraAsk ? kuraAsk.text : query).trim()
@@ -169,7 +178,7 @@ FocusScope {
     property string qalcOut: ""
     readonly property string mode: Modes.modeOf(query)
     readonly property bool calcMode: mode === "calc"
-    readonly property string calcQuery: calcMode ? CalcTape.resolve(query, Island.calcTape) : query
+    readonly property string calcQuery: mode === "vault" ? "" : calcMode ? CalcTape.resolve(query, Island.calcTape) : query
     readonly property var calcRow: calcHit && !calcHit.pending
         ? { kind: "calc", card: true, name: calcHit.value, sub: calcHit.expr + " =", note: calcHit.note || "" }
         : calcHit && calcHit.pending ? { kind: "calc", card: true, name: "…", sub: calcHit.expr + " =", note: calcHit.note }
@@ -204,6 +213,7 @@ FocusScope {
     }
     readonly property var providers: Island.launcherProviders
     readonly property var extProvider: {
+        if (mode === "vault") return null;
         const m = query.match(/^(\w+)\s+\S/);
         return m ? providers.find(p => p.prefix === m[1]) || null : null;
     }
@@ -339,6 +349,7 @@ FocusScope {
         const q = query.trim().toLowerCase();
         const out = [];
         const section = (title, rows) => { if (rows.length) out.push({ kind: "header", name: title }, ...rows); };
+        if (mode === "vault") return Modes.vaultRows(vaultFixture || sources.vaultData, query, Notifs.sharing);
         if (extProvider) {
             const p = extProvider;
             if (!extLoaded) out.push({ kind: "tips", name: "", sub: "Asking " + p.title + "…", tips: [] });
@@ -534,6 +545,7 @@ FocusScope {
         return (r.name || "") + (r.sub ? ", " + r.sub : "");
     }
     readonly property string emptyNote: {
+        if (mode === "vault") return Notifs.sharing ? "Hidden while sharing your screen" : "No matching logins";
         if (procMode && procLoaded && !procHits.length) {
             const n = procQuery.trim();
             return /^:?\d{1,5}$/.test(n) ? "Nothing listens on " + n.replace(/^:/, "") : n ? "Nothing running matches “" + n + "”" : "Nothing running";
@@ -545,7 +557,7 @@ FocusScope {
     property string chosenQuery: ""
     function identity(r) {
         if (!r || !isRow(r)) return "";
-        return r.kind + ":" + (r.entry?.id || r.hit?.id || r.toplevel?.address || r.path || r.key || r.name);
+        return r.kind + ":" + (r.entry?.id || r.id || r.hit?.id || r.toplevel?.address || r.path || r.key || r.name);
     }
     function remember() {
         chosen = identity(results[current]);
@@ -592,6 +604,7 @@ FocusScope {
 
     function run(r) {
         if (!r) return;
+        if (r.kind === "vault" || r.kind === "vaultUnlock") { runVault(r, false, false); return; }
         if (r.kind === "agentModel") { agentHere("devin", r.id); return; }
         if (r.kind === "task") { returnToTask(r.key); return; }
         if (r.kind === "ext") {
@@ -752,6 +765,9 @@ FocusScope {
                 else if (!launcher.selectable && launcher.tipSel >= 0 && (k === Qt.Key_Return || k === Qt.Key_Enter)) launcher.tryTip(launcher.tipsRow.tips[launcher.tipSel]);
                 else if (k === Qt.Key_Down || tab === "next" || (ctrl && (k === Qt.Key_J || k === Qt.Key_N))) launcher.move(1);
                 else if (k === Qt.Key_Up || tab === "previous" || (ctrl && (k === Qt.Key_K || k === Qt.Key_P))) launcher.move(-1);
+                else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && launcher.mode === "vault") {
+                    if (!event.isAutoRepeat) launcher.runVault(launcher.results[launcher.current], ctrl, alt);
+                }
                 else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && Modes.commitOf(launcher.results[launcher.current]) === "hold" && launcher.results[launcher.current].kind === "pkg") {
                     if (!event.isAutoRepeat && launcher.holdPill) launcher.holdPill.begin();
                 }

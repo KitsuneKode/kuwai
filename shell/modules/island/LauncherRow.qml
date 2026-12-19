@@ -298,14 +298,15 @@ Item {
         target: row
         bounds: launcher
         enabled: !row.header && !row.dock && !row.tips
-        title: row.modelData.name || ""
+        readonly property bool vault: row.modelData.kind === "vault"
+        title: vault ? "Bitwarden" : row.modelData.name || ""
         readonly property bool proc: row.modelData.kind === "proc"
         readonly property bool file: row.modelData.kind === "file"
         readonly property bool kura: row.modelData.kind === "kura"
         readonly property bool endable: proc && row.modelData.end !== "none"
         ContextMenuItem {
             visible: !rowMenu.proc || rowMenu.endable
-            text: Modes.verbOf(row.modelData) || "Open"
+            text: rowMenu.vault ? "Copy password" : Modes.verbOf(row.modelData) || "Open"
             glyph: rowMenu.proc ? "\u{f0156}" : "\u{f03cc}"
             shortcut: Modes.commitOf(row.modelData) === "hold" ? "Hold ↵" : "↵"
             onTriggered: row.activate()
@@ -318,6 +319,8 @@ Item {
             variant: "destructive"
             onTriggered: { launcher.current = row.index; launcher.holdForce = true; launcher.focusField(); }
         }
+        ContextMenuItem { visible: rowMenu.vault; text: "Copy username"; shortcut: "Alt+↵"; onTriggered: launcher.runVault(row.modelData, false, true) }
+        ContextMenuItem { visible: rowMenu.vault; text: "Copy code"; shortcut: "Ctrl+↵"; onTriggered: launcher.runVault(row.modelData, true, false) }
         ContextMenuItem { visible: rowMenu.file; text: "Open enclosing folder"; glyph: "\u{f024b}"; shortcut: "Ctrl+↵"; onTriggered: launcher.fileFolder(row.modelData) }
         Component.onCompleted: {
             const at = launcher.menuAt === -2 ? launcher.results.findIndex(r => ["header", "tips", "dock"].indexOf(r.kind) < 0) : launcher.menuAt;

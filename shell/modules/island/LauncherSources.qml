@@ -9,6 +9,25 @@ import "../../services/calc.js" as Calc
 Item {
     id: sources
     required property var launcher
+    readonly property var vaultData: vault.item ? vault.item.snapshot : null
+    Loader {
+        id: vault
+        active: sources.launcher.vaultLive
+        sourceComponent: Item {
+            id: session
+            property var snapshot: null
+            Process {
+                command: [Paths.bin + "/kuwai-vault", "list", "--json"]
+                running: true
+                stdout: StdioCollector {
+                    onStreamFinished: {
+                        try { session.snapshot = JSON.parse(text); }
+                        catch (e) { session.snapshot = { status: "error" }; }
+                    }
+                }
+            }
+        }
+    }
     property Timer fileSoon: Timer {
         interval: Theme.durFast + Theme.s5
         onTriggered: {
