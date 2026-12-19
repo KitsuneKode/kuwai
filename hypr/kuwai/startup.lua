@@ -55,7 +55,7 @@ hl.on("hyprland.start", function()
 	end
 
 	if K.has("wl-clip-persist") then
-		hl.exec_cmd("wl-clip-persist --clipboard regular")
+		hl.exec_cmd("wl-clip-persist --clipboard regular --all-mime-type-regex " .. K.q("(?i)^(?!.*password-?manager).+"))
 	end
 
 	if os.getenv("KUWAI_NM_APPLET") == "1" and K.has("nm-applet") then

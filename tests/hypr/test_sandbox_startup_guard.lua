@@ -55,11 +55,16 @@ end
 
 local live_cmds = run_startup(nil)
 local saw_shell, saw_systemctl, saw_greeter = false, false, false
+local guarded_clipboard = false
 for _, cmd in ipairs(live_cmds) do
+	if cmd:find("wl-clip-persist", 1, true) then
+		guarded_clipboard = cmd:find("--all-mime-type-regex '(?i)^(?!.*password-?manager).+'", 1, true)
+	end
 	if cmd:find("kuwai-shell", 1, true) then saw_shell = true end
 	if cmd:find("systemctl", 1, true) then saw_systemctl = true end
 	if cmd:find("greeter/sync", 1, true) then saw_greeter = true end
 end
+assert(guarded_clipboard, "a password manager copy must expire with its owner")
 assert(saw_shell, "live startup should still run kuwai-shell")
 assert(saw_systemctl, "live startup should still start user units")
 assert(saw_greeter, "live startup should still run greeter/sync")
