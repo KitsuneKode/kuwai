@@ -154,8 +154,8 @@ Singleton {
     function shazamOpenCider(entry) {
         const e = entry || shazamFound;
         if (!e) return;
-        const id = e.appleId ? String(e.appleId).trim() : "";
-        if (/^[A-Za-z0-9_-]{1,64}$/.test(id)) Apps.open("music://play/s/" + id);
+        const uri = ShazamLogic.ciderUrl(e);
+        if (uri) Apps.open(uri);
         else if (e.id) Apps.run([Paths.bin + "/kuwai-shazam", "__play_id", String(e.id)]);
     }
     function shazamOpenYtMusic(entry) {

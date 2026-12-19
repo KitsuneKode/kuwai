@@ -84,6 +84,6 @@ QtObject {
         }
     }
     readonly property Timer settle: Timer { interval: 0; onTriggered: fade.apply() }
-    onScrollsChanged: settle.restart()
+    onScrollsChanged: if (settle) settle.restart()
     Component.onCompleted: apply()
 }

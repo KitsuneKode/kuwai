@@ -95,35 +95,100 @@ Singleton {
     }
 
     // ── The art's colour ─────────────────────────────────────────────────
-    readonly property string art: active ? (active.trackArtUrl || "") : ""
-    // ColorQuantizer only reads local files: a player that gives a web URL
-    // (Cider, Spotify, YouTube Music) got no colours, so the waveform fell
-    // back to white. Those are fetched once into ~/.cache/kuwai/art (https
-    // only, 6 MB and 6 s at most, a week kept) and quantized from there.
+    function isCider(player) {
+        return !!player && (/^cider(?: |$)/i.test(player.identity || "") || /^org\.mpris\.MediaPlayer2\.cider(?:\.|$)/i.test(player.dbusName || ""));
+    }
+    function currentKey(player) {
+        return player ? JSON.stringify([player.dbusName || "", player.trackTitle || "", player.trackArtist || "",
+            player.trackAlbum || "", String(player.metadata?.["mpris:trackid"] || "")]) : "";
+    }
+    function sameSong(player, song) {
+        const norm = t => String(t || "").replace(/\s+/g, " ").trim().toLowerCase();
+        return !!player && !!song && !!norm(song.title) && norm(song.title) === norm(player.trackTitle)
+            && (!player.trackArtist || norm(song.artist) === norm(player.trackArtist));
+    }
+    readonly property string ciderKey: isCider(active) ? currentKey(active) : ""
+    property var ciderInfo: null
+    property bool ciderDenied: false
+    property string ciderError: ""
+    property int ciderAttempt: 0
+    readonly property bool checkingCider: ciderRead.running || ciderDelay.running
+    onCiderKeyChanged: {
+        ciderInfo = null;
+        ciderError = "";
+        ciderAttempt = 0;
+        ciderDelay.stop();
+        if (ciderKey && !staged && !Saver.sessionAway && !ciderDenied) ciderDelay.restart();
+    }
+    function refreshCider() {
+        if (!ciderKey || staged || Saver.sessionAway) return;
+        ciderDenied = false;
+        ciderAttempt = 0;
+        ciderDelay.restart();
+    }
+    Timer {
+        id: ciderDelay
+        interval: root.ciderAttempt ? 1600 : 350
+        onTriggered: {
+            if (!root.ciderKey || root.staged || Saver.sessionAway || root.ciderDenied || ciderRead.running) return;
+            ciderRead.key = root.ciderKey;
+            ciderRead.running = true;
+        }
+    }
+    Connections {
+        target: Saver
+        function onSessionAwayChanged() {
+            if (!Saver.sessionAway && root.ciderKey && !root.ciderInfo && !root.ciderDenied) root.refreshCider();
+        }
+    }
+    Process {
+        id: ciderRead
+        property string key: ""
+        command: ["setpriv", "--pdeathsig", "KILL", "--", Paths.bin + "/kuwai-player", "cider", "state"]
+        stdout: StdioCollector { id: ciderOut }
+        onExited: code => {
+            if (!root.ciderKey || root.staged || Saver.sessionAway) return;
+            if (key !== root.ciderKey) { ciderDelay.restart(); return; }
+            let reply = null;
+            try { reply = JSON.parse(ciderOut.text); } catch (e) {}
+            if (code === 0 && root.sameSong(root.active, reply)) {
+                root.ciderInfo = reply;
+                root.ciderError = "";
+                root.ciderAttempt = 0;
+                return;
+            }
+            root.ciderInfo = null;
+            root.ciderDenied = code === 3;
+            if (!root.ciderDenied && code !== 4 && root.ciderAttempt++ === 0) { ciderDelay.restart(); return; }
+            root.ciderError = root.ciderDenied ? "Reconnect Cider" : "Check Cider";
+        }
+    }
+    readonly property string playerArt: String(active?.trackArtUrl || active?.metadata?.["mpris:artUrl"] || "")
+    property string failedArt: ""
+    readonly property string art: ciderKey && ciderInfo?.art && (!playerArt || failedArt === playerArt || !/^(file|https):/i.test(playerArt))
+        ? ciderInfo.art : playerArt
     readonly property bool artRemote: /^https:\/\//.test(art)
     readonly property string safeArt: /^file:\/\//i.test(art) ? art : artRemote ? artLocal : ""
     readonly property string cover: artRemote ? artLocal : art
-    readonly property string artCache: (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache") + "/kuwai/art"
-    readonly property int artCacheMaxBytes: 52428800
     property string artLocal: ""
+    onPlayerArtChanged: failedArt = ""
     onArtChanged: fetchArt()
-    Component.onCompleted: fetchArt()        // a song already playing when the shell starts
+    Component.onCompleted: fetchArt()
     function fetchArt() {
         artLocal = "";
-        if (!artRemote || artFetch.running) return;
+        if (!artRemote || artFetch.running || staged) return;
         artFetch.want = art;
-        artFetch.file = artCache + "/" + Qt.md5(art);
         artFetch.running = true;
     }
     Process {
         id: artFetch
         property string want: ""
-        property string file: ""
-        command: ["sh", "-c", 'mkdir -p "$1" || exit 1; if [ ! -s "$2" ]; then curl -fsS --proto =https --max-time 6 --max-filesize 6000000 -o "$2.tmp" "$3" && mv -f "$2.tmp" "$2" || { rm -f "$2.tmp"; exit 1; }; find "$1" -type f -mtime +7 -delete 2>/dev/null; find "$1" -maxdepth 1 -type f -printf "%T@ %s %p\\n" 2>/dev/null | sort -rn | awk -v max="$4" "BEGIN{t=0} {t+=\\$2; if(t>max){\\$1=\\"\\"; \\$2=\\"\\"; sub(/^  /,\\"\\"); print}}" | xargs -r -d "\\n" rm -f 2>/dev/null; fi; exit 0',
-                  "sh", root.artCache, file, want, String(root.artCacheMaxBytes)]
+        command: ["setpriv", "--pdeathsig", "KILL", "--", Paths.bin + "/kuwai-cover", want]
+        stdout: StdioCollector { id: artOut }
         onExited: code => {
             if (want !== root.art) Qt.callLater(root.fetchArt);
-            else if (code === 0) root.artLocal = "file://" + file;
+            else if (code === 0 && artOut.text.trim().startsWith("file:///")) root.artLocal = artOut.text.trim();
+            else if (want === root.playerArt) root.failedArt = want;
         }
     }
     ColorQuantizer {

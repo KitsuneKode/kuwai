@@ -123,7 +123,7 @@ Singleton {
         if (!unseen.length && !news.length && !crossed) return null;
         const base = { id: "updates", glyph: "\u{f06b0}", panel: "updates", news: news };
         if (news.length) return Object.assign(base, { level: "warn", title: "An update needs a manual step", detail: news[0] + " · read it before updating", action: "Read" });
-        if (unseen.some(k => /^linux(-zen|-lts|-hardened|-rt)?@/.test(k))) return Object.assign(base, { level: "info", title: "A new kernel is ready", detail: many + " · restart once it's done", action: "Review" });
+        if (unseen.some(k => /^linux(-zen|-lts|-hardened|-rt)?@/.test(k))) return Object.assign(base, { level: "info", title: "A new kernel is ready", detail: many + " · restart when ready", action: "Review" });
         if (unseen.length >= bigBatch || crossed) return Object.assign(base, { level: "info", title: many + " available", detail: "Review what changes, then update", action: "Review" });
         return null;
     }

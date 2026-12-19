@@ -119,26 +119,12 @@ describe("long-session service work suppression and deduplication", () => {
     expect(clip).toContain("onTriggered: root.coolCaches()");
   });
 
-  test("art fetch keeps the newest 50 MiB including a file exactly at the limit", () => {
+  test("the cover fetcher has a bounded lifetime and drops stale responses", () => {
     const media = read("shell/services/Media.qml");
-    const limit = Number(media.match(/readonly property int artCacheMaxBytes: (\d+)/)[1]);
-    expect(limit).toBe(50 * 1024 * 1024);
-    const command = media.split("id: artFetch")[1].split("command: ")[1].split("onExited:")[0].trim();
-    const argv = new Function("root", "file", "want", "return " + command);
-    const dir = mkdtempSync(tmpdir() + "/art-");
-    const now = Date.now() / 1000;
-    writeFileSync(dir + "/old", "a");
-    utimesSync(dir + "/old", now, now - 120);
-    writeFileSync(dir + "/recent", "");
-    truncateSync(dir + "/recent", limit - 1);
-    utimesSync(dir + "/recent", now, now - 60);
-    const args = argv({ artCache: dir, artCacheMaxBytes: limit }, dir + "/new", "https://example.invalid/art");
-    expect(args.at(-1)).toBe(String(limit));
-    expect(args[2]).toContain('"$4"');
-    args[2] = 'curl() { while [ "$1" != -o ]; do shift; done; printf x > "$2"; }\n' + args[2];
-    const result = spawnSync(args[0], args.slice(1), { env: { PATH: "/usr/bin:/bin", HOME: dir } });
-    expect(result.status).toBe(0);
-    expect(readdirSync(dir).sort()).toEqual(["new", "recent"]);
+    expect(media).toContain('Paths.bin + "/kuwai-cover"');
+    expect(media).toContain('if (want !== root.art) Qt.callLater(root.fetchArt)');
+    expect(media).toContain('if (key !== root.ciderKey)');
+    expect(media).toContain('root.sameSong(root.active, reply)');
   });
 
   test("active hotpaths throttle flow/visualizer cadence, park idle kuwai-usage, and scope voxtype reclamation", () => {

@@ -272,7 +272,7 @@ to_cider_uri() {
   local protocol="$CIDER_PROTOCOL"
   local action="$CIDER_ACTION"
 
-  if [ -n "$apple_id" ] && [ "$apple_id" != "null" ]; then
+  if [[ "$apple_id" =~ ^[0-9]{1,24}$ ]]; then
     printf '%s://%s/s/%s\n' "$protocol" "$action" "$apple_id"
     return 0
   fi
@@ -312,7 +312,7 @@ to_cider_uri() {
 wait_for_cider() {
   local timeout="${1:-12}"
 
-  if pgrep -x cider >/dev/null 2>&1; then
+  if pgrep -ix cider >/dev/null 2>&1; then
     return 0
   fi
 
@@ -323,9 +323,9 @@ wait_for_cider() {
 
   if have ss; then
     local waited=0
-    while [ "$waited" -lt "$timeout" ]; do
+    while [ "$waited" -lt "$((timeout * 2))" ]; do
       if grep -qi "cider" < <(ss -tlnp 2>/dev/null); then
-        log "Cider ready after ~${waited}s"
+        log "Cider ready after about $((waited / 2))s"
         sleep 0.3
         return 0
       fi
@@ -334,7 +334,7 @@ wait_for_cider() {
     done
   else
     sleep 5
-    if pgrep -x cider >/dev/null 2>&1; then
+    if pgrep -ix cider >/dev/null 2>&1; then
       return 0
     fi
   fi
@@ -823,7 +823,7 @@ cmd___preview_id() {
   printf 'Time:     %s\n' "$d"
   printf 'ID:       %s\n' "$id"
 
-  if [ -n "$apple_id" ] && [ "$apple_id" != "null" ]; then
+  if [[ "$apple_id" =~ ^[0-9]{1,24}$ ]]; then
     printf 'Apple ID: %s\n' "$apple_id"
   fi
 

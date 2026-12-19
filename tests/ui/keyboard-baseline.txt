@@ -60,7 +60,6 @@ shell/modules/island/IslandStatus.qml#btItem:TapHandler:1 # the notch at rest ne
 shell/modules/island/IslandStatus.qml#netItem:MouseArea:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/KeysPanel.qml#editArea:MouseArea:1 # Ctrl+E edits the chosen shortcut
 shell/modules/island/MediaPanel.qml#artArea:MouseArea:1 # Enter or G goes to the player
-shell/modules/island/MediaPanel.qml#ctxArea:MouseArea:1 # L loves the song or copies the link
 shell/modules/island/MediaScrub.qml#trackArea:MouseArea:1 # Left and Right seek (Shift for 30 s)
 shell/modules/island/NotifPeek.qml#copy:TapHandler:1 # Down opens it, as the tap does
 shell/modules/island/ThemeCard.qml#starArea:MouseArea:1 # F or Ctrl+D favourites the chosen theme

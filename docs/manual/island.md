@@ -76,7 +76,8 @@ To answer T3 permission requests from the notch, issue a separate operate token 
 - **Lyrics** (the quote button, or `Y`) shows synced lyrics from LRCLIB that follow the song; click a line to jump there. Nothing is asked unless the view is open.
 - **Picture-in-picture** appears to the right of Next for recognized videos with one matching non-private window. Keep the video tab selected. Firefox and Zen use their built-in `Ctrl+Shift+]` shortcut. Chrome and Chromium need [Google's Picture-in-Picture extension](https://chromewebstore.google.com/detail/picture-in-picture-extens/hkgfoiooedgoejojocmhlaklaeopbecg) with `Alt+P` assigned. The website can still block PiP.
 - For **mpv and VLC**, PiP pins the player in the lower-right corner of its monitor. Press it again to restore the window. **CC** toggles the selected subtitles (`V` in mpv, `Shift+V` in VLC); choose a subtitle track in the player first. Browser players don't expose a standard captions toggle, so use the site's own CC menu. The island doesn't claim to know whether captions are on.
-- `bin/kuwai-player` provides one player-specific action (`L`): Cider love rating (via Cider's local API, token in keyring via `kuwai player cider-token`) or copying the current timestamped URL from supported browsers.
+- For Cider, press **L** or select the heart to change the current favorite. If access has expired, select the plug icon to reconnect and approve Kuwai inside Cider. This requests playback and library access. The app token stays in your desktop keyring. The terminal equivalent is `kuwai player cider connect`.
+- When the song has a matching Apple Music link, choose the link icon or **Ctrl+C** in Now Playing. Browser players still use **L** to copy the page link with a timestamp for YouTube. No link is guessed from the song title. Artwork is cached locally and a delayed response from a previous song is ignored.
 
 ### Identify music
 

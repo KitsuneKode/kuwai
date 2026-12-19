@@ -118,7 +118,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 lead: false
                 moving: sat.moving && sat.shown
-                room: Theme.sp(Theme.s5 * 7)
+                room: Math.min(Theme.sp(Theme.s5 * 10), Math.max(Theme.sp(120), sat.bar.screenW - Theme.sp(80)))
             }
         }
     }

@@ -355,7 +355,7 @@ ShellRoot {
             console.log("REHEARSE_BEGIN " + s.id);
             watchdog.interval = (s.settle || 900) + (s.lateSettle || 0) + 20000;
             watchdog.restart();
-            if (!applySets(s, [["Island", "panel", s.name]].concat(s.set || []))) return;
+            if (!applySets(s, [["Island", "panel", s.name], ["@setting", "updatesAnnounce", false], ["Alerts", "banner", null]].concat(s.set || []))) return;
             for (const k in (s.fake || {})) { undo.push([fakeLock, k, fakeLock[k]]); fakeLock[k] = s.fake[k]; }
             // A property given as "@date:2026-11-18T10:10:00" is that moment (a
             // panel that shows today would otherwise differ every day).

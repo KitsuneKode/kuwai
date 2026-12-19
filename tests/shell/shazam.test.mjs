@@ -61,3 +61,11 @@ describe("shazam history parsing and dedupe", () => {
         expect(filterHistory(list, "nonexistent").length).toBe(0);
     });
 });
+
+test("Apple song links resolve the song instead of the enclosing album", () => {
+    const entry = url => extractEntry({track:{title:"Example",url}});
+    expect(ciderUrl(entry("https://music.apple.com/us/album/sample/123456?i=456789"))).toBe("music://play/s/456789");
+    expect(ciderUrl(entry("https://music.apple.com/us/song/sample/456789"))).toBe("music://play/s/456789");
+    expect(ciderUrl(entry("https://music.apple.com/us/album/sample/123456"))).toBe("");
+    expect(ciderUrl(entry("https://music.apple.com.example.org/?i=123456"))).toBe("");
+});

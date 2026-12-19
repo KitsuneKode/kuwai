@@ -10,6 +10,7 @@ MPRIS covers play/seek/shuffle/repeat; this covers what MPRIS can't.
   kuwai player cider library            add the playing track to your library
   kuwai player cider state              the playing song's Love and library state, as JSON
   kuwai player cider alive              exit 0 if Cider's API answers
+  kuwai player cider connect          approve Kuwai in Cider and save access in the keyring
   kuwai player cider-token              store Cider's app token in the keyring
                                        (Cider → Settings → Connectivity →
                                        Manage External Application Access)
@@ -19,49 +20,8 @@ Cider's API is localhost only (127.0.0.1:10767). The token lives in the
 keyring (secret-tool service kuwai-cider), never in a file or argv.
 KUWAI_USAGE
 }
-API="http://127.0.0.1:10767/api/v1/playback"
-
-token() { secret-tool lookup service kuwai-cider 2>/dev/null; }
-
-cider() {
-    local method=$1 path=$2 body=${3:-}
-    local tok; tok=$(token)
-    local args=(-s -m 3 -o /dev/null -w '%{http_code}' -X "$method" "$API$path")
-    [ -n "$tok" ] && args+=(-H @<(printf 'apptoken: %s\n' "$tok"))
-    [ -n "$body" ] && args+=(-H 'Content-Type: application/json' --data "$body")
-    local code; code=$(curl "${args[@]}")
-    case "$code" in
-        2*) return 0 ;;
-        401|403) echo "Cider refused: add an app token (kuwai player cider-token)" >&2; return 3 ;;
-        000) echo "Cider isn't answering (is it running, with its API on?)" >&2; return 2 ;;
-        *) echo "Cider said $code" >&2; return 1 ;;
-    esac
-}
-
-cider_state() {
-    local tok; tok=$(token)
-    local args=(-s -m 3 -f "$API/now-playing")
-    [ -n "$tok" ] && args+=(-H @<(printf 'apptoken: %s\n' "$tok"))
-    local body; body=$(curl "${args[@]}") || { echo "Cider isn't answering (is it running, with its API on?)" >&2; return 2; }
-    printf '%s' "$body" | python3 -I -c '
-import json, sys
-d = json.load(sys.stdin)
-i = d.get("info") if isinstance(d.get("info"), dict) else d
-print(json.dumps({"title": str(i.get("name") or ""), "artist": str(i.get("artistName") or ""),
-                  "loved": bool(i.get("inFavorites")), "library": bool(i.get("inLibrary"))}, ensure_ascii=False))
-' || { echo "Cider's answer wasn't readable" >&2; return 1; }
-}
-
 case "${1:-}" in
-    cider)
-        case "${2:-}" in
-            love)    cider POST /set-rating '{"rating":1}' ;;
-            unlove)  cider POST /set-rating '{"rating":0}' ;;
-            library) cider POST /add-to-library ;;
-            alive)   cider GET /active ;;
-            state)   cider_state ;;
-            *) echo "usage: kuwai player cider love|unlove|library|alive|state" >&2; exit 64 ;;
-        esac ;;
+    cider) exec python3 -I "$(dirname "$(readlink -f "$0")")/../lib/kuwai_cider.py" "${2:-}" ;;
     cider-token)
         printf 'Cider app token: ' >&2
         IFS= read -rs tok; echo >&2

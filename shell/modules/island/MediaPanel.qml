@@ -106,7 +106,7 @@ FocusScope {
 
     readonly property var p: Media.active
     readonly property color tint: Media.artColor
-    Component.onCompleted: { Media.watch(); readLove(); }
+    Component.onCompleted: { Media.watch(); if (Media.ciderKey && !Media.checkingCider && !Media.ciderDenied) Media.refreshCider(); }
 
     readonly property string videoKind: Frame.videoKind(p, cover.ready && cover.wide)
     readonly property string videoKey: visible && !shazamOpen && !lyricsOpen && videoKind && !Media.staged && MediaFrame.open ? MediaFrame.key : ""
@@ -173,69 +173,71 @@ FocusScope {
         else if (k === Qt.Key_P && p.canGoPrevious) p.previous();
         else if (k === Qt.Key_S && p.shuffleSupported) p.shuffle = !p.shuffle;
         else if (k === Qt.Key_R && p.loopSupported) np.cycleLoop();
-        else if (k === Qt.Key_L && np.kind !== "") np.contextAct();
+        else if (k === Qt.Key_L && np.kind !== "") { if (!event.isAutoRepeat) np.contextAct(); }
+        else if (k === Qt.Key_C && (event.modifiers & Qt.ControlModifier) && np.pageUrl) { if (!event.isAutoRepeat) np.copyLink(); }
         else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_G) { Media.goTo(); Island.close(); }
         else if (k === Qt.Key_O) { Island.close(); Notifs.toggleCenter("sound", "key", Island.screen); }
         else return;
         event.accepted = true;
     }
-    // ── What this player can do beyond MPRIS (bin/kuwai-player) ──────────
-    // Cider: Love (Apple Music rating). A web player that tells us its page
-    // (Chromium-family browsers do; Firefox/Zen don't): copy the link, at
-    // this second for YouTube. Anything else: no extra button.
+    readonly property string kind: Media.isCider(p) ? "cider" : Media.pageUrl(p) ? "link" : ""
+    readonly property string trackKey: Media.currentKey(p)
     readonly property string pageUrl: {
-        const m = p && p.metadata ? p.metadata : null;
-        const u = m ? String(m["xesam:url"] || "") : "";
-        return /^https?:\/\//.test(u) ? u : "";
+        const url = Media.pageUrl(p);
+        if (kind !== "cider") return url;
+        return Media.ciderInfo?.url || (/^https:\/\/music\.apple\.com\//i.test(url) ? url : "");
     }
-    readonly property string kind: !p ? "" : /cider/i.test(p.identity || "") ? "cider" : pageUrl ? "link" : ""
     readonly property bool youtube: /youtube\.com\/watch|youtu\.be\//.test(pageUrl)
-    property var loved: ({})                       // track → loved, read from Cider and kept after a click
-    readonly property string trackKey: p ? (p.trackTitle || "") + "|" + (p.trackArtist || "") : ""
-    readonly property bool isLoved: !!loved[trackKey]
-    property string note: ""                       // a short answer in the subtitle line
-    Timer { id: noteFor; interval: 2600; onTriggered: np.note = "" }
+    readonly property bool isLoved: !!Media.ciderInfo?.loved
+    readonly property bool connected: kind === "cider" && !!Media.ciderInfo && !Media.ciderDenied
+    property string note: ""
+    Timer { id: noteFor; interval: 3200; onTriggered: np.note = "" }
     function say(t) { note = t; noteFor.restart(); }
+    onTrackKeyChanged: note = ""
     Process {
         id: act
         property var onOk: null
-        stderr: StdioCollector { id: actErr }
+        property string key: ""
+        property bool connecting: false
         onExited: code => {
+            if (act.connecting && code === 0) Media.refreshCider();
+            if (act.key !== np.trackKey) return;
             if (code === 0) { if (act.onOk) act.onOk(); }
-            else np.say((actErr.text || "Didn't work").trim().split("\n").pop());
+            else {
+                if (code === 3 && np.kind === "cider") Media.ciderDenied = true;
+                np.say(code === 3 ? "Reconnect Cider" : code === 4 ? "Try again shortly" : "Couldn’t complete that action");
+            }
         }
     }
-    Process {
-        id: loveRead
-        stdout: StdioCollector { id: loveOut }
-        onExited: code => {
-            if (code !== 0 || !np.p) return;
-            let s = null;
-            try { s = JSON.parse(loveOut.text); } catch (e) { return; }
-            if (!s || s.title !== (np.p.trackTitle || "")) return;
-            const l = Object.assign({}, np.loved); l[np.trackKey] = !!s.loved; np.loved = l;
-        }
+    function run(args, ok) {
+        if (act.running || Media.staged) return;
+        act.key = trackKey;
+        act.connecting = args[0] === "cider" && args[1] === "connect";
+        act.onOk = ok;
+        act.command = ["setpriv", "--pdeathsig", "KILL", "--", Paths.bin + "/kuwai-player", ...args];
+        act.running = true;
     }
-    Timer { id: loveSettle; interval: 700; onTriggered: np.readLove() }
-    function readLove() {
-        if (kind !== "cider" || loveRead.running) return;
-        loveRead.command = [Paths.bin + "/kuwai-player", "cider", "state"];
-        loveRead.running = true;
+    function copyLink() {
+        if (!pageUrl) return;
+        const at = youtube ? Math.floor(Media.position) : 0;
+        run(["link", pageUrl, String(at)], () => np.say(at > 0 ? "Link copied at " + Media.clock(at) : "Link copied"));
     }
-    onTrackKeyChanged: loveSettle.restart()
-    onKindChanged: loveSettle.restart()
-    function run(args, ok) { if (act.running) return; act.onOk = ok; act.command = [Paths.bin + "/kuwai-player", ...args]; act.running = true; }
     function contextAct() {
-        if (kind === "cider") {
-            const key = trackKey, was = isLoved;
+        if (act.running) return;
+        if (kind === "link") { copyLink(); return; }
+        if (kind !== "cider") return;
+        if (Media.ciderDenied) {
+            say("Approve Kuwai in Cider");
+            run(["cider", "connect"], () => np.say("Cider connected"));
+        } else if (!connected) {
+            Media.refreshCider();
+            say("Checking Cider…");
+        } else {
+            const was = isLoved;
             run(["cider", was ? "unlove" : "love"], () => {
-                const l = Object.assign({}, np.loved); l[key] = !was; np.loved = l;
-                np.say(was ? "Removed love" : "Loved");
-                loveSettle.restart();
+                np.say(was ? "Removed from favorites" : "Added to favorites");
+                Media.refreshCider();
             });
-        } else if (kind === "link") {
-            const at = youtube ? Math.floor(Media.position) : 0;
-            run(["link", pageUrl, String(at)], () => np.say(at > 0 ? "Link copied at " + Media.clock(at) : "Link copied"));
         }
     }
     function cycleLoop() {
@@ -352,40 +354,35 @@ FocusScope {
             Tip { text: "Lyrics (Y)"; shown: lyricsArea.containsMouse || lyricsBtn.activeFocus; below: true }
         }
 
-        // The player's own action: ♥ for Cider, a link for web players.
-        Item {
+        Pressable {
+            id: songLink
+            visible: np.kind === "cider" && np.pageUrl !== ""
+            anchors { right: wave.left; rightMargin: Theme.s1; verticalCenter: art.verticalCenter }
+            width: Math.max(Theme.controlMin, Theme.sp(30)); height: width
+            label: "Copy Apple Music link"
+            onActivated: np.copyLink()
+            Icon { anchors.centerIn: parent; name: "link"; size: Theme.sp(Theme.glyphS); color: Theme.textSecondary }
+            Tip { text: "Copy Apple Music link · Ctrl+C"; shown: songLink.hovered || songLink.activeFocus; below: true }
+        }
+        Pressable {
             id: ctx
             visible: np.kind !== ""
-            anchors { right: wave.left; rightMargin: 8; verticalCenter: art.verticalCenter }
-            width: 34; height: 34
-            Rectangle {
-                anchors.fill: parent; radius: width / 2
-                color: ctxArea.containsMouse ? Theme.ghostHover : np.isLoved && np.kind === "cider" ? Qt.alpha(np.tint, 0.18) : "transparent"
-                Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-            }
+            enabled: !act.running
+            anchors { right: songLink.visible ? songLink.left : wave.left; rightMargin: Theme.s1; verticalCenter: art.verticalCenter }
+            width: Math.max(Theme.controlMin, Theme.sp(30)); height: width
+            label: np.kind !== "cider" ? "Copy link" : Media.ciderDenied ? "Reconnect Cider"
+                : !np.connected ? "Check Cider" : np.isLoved ? "Remove from favorites" : "Add to favorites"
+            onActivated: np.contextAct()
             Icon {
                 anchors.centerIn: parent
-                color: np.kind === "cider" && np.isLoved ? np.tint : Theme.textPrimary
+                name: np.kind !== "cider" ? "link" : np.connected ? "heart" : Media.ciderDenied ? "plugs" : "arrow-clockwise"
+                style: np.isLoved && np.connected ? "fill" : "regular"
+                color: np.isLoved && np.connected ? np.tint : Theme.textPrimary
                 opacity: act.running ? 0.5 : 1
-                scale: ctxArea.pressed ? Theme.pressScaleSmall : 1
-                Behavior on scale { NumberAnimation { duration: ctxArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-                nerd: np.kind === "cider" ? (np.isLoved ? "heart" : "heart-straight") : "link"
-                size: Theme.glyphS
+                size: Theme.sp(Theme.glyphS)
             }
-            MouseArea { id: ctxArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: np.contextAct() }
-            Accessible.role: np.kind === "cider" ? Accessible.CheckBox : Accessible.Button
-            Accessible.name: np.kind === "cider" ? "Love this song" : np.youtube ? "Copy link at " + Media.clock(Media.position) : "Copy link"
-            Accessible.checkable: np.kind === "cider"
-            Accessible.checked: np.kind === "cider" && np.isLoved
-            Accessible.onPressAction: np.contextAct()
-            Accessible.onToggleAction: np.contextAct()
-            Tip {
-                text: np.kind === "cider" ? (np.isLoved ? "Loved · click to undo" : "Love this song (Apple Music)")
-                    : np.youtube ? "Copy link at " + Media.clock(Media.position) : "Copy link"
-                shown: ctxArea.containsMouse; below: true
-            }
+            Tip { text: ctx.label + " · L"; shown: ctx.hovered || ctx.activeFocus; below: true }
         }
-
         MediaWave {
             id: wave
             host: np

@@ -84,7 +84,7 @@ test('only an explicit opt-in keeps screens on during background work on AC', ()
 // environment so a restart is kuwai again.
 test('ScrollFade never switches a layer inside the change that asked for it', () => {
   const src = readFileSync(new URL('../../shell/components/ScrollFade.qml', import.meta.url), 'utf8');
-  expect(src).toMatch(/onScrollsChanged:\s*settle\.restart\(\)/);
+  expect(src).toMatch(/onScrollsChanged:\s*if \(settle\) settle\.restart\(\)/);
   expect(src).not.toMatch(/onScrollsChanged:\s*apply\(\)/);
   expect(src.indexOf('flickable.layer.effect = null')).toBeLessThan(src.indexOf('flickable.layer.enabled = false'));
   expect(src).not.toContain("maskSource:");

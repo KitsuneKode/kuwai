@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""Cache one HTTPS player cover. No credentials, cookies or redirects."""
+import hashlib
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import time
+from urllib.parse import urlsplit
+
+MAX = 6_000_000
+CAP = 50 * 1024 * 1024
+
+
+def source(value):
+    if len(value) > 4096 or re.search(r"[\s\\\x00-\x1f]", value):
+        return ""
+    try:
+        u = urlsplit(value)
+        if u.scheme != "https" or not u.hostname or u.username or u.password:
+            return ""
+        if u.hostname.endswith(".mzstatic.com"):
+            return re.sub(r"\{(w|h|f|c)\}", lambda m: {"w":"600", "h":"600", "f":"jpg", "c":"bb"}[m[1]], value)
+    except ValueError:
+        return ""
+    return value
+
+
+def valid(path):
+    if not path.is_file() or path.is_symlink() or not 0 < path.stat().st_size <= MAX:
+        return False
+    try:
+        from PIL import Image
+    except ImportError:
+        with path.open("rb") as stream:
+            prefix = stream.read(16)
+        return prefix.startswith((b"\xff\xd8\xff", b"\x89PNG\r\n", b"GIF8")) or prefix[8:12] == b"WEBP"
+    try:
+        with Image.open(path, formats=["JPEG", "PNG", "WEBP", "GIF", "AVIF"]) as image:
+            if image.width * image.height > 16_000_000:
+                return False
+            image.load()
+            return True
+    except (OSError, ValueError, SyntaxError, KeyError, Image.DecompressionBombError):
+        return False
+
+
+def prune(directory):
+    cutoff = time.time() - 7 * 86400
+    files = []
+    for p in directory.iterdir():
+        if p.is_symlink() or not p.is_file() or not re.fullmatch("[0-9a-f]{32}", p.name):
+            continue
+        try:
+            st = p.stat()
+            files.append((st.st_mtime, p, st.st_size))
+        except OSError:
+            continue
+    total = 0
+    for age, p, size in sorted(files, reverse=True):
+        total += size
+        if total > CAP or age < cutoff:
+            p.unlink(missing_ok=True)
+
+
+def fetch(raw, directory):
+    url = source(raw)
+    if not url:
+        return None
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    path = directory / hashlib.md5(raw.encode(), usedforsecurity=False).hexdigest()
+    if valid(path):
+        return path
+    for delay in (0, 0.45):
+        if delay:
+            time.sleep(delay)
+        with tempfile.TemporaryDirectory(dir=directory) as staging:
+            tmp = Path(staging) / "download"
+            try:
+                proc = subprocess.run(["setpriv", "--pdeathsig", "KILL", "--", "curl", "-q", "--silent", "--fail",
+                                       "--proto", "=https", "--globoff", "--max-time", "4", "--max-filesize", str(MAX),
+                                       "--output", str(tmp), "--write-out", "%{http_code}", "--", url],
+                                      capture_output=True, stdin=subprocess.DEVNULL, timeout=5)
+            except subprocess.TimeoutExpired:
+                continue
+            if proc.returncode == 0 and proc.stdout == b"200" and valid(tmp):
+                if path.is_symlink():
+                    return None
+                os.replace(tmp, path)
+                prune(directory)
+                return path
+            if proc.stdout.startswith(b"4"):
+                break
+    return None
+
+
+if __name__ == "__main__":
+    try:
+        root = Path(os.getenv("XDG_CACHE_HOME") or Path.home() / ".cache")
+        cover = fetch(sys.argv[1], root / "kuwai/art") if len(sys.argv) == 2 else None
+        if cover:
+            print(cover.absolute().as_uri())
+    except OSError:
+        sys.exit(1)
+    sys.exit(0 if cover else 1)

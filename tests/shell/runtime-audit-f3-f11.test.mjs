@@ -45,7 +45,8 @@ test("F9: Weather tracks stale state when refreshes fail", () => {
 
 test("F10: Shazam music:// URL validates id format", () => {
   const src = read("shell/services/Activities.qml");
-  expect(src).toContain("/^[A-Za-z0-9_-]{1,64}$/.test(id)");
+  expect(src).toContain("const uri = ShazamLogic.ciderUrl(e)");
+  expect(read("shell/services/shazam.mjs")).toContain("/^[0-9]{1,24}$/.test(id)");
 });
 
 test("F11: DictationLive reads its small take files whole and in order, so a reload never returns the previous file", () => {

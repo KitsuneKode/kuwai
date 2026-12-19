@@ -49,8 +49,12 @@ export function extractEntry(raw) {
         ytMusicUrl = q ? "https://music.youtube.com/search?q=" + q : "";
     }
 
-    const appleIdRaw = cleanStr(tr.apple_id);
-    const appleId = /^[A-Za-z0-9_-]{1,64}$/.test(appleIdRaw) ? appleIdRaw : "";
+    const appleIdRaw = String(tr.apple_id || "").trim();
+    const link = cleanStr(tr.url);
+    const fromLink = /^https:\/\/music\.apple\.com\//i.test(link)
+        ? /[?&]i=(\d{1,24})(?:[&#]|$)/.exec(link) || /\/song\/(?:[^/?#]+\/)?(\d{1,24})(?:[?#]|$)/.exec(link)
+        : null;
+    const appleId = /^\d{1,24}$/.test(appleIdRaw) ? appleIdRaw : fromLink ? fromLink[1] : "";
     const shazamUrl = safeHttp(tr.shazam_url || origTrack.url || "");
     const timestamp = Number(raw.timestamp) || 0;
 
@@ -103,7 +107,7 @@ export function parseHistory(jsonlText) {
 
 export function ciderUrl(entry) {
     const id = cleanStr(entry && entry.appleId);
-    return /^[A-Za-z0-9_-]{1,64}$/.test(id) ? "music://play/s/" + id : "";
+    return /^[0-9]{1,24}$/.test(id) ? "music://play/s/" + id : "";
 }
 
 export function ytMusicUrl(entry) {
