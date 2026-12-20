@@ -1,5 +1,3 @@
-"""Exercise the installed dispatcher and isolated fake stores, including child I/O."""
-
 import json
 import subprocess
 import sys
@@ -52,6 +50,8 @@ elif cmd == "add":
     entries.append(dict(id=str(uuid.uuid4()), folder=args[1], name=args[2], type="Login",
                         data=dict(password="wrong" if mode == "corrupt" else value[:-1])))
     vault.write_text(json.dumps(entries))
+    if mode == "source-changed":
+        (home / "keyring" / args[2]).write_text("changed")
 else:
     sys.exit(2)
 '''
@@ -234,6 +234,24 @@ def test_delayed_prune_refuses_changed_copy(home):
     key.write_text(OTHER)
     assert call(home, *args, "--prune").returncode == 1
     assert key.read_text() == OTHER and call(home, "get", "APP_TOKEN").stdout == VALUE
+
+
+def test_source_changes_before_switch(home):
+    key = home / "keyring/APP_TOKEN"
+    key.write_text(VALUE)
+    (home / "mode").write_text("source-changed")
+    assert call(home, "migrate", "--to", "bitwarden", "--prune").returncode == 1
+    assert call(home, "backend").stdout == "keyring\n"
+    assert key.read_text() == "changed"
+
+
+def test_move_never_overwrites_a_different_key(home):
+    key = home / "keyring/APP_TOKEN"
+    key.write_text(OTHER)
+    rc = home / ".bashrc"
+    rc.write_text(f"APP_TOKEN='{VALUE}'\n")
+    assert call(home, "move", "APP_TOKEN").returncode == 1
+    assert key.read_text() == OTHER and VALUE in rc.read_text()
 
 
 def test_prune_keeps_logins_with_more_than_a_key(home):

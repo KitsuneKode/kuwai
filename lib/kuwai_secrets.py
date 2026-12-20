@@ -1,5 +1,3 @@
-"""Stores for kuwai-secrets. Only get may forward a value to stdout."""
-
 import json
 import os
 import re
@@ -20,6 +18,8 @@ def helper(argv, *, value=None, read=False, attributes=False, timeout=30):
                "XDG_STATE_HOME", "XDG_RUNTIME_DIR")
     if argv[0] == "rbw":
         allowed += ("RBW_PROFILE",)
+        if argv[1] == "unlock":
+            allowed += ("WAYLAND_DISPLAY", "DISPLAY", "XAUTHORITY", "DBUS_SESSION_BUS_ADDRESS", "XDG_SESSION_TYPE")
     else:
         allowed += ("DBUS_SESSION_BUS_ADDRESS", "GNOME_KEYRING_CONTROL")
     env = {k: os.environ[k] for k in allowed if k in os.environ}
@@ -44,17 +44,20 @@ class Keyring:
         if not attributes and all(line.startswith(b"attribute.") for line in p.stdout.splitlines()):
             attributes = p.stdout
         keys = re.findall(r"^attribute\.key = (\S+)$", attributes.decode(), re.M)
-        if p.stdout and not keys:
+        if (p.stdout or p.stderr) and not keys:
             raise StoreError("couldn't identify the keys in the keyring")
-        if len(set(keys)) != len(keys):
-            raise StoreError("duplicate keys in the keyring")
-        return {key for key in keys if NAME.fullmatch(key)}
+        if len(set(keys)) != len(keys) or any(not NAME.fullmatch(key) for key in keys):
+            raise StoreError("invalid or duplicate keys in the keyring")
+        return set(keys)
 
     def lookup(self, name):
         p = helper(["secret-tool", "lookup", "service", SERVICE, "key", name], read=True)
         return p.stdout.decode() if p.returncode == 0 else None
 
     def store(self, name, value):
+        existing = self.lookup(name)
+        if existing is not None:
+            return existing == value
         p = helper(["secret-tool", "store", "--label", f"kuwai: {name}", "service", SERVICE, "key", name],
                    value=value.encode())
         return p.returncode == 0 and self.lookup(name) == value
@@ -91,6 +94,8 @@ class Bitwarden:
             raise StoreError("invalid Bitwarden list")
         items = {}
         for entry in entries:
+            if not isinstance(entry, dict):
+                raise StoreError("invalid Bitwarden list")
             if entry["folder"] != SERVICE or entry["type"] != "Login":
                 continue
             name = entry["name"]
@@ -98,7 +103,9 @@ class Bitwarden:
                 continue
             if name in items:
                 raise StoreError("duplicate login names in the kuwai-env folder")
-            items[name] = str(UUID(entry["id"]))
+            if not isinstance(entry["id"], str) or str(UUID(entry["id"])) != entry["id"]:
+                raise StoreError("invalid Bitwarden login ID")
+            items[name] = entry["id"]
         return items
 
     def names(self):
@@ -130,8 +137,8 @@ class Bitwarden:
         item = self.item(name)
         if item["data"]["password"] != expected:
             raise StoreError("copies changed. Stopped pruning")
-        if (item.get("notes") or item.get("fields") or item.get("history")
-                or any(item["data"].get(k) for k in ("username", "totp", "uris"))):
+        if (any(v for k, v in item.items() if k not in ("id", "folder", "name", "type", "data"))
+                or any(v for k, v in item["data"].items() if k != "password")):
             raise StoreError("won't prune a Bitwarden login with additional data")
         self.call("remove", "--folder", SERVICE, self.items[name])
 
