@@ -1,6 +1,6 @@
 # Keyboard lighting for kuwai themes
 
-kuwai does not control external RGB keyboard firmware (the only keyboard light it touches is a laptop's `rgb:kbd_backlight` when dimming on idle). If you want to match an external RGB keyboard manually to one of kuwai's 13 themes, use saturated LED colours at low night brightness (~40%) — pastel UI accents wash out to white on RGB diodes, and pure blue/violet reads brighter when nudged slightly toward cyan or magenta.
+kuwai does not control external RGB keyboard firmware (the only keyboard light it touches is a laptop's `rgb:kbd_backlight` when dimming on idle). If you want to match an external RGB keyboard manually to one of kuwai's themes, use saturated LED colours at low night brightness (~40%) — pastel UI accents wash out to white on RGB diodes, and pure blue/violet reads brighter when nudged slightly toward cyan or magenta.
 
 | Theme | Island accent | Suggested LED colour | Nearest preset |
 | --- | --- | --- | --- |

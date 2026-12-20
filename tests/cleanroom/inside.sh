@@ -60,6 +60,7 @@ check "stable channel checked out" as_user "[ -f ~/.local/share/kuwai/hypr/init.
 check "migrations recorded" as_user "~/.local/share/kuwai/bin/kuwai-migrations --list | grep -q done && ! ~/.local/share/kuwai/bin/kuwai-migrations --list | grep -q pending"
 check "user units linked" as_user "[ -L ~/.config/systemd/user/kuwai-shell.service ]"
 check "kuwai version runs" as_user "~/.local/share/kuwai/bin/kuwai-ctl version | grep -q '^kuwai '"
+check "suite status and contract schemas pass" as_user "~/.local/share/kuwai/bin/kuwai-suite status --json >/dev/null"
 check "the shell loads (offscreen)" as_user "cd ~/.local/share/kuwai && bin/kuwai-loadtest HEAD"
 check "the login screen loads (offscreen)" as_user "cd ~/.local/share/kuwai && bin/kuwai-loadtest HEAD greeter.qml"
 if as_user ": > /tmp/min.lua && XDG_RUNTIME_DIR=\$(mktemp -d) Hyprland --verify-config -c /tmp/min.lua >/dev/null 2>&1"; then

@@ -89,14 +89,14 @@ export function renderMarkdown(md: string): string {
   let inCode = false;
   let codeLang = "";
   let codeLines: string[] = [];
-  let inList = false;
+  let listTag: "ul" | "ol" | null = null;
   let inTable = false;
   let tableRows: string[][] = [];
 
   const flushList = () => {
-    if (inList) {
-      out.push("</ul>");
-      inList = false;
+    if (listTag) {
+      out.push(`</${listTag}>`);
+      listTag = null;
     }
   };
   const flushTable = () => {
@@ -158,11 +158,21 @@ export function renderMarkdown(md: string): string {
       continue;
     }
     if (/^[-*]\s+/.test(trim)) {
-      if (!inList) {
+      if (listTag !== "ul") {
+        flushList();
         out.push("<ul>");
-        inList = true;
+        listTag = "ul";
       }
       out.push(`<li>${inlineMd(trim.replace(/^[-*]\s+/, ""))}</li>`);
+      continue;
+    }
+    if (/^\d+\.\s+/.test(trim)) {
+      if (listTag !== "ol") {
+        flushList();
+        out.push("<ol>");
+        listTag = "ol";
+      }
+      out.push(`<li>${inlineMd(trim.replace(/^\d+\.\s+/, ""))}</li>`);
       continue;
     }
     flushList();

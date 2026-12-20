@@ -71,7 +71,6 @@ optdepends=(
   'socat: live wallpapers outside the shell'
   'imagemagick: thumbnails, fallback palette and your account picture'
   'poppler: PDF previews'
-  'kitty: terminal'
   'libsecret: Gmail password in keyring'
   'github-cli: GitHub notifications'
   'wtype: pasting where the virtual keyboard is missing'

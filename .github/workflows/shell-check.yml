@@ -45,8 +45,15 @@ jobs:
           failures = {c["id"] for c in report["checks"] if c["status"] == "bad"}
           assert failures == {"hyprland", "quickshell"}, failures
           PYTHON
-          bin/kuwai-suite status --json
-          python3 -m pytest -q -p no:cacheprovider tests/test_distro_seam.py
+          bin/kuwai-suite status --json > suite.json
+          python3 - <<'PYTHON'
+          import json
+          with open("suite.json") as source:
+              suite = json.load(source)
+          assert suite["contracts"]["ok"] is True, suite["contracts"]
+          assert {"kuwai", "reaper", "kirx", "shuush", "shiori"} <= set(suite["tools"])
+          PYTHON
+          python3 -m pytest -q -p no:cacheprovider tests/test_distro_seam.py tests/test_packaging.py
 
   lint:
     name: lint

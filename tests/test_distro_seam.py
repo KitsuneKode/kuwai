@@ -95,7 +95,7 @@ def test_nix_outputs_and_payload():
             subprocess.run(["nix-instantiate", "--parse", source], check=True, capture_output=True)
         for left, right in ("{}", "[]", "()"):
             assert text.count(left) == text.count(right)
-    assert {"packages", "homeManagerModules", "devShells"} <= set(re.findall(r"(\w+)\s*=", flake.read_text()))
+    assert {"packages", "checks", "homeManagerModules", "devShells"} <= set(re.findall(r"(\w+)\s*=", flake.read_text()))
     assert flake.read_text().count("default =") >= 3
     assert "makeWrapper" in package.read_text() and "$out/share/kuwai" in package.read_text()
     for path in ("shell", "hypr", "bin", "lib", "greeter", "contracts", "VERSION"):
@@ -112,7 +112,8 @@ def test_fedora_smoke_uses_real_commands():
     workflow = (ROOT / ".github/workflows/shell-check.yml").read_text()
     job = re.split(r"\n  [\w-]+:", workflow.split("\n  fedora-smoke:", 1)[1])[0]
     for command in ("container: quay.io/fedora/fedora:latest", "python3 lib/distro.py", "bin/kuwai-stack-health",
-                    "bin/kuwai-doctor --json", "bin/kuwai-suite status --json", "tests/test_distro_seam.py"):
+                    "bin/kuwai-doctor --json", "bin/kuwai-suite status --json", "tests/test_distro_seam.py",
+                    "tests/test_packaging.py"):
         assert command in job
 
 

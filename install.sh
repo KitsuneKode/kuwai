@@ -114,7 +114,7 @@ NEED_LIST=$(read_pkg_file "$REPO/packages/core.txt" || printf '%s\n' \
 OPTIONAL_LIST=$(read_pkg_file "$REPO/packages/optional.txt" || printf '%s\n' \
     'satty:satty(screenshot-editing)' 'tesseract:tesseract(copy-text-from-images)' 'mpv:mpv(live-wallpapers)' \
     'mpvpaper:mpvpaper(live-wallpapers-outside-the-shell)' 'socat:socat(live-wallpapers-outside-the-shell)' \
-    'magick:imagemagick(thumbnails)' 'pdftoppm:poppler(PDF-previews)' 'kitty:kitty(terminal)' \
+    'magick:imagemagick(thumbnails)' 'pdftoppm:poppler(PDF-previews)' \
     'secret-tool:libsecret(Gmail-password-in-keyring)' 'gh:github-cli(GitHub-notifications)' \
     'wtype:wtype(pasting-where-the-virtual-keyboard-is-missing)' 'ydotool:ydotool(tests)' 'ddcutil:ddcutil(external-monitor-brightness)')
 FONTS_LIST=$(read_pkg_file "$REPO/packages/fonts.txt" || printf '%s\n' \

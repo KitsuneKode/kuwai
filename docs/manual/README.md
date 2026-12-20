@@ -1,6 +1,6 @@
 # kuwai manual
 
-One page per area. Every keybinding, path, and command below reflects the current code in `v0.1.0`.
+One page per area. Every keybinding, path, and command below reflects the current code in `v0.2.1`.
 
 | Page | What it covers |
 | --- | --- |
@@ -11,7 +11,7 @@ One page per area. Every keybinding, path, and command below reflects the curren
 | [island.md](island.md) | Bar modes, hover glance, sections (Agents, Usage, System, Cleanup), media, timers, demo |
 | [notifications.md](notifications.md) | Toasts, notch peeks, Notification Centre, sensitive-app privacy, DND, GitHub/Gmail feeds |
 | [updates.md](updates.md) | Software Update panel, AUR `PKGBUILD` review, `kuwai-update-root`, `.pacnew`, cache cleanup |
-| [looks.md](looks.md) | 13 themes, `kuwai look`, wallpapers, live wallpapers, screensavers, optional HyDE support |
+| [looks.md](looks.md) | 17 themes, `kuwai look`, wallpapers, live wallpapers, screensavers, optional HyDE support |
 | [boot.md](boot.md) | The Plymouth boot splash: a black screen, one turning accent ring, the lock screen's passphrase pill; install, preview, undo |
 | [system-tune.md](system-tune.md) | Boot, sleep, memory and power settings for the machine (`system/tune/install`): what each part does, apply, undo |
 | [display.md](display.md) | Display presets, automatic switching, HDR, 10-bit, calibration, Night Shift |

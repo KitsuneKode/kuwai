@@ -159,6 +159,10 @@ const next = idx >= 0 && idx + 1 < docs.length ? docs[idx + 1] : null;
     .docs-prose :global(p), .docs-prose :global(li) {
       font-size: 0.96rem; line-height: 1.65; color: rgba(245, 245, 247, 0.62);
     }
+    .docs-prose :global(ul), .docs-prose :global(ol) {
+      padding-left: 1.35rem; margin: 12px 0 16px;
+    }
+    .docs-prose :global(li + li) { margin-top: 6px; }
     .docs-prose :global(strong) { color: var(--color-ink); font-weight: 500; }
     .docs-prose :global(code) {
       font-family: var(--font-mono); font-size: 0.85em; padding: 2px 6px;
@@ -198,6 +202,7 @@ const next = idx >= 0 && idx + 1 < docs.length ? docs[idx + 1] : null;
     }
     .doc-search-results :global(a:hover) { background: var(--color-ghost); }
     .doc-search-results :global(small) { display: block; color: var(--color-muted); font-size: 0.78rem; margin-top: 2px; }
+    .doc-search-results :global(.doc-search-empty) { padding: 12px 10px; color: var(--color-muted); font-size: 0.85rem; }
     .docs-nav-toggle { display: none; cursor: pointer; font-family: var(--font-mono); font-size: 0.78rem; color: var(--color-ink-2); padding: 8px 10px; border-radius: 8px; background: var(--color-paper-2); border: 1px solid var(--color-rule); }
     @media (max-width: 860px) {
       .docs-shell { grid-template-columns: minmax(0, 1fr); gap: 20px; padding-top: 84px; }
@@ -224,7 +229,26 @@ const next = idx >= 0 && idx + 1 < docs.length ? docs[idx + 1] : null;
           const hay = `${item.title} ${item.section} ${item.headings.join(" ")} ${item.excerpt}`.toLowerCase();
           return terms.every((t) => hay.includes(t));
         }).slice(0, 10);
-        list.innerHTML = hits.map((h) => `<li><a href="/docs/${h.slug}/"><strong>${h.title}</strong><small>${h.section} — ${h.excerpt.slice(0, 90)}</small></a></li>`).join("");
+        list.replaceChildren();
+        if (hits.length === 0) {
+          const empty = document.createElement("li");
+          empty.className = "doc-search-empty";
+          empty.textContent = "No matching pages.";
+          list.append(empty);
+          return;
+        }
+        for (const h of hits) {
+          const li = document.createElement("li");
+          const a = document.createElement("a");
+          a.href = `/docs/${h.slug}/`;
+          const strong = document.createElement("strong");
+          strong.textContent = h.title;
+          const small = document.createElement("small");
+          small.textContent = `${h.section} — ${h.excerpt.slice(0, 90)}`;
+          a.append(strong, small);
+          li.append(a);
+          list.append(li);
+        }
       };
       const openSearch = async () => {
         if (!modal) return;
@@ -244,14 +268,23 @@ const next = idx >= 0 && idx + 1 < docs.length ? docs[idx + 1] : null;
         }
       });
       document.querySelectorAll("[data-copy-md]").forEach((btn) => {
+        let timer = 0;
+        const orig = btn.textContent || "Copy page";
         btn.addEventListener("click", async () => {
           const url = btn.getAttribute("data-copy-md");
           if (!url) return;
-          const md = await (await fetch(url)).text();
-          await navigator.clipboard.writeText(md);
-          const orig = btn.textContent;
-          btn.textContent = "Copied";
-          setTimeout(() => { btn.textContent = orig; }, 1600);
+          clearTimeout(timer);
+          try {
+            const res = await fetch(url);
+            if (!res.ok) throw new Error("fetch failed");
+            const md = await res.text();
+            if (!navigator.clipboard?.writeText) throw new Error("clipboard unavailable");
+            await navigator.clipboard.writeText(md);
+            btn.textContent = "Copied";
+          } catch {
+            btn.textContent = "Copy failed";
+          }
+          timer = setTimeout(() => { btn.textContent = orig; }, 1600);
         });
       });
     })();

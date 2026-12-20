@@ -61,6 +61,12 @@ Log out and choose **kuwai** on your display manager, or start it from a TTY wit
 
 `packaging/aur/kuwai/PKGBUILD` builds from the signed release tag (`?signed`, checked by makepkg against `validpgpkeys`) and installs that tag's `kuwai-setup`, `kuwai-verify` and `release-signers/` under `/usr/lib/kuwai`, with `/usr/bin/kuwai-setup`. Installing the package installs the Arch dependencies through `pacman`; running `kuwai-setup` as your normal user does everything above.
 
+## Other distributions
+
+- **Omarchy** (Arch-based): kuwai installs cleanly as an overlay and can import `colors.toml` themes without touching Omarchy scripts. See [docs/OMARCHY.md](../OMARCHY.md).
+- **NixOS** (experimental): use the repo's `flake.nix` (`packages.<system>.default`, `checks.<system>.default`, and `homeManagerModules.default`) to run kuwai through Home Manager with `kuwai-shell.service` and `kuwai-sleepguard.service`. See [docs/DISTRO.md](../DISTRO.md).
+- **Fedora / Debian / other Linux** (diagnostics only): `install.sh` and `kuwai update-self` currently require Arch Linux (`pacman`); `kuwai doctor`, `kuwai stack-health`, and `kuwai suite status --json` run read-only and print distro-specific package hints where available. See [docs/DISTRO.md](../DISTRO.md).
+
 ## Optional root integrations
 
 All of them run only from root's checked copy, check it again first, and are reversible with `--undo`:
