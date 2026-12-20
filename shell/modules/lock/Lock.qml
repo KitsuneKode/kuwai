@@ -75,6 +75,7 @@ Scope {
         openAfter = null;
         missed = false;
         Omarchy.refreshPam();
+        Hyde.refresh();
         recount();
         enrolled.running = true;
         lockMarker.request(true);

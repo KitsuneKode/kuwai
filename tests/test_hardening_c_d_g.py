@@ -31,7 +31,13 @@ def test_c5_lock_handles_pam_switch_and_error_without_deadlocking():
     src = (ROOT / "shell/modules/lock/Lock.qml").read_text()
     assert "restartingForPassword" not in src
     assert "afterAbort()" in src
-    assert "if (result === PamResult.Error)" in src
+    completed = src.split("onCompleted: result => {", 1)[1].split("onError: err =>", 1)[0]
+    before, error = completed.split("if (result === PamResult.Error)", 1)
+    assert 'if (end === "stale") return' in before
+    for cleared in ("root.talking = false", "root.checking = false", 'root.held = ""', 'root.password = ""'):
+        assert cleared in before
+    assert "root.error = failed.error" in error.split("} else {", 1)[0]
+    assert "fingerAgain.restart()" in error
 
 
 def test_c7_resilience_debounces_lid_and_rechecks_on_monitor_added():

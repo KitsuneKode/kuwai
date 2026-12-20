@@ -95,10 +95,16 @@ def test_manual_sleep_requires_lock_confirmation(tmp_path):
     cli = tmp_path / "kuwai"
     cli.write_bytes((ROOT / "bin/kuwai").read_bytes())
     cli.chmod(0o755)
+    helper = tmp_path / "kuwai-sleep"
+    helper.write_bytes((ROOT / "bin/kuwai-sleep").read_bytes())
+    helper.chmod(0o755)
     for name, body in [("kuwai-ctl", 'exit "$LOCK_RESULT"'), ("systemctl", "exit 0")]:
         stub = tmp_path / name
         stub.write_text('#!/bin/sh\necho "$*" >> "$HOME/log"\n' + body + '\n')
         stub.chmod(0o755)
+    probe = tmp_path / "busctl"
+    probe.write_text("#!/bin/sh\necho '{\"data\":[[]]}'\n")
+    probe.chmod(0o755)
     log = tmp_path / "log"
     for status in ("1", "0"):
         log.write_text("")
@@ -134,3 +140,37 @@ def test_inhibitor_failure_before_ready_never_reports_held(tmp_path):
     _, log = run(tmp_path, f"cp {health} {tmp_path}/failed", [(0.3, "true")], "exit 1")
     assert log.count("hold") == 1
     assert json.loads((tmp_path / "failed").read_text())["status"] == "degraded"
+
+
+def test_sleep_blockers_before_and_after_lock(tmp_path):
+    import json
+    import os
+    import runpy
+    from unittest.mock import patch
+    run = runpy.run_path(str(ROOT / "bin/kuwai-sleep"))["run"]
+    guard = ["sleep", "kuwai", "Lock", "delay", os.getuid(), 5]
+    t3 = ["sleep", "T3 Code", "Agents are working", "block", os.getuid(), 42]
+    updates = ["sleep:idle:shutdown", "kuwai", "Installing updates", "block", os.getuid(), 8]
+    def check(before, after, args, ok, force=False, locked=True):
+        calls = []
+        readings = iter((before, after))
+        def fake(cmd, **kw):
+            if cmd[0] == "busctl":
+                return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps({"data": [next(readings)]}))
+            calls.append(cmd)
+            return subprocess.CompletedProcess(cmd, 0)
+        with patch("subprocess.run", fake):
+            assert (run(args) == 0) == ok
+        assert any(c[1:] == ["lock","--wait"] for c in calls) == locked
+        assert any(c[0] == "systemctl" for c in calls) == ok
+        assert any("--check-inhibitors=no" in c for c in calls) == force
+    override = ["--pause-agents", "42"]
+    check([guard], [guard], [], True)
+    check([t3], [], [], False, locked=False)
+    check([t3], [t3], ["--idle"], False)
+    check([t3], [t3,guard], override, True, force=True)
+    check([t3], [guard], override, True)
+    check([t3], [updates,t3], override, False)
+    check([t3], [t3[:-1]+[43]], override, False)
+    check([t3[:-2]+[os.getuid()+1,42]], [], override, False, locked=False)
+    check([updates,t3], [], override, False, locked=False)

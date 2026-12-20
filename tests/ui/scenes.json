@@ -213,6 +213,7 @@
    ]
   },
   "cover-sample.png": "copy:tests/ui/fixtures/cover-sample.png",
+  "walls/Desk #1?.jpg": "copy:tests/ui/fixtures/wall-busy.jpg",
   "walls/bright.jpg": "copy:tests/ui/fixtures/wall-bright.jpg",
   "face.png": "copy:tests/ui/fixtures/face-sample.png",
   "walls/night.jpg": "copy:tests/ui/fixtures/wall-night.jpg",
@@ -1082,6 +1083,22 @@
      "alarms"
     ]
    ]
+  },
+  {
+   "id": "power/agents-active",
+   "size": [640, 510],
+   "name": "power",
+   "panel": "PowerPanel",
+   "props": {"sleepHint":"T3 Code has agents working. Sleep may interrupt their work.", "agentTicket":"42"},
+   "set": [["Island","powerChoice","sleep"]],
+   "open": ["confirmAction", [1]]
+  },
+  {
+   "id": "power/sleep-blocked",
+   "name": "power",
+   "panel": "PowerPanel",
+   "set": [["Island","powerChoice","sleep"]],
+   "props": {"sleepHint":"Wait for updates to finish before sleeping."}
   },
   {
    "id": "power/new-machine",
@@ -24025,6 +24042,102 @@
        }
       ]
      ]
+    ]
+   ]
+  },
+  {
+   "id": "lock/wall-custom",
+   "name": "lock",
+   "panel": "../lock/LockView",
+   "size": [
+    1440,
+    900
+   ],
+   "kind": "typical",
+   "screen": true,
+   "settle": 1100,
+   "props": {
+    "lock": "@lock",
+    "preview": true,
+    "screenName": "Fixture-1",
+    "previewWall": "/home/test/walls/Desk #1?.jpg"
+   },
+   "set": [
+    [
+     "Hyde",
+     "wallpaperFile",
+     "/home/test/walls/bright.jpg"
+    ],
+    [
+     "Hyde",
+     "screenWalls",
+     {
+      "Fixture-1": "/home/test/walls/night.jpg"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "lock/wall-screen",
+   "name": "lock",
+   "panel": "../lock/LockView",
+   "size": [
+    1440,
+    900
+   ],
+   "kind": "typical",
+   "screen": true,
+   "settle": 1100,
+   "props": {
+    "lock": "@lock",
+    "preview": true,
+    "screenName": "Fixture-1",
+    "previewWall": "/home/test/walls/absent.jpg"
+   },
+   "set": [
+    [
+     "Hyde",
+     "wallpaperFile",
+     "/home/test/walls/bright.jpg"
+    ],
+    [
+     "Hyde",
+     "screenWalls",
+     {
+      "Fixture-1": "/home/test/walls/Desk #1?.jpg"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "lock/wall-global",
+   "name": "lock",
+   "panel": "../lock/LockView",
+   "size": [
+    1440,
+    900
+   ],
+   "kind": "typical",
+   "screen": true,
+   "settle": 1100,
+   "props": {
+    "lock": "@lock",
+    "preview": true,
+    "screenName": "Fixture-1",
+    "previewWall": "/home/test/walls/absent.jpg"
+   },
+   "set": [
+    [
+     "Hyde",
+     "wallpaperFile",
+     "/home/test/walls/bright.jpg"
+    ],
+    [
+     "Hyde",
+     "screenWalls",
+     {
+      "Fixture-1": "/home/test/walls/offline.jpg"
+     }
     ]
    ]
   },

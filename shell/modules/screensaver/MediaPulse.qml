@@ -1,5 +1,6 @@
 import QtQuick
 import qs.config
+import qs.components
 import qs.services
 
 Row {
@@ -9,6 +10,7 @@ Row {
     property string title: ""
     property real size: Theme.tSub
     property real maxWidth: 400
+    property color color: Theme.lockTint(Theme.accent)
     property real phase: 0.55
     readonly property bool moving: active && !Theme.reduceMotion && visible && !Saver.screensOff
     readonly property real reach: 1 - (1 - phase) * (1 - phase)
@@ -37,15 +39,15 @@ Row {
             border.color: Qt.alpha(Theme.accent, 0.5 * (1 - pulse.reach))
         }
     }
-    Text {
+    Label {
         anchors.verticalCenter: parent.verticalCenter
         textFormat: Text.PlainText
         text: pulse.title
         elide: Text.ElideRight
         width: Math.min(implicitWidth, pulse.maxWidth)
-        font.family: Theme.fontText
-        font.pixelSize: pulse.size
-        color: Qt.rgba(1, 1, 1, 0.6)
+        size: Math.round(pulse.size)
+        weight: Theme.wMedium
+        color: pulse.color
     }
     Timer {
         interval: Theme.saverFrameMs; repeat: true

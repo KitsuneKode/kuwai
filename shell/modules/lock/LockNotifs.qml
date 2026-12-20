@@ -236,14 +236,14 @@ Column {
                             elide: Text.ElideRight
                             text: card.item.app || "Notification"
                             size: Theme.tSub; weight: Theme.wMedium
-                            color: Qt.rgba(1, 1, 1, 0.62)
+                            color: Theme.textSecondary
                         }
                         Label {
                             id: when
                             anchors.right: parent.right
                             text: stack.ago(card.item.time)
                             size: Theme.tSub
-                            color: Qt.rgba(1, 1, 1, 0.5)
+                            color: Theme.textSecondary
                         }
                     }
                     Label {

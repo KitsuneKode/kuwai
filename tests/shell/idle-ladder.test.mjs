@@ -300,6 +300,7 @@ test('on battery the saver is the still look, or none', () => {
 
 test('the saver over the lock is a still: a koi pond film has its own, anything else the wallpaper', () => {
   const dir = '/h/.local/share/kuwai-data/screensavers';
+  expect(lockStill('still', '', dir, '/w/photo #1?.jpg')).toBe('file:///w/photo%20%231%3F.jpg');
   expect(lockStill('night', '70-koipond-natural-7.mp4', dir, '/w/a.jpg')).toBe('file://' + dir + '/70-koipond-natural-7.jpg');
   expect(lockStill('night', 'smoke-soft.mp4', dir, '/w/a.jpg')).toBe('file:///w/a.jpg');
   expect(lockStill('dusk', '70-koipond-natural-7.mp4', dir, '/w/a.jpg')).toBe('file:///w/a.jpg');

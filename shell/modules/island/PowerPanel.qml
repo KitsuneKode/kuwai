@@ -31,7 +31,7 @@ FocusScope {
 
     readonly property var actions: [
         { id: "lock", label: Tr.t("Lock"), hint: Tr.t("Click or press ↵ to lock"), glyph: "lock", hold: false, cmd: [Paths.bin + "/kuwai", "lock"] },
-        { id: "sleep", label: Tr.t("Sleep"), hint: Tr.t("Hold to sleep"), glyph: "moon-stars", hold: true, bye: "suspend", cmd: ["sh", "-c", '"$1" lock --wait && exec "$1" sleep', "sh", Paths.bin + "/kuwai"] },
+        { id: "sleep", label: Tr.t("Sleep"), hint: Tr.t("Hold to sleep"), glyph: "moon-stars", hold: true, bye: "suspend", cmd: [Paths.bin + "/kuwai", "sleep"] },
         { id: "logout", label: Tr.t("Log Out"), hint: Tr.t("Hold to log out"), glyph: "sign-out", hold: true, bye: "logout", cmd: ["hyprctl", "dispatch", "hl.dsp.exit()"] },
         { id: "reboot", label: Tr.t("Restart"), hint: Tr.t("Hold to restart"), glyph: "arrow-counter-clockwise", hold: true, bye: "reboot", cmd: ["systemctl", "reboot"] },
         { id: "firmware", label: Tr.t("Firmware"), hint: Tr.t("Hold to restart into the firmware setup"), glyph: "cpu", hold: true, bye: "reboot", cmd: ["systemctl", "reboot", "--firmware-setup"] },
@@ -62,6 +62,7 @@ FocusScope {
     function holds(i) { return isBoot(i) || (i < actions.length && actions[i].hold); }
     property int lastTile: 0
     onCurrentChanged: {
+        if (current !== 1) sleepHint = "";
         if (holding >= 0 && holding !== current) letGo();
         if (current < actions.length) lastTile = current;
         else if (isBoot(current)) bootList.keepVisible(current - bootAt);
@@ -84,6 +85,42 @@ FocusScope {
     function changesSession(i) {
         return isBoot(i) || ["reboot", "off", "firmware", "logout"].includes(actions[i]?.id);
     }
+    property string sleepHint: ""
+    property string agentTicket: ""
+    function checkSleep() {
+        if (Updates.running) { reviewUpdates("key"); return; }
+        if (sleepCheck.running) return;
+        agentTicket = "";
+        sleepHint = "Checking sleep…";
+        sleepCheck.running = true;
+    }
+    Process {
+        id: sleepCheck
+        command: ["setpriv", "--pdeathsig", "KILL", "--", Paths.bin + "/kuwai-sleep", "check"]
+        stdout: StdioCollector { id: sleepReply }
+        onExited: code => {
+            if (!power.visible || power.current !== 1 || Island.panel !== "power") return;
+            let state = {};
+            try { if (code === 0) state = JSON.parse(sleepReply.text); } catch (e) {}
+            power.sleepHint = state.message || "";
+            if (Updates.running) { power.reviewUpdates("key"); return; }
+            if (state.state === "ready") { power.startSleep(""); return; }
+            if (state.state === "agents" && state.ticket) {
+                power.agentTicket = state.ticket;
+                power.confirmAction(1);
+            } else {
+                if (!power.sleepHint) power.sleepHint = "Couldn’t check sleep blockers.";
+                power.Accessible.announce(power.sleepHint);
+            }
+        }
+    }
+    function startSleep(ticket) {
+        if (Updates.running) { reviewUpdates("key"); return; }
+        if (!visible || Island.panel !== "power" || current !== 1) return;
+        const cmd = actions[1].cmd.concat(ticket ? ["--pause-agents", ticket] : []);
+        Island.close();
+        Goodbye.run("suspend", cmd);
+    }
     function confirmAction(i) {
         if (confirm.visible || i < 0 || i >= limitAt) return;
         letGo();
@@ -102,15 +139,18 @@ FocusScope {
         property int choice: -1
         property string destination: ""
         property string actionName: ""
-        title: actionName + "?"
-        confirmLabel: choice >= power.bootAt ? Tr.t("Restart") : actionName
+        readonly property bool pausing: choice === 1 && power.agentTicket !== ""
+        title: pausing ? "Sleep while agents are working?" : actionName + "?"
+        confirmLabel: pausing ? "Sleep anyway" : choice >= power.bootAt ? Tr.t("Restart") : actionName
+        onRejected: { power.agentTicket = ""; power.sleepHint = ""; }
         destructive: choice !== 1
-        message: Updates.restartReview && power.changesSession(choice) ? "An update step failed. Check Updates before restarting."
+        message: pausing ? power.sleepHint : Updates.restartReview && power.changesSession(choice) ? "An update step failed. Check Updates before restarting."
             : power.changesSession(choice) ? "Save your work first. Open apps will close." : ""
         onConfirmed: {
             if (choice < 0 || choice >= power.limitAt) return;
             if (power.isBoot(choice) && Boot.targets[choice - power.bootAt]?.id !== destination) return;
-            power.run(choice, true);
+            if (pausing) power.startSleep(power.agentTicket);
+            else power.run(choice, true);
         }
     }
     function run(i, confirmed) {
@@ -120,6 +160,7 @@ FocusScope {
         }
         if (isBoot(i)) { Island.close(); Boot.restartInto(Boot.targets[i - bootAt]); return; }
         const a = actions[i];
+        if (a.id === "sleep") { checkSleep(); return; }
         if (a.bye) { Island.close(); Goodbye.run(a.bye, a.cmd); return; }
         if (Quickshell.env("KUWAI_DRYRUN") === "1") { Island.close(); console.warn("power (dry run): " + a.cmd.join(" ")); return; }
         Island.lock();
@@ -464,7 +505,10 @@ FocusScope {
         readonly property var a: power.current === power.limitAt ? { hint: Tr.t("Press ↵ to switch") }
                                : power.isBoot(power.current) ? { hint: Tr.t("Hold to restart into {name}", { name: (Boot.targets[power.current - power.bootAt] || {}).title || "" }) }
                                : power.actions[power.current]
-        text: a.hint
+        width: parent.width - Theme.s5 * 2
+        horizontalAlignment: Text.AlignHCenter
+        wrapMode: Text.Wrap
+        text: a.id === "sleep" && power.sleepHint ? power.sleepHint : a.hint
         size: Theme.tSub
         color: power.holding >= 0 ? Theme.textPrimary : Theme.textTertiary
     }

@@ -139,7 +139,20 @@ a backup before rewriting a changed file. Deleting a song removes its row.
 - **Cards** for ringing alarms, due reminders, finished timers, and connecting audio devices grow out of the notch. Answer them from the keyboard with `Super+Ctrl+Enter` (the same key reaches the toasts and the capsules when no card shows; see [KEYBOARD.md](../KEYBOARD.md)), or dismiss the newest with `Super+Shift+Backspace`.
 - **Settings**: open with `Super+Ctrl+I`, from the launcher, or `kuwai settings`.
 
+## Sleep and ongoing tasks
+
+Open **Power** with Super+Backspace. If T3 Code is keeping the machine
+awake for agents, **Cancel** is focused first. **Sleep anyway** can interrupt
+their work. Kuwai checks the blockers again after locking and stops if another
+app or a package update is blocking sleep. Automatic sleep never takes the
+override. Run `kuwai sleep check` to inspect blockers without locking.
+
 ## Apps hidden in the tray
+
+Right-click a tray icon or focus it and press Menu or Shift+F10. Its menu
+stays open while you read or move to another row. Select an action, press
+Escape in the menu or click outside to close it.
+
 
 - The tray (in the hover view) holds every app's tray icon from the moment the shell starts; an app that started before any tray existed (Electron apps such as Cider) only shows after you restart it once.
 - Opening an app that is closed to its tray icon (from the launcher, its Frequent row, or the assistant) brings its window back through the tray icon, as clicking the icon would, instead of starting it a second time. A music player with no tray icon is raised through its media controls. An app with a tray icon and a window open is focused. Every other app opens as before.

@@ -90,12 +90,17 @@ Scope {
     onVideoChanged: filmFresh()
     property string mainScreen: ""
     onShowingChanged: {
-        if (showing) { mainScreen = Screens.focusedName; filmFresh(); longFade.stop(); longLevel = 0; }
+        if (showing) { mainScreen = Screens.focusedName; filmFresh(); longFade.stop(); longLevel = 0; Hyde.refresh(); }
         else longBlack = false;
         Saver.showing = showing;
         Saver.longDark = showing && longDark;
     }
-    readonly property string still: Hyde.wallpaper ? "file://" + Hyde.wallpaper : ""
+    readonly property string stillWall: Hyde.wallpaperFile || Hyde.wallpaper
+    readonly property string still: Photos.fileUrl(stillWall)
+    function stillFor(name) {
+        const p = Hyde.wallpaperFor(name);
+        return p ? Photos.fileUrl(p) : still;
+    }
     readonly property bool wantPhotos: showing && style === "photos"
     onWantPhotosChanged: if (!wantPhotos && (photoPaths.length > 0 || photosListed)) { photoPaths = []; photosListed = false; }
     property var photoPaths: []
@@ -372,7 +377,8 @@ Scope {
                     }
                     SaverFace {
                         anchors.fill: parent
-                        still: stage.stillHere ? (root.pondStill ? "file://" + root.clipDir + "/" + root.pondName.replace(/\.mp4$/, ".jpg") : root.still) : ""
+                        still: stage.stillHere ? (root.pondStill ? "file://" + root.clipDir + "/" + root.pondName.replace(/\.mp4$/, ".jpg") : root.stillFor(slot.modelData ? slot.modelData.name : "")) : ""
+                        fallback: root.still
                         zoom: root.showing && !root.longBlack && !UPower.onBattery && !root.pondStill
                         showing: root.showing
                         longLevel: root.longLevel

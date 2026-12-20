@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync, readdirSync, statSync } from "node:fs";
-import { identity, parseScreens, wallFor } from "../../shell/services/screenWalls.mjs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { identity, parseScreens, readProbe, wallChain, wallFor } from "../../shell/services/screenWalls.mjs";
+import { MOST, TARGET, clockInk, contrast, luminance, shadeFor } from "../../shell/modules/lock/clockPalette.mjs";
 import { resolve as islandResolve } from "../../shell/config/islandScreens.mjs";
 import * as Sharp from "../../shell/modules/lock/lockSharp.mjs";
 
@@ -256,7 +260,138 @@ describe("per-screen wallpapers", () => {
         const hyde = read("shell/services/Hyde.qml");
         expect(hyde).toContain('Paths.stateHome + "/kuwai/wallpapers.json"');
         expect(hyde).toMatch(/FileView \{\s*path: root\.screenWallsPath\s*watchChanges: true\s*printErrors: false/);
-        expect(hyde).toContain("return ScreenWalls.wallFor(root.screenWalls, root.monitorList(), screenName, root.wallpaper);");
+        expect(hyde).toContain("return ScreenWalls.wallFor(root.screenWalls, root.monitorList(), screenName, root.wallpaperFile || root.wallpaper);");
         expect(hyde).toContain("try { return Hyprland.monitors ? Hyprland.monitors.values : []; } catch (e) { return []; }");
+    });
+});
+
+describe("lock and saver wallpapers", () => {
+    const links = { wallSet: "/c/hyde/wall.set", kuwai: "/s/kuwai/wallpaper", lock: "/s/kuwai/lock-wallpaper", login: "/s/kuwai/login-wallpaper" };
+    const hyde = read("shell/services/Hyde.qml");
+    const script = ((hyde.match(/command: \["sh", "-c", '([^']+)', "sh"/) || [])[1] || "").replace(/\\\\/g, "\\");
+
+    /** @param {Record<string, string>} files @param {Record<string, string>} symlinks */
+    function probeIn(files, symlinks) {
+        const dir = mkdtempSync(join(tmpdir(), "kuwai-walls-"));
+        try {
+            for (const [name, body] of Object.entries(files)) writeFileSync(join(dir, name), body);
+            for (const [name, to] of Object.entries(symlinks)) symlinkSync(join(dir, to), join(dir, name));
+            const args = ["wall.set", "wallpaper", "lock-wallpaper", "login-wallpaper"].map(n => join(dir, n));
+            const run = spawnSync("sh", ["-c", script, "sh", ...args], { env: { PATH: "/usr/bin:/bin" }, encoding: "utf8" });
+            return { dir, got: readProbe(run.stdout, { wallSet: args[0], kuwai: args[1], lock: args[2], login: args[3] }) };
+        } finally {
+            rmSync(dir, { recursive: true, force: true });
+        }
+    }
+
+    test("the probe names each picture by the file its link points at now", () => {
+        expect(script).toContain('readlink -f -- "$2"');
+        const { dir, got } = probeIn({ "a b.png": "a", "lock.jpg": "l" }, { wallpaper: "a b.png", "lock-wallpaper": "lock.jpg" });
+        expect(got.wallpaper).toBe(join(dir, "wallpaper"));
+        expect(got.wallpaperFile).toBe(join(dir, "a b.png"));
+        expect(got.lockWallpaper).toBe(join(dir, "lock-wallpaper"));
+        expect(got.lockWallpaperFile).toBe(join(dir, "lock.jpg"));
+        expect(got.loginWallpaper).toBe(join(dir, "lock-wallpaper"));
+    });
+
+    test("a lock picture whose file is gone is no lock picture: the lock follows the desktop", () => {
+        const { dir, got } = probeIn({ "a.png": "a" }, { wallpaper: "a.png", "lock-wallpaper": "deleted.jpg" });
+        expect(got.lockWallpaperFile).toBe("");
+        expect(got.lockWallpaper).toBe(join(dir, "wallpaper"));
+        expect(got.wallpaperFile).toBe(join(dir, "a.png"));
+    });
+
+    test("readProbe without a resolved path keeps the link, and nothing without the word", () => {
+        expect(readProbe("kuwai\nlock\n", links)).toEqual({
+            hasShell: false, wallpaper: links.kuwai, lockWallpaper: links.lock, loginWallpaper: links.lock,
+            wallpaperFile: links.kuwai, lockWallpaperFile: links.lock
+        });
+        expect(readProbe("shell\nwall\nwall=/w/set.jpg\n", links)).toMatchObject({ hasShell: true, wallpaper: links.wallSet, wallpaperFile: "/w/set.jpg", lockWallpaperFile: "" });
+        expect(readProbe("", links)).toMatchObject({ wallpaper: "", wallpaperFile: "", lockWallpaperFile: "", loginWallpaper: "" });
+        expect(readProbe("kuwai=/w/x.jpg\n", links)).toMatchObject({ wallpaper: "", wallpaperFile: "" });
+    });
+
+    test("wallChain keeps the order, drops blanks and repeats", () => {
+        expect(wallChain("/w/lock.jpg", "/w/dp3.jpg", "/w/global.jpg")).toEqual(["/w/lock.jpg", "/w/dp3.jpg", "/w/global.jpg"]);
+        expect(wallChain("", "/w/a b.jpg", "/w/a b.jpg", undefined, " ")).toEqual(["/w/a b.jpg"]);
+        expect(wallChain()).toEqual([]);
+    });
+
+    test("Hyde looks again when the saved screens change, and never runs two probes at once", () => {
+        expect(hyde).toContain("onLoaded: { root.screenWalls = ScreenWalls.parseScreens(text()); root.refresh(); }");
+        expect(hyde).toContain("if (probe.running) probeAgain = true;");
+        expect(hyde).toContain("onExited: if (root.probeAgain) { root.probeAgain = false; Qt.callLater(root.refresh); }");
+    });
+
+    test("locking and the saver coming up look again first", () => {
+        expect(read("shell/modules/lock/Lock.qml")).toMatch(/function lock\(\) \{[\s\S]*?Hyde\.refresh\(\);[\s\S]*?locked = true;/);
+        expect(read("shell/modules/screensaver/Screensaver.qml")).toMatch(/if \(showing\) \{[^\n]*Hyde\.refresh\(\); \}/);
+    });
+
+    test("the lock tries its own picture, then this screen's, then the global one", () => {
+        const view = read("shell/modules/lock/LockView.qml");
+        expect(view).toContain("readonly property var lockWalls: Walls.wallChain(view.preview && view.previewWall !== \"\" ? view.previewWall : Hyde.lockWallpaperFile, view.desktopWall, view.globalWall)");
+        expect(view).toContain("readonly property var desktopWalls: Walls.wallChain(view.desktopWall, view.globalWall)");
+        expect(view).toContain("onLockKeyChanged: lockTry = 0");
+        expect(view).toMatch(/id: wall\n[\s\S]*?source: view\.lockSource[\s\S]*?onStatusChanged: view\.failed\(wall, "lock"\)/);
+        expect(view).toMatch(/id: sharp\n[\s\S]*?onStatusChanged: view\.failed\(sharp, "desktop"\)/);
+        expect(view).not.toContain("Hyde.lockWallpaper !== Hyde.wallpaper");
+    });
+
+    test("the small picture stays decoded while the screens are off, so waking shows it at once", () => {
+        const view = read("shell/modules/lock/LockView.qml");
+        expect(view).not.toMatch(/id: wall\n[^}]*source: view\.obscured/);
+        expect(view).toMatch(/id: wallBlur[\s\S]*?active: !view\.obscured && wall\.status === Image\.Ready/);
+    });
+
+    test("resting on the lock shows the picture this screen's lock shows", () => {
+        expect(read("shell/modules/lock/LockView.qml")).toContain("LockRest { id: rest; anchors.fill: parent; wallpaper: view.lockWall;");
+        const rest = read("shell/modules/lock/LockRest.qml");
+        expect(rest).toContain("clipDir, wallpaper)");
+        expect(rest).not.toContain("Hyde.");
+    });
+
+    test("the saver shows each screen its own wallpaper, and the global one if that fails", () => {
+        const saver = read("shell/modules/screensaver/Screensaver.qml");
+        expect(saver).toContain("root.stillFor(slot.modelData ? slot.modelData.name : \"\")");
+        expect(saver).toContain("fallback: root.still");
+        const face = read("shell/modules/screensaver/SaverFace.qml");
+        expect(face).toContain("readonly property string shown: stillFailed && fallback !== \"\" && fallback !== still ? fallback : still");
+        expect(face).toContain("onStillChanged: stillFailed = false");
+        expect(face).toMatch(/source: face\.shown/);
+    });
+});
+
+describe("the saver's lines over a bright wallpaper", () => {
+    const face = read("shell/modules/screensaver/SaverFace.qml");
+
+    test("the clock's ink is the lock's palette, light only, over a still", () => {
+        expect(face).toContain('import "../lock/clockPalette.mjs" as ClockPalette');
+        expect(face).toMatch(/ClockPalette\.clockInk\(\{ mode: Settings\.lockClockColor, [^\n]*bright: ground\.bright, dim: 0, /);
+        expect(face).toContain('ink: face.still !== "" ? Qt.rgba(face.inkPick.r, face.inkPick.g, face.inkPick.b, 1) : Theme.lockTint(Theme.accent)');
+    });
+
+    test("its softer lines, at 88 %, clear 4.5:1 on the brightest part of the wallpaper under them", () => {
+        const accent = { r: 10 / 255, g: 132 / 255, b: 1 };
+        const soft = 0.88;
+        const drawn = (/** @type {{ r: number, g: number, b: number }} */ ink, /** @type {number} */ bg) =>
+            ({ r: soft * ink.r + (1 - soft) * bg, g: soft * ink.g + (1 - soft) * bg, b: soft * ink.b + (1 - soft) * bg });
+        const mood = { r: 0.9, g: 0.92, b: 0.93 };
+        expect(clockInk({ mode: "auto", accent, mood, bright: 1, dim: 0.9, base: 0.15, most: MOST }).dark).toBe(true);
+        for (const bright of [0.7, 0.85, 1]) {
+            for (const mode of ["auto", "theme", "crisp"]) {
+                const ink = clockInk({ mode, accent, mood, bright, dim: 0, base: 0.15, most: MOST });
+                expect(ink.dark).toBe(false);
+                const bg = bright * (1 - 0.24) * (1 - shadeFor(luminance(ink), bright, 0.15, MOST, TARGET));
+                expect(contrast(drawn(ink, bg), { r: bg, g: bg, b: bg })).toBeGreaterThanOrEqual(TARGET);
+            }
+        }
+    });
+
+    test("the music pulse's title is set like the other lines, in their ink", () => {
+        const pulse = read("shell/modules/screensaver/MediaPulse.qml");
+        expect(pulse).not.toContain("Qt.rgba(1, 1, 1, 0.6)");
+        expect(pulse).toMatch(/Label \{[\s\S]*?textFormat: Text\.PlainText[\s\S]*?color: pulse\.color/);
+        expect(read("shell/modules/screensaver/SaverClock.qml")).toMatch(/MediaPulse \{[\s\S]*?color: face\.soft/);
     });
 });

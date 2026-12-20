@@ -1,3 +1,5 @@
+import { fileUrl } from "./screenWalls.mjs";
+
 export const fadeLead = 15;
 export const caffeineModes = ["off", "normal", "stay", "presentation"];
 export const awakeLockDefault = 3600;
@@ -93,8 +95,8 @@ export function ladder(o) {
 export function lockStill(style, film, clipDir, wallpaper) {
     const name = String(film || "").split("/").pop() || "";
     if ((style === "night" || style === "live") && /^[0-9]+-koipond-(natural|garden|lagoon|ink)-[0-9]+\.mp4$/.test(name))
-        return "file://" + clipDir + "/" + name.replace(/\.mp4$/, ".jpg");
-    return wallpaper ? "file://" + wallpaper : "";
+        return fileUrl(clipDir + "/" + name.replace(/\.mp4$/, ".jpg"));
+    return fileUrl(wallpaper);
 }
 
 /**

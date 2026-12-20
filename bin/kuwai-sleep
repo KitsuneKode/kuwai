@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+
+def inspect():
+    try:
+        result = subprocess.run(["busctl", "--system", "--json=short", "call", "org.freedesktop.login1",
+                                 "/org/freedesktop/login1", "org.freedesktop.login1.Manager", "ListInhibitors"],
+                                capture_output=True, check=True, timeout=3)
+        rows, = json.loads(result.stdout)["data"]
+        if not isinstance(rows, list):
+            raise ValueError
+        blocks = []
+        for what, who, why, mode, uid, pid in rows:
+            if "sleep" in what.split(":") and mode != "delay":
+                blocks.append((who, why, mode, uid, pid))
+    except (OSError, subprocess.SubprocessError, ValueError, AttributeError, KeyError, TypeError):
+        return {"state": "unknown", "message": "Couldn’t check sleep blockers."}
+    if not blocks:
+        return {"state": "ready", "message": ""}
+    if all(b[:4] == ("T3 Code", "Agents are working", "block", os.getuid())
+           and isinstance(b[4], int) and b[4] > 0 for b in blocks):
+        return {"state": "agents", "message": "T3 Code has agents working. Sleep may interrupt their work.",
+                "ticket": ",".join(str(b[4]) for b in sorted(blocks))}
+    if any(b[1] == "Installing updates" for b in blocks):
+        return {"state": "blocked", "message": "Wait for updates to finish before sleeping."}
+    return {"state": "blocked", "message": "Another app is preventing sleep. Check active tasks and try again."}
+
+
+def run(args):
+    before = inspect()
+    if args == ["check"]:
+        print(json.dumps(before))
+        return 0
+    idle = args == ["--idle"]
+    if idle:
+        args = []
+    if args and (len(args) != 2 or args[0] != "--pause-agents" or not args[1]):
+        return 2
+    approved = args[1] if args else None
+    def allowed(state):
+        if state["state"] == "ready":
+            return True
+        if state["state"] == "agents" and state["ticket"] == approved:
+            return True
+        if state["state"] == "unknown" and not approved:
+            return True
+        print(state["message"], file=sys.stderr)
+        return False
+    if not idle and not allowed(before):
+        return 1
+    ctl = Path(__file__).resolve().with_name("kuwai-ctl")
+    if subprocess.run([ctl, "lock", "--wait"]).returncode:
+        print("Sleep cancelled because the screen lock could not be confirmed.", file=sys.stderr)
+        return 1
+    after = inspect()
+    if not allowed(after):
+        return 1
+    action = "sleep" if Path("/etc/systemd/logind.conf.d/30-kuwai-sleep.conf").exists() else "suspend"
+    override = before["state"] == after["state"] == "agents" and before["ticket"] == after["ticket"] == approved
+    cmd = ["systemctl", *(["--check-inhibitors=no"] if override else []), action]
+    if subprocess.run(cmd, stderr=subprocess.DEVNULL).returncode:
+        print(inspect()["message"] or "Sleep was refused. Check power settings and try again.", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(run(sys.argv[1:]))

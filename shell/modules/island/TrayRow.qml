@@ -14,6 +14,7 @@ import "../../services/trayClick.mjs" as TrayClick
 Flow {
     id: tray
     required property var window          // the island's window, to anchor menus
+    property var activeMenu: null
     property int iconSize: 16
     property int targetSize: iconSize
     readonly property int count: icons.count
@@ -31,8 +32,9 @@ Flow {
             required property var modelData
             width: tray.targetSize; height: tray.targetSize
             property bool menuFromKeys: false
-            function toggleMenu() { if (it.modelData.hasMenu) menu.open = !menu.open; }
+            function toggleMenu() { answer.stop(); if (it.modelData.hasMenu) menu.togglePinned(false); }
             function menuByKeys() {
+                answer.stop();
                 if (!it.modelData.hasMenu) return false;
                 if (menu.open) { menu.close(); return true; }
                 it.menuFromKeys = true;
@@ -74,17 +76,35 @@ Flow {
                         if (it.activeFocus) it.menuByKeys(); else menu.open = true;
                 }
             }
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: -Theme.s1
+                radius: Theme.r1
+                color: Theme.wash(2)
+                opacity: area.pressed || menu.open ? 1 : area.containsMouse ? 0.7 : 0
+                border.width: Theme.pixelRatio(this) > 0 ? 1 / Theme.pixelRatio(this) : 1
+                border.color: Theme.menuEdge
+                Behavior on opacity { NumberAnimation { duration: Theme.reduceMotion ? 0 : Theme.hoverMs } }
+            }
             IconImage {
                 anchors.centerIn: parent
                 width: tray.iconSize; height: tray.iconSize
                 source: it.modelData.icon
                 asynchronous: true
-                opacity: area.containsMouse ? 1 : 0.8
+                opacity: area.containsMouse || menu.open ? 1 : 0.8
                 Behavior on opacity { NumberAnimation { duration: Theme.colorMs } }
             }
             // Our own menu (the theme's glass and accent), not Qt's native one.
             TrayMenu {
                 id: menu
+                sticky: true
+                onOpenChanged: {
+                    if (open) {
+                        answer.stop();
+                        if (tray.activeMenu && tray.activeMenu !== menu) tray.activeMenu.close();
+                        tray.activeMenu = menu;
+                    } else if (tray.activeMenu === menu) tray.activeMenu = null;
+                }
                 anchorItem: it
                 handle: it.modelData.menu
                 window: tray.window

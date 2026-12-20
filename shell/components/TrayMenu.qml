@@ -62,7 +62,7 @@ Item {
     width: 0; height: 0
     onOpenChanged: {
         count(open);
-        if (open) { stack = []; aim(); k.target = 1; }
+        if (open) { stack = []; list.hoverRow = null; aim(); k.target = 1; }
         else { k.target = 0; byKeys = false; preview = false; closed(); }
     }
     function close() { open = false; }
@@ -92,7 +92,7 @@ Item {
         id: k
         property real target: 0
         property real value: 0
-        Behavior on value { NumberAnimation { duration: k.target > 0 ? Theme.menuInMs : Theme.menuOutMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+        Behavior on value { NumberAnimation { duration: Theme.reduceMotion ? 0 : k.target > 0 ? Theme.menuInMs : Theme.menuOutMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
         onTargetChanged: value = target
     }
 
@@ -106,21 +106,14 @@ Item {
         anchor.edges: Edges.Bottom
         anchor.gravity: Edges.Bottom
         anchor.margins.top: 10
-        implicitWidth: 260
+        implicitWidth: Theme.sp(260)
         implicitHeight: Math.min(560, card.implicitHeight) + 24
 
-        // It goes away the way macOS menus do: a click elsewhere (focus grab),
-        // the pointer leaving both the menu and its icon for a moment, or a
-        // few seconds of nothing while it isn't being pointed at.
+        readonly property bool pointed: cardHover.hovered || backArea.containsMouse || !!list.hoverRow?.underPointer || tm.anchorHovered
         Timer {
             interval: 650
-            running: tm.open && !tm.pinned && !tm.byKeys && !cardHover.hovered && !tm.anchorHovered
-            onTriggered: tm.close()
-        }
-        Timer {
-            interval: 6000
-            running: tm.open && !tm.sticky && !tm.byKeys && !cardHover.hovered
-            onTriggered: tm.close()
+            running: tm.open && !tm.pinned && !tm.byKeys && !pop.pointed
+            onTriggered: if (!pop.pointed && !tm.pinned && !tm.byKeys) tm.close()
         }
         HyprlandFocusGrab {
             windows: [pop, ...(tm.window ? [tm.window] : [])]
@@ -156,6 +149,7 @@ Item {
                 else if ((e.key === Qt.Key_Left || e.key === Qt.Key_Backspace) && tm.stack.length) tm.back();
                 else if (e.key === Qt.Key_Right && list.hoverRow && list.hoverRow.submenu) tm.trigger(list.hoverRow.e);
                 else if (!keys.handle(e)) return;
+                if (tm.open) tm.byKeys = true;
                 e.accepted = true;
             }
 
@@ -205,7 +199,15 @@ Item {
                 // flood on every row passed over); disabled rows don't light.
                 property Item hoverRow: null
                 function indexOf(row) { for (let i = 0; i < count; i++) if (itemAtIndex(i) === row) return i; return -1; }
-                FluidHighlight { parent: list.contentItem; radius: Theme.r1; target: list.hoverRow }
+                FluidHighlight {
+                    parent: list.contentItem
+                    radius: Theme.r1
+                    target: list.hoverRow
+                    ring: tm.byKeys
+                    instant: true
+                    fill: list.hoverRow?.pressed ? Theme.wash(3) : Theme.wash(2)
+                    edge: Theme.menuEdge
+                }
 
                 delegate: MenuRow {
                     id: row
@@ -227,7 +229,7 @@ Item {
                     can: !!e.enabled
                     selected: list.hoverRow === row
                     onPointed: on => {
-                        if (on && row.can) list.hoverRow = row;
+                        if (on && row.can) { tm.byKeys = false; list.hoverRow = row; }
                         else if (list.hoverRow === row) list.hoverRow = null;
                     }
                     onActivated: tm.trigger(row.e)

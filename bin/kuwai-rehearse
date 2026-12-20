@@ -168,7 +168,7 @@ def rehearse_pass(scenes_now, scale, tag, motion, out, seed, running, staging=No
         found = gate.judge(frame, img)
         faults.extend(found)
         if img is not None:
-            shots.append((sid, img, found))
+            shots.append((sid, here, s["id"], img.size, found))
     whole = {}
     for v, said, here in logs:
         for e in sorted(set(said.loose)):
@@ -203,33 +203,61 @@ def sheet(shots, path, columns=4):
         font = ImageFont.truetype("/usr/share/fonts/TTF/DejaVuSans.ttf", 13)
     except OSError:
         font = ImageFont.load_default()
-    cells = []
-    for title, img, faults in shots:
-        img = img.copy()
-        draw = ImageDraw.Draw(img)
-        for f in faults:
-            if f.box:
-                x, y, w, h = f.box
-                draw.rectangle([x - 2, y - 2, x + w + 2, y + h + 2], outline=(255, 59, 48) if f.level == "fail" else (255, 159, 10), width=2)
-        k = min(1.0, cell_w / img.size[0])
-        if k < 1:
-            img = img.resize((round(img.size[0] * k), round(img.size[1] * k)), Image.LANCZOS)
-        fails = sum(f.level == "fail" for f in faults)
-        looks = len(faults) - fails
-        cells.append((title, img, fails, looks))
-    rows = [cells[i:i + columns] for i in range(0, len(cells), columns)]
-    heights = [max(c[1].size[1] for c in row) + cap + pad for row in rows]
-    page = Image.new("RGB", (columns * (cell_w + pad) + pad, sum(heights) + pad), (128, 128, 128))
-    draw = ImageDraw.Draw(page)
-    y = pad
-    for row, height in zip(rows, heights):
-        for i, (title, img, fails, looks) in enumerate(row):
-            x = pad + i * (cell_w + pad)
-            mark = "pass" if not fails and not looks else ", ".join(p for p in (f"{fails} wrong" if fails else "", f"{looks} to look at" if looks else "") if p)
-            draw.text((x, y), f"{title}   {mark}", fill=(255, 255, 255) if not fails else (90, 0, 0), font=font)
-            page.paste(img, (x + (cell_w - img.size[0]) // 2, y + cap - 10))
-        y += height
-    page.save(path)
+    def scaled(size):
+        w, h = size
+        k = min(1, cell_w / w)
+        return round(w * k), max(1, round(h * k))
+
+    rows = [shots[i:i + columns] for i in range(0, len(shots), columns)]
+    heights = [max(scaled(c[3])[1] for c in row) + cap + pad for row in rows]
+    width = columns * (cell_w + pad) + pad
+    def strips():
+        yield Image.new("RGB", (width, pad), (128, 128, 128))
+        for row, height in zip(rows, heights):
+            strip = Image.new("RGB", (width, height), (128, 128, 128))
+            draw = ImageDraw.Draw(strip)
+            for i, (title, here, sid, size, faults) in enumerate(row):
+                img = picture(here, sid)
+                if img is None or img.size != size:
+                    raise RuntimeError(f"Capture changed while writing the sheet: {title}")
+                box = ImageDraw.Draw(img)
+                for f in faults:
+                    if f.box:
+                        x, y, w, h = f.box
+                        box.rectangle([x - 2, y - 2, x + w + 2, y + h + 2], outline=(255, 59, 48) if f.level == "fail" else (255, 159, 10), width=2)
+                if scaled(size) != size:
+                    img = img.resize(scaled(size), Image.LANCZOS)
+                fails = sum(f.level == "fail" for f in faults)
+                looks = len(faults) - fails
+                x = pad + i * (cell_w + pad)
+                mark = "pass" if not faults else ", ".join(p for p in (f"{fails} wrong" if fails else "", f"{looks} to look at" if looks else "") if p)
+                draw.text((x, 0), f"{title}   {mark}", fill=(255, 255, 255) if not fails else (90, 0, 0), font=font)
+                strip.paste(img, (x + (cell_w - img.size[0]) // 2, cap - 10))
+            yield strip
+    write_sheet(path, width, sum(heights) + pad, strips())
+
+
+def write_sheet(path, width, height, strips):
+    """Stream RGB scanlines so a large run holds only one contact-sheet row."""
+    import struct
+    import zlib
+    from PIL.PngImagePlugin import putchunk
+    with tempfile.TemporaryDirectory(dir=path.parent) as work:
+        tmp = Path(work) / "sheet.png"
+        with tmp.open("wb") as out:
+            out.write(b"\x89PNG\r\n\x1a\n")
+            putchunk(out, b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+            stream = zlib.compressobj()
+            stride = width * 3
+            for strip in strips:
+                raw = memoryview(strip.tobytes())
+                for i in range(0, len(raw), stride):
+                    data = stream.compress(b"\0" + raw[i:i + stride])
+                    if data:
+                        putchunk(out, b"IDAT", data)
+            putchunk(out, b"IDAT", stream.flush())
+            putchunk(out, b"IEND", b"")
+        tmp.replace(path)
 
 
 PILL_STYLES = {"field": "Today (field)", "words": "A · all in the pill", "ticker": "B · field + ticker on the window", "status": "C · field + status pill + caption"}
@@ -673,7 +701,7 @@ def scenes_run(args, scenes, seed, running, out, targeted):
                                          said[1].strip() if said else f"the gesture run did not finish ({log})", None))
 
     if whole:
-        for case in ("center-keys", "center-clear", "center-controls", "card-keys", "pill", "screen-time", "job-holds", "update-review", "launcher-todos"):
+        for case in ("center-keys", "center-clear", "center-controls", "card-keys", "pill", "screen-time", "job-holds", "tray-menu", "sleep-choice", "update-review", "launcher-todos"):
             run = leftovers.run([str(ROOT / "bin/kuwai-ui-test"), "--case", case, "--backend", "x11",
                                   "--output", str(out / case)], capture_output=True, text=True)
             log = out / case / "runtime.log"
@@ -777,6 +805,8 @@ def scenes_run(args, scenes, seed, running, out, targeted):
 
 
 if __name__ == "__main__":
+    from kuwai_workload import isolate_check
+    isolate_check()
     leftovers.exit_cleanly_on_term()
     rc = 1
     try:

@@ -92,6 +92,7 @@ ClockFace {
         active: visible && face.showing
         title: !face.dark && Media.playing && Media.active ? Media.title(Media.active) + (Media.active.trackArtist ? " · " + Media.active.trackArtist : "") : ""
         size: face.lineSize
+        color: face.soft
         maxWidth: face.lineWidth
         leftPadding: 0; topPadding: 0
     }

@@ -43,6 +43,8 @@ Singleton {
     property string wallpaper: ""
     property string lockWallpaper: ""
     property string loginWallpaper: ""
+    property string wallpaperFile: ""
+    property string lockWallpaperFile: ""
     readonly property string screenWallsPath: Paths.stateHome + "/kuwai/wallpapers.json"
     property var screenWalls: ({})
     FileView {
@@ -50,32 +52,39 @@ Singleton {
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
-        onLoaded: root.screenWalls = ScreenWalls.parseScreens(text())
+        onLoaded: { root.screenWalls = ScreenWalls.parseScreens(text()); root.refresh(); }
         onLoadFailed: root.screenWalls = ({})
     }
     function monitorList() {
         try { return Hyprland.monitors ? Hyprland.monitors.values : []; } catch (e) { return []; }
     }
     function wallpaperFor(screenName) {
-        return ScreenWalls.wallFor(root.screenWalls, root.monitorList(), screenName, root.wallpaper);
+        return ScreenWalls.wallFor(root.screenWalls, root.monitorList(), screenName, root.wallpaperFile || root.wallpaper);
     }
     // What's there, once at start; refresh() after something may have changed it
     // (the Themes panel calls it when it opens).
-    function refresh() { probe.running = true; }
+    property bool probeAgain: false
+    function refresh() {
+        if (probe.running) probeAgain = true;
+        else probe.running = true;
+    }
     Process {
         id: probe
         running: true
         // Arguments, not pasted into the script: the path is the user's.
-        command: ["sh", "-c", 'command -v hyde-shell >/dev/null && echo shell; [ -e "$1" ] && echo wall; [ -e "$2" ] && echo kuwai; [ -e "$3" ] && echo lock; [ -e "$4" ] && echo login', "sh", root.wallSet, root.kuwaiWall, root.kuwaiLockWall, root.kuwaiLoginWall]
+        command: ["sh", "-c", 'command -v hyde-shell >/dev/null && echo shell; see() { [ -e "$2" ] || return 0; echo "$1"; printf "%s=%s\\n" "$1" "$(readlink -f -- "$2")"; }; see wall "$1"; see kuwai "$2"; see lock "$3"; see login "$4"', "sh", root.wallSet, root.kuwaiWall, root.kuwaiLockWall, root.kuwaiLoginWall]
         stdout: StdioCollector {
             onStreamFinished: {
-                const got = text.split("\n");
-                root.hasShell = got.indexOf("shell") >= 0;
-                root.wallpaper = got.indexOf("kuwai") >= 0 ? root.kuwaiWall : got.indexOf("wall") >= 0 ? root.wallSet : "";
-                root.lockWallpaper = got.indexOf("lock") >= 0 ? root.kuwaiLockWall : root.wallpaper;
-                root.loginWallpaper = got.indexOf("login") >= 0 ? root.kuwaiLoginWall : root.lockWallpaper;
+                const got = ScreenWalls.readProbe(text, { wallSet: root.wallSet, kuwai: root.kuwaiWall, lock: root.kuwaiLockWall, login: root.kuwaiLoginWall });
+                root.hasShell = got.hasShell;
+                root.wallpaper = got.wallpaper;
+                root.lockWallpaper = got.lockWallpaper;
+                root.loginWallpaper = got.loginWallpaper;
+                root.wallpaperFile = got.wallpaperFile;
+                root.lockWallpaperFile = got.lockWallpaperFile;
             }
         }
+        onExited: if (root.probeAgain) { root.probeAgain = false; Qt.callLater(root.refresh); }
     }
 
     property var said: ({})

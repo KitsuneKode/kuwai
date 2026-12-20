@@ -118,6 +118,7 @@ Item {
         onContainsMouseChanged: row.pointed(containsMouse)
         onClicked: row.activated()
     }
+    readonly property bool underPointer: area.containsMouse
     readonly property bool pressed: area.pressed
 
     Accessible.role: sep ? Accessible.Separator : heading ? Accessible.StaticText : Accessible.MenuItem

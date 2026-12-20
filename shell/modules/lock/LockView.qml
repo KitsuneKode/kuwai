@@ -24,6 +24,7 @@ import qs.config
 import qs.components
 import qs.services
 import "../../services/lockPlate.mjs" as Plate
+import "../../services/screenWalls.mjs" as Walls
 import "clockPalette.mjs" as ClockPalette
 import "greeterLook.mjs" as Look
 import "lockSharp.mjs" as Sharp
@@ -115,7 +116,23 @@ Item {
     Connections { target: view.lock; function onLeavingChanged() { if (view.lock.leaving) { enterAnim.stop(); view.entered = true; unlockAnim.restart(); } else if (view.lock.locked) { unlockAnim.stop(); enterAnim.restart(); } } }
 
     readonly property string desktopWall: Hyde.wallpaperFor(view.screenName)
-    readonly property string desktopSource: desktopWall ? "file://" + desktopWall : ""
+    readonly property string globalWall: Hyde.wallpaperFile || Hyde.wallpaper
+    readonly property var lockWalls: Walls.wallChain(view.preview && view.previewWall !== "" ? view.previewWall : Hyde.lockWallpaperFile, view.desktopWall, view.globalWall)
+    readonly property var desktopWalls: Walls.wallChain(view.desktopWall, view.globalWall)
+    property int lockTry: 0
+    property int desktopTry: 0
+    readonly property string lockKey: lockWalls.join("\n")
+    readonly property string desktopKey: desktopWalls.join("\n")
+    onLockKeyChanged: lockTry = 0
+    onDesktopKeyChanged: desktopTry = 0
+    readonly property string lockWall: lockTry < lockWalls.length ? lockWalls[lockTry] : ""
+    readonly property string lockSource: Walls.fileUrl(lockWall)
+    readonly property string desktopSource: Walls.fileUrl(desktopWalls[desktopTry] || "")
+    function failed(img, which) {
+        if (img.status !== Image.Error) return;
+        if (which === "lock" && lockTry < lockWalls.length) lockTry++;
+        else if (which === "desktop" && desktopTry < desktopWalls.length) desktopTry++;
+    }
     function coverCrop(img) {
         const c = Look.coverCrop(img.implicitWidth, img.implicitHeight, width, height);
         return Qt.vector4d(c.x, c.y, c.z, c.w);
@@ -132,13 +149,13 @@ Item {
             id: wall
             width: Math.ceil(parent.width / 2)
             height: Math.ceil(parent.height / 2)
-            source: view.obscured ? "" : (view.preview && view.previewWall !== "" ? "file://" + view.previewWall
-                : Hyde.lockWallpaper && Hyde.lockWallpaper !== Hyde.wallpaper ? "file://" + Hyde.lockWallpaper : view.desktopSource)      // none: the desktop's ground below (Theme.desktop)
+            source: view.lockSource      // none: the desktop's ground below (Theme.desktop)
             sourceSize: Qt.size(640, 360)
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             cache: false
             visible: false
+            onStatusChanged: view.failed(wall, "lock")
         }
         Loader {
             id: wallBlur
@@ -211,6 +228,7 @@ Item {
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                     cache: false
+                    onStatusChanged: view.failed(sharp, "desktop")
                 }
                 ShaderEffect {
                     anchors.fill: parent
@@ -365,7 +383,7 @@ Item {
         }
     }
 
-    LockRest { id: rest; anchors.fill: parent; resting: view.resting && !view.lock.leaving && !Alarms.ringing && !lockIsland.lifts; instant: view.preview }
+    LockRest { id: rest; anchors.fill: parent; wallpaper: view.lockWall; resting: view.resting && !view.lock.leaving && !Alarms.ringing && !lockIsland.lifts; instant: view.preview }
 
     // Above what lifts away and the rest: it says "Unlocked" until the lock goes.
     LockIsland { id: lockIsland; lock: view.lock; preview: view.preview; entered: view.entered; resting: view.resting; screenName: view.screenName }

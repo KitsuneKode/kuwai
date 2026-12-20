@@ -35,16 +35,7 @@ export function holdMs(mins) {
     return Math.min(120, Math.max(1, m > 0 ? m : 5)) * 60000;
 }
 
-/**
- * A file's URL: a name with a # or ? in it is still the file.
- * @param {string} path
- * @returns {string}
- */
-export function fileUrl(path) {
-    const p = String(path || "");
-    if (p === "") return "";
-    return "file://" + encodeURI(p).replace(/#/g, "%23").replace(/\?/g, "%3F");
-}
+export { fileUrl } from "../../services/screenWalls.mjs";
 
 /**
  * The size a picture is decoded at: the screen's longer side, in a square the

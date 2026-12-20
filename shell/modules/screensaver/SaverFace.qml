@@ -2,16 +2,23 @@ import QtQuick
 import qs.config
 import qs.services
 import qs.modules.lock
+import "../lock/clockPalette.mjs" as ClockPalette
 
 Item {
     id: face
 
     property string still: ""
+    property string fallback: ""
     property bool zoom: false
     property bool showing: true
     property real longLevel: 0
     property bool longDark: false
     property bool locked: false
+
+    property bool stillFailed: false
+    onStillChanged: stillFailed = false
+    readonly property string shown: stillFailed && fallback !== "" && fallback !== still ? fallback : still
+    readonly property var inkPick: ClockPalette.clockInk({ mode: Settings.lockClockColor, accent: Theme.accent, mood: ground.mood, bright: ground.bright, dim: 0, base: ground.base, most: ground.most })
 
     Loader {
         id: stillLoader
@@ -19,12 +26,13 @@ Item {
         active: face.still !== "" && !face.longDark
         sourceComponent: Image {
             anchors.fill: parent
-            source: face.still
+            source: face.shown
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             cache: false
             sourceSize: Qt.size(Math.min(face.width, 2560), Math.min(face.height, 1440))
             scale: face.zoom ? 1.06 : 1
+            onStatusChanged: if (status === Image.Error && !face.stillFailed) face.stillFailed = true
             NumberAnimation on scale {
                 running: face.showing && face.visible && !face.longDark && !Saver.screensOff && face.zoom && face.still !== "" && !Theme.reduceMotion
                 from: 1.06; to: 1.12; duration: Theme.saverZoomMs
@@ -46,7 +54,7 @@ Item {
         anchors.fill: parent
         opacity: 0
         active: face.showing && !face.longDark && face.still !== ""
-        source: face.longDark ? "" : face.still
+        source: face.longDark ? "" : face.shown
         ink: clock.ink
         base: 0.15
         want: 4.5
@@ -58,6 +66,7 @@ Item {
     SaverClock {
         id: clock
         areaW: face.width; areaH: face.height
+        ink: face.still !== "" ? Qt.rgba(face.inkPick.r, face.inkPick.g, face.inkPick.b, 1) : Theme.lockTint(Theme.accent)
         showing: face.showing
         dark: face.longDark
         level: face.longLevel
