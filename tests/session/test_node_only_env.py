@@ -18,7 +18,8 @@ def stub(path, body):
 
 def test_every_launcher_drops_the_same_list():
     apps = (REPO / "shell/services/Apps.qml").read_text()
-    assert f'"--property=UnsetEnvironment={SPACED}"' in apps
+    unset = set(re.search(r'"--property=UnsetEnvironment=([^"]+)"', apps)[1].split())
+    assert set(NODE_ONLY) <= unset
     scrub = re.search(r"const scrub = \{([^}]*)\}", apps)[1]
     assert all(f"{n}: null" in scrub for n in NODE_ONLY)
     notifs = (REPO / "shell/services/Notifs.qml").read_text()

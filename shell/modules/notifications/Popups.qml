@@ -83,7 +83,7 @@ Scope {
         for (const i of Lanes.unplaced(stack)) i.screen = there;
     }
     function place() {
-        if (placing) return;
+        if (placing || Saver.sessionAway) return;
         placing = true;
         Screens.refresh(name => { root.placing = false; root.placeAll(name); });
     }
@@ -107,7 +107,7 @@ Scope {
             root.handoff = 1;
         }
     }
-    readonly property bool active: stack.length > 0 && (!Notifs.centerOpen || fadeOut.running)
+    readonly property bool active: !Saver.sessionAway && stack.length > 0 && (!Notifs.centerOpen || fadeOut.running)
 
     IpcHandler {
         target: "toasts"

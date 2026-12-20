@@ -253,9 +253,9 @@ Singleton {
     function islandFor(i) { return !Triage.isAgent(i) && placeOf(i) === "notch"; }
     function agentDone(i) { return Triage.kindOf(i) === "agent-done"; }
     function toastsFor(i) {
+        if (away) return false;
         const p = placeOf(i);
-        if (p === "side") return true;
-        return p === "notch" && Settings.notifSurface === "both" && !fullscreenNow && !Triage.isAgent(i);
+        return p === "side" || (p === "notch" && Settings.notifSurface === "both" && !fullscreenNow && !Triage.isAgent(i));
     }
     function deliver(item, calm) {
         if (!item.popup || Settings.notifSurface === "both") {
@@ -343,6 +343,7 @@ Singleton {
     onAwayChanged: {
         awaySince = away ? Date.now() : 0;
         if (away && peekAwayAt <= 0) peekAwayAt = Date.now();
+        if (away) { toastsPinned = false; for (const i of popups.slice()) left(i); }
     }
     readonly property bool awayNews: away && awaySince > 0 && items.some(i => i.time >= awaySince && notable(i))
     readonly property bool peekPaused: peekHeld || peekObscured
@@ -373,7 +374,7 @@ Singleton {
             return;
         }
         // The line is full: a toast instead, so nothing is lost or late.
-        if (!item.popup && interrupts(item)) item.popup = true;
+        if (!item.popup && !away && interrupts(item)) item.popup = true;
     }
     function nextPeek() {
         const q = peekQueue.filter(i => !i.discard && !i.leaving);

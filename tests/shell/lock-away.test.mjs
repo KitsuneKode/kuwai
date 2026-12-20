@@ -233,6 +233,7 @@ describe("the lock's island", () => {
     const swells = { n: 0 };
     const s = functions("shell/modules/lock/LockIsland.qml", ["offer", "peekTitle", "swellOnce"], Object.assign({
       preview: false, resting: false, peeked: null,
+      Saver: { screensOff: false },
       peekFor: { restart() {} }, bump: { restart() { swells.n++; } }, Theme: { reduceMotion: false },
       Notifs: {
         muted: false, otpOf: Otp.otpOf, otpLikely: Otp.otpLikely,
@@ -274,6 +275,20 @@ describe("the lock's island", () => {
     const p = island({ preview: true });
     p.offer(fire);
     expect(p.peeked).toBe(null);
+    const off = island({ Saver: { screensOff: true } });
+    off.offer(fire);
+    expect(off.peeked).toBe(null);
+    expect(off.swells.n).toBe(0);
+  });
+
+  test("side toasts never map or stay mounted while screensaver, lock, or DPMS-off is active", () => {
+    const notifs = read("shell/services/Notifs.qml");
+    expect(notifs).toMatch(/function toastsFor\(i\) \{\s*if \(away\) return false;/);
+    expect(notifs).toContain("if (!item.popup && !away && interrupts(item)) item.popup = true;");
+    expect(notifs).toContain("if (away) { toastsPinned = false; for (const i of popups.slice()) left(i); }");
+    const popups = read("shell/modules/notifications/Popups.qml");
+    expect(popups).toContain("readonly property bool active: !Saver.sessionAway && stack.length > 0 && (!Notifs.centerOpen || fadeOut.running)");
+    expect(popups).toContain("if (placing || Saver.sessionAway) return;");
   });
 
   test("reduced motion never swells the pill", () => {

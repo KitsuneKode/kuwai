@@ -38,7 +38,7 @@ Item {
     readonly property bool unlocking: !!lock && lock.leaving
 
     property var done: null
-    Connections { target: Timers; function onFinished(t) { island.done = t; doneFor.restart(); island.swellOnce(); } }
+    Connections { target: Timers; function onFinished(t) { island.done = t; doneFor.restart(); if (!Saver.screensOff) island.swellOnce(); } }
     Timer { id: doneFor; interval: 4000; onTriggered: island.done = null }
     readonly property var timer: done || Timers.next
     property var last: null
@@ -48,8 +48,9 @@ Item {
     readonly property var peek: peeked && !peeked.discard ? peeked : null
     Timer { id: peekFor; interval: Theme.lockPeekMs; onTriggered: island.peeked = null }
     Connections { target: Notifs; function onArrived(item) { island.offer(item); } }
+    Connections { target: Saver; function onScreensOffChanged() { if (Saver.screensOff) { island.peeked = null; peekFor.stop(); } } }
     function offer(i) {
-        if (preview || !Notifs.notable(i)) return;
+        if (preview || Saver.screensOff || !Notifs.notable(i)) return;
         if (!Notifs.urgent(i) && (resting || Notifs.muted)) return;
         peeked = i;
         peekFor.restart();

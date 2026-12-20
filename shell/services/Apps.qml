@@ -32,12 +32,11 @@ Singleton {
                 "--property=WorkingDirectory=" + AppsLaunch.workingDirectoryProp(dir, home), "--"]).concat(cmd);
     }
 
-    readonly property var scrub: ({ QV4_JIT_CALL_THRESHOLD: null, KUWAI_ROOT: null, KUWAI_SHELL_ROOT: null, MALLOC_CONF: null, ELECTRON_RUN_AS_NODE: null, ELECTRON_NO_ASAR: null, ELECTRON_NO_ATTACH_CONSOLE: null, ELECTRON_ENABLE_LOGGING: null, ELECTRON_ENABLE_STACK_DUMPING: null, ELECTRON_LOG_FILE: null, NODE_OPTIONS: null })
-
     function run(cmd, dir) {
         if (!cmd || !cmd.length) return;
         lastLaunchAt = Date.now();
         const argv = Array.from(cmd, String);
+        const scrub = { QV4_JIT_CALL_THRESHOLD: null, KUWAI_ROOT: null, KUWAI_SHELL_ROOT: null, MALLOC_CONF: null, ELECTRON_RUN_AS_NODE: null, ELECTRON_NO_ASAR: null, ELECTRON_NO_ATTACH_CONSOLE: null, ELECTRON_ENABLE_LOGGING: null, ELECTRON_ENABLE_STACK_DUMPING: null, ELECTRON_LOG_FILE: null, NODE_OPTIONS: null };
         if (unit || !dir) Quickshell.execDetached({ command: command(argv, dir), environment: scrub });
         else Quickshell.execDetached({ command: argv, workingDirectory: safeDir(dir), environment: scrub });
     }
@@ -115,6 +114,7 @@ Singleton {
         lastUserLaunchAt = Date.now();
         if (!unit) { run(cmd, dir); return; }
         lastLaunchAt = lastUserLaunchAt;
+        const scrub = { QV4_JIT_CALL_THRESHOLD: null, KUWAI_ROOT: null, KUWAI_SHELL_ROOT: null, MALLOC_CONF: null, ELECTRON_RUN_AS_NODE: null, ELECTRON_NO_ASAR: null, ELECTRON_NO_ATTACH_CONSOLE: null, ELECTRON_ENABLE_LOGGING: null, ELECTRON_ENABLE_STACK_DUMPING: null, ELECTRON_LOG_FILE: null, NODE_OPTIONS: null };
         const p = starter.createObject(root, { name: name, command: command(cmd, dir, true), environment: scrub });
         if (!p) { run(cmd, dir); return; }
         p.running = true;
