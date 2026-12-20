@@ -142,7 +142,7 @@ describe('the island shape never flips between its grow and shrink springs mid-o
     }
   }
   test('the bar still picks the tier from where the shape is against where it is going', () => {
-    expect(bar).toContain('Spring { id: sw; tier: win.targetW >= sw.value ? win.grow : win.shrink; epsilon: 0.3; target: win.targetW; Component.onCompleted: settle() }');
-    expect(bar).toContain('Spring { id: sh; tier: win.targetH >= sh.value ? win.grow : win.shrink; epsilon: 0.3; target: win.targetH; Component.onCompleted: settle() }');
+    expect(bar).toContain('Spring { id: sw; monotonic: win.atRestTarget; tier: win.targetW >= sw.value ? win.grow : win.shrink; epsilon: 0.3; target: win.targetW; Component.onCompleted: settle() }');
+    expect(bar).toContain('Spring { id: sh; monotonic: win.atRestTarget; tier: win.targetH >= sh.value ? win.grow : win.shrink; epsilon: 0.3; target: win.targetH; Component.onCompleted: settle() }');
   });
 });

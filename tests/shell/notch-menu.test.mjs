@@ -34,7 +34,7 @@ describe("in-notch context menu lifecycle and disappearing-bug fixes", () => {
         expect(block).toContain("menuArm.restart();");
         expect(block).toContain("win.holdNear();");
         expect(block).toContain("if (hovered) pushed = true;");
-        expect(bar).toMatch(/Timer \{\s*id: intent; interval: Settings\.hoverDelay\s*onTriggered: \{\s*if \(win\.notchMenuOpen\) return;/);
+        expect(bar).toMatch(/Timer \{\s*id: intent; interval: Settings\.hoverDelay\s*onTriggered: \{\s*if \(win\.notchMenuOpen \|\| win\.returning \|\| win\.pushed \|\| win\.menus > 0\) return;/);
         expect(bar).toMatch(/onHoveredChanged: \{\s*if \(notchMenuOpen\) \{ intent\.stop\(\); leave\.stop\(\); \}/);
     });
 

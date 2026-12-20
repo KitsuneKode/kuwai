@@ -26,7 +26,7 @@ Item {
         id: nearDwell
         interval: 90
         onTriggered: {
-            if (!nearHover.hovered || !proximity.proximityAvailable) { proximity.dwellRetries = 0; return; }
+            if (!nearHover.hovered || !proximity.proximityAvailable || win.returning || win.pushed) { proximity.dwellRetries = 0; return; }
             if (Proximity.edgeSettled(Pointer, Date.now())) { proximity.near = true; proximity.dwellRetries = 0; return; }
             proximity.dwellRetries++;
             if (proximity.dwellRetries < IslandState.MAX_DWELL_RETRIES) restart();
@@ -64,12 +64,12 @@ Item {
     readonly property bool onCapsule: onThisScreen && (win.split.hitAt(splitX, localY, 10) || win.split.cardAt(splitX, localY) || (win.split.laneAt(splitX, 10) && inZone(20)))
     property int zoneHits: 0
     property bool nearHeld: false
-    function holdNear() { near = false; zoneHits = 0; nearHeld = true; }
+    function holdNear() { nearDwell.stop(); nearOff.stop(); near = false; zoneHits = 0; nearHeld = true; }
     Connections { target: Notifs; function onCenterOpenChanged() { if (!Notifs.centerOpen) proximity.holdNear(); } }
     Connections {
         target: Pointer
         function onTChanged() {
-            if (!proximity.wantsProximity) { proximity.zoneHits = 0; return; }
+            if (!proximity.wantsProximity || win.returning) { proximity.zoneHits = 0; return; }
             if (proximity.nearHeld) {
                 if (proximity.inZone(20) || win.hovered) return;
                 proximity.nearHeld = false;

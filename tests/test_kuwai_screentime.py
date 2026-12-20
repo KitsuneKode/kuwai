@@ -490,7 +490,7 @@ def test_focus_includes_every_span_overlapping_the_day():
         db.execute("insert into capture_epoch values(1,'boot',1000000,2000000,'UTC')")
         db.executemany("insert into segment values(1,?,?,?,'switch')",
                        [(1000000, 31000000, 1), (5000000, 15000000, 2), (11000000, 12000000, 2)])
-        focus = store._focus_analytics(11000000, 26000000, 0, {}, [])
+        focus = store._focus_analytics(11000000, 26000000, 0, {}, [], zone_name="UTC")
         assert focus["longest_seconds"] == 15
     finally:
         store.close()
@@ -511,5 +511,106 @@ def test_range_query_includes_older_long_spans_once_and_obeys_endpoints():
             got = db.execute(OVERLAPPING + "SELECT su, eu FROM spans ORDER BY su", (start, end)).fetchall()
             assert got == [((a + 1) * hour, (b + 1) * hour) for a, b in spans
                            if (a + 1) * hour < end and (b + 1) * hour > start]
+    finally:
+        store.close()
+
+
+def _utc_us(y, mo, d, h=0, mi=0):
+    return int(dt.datetime(y, mo, d, h, mi, tzinfo=dt.timezone.utc).timestamp() * 1_000_000)
+
+
+def _record(store, epoch, anchor_utc, spans):
+    from lib.screentime.reducer import ClosedSegment
+    closed = [ClosedSegment(key, s - anchor_utc, e - anchor_utc, "switch") for key, s, e in spans]
+    assert store.commit_batch(epoch, closed, [], None)
+
+
+def test_today_compares_with_the_same_time_on_earlier_days_not_their_whole_day(tmp_path):
+    store = ScreenTimeStore(tmp_path / "delta.db", desktop_dirs=[])
+    try:
+        anchor = _utc_us(2026, 12, 1)
+        epoch = store.start_epoch("boot-delta", 0, anchor, "UTC")
+        _record(store, epoch, anchor, [
+            ("kitty", _utc_us(2026, 12, 1, 8), _utc_us(2026, 12, 1, 10)),
+            ("kitty", _utc_us(2026, 12, 1, 20), _utc_us(2026, 12, 1, 22)),
+            ("kitty", _utc_us(2026, 12, 2, 9), _utc_us(2026, 12, 2, 10)),
+        ])
+        early = store.day_summary(dt.date(2026, 12, 2), "UTC", now_utc_us=_utc_us(2026, 12, 2, 12))
+        assert early["in_progress"] is True and early["delta_basis"] == "same_time"
+        assert early["daily_average_seconds"] == 4 * 3600.0
+        assert early["delta_vs_avg_pct"] == -50
+
+        half = store.day_summary(dt.date(2026, 12, 2), "UTC", now_utc_us=_utc_us(2026, 12, 2, 9, 30))
+        assert half["delta_vs_avg_pct"] == -33
+
+        later = store.day_summary(dt.date(2026, 12, 2), "UTC", now_utc_us=_utc_us(2026, 12, 3, 1))
+        assert later["in_progress"] is False and later["delta_basis"] == "full_day"
+        assert later["delta_vs_avg_pct"] == -75
+
+        dawn = store.day_summary(dt.date(2026, 12, 2), "UTC", now_utc_us=_utc_us(2026, 12, 2, 0, 30))
+        assert dawn["delta_vs_avg_pct"] is None
+    finally:
+        store.close()
+
+
+def test_apps_rank_by_time_then_name_and_drop_rows_that_round_to_nothing(tmp_path):
+    store = ScreenTimeStore(tmp_path / "rank.db", desktop_dirs=[])
+    try:
+        anchor = _utc_us(2026, 12, 1)
+        epoch = store.start_epoch("boot-rank", 0, anchor, "UTC")
+        _record(store, epoch, anchor, [
+            ("zed", _utc_us(2026, 12, 1, 9), _utc_us(2026, 12, 1, 9, 10)),
+            ("kitty", _utc_us(2026, 12, 1, 9, 10), _utc_us(2026, 12, 1, 9, 20)),
+            ("firefox", _utc_us(2026, 12, 1, 9, 20), _utc_us(2026, 12, 1, 9, 50)),
+            ("blender", _utc_us(2026, 12, 1, 9, 50), _utc_us(2026, 12, 1, 10)),
+        ])
+        store.conn.execute(
+            "INSERT INTO app_rollup VALUES ('UTC', 'hour', ?, (SELECT id FROM app WHERE key = 'kitty'), 0)",
+            (_utc_us(2026, 12, 1, 11),),
+        )
+        store.ensure_app("ghost")
+        store.conn.execute(
+            "INSERT INTO app_rollup VALUES ('UTC', 'hour', ?, (SELECT id FROM app WHERE key = 'ghost'), 20000)",
+            (_utc_us(2026, 12, 1, 11),),
+        )
+        day = store.day_summary(dt.date(2026, 12, 1), "UTC", now_utc_us=_utc_us(2026, 12, 2, 12))
+        assert [a["key"] for a in day["apps"]] == ["firefox", "blender", "kitty", "zed"]
+        assert day["total_seconds"] == 3600.0
+        week = store.week_summary(dt.date(2026, 12, 1), "UTC", days=7, today=dt.date(2026, 12, 2))
+        assert [a["key"] for a in week["apps"]] == ["firefox", "blender", "kitty", "zed"]
+    finally:
+        store.close()
+
+
+def test_cli_today_reports_its_comparison_basis(tmp_path):
+    env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(tmp_path), "XDG_STATE_HOME": str(tmp_path / "state"),
+           "XDG_CONFIG_HOME": str(tmp_path / "config"), "TZ": "UTC"}
+    out = subprocess.run(
+        [sys.executable, str(ROOT / "bin" / "kuwai-screentime"), "--db", str(tmp_path / "cli.db"), "today", "--date", "2026-12-01", "--json"],
+        capture_output=True, text=True, env=env, timeout=30, check=True,
+    )
+    day = json.loads(out.stdout)
+    assert day["delta_basis"] == "full_day" and day["in_progress"] is False and day["apps"] == []
+
+
+def test_comparison_uses_actual_spans_before_partial_hour_and_the_selected_zone(tmp_path):
+    store = ScreenTimeStore(tmp_path / "cutoff.db", desktop_dirs=[])
+    try:
+        anchor = _utc_us(2026, 12, 1)
+        epoch = store.start_epoch("boot-cutoff", 0, anchor, "UTC")
+        _record(store, epoch, anchor, [
+            ("kitty", _utc_us(2026, 12, 1, 9), _utc_us(2026, 12, 1, 9, 10)),
+            ("kitty", _utc_us(2026, 12, 1, 9, 50), _utc_us(2026, 12, 1, 10)),
+            ("kitty", _utc_us(2026, 12, 2, 9), _utc_us(2026, 12, 2, 9, 10)),
+        ])
+        other = store.start_epoch("boot-travel", 0, anchor, "Asia/Kolkata")
+        _record(store, other, anchor, [
+            ("kitty", _utc_us(2026, 12, 2, 8), _utc_us(2026, 12, 2, 9)),
+        ])
+        d = dt.date(2026, 12, 2)
+        day = store.day_summary(d, "UTC", now_utc_us=_utc_us(2026, 12, 2, 9, 15))
+        assert day["delta_vs_avg_pct"] == 0
+        assert day["total_seconds"] == 600
+        assert store.app_summary("kitty", d, "UTC")["session_count"] == 1
     finally:
         store.close()

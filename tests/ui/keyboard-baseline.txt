@@ -39,7 +39,6 @@ shell/modules/island/IslandSurface.qml#notchMenuBandArea:MouseArea:1 # a band or
 shell/modules/island/IslandBody.qml#panelGrabArea:MouseArea:1 # a band or grab outside the panel; Esc closes
 shell/modules/island/IslandGlance.qml#glance:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/IslandGlance.qml#glance:TapHandler:2 # the notch at rest never takes the keyboard; its binds open the same panels
-shell/modules/island/HoverMediaRow.qml#mag:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/HoverMediaRow.qml#row:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/IslandRest.qml#actChip:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/IslandRest.qml#clock:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels

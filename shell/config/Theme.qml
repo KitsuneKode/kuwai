@@ -171,6 +171,10 @@ Singleton {
     readonly property color pink: "#ff375f"
     readonly property color brown: "#ac8e68"
     readonly property color mint: "#66d4cf"
+    readonly property color activityWorking: DictationPalette.oklchHex(contrast ? 0.9 : 0.812, 0.127, 232)
+    readonly property color activityDone: DictationPalette.oklchHex(contrast ? 0.9 : 0.81, 0.161, 151)
+    readonly property color activityWarning: DictationPalette.oklchHex(contrast ? 0.92 : 0.825, 0.158, 79)
+    readonly property color activityCritical: DictationPalette.oklchHex(contrast ? 0.87 : 0.746, 0.172, 25)
     readonly property color redText: "#ff6961"
     readonly property var dictation: Object.assign(DictationPalette.dictationPalette(accent, { done: green, warn: yellow, bad: red }), { bar: 3, barGap: 2 })
     readonly property color inkOnLight: glassBlack

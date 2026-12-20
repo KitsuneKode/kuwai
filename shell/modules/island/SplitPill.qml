@@ -330,7 +330,7 @@ Item {
         spread: 4
         radius: Math.min(split.ph * 0.42, Theme.r3)
         fill: Theme.glassIsland
-        tone: split.quiet && !pill.attention ? "transparent" : pill.toned ? pill.tone : pill.flash > 0.01 ? Theme.green : "transparent"
+        tone: pill.toned ? (split.quiet ? Qt.alpha(pill.tone, pill.attention ? 0.6 : 0.42) : pill.tone) : !split.quiet && pill.flash > 0.01 ? Theme.activityDone : "transparent"
         aura: split.quiet ? 0 : Math.max(pill.toned && pill.attention ? 1 : 0, pill.flash)
         edgeBoost: pill.pullArmed ? 1.0 : pill.pullP * 0.7
         Behavior on aura { enabled: pill.flash < 0.01; NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }

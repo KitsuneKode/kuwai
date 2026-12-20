@@ -1,15 +1,3 @@
-// The island expanded on hover, three columns (after the reference):
-//
-//   ▣ Kitty                      23:29  Thu, Oct 30                 All caught up 🔔
-//   ▮ ▯ ▯ ▯ ▯             ┌ ▧  ROCK IT          ∙∙∙▂▄▆▄∙∙ ┐        [tray]  ▂▄▆ ▭
-//                         └    Tokyo Machine              ┘
-//
-// Where you are (the app, your workspaces), when (a time chip that opens the
-// calendar), what's playing (art, song, a waveform that moves with what you
-// hear; the controls appear when you hover it), or, with nothing playing,
-// how hard the machine works; then notifications and status. Every part is a
-// door: the app opens the launcher, the time the calendar, the rings the
-// System panel, the bell the notifications.
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
@@ -23,7 +11,7 @@ import "islandGestures.mjs" as IslandGestures
 FocusScope {
     id: hover
     focus: hover.bar.peekKeysHere
-    readonly property bool agentsHere: Settings.limitAlerts && Limits.usable.length > 0
+    readonly property bool agentsHere: Settings.limitAlerts && mediaRow.tight.length > 0
     required property var bar
     readonly property string openVia: hover.bar.peekKeysHere ? "key" : "pointer"
     readonly property Item clockItem: hoverClock
@@ -106,16 +94,24 @@ FocusScope {
     readonly property real leftW: Math.min(layout.sideCap, Math.max(leftCol.width, caps.width))
     readonly property real rightW: Math.min(layout.sideCap, rightCol.width)
     readonly property real sideW: sidePad + Math.max(leftW, rightW)
+    readonly property real lowerLeft: workspaceRow.width
+    readonly property real lowerRight: statusLine.width
     readonly property real centerSideRoom: Math.max(0, maxW - 2 * (sideW + gap))
+    readonly property real rowRoom: Math.max(0, maxW - 2 * (sidePad + gap) - lowerLeft - lowerRight)
+    function rowPosition(w, body, left, right, pad, stacked) {
+        const middle = (w - body) / 2;
+        if (stacked) return Math.round(middle);
+        return Math.round(Math.max(pad + left, Math.min(middle, w - pad - right - body)));
+    }
     readonly property real minBodyW: hover.media
         ? Math.min(Theme.sp(380), Theme.sp(300))
         : centreRow.machineWidth + (hover.agentsHere ? 2 * centreRow.spacing + 1 + centreRow.minAgentWidth : 0)
-    readonly property bool stackedBody: layout.topStacked || centerSideRoom < minBodyW
-    readonly property real agentAvailW: stackedBody ? Math.max(0, maxW - 2 * sidePad) : centerSideRoom
+    readonly property bool stackedBody: layout.topStacked || (media ? centerSideRoom : rowRoom) < minBodyW
+    readonly property real agentAvailW: stackedBody ? Math.max(0, maxW - 2 * sidePad) : rowRoom
     readonly property real cardW: Math.min(Theme.sp(380), Math.max(Math.min(Theme.sp(240), maxW - 2 * sidePad), stackedBody ? maxW - 2 * sidePad : centerSideRoom))
     readonly property real needW: stackedBody
         ? Math.ceil(Math.max(layout.timeW + 2 * sidePad, 2 * sidePad + leftW + gap + rightW, 2 * sidePad + (hover.media ? cardW : centreRow.width)))
-        : Math.ceil(Math.max(2 * (sideW + gap) + layout.timeW, 2 * (sideW + gap) + (hover.media ? cardW : centreRow.width)))
+        : Math.ceil(Math.max(2 * (sideW + gap) + layout.timeW, hover.media ? 2 * (sideW + gap) + cardW : 2 * (sidePad + gap) + lowerLeft + lowerRight + centreRow.width))
     property real heldW: 720
     onNeedWChanged: if (needW > heldW) heldW = needW
     onMaxWChanged: if (heldW > maxW) heldW = maxW
@@ -125,7 +121,7 @@ FocusScope {
         : timeChip.y + timeChip.height + Theme.s3
     readonly property real mediaRowH: hover.media ? Theme.sp(42) : 0
     readonly property real detailY: hover.media ? mediaRow.y + mediaRow.height + 3 : centreRow.y + centreRow.height + 6
-    readonly property real baseH: Math.max(Theme.sp(148) + mediaRowH, detailY + Theme.sp(18) + Theme.s1)
+    readonly property real baseH: Math.max(Theme.sp(148) + mediaRowH, detailY + Theme.sp(18) + Theme.s1, rightCol.y + rightCol.height + Theme.s4)
     implicitHeight: baseH + (OllamaService.recentWork.length || OllamaService.bgWorking ? Theme.sp(38) : 0)
 
     Item {
@@ -270,7 +266,18 @@ FocusScope {
             Accessible.description: hover.focusWin ? (hover.focusWin.title || "") : ""
             Accessible.onPressAction: Island.open("launcher", hover.bar.screenName, hover.openVia, "island")
         }
-        Capsules { id: caps; bar: hover.bar; scale: 1.1 }
+        Row {
+            id: workspaceRow
+            height: Math.max(Theme.sp(Theme.statRingSize), implicitHeight)
+            spacing: Theme.s3
+            Capsules { id: caps; bar: hover.bar; scale: 1.1; anchors.verticalCenter: parent.verticalCenter }
+            HiddenCapsules {
+                id: hiddenChip
+                bar: hover.bar
+                compact: hover.layout.tightRight || caps.width + Theme.sp(104) > hover.layout.sideCap
+                anchors.verticalCenter: parent.verticalCenter
+            }
+        }
     }
     Item {
         x: leftCol.x; y: leftCol.y; width: Math.min(Theme.sp(200), hover.layout.sideCap); height: Theme.glyphM
@@ -542,7 +549,7 @@ FocusScope {
         host: hover
         tight: mediaRow.tight
         visible: !hover.media
-        anchors.horizontalCenter: parent.horizontalCenter
+        x: hover.rowPosition(hover.width, width, hover.lowerLeft, hover.lowerRight, hover.sidePad + hover.gap, hover.stackedBody)
         y: hover.bodyY
     }
     Label {
@@ -666,13 +673,9 @@ FocusScope {
         }
         Row {
             anchors.right: parent.right
-            spacing: hover.layout.tightRight ? Theme.s2 : 14
-            HiddenCapsules {
-                id: hiddenChip
-                bar: hover.bar
-                compact: hover.layout.tightRight
-                anchors.verticalCenter: parent.verticalCenter
-            }
+            id: statusLine
+            height: Math.max(Theme.sp(Theme.statRingSize), implicitHeight)
+            spacing: Theme.s2
             Rectangle {
                 id: updChip
                 property bool menuFromKeys: false
@@ -685,7 +688,7 @@ FocusScope {
                 scale: updArea.pressed ? Theme.pressScaleSmall : 1
                 Behavior on scale { NumberAnimation { duration: updArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                 readonly property bool hot: updArea.containsMouse
-                color: Qt.alpha(Theme.accent, Updates.running ? 0.12 : hot ? 0.28 : 0.16)
+                color: Qt.alpha(Theme.activityWorking, Updates.running ? 0.12 : hot ? 0.2 : 0.11)
                 Behavior on color { ColorAnimation { duration: Theme.colorMs } }
                 activeFocusOnTab: visible
                 FocusRing { cornerRadius: updChip.radius }
@@ -715,7 +718,7 @@ FocusScope {
                         visible: !Updates.running
                         anchors.verticalCenter: parent.verticalCenter
                         name: "arrow-circle-up"; size: Theme.sp(Theme.tBody)
-                        color: Theme.accent
+                        color: Theme.activityWorking
                         active: updChip.hot
                     }
                     Label {
@@ -723,21 +726,21 @@ FocusScope {
                         anchors.verticalCenter: parent.verticalCenter
                         text: "Installing"
                         size: Theme.tSub; weight: Theme.wMedium
-                        color: Theme.accent
+                        color: Theme.activityWorking
                     }
                     RollingNumber {
                         anchors.verticalCenter: parent.verticalCenter
                         value: Updates.running ? Math.round(Updates.progress * 100) : Updates.total
                         suffix: Updates.running ? "%" : ""
                         size: Theme.tSub; weight: Theme.wSemibold
-                        color: Theme.accent
+                        color: Theme.activityWorking
                     }
                     Label {
-                        visible: !Updates.running && !hover.layout.tightRight
+                        visible: !Updates.running && !hover.layout.tightRight && hoverTray.naturalW + hoverStatus.width + Theme.sp(126) <= hover.layout.sideCap
                         anchors.verticalCenter: parent.verticalCenter
                         text: Updates.total === 1 ? "update" : "updates"
                         size: Theme.tSub; weight: Theme.wMedium
-                        color: Theme.accent
+                        color: Theme.activityWorking
                     }
                 }
                 MouseArea {
@@ -783,8 +786,9 @@ FocusScope {
                 id: hoverTray
                 window: hover.bar
                 anchors.verticalCenter: parent.verticalCenter
-                readonly property real usedW: (hiddenChip.visible ? hiddenChip.width + parent.spacing : 0)
-                    + (updChip.visible ? updChip.width + parent.spacing : 0)
+                spacing: Theme.s1
+                targetSize: Theme.s5
+                readonly property real usedW: (updChip.visible ? updChip.width + parent.spacing : 0)
                     + hoverStatus.width + parent.spacing
                 readonly property real naturalW: count > 0 ? count * targetSize + (count - 1) * spacing : 0
                 width: Math.min(naturalW, Math.max(targetSize, hover.layout.sideCap - usedW))

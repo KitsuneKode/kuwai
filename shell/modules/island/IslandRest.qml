@@ -10,7 +10,7 @@ import "panelSwipe.mjs" as PanelSwipe
 
 Item {
     id: rest
-    readonly property bool onScreen: visible && !Saver.locked && !Saver.screensOff && !Saver.showing
+    readonly property bool onScreen: visible && opacity > 0.01 && !Saver.locked && !Saver.screensOff && !Saver.showing
     required property var bar
     readonly property alias soonLabel: soonLabel
     readonly property alias t3word: t3word
@@ -81,13 +81,13 @@ Item {
     readonly property bool urgentActivity: activity === "auth" || activity === "vox" || activity === "rec"
     readonly property bool stageTaken: compact && !mini
     readonly property bool wantCompact: (restMode === "minimal" || tuckedHere || (restMode === "auto" && takeover))
-                                    && !Island.peek && !bar.near && !bar.recHold && (!bar.hovered || bar.holdCompact)
+                                    && !Island.peek && !bar.recHold && (bar.returning || bar.pushed || (!bar.near && (!bar.hovered || bar.holdCompact)))
     property bool compact: wantCompact
     property real detail: 1
     onWantCompactChanged: {
         detailOut.stop();
         detailIn.stop();
-        if (Theme.reduceMotion || !onScreen) { compact = wantCompact; detail = 1; return; }
+        if (Theme.reduceMotion || !onScreen || bar.returning) { compact = wantCompact; detail = 1; return; }
         if (wantCompact) { if (!compact) detailOut.start(); return; }
         if (compact) detail = 0;
         compact = false;
@@ -629,7 +629,7 @@ Item {
         id: clock
         visible: rest.clockShown && !rest.clockHidden
         opacity: (1 - rest.hintFade) * rest.chromeReveal * (rest.activity === "" ? 1 : rest.detail)
-        onVisibleChanged: if (visible) clockX.settle()
+        onVisibleChanged: if (visible && clockX.alive && typeof clockX.settle === "function") clockX.settle()
         now: rest.bar.now; size: Theme.tHeadline
         rounded: false
         weight: Theme.wMedium

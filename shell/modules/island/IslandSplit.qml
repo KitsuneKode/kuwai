@@ -128,10 +128,10 @@ Item {
     onAgentsSummaryNowChanged: if (agentsSummaryNow.total > 0) lastAgentsSummary = agentsSummaryNow
     readonly property var agentsSummary: agentsSummaryNow.total > 0 ? agentsSummaryNow : lastAgentsSummary
     readonly property string agentsStatus: agentsSummary.status
-    readonly property color agentsDotColor: agentsStatus === "needs" ? Theme.orange
-        : agentsStatus === "error" ? Theme.red
-        : agentsStatus === "working" ? Theme.accent
-        : agentsStatus === "done" ? Theme.green
+    readonly property color agentsDotColor: agentsStatus === "needs" ? Theme.activityWarning
+        : agentsStatus === "error" ? Theme.activityCritical
+        : agentsStatus === "working" ? Theme.activityWorking
+        : agentsStatus === "done" ? Theme.activityDone
         : Theme.textSecondary
     readonly property bool agentsPresent: agentsSummaryNow.total > 0
     onAgentsPresentChanged: if (!agentsPresent) agentsHiddenKey = ""
@@ -247,6 +247,11 @@ Item {
             had = true;
             Island.rehearseHiddenMarks = Island.rehearseHiddenMarks.filter(x => x !== "agents" && x !== "ask");
         }
+        if (had) {
+            const name = k === "ask" ? "agents" : k;
+            const group = stackOf(name);
+            if (group && !urgentKeys.includes(group.front)) stackFronts = Object.assign({}, stackFronts, { [group.side]: name });
+        }
         return had;
     }
     function restoreHidden() {
@@ -336,7 +341,7 @@ Item {
     readonly property bool usageCarousel: limitsPill.shown && shownLimitList.length > 1
     property var limits: Limits.summarize(null)
     onLimitsNowChanged: if (limitsNow.items.length) limits = limitsNow
-    readonly property color limitTint: quiet ? Theme.textSecondary : !limitActive ? Theme.orange : limitActive.tone === "out" ? Theme.red : Theme.orange
+    readonly property color limitTint: limitActive && limitActive.tone === "out" ? Theme.activityCritical : Theme.activityWarning
     readonly property int hoverStackSide: {
         for (const side of [-1, 0, 1]) {
             const st = arrangement.stacks[side];
@@ -549,7 +554,7 @@ Item {
         stackFronts = next;
     }
     property var engagedFront: ({})
-    readonly property var engagedPill: quiet ? pills.find(p => p.enabled && (p.hovered || p.activeFocus)) : null
+    readonly property var engagedPill: pills.find(p => p.enabled && (p.hovered || p.activeFocus)) || null
     onEngagedPillChanged: Qt.callLater(rememberEngagement)
     function rememberEngagement() {
         const held = {};

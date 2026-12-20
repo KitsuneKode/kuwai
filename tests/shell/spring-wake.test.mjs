@@ -168,9 +168,25 @@ test('a spring that cannot settle gives up and lands on its target after two sec
 
 test('the watchdog only exists while the spring moves, and remembers when it woke', () => {
   const src = read('shell/components/Spring.qml');
-  expect(src).toMatch(/readonly property Timer watchdog: Timer \{\n\s*interval: Theme\.springWatchMs\n\s*repeat: true\n\s*running: !s\.settled\n\s*onTriggered: s\.recover\(Date\.now\(\)\)/);
+  expect(src).toMatch(/readonly property Timer watchdog: Timer \{\n\s*interval: Theme\.springWatchMs\n\s*repeat: true\n\s*running: !s\.settled && s\.alive\n\s*onTriggered: if \(s\.alive && typeof s\.recover === "function"\) s\.recover\(Date\.now\(\)\)/);
   expect(src).toMatch(/onSettledChanged: if \(!settled\) \{ lastTickMs = Date\.now\(\); movedMs = lastTickMs; \}/);
-  expect(src).toMatch(/onTriggered: s\.step\(frameTime\)/);
+  expect(src).toMatch(/onTriggered: if \(s\.alive && typeof s\.step === "function"\) s\.step\(frameTime\)/);
   expect(src).toMatch(/let t = Math\.min\(given, 0\.12\);/);
   expect(src).toMatch(/const h = Math\.min\(t, 0\.002\);/);
+});
+
+test("a direct landing rejects outgoing momentum and stops a fast swipe at rest", () => {
+  for (const hz of [30, 60, 120, 165, 200]) {
+    for (const velocity of [7000, -36000]) {
+      const s = spring({value:220, target:34, velocity, settled:false, monotonic:true, tier:{stiffness:900, damping:60}, epsilon:0.3});
+      for (let i=0; i<hz && !s.settled; i++) {
+        const before = s.value;
+        s.step(1/hz);
+        expect(s.value).toBeLessThanOrEqual(before);
+        expect(s.value).toBeGreaterThanOrEqual(34);
+      }
+      expect(s.settled).toBe(true);
+      expect(s.value).toBe(34);
+    }
+  }
 });

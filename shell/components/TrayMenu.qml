@@ -29,6 +29,20 @@ Item {
     property var items: null            // or plain actions: { text, glyph, enabled, isSeparator, keepOpen, danger, triggered }
     property var window                 // the island window (focus grab, menu count)
     property bool open: false
+    property bool preview: false
+    property bool sticky: false
+    readonly property bool pinned: sticky && open && !preview
+    function showPreview() {
+        if (open || !anchorHovered) return;
+        preview = true;
+        open = true;
+    }
+    function togglePinned(keys) {
+        if (open && !preview) { close(); return; }
+        preview = false;
+        if (keys) openByKeys();
+        else open = true;
+    }
     property bool counted: false
     function count(on) {
         if (!window || window.menus === undefined) return;
@@ -41,7 +55,7 @@ Item {
     readonly property var current: stack.length ? stack[stack.length - 1].entry : handle
     signal closed()
     property bool byKeys: false
-    function openByKeys() { byKeys = true; open = true; Qt.callLater(() => { card.forceActiveFocus(Qt.TabFocusReason); tm.lightFirst(); }); }
+    function openByKeys() { byKeys = true; open = true; Qt.callLater(() => { if (!tm.open || !tm.byKeys) return; card.forceActiveFocus(Qt.TabFocusReason); tm.lightFirst(); }); }
     function rowAt(i) { return list.itemAtIndex(i); }
     function lightFirst() { const i = keys.move(Qt.Key_Home); list.hoverRow = i >= 0 ? rowAt(i) : null; }
 
@@ -49,7 +63,7 @@ Item {
     onOpenChanged: {
         count(open);
         if (open) { stack = []; aim(); k.target = 1; }
-        else { k.target = 0; byKeys = false; closed(); }
+        else { k.target = 0; byKeys = false; preview = false; closed(); }
     }
     function close() { open = false; }
     property real originX: (pop.implicitWidth - 24) / 2
@@ -69,6 +83,7 @@ Item {
         if (entry.hasChildren) { stack = [...stack, { entry: entry, title: entry.text }]; slideIn(); if (byKeys) Qt.callLater(lightFirst); return; }
         entry.triggered();
         if (!entry.keepOpen) close();
+        else if (byKeys && open) Qt.callLater(() => { if (tm.open && tm.byKeys) tm.lightFirst(); });
     }
     function back() { if (stack.length) { stack = stack.slice(0, -1); slideIn(); if (byKeys) Qt.callLater(lightFirst); } }
 
@@ -99,18 +114,18 @@ Item {
         // few seconds of nothing while it isn't being pointed at.
         Timer {
             interval: 650
-            running: tm.open && !tm.byKeys && !cardHover.hovered && !tm.anchorHovered
+            running: tm.open && !tm.pinned && !tm.byKeys && !cardHover.hovered && !tm.anchorHovered
             onTriggered: tm.close()
         }
         Timer {
             interval: 6000
-            running: tm.open && !tm.byKeys && !cardHover.hovered
+            running: tm.open && !tm.sticky && !tm.byKeys && !cardHover.hovered
             onTriggered: tm.close()
         }
         HyprlandFocusGrab {
             windows: [pop, ...(tm.window ? [tm.window] : [])]
-            active: tm.open
-            onCleared: tm.close()
+            active: tm.open && !tm.preview && pop.visible
+            onCleared: if (tm.open && !tm.preview) tm.close()
         }
 
         Item {
@@ -204,6 +219,7 @@ Item {
                     checked: e.checkState === Qt.Checked
                     glyph: e.glyph || ""
                     icon: e.icon || ""
+                    symbol: tm.items && !tm.stack.length ? e.symbol || "" : ""
                     // Mnemonic underscores ("_Quit") are for keyboard menus.
                     text: (e.text || "").replace(/_(?!_)/g, "")
                     submenu: !!e.hasChildren

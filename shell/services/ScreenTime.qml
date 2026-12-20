@@ -10,12 +10,12 @@ Singleton {
     id: root
 
     property int watchers: 0
-    onWatchersChanged: if (watchers > 0 && !staged) refresh()
     function watch() { watchers++; }
     function unwatch() { watchers = Math.max(0, watchers - 1); }
 
     property bool staged: false
     property bool ready: false
+    property bool weekLoaded: false
     property bool failed: false
     property bool paused: false
     property bool showAgents: true
@@ -25,7 +25,6 @@ Singleton {
     property string categoryFilter: ""
     property string selectedApp: ""
     property bool appLoading: false
-    property int appReqSeq: 0
     readonly property bool appReady: selectedApp !== "" && !appLoading && appData.key === selectedApp
     property var dayData: ST.emptyDay()
     property var weekData: ST.emptyWeek()
@@ -36,7 +35,8 @@ Singleton {
     readonly property var activeApps: mode === "week" ? weekData.apps : dayData.apps
     readonly property real totalSeconds: mode === "week" ? weekData.totalSeconds : dayData.totalSeconds
     readonly property string totalText: ST.formatDuration(totalSeconds)
-    readonly property string dayLabel: ST.formatDayLabel(dayOffset, customDate || dayData.date)
+    readonly property string requestDate: ST.targetDate(dayOffset, customDate)
+    readonly property string dayLabel: ST.formatDayLabel(dayOffset, requestDate || dayData.date)
     readonly property bool canNextDay: dayOffset < 0 || customDate !== ""
     readonly property string ruleText: ST.RULE_TEXT
     readonly property string subText: mode === "week"
@@ -49,6 +49,15 @@ Singleton {
     readonly property var chart: ST.chartBars(mode, dayData, weekData, { showAgents: showAgents, categoryFilter: categoryFilter })
     readonly property var categories: ST.categoryChips(activeApps, totalSeconds)
     readonly property var rows: ST.appRows(activeApps, totalSeconds, categoryFilter, mode === "week")
+    readonly property int pageSize: ST.APP_LIST_LIMIT
+    property int rowLimit: pageSize
+    onModeChanged: rowLimit = ST.APP_LIST_LIMIT
+    onRequestDateChanged: rowLimit = ST.APP_LIST_LIMIT
+    onCategoryFilterChanged: rowLimit = ST.APP_LIST_LIMIT
+    readonly property var appList: ST.appListView(rows, rowLimit)
+    function moreApps() { rowLimit += ST.APP_LIST_LIMIT; }
+    readonly property string listTitle: ST.appListTitle(mode, categoryFilter)
+    readonly property var appTitles: ST.appDetailTitles(mode, dayLabel)
     readonly property var appChart: ST.appChartBars(mode, appData)
     readonly property string appLimitPreset: ST.limitPresetId(appData.limitSeconds)
     readonly property string appCategoryLabel: ST.categoryMeta(appData.category).label
@@ -60,7 +69,7 @@ Singleton {
     readonly property string gapText: mode === "day" ? ST.gapSummary(dayData.gaps) : ""
     readonly property string view: ST.viewState({
         failed: failed,
-        ready: ready,
+        ready: ready && (mode !== "week" || weekLoaded),
         paused: paused,
         totalSeconds: totalSeconds,
         appCount: activeApps.length,
@@ -114,21 +123,12 @@ Singleton {
         if (staged) return;
         if (appData.key !== k) appData = Object.assign(ST.emptyApp(), { key: k, label: k });
         appLoading = true;
-        appReqSeq++;
-        appProc.reqSeq = appReqSeq;
-        appProc.reqKey = k;
-        appProc.running = false;
-        const targetDate = customDate !== "" ? customDate : (dayOffset < 0 ? ST.isoDateOffset(dayOffset) : "");
-        const cmd = [Paths.bin + "/kuwai-screentime", "app", k, "--json"];
-        if (targetDate !== "") cmd.push("--date", targetDate);
-        appProc.command = cmd;
-        appProc.running = true;
+        startApp();
     }
 
     function closeApp() {
         selectedApp = "";
         appLoading = false;
-        appReqSeq++;
     }
 
     function setAppLimit(key, presetId) {
@@ -195,6 +195,7 @@ Singleton {
         } else {
             weekData = ST.emptyWeek();
         }
+        weekLoaded = true;
         if (appRaw) {
             const parsedApp = ST.parseApp(appRaw);
             if (parsedApp) {
@@ -212,22 +213,38 @@ Singleton {
     function refresh() {
         if (staged) return;
         if (!statusProc.running) statusProc.running = true;
-        const targetDate = customDate !== "" ? customDate : (dayOffset < 0 ? ST.isoDateOffset(dayOffset) : "");
-        const dayCmd = [Paths.bin + "/kuwai-screentime", "today", "--json"];
-        if (targetDate !== "") dayCmd.push("--date", targetDate);
-        dayProc.running = false;
-        dayProc.command = dayCmd;
+        startDay();
+        if (mode === "week") startWeek();
+        if (selectedApp !== "") startApp();
+    }
+
+    function startDay() {
+        if (staged) return;
+        if (dayProc.running) { dayProc.again = true; return; }
+        const d = requestDate;
+        const cmd = [Paths.bin + "/kuwai-screentime", "today", "--json"];
+        if (d !== "") cmd.push("--date", d);
+        dayProc.want = d;
+        dayProc.command = cmd;
         dayProc.running = true;
-        if (mode === "week" && !weekProc.running) weekProc.running = true;
-        if (selectedApp !== "" && !appProc.running) {
-            appReqSeq++;
-            appProc.reqSeq = appReqSeq;
-            appProc.reqKey = selectedApp;
-            const aCmd = [Paths.bin + "/kuwai-screentime", "app", selectedApp, "--json"];
-            if (targetDate !== "") aCmd.push("--date", targetDate);
-            appProc.command = aCmd;
-            appProc.running = true;
-        }
+    }
+
+    function startWeek() {
+        if (staged) return;
+        if (weekProc.running) { weekProc.again = true; return; }
+        weekProc.running = true;
+    }
+
+    function startApp() {
+        if (staged || selectedApp === "") return;
+        if (appProc.running) { appProc.again = true; return; }
+        const d = requestDate;
+        const cmd = [Paths.bin + "/kuwai-screentime", "app", selectedApp, "--json"];
+        if (d !== "") cmd.push("--date", d);
+        appProc.wantKey = selectedApp;
+        appProc.wantDate = d;
+        appProc.command = cmd;
+        appProc.running = true;
     }
 
     function togglePause() {
@@ -246,6 +263,12 @@ Singleton {
         selectedApp = "";
         appLoading = false;
         ready = false;
+        weekLoaded = false;
+        rowLimit = ST.APP_LIST_LIMIT;
+        failed = false;
+        dayOffset = 0;
+        customDate = "";
+        categoryFilter = "";
         if (typeof gc === "function") Qt.callLater(gc);
     }
     onAwayChanged: if (away && watchers === 0 && !staged && ready) clear()
@@ -257,7 +280,8 @@ Singleton {
     Timer {
         interval: Theme.panelPollMs * 3
         repeat: true
-        running: root.watchers > 0 && !root.staged && !root.failed && !Saver.screensOff && !Saver.locked
+        running: root.watchers > 0 && !root.staged && !Saver.screensOff && !Saver.locked
+        triggeredOnStart: true
         onTriggered: root.refresh()
     }
 
@@ -274,9 +298,12 @@ Singleton {
 
     Process {
         id: dayProc
+        property string want: ""
+        property bool again: false
         command: [Paths.bin + "/kuwai-screentime", "today", "--json"]
         stdout: StdioCollector {
             onStreamFinished: {
+                if (root.staged || dayProc.again || dayProc.want !== root.requestDate) return;
                 const d = ST.parseDay(text);
                 if (d) {
                     root.dayData = d;
@@ -287,37 +314,53 @@ Singleton {
                 }
             }
         }
-        onExited: code => { if (code !== 0) root.failed = true; }
+        onExited: code => {
+            if (dayProc.again) { dayProc.again = false; Qt.callLater(root.startDay); return; }
+            if (code !== 0 && !root.staged && dayProc.want === root.requestDate) root.failed = true;
+        }
     }
 
     Process {
         id: weekProc
+        property bool again: false
         command: [Paths.bin + "/kuwai-screentime", "week", "--json"]
         stdout: StdioCollector {
             onStreamFinished: {
+                if (root.staged || weekProc.again) return;
                 const w = ST.parseWeek(text);
                 if (w) {
                     root.weekData = w;
-                    root.ready = true;
+                    root.weekLoaded = true;
                     root.failed = false;
+                } else if (root.mode === "week") {
+                    root.failed = true;
                 }
             }
+        }
+        onExited: code => {
+            if (weekProc.again) { weekProc.again = false; Qt.callLater(root.startWeek); return; }
+            if (code !== 0 && !root.staged && root.mode === "week") root.failed = true;
         }
     }
 
     Process {
         id: appProc
-        property int reqSeq: 0
-        property string reqKey: ""
+        property string wantKey: ""
+        property string wantDate: ""
+        property bool again: false
         stdout: StdioCollector {
             onStreamFinished: {
-                if (appProc.reqSeq !== root.appReqSeq || appProc.reqKey !== root.selectedApp) return;
+                if (root.staged || appProc.again) return;
+                if (appProc.wantKey !== root.selectedApp || appProc.wantDate !== root.requestDate) return;
                 const a = ST.parseApp(text);
                 if (a && a.key === root.selectedApp) root.appData = a;
                 root.appLoading = false;
             }
         }
-        onExited: if (appProc.reqSeq === root.appReqSeq) root.appLoading = false
+        onExited: {
+            if (appProc.again) { appProc.again = false; Qt.callLater(root.startApp); return; }
+            if (appProc.wantKey === root.selectedApp) root.appLoading = false;
+        }
     }
 
     Process {

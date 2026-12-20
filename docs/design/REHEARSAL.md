@@ -462,3 +462,17 @@ pocket-dots) and from what the first rehearsal found:
 7. **Rows share edges.** Figures line up in columns with tabular numerals;
    insets are the same on both sides; a row's height comes from its text.
 8. **It holds at 120 %.** Larger text is a setting people use, not a test mode.
+
+## Island exits and Screen Time
+
+Run `bin/kuwai-ui-test --case island-exit --backend x11 --motion full`
+and repeat with `--motion reduced`. Each EXIT_TRACE records the rendered
+width and height, requested width and height, hover, proximity, expansion,
+compact state and hover suppression. An exit must reach its original resting
+size without widening or getting taller along the way. A second check
+previews the hidden activity menu, pins and dismisses it, and restores
+individual items and the whole list.
+
+Run `bin/kuwai-ui-test --case screen-time --backend x11 --text-scale 2` to
+check keyboard paging, a change of rank, app detail, Back and category
+filtering against a synthetic 15-app day. Both cases use a private display.

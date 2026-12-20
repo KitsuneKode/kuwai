@@ -222,3 +222,61 @@ describe("screentime helpers", () => {
         expect(ST.RULE_TEXT).toContain("5 min");
     });
 });
+
+describe("screentime list and detail wording", () => {
+    const row = (key, seconds) => ({ key, label: key, category: "development", seconds });
+
+    test("caps the list and accounts for every app it leaves out", () => {
+        const rows = Array.from({ length: 14 }, (_, i) => row("app" + i, 600 - i * 10));
+        const view = ST.appListView(rows);
+        expect(view.shown.length).toBe(ST.APP_LIST_LIMIT);
+        expect(view.restCount).toBe(2);
+        expect(view.restSeconds).toBe(480 + 470);
+        expect(view.restText).toBe("2 more apps · 15m");
+        expect(ST.appListView(rows.slice(0, 13)).restText).toBe("1 more app · 8m");
+        expect(ST.appListView(rows.slice(0, 3)).restText).toBe("");
+        expect(ST.appListView(null).shown).toEqual([]);
+    });
+
+    test("names the list for its range and filter", () => {
+        expect(ST.appListTitle("day", "")).toBe("Most used");
+        expect(ST.appListTitle("week", "")).toBe("Most used this week");
+        expect(ST.appListTitle("day", "browsing")).toBe("Most used · Browsing");
+    });
+
+    test("an app's detail names the day it shows, not always today", () => {
+        expect(ST.appDetailTitles("day", "Today")).toEqual({ kpi: "Today", chart: "Today by hour", sessions: "Sessions today" });
+        expect(ST.appDetailTitles("day", "Yesterday")).toEqual({ kpi: "Yesterday", chart: "Yesterday by hour", sessions: "Sessions · Yesterday" });
+        expect(ST.appDetailTitles("week", "Sat, Nov 28").chart).toBe("Last 7 days");
+    });
+
+    test("asks for a date only away from today", () => {
+        const iso = offset => "iso" + offset;
+        expect(ST.targetDate(0, "", iso)).toBe("");
+        expect(ST.targetDate(-2, "", iso)).toBe("iso-2");
+        expect(ST.targetDate(-2, "2026-11-28", iso)).toBe("2026-11-28");
+    });
+
+    test("the stats strip is read-only; agent time is toggled from the chart", () => {
+        const kpis = ST.kpiStats("day", ST.emptyDay(), ST.emptyWeek());
+        expect(kpis.every(k => k.interactive === false)).toBe(true);
+    });
+});
+
+test("every recorded category remains selectable and proportional, even below two percent", () => {
+    const apps = ST.CATEGORY_OPTIONS.map(({id}, i) => ({ key:id, category:id, seconds:i ? 1 : 993 }));
+    const chips = ST.categoryChips(apps, 1000);
+    expect(chips.length).toBe(apps.length);
+    expect(chips.reduce((sum,c) => sum + c.ratio, 0)).toBeCloseTo(1, 5);
+    expect(chips.at(-1).ratio).toBeCloseTo(0.001, 5);
+    expect(ST.categoryChips([...apps].reverse(), 1000)).toEqual(chips);
+    for (const c of chips) expect(ST.appRows(apps, 1000, c.id)).toHaveLength(1);
+});
+
+test("successive pages reach every app and the day badge distinguishes a partial day", () => {
+    const apps = Array.from({length:27}, (_,i) => ({seconds:30-i, key:String(i)}));
+    expect(ST.appListView(apps, ST.APP_LIST_LIMIT * 2).restCount).toBe(3);
+    expect(ST.appListView(apps, ST.APP_LIST_LIMIT * 3).shown).toEqual(apps);
+    const day = ST.parseDay({delta_vs_avg_pct:24, delta_basis:"same_time"});
+    expect(ST.deltaBadge("day",day).text).toBe("+24% vs avg by now");
+});

@@ -11,6 +11,7 @@ FocusScope {
     property real maxHeight: Theme.panelMaxH - Theme.sp(120)
     readonly property string view: ScreenTime.view
     readonly property bool inAppDetail: ScreenTime.selectedApp !== ""
+    readonly property bool ready: !st.inAppDetail && st.view === "ready"
     readonly property real rowH: Theme.sp(Theme.rowMin)
     readonly property real timeW: Theme.sp(60)
     readonly property real barTrackW: Theme.sp(64)
@@ -20,9 +21,11 @@ FocusScope {
     property int appKeyIndex: -1
     property string lastKey: ""
     property bool openedByKeys: false
+    property real listScrollY: 0
     function openApp(key, byKeys) {
         st.lastKey = key;
         st.openedByKeys = byKeys;
+        st.listScrollY = bodyFlick.contentY;
         ScreenTime.openApp(key);
     }
 
@@ -30,6 +33,31 @@ FocusScope {
     implicitHeight: Math.min(bodyCol.implicitHeight, Math.max(Theme.sp(180), st.maxHeight))
     height: implicitHeight
     focus: true
+
+    function scrollTo(y) {
+        bodyFlick.contentY = Math.max(0, Math.min(Math.max(0, bodyFlick.contentHeight - bodyFlick.height), y));
+    }
+    function revealSpan(item, dy, h) {
+        if (!item || bodyFlick.height <= 0) return;
+        const top = item.mapToItem(bodyCol, 0, dy).y;
+        const pad = Theme.s2;
+        if (top - pad < bodyFlick.contentY) st.scrollTo(top - pad);
+        else if (top + h + pad > bodyFlick.contentY + bodyFlick.height) st.scrollTo(top + h + pad - bodyFlick.height);
+    }
+    function reveal(item) {
+        if (item) st.revealSpan(item, 0, item.height);
+    }
+    function inBody(item) {
+        for (let p = item; p; p = p.parent) if (p === bodyCol) return true;
+        return false;
+    }
+    readonly property Item focusItem: Window.activeFocusItem
+    onFocusItemChanged: {
+        if (!st.focusItem || !st.inBody(st.focusItem)) return;
+        if (st.focusItem === appListCol && st.appKeyIndex >= 0) st.revealSpan(appListCol, st.appKeyIndex * st.rowH, st.rowH);
+        else st.reveal(st.focusItem);
+    }
+    onAppKeyIndexChanged: if (appListCol.activeFocus && st.appKeyIndex >= 0) st.revealSpan(appListCol, st.appKeyIndex * st.rowH, st.rowH)
 
     function syncInnerBack() {
         if (inAppDetail && visible) {
@@ -42,11 +70,23 @@ FocusScope {
     }
     onInAppDetailChanged: {
         syncInnerBack();
-        if (inAppDetail && openedByKeys) Qt.callLater(() => backBtn.forceActiveFocus(Qt.TabFocusReason));
-        else if (!inAppDetail && openedByKeys) Qt.callLater(() => {
-            const at = ScreenTime.rows.slice(0, 12).findIndex(r => r.key === st.lastKey);
-            st.appKeyIndex = Math.max(0, at);
-            if (appListCol.visible) appListCol.forceActiveFocus(Qt.TabFocusReason);
+        if (inAppDetail) {
+            bodyFlick.contentY = 0;
+            if (openedByKeys) Qt.callLater(() => backBtn.forceActiveFocus(Qt.TabFocusReason));
+            return;
+        }
+        Qt.callLater(() => {
+            if (st.inAppDetail) return;
+            appListCol.forceLayout();
+            bodyCol.forceLayout();
+            st.scrollTo(st.listScrollY);
+            if (!st.openedByKeys) return;
+            const at = ScreenTime.appList.shown.findIndex(r => r.key === st.lastKey);
+            appListCol.selectIndex(Math.max(0, at));
+            if (appListCol.visible) {
+                appListCol.forceActiveFocus(Qt.TabFocusReason);
+                st.revealSpan(appListCol, st.appKeyIndex * st.rowH, st.rowH);
+            }
             st.openedByKeys = false;
         });
     }
@@ -91,40 +131,50 @@ FocusScope {
             id: bodyCol
             width: bodyFlick.width
             spacing: Theme.s3
-
-            Row {
+            Item {
                 id: summaryBar
                 width: parent.width
-                spacing: Theme.s2
                 visible: !st.inAppDetail && (st.view === "ready" || st.view === "loading" || st.view === "empty")
+                readonly property bool stacked: controlsRow.width + Theme.s2 + Theme.sp(150) > width
+                height: stacked
+                    ? totalCol.implicitHeight + Theme.s2 + controlsRow.height
+                    : Math.max(totalCol.implicitHeight, controlsRow.height)
 
                 Column {
                     id: totalCol
-                    width: Math.max(Theme.sp(96), parent.width - controlsRow.width - Theme.s2)
+                    width: summaryBar.stacked ? summaryBar.width : summaryBar.width - controlsRow.width - Theme.s2
+                    y: summaryBar.stacked ? 0 : Math.round((summaryBar.height - implicitHeight) / 2)
                     spacing: Theme.s1 / 2
-                    anchors.verticalCenter: parent.verticalCenter
 
                     Skeleton {
                         visible: st.view === "loading"
                         width: Theme.sp(96); height: Theme.sp(24)
                         phase: st.sheen
                     }
-                    Row {
+                    Item {
+                        id: heroRow
                         visible: st.view === "ready" || st.view === "empty"
                         width: parent.width
-                        spacing: Theme.s2
+                        readonly property bool hasDelta: ScreenTime.delta.text !== ""
+                        readonly property bool badgeBeside: heroTotalLbl.implicitWidth + Theme.s2 + deltaBadge.width <= width
+                        height: hasDelta && !badgeBeside
+                            ? heroTotalLbl.implicitHeight + Theme.s1 + deltaBadge.height
+                            : heroTotalLbl.implicitHeight
                         Label {
                             id: heroTotalLbl
-                            anchors.verticalCenter: parent.verticalCenter
+                            width: Math.min(implicitWidth, parent.width)
+                            elide: Text.ElideRight
                             text: ScreenTime.totalText
                             size: Theme.tTitle1; weight: Theme.wSemibold; rounded: true; tabular: true
                         }
                         Rectangle {
-                            visible: ScreenTime.delta.text !== "" && Theme.textScale < 1.5
-                            anchors.verticalCenter: parent.verticalCenter
+                            id: deltaBadge
+                            visible: heroRow.hasDelta
                             readonly property color dTone: st.toneColor(ScreenTime.delta.tone)
-                            height: Theme.sp(20)
-                            width: Math.min(parent.width - heroTotalLbl.implicitWidth - Theme.s2, deltaLbl.implicitWidth + Theme.s2 * 2)
+                            x: heroRow.badgeBeside ? heroTotalLbl.implicitWidth + Theme.s2 : 0
+                            y: heroRow.badgeBeside ? Math.round((heroTotalLbl.implicitHeight - height) / 2) : heroTotalLbl.implicitHeight + Theme.s1
+                            height: Math.max(Theme.sp(20), deltaLbl.implicitHeight + Theme.s1)
+                            width: Math.min(heroRow.width, deltaLbl.implicitWidth + Theme.s2 * 2)
                             radius: height / 2
                             color: Qt.alpha(dTone, Theme.tintChip)
                             Label {
@@ -149,11 +199,13 @@ FocusScope {
 
                 Row {
                     id: controlsRow
-                    anchors.verticalCenter: parent.verticalCenter
+                    x: summaryBar.stacked ? 0 : summaryBar.width - width
+                    y: summaryBar.stacked ? totalCol.implicitHeight + Theme.s2 : Math.round((summaryBar.height - height) / 2)
                     spacing: Theme.s1
 
                     Ui.Button {
-                        visible: st.view === "ready" && ScreenTime.mode === "day" && Theme.textScale < 1.5
+                        visible: st.view === "ready" && ScreenTime.mode === "day"
+                        anchors.verticalCenter: parent.verticalCenter
                         kind: "quiet"
                         icon: "caret-left"
                         label: "Previous day"
@@ -162,7 +214,8 @@ FocusScope {
                     }
 
                     Ui.Button {
-                        visible: st.view === "ready" && ScreenTime.mode === "day" && ScreenTime.canNextDay && Theme.textScale < 1.5
+                        visible: st.view === "ready" && ScreenTime.mode === "day" && ScreenTime.canNextDay
+                        anchors.verticalCenter: parent.verticalCenter
                         kind: "quiet"
                         icon: "caret-right"
                         label: "Next day"
@@ -172,13 +225,16 @@ FocusScope {
 
                     Segmented {
                         id: rangeSeg
+                        anchors.verticalCenter: parent.verticalCenter
                         width: Math.min(implicitWidth, Theme.sp(136))
+                        label: "Range"
                         options: [{ id: "day", label: "Day" }, { id: "week", label: "Week" }]
                         current: ScreenTime.mode
                         onPicked: id => ScreenTime.setMode(id)
                     }
 
                     Ui.Button {
+                        anchors.verticalCenter: parent.verticalCenter
                         kind: "quiet"
                         icon: ScreenTime.paused ? "play" : "pause"
                         label: ScreenTime.paused ? "Resume tracking" : "Pause tracking"
@@ -187,7 +243,6 @@ FocusScope {
                     }
                 }
             }
-
             Column {
                 visible: !st.inAppDetail && st.view === "loading"
                 width: parent.width
@@ -246,162 +301,80 @@ FocusScope {
                     onActed: ScreenTime.retry()
                 }
             }
-
-            Rectangle {
-                id: kpiStrip
-                visible: !st.inAppDetail && st.view === "ready"
-                width: parent.width
-                height: kpiRow.implicitHeight + Theme.s2 * 2
-                radius: Theme.r2
-                color: Theme.card
-                border.width: 1
-                border.color: Theme.cardEdge
-
-                Row {
-                    id: kpiRow
-                    anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: Theme.s2; rightMargin: Theme.s2 }
-                    readonly property real cellW: Math.max(Theme.sp(44), Math.floor(width / Math.max(1, ScreenTime.kpis.length)))
-
-                    Repeater {
-                        model: ScreenTime.kpis
-                        Item {
-                            id: kpiCell
-                            required property int index
-                            required property var modelData
-                            readonly property bool activeToggle: modelData.interactive && ScreenTime.showAgents
-                            width: kpiRow.cellW
-                            height: kpiCol.implicitHeight
-
-                            Rectangle {
-                                visible: kpiCell.index > 0
-                                x: 0; y: Theme.s1 / 2
-                                width: 1; height: parent.height - Theme.s1
-                                color: Theme.edge(0)
-                            }
-
-                            Column {
-                                id: kpiCol
-                                anchors { left: parent.left; right: parent.right; leftMargin: Theme.s2; rightMargin: Theme.s1 }
-                                spacing: Theme.s1 / 2
-
-                                Row {
-                                    width: parent.width
-                                    spacing: Theme.s1
-                                    Rectangle {
-                                        visible: kpiCell.modelData.id === "agents"
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        width: Theme.s1 + Theme.s1 / 2; height: width; radius: width / 2
-                                        color: kpiCell.activeToggle ? Theme.purple : Theme.textTertiary
-                                    }
-                                    Label {
-                                        width: parent.width - (kpiCell.modelData.id === "agents" ? Theme.s2 + Theme.s1 : 0)
-                                        elide: Text.ElideRight
-                                        text: kpiCell.modelData.label
-                                        size: Theme.tCaption; color: Theme.textTertiary
-                                    }
-                                }
-                                Label {
-                                    width: parent.width
-                                    elide: Text.ElideRight
-                                    text: kpiCell.modelData.value
-                                    size: Theme.tSub; weight: Theme.wSemibold; tabular: true
-                                    color: kpiCell.modelData.id === "agents" && kpiCell.modelData.hasData
-                                        ? (kpiCell.activeToggle ? Theme.purple : Theme.textSecondary)
-                                        : (kpiCell.modelData.id === "focus" && kpiCell.modelData.hasData ? st.toneColor(kpiCell.modelData.tone) : Theme.textPrimary)
-                                }
-                            }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                enabled: kpiCell.modelData.interactive
-                                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                onClicked: ScreenTime.toggleAgents()
-                            }
-                            activeFocusOnTab: kpiCell.modelData.interactive
-                            Keys.onPressed: e => { if (kpiCell.modelData.interactive && (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) { ScreenTime.toggleAgents(); e.accepted = true; } }
-                            FocusRing { cornerRadius: Theme.r1 }
-                            Accessible.role: kpiCell.modelData.interactive ? Accessible.CheckBox : Accessible.StaticText
-                            Accessible.name: kpiCell.modelData.label + " " + kpiCell.modelData.value
-                            Accessible.checkable: kpiCell.modelData.interactive
-                            Accessible.checked: kpiCell.activeToggle
-                            Accessible.onPressAction: if (kpiCell.modelData.interactive) ScreenTime.toggleAgents()
-                        }
-                    }
-                }
-            }
-
-            Flow {
-                visible: !st.inAppDetail && st.view === "ready" && ScreenTime.showAgents && ScreenTime.agentBreakdown.length > 0
-                width: parent.width
-                spacing: Theme.s1
-                Repeater {
-                    model: ScreenTime.agentBreakdown
-                    Rectangle {
-                        required property var modelData
-                        height: Theme.sp(22)
-                        width: Math.min(bodyCol.width, agChipLbl.implicitWidth + Theme.s3 + Theme.s2)
-                        radius: height / 2
-                        color: Qt.alpha(Theme.purple, Theme.tintChip)
-                        Row {
-                            anchors.centerIn: parent
-                            spacing: Theme.s1
-                            Rectangle {
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: Theme.s1; height: width; radius: width / 2
-                                color: Theme.purple
-                            }
-                            Label {
-                                id: agChipLbl
-                                text: modelData.text
-                                size: Theme.tCaption; weight: Theme.wMedium; color: Theme.textPrimary; tabular: true
-                            }
-                        }
-                    }
-                }
-            }
-
             Ui.Card {
                 id: chartCard
-                visible: !st.inAppDetail && st.view === "ready" && ScreenTime.chart.bars.length > 0
+                visible: st.ready && ScreenTime.chart.bars.length > 0
                 width: parent.width
 
                 Column {
                     width: parent.width
                     spacing: Theme.s2
 
-                    Row {
+                    Item {
+                        id: chartHead
                         width: parent.width
-                        spacing: Theme.s2
+                        readonly property bool stacked: chartTitle.implicitWidth + Theme.s2 + chartMetaRow.width > width
+                        height: stacked
+                            ? chartTitle.implicitHeight + Theme.s1 + chartMetaRow.height
+                            : Math.max(chartTitle.implicitHeight, chartMetaRow.height)
                         Label {
-                            width: Math.max(Theme.sp(60), parent.width - chartMetaRow.width - Theme.s2)
-                            anchors.verticalCenter: parent.verticalCenter
+                            id: chartTitle
+                            width: Math.min(implicitWidth, parent.width)
+                            y: chartHead.stacked ? 0 : Math.round((chartHead.height - height) / 2)
                             elide: Text.ElideRight
-                            text: ScreenTime.mode === "week" ? "Daily activity" : "Hourly activity"
+                            text: ScreenTime.mode === "week" ? "Daily activity" : (ScreenTime.dayLabel === "Today" ? "Today by hour" : ScreenTime.dayLabel + " by hour")
                             size: Theme.tFootnote; weight: Theme.wMedium; color: Theme.textTertiary
                         }
                         Row {
                             id: chartMetaRow
-                            anchors.verticalCenter: parent.verticalCenter
+                            x: chartHead.stacked ? 0 : chartHead.width - width
+                            y: chartHead.stacked ? chartTitle.implicitHeight + Theme.s1 : Math.round((chartHead.height - height) / 2)
                             spacing: Theme.s2
 
-                            Row {
-                                visible: ScreenTime.chart.hasAgents && Theme.textScale < 1.5
+                            Rectangle {
+                                id: agentToggle
+                                visible: ScreenTime.chart.hasAgents || !ScreenTime.showAgents
                                 anchors.verticalCenter: parent.verticalCenter
-                                spacing: Theme.s1
-                                Rectangle {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: Theme.s1 + Theme.s1 / 2; height: width; radius: width / 2
-                                    color: ScreenTime.showAgents ? Theme.purple : Theme.textTertiary
+                                height: Math.max(Theme.sp(22), agentToggleLbl.implicitHeight + Theme.s1)
+                                width: agentToggleRow.implicitWidth + Theme.s2 * 2
+                                radius: height / 2
+                                color: agentToggleHover.hovered ? Theme.pillHover : (ScreenTime.showAgents ? Qt.alpha(Theme.purple, Theme.tintChip) : Theme.pill)
+                                Behavior on color { ColorAnimation { duration: Theme.colorMs } }
+                                Row {
+                                    id: agentToggleRow
+                                    anchors.centerIn: parent
+                                    spacing: Theme.s1
+                                    Rectangle {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: Theme.s1 + Theme.s1 / 2; height: width; radius: width / 2
+                                        color: ScreenTime.showAgents ? Theme.purple : Theme.textTertiary
+                                    }
+                                    Label {
+                                        id: agentToggleLbl
+                                        text: "Agents"
+                                        size: Theme.tCaption; weight: Theme.wMedium
+                                        color: ScreenTime.showAgents ? Theme.textPrimary : Theme.textTertiary
+                                    }
                                 }
-                                Label {
-                                    text: "Agents"
-                                    size: Theme.tCaption; weight: Theme.wMedium
-                                    color: ScreenTime.showAgents ? Theme.textSecondary : Theme.textTertiary
+                                HoverHandler { id: agentToggleHover }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    anchors.margins: -Theme.s1
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: ScreenTime.toggleAgents()
                                 }
+                                activeFocusOnTab: visible
+                                Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { ScreenTime.toggleAgents(); e.accepted = true; } }
+                                FocusRing {}
+                                Accessible.role: Accessible.CheckBox
+                                Accessible.name: "Show agent time"
+                                Accessible.checkable: true
+                                Accessible.checked: ScreenTime.showAgents
+                                Accessible.onPressAction: ScreenTime.toggleAgents()
                             }
 
                             Label {
-                                visible: ScreenTime.chart.avgLabel !== "" && Theme.textScale < 1.5
+                                visible: ScreenTime.chart.avgLabel !== ""
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: ScreenTime.chart.avgLabel
                                 size: Theme.tCaption; color: Theme.cyan; tabular: true
@@ -463,19 +436,23 @@ FocusScope {
                             readonly property int count: Math.max(1, ScreenTime.chart.bars.length)
                             readonly property real cellW: Math.max(Theme.s1, (width - spacing * (count - 1)) / count)
                             readonly property var bars: ScreenTime.chart.bars
-                            activeFocusOnTab: ScreenTime.mode === "week" && bars.length > 0
+                            activeFocusOnTab: bars.length > 0
                             Accessible.role: Accessible.List
-                            Accessible.name: "Days this week"
+                            Accessible.name: ScreenTime.mode === "week" ? "Days" : "Hours"
                             Accessible.description: st.hoverIndex >= 0 && bars[st.hoverIndex] ? bars[st.hoverIndex].tip : ""
                             onActiveFocusChanged: {
-                                if (activeFocus && st.hoverIndex < 0) st.hoverIndex = bars.length - 1;
+                                if (activeFocus && st.hoverIndex < 0) {
+                                    const used = bars.map(b => b.seconds > 0 || b.agentSeconds > 0).lastIndexOf(true);
+                                    st.hoverIndex = used >= 0 ? used : bars.length - 1;
+                                }
                                 else if (!activeFocus) st.hoverIndex = -1;
                             }
                             property ListKeys keys: ListKeys {
                                 axis: "horizontal"
                                 count: barsRow.bars.length
                                 current: st.hoverIndex
-                                skip: i => !barsRow.bars[i] || barsRow.bars[i].date === ""
+                                activate: ScreenTime.mode === "week"
+                                skip: i => !barsRow.bars[i] || (ScreenTime.mode === "week" && barsRow.bars[i].date === "")
                                 onMoved: i => st.hoverIndex = i
                                 onActivated: i => ScreenTime.selectDate(barsRow.bars[i].date)
                             }
@@ -589,32 +566,16 @@ FocusScope {
                     }
 
                     Label {
-                        visible: ScreenTime.insightText !== ""
-                        width: parent.width
-                        elide: Text.ElideRight
-                        text: ScreenTime.insightText
-                        size: Theme.tCaption; color: Theme.textSecondary; tabular: true
-                    }
-
-                    Label {
                         visible: ScreenTime.gapText !== ""
                         width: parent.width
-                        elide: Text.ElideRight
+                        wrapMode: Text.WordWrap
                         text: ScreenTime.gapText
                         size: Theme.tCaption; color: Theme.orange
                     }
-
-                    Label {
-                        width: parent.width
-                        wrapMode: Text.WordWrap
-                        text: ScreenTime.ruleText
-                        size: Theme.tCaption; color: Theme.textTertiary
-                    }
                 }
             }
-
             Item {
-                visible: !st.inAppDetail && st.view === "ready" && ScreenTime.categories.length > 0
+                visible: st.ready && ScreenTime.categories.length > 0
                 width: parent.width
                 height: Theme.s1 + Theme.s1 / 2
                 Rectangle {
@@ -629,7 +590,7 @@ FocusScope {
                             model: ScreenTime.categories
                             Rectangle {
                                 required property var modelData
-                                width: Math.max(Theme.s1, (parent.width - Theme.s1 / 2 * Math.max(0, ScreenTime.categories.length - 1)) * modelData.ratio)
+                                width: Math.max(0, parent.width - parent.spacing * (ScreenTime.categories.length - 1)) * modelData.ratio
                                 height: parent.height
                                 radius: height / 2
                                 color: st.toneColor(modelData.tone)
@@ -642,7 +603,7 @@ FocusScope {
 
             Flow {
                 id: catFlow
-                visible: !st.inAppDetail && st.view === "ready" && ScreenTime.categories.length > 0
+                visible: st.ready && ScreenTime.categories.length > 0
                 width: parent.width
                 spacing: Theme.s2
                 property int cursor: -1
@@ -699,28 +660,47 @@ FocusScope {
                     }
                 }
             }
+            Label {
+                visible: appListCol.visible
+                width: parent.width
+                elide: Text.ElideRight
+                text: ScreenTime.listTitle
+                size: Theme.tFootnote; weight: Theme.wMedium; color: Theme.textTertiary
+            }
 
             Column {
                 id: appListCol
-                visible: !st.inAppDetail && st.view === "ready" && ScreenTime.rows.length > 0
+                visible: st.ready && ScreenTime.rows.length > 0
                 width: parent.width
                 spacing: 0
-                readonly property var shown: ScreenTime.rows.slice(0, 12)
+                readonly property var shown: ScreenTime.appList.shown
                 activeFocusOnTab: true
                 Accessible.role: Accessible.List
                 Accessible.name: "Apps"
-                onActiveFocusChanged: if (activeFocus && st.appKeyIndex < 0) st.appKeyIndex = 0
+                property string cursorKey: ""
+                function selectIndex(i) {
+                    const row = shown[i];
+                    cursorKey = row ? row.key : "";
+                    st.appKeyIndex = row ? i : -1;
+                }
+                function keepSelection() {
+                    if (!shown.length) { selectIndex(-1); return; }
+                    const kept = cursorKey ? shown.findIndex(row => row.key === cursorKey) : -1;
+                    selectIndex(kept >= 0 ? kept : 0);
+                }
+                onShownChanged: if (activeFocus || cursorKey) keepSelection()
+                onActiveFocusChanged: if (activeFocus) keepSelection()
                 property ListKeys keys: ListKeys {
                     count: appListCol.shown.length
                     current: st.appKeyIndex
                     labels: i => appListCol.shown[i] ? appListCol.shown[i].label : ""
-                    onMoved: i => st.appKeyIndex = i
-                    onActivated: i => st.openApp(appListCol.shown[i].key, true)
+                    onMoved: i => appListCol.selectIndex(i)
+                    onActivated: i => { if (appListCol.shown[i]) st.openApp(appListCol.shown[i].key, true); }
                 }
                 Keys.onPressed: e => { if (keys.handle(e)) e.accepted = true; }
 
                 Repeater {
-                    model: ScreenTime.rows.slice(0, 12)
+                    model: appListCol.shown
 
                     delegate: Item {
                         id: appRow
@@ -809,8 +789,146 @@ FocusScope {
                         }
                     }
                 }
+
+
+                Ui.Button {
+                    visible: ScreenTime.appList.restCount > 0
+                    width: parent.width
+                    kind: "quiet"
+                    icon: "caret-down"
+                    text: ScreenTime.appList.restCount > ScreenTime.pageSize ? "Show next " + ScreenTime.pageSize + " · " + ScreenTime.appList.restCount + " remaining" : "Show " + ScreenTime.appList.restText
+                    elideText: true
+                    onClicked: {
+                        const start = appListCol.shown.length;
+                        ScreenTime.moreApps();
+                        appListCol.forceLayout();
+                        bodyCol.forceLayout();
+                        appListCol.selectIndex(start);
+                        appListCol.forceActiveFocus(Qt.TabFocusReason);
+                        st.revealSpan(appListCol, start * st.rowH, st.rowH);
+                    }
+                }
+            }
+            Rectangle {
+                id: kpiStrip
+                visible: st.ready
+                width: parent.width
+                height: kpiRow.implicitHeight + Theme.s2 * 2
+                radius: Theme.r2
+                color: Theme.card
+                border.width: 1
+                border.color: Theme.cardEdge
+
+                Grid {
+                    id: kpiRow
+                    anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: Theme.s2; rightMargin: Theme.s2 }
+                    readonly property int count: Math.max(1, ScreenTime.kpis.length)
+                    columns: width / count < Theme.sp(88) ? Math.ceil(count / 2) : count
+                    rowSpacing: Theme.s2
+                    readonly property real cellW: Math.floor(width / Math.max(1, columns))
+
+                    Repeater {
+                        model: ScreenTime.kpis
+                        Item {
+                            id: kpiCell
+                            required property int index
+                            required property var modelData
+                            readonly property bool activeToggle: ScreenTime.showAgents
+                            width: kpiRow.cellW
+                            height: kpiCol.implicitHeight
+
+                            Rectangle {
+                                visible: kpiCell.index % kpiRow.columns > 0
+                                x: 0; y: Theme.s1 / 2
+                                width: 1; height: parent.height - Theme.s1
+                                color: Theme.edge(0)
+                            }
+
+                            Column {
+                                id: kpiCol
+                                anchors { left: parent.left; right: parent.right; leftMargin: Theme.s2; rightMargin: Theme.s1 }
+                                spacing: Theme.s1 / 2
+
+                                Row {
+                                    width: parent.width
+                                    spacing: Theme.s1
+                                    Rectangle {
+                                        visible: kpiCell.modelData.id === "agents"
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        width: Theme.s1 + Theme.s1 / 2; height: width; radius: width / 2
+                                        color: kpiCell.activeToggle ? Theme.purple : Theme.textTertiary
+                                    }
+                                    Label {
+                                        width: parent.width - (kpiCell.modelData.id === "agents" ? Theme.s2 + Theme.s1 : 0)
+                                        elide: Text.ElideRight
+                                        text: kpiCell.modelData.label
+                                        size: Theme.tCaption; color: Theme.textTertiary
+                                    }
+                                }
+                                Label {
+                                    width: parent.width
+                                    elide: Text.ElideRight
+                                    text: kpiCell.modelData.value
+                                    size: Theme.tSub; weight: Theme.wSemibold; tabular: true
+                                    color: kpiCell.modelData.id === "agents" && kpiCell.modelData.hasData
+                                        ? (kpiCell.activeToggle ? Theme.purple : Theme.textSecondary)
+                                        : (kpiCell.modelData.id === "focus" && kpiCell.modelData.hasData ? st.toneColor(kpiCell.modelData.tone) : Theme.textPrimary)
+                                }
+                            }
+
+                            Accessible.role: Accessible.StaticText
+                            Accessible.name: kpiCell.modelData.label + " " + kpiCell.modelData.value
+                        }
+                    }
+                }
             }
 
+            Label {
+                visible: st.ready && ScreenTime.insightText !== ""
+                width: parent.width
+                wrapMode: Text.WordWrap
+                text: ScreenTime.insightText
+                size: Theme.tCaption; color: Theme.textSecondary; tabular: true
+            }
+            Flow {
+                visible: st.ready && ScreenTime.showAgents && ScreenTime.agentBreakdown.length > 0
+                width: parent.width
+                spacing: Theme.s1
+                Repeater {
+                    model: ScreenTime.agentBreakdown
+                    Rectangle {
+                        required property var modelData
+                        height: Math.max(Theme.sp(22), agChipLbl.implicitHeight + Theme.s1)
+                        width: Math.min(bodyCol.width, agChipLbl.implicitWidth + Theme.s3 + Theme.s2)
+                        radius: height / 2
+                        color: Qt.alpha(Theme.purple, Theme.tintChip)
+                        Row {
+                            anchors.centerIn: parent
+                            spacing: Theme.s1
+                            Rectangle {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: Theme.s1; height: width; radius: width / 2
+                                color: Theme.purple
+                            }
+                            Label {
+                                id: agChipLbl
+                                width: Math.min(implicitWidth, bodyCol.width - Theme.s3 - Theme.s2)
+                                elide: Text.ElideRight
+                                text: modelData.text
+                                size: Theme.tCaption; weight: Theme.wMedium; color: Theme.textPrimary; tabular: true
+                            }
+                        }
+                    }
+                }
+            }
+
+            Label {
+                visible: st.ready
+                width: parent.width
+                wrapMode: Text.WordWrap
+                text: ScreenTime.ruleText
+                size: Theme.tCaption; color: Theme.textTertiary
+            }
             Column {
                 id: appDetailCol
                 visible: st.inAppDetail
@@ -821,61 +939,73 @@ FocusScope {
                 readonly property string iconPath: entry && entry.icon ? NotifAdapters.iconSource(entry.icon) : ""
                 readonly property color appTone: st.toneColor(ScreenTime.appCategoryTone)
 
-                Row {
+                Item {
+                    id: detailHead
                     width: parent.width
-                    spacing: Theme.s2
+                    readonly property real fixedW: backBtn.width + Theme.rowMark + Theme.s2 * 2
+                    readonly property bool stacked: width - fixedW - detailSeg.width - Theme.s2 < Theme.sp(120)
+                    height: stacked ? headRow.height + Theme.s2 + detailSeg.height : Math.max(headRow.height, detailSeg.height)
 
-                    Ui.Button {
-                        id: backBtn
-                        anchors.verticalCenter: parent.verticalCenter
-                        kind: "quiet"
-                        icon: "caret-left"
-                        label: "Back to Screen Time"
-                        onClicked: ScreenTime.closeApp()
-                    }
+                    Row {
+                        id: headRow
+                        width: parent.width
+                        y: detailHead.stacked ? 0 : Math.round((detailHead.height - height) / 2)
+                        spacing: Theme.s2
 
-                    Item {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: Theme.rowMark; height: Theme.rowMark
-                        IconImage { anchors.fill: parent; visible: appDetailCol.iconPath !== ""; source: appDetailCol.iconPath; asynchronous: true }
-                        Rectangle {
-                            visible: appDetailCol.iconPath === ""
-                            anchors.fill: parent
-                            radius: Theme.r1
-                            color: Qt.alpha(appDetailCol.appTone, Theme.tintChip)
-                            Label {
-                                anchors.centerIn: parent
-                                text: appDetailCol.displayName.slice(0, 1).toUpperCase()
-                                size: Theme.tBody; weight: Theme.wSemibold; color: appDetailCol.appTone
+                        Ui.Button {
+                            id: backBtn
+                            anchors.verticalCenter: parent.verticalCenter
+                            kind: "quiet"
+                            icon: "caret-left"
+                            label: "Back to Screen Time"
+                            onClicked: ScreenTime.closeApp()
+                        }
+
+                        Item {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Theme.rowMark; height: Theme.rowMark
+                            IconImage { anchors.fill: parent; visible: appDetailCol.iconPath !== ""; source: appDetailCol.iconPath; asynchronous: true }
+                            Rectangle {
+                                visible: appDetailCol.iconPath === ""
+                                anchors.fill: parent
+                                radius: Theme.r1
+                                color: Qt.alpha(appDetailCol.appTone, Theme.tintChip)
+                                Label {
+                                    anchors.centerIn: parent
+                                    text: appDetailCol.displayName.slice(0, 1).toUpperCase()
+                                    size: Theme.tBody; weight: Theme.wSemibold; color: appDetailCol.appTone
+                                }
                             }
                         }
-                    }
 
-                    Column {
-                        width: Math.max(Theme.sp(80), parent.width - backBtn.width - Theme.rowMark - detailSeg.width - Theme.s2 * 3)
-                        anchors.verticalCenter: parent.verticalCenter
-                        spacing: Theme.s1 / 2
-                        Label {
-                            width: parent.width
-                            elide: Text.ElideRight
-                            text: appDetailCol.displayName
-                            size: Theme.tHeadline; weight: Theme.wSemibold
-                        }
-                        Label {
-                            width: parent.width
-                            elide: Text.ElideRight
-                            text: ScreenTime.appData.overLimit
-                                ? ScreenTime.appCategoryLabel + " · Over " + ScreenTime.appLimitText + " limit"
-                                : ScreenTime.appCategoryLabel
-                            size: Theme.tCaption
-                            color: ScreenTime.appData.overLimit ? Theme.orange : Theme.textTertiary
+                        Column {
+                            width: Math.max(Theme.sp(60), detailHead.width - detailHead.fixedW - (detailHead.stacked ? 0 : detailSeg.width + Theme.s2))
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: Theme.s1 / 2
+                            Label {
+                                width: parent.width
+                                elide: Text.ElideRight
+                                text: appDetailCol.displayName
+                                size: Theme.tHeadline; weight: Theme.wSemibold
+                            }
+                            Label {
+                                width: parent.width
+                                elide: Text.ElideRight
+                                text: ScreenTime.appData.overLimit
+                                    ? ScreenTime.appCategoryLabel + " · Over " + ScreenTime.appLimitText + " limit"
+                                    : ScreenTime.appCategoryLabel
+                                size: Theme.tCaption
+                                color: ScreenTime.appData.overLimit ? Theme.orange : Theme.textTertiary
+                            }
                         }
                     }
 
                     Segmented {
                         id: detailSeg
-                        anchors.verticalCenter: parent.verticalCenter
+                        x: detailHead.stacked ? 0 : detailHead.width - width
+                        y: detailHead.stacked ? headRow.height + Theme.s2 : Math.round((detailHead.height - height) / 2)
                         width: Math.min(implicitWidth, Theme.sp(124))
+                        label: "Range"
                         options: [{ id: "day", label: "Day" }, { id: "week", label: "Week" }]
                         current: ScreenTime.mode
                         onPicked: id => ScreenTime.setMode(id)
@@ -893,11 +1023,11 @@ FocusScope {
                     Row {
                         id: appKpiRow
                         anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: Theme.s2; rightMargin: Theme.s2 }
-                        readonly property real cellW: Math.max(Theme.sp(48), Math.floor(width / 3))
+                        readonly property real cellW: Math.floor(width / 3)
 
                         Repeater {
                             model: [
-                                { label: "Today", value: ScreenTime.appTodayText, warn: ScreenTime.appData.overLimit },
+                                { label: ScreenTime.appTitles.kpi, value: ScreenTime.appTodayText, warn: ScreenTime.appData.overLimit },
                                 { label: "Daily avg", value: ScreenTime.appAvgText, warn: false },
                                 { label: "Sessions", value: String(ScreenTime.appData.sessionCount), warn: false },
                             ]
@@ -934,14 +1064,17 @@ FocusScope {
 
                         Row {
                             width: parent.width
+                            spacing: Theme.s2
                             Label {
-                                width: Math.max(Theme.sp(60), parent.width - appPeakLbl.implicitWidth - Theme.s2)
+                                width: Math.max(Theme.sp(60), parent.width - appPeakLbl.width - Theme.s2)
                                 elide: Text.ElideRight
-                                text: ScreenTime.mode === "week" ? "7-day usage" : "Today by hour"
+                                text: ScreenTime.appTitles.chart
                                 size: Theme.tFootnote; weight: Theme.wMedium; color: Theme.textTertiary
                             }
                             Label {
                                 id: appPeakLbl
+                                width: Math.min(implicitWidth, parent.width / 2)
+                                elide: Text.ElideRight
                                 text: ScreenTime.appChart.limitLabel !== "" ? ScreenTime.appChart.limitLabel : (ScreenTime.appChart.peakLabel !== "" ? "Peak " + ScreenTime.appChart.peakLabel : "")
                                 size: Theme.tCaption
                                 color: ScreenTime.appChart.limitLabel !== "" ? Theme.orange : Theme.textTertiary
@@ -1068,8 +1201,8 @@ FocusScope {
                                 required property int index
                                 FocusRing { focusOf: limFlow; visible: shown && limFlow.cursor === limChip.index }
                                 readonly property bool selected: ScreenTime.appLimitPreset === modelData.id
-                                height: Theme.sp(26)
                                 width: limLbl.implicitWidth + Theme.s3 * 2
+                                height: Math.max(Theme.sp(26), limLbl.implicitHeight + Theme.s1 * 2)
                                 radius: height / 2
                                 color: selected ? Theme.orange : limHover.hovered ? Theme.pillHover : Theme.pill
                                 Label {
@@ -1131,8 +1264,8 @@ FocusScope {
                                 FocusRing { focusOf: catPickFlow; visible: shown && catPickFlow.cursor === catPick.index }
                                 readonly property bool selected: ScreenTime.appData.category === modelData.id
                                 readonly property color tone: st.toneColor(modelData.tone)
-                                height: Theme.sp(26)
-                                width: catPickLbl.implicitWidth + Theme.s3 * 2
+                                width: Math.min(catPickFlow.width, catPickLbl.implicitWidth + Theme.s3 * 2)
+                                height: Math.max(Theme.sp(26), catPickLbl.implicitHeight + Theme.s1 * 2)
                                 radius: height / 2
                                 color: selected ? tone : catPickHover.hovered ? Theme.pillHover : Qt.alpha(tone, Theme.tintChip)
                                 Label {
@@ -1164,7 +1297,7 @@ FocusScope {
                     width: parent.width
                     spacing: Theme.s1
                     Label {
-                        text: "Recent sessions today"
+                        text: ScreenTime.appTitles.sessions
                         size: Theme.tFootnote; weight: Theme.wMedium; color: Theme.textTertiary
                     }
                     Repeater {

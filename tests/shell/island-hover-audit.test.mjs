@@ -212,6 +212,7 @@ describe("intentional keyboard access via Super+Alt+I without hover stealing key
 describe("hidden capsule menu with names and selective restore", () => {
     test("IslandSplit names hidden capsules and restores a single key selectively", () => {
         const scope = {
+            stackOf: () => null,
             agentsMasked: true,
             agentsPresent: true,
             agentsHiddenKey: "needs:1",
@@ -304,6 +305,43 @@ describe("hidden capsule menu with names and selective restore", () => {
         expect(glanceSrc).toContain("HiddenCapsules {");
         const hidden = read("shell/modules/island/HiddenCapsules.qml");
         expect(hidden).toContain("anchorItem: chip");
-        expect(hidden).toContain("onClicked: menu.open = !menu.open");
+        expect(hidden).toContain("onClicked: menu.togglePinned(false)");
+    });
+});
+
+describe("provider rings share the lower row with the actual side content", () => {
+    const { rowPosition } = functions("shell/modules/island/IslandHover.qml", ["rowPosition"], {});
+    const { providerRings } = functions("shell/modules/island/HoverMediaRow.qml", ["providerRings"], {});
+
+    test("unequal sides let the lower row use free space without moving the clock", () => {
+        const width = 1080, pad = 44, left = 155, right = 307, middle = 513;
+        const x = rowPosition(width, middle, left, right, pad, false);
+        expect(x).toBeGreaterThanOrEqual(pad + left);
+        expect(x + middle).toBeLessThanOrEqual(width - pad - right);
+        expect(rowPosition(width, 400, 100, 100, pad, false)).toBe(340);
+        expect(rowPosition(640, 560, 200, 180, pad, true)).toBe(40);
+    });
+
+    test("changing quota and account ties never reorder providers or change a click's destination", () => {
+        const providers = [{driver:"a"},{driver:"b"}];
+        const a = {pid:"a",id:"a1",worst:0.4};
+        const b = {pid:"b",id:"b1",worst:0.1};
+        const c = {pid:"a",id:"a2",worst:0.3};
+        expect(providerRings([b,c,a],providers)).toEqual([c,b]);
+        c.worst = a.worst;
+        expect(providerRings([c,b,a],providers)).toEqual([a,b]);
+        expect(providerRings([a,c,b],providers)).toEqual([a,b]);
+    });
+
+    test("clicking a preview pins it and another click dismisses it", () => {
+        const state = {open:true,preview:true,close(){ this.open = false; },openByKeys(){this.open = true;}};
+        const menu = functions("shell/components/TrayMenu.qml", ["togglePinned"], state);
+        menu.togglePinned(false);
+        expect(menu.preview).toBe(false);
+        expect(menu.open).toBe(true);
+        menu.togglePinned(false);
+        expect(menu.open).toBe(false);
+        menu.togglePinned(true);
+        expect(menu.open).toBe(true);
     });
 });

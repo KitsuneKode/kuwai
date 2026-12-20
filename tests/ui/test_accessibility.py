@@ -337,6 +337,7 @@ USE = re.compile(r"\bAccessible\.([a-zA-Z]\w*)")
 SIGNALS = {"onPressAction", "onToggleAction", "onIncreaseAction", "onDecreaseAction",
            "onScrollUpAction", "onScrollDownAction", "onScrollLeftAction", "onScrollRightAction",
            "onPreviousPageAction", "onNextPageAction", "onShowOnScreenAction"}
+METHODS = {"announce"}
 
 
 def used_names():
@@ -356,9 +357,10 @@ def test_every_accessible_name_used_exists_in_qt():
     for p in sorted(props):
         if p in SIGNALS:
             lines.append(f"Accessible.{p}: {{}}")
-        elif p not in ("labelledBy", "labelFor"):
+        elif p not in ("labelledBy", "labelFor", *METHODS):
             lines.append(f"Accessible.{p}: {values.get(p, 'true')}")
-    checks = " && ".join(f"typeof Accessible.{r} === 'number'" for r in sorted(roles)) or "true"
+    checks = " && ".join([f"typeof Accessible.{r} === 'number'" for r in sorted(roles)]
+                         + [f"typeof Accessible.{m} === 'function'" for m in sorted(props & METHODS)]) or "true"
     qml = ("import QtQuick\nItem {\n    " + "\n    ".join(lines) +
            f"\n    Component.onCompleted: {{ console.log(({checks}) ? 'A11Y_OK' : 'A11Y_BAD_ROLE'); Qt.quit() }}\n}}\n")
     with tempfile.TemporaryDirectory() as tmp:

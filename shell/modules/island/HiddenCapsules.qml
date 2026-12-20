@@ -6,6 +6,7 @@ Pressable {
     id: chip
     required property var bar
     property bool compact: false
+    readonly property alias popup: menu
     readonly property bool hot: pointer.containsMouse || menu.open
     property bool byKeys: false
     visible: bar.splitHasHidden
@@ -16,8 +17,19 @@ Pressable {
     label: "Show hidden activity"
     Accessible.role: Accessible.ButtonMenu
     Accessible.description: (bar.splitHiddenItems || []).map(h => h.name || h.title).filter(Boolean).join(", ")
-    onActivated: { byKeys = true; menu.openByKeys(); }
-    onKeyPressed: e => { if (e.key === Qt.Key_Down) { e.accepted = true; chip.activate(); } }
+    Accessible.expanded: menu.open
+    Accessible.expandable: true
+    onActivated: { byKeys = true; menu.togglePinned(true); }
+    Timer {
+        interval: Math.max(80, Settings.hoverDelay)
+        running: chip.visible && pointer.containsMouse && !pointer.pressed && !menu.open && !chip.waitForLeave
+        onTriggered: menu.showPreview()
+    }
+    property bool waitForLeave: false
+    onKeyPressed: e => {
+        if (e.key === Qt.Key_Escape && menu.open) { menu.close(); e.accepted = true; }
+        else if (e.key === Qt.Key_Down) { e.accepted = true; if (!e.isAutoRepeat) chip.activate(); }
+    }
     Rectangle {
         anchors.fill: parent
         radius: height / 2
@@ -49,18 +61,26 @@ Pressable {
         hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         cursorShape: Qt.PointingHandCursor
-        onClicked: menu.open = !menu.open
+        onExited: chip.waitForLeave = false
+        onClicked: menu.togglePinned(false)
     }
     TrayMenu {
         id: menu
+        sticky: true
         anchorItem: chip
         anchorHovered: pointer.containsMouse
         window: chip.bar
         items: chip.hiddenMenuItems(chip.bar.splitHiddenItems, k => chip.bar.restoreOneSplit(k), () => chip.bar.restoreSplit())
-        onClosed: if (chip.byKeys) { chip.byKeys = false; if (chip.visible) chip.forceActiveFocus(Qt.TabFocusReason); }
+        onClosed: {
+            chip.waitForLeave = pointer.containsMouse;
+            if (chip.byKeys) {
+                chip.byKeys = false;
+                if (chip.visible) chip.forceActiveFocus(Qt.TabFocusReason);
+                else if (chip.bar.peekKeysHere && chip.bar.hoverLoader?.item) Qt.callLater(chip.bar.hoverLoader.item.focusFirst);
+            }
+        }
     }
     onVisibleChanged: if (!visible) menu.open = false
-    Tip { text: chip.Accessible.description; shown: pointer.containsMouse && !menu.open; below: true }
     function hiddenMenuItems(items, onRestoreOne, onRestoreAll) {
         const list = Array.isArray(items) ? items : [];
         if (!list.length) return [];
@@ -70,14 +90,14 @@ Pressable {
             const state = h.state && h.state !== "Hidden" ? " · " + h.state : "";
             out.push({
                 text: label + state,
-                icon: h.icon || "eye",
+                symbol: h.icon || "eye",
                 keepOpen: list.length > 1,
                 triggered: () => onRestoreOne(h.key)
             });
         }
         if (list.length > 1) {
             out.push({ isSeparator: true });
-            out.push({ text: "Show all hidden", icon: "eye", triggered: () => onRestoreAll() });
+            out.push({ text: "Show all hidden", symbol: "eye", triggered: () => onRestoreAll() });
         }
         return out;
     }

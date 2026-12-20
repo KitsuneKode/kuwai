@@ -139,7 +139,11 @@ Item {
     function endProc(r, force, held) {
         if (!r || r.kind !== "proc" || procEnd.running) return;
         const p = r.proc, how = ProcRows.endKind(p);
-        if (how === "none") { launcher.procNote = r.name + (p.protected ? " · your session needs it" : p.pid ? " · it isn't yours" : " · its owner is hidden"); return; }
+        if (how === "none") {
+            const note = r.name + (p.protected ? " · your session needs it" : p.pid ? " · it isn't yours" : " · its owner is hidden");
+            if (launcher.procNote === note) launcher.say(note); else launcher.procNote = note;
+            return;
+        }
         if ((how === "hold" || force) && !held) return;
         procEnd.who = r.name;
         launcher.endedPid = p.pid;

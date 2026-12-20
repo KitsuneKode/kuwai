@@ -9,6 +9,7 @@ Row {
 
     required property var host
     property var tight: []
+    readonly property int ringSize: Theme.sp(Theme.statRingSize)
     readonly property alias agents: agents
     readonly property real machineWidth: machine.width
     readonly property real minAgentWidth: agents.moreW
@@ -52,12 +53,12 @@ Row {
             visible: opacity > 0.01
             Behavior on opacity { NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
             StatRing {
-                value: SystemStats.cpu; label: "CPU"; size: Theme.statRingSize
+                value: SystemStats.cpu; label: "CPU"; size: row.ringSize
                 HoverHandler { id: h1 }
                 Tip { text: SystemStats.cores.length + " threads · load " + (SystemStats.load.split(" ")[0] || "–"); shown: h1.hovered }
             }
             StatRing {
-                value: SystemStats.mem; label: "Memory"; size: Theme.statRingSize
+                value: SystemStats.mem; label: "Memory"; size: row.ringSize
                 HoverHandler { id: h2 }
                 Tip { text: SystemStats.bytes(SystemStats.memUsed) + " of " + SystemStats.bytes(SystemStats.memTotal) + (SystemStats.swapUsed > 1073741824 ? " · swap " + SystemStats.bytes(SystemStats.swapUsed) : ""); shown: h2.hovered }
             }
@@ -71,13 +72,13 @@ Row {
             visible: opacity > 0.01
             Behavior on opacity { NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
             StatRing {
-                value: SystemStats.gpuRead ? SystemStats.gpu : 0; label: "GPU"; size: Theme.statRingSize
+                value: SystemStats.gpuRead ? SystemStats.gpu : 0; label: "GPU"; size: row.ringSize
                 text: SystemStats.gpuState === "suspended" ? "off" : !SystemStats.gpuRead ? "–" : Math.round(SystemStats.gpu * 100) + "%"
                 HoverHandler { id: h3 }
                 Tip { text: SystemStats.gpuState === "suspended" ? "NVIDIA asleep · Intel drives the screens" : !SystemStats.gpuRead ? "NVIDIA: no reading · Intel " + SystemStats.igpuMHz + " MHz" : "NVIDIA " + SystemStats.gpuTemp + "° · " + Math.round(SystemStats.gpuPower) + " W · Intel " + SystemStats.igpuMHz + " MHz"; shown: h3.hovered }
             }
             StatRing {
-                value: Math.min(1, SystemStats.cpuTemp / (SystemStats.cpuTempCrit || 100)); label: "Temp"; size: Theme.statRingSize
+                value: Math.min(1, SystemStats.cpuTemp / (SystemStats.cpuTempCrit || 100)); label: "Temp"; size: row.ringSize
                 text: SystemStats.cpuTemp ? SystemStats.cpuTemp + "°" : "–"
                 color: SystemStats.tempTone(SystemStats.cpuTemp) === "hot" ? Theme.red : SystemStats.tempTone(SystemStats.cpuTemp) === "warm" ? Theme.orange : Theme.green
                 HoverHandler { id: h4 }
@@ -101,7 +102,7 @@ Row {
         id: agents
         visible: row.host.agentsHere && all.length > 0
         readonly property var all: row.tight
-        readonly property int col: Math.max(Theme.statRingSize + Theme.s5 + 2, Theme.sp(56))
+        readonly property int col: Math.max(row.ringSize + Theme.s2, Theme.sp(56))
         readonly property int itemGap: Theme.s2
         TextMetrics {
             id: moreMeasure
@@ -110,7 +111,7 @@ Row {
             font.pixelSize: Math.round(Theme.tFootnote * Theme.textScale)
             font.features: Theme.numeralFeatures(false, true)
         }
-        readonly property real morePillW: Math.max(Theme.statRingSize, Math.ceil(moreMeasure.advanceWidth) + Theme.s3)
+        readonly property real morePillW: Math.max(row.ringSize, Math.ceil(moreMeasure.advanceWidth) + Theme.s3)
         readonly property real moreW: Math.max(col, morePillW)
         readonly property real availW: Math.max(0, row.host.agentAvailW - machine.width - 2 * row.spacing - 1)
         readonly property var fit: row.fitAgentSlots(all.length, availW, col, itemGap, moreW)
@@ -119,7 +120,7 @@ Row {
         readonly property int overflowCount: fit.overflow
         readonly property string overflowText: overflowCount > 0 ? ("+" + overflowCount + " more in Usage" + (overflowAgents.length ? " · " + overflowAgents.map(e => e.n > 1 ? e.name : e.label).join(", ") : "")) : ""
         width: fit.width
-        height: Theme.statRingSize + Theme.sp(18)
+        height: row.ringSize + Theme.sp(18)
         property var hot: null
         property bool overflowHot: false
         function line(w) {
@@ -130,23 +131,23 @@ Row {
             id: agentsRow
             spacing: agents.itemGap
             Repeater {
-                model: ScriptModel { values: agents.visibleAgents; objectProp: "id" }
+                model: ScriptModel { values: agents.visibleAgents; objectProp: "pid" }
                 delegate: Item {
                     id: ag
                     required property var modelData
-                    readonly property var e: modelData
+                    readonly property var e: agents.visibleAgents.find(a => a.pid === modelData.pid) || modelData
                     width: agents.col
                     height: agents.height
                     activeFocusOnTab: visible
-                    readonly property real rx: (width - Theme.statRingSize) / 2
-                    function ink(w) { return !w ? Theme.track : w.out ? Theme.red : w.near ? Theme.orange : Theme.accent; }
+                    readonly property real rx: (width - row.ringSize) / 2
+                    function ink(w) { return !w ? Theme.track : w.out ? Theme.activityCritical : w.near ? Theme.activityWarning : Theme.activityWorking; }
                     function openUsage() { Limits.usageTab = ag.e.pid; Island.open("usage", row.host.bar.screenName, row.host.openVia, "island"); }
                     onActiveFocusChanged: agents.hot = activeFocus ? ag.e : (agents.hot === ag.e ? null : agents.hot)
                     function activateFromKey() { openUsage() }
                     FocusRing { cornerRadius: Theme.r2 }
                     StatRing {
                         x: ag.rx
-                        size: Theme.statRingSize; stroke: 3
+                        size: row.ringSize; stroke: 3
                         value: ag.e.session ? Math.max(0, ag.e.session.left) : 0
                         color: ag.ink(ag.e.session)
                         text: ""; label: ""
@@ -154,7 +155,7 @@ Row {
                     StatRing {
                         visible: !!ag.e.weekly
                         x: ag.rx + 6; y: 6
-                        size: Theme.statRingSize - 12; stroke: 2.5
+                        size: row.ringSize - 12; stroke: 2.5
                         value: ag.e.weekly ? Math.max(0, ag.e.weekly.left) : 0
                         color: ag.ink(ag.e.weekly)
                         text: ""; label: ""
@@ -162,7 +163,7 @@ Row {
                     }
                     Label {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        y: Theme.statRingSize + Theme.s1
+                        y: row.ringSize + Theme.s1
                         width: Math.min(implicitWidth, ag.width)
                         horizontalAlignment: Text.AlignHCenter
                         elide: Text.ElideRight
@@ -170,10 +171,10 @@ Row {
                         size: Theme.tFootnote; weight: Theme.wMedium; color: Theme.textSecondary
                     }
                     Image {
-                        x: ag.rx + (Theme.statRingSize - width) / 2; y: (Theme.statRingSize - height) / 2
-                        width: 12; height: 12
+                        x: ag.rx + (row.ringSize - width) / 2; y: (row.ringSize - height) / 2
+                        width: Theme.sp(12); height: width
                         source: ag.e.brand
-                        sourceSize: Qt.size(24, 24)
+                        sourceSize: Qt.size(width * 2, height * 2)
                         asynchronous: true
                     }
                     HoverHandler {
@@ -201,7 +202,7 @@ Row {
                 Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: agents.morePillW
-                    height: Theme.statRingSize
+                    height: row.ringSize
                     radius: height / 2
                     color: moreAgents.hot ? Theme.wash(4) : Theme.wash(2)
                     border.width: 1
@@ -221,7 +222,7 @@ Row {
                 }
                 Label {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    y: Theme.statRingSize + Theme.s1
+                    y: row.ringSize + Theme.s1
                     width: Math.min(implicitWidth, moreAgents.width)
                     horizontalAlignment: Text.AlignHCenter
                     elide: Text.ElideRight

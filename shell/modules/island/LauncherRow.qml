@@ -219,6 +219,7 @@ Item {
                 Component.onCompleted: if (mine) launcher.holdPill = endPill
                 Component.onDestruction: if (launcher.holdPill === endPill) launcher.holdPill = null
                 onHoldingChanged: if (!holding && !fired) launcher.holdForce = false
+                onActiveFocusChanged: if (activeFocus) launcher.focusField()
                 onConfirmed: {
                     if (hint.removes) { launcher.runPkg(row.modelData, true); return; }
                     launcher.endProc(row.modelData, launcher.holdForce, true);

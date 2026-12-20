@@ -185,6 +185,7 @@ FocusScope {
     property bool pkgDone: true
     property bool pkgFresh: false
     property string pkgNote: ""
+    onPkgNoteChanged: say(pkgNote)
     onPkgQueryChanged: { pkgNote = ""; pkgLoaded = false; if (pkgMode) sources.pkgSoon.restart(); }
     function runPkg(r, held) {
         const p = r.pkg;
@@ -225,6 +226,8 @@ FocusScope {
     function pickTabTo(id) {
         if (!pickerMode || id === pickTab) return;
         pickerChoice = id;
+        const tab = Modes.PICKER_TABS.find(t => t.id === id);
+        if (tab) say(tab.label);
         const text = Modes.switchPicker(query, id);
         const at = field.cursorPosition - (field.text.length - text.length);
         field.text = text;
@@ -271,6 +274,7 @@ FocusScope {
     property Item holdPill: null
     readonly property bool holding: !!holdPill && holdPill.holding
     property string procNote: ""
+    onProcNoteChanged: say(procNote)
     onProcQueryChanged: if (!procStaged) { procNote = ""; procLoaded = false; if (procMode) sources.procSoon.restart(); }
     onProcModeChanged: if (procMode && !procStaged) { procLoaded = false; sources.procSoon.restart(); }
     readonly property var verbs: Modes.VERBS
@@ -372,7 +376,7 @@ FocusScope {
         }
         if (pkgMode) {
             const n = pkgQuery.trim();
-            if (pkgNote) out.push({ kind: "tips", name: "", sub: pkgNote, tips: [] });
+            if (pkgNote) out.push({ kind: "tips", name: "", sub: pkgNote, tips: [], note: true });
             if (n.length < 2) out.push({ kind: "tips", name: "", prefix: "+ ", sub: "Type a package name: Arch, the AUR and Flatpak", tips: ["+ firefox", "+ ripgrep", "+ obs"] });
             else if (!pkgLoaded) out.push({ kind: "tips", name: "", sub: "Searching…", tips: [] });
             else if (!pkgHits.length && pkgDone) return out;
@@ -392,7 +396,7 @@ FocusScope {
         if (procMode) {
             const n = procQuery.trim();
             const port = /^:?\d{1,5}$/.test(n);
-            if (procNote) out.push({ kind: "tips", name: "", sub: procNote, tips: [] });
+            if (procNote) out.push({ kind: "tips", name: "", sub: procNote, tips: [], note: true });
             if (!procLoaded) out.push({ kind: "tips", name: "", sub: "Reading what's running…", tips: [] });
             else if (!procHits.length) out.push({ kind: "tips", name: "", prefix: "! ", sub: "", tips: ["! zen", "! 3000", "! node"] });
             else {
@@ -529,13 +533,10 @@ FocusScope {
     onTipsRowChanged: tipSel = -1
     function tipText(t) { return (tipsRow && tipsRow.prefix !== undefined ? tipsRow.prefix : "= ") + t.replace(/^! /, "").replace("×", "*"); }
     function tryTip(t) { field.text = tipText(t); field.cursorPosition = field.text.length; field.forceActiveFocus(); }
-    readonly property string currentName: {
-        const r = results[current];
-        if (!selectable && tipsRow && tipSel >= 0) return "Try " + tipsRow.tips[tipSel];
-        if (!r || !isRow(r)) return "";
-        if (r.kind === "dock") { const it = r.items[Math.max(0, Math.min(dockSel, r.items.length - 1))]; return it ? it.name || "" : ""; }
-        return (r.name || "") + (r.sub ? ", " + r.sub : "");
-    }
+    readonly property string spoken: Modes.spokenOf({ rows: results, current: current, dockSel: dockSel, tipSel: selectable ? -1 : tipSel, empty: emptyText })
+    readonly property string emptyText: selectable === 0 && query.trim() !== "" && !calcMode && !results.some(r => r.kind === "tips" && !!r.sub)
+        ? emptyNote || "No results for “" + query.trim() + "”" : ""
+    function say(text) { if (showing && text) field.Accessible.announce(text); }
     readonly property string emptyNote: {
         if (procMode && procLoaded && !procHits.length) {
             const n = procQuery.trim();
@@ -719,7 +720,7 @@ FocusScope {
             selectByMouse: true
             Accessible.role: Accessible.EditableText
             Accessible.name: "Search apps, windows, actions"
-            Accessible.description: launcher.currentName
+            Accessible.description: launcher.spoken
             onTextChanged: launcher.query = text
             Component.onCompleted: launcher.arrive()
             Keys.onPressed: event => {
@@ -730,7 +731,7 @@ FocusScope {
                 if (Readline.handleKey(field, event, { home: true })) return;
                 if (k === Qt.Key_Menu || (k === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
                     const it = list.itemAtIndex(launcher.current);
-                    if (it && it.menu && it.menu.enabled) { list.positionViewAtIndex(launcher.current, ListView.Contain); it.menu.popup(it.width * 0.55, it.height / 2); }
+                    if (it && it.menu && it.menu.enabled) { list.positionViewAtIndex(launcher.current, ListView.Contain); it.menu.popup(); }
                     event.accepted = true;
                     return;
                 }
@@ -817,6 +818,8 @@ FocusScope {
         boundsBehavior: Flickable.StopAtBounds
         currentIndex: -1
         highlightFollowsCurrentItem: false
+        Accessible.role: Accessible.List
+        Accessible.name: "Results"
         property Item selRow: null
         FluidHighlight {
             parent: list.contentItem
@@ -831,9 +834,9 @@ FocusScope {
         delegate: LauncherRow {}
 
         Label {
-            visible: launcher.selectable === 0 && launcher.query.trim() !== "" && !launcher.calcMode && !launcher.results.some(r => r.kind === "tips" && !!r.sub)
+            visible: launcher.emptyText !== ""
             anchors.centerIn: parent
-            text: launcher.emptyNote || "No results for “" + launcher.query.trim() + "”"
+            text: launcher.emptyText
             size: Theme.tBody
             color: Theme.textTertiary
         }

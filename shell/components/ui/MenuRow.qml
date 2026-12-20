@@ -10,6 +10,7 @@ Item {
     property bool checked: false
     property string glyph: ""
     property string icon: ""
+    property string symbol: ""
     property string text: ""
     property string shortcut: ""
     property var keys: []
@@ -46,10 +47,10 @@ Item {
             : row.kind === "radio" ? (row.checked ? "radio-button" : "circle") : ""
         Icon {
             id: leadGlyph
-            visible: row.lead && (parent.markGlyph !== "" || (row.glyph !== "" && row.kind === "item"))
+            visible: row.lead && (parent.markGlyph !== "" || ((row.glyph !== "" || row.symbol !== "") && row.kind === "item"))
             x: (row.indent - width) / 2
             anchors.verticalCenter: parent.verticalCenter
-            name: parent.markGlyph
+            name: parent.markGlyph || row.symbol
             nerd: parent.markGlyph !== "" ? "" : row.glyph
             size: Theme.sp(Theme.glyphS)
             color: !row.can ? Theme.textDisabled : row.danger ? Theme.red : parent.markGlyph !== "" ? Theme.textPrimary : Theme.textSecondary

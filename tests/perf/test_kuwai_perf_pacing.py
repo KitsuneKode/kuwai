@@ -171,3 +171,101 @@ def test_sysfs_sources_are_found_once_and_one_package_counter_is_read(tmp_path):
     finally:
         perf_mod.SYS = old
         perf_mod.throttle_files.cache_clear()
+
+
+def test_limits_and_pacing_handle_discarded_flags_and_missing_presentation():
+    data = {
+        "refresh_ms": 5.0,
+        "compositor_refresh_ms": 5.0,
+        "seconds": 0.51,
+        "intervals_ms": [5.0] * 102,
+        "presented_ms": [5.0] * 98 + [10.0] * 2,
+        "timings": {"presented": 100, "discarded": 2, "untimed": 0, "aged": 0},
+        "flags": {"vsync": 99, "hw_clock": 0, "hw_completion": 0, "zero_copy": 0},
+        "sync_output_mismatches": 1,
+    }
+    judged = perf_mod.pacing(data, run_seconds=0.51, max_missed_pct=2.5, require_presented=True)
+    assert judged["verdict"] == "pass" and judged["basis"] == "presented" and judged["missed"] == 2
+
+    notes = perf_mod.limits({"probe": "wayland", "presentation_supported": True, "monitors": {"DP-3": data}}, None)
+    assert any("static 2x2 wl_shm surface" in n for n in notes)
+    assert any("2 committed frames were discarded" in n for n in notes)
+    assert any("no hw_clock flag" in n for n in notes)
+    assert any("1 of 100 presented frames were not vsync'd" in n for n in notes)
+    assert any("sync_output on another output" in n for n in notes)
+
+    no_pres = perf_mod.limits(
+        {"probe": "wayland", "presentation_supported": False,
+         "monitors": {"DP-3": {"refresh_ms": 5.0, "intervals_ms": [5.0] * 40,
+                               "presented_ms": [], "timings": {"presented": 0, "discarded": 0, "untimed": 40, "aged": 0}}}},
+        None,
+    )
+    assert any("did not advertise wp_presentation" in n for n in no_pres)
+
+
+def test_truncated_stream_totals_preserve_full_run_pacing_and_report_roundtrip(tmp_path):
+    env = fixture.machine(tmp_path)
+    probe_out = {
+        "probe": "wayland",
+        "presentation_supported": True,
+        "clock_id": 1,
+        "monitors": {
+            "DP-3": {
+                "refresh_ms": 5.0,
+                "compositor_refresh_ms": 5.0,
+                "seconds": 2.0,
+                "intervals_ms": [5.0] * 10,
+                "presented_ms": [5.0] * 10,
+                "timings": {"presented": 399, "discarded": 0, "untimed": 0, "aged": 0},
+                "flags": {"vsync": 399, "hw_clock": 399, "hw_completion": 399, "zero_copy": 0},
+                "truncated": True,
+                "max_samples": 10,
+                "stream": {
+                    "callbacks": {"count": 399, "dropped": 389, "sum_ms": 2000.0, "covered_ms": 2000.0,
+                                  "blank": 0, "blank_ms": 0.0, "longest_ms": 60.0, "over_50ms": 1, "missed": 11},
+                    "presented": {"count": 399, "dropped": 389, "sum_ms": 2000.0, "covered_ms": 2000.0,
+                                  "blank": 0, "blank_ms": 0.0, "longest_ms": 60.0, "over_50ms": 1, "missed": 11},
+                },
+            }
+        },
+        "error": "",
+    }
+    Path(env["KUWAI_PERF_PROBE"]).write_text(
+        "#!/usr/bin/env python3\n"
+        "import json, signal, sys, time\n"
+        f"OUT = {json.dumps(json.dumps(probe_out))}\n"
+        "signal.signal(signal.SIGTERM, lambda *a: (print(OUT), sys.stdout.flush(), sys.exit(0)))\n"
+        "time.sleep(60)\n"
+    )
+    r = fixture.perf(env, "run", "bounded", "--seconds", "0.5", "--interval", "0.25", "--gate", "--require-presented")
+    assert r.returncode == 1, "full-run stream recorded 60 ms max gap and 11 missed frames even though truncated window has only 5 ms samples"
+    report_path = Path(r.stdout.strip())
+    text = report_path.read_text()
+    assert "frame_probe: wayland clock_id=1" in text
+    assert "truncated: 1" in text and "stream_presented:" in text
+    assert "10-sample bound" in text
+    rejudged = fixture.perf(env, "pacing", report_path, "--require-presented", "--max-gap-ms", "50")
+    assert rejudged.returncode == 1
+    assert "fail" in rejudged.stdout and "longest 60 ms" in rejudged.stdout and "from presented" in rejudged.stdout
+
+
+def test_start_probe_omits_gtk_ld_preload_and_uses_pdeathsig(tmp_path, monkeypatch):
+    seen = {}
+
+    class DummyProc:
+        pass
+
+    def fake_popen(cmd, env=None, **kwargs):
+        seen["cmd"] = cmd
+        seen["env"] = env
+        return DummyProc()
+
+    monkeypatch.setenv("WAYLAND_DISPLAY", "wayland-test")
+    monkeypatch.delenv("LD_PRELOAD", raising=False)
+    monkeypatch.setattr(perf_mod.subprocess, "Popen", fake_popen)
+    monkeypatch.setattr(perf_mod.shutil, "which", lambda name: "/usr/bin/setpriv" if name == "setpriv" else None)
+    _, note = perf_mod.start_probe(10, ["DP-3"], None)
+    assert "native Wayland probe" in note
+    assert "LD_PRELOAD" not in seen["env"]
+    assert seen["cmd"][:4] == ["setpriv", "--pdeathsig", "TERM", "--"]
+    assert "--monitor" in seen["cmd"] and "DP-3" in seen["cmd"]

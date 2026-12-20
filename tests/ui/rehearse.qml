@@ -240,6 +240,12 @@ ShellRoot {
             Item { id: holder }
         }
         function panelUrl(s) { return Qt.resolvedUrl(s.panel.indexOf("../../../shell-auth/") === 0 ? s.panel.slice(9) + ".qml" : s.panel.indexOf("../") === 0 ? "modules/" + s.panel.slice(3) + ".qml" : "modules/island/" + s.panel + ".qml"); }
+        function setTray(item, count) {
+            if (!item) return;
+            if (item.targetSize !== undefined && item.items !== undefined && item.iconSize !== undefined)
+                item.items = Array.from({ length: count }, (_, i) => ({ id: "tray" + i, title: "Tool " + i, icon: "file:///app/shell/assets/brands/" + ["claude", "cursor", "devin", "googlegemini", "kiro"][i % 5] + ".svg", hasMenu: false }));
+            else for (const c of item.children || []) setTray(c, count);
+        }
         function wordsIn(item) {
             let n = item instanceof Text && item.text !== "" ? 1 : 0;
             const kids = item.visible ? item.children || [] : [];
@@ -372,6 +378,7 @@ ShellRoot {
                 hosted = comp.createObject(stage, props);
                 if (!hosted) { sceneFault("scene " + s.id + ": " + s.panel + " did not start: " + comp.errorString()); return; }
                 for (const w of windowsOf()) for (const k in (s.windows || {})) w[k] = stage.resolve(s.windows[k]);
+                if (s.trayCount) for (const w of windowsOf()) setTray(w.hoverLoader?.item, s.trayCount);
                 for (const c of (s.calls || [])) hosted[c[0]].apply(hosted, stage.resolve(c[1] || []));
                 for (const k in (s.after || {})) hosted[k] = stage.resolve(s.after[k]);
                 settle.interval = s.settle || 900;

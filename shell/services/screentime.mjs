@@ -9,7 +9,7 @@
  * @typedef {{ date: string, label: string, seconds: number, agentSeconds: number, idleSeconds: number, byCategory: Record<string, number>, switches: number, pickups: number, gapCount: number }} ScreenWeekDay
  * @typedef {{
  *   date: string, zone: string, totalSeconds: number, dailyAverageSeconds: number,
- *   deltaVsAvgPct: number | null, states: ScreenStates, agents: ScreenAgent[],
+ *   deltaVsAvgPct: number | null, sameTime?: boolean, states: ScreenStates, agents: ScreenAgent[],
  *   focus: ScreenFocus, switches: number, pickups: number, apps: ScreenAppEntry[],
  *   categories: Record<string, unknown>, hours: ScreenHour[], gaps: unknown[]
  * }} ScreenDay
@@ -234,6 +234,7 @@ export function parseDay(raw) {
             zone: String(d.zone || ""),
             totalSeconds: Math.max(0, Number(d.total_seconds) || 0),
             dailyAverageSeconds: Math.max(0, Number(d.daily_average_seconds) || 0),
+            sameTime: d.delta_basis === "same_time",
             deltaVsAvgPct: typeof d.delta_vs_avg_pct === "number" ? Math.round(d.delta_vs_avg_pct) : null,
             states: parseStates(d.states),
             agents: parseAgents(d.agents),
@@ -349,7 +350,7 @@ export function deltaBadge(mode, day) {
     if (Math.abs(pct) < 3) return { text: "On avg", tone: "gray" };
     const sign = pct > 0 ? "+" : "−";
     return {
-        text: sign + Math.abs(pct) + "% vs avg",
+        text: sign + Math.abs(pct) + (day.sameTime ? "% vs avg by now" : "% vs avg"),
         tone: pct > 15 ? "orange" : pct < 0 ? "green" : "cyan",
     };
 }
@@ -407,7 +408,7 @@ export function kpiStats(mode, day, week) {
             label: "Agents",
             value: formatDuration(agentSec),
             tone: "purple",
-            interactive: true,
+            interactive: false,
             hasData: agentSec > 0,
         },
         {
@@ -580,8 +581,7 @@ export function categoryChips(apps, totalSeconds) {
     const denom = totalSeconds > 0 ? totalSeconds : Object.values(totals).reduce((s, n) => s + n, 0) || 1;
     return Object.entries(totals)
         .filter(([, sec]) => sec > 0)
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 5)
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
         .map(([id, sec]) => {
             const meta = categoryMeta(id);
             return {
@@ -589,7 +589,7 @@ export function categoryChips(apps, totalSeconds) {
                 label: meta.label,
                 tone: meta.tone,
                 seconds: sec,
-                ratio: Math.max(0.02, sec / denom),
+                ratio: Math.min(1, sec / denom),
                 pct: Math.round(sec / denom * 100),
                 text: meta.label + " · " + formatDuration(sec),
             };
@@ -626,6 +626,49 @@ export function appRows(apps, totalSeconds, categoryFilter, isWeek = false) {
             subText: subParts.join(" · "),
         };
     });
+}
+
+export const APP_LIST_LIMIT = 12;
+
+/**
+ * @template {{ seconds: number }} T
+ * @param {T[] | null | undefined} rows @param {number} [limit]
+ * @returns {{ shown: T[], restCount: number, restSeconds: number, restText: string }}
+ */
+export function appListView(rows, limit = APP_LIST_LIMIT) {
+    const all = rows || [];
+    const cap = Math.max(1, Math.floor(Number(limit) || APP_LIST_LIMIT));
+    const shown = all.slice(0, cap);
+    const rest = all.slice(cap);
+    const restSeconds = rest.reduce((acc, r) => acc + (Number(r.seconds) || 0), 0);
+    const restCount = rest.length;
+    const restText = restCount > 0
+        ? (restCount === 1 ? "1 more app" : restCount + " more apps") + " · " + formatDuration(restSeconds)
+        : "";
+    return { shown, restCount, restSeconds, restText };
+}
+
+/** @param {string} mode @param {string} categoryFilter @returns {string} */
+export function appListTitle(mode, categoryFilter) {
+    const base = mode === "week" ? "Most used this week" : "Most used";
+    return categoryFilter ? base + " · " + categoryMeta(categoryFilter).label : base;
+}
+
+/** @param {string} mode @param {string} dayLabel @returns {{ kpi: string, chart: string, sessions: string }} */
+export function appDetailTitles(mode, dayLabel) {
+    const day = String(dayLabel || "Today");
+    const today = day === "Today";
+    return {
+        kpi: day,
+        chart: mode === "week" ? "Last 7 days" : (today ? "Today by hour" : day + " by hour"),
+        sessions: today ? "Sessions today" : "Sessions · " + day,
+    };
+}
+
+/** @param {number} dayOffset @param {string} customDate @param {(offset: number) => string} [isoFor] @returns {string} */
+export function targetDate(dayOffset, customDate, isoFor = isoDateOffset) {
+    if (customDate) return customDate;
+    return dayOffset < 0 ? isoFor(dayOffset) : "";
 }
 
 /** @param {unknown} limitSeconds @returns {string} */

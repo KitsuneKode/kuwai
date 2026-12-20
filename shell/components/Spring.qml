@@ -18,7 +18,10 @@ QtObject {
     property real value: 0
     property real velocity: 0
     property real epsilon: 0.0005       // rest threshold, in the value's own units
+    property bool alive: true
+    Component.onDestruction: alive = false
     property bool settled: true
+    property bool monotonic: false
     property real lastTickMs: 0
     property real movedMs: 0
 
@@ -64,10 +67,13 @@ QtObject {
         const k = tier.stiffness, c = tier.damping;
         let t = Math.min(given, 0.12);
         let x = isFinite(value) ? value : target, v = isFinite(velocity) ? velocity : 0;
+        const direction = Math.sign(target - x);
+        if (this.monotonic && direction * v < 0) v = 0;
         while (t > 0) {
             const h = Math.min(t, 0.002);
             v += (-k * (x - target) - c * v) * h;
             x += v * h;
+            if (this.monotonic && direction * (target - x) <= 0) { settle(); return; }
             t -= h;
         }
         if (!isFinite(x) || !isFinite(v) || (Math.abs(x - target) < epsilon && Math.abs(v) < epsilon * 20)) {
@@ -87,13 +93,13 @@ QtObject {
     }
 
     readonly property FrameAnimation ticker: FrameAnimation {
-        running: !s.settled
-        onTriggered: s.step(frameTime)
+        running: !s.settled && s.alive
+        onTriggered: if (s.alive && typeof s.step === "function") s.step(frameTime)
     }
     readonly property Timer watchdog: Timer {
         interval: Theme.springWatchMs
         repeat: true
-        running: !s.settled
-        onTriggered: s.recover(Date.now())
+        running: !s.settled && s.alive
+        onTriggered: if (s.alive && typeof s.recover === "function") s.recover(Date.now())
     }
 }

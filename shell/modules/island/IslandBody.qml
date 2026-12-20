@@ -71,7 +71,8 @@ Item {
         y: Math.round((win.restH - height) / 2)
         opacity: Morph.restIn(Math.max(m.value, pv.value, mv.value, bv.value, nv.value, dv.value))
                  * Math.max(0, Math.min(1, (frame.height / Math.max(1, win.restH) - 0.5) / 0.4))
-        visible: opacity > 0.01
+        enabled: opacity > 0.01
+        visible: enabled || win.returning
     }
 
     Loader {

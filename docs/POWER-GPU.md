@@ -520,9 +520,11 @@ screens), a per-second table, and a summary: PSI (system, Hyprland's scope,
 (`allocstall`, `pgscan_direct`), refaults, passive unprivileged RAPL package/platform
 watts (with wraparound), thermal throttle count deltas (`package`/`core`), mean/max
 CPU temperature from `hwmon`, `session.slice`'s `memory.events`, and frame times per
-screen (p50/p95/p99/max, frames over twice the median, over 50 ms). Frame times
-come from an invisible 1×1 surface per screen that animates like an app
-(`lib/kuwai_frameprobe.py`, in `app.slice`); `--no-frames` leaves the screens alone.
+screen (p50/p95/p99/max, frames over twice the median, over 50 ms, plus presentation
+p50/p95/p99/max and Hz). The native Wayland probe runs in `app.slice` with
+`setpriv --pdeathsig TERM`. It places a transparent 2×2 shared-memory layer on each
+output. The layer accepts no input or keyboard focus. Each output requests its own
+frame callbacks and presentation feedback. Use `--no-frames` to skip these layers.
 turbostat only with `--turbostat` (it asks for sudo first). Nothing is changed.
 
 Same workload for every case: a browser on a heavy page, a terminal, and one build
@@ -550,10 +552,17 @@ coverage it is unmeasured, never passed. The gaps are frame callbacks unless mos
 came back with a presentation time, and the section says which. `--gate` makes `run`
 and `ab` exit 1 on a failure and 3 on an unmeasured screen; `kuwai perf pacing FILE…`
 judges recorded reports again with other limits. Callback gaps estimate when the app
-could draw. They cannot establish which frames reached the screen. For an acceptance
-run, add `--require-presented` to `run --gate`, `ab --gate` or `pacing`. A verdict then
-needs presentation times for at least 95% of timing records, at least 30 intervals,
-and coverage of at least 95% of the run.
+could draw. They cannot establish which frames reached the screen. The native probe
+requests `wp_presentation.feedback` directly on every commit and records `presented`,
+`discarded`, `untimed`, `aged`, and presentation flags (`vsync`, `hw_clock`). On the mixed-refresh test
+desktop, Hyprland discarded almost all feedback for a 1×1 surface. A transparent
+2×2 surface produced timestamps on both panels. These describe the probe only.
+The probe does no client GPU rendering and cannot establish a video editor's
+delivery rate. The report flags missing hardware timing or protocol support.
+For an acceptance run, add `--require-presented` to `run --gate`, `ab --gate`
+or `pacing`. A verdict then needs presentation outcomes (`presented` + `discarded`) for
+at least 95% of timing records, at least 30 presentation intervals, and coverage of at
+least 95% of the run.
 
 **Hybrid GPU comparisons.** `gpu_card:` rows record each card's runtime-PM state and
 `gpu.<card>_<vendor>.awake_pct` how long it was awake during the run (from

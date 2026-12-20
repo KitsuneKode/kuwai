@@ -334,8 +334,8 @@ Scope {
             Timer { id: peekArm; property int seq: 0; interval: 160; onTriggered: if (win.peekKeysHere && seq === win.peekArmSeq) win.peekArmed = true }
             HyprlandFocusGrab {
                 windows: [win]
-                active: win.peekKeysHere && win.peekArmed && !win.panelHere && !win.notchMenuOpen && !Island.authShowing
-                onCleared: if (win.peekKeysHere) win.closePeekKeys()
+                active: win.peekKeysHere && win.peekArmed && !win.panelHere && !win.notchMenuOpen && !Island.authShowing && win.menus === 0
+                onCleared: if (win.peekKeysHere && win.menus === 0) win.closePeekKeys()
             }
             HyprlandFocusGrab {
                 windows: [win]
@@ -430,7 +430,7 @@ Scope {
             Timer {
                 id: intent; interval: Settings.hoverDelay
                 onTriggered: {
-                    if (win.notchMenuOpen) return;
+                    if (win.notchMenuOpen || win.returning || win.pushed || win.menus > 0) return;
                     if (win.hovered && win.edgeOnly && !win.grown) { restart(); return; }
                     // Crossing it to the capsule on the other side: look again
                     // when the pointer has stopped or turned down onto it.
@@ -454,6 +454,7 @@ Scope {
             Timer { id: leave; interval: Theme.hoverLeaveMs; onTriggered: if (win.glanceDragging) restart(); else if (!win.hovered && win.menus === 0 && !win.notchMenuOpen && !win.peeked) win.grown = false }
             onHoveredChanged: {
                 if (notchMenuOpen) { intent.stop(); leave.stop(); }
+                else if (hovered && returning) { pushed = true; intent.stop(); }
                 else hovered ? intent.restart() : leave.restart();
                 if (hovered) previewOut.stop(); else if (panelHere && Island.previewing) previewOut.restart();
                 if (!hovered && near) fold(450);
@@ -628,6 +629,13 @@ Scope {
             Timer { id: foldTailEnd; interval: Flick.TAIL_GAP_MS; onTriggered: win.foldTail = null }
             property real pull: 0
             property bool committing: false
+            readonly property bool atRestTarget: !panelHere && !notchMenuOpen && !grown && !cardHere && !voxWords
+            Timer { id: immediateExit; interval: Theme.durExit }
+            readonly property bool returning: atRestTarget && (immediateExit.running || pv.value > 0 || mv.value > 0 || m.value > 0 || bv.value > 0 || nv.value > 0 || dv.value > 0 || wv.value > 0)
+            onReturningChanged: if (returning) {
+                intent.stop();
+                if (hovered) pushed = true;
+            }
             property bool pushed: false
             Behavior on pull { enabled: !win.menuTracking && !surface.pushDrag.active && !win.committing && !win.glanceDragging && !win.panelTracking && !surface.cardWheelLet.running; NumberAnimation { duration: Theme.settleMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
             function rubber(d, dim) { return pullGesture.rubber(d, dim); }
@@ -723,14 +731,14 @@ Scope {
             function fitIn(cw, ch) { return Morph.fitIn(shapeW, frame.height, cw, ch); }
             property real exitW: 0
             property real exitH: 0
-            function markExit() { exitW = shapeW; exitH = frame.height; }
+            function markExit() { exitW = shapeW; exitH = frame.height; if (Theme.reduceMotion) immediateExit.restart(); }
             function exitScale(cw, ch) { return Morph.exitScale(shapeW, frame.height, Math.min(cw, exitW), Math.min(ch, exitH)); }
             onBannerHereChanged: if (!bannerHere) markExit()
             onPeekHereChanged: if (!peekHere) markExit()
             onDeviceHereChanged: if (!deviceHere) markExit()
             readonly property real shapeW: 2 * Math.round(Math.max(0, sw.value) / 2)
-            Spring { id: sw; tier: win.targetW >= sw.value ? win.grow : win.shrink; epsilon: 0.3; target: win.targetW; Component.onCompleted: settle() }
-            Spring { id: sh; tier: win.targetH >= sh.value ? win.grow : win.shrink; epsilon: 0.3; target: win.targetH; Component.onCompleted: settle() }
+            Spring { id: sw; monotonic: win.atRestTarget; tier: win.targetW >= sw.value ? win.grow : win.shrink; epsilon: 0.3; target: win.targetW; Component.onCompleted: settle() }
+            Spring { id: sh; monotonic: win.atRestTarget; tier: win.targetH >= sh.value ? win.grow : win.shrink; epsilon: 0.3; target: win.targetH; Component.onCompleted: settle() }
 
             readonly property alias activeWs: workspaces.activeWs
             readonly property alias special: workspaces.special

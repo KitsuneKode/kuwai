@@ -21,8 +21,8 @@ What it records, every --interval (1 s):
   memory, CPU and I/O pressure (PSI) for the system, Hyprland's login scope and session.slice;
   swap-ins and swap-outs, zswap traffic, direct reclaim (allocstall, pgscan_direct), kswapd,
   refaults; swap and available memory; session.slice's memory.events (throttled, capped, killed);
-  frame times on every screen (lib/kuwai_frameprobe.py, one invisible 1x1 surface per screen
-  that animates like an app; --no-frames leaves the screens alone);
+  frame times on every screen (lib/kuwai_frameprobe.py, native Wayland wp_presentation probe:
+  one transparent input-passive 2x2 wl_shm overlay per screen; --no-frames leaves the screens alone);
   turbostat (package watts, busy %, MHz, temperature) only with --turbostat, through sudo;
   the GPU route of this login, so runs from a stock and a workaround login compare honestly.
 
@@ -57,7 +57,6 @@ PROC = Path(os.environ.get("KUWAI_PERF_PROC", "/proc"))
 SYS = Path(os.environ.get("KUWAI_PERF_SYS", "/sys"))
 CGROUP = Path(os.environ.get("KUWAI_PERF_CGROUP", "/sys/fs/cgroup"))
 PROBE = Path(os.environ.get("KUWAI_PERF_PROBE", str(ROOT / "lib/kuwai_frameprobe.py")))
-LAYER_SHELL = "/usr/lib/libgtk4-layer-shell.so"
 VENDORS = {"0x10de": "nvidia", "0x8086": "intel", "0x1002": "amd"}
 
 VMSTAT = ("pswpin", "pswpout", "zswpin", "zswpout", "zswpwb", "pgscan_direct", "pgsteal_direct",
@@ -311,23 +310,45 @@ def routing_rows(r):
 
 def limits(frames, route):
     notes = []
+    if frames and frames.get("presentation_supported") is False:
+        notes.append("compositor did not advertise wp_presentation; displayed frame rate is not measured, only frame callbacks")
+    if frames and frames.get("probe") == "wayland" and frames.get("monitors"):
+        notes.append("frame probe commits a static 2x2 wl_shm surface per output; its timestamps reflect this surface only, without application EGL/Vulkan rendering")
     for name, data in sorted((frames or {}).get("monitors", {}).items()):
-        n = len(data.get("intervals_ms", []))
+        stream_cb = (data.get("stream") or {}).get("callbacks") or {}
+        n = stream_cb.get("count", len(data.get("intervals_ms", [])))
         t = data.get("timings") or {}
         shown = t.get("presented", len(data.get("presented_ms", [])))
         if not n:
             notes.append(f"{name}: no frame callbacks arrived")
             continue
         if t:
-            n = sum(t.get(k, 0) for k in ("presented", "untimed", "aged"))
+            total = sum(t.get(k, 0) for k in ("presented", "discarded", "untimed", "aged"))
+            n = total or n
         if shown < max(30, n // 10):
-            why = ", ".join(f"{t[k]} {k}" for k in ("untimed", "aged") if t.get(k))
+            why = ", ".join(f"{t[k]} {k}" for k in ("discarded", "untimed", "aged") if t.get(k))
             notes.append(f"{name}: {shown} of {n} frames came back with a presentation time"
                          + (f" ({why})" if why else "")
                          + "; displayed frame rate is not measured, callback gaps show only when Hyprland let the app draw")
+        elif t.get("discarded"):
+            notes.append(f"{name}: {t['discarded']} committed frames were discarded before scanout")
+        flags = data.get("flags") or {}
+        if flags and shown > 0:
+            hw = flags.get("hw_clock", 0)
+            if hw == 0:
+                notes.append(f"{name}: presentation timestamps had no hw_clock flag (software-sampled by compositor, not hardware DRM vblank)")
+            elif hw < shown:
+                notes.append(f"{name}: {shown - hw} of {shown} presented frames lacked the hw_clock flag")
+            vs = flags.get("vsync", 0)
+            if vs < shown:
+                notes.append(f"{name}: {shown - vs} of {shown} presented frames were not vsync'd")
+        if data.get("sync_output_mismatches"):
+            notes.append(f"{name}: {data['sync_output_mismatches']} presented frames reported sync_output on another output")
+        if data.get("truncated"):
+            notes.append(f"{name}: raw interval arrays reached the {data.get('max_samples', 0)}-sample bound; percentiles reflect the stored window while pacing used full-run totals")
         refresh, comp = data.get("refresh_ms") or 0.0, data.get("compositor_refresh_ms") or 0.0
         if refresh and comp and abs(refresh - comp) > 0.25:
-            notes.append(f"{name}: GTK expected {refresh} ms per refresh, the compositor reported {comp} ms")
+            notes.append(f"{name}: output mode reported {refresh} ms per refresh, wp_presentation reported {comp} ms")
         o = (route or {}).get("outputs", {}).get(name)
         if o and o.get("cross_gpu"):
             notes.append(f"{name}: drawn on {route['primary']} and copied to {o['vendor']}; its gaps include the copy and the sync path ({route['sync']})")
@@ -344,35 +365,53 @@ def pacing(data, run_seconds=0.0, max_missed_pct=1.0, max_gap_ms=50.0, min_cover
     t = data.get("timings") or {}
     presented = [v for v in data.get("presented_ms") or [] if v > 0]
     callbacks = [v for v in data.get("intervals_ms") or [] if v > 0]
-    total = sum(t.get(k, 0) for k in ("presented", "untimed", "aged"))
-    shown = bool(total) and t.get("presented", 0) >= total / 2 and len(presented) >= 30
+    stream = data.get("stream") or {}
+    presented_count = stream.get("presented", {}).get("count", len(presented)) if data.get("truncated") else len(presented)
+    total = sum(t.get(k, 0) for k in ("presented", "discarded", "untimed", "aged"))
+    resolved = t.get("presented", 0) + t.get("discarded", 0)
+    shown = bool(total) and resolved >= total / 2 and presented_count >= 30
+    basis = "presented" if shown else "callbacks"
     gaps = presented if shown else callbacks
-    out = {"basis": "presented" if shown else "callbacks", "refresh_ms": refresh,
+    stream_stats = stream.get(basis) if data.get("truncated") else None
+    out = {"basis": basis, "refresh_ms": refresh,
            "limits": {"missed_pct": max_missed_pct, "gap_ms": max_gap_ms, "coverage": min_coverage}}
     if require_presented:
         out["limits"]["coverage"] = min_coverage = max(min_coverage, 0.95)
-        if not shown or t.get("presented", 0) < 0.95 * total:
+        if not shown or resolved < 0.95 * total:
             out.update(verdict="unmeasured", why="need presentation timestamps for 95% of frames and at least 30 presentation intervals")
             return out
-    if not gaps or refresh <= 0:
-        out.update(verdict="unmeasured", why="no frame callbacks arrived" if not gaps else "no refresh interval was reported")
+    has_data = bool(stream_stats and stream_stats.get("count")) or bool(gaps)
+    if not has_data or refresh <= 0:
+        out.update(verdict="unmeasured", why="no frame callbacks arrived" if not has_data else "no refresh interval was reported")
         return out
-    covered = [v for v in gaps if v <= STALL_MS]
-    blank = [v for v in gaps if v > STALL_MS]
-    span = max(sum(gaps), (data.get("seconds") or 0.0) * 1000.0, (run_seconds or 0.0) * 1000.0)
-    covered_ms = sum(covered)
+    if stream_stats and stream_stats.get("count"):
+        covered_ms = float(stream_stats.get("covered_ms", 0.0))
+        blank_count = int(stream_stats.get("blank", 0))
+        blank_ms = float(stream_stats.get("blank_ms", 0.0))
+        longest_ms = round(float(stream_stats.get("longest_ms", 0.0)), 3)
+        sum_ms = float(stream_stats.get("sum_ms", covered_ms + blank_ms))
+        missed = int(stream_stats.get("missed", 0))
+    else:
+        covered = [v for v in gaps if v <= STALL_MS]
+        blank = [v for v in gaps if v > STALL_MS]
+        covered_ms = sum(covered)
+        blank_count = len(blank)
+        blank_ms = sum(blank)
+        longest_ms = round(max(gaps), 3)
+        sum_ms = sum(gaps)
+        missed = sum(max(0, round(v / refresh) - 1) for v in covered)
+    span = max(sum_ms, (data.get("seconds") or 0.0) * 1000.0, (run_seconds or 0.0) * 1000.0)
     expected = covered_ms / refresh
-    missed = sum(max(0, round(v / refresh) - 1) for v in covered)
     out.update(missed=missed, expected=round(expected), missed_pct=round(100.0 * missed / expected, 3) if expected else 0.0,
-               longest_ms=round(max(gaps), 3), coverage_pct=round(100.0 * covered_ms / span, 1) if span else 0.0,
-               blank=len(blank), blank_s=round(sum(blank) / 1000.0, 2))
+               longest_ms=longest_ms, coverage_pct=round(100.0 * covered_ms / span, 1) if span else 0.0,
+               blank=blank_count, blank_s=round(blank_ms / 1000.0, 2))
     if not span or covered_ms < span * min_coverage:
         why = f"frames covered {out['coverage_pct']:g}% of the run"
-        if blank:
-            why += f"; {len(blank)} gaps over 1 s ({out['blank_s']:g} s): the screen was off, locked or stalled"
+        if blank_count:
+            why += f"; {blank_count} gaps over 1 s ({out['blank_s']:g} s): the screen was off, locked or stalled"
         out.update(verdict="unmeasured", why=why)
-    elif blank:
-        out.update(verdict="fail", why=f"{len(blank)} gaps over 1 s, longest {max(blank) / 1000.0:.2f} s: a stall, or the screen was off; repeat the run if it was")
+    elif blank_count:
+        out.update(verdict="fail", why=f"{blank_count} gaps over 1 s, longest {longest_ms / 1000.0:.2f} s: a stall, or the screen was off; repeat the run if it was")
     elif out["missed_pct"] > max_missed_pct or out["longest_ms"] > max_gap_ms:
         out.update(verdict="fail", why=f"over the limits of {max_missed_pct:g}% missed and {max_gap_ms:g} ms")
     else:
@@ -391,37 +430,56 @@ def pacing_row(name, j):
 
 def frame_stats(name, data, route=None, judged=None):
     iv = sorted(data.get("intervals_ms") or [])
-    if not iv:
+    stream = data.get("stream") or {}
+    cb_stream = stream.get("callbacks") if data.get("truncated") else None
+    pr_stream = stream.get("presented") if data.get("truncated") else None
+    if not iv and not (cb_stream and cb_stream.get("count")):
         return {}
     med = percentile(iv, 0.5)
     refresh = data.get("refresh_ms") or 0.0
     key = re.sub(r"[^A-Za-z0-9]+", "_", name)
     presented = sorted(v for v in data.get("presented_ms", []) if v > 0)
+    cb_count = cb_stream["count"] if cb_stream else len(iv)
+    cb_max = cb_stream["longest_ms"] if cb_stream else iv[-1]
+    cb_over_50 = cb_stream["over_50ms"] if cb_stream else sum(1 for v in iv if v > 50)
     stats = {
-        f"frames.{key}.n": len(iv),
+        f"frames.{key}.n": cb_count,
         f"frames.{key}.refresh_ms": refresh,
         f"frames.{key}.p50_ms": med,
         f"frames.{key}.p95_ms": percentile(iv, 0.95),
         f"frames.{key}.p99_ms": percentile(iv, 0.99),
-        f"frames.{key}.max_ms": iv[-1],
+        f"frames.{key}.max_ms": cb_max,
         f"frames.{key}.over_2x_median": sum(1 for v in iv if v > 2 * med),
-        f"frames.{key}.over_50ms": sum(1 for v in iv if v > 50),
+        f"frames.{key}.over_50ms": cb_over_50,
     }
     if refresh > 0:
         stats[f"frames.{key}.late_callbacks"] = sum(v > refresh * 1.5 for v in iv)
-    if presented:
-        stats[f"frames.{key}.presented_n"] = len(presented)
-        stats[f"frames.{key}.presented_p95_ms"] = percentile(presented, 0.95)
-    span = data.get("seconds") or sum(iv) / 1000.0
+    span = data.get("seconds") or ((cb_stream["sum_ms"] if cb_stream else sum(iv)) / 1000.0)
+    if presented or (pr_stream and pr_stream.get("count")):
+        pr_count = pr_stream["count"] if pr_stream else len(presented)
+        stats[f"frames.{key}.presented_n"] = pr_count
+        if presented:
+            stats[f"frames.{key}.presented_p50_ms"] = percentile(presented, 0.5)
+            stats[f"frames.{key}.presented_p95_ms"] = percentile(presented, 0.95)
+            stats[f"frames.{key}.presented_p99_ms"] = percentile(presented, 0.99)
+            stats[f"frames.{key}.presented_max_ms"] = pr_stream["longest_ms"] if pr_stream else presented[-1]
+        if span > 0:
+            stats[f"frames.{key}.presented_hz"] = round(pr_count / span, 2)
     if span > 0:
-        stats[f"frames.{key}.callback_hz"] = round(len(iv) / span, 2)
+        stats[f"frames.{key}.callback_hz"] = round(cb_count / span, 2)
     t = data.get("timings")
     if t:
-        total = t.get("presented", 0) + t.get("untimed", 0) + t.get("aged", 0)
+        total = sum(t.get(k, 0) for k in ("presented", "discarded", "untimed", "aged"))
         for k in ("presented", "untimed", "aged"):
             stats[f"frames.{key}.timings_{k}"] = t.get(k, 0)
+        if "discarded" in t:
+            stats[f"frames.{key}.timings_discarded"] = t["discarded"]
         if total:
             stats[f"frames.{key}.presented_share"] = round(t.get("presented", 0) / total, 4)
+    flags = data.get("flags") or {}
+    shown_n = (t or {}).get("presented", 0)
+    if flags and shown_n > 0:
+        stats[f"frames.{key}.hw_clock_share"] = round(flags.get("hw_clock", 0) / shown_n, 4)
     if data.get("compositor_refresh_ms"):
         stats[f"frames.{key}.compositor_refresh_ms"] = data["compositor_refresh_ms"]
     o = (route or {}).get("outputs", {}).get(name)
@@ -542,11 +600,11 @@ def start_probe(seconds, monitors, log):
     if not PROBE.exists() or not os.environ.get("WAYLAND_DISPLAY"):
         return None, "frames: skipped (no Wayland session)"
     env = dict(os.environ)
-    if Path(LAYER_SHELL).exists():
-        env["LD_PRELOAD"] = (LAYER_SHELL + " " + env.get("LD_PRELOAD", "")).strip()
     cmd = [sys.executable, str(PROBE), "--seconds", str(seconds)]
     for m in monitors:
         cmd += ["--monitor", m]
+    if shutil.which("setpriv"):
+        cmd = ["setpriv", "--pdeathsig", "TERM", "--"] + cmd
     placed = "as an app (app.slice)"
     if shutil.which("systemd-run") and subprocess.run(["systemctl", "--user", "show-environment"], capture_output=True).returncode == 0:
         cmd = ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--slice=app.slice",
@@ -554,7 +612,7 @@ def start_probe(seconds, monitors, log):
     else:
         placed = "in this terminal's cgroup"
     proc = subprocess.Popen(cmd, env=env, stdout=subprocess.PIPE, stderr=log, text=True)
-    return proc, f"frames: probe on every screen, {placed}"
+    return proc, f"frames: native Wayland probe on every screen, {placed}"
 
 
 def start_turbostat(interval, log):
@@ -630,7 +688,7 @@ def record(case, args, workload_cmd):
         None, "turbostat: skipped (needs root; add --turbostat to run it through sudo)")
     notes.append(note)
     if probe is not None:
-        time.sleep(1.0)
+        time.sleep(0.3)
     route = routing()
     rows = header(case, seconds, groups, route) + notes
     if args.require_presented:
@@ -690,6 +748,8 @@ def record(case, args, workload_cmd):
         frames = json.loads(frames_text.strip().splitlines()[-1]) if frames_text.strip() else {}
     except ValueError:
         frames = {}
+    if frames.get("probe"):
+        rows.append(f"frame_probe: {frames['probe']}" + (f" clock_id={frames['clock_id']}" if frames.get("clock_id") is not None else ""))
     if frames.get("error"):
         rows.append(f"frames: {frames['error']}")
     run_seconds = prev["t"] - first["t"]
@@ -729,7 +789,17 @@ def record(case, args, workload_cmd):
             f.write(f"seconds: {data.get('seconds') or 0.0}\n")
             t = data.get("timings") or {}
             if t:
-                f.write("timings: " + " ".join(f"{k}={t.get(k, 0)}" for k in ("presented", "untimed", "aged")) + "\n")
+                keys = ("presented", "discarded", "untimed", "aged") if "discarded" in t else ("presented", "untimed", "aged")
+                f.write("timings: " + " ".join(f"{k}={t.get(k, 0)}" for k in keys) + "\n")
+            flags = data.get("flags") or {}
+            if flags:
+                f.write("flags: " + " ".join(f"{k}={flags.get(k, 0)}" for k in ("vsync", "hw_clock", "hw_completion", "zero_copy")) + "\n")
+            if data.get("truncated"):
+                f.write("truncated: 1\n")
+                for kind in ("callbacks", "presented"):
+                    st = (data.get("stream") or {}).get(kind)
+                    if st:
+                        f.write(f"stream_{kind}: " + " ".join(f"{k}={v}" for k, v in st.items()) + "\n")
             f.write("intervals_ms: " + " ".join(str(v) for v in data.get("intervals_ms", [])) + "\n")
             if data.get("presented_ms"):
                 f.write("presented_ms: " + " ".join(str(v) for v in data["presented_ms"]) + "\n")
@@ -789,6 +859,18 @@ def read_frames(path):
                     monitors[name][k] = float(v)
                 elif k == "timings":
                     monitors[name]["timings"] = {a: int(b) for a, _, b in (f.partition("=") for f in v.split()) if b.isdigit()}
+                elif k == "flags":
+                    monitors[name]["flags"] = {a: int(b) for a, _, b in (f.partition("=") for f in v.split()) if b.isdigit()}
+                elif k == "truncated":
+                    monitors[name]["truncated"] = v.strip() in ("1", "true", "True")
+                elif k in ("stream_callbacks", "stream_presented"):
+                    kind = k.split("_", 1)[1]
+                    parsed = {}
+                    for item in v.split():
+                        a, sep, b = item.partition("=")
+                        if sep:
+                            parsed[a] = int(b) if b.isdigit() else float(b)
+                    monitors[name].setdefault("stream", {})[kind] = parsed
             except ValueError:
                 pass
     _, summary = read_summary(path)
@@ -811,8 +893,9 @@ KEY_ORDER = ("psi.memory.full_pct", "psi.memory.some_pct", "psi.cpu.some_pct", "
              "session.events.high", "session.events.oom_kill", "power.package_w", "power.platform_w",
              "thermal.cpu_c.mean", "thermal.cpu_c.max", "thermal.package_throttles", "thermal.core_throttles",
              "workload.seconds")
-FRAME_KEYS = ("p50_ms", "p99_ms", "max_ms", "over_50ms", "late_callbacks", "presented_p95_ms", "callback_hz",
-              "presented_share", "missed_pct", "coverage_pct")
+FRAME_KEYS = ("p50_ms", "p99_ms", "max_ms", "over_50ms", "late_callbacks",
+              "presented_p50_ms", "presented_p95_ms", "presented_p99_ms", "presented_max_ms",
+              "callback_hz", "presented_hz", "presented_share", "missed_pct", "coverage_pct")
 CONFOUNDERS = ("kernel", "ac_online", "platform_profile", "epp", "scheduler", "gpu_primary", "monitor", "output")
 
 

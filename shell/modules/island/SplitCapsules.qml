@@ -124,10 +124,7 @@ Item {
             else agentsPill.openPanel();
         }
         stateKey: split.agentsStatus + ":" + split.agentsSummary.total + ":" + split.agentsSummary.avatars.map(a => a.agent).join(",")
-        tone: split.agentsStatus === "needs" ? Theme.orange
-            : split.agentsStatus === "error" ? Theme.red
-            : split.agentsStatus === "done" ? Theme.green
-            : "transparent"
+        tone: split.agentsStatus === "working" ? "transparent" : split.agentsDotColor
         attention: split.agentsStatus === "needs" || split.agentsStatus === "error"
         readonly property bool fanned: agentsPill.hovered || Island.rehearseHover === "agents" || Island.rehearseHover === "ask"
         Spring { id: fanSpring; tier: Theme.springFast; target: agentsPill.fanned ? 1 : 0; epsilon: 0.005; Component.onCompleted: settle() }
@@ -161,7 +158,7 @@ Item {
         name: "sys"
         stateKey: Alerts.active.length ? Alerts.active[0].level + Alerts.active[0].id : ""
         panel: "system"
-        tone: Alerts.active.some(a => a.level === "crit") ? Theme.red : Alerts.active.length && !split.quiet ? Theme.orange : "transparent"
+        tone: Alerts.active.some(a => a.level === "crit") ? Theme.activityCritical : Alerts.active.length ? Theme.activityWarning : "transparent"
         attention: Alerts.active.some(a => !split.quiet || a.level === "crit")
         dismissible: true
         hasAlt: true
@@ -307,7 +304,7 @@ Item {
         name: "limits"
         panel: "usage"
         stateKey: split.limitActive ? (split.limitActive.key + ":" + split.limitActive.tone + ":" + split.shownLimitList.length) : ""
-        tone: split.quiet ? "transparent" : split.limitTint
+        tone: split.limitTint
         attention: false
         dismissible: true
         carousel: split.shownLimitList.length > 1
@@ -331,7 +328,7 @@ Item {
                         const key = String((p && p.brand) || (p && p.name) || k);
                         if (seen.has(key)) continue;
                         seen.add(key);
-                        out.push({ source: (p && p.brand) || "", icon: "timer", edge: !split.quiet && out.length === 0 ? split.limitTint : "" });
+                        out.push({ source: (p && p.brand) || "", icon: "timer", edge: out.length === 0 ? split.limitTint : "" });
                     }
                     return out;
                 }
@@ -343,7 +340,7 @@ Item {
                 size: Theme.tSub
                 weight: Theme.wSemibold
                 tabular: true
-                color: split.quiet ? Theme.textSecondary : split.limitActive && split.limitActive.tone === "out" ? Theme.redText : split.limitTint
+                color: split.limitTint
             }
         }
     }

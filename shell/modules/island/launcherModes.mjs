@@ -204,6 +204,35 @@ export function hints(ctx) {
     return [["↑↓", "Choose"], ["↵", verbOf(row) || "Open"], esc];
 }
 
+/** @param {any} row @returns {boolean} */
+function picks(row) {
+    return !!row && row.kind !== "header" && row.kind !== "tips";
+}
+
+/** @param {{ rows: any[], current: number, dockSel?: number, tipSel?: number, empty?: string }} ctx @returns {string} */
+export function spokenOf(ctx) {
+    const rows = ctx.rows || [];
+    const row = rows[ctx.current];
+    if (picks(row)) {
+        if (row.kind === "dock") {
+            const items = row.items || [];
+            const at = Math.max(0, Math.min(ctx.dockSel || 0, items.length - 1));
+            return items[at] ? items[at].name + ", frequent app " + (at + 1) + " of " + items.length : "";
+        }
+        const choices = rows.filter(picks);
+        const verb = verbOf(row).toLowerCase();
+        const how = row.kind === "proc" && row.end === "none" ? "locked" : commitOf(row) === "hold" && verb ? "hold Enter to " + verb : "";
+        return [row.name, row.sub, how, (choices.indexOf(row) + 1) + " of " + choices.length].filter(Boolean).join(", ");
+    }
+    const tips = rows.find(r => r.kind === "tips" && !r.note) || null;
+    const tried = tips && tips.tips ? tips.tips : [];
+    const tipSel = ctx.tipSel === undefined ? -1 : ctx.tipSel;
+    if (tipSel >= 0 && tried[tipSel]) return "Try " + tried[tipSel];
+    if (ctx.empty) return ctx.empty;
+    if (!tips) return "";
+    return [tips.sub, tried.length ? "try " + tried.join(", ") : ""].filter(Boolean).join(", ");
+}
+
 export function commandMatch(query = "", name = "", sub = "", aliases = "") {
     const text = [name, sub, aliases].join(" ").toLowerCase();
     return query.trim().toLowerCase().split(/\s+/).every(word => text.includes(word));

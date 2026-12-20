@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { MODES, PICKER, PICKER_TABS, POWER, VERBS, modeOf, bodyOf, procWords, searchesFiles, commitOf, verbOf, hints, powerHits, pickerTabOf, switchPicker, stepPicker, isNerdGlyph, tabOfPick } from "../../shell/modules/island/launcherModes.mjs";
+import { MODES, PICKER, PICKER_TABS, POWER, VERBS, modeOf, bodyOf, procWords, searchesFiles, commitOf, verbOf, hints, spokenOf, powerHits, pickerTabOf, switchPicker, stepPicker, isNerdGlyph, tabOfPick } from "../../shell/modules/island/launcherModes.mjs";
 import { bump, weekly, weekOf, clean, KEEP_WEEKS } from "../../shell/services/panelCounts.mjs";
 import { surface } from "../helpers/surfaces.mjs";
 
@@ -96,6 +96,43 @@ describe("footer hints", () => {
     expect(keys(hints({ query: "= 2+2", row: { kind: "calc" }, tape: true }))).toContain("↑ Recall");
   });
   test("tips", () => expect(hints({ query: "=", tips: true })[0]).toEqual(["Tab", "Try one"]));
+});
+
+describe("what a screen reader hears from the field", () => {
+  const header = { kind: "header", name: "Applications" };
+  const app = { kind: "app", name: "Alpha Notes", sub: "Text editor" };
+  const win = { kind: "window", name: "notes.md", sub: "Alpha Notes · workspace 2" };
+  test("the chosen row, then where it sits among the rows you can choose", () => {
+    const rows = [header, app, { kind: "header", name: "Windows" }, win];
+    expect(spokenOf({ rows, current: 1 })).toBe("Alpha Notes, Text editor, 1 of 2");
+    expect(spokenOf({ rows, current: 3 })).toBe("notes.md, Alpha Notes · workspace 2, 2 of 2");
+  });
+  test("a held commit says so; a process you can't end says it's locked", () => {
+    const held = { kind: "proc", name: "Editor", sub: "2 processes", end: "hold" };
+    const locked = { kind: "proc", name: "daemon", sub: "root", end: "none" };
+    const pkg = { kind: "pkg", name: "ripgrep", sub: "extra · installed", pkg: { installed: true } };
+    expect(spokenOf({ rows: [held, locked, pkg], current: 0 })).toBe("Editor, 2 processes, hold Enter to end, 1 of 3");
+    expect(spokenOf({ rows: [held, locked, pkg], current: 1 })).toBe("daemon, root, locked, 2 of 3");
+    expect(spokenOf({ rows: [held, locked, pkg], current: 2 })).toBe("ripgrep, extra · installed, hold Enter to remove, 3 of 3");
+  });
+  test("the dock speaks the lit app and its place in the dock", () => {
+    const dock = { kind: "dock", name: "Frequent", items: [{ name: "Alpha" }, { name: "Beta" }, { name: "Gamma" }] };
+    expect(spokenOf({ rows: [dock, app], current: 0, dockSel: 1 })).toBe("Beta, frequent app 2 of 3");
+    expect(spokenOf({ rows: [dock], current: 0, dockSel: 9 })).toBe("Gamma, frequent app 3 of 3");
+  });
+  test("with nothing to choose: the tip in hand, else why it's empty, else the status and the tips", () => {
+    const tips = { kind: "tips", name: "Try", sub: "", tips: ["12 × 7", "10 km to miles"] };
+    expect(spokenOf({ rows: [tips], current: -1, tipSel: 1 })).toBe("Try 10 km to miles");
+    expect(spokenOf({ rows: [tips], current: -1 })).toBe("try 12 × 7, 10 km to miles");
+    expect(spokenOf({ rows: [], current: -1, empty: "No results for “zq”" })).toBe("No results for “zq”");
+    expect(spokenOf({ rows: [{ kind: "tips", name: "", sub: "Searching…", tips: [] }], current: -1 })).toBe("Searching…");
+  });
+  test("a note is announced once, not repeated as the field's description", () => {
+    const note = { kind: "tips", name: "", sub: "Ended Editor", tips: [], note: true };
+    const nothing = { kind: "tips", name: "", prefix: "! ", sub: "", tips: ["! zen"] };
+    expect(spokenOf({ rows: [note, nothing], current: -1 })).toBe("try ! zen");
+    expect(spokenOf({ rows: [note], current: -1 })).toBe("");
+  });
 });
 
 describe("panel counts", () => {

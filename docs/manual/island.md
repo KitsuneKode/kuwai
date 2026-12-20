@@ -7,16 +7,18 @@ The island is kuwai's top-edge status surface. At rest it shows workspaces, the 
 - Switch between **Island** (default) and **Waybar**: `Settings → Bar & Island`, or `kuwai bar island|waybar`.
 - Toggle rest density (`minimal` vs `full`): `Super+Ctrl+Alt+I`.
 - Tuck or untuck the island: `Super+Alt+Shift+I`.
-- Press **Super+Alt+I** to open details with keyboard focus. Tab through controls, use Enter or Space to activate one and Escape to return to the previous window. Hovering alone leaves focus where it is. The **+N** indicator opens Usage. Choose the eye to restore one hidden activity or show them all.
+- Press **Super+Alt+I** to open details with keyboard focus. Tab through the controls, press Enter or Space to activate one, and press Escape to return. Hovering leaves the keyboard with your app.
+- Hover over the eye to preview hidden activity. Click once to keep the list open. Choose an item to restore it or select **Show all hidden**. Click the eye again or press Escape from the keyboard menu to close it.
+- Each provider with an available account gets a ring in provider order. When accounts change, the most constrained usable account supplies its readings. Select the ring for that provider in Usage. **+N** opens Usage when the remaining rings do not fit.
+
 - Try every island state without real agents: `kuwai demo` (`--fast`, `--step`, or `--screen NAME`).
 
 ## Capsules and sections
 
 Background activity floats beside the notch in separate capsules (Settings → Bar & Island → *Separate pills*):
 
-- **Agents** (left): each provider's mark once, the three most used (one that needs you always among them), and one dot for their state (orange: one needs you, red: one failed, blue: working, green: done). No count. An agent that needs you lights this capsule, never a second one and never the centre; ignored, its halo pulses about every 90 s. A finished one flashes it green once and waits in the Agents panel, never as a notification. Hover lists every agent, one line each (it scrolls past six or seven).
-- **Usage limits** (right): one mark for every account that is near, at or past a limit, with a live countdown to its reset. Hover lists every account's Session and Weekly: how much is used and when it resets.
-  Hover it for every account's Session and Weekly windows, the most urgent account first: a bar each, how much is left and when it resets (six lines at most; click an account for Usage on it).
+- **Agents** on the left use a blue dot for work in progress, amber for a request, red for a failure and green for completion. Hover to read the list. Grouping keeps the status colors and softens the border.
+- **Usage limits** on the right show amber near the limit and red when a window is spent. Hover to check session and weekly usage, or select an account to open Usage.
 - **System news** (updates available, high CPU/temperature/memory warning, or idle projects when `sweep` is installed).
 - **Minimised windows** (`Super+O`).
 
@@ -100,3 +102,14 @@ a backup before rewriting a changed file. Deleting a song removes its row.
 
 - The tray (in the hover view) holds every app's tray icon from the moment the shell starts; an app that started before any tray existed (Electron apps such as Cider) only shows after you restart it once.
 - Opening an app that is closed to its tray icon (from the launcher, its Frequent row, or the assistant) brings its window back through the tray icon, as clicking the icon would, instead of starting it a second time. A music player with no tray icon is raised through its media controls. An app with a tray icon and a window open is focused. Every other app opens as before.
+
+## Screen time
+
+Go to **System → Activity → Screen time**. The Day view compares today with the
+same time on earlier recorded days. Completed days use full-day averages.
+The Agents switch controls the overlay in the chart. Select a category to
+filter the app list and select it again to clear the filter.
+
+Apps are ranked by duration, then name. Choose **Show more** below a long
+list to reach the next group of apps. Back returns to the app you selected.
+Use the arrow keys to explore the chart or move through the list.

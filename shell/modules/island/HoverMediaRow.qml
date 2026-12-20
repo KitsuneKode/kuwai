@@ -9,22 +9,20 @@ Row {
 
     required property var host
     property var agents: null
-    height: 28
-    spacing: 8
-    readonly property int ring: 28
+    height: ring
+    spacing: Theme.s2
+    readonly property int ring: Theme.sp(28)
     readonly property int room: Math.max(1, Math.floor((row.host.width - 56 - 4 * (ring + 8) - 17 + 8) / (ring + 8)))
-    readonly property var tight: {
-        const by = {}, order = [];
-        for (const e of Limits.usable) {
-            const left = e.session ? e.session.left : e.weekly ? e.weekly.left : 1;
-            if (!by[e.pid]) { order.push(e.pid); by[e.pid] = e; }
-            else {
-                const b = by[e.pid], bl = b.session ? b.session.left : b.weekly ? b.weekly.left : 1;
-                if (left < bl) by[e.pid] = e;
-            }
+    function providerRings(entries, providers) {
+        const order = providers.map(p => p.driver || p.label);
+        const by = new Map();
+        for (const e of entries) {
+            const prev = by.get(e.pid);
+            if (!prev || e.worst < prev.worst || (e.worst === prev.worst && e.id < prev.id)) by.set(e.pid, e);
         }
-        return order.map(k => by[k]);
+        return Array.from(by.values()).sort((a, b) => order.indexOf(a.pid) - order.indexOf(b.pid) || a.pid.localeCompare(b.pid));
     }
+    readonly property var tight: providerRings(Limits.usable, Limits.providers)
     property int machineLit: 0
     Repeater {
         model: [
@@ -71,8 +69,7 @@ Row {
     Flickable {
         id: mediaFlick
         visible: row.host.agentsHere && row.tight.length > 0
-        width: Math.min(row.tight.length, row.room) * (row.ring + row.spacing) - row.spacing
-               - (row.tight.length > row.room && row.room > 1 ? (row.ring + row.spacing) / 2 : 0)
+        width: Math.max(0, Math.min(row.tight.length, row.room) * (row.ring + row.spacing) - row.spacing)
         height: row.ring
         clip: true
         contentWidth: mediaRings.width
@@ -93,13 +90,20 @@ Row {
             id: mediaRings
             spacing: row.spacing
             Repeater {
-                model: ScriptModel { values: row.host.agentsHere ? row.tight : []; objectProp: "id" }
+                model: ScriptModel { values: row.host.agentsHere ? row.tight : []; objectProp: "pid" }
                 delegate: Item {
                     id: mag
                     required property var modelData
-                    readonly property var e: modelData
+                    readonly property var e: row.tight.find(a => a.pid === modelData.pid) || modelData
                     width: row.ring; height: row.ring
-                    function ink(w) { return !w ? Theme.track : w.out ? Theme.red : w.near ? Theme.orange : Theme.accent; }
+                    activeFocusOnTab: visible
+                    function activateFromKey() { Limits.usageTab = mag.e.pid; Island.open("usage", row.host.bar.screenName, row.host.openVia, "island"); }
+                    onActiveFocusChanged: {
+                        if (activeFocus) mediaFlick.contentX = Math.max(0, Math.min(mediaFlick.contentWidth - mediaFlick.width, x - (mediaFlick.width - width) / 2));
+                        if (row.agents) row.agents.hot = activeFocus ? e : (row.agents.hot === e ? null : row.agents.hot);
+                    }
+                    FocusRing { cornerRadius: Theme.r2 }
+                    function ink(w) { return !w ? Theme.track : w.out ? Theme.activityCritical : w.near ? Theme.activityWarning : Theme.activityWorking; }
                     StatRing {
                         size: row.ring; stroke: 2.5
                         value: mag.e.session ? Math.max(0, mag.e.session.left) : 0
@@ -117,7 +121,7 @@ Row {
                     }
                     Image {
                         anchors.centerIn: parent
-                        width: 10; height: 10
+                        width: Theme.sp(10); height: width
                         source: mag.e.brand
                         sourceSize: Qt.size(20, 20)
                         asynchronous: true
@@ -126,11 +130,11 @@ Row {
                         cursorShape: Qt.PointingHandCursor
                         onHoveredChanged: if (row.agents) row.agents.hot = hovered ? mag.e : (row.agents.hot === mag.e ? null : row.agents.hot)
                     }
-                    TapHandler { onTapped: { Limits.usageTab = mag.e.pid; Island.open("usage", row.host.bar.screenName, "pointer", "island"); } }
+                    TapHandler { onTapped: mag.activateFromKey() }
                     Accessible.role: Accessible.Button
                     Accessible.name: (mag.e.n > 1 ? mag.e.name : mag.e.label) + (mag.e.session && row.agents ? ", " + row.agents.line(mag.e.session) : "")
                     Accessible.description: mag.e.weekly && row.agents ? row.agents.line(mag.e.weekly) : ""
-                    Accessible.onPressAction: { Limits.usageTab = mag.e.pid; Island.open("usage", row.host.bar.screenName, "pointer", "island"); }
+                    Accessible.onPressAction: mag.activateFromKey()
                 }
             }
         }

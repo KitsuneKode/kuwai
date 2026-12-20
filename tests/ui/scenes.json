@@ -58876,6 +58876,293 @@
   {"id": "island/overview-hidden", "name": "island", "panel": "IslandBar", "window": true, "kind": "worst", "settle": 1600, "set": [["@setting", "islandRest", "minimal"], ["@setting", "islandSplit", true], ["@setting", "limitAlerts", true], ["Island", "panel", ""], ["Island", "notchMenu", false], ["Island", "rehearseReminder", false], ["Island", "rehearseHover", ""], ["Island", "rehearseHiddenMarks", ["agents", "limits", "music"]], ["Alerts", "active", []], ["Calendar", "events", []], ["T3Code", "alive", true], ["T3Code", "running", 0], ["T3Code", "waiting", 0], ["T3Code", "rawItems", []], ["Moments", "now", null], ["Limits", "providers", [{"driver": "claude", "label": "Claude", "color": "#d97757", "accounts": [{"key": "h0", "name": "main", "windows": [{"id": "s0", "kind": "session", "label": "Session", "used": 40, "resetsAt": "@now+3600000ms", "durationMins": 300}, {"id": "w0", "kind": "weekly", "label": "Weekly", "used": 50, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "codex", "label": "Codex", "color": "#10a37f", "accounts": [{"key": "h1", "name": "main", "windows": [{"id": "s1", "kind": "session", "label": "Session", "used": 62, "resetsAt": "@now+4200000ms", "durationMins": 300}, {"id": "w1", "kind": "weekly", "label": "Weekly", "used": 72, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "gemini", "label": "Gemini", "color": "#4285f4", "accounts": [{"key": "h2", "name": "main", "windows": [{"id": "s2", "kind": "session", "label": "Session", "used": 86, "resetsAt": "@now+4800000ms", "durationMins": 300}, {"id": "w2", "kind": "weekly", "label": "Weekly", "used": 95, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "cursor", "label": "Cursor", "color": "#7c7c7c", "accounts": [{"key": "h3", "name": "main", "windows": [{"id": "s3", "kind": "session", "label": "Session", "used": 20, "resetsAt": "@now+5400000ms", "durationMins": 300}, {"id": "w3", "kind": "weekly", "label": "Weekly", "used": 30, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "grok", "label": "Grok", "color": "#7c7c7c", "accounts": [{"key": "h4", "name": "main", "windows": [{"id": "s4", "kind": "session", "label": "Session", "used": 55, "resetsAt": "@now+6000000ms", "durationMins": 300}, {"id": "w4", "kind": "weekly", "label": "Weekly", "used": 65, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "kiro", "label": "Kiro", "color": "#7c3aed", "accounts": [{"key": "h5", "name": "main", "windows": [{"id": "s5", "kind": "session", "label": "Session", "used": 10, "resetsAt": "@now+6600000ms", "durationMins": 300}, {"id": "w5", "kind": "weekly", "label": "Weekly", "used": 20, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "kimi", "label": "Kimi", "color": "#7c7c7c", "accounts": [{"key": "h6", "name": "main", "windows": [{"id": "s6", "kind": "session", "label": "Session", "used": 72, "resetsAt": "@now+7200000ms", "durationMins": 300}, {"id": "w6", "kind": "weekly", "label": "Weekly", "used": 82, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "qwen", "label": "Qwen", "color": "#7c7c7c", "accounts": [{"key": "h7", "name": "main", "windows": [{"id": "s7", "kind": "session", "label": "Session", "used": 33, "resetsAt": "@now+7800000ms", "durationMins": 300}, {"id": "w7", "kind": "weekly", "label": "Weekly", "used": 43, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "devin", "label": "Devin", "color": "#7c7c7c", "accounts": [{"key": "b8d", "name": "main", "windows": [{"id": "s8", "kind": "session", "label": "Session", "used": 5, "resetsAt": "@now+8400000ms", "durationMins": 300}, {"id": "w8", "kind": "weekly", "label": "Weekly", "used": 15, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}]]], "windows": {"grown": true, "full": true}},
   {"id": "island/overview-glance", "name": "island", "panel": "IslandBar", "window": true, "kind": "worst", "settle": 1600, "set": [["@setting", "islandRest", "minimal"], ["@setting", "islandSplit", true], ["@setting", "limitAlerts", true], ["Island", "panel", ""], ["Island", "notchMenu", false], ["Island", "rehearseReminder", false], ["Island", "rehearseHover", ""], ["Island", "rehearseHiddenMarks", ["agents", "limits", "music"]], ["Alerts", "active", []], ["Calendar", "events", []], ["T3Code", "alive", true], ["T3Code", "running", 0], ["T3Code", "waiting", 0], ["T3Code", "rawItems", []], ["Moments", "now", null], ["Limits", "providers", [{"driver": "claude", "label": "Claude", "color": "#d97757", "accounts": [{"key": "h0", "name": "main", "windows": [{"id": "s0", "kind": "session", "label": "Session", "used": 40, "resetsAt": "@now+3600000ms", "durationMins": 300}, {"id": "w0", "kind": "weekly", "label": "Weekly", "used": 50, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "codex", "label": "Codex", "color": "#10a37f", "accounts": [{"key": "h1", "name": "main", "windows": [{"id": "s1", "kind": "session", "label": "Session", "used": 62, "resetsAt": "@now+4200000ms", "durationMins": 300}, {"id": "w1", "kind": "weekly", "label": "Weekly", "used": 72, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "gemini", "label": "Gemini", "color": "#4285f4", "accounts": [{"key": "h2", "name": "main", "windows": [{"id": "s2", "kind": "session", "label": "Session", "used": 86, "resetsAt": "@now+4800000ms", "durationMins": 300}, {"id": "w2", "kind": "weekly", "label": "Weekly", "used": 95, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "cursor", "label": "Cursor", "color": "#7c7c7c", "accounts": [{"key": "h3", "name": "main", "windows": [{"id": "s3", "kind": "session", "label": "Session", "used": 20, "resetsAt": "@now+5400000ms", "durationMins": 300}, {"id": "w3", "kind": "weekly", "label": "Weekly", "used": 30, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "grok", "label": "Grok", "color": "#7c7c7c", "accounts": [{"key": "h4", "name": "main", "windows": [{"id": "s4", "kind": "session", "label": "Session", "used": 55, "resetsAt": "@now+6000000ms", "durationMins": 300}, {"id": "w4", "kind": "weekly", "label": "Weekly", "used": 65, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "kiro", "label": "Kiro", "color": "#7c3aed", "accounts": [{"key": "h5", "name": "main", "windows": [{"id": "s5", "kind": "session", "label": "Session", "used": 10, "resetsAt": "@now+6600000ms", "durationMins": 300}, {"id": "w5", "kind": "weekly", "label": "Weekly", "used": 20, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "kimi", "label": "Kimi", "color": "#7c7c7c", "accounts": [{"key": "h6", "name": "main", "windows": [{"id": "s6", "kind": "session", "label": "Session", "used": 72, "resetsAt": "@now+7200000ms", "durationMins": 300}, {"id": "w6", "kind": "weekly", "label": "Weekly", "used": 82, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "qwen", "label": "Qwen", "color": "#7c7c7c", "accounts": [{"key": "h7", "name": "main", "windows": [{"id": "s7", "kind": "session", "label": "Session", "used": 33, "resetsAt": "@now+7800000ms", "durationMins": 300}, {"id": "w7", "kind": "weekly", "label": "Weekly", "used": 43, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "devin", "label": "Devin", "color": "#7c7c7c", "accounts": [{"key": "b8d", "name": "main", "windows": [{"id": "s8", "kind": "session", "label": "Session", "used": 5, "resetsAt": "@now+8400000ms", "durationMins": 300}, {"id": "w8", "kind": "weekly", "label": "Weekly", "used": 15, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}]]], "windows": {"grown": true, "full": false}},
   {
+   "id": "island/hover-busy-desktop",
+   "name": "island",
+   "panel": "IslandBar",
+   "window": true,
+   "kind": "worst",
+   "settle": 1600,
+   "set": [
+    [
+     "@setting",
+     "islandRest",
+     "minimal"
+    ],
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "limitAlerts",
+     true
+    ],
+    [
+     "Island",
+     "panel",
+     ""
+    ],
+    [
+     "Island",
+     "notchMenu",
+     false
+    ],
+    [
+     "Island",
+     "rehearseReminder",
+     false
+    ],
+    [
+     "Island",
+     "rehearseHover",
+     ""
+    ],
+    [
+     "Island",
+     "rehearseHiddenMarks",
+     [
+      "agents",
+      "music",
+      "limits",
+      "shelf"
+     ]
+    ],
+    [
+     "Alerts",
+     "active",
+     []
+    ],
+    [
+     "Calendar",
+     "events",
+     []
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "running",
+     0
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     []
+    ],
+    [
+     "Moments",
+     "now",
+     null
+    ],
+    [
+     "Limits",
+     "providers",
+     [
+      {
+       "driver": "claude",
+       "label": "Claude",
+       "color": "#d97757",
+       "accounts": [
+        {
+         "key": "h0",
+         "name": "main",
+         "windows": [
+          {
+           "id": "s0",
+           "kind": "session",
+           "label": "Session",
+           "used": 40,
+           "resetsAt": "@now+3600000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "w0",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 50,
+           "resetsAt": "@now+259200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "codex",
+       "label": "Codex",
+       "color": "#10a37f",
+       "accounts": [
+        {
+         "key": "h1",
+         "name": "main",
+         "windows": [
+          {
+           "id": "s1",
+           "kind": "session",
+           "label": "Session",
+           "used": 88,
+           "resetsAt": "@now+4200000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "w1",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 72,
+           "resetsAt": "@now+259200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "gemini",
+       "label": "Gemini",
+       "color": "#4285f4",
+       "accounts": [
+        {
+         "key": "h2",
+         "name": "main",
+         "windows": [
+          {
+           "id": "s2",
+           "kind": "session",
+           "label": "Session",
+           "used": 86,
+           "resetsAt": "@now+4800000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "w2",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 95,
+           "resetsAt": "@now+259200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "cursor",
+       "label": "Cursor",
+       "color": "#7c7c7c",
+       "accounts": [
+        {
+         "key": "h3",
+         "name": "main",
+         "windows": [
+          {
+           "id": "s3",
+           "kind": "session",
+           "label": "Session",
+           "used": 20,
+           "resetsAt": "@now+5400000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "w3",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 30,
+           "resetsAt": "@now+259200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "grok",
+       "label": "Grok",
+       "color": "#7c7c7c",
+       "accounts": [
+        {
+         "key": "h4",
+         "name": "main",
+         "windows": [
+          {
+           "id": "s4",
+           "kind": "session",
+           "label": "Session",
+           "used": 55,
+           "resetsAt": "@now+6000000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "w4",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 65,
+           "resetsAt": "@now+259200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "driver": "kiro",
+       "label": "Kiro",
+       "color": "#7c3aed",
+       "accounts": [
+        {
+         "key": "h5",
+         "name": "main",
+         "windows": [
+          {
+           "id": "s5",
+           "kind": "session",
+           "label": "Session",
+           "used": 10,
+           "resetsAt": "@now+6600000ms",
+           "durationMins": 300
+          },
+          {
+           "id": "w5",
+           "kind": "weekly",
+           "label": "Weekly",
+           "used": 20,
+           "resetsAt": "@now+259200000ms",
+           "durationMins": 10080
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    ],
+    [
+     "Updates",
+     "data",
+     {
+      "repo": [
+       {
+        "name": "example",
+        "new": "2"
+       }
+      ]
+     }
+    ]
+   ],
+   "windows": {
+    "grown": true,
+    "full": true
+   },
+   "trayCount": 5
+  },
+  {
    "id": "island/hover-many-accounts",
    "name": "island",
    "panel": "IslandBar",
@@ -72543,7 +72830,7 @@
       {
        "zone": "Asia/Kolkata",
        "total_seconds": 118800,
-       "daily_average_seconds": 16971,
+       "daily_average_seconds": 16883.3,
        "states": {
         "active": 118800,
         "idle": 14400,
@@ -72723,8 +73010,8 @@
         "longest_app": "Kitty",
         "peak_hour": null
        },
-       "recorded_days": 5,
-       "average_days": 4
+       "recorded_days": 7,
+       "average_days": 6
       },
       false,
       null
@@ -73362,6 +73649,1074 @@
        ]
       }
      ]
+    ]
+   ]
+  },
+  {
+   "id": "system/screentime-many-apps",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "worst",
+   "props": {
+    "tab": "screentime"
+   },
+   "set": [
+    [
+     "ScreenTime",
+     "mode",
+     "day"
+    ],
+    [
+     "ScreenTime",
+     "call",
+     "show",
+     [
+      {
+       "date": "2026-12-01",
+       "zone": "Asia/Kolkata",
+       "total_seconds": 33000,
+       "daily_average_seconds": 16200,
+       "states": {
+        "active": 17500,
+        "idle": 2100,
+        "locked": 900,
+        "sleep": 0,
+        "paused": 0,
+        "agent": 6000
+       },
+       "switches": 42,
+       "pickups": 11,
+       "apps": [
+        {
+         "key": "app00",
+         "label": "Application number 0 with a long name",
+         "category": "development",
+         "seconds": 3600,
+         "limit_seconds": 1800,
+         "over_limit": true
+        },
+        {
+         "key": "app01",
+         "label": "Application number 1 with a long name",
+         "category": "browsing",
+         "seconds": 3400,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "app02",
+         "label": "Application number 2 with a long name",
+         "category": "communication",
+         "seconds": 3200,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "app03",
+         "label": "Application number 3 with a long name",
+         "category": "media",
+         "seconds": 3000,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "app04",
+         "label": "Application number 4 with a long name",
+         "category": "design",
+         "seconds": 2800,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "app05",
+         "label": "Application number 5 with a long name",
+         "category": "writing",
+         "seconds": 2600,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "app06",
+         "label": "Application number 6 with a long name",
+         "category": "utilities",
+         "seconds": 2400,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "app07",
+         "label": "Application number 7 with a long name",
+         "category": "development",
+         "seconds": 2200,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "app08",
+         "label": "Application number 8 with a long name",
+         "category": "browsing",
+         "seconds": 2000,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "app09",
+         "label": "Application number 9 with a long name",
+         "category": "communication",
+         "seconds": 1800,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "app10",
+         "label": "Application number 10 with a long name",
+         "category": "media",
+         "seconds": 1600,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "app11",
+         "label": "Application number 11 with a long name",
+         "category": "design",
+         "seconds": 1400,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "app12",
+         "label": "Application number 12 with a long name",
+         "category": "writing",
+         "seconds": 1200,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "app13",
+         "label": "Application number 13 with a long name",
+         "category": "utilities",
+         "seconds": 1000,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "app14",
+         "label": "Application number 14 with a long name",
+         "category": "development",
+         "seconds": 800,
+         "limit_seconds": 0,
+         "over_limit": false
+        }
+       ],
+       "categories": {
+        "development": 11600,
+        "browsing": 3900,
+        "design": 1200,
+        "communication": 800
+       },
+       "hours": [
+        {
+         "bucket_utc_us": 0,
+         "hour": 0,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 3600000000,
+         "hour": 1,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 7200000000,
+         "hour": 2,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 10800000000,
+         "hour": 3,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 14400000000,
+         "hour": 4,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 18000000000,
+         "hour": 5,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 21600000000,
+         "hour": 6,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 25200000000,
+         "hour": 7,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 28800000000,
+         "hour": 8,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 32400000000,
+         "hour": 9,
+         "offset": "+0530",
+         "seconds": 1400,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 700,
+          "browsing": 700
+         }
+        },
+        {
+         "bucket_utc_us": 36000000000,
+         "hour": 10,
+         "offset": "+0530",
+         "seconds": 1750,
+         "agent_seconds": 1200,
+         "by_category": {
+          "development": 1400,
+          "browsing": 350
+         }
+        },
+        {
+         "bucket_utc_us": 39600000000,
+         "hour": 11,
+         "offset": "+0530",
+         "seconds": 3200,
+         "agent_seconds": 1200,
+         "by_category": {
+          "development": 2100,
+          "browsing": 700,
+          "design": 400
+         }
+        },
+        {
+         "bucket_utc_us": 43200000000,
+         "hour": 12,
+         "offset": "+0530",
+         "seconds": 1050,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 700,
+          "browsing": 350
+         }
+        },
+        {
+         "bucket_utc_us": 46800000000,
+         "hour": 13,
+         "offset": "+0530",
+         "seconds": 2100,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 1400,
+          "browsing": 700
+         }
+        },
+        {
+         "bucket_utc_us": 50400000000,
+         "hour": 14,
+         "offset": "+0530",
+         "seconds": 2450,
+         "agent_seconds": 1200,
+         "by_category": {
+          "development": 2100,
+          "browsing": 350
+         }
+        },
+        {
+         "bucket_utc_us": 54000000000,
+         "hour": 15,
+         "offset": "+0530",
+         "seconds": 1800,
+         "agent_seconds": 1200,
+         "by_category": {
+          "development": 700,
+          "browsing": 700,
+          "design": 400
+         }
+        },
+        {
+         "bucket_utc_us": 57600000000,
+         "hour": 16,
+         "offset": "+0530",
+         "seconds": 1750,
+         "agent_seconds": 1200,
+         "by_category": {
+          "development": 1400,
+          "browsing": 350
+         }
+        },
+        {
+         "bucket_utc_us": 61200000000,
+         "hour": 17,
+         "offset": "+0530",
+         "seconds": 2800,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 2100,
+          "browsing": 700
+         }
+        },
+        {
+         "bucket_utc_us": 64800000000,
+         "hour": 18,
+         "offset": "+0530",
+         "seconds": 1050,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 700,
+          "browsing": 350
+         }
+        },
+        {
+         "bucket_utc_us": 68400000000,
+         "hour": 19,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 72000000000,
+         "hour": 20,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 75600000000,
+         "hour": 21,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 79200000000,
+         "hour": 22,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 82800000000,
+         "hour": 23,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        }
+       ],
+       "gaps": [
+        {
+         "start_utc_us": 1,
+         "end_utc_us": 2,
+         "reason": "unobserved_sleep"
+        }
+       ],
+       "delta_vs_avg_pct": 24,
+       "agents": [
+        {
+         "provider": "t3",
+         "label": "T3 Code",
+         "seconds": 3600
+        },
+        {
+         "provider": "claude",
+         "label": "Claude",
+         "seconds": 1800
+        },
+        {
+         "provider": "codex",
+         "label": "Codex",
+         "seconds": 600
+        }
+       ],
+       "focus": {
+        "score": 82,
+        "productive_seconds": 12800,
+        "deep_seconds": 5400,
+        "deep_blocks": 2,
+        "longest_seconds": 3120,
+        "longest_app": "T3 Code",
+        "peak_hour": 14
+       }
+      },
+      null,
+      false,
+      null
+     ]
+    ]
+   ]
+  },
+  {
+   "id": "system/screentime-app-yesterday",
+   "name": "system",
+   "panel": "SystemPanel",
+   "kind": "typical",
+   "props": {
+    "tab": "screentime"
+   },
+   "set": [
+    [
+     "ScreenTime",
+     "mode",
+     "day"
+    ],
+    [
+     "ScreenTime",
+     "call",
+     "show",
+     [
+      {
+       "date": "2026-12-01",
+       "zone": "Asia/Kolkata",
+       "total_seconds": 17500,
+       "daily_average_seconds": 16200,
+       "states": {
+        "active": 17500,
+        "idle": 2100,
+        "locked": 900,
+        "sleep": 0,
+        "paused": 0,
+        "agent": 6000
+       },
+       "switches": 42,
+       "pickups": 11,
+       "apps": [
+        {
+         "key": "kitty",
+         "label": "Kitty",
+         "category": "development",
+         "seconds": 7200,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "com.t3tools.t3code",
+         "label": "T3 Code",
+         "category": "development",
+         "seconds": 4400,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "zen",
+         "label": "Zen",
+         "category": "browsing",
+         "seconds": 3900,
+         "limit_seconds": 3600,
+         "over_limit": true
+        },
+        {
+         "key": "figma",
+         "label": "Figma",
+         "category": "design",
+         "seconds": 1200,
+         "limit_seconds": 7200,
+         "over_limit": false
+        },
+        {
+         "key": "vesktop",
+         "label": "Discord",
+         "category": "communication",
+         "seconds": 800,
+         "limit_seconds": 1800,
+         "over_limit": false
+        }
+       ],
+       "categories": {
+        "development": 11600,
+        "browsing": 3900,
+        "design": 1200,
+        "communication": 800
+       },
+       "hours": [
+        {
+         "bucket_utc_us": 0,
+         "hour": 0,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 3600000000,
+         "hour": 1,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 7200000000,
+         "hour": 2,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 10800000000,
+         "hour": 3,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 14400000000,
+         "hour": 4,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 18000000000,
+         "hour": 5,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 21600000000,
+         "hour": 6,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 25200000000,
+         "hour": 7,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 28800000000,
+         "hour": 8,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 32400000000,
+         "hour": 9,
+         "offset": "+0530",
+         "seconds": 1400,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 700,
+          "browsing": 700
+         }
+        },
+        {
+         "bucket_utc_us": 36000000000,
+         "hour": 10,
+         "offset": "+0530",
+         "seconds": 1750,
+         "agent_seconds": 1200,
+         "by_category": {
+          "development": 1400,
+          "browsing": 350
+         }
+        },
+        {
+         "bucket_utc_us": 39600000000,
+         "hour": 11,
+         "offset": "+0530",
+         "seconds": 3200,
+         "agent_seconds": 1200,
+         "by_category": {
+          "development": 2100,
+          "browsing": 700,
+          "design": 400
+         }
+        },
+        {
+         "bucket_utc_us": 43200000000,
+         "hour": 12,
+         "offset": "+0530",
+         "seconds": 1050,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 700,
+          "browsing": 350
+         }
+        },
+        {
+         "bucket_utc_us": 46800000000,
+         "hour": 13,
+         "offset": "+0530",
+         "seconds": 2100,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 1400,
+          "browsing": 700
+         }
+        },
+        {
+         "bucket_utc_us": 50400000000,
+         "hour": 14,
+         "offset": "+0530",
+         "seconds": 2450,
+         "agent_seconds": 1200,
+         "by_category": {
+          "development": 2100,
+          "browsing": 350
+         }
+        },
+        {
+         "bucket_utc_us": 54000000000,
+         "hour": 15,
+         "offset": "+0530",
+         "seconds": 1800,
+         "agent_seconds": 1200,
+         "by_category": {
+          "development": 700,
+          "browsing": 700,
+          "design": 400
+         }
+        },
+        {
+         "bucket_utc_us": 57600000000,
+         "hour": 16,
+         "offset": "+0530",
+         "seconds": 1750,
+         "agent_seconds": 1200,
+         "by_category": {
+          "development": 1400,
+          "browsing": 350
+         }
+        },
+        {
+         "bucket_utc_us": 61200000000,
+         "hour": 17,
+         "offset": "+0530",
+         "seconds": 2800,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 2100,
+          "browsing": 700
+         }
+        },
+        {
+         "bucket_utc_us": 64800000000,
+         "hour": 18,
+         "offset": "+0530",
+         "seconds": 1050,
+         "agent_seconds": 0,
+         "by_category": {
+          "development": 700,
+          "browsing": 350
+         }
+        },
+        {
+         "bucket_utc_us": 68400000000,
+         "hour": 19,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 72000000000,
+         "hour": 20,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 75600000000,
+         "hour": 21,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 79200000000,
+         "hour": 22,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        },
+        {
+         "bucket_utc_us": 82800000000,
+         "hour": 23,
+         "offset": "+0530",
+         "seconds": 0,
+         "agent_seconds": 0,
+         "by_category": {}
+        }
+       ],
+       "gaps": []
+      },
+      {
+       "zone": "Asia/Kolkata",
+       "total_seconds": 118800,
+       "daily_average_seconds": 16971,
+       "states": {
+        "active": 118800,
+        "idle": 14400,
+        "locked": 7200,
+        "sleep": 0,
+        "paused": 0,
+        "agent": 38400
+       },
+       "switches": 284,
+       "pickups": 74,
+       "days": [
+        {
+         "date": "2026-11-25",
+         "total_seconds": 14400,
+         "agent_seconds": 5400,
+         "idle_seconds": 2400,
+         "by_category": {
+          "development": 9000,
+          "browsing": 3600,
+          "design": 1800
+         },
+         "switches": 36,
+         "pickups": 9,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-26",
+         "total_seconds": 19200,
+         "agent_seconds": 7200,
+         "idle_seconds": 3000,
+         "by_category": {
+          "development": 12000,
+          "browsing": 4800,
+          "design": 2400
+         },
+         "switches": 48,
+         "pickups": 12,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-27",
+         "total_seconds": 15600,
+         "agent_seconds": 4800,
+         "idle_seconds": 2800,
+         "by_category": {
+          "development": 10200,
+          "browsing": 3600,
+          "communication": 1800
+         },
+         "switches": 39,
+         "pickups": 10,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-28",
+         "total_seconds": 18000,
+         "agent_seconds": 6000,
+         "idle_seconds": 3600,
+         "by_category": {
+          "development": 11400,
+          "browsing": 4200,
+          "media": 2400
+         },
+         "switches": 44,
+         "pickups": 11,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-29",
+         "total_seconds": 12600,
+         "agent_seconds": 3000,
+         "idle_seconds": 4200,
+         "by_category": {
+          "browsing": 5400,
+          "media": 4200,
+          "development": 3000
+         },
+         "switches": 30,
+         "pickups": 8,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-11-30",
+         "total_seconds": 21500,
+         "agent_seconds": 6000,
+         "idle_seconds": 2600,
+         "by_category": {
+          "development": 14500,
+          "browsing": 4500,
+          "design": 2500
+         },
+         "switches": 45,
+         "pickups": 13,
+         "gap_count": 0
+        },
+        {
+         "date": "2026-12-01",
+         "total_seconds": 17500,
+         "agent_seconds": 6000,
+         "idle_seconds": 3000,
+         "by_category": {
+          "development": 11600,
+          "browsing": 3900,
+          "design": 1200,
+          "communication": 800
+         },
+         "switches": 42,
+         "pickups": 11,
+         "gap_count": 0
+        }
+       ],
+       "apps": [
+        {
+         "key": "kitty",
+         "label": "Kitty",
+         "category": "development",
+         "seconds": 46200,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "com.t3tools.t3code",
+         "label": "T3 Code",
+         "category": "development",
+         "seconds": 28400,
+         "limit_seconds": 0,
+         "over_limit": false
+        },
+        {
+         "key": "zen",
+         "label": "Zen",
+         "category": "browsing",
+         "seconds": 26100,
+         "limit_seconds": 3600,
+         "over_limit": true
+        },
+        {
+         "key": "figma",
+         "label": "Figma",
+         "category": "design",
+         "seconds": 10800,
+         "limit_seconds": 7200,
+         "over_limit": false
+        },
+        {
+         "key": "vesktop",
+         "label": "Discord",
+         "category": "communication",
+         "seconds": 7300,
+         "limit_seconds": 1800,
+         "over_limit": false
+        }
+       ],
+       "recorded_days": 5,
+       "average_days": 4
+      },
+      false,
+      {
+       "key": "zen",
+       "label": "Zen",
+       "category": "browsing",
+       "date": "2026-12-01",
+       "zone": "Asia/Kolkata",
+       "limit_seconds": 3600,
+       "over_limit": true,
+       "today_seconds": 3900,
+       "week_seconds": 26100,
+       "daily_average_seconds": 3728,
+       "session_count": 5,
+       "today_sessions": [
+        {
+         "start_label": "16:12",
+         "end_label": "16:38",
+         "duration_s": 1560
+        },
+        {
+         "start_label": "14:05",
+         "end_label": "14:24",
+         "duration_s": 1140
+        },
+        {
+         "start_label": "11:10",
+         "end_label": "11:30",
+         "duration_s": 1200
+        }
+       ],
+       "hours": [
+        {
+         "hour": 0,
+         "seconds": 0
+        },
+        {
+         "hour": 1,
+         "seconds": 0
+        },
+        {
+         "hour": 2,
+         "seconds": 0
+        },
+        {
+         "hour": 3,
+         "seconds": 0
+        },
+        {
+         "hour": 4,
+         "seconds": 0
+        },
+        {
+         "hour": 5,
+         "seconds": 0
+        },
+        {
+         "hour": 6,
+         "seconds": 0
+        },
+        {
+         "hour": 7,
+         "seconds": 0
+        },
+        {
+         "hour": 8,
+         "seconds": 0
+        },
+        {
+         "hour": 9,
+         "seconds": 0
+        },
+        {
+         "hour": 10,
+         "seconds": 900
+        },
+        {
+         "hour": 11,
+         "seconds": 900
+        },
+        {
+         "hour": 12,
+         "seconds": 0
+        },
+        {
+         "hour": 13,
+         "seconds": 0
+        },
+        {
+         "hour": 14,
+         "seconds": 900
+        },
+        {
+         "hour": 15,
+         "seconds": 300
+        },
+        {
+         "hour": 16,
+         "seconds": 900
+        },
+        {
+         "hour": 17,
+         "seconds": 0
+        },
+        {
+         "hour": 18,
+         "seconds": 0
+        },
+        {
+         "hour": 19,
+         "seconds": 0
+        },
+        {
+         "hour": 20,
+         "seconds": 0
+        },
+        {
+         "hour": 21,
+         "seconds": 0
+        },
+        {
+         "hour": 22,
+         "seconds": 0
+        },
+        {
+         "hour": 23,
+         "seconds": 0
+        }
+       ],
+       "days": [
+        {
+         "date": "2026-11-25",
+         "seconds": 3200
+        },
+        {
+         "date": "2026-11-26",
+         "seconds": 4400
+        },
+        {
+         "date": "2026-11-27",
+         "seconds": 3500
+        },
+        {
+         "date": "2026-11-28",
+         "seconds": 4100
+        },
+        {
+         "date": "2026-11-29",
+         "seconds": 2800
+        },
+        {
+         "date": "2026-11-30",
+         "seconds": 4200
+        },
+        {
+         "date": "2026-12-01",
+         "seconds": 3900
+        }
+       ]
+      }
+     ]
+    ],
+    [
+     "ScreenTime",
+     "dayOffset",
+     -1
     ]
    ]
   },
@@ -80289,7 +81644,10 @@
    "kind": "typical",
    "settle": 1600,
    "id": "island/power-card-charging",
+   "expectWindow": { "deviceHere": true },
    "set": [
+    ["Island", "panel", ""],
+    ["Moments", "heldCards", []],
     [
      "Notifs",
      "shareKnown",
@@ -80391,7 +81749,10 @@
    "kind": "typical",
    "settle": 1600,
    "id": "island/power-card-plugged",
+   "expectWindow": { "deviceHere": true },
    "set": [
+    ["Island", "panel", ""],
+    ["Moments", "heldCards", []],
     [
      "Notifs",
      "shareKnown",
@@ -80493,7 +81854,10 @@
    "kind": "typical",
    "settle": 1600,
    "id": "island/power-card-charged",
+   "expectWindow": { "deviceHere": true },
    "set": [
+    ["Island", "panel", ""],
+    ["Moments", "heldCards", []],
     [
      "Notifs",
      "shareKnown",
@@ -80595,7 +81959,10 @@
    "kind": "typical",
    "settle": 1600,
    "id": "island/power-card-limit",
+   "expectWindow": { "deviceHere": true },
    "set": [
+    ["Island", "panel", ""],
+    ["Moments", "heldCards", []],
     [
      "Notifs",
      "shareKnown",
@@ -80698,6 +82065,8 @@
    "settle": 1600,
    "id": "island/power-moment-unplug",
    "set": [
+    ["Island", "panel", ""],
+    ["Moments", "heldCards", []],
     [
      "Notifs",
      "shareKnown",
@@ -80801,6 +82170,8 @@
    "settle": 1600,
    "id": "island/power-moment-unplug-low",
    "set": [
+    ["Island", "panel", ""],
+    ["Moments", "heldCards", []],
     [
      "Notifs",
      "shareKnown",
@@ -80903,7 +82274,10 @@
    "kind": "typical",
    "settle": 1600,
    "id": "island/power-card-charging-full-rest",
+   "expectWindow": { "deviceHere": true },
    "set": [
+    ["Island", "panel", ""],
+    ["Moments", "heldCards", []],
     [
      "Notifs",
      "shareKnown",
@@ -81010,7 +82384,10 @@
    "kind": "typical",
    "settle": 1600,
    "id": "island/power-card-charging-midway",
+   "expectWindow": { "deviceHere": true },
    "set": [
+    ["Island", "panel", ""],
+    ["Moments", "heldCards", []],
     [
      "Notifs",
      "shareKnown",
@@ -81117,6 +82494,8 @@
    "settle": 1600,
    "id": "island/power-moment-unplug-midway",
    "set": [
+    ["Island", "panel", ""],
+    ["Moments", "heldCards", []],
     [
      "Notifs",
      "shareKnown",

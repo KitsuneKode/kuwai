@@ -91,7 +91,7 @@ Row {
         glyph: worst ? worst.glyph : ""
         // The number that matters (96°, 91 %), when the title has one.
         value: worst ? ((worst.title.match(/\d+\s*[%°]/) || [""])[0]).replace(/\s+/g, "") : ""
-        tone: worst && worst.level === "crit" ? (Settings.quietPills && !sys.interactive ? Theme.textPrimary : Theme.redText) : Settings.quietPills && !sys.interactive ? Theme.textSecondary : Theme.orange
+        tone: worst && worst.level === "crit" ? Theme.activityCritical : Theme.activityWarning
         tip: sys.suppressTip ? "" : (Alerts.active.length ? Alerts.active.map(a => a.title).join(" · ") + " · click for System" : "")
         onClicked: Island.open(worst && worst.panel ? worst.panel : "system", sys.bar ? sys.bar.screenName : "", "pointer", "island")
     }

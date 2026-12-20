@@ -155,6 +155,17 @@ QtObject {
             property bool shown: true
             property bool byKeys: false
             property int current: -1
+            function focusCurrent() {
+                if (!shown || !byKeys || !activeFocus || current < 0 || current >= rep.count) return;
+                const item = rep.itemAt(current);
+                if (!item || !item.can || !item.visible) return;
+                item.forceActiveFocus(Qt.TabFocusReason);
+                if (item.y < flick.contentY) flick.contentY = item.y;
+                else if (item.y + item.height > flick.contentY + flick.height)
+                    flick.contentY = Math.max(0, item.y + item.height - flick.height);
+            }
+            onCurrentChanged: if (byKeys && current >= 0) Qt.callLater(focusCurrent)
+            onByKeysChanged: if (byKeys) Qt.callLater(focusCurrent)
             readonly property real margin: Theme.s2
             readonly property real pad: Theme.s1
             readonly property real natural: {

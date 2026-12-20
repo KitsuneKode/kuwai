@@ -110,8 +110,8 @@ VALID_STATES = ("active", "idle", "locked", "sleep", "paused", "agent")
 DEEP_FOCUS_MIN_S = 1500.0
 DEEP_FOCUS_MERGE_GAP_S = 120.0
 OVERLAPPING = f"""
-WITH spans(app_id, su, eu) AS (
-    SELECT s.app_id, e.anchor_utc_us + (s.start_us - e.anchor_mono_us),
+WITH spans(app_id, zone, su, eu) AS (
+    SELECT s.app_id, e.zone, e.anchor_utc_us + (s.start_us - e.anchor_mono_us),
            e.anchor_utc_us + (s.end_us - e.anchor_mono_us)
     FROM capture_epoch e
     CROSS JOIN segment s ON s.epoch_id = e.id
@@ -119,7 +119,7 @@ WITH spans(app_id, su, eu) AS (
       AND s.start_us < ?2 - e.anchor_utc_us + e.anchor_mono_us
       AND s.end_us > ?1 - e.anchor_utc_us + e.anchor_mono_us
     UNION ALL
-    SELECT s.app_id, e.anchor_utc_us + (s.start_us - e.anchor_mono_us),
+    SELECT s.app_id, e.zone, e.anchor_utc_us + (s.start_us - e.anchor_mono_us),
            e.anchor_utc_us + (s.end_us - e.anchor_mono_us)
     FROM capture_epoch e
     CROSS JOIN segment s INDEXED BY segment_long ON s.epoch_id = e.id
@@ -248,6 +248,10 @@ def iter_local_hour_buckets(start_utc_us, end_utc_us, zone_name):
         if next_hour_utc <= cur:
             next_hour_utc = cur + 3_600_000_000
         cur = next_hour_utc
+
+
+def ranked(entries):
+    return sorted(entries, key=lambda x: (-x["seconds"], str(x.get("label") or "").lower(), str(x.get("key") or "")))
 
 
 def work_share(productive_s, known_s):
@@ -773,14 +777,43 @@ class ScreenTimeStore:
         total_s = sum(used_us for _, used_us in rows) / 1_000_000
         return round(total_s / max(1, len(rows)), 1)
 
-    def _focus_analytics(self, start_utc, end_utc, total_s, cats, hourly_series, *, live=None):
+    def _prior_same_time_average(self, date_obj, zone_name, now_utc_us, days=7):
+        tz = ZoneInfo(zone_name)
+        now_local = dt.datetime.fromtimestamp(now_utc_us / 1_000_000, tz=dt.timezone.utc).astimezone(tz)
+        clock = now_local.time().replace(tzinfo=None)
+        totals = []
+        for back in range(1, days + 1):
+            d = date_obj - dt.timedelta(days=back)
+            start_utc, end_utc, _ = local_day_bounds(d, zone_name)
+            recorded = self.conn.execute(
+                "SELECT 1 FROM app_rollup WHERE zone = ? AND grain = 'day' AND bucket_utc_us = ? AND used_us > 0 LIMIT 1",
+                (zone_name, start_utc),
+            ).fetchone()
+            if not recorded:
+                continue
+            cut_dt = dt.datetime.combine(d, clock, tzinfo=tz)
+            cut = int(cut_dt.astimezone(dt.timezone.utc).timestamp() * 1_000_000)
+            cut = max(start_utc, min(end_utc, cut))
+            used = self.conn.execute(
+                OVERLAPPING + """
+                SELECT COALESCE(SUM(MIN(eu, ?2) - MAX(su, ?1)), 0) FROM spans WHERE zone = ?3
+                """,
+                (start_utc, cut, zone_name),
+            ).fetchone()[0]
+            totals.append(used / 1_000_000)
+        if not totals:
+            return 0.0
+        return round(sum(totals) / len(totals), 1)
+
+    def _focus_analytics(self, start_utc, end_utc, total_s, cats, hourly_series, *, zone_name, live=None):
         rows = self.conn.execute(
             OVERLAPPING + """
             SELECT a.key, a.category, su, eu
             FROM spans CROSS JOIN app a ON a.id = spans.app_id
+            WHERE spans.zone = ?3
             ORDER BY su ASC
             """,
-            (start_utc, end_utc),
+            (start_utc, end_utc, zone_name),
         ).fetchall()
         if live and live["end_utc"] > start_utc and live["start_utc"] < end_utc:
             rows.append((live["key"], live["category"], live["start_utc"], live["end_utc"]))
@@ -851,18 +884,20 @@ class ScreenTimeStore:
             "peak_hour": peak_hour,
         }
 
-    def day_summary(self, date_obj, zone_name):
+    def day_summary(self, date_obj, zone_name, now_utc_us=None):
         start_utc, end_utc, tz = local_day_bounds(date_obj, zone_name)
+        if now_utc_us is None:
+            now_utc_us = dt.datetime.now(dt.timezone.utc).timestamp() * 1_000_000
         started_tx = not self.conn.in_transaction
         if started_tx:
             self.conn.execute("BEGIN")
         try:
-            return self._day_summary_tx(date_obj, zone_name, start_utc, end_utc, tz)
+            return self._day_summary_tx(date_obj, zone_name, start_utc, end_utc, tz, int(now_utc_us))
         finally:
             if started_tx and self.conn.in_transaction:
                 self.conn.execute("COMMIT")
 
-    def _day_summary_tx(self, date_obj, zone_name, start_utc, end_utc, tz):
+    def _day_summary_tx(self, date_obj, zone_name, start_utc, end_utc, tz, now_utc_us):
         limits = self.get_limits()
 
         apps = {}
@@ -936,7 +971,7 @@ class ScreenTimeStore:
                 agent_provs[prov] = sec
         agents_list = [
             {"provider": p, "label": agent_provider_label(p), "seconds": sec}
-            for p, sec in sorted(agent_provs.items(), key=lambda kv: -kv[1])
+            for p, sec in sorted(agent_provs.items(), key=lambda kv: (-kv[1], kv[0]))
         ]
 
         m_row = self.conn.execute(
@@ -955,9 +990,10 @@ class ScreenTimeStore:
             (end_utc, start_utc),
         ).fetchall()
 
-        app_list = sorted(apps.values(), key=lambda x: -x["seconds"])
-        for a in app_list:
+        for a in apps.values():
             a["seconds"] = round(a["seconds"], 1)
+        app_list = ranked(a for a in apps.values() if a["seconds"] > 0)
+        for a in app_list:
             lim = limits.get(a["key"])
             a["limit_seconds"] = lim
             a["over_limit"] = bool(lim and a["seconds"] >= lim)
@@ -984,8 +1020,10 @@ class ScreenTimeStore:
             })
 
         prior_avg = self._prior_daily_average(date_obj, zone_name, days=7)
-        delta_pct = round(((total_s - prior_avg) / prior_avg) * 100) if prior_avg >= 60 and total_s > 0 else None
-        focus = self._focus_analytics(start_utc, end_utc, total_s, cats, hourly_series, live=live if (live and live["zone"] == zone_name) else None)
+        in_progress = start_utc <= now_utc_us < end_utc
+        basis_avg = self._prior_same_time_average(date_obj, zone_name, now_utc_us, days=7) if in_progress else prior_avg
+        delta_pct = round(((total_s - basis_avg) / basis_avg) * 100) if basis_avg >= 60 and total_s > 0 else None
+        focus = self._focus_analytics(start_utc, end_utc, total_s, cats, hourly_series, zone_name=zone_name, live=live if (live and live["zone"] == zone_name) else None)
 
         return {
             "date": date_obj.isoformat(),
@@ -993,13 +1031,15 @@ class ScreenTimeStore:
             "total_seconds": total_s,
             "daily_average_seconds": prior_avg if prior_avg > 0 else total_s,
             "delta_vs_avg_pct": delta_pct,
+            "delta_basis": "same_time" if in_progress else "full_day",
+            "in_progress": in_progress,
             "states": states,
             "agents": agents_list,
             "focus": focus,
             "switches": switches,
             "pickups": pickups,
             "apps": app_list,
-            "categories": dict(sorted(cats.items(), key=lambda kv: -kv[1])),
+            "categories": dict(sorted(cats.items(), key=lambda kv: (-kv[1], kv[0]))),
             "hours": hourly_series,
             "gaps": [{"start_utc_us": s, "end_utc_us": e, "reason": r} for s, e, r in gap_rows],
         }
@@ -1061,12 +1101,12 @@ class ScreenTimeStore:
                 cur["seconds"] = round(cur["seconds"] + a["seconds"], 1)
                 if a.get("over_limit"):
                     cur["over_limit"] = True
-        apps = sorted(totals_by_app.values(), key=lambda x: -x["seconds"])
+        apps = ranked(totals_by_app.values())
         total = round(sum(d["total_seconds"] for d in day_rows), 1)
         score = work_share(productive_seconds, known_seconds)
         agents_list = [
             {"provider": p, "label": agent_provider_label(p), "seconds": sec}
-            for p, sec in sorted(agent_totals.items(), key=lambda kv: -kv[1])
+            for p, sec in sorted(agent_totals.items(), key=lambda kv: (-kv[1], kv[0]))
         ]
         recorded = [d for d in day_rows if d["total_seconds"] > 0]
         if today is None:
@@ -1141,18 +1181,18 @@ class ScreenTimeStore:
             cnt_row = self.conn.execute(
                 OVERLAPPING + """
                 SELECT COUNT(*) FROM spans
-                WHERE app_id = ?3 AND MIN(eu, ?2) - MAX(su, ?1) >= 1000000
+                WHERE app_id = ?3 AND zone = ?4 AND MIN(eu, ?2) - MAX(su, ?1) >= 1000000
                 """,
-                (today_start, today_end, app_id),
+                (today_start, today_end, app_id, zone_name),
             ).fetchone()
             total_session_count = int(cnt_row[0]) if cnt_row else 0
 
             seg_rows = self.conn.execute(
                 OVERLAPPING + """
                 SELECT su, eu FROM spans
-                WHERE app_id = ?3 ORDER BY su DESC LIMIT 20
+                WHERE app_id = ?3 AND zone = ?4 ORDER BY su DESC LIMIT 20
                 """,
-                (today_start, today_end, app_id),
+                (today_start, today_end, app_id, zone_name),
             ).fetchall()
             for su, eu in seg_rows:
                 c_su = max(su, today_start)
