@@ -249,6 +249,9 @@ def main():
     ap.add_argument("--repo", default=str(ROOT))
     ap.add_argument("--keep", action="store_true", help="keep the temporary clone")
     args = ap.parse_args()
+    sys.path.insert(0, str(ROOT / "lib"))
+    from kuwai_job_hold import track
+    track("release")
     start = time.monotonic()
     tmp = Path(tempfile.mkdtemp(prefix="kg.", dir=os.environ.get("KUWAI_GATE_TMPDIR") or "/tmp"))
     try:

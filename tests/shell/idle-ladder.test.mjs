@@ -94,7 +94,7 @@ const caffeineService = (over = {}) => {
     UPower: { onBattery: true }, Saver: { locked: false },
     loaded: false, runtimeReady: true, fresh: false, persistedReady: true,
     runtimeText: 'off', persistedText: '{"on":true,"until":0}', adopt: {},
-    mode: 'off', until: 0,
+    mode: 'off', until: 0, jobs: { cancel() {} },
     get on() { return this.mode !== 'off'; },
     get holdsUnlocked() { return caffeineHoldsUnlocked(this.mode); },
     state: { setText: s => writes.push(JSON.parse(s)) },

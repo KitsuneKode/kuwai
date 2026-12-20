@@ -545,6 +545,8 @@ def with_slot(pool, out, no_wait, work):
         print(f"no rehearsal slot free ({slot.describe(busy)}): run it again when that one is done, or without --no-wait to wait for it", file=sys.stderr)
         return slot.NO_SLOT
     try:
+        from kuwai_job_hold import track
+        track("tests")
         return work()
     finally:
         slot.give_back(held)
@@ -671,7 +673,7 @@ def scenes_run(args, scenes, seed, running, out, targeted):
                                          said[1].strip() if said else f"the gesture run did not finish ({log})", None))
 
     if whole:
-        for case in ("center-keys", "center-clear", "center-controls", "card-keys", "pill", "screen-time"):
+        for case in ("center-keys", "center-clear", "center-controls", "card-keys", "pill", "screen-time", "job-holds"):
             run = leftovers.run([str(ROOT / "bin/kuwai-ui-test"), "--case", case, "--backend", "x11",
                                   "--output", str(out / case)], capture_output=True, text=True)
             log = out / case / "runtime.log"

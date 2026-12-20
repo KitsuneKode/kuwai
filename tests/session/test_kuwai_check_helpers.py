@@ -80,6 +80,14 @@ def matches(cmd):
     return subprocess.run(["grep", "-qE", pattern()], input=cmd, text=True).returncode == 0
 
 
+def test_job_hold_only_expects_a_process_identity_watcher():
+    prefix = "/usr/bin/python3 -I /home/u/.local/share/kuwai/lib/kuwai_job_hold.py "
+    assert matches(prefix + "watch 899 452031 ")
+    assert not matches(prefix + "watch 899 bad ")
+    assert not matches(prefix + "watch 899 452031 extra ")
+    assert not matches(prefix + "run -- sleep 3")
+
+
 def test_the_lock_osd_brightness_watcher_is_expected():
     assert matches("/usr/bin/python3 /home/u/.local/share/kuwai/lib/brightness/brightness-client.py watch --part osd ")
 

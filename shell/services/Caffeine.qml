@@ -12,15 +12,21 @@ Singleton {
     property string mode: "off"
     property real until: 0
     property bool loaded: false
-    readonly property bool on: mode !== "off"
+    JobHolds {
+        id: jobs
+        available: root.loaded && root.mode === "off" && !Saver.sessionAway
+        policy: Settings.idleJobHold
+        working: root.loaded && root.workNow.length > 0
+    }
+    readonly property bool on: mode !== "off" || jobs.active
     readonly property bool presenting: mode === "presentation"
     readonly property bool stayAwake: mode === "stay"
-    readonly property bool holdsUnlocked: Ladder.caffeineHoldsUnlocked(mode)
+    readonly property bool holdsUnlocked: Ladder.caffeineHoldsUnlocked(mode) || jobs.active
     readonly property bool notificationsHeld: presenting
     readonly property bool displays: mode === "normal" && Settings.caffeineEffect === "displays"
-    readonly property string label: presenting ? "Presentation" : stayAwake ? "Stay awake" : "Caffeine"
+    readonly property string label: jobs.active ? jobs.title : presenting ? "Presentation" : stayAwake ? "Stay awake" : "Caffeine"
     readonly property string icon: holdsUnlocked ? "sun" : "coffee"
-    readonly property string purpose: presenting ? "Presentation" : stayAwake ? "Stay awake" : displays ? "Displays on" : "Keep awake"
+    readonly property string purpose: jobs.active ? jobs.title : presenting ? "Presentation" : stayAwake ? "Stay awake" : displays ? "Displays on" : "Keep awake"
     readonly property string markText: holdsUnlocked
         ? label + " · Automatic lock paused" + (presenting ? " · Notifications held" : "") + " · " + endsText
         : "Caffeine on, " + endsText
@@ -50,7 +56,7 @@ Singleton {
         mode = next;
         save();
     }
-    function stop() { mode = "off"; until = 0; save(); }
+    function stop() { jobs.cancel(); mode = "off"; until = 0; save(); }
     property bool news: false
     onOnChanged: { news = on && loaded; if (news) newsFor.restart(); else newsFor.stop(); }
     Timer { id: newsFor; interval: Theme.markNewsMs; onTriggered: root.news = false }
@@ -66,7 +72,7 @@ Singleton {
         if (Saver.locked && holdsUnlocked) stop();
         else expire();
     }
-    readonly property string endsText: !on ? "" : until === -1 ? "while charging" : until > 0 ? "until " + Dates.time(new Date(until)) : "until you turn it off"
+    readonly property string endsText: !on ? "" : jobs.active ? "until the job ends or " + Dates.time(new Date(jobs.deadline)) : until === -1 ? "while charging" : until > 0 ? "until " + Dates.time(new Date(until)) : "until you turn it off"
     Timer {
         running: root.on && root.until > 0
         repeat: true
@@ -82,7 +88,7 @@ Singleton {
         const r = [];
         const k = Agents.sessions.filter(x => x.state === "working" && x.src !== "t3").length;
         if (k > 0) r.push(k === 1 ? "an agent is working" : k + " agents are working");
-        if (T3Code.running > 0) r.push(T3Code.running === 1 ? "a T3 thread is running" : T3Code.running + " T3 threads are running");
+        if (T3Code.alive && T3Code.running > 0) r.push(T3Code.running === 1 ? "a T3 thread is running" : T3Code.running + " T3 threads are running");
         if (Updates.running) r.push("an update is running");
         return r;
     }
@@ -158,8 +164,9 @@ Singleton {
         function toggle(): void { root.toggle(); }
         function stay(arg: string): void { root.stay(arg); }
         function present(span: string): void { root.present(span); }
+        function track(kind: string, pid: string, start: string): bool { return jobs.track(kind, pid, start); }
         function status(): string {
-            return JSON.stringify({ on: root.on, mode: root.mode, until: root.until, ends: root.endsText, purpose: root.purpose,
+            return JSON.stringify({ on: root.on, mode: jobs.active ? "job" : root.mode, jobPolicy: jobs.policy, until: jobs.active ? jobs.deadline : root.until, ends: root.endsText, purpose: root.purpose,
                 holdsUnlocked: root.holdsUnlocked, stayAwake: root.stayAwake, presenting: root.presenting, notificationsHeld: root.notificationsHeld });
         }
     }

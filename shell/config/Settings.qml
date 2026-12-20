@@ -104,6 +104,7 @@ Singleton {
     readonly property string powerBattery: value("powerBattery")
     readonly property bool idleNoSleepWhilePlaying: value("idleNoSleepWhilePlaying")
     readonly property bool idleScreensWhileWork: value("idleScreensWhileWork")
+    readonly property string idleJobHold: value("idleJobHold")
     readonly property string caffeineMode: value("caffeineMode")
     readonly property string caffeineEffect: value("caffeineEffect")
     readonly property string caffeineFor: value("caffeineFor")

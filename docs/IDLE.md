@@ -294,3 +294,34 @@ an unlocked screen. `Idle` feeds it:
   from the last ten minutes whose process lives. Sleep stops them.
 - "Work" is the share of time in development, design and writing apps among
   the apps with a category; apps with none are left out of the share.
+
+## Pause automatic lock for a job
+
+In **Power & Idle → Pause automatic lock**, choose which tasks can leave an
+unlocked desktop accessible while you are away. The default is **Manual**.
+
+| Choice | Jobs that can pause the idle timer |
+| --- | --- |
+| Manual | Commands you explicitly start with `kuwai caffeine run -- COMMAND [ARGS…]` |
+| Tests | Manual commands, Kuwai rehearsals once they get a slot, release gates and promotion |
+| All work | Tests plus active agent work, running T3 threads and system updates while on AC power |
+
+For example, `kuwai caffeine run -- bun test` keeps the current session
+awake for that test process and returns its exit status. `kuwai caffeine
+jobs manual`, `kuwai caffeine jobs tests` and `kuwai caffeine jobs work`
+choose the same policies as Settings. `kuwai caffeine status` shows the
+active mode, policy and deadline. Standalone test runners need the explicit
+wrapper unless Kuwai is tracking the agent that launched them.
+
+The first active job starts a two-hour maximum. Overlapping jobs share that
+deadline. Kuwai watches the specific process and its start time, without
+collecting command arguments. A crash, exit or reused PID cannot keep the
+hold alive. The last job to finish releases it. Closing the terminal counts
+if that ends the process. A detached worker needs its own hold.
+
+**Super+L** still locks immediately. A manual lock or `kuwai caffeine off`
+ends the hold. Existing manual Caffeine settings take precedence. An idle
+hold cannot unlock a session or bypass the lock before sleep. It does not mute
+notifications. Process holds are never written to disk or renewed at login.
+If the shell restarts, a process needs a new request. A live AC work signal
+can start its own hold under All work. Use Manual on a shared desk.

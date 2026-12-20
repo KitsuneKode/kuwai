@@ -64276,6 +64276,16 @@
    ]
   },
   {
+   "id": "settings/power-job-lock",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": { "initialPage": "power", "searchText": "Pause automatic lock" },
+   "focus": ["show", [0, true]],
+   "set": [["@setting", "idleJobHold", "work"]],
+   "settle": 1200
+  },
+  {
    "id": "settings/power-custom-off",
    "name": "settings",
    "panel": "SettingsPanel",

@@ -781,6 +781,20 @@
       "restartScope": "live"
     },
     {
+      "key": "idleJobHold",
+      "type": "string",
+      "default": "manual",
+      "enum": ["manual", "tests", "work"],
+      "maxLength": 12,
+      "section": "power",
+      "label": "Pause automatic lock",
+      "detail": "While selected jobs run, up to two hours. Manual lock always ends the hold.",
+      "group": "",
+      "searchTerms": "automatic lock while working test rehearsal release agents updates caffeine stay awake",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
       "key": "caffeineMode",
       "type": "string",
       "default": "manual",

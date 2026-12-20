@@ -126,6 +126,17 @@ Column {
             Toggle { on: Settings.idleScreensWhileWork; onToggled: Settings.set("idleScreensWhileWork", !Settings.idleScreensWhileWork) }
         }
         SettingsRow {
+            key: "idleJobHold"
+            label: "Pause automatic lock"
+            detail: Settings.idleJobHold === "manual" ? "Only when requested"
+                : (Settings.idleJobHold === "work" ? "Tests and releases, plus agents and updates on AC" : "Kuwai tests and releases") + " · Up to 2 hours. Lock manually to end."
+            Segmented {
+                options: [{ id: "manual", label: "Manual" }, { id: "tests", label: "Tests" }, { id: "work", label: "All work" }]
+                current: Settings.idleJobHold
+                onPicked: id => Settings.set("idleJobHold", id)
+            }
+        }
+        SettingsRow {
             key: "caffeineMode"
             label: "Keep awake"
             detail: Settings.caffeineMode === "login" ? "Caffeine starts at login"
