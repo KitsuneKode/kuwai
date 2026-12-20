@@ -60,6 +60,7 @@ ShellRoot {
     property var frames: []
     property var home
     property int failures: 0
+    property int settling: 0
     readonly property var cases: [
         ["launcher", "minimal", "key"],
         ["launcher", "minimal", "key", "near"],
@@ -106,9 +107,16 @@ ShellRoot {
                 w.hovered = false;
                 w.pushed = false;
                 w.grown = false;
+                root.settling = 0;
                 next("open",650);
             } else if (root.phase === "open") {
                 root.home = root.sample();
+                if (Math.abs(root.home[0] - root.home[2]) > 1 || root.home[1] !== root.home[3]) {
+                    if (++root.settling <= 20) { next("open", 50); return; }
+                    console.log("UI_SMOKE_FAILED: initial bar never settled");
+                    Qt.quit();
+                    return;
+                }
                 Island.screen = w.screenName;
                 Island.via = c[2];
                 Island.panel = c[0];
