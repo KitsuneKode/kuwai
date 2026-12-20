@@ -537,12 +537,14 @@ def tool_system_info(_args):
     return "\n".join(lines)
 
 
-from kuwai_redact import SECRET_TOKEN, without_secrets, _entropy  # noqa: E402,F401
+from kuwai_redact import SECRET_TOKEN, clipboard_private, without_secrets, _entropy  # noqa: E402,F401
 
 
 def tool_read_clipboard(_args):
+    if clipboard_private():
+        raise ToolError("The clipboard is private or unavailable")
     p = _run(["wl-paste", "--no-newline", "--type", "text"])
-    if p.returncode != 0:
+    if p.returncode != 0 or clipboard_private():
         raise ToolError("The clipboard is empty or holds no text")
     return _cap(without_secrets(p.stdout), 8192)
 

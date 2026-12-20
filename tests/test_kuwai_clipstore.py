@@ -81,6 +81,14 @@ def test_ordinary_copies_are_stored_once_and_blank_ones_never(tmp_path):
     assert [p.read_bytes() for p in db.iterdir()] == [b"hello"]
 
 
+def test_unavailable_mime_types_never_allow_a_private_copy_through(tmp_path):
+    env, db = stubs(tmp_path, types="")
+    assert store(env, b"private").returncode == 0
+    (tmp_path / "bin/wl-paste").write_text("#!/bin/sh\nexit 1\n")
+    assert store(env, b"private").returncode == 0
+    assert not list(db.iterdir())
+
+
 def test_types_that_mark_a_secret():
     assert cs.is_secret(["text/plain", "x-kde-passwordManagerHint"])
     assert cs.is_secret(["application/x-password-manager"])

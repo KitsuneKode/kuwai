@@ -209,9 +209,11 @@ cmd_display() {
 }
 
 cmd_play() {
-    local url=${1:-}
+    local url=${1:-} types
     if [ -z "$url" ]; then
-        url=$(wl-paste --no-newline 2>/dev/null || true)
+        if types=$(timeout 2s wl-paste --list-types 2>/dev/null) && [[ -n $types && ! ${types,,} =~ password-?manager ]]; then
+            url=$(timeout 2s wl-paste --no-newline 2>/dev/null || true)
+        fi
     fi
     if ! [[ "$url" =~ ^https?:// ]]; then
         echo "kuwai play: need an http(s) URL (pass one or copy it to the clipboard)" >&2

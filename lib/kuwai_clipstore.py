@@ -170,7 +170,8 @@ def delete_entries(ids):
 def store(stream, cache, ledger_path, env=None):
     """One copy in. Returns what happened, for the log and the tests."""
     env = os.environ if env is None else env
-    if is_secret((), env.get("CLIPBOARD_STATE", "")) or is_secret(offered_types()):
+    types = [] if is_secret((), env.get("CLIPBOARD_STATE", "")) else offered_types()
+    if not types or is_secret(types):
         drain(stream)
         return "secret"
     data, size = read_capped(stream)

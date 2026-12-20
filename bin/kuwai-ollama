@@ -177,9 +177,11 @@ def get_wayland_selection():
 
 def get_wayland_clipboard():
     try:
+        if clipboard_private():
+            return ""
         res = subprocess.run(["wl-paste", "-t", "text/plain"], capture_output=True, text=True, timeout=1)
         t = res.stdout.strip()
-        if t and len(t) <= 2000 and "Nothing is copied" not in t:
+        if t and len(t) <= 2000 and "Nothing is copied" not in t and not clipboard_private():
             return t
     except Exception:
         pass
@@ -189,7 +191,7 @@ TERMINALS = {"kitty", "foot", "alacritty", "wezterm", "org.wezfurlong.wezterm", 
              "konsole", "org.kde.konsole", "gnome-terminal", "xterm", "code", "code-oss", "codium", "zed", "dev.zed.zed",
              "cursor", "neovide", "jetbrains-idea", "jetbrains-pycharm"}
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
-from kuwai_redact import looks_secret, without_secrets  # noqa: E402
+from kuwai_redact import clipboard_private, looks_secret, without_secrets  # noqa: E402
 
 
 def app_display_name(wm_class):
