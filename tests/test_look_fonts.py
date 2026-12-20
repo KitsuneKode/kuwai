@@ -912,7 +912,7 @@ def test_reports_third_party_conflicts_without_rewriting_them(tmp_path):
     kitty_conf.write_text(kitty_override_body, encoding="utf-8")
 
     real_families = installed_font_families(env=env) if shutil.which("fc-list") else set()
-    st = status_app_fonts(cfg, state, home=home, installed=real_families, env=env)
+    st = status_app_fonts(cfg, state, home=home, installed=real_families | {"Inter", "JetBrains Mono"}, env=env)
     st_kinds = {(c["kind"], c["source"]) for c in st["conflicts"]}
     assert ("explicit-font-redirect", "60-electron-ui-substitutions.conf") in st_kinds
     assert ("kitty-font-override", "kitty.conf") in st_kinds
