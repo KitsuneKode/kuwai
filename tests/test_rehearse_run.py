@@ -356,3 +356,20 @@ def test_a_sandbox_that_never_starts_is_unstaged_not_a_pass(tmp_path, monkeypatc
         return {"status": "UNQUALIFIED", "reason": "missing bwrap"}, runlog.parse("")
     with pytest.raises(mod.Unstaged, match="missing bwrap"):
         mod.rehearse_pass([{"id": "a/one"}], 1, "x1", "reduced", tmp_path, {}, [], staging=nothing)
+
+
+def test_sheet_streams_full_then_partial_row(tmp_path):
+    from PIL import Image
+    mod = rehearse_module()
+    shots = []
+    for i, color in enumerate(("red", "blue", "green")):
+        img = Image.new("RGB", (600, 300), color)
+        img.save(tmp_path / f"frame_{i}.png")
+        shots.append((str(i), tmp_path, f"frame/{i}", img.size, []))
+    mod.sheet(shots, tmp_path / "sheet.png", columns=2)
+    with Image.open(tmp_path / "sheet.png") as sheet:
+        assert sheet.size == (1168, 676)
+        assert sheet.getpixel((200, 100)) == (255, 0, 0)
+        assert sheet.getpixel((800, 100)) == (0, 0, 255)
+        assert sheet.getpixel((200, 400)) == (0, 128, 0)
+        assert sheet.getpixel((800, 400)) == (128, 128, 128)

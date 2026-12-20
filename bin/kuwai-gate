@@ -250,6 +250,8 @@ def main():
     ap.add_argument("--keep", action="store_true", help="keep the temporary clone")
     args = ap.parse_args()
     sys.path.insert(0, str(ROOT / "lib"))
+    from kuwai_workload import isolate_check
+    isolate_check()
     from kuwai_job_hold import track
     track("release")
     start = time.monotonic()
