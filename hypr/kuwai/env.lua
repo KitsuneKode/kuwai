@@ -35,11 +35,19 @@ set("HYPRCURSOR_THEME", cursor_theme)
 set("HYPRCURSOR_SIZE", cursor_size)
 K.cursor = { theme = cursor_theme, size = cursor_size }
 
+local function is_socket(path)
+	local probe = io.popen("test -S " .. K.q(path) .. " && echo yes")
+	if not probe then return false end
+	local found = probe:read("*l")
+	probe:close()
+	return found == "yes"
+end
+
 local ssh_sock = require("kuwai.sshagent").socket(
 	K.state["ssh_agent"],
 	K.home,
 	K.runtime,
-	function(path) return os.execute("test -S " .. K.q(path)) end,
+	is_socket,
 	K.exists("/usr/lib/systemd/user/gcr-ssh-agent.socket")
 )
 if ssh_sock then

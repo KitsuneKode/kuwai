@@ -1,5 +1,26 @@
 import { describe, expect, test } from "bun:test";
+import { functions } from "../helpers/qml.mjs";
 import { finished, initial, next, request, started } from "../../shell/services/lockMarker.mjs";
+
+test("a slow lock hint serializes unlock and only sends the latest state", () => {
+    const hint = { running: false, sent: false, wanted: false };
+    const lock = functions("shell/modules/lock/Lock.qml", ["lockedHint"], { hint, Quickshell: { env: () => "" } });
+    lock.lockedHint(true);
+    expect(hint.command.at(-1)).toBe("true");
+    lock.lockedHint(false);
+    expect(hint.command.at(-1)).toBe("true");
+    hint.running = false;
+    lock.lockedHint(hint.wanted);
+    expect(hint.command.at(-1)).toBe("false");
+    lock.lockedHint(true);
+    lock.lockedHint(false);
+    hint.running = false;
+    lock.lockedHint(hint.wanted);
+    expect(hint.running).toBe(false);
+    lock.Quickshell.env = () => "sandbox";
+    lock.lockedHint(true);
+    expect(hint.running).toBe(false);
+});
 
 function writer() {
     let marker = initial();

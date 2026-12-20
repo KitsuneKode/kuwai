@@ -33,7 +33,6 @@ def test_the_login_screen_never_shows_greetds_own_error_text():
 
 
 def test_logind_hears_the_session_lock_and_unlock():
-    """Apps that lock with the screen (a password manager's vault timeout) ask logind, not kuwai."""
     src = (ROOT / "shell/modules/lock/Lock.qml").read_text()
     lock = src[src.index("    onSecureChanged:"):src.index("    function clearRecoverStamp()")]
     unlock = src[src.index("    function unlocked() {"):src.index("    LockMarker {")]
