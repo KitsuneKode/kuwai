@@ -354,7 +354,10 @@ export function recordClock(secs) {
 
 /** @param {string} cmdline @returns {boolean} */
 export function reaperCmdlineAlive(cmdline) {
-    return String(cmdline || "").indexOf("gpu-screen-recorder") >= 0;
+    const command = String(cmdline || "");
+    const [program = "", mode = ""] = command.split("\0", 2);
+    return command.includes("gpu-screen-recorder")
+        || (/(^|\/)reaper-overlay$/.test(program) && mode === "--workspace-recorder");
 }
 
 /** A row of the shelf (only what this needs). @typedef {{ key: string, pin?: boolean }} Row */

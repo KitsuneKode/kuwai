@@ -5,8 +5,9 @@ import qs.services
 MouseArea {
     id: musicTap
     required property var rest
-    anchors.fill: parent
-    anchors.margins: -4
+    anchors.centerIn: parent
+    width: Math.max(Theme.hitMin, parent.width + 2 * Theme.s1)
+    height: Math.max(Theme.hitMin, parent.height + 2 * Theme.s1)
     Accessible.role: Accessible.Button
     Accessible.name: "Now playing: " + (Media.active ? (Media.title(Media.active) || "Unknown") : "")
     Accessible.onPressAction: Island.open("media", rest.bar.screenName, "pointer", "island")

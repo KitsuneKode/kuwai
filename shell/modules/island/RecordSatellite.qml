@@ -49,7 +49,7 @@ Item {
 
     Spring { id: wv; tier: sat.naturalW > wv.value ? Theme.surfaceIn : Theme.surfaceOut; epsilon: 0.25; target: sat.naturalW; Component.onCompleted: settle() }
     Spring { id: sv; tier: sat.shown ? Theme.surfaceIn : Theme.surfaceOut; epsilon: 0.002; target: sat.shown ? 1 : 0; Component.onCompleted: settle() }
-    onShownChanged: if (shown && !out) wv.settle()
+    onShownChanged: if (shown && !out && wv && typeof wv.settle === "function") wv.settle()
     property real fade: shown ? 1 : 0
     Behavior on fade { enabled: Theme.reduceMotion; NumberAnimation { duration: sat.shown ? Theme.enterMs : Theme.exitMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
 

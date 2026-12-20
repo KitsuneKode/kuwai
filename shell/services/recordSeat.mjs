@@ -10,10 +10,11 @@ export function recordedScreens(screens, named, target) {
     return list.slice();
 }
 
-/** @param {{ recording: boolean, here: boolean, anyFree: boolean, controls: string, reach: boolean, bare: boolean, away: boolean, follow?: boolean }} o
+/** @param {{ recording: boolean, here: boolean, anyFree: boolean, controls: string, reach: boolean, bare: boolean, away: boolean, follow?: boolean, reaper?: boolean }} o
  * @returns {RecordShow} */
 export function recordShow(o) {
     if (!o || !o.recording || o.away) return "none";
+    if (o.reaper && (o.here || o.follow)) return "none";
     const controls = o.controls === "everywhere" || o.controls === "reach" ? o.controls : "away";
     const satellite = controls === "everywhere" ? true
         : controls === "reach" ? !!o.reach

@@ -236,7 +236,7 @@ Scope {
             readonly property real voxNeedW: 2 * (targetW / 2 + 14 + Theme.s2 + voxSat.naturalW + Theme.s4)
             readonly property string voxSeat: !showBar ? "alone" : voxNeedW <= screenW ? "beside" : "below"
             readonly property bool recHere: Clipboard.recordedOn.indexOf(screenName) >= 0
-            readonly property var recSeatFacts: ({ here: recHere, anyFree: Clipboard.recAnyFree, follow: Clipboard.recMode === "follow",
+            readonly property var recSeatFacts: ({ here: recHere, reaper: Clipboard.reaperRecording, anyFree: Clipboard.recAnyFree, follow: Clipboard.recMode === "follow",
                 controls: Settings.recordControls, bare: !showBar, away: Saver.showing || Saver.locked || Saver.screensOff })
             readonly property string recShow: RecordSeat.recordShow(Object.assign({ recording: Clipboard.recSince > 0, reach: recReach }, recSeatFacts))
             readonly property bool recCanControl: !screenFullscreen && RecordSeat.recordShow(Object.assign({ recording: true, reach: true }, recSeatFacts)) === "satellite"

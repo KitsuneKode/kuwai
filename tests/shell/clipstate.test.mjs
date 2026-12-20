@@ -332,6 +332,9 @@ describe("undo for delete", () => {
 
   test("reaperCmdlineAlive knows the recorder", () => {
     expect(reaperCmdlineAlive("/usr/bin/gpu-screen-recorder\0-w\0DP-3")).toBe(true);
+    expect(reaperCmdlineAlive("/usr/bin/reaper-overlay\0--workspace-recorder\0{}\0")).toBe(true);
+    expect(reaperCmdlineAlive("/usr/bin/reaper-overlay\0--warm\0")).toBe(false);
+    expect(reaperCmdlineAlive("sh\0-c\0reaper-overlay --workspace-recorder")).toBe(false);
     expect(reaperCmdlineAlive("")).toBe(false);
     expect(reaperCmdlineAlive("/usr/bin/bash\0-c\0sleep 10")).toBe(false);
   });

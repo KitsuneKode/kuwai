@@ -410,14 +410,19 @@ some screen can show the controls now); Reaper hides its own pill while that
 names a live shell, and shows it again when `controls` is 0.
 
 The recorder films whole monitors, so a monitor being recorded shows only a
-red dot in the island; the time, pause and stop sit beside the island on the
+red dot in the island (or stays hidden altogether for Reaper recordings,
+including follow-active-screen takes, so the island never enters recorded
+pixels); the time, pause and stop sit beside the island on the
 other monitors (`RecordSatellite`, seated by `IslandBar` on the right as
 dictation's is on the left; which screen shows what is `recordShow`,
 `shell/services/recordSeat.mjs`). With one monitor, or a take that follows the
-active screen, they come out while the pointer reaches for the island. Settings
-(Recording controls, under Screen recording) changes that. The scenes `record/*` stage each
-state: the dot, the satellite, paused, saving, a follow switch, one monitor at
-rest and reached for, and an hour-long take over two monitors.
+active screen, native recordings bring controls out while the pointer reaches
+for the island. Settings (Recording controls, under Screen recording) changes
+that for native recordings; Reaper keeps recorded screens clean in every mode.
+The scenes `record/*` stage each state: recorded-screen privacy
+(`record/here-private`, `record/here-private-music`), the satellite on an
+unrecorded screen, paused, saving, a follow switch, one monitor at rest and
+reached for, and an hour-long take over two monitors.
 
 The dot is red and breathes while recording, orange and steady while paused,
 dim while the take is saved. Music on a recorded monitor keeps showing; with

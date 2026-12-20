@@ -532,8 +532,8 @@ Item {
                 color: Theme.pill
                 ArtImage { id: restArt; anchors.fill: parent; source: rest.bar.player ? Media.cover : ""; px: 40; player: rest.bar.player; frame: MediaFrame }
                 ImageEdge { visible: restArt.ready || restArt.framed; radius: rest.videoArt ? 4 : 5 }
-                MusicTap { rest: rest }
             }
+            MusicTap { visible: restArtBox.visible; rest: rest }
         }
         Label {
             visible: rest.joined && text !== ""

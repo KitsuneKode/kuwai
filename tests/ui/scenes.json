@@ -83408,7 +83408,7 @@
    ]
   },
   {
-   "id": "record/here-dot",
+   "id": "record/here-private",
    "name": "record",
    "panel": "IslandBar",
    "window": true,
@@ -83416,7 +83416,7 @@
    "settle": 1600,
    "wordless": true,
    "expectWindow": {
-    "recShow": "dot",
+    "recShow": "none",
     "recOut": false
    },
    "set": [
@@ -83840,9 +83840,10 @@
    "window": true,
    "kind": "typical",
    "settle": 1600,
+   "wordless": true,
    "expectWindow": {
-    "recShow": "satellite",
-    "recOut": true
+    "recShow": "none",
+    "recOut": false
    },
    "set": [
     [
@@ -83953,7 +83954,7 @@
    "settle": 1600,
    "wordless": true,
    "expectWindow": {
-    "recShow": "dot",
+    "recShow": "none",
     "recOut": false
    },
    "set": [
@@ -84055,9 +84056,10 @@
    "window": true,
    "kind": "typical",
    "settle": 1800,
+   "wordless": true,
    "expectWindow": {
-    "recShow": "satellite",
-    "recOut": true
+    "recShow": "none",
+    "recOut": false
    },
    "windows": {
     "near": true
@@ -84385,9 +84387,10 @@
    "window": true,
    "kind": "typical",
    "settle": 1800,
+   "wordless": true,
    "expectWindow": {
-    "recShow": "satellite",
-    "recOut": true
+    "recShow": "none",
+    "recOut": false
    },
    "windows": {
     "near": true
@@ -84493,14 +84496,15 @@
    ]
   },
   {
-   "id": "record/here-dot-music",
+   "id": "record/here-private-music",
    "name": "record",
    "panel": "IslandBar",
    "window": true,
    "kind": "typical",
    "settle": 1600,
+   "wordless": true,
    "expectWindow": {
-    "recShow": "dot",
+    "recShow": "none",
     "recOut": false
    },
    "set": [
@@ -84765,7 +84769,7 @@
    "settle": 1600,
    "wordless": true,
    "expectWindow": {
-    "recShow": "dot",
+    "recShow": "none",
     "recOut": false
    },
    "set": [

@@ -38,6 +38,18 @@ test("away with one monitor: a dot until the pointer reaches for it", () => {
   expect(recordShow({ ...base, here: true, anyFree: false, reach: true })).toBe("satellite");
 });
 
+test("Reaper keeps the island out of recorded pixels, including follow source tracks", () => {
+  for (const controls of ["away", "reach", "everywhere"]) {
+    for (const reach of [true, false]) {
+      const seat = { ...base, controls, reach, reaper: true };
+      expect(recordShow({ ...seat, here: true })).toBe("none");
+      expect(recordShow({ ...seat, here: true, anyFree: false })).toBe("none");
+      expect(recordShow({ ...seat, follow: true })).toBe("none");
+    }
+  }
+  expect(recordShow({ ...base, reaper: true })).toBe("satellite");
+});
+
 test("everywhere and reach", () => {
   expect(recordShow({ ...base, controls: "everywhere", here: true })).toBe("satellite");
   expect(recordShow({ ...base, controls: "reach", here: false })).toBe("dot");
