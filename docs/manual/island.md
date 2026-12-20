@@ -22,6 +22,16 @@ Background activity floats beside the notch in separate capsules (Settings → B
 - **System news** (updates available, high CPU/temperature/memory warning, or idle projects when `sweep` is installed).
 - **Minimised windows** (`Super+O`).
 
+If several activities share a pill, scroll over it to switch or hover to see
+the list. Both sides use the same rule. Under **Settings → Bar & Island →
+Cycle stacked pills**, **On change** shows each item once, then returns to
+the priority item. **Manual** waits for you. **Always** keeps cycling.
+Automatic changes pause while you interact, while an urgent item needs your
+attention, or when Reduce Motion is on.
+
+When a job temporarily pauses locking, the menu shows the end time under
+**Keep unlocked**. You can end that hold early or lock manually.
+
 **Agents, Usage, System, and Cleanup** share one header strip inside the island. Switch between them by clicking the strip or pressing **`Alt+1`** through **`Alt+4`**.
 
 - **Agents (`Super+Shift+N`, `Alt+1`)**: Lists kitty/kittymux panes, T3 Code threads, and desktop agents reporting through `bin/kuwai-agent-hook`, waiting items first. `Super+Ctrl+A` jumps straight to the waiting agent. Native `PermissionRequest` hooks (Claude Code/Codex via kittymux) and T3 operate tokens let you click Allow or Deny without typing keystrokes into a pane.

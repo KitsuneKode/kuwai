@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell.Io
 import qs.config
 import qs.components
 import qs.components.ui
@@ -7,8 +8,9 @@ import qs.services
 Flickable {
     id: runFlick
     required property var panel
-    readonly property real bodyHeight: runCol.implicitHeight
-    contentHeight: runCol.y + runCol.implicitHeight + 20
+    readonly property bool success: runCol.ok
+    contentHeight: runCol.y + runCol.implicitHeight + Theme.s3
+    onVisibleChanged: if (visible) contentY = 0
     clip: true
     boundsBehavior: Flickable.StopAtBounds
     Column {
@@ -17,7 +19,8 @@ Flickable {
         width: panel.width - 44
         spacing: 14
         readonly property var res: Updates.result
-        readonly property bool ok: !!res && res.ok && !Updates.runError && Updates.restartOutcome !== "review"
+        readonly property bool ok: !!res && res.ok && !res.unknown && !res.partial && !Updates.runError && Updates.restartOutcome !== "review"
+        readonly property bool clean: ok && !Updates.serviceNotice.review && !res.warnings && !(res.pacnew || []).length
 
         Item {
             width: parent.width; height: Math.max(44, runHead.implicitHeight)
@@ -25,12 +28,12 @@ Flickable {
                 id: runBadge
                 width: 44; height: 44; radius: Theme.r4
                 color: Updates.running ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.18)
-                     : runCol.ok ? Qt.rgba(0.19, 0.82, 0.35, 0.18) : Qt.rgba(1, 0.62, 0.04, 0.18)
+                     : runCol.clean ? Qt.rgba(0.19, 0.82, 0.35, 0.18) : Qt.rgba(1, 0.62, 0.04, 0.18)
                 Icon {
                     anchors.centerIn: parent
-                    name: Updates.running ? "arrow-clockwise" : runCol.ok ? "check" : "warning"
+                    name: Updates.running ? "arrow-clockwise" : runCol.clean ? "check" : "warning"
                     size: Theme.glyphM
-                    color: Updates.running ? Theme.accent : runCol.ok ? Theme.green : Theme.orange
+                    color: Updates.running ? Theme.accent : runCol.clean ? Theme.green : Theme.orange
                     RotationAnimation on rotation { running: Updates.running && !Theme.reduceMotion; loops: Animation.Infinite; from: 0; to: 360; duration: Theme.spinMs }
                 }
             }
@@ -42,8 +45,9 @@ Flickable {
                 Label {
                     readonly property var p: Updates.plan
                     readonly property bool onlyChange: !p.repo && !(p.aur || []).length && !(p.flatpak || []).length
-                    text: Updates.running ? (onlyChange && ((p.add || []).length || (p.flatpakAdd || []).length) ? "Installing" : onlyChange && ((p.remove || []).length || (p.flatpakRemove || []).length) ? "Removing" : "Updating") : Updates.restartOutcome === "review" ? "Review update" : runCol.ok ? "All done" : (runCol.res && runCol.res.cancelled) ? "Cancelled"
+                    text: Updates.running ? (onlyChange && ((p.add || []).length || (p.flatpakAdd || []).length) ? "Installing" : onlyChange && ((p.remove || []).length || (p.flatpakRemove || []).length) ? "Removing" : "Updating") : Updates.restartOutcome === "review" ? "Review update" : runCol.clean ? (Updates.serviceNotice.title ? "Update installed" : "All done") : runCol.ok ? "Installed · Review needed" : (runCol.res && runCol.res.cancelled) ? "Cancelled"
                         : (runCol.res && runCol.res.partial && !runCol.res.unknown) ? "Partly updated" : "Update stopped"
+                    width: parent.width; wrapMode: Text.Wrap
                     size: Theme.tTitle3; weight: Theme.wSemibold
                 }
                 Label {
@@ -71,49 +75,6 @@ Flickable {
                     width: parent.width * Updates.progress; height: parent.height; radius: 3
                     color: Theme.accent
                     Behavior on width { NumberAnimation { duration: Theme.glideMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-                }
-            }
-        }
-
-        Column {
-            width: parent.width
-            spacing: 6
-            Repeater {
-                model: [
-                    { id: "check", label: "Space and power" },
-                    ...(Updates.plan.repo ? [{ id: "repo", label: "Arch packages" }] : []),
-                    ...(Updates.plan.aur.length ? [{ id: "build", label: "Build AUR packages, as you" }, { id: "install", label: "Install AUR packages" }] : []),
-                    ...(Updates.plan.flatpak && Updates.plan.flatpak.length ? [{ id: "flatpak", label: "Flatpak" }] : []),
-                    ...(Updates.plan.add && Updates.plan.add.length ? [{ id: "add", label: "Install " + Updates.plan.add.join(", ") }] : []),
-                    ...(Updates.plan.remove && Updates.plan.remove.length ? [{ id: "remove", label: "Remove " + Updates.plan.remove.join(", ") }] : []),
-                    ...(Updates.plan.flatpakAdd && Updates.plan.flatpakAdd.length ? [{ id: "flatpak-add", label: "Install " + Updates.plan.flatpakAdd.map(a => a.replace(/^.*:/, "")).join(", ") }] : []),
-                    ...(Updates.plan.flatpakRemove && Updates.plan.flatpakRemove.length ? [{ id: "flatpak-remove", label: "Remove " + Updates.plan.flatpakRemove.join(", ") }] : []),
-                    { id: "after", label: "Finish up" }
-                ]
-                Row {
-                    required property var modelData
-                    readonly property bool seen: Updates.phasesSeen.indexOf(modelData.id) >= 0
-                    readonly property bool now: Updates.running && Updates.phase === modelData.id
-                    readonly property bool failed: !Updates.running && !!runCol.res && !runCol.ok && !runCol.res.cancelled
-                        && (modelData.id === Updates.phase || (modelData.id === "repo" && runCol.res.repo === false))
-                    readonly property bool skipped: !Updates.running && !!runCol.res && !runCol.res.unknown && !seen && !failed
-                    spacing: 10
-                    Icon {
-                        width: Theme.sp(Theme.glyphS)
-                        anchors.verticalCenter: parent.verticalCenter
-                        name: parent.now ? "arrow-circle-down" : parent.failed ? "warning" : parent.seen ? "check" : parent.skipped ? "minus" : "circle-dashed"
-                        size: Theme.sp(Theme.tSub)
-                        color: parent.now ? Theme.accent : parent.failed ? Theme.orange : parent.seen ? Theme.green : Theme.textTertiary
-                    }
-                    Label {
-                        id: stepLabel
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: Math.min(implicitWidth, runCol.width - parent.spacing - Theme.sp(Theme.glyphS))
-                        elide: Text.ElideRight
-                        text: modelData.label + (parent.failed ? " · failed" : parent.skipped ? " · skipped" : ""); size: Theme.tBody; weight: parent.now || parent.failed ? Theme.wSemibold : Theme.wRegular; color: parent.failed ? Theme.orange : parent.seen || parent.now ? Theme.textPrimary : Theme.textTertiary
-                        HoverHandler { id: stepHover }
-                        Tip { text: stepLabel.text; shown: stepHover.hovered && stepLabel.truncated; below: true }
-                    }
                 }
             }
         }
@@ -165,21 +126,113 @@ Flickable {
                 id: warnLine
                 x: warnMark.width + Theme.s2; anchors.verticalCenter: parent.verticalCenter
                 width: parent.width - x
-                elide: Text.ElideRight
+                wrapMode: Text.Wrap
                 text: runCol.res && runCol.res.warnings ? runCol.res.warnings : ""
                 size: Theme.tFootnote; color: Theme.textSecondary
-                HoverHandler { id: warnHover }
-                Tip { text: warnLine.text; shown: warnHover.hovered && warnLine.truncated; below: true }
             }
         }
         Notice {
-            readonly property var names: runCol.res && runCol.res.orphans ? runCol.res.orphans : []
+            visible: !Updates.running && Updates.serviceNotice.title !== ""
+            icon: "warning"
+            tone: Updates.serviceNotice.review ? Theme.activityWarning : Theme.textSecondary
+            title: Updates.serviceNotice.title
+            detail: Updates.serviceNotice.detail
+            detailLines: 5
+        }
+        Column {
+            width: parent.width
+            spacing: 6
+            Repeater {
+                model: [
+                    { id: "check", label: "Space and power" },
+                    ...(Updates.plan.repo ? [{ id: "repo", label: "Arch packages" }] : []),
+                    ...(Updates.plan.aur.length ? [{ id: "build", label: "Build AUR packages, as you" }, { id: "install", label: "Install AUR packages" }] : []),
+                    ...(Updates.plan.flatpak && Updates.plan.flatpak.length ? [{ id: "flatpak", label: "Flatpak" }] : []),
+                    ...(Updates.plan.add && Updates.plan.add.length ? [{ id: "add", label: "Install " + Updates.plan.add.join(", ") }] : []),
+                    ...(Updates.plan.remove && Updates.plan.remove.length ? [{ id: "remove", label: "Remove " + Updates.plan.remove.join(", ") }] : []),
+                    ...(Updates.plan.flatpakAdd && Updates.plan.flatpakAdd.length ? [{ id: "flatpak-add", label: "Install " + Updates.plan.flatpakAdd.map(a => a.replace(/^.*:/, "")).join(", ") }] : []),
+                    ...(Updates.plan.flatpakRemove && Updates.plan.flatpakRemove.length ? [{ id: "flatpak-remove", label: "Remove " + Updates.plan.flatpakRemove.join(", ") }] : []),
+                    { id: "after", label: "Finish up" }
+                ]
+                Row {
+                    required property var modelData
+                    readonly property bool seen: Updates.phasesSeen.indexOf(modelData.id) >= 0
+                    readonly property bool now: Updates.running && Updates.phase === modelData.id
+                    readonly property bool failed: !Updates.running && !!runCol.res && !runCol.ok && !runCol.res.cancelled
+                        && (modelData.id === Updates.phase || (modelData.id === "repo" && runCol.res.repo === false))
+                    readonly property bool skipped: !Updates.running && !!runCol.res && !runCol.res.unknown && !seen && !failed
+                    spacing: 10
+                    Icon {
+                        width: Theme.sp(Theme.glyphS)
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: parent.now ? "arrow-circle-down" : parent.failed ? "warning" : parent.seen ? "check" : parent.skipped ? "minus" : "circle-dashed"
+                        size: Theme.sp(Theme.tSub)
+                        color: parent.now ? Theme.accent : parent.failed ? Theme.orange : parent.seen ? Theme.green : Theme.textTertiary
+                    }
+                    Label {
+                        id: stepLabel
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.min(implicitWidth, runCol.width - parent.spacing - Theme.sp(Theme.glyphS))
+                        elide: Text.ElideRight
+                        text: modelData.label + (parent.failed ? " · failed" : parent.skipped ? " · skipped" : ""); size: Theme.tBody; weight: parent.now || parent.failed ? Theme.wSemibold : Theme.wRegular; color: parent.failed ? Theme.orange : parent.seen || parent.now ? Theme.textPrimary : Theme.textTertiary
+                        HoverHandler { id: stepHover }
+                        Tip { text: stepLabel.text; shown: stepHover.hovered && stepLabel.truncated; below: true }
+                    }
+                }
+            }
+        }
+
+        Notice {
+            id: unused
+            readonly property var names: Updates.orphansLeft
+            property bool reviewing: false
+            property string issue: ""
             visible: !Updates.running && names.length > 0
             icon: "package"; tone: Theme.textSecondary
-            title: names.length + (names.length === 1 ? " package nothing needs now" : " packages nothing needs now")
-            detail: names.join(" · ")
-            action: "Remove"
-            onActed: Updates.removeOrphans()
+            title: names.length + (names.length === 1 ? " unused dependency" : " unused dependencies")
+            detail: issue || (reviewing ? "Keep anything you use directly. Removing a package is optional." : names.join(" · "))
+            action: reviewing ? "Hide" : "Review…"
+            onActed: { reviewing = !reviewing; issue = ""; }
+            onNamesChanged: { reviewing = false; issue = ""; }
+        }
+        Repeater {
+            model: unused.visible && unused.reviewing ? unused.names : []
+            Notice {
+                required property string modelData
+                title: modelData
+                tone: Theme.textSecondary
+                icon: "package"
+                action: verifyPackage.running ? "" : "Remove…"
+                onActed: { reviewRemoval.pkg = modelData; reviewRemoval.open(); }
+            }
+        }
+        ConfirmationDialog {
+            id: reviewRemoval
+            parent: runFlick
+            property string pkg: ""
+            title: "Remove " + pkg + "?"
+            message: "This package was installed as a dependency. Keep it if you still use it."
+            confirmLabel: "Remove"
+            onConfirmed: if (!Updates.running && !verifyPackage.running && unused.names.includes(pkg)) {
+                verifyPackage.selected = pkg;
+                verifyPackage.running = true;
+            }
+        }
+        Process {
+            id: verifyPackage
+            property string selected: ""
+            command: ["setpriv", "--pdeathsig", "KILL", "--", "timeout", "10", Paths.bin + "/kuwai-update", "orphans", selected]
+            stdout: StdioCollector { id: unusedList }
+            onExited: code => {
+                let fresh = null;
+                try { fresh = JSON.parse(unusedList.text); } catch (e) {}
+                if (!unused.visible || !unused.reviewing || Updates.running || !unused.names.includes(selected)) return;
+                if (code !== 0 || !Array.isArray(fresh) || !fresh.includes(selected)) {
+                    unused.issue = "Couldn’t verify that only this unused package would be removed. Nothing was removed.";
+                    return;
+                }
+                if (!Updates.change("remove", selected)) unused.issue = "Couldn’t start removal.";
+            }
         }
         Repeater {
             model: !Updates.running && runCol.res && runCol.res.skipped ? runCol.res.skipped : []
@@ -202,15 +255,9 @@ Flickable {
             onActed: Updates.setupOnePrompt()
         }
         UpdatesConfigReview {}
-        Notice {
-            visible: !Updates.running && !!runCol.res && !!runCol.res.failedUnits && runCol.res.failedUnits.length > 0
-            icon: "warning"; tone: Theme.red
-            title: "Services that failed"
-            detail: runCol.res && runCol.res.failedUnits ? runCol.res.failedUnits.join(" · ") : ""
-        }
-
         Rectangle {
             visible: panel.showLog
+            onVisibleChanged: if (visible) Qt.callLater(() => { if (visible) runFlick.contentY = Math.max(0, runFlick.contentHeight - runFlick.height); })
             width: parent.width; height: 190; radius: Theme.r2
             color: Qt.rgba(0, 0, 0, 0.35)
             ListView {
@@ -227,38 +274,6 @@ Flickable {
                     size: Theme.tCaption
                     font.family: Theme.fontMono; font.letterSpacing: 0
                     color: /error|failed|warning/i.test(modelData) ? Theme.orange : Theme.textSecondary
-                }
-            }
-        }
-
-        Item {
-            width: parent.width; height: 34
-            Button {
-                anchors.left: parent.left
-                icon: "file-text"
-                text: panel.showLog ? "Hide log" : "Show log"
-                onClicked: panel.showLog = !panel.showLog
-            }
-            Row {
-                anchors.right: parent.right
-                spacing: 8
-                Button {
-                    visible: Updates.running
-                    enabled: !Updates.cancelling
-                    text: Updates.cancelling ? "Cancelling…" : "Cancel"
-                    onClicked: Updates.cancel()
-                }
-                Button { visible: !Updates.running && !!runCol.res && !!runCol.res.log; text: "Open log file"; onClicked: Updates.openLog() }
-                Button {
-                    visible: !Updates.running
-                    primary: true
-                    readonly property bool later: Updates.restartOutcome === "restart" && !Updates.restartReview && runCol.ok
-                    text: later ? "Later" : "Done"
-                    onClicked: {
-                        if (later) Updates.deferRestart(runCol.res.restartId);
-                        Updates.result = null;
-                        panel.go("list");
-                    }
                 }
             }
         }

@@ -38,6 +38,18 @@ Column {
             Toggle { on: Settings.quietPills; label: "Group background activity"; onToggled: Settings.set("quietPills", !Settings.quietPills) }
         }
         SettingsRow {
+            key: "pillRotation"
+            enabled: Settings.islandSplit && !Theme.reduceMotion
+            label: "Cycle stacked pills"
+            detail: Theme.reduceMotion ? "Paused by Reduce Motion. Scroll to switch." : "On change shows each item once. Hover to pause."
+            Segmented {
+                label: "Cycle stacked pills"
+                options: [{id:"manual", label:"Manual"}, {id:"changes", label:"On change"}, {id:"always", label:"Always"}]
+                current: Settings.pillRotation
+                onPicked: id => Settings.set("pillRotation", id)
+            }
+        }
+        SettingsRow {
             key: "restWorkspaces"
             label: "Workspaces at rest"; detail: "Capsules beside the clock"
             Toggle { on: Settings.restWorkspaces; onToggled: Settings.set("restWorkspaces", !Settings.restWorkspaces) }

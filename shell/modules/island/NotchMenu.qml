@@ -12,6 +12,11 @@ FocusScope {
 
     required property string screenName
     property bool shown: true
+    property bool jobActive: Caffeine.jobActive
+    property real jobDeadline: Caffeine.jobDeadline
+    readonly property bool lockPaused: jobActive || Caffeine.holdsUnlocked
+    readonly property string holdDetail: jobActive ? "Until work ends or " + Dates.time(new Date(jobDeadline))
+        : Caffeine.presenting ? "Presentation · alerts paused" : Caffeine.holdsUnlocked ? Caffeine.endsText : "Pauses automatic lock"
     property bool byKeys: false
     property int current: -1
     property int hiddenCount: 0
@@ -44,9 +49,9 @@ FocusScope {
             { kind: "item", id: "notes", text: "Quick Notes", icon: "note-pencil", enabled: true },
             { kind: "item", id: "keys", text: "Keyboard Shortcuts", icon: "keyboard", enabled: true },
             { kind: "separator", id: "sep-island" },
-            { kind: "item", id: "island-style", text: "Minimal ⇄ Everything", icon: "arrows-left-right", detail: p.tucked ? "Hidden" : p.rest === "full" ? "Everything" : "Minimal", enabled: true },
+            { kind: "item", id: "island-style", text: "Bar detail", icon: "arrows-left-right", detail: p.tucked ? "Hidden" : p.rest === "full" ? "Everything" : "Minimal", enabled: true },
             { kind: "checkbox", id: "island-tuck", text: root.perScreen ? "Hide on this screen" : "Tuck bar", icon: p.tucked ? "eye" : "eye-slash", checked: p.tucked, enabled: Settings.bar === "island" },
-            { kind: "item", id: "island-shape", text: "Notch ⇄ Island", icon: "app-window", detail: p.notch ? "Notch" : "Island", enabled: Settings.bar === "island" },
+            { kind: "item", id: "island-shape", text: "Shape", icon: "app-window", detail: p.notch ? "Notch" : "Island", enabled: Settings.bar === "island" },
             { kind: "item", id: "island-activities", text: "Live activities", icon: "sparkle", detail: p.activities === "focused" ? "Focused" : p.activities === "quiet" ? "Quiet" : "All", enabled: Settings.bar === "island" }
         ];
         if (p.customized)
@@ -61,8 +66,8 @@ FocusScope {
         }
         list.push({ kind: "separator", id: "sep-toggles" });
         list.push({ kind: "checkbox", id: "dnd", text: "Do Not Disturb", icon: "moon-stars", checked: Notifs.dnd, enabled: true });
-        list.push({ kind: "checkbox", id: "caffeine", text: "Caffeine", detail: Caffeine.needsPower ? "Plug in" : Caffeine.mode === "normal" ? Caffeine.endsText : "", icon: "coffee", checked: Caffeine.on, enabled: !Caffeine.needsPower });
-        list.push({ kind: "checkbox", id: "caffeine-stay", text: "Stay awake", detail: Caffeine.presenting ? "Presenting" : Caffeine.holdsUnlocked ? "Lock paused · " + Caffeine.endsText : "No automatic lock", icon: "sun", checked: Caffeine.holdsUnlocked, enabled: true });
+        list.push({ kind: "checkbox", id: "caffeine", text: "Caffeine", detail: root.lockPaused ? "" : Caffeine.needsPower ? "Plug in" : Caffeine.mode === "normal" ? Caffeine.endsText : "", icon: "coffee", checked: Caffeine.mode === "normal", enabled: !root.lockPaused && !Caffeine.needsPower });
+        list.push({ kind: "checkbox", id: "caffeine-stay", text: "Keep unlocked", detail: root.holdDetail, icon: "sun", checked: root.lockPaused, enabled: true });
         list.push({ kind: "item", id: "idle", text: "Dim, lock & screen off", icon: "monitor", enabled: true });
         return list;
     }
@@ -232,7 +237,9 @@ FocusScope {
                             readonly property bool isEnabled: modelData.enabled !== false
                             readonly property bool activeOn: isCheck && !!modelData.checked
                             width: rows.width
-                            height: sep ? Theme.s2 + 1 : Theme.sp(32)
+                            readonly property bool below: modelData.id === "caffeine-stay" || (!!modelData.detail &&
+                                titleLabel.implicitWidth + detailLabel.implicitWidth + leadIcon.width + (isCheck ? togglePill.width : 0) + Theme.s2 * 6 > width)
+                            height: sep ? Theme.s2 + 1 : Math.max(Theme.controlMin, below ? Theme.sp(50) : Theme.sp(32))
                             opacity: isEnabled ? 1 : 0.45
 
                             Rectangle {
@@ -256,35 +263,34 @@ FocusScope {
                                     active: row.activeOn
                                 }
                                 Label {
-                                    anchors {
-                                        left: leadIcon.right
-                                        leftMargin: Theme.s2
-                                        right: trailSlot.visible ? trailSlot.left : parent.right
-                                        rightMargin: Theme.s2
-                                        verticalCenter: parent.verticalCenter
-                                    }
+                                    id: titleLabel
+                                    x: leadIcon.x + leadIcon.width + Theme.s2
+                                    width: Math.max(0, (row.below ? trailSlot.x : detailLabel.x) - x - Theme.s2)
+                                    y: Math.round((parent.height - height - (row.below ? detailLabel.height : 0)) / 2)
                                     text: row.modelData.text || ""
                                     size: Theme.tBody
                                     weight: row.activeOn ? Theme.wMedium : Theme.wRegular
                                     color: Theme.textPrimary
                                     elide: Text.ElideRight
                                 }
+                                Label {
+                                    id: detailLabel
+                                    visible: !!row.modelData.detail
+                                    readonly property real endX: trailSlot.x - (row.isCheck && visible ? Theme.s2 : 0)
+                                    x: row.below ? titleLabel.x : endX - width
+                                    width: Math.max(0, row.below ? endX - titleLabel.x : Math.min(implicitWidth, endX - titleLabel.x))
+                                    y: row.below ? titleLabel.y + titleLabel.height : Math.round((parent.height - height) / 2)
+                                    text: row.modelData.detail || ""
+                                    elide: Text.ElideRight
+                                    size: Theme.tFootnote
+                                    weight: Theme.wMedium
+                                    color: Theme.textSecondary
+                                }
                                 Item {
                                     id: trailSlot
-                                    visible: row.isCheck || !!row.modelData.detail
                                     anchors { right: parent.right; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
-                                    width: (row.isCheck ? togglePill.width : 0) + (detailLabel.visible ? detailLabel.implicitWidth + (row.isCheck ? Theme.s2 : 0) : 0)
+                                    width: row.isCheck ? togglePill.width : 0
                                     height: parent.height
-
-                                    Label {
-                                        id: detailLabel
-                                        visible: !!row.modelData.detail
-                                        anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                                        text: row.modelData.detail || ""
-                                        size: Theme.tFootnote
-                                        weight: Theme.wMedium
-                                        color: Theme.textTertiary
-                                    }
 
                                     Rectangle {
                                         id: togglePill

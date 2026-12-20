@@ -28356,6 +28356,252 @@
    ]
   },
   {
+   "id": "updates/service-kernel",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "kind": "typical",
+   "props": {
+    "view": "run"
+   },
+   "set": [
+    [
+     "Updates",
+     "plan",
+     {
+      "repo": true,
+      "aur": [
+       "quickshell-git"
+      ],
+      "flatpak": [],
+      "add": [],
+      "remove": []
+     }
+    ],
+    [
+     "Updates",
+     "phasesSeen",
+     [
+      "check",
+      "repo",
+      "build",
+      "install",
+      "after"
+     ]
+    ],
+    [
+     "Updates",
+     "result",
+     {
+      "ok": true,
+      "repo": true,
+      "installed": [
+       "quickshell-git"
+      ],
+      "built": [
+       "quickshell-git"
+      ],
+      "skipped": [],
+      "oneprompt": true,
+      "prompts": 1,
+      "restart": true,
+      "restartWhy": [],
+      "warnings": "",
+      "orphans": [
+       "jasper",
+       "libmng"
+      ],
+      "failedUnits": [
+       "proton.VPN.service"
+      ],
+      "newFailedUnits": [],
+      "restartNew": false,
+      "missingHeaderUnits": [
+       "proton.VPN.service"
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "id": "updates/service-new",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "kind": "typical",
+   "props": {
+    "view": "run"
+   },
+   "set": [
+    [
+     "Updates",
+     "plan",
+     {
+      "repo": true,
+      "aur": [
+       "quickshell-git"
+      ],
+      "flatpak": [],
+      "add": [],
+      "remove": []
+     }
+    ],
+    [
+     "Updates",
+     "phasesSeen",
+     [
+      "check",
+      "repo",
+      "build",
+      "install",
+      "after"
+     ]
+    ],
+    [
+     "Updates",
+     "result",
+     {
+      "ok": true,
+      "repo": true,
+      "installed": [
+       "quickshell-git"
+      ],
+      "built": [
+       "quickshell-git"
+      ],
+      "skipped": [],
+      "oneprompt": true,
+      "prompts": 1,
+      "restart": false,
+      "restartWhy": [],
+      "warnings": "",
+      "orphans": [],
+      "failedUnits": [
+       "sync.service"
+      ],
+      "newFailedUnits": [
+       "sync.service"
+      ]
+     }
+    ]
+   ]
+  },
+  {
+   "id": "updates/service-old",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "kind": "typical",
+   "props": {
+    "view": "run"
+   },
+   "set": [
+    [
+     "Updates",
+     "plan",
+     {
+      "repo": true,
+      "aur": [
+       "quickshell-git"
+      ],
+      "flatpak": [],
+      "add": [],
+      "remove": []
+     }
+    ],
+    [
+     "Updates",
+     "phasesSeen",
+     [
+      "check",
+      "repo",
+      "build",
+      "install",
+      "after"
+     ]
+    ],
+    [
+     "Updates",
+     "result",
+     {
+      "ok": true,
+      "repo": true,
+      "installed": [
+       "quickshell-git"
+      ],
+      "built": [
+       "quickshell-git"
+      ],
+      "skipped": [],
+      "oneprompt": true,
+      "prompts": 1,
+      "restart": false,
+      "restartWhy": [],
+      "warnings": "",
+      "orphans": [],
+      "failedUnits": [
+       "sync.service"
+      ],
+      "newFailedUnits": []
+     }
+    ]
+   ]
+  },
+  {
+   "id": "updates/service-unknown",
+   "name": "updates",
+   "panel": "UpdatesPanel",
+   "kind": "typical",
+   "props": {
+    "view": "run"
+   },
+   "set": [
+    [
+     "Updates",
+     "plan",
+     {
+      "repo": true,
+      "aur": [
+       "quickshell-git"
+      ],
+      "flatpak": [],
+      "add": [],
+      "remove": []
+     }
+    ],
+    [
+     "Updates",
+     "phasesSeen",
+     [
+      "check",
+      "repo",
+      "build",
+      "install",
+      "after"
+     ]
+    ],
+    [
+     "Updates",
+     "result",
+     {
+      "ok": true,
+      "repo": true,
+      "installed": [
+       "quickshell-git"
+      ],
+      "built": [
+       "quickshell-git"
+      ],
+      "skipped": [],
+      "oneprompt": true,
+      "prompts": 1,
+      "restart": false,
+      "restartWhy": [],
+      "warnings": "",
+      "orphans": [],
+      "serviceCheckUnavailable": true
+     }
+    ]
+   ]
+  },
+  {
    "id": "updates/finished-restart",
    "name": "updates",
    "panel": "UpdatesPanel",
@@ -59611,6 +59857,57 @@
     "grown": true,
     "full": true
    }
+  },
+  {
+   "id": "island/notch-job",
+   "name": "island",
+   "panel": "NotchMenu",
+   "kind": "typical",
+   "props": {
+    "screenName": "fixture",
+    "jobActive": true,
+    "jobDeadline": 1797763980000
+   },
+   "focus": [
+    "ensureVisible",
+    [
+     14
+    ]
+   ]
+  },
+  {
+   "id": "settings/stack-cycle",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "bar",
+    "searchText": "Cycle stacked pills"
+   },
+   "focus": [
+    "show",
+    [
+     0,
+     true
+    ]
+   ],
+   "set": [
+    [
+     "@setting",
+     "islandSplit",
+     true
+    ],
+    [
+     "@setting",
+     "quietPills",
+     true
+    ],
+    [
+     "@setting",
+     "pillRotation",
+     "changes"
+    ]
+   ]
   },
   {
    "id": "island/notch-menu",

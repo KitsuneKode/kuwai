@@ -188,3 +188,49 @@ def test_a_terminal_follows_the_job_to_its_end(m, capsys, monkeypatch):
         f.write(json.dumps(events[1]) + "\n")
     monkeypatch.setattr(m, "update_running", lambda: False)
     assert m.follow(wait=0) == 1, "a job that ended without its done is no success"
+
+
+def test_services_distinguish_existing_new_and_recovered(m, monkeypatch):
+    snapshots = iter(["old.service loaded failed\nfixed.service loaded failed",
+                      "old.service loaded failed\nproton.VPN.service loaded failed"])
+    def query(command, **kw):
+        assert kw["timeout"] <= 5
+        if command[0] == "systemctl":
+            return SimpleNamespace(returncode=0, stdout=next(snapshots))
+        assert command[0] == "journalctl"
+        return SimpleNamespace(returncode=0, stdout="Unable to find kernel headers" if "--unit=proton.VPN.service" in command else "")
+    monkeypatch.setattr(m, "sh", query)
+    result = {"ok": True, "restart": True}
+    m.failure_report(result, m.failed_services())
+    assert result["failedUnits"] == ["proton.VPN.service", "old.service"]
+    assert result["newFailedUnits"] == ["proton.VPN.service"]
+    assert result["missingHeaderUnits"] == ["proton.VPN.service"]
+    assert result["ok"]
+
+
+def test_missing_service_snapshot_never_implies_success_or_attribution(m, monkeypatch):
+    monkeypatch.setattr(m, "sh", lambda *a, **k: SimpleNamespace(returncode=1, stdout=""))
+    assert m.failed_services() is None
+    result = {}
+    m.failure_report(result, None)
+    assert result == {"serviceCheckUnavailable": True}
+    monkeypatch.setattr(m, "sh", lambda *a, **k: SimpleNamespace(returncode=0, stdout="a.service loaded failed\n"))
+    result = {}
+    m.failure_report(result, None)
+    assert "newFailedUnits" not in result and result["failedUnits"] == ["a.service"]
+
+
+@pytest.mark.parametrize("orphans,plan,expected", [
+    ("sample", "sample", ["sample"]),
+    ("sample", "sample\nchild", []),
+    ("other", "sample", []),
+    ("sample", "", []),
+])
+def test_unused_review_refuses_changed_or_recursive_removal(m, monkeypatch, orphans, plan, expected):
+    def query(cmd, **kw):
+        if cmd == ["pacman", "-Qtdq"]:
+            return SimpleNamespace(returncode=0, stdout=orphans)
+        assert "--print" in cmd and cmd[-2:] == ["--", "sample"] and orphans == "sample"
+        return SimpleNamespace(returncode=0, stdout=plan)
+    monkeypatch.setattr(m, "sh", query)
+    assert m.single_orphan("sample") == expected

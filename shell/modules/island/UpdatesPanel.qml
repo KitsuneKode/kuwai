@@ -33,7 +33,7 @@ FocusScope {
     property alias restartOpen: restartRow.open
     property alias preflightOpen: preflight.open
     readonly property real ceiling: Island.room(Island.canBack) - Theme.s5 - Theme.s4
-    implicitHeight: Math.min(ceiling, (view === "review" || view === "pkgs" ? ceiling : view === "run" ? runFlick.bodyHeight + Theme.s5 + Theme.s4
+    implicitHeight: Math.min(ceiling, (view === "review" || view === "pkgs" ? ceiling : view === "run" ? runFlick.contentHeight + runActions.height + Theme.s4
         : listFlick.contentHeight + listFlick.anchors.bottomMargin + listFoot.height + listFoot.anchors.bottomMargin))
 
     // A result only keeps the run view when this session actually started the job.
@@ -698,8 +698,45 @@ FocusScope {
         panel: up
         visible: up.view === "run"
         opacity: up.view === "run" ? up.enter : 0
-        anchors.fill: parent
+        anchors { top: parent.top; left: parent.left; right: parent.right; bottom: runActions.top }
     }
     ScrollFade { flickable: runFlick }
     ScrollHint { flickable: runFlick; anchors { right: parent.right; top: runFlick.top; bottom: runFlick.bottom; rightMargin: 4 } }
+    Item {
+        id: runActions
+        visible: runFlick.visible
+        opacity: runFlick.opacity
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 22; rightMargin: 22; bottomMargin: Theme.s4 }
+        height: Math.max(showLogBtn.implicitHeight, runBtns.implicitHeight)
+        Button {
+            id: showLogBtn
+            anchors.left: parent.left
+            icon: "file-text"
+            text: up.showLog ? "Hide log" : "Show log"
+            onClicked: up.showLog = !up.showLog
+        }
+        Row {
+            id: runBtns
+            anchors.right: parent.right
+            spacing: 8
+            Button {
+                visible: Updates.running
+                enabled: !Updates.cancelling
+                text: Updates.cancelling ? "Cancelling…" : "Cancel"
+                onClicked: Updates.cancel()
+            }
+            Button { visible: !Updates.running && !!Updates.result && !!Updates.result.log; text: "Open log file"; onClicked: Updates.openLog() }
+            Button {
+                visible: !Updates.running
+                primary: true
+                readonly property bool later: Updates.restartOutcome === "restart" && !Updates.restartReview && runFlick.success
+                text: later ? "Later" : "Done"
+                onClicked: {
+                    if (later) Updates.deferRestart(Updates.result.restartId);
+                    Updates.result = null;
+                    up.go("list");
+                }
+            }
+        }
+    }
 }

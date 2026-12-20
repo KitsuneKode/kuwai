@@ -18,6 +18,8 @@ Singleton {
         policy: Settings.idleJobHold
         working: root.loaded && root.workNow.length > 0
     }
+    readonly property bool jobActive: jobs.active
+    readonly property real jobDeadline: jobs.deadline
     readonly property bool on: mode !== "off" || jobs.active
     readonly property bool presenting: mode === "presentation"
     readonly property bool stayAwake: mode === "stay"

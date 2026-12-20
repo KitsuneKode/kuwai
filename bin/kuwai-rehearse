@@ -673,7 +673,7 @@ def scenes_run(args, scenes, seed, running, out, targeted):
                                          said[1].strip() if said else f"the gesture run did not finish ({log})", None))
 
     if whole:
-        for case in ("center-keys", "center-clear", "center-controls", "card-keys", "pill", "screen-time", "job-holds", "launcher-todos"):
+        for case in ("center-keys", "center-clear", "center-controls", "card-keys", "pill", "screen-time", "job-holds", "update-review", "launcher-todos"):
             run = leftovers.run([str(ROOT / "bin/kuwai-ui-test"), "--case", case, "--backend", "x11",
                                   "--output", str(out / case)], capture_output=True, text=True)
             log = out / case / "runtime.log"
@@ -683,7 +683,7 @@ def scenes_run(args, scenes, seed, running, out, targeted):
                                          said[1].strip() if said else f"the {case} run did not finish ({log})", None))
 
     if whole:
-        for case, title, check in (("dialog-scrim", "island dialog", "scrim"), ("island-exit", "island close", "motion")):
+        for case, title, check in (("dialog-scrim", "island dialog", "scrim"), ("island-exit", "island close", "motion"), ("stack-cycle", "island stacks", "motion")):
             run = leftovers.run([str(ROOT / "bin/kuwai-ui-test"), "--case", case, "--backend", "x11", "--motion", "full",
                                   "--output", str(out / case)], capture_output=True, text=True)
             log = out / case / "runtime.log"

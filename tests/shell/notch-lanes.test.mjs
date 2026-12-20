@@ -63,7 +63,7 @@ describe("what is out never depends on the pointer", () => {
     expect(stackTurns(base)).toBe(true);
     expect(stackTurns({ ...base, hovered: true })).toBe(false);
     expect(line(/readonly property var arrangement:/)).toContain("stackFronts");
-    expect(split).toMatch(/onTriggered: split\.stepStack\(side, 1\)/);
+    expect(split).toContain("StackRotation {");
   });
   test("nothing is left of the dot that opened a panel of the rest", () => {
     expect(split).not.toMatch(/morePill|openOverflow|overflowSelection|"activities"/);

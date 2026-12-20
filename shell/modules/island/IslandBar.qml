@@ -279,16 +279,16 @@ Scope {
                 Region { item: split.hoverCardItem }
                 Region { item: dropShelf.visible ? dropShelf : null }
                 // The split island's pills (IslandSplit), while out.
-                Region { item: split.pills.length > 0 && split.pills[0].visible && split.pills[0].enabled ? split.pills[0].inputTarget : null }
-                Region { item: split.pills.length > 1 && split.pills[1].visible && split.pills[1].enabled ? split.pills[1].inputTarget : null }
-                Region { item: split.pills.length > 2 && split.pills[2].visible && split.pills[2].enabled ? split.pills[2].inputTarget : null }
-                Region { item: split.pills.length > 3 && split.pills[3].visible && split.pills[3].enabled ? split.pills[3].inputTarget : null }
-                Region { item: split.pills.length > 4 && split.pills[4].visible && split.pills[4].enabled ? split.pills[4].inputTarget : null }
-                Region { item: split.pills.length > 5 && split.pills[5].visible && split.pills[5].enabled ? split.pills[5].inputTarget : null }
-                Region { item: split.pills.length > 6 && split.pills[6].visible && split.pills[6].enabled ? split.pills[6].inputTarget : null }
-                Region { item: split.pills.length > 7 && split.pills[7].visible && split.pills[7].enabled ? split.pills[7].inputTarget : null }
-                Region { item: split.pills.length > 8 && split.pills[8].visible && split.pills[8].enabled ? split.pills[8].inputTarget : null }
-                Region { item: split.pills.length > 9 && split.pills[9].visible && split.pills[9].enabled ? split.pills[9].inputTarget : null }
+                Region { item: split.pills.length > 0 && split.pills[0].masked ? split.pills[0].inputTarget : null }
+                Region { item: split.pills.length > 1 && split.pills[1].masked ? split.pills[1].inputTarget : null }
+                Region { item: split.pills.length > 2 && split.pills[2].masked ? split.pills[2].inputTarget : null }
+                Region { item: split.pills.length > 3 && split.pills[3].masked ? split.pills[3].inputTarget : null }
+                Region { item: split.pills.length > 4 && split.pills[4].masked ? split.pills[4].inputTarget : null }
+                Region { item: split.pills.length > 5 && split.pills[5].masked ? split.pills[5].inputTarget : null }
+                Region { item: split.pills.length > 6 && split.pills[6].masked ? split.pills[6].inputTarget : null }
+                Region { item: split.pills.length > 7 && split.pills[7].masked ? split.pills[7].inputTarget : null }
+                Region { item: split.pills.length > 8 && split.pills[8].masked ? split.pills[8].inputTarget : null }
+                Region { item: split.pills.length > 9 && split.pills[9].masked ? split.pills[9].inputTarget : null }
                 Region { item: split.leftBudTarget }
                 Region { item: split.rightBudTarget }
                 Region { item: voxSat.visible && voxSat.enabled ? voxSat.inputTarget : null }

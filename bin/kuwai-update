@@ -2371,7 +2371,14 @@ def log_warnings(path):
 def orphans():
     """Packages installed as dependencies that nothing needs any more."""
     r = sh(["pacman", "-Qtdq"], timeout=60)
-    return [n for n in r.stdout.split() if NAME_OK.match(n)][:60]
+    return [n for n in r.stdout.split() if NAME_OK.fullmatch(n)][:60] if not r.returncode else []
+
+
+def single_orphan(name):
+    if name.startswith("-") or name not in orphans():
+        return []
+    plan = sh(["pacman", "-Rs", "--print", "--print-format", "%n", "--noconfirm", "--", name], timeout=5)
+    return [name] if not plan.returncode and plan.stdout.splitlines() == [name] else []
 
 
 FLATPAK_REF = re.compile(r"^(?:(user|system):)?(?:([A-Za-z0-9][A-Za-z0-9_.-]{0,39}):)?([A-Za-z0-9][A-Za-z0-9_.-]{2,254})$")
@@ -2412,7 +2419,41 @@ def restart_report(R, root, result, active_kernel, needs_boot):
         result["restartId"] = entry["id"] if "id" in entry else str(entry.get("at", ""))
 
 
+def failed_services():
+    try:
+        r = sh(["systemctl", "--failed", "--type=service", "--no-legend", "--plain", "--no-pager"], timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if r.returncode:
+        return None
+    return sorted({line.split()[0] for line in r.stdout.splitlines()
+                   if line.strip() and re.fullmatch(r"[a-zA-Z0-9_@.:\\-]+\.service", line.split()[0])})
+
+
+def failure_report(result, before):
+    after = failed_services()
+    if after is None:
+        result["serviceCheckUnavailable"] = True
+        return
+    new = [unit for unit in after if unit not in (before or [])]
+    result["failedUnits"] = (new + [unit for unit in after if unit not in new])[:10]
+    result["failedUnitCount"] = len(after)
+    if before is not None:
+        result["newFailedUnits"] = new[:10]
+    if not result.get("restart") or not after:
+        return
+    for unit in result["failedUnits"][:3]:
+        try:
+            r = sh(["journalctl", "-b", "-q", "--no-pager", "-n", "1", "-o", "cat", "--unit=" + unit,
+                    "--grep=Unable to find kernel headers|chdir\\(/(usr/)?lib/modules/[^/]+/build\\): No such file"], timeout=2)
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        if r.returncode == 0 and r.stdout.strip():
+            result.setdefault("missingHeaderUnits", []).append(unit)
+
+
 def run_locked(args):
+    before_services = failed_services()
     active_kernel = running_package()
     needs_boot = missing_modules()
     want_repo = "--repo" in args
@@ -2823,8 +2864,7 @@ def run_locked(args):
     restart_report(R, root, result, active_kernel, needs_boot)
     pac = sh(["pacdiff", "-o"]).stdout.split() if shutil.which("pacdiff") else []
     result["pacnew"] = pac[:20]
-    failed_units = sh(["systemctl", "--failed", "--no-legend", "--plain"]).stdout
-    result["failedUnits"] = [l.split()[0] for l in failed_units.splitlines() if l.strip()][:10]
+    failure_report(result, before_services)
     if result["repo"] or result["installed"] or result.get("removed"):
         result["orphans"] = orphans()
     missed = [x for x in result["skipped"] if not x.get("benign")]
@@ -2943,8 +2983,8 @@ def main(argv):
                 print(json.dumps(set_channel("steady", days)))
             else:
                 print(json.dumps({**channel(), "handedOff": system_upgrades_itself()}))
-        elif cmd == "orphans" and len(argv) == 1:
-            print(json.dumps(orphans()))
+        elif cmd == "orphans" and len(argv) in (1, 2):
+            print(json.dumps(orphans() if len(argv) == 1 else single_orphan(argv[1])))
         elif cmd == "storage" and len(argv) == 1:
             print(json.dumps(storage_report()))
         elif cmd == "clean":

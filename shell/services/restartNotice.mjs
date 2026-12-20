@@ -54,3 +54,22 @@ export function outcome(result) {
   if (needsRestart(why) || (result.restart && !why.length)) return "restart";
   return why.length ? "session" : "";
 }
+
+/** @param {{restartReview?: boolean, warnings?: string, failedUnits?: string[], failedUnitCount?: number, newFailedUnits?: string[], missingHeaderUnits?: string[], serviceCheckUnavailable?: boolean} | null} result */
+export function serviceNotice(result) {
+    if (result?.serviceCheckUnavailable) return { title: "Service check unavailable", detail: "The system could not report service health.", review: true };
+    const units = result?.failedUnits || [];
+    if (!units.length) return { title: "", detail: "", review: false };
+    const count = result?.failedUnitCount || units.length;
+    const added = result?.newFailedUnits;
+    const headers = result?.missingHeaderUnits || [];
+    const prior = Array.isArray(added) && !added.length;
+    const extra = count > units.length ? " and " + (count - units.length) + " more" : "";
+    const title = prior ? "Already failing before the update"
+        : count === 1 ? "Service needs attention" : count + " services need attention";
+    let detail = units.join(" · ") + extra;
+    if (headers.length) detail += "\n" + (count > 1 ? headers.join(", ") + " · " : "")
+        + (outcome(result) === "review" ? "Missing kernel headers. Check the update log before restarting." : "Missing kernel headers. Restart when ready, then check again.");
+    else if (added?.length) detail += "\n" + (added.length === count ? "First seen after the update." : "New since the update: " + added.join(", "));
+    return { title, detail, review: !prior || !!headers.length };
+}

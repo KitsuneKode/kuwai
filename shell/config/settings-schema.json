@@ -122,6 +122,20 @@
       "restartScope": "live"
     },
     {
+      "key": "pillRotation",
+      "type": "string",
+      "default": "changes",
+      "enum": ["manual", "changes", "always"],
+      "maxLength": 12,
+      "section": "bar",
+      "label": "Cycle stacked pills",
+      "detail": "Show new activity once, keep cycling or switch by hand.",
+      "group": "",
+      "searchTerms": "cycle stacked pills rotate carousel live activities",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
       "key": "quietPills",
       "type": "boolean",
       "default": true,

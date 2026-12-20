@@ -62,6 +62,7 @@ Item {
     readonly property bool stackFront: stacked && stack.front === name
     readonly property int stackDepth: stackFront ? Math.min(2, stack.members.length - 1) : 0
     readonly property bool cycles: carousel || stacked
+    readonly property bool interacting: pullDrag.active || pillTap.pressed
     function step(delta) {
         if (stacked) split.stepStack(stack.side, delta);
         else if (carousel) stepped(delta);
@@ -74,7 +75,11 @@ Item {
     readonly property real pillGap: belowNotch ? 0 : Math.min(split.gap, Math.max(0, split.spaceFor(name) - split.minimumTarget))
     readonly property real maximumW: Math.max(1, split.spaceFor(name) - pillGap)
     readonly property real reservedW: split.quiet && (name === "sys" || name === "limits") ? Theme.sp(Theme.s5 * 3) : 0
-    readonly property real bodyW: Math.min(Math.max(naturalW, reservedW), maximumW)
+    readonly property real stackWidth: stacked ? Math.max(...stack.members.map(k => {
+        const p = split.pillOf(k);
+        return Math.max(p.naturalW, p.reservedW);
+    })) : 0
+    readonly property real bodyW: Math.min(Math.max(naturalW, reservedW, stackWidth), maximumW)
     readonly property bool compact: naturalW > maximumW + 0.5 || slot.childrenRect.width <= 0.5
     readonly property real w: Math.max(1, Math.min(wv.value, maximumW))
     Spring { id: wv; tier: pill.bodyW > wv.value ? Theme.surfaceIn : Theme.surfaceOut; epsilon: 0.25; target: pill.bodyW; Component.onCompleted: settle() }
@@ -225,7 +230,8 @@ Item {
     }
     width: w
     height: split.ph + Math.max(0, pull.value) * 0.4
-    visible: out && lane !== undefined
+    visible: (out || (stackFront && shown)) && lane !== undefined
+    readonly property bool masked: visible && (enabled || (stackFront && shown))
     readonly property bool interactiveTarget: shown && w >= split.minimumTarget - 0.5 && progress >= 0.995
     property bool interactive: interactiveTarget
     onInteractiveTargetChanged: Qt.callLater(() => { if (pill) pill.interactive = pill.interactiveTarget; })
@@ -245,6 +251,7 @@ Item {
     }
     HoverHandler { id: pillHover; parent: hitTarget; cursorShape: Qt.PointingHandCursor }
     TapHandler {
+        id: pillTap
         parent: hitTarget
         acceptedButtons: pill.hasAlt ? (Qt.LeftButton | Qt.RightButton) : Qt.LeftButton
         gesturePolicy: TapHandler.WithinBounds
@@ -315,12 +322,12 @@ Item {
         y: split.ph - 4
         spacing: 2
         Repeater {
-            model: pill.stackFront ? Math.min(4, pill.stack.members.length) : 0
+            model: pill.stackFront ? pill.stack.members.length : 0
             Rectangle {
                 required property int index
                 width: 2.5; height: 2.5; radius: 1.25
-                color: split.quiet ? (index === Math.min(3, pill.stack.index) ? Theme.textPrimary : Theme.textDim)
-                    : Qt.rgba(1, 1, 1, index === Math.min(3, pill.stack.index) ? 0.55 : 0.2)
+                color: split.quiet ? (index === pill.stack.index ? Theme.textPrimary : Theme.textDim)
+                    : Qt.rgba(1, 1, 1, index === pill.stack.index ? 0.55 : 0.2)
             }
         }
     }

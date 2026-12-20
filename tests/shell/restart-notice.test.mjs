@@ -47,3 +47,17 @@ describe("ask only when a restart would help", () => {
     expect(R.pending(saved, "b")).toBeNull();
   });
 });
+
+test("service notices distinguish newly failed, pre-existing and unmeasurable units", () => {
+    const prior = R.serviceNotice({failedUnits:["web.service"],newFailedUnits:[]});
+    expect(prior.review).toBe(false);
+    expect(prior.title).toContain("before");
+    expect(R.serviceNotice({failedUnits:["x.service"]}).review).toBe(true);
+    expect(R.serviceNotice({serviceCheckUnavailable:true}).review).toBe(true);
+    expect(R.serviceNotice({failedUnits:["web.service"],newFailedUnits:["web.service"]}).detail).toContain("after");
+    const kernel = R.serviceNotice({failedUnits:["proton.VPN.service"],newFailedUnits:[],missingHeaderUnits:["proton.VPN.service"]});
+    expect(kernel.review).toBe(true);
+    expect(kernel.detail).toContain("kernel headers");
+    expect(R.serviceNotice({failedUnits:["vpn.service"],missingHeaderUnits:["vpn.service"],restartReview:true}).detail).not.toContain("Restart when ready");
+    expect(R.serviceNotice(null).title).toBe("");
+});

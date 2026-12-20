@@ -296,3 +296,23 @@ export function asksGrew(before, after) {
     const was = new Set(before || []);
     return (after || []).some(k => !was.has(k));
 }
+
+/** @param {SlotStack | undefined} stack @param {string[]} urgent */
+export function tour(stack, urgent) {
+    if (!stack || stack.members.length < 2 || stack.members.some(k => urgent.includes(k))) return [];
+    const primary = stack.members[0];
+    return [...stack.members.slice(1).filter(k => k !== stack.front), primary];
+}
+
+/** @param {Record<string, SlotStack>} stacks @param {Record<string, string[]>} plans
+ * @param {string[]} urgent @param {number} previous @param {string} mode */
+export function turn(stacks, plans, urgent, previous, mode) {
+    if (mode !== "changes" && mode !== "always") return null;
+    for (const side of previous === -1 ? [1, 0, -1] : [-1, 0, 1]) {
+        const stack = stacks[side];
+        if (!stack || stack.members.length < 2 || stack.members.some(k => urgent.includes(k))) continue;
+        const key = mode === "always" ? nextFront(stack.members, stack.front, 1) : plans[side]?.[0];
+        if (key && key !== stack.front && stack.members.includes(key)) return {side, key};
+    }
+    return null;
+}

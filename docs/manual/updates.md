@@ -14,6 +14,17 @@ Open **Software Update** from the island's update chip, the launcher, or `Super+
 4. **Atomic Arch upgrade + unprivileged AUR build:** official packages upgrade together with `pacman -Syu` (no partial upgrades). AUR packages build as your user via `makepkg` under `~/.local/share/kuwai-data/aur/` and install together with `pacman -U`.
 5. **Post-update checks:** flags if the running kernel differs from installed modules (restart needed) and lists `.pacnew` config files with diffs.
 
+### Review the result
+
+**Installed · Review needed** means the install succeeded with something to
+check. Software Update compares failed services before and after installation
+when both checks are available. A newly reported failure can have another
+cause. Use **Show log** to review what the installer did.
+
+Unused dependencies are optional cleanup. Choose **Review…** to see the
+packages, then **Remove…** for one you no longer use. Kuwai checks again
+after you confirm. **Done** leaves the packages installed.
+
 ### Choose when to restart
 
 Kernel updates are part of the full system update. If you will need to connect

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import {
-    arrangeStacks, stackOf, nextFront, stackDwell, stackTurns, calmTone,
+    arrangeStacks, stackOf, nextFront, stackDwell, stackTurns, calmTone, tour, turn,
     STACK_PRIORITY_MS, STACK_ROUTINE_MS
 } from "../../shell/modules/island/islandCarousel.mjs";
 import { surface } from "../helpers/surfaces.mjs";
@@ -87,8 +87,9 @@ describe("taking turns, weighted by what matters", () => {
         expect(split).not.toMatch(/"\+" \+ Math\.max/);
         expect(split).toMatch(/IslandCarousel\.arrangeStacks\(priorityKeys, sideOf, leftSlots, rightSlots, perSide, Object\.assign\(\{\}, stackFronts, engagedFront\), quiet\)/);
         expect(split).toMatch(/readonly property int marks: Island\.rehearseHover === "held" \? 8 : quiet \? 2 : 4/);
-        for (const side of ["-1", "0", "1"]) expect(split).toContain(`StackTurn { side: ${side} }`);
-        expect(split).toMatch(/interval: IslandCarousel\.stackDwell\(front, split\.urgentKeys\)/);
+        expect(split).toContain("StackRotation {");
+        expect(split).toContain("split.bar.near || split.bar.hovered");
+        expect(split).toContain("!!split.engagedPill");
         expect(split).toMatch(/MouseArea \{\s*parent: hitTarget\s*anchors\.fill: parent\s*enabled: pill\.enabled && pill\.cycles\s*acceptedButtons: Qt\.NoButton/);
         expect(split).toMatch(/carousel: pill\.cycles,/);
         expect(split).toMatch(/if \(stacked\) split\.stepStack\(stack\.side, delta\)/);
@@ -154,4 +155,34 @@ test("the engaged item stays put when a critical alert arrives, then gives way",
     expect(held.sides).toEqual({music:-1, limits:1});
     expect(held.stacks[1].members).toContain("sys");
     expect(arrangeStacks(items, sides, 1, 1, 1, user, true).sides).toEqual({music:-1, sys:1});
+});
+
+describe("a shared turn for left, right and the narrow fallback", () => {
+    const pair = (front, ...others) => ({front, members:[front, ...others]});
+    test("a change shows each item once and settles on its primary, alternating sides", () => {
+        const stacks = {"-1":pair("agents","music"),"1":pair("sys","updates","limits")};
+        const plans = Object.fromEntries(Object.entries(stacks).map(([side,s])=>[side,tour(s,[])]));
+        const shown = [];
+        let prev = 0;
+        for (let i=0; i<8; i++) {
+            const move = turn(stacks,plans,[],prev,"changes");
+            if (!move) break;
+            prev = move.side;
+            shown.push(move.key);
+            stacks[prev].front=move.key;
+            plans[prev].shift();
+        }
+        expect(shown).toEqual(["music","updates","agents","limits","sys"]);
+        expect(turn(stacks,plans,[],prev,"changes")).toBeNull();
+        expect(turn(stacks,plans,[],prev,"always")).toEqual({side:-1,key:"music"});
+        expect(turn(stacks,plans,[],prev,"manual")).toBeNull();
+    });
+    test("an urgent lane stays put without freezing the other side", () => {
+        const stacks = {"-1":pair("agents","music"),"1":pair("sys","updates")};
+        expect(tour(stacks[1],["sys"])).toEqual([]);
+        expect(turn(stacks,{},["sys"],0,"always")).toEqual({side:-1,key:"music"});
+        expect(turn(stacks,{},["agents","sys"],1,"always")).toBeNull();
+        expect(turn({0:pair("music","updates")},{},[],0,"always")).toEqual({side:0,key:"updates"});
+        expect(turn(stacks,{1:["gone"]},[],0,"changes")).toBeNull();
+    });
 });

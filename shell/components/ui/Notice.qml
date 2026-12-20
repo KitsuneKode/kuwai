@@ -41,7 +41,7 @@ Rectangle {
     }
     Row {
         id: acts
-        visible: act.visible || moreBtn.visible
+        visible: n.action !== "" || n.hasMore
         spacing: Theme.s1
         x: n.stacked ? col.x - Theme.s3 * (moreBtn.visible ? 1 : 0) : n.width - width - 10
         y: n.stacked ? col.y + col.implicitHeight + 10 : (n.headH - height) / 2

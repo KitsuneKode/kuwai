@@ -8,6 +8,8 @@ QtObject {
     readonly property bool on: mode !== "off"
     readonly property bool presenting: mode === "presentation"
     readonly property bool stayAwake: mode === "stay"
+    readonly property bool jobActive: false
+    readonly property real jobDeadline: 0
     readonly property bool holdsUnlocked: mode === "stay" || mode === "presentation"
     readonly property bool notificationsHeld: presenting
     readonly property bool displays: false

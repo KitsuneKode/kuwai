@@ -88,10 +88,10 @@ describe("NotchMenu curated sections, actions, keyboard navigation, and accessib
             "Themes & Wallpapers",
             "Quick Notes",
             "Keyboard Shortcuts",
-            "Minimal ⇄ Everything",
+            "Bar detail",
             "Do Not Disturb",
             "Caffeine",
-            "Stay awake",
+            "Keep unlocked",
             "Updates",
             "Lock",
             "Power"

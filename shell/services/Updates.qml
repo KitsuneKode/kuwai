@@ -90,6 +90,7 @@ Singleton {
     readonly property alias restartDeferred: restartState.restartDeferred
     readonly property alias restartReasons: restartState.restartReasons
     readonly property alias restartSummary: restartState.restartSummary
+    readonly property var serviceNotice: RestartNotice.serviceNotice(result)
     readonly property string restartOutcome: RestartNotice.outcome(result)
     function deferRestart(id) { restartState.deferRestart(id); }
 
@@ -373,7 +374,6 @@ Singleton {
         return started;
     }
     readonly property var orphansLeft: result && result.orphans ? result.orphans : []
-    function removeOrphans() { return change("remove", orphansLeft); }
     readonly property var channelInfo: data && data.channel ? data.channel : ({ channel: "latest", days: 7, pin: "" })
     property string channelChoice: ""
     readonly property bool steady: channelChoice !== "" ? channelChoice === "steady" : channelInfo.channel === "steady"
@@ -731,18 +731,18 @@ Singleton {
             if (Island.panel !== "updates") {
                 const aurN = (result.installed || []).length;
                 const review = restartOutcome === "review" || restartReview;
-                const later = restartOutcome === "restart" && !review && !runError;
+                const later = restartOutcome === "restart" && !review && !runError && !serviceNotice.review;
                 const receipt = result.restartId || "";
                 const ok = !!result.ok && !result.unknown;
                 const parts = [];
                 if (result.repo) parts.push("Arch packages");
                 if (aurN) parts.push(aurN + (aurN === 1 ? " AUR package" : " AUR packages"));
                 if (result.flatpak) parts.push("Flatpak");
-                const sub = review ? "Check Updates before restarting" : later ? "Ready to restart?"
+                const sub = review ? "Check Updates before restarting" : ok && serviceNotice.review ? serviceNotice.title : later ? "Ready to restart?"
                     : restartOutcome === "session" ? "Changes apply at next login"
                     : ok ? (parts.length ? parts.join(" · ") : "Everything is up to date") : result.reason || "Open Updates for details";
                 Moments.showCard({
-                    key: "update-done", kind: "update", id: Date.now(), ok: ok && !review,
+                    key: "update-done", kind: "update", id: Date.now(), ok: ok && !review && !serviceNotice.review,
                     title: review ? "Review update" : ok ? "System updated" : (result.partial && !result.unknown ? "Partly updated" : "Update stopped"),
                     sub: sub,
                     act: {

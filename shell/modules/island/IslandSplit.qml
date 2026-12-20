@@ -212,7 +212,12 @@ Item {
     onShelfPresentChanged: if (!shelfPresent) shelfHiddenKey = ""
     readonly property bool shelfMasked: (shelfHiddenKey !== "" && shelfKey === shelfHiddenKey) || Island.rehearseHiddenMarks.indexOf("shelf") >= 0
     readonly property bool shelfLive: shelfPresent && !shelfMasked
-    Connections { target: Caffeine; function onModeChanged() { split.caffeineHidden = false; split.caffeineDismissed = false; if (Caffeine.on) caffeineFold.restart(); } }
+    Connections {
+        target: Caffeine
+        function onModeChanged() { split.resetCaffeine(); }
+        function onJobActiveChanged() { if (Caffeine.jobActive) split.resetCaffeine(); }
+    }
+    function resetCaffeine() { caffeineHidden = false; caffeineDismissed = false; if (Caffeine.on) caffeineFold.restart(); }
     Timer { id: caffeineFold; interval: 8000; onTriggered: split.caffeineHidden = true }
     readonly property int hiddenLeft: ((agentsMasked && agentsPresent) || Island.rehearseHiddenMarks.indexOf("agents") >= 0 || Island.rehearseHiddenMarks.indexOf("ask") >= 0 ? 1 : 0)
         + ((musicMasked && !!player) || Island.rehearseHiddenMarks.indexOf("music") >= 0 ? 1 : 0)
@@ -381,11 +386,14 @@ Item {
     onPillHoverKindChanged: hoverEvent("pill")
     onCardHoveredChanged: hoverEvent("card")
     onAtRestChanged: if (!atRest) closeHoverCard()
-    function pinHoverCard(kind) { hoverEvent("pin", kind); }
+    function pinHoverCard(kind) {
+        if (kind !== pinnedHoverKind) rotation.reveal(kind);
+        hoverEvent("pin", kind);
+    }
     function closeHoverCard() { hoverEvent("close"); }
     readonly property bool railKeys: Island.railScreen !== "" && Island.railScreen === bar.screenName && pinnedHoverKind !== ""
     function railKindsNow() {
-        const live = ["agents", "music", "calc", "shelf", "min", "limits", "caffeine", "sys", "updates", "custom", "hidden-left", "hidden-right"].filter(k => hoverKindValid(k));
+        const live = ["agents", "music", "calc", "shelf", "min", "limits", "caffeine", "sys", "updates", "custom", "hidden-left", "hidden-right"].filter(k => hoverKindValid(k) || !!stackOf(k));
         return NK.railKinds(live, agentsStatus === "needs");
     }
     function railStep(delta) {
@@ -554,7 +562,7 @@ Item {
         stackFronts = next;
     }
     property var engagedFront: ({})
-    readonly property var engagedPill: pills.find(p => p.enabled && (p.hovered || p.activeFocus)) || null
+    readonly property var engagedPill: pills.find(p => p.enabled && (p.hovered || p.activeFocus || p.interacting)) || null
     onEngagedPillChanged: Qt.callLater(rememberEngagement)
     function rememberEngagement() {
         const held = {};
@@ -572,7 +580,7 @@ Item {
     property var seenKeys: []
     onArrangementChanged: Qt.callLater(frontNewcomers)
     function frontNewcomers() {
-        const fresh = activeKeys.filter(k => seenKeys.indexOf(k) < 0);
+        const fresh = priorityKeys.filter(k => seenKeys.indexOf(k) < 0);
         seenKeys = activeKeys.slice();
         if (quiet) {
             const kept = {};
@@ -584,9 +592,12 @@ Item {
             return;
         }
         let fronts = null;
+        const handled = new Set();
         for (const k of fresh) {
             const st = stackOf(k);
-            if (!st || st.front === k) continue;
+            if (!st || handled.has(st.side)) continue;
+            handled.add(st.side);
+            if (st.front === k || urgentKeys.includes(st.front)) continue;
             if (!fronts) { fronts = {}; for (const f of Object.keys(stackFronts)) fronts[f] = stackFronts[f]; }
             fronts[st.side] = k;
         }
@@ -595,6 +606,7 @@ Item {
     function stepStack(side, delta) {
         const st = arrangement.stacks[side];
         if (!st || st.members.length < 2) return false;
+        rotation.chosen(side);
         const fronts = {};
         for (const k of Object.keys(stackFronts)) fronts[k] = stackFronts[k];
         fronts[side] = IslandCarousel.nextFront(st.members, st.front, delta);
@@ -602,21 +614,16 @@ Item {
         engagedFront = ({});
         return true;
     }
-    readonly property bool stackTurns: !quiet && IslandCarousel.stackTurns({ on: on, atRest: atRest, hovered: hovered, card: hoverCardOut,
-        locked: Saver.locked, off: Saver.screensOff, saver: Saver.showing, reduceMotion: Theme.reduceMotion, rehearsing: Island.rehearseHover !== "" })
-    component StackTurn: Timer {
-        required property int side
-        readonly property var stack: split.arrangement.stacks[side] || null
-        readonly property string front: stack ? stack.front : ""
-        interval: IslandCarousel.stackDwell(front, split.urgentKeys)
-        running: !!stack && stack.members.length > 1 && split.stackTurns
-        repeat: true
-        onFrontChanged: if (running) restart()
-        onTriggered: split.stepStack(side, 1)
+    readonly property alias stackTimer: rotation
+    StackRotation {
+        id: rotation
+        host: split
+        available: IslandCarousel.stackTurns({ on: split.on, atRest: split.atRest,
+            hovered: split.hovered || !!split.engagedPill || split.bar.near || split.bar.hovered,
+            card: split.hoverCardOut || split.railKeys || split.pinnedHoverKind !== "",
+            locked: Saver.locked, off: Saver.screensOff, saver: Saver.showing,
+            reduceMotion: Theme.reduceMotion, rehearsing: Island.rehearseHover !== "" })
     }
-    StackTurn { side: -1 }
-    StackTurn { side: 0 }
-    StackTurn { side: 1 }
     function placement(k) {
         const lane = arrangement.sides[k];
         if (lane !== undefined) return lane;
