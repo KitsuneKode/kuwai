@@ -17,6 +17,7 @@ QtObject {
         { name: "Calendar", sub: "This month", glyph: "\u{f00ed}", run: () => Qt.callLater(() => Island.open("calendar", Island.screen, "key")), keep: true },
         { name: "Timers", sub: "Running timers · or type 10 min tea", also: "countdown stopwatch", glyph: "\u{f13ab}", run: () => Qt.callLater(() => Island.openCalendar("timers")), keep: true },
         { name: "Alarms", sub: "Set and turn off alarms · or type alarm 7am", also: "wake up", glyph: "\u{f0020}", run: () => Qt.callLater(() => Island.openCalendar("alarms")), keep: true },
+        { name: "To-dos", sub: "Type todo followed by a task · saved in Notes", also: "checklist to do inbox todos tasks", glyph: "\u{f012e}", run: () => launcher.enterMode("todo "), keep: true },
         { name: "Reminders", sub: "What you asked to be told · or type remind me", also: "todo", glyph: "\u{f009e}", run: () => Qt.callLater(() => Island.openCalendar("reminders")), keep: true },
         { name: Timers.pomo ? "Stop the pomodoro" : "Pomodoro", sub: "25 min work · 5 min break · ×4, then 15", also: "focus timer", glyph: "\u{f051f}", run: () => Timers.pomo ? Timers.stopPomo() : Timers.startPomo() },
         { name: "Notes", sub: "Every note, searchable · or type note …", also: "notebook memo", glyph: "\u{f082e}", run: () => Qt.callLater(() => Notes.show("")) },

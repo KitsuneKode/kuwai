@@ -21,7 +21,7 @@ Item {
     readonly property bool tips: modelData.kind === "tips"
     readonly property bool dock: modelData.kind === "dock"
     width: list.width
-    height: tips ? Theme.sp(84) : header ? Theme.sp(30) : card ? Theme.sp(78) : dock ? 100 : launcher.rowH
+    height: tips ? Theme.sp(84) : header ? Theme.sp(30) : card ? Theme.sp(78) : dock ? tiles.implicitHeight + Theme.s2 : launcher.rowH
 
     readonly property bool lit: on && !header && !dock
     onLitChanged: if (lit) list.selRow = row
@@ -229,10 +229,12 @@ Item {
             }
         }
     }
-    Row {
+    Grid {
+        id: tiles
         visible: row.dock
         anchors { left: parent.left; leftMargin: 6; verticalCenter: parent.verticalCenter }
-        spacing: 4
+        spacing: Theme.s1
+        columns: Math.max(4, Math.min(8, Math.floor((list.width - Theme.s2) / (Theme.sp(72) + spacing))))
         Repeater {
             model: row.dock ? row.modelData.items : []
             delegate: Item {
@@ -240,8 +242,11 @@ Item {
                 required property var modelData
                 required property int index
                 readonly property bool chosen: row.on && launcher.dockSel === index
-                width: Math.floor((list.width - 12 - 7 * 4) / 8); height: 92
+                width: Math.floor((list.width - Theme.s3 - (tiles.columns - 1) * tiles.spacing) / tiles.columns)
+                height: 60 + Theme.sp(32)
                 Accessible.role: Accessible.Button
+                Tip { shown: tileArea.containsMouse && tileName.truncated; text: tile.modelData.name; below: true }
+                Accessible.description: (Settings.launcherPins || []).includes(modelData.entry.id) ? "Pinned" : ""
                 Accessible.name: modelData.name + " (Alt+" + (index + 1) + ")"
                 Rectangle {
                     anchors.fill: parent
@@ -259,7 +264,15 @@ Item {
                     IconImage { anchors.fill: parent; visible: tileIcon.path !== ""; source: tileIcon.path; asynchronous: true }
                     Label { visible: tileIcon.path === ""; anchors.centerIn: parent; text: (tile.modelData.name || "?").charAt(0); size: Theme.tTitle3; weight: Theme.wSemibold; color: Theme.textSecondary }
                 }
+                Icon {
+                    visible: (Settings.launcherPins || []).includes(tile.modelData.entry.id)
+                    anchors { right: parent.right; top: parent.top; margins: Theme.s1 }
+                    name: "push-pin"
+                    size: Theme.glyphS
+                    color: Theme.accentText
+                }
                 Label {
+                    id: tileName
                     anchors { left: parent.left; right: parent.right; leftMargin: 4; rightMargin: 4; top: tileIcon.bottom; topMargin: 7 }
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
@@ -275,7 +288,14 @@ Item {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: launcher.run(tile.modelData)
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                    onClicked: mouse => {
+                        if (mouse.button === Qt.RightButton) {
+                            launcher.current = row.index;
+                            launcher.dockSel = tile.index;
+                            rowMenu.popup();
+                        } else launcher.run(tile.modelData);
+                    }
                 }
                 Accessible.selected: tile.chosen
                 Accessible.onPressAction: launcher.run(tile.modelData)
@@ -298,16 +318,21 @@ Item {
         id: rowMenu
         target: row
         bounds: launcher
-        enabled: !row.header && !row.dock && !row.tips
-        title: row.modelData.name || ""
+        enabled: !row.header && !row.tips
+        readonly property var app: row.dock ? row.modelData.items[launcher.dockSel]?.entry : row.modelData.kind === "app" ? row.modelData.entry : null
+        readonly property bool pinned: !!app && (Settings.launcherPins || []).includes(app.id)
+        readonly property bool full: !!app && !pinned && launcher.installedPins.length >= 8
+        trigger.enabled: rowMenu.enabled && !row.dock
+        title: rowMenu.app?.name || row.modelData.name || ""
         readonly property bool proc: row.modelData.kind === "proc"
         readonly property bool file: row.modelData.kind === "file"
         readonly property bool kura: row.modelData.kind === "kura"
+        readonly property bool todo: row.modelData.kind === "todoDone" || row.modelData.kind === "todoReopen"
         readonly property bool endable: proc && row.modelData.end !== "none"
         ContextMenuItem {
             visible: !rowMenu.proc || rowMenu.endable
-            text: Modes.verbOf(row.modelData) || "Open"
-            glyph: rowMenu.proc ? "\u{f0156}" : "\u{f03cc}"
+            text: row.dock && rowMenu.app ? "Open " + rowMenu.app.name : Modes.verbOf(row.modelData) || "Open"
+            glyph: row.modelData.kind === "todoDone" ? "\u{f012c}" : row.modelData.kind === "todoReopen" ? "\u{f054c}" : rowMenu.proc ? "\u{f0156}" : "\u{f03cc}"
             shortcut: Modes.commitOf(row.modelData) === "hold" ? "Hold ↵" : "↵"
             onTriggered: row.activate()
         }
@@ -320,6 +345,20 @@ Item {
             onTriggered: { launcher.current = row.index; launcher.holdForce = true; launcher.focusField(); }
         }
         ContextMenuItem { visible: rowMenu.file; text: "Open enclosing folder"; glyph: "\u{f024b}"; shortcut: "Ctrl+↵"; onTriggered: launcher.fileFolder(row.modelData) }
+        ContextMenuItem {
+            visible: !!rowMenu.app
+            text: rowMenu.pinned ? "Unpin from launcher" : rowMenu.full ? "Unpin an app first" : "Pin to launcher"
+            enabled: !rowMenu.full
+            glyph: "\u{f0403}"
+            onTriggered: launcher.togglePin(rowMenu.app)
+        }
+        ContextMenuItem { visible: rowMenu.todo; text: "Focus for 25 minutes"; glyph: "\u{f13ab}"; onTriggered: { Timers.start(1500, row.modelData.name); Island.close(); } }
+        ContextMenuItem { visible: rowMenu.todo; text: "Remind me…"; glyph: "\u{f009a}"; onTriggered: launcher.enterMode("remind me in 30m to " + row.modelData.name) }
+        ContextMenuItem { visible: rowMenu.todo || row.modelData.kind === "todoRetry"; text: "Open inbox"; glyph: "\u{f0219}"; onTriggered: { Notes.open(); Island.close(); } }
+        ContextMenuItem { visible: row.modelData.kind === "calc" && row.modelData.name !== "…"; text: "Pin result"; shortcut: "Ctrl+↵"; glyph: "\u{f0403}"; onTriggered: launcher.pinCalc(row.modelData) }
+        ContextMenuItem { visible: row.modelData.kind === "web"; text: "Copy link"; glyph: "\u{f018f}"; onTriggered: { Clipboard.copyText(row.modelData.url); launcher.focusField(); } }
+        ContextMenuItem { visible: row.modelData.kind === "note"; text: "Open inbox"; glyph: "\u{f0219}"; onTriggered: { Notes.open(); Island.close(); } }
+        ContextMenuItem { visible: rowMenu.todo || ["app","window","action","task","setting"].includes(row.modelData.kind); text: rowMenu.todo ? "Copy task" : "Copy name"; glyph: "\u{f018f}"; onTriggered: { Clipboard.copyText(row.modelData.name); launcher.focusField(); } }
         Component.onCompleted: {
             const at = launcher.menuAt === -2 ? launcher.results.findIndex(r => ["header", "tips", "dock"].indexOf(r.kind) < 0) : launcher.menuAt;
             if (at >= 0 && at === row.index && rowMenu.enabled) Qt.callLater(() => { if (typeof rowMenu.popup === "function") rowMenu.popup(row.width * 0.55, row.height / 2); });

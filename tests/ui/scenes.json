@@ -5,6 +5,7 @@
   "kuwai-activity"
  ],
  "seed": {
+  "Notes/inbox.md": "copy:tests/ui/fixtures/launcher-inbox.md",
   "state/kuwai/notifications.json": {
    "dnd": false,
    "lastSeen": "@now-3000000ms",
@@ -4107,6 +4108,99 @@
      "alar"
     ]
    ]
+  },
+  {
+   "id": "launcher/todo-inbox",
+   "name": "launcher",
+   "panel": "LauncherPanel",
+   "kind": "typical",
+   "props": {
+    "query": "todo"
+   },
+   "set": [
+    [
+     "Island",
+     "prefill",
+     "todo"
+    ]
+   ],
+   "settle": 1200
+  },
+  {
+   "id": "launcher/todo-add",
+   "name": "launcher",
+   "panel": "LauncherPanel",
+   "kind": "typical",
+   "props": {
+    "query": "todo Write the weekly update"
+   },
+   "set": [
+    [
+     "Island",
+     "prefill",
+     "todo Write the weekly update"
+    ]
+   ],
+   "settle": 1200
+  },
+  {
+   "id": "launcher/todo-done",
+   "name": "launcher",
+   "panel": "LauncherPanel",
+   "kind": "typical",
+   "props": {
+    "query": "todo done"
+   },
+   "set": [
+    [
+     "Island",
+     "prefill",
+     "todo done"
+    ]
+   ],
+   "settle": 1200
+  },
+  {
+   "id": "launcher/todo-empty",
+   "name": "launcher",
+   "panel": "LauncherPanel",
+   "kind": "typical",
+   "props": {
+    "query": "todo find nonmatching"
+   },
+   "set": [
+    [
+     "Island",
+     "prefill",
+     "todo find nonmatching"
+    ]
+   ],
+   "settle": 1200
+  },
+  {
+   "id": "launcher/todo-actions",
+   "name": "launcher",
+   "panel": "LauncherPanel",
+   "kind": "typical",
+   "props": {
+    "query": "todo",
+    "menuAt": -2
+   },
+   "set": [
+    [
+     "Island",
+     "prefill",
+     "todo"
+    ]
+   ],
+   "settle": 1200
+  },
+  {
+   "id": "launcher/pinned-apps",
+   "name": "launcher",
+   "panel": "LauncherPanel",
+   "kind": "typical",
+   "set": [["@setting", "launcherPins", ["kitty", "mpv", "org.kde.dolphin"]]]
   },
   {
    "id": "launcher/notes",

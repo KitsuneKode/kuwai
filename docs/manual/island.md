@@ -113,3 +113,21 @@ filter the app list and select it again to clear the filter.
 Apps are ranked by duration, then name. Choose **Show more** below a long
 list to reach the next group of apps. Back returns to the app you selected.
 Use the arrow keys to explore the chart or move through the list.
+
+## Launcher actions and to-dos
+
+Open the launcher with **Super+A**. Select a result and press **Ctrl+.**, the Menu key or **Shift+F10**. You can also right-click the result or choose **Actions** in the footer. Escape returns to search. Ctrl+K retains its text editing and navigation behavior.
+
+Use **Pin to launcher** on an application for quick access. Up to eight pinned apps appear in pin order, followed by frequent apps if there is room. On the app strip, use Left and Right to select, or Alt+1 through Alt+8 to launch. Removing a pin from the strip changes the order on the next opening.
+
+| Type | Result |
+| --- | --- |
+| `todo` | Open tasks and a completed count |
+| `todo buy filters` | Enter adds a checkbox to the Notes inbox |
+| `todo find filters` | Search open tasks without creating one |
+| `todo done` | Show completed tasks. Enter reopens the selection |
+| `todo add done with draft` | Add a task whose title begins with a reserved word |
+
+Enter on an open task marks it complete. In Actions, **Focus for 25 minutes** starts a named timer. **Remind me…** prepares an editable reminder for 30 minutes from now. Check or change the time, then press Enter to schedule it. Finishing a task leaves existing timers and reminders alone.
+
+The list uses Markdown checkboxes in the Notes inbox, including tasks written by hand outside code blocks. No separate task database is needed. The launcher reads the inbox only in to-do mode. If the file changes while you are choosing an action, reload the list with Enter before trying again.

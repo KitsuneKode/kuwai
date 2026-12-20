@@ -12,7 +12,7 @@ Item {
     property Timer fileSoon: Timer {
         interval: Theme.durFast + Theme.s5
         onTriggered: {
-            if (launcher.webBang || launcher.mode !== "search" || launcher.fileAsk.length < 2) return;
+            if (launcher.todoMode || launcher.webBang || launcher.mode !== "search" || launcher.fileAsk.length < 2) return;
             if (!launcher.kuraDown && (!Kura.peekAnswered || launcher.kuraRows.length >= 3)) return;
             files.gen = ++launcher.fileGen;
             files.ask = launcher.fileAsk;

@@ -216,6 +216,21 @@
       "restartScope": "live"
     },
     {
+      "key": "launcherPins",
+      "type": "array",
+      "default": [],
+      "items": "string",
+      "maxItems": 8,
+      "maxLength": 512,
+      "section": "keyboard",
+      "label": "Pinned launcher apps",
+      "detail": "Use Actions on an application to pin or unpin it",
+      "group": "",
+      "searchTerms": "launcher pins",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
       "key": "favoriteThemes",
       "type": "array",
       "default": [],

@@ -32,6 +32,8 @@ FocusScope {
         if (holdPill) holdPill.end();
         holdForce = false;
     }
+    readonly property bool todoMode: /^\s*todos?(?:\s|$)/i.test(query)
+    LauncherTodos { id: todos; owner: launcher }
     property var tasks: []
     function taskRows(items, next, done) {
         const rows = items.map(it => {
@@ -70,14 +72,14 @@ FocusScope {
     property int fileGen: 0
     onQueryChanged: {
         fileGen++;
-        const wantFiles = (Modes.searchesFiles(query) || !!kuraAsk) && !webBang;
+        const wantFiles = !/^\s*todos?(?:\s|$)/i.test(query) && (Modes.searchesFiles(query) || !!kuraAsk) && !webBang;
         if (!wantFiles || query.trim() === "" || fileAsk.length < 2) { fileHits = []; fileFor = ""; }
         if (!recalling) tapeSel = -1;
         if (wantFiles) sources.fileSoon.restart(); else sources.fileSoon.stop();
         if (hasQalc && !calcHit && Calc.looksLikeMath(calcQuery)) sources.qalcSoon.restart();
         else { sources.qalcSoon.stop(); qalcOut = ""; qalcFor = ""; }
     }
-    readonly property var kuraAsk: Modes.modeOf(query) === "search" && !webBang ? K.peekOf(query) : null
+    readonly property var kuraAsk: !todoMode && Modes.modeOf(query) === "search" && !webBang ? K.peekOf(query) : null
     readonly property bool kuraOnly: !!kuraAsk && kuraAsk.only
     readonly property string fileAsk: (kuraAsk ? kuraAsk.text : query).trim()
     readonly property bool kuraLive: Island.panel === "launcher" && !!kuraAsk
@@ -122,7 +124,7 @@ FocusScope {
     property int current: 0
     readonly property int rowH: Theme.sp(50)
     readonly property int maxRows: Math.max(3, Math.floor(350 / rowH))
-    readonly property int footH: Theme.sp(52)
+    readonly property int footH: Theme.sp(52) + (Settings.largerTargets ? Theme.s4 : 0)
 
     implicitWidth: Theme.panelM
     implicitHeight: 64 + maxRows * rowH + footH
@@ -131,6 +133,20 @@ FocusScope {
     function used(id) { Island.used(id); }
     function actionKey(a) { return "action:" + (a.was || a.name); }
 
+    property var pinOrder: []
+    readonly property var installedPins: (Settings.launcherPins || []).filter(p => apps.some(a => a.id === p))
+    function togglePin(entry) {
+        const pins = Settings.launcherPins || [], id = entry?.id;
+        if (!id) return;
+        const drop = pins.includes(id);
+        const next = drop ? pins.filter(p => p !== id) : [...installedPins, id];
+        if (next.length > 8) { say("Unpin an app first"); return; }
+        if (Settings.set("launcherPins", next)) {
+            if (query) pinOrder = next;
+            say((drop ? "Unpinned " : "Pinned ") + entry.name);
+        }
+        focusField();
+    }
     readonly property var apps: DesktopEntries.applications.values.filter(e => !e.noDisplay)
     readonly property var have: Island.launcherHave
     Component.onCompleted: Island.ensureLauncherCaps()
@@ -205,6 +221,7 @@ FocusScope {
     }
     readonly property var providers: Island.launcherProviders
     readonly property var extProvider: {
+        if (todoMode) return null;
         const m = query.match(/^(\w+)\s+\S/);
         return m ? providers.find(p => p.prefix === m[1]) || null : null;
     }
@@ -342,6 +359,7 @@ FocusScope {
     }
     readonly property var results: Modes.keyRows(plainResults)
     readonly property var plainResults: {
+        if (todoMode) return todos.rows;
         const q = query.trim().toLowerCase();
         const out = [];
         const section = (title, rows) => { if (rows.length) out.push({ kind: "header", name: title }, ...rows); };
@@ -436,10 +454,10 @@ FocusScope {
         }
         if (!q) {
             section("Resume", tasks.filter(t => t.priority));
-            const top = apps.map(e => ({ e: e, f: frecency(e.id) })).filter(x => x.f > 0).sort((a, b) => b.f - a.f).slice(0, 8)
-                            .map(x => ({ kind: "app", entry: x.e, name: x.e.name, sub: x.e.genericName || x.e.comment || "", icon: x.e.icon }));
-            if (top.length >= 3) section("Frequent", [{ kind: "dock", name: "Frequent", items: top }]);
-            else section("Frequent", top);
+            const top = Modes.topApps(apps, pinOrder, id => launcher.frecency(id));
+            const name = top.some(x => x.pinned) ? (top.every(x => x.pinned) ? "Pinned" : "Pinned & frequent") : "Frequent";
+            if (top.length >= 3) section(name, [{ kind: "dock", name, items: top }]);
+            else section(name, top);
             const frequent = actions.filter(a => !a.need || launcher.have[a.need])
                 .sort((a, b) => frecency(launcher.actionKey(b)) - frecency(launcher.actionKey(a))).slice(0, 3);
             section("Actions", [commandBrowser, ...frequent.map(a => ({ kind: "action", action: a, name: a.name, sub: a.sub, glyph: a.glyph, mark: a.mark, brand: a.brand }))]);
@@ -579,6 +597,7 @@ FocusScope {
     }
 
     function arrive() {
+        pinOrder = (Settings.launcherPins || []).slice();
         tasks = taskRows(Agents.items, Agents.next, Agents.head.done);
         snapWindows();
         if (Island.prefill) { field.text = Island.prefill; field.cursorPosition = field.text.length; Island.prefill = ""; }
@@ -594,8 +613,16 @@ FocusScope {
     }
     Timer { id: refocusSoon; interval: 0; onTriggered: if (Island.panel === "launcher" && !field.activeFocus) field.forceActiveFocus() }
 
+    function openActions() {
+        if (footer.quick) { footer.openQuick(); return; }
+        if (current < 0 || !isRow(results[current])) return;
+        reveal();
+        const it = list.itemAtIndex(current);
+        if (it?.menu?.enabled) it.menu.popup();
+    }
     function run(r) {
         if (!r) return;
+        if (r.kind.startsWith("todo")) { todos.run(r); return; }
         if (r.kind === "agentModel") { agentHere("devin", r.id); return; }
         if (r.kind === "task") { returnToTask(r.key); return; }
         if (r.kind === "ext") {
@@ -729,9 +756,8 @@ FocusScope {
                 const alt = event.modifiers & Qt.AltModifier;
                 if (k === Qt.Key_Escape && field.text !== "") { field.text = ""; event.accepted = true; return; }
                 if (Readline.handleKey(field, event, { home: true })) return;
-                if (k === Qt.Key_Menu || (k === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
-                    const it = list.itemAtIndex(launcher.current);
-                    if (it && it.menu && it.menu.enabled) { list.positionViewAtIndex(launcher.current, ListView.Contain); it.menu.popup(); }
+                if (k === Qt.Key_Menu || (ctrl && k === Qt.Key_Period) || (k === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
+                    if (!event.isAutoRepeat) launcher.openActions();
                     event.accepted = true;
                     return;
                 }
@@ -774,7 +800,7 @@ FocusScope {
                     const r = launcher.results[launcher.current];
                     if (ctrl) launcher.fileFolder(r); else launcher.copyPath(r);
                 }
-                else if (k === Qt.Key_Return || k === Qt.Key_Enter) launcher.run(launcher.results[launcher.current]);
+                else if (k === Qt.Key_Return || k === Qt.Key_Enter) { if (!event.isAutoRepeat) launcher.run(launcher.results[launcher.current]); }
                 else return;
                 event.accepted = true;
             }
@@ -858,30 +884,11 @@ FocusScope {
     }
 
     Rectangle { x: 0; y: parent.height - launcher.footH; width: parent.width; height: 1; color: Theme.edge(0) }
-    Item {
-        anchors { left: parent.left; right: parent.right; leftMargin: 20; rightMargin: 20; bottom: parent.bottom; bottomMargin: Theme.s5 }
-        height: Theme.sp(20)
-        Row {
-            anchors { left: parent.left; right: countLbl.text !== "" ? countLbl.left : parent.right; rightMargin: countLbl.text !== "" ? Theme.s2 : 0; verticalCenter: parent.verticalCenter }
-            clip: true
-            spacing: 16
-            Repeater {
-                readonly property var cur: launcher.results[launcher.current] || null
-                model: Modes.hints({ query: launcher.query, row: cur, onDock: launcher.onDock, tips: !launcher.selectable && !!launcher.tipsRow, textScale: Theme.textScale, tape: Island.calcTape.length > 0 })
-                Row {
-                    required property var modelData
-                    spacing: 6
-                    KeyCap { anchors.verticalCenter: parent.verticalCenter; text: parent.modelData[0] }
-                    Label { anchors.verticalCenter: parent.verticalCenter; text: parent.modelData[1]; size: Theme.tFootnote; color: Theme.textTertiary }
-                }
-            }
-        }
-        Label {
-            id: countLbl
-            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-            text: launcher.query && !launcher.procMode ? launcher.selectable + (launcher.selectable === 1 ? " result" : " results") : ""
-            size: Theme.tSub
-            color: Theme.textTertiary
-        }
+    LauncherFooter {
+        id: footer
+        anchors { left: parent.left; right: parent.right; leftMargin: Theme.s5; rightMargin: Theme.s5; bottom: parent.bottom; bottomMargin: Theme.s5 }
+        host: launcher
+        hints: Modes.hints({ query: launcher.query, row: launcher.results[launcher.current] || null, onDock: launcher.onDock,
+            tips: !launcher.selectable && !!launcher.tipsRow, textScale: Theme.textScale, tape: Island.calcTape.length > 0 })
     }
 }

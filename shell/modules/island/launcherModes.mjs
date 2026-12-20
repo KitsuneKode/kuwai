@@ -12,7 +12,7 @@ import { withKeys } from "../../services/rowKeys.mjs";
  * @typedef {"search" | "calc" | "pkg" | "proc" | "emoji" | "glyph" | "modes" | "shell"} ModeId
  * @typedef {{ id: ModeId, prefix: string, title: string, sub: string, glyph: string }} Mode
  * @typedef {"tap" | "hold" | "none"} CommitKind
- * @typedef {{ kind?: string, end?: string, onDisk?: boolean, pkg?: { installed?: boolean, aur?: boolean, flatpak?: boolean } }} Row
+ * @typedef {{ kind?: string, items?: any[], end?: string, onDisk?: boolean, pkg?: { installed?: boolean, aur?: boolean, flatpak?: boolean } }} Row
  * @typedef {{ query: string, row?: Row | null, onDock?: boolean, tips?: boolean, textScale?: number, tape?: boolean }} HintContext
  * @typedef {{ page: string, name: string, sub: string, also: string, glyph: string }} SettingsJump
  * @typedef {"emoji" | "symbols" | "glyphs"} PickerTab
@@ -101,6 +101,7 @@ export function tabOfPick(pick) {
 
 /** @type {Readonly<Record<string, string>>} */
 export const VERBS = Object.freeze({
+    todoAdd: "Add", todoRetry: "Retry", todoDone: "Complete", todoReopen: "Reopen", todoSwitch: "Show",
     task: "Return", setting: "Open", agentModel: "Start",
     findpkg: "Search", app: "Open", window: "Switch to", action: "Run", calc: "Copy", mode: "Use",
     emoji: "Type", glyph: "Type", symbol: "Type", file: "Open", kura: "Open", kuraAll: "Open", web: "Search", timer: "Start", pkg: "Install", proc: "End", shell: "Run"
@@ -190,10 +191,12 @@ export function hints(ctx) {
     const row = ctx.row || null;
     const kind = row && row.kind;
     const big = (ctx.textScale || 1) >= 1.5;
+    if (kind && kind.startsWith("todo")) return [["↵", verbOf(row)], ["↑↓", "Choose"], ["esc", "Clear"]];
+    if (!kind && /^\s*todos?\b/i.test(ctx.query)) return [esc];
     if (kind === "file") return [["↵", "Open"], ["Ctrl+↵", "Folder"], ["Alt+↵", "Copy path"], esc];
     if (kind === "kura" && row && row.onDisk) return [["↵", "Open"], ["Ctrl+↵", "Folder"], ["Alt+↵", "Copy path"]].concat(big ? [] : [esc]);
     if (kind === "kura") return [["↵", "Show in Files"], ["Alt+↵", "Copy text"], esc];
-    if (ctx.onDock) return [["←→", "App"], ["↵", "Open"], ["Alt+1–8", "Open one"], esc];
+    if (ctx.onDock) return [["←→", "App"], ["↵", "Open"], ["Alt+1–" + (row?.items?.length || 8), "Open one"], esc];
     const mode = modeOf(ctx.query);
     if (mode === "shell") return [["↵", "Run in terminal"], esc];
     if (mode === "proc") return [commitOf(row) === "hold" ? ["Hold ↵", "End"] : ["↵", "End"], ["Hold Ctrl+↵", "Force quit"]].concat(big ? [] : [esc]);
@@ -217,11 +220,13 @@ export function spokenOf(ctx) {
         if (row.kind === "dock") {
             const items = row.items || [];
             const at = Math.max(0, Math.min(ctx.dockSel || 0, items.length - 1));
-            return items[at] ? items[at].name + ", frequent app " + (at + 1) + " of " + items.length : "";
+            return items[at] ? items[at].name + (items[at].pinned ? ", pinned app " : ", frequent app ") + (at + 1) + " of " + items.length : "";
         }
         const choices = rows.filter(picks);
         const verb = verbOf(row).toLowerCase();
-        const how = row.kind === "proc" && row.end === "none" ? "locked" : commitOf(row) === "hold" && verb ? "hold Enter to " + verb : "";
+        const how = row.kind === "proc" && row.end === "none" ? "locked"
+            : commitOf(row) === "hold" && verb ? "hold Enter to " + verb
+            : row.kind?.startsWith("todo") && verb ? "Enter to " + verb : "";
         return [row.name, row.sub, how, (choices.indexOf(row) + 1) + " of " + choices.length].filter(Boolean).join(", ");
     }
     const tips = rows.find(r => r.kind === "tips" && !r.note) || null;
@@ -271,6 +276,7 @@ export function rowKeyOf(r) {
     const id = k === "header" ? r.name
         : k === "app" ? r.entry && r.entry.id
         : k === "window" ? r.toplevel && r.toplevel.address
+        : k === "todoDone" || k === "todoReopen" ? r.key
         : k === "task" ? r.key || r.name
         : k === "action" ? r.action && (r.action.was || r.action.name)
         : k === "kura" ? r.hit && r.hit.id
@@ -296,4 +302,21 @@ export function rowKeyOf(r) {
  */
 export function keyRows(rows) {
     return withKeys(rows, rowKeyOf);
+}
+
+/** @param {any[]} apps @param {string[]} pins @param {(id:string)=>number} score */
+export function topApps(apps, pins, score) {
+    const positions = new Map(Array.from(new Set(pins)).map((id,i) => [id, i]));
+    const seen = new Set();
+    return apps.map(e => ({e, pin: positions.get(e.id) ?? -1, f: score(e.id)}))
+        .filter(x => {
+            if (!x.e.id || seen.has(x.e.id) || (x.pin < 0 && x.f <= 0)) return false;
+            seen.add(x.e.id);
+            return true;
+        })
+        .sort((a,b) => (a.pin < 0 ? 8 : a.pin) - (b.pin < 0 ? 8 : b.pin)
+            || b.f - a.f || a.e.name.localeCompare(b.e.name) || a.e.id.localeCompare(b.e.id))
+        .slice(0, 8)
+        .map(({e, pin}) => ({kind:"app", entry:e, name:e.name, pinned:pin >= 0,
+            sub:pin >= 0 ? "Pinned" : e.genericName || e.comment || "", icon:e.icon}));
 }

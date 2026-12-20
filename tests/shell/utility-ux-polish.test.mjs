@@ -39,8 +39,11 @@ describe("utility panel UX & consistency polish", () => {
         const clip = read("shell/modules/clipboard/ClipboardShelf.qml");
         expect(clip).toContain('width: Math.min(implicitWidth, Theme.sp(220)); elide: Text.ElideRight; text: panel.shots ? "Annotate"');
         const launch = surface("shell/modules/island/LauncherPanel.qml");
-        expect(launch).toContain("id: countLbl");
-        expect(launch).toContain("right: countLbl.text !== \"\" ? countLbl.left : parent.right");
+        expect(launch).toContain("LauncherFooter {");
+        const footer = read("shell/modules/island/launcher/LauncherFooter.qml");
+        expect(footer).toContain("footer.width - trailing.width - Theme.s3");
+        expect(footer).toContain("visible: end <= keys.room");
+        expect(footer).toContain("!footer.host.todoMode");
         const sound = read("shell/modules/notifications/SoundView.qml");
         expect(sound).toContain("No matching audio devices");
         const asst = read("shell/modules/assistant/AssistantOverlay.qml");
