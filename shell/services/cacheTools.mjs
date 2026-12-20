@@ -46,3 +46,28 @@ export function clearableBytes(items) {
     for (const i of items || []) if (i && i.clearable === true) n += whole(i.bytes);
     return n;
 }
+
+/** @param {unknown} m */
+function normMount(m) {
+    if (typeof m !== "string" || m === "") return "";
+    return m.length > 1 ? m.replace(/\/+$/, "") : m;
+}
+
+/**
+ * @param {any[] | null | undefined} items
+ * @param {string | null | undefined} mount
+ * @param {string | null | undefined} [fallbackMount]
+ */
+export function itemsForMount(items, mount, fallbackMount = "/") {
+    const target = normMount(mount);
+    if (!target || !Array.isArray(items)) return [];
+    const fb = normMount(fallbackMount) || "/";
+    const out = [];
+    for (const x of items) {
+        if (!x || !whole(x.bytes)) continue;
+        if (x.mount === null) continue;
+        const im = typeof x.mount === "string" && x.mount !== "" ? normMount(x.mount) : fb;
+        if (im === target) out.push(x);
+    }
+    return out;
+}

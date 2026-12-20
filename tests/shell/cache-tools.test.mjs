@@ -73,3 +73,19 @@ describe("clearableBytes", () => {
     expect(Tools.clearableBytes([null, { clearable: true, bytes: "x" }])).toBe(0);
   });
 });
+
+describe("itemsForMount", () => {
+  test("attributes each cache to its real mount, skips unknown mounts, and keeps legacy fallback", () => {
+    const items = [
+      { id: "uv", bytes: 500, mount: "/home/k/Depot/" },
+      { id: "pacman", bytes: 300, mount: "/" },
+      { id: "docker", bytes: 900, mount: null },
+      { id: "legacy", bytes: 100 },
+      { id: "empty", bytes: 0, mount: "/" },
+    ];
+    expect(Tools.itemsForMount(items, "/home/k/Depot", "/home").map(i => i.id)).toEqual(["uv"]);
+    expect(Tools.itemsForMount(items, "/", "/home").map(i => i.id)).toEqual(["pacman"]);
+    expect(Tools.itemsForMount(items, "/home", "/home").map(i => i.id)).toEqual(["legacy"]);
+    expect(Tools.itemsForMount(items, "/mnt/other", "/home")).toEqual([]);
+  });
+});

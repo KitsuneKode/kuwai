@@ -4,20 +4,26 @@ from pathlib import Path
 
 
 def busy_paths(paths, proc=Path("/proc")):
-    roots = {os.path.realpath(p): str(p) for p in paths}
+    roots = {}
+    for p in paths:
+        orig = str(p)
+        for cand in {os.path.realpath(p), os.path.abspath(p)}:
+            roots.setdefault(cand, []).append(orig)
     if not roots:
         return set()
     busy = set()
     def check(value):
+        if value.endswith(" (deleted)"):
+            value = value[:-10]
         if value.startswith("/"):
-            for root, original in roots.items():
+            for root, originals in roots.items():
                 if value == root or value.startswith(root + "/"):
-                    busy.add(original)
+                    busy.update(originals)
 
     try:
         processes = list(proc.iterdir())
     except OSError:
-        return set(roots.values())
+        return {str(p) for p in paths}
     for pid in processes:
         if not pid.name.isdigit() or pid.name == str(os.getpid()):
             continue
@@ -30,7 +36,7 @@ def busy_paths(paths, proc=Path("/proc")):
                 except OSError:
                     pass
             args = (pid / "cmdline").read_bytes().split(b"\0")
-            if not any(a.endswith((b"/kuwai-job", b"/kuwai-cleanup", b"/kuwai-sweep")) for a in args[:3]):
+            if not any(a.endswith((b"/kuwai-job", b"/kuwai-cleanup", b"/kuwai-sweep", b"/kuwai-storage")) for a in args[:3]):
                 for arg in args:
                     check(os.fsdecode(arg).split("=", 1)[-1])
             with (pid / "maps").open(errors="replace") as mapping:

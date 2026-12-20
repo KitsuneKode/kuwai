@@ -254,3 +254,12 @@ test("space ext4 keeps back is its own part, not room for files", () => {
   expect(Disk.reserved({ total: 1000, used: 600, free: 399 })).toBe(0);
   expect(Disk.reserved({ total: 1000, used: 600, free: 500 })).toBe(0);
 });
+
+test("withLive normalizes trailing slashes and never zeroes pct on NaN use", () => {
+  const merged = Disk.withLive(
+    [disk({ mount: "/home/k/Depot/", pct: 85, limit: 80 })],
+    [{ mount: "/home/k/Depot", use: NaN, total: 1000, used: 900, free: 100 }],
+  );
+  expect(merged[0].pct).toBe(90);
+  expect(merged[0].state).toBe("over");
+});

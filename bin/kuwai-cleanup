@@ -21,6 +21,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 from kuwai_in_use import busy_paths
+from kuwai_cleanup_safety import has_symlink_component, protected_path_reason, reason_message, removal_guard, scan_protected_content
 from kuwai_recovery import receipts, restore_moves
 
 HOME = Path.home()
@@ -153,9 +154,10 @@ def eligible_skill(s, measured):
     return str(path.parent) in covered and not last.get(s["name"]) and not last.get(path.name)
 
 
-def du(path):
+def du(path, follow_root=False):
+    target = os.path.realpath(path) if follow_root else str(path)
     try:
-        out = subprocess.run(["nice", "-n", "19", "ionice", "-c3", "du", "-sx", "--block-size=1", "--", str(path)], capture_output=True, text=True, timeout=60).stdout
+        out = subprocess.run(["nice", "-n", "19", "ionice", "-c3", "du", "-sx", "--block-size=1", "--", target], capture_output=True, text=True, timeout=60).stdout
         return int(out.split()[0]) if out else 0
     except (subprocess.SubprocessError, ValueError, IndexError):
         return 0
@@ -214,36 +216,72 @@ def claude_in_use():
     return real if real.parent == CLAUDE_VERSIONS.resolve() else None
 
 
+def claude_referenced():
+    refs = set()
+    vroot = CLAUDE_VERSIONS.resolve()
+    bin_dir = HOME / ".local/bin"
+    if bin_dir.is_dir():
+        try:
+            for entry in bin_dir.iterdir():
+                if entry.is_symlink():
+                    try:
+                        target = entry.resolve()
+                        if target.parent == vroot:
+                            refs.add(target)
+                    except OSError:
+                        pass
+        except OSError:
+            pass
+    return refs
+
+
 def agent_leftovers():
     rows = []
     current = claude_in_use() if CLAUDE_VERSIONS.is_dir() else None
     groups = [(NPX_CACHE, "npx-cache", "npx downloads", "Downloads again on demand · needs a network connection"),
               (PLAYWRIGHT, "playwright-browsers", "Playwright browsers", "Browser tests may need a new Playwright install")]
-    candidates = [([p], key, title, note) for p, key, title, note in groups if p.is_dir() and not p.is_symlink()]
+    candidates = [([p], key, title, note, ()) for p, key, title, note in groups if p.is_dir()]
     if current and current.is_file() and re.fullmatch(r"\d+\.\d+\.\d+", current.name):
         def version(p):
             return tuple(map(int, p.name.split(".")))
+        pinned = claude_referenced()
         old = sorted((p for p in CLAUDE_VERSIONS.iterdir() if p.is_file() and not p.is_symlink()
-                      and re.fullmatch(r"\d+\.\d+\.\d+", p.name) and version(p) < version(current)), key=version)
+                      and re.fullmatch(r"\d+\.\d+\.\d+", p.name) and version(p) < version(current)
+                      and p.resolve() not in pinned), key=version)
         if len(old) > 1:
             candidates.append((old[:-1], "claude-versions", "Older Claude Code versions",
-                               f"Keep {current.name} and {old[-1].name} for rollback"))
+                               f"Keep {current.name} and {old[-1].name} for rollback", tuple(old[:-1])))
     busy = busy_paths([p for group, *_ in candidates for p in group])
-    for paths, key, title, note in candidates:
+    for paths, key, title, note, allowed in candidates:
+        linked = any(has_symlink_component(p, stop=HOME) for p in paths)
+        p_reason = None
+        for p in paths:
+            p_reason = (protected_path_reason(p, home=HOME, allow_paths=allowed)
+                        or scan_protected_content(os.path.realpath(p)))
+            if p_reason:
+                break
         if any(str(p) in busy for p in paths):
             safe, note = False, "In use · close the app before cleaning"
+        elif p_reason:
+            safe, note = False, reason_message(p_reason)
+        elif linked:
+            safe, note = False, reason_message("linked")
         else:
             safe = True
-        size = sum(du(p) for p in paths)
+        size = sum(du(p, follow_root=True) for p in paths)
         if size:
             rows.append(dict(id=key, label=title, detail=note, bytes=size, paths=list(map(str, paths)), safe=safe))
     return rows
 
 
 def protected(s):
+    p = Path(s["path"])
     return (s["external"] or bool(s["links"]) or len(s["agents"]) != 1
-            or any(d.is_symlink() and d.resolve() == Path(s["path"]).parent for d in AGENT_DIRS)
-            or "Cursor" in s["agents"] or Path(s["path"]).is_relative_to(STORE.resolve()))
+            or any(has_symlink_component(d, stop=HOME) and d.resolve() == p.parent for d in AGENT_DIRS)
+            or has_symlink_component(p, stop=HOME)
+            or bool(protected_path_reason(p, home=HOME))
+            or bool(scan_protected_content(p))
+            or "Cursor" in s["agents"] or p.is_relative_to(STORE.resolve()))
 
 
 def report(days, fresh):
@@ -317,7 +355,7 @@ def trash_skills(args, checks=None, days=30):
     busy = busy_paths(args)
     for p in dict.fromkeys(args):
         s = listed.get(p)
-        if not s or p in kept() or p in busy or (checks is not None and
+        if not s or p in kept() or p in busy or (not s["external"] and removal_guard(p)) or (checks is not None and
                 (not checks.get(p) or identity(p) != checks[p] or not eligible_skill(s, used))):
             failed.append(p)
             continue
@@ -365,8 +403,10 @@ def trash_paths(paths, checks=None):
     moved, failed = [], []
     busy = busy_paths(paths)
     for path in dict.fromkeys(paths):
-        if path not in allowed or path in busy or (checks is not None and
-                (not checks.get(path) or identity(path) != checks[path])):
+        if (path not in allowed or path in busy
+                or has_symlink_component(path, stop=HOME)
+                or removal_guard(path)
+                or (checks is not None and (not checks.get(path) or identity(path) != checks[path]))):
             failed.append(path)
             continue
         uri = gio_trash(path)

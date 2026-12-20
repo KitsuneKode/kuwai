@@ -451,3 +451,13 @@ def test_worktrees_refs_and_busy_projects_do_not_run(rs, tmp_path, monkeypatch):
     assert rs.protected_project(str(project))
     monkeypatch.setattr(rs, "busy_paths", lambda paths: set(paths))
     assert rs.protected_project(str(tmp_path))
+
+
+def test_projects_with_downloads_vms_or_models_are_protected(rs, tmp_path, monkeypatch):
+    monkeypatch.setattr(rs, "busy_paths", lambda paths: set())
+    for name, fname in [("dl", "bundle.tar.gz.part"), ("vm", "lab.qcow2"), ("model", "weights.safetensors")]:
+        proj = tmp_path / name
+        proj.mkdir()
+        assert not rs.protected_project(str(proj))
+        (proj / fname).write_bytes(b"x")
+        assert rs.protected_project(str(proj))

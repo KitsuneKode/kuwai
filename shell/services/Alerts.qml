@@ -272,7 +272,10 @@ Singleton {
                 for (const line of text.split("\n")) {
                     const f = line.split("\t");
                     if (f[0] === "disk") {
-                        out.disks.push({ mount: f[1], use: parseInt(f[2]), free: Number(f[3]), total: Number(f[4]), used: Number(f[5]) });
+                        const free = Number(f[3]), total = Number(f[4]), used = Number(f[5]);
+                        const parsed = parseInt(f[2]);
+                        const use = Number.isFinite(parsed) ? parsed : (used + free > 0 ? Math.round((used * 100) / (used + free)) : NaN);
+                        if (Number.isFinite(use)) out.disks.push({ mount: f[1], use, free, total, used });
                     } else if (f[0] === "hog") {
                         const bin = f[3] || "";
                         const nm = /zen/.test(bin) ? "Zen" : /firefox/.test(bin) ? "Firefox" : /chrom/.test(bin) ? "Chrome" : /t3code/.test(bin) ? "T3 Code" : bin;

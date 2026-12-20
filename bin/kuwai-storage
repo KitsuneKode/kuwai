@@ -33,6 +33,7 @@ import sys
 import time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "lib"))
 from kuwai_in_use import busy_paths
+from kuwai_cleanup_safety import has_symlink_component, protected_path_reason, reason_message, removal_guard, scan_protected_content
 
 HOME = os.path.expanduser("~")
 CACHE = os.environ.get("XDG_CACHE_HOME") or os.path.join(HOME, ".cache")
@@ -43,22 +44,25 @@ FRESH_S = 1800
 BACK = "comes back"
 CHECK = "check first"
 
+_NPM_ROOT = os.environ.get("NPM_CONFIG_CACHE") or os.environ.get("npm_config_cache") or os.path.join(HOME, ".npm")
+_BUN_ROOT = os.environ.get("BUN_INSTALL") or os.path.join(HOME, ".bun")
+
 KINDS = [
     {"id": "thumbnails", "label": "Thumbnails", "path": os.path.join(CACHE, "thumbnails"), "tag": BACK,
      "why": "Previews file managers draw again when they need them", "clear": ["empty"]},
-    {"id": "pip", "label": "Python packages (pip)", "path": os.path.join(CACHE, "pip"), "tag": BACK,
+    {"id": "pip", "label": "Python packages (pip)", "path": os.environ.get("PIP_CACHE_DIR") or os.path.join(CACHE, "pip"), "tag": BACK,
      "why": "Downloads pip fetches again on the next install", "clear": ["python3", "-m", "pip", "cache", "purge"], "needs": "python3"},
-    {"id": "uv", "label": "Python packages (uv)", "path": os.path.join(CACHE, "uv"), "tag": BACK,
+    {"id": "uv", "label": "Python packages (uv)", "path": os.environ.get("UV_CACHE_DIR") or os.path.join(CACHE, "uv"), "tag": BACK,
      "why": "uv downloads them again when a project needs them", "clear": ["uv", "cache", "clean"], "needs": "uv"},
-    {"id": "npm", "label": "npm downloads", "path": os.path.join(HOME, ".npm", "_cacache"), "tag": BACK,
+    {"id": "npm", "label": "npm downloads", "path": os.path.join(_NPM_ROOT, "_cacache"), "tag": BACK,
      "why": "npm fetches them again on the next install", "clear": ["npm", "cache", "clean", "--force"], "needs": "npm"},
-    {"id": "bun", "label": "Bun downloads", "path": os.path.join(HOME, ".bun", "install", "cache"), "tag": BACK,
+    {"id": "bun", "label": "Bun downloads", "path": os.environ.get("BUN_INSTALL_CACHE_DIR") or os.path.join(_BUN_ROOT, "install", "cache"), "tag": BACK,
      "why": "Bun fetches them again on the next install", "clear": ["bun", "pm", "cache", "rm"], "needs": "bun"},
     {"id": "pnpm", "label": "pnpm store (unused)", "path": os.path.join(DATA, "pnpm", "store"), "tag": BACK,
      "why": "Only packages no project links to are removed", "clear": ["pnpm", "store", "prune"], "needs": "pnpm"},
-    {"id": "go", "label": "Go build cache", "path": os.path.join(CACHE, "go-build"), "tag": BACK,
+    {"id": "go", "label": "Go build cache", "path": os.environ.get("GOCACHE") or os.path.join(CACHE, "go-build"), "tag": BACK,
      "why": "Go rebuilds it on the next build", "clear": ["go", "clean", "-cache"], "needs": "go"},
-    {"id": "yarn", "label": "Yarn downloads", "path": os.path.join(CACHE, "yarn"), "tag": BACK,
+    {"id": "yarn", "label": "Yarn downloads", "path": os.environ.get("YARN_CACHE_FOLDER") or os.path.join(CACHE, "yarn"), "tag": BACK,
      "why": "Yarn fetches them again on the next install", "clear": ["yarn", "cache", "clean"], "needs": "yarn"},
     {"id": "pacman", "label": "Package downloads (pacman)", "path": "/var/cache/pacman/pkg", "tag": CHECK,
      "why": "Older versions you can go back to. Settings → Software Update can prune them after each update"},
@@ -69,11 +73,14 @@ KINDS = [
 ]
 
 
-def size(path):
-    if not os.path.isdir(path) or os.path.islink(path):
+def size(path, follow_root=False):
+    if not os.path.isdir(path) or (not follow_root and os.path.islink(path)):
+        return 0
+    target = os.path.realpath(path) if follow_root else path
+    if not os.path.isdir(target):
         return 0
     try:
-        out = subprocess.run(["nice", "-n", "19", "ionice", "-c", "3", "du", "-sx", "--block-size=1", "--", path],
+        out = subprocess.run(["nice", "-n", "19", "ionice", "-c", "3", "du", "-sx", "--block-size=1", "--", target],
                              capture_output=True, text=True, timeout=120).stdout
         return int(out.split()[0]) if out.split() else 0
     except (OSError, ValueError, subprocess.TimeoutExpired):
@@ -177,7 +184,7 @@ def docker_item(df):
     total = sum(p["bytes"] for p in parts)
     if total < MIN_SHOWN:
         return None
-    return {"id": "docker", "label": "Docker", "bytes": total, "tag": CHECK, "clearable": False,
+    return {"id": "docker", "label": "Docker", "bytes": total, "tag": CHECK, "clearable": False, "mount": None,
             "why": "What Docker could give back. Nothing goes until you say so, and volumes never from here",
             "parts": parts}
 
@@ -196,7 +203,7 @@ def journal_size(scope):
     return min(CEILING, int(float(m.group(1)) * BINARY[m.group(2).lower()]))
 
 
-def journal_item():
+def journal_item(sources=None):
     parts = []
     for p in JOURNAL_PARTS:
         b = journal_size(p["scope"])
@@ -205,21 +212,33 @@ def journal_item():
                           "runnable": False, "note": p["note"]})
     if not parts:
         return None
+    jdir = "/var/log/journal" if os.path.isdir("/var/log/journal") else "/var/log"
+    mount = covering(os.path.realpath(jdir), sources) if sources is not None else "/"
     return {"id": "journal", "label": "Journal", "bytes": sum(p["bytes"] for p in parts), "tag": CHECK,
-            "clearable": False, "why": "The logs systemd keeps. Its size now, not what the command frees",
+            "clearable": False, "mount": mount,
+            "why": "The logs systemd keeps. Its size now, not what the command frees",
             "parts": parts}
 
 
-def disk():
+def disk(sources=None):
     st = os.statvfs(HOME)
     total = st.f_blocks * st.f_frsize
     free = st.f_bavail * st.f_frsize
-    return {"total": total, "free": free, "used": total - st.f_bfree * st.f_frsize}
+    sources = mount_sources() if sources is None else sources
+    mount = covering(os.path.realpath(HOME), sources)
+    return {"mount": mount, "total": total, "free": free, "used": total - st.f_bfree * st.f_frsize}
 
 
 SOON_DAYS = 21
 CRIT_PCT = 97
-NAMES = {"/": "System"}
+NAMES = {"/": "System", "/home": "Home"}
+VIRTUAL_FS = {
+    "autofs", "bpf", "cgroup", "cgroup2", "configfs", "debugfs", "devpts", "devtmpfs",
+    "efivarfs", "fuse.gvfsd-fuse", "fuse.portal", "fusectl", "hugetlbfs", "mqueue",
+    "nsfs", "overlay", "proc", "pstore", "ramfs", "securityfs", "squashfs", "sysfs",
+    "tmpfs", "tracefs",
+}
+MOUNT_ESC = re.compile(r"\\([0-7]{3})")
 
 
 def depot_bin():
@@ -294,10 +313,13 @@ def mount_sources(path="/proc/self/mountinfo"):
     try:
         with open(path) as f:
             for line in f:
-                left, _, right = line.partition(" - ")
+                left, sep, right = line.partition(" - ")
+                if not sep:
+                    continue
                 a, b = left.split(), right.split()
                 if len(a) >= 5 and len(b) >= 2:
-                    out[a[4].replace("\\040", " ")] = (b[0], b[1])
+                    mp = MOUNT_ESC.sub(lambda m: chr(int(m.group(1), 8)), a[4])
+                    out[mp] = (b[0], b[1])
     except OSError:
         pass
     return out
@@ -305,38 +327,59 @@ def mount_sources(path="/proc/self/mountinfo"):
 
 def covering(mount, sources):
     """The mount a path is on: the longest mount point that holds it."""
-    best = "/"
+    target = "/" if not mount or mount == "/" else mount.rstrip("/")
+    best, best_len = "/", 0
     for m in sources:
-        if (mount == m or mount.startswith(m.rstrip("/") + "/")) and len(m) > len(best):
-            best = m
+        mn = "/" if m == "/" else m.rstrip("/")
+        if (target == mn or mn == "/" or target.startswith(mn + "/")) and len(mn) > best_len:
+            best, best_len = m, len(mn)
     return best
 
 
-def plain_disks(sources=None):
+def _real_mount(mp, spec):
+    fstype, src = spec
+    if fstype in VIRTUAL_FS or mp in ("/boot", "/efi") or mp.startswith(("/boot/", "/efi/", "/proc", "/sys", "/dev", "/run")):
+        return False
+    return bool(src)
+
+
+def plain_disks(sources=None, extra=()):
     out, seen = [], set()
     sources = mount_sources() if sources is None else sources
-    for mount in ("/", HOME):
+    home_prefix = HOME.rstrip("/") + "/"
+    candidates = ["/", HOME]
+    for mp, spec in sorted(sources.items()):
+        if mp.startswith(home_prefix) and _real_mount(mp, spec) and mp not in candidates:
+            candidates.append(mp)
+    for mp in extra:
+        if mp and mp not in candidates:
+            spec = sources.get(mp)
+            if spec is None or _real_mount(mp, spec):
+                candidates.append(mp)
+    for mount in candidates:
         try:
             st = os.statvfs(mount)
             dev = os.stat(mount).st_dev
         except OSError:
             continue
-        key = sources.get(covering(mount, sources)) or dev
+        cov = covering(os.path.realpath(mount), sources)
+        key = sources.get(cov) or dev
         if key in seen:
             continue
         seen.add(key)
+        shown = cov if cov in sources else mount
         total = st.f_blocks * st.f_frsize
         used = total - st.f_bfree * st.f_frsize
         free = st.f_bavail * st.f_frsize
-        out.append(disk_row({"mount": mount, "size": total, "used": used, "free": free,
+        out.append(disk_row({"mount": shown, "size": total, "used": used, "free": free,
                              "pct": round(used * 100 / (used + free)) if used + free else 0}))
     return [r for r in out if r]
 
 
-def disks():
+def disks(sources=None, extra=()):
     raw = depot_trend()
     if raw is None:
-        return {"at": int(time.time()), "source": "plain", "disks": plain_disks()}
+        return {"at": int(time.time()), "source": "plain", "disks": plain_disks(sources=sources, extra=extra)}
     rows = [r for r in (disk_row(x) for x in raw if isinstance(x, dict)) if r]
     return {"at": int(time.time()), "source": "depot", "disks": rows}
 
@@ -370,26 +413,48 @@ def disks_text(report):
 
 
 def scan():
-    items = []
+    sources = mount_sources()
+    home_mount = covering(os.path.realpath(HOME), sources)
+    items, extra_mounts = [], []
+    by_id = {k["id"]: k for k in KINDS}
     for k in KINDS:
         if k.get("needs") and not shutil.which(k["needs"]):
             continue
-        b = size(k["path"])
-        if b < 1 << 20:
+        if not os.path.isdir(k["path"]):
             continue
-        items.append({"id": k["id"], "label": k["label"], "bytes": b, "tag": k["tag"], "why": k["why"],
-                      "clearable": k["tag"] == BACK and "clear" in k})
-    guarded = busy_paths([k["path"] for k in KINDS if k.get("clear") and os.path.isdir(k["path"])])
+        real = os.path.realpath(k["path"])
+        linked = has_symlink_component(k["path"], stop=HOME)
+        b = size(k["path"], follow_root=True)
+        if b < MIN_SHOWN:
+            continue
+        item_mount = covering(real, sources)
+        if item_mount not in ("/", home_mount):
+            extra_mounts.append(item_mount)
+        clearable = k["tag"] == BACK and "clear" in k
+        tag, why = k["tag"], k["why"]
+        if clearable:
+            p_reason = protected_path_reason(k["path"], home=HOME) or scan_protected_content(real)
+            if p_reason:
+                clearable, tag, why = False, CHECK, reason_message(p_reason)
+            elif linked:
+                clearable, tag, why = False, CHECK, reason_message("linked")
+        row = {"id": k["id"], "label": k["label"], "bytes": b, "tag": tag, "why": why,
+               "clearable": clearable, "mount": item_mount}
+        if linked:
+            row["linked"] = True
+        items.append(row)
+    guarded = busy_paths([by_id[i["id"]]["path"] for i in items if i["clearable"] and i["id"] in by_id])
     for item in items:
-        if any(k["id"] == item["id"] and k["path"] in guarded for k in KINDS):
+        k = by_id.get(item["id"])
+        if k and k["path"] in guarded:
             item.update(clearable=False, tag=CHECK, why="In use · close the app before clearing")
     df = docker_df()
-    for extra in (docker_item(df), journal_item()):
+    for extra in (docker_item(df), journal_item(sources)):
         if extra:
             items.append(extra)
     items.sort(key=lambda i: -i["bytes"])
-    return {"at": int(time.time()), "disk": disk(), "disks": disks()["disks"], "docker": {"state": df["state"]},
-            "items": items}
+    return {"at": int(time.time()), "disk": disk(sources), "disks": disks(sources=sources, extra=extra_mounts)["disks"],
+            "docker": {"state": df["state"]}, "items": items}
 
 
 def kept():
@@ -397,8 +462,10 @@ def kept():
         with open(KEPT) as f:
             d = json.load(f)
         if time.time() - d.get("at", 0) < FRESH_S:
-            d["disk"] = disk()
-            return d
+            items = d.get("items")
+            if isinstance(items, list) and all("mount" in i for i in items):
+                d["disk"] = disk()
+                return d
     except (OSError, ValueError):
         pass
     return None
@@ -414,7 +481,7 @@ def keep(d):
 
 def empty(path):
     """Remove what's inside path by descriptor, never through a link."""
-    if os.path.islink(path):
+    if os.path.islink(path) or has_symlink_component(path, stop=HOME):
         return
     try:
         dev = os.stat(path).st_dev
@@ -474,8 +541,12 @@ def clear(kid):
     k = next((k for k in KINDS if k["id"] == kid), None)
     if not k or k["tag"] != BACK or "clear" not in k:
         return {"ok": False, "why": "that one isn't cleared from here"}
-    if os.path.islink(k["path"]) or busy_paths([k["path"]]):
+    if has_symlink_component(k["path"], stop=HOME) or busy_paths([k["path"]]):
         return {"ok": False, "why": "In use or linked elsewhere · nothing cleared"}
+    real = os.path.realpath(k["path"])
+    p_reason = protected_path_reason(k["path"], home=HOME) or removal_guard(real)
+    if p_reason:
+        return {"ok": False, "why": reason_message(p_reason)}
     before = size(k["path"])
     if k["clear"] == ["empty"]:
         empty(k["path"])

@@ -52,6 +52,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 import transient
 from kuwai_in_use import busy_paths
+from kuwai_cleanup_safety import has_symlink_component, protected_path_reason, removal_guard
 from kuwai_recovery import record_moves
 
 TTL_S = int(os.environ.get("KUWAI_SWEEP_TTL", str(6 * 3600)))
@@ -404,11 +405,17 @@ def clean_summary(out: bytes | str | None, code: int) -> dict:
             "why": "" if ok else "interrupted" if interrupted else "failed" if failed else "refused"}
 
 
+
+
 def protected_project(target):
     p = Path(target)
     if any(part in {"refs", ".git", ".worktrees", "worktrees"} or part.startswith(".sweep-trash") for part in p.parts):
         return True
+    if has_symlink_component(target, stop=str(Path.home())) or protected_path_reason(target):
+        return True
     if busy_paths([target]) or (p / ".git").is_file() or (p / ".git").is_symlink():
+        return True
+    if removal_guard(target, skip_dirs=(".git",)):
         return True
     if (p / ".git").is_dir():
         try:

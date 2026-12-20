@@ -130,21 +130,25 @@ Item {
             visible: !!cv.report
             StorageScanner {
                 id: bar
-                readonly property var homeDisk: cv.disks.find(d => d.mount === "/") || cv.disks[0] || null
-                readonly property bool isNear: !!homeDisk && (homeDisk.state === "over" || homeDisk.state === "soon")
+                readonly property string homeMount: cv.report && cv.report.disk && cv.report.disk.mount ? cv.report.disk.mount : "/"
+                readonly property var homeDisk: cv.disks.find(d => d.mount === homeMount) || cv.disks.find(d => d.mount === "/") || cv.disks[0] || null
+                readonly property string diskLevel: homeDisk ? DiskHealth.level(homeDisk) : ""
+                readonly property bool isCrit: diskLevel === "crit"
+                readonly property bool isNear: diskLevel === "warn"
                 width: parent.width
                 title: "Disk"
                 big: cv.report ? SystemStats.bytes(cv.report.disk.used) : ""
                 caption: cv.report ? "of " + SystemStats.bytes(cv.report.disk.total) + " used · " + SystemStats.bytes(cv.report.disk.free) + " free" : ""
-                statusBadge: !homeDisk ? "" : homeDisk.state === "over" ? "Over " + homeDisk.limit + "% limit" : homeDisk.state === "soon" && homeDisk.days !== null ? "Limit in " + (homeDisk.days <= 1 ? "1 day" : homeDisk.days + " days") : ""
-                statusTone: homeDisk && homeDisk.pct >= DiskHealth.LOUD_PCT ? Theme.red : isNear ? Theme.orange : Theme.textSecondary
+                statusBadge: homeDisk ? DiskHealth.brief(homeDisk) : ""
+                statusTone: isCrit ? Theme.red : isNear ? Theme.orange : Theme.textSecondary
                 limitPct: homeDisk && homeDisk.limit !== null ? homeDisk.limit : -1
                 scanning: cv.loading
                 total: cv.report ? Sizes.inGB(cv.report.disk.total) : 1
                 unit: " GB"
                 parts: {
                     if (!cv.report) return [];
-                    const found = cv.items.map((i, k) => ({ label: i.label, value: Sizes.inGB(i.bytes), color: cv.pal[k % cv.pal.length],
+                    const onHome = CacheTools.itemsForMount(cv.items, homeDisk ? homeDisk.mount : homeMount, homeMount);
+                    const found = onHome.map((i, k) => ({ label: i.label, value: Sizes.inGB(i.bytes), color: cv.pal[k % cv.pal.length],
                         detail: i.clearable ? "comes back on its own" : "check first" }));
                     const rest = Math.max(0, Sizes.inGB(cv.report.disk.used) - found.reduce((n, p) => n + p.value, 0));
                     return found.concat([{ label: "Everything else", value: rest, color: Theme.gray, detail: "your files, apps and the system" }]);
@@ -169,7 +173,10 @@ Item {
                 Column {
                     id: drow
                     required property var modelData
-                    readonly property bool near: modelData.state === "over" || modelData.state === "soon"
+                    readonly property string diskLevel: DiskHealth.level(modelData)
+                    readonly property bool crit: diskLevel === "crit"
+                    readonly property bool near: diskLevel === "warn"
+                    readonly property color critInk: Qt.tint(Theme.redText, Qt.alpha(Theme.textPrimary, 0.45))
                     width: parent.width
                     spacing: Theme.s1
                     Accessible.role: Accessible.StaticText
@@ -189,7 +196,7 @@ Item {
                             anchors.right: parent.right
                             text: drow.modelData.pct + "%"
                             size: Theme.tSub; tabular: true
-                            color: drow.near ? Theme.orange : Theme.textSecondary
+                            color: drow.crit ? drow.critInk : drow.near ? Theme.orange : Theme.textSecondary
                         }
                     }
                     Item {
@@ -199,7 +206,7 @@ Item {
                             id: level
                             width: parent.width
                             value: drow.modelData.pct / 100
-                            fillColor: drow.near ? Theme.orange : Theme.fill
+                            fillColor: drow.crit ? Theme.red : drow.near ? Theme.orange : Theme.fill
                         }
                         Rectangle {
                             visible: drow.modelData.limit !== null
@@ -213,7 +220,7 @@ Item {
                         wrapMode: Text.Wrap
                         text: DiskHealth.line(drow.modelData)
                         size: Theme.tFootnote
-                        color: drow.near ? Theme.orange : Theme.textTertiary
+                        color: drow.crit ? drow.critInk : drow.near ? Theme.orange : Theme.textTertiary
                     }
                 }
             }

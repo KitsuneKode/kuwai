@@ -136,3 +136,58 @@ def test_pin_survives_rescan_and_keeps_the_helper_from_trashing(world, monkeypat
     assert m.trash_paths([str(m.NPX_CACHE)]) == 1
     assert m.main(["unkeep", "npx-cache"]) == 0
     assert "npx-cache" not in m.kept()
+
+
+def test_linked_leftover_active_downloads_models_vms_and_alt_runtimes_are_protected(world, monkeypatch):
+    m, home = world
+    monkeypatch.setattr(m, "STATE", home / "state")
+    monkeypatch.setattr(m, "gio_trash", lambda p: pytest.fail("protected leftover moved"))
+
+    depot_npm = home / "Depot/.npm/_npx"
+    put(depot_npm / "pkg/index.js")
+    (home / ".npm").symlink_to(home / "Depot/.npm")
+    rows = {r["id"]: r for r in m.agent_leftovers()}
+    assert rows["npx-cache"]["safe"] is False
+    assert m.trash_paths([str(m.NPX_CACHE)]) == 1
+
+    put(m.PLAYWRIGHT / "chromium/chrome")
+    (m.PLAYWRIGHT / "chromium/chrome.crdownload").write_bytes(b"partial")
+    rows = {r["id"]: r for r in m.agent_leftovers()}
+    assert rows["playwright-browsers"]["safe"] is False
+    assert m.trash_paths([str(m.PLAYWRIGHT)]) == 1
+    (m.PLAYWRIGHT / "chromium/chrome.crdownload").unlink()
+
+    (m.PLAYWRIGHT / "disk.qcow2").write_bytes(b"vm")
+    assert {r["id"]: r for r in m.agent_leftovers()}["playwright-browsers"]["safe"] is False
+    (m.PLAYWRIGHT / "disk.qcow2").unlink()
+
+    (m.PLAYWRIGHT / "model.gguf").write_bytes(b"weights")
+    assert {r["id"]: r for r in m.agent_leftovers()}["playwright-browsers"]["safe"] is False
+    (m.PLAYWRIGHT / "model.gguf").unlink()
+
+    for v in ("2.1.334", "2.1.335", "2.1.336", "2.1.337"):
+        put(m.CLAUDE_VERSIONS / v)
+    (home / ".local/bin").mkdir(parents=True, exist_ok=True)
+    main_link = home / ".local/bin/claude"
+    main_link.symlink_to(m.CLAUDE_VERSIONS / "2.1.337")
+    (home / ".local/bin/claude-work").symlink_to(m.CLAUDE_VERSIONS / "2.1.334")
+    monkeypatch.setattr(m.shutil, "which", lambda name: str(main_link) if name == "claude" else None)
+    cv = {r["id"]: r for r in m.agent_leftovers()}["claude-versions"]
+    assert cv["paths"] == [str(m.CLAUDE_VERSIONS / "2.1.335")]
+
+
+def test_busy_paths_catches_deleted_suffix_and_symlink_cmdline(world, tmp_path):
+    from kuwai_in_use import busy_paths
+    real = tmp_path / "depot/npx"
+    real.mkdir(parents=True)
+    link = tmp_path / "home_npx"
+    link.symlink_to(real)
+    proc = tmp_path / "proc"
+    pid = proc / "99999992"
+    (pid / "fd").mkdir(parents=True)
+    (pid / "exe").symlink_to(str(tmp_path / "claude/2.1.335 (deleted)"))
+    (pid / "cwd").symlink_to(str(tmp_path))
+    (pid / "cmdline").write_bytes(b"node\x00" + str(link / "run.js").encode() + b"\x00")
+    (pid / "maps").write_text("")
+    found = busy_paths([str(tmp_path / "claude/2.1.335"), str(link)], proc)
+    assert found == {str(tmp_path / "claude/2.1.335"), str(link)}

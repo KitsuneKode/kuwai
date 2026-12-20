@@ -65,6 +65,11 @@ export function rows(list) {
     return out;
 }
 
+/** @param {string} m */
+function mountKey(m) {
+    return m.length > 1 ? m.replace(/\/+$/, "") : m;
+}
+
 /**
  * @param {unknown} list
  * @param {unknown} live
@@ -73,19 +78,22 @@ export function withLive(list, live) {
     const src = Array.isArray(list) ? list : [];
     const by = new Map();
     for (const l of Array.isArray(live) ? live : []) {
-        if (l && typeof l.mount === "string" && count(l.total)) by.set(l.mount, l);
+        if (l && typeof l.mount === "string" && l.mount !== "" && count(l.total)) by.set(mountKey(l.mount), l);
     }
     return src.map(d => {
-        const l = d && by.get(d.mount);
+        const l = d && typeof d.mount === "string" && by.get(mountKey(d.mount));
         if (!l) return d;
         const total = count(l.total);
-        const pct = Math.min(100, maybe(l.use) ?? 0);
+        const used = count(l.used);
+        const free = count(l.free);
+        const fallbackPct = used + free > 0 ? Math.round((used * 100) / (used + free)) : (maybe(d.pct) ?? 0);
+        const pct = Math.min(100, maybe(l.use) ?? fallbackPct);
         const limit = maybe(d.limit);
         const perWeek = count(d.perWeek);
         const days = limit !== null && perWeek > 0 && total > 0
             ? (pct >= limit ? 0 : Math.round((((limit - pct) / 100) * total) / (perWeek / 7)))
             : d.days;
-        return Object.assign({}, d, { total, used: count(l.used), free: count(l.free), pct, days });
+        return Object.assign({}, d, { total, used, free, pct, days, state: stateOf(pct, limit, days) });
     });
 }
 

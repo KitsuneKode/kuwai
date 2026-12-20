@@ -179,7 +179,7 @@ Column {
                     anchors.centerIn: parent
                     text: sc.statusBadge
                     size: Theme.tCaption; weight: Theme.wMedium
-                    color: sc.statusTone
+                    color: Qt.tint(sc.statusTone, Qt.alpha(Theme.textPrimary, 0.45))
                 }
             }
         }

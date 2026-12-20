@@ -25,6 +25,7 @@ import qs.components.ui
 import qs.services
 import "../../services/keynav.mjs" as Nav
 import "../../services/sizes.mjs" as Sizes
+import "../../services/cacheTools.mjs" as CacheTools
 import "../../services/diskHealth.mjs" as DiskHealth
 import "../../services/memparts.mjs" as MemParts
 import "../../services/powerProbe.mjs" as PP
@@ -749,7 +750,7 @@ FocusScope {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: dpill.modelData.pct + "%"
                                     size: Theme.tFootnote; tabular: true
-                                    color: dpill.crit ? Theme.redText : dpill.near ? Theme.orange : Theme.textTertiary
+                                    color: dpill.crit ? Qt.tint(Theme.redText, Qt.alpha(Theme.textPrimary, 0.45)) : dpill.near ? Theme.orange : Theme.textTertiary
                                 }
                             }
                             activeFocusOnTab: true
@@ -803,7 +804,7 @@ FocusScope {
                 statusTone: isCrit ? Theme.red : isNear ? Theme.orange : Theme.textSecondary
                 total: d ? Sizes.inGB(d.total) : 1
                 limitPct: d && d.limit !== null ? d.limit : -1
-                scanning: sys.storageScanning && !!d && d.mount === "/"
+                scanning: sys.storageScanning && !!d
                 unit: " GB"
                 parts: {
                     if (!d) return [];
@@ -811,9 +812,11 @@ FocusScope {
                     const totalGB = Sizes.inGB(d.total);
                     const kept = DiskHealth.reserved(d);
                     const tail = kept > 0 ? [{ label: "Reserved", value: Sizes.inGB(kept), color: Theme.gray, detail: "kept back for the system; files can't use it" }] : [];
-                    if (d.mount === "/" && sys.storageReport && Array.isArray(sys.storageReport.items)) {
+                    const homeMount = sys.storageReport && sys.storageReport.disk && sys.storageReport.disk.mount ? sys.storageReport.disk.mount : "/";
+                    const onMount = sys.storageReport ? CacheTools.itemsForMount(sys.storageReport.items, d.mount, homeMount) : [];
+                    if (onMount.length > 0) {
                         const pal = [Theme.cyan, Theme.blue, Theme.indigo, Theme.mint, Theme.green];
-                        const items = sys.storageReport.items.filter(x => x.bytes > 0).slice(0, 4);
+                        const items = onMount.slice(0, 4);
                         const mapped = items.map((x, idx) => ({
                             label: x.label,
                             value: Sizes.inGB(x.bytes),
@@ -822,7 +825,8 @@ FocusScope {
                         }));
                         const accounted = mapped.reduce((n, p) => n + p.value, 0);
                         const rest = Math.max(0, usedGB - accounted);
-                        return mapped.concat([{ label: "System & files", value: rest, color: isCrit ? Theme.red : Theme.accent, detail: SystemStats.bytes(d.free) + " free" }], tail);
+                        const restLabel = d.mount === "/" ? "System & files" : d.name + " files";
+                        return mapped.concat([{ label: restLabel, value: rest, color: isCrit ? Theme.red : Theme.accent, detail: SystemStats.bytes(d.free) + " free" }], tail);
                     }
                     if (d.limit !== null && d.pct > d.limit) {
                         const capGB = totalGB * (d.limit / 100);

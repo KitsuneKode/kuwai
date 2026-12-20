@@ -440,3 +440,136 @@ def test_btrfs_subvolumes_at_root_and_home_are_one_disk(tmp_path, monkeypatch):
     monkeypatch.setattr(m.os, "stat", lambda path: type("S", (), {"st_dev": next(devs)})())
     rows = m.plain_disks(sources)
     assert [r["mount"] for r in rows] == ["/"], "two subvolumes of one filesystem counted its space twice"
+
+
+def test_separate_home_and_depot_mounts_use_real_mount_points(tmp_path, monkeypatch):
+    m = module()
+    home = "/home/me"
+    depot = "/home/me/Depot"
+    info = tmp_path / "mountinfo"
+    info.write_text(
+        "29 1 0:26 / / rw,relatime - ext4 /dev/nvme0n1p2 rw\n"
+        "30 29 0:28 / /home rw,relatime - ext4 /dev/nvme0n1p3 rw\n"
+        "31 30 0:30 / /home/me/Depot rw,relatime - ext4 /dev/nvme1n1p1 rw\n"
+        "32 30 0:31 / /home/me/tmpfs rw,relatime - tmpfs tmpfs rw\n")
+    sources = m.mount_sources(str(info))
+
+    class Fs:
+        f_blocks, f_frsize, f_bfree, f_bavail = 1000, 4096, 400, 350
+
+    dev_map = {"/": 26, home: 28, depot: 30}
+    monkeypatch.setattr(m, "HOME", home)
+    monkeypatch.setattr(m.os, "statvfs", lambda path: Fs())
+    monkeypatch.setattr(m.os, "stat", lambda path: type("S", (), {"st_dev": dev_map[path]})())
+    monkeypatch.setattr(m.os.path, "realpath", lambda path: path)
+    rows = m.plain_disks(sources)
+    assert [(r["mount"], r["name"]) for r in rows] == [("/", "System"), ("/home", "Home"), (depot, "Depot")]
+
+
+def test_symlinked_cache_on_other_mount_is_measured_attributed_and_never_cleared(tmp_path, monkeypatch):
+    m = module()
+    home = tmp_path / "home"
+    depot = home / "Depot"
+    target = depot / "uv-cache"
+    target.mkdir(parents=True)
+    (target / "wheel").write_bytes(b"x" * (2 << 20))
+    cache = home / ".cache"
+    cache.mkdir(parents=True)
+    (cache / "uv").symlink_to(target)
+
+    monkeypatch.setattr(m, "HOME", str(home))
+    monkeypatch.setattr(m, "CACHE", str(cache))
+    monkeypatch.setattr(m, "DATA", str(home / ".local/share"))
+    monkeypatch.setattr(m, "KINDS", [{
+        "id": "uv", "label": "Python packages (uv)", "path": str(cache / "uv"), "tag": m.BACK,
+        "why": "uv downloads them again", "clear": ["uv", "cache", "clean"], "needs": "uv",
+    }])
+    monkeypatch.setattr(m, "mount_sources", lambda: {
+        "/": ("ext4", "/dev/root"),
+        str(depot): ("ext4", "/dev/depot"),
+    })
+    monkeypatch.setattr(m, "depot_trend", lambda: None)
+    monkeypatch.setattr(m, "docker_df", lambda: {"state": "missing"})
+    monkeypatch.setattr(m, "journal_item", lambda sources=None: None)
+    monkeypatch.setattr(m, "busy_paths", lambda paths: set())
+    monkeypatch.setattr(m.shutil, "which", lambda name: "/bin/uv" if name == "uv" else None)
+
+    report = m.scan()
+    uv = next(i for i in report["items"] if i["id"] == "uv")
+    assert uv["bytes"] >= 2 << 20
+    assert uv["mount"] == str(depot)
+    assert uv["linked"] is True
+    assert uv["clearable"] is False and uv["tag"] == m.CHECK
+    assert str(depot) in [d["mount"] for d in report["disks"]]
+
+    res = m.clear("uv")
+    assert res["ok"] is False
+    assert (target / "wheel").exists()
+
+
+def test_ancestor_symlink_and_protected_content_block_storage_clear(tmp_path, monkeypatch):
+    m = module()
+    home = tmp_path / "home"
+    real_cache = tmp_path / "other_mount_cache"
+    (real_cache / "thumbnails").mkdir(parents=True)
+    (real_cache / "thumbnails/a.png").write_bytes(b"a" * (2 << 20))
+    home.mkdir()
+    (home / ".cache").symlink_to(real_cache)
+
+    monkeypatch.setattr(m, "HOME", str(home))
+    monkeypatch.setattr(m, "CACHE", str(home / ".cache"))
+    monkeypatch.setattr(m, "KINDS", [{
+        "id": "thumbnails", "label": "Thumbnails", "path": str(home / ".cache/thumbnails"),
+        "tag": m.BACK, "why": "Previews", "clear": ["empty"],
+    }])
+    monkeypatch.setattr(m, "busy_paths", lambda paths: set())
+    assert m.clear("thumbnails")["ok"] is False
+    assert (real_cache / "thumbnails/a.png").exists()
+
+    for name, fname in [("download", "pkg.tar.zst.part"), ("vm", "ubuntu.qcow2"), ("model", "qwen.gguf")]:
+        cdir = tmp_path / f"case_{name}" / "home/.cache/thumbnails"
+        cdir.mkdir(parents=True)
+        (cdir / "blob").write_bytes(b"b" * (2 << 20))
+        (cdir / fname).write_bytes(b"keep")
+        chome = tmp_path / f"case_{name}" / "home"
+        monkeypatch.setattr(m, "HOME", str(chome))
+        monkeypatch.setattr(m, "CACHE", str(chome / ".cache"))
+        monkeypatch.setattr(m, "KINDS", [{
+            "id": "thumbnails", "label": "Thumbnails", "path": str(cdir),
+            "tag": m.BACK, "why": "Previews", "clear": ["empty"],
+        }])
+        monkeypatch.setattr(m, "depot_trend", lambda: None)
+        monkeypatch.setattr(m, "docker_df", lambda: {"state": "missing"})
+        monkeypatch.setattr(m, "journal_item", lambda sources=None: None)
+        rep = m.scan()
+        assert rep["items"][0]["clearable"] is False and rep["items"][0]["tag"] == m.CHECK
+        assert m.clear("thumbnails")["ok"] is False
+        assert (cdir / fname).exists()
+
+
+def test_clipboard_runtime_model_and_vm_roots_are_protected(tmp_path):
+    import sys
+    sys.path.insert(0, str(ROOT / "lib"))
+    from kuwai_cleanup_safety import protected_path_reason
+    env = {"HOME": str(tmp_path)}
+    assert protected_path_reason(tmp_path / ".cache/cliphist", home=tmp_path, env=env) == "clipboard"
+    assert protected_path_reason(tmp_path / ".cache/kuwai/clip", home=tmp_path, env=env) == "clipboard"
+    assert protected_path_reason(tmp_path / ".local/bin", home=tmp_path, env=env) == "runtime"
+    assert protected_path_reason(tmp_path / ".rustup", home=tmp_path, env=env) == "runtime"
+    assert protected_path_reason(tmp_path / ".ollama/models", home=tmp_path, env=env) == "models"
+    assert protected_path_reason(tmp_path / ".cache/huggingface", home=tmp_path, env=env) == "models"
+    assert protected_path_reason(tmp_path / ".local/share/voxtype", home=tmp_path, env=env) == "models"
+    assert protected_path_reason(tmp_path / ".local/share/libvirt/images", home=tmp_path, env=env) == "vm"
+    assert protected_path_reason(tmp_path / "VMs", home=tmp_path, env=env) == "vm"
+    assert protected_path_reason(tmp_path / ".cache/thumbnails", home=tmp_path, env=env) is None
+
+
+def test_removal_guard_refuses_incomplete_scans_and_deep_downloads(tmp_path):
+    m = module()
+    folder = tmp_path.joinpath(*["nested"] * 9)
+    folder.mkdir(parents=True)
+    (folder / "active.crdownload").touch()
+    assert m.removal_guard(tmp_path) == "download"
+    assert m.removal_guard(tmp_path, max_depth=6) == "incomplete"
+    assert m.removal_guard(tmp_path, max_entries=4) == "incomplete"
+    assert m.removal_guard(tmp_path / "vanished") == "incomplete"
