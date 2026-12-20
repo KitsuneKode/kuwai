@@ -24,9 +24,14 @@ class PrivateSelection(_WaylandClient):
         for mime in (HINT, *TEXT):
             self.sock.sendall(_wl_msg(self.source, 0, _wl_str(mime)))
 
-    def serve(self, value):
+    def serve(self, value, acknowledge, blocked):
+        if blocked():
+            return 1
         self.sock.settimeout(None)
         self.sock.sendall(_wl_msg(self.device, 0, struct.pack("<I", self.source)))
+        sync = self._alloc_id()
+        if acknowledge:
+            self.sock.sendall(_wl_msg(1, 0, struct.pack("<I", sync)))
         pending = []
         while True:
             while len(self.buf) >= 8:
@@ -40,7 +45,14 @@ class PrivateSelection(_WaylandClient):
                     return 0
                 if (oid, op) == (1, 0):
                     return 1
+                if (oid, op) == (sync, 0) and acknowledge:
+                    if blocked():
+                        return 1
+                    print("ready", flush=True)
+                    acknowledge = False
                 if (oid, op) == (self.source, 0):
+                    if blocked():
+                        return 0
                     mime = payload[4:].split(b"\0", 1)[0].decode("ascii", "replace")
                     with os.fdopen(pending.pop(0), "wb") as out:
                         if mime == HINT:
@@ -54,19 +66,19 @@ class PrivateSelection(_WaylandClient):
             self.buf += chunk
 
 
-def main():
-    value = sys.stdin.buffer.read().removesuffix(b"\n")
-    if not value:
+def publish(raw, acknowledge=False, blocked=lambda: False):
+    value = raw.removesuffix(b"\n")
+    if not value or b"\0" in value:
         return 1
     display = os.path.join(os.environ["XDG_RUNTIME_DIR"], os.environ["WAYLAND_DISPLAY"])
     with PrivateSelection(display) as selection:
         signal.signal(signal.SIGALRM, lambda *_: sys.exit(0))
         signal.alarm(30)
-        return selection.serve(value)
+        return selection.serve(value, acknowledge, blocked)
 
 
 if __name__ == "__main__":
     try:
-        sys.exit(main())
+        sys.exit(publish(sys.stdin.buffer.read()))
     except (OSError, KeyError, RuntimeError, IndexError):
         sys.exit(1)

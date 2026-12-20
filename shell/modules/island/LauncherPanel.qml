@@ -28,6 +28,7 @@ FocusScope {
     property string query: ""
     readonly property bool showing: Island.panel === "launcher"
     onShowingChanged: if (!showing) {
+        if (mode === "vault") field.text = "";
         sources.fileSoon.stop(); sources.qalcSoon.stop(); sources.pkgSoon.stop(); sources.extSoon.stop(); sources.procSoon.stop();
         if (holdPill) holdPill.end();
         holdForce = false;
@@ -80,17 +81,19 @@ FocusScope {
         else { sources.qalcSoon.stop(); qalcOut = ""; qalcFor = ""; }
     }
     property var vaultFixture: null
-    readonly property bool vaultLive: showing && mode === "vault" && !Notifs.sharing && !vaultFixture
+    readonly property bool vaultLive: showing && mode === "vault" && !Vault.blocked && !vaultFixture
+    Connections {
+        target: Vault
+        function onBlockedChanged() { if (Vault.blocked && launcher.mode === "vault") field.text = "pw "; }
+    }
     function runVault(r, ctrl, alt) {
-        if (!vaultLive || !r || Notifs.sharing) return;
-        if (r.kind === "vaultUnlock") Quickshell.execDetached([Paths.bin + "/kuwai-vault", "unlock"]);
-        else if (r.kind === "vault") Quickshell.execDetached([Paths.bin + "/kuwai-vault", "copy", r.id, Modes.vaultField(!!ctrl, !!alt)]);
-        else return;
-        Island.close();
+        if (!vaultLive || !r || !results.some(item => item.rowKey === r.rowKey)) return;
+        if (r.kind === "vaultRetry") sources.retryVault();
+        else Vault.request(r, Modes.vaultField(!!ctrl, !!alt));
     }
     readonly property var kuraAsk: !todoMode && Modes.modeOf(query) === "search" && !webBang ? K.peekOf(query) : null
     readonly property bool kuraOnly: !!kuraAsk && kuraAsk.only
-    readonly property string fileAsk: (kuraAsk ? kuraAsk.text : query).trim()
+    readonly property string fileAsk: mode === "vault" ? "" : (kuraAsk ? kuraAsk.text : query).trim()
     readonly property bool kuraLive: Island.panel === "launcher" && !!kuraAsk
     readonly property bool kuraDown: Kura.phase === "missing" || Kura.phase === "error"
     readonly property var kuraRows: Kura.peekHits.slice(0, kuraOnly ? K.PEEK_MORE : K.PEEK_LIMIT)
@@ -104,17 +107,6 @@ FocusScope {
     onKuraLiveChanged: Qt.callLater(syncKura)
     onKuraAskChanged: Qt.callLater(syncKura)
     onKuraDownChanged: if (kuraDown && kuraAsk) sources.fileSoon.restart()
-    Connections {
-        target: Kura
-        function onPeekAnsweredChanged() {
-            if (launcher.kuraLive && Kura.peekAnswered && launcher.kuraRows.length < 3 && launcher.fileAsk.length >= 2 && launcher.fileFor !== launcher.fileAsk)
-                sources.fileSoon.restart();
-        }
-        function onPeekHitsChanged() {
-            if (launcher.kuraLive && Kura.peekAnswered && launcher.kuraRows.length < 3 && launcher.fileAsk.length >= 2 && launcher.fileFor !== launcher.fileAsk)
-                sources.fileSoon.restart();
-        }
-    }
     function syncKura() {
         if (kuraLive && kuraAsk) Kura.peek(kuraAsk.text, kuraAsk.only);
         else Kura.peekEnd();
@@ -194,6 +186,7 @@ FocusScope {
     property string qalcOut: ""
     readonly property string mode: Modes.modeOf(query)
     readonly property bool calcMode: mode === "calc"
+    readonly property var calc: mode === "vault" ? null : sources.calc
     readonly property string calcQuery: mode === "vault" ? "" : calcMode ? CalcTape.resolve(query, Island.calcTape) : query
     readonly property var calcRow: calcHit && !calcHit.pending
         ? { kind: "calc", card: true, name: calcHit.value, sub: calcHit.expr + " =", note: calcHit.note || "" }
@@ -339,16 +332,6 @@ FocusScope {
     readonly property string noteText: { const m = /^note\s+(.+)$/i.exec(query.trim()); return m ? m[1] : ""; }
     readonly property bool pomoRow: /^(pomodoro|pomo)$/i.test(query.trim())
 
-    readonly property var calc: {
-        const q = query.trim().replace(/×/g, "*").replace(/÷/g, "/").replace(/,/g, ".");
-        if (!/^[\d\s+\-*/().%^]+$/.test(q) || !/\d/.test(q) || !/[+\-*/%^]/.test(q)) return null;
-        try {
-            const v = Function('"use strict"; return (' + q.replace(/\^/g, "**") + ");")();
-            if (typeof v !== "number" || !isFinite(v)) return null;
-            return { expr: q, value: Math.round(v * 1e10) / 1e10 };
-        } catch (e) { return null; }
-    }
-
     function score(needle, name, others) {
         return AppMatch.scoreMatch(needle, name, others);
     }
@@ -372,7 +355,7 @@ FocusScope {
         const q = query.trim().toLowerCase();
         const out = [];
         const section = (title, rows) => { if (rows.length) out.push({ kind: "header", name: title }, ...rows); };
-        if (mode === "vault") return Modes.vaultRows(vaultFixture || sources.vaultData, query, Notifs.sharing);
+        if (mode === "vault") return Modes.vaultRows(vaultFixture || sources.vaultData, query, Vault.blocked);
         if (extProvider) {
             const p = extProvider;
             if (!extLoaded) out.push({ kind: "tips", name: "", sub: "Asking " + p.title + "…", tips: [] });
@@ -566,7 +549,7 @@ FocusScope {
         ? emptyNote || "No results for “" + query.trim() + "”" : ""
     function say(text) { if (showing && text) field.Accessible.announce(text); }
     readonly property string emptyNote: {
-        if (mode === "vault") return Notifs.sharing ? "Hidden while sharing your screen" : "No matching logins";
+        if (mode === "vault") return Saver.sessionAway ? "Logins hidden while away" : Notifs.sharing ? "Hidden while sharing your screen" : "No matching logins";
         if (procMode && procLoaded && !procHits.length) {
             const n = procQuery.trim();
             return /^:?\d{1,5}$/.test(n) ? "Nothing listens on " + n.replace(/^:/, "") : n ? "Nothing running matches “" + n + "”" : "Nothing running";
@@ -578,9 +561,10 @@ FocusScope {
     property string chosenQuery: ""
     function identity(r) {
         if (!r || !isRow(r)) return "";
-        return r.kind + ":" + (r.entry?.id || r.id || r.hit?.id || r.toplevel?.address || r.path || r.key || r.name);
+        return r.kind + ":" + (r.entry?.id || r.hit?.id || r.toplevel?.address || r.path || r.key || r.name);
     }
     function remember() {
+        if (results[current]?.kind.startsWith("vault")) return;
         chosen = identity(results[current]);
         chosenQuery = query;
     }
@@ -634,7 +618,7 @@ FocusScope {
     function run(r) {
         if (!r) return;
         if (r.kind.startsWith("todo")) { todos.run(r); return; }
-        if (r.kind === "vault" || r.kind === "vaultUnlock") { runVault(r, false, false); return; }
+        if (r.kind.startsWith("vault")) { runVault(r, false, false); return; }
         if (r.kind === "agentModel") { agentHere("devin", r.id); return; }
         if (r.kind === "task") { returnToTask(r.key); return; }
         if (r.kind === "ext") {
@@ -758,9 +742,13 @@ FocusScope {
             cursorDelegate: SpringCaret { color: Theme.accent }
             selectByMouse: true
             Accessible.role: Accessible.EditableText
-            Accessible.name: "Search apps, windows, actions"
+            Accessible.name: launcher.mode === "vault" ? "Search Bitwarden logins" : "Search apps, windows, actions"
             Accessible.description: launcher.spoken
-            onTextChanged: launcher.query = text
+            onTextChanged: {
+                if (launcher.mode === "vault" && !text.startsWith("pw ") && text !== "pw") text = "";
+                if (text.startsWith("pw ") && Vault.blocked && text.length > 3) text = "pw ";
+                launcher.query = text;
+            }
             Component.onCompleted: launcher.arrive()
             Keys.onPressed: event => {
                 Island.noteKey();

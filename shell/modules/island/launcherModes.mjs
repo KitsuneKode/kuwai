@@ -102,7 +102,7 @@ export function tabOfPick(pick) {
 /** @type {Readonly<Record<string, string>>} */
 export const VERBS = Object.freeze({
     todoAdd: "Add", todoRetry: "Retry", todoDone: "Complete", todoReopen: "Reopen", todoSwitch: "Show",
-    vault: "Copy", vaultUnlock: "Unlock", task: "Return", setting: "Open", agentModel: "Start",
+    vault: "Copy", vaultUnlock: "Unlock", vaultRetry: "Retry", task: "Return", setting: "Open", agentModel: "Start",
     findpkg: "Search", app: "Open", window: "Switch to", action: "Run", calc: "Copy", mode: "Use",
     emoji: "Type", glyph: "Type", symbol: "Type", file: "Open", kura: "Open", kuraAll: "Open", web: "Search", timer: "Start", pkg: "Install", proc: "End", shell: "Run"
 });
@@ -207,6 +207,7 @@ export function hints(ctx) {
     if (!kind && /^\s*todos?\b/i.test(ctx.query)) return [esc];
     if (kind === "vault") return Object.values(VAULT_COPIES).map(action => [action.key, action.label]);
     if (kind === "vaultUnlock") return [["↵", "Unlock"], esc];
+    if (kind === "vaultRetry") return [["↵", "Retry"], esc];
     if (modeOf(ctx.query) === "vault") return [esc];
     if (kind === "file") return [["↵", "Open"], ["Ctrl+↵", "Folder"], ["Alt+↵", "Copy path"], esc];
     if (kind === "kura" && row && row.onDisk) return [["↵", "Open"], ["Ctrl+↵", "Folder"], ["Alt+↵", "Copy path"]].concat(big ? [] : [esc]);
@@ -239,7 +240,8 @@ export function spokenOf(ctx) {
         }
         const choices = rows.filter(picks);
         const verb = verbOf(row).toLowerCase();
-        const how = row.kind === "proc" && row.end === "none" ? "locked"
+        const how = row.kind === "vault" ? "Enter for password, Alt Enter for username, Control Enter for code"
+            : row.kind === "proc" && row.end === "none" ? "locked"
             : commitOf(row) === "hold" && verb ? "hold Enter to " + verb
             : row.kind?.startsWith("todo") && verb ? "Enter to " + verb : "";
         return [row.name, row.sub, how, (choices.indexOf(row) + 1) + " of " + choices.length].filter(Boolean).join(", ");
@@ -259,21 +261,25 @@ export function commandMatch(query = "", name = "", sub = "", aliases = "") {
 }
 
 /** @param {{status: string, entries?: {id: string, name: string, user: string, folder: string}[]} | null} snapshot */
-export function vaultRows(snapshot, query = "", sharing = true) {
-    if (sharing || modeOf(query) !== "vault") return [];
+export function vaultRows(snapshot, query = "", blocked = true) {
+    if (blocked || modeOf(query) !== "vault") return [];
     const status = snapshot && snapshot.status;
     if (status === "locked") return [{ kind: "vaultUnlock", name: "Unlock Bitwarden", sub: "Continue in the password prompt", mark: "lock-simple" }];
-    if (snapshot && status === "ready" && snapshot.entries) {
+    if (snapshot && status === "ready" && Array.isArray(snapshot.entries)) {
+        if (!snapshot.entries.length) return [{ kind: "tips", name: "", sub: "Add a login in Bitwarden to see it here", tips: [] }];
         const needle = bodyOf(query);
-        const singleLine = (text = "") => text.replace(/[\r\n\t\u2028\u2029]+/g, " ");
+        const singleLine = (text = "") => text.replace(/[\x00-\x1f\x7f\u2028-\u202e\u2066-\u2069]+/g, " ");
         return snapshot.entries.filter(e => commandMatch(needle, e.name, e.user, e.folder))
             .map(e => ({ kind: "vault", id: e.id, name: singleLine(e.name) || "Untitled login",
                 sub: [e.user, e.folder].filter(Boolean).map(t => singleLine(t)).join(" · "), mark: "key" }));
     }
     const sub = !snapshot || status === "loading" ? "Opening Bitwarden…"
-        : status === "missing" ? "Install rbw with pacman -S rbw"
-        : status === "setup" ? "Run rbw config set email … then rbw login"
-        : "Couldn’t read Bitwarden. Try again.";
+        : status === "copying" ? "Copying to the clipboard…"
+        : status === "missing" ? "Install the Bitwarden client. See the launcher guide."
+        : status === "setup" ? "Sign in to Bitwarden. See the launcher guide."
+        : "";
+    if (!sub) return [{ kind: "vaultRetry", name: status === "failed" ? "Couldn’t copy that field" : "Couldn’t read Bitwarden",
+        sub: "Reload logins", mark: "arrow-clockwise" }];
     return [{ kind: "tips", name: "", sub, tips: [] }];
 }
 

@@ -22,29 +22,44 @@ def env(tmp_path):
     fake.write_text("""#!/usr/bin/env python3
 import json, os, sys
 args = sys.argv[1:]
+assert "UNRELATED_TOKEN" not in os.environ
+with open("fixtures") as source:
+    settings = json.load(source)
 with open("calls", "a") as out:
     print(json.dumps(args), file=out)
 print("private diagnostic", file=sys.stderr)
 if args == ["config", "show"]:
-    print(json.dumps({"email": os.getenv("EMAIL", "a@example.org")}))
+    print(json.dumps({"email": settings.get("EMAIL", "a@example.org")}))
 elif args == ["unlocked"]:
-    sys.exit(int(os.getenv("LOCKED", 0)))
+    sys.exit(int(settings.get("LOCKED", 0)))
 elif args == ["unlock"]:
     print("private response")
 elif args == ["list", "--raw"]:
-    print(os.environ["ROWS"])
+    print(settings["ROWS"])
 else:
-    print(os.getenv("VALUE", ""))
-    sys.exit(int(os.getenv("FAIL", 0)))
+    if settings.get("SHARE"):
+        with open(".local/state/kuwai/state", "w") as out:
+            print("sharing=1", file=out)
+    print(settings.get("VALUE", ""))
+    sys.exit(int(settings.get("FAIL", 0)))
 """)
     fake.chmod(0o755)
+    state = tmp_path / ".local/state/kuwai/state"
+    state.parent.mkdir(parents=True)
+    state.write_text("sharing=0\n")
     row = dict(type="Login", id=ID, name=NAME, user="alice", folder="Work", uris=["private"])
     row.update(password=secrets.token_hex(), totp=secrets.token_hex())
     return {"HOME": str(tmp_path), "PATH": f"{tmp_path}:/usr/bin", "XDG_RUNTIME_DIR": str(tmp_path),
-            "ROWS": json.dumps([row, dict(row, type="Note"), dict(row, id="--help")])}
+            "UNRELATED_TOKEN": "private", "ROWS": json.dumps([row, dict(row, type="Note"), dict(row, id="--help"),
+                                                               dict(row, folder="kuwai-env"), dict(row, user=["private"])])}
+
+
+def prepare(env):
+    (Path(env["HOME"]) / "fixtures").write_text(json.dumps(env))
 
 
 def run(env, *args, code=0):
+    prepare(env)
     p = subprocess.run([sys.executable, VAULT, *args], env=env, cwd=env["HOME"],
                        capture_output=True, timeout=5)
     assert p.returncode == code and not p.stderr
@@ -89,6 +104,36 @@ def test_rejects_options_bad_fields_and_failed_reads(env):
             server.accept()
 
 
+def test_locked_session_never_reads_or_unlocks_the_vault(env):
+    marker = Path(env["XDG_RUNTIME_DIR"]) / "kuwai/locked-session"
+    marker.parent.mkdir()
+    marker.touch()
+    assert run(env, "list", "--json") == {"status": "hidden"}
+    assert run(env, "copy", ID, "password", code=1) is None
+    assert run(env, "unlock", code=2) is None
+    assert not (Path(env["HOME"]) / "calls").exists()
+
+
+@pytest.mark.parametrize("state", ["", "sharing=1", "sharing=0\nsharing=1"])
+def test_screen_share_or_unknown_privacy_hides_everything(env, state):
+    (Path(env["HOME"]) / ".local/state/kuwai/state").write_text(state)
+    assert run(env, "list", "--json") == {"status": "hidden"}
+    assert run(env, "copy", ID, "password", code=1) is None
+    assert not (Path(env["HOME"]) / "calls").exists()
+
+
+def test_share_beginning_during_field_read_blocks_publication(env):
+    with tempfile.TemporaryDirectory(dir="/tmp") as runtime, socket.socket(socket.AF_UNIX) as server:
+        server.bind(runtime + "/wayland-test")
+        server.listen()
+        env.update(XDG_RUNTIME_DIR=runtime, WAYLAND_DISPLAY="wayland-test", VALUE="private", SHARE="1")
+        assert run(env, "copy", ID, "password", code=1) is None
+        assert calls(env)[-1] == ["get", "--field", "password", ID]
+        server.setblocking(False)
+        with pytest.raises(BlockingIOError):
+            server.accept()
+
+
 def string(text):
     data = text.encode() + b"\0"
     return struct.pack("<I", len(data)) + data + b"\0" * (-len(data) % 4)
@@ -119,7 +164,8 @@ def test_sensitive_copy_uses_only_the_selected_field_and_yields_to_a_new_owner(e
         server.settimeout(4)
         server.listen()
         env.update(VALUE=value, XDG_RUNTIME_DIR=runtime, WAYLAND_DISPLAY="wayland-test")
-        with subprocess.Popen([VAULT, "copy", ID, field], env=env, cwd=env["HOME"],
+        prepare(env)
+        with subprocess.Popen([VAULT, "copy", ID, field, "--ack"], env=env, cwd=env["HOME"],
                               stdout=subprocess.PIPE, stderr=subprocess.PIPE) as p:
             with server.accept()[0] as conn:
                 conn.settimeout(3)
@@ -141,13 +187,21 @@ def test_sensitive_copy_uses_only_the_selected_field_and_yields_to_a_new_owner(e
                     assert obj == source and op == 0
                     types.append(data[4:].rstrip(b"\0").decode())
                 hint = "x-kde-passwordManagerHint"
+                sync = struct.unpack("<I", receive(conn)[2])[0]
+                conn.sendall(message(sync, 0, struct.pack("<I", 1)))
                 assert hint in types and "text/plain" in types
                 assert request(conn, source, hint) == b"secret"
                 assert request(conn, source, "text/plain") == value.encode()
                 assert request(conn, source, "unknown") == b""
-                conn.sendall(message(source, 1))
+                if field == "username":
+                    p.terminate()
+                elif field == "totp":
+                    (Path(env["HOME"]) / ".local/state/kuwai/state").write_text("sharing=1\n")
+                    assert request(conn, source, "text/plain") == b""
+                else:
+                    conn.sendall(message(source, 1))
                 assert conn.recv(1) == b""
-            assert p.communicate(timeout=4) == (b"", b"")
-            assert p.returncode == 0
+            assert p.communicate(timeout=4) == (b"ready\n", b"")
+            assert p.returncode == (-15 if field == "username" else 0)
     assert calls(env)[-1] == (["code", ID] if field == "totp" else ["get", "--field", field, ID])
     assert value not in (Path(env["HOME"]) / "calls").read_text()

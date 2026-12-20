@@ -65,13 +65,16 @@ logins to the one in your Work folder. Use the arrow keys to choose a login.
 | `Alt+↵` | Username |
 | `Ctrl+↵` | Current one-time code, if the login has one |
 
-Right-click a login for the same choices. Paste within 30 seconds. A later
-copy stays put. [Vault privacy](security.md#bitwarden-copies) covers sharing
-and clipboard history.
+Right-click a login or press `Ctrl+.` for the same choices. Wait for the
+launcher to close, then paste within 30 seconds. If a field is unavailable,
+the launcher stays open. Press Enter to reload logins. A later copy stays
+put. [Vault privacy](security.md#bitwarden-copies) covers sharing and
+clipboard history.
 
 The launcher uses the optional [rbw](https://github.com/doy/rbw) client.
 On Arch, install it with `sudo pacman -S rbw`. Set your email with
-`rbw config set email you@example.org`, then run `rbw login`. For a graphical
+`rbw config set email you@example.org`, register with `rbw register` if your
+server requires it, then run `rbw login`. For a graphical
 prompt under Wayland, run `rbw config set pinentry pinentry-qt` or use
 `pinentry-gnome3` in its place.
 

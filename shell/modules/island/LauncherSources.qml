@@ -9,14 +9,31 @@ import "../../services/calc.js" as Calc
 Item {
     id: sources
     required property var launcher
-    readonly property var vaultData: vault.item ? vault.item.snapshot : null
+    readonly property var vaultData: Vault.copying ? { status: "copying" } : vault.item ? vault.item.snapshot : null
+    function retryVault() { if (vault.item) vault.item.retry(); }
     Loader {
         id: vault
         active: sources.launcher.vaultLive
+        onActiveChanged: if (!active && Vault.copying) Vault.cancel()
         sourceComponent: Item {
             id: session
             property var snapshot: null
+            Connections {
+                target: sources.launcher
+                function onQueryChanged() { if (Vault.copying) Vault.cancel(); }
+            }
+            function retry() {
+                if (inventory.running) return;
+                snapshot = null;
+                inventory.running = true;
+            }
+            Connections {
+                target: Vault
+                function onCopied() { if (sources.launcher.vaultLive) Island.close(); }
+                function onFailed() { session.snapshot = { status: "failed" }; }
+            }
             Process {
+                id: inventory
                 command: [Paths.bin + "/kuwai-vault", "list", "--json"]
                 running: true
                 stdout: StdioCollector {
@@ -27,6 +44,24 @@ Item {
                 }
             }
         }
+    }
+    Connections {
+        target: Kura
+        function onPeekAnsweredChanged() { sources.fillFiles(); }
+        function onPeekHitsChanged() { sources.fillFiles(); }
+    }
+    function fillFiles() {
+        if (launcher.kuraLive && Kura.peekAnswered && launcher.kuraRows.length < 3 && launcher.fileAsk.length >= 2 && launcher.fileFor !== launcher.fileAsk)
+            fileSoon.restart();
+    }
+    readonly property var calc: {
+        const q = launcher.query.trim().replace(/×/g, "*").replace(/÷/g, "/").replace(/,/g, ".");
+        if (!/^[\d\s+\-*/().%^]+$/.test(q) || !/\d/.test(q) || !/[+\-*/%^]/.test(q)) return null;
+        try {
+            const v = Function('"use strict"; return (' + q.replace(/\^/g, "**") + ");")();
+            if (typeof v !== "number" || !isFinite(v)) return null;
+            return { expr: q, value: Math.round(v * 1e10) / 1e10 };
+        } catch (e) { return null; }
     }
     property Timer fileSoon: Timer {
         interval: Theme.durFast + Theme.s5

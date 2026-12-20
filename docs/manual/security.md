@@ -71,15 +71,17 @@ new shell to load the key.
 ## Bitwarden copies
 
 Only [`pw ` in the launcher](island.md#bitwarden-in-the-launcher) requests
-Bitwarden logins. kuwai filters names, usernames and folders in memory.
-It drops the list when you leave the search, close the launcher or start
-sharing. Results stay hidden until kuwai knows sharing is off. The search
-box still shows what you type.
+Bitwarden logins. kuwai filters names, usernames and folders in memory,
+excluding the `kuwai-env` API key folder. It drops the list when you leave
+the search or close the launcher. Locking, starting the screensaver, turning
+off the screens or starting a screen share clears the search and ends any
+vault copy. Results stay hidden until kuwai knows sharing is off.
 
-Passwords and one-time codes go through pipes to the clipboard. The launcher
-never receives them. Each copy, including a username, carries the password
+The clipboard owner reads the selected field through a pipe. The launcher
+never receives passwords or codes. Each copy, including a username, carries the password
 manager hint that keeps it out of kuwai’s clipboard history. The clipboard
-owner exits after 30 seconds or as soon as you copy something else.
+owner exits after 30 seconds or as soon as you copy something else. As with
+any clipboard, apps with clipboard access can read a copy while it is active.
 
 After updating, log out and back in so `wl-clip-persist` starts with the
 password manager exclusion. Other clipboard managers can keep their own

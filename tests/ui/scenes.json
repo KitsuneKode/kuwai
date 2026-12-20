@@ -21914,6 +21914,38 @@
    "props": {"vaultFixture": {"status": "loading"}}
   },
   {
+   "id": "launcher/vault-copying",
+   "name": "launcher",
+   "panel": "LauncherPanel",
+   "kind": "typical",
+   "set": [["Notifs", "shareKnown", true], ["Notifs", "dndMute", false], ["Island", "prefill", "pw git"]],
+   "props": {"vaultFixture": {"status": "copying"}}
+  },
+  {
+   "id": "launcher/vault-copy-failed",
+   "name": "launcher",
+   "panel": "LauncherPanel",
+   "kind": "typical",
+   "set": [["Notifs", "shareKnown", true], ["Notifs", "dndMute", false], ["Island", "prefill", "pw git"]],
+   "props": {"vaultFixture": {"status": "failed"}}
+  },
+  {
+   "id": "launcher/vault-no-logins",
+   "name": "launcher",
+   "panel": "LauncherPanel",
+   "kind": "typical",
+   "set": [["Notifs", "shareKnown", true], ["Notifs", "dndMute", false], ["Island", "prefill", "pw "]],
+   "props": {"vaultFixture": {"status": "ready", "entries": []}}
+  },
+  {
+   "id": "launcher/vault-away",
+   "name": "launcher",
+   "panel": "LauncherPanel",
+   "kind": "typical",
+   "set": [["Notifs", "shareKnown", true], ["Notifs", "dndMute", false], ["Saver", "screensOff", true], ["Island", "prefill", "pw git"]],
+   "props": {"vaultFixture": {"status": "ready", "entries": [{"id": "one", "name": "GitHub", "user": "alex", "folder": "Work"}]}}
+  },
+  {
    "id": "launcher/vault-empty",
    "name": "launcher",
    "panel": "LauncherPanel",
