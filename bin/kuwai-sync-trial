@@ -1,0 +1,251 @@
+#!/usr/bin/env python3
+"""One comparison of a queued stock-sync login with the normal hybrid route."""
+import argparse
+import fcntl
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import runpy
+from statistics import median
+import subprocess
+import sys
+import tempfile
+import time
+
+DATA = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
+STABLE = DATA / "kuwai"
+STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "kuwai"
+ROOT = STATE / "gpu-comparison"
+PENDING = ROOT / "pending.json"
+RESULT = ROOT / "result.json"
+ROUNDS = 3
+SECONDS = 20
+EXPIRY = 14 * 86400
+
+
+def save(path, data):
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False, mode="w") as f:
+        json.dump(data, f, indent=2, allow_nan=False)
+        f.write("\n")
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(f.name, path)
+
+
+def command(*args, timeout=5):
+    return subprocess.check_output(args, stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                   text=True, timeout=timeout).strip()
+
+
+def preferences():
+    return dict(line.split("=", 1) for line in (STATE / "state").read_text().splitlines() if "=" in line)
+
+
+def instance():
+    key = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", "")
+    if not key:
+        raise ValueError("No current Hyprland login")
+    return hashlib.sha256(key.encode()).hexdigest()
+
+
+def fingerprint(route):
+    monitors = json.loads(command("hyprctl", "monitors", "-j"))
+    panels = {}
+    for m in monitors:
+        if m.get("disabled") or not m.get("dpmsStatus", True) or m.get("mirrorOf", "none") != "none":
+            raise ValueError("Displays are off, disabled or mirrored")
+        name = m["name"]
+        output = route["outputs"].get(name)
+        if not output:
+            raise ValueError("Output route unavailable")
+        panels[name] = dict(width=m["width"], height=m["height"], hz=round(m["refreshRate"], 2),
+                            scale=round(m["scale"], 4), transform=m["transform"], vrr=m["vrr"],
+                            format=m["currentFormat"], color=m.get("colorManagementPreset"),
+                            vendor=output["vendor"], cross=output["cross_gpu"], model=m.get("model"))
+    if route["primary"] != "nvidia" or not any(v["cross"] for v in panels.values()):
+        raise ValueError("No hybrid NVIDIA output path")
+    power = [p for p in Path("/sys/class/power_supply").glob("*") if (p / "type").read_text().strip() in ("Mains", "USB", "USB_C", "USB_PD") and (p / "online").exists()]
+    if not power or not any((p / "online").read_text().strip() == "1" for p in power):
+        raise ValueError("AC power required")
+    if command("qs", "ipc", "-p", STABLE / "shell", "call", "lock", "state") != "unlocked":
+        raise ValueError("Desktop locked")
+    profile = Path("/sys/firmware/acpi/platform_profile")
+    return dict(panels=panels, kernel=os.uname().release, driver=Path("/sys/module/nvidia/version").read_text().strip(),
+                profile=profile.read_text().strip() if profile.exists() else "",
+                compositor=json.loads(command("hyprctl", "version", "-j")).get("commit"),
+                probe=hashlib.sha256(b"".join((STABLE / f).read_bytes() for f in
+                    ("lib/kuwai_frameprobe.py", "lib/kuwai_frameprobe_wl.py", "bin/kuwai-perf"))).hexdigest())
+
+
+def summarize(raw, panels, pacing):
+    if raw.get("error") or not raw.get("presentation_supported") or set(raw["monitors"]) != set(panels):
+        raise ValueError("Missing display feedback")
+    result = {}
+    for name, data in raw["monitors"].items():
+        timings = data["timings"]
+        total = sum(timings.values())
+        score = pacing(data, SECONDS, require_presented=True)
+        if (score["verdict"] == "unmeasured" or not total or timings["presented"] / total < 0.95
+                or data.get("sync_output_mismatches") or data.get("truncated") or score.get("blank")
+                or abs(score["refresh_ms"] * panels[name]["hz"] - 1000) > 15):
+            raise ValueError("Unreliable timing on " + name)
+        samples = sorted(data["presented_ms"])
+        result[name] = {"miss": score["missed_pct"], "p99": samples[math.ceil(.99 * len(samples))-1],
+                        "max": score["longest_ms"], "coverage": score["coverage_pct"],
+                        "hw": data.get("flags", {}).get("hw_clock", 0) >= timings["presented"] * .95}
+    return result
+
+
+def measure(perf, route):
+    flag = command("hyprctl", "repl", 'return os.getenv("AQ_MGPU_NO_EXPLICIT") or "unset"')
+    if (route["sync"] == "stock" and flag not in ("unset", "0")) or (route["sync"] == "workaround" and flag != "1"):
+        raise ValueError("Conflicting sync flags")
+    key = fingerprint(route)
+    samples = []
+    for _ in range(ROUNDS):
+        raw = json.loads(command(sys.executable, STABLE / "lib/kuwai_frameprobe.py", "--seconds", str(SECONDS), timeout=SECONDS + 12))
+        if fingerprint(perf["routing"]()) != key:
+            raise ValueError("Output, power or session changed during the run")
+        samples.append(summarize(raw, key["panels"], perf["pacing"]))
+    return {"conditions": key, "runs": samples}
+
+
+def choose(base, trial):
+    if base["conditions"] != trial["conditions"]:
+        return False, "Conditions changed"
+    gain = False
+    for name, panel in base["conditions"]["panels"].items():
+        a, b = ([r[name] for r in case["runs"]] for case in (base, trial))
+        if any(len(rows) != ROUNDS for rows in (a, b)) or len({s["hw"] for s in a+b}) != 1:
+            return False, "Incomplete or changed feedback on " + name
+        before, after = ([s["miss"] for s in rows] for rows in (a, b))
+        old, new = median(before), median(after)
+        if (new > old + .5 or (old <= 1 < new)
+                or median(s["p99"] for s in b) > median(s["p99"] for s in a) * 1.1 + .5
+                or max(s["max"] for s in b) > 50):
+            return False, "Regression or long stall on " + name
+        if panel["cross"] and max(after) < min(before) and old - new >= max(1, .10 * old):
+            gain = True
+    return (True, "Consistent cross-GPU gain") if gain else (False, "No clear cross-GPU gain")
+
+
+def persist():
+    lua = r'''local K = kuwai.K
+if K.state.gpu_sync_next or K.state.gpu_mgpu_fix then return "changed" end
+local n = 0
+for k,v in K.read(K.state_dir .. "/state"):gmatch("([%w_%.%-]+)=([^\n]*)") do
+ if K.state[k] ~= v then return "changed" end
+ n=n+1
+end
+for _ in pairs(K.state) do n=n-1 end
+if n~=0 then return "changed" end
+K.set_state("gpu_mgpu_fix", "off")
+return "saved"'''
+    if command("hyprctl", "repl", lua) != "saved" or preferences().get("gpu_mgpu_fix") != "off":
+        raise ValueError("Preferences changed or write failed")
+
+
+def finish(plan, message):
+    plan["result"] = message
+    save(RESULT, plan)
+    PENDING.unlink(missing_ok=True)
+    print(message)
+
+
+def check(perf, plan):
+    if time.time() > plan["expires"]:
+        return finish(plan, "Comparison expired. Kept current preferences.")
+    if plan["login"] == instance():
+        return
+    route = perf["routing"]()
+    if not route["current"]:
+        raise ValueError("No matching GPU session")
+    if "gpu_mgpu_fix" in preferences() or route["next"]:
+        return finish(plan, "GPU preference changed. No action taken.")
+    stock = "stock" not in plan
+    expected = "stock" if stock else "workaround"
+    if route["sync"] != expected or (stock and route["sync_source"] != "trial"):
+        return finish(plan, "Trial cancelled or different GPU path. No changes.")
+    time.sleep(60)
+    result = measure(perf, route)
+    if stock and result["conditions"] != plan["workaround"]["conditions"]:
+        if result["conditions"]["panels"] != plan["workaround"]["conditions"]["panels"]:
+            return finish(plan, "Display setup changed. Kept workaround.")
+        plan.update(stock=result, login=instance(), phase="Waiting for a normal login under matching conditions")
+        save(PENDING, plan)
+        print(plan["phase"])
+        return
+    plan[expected] = result
+    use_stock, reason = choose(plan["workaround"], plan["stock"])
+    if use_stock:
+        persist()
+    finish(plan, ("Saved stock. " if use_stock else "Kept workaround. ") + reason)
+
+
+def report(plan):
+    print(plan.get("result") or plan["phase"])
+    for mode in ("workaround", "stock"):
+        if mode not in plan:
+            continue
+        case = plan[mode]
+        print(f"{mode} · {case['conditions']['kernel']}")
+        for name in sorted(case["conditions"]["panels"]):
+            misses = median(row[name]["miss"] for row in case["runs"])
+            tail = median(row[name]["p99"] for row in case["runs"])
+            print(f"  {name}  {misses:.2f}% missed · 99th percentile {tail:.2f} ms")
+
+
+def main(action):
+    os.umask(0o077)
+    ROOT.mkdir(parents=True, exist_ok=True)
+    if action in ("status", "report"):
+        path = PENDING if PENDING.exists() else RESULT
+        if not path.exists():
+            print("No comparison scheduled")
+        elif action == "report":
+            report(json.loads(path.read_text()))
+        else:
+            print(path.read_text())
+        return
+    with (ROOT / "lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if action == "cancel":
+            if PENDING.exists():
+                finish(json.loads(PENDING.read_text()), "Comparison cancelled.")
+            return
+        perf = runpy.run_path(str(STABLE / "bin/kuwai-perf"))
+        if action == "prepare":
+            if PENDING.exists():
+                raise ValueError("A comparison is already pending")
+            route = perf["routing"]()
+            if not route["current"] or route["next"] != "stock" or "gpu_mgpu_fix" in preferences():
+                raise ValueError("Expected a queued stock trial and default workaround")
+            if route["sync"] == "unknown":
+                flags = command("hyprctl", "repl", 'return table.concat({os.getenv("AQ_MGPU_NO_EXPLICIT") or "",os.getenv("AQ_FORCE_LINEAR_BLIT") or "",os.getenv("KUWAI_GPU_SYNC") or ""},"|")')
+                if flags != "1|0|workaround":
+                    raise ValueError("Cannot establish the current sync setting")
+            elif route["sync"] != "workaround":
+                raise ValueError("Expected workaround sync")
+            case = measure(perf, route)
+            save(PENDING, dict(login=instance(), expires=time.time()+EXPIRY, phase="Waiting for stock login",
+                               workaround=case, baseline_source=route["sync_source"] or "legacy session flags"))
+            print("Recorded three baseline runs. Waiting for the queued login.")
+        elif PENDING.exists():
+            plan = json.loads(PENDING.read_text())
+            try:
+                check(perf, plan)
+            except (ValueError, KeyError, OSError, subprocess.SubprocessError) as error:
+                finish(plan, "Measurement incomplete. No preference change. " + type(error).__name__)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=("prepare", "login", "status", "report", "cancel"))
+    try:
+        main(parser.parse_args().action)
+    except BlockingIOError:
+        sys.exit("A comparison is already running. Wait for it to finish.")
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as err:
+        sys.exit(str(err))

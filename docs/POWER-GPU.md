@@ -585,3 +585,37 @@ with the build no slower. Keep `session-noswap` unless `session.events.high` cli
 - `journalctl -u systemd-oomd --since -7d`;
 - the shell's and Hyprland's `memory.events` `low` counters
   (`/sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/session.slice/memory.events`).
+
+### One-login automatic comparison
+
+`kuwai gpu sync report` shows the last decision or the pending baseline. The
+user service runs only with a pending plan, and a restart of the shell in
+the original login leaves that plan untouched. After the trial login it
+waits a minute, then records three 20-second sets of native presentation
+timestamps with both screens connected. Keep the same display setup on AC.
+
+Saving stock sync requires a repeatable improvement on a cross-GPU screen.
+All three stock missed-interval samples must beat all three normal samples,
+and the median must improve by at least one percentage point and 10%
+relative. A regression above half a point on any screen, losing the 1% goal,
+a materially worse 99th percentile or a stock gap over 50 ms vetoes the
+change. Each sample requires at least 95% timestamp and duration coverage.
+
+The comparison checks the panel modes, driver, compositor, kernel, power
+profile and probe version. After a kernel or driver change the service
+keeps the stock readings and waits for a matching baseline on the following
+ordinary login. It never forces a logout. A different output setup, missing
+timestamps, a user override, or inconclusive results keep the existing
+preference. Plans expire after 14 days. Stored results describe the probe,
+not performance in a particular editor.
+
+`kuwai gpu sync cancel` cancels a pending trial before it runs.
+`kuwai gpu sync reset` clears the trial and restores the default workaround
+for future logins. Both leave live windows alone. The diagnostic is opt-in.
+
+To repeat the comparison on the default workaround, enable
+`kuwai-gpu-comparison.service` with the user service manager, queue
+`kuwai gpu sync stock` and run `kuwai-sync-trial prepare` from the Stable
+bin directory before signing out. Preparing takes about a minute. The user
+service is conditional on a private pending plan. No polling process runs
+between logins.

@@ -1,0 +1,17 @@
+[Unit]
+Description=Compare the requested hybrid GPU sync trial
+After=kuwai-shell.service
+ConditionPathExists=%h/.local/state/kuwai/gpu-comparison/pending.json
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I %h/.local/share/kuwai/bin/kuwai-sync-trial login
+TimeoutStartSec=4min
+TimeoutStopSec=5s
+KillMode=control-group
+UMask=0077
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX
+
+[Install]
+WantedBy=kuwai-shell.service

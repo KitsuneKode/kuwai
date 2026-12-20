@@ -21,7 +21,7 @@ command goes to the shell half, bin/kuwai-ctl (channel, promote, bar, notifs, ti
   kuwai wall [list|play|add|koipond|off …]   live wallpapers (kuwai wall --help)
   kuwai motion [full|reduced|off]
   kuwai gpu [auto|nvidia|intel]   renderer for the next login (Docked · Balanced · Battery)
-  kuwai gpu sync [stock|workaround|cancel]  compare hybrid GPU sync for one login
+  kuwai gpu sync [stock|workaround|report|cancel|reset]  compare hybrid GPU sync for one login
   kuwai sleep                     sleep (suspend-then-hibernate on battery when set up)
   kuwai rescue                    password prompt, clipboard, island, idle: back to working
   kuwai auth [status|here|restart|fallback|restore|reset-tries|pin|unpin]   the password prompt (pin: root-owned copy, from root's checked release)
@@ -247,8 +247,12 @@ cmd_gpu() {
             case ${2:-} in
                 "") "$HERE/kuwai-perf" gpu; return ;;
                 stock|workaround) trial=$2 ;;
-                cancel) ;;
-                *) echo "usage: kuwai gpu sync [stock|workaround|cancel]" >&2; return 2 ;;
+                report) exec "$HERE/kuwai-sync-trial" report ;;
+                cancel|reset)
+                    if [ -f "$STATE_DIR/gpu-comparison/pending.json" ]; then
+                        "$HERE/kuwai-sync-trial" cancel || return 1
+                    fi ;;
+                *) echo "usage: kuwai gpu sync [stock|workaround|report|cancel|reset]" >&2; return 2 ;;
             esac
             if [ -n "$trial" ] && [ "$(cat "$STATE_DIR/channel" 2>/dev/null)" = stable ]; then
                 installed=${XDG_DATA_HOME:-$HOME/.local/share}/kuwai/hypr/kuwai/gpu.lua
@@ -269,6 +273,16 @@ cmd_gpu() {
                 state_set gpu_sync_next "$trial" || return 1
             fi
             [ "$(state_get gpu_sync_next || true)" = "$trial" ] || return 1
+            if [ "${2:-}" = reset ]; then
+                if live; then
+                    hyprctl eval 'kuwai.K.set_state("gpu_mgpu_fix", nil)' >/dev/null || return 1
+                else
+                    state_set gpu_mgpu_fix "" || return 1
+                fi
+                [ -z "$(state_get gpu_mgpu_fix || true)" ] || return 1
+                echo "Default GPU sync from the next login."
+                return 0
+            fi
             if [ -n "$trial" ]; then echo "Next login only: $trial hybrid sync."; else echo "Sync trial cancelled."; fi
             return 0 ;;
         leakfix)
@@ -278,7 +292,7 @@ cmd_gpu() {
                 *) echo "usage: kuwai gpu leakfix on|off" >&2; return 2 ;;
             esac
             echo "gpu leakfix: $2 — takes effect at the next login"; return 0 ;;
-        *) echo "usage: kuwai gpu [auto|nvidia|intel|sync [stock|workaround|cancel]|leakfix on|off]" >&2; return 2 ;;
+        *) echo "usage: kuwai gpu [auto|nvidia|intel|sync [stock|workaround|report|cancel|reset]|leakfix on|off]" >&2; return 2 ;;
     esac
     echo "gpu: $1 — takes effect at the next login (Hyprland picks its renderer once; your windows stay until you log out)"
 }
