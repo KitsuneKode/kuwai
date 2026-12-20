@@ -156,7 +156,9 @@ describe("a card tapped on the lock opens only that card, only now", () => {
     expect(src).toMatch(/function onLockRestingChanged\(\) \{ if \(Idle\.lockResting && !root\.leaving\) root\.openAfter = null; \}/);
     expect(src).toMatch(/if \(Saver\.screensOff && !root\.leaving\) root\.openAfter = null;/);
     const pam = src.slice(src.indexOf("PamContext {"), src.indexOf("One lock surface per screen"));
-    expect(pam.match(/root\.openAfter = null;/g).length).toBe(3);
+    expect(pam.match(/root\.openAfter = null;/g).length).toBe(2);
+    expect(pam).toMatch(/\} else \{\s*const failed = PamTurn\.failure\([^\n]*\n\s*root\.password = "";\s*root\.openAfter = null;\s*if \(result === PamResult\.Error\) \{/);
+    expect(pam).toMatch(/onError: err => \{[\s\S]*?root\.openAfter = null;/);
     expect(src).not.toMatch(/Notifs\.activate\(root\.openAfter\)/);
   });
 

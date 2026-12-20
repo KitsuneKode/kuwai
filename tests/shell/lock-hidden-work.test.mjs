@@ -8,7 +8,7 @@ describe("lock hidden work and memory lifecycle", () => {
         const view = read("shell/modules/lock/LockView.qml");
         expect(view).toContain("readonly property bool screenHidden: !preview && Saver.screensOff");
         expect(view).toContain("readonly property bool obscured: screenHidden || rest.covering");
-        expect(view).toContain("readonly property bool needSharp: !obscured && (u > 0 || !preview)");
+        expect(view).toContain("readonly property bool needSharp: !obscured && (u > 0 || !preview && unlockNear)");
         expect(view).toContain("onObscuredChanged: if (obscured) awake = false");
         expect(view).toMatch(/Timer \{ id: idleFor; interval: 30000; running: !view\.obscured && view\.awake/);
         expect(view).toMatch(/id: wallBlur[\s\S]*?active: !view\.obscured && wall\.status === Image\.Ready/);

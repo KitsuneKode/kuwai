@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { bucketOf, clearedText, compareGroups, ghostOf, groupKeyOf, grouped, isUpdate } from '../../shell/services/notifGroups.mjs';
+import { readFileSync } from 'node:fs';
+import { bucketOf, clearedText, compareGroups, ghostOf, groupKeyOf, grouped, isUpdate, reselect } from '../../shell/services/notifGroups.mjs';
 
 const now = Date.parse('2026-12-08T12:00:00Z');
 const min = 60000;
@@ -85,5 +86,45 @@ describe('the ghost a cleared group leaves', () => {
   test('an index past the end lands at the end', () => {
     const g = grouped(items.slice(0, 1), all, undefined, { key: 'Z', app: 'Z', label: 'Z', icon: '', count: 2, at: now, index: 9 });
     expect(g.map(x => x.key)).toEqual(['A', 'Z']);
+  });
+});
+
+describe('the selection when its notification goes', () => {
+  const a1 = n({ app: 'A', title: 'a1' }), a2 = n({ app: 'A', title: 'a2' }), a3 = n({ app: 'A', title: 'a3' });
+  const b1 = n({ app: 'B', title: 'b1' }), c1 = n({ app: 'C', title: 'c1' });
+  const before = [a1, a2, a3, b1, c1];
+
+  test('a withdrawn or acted-on notification hands the selection to the one below, not the top', () => {
+    expect(reselect(before, [a1, a3, b1, c1], a2, false)).toBe(a3);
+    expect(reselect(before, [a1, a2, a3, c1], b1, false)).toBe(c1);
+  });
+
+  test('the last one gone hands it to the one above', () => {
+    expect(reselect(before, [a1, a2, a3, b1], c1, false)).toBe(b1);
+  });
+
+  test('several gone at once: the nearest still there below, then above', () => {
+    expect(reselect(before, [a1, c1], a2, false)).toBe(c1);
+    expect(reselect(before, [a1], a3, false)).toBe(a1);
+  });
+
+  test('a folded group keeps the selection on its own head', () => {
+    expect(reselect(before, [a1, b1, c1], a3, true)).toBe(a1);
+    expect(reselect(before, [a1, b1, c1], a3, false)).toBe(b1);
+  });
+
+  test('still shown stays; nothing known falls back to the first, or none', () => {
+    expect(reselect(before, before, a2, false)).toBe(a2);
+    expect(reselect([], [b1, c1], a2, false)).toBe(b1);
+    expect(reselect(before, [b1], null, false)).toBe(b1);
+    expect(reselect(before, [], a2, false)).toBe(null);
+    expect(reselect(null, null, a2, true)).toBe(null);
+  });
+
+  test('the center uses it instead of jumping to the top', () => {
+    const view = readFileSync(new URL('../../shell/modules/notifications/NotificationsView.qml', import.meta.url), 'utf8');
+    expect(view).toContain('selected = Groups.reselect(shownBefore, visibleItems, selected, Notifs.items.indexOf(selected) >= 0 && !selected.discard);');
+    expect(view).toContain('shownBefore = visibleItems;');
+    expect(view).not.toContain('onVisibleItemsChanged: if (selected && selectedIndex < 0) selected = visibleItems[0] || null');
   });
 });

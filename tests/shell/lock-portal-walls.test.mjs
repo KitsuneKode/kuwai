@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { identity, parseScreens, wallFor } from "../../shell/services/screenWalls.mjs";
 import { resolve as islandResolve } from "../../shell/config/islandScreens.mjs";
+import * as Sharp from "../../shell/modules/lock/lockSharp.mjs";
 
 const read = (p) => readFileSync(new URL("../../" + p, import.meta.url), "utf8");
 
@@ -71,8 +72,24 @@ describe("the lock view", () => {
         expect(view).not.toContain("asynchronous: false");
     });
 
-    test("has the sharp desktop decoded before anyone unlocks", () => {
-        expect(view).toContain("readonly property bool needSharp: !obscured && (u > 0 || !preview)");
+    test("has the sharp desktop decoded before anyone unlocks, and only then", () => {
+        expect(view).toContain('import "lockSharp.mjs" as Sharp');
+        expect(view).toContain("readonly property bool needSharp: !obscured && (u > 0 || !preview && unlockNear)");
+        expect(view).toContain("readonly property bool unlockNear: Sharp.unlockNear({ entered: entered, asking: asking, challenge: !!view.lock.challenge, checking: !!view.lock.checking, leaving: !!view.lock.leaving, finger: !!view.lock.fingerReady })");
+    });
+
+    test("the sharp picture waits through the entrance and comes back with the first key, a touch or a check", () => {
+        const rest = { entered: true, asking: false, challenge: false, checking: false, leaving: false, finger: false };
+        expect(Sharp.unlockNear(rest)).toBe(false);
+        expect(Sharp.unlockNear({ ...rest, entered: false })).toBe(true);
+        for (const k of ["asking", "challenge", "checking", "leaving", "finger"]) expect(Sharp.unlockNear({ ...rest, [k]: true }), k).toBe(true);
+        expect(Sharp.unlockNear({})).toBe(true);
+    });
+
+    test("the password pill opening is what brings the sharp picture back before the unlock", () => {
+        expect(view).toContain("function ask() { Idle.restTouched(); asking = true;");
+        expect(view).toContain('function onPasswordChanged() { view.stir(); if (view.lock.password !== "") { view.asking = true; settle.restart(); } }');
+        expect(view).toContain("function onErrorChanged() { if (view.lock.error !== \"\") view.asking = true; }");
     });
 
     test("opens onto this screen's own wallpaper, cropped as the desktop crops it", () => {

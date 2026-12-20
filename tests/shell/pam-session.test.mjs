@@ -150,5 +150,5 @@ test("the lock leaves only on an unlock from PamSession.finish", () => {
   expect(src).toMatch(/onError: err => \{\s*if \(!PamSession\.current\(root\.pamRun\)\) return;/);
   expect(src).toMatch(/if \(PamSession\.submitDuring\(pamRun, pamFinger !== pamPassword\) === "switch"\) \{ pam\.abort\(\); afterAbort\(\); \}/);
   expect(src).toMatch(/function afterAbort\(\) \{\s*if \(!PamSession\.settled\(pamRun, pam\.active\)\) return;[\s\S]*?Qt\.callLater\(\(\) => root\.startPam\(false\)\);/);
-  expect(src).toMatch(/function startPam\(finger\) \{\s*fingerTurn = finger;\s*PamSession\.begin\(pamRun, finger\);\s*pam\.start\(\);/);
+  expect(src).toMatch(/function startPam\(finger\) \{\s*fingerTurn = finger;\s*gaveWord = false;\s*PamSession\.begin\(pamRun, finger\);\s*pam\.start\(\);/);
 });

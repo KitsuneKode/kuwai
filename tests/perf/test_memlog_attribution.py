@@ -139,3 +139,33 @@ def test_memlog_qml_passes_bounded_idle_saver_context():
     assert '"--saver-style", saverStyle' in src
     assert '"--saver-dark", Saver.longDark ? "yes" : "no"' in src
     assert 'styles.indexOf(Settings.screensaverStyle) >= 0 ? Settings.screensaverStyle : "unknown"' in src
+
+
+def run_memlog(tmp_path, *extra):
+    return subprocess.run(
+        [str(ROOT / "bin/kuwai-memlog"), "--config", "synthetic", "--run", "synthetic", *extra,
+         "0", "0", "0", "0", "1", "0", "0"],
+        env={"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "XDG_STATE_HOME": str(tmp_path)},
+        capture_output=True,
+        text=True,
+    )
+
+
+def test_cli_records_why_the_sample_was_taken(tmp_path):
+    assert run_memlog(tmp_path / "a", "--trigger", "unlock").returncode == 0
+    assert run_memlog(tmp_path / "b").returncode == 0
+    for sub, want in (("a", "unlock"), ("b", "periodic")):
+        log = next(p for p in (tmp_path / sub / "kuwai/memlog").glob("*.jsonl") if not p.name.startswith("hypr-"))
+        assert json.loads(log.read_text())["trigger"] == want
+    assert run_memlog(tmp_path / "c", "--trigger", "/home/user/secret").returncode != 0
+
+
+def test_memlog_qml_samples_a_minute_after_each_lock_and_unlock():
+    src = (ROOT / "shell/services/MemLog.qml").read_text()
+    assert 'readonly property var triggers: ["periodic", "start", "lock", "unlock"]' in src
+    assert 'onLockedChanged: { afterLock.trigger = locked ? "lock" : "unlock"; afterLock.restart(); }' in src
+    assert 'Timer { id: afterLock; property string trigger: "lock"; interval: 60000; onTriggered: root.sample(trigger) }' in src
+    assert 'const why = triggers.indexOf(trigger) >= 0 ? trigger : "periodic";' in src
+    assert '"--trigger", why,' in src
+    assert 'onTriggered: root.sample("periodic")' in src and 'onTriggered: root.sample("start")' in src
+    assert "gc()" not in src

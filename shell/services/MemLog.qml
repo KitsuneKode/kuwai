@@ -19,8 +19,11 @@ Singleton {
         id: append
         onExited: (code, status) => { if (code !== 0) console.warn("Memory sample could not be persisted"); }
     }
-    function sample() {
+    readonly property var triggers: ["periodic", "start", "lock", "unlock"]
+    onLockedChanged: { afterLock.trigger = locked ? "lock" : "unlock"; afterLock.restart(); }
+    function sample(trigger) {
         if (append.running) { root.skipped++; return; }
+        const why = triggers.indexOf(trigger) >= 0 ? trigger : "periodic";
         const styles = ["still", "dusk", "borealis", "night", "live", "flow", "photos"];
         const saverStyle = styles.indexOf(Settings.screensaverStyle) >= 0 ? Settings.screensaverStyle : "unknown";
         append.command = [Paths.bin + "/kuwai-memlog", "--config", Quickshell.shellDir, "--run", root.runId,
@@ -31,6 +34,7 @@ Singleton {
                           "--caffeine", Caffeine.on ? "yes" : "no",
                           "--saver-style", saverStyle,
                           "--saver-dark", Saver.longDark ? "yes" : "no",
+                          "--trigger", why,
                           String(Notifs.items.length), String(panelsOpened), String(centerOpened), String(T3Code.items.length),
                           root.locked ? "1" : "0", String(saverStarts), String(root.skipped)];
         append.running = true;
@@ -38,6 +42,7 @@ Singleton {
     Connections { target: Island; function onPanelChanged() { if (Island.panel !== "") root.panelsOpened++; } }
     Connections { target: Notifs; function onCenterOpenChanged() { if (Notifs.centerOpen) root.centerOpened++; } }
     Connections { target: Saver; function onShowingChanged() { if (Saver.showing) root.saverStarts++; } }
-    Timer { interval: 600000; running: true; repeat: true; triggeredOnStart: false; onTriggered: root.sample() }
-    Timer { interval: 60000; running: true; onTriggered: root.sample() }   // one early sample per start
+    Timer { interval: 600000; running: true; repeat: true; triggeredOnStart: false; onTriggered: root.sample("periodic") }
+    Timer { interval: 60000; running: true; onTriggered: root.sample("start") }   // one early sample per start
+    Timer { id: afterLock; property string trigger: "lock"; interval: 60000; onTriggered: root.sample(trigger) }
 }

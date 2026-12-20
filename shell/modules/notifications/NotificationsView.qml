@@ -77,7 +77,12 @@ Item {
     property bool keyboard: false
     readonly property alias list: list                   // the last move came from keys
     readonly property int selectedIndex: visibleItems.indexOf(selected)
-    onVisibleItemsChanged: if (selected && selectedIndex < 0) selected = visibleItems[0] || null
+    property var shownBefore: []
+    onVisibleItemsChanged: {
+        if (selected && visibleItems.indexOf(selected) < 0)
+            selected = Groups.reselect(shownBefore, visibleItems, selected, Notifs.items.indexOf(selected) >= 0 && !selected.discard);
+        shownBefore = visibleItems;
+    }
 
     function setHover(row, on) {
         if (on) { hoverRow = row; keyboard = false; }

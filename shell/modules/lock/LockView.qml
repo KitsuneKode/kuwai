@@ -26,6 +26,8 @@ import qs.services
 import "../../services/lockPlate.mjs" as Plate
 import "clockPalette.mjs" as ClockPalette
 import "greeterLook.mjs" as Look
+import "lockSharp.mjs" as Sharp
+import "lockCues.mjs" as Cues
 
 Item {
     id: view
@@ -38,7 +40,8 @@ Item {
     readonly property bool obscured: screenHidden || rest.covering
     readonly property bool sharpReady: !!(sharpLoader.item && sharpLoader.item.ready)
     readonly property bool sharpSettled: !!(sharpLoader.item && sharpLoader.item.settled)
-    readonly property bool needSharp: !obscured && (u > 0 || !preview)
+    readonly property bool unlockNear: Sharp.unlockNear({ entered: entered, asking: asking, challenge: !!view.lock.challenge, checking: !!view.lock.checking, leaving: !!view.lock.leaving, finger: !!view.lock.fingerReady })
+    readonly property bool needSharp: !obscured && (u > 0 || !preview && unlockNear)
 
     readonly property string home: Quickshell.env("HOME")
     readonly property date now: clockFace.now
@@ -327,7 +330,7 @@ Item {
                 anchors.bottom: parent.bottom
                 opacity: Math.max(0, 1 - ask.value * 2)
                 visible: opacity > 0.01
-                text: view.lock.fingerReady ? "Touch the sensor or press any key" : "Press any key to unlock"
+                text: Cues.hintLine({ finger: !!view.lock.fingerReady, fingerSaid: view.lock.fingerSaid || "" })
                 size: Theme.tLockBody; weight: Theme.wMedium
                 color: Qt.alpha(view.tint, Theme.lockHintAlpha)
             }

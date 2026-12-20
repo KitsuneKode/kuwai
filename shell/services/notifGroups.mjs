@@ -90,6 +90,32 @@ export function ghostOf(group, groups, count, now) {
     return { key: group.key, app: group.app, label: group.label, icon: group.icon, count: count, at: now, index: Math.max(0, groups.findIndex(g => g.key === group.key)) };
 }
 
+/**
+ * @param {GroupItem[]} before
+ * @param {GroupItem[]} after
+ * @param {GroupItem | null} gone
+ * @param {boolean} kept
+ * @returns {GroupItem | null}
+ */
+export function reselect(before, after, gone, kept) {
+    const now = after || [];
+    if (!gone) return now[0] || null;
+    const shown = new Set(now);
+    if (shown.has(gone)) return gone;
+    if (kept) {
+        const key = groupKeyOf(gone);
+        const head = now.find(i => groupKeyOf(i) === key);
+        if (head) return head;
+    }
+    const was = before || [];
+    const at = was.indexOf(gone);
+    if (at >= 0) {
+        for (let i = at + 1; i < was.length; i++) if (shown.has(was[i])) return was[i];
+        for (let i = at - 1; i >= 0; i--) if (shown.has(was[i])) return was[i];
+    }
+    return now[0] || null;
+}
+
 /** @param {number} n @returns {string} */
 export function clearedText(n) {
     return n + " cleared";

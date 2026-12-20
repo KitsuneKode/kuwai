@@ -96,6 +96,34 @@ shell_scene() {
         elif index("kuwai.wallpaper-shader") then "shader wallpaper"
         else "" end'
 }
+mem_parts() {
+    local dir=$1 gl=unknown
+    if grep -qE 'libnvidia-(glcore|eglcore)' "$dir/maps" 2>/dev/null; then gl=NVIDIA
+    elif grep -qE 'libgallium|_dri\.so' "$dir/maps" 2>/dev/null; then gl=Mesa; fi
+    awk -v gl="$gl" '
+        /^[0-9a-f]+-[0-9a-f]+ / {
+            name = ""; for (i = 6; i <= NF; i++) name = name (i > 6 ? " " : "") $i
+            kind = (name == "" || name == "[anon]" || name == "[heap]") ? "native" : name ~ /:QtQml/ ? "js" : "other"
+            next
+        }
+        /^Anonymous:/ { kb[kind] += $2 }
+        /^Private_Dirty:/ { dirty += $2 }
+        END { printf "%d %d %d %d %s\n", kb["js"] / 1024, kb["native"] / 1024, kb["other"] / 1024, dirty / 1024, gl }' "$dir/smaps" 2>/dev/null
+}
+locked_since_start() {
+    local f
+    for f in "${XDG_STATE_HOME:-$HOME/.local/state}"/kuwai/memlog/*.jsonl; do
+        case $f in */hypr-*) continue ;; esac
+        grep -qF "\"pid\":$1," "$f" 2>/dev/null || continue
+        jq -e -s --argjson pid "$1" 'any(.[]; .pid == $pid and .counters.locked == 1)' "$f" >/dev/null 2>&1 && return 0
+    done
+    return 1
+}
+mem_line() {
+    local anon=$1 budget=$2 why=$3 js=$4 native=$5 libs=$6 dirty=$7 gl=$8 after=$9
+    printf '%s MiB (budget %s%s%s; QML/JS heap %s MiB, native heap and %s GL driver %s MiB, libraries %s MiB, private dirty %s MiB)' \
+        "$anon" "$budget" "$why" "${after:+, $after}" "$js" "$gl" "$native" "$libs" "$dirty"
+}
 scene=$(hyprctl layers -j 2>/dev/null | shell_scene "$pid" 2>/dev/null)
 anon=$(awk '/Pss_Anon/ {print int($2/1024)}' /proc/$pid/smaps_rollup 2>/dev/null)
 mem_why=""
@@ -103,7 +131,11 @@ if [ "$scene" = "video wallpaper" ]; then
     BUDGET=$((BUDGET + 750))
     mem_why=", includes 750 MiB for in-process video"
 fi
-if [ -n "$anon" ] && [ "$anon" -le "$BUDGET" ]; then ok "memory: ${anon} MiB (budget $BUDGET$mem_why)"; else bad "memory: ${anon:-?} MiB (budget $BUDGET$mem_why)"; fi
+read -r mem_js mem_native mem_libs mem_dirty mem_gl < <(mem_parts "/proc/$pid")
+mem_after=""
+locked_since_start "$pid" && mem_after="after a lock"
+mem_text=$(mem_line "${anon:-?}" "$BUDGET" "$mem_why" "${mem_js:-?}" "${mem_native:-?}" "${mem_libs:-?}" "${mem_dirty:-?}" "${mem_gl:-unknown}" "$mem_after")
+if [ -n "$anon" ] && [ "$anon" -le "$BUDGET" ]; then ok "memory: $mem_text"; else bad "memory: $mem_text"; fi
 unit_pss() {
     local procs=$1 proc=${2:-/proc} p v w n=0 kb=0 swap=0
     [ -r "$procs" ] || return 1

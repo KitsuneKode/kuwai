@@ -14,11 +14,33 @@ export function label(message) {
     return String(message || "Verification code").replace(/[:\s]+$/, "") || "Verification code";
 }
 
+const MISS = /\b(failed to match|no match|(did ?n[o']t|does ?n[o']t|not) match(ed)?|not recogni[sz]ed)\b/i;
+const AGAIN = /\b(again|too short|not cent(er|re)d)\b/i;
+
+/** @param {unknown} message @returns {boolean} */
+export function fingerMiss(message) {
+    const m = String(message || "");
+    return FINGER.test(m) && (MISS.test(m) || AGAIN.test(m));
+}
+
 /** @param {unknown} message @returns {string} */
 export function note(message) {
     const m = String(message || "").replace(/\s+/g, " ").trim();
     if (!m) return "";
-    return FINGER.test(m) ? "Touch the fingerprint sensor, or wait for the password" : m.slice(0, 96);
+    if (!FINGER.test(m)) return m.slice(0, 96);
+    if (MISS.test(m)) return "Fingerprint not recognised · try again";
+    return AGAIN.test(m) ? "Touch the sensor again" : "Touch the fingerprint sensor, or wait for the password";
+}
+
+/**
+ * @param {"failed" | "maxtries" | "error"} result
+ * @param {boolean} fingerOnly
+ * @returns {{ error: string, missed: boolean }}
+ */
+export function failure(result, fingerOnly) {
+    if (result === "error") return { error: fingerOnly ? "" : "Couldn't check the password. Try again", missed: false };
+    if (fingerOnly) return { error: result === "maxtries" ? "Fingerprint not recognised · enter your password" : "Fingerprint not recognised", missed: false };
+    return { error: result === "maxtries" ? "Too many tries" : "Incorrect password", missed: true };
 }
 
 /** @param {unknown} message @returns {number} */

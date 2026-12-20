@@ -14,6 +14,7 @@ import Quickshell.Io
 import qs.config
 import qs.components
 import "../../services/readline.mjs" as Readline
+import "lockCues.mjs" as Cues
 
 Column {
     id: entry
@@ -25,18 +26,25 @@ Column {
     property color accent: Theme.accent
     readonly property color onAccent: (0.2126 * accent.r + 0.7152 * accent.g + 0.0722 * accent.b) > 0.55 ? Theme.inkOnLight : "white"
     property bool capsLock: false
+    property string layoutName: ""
     readonly property bool capsShown: capsLock || !!(lock && lock.capsLock)
+    readonly property string line: Cues.pillLine({ checking: !!entry.lock.checking, note: entry.lock.note || "", error: entry.lock.error || "", caps: capsShown, layout: layoutName, finger: !!entry.lock.fingerReady, fingerSaid: entry.lock.fingerSaid || "" })
     Process {
         id: caps
         command: ["hyprctl", "devices", "-j"]
         stdout: StdioCollector {
             onStreamFinished: {
-                try { entry.capsLock = JSON.parse(text).keyboards.some(k => k.capsLock); } catch (e) {}
+                try {
+                    const cue = Cues.keyboardCue(JSON.parse(text));
+                    entry.capsLock = cue.caps;
+                    entry.layoutName = cue.layout;
+                } catch (e) {}
             }
         }
     }
     Timer { id: capsAsk; interval: 60; onTriggered: if (!caps.running) caps.running = true }
     Component.onCompleted: if (!preview) caps.running = true
+    onAskingChanged: if (asking && !preview) capsAsk.restart()
     // Any key in the field: the view keeps the pill up while you type.
     signal activity()
     function reclaim() {
@@ -94,7 +102,7 @@ Column {
             Accessible.role: Accessible.EditableText
             Accessible.passwordEdit: true
             Accessible.name: entry.placeholder
-            Accessible.description: entry.lock.checking ? "Checking" : entry.lock.error || (entry.capsShown ? "Caps Lock on" : "")
+            Accessible.description: entry.line.trim()
             onTextChanged: { if (text !== entry.lock.password) entry.lock.password = text; if (text.length && !Theme.reduceMotion) for (const w of lockDots.waves) w.restart(); }
             Row {
                 id: lockDots
@@ -184,7 +192,7 @@ Column {
         anchors.horizontalCenter: parent.horizontalCenter
         width: Math.min(implicitWidth, Theme.sp(Theme.lockPillW))
         elide: Text.ElideRight
-        text: entry.lock.checking ? (entry.lock.note || "Checking…") : entry.lock.error || (entry.capsShown ? "Caps Lock on" : entry.lock.fingerReady ? "Or touch the sensor" : " ")
+        text: entry.line
         size: Theme.tSub; weight: entry.lock.error ? Theme.wMedium : Theme.wRegular
         color: entry.lock.error ? Theme.redText : Qt.rgba(1, 1, 1, 0.7)
     }

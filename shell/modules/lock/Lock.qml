@@ -68,7 +68,7 @@ Scope {
     readonly property string flag: Paths.lockFlag
     function lock() {
         if (locked && !leaving) return;
-        password = ""; error = ""; checking = false; held = ""; note = ""; challenge = "";
+        password = ""; error = ""; checking = false; held = ""; note = ""; challenge = ""; fingerSaid = "";
         release.stop(); leaving = false;
         welcomeLater.stop();
         lockedAt = Date.now();
@@ -172,6 +172,9 @@ Scope {
     readonly property string pamFinger: Omarchy.lockPam.finger
     onPamFingerChanged: if (locked && !leaving && !talking) { enrolled.running = false; enrolled.running = true; }
     property bool fingerTurn: false
+    property bool gaveWord: false
+    property string fingerSaid: ""
+    Timer { id: fingerSaidFor; interval: 4000; onTriggered: root.fingerSaid = "" }
     property var pamRun: PamSession.session()
     function listen() {
         if (!fingers || !locked || leaving || lockLeft > 0 || talking) return;
@@ -181,8 +184,13 @@ Scope {
     }
     function startPam(finger) {
         fingerTurn = finger;
+        gaveWord = false;
         PamSession.begin(pamRun, finger);
         pam.start();
+    }
+    function answer(word) {
+        gaveWord = true;
+        pam.respond(word);
     }
     property string challenge: ""
     property string note: ""
@@ -191,18 +199,18 @@ Scope {
         if (leaving || password === "") return;
         if (lockLeft > 0) { password = ""; failures++; return; }
         if (challenge !== "") {
-            const answer = password;
+            const word = password;
             password = ""; challenge = ""; checking = true;
-            pam.respond(answer);
+            answer(word);
             return;
         }
         if (checking) return;
         error = "";
         missed = false;
         if (asked) {
-            const answer = password;
+            const word = password;
             asked = false; checking = true;
-            pam.respond(answer);
+            answer(word);
             return;
         }
         held = password;
@@ -226,13 +234,17 @@ Scope {
         config: root.fingerTurn ? root.pamFinger : root.pamPassword
         onActiveChanged: if (!active) root.afterAbort()
         onPamMessage: {
-            if (!responseRequired) { root.note = PamTurn.note(message); return; }
+            if (!responseRequired) {
+                root.note = PamTurn.note(message);
+                if (root.fingerTurn && PamTurn.fingerMiss(message)) { root.fingerSaid = root.note; fingerSaidFor.restart(); }
+                return;
+            }
             root.note = "";
             if (PamTurn.kind(message, responseVisible) === "password") {
                 if (root.held === "") { root.asked = true; root.checking = false; return; }
                 const p = root.held;
                 root.held = "";
-                respond(p);
+                root.answer(p);
                 return;
             }
             root.checking = false;
@@ -250,21 +262,22 @@ Scope {
             root.note = "";
             if (end === "unlock") {
                 root.password = "";
+                root.fingerSaid = "";
                 root.fails = 0; root.lockedUntil = 0; root.missed = false;
                 root.leaving = true;
                 release.restart();
-            } else if (result === PamResult.Error) {
-                root.password = "";
-                root.openAfter = null;
-                if (root.error === "") root.error = "Couldn't check the password. Try again";
-                fingerAgain.restart();
             } else {
+                const failed = PamTurn.failure(result === PamResult.Error ? "error" : result === PamResult.MaxTries ? "maxtries" : "failed", root.fingerTurn && !root.gaveWord);
                 root.password = "";
-                root.error = result === PamResult.MaxTries ? "Too many tries" : "Incorrect password";
-                root.missed = true;
                 root.openAfter = null;
-                root.failures++;
-                root.recount();
+                if (result === PamResult.Error) {
+                    if (root.error === "") root.error = failed.error;
+                } else {
+                    root.error = failed.error;
+                    root.missed = failed.missed;
+                    root.failures++;
+                    root.recount();
+                }
                 fingerAgain.restart();
             }
         }

@@ -30,6 +30,8 @@
     "shell/modules/island/state.mjs",
     "shell/modules/island/wheelFlick.mjs",
     "shell/modules/lock/greeterLook.mjs",
+    "shell/modules/lock/lockCues.mjs",
+    "shell/modules/lock/lockSharp.mjs",
     "shell/modules/notes/blocks.mjs",
     "shell/modules/notes/code.mjs",
     "shell/modules/notes/notes.mjs",

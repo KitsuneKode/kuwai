@@ -144,7 +144,83 @@ def test_a_unit_with_nothing_readable_reports_nothing(tmp_path):
 
 def test_the_shell_budget_line_stays_beside_the_whole_unit_line():
     source = (ROOT / "bin/kuwai-check").read_text()
-    budget = source.index('ok "memory: ${anon} MiB (budget $BUDGET$mem_why)"')
+    budget = source.index('ok "memory: $mem_text"')
     whole = source.index("memory with helpers: %s MiB PSS across %s processes in kuwai-shell.service")
     assert budget < whole
     assert "BUDGET" not in source[whole:source.index("\n", whole)]
+
+
+def test_the_budget_still_judges_all_anonymous_memory_and_stays_450():
+    source = (ROOT / "bin/kuwai-check").read_text()
+    assert "BUDGET=${KUWAI_MEM_BUDGET_MB:-450}" in source
+    assert "anon=$(awk '/Pss_Anon/ {print int($2/1024)}' /proc/$pid/smaps_rollup 2>/dev/null)" in source
+    assert 'if [ -n "$anon" ] && [ "$anon" -le "$BUDGET" ]; then ok "memory: $mem_text"; else bad "memory: $mem_text"; fi' in source
+
+
+def helper(name, *args, env=None):
+    source = (ROOT / "bin/kuwai-check").read_text()
+    function = re.search(r"^" + name + r"\(\) \{.*?^\}", source, re.M | re.S).group()
+    return subprocess.run(["bash", "-c", function + '\n' + name + ' "$@"', "bash", *map(str, args)],
+                          text=True, capture_output=True, env={"PATH": "/usr/bin:/bin", **(env or {})})
+
+
+SMAPS = """\
+55e000000000-55e000100000 rw-p 00000000 00:00 0                          [heap]
+Anonymous:         20480 kB
+Private_Dirty:     20480 kB
+7f0000000000-7f0004000000 rw-p 00000000 00:00 0
+Anonymous:        307200 kB
+Private_Dirty:    307200 kB
+7f1000000000-7f1002000000 rw-s 00000000 00:01 42                         /memfd:JSGCHeap:QtQml (deleted)
+Anonymous:         36864 kB
+Private_Dirty:     36864 kB
+7f1100000000-7f1100100000 rw-s 00000000 00:01 43                         /memfd:JITCode:QtQml (deleted)
+Anonymous:          2048 kB
+Private_Dirty:      2048 kB
+7f1200000000-7f1200100000 rw-p 00000000 08:01 99                         /usr/lib/libnvidia-glcore.so.620.85.02
+Anonymous:          3072 kB
+Private_Dirty:      3072 kB
+"""
+
+
+def test_memory_parts_split_the_qml_heap_from_native_and_driver_memory(tmp_path):
+    proc = tmp_path / "proc"
+    proc.mkdir()
+    (proc / "smaps").write_text(SMAPS)
+    (proc / "maps").write_text("7f1200000000-7f1200100000 r-xp 00000000 08:01 99 /usr/lib/libnvidia-glcore.so.620.85.02\n"
+                                "7f1300000000-7f1300100000 r-xp 00000000 08:01 98 /usr/lib/libgallium-26.3.2.so\n")
+    done = helper("mem_parts", proc)
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.split() == ["38", "320", "3", "361", "NVIDIA"]
+
+
+def test_memory_parts_name_mesa_or_nothing_when_no_nvidia_driver_is_mapped(tmp_path):
+    proc = tmp_path / "proc"
+    proc.mkdir()
+    (proc / "smaps").write_text(SMAPS)
+    (proc / "maps").write_text("7f1300000000-7f1300100000 r-xp 00000000 08:01 98 /usr/lib/libgallium-26.3.2.so\n")
+    assert helper("mem_parts", proc).stdout.split()[-1] == "Mesa"
+    (proc / "maps").write_text("")
+    assert helper("mem_parts", proc).stdout.split()[-1] == "unknown"
+
+
+def test_a_lock_since_start_is_read_from_this_shells_own_memory_samples(tmp_path):
+    logs = tmp_path / "kuwai/memlog"
+    logs.mkdir(parents=True)
+    env = {"XDG_STATE_HOME": str(tmp_path)}
+    (logs / "a.jsonl").write_text(json.dumps({"pid": 42, "counters": {"locked": 0}}, separators=(",", ":")) + "\n")
+    (logs / "hypr-b.jsonl").write_text(json.dumps({"pid": 42, "counters": {"locked": 1}}, separators=(",", ":")) + "\n")
+    (logs / "c.jsonl").write_text(json.dumps({"pid": 7, "counters": {"locked": 1}}, separators=(",", ":")) + "\n")
+    assert helper("locked_since_start", 42, env=env).returncode == 1
+    with (logs / "a.jsonl").open("a") as f:
+        f.write(json.dumps({"pid": 42, "counters": {"locked": 1}}, separators=(",", ":")) + "\n")
+    assert helper("locked_since_start", 42, env=env).returncode == 0
+    assert helper("locked_since_start", 420, env=env).returncode == 1
+
+
+def test_the_memory_line_names_every_part_and_the_lock():
+    line = helper("mem_line", 393, 450, "", 38, 325, 15, 416, "NVIDIA", "after a lock").stdout
+    assert line == ("393 MiB (budget 450, after a lock; QML/JS heap 38 MiB, native heap and NVIDIA GL driver 325 MiB,"
+                    " libraries 15 MiB, private dirty 416 MiB)")
+    plain = helper("mem_line", 200, 1200, ", includes 750 MiB for in-process video", 30, 150, 10, 190, "Mesa", "").stdout
+    assert plain.startswith("200 MiB (budget 1200, includes 750 MiB for in-process video; QML/JS heap 30 MiB")

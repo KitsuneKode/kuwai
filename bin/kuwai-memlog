@@ -115,12 +115,14 @@ def main():
     parser.add_argument('--caffeine', choices=('yes','no'))
     parser.add_argument('--saver-style', choices=('still','dusk','borealis','night','live','flow','photos','unknown'))
     parser.add_argument('--saver-dark', choices=('yes','no'))
+    parser.add_argument('--trigger', choices=('periodic','start','lock','unlock'), default='periodic')
     parser.add_argument('counters',nargs=7,type=int)
     args=parser.parse_args()
     sample=collect(os.getppid())
     sample['configId']=hashlib.sha256(args.config.encode()).hexdigest()[:12]
     sample['renderLoop']=args.render_loop
     sample['outputs']=args.outputs
+    sample['trigger']=args.trigger
     activity={'saverVisible':None if args.saver_visible is None else args.saver_visible=='yes',
               'displaysOff':None if args.displays_off is None else args.displays_off=='yes',
               'wallpaper':args.wallpaper_state}

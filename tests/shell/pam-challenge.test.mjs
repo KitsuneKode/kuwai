@@ -7,7 +7,8 @@ test("the lock gives the password only to a password prompt, and asks any other"
   const src = read("shell/modules/lock/Lock.qml");
   expect(src).toMatch(/PamTurn\.kind\(message, responseVisible\) === "password"\) \{\s*if \(root\.held === ""\) \{ root\.asked = true/);
   expect(src).toMatch(/root\.challenge = PamTurn\.label\(message\)/);
-  expect(src).toMatch(/if \(challenge !== ""\) \{[\s\S]*?pam\.respond\(answer\);/);
+  expect(src).toMatch(/if \(challenge !== ""\) \{[\s\S]*?answer\(word\);/);
+  expect(src).toMatch(/function answer\(word\) \{\s*gaveWord = true;\s*pam\.respond\(word\);\s*\}/);
   expect(src).not.toMatch(/answers\+\+ === 0/);
 });
 
