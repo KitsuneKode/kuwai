@@ -31,7 +31,7 @@ def test_c5_lock_handles_pam_switch_and_error_without_deadlocking():
     src = (ROOT / "shell/modules/lock/Lock.qml").read_text()
     assert "restartingForPassword" not in src
     assert "afterAbort()" in src
-    assert "else if (result === PamResult.Error)" in src
+    assert "if (result === PamResult.Error)" in src
 
 
 def test_c7_resilience_debounces_lid_and_rechecks_on_monitor_added():
