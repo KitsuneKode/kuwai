@@ -10,8 +10,8 @@ is listed here.
 ### SSH agent choice
 - `kuwai ssh-agent bitwarden` points ssh and git at Bitwarden's SSH agent
   (`1password` and `none` too; `gcr`, GNOME Keyring's, stays the default).
-  It applies to apps opened after the change and survives logins. Until the
-  agent starts, ssh falls back to the keys in `~/.ssh`.
+  Open a new terminal after switching. `none` leaves the choice to your next
+  login session. Until the agent starts, ssh falls back to keys in `~/.ssh`.
 - `kuwai doctor` says when the chosen agent isn't listening (with where to
   turn it on), or when the shell you run it in still uses the old one.
 - Locking and unlocking now tell logind (`LockedHint`), so apps that lock with

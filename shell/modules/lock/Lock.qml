@@ -34,7 +34,7 @@ Scope {
     property bool locked: false
     signal brightnessUpdate(string output, real value, string error)
     onLockedChanged: { Saver.locked = locked; if (locked) Account.load(); syncBrightnessFeed(); }
-    onSecureChanged: if (secure) clearRecoverStamp()
+    onSecureChanged: if (secure) { clearRecoverStamp(); lockedHint(true); }
     readonly property string face: Account.face
     readonly property int faceStamp: Account.faceStamp
     readonly property string name: Account.name
@@ -78,15 +78,26 @@ Scope {
         recount();
         enrolled.running = true;
         lockMarker.request(true);
-        lockedHint(true);
         locked = true;
         fading = false;
         // Type the password in your first layout, not whatever was last on.
         Quickshell.execDetached(["hyprctl", "switchxkblayout", "all", "0"]);
     }
     function lockedHint(on) {
-        Quickshell.execDetached(["busctl", "call", "org.freedesktop.login1", "/org/freedesktop/login1/session/auto",
-            "org.freedesktop.login1.Session", "SetLockedHint", "b", on ? "true" : "false"]);
+        if (Quickshell.env("KUWAI_SANDBOX_SESSION")) return;
+        hint.wanted = on;
+        if (hint.running || hint.sent === on) return;
+        hint.sent = on;
+        hint.command = ["busctl", "--system", "--timeout=2s", "call", "org.freedesktop.login1", "/org/freedesktop/login1/session/auto",
+            "org.freedesktop.login1.Session", "SetLockedHint", "b", on ? "true" : "false"];
+        hint.running = true;
+    }
+    Process {
+        id: hint
+        property bool wanted: false
+        property bool sent: false
+        onRunningChanged: if (!running && wanted !== sent) Qt.callLater(flush)
+        function flush() { root.lockedHint(wanted); }
     }
     function clearRecoverStamp() {
         Quickshell.execDetached(["rm", "-f", "--", Paths.runtime + "/kuwai/lock-recover"]);
@@ -94,9 +105,9 @@ Scope {
     function unlocked() {
         fingerAgain.stop();
         lockMarker.request(false);
-        lockedHint(false);
         clearRecoverStamp();
         locked = false;
+        lockedHint(false);
     }
     LockMarker { id: lockMarker; path: root.flag }
     // Started (or restarted after a crash) while the flag says locked: lock again.

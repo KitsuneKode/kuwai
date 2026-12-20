@@ -1,5 +1,7 @@
 import json
+import os
 import shutil
+import socket
 import subprocess
 import sys
 from pathlib import Path
@@ -222,9 +224,34 @@ exit 1
         assert report["journal"] == ["inhibitor degraded"] and report["shell_log"] == ["Failed to load"]
 
 
-def ssh_check(tmp_path, choice=None, sock=None, current=None):
-    import os
-    import socket as so
+def test_only_a_working_sibling_launcher_is_dev_linked(tmp_path):
+    env = world(tmp_path)
+    state = tmp_path / ".local/state/kuwai"
+    state.mkdir(parents=True)
+    (state / "channel").write_text("stable")
+    repo = tmp_path / "Projects/kittymux"
+    (repo / ".git").mkdir(parents=True)
+    (repo / "bin").mkdir()
+    target = repo / "bin/kirx-mcp"
+    fake(target, "exit 1")
+    link = tmp_path / ".local/bin/kirx-mcp"
+    link.parent.mkdir()
+    link.symlink_to(target)
+
+    def integrity():
+        return next(c for c in json.loads(doctor(env, "--json").stdout)["checks"] if c["id"] == "channel-integrity")
+
+    assert integrity()["status"] == "ok" and "dev-linked" in integrity()["message"]
+    target.chmod(0o600)
+    assert integrity()["status"] == "bad"
+    target.chmod(0o700)
+    providers = tmp_path / ".config/kuwai/providers"
+    providers.mkdir(parents=True)
+    (providers / "unsafe.json").write_text(json.dumps({"command": [str(link)]}))
+    assert integrity()["status"] == "bad" and "unsafe.json" in integrity()["message"]
+
+
+def ssh_check(tmp_path, choice=None, sock=None, current=None, listening=True):
     env = world(tmp_path)
     state = tmp_path / ".local/state/kuwai"
     state.mkdir(parents=True, exist_ok=True)
@@ -234,11 +261,13 @@ def ssh_check(tmp_path, choice=None, sock=None, current=None):
     if sock:
         path = tmp_path / sock
         path.parent.mkdir(parents=True, exist_ok=True)
-        server = so.socket(so.AF_UNIX)
+        server = socket.socket(socket.AF_UNIX)
         here = os.getcwd()
         os.chdir(path.parent)
         try:
             server.bind(path.name)
+            if listening:
+                server.listen()
         finally:
             os.chdir(here)
     if current:
@@ -281,3 +310,8 @@ def test_ssh_agent_stale_shell_warns(tmp_path):
 def test_ssh_agent_none_is_ok(tmp_path):
     item = ssh_check(tmp_path, "none")
     assert item["status"] == "ok"
+
+
+def test_ssh_agent_stale_socket_is_not_a_listener(tmp_path):
+    path = ".1password/agent.sock"
+    assert ssh_check(tmp_path, "1password", path, path, listening=False)["status"] == "warn"

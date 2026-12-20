@@ -4,6 +4,7 @@ import json
 import os
 import shlex
 import shutil
+import socket
 import sys
 import tempfile
 from pathlib import Path
@@ -161,11 +162,25 @@ def channel_integrity(live=None):
             return False
         return any(word.startswith(("/", "~/")) and misplaced(Path(word).expanduser()) for word in words)
 
+    def sibling_kirx(link):
+        try:
+            target = link.resolve(strict=True)
+            repo = target.parent.parent
+            return (target == repo / "bin/kirx-mcp" and repo.name in ("kittymux", "kirx")
+                    and repo.parent == (home / "Projects").resolve() and (repo / ".git").exists()
+                    and not (repo / "bin/kuwai").exists() and (not dev or not target.is_relative_to(Path(dev).resolve()))
+                    and target.is_file() and os.access(target, os.X_OK))
+        except (OSError, RuntimeError, ValueError):
+            return False
+
     problems = []
+    linked = False
     for name in ("kuwai", "kirx-mcp"):
         link = home / ".local/bin" / name
         if link.is_symlink():
-            if misplaced(link) or not link.exists():
+            if name == "kirx-mcp" and sibling_kirx(link):
+                linked = True
+            elif misplaced(link) or not link.exists():
                 problems.append(name)
         elif link.is_file() and link.stat().st_size <= 16384 and references_dev(read(link)):
             problems.append(name)
@@ -187,7 +202,7 @@ def channel_integrity(live=None):
     if problems:
         return check("channel-integrity", "bad", "Stale or development references in " + ", ".join(problems),
                      "Point these launchers and providers at the stable installation")
-    return check("channel-integrity", "ok", "Stable launchers and providers")
+    return check("channel-integrity", "ok", "Stable launchers and providers" + ("; kirx-mcp dev-linked" if linked else ""))
 
 
 def session():
@@ -310,7 +325,7 @@ def support_report(args):
     known = set(("distro hyprland quickshell pipewire tesseract pipewire.service xdg-desktop-portal.service "
                  "xdg-desktop-portal-hyprland.service reaper-overlay kirx-mcp shuush kura greeter stack qt "
                  "config notifications notify-send kuwai-notify focus shell limits compile kuwai-feeds.service "
-                 "kuwai-clipboard.service zapzap channel channel-integrity").split())
+                 "kuwai-clipboard.service zapzap channel channel-integrity ssh-agent").split())
     items = doctor.get("checks")
     for item in items if isinstance(items, list) else []:
         if not isinstance(item, dict) or not isinstance(item.get("id"), str) or item["id"] not in known:
@@ -369,8 +384,21 @@ SSH_AGENTS = {
 }
 
 
+def listening(path):
+    try:
+        with socket.socket(socket.AF_UNIX) as client:
+            client.settimeout(0.25)
+            fd = os.open(path, os.O_PATH)
+            try:
+                client.connect(f"/proc/self/fd/{fd}")
+            finally:
+                os.close(fd)
+        return True
+    except OSError:
+        return False
+
+
 def ssh_agent():
-    """Whether the agent `kuwai ssh-agent` points ssh at is actually listening."""
     choice = ""
     for line in read(state_home() / "kuwai" / "state").splitlines():
         if line.startswith("ssh_agent="):
@@ -385,12 +413,12 @@ def ssh_agent():
     home = Path(os.environ.get("HOME", "~")).expanduser()
     run_dir = Path(os.environ.get("XDG_RUNTIME_DIR") or "/run/user/%d" % os.getuid())
     live = next((s for s in sockets(home, run_dir) if s.is_socket()), None)
-    if not live:
+    if not live or not listening(live):
         yield check("ssh-agent", "warn", f"{name}'s agent is not listening; ssh falls back to the keys in ~/.ssh", fix)
         return
     current = os.environ.get("SSH_AUTH_SOCK", "")
-    if current and Path(current) != live:
-        yield check("ssh-agent", "warn", f"{name}'s agent is up, but this shell still uses {current}",
+    if not current or Path(current) != live:
+        yield check("ssh-agent", "warn", f"{name}'s agent is up, but this shell isn't using it",
                     "open a new terminal, or log out and back in")
         return
     yield check("ssh-agent", "ok", f"{name} ({live})")

@@ -234,15 +234,16 @@ cmd_motion() {
 }
 
 cmd_ssh_agent() {
+    local choice
+    if [ "$#" -gt 1 ]; then echo "usage: kuwai ssh-agent [gcr|bitwarden|1password|none]" >&2; return 2; fi
     case ${1:-} in
-        "") echo "choice: $(state_get ssh_agent || true)$([ -z "$(state_get ssh_agent)" ] && echo "gcr (default)")  ·  this shell: ${SSH_AUTH_SOCK:-unset}"; return 0 ;;
-        gcr) state_set ssh_agent "" ;;
-        bitwarden|1password|none) state_set ssh_agent "$1" ;;
+        "") choice=$(state_get ssh_agent || true)
+            echo "choice: ${choice:-gcr (default)}  ·  this shell: ${SSH_AUTH_SOCK:-unset}"; return 0 ;;
+        gcr|bitwarden|1password|none) state_set ssh_agent "$1" ;;
         *) echo "usage: kuwai ssh-agent [gcr|bitwarden|1password|none]" >&2; return 2 ;;
     esac
-    if live; then
-        hyprctl reload >/dev/null
-        hyprctl dispatch "hl.dsp.exec_cmd('dbus-update-activation-environment --systemd SSH_AUTH_SOCK')" >/dev/null 2>&1
+    if [ "$1" != none ] && live && hyprctl reload >/dev/null &&
+        hyprctl dispatch "hl.dsp.exec_cmd('dbus-update-activation-environment --systemd SSH_AUTH_SOCK')" >/dev/null 2>&1; then
         echo "ssh agent: $1 (apps and terminals opened from now on; open ones keep the old agent)"
     else
         echo "ssh agent: $1 (from the next login)"
@@ -500,7 +501,9 @@ cmd_doctor() {
     auth_audit
     n=$(faillock --user "$USER" 2>/dev/null | grep -c ' V$'); deny=$(sed -nE 's/^\s*deny\s*=\s*([0-9]+).*/\1/p' /etc/security/faillock.conf); deny=${deny:-3}
     [ "${n:-0}" -ge "$deny" ] && bad "account locked by faillock ($n/$deny failed tries): faillock --user $USER --reset" || ok "faillock: ${n:-0}/$deny recent failed tries"
-    [ -S "${XDG_RUNTIME_DIR:-/run/user/$UID}/gcr/ssh" ] && ok "ssh agent socket" || note "no ssh agent socket"
+    if [ -z "$(state_get ssh_agent)" ]; then
+        if [ -S "${XDG_RUNTIME_DIR:-/run/user/$UID}/gcr/ssh" ]; then ok "ssh agent socket"; else note "no ssh agent socket"; fi
+    fi
     if command -v gnome-keyring-daemon >/dev/null 2>&1; then
         local kcnt=0 ksvc="${XDG_DATA_HOME:-$HOME/.local/share}/dbus-1/services/org.freedesktop.secrets.service"
         kcnt=$(pgrep -u "$USER" -cx gnome-keyring-d 2>/dev/null || echo 0)

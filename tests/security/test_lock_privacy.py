@@ -35,10 +35,12 @@ def test_the_login_screen_never_shows_greetds_own_error_text():
 def test_logind_hears_the_session_lock_and_unlock():
     """Apps that lock with the screen (a password manager's vault timeout) ask logind, not kuwai."""
     src = (ROOT / "shell/modules/lock/Lock.qml").read_text()
-    lock = src[src.index("    function lock() {"):src.index("    function clearRecoverStamp()")]
+    lock = src[src.index("    onSecureChanged:"):src.index("    function clearRecoverStamp()")]
     unlock = src[src.index("    function unlocked() {"):src.index("    LockMarker {")]
     assert "lockedHint(true);" in lock and "lockedHint(false);" not in lock
     assert "lockedHint(false);" in unlock and "lockedHint(true);" not in unlock
     hint = src[src.index("    function lockedHint(on) {"):src.index("    function clearRecoverStamp()")]
     assert '"/org/freedesktop/login1/session/auto"' in hint and '"SetLockedHint", "b"' in hint
-    assert "execDetached" in hint, "a slow logind must never hold up the lock"
+    assert "onSecureChanged: if (secure)" in lock and "KUWAI_SANDBOX_SESSION" in hint
+    assert "hint.running = true" in hint and "--timeout=2s" in hint and "execDetached" not in hint
+    assert "wanted !== sent" in hint and "root.lockedHint(wanted)" in hint

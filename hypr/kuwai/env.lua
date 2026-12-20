@@ -39,7 +39,7 @@ local ssh_sock = require("kuwai.sshagent").socket(
 	K.state["ssh_agent"],
 	K.home,
 	K.runtime,
-	K.exists,
+	function(path) return os.execute("test -S " .. K.q(path)) end,
 	K.exists("/usr/lib/systemd/user/gcr-ssh-agent.socket")
 )
 if ssh_sock then

@@ -28,6 +28,9 @@ function M.socket(choice, home, runtime, exists, gcr_installed)
 		list = M.sockets.gcr
 	end
 	local paths = list(home, runtime)
+	if #paths == 1 then
+		return paths[1]
+	end
 	for _, p in ipairs(paths) do
 		if exists(p) then
 			return p
