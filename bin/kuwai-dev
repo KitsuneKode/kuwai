@@ -1,0 +1,235 @@
+#!/usr/bin/env -S python3 -I
+"""Inspect developer workloads, switch Git worktrees and arrange the active workspace."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+HERE = Path(__file__).resolve().parent
+FIT = {"half": "colresize 0.5", "wide": "colresize 0.666667", "focus": "fit active",
+       "grow": "fit expand", "visible": "fit visible", "all": "fit all"}
+
+
+def read(*args, timeout=3):
+    try:
+        return subprocess.run(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL, timeout=timeout, check=True).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def hypr(what, kind):
+    raw = read("hyprctl", "-j", what)
+    try:
+        result = json.loads(raw or b"null")
+    except (ValueError, UnicodeError):
+        return None
+    return result if isinstance(result, kind) else None
+
+
+def worktrees(directory):
+    data = read("git", "--no-optional-locks", "-C", directory, "worktree", "list", "--porcelain", "-z")
+    if data is None:
+        raise ValueError("Choose a Git repository with -C PATH.")
+    rows = []
+    for entry in data.split(b"\0\0"):
+        fields = dict(os.fsdecode(line).partition(" ")[::2] for line in entry.split(b"\0"))
+        if "worktree" not in fields or "bare" in fields:
+            continue
+        path = Path(fields["worktree"])
+        branch = fields.get("branch", "").removeprefix("refs/heads/")
+        rows.append({"path": str(path), "branch": branch, "head": fields.get("HEAD", "")[:10],
+                     "available": "prunable" not in fields and path.is_dir()})
+    return rows
+
+
+def select(rows, query, directory):
+    if not query:
+        target = Path(directory).resolve()
+        choices = [r for r in rows if target.is_relative_to(Path(r["path"]).resolve())]
+        choices = sorted(choices, key=lambda r: len(r["path"]), reverse=True)[:1]
+    else:
+        choices = [r for r in rows if r["branch"] == query or r["path"] == query]
+        if not choices:
+            choices = [r for r in rows if Path(r["path"]).name == query or r["head"] == query]
+    if len(choices) != 1:
+        raise ValueError("No unique worktree. Use the full branch or absolute path from 'kuwai dev list'.")
+    if not choices[0]["available"]:
+        raise ValueError("That worktree is no longer on disk.")
+    return choices[0]
+
+
+def pick(rows):
+    choices = [r for r in rows if r["available"]]
+    if not choices:
+        raise ValueError("There are no available worktrees.")
+    if not shutil.which("fzf"):
+        raise ValueError("Install fzf or use 'kuwai dev list' and 'kuwai dev open BRANCH'.")
+    lines = [f"{n}\t{clean(r['branch'] or r['head'])}  {clean(r['path'])}" for n, r in enumerate(choices)]
+    run = subprocess.run(["fzf", "--no-multi", "--delimiter=\t", "--with-nth=2..",
+                          "--prompt=Worktree > ", "--layout=reverse", "--height=60%"],
+                         env={k: v for k, v in os.environ.items() if not k.startswith("FZF_")},
+                         input="\n".join(lines) + "\n", text=True, stdout=subprocess.PIPE)
+    if run.returncode in (1, 130):
+        return None
+    answer = run.stdout.rstrip("\n")
+    if run.returncode or answer not in lines:
+        raise ValueError("No worktree was selected.")
+    return choices[lines.index(answer)]
+
+
+def app_id(path):
+    return "kuwai-dev-" + hashlib.sha256(os.fsencode(os.path.realpath(path))).hexdigest()[:20]
+
+
+def terminal(path):
+    clients = hypr("clients", list)
+    if clients is None:
+        raise ValueError("Can’t check running terminals. Is Hyprland available?")
+    ident = app_id(path)
+    matches = [w for w in clients if isinstance(w, dict) and (w.get("initialClass") or w.get("class")) == ident
+               and w.get("mapped") and not w.get("hidden")]
+    if matches:
+        address = matches[0].get("address")
+        if not isinstance(address, str) or not re.fullmatch(r"0x[0-9a-fA-F]+", address):
+            raise ValueError("Couldn’t verify the terminal window.")
+        return "Focus terminal", ["hyprctl", "dispatch", f"hl.dsp.focus({{window = 'address:{address}'}})"]
+    preferred = os.environ.get("KUWAI_TERMINAL") or "kitty"
+    if Path(preferred).name == "kitty" and shutil.which(preferred):
+        app = [preferred, "--class", ident, "--directory", path]
+    else:
+        app = [str(HERE / "kuwai-term"), "--dir", path]
+    return "Open terminal", [str(HERE / "kuwai-launch"), "--slice", "app-kuwai-dev.slice", "--", *app]
+
+
+def fit(mode):
+    workspace = hypr("activeworkspace", dict) or {}
+    win = hypr("activewindow", dict) or {}
+    if workspace.get("tiledLayout") != "scrolling":
+        raise ValueError("Choose a scrolling workspace first.")
+    if (not win.get("mapped") or win.get("floating") or win.get("fullscreen") or workspace.get("hasfullscreen")
+            or (win.get("workspace") or {}).get("id") != workspace.get("id")):
+        raise ValueError("Focus a tiled window outside fullscreen first.")
+    messages = [FIT[mode]]
+    if mode in ("wide", "half"):
+        messages.append("fit_into_view")
+    return ["hyprctl", "--batch", " ; ".join(f'dispatch hl.dsp.layout("{m}")' for m in messages)]
+
+
+def cpu_sample():
+    data = Path("/proc/stat").read_text().splitlines()[0].split()
+    ticks = [int(v) for v in data[1:9]]
+    return sum(ticks), ticks[3] + ticks[4]
+
+
+def pressure(topic):
+    try:
+        line = Path("/proc/pressure", topic).read_text().splitlines()[0]
+        return float(line.split("avg10=")[1].split()[0])
+    except (OSError, ValueError, IndexError):
+        return None
+
+
+def status():
+    before = cpu_sample()
+    props = read("systemctl", "--user", "show", "app-t3code-agents.slice",
+                 "-p", "LoadState", "-p", "MemoryCurrent", "-p", "MemorySwapCurrent", "-p", "TasksCurrent")
+    counters = dict(line.partition("=")[::2] for line in (props or b"").decode(errors="replace").splitlines())
+    def counter(key):
+        v = counters.get(key, "")
+        return int(v) if counters.get("LoadState") == "loaded" and v.isdigit() and int(v) < 2**63 else None
+    events = read("journalctl", "-b", "-u", "systemd-oomd.service", "-o", "cat", "-q", "--no-pager",
+                  "--grep=^Marked .*/t3code-[^/ ]+[.]scope for killing due to memory pressure")
+    ws = hypr("activeworkspace", dict) or {}
+    time.sleep(0.25)
+    after = cpu_sample()
+    delta = after[0] - before[0]
+    cpu = round(100 * (1 - (after[1] - before[1]) / delta), 1) if delta > 0 else None
+    return {"cpuPercent": cpu, "stallPercent10s": {name: pressure(name) for name in ("cpu", "memory", "io")},
+            "agents": {"memoryBytes": counter("MemoryCurrent"), "swapBytes": counter("MemorySwapCurrent"),
+                       "tasks": counter("TasksCurrent"),
+                       "pressureStopsRecorded": None if events is None else sum(
+                           line.startswith(b"Marked ") and b"/t3code-" in line for line in events.splitlines())},
+            "workspace": {k: ws.get(k) for k in ("id", "tiledLayout", "windows")}}
+
+
+def clean(text):
+    return "".join(c if c.isprintable() else "?" for c in str(text)) if text is not None else "unknown"
+
+
+def describe(report):
+    def pct(n):
+        return "unknown" if n is None else f"{n:g}%"
+    def mem(n):
+        return "unknown" if n is None else f"{n / 2**30:.1f} GiB"
+    s, w, a = report["stallPercent10s"], report["workspace"], report["agents"]
+    unit = "window" if w['windows'] == 1 else "windows"
+    print(f"Workspace {clean(w['id'])} · {clean(w['tiledLayout'])} · {clean(w['windows'])} {unit}")
+    print(f"CPU busy {pct(report['cpuPercent'])} · 10s stalls   CPU {pct(s['cpu'])}   memory {pct(s['memory'])}   I/O {pct(s['io'])}")
+    print(f"T3 agents   RAM {mem(a['memoryBytes'])}   swap {mem(a['swapBytes'])}   tasks {clean(a['tasks'])}")
+    print(f"T3 memory-pressure stops recorded this boot   {clean(a['pressureStopsRecorded'])}")
+
+
+def main():
+    p = argparse.ArgumentParser(prog="kuwai dev", description=__doc__)
+    p.add_argument("-C", dest="directory", default=".", metavar="PATH", help="Git repository to use")
+    sub = p.add_subparsers(dest="action")
+    for name in ("status", "list"):
+        sub.add_parser(name).add_argument("--json", action="store_true")
+    pick_cmd = sub.add_parser("pick", help="Choose a worktree with fzf")
+    pick_cmd.add_argument("--preview", action="store_true")
+    op = sub.add_parser("open", help="Open a worktree terminal or focus its existing Kitty window")
+    op.add_argument("worktree", nargs="?")
+    op.add_argument("--preview", action="store_true")
+    size = sub.add_parser("fit", help="Arrange the focused scrolling workspace")
+    size.add_argument("mode", choices=FIT)
+    size.add_argument("--preview", action="store_true")
+    args = p.parse_args()
+    if args.action in (None, "status"):
+        report = status()
+        return print(json.dumps(report)) if getattr(args, "json", False) else describe(report)
+    if args.action == "fit":
+        command = fit(args.mode)
+        label = "Apply " + args.mode + " to the focused scrolling workspace"
+    else:
+        rows = worktrees(args.directory)
+        if args.action == "list":
+            if args.json:
+                return print(json.dumps(rows))
+            for row in rows:
+                name = row["branch"] or row["head"]
+                print(f"{clean(name)}  {clean(row['path'])}" + ("" if row["available"] else "  (missing)"))
+            return
+        row = pick(rows) if args.action == "pick" else select(rows, args.worktree, args.directory)
+        if not row:
+            return
+        label, command = terminal(row["path"])
+        label += " · " + clean(row["path"])
+    if args.preview:
+        return print(label)
+    if command[0] == "hyprctl":
+        result = read(*command)
+        if not result or not re.fullmatch(rb"(?:ok\s*)+", result.strip()):
+            raise ValueError("Hyprland didn’t confirm the action.")
+    else:
+        child = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL, start_new_session=True)
+        try:
+            if child.wait(timeout=0.3):
+                raise ValueError("Terminal failed to start. Check your terminal setting.")
+        except subprocess.TimeoutExpired:
+            pass
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, OSError) as exc:
+        print("kuwai dev: " + clean(exc), file=sys.stderr)
+        sys.exit(1)

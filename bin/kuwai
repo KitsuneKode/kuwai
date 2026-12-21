@@ -24,6 +24,7 @@ command goes to the shell half, bin/kuwai-ctl (channel, promote, bar, notifs, ti
   kuwai gpu [auto|nvidia|intel]   renderer for the next login (Docked · Balanced · Battery)
   kuwai gpu sync [stock|workaround|report|cancel|reset]  compare hybrid GPU sync for one login
   kuwai ssh-agent [gcr|bitwarden|1password|none]  which agent ssh and git use (SSH_AUTH_SOCK)
+  kuwai dev [status|list|pick|open|fit] inspect workload pressure, switch worktrees or arrange columns
   kuwai work -- COMMAND [ARGS]   run a heavy build or test in a separate resource group
   kuwai sleep [check]             sleep (suspend-then-hibernate on battery when set up)
   kuwai rescue                    password prompt, clipboard, island, idle: back to working
@@ -849,6 +850,7 @@ case ${1:-info} in
     motion) shift; cmd_motion "$@" ;;
     gpu) shift; cmd_gpu "$@" ;;
     ssh-agent) shift; cmd_ssh_agent "$@" ;;
+    dev) shift; exec "$HERE/kuwai-dev" "$@" ;;
     work)
         shift
         if [ "${1:-}" != -- ] || [ "$#" -lt 2 ]; then
