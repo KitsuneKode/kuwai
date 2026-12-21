@@ -4,6 +4,7 @@ import {
     arrangeStacks, stackOf, nextFront, stackDwell, stackTurns, calmTone, tour, turn,
     STACK_PRIORITY_MS, STACK_ROUTINE_MS
 } from "../../shell/modules/island/islandCarousel.mjs";
+import { functions } from "../helpers/qml.mjs";
 import { surface } from "../helpers/surfaces.mjs";
 
 const split = surface("shell/modules/island/IslandSplit.qml");
@@ -185,4 +186,27 @@ describe("a shared turn for left, right and the narrow fallback", () => {
         expect(turn({0:pair("music","updates")},{},[],0,"always")).toEqual({side:0,key:"updates"});
         expect(turn(stacks,{1:["gone"]},[],0,"changes")).toBeNull();
     });
+});
+
+
+test("a pill resets live springs on reveal and skips partially destroyed springs", () => {
+    const calls = [];
+    const spring = key => ({ alive: true, target: 7, snap(n) { calls.push([key, n]); } });
+    const state = functions("shell/modules/island/SplitPill.qml", ["resetOnReveal"], {
+        out: false, wv: { alive: true }, pull: spring("y"), swipeX: spring("x")
+    });
+    state.resetOnReveal();
+    expect(calls).toEqual([]);
+    state.wv.settle = () => calls.push("width");
+    state.pull.alive = false;
+    state.resetOnReveal();
+    expect(calls).toEqual([]);
+    state.pull.alive = true;
+    state.resetOnReveal();
+    expect(calls).toEqual(["width", ["y", 0], ["x", 0]]);
+    state.out = true;
+    state.resetOnReveal();
+    expect([state.pull.target, state.swipeX.target, calls.length]).toEqual([0, 0, 3]);
+    state.swipeX = null;
+    expect(() => state.resetOnReveal()).not.toThrow();
 });

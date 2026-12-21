@@ -130,11 +130,16 @@ Item {
     y: split.topY + (belowNotch ? split.h + Theme.s2 : Math.round((split.h - split.ph) / 2)) + Math.max(0, pull.value) * 0.6 + Math.min(0, pull.value)
     Spring { id: pull; tier: Theme.springFast; target: 0; epsilon: 0.2 }
     Spring { id: swipeX; tier: Theme.springFast; target: 0; epsilon: 0.2 }
-    onShownChanged: {
-        if (shown) {
+    onShownChanged: if (shown) resetOnReveal()
+    function resetOnReveal() {
+        if (!wv?.alive || !pull?.alive || !swipeX?.alive) return;
+        if (out) {
             pull.target = 0;
             swipeX.target = 0;
-            if (!out) { wv.settle(); pull.snap(0); swipeX.snap(0); }
+        } else if (typeof wv.settle === "function" && typeof pull.snap === "function" && typeof swipeX.snap === "function") {
+            wv.settle();
+            pull.snap(0);
+            swipeX.snap(0);
         }
     }
     DragHandler {
