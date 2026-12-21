@@ -242,3 +242,13 @@ describe("the ✓ counts until you've looked", () => {
     expect(doneSince([], looked)).toBe(0);
   });
 });
+
+test("credit exhaustion and numbered accounts never borrow another account's reset", () => {
+    const w = [{provider:{driver:"codex"},level:"exhausted",window:{resetsAt:now+100000}}];
+    const timed = {status:"failed",limited:true,provider:"codex_6"};
+    const credits = thread({status:"failed",limited:true,workspaceCredits:true,resetAt:new Date(now+60000).toISOString()});
+    const rows = i => withResets(sessions([], [i]), w, now)[0];
+    expect(rows(credits)).toMatchObject({word:"Out of credits", reset:0});
+    expect(rows(thread(timed)).reset).toBe(0);
+    expect(rows(thread({...timed,resetAt:new Date(now+60000).toISOString()})).reset).toBe(now+60000);
+});

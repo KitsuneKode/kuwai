@@ -11394,6 +11394,81 @@
    }
   },
   {
+   "id": "agents/workspace-credits",
+   "name": "agents",
+   "panel": "AgentsPanel",
+   "kind": "typical",
+   "set": [
+    [
+     "Kittymux",
+     "feedPinned",
+     true
+    ],
+    [
+     "Kittymux",
+     "feed",
+     {
+      "agents": [],
+      "version": 1
+     }
+    ],
+    [
+     "T3Code",
+     "alive",
+     true
+    ],
+    [
+     "T3Code",
+     "rawFinished",
+     2
+    ],
+    [
+     "T3Code",
+     "waiting",
+     0
+    ],
+    [
+     "T3Code",
+     "running",
+     1
+    ],
+    [
+     "T3Code",
+     "rawItems",
+     [
+      {
+       "thread": "t-dev",
+       "title": "Verify editor layout",
+       "provider": "codex",
+       "status": "running",
+       "at": "@now-30iso",
+       "project": "Workbench"
+      },
+      {
+       "thread": "t-credit",
+       "title": "Review deployment",
+       "provider": "codex_6",
+       "status": "failed",
+       "limited": true,
+       "workspaceCredits": true,
+       "at": "@now-180iso",
+       "project": "Workbench"
+      },
+      {
+       "thread": "t-reset",
+       "title": "Run unit tests",
+       "provider": "codex_4",
+       "status": "failed",
+       "limited": true,
+       "at": "@now-240iso",
+       "resetAt": "@now+1800iso",
+       "project": "Workbench"
+      }
+     ]
+    ]
+   ]
+  },
+  {
    "id": "agents/mixed",
    "name": "agents",
    "panel": "AgentsPanel",

@@ -2,6 +2,44 @@
 
 Every way to move between windows, workspaces, screens and panels, in one place. The full list of shortcuts is in [keybindings.md](keybindings.md); `Super+/` shows the live ones, and Settings → Shortcuts rebinds them.
 
+## Working across Git branches
+
+Run `kuwai dev pick` from a repository. Type part of a branch or path,
+press **Enter** to open it or **Escape** to cancel. The keyboard picker uses
+`fzf`. For a specific project, use `kuwai dev -C ~/Projects/rice pick`.
+
+| Command | What it does |
+| --- | --- |
+| `kuwai dev list` | Show local worktrees, including detached checkouts and missing folders. |
+| `kuwai dev open main --preview` | Say whether an existing terminal will be focused or a new one opened. |
+| `kuwai dev open main` | Focus the Kitty window started for this checkout, wherever it is, or open one in that folder. |
+| `kuwai dev open` | Use the worktree containing your current folder. |
+| `kuwai dev fit half` or `wide` | Make the focused scrolling column one half or two thirds of its own display, then bring it into view. |
+| `kuwai dev fit focus`, `visible`, `all` or `grow` | Fill with the focused column, fit visible columns, fit all columns or expand into free space. |
+| `kuwai dev` | Check the focused workspace, host CPU and stalls, T3 agent memory, swap and logged pressure stops. |
+
+The picker never switches Git branches on disk, executes project scripts or
+moves existing windows. Only Kitty terminals launched this way have a
+worktree identifier. A different preferred terminal opens a fresh window.
+A reused shell keeps its current directory and running jobs. A fit command
+affects the focused workspace only. Add `--preview` to check before fitting.
+Use `kuwai dev list --json` and `kuwai dev status --json` in scripts.
+
+## When an agent stops
+
+**Out of credits** is a workspace billing message. A weekly percentage can
+still show unused allowance. Hover the row for the retry estimate when T3
+provides one. The estimate doesn’t guarantee funding. **Retry in** identifies
+a timed limit. A numbered account never inherits another account’s timer.
+Kuwai leaves T3’s retry schedule and provider selection alone.
+
+If a connection closes under load, compare `kuwai dev` with the time of the
+failure. CPU busy is sampled briefly. The ten-second stall figures are the
+share of time at least one task waited for CPU, memory or I/O. A high swap
+total alone doesn’t show current pressure. The stop count covers only T3
+scopes named by systemd-oomd in the available journal for this boot.
+Use `kuwai work -- COMMAND` to give a heavy build its own resource budget.
+
 ## Windows
 
 | Keys | What it does |

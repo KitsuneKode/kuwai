@@ -101,3 +101,10 @@ describe('the capsule\'s headline', () => {
     expect(headline([])).toBeNull();
   });
 });
+
+test("workspace credits are not a timed limit", () => {
+    const stopped = {status:"failed",limited:true,workspaceCredits:true};
+    expect(stateOf(stopped)).toMatchObject({key:"limited",word:"Out of credits",timed:false});
+    expect(spoken(stopped)).toBe("Workspace out of credits");
+    expect(stateOf({...stopped,status:"running"}).key).toBe("working");
+});

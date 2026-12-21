@@ -96,7 +96,9 @@ rows=$(timeout 3 sqlite3 -readonly -json -cmd ".timeout 2000" "file:$DB?mode=ro"
                                         or (json_extract(ti.payload_json, '\$.toolName') glob '*delegate_task'
                                             and json_extract(ti.payload_json, '\$.input.mode') = 'wait'))))
            then 1 else 0 end as blocked,
-         (select json_extract(ti.payload_json, '\$.failure.class') from orchestration_v2_projection_turn_items ti
+         (select case when json_extract(ti.payload_json, '\$.failure.class') = 'usage_limit'
+                    and instr(lower(coalesce(json_extract(ti.payload_json, '\$.failure.message'), json_extract(ti.payload_json, '\$.message'), '')), 'workspace is out of credits') > 0
+                then 'workspace_credits' else json_extract(ti.payload_json, '\$.failure.class') end from orchestration_v2_projection_turn_items ti
            where l.status = 'failed' and ti.thread_id = l.thread_id and ti.run_id = l.run_id
              and ti.type = 'error' and ti.status = 'failed'
            order by ti.updated_at desc limit 1) as failure,
@@ -138,7 +140,7 @@ jq -cn --argjson rows "$rows" --arg env "$env_id" '
     elif .active != null then "running"
     elif (.holding // 0) > 0 then "held"
     elif .latest == "failed" and ((.visited == null) or (.latest_at > .visited)) then
-      (if .failure == "usage_limit" then "limited" else "failed" end)
+      (if .failure == "usage_limit" or .failure == "workspace_credits" then "limited" else "failed" end)
     elif .latest == "completed" and ((.visited == null) or (.latest_at > .visited)) then "completed"
     else null end;
   [$rows[] | . + {s: state} | select(.s != null)] as $all
@@ -162,6 +164,8 @@ jq -cn --argjson rows "$rows" --arg env "$env_id" '
                  provider, title: (.title | .[0:80]), thread, at: (.active_at // .latest_at), model, effort, project,
                  ctx: (.ctx // 0), win: (.win // 0), cacheUntil: (.cache_until // "")}]
             + [$done[] | {status: (if .s == "limited" then "failed" else .s end), limited: (.s == "limited"),
-                 resetAt: (if .s == "limited" and (.failure_reset | type) == "string" then .failure_reset else "" end),
+                 workspaceCredits: (.s == "limited" and .failure == "workspace_credits"),
+                 retryAt: (if .s == "limited" and .failure == "workspace_credits" and (.failure_reset | type) == "string" then .failure_reset else "" end),
+                 resetAt: (if .s == "limited" and .failure != "workspace_credits" and (.failure_reset | type) == "string" then .failure_reset else "" end),
                  provider, title: (.title | .[0:80]), thread, at: .latest_at, model, effort, project,
                  ctx: (.ctx // 0), win: (.win // 0), cacheUntil: (.cache_until // "")}])}' 2>/dev/null || none

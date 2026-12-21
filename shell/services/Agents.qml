@@ -139,7 +139,7 @@ Singleton {
         name: Kittymux.agentLabel(it.agent),
         account: it.account || "",
         resetsAt: it.reset || 0,
-        windowLabel: "Limit",
+        windowLabel: it.t3?.workspaceCredits ? "Workspace credits" : "Limit",
         source: it.src
     }))
 

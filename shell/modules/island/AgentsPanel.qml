@@ -130,11 +130,12 @@ FocusScope {
             const r = x.pane && x.pane.raw ? x.pane.raw : null, i = x.t3, d = x.hook;
             const ev = x.event ? Kittymux.eventById(x.event) : null;
             const m = r ? ap.models[r.agent + ":" + r.where] || {} : {};
-            const back = x.state === "limited" ? Ag.until(x.reset || (i ? Ag.backAt(Limits.windows, Agents.providerId(i.provider), ap.now) : 0), ap.now) : "";
+            const back = x.state === "limited" ? Ag.until(x.reset, ap.now) : "";
             out.push({
                 section: x.section,
                 word: x.stateKey === "blocked" ? (i && i.held ? "Waiting on background work" : x.src === "t3" ? "Waiting on another thread" : "Waiting")
-                    : back ? "Limit · back in " + back
+                    : x.state === "limited" && i?.workspaceCredits ? "Out of credits"
+                    : back ? "Retry in " + back
                     : ({ approval: "Approval", question: "Question", request: "Request", woke: "Woke", goal: "Goal" })[x.stateKey] || "",
                 stateKey: x.stateKey || x.state,
                 key: x.key, src: x.src, agent: x.agent, who: i ? Providers.name(i.provider) : "", title: x.title || (x.src === "t3" ? "Untitled thread" : Kittymux.agentLabel(x.agent)),
@@ -147,7 +148,7 @@ FocusScope {
                 state: x.state, status: r ? r.status : "", ctx: m.context || (i && i.ctx) || 0, win: m.window || (i && i.win) || 0,
                 warm: i && (x.state === "done" || x.state === "idle") ? Ag.warm(i.cacheUntil, ap.now) : "",
                 cost: i ? ap.costOf(i.thread) : "",
-                room: i && x.state === "limited" ? Providers.roomFor(i.provider) : "", reply: m.reply || "", steps: m.steps || [],
+                room: i && !i.workspaceCredits && x.state === "limited" ? Providers.roomFor(i.provider) : "", reply: m.reply || "", steps: m.steps || [],
                 question: x.question || (ev && ev.severity === "needs-you" ? Notifs.readable(ev.body || "") : ""),
                 request: i ? i.request || null : null,
                 t: x.t, event: x.event, action: x.action, thread: x.thread, item: i,
@@ -231,7 +232,7 @@ FocusScope {
         return ({ needs: "Needs you", working: "Working", error: "Error", limited: "Hit a limit", done: "Done", idle: "Idle", recent: "Closed · reopen" })[s] || "";
     }
     function tone(s) {
-        return s === "needs" ? Theme.orange : s === "error" || s === "limited" ? Theme.red : s === "done" ? Theme.green : s === "working" ? Theme.cyan : Theme.textTertiary;
+        return s === "needs" ? Theme.orange : s === "limited" ? Theme.activityWarning : s === "error" ? Theme.red : s === "done" ? Theme.green : s === "working" ? Theme.cyan : Theme.textTertiary;
     }
     function pillText(r) {
         const age = ago(r.t);
@@ -477,7 +478,13 @@ FocusScope {
                 SwipeAway { id: swipe; enabled: row.dismissable; span: row.width; onLeaving: ap.dismiss(row.modelData) }
                 Accessible.role: Accessible.ListItem
                 Accessible.name: modelData.title + ", " + (modelData.word || ap.word(modelData.state)) + (modelData.where ? ", " + modelData.where : "") + (modelData.model ? ", " + modelData.model : "") + (modelData.win && modelData.ctx / modelData.win >= 0.7 ? ", context " + Math.round(modelData.ctx / modelData.win * 100) + " percent full" : "")
-                Accessible.description: modelData.question || ""
+                readonly property string creditHint: {
+                    if (!modelData.item?.workspaceCredits) return "";
+                    const wait = Ag.until(Date.parse(modelData.item.retryAt || ""), ap.now);
+                    return "Check workspace billing" + (wait ? " · T3 retry estimate " + wait : "");
+                }
+                Accessible.description: creditHint || modelData.question || ""
+                Tip { text: row.creditHint; below: true; shown: rowHover.hovered && row.creditHint !== "" }
                 Accessible.selected: ap.sel === index
                 // The keyboard's ring is the list's FluidHighlight (ring: keyboard).
 
@@ -497,17 +504,31 @@ FocusScope {
                         t3: row.modelData.src === "t3"
                     }
                     title: row.modelData.title
-                    trail: Ui.Chip { text: ap.pillText(row.modelData); tone: ap.tone(row.modelData.state) }
-                    // The × takes its place on hover (a removable row).
-                    trailOpacity: row.dismissable && rowHover.hovered ? 0 : 1
+                    trail: Column {
+                        opacity: row.dismissable && rowHover.hovered ? 0 : 1
+                        Ui.Chip { text: ap.pillText(row.modelData); tone: ap.tone(row.modelData.state) }
+                    }
+                    trailOpacity: forceStacked ? 0 : 1
                     subFormat: Text.StyledText
-                    sub: [row.modelData.who || Kittymux.agentLabel(row.modelData.agent), row.modelData.where, row.modelData.model]
+                    readonly property string details: [row.modelData.who || Kittymux.agentLabel(row.modelData.agent), row.modelData.where, row.modelData.model]
                         .filter(x => x).map(x => ap.esc(x)).join(" · ")
                         + (ap.fill(row.modelData) ? " · " + ap.fill(row.modelData) : "")
                         + (row.modelData.warm ? " · " + row.modelData.warm : "")
                         + (row.modelData.cost ? " · " + row.modelData.cost : "")
                         + (row.modelData.room ? " · " + ap.esc(row.modelData.room) + " has room" : "")
+                    sub: forceStacked ? "" : details
                     subColor: Theme.textSecondary
+                    Label {
+                        visible: lrow.forceStacked
+                        width: parent.width
+                        color: Theme.textSecondary
+                        textFormat: Text.StyledText
+                        text: "<font color='" + ap.tone(row.modelData.state) + "'>" + ap.esc(ap.pillText(row.modelData)) + "</font> · " + lrow.details
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 3
+                        elide: Text.ElideRight
+                        size: Theme.tFootnote
+                    }
                     Label {
                         visible: row.needs && !answer.visible && text !== ""
                         width: parent.width

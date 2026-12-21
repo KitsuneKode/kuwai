@@ -245,3 +245,17 @@ def test_a_row_knows_how_full_its_context_is_and_how_long_its_cache_holds(tmp_pa
     assert (items["Nearly full"]["ctx"], items["Nearly full"]["win"]) == (840000, 1000000)
     assert items["Nearly full"]["cacheUntil"] == "2099-01-02T01:00:00.000Z", "the newest turn's cache"
     assert (items["Nothing recorded"]["ctx"], items["Nothing recorded"]["cacheUntil"]) == (0, "")
+
+
+def test_workspace_credit_error_stays_private_and_distinct_from_timed_limits(tmp_path):
+    build(tmp_path)
+    with sqlite3.connect(tmp_path / "statev2.sqlite") as db:
+        failure = {"class": "usage_limit", "message": "Your workspace is out of credits. Private detail 929.",
+                   "resetAt": "2099-04-09T01:00:00Z"}
+        db.execute("update orchestration_v2_projection_turn_items set payload_json=? where thread_id=? and type='error'",
+                   (json.dumps({"failure": failure}), "t-limit-at"))
+    result = read(tmp_path)
+    assert "Private detail" not in json.dumps(result)
+    item = next(t for t in result["items"] if t["thread"] == "t-limit-at")
+    assert item["limited"] and item["workspaceCredits"] and not item["resetAt"]
+    assert item["retryAt"] == failure["resetAt"]

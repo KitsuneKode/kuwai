@@ -16,7 +16,7 @@
 // QML changes only: after changing this file, save a QML file too.
 // @ts-check
 
-/** A thread as bin/kuwai-t3 gives it. @typedef {{ status?: string, ask?: string | null, blocked?: boolean, held?: boolean, limited?: boolean, goal?: boolean, woke?: boolean, at?: string }} Thread */
+/** A thread as bin/kuwai-t3 gives it. @typedef {{ status?: string, ask?: string | null, blocked?: boolean, held?: boolean, limited?: boolean, workspaceCredits?: boolean, goal?: boolean, woke?: boolean, at?: string }} Thread */
 /** What its row says. `tone`: attention (it wants you), working, idle, caution, error, done. @typedef {{ key: string, word: string, tone: string, timed: boolean }} State */
 
 /**
@@ -59,6 +59,7 @@ export function stateOf(t) {
             : { key: "waiting", word: "Needs you", tone: "attention", timed: false };
     }
     if (s === "woke" || (t && t.woke)) return { key: "woke", word: "Woke", tone: "attention", timed: false };
+    if (s === "failed" && t?.limited && t.workspaceCredits) return { key: "limited", word: "Out of credits", tone: "caution", timed: false };
     if (s === "failed") return t && t.limited ? { key: "limited", word: "Limit reached", tone: "caution", timed: true }
         : { key: "failed", word: "Failed", tone: "error", timed: true };
     if (s === "completed") return { key: "done", word: "Done", tone: "done", timed: true };
@@ -100,7 +101,7 @@ export function headline(items) {
 /** The same, for a screen reader: what the word stands for. @param {Thread | null | undefined} t */
 export function spoken(t) {
     return ({ approval: "Wants your approval", question: "Has a question for you", request: "A guest wrote to it",
-              waiting: "Needs you", woke: "Scheduled task woke up", limited: "Stopped at a usage limit", failed: "Failed", done: "Finished",
+              waiting: "Needs you", woke: "Scheduled task woke up", limited: t?.workspaceCredits ? "Workspace out of credits" : "Stopped at a usage limit", failed: "Failed", done: "Finished",
               blocked: t && t.held ? "Waiting on background work" : "Waiting on another thread", goal: "Working on a goal", working: "Working", starting: "Starting" })[stateOf(t).key];
 }
 
