@@ -4,11 +4,33 @@ import json
 import os
 import re
 import secrets
+import shlex
 import shutil
 import stat
 import sys
 import tempfile
 import time
+
+
+MAX_DEPTH = 3
+
+
+def resolve_editor():
+    for env_var in ("VISUAL", "EDITOR"):
+        raw = os.environ.get(env_var, "").strip()
+        if not raw:
+            continue
+        try:
+            parts = shlex.split(raw)
+        except ValueError:
+            continue
+        if not parts:
+            continue
+        prog = shutil.which(parts[0])
+        if prog:
+            return prog, parts[1:]
+    prog = shutil.which("nvim") or shutil.which("vi")
+    return (prog, []) if prog else (None, [])
 
 
 def valid(name):
@@ -44,26 +66,38 @@ def folder_lock():
 def listing(query):
     rows = []
     folders = []
+    snippets = {}
     for folder, dirs, files, fd in os.fwalk(".", follow_symlinks=False):
+        depth = 0 if folder == "." else len(folder.split(os.sep)) - 1
         dirs[:] = [d for d in dirs if valid(d) and not os.path.islink(os.path.join(folder, d))]
         if folder == ".":
             folders = dirs.copy()
-        if not query:
+        if not query or depth >= MAX_DEPTH:
             dirs.clear()
         for name in files:
             if not valid(name) or not name.lower().endswith(".md"):
                 continue
             try:
                 info = regular(name, fd)
+                rel = os.path.join(folder, name).removeprefix("./")
                 match = False
                 if query:
                     flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
                     with os.fdopen(os.open(name, flags, dir_fd=fd), encoding="utf-8", errors="replace") as src:
-                        match = any(query in line.casefold() for line in src)
-                rows.append([info.st_mtime, os.path.join(folder, name).removeprefix("./"), match])
+                        for line in src:
+                            if query in line.casefold():
+                                match = True
+                                snippet = " ".join(line.strip().split())
+                                if snippet:
+                                    snippets[rel] = snippet[:120]
+                                break
+                rows.append([info.st_mtime, rel, match])
             except (OSError, ValueError):
                 continue
-    print(json.dumps({"folders": sorted(folders, key=str.casefold), "rows": rows}))
+    out = {"folders": sorted(folders, key=str.casefold), "rows": rows}
+    if snippets:
+        out["snippets"] = snippets
+    print(json.dumps(out))
 
 
 def run(action, root, target, *args):
@@ -173,9 +207,11 @@ def run(action, root, target, *args):
             if action == "append":
                 shutil.copyfileobj(sys.stdin.buffer, out)
         if action == "editor":
-            editor = shutil.which("nvim") or shutil.which("vi")
+            editor, extra = resolve_editor()
             if not editor:
                 raise ValueError
+            if extra:
+                os.execv(editor, [editor, *extra, "--", name])
             os.execl(editor, editor, "--", name)
     else:
         raise ValueError

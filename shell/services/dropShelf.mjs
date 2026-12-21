@@ -125,3 +125,30 @@ export function keep(kept, added) {
     for (const p of [...(kept || []), ...(added || [])]) if (out.indexOf(p) < 0) out.push(p);
     return out.slice(-MAX_DROP);
 }
+
+/** @param {string} path @returns {string} */
+export function parentDir(path) {
+    const p = String(path || "").replace(/\/+$/, "");
+    if (!p || p.indexOf("/") !== 0) return "";
+    const slash = p.lastIndexOf("/");
+    return slash <= 0 ? "/" : p.slice(0, slash);
+}
+
+/** @param {string[]} paths @param {number} [limit] @returns {string[]} */
+export function revealDirs(paths, limit = 3) {
+    const out = [];
+    const seen = new Set();
+    for (const p of Array.isArray(paths) ? paths : []) {
+        const dir = parentDir(p);
+        if (!dir || seen.has(dir)) continue;
+        seen.add(dir);
+        out.push(dir);
+        if (out.length >= limit) break;
+    }
+    return out;
+}
+
+/** @param {string[]} paths @returns {string} */
+export function pathsText(paths) {
+    return (Array.isArray(paths) ? paths : []).join("\n");
+}

@@ -28,6 +28,7 @@ Singleton {
     property string query: ""
     property var folders: []
     property var matches: []
+    property var snippets: ({})
     property string problem: ""
     property var deleted: null
 
@@ -72,10 +73,11 @@ Singleton {
         if (Island.panel !== "" && !Island.keyless) Island.close();
         query = "";
         matches = [];
+        snippets = ({});
         refresh();
         shown = true;
     }
-    function hide() { shown = false; query = ""; matches = []; }
+    function hide() { shown = false; query = ""; matches = []; snippets = ({}); }
     function toggle(screenName) {
         if (shown) hide();
         else show(screenName);
@@ -100,6 +102,7 @@ Singleton {
             const data = JSON.parse(text);
             root.folders = data.folders;
             root.matches = data.rows.filter(r => r[2]).map(r => r[1]);
+            root.snippets = data.snippets || ({});
             const rows = N.parseListing(data.rows.map(r => r[0] + "\t" + r[1]).join("\n"), target, new Date());
             root.notes = target === root.dir ? rows : rows.filter(n => n.exists).map(n => Object.assign({}, n, { isInbox: false, isToday: false, title: n.name.slice(n.name.lastIndexOf("/") + 1, -3) }));
             root.listed = true;
@@ -112,6 +115,7 @@ Singleton {
         query = "";
         folders = [];
         matches = [];
+        snippets = ({});
         notes = [];
         refresh();
     }

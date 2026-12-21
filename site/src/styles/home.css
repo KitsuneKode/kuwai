@@ -32,6 +32,18 @@
 .platforms { text-decoration: none; font-size: var(--text-xs); text-wrap: balance; }
 .platforms:hover { text-decoration: underline; }
 .strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.workflows .wf-surface { display: grid; gap: .75rem; padding: 1.05rem 1.15rem; margin-bottom: 1.8rem; border-radius: var(--radius-r3); background: var(--color-cutout); border: 1px solid var(--color-glass-edge); box-shadow: inset 0 1px 0 var(--color-glass-sheen); font-size: var(--text-xs); }
+.workflows .wf-row { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+.workflows .wf-pill { display: inline-flex; align-items: center; padding: .24rem .6rem; border-radius: var(--radius-pill); background: var(--color-paper-3); color: var(--color-ink); font-family: var(--font-mono); font-size: .75rem; }
+.workflows .wf-warn { background: rgba(255, 159, 10, 0.16); color: var(--color-attention); }
+.workflows .wf-mono, .workflows .wf-meta, .workflows .wf-cmd { font-family: var(--font-mono); color: var(--color-muted); font-size: .75rem; }
+.workflows .wf-cmd { color: var(--color-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workflows .wf-chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+.workflows .wf-chips span { padding: .2rem .55rem; border-radius: var(--radius-r1); background: var(--color-paper-2); border: 1px solid var(--color-rule); color: var(--color-ink-2); font-size: .72rem; }
+.workflows .wf-bar { height: 5px; border-radius: var(--radius-pill); background: var(--color-paper-3); overflow: hidden; }
+.workflows .wf-bar span { display: block; height: 100%; border-radius: inherit; background: var(--color-attention); }
+.workflows .wf-ok { font-family: var(--font-mono); color: var(--color-success); font-size: .75rem; }
+.workflows kbd { padding: .2rem .5rem; background: var(--color-paper-3); box-shadow: inset 0 1px 0 #ffffff20, 0 2px 0 #424640; border-radius: 6px; font-size: .72rem; }
 .pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .pair video { width: 100%; aspect-ratio: 1.6; object-fit: contain; background: var(--color-cutout); border-radius: var(--radius-r2); margin-bottom: 2rem; }
 .companions { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2rem; margin-block: 4rem 2.5rem; }
@@ -52,7 +64,7 @@
 }
 @media (max-width: 56rem) {
   .strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #scenes article:last-child { grid-column: 1 / -1; }
+  #scenes article:last-child, #workflows article:last-child { grid-column: 1 / -1; }
   .install { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 50rem) {

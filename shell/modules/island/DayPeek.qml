@@ -1,6 +1,7 @@
 import QtQuick
 import qs.config
 import qs.components
+import qs.components.ui as Ui
 import qs.services
 import "../../services/calendarGrid.mjs" as G
 
@@ -11,9 +12,15 @@ Item {
     property date day: new Date()
     property date now: new Date()
     property var events: []
+    property bool expanded: false
+    signal expandDay(date day)
+    readonly property bool hovered: peekHover.hovered
     readonly property bool floats: true
     readonly property int fits: Theme.textScale >= 1.5 ? 2 : 4
-    readonly property var list: events.slice(0, fits)
+    readonly property var list: expanded ? events : events.slice(0, fits)
+    onShownChanged: if (!shown) expanded = false
+    onDayChanged: expanded = false
+    HoverHandler { id: peekHover }
     height: body.implicitHeight + Theme.s2 * 2
     visible: k > 0.01
     opacity: k
@@ -82,11 +89,14 @@ Item {
                 }
             }
         }
-        Label {
-            visible: peek.events.length > peek.fits
-            text: "+" + (peek.events.length - peek.fits) + " more"
+        Ui.Button {
+            visible: !peek.expanded && peek.events.length > peek.fits
+            kind: "quiet"
+            height: Theme.sp(Theme.hitMin)
             size: Theme.tCaption
-            color: Theme.textTertiary
+            text: "+" + (peek.events.length - peek.fits) + " more"
+            label: "Show all " + peek.events.length + " events"
+            onClicked: { peek.expanded = true; peek.expandDay(peek.day); }
         }
     }
 }

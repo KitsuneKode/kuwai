@@ -154,9 +154,9 @@ Item {
         Moments.show({ kind: "copied", glyph: "copy", label: files.length > 1 ? files.length + " files copied" : "File copied", value: DropShelfLogic.title(files), ring: -1, tone: Theme.textPrimary }, Theme.copiedMs);
     }
     function copyPath() {
-        if (files.length !== 1) return;
-        Clipboard.copyText(files[0]);
-        Moments.show({ kind: "copied", glyph: "copy", label: "Path copied", value: DropShelfLogic.nameOf(files[0]), ring: -1, tone: Theme.textPrimary }, Theme.copiedMs);
+        if (!files.length) return;
+        Clipboard.copyText(DropShelfLogic.pathsText(files));
+        Moments.show({ kind: "copied", glyph: "copy", label: files.length > 1 ? "Paths copied" : "Path copied", value: DropShelfLogic.title(files), ring: -1, tone: Theme.textPrimary }, Theme.copiedMs);
     }
     function annotate() {
         if (files.length !== 1) return;
@@ -170,9 +170,15 @@ Item {
         phase = "";
         Apps.open(p);
     }
+    function revealFiles() {
+        if (!files.length) return;
+        const dirs = DropShelfLogic.revealDirs(files);
+        phase = "";
+        for (let i = 0; i < dirs.length; i++) Apps.open(dirs[i]);
+    }
     function sendPhone() {
-        if (files.length !== 1 || phone.running) return;
-        phone.command = ["python3", Island.shelfHelper, "share", files[0]];
+        if (!files.length || phone.running) return;
+        phone.command = ["python3", Island.shelfHelper, "share"].concat(files);
         phone.running = true;
     }
     Process {
@@ -486,19 +492,26 @@ Item {
                 onClicked: shelf.annotate()
             }
             Ui.Button {
-                visible: !shelf.clearing && shelf.files.length === 1
+                visible: !shelf.clearing && shelf.files.length > 0
                 height: Theme.sp(28); size: Theme.tFootnote
                 kind: "secondary"
-                text: "Copy path"
+                text: shelf.files.length > 1 ? "Copy paths" : "Copy path"
                 onClicked: shelf.copyPath()
             }
             Ui.Button {
-                visible: !shelf.clearing && shelf.files.length === 1
+                visible: !shelf.clearing && shelf.files.length > 0
                 height: Theme.sp(28); size: Theme.tFootnote
                 kind: "secondary"
                 enabled: !phone.running
                 text: phone.running ? "Requesting…" : "Send to phone"
                 onClicked: shelf.sendPhone()
+            }
+            Ui.Button {
+                visible: !shelf.clearing && shelf.files.length > 0
+                height: Theme.sp(28); size: Theme.tFootnote
+                kind: "secondary"
+                text: "Reveal"
+                onClicked: shelf.revealFiles()
             }
             Ui.Button {
                 visible: !shelf.clearing && shelf.files.length === 1

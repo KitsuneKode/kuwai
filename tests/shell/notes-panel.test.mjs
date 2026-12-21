@@ -157,4 +157,8 @@ test("matching body hits keep their note metadata and folders reject traversal",
     for (const folder of ["..", "../escape", "foo/../bar", "foo\\bar", ".hidden", "", "bad\nname"])
         expect(N.safeFolder(folder)).toBe(false);
     expect(N.safeFolder("Week 2")).toBe(true);
+    const panel = read("shell/modules/notes/NotesPanel.qml");
+    expect(panel).toContain("Notes.deleteNote(");
+    expect(panel).toContain("Notes.undoDelete(");
+    expect(panel).toContain("Notes.snippets[n.name]");
 });

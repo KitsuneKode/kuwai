@@ -210,3 +210,66 @@ def test_shelf_prunes_expired_missing_items_without_extending_grace(tmp_path):
     assert json.loads(state.read_text()) == [recent]
     helper("shelf", "save", state, body=json.dumps({"paths": [str(tmp_path)], "clear": True}))
     assert json.loads(state.read_text()) == [str(tmp_path)]
+
+
+def test_drop_shelf_migrates_legacy_state_and_shares_multiple_files(tmp_path, monkeypatch):
+    legacy = tmp_path / "shelf.json"
+    modern = tmp_path / "drop-shelf.json"
+    a = tmp_path / "a.txt"
+    b = tmp_path / "b.txt"
+    missing = tmp_path / "gone.txt"
+    a.write_text("one")
+    b.write_text("two")
+    legacy.write_text(json.dumps([str(a), str(missing), str(b)]))
+    assert json.loads(helper("shelf", "load", modern)) == [str(a), str(b)]
+    assert modern.exists()
+    monkeypatch.syspath_prepend(str(LIB))
+    import kuwai_shelf
+    sent = []
+
+    def fake(argv, **kwargs):
+        sent.append(argv)
+        if "--id-only" in argv:
+            return subprocess.CompletedProcess(argv, 0, "phone-1\n")
+        return subprocess.CompletedProcess(argv, 0, "")
+
+    monkeypatch.setattr(kuwai_shelf.subprocess, "run", fake)
+    assert kuwai_shelf.share(str(a), str(b)) == 0
+    assert sent == [
+        ["kdeconnect-cli", "-a", "--id-only"],
+        ["kdeconnect-cli", "-d", "phone-1", "--share", str(a)],
+        ["kdeconnect-cli", "-d", "phone-1", "--share", str(b)],
+    ]
+    assert kuwai_shelf.share(str(a), str(missing)) == 2
+
+
+def test_notes_search_respects_depth_3_returns_snippets_and_resolves_visual_editor(tmp_path, monkeypatch):
+    root = tmp_path / "Notes"
+    d3 = root / "l1" / "l2" / "l3"
+    d4 = d3 / "l4"
+    for folder in (d4, root / ".git", root / ".obsidian"):
+        folder.mkdir(parents=True)
+    (d3 / "found.md").write_text("# Plan\nship the   release   today\n")
+    (d4 / "deep.md").write_text("ship the release today\n")
+    (root / ".git" / "ignored.md").write_text("ship the release today\n")
+    (root / ".obsidian" / "ignored.md").write_text("ship the release today\n")
+    found = json.loads(helper("notes", "list", root, root, body="release"))
+    assert [r[1:] for r in found["rows"]] == [["l1/l2/l3/found.md", True]]
+    assert found["snippets"] == {"l1/l2/l3/found.md": "ship the release today"}
+
+    monkeypatch.syspath_prepend(str(LIB))
+    import kuwai_notes
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for name in ("myvis", "myed", "nvim"):
+        exe = bin_dir / name
+        exe.write_text("#!/bin/sh\n")
+        exe.chmod(0o755)
+    monkeypatch.setenv("PATH", str(bin_dir))
+    monkeypatch.setenv("VISUAL", "myvis -w")
+    monkeypatch.setenv("EDITOR", "myed")
+    assert kuwai_notes.resolve_editor() == (str(bin_dir / "myvis"), ["-w"])
+    monkeypatch.delenv("VISUAL")
+    assert kuwai_notes.resolve_editor() == (str(bin_dir / "myed"), [])
+    monkeypatch.setenv("EDITOR", "nonexistent-editor")
+    assert kuwai_notes.resolve_editor() == (str(bin_dir / "nvim"), [])

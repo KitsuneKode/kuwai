@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { MAX_DROP, parseDrop, classify, kindOf, readable, title, uriList, preview, keep, nameOf } from "../../shell/services/dropShelf.mjs";
+import { MAX_DROP, parseDrop, classify, kindOf, readable, title, uriList, preview, keep, nameOf, parentDir, revealDirs, pathsText } from "../../shell/services/dropShelf.mjs";
 
 describe("parseDrop", () => {
   test("every file URL, decoded", () => {
@@ -78,15 +78,29 @@ describe("what the shelf says and does", () => {
     const lots = Array.from({ length: 25 }, (_, i) => "/f" + i);
     expect(keep([], lots)).toEqual(lots.slice(5));
   });
+  test("parentDir, revealDirs and pathsText support multi-file shelf actions", () => {
+    expect(parentDir("/home/a/docs/spec.pdf")).toBe("/home/a/docs");
+    expect(parentDir("/home/a/dir/")).toBe("/home/a");
+    expect(parentDir("/file.txt")).toBe("/");
+    expect(parentDir("relative")).toBe("");
+    expect(revealDirs(["/a/one.png", "/a/two.png", "/b/three.pdf", "/c/four.txt", "/d/five.txt"])).toEqual(["/a", "/b", "/c"]);
+    expect(pathsText(["/a/one.png", "/b/two.pdf"])).toBe("/a/one.png\n/b/two.pdf");
+  });
 });
 
 describe("the shelf uses it", () => {
   const read = (/** @type {string} */ f) => readFileSync(new URL("../../" + f, import.meta.url), "utf8");
   test("DropShelf reads drops with parseDrop, words not tools", () => {
     const src = read("shell/modules/island/DropShelf.qml");
+    const island = read("shell/services/Island.qml");
     expect(src).toContain("services/dropShelf.mjs");
     expect(src).toContain("kuwai-ocr");
     expect(src).toContain("CommitPill");
+    expect(src).toContain('shelf.files.length > 1 ? "Copy paths" : "Copy path"');
+    expect(src).toContain("shelf.revealFiles()");
+    expect(src).toContain('phone.command = ["python3", Island.shelfHelper, "share"].concat(files)');
+    expect(src).not.toContain('"Sent to phone"');
+    expect(island).toContain('Paths.stateHome + "/kuwai/drop-shelf.json"');
     expect(src).not.toMatch(/"[^"]*\b(OCR|tesseract|pdftotext)\b[^"]*"/);
     expect(src).not.toContain("interval: 12000");
   });

@@ -13,6 +13,8 @@ describe("utility panel UX & consistency polish", () => {
         expect(bt).toContain("Keys.onSpacePressed: bt.act(row.dev)");
         expect(bt).toContain("if (!d || busy(d)) return;");
         expect(read("shell/modules/notifications/DisplayView.qml")).toContain("Outputs.play(modelData.name)");
+        expect(read("shell/modules/notifications/DisplayView.qml")).toContain("id: outputSwitch");
+        expect(read("shell/modules/notifications/DisplayView.qml")).toContain("Outputs.play(nextDevice.name)");
         expect(bt).toContain('tip: "Disconnect"');
     });
 

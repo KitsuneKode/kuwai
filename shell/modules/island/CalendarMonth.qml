@@ -33,11 +33,13 @@ Item {
         return t === "now" ? Theme.green : t === "past" ? Theme.textTertiary : t === "allDay" ? Theme.textSecondary : Theme.accent;
     }
     onHoverIndexChanged: {
-        if (hoverIndex < 0) { peekWait.stop(); peekIndex = -1; return; }
+        if (hoverIndex < 0) { peekWait.stop(); peekLeave.restart(); return; }
+        peekLeave.stop();
         if (peekIndex >= 0) peekIndex = counts[hoverIndex] > 0 ? hoverIndex : -1;
         else if (counts[hoverIndex] > 0) peekWait.restart();
     }
     Timer { id: peekWait; interval: Theme.tipMs; onTriggered: if (mv.hoverIndex >= 0 && mv.counts[mv.hoverIndex] > 0) mv.peekIndex = mv.hoverIndex }
+    Timer { id: peekLeave; interval: Theme.hoverLeaveMs; onTriggered: if (mv.hoverIndex < 0 && !peek.hovered) mv.peekIndex = -1 }
 
     Item {
         id: head
@@ -196,5 +198,7 @@ Item {
         x: Math.max(0, Math.min(mv.width - width, mv.cellW * (colOf + 0.5) - width / 2))
         below: rowOf < 3
         y: below ? grid.y + (rowOf + 1) * mv.cellH : grid.y + rowOf * mv.cellH - height
+        onHoveredChanged: if (!hovered && mv.hoverIndex < 0) peekLeave.restart()
+        onExpandDay: d => mv.chose(d)
     }
 }

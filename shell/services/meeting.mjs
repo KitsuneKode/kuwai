@@ -340,7 +340,7 @@ export function titleOr(m, fallback) {
     return m && m.title ? m.title : fallback;
 }
 
-const CALL_HOSTS = /^(?:[\w-]+\.)*(?:meet\.google\.com|zoom\.us|zoom\.com|zoomgov\.com|teams\.microsoft\.com|teams\.live\.com|teams\.cloud\.microsoft|webex\.com|meet\.jit\.si|whereby\.com|gotomeeting\.com|meet\.goto\.com|chime\.aws|bluejeans\.com|around\.co|meet\.lync\.com|discord\.gg|app\.slack\.com)$/i;
+const CALL_HOSTS = /^(?:[\w-]+\.)*(?:meet\.google\.com|zoom\.us|zoom\.com|zoomgov\.com|teams\.microsoft\.com|teams\.live\.com|teams\.cloud\.microsoft|webex\.com|cal\.com|jit\.si|jitsi\.org|jitsi\.[\w-]+|whereby\.com|gotomeeting\.com|meet\.goto\.com|chime\.aws|bluejeans\.com|around\.co|meet\.lync\.com|discord\.gg|app\.slack\.com)$/i;
 
 /** @param {unknown} text @returns {string} */
 export function callLink(text) {

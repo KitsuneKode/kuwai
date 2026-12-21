@@ -84,7 +84,7 @@ Singleton {
     property string shelfOpenOn: ""
     signal shelfShow(string screenName)
     readonly property string shelfHelper: Paths.root + "/lib/kuwai_shelf.py"
-    readonly property string shelfPath: Paths.stateHome + "/kuwai/shelf.json"
+    readonly property string shelfPath: Paths.stateHome + "/kuwai/drop-shelf.json"
     property bool shelfLoaded: false
     property bool shelfPending: false
     property bool shelfReset: false

@@ -32,6 +32,7 @@ Scope {
     }
     onQueryChanged: {
         Notes.matches = [];
+        Notes.snippets = ({});
         Notes.query = query;
         search.restart();
     }
@@ -303,6 +304,7 @@ Scope {
     function iconOf(n) { return n.up ? "arrow-up" : n.folder ? "folder" : n.isInbox ? "tray" : n.isToday ? "sun" : "note"; }
     function subOf(n) {
         if (n.folder) return n.up ? Notes.folder.split("/").pop() : "Folder";
+        if (query.trim() !== "" && Notes.query === query && Notes.snippets[n.name]) return Notes.snippets[n.name];
         if (n.name.includes("/")) return n.name.slice(0, n.name.lastIndexOf("/"));
         if (n.isToday) return Dates.shortDate(new Date());
         if (!n.exists) return "Empty";

@@ -1,81 +1,81 @@
 ---
 const examples = [
   {
-    title: "Run checked desktop actions",
-    command: "kuwai act do open-usage",
-    detail: "Open the Usage panel by its registered name. Run kuwai verbs to list the available actions.",
-    image: "/media/tour/usage-typical.png",
-    alt: "Usage shows session and weekly limits for Claude and Codex."
+    title: "Inspect any panel in 14 tokens",
+    command: "desk_ui --panel usage --since etag:4c1a",
+    detail: "Read-only Tier 0 snapshot of any live panel with stable control refs, etag diffing and automatic redaction of secret fields.",
+    caption: "MCP · desk_ui",
+    output: `{
+  "etag": "4c1b",
+  "panel": "usage",
+  "controls": [
+    { "ref": "usage/use-first", "value": "Kiro · 64% left" },
+    { "ref": "usage/refresh", "actions": ["press"] }
+  ]
+}`
   },
   {
-    title: "Inspect agent decisions",
-    command: "kuwai act audit --limit 5 --json",
-    detail: "Read the five most recent decisions, newest first. Each entry names the caller, action and outcome.",
+    title: "Approve agent actions inline",
+    command: "desk_ui_act '{\"steps\":[{\"ref\":\"agents/allow-0\",\"action\":\"press\"}]}'",
+    detail: "Agents request bounded UI batches; the island shows one approval card where Super+Ctrl+Enter, Y or Hold confirms and writes the audit log.",
+    caption: "MCP · desk_ui_act",
     output: `{
-  "v": 1,
   "ok": true,
-  "entries": [{
-    "caller": "owner-key",
-    "verb": "panel.open",
-    "outcome": "approved",
-    "reason": null
-  }]
+  "outcome": "approved",
+  "done": 1,
+  "changed": ["agents/allow-0"],
+  "audit": "~/.local/state/kuwai/act-audit.jsonl"
 }`
   },
   {
-    title: "Check all five tools",
-    command: "kuwai suite status --json",
-    detail: "Find installed binaries, check Reaper for Live Text support and inspect the suite’s schema files.",
-    output: `{
-  "tools": {
-    "kuwai":  { "installed": true },
-    "reaper": { "installed": true },
-    "kirx":   { "installed": true },
-    "shuush": { "installed": true },
-    "shiori": { "installed": false, "runnable": false, "compatible": false }
-  },
-  "contracts": { "ok": true }
-}`
+    title: "Pace 16 subscriptions without nag",
+    command: "kuwai system sync --stable",
+    detail: "Compare session and weekly limits across accounts with quiet “Use first” pacing, and sync every root-owned piece from stable in one prompt.",
+    caption: "Usage pacing · system sync",
+    output: `usage    Use first · Kiro (64% left · resets 09:40)
+         Claude #1 82% left · Codex 91% left · 13 quiet
+
+system   target stable (5ddc750e)
+ok       root pieces in sync with stable (1 polkit prompt)`
   },
   {
-    title: "Diagnose hardware, ABI & OCR",
-    command: "kuwai doctor --json",
-    detail: "Check drivers, library compatibility and text recognition. Review suggested repairs before making changes.",
-    output: `{
-  "distro": "arch",
-  "checks": [{
-    "id": "reaper-overlay",
-    "status": "ok",
-    "message": "reaper-overlay with --ocr-select",
-    "fix": ""
-  }]
-}`
+    title: "Formally prove 3,480 states",
+    command: "kuwai-verify-states --self-test",
+    detail: "Bounded BFS checks confirmation, rollback, dismiss, controls registry, idle ladder and lock invariants—then injects mutations to verify each catches regressions.",
+    caption: "BFS verifier · mutation self-test",
+    output: `✓ actConfirm:       915 states, 1864 transitions, 8 invariants
+✓ displayRollback:   49 states,  360 transitions, 3 invariants
+✓ dismiss:           82 states,  322 transitions, 4 invariants
+✓ controlsRegistry: 160 states,   24 transitions, 7 invariants
+✓ idleLadder:      2304 states,    0 transitions, 7 invariants
+✓ lockLifecycle:     20 states,  160 transitions, 2 invariants
+verify-states: 3530 unique states, 2730 transitions (PASS)`
   },
   {
-    title: "Select text from a saved image",
-    command: "reaper-overlay --ocr-select ~/Shots/screen.png",
-    detail: "Open a saved screenshot in Reaper and drag across the words you need.",
-    selection: "kuwai suite status --json"
+    title: "Drag files onto the notch",
+    command: "DropShelf · ~/.local/state/kuwai/drop-shelf.json",
+    detail: "Drop files, screenshots or PDFs onto the notch to Keep or Copy text. Kept files survive restarts with Copy paths, Reveal, Send to phone and Undo clear.",
+    caption: "DropShelf · persistent multi-file shelf",
+    output: `DropShelf · 3 files kept (drop-shelf.json)
+• architecture.pdf    • trace.png    • notes.md
+
+Copy · Copy text · Copy paths · Send to phone · Reveal · Clear all
+status: Transfer requested · Check your phone`
   },
   {
-    title: "Drive panes & approvals from MCP",
-    pane: true,
-    command: "kirx-mcp",
-    detail: "Connect an MCP client to KirX for bounded pane reads and approval requests. KirX redacts recognised secrets.",
-    output: `Pane 03    web · Claude
-
-$ bun run build
-API_TOKEN=[redacted]
-
-Approval requested
-Run the test suite?
-
-  bun test`
+    title: "Search apps, Shiori & Google",
+    command: "Super+A !gh hyprland-ipc",
+    detail: "One launcher for apps, windows, Shiori files and screenshots, listening ports (! :), live sums (=), emoji (:) and web bangs (!gh, !g).",
+    caption: "Launcher · Super+A",
+    output: `> !gh hyprland-ipc
+Web      GitHub search · hyprland-ipc           ↵ Open
+Shiori   hyprland-ipc-notes.md · ~/Notes        Ctrl+↵
+Window   Kitty · workspace 2                    Focus`
   }
 ];
 ---
 <section class="tools tile" aria-labelledby="tools-title">
-  <h2 id="tools-title">A desktop your agents and scripts can drive</h2>
+  <h2 id="tools-title">An OS your agents and scripts can drive</h2>
   <div class="examples" role="group" aria-labelledby="tools-title">
     {examples.map((example, index) => (
       <div class="choice">
@@ -85,11 +85,13 @@ Run the test suite?
           <code><span>$</span> {example.command}</code>
           <p>{example.detail}</p>
           <div class="stage">
-            {example.image ? <img src={example.image} alt={example.alt} loading="lazy" /> :
-              <div class="output">
-                <div class="caption">Example {example.selection ? "selection" : example.pane ? "pane" : "excerpt"}</div>
-                {example.selection ? <pre>$ <mark>{example.selection}</mark></pre> : <pre>{example.output}</pre>}
-              </div>}
+            <div class="output">
+              <div class="caption">
+                <span class="caption-title">{example.caption}</span>
+                <span class="caption-cmd">{example.command}</span>
+              </div>
+              <pre>{example.output}</pre>
+            </div>
           </div>
         </div>
       </div>
@@ -100,26 +102,27 @@ Run the test suite?
   .tools { position: relative; padding: clamp(2rem, 6vw, 7rem); }
   .tools h2 { max-width: 19ch; font-size: clamp(1.8rem, 2.6vw, 2.5rem); margin-bottom: 2rem; }
   h2, .examples { width: 45%; }
-  label { display: flex; align-items: center; gap: 1rem; padding-block: .8rem; cursor: pointer; color: var(--color-ink-2); letter-spacing: -.015em; }
-  label::before { content: ""; flex: none; width: .45rem; height: .45rem; border: solid currentColor; border-width: 0 1px 1px 0; transform: rotate(-45deg); }
+  label { display: flex; align-items: center; gap: 1rem; padding: .8rem .9rem; margin-inline: -.9rem; border-radius: var(--radius-r2); cursor: pointer; color: var(--color-ink-2); letter-spacing: -.015em; transition: background-color var(--dur-instant) var(--ease-out), color var(--dur-instant) var(--ease-out); }
+  label::before { content: ""; flex: none; width: .45rem; height: .45rem; border: solid currentColor; border-width: 0 1px 1px 0; transform: rotate(-45deg); transition: transform var(--dur-instant) var(--ease-out); }
   input:focus-visible + label { outline: 2px solid var(--color-focus); }
-  label:hover, input:checked + label { color: white; }
+  label:hover, input:checked + label { color: var(--color-ink); }
+  input:checked + label { background: rgba(245, 245, 247, 0.06); }
   input:checked + label::before { transform: rotate(45deg); }
   .example { display: none; }
   input:checked ~ .example { display: block; }
-  code { display: block; background: var(--color-paper-3); padding: .9rem 1rem; border-radius: var(--radius-r1); font-size: var(--text-sm); overflow-wrap: anywhere; }
-  span { color: #a9d9cf; }
-  .example p { font-size: var(--text-sm); margin: .8rem 0 1.4rem; max-width: 46ch; }
-  .stage { position: absolute; inset: 0 0 0 50%; display: grid; place-items: center; background: radial-gradient(#ffffff18 1px, transparent 1px) center / 17px 17px; }
-  .stage img { width: min(79%, 26rem); filter: drop-shadow(0 18px 18px #0005); }
-  .output { width: min(82%, 32rem); border-radius: var(--radius-r3); background: #101217; box-shadow: 0 16px 32px #0004; }
-  .caption { font-size: var(--text-xs); color: var(--color-ink-2); border-bottom: 1px solid var(--color-rule); padding: 1rem 1.5rem; }
-  pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--text-sm); color: #c1dfda; margin: 0; padding: 1.5rem; }
-  mark { background: #335f90; color: white; }
+  code { display: block; background: var(--color-paper-3); padding: .85rem 1rem; margin-top: .45rem; border-radius: var(--radius-r1); font-size: var(--text-sm); overflow-wrap: anywhere; }
+  code span { color: var(--color-success); }
+  .example p { font-size: var(--text-sm); margin: .75rem 0 1.25rem; max-width: 46ch; }
+  .stage { position: absolute; inset: 0 0 0 50%; display: grid; place-items: center; padding: 2rem; background: radial-gradient(#ffffff16 1px, transparent 1px) center / 18px 18px; }
+  .output { width: min(92%, 35rem); border-radius: var(--radius-r3); background: var(--color-cutout); border: 1px solid var(--color-glass-edge); box-shadow: inset 0 1px 0 var(--color-glass-sheen), 0 24px 48px -18px var(--color-shadow); overflow: hidden; }
+  .caption { display: flex; align-items: center; justify-content: space-between; gap: 1rem; font-size: var(--text-xs); color: var(--color-ink-2); background: var(--color-paper); border-bottom: 1px solid var(--color-rule); padding: .85rem 1.25rem; }
+  .caption-title { font-weight: 500; color: var(--color-ink); white-space: nowrap; }
+  .caption-cmd { font-family: var(--font-mono); color: var(--color-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font-mono); font-size: var(--text-sm); line-height: 1.55; color: var(--color-ink); margin: 0; padding: 1.35rem 1.4rem; }
   @media (max-width: 56rem) {
     .tools { padding: var(--pad); }
     h2, .examples { width: auto; }
-    .stage { position: static; padding-block: 1rem; margin-bottom: 1rem; }
+    .stage { position: static; padding: 1rem 0; margin-bottom: 1rem; }
     .output { width: 100%; }
     pre { font-size: var(--text-xs); padding: 1rem; }
   }

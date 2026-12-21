@@ -43,12 +43,19 @@ def save(path, items):
 
 
 def read_state(path):
-    try:
-        with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)) as src:
-            original = json.load(src)
-    except (FileNotFoundError, ValueError):
-        return []
-    return original if isinstance(original, list) else []
+    candidates = [path]
+    if path.name == "drop-shelf.json":
+        candidates.append(path.with_name("shelf.json"))
+    for src_path in candidates:
+        try:
+            with os.fdopen(os.open(src_path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)) as src:
+                original = json.load(src)
+            return original if isinstance(original, list) else []
+        except FileNotFoundError:
+            continue
+        except ValueError:
+            return []
+    return []
 
 
 def load(path, status=False):
@@ -77,9 +84,12 @@ def update(path, payload):
     return any(isinstance(item, dict) for item in kept)
 
 
-def share(path):
-    if not os.path.isabs(path) or not os.path.isfile(path) or not os.access(path, os.R_OK):
+def share(*paths):
+    if not paths:
         return 2
+    for path in paths:
+        if not os.path.isabs(path) or not os.path.isfile(path) or not os.access(path, os.R_OK):
+            return 2
     try:
         result = subprocess.run(["kdeconnect-cli", "-a", "--id-only"], capture_output=True,
                                 text=True, timeout=6, check=True)
@@ -88,8 +98,9 @@ def share(path):
             return 3
         if len(devices) != 1:
             return 4
-        subprocess.run(["kdeconnect-cli", "-d", devices[0], "--share", path],
-                       capture_output=True, timeout=15, check=True)
+        for path in paths:
+            subprocess.run(["kdeconnect-cli", "-d", devices[0], "--share", path],
+                           capture_output=True, timeout=15, check=True)
     except FileNotFoundError:
         return 5
     except (OSError, subprocess.SubprocessError):
@@ -98,9 +109,10 @@ def share(path):
 
 
 if __name__ == "__main__":
-    action, target = sys.argv[1:]
+    action, *targets = sys.argv[1:]
     if action == "share":
-        sys.exit(share(target))
+        sys.exit(share(*targets))
+    target = targets[0]
     if action in ("load", "status"):
         print(json.dumps(load(Path(target), action == "status")))
     elif action == "save":

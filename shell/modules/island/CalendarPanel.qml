@@ -29,6 +29,7 @@ FocusScope {
     property date selected: today
     property date month: new Date(today.getFullYear(), today.getMonth(), 1)
     property bool keyed: false
+    property bool dayExpanded: false
     property int pinPeek: -1
     readonly property bool keyFocus: cal.activeFocus && (keyed || Island.via === "key")
 
@@ -84,6 +85,7 @@ FocusScope {
     function apply(r) {
         month = r.month;
         selected = r.selected;
+        dayExpanded = false;
     }
     function move(how) { apply(G.navigate(how, month, selected, today)); }
     function select(d) { apply(G.selectDay(month, d)); }
@@ -203,6 +205,8 @@ FocusScope {
                     width: cal.innerW
                     spacing: Theme.s2
                     readonly property var dayEvents: Calendar.eventsOn(cal.selected)
+                    readonly property int fits: Theme.textScale >= 1.5 ? 2 : 5
+                    readonly property var shownEvents: cal.dayExpanded ? dayEvents : dayEvents.slice(0, fits)
                     Repeater {
                         model: Calendar.troubled
                         Ui.Notice {
@@ -252,10 +256,11 @@ FocusScope {
                         onActionTriggered: { Apps.run(["sh", "-c", 'mkdir -p "$(dirname "$1")" && touch "$1" && xdg-open "$1"', "sh", Calendar.listPath]); Island.close(); }
                     }
                     Repeater {
-                        model: dayList.dayEvents
+                        model: dayList.shownEvents
                         Row {
                             id: evRow
                             required property var modelData
+                            required property int index
                             readonly property string tone: G.tone(modelData, cal.now.getTime())
                             readonly property bool past: tone === "past"
                             spacing: Theme.s3
@@ -282,7 +287,7 @@ FocusScope {
                             }
                             Ui.Button {
                                 id: joinCall
-                                readonly property string url: MeetingLogic.callLink(evRow.modelData.call)
+                                readonly property string url: MeetingLogic.callLink([evRow.modelData.call, evRow.modelData.location, evRow.modelData.description, evRow.modelData.url].filter(Boolean).join(" "))
                                 visible: Links.safeLink(url)
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: "Join"
@@ -294,6 +299,14 @@ FocusScope {
                                 onClicked: if (Links.safeLink(url)) Apps.open(url)
                             }
                         }
+                    }
+                    Ui.Button {
+                        visible: !cal.dayExpanded && dayList.dayEvents.length > dayList.fits
+                        kind: "quiet"
+                        size: Theme.tFootnote
+                        text: "+" + (dayList.dayEvents.length - dayList.fits) + " more"
+                        label: "Show all " + dayList.dayEvents.length + " events"
+                        onClicked: cal.dayExpanded = true
                     }
                 }
             }

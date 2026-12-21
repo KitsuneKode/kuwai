@@ -130,6 +130,7 @@
     "shell/services/procrows.mjs",
     "shell/services/providers.mjs",
     "shell/services/readline.mjs",
+    "shell/services/reminderQuickAdd.mjs",
     "shell/services/restartNotice.mjs",
     "shell/services/rowFilter.mjs",
     "shell/services/rowKeys.mjs",

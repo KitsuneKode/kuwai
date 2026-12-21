@@ -413,18 +413,40 @@ Item {
                 spacing: 8
                 visible: !!view.sinkAudio || outputPicker.devices.length > 1
                 Label { x: 4; text: "Sound"; size: Theme.tCallout; weight: Theme.wSemibold; color: Theme.textSecondary }
-                Slider {
+                Row {
                     width: parent.width
-                    from: 0; to: 1; stepSize: 0.01
+                    spacing: Theme.s2
                     visible: !!view.sinkAudio
-                    value: view.sinkAudio ? view.sinkAudio.volume : 0
-                    dim: view.sinkAudio ? view.sinkAudio.muted : false
-                    icon: dim ? "speaker-none" : "speaker-high"
-                    label: view.sink ? (view.sink.nickname || view.sink.description || view.sink.name) : "Output"
-                    valueText: dim ? "Muted" : Math.round(value * 100) + "%"
-                    fillColor: Qt.alpha(Theme.accent, 0.3)
-                    onMoved: v => { if (view.sinkAudio) view.sinkAudio.volume = v; }
-                    onRightClicked: if (view.sinkAudio) view.sinkAudio.muted = !view.sinkAudio.muted
+                    Slider {
+                        width: parent.width - (outputSwitch.visible ? outputSwitch.width + Theme.s2 : 0)
+                        from: 0; to: 1; stepSize: 0.01
+                        value: view.sinkAudio ? view.sinkAudio.volume : 0
+                        dim: view.sinkAudio ? view.sinkAudio.muted : false
+                        icon: dim ? "speaker-none" : "speaker-high"
+                        label: view.sink ? (view.sink.nickname || view.sink.description || view.sink.name) : "Output"
+                        valueText: dim ? "Muted" : Math.round(value * 100) + "%"
+                        fillColor: Qt.alpha(Theme.accent, 0.3)
+                        onMoved: v => { if (view.sinkAudio) view.sinkAudio.volume = v; }
+                        onRightClicked: if (view.sinkAudio) view.sinkAudio.muted = !view.sinkAudio.muted
+                    }
+                    Button {
+                        id: outputSwitch
+                        readonly property var nextDevice: {
+                            const list = outputPicker.devices;
+                            if (list.length < 2) return null;
+                            const idx = list.findIndex(d => d.name === Outputs.inUse);
+                            return list[(idx + 1) % list.length];
+                        }
+                        visible: outputPicker.devices.length > 0
+                        anchors.verticalCenter: parent.verticalCenter
+                        kind: "secondary"
+                        icon: "caret-right"
+                        label: nextDevice ? "Switch sound output to " + nextDevice.title : "Sound outputs"
+                        onClicked: {
+                            if (nextDevice) Outputs.play(nextDevice.name);
+                            else Notifs.centerTab = "sound";
+                        }
+                    }
                 }
                 Flow {
                     id: outputPicker
