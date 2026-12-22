@@ -6,6 +6,8 @@ kuwai separates **static visual regression gates** from **interactive compositor
 
 `bin/kuwai-sandbox-session` (also `kuwai sandbox …`) boots any kuwai worktree's real `hypr/init.lua` and `shell/shell.qml` inside an ephemeral, bubblewrap-isolated headless Hyprland 0.57 + Quickshell session.
 
+To *use* apps rather than test kuwai, an agent wants its own desktop, not this: `kuwai desktop` and the `desktop_*` tools ([AGENT-DESKTOP.md](AGENT-DESKTOP.md)).
+
 ### When to use the session sandbox vs `bin/kuwai-rehearse`
 
 - Use **`bin/kuwai-rehearse`** (Xvfb, software Mesa, no `WlrLayershell`, no Hyprland Lua) for the fast, deterministic visual/a11y gate across all scenes and text scales (`1x`/`1.2x`/`2x`).
@@ -41,6 +43,7 @@ kuwai-sandbox-session scenario notch --monitors 1920x1200@60:1.5
 kuwai-sandbox-session act k7q2 --stdin '{"v":1,"principal":"owner-key","steps":[{"action":"workspace.go","args":{"workspace":2}}]}' -- plan -
 kuwai-sandbox-session act k7q2 -- apply 0123456789ab
 kuwai-sandbox-session scenario act-nav
+kuwai-sandbox-session scenario agent-desktop
 kuwai-sandbox-session scenario bluetooth-forget --id k7q2
 ```
 

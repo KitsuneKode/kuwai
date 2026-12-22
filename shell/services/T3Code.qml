@@ -8,7 +8,8 @@ pragma Singleton
 // runs, again 5 s later while its answer keeps changing, and the watch comes
 // back once two answers agree. Busy: one read per 5 s, as before. Quiet:
 // nothing (it was every 5 s while T3 ran, every 30 s while it didn't).
-// Nothing while locked or the screens are off; one read on the way back.
+// Locked or the screens off: the same watch, resting a minute at a time, so
+// the lock and "stay awake while work runs" know when a thread starts or ends.
 //
 //   T3Code.running / waiting / items [{ status, title, provider }]
 //   T3Code.focus()        bring the T3 Code window forward
@@ -66,7 +67,7 @@ Singleton {
         path: root.userdata + "/statev2.sqlite-wal"
         preload: false
         printErrors: false
-        watchChanges: !root.settling && !root.away
+        watchChanges: !root.settling
         onFileChanged: root.changed()
     }
     FileView {
@@ -81,24 +82,22 @@ Singleton {
         function onRawEvent(event) { if (event.name === "closewindow" && root.alive) root.changed(); }
     }
     function changed() {
-        if (away || settling) return;
+        if (settling) return;
         settling = true;
         read();
     }
     function read() { if (!poll.running) poll.running = true; }
-    // Back from the lock or dark screens: what changed meanwhile wasn't
-    // watched, so read once.
+    // Back from the lock or dark screens: the last answer may be a minute old.
     onAwayChanged: if (!away) { settling = true; read(); }
     Timer {
         interval: 60000; repeat: true
-        running: root.away && root.running > 0
+        running: root.away && root.running > 0 && !root.settling
         onTriggered: root.read()
     }
     Timer {
         id: again
-        interval: 5000
+        interval: root.away ? 60000 : 5000
         onTriggered: {
-            if (root.away) return;               // settling stays; read on the way back
             if (root.lastChanged) root.read();
             else root.settling = false;          // two answers agree: watch again
         }

@@ -112,6 +112,7 @@ Item {
         const want = [];
         if (privacyOn) want.push("privacy");
         if (activitiesHere && Caffeine.holdsUnlocked && !splitHere) want.push("caffeine");
+        if (activitiesHere && AgentDesktops.count > 0) want.push("desk");
         if (activitiesHere) {
             const t3 = T3Code.total > 0 && !musicSides && !splitHere;
             if (t3 && T3Code.waiting > 0) want.push("t3");

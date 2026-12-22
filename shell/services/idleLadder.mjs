@@ -266,3 +266,17 @@ export function lockDimAt(lockSaver = 0, lockedOff = 0, longMins = 0) {
     const longSec = secs(longMins) * 60;
     return longSec > 0 ? saver + longSec : 0;
 }
+
+/**
+ * Why the computer stays up behind the lock when idleJobHold is "awake".
+ * @param {string[]} work  what runs now (Caffeine.workNow; empty on battery)
+ * @param {number} desktops  agents' own desktops that are open
+ * @param {boolean} job  a tracked test, release or command runs
+ * @returns {string[]}
+ */
+export function awakeReasons(work, desktops, job) {
+    const r = work.slice();
+    if (desktops > 0) r.push(desktops === 1 ? "an agent's desktop is open" : desktops + " agent desktops are open");
+    if (job) r.push("a task is running");
+    return r;
+}

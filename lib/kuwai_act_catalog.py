@@ -18,7 +18,7 @@ WAKE_ACTIONS = frozenset({
 
 PANELS_ISLAND = (
     "calendar", "power", "launcher", "settings", "system", "theme", "keys", "switcher", "updates",
-    "media", "timer", "agents", "usage", "read", "cleanup", "meeting", "commands", "kura",
+    "media", "timer", "agents", "usage", "read", "cleanup", "meeting", "commands", "kura", "desktops",
 )
 PANELS_CENTER = ("notifications", "controls", "sound")
 PANELS_OTHER = ("clipboard", "assistant")

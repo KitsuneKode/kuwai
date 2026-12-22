@@ -302,10 +302,11 @@ Item {
             screenH: view.height
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter
-                visible: SystemStats.weatherTemp !== "" || Notifs.muted
+                visible: SystemStats.weatherTemp !== "" || Notifs.muted || AgentDesktops.count > 0
                 spacing: Theme.s5
                 ClockChip { visible: SystemStats.weatherTemp !== ""; glyph: SystemStats.weatherGlyph; text: SystemStats.weatherTemp; size: clockFace.lineSize; color: view.clockInk }
                 ClockChip { visible: Notifs.muted; glyph: "\u{f0594}"; text: "Do Not Disturb"; size: clockFace.lineSize; color: view.clockInk }
+                ClockChip { visible: AgentDesktops.count > 0; icon: "monitor-play"; text: AgentDesktops.countText; size: clockFace.lineSize; color: view.clockInk }
             }
         }
 
@@ -313,7 +314,7 @@ Item {
         Column {
             id: cards
             anchors.horizontalCenter: parent.horizontalCenter
-            y: Math.round(parent.height * 0.46)
+            y: Math.max(Math.round(parent.height * 0.46), Math.round(parent.height * Theme.lockClockTop) + clockFace.height + Theme.s3)
             spacing: 12
             LockEvent { id: nextEvent; anchors.horizontalCenter: parent.horizontalCenter; now: view.now.getTime(); plate: view.plate }
             LockMedia { id: media; anchors.horizontalCenter: parent.horizontalCenter; plate: view.plate; live: !view.obscured && (view.awake || view.preview) }

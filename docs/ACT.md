@@ -134,7 +134,12 @@ kuwai act undo [PLAN_ID]
 kuwai act journal
 kuwai act serve                     # JSON lines: {"op":"plan","request":{…}} → one line each
 kuwai mcp --agent claude            # desk_state, desk_ui, desk_ui_act, desk_actions, desk_plan, desk_apply, desk_undo
+                                    # desktop_start, desktop_look, desktop_input, desktop_run, desktop_status, desktop_stop
+kuwai mcp install claude            # or codex: shows the command, asks, never replaces an entry unasked
 ```
+
+The `desktop_*` tools drive the agent's own private desktop, never the owner's, so they need no lease and work
+while the screen is locked ([AGENT-DESKTOP.md](AGENT-DESKTOP.md)). For any other agent, `kuwai mcp install NAME` prints an entry to paste.
 
 Never `kuwai act apply` on the owner's session from a test: the fake desktop (`tests/act/fakehypr.py`) and
 `kuwai-sandbox-session scenario act-nav` are where it is proved.

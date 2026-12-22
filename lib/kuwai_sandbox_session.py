@@ -28,6 +28,7 @@ if str(TOOL_ROOT / "lib") not in sys.path:
     sys.path.insert(0, str(TOOL_ROOT / "lib"))
 
 import kuwai_leftovers as leftovers  # noqa: E402
+import kuwai_scope as scope  # noqa: E402
 import kuwai_vinput as vinput  # noqa: E402
 
 BASE32_ALPHABET = "abcdefghijklmnopqrstuvwxyz234567"
@@ -42,8 +43,11 @@ SHELL_MALLOC_CONF = "narenas:2,tcache_max:4096,background_thread:true,dirty_deca
 SHELL_ENV_PREFIXES = ("QSG_", "QT_", "QML_", "QV4_")
 DEFAULT_HARD_TTL_S = 2 * 3600
 UNTRUSTED_CAP = 120
-CAPTURE_NAME_RE = re.compile(r"\.cap-[0-9a-f]{12}\.png")
+CAPTURE_NAME_RE = re.compile(r"\.cap-[0-9a-f]{12}\.(?:png|ppm)")
 CAPTURE_MAX_BYTES = 256 * 1024 * 1024
+APP_LOG_TAIL = 4000
+REASON_READ_S = 0.4
+SESSION_LIMITS = {"MemoryMax": "1536M", "MemoryHigh": "1200M", "CPUQuota": "200%", "CPUWeight": "20", "IOWeight": "20", "TasksMax": "512"}
 RECORD_NAME_RE = re.compile(r"\.rec-[0-9a-f]{12}-\d{3}\.ppm")
 RECORD_MAX_MS = 30000
 RECORD_MAX_FRAMES = 1800
@@ -713,8 +717,14 @@ def build_bwrap_argv(
     user_fonts=None,
     inner_cmd=None,
     lang="C.UTF-8",
+    binds=(),
+    workdir=None,
+    extra_env=None,
+    home_bytes=0,
+    tmp_bytes=0,
 ):
     env = os.environ if env is None else env
+    home = "/home/sbx"
     cmd = ["bwrap", "--unshare-all"]
     if allow_net:
         cmd.append("--share-net")
@@ -739,19 +749,26 @@ def build_bwrap_argv(
     ])
     if allow_net and Path("/etc/resolv.conf").exists():
         cmd.extend(["--ro-bind", "/etc/resolv.conf", "/etc/resolv.conf"])
-    if allow_net and Path("/etc/ssl").is_dir():
-        cmd.extend(["--ro-bind", "/etc/ssl", "/etc/ssl"])
+    for net_file in ("/etc/ssl", "/etc/ca-certificates", "/etc/hosts") if allow_net else ():
+        if Path(net_file).exists():
+            cmd.extend(["--ro-bind", net_file, net_file])
     cmd.extend([
         "--ro-bind", "/sys", "/sys",
         "--proc", "/proc",
         "--dev", "/dev",
         "--dev-bind", str(render_node_path), "/dev/dri/renderD128",
+        *(["--size", str(tmp_bytes)] if tmp_bytes else []),
         "--tmpfs", "/tmp",
         "--tmpfs", "/run",
         "--bind", str(rt_dir), "/run/k",
         "--dir", "/home",
-        "--bind", str(meta_dir / "home"), "/home/sbx",
-        "--ro-bind", str(worktree), str(worktree),
+        *(["--size", str(home_bytes), "--tmpfs", home] if home_bytes else ["--bind", str(meta_dir / "home"), home]),
+    ])
+    if worktree is not None:
+        cmd.extend(["--ro-bind", str(worktree), str(worktree)])
+    for kind, src, *dest in binds:
+        cmd.extend([kind, str(src), str(dest[0] if dest else src)])
+    cmd.extend([
         "--ro-bind", str(TOOL_ROOT / "lib"), "/run/sbx-lib",
         "--ro-bind", str(meta_dir / "shims"), "/run/sbx-bin",
         "--ro-bind", str(meta_dir / "sbx.lua"), "/run/sbx.lua",
@@ -765,7 +782,7 @@ def build_bwrap_argv(
         cmd.extend(["--bind", str(fc_cache), "/home/sbx/.cache/fontconfig"])
     if mesa_cache is not None:
         cmd.extend(["--bind", str(mesa_cache), "/home/sbx/.cache/mesa_shader_cache"])
-    cmd.extend(["--chdir", str(worktree)])
+    cmd.extend(["--chdir", str(workdir or worktree or home)])
 
     sbx_env = {
         "PATH": "/run/sbx-bin:/usr/bin:/bin",
@@ -775,7 +792,6 @@ def build_bwrap_argv(
         "XDG_DATA_HOME": "/home/sbx/.local/share",
         "XDG_CACHE_HOME": "/home/sbx/.cache",
         "XDG_RUNTIME_DIR": "/run/k",
-        "KUWAI_ROOT": str(worktree),
         "KUWAI_SANDBOX_SESSION": sid,
         "KUWAI_GPU": "intel",
         "AQ_BACKENDS": "headless",
@@ -786,6 +802,9 @@ def build_bwrap_argv(
         "__EGL_VENDOR_LIBRARY_FILENAMES": "/usr/share/glvnd/egl_vendor.d/50_mesa.json",
         "__GLX_VENDOR_LIBRARY_NAME": "mesa",
     }
+    if worktree is not None:
+        sbx_env["KUWAI_ROOT"] = str(worktree)
+    sbx_env.update(extra_env or {})
     if lang:
         sbx_env["LANG"] = lang
     if Path("/usr/share/vulkan/icd.d/intel_icd.json").is_file():
@@ -796,7 +815,7 @@ def build_bwrap_argv(
     if inner_cmd:
         cmd.extend(inner_cmd)
     else:
-        cmd.extend(["/usr/bin/python3", "/run/sbx-lib/kuwai_sandbox_session.py", "_inner", sid, str(worktree)])
+        cmd.extend(["/usr/bin/python3", "/run/sbx-lib/kuwai_sandbox_session.py", "_inner", sid, str(worktree or home)])
     return cmd
 
 
@@ -1362,6 +1381,11 @@ def _inner_main(sid, worktree_str):
     worktree = Path(worktree_str)
     rt = Path("/run/k")
     cfg = json.loads((rt / "boot.json").read_text(encoding="utf-8"))
+    shut = scope.confine()
+    if not shut["keys"] or (cfg.get("net") and not shut["sockets"]):
+        (rt / "ready.json").write_text(json.dumps({"ok": False, "code": "unqualified",
+                                                   "message": "this kernel can't keep a sandbox away from the host's " + ("abstract sockets (Landlock ABI 6)" if shut["keys"] else "keyrings (seccomp)")}), encoding="utf-8")
+        return 1
     monitors = cfg["monitors"]
     with_shell = bool(cfg.get("with_shell", True))
     shell_env = {k: str(v) for k, v in (cfg.get("shell_env") or {}).items() if shell_env_key(k)}
@@ -1450,7 +1474,7 @@ def _inner_main(sid, worktree_str):
             ["/usr/bin/dbus-daemon", "--session", "--nofork", "--address=unix:path=/run/k/bus"],
             base_env,
         )
-        for _ in range(100):
+        for _ in range(500):
             if (rt / "bus").exists():
                 break
             if dbus_proc.poll() is not None:
@@ -1464,7 +1488,7 @@ def _inner_main(sid, worktree_str):
             base_env,
             rt / "wl-host.log",
         )
-        for _ in range(100):
+        for _ in range(500):
             if (rt / "host-wl").exists():
                 break
             if host_proc.poll() is not None:
@@ -1478,7 +1502,7 @@ def _inner_main(sid, worktree_str):
 
         sig = ""
         wd = ""
-        hypr_deadline = time.monotonic() + 12.0
+        hypr_deadline = time.monotonic() + 20.0
         while time.monotonic() < hypr_deadline and not stop_flag[0]:
             if hypr_proc.poll() is not None:
                 tail = hypr_log.read_text(errors="replace")[-600:] if hypr_log.is_file() else ""
@@ -1645,7 +1669,8 @@ def _inner_main(sid, worktree_str):
             if op == "shutdown":
                 stop_flag[0] = True
                 return {"ok": True}
-            touch_activity()
+            if not req.get("passive"):
+                touch_activity()
             v_ok, v_info = _verify_inner_compositor(c_env, sig)
             if not v_ok:
                 return {"ok": False, "code": "not_a_sandbox_socket", "message": v_info}
@@ -1739,7 +1764,7 @@ def _inner_main(sid, worktree_str):
                 if kind == "text":
                     txt = str(req.get("text", ""))
                     try:
-                        r = subprocess.run(["/usr/bin/wtype", "--", txt], env=c_env, capture_output=True, text=True, timeout=3.0)
+                        r = subprocess.run(["/usr/bin/wtype", "-"], input=txt, env=c_env, capture_output=True, text=True, timeout=3.0 + len(txt) / 100)
                     except subprocess.TimeoutExpired:
                         return {"ok": False, "code": "timeout", "message": "wtype timed out"}
                     if r.returncode != 0:
@@ -1858,9 +1883,10 @@ def _inner_main(sid, worktree_str):
 
             if op == "capture":
                 t0 = time.monotonic()
-                cap_name = f".cap-{secrets.token_hex(6)}.png"
+                fmt = "ppm" if req.get("format") == "ppm" else "png"
+                cap_name = f".cap-{secrets.token_hex(6)}.{fmt}"
                 cap_path = rt / cap_name
-                g_cmd = ["/usr/bin/grim"]
+                g_cmd = ["/usr/bin/grim", "-t", fmt]
                 if req.get("output"):
                     g_cmd.extend(["-o", str(req["output"])])
                 if req.get("scale"):
@@ -1920,8 +1946,18 @@ def _inner_main(sid, worktree_str):
                     before_addrs = {c.get("address") for c in before if isinstance(c, dict)}
                 except (ValueError, subprocess.TimeoutExpired):
                     before_addrs = set()
+                app_log = rt / f"app-{secrets.token_hex(4)}.log" if req.get("log") else None
+
+                def said():
+                    if app_log is None:
+                        return {}
+                    try:
+                        return {"log_untrusted": app_log.read_text(errors="replace")[-APP_LOG_TAIL:]}
+                    except OSError:
+                        return {}
+
                 try:
-                    app = spawn([str(a) for a in argv], c_env, tied=False)
+                    app = spawn([str(a) for a in argv], c_env, app_log, tied=False)
                 except OSError as exc:
                     return {"ok": False, "code": "launch_failed", "message": str(exc)}
                 deadline = time.monotonic() + timeout_s
@@ -1943,10 +1979,10 @@ def _inner_main(sid, worktree_str):
                     if matched is not None:
                         break
                     if exited is not None and exited != 0:
-                        return {"ok": False, "code": "launch_failed", "message": f"launched process exited with {exited}"}
+                        return {"ok": False, "code": "launch_failed", "message": f"launched process exited with {exited}", **said()}
                     time.sleep(0.08)
                 if matched is None:
-                    return {"ok": False, "code": "timeout", "message": f"window did not map within {timeout_s:g}s"}
+                    return {"ok": False, "code": "timeout", "message": f"window did not map within {timeout_s:g}s", "running": app.poll() is None, "pid": app.pid, **said()}
                 return {
                     "ok": True,
                     "address": matched.get("address"),
@@ -2167,6 +2203,9 @@ def _supervisor_main(sid):
         )
         rc = bwrap_proc.wait()
         log_event("exit", returncode=rc)
+        if rc != 0:
+            time.sleep(REASON_READ_S)
+            print((meta_dir / "bwrap.log").read_text(errors="replace")[-APP_LOG_TAIL:], file=sys.stderr)
     except leftovers.Terminated:
         log_event("sigterm")
         if bwrap_proc is not None and bwrap_proc.poll() is None:
@@ -2194,6 +2233,98 @@ def _has_systemd_user():
         return False
 
 
+def supervisor_env(env):
+    out = {"PATH": "/usr/bin:/bin", "HOME": str(Path.home())}
+    for key in ("XDG_RUNTIME_DIR", "XDG_STATE_HOME", "XDG_CACHE_HOME", "KUWAI_SBX_BASE"):
+        if env.get(key):
+            out[key] = env[key]
+    return out
+
+
+def boot_session(base, sid, unit_name, sup_argv, env, hard_ttl_s, limits=None, unit_props=(), hint="kuwai-sandbox-session doctor"):
+    """Start the supervisor (its own systemd unit when there is a user manager) and wait until the jail answers."""
+    rt_dir = base / sid
+    meta_dir = base / f"{sid}.d"
+    use_unit = _has_systemd_user() and not env.get("KUWAI_SBX_NO_SYSTEMD")
+    sup_env = supervisor_env(env)
+    sup_pid = None
+    if use_unit:
+        sd_cmd = [
+            "systemd-run", "--user", f"--unit={unit_name}", "--collect", "--quiet",
+            "-p", "KillMode=control-group",
+            "-p", f"RuntimeMaxSec={hard_ttl_s}",
+        ]
+        for key, value in {**SESSION_LIMITS, **(limits or {})}.items():
+            sd_cmd.extend(["-p", f"{key}={value}"])
+        for prop in unit_props:
+            sd_cmd.extend(["-p", prop])
+        for k, v in sup_env.items():
+            sd_cmd.append(f"--setenv={k}={v}")
+        sd_cmd.append("--")
+        sd_cmd.extend(sup_argv)
+        sr = subprocess.run(sd_cmd, capture_output=True, text=True, timeout=10)
+        if sr.returncode != 0:
+            raise SandboxError("start_failed", f"systemd-run failed: {sr.stderr.strip()}", "check systemd --user")
+    else:
+        unit_name = None
+        p = subprocess.Popen(
+            sup_argv,
+            env=sup_env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+        sup_pid = p.pid
+
+    ready_file = rt_dir / "ready.json"
+    deadline = time.monotonic() + 30.0
+    ready_data = None
+    while time.monotonic() < deadline:
+        if ready_file.is_file():
+            try:
+                ready_data = json.loads(ready_file.read_text(encoding="utf-8"))
+                break
+            except ValueError:
+                pass
+        if not meta_dir.exists():
+            break
+        time.sleep(0.06)
+
+    if ready_data is None:
+        _force_stop(base, sid, unit_name)
+        raise SandboxError("timeout", "sandbox did not become ready within 30s", f"check: {hint}")
+    if not ready_data.get("ok"):
+        code = ready_data.get("code", "start_failed")
+        msg = ready_data.get("message", "sandbox failed to start")
+        _force_stop(base, sid, unit_name)
+        raise SandboxError(code, msg, hint if code == "unqualified" else "fix the error and retry start", exit_code=2 if code == "unqualified" else 1)
+
+    if use_unit:
+        try:
+            pr = subprocess.run(["systemctl", "--user", "show", "-p", "MainPID", "--value", unit_name], capture_output=True, text=True, timeout=3)
+            sup_pid = int(pr.stdout.strip()) if pr.stdout.strip().isdigit() else None
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            sup_pid = None
+    return ready_data, sup_pid, unit_name
+
+
+def require_host(env, binaries):
+    """The render node, or the reason this machine can't hold a private desktop."""
+    for binary, pkg in binaries:
+        if not shutil.which(binary):
+            raise SandboxError("unqualified", f"missing required binary: {binary}", f"install {pkg}", exit_code=2)
+    if not Path("/usr/share/glvnd/egl_vendor.d/50_mesa.json").is_file():
+        raise SandboxError("unqualified", "missing Mesa EGL vendor file", "install mesa", exit_code=2)
+    render = find_non_nvidia_render_node(Path(env.get("KUWAI_SBX_DRI_DIR", "/dev/dri")))
+    if render is None:
+        raise SandboxError("unqualified", "no render node", "headless Hyprland requires a non-NVIDIA render node under /dev/dri", exit_code=2)
+    return render
+
+
+JAIL_BINARIES = (("bwrap", "bubblewrap"), ("Hyprland", "hyprland"), ("hyprctl", "hyprland"), ("grim", "grim"), ("wtype", "wtype"), ("dbus-daemon", "dbus"), ("setpriv", "util-linux"))
+
+
 def cmd_start(args, env=None):
     t0 = time.monotonic()
     env = os.environ if env is None else env
@@ -2217,16 +2348,7 @@ def cmd_start(args, env=None):
     idle_ttl_s = parse_duration_s(args.ttl, DEFAULT_IDLE_TTL_S)
     hard_ttl_s = parse_duration_s(args.hard_ttl, DEFAULT_HARD_TTL_S)
 
-    for binary, pkg in (("bwrap", "bubblewrap"), ("Hyprland", "hyprland"), ("hyprctl", "hyprland"), ("grim", "grim"), ("wtype", "wtype"), ("dbus-daemon", "dbus"), ("setpriv", "util-linux")):
-        if not shutil.which(binary):
-            raise SandboxError("unqualified", f"missing required binary: {binary}", f"install {pkg}", exit_code=2)
-    if not args.no_shell and not shutil.which("qs"):
-        raise SandboxError("unqualified", "missing required binary: qs", "install quickshell", exit_code=2)
-    if not Path("/usr/share/glvnd/egl_vendor.d/50_mesa.json").is_file():
-        raise SandboxError("unqualified", "missing Mesa EGL vendor file", "install mesa", exit_code=2)
-    render = find_non_nvidia_render_node(Path(env.get("KUWAI_SBX_DRI_DIR", "/dev/dri")))
-    if render is None:
-        raise SandboxError("unqualified", "no render node", "headless Hyprland requires a non-NVIDIA render node under /dev/dri", exit_code=2)
+    render = require_host(env, JAIL_BINARIES if args.no_shell else JAIL_BINARIES + (("qs", "quickshell"),))
 
     sid = allocate_id(base, args.id)
     rt_dir = base / sid
@@ -2257,6 +2379,7 @@ def cmd_start(args, env=None):
                 "worktree": str(worktree),
                 "monitors": monitors,
                 "with_shell": not args.no_shell,
+                "net": bool(args.net),
                 "shell_env": shell_env,
                 "idle_ttl_s": idle_ttl_s,
                 "hard_deadline": hard_deadline,
@@ -2285,81 +2408,9 @@ def cmd_start(args, env=None):
             encoding="utf-8",
         )
 
-        unit_name = f"kuwai-sbx-{sid}.service"
-        use_unit = _has_systemd_user() and not env.get("KUWAI_SBX_NO_SYSTEMD")
-        sup_argv = [sys.executable, str(TOOL_ROOT / "bin/kuwai-sandbox-session"), "_run", sid]
-        sup_env = {"PATH": "/usr/bin:/bin", "HOME": str(Path.home())}
-        if env.get("XDG_RUNTIME_DIR"):
-            sup_env["XDG_RUNTIME_DIR"] = env["XDG_RUNTIME_DIR"]
-        if env.get("XDG_STATE_HOME"):
-            sup_env["XDG_STATE_HOME"] = env["XDG_STATE_HOME"]
-        if env.get("XDG_CACHE_HOME"):
-            sup_env["XDG_CACHE_HOME"] = env["XDG_CACHE_HOME"]
-        if env.get("KUWAI_SBX_BASE"):
-            sup_env["KUWAI_SBX_BASE"] = env["KUWAI_SBX_BASE"]
-
-        sup_pid = None
-        if use_unit:
-            sd_cmd = [
-                "systemd-run", "--user", f"--unit={unit_name}", "--collect", "--quiet",
-                "-p", "KillMode=control-group",
-                "-p", f"RuntimeMaxSec={hard_ttl_s}",
-                "-p", "MemoryMax=1536M",
-                "-p", "MemoryHigh=1200M",
-                "-p", "CPUQuota=200%",
-                "-p", "CPUWeight=20",
-                "-p", "IOWeight=20",
-                "-p", "TasksMax=512",
-            ]
-            for k, v in sup_env.items():
-                sd_cmd.append(f"--setenv={k}={v}")
-            sd_cmd.append("--")
-            sd_cmd.extend(sup_argv)
-            sr = subprocess.run(sd_cmd, capture_output=True, text=True, timeout=10)
-            if sr.returncode != 0:
-                raise SandboxError("start_failed", f"systemd-run failed: {sr.stderr.strip()}", "check systemd --user")
-        else:
-            unit_name = None
-            p = subprocess.Popen(
-                sup_argv,
-                env=sup_env,
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                start_new_session=True,
-            )
-            sup_pid = p.pid
-
-        ready_file = rt_dir / "ready.json"
-        deadline = time.monotonic() + 30.0
-        ready_data = None
-        while time.monotonic() < deadline:
-            if ready_file.is_file():
-                try:
-                    ready_data = json.loads(ready_file.read_text(encoding="utf-8"))
-                    break
-                except ValueError:
-                    pass
-            if not meta_dir.exists():
-                break
-            time.sleep(0.06)
-
-        if ready_data is None:
-            _force_stop(base, sid, unit_name)
-            raise SandboxError("timeout", "sandbox did not become ready within 30s", f"check: kuwai-sandbox-session doctor")
-        if not ready_data.get("ok"):
-            code = ready_data.get("code", "start_failed")
-            msg = ready_data.get("message", "sandbox failed to start")
-            _force_stop(base, sid, unit_name)
-            hint = f"kuwai-sandbox-session doctor" if code == "unqualified" else f"fix the error and retry start"
-            raise SandboxError(code, msg, hint, exit_code=2 if code == "unqualified" else 1)
-
-        if use_unit:
-            try:
-                pr = subprocess.run(["systemctl", "--user", "show", "-p", "MainPID", "--value", unit_name], capture_output=True, text=True, timeout=3)
-                sup_pid = int(pr.stdout.strip()) if pr.stdout.strip().isdigit() else None
-            except (OSError, ValueError, subprocess.TimeoutExpired):
-                sup_pid = None
+        ready_data, sup_pid, unit_name = boot_session(
+            base, sid, f"kuwai-sbx-{sid}.service",
+            [sys.executable, str(TOOL_ROOT / "bin/kuwai-sandbox-session"), "_run", sid], env, hard_ttl_s)
 
         host_shell_log = translate_jail_runtime_path(rt_dir, ready_data.get("shell_log", ""))
         state = {
@@ -2514,6 +2565,24 @@ def _png_dimensions(path):
     return 0, 0
 
 
+def take_jail_file(rt_dir, name, pattern, hint=""):
+    """The bytes of a file the jail wrote in its runtime folder, never one it only points at."""
+    if not pattern.fullmatch(name):
+        raise SandboxError("not_a_sandbox_socket", f"sandbox returned an unexpected capture name: {cap_untrusted(name)!r}", hint)
+    src = rt_dir / name
+    try:
+        fd = os.open(str(src), os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    except OSError as exc:
+        raise SandboxError("capture_failed", f"capture file unreadable: {exc}", hint)
+    with os.fdopen(fd, "rb") as fp:
+        st = os.fstat(fp.fileno())
+        if not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid() or st.st_size > CAPTURE_MAX_BYTES:
+            raise SandboxError("not_a_sandbox_socket", "sandbox capture is not a plain file it wrote", hint)
+        data = fp.read(CAPTURE_MAX_BYTES + 1)
+    src.unlink(missing_ok=True)
+    return data
+
+
 def cmd_capture(args, env=None):
     env = os.environ if env is None else env
     base = sandbox_base_dir(env)
@@ -2533,20 +2602,7 @@ def cmd_capture(args, env=None):
     )
     if not reply.get("ok"):
         raise SandboxError(reply.get("code", "capture_failed"), reply.get("message", "capture failed"), reply.get("hint", ""))
-    tmp_name = str(reply.get("tmp_png", ""))
-    if not CAPTURE_NAME_RE.fullmatch(tmp_name):
-        raise SandboxError("not_a_sandbox_socket", f"sandbox returned an unexpected capture name: {cap_untrusted(tmp_name)!r}", f"kuwai-sandbox-session stop {args.id}")
-    tmp_src = rt_dir / tmp_name
-    try:
-        fd = os.open(str(tmp_src), os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC)
-    except OSError as exc:
-        raise SandboxError("capture_failed", f"capture file unreadable: {exc}", f"kuwai-sandbox-session logs {args.id}")
-    with os.fdopen(fd, "rb") as fp:
-        st = os.fstat(fp.fileno())
-        if not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid() or st.st_size > CAPTURE_MAX_BYTES:
-            raise SandboxError("not_a_sandbox_socket", "sandbox capture is not a plain file it wrote", f"kuwai-sandbox-session stop {args.id}")
-        png_bytes = fp.read(CAPTURE_MAX_BYTES + 1)
-    tmp_src.unlink(missing_ok=True)
+    png_bytes = take_jail_file(rt_dir, str(reply.get("tmp_png", "")), CAPTURE_NAME_RE, f"kuwai-sandbox-session stop {args.id}")
     if png_bytes[:8] != b"\x89PNG\r\n\x1a\n":
         raise SandboxError("capture_failed", "sandbox capture is not a PNG", f"kuwai-sandbox-session logs {args.id}")
     if args.out:

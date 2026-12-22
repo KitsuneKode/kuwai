@@ -17,6 +17,7 @@ so a miss is the shell's, not the driver's.
     kuwai-sandbox-session scenario panel-notch [...]
     kuwai-sandbox-session scenario mission-control [...]
     kuwai-sandbox-session scenario keyboard-walk [...]
+    kuwai-sandbox-session scenario agent-desktop [...]
 """
 import json
 import os
@@ -1456,6 +1457,100 @@ def scenario_act_nav(sb):
     sb.steps.append({"step": "report", "ok": True, **report})
 
 
+def _probe_doc(folder, name, timeout):
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        try:
+            return json.loads((folder / name).read_text())
+        except (OSError, ValueError):
+            time.sleep(0.1)
+    raise ScenarioFailed(f"the agent never wrote {name}")
+
+
+def scenario_agent_desktop(sb):
+    """An agent's private desktop, inside this sandbox, is watched, taken over, and keeps working while this screen is locked."""
+    from kuwai_sandbox_session import load_live_sandbox, sandbox_base_dir
+    _meta, rt, state, _ctl = load_live_sandbox(sandbox_base_dir(), sb.sid)
+    worktree = Path(state["worktree"])
+    proof = rt / "proof"
+    sb.whole = True
+    sb.call("launch", sb.sid, "--timeout", 0.5, "--", "/usr/bin/python3", worktree / "tests/sandbox/agent_desktop_probe.py", worktree, "/run/k/proof")
+    kept = {}
+
+    def pictures(*names):
+        for name in names:
+            if (proof / name).is_file():
+                shutil.copyfile(proof / name, sb.out_dir / f"agent-{name}")
+
+    def said(doc):
+        bad = [s for s in doc["steps"] if not s["ok"]]
+        if bad:
+            raise ScenarioFailed(f"{bad[0]['step']}: {bad[0]['said']}")
+
+    def opens():
+        doc = _probe_doc(proof, "before.json", 15)
+        said(doc)
+        kept["id"] = doc["steps"][0]["said"]["id"]
+        pictures("before-lock.png")
+        sb.wait("the shell to count it", lambda: sb.ipc("agentdesktops", "count") == "1")
+        return {"desktop": kept["id"]}
+
+    def held():
+        return (rt / "kad" / f"{kept['id']}.d" / "hold.json").is_file()
+
+    def button():
+        box = sb.wait("the Take over button", lambda: sb.find("desk-take"))[0]
+        time.sleep(0.6)
+        return sb.to_global(sb.find("desk-take")[0] or box)
+
+    def watched():
+        sb.ipc("agentdesktops", "view", kept["id"])
+        sb.wait("the panel", lambda: _panel_open(sb, {"name": "desktops"}))
+        time.sleep(1.5)
+
+    def taken():
+        sb.click(*button())
+        sb.wait("the person to hold it", held)
+        sb.input("text", "echo from the person")
+        sb.input("key", "Return")
+        time.sleep(1.2)
+
+    def returned():
+        sb.input("key", "Escape")
+        sb.wait("the desktop to be given back", lambda: not held())
+        sb.ipc("island", "close")
+
+    def locked():
+        sb.ipc("lock", "lock")
+        sb.wait("the lock to be up", lambda: sb.ipc("lock", "state") == "locked", timeout=10)
+        time.sleep(1.5)
+
+    def works_behind_the_lock():
+        (proof / "locked").touch()
+        doc = _probe_doc(proof, "during.json", 20)
+        said(doc)
+        pictures("while-locked.png")
+        for need in ("still_drawing", "input_arrived", "cannot_reach_the_screen"):
+            if not doc.get(need):
+                raise ScenarioFailed(f"{need} is false")
+        if sb.ipc("lock", "state") != "locked":
+            raise ScenarioFailed("the screen didn't stay locked")
+        return {k: doc[k] for k in ("still_drawing", "input_arrived", "cannot_reach_the_screen")}
+
+    def stops():
+        (proof / "end").touch()
+        said(_probe_doc(proof, "end.json", 20))
+        sb.wait("the count to go", lambda: sb.ipc("agentdesktops", "count") == "0")
+
+    sb.step("agent-opens-a-desktop", opens)
+    sb.step("watched-in-the-island", watched)
+    sb.step("taken-over", taken)
+    sb.step("given-back", returned)
+    sb.step("screen-locked", locked)
+    sb.step("works-behind-the-lock", works_behind_the_lock)
+    sb.step("stopped", stops)
+
+
 SCENARIOS = {
     "notch": scenario_notch,
     "bluetooth-forget": scenario_bluetooth_forget,
@@ -1468,6 +1563,7 @@ SCENARIOS = {
     "mission-control": scenario_mission_control,
     "keyboard-walk": scenario_keyboard_walk,
     "act-nav": scenario_act_nav,
+    "agent-desktop": scenario_agent_desktop,
 }
 
 SCENARIO_MONITORS = {"workspace-pills": "dual", "mission-control": "dual", "act-nav": "dual"}

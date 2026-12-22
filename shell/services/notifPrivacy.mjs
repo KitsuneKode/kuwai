@@ -1,7 +1,8 @@
 // @ts-check
+import * as Triage from "./notifTriage.mjs";
 
 /**
- * @typedef {{ app?: string, title?: string, body?: string, severity?: string }} PrivacyItem
+ * @typedef {{ app?: string, title?: string, body?: string, severity?: string, jump?: string, desktopEntry?: string }} PrivacyItem
  * @typedef {{ sharing?: boolean, privateSenders?: string, place?: string, mode?: string }} PrivacyCtx
  * @typedef {{ title?: string, private?: boolean }} PrivacyEvent
  */
@@ -24,6 +25,14 @@ export const sensitiveText = /\b(password|passcode|passphrase|cvv|upi pin|atm pi
 export function unvouched(item) {
     const app = String(item.app || "").trim();
     return app === "" || app.toLowerCase() === "notification" || webApps.test(app);
+}
+
+/**
+ * An agent's or a terminal's notice: its text is a command, a file or a reply.
+ * @param {PrivacyItem} item @returns {boolean}
+ */
+export function fromAgent(item) {
+    return Triage.isAgent(item) || Triage.fromTerminal(item) || Triage.kittyCommandDone(item);
 }
 
 /** @param {unknown} text @param {number} [max] @returns {string} */
@@ -52,7 +61,7 @@ export function hidden(item, ctx) {
     if (fromPrivateSender(item, ctx.privateSenders)) return true;
     if (sensitiveText.test(String(item.title || "") + " " + String(item.body || ""))) return true;
     const mine = personal(item);
-    if (ctx.place === "lock") return (mine || unvouched(item)) && ctx.mode !== "never";
+    if (ctx.place === "lock") return (mine || unvouched(item) || fromAgent(item)) && ctx.mode !== "never";
     if (urgent) return false;
     return mine && ctx.mode === "always";
 }

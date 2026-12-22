@@ -1,7 +1,7 @@
 {
   "totals": {
     "unnamed_interactive": 0,
-    "adhoc_keys": 326
+    "adhoc_keys": 327
   },
   "files": {
     "shell-auth/components/RaisedButton.qml": {
@@ -149,6 +149,9 @@
       "adhoc_keys": 1
     },
     "shell/modules/island/CommandsPanel.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/island/DesktopsPanel.qml": {
       "adhoc_keys": 1
     },
     "shell/modules/island/DeviceCard.qml": {

@@ -69,7 +69,7 @@ test('only an explicit opt-in keeps screens on during background work on AC', ()
   expect(idle).toMatch(/else if \(step === "on"\) \{ screensDone = false; screens\(false\); \}/);
   // workNow ignores Keep awake; Keep awake's "work" mode is still only that mode's.
   expect(caf).toMatch(/readonly property var workNow: \{\s*if \(UPower\.onBattery\) return \[\];/);
-  expect(caf).toMatch(/readonly property var reasons: Settings\.caffeineMode === "work" \? workNow : \[\]/);
+  expect(caf).toMatch(/readonly property var reasons: !lockAndWork \? \(Settings\.caffeineMode === "work" \? workNow : \[\]\)/);
   const schema = JSON.parse(readFileSync(new URL('../../shell/config/settings-schema.json', import.meta.url), 'utf8'));
   const list = Array.isArray(schema) ? schema : schema.settings;
   expect(list.find(s => s.key === 'idleScreensWhileWork').default).toBe(false);
