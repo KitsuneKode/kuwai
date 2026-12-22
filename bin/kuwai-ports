@@ -18,19 +18,21 @@ import ipaddress
 import json
 import os
 import re
+import sys
 import tempfile
 import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+from kuwai_agent_registry import PROCESSES, process_agent
 
 HOME = os.path.realpath(os.path.expanduser("~"))
 PROC = os.environ.get("KUWAI_PROC", "/proc")
-SKIP = re.compile(r"^(t3code|antigravity|chrome|chromium|firefox|zen|electron|code|cursor|windsurf|devin|discord|slack|spotify|steam|"
+SKIP = re.compile(r"^(t3code|chrome|chromium|firefox|zen|electron|code|windsurf|discord|slack|spotify|steam|"
                   r"syncthing|kdeconnectd|Hyprland|qs|quickshell|kitty|ghostty|systemd.*|pipewire.*|wireplumber|obs|zapzap|"
-                  r"language_server.*|gopls|rust-analyzer|tsserver|vscode.*|claude|codex|opencode|kittymux.*)$", re.I)
+                  r"language_server.*|gopls|rust-analyzer|tsserver|vscode.*|kittymux.*)$", re.I)
 
-AGENTS = [(re.compile(r"^claude$|claude-code", re.I), "Claude"), (re.compile(r"^codex", re.I), "Codex"),
-          (re.compile(r"^opencode", re.I), "OpenCode"), (re.compile(r"cursor-agent|^cursor$", re.I), "Cursor"),
-          (re.compile(r"^gemini", re.I), "Gemini"), (re.compile(r"^grok", re.I), "Grok"), (re.compile(r"^devin", re.I), "Devin"),
-          (re.compile(r"^kiro", re.I), "Kiro"), (re.compile(r"antigravity", re.I), "Antigravity"), (re.compile(r"t3code|t3-code", re.I), "T3 Code")]
+T3 = re.compile(r"t3code|t3-code", re.I)
 SERVERS = [(r"next(/dist/bin/next)?\b.*\bdev\b", "next dev"), (r"next\b.*\bstart\b", "next start"), (r"\bvite\b", "vite"),
            (r"\bastro\b.*\bdev\b", "astro dev"), (r"\bnuxt\b", "nuxt dev"), (r"\bremix\b", "remix dev"),
            (r"wrangler\b.*\bdev\b", "wrangler dev"), (r"\bstorybook\b", "storybook"), (r"\buvicorn\b", "uvicorn"),
@@ -92,9 +94,12 @@ def agent(pid, proc=None):
         a = argv(pid, proc)
         base = os.path.basename(a[0]) if a else ""
         script = os.path.basename(a[1]) if len(a) > 1 and base in ("node", "bun", "python3", "python") else ""
-        for pat, label in AGENTS:
-            if pat.search(name) or pat.search(base) or (script and pat.search(script)):
-                return label
+        for word in filter(None, (name, base, script)):
+            known = process_agent(word)
+            if known:
+                return known["name"]
+            if T3.search(word):
+                return "T3 Code"
         pid = ppid
     return ""
 
@@ -358,7 +363,7 @@ def candidate(pid, proc, up):
     except (OSError, ValueError, IndexError):
         return None
     name = re.sub(r"-MainThread$", "", info["name"])
-    if SKIP.match(name):
+    if SKIP.match(name) or name.lower() in PROCESSES:
         return None
     daemon = bool(DAEMONS.match(name))
     try:

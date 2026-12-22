@@ -2,7 +2,11 @@
 import json
 import os
 import re
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from kuwai_agent_registry import agent_for
 
 PRODUCTIVE_CATEGORIES = frozenset({"development", "design", "writing"})
 
@@ -183,42 +187,21 @@ FRIENDLY_LABELS = {
     "devin-desktop-next": "Devin",
 }
 
-AGENT_PROVIDER_LABELS = {
-    "t3": "T3 Code",
-    "claude": "Claude",
-    "codex": "Codex",
-    "antigravity": "Antigravity",
-    "agy": "Antigravity",
-    "cursor": "Cursor",
-    "opencode": "OpenCode",
-    "gemini": "Gemini",
-    "grok": "Grok",
-    "aider": "Aider",
-    "devin": "Devin",
-    "kiro": "Kiro",
-    "qwen": "Qwen",
-}
-
-
 def normalize_agent_provider(name):
-    raw = str(name or "").strip().lower().replace("-agent", "")
-    raw = re.sub(r"^acpregistry[_-]", "", raw)
-    raw = re.sub(r"[_-]\d+$", "", raw)
-    parts = [p for p in re.split(r"[_-]", raw) if p]
-    if len(parts) == 2 and parts[0] == parts[1]:
-        raw = parts[0]
-    if raw in ("agy", "antigravity"):
-        return "antigravity"
-    if raw in ("claudeagent", "claude-code", "claudecode", "claude"):
-        return "claude"
-    if raw in ("t3code", "t3-code", "t3"):
-        return "t3"
-    return raw or "agent"
+    raw = str(name or "").strip().lower()
+    known = agent_for(raw)
+    if known:
+        return known["id"]
+    raw = re.sub(r"[_-]\d+$", "", re.sub(r"^acpregistry[_-]", "", raw.replace("-agent", "")))
+    return "t3" if raw in ("t3code", "t3-code", "t3") else raw or "agent"
 
 
 def agent_provider_label(provider):
+    known = agent_for(provider)
+    if known:
+        return known["name"]
     p = normalize_agent_provider(provider)
-    return AGENT_PROVIDER_LABELS.get(p, p[:1].upper() + p[1:])
+    return "T3 Code" if p == "t3" else p[:1].upper() + p[1:]
 
 
 def config_path():

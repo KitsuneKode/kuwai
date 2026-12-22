@@ -1,4 +1,5 @@
 // @ts-check
+import { agentName } from "../config/agentRegistry.mjs";
 
 /**
  * One bucket from bin/kuwai-spend-report.
@@ -9,14 +10,9 @@
 /** @typedef {{ provider: string, model: string, cost: number, tokens: number, share: number, priced: boolean }} ModelRow */
 /** @typedef {{ key: string, label: string, total: number, parts: Record<string, number> }} Slot */
 
-/** @type {Record<string, string>} */
-const NAMES = { claude: "Claude", codex: "Codex", grok: "Grok", cursor: "Cursor", opencode: "OpenCode",
-    antigravity: "Antigravity", pi: "Pi", muse: "Muse", gemini: "Gemini", devin: "Devin", kiro: "Kiro", fx: "fx" };
-
 /** @param {string} id @returns {string} */
 export function providerName(id) {
-    const s = String(id || "");
-    return NAMES[s] || (s ? s.charAt(0).toUpperCase() + s.slice(1) : "Other");
+    return agentName(id, "Other");
 }
 
 /** @param {number} n @returns {string} */

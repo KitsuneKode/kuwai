@@ -10,6 +10,7 @@
 import tempfile
 import uuid
 import fcntl
+import fnmatch
 import json
 import os
 import re
@@ -20,6 +21,8 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+from kuwai_agent_registry import AGENTS, homes
+from kuwai_agent_storage import cache_paths, old_versions, running_agents
 from kuwai_in_use import busy_paths
 from kuwai_cleanup_safety import has_symlink_component, protected_path_reason, reason_message, removal_guard, scan_protected_content
 from kuwai_recovery import receipts, restore_moves
@@ -28,11 +31,9 @@ HOME = Path.home()
 CACHE = Path(os.environ.get("XDG_CACHE_HOME", HOME / ".cache")) / "kuwai"
 STATE = Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state")) / "kuwai"
 STORE = HOME / ".agents/skills"
-CLAUDE_HOMES = sorted(p for p in HOME.glob(".claude*") if p.is_dir())
-AGENT_DIRS = [h / "skills" for h in CLAUDE_HOMES] + [HOME / ".cursor/skills", HOME / ".codex/skills", STORE]
-TRANSCRIPTS = [h / "projects" for h in CLAUDE_HOMES] + [HOME / ".codex/sessions"]
+AGENT_DIRS = [h / d for a in AGENTS for d in a["skills"] for h in homes(a, HOME)] + [STORE]
+TRANSCRIPTS = [h / d for a in AGENTS for d in a["transcripts"] for h in homes(a, HOME)]
 TTL = 1800
-CLAUDE_VERSIONS = HOME / ".local/share/claude/versions"
 NPX_CACHE = HOME / ".npm/_npx"
 PLAYWRIGHT = HOME / ".cache/ms-playwright"
 MIN_SHOWN = 1 << 20
@@ -69,15 +70,25 @@ def outside(real):
     return True
 
 
+def skill_owner(folder):
+    if folder == STORE.parent.name:
+        return "store"
+    for a in AGENTS:
+        for g in a["homes"]:
+            stem = g.rstrip("*")
+            if a["skills"] and fnmatch.fnmatch(folder, g):
+                extra = folder[len(stem):].strip("_-.")
+                return f"{a['name']} ({extra})" if extra else a["name"]
+    return folder
+
+
 def skills():
     """name → {name, path (real dir), links [symlinks], tokens, agents, external}"""
     found = {}
     for d in AGENT_DIRS:
         if not d.is_dir():
             continue
-        name = d.parent.name
-        agent = ("Claude" if name == ".claude" else "Claude (" + name[len(".claude"):].strip("_-.") + ")") if name.startswith(".claude") \
-            else {".cursor": "Cursor", ".codex": "Codex", ".agents": "store"}.get(name, name)
+        agent = skill_owner(d.parent.name)
         for entry in sorted(d.iterdir()):
             md = entry / "SKILL.md"
             if not md.is_file():
@@ -208,49 +219,28 @@ def private_save(path, value):
     os.replace(tmp.name, path)
 
 
-def claude_in_use():
-    exe = shutil.which("claude")
-    if not exe:
-        return None
-    real = Path(exe).resolve()
-    return real if real.parent == CLAUDE_VERSIONS.resolve() else None
-
-
-def claude_referenced():
-    refs = set()
-    vroot = CLAUDE_VERSIONS.resolve()
-    bin_dir = HOME / ".local/bin"
-    if bin_dir.is_dir():
-        try:
-            for entry in bin_dir.iterdir():
-                if entry.is_symlink():
-                    try:
-                        target = entry.resolve()
-                        if target.parent == vroot:
-                            refs.add(target)
-                    except OSError:
-                        pass
-        except OSError:
-            pass
-    return refs
-
-
 def agent_leftovers():
     rows = []
-    current = claude_in_use() if CLAUDE_VERSIONS.is_dir() else None
     groups = [(NPX_CACHE, "npx-cache", "npx downloads", "Downloads again on demand · needs a network connection"),
               (PLAYWRIGHT, "playwright-browsers", "Playwright browsers", "Browser tests may need a new Playwright install")]
     candidates = [([p], key, title, note, ()) for p, key, title, note in groups if p.is_dir()]
-    if current and current.is_file() and re.fullmatch(r"\d+\.\d+\.\d+", current.name):
-        def version(p):
-            return tuple(map(int, p.name.split(".")))
-        pinned = claude_referenced()
-        old = sorted((p for p in CLAUDE_VERSIONS.iterdir() if p.is_file() and not p.is_symlink()
-                      and re.fullmatch(r"\d+\.\d+\.\d+", p.name) and version(p) < version(current)
-                      and p.resolve() not in pinned), key=version)
-        if len(old) > 1:
-            candidates.append((old[:-1], "claude-versions", "Older Claude Code versions",
-                               f"Keep {current.name} and {old[-1].name} for rollback", tuple(old[:-1])))
+    active = running_agents()
+    working = set()
+    for a in AGENTS:
+        found = old_versions(a, HOME)
+        if found:
+            old, note = found
+            candidates.append((old, a["id"] + "-versions", a["versions"]["label"], note, tuple(old)))
+        caches = cache_paths(a, HOME)
+        linked = [p for p in caches if has_symlink_component(p, stop=HOME)]
+        own = [p for p in caches if p not in linked]
+        for paths, key, title in ((own, "-caches", " caches and logs"), (linked, "-caches-linked", " caches in a linked folder")):
+            if not paths:
+                continue
+            key = a["id"] + key
+            candidates.append((paths, key, a["product"] + title, "Made again when needed · sessions and sign-in stay", ()))
+            if active is None or a["id"] in active:
+                working.add(key)
     busy = busy_paths([p for group, *_ in candidates for p in group])
     for paths, key, title, note, allowed in candidates:
         linked = any(has_symlink_component(p, stop=HOME) for p in paths)
@@ -260,7 +250,7 @@ def agent_leftovers():
                         or scan_protected_content(os.path.realpath(p)))
             if p_reason:
                 break
-        if any(str(p) in busy for p in paths):
+        if key in working or any(str(p) in busy for p in paths):
             safe, note = False, "In use · close the app before cleaning"
         elif p_reason:
             safe, note = False, reason_message(p_reason)
@@ -282,6 +272,10 @@ def protected(s):
             or bool(protected_path_reason(p, home=HOME))
             or bool(scan_protected_content(p))
             or "Cursor" in s["agents"] or p.is_relative_to(STORE.resolve()))
+
+
+def history_names():
+    return " and ".join(sorted(a["name"] for a in AGENTS if a["transcripts"]))
 
 
 def report(days, fresh):
@@ -307,7 +301,7 @@ def report(days, fresh):
         unused.append(s)
     unused.sort(key=lambda x: -x["tokens"])
     coverage = ("Usage unavailable · all skills kept" if used is None else
-                "Based on available Claude and Codex history. Shared and linked skills stay protected.")
+                "Based on available " + history_names() + " history. Shared and linked skills stay protected.")
     out = {"version": 2, "days": days, "at": int(time.time()), "skills": len(rows),
            "used": sum(bool((used or {}).get(s["name"]) or (used or {}).get(Path(s["path"]).name)) for s in rows),
            "unused": unused, "unusedTokens": sum(s["tokens"] for s in unused),

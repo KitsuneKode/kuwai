@@ -1,5 +1,6 @@
 // @ts-check
 import { bytes, fromMiB } from "./sizes.mjs";
+import { iconOf } from "../config/agentRegistry.mjs";
 
 /** A row from bin/kuwai-procs (only what this reads).
  * @typedef {{ pid: number, name: string, user?: string, mine?: boolean, protected?: boolean, system?: boolean, cpu?: number,
@@ -15,10 +16,9 @@ export function logo(name) {
     case "bun": return "brands/bun.svg";
     case "cloudflared": case "cloudflare": return "brands/cloudflare.svg";
     case "nextjs": case "nextserver": case "nextjsserver": return "brands/nextdotjs.svg";
-    case "claude": case "claudecode": return "brands/claude.svg";
     case "nvim": return "brands/neovim.svg";
     case "kuwai": case "kuwaishell": return "brand/kuwai-mark-on-dark.svg";
-    default: return "";
+    default: return iconOf(name) ? "brands/" + iconOf(name) + ".svg" : "";
     }
 }
 

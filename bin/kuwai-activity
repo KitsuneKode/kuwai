@@ -26,6 +26,10 @@ import os
 import re
 import sys
 import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+from kuwai_agent_registry import PROCESSES, process_agent
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 
@@ -101,12 +105,12 @@ def pss(proc, pid):
 
 
 NAMES = {"zen": "Zen", "zen-bin": "Zen", "zen-browser": "Zen", "firefox": "Firefox", "chromium": "Chromium",
-         "chrome": "Chrome", "google-chrome": "Chrome", "t3code": "T3 Code", "code": "VS Code", "cursor": "Cursor",
+         "chrome": "Chrome", "google-chrome": "Chrome", "t3code": "T3 Code", "code": "VS Code",
          "chatgpt": "ChatGPT", "zapzap": "ZapZap", "cider": "Cider", "discord": "Discord", "vesktop": "Discord",
          "kitty": "Kitty", "ghostty": "Ghostty", "hyprland": "Hyprland", "start-hyprland": "Hyprland",
-         "qs": "kuwai", "quickshell": "kuwai", "claude": "Claude", "codex": "Codex", "opencode": "OpenCode",
+         "qs": "kuwai", "quickshell": "kuwai",
          "ollama": "Ollama", "obs": "OBS", "easyeffects": "EasyEffects", "spotify": "Spotify", "steam": "Steam"}
-AGENT = re.compile(r"claude|codex|opencode|gemini|cursor-agent|aider|goose|kiro|devin", re.I)
+NAMES.update({word: a["name"] for word, a in PROCESSES.items() if word not in NAMES})
 SCOPE = re.compile(r"[^/\x00]+\.scope")
 SERVICE = re.compile(r"[^/\x00]+\.service")
 KEPT_SCOPES = ("init.scope",)
@@ -430,7 +434,7 @@ def fold(groups):
         r["children"] += g.get("children") or []
         if g.get("mem") is not None:
             r["mem"] = (r["mem"] or 0) + g["mem"]
-        if g["key"] != h and AGENT.search(g["main"]):
+        if g["key"] != h and process_agent(g["main"]):
             r["agents"] += 1
     for r in rows.values():
         r["cpu"] = round(r["cpu"], 1)

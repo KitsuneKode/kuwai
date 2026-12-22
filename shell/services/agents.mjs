@@ -1,5 +1,6 @@
 // @ts-check
 import { stateOf, stateGlyph } from "./t3.mjs";
+import { agentFor, agentId, baseName } from "../config/agentRegistry.mjs";
 
 /**
  * A kitty pane, as the caller reads it from Kittymux.running.
@@ -20,10 +21,8 @@ import { stateOf, stateGlyph } from "./t3.mjs";
 
 /** T3's provider names → kittymux's agent names (its brand marks). @param {string | undefined} p */
 export function t3Agent(p) {
-    const base = String(p || "").replace(/^provider-instance:/, "").replace(/^acpRegistry_/, "").replace(/_(\d+|personal|work|main)$/, "");
-    const known = /** @type {Record<string, string>} */ ({ claudeAgent: "claude", codex: "codex", cursor: "cursor", antigravity: "antigravity",
-        opencode: "opencode", gemini: "gemini", grok: "grok", devin: "devin", kiro: "kiro" });
-    return known[base] || known[base.split("_")[0]] || base;
+    const a = agentFor(p);
+    return a ? a.id : baseName(p);
 }
 
 /**
@@ -32,10 +31,7 @@ export function t3Agent(p) {
  * tabs key on this).
  * @param {string} name @returns {string}
  */
-export function providerId(name) {
-    const s = t3Agent(String(name || "")).toLowerCase();
-    return /** @type {Record<string, string>} */ ({ agy: "antigravity", "cursor-agent": "cursor", "claude-code": "claude", claudeagent: "claude" })[s] || s;
-}
+export function providerId(name) { return agentId(name); }
 
 export { stateGlyph };
 

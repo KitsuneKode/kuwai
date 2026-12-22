@@ -28,10 +28,12 @@ import Quickshell.Services.Notifications
 import qs.config
 import "links.mjs" as Links
 import "notifWeb.mjs" as Web
+import "../config/agentRegistry.mjs" as R
 
 Singleton {
     id: root
 
+    readonly property var agentTitle: new RegExp("^(" + R.namePattern() + ")\\b", "i")
     readonly property var rules: [
         {
             match: n => !!(n.hints && n.hints["x-kuwai-agent-limit"]),
@@ -157,8 +159,8 @@ Singleton {
             adapt: n => {
                 const sum = String(n.summary || "").trim();
                 const body = String(n.body || "").trim();
-                const am = /^(claude(?:\s+code)?|codex|devin|gemini(?:\s+cli)?|opencode|aider|cursor|grok|qwen|kimi|antigravity)\b/i.exec(sum);
-                const agentApp = am ? (/^claude/i.test(am[1]) ? "Claude Code" : am[1].charAt(0).toUpperCase() + am[1].slice(1)) : "";
+                const am = root.agentTitle.exec(sum);
+                const agentApp = am ? R.productName(am[1]) : "";
                 const bare = !!agentApp && sum.toLowerCase() === agentApp.toLowerCase() && !!body;
                 const said = (sum + " " + body).toLowerCase();
                 const tone = !agentApp ? "" : /fail|error/.test(said) ? "critical"

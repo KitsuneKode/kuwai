@@ -4,12 +4,15 @@ import { execFileSync } from "node:child_process";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { t3Token } from "./kuwai_t3token.mjs";
-import { turnsSql, sessionsSql, NATIVE_SQL, toBuckets, sessionsBy, instancesBy, outsideT3 } from "../lib/t3usage.mjs";
+import { turnsSql, sessionsSql, NATIVE_SQL, toBuckets, sessionsBy, instancesBy, outsideT3, rowsOn } from "../lib/t3usage.mjs";
+import { offAgents } from "../lib/agents_off.mjs";
+import { agentOff } from "../shell/config/agentRegistry.mjs";
 
 const HOME = process.env.HOME || "";
 const STATE = process.env.XDG_STATE_HOME || join(HOME, ".local/state");
 const CACHE = process.env.XDG_CACHE_HOME || join(HOME, ".cache");
 const T3_HOME = process.env.T3CODE_HOME || join(HOME, ".t3");
+const OFF = offAgents(process.argv.slice(2), process.env);
 const PERIODS = { "24h": 1, "7d": 7, "30d": 30, "90d": 90 };
 
 const period = PERIODS[process.argv[2]] ? process.argv[2] : "7d";
@@ -33,8 +36,8 @@ function sql(query) {
 function fromT3Db(why) {
   const days = PERIODS[period];
   const since = new Date(days === 1 ? now - 86400000 : Date.parse(dayOf(now - (days - 1) * 86400000) + "T00:00:00")).toISOString();
-  const { buckets, coverage } = toBuckets(sql(turnsSql(since)), prices, days === 1);
-  const counted = sql(sessionsSql(since));
+  const { buckets, coverage } = toBuckets(rowsOn(sql(turnsSql(since)), OFF), prices, days === 1);
+  const counted = rowsOn(sql(sessionsSql(since)), OFF);
   const sessions = sessionsBy(counted);
   const native = new Set(sql(NATIVE_SQL).map(r => String(r.id)));
   const local = outsideT3(readJson(join(CACHE, "kuwai/spend.json")), native, dayOf(now - (days - 1) * 86400000), prices);
@@ -123,4 +126,9 @@ try { out = await fromT3(); } catch (e) {
   try { out = fromT3Db(why); } catch { out = fromLocal(why); }
 }
 out.period = period;
+if (OFF.length) {
+  out.buckets = out.buckets.filter(b => !agentOff(OFF, b.provider));
+  out.sessions = Object.fromEntries(Object.entries(out.sessions || {}).filter(([id]) => !agentOff(OFF, id)));
+  if (out.outside) out.outside = out.buckets.filter(b => b.local).reduce((a, b) => a + b.tokens, 0);
+}
 process.stdout.write(JSON.stringify(out) + "\n");

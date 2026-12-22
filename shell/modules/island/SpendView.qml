@@ -50,8 +50,7 @@ Column {
     }
     function tone(id) {
         if (id === "other") return Theme.textTertiary;
-        const key = id === "codex" ? "openai" : id === "gemini" ? "googlegemini" : id;
-        if (Theme.brandTint[key]) return Theme.brandTint[key];
+        if (Theme.brandTint[id]) return Theme.brandTint[id];
         const i = rankIndex(id);
         return i < Theme.seriesInk.length ? Theme.seriesInk[i] : Theme.textTertiary;
     }
@@ -68,19 +67,26 @@ Column {
         if (cache[period]) doc = cache[period];
         if (proc.running) return;
         proc.want = period;
+        proc.off = AgentPrefs.offArg;
         proc.running = true;
     }
     onPeriodChanged: load()
+    Connections {
+        target: AgentPrefs
+        function onOffChanged() { sv.cache = ({}); if (sv.visible) sv.load(); }
+    }
     onVisibleChanged: if (visible) load()
     Component.onCompleted: if (visible) load()
 
     Process {
         id: proc
         property string want: "7d"
+        property string off: ""
         command: ["setpriv", "--pdeathsig", "KILL", "--", "sh", "-c",
-                  'command -v bun >/dev/null 2>&1 && exec bun "$1" "$2"; exec node "$1" "$2"', "kuwai-spend-report", Paths.bin + "/kuwai-spend-report", want]
+                  'command -v bun >/dev/null 2>&1 && exec bun "$1" "$2" "$3"; exec node "$1" "$2" "$3"', "kuwai-spend-report", Paths.bin + "/kuwai-spend-report", want, AgentPrefs.offArg]
         stdout: StdioCollector {
             onStreamFinished: {
+                if (proc.off !== AgentPrefs.offArg) { Qt.callLater(sv.load); return; }
                 try {
                     const d = JSON.parse(text);
                     const c = Object.assign({}, sv.cache);

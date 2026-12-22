@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { shapeKiroUsage } from "../../bin/kuwai_kiro_usage.mjs";
+import * as R from "../../shell/config/agentRegistry.mjs";
 import * as U from "../../shell/services/usage.mjs";
 import { functions } from "../helpers/qml.mjs";
 
@@ -122,7 +123,7 @@ test("the Kiro card, use-first choice and lapse refer to the expiring profile an
   for (const account of accounts) account.direct = true;
   const provider = { driver: "kiro", label: "Kiro", accounts };
   const l = functions(service, ["accountKey", "accountLabel", "label", "alertKey", "providerShort", "shortName", "windowLabel",
-    "poolOf", "stateOf", "brandFor", "tintFor"], { U, providers: [provider], now, threshold: 0.8,
+    "poolOf", "stateOf", "brandFor", "tintFor"], { U, R, providers: [provider], now, threshold: 0.8,
     Agents: { providerId: x => x }, brandDir: "brands", Theme: { brandTint: { kiro: "#9046ff" } } });
   expect(l.providerShort(provider)).toBe("Kiro");
   expect(l.brandFor(provider)).toBe("brands/kiro.svg");
@@ -145,7 +146,7 @@ test("the staged profile still gets a bonus expiry moment when T3 is cached", ()
   const providers = scenes.find(s => s.id === "usage/kiro").set.find(row => row[1] === "providers")[2];
   const shown = [];
   const l = functions(service, ["accountKey", "accountLabel", "label", "alertKey", "providerShort", "shortName", "windowLabel",
-    "poolOf", "hintLapse", "brandFor"], { U, providers, now: clock, checkedAt: clock - 4 * day * 1000,
+    "poolOf", "hintLapse", "brandFor"], { U, R, providers, now: clock, checkedAt: clock - 4 * day * 1000,
     source: "t3-cached", away: false, Settings: { limitLapseHints: true }, Notifs: {}, pastSleepAt: () => false,
     Agents: { providerId: x => x }, brandDir: "brands", Theme: {}, Dates: { weekdayTime: () => "Fri 12:00" },
     Moments: { show: m => shown.push(m) } });

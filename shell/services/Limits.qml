@@ -29,6 +29,7 @@ import Quickshell.Io
 import "limits.mjs" as L
 import "usage.mjs" as U
 import "moments.mjs" as MomentsLogic
+import "../config/agentRegistry.mjs" as R
 
 Singleton {
     id: root
@@ -145,15 +146,10 @@ Singleton {
     readonly property string brandDir: Qt.resolvedUrl("../assets/brands")
     // The agent's colour (Theme.brandTint), the text colour when unknown.
     function tintFor(p) {
-        const b = brandFor(p).replace(/^.*\//, "").replace(/\.svg$/, "");
-        return Theme.brandTint[b] || Theme.textPrimary;
+        return Theme.brandTint[R.agentId(p && (p.driver || p.label))] || Theme.textPrimary;
     }
     function brandFor(p) {
-        const n = String((p && (p.driver || p.label)) || "").toLowerCase();
-        const f = /claude/.test(n) ? "claude" : /codex|openai|gpt/.test(n) ? "openai" : /cursor/.test(n) ? "cursor"
-            : /antigravity|agy/.test(n) ? "antigravity" : /grok/.test(n) ? "grok" : /gemini/.test(n) ? "googlegemini"
-            : /opencode/.test(n) ? "opencode" : /kimi/.test(n) ? "kimi" : /qwen/.test(n) ? "qwen" : /devin/.test(n) ? "devin"
-            : /kiro/.test(n) ? "kiro" : "";
+        const f = R.iconOf(R.agentId(p && (p.driver || p.label)));
         return f ? brandDir + "/" + f + ".svg" : "";
     }
     // The soonest reset among exhausted windows (ms from now, -1 if none known).
@@ -335,7 +331,7 @@ Singleton {
         // measured; the same script, the token still read from its 0600 file
         // and sent only as a header), node otherwise.
         command: ["setpriv", "--pdeathsig", "KILL", "--", "sh", "-c",
-                  'ionice -c 3 -p $$ 2>/dev/null; renice -n 10 -p $$ >/dev/null 2>&1; chrt --idle -p 0 $$ 2>/dev/null; command -v bun >/dev/null 2>&1 && exec bun "$1" --watch; exec node "$1" --watch', "kuwai-usage", root.bin]
+                  'ionice -c 3 -p $$ 2>/dev/null; renice -n 10 -p $$ >/dev/null 2>&1; chrt --idle -p 0 $$ 2>/dev/null; command -v bun >/dev/null 2>&1 && exec bun "$1" --watch "$2"; exec node "$1" --watch "$2"', "kuwai-usage", root.bin, AgentPrefs.offArg]
         property real since: 0
         onStarted: { root.alive = true; root.parked = false; since = Date.now(); }
         onExited: {
@@ -351,7 +347,7 @@ Singleton {
             onRead: line => {
                 let d;
                 try { d = JSON.parse(line); } catch (e) { return; }
-                const nextProviders = d.providers || [];
+                const nextProviders = AgentPrefs.providers(d.providers || []);
                 const nextJson = JSON.stringify(nextProviders);
                 const providersChanged = nextJson !== root.lastProvidersJson;
                 if (providersChanged || !root.away) root.now = Date.now();
@@ -370,6 +366,21 @@ Singleton {
     }
     Timer { id: backoff; onTriggered: if (root.readerActive) reader.running = true }
     function retry() { backoff.stop(); readerPark.stop(); parked = false; fails = 0; if (!reader.running) reader.running = true; }
+    Connections {
+        target: AgentPrefs
+        function onOffChanged() {
+            const kept = AgentPrefs.providers(root.providers);
+            if (kept !== root.providers) {
+                const was = root.windows.map(x => x.key);
+                root.providers = kept;
+                root.lastProvidersJson = "";
+                const is = root.windows.map(x => x.key);
+                root.told = L.forgetTold(root.told, was.filter(k => is.indexOf(k) < 0));
+                root.saveTold();
+            }
+            if (reader.running) root.refresh();
+        }
+    }
     function refresh() { now = Date.now(); rescan(); if (reader.running) reader.running = false; retry(); }
 
     property bool t3Home: false
@@ -553,6 +564,7 @@ Singleton {
         // A window no longer reported: forgotten once its reset has passed.
         for (const k of Object.keys(t)) {
             if (seen[k] || !t[k].resetsAt || t[k].resetsAt > now) continue;
+            if (R.agentOff(AgentPrefs.off, k.split(":")[0])) { delete t[k]; changed = true; continue; }
             if (t[k].exhausted && !Notifs.muted && MomentsLogic.limitGoesTo(Moments.splitOwnsNeeds) === "capsule") root.nudged(true);
             else if (t[k].exhausted && !Notifs.muted)
                 Moments.show({ kind: "limit:" + k, glyph: "gauge", label: t[k].name, value: "reset", ring: 1, tone: Theme.green }, 2800);

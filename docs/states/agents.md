@@ -13,6 +13,14 @@ island shows the sum. Line numbers are this branch's.
 - **T3 runs**: `bin/kuwai-t3` reading T3 Code's database, run by
   `shell/services/T3Code.qml` when the database's log changes.
 
+Which agent a name means (a T3 driver, a command, a label) and its colour, icon,
+folders and version layout come from one list,
+`shell/config/agentRegistryData.mjs`, read by the shell, the node helpers and
+Python (`lib/kuwai_agent_registry.py`). An agent or account turned off in
+Settings (`agentsHidden`) is left out by `shell/services/AgentPrefs.qml`. One
+exception: a session in **Needs** always shows and alerts, because only the
+owner can unblock it. An off agent's work still keeps the machine awake.
+
 ## Chart: one agent
 
 ```mermaid

@@ -1275,6 +1275,21 @@
       "restartScope": "live"
     },
     {
+      "key": "agentsHidden",
+      "type": "array",
+      "default": [],
+      "items": "string",
+      "maxItems": 64,
+      "maxLength": 120,
+      "section": "agents",
+      "label": "Agents shown",
+      "detail": "Turn off the agents and accounts kuwai should not show, check or alert for",
+      "group": "",
+      "searchTerms": "agents providers accounts hide turn off disable claude codex cursor grok opencode antigravity kiro devin muse pi fx factory gemini copilot",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
       "key": "limitAlerts",
       "type": "boolean",
       "default": true,

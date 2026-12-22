@@ -27,14 +27,20 @@ Singleton {
     readonly property bool stale: !alive && lastGoodAt > 0 && rawItems.length > 0
     property int running: 0
     property int waiting: 0
+    property int allRunning: 0
+    property var byProvider: ({})
+    readonly property var unseen: AgentPrefs.counts(byProvider)
+    readonly property int atWork: Math.max(running, allRunning)
+    onUnseenChanged: if (allRunning > 0) running = Math.max(0, allRunning - unseen.running)
     // Completed in the last 15 min and not dismissed here (shown in the panel,
     // the ✓ on the capsule).
-    readonly property int finished: Math.max(0, rawFinished - rawItems.filter(i => (i.status === "completed" || i.status === "failed") && isDismissed(i)).length)
+    readonly property int finished: Math.max(0, rawFinished - unseen.finished - AgentPrefs.threads(rawItems).filter(i => (i.status === "completed" || i.status === "failed") && isDismissed(i)).length)
     property int rawFinished: 0
     property var rawItems: []
     // What T3 lists, minus the finished threads you swiped away or closed
     // with × (a finished thread you've dealt with, without opening it).
-    readonly property var items: rawItems.filter(i => !isDismissed(i))
+    readonly property var everyItem: rawItems.filter(i => !isDismissed(i))
+    readonly property var items: AgentPrefs.threads(everyItem)
     readonly property var liveItems: alive ? items : []
     readonly property int liveFinished: alive ? finished : 0
     // Keyed by thread and when it finished, so the same thread finishing again
@@ -91,7 +97,7 @@ Singleton {
     onAwayChanged: if (!away) { settling = true; read(); }
     Timer {
         interval: 60000; repeat: true
-        running: root.away && root.running > 0
+        running: root.away && root.atWork > 0
         onTriggered: root.read()
     }
     Timer {
@@ -119,7 +125,9 @@ Singleton {
                     if (d.error) { root.alive = true; return; }
                     const up = !!d.alive;
                     root.alive = up;
-                    root.running = up ? (d.running || 0) : 0;
+                    root.byProvider = up ? (d.byProvider || {}) : {};
+                    root.allRunning = up ? (d.running || 0) : 0;
+                    root.running = Math.max(0, root.allRunning - root.unseen.running);
                     root.waiting = up ? (d.waiting || 0) : 0;
                     const next = d.items || [];
                     if (up) {

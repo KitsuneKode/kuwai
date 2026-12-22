@@ -1,5 +1,6 @@
 // @ts-check
 import * as Web from "./notifWeb.mjs";
+import { namePattern } from "../config/agentRegistry.mjs";
 
 /**
  * @typedef {{ identifier?: string, id?: string }} NotifAction
@@ -95,8 +96,8 @@ export function levelRank(level) {
     return level === "crit" ? 0 : level === "warn" ? 1 : 3;
 }
 
-const AGENT_NAMES = "claude|codex|devin|gemini|opencode|aider|amp|droid|cursor|grok|qwen|kimi|kilo|auggie|junie|antigravity|agy";
-const AGENT_APPS = /^(?:claude(?:\s+code)?|codex|devin|gemini(?:\s+cli)?|opencode|aider|amp|droid|cursor|grok|qwen|kimi|kilo|auggie|junie|antigravity|agy)$/i;
+const AGENT_NAMES = namePattern();
+const AGENT_APPS = new RegExp("^(?:" + AGENT_NAMES + ")$", "i");
 const TERMINAL_ENTRIES = /^(?:kitty|ghostty|com\.mitchellh\.ghostty|alacritty|foot|wezterm|org\.wezfurlong\.wezterm)$/;
 const AGENT_TITLE = new RegExp("^(?:agent turn complete|approval requested|question requested|plan mode prompt|(?:" + AGENT_NAMES + ")\\b)", "i");
 const AGENT_DONE_TITLE = /^(?:agent turn complete|task completed|turn complete|finished)\b/i;

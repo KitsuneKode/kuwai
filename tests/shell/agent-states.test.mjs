@@ -8,8 +8,8 @@ const read = p => readFileSync(resolve(ROOT, p), "utf8");
 
 test("a T3 run that ends while you're locked is seen, so the screens it held go off (docs/states/agents.md)", () => {
     const t3 = read("shell/services/T3Code.qml");
-    expect(t3).toMatch(/running: root\.away && root\.running > 0\n\s+onTriggered: root\.read\(\)/);
-    expect(read("shell/services/Caffeine.qml")).toContain("T3Code.running > 0");
+    expect(t3).toMatch(/running: root\.away && root\.atWork > 0\n\s+onTriggered: root\.read\(\)/);
+    expect(read("shell/services/Caffeine.qml")).toContain("T3Code.atWork > 0");
 });
 
 test("the wait under 'Needs you' counts while something waits, from the moment it starts", () => {

@@ -146,6 +146,15 @@ def test_the_list_numbers_agents_as_the_panel_does_with_each_ask(world):
     assert not any(a["key"] == "w200.9" for a in agents)
 
 
+def test_an_agent_turned_off_is_listed_only_while_it_waits_for_you(world):
+    conf = world.tmp / ".config/kuwai"
+    conf.mkdir(parents=True)
+    (conf / "settings.json").write_text(json.dumps({"agentsHidden": ["claude", "kiro", "codex"]}))
+    code, doc = world.run("list")
+    assert code == 0
+    assert [a["key"] for a in doc["agents"]] == ["w100.1", "w100.2", "thr-1"]
+
+
 def test_a_hook_ask_is_answered_by_its_own_id_and_only_that(world):
     code, doc = world.run("answer", "kitty", "w100.1", "0123456789abcdef", "allow")
     assert (code, doc) == (0, {"ok": True, "via": "hook"})

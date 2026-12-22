@@ -88,9 +88,9 @@ Singleton {
     readonly property var workNow: {
         if (UPower.onBattery) return [];
         const r = [];
-        const k = Agents.sessions.filter(x => x.state === "working" && x.src !== "t3").length;
+        const k = Agents.everySession.filter(x => x.state === "working" && x.src !== "t3").length;
         if (k > 0) r.push(k === 1 ? "an agent is working" : k + " agents are working");
-        if (T3Code.alive && T3Code.running > 0) r.push(T3Code.running === 1 ? "a T3 thread is running" : T3Code.running + " T3 threads are running");
+        if (T3Code.alive && T3Code.atWork > 0) r.push(T3Code.atWork === 1 ? "a T3 thread is running" : T3Code.atWork + " T3 threads are running");
         if (Updates.running) r.push("an update is running");
         return r;
     }
