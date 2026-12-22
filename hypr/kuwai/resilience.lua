@@ -8,6 +8,10 @@ local function internal(m)
 	return n:match("^eDP") ~= nil or n:match("^LVDS") ~= nil or n:match("^DSI") ~= nil
 end
 
+local function external(m)
+	return not internal(m) and (m and m.name) ~= "FALLBACK"
+end
+
 local auto_panel = nil
 local function resolve_panel()
 	if K.panel then
@@ -28,7 +32,7 @@ end
 local function externals()
 	local n = 0
 	for _, m in ipairs(hl.get_monitors() or {}) do
-		if not internal(m) then
+		if external(m) then
 			n = n + 1
 		end
 	end
@@ -112,7 +116,7 @@ else
 end
 
 hl.on("monitor.added", function(m)
-	if not internal(m) and K.feature("clamshell") and resolve_panel() and R.lid_closed() then
+	if external(m) and K.feature("clamshell") and resolve_panel() and R.lid_closed() then
 		lid_recheck = lid_recheck + 1
 		panel_off()
 	end

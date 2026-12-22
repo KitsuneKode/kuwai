@@ -98,6 +98,15 @@ for _, c in ipairs(t.cmds) do assert(c ~= '/k/bin/kuwai lock', 'and never locks 
 
 R, mons, timers, handlers, _, live, t = load({ lid = 'closed', docked = true, live = { { name = 'DP-3' } } })
 live[1] = nil
+fire(handlers, 'monitor.removed')
+live[1] = { name = 'FALLBACK' }
+fire(handlers, 'monitor.added', live[1])
+due(timers)
+assert(panel_back(mons), "Hyprland's stand-in for no screen at all isn't a screen: the panel comes back")
+assert(t.cmds[#t.cmds] == '/k/bin/kuwai lock', 'and the laptop locks')
+
+R, mons, timers, handlers, _, live, t = load({ lid = 'closed', docked = true, live = { { name = 'DP-3' } } })
+live[1] = nil
 t.K.shutting_down = true
 fire(handlers, 'monitor.removed')
 due(timers)
