@@ -51,3 +51,19 @@ export function iwdStation(text) {
   const state = t.match(/^\s*State\s+(\S+)/m);
   return { network: net ? net[1] : "", state: state ? state[1] : "" };
 }
+
+/** @typedef {"full" | "limited" | "portal" | "none"} Reach */
+
+/** @type {Record<Reach, { glyph: string, label: string, tone: "green" | "orange" | "red", ms: number }>} */
+const NEWS = {
+  full: { glyph: "wifi-high", label: "Back online", tone: "green", ms: 2200 },
+  limited: { glyph: "wifi-slash", label: "Connected, no internet", tone: "orange", ms: 4000 },
+  portal: { glyph: "wifi-high", label: "Wi-Fi needs a sign-in", tone: "orange", ms: 4000 },
+  none: { glyph: "wifi-slash", label: "Offline", tone: "red", ms: 4000 },
+};
+
+/** @param {Reach} was @param {Reach} now */
+export function news(was, now) { return was === now ? null : NEWS[now]; }
+
+/** @param {Reach} reach */
+export function trouble(reach) { return reach === "limited" ? "no internet" : reach === "portal" ? "needs a sign-in" : ""; }

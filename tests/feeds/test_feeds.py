@@ -5,6 +5,7 @@ thread points at comes from a stub instead of gh.
 """
 import importlib.machinery
 import importlib.util
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -399,3 +400,49 @@ def test_empty_plain_sign_in_falls_back_to_visible_html_cells(rf):
     card = rf.mail_card(msg.as_bytes(), msg.as_bytes())
     assert "W Q Z T R P" in card["snippet"]
     assert "private" not in card["full"]
+
+
+@pytest.fixture
+def dialled(rf, monkeypatch):
+    """gh, answering each call with the next of `replies`; the argument lists it was called with."""
+    calls, replies = [], []
+
+    def run(argv, **kw):
+        calls.append(argv)
+        reply = replies.pop(0)
+        if reply == "hang":
+            raise subprocess.TimeoutExpired(argv, kw["timeout"])
+        return subprocess.CompletedProcess(argv, *reply)
+    monkeypatch.setattr(rf.subprocess, "run", run)
+    return calls, replies
+
+
+def test_a_read_that_never_reached_github_is_dialled_again(rf, dialled):
+    calls, replies = dialled
+    replies += ["hang", (1, "", "dial tcp 192.0.2.1:443: i/o timeout"), (0, "{}", "")]
+    assert rf.gh(["/notifications"]).returncode == 0
+    assert len(calls) == 3
+
+
+def test_github_saying_no_is_an_answer_and_a_write_is_sent_once(rf, dialled):
+    calls, replies = dialled
+    replies += [(1, "", "gh: Not Found (HTTP 404)")]
+    assert rf.gh(["/nowhere"]).returncode == 1
+    assert len(calls) == 1
+    for send in (lambda: rf.gh(["-X", "PATCH", "/notifications/threads/1"]), lambda: rf.gh(["-X", "POST", "/x"], body={"body": "hi"})):
+        replies.append("hang")
+        with pytest.raises(subprocess.TimeoutExpired):
+            send()
+    assert len(calls) == 3
+
+
+def test_your_login_is_asked_again_after_a_drop(rf, dialled, monkeypatch):
+    calls, replies = dialled
+    monkeypatch.setattr(rf, "_me", [])
+    monkeypatch.setattr(rf, "_me_again", [0.0])
+    replies += ["hang"] * 4
+    assert rf.me() == "" and len(calls) == 4
+    assert rf.me() == "" and len(calls) == 4, "not asked for every thread while GitHub is out of reach"
+    rf._me_again[0] = 0.0
+    replies.append((0, "Ada\n", ""))
+    assert rf.me() == "ada"

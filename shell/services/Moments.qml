@@ -22,6 +22,7 @@ import "moments.mjs" as MomentsLogic
 import "outputs.mjs" as OutputsLogic
 import "sizes.mjs" as Sizes
 import "power.mjs" as PowerLogic
+import "netExtras.mjs" as Net
 import "cardDeferral.mjs" as Defer
 
 Singleton {
@@ -721,6 +722,7 @@ Singleton {
     // was nmcli every 20 s). Unknown (NetworkManager not there yet) says
     // nothing either way.
     property bool online: true
+    property string reach: "full"
     property bool onlineKnown: false
     readonly property int connectivity: Networking.connectivity
     onConnectivityChanged: netSeen()     // and once at start (Component.onCompleted above)
@@ -728,9 +730,10 @@ Singleton {
         const c = Networking.connectivity;
         if (c === NetworkConnectivity.Unknown) return;
         const now = c === NetworkConnectivity.Full || c === NetworkConnectivity.Limited || c === NetworkConnectivity.Portal;
-        if (root.onlineKnown && now !== root.online && root.armed)
-            root.show(now ? { kind: "net", glyph: "wifi-high", label: "Back online", value: "", ring: -1, tone: Theme.green }
-                          : { kind: "net", glyph: "wifi-slash", label: "Offline", value: "", ring: -1, tone: Theme.red }, now ? 2200 : 4000);
+        const reach = c === NetworkConnectivity.Portal ? "portal" : c === NetworkConnectivity.Limited ? "limited" : now ? "full" : "none";
+        const said = root.onlineKnown && root.armed ? Net.news(root.reach, reach) : null;
+        if (said) root.show({ kind: "net", glyph: said.glyph, label: said.label, value: "", ring: -1, tone: Theme[said.tone] }, said.ms);
+        root.reach = reach;
         root.online = now;
         root.onlineKnown = true;
     }

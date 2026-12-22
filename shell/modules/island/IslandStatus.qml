@@ -12,6 +12,7 @@ import Quickshell.Bluetooth
 import qs.config
 import qs.components
 import qs.services
+import "../../services/netExtras.mjs" as Net
 
 Row {
     id: status
@@ -28,6 +29,7 @@ Row {
     readonly property var wifiDev: Networking.devices.values.find(d => d.type === DeviceType.Wifi) || null
     readonly property var net: wifiDev ? wifiDev.networks.values.find(n => n.connected) || null : null
     readonly property real signal: net ? net.signalStrength : 0
+    readonly property string netTrouble: Net.trouble(Networking.connectivity === NetworkConnectivity.Limited ? "limited" : Networking.connectivity === NetworkConnectivity.Portal ? "portal" : "full")
     readonly property bool wired: !net && Networking.devices.values.some(d => d.type === DeviceType.Wired && d.connected)
     // The island window it sits in (rest or hover); set → click menus.
     property var bar: null
@@ -102,10 +104,10 @@ Row {
         HoverHandler { id: netHover; cursorShape: status.bar ? Qt.PointingHandCursor : Qt.ArrowCursor }
         MouseArea { enabled: !!status.bar; anchors { fill: parent; leftMargin: -status.spacing / 2; rightMargin: -status.spacing / 2; topMargin: -Math.max(0, (Theme.hitMin - parent.height) / 2); bottomMargin: -Math.max(0, (Theme.hitMin - parent.height) / 2) } acceptedButtons: status.showBluetooth ? Qt.LeftButton | Qt.RightButton : Qt.RightButton; onClicked: m => { if (m.button === Qt.RightButton) netMenu.open = !netMenu.open; else Notifs.openControls("wifi", "pointer", status.bar.screenName); } }
         Accessible.role: Accessible.ButtonMenu
-        Accessible.name: status.wired ? "Network, wired" : !status.wifiDev ? "No Wi-Fi" : status.net ? "Wi-Fi, " + status.net.name + ", " + Math.round(status.signal * 100) + "%" : "Wi-Fi, not connected"
+        Accessible.name: status.wired ? "Network, wired" : !status.wifiDev ? "No Wi-Fi" : status.net ? "Wi-Fi, " + status.net.name + ", " + (status.netTrouble || Math.round(status.signal * 100) + "%") : "Wi-Fi, not connected"
         Accessible.onPressAction: if (status.bar) Notifs.openControls("wifi", "key", status.bar.screenName)
         Tip {
-            text: status.wired ? "Wired" : !status.wifiDev ? "No Wi-Fi" : status.net ? status.net.name + " · " + Math.round(status.signal * 100) + "%" : "Not connected"
+            text: status.wired ? "Wired" : !status.wifiDev ? "No Wi-Fi" : status.net ? status.net.name + " · " + (status.netTrouble || Math.round(status.signal * 100) + "%") : "Not connected"
             shown: netHover.hovered && !netMenu.open
             below: true
         }

@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BIN = ROOT / "bin"
 sys.path.insert(0, str(ROOT / "lib"))
 import distro
+import kuwai_netcheck
 from kuwai_suite import binary_version, ecosystem, run, state_home, version_number
 
 
@@ -325,7 +326,8 @@ def support_report(args):
     known = set(("distro hyprland quickshell pipewire tesseract pipewire.service xdg-desktop-portal.service "
                  "xdg-desktop-portal-hyprland.service reaper-overlay kirx-mcp shuush kura greeter stack qt "
                  "config notifications notify-send kuwai-notify focus shell limits compile kuwai-feeds.service "
-                 "kuwai-clipboard.service zapzap channel channel-integrity ssh-agent").split())
+                 "kuwai-clipboard.service zapzap channel channel-integrity ssh-agent "
+                 "wifi router dns internet github-https github-ssh").split())
     items = doctor.get("checks")
     for item in items if isinstance(items, list) else []:
         if not isinstance(item, dict) or not isinstance(item.get("id"), str) or item["id"] not in known:
@@ -424,11 +426,21 @@ def ssh_agent():
     yield check("ssh-agent", "ok", f"{name} ({live})")
 
 
+def network():
+    if os.environ.get("KUWAI_DOCTOR_NO_NETWORK") == "1":
+        return
+    for item in kuwai_netcheck.judge(kuwai_netcheck.measure()):
+        yield check(*item)
+
+
 def main(args):
     if args[:1] == ["--report"]:
         return support_report(args[1:])
     machine = "--json" in args
-    checks = [*dependencies(), *greeter(), *stack(), *session(), *ssh_agent()]
+    if "--network" in args:
+        checks = [*network()]
+    else:
+        checks = [*dependencies(), *greeter(), *stack(), *session(), *ssh_agent(), *network()]
     ok = all(item["status"] != "bad" for item in checks)
     if machine:
         print(json.dumps({"ok": ok, "distro": distro.detect_distro(), "checks": checks}))
