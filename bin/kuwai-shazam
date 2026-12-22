@@ -319,7 +319,7 @@ wait_for_cider() {
   log "Cider not running; starting..."
   notify "Cider" "Starting Cider…" "low"
 
-  cider >/dev/null 2>&1 &
+  "$(dirname "$SELF")/kuwai-launch" cider >/dev/null 2>&1 &
 
   if have ss; then
     local waited=0
@@ -350,12 +350,12 @@ open_music_uri() {
   [ -n "$uri" ] || return 1
 
   if ! have xdg-open; then
-    notify "Music" "xdg-open is missing" "critical"
+    notify "Music" "Nothing here can open links" "critical"
     return 1
   fi
 
   log "xdg-open: $uri"
-  setsid xdg-open "$uri" >/dev/null 2>&1 &
+  setsid "$(dirname "$SELF")/kuwai-launch" xdg-open "$uri" >/dev/null 2>&1 &
 }
 
 open_music_link() {
@@ -417,7 +417,7 @@ open_music_search() {
   log "Apple lookup: $artist - $title => $artist_name - $track_name"
   log "Opening Cider URI: $uri"
 
-  setsid xdg-open "$uri" >/dev/null 2>&1 &
+  setsid "$(dirname "$SELF")/kuwai-launch" xdg-open "$uri" >/dev/null 2>&1 &
   notify "Cider" "Opening: $artist_name - $track_name" "low"
 }
 

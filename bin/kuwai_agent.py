@@ -8,7 +8,7 @@ stdout, using T3 Code's runtime vocabulary so other providers can emit the same:
   item.started      {id, itemType, title, input, where?: "sandbox"}
   item.delta        {id, text}
   item.completed    {id, status: completed|failed|declined, output}
-  request.opened    {id, itemId, kind: command|launch|open_url|question, summary, detail, options?}
+  request.opened    {id, itemId, kind: command|launch|open_url|memory|question, summary, detail, options?}
   request.resolved  {id, decision: accept|decline|timeout, answer?}
   turn.completed    {status: completed|interrupted|failed|max_tool_rounds|repeating, error, stats, unapplied}
   turn.steered      {id, text}   a message from the user, taken into the running turn
@@ -41,28 +41,33 @@ CHAT = ""
 MODE = "agent"
 OFFERED = None
 PRIVATE = False
+OUTSIDE = False
 TAINTED_CHATS = set()
 OUTBOUND = {"web_search", "shop_search", "web_fetch", "sandbox_run", "open_url"}
 PRIVATE_READS = {"read_clipboard", "read_selection", "system_audit"}
+NOTHING_FROM_OUTSIDE = {"remember", "update_plan", "ask_user", "launch_app", "open_url"}
 _TAINT_ID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 
 
-def _taint_marker(chat_id):
-    if not chat_id or not _TAINT_ID.match(chat_id):
+def _taint_marker(chat_id, outside=False):
+    if not chat_id or not _TAINT_ID.match(chat_id) or chat_id in (".", ".."):
         return None
     sb = os.environ.get("KUWAI_SANDBOX_DIR")
     if sb:
         base = Path(sb) / ".taint"
     else:
         base = Path(os.environ.get("XDG_STATE_HOME") or (Path.home() / ".local" / "state")) / "kuwai" / "assistant" / "taint"
-    return base / chat_id
+    return (base.with_name(base.name + "-outside") if outside else base) / chat_id
 
 
 def _mark_tainted(chat_id):
     if not chat_id:
         return
     TAINTED_CHATS.add(chat_id)
-    marker = _taint_marker(chat_id)
+    _leave_marker(_taint_marker(chat_id))
+
+
+def _leave_marker(marker):
     if marker is None:
         return
     try:
@@ -74,6 +79,43 @@ def _mark_tainted(chat_id):
         pass
 
 
+def _marked(marker):
+    return marker is not None and not marker.is_symlink() and marker.is_file()
+
+
+def _saw_outside():
+    """This chat now holds text the user didn't write: a memory needs their yes from here on."""
+    global OUTSIDE
+    if not OUTSIDE:
+        OUTSIDE = True
+        _leave_marker(_taint_marker(CHAT, outside=True))
+
+
+def _has_outside_text(req):
+    marker = _taint_marker(CHAT, outside=True)
+    if marker is None:
+        return PRIVATE or any(isinstance(m, dict) and m.get("role") != "user" for m in req.get("messages") or [])
+    return PRIVATE or _marked(marker)
+
+
+def _go_private():
+    """The user's own data enters this chat: end what the sandbox was already running for it, so nothing that
+    went online without asking is there to pick the data up. Returns what to tell the model."""
+    global PRIVATE
+    if PRIVATE:
+        return ""
+    try:
+        stopped = kuwai_sandbox.cut_off(CHAT)
+    except kuwai_sandbox.SandboxError as e:
+        raise ToolError(f"Not read: something this chat started in the sandbox is still running and couldn't be stopped ({e})")
+    PRIVATE = True
+    _mark_tainted(CHAT)
+    if not stopped:
+        return ""
+    return (f"\n(Background job {', '.join(stopped)} was stopped: it could go online, and this chat has now read "
+            "something of the user's. Start it again only if it's still needed; the user will be asked.)")
+
+
 def _has_private_context(req):
     if not isinstance(req, dict):
         return False
@@ -82,8 +124,7 @@ def _has_private_context(req):
     chat = str(req.get("chat") or "")
     if chat in TAINTED_CHATS:
         return True
-    marker = _taint_marker(chat)
-    if marker is not None and not marker.is_symlink() and marker.is_file():
+    if _marked(_taint_marker(chat)):
         return True
     for m in req.get("messages") or []:
         if not isinstance(m, dict):
@@ -1297,6 +1338,12 @@ def tool_remember(args):
         raise ToolError(str(e))
 
 
+def _memory_request(args):
+    if not OUTSIDE:
+        return None
+    return "memory", "Remember this about you", kuwai_context.one_fact(args.get("fact"))
+
+
 def tool_update_plan(args):
     steps = args.get("steps") or []
     if not isinstance(steps, list) or not steps:
@@ -1395,7 +1442,7 @@ def check_url(args):
 
 def tool_open_url(args):
     url = check_url(args)
-    p = _run(["xdg-open", url], timeout=5)
+    p = _run([str(Path(__file__).resolve().with_name("kuwai-launch")), "xdg-open", url], timeout=5)
     if p.returncode != 0:
         raise ToolError(f"Couldn't open the link: {p.stderr.strip()}")
     return f"Opened {url}."
@@ -1514,7 +1561,7 @@ TOOLS = {
         schema=_fn("remember", "Save a lasting fact about the user for future chats (their preferences, setup, "
                    "names, projects). Only when they tell you something worth keeping or ask you to remember.",
                    {"fact": {"type": "string", "description": "One short sentence"}}, ["fact"]),
-        item="dynamic_tool_call", title=lambda a: "Remembering", approve=None, run=tool_remember),
+        item="dynamic_tool_call", title=lambda a: "Remembering", approve=_memory_request, run=tool_remember),
     "update_plan": dict(
         schema=_fn("update_plan", "For a task with several steps (coding, research, setup): write the plan "
                    "first, then call again as each step starts and finishes. Keep it to 2-8 short steps.",
@@ -1768,10 +1815,11 @@ def run_tool(ids, name, raw_args):
                               "output": "Timed out" if decision == "timeout" else "Declined"})
                         return "declined", (f"The user declined this {what}. Don't run it again or try another way "
                                             "to do it; say in one line that you didn't, and carry on without it.")
+                if name not in NOTHING_FROM_OUTSIDE:
+                    _saw_outside()
                 status, output = "completed", tool["run"](args)
                 if name in PRIVATE_READS or (name in HOST_READS and _host_read_request(args, default=str(kuwai_files.home_dir()) if HOST_READS[name] else "")):
-                    globals()["PRIVATE"] = True
-                    _mark_tainted(CHAT)
+                    output += _go_private()
             except ToolError as e:
                 status, output = "failed", str(e)
             except Interrupted:
@@ -1878,7 +1926,7 @@ def apply_steers(messages):
 
 
 def run_turn(req):
-    global CHAT, FILE_BUDGET, MODE, OFFERED, PRIVATE
+    global CHAT, FILE_BUDGET, MODE, OFFERED, OUTSIDE, PRIVATE
     CHAT = str(req.get("chat") or "")
     FILE_BUDGET = int(int((req.get("options") or {}).get("num_ctx", 4096)) * 1.4)
     model = req.get("model") or "qwen3.5:4b"
@@ -1898,9 +1946,17 @@ def run_turn(req):
     MODE = mode
     offered = route_tools(raw_msgs, any((m.get("context") or {}).get("files") for m in raw_msgs[-2:] if isinstance(m.get("context"), dict)), mode) if use_tools else set()
     OFFERED = set(offered)
-    PRIVATE = _has_private_context(req)
-    if PRIVATE:
-        _mark_tainted(CHAT)
+    private = _has_private_context(req)
+    PRIVATE = private and (CHAT in TAINTED_CHATS or _marked(_taint_marker(CHAT)))
+    if private:
+        try:
+            system += _go_private()
+        except ToolError as e:
+            emit({"type": "turn.completed", "status": "failed", "error": str(e), "stats": {}, "unapplied": []})
+            return
+    OUTSIDE = _has_outside_text(req)
+    if OUTSIDE:
+        _leave_marker(_taint_marker(CHAT, outside=True))
     tools = [t["schema"] for n, t in TOOLS.items() if n in offered and (not t.get("sandbox") or sandbox_ready())]
     if os.environ.get("KUWAI_AGENT_CONTEXT") != "off":
         last = next((m for m in reversed(raw_msgs) if m.get("role") == "user"), {})

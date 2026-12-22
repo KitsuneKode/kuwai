@@ -18,6 +18,12 @@ Slice=background.slice
 # units (open_url), so anything near these limits is a leak, not a browser.
 MemoryHigh=200M
 MemoryMax=400M
+LimitCORE=0
+NoNewPrivileges=yes
+LockPersonality=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+UMask=0077
 
 [Install]
 WantedBy=graphical-session.target

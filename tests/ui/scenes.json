@@ -28278,6 +28278,80 @@
    ]
   },
   {
+   "id": "assistant/remember",
+   "name": "assistant",
+   "panel": "../assistant/AssistantOverlay",
+   "window": true,
+   "kind": "typical",
+   "settle": 1400,
+   "set": [
+    [
+     "Settings",
+     "call",
+     "set",
+     [
+      "assistantOptIn",
+      true
+     ]
+    ],
+    [
+     "OllamaService",
+     "messages",
+     [
+      {
+       "role": "user",
+       "text": "Summarise that page about my laptop",
+       "html": "",
+       "reasoning": "",
+       "tools": [],
+       "image": "",
+       "time": "17:42",
+       "timestamp": 1764249990000,
+       "model": "qwen3.5:4b",
+       "tokensPerSec": 0
+      },
+      {
+       "role": "assistant",
+       "text": "",
+       "image": "",
+       "time": "17:42",
+       "timestamp": 1764250000000,
+       "model": "qwen3.5:4b",
+       "status": "running",
+       "parts": [
+        {
+         "id": "t0",
+         "kind": "tool",
+         "itemType": "dynamic_tool_call",
+         "title": "Remembering",
+         "input": {
+          "fact": "The laptop is a 2023 model with a 165 Hz screen"
+         },
+         "text": "",
+         "output": "",
+         "status": "running",
+         "request": {
+          "id": "r0",
+          "state": "pending",
+          "kind": "memory",
+          "summary": "Remember this about you",
+          "detail": "The laptop is a 2023 model with a 165 Hz screen"
+         }
+        }
+       ],
+       "stats": {},
+       "error": ""
+      }
+     ]
+    ],
+    [
+     "Assistant",
+     "open",
+     true
+    ]
+   ]
+  },
+  {
    "id": "assistant/worst",
    "name": "assistant",
    "panel": "../assistant/AssistantOverlay",

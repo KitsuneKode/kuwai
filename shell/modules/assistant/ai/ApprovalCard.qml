@@ -10,7 +10,7 @@ Rectangle {
     signal decided(string decision)
 
     readonly property string kind: request.kind || "command"
-    readonly property string verb: kind === "command" ? "Run" : kind === "write" ? "Save" : kind === "read" ? "Read" : kind === "network" ? "Go online" : "Open"
+    readonly property string verb: kind === "command" ? "Run" : kind === "write" ? "Save" : kind === "read" ? "Read" : kind === "network" ? "Go online" : kind === "memory" ? "Remember" : "Open"
 
     implicitHeight: col.implicitHeight + 24
     radius: Theme.r3
@@ -30,7 +30,7 @@ Rectangle {
             spacing: 8
             Icon {
                 name: root.kind === "command" ? "terminal-window" : root.kind === "launch" ? "app-window"
-                    : root.kind === "write" || root.kind === "read" ? "file-text" : root.kind === "network" ? "globe" : "link"
+                    : root.kind === "write" || root.kind === "read" ? "file-text" : root.kind === "network" ? "globe" : root.kind === "memory" ? "brain" : "link"
                 size: 15
                 color: Theme.accent
                 anchors.verticalCenter: parent.verticalCenter
@@ -40,6 +40,7 @@ Rectangle {
                     : root.kind === "write" ? (root.request.summary || "Change a file") + "?"
                     : root.kind === "launch" ? (root.request.summary || "Open an app") + "?"
                     : root.kind === "network" ? "It read your files. Go online now?"
+                    : root.kind === "memory" ? "Remember this in every chat?"
                     : "Open this link?"
                 size: Theme.tBody
                 weight: Theme.wSemibold
