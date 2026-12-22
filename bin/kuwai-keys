@@ -11,6 +11,9 @@ this tool asks the running one to take it at once.
   kuwai keys set ACTION KEYS NAME …   ACTION to KEYS ("SUPER + CTRL + E", "" for none); several at once
   kuwai keys reset ACTION …           back to the default
   kuwai keys reset-all
+  kuwai keys give KEYS TARGET NAME    a chord of its own for something in the launcher (app:ID, action:NAME, setting:PAGE)
+  kuwai keys take TARGET              takes it back
+  kuwai keys given                    those you gave
   --json   machine output   --no-apply   only write the file
 """
 from __future__ import annotations
@@ -25,6 +28,7 @@ import tempfile
 from pathlib import Path
 
 AID = re.compile(r"^[A-Z0-9_:+]{1,80}$")
+TARGET = re.compile(r"^(?:app|action|setting):[^\x00-\x1f\x7f]{1,160}$")
 KEY = re.compile(r"^(?:[A-Za-z0-9_]{1,40}|code:\d{1,3})$")
 MODS = ("SUPER", "CTRL", "ALT", "SHIFT")
 
@@ -72,15 +76,65 @@ def read() -> dict[str, dict[str, str]]:
     return out
 
 
+def own_path() -> Path:
+    return path().with_name("launch-keys.tsv")
+
+
+def read_own() -> dict[str, dict[str, str]]:
+    out: dict[str, dict[str, str]] = {}
+    try:
+        lines = own_path().read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return out
+    for line in lines:
+        f = line.split("\t")
+        if len(f) == 3 and chord(f[0]) and TARGET.match(f[1]) and f[2]:
+            out[f[1]] = {"keys": f[0], "text": f[2]}
+    return out
+
+
+def in_use(dest: str, over: dict[str, dict[str, str]]) -> str:
+    for aid, o in over.items():
+        if o["keys"] and chord(o["keys"]) == dest:
+            return o["text"]
+    for entry in palette():
+        if entry.get("kind") == "bind" and entry.get("aid") not in over and chord(str(entry.get("keys") or "")) == dest:
+            return str(entry.get("text") or "another shortcut")
+    return ""
+
+
+def give(rest: list[str], over: dict[str, dict[str, str]]) -> str:
+    if len(rest) != 3:
+        return "usage: kuwai keys give KEYS TARGET NAME"
+    keys, target, text = rest[0].strip(), rest[1], clean(rest[2])
+    dest = chord(keys)
+    if not dest:
+        return f"not a chord: {keys!r} (e.g. \"SUPER + CTRL + E\")"
+    if not TARGET.match(target) or not text:
+        return f"not something the launcher opens: {target!r}"
+    fixed, locks = protected_chords()
+    user = "a hold shortcut" if dest in fixed else "Lock" if dest in locks else in_use(dest, over)
+    if user:
+        return f"{keys} is taken by {user}"
+    own = {t: o for t, o in read_own().items() if t != target}
+    if any(chord(o["keys"]) == dest for o in own.values()):
+        return f"{keys} already opens something else"
+    write_rows(own_path(), [(o["keys"], t, o["text"]) for t, o in own.items()] + [(keys, target, text)])
+    return ""
+
+
 def write(over: dict[str, dict[str, str]]) -> None:
-    p = path()
+    write_rows(path(), [(aid, over[aid]["keys"], over[aid]["text"]) for aid in sorted(over)])
+
+
+def write_rows(p: Path, rows: list[tuple[str, str, str]]) -> None:
     p.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix=".keys-", dir=str(p.parent))
     try:
         os.chmod(fd, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            for aid in sorted(over):
-                fh.write(f"{aid}\t{over[aid]['keys']}\t{over[aid]['text']}\n")
+            for row in rows:
+                fh.write("\t".join(row) + "\n")
         os.replace(tmp, p)
     except BaseException:
         Path(tmp).unlink(missing_ok=True)
@@ -102,22 +156,27 @@ def fail(msg: str) -> int:
     return 2
 
 
+def palette() -> list[dict]:
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    if not runtime:
+        return []
+    try:
+        entries = json.loads((Path(runtime) / "kuwai/palette.json").read_text())
+    except (OSError, ValueError):
+        return []
+    return [e for e in entries if isinstance(e, dict)] if isinstance(entries, list) else []
+
+
 def protected_chords() -> tuple[set[str], set[str]]:
     fixed = {"F9", "F10"}
     locks = {"SUPER+L"}
-    runtime = os.environ.get("XDG_RUNTIME_DIR")
-    if runtime:
-        try:
-            palette = json.loads((Path(runtime) / "kuwai/palette.json").read_text())
-        except (OSError, ValueError):
-            palette = []
-        for entry in palette if isinstance(palette, list) else []:
-            if not isinstance(entry, dict) or not isinstance(entry.get("aid"), str):
-                continue
-            if entry.get("fixed"):
-                fixed.add(normalize(entry["aid"]))
-            if entry.get("text") == "Lock":
-                locks.add(normalize(entry["aid"]))
+    for entry in palette():
+        if not isinstance(entry.get("aid"), str):
+            continue
+        if entry.get("fixed"):
+            fixed.add(normalize(entry["aid"]))
+        if entry.get("text") == "Lock":
+            locks.add(normalize(entry["aid"]))
     return fixed, locks
 
 
@@ -135,6 +194,25 @@ def main(argv: list[str]) -> int:
         else:
             for aid in sorted(over):
                 print(f"  {over[aid]['text'][:40]:<40} {aid:<26} → {over[aid]['keys'] or '(none)'}")
+        return 0
+    if cmd == "given":
+        own = read_own()
+        if as_json:
+            print(json.dumps(own, ensure_ascii=False, sort_keys=True))
+        else:
+            print("\n".join(f"  {o['text'][:40]:<40} {o['keys']}" for o in own.values()) or "nothing in the launcher has its own shortcut")
+        return 0
+    if cmd in ("give", "take"):
+        if cmd == "give":
+            why = give(args[1:], over)
+        else:
+            why = "" if len(args) == 2 else "usage: kuwai keys take TARGET"
+            if not why:
+                write_rows(own_path(), [(o["keys"], t, o["text"]) for t, o in read_own().items() if t != args[1]])
+        if why:
+            return fail(why)
+        if not no_apply:
+            apply()
         return 0
     if cmd == "set":
         rest = args[1:]
@@ -172,7 +250,7 @@ def main(argv: list[str]) -> int:
     elif cmd == "reset-all":
         over = {}
     else:
-        return fail(f"no command {cmd!r} (list, set, reset, reset-all)")
+        return fail(f"no command {cmd!r} (list, set, reset, reset-all, give, take, given)")
     write(over)
     if not no_apply:
         apply()

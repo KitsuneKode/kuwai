@@ -12,3 +12,9 @@ and [Gmail](https://github.com/simple-icons/simple-icons/blob/15.0.0/icons/gmail
 notification tiles use Simple Icons v15. The
 [LinkedIn](https://github.com/simple-icons/simple-icons/blob/11.0.0/icons/linkedin.svg)
 tile uses [Simple Icons v11 (CC0)](https://github.com/simple-icons/simple-icons/blob/11.0.0/LICENSE.md).
+
+The files in `tiles/` are made by `bin/kuwai-brand-tiles`: the mark from this
+folder, unchanged, on kuwai's own tile. The coloured tiles in the launcher
+(`shell/components/ui/MarkTile.qml`, `shell/shaders/marktile.frag`) are kuwai's
+own drawing with [Phosphor](https://github.com/phosphor-icons/core) glyphs
+([MIT](https://github.com/phosphor-icons/core/blob/main/LICENSE)).

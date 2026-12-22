@@ -8,9 +8,9 @@ Item {
     required property var host
     required property var hints
     readonly property var result: host.results[host.current] || null
-    readonly property bool quick: host.mode === "search" && !host.todoMode && !host.kuraOnly
+    readonly property bool quick: !host.hands.choosing && host.mode === "search" && !host.todoMode && !host.kuraOnly
         && (!result || result.kind === "findpkg" || (result.kind === "mode" && result.prefix === ">"))
-    readonly property bool actionable: quick || !!result && (["app","dock","window","action","task","setting","file","kura","todoDone","todoReopen","todoRetry","web","note"].includes(result.kind)
+    readonly property bool actionable: quick || !host.hands.choosing && !!result && (["app","dock","window","action","task","setting","bind","shell","emoji","glyph","symbol","file","kura","todoDone","todoReopen","todoRetry","web","note"].includes(result.kind)
         || result.kind === "vault" || (result.kind === "proc" && result.end !== "none") || (result.kind === "calc" && result.name !== "…"))
     implicitHeight: Math.max(Theme.controlMin, Theme.sp(24))
 
@@ -54,7 +54,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         spacing: Theme.s3
         Label {
-            visible: !!footer.host.query && footer.host.mode !== "vault" && !footer.host.procMode && !footer.host.todoMode && Theme.textScale < 1.5
+            visible: !footer.host.hands.choosing && !!footer.host.query && footer.host.mode !== "vault" && !footer.host.procMode && !footer.host.todoMode && Theme.textScale < 1.5
             anchors.verticalCenter: parent.verticalCenter
             text: footer.host.selectable + (footer.host.selectable === 1 ? " result" : " results")
             size: Theme.tSub

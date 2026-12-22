@@ -16,6 +16,7 @@ import qs.modules.notifications
 import qs.modules.clipboard
 import qs.modules.notes
 import qs.modules.island
+import qs.modules.island.launcher
 import qs.modules.lock
 import qs.modules.overview
 import qs.modules.voxtype
@@ -153,6 +154,7 @@ ShellRoot {
     VoiceCompanion { id: companion }
     AssistantOverlay {}
     Shortcuts {}
+    LauncherRemote {}
     LazyLoader { active: devWatch; TestHook {} }
     IpcHandler {
         enabled: !devWatch

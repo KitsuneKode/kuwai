@@ -55,6 +55,32 @@ One accent, neutral everywhere else (owner, 2026-12-03): the Settings sidebar's
 tiles are one quiet wash and only the chosen page's tile is the accent; Do Not
 Disturb's moon is white ink like every other mode, never purple.
 
+**The launcher's tiles are the exception** (owner, 2026-12-23: "colourful or
+better logos, like macOS level"). A launcher row is found by shape and colour
+before it is read, so what has no artwork of its own wears a coloured tile
+(`components/ui/MarkTile`). Everything around the tile stays neutral, and real
+apps and brands keep their own artwork.
+
+- **Shape**: a superellipse (exponent 2.7), corner `Theme.tileCorner` of its
+  side. One size per list: 30 in a row, 36 in the dock, 56 in a card, up to half
+  as much again at a large Text size.
+- **Light**: 27 % white from the top centre, 12 % darker at the bottom, and a
+  rim one physical pixel wide, 50 % white at the top centre falling to 13 %.
+  High contrast drops the light and draws an even 60 % rim.
+- **Glyph**: white, Phosphor Fill at `Theme.tileGlyph` of the side; shapes that
+  are only lines (`tileMarks.mjs` `LINE`) use Bold at `Theme.tileLine`; a letter
+  is `Theme.tileLetter`.
+- **Colour** says what kind of thing it is, from `Theme.tileTones`: blue opens
+  and goes somewhere, cyan is the picture and the screen, teal captures and
+  copies, green installs and is healthy, amber is written down, orange is time,
+  red stops or records, pink is sound, purple is an agent, indigo is windows,
+  graphite is settings and system, ink is the terminal and code. White on a
+  tone is at least 3.5:1, and 5.5:1 in high contrast (`tile-marks.test.mjs`).
+- **An app with no icon** gets its first letter, in a colour its name picks.
+
+The table from row to tile is `services/tileMarks.mjs`; brand tiles come from
+`bin/kuwai-brand-tiles` in the same shape and light.
+
 Severity changes the material, not just one word's colour:
 
 | Level | From | Look | Behaviour |
@@ -397,6 +423,7 @@ gallery on` (no keyboard taken), `off` to close.
 | `Meter` | A level with its number (memory, disk, GPU): accent, orange > 75 %, red > 90 % | A meter for things that aren't levels |
 | `Tile` | Quick on/off for a mode (Caffeine, Focus), Control Center style: accent while on | A settings row (use `Toggle`) |
 | `ControlTile` | The Control Center grid (Wi‑Fi, Bluetooth, Night Shift): disc in its tone while on, a status line; expandable ones open more from the right half | Small rows of modes (use `Tile`) |
+| `MarkTile` | The coloured tile of something without artwork: `icon` (a Phosphor name) or `letter`, `tone`, `size`; `fill` for a colour that isn't a tone (an agent's own) | Real apps and brands with their own artwork; the Settings sidebar; two sizes in one list |
 | `Toggle` (`components/`) | A setting's on/off in a row: green while on, like iOS | A mode tile |
 | `Segmented`, `Slider`, `Tip`, `KeyCap`, `FocusRing` (`components/`) | Tabs, one choice of a few ("Keep mine · Use new"), levels you drag, hover help, key hints, keyboard focus | Re-drawing any of them in a panel |
 | `ScrollFade` + `ScrollHint` (`components/`) | Every list that scrolls gets both: rows fade where more lies, a thumb shows while it moves (`inside: true` for a list in a Column) | Binding either one's `visible` (each follows its list) |

@@ -1,6 +1,6 @@
 local K = require("kuwai.core")
 
-local M = { changed = {}, hidden = {}, overrides = {}, fkeys = { "F7", "F8", "F9", "F10" } }
+local M = { changed = {}, hidden = {}, overrides = {}, own = {}, fkeys = { "F7", "F8", "F9", "F10" } }
 
 function M.path()
 	return K.config_home .. "/kuwai/keys.tsv"
@@ -145,6 +145,33 @@ function M.apply()
 	M.changed, M.overrides, M.hidden = changes, overrides, hidden
 end
 
+function M.own_path()
+	return K.config_home .. "/kuwai/launch-keys.tsv"
+end
+
+function M.launch(target)
+	return hl.dsp.event("kuwai-launch:" .. target)
+end
+
+function M.apply_own()
+	for _, o in ipairs(M.own) do
+		o.bind:remove()
+	end
+	M.own = {}
+	local taken = {}
+	for line in (K.read(M.own_path()) or ""):gmatch("[^\n]+") do
+		local keys, target, text = line:match("^([^\t]+)\t(%l+:[^\t]+)\t([^\t]+)$")
+		local id = keys and M.valid(keys) and K.bind_id(keys)
+		if id and not taken[id] and not K.binds[id] and not K.binds[id .. "#release"] then
+			local ok, b = pcall(hl.bind, keys, M.launch(target), { description = "[Launch|Yours] " .. text })
+			if ok and b then
+				taken[id] = true
+				M.own[#M.own + 1] = { bind = b, keys = keys, target = target, text = text }
+			end
+		end
+	end
+end
+
 function M.export()
 	local runtime = os.getenv("XDG_RUNTIME_DIR")
 	if not runtime or runtime == "" then
@@ -201,6 +228,7 @@ _G.kuwai = _G.kuwai or {}
 function kuwai.keys_apply()
 	local ok, err = pcall(function()
 		M.apply()
+		M.apply_own()
 		M.export()
 	end)
 	if not ok then

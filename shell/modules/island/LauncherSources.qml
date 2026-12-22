@@ -5,6 +5,7 @@ import qs.config
 import qs.services
 import "../../services/procrows.mjs" as ProcRows
 import "../../services/calc.js" as Calc
+import "../../services/appmatch.mjs" as AppMatch
 
 Item {
     id: sources
@@ -53,6 +54,37 @@ Item {
     function fillFiles() {
         if (launcher.kuraLive && Kura.peekAnswered && launcher.kuraRows.length < 3 && launcher.fileAsk.length >= 2 && launcher.fileFor !== launcher.fileAsk)
             fileSoon.restart();
+    }
+    readonly property string fxPath: (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache") + "/kuwai/fx.json"
+    property var fx: null
+    FileView {
+        id: fxFile
+        path: sources.fxPath
+        printErrors: false
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: { try { const d = JSON.parse(text()); if (d && d.rates) sources.fx = { time: (d.time_last_update_unix || 0) * 1000, rates: d.rates }; } catch (e) {} }
+    }
+    Process {
+        id: fxFetch
+        command: ["sh", "-c", "mkdir -p \"$(dirname \"$1\")\" && curl -sf --max-time 6 --max-filesize 512K --proto =https https://open.er-api.com/v6/latest/USD -o \"$1.tmp\" && mv -f \"$1.tmp\" \"$1\"", "sh", sources.fxPath]
+    }
+    property alias fetching: fxFetch.running
+    property var iconMemo: ({})
+    function procIcon(p) {
+        const logo = ProcRows.logo(ProcRows.title(p)) || ProcRows.logo(p.exe || p.name);
+        if (logo) return String(Qt.resolvedUrl("../../assets/" + logo));
+        for (const k of ProcRows.iconKeys(p)) {
+            if (!(k in iconMemo)) {
+                const e = DesktopEntries.heuristicLookup(k);
+                iconMemo[k] = e && e.icon && ProcRows.sameApp(AppMatch.entryKeys(e), k) ? e.icon : NotifAdapters.iconSource(k.toLowerCase()) ? k.toLowerCase() : "";
+            }
+            if (iconMemo[k]) return iconMemo[k];
+        }
+        return "";
+    }
+    function procRow(p) {
+        return { kind: "proc", proc: p, name: ProcRows.title(p), sub: ProcRows.sub(p), icon: procIcon(p), mark: ProcRows.mark(p), end: ProcRows.endKind(p) };
     }
     readonly property var calc: {
         const q = launcher.query.trim().replace(/×/g, "*").replace(/÷/g, "/").replace(/,/g, ".");

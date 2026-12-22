@@ -670,6 +670,9 @@ Singleton {
         }
     }
 
+    property var launcherSearches: []
+    property string launcherLast: ""
+
     signal unhideRequested()
     signal restoreOneRequested(string key)
     function unhide() { unhideRequested(); }

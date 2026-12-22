@@ -5,16 +5,13 @@
 //   KeyCap { text: "↵" }    KeyCap { text: "super" }   (shown as Super; "⌘" and "Cmd" too)
 import QtQuick
 import qs.config
+import "../services/keychord.mjs" as KC
 
 Rectangle {
     id: cap
     property string text
     property int size: Theme.tCaption
-    readonly property var names: ({ "super": "Super", meta: "Super", cmd: "Super", win: "Super", "⌘": "Super",
-        ctrl: "Ctrl", control: "Ctrl", "⌃": "Ctrl", "^": "Ctrl", shift: "Shift", "⇧": "Shift", alt: "Alt", option: "Alt", "⌥": "Alt",
-        esc: "Esc", escape: "Esc", "⎋": "Esc", enter: "↵", "return": "↵", "↩": "↵", tab: "Tab", "⇥": "Tab",
-        backspace: "⌫", "delete": "Del", del: "Del", "⌦": "Del", up: "↑", down: "↓", left: "←", right: "→", space: "Space" })
-    readonly property string glyph: names[String(text).toLowerCase()] || text
+    readonly property string glyph: KC.capLabel(text)
     readonly property bool word: glyph.length > 1
 
     height: size + 9

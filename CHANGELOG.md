@@ -16,6 +16,17 @@ is listed here.
   `Super+Shift+Alt+N` is free. If you had moved Notes to a key of your own,
   set it again in Settings.
 
+### A sharper launcher
+- Actions, settings, shortcuts, files and modes have coloured icons with one
+  shape and light, and agents and services wear their own marks.
+- Every kuwai shortcut can be found by name or by its keys, and run.
+- Give a result an alias (`Ctrl+Shift+A`) or a shortcut that works anywhere
+  (`Ctrl+Shift+K`).
+- Hold `Alt` for numbers, `Ctrl+1`–`9` to open in a workspace, `Ctrl+R` to
+  repeat, `Ctrl+C` to copy, `Up` for earlier searches. The full list is in the
+  [manual](docs/manual/island.md#keys-in-the-launcher).
+- `Ctrl+Enter` on a calculation pins it, as the launcher always said it did.
+
 ### Safer approvals
 - An agent's command shows its line breaks (`⏎`) and any hidden characters.
   One too long to read in the panel can only be opened or denied there.

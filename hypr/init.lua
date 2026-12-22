@@ -41,9 +41,11 @@ end
 
 K.keys = K.load("kuwai.keys")
 if K.keys then
-	local ok, err = pcall(K.keys.apply)
-	if not ok then
-		K.err("keys: " .. tostring(err))
+	for _, apply in ipairs({ K.keys.apply, K.keys.apply_own }) do
+		local ok, err = pcall(apply)
+		if not ok then
+			K.err("keys: " .. tostring(err))
+		end
 	end
 end
 
@@ -100,6 +102,10 @@ function kuwai.palette(all)
 				i, j(e.group), j(e.text), j(keys), j(e.aid), j(e.keys), custom and "true" or "false", KK and KK.fixed(e) and "true" or "false")
 		end
 	end
+	for i, o in ipairs(KK and KK.own or {}) do
+		out[#out + 1] = ('{"id":"o:%d","kind":"own","group":"Launch|Yours","text":%s,"keys":%s,"target":%s}'):format(
+			i, j(o.text), j(K.show(o.keys)), j(o.target))
+	end
 	local F = K.F or { defaults = {}, describe = {} }
 	local names = {}
 	for n in pairs(F.defaults) do
@@ -129,6 +135,19 @@ function kuwai.run(id)
 			if e then
 				K.run(e.action)
 			end
+			return
+		end
+		local a = id:match("^a:(.+)$")
+		if a then
+			local e = K.palette_index["|" .. K.chord(a)]
+			if e then
+				K.run(e.action)
+			end
+			return
+		end
+		local o = K.keys and K.keys.own[tonumber(id:match("^o:(%d+)$"))]
+		if o then
+			K.run(K.keys.launch(o.target))
 			return
 		end
 		local f = id:match("^f:([%w_]+)$")

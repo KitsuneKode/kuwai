@@ -1,5 +1,6 @@
 // @ts-check
 import { isBangQuery } from "../../services/launcherSearch.mjs";
+import { chordQuery } from "../../services/shortcutMeta.mjs";
 import { withKeys } from "../../services/rowKeys.mjs";
 
 /**
@@ -11,8 +12,8 @@ import { withKeys } from "../../services/rowKeys.mjs";
  * @typedef {"search" | "vault" | "calc" | "pkg" | "proc" | "emoji" | "glyph" | "modes" | "shell"} ModeId
  * @typedef {{ id: ModeId, prefix: string, title: string, sub: string, glyph: string }} Mode
  * @typedef {"tap" | "hold" | "none"} CommitKind
- * @typedef {{ kind?: string, items?: any[], end?: string, onDisk?: boolean, pkg?: { installed?: boolean, aur?: boolean, flatpak?: boolean } }} Row
- * @typedef {{ query: string, row?: Row | null, onDock?: boolean, tips?: boolean, textScale?: number, tape?: boolean }} HintContext
+ * @typedef {{ kind?: string, name?: string, fixed?: boolean, items?: any[], end?: string, onDisk?: boolean, pkg?: { installed?: boolean, aur?: boolean, flatpak?: boolean } }} Row
+ * @typedef {{ query: string, row?: Row | null, onDock?: boolean, tips?: boolean, textScale?: number, tape?: boolean, numbers?: boolean, held?: boolean, last?: boolean }} HintContext
  * @typedef {{ page: string, name: string, sub: string, also: string, glyph: string }} SettingsJump
  * @typedef {"emoji" | "symbols" | "glyphs"} PickerTab
  * @typedef {{ id: PickerTab, label: string, prefix: string }} PickerTabDef
@@ -101,7 +102,7 @@ export function tabOfPick(pick) {
 
 /** @type {Readonly<Record<string, string>>} */
 export const VERBS = Object.freeze({
-    todoAdd: "Add", todoRetry: "Retry", todoDone: "Complete", todoReopen: "Reopen", todoSwitch: "Show",
+    bind: "Run", todoAdd: "Add", todoRetry: "Retry", todoDone: "Complete", todoReopen: "Reopen", todoSwitch: "Show",
     vault: "Copy", vaultUnlock: "Unlock", vaultRetry: "Retry", task: "Return", setting: "Open", agentModel: "Start",
     findpkg: "Search", app: "Open", window: "Switch to", action: "Run", calc: "Copy", mode: "Use",
     emoji: "Type", glyph: "Type", symbol: "Type", file: "Open", kura: "Open", kuraAll: "Open", web: "Search", timer: "Start", pkg: "Install", proc: "End", shell: "Run"
@@ -151,6 +152,12 @@ export function modeOf(query) {
     return "search";
 }
 
+/** @param {string} query @returns {boolean} */
+export function isChord(query) {
+    const q = String(query || "").trim();
+    return (/\s/.test(q) && chordQuery(q) !== "") || (q.includes("+") && /^(?:super|cmd|win|ctrl|alt|shift)\s*\+/i.test(q));
+}
+
 /** @param {string} query @returns {string} */
 export function bodyOf(query) {
     const q = String(query || "");
@@ -170,13 +177,15 @@ export function searchesFiles(query) {
     return modeOf(query) === "search" && String(query || "").trim().length >= 3;
 }
 
+export const GUARDED = "Quit Hyprland";
+
 /** @param {Row | null | undefined} row @returns {CommitKind} */
 export function commitOf(row) {
     if (!row || !row.kind) return "none";
     if (row.kind === "pkg") return row.pkg && row.pkg.installed ? "hold" : "tap";
     if (row.kind === "proc") return row.end === "hold" ? "hold" : row.end === "none" ? "none" : "tap";
     if (row.kind === "header" || row.kind === "tips") return "none";
-    return "tap";
+    return row.kind === "bind" && row.name === GUARDED ? "hold" : "tap";
 }
 
 /** @param {Row | null | undefined} row @returns {string} */
@@ -184,6 +193,7 @@ export function verbOf(row) {
     if (!row || !row.kind) return "";
     if (row.kind === "pkg") return row.pkg && row.pkg.installed ? "Remove" : row.pkg && row.pkg.aur ? "Review" : "Install";
     if (row.kind === "kura" && !row.onDisk) return "Show";
+    if (row.kind === "bind") return row.fixed ? "Show" : row.name === GUARDED ? "Quit" : "Run";
     return VERBS[row.kind] || "";
 }
 
@@ -203,6 +213,7 @@ export function hints(ctx) {
     const row = ctx.row || null;
     const kind = row && row.kind;
     const big = (ctx.textScale || 1) >= 1.5;
+    if (ctx.held) return [["1–9", "Open that one"], esc];
     if (kind && kind.startsWith("todo")) return [["↵", verbOf(row)], ["↑↓", "Choose"], ["esc", "Clear"]];
     if (!kind && /^\s*todos?\b/i.test(ctx.query)) return [esc];
     if (kind === "vault") return Object.values(VAULT_COPIES).map(action => [action.key, action.label]);
@@ -220,7 +231,9 @@ export function hints(ctx) {
     if (mode === "calc" && kind === "calc") return [["↵", "Copy"], ["Ctrl+↵", "Pin"]].concat(ctx.tape ? [["↑", "Recall"]] : []).concat(big ? [] : [esc]);
     if (ctx.tips) return [["Tab", "Try one"], ["↵", "Fill in"], esc];
     if (mode === "emoji" || mode === "glyph") return [["↑↓", "Choose"], ["↵", "Type"], ["Tab", "Next tab"]].concat(big ? [] : [esc]);
-    return [["↑↓", "Choose"], ["↵", verbOf(row) || "Open"], esc];
+    const more = big ? [] : (ctx.last ? [["Ctrl+R", "Repeat"]] : []).concat(ctx.numbers ? [["Alt", "Numbers"]] : [], ctx.numbers && kind === "app" ? [["Ctrl+1–9", "Workspace"]] : []);
+    if (commitOf(row) === "hold") return [["↑↓", "Choose"], ["Hold ↵", verbOf(row)], esc];
+    return [["↑↓", "Choose"], ["↵", verbOf(row) || "Open"], esc].concat(more);
 }
 
 /** @param {any} row @returns {boolean} */
@@ -328,6 +341,7 @@ export function rowKeyOf(r) {
         : k === "proc" ? r.proc && r.proc.pid
         : k === "emoji" || k === "glyph" || k === "symbol" ? r.ch
         : k === "setting" ? r.page
+        : k === "bind" ? r.aid
         : k === "mode" ? r.prefix
         : k === "ext" ? r.ext && (r.ext.id || r.ext.url || r.ext.title)
         : k === "agentModel" || k === "vault" ? r.id

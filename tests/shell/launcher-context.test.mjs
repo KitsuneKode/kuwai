@@ -28,7 +28,7 @@ test("the selected catalog variant reaches a new session without the query or a 
     const scope = functions(panel, ["run", "agentHere"], {
         Paths: { bin: "/bin" }, Apps: { run: args => calls.push(args) },
         Hyprland: { activeToplevel: { lastIpcObject: { pid: 15 } } },
-        Island: { close() { scope.Hyprland.activeToplevel = null; } }
+        hands: { note() {} }, Island: { close() { scope.Hyprland.activeToplevel = null; } }
     });
     scope.run(rows[0]);
     expect(calls).toEqual([["/bin/kuwai-agent", "devin", "15", "example-high"]]);

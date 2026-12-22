@@ -35,7 +35,11 @@
   "shell/modules/island/LauncherPanel.qml": [
     "shell/modules/island/LauncherRow.qml",
     "shell/modules/island/LauncherActions.qml",
-    "shell/modules/island/LauncherSources.qml"
+    "shell/modules/island/LauncherSources.qml",
+    "shell/modules/island/launcher/LauncherMark.qml",
+    "shell/modules/island/launcher/LauncherMenu.qml",
+    "shell/modules/island/launcher/LauncherHands.qml",
+    "shell/modules/island/launcher/LauncherAssign.qml"
   ],
   "shell/modules/island/IslandRest.qml": [
     "shell/modules/island/IslandRestRight.qml",

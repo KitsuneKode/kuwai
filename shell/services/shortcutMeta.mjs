@@ -131,13 +131,20 @@ function fields(e) {
     const parts = String(e.group || "").split("|");
     const keys = [e.keys, e.def].concat(e.altKeys || []).filter(k => !!k).map(String);
     const chordTokens = keys.map(k => keyTokens(k));
+    const title = String(e.text || "").toLowerCase();
+    const sub = (parts.slice(1).join(" ") + " " + String(e.sub || "")).trim().toLowerCase();
+    const terms = searchTerms.get(e.aid || "") || "";
     return {
-        terms: searchTerms.get(e.aid || "") || "",
-        title: String(e.text || "").toLowerCase(),
+        terms: terms.split(" ").filter(w => w),
+        title, sub,
+        starts: " " + wordsOf(title).join(" "),
+        named: title + " " + terms,
+        flat: title.replace(/-/g, ""),
+        words: wordsOf(title),
+        subWords: wordsOf(sub),
+        chords: keys.map(chordKey),
         group: parts[0].toLowerCase(),
-        sub: (parts.slice(1).join(" ") + " " + String(e.sub || "")).trim().toLowerCase(),
         name: String(e.name || "").toLowerCase(),
-        keys,
         chordTokens,
         tokens: chordTokens.reduce((/** @type {string[]} */ all, k) => all.concat(k), [])
     };
@@ -162,20 +169,28 @@ function boundary(title, tw, m) {
  * How well one word of a query meets an entry: a whole title word (650), the
  * start of one (600), a synonym in the title (400), inside the title (300),
  * one of its keys (200), its group or sub-group (100), its name (50), or 0.
- * @param {ReturnType<typeof fields>} f @param {string[]} tw @param {string} w @param {boolean} allowKeys @returns {number}
+ * @param {ReturnType<typeof fields>} f @param {{ w: string, key: string, syn: string[] }} part @param {boolean} allowKeys @returns {number}
  */
-function wordScore(f, tw, w, allowKeys) {
+function wordScore(f, part, allowKeys) {
+    const w = part.w, syn = part.syn, tw = f.words;
     if (tw.includes(w)) return 650;
     if (tw.some(t => t.startsWith(w))) return 600;
     let best = 0;
-    const syn = synonymsOf(w);
     if (syn.some(m => boundary(f.title, tw, m))) best = 400;
     else if (f.title.includes(w)) best = 300;
-    if (!best && f.terms && f.terms.split(" ").some(term => term === w || (w.length >= 3 && term.startsWith(w)))) best = 400;
-    if (!best && allowKeys && f.tokens.includes(keyNorm(w))) best = 200;
-    if (!best && (f.group.includes(w) || f.sub.includes(w) || syn.some(m => f.group === m || wordsOf(f.sub).includes(m)))) best = 100;
+    if (!best && f.terms.some(term => term === w || (w.length >= 3 && term.startsWith(w)))) best = 400;
+    if (!best && allowKeys && f.tokens.includes(part.key)) best = 200;
+    if (!best && (f.group.includes(w) || f.sub.includes(w) || syn.some(m => f.group === m || f.subWords.includes(m)))) best = 100;
     if (!best && f.name.includes(w)) best = 50;
     return best;
+}
+
+/** @param {string} query */
+function asked(query) {
+    const q = String(query || "").trim().toLowerCase();
+    const list = words(q);
+    return { q, flat: q.replace(/-/g, ""), chord: chordQuery(q), keyed: q.includes("+") && list.every(keyish),
+        parts: list.map(w => ({ w, key: keyNorm(w), syn: synonymsOf(w) })) };
 }
 
 /**
@@ -184,31 +199,79 @@ function wordScore(f, tw, w, allowKeys) {
  * match; a chord spelled with spaces meets the entries that hold it (290).
  * One spelled with "+" ("cmd+t") is only ever keys: the entries holding it
  * (900), then those holding every one of its keys (200).
- * @param {Entry} e @param {string} query @returns {number}
+ * @param {ReturnType<typeof fields>} f @param {ReturnType<typeof asked>} ask @returns {number}
  */
-export function matchScore(e, query) {
-    const q = String(query || "").trim().toLowerCase();
+function scoreOf(f, ask) {
+    const q = ask.q, chord = ask.chord;
     if (!q) return 0;
-    const f = fields(e);
-    const tw = wordsOf(f.title);
-    const chord = chordQuery(q);
-    const chordHit = chord !== "" && f.keys.some(k => chordKey(k) === chord);
-    const qWords = words(q);
-    if (q.includes("+") && qWords.every(keyish)) {
+    const chordHit = chord !== "" && f.chords.includes(chord);
+    if (ask.keyed) {
         if (chordHit) return 900 + chord.split("+").length / 1000;
         if (chord !== "") return 0;
-        const qToks = qWords.map(keyNorm);
-        return f.chordTokens.some(ct => qToks.every(qt => ct.includes(qt))) ? 200 : 0;
+        return f.chordTokens.some(ct => ask.parts.every(p => ct.includes(p.key))) ? 200 : 0;
     }
     const allowKeys = chord === "" || chordHit;
-    const per = qWords.map(w => wordScore(f, tw, w, allowKeys));
-    const all = per.every(s => s > 0);
-    if (!all && !chordHit) return 0;
-    const title = f.title.replace(/-/g, ""), flat = q.replace(/-/g, "");
-    const whole = f.title === q || title === flat ? 1000 : f.title.startsWith(q) || title.startsWith(flat) ? 800 : 0;
-    const tie = per.reduce((a, b) => a + b, 0) / 1000;
-    const base = all ? Math.max(whole, Math.min.apply(null, per)) : 0;
-    return Math.max(base, chordHit ? 290 : 0) + tie;
+    let least = Infinity, sum = 0;
+    for (const part of ask.parts) {
+        const s = wordScore(f, part, allowKeys);
+        least = Math.min(least, s);
+        sum += s;
+        if (!s && !chordHit) return 0;
+    }
+    const whole = f.title === q || f.flat === ask.flat ? 1000 : f.title.startsWith(q) || f.flat.startsWith(ask.flat) ? 800 : 0;
+    const base = least > 0 ? Math.max(whole, least) : 0;
+    return Math.max(base, chordHit ? 290 : 0) + sum / 1000;
+}
+
+/**
+ * Whether an entry can score above the floor at all, without scoring it.
+ * @param {ReturnType<typeof fields>} f @param {ReturnType<typeof asked>} ask @param {number} floor @returns {boolean}
+ */
+function worth(f, ask, floor) {
+    if (floor < 200 || ask.chord || ask.keyed || f.title.startsWith(ask.q) || f.flat.startsWith(ask.flat)) return true;
+    for (const part of ask.parts) {
+        if (floor >= 400 ? f.starts.indexOf(" " + part.w) < 0 : f.named.indexOf(part.w) < 0 && !part.syn.some(m => f.title.indexOf(m) >= 0)) return false;
+    }
+    return true;
+}
+
+/** @param {Entry} e @param {string} query @returns {number} */
+export function matchScore(e, query) {
+    return scoreOf(fields(e), asked(query));
+}
+
+/**
+ * Entries made ready to search on every keystroke: the same action under
+ * several chords is one result that keeps them all.
+ * @template {Entry} T
+ * @param {T[]} entries @returns {{ e: T, f: ReturnType<typeof fields> }[]}
+ */
+export function indexOf(entries) {
+    /** @type {Map<string, { e: T, f: ReturnType<typeof fields> }>} */
+    const seen = new Map();
+    for (const e of entries || []) {
+        const id = String(e.group || "") + "|" + String(e.text || ""), had = seen.get(id);
+        if (!had) { seen.set(id, { e, f: fields(e) }); continue; }
+        const lead = !had.e.keys || /mouse|XF86/i.test(String(had.e.keys)) ? e : had.e, other = lead === e ? had.e : e;
+        const merged = Object.assign({}, lead, { altKeys: (lead.altKeys || []).concat(other.altKeys || [], other.keys ? [other.keys] : []) });
+        seen.set(id, { e: merged, f: fields(merged) });
+    }
+    return Array.from(seen.values());
+}
+
+/**
+ * @template {Entry} T
+ * @param {{ e: T, f: ReturnType<typeof fields> }[]} index @param {string} query @param {number} [floor] @returns {{ e: T, score: number }[]}
+ */
+export function searchIndex(index, query, floor) {
+    const ask = asked(query), least = floor || 0;
+    /** @type {{ e: T, score: number, i: number }[]} */
+    const out = [];
+    for (let i = 0; i < index.length; i++) {
+        const x = index[i], score = worth(x.f, ask, least) ? scoreOf(x.f, ask) : 0;
+        if (score > least) out.push({ e: x.e, score, i });
+    }
+    return out.sort((a, b) => b.score - a.score || groupRank(a.e.group) - groupRank(b.e.group) || a.i - b.i);
 }
 
 /**
@@ -220,9 +283,9 @@ export function matchScore(e, query) {
  * @returns {(T & { score: number })[]}
  */
 export function rank(entries, query, chip) {
-    const q = String(query || "").trim();
+    const q = String(query || "").trim(), ask = asked(q);
     const g = chip && chip !== "All" ? chip : "";
-    const list = (entries || []).map((e, i) => ({ e, i, score: q ? matchScore(e, q) : 0 }))
+    const list = (entries || []).map((e, i) => ({ e, i, score: q ? scoreOf(fields(e), ask) : 0 }))
         .filter(x => (!g || String(x.e.group || "").split("|")[0] === g) && (!q || x.score > 0));
     list.sort((a, b) => q
         ? (b.score - a.score) || (groupRank(a.e.group) - groupRank(b.e.group)) || String(a.e.text || "").localeCompare(String(b.e.text || "")) || a.i - b.i
@@ -355,6 +418,7 @@ const APPS = Object.freeze([
 ]);
 
 const ACTIONS = Object.freeze([
+    [/^quit hyprland$/i, "sign-out"],
     [/\bclipboard\b/i, "clipboard-text"], [/\bnotifications?\b/i, "bell"], [/\bsettings\b/i, "gear"], [/\block\b/i, "lock"],
     [/\bpower\b/i, "power"], [/\bwi-?fi\b/i, "wifi-high"], [/\bbluetooth\b/i, "bluetooth"], [/\bcalendar\b/i, "calendar"],
     [/\bemoji\b/i, "smiley"], [/\bglyphs\b/i, "smiley"], [/\bwallpapers?\b/i, "image"], [/\bscreensaver\b/i, "image"], [/\bthemes?\b/i, "palette"],
