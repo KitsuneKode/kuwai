@@ -16,7 +16,7 @@ end
 local dir = os.tmpname()
 os.remove(dir)
 assert(os.execute('mkdir -p ' .. dir .. '/kuwai ' .. dir .. '/scripts ' .. dir .. '/state ' .. dir .. '/run/kuwai'))
-for _, f in ipairs({ 'voxtype-toggle.sh', 'voxtype-cancel.sh', 'shuush_do.py' }) do
+for _, f in ipairs({ 'voxtype-toggle.sh', 'voxtype-cancel.sh', 'shuush_do.py', 'shuush_wrong.py' }) do
 	assert(io.open(dir .. '/scripts/' .. f, 'w')):close()
 end
 
@@ -65,6 +65,8 @@ for keys, want in pairs({ ['SUPER + CTRL + Z'] = 'undo-last', ['SUPER + CTRL + V
 	local cmd = type(e.action) == 'table' and e.action.exec or ''
 	assert(cmd:find('/kuwai-clip', 1, true) and cmd:find(want, 1, true), keys .. ' runs kuwai-clip ' .. want .. ': ' .. tostring(cmd))
 end
+local wrong = assert(entry('SUPER + CTRL + X'), 'the last take can be marked wrong with a key')
+assert(wrong.group == 'Dictation' and wrong.action.exec:find('shuush_wrong.py', 1, true), 'the mark is shuush\'s own')
 assert(#K.conflicts == 0, 'no kuwai key was taken: ' .. table.concat(K.conflicts, '; '))
 
 os.execute('rm -rf ' .. dir)

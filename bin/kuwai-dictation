@@ -10,6 +10,8 @@
                                     postprocess.env as Studio writes them (the next take uses them)
   kuwai-dictation restart           restarts voxtype.service only while voxtype's state file says idle;
                                     prints {"restarted": bool, "state": "idle|recording|…|stopped"}
+  kuwai-dictation score [--days N]  how voice commands went: done, not done, not understood
+  kuwai-dictation wrong [list|forget TAKE|--meant WORDS]   mark the last command or dictation wrong
 
 The page runs these only while it is open. Nothing here records, types or reads the microphone.
 """
@@ -403,6 +405,11 @@ def main(argv):
     elif argv[:1] == ["set"] and len(argv) == 3:
         out = set_choice(argv[1], argv[2])
         code = 0 if out["ok"] else 1
+    elif argv[:1] in (["score"], ["wrong"]):
+        if not shutil.which("shuush"):
+            print("Voice commands need shuush, and it isn't installed.", file=sys.stderr)
+            return 1
+        return subprocess.run(["shuush", "wrong", *(argv if argv[0] == "score" else argv[1:])]).returncode
     elif argv[:1] == ["restart"] and len(argv) == 1:
         out = restart()
         code = 0 if out["restarted"] or out["state"] != "idle" else 1

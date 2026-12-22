@@ -63,6 +63,9 @@ bind("SUPER + CTRL + SHIFT + D", "Teach a dictation fix", K.q(SCRIPTS .. "voxtyp
 local CLIP = K.q(K.bin .. "/kuwai-clip")
 bind("SUPER + CTRL + Z", "Undo the last dictation", CLIP .. " undo-last")
 bind("SUPER + CTRL + V", "Paste the last dictation again", CLIP .. " paste-last")
+if K.exists(SCRIPTS .. "shuush_wrong.py") then
+	bind("SUPER + CTRL + X", "That was wrong · keep the last command or dictation to fix", "python3 -I " .. K.q(SCRIPTS .. "shuush_wrong.py"))
+end
 if K.exists(SCRIPTS .. "voxtype-studio.py") then
 	bind("SUPER + ALT + D", "Shuush Studio (history, corrections, vocabulary, snippets)", K.q(SCRIPTS .. "voxtype-studio.py"))
 end

@@ -326,3 +326,12 @@ def test_health_drops_states_it_does_not_know(env):
     env["env"]["SHUUSH_LOCAL_URL"] = "http://example.com"
     assert run(env, "read")[1]["shuush"]["health"] == [
         {"id": "local", "state": "busy", "in_use": False, "until": 1900000000, "p50": 0}]
+
+
+def test_the_score_and_the_mark_are_shuushs_own(env):
+    answers(env["bin"], "shuush", {"wrong score --days 14": {"asked": 3}, "wrong": "", "wrong forget 12": ""})
+    assert run(env, "score", "--days", "14") == (0, {"asked": 3})
+    assert run(env, "wrong")[0] == run(env, "wrong", "forget", "12")[0] == 0
+    assert calls(env, "shuush") == ["wrong score --days 14", "wrong", "wrong forget 12"]
+    (env["bin"] / "shuush").unlink()
+    assert run(env, "score") == (1, None)
