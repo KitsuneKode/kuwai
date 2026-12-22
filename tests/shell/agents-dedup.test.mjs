@@ -18,7 +18,7 @@ describe("Agents panel", () => {
   test("Usage at the foot only outside the strip, where it isn't already a tab", () => {
     expect(panel).toContain("readonly property bool usage: !ap.inStrip");
     expect(panel).toContain("visible: footRow.usage");
-    expect(read("services/Island.qml")).toContain('{ id: "usage", label: "Usage"');
+    expect(read("services/sections.mjs")).toContain('{ id: "usage", label: "Usage"');
   });
   test("no dead All read button: Mark all read only with something unread", () => {
     expect(panel).not.toMatch(/:\s*"All read"/);

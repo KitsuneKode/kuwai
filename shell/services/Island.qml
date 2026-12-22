@@ -26,6 +26,7 @@ import "newWindow.mjs" as NewWindow
 import "panelToggle.mjs" as PanelToggle
 import "stacking.mjs" as Stacking
 import "fullscreenState.mjs" as FilmState
+import "sections.mjs" as Sections
 
 Singleton {
     id: root
@@ -422,22 +423,22 @@ Singleton {
         if (Notifs.centerOpen && !hostsCenter) Notifs.setCenter(false, how === "key" ? "key" : "pointer");
         previewing = !!asPreview;
         const s = screenName || Screens.focusedName;
-        history = panel && panel !== name && s === screen ? [...history, panel] : from === "island" ? ["island"] : [];
+        history = Sections.historyAfter({ history: history, panel: panel, name: name, sameScreen: s === screen, from: from, hostsCenter: hostsCenter });
         screen = s;
         via = how === "key" ? "key" : "pointer";
         if (panel !== name) layers = [];
         if (panel !== name) countOpen(name);
         panel = name;
     }
-    // Sections: panels that are views of one thing (what your agents and the
-    // machine are doing) switch in place, like Clove's tabs: no Back step.
-    readonly property var sections: [
-        { id: "agents", label: "Agents", glyph: "\u{f0e7b}" },
-        { id: "usage", label: "Usage", glyph: "\u{f029a}" },
-        { id: "system", label: "System", glyph: "\u{f0ee0}" },
-        { id: "cleanup", label: "Cleanup", glyph: "\u{f00e2}" }
-    ]
-    function isSection(name) { return sections.some(s => s.id === name); }
+    // Sections: panels that are views of one thing (what wants you; what the
+    // machine is doing) switch in place, like Clove's tabs: no Back step.
+    function sectionsOf(name) { return Sections.sectionsOf(name, hostsCenter); }
+    function stepSection(from, by) {
+        const to = Sections.step(sectionsOf(from), from, by);
+        if (!to) return;
+        via = "key";
+        switchTo(to);
+    }
     function switchTo(name) {
         name = canon(name);
         if (!panel || panel === name || panels.indexOf(name) < 0) return;
@@ -549,7 +550,7 @@ Singleton {
     property string systemTab: ""
     function openSystem(tab) {
         systemTab = tab || "";
-        if (isSection(panel)) switchTo("system");
+        if (Sections.beside(panel, "system", hostsCenter)) switchTo("system");
         else open("system", "", "key");
     }
     function openWith(prefix) { prefill = prefix; open("launcher", "", "key"); }

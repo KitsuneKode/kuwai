@@ -1,4 +1,4 @@
-// Blank a screen (Super+Ctrl+N, `kuwai blank`): again to bring it back.
+// Blank a screen (`kuwai blank`): again to bring it back.
 //
 // Two screens or more: the ones you're NOT on go black (working on the
 // monitor, the laptop panel goes dark; on the laptop, the monitor does).

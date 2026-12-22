@@ -318,9 +318,9 @@ Singleton {
 
     property var peek: null
     function activateLatest() {
-        if (root.peek) { const p = root.peek; root.dropPeek(); root.openOrRead(p, "key"); return; }
+        if (root.peek) { const p = root.peek; root.dropPeek(); root.openOrRead(p, "key"); return true; }
         const top = root.popups.find(i => !i.leaving);
-        if (top) root.openOrRead(top, "key");
+        return !!top && (root.openOrRead(top, "key"), true);
     }
     // The screen it came up on: it stays there while it shows (it jumped
     // to the other monitor mid-read when focus moved).

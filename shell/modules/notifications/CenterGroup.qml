@@ -154,6 +154,7 @@ Item {
 
         Row {
             id: moreRow
+            layoutDirection: Qt.RightToLeft
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             spacing: Theme.s2

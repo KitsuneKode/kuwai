@@ -72,7 +72,12 @@ assert(K.chord('SUPER + SHIFT + BackSpace') ~= K.chord('SUPER + CTRL + SHIFT + B
 assert(bound('SUPER + BACKSPACE') == 1, 'the power menu keeps Super+BackSpace')
 assert(bound('SUPER + CTRL + SHIFT + BackSpace') == 1, 'click-to-kill keeps Super+Ctrl+Shift+BackSpace')
 assert(bound('SUPER + CTRL + ALT + BackSpace') == 1, 'restart keeps Super+Ctrl+Alt+BackSpace')
-assert(bound('SUPER + SHIFT + ALT + N') == 1, 'open-latest keeps Super+Shift+Alt+N')
+
+local a, attend = bound('SUPER + CTRL + N')
+assert(a == 1 and press(attend) == 'kuwai:attend', 'Super+Ctrl+N goes to what needs you')
+local j, notes = bound('SUPER + SHIFT + J')
+assert(j == 1 and press(notes) == 'kuwai:notes', 'Super+Shift+J opens Notes')
+assert(bound('SUPER + SHIFT + ALT + N') == 0, 'the old open-latest chord is free')
 
 local function described(keys)
 	for _, id in ipairs(K.palette_order) do
@@ -88,7 +93,7 @@ local g = described('SUPER + CTRL + Return')
 assert(g and g.group == 'Shell' and g.text:find('^Focus the island prompt'), 'Super+Ctrl+Return is listed in Shell as focus the island prompt')
 
 local shortcuts = assert(io.open('shell/modules/Shortcuts.qml')):read('a')
-for _, name in ipairs({ 'island-card', 'dismiss-latest' }) do
+for _, name in ipairs({ 'island-card', 'dismiss-latest', 'attend' }) do
 	assert(shortcuts:find('name: "' .. name .. '"', 1, true), 'Shortcuts.qml answers kuwai:' .. name)
 end
 

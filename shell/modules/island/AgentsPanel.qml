@@ -583,6 +583,7 @@ FocusScope {
                             : row.t3Req ? String(row.t3Req.prompt || "") : ""
                         tool: row.hookAsk ? String(row.hookAsk.tool || "") : ""
                         kind: row.t3Req ? String(row.t3Req.kind || "") : ""
+                        askId: row.t3Req ? String(row.t3Req.id || "") : row.hookAsk ? String(row.hookAsk.id || row.hookAsk.until || "") : ""
                         canAllow: !row.t3Req || (what.trim() !== "" && what.length < 2000)
                         answer: st
                         until: row.hookAsk && row.hookAsk.until ? row.hookAsk.until * 1000 : 0

@@ -171,7 +171,7 @@ test("Essentials: the daily keys, pinned in order, found by their default chord"
     const entries = [
         { id: "b1", kind: "bind", group: "Shell", text: "Launcher", keys: "SUPER + A" },
         { id: "b2", kind: "bind", group: "Shell", text: "Notch card", keys: "SUPER + CTRL + ALT + K", aid: "SUPER+CTRL+RETURN" },
-        { id: "b3", kind: "bind", group: "Shell", text: "Open newest", keys: "SUPER + SHIFT + ALT + N" },
+        { id: "b3", kind: "bind", group: "Shell", text: "Needs you", keys: "SUPER + CTRL + N" },
         { id: "b4", kind: "bind", group: "Windows|Focus", text: "Other", keys: "SUPER + Q" },
         { id: "f:x", kind: "feature", group: "Features", text: "SUPER + A", keys: "SUPER + A" },
     ];

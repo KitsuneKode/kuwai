@@ -205,7 +205,7 @@ Item {
                 Label {
                     id: fcount
                     anchors.centerIn: parent
-                    text: !card.fileList ? "" : card.missing ? (card.missing === card.fileList.length ? "Missing" : card.missing + " missing") : card.fileList.length + " files"
+                    text: !card.fileList ? "" : card.missing ? (card.missing === card.fileList?.length ? "Missing" : card.missing + " missing") : card.fileList.length + " files"
                     size: Theme.tFootnote
                     weight: Theme.wSemibold
                     color: "white"
@@ -336,7 +336,7 @@ Item {
             elide: Text.ElideRight
             textFormat: (card.isFiles && card.file0) || hit ? Text.StyledText : Text.PlainText
             text: !card.e ? ""
-                : card.isFiles && card.file0 ? (card.missing === card.fileList.length ? "Moved or deleted" : Clipboard.marked(card.file0.name, [], Theme.yellow))
+                : card.isFiles && card.file0 ? (card.missing === card.fileList?.length ? "Moved or deleted" : Clipboard.marked(card.file0.name, [], Theme.yellow))
                 : card.isFiles ? card.baseName(card.e.preview)
                 : hit ? Clipboard.marked(card.e.preview.replace(/\s+/g, " ").slice(0, 120), card.r.m.pos, Theme.yellow)
                 : card.e.shot ? card.e.title

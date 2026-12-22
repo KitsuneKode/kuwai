@@ -282,18 +282,18 @@ Item {
             SectionChips {
                 id: secRow
                 visible: win.sectioned
-                anchors.horizontalCenter: parent.horizontalCenter
+                anchors { right: panelCloseBtn.left; rightMargin: Theme.s1 }
                 y: 10
-                model: Island.sections
+                model: win.sections.map(s => Object.assign({}, s, s.id === "notifications" ? { badge: Notifs.unread } : s.id === "agents" ? { badge: Agents.needN, badgeWord: Agents.needN === 1 ? "needs you" : "need you", tone: Theme.orange } : {}))
                 current: win.shownPanel
                 onPicked: id => Island.switchTo(id)
             }
             Row {
                 id: headRow
-                readonly property real room: Math.max(0, (secRow.visible ? secRow.x - Theme.s3 : backStrip.width - Theme.s4) - x)
+                readonly property real room: Math.max(0, (stripPower.visible ? stripPower.x : secRow.x) - Theme.s3 - x)
                 visible: !win.shownCanBack && win.sectioned
                 x: Theme.s4; y: 10
-                height: 24
+                height: secRow.height
                 spacing: 6
                 Label {
                     id: headTitle
@@ -304,14 +304,19 @@ Item {
                     size: Theme.tBody; weight: Theme.wSemibold
                     color: Theme.textSecondary
                 }
+                readonly property real wants: headTitle.implicitWidth + (headMeta.meta !== "" ? spacing + wholeMeta.advanceWidth : 0)
                 Label {
+                    id: headMeta
                     readonly property string meta: panelLoader.item && panelLoader.item.headerMeta !== undefined ? panelLoader.item.headerMeta : ""
                     readonly property real room: headRow.room - headTitle.width - headRow.spacing
-                    visible: meta !== "" && room >= Theme.s5 * 2
+                    readonly property string fits: wholeMeta.advanceWidth <= room ? meta : firstMeta.advanceWidth <= room ? firstMeta.text.slice(3) : ""
+                    visible: fits !== ""
                     width: Math.min(implicitWidth, room)
                     elide: Text.ElideRight
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "·  " + meta
+                    text: "·  " + fits
+                    TextMetrics { id: wholeMeta; font: headMeta.font; text: "·  " + headMeta.meta }
+                    TextMetrics { id: firstMeta; font: headMeta.font; text: "·  " + headMeta.meta.split(" · ")[0] }
                     size: Theme.tFootnote; weight: Theme.wMedium
                     color: panelLoader.item && panelLoader.item.headerMetaTone !== undefined ? panelLoader.item.headerMetaTone : Theme.textTertiary
                     tabular: true
@@ -347,12 +352,13 @@ Item {
             PowerModePill {
                 id: stripPower
                 readonly property bool wanted: win.sectioned && !win.shownCanBack && !!panelLoader.item && panelLoader.item.headerPower === true
-                visible: wanted && PowerMode.label !== "" && x >= (secRow.visible ? secRow.x + secRow.width + Theme.s2 : 0)
-                anchors { right: panelCloseBtn.left; rightMargin: Theme.s1; verticalCenter: panelCloseBtn.verticalCenter }
+                visible: wanted && PowerMode.label !== "" && x >= headRow.x + headRow.wants + Theme.s3
+                anchors { right: secRow.left; rightMargin: Theme.s2; verticalCenter: secRow.verticalCenter }
             }
             Ui.Button {
                 id: panelCloseBtn
-                anchors { right: parent.right; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
+                anchors { right: parent.right; rightMargin: Theme.s2 }
+                y: secRow.y + (secRow.height - height) / 2
                 kind: "quiet"
                 icon: "x"
                 label: "Close " + Island.titleOf(win.shownPanel)
@@ -378,9 +384,16 @@ Item {
             focus: true
             onStatusChanged: if (status === Loader.Error && win.panelHere) { console.warn("island: the " + win.shownPanel + " panel didn't build; closing it"); Island.close(); }
             sourceComponent: ({ calendar: calendarPanel, power: powerPanel, launcher: launcherPanel, settings: settingsPanel, system: systemPanel, theme: themePanel, keys: keysPanel, switcher: switcherPanel, updates: updatesPanel, media: mediaPanel, timer: timerPanel, agents: agentsPanel, usage: usagePanel, read: readPanel, cleanup: cleanupPanel, notifications: centerPanel, controls: centerPanel, welcome: welcomePanel, meeting: meetingPanel, dictation: dictationPanel, commands: commandsPanel, kura: kuraPanel })[win.shownPanel] || null
+            function seatStrip() { if (item && item.inStrip !== undefined) item.inStrip = win.sectioned && !win.shownCanBack; }
             onLoaded: {
                 panelLoader.focus = true;
-                if (item && item.inStrip !== undefined) item.inStrip = win.sectioned && !Island.canBack;
+                seatStrip();
+            }
+            Connections {
+                target: win
+                enabled: win.panelHere
+                function onSectionedChanged() { panelLoader.seatStrip(); }
+                function onShownCanBackChanged() { panelLoader.seatStrip(); }
             }
         }
         PanelEdgeSwipe {

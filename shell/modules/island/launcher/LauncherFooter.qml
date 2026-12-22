@@ -68,7 +68,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             width: actionLabel.implicitWidth + Theme.s4
             height: footer.implicitHeight
-            label: footer.quick ? "Quick actions" : "Actions for " + (footer.host.onDock ? footer.result.items[footer.host.dockSel]?.name : footer.result?.name || "selection")
+            label: footer.quick ? "Quick actions" : "Actions for " + (footer.host.onDock ? footer.result?.items?.[footer.host.dockSel]?.name : footer.result?.name || "selection")
             Accessible.role: Accessible.ButtonMenu
             Accessible.description: "Control period or Menu"
             onActivated: footer.host.openActions()

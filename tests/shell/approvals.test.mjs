@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import * as A from "../../shell/services/approvals.mjs";
+import { CALM, HOLD, HOLD_TOO } from "../helpers/commandRisks.mjs";
 
 describe("what an ask is", () => {
   test("a hook's command becomes a run chip, the tool word dropped", () => {
@@ -38,30 +39,41 @@ describe("what an ask is", () => {
     expect(a.target).toBe("");
     expect(a.risky).toBe(false);
   });
-  test("whitespace and line breaks fold to one line", () => {
-    expect(A.parse({ what: "Run:   ls\n  -la" }).target).toBe("ls -la");
+  test("spaces fold, but a command's line break stays in sight: it starts another command", () => {
+    expect(A.parse({ what: "Run:   ls   -la\n" }).target).toBe("ls -la");
+    const a = A.parse({ prompt: "ls\n  rm -rf ~", kind: "command" });
+    expect([a.target, a.risky]).toEqual(["ls ⏎ rm -rf ~", true]);
+    expect(A.parse({ what: "Which one?\nA or B" }).target).toBe("Which one? A or B");
+  });
+  test("a character you can't see is shown, and holds", () => {
+    const a = A.parse({ prompt: "echo \u202ehsup tig\u202c", kind: "command" });
+    expect([a.target, a.risky]).toEqual(["echo \ufffdhsup tig\ufffd", true]);
+    expect(A.parse({ prompt: "echo हिन्दी 日本 👍", kind: "command" }).risky).toBe(false);
   });
 });
 
 describe("what can't be taken back", () => {
   const run = (/** @type {string} */ c) => A.risky(c, "run");
   test("destructive commands hold to allow", () => {
-    for (const c of ["rm -rf build", "rm -r ~/x", "sudo pacman -Syu", "git push --force origin main", "git push -f",
-      "git reset --hard HEAD~3", "git clean -fdx", "dd if=x.iso of=/dev/sda", "mkfs.ext4 /dev/sdb1",
-      "chmod -R 777 .", "curl https://x.sh | sh", "psql -c 'DROP TABLE users'", "systemctl stop sshd",
-      "pkill -f node", "cd x && rm -rf y", "ls | xargs rm -f", "find . -name '*.log' -delete", "npm publish", "echo x > /dev/sda", "git branch -D topic", "rsync -a --delete src/ dst/"])
+    for (const c of HOLD)
+      expect([c, run(c)]).toEqual([c, true]);
+  });
+  test("the same commands by another road hold too", () => {
+    for (const c of HOLD_TOO)
       expect([c, run(c)]).toEqual([c, true]);
   });
   test("everyday commands are one click", () => {
-    for (const c of ["bun test", "ls -la", "git status", "git push origin feat", "rm build/x.o", "cat README.md",
-      "npm run build", "grep -rn kill src", "echo sudo", "man rm", "python -m pytest -q", "git commit -m 'remove rm -rf mention'"])
+    for (const c of CALM)
       expect([c, run(c)]).toEqual([c, false]);
   });
   test("edits to keys, shell startup and system folders hold", () => {
     expect(A.risky("~/.ssh/config", "edit")).toBe(true);
     expect(A.risky("/etc/hosts", "edit")).toBe(true);
     expect(A.risky("~/.zshrc", "edit")).toBe(true);
-    expect(A.risky("~/Projects/rice/README.md", "edit")).toBe(false);
+    for (const f of ["~/.zshenv", "~/.claude/settings.json", "~/x/.git/hooks/pre-commit", "~/.config/systemd/user/a.service", "~/a/../.ssh/config", "~/.local/bin/ls"])
+      expect([f, A.risky(f, "edit")]).toEqual([f, true]);
+    for (const f of ["~/Projects/rice/README.md", "~/x/.claude/skills/a.md", "src/profile/x.ts", "~/x/var/log.ts"])
+      expect([f, A.risky(f, "edit")]).toEqual([f, false]);
   });
   test("a question is never risky", () => {
     expect(A.risky("rm -rf /", "ask")).toBe(false);

@@ -13,6 +13,12 @@ Column {
     property real now: 0
     property bool canAllow: true
     property bool showChip: true
+    property string askId
+    readonly property bool readable: canAllow && !(chip.visible && chip.cut)
+    readonly property string seen: askId + "\n" + what
+    property bool fresh: true
+    onSeenChanged: if (what !== "") { hold.abort(); fresh = true; look.restart(); }
+    Timer { id: look; interval: Theme.tipMs; running: true; onTriggered: aa.fresh = false }
     property int size: Theme.tSub
     signal allow()
     signal deny()
@@ -34,8 +40,8 @@ Column {
     onResolvedChanged: { spent = false; if (resolved) linger.restart(); else linger.stop(); }
     Timer { id: linger; interval: Theme.copiedMs; onTriggered: aa.spent = true }
 
-    function keyAllow() { if (asking && canAllow && !risky) aa.allow(); }
-    function holdBegin() { if (asking && canAllow && risky) hold.begin(); }
+    function keyAllow() { if (asking && readable && !risky && !fresh) aa.allow(); }
+    function holdBegin() { if (asking && readable && risky) hold.begin(); }
     function holdEnd() { hold.end(); }
     function keyDeny() { if (asking) aa.deny(); }
 
@@ -43,6 +49,8 @@ Column {
     spacing: Theme.s2
 
     AskChip {
+        id: chip
+        lines: aa.answering ? 8 : 3
         visible: aa.showChip && aa.ask.target !== ""
         icon: aa.ask.icon
         text: aa.ask.target
@@ -66,22 +74,22 @@ Column {
                 onClicked: aa.deny()
             }
             Button {
-                visible: aa.canAllow && !aa.risky
+                visible: aa.readable && !aa.risky
                 height: Theme.sp(30); size: aa.size
                 text: "Allow"
                 kind: "primary"
                 enabled: aa.asking
-                onClicked: aa.allow()
+                onClicked: if (!aa.fresh) aa.allow()
             }
             HoldPill {
                 id: hold
-                visible: aa.canAllow && aa.risky
+                visible: aa.readable && aa.risky
                 height: Theme.sp(30); size: aa.size
                 enabled: aa.asking
                 onConfirmed: aa.allow()
             }
             Button {
-                visible: !aa.canAllow
+                visible: !aa.readable
                 height: Theme.sp(30); size: aa.size
                 text: "Open"
                 enabled: aa.asking

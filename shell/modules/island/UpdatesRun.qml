@@ -159,7 +159,7 @@ Flickable {
                     readonly property bool seen: Updates.phasesSeen.indexOf(modelData.id) >= 0
                     readonly property bool now: Updates.running && Updates.phase === modelData.id
                     readonly property bool failed: !Updates.running && !!runCol.res && !runCol.ok && !runCol.res.cancelled
-                        && (modelData.id === Updates.phase || (modelData.id === "repo" && runCol.res.repo === false))
+                        && (modelData.id === Updates.phase || (runCol.res.phases || []).some(p => p.id === modelData.id && p.ok === false) || (modelData.id === "repo" && runCol.res.repo === false))
                     readonly property bool skipped: !Updates.running && !!runCol.res && !runCol.res.unknown && !seen && !failed
                     spacing: 10
                     Icon {

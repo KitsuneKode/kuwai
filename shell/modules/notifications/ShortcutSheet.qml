@@ -80,7 +80,7 @@ FocusScope {
             { keys: KeyBinds.capsFor("SUPER+CTRL+ALT+W"), label: "Wi‑Fi networks" },
             { keys: KeyBinds.capsFor("SUPER+SHIFT+N"), label: "Agents" },
             { keys: KeyBinds.capsFor("SUPER+ALT+N"), label: "Do Not Disturb" },
-            { keys: KeyBinds.capsFor("SUPER+ALT+SHIFT+N"), label: "Open the newest notification" },
+            { keys: KeyBinds.capsFor("SUPER+CTRL+N"), label: "Go to what needs you" },
             { keys: KeyBinds.capsFor("SUPER+CTRL+RETURN"), label: "The notch: its card, the toasts, the capsules" },
             { keys: KeyBinds.capsFor("SUPER+SHIFT+BACKSPACE"), label: "Dismiss the newest, keeping your window" } ].filter(r => r.keys.length > 0) }
     ]

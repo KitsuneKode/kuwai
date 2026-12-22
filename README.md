@@ -92,7 +92,7 @@ Press `Super+/`, or hold `Super`, to see every live binding. Rebind kuwai's acti
 | Keys | Action |
 |---|---|
 | `Super+A` | Launcher (`=` calculator, `!` processes and ports, `+` packages) |
-| `Super+N` | Notifications |
+| `Super+N` / `Super+Ctrl+N` | Notifications / go to what needs you |
 | `Super+Ctrl+Space` | Controls (Wi-Fi, Bluetooth, sound, Do Not Disturb) |
 | `Super+V` / `Super+Shift+V` | Clipboard / clipboard pins |
 | `Super+Shift+N` / `Super+Ctrl+A` | Agents / go to the agent that needs you |

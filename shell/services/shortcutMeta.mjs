@@ -280,7 +280,7 @@ export function chipsOf(entries) {
     return CHIPS.filter(c => c === "All" || n[c] > 0).map(c => ({ id: c, label: c, count: c === "All" ? (entries || []).length : n[c] }));
 }
 
-export const ESSENTIALS = Object.freeze(["SUPER+CTRL+RETURN", "SUPER+SHIFT+BACKSPACE", "SUPER+ALT+SHIFT+N", "SUPER+N", "SUPER+CTRL+SPACE", "SUPER+BACKSPACE", "SUPER+A", "SUPER+CTRL+A"]);
+export const ESSENTIALS = Object.freeze(["SUPER+CTRL+RETURN", "SUPER+SHIFT+BACKSPACE", "SUPER+CTRL+N", "SUPER+N", "SUPER+CTRL+SPACE", "SUPER+BACKSPACE", "SUPER+A", "SUPER+CTRL+A"]);
 const MOD_ALIAS = Object.freeze({ SUPER: "SUPER", WIN: "SUPER", LOGO: "SUPER", MOD4: "SUPER", META: "SUPER", CTRL: "CTRL", CONTROL: "CTRL", ALT: "ALT", MOD1: "ALT", SHIFT: "SHIFT" });
 const MOD_ORDER = Object.freeze(["SUPER", "CTRL", "ALT", "SHIFT"]);
 

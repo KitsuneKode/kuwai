@@ -7,10 +7,12 @@ FocusScope {
     id: panel
 
     property string query: ""
+    property bool inStrip: false
+    readonly property string headerMeta: inStrip && Notifs.unread > 0 ? Notifs.unread + " unread" : ""
     readonly property alias notifications: content.notifications
 
     implicitWidth: Theme.panelS
-    implicitHeight: Math.round(Math.min(Island.room(false), Math.max(300, content.wantH)))
+    implicitHeight: Math.round(Math.min(Island.room(inStrip), Math.max(300, content.wantH)))
 
     CenterHost { id: host; open: true; inIsland: true; ui: content }
 
@@ -19,6 +21,7 @@ FocusScope {
         anchors.fill: parent
         center: host
         hosting: true
+        inStrip: panel.inStrip
     }
 
     function focusFirstResult() {

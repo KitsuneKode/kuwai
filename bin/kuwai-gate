@@ -3,7 +3,7 @@
 
   kuwai-gate [REV] [--since STABLE_REV] [--repo DIR] [--keep]
 
-REV (default HEAD) is checked out into a clone of its own under KUWAI_GATE_TMPDIR (default /tmp), so what
+REV (default HEAD) is checked out into a clone of its own under KUWAI_GATE_TMPDIR (default /var/tmp), so what
 is tested is exactly the commit, not the working tree. In order:
 
   shellcheck  bin/kuwai-shellcheck --check (new findings over docs/shellcheck-baseline.json)
@@ -255,7 +255,7 @@ def main():
     from kuwai_job_hold import track
     track("release")
     start = time.monotonic()
-    tmp = Path(tempfile.mkdtemp(prefix="kg.", dir=os.environ.get("KUWAI_GATE_TMPDIR") or "/tmp"))
+    tmp = Path(tempfile.mkdtemp(prefix="kg.", dir=os.environ.get("KUWAI_GATE_TMPDIR") or "/var/tmp"))
     try:
         sha, tree = checkout(args.repo, args.rev, tmp)
         line = subprocess.run(["git", "-C", str(tree), "log", "--oneline", "-1"], capture_output=True, text=True).stdout.strip()

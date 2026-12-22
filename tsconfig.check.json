@@ -137,6 +137,7 @@
     "shell/services/screentime.mjs",
     "shell/services/screenWalls.mjs",
     "shell/services/wellbeing.mjs",
+    "shell/services/sections.mjs",
     "shell/services/security.mjs",
     "shell/services/symbols.mjs",
     "shell/services/shortcutMeta.mjs",

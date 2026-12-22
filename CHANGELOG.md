@@ -7,6 +7,29 @@ is listed here.
 
 ## Unreleased
 
+### One place for what wants you
+- Notifications, Agents and Usage are now one panel with three sections
+  (`Alt+1`–`3`, or `Alt+←` and `Alt+→`). System and Cleanup keep their own.
+- `Super+Ctrl+N` goes to what needs you: the notification on screen, else the
+  agent that has waited longest, else the Notifications centre.
+- Changed keys: Notes moved from `Super+Ctrl+N` to `Super+Shift+J`, and
+  `Super+Shift+Alt+N` is free. If you had moved Notes to a key of your own,
+  set it again in Settings.
+
+### Safer approvals
+- An agent's command shows its line breaks (`⏎`) and any hidden characters.
+  One too long to read in the panel can only be opened or denied there.
+- **Hold to allow** now also covers `/bin/rm -rf`, `bash -c`, `git -C … push
+  --force`, a script piped into Python, and writes to your shell, git, ssh,
+  Claude or Codex settings.
+- If the request changes under your pointer, the hold starts again.
+- A reply from the assistant can no longer load a picture from the web while
+  it is being written.
+
+### Fixes
+- The assistant's text follows Text size.
+- A failed update marks the step that failed.
+
 ### SSH agent choice
 - `kuwai ssh-agent bitwarden` points ssh and git at Bitwarden's SSH agent
   (`1password` and `none` too; `gcr`, GNOME Keyring's, stays the default).

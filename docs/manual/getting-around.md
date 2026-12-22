@@ -139,7 +139,8 @@ With Mission Control disabled, both `Super+Tab` and `Super+Shift+Tab` go back.
 | Keys | Panel |
 | --- | --- |
 | `Super+A` | Launcher: apps, windows, files and settings (`=` maths, `!` processes and ports, `+` packages, `:` emoji) |
-| `Super+N` | Notifications |
+| `Super+N` | Notifications, with Agents and Usage beside it |
+| `Super+Ctrl+N` | Go to what needs you: a notification, else a waiting agent |
 | `Super+Ctrl+Space` | Controls: Wi-Fi, Bluetooth, sound, Do Not Disturb, display |
 | `Super+V` | Clipboard |
 | `Super+Alt+C` | Calendar, timers, alarms and reminders |

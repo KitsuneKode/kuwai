@@ -1076,6 +1076,11 @@ def tool_read(args):
 _DECIDED = {}
 
 
+def _shown(text, limit):
+    left = len(text) - limit
+    return text if left <= 0 else text[:limit] + f"\n… {left} more characters not shown"
+
+
 def _scripts_shown(command):
     """What a sandbox command would run, for its approval: the start of each
     file in the sandbox it names ("bash send.sh" shows send.sh, not just its name)."""
@@ -1098,10 +1103,10 @@ def _scripts_shown(command):
         f = (ws / rel)
         try:
             if f.is_file() and f.resolve().is_relative_to(ws):
-                out.append(f"\n\n--- {rel} ---\n" + f.read_text(errors="replace")[:1500])
+                out.append(f"\n\n--- {rel} ---\n" + _shown(f.read_text(errors="replace"), 1500))
         except OSError:
             continue
-    return "".join(out)[:4000]
+    return _shown("".join(out), 4000)
 
 
 def _classify(args):
@@ -1144,7 +1149,7 @@ def _write_request(args):
     _files(kuwai_files.check_readable, full)
     content = str(args.get("content") or "")
     old = full.read_text(encoding="utf-8", errors="replace") if full.is_file() else ""
-    detail = kuwai_files.diff(full, old, content) if old else content[:4000]
+    detail = kuwai_files.diff(full, old, content) if old else _shown(content, 4000)
     return "write", ("Overwrite " if old else "Create ") + kuwai_files.show(full), detail
 
 
@@ -1753,7 +1758,7 @@ def run_tool(ids, name, raw_args):
                 ask = tool["approve"](args) if tool["approve"] else None
                 if not ask and PRIVATE and name in OUTBOUND:
                     target = args.get("url") or args.get("query") or args.get("command") or ""
-                    ask = ("network", "Go online after reading your files", str(target)[:400] + _scripts_shown(args.get("command")))
+                    ask = ("network", "Go online after reading your files", _shown(str(target), 400) + _scripts_shown(args.get("command")))
                 if ask:
                     kind, summary, detail = ask
                     decision = APPROVALS.ask(ids, item_id, kind, summary, detail)

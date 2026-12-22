@@ -162,7 +162,7 @@ Item {
                 wrapMode: TextEdit.Wrap
                 color: Theme.textPrimary
                 font.family: Theme.fontText
-                font.pixelSize: 15
+                font.pixelSize: Theme.sp(15)
             }
 
             TextEdit {
@@ -175,7 +175,7 @@ Item {
                 selectionColor: Qt.alpha(Theme.accent, 0.5)
                 color: Theme.textPrimary
                 font.family: Theme.fontText
-                font.pixelSize: 15
+                font.pixelSize: Theme.sp(15)
                 Accessible.role: Accessible.EditableText
                 Accessible.name: "Edit message"
                 Keys.onEnterPressed: event => root.commitEdit(event)
@@ -296,7 +296,7 @@ Item {
                                 wrapMode: Text.Wrap
                                 color: Theme.textPrimary
                                 font.family: Theme.fontText
-                                font.pixelSize: 14
+                                font.pixelSize: Theme.sp(14)
                             }
                         }
                     }
@@ -355,7 +355,7 @@ Item {
                                         wrapMode: TextEdit.Wrap
                                         color: Theme.textPrimary
                                         font.family: Theme.fontText
-                                        font.pixelSize: 15
+                                        font.pixelSize: Theme.sp(15)
                                         onLinkActivated: link => { if (Turn.safeLink(link)) Apps.open(link); }
                                         HoverHandler { cursorShape: parent.hoveredLink ? Qt.PointingHandCursor : Qt.IBeamCursor }
                                     }
@@ -431,7 +431,7 @@ Item {
                                                 wrapMode: TextEdit.NoWrap
                                                 color: Theme.textPrimary
                                                 font.family: Theme.fontMono
-                                                font.pixelSize: 12
+                                                font.pixelSize: Theme.sp(12)
                                             }
                                         }
                                         ScrollFade { flickable: codeFlick; horizontal: true }

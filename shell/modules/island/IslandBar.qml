@@ -559,7 +559,8 @@ Scope {
             Binding { target: glanceLoader.item; property: "clockHidden"; value: win.clockFlying; when: !!glanceLoader.item }
             Binding { target: hoverLoader.item; property: "clockHidden"; value: win.clockFlying; when: !!hoverLoader.item }
 
-            readonly property bool sectioned: Island.isSection(shownPanel)
+            readonly property var sections: Island.sectionsOf(shownPanel)
+            readonly property bool sectioned: sections.length > 0
             readonly property real liveBackH: Island.canBack || sectioned ? Theme.sp(34) : 0
             property real backH: 0
             property bool shownCanBack: false
@@ -862,13 +863,11 @@ Scope {
                     if (panelScope.keys.handle(event, panelScope.Window.window)) { event.accepted = true; return; }
                     // ⌥1–4: the sections (keys the panel didn't take bubble here).
                     if (win.sectioned && (event.modifiers & Qt.AltModifier) && event.key >= Qt.Key_1 && event.key <= Qt.Key_4) {
-                        const s = Island.sections[event.key - Qt.Key_1];
+                        const s = win.sections[event.key - Qt.Key_1];
                         if (s) { Island.via = "key"; Island.switchTo(s.id); event.accepted = true; return; }
                     }
                     if (win.sectioned && (event.modifiers & Qt.AltModifier) && (event.key === Qt.Key_Left || event.key === Qt.Key_Right)) {
-                        const ids = Island.sections.map(x => x.id), at = ids.indexOf(win.shownPanel);
-                        Island.via = "key";
-                        Island.switchTo(ids[(at + (event.key === Qt.Key_Left ? ids.length - 1 : 1)) % ids.length]);
+                        Island.stepSection(win.shownPanel, event.key === Qt.Key_Left ? -1 : 1);
                         event.accepted = true;
                         return;
                     }

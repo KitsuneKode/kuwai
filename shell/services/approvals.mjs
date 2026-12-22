@@ -11,36 +11,71 @@ const EDIT_TOOLS = /^(edit|write|multiedit|notebookedit|apply_patch|write_file|e
 const ICONS = { run: "terminal-window", edit: "pencil-simple", read: "file-text", net: "globe", open: "app-window", ask: "question" };
 const VERBS = { run: "Run", edit: "Edit", read: "Read", net: "Fetch", open: "Open", ask: "Answer" };
 
-const AT = String.raw`(?:^|[;&|(]\s*|\b(?:sudo|doas|xargs|exec|then|do)\s+)`;
-/** @param {string} body */
-function cmd(body) { return new RegExp(AT + body); }
+const START = /(^|[;&|(⏎]\s*|\x60\s*)/;
+const LEAD = /(?:[A-Za-z_]\w*=\S*\s+|(?:env|command|nohup|time|nice|ionice|setsid|exec|builtin|then|do|else)(?:\s+-\S+(?:\s+\d+)?)*\s+)*/;
+const NAMED = new RegExp(START.source + LEAD.source + /["'\\]?(?:[\w.~\x2f-]*\x2f)?([\w.+-]+)["']?(?=$|[\s;&|)⏎])/.source, "g");
+const GIT_OPTIONS = /\bgit(?:\s+(?:-C|-c|--git-dir|--work-tree)(?:=|\s+)\S+)+/g;
+const AT = /(?:^|[;&|(⏎]\s*|\x60\s*|\b(?:sudo|doas|xargs)\s+)/;
+const SHELLS = /(?:ba|z|da|fi|k)?sh/;
+const RUNTIMES = /(?:python[\d.]*|node|bun|deno|perl|ruby|php)/;
+/** @param {RegExp[]} body */
+function cmd(...body) { return new RegExp(AT.source + body.map(b => b.source).join("")); }
 const RISKY_COMMANDS = [
-    cmd(String.raw`rm\s+(-[a-zA-Z]*[rRf][a-zA-Z]*\b|--(recursive|force)\b)`),
-    cmd(String.raw`sudo\b`),
-    cmd(String.raw`doas\b`),
-    /\bgit\s+push\b[^;&|]*(\s-f\b|--force)/,
+    cmd(/rm\s([^;&|⏎]*\s)?(-[a-zA-Z]*[rRf][a-zA-Z]*|--(recursive|force))(?![\w-])/),
+    cmd(/(sudo|doas|pkexec|su)\b/),
+    cmd(/(eval|crontab|chattr|passwd|visudo)\b/),
+    cmd(SHELLS, /\s+(-\S+\s+)*-[a-z]*c\b/),
+    cmd(RUNTIMES, /\s+(-\S+\s+)*(-[a-zA-Z]*[ceE]|--eval|--print|-p)\b/),
+    new RegExp("\\|\\s*(" + SHELLS.source + "|" + RUNTIMES.source + ")(\\s+-s?)?\\s*($|[;&|)⏎])"),
+    /\bgit\s+push\b[^;&|⏎]*\s(-[a-zA-Z]*[fd][a-zA-Z]*(?![\w-])|--force|--mirror|--delete|\+\S|:\S)/,
     /\bgit\s+reset\s+--hard\b/,
     /\bgit\s+clean\s+-[a-z]*f/,
     /\bgit\s+branch\s+-D\b/,
+    /\bgit\s+stash\s+(drop|clear)\b/,
     /\bgit\s+checkout\s+--\s/,
-    cmd(String.raw`dd\s+[^;&|]*\bof=`),
-    cmd(String.raw`mkfs(\.\w+)?\b`),
-    cmd(String.raw`(shred|wipefs|fdisk|parted)\b`),
+    /\bgit\s+config\s+--(global|system)\b/,
+    cmd(/dd\s+[^;&|]*\bof=/),
+    cmd(/mkfs(\.\w+)?\b/),
+    cmd(/(shred|wipefs|fdisk|parted)\b/),
     /\bch(mod|own)\s+-[a-z]*R/,
     />\s*\/dev\/(sd|nvme|hd|mmcblk)/,
     /\b(curl|wget)\b[^|]*\|\s*(sudo\s+)?(ba|z|da|fi)?sh\b/,
+    /<\(\s*(curl|wget)\b/,
     /\b(drop|truncate)\s+(table|database|schema)\b/i,
     /\bdelete\s+from\s+\w+\s*;?\s*$/i,
-    cmd(String.raw`(shutdown|reboot|poweroff|halt)\b`),
-    /\bsystemctl\s+(stop|disable|mask|kill)\b/,
-    cmd(String.raw`(kill|pkill|killall)\b`),
-    /\bfind\b[^;&|]*\s-delete\b/,
+    cmd(/(shutdown|reboot|poweroff|halt)\b/),
+    /\bsystemctl\s+(--\S+\s+)*(stop|disable|mask|kill|enable|link|edit)\b/,
+    cmd(/(kill|pkill|killall)\b/),
+    /\bfind\b[^;&|]*\s-(delete|exec(dir)?\s+(\S*\/)?rm)\b/,
     /\b(npm|pnpm|yarn|bun|cargo)\s+publish\b/,
     /\bpacman\s+-R/,
+    /\bdocker\s+(system|volume|image|container)\s+(prune|rm)\b/,
     /\brsync\b[^;&|]*\s--delete/,
     /:\(\)\s*\{/,
 ];
-const RISKY_PATHS = /(^|\/)(\.ssh|\.gnupg|\.aws|\.config\/kuwai|\.bashrc|\.zshrc|\.profile)(\/|$)|^\/(etc|usr|boot|bin|sbin|lib|var)\//;
+const RISKY_PATHS = [
+    /(^|\/)\.(ssh|gnupg|aws|kube|docker|password-store|netrc|npmrc|pypirc|gitconfig|inputrc|mcp\.json|claude\.json)(\/|$)/,
+    /(^|\/)\.(bashrc|bash_profile|bash_login|bash_logout|zshrc|zshenv|zprofile|zlogin|zlogout|profile|xprofile|pam_environment)(\/|$)/,
+    /(^|\/)\.config\/(kuwai|systemd|autostart|environment\.d|fish|hypr|git|gh)(\/|$)/,
+    /(^|\/)\.local\/(bin|share\/(applications|systemd|kuwai))(\/|$)/,
+    /(^|\/)\.git\/(hooks|config)(\/|$)/,
+    /(^|\/)\.claude\/(settings[^/]*\.json|hooks)(\/|$)/,
+    /(^|\/)\.codex\/(config\.toml|hooks[^/]*)(\/|$)/,
+    /^\/(etc|usr|boot|bin|sbin|lib|lib64|var|opt|root)\//,
+];
+const WRITES_TO = />{1,2}\|?\s*["']?[^\s"';&|)]+|\btee\s+(?:-\S+\s+)*["']?[^\s"';&|)]+/g;
+const HIDDEN = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]|\udb40[\udc00-\udfff]/g;
+
+/** @param {string} path */
+function sensitive(path) {
+    const out = [];
+    for (const part of path.split("/")) {
+        if (part === ".." && out.length > 1) out.pop();
+        else if (part !== "." && (part !== "" || out.length === 0)) out.push(part);
+    }
+    const clean = out.join("/");
+    return RISKY_PATHS.some(rx => rx.test(clean));
+}
 
 /** @param {unknown} v */
 function str(v) { return typeof v === "string" ? v : v == null ? "" : String(v); }
@@ -53,8 +88,11 @@ function str(v) { return typeof v === "string" ? v : v == null ? "" : String(v);
 export function risky(text, kind) {
     const t = str(text).trim();
     if (!t) return false;
-    if (kind === "run") return RISKY_COMMANDS.some(rx => rx.test(t));
-    if (kind === "edit") return RISKY_PATHS.test(t.replace(/^~\//, "/home/~/"));
+    if (kind === "run") {
+        const named = t.replace(/\s*\n\s*/g, " ⏎ ").replace(NAMED, "$1$2").replace(GIT_OPTIONS, "git");
+        return RISKY_COMMANDS.some(rx => rx.test(named)) || (t.match(WRITES_TO) || []).some(w => sensitive(w.replace(/^(>{1,2}\|?\s*|tee\s+(-\S+\s+)*)["']?/, "")));
+    }
+    if (kind === "edit") return sensitive(t);
     return false;
 }
 
@@ -64,7 +102,9 @@ export function risky(text, kind) {
  */
 export function parse(src) {
     const s = src || {};
-    const what = str(s.what || s.prompt).replace(/\s+/g, " ").trim().replace(/^allow\s+(?=[A-Za-z_]+:\s)/i, "").replace(/^([A-Za-z_]+:\s.*)\?$/, "$1");
+    const raw = str(s.what || s.prompt).trim();
+    const shown = raw.replace(HIDDEN, "\ufffd");
+    const what = shown.replace(/\s*[\r\n\u2028\u2029]\s*/g, " ⏎ ").replace(/\s+/g, " ").replace(/^allow\s+(?=[A-Za-z_]+:\s)/i, "").replace(/^([A-Za-z_]+:\s.*)\?$/, "$1");
     const tool = str(s.tool).trim();
     const reqKind = str(s.kind).toLowerCase();
     let kind = /** @type {AskKind} */ ("ask");
@@ -78,7 +118,8 @@ export function parse(src) {
     else if (reqKind === "read") kind = "read";
     else if (reqKind === "network") kind = "net";
     else if (reqKind === "launch") kind = "open";
-    return { kind, icon: ICONS[kind], verb: VERBS[kind], target, risky: risky(target, kind) };
+    if (kind === "ask") target = target.replace(/ ⏎ /g, " ");
+    return { kind, icon: ICONS[kind], verb: VERBS[kind], target, risky: shown !== raw || risky(target, kind) };
 }
 
 /**

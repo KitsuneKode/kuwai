@@ -146,9 +146,13 @@ Scope {
     }
     GlobalShortcut {
         appid: "kuwai"
-        name: "open-latest"
-        description: "Open the newest notification on screen"
-        onPressed: Notifs.activateLatest()
+        name: "attend"
+        description: "Go to what needs you: the notification on screen, else the agent waiting longest"
+        onPressed: {
+            if (Notifs.activateLatest()) return;
+            if (Agents.next) Agents.goNeeds();
+            else if (Island.panel !== "notifications") Island.open("notifications", "", "key");
+        }
     }
     GlobalShortcut {
         appid: "kuwai"

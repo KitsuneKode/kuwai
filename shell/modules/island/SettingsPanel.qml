@@ -222,8 +222,9 @@ FocusScope {
               if (it) revealAt(it.y, it.height);
           }
           function revealAt(y, h) {
-              if (y < contentY) contentY = y;
-              else if (y + h > contentY + height) contentY = y + h - height;
+              const end = Math.max(0, contentHeight + bottomMargin - height);
+              if (y - Theme.s5 < contentY) contentY = Math.max(0, y - Theme.s5);
+              else if (y + h + Theme.s5 > contentY + height) contentY = Math.min(end, y + h + Theme.s5 - height);
           }
         Item {
             id: sideWrap

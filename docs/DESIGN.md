@@ -318,7 +318,7 @@ the same way on every surface. The pure rules are `services/keynav.mjs`
 | Home / End, PgUp / PgDn | The ends of a list, a page of it; on a panel with nothing chosen, they scroll it. | `ListKeys`, `PanelKeys.mainFlick` |
 | *(typing)* | A long list filters (its search field) or jumps to the next row starting with what you typed. | the field, or `ListKeys.labels` |
 | Menu, Shift+F10 | What a focused row offers (`ContextMenu`). | `ContextMenu.handleKey` |
-| Alt+1–4, Alt+← → | The island's sections. | `IslandBar` |
+| Alt+1–3, Alt+← → | The island's sections: Notifications · Agents · Usage, and System · Cleanup. Opening one from another moves sideways, never adds a Back step. | `sections.mjs`, `IslandBar` |
 
 - **Focus is always visible**: one ring, `FocusRing` (`Theme.focusRing`,
   `focusRingW`, `focusRingGap`), drawn only for focus that came from the

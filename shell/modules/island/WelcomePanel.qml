@@ -83,7 +83,7 @@ FocusScope {
     readonly property var essentialWords: ({
         "SUPER+CTRL+RETURN": "The notch: its card, the toasts, the capsules",
         "SUPER+SHIFT+BACKSPACE": "Dismiss the newest, keeping your window",
-        "SUPER+ALT+SHIFT+N": "Open the newest notification",
+        "SUPER+CTRL+N": "Go to what needs you",
         "SUPER+N": "Notifications, to read and answer",
         "SUPER+CTRL+SPACE": "Controls: Wi‑Fi, Bluetooth, sound",
         "SUPER+BACKSPACE": "Power menu · Settings → Power & Idle",

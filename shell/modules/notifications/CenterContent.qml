@@ -14,9 +14,11 @@ Item {
     required property var center
     // Only the hosting monitor's copy polls and meters; the others sleep.
     property bool hosting: false
+    property bool inStrip: false
 
     // For Center: the pieces it resets, focuses and asks for keys.
     readonly property Item search: searchBox.input
+    readonly property real searchLine: searchBox.height
     readonly property alias sheet: sheet
     readonly property alias tabs: tabs
     readonly property alias notifications: notifications
@@ -56,13 +58,14 @@ Item {
     })
     Item {
         id: header
-        x: content.inset; y: content.inset
+        x: content.inset; y: content.inStrip ? Theme.s2 : content.inset
         width: content.width - 2 * content.inset
         readonly property real line: Math.max(Theme.sp(26), title.implicitHeight)
         readonly property bool stack: side.width > 0 && title.implicitWidth + Theme.s3 + side.width > width
-        height: stack ? line + Theme.s2 + side.height : Math.max(line, side.height)
+        height: content.inStrip ? 0 : stack ? line + Theme.s2 + side.height : Math.max(line, side.height)
         Label {
             id: title
+            visible: !content.inStrip
             y: (header.line - implicitHeight) / 2
             width: Math.min(implicitWidth, header.width - (header.stack || side.width === 0 ? 0 : side.width + Theme.s3))
             elide: Text.ElideRight
@@ -73,7 +76,7 @@ Item {
         Row {
             id: side
             x: header.width - width
-            y: header.stack ? header.line + Theme.s2 : (header.height - height) / 2
+            y: content.inStrip ? (content.searchLine - height) / 2 : header.stack ? header.line + Theme.s2 : (header.height - height) / 2
             spacing: Theme.s2
             readonly property bool notifs: content.center.tab === "notifications"
             Ui.Button {
@@ -126,7 +129,7 @@ Item {
 
     Ui.SearchField {
         id: searchBox
-        anchors { left: parent.left; right: parent.right; top: header.bottom; margins: content.inset; topMargin: Theme.s3 * reveal }
+        anchors { left: parent.left; right: parent.right; top: header.bottom; margins: content.inset; topMargin: content.inStrip ? 0 : Theme.s3 * reveal; rightMargin: content.inset + (content.inStrip && side.width > 0 ? side.width + Theme.s2 : 0) }
         readonly property bool want: !content.searchTucked
         property real reveal: want ? 1 : 0
         onWantChanged: {
@@ -140,7 +143,8 @@ Item {
         clip: true
         focus: true
         tabbable: !content.searchTucked
-        placeholder: ({ notifications: "Search notifications", sound: "Search sound", controls: "Search controls" })[content.center.tab] || "Search"
+        name: "Search " + center.tab
+        placeholder: ({ notifications: content.inStrip ? "Search" : "Search notifications", sound: "Search sound", controls: "Search controls" })[content.center.tab] || "Search"
         onTextChanged: {
             content.center.query = text;
             Qt.callLater(() => content.currentView().selectFirst());
@@ -175,11 +179,13 @@ Item {
                 if (content.searchOpen && content.center.tab === "controls") content.searchOpen = false;
                 else if (!content.currentView().back || !content.currentView().back())
                     Notifs.centerBack();
+            } else if (content.inStrip && alt && (k === Qt.Key_Left || k === Qt.Key_Right)) {
+                Island.stepSection("notifications", k === Qt.Key_Left ? -1 : 1);
             } else if (ctrl && (k === Qt.Key_Tab || k === Qt.Key_Backtab)) {
                 const n = content.order.length;
                 const i = Math.max(0, content.order.indexOf(content.center.tab));
                 Notifs.centerTab = content.order[(i + (k === Qt.Key_Backtab ? n - 1 : 1)) % n];
-            } else if (alt && k >= Qt.Key_1 && k < Qt.Key_1 + content.order.length) {
+            } else if (alt && content.order.length > 1 && k >= Qt.Key_1 && k < Qt.Key_1 + content.order.length) {
                 Notifs.centerTab = content.order[k - Qt.Key_1];
             } else if (Readline.handleKey(search, event)) {
                 return;

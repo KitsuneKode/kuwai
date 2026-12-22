@@ -30,11 +30,12 @@ Row {
             required property int index
             readonly property bool on: chips.current === modelData.id
             readonly property int badge: modelData.badge || 0
-            width: 30; height: 24; radius: Theme.r2
+            readonly property string said: badge > 0 ? ", " + badge + " " + (modelData.badgeWord || "unread") : ""
+            width: Theme.sp(24) + 6; height: Theme.sp(24); radius: Theme.r2
             color: on ? Theme.wash(3) : secArea.containsMouse ? Theme.wash(1) : "transparent"
             Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
             Accessible.role: Accessible.PageTab
-            Accessible.name: modelData.label + (badge > 0 ? ", " + badge + " unread" : "")
+            Accessible.name: modelData.label + said
             Accessible.selected: on
             Accessible.onPressAction: chips.picked(sec.modelData.id)
             Icon {
@@ -45,13 +46,13 @@ Row {
             }
             Rectangle {
                 visible: sec.badge > 0 && !sec.on
-                anchors { right: parent.right; top: parent.top; rightMargin: 5; topMargin: 4 }
-                width: 6; height: 6; radius: 3
-                color: Theme.blue
+                anchors { right: parent.right; top: parent.top; rightMargin: Theme.sp(5); topMargin: Theme.sp(4) }
+                width: Theme.sp(6); height: width; radius: width / 2
+                color: sec.modelData.tone || Theme.blue
             }
             MouseArea { id: secArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: chips.picked(sec.modelData.id) }
             FocusRing { focusOf: chips; visible: shown && sec.on; cornerRadius: sec.radius }
-            Tip { text: sec.modelData.label + (sec.badge > 0 ? ", " + sec.badge + " unread" : "") + "  Alt+" + (sec.index + 1); shown: secArea.containsMouse; below: true }
+            Tip { text: sec.modelData.label + sec.said + "  Alt+" + (sec.index + 1); shown: secArea.containsMouse; below: true }
         }
     }
 }

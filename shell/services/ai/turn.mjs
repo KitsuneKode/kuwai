@@ -316,8 +316,30 @@ export function healTail(text) {
 // a tag's `<` is escaped, so it shows as the text it is.
 /** @param {unknown} text @returns {string} */
 export function liveMarkdown(text) {
-    return healTail(text).split(/(`[^`\n]*`)/).map((part, i) => i % 2 ? part
-        : part.replace(/!\[/g, "[").replace(/<(?=[A-Za-z\/!?])/g, "\\<")).join("");
+    return codeSpans(healTail(text)).map((part, i) => (i % 2 ? part
+        : part.replace(/<(?=[A-Za-z\/!?])/g, "\\<")).replace(/!\[/g, "[")).join("");
+}
+
+/** @param {string} t @returns {string[]} */
+function codeSpans(t) {
+    const out = [];
+    let from = 0, at = 0;
+    while (at < t.length) {
+        if (t[at] === "\\") { at += 2; continue; }
+        if (t[at] !== "`") { at++; continue; }
+        const run = /^`+/.exec(t.slice(at))?.[0] || "`";
+        let end = at + run.length, close = -1;
+        const line = t.slice(end).split("\n")[0];
+        for (let i = line.indexOf("`"); i >= 0 && close < 0; i = line.indexOf("`", i)) {
+            const ticks = /^`+/.exec(line.slice(i))?.[0].length || 1;
+            i += ticks;
+            if (ticks === run.length) close = end + i;
+        }
+        if (close >= 0) { out.push(t.slice(from, at), t.slice(at, close)); from = end = close; }
+        at = end;
+    }
+    out.push(t.slice(from));
+    return out;
 }
 
 // Links the shell opens for you: the web and mail only. A `file:`, `smb:` or

