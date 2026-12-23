@@ -17,12 +17,22 @@ Item {
     property var t: live
     onLiveChanged: if (live) t = live
     readonly property bool on: Live.row.at === modelData
-    readonly property bool ended: on && Live.row.ended
+    readonly property var ending: on && Live.row.ended ? Live.ending : null
+    property var end: null
+    onEndingChanged: if (ending) end = ending; else if (Live.leaving !== modelData) end = null
+    readonly property bool ended: !!ending || (!!end && Live.leaving === modelData)
+    readonly property bool told: ended && !!end && end.tone !== ""
+    property real landing: told ? 1 : 0
+    Behavior on landing { NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+    readonly property var did: Live.did && t && Live.did.kind === t.kind ? Live.did : null
     readonly property real away: LiveLogic.offset(index, pos, Live.count, Live.ring)
     readonly property real near: Math.max(0, 1 - Math.abs(away))
     readonly property bool readable: ask.readable
     readonly property alias answer: ask
-    readonly property string time: t ? Live.timeOf(t, now) : ""
+    readonly property string ticking: t ? Live.timeOf(t, now) : ""
+    property string time: ""
+    Component.onCompleted: time = ticking
+    onTickingChanged: if (ticking !== "" || !t || !["timer", "rec", "meet"].includes(t.kind)) time = ticking
     readonly property bool waits: !!t && t.kind === "ask"
     readonly property color tone: toneOf(t ? t.tone : "")
     function toneOf(k) {
@@ -40,7 +50,7 @@ Item {
         id: col
         width: parent.width
         spacing: Theme.s3
-        opacity: card.ended ? 0.55 : 1
+        opacity: card.ended && !card.told ? 0.55 : 1
         Behavior on opacity { NumberAnimation { duration: Theme.colorMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
         Item {
             width: parent.width
@@ -57,6 +67,17 @@ Item {
                     name: card.t ? card.t.icon : ""
                     size: Theme.sp(Theme.glyphL)
                     color: card.tone
+                    opacity: 1 - card.landing
+                }
+                Icon {
+                    anchors.centerIn: parent
+                    visible: card.landing > 0.01
+                    name: card.end && card.end.icon ? card.end.icon : "check-circle"
+                    style: "fill"
+                    size: Theme.sp(Theme.glyphL)
+                    color: card.end && card.end.tone === "bad" ? Theme.redText : Theme.green
+                    opacity: card.landing
+                    scale: Theme.reduceMotion ? 1 : Theme.pressScale + (1 - Theme.pressScale) * card.landing
                 }
                 ArtImage {
                     id: pic
@@ -82,7 +103,7 @@ Item {
                 Label {
                     width: parent.width
                     elide: Text.ElideRight
-                    text: card.t ? card.t.title : ""
+                    text: card.ended && card.end && card.end.title ? card.end.title : card.t ? card.t.title : ""
                     size: Theme.tHeadline; weight: Theme.wSemibold
                 }
                 Row {
@@ -101,9 +122,9 @@ Item {
                         elide: Text.ElideRight
                         wrapMode: card.waits ? Text.Wrap : Text.NoWrap
                         maximumLineCount: card.waits ? 2 : 1
-                        text: card.ended ? "Ended" : card.t ? card.t.detail + (card.waits && card.time !== "" ? " · " + card.time : "") : ""
-                        size: Theme.tSub
-                        color: Theme.textSecondary
+                        text: card.ended && card.end ? card.end.word : card.t ? card.t.detail + (card.waits && card.time !== "" ? " · " + card.time : "") : ""
+                        size: Theme.tSub; weight: card.told ? Theme.wMedium : Theme.wRegular
+                        color: !card.told ? Theme.textSecondary : card.end.tone === "bad" ? Theme.redText : Theme.green
                     }
                 }
             }
@@ -111,8 +132,12 @@ Item {
                 id: main
                 visible: !!card.t && !!card.t.act && !card.ended
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                text: visible ? card.t.act.word : ""
-                icon: visible ? card.t.act.icon : ""
+                readonly property var faces: visible ? LiveLogic.facesOf(card.t.act.word) : []
+                text: !visible ? "" : card.did ? card.did.word : card.t.act.word
+                icon: !visible ? "" : card.did ? "check" : card.t.act.icon
+                enabled: visible && !card.t.act.busy
+                width: implicitWidth + Math.max(0, ...faces.map(w => faceSize.advanceWidth(w))) - (visible ? faceSize.advanceWidth(text) : 0)
+                FontMetrics { id: faceSize; font.family: Theme.fontText; font.pixelSize: Theme.tBody * Theme.textScale; font.weight: Theme.wMedium }
                 onClicked: Live.act()
             }
         }
@@ -143,7 +168,7 @@ Item {
     }
     Accessible.role: Accessible.ListItem
     Accessible.ignored: !on
-    Accessible.name: t ? [t.title, time, t.detail].filter(x => x).join(", ") : ""
+    Accessible.name: t ? [t.title, ended ? "" : time, ended && end ? end.word : t.detail].filter(x => x).join(", ") : ""
     Accessible.selected: on
     Accessible.onPressAction: Live.openCurrent("pointer")
 }

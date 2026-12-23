@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { functions } from "../helpers/qml.mjs";
 import * as L from "../../shell/services/liveThings.mjs";
 
-const NAMES = ["thing", "take", "shift", "landed", "start", "show", "peek", "press", "letGo", "move", "go", "settleOn", "edge", "drag", "drop", "scroll", "notch", "canCycle", "openCurrent", "act", "space", "touch", "cancel", "finish"];
+const NAMES = ["thing", "take", "shift", "landed", "start", "show", "peek", "press", "letGo", "move", "go", "nth", "settleOn", "edge", "factsOf", "answered", "copyCalc", "drag", "drop", "scroll", "notch", "canCycle", "openCurrent", "act", "space", "touch", "cancel", "finish"];
 
 function layer(ids, o = {}) {
     const log = [];
@@ -12,8 +12,8 @@ function layer(ids, o = {}) {
     const timer = () => ({ running: false, restart() { this.running = true; }, stop() { this.running = false; } });
     const s = {
         L, log, staged: null, up: false, row: { keys: [], at: "", ended: false }, known: {}, leaving: "", turn: 0, ring: false, seen: 0, cardW: 400, screen: "", byKey: false,
-        over: false, pressing: false, keyDown: false, downAt: 0, openedAt: 0, movedAt: 0, acted: false, dragging: false, from: 0, raw: 0, samples: [], flung: 0, touches: 0, nothingShown: 0,
-        goodbye: timer(), lift: timer(), idle: timer(),
+        over: false, pressing: false, keyDown: false, downAt: 0, openedAt: 0, movedAt: 0, acted: false, rung: {}, did: null, asked: "", dragging: false, from: 0, raw: 0, samples: [], flung: 0, touches: 0, nothingShown: 0,
+        goodbye: timer(), lift: timer(), idle: timer(), didFor: timer(),
         Theme: { swipeThreshold: 45, swipeFlick: 0.5 }, Screens: { focusedName: "A" }, Date: { now: () => now },
         Island: { panel: "", previewing: false, authShowing: false, screen: "A",
             open(p) { this.panel = p; this.previewing = false; log.push("open " + p); }, preview(p) { this.panel = p; this.previewing = true; log.push("preview " + p); }, close() { this.panel = ""; log.push("close"); } },
@@ -100,6 +100,54 @@ describe("arrows", () => {
     });
 });
 
+describe("numbers", () => {
+    test("go straight there; one past the end only nudges", () => {
+        const s = layer(["rec", "music", "caffeine"]);
+        s.show("", "");
+        s.nth(3);
+        expect([s.row.at, s.turn]).toEqual(["caffeine", 2]);
+        s.nth(7);
+        expect([s.row.at, s.log.pop()]).toEqual(["caffeine", "bump 1"]);
+    });
+});
+
+describe("what an action answers", () => {
+    test("Copy answers on its own button while the layer is up, and in the notch otherwise", () => {
+        const copied = [], shown = [];
+        const s = layer(["calc", "music"], { Clipboard: { copyText: t => copied.push(t) }, Moments: { show: m => shown.push(m.label) } });
+        s.Island.calcPin = { value: "1,284.50", expr: "2569 / 2" };
+        s.Theme = { ...s.Theme, copiedMs: 1600, textPrimary: "" };
+        s.show("calc", "");
+        s.showing = true;
+        s.copyCalc();
+        expect([copied, s.did, shown]).toEqual([["1284.50"], { kind: "calc", word: "Copied" }, []]);
+        s.showing = false;
+        s.copyCalc();
+        expect(shown).toEqual(["Copied"]);
+    });
+    test("a busy action can't be pressed again", () => {
+        const s = layer(["updates", "music"]);
+        s.show("updates", "");
+        s.pass(500);
+        s.known.updates.act = { word: "Checking", busy: true };
+        expect(s.space(false, true)).toBe("");
+        s.act();
+        expect(s.log).toEqual(["open live"]);
+    });
+    test("a timer that rang is told from one that was cancelled", () => {
+        const s = layer(["timer:1", "timer:2"], { Updates: {} });
+        s.show("", "");
+        s.rung = { "timer:1": true };
+        expect([s.factsOf({ kind: "timer", id: "timer:1" }), s.factsOf({ kind: "timer", id: "timer:2" })]).toEqual([{ rang: true }, { rang: false }]);
+    });
+    test("while you share, how a dictation ended stays private", () => {
+        const s = layer(["vox"], { Updates: {}, hidden: true, DictationLive: { onStage: true, said: "Typed into Notes", phase: "delivered" }, D: { tone: () => "done" } });
+        expect(s.factsOf({ kind: "vox", id: "vox" })).toEqual({});
+        s.hidden = false;
+        expect(s.factsOf({ kind: "vox", id: "vox" })).toEqual({ said: "Typed into Notes", tone: "done" });
+    });
+});
+
 describe("what changes under you", () => {
     test("a new thing that matters more goes to the end, and you stay where you are", () => {
         const s = layer(["rec", "music", "caffeine"]);
@@ -126,6 +174,13 @@ describe("what changes under you", () => {
         expect([s.row.at, s.goodbye.running]).toEqual(["caffeine", false]);
         s.land();
         expect([s.row.keys, s.turn]).toEqual([["rec", "caffeine"], 1]);
+    });
+    test("an ending starts the idle clock again, once, so the layer never closes on it", () => {
+        const s = layer(["rec", "music"]);
+        s.show("", "");
+        const before = s.touches;
+        s.set(["music"]); s.set(["music"]);
+        expect([s.row.ended, s.touches - before]).toEqual([true, 1]);
     });
     test("the last one ends: it says so before the layer goes", () => {
         const s = layer(["music"]);

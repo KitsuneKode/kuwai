@@ -357,6 +357,7 @@ Singleton {
                     root.providers = nextProviders;
                 }
                 root.loaded = true;
+                if (root.refreshing) { root.refreshing = false; refreshLimit.stop(); root.refreshed(); }
                 if (providersChanged || !root.away) root.scan();
                 root.syncReader();
             }
@@ -379,7 +380,10 @@ Singleton {
             if (reader.running) root.refresh();
         }
     }
-    function refresh() { now = Date.now(); rescan(); if (reader.running) reader.running = false; retry(); }
+    property bool refreshing: false
+    signal refreshed()
+    Timer { id: refreshLimit; interval: 20000; onTriggered: root.refreshing = false }
+    function refresh() { refreshing = true; refreshLimit.restart(); now = Date.now(); rescan(); if (reader.running) reader.running = false; retry(); }
 
     property bool t3Home: false
     readonly property bool wanted: t3Home || Kittymux.available || panelShown || centerShown
