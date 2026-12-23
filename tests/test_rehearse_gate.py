@@ -287,6 +287,36 @@ def test_a_list_must_not_end_on_a_row_cut_at_full_strength():
     assert "cut-row" in rules(frame([para]), para_picture(245))
 
 
+def test_the_wallpaper_past_a_rounded_corner_is_not_a_cut_row():
+    PIL = pytest.importorskip("PIL.Image")
+    from PIL import ImageDraw
+    row = text("Bread proving", (16, 287, 180, 21), clip=[0, 0, 440, 300], scroll=True)
+    def picture(strength):
+        img = PIL.new("RGB", (440, 300), (255, 255, 255))
+        d = ImageDraw.Draw(img)
+        d.rounded_rectangle([0, 0, 439, 299], 24, fill=(15, 15, 15))
+        d.rectangle([60, 290, 180, 299], fill=(strength, strength, strength))
+        return img
+    assert "cut-row" not in rules(frame([row]), picture(28))
+    assert "cut-row" in rules(frame([row]), picture(245))
+
+
+def test_a_tiles_letter_is_measured_on_the_tile_not_on_its_rim():
+    PIL = pytest.importorskip("PIL.Image")
+    from PIL import ImageDraw
+    def picture(top, foot):
+        img = PIL.new("RGB", (440, 300), (15, 15, 15))
+        d = ImageDraw.Draw(img)
+        for i in range(20):
+            d.line([42, 162 + i, 61, 162 + i], fill=tuple(round(a + (b - a) * i / 19) for a, b in zip(top, foot)))
+        d.rectangle([42, 162, 61, 162], fill=(166, 165, 226))
+        return img
+    letter = text("B", (48.6, 165.1, 6.9, 14), size=11, color="#ffffff", path="AppMark>MarkTile>IconGlyph")
+    assert "unreadable" not in rules(frame([letter]), picture((127, 125, 213), (87, 85, 183)))
+    assert "unreadable" in rules(frame([dict(letter, path="Row>Label")]), picture((127, 125, 213), (87, 85, 183)))
+    assert "unreadable" in rules(frame([letter]), picture((190, 188, 254), (160, 158, 254)))
+
+
 def test_a_frame_caught_mid_gesture_is_judged_for_what_it_says_not_where_it_has_got_to():
     leaving = text("Play on WF-C510?", (90, -20, 160, 18))
     assert "cut-off" in rules(frame([leaving]))

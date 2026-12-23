@@ -6,6 +6,7 @@ import * as U from "../../shell/services/usage.mjs";
 import { functions } from "../helpers/qml.mjs";
 
 const day = 86400;
+const art = { mark: n => R.iconOf(n) && "brands/" + R.iconOf(n) + ".svg", ink: n => R.tints()[R.agentId(n)] || "" };
 const now = 1797500000000;
 const bonus = { bonusCode: "season", displayName: " kiroween-20-26 ", status: "ACTIVE",
   currentUsage: 2193.32, usageLimit: 4000, expiresAt: 1798790400, redeemedAt: 1794794102.615 };
@@ -124,7 +125,7 @@ test("the Kiro card, use-first choice and lapse refer to the expiring profile an
   const provider = { driver: "kiro", label: "Kiro", accounts };
   const l = functions(service, ["accountKey", "accountLabel", "label", "alertKey", "providerShort", "shortName", "windowLabel",
     "poolOf", "stateOf", "brandFor", "tintFor"], { U, R, providers: [provider], now, threshold: 0.8,
-    Agents: { providerId: x => x }, brandDir: "brands", Theme: { brandTint: { kiro: "#9046ff" } } });
+    Agents: { providerId: x => x }, AgentArt: art, Theme: {} });
   expect(l.providerShort(provider)).toBe("Kiro");
   expect(l.brandFor(provider)).toBe("brands/kiro.svg");
   expect(l.tintFor(provider)).toBe("#9046ff");
@@ -148,7 +149,7 @@ test("the staged profile still gets a bonus expiry moment when T3 is cached", ()
   const l = functions(service, ["accountKey", "accountLabel", "label", "alertKey", "providerShort", "shortName", "windowLabel",
     "poolOf", "hintLapse", "brandFor"], { U, R, providers, now: clock, checkedAt: clock - 4 * day * 1000,
     source: "t3-cached", away: false, Settings: { limitLapseHints: true }, Notifs: {}, pastSleepAt: () => false,
-    Agents: { providerId: x => x }, brandDir: "brands", Theme: {}, Dates: { weekdayTime: () => "Fri 12:00" },
+    Agents: { providerId: x => x }, AgentArt: art, Theme: {}, Dates: { weekdayTime: () => "Fri 12:00" },
     Moments: { show: m => shown.push(m) } });
   for (const key of ["accountsBy", "longLimits", "lapsing", "firstUse"]) l[key] = binding(service, key, l);
   expect(l.firstUse.kiro.key).toBe("kiro:1");

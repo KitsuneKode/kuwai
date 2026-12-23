@@ -38,3 +38,27 @@ test("a copy of the prompt elsewhere, another qs, or another unit is not the pro
   expect(isPrompt(cmd("/usr/bin/python3", "fake.py", "-p", "/x/shell-auth"), unit, stable)).toBe(false);
   expect(isPrompt("", unit, stable)).toBe(false);
 });
+
+const foot = functions("shell-auth/components/AuthFoot.qml", ["programOf", "explain"], {});
+const exec = cmd => foot.explain("org.freedesktop.policykit.exec", "Authentication is needed to run `" + cmd + "' as the super user");
+
+test("the footer says what is allowed and by which program, never the raw id", () => {
+  const src = readFileSync(new URL("../../shell-auth/shell.qml", import.meta.url), "utf8");
+  const ids = [...src.slice(src.indexOf("function describe")).matchAll(/"(org\.(?:freedesktop|kuwai)\.[\w.-]+)":/g)].map(m => m[1]);
+  for (const id of ids) {
+    const said = foot.explain(id, "");
+    expect(said).toMatch(/^(Lets|Runs) .+\.$/);
+    expect(said).not.toContain(id);
+    expect(said).not.toContain("do something only");
+  }
+  expect(foot.explain("com.1password.1Password.unlock", "")).toBe("Lets 1password do something only an administrator may.");
+  expect(foot.explain("org.gnome.gparted", "")).toBe("Lets gparted do something only an administrator may.");
+  expect(foot.explain("", "")).toBe("Something only an administrator may do.");
+});
+
+test("a command is named by its program, and by its whole path outside the system folders", () => {
+  expect(exec("/usr/bin/pacman -Syu")).toStartWith("Runs pacman as the administrator.");
+  expect(exec("/tmp/pacman -Syu")).toStartWith("Runs /tmp/pacman as the administrator.");
+  expect(exec("/usr/local/lib/kuwai/kuwai-update-root upgrade")).toBe("Lets kuwai's updater change the software on this computer.");
+  expect(exec("\u202eevil")).toStartWith("Runs a command as the administrator.");
+});

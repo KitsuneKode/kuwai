@@ -9,6 +9,8 @@ Rectangle {
     property int lines: 3
     property bool dim: false
     readonly property bool cut: body.truncated
+    readonly property real linePx: Math.ceil(inkFont.height * body.lineHeight)
+    FontMetrics { id: inkFont; font: body.font }
     readonly property color ink: dim ? Theme.textTertiary : Theme.textPrimary
 
     width: parent ? parent.width : 0

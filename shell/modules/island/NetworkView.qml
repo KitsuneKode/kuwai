@@ -125,7 +125,7 @@ Item {
                         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                         height: Theme.sp(24); size: Theme.tFootnote
                         kind: "quiet"
-                        text: "Try again"
+                        text: "Check again"; label: "Check the connection again"
                         onClicked: { nv.failed = false; if (!probe.running) probe.running = true; }
                     }
                     Label {

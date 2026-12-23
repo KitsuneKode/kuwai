@@ -68,8 +68,8 @@ FocusScope {
         else if (Limits.usageTab) tab = Limits.usageTab;
         Limits.usageTab = "";
     }
-    readonly property var tabs: [{ id: "all", label: "All", brand: "" }].concat(
-        usage.groups.map(g => ({ id: g.id, label: g.name, brand: g.brand, rank: g.rank })))
+    readonly property var tabs: [{ id: "all", label: "All" }].concat(
+        usage.groups.map(g => ({ id: g.id, label: g.name, rank: g.rank })))
     onTabsChanged: if (!tabs.some(t => t.id === tab)) tab = "all"
 
     Keys.onPressed: e => {
@@ -100,7 +100,7 @@ FocusScope {
         for (const x of Limits.windows) {
             const id = pid(x.provider);
             const g = by[id] || (by[id] = { id: id, p: x.provider, name: Limits.providerShort(x.provider),
-                                            brand: Limits.brandFor(x.provider), tint: Limits.tintFor(x.provider), claude: isClaude(x.provider),
+                                            claude: isClaude(x.provider),
                                             accounts: {}, rows: {}, rank: 0, back: Infinity, top: 0, early: false });
             // Per account (its key), each account's windows once: keyed by
             // the account's name, T3's two "Cursor" accounts were one
@@ -238,7 +238,7 @@ FocusScope {
                     id: tb
                     required property var modelData
                     readonly property bool on: usage.tab === modelData.id
-                    readonly property bool isAll: modelData.brand === ""
+                    readonly property bool isAll: modelData.id === "all"
                     height: Theme.sp(30)
                     width: isAll ? tbRow.implicitWidth + Theme.s4 : Theme.sp(36)
                     radius: Theme.r2
@@ -251,14 +251,12 @@ FocusScope {
                         id: tbRow
                         anchors.centerIn: parent
                         spacing: Theme.s1 + 2
-                        Image {
+                        AgentMark {
                             visible: !tb.isAll
                             anchors.verticalCenter: parent.verticalCenter
-                            width: Theme.sp(15); height: width
-                            source: tb.modelData.brand
-                            sourceSize: Qt.size(30, 30)
-                            asynchronous: true
-                            opacity: tb.on || tbArea.containsMouse ? 1 : 0.78
+                            width: Theme.sp(20); height: width
+                            agent: tb.isAll ? "" : tb.modelData.id
+                            name: tb.modelData.label
                         }
                         Label {
                             visible: tb.isAll
@@ -305,7 +303,7 @@ FocusScope {
             visible: usage.phase === "error"
             glyph: "\u{f0026}"
             title: "Usage can't be read right now"
-            action: "Retry"
+            action: "Read usage again"
             onActed: Limits.retry()
         }
 
@@ -373,26 +371,12 @@ FocusScope {
                             readonly property bool stack: logo.width + Theme.s2 + pname.implicitWidth + Theme.s1 + pcount.implicitWidth + Theme.s3 + badgeW > width
                             readonly property real line: Math.max(Theme.sp(28), pname.implicitHeight)
                             height: stack ? line + Theme.s1 + (chip ? statusChip.implicitHeight : okLbl.implicitHeight) : line
-                            Rectangle {
+                            AgentMark {
                                 id: logo
-                                width: Theme.sp(28); height: width; radius: Theme.r2
+                                width: Theme.sp(28); height: width
                                 y: (cardHead.line - height) / 2
-                                color: Theme.wash(1)
-                                border.width: 1; border.color: Theme.edge(1)
-                                Image {
-                                    anchors.centerIn: parent
-                                    width: Theme.sp(16); height: width
-                                    source: card.g.brand
-                                    sourceSize: Qt.size(32, 32)
-                                    asynchronous: true
-                                    visible: source != ""
-                                }
-                                Label {
-                                    anchors.centerIn: parent
-                                    visible: card.g.brand === ""
-                                    text: card.g.name.charAt(0)
-                                    size: Theme.tFootnote; weight: Theme.wBold
-                                }
+                                agent: card.g.id
+                                name: card.g.name
                             }
                             Label {
                                 id: pname
@@ -753,7 +737,7 @@ FocusScope {
                 id: retry
                 visible: Limits.down
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                kind: "quiet"; text: "Retry"
+                kind: "quiet"; text: "Read again"; label: "Read usage again"
                 onClicked: Limits.retry()
             }
             Label {

@@ -234,8 +234,8 @@ FocusScope {
 
     // ── Who ──────────────────────────────────────────────────────────────
     Item {
-        x: 24; y: 20
-        width: parent.width - 48; height: 40
+        x: Theme.s4; y: Theme.s4
+        width: parent.width - Theme.s4 * 2; height: 40
         ClippingRectangle {
             id: face
             width: 40; height: 40; radius: 20
@@ -268,8 +268,9 @@ FocusScope {
         anchors.horizontalCenter: parent.horizontalCenter
         y: 80
         columnSpacing: 10; rowSpacing: 10
-        readonly property real tileW: Math.max(88, power.widestLabel + 2 * Theme.s3)
-        columns: power.actions.length * (tileW + columnSpacing) - columnSpacing <= power.width - 48 ? power.actions.length : Math.ceil(power.actions.length / 2)
+        readonly property real minW: Math.max(88, power.widestLabel + 2 * Theme.s3)
+        readonly property real tileW: Math.max(minW, Math.floor((power.width - Theme.s4 * 2 - (columns - 1) * columnSpacing) / columns))
+        columns: power.actions.length * (minW + columnSpacing) - columnSpacing <= power.width - Theme.s4 * 2 ? power.actions.length : Math.ceil(power.actions.length / 2)
         Repeater {
             model: power.actions
             Item {
@@ -340,9 +341,9 @@ FocusScope {
     Flickable {
         id: bootList
         visible: power.bootCount > 0
-        x: Theme.s5
+        x: Theme.s4
         y: row.y + row.height + Theme.s4
-        width: power.width - Theme.s5 * 2
+        width: power.width - Theme.s4 * 2
         height: Math.min(bootRows.implicitHeight, power.bootMaxH)
         contentWidth: width
         contentHeight: bootRows.implicitHeight
@@ -427,9 +428,9 @@ FocusScope {
         id: limitRow
         visible: power.limitShown
         readonly property bool on: power.current === power.limitAt
-        x: Theme.s5
+        x: Theme.s4
         y: (bootList.visible ? bootList.y + bootList.height : row.y + row.height) + Theme.s4
-        width: power.width - Theme.s5 * 2
+        width: power.width - Theme.s4 * 2
         height: Math.max(Theme.sp(52), limitText.implicitHeight + Theme.s3 * 2)
         Rectangle {
             anchors.fill: parent
@@ -488,7 +489,7 @@ FocusScope {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: hint.top
         anchors.bottomMargin: Theme.s1
-        width: parent.width - Theme.s5 * 2
+        width: parent.width - Theme.s4 * 2
         height: Math.max(Theme.controlMin, Theme.sp(28), noteText.implicitHeight + Theme.s2)
         label: power.updateLine + ". Press U for Updates"
         onActivated: power.reviewUpdates("pointer")
@@ -511,7 +512,7 @@ FocusScope {
         readonly property var a: power.current === power.limitAt ? { hint: Tr.t("Press ↵ to switch") }
                                : power.isBoot(power.current) ? { hint: Tr.t("Hold to restart into {name}", { name: (Boot.targets[power.current - power.bootAt] || {}).title || "" }) }
                                : power.actions[power.current]
-        width: parent.width - Theme.s5 * 2
+        width: parent.width - Theme.s4 * 2
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.Wrap
         text: a.id === "sleep" && power.sleepHint ? power.sleepHint : a.hint

@@ -285,7 +285,7 @@ FocusScope {
 
     Item {
         visible: !!np.p && !np.shazamOpen && !np.lyricsOpen
-        anchors { fill: parent; margins: 22 }
+        anchors { fill: parent; margins: 22; leftMargin: Theme.s4; rightMargin: Theme.s4 }
 
         // ── Art, title, live waveform ────────────────────────────────────
         ClippingRectangle {
@@ -540,7 +540,7 @@ FocusScope {
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
                 text: !np.p || np.lyrics.status === "loading" || np.lyrics.status === "instrumental" ? ""
-                    : np.lyrics.status === "error" ? "Check the connection and try again."
+                    : np.lyrics.status === "error" ? "Check the connection first."
                     : "LRCLIB has nothing for this track yet."
                 size: Theme.tFootnote
                 color: Theme.textTertiary
@@ -558,9 +558,9 @@ FocusScope {
                 Keys.onEnterPressed: np.retryLyrics()
                 FocusRing {}
                 Accessible.role: Accessible.Button
-                Accessible.name: "Try again"
+                Accessible.name: "Look for lyrics again"
                 Accessible.onPressAction: np.retryLyrics()
-                Label { id: lyrRetry; anchors.centerIn: parent; text: "Try again"; size: Theme.tSub; weight: Theme.wMedium }
+                Label { id: lyrRetry; anchors.centerIn: parent; text: "Look for lyrics again"; size: Theme.tSub; weight: Theme.wMedium }
                 MouseArea { id: lyrRetryArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: np.retryLyrics() }
             }
         }

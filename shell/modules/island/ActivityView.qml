@@ -6,6 +6,7 @@ import qs.components
 import qs.components.ui as Ui
 import qs.services
 import "../../services/activity.mjs" as A
+import "../../services/tileMarks.mjs" as Marks
 import "../../services/procrows.mjs" as ProcRows
 import "../../services/keynav.mjs" as Nav
 import "../../services/rowFilter.mjs" as F
@@ -271,7 +272,7 @@ FocusScope {
                 glyph: "\u{f0026}"
                 title: "Can't read what's running"
                 detail: "Your apps' numbers aren't available right now."
-                action: "Try again"
+                action: "Read again"
                 onActed: Activity.retry()
             }
         }
@@ -355,20 +356,18 @@ FocusScope {
                 width: parent.width
                 height: av.rowH
                 minHeight: av.rowH
+                markSize: Math.max(Theme.rowMark, Theme.sp(20))
                 lead: Item {
                     id: iconBox
                     anchors.fill: parent
                     IconImage { anchors.fill: parent; visible: row.iconPath !== ""; source: row.iconPath; asynchronous: true }
-                    Rectangle {
+                    Ui.MarkTile {
+                        readonly property var byName: Marks.letterMark(row.name)
                         visible: row.iconPath === ""
                         anchors.fill: parent
-                        radius: Theme.r1
-                        color: Theme.pill
-                        Label {
-                            anchors.centerIn: parent
-                            text: row.name.slice(0, 1).toUpperCase()
-                            size: Theme.tBody; weight: Theme.wSemibold; color: Theme.textSecondary
-                        }
+                        size: Math.round(iconBox.width)
+                        letter: byName.letter
+                        tone: byName.tone
                     }
                 }
                 title: row.name
@@ -495,8 +494,8 @@ FocusScope {
                             anchors { right: kidNums.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
                             height: Theme.sp(24); size: Theme.tCaption
                             kind: "secondary"
-                            text: kid.retry ? "Retry" : "Stop"
-                            label: (kid.retry ? "Retry stopping " : "Stop ") + kid.line.title
+                            text: kid.retry ? "Stop again" : "Stop"
+                            label: (kid.retry ? "Stop again: " : "Stop ") + kid.line.title
                             onClicked: Activity.endChild(row.key, kid.info.pid, kid.info.comm)
                         }
                     }

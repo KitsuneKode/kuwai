@@ -19,6 +19,6 @@ Notice {
         : "The part of Software Update that installs as root changed since it was set up. It asks for your password once, then this update carries on."
           + (clone ? " No signed kuwai release is on this computer to check it against, so it comes from your own copy of kuwai, as it is." : "")
     detailLines: 6
-    action: working || mismatch ? "" : failed ? "Try again" : "Update"
+    action: working || mismatch ? "" : failed ? "Set it up again" : "Update"
     onActed: Updates.updateUpdater()
 }

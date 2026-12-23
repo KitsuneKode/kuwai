@@ -74,6 +74,7 @@ const ACTIONS = Object.freeze({
     "OpenCode here": { icon: "robot", brand: "opencode" },
     "Aider here": { icon: "robot" },
     "Agents": { icon: "robot", aid: "SUPER+SHIFT+N" },
+    "Agent desktops": { icon: "monitor-play", tone: "purple" },
     "Agent Usage": { icon: "gauge" },
     "Files (Shiori)": { icon: "folder-open", aid: "SUPER+SHIFT+E" },
     "Idle Projects": { icon: "broom", tone: "amber" },
@@ -166,6 +167,20 @@ export function letterMark(name) {
     for (let i = 0; i < text.length; i++) sum = (sum * 31 + text.charCodeAt(i)) % 9973;
     const first = Array.from(text.replace(/^[^A-Za-z0-9\u00c0-\uffff]+/, ""))[0] || "?";
     return { letter: first.toUpperCase(), tone: LETTER_TONES[sum % LETTER_TONES.length] };
+}
+
+/** @type {Readonly<Record<string, string>>} */
+const SENDERS = Object.freeze({ kuwai: "Settings", alarm: "Alarms", timer: "Timers", reminder: "Reminders", "replay buffer": "Screen Recording",
+    dictation: "Voice commands", usage: "Agent Usage", agent: "Agents", battery: "Battery mode", updates: "Software Update" });
+
+/** @param {unknown} app @returns {Mark} */
+export function senderMark(app) {
+    const said = String(app || "").trim().toLowerCase();
+    const name = SENDERS[said] || Object.keys(ACTIONS).find(k => k.toLowerCase() === said) || "";
+    const known = ACTIONS[name];
+    if (known) return mark(known.icon, known.tone);
+    const l = letterMark(String(app || ""));
+    return { icon: "", tone: l.tone, letter: l.letter, brand: "", plain: false };
 }
 
 /** @param {any} action @returns {string} */

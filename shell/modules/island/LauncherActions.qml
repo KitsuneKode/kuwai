@@ -39,6 +39,7 @@ QtObject {
             glyph: "\u{f06a9}", keep: true, run: () => launcher.agentHere(label.toLowerCase())
         })),
         { name: "Agents", sub: "Kitty panes and T3 threads", glyph: "\u{f0e7b}", run: () => Qt.callLater(() => Island.open("agents", Island.screen, "key")), keep: true },
+        { name: "Agent desktops", sub: AgentDesktops.count ? AgentDesktops.countText + " · watch or take over" : "Watch an agent try out apps, apart from yours", also: "isolated private virtual desktop sandbox screen watch take over claude codex", glyph: "\u{f0e7b}", run: () => Qt.callLater(() => AgentDesktops.open(Island.screen, "key")), keep: true },
         { name: "Agent usage", was: "Agent Usage", sub: "Account quotas and reset timers", glyph: "\u{f029a}", run: () => Qt.callLater(() => Island.open("usage", Island.screen, "key")), keep: true },
         { name: "Files (Shiori)", power: "files", sub: "Find a file by kind, source and date · or type f", also: "shiori kura find search documents pdf photos screenshots downloads", mark: "files", run: () => Qt.callLater(() => Island.open("kura", Island.screen, "key")), keep: true },
         { name: "Idle projects", was: "Idle Projects", sub: "Reclaimable build folders (Sweep)", glyph: "\u{f00e2}", run: () => Qt.callLater(() => Island.open("sweep", Island.screen, "key")), keep: true },

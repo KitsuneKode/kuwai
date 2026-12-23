@@ -24,7 +24,7 @@ FocusScope {
     readonly property bool holdOpen: true
     focus: true
     implicitWidth: convo.length ? 540 : 500
-    implicitHeight: col.implicitHeight + 40
+    implicitHeight: col.implicitHeight + Theme.s4 + Theme.s5
 
     readonly property var item: Notifs.reading
     readonly property bool canReply: Notifs.canReply(item)
@@ -58,8 +58,8 @@ FocusScope {
 
     Column {
         id: col
-        x: 20; y: 20
-        width: rp.width - 40
+        x: Theme.s4; y: Theme.s4
+        width: rp.width - Theme.s4 * 2
         spacing: 14
 
         // Nothing to read (the message was cleared while this was open): say

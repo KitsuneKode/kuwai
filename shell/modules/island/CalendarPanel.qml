@@ -34,8 +34,8 @@ FocusScope {
     readonly property bool keyFocus: cal.activeFocus && (keyed || Island.via === "key")
 
     readonly property int cell: Theme.sp(44)
-    implicitWidth: Math.max(cell * 7 + 44, Theme.sp(430))
-    readonly property real innerW: width - 44
+    implicitWidth: Math.max(cell * 7 + Theme.s4 * 2, Theme.sp(430))
+    readonly property real innerW: width - Theme.s4 * 2
     readonly property real cellW: innerW / 7
 
     readonly property var tabs: ["calendar", "timers", "alarms", "reminders"]
@@ -79,7 +79,7 @@ FocusScope {
         if (Reminders.add(remindField.text)) remindField.clear();
     }
     readonly property real ceiling: Math.min(Theme.panelMaxH, Theme.screenSize(Screen, "height", 1080) - 64)
-    implicitHeight: Math.min(col.implicitHeight + 40, ceiling)
+    implicitHeight: Math.min(col.implicitHeight + Theme.s4 + Theme.s5, ceiling)
 
     function sameDay(a, b) { return G.sameDay(a, b); }
     function apply(r) {
@@ -116,12 +116,12 @@ FocusScope {
         anchors.fill: parent
         clip: true
         contentWidth: width
-        contentHeight: col.implicitHeight + 40
+        contentHeight: col.implicitHeight + Theme.s4 + Theme.s5
         interactive: contentHeight > height + 1
         boundsBehavior: Flickable.StopAtBounds
         Column {
             id: col
-            x: 22; y: 20
+            x: Theme.s4; y: Theme.s4
             width: cal.innerW
             spacing: Theme.s3
 
@@ -217,7 +217,7 @@ FocusScope {
                             title: note.title
                             detail: Calendar.syncing ? "Syncing…" : note.detail
                             tone: note.severe ? Theme.red : Theme.orange
-                            action: Calendar.syncing ? "" : "Retry"
+                            action: Calendar.syncing ? "" : "Sync again"
                             onActed: Calendar.retry()
                         }
                     }
@@ -246,14 +246,15 @@ FocusScope {
                             color: Theme.textSecondary
                         }
                     }
-                    Ui.EmptyState {
+                    Ui.Notice {
                         visible: !Calendar.configured
                         width: parent.width
-                        glyph: "calendar-blank"
+                        icon: "calendar-blank"
+                        tone: Theme.textSecondary
                         title: "No calendars yet"
-                        body: "Add one: paste an iCal link or the path of an .ics file, one per line."
-                        actionLabel: "Add a calendar"
-                        onActionTriggered: { Apps.run(["sh", "-c", 'mkdir -p "$(dirname "$1")" && touch "$1" && xdg-open "$1"', "sh", Calendar.listPath]); Island.close(); }
+                        detail: "Paste iCal links or .ics paths, one per line"
+                        action: "Add a calendar"
+                        onActed: { Apps.run(["sh", "-c", 'mkdir -p "$(dirname "$1")" && touch "$1" && xdg-open "$1"', "sh", Calendar.listPath]); Island.close(); }
                     }
                     Repeater {
                         model: dayList.shownEvents

@@ -91,7 +91,7 @@ FocusScope {
                 glyph: "\u{f0026}"
                 title: "Can't read power right now"
                 detail: "The live readings aren't available on this machine at the moment."
-                action: "Try again"
+                action: "Read power again"
                 onActed: PowerProbe.retry()
             }
 

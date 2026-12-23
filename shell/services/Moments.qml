@@ -768,10 +768,10 @@ Singleton {
         // (the adapter moved the state out of it), kept short for the notch.
         let tab = String((ev && ev.tab) || item.title || "").replace(/\s+/g, " ").trim();
         if (tab.length > 22) tab = tab.slice(0, 21) + "…";
-        const who = name.charAt(0).toUpperCase() + name.slice(1);
+        const who = Kittymux.agentLabel(name);
         const id = item.event;
         root.show({
-            kind: "agent", image: Kittymux.brand(name) || item.icon, glyph: "robot",
+            kind: "agent", image: AgentArt.mark(name) || item.icon, glyph: "robot",
             label: tab && tab.toLowerCase() !== name.toLowerCase() ? who + " · " + tab : who,
             value: (needs ? (ev && ev.kind === "question" ? "Waiting" : "Needs you")
                     : st === "limited" ? "Hit a limit" : st === "error" ? "Error" : "Done"),
@@ -811,8 +811,8 @@ Singleton {
         const hits = (T3Code.items || []).filter(i => i.title === t && i.provider);
         const provs = [...new Set(hits.map(i => Agents.t3Agent(i.provider)).filter(Boolean))];
         const ag = provs.length === 1 ? provs[0] : "";
-        const brand = ag ? Kittymux.brand(ag) : "";
-        const t3Icon = item.icon || NotifAdapters.entryIcon("t3code") || (Kittymux.brandDir + "/t3.svg");
+        const brand = ag ? AgentArt.mark(ag) : "";
+        const t3Icon = item.icon || NotifAdapters.entryIcon("t3code") || AgentArt.t3;
         show({
             kind: "agent", image: brand || t3Icon, t3Badge: brand ? t3Icon : "", glyph: "robot",
             label: t.length > 28 ? t.slice(0, 27).trim() + "…" : t,

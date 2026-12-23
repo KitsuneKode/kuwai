@@ -36,7 +36,7 @@ QtObject {
         });
     }
     function todoRows(input, text, version, error, busy, message) {
-        if (error) return [{ kind: "todoRetry", name: error, sub: "Try again", mark: "arrow-clockwise" }];
+        if (error) return [{ kind: "todoRetry", name: error, sub: "Read your inbox again", mark: "arrow-clockwise" }];
         if (busy || !version) return [{kind:"tips",name:"",sub:busy ? "Saving…" : "Reading your inbox…",tips:[]}];
         const body = input.trim().replace(/^todos?\s*/i, "");
         const completed = /^done(?:\s|$)/i.test(body);

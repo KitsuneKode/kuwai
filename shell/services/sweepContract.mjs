@@ -500,7 +500,7 @@ export function toPanel(s, c) {
             const e = errorCopy(s.error);
             p.state = "error";
             p.notice = s.error === "schema_mismatch" ? { tone: "bad", title: e.title, detail: e.detail, actionId: "openUrl", actionLabel: "How to update", url: HELP_URL }
-                : { tone: "bad", title: e.title, detail: e.detail, actionId: "refresh", actionLabel: "Try again" };
+                : { tone: "bad", title: e.title, detail: e.detail, actionId: "refresh", actionLabel: "Count again" };
             return p;
         }
         if (c.scanning || s.pending || s.refreshing || installed === null || !c.onBattery) {
@@ -537,7 +537,7 @@ export function toPanel(s, c) {
     if (c.receipt) p.notice = receiptNotice(c.receipt);
     else if (s.error) {
         const e = errorCopy(s.error);
-        p.notice = { tone: "warn", title: "Couldn't count again", detail: e.title + ". What's shown is from " + agoText(s.checkedAt, c.nowMs) + ".", actionId: "refresh", actionLabel: "Try again" };
+        p.notice = { tone: "warn", title: "Couldn't count again", detail: e.title + ". What's shown is from " + agoText(s.checkedAt, c.nowMs) + ".", actionId: "refresh", actionLabel: "Count again" };
     } else if (age === "stale" && !scanning) {
         if (p.state === "ready") p.state = "stale";
         p.notice = { tone: "warn", title: "Counted " + agoText(s.checkedAt, c.nowMs), detail: c.onBattery ? "On battery, kuwai waits for you before it counts again." : "This may have changed since.",

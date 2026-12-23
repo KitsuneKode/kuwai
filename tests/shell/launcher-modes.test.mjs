@@ -278,7 +278,7 @@ describe("power modes are one word away", () => {
     expect(src).toContain("run: () => Activities.shazamToggle()");
     expect(src).toContain('name: "Shazam history"');
     expect(src).toContain("Activities.shazamOpen(Island.screen)");
-    expect(src).toContain('mark.brand === "shazam" ? "../../../assets/brands/tiles/shazam.svg"');
+    expect(src).toContain('mark.brand === "shazam" ? AgentArt.tiles + "shazam.svg"');
     expect(read("shell/assets/brands/tiles/shazam.svg")).toContain("<path");
   });
   test("the picker's tabs sit over the list and keep the launcher's height", () => {

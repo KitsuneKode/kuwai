@@ -188,15 +188,15 @@ FocusScope {
     Item {
         id: head
         visible: !cp.inStrip
-        x: Theme.s5; y: Theme.s5
-        width: cp.width - Theme.s5 * 2
+        x: Theme.s4; y: Theme.s4
+        width: cp.width - Theme.s4 * 2
         height: visible ? Theme.sp(26) : 0
         Label { anchors.verticalCenter: parent.verticalCenter; text: "Cleanup"; size: Theme.tTitle3; weight: Theme.wSemibold }
     }
     Segmented {
         id: viewSwitch
-        x: Theme.s5; y: cp.inStrip ? Theme.s2 : head.y + head.height + Theme.s3
-        width: Math.min(implicitWidth, cp.width - Theme.s5 * 2)
+        x: Theme.s4; y: cp.inStrip ? Theme.s2 : head.y + head.height + Theme.s3
+        width: Math.min(implicitWidth, cp.width - Theme.s4 * 2)
         label: "Cleanup section"
         options: [{ id: "leftovers", label: "Review" }, { id: "projects", label: "Projects" },
                   { id: "caches", label: "Caches" }, { id: "skills", label: "Skills" }, { id: "recovery", label: "Recovery" }]
@@ -207,7 +207,7 @@ FocusScope {
         id: daysSwitch
         readonly property bool below: viewSwitch.width + width + 56 > cp.width
         visible: cp.view === "skills"
-        x: below ? 20 : cp.width - 20 - width
+        x: below ? Theme.s4 : cp.width - Theme.s4 - width
         y: below ? viewSwitch.y + viewSwitch.height + Theme.s2 : viewSwitch.y
         options: [{ id: "30", label: "30 days" }, { id: "90", label: "90" }, { id: "180", label: "180" }]
         label: "Usage period"
@@ -232,16 +232,16 @@ FocusScope {
     }
     Column {
         id: col
-        x: 20; y: (daysSwitch.visible && daysSwitch.below ? daysSwitch.y + daysSwitch.height : viewSwitch.y + viewSwitch.height) + 10
+        x: Theme.s4; y: (daysSwitch.visible && daysSwitch.below ? daysSwitch.y + daysSwitch.height : viewSwitch.y + viewSwitch.height) + 10
         visible: cp.view === "skills" || cp.view === "leftovers" || cp.recovering
-        width: cp.width - 40
+        width: cp.width - Theme.s4 * 2
         spacing: 14
 
         Ui.Notice {
             visible: cp.phase === "error"
             icon: "warning"
             title: cp.error
-            action: "Try again"
+            action: "Check again"
             onActed: cp.load(true)
         }
 
@@ -327,11 +327,25 @@ FocusScope {
                     anchors { left: box.right; leftMargin: 12; right: cost.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
                     spacing: 1
                     Label { width: parent.width; elide: Text.ElideRight; text: row.modelData.name; size: Theme.tBody; weight: Theme.wMedium }
-                    Label {
-                        width: parent.width; elide: Text.ElideRight
-                        text: (row.modelData.agents.length ? row.modelData.agents.join(", ") : "Every agent that reads ~/.agents")
-                            + (row.modelData.copies > 1 ? " · " + row.modelData.copies + " copies" : "")
-                        size: Theme.tFootnote; color: Theme.textTertiary
+                    Row {
+                        width: parent.width
+                        spacing: Theme.s1
+                        Repeater {
+                            model: Array.from(new Set(row.modelData.agents.map(a => a.replace(/\s*\(.*$/, ""))))
+                            delegate: AgentMark {
+                                required property string modelData
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: Theme.sp(20); height: width
+                                agent: modelData
+                                name: modelData
+                            }
+                        }
+                        Label {
+                            width: parent.width - x; elide: Text.ElideRight
+                            text: (row.modelData.agents.length ? row.modelData.agents.join(", ") : "Every agent that reads ~/.agents")
+                                + (row.modelData.copies > 1 ? " · " + row.modelData.copies + " copies" : "")
+                            size: Theme.tFootnote; color: Theme.textTertiary
+                        }
                     }
                 }
                 Label {

@@ -77,7 +77,7 @@ test("the island stays open while a tab other than the calendar is in use", () =
     expect(src).toMatch(/readonly property Item clockItem: calClock/);
     expect(src).toMatch(/IslandClock \{\s*id: calClock/);
     expect(src.indexOf("id: calClock")).toBeLessThan(src.indexOf("id: tabStrip"));
-    expect(src).toMatch(/implicitWidth: Math\.max\(cell \* 7 \+ 44, Theme\.sp\(430\)\)/);
+    expect(src).toMatch(/implicitWidth: Math\.max\(cell \* 7 \+ Theme\.s4 \* 2, Theme\.sp\(430\)\)/);
 });
 
 test("tabs carry counts and the agenda uses the services' own actions", () => {

@@ -22,7 +22,7 @@ describe("utility panel UX & consistency polish", () => {
         const nv = read("shell/modules/island/NetworkView.qml");
         expect(nv).toContain("property bool failed: false");
         expect(nv).toContain("onExited: code => { if (code !== 0 && !nv.info) nv.failed = true; }");
-        expect(nv).toContain('text: "Try again"');
+        expect(nv).toContain('text: "Check again"');
         expect(nv).toContain("Disconnect Tailscale");
         expect(nv).not.toContain('"Tailscale on"');
         expect(nv).toContain("elide: Text.ElideRight");

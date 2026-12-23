@@ -236,7 +236,6 @@ FocusScope {
                     label: dp.vis ? dp.vis.label : ""
                     focused: dp.focused
                     keys: dp.barKeys
-                    legend: false
                     onPointed: i => { dp.barKeys = false; dp.focused = i; }
                 }
                 Rectangle {
@@ -260,7 +259,7 @@ FocusScope {
                 }
                 Label {
                     width: parent.width
-                    wrapMode: Text.Wrap
+                    elide: Text.ElideRight
                     readonly property var b: dp.vis && dp.focused >= 0 ? dp.vis.buckets[dp.focused] : null
                     text: b ? b.label + (b.detail ? " · " + b.detail : "") : dp.vis ? dp.vis.label : ""
                     size: Theme.tSub; weight: Theme.wMedium
