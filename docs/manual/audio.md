@@ -75,7 +75,7 @@ kuwai decides where sound plays so you don't have to, and never moves it to some
 
 ### EasyEffects runs as a user unit
 
-Run EasyEffects as `easyeffects.service` in the user manager (`ExecStart=/usr/bin/easyeffects --service-mode --hide-window`, `Restart=on-failure`, `WantedBy=graphical-session.target`), so a crash restarts it in seconds instead of leaving the EQ and the calls mic chain gone. kuwai never runs EasyEffects itself: **Start EQ** is `systemctl --user start easyeffects.service` (`bin/kuwai-sound start`) and shows only when that unit exists. Start it one way only: not also from a Hyprland exec line or an XDG autostart entry.
+Run EasyEffects as `easyeffects.service` in the user manager (`ExecStart=/usr/bin/easyeffects --service-mode --hide-window`, `Restart=on-failure`, `WantedBy=graphical-session.target`), so a crash restarts it in seconds instead of leaving the EQ and the calls mic chain gone. kuwai never runs EasyEffects itself: **Start EQ** is `systemctl --user start easyeffects.service` and shows only when that unit exists. Start it one way only: not also from a Hyprland exec line or an XDG autostart entry.
 
 The same list orders **Output** in the Sound panel, and picking an output there goes through the same path.
 
@@ -91,7 +91,7 @@ The same list orders **Output** in the Sound panel, and picking an output there 
 
 ### EasyEffects 8 autoload files
 
-EasyEffects 8 finds a device's preset by file name: `~/.local/share/easyeffects/autoload/output/<node name>:<route>.json`, where the route is the device's output route as PipeWire describes it ("Analog Output", "Headphones", "HDMI / DisplayPort", with `/` written `_`). A file named `<node name>.json`, or one whose `device-profile` is a card profile such as `analog-stereo`, is never read, and EasyEffects keeps whatever preset it had. `bin/kuwai-sound migrate` (run by hand) writes the right file beside such files for the outputs that are here, and kuwai writes one file per route for each output you set an EQ on (`bin/kuwai-sound eq NODE PRESET`).
+EasyEffects 8 finds a device's preset by file name: `~/.local/share/easyeffects/autoload/output/<node name>:<route>.json`, where the route is the device's output route as PipeWire describes it ("Analog Output", "Headphones", "HDMI / DisplayPort", with `/` written `_`). A file named `<node name>.json`, or one whose `device-profile` is a card profile such as `analog-stereo`, is never read, and EasyEffects keeps whatever preset it had. Set the EQ for an output in the Sound panel and kuwai writes a file with the right name, one per route. `kuwai sound doctor` lists the outputs it knows and what is wrong with them.
 
 EasyEffects 8.3.3 re-reads every file it lists in that folder each time the folder changes, and a file deleted between its listing and its read aborts it. So kuwai never deletes or half-writes a file there: each is written whole in `~/.local/share/easyeffects/.kuwai-staging/` and renamed into place, only when its content changes; old files stay.
 

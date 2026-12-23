@@ -7,8 +7,8 @@ Run **`kuwai doctor`** (or `./install.sh --doctor`) whenever notifications stop 
 | Section | Checks |
 | --- | --- |
 | **Hyprland & kuwai** | Validates `~/.config/kuwai/hypr/hyprland.lua` with `Hyprland --verify-config`, checks live session, units, binds, `shell-auth/` audit, and `pam_faillock` |
-| **Notifications** | Checks who owns `org.freedesktop.Notifications` (`qs` vs `dunst` vs empty), `notify-send` status, sends a `bin/kuwai-notify` D-Bus smoke test, and checks saved Focus/DND state |
-| **Shell** | Runs `bin/kuwai-check` (load log, orphaned helpers, idle inhibitor guard, memory, CPU, compile check) and queries `limits` state |
+| **Notifications** | Checks who owns `org.freedesktop.Notifications` (`qs` vs `dunst` vs empty), `notify-send` status, sends a test notification, and checks saved Focus/DND state |
+| **Shell** | Runs `kuwai check` (load log, orphaned helpers, idle inhibitor guard, memory, CPU, compile check) and queries `limits` state |
 | **Services** | Checks `kuwai-feeds.service` and `kuwai-clipboard.service` status, plus ZapZap notification ownership if installed |
 | **Hardware** | Graphics card faults since startup, SSD health, slowing down for heat, the age of the firmware list, disk encryption, Secure Boot and the security chip. Read as you, without root; what can't be read says "unknown". `kuwai doctor --hardware` runs only these |
 | **Network** | Wi-Fi, router, DNS, internet, then GitHub over https and over ssh: the first one that isn't right is where the fault is. `kuwai doctor --network` runs only these (about three seconds) |
@@ -24,7 +24,7 @@ Exit code `0` means all checks passed; `1` prints one or more `→` fix lines.
   1. Run `kuwai doctor` to confirm `org.freedesktop.Notifications` is owned by `qs`.
   2. Clear Focus/DND and any stuck screen-share mute: `kuwai notifs dnd-off`.
   3. After a shell outage, restart chat apps (such as ZapZap) that disable their notification backend when the D-Bus owner disappears.
-  4. Test D-Bus delivery directly: `bin/kuwai-notify -a test "Title" "Body"`.
+  4. Send yourself one: `notify-send "Hello"`.
 - **QML load error after editing in dev:** Quickshell keeps the previous shell running on a broken save; check the log with `qs log -p shell | grep -nE "Failed to load|Configuration Loaded" | tail -2`.
 - **The firmware list is old or was never downloaded:** run `kuwai firmware`. It downloads the list and shows what is waiting; it installs nothing.
 - **Bad update on stable:** run `kuwai rollback` to revert `~/.local/share/kuwai` to `stable-prev` and undo its migrations.

@@ -22,7 +22,7 @@ Enable it in **`Settings → Assistant`**. Until enabled, pressing `Super+Ctrl+S
 
 ## Crash diagnosis
 
-When `coredumpctl` records a new user coredump (`bin/kuwai-crash-poll`), kuwai posts a warning notification with **Diagnose** and **Dismiss**. Choosing **Diagnose** opens the assistant with a local crash summary ready for you to review and send (requires Assistant opt-in).
+When `coredumpctl` records a new user coredump, kuwai posts a warning notification with **Diagnose** and **Dismiss**. Choosing **Diagnose** opens the assistant with a local crash summary ready for you to review and send (requires Assistant opt-in).
 
 ## Keys inside the assistant
 

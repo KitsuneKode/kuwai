@@ -34,10 +34,10 @@ When a job temporarily pauses locking, the menu shows the end time under
 
 **Notifications, Agents and Usage** share one header strip: what wants your attention. **System and Cleanup** share another: how the machine is doing. Click a section, press **`Alt+1`** to **`Alt+3`**, or step with **`Alt+←`** and **`Alt+→`**. A count beside Notifications is unread alerts; beside Agents, the agents waiting for you.
 
-- **Agents (`Super+Shift+N`, `Alt+2`)**: Lists kitty/kittymux panes, T3 Code threads, and desktop agents reporting through `bin/kuwai-agent-hook`, waiting items first. `Super+Ctrl+A` jumps straight to the waiting agent. Native `PermissionRequest` hooks (Claude Code/Codex via kittymux) and T3 operate tokens let you click Allow or Deny without typing keystrokes into a pane.
-- **Usage (`kuwai usage`, `Alt+2`)**: Per-account limit bars and reset countdowns plus local token spend (`bin/kuwai-spend`).
-- **System (`kuwai system`, `Alt+3`)**: four sections, Overview, Activity, Network and Security (GPU, Screen time and Ports are switches inside them). Overview's CPU, GPU and Battery cards open a detail view (`1`, `2`, `3` jump between them; `Esc` or `←` goes back): package power from RAPL against its sustained and burst limits, P- and E-core clocks, throttling and undervolt; whether the NVIDIA card is asleep and what holds it awake (a display, or processes with `/dev/nvidia*` open); battery health, cycles and wakeups. `bin/kuwai-power-probe` reads these only while a detail view is open. On Lenovo laptops with conservation mode, the battery detail and Power offer **Limit charge to 80%** and **Top up once** (`bin/kuwai-battery-limit`). Activity and Ports filter as you type (a letter, `/` or `Ctrl+F`; `Esc` clears, then leaves), and memory is counted by app (browsers once).
-- **Cleanup (Alt+4)** opens Review. Use Ctrl+Tab to cycle through Review, Projects, Caches, Skills and Recovery. Review shows what can move and why other items stay. **Keep** protects a download group until you unpin it. **Show** opens the location. Caches uses the tool’s own clearing command and can remove files permanently. Recovery covers recorded Trash moves, not these permanent operations.
+- **Agents (`Super+Shift+N`, `Alt+2`)**: Lists kitty/kittymux panes, T3 Code threads, and desktop agents that report to kuwai, waiting items first. `Super+Ctrl+A` jumps straight to the waiting agent. Native `PermissionRequest` hooks (Claude Code/Codex via kittymux) and T3 operate tokens let you click Allow or Deny without typing keystrokes into a pane.
+- **Usage (`kuwai usage`, `Alt+3`)**: Per-account limit bars and reset countdowns plus local token spend.
+- **System (`kuwai system`)**: four sections, Overview, Activity, Network and Security (GPU, Screen time and Ports are switches inside them). Overview's CPU, GPU and Battery cards open a detail view (`1`, `2`, `3` jump between them; `Esc` or `←` goes back): package power from RAPL against its sustained and burst limits, P- and E-core clocks, throttling and undervolt; whether the NVIDIA card is asleep and what holds it awake (a display, or processes with `/dev/nvidia*` open); battery health, cycles and wakeups. These are read only while a detail view is open. On Lenovo laptops with conservation mode, the battery detail and Power offer **Limit charge to 80%** and **Top up once**. Activity and Ports filter as you type (a letter, `/` or `Ctrl+F`; `Esc` clears, then leaves), and memory is counted by app (browsers once).
+- **Cleanup** (`Alt+2` from System) opens Review. Use Ctrl+Tab to cycle through Review, Projects, Caches, Skills and Recovery. Review shows what can move and why other items stay. **Keep** protects a download group until you unpin it. **Show** opens the location. Caches uses the tool’s own clearing command and can remove files permanently. Recovery covers recorded Trash moves, not these permanent operations.
 
 In Skills, the time filter reflects available history. Unmeasured usage can’t prove a skill is obsolete. Shared or linked skills stay out of bulk selection. Space selects an eligible skill. Delete opens a confirmation with Cancel focused. Removing a skill can affect future sessions.
 
@@ -99,7 +99,7 @@ The notch keeps to one main item and at most two capsules a side, with no counts
 
 ## Usage limits in the notch
 
-`bin/kuwai-usage --watch` reads usage data from T3 Code (over localhost using a read-only token), local Devin CLI profiles, or kittymux's `agent-usage.json` fallback.
+kuwai reads usage data from T3 Code (over localhost using a read-only token), local Devin CLI profiles, or kittymux's `agent-usage.json` fallback.
 
 - **Approaching** (window ≥ 80%, configurable in `Settings → Island Behaviour`): shows one moment once per window per reset period, remembered in `~/.local/state/kuwai/limits-told.json`.
 - **Used up** (100%): shows a moment and keeps an orange ring with the soonest reset time beside the notch until the window resets.
@@ -130,8 +130,7 @@ an audio fingerprint to Shazam. While listening, the bars reflect output
 levels. Click Stop or right-click the listening island to cancel.
 
 Search the history by title, artist or album. Repeated matches share one
-row. `kuwai-shazam prune` combines old duplicates by track key and makes
-a backup before rewriting a changed file. Deleting a song removes its row.
+row. Deleting a song removes its row.
 
 ## Privacy dots and cards
 

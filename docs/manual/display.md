@@ -14,14 +14,14 @@ Display presets control refresh rate, colour pipeline, and HDR separately from d
 
 Switch presets from `Controls → Display`, the island quick shelf, or the CLI (`kuwai display everyday|accurate|movie|gaming|battery`, `kuwai display list`).
 
-### Automatic switching (`auto_display`)
+### Automatic switching
 
-While on **Everyday** (disable with `kuwai feature auto_display off`):
+This happens only while you are on **Everyday**. Pick any other preset to stop it.
+
 
 - An open colour-critical app (Krita, GIMP, Inkscape, Darktable, Kdenlive, Blender, Figma; extend `K.colour_apps` in `user.lua`) switches to **Accurate** until the last one closes.
 - Running on battery switches to **Battery** unless a colour app is open.
 - A film never changes a screen's refresh rate, VRR or HDR: pick **Movie** yourself for 120 Hz ([ADR-013](../decisions/ADR-013-fullscreen-without-modesets.md)).
-- Picking a preset manually overrides automatic switching until you return to **Everyday**.
 
 ## HDR
 
@@ -32,7 +32,7 @@ Two ways to watch HDR:
 - **In a browser (for example YouTube HDR):** toggle **HDR** in `Controls → Display` or run `kuwai display hdr on|off|toggle`. This switches HDR-capable external monitors (`max_luminance` or `hdr = true` in `~/.config/kuwai/hypr/monitors.lua`) to `cm = "hdredid"` while leaving the built-in panel untouched. Reload the page after toggling so the browser detects `dynamic-range: high`.
 - **In mpv:** turn HDR on the same way before playing. With it off, mpv tone-maps HDR films to SDR and the screen never switches mode mid-film. Run `kuwai play [URL]` to send a URL (or clipboard link) directly to `mpv`.
 
-The notch shows an `HDR` indicator when `bin/kuwai-hdr` reads live PQ/HLG output on the wire or when an HDR preset is active.
+The notch shows an `HDR` indicator when the screen is really receiving HDR (PQ or HLG) or when an HDR preset is active.
 
 ## 10-bit output
 

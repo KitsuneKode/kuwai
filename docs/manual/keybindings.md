@@ -1,6 +1,12 @@
 # Keybindings
 
-Press **`Super+/`** to search and run shortcuts, or hold **`Super`** alone for 0.9 s to open it; it stays after you let go. Close it with `Esc`, a click away or a tap of **`Super`**. Press a shortcut while still holding **`Super`** and it closes as **`Super`** comes up. Disable `hold_super` if you prefer only the searchable panel. In a terminal, run `kuwai binds [word]`.
+## Find a shortcut
+
+- Hold **`Super`** for a moment, or press **`Super+/`**. Type what you want to do and press `Enter` to run it.
+- In a terminal, `kuwai binds screenshot` lists every shortcut with that word.
+- To change one, open **Settings → Shortcuts** with `Super+Ctrl+I`.
+
+Holding `Super` opens the panel after 0.9 seconds and it stays when you let go. Close it with `Esc`, a click away or a tap of `Super`. If you don't want that, run `kuwai feature hold_super off`.
 
 ## Customising shortcuts
 
@@ -48,6 +54,9 @@ Press **`Super+/`** to search and run shortcuts, or hold **`Super`** alone for 0
 | `Super+Alt+I` | Peek island details (in minimal mode) |
 | `Super+Alt+Shift+I` | Tuck/untuck the island |
 | `Super+Ctrl+Alt+I` | Toggle island rest style (minimal / everything) |
+| `Super+Alt+H` | Show the capsules the island has hidden |
+| `Super+Ctrl+Alt+Backspace` | Restart the island. Your windows stay open |
+| `Super+Ctrl+Alt+Z` | Note a frozen window, so a report can say when it happened |
 
 ## Wallpapers and screensavers
 
@@ -80,18 +89,24 @@ Press **`Super+/`** to search and run shortcuts, or hold **`Super`** alone for 0
 | `Super+Arrows` | Focus left / right / up / down |
 | `Super+Shift+Arrows` | Move window |
 | `Super+Alt+Arrows` | Resize window |
+| `Super+Alt+Scroll` | Narrower / wider window |
 | `Super+Ctrl+S` | Resize mode (`h/j/k/l` or arrows, `Shift` faster, `=`/`-` column width, `Enter`/`Esc` exit) |
 | `Super+Left Click` / `Super+Z` | Drag to move window |
 | `Super+Right Click` / `Super+X` | Drag to resize window |
-| `Super+1`…`0` | Switch workspace 1–10 on this screen (`Shift` moves window, `Alt` sends without following) |
-| Repeat `Super+1`…`0` | Close the scratchpad or console first. Otherwise focus the next screen showing or using that number, or its current workspace if no match exists. On one screen or with global workspaces, go back. |
-| `Super+Ctrl+Left` / `Right` | Previous / next workspace (`Shift` carries window) |
+| `Super+1…0` | Go to workspace 1–10 on this screen |
+| `Super+Shift+1…0` | Take the window to that workspace |
+| `Super+Alt+1…0` | Send the window there and stay |
+| Repeat `Super+1…0` | Close the scratchpad or console first. Otherwise focus the next screen showing or using that number, or its current workspace if no match exists. On one screen or with global workspaces, go back. |
+| `Super+Ctrl+Left` / `Right` | Previous / next workspace |
+| `Super+Ctrl+Shift+Left` / `Right` | Carry the window to the previous / next workspace |
 | `Super+Ctrl+Down` | First empty workspace on this screen |
-| `Super+Alt+Shift+H` / `L` | Previous / next busy workspace (also `Super+Scroll`) |
+| `Super+Alt+Shift+H` / `L` / `Super+Scroll` | Previous / next busy workspace |
 | `Super+Alt+L` | Cycle workspace layout (scrolling, dwindle, monocle, floating) |
+| `Super+Ctrl+Alt+L` | Switch this workspace between scrolling and split tiles |
 | `Super+S` / `Super+Shift+S` / `Super+Alt+S` | Toggle scratchpad / move window / send window (stay) |
 | `Super+\`` / `Super+Shift+\`` | Drop-down console / move window to console |
 | `Super+O` / `Super+Shift+O` | Minimise window / restore last minimised |
+| `Super+Alt+O` / `Super+Ctrl+Shift+O` | Pick a minimised window / restore all of them |
 | `Super+Alt+W` / `Super+Alt+Shift+W` | Picture-in-picture: next corner / other screen |
 | `Super+Ctrl+Shift+BackSpace` | Click a window to kill it |
 | `Super+Delete` | Quit Hyprland |
@@ -100,13 +115,16 @@ Press **`Super+/`** to search and run shortcuts, or hold **`Super`** alone for 0
 
 | Keys | Action |
 | --- | --- |
-| `Ctrl+Alt+Arrows` | Focus column left/right or window up/down (`Ctrl+Alt+Scroll` scrolls tape) |
+| `Ctrl+Alt+Arrows` | Focus column left/right or window up/down |
+| `Ctrl+Alt+Scroll` | Scroll the columns |
 | `Ctrl+Alt+=` / `-` | Wider / narrower column |
 | `Ctrl+Alt+C` / `X` | Next / previous preset column width |
 | `Ctrl+Alt+P` | Promote window to its own column |
 | `Ctrl+Alt+A` / `S` | Swap column left / right |
 | `Ctrl+Alt+F` | Fit active column |
 | `Super+Alt+E` | Fit all visible columns |
+| `Super+Alt+A` / `Super+Alt+Middle Click` | Fit every column of the workspace |
+| `Super+Middle Click` | Maximise the window, or put it back |
 | `Ctrl+Alt+Shift+F` | Scroll column into view |
 | `Super+Alt+Shift+E` | Grow column into free space |
 | `Super+Alt+Shift+G` | Hold the tape still on this workspace |
@@ -116,8 +134,9 @@ Press **`Super+/`** to search and run shortcuts, or hold **`Super`** alone for 0
 | `Super+Shift+,` / `Super+Shift+.` | Move the window to the previous / next screen |
 | `Super+Ctrl+,` / `Super+Ctrl+.` | Move this workspace's windows to the previous / next screen |
 | `Super+Alt+Tab` / `Super+Alt+Shift+Tab` | Next / previous monitor |
-| `Super+Ctrl+Alt+Left` / `Right` | Move window to the next screen on that side (`Shift` moves the workspace's windows) |
-| `Super+Ctrl+Alt+Up` / `Down` | Move window to the screen above or below (`Shift` moves the workspace's windows) |
+| `Super+Ctrl+Alt+Left` / `Right` | Move window to the next screen on that side |
+| `Super+Ctrl+Alt+Up` / `Down` | Move window to the screen above or below |
+| `Super+Ctrl+Alt+Shift+Arrows` | Move all of this workspace's windows to the screen on that side |
 
 ## Launching apps
 
@@ -126,9 +145,9 @@ Press **`Super+A`**, type **`>model`**, then filter by name or effort. Enter ope
 | Keys | Action |
 | --- | --- |
 | `Super+T` / `Super+Enter` | Terminal |
-| `Super+Shift+Enter` | Terminal in the focused terminal's folder (`kuwai-term`) |
+| `Super+Shift+Enter` | Terminal in the focused terminal's folder |
 | `Super+Ctrl+T` / `Super+Alt+T` | Drop-down terminal / floating terminal |
-| `Super+Alt+Enter` / `Super+Alt+Shift+Enter` | Claude Code / Codex in the focused folder (`kuwai-agent`) |
+| `Super+Alt+Enter` / `Super+Alt+Shift+Enter` | Claude Code / Codex in the focused folder |
 | `Super+E` | File manager |
 | `Super+Shift+E` | Find a file (Shiori) |
 | `Super+C` | Editor |
@@ -145,6 +164,11 @@ Screenshots are disabled while locked. With Reaper installed, Reaper takes these
 | `Super+Alt+P` | Screenshot region (no editor) |
 | `Super+Ctrl+P` | Screenshot a region and annotate |
 | `Super+Ctrl+K` | Reaper freeze-frame capture with window snapping |
+| `Super+Print` | Screenshot a page or window longer than the screen |
+| `Super+Shift+K` | Reaper capture pill |
+| `Super+Shift+Alt+K` | Copy text from the screen with Reaper |
+| `Super+Ctrl+Shift+K` | Recent Reaper captures and pins |
+| `Super+Alt+K` | Reaper studio |
 | `Super+Ctrl+Alt+P` | Screenshot active window |
 | `Super+Shift+Alt+P` | OCR region to clipboard |
 | `Super+Ctrl+Shift+P` | Screenshot current monitor |
@@ -155,10 +179,15 @@ Screenshots are disabled while locked. With Reaper installed, Reaper takes these
 | `Super+Ctrl+Alt+R` | Record region (press again to stop) |
 | `XF86AudioRaiseVolume` / `LowerVolume` / `Mute` | Output volume and mute |
 | `XF86AudioMicMute` / `Ctrl+Alt+M` | Toggle microphone mute (mute only while locked) |
-| `XF86AudioPlay` / `Prev` / `Next` (`Super+F7` / `F6` / `F8`) | Media play/pause, previous, next |
-| `XF86MonBrightnessUp` / `Down` (`F8` / `F7`) | Brightness (`Super+Alt+F7` toggles focused screen vs all screens) |
+| `XF86AudioPlay` / `Pause` / `Prev` / `Next` | Play or pause, previous, next |
+| `Super+F6` / `Super+F7` / `Super+F8` | Previous, play or pause, next |
+| `Super+Shift+M` | Name the song that is playing (Shazam) |
+| `XF86MonBrightnessUp` / `Down` | Brightness |
+| `F8` / `F7` | Brightness on keyboards without those keys |
+| `Super+Alt+F7` | Change brightness on this screen, or on all of them |
 | `Super+K` | Next keyboard layout (bound only when multiple layouts are configured) |
-| `Super+Alt+=` / `-` (`Alt+Shift+Scroll`) | Zoom in / out at cursor (`Alt+Shift+Middle Click` resets) |
+| `Super+Alt+=` / `-` / `Alt+Shift+Scroll` | Zoom in / out at the cursor |
+| `Alt+Shift+Middle Click` | Reset the zoom |
 
 ## Dictation (only when `voxtype` is installed, `hypr/kuwai/voxtype.lua`)
 
@@ -170,6 +199,8 @@ Screenshots are disabled while locked. With Reaper installed, Reaper takes these
 | `Super+Ctrl+D` / `Super+Shift+F23` | Start / stop dictation |
 | `Super+Shift+D` / `Esc` | Cancel active dictation |
 | `Super+Ctrl+Alt+D` | Recover the last cancelled dictation (kept 10 min in RAM) |
+| `Super+Ctrl+Z` | Undo the last dictation |
+| `Super+Ctrl+V` | Paste the last dictation again |
 | `Super+Ctrl+E` | Edit the current selection by voice |
 | `Super+Ctrl+Shift+D` | Teach a dictation correction |
 | `Super+Alt+D` | Open Voxtype Studio (if installed) |
@@ -177,7 +208,7 @@ Screenshots are disabled while locked. With Reaper installed, Reaper takes these
 ## Inside panels
 
 - **Mission Control (`Super+Tab`):** `←`/`→`/`↑`/`↓` or `Alt+h`/`j`/`k`/`l` pick a window (`↑` past the top row reaches the workspaces) · `Tab` / `Shift+Tab`, or `Super+Tab` / `Super+Shift+Tab` again, next / previous (hold `Super` and let go to go) · `Enter` go · type to search every workspace by title or app · `1`–`0` show that workspace (twice: go) · `Page Up`/`Page Down` previous / next workspace · `Shift+←`/`→` move the window a workspace over (the empty one included) · `Shift+1`–`0` move it to that workspace · `Delete` / `Ctrl+W` close it · `Esc` clear search, then close where you were. Pointer: click goes · middle-click closes · drag a window onto a workspace (or `+`) to move it there.
-- **Island section strip:** `Alt+1` Agents · `Alt+2` Usage · `Alt+3` System · `Alt+4` Cleanup.
+- **Island section strip:** `Alt+1` Notifications · `Alt+2` Agents · `Alt+3` Usage. In System, `Alt+1` System · `Alt+2` Cleanup.
 - **Notification Centre:** type to search · `↑`/`↓` select · `Enter` open · `Delete` dismiss · `←`/`→` fold/expand group · `Tab` filter · `Ctrl+Tab` switch tab · `Ctrl+D` DND · `Ctrl+Z` undo clear · `Esc` clear search then close.
 - **Clipboard (`Super+V`):** `↑`/`↓`/`←`/`→` move · `Enter` paste into previous window · `Shift+Enter` copy · `Space` Quick Look · `Ctrl+E` edit · `Ctrl+P` pin · `Ctrl+O` OCR (in its text: `J` join lines · `Ctrl+F` find, `Enter`/`Shift+Enter` next/previous) · `Ctrl+K` actions · `Ctrl+X` / `Shift+Delete` delete (`Ctrl+Z` undo) · `Ctrl+H` reveal masked secret · `Alt+1`–`9` paste nth item.
 - **Settings (`Super+Ctrl+I`):** `↑`/`↓` switch section · type (or `/` / `Ctrl+F`) to search every setting · `Tab` / `Shift+Tab` walk controls · `Esc` clear search then close.

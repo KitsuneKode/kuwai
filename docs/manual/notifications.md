@@ -25,9 +25,9 @@ In the default **One place** mode, chat alerts that can be replied to peek from 
 - `kuwai notifs dnd-off` clears both Focus/DND and any stuck screen-share mute.
 - Only **critical** notifications break through Do Not Disturb.
 
-## GitHub and Gmail feeds (`kuwai-feeds`)
+## GitHub and Gmail feeds
 
-`kuwai-feeds` (`systemd/kuwai-feeds.service`) is **off by default**. Enable it during install (`--feeds`) or later with `kuwai collect feeds on`.
+They are **off by default**. Turn them on during install (`--feeds`) or later with `kuwai collect feeds on`.
 
 - **GitHub:** polls notifications through your existing `gh` CLI login using `If-Modified-Since` (unchanged polls do not consume rate-limit quota). Review requests, mentions, assignments, and failed CI peek from the notch; comments toast; bots stay quiet in the centre unless a check fails.
 - **Gmail:** connects over IMAP IDLE (push, no polling) for unread, important Primary mail. Run `kuwai feeds gmail-setup` to store your Gmail address and app password in the system keyring (`secret-tool`). Remove it with `kuwai feeds gmail-forget`.
@@ -52,4 +52,4 @@ Check feed health with `kuwai feeds status` and follow logs with `kuwai feeds lo
 
 - Run `kuwai doctor` to verify `org.freedesktop.Notifications` is owned by `qs` (not `dunst` or empty) and that DND is off.
 - If a chat app such as ZapZap stops notifying after a shell crash or outage, run `kuwai restart` and then restart the app.
-- Send a test notification directly over D-Bus without libnotify: `bin/kuwai-notify -a test "Title" "Body"`, or stress-test with `bin/kuwai-fixture notifs one`.
+- Send yourself a test: `notify-send "Hello"`.
