@@ -1,16 +1,13 @@
-# Other agent desktops, 2026-12-23
+# Agent workflows on 23 December 2026
 
-From search summaries of public pages and reviews, not tried here. Rex has its own notes in
-`inspiration/rex-video/NOTES.md`, Omarchy in `AGENT-NATIVE-AND-OMARCHY-PLUGINS.md`.
+This comparison uses the makers’ public descriptions. Only kuwai was exercised locally.
 
-| Who | Does better than kuwai | Next for kuwai |
-|---|---|---|
-| [cmux](https://github.com/manaflow-ai/cmux) (Mac) | The pane that waits has a coloured ring; the sidebar has the pull request and the open ports; the browser beside the agent can be driven by it | Mark the waiting window itself, not only the capsule |
-| [Herdr](https://github.com/ogulcancelik/herdr) (terminal) | Works out agent states with nothing to set up; sessions go on after you detach, and open again over SSH | Agents on another machine in the same list |
-| [Vibe Island](https://www.vibeisland.app/) (Mac) | Allow and Deny in the notch; names 25 to 30 agents | Allow and Deny for a hook-only agent whose hook can answer |
-| Rex | Mute one agent; asks before closing a busy one | Mute one agent |
-| Omarchy | One place for plugins, with a check before they load | Nothing new for agents |
+| Product | What the maker shows | What kuwai adopts | Remaining gap |
+|---|---|---|---|
+| [Rex](https://www.superlogical.com/rex/docs/what-is-rex) | A terminal server keeps sessions when clients disconnect and restores the layout on restart. | An agent desktop keeps running when its viewer closes. | No cross-machine reconnect or restored session history after reboot. |
+| [Herdr](https://herdr.dev/) | One inbox groups agents by who needs attention, including machines reached over SSH. | One session per explicit thread, pane or hook identity. Show its project and branch. | No remote agent inbox or worker hierarchy. |
+| [cmux](https://cmux.com/) | A notification ring identifies the pane that needs attention. Terminals and browser panes share a workspace. | A notice opens the matching pane, thread or unambiguous local window. | No browser beside the terminal or persistent ring on the affected window. |
+| [Vibe Island](https://vibeisland.app/guides/approve-ai-agent-permissions-from-notch/) | The notch names the tool and session, with permission controls in place. | The request names the caller, action, scope and duration. One approval binds the private session and a separate confirmation binds a specific control change. | A reporting-only hook cannot relay an answer. |
+| [Omarchy](https://omarchy.org/manual/development-tools/) | The desktop menu offers command-line agents and development tools. | Installed agents appear together in Software Update, grouped by installation. | Hook setup and adding new agents still use commands. |
 
-What none of those summaries mentions, and kuwai has: a private desktop an agent
-works on that stops the moment you touch it, and an approval bound to what was
-on screen when it was asked for.
+For the capabilities each integration actually reports, see [agent states](../states/agents.md).
