@@ -307,11 +307,11 @@ FocusScope {
             steps: ["Pick “Follow desktop” or any wallpaper for the lock and login screens.", "Toggle Lock screen / Login screen under the preview to check clock contrast.", "Press Space (or Open preview) to open a safe full-window preview · Esc closes."],
             cmd: "kuwai-themes lockwall ~/Pictures/lock-frame.jpg",
             folder: home + "/.config/hyde/themes/" + (info.current || "") + "/wallpapers",
-            worth: "A dark, calm upper centre keeps the clock crisp without shading." } : { title: "Lock & login wallpaper",
+            worth: "A dark, calm upper center keeps the clock crisp without shading." } : { title: "Lock & login wallpaper",
             steps: ["Pick “Follow desktop” or any wallpaper for the lock and login screens.", "Toggle Lock screen / Login screen under the preview to check clock contrast.", "Press Space (or Open preview) to open a safe full-window preview · Esc closes."],
             cmd: "kuwai-look lockwall ~/Pictures/lock-frame.jpg",
             folder: home + "/Pictures/wallpapers",
-            worth: "A dark, calm upper centre keeps the clock crisp without shading." },
+            worth: "A dark, calm upper center keeps the clock crisp without shading." },
         live: { title: "Add a live wallpaper",
             steps: ["Any video works (MP4/WebM); slow and dark looks best.", "kuwai makes it loop without a seam and sizes it for your screens.", "Wallpaper Engine videos: kuwai-wall import <workshop folder>."],
             cmd: "kuwai wall add ~/Videos/clip.mp4 \"name\"",
@@ -342,6 +342,7 @@ FocusScope {
         ? info.themes.slice().sort((a, b) => (favs.includes(b.name) - favs.includes(a.name)) || a.name.toLowerCase().localeCompare(b.name.toLowerCase()))
         : info.wallpapers
     property bool favsOnly: false
+    readonly property bool bare: mode === "themes" && listed && !loading && baseItems.length === 0
     readonly property var items: {
         const q = searchQuery.trim().toLowerCase();
         const base = favsOnly && mode === "themes" ? baseItems.filter(it => favs.includes(it.name)) : baseItems;
@@ -678,14 +679,14 @@ FocusScope {
         }
         Ui.Button {
             id: guideBtn
-            visible: !picker.showPacks
+            visible: !picker.showPacks && (picker.guide || !picker.bare) && !searchBox.tight
             height: Theme.sp(30); size: Theme.tSub
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
             text: picker.guide ? "Done" : "How to add"
             onClicked: picker.guide = !picker.guide
         }
         Ui.Button {
-            visible: picker.mode === "wallpapers"
+            visible: picker.mode === "wallpapers" && (picker.showPacks || !picker.searchOpen)
             height: Theme.sp(30); size: Theme.tSub
             anchors { right: picker.showPacks ? parent.right : guideBtn.left; rightMargin: picker.showPacks ? 0 : Theme.s2; verticalCenter: parent.verticalCenter }
             text: picker.showPacks ? "Back to wallpapers" : "Get more"
@@ -710,9 +711,12 @@ FocusScope {
             size: Theme.tBody; weight: Theme.wMedium; color: Theme.textSecondary
         }
         Rectangle {
+            id: searchBox
+            readonly property real space: guideBtn.x - Theme.s2 * 2 - tabs.x - tabs.width
+            readonly property bool tight: visible && space < Theme.sp(120)
             visible: picker.searchOpen && picker.listed
-            anchors { right: favPill.visible ? favPill.left : guideBtn.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
-            width: Theme.sp(210); height: Theme.sp(30); radius: Theme.r2
+            anchors { right: tight ? parent.right : favPill.visible ? favPill.left : guideBtn.left; rightMargin: tight ? 0 : Theme.s2; verticalCenter: parent.verticalCenter }
+            width: tight ? Math.min(Theme.sp(210), parent.width - tabs.x - tabs.width - Theme.s2) : Math.min(Theme.sp(210), space - (favPill.visible ? favPill.width + Theme.s2 : 0)); height: Theme.sp(30); radius: Theme.r2
             color: Theme.pill
             border.width: 1; border.color: searchInput.activeFocus ? Theme.accent : Theme.edge(2)
             TextInput {
@@ -720,7 +724,7 @@ FocusScope {
                 anchors { fill: parent; leftMargin: Theme.s2; rightMargin: Theme.s2 }
                 verticalAlignment: TextInput.AlignVCenter
                 color: Theme.textPrimary; selectionColor: Theme.accent; selectedTextColor: Theme.accentInk
-                font.family: Theme.fontUi; font.pixelSize: Theme.tSub
+                font.family: Theme.fontUi; font.pixelSize: Theme.sp(Theme.tSub)
                 text: picker.searchQuery
                 activeFocusOnTab: true
                 Accessible.role: Accessible.EditableText
@@ -790,23 +794,7 @@ FocusScope {
             }
         }
     }
-    Column {
-        visible: !picker.showPacks && !picker.loading && picker.listed && picker.items.length === 0
-        anchors.centerIn: grid
-        width: grid.width - 40
-        spacing: 6
-        Label {
-            width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
-            text: picker.info.hyde === false ? "Themes and wallpapers come from HyDE, which isn't installed"
-                : picker.mode === "themes" ? (picker.favsOnly ? "No favourites match" : "No themes found") : picker.useLook ? "No wallpapers yet" : "This theme has no wallpapers of its own"
-            size: Theme.tSub; weight: Theme.wSemibold; color: Theme.textSecondary
-        }
-        Label {
-            width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
-            text: picker.info.hyde === false ? "Live wallpapers and screensavers (their tabs) work without it." : picker.favsOnly ? "Favourites (top right) shows every theme." : "How to add (top right) shows where they go."
-            size: Theme.tFootnote; color: Theme.textTertiary
-        }
-    }
+    ThemeEmpty { picker: picker; grid: grid }
 
     ScrollFade { flickable: grid; active: !picker.showPacks }
 

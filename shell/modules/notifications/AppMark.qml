@@ -23,7 +23,8 @@ Item {
         Image {
             anchors.fill: parent
             source: Theme.mark(mark.sources[mark.at])
-            sourceSize: Qt.size(40, 40)
+            sourceSize: Qt.size(Math.ceil(mark.width * 2), Math.ceil(mark.width * 2))
+            fillMode: Image.PreserveAspectCrop
             asynchronous: true
             smooth: true
             mipmap: true

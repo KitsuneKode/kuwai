@@ -18,6 +18,7 @@ Item {
     readonly property string applied: picker.mode === "lock" ? picker.lockBadge(modelData)
         : isCurrent ? "In use" : picker.mode === "wallpapers" && !picker.wallTarget && modelData.path
         ? Object.keys(picker.info.screenWallpapers || {}).filter(s => picker.info.screenWallpapers[s] === modelData.path).join(", ") : ""
+    readonly property color groundInk: modelData.bg ? Theme.inkOver(modelData.bg) : Theme.textSecondary
     width: gallery.cellWidth; height: gallery.cellHeight
     Accessible.role: Accessible.ListItem
     Accessible.name: picker.displayName(card.modelData)
@@ -48,7 +49,7 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 name: "palette"
                 size: Theme.glyphS
-                color: Theme.textSecondary
+                color: card.groundInk
             }
             Label {
                 width: parent.width
@@ -58,7 +59,7 @@ Item {
                 elide: Text.ElideRight
                 text: "Downloads on first use"
                 size: Theme.tCaption
-                color: Theme.textSecondary
+                color: card.groundInk
             }
         }
         ProgressiveImage {

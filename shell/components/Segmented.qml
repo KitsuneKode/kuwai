@@ -178,6 +178,11 @@ Rectangle {
         if (snap) { px.snap(currentItem.x); pw.snap(currentItem.width); }
         else { px.target = currentItem.x; pw.target = currentItem.width; }
     }
+    Connections {
+        target: seg.currentItem
+        function onXChanged() { seg.place(px.settled && pw.settled); }
+        function onWidthChanged() { seg.place(px.settled && pw.settled); }
+    }
     Spring { id: px; tier: Theme.springModerate; epsilon: 0.25 }
     Spring { id: pw; tier: Theme.springModerate; epsilon: 0.25 }
 

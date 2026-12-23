@@ -382,7 +382,7 @@ FocusScope {
                                 color: SystemStats.tempTone(SystemStats.cpuTemp) === "hot" ? Theme.red : SystemStats.tempTone(SystemStats.cpuTemp) === "warm" ? Theme.orange : Theme.textSecondary
                             }
                         }
-                        Label { text: SystemStats.fans.length ? "Fans " + SystemStats.fans.join(" · ") + " rpm" : ""; size: Theme.tFootnote; color: Theme.textTertiary }
+                        Label { visible: SystemStats.fans.length > 0; text: "Fans " + SystemStats.fans.join(" · ") + " rpm"; size: Theme.tFootnote; color: Theme.textTertiary }
                     }
                     // One bar per thread, narrower when there are many (32
                     // threads at 14 px ran out of the card).
@@ -392,7 +392,7 @@ FocusScope {
                         spacing: 4
                         HoverHandler { id: barsHover }
                         readonly property real room: col.width - 28 - cpuSummary.width - parent.spacing
-                        readonly property real barW: Math.max(3, Math.min(14, (room + spacing) / Math.max(1, SystemStats.cores.length) - spacing))
+                        readonly property real barW: Math.max(3, Math.min(Theme.sp(Theme.s5 + Theme.s3), (room + spacing) / Math.max(1, SystemStats.cores.length) - spacing))
                         Repeater {
                             model: SystemStats.cores.length
                             Item {
@@ -435,7 +435,7 @@ FocusScope {
                 }
                 Label {
                     width: parent.width
-                    text: SystemStats.performanceLine || (SystemStats.cores.length ? SystemStats.cores.length + " threads · " + sys.curveSpan.toLowerCase() : "Reading CPU activity…")
+                    text: SystemStats.performanceLine || (SystemStats.cores.length ? SystemStats.cores.length + " threads" : "Reading CPU activity…")
                     size: Theme.tFootnote; color: Theme.textSecondary; tabular: true
                     elide: Text.ElideRight
                 }

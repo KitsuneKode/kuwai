@@ -269,7 +269,7 @@ def test_an_agent_whose_process_ended_leaves_at_once(tmp_path: Path) -> None:
     assert json.loads(run_hook(["list"], env).stdout) == []
 
 
-def test_an_agent_t3_started_is_left_to_t3(tmp_path: Path) -> None:
+def test_an_agent_t3_started_by_its_prompt_or_process_is_left_to_t3(tmp_path: Path) -> None:
     env = make_env(tmp_path)
     tagged = json.dumps({"hook_event_name": "sessionStart", "conversation_id": "sub-1",
                          "prompt": "<t3_code_orchestration_instructions>do x</t3_code_orchestration_instructions> Fix it"})

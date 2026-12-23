@@ -512,8 +512,9 @@ FocusScope {
         }
         Ui.EmptyState {
             visible: kura.hits.length === 0 && !kura.waiting
-            anchors.centerIn: parent
-            width: Math.min(parent.width - Theme.s5 * 2, Theme.sp(320))
+            x: (kura.width - width) / 2 - body.x
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(kura.width - Theme.s5 * 2, Theme.sp(320))
             icon: Kura.phase === "missing" ? "files" : kura.failed ? "warning" : "magnifying-glass"
             title: Kura.phase === "missing" ? "File search isn’t available"
                  : Kura.problem ? "Search failed"
@@ -783,6 +784,7 @@ FocusScope {
             height: Theme.sp(22)
             clip: true
             hints: kura.failed ? [["↩", "Start it again"], ["esc", "Back"]]
+                : kura.hits.length === 0 && !kura.waiting ? (kura.recents ? [["⌥1–" + K.SCOPES.length, "Filter"], ["esc", "Back"]] : [["esc", "Back"]])
                 : Theme.textScale >= 1.5
                 ? [["↩", "Open"], ["space", "Look"], ["esc", "Back"]]
                 : kura.recents ? [["↩", kura.sel && !kura.sel.onDisk ? "Copy" : "Open"], ["⇧↩", "Show in folder"], ["space", "Look"], ["⌥1–" + K.SCOPES.length, "Filter"], ["tab", kura.grid ? "List" : "Grid"], ["esc", "Back"]]

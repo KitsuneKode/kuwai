@@ -41,6 +41,16 @@ Column {
     required property var center
     property var device: null
     property bool open: false
+    property var stage: null
+    readonly property bool radio: stage ? stage.on !== false : Networking.wifiEnabled
+    readonly property bool present: stage ? stage.adapter !== false : !!device
+    readonly property var around: (stage ? stage.networks || [] : device ? device.networks.values : []).filter(n => n && n.name)
+    Component.onCompleted: {
+        if (!stage) return;
+        scanStale = !!stage.stale;
+        failed = stage.failed || {};
+        asking = around.find(n => n.name === stage.asking) || null;
+    }
 
     width: parent ? parent.width : 0
     spacing: 2
@@ -58,27 +68,35 @@ Column {
 
     // States: off · scanning · none found (after 8 s, with a rescan) · no
     // match for the search · the list. "Scanning…" used to stay forever.
-    readonly property int found: device ? device.networks.values.filter(n => n && n.name).length : 0
+    readonly property int found: around.length
     property bool scanStale: false
     onFoundChanged: if (found > 0) scanStale = false
-    Timer { interval: 8000; running: wifi.open && Networking.wifiEnabled && wifi.found === 0 && !wifi.scanStale; onTriggered: wifi.scanStale = true }
+    Timer { interval: 8000; running: wifi.open && !wifi.stage && wifi.radio && wifi.found === 0 && !wifi.scanStale; onTriggered: wifi.scanStale = true }
     function rescan() {
         if (!device) return;
         scanStale = false;
         device.scannerEnabled = false;
         Qt.callLater(() => { if (wifi.device) wifi.device.scannerEnabled = true; });
     }
-    readonly property string status: !Networking.wifiEnabled ? "Wi‑Fi is off"
-        : !device ? "No Wi‑Fi adapter"
-        : found === 0 ? (scanStale ? "None found" : "Scanning…")
+    readonly property string status: !radio ? "Wi‑Fi is off"
+        : !present ? "No Wi‑Fi adapter"
+        : found === 0 ? (scanStale ? "None found" : "Looking for networks…")
         : networks.length === 0 ? "No match" : ""
 
     Binding { target: wifi.device; property: "scannerEnabled"; value: true; when: wifi.device !== null && wifi.open }
 
-    readonly property var networks: (device ? device.networks.values : [])
-        .filter(n => n && n.name && center.matchesText(n.name))
+    readonly property var networks: around
+        .filter(n => center.matchesText(n.name))
         .sort((a, b) => (b.connected - a.connected) || (b.known - a.known) || (b.signalStrength - a.signalStrength))
     function secured(n) { return n.security !== WifiSecurityType.Open && n.security !== WifiSecurityType.Owe; }
+    function whyNot(reason) {
+        switch (reason) {
+        case ConnectionFailReason.NoSecrets: return "Check the password and try again";
+        case ConnectionFailReason.WifiAuthTimeout: return "The network took too long to answer";
+        case ConnectionFailReason.WifiNetworkLost: return "The network went out of range";
+        default: return "The network didn't let this computer in";
+        }
+    }
     function bars(s) { return s > 0.75 ? "wifi-high" : s > 0.5 ? "wifi-medium" : s > 0.25 ? "wifi-low" : "wifi-none"; }
     function join(n) {
         failed = Object.assign({}, failed, { [n.name]: "" });
@@ -115,8 +133,17 @@ Column {
         }
     }
 
+    SkeletonRows {
+        visible: wifi.radio && wifi.present && wifi.found === 0 && !wifi.scanStale
+        width: wifi.width
+        count: 3
+        rowH: Theme.sp(38)
+        mark: Theme.sp(Theme.glyphM)
+        inset: 10
+        lines: [Theme.sp(120)]
+    }
     Repeater {
-        model: SettledModel { source: Networking.wifiEnabled ? wifi.networks.slice(0, 12) : []; comparisonMode: ObjectComparison.Identity }
+        model: SettledModel { source: wifi.radio ? wifi.networks.slice(0, 12) : []; comparisonMode: ObjectComparison.Identity }
 
         Item {
             id: row
@@ -127,14 +154,15 @@ Column {
             onAskingChanged: if (asking) wifi.askingRow = row
             readonly property string why: wifi.failed[net.name] || ""
             width: wifi.width
-            height: Theme.sp(38) + (asking ? Theme.sp(44) : 0) + (why ? Theme.sp(18) : 0)
+            height: Theme.sp(38) + (asking ? Theme.sp(44) : 0) + (why ? whyLabel.height + Theme.s1 : 0)
+            readonly property real textX: strength.x + strength.width + Theme.s2 + 2
             Behavior on height { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.reflowMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
             clip: true
 
             Connections {
-                target: row.net
+                target: wifi.stage ? null : row.net
                 function onConnectionFailed(reason) {
-                    wifi.failed = Object.assign({}, wifi.failed, { [row.net.name]: ConnectionFailReason.toString(reason) });
+                    wifi.failed = Object.assign({}, wifi.failed, { [row.net.name]: wifi.whyNot(reason) });
                     if (reason === ConnectionFailReason.NoSecrets) wifi.asking = row.net;
                 }
                 function onConnectedChanged() { if (row.net.connected && wifi.asking === row.net) wifi.asking = null; }
@@ -195,7 +223,8 @@ Column {
                 spacing: 8
                 Label {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: row.busy ? "Joining…"
+                    text: row.net.state === ConnectionState.Disconnecting ? "Disconnecting…"
+                        : row.busy ? "Joining…"
                         : row.net.connected ? (row.lit ? "" : "Connected")
                         : row.net.known && !row.lit ? "Saved" : ""
                     visible: text !== ""
@@ -234,19 +263,22 @@ Column {
             }
 
             Label {
+                id: whyLabel
                 visible: row.why !== ""
-                x: 37; y: Theme.sp(36)
-                text: "Couldn't join: " + row.why
+                x: row.textX; y: Theme.sp(36)
+                width: parent.width - x - Theme.s2
+                wrapMode: Text.Wrap
+                text: row.why
                 size: Theme.tFootnote
-                color: Theme.red
+                color: Theme.redText
             }
 
             // Password, inline under the network it's for.
             Rectangle {
                 visible: row.asking
-                x: 37
-                y: Theme.sp(38) + (row.why ? Theme.sp(18) : 0) + 4
-                width: parent.width - 37 - 4
+                x: row.textX
+                y: Theme.sp(38) + (row.why ? whyLabel.height + Theme.s1 : 0) + 4
+                width: parent.width - x - 4
                 height: Theme.sp(34)
                 radius: 10
                 color: Theme.wash(2)
@@ -287,7 +319,7 @@ Column {
                         wifi.asking = null;
                         wifi.center.ui.search.forceActiveFocus();
                     }
-                    Label { id: joinLabel; anchors.centerIn: parent; text: "Join"; size: Theme.tSub; weight: Theme.wSemibold }
+                    Label { id: joinLabel; anchors.centerIn: parent; text: "Join"; size: Theme.tSub; weight: Theme.wSemibold; color: psk.text.length >= 8 ? Theme.accentInk : Theme.textPrimary }
                     MouseArea { id: joinArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: joinBtn.join() }
                     activeFocusOnTab: true
                     FocusRing { cornerRadius: joinBtn.radius }

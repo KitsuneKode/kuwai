@@ -31,7 +31,7 @@ Rectangle {
         Column {
             anchors.verticalCenter: parent.verticalCenter
             width: Theme.sp(52)
-            Label { text: Dates.shortDate(today.now).split(/[, ]+/)[0]; size: Theme.tFootnote; weight: Theme.wSemibold; color: Theme.red }
+            Label { text: Dates.shortDate(today.now).split(/[, ]+/)[0]; size: Theme.tFootnote; weight: Theme.wSemibold; color: Theme.redText }
             Label { text: String(new Date(today.now).getDate()); size: Theme.tTitle2; weight: Theme.wSemibold; color: Theme.textPrimary; tabular: true }
         }
         Rectangle { width: 1; height: parent.height - Theme.s4; anchors.verticalCenter: parent.verticalCenter; color: Theme.wash(1) }

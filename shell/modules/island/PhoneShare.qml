@@ -110,11 +110,8 @@ Column {
         else if (!nav.path.enter(true)) card.forceActiveFocus();
     }
     onStageChanged: if (stage) Qt.callLater(focusFirst)
+    readonly property alias keys: nav
     PanelKeys { id: nav; scope: card }
-    Keys.onPressed: e => {
-        if (e.key === Qt.Key_Escape) { card.closed(); e.accepted = true; }
-        else e.accepted = nav.handle(e, card.Window.window);
-    }
     Process {
         id: worker
         command: ["setpriv", "--pdeathsig", "KILL", "--", "python3", Island.shelfHelper, "phone"]

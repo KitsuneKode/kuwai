@@ -92,7 +92,7 @@ FocusScope {
                         id: powerTitle
                         anchors { left: parent.left; right: modePill.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
                         spacing: Theme.s1 / 2
-                        Label { text: "Power & Thermal"; size: Theme.tFootnote; weight: Theme.wMedium; color: Theme.textTertiary }
+                        Label { text: "Power & thermal"; size: Theme.tFootnote; weight: Theme.wMedium; color: Theme.textTertiary }
                         Label {
                             text: (PowerMode.sitLabel ? PowerMode.sitLabel + " · " : "") + (gv.sched && gv.sched.name ? gv.sched.name : "EEVDF")
                             size: Theme.tSub
@@ -276,14 +276,14 @@ FocusScope {
                     height: Theme.sp(20)
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "Active GPU Processes"
+                        text: "Using the GPU"
                         size: Theme.tFootnote
                         weight: Theme.wMedium
                         color: Theme.textTertiary
                     }
                     Label {
                         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                        text: gv.nvAsleep ? "dGPU asleep" : gv.procs.length ? gv.procs.length + " active" : "Idle"
+                        text: gv.nvAsleep ? "dGPU asleep" : gv.procs.length ? gv.procs.length + " active" : PowerProbe.ready || PowerProbe.failed ? "Idle" : ""
                         size: Theme.tCaption
                         tabular: true
                         color: Theme.textTertiary

@@ -143,18 +143,20 @@ Singleton {
             scanPaused = false;
             retryCount = 0;
         }
-        syncScan();
     }
     function syncScan() {
         if (!adapter || !wantScan) {
             retryScan.stop();
             scanTimeout.stop();
             pendingStart = false;
-            if (!adapter || adapter.discovering) ownedStart = false;
-            if (adapter && adapter.discovering) adapter.discovering = false;
+            if (!adapter) ownedStart = false;
+            else if (adapter.discovering && ownedStart) {
+                ownedStart = false;
+                adapter.discovering = false;
+            }
             return;
         }
-        if (!adapter.discovering) {
+        if (!adapter.discovering && !pendingStart) {
             pendingStart = true;
             ownedStart = true;
             adapter.discovering = true;
@@ -172,7 +174,7 @@ Singleton {
         scanPaused = false;
         retryCount = 0;
         pendingStart = false;
-        if (adapter.discovering) {
+        if (adapter.discovering && ownedStart) {
             ownedStart = false;
             adapter.discovering = false;
         }

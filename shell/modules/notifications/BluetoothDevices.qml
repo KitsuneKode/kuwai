@@ -221,7 +221,7 @@ Item {
                     if (ic.indexOf("audio") >= 0) return "headphones";
                     return "bluetooth";
                 }
-                size: Theme.glyphM
+                size: Theme.sp(Theme.glyphM)
                 color: row.dev.connected ? Theme.accent : Theme.textSecondary
             }
             title: bt.label(row.dev)
@@ -400,7 +400,7 @@ Item {
             width: parent.width
             height: Theme.sp(22)
             Row {
-                anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                anchors { left: parent.left; leftMargin: 4; verticalCenter: parent.verticalCenter }
                 spacing: Theme.s2
                 Section { anchors.verticalCenter: parent.verticalCenter; text: "Nearby" }
                 Rectangle {

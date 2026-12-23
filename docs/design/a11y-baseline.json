@@ -1,7 +1,7 @@
 {
   "totals": {
     "unnamed_interactive": 0,
-    "adhoc_keys": 155
+    "adhoc_keys": 154
   },
   "files": {
     "shell-auth/components/RaisedButton.qml": {
@@ -233,9 +233,6 @@
       "adhoc_keys": 2
     },
     "shell/modules/lock/LockIsland.qml": {
-      "adhoc_keys": 1
-    },
-    "shell/modules/lock/LockMedia.qml": {
       "adhoc_keys": 1
     },
     "shell/modules/lock/LockView.qml": {

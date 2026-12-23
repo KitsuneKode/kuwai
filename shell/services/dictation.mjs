@@ -39,7 +39,7 @@ const TARGETS = [
 ];
 /** @type {[string, string, string][]} */
 const EDGES = [
-    ["aurora", "Aurora", "A soft glow all round the window, with waves of colour that rise with your voice, like the ring's"],
+    ["aurora", "Aurora", "A soft glow all round the window, with waves of color that rise with your voice, like the ring's"],
     ["trace", "Line", "A thin line round the window's edge that ripples into a wave as you speak"],
     ["halo", "Wave", "A glow under the window and up its sides whose edge rises and falls with your voice"]
 ];

@@ -602,7 +602,7 @@ Item {
         }
     }
 
-    Keys.forwardTo: [presses]
+    Keys.forwardTo: talking ? [] : [presses]
     PressKeys { id: presses; arrows: true }
     Keys.onPressed: e => {
         if (e.key === Qt.Key_Z && (e.modifiers & Qt.ControlModifier)) {
@@ -610,6 +610,8 @@ Item {
         } else if (e.key === Qt.Key_Escape && shelf.open) {
             shelf.close();
             e.accepted = true;
+        } else if (shelf.talking && phoneLoader.item) {
+            e.accepted = phoneLoader.item.keys.handle(e);
         }
     }
 }

@@ -6,6 +6,7 @@ Item {
     property int seconds: 0
     signal edited(int seconds)
     signal accepted()
+    property int rows: 5
     readonly property real rowH: Theme.sp(36)
     readonly property var hours: Array.from({ length: 24 }, (_, i) => String(i))
     readonly property var sixty: Array.from({ length: 60 }, (_, i) => String(i).padStart(2, "0"))
@@ -15,7 +16,7 @@ Item {
         { key: "s", unit: "s", name: "Seconds", model: sixty }
     ]
     implicitWidth: Theme.sp(300)
-    implicitHeight: rowH * 5
+    implicitHeight: rowH * rows
 
     function partsOf(secs) {
         const t = Math.max(0, Math.round(secs));
@@ -63,8 +64,8 @@ Item {
                     id: picker
                     anchors.fill: parent
                     inkWidth: Theme.sp(48)
-                    inkX: unitLabel.x - Theme.s1 - inkWidth
-                    rowH: dw.rowH
+                    inkX: unitLabel.x - Theme.s2 - inkWidth
+                    rowH: dw.rowH; rows: dw.rows
                     model: col.modelData.model
                     loop: true
                     name: col.modelData.name
