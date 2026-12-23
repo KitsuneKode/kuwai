@@ -78,8 +78,6 @@ SettingsGroup {
                         Behavior on opacity { NumberAnimation { duration: Theme.hoverMs } }
                     }
                     MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: Account.pick(thumb.modelData.path) }
-                    Keys.onReturnPressed: Account.pick(modelData.path)
-                    Keys.onSpacePressed: Account.pick(modelData.path)
                     Accessible.role: Accessible.Button
                     Accessible.name: "Use " + modelData.name
                     Accessible.onPressAction: Account.pick(modelData.path)
