@@ -128,3 +128,26 @@ def test_promote_runs_the_gate_on_the_commit_it_fast_forwards_to():
     assert promote.index('head=$(git -C "$dev" rev-parse HEAD)') < gate < promote.index('merge --ff-only --quiet "$head"')
     assert promote.count('head=$(') == 1
     assert '--force ]; then\n            echo "kuwai: --force: tests not run"' in promote
+
+
+@pytest.mark.skipif(not shutil.which("bun"), reason="needs bun")
+def test_a_flaky_test_does_not_start_the_others_over(tmp_path):
+    body = ("import os\n\ndef test_timing():\n    mark = os.environ['KG_MARK']\n"
+            "    if not os.path.exists(mark):\n        open(mark, 'w').close()\n        assert False\n\n\n"
+            "def test_counted():\n    with open(os.environ['KG_MARK'] + '.runs', 'a') as f:\n        f.write('x')\n")
+    repo = gate_repo(tmp_path, body)
+    r = run_gate(repo, tmp_path)
+    assert r.returncode == 0, r.stdout
+    assert (tmp_path / "mark.runs").read_text() == "x"
+
+
+def test_a_busy_machine_is_given_more_time(monkeypatch):
+    from importlib.machinery import SourceFileLoader
+    from importlib.util import module_from_spec, spec_from_loader
+    loader = SourceFileLoader("kuwai_gate", str(GATE))
+    gate = module_from_spec(spec_from_loader("kuwai_gate", loader))
+    loader.exec_module(gate)
+    monkeypatch.setattr(gate.os, "cpu_count", lambda: 16)
+    for load, secs in ((0.0, 900), (16.0, 900), (32.0, 1800), (500.0, 3600)):
+        monkeypatch.setattr(gate, "load", lambda load=load: load)
+        assert gate.patience() == secs

@@ -12,7 +12,7 @@ is tested is exactly the commit, not the working tree. In order:
               check of hypr/ and greeter/ is tests/test_launch_scopes.py, in pytest)
   bun         bun test ./tests ./shell
   pytest      every pytest file under tests/ but the installer's (LEFT_OUT below), dealt into
-              JOBS shards (KUWAI_GATE_JOBS) that run side by side, each with -x and a short
+              JOBS shards (KUWAI_GATE_JOBS) that run side by side, with more time on a busy machine and a short
               --basetemp under the clone’s parent. tests/install/ (2.5 min serially), tests/fresh/ and
               tests/cleanroom/ cover install.sh, which promote never runs; they still run when
               their files, or a file their tests are named after, changed since STABLE_REV
@@ -205,27 +205,28 @@ def failed_ids(out):
     return re.findall(r"^(?:FAILED|ERROR) (\S+?)(?: - .*)?$", out, re.M)
 
 
+def patience():
+    return round(900 * max(1.0, min(4.0, load() / (os.cpu_count() or 1))))
+
+
 def shard(i, files, tree, env, tmp):
-    base = [sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", "-rfE"]
-    deselect = []
-    passed = 0
-    while True:
-        rc, out = run([*base, f"--basetemp={tmp}/p{i}", *files, *[a for d in deselect for a in ("--deselect", d)]], tree, 900, env)
-        if rc in (0, 5):
-            passed = sum(int(n) for n in re.findall(r"(\d+) passed", out.strip().splitlines()[-1] if out.strip() else ""))
-            return None, passed
-        ids = failed_ids(out)
-        if not ids:
-            return ("pytest failed outside any test", out), 0
-        nodeid = ids[0]
+    base = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-rfE"]
+    rc, out = run([*base, f"--maxfail={FLAKY_MAX + 1}", f"--basetemp={tmp}/p{i}", *files], tree, patience(), env)
+    last = out.strip().splitlines()[-1] if out.strip() else ""
+    passed = sum(int(n) for n in re.findall(r"(\d+) passed", last))
+    if rc in (0, 5):
+        return None, passed
+    ids = failed_ids(out)
+    if not ids:
+        return ("pytest failed outside any test", out), 0
+    for nodeid in ids:
         at = load()
-        rc2, _ = run([x for x in base if x != "-x"] + [f"--basetemp={tmp}/a{i}", nodeid], tree, 600, env)
-        if rc2 == 0 and len(flaky) < FLAKY_MAX and "::" in nodeid:
-            flaky.append(f"{nodeid} (failed at load {at:.1f}, passed alone)")
-            deselect.append(nodeid)
-            continue
-        section = out.split("= FAILURES =", 1)[-1] if "= FAILURES =" in out else out
-        return (f"FAILED {nodeid} (and failed again alone)", section), 0
+        rc2, _ = run([*base, f"--basetemp={tmp}/a{i}", nodeid], tree, 600, env)
+        if rc2 or len(flaky) >= FLAKY_MAX or "::" not in nodeid:
+            section = out.split("= FAILURES =", 1)[-1] if "= FAILURES =" in out else out
+            return (f"FAILED {nodeid} (and failed again alone)" if rc2 else f"FAILED {nodeid} (too many tests failed the first time)", section), 0
+        flaky.append(f"{nodeid} (failed at load {at:.1f}, passed alone)")
+    return None, passed + len(ids)
 
 
 def step_pytest(tree, env, tmp, extra):
