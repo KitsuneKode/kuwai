@@ -94,6 +94,27 @@ def test_a_crash_inside_a_container_is_not_reported(tmp_path):
     assert [r["exe"] for r in rows] == ["/usr/bin/qs"], "a test container's Hyprland is not your desktop's"
 
 
+def test_a_crash_in_a_test_desktop_with_its_own_home_is_not_reported(tmp_path):
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    uid, home = os.getuid(), str(tmp_path / "home")
+    make_fake_coredumpctl(fake_bin, [
+        {"time": 1, "pid": 601, "uid": uid, "sig": 11, "exe": "/usr/bin/hyprland-dialog"},
+        {"time": 2, "pid": 602, "uid": uid, "sig": 11, "exe": "/usr/bin/Hyprland"},
+        {"time": 3, "pid": 603, "uid": uid, "sig": 11, "exe": "/usr/bin/qs"},
+    ])
+    fake = fake_bin / "journalctl"
+    fake.write_text(
+        "#!/usr/bin/env python3\nimport json, sys\n"
+        f"homes = {{'COREDUMP_PID=601': 'TERM=x\\nHOME=/home/sbx\\n', 'COREDUMP_PID=602': 'HOME={home}\\n'}}\n"
+        "env = homes.get(sys.argv[1])\n"
+        "if env: print(json.dumps({'COREDUMP_ENVIRON': env}))\n")
+    fake.chmod(0o755)
+    env = {**os.environ, "HOME": home, "PATH": f"{fake_bin}:{os.environ['PATH']}", "XDG_STATE_HOME": str(tmp_path / "state"), "KUWAI_CRASH_POLL_OOM": "0"}
+    out = subprocess.run([str(BIN)], env=env, capture_output=True, text=True, check=True).stdout
+    assert [json.loads(l)["exe"] for l in out.splitlines()] == ["/usr/bin/Hyprland", "/usr/bin/qs"]
+
+
 def test_crash_history_retains_the_latest_500_entries(tmp_path):
     fake_bin = tmp_path / "bin"
     fake_bin.mkdir()
