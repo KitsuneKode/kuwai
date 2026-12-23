@@ -24,6 +24,7 @@ test("the card names who is still open and never shuts down on Enter", () => {
   expect(said).toEqual(["anyway", "cancel"]);
   expect(card("reboot", [win("Krita"), win("Kate")], () => {}, () => {}).title).toBe("Krita and Kate are still open");
   expect(card("logout", [win("Krita"), win("Kate"), win("Zed")], () => {}, () => {}).title).toBe("3 apps are still open");
+  expect(card("logout", [win("Visual Studio Code"), win("GNU Image Manipulation Program")], () => {}, () => {})).toMatchObject({ title: "2 apps are still open", sub: "Visual Studio Code, GNU Image Manipulation Program" });
   expect(names([{ name: "", cls: "", address: "1" }])).toEqual(["An app"]);
 });
 

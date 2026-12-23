@@ -30,6 +30,7 @@ export function names(windows) {
 export function card(kind, windows, anyway, cancel) {
     const who = names(windows);
     const one = who.length === 1;
+    const counted = who.length > 2 || !one && who.join(" and ").length > 24;
     return {
         key: "leaving",
         kind: "update",
@@ -40,8 +41,8 @@ export function card(kind, windows, anyway, cancel) {
         first: true,
         critical: true,
         icon: "power",
-        title: who.length > 2 ? who.length + " apps are still open" : who.join(" and ") + (one ? " is" : " are") + " still open",
-        sub: (one ? "It" : "They") + " may be asking you to save",
+        title: counted ? who.length + " apps are still open" : who.join(" and ") + (one ? " is" : " are") + " still open",
+        sub: counted ? who.join(", ") : (one ? "It" : "They") + " may be asking you to save",
         act: { secondary: [ANYWAY[kind] || "", anyway], primary: ["Cancel", cancel] }
     };
 }
