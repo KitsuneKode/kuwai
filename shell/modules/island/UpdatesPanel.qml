@@ -43,7 +43,7 @@ FocusScope {
     property bool showAllRepo: false
     property alias allAgents: agentsCard.all
     readonly property string checkTrouble: Updates.checkError || (Updates.data && typeof Updates.data.repoError === "string" ? Updates.data.repoError : "")
-    readonly property bool checkFailed: Updates.checkError !== "" || !!(Updates.data && Updates.data.repoError)
+    readonly property bool checkFailed: Updates.checkMissed
     readonly property string phase: checkFailed && Updates.total <= 0 ? "error" : Updates.total < 0 ? "loading" : Updates.total === 0 ? "empty" : "content"
     property bool showLog: false
     property int fileIx: 0
@@ -160,7 +160,7 @@ FocusScope {
                         text: Updates.checking ? "Checking…"
                             : up.phase === "error" ? ""
                             : Updates.total < 0 ? "Not checked yet"
-                            : up.checkFailed ? (up.checkTrouble && up.checkTrouble !== "Couldn't read the update check" ? up.checkTrouble : "The latest check didn't finish") + " · this is the one before"
+                            : up.checkFailed ? (Updates.cutOff ? Updates.cutOff.title : up.checkTrouble && up.checkTrouble !== "Couldn't read the update check" ? up.checkTrouble : "The latest check didn't finish") + " · this is the one before"
                             : ([Updates.repoLive.length + " Arch", Updates.aurLive.length + " AUR", Updates.flatpak.length ? Updates.flatpak.length + " Flatpak" : "",
                                 Updates.firmware.length ? Updates.firmware.length + " firmware" : "", Updates.heldCount ? Updates.heldCount + " held" : ""].filter(x => x).join(" · ") + " · checked " + Updates.ago(Updates.checkedAt))
                         width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
@@ -180,9 +180,9 @@ FocusScope {
 
             Notice {
                 visible: up.phase === "error"
-                icon: "warning"; tone: Theme.red
-                title: "The check didn't finish"
-                detail: up.checkTrouble && up.checkTrouble !== "Couldn't read the update check" ? up.checkTrouble : ""
+                icon: Updates.cutOff ? "wifi-slash" : "warning"; tone: Updates.cutOff ? Theme.textSecondary : Theme.red
+                title: Updates.cutOff ? Updates.cutOff.title : "The check didn't finish"
+                detail: Updates.cutOff ? Updates.cutOff.detail : up.checkTrouble && up.checkTrouble !== "Couldn't read the update check" ? up.checkTrouble : ""
                 action: "Check again"
                 onActed: Updates.check()
             }

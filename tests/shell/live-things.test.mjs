@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
     KINDS, NEEDS, RUNNING, AMBIENT, byNeed, held, neighbour, sync, wrap, step, offset, band, release,
-    windowStart, letGo, spaceDoes, nameOf, iconOf, TAP_MS, SETTLE_MS,
+    windowStart, letGo, spaceDoes, nameOf, iconOf, TAP_MS, SETTLE_MS, endingOf, facesOf, nth,
 } from "../../shell/services/liveThings.mjs";
 
 const ids = list => list.map(t => t.id);
@@ -129,4 +129,39 @@ test("the marks keep the current one in sight", () => {
     expect(windowStart(12, 0, 7)).toBe(0);
     expect(windowStart(12, 6, 7)).toBe(3);
     expect(windowStart(12, 11, 7)).toBe(5);
+});
+
+describe("how it ended", () => {
+    test("green only with proof: rang, saved, allowed, typed, updated", () => {
+        const got = [["timer", { rang: true }], ["rec", { saved: true }], ["ask", { answer: "allow" }], ["vox", { said: "Typed into Notes", tone: "done" }], ["updates", { ran: true, ok: true }], ["updates", { none: true }]];
+        expect(got.map(([k, f]) => endingOf(k, f).word)).toEqual(["Time’s up", "Saved", "Allowed", "Typed into Notes", "Updated", "Up to date"]);
+        for (const [k, f] of got) expect(endingOf(k, f)).toMatchObject({ tone: "done", icon: "check-circle", stays: true });
+        for (const k of Object.keys(KINDS)) expect(endingOf(k).tone).toBe("");
+    });
+    test("what went wrong says so, and stays as long", () => {
+        expect(endingOf("updates", { ran: true, ok: false })).toMatchObject({ word: "Didn’t finish", tone: "bad", icon: "warning-circle", stays: true });
+        expect(endingOf("vox", { said: "Couldn’t write that out", tone: "bad" })).toMatchObject({ tone: "bad", stays: true });
+    });
+    test("what you stopped is calm and brief, and every kind has its own word", () => {
+        expect(endingOf("timer")).toMatchObject({ word: "Cancelled", tone: "", stays: false });
+        expect(endingOf("ask", { answer: "deny" })).toMatchObject({ word: "Denied", tone: "" });
+        for (const k of Object.keys(KINDS)) expect(endingOf(k).word).not.toBe("");
+        expect(endingOf("unknown").word).toBe("Ended");
+    });
+    test("a passing title makes way for the name; a chosen one stays", () => {
+        expect(endingOf("rec", { saved: true }).title).toBe("Recording");
+        expect(endingOf("updates", { ran: true, ok: true }).title).toBe("Updates");
+        expect(endingOf("timer", { rang: true }).title).toBe("");
+    });
+    test("a recording waits for its file before the layer moves on", () => expect(endingOf("rec").stays).toBe(true));
+});
+
+test("a button knows every word it can say, so it never changes width", () => {
+    expect(facesOf("Copy")).toContain("Copied");
+    expect(facesOf("Checking")).toEqual(facesOf("Check again"));
+    expect(facesOf("Stop")).toEqual(["Stop"]);
+});
+
+test("a number goes to that thing, and past the end to none", () => {
+    expect([nth(["a", "b"], 1), nth(["a", "b"], 2), nth(["a", "b"], 3)]).toEqual(["a", "b", ""]);
 });

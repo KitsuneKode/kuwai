@@ -23,6 +23,7 @@ import qs.config
 import "sizes.mjs" as Sizes
 import "restartNotice.mjs" as RestartNotice
 import "jobs.mjs" as Jobs
+import "netExtras.mjs" as Net
 import "updatesPreflight.mjs" as Preflight
 
 Singleton {
@@ -141,6 +142,9 @@ Singleton {
         interval: [60, 120, 300, 900][Math.min(3, root.retries)] * 1000
         onTriggered: { root.retries++; root.check(); }
     }
+    readonly property bool checkMissed: checkError !== "" || !!(data && data.repoError)
+    readonly property var cutOff: checkMissed ? Net.cutOff(Moments.reach, autoCheck) : null
+    function backOnline() { if (retry.running) { retry.stop(); retries = 0; check(); } }
     function afterCheck(ok) {
         if (ok) { retries = 0; retry.stop(); } else if (autoCheck) retry.restart();
         pacQuiet = true;          // what's installed now is what this check saw

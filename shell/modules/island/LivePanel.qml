@@ -17,7 +17,7 @@ FocusScope {
     implicitHeight: Math.round(Math.min(Theme.panelMaxH, pad + (card ? card.implicitHeight : 0) + (foot.visible ? Theme.s3 + foot.height : 0) + (foot.visible ? Theme.s3 : pad)))
     Accessible.role: Accessible.List
     Accessible.name: LiveLogic.countLine(Live.count)
-    Accessible.description: Live.current ? Live.current.title + (many ? ", " + (Live.index + 1) + " of " + Live.count : "") : ""
+    Accessible.description: Live.current ? Live.current.title + (Live.ending ? ", " + Live.ending.word : Live.did ? ", " + Live.did.word : "") + (many ? ", " + (Live.index + 1) + " of " + Live.count : "") : ""
 
     function cardOf(id) {
         for (let i = 0; i < cards.count; i++) { const c = cards.itemAt(i); if (c && c.modelData === id) return c; }
@@ -70,6 +70,7 @@ FocusScope {
         command: e => {
             const k = e.key;
             if (k === Qt.Key_Right || k === Qt.Key_Left) Live.move(k === Qt.Key_Right ? 1 : -1, false);
+            else if (k >= Qt.Key_1 && k <= Qt.Key_9 && !(e.modifiers & ~Qt.KeypadModifier)) Live.nth(k - Qt.Key_0);
             else if (k === Qt.Key_Home || k === Qt.Key_End) Live.edge(k === Qt.Key_Home ? -1 : 1);
             else if (k === Qt.Key_Escape) Live.cancel();
             else if (k === Qt.Key_Return || k === Qt.Key_Enter) { if (!e.isAutoRepeat) Live.openCurrent("key"); }
@@ -152,7 +153,7 @@ FocusScope {
             readonly property var list: {
                 const t = Live.current;
                 if (!t || Live.row.ended) return [];
-                const act = t.ask && t.ask.canAllow ? "Hold to allow" : t.act ? t.act.word : "";
+                const act = t.ask && t.ask.canAllow ? "Hold to allow" : t.act && !t.act.busy ? t.act.word : "";
                 return (act ? [["Space", act]] : []).concat(t.open ? [["↵", t.open]] : []);
             }
             readonly property bool wanted: Live.byKey && Island.via === "key" || Live.byKey && !!Live.staged

@@ -10,6 +10,7 @@ them on purpose: see how many there are, read one properly, act on it, leave.
 | `Super+H` | Opens on the thing that matters most. Again: the next one, round and round. `Shift`: back. |
 | Let go after a hold | Opens the one you are on. A quick tap (under 300 ms) leaves the layer up instead. |
 | `←` `→`, `Home` `End` | One over, or to an end. They stop there with a nudge; they never wrap. |
+| `1` to `9` | Straight to that one, by the count beside the marks. Past the end only nudges. |
 | `Enter`, or a click | Opens it. A recording has nothing to open, so it stops. |
 | `Space` | Its one main action: pause, stop, copy. Ignored for 250 ms after opening and while a key repeats. An agent's request is allowed only by holding, and only when the whole command can be read. |
 | `Esc` | Back to rest. So does doing nothing: 6 s, 12 s on something that needs you. |
@@ -22,13 +23,35 @@ them on purpose: see how many there are, read one properly, act on it, leave.
 
 Needs you, then running, then ambient (`KINDS` in `liveThings.mjs`), oldest
 first inside a kind. It is fixed when the layer opens. Something new joins at
-the end. Something that ends under you says "Ended" for 600 ms, then the layer
-goes to its neighbour; elsewhere in the row it just leaves. Capsules stop
+the end. Something that ends under you says how it ended, then the layer goes to
+its neighbour; elsewhere in the row it just leaves. Capsules stop
 taking turns while the layer or the pointer is on them.
 
 One thing: no marks and no count, and the same key closes it. Nothing: the
 island says "Nothing live" and no panel opens. While you share your screen,
 titles, commands and file names are hidden and an agent can't be answered here.
+
+## How something ends
+
+`endingOf` in `liveThings.mjs` picks the words. Green needs proof: the timer
+rang, the file was saved, the words were typed, the update reported success.
+
+| Ending | Looks like | Stays |
+|---|---|---|
+| It worked: "Time’s up", "Saved", "Allowed", "Updated" | a green check takes the icon's place, the words are green, nothing dims | 1.6 s (`copiedMs`) |
+| It broke: "Didn’t finish", "Couldn’t write that out" | the same in red, with a warning mark | 1.6 s |
+| You stopped it: "Cancelled", "Stopped", "Turned off" | the card dims, the icon stays | 600 ms (`stepMs`) |
+
+The card keeps its ending while it slides away. If the thing comes back in that
+time, the card simply carries on. While you share your screen a dictation only
+says "Ended".
+
+## What an action answers
+
+The button answers for itself: Copy says "Copied", Check again says "Checking"
+and then "Checked". It is as wide as its widest word, so nothing beside it
+moves. A busy button ignores a second press. A check that missed leaves its
+reason in the line under the title and offers "Try again".
 
 ## Motion
 

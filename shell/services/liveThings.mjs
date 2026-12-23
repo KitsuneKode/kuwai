@@ -70,6 +70,42 @@ export function sync(row, now, leaving = "") {
     return { keys: held(row.keys, now, [row.at, leaving]), at: row.at, ended };
 }
 
+/**
+ * @typedef {{ word: string, tone: "" | "done" | "bad", icon: string, title: string, stays: boolean }} Ending
+ * @typedef {{ rang?: boolean, saved?: boolean, answer?: string, said?: string, tone?: string, ran?: boolean, ok?: boolean, none?: boolean }} Facts
+ */
+
+/** @type {Readonly<Record<string, string>>} */
+const ENDS = Object.freeze({
+    auth: "Closed", ask: "No longer waiting", vox: "Ended", rec: "Stopped", meet: "Meeting ended", share: "Stopped", timer: "Cancelled",
+    music: "Stopped", agents: "Nothing running", updates: "Nothing new", shazam: "Stopped listening", sys: "Cleared", limits: "Cleared",
+    calc: "Unpinned", shelf: "None left", custom: "Ended", caffeine: "Turned off", min: "None left"
+});
+const RENAMED = ["vox", "rec", "updates", "shazam", "shelf", "min"];
+
+/** @param {string} kind @param {Facts} [facts] @returns {Ending} */
+export function endingOf(kind, facts = {}) {
+    /** @type {(word: string, tone: "" | "done" | "bad") => Ending} */
+    const say = (word, tone) => ({ word, tone, icon: tone === "done" ? "check-circle" : tone === "bad" ? "warning-circle" : "",
+        title: RENAMED.includes(kind) ? nameOf(kind) : "", stays: tone !== "" || kind === "rec" });
+    if (kind === "timer" && facts.rang) return say("Time’s up", "done");
+    if (kind === "rec" && facts.saved) return say("Saved", "done");
+    if (kind === "ask" && facts.answer === "allow") return say("Allowed", "done");
+    if (kind === "ask" && facts.answer) return say("Denied", "");
+    if (kind === "vox" && facts.said) return say(facts.said, facts.tone === "done" ? "done" : facts.tone === "bad" ? "bad" : "");
+    if (kind === "updates" && facts.ran) return facts.ok ? say("Updated", "done") : say("Didn’t finish", "bad");
+    if (kind === "updates" && facts.none) return say("Up to date", "done");
+    return say(ENDS[kind] || "Ended", "");
+}
+
+const FACES = [["Pause", "Resume", "Play"], ["Copy", "Copied"], ["Refresh", "Refreshing", "Refreshed"], ["Check again", "Try again", "Checking", "Checked"]];
+
+/** @param {string} word @returns {string[]} */
+export function facesOf(word) { return FACES.find(f => f.includes(word)) || [word]; }
+
+/** @param {ReadonlyArray<string>} keys @param {number} n @returns {string} */
+export function nth(keys, n) { return keys[n - 1] || ""; }
+
 /** @param {number} at @param {number} n @returns {number} */
 export function wrap(at, n) { return n > 0 ? ((at % n) + n) % n : 0; }
 
