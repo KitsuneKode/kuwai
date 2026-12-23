@@ -119,7 +119,8 @@ describe("the clock ground", () => {
     const g = read("shell/modules/lock/ClockGround.qml");
 
     test("decodes the picture small, off the main thread, never at full size", () => {
-        expect(g).toContain("readonly property size probeSize: Qt.size(64, 36)");
+        expect(g).toContain("readonly property size grid: sharp ? Qt.size(192, 108) : Qt.size(32, 18)");
+        expect(g).toContain("readonly property size probeSize: Qt.size(grid.width * 2, grid.height * 2)");
         expect(g).toContain("if (isImageLoaded(src)) requestPaint(); else loadImage(src, ground.probeSize);");
         expect(g).not.toMatch(/loadImage\(src\)/);
     });

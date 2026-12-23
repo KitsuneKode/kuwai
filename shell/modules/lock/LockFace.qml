@@ -97,6 +97,7 @@ Item {
         visible: !face.night
         active: face.shown
         source: picture.probe
+        sharp: picture.sharp
         ink: face.ink
         want: ClockPalette.TARGET
         base: face.dim
@@ -107,6 +108,7 @@ Item {
         id: tones
         active: face.shown
         externalPixels: true
+        grid: ground.sampledGrid
         pixels: ground.sampledPixels
         source: picture.probe
         zones: [Plate.zoneOf(cards, face.width, face.height), Plate.zoneOf(face.hintZone, face.width, face.height), Plate.zoneOf(agenda, face.width, face.height)]

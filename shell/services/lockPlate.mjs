@@ -68,6 +68,23 @@ export function cells(z, width, height) {
     };
 }
 
+/**
+ * @param {ArrayLike<number>} data @param {number} width @param {number} height @param {PlateBox} zone @param {number} [most]
+ * @returns {number[]}
+ */
+export function patch(data, width, height, zone, most) {
+    const r = cells(zone, width, height);
+    const step = Math.max(1, Math.ceil(Math.sqrt(r.width * r.height / (most || 600))));
+    const out = [];
+    for (let y = r.y; y < r.y + r.height; y += step) {
+        for (let x = r.x; x < r.x + r.width; x += step) {
+            const i = (y * width + x) * 4;
+            out.push(data[i], data[i + 1], data[i + 2], data[i + 3]);
+        }
+    }
+    return out;
+}
+
 /** @param {ArrayLike<number>} rgba @returns {number} */
 export function worst(rgba) {
     const top = brightest(rgba);

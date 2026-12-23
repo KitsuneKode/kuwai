@@ -17,6 +17,7 @@
 import QtQuick
 import qs.config
 import "clockPalette.mjs" as ClockPalette
+import "../../services/lockPlate.mjs" as Plate
 
 Item {
     id: ground
@@ -48,24 +49,17 @@ Item {
     property string sampledSource: ""
     property string pendingSource: ""
     readonly property var sampledPixels: sampledData
-    readonly property size probeSize: Qt.size(64, 36)
+    property bool sharp: false
+    readonly property size grid: sharp ? Qt.size(192, 108) : Qt.size(32, 18)
+    readonly property size probeSize: Qt.size(grid.width * 2, grid.height * 2)
+    property size sampledGrid: grid
+    onSharpChanged: { sampledData = null; sampledSource = ""; take(); }
     property real shade: ClockPalette.shadeFor(Theme.luminance(Qt.rgba(ink.r, ink.g, ink.b, 1)), bright, base, most, want)
     Behavior on shade { enabled: ground.active; NumberAnimation { duration: Theme.colorMs } }
 
     function sample() {
         if (!sampledData) return;
-        const z = ground.zone;
-        const w = 32, h = 18;
-        const x0 = Math.floor(z.x * w), y0 = Math.floor(z.y * h);
-        const rw = Math.max(1, Math.ceil(z.width * w)), rh = Math.max(1, Math.ceil(z.height * h));
-        const px = [];
-        for (let y = y0; y < Math.min(h, y0 + rh); y++) {
-            for (let x = x0; x < Math.min(w, x0 + rw); x++) {
-                const i = (y * w + x) * 4;
-                px.push(sampledData[i], sampledData[i + 1], sampledData[i + 2], sampledData[i + 3]);
-            }
-        }
-        const stats = ClockPalette.zoneStats(px);
+        const stats = ClockPalette.zoneStats(Plate.patch(sampledData, sampledGrid.width, sampledGrid.height, ground.zone));
         ground.bright = stats.bright;
         ground.dim = stats.dim;
         ground.mood = Qt.rgba(stats.mood.r, stats.mood.g, stats.mood.b, 1);
@@ -113,11 +107,10 @@ Item {
 
     Loader {
         id: probeLoader
-        width: 32; height: 18
+        width: ground.grid.width; height: ground.grid.height
         active: ground.active && ground.pendingSource !== ""
         sourceComponent: Canvas {
             id: probe
-            width: 32; height: 18
             opacity: 0
             renderStrategy: Canvas.Immediate
             property string held: ""
@@ -138,6 +131,7 @@ Item {
                 const done = held;
                 unloadImage(held);
                 held = "";
+                ground.sampledGrid = Qt.size(width, height);
                 ground.sampledData = data;
                 ground.sampledSource = done;
                 if (ground.pendingSource === done) ground.pendingSource = "";

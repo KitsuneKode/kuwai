@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { plateFor, reads, ground, ratio, grey, linear, zoneOf, cells, brightest, worst } from '../../shell/services/lockPlate.mjs';
+import { plateFor, reads, ground, ratio, grey, linear, zoneOf, cells, brightest, worst, patch } from '../../shell/services/lockPlate.mjs';
 import { functions } from '../helpers/qml.mjs';
 
 const cards = { scrim: 0.22, frost: 0.15, tone: 0.067, most: 0.84, inks: [{ alpha: 1, want: 4.5 }, { alpha: 0.5, want: 3 }] };
@@ -53,6 +53,14 @@ describe('where the plate looks', () => {
     expect(r.width).toBeGreaterThanOrEqual(1);
     expect(r.x + r.width).toBeLessThanOrEqual(32);
     expect(r.y + r.height).toBeLessThanOrEqual(18);
+  });
+  test('a zone is read whole when small, and in even steps when large', () => {
+    const data = Array.from({ length: 192 * 108 * 4 }, (_, i) => (i >> 2) % 192 < 96 ? 0 : 255);
+    expect(patch(data, 192, 108, { x: 0, y: 0, width: 0.1, height: 0.1 }).length).toBe(20 * 11 * 4);
+    const all = patch(data, 192, 108, { x: 0, y: 0, width: 1, height: 1 });
+    expect(all.length).toBeLessThanOrEqual(600 * 4);
+    expect(brightest(all)).toBe(1);
+    expect(brightest(patch(data, 192, 108, { x: 0, y: 0, width: 0.4, height: 1 }))).toBe(0);
   });
   test('a few bright pixels count: the 95th percentile of each pixel\'s brightest channel', () => {
     const px = [];

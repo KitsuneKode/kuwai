@@ -7,6 +7,8 @@ Item {
     property var zones: []
     property var tones: []
     property var pixels: null
+    property size grid: Qt.size(width, height)
+    readonly property bool fine: grid.width > 32
     property bool externalPixels: false
     property bool active: true
     width: 32; height: 18
@@ -18,15 +20,8 @@ Item {
         const data = pixels || sampled;
         if (!data) return;
         tones = zones.map(z => {
-            const r = Plate.cells(z, width, height);
-            const sub = [];
-            for (let y = r.y; y < Math.min(height, r.y + r.height); y++) {
-                for (let x = r.x; x < Math.min(width, r.x + r.width); x++) {
-                    const i = (y * width + x) * 4;
-                    sub.push(data[i], data[i + 1], data[i + 2], data[i + 3]);
-                }
-            }
-            return Plate.worst(sub);
+            const sub = Plate.patch(data, grid.width, grid.height, z);
+            return fine ? Plate.brightest(sub) : Plate.worst(sub);
         });
     }
     function take() {
