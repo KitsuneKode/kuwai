@@ -25,31 +25,48 @@ gpu_line() {
             printf '%s%s\n' "${st:-unknown}" "${ps:+ ($ps)}"
             return 0
         fi
-        nvidia-smi --query-gpu=pstate,utilization.gpu,clocks.gr,power.draw --format=csv,noheader 2>/dev/null
+        timeout -k 1 4 nvidia-smi --query-gpu=pstate,utilization.gpu,clocks.gr,power.draw --format=csv,noheader 2>/dev/null
         return 0
     done
 }
 
+hypr() { timeout -k 1 2 hyprctl "$@" 2>/dev/null; }
+
+lines() { [ -n "$LOG" ] && printf '%s: %s\n' "$1" "$(grep -c "$2" "$LOG")"; }
+
+focus() {
+    hypr monitors -j > "$D/monitors.json"
+    echo "monitor: $(jq -c '.[] | select(.focused) | {name, refreshRate, vrr, currentFormat, activelyTearing, directScanoutTo, solitary}' "$D/monitors.json" 2>/dev/null)" > "$D/part.3"
+    local mon
+    mon=$(jq -r '.[] | select(.focused) | .name' "$D/monitors.json" 2>/dev/null)
+    rm -f "$D/monitors.json"
+    [ -n "$mon" ] && timeout -k 1 4 grim -l 1 -o "$mon" "$D/screen.png" 2>/dev/null
+}
+
+procs() {
+    local p
+    for p in $(pgrep -f '/opt/t3code' 2>/dev/null); do
+        printf '%s %s wchan=%s %s\n' "$p" "$(awk '{print $3}' "/proc/$p/stat" 2>/dev/null)" "$(cat "/proc/$p/wchan" 2>/dev/null)" \
+            "$(tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null | grep -o -- '--type=[a-z-]*' || echo main)"
+    done
+}
+
+echo "time: $(date '+%F %T.%N')" > "$D/part.1"
+focus &
+echo "focused: $(hypr activewindow -j | jq -c '{class, title: .title[0:60], monitor, fullscreen, xwayland}')" > "$D/part.2" &
 {
-    echo "time: $(date '+%F %T.%N')"
-    echo "focused: $(hyprctl activewindow -j 2>/dev/null | jq -c '{class, title: .title[0:60], monitor, fullscreen, xwayland}')"
-    echo "monitor: $(hyprctl monitors -j 2>/dev/null | jq -c '.[] | select(.focused) | {name, refreshRate, vrr, currentFormat, activelyTearing, directScanoutTo, solitary}')"
-    [ -n "$LOG" ] && echo "page-flip drops (all session): $(grep -c 'page-flip is awaiting' "$LOG")"
-    [ -n "$LOG" ] && echo "input lag warnings (all session): $(grep -c 'lagging behind' "$LOG")"
+    lines "page-flip drops (all session)" 'page-flip is awaiting'
+    lines "input lag warnings (all session)" 'lagging behind'
     echo "load: $(cut -d' ' -f1-3 /proc/loadavg)"
-    echo "gpu: $(gpu_line)"
-    echo "cursor hidden by typing: $(hyprctl getoption cursor:hide_on_key_press 2>/dev/null | head -1)"
-} > "$D/summary.txt"
-
+} > "$D/part.4" &
+echo "gpu: $(gpu_line)" > "$D/part.5" &
+echo "cursor hidden by typing: $(hypr getoption cursor:hide_on_key_press | head -1)" > "$D/part.6" &
 [ -n "$LOG" ] && tail -n 400 "$LOG" > "$D/hyprland-tail.log"
-top -b -n 1 -o %CPU | head -30 > "$D/top.txt"
-for p in $(pgrep -f '/opt/t3code' 2>/dev/null); do
-    printf '%s %s wchan=%s %s\n' "$p" "$(awk '{print $3}' /proc/$p/stat 2>/dev/null)" "$(cat /proc/$p/wchan 2>/dev/null)" \
-        "$(tr '\0' ' ' < /proc/$p/cmdline 2>/dev/null | grep -o -- '--type=[a-z-]*' || echo main)"
-done > "$D/t3-procs.txt"
-hyprctl clients -j > "$D/clients.json" 2>/dev/null
-mon=$(hyprctl monitors -j 2>/dev/null | jq -r '.[] | select(.focused) | .name')
-[ -n "$mon" ] && grim -o "$mon" "$D/screen.png" 2>/dev/null
+top -b -n 1 -o %CPU | head -30 > "$D/top.txt" &
+procs > "$D/t3-procs.txt" &
+hypr clients -j > "$D/clients.json" &
+wait
+cat "$D"/part.? > "$D/summary.txt" && rm -f "$D"/part.?
 
-notify-send -a kuwai -u low "Freeze noted" "Saved to $D — move the pointer to unfreeze." 2>/dev/null
+timeout 2 notify-send -a kuwai -u low "Freeze noted" "Move the pointer to unfreeze." 2>/dev/null
 echo "$D"
