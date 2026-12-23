@@ -23,6 +23,14 @@ const NAMED = /** @type {Record<number, string>} */ ({
 const MODIFIER_KEYS = [0x01000020, 0x01000021, 0x01000022, 0x01000023, 0x01000024, 0x01000025, 0x01000026, 0x01000053, 0x01000054, 0x01000056, 0x01000057, 0x01001103];
 const BARE_OK = /^(F\d{1,2}|Print|Pause)$/;
 
+/** @param {number} key @param {number} [scan] @returns {number} */
+export function digitRow(key, scan) {
+    if (key >= 0x30 && key <= 0x39) return key - 0x30;
+    const code = Number(scan) || 0;
+    if (code < 10 || code > 19 || key >= 0x01000000 || (key >= 0x41 && key <= 0x5a)) return -1;
+    return (code - 9) % 10;
+}
+
 /**
  * The chord a key press makes, in Hyprland's words. Digits are bound by
  * keycode (code:10…19), the way the workspace keys are, so they hold on any
@@ -38,10 +46,9 @@ export function chordOf(key, modifiers, scan) {
     if (modifiers & ALT) mods.push("ALT");
     if (modifiers & SHIFT) mods.push("SHIFT");
     let name = "";
-    const sc = Number(scan) || 0;
-    if (sc >= 10 && sc <= 19) name = "code:" + sc;
+    const digit = digitRow(key, scan);
+    if (digit >= 0) name = "code:" + ((digit || 10) + 9);
     else if (key >= 0x41 && key <= 0x5a) name = String.fromCharCode(key);
-    else if (key >= 0x30 && key <= 0x39) name = "code:" + (key === 0x30 ? 19 : key - 0x31 + 10);
     else if (key >= 0x01000030 && key <= 0x01000047) name = "F" + (key - 0x01000030 + 1);
     else name = NAMED[key] || "";
     if (!name) return { keys: "", canon: "", why: "That key can't be a shortcut" };

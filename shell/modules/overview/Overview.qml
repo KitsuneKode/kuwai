@@ -454,11 +454,14 @@ Scope {
                 if (i < 0 || i + d < 0 || i + d >= ids.length) return;
                 moveTo(spaceById(ids[i + d]) || { id: ids[i + d], monitor: mon.name });
             }
+            function reflow() {
+                reflowing = !Theme.reduceMotion;
+                reflowEnd.restart();
+            }
             function closeWindow(r) {
                 if (!r) return;
                 if (r.address === chosenAddr) pickedHint = picked;
-                reflowing = !Theme.reduceMotion;
-                reflowEnd.restart();
+                reflow();
                 dispatch("hl.dsp.window.close({ window = " + JSON.stringify("address:" + r.address) + " })");
                 Qt.callLater(Hyprland.refreshToplevels);
             }
@@ -508,7 +511,7 @@ Scope {
                 const ctrl = !!(mods & Qt.ControlModifier), shift = !!(mods & Qt.ShiftModifier);
                 const alt = !!(mods & Qt.AltModifier), meta = !!(mods & Qt.MetaModifier);
                 const typing = filter !== "";
-                const digit = Lay.digitOf(event.nativeScanCode || 0, k, Qt.Key_0);
+                const digit = Lay.digitOf(event.nativeScanCode || 0, k);
                 const arrows = { [Qt.Key_Left]: "left", [Qt.Key_Right]: "right", [Qt.Key_Up]: "up", [Qt.Key_Down]: "down" };
                 const vim = { [Qt.Key_H]: "left", [Qt.Key_J]: "down", [Qt.Key_K]: "up", [Qt.Key_L]: "right" };
                 const dir = !shift && !ctrl ? (arrows[k] || (alt && vim[k]) || "") : "";

@@ -1,5 +1,6 @@
 // @ts-check
 import { modeOf } from "../launcherModes.mjs";
+export { digitRow as digitOf } from "../../../services/keychord.mjs";
 
 /** @typedef {{ target: string, name: string }} Target */
 
@@ -68,13 +69,6 @@ export function withAlias(list, target, text) {
     const alias = cleanAlias(text);
     const kept = aliasesOf(list).filter(a => a.target !== target && a.alias !== alias).map(a => a.alias + "\t" + a.target);
     return alias && splitTarget(target).kind ? kept.concat([alias + "\t" + target]) : kept;
-}
-
-/** @param {number} key @param {number} [scan] @returns {number} */
-export function digitOf(key, scan) {
-    const code = Number(scan) || 0;
-    if (code >= 10 && code <= 19) return (code - 9) % 10;
-    return key >= 0x30 && key <= 0x39 ? key - 0x30 : -1;
 }
 
 /** @param {any} r @returns {boolean} */

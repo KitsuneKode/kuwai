@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { chordOf, canon, canonLive, conflict, groupsOf, caps } from "../../shell/services/keychord.mjs";
+import { chordOf, digitRow, canon, canonLive, conflict, groupsOf, caps } from "../../shell/services/keychord.mjs";
 
 const META = 0x10000000, CTRL = 0x04000000, ALT = 0x08000000, SHIFT = 0x02000000;
 const Key = { E: 0x45, One: 0x31, Exclam: 0x21, Slash: 0x2f, Question: 0x3f, F7: 0x01000036, Super: 0x01000053, Return: 0x01000004, Left: 0x01000012, Tab: 0x01000001, VolUp: 0x01000072 };
@@ -21,6 +21,12 @@ const live = [
 ];
 
 describe("a key press as Hyprland's chord", () => {
+  test("a virtual keyboard's arrow, Enter or letter in the number row's place is no digit", () => {
+    for (const key of [Key.Left, Key.Return, Key.E]) expect(digitRow(key, 10)).toBe(-1);
+    expect(digitRow(0x32, 10)).toBe(2);
+    expect(digitRow(Key.Exclam, 10)).toBe(1);
+    expect(chordOf(Key.Left, META, 10).keys).toBe("SUPER + left");
+  });
   test("letters by name, modifiers in one order", () => {
     expect(chordOf(Key.E, META | SHIFT | CTRL)).toEqual({ keys: "SUPER + CTRL + SHIFT + E", canon: "SUPER+CTRL+SHIFT+E", why: "" });
   });

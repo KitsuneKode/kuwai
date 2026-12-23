@@ -20,6 +20,9 @@ Item {
     readonly property real q: Math.max(0, Math.min(1, p))
     readonly property bool chosen: view.chosenAddr === address
     readonly property bool dragging: grab.drag.active
+    property point held: Qt.point(0, 0)
+    property real lift: dragging ? Math.min(1, view.tileW * 0.8 / Math.max(1, width)) : 1
+    Behavior on lift { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.glideMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
     readonly property bool hoveredLive: hover.hovered && view.pointerMoved
     readonly property string title: rec ? (rec.title || rec.cls || "Window") : ""
     readonly property string badge: rec && (view.filter !== "" || rec.ws !== view.viewWs) ? view.spaceText(rec) : ""
@@ -35,6 +38,8 @@ Item {
     Behavior on x { enabled: view.reflowing; NumberAnimation { duration: Theme.reflowMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut } }
     Behavior on y { enabled: view.reflowing; NumberAnimation { duration: Theme.reflowMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut } }
 
+    transform: Scale { origin.x: card.held.x; origin.y: card.held.y; xScale: card.lift; yScale: card.lift }
+
     onHoveredLiveChanged: if (hoveredLive && !view.dragging) view.selectAddress(address)
     onDraggingChanged: view.dragging = dragging
     function rebind() {
@@ -47,8 +52,7 @@ Item {
     Drag.active: dragging
     Drag.keys: ["kuwai-window"]
     Drag.source: card
-    Drag.hotSpot.x: width / 2
-    Drag.hotSpot.y: home ? home.h / 2 : 0
+    Drag.hotSpot: held
 
     ClippingRectangle {
         id: shot
@@ -142,9 +146,12 @@ Item {
         cursorShape: Qt.PointingHandCursor
         drag.target: card.view.here ? card : null
         drag.threshold: Theme.s5
-        onPressed: mouse => { if (mouse.button === Qt.MiddleButton) drag.target = null; }
+        onPressed: mouse => {
+            card.held = Qt.point(mouse.x, mouse.y);
+            if (mouse.button === Qt.MiddleButton) drag.target = null;
+        }
         onReleased: {
-            if (card.dragging) card.Drag.drop();
+            if (card.dragging) { card.Drag.drop(); card.view.reflow(); }
             drag.target = Qt.binding(() => card.view.here ? card : null);
             card.rebind();
         }

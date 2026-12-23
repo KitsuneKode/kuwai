@@ -101,11 +101,11 @@ describe("neighbour", () => {
 describe("keys", () => {
   const Key0 = 0x30;
   test("number keys by position, so Shift does not change them", () => {
-    expect(L.digitOf(10, 0x21, Key0)).toBe(1);
-    expect(L.digitOf(19, 0x29, Key0)).toBe(10);
-    expect(L.digitOf(0, Key0 + 4, Key0)).toBe(4);
-    expect(L.digitOf(0, Key0, Key0)).toBe(10);
-    expect(L.digitOf(0, 0x41, Key0)).toBe(0);
+    expect(L.digitOf(10, 0x21)).toBe(1);
+    expect(L.digitOf(19, 0x29)).toBe(10);
+    expect(L.digitOf(0, Key0 + 4)).toBe(4);
+    expect(L.digitOf(0, Key0)).toBe(10);
+    expect(L.digitOf(0, 0x41)).toBe(0);
   });
 
   test("cycling walks the windows, then on to the next space that has any", () => {

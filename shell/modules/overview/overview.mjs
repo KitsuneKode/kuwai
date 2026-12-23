@@ -1,3 +1,5 @@
+import { digitRow } from "../../services/keychord.mjs";
+
 export const SPECIALS = {
     special: { label: "Scratchpad", icon: "stack" },
     notes: { label: "Notes", icon: "note-pencil" },
@@ -148,11 +150,9 @@ export function nextFree(ids, base) {
     return base + 10;
 }
 
-export function digitOf(scanCode, key, keyZero) {
-    if (scanCode >= 10 && scanCode <= 19) return scanCode - 9;
-    if (key >= keyZero + 1 && key <= keyZero + 9) return key - keyZero;
-    if (key === keyZero) return 10;
-    return 0;
+export function digitOf(scanCode, key) {
+    const digit = digitRow(key, scanCode);
+    return digit < 0 ? 0 : digit || 10;
 }
 
 export function cycleTarget(spaces, windowsOf, viewId, picked, count, d) {
