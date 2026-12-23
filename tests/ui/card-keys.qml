@@ -22,6 +22,14 @@ ShellRoot {
             item: ({ key: "output:fixture", title: "Play on headphones?",
                      act: { secondary: ["Not now", () => scene.answered = "keep"], primary: ["Play", () => scene.answered = "play"] } })
         }
+        DeviceCard {
+            id: drive
+            visible: false
+            width: 480
+            bar: null
+            item: ({ key: "drive:/dev/fixture", title: "PHOTOS", state: "Connected", battery: -1, open: () => scene.answered = "open",
+                     act: { name: "Eject PHOTOS", icon: "eject", run: () => scene.answered = "eject" } })
+        }
         AlarmCard {
             id: alarm
             width: 480; height: 96; y: 8
@@ -78,7 +86,19 @@ ShellRoot {
                 t.wait(100);
                 t.keyClick(Qt.Key_Return);
                 if (scene.answered !== "play" || Island.cardKeys) return scene.fail("Enter did not select Play");
-                output.visible = false;
+                output.visible = false; drive.visible = true;
+                Island.cardKeys = true;
+                t.wait(100);
+                t.keyClick(Qt.Key_Tab);
+                if (scene.activeFocusItem?.Accessible.name !== "Eject PHOTOS") return scene.fail("Tab did not reach Eject: " + scene.activeFocusItem?.Accessible.name);
+                t.keyClick(Qt.Key_Return);
+                if (scene.answered !== "eject" || Island.cardKeys) return scene.fail("Enter on Eject said " + scene.answered);
+                Island.cardKeys = true;
+                t.wait(100);
+                drive.forceActiveFocus(Qt.TabFocusReason);
+                t.keyClick(Qt.Key_Return);
+                if (scene.answered !== "open" || Island.cardKeys) return scene.fail("Enter on the drive said " + scene.answered);
+                drive.visible = false;
                 Updates.bootId = "fixture";
                 Updates.restartSaved = { boot: "fixture", kernel: true, id: "abc" };
                 alarm.item = { id: 2, key: "update-done", kind: "update", title: "System updated", sub: "Ready to restart?",
