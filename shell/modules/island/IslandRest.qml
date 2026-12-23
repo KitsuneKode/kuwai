@@ -73,6 +73,7 @@ Item {
         return false;
     }
     readonly property bool musicHovered: musicHovers > 0
+    readonly property string liveKind: ({ media: "music", update: "updates", moment: "" })[activity] ?? activity
     readonly property bool takeover: ["auth", "update", "vox", "meet", "rec", "timer", "shazam", "moment"].indexOf(activity) >= 0
     readonly property string restMode: bar && bar.restMode !== undefined ? bar.restMode : Settings.islandRest
     readonly property bool tuckedHere: bar && bar.tucked !== undefined ? bar.tucked : Settings.islandTucked
@@ -203,10 +204,10 @@ Item {
         if (activity === "meet") return (Meeting.paused ? "Meeting paused · right-click to resume" : "Recording a meeting · right-click to pause") + " · click for the transcript";
         if (activity === "auth") return Island.authScreen === bar.screenName ? "Password needed" : "Password needed · click to bring it here";
         if (activity === "rec") return Clipboard.recStopping ? "Saving the recording…" : recWhat + " · " + Clipboard.recClock(Clipboard.recElapsed) + " · click to stop";
-        if (activity === "timer" && Timers.next) return Timers.next.label + " · " + timerLeft + " left" + (Timers.timers.length > 1 ? " · " + (Timers.timers.length - 1) + " more" : "") + " · click for controls, right-click to cancel";
+        if (activity === "timer" && Timers.next) return Timers.next.label + " · " + timerLeft + " left" + (Timers.timers.length > 1 ? " · " + (Timers.timers.length - 1) + " more" : "") + " · click for controls, right-click to pause";
         if (activity === "shazam") return Activities.shazamFound ? "Found: " + Activities.shazamFound.title + " · click for Cider / YT Music" : "Listening for a song… · right-click to stop";
         if (activity === "media") return Media.playing ? "Now playing · click for controls" : "Click for controls";
-        if (restMusic && !Media.playing && activity === "") return "Paused · click for controls · right-click to hide";
+        if (restMusic && !Media.playing && activity === "") return "Paused · click for controls · right-click to play";
         return "";
     }
 
@@ -431,9 +432,10 @@ Item {
         layer.smooth: true
         layer.effect: MultiEffect { blurEnabled: true; blurMax: 12; blur: (1 - rest.actReveal) * 0.25; autoPaddingEnabled: true }
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 7
+        spacing: Theme.s2
         Item {
-            width: rest.activity === "vox" ? voxLead.implicitWidth : rest.videoArt ? 32 : 20; height: 20
+            readonly property int artPx: Theme.sp(Theme.s5 - Theme.s1)
+            width: rest.activity === "vox" ? voxLead.implicitWidth : rest.videoArt ? 32 : artPx; height: artPx
             anchors.verticalCenter: parent.verticalCenter
 
             Icon {
@@ -459,7 +461,7 @@ Item {
         StatRing {
             visible: rest.activity === "timer"
             anchors.centerIn: parent
-            size: 18
+            size: Theme.sp(Theme.glyphM)
             stroke: 2.5
             value: Timers.next ? Timers.fraction(Timers.next) : 0
             color: Timers.next && Timers.next.pomo ? (Timers.next.pomo.phase === "work" ? Theme.red : Theme.green) : Theme.orange
@@ -469,7 +471,7 @@ Item {
             StatRing {
                 visible: rest.activity === "update"
                 anchors.centerIn: parent
-                size: 18
+                size: Theme.sp(Theme.glyphM)
                 stroke: 2.5
                 value: Updates.progress
                 color: Theme.accent
@@ -529,7 +531,7 @@ Item {
                 opacity: Media.playing ? 1 : 0.55
                 Behavior on opacity { NumberAnimation { duration: Theme.colorMs } }
                 anchors.centerIn: parent
-                width: rest.videoArt ? 32 : 20; height: rest.videoArt ? 18 : 20; radius: rest.videoArt ? 4 : 5
+                width: rest.videoArt ? 32 : parent.artPx; height: rest.videoArt ? 18 : parent.artPx; radius: rest.videoArt ? 4 : 5
                 color: Theme.pill
                 ArtImage { id: restArt; anchors.fill: parent; source: rest.bar.player ? Media.cover : ""; px: 40; player: rest.bar.player; frame: MediaFrame }
                 ImageEdge { visible: restArt.ready || restArt.framed; radius: rest.videoArt ? 4 : 5 }
@@ -749,6 +751,15 @@ Item {
         }
     }
     Timer { id: wheelXReset; interval: 160; onTriggered: { restWheel.sum = 0; restWheel.sumX = 0; restWheel.axis = ""; restWheel.fired = false; } }
+    LiveWheel {
+        anchors.fill: parent
+        z: 41
+        enabled: !rest.agentMoment
+        upright: false
+        except: pills
+        kind: rest.liveKind
+        screenName: rest.bar.screenName
+    }
     MouseArea {
         id: restWheel
         anchors.fill: parent
@@ -809,13 +820,13 @@ Item {
                 const overTrail = trailingBox.visible && t.x >= -Theme.s1 && t.x <= trailingBox.width + Theme.s1 && t.y >= -Theme.s1 && t.y <= trailingBox.height + Theme.s1;
                 if (!overAct && !overTrail) return;
             }
-            if (button === Qt.RightButton && rest.activity === "shazam") { Activities.shazamStop(); return; }
+            if (button === Qt.RightButton && rest.activity === "shazam") { Live.actOn("shazam", null); return; }
             if (button === Qt.RightButton && rest.activity !== "timer" && rest.activity !== "meet" && rest.activity !== "vox") return;
             if (rest.activity === "auth") { Island.summonAuth(rest.bar.screenName); return; }
             if (rest.activity === "update") { Island.open("updates", rest.bar.screenName, "pointer", "island"); return; }
             if (rest.activity === "rec") { Clipboard.recordKey(); return; }
-            if (rest.activity === "timer") { if (button === Qt.RightButton) { if (Timers.next) Timers.cancel(Timers.next.id); } else Island.open("timer", rest.bar.screenName, "pointer", "island"); return; }
-            if (rest.activity === "meet") { if (button === Qt.RightButton) Meeting.togglePause(); else Meeting.openOn(rest.bar.screenName); return; }
+            if (rest.activity === "timer") { if (button === Qt.RightButton) { Live.actOn("timer", null); } else Island.open("timer", rest.bar.screenName, "pointer", "island"); return; }
+            if (rest.activity === "meet") { if (button === Qt.RightButton) Live.actOn("meet", null); else Meeting.openOn(rest.bar.screenName); return; }
             if (rest.activity === "vox") {
                 if (button === Qt.RightButton) { if (DictationLive.phase === "do-ask") DictationLive.dismiss(); else if (Activities.voxActive || DictationLive.waking) DictationLive.cancel(); }
                 else if (DictationLive.phase === "recovered") DictationLive.bringBack();

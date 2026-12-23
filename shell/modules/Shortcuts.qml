@@ -42,18 +42,54 @@ Scope {
                 m.go();
                 return;
             }
-            const held = Island.cardKeys ? "card" : Notifs.toastsPinned ? "toasts" : Island.railScreen !== "" ? "rail" : Island.notchMenu ? "menu" : Island.peekKeys ? "peek" : "";
+            const held = Island.cardKeys ? "card" : Notifs.toastsPinned ? "toasts" : Live.showing && Live.byKey ? "rail" : Island.notchMenu ? "menu" : Island.peekKeys ? "peek" : "";
             const step = NK.smartGrab({ held: held, card: root.cardUp, toasts: Notifs.popups.filter(i => !i.leaving).length });
             if (step === "release") {
                 Island.cardKeys = false;
                 Notifs.toastsPinned = false;
-                Island.releaseRail();
+                Live.cancel();
                 Island.closeNotchMenu();
                 Island.closePeek();
             } else if (step === "card") Island.cardKeys = true;
             else if (step === "toasts") Notifs.toastsPinned = true;
-            else if (!Island.requestRail(Screens.focusedName)) Island.openNotchMenu(Screens.focusedName);
+            else if (!Live.show("", Screens.focusedName)) Island.openNotchMenu(Screens.focusedName);
         }
+    }
+    GlobalShortcut {
+        appid: "kuwai"
+        name: "live-next"
+        description: "What's live: open it, or the next one"
+        onPressed: Live.press(1)
+    }
+    GlobalShortcut {
+        appid: "kuwai"
+        name: "live-prev"
+        description: "What's live: open it at the end, or the one before"
+        onPressed: Live.press(-1)
+    }
+    GlobalShortcut {
+        appid: "kuwai"
+        name: "live-left"
+        description: "What's live: the one before, while its key is held"
+        onPressed: if (Live.up) Live.move(-1, false); else Hyprland.dispatch('hl.dsp.focus({ direction = "left" })')
+    }
+    GlobalShortcut {
+        appid: "kuwai"
+        name: "live-right"
+        description: "What's live: the next one, while its key is held"
+        onPressed: if (Live.up) Live.move(1, false); else Hyprland.dispatch('hl.dsp.focus({ direction = "right" })')
+    }
+    GlobalShortcut {
+        appid: "kuwai"
+        name: "live-cancel"
+        description: "What's live: close it, while its key is held"
+        onPressed: if (Live.up) Live.cancel(); else Hyprland.dispatch("hl.dsp.focus({ urgent_or_last = true })")
+    }
+    GlobalShortcut {
+        appid: "kuwai"
+        name: "live-release"
+        description: "What's live: its key was let go"
+        onPressed: Live.letGo()
     }
     GlobalShortcut {
         appid: "kuwai"
@@ -86,7 +122,7 @@ Scope {
             if (Assistant.open && !Assistant.yielded) Assistant.hide();
             Island.cardKeys = false;
             Notifs.toastsPinned = false;
-            Island.releaseRail();
+            Live.cancel();
             Island.dismissed();
         }
     }

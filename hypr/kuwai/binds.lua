@@ -33,14 +33,22 @@ bind(S .. " + G", "Group (tabs)", dsp.group.toggle())
 bind(S .. " + bracketleft", "Previous (tab / window / column)", W.next(false))
 bind(S .. " + bracketright", "Next (tab / window / column)", W.next(true))
 bind(S .. " + J", "Rearrange (split / column / next)", W.arrange)
-bind(S .. " + Escape", "Jump to the window that needs you, or back", dsp.focus({ urgent_or_last = true }))
+local function unless_live(act, which)
+	return function()
+		if K.live_held then
+			return hl.dispatch(kuwai("live-" .. which))
+		end
+		return hl.dispatch(act)
+	end
+end
+bind(S .. " + Escape", "Jump to the window that needs you, or back", unless_live(dsp.focus({ urgent_or_last = true }), "cancel"))
 bind(S .. " + CTRL + SHIFT + BackSpace", "Click a window to kill it", "hyprctl kill")
 bind(S .. " + DELETE", "Quit Hyprland", A.exit)
 bind(S .. " + L", "Lock", K.q(BIN .. "/kuwai") .. " lock")
 
 group("Windows|Focus")
-bind(S .. " + left", "Focus left", dsp.focus({ direction = "left" }))
-bind(S .. " + right", "Focus right", dsp.focus({ direction = "right" }))
+bind(S .. " + left", "Focus left", unless_live(dsp.focus({ direction = "left" }), "left"))
+bind(S .. " + right", "Focus right", unless_live(dsp.focus({ direction = "right" }), "right"))
 bind(S .. " + up", "Focus up", dsp.focus({ direction = "up" }))
 bind(S .. " + down", "Focus down", dsp.focus({ direction = "down" }))
 
@@ -211,6 +219,17 @@ end)
 
 group("Shell")
 bind(S .. " + ALT + I", "Show the island's details (minimal island)", kuwai("island-peek"))
+local function live(which)
+	return function()
+		K.live_held = K.mods_down ~= nil and next(K.mods_down) ~= nil
+		hl.dispatch(kuwai("live-" .. which))
+		if not K.live_held then
+			hl.dispatch(kuwai("live-release"))
+		end
+	end
+end
+bind(S .. " + H", "What's live: music, agents, timers… (again: next; hold and let go: open)", live("next"))
+bind(S .. " + SHIFT + H", "What's live (back)", live("prev"))
 bind(S .. " + ALT + H", "Show hidden island capsules", kuwai("island-unhide"))
 bind(S .. " + SHIFT + C", "Caffeine · Prevent idle sleep", kuwai("caffeine"))
 bind(S .. " + CTRL + SHIFT + C", "Stay awake · Keep screen on and unlocked", kuwai("caffeine-stay"))

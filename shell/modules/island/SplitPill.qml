@@ -6,7 +6,6 @@ import qs.components
 import qs.components.ui
 import qs.services
 import "islandGestures.mjs" as IslandGestures
-import "panelSwipe.mjs" as PanelSwipe
 
 Item {
     id: pill
@@ -15,7 +14,7 @@ Item {
     property string panel: ""
     property bool pullable: true
     function openPanel(how = "pointer") {
-        if (name === "calc") Island.prefill = "= ";
+        if (name === "calc") Island.prefill = "= " + (Island.calcPin ? Island.calcPin.expr : "");
         if (name === "limits" && split.limitActive && split.limitActive.id) Limits.usageTab = split.limitActive.id;
         if (panel) Island.open(panel, split.bar.screenName, how);
     }
@@ -33,7 +32,6 @@ Item {
             Island.open("usage", split.bar.screenName, how);
         } else if (name === "custom") UserCapsules.activate();
         else if (name === "caffeine") Notifs.openControls("", how, split.bar.screenName);
-        else if (name === "calc") split.copyCalc();
         else if (name === "shelf") Island.shelfShow(split.bar.screenName);
         else if (panel) openPanel(how);
         else if (name === "min") {
@@ -121,7 +119,12 @@ Item {
     readonly property bool pullArmed: pullDrag.active && pull.value >= pullLine
     property bool dismissible: false
     property bool carousel: false
-    property bool hasAlt: false
+    readonly property int iconPx: Theme.sp(Theme.glyphS)
+    readonly property int artPx: Theme.sp(Theme.s5 - Theme.s1)
+    function alt() {
+        if (name === "agents") altActivated();
+        else if (!Live.actOn(name, null)) activate();
+    }
     property bool mergeable: false
     signal dismissed()
     signal stepped(int delta)
@@ -258,11 +261,15 @@ Item {
     TapHandler {
         id: pillTap
         parent: hitTarget
-        acceptedButtons: pill.hasAlt ? (Qt.LeftButton | Qt.RightButton) : Qt.LeftButton
+        acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
         gesturePolicy: TapHandler.WithinBounds
         onTapped: (point, button) => {
             if (button === Qt.RightButton) {
-                pill.altActivated();
+                pill.alt();
+                return;
+            }
+            if (button === Qt.MiddleButton) {
+                if (pill.dismissible) pill.dismissed();
                 return;
             }
             const p = slot.mapFromItem(hitTarget, point.position.x, point.position.y);
@@ -270,33 +277,13 @@ Item {
             pill.activate();
         }
     }
-    MouseArea {
+    LiveWheel {
         parent: hitTarget
         anchors.fill: parent
-        enabled: pill.enabled && pill.cycles
-        acceptedButtons: Qt.NoButton
-        hoverEnabled: false
-        property real sum: 0
-        onEnabledChanged: if (!enabled) sum = 0
-        onWheel: wheel => {
-            if (wheelRest.running) { wheel.accepted = true; return; }
-            const px = wheel.pixelDelta, ad = wheel.angleDelta;
-            const devType = wheel.device ? wheel.device.type : 0;
-            const phased = wheel.phase !== Qt.NoScrollPhase;
-            const touch = PanelSwipe.isTouchpadWheel(devType, px.y, px.x, wheel.phase, ad.y, ad.x);
-            const nat = touch ? SessionState.trackpadNatural : SessionState.mouseNatural;
-            const dx = touch ? (phased ? px.x * 3 : (px.x ? px.x * 3 : ad.x)) : ad.x;
-            const dy = touch ? (phased ? px.y * 3 : (px.y ? px.y * 3 : ad.y)) : ad.y;
-            const raw = Math.abs(dx) > Math.abs(dy) ? dx : -dy;
-            sum += (wheel.inverted || nat ? -1 : 1) * raw;
-            wheel.accepted = true;
-            if (Math.abs(sum) < 120) return;
-            pill.step(sum > 0 ? 1 : -1);
-            sum = 0;
-            wheelRest.restart();
-        }
+        enabled: pill.enabled
+        kind: pill.name
+        screenName: split.bar.screenName
     }
-    Timer { id: wheelRest; interval: 280 }
     FocusRing { cornerRadius: Math.min(split.ph * 0.42, Theme.r3) }
     readonly property real fade: stacked ? Math.max(0, Math.min(1, shown ? (sv.value - 0.3) / 0.7 : (sv.value - 0.55) / 0.45))
                                          : Math.min(1, sv.value * 2)
@@ -379,14 +366,11 @@ Item {
         opacity: Math.max(0.002, show)
         visible: pill.out && !pill.compact
     }
-      Text {
+      Icon {
         anchors.centerIn: parent
         visible: pill.compact
-        textFormat: Text.PlainText
-        text: split.glyphFor(pill.name)
-        font.family: Theme.fontGlyph
-        font.pixelSize: Theme.tSub * Theme.textScale
-        font.weight: Theme.wSemibold
+        name: split.iconFor(pill.name)
+        size: pill.iconPx
         color: pill.toned ? pill.tone : Theme.textPrimary
       }
     }

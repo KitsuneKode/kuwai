@@ -19,7 +19,7 @@ Item {
     property int hot: -1
     readonly property bool floats: true
     readonly property string kind: split.heldHoverKind
-    onKindChanged: hot = split.railKeys && rows.length ? 0 : -1
+    onKindChanged: hot = -1
     readonly property bool isAgents: kind === "agents"
     readonly property bool isMin: kind === "min"
     readonly property bool isSys: kind === "sys"
@@ -48,34 +48,12 @@ Item {
         : isCustom ? split.customPill
         : split.limitsPill
     readonly property var fanData: isAgents ? IslandCarousel.agentFanRows(Agents.sessions, Agents.now, 40) : ({ rows: [], more: 0 })
-    readonly property string headTitle: isAgents ? "Agents"
-        : isLimits ? "Usage & quotas"
-        : isSys ? "System alerts"
-        : isUpdates ? (Updates.running ? "Updating" : "Updates")
-        : isMusic ? "Now Playing"
-        : isCaffeine ? Caffeine.label
-        : isCalc ? "Calculator"
-        : isShelf ? "Drop shelf"
-        : isMin ? "Minimized windows"
-        : isHidden ? "Hidden capsules"
-        : isCustom ? "Status"
-        : ""
-    readonly property string headIcon: isAgents ? "robot"
-        : isLimits ? "gauge"
-        : isSys ? "warning-circle"
-        : isUpdates ? "arrow-circle-up"
-        : isMusic ? "music-notes"
-        : isCaffeine ? Caffeine.icon
-        : isCalc ? "calculator"
-        : isShelf ? "tray"
-        : isMin ? "app-window"
-        : isHidden ? "eye-slash"
-        : isCustom ? "sparkle"
-        : ""
+    readonly property string headTitle: isHidden ? "Hidden capsules" : isStack ? "" : split.nameFor(kind)
+    readonly property string headIcon: isHidden ? "eye-slash" : isStack ? "" : split.iconFor(kind)
     readonly property string headChipText: {
         if (isAgents) {
             const a = split.agentsSummary;
-            return a.needs > 0 ? a.needs + " waiting" : a.error > 0 ? a.error + " failed" : a.working > 0 ? a.working + " active" : a.done > 0 ? a.done + " done" : "";
+            return a.needs > 0 ? (a.needs > 1 ? a.needs + " need you" : "Needs you") : a.error > 0 ? a.error + " failed" : a.working > 0 ? a.working + " working" : a.done > 0 ? a.done + " done" : "";
         }
         if (isLimits) {
             const out = split.shownLimitList.filter(p => p.tone === "out").length;
@@ -371,7 +349,7 @@ Item {
         if (row.restoreKey) split.restoreOne(row.restoreKey);
         else if (row.restoreAll) split.bringBackAll();
         else if (row.minTarget) split.bringBack(row.minTarget);
-        else if (row.copyCalc) split.copyCalc();
+        else if (row.copyCalc) Live.copyCalc();
         else if (row.shelfFile) Apps.open(row.shelfFile);
         else if (row.openControls) Notifs.openControls("", "pointer", split.bar.screenName);
         else if (row.panelTarget) Island.open(row.panelTarget, split.bar.screenName, "pointer");
@@ -667,11 +645,6 @@ Item {
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter; verticalCenterOffset: 2 }
                 text: KeyBinds.chordFor("SUPER+ALT+O")
             }
-        }
-        KeyHints {
-            visible: split.railKeys
-            topPadding: Theme.s1
-            hints: [["← →", "Capsules"], ["↑↓", "Choose"], ["↵", "Open"], ["M", "Menu"], ["Esc", "Done"]]
         }
     }
 }

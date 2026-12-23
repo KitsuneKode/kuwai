@@ -11,7 +11,7 @@ import {
     asksGrew
 } from "../../shell/modules/island/islandCarousel.mjs";
 import { carouselLimits } from "../../shell/services/limits.mjs";
-import { pillSwipeOutcome, notchSwipeOutcome } from "../../shell/modules/island/islandGestures.mjs";
+import { pillSwipeOutcome } from "../../shell/modules/island/islandGestures.mjs";
 import { surface } from "../helpers/surfaces.mjs";
 
 const ROOT = resolve(import.meta.dir, "../..");
@@ -56,19 +56,11 @@ describe("islandCarousel", () => {
         ]);
     });
 
-    test("carousel gestures support swipe right to step and notch swipe priority", () => {
+    test("carousel gestures support swipe right to step", () => {
         expect(pillSwipeOutcome({
             axis: "x", rawX: 40, rawY: 0, pullY: 0, vx: 0, vy: 0,
             pullLine: 32, dismissible: true, carousel: true, swipeThreshold: 40, swipeFlick: 0.45
         })).toBe("next");
-        expect(notchSwipeOutcome({
-            axis: "x", rawX: 36, vx: 0, hasHidden: false, askCarousel: true, usageCarousel: true,
-            mediaOnStage: false, mediaDetached: false, splitOn: true, swipeThreshold: 40, swipeFlick: 0.45
-        })).toBe("nextAsk");
-        expect(notchSwipeOutcome({
-            axis: "x", rawX: 36, vx: 0, hasHidden: false, askCarousel: false, usageCarousel: true,
-            mediaOnStage: false, mediaDetached: false, splitOn: true, swipeThreshold: 40, swipeFlick: 0.45
-        })).toBe("nextUsage");
     });
 
     test("Moments leaves Needs-you to the split capsules only while they can show it", () => {

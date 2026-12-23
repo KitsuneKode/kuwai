@@ -34,6 +34,7 @@ import "panelSwipe.mjs" as PanelSwipe
 import "hoverCard.mjs" as HoverCard
 import "../../services/approvals.mjs" as Ap
 import "../../services/switcher.mjs" as SwitchLogic
+import "../../services/liveThings.mjs" as LiveLogic
 import "../../services/notchKeys.mjs" as NK
 
 Item {
@@ -293,18 +294,14 @@ Item {
         }
         return restoreHidden();
     }
-    function iconFor(k) {
-        return ({ agents: "robot", music: "music-notes", sys: "warning-circle", updates: "arrow-circle-up", limits: "timer", custom: "sparkle", caffeine: Caffeine.icon, calc: "calculator", shelf: "tray", min: "app-window" })[k] || "eye";
-    }
+    function iconFor(k) { return k === "caffeine" ? Caffeine.icon : LiveLogic.iconOf(k) || "eye"; }
+    function nameFor(k) { return k === "caffeine" ? Caffeine.label : LiveLogic.nameOf(k); }
     function hiddenNameFor(k) {
-        if (k === "agents" || k === "ask") return "Agents";
-        if (k === "music") return player ? (Media.title(player) || player.identity || "Now Playing") : "Now Playing";
-        if (k === "shelf") return Island.shelfFiles.length > 0 ? titleFor("shelf") : "Kept files";
-        if (k === "limits") return "Usage limits";
-        if (k === "sys") return Alerts.active.length ? Alerts.active[0].title : "System warnings";
-        if (k === "updates") return Updates.running ? "Updating" : Updates.fresh ? "Updates" : Sweep.fresh ? "Cleanup" : Updates.restartPending ? (Updates.restartReview ? "Review update" : "Restart ready") : "Updates";
-        if (k === "caffeine") return Caffeine.label || "Caffeine";
-        return titleFor(k);
+        if (k === "music" && player) return Media.title(player) || player.identity || nameFor(k);
+        if (k === "sys" && Alerts.active.length) return Alerts.active[0].title;
+        if (k === "shelf" && Island.shelfFiles.length) return titleFor(k);
+        if (k === "updates") return Updates.running ? "Updating" : Updates.fresh ? nameFor(k) : Sweep.fresh ? "Cleanup" : Updates.restartPending ? (Updates.restartReview ? "Review update" : "Restart when ready") : nameFor(k);
+        return nameFor(k === "ask" ? "agents" : k);
     }
     function hiddenItemsFor(side) {
         const keys = [];
@@ -342,8 +339,6 @@ Item {
         if (!/^0x[0-9a-f]+$/i.test(address)) return;
         Hyprland.dispatch("hl.dsp.window.close({ window = " + JSON.stringify("address:" + address) + " })");
     }
-    readonly property bool askCarousel: agentsPill.shown && shownAskList.length > 1
-    readonly property bool usageCarousel: limitsPill.shown && shownLimitList.length > 1
     property var limits: Limits.summarize(null)
     onLimitsNowChanged: if (limitsNow.items.length) limits = limitsNow
     readonly property color limitTint: limitActive && limitActive.tone === "out" ? Theme.activityCritical : Theme.activityWarning
@@ -391,29 +386,6 @@ Item {
         hoverEvent("pin", kind);
     }
     function closeHoverCard() { hoverEvent("close"); }
-    readonly property bool railKeys: Island.railScreen !== "" && Island.railScreen === bar.screenName && pinnedHoverKind !== ""
-    function railKindsNow() {
-        const live = ["agents", "music", "calc", "shelf", "min", "limits", "caffeine", "sys", "updates", "custom", "hidden-left", "hidden-right"].filter(k => hoverKindValid(k) || !!stackOf(k));
-        return NK.railKinds(live, agentsStatus === "needs");
-    }
-    function railStep(delta) {
-        const next = NK.railStep(railKindsNow(), pinnedHoverKind, delta);
-        if (next !== "" && next !== pinnedHoverKind) pinHoverCard(next);
-    }
-    onPinnedHoverKindChanged: if (pinnedHoverKind === "" && Island.railScreen === bar.screenName) Island.railScreen = ""
-    Connections {
-        target: Island
-        function onRailRequested(screenName) {
-            if (Island.railAnswer !== "" || !split.on || !split.atRest) return;
-            if (screenName !== "" && screenName !== split.bar.screenName) return;
-            const kinds = split.railKindsNow();
-            if (!kinds.length) return;
-            if (split.pinnedHoverKind !== kinds[0]) split.pinHoverCard(kinds[0]);
-            Island.railAnswer = kinds[0];
-            Island.railScreen = split.bar.screenName;
-        }
-        function onRailReleased() { if (Island.railScreen === split.bar.screenName) split.closeHoverCard(); }
-    }
     function askOf(sess) {
         const r = sess && sess.pane && sess.pane.raw ? sess.pane.raw : null;
         const hook = r ? Kittymux.askFor(r) : null;
@@ -620,7 +592,7 @@ Item {
         host: split
         available: IslandCarousel.stackTurns({ on: split.on, atRest: split.atRest,
             hovered: split.hovered || !!split.engagedPill || split.bar.near || split.bar.hovered,
-            card: split.hoverCardOut || split.railKeys || split.pinnedHoverKind !== "",
+            card: split.hoverCardOut || Live.up || split.pinnedHoverKind !== "",
             locked: Saver.locked, off: Saver.screensOff, saver: Saver.showing,
             reduceMotion: Theme.reduceMotion, rehearsing: Island.rehearseHover !== "" })
     }
@@ -673,13 +645,7 @@ Item {
             return "Agents, " + a.total + (state ? ", " + state : "");
         }
         if (k === "sys" && Alerts.active.length) return "Warning, " + Alerts.active[0].title;
-        return ({ask: "Needs you", fail: "Failed agent", music: "Now Playing", sys: "System status", updates: "Updates", limits: "Usage limits", custom: "Status", caffeine: Caffeine.label, calc: "Pinned result", shelf: "Kept files", min: "Restore minimized window"})[k] || k;
-    }
-    function glyphFor(k) {
-        if (k === "sys" && Alerts.active.length) return Alerts.active[0].glyph;
-        if (k === "updates" && !Updates.fresh && !Updates.running && Sweep.fresh) return "\u{f00e2}";
-        if (k === "updates" && !Updates.fresh && !Updates.running && !Sweep.fresh && Updates.restartPending) return "\u{f0709}";
-        return ({ask: "\u{f0026}", fail: "\u{f0029}", music: "\u{f0387}", agents: "\u{f06a9}", sys: "\u{f0026}", updates: "\u{f06b0}", limits: "\u{f0873}", custom: UserCapsules.latest && UserCapsules.latest.glyph ? UserCapsules.latest.glyph : "\u{f0765}", caffeine: Caffeine.holdsUnlocked ? "\u{f0599}" : "\u{f0176}", calc: "\u{f00ec}", shelf: "\u{f0757}", min: "\u{f05b6}"})[k] || "";
+        return nameFor(k);
     }
     function budEdge(side) {
         let x = side > 0 ? rightEdge : leftEdge;
@@ -802,13 +768,6 @@ Item {
     Spring { id: askSlideX; tier: Theme.springFast; target: 0; epsilon: 0.2 }
     Spring { id: limitSlideX; tier: Theme.springFast; target: 0; epsilon: 0.2 }
 
-    function copyCalc() {
-        const pin = Island.calcPin;
-        if (!pin) return;
-        Clipboard.copyText(String(pin.value).replace(/,(?=\d{3})/g, ""));
-        Moments.show({ kind: "copied", glyph: "copy", label: "Copied", value: String(pin.value), ring: -1, tone: Theme.textPrimary }, Theme.copiedMs);
-    }
-
     function stateFor(k) {
         if (k === "agents") { const a = agentsSummary; return a.status === "needs" ? (a.needs > 1 ? a.needs + " need you" : "Needs you") : a.status === "error" ? "Failed" : a.status === "working" ? "Working" : a.status === "done" ? "Done" : ""; }
         if (k === "music") return Media.playing ? "Playing" : "Paused";
@@ -860,8 +819,7 @@ Item {
                 }
                 Keys.onPressed: e => {
                     const c = NK.cardKey(e.key, e.modifiers, { surface: "rail" });
-                    if (c.cmd === "capsule") split.railStep(c.delta);
-                    else if (c.cmd === "menu") { const name = split.bar.screenName; split.closeHoverCard(); Island.openNotchMenu(name); }
+                    if (c.cmd === "menu") { const name = split.bar.screenName; split.closeHoverCard(); Island.openNotchMenu(name); }
                     else if (c.cmd === "edge" && rows.length) hot = c.delta < 0 ? 0 : rows.length - 1;
                     else return;
                     e.accepted = true;

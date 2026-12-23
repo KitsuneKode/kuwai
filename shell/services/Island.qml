@@ -34,7 +34,7 @@ Singleton {
     // Every panel the island opens, by name, with what it is called: the one
     // list (its name for a screen reader, the Back row's "‹ Calendar").
     // IslandBar maps each name to its component (tests/shell/island-panels.test.mjs).
-    readonly property var titles: ({ calendar: "Calendar", power: "Power", launcher: "Search", settings: "Settings", system: "System", theme: "Themes", keys: "Shortcuts", switcher: "Windows", updates: "Software Update", media: "Now Playing", timer: "Timer", agents: "Agents", usage: "Usage", read: "Read", cleanup: "Cleanup", notifications: "Notifications", controls: "Controls", welcome: "Welcome", meeting: "Meeting", dictation: "Dictation", commands: "Voice commands", kura: "Files", desktops: "Agent desktops" })
+    readonly property var titles: ({ calendar: "Calendar", power: "Power", launcher: "Search", settings: "Settings", system: "System", theme: "Themes", keys: "Shortcuts", switcher: "Windows", live: "Live", updates: "Software Update", media: "Now Playing", timer: "Timer", agents: "Agents", usage: "Usage", read: "Read", cleanup: "Cleanup", notifications: "Notifications", controls: "Controls", welcome: "Welcome", meeting: "Meeting", dictation: "Dictation", commands: "Voice commands", kura: "Files", desktops: "Agent desktops" })
     readonly property var panels: Object.keys(titles)
     function titleOf(name) { return titles[name] || ""; }
     // Old names that still open their panel: "vitals" (machine + agents'
@@ -288,20 +288,6 @@ Singleton {
     // itself (typing would land in it). Tab or ←→ between its buttons, ↵
     // presses, Esc gives the keyboard back; off once the card goes.
     property bool cardKeys: false
-    property string railScreen: ""
-    property string railAnswer: ""
-    signal railRequested(string screenName)
-    signal railReleased()
-    function requestRail(screenName) {
-        railAnswer = "";
-        railRequested(screenName || "");
-        return railAnswer !== "";
-    }
-    function releaseRail() {
-        if (railScreen === "") return;
-        railReleased();
-        railScreen = "";
-    }
     property bool notchMenu: false
     property string notchMenuScreen: ""
     property bool rehearseReminder: false
@@ -423,7 +409,7 @@ Singleton {
         if (Notifs.centerOpen && !hostsCenter) Notifs.setCenter(false, how === "key" ? "key" : "pointer");
         previewing = !!asPreview;
         const s = screenName || Screens.focusedName;
-        history = Sections.historyAfter({ history: history, panel: panel, name: name, sameScreen: s === screen, from: from, hostsCenter: hostsCenter });
+        history = name === "live" ? [] : Sections.historyAfter({ history: history, panel: panel, name: name, sameScreen: s === screen, from: from, hostsCenter: hostsCenter });
         screen = s;
         via = how === "key" ? "key" : "pointer";
         if (panel !== name) layers = [];

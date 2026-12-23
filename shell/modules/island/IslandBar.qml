@@ -291,6 +291,7 @@ Scope {
                 Region { item: split.pills.length > 7 && split.pills[7].masked ? split.pills[7].inputTarget : null }
                 Region { item: split.pills.length > 8 && split.pills[8].masked ? split.pills[8].inputTarget : null }
                 Region { item: split.pills.length > 9 && split.pills[9].masked ? split.pills[9].inputTarget : null }
+                Region { item: surface.liveReach.visible ? surface.liveReach : null }
                 Region { item: split.leftBudTarget }
                 Region { item: split.rightBudTarget }
                 Region { item: voxSat.visible && voxSat.enabled ? voxSat.inputTarget : null }
@@ -413,7 +414,7 @@ Scope {
             // slop): grazing its edge doesn't flicker it. A press there lets
             // go at once, so the next click reaches what's beneath.
             function syncHover() {
-                const h = frameHover.hovered || surface.notchBandArea.containsMouse || surface.notchMenuBandArea.containsMouse || (hovered && surface.slopHover.hovered);
+                const h = frameHover.hovered || surface.notchBandArea.containsMouse || surface.notchMenuBandArea.containsMouse || surface.liveReach.hovered || (hovered && surface.slopHover.hovered);
                 if (h && !hovered) holdCompact = restRow.compact;
                 if (!h) { holdCompact = false; pushed = false; }
                 hovered = h;
@@ -425,6 +426,7 @@ Scope {
             // An agent's moment ("Claude · kuwai  Needs you") is something to act
             // on: under the pointer it holds (Moments.held) and the island doesn't
             // grow over it, or it vanished as you reached it (IslandRest acts on it).
+            readonly property string liveKind: restRow.liveKind
             readonly property bool agentMoment: restRow.activity === "moment" && !!Moments.now && !!Moments.now.go
             onOverPillsChanged: { if (overPills) intent.stop(); else if (hovered && !grown && !notchMenuOpen) intent.restart(); }
             // A banner on show stays a banner under the pointer (so its button
@@ -777,12 +779,11 @@ Scope {
             readonly property bool splitHasHidden: split.hasHidden
             readonly property int splitHiddenCount: Math.max(split.hiddenCount, split.hiddenItemsAll.length)
             readonly property var splitHiddenItems: split.hiddenItemsAll
-            readonly property bool askCarousel: split.askCarousel
-            readonly property bool usageCarousel: split.usageCarousel
             function restoreSplit() { return split.restoreHidden(); }
             function restoreOneSplit(key) { return split.restoreOne(key); }
             function restoreSplitSide(side) { return split.restoreSide(side); }
             function sideSwipe(rawX, vx) {
+                if (Live.swipe(rawX, vx, liveKind, screenName)) return true;
                 const act = IslandGestures.notchSwipeOutcome({
                     axis: "x",
                     rawX: rawX,
@@ -790,8 +791,6 @@ Scope {
                     hasHidden: splitHasHidden,
                     hiddenLeft: split.hiddenLeft,
                     hiddenRight: split.hiddenRight,
-                    askCarousel: askCarousel,
-                    usageCarousel: usageCarousel,
                     mediaOnStage: mediaOnStage,
                     mediaDetached: mediaDetached,
                     canAttach: !!canAttachMedia,
@@ -802,10 +801,6 @@ Scope {
                 if (act === "restoreLeft") return restoreSplitSide(-1);
                 if (act === "restoreRight") return restoreSplitSide(1);
                 if (act === "restoreHidden") return restoreSplit();
-                if (act === "nextAsk") return stepAsk(1);
-                if (act === "prevAsk") return stepAsk(-1);
-                if (act === "nextUsage") return stepLimit(1);
-                if (act === "prevUsage") return stepLimit(-1);
                 if (act === "detachMedia") return detachMedia();
                 if (act === "attachMedia") return attachMedia();
                 return false;
@@ -815,8 +810,6 @@ Scope {
                 function onUnhideRequested() { win.restoreSplit(); }
                 function onRestoreOneRequested(key) { split.restoreOne(key); }
             }
-            function stepAsk(delta) { return split.stepAsk(delta); }
-            function stepLimit(delta) { return split.stepLimit(delta); }
             function toggleNotchMenu() { Island.toggleNotchMenu(win.screenName); }
             readonly property bool showMedia: Settings.hoverMedia && player !== null
             property date now: new Date()

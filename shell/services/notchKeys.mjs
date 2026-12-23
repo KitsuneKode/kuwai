@@ -36,25 +36,6 @@ export function dismissTarget(s) {
     return "";
 }
 
-export const RAIL_ORDER = Object.freeze(["music", "calc", "shelf", "min", "limits", "caffeine", "sys", "updates", "custom", "hidden-left", "hidden-right"]);
-
-/** @param {ReadonlyArray<string>} live @param {boolean} asking @returns {string[]} */
-export function railKinds(live, asking) {
-    const set = new Set(live || []);
-    const out = RAIL_ORDER.filter(k => set.has(k));
-    if (!set.has("agents")) return out;
-    return asking ? ["agents", ...out] : [...out, "agents"];
-}
-
-/** @param {ReadonlyArray<string>} kinds @param {string} current @param {number} delta @returns {string} */
-export function railStep(kinds, current, delta) {
-    if (!kinds || !kinds.length) return "";
-    const at = kinds.indexOf(current);
-    if (at < 0) return delta < 0 ? kinds[kinds.length - 1] : kinds[0];
-    const n = kinds.length;
-    return kinds[(((at + delta) % n) + n) % n];
-}
-
 /** @param {unknown} url @returns {boolean} */
 function webUrl(url) { return /^https?:\/\//.test(String(url || "")); }
 

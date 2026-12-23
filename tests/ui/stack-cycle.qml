@@ -59,7 +59,7 @@ ShellRoot {
         t.wait(120);
         if (timer.running) return "manual mode moved";
         if (!s.stepStack(-1,1) || front(-1) !== "shelf") return "manual step failed";
-        if (!s.railKindsNow().includes("calc")) return "keyboard missed stacked item";
+        if (!Live.collect().some(t => t.kind === "calc")) return "keyboard missed stacked item";
         return "";
     }
     Timer {

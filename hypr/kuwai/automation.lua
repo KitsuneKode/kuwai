@@ -473,3 +473,18 @@ if K.feature("island_switcher") then
 		end
 	end)
 end
+
+do
+	local MOD = { [37] = true, [105] = true, [64] = true, [108] = true, [133] = true, [134] = true }
+	K.mods_down = {}
+	hl.on("input.keyboard.key", function(code, _, state)
+		if not MOD[code] then
+			return
+		end
+		K.mods_down[code] = state ~= 0 or nil
+		if state == 0 and K.live_held then
+			K.live_held = false
+			hl.dispatch(dsp.global("kuwai:live-release"))
+		end
+	end)
+end

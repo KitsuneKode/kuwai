@@ -56,8 +56,6 @@ export function pillSwipeOutcome(p) {
  *   hasHidden: boolean,
  *   hiddenLeft?: number,
  *   hiddenRight?: number,
- *   askCarousel?: boolean,
- *   usageCarousel?: boolean,
  *   mediaOnStage: boolean,
  *   mediaDetached: boolean,
  *   canAttach?: boolean,
@@ -74,16 +72,12 @@ export function notchSwipeOutcome(p) {
     const right = p.rawX >= dist || p.vx >= vel;
     const sided = p.hiddenLeft !== undefined || p.hiddenRight !== undefined;
     if (right) {
-        if (p.askCarousel) return "nextAsk";
-        if (p.usageCarousel) return "nextUsage";
         if (p.splitOn && p.mediaDetached && p.canAttach !== false) return "attachMedia";
         if (sided ? (p.hiddenRight || 0) > 0 : p.hasHidden) return sided ? "restoreRight" : "restoreHidden";
         return "none";
     }
     if (left) {
         if (p.splitOn && p.mediaOnStage && !p.mediaDetached) return "detachMedia";
-        if (p.askCarousel) return "prevAsk";
-        if (p.usageCarousel) return "prevUsage";
         if (sided ? (p.hiddenLeft || 0) > 0 : p.hasHidden) return sided ? "restoreLeft" : "restoreHidden";
         return "none";
     }
