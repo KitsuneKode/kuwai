@@ -1796,7 +1796,8 @@ def scenario_lock_over(sb):
         if kind == "toast":
             sb.ipc("test", "quiet", "off")
             sb.call("launch", sb.sid, "--timeout", 0.5, "--", "notify-send", "-a", "Mail", "Private subject line", "The door code is four words long")
-            time.sleep(1.2)
+            sb.wait("the toast", lambda: changed_box(rest, still(f"open-{kind}")), timeout=6)
+            time.sleep(0.6)
         else:
             sb.ipc("island", "open", "launcher" if kind == "opening" else kind)
             sb.wait(f"the {kind} panel", lambda: _island_state(sb) != "none", timeout=4)

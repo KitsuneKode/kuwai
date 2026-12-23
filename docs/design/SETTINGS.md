@@ -12,7 +12,7 @@ the pages beside it, `shell/services/settingsSearch.js`, `shell/config/settings-
 | Windows 11 Settings | An [agent](https://learn.microsoft.com/en-us/windows/configuration/settings/agent) takes "my mouse pointer is too small", and display changes revert by themselves | Needs a Copilot+ PC; everyone else gets word matching |
 | GNOME Settings | [Instant apply](https://wiki.gnome.org/Design/HIG/Planning/Configuration): no OK button, few choices | Its guidance [says nothing about undo or reset](https://lists.gnome.org/archives/usability/2009-January/msg00026.html) for what it applies |
 | Raycast | [One file](https://manual.raycast.com/import-export) with everything, and import shows what is in it first | The file is encrypted, so nobody can read or compare it |
-| Linear | Few settings, each on the page of the thing it changes | Its settings are for one app, so it never meets the length problem |
+| Linear | [Argues](https://linear.app/blog/settings-are-not-a-design-failure) that a setting people need is not a failure, and gives Settings a home page | One app's settings: it never meets a desktop's length |
 
 ## Rules
 
