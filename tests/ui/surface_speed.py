@@ -81,7 +81,7 @@ def cases():
 def run(shell, picked, rounds, plain=False):
     text = (HERE / "surface-speed.qml").read_text().replace("CASES_HERE", json.dumps(picked), 1).replace("ROUNDS_HERE", str(rounds), 1)
     names = sorted(q.stem for d in ("services", "config") for q in (shell / d).glob("*.qml") if "pragma Singleton" in q.read_text())
-    text = text.replace("/*SERVICES*/", " ".join(f'case "{n}": return {n};' for n in names), 1)
+    text = text.replace('case "SERVICES_HERE": return null;', " ".join(f'case "{n}": return {n};' for n in names), 1)
     with tempfile.TemporaryDirectory(prefix="kw-speed-") as work:
         log = launcher_speed.once(shell, None, Path(work), "surface-speed.qml", text, "1160x680", 60 + int(len(picked) * (rounds * 4.6 + 8)),
                                   {"QSG_RENDER_LOOP": "basic", "MALLOC_CONF": "narenas:2,tcache_max:4096,background_thread:true,dirty_decay_ms:1000,muzzy_decay_ms:0,thp:never",
