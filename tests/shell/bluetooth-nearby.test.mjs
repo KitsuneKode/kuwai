@@ -121,9 +121,9 @@ test("BluetoothState retries transient NotReady failures, trusts only after pair
   expect(btStateSrc).toContain("model: root.settledDevices");
   expect(btSrc).toContain("function rescan()");
   expect(btSrc).toContain('Show " + bt.unnamedNearby.length + " unnamed');
-  expect(btSrc).toContain("Keys.onEnterPressed: bt.rescan()");
-  expect(btSrc).toContain("Keys.onEnterPressed: bt.showUnnamed = !bt.showUnnamed");
-  expect(btSrc).toContain("e.modifiers & Qt.ControlModifier");
+  expect(btSrc).toContain("Accessible.onPressAction: bt.rescan()");
+  expect(btSrc).toContain("Accessible.onPressAction: bt.showUnnamed = !bt.showUnnamed");
+  expect(btSrc).not.toMatch(/Key_R\b/);
 });
 
 test("DisplayView shares Bluetooth search matching, refreshes PowerMode on open, and Notifs targets requested screen", () => {

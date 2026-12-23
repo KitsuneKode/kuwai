@@ -25,7 +25,7 @@ ShellRoot {
             width: 640; height: 520
             property PanelKeys keys: PanelKeys { scope: host; surface: loader.item; onSheetAsked: sheet.ask() }
             Keys.onEscapePressed: { scene.backs++; Island.back(); }
-            Keys.onPressed: e => { if (keys.handle(e, scene)) e.accepted = true; }
+            Keys.onPressed: e => { if (sheet.key(e) || keys.handle(e, scene)) e.accepted = true; }
             Loader { id: loader; anchors.fill: parent; focus: true; active: false; sourceComponent: MediaPanel {} }
             PanelSheet { id: sheet; keys: host.keys; title: "Now playing keys" }
         }

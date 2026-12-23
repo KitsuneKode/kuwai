@@ -38,7 +38,6 @@ Rectangle {
     Accessible.description: tile.subtitle
     Accessible.onPressAction: tile.toggled()
     Accessible.onToggleAction: tile.toggled()
-    Keys.onPressed: e => Nav.press(e, tile.toggled)
     onActiveFocusChanged: if (tile.expandable) tile.tip(activeFocus, "Turn " + tile.title + (tile.on ? " off" : " on") + "  ·  →  " + tile.moreText)
     FocusRing {}
     radius: Theme.r3
@@ -82,7 +81,6 @@ Rectangle {
         Accessible.role: Accessible.Button
         Accessible.name: tile.title + ": " + tile.moreText
         Accessible.onPressAction: tile.opened()
-        Keys.onPressed: e => Nav.press(e, tile.opened)
         FocusRing { cornerRadius: Theme.r1 }
         name: "caret-right"
         size: Theme.glyphS

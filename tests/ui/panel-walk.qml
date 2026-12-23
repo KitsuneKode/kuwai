@@ -102,7 +102,7 @@ ShellRoot {
                 if (stops.length && it === stops[0]) break;
                 if (stops.indexOf(it) >= 0) { faults.push("Tab went round without coming back to the first stop (" + scene.label(it) + ")"); break; }
                 stops.push(it);
-                const f = KeyProbe.focusFacts(it, it.Accessible.name, it.Accessible.role === Accessible.List);
+                const f = KeyProbe.focusFacts(it, it.Accessible.name, it.Accessible.role === Accessible.List || it.Accessible.role === Accessible.Table);
                 if (it === closeStop) continue;
                 if (!f.name) faults.push("a stop has no name: " + scene.label(it));
                 if (!f.shown) faults.push("Tab landed on something not shown: " + scene.label(it));

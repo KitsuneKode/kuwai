@@ -265,6 +265,7 @@ Item {
             autoPaddingEnabled: false
         }
         Keys.forwardTo: [win.panelKeys]
+        readonly property alias sheet: panelSheet
         property PanelKeys keys: PanelKeys { scope: panelScope; surface: panelLoader.item; onSheetAsked: panelSheet.ask() }
         Connections {
             target: panelScope.Window.window

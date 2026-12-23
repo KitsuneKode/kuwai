@@ -487,6 +487,11 @@ Item {
 
     component Strip: Item {
         id: strip
+        Keys.onPressed: e => {
+            if (e.accepted || !strip.canRoute || !Nav.opensMenu(e.key, e.modifiers)) return;
+            routeChip.openRoute(true);
+            e.accepted = true;
+        }
         property var node: null
         property string title
         property string glyph
@@ -598,11 +603,6 @@ Item {
                     if (keyboard) routeMenu.popup(); else routeMenu.popup(routeChip.width / 2, routeChip.height + Theme.s1);
                 }
                 activeFocusOnTab: strip.canRoute
-                Keys.onPressed: e => {
-                    if (!Nav.opensMenu(e.key, e.modifiers)) return;
-                    routeChip.openRoute(true);
-                    e.accepted = true;
-                }
                 FocusRing { cornerRadius: routeChip.radius }
                 Accessible.role: strip.canRoute ? Accessible.ButtonMenu : Accessible.StaticText
                 Accessible.name: strip.routable ? strip.title + " plays on " + strip.outputName : strip.caption
@@ -640,11 +640,6 @@ Item {
                     fillColor: Qt.alpha(strip.tint, Qt.colorEqual(strip.tint, Theme.fillPlain) ? 0.30 : 0.62)
                     onMoved: v => { if (strip.audio) strip.audio.volume = v; }
                     onRightClicked: if (strip.audio) strip.audio.muted = !strip.audio.muted
-                    Keys.onPressed: e => {
-                        if (e.accepted || !strip.canRoute || !Nav.opensMenu(e.key, e.modifiers)) return;
-                        routeChip.openRoute(true);
-                        e.accepted = true;
-                    }
                 }
             }
 

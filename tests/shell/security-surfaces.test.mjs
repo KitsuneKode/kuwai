@@ -46,13 +46,14 @@ describe("Settings search finds the new rows", () => {
 });
 
 describe("tab keys", () => {
-  test("Ctrl+1..4 picks a tab, only with Control alone", () => {
-    expect(digitTab(KEY.Digit1, MOD.Control, 4)).toBe(0);
-    expect(digitTab(KEY.Digit1 + 3, MOD.Control, 4)).toBe(3);
-    expect(digitTab(KEY.Digit1 + 4, MOD.Control, 4)).toBe(-1);
+  test("Alt+1..4 picks a tab, only with Alt alone", () => {
+    expect(digitTab(KEY.Digit1, MOD.Alt, 4)).toBe(0);
+    expect(digitTab(KEY.Digit1 + 3, MOD.Alt, 4)).toBe(3);
+    expect(digitTab(KEY.Digit1 + 4, MOD.Alt, 4)).toBe(-1);
+    expect(digitTab(KEY.Digit1, MOD.Control, 4)).toBe(-1);
     expect(digitTab(KEY.Digit1, 0, 4)).toBe(-1);
     expect(digitTab(KEY.Digit1, MOD.Control | MOD.Alt, 4)).toBe(-1);
-    expect(digitTab(KEY.Digit1, MOD.Control | MOD.Shift, 4)).toBe(-1);
+    expect(digitTab(KEY.Digit1, MOD.Alt | MOD.Shift, 4)).toBe(-1);
   });
   test("[ and ] step tabs unless typing or chorded", () => {
     expect(bracketStep(KEY.BracketLeft, 0, false)).toBe("previous");

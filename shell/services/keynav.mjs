@@ -163,7 +163,7 @@ export function tabCycle(key, modifiers) {
 /** @param {number} key @param {number} modifiers @param {number} count @returns {number} */
 export function digitTab(key, modifiers, count) {
     const m = modifiers || 0;
-    if (!(m & MOD.Control) || (m & (MOD.Alt | MOD.Meta | MOD.Shift))) return -1;
+    if (!(m & MOD.Alt) || (m & (MOD.Control | MOD.Meta | MOD.Shift))) return -1;
     if (key < KEY.Digit1 || key > KEY.Digit9) return -1;
     const at = key - KEY.Digit1;
     return at < Math.max(0, Math.floor(count || 0)) ? at : -1;
@@ -336,7 +336,7 @@ export function reachable(places, from) {
     return seen;
 }
 
-export const LETTERS = Object.freeze({ n: "Next", p: "Previous", r: "Check again", t: "Today", "+": "One minute more" });
+export const LETTERS = Object.freeze({ n: "Next", p: "Previous", t: "Today", "+": "One minute more" });
 
 /**
  * @typedef {{ k: string, t: string, run: () => void }} Letter

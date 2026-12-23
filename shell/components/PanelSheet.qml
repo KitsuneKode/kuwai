@@ -26,7 +26,7 @@ FocusScope {
         else if (keys.surface) keys.surface.forceActiveFocus(Qt.OtherFocusReason);
         opener = null;
     }
-    Keys.onPressed: event => { if (open) event.accepted = loader.item.key(event); }
+    function key(event) { return open && loader.item.key(event); }
     Timer { id: closing; interval: Theme.durExit; onTriggered: loader.active = false }
     Connections {
         target: loader.item

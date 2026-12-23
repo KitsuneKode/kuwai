@@ -168,6 +168,7 @@ FocusScope {
         { k: "P", t: "Previous", run: () => { if (np.p && np.p.canGoPrevious) np.p.previous(); } }] : []
     Keys.onPressed: event => {
         if (event.key !== Qt.Key_C || event.modifiers !== Qt.ControlModifier || !np.pageUrl || np.shazamOpen) return;
+        Island.noteKey();
         if (!event.isAutoRepeat) np.copyLink();
         event.accepted = true;
     }

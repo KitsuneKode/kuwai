@@ -2,7 +2,6 @@ import QtQuick
 import qs.config
 import qs.components
 import qs.services
-import "../../services/keynav.mjs" as Nav
 
 Item {
     id: scrub
@@ -43,15 +42,13 @@ Item {
         Accessible.onIncreaseAction: scrub.nudge(10)
         Accessible.onDecreaseAction: scrub.nudge(-10)
         activeFocusOnTab: scrub.can
-        Keys.onPressed: e => {
-            if (!scrub.can || Nav.chorded(e.modifiers)) return;
-            const big = e.modifiers & Qt.ShiftModifier ? 30 : 10;
-            if (e.key === Qt.Key_Right) scrub.nudge(big);
-            else if (e.key === Qt.Key_Left) scrub.nudge(-big);
-            else if (e.key === Qt.Key_Home) Media.seekTo(0);
-            else if (e.key === Qt.Key_End) scrub.nudge(Media.length);
-            else return;
-            e.accepted = true;
+        Keys.forwardTo: [scrubKeys]
+        SliderKeys {
+            id: scrubKeys
+            live: scrub.can
+            step: 10; bigStep: 30
+            onStepped: by => scrub.nudge(by)
+            onEnded: last => { if (last) scrub.nudge(Media.length); else Media.seekTo(0); }
         }
         FocusRing { cornerRadius: Theme.r1; gap: 0 }
         readonly property bool active: trackArea.containsMouse || trackArea.pressed || activeFocus

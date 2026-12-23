@@ -2,7 +2,8 @@
 // `scope` that take Tab (activeFocusOnTab), shown and enabled. An item with a
 // `keyGroup` (KeyGroup) holds one Tab stop for everything in it. go() moves to
 // the nearest stop in an arrow's direction (services/keynav.mjs); tab() to the
-// next group. `home` is where the keyboard usually is (a search field): Esc, a
+// next group. A list that is one stop names its chosen row as `keyPlace`, so an
+// arrow leaves from there, and hears `keyArrived` when keys bring focus. `home` is where the keyboard usually is (a search field): Esc, a
 // typed character, and ↑ from the top go back to it.
 import QtQuick
 import "../services/keynav.mjs" as Nav
@@ -32,6 +33,7 @@ QtObject {
     function focusOn(it, forward) {
         if (!it) return false;
         it.forceActiveFocus(forward ? Qt.TabFocusReason : Qt.BacktabFocusReason);
+        if (it.keyArrived) it.keyArrived();
         reveal(it);
         return true;
     }
@@ -51,9 +53,9 @@ QtObject {
         const stop = holder(item, stops());
         for (let p = stop ? stop.parent : null; p && p !== scope; p = p.parent) if (p.keyGroup) p.keyGroup.last = stop;
     }
-    function place(item) {
-        const r = item.mapToItem(scope, 0, 0), regions = [];
-        for (let p = item.parent; p && p !== scope; p = p.parent)
+    function place(stop) {
+        const item = (stop.keyPlace && stop.keyPlace()) || stop, r = item.mapToItem(scope, 0, 0), regions = [];
+        for (let p = stop.parent; p && p !== scope; p = p.parent)
             if (p.keyGroup || (p.contentY !== undefined && p.flickableDirection !== undefined)) regions.push(p);
         return { x: r.x, y: r.y, w: item.width, h: item.height, regions: regions };
     }

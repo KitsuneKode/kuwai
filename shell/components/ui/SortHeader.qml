@@ -1,6 +1,7 @@
 import QtQuick
 import qs.config
 import qs.components
+import "../../services/keynav.mjs" as Nav
 
 Item {
     id: sh
@@ -17,9 +18,7 @@ Item {
     Accessible.name: "Sort by " + name
     Accessible.description: active ? said : ""
     Accessible.onPressAction: sh.picked()
-    Keys.onPressed: e => {
-        if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { sh.picked(); e.accepted = true; }
-    }
+    Keys.onPressed: e => Nav.press(e, sh.picked)
 
     Row {
         anchors { right: parent.right; verticalCenter: parent.verticalCenter }

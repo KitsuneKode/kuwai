@@ -40,8 +40,9 @@ Item {
     readonly property bool searchTucked: center.tab === "controls" && search.text === "" && !searchOpen
     readonly property string tab: center.tab
     onTabChanged: searchOpen = false
-    KeyPath { id: path; scope: content; home: content.search }
-    Keys.onPressed: e => { if (Nav.activates(e.key) && !Nav.chorded(e.modifiers)) e.accepted = path.route(e); }
+    readonly property KeyPath path: KeyPath { scope: content; home: content.search }
+    Keys.forwardTo: [pressKeys]
+    PressKeys { id: pressKeys; path: content.path }
     function openSearch() { searchOpen = true; search.forceActiveFocus(); }
     function reset() {
         usedKeys = false;
