@@ -36,7 +36,7 @@ Scope {
             return ipc.notifs.items.length;
         }
         function dismissPopups(): void {
-            for (const i of ipc.notifs.popups) i.leaving = true;
+            ipc.notifs.sendOff(ipc.notifs.popups);
         }
         function clear(): void {
             ipc.notifs.clearAll();

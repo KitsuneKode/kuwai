@@ -29,6 +29,7 @@ Scope {
         item.snoozedUntil = 0;
         n.snoozed = n.snoozed.filter(i => i !== item);
         item.time = Date.now();
+        item.seen = false;
         item.discard = false;
         item.popup = n.toastsFor(item);
         n.items = [item, ...n.items];
@@ -60,7 +61,7 @@ Scope {
         if (!held.length) return;
         if (n.peek && held.includes(n.peek)) n.nextPeek();
         n.peekQueue = n.peekQueue.filter(i => !held.includes(i));
-        for (const i of held) if (i.popup) { i.discard = true; i.leaving = true; }
+        for (const i of held.slice().reverse()) if (i.popup) { i.discard = true; i.leaving = true; }
         n.items = n.items.filter(i => i.popup || !held.includes(i));
         n.save();
     }
@@ -70,7 +71,7 @@ Scope {
         if (!b) return 0;
         n.undo = null;
         undoClock.stop();
-        for (const i of b.held) { i.discard = false; i.leaving = false; i.popup = false; i.hovered = false; }
+        for (const i of b.held) { i.discard = false; i.leaving = false; i.flung = false; i.popup = false; i.hovered = false; }
         n.items = Undo.restore(b, n.items);
         n.save();
         return b.held.length;

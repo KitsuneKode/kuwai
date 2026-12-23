@@ -8,7 +8,7 @@ const value = name => {
   return /^\d+$/.test(m[1]) ? Number(m[1]) : value(m[1]);
 };
 const shared = ['hoverMs', 'pressMs', 'colorMs', 'quickMs', 'microMs', 'glideMs', 'exitMs', 'enterMs', 'reflowMs',
-  'swipeOutMs', 'unmountMs', 'settleMs', 'hudInMs', 'hudOutMs', 'menuInMs', 'menuOutMs', 'artMs', 'stackMs', 'breatheMs', 'swingMs', 'kickMs'];
+  'swipeOutMs', 'settleMs', 'hudInMs', 'hudOutMs', 'menuInMs', 'menuOutMs', 'artMs', 'breatheMs', 'swingMs', 'kickMs'];
 
 test('the shared roles are on the scale, not their own numbers', () => {
   for (const name of shared) expect(theme).toMatch(new RegExp(`readonly property int ${name}: dur[A-Z]\\w*`));

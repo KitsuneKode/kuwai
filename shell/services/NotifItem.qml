@@ -3,7 +3,9 @@
 // invoked; items restored from history have none.
 import QtQuick
 import Quickshell.Services.Notifications
+import qs.config
 import "notifTriage.mjs" as Triage
+import "notifTidy.mjs" as Tidy
 
 QtObject {
     id: item
@@ -52,6 +54,12 @@ QtObject {
     property bool fleeting: false
     property bool popup: false        // on screen (including while leaving)
     property bool leaving: false      // exit animation requested
+    property bool flung: false
+    property real reach: 0
+    property bool waiting: false
+    property bool seen: false
+    property Item face: null
+    property var from: null
     property string screen: ""
     onPopupChanged: if (!popup) screen = ""
     property bool discard: false      // drop from history once it has left
@@ -62,7 +70,7 @@ QtObject {
 
     // All toasts count down together and all pause while the stack is
     // expanded or touched, or nobody can see it, then resume where they were.
-    readonly property bool counting: popup && !leaving && expireMs > 0 && !Notifs.held && !Notifs.away
+    readonly property bool counting: popup && !leaving && !flung && expireMs > 0 && !Notifs.held && !Notifs.away
     property double expirySince: 0
     function timeLeft() {
         return expiry.running ? Math.max(1, remaining - Math.max(0, Date.now() - expirySince)) : remaining;
@@ -74,6 +82,7 @@ QtObject {
             remaining = left;
             return;
         }
+        remaining = Math.max(remaining, Math.min(expireMs, Theme.toastLingerMs));
         expirySince = Date.now();
         expiry.interval = Math.max(1, remaining);
         expiry.restart();
@@ -137,7 +146,7 @@ QtObject {
         if (!quiet && Triage.kindOf(item) === "quiet") quiet = true;
         // Critical stays until dealt with; warnings get time to be read;
         // low-priority ones get out of the way sooner.
-        expireMs = severity === "critical" ? 0
+        expireMs = severity === "critical" || (Triage.waitsForYou(item) && (event !== "" || actions.length > 0)) ? 0
                  : n.expireTimeout > 0 ? Math.max(3000, n.expireTimeout)
                  : Notifs.otpOf(item) !== "" ? 12000
                  : severity === "warning" ? 9000
@@ -154,24 +163,34 @@ QtObject {
         n.expire();
     }
 
+    function progress(n) { return !!n.hints && n.hints.value !== undefined; }
     function refresh() {
-        if (notification) apply(notification, NotifAdapters.adapt(notification));
+        if (!notification) return;
+        const was = { title: title, body: body };
+        apply(notification, NotifAdapters.adapt(notification));
+        if (Tidy.changeOf(was, item, progress(notification)) !== "news") return;
+        time = Date.now();
+        seen = false;
+        Notifs.returned(item);
     }
 
     // A newer notification with the same group key: take its content, keep
     // this card where it is, and restart its clock.
     function absorb(n, a) {
-        const old = notification;
+        const old = notification, was = { title: title, body: body };
         notification = n;
         apply(n, a);
         time = Date.now();
-        count += 1;
-        bumps += 1;
+        seen = false;
+        if (Tidy.changeOf(was, item, progress(n)) !== "quiet") {
+            count += 1;
+            bumps += 1;
+        }
         if (old && old !== n) old.dismiss();
     }
 
     function toJson() {
-        return Object.assign({ nid, time, app, title, body, status, statusGlyph, statusTone, icon: savedIcon || icon, groupKey, focusClass, jump, event, agentState, url, full, thread, quiet, bulk, urgency, severity, count, snoozedUntil, replyable },
+        return Object.assign({ nid, time, app, title, body, status, statusGlyph, statusTone, icon: savedIcon || icon, groupKey, focusClass, jump, event, agentState, url, full, thread, quiet, bulk, urgency, severity, count, snoozedUntil, replyable, seen },
                              file ? { file, actions } : {});
     }
 }

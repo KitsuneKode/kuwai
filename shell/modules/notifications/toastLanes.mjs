@@ -1,7 +1,7 @@
 // @ts-check
 
 /**
- * @typedef {{ screen?: string, leaving?: boolean, cardHeight?: number }} Toast
+ * @typedef {{ screen?: string, leaving?: boolean, flung?: boolean, reach?: number, cardHeight?: number }} Toast
  * @typedef {{ front: number, shown: number, collapsed: number, expanded: number }} LaneHeights
  */
 
@@ -48,4 +48,20 @@ export function heights(live, visible, gap) {
     const front = live.length ? live[0].cardHeight || 0 : 0;
     const expanded = shown ? offsetOf(live, shown - 1, gap) + (live[shown - 1].cardHeight || 0) : 0;
     return { front: front, shown: shown, collapsed: front + gap * Math.max(0, shown - 1), expanded: expanded };
+}
+
+/** @template T @param {ReadonlyArray<T>} shown @param {ReadonlyArray<T>} asked @param {boolean} held @returns {T[]} */
+export function arrange(shown, asked, held) {
+    if (!held) return asked.slice();
+    return shown.filter(t => asked.indexOf(t) >= 0).concat(asked.filter(t => shown.indexOf(t) < 0));
+}
+
+/** @param {ReadonlyArray<Toast>} stack @returns {number} */
+export function flightReach(stack) {
+    return stack.reduce((m, t) => t.flung ? Math.max(m, t.reach || 0) : m, 0);
+}
+
+/** @param {{ x: number, y: number, right: number, top: number, width: number, height: number }} p @returns {boolean} */
+export function pointerOver(p) {
+    return p.x >= p.right - p.width && p.x <= p.right && p.y >= p.top && p.y <= p.top + p.height;
 }

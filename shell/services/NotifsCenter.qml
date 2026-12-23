@@ -56,10 +56,7 @@ Scope {
         if (open && via === "pointer" && Date.now() - n.closedAt < 350) return;
         n.centerOpen = open;
         if (open && Island.panel !== "") Island.close();
-        if (!open) {
-            n.closedAt = Date.now();
-            n.markSeen();
-        }
+        if (!open) n.closedAt = Date.now();
     }
 
     function centerBack() {
@@ -81,7 +78,7 @@ Scope {
         }
         if (here === n.centerOpen) return;
         n.centerOpen = here;
-        if (!here) { n.closedAt = Date.now(); n.markSeen(); }
+        if (!here) n.closedAt = Date.now();
     }
 
     Connections {

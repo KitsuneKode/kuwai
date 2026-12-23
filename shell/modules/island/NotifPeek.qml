@@ -43,14 +43,6 @@ Item {
         : item.statusTone === "positive" ? Theme.green : item.statusTone === "caution" ? Theme.orange
         : item.statusTone === "critical" ? Theme.red : Theme.textSecondary
 
-    property real pop: 1
-
-    onItemChanged: if (item && !Theme.reduceMotion) popIn.restart()
-    // Arrives tens of times a day: quick and settled, no bounce (a 460 ms
-    // overshoot from 0.6 read as slow and toy-like; the notch's own spring
-    // already carries the arrival). Ease-out, from 0.94.
-    NumberAnimation { id: popIn; target: peek; property: "pop"; from: 0.94; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
-
     HoverHandler { onHoveredChanged: Notifs.peekHeld = hovered }
 
     // For `qs ipc call islandbar-SCREEN dump`: where its parts sit.
@@ -124,7 +116,6 @@ Item {
         // undefined), so the expanded mark sat ~17 px high, cut by the top.
         y: peek.expanded ? peek.pad : Math.round((peek.height - height) / 2)
         width: 42; height: 42
-        scale: peek.pop
         ClippingRectangle {
             anchors.fill: parent
             radius: 11

@@ -40,11 +40,7 @@ Singleton {
     id: root
 
     property var items: []                    // newest first (NotifItem)
-    // Critical ones ride at the top of the stack; otherwise newest first.
-    readonly property var popups: {
-        const shown = items.filter(i => i.popup);
-        return [...shown.filter(i => i.severity === "critical"), ...shown.filter(i => i.severity !== "critical")];
-    }
+    readonly property var popups: items.filter(i => i.popup)
     property bool dnd: false
     // Screen share / automation: mutes toasts without persisting Focus (saved dnd).
     property bool dndMute: false
@@ -96,15 +92,21 @@ Singleton {
     // Notification center
     property bool centerOpen: false
     property string centerTab: "notifications"     // notifications | agents | sound | controls
+    readonly property bool listOpen: centerOpen && centerTab === "notifications"
+    onListOpenChanged: {
+        if (!listOpen) { markSeen(); return; }
+        peekQueue = [];
+        peek = null;
+    }
     property real closedAt: 0
     property string centerVia: "key"                // what opened/closed it: key | pointer
     property string centerModule: ""
     function openControls(module, via, screenName) { centerCtl.openControls(module, via, screenName); }
     property real lastSeen: 0
-    function isRead(i) { return i.time <= lastSeen || (!!i.event && Kittymux.answered(i.event)); }
+    function isRead(i) { return i.time <= lastSeen || !!i.seen || (!!i.event && Kittymux.answered(i.event)); }
     readonly property int unread: items.filter(i => !isRead(i)).length
     // Bell badge: still in the center until dismissed (not cleared by opening the panel).
-    readonly property int inbox: items.filter(i => !i.discard).length
+    readonly property int inbox: items.filter(i => !i.discard && !i.seen).length
     // Missed and worth acting on: unread, not on screen any more, and either
     // urgent (critical / a warning) or carrying something to do (an action).
     // The island keeps a dot for them and lists them, with their buttons, when
@@ -112,7 +114,7 @@ Singleton {
     function urgent(i) { return !!i && (i.severity === "critical" || i.urgency === NotificationUrgency.Critical); }
     function notable(i) {
         return !!i && !isRead(i) && !i.discard && !i.quiet
-            && (urgent(i) || i.severity === "warning" || i.hasDefault || (i.actions && i.actions.length > 0));
+            && (urgent(i) || i.severity === "warning" || Triage.waitsForYou(i) || i.hasDefault || (i.actions && i.actions.length > 0));
     }
     readonly property var missed: items.filter(i => notable(i) && !i.popup && !(Settings.bar === "island" && Triage.isAgent(i)))
         .sort((a, b) => b.time - a.time)
@@ -221,11 +223,9 @@ Singleton {
         // One app, one toast: a burst (14 meeting reminders) replaces its own
         // toast on screen instead of pushing everyone else's off. The earlier
         // ones stay in the history; the toast counts them (+13).
-        if (item.popup && item.severity !== "critical") {
-            const prev = items.filter(i => i.popup && !i.leaving && i.app === item.app && i.severity !== "critical" && !(otpOf(i) !== "" && otpOf(item) === ""));
-            for (const p of prev) { item.burst += 1 + p.burst; p.leaving = true; }
-        }
+        const prev = item.popup ? toastCtl.supersede(item) : [];
         items = [item, ...items];
+        toastCtl.replace(prev);
         for (const r of Tidy.repeats(items, item)) remove(r);
         // Sound only where it earns its place: critical alerts (they also
         // break through do-not-disturb), unless the sender asked for silence.
@@ -233,8 +233,7 @@ Singleton {
 
         deliver(item, a.calm);
         // Too many on screen: the oldest steps out.
-        const shown = popups.filter(i => !i.leaving);
-        for (let k = maxPopups; k < shown.length; k++) shown[k].leaving = true;
+        toastCtl.bound();
         trim();
         save();
     }
@@ -247,7 +246,7 @@ Singleton {
     readonly property bool islandCovered: Assistant.open || Island.panel !== "" || Clipboard.open
     function placeOf(i) {
         return Triage.placeFor(i, { bar: Settings.bar, fullscreen: fullscreenNow, fullscreenMode: Settings.notifFullscreen, muted: muted,
-                                    centerOpen: centerOpen, covered: islandCovered, agentsOpen: Island.panel === "agents" });
+                                    centerOpen: listOpen, covered: islandCovered, agentsOpen: Island.panel === "agents" });
     }
     function interrupts(i) { const p = placeOf(i); return p === "notch" || p === "side"; }
     function islandFor(i) { return !Triage.isAgent(i) && placeOf(i) === "notch"; }
@@ -383,13 +382,13 @@ Singleton {
         if (peek && !peekPaused) peekFor.restart();
     }
     function dropPeek() { peekExpanded = false; peekFor.interval = 5000; nextPeek(); }
-    function dismissPeekItem(item) {
-        const i = item || peek;
-        if (!i) return;
-        peekExpanded = false;
-        if (peek === i) nextPeek();
-        dismiss(i);
-    }
+    function dismissPeekItem(item) { putAway(item || peek); }
+    NotifsToast { id: toastCtl; notifs: root }
+    function putAway(item) { toastCtl.putAway(item); }
+    function putAllAway(list) { toastCtl.putAllAway(list); }
+    function sendOff(list) { toastCtl.sendOff(list); }
+    function returned(item) { toastCtl.returned(item); }
+    function drop(item) { toastCtl.drop(item); }
     onPeekHeldChanged: if (peekHeld) peekFor.stop(); else if (peek && !peekObscured) peekFor.restart()
     Timer { id: peekFor; interval: 5000; onTriggered: if (!root.peekPaused && !root.peekWaits) root.nextPeek() }
     readonly property bool peekWaits: !!peek && rank(peek) > 0 && peek !== DictationLive.keptPeek && (DictationLive.live || DictationLive.writing)
@@ -637,7 +636,6 @@ Singleton {
     function wake(item) { holdCtl.wake(item); }
     function snoozeChoices() { return holdCtl.snoozeChoices(); }
 
-    // Close button, right click or swipe: gone from history as well.
     function dismiss(item) {
         item.discard = true;
         if (item.notification) item.notification.dismiss();
@@ -654,17 +652,13 @@ Singleton {
         if (item.event && !Kittymux.answered(item.event)) Kittymux.ack(item.event);
         clear([item], surface);
     }
-    // Already off screen (flung away): no exit animation, just forget it.
-    function drop(item) {
-        item.discard = true;
-        if (item.notification) item.notification.dismiss();
-        left(item);
-    }
-
     // Called by the card when its exit animation has finished.
     function left(item) {
         item.popup = false;
         item.leaving = false;
+        item.flung = false;
+        item.waiting = false;
+        item.from = null;
         item.hovered = false;
         if (item.discard || item.fleeting) remove(item);
     }
@@ -758,7 +752,7 @@ Singleton {
     Connections {
         target: Kittymux
         function onInboxChanged() {
-            for (const i of root.items.filter(i => i.event && !i.popup && Triage.authAsk(i) && Kittymux.answered(i.event))) root.remove(i);
+            for (const i of root.items.filter(i => i.event && (i.popup ? Triage.waitsForYou(i) : Triage.authAsk(i)) && Kittymux.answered(i.event))) toastCtl.settle(i);
         }
     }
     function sweepSeen() {
@@ -769,7 +763,7 @@ Singleton {
     }
     function settleT3() {
         if (!loaded) return;
-        for (const i of Tidy.t3Settled(items, T3Code, Date.now())) remove(i);
+        for (const i of Tidy.t3Settled(items, T3Code, Date.now())) toastCtl.settle(i);
     }
     Connections { target: T3Code; function onRawItemsChanged() { root.settleT3(); } }
     readonly property bool away: Saver.sessionAway

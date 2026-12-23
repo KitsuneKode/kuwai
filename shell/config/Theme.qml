@@ -803,15 +803,13 @@ Singleton {
     readonly property int stackGap: 14
     readonly property int stackVisible: 3
     readonly property real stackScaleStep: 0.05
-    readonly property int sinkMs: 500
-    readonly property int stackMs: durSlow
-    readonly property var easeCss: [0.25, 0.1, 0.25, 1, 1, 1]
     readonly property var easeOutCss: [0, 0, 0.58, 1, 1, 1]
+    readonly property int toastGuardMs: 600
+    readonly property int toastLingerMs: copiedMs
     readonly property int swipeThreshold: 45
     readonly property real swipeVelocity: 0.11
     readonly property real swipeFlick: 0.5
     readonly property int swipeOutMs: durBase
-    readonly property int unmountMs: durBase
     function swipeDamp(d) {
         const damped = d / (1.5 + Math.abs(d) / 20);
         return Math.abs(damped) < Math.abs(d) ? damped : d;

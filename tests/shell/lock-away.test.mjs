@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import * as Defer from "../../shell/services/cardDeferral.mjs";
 import * as Triage from "../../shell/services/notifTriage.mjs";
+import * as Tidy from "../../shell/services/notifTidy.mjs";
 import * as Otp from "../../shell/services/otp.mjs";
 import * as Privacy from "../../shell/services/notifPrivacy.mjs";
 import { functions } from "../helpers/qml.mjs";
@@ -41,11 +42,11 @@ describe("peeks wait while nobody can see them", () => {
 
   test("toasts stop counting down while away and pick up where they were", () => {
     const item = read("shell/services/NotifItem.qml");
-    expect(item).toMatch(/counting: popup && !leaving && expireMs > 0 && !Notifs\.held && !Notifs\.away/);
+    expect(item).toMatch(/counting: popup && !leaving && !flung && expireMs > 0 && !Notifs\.held && !Notifs\.away/);
     let now = 100;
     const expiry = { running: false, interval: 0, restart() { this.running = true; }, stop() { this.running = false; } };
     const m = functions("shell/services/NotifItem.qml", ["syncExpiry", "timeLeft"], {
-      Date: { now: () => now }, expiry, expirySince: 0, remaining: 5500, counting: true
+      Date: { now: () => now }, Theme: { toastLingerMs: 1600 }, expiry, expirySince: 0, remaining: 5500, expireMs: 5500, counting: true
     });
     m.syncExpiry();
     expect(expiry.interval).toBe(5500);
@@ -64,7 +65,7 @@ describe("peeks wait while nobody can see them", () => {
 
 describe("one rule for what is worth a look", () => {
   const n = (/** @type {any} */ extra) => functions("shell/services/Notifs.qml", ["isRead", "urgent", "notable"], Object.assign({
-    lastSeen: 0, Kittymux: { answered: () => false }, NotificationUrgency: { Critical: 2 }
+    lastSeen: 0, Triage, Kittymux: { answered: () => false }, NotificationUrgency: { Critical: 2 }
   }, extra));
   test("unread and urgent, a warning, or something to do; never a quiet center-only one", () => {
     const s = n({});
@@ -104,9 +105,9 @@ describe("a card tapped on the lock opens only that card, only now", () => {
     const source = read(path);
     expect(source).toContain("property int rev: 0");
     const fields = Array.from(source.matchAll(/property \w+ (\w+)/g), m => [m[1], undefined]);
-    const notification = { id: 7, actions: [], body: "Original" };
-    const m = functions(path, ["apply", "refresh", "absorb"], {
-      ...Object.fromEntries(fields), ...mail(), notification, bumps: 0, Triage, syncExpiry() {},
+    const notification = { id: 7, actions: [], hints: { value: 40 }, body: "Original" };
+    const m = functions(path, ["apply", "refresh", "absorb", "progress"], {
+      ...Object.fromEntries(fields), ...mail(), notification, bumps: 0, Triage, Tidy, syncExpiry() {},
       NotifAdapters: { adapt: n => ({ app: "Mail", body: n.body }), lastingIcon: () => "" },
       Notifs: { otpOf: () => "" }
     });
@@ -289,7 +290,7 @@ describe("the lock's island", () => {
     expect(notifs).toContain("if (!item.popup && !away && interrupts(item)) item.popup = true;");
     expect(notifs).toContain("if (away) { toastsPinned = false; for (const i of popups.slice()) left(i); }");
     const popups = read("shell/modules/notifications/Popups.qml");
-    expect(popups).toContain("readonly property bool active: !Saver.sessionAway && stack.length > 0 && (!Notifs.centerOpen || fadeOut.running)");
+    expect(popups).toContain("readonly property bool active: !Saver.sessionAway && stack.length > 0 && (!Notifs.listOpen || fadeOut.running)");
     expect(popups).toContain("if (placing || Saver.sessionAway) return;");
   });
 
