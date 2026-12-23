@@ -91,10 +91,6 @@ FocusScope {
     })
     readonly property var essentials: SM.ESSENTIALS.map(aid => ({ keys: KeyBinds.capsFor(aid), what: essentialWords[aid] || "" }))
         .filter(e => e.keys.length > 0 && e.what)
-    function unshown(list, shown) {
-        return list.filter(e => !shown.some(c => c.keys.join("+") === e.keys.join("+")));
-    }
-    readonly property var essentialsShown: first ? unshown(essentials, chords) : essentials
     property real capW: 0
     property real chordWidth: 0
 
@@ -183,7 +179,7 @@ FocusScope {
                 visible: wp.first
                 width: parent.width
                 wrapMode: Text.Wrap
-                text: "You’re ready. Choose Done to skip setup. Search for Welcome in the launcher to come back."
+                text: "Choose Done to skip setup. Find Welcome in the launcher anytime."
                 color: Theme.textSecondary
                 size: Theme.tSub
             }
@@ -192,7 +188,7 @@ FocusScope {
                 visible: wp.first
                 spacing: Theme.s2
                 Repeater {
-                    model: wp.chords
+                    model: wp.first ? wp.chords : []
                     Item {
                         required property var modelData
                         width: parent.width
@@ -221,67 +217,22 @@ FocusScope {
 
             SettingsGroup {
                 visible: wp.first
-                title: "Try it now"
-                SettingsRow {
-                    label: "Open the launcher"
-                    detail: "Apps, files, settings and more"
-                    Ui.Button {
-                        kind: "secondary"
-                        height: Theme.sp(28); size: Theme.tFootnote
-                        text: "Launcher"
-                        onClicked: Island.open("launcher", Island.screen, Island.via)
-                    }
-                }
-                SettingsRow {
-                    label: "Switch theme"
-                    detail: "Colors and wallpaper"
-                    Ui.Button {
-                        kind: "secondary"
-                        height: Theme.sp(28); size: Theme.tFootnote
-                        text: "Themes"
-                        onClicked: Island.open("theme", Island.screen, Island.via, "island")
-                    }
-                }
-                SettingsRow {
-                    label: "Power & Idle"
-                    detail: "When the screen dims, locks and sleeps"
-                    Ui.Button {
-                        kind: "secondary"
-                        height: Theme.sp(28); size: Theme.tFootnote
-                        text: "Power"
-                        onClicked: Island.openSettings("power")
-                    }
-                }
-                SettingsRow {
-                    label: "Displays"
-                    detail: "Scale, refresh rate, sleep"
-                    Ui.Button {
-                        kind: "secondary"
-                        height: Theme.sp(28); size: Theme.tFootnote
-                        text: "Displays"
-                        onClicked: Island.openSettings("displays")
-                    }
-                }
-            }
-
-            SettingsGroup {
-                visible: wp.first
-                title: "Optional · change these anytime"
+                title: "Optional"
                 SettingsRow {
                     label: "Clipboard history"
-                    detail: "Text and images you copy, until you clear them"
-                    Toggle { on: Welcome.collecting("clipboard"); onToggled: Welcome.setCollecting("clipboard", !on) }
+                    detail: "Keep copied text and images until you clear them."
+                    Toggle { label: "Clipboard history"; on: Welcome.collecting("clipboard"); onToggled: Welcome.setCollecting("clipboard", !on) }
                 }
                 SettingsRow {
                     label: "GitHub and Gmail"
-                    detail: "Reads GitHub notifications, including private repositories. Gmail needs separate setup."
-                    Toggle { on: Welcome.collecting("feeds"); onToggled: Welcome.setCollecting("feeds", !on) }
+                    detail: "Read notifications from private and public repositories. Set up Gmail separately."
+                    Toggle { label: "GitHub and Gmail"; on: Welcome.collecting("feeds"); onToggled: Welcome.setCollecting("feeds", !on) }
                 }
             }
 
             Ui.Card {
                 id: essCard
-                visible: wp.first || wp.activeGroup === ""
+                visible: !wp.first && wp.activeGroup === ""
                 spacing: Theme.s2
                 Accessible.role: Accessible.List
                 Accessible.name: "Essentials: notch and notifications without a mouse"
@@ -303,7 +254,7 @@ FocusScope {
                     }
                 }
                 Repeater {
-                    model: wp.essentialsShown
+                    model: wp.first ? [] : wp.essentials
                     Item {
                         id: essRow
                         required property var modelData
@@ -420,7 +371,7 @@ FocusScope {
                 transform: Translate { y: wp.swapOffset }
 
                 Repeater {
-                    model: wp.visibleGroups
+                    model: wp.first ? [] : wp.visibleGroups
                     Item {
                         id: cardSlot
                         required property var modelData
