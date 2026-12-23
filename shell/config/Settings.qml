@@ -51,6 +51,7 @@ Singleton {
     readonly property string dictationTarget: value("dictationTarget")
     readonly property string dictationEdgeStyle: value("dictationEdgeStyle")
     readonly property int soundSafeLevel: value("soundSafeLevel")
+    readonly property bool soundListeningSummary: value("soundListeningSummary")
     readonly property var launcherPins: value("launcherPins")
     readonly property var launcherAliases: value("launcherAliases")
     readonly property var favoriteThemes: value("favoriteThemes")

@@ -39,8 +39,8 @@ Rectangle {
 
     function request(value, reason, source) {
         if (!seg.enabled) return false;
-        const id = String(value === undefined || value === null ? "" : value);
-        if (!id) return false;
+        if (value === undefined || value === null) return false;
+        const id = String(value);
         const opts = seg.available;
         let found = false;
         for (let i = 0; i < opts.length; i++) {

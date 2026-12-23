@@ -18,12 +18,16 @@ Column {
     width: parent ? parent.width : 480
 
     readonly property bool isPlaying: item.present && item.name === playing
-    readonly property var look: Outputs.dev(item.name)
-    readonly property string glyph: look ? look.glyph : (Outputs.glyphs[item.kind] || Outputs.glyphs.other)
+    readonly property string iconName: item.icon || O.deviceIcon(item.form)
     readonly property string line: O.rowLine(item, playing, now, route)
     readonly property string volumeLine: item.limit > 0 && item.volume !== null ? "At " + Math.round(item.volume * 100) + " %, never above " + Math.round(item.limit * 100) + " %"
                                        : item.volume !== null ? (item.present ? "At " : "Left at ") + Math.round(item.volume * 100) + " %" : "Not played yet"
     readonly property string startedLine: item.started !== null ? "Started at " + Math.round(item.started * 100) + " % the first time it appeared" : ""
+    readonly property var usbDiag: {
+        if (item.present || item.kind !== "usb") return null;
+        const key = Qt.md5(O.usbBase(item.name));
+        return (Outputs.usbChecks || []).find(d => d && (d.deviceKey === key || (Outputs.pinned && d.title === item.title))) || null;
+    }
 
     Accessible.role: Accessible.Grouping
     Accessible.name: item.title
@@ -45,7 +49,7 @@ Column {
             Icon {
                 anchors.centerIn: parent
                 color: row.isPlaying ? Theme.green : row.item.present ? Theme.textPrimary : Theme.textTertiary
-                nerd: row.glyph
+                name: row.iconName
                 size: Theme.sp(Theme.glyphM)
             }
         }
@@ -81,7 +85,7 @@ Column {
             id: moves
             anchors { right: parent.right; rightMargin: Theme.s4; verticalCenter: parent.verticalCenter }
             color: Theme.textTertiary
-            nerd: row.open ? "caret-up" : "caret-down"
+            name: row.open ? "caret-up" : "caret-down"
             size: Theme.sp(Theme.glyphS)
         }
     }
@@ -94,11 +98,28 @@ Column {
             label: "USB connection"
             detail: Outputs.usbMessage(row.item) || "Check whether the computer can see this output."
             Button {
+                visible: !!(row.usbDiag && row.usbDiag.state === "profile" && row.usbDiag.cardName)
+                text: "Enable audio"
+                label: "Enable audio profile for " + row.item.title
+                kind: "primary"
+                onClicked: Outputs.enableProfile(row.usbDiag.cardName)
+            }
+            Button {
                 text: Outputs.checkingUsb ? "Checking…" : Outputs.usbMessage(row.item) ? "Check again" : "Check"
                 label: "Check USB connection for " + row.item.title
                 enabled: !Outputs.checkingUsb
                 kind: "secondary"
                 onClicked: Outputs.checkUsb()
+            }
+        }
+        SettingsRow {
+            label: "Device type"
+            detail: row.item.worn ? "Worn on ears · included in hearing care" : "Not worn on ears · ear alerts off"
+            Segmented {
+                label: "Device type for " + row.item.title
+                options: O.deviceTypeChoices()
+                current: row.item.form || "speaker"
+                onPicked: id => Outputs.setDeviceType(row.item, id)
             }
         }
         SettingsRow {
@@ -114,11 +135,12 @@ Column {
             }
         }
         SettingsRow {
-            label: "EQ"
-            detail: !row.presets.length ? "No EQ presets yet" : !row.item.present ? "Connect it to choose its EQ" : row.isPlaying ? "Changes the moment you choose" : "Plays the next time it's chosen"
+            label: "Sound profile"
+            detail: !row.item.present ? "Connect it to choose its sound profile" : row.isPlaying ? "Changes the moment you choose" : "Plays the next time it's chosen"
             Segmented {
                 enabled: row.item.present
-                options: O.presetChoices(row.presets, row.item.eq)
+                label: "Sound profile for " + row.item.title
+                options: O.presetChoices(row.presets, row.item.eq, true)
                 current: row.item.eq
                 onPicked: id => Outputs.setEq(row.item, id)
             }

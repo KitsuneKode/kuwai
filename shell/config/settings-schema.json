@@ -1615,6 +1615,18 @@
       "restartScope": "live"
     },
     {
+      "key": "soundListeningSummary",
+      "type": "boolean",
+      "default": false,
+      "section": "sound",
+      "label": "Listening summary",
+      "detail": "Tracks listening time on headphones, earbuds and hearing aids only, when you ask to see it",
+      "group": "New devices",
+      "searchTerms": "listening summary hearing health headphones earbuds worn time volume safe",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
       "key": "quickPrimary",
       "type": "string",
       "default": "caffeine",
