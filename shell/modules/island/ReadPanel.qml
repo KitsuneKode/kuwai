@@ -16,6 +16,7 @@ import qs.config
 import qs.components
 import qs.services
 import qs.components.ui as Ui
+import "../notifications" as Bell
 
 FocusScope {
     id: rp
@@ -74,25 +75,18 @@ FocusScope {
         }
         // ── Who: the sender leads, the app and when trail ────────────────
         Item {
+            id: senderRow
             visible: !!rp.item
             width: parent.width
-            height: 40
-            Rectangle {
+            height: Math.max(Theme.sp(40), names.implicitHeight)
+            Bell.AppMark {
                 id: av
-                width: 36; height: 36; radius: 18
+                width: Theme.sp(36)
                 anchors.verticalCenter: parent.verticalCenter
-                color: Theme.chip
-                clip: true
-                Image {
-                    anchors.fill: parent
-                    source: Theme.mark(NotifAdapters.resolveIcon(rp.item))
-                    sourceSize: Qt.size(72, 72)
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
-                }
-                ImageEdge { radius: 18 }
+                entry: rp.item
             }
             Column {
+                id: names
                 anchors { left: av.right; leftMargin: 12; right: openBtn.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
                 spacing: 2
                 Label {
@@ -119,6 +113,7 @@ FocusScope {
 
         // A one-time code leads, with Copy.
         OtpChip {
+            id: codeChip
             readonly property string otp: Notifs.otpOf(rp.item)
             code: otp
             spacedCode: Notifs.spacedCode(otp)
@@ -136,7 +131,9 @@ FocusScope {
                 id: msgFlick
                 width: parent.width
                 readonly property real natural: rp.convo.length ? convoCol.implicitHeight : msg.implicitHeight
-                height: Math.min(natural, rp.convo.length ? 420 : 340)
+                readonly property real room: Theme.panelMaxH - Theme.s4 - Theme.s5 - senderRow.height - col.spacing
+                    - [codeChip, replyBox, noReply].reduce((sum, it) => sum + (it.visible ? it.height + col.spacing : 0), 0)
+                height: Math.min(natural, Theme.sp(rp.convo.length ? 420 : 340), Math.max(Theme.sp(60), room))
                 contentHeight: natural
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
@@ -164,7 +161,7 @@ FocusScope {
                     // More came before than the reading view holds.
                     Label {
                         visible: rp.convo.length > 0 && !!rp.convo[0].skipped
-                        text: rp.convo.length && rp.convo[0].skipped ? rp.convo[0].skipped + " earlier · Open to see them all" : ""
+                        text: rp.convo.length && rp.convo[0].skipped ? rp.convo[0].skipped + " earlier" + (openBtn.visible ? " · Open to see them all" : "") : ""
                         size: Theme.tFootnote; color: Theme.textTertiary
                         bottomPadding: 2
                     }
@@ -205,22 +202,24 @@ FocusScope {
                                 id: mhead
                                 x: 12; y: 10
                                 width: parent.width - 24
-                                height: 28
+                                height: Theme.sp(28)
                                 Rectangle {
                                     id: initial
-                                    width: 26; height: 26; radius: 13
+                                    width: Theme.sp(26); height: width; radius: width / 2
                                     anchors.verticalCenter: parent.verticalCenter
                                     color: mcard.modelData.me ? Theme.tint(Theme.accent, 0.25) : Theme.chip
                                     Label {
                                         anchors.centerIn: parent
                                         text: mcard.who.slice(0, 1).toUpperCase()
                                         size: Theme.tFootnote; weight: Theme.wSemibold
-                                        color: mcard.modelData.me ? Theme.accent : Theme.textSecondary
+                                        color: mcard.modelData.me ? Theme.accentText : Theme.textSecondary
                                     }
                                 }
                                 Label {
                                     id: whoL
                                     anchors { left: initial.right; leftMargin: 10; verticalCenter: parent.verticalCenter }
+                                    width: Math.min(implicitWidth, whenL.x - x - Theme.s2)
+                                    elide: Text.ElideRight
                                     text: mcard.who
                                     size: Theme.tSub; weight: Theme.wSemibold
                                     color: mcard.open ? Theme.textPrimary : Theme.textSecondary
@@ -245,8 +244,8 @@ FocusScope {
                             // ease-out, enterMs); with reduced motion it just is.
                             Item {
                                 id: bodyClip
-                                x: 48; y: mhead.y + mhead.height + 4
-                                width: parent.width - 60
+                                x: mhead.x + initial.width + Theme.s2 + 2; y: mhead.y + mhead.height + 4
+                                width: parent.width - x - Theme.s3
                                 height: mcard.open ? mbody.implicitHeight + 6 : 0
                                 clip: true
                                 Behavior on height { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
@@ -281,9 +280,10 @@ FocusScope {
 
         // ── The composer ─────────────────────────────────────────────────
         Rectangle {
+            id: replyBox
             visible: rp.canReply
             width: parent.width
-            height: Math.min(Math.max(composer.implicitHeight, 22), 140) + 24 + footer.height + 8
+            height: Math.min(Math.max(composer.implicitHeight, Theme.sp(22)), Theme.sp(140)) + 24 + footer.height + 8
             radius: Theme.r3
             color: Theme.card
             border.width: 1
@@ -294,7 +294,7 @@ FocusScope {
                 id: composeFlick
                 x: 14; y: 12
                 width: parent.width - 28
-                height: Math.min(Math.max(composer.implicitHeight, 22), 140)
+                height: Math.min(Math.max(composer.implicitHeight, Theme.sp(22)), Theme.sp(140))
                 contentHeight: composer.implicitHeight
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
@@ -307,7 +307,7 @@ FocusScope {
                     Accessible.name: "Reply to " + (rp.item ? (Notifs.titleForDisplay(rp.item) || rp.item.app || "") : "")
                     wrapMode: TextEdit.Wrap
                     font.family: Theme.fontText
-                    font.pixelSize: Theme.tBody
+                    font.pixelSize: Theme.sp(Theme.tBody)
                     color: Theme.textPrimary
                     selectionColor: Qt.alpha(Theme.accent, 0.45)
                     selectByMouse: true
@@ -337,19 +337,20 @@ FocusScope {
             Item {
                 id: footer
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 14; rightMargin: 8; bottomMargin: 8 }
-                height: 30
+                height: Theme.sp(30)
                 Label {
-                    anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                    anchors { left: parent.left; right: sendBtn.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
+                    elide: Text.ElideRight
                     text: "Ctrl+↵ send · ↵ new line · Esc back"
                     size: Theme.tCaption; color: Theme.textTertiary
                 }
                 Ui.Button {
+                    id: sendBtn
                     anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                     height: Theme.sp(30); size: Theme.tSub
                     text: "Send"
                     kind: composer.text.trim() !== "" ? "primary" : "secondary"
-                    opacity: composer.text.trim() !== "" ? 1 : 0.45
-                    Behavior on opacity { NumberAnimation { duration: Theme.colorMs } }
+                    enabled: composer.text.trim() !== ""
                     onClicked: rp.send()
                 }
             }
@@ -357,11 +358,13 @@ FocusScope {
 
         // Can't answer here: say so, and the way to it.
         Label {
+            id: noReply
             visible: !rp.canReply && !!rp.item
+            readonly property string openHint: openBtn.visible ? " · Open takes you there" : ""
             width: parent.width
             wrapMode: Text.Wrap
-            text: rp.item && rp.item.notification ? "Reply in " + (rp.item.app || "the app") + " · Open takes you there"
-                : "This one came before a restart, so it can't be answered here · Open takes you there"
+            text: rp.item && rp.item.notification ? "Reply in " + (rp.item.app || "the app") + openHint
+                : "This one came before a restart, so it can't be answered here" + openHint
             size: Theme.tFootnote; color: Theme.textTertiary
         }
     }
