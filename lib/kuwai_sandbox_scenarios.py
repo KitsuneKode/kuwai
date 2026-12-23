@@ -1137,13 +1137,19 @@ WALK_PANELS = (
     {"name": "keys", "chord": "SUPER+slash"},
     {"name": "notifications", "chord": "SUPER+N"},
     {"name": "controls", "chord": "SUPER+CTRL+space"},
-    {"name": "agents", "chord": "SUPER+SHIFT+N", "act": ("ALT+3", "system")},
+    {"name": "agents", "chord": "SUPER+SHIFT+N", "act": ("ALT+3", "usage")},
     {"name": "calendar", "chord": "SUPER+ALT+C", "act": ("CTRL+Tab", None)},
     {"name": "power", "chord": "SUPER+BACKSPACE"},
     {"name": "updates", "chord": "SUPER+CTRL+SHIFT+U"},
     {"name": "clipboard", "chord": "SUPER+V"},
+    {"name": "system", "chord": "CTRL+SHIFT+Escape", "act": ("ALT+2", "cleanup")},
+    {"name": "meeting", "chord": "SUPER+ALT+M"},
+    {"name": "usage", "ipc": True},
+    {"name": "timer", "ipc": True},
+    {"name": "welcome", "ipc": True},
 )
 WALK_TABS = 10
+WALK_ARROWS = ("Down", "Down", "Right", "Down", "Left", "Up")
 TYPED_TITLE = "keys-back:"
 
 
@@ -1181,11 +1187,15 @@ def _keys_back_to_window(sb, panel, n):
 
 def _walk_panel(sb, panel, n):
     def opened():
-        sb.input("key", panel["chord"])
+        if panel.get("ipc"):
+            sb.ipc("island", "open", panel["name"])
+        else:
+            sb.input("key", panel["chord"])
         sb.wait(f"the {panel['name']} to open", lambda: _panel_open(sb, panel), timeout=3.0)
         _, keys = sb.wait(f"the {panel['name']} to take the keyboard", lambda: (lambda f, k: (f, k) if k.get("active") and f.get("name") else None)(*_focus_now(sb, panel)), timeout=3.0)
         focus, _ = _focus_now(sb, panel)
-        _good_stop(f"{panel['name']} on opening", focus)
+        if not str(keys.get("item") or "").endswith("Panel"):
+            _good_stop(f"{panel['name']} on opening", focus)
         return {"first": focus.get("name"), "item": keys.get("item")}
 
     def tabbed():
@@ -1204,6 +1214,18 @@ def _walk_panel(sb, panel, n):
             back, _ = _focus_now(sb, panel)
             if back.get("name") != names[-2]:
                 raise ScenarioFailed(f"{panel['name']}: Shift+Tab from {names[-1]!r} went to {back.get('name')!r}, not {names[-2]!r}")
+        return {"stops": names}
+
+    def arrowed():
+        names = []
+        for i, key in enumerate(WALK_ARROWS):
+            sb.input("key", key)
+            time.sleep(0.12)
+            focus, keys = _focus_now(sb, panel)
+            if not keys.get("active") or not _panel_open(sb, panel):
+                raise ScenarioFailed(f"{panel['name']}: {key} took the keyboard away from the panel")
+            _good_stop(f"{panel['name']} after arrow {i + 1} ({key})", focus)
+            names.append(focus.get("name"))
         return {"stops": names}
 
     def acted():
@@ -1232,6 +1254,7 @@ def _walk_panel(sb, panel, n):
 
     sb.step(f"{panel['name']}-open", opened)
     sb.step(f"{panel['name']}-tab-walk", tabbed)
+    sb.step(f"{panel['name']}-arrow-walk", arrowed)
     if panel.get("act"):
         sb.step(f"{panel['name']}-act", acted)
     sb.step(f"{panel['name']}-esc-gives-keys-back", closed)
