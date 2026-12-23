@@ -4,6 +4,7 @@ import Quickshell.Services.Pipewire
 import qs.config
 import qs.services
 import qs.components
+import "../../services/outputs.mjs" as OutputModel
 
 // The Sound tab's device lists, pavucontrol's device pages, Control Center style: every device on
 // one card; the default one ticked; each with its own volume and mute.
@@ -110,7 +111,9 @@ Column {
                         Icon {
                             anchors.centerIn: parent
                             color: muteBtn.muted ? Theme.white : Theme.textSecondary
-                            name: muteBtn.muted ? "speaker-none" : "speaker-high"
+                            name: devList.glyph === "microphone"
+                                ? (muteBtn.muted ? "microphone-slash" : "microphone")
+                                : (muteBtn.muted ? "speaker-none" : Outputs.deviceIcon(dev.modelData.name))
                             size: Theme.sp(13)
                         }
                         MouseArea {
@@ -169,7 +172,10 @@ Column {
                         value: dev.audio ? dev.audio.volume : 0
                         dim: muteBtn.muted
                         fillColor: dev.on ? Qt.alpha(Theme.accent, 0.55) : Theme.wash(4)
-                        onMoved: v => { if (dev.audio) dev.audio.volume = v; }
+                        onMoved: v => {
+                            if (!dev.audio) return;
+                            dev.audio.volume = devList.glyph === "microphone" ? v : Outputs.clampVolume(dev.modelData.name, v);
+                        }
                         onRightClicked: if (dev.audio) dev.audio.muted = !dev.audio.muted
                     }
                 }

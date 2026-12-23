@@ -30,6 +30,8 @@ import qs.components
 import qs.services
 import "state.mjs" as OsdState
 import "../island/panelSwipe.mjs" as PanelSwipe
+import "../../services/outputs.mjs" as O
+import "../../services/volumeCurve.mjs" as Vol
 
 Scope {
     id: root
@@ -233,15 +235,20 @@ Scope {
         const props = node.properties || {};
         const dev = bluetoothDevice(props);
         const bt = props["device.api"] === "bluez5" || !!props["api.bluez5.address"];
+        const kind = O.kindOf(props, node.name);
         const rawLabel = (dev && dev.name) || props["device.description"] || node.description || "";
-        const type = deviceType(rawLabel, props, bt, dev ? (dev.icon || "") : "");
         const art = DeviceArt.lookup(rawLabel) || DeviceArt.lookup(props["device.description"] || "");
-        const shownType = art && art.kind && typeGlyph[art.kind] ? art.kind : type;
-        return { name: node.name, key: rawLabel.toLowerCase(), title: art ? art.label : sinkLabel(type, props, dev, node),
-                 glyph: typeGlyph[shownType], image: art ? art.image : "",
-                 // By its bus too: a DAC named like headphones (Audiocular) was
-                 // "not wired", so unplugging it said nothing.
-                 wired: !bt && (type === "usb" || props["device.bus"] === "usb" || !!art), bt: bt };
+        const rec = Outputs.store && Outputs.store.devices ? Outputs.store.devices[node.name] : null;
+        const jack = (((Outputs.report || {}).sinks || {})[node.name] || {}).route === "Headphones";
+        const form = O.deviceType({
+            kind: kind, names: [rawLabel, props["node.nick"] || node.nickname || "", props["device.description"] || ""],
+            art: art && art.kind ? art.kind : "", jack: jack,
+            said: rec ? rec.worn || "" : "", form: rec ? rec.form || "" : "",
+            formFactor: String(props["device.form-factor"] || ""), icon: dev ? String(dev.icon || "") : ""
+        });
+        return { name: node.name, key: rawLabel.toLowerCase(), title: art ? art.label : sinkLabel(kind, props, dev, node),
+                 glyph: O.deviceIcon(form), image: art ? art.image : "",
+                 wired: !bt && (kind === "usb" || props["device.bus"] === "usb" || !!art), bt: bt };
     }
     function unplugged(o) {
         return OsdState.isUnplugged(o, outNode ? outNode.name : "", PwState.nodes.filter(n => n).map(n => n.name));
@@ -324,8 +331,9 @@ Scope {
         }
         const raw = p["device.description"] || n.description || n.nickname || n.name || "Microphone";
         const art = DeviceArt.lookup(raw);
-        if (!art && p["device.form-factor"] === "internal") return { raw: raw, title: "Built-in Microphone", image: "", hasArt: false };
-        return { raw: raw, title: art ? art.label : raw.replace(/ (Analog|Digital|Pro Audio|Multichannel)( (Stereo|Mono|Input|Surround [0-9.]+))?$| (Mono|Stereo)$/, ""),
+        const internal = p["device.form-factor"] === "internal" || p["device.bus"] === "pci";
+        if (!art && internal) return { raw: raw, title: "Built-in Microphone", image: "", hasArt: false };
+        return { raw: raw, title: art ? art.label : O.cleanMicName(raw, { internal: internal }),
                  image: art ? art.image : "", hasArt: !!art };
     }
     readonly property string micGlyph: "microphone"
@@ -538,27 +546,16 @@ Scope {
     // BlueZ reports a generic class for most audio gear (both a Sony earbud
     // and a JBL-style speaker say "audio-headset"), so the name decides first.
     function deviceType(label, props, bt, btIcon) {
-        const n = label.toLowerCase();
-        const ff = props["device.form-factor"] || "";
-        const profile = props["device.profile.name"] || "";
-        if (bt) {
-            if (/buds|pods|\bwf-|earbud|\btws\b|\bear ?\(|liberty|freebuds|elite \d/.test(n)) return "earbuds";
-            if (/speaker|boost|\bflip|\bcharge|\bclip|\bgo ?\d|boom|soundlink|soundcore|\bsrs-|soundbar|\becho\b|\bnest\b|\bhome\b/.test(n)) return "speaker";
-            if (ff === "speaker" || btIcon.indexOf("speaker") >= 0) return "speaker";
-            if (ff === "car") return "car";
-            return "headphones";
-        }
-        if (/hdmi|displayport|iec958/.test(profile) || /\(hdmi\)|displayport/.test(n)) return "display";
-        if (ff === "headphones" || ff === "headset") return "headphones";
-        if (props["device.bus"] === "usb") return "usb";
-        if (ff === "internal") return "laptop";
-        return "speaker";
+        const p = props || {};
+        return O.deviceType({
+            kind: bt ? "bluetooth" : O.kindOf(p, ""),
+            names: [label, p["node.nick"] || ""],
+            formFactor: String(p["device.form-factor"] || ""),
+            icon: String(btIcon || "")
+        });
     }
 
-    readonly property var typeGlyph: ({
-        earbuds: "ear", iem: "ear", headphones: "headphones", speaker: "speaker-high",
-        display: "monitor", laptop: "laptop", usb: "usb", car: "car"
-    })
+    readonly property var typeGlyph: O.DEVICE_ICONS
 
     // lastIpcObject (which carries the model) is only filled after a refresh.
     Component.onCompleted: {
@@ -574,12 +571,13 @@ Scope {
         return o.model || "";
     }
 
-    function sinkLabel(type, props, dev, node) {
+    function sinkLabel(kind, props, dev, node) {
         const n = node || outNode || sink;
         if (dev && dev.name) return dev.name;
-        if (type === "display") return externalMonitorName() || "Display Audio";
-        if (type === "laptop") return "Built-in Speakers";
-        return props["device.description"] || (n ? n.nickname || n.description : "") || "Output";
+        const jack = n && (((Outputs.report || {}).sinks || {})[n.name] || {}).route === "Headphones";
+        const raw = (props && props["device.description"]) || (n ? n.description || n.nickname || n.name : "") || "Output";
+        const nick = (props && props["node.nick"]) || (n ? n.nickname || "" : "");
+        return O.cleanDeviceName(raw, { kind: kind === "display" ? "hdmi" : kind === "laptop" ? "builtin" : kind, jack: jack, nick: nick, monitor: externalMonitorName() });
     }
 
     // At login the island asks what's playing sound (Moments).
@@ -593,25 +591,28 @@ Scope {
         const props = out.properties || {};
         const dev = bluetoothDevice(props);
         const bt = props["device.api"] === "bluez5" || !!props["api.bluez5.address"];
+        const outKind = O.kindOf(props, out.name);
         const rawLabel = (dev && dev.name) || props["device.description"] || out.description || "";
-        const type = deviceType(rawLabel, props, bt, dev ? (dev.icon || "") : "");
+        const art = DeviceArt.lookup(rawLabel) || DeviceArt.lookup(props["device.description"] || "");
+        const rec = Outputs.store && Outputs.store.devices ? Outputs.store.devices[out.name] : null;
+        const jack = (((Outputs.report || {}).sinks || {})[out.name] || {}).route === "Headphones";
+        const form = O.deviceType({
+            kind: outKind, names: [rawLabel, props["node.nick"] || out.nickname || "", props["device.description"] || ""],
+            art: art && art.kind ? art.kind : "", jack: jack,
+            said: rec ? rec.worn || "" : "", form: rec ? rec.form || "" : "",
+            formFactor: String(props["device.form-factor"] || ""), icon: dev ? String(dev.icon || "") : ""
+        });
+        const iconName = O.deviceIcon(form);
         const v = Math.round(sinkVolume * 100);
 
-        // What it really is (devices.json): the IEMs behind a DAC, with a photo.
-        const art = DeviceArt.lookup(rawLabel) || DeviceArt.lookup(props["device.description"] || "");
-        const shownType = art && art.kind && typeGlyph[art.kind] ? art.kind : type;
-
-        // With the island, the sound moving is a card (Moments.card): gear
-        // that comes and goes (Bluetooth, a DAC and the IEMs behind it)
-        // connects there; anything else just says where sound went.
-        const wired = !bt && (type === "usb" || !!art);
+        const wired = !bt && (outKind === "usb" || !!art);
         const live = bt || wired;
         if (connected || !lastOut || lastOut.name !== out.name) remember();
         if (connected && Settings.bar === "island") {
             if (boot && !live) return;
             Moments.outputSwitched({
-                key: rawLabel.toLowerCase(), glyph: typeGlyph[shownType], image: art ? art.image : "",
-                title: art ? art.label : sinkLabel(type, props, dev), via: art ? art.via : "", note: Outputs.routeNote(out.name),
+                key: rawLabel.toLowerCase(), glyph: iconName, image: art ? art.image : "",
+                title: art ? art.label : sinkLabel(outKind, props, dev, out), via: art ? art.via : "", note: Outputs.routeNote(out.name),
                 battery: dev && dev.batteryAvailable ? dev.battery : -1, live: live, boot: !!boot,
                 link: bt ? "bluetooth" : wired ? "usb" : "", fresh: !!boot || fresh(out.name),
                 level: live ? Math.min(1, v / 100) : -1, muted: sinkMuted
@@ -620,13 +621,12 @@ Scope {
         }
         if (boot || Saver.locked) return;
         kind = "volume";
-        title = art ? art.label : sinkLabel(type, props, dev);
+        title = art ? art.label : sinkLabel(outKind, props, dev, out);
         muted = sinkMuted;
-        glyph = muted ? "speaker-none" : typeGlyph[shownType];
+        glyph = muted ? "speaker-none" : iconName;
         artImage = art && !muted ? art.image : "";
         linkGlyph = bt ? "bluetooth" : wired ? "usb" : "";
         accessoryLevel = dev && dev.batteryAvailable ? dev.battery : -1;
-        // Just connected (no island): say so, and through what.
         showTrack = !connected;
         subtitle = connected ? (art && art.via ? "Connected via " + art.via : "Connected") : "";
         level = Math.min(1, v / 100);
@@ -686,11 +686,14 @@ Scope {
     // Set the level the card shows (0–1) on whatever it is showing.
     function setLevel(f) {
         f = Math.max(0, Math.min(1, f));
-        if (kind === "volume" && sink && sink.audio) {
-            sink.audio.volume = f;
-            if (sink.audio.muted && f > 0) sink.audio.muted = false;
-        } else if (kind === "volume" && sinkNeedsFallback) {
-            Quickshell.execDetached(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", f.toFixed(2)]);
+        if (kind === "volume") {
+            const capped = Outputs.clampVolume(outName, f);
+            if (sink && sink.audio) {
+                sink.audio.volume = capped;
+                if (sink.audio.muted && capped > 0) sink.audio.muted = false;
+            } else if (sinkNeedsFallback) {
+                Quickshell.execDetached(["wpctl", "set-volume", "-l", "1.0", "@DEFAULT_AUDIO_SINK@", capped.toFixed(2)]);
+            }
         } else if (kind === "mic" && source && source.audio) {
             source.audio.volume = f;
             level = f;
@@ -707,9 +710,13 @@ Scope {
             glyph = brightnessGlyph(v);
         }
     }
-    // A scroll notch: 2% of volume or gain, 5% of brightness.
     function nudge(steps) {
         if (!showTrack) return;
+        if (kind === "volume") {
+            const stepped = Vol.stepVolume(level, steps, { limit: Outputs.limitFor(outName), fine: true, muted: muted });
+            setLevel(stepped.volume);
+            return;
+        }
         setLevel(level + steps * (kind === "brightness" ? 0.05 : 0.02));
     }
     function toggleMute() {

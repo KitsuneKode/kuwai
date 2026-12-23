@@ -2,7 +2,7 @@ package.path = "hypr/?.lua;" .. package.path
 
 local locked = {}
 for key in ([[
-XF86AudioRaiseVolume XF86AudioLowerVolume XF86AudioMute XF86AudioMicMute CTRL+ALT+M
+XF86AudioRaiseVolume XF86AudioLowerVolume SHIFT+XF86AudioRaiseVolume SHIFT+XF86AudioLowerVolume XF86AudioMute XF86AudioMicMute CTRL+ALT+M
 XF86AudioPlay XF86AudioPause XF86AudioNext XF86AudioPrev SUPER+F6 SUPER+F7 SUPER+F8
 XF86MonBrightnessUp XF86MonBrightnessDown F7 F8 SUPER+ALT+SHIFT+I SUPER+CTRL+ALT+I
 ]]):gmatch("%S+") do

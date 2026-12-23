@@ -27,6 +27,7 @@ import qs.services
 import "../island" as Bar
 import "../../services/sizes.mjs" as Sizes
 import "../../services/bluetooth.mjs" as Bt
+import "../../services/outputs.mjs" as OutputModel
 
 Item {
     id: view
@@ -274,7 +275,7 @@ Item {
                 Tile {
                     icon: view.micMuted ? "microphone-slash" : "microphone"
                     title: "Microphone"
-                    subtitle: view.micMuted ? "Muted" : (view.mic ? (view.mic.nickname || view.mic.description || "On") : "None")
+                    subtitle: view.micMuted ? "Muted" : (view.mic ? OutputModel.cleanMicName(view.mic.nickname || view.mic.description || view.mic.name || "") : "None")
                     on: !view.micMuted && view.mic !== null
                     tone: Theme.green
                     onToggled: if (view.mic && view.mic.audio) view.mic.audio.muted = !view.mic.audio.muted
@@ -424,15 +425,16 @@ Item {
                     spacing: Theme.s2
                     visible: !!view.sinkAudio
                     Slider {
+                        readonly property var outDev: AudioRoute.output ? Outputs.dev(AudioRoute.output.name) : null
                         width: parent.width - (outputSwitch.visible ? outputSwitch.width + Theme.s2 : 0)
                         from: 0; to: 1; stepSize: 0.01
                         value: view.sinkAudio ? view.sinkAudio.volume : 0
                         dim: view.sinkAudio ? view.sinkAudio.muted : false
-                        icon: dim ? "speaker-none" : "speaker-high"
-                        label: view.sink ? (view.sink.nickname || view.sink.description || view.sink.name) : "Output"
+                        icon: dim ? "speaker-none" : (outDev ? outDev.glyph : (AudioRoute.output ? Outputs.deviceIcon(AudioRoute.output.name) : "speaker-high"))
+                        label: outDev ? outDev.title : (AudioRoute.summary && AudioRoute.summary.title ? AudioRoute.summary.title : (view.sink ? OutputModel.cleanDeviceName(view.sink.nickname || view.sink.description || view.sink.name) : "Output"))
                         valueText: dim ? "Muted" : Math.round(value * 100) + "%"
                         fillColor: Qt.alpha(Theme.accent, 0.3)
-                        onMoved: v => { if (view.sinkAudio) view.sinkAudio.volume = v; }
+                        onMoved: v => { if (view.sinkAudio) view.sinkAudio.volume = Outputs.clampVolume(AudioRoute.output ? AudioRoute.output.name : "", v); }
                         onRightClicked: if (view.sinkAudio) view.sinkAudio.muted = !view.sinkAudio.muted
                     }
                     Button {
@@ -467,7 +469,7 @@ Item {
                             readonly property bool selected: Outputs.inUse === modelData.name
                             width: Math.floor((outputPicker.width - Theme.s1) / 2)
                             kind: selected ? "primary" : "secondary"
-                            icon: selected ? "check" : "speaker-high"
+                            icon: selected ? "check" : (modelData.icon || OutputModel.deviceIcon(modelData.form))
                             label: (selected ? "Playing on " : "Play on ") + modelData.title
                             text: modelData.title
                             elideText: true

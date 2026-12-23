@@ -287,3 +287,102 @@ test("USB digital audio stays USB, including older records without changing poli
   expect(O.missingPreferred(O.ordered(saved,[spk]))?.name).toBe(JA11);
   expect(O.missingPreferred(O.ordered(saved,[{...ja11,name:digital}]))).toBeNull();
 });
+
+test("one device type source of truth covers speaker, headphones, earbuds, car, TV and hearing aid", () => {
+  expect(O.DEVICE_TYPES).toEqual(["speaker", "headphones", "earbuds", "car", "tv", "hearing-aid"]);
+  expect(O.deviceType({ kind: "bluetooth", names: ["Toyota Car Audio"] })).toBe("car");
+  expect(O.deviceType({ kind: "bluetooth", names: ["Living Room TV"] })).toBe("tv");
+  expect(O.deviceType({ kind: "hdmi", names: ["XV272U X1"] })).toBe("tv");
+  expect(O.deviceType({ kind: "bluetooth", names: ["Phonak Hearing Aid"] })).toBe("hearing-aid");
+  expect(O.deviceType({ kind: "bluetooth", names: ["Sony WF-C510"] })).toBe("earbuds");
+  expect(O.deviceType({ kind: "bluetooth", names: ["WH-1000XM5"] })).toBe("headphones");
+  expect(O.deviceType({ kind: "bluetooth", names: ["JBL Flip 6"] })).toBe("speaker");
+  expect(O.wornOnEars({ kind: "bluetooth", names: ["Phonak Hearing Aid"] })).toBe(true);
+  expect(O.wornOnEars({ kind: "bluetooth", names: ["Toyota Car Audio"] })).toBe(false);
+  expect(O.wornOnEars({ kind: "bluetooth", names: ["Living Room TV"] })).toBe(false);
+  expect(O.deviceIcon("car")).toBe("car");
+  expect(O.deviceIcon("tv")).toBe("television");
+  expect(O.deviceIcon("earbuds")).toBe("ear");
+  expect(O.deviceIcon("headphones")).toBe("headphones");
+  expect(O.deviceIcon("hearing-aid")).toBe("ear");
+  expect(O.deviceIcon("speaker")).toBe("speaker-high");
+  expect(O.deviceLabel("hearing-aid")).toBe("Hearing aid");
+
+  let s = known(buds);
+  s = O.setField(s, buds, "form", "car");
+  expect(s.devices[BUDS].form).toBe("car");
+  expect(s.devices[BUDS].worn).toBe("speaker");
+  const back = O.parse(O.serialize(s));
+  expect(back.devices[BUDS].form).toBe("car");
+  expect(back.devices[BUDS].worn).toBe("speaker");
+  expect(O.ordered(back, [buds])[0].form).toBe("car");
+  expect(O.ordered(back, [buds])[0].worn).toBe(false);
+});
+
+test("device and microphone names strip PipeWire/ALSA plumbing into human labels", () => {
+  expect(O.cleanDeviceName("Family 17h/19h HD Audio Controller Analog Stereo", { kind: "builtin", jack: false })).toBe("Built-in Speakers");
+  expect(O.cleanDeviceName("ALC257 Analog", { kind: "builtin", jack: true })).toBe("Headphone Jack");
+  expect(O.cleanDeviceName("GA104 High Definition Audio Controller Digital Stereo (HDMI)", { kind: "hdmi", monitor: "Acer XV272U" })).toBe("Acer XV272U");
+  expect(O.cleanDeviceName("GA104 High Definition Audio Controller Digital Stereo (HDMI)", { kind: "hdmi" })).toBe("Display Audio");
+  expect(O.cleanDeviceName("JadeAudio JA11 Analog Stereo", { kind: "usb" })).toBe("JadeAudio JA11");
+  expect(O.cleanDeviceName("Easy Effects Sink", { kind: "other" })).toBe("Output");
+  expect(O.cleanMicName("BOYA mini Analog Mono")).toBe("BOYA mini");
+  expect(O.cleanMicName("Family 17h/19h HD Audio Controller Analog Stereo", { internal: true })).toBe("Built-in Microphone");
+  expect(O.cleanMicName("easyeffects_source")).toBe("Microphone");
+});
+
+test("call audio detects HFP degradation and recommends a good local mic, or confirms stereo kept", () => {
+  const sources = [
+    { name: "bluez_input.41_42_FC_8B_C5_71.0", title: "WF-C510", kind: "bluetooth" },
+    { name: "alsa_input.pci-0000_00_1f.3.analog-stereo", title: "Built-in Microphone", kind: "pci", internal: true },
+    { name: "alsa_input.usb-BOYA_mini-00.mono-fallback", title: "BOYA mini", kind: "usb", bus: "usb" }
+  ];
+  expect(O.pickGoodMic(sources)).toEqual({ name: "alsa_input.usb-BOYA_mini-00.mono-fallback", title: "BOYA mini" });
+
+  const hfp = O.callAudioState({
+    activeOutput: { ...buds, address: "41:42:FC:8B:C5:71", profile: "headset-head-unit-msbc" },
+    sources
+  });
+  expect(hfp?.kind).toBe("degraded");
+  expect(hfp?.goodMic?.title).toBe("BOYA mini");
+  expect(hfp?.detail).toContain("BOYA mini");
+
+  const kept = O.callAudioState({
+    activeOutput: { ...buds, address: "41:42:FC:8B:C5:71", profile: "a2dp-sink-aac" },
+    activeSource: { name: "alsa_input.usb-BOYA_mini-00.mono-fallback", title: "BOYA mini", kind: "usb" },
+    sources,
+    micInUse: true
+  });
+  expect(kept?.kind).toBe("protected");
+  expect(kept?.title).toContain("Stereo kept");
+});
+
+test("soundIssue prioritizes actionable sound problems with one fix step", () => {
+  expect(O.soundIssue({ pwReady: false })?.id).toBe("service-down");
+  expect(O.soundIssue({ pwReady: true, btFailed: { name: "Sony WF-C510", address: "AA:BB", reason: "Out of range" } })?.id).toBe("bt-failed");
+  expect(O.soundIssue({ pwReady: true, btConnecting: { name: "Sony WF-C510", address: "AA:BB" } })?.id).toBe("bt-connecting");
+  expect(O.soundIssue({ pwReady: true, usbProfileOff: { title: "FiiO JA11", card: "alsa_card.usb-ja11" } })?.actionLabel).toBe("Enable audio");
+  expect(O.soundIssue({ pwReady: true, activeOutput: null, sinkCount: 0 })?.id).toBe("no-output");
+  expect(O.soundIssue({ pwReady: true, activeOutput: buds, sinkCount: 1, callState: { kind: "degraded", title: "Call mode", detail: "Low quality", goodMic: { name: "usb_mic", title: "BOYA" } } })?.actionLabel).toBe("Restore stereo");
+  expect(O.soundIssue({ pwReady: true, activeOutput: ja11, sinkCount: 1, muted: true })?.actionLabel).toBe("Unmute");
+  expect(O.soundIssue({ pwReady: true, activeOutput: ja11, sinkCount: 1, muted: false, volume: 0, hasPlayingApp: true })?.actionLabel).toBe("Set to 30%");
+  expect(O.soundIssue({ pwReady: true, activeOutput: ja11, sinkCount: 1, muted: false, volume: 0.4, hasPlayingApp: false })).toBeNull();
+});
+
+test("per-app output routing is remembered, serialized, validated and cleared cleanly", () => {
+  let s = O.setAppRoute(known(ja11, buds), "Discord", BUDS);
+  expect(O.appRouteFor(s, "discord")).toBe(BUDS);
+  const back = O.parse(O.serialize(s));
+  expect(O.appRouteFor(back, "discord")).toBe(BUDS);
+  expect(O.setAppRoute(back, "discord", "easyeffects_sink")).toBe(back);
+  const cleared = O.clearAppRoute(back, "discord");
+  expect(O.appRouteFor(cleared, "discord")).toBe("");
+});
+
+test("sample rate format labels and starter EQ presets work cleanly", () => {
+  expect(O.formatLabel(48000, "s24le")).toBe("48 kHz · 24-bit");
+  expect(O.formatLabel(44100, "float32le")).toBe("44.1 kHz · 32-bit");
+  expect(O.presetChoices(["cadenza"], "", true).map(c => c.label)).toEqual(["None", "Cadenza", "Warm", "Vocal", "Bass", "Bright"]);
+  expect(O.rateModeChoices().map(c => c.id)).toEqual(["smooth", "hires", "follow"]);
+  expect(O.rateModeInfo("follow").detail).toContain("44.1");
+});

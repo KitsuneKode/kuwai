@@ -53,15 +53,18 @@ local function press(keys)
 	error('no bind for ' .. keys)
 end
 
+local has_snd = K.exists(K.bin .. '/kuwai-sound')
 local media = {
 	XF86AudioPlay = 'playerctl play-pause',
 	XF86AudioPause = 'playerctl play-pause',
 	XF86AudioNext = 'playerctl next',
 	XF86AudioPrev = 'playerctl previous',
 	['SUPER + F7'] = 'playerctl play-pause',
-	XF86AudioRaiseVolume = 'wpctl set-volume -l 1.5 @DEFAULT_AUDIO_SINK@ 5%+',
-	XF86AudioLowerVolume = 'wpctl set-volume -l 1.5 @DEFAULT_AUDIO_SINK@ 5%-',
-	XF86AudioMute = 'wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle',
+	XF86AudioRaiseVolume = has_snd and (K.bin .. '/kuwai-sound volume up') or 'wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+',
+	XF86AudioLowerVolume = has_snd and (K.bin .. '/kuwai-sound volume down') or 'wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%-',
+	['SHIFT + XF86AudioRaiseVolume'] = has_snd and (K.bin .. '/kuwai-sound volume fine-up') or 'wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 2%+',
+	['SHIFT + XF86AudioLowerVolume'] = has_snd and (K.bin .. '/kuwai-sound volume fine-down') or 'wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 2%-',
+	XF86AudioMute = has_snd and (K.bin .. '/kuwai-sound volume mute') or 'wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle',
 }
 for keys, cmd in pairs(media) do
 	local got, opts = press(keys)

@@ -4,10 +4,12 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Bluetooth
+import Quickshell.Hyprland
 import Quickshell.Services.Pipewire
 import Quickshell.Services.Mpris
 import qs.config
 import "outputs.mjs" as O
+import "volumeCurve.mjs" as Vol
 
 Singleton {
     id: root
@@ -15,20 +17,28 @@ Singleton {
     property bool pinned: false
     property var store: O.empty()
     property bool storeLoaded: false
-    property var report: ({ presets: [], sinks: {}, readable: false, running: false, unit: false })
+    property var report: ({ presets: [], sinks: {}, readable: false, running: false, unit: false, clock: { rate: 48000, allowedRates: [48000], forceRate: 0, mode: "smooth" }, btAutoswitch: null })
     property bool reportLoaded: false
     property var present: []
     property string playing: ""
     property bool armed: false
     property real now: Date.now()
     property var stagedRoute: null
+    property var stagedIssue: null
+    property var stagedCallState: null
     property string openRow: ""
     readonly property var missingUsb: O.missingPreferred(rows)
+    readonly property var usbProfileOff: {
+        const hit = (usbChecks || []).find(d => d && d.state === "profile" && d.cardName);
+        return hit ? { title: hit.title || "USB audio", card: hit.cardName } : null;
+    }
+    readonly property var clock: report && report.clock ? report.clock : ({ rate: 48000, allowedRates: [48000], forceRate: 0, mode: "smooth" })
+    readonly property var btAutoswitch: report && report.btAutoswitch !== undefined ? report.btAutoswitch : null
     property var usbChecks: []
     property bool usbCheckFailed: false
     readonly property bool checkingUsb: usbProbe.running
     readonly property string connectionKey: present.map(d => d.name).sort().join("\n")
-    onConnectionKeyChanged: if (!pinned) { usbChecks = []; usbCheckFailed = false; }
+    onConnectionKeyChanged: if (!pinned) { usbChecks = []; usbCheckFailed = false; routedSerials = ({}); if (armed) applySavedAppRoutes(); }
     function usbMessage(row) {
         if (!row || row.present || row.kind !== "usb") return "";
         if (checkingUsb) return "Checking the connection…";
@@ -112,9 +122,16 @@ Singleton {
     readonly property real safeLevel: Math.max(0.05, Math.min(1, Settings.soundSafeLevel / 100))
 
     readonly property var glyphs: ({
-        iem: "\u{f184f}", earbuds: "\u{f184f}", headphones: "\u{f02cb}", speaker: "\u{f04c3}",
-        usb: "\u{f0553}", bluetooth: "\u{f00af}", builtin: "\u{f0322}", hdmi: "\u{f0379}", other: "\u{f04c3}"
+        iem: "ear", earbuds: "ear", headphones: "headphones", "hearing-aid": "ear",
+        speaker: "speaker-high", car: "car", tv: "television",
+        usb: "usb", bluetooth: "bluetooth", builtin: "speaker-high", hdmi: "television", other: "speaker-high"
     })
+    function monitorModel() {
+        const ext = Hyprland.monitors.values.filter(m => m && !/^(eDP|LVDS|DSI)-/.test(m.name || ""));
+        if (ext.length !== 1) return "";
+        const o = ext[0].lastIpcObject || {};
+        return o.model || "";
+    }
     function btDevice(p) {
         const addr = String(p["api.bluez5.address"] || "").toUpperCase();
         return addr ? Bluetooth.devices.values.find(d => String(d.address).toUpperCase() === addr) || null : null;
@@ -126,24 +143,76 @@ Singleton {
         const nick = String(p["node.nick"] || n.nickname || "");
         const raw = (bt && bt.name) || String(p["device.description"] || n.description || n.name);
         const art = DeviceArt.lookup(raw) || (nick ? DeviceArt.lookup(nick) : null);
-        const jack = ((report.sinks || {})[n.name] || {}).route === "Headphones";
-        const title = kind === "builtin" ? (jack ? "Headphone Jack" : "Built-in Speakers")
-                    : kind === "hdmi" ? (nick || "Display Audio")
-                    : art ? (art.via || art.label) : (bt && bt.name) || nick || raw;
-        const look = art && art.kind ? art.kind : kind === "bluetooth" ? (O.soundKind(raw) || "bluetooth") : kind;
+        const sinkRep = (report.sinks || {})[n.name] || {};
+        const jack = sinkRep.route === "Headphones";
+        const mon = kind === "hdmi" ? monitorModel() : "";
+        const title = art ? (art.via || art.label)
+                    : (bt && bt.name) ? bt.name
+                    : O.cleanDeviceName(raw, { kind: kind, jack: jack, nick: nick, monitor: mon });
+        const rec = store.devices[n.name];
+        const formFactor = String(p["device.form-factor"] || "");
+        const btIcon = bt ? String(bt.icon || "") : "";
+        const names = [raw, nick, String(p["device.description"] || "")];
+        const form = O.deviceType({
+            kind: kind, names: names, art: art && art.kind ? art.kind : "", jack: jack,
+            said: rec ? rec.worn || "" : "", form: rec ? rec.form || "" : "",
+            formFactor: formFactor, icon: btIcon
+        });
         return {
-            name: n.name, kind: kind, title: title, jack: jack, art: art && art.kind ? art.kind : "", names: [raw, nick, String(p["device.description"] || "")], detail: art && art.via ? art.label : "",
+            name: n.name, kind: kind, title: title, jack: jack, art: art && art.kind ? art.kind : "",
+            names: names, detail: art && art.via ? art.label : "", form: form, formFactor: formFactor, btIcon: btIcon,
             profile: String(p["api.bluez5.profile"] || ""), codec: String(p["api.bluez5.codec"] || ""),
-            glyph: glyphs[look] || glyphs.other, image: art ? art.image : "",
+            sampleRate: Number(sinkRep.sampleRate || 0), sampleFormat: String(sinkRep.sampleFormat || ""),
+            glyph: O.deviceIcon(form), image: art ? art.image : "",
             volume: n.audio ? n.audio.volume : null, muted: n.audio ? n.audio.muted : false,
             battery: bt && bt.batteryAvailable ? bt.battery : -1, address: String(p["api.bluez5.address"] || "").toUpperCase()
         };
     }
     function node(name) { return sinkNodes.find(n => n.name === name) || null; }
     function dev(name) { return present.find(p => p.name === name) || null; }
+    function deviceType(name) {
+        const d = dev(name), r = store.devices[name];
+        if (!d && !r) return "speaker";
+        const names = d && Array.isArray(d.names) ? d.names : [d ? d.title : (r ? r.title : ""), name];
+        return O.deviceType({
+            kind: d ? d.kind : (r ? r.kind : ""),
+            names: names,
+            art: d ? d.art || "" : "", jack: !!(d && d.jack),
+            said: r ? r.worn || "" : "", form: r ? r.form || "" : (d ? d.form || "" : ""),
+            formFactor: d ? d.formFactor || "" : "", icon: d ? d.btIcon || "" : ""
+        });
+    }
+    function deviceIcon(name) { return O.deviceIcon(deviceType(name)); }
+    function deviceLabel(name) { return O.deviceLabel(deviceType(name)); }
+    function limitFor(name) {
+        const r = store.devices[name];
+        return r && typeof r.limit === "number" && r.limit > 0 ? r.limit : 0;
+    }
+    function clampVolume(name, v) { return Vol.applyLimit(v, limitFor(name)); }
     function worn(name) {
         const d = dev(name), r = store.devices[name];
-        return !!d && O.wornOnEars({ kind: d.kind, names: d.names, art: d.art, jack: d.jack, said: r ? r.worn || "" : "" });
+        if (!d) return false;
+        const names = Array.isArray(d.names) ? d.names : [d.title || "", name];
+        return O.wornOnEars({
+            kind: d.kind, names: names, art: d.art || "", jack: !!d.jack,
+            said: r ? r.worn || "" : "", form: r ? r.form || "" : "",
+            formFactor: d.formFactor || "", icon: d.btIcon || ""
+        });
+    }
+    function wasWarned(name) {
+        const r = store.devices[name];
+        return !!(r && typeof r.warnedAt === "number" && r.warnedAt > 0);
+    }
+    function setWarned(name) {
+        if (!O.validName(name)) return;
+        store = O.setField(store, dev(name) || { name: name }, "warnedAt", Date.now());
+        save();
+    }
+    function setDeviceType(d, form) {
+        if (!d || !O.isDeviceType(form)) return;
+        store = O.setField(store, d, "form", form);
+        save();
+        syncLive();
     }
     function eqFor(name) {
         const auto = O.autoloadEq(report, name);
@@ -156,7 +225,34 @@ Singleton {
         const d = dev(name);
         const rt = route || {};
         const eq = rt.name === name && rt.eqOn ? rt.eqLine : "";
-        return [eq, d ? O.codecLabel(d.codec) : ""].filter(x => x).join(" · ");
+        return [eq, d ? O.codecLabel(d.codec) : "", d ? O.formatLabel(d.sampleRate, d.sampleFormat) : ""].filter(x => x).join(" · ");
+    }
+
+    readonly property var sourceNodes: PwState.nodes.filter(n => n && n.type === PwNodeType.AudioSource && !n.isStream)
+    readonly property var sourceSummaries: sourceNodes.map(n => {
+        const p = n.properties || {};
+        const bus = String(p["device.bus"] || "");
+        const internal = bus === "pci" || p["device.form-factor"] === "internal";
+        const kind = p["device.api"] === "bluez5" || /^bluez_input\./.test(n.name || "") ? "bluetooth" : bus || "other";
+        const raw = String(p["device.description"] || n.nickname || n.description || n.name || "");
+        return { name: n.name || "", title: O.cleanMicName(raw, { internal: internal }), kind: kind, bus: bus, internal: internal, jack: false };
+    })
+    readonly property var activeSourceSummary: {
+        const src = PwState.defaultSource;
+        if (!src) return null;
+        return sourceSummaries.find(s => s.name === src.name) || {
+            name: src.name || "", title: O.cleanMicName(src.nickname || src.description || src.name || ""),
+            kind: /^bluez_input\./.test(src.name || "") ? "bluetooth" : "other"
+        };
+    }
+    readonly property var callState: {
+        if (pinned && stagedCallState !== null) return stagedCallState;
+        return O.callAudioState({
+            activeOutput: playingDev,
+            activeSource: activeSourceSummary,
+            sources: sourceSummaries,
+            micInUse: Activities.micInUse
+        });
     }
 
     property var lostUsb: null
@@ -445,13 +541,65 @@ Singleton {
         save();
     }
     function setLimit(d, v) { store = O.setField(store, d, "limit", v); save(); if (d.name === inUse) noteVolume(); }
-    function setWorn(name, v) { store = O.setField(store, dev(name) || { name: name }, "worn", v); save(); }
+    function setWorn(name, v) { store = O.setField(store, dev(name) || { name: name }, "worn", v); save(); syncLive(); }
+    function setAppRoute(appKey, sinkName) {
+        store = O.setAppRoute(store, appKey, sinkName);
+        save();
+    }
+    function clearAppRoute(appKey) {
+        store = O.clearAppRoute(store, appKey);
+        save();
+    }
+    function appRouteFor(appKey) { return O.appRouteFor(store, appKey); }
+    function restoreStereo(sinkName, micName) {
+        if (pinned || !O.validName(sinkName)) return;
+        const args = ["restore-stereo", sinkName].concat(micName && O.validName(micName) ? [micName] : []);
+        helper(args, () => root.refresh());
+    }
+    function enableProfile(cardName) {
+        if (pinned || !cardName) return;
+        helper(["enable-profile", String(cardName)], () => { root.usbChecks = []; root.refresh(); });
+    }
+    function setBtAutoswitch(on) {
+        if (pinned) return;
+        helper(["bt-autoswitch", on ? "on" : "off"], () => root.refresh());
+    }
+    function setRateMode(mode) {
+        if (pinned || ["smooth", "hires", "follow"].indexOf(mode) < 0) return;
+        helper(["rate", mode], () => root.refresh());
+    }
+    function restartAudio() {
+        if (pinned) return;
+        helper(["fix-service"], () => startedEq.restart());
+    }
     function setEq(d, preset) {
         store = O.setField(store, d, "eq", preset);
         save();
         if (!dev(d.name) || pinned || !report.readable) return;
         const now = d.name === (route || {}).name && report.running;
         helper(["eq", d.name, preset].concat(now ? ["--now"] : []), () => root.refresh());
+    }
+    readonly property var streamNodes: PwState.nodes.filter(n => n && n.type === PwNodeType.AudioOutStream)
+    property var routedSerials: ({})
+    onStreamNodesChanged: if (armed && !pinned) applySavedAppRoutes()
+    function streamAppKey(n) {
+        const p = (n && n.properties) || {};
+        return O.normalizeAppKey(p["application.process.binary"] || p["application.name"] || n.name || "");
+    }
+    function applySavedAppRoutes() {
+        if (!armed || pinned || !store.appRoutes || !Object.keys(store.appRoutes).length) return;
+        const nextRouted = Object.assign({}, routedSerials);
+        for (const st of streamNodes) {
+            const p = st.properties || {};
+            const serial = String(p["object.serial"] || "");
+            if (!serial) continue;
+            const target = O.appRouteFor(store, streamAppKey(st));
+            if (!target || !dev(target)) continue;
+            if (nextRouted[serial] === target) continue;
+            nextRouted[serial] = target;
+            Quickshell.execDetached(["pactl", "move-sink-input", serial, target]);
+        }
+        routedSerials = nextRouted;
     }
     function forget(name) { if (dev(name)) return; store = O.forget(store, name); save(); }
     function startEq() {

@@ -233,7 +233,7 @@ Singleton {
     function noteDevice(key, on) { deviceNews(key, on, true); }
 
     readonly property var kindGlyph: ({
-        earbuds: "ear", iem: "ear", headphones: "headphones", speaker: "speaker-high", car: "car",
+        earbuds: "ear", iem: "ear", headphones: "headphones", "hearing-aid": "ear", speaker: "speaker-high", car: "car", tv: "television",
         mouse: "mouse", keyboard: "keyboard", gamepad: "game-controller", phone: "device-mobile", watch: "watch",
         usb: "usb", laptop: "laptop", display: "monitor", bluetooth: "bluetooth"
     })

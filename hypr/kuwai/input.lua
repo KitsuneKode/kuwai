@@ -153,12 +153,13 @@ local function cmd(c)
 	end
 end
 
-local VOL = "wpctl set-volume -l 1.5 @DEFAULT_AUDIO_SINK@ "
+local SND = K.exists(K.bin .. "/kuwai-sound") and (K.bin .. "/kuwai-sound volume ") or nil
+local VOL = "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ "
 local BRIGHT = K.bin .. "/kuwai-brightness "
 
 gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
-gesture({ fingers = 3, direction = "up", action = cmd(VOL .. "5%+") })
-gesture({ fingers = 3, direction = "down", action = cmd(VOL .. "5%-") })
+gesture({ fingers = 3, direction = "up", action = cmd(SND and (SND .. "up") or (VOL .. "5%+")) })
+gesture({ fingers = 3, direction = "down", action = cmd(SND and (SND .. "down") or (VOL .. "5%-")) })
 gesture({ fingers = 3, direction = "pinchin", action = "float", mode = "tile" })
 gesture({ fingers = 3, direction = "pinchout", action = "float", mode = "float" })
 
