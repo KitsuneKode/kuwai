@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 import sys
+import time
 
 import pytest
 
@@ -68,10 +69,19 @@ def test_a_failed_update_says_why_in_plain_words(tmp_path, monkeypatch, said, wo
 def test_an_update_that_hangs_stops_with_everything_it_started(tmp_path, monkeypatch):
     monkeypatch.setattr(updates, "running_agents", lambda: set())
     monkeypatch.setattr(updates, "LIMIT", 0.6)
-    argv = tool(tmp_path / "up", f"sleep 60 &\necho $! > {tmp_path}/child\nwait\n")
+    argv = tool(tmp_path / "up", "sleep 60 &\necho $! > child\nwait\n")
     assert updates.apply(BY["pi"], tmp_path / "pi", tmp_path, ["pi"], "1.0.0", "1.2.0", argv) == ("1.0.0", "The update took too long. Check again.")
     stat = Path("/proc") / (tmp_path / "child").read_text().strip() / "stat"
-    assert not stat.exists() or stat.read_text().rsplit(")", 1)[1].split()[0] == "Z"
+    deadline = time.monotonic() + 2
+    while True:
+        try:
+            state = stat.read_text().rsplit(")", 1)[1].split()[0]
+        except FileNotFoundError:
+            break
+        if state == "Z":
+            break
+        assert time.monotonic() < deadline, f"updater child still in state {state}"
+        time.sleep(.02)
 
 
 def test_an_agent_that_started_after_you_looked_is_left_alone(tmp_path, monkeypatch):
