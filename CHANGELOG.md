@@ -14,8 +14,8 @@ is listed here.
   `kuwai agents run NAME` follows one that has no hooks until it ends.
 - One notice per event, and none for the window you are in.
 - Clicking or typing on an agent's private desktop takes it over at once.
-- An agent update that fails says why, and a check made offline is tried again
-  within the hour.
+- Software Update checks agent releases at most once a day, keeps the last
+  known versions offline and explains failed updates.
 
 ### Early warnings and a desktop that stays usable
 - When programs stall waiting for memory, one calm alert names the app that

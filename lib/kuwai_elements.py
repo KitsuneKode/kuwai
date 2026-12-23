@@ -101,17 +101,14 @@ def controls(w):
 
 
 def interrupted(req):
-    try:
-        with open("/run/k/generation") as f:
-            return req["generation"] != json.load(f)["id"]
-    except FileNotFoundError:
-        return bool(req.get("generation"))
+    from kuwai_sandbox_session import input_interrupted
+    return input_interrupted(req)
 
 
 def perform(w, req, row, node):
     op, value = row.get("action"), req.get("value")
     current = window(identity(w)[:8])
-    if interrupted(req) or not current or any(current.get(k) != w.get(k) for k in ("title", "at", "size", "workspace")):
+    if interrupted(req) or not current or identity(current) != identity(w) or any(current.get(k) != w.get(k) for k in ("title", "at", "size", "workspace")):
         return {"ok": False, "code": "stale_target"}
     if op == "type" and isinstance(value, str) and value.isprintable() and len(value) <= 128:
         focused = json.loads(subprocess.check_output(["/usr/bin/hyprctl", "-j", "activewindow"], timeout=1))
@@ -119,7 +116,11 @@ def perform(w, req, row, node):
         if (interrupted(req) or focused.get("address") != w["address"] or not node.get_state_set().contains(Atspi.StateType.FOCUSED)
                 or Atspi.Text.get_text(node, 0, 1)):
             return {"ok": False, "code": "stale_target"}
-        sent = subprocess.run(["/usr/bin/wtype", "-"], input=value, text=True, timeout=3).returncode == 0
+        from kuwai_sandbox_session import type_text
+        code, _ = type_text(["/usr/bin/wtype", "-"], value, os.environ, 3, lambda: interrupted(req))
+        if code is None:
+            return {"ok": False, "code": "person_has_it"}
+        sent = code == 0
     elif op == "fill" and isinstance(value, str) and len(value) <= 512:
         sent = node.set_text_contents(value)
     elif op == "check" and type(value) is bool:
@@ -131,6 +132,8 @@ def perform(w, req, row, node):
     until = time.monotonic() + 1
     while sent and time.monotonic() < until:
         time.sleep(.04)
+        if interrupted(req):
+            return {"ok": False, "code": "person_has_it"}
         now = window(identity(w)[:8])
         if op == "press":
             if now is None and not any(identity(a) == identity(w) for a in clients()):
@@ -175,4 +178,5 @@ def inspect(req):
 if __name__ == "__main__":
     if os.getenv("XDG_RUNTIME_DIR") != "/run/k" or not os.getenv("KUWAI_SANDBOX_SESSION"):
         sys.exit("sandbox only")
+    sys.path.insert(0, "/run/sbx-lib")
     print(json.dumps(inspect(json.load(sys.stdin))))

@@ -254,6 +254,8 @@ def load_fresh_agents(now: float | None = None, prune: bool = True) -> list[dict
         return []
     out: list[dict[str, Any]] = []
     for p in sorted(d.glob("*.json")):
+        if p.name.startswith("."):
+            continue
         try:
             entry = json.loads(p.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -490,16 +492,17 @@ def handle_hook(args: argparse.Namespace) -> int:
         or os.environ.get("DEVIN_SESSION_ID")
         or ""
     )
+    proc = owner(agent)
     if not raw_sid:
         import hashlib
-        digest = hashlib.sha256(f"{agent}:{project_path or 'default'}".encode()).hexdigest()[:12]
+        digest = hashlib.sha256(f"{agent}:{project_path or 'default'}:{proc or ''}".encode()).hexdigest()[:12]
         raw_sid = digest
     with Turn():
-        return report(args, payload, agent, event, state, ask, project_path, project_name, safe_id(f"{agent}-{raw_sid}"))
+        return report(args, payload, agent, event, state, ask, project_path, project_name, safe_id(f"{agent}-{raw_sid}"), proc)
 
 
 def report(args: argparse.Namespace, payload: dict[str, Any], agent: str, event: str, state: str, ask: str | None,
-           project_path: str, project_name: str, sid: str) -> int:
+           project_path: str, project_name: str, sid: str, proc: Any) -> int:
     d = ensure_dirs()
     session_file = d / f"{sid}.json"
     now_t = time.time()
@@ -569,7 +572,6 @@ def report(args: argparse.Namespace, payload: dict[str, Any], agent: str, event:
         "updated_at": now_t,
         "ttl": ttl,
     }
-    proc = owner(agent)
     if proc:
         record["pid"], record["pid_start"] = proc
     atomic_write_json(session_file, record)

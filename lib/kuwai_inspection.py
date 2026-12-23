@@ -20,6 +20,9 @@ class Inspection:
     def __init__(self):
         self.views = {}
 
+    def forget(self, sid):
+        self.views = {key: view for key, view in self.views.items() if key[0] != sid}
+
     def find(self, desk, query="", window=None, since=None, wait=0):
         if not isinstance(query, str) or len(query) > 120 or type(wait) is not int or not 0 <= wait <= 5:
             bad()
@@ -82,4 +85,4 @@ class Inspection:
             result = desk._ask(req)
             check(desk, generation)
             return result
-        return executor.private_change(principal, target, act.digest(req), execute)
+        return executor.private_change(principal, target, act.digest(req), execute, desk.authorize)

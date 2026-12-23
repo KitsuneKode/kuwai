@@ -1512,7 +1512,13 @@ def scenario_agent_desktop(sb):
             raise ScenarioFailed(f"{bad[0]['step']}: {bad[0]['said']}")
 
     def opens():
-        doc = _probe_doc(proof, "before.json", 15)
+        wait = sb.call("wait", sb.sid, "--layer", "kuwai-act-confirm", "--settled", "--timeout", 10)
+        if not wait.get("ok"):
+            raise ScenarioFailed("No private desktop permission prompt")
+        sb.input("key", "SUPER+CTRL+Return")
+        time.sleep(.4)
+        sb.input("key", "y")
+        doc = _probe_doc(proof, "before.json", 25)
         said(doc)
         kept["id"] = doc["steps"][0]["said"]["id"]
         pictures("before-lock.png")
@@ -1609,6 +1615,7 @@ def scenario_agent_notice(sb):
         says("first", "UserPromptSubmit")
         says("second", "UserPromptSubmit")
         sb.wait("both at work", lambda: agents()["tally"]["working"] == 2, timeout=8)
+        sb.wait("notices to be armed", lambda: agents()["noticesReady"], timeout=6)
         return {"told": agents()["told"]}
 
     def in_front():
@@ -1623,6 +1630,7 @@ def scenario_agent_notice(sb):
         was = agents()["told"]
         says("first", "error")
         sb.wait("the notice", lambda: agents()["told"] == was + 1, timeout=6)
+        sb.wait("the clickable notice", lambda: agents()["noticeVisible"] and sb.dump()["activity"] == "moment", timeout=8)
         says("first", "error")
         time.sleep(0.6)
         if agents()["told"] != was + 1:

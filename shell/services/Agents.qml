@@ -245,6 +245,8 @@ Singleton {
                 head: root.head,
                 tally: root.tally,
                 told: root.told,
+                noticesReady: Moments.armed,
+                noticeVisible: Moments.now?.kind === "agent" && !!Moments.now.go,
                 desktop: root.desktop.length,
                 next: root.next ? { src: root.next.src, word: root.next.word, title: root.next.title, who: Kittymux.agentLabel(root.next.agent) } : null
             });

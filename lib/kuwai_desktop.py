@@ -330,6 +330,7 @@ class Desktop:
             self.meta, self.rt, self.state, self.ctl = sbx.load_live_sandbox(base, str(sid))
         self.sid = str(sid)
         self.w, self.h = self.state["w"], self.state["h"]
+        self.authorize = None
         self.person = key is None
         if not self.person:
             self._claim(base, key, agent)
@@ -349,24 +350,44 @@ class Desktop:
         raise DesktopError("not_yours", "That desktop belongs to another agent.")
 
     def _ask(self, payload, timeout=10.0):
+        if not self.person and self.authorize:
+            payload = dict(payload, expires_ms=self.authorize()["expires_ms"])
         if not self.person and held(self.meta):
             raise DesktopError("person_has_it", "The person has taken this desktop over. Wait for them to give it back.")
+        marker = generation(self.meta) if not self.person else ""
+        if not self.person and payload.get("op") == "launch":
+            payload = dict(payload, generation=marker)
         with plain_errors():
             reply = sbx.ctl_request(self.ctl, payload, timeout=timeout)
+        if not self.person and payload.get("op") != "capture":
+            if held(self.meta) or marker != generation(self.meta):
+                raise DesktopError("person_has_it", "The person took over.")
+            if self.authorize:
+                self.authorize()
         if not isinstance(reply, dict) or not reply.get("ok"):
             reply = reply if isinstance(reply, dict) else {}
             raise DesktopError(str(reply.get("code", "failed")), "The desktop couldn't do that.",
                                sbx.cap_untrusted(reply.get("message", ""), 400) + ("\n" + str(reply["log_untrusted"]) if reply.get("log_untrusted") else ""))
         return reply
 
-    def picture(self, fmt="png", passive=False, windows=False):
+    def picture(self, fmt="png", passive=False, windows=False, crop=None):
         """The screen's bytes, and the open windows. Refused while the person holds it, even if they took it midway."""
         start = generation(self.meta)
-        reply = self._ask({"op": "capture", "format": fmt, "passive": passive, "layers": windows})
+        request = {"op": "capture", "format": fmt, "passive": passive, "layers": windows}
+        if crop is not None:
+            if not isinstance(crop, list) or len(crop) != 4 or not all(type(n) is int for n in crop):
+                raise DesktopError("bad_crop", "Choose a rectangle inside the desktop.")
+            x, y, width, height = crop
+            if x < 0 or y < 0 or width <= 0 or height <= 0 or x + width > self.w or y + height > self.h:
+                raise DesktopError("bad_crop", "Choose a rectangle inside the desktop.")
+            request["crop"] = f"{width}x{height}+{x}+{y}"
+        reply = self._ask(request)
         with plain_errors():
             data = sbx.take_jail_file(self.rt, str(reply.get("tmp_png", "")), sbx.CAPTURE_NAME_RE)
         if not self.person and (held(self.meta) or start != generation(self.meta)):
             raise DesktopError("person_has_it", "The person took over.")
+        if not self.person and self.authorize:
+            self.authorize()
         if not data.startswith(b"\x89PNG\r\n\x1a\n" if fmt == "png" else b"P6"):
             raise DesktopError("failed", "The desktop didn't return a picture.")
         rows = [{"app": c.get("class", ""), "title_untrusted": c.get("title_untrusted", c.get("title", "")), "at": c.get("at"), "size": c.get("size")}

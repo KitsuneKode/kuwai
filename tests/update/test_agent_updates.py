@@ -22,20 +22,20 @@ def test_registry_sources_and_fixed_requests(monkeypatch):
     assert all(s.startswith("https://") and "?" not in s for s in urls)
 
 
-def test_one_check_a_day_and_an_offline_one_is_tried_again_sooner(tmp_path, monkeypatch):
+def test_one_check_a_day_even_offline(tmp_path, monkeypatch):
     asked, answer = [], [""]
     apps = [(BY["pi"], None, [])]
     path = tmp_path / "cache"
     monkeypatch.setattr(updates, "newest", lambda spec: asked.append(spec) or answer[0])
-    for t in (0, 1, 1799):
+    for t in (0, 1, 1800, 86399):
         assert updates.daily(path, apps, t) == ({"pi": ""}, False)
     assert len(asked) == 1
     answer[0] = "1.2.0"
-    for t in (1800, 1801, 88199):
+    for t in (86400, 86401, 172799):
         assert updates.daily(path, apps, t) == ({"pi": "1.2.0"}, True)
     assert len(asked) == 2
     answer[0] = ""
-    assert updates.daily(path, apps, 88200) == ({"pi": "1.2.0"}, False), "what was known stays"
+    assert updates.daily(path, apps, 172800) == ({"pi": "1.2.0"}, False), "what was known stays"
     assert len(asked) == 3
 
 
@@ -97,7 +97,9 @@ def test_shared_binary_and_explicit_apply(tmp_path, monkeypatch, busy, code, aft
     monkeypatch.setattr(updates, "installation", lambda *args: (after if calls else "1.0.0", "test", ["fixed"]))
     row, = updates.scan(tmp_path, tmp_path)
     assert row["ids"] == ["grok", "cursor"] and not calls
-    row, = updates.scan(tmp_path, tmp_path, "grok")
+    changed, = updates.scan(tmp_path, tmp_path, "grok", expected="1.1.0")
+    assert "Review" in changed["note"] and not calls
+    row, = updates.scan(tmp_path, tmp_path, "grok", expected="1.2.0")
     assert row["note"].startswith(note)
     assert calls == ([["fixed"]] if busy == set() else [])
 

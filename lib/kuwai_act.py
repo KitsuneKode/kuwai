@@ -164,7 +164,7 @@ def lua_int(n, lo=-1000000, hi=1000000):
 
 
 AUDIT_SCOPES = {a["id"]: a["scope"] for a in cat.ACTIONS}
-AUDIT_SCOPES.update({"desktop.change": "ui", "lease_grant": "mutate", "lease_revoke": "mutate", "undo": "mutate",
+AUDIT_SCOPES.update({"desktop.access": "ui", "desktop.change": "ui", "lease_grant": "mutate", "lease_revoke": "mutate", "undo": "mutate",
                      "apply": "mutate", "plan": "read", "catalog": "read", "unknown": "mutate"})
 
 
@@ -1066,36 +1066,61 @@ class Executor:
 
         return effects.call("app.press", self.b.press_button, win, ctx["button"], validate=still)
 
-    def private_change(self, principal, target, binding, execute):
+    def private_access(self, principal, target):
+        scope = "private:" + secrets.token_hex(12)
+        def issue():
+            return grant_lease(self.store, principal, 1200, self.b.wall_ms(), scope=(scope,))
+        return self._private_request(principal, target, digest([scope, target]), issue, None)
+
+    def check_private(self, principal, grant):
+        if not grant or not grant["scope"][0].startswith("private:"):
+            raise Denied("lease_required")
+        current = live_lease(self.store, principal, self.b.wall_ms(), grant["scope"][0])
+        if not current or current["id"] != grant["id"]:
+            raise Denied("lease_required")
+        if current.get("paused"):
+            raise Denied("lease_paused")
+        return current
+
+    def private_change(self, principal, target, binding, execute, authorize):
+        if not authorize:
+            raise Denied("lease_required")
+        return self._private_request(principal, target, binding, execute, authorize)
+
+    def _private_request(self, principal, target, binding, execute, authorize):
         if not self.confirm or not AGENT_NAME.fullmatch(principal):
             raise Denied("needs_confirmation")
-        effects = _Effects(self, {"principal": principal})
+        verb = "desktop.change" if authorize else "desktop.access"
         def record(outcome, reason=None):
-            self.store.audit(ts=self.b.wall_ms(), principal=principal, verb="desktop.change", outcome=outcome, reason=reason)
+            self.store.audit(ts=self.b.wall_ms(), principal=principal, verb=verb, outcome=outcome, reason=reason)
         record("requested")
+        lease_id = None
         try:
-            effects.check("ui.act", self.desk())
+            if authorize:
+                lease_id = authorize()["id"]
             limit = self._rate(principal, 1)
             if limit:
                 raise Denied(limit)
             nonce = self._approved_request({"principal": principal, "action": "desktop.change",
                                             "target": target, "binding": binding})
-            record("approved")
-            effects.check("ui.act", self.desk())
+            if authorize:
+                authorize()
             receipt = self._confirmation("execute", nonce)
             if receipt.get("ok") is not True or receipt.get("binding") != binding:
                 self._refuse_ui(receipt)
-            with self.store.locked():
-                result = effects.call("ui.act", execute)
+            record("approved")
+            if authorize:
+                authorize()
+            result = execute()
         except ActError as exc:
             record("denied", exc.code)
             raise
         except Exception:
             record("failed", "act_failed")
-            self._lease_result(principal, effects.lease_id, False)
+            self._lease_result(principal, lease_id, False)
             raise
         record("executed")
-        self._lease_result(principal, effects.lease_id, True)
+        self._lease_result(principal, lease_id, True)
         return result
 
     def _ui_write(self, aid, resolved, effects, ctx):
@@ -1669,7 +1694,8 @@ def grant_lease(store, principal, ttl_s, now_ms, scope=("nav",)):
         raise ActError("bad_principal")
     ttl_s = max(10, min(LEASE_MAX_S, int(ttl_s)))
     with store.locked():
-        leases = [l for l in store.leases() if l["expires_ms"] > now_ms and l.get("principal") != principal]
+        leases = [l for l in store.leases() if l["expires_ms"] > now_ms
+                  and (l.get("principal") != principal or not set(scope).intersection(l["scope"]))]
         lease = {"id": secrets.token_hex(4), "principal": principal, "scope": list(scope), "expires_ms": now_ms + ttl_s * 1000,
                  "granted_ms": now_ms, "fails": 0, "paused": False}
         leases.append(lease)
