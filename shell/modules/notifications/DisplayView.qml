@@ -82,7 +82,7 @@ Item {
     }
     // Esc: the password field, then the network list, then (false) close.
     function back() {
-        if (wifiOpen && wifiList.back()) return true;
+        if (wifiOpen && wifiSlot.item?.back()) return true;
         if (module !== "") { module = ""; return true; }
         return false;
     }
@@ -330,16 +330,20 @@ Item {
             }
             Item {
                 width: parent.width
-                height: view.wifiOpen ? wifiList.implicitHeight : 0
+                height: view.wifiOpen && wifiSlot.item ? wifiSlot.item.implicitHeight : 0
                 visible: height > 0.5
                 clip: true
                 Behavior on height { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.reflowMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-                WifiList {
-                    id: wifiList
-                    center: view.center
-                    device: view.wifiDevice
-                    open: view.wifiOpen && view.shown
+                Later {
+                    id: wifiSlot
+                    wanted: view.wifiOpen
+                    width: parent.width
                     opacity: view.wifiOpen ? view.swap : 0
+                    sourceComponent: WifiList {
+                        center: view.center
+                        device: view.wifiDevice
+                        open: view.wifiOpen && view.shown
+                    }
                 }
             }
 
@@ -613,13 +617,16 @@ Item {
                     current: Display.creator ? "accurate" : Display.preset
                     onPicked: id => Display.pickTop(id)
                 }
-                Segmented {
-                    visible: Display.creator
+                Later {
+                    wanted: Display.creator
+                    visible: wanted
                     width: parent.width
-                    label: "Accurate workflow"
-                    options: Display.creatorPresets
-                    current: Display.preset
-                    onPicked: id => Display.setPreset(id)
+                    sourceComponent: Segmented {
+                        label: "Accurate workflow"
+                        options: Display.creatorPresets
+                        current: Display.preset
+                        onPicked: id => Display.setPreset(id)
+                    }
                 }
                 Label {
                     visible: Display.requestedPreset !== "" || Display.presetError !== ""
@@ -717,90 +724,102 @@ Item {
                 }
             }
             }
-            SettingsGroup {
-                visible: view.module === "vpn"
+            Later {
+                wanted: view.module === "vpn"
+                visible: wanted
                 width: parent.width
                 opacity: view.swap
-                Repeater {
-                    model: NetExtras.vpns
-                    SettingsRow {
-                        required property var modelData
-                        label: modelData.name
-                        detail: modelData.kind + (modelData.active ? " · connected" : "")
-                        Toggle { on: modelData.active; label: modelData.name; onToggled: NetExtras.setVpn(modelData.uuid, !modelData.active) }
-                    }
-                }
-            }
-            SettingsGroup {
-                visible: view.module === "caffeine"
-                width: parent.width
-                opacity: view.swap
-                SettingsRow {
-                    label: "Caffeine"
-                    detail: Caffeine.mode === "normal" ? Caffeine.purpose + ", " + Caffeine.endsText : "No sleep · Automatic lock still applies"
-                    Toggle { on: Caffeine.mode === "normal"; label: "Caffeine"; onToggled: { if (Caffeine.mode === "normal") Caffeine.stop(); else Caffeine.start(Settings.caffeineFor); } }
-                }
-                SettingsRow {
-                    label: "Stay awake"
-                    detail: Caffeine.stayAwake ? "Automatic lock paused · " + Caffeine.endsText : "Screen on and unlocked · Automatic lock paused"
-                    Segmented {
-                        options: [{ id: "off", label: "Off" }, { id: "hour", label: "1 hour" }, { id: "until", label: "Until off" }]
-                        current: !Caffeine.stayAwake ? "off" : Caffeine.until > 0 ? "hour" : "until"
-                        onPicked: id => Caffeine.stay(id)
-                    }
-                }
-                SettingsRow {
-                    label: "Presentation"
-                    detail: Caffeine.presenting ? "Lock paused, notifications held · " + Caffeine.endsText : "Stay awake and hold notifications for one hour"
-                    Button {
-                        height: Theme.sp(30); size: Theme.tSub
-                        text: Caffeine.presenting ? "End" : "Present"
-                        onClicked: { if (Caffeine.presenting) Caffeine.stop(); else Caffeine.present("hour"); }
-                    }
-                }
-            }
-            Column {
-                visible: view.module === "printers"
-                width: parent.width
-                spacing: Theme.s2
-                opacity: view.swap
-                SettingsGroup {
+                sourceComponent: SettingsGroup {
                     Repeater {
-                        model: NetExtras.printers
+                        model: NetExtras.vpns
                         SettingsRow {
                             required property var modelData
-                            label: modelData.name.replace(/_/g, " ")
-                            detail: (modelData.default ? "Default · " : "") + (modelData.state === "disabled" ? "Paused" : modelData.state === "printing" ? "Printing" : "Ready")
-                            Button {
-                                visible: !modelData.default
-                                height: Theme.sp(30); size: Theme.tSub
-                                text: "Make default"
-                                onClicked: NetExtras.setDefaultPrinter(modelData.name)
+                            label: modelData.name
+                            detail: modelData.kind + (modelData.active ? " · connected" : "")
+                            Toggle { on: modelData.active; label: modelData.name; onToggled: NetExtras.setVpn(modelData.uuid, !modelData.active) }
+                        }
+                    }
+                }
+            }
+            Later {
+                wanted: view.module === "caffeine"
+                visible: wanted
+                width: parent.width
+                opacity: view.swap
+                sourceComponent: SettingsGroup {
+                    SettingsRow {
+                        label: "Caffeine"
+                        detail: Caffeine.mode === "normal" ? Caffeine.purpose + ", " + Caffeine.endsText : "No sleep · Automatic lock still applies"
+                        Toggle { on: Caffeine.mode === "normal"; label: "Caffeine"; onToggled: { if (Caffeine.mode === "normal") Caffeine.stop(); else Caffeine.start(Settings.caffeineFor); } }
+                    }
+                    SettingsRow {
+                        label: "Stay awake"
+                        detail: Caffeine.stayAwake ? "Automatic lock paused · " + Caffeine.endsText : "Screen on and unlocked · Automatic lock paused"
+                        Segmented {
+                            options: [{ id: "off", label: "Off" }, { id: "hour", label: "1 hour" }, { id: "until", label: "Until off" }]
+                            current: !Caffeine.stayAwake ? "off" : Caffeine.until > 0 ? "hour" : "until"
+                            onPicked: id => Caffeine.stay(id)
+                        }
+                    }
+                    SettingsRow {
+                        label: "Presentation"
+                        detail: Caffeine.presenting ? "Lock paused, notifications held · " + Caffeine.endsText : "Stay awake and hold notifications for one hour"
+                        Button {
+                            height: Theme.sp(30); size: Theme.tSub
+                            text: Caffeine.presenting ? "End" : "Present"
+                            onClicked: { if (Caffeine.presenting) Caffeine.stop(); else Caffeine.present("hour"); }
+                        }
+                    }
+                }
+            }
+            Later {
+                wanted: view.module === "printers"
+                visible: wanted
+                width: parent.width
+                opacity: view.swap
+                sourceComponent: Column {
+                    spacing: Theme.s2
+                    SettingsGroup {
+                        Repeater {
+                            model: NetExtras.printers
+                            SettingsRow {
+                                required property var modelData
+                                label: modelData.name.replace(/_/g, " ")
+                                detail: (modelData.default ? "Default · " : "") + (modelData.state === "disabled" ? "Paused" : modelData.state === "printing" ? "Printing" : "Ready")
+                                Button {
+                                    visible: !modelData.default
+                                    height: Theme.sp(30); size: Theme.tSub
+                                    text: "Make default"
+                                    onClicked: NetExtras.setDefaultPrinter(modelData.name)
+                                }
+                            }
+                        }
+                    }
+                    SettingsGroup {
+                        visible: NetExtras.jobs.length > 0
+                        title: "Waiting to print"
+                        Repeater {
+                            model: NetExtras.jobs
+                            SettingsRow {
+                                required property var modelData
+                                label: modelData.id
+                                detail: modelData.printer.replace(/_/g, " ") + " · " + Sizes.bytes(modelData.bytes)
+                                Button { height: Theme.sp(30); size: Theme.tSub; text: "Cancel"; onClicked: NetExtras.cancelJob(modelData.id) }
                             }
                         }
                     }
                 }
-                SettingsGroup {
-                    visible: NetExtras.jobs.length > 0
-                    title: "Waiting to print"
-                    Repeater {
-                        model: NetExtras.jobs
-                        SettingsRow {
-                            required property var modelData
-                            label: modelData.id
-                            detail: modelData.printer.replace(/_/g, " ") + " · " + Sizes.bytes(modelData.bytes)
-                            Button { height: Theme.sp(30); size: Theme.tSub; text: "Cancel"; onClicked: NetExtras.cancelJob(modelData.id) }
-                        }
-                    }
-                }
             }
-            BluetoothDevices {
-                visible: view.btOpen
+            Later {
+                wanted: view.btOpen
+                visible: wanted
                 width: parent.width
-                stage: BluetoothState.testStage
-                center: view.center
-                scanning: view.shown && view.btOpen
                 opacity: view.swap
+                sourceComponent: BluetoothDevices {
+                    stage: BluetoothState.testStage
+                    center: view.center
+                    scanning: view.shown && view.btOpen
+                }
             }
         }
     }

@@ -8,6 +8,7 @@ key joins that probe instead of hammering the I2C bus.
 import asyncio
 import importlib.util
 import json
+import os
 import threading
 from pathlib import Path
 
@@ -575,3 +576,37 @@ def test_brightness_error_event_has_no_stale_level(monkeypatch, tmp_path):
     bd.Controller.queue_notify(c, "DP-3", error="disconnected")
     event = queue.get_nowait()
     assert event["error"] == "disconnected" and event["value"] is None
+
+
+@pytest.mark.parametrize("before", [None, "unix:path=/run/somewhere"])
+def test_the_library_starts_without_the_bus_its_polling_thread_needs(monkeypatch, before):
+    if before is None:
+        monkeypatch.delenv("DBUS_SYSTEM_BUS_ADDRESS", raising=False)
+    else:
+        monkeypatch.setenv("DBUS_SYSTEM_BUS_ADDRESS", before)
+    seen = []
+
+    class Lib:
+        def ddca_init2(self, *_):
+            seen.append(os.environ.get("DBUS_SYSTEM_BUS_ADDRESS"))
+            return 0
+
+        def ddca_set_sleep_multiplier(self, _):
+            seen.append(os.environ.get("DBUS_SYSTEM_BUS_ADDRESS"))
+
+    d = bare_ddc(Lib())
+    d._init()
+    assert seen == ["unix:path=/dev/null", before]
+    assert d.lib is not None
+
+
+def test_a_library_that_does_not_start_gives_the_bus_back_too(monkeypatch):
+    monkeypatch.delenv("DBUS_SYSTEM_BUS_ADDRESS", raising=False)
+
+    class Lib:
+        def ddca_init2(self, *_):
+            return -1
+
+    d = bare_ddc(Lib())
+    d._init()
+    assert d.lib is None and "DBUS_SYSTEM_BUS_ADDRESS" not in os.environ

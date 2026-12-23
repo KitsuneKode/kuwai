@@ -31,48 +31,54 @@ Item {
     property real k: active ? 1 : 0
     Behavior on k { NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
 
-    Loader {
-        active: icon.duo
+    readonly property bool plain: !duo && !(usePhosphor && turned)
+    IconGlyph {
         anchors.fill: parent
-        sourceComponent: IconGlyph {
-            text: Icons.glyph(icon.resolvedName, "db")
-            font.family: "Phosphor-Duotone"; font.pixelSize: icon.size
-            color: icon.color
-            opacity: 0.2 + 0.8 * icon.k
-        }
+        visible: icon.plain
+        text: !icon.plain ? "" : icon.usePhosphor ? Icons.glyph(icon.resolvedName, "r") : icon.nerd
+        font.family: icon.usePhosphor ? icon.family : Theme.fontGlyph
+        font.pixelSize: icon.size
+        color: icon.color
+        opacity: !icon.usePhosphor || icon.effectiveStyle === "fill" ? 1 : 1 - icon.k
     }
     Loader {
-        active: icon.duo
+        active: !icon.plain
         anchors.fill: parent
-        sourceComponent: IconGlyph {
-            text: Icons.glyph(icon.resolvedName, "df")
-            font.family: "Phosphor-Duotone"; font.pixelSize: icon.size
-            color: icon.color
-            opacity: 1 - 0.35 * icon.k
+        sourceComponent: icon.duo ? duotone : turnedGlyph
+    }
+    Component {
+        id: duotone
+        Item {
+            IconGlyph {
+                anchors.fill: parent
+                text: Icons.glyph(icon.resolvedName, "db")
+                font.family: "Phosphor-Duotone"; font.pixelSize: icon.size
+                color: icon.color
+                opacity: 0.2 + 0.8 * icon.k
+            }
+            IconGlyph {
+                anchors.fill: parent
+                text: Icons.glyph(icon.resolvedName, "df")
+                font.family: "Phosphor-Duotone"; font.pixelSize: icon.size
+                color: icon.color
+                opacity: 1 - 0.35 * icon.k
+            }
         }
     }
-    Loader {
-        active: icon.usePhosphor && !icon.duo && !icon.turned
-        anchors.fill: parent
-        sourceComponent: IconGlyph {
-            text: Icons.glyph(icon.resolvedName, "r")
-            font.family: icon.family; font.pixelSize: icon.size
-            color: icon.color
-            opacity: icon.effectiveStyle === "fill" ? 1 : 1 - icon.k
-        }
-    }
-    Loader {
-        active: icon.usePhosphor && !icon.duo && icon.turned
-        anchors.fill: parent
-        readonly property real capH: icon.size
-        readonly property rect inkBox: Qt.rect((width - icon.size * icon.ink.width) / 2, (height - icon.size * icon.ink.height) / 2,
-                                               icon.size * icon.ink.width, icon.size * icon.ink.height)
-        sourceComponent: IconGlyph {
-            text: Icons.glyph(icon.resolvedName, "r")
-            font.family: icon.family; font.pixelSize: icon.size
-            renderType: Text.CurveRendering
-            rotation: icon.turn
-            color: icon.color
+    Component {
+        id: turnedGlyph
+        Item {
+            readonly property real capH: icon.size
+            readonly property rect inkBox: Qt.rect((width - icon.size * icon.ink.width) / 2, (height - icon.size * icon.ink.height) / 2,
+                                                   icon.size * icon.ink.width, icon.size * icon.ink.height)
+            IconGlyph {
+                anchors.fill: parent
+                text: Icons.glyph(icon.resolvedName, "r")
+                font.family: icon.family; font.pixelSize: icon.size
+                renderType: Text.CurveRendering
+                rotation: icon.turn
+                color: icon.color
+            }
         }
     }
     Loader {
@@ -83,15 +89,6 @@ Item {
             font.family: "Phosphor-Fill"; font.pixelSize: icon.size
             color: icon.color
             opacity: icon.k
-        }
-    }
-    Loader {
-        active: !icon.usePhosphor && icon.nerd !== ""
-        anchors.fill: parent
-        sourceComponent: IconGlyph {
-            text: icon.nerd
-            font.family: Theme.fontGlyph; font.pixelSize: icon.size
-            color: icon.color
         }
     }
 }

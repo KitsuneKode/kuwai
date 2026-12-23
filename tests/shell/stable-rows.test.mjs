@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { keyRows, rowKeyOf } from "../../shell/modules/island/launcherModes.mjs";
+import { keyRows, rowKeyOf, slotRows } from "../../shell/modules/island/launcherModes.mjs";
 import { withKeys, shortcutRowKey, settingRowKey } from "../../shell/services/rowKeys.mjs";
 
 const read = (/** @type {string} */ f) => readFileSync(new URL("../../" + f, import.meta.url), "utf8");
@@ -37,6 +37,32 @@ describe("searchable lists keep their rows while you type", () => {
     expect(a.map(r => r.rowKey)).toEqual(b.map(r => r.rowKey));
   });
 
+  test("typing rebinds the rows on screen instead of making new ones", () => {
+    const app = (/** @type {string} */ id) => ({ kind: "app", entry: { id }, name: id });
+    const bind = { kind: "bind", aid: "SUPER+T", name: "Terminal" };
+    const before = slotRows([{ kind: "header", name: "Top hit" }, app("a"), { kind: "header", name: "Applications" }, app("b"), bind]);
+    const after = slotRows([{ kind: "header", name: "Top hit" }, bind, { kind: "header", name: "Files" }, app("c"), app("d")]);
+    expect(before.map(r => r.rowKey)).toEqual(["header", "row", "header#1", "row#1", "row#2"]);
+    expect(after.map(r => r.rowKey)).toEqual(before.map(r => r.rowKey));
+  });
+
+  test("a row that is held to confirm, and a file's preview, never become another item", () => {
+    const quit = { kind: "bind", aid: "SUPER+CTRL+Q", name: "Quit Hyprland" };
+    const guarded = readFileSync(new URL("../../shell/modules/island/launcherModes.mjs", import.meta.url), "utf8").match(/GUARDED = "([^"]+)"/)?.[1];
+    const keys = slotRows([{ ...quit, name: guarded }, { kind: "kura", hit: { id: 7 }, name: "shot" }, { kind: "calc", card: true, name: "4" }]).map(r => r.rowKey);
+    expect(keys).toEqual(["bind:SUPER+CTRL+Q", "kura:7", "card"]);
+    const row = read("shell/modules/island/LauncherRow.qml");
+    expect(row).toContain("pressedOn = launcher.identity(row.modelData)");
+    expect(row).toContain("pressedOn === launcher.identity(row.modelData)) row.activate()");
+  });
+
+  test("one keystroke searches once", () => {
+    const launcher = read("shell/modules/island/LauncherPanel.qml");
+    expect(launcher).toContain("settling ? held.rows : (held.rows = findRows())");
+    expect(launcher).toMatch(/function ask\(text\) \{\s*settling = true;\s*query = text;\s*settling = false;/);
+    expect(launcher).toContain("launcher.ask(text);");
+  });
+
   test("palettes and settings key their rows too", () => {
     const keys = withKeys([{ header: "Essentials" }, { id: "b3" }, { header: "Windows" }, { id: "b3" }], shortcutRowKey).map(r => r.rowKey);
     expect(keys).toEqual(["header:Essentials", "entry:b3", "header:Windows", "entry:b3#1"]);
@@ -46,9 +72,9 @@ describe("searchable lists keep their rows while you type", () => {
   test("lists bind a keyed ScriptModel and keep old hits until new ones arrive", () => {
     const launcher = read("shell/modules/island/LauncherPanel.qml");
     expect(launcher).toContain('model: ScriptModel { values: launcher.results; objectProp: "rowKey" }');
-    expect(launcher).toContain("readonly property var results: Modes.keyRows(plainResults)");
+    expect(launcher).toContain('readonly property var results: mode === "search" ? Modes.slotRows(plainResults) : Modes.keyRows(plainResults)');
     expect(launcher).toMatch(/for \(const w of windowSnap\)/);
-    expect(launcher).not.toMatch(/readonly property var plainResults: \{[\s\S]*Hyprland\.toplevels\.values[\s\S]*function topHit/);
+    expect(launcher).not.toMatch(/function findRows\(\) \{[\s\S]*Hyprland\.toplevels\.values[\s\S]*commandBrowser/);
     expect(launcher).toMatch(/if \(!wantFiles \|\| query\.trim\(\) === "" \|\| fileAsk\.length < 2\) \{ fileHits = \[\]; fileFor = ""; \}/);
     expect(read("shell/services/Kura.qml")).toContain('if (t === "" && peekHits.length) peekHits = [];');
     expect(read("shell/modules/island/KeysPanel.qml")).toContain('objectProp: "rowKey"');

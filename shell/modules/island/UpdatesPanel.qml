@@ -33,7 +33,7 @@ FocusScope {
     property alias restartOpen: restartRow.open
     property alias preflightOpen: preflight.open
     readonly property real ceiling: Island.room(Island.canBack) - Theme.s5 - Theme.s4
-    implicitHeight: Math.min(ceiling, (view === "review" || view === "pkgs" ? ceiling : view === "run" ? runFlick.contentHeight + runActions.height + Theme.s4
+    implicitHeight: Math.min(ceiling, (view === "review" || view === "pkgs" ? ceiling : view === "run" && runSlot.item ? runSlot.item.wantH
         : listFlick.contentHeight + listFlick.anchors.bottomMargin + listFoot.height + listFoot.anchors.bottomMargin))
 
     // A result only keeps the run view when this session actually started the job.
@@ -62,7 +62,7 @@ FocusScope {
     }
     // The island's Back row leads back to the list from a review (or a result).
     readonly property bool deep: view === "review" || view === "pkgs" || (view === "run" && !Updates.running && !!Updates.result)
-    property alias packages: pkgView.list
+    property var packages: null
     function syncBack() {
         if (deep) { Island.innerBack = () => { if (up.view === "run") Updates.result = null; up.go("list"); }; Island.innerBackLabel = "Software Update"; }
         else if (Island.innerBackLabel === "Software Update") { Island.innerBack = null; Island.innerBackLabel = ""; }
@@ -87,7 +87,7 @@ FocusScope {
         if (view === "list" && v !== "list") up.opener = keyed ? it : null;
         view = v;
         if (v === "list" && up.opener) { const o = up.opener; up.opener = null; Qt.callLater(() => { if (o && o.visible) o.forceActiveFocus(Qt.TabFocusReason); }); }
-        else if (v === "review" && keyed) Qt.callLater(() => { if (reviewView.approveButton.enabled) reviewView.approveButton.forceActiveFocus(Qt.TabFocusReason); else up.forceActiveFocus(); });
+        else if (v === "review" && keyed) Qt.callLater(() => { if (reviewSlot.item.approveButton.enabled) reviewSlot.item.approveButton.forceActiveFocus(Qt.TabFocusReason); else up.forceActiveFocus(); });
         else if (v !== "list" && keyed) up.forceActiveFocus();
         if (Theme.reduceMotion) return;
         enterSpring.value = Math.min(enterSpring.value, 0.4);
@@ -628,9 +628,11 @@ FocusScope {
             Item { width: 1; height: 4 }
         }
     }
-    PackagesView {
-        id: pkgView
-        visible: up.view === "pkgs"
+    Later {
+        id: pkgSlot
+        wanted: up.view === "pkgs"
+        visible: wanted
+        sourceComponent: PackagesView { focus: true; list: up.packages; onFound: packages => up.packages = packages }
         opacity: up.view === "pkgs" ? up.enter : 0
         x: (1 - up.enter) * Theme.s2
         width: parent.width; height: parent.height
@@ -685,56 +687,63 @@ FocusScope {
         }
     }
 
-    UpdatesReview {
-        id: reviewView
-        panel: up
-        visible: up.view === "review"
+    Later {
+        id: reviewSlot
+        wanted: up.view === "review"
+        visible: wanted
+        sourceComponent: UpdatesReview { panel: up }
         opacity: up.view === "review" ? up.enter : 0
         x: (1 - up.enter) * Theme.s2
         width: parent.width; height: parent.height
     }
-    UpdatesRun {
-        id: runFlick
-        panel: up
-        visible: up.view === "run"
+    Later {
+        id: runSlot
+        wanted: up.view === "run"
+        visible: wanted
         opacity: up.view === "run" ? up.enter : 0
-        anchors { top: parent.top; left: parent.left; right: parent.right; bottom: runActions.top }
-    }
-    ScrollFade { flickable: runFlick }
-    ScrollHint { flickable: runFlick; anchors { right: parent.right; top: runFlick.top; bottom: runFlick.bottom; rightMargin: 4 } }
-    Item {
-        id: runActions
-        visible: runFlick.visible
-        opacity: runFlick.opacity
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: Theme.s4; rightMargin: Theme.s4; bottomMargin: Theme.s4 }
-        height: Math.max(showLogBtn.implicitHeight, runBtns.implicitHeight)
-        Button {
-            id: showLogBtn
-            anchors.left: parent.left
-            icon: "file-text"
-            text: up.showLog ? "Hide log" : "Show log"
-            onClicked: up.showLog = !up.showLog
-        }
-        Row {
-            id: runBtns
-            anchors.right: parent.right
-            spacing: 8
-            Button {
-                visible: Updates.running
-                enabled: !Updates.cancelling
-                text: Updates.cancelling ? "Cancelling…" : "Cancel"
-                onClicked: Updates.cancel()
+        anchors.fill: parent
+        sourceComponent: Item {
+            readonly property real wantH: runFlick.contentHeight + runActions.height + Theme.s4
+            UpdatesRun {
+                id: runFlick
+                panel: up
+                anchors { top: parent.top; left: parent.left; right: parent.right; bottom: runActions.top }
             }
-            Button { visible: !Updates.running && !!Updates.result && !!Updates.result.log; text: "Open log file"; onClicked: Updates.openLog() }
-            Button {
-                visible: !Updates.running
-                primary: true
-                readonly property bool later: Updates.restartOutcome === "restart" && !Updates.restartReview && runFlick.success
-                text: later ? "Later" : "Done"
-                onClicked: {
-                    if (later) Updates.deferRestart(Updates.result.restartId);
-                    Updates.result = null;
-                    up.go("list");
+            ScrollFade { flickable: runFlick }
+            ScrollHint { flickable: runFlick; anchors { right: parent.right; top: runFlick.top; bottom: runFlick.bottom; rightMargin: 4 } }
+            Item {
+                id: runActions
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: Theme.s4; rightMargin: Theme.s4; bottomMargin: Theme.s4 }
+                height: Math.max(showLogBtn.implicitHeight, runBtns.implicitHeight)
+                Button {
+                    id: showLogBtn
+                    anchors.left: parent.left
+                    icon: "file-text"
+                    text: up.showLog ? "Hide log" : "Show log"
+                    onClicked: up.showLog = !up.showLog
+                }
+                Row {
+                    id: runBtns
+                    anchors.right: parent.right
+                    spacing: 8
+                    Button {
+                        visible: Updates.running
+                        enabled: !Updates.cancelling
+                        text: Updates.cancelling ? "Cancelling…" : "Cancel"
+                        onClicked: Updates.cancel()
+                    }
+                    Button { visible: !Updates.running && !!Updates.result && !!Updates.result.log; text: "Open log file"; onClicked: Updates.openLog() }
+                    Button {
+                        visible: !Updates.running
+                        primary: true
+                        readonly property bool later: Updates.restartOutcome === "restart" && !Updates.restartReview && runFlick.success
+                        text: later ? "Later" : "Done"
+                        onClicked: {
+                            if (later) Updates.deferRestart(Updates.result.restartId);
+                            Updates.result = null;
+                            up.go("list");
+                        }
+                    }
                 }
             }
         }

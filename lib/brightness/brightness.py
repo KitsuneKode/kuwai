@@ -57,7 +57,19 @@ class DDC:
             self.lib = None
 
     def _init(self):
-        if self.lib.ddca_init2(None, 0, 0, None) != 0:
+        """libddcutil starts a thread that wakes twice a second for ever to hear
+        of sleep on the system bus. Without the bus it compares clocks instead,
+        and the retry after the screens wake is this service's own."""
+        bus = os.environ.get('DBUS_SYSTEM_BUS_ADDRESS')
+        os.environ['DBUS_SYSTEM_BUS_ADDRESS'] = 'unix:path=/dev/null'
+        try:
+            ready = self.lib.ddca_init2(None, 0, 0, None)
+        finally:
+            if bus is None:
+                del os.environ['DBUS_SYSTEM_BUS_ADDRESS']
+            else:
+                os.environ['DBUS_SYSTEM_BUS_ADDRESS'] = bus
+        if ready != 0:
             self.lib = None
             return
         self.lib.ddca_set_sleep_multiplier(0.2)

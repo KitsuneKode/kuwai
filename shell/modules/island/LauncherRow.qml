@@ -342,8 +342,9 @@ Item {
         hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         cursorShape: Qt.PointingHandCursor
-        onPressed: mouse => { if (mouse.button === Qt.RightButton) launcher.hands.menu.openFor(row, mouse.x, mouse.y); }
-        onClicked: mouse => { if (mouse.button === Qt.LeftButton) row.activate(); }
+        property string pressedOn: ""
+        onPressed: mouse => { pressedOn = launcher.identity(row.modelData); if (mouse.button === Qt.RightButton) launcher.hands.menu.openFor(row, mouse.x, mouse.y); }
+        onClicked: mouse => { if (mouse.button === Qt.LeftButton && pressedOn === launcher.identity(row.modelData)) row.activate(); }
     }
     function activate() {
         if (Modes.commitOf(modelData) === "hold") launcher.current = index;

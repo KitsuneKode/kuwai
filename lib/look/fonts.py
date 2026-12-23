@@ -1,4 +1,5 @@
 import configparser
+import html
 import io
 import json
 import os
@@ -6,7 +7,6 @@ import re
 import shutil
 import subprocess
 from pathlib import Path
-from xml.sax.saxutils import escape
 
 from look.font_conflicts import (
     FONTCONFIG_FILENAME,
@@ -457,7 +457,7 @@ def render_fontconfig_xml(ui_family, mono_family, rendering="preserve"):
                 lines.append('  <alias binding="same">')
                 lines.append("    <family>system-ui</family>")
                 lines.append("    <prefer>")
-                lines.append(f"      <family>{escape(ui)}</family>")
+                lines.append(f"      <family>{html.escape(ui, quote=False)}</family>")
                 lines.append("    </prefer>")
                 lines.append("  </alias>")
                 if sans_fallbacks:
@@ -465,25 +465,25 @@ def render_fontconfig_xml(ui_family, mono_family, rendering="preserve"):
                     lines.append("    <family>system-ui</family>")
                     lines.append("    <prefer>")
                     for fam in sans_fallbacks:
-                        lines.append(f"      <family>{escape(fam)}</family>")
+                        lines.append(f"      <family>{html.escape(fam, quote=False)}</family>")
                     lines.append("    </prefer>")
                     lines.append("  </alias>")
             else:
                 lines.append("  <alias>")
-                lines.append(f"    <family>{escape(alias)}</family>")
+                lines.append(f"    <family>{html.escape(alias, quote=False)}</family>")
                 lines.append("    <prefer>")
                 for fam in sans_list:
-                    lines.append(f"      <family>{escape(fam)}</family>")
+                    lines.append(f"      <family>{html.escape(fam, quote=False)}</family>")
                 lines.append("    </prefer>")
                 lines.append("  </alias>")
     if mono:
         mono_list = [mono] + [f for f in MONO_FALLBACKS if f != mono]
         for alias in KUWAI_MONO_GENERICS:
             lines.append("  <alias>")
-            lines.append(f"    <family>{escape(alias)}</family>")
+            lines.append(f"    <family>{html.escape(alias, quote=False)}</family>")
             lines.append("    <prefer>")
             for fam in mono_list:
-                lines.append(f"      <family>{escape(fam)}</family>")
+                lines.append(f"      <family>{html.escape(fam, quote=False)}</family>")
             lines.append("    </prefer>")
             lines.append("  </alias>")
     if render_mode == "grayscale-slight":

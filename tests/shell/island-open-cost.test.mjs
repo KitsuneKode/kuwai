@@ -146,3 +146,48 @@ describe('the island shape never flips between its grow and shrink springs mid-o
     expect(bar).toContain('Spring { id: sh; monotonic: win.atRestTarget; tier: win.targetH >= sh.value ? win.grow : win.shrink; epsilon: 0.3; target: win.targetH; Component.onCompleted: settle() }');
   });
 });
+
+describe('the shared controls build only what they show', () => {
+  test('a button builds one face, a notice only the buttons it has, an icon one glyph', () => {
+    const button = read('shell/components/ui/Button.qml');
+    expect(button).toContain('sourceComponent: b.kind === "quiet" ? quietFace : raisedFace');
+    expect(button.match(/^    RaisedButton \{/m)).toBeNull();
+    const notice = read('shell/components/ui/Notice.qml');
+    expect(notice).toContain('active: n.hasMore');
+    expect(notice).toContain('active: n.action !== ""');
+    expect(read('shell/components/Icon.qml').match(/^    Loader \{/gm).length).toBe(2);
+  });
+});
+
+describe('a panel builds a view the first time it is shown', () => {
+  test('Later loads when wanted and never unloads', () => {
+    const later = read('shell/components/Later.qml');
+    expect(later).toContain('active: false');
+    expect(later).toContain('onWantedChanged: if (wanted) active = true');
+    expect(later).not.toContain('active = false');
+  });
+
+  test('Software Update opens on its list alone', () => {
+    const updates = read('shell/modules/island/UpdatesPanel.qml');
+    for (const view of ['pkgs', 'review', 'run']) expect(updates).toContain(`wanted: up.view === "${view}"`);
+    for (const type of ['PackagesView', 'UpdatesReview', 'UpdatesRun']) expect(updates).not.toMatch(new RegExp(`^    ${type} \\{`, 'm'));
+  });
+
+  test('Notifications and Controls build their own page, not each other\'s; the old center keeps all three', () => {
+    const center = read('shell/modules/notifications/CenterContent.qml');
+    expect(center).toContain('wanted: !content.center.inIsland || content.center.tab === of');
+    for (const type of ['NotificationsView', 'SoundView', 'DisplayView']) expect(center).toContain(`sourceComponent: ${type} {`);
+  });
+
+  test('Controls opens without the lists behind its chevrons', () => {
+    const controls = read('shell/modules/notifications/DisplayView.qml');
+    for (const want of ['view.wifiOpen', 'view.btOpen', 'view.module === "vpn"', 'view.module === "printers"', 'view.module === "caffeine"']) expect(controls).toContain(`wanted: ${want}\n`);
+    for (const type of ['WifiList', 'BluetoothDevices', 'SettingsGroup']) expect(controls).toMatch(new RegExp(`sourceComponent: ${type} \\{`));
+  });
+
+  test('an agent row that asks nothing builds no answer', () => {
+    const agents = read('shell/modules/island/AgentsPanel.qml');
+    expect(agents).toContain('wanted: row.kittyAsks || !!row.t3Req || (!!st && !!st.done)');
+    expect(agents).toContain('sourceComponent: AskAnswer {');
+  });
+});

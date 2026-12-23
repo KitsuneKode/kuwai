@@ -12,6 +12,7 @@ import "../../services/readline.mjs" as Readline
 FocusScope {
     id: pv
     property var list: null
+    signal found(var packages)
     property int sel: -1
     property bool keyboard: false
     property ListKeys keys: ListKeys {
@@ -37,7 +38,7 @@ FocusScope {
     Process {
         id: reader
         command: [Paths.bin + "/kuwai-pkgs", "installed"]
-        stdout: StdioCollector { onStreamFinished: { try { const d = JSON.parse(text); if (Array.isArray(d)) pv.list = d; } catch (e) {} } }
+        stdout: StdioCollector { onStreamFinished: { try { const d = JSON.parse(text); if (Array.isArray(d)) pv.found(d); } catch (e) {} } }
     }
 
     Column {

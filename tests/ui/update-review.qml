@@ -31,6 +31,10 @@ ShellRoot {
         }
         function exercise() {
             scene.requestActivate();
+            panel.go("pkgs");
+            for (let n = 0; n < 40 && !panel.packages; n++) t.wait(50);
+            if (panel.packages?.length !== 1) return "the packages never loaded";
+            panel.go("list");
             Updates.result = { ok: true, orphans: ["sample-unused"], failedUnits: ["example.service"] };
             panel.go("run");
             t.wait(350);
