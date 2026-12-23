@@ -177,13 +177,13 @@ Item {
         anchors { right: shot.right; top: shot.top; margins: Theme.s2 }
         width: Math.min(shot.width - Theme.s4, appliedLabel.implicitWidth + Theme.s4)
         height: appliedLabel.implicitHeight + Theme.s2; radius: height / 2
-        color: Theme.accent
+        color: Theme.accentFill
         Label {
             id: appliedLabel
             anchors.centerIn: parent
             width: Math.max(0, parent.width - Theme.s4)
             text: card.applied; size: Theme.tCaption; weight: Theme.wSemibold
-            color: Theme.accentInk; elide: Text.ElideRight
+            color: Theme.contrastInk(Theme.accentFill); elide: Text.ElideRight
         }
     }
     Row {

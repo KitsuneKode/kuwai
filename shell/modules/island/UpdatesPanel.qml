@@ -41,7 +41,7 @@ FocusScope {
     property string view: Updates.running || (Updates.ownedRun && Updates.result) ? "run" : "list"
     property string pkg: ""                       // the package under review
     property bool showAllRepo: false
-    property bool allAgents: false
+    property alias allAgents: agentsCard.all
     readonly property string checkTrouble: Updates.checkError || (Updates.data && typeof Updates.data.repoError === "string" ? Updates.data.repoError : "")
     readonly property bool checkFailed: Updates.checkError !== "" || !!(Updates.data && Updates.data.repoError)
     readonly property string phase: checkFailed && Updates.total <= 0 ? "error" : Updates.total < 0 ? "loading" : Updates.total === 0 ? "empty" : "content"
@@ -187,53 +187,6 @@ FocusScope {
                 onActed: Updates.check()
             }
             UpdaterNotice {}
-            Column {
-                width: parent.width
-                visible: Updates.agents.rows.length > 0 || Updates.agents.trouble !== ""
-                spacing: Theme.s2
-                Button {
-                    kind: "quiet"
-                    text: "Coding agents · " + (Updates.agents.available.length ? Updates.agents.available.length + (Updates.agents.available.length === 1 ? " update" : " updates") : "Versions")
-                    icon: up.allAgents ? "caret-up" : "caret-down"
-                    onClicked: up.allAgents = !up.allAgents
-                }
-                Label {
-                    visible: text !== ""
-                    text: Updates.agents.trouble || (Updates.agents.unreachable ? "Release pages unavailable. Showing saved versions until the next daily check." : "")
-                    color: Theme.orange
-                    width: parent.width
-                    wrapMode: Text.Wrap
-                }
-                Repeater {
-                    model: up.allAgents ? Updates.agents.rows : Updates.agents.rows.filter(r => r.ready || (r.note && r.source !== "Arch"))
-                    delegate: Row {
-                        id: agentRow
-                        required property var modelData
-                        readonly property bool busy: Updates.agents.inUse(modelData)
-                        width: parent.width
-                        spacing: Theme.s2
-                        Label {
-                            width: parent.width - (updateAgent.visible ? updateAgent.width + parent.spacing : 0)
-                            anchors.verticalCenter: parent.verticalCenter
-                            wrapMode: Text.Wrap
-                            size: Theme.tSub
-                            text: [agentRow.modelData.name, agentRow.modelData.current || "Version unknown",
-                                agentRow.modelData.latest ? "Latest " + agentRow.modelData.latest : "Latest unavailable",
-                                agentRow.modelData.source, agentRow.busy ? "In use" : "", agentRow.modelData.note].filter(Boolean).join(" · ")
-                        }
-                        Button {
-                            id: updateAgent
-                            agentHidden: true
-                            visible: agentRow.modelData.canUpdate
-                            busy: Updates.agents.applying === agentRow.modelData.id
-                            enabled: !agentRow.busy && !Updates.agents.busy && !Updates.running
-                            text: "Update"
-                            Accessible.name: "Update " + agentRow.modelData.name
-                            onClicked: Updates.agents.check(agentRow.modelData)
-                        }
-                    }
-                }
-            }
             Notice {
                 visible: Updates.systemHasDrift && !Updates.running && up.phase !== "error"
                 icon: "shield-check"; tone: Theme.orange
@@ -635,6 +588,8 @@ FocusScope {
             }
 
             FirmwareCard {}
+
+            AgentUpdatesCard { id: agentsCard }
 
             Card {
                 visible: !!Updates.data && !Updates.handedOff

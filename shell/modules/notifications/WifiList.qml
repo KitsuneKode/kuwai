@@ -310,7 +310,7 @@ Column {
                     anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
                     height: Theme.sp(26); radius: Theme.r1
                     width: joinLabel.implicitWidth + 20
-                    color: psk.text.length >= 8 ? Theme.accent : Theme.pill
+                    color: psk.text.length >= 8 ? Theme.accentFill : Theme.pill
                     scale: joinArea.pressed ? Theme.pressScale : 1
                     Behavior on scale { NumberAnimation { duration: joinArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                     function join() {
@@ -319,7 +319,7 @@ Column {
                         wifi.asking = null;
                         wifi.center.ui.search.forceActiveFocus();
                     }
-                    Label { id: joinLabel; anchors.centerIn: parent; text: "Join"; size: Theme.tSub; weight: Theme.wSemibold; color: psk.text.length >= 8 ? Theme.accentInk : Theme.textPrimary }
+                    Label { id: joinLabel; anchors.centerIn: parent; text: "Join"; size: Theme.tSub; weight: Theme.wSemibold; color: psk.text.length >= 8 ? Theme.contrastInk(Theme.accentFill) : Theme.textPrimary }
                     MouseArea { id: joinArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: joinBtn.join() }
                     activeFocusOnTab: true
                     FocusRing { cornerRadius: joinBtn.radius }

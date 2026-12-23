@@ -172,7 +172,7 @@ FocusScope {
             width: Theme.sp(16)
             height: width
             radius: 4
-            color: block.info.done ? Theme.accent : boxArea.containsMouse ? Theme.wash(2) : "transparent"
+            color: block.info.done ? Theme.accentFill : boxArea.containsMouse ? Theme.wash(2) : "transparent"
             border.width: block.info.done ? 0 : 1.5
             border.color: Theme.edge(4)
             scale: boxArea.pressed ? Theme.pressScaleSmall : 1
@@ -184,7 +184,7 @@ FocusScope {
                 name: "check"
                 style: "bold"
                 size: Theme.sp(Theme.tCaption)
-                color: Theme.contrastInk(Theme.accent)
+                color: Theme.contrastInk(Theme.accentFill)
             }
             Accessible.role: Accessible.CheckBox
             Accessible.name: block.info.body || "Task"

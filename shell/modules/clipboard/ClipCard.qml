@@ -113,9 +113,9 @@ Item {
             visible: card.marked
             x: 12; y: 12
             width: Theme.sp(20); height: width; radius: width / 2
-            color: Theme.accent
+            color: Theme.accentFill
             border.width: 2; border.color: Theme.cutoutSoft
-            Icon { anchors.centerIn: parent; name: "check"; style: "bold"; size: Theme.sp(Theme.tFootnote); color: Theme.accentInk }
+            Icon { anchors.centerIn: parent; name: "check"; style: "bold"; size: Theme.sp(Theme.tFootnote); color: Theme.contrastInk(Theme.accentFill) }
         }
 
         // Face: the entry itself (4 px inset inside r3 = concentric r2).

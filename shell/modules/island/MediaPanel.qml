@@ -631,7 +631,7 @@ FocusScope {
                 Rectangle {
                     anchors.centerIn: parent
                     width: Theme.sp(36); height: Theme.sp(36); radius: width / 2
-                    color: shzOrbArea.pressed ? Theme.accentSoft : Activities.shazamListening ? Theme.accent : (shzOrbArea.containsMouse ? Theme.pillHover : Theme.wash(3))
+                    color: shzOrbArea.pressed ? Theme.accentSoft : Activities.shazamListening ? Theme.accentFill : (shzOrbArea.containsMouse ? Theme.pillHover : Theme.wash(3))
                     border.width: 1; border.color: Activities.shazamListening ? Theme.accent : Theme.edge(2)
                     Behavior on color { ColorAnimation { duration: Theme.colorMs } }
                     ShazamMark {
@@ -639,10 +639,10 @@ FocusScope {
                         anchors.centerIn: parent
                         size: Theme.sp(Theme.glyphL)
                         badge: false
-                        color: Activities.shazamListening ? Theme.contrastInk(Theme.accent) : Theme.textPrimary
+                        color: Activities.shazamListening ? Theme.contrastInk(Theme.accentFill) : Theme.textPrimary
                     }
                 }
-                Icon { visible: Activities.shazamListening; anchors.centerIn: parent; name: "stop"; size: Theme.glyphM; color: Theme.accentInk }
+                Icon { visible: Activities.shazamListening; anchors.centerIn: parent; name: "stop"; size: Theme.glyphM; color: Theme.contrastInk(Theme.accentFill) }
                 MouseArea {
                     id: shzOrbArea
                     anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor

@@ -309,9 +309,9 @@ FocusScope {
                             id: chip
                             x: 8; anchors.verticalCenter: parent.verticalCenter
                             width: Theme.sp(24); height: Theme.sp(24); radius: Theme.r1
-                            color: item.on ? Theme.accent : Theme.wash(2)
+                            color: item.on ? Theme.accentFill : Theme.wash(2)
                             Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-                            Icon { anchors.centerIn: parent; nerd: entry.modelData.glyph; size: Theme.sp(Theme.tBody); color: item.on ? Theme.accentInk : Theme.textSecondary }
+                            Icon { anchors.centerIn: parent; nerd: entry.modelData.glyph; size: Theme.sp(Theme.tBody); color: item.on ? Theme.contrastInk(Theme.accentFill) : Theme.textSecondary }
                         }
                         Label { id: sideLabel; anchors { left: chip.right; leftMargin: 10; right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
                         wrapMode: Text.Wrap; maximumLineCount: 2

@@ -710,7 +710,7 @@ Rectangle {
                     FocusRing { cornerRadius: sendBtn.radius }
                     color: stopping
                         ? (btnArea.containsMouse ? Theme.red : Qt.alpha(Theme.red, 0.90))
-                        : (root.canSend ? (btnArea.containsMouse ? Theme.accent : Qt.alpha(Theme.accent, 0.92)) : Theme.wash(2))
+                        : (root.canSend ? Theme.accentFill : Theme.wash(2))
                     scale: btnArea.pressed ? Theme.pressScale : 1
 
                     Behavior on scale { NumberAnimation { duration: btnArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
@@ -721,7 +721,7 @@ Rectangle {
                         name: parent.stopping ? "stop" : "arrow-up"
                         style: parent.stopping ? "fill" : "bold"
                         size: Theme.glyphS
-                        color: parent.stopping || root.canSend ? Theme.accentInk : Theme.textDim
+                        color: parent.stopping ? Theme.onDanger : root.canSend ? Theme.contrastInk(Theme.accentFill) : Theme.textDim
                     }
 
                     MouseArea {

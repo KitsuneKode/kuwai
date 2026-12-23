@@ -19,7 +19,7 @@ Rectangle {
     implicitHeight: Math.max(38, tileRow.implicitHeight + 2 * Theme.s2)
     implicitWidth: Math.max(138, tileRow.implicitWidth + 2 * Theme.s3)
     radius: Theme.r2
-    color: on ? Qt.alpha(Theme.accent, 0.9) : area.containsMouse ? Theme.pillHover : Theme.pill
+    color: on ? Theme.accentFill : area.containsMouse ? Theme.pillHover : Theme.pill
     scale: area.pressed ? Theme.pressScale : 1
     Behavior on color { ColorAnimation { duration: Theme.colorMs } }
     Behavior on scale { NumberAnimation { duration: area.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
@@ -28,8 +28,8 @@ Rectangle {
         id: tileRow
         anchors.centerIn: parent
         spacing: 7
-        Icon { anchors.verticalCenter: parent.verticalCenter; name: t.icon; nerd: t.glyph; size: Theme.sp(15); active: t.on; color: t.on ? Theme.accentInk : Theme.textPrimary }
-        Label { anchors.verticalCenter: parent.verticalCenter; text: t.label; size: Theme.tSub; weight: Theme.wMedium; color: t.on ? Theme.accentInk : Theme.textPrimary }
+        Icon { anchors.verticalCenter: parent.verticalCenter; name: t.icon; nerd: t.glyph; size: Theme.sp(15); active: t.on; color: t.on ? Theme.contrastInk(Theme.accentFill) : Theme.textPrimary }
+        Label { anchors.verticalCenter: parent.verticalCenter; text: t.label; size: Theme.tSub; weight: Theme.wMedium; color: t.on ? Theme.contrastInk(Theme.accentFill) : Theme.textPrimary }
     }
     MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: t.clicked() }
 
