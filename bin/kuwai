@@ -56,6 +56,7 @@ command goes to the shell half, bin/kuwai-ctl (channel, promote, bar, notifs, ti
   kuwai agents [connect|disconnect NAME]   which coding agents tell the island what they do, in any terminal
   kuwai agents run NAME [ARGS]    start an agent that has no hooks; the island says when it ends
   kuwai update install-helper     one password per update from then on (see kuwai update --help)
+  kuwai drive [list|open NAME|eject NAME]   USB drives: open one, or make it safe to unplug
   kuwai pkg search|info|install|remove|installed|repo   software from Arch, the AUR and Flatpak (kuwai pkg help)
   kuwai player cider love|library|alive · cider-token · link URL   what the playing app can do beyond play and pause
   kuwai dictation [read|set|restart]   local voice dictation engine (voxtype) status, settings, and idle restart
@@ -975,6 +976,7 @@ case ${1:-info} in
     keys) shift; exec "$HERE/kuwai-keys" "$@" ;;
     wall|walls) shift; exec "$HERE/kuwai-wall" "$@" ;;
     disk) shift; if [ "${1:-}" = --json ]; then exec "$HERE/kuwai-storage" disks; else exec "$HERE/kuwai-storage" disks --text; fi ;;
+    drive|drives) shift; exec "$HERE/kuwai-drive" "$@" ;;
     sandbox) shift; exec "$HERE/kuwai-sandbox-session" "$@" ;;
     desktop|desktops) shift; exec "$HERE/kuwai-desktop" "$@" ;;
     agent|agents)

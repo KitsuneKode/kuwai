@@ -35,6 +35,7 @@ ShellRoot {
     // Reminders fire from the shell, so they load with it (not on first use).
     readonly property int remindersKept: Reminders.items.length
     readonly property int alarmsKept: Alarms.items.length
+    readonly property int drivesKept: Drives.list.length
     // Usage limits too: connected from the start (push-based, cheap).
     readonly property bool limitsAlive: Limits.alive
     readonly property var crashWatcher: Crashes

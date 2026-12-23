@@ -32,6 +32,7 @@ Item {
     implicitHeight: Math.max(84, words.implicitHeight + Theme.s5)
     readonly property bool gone: !!(item && item.gone)
     readonly property bool quiet: !!(item && item.quiet)
+    readonly property var act: item && item.act && item.act.run ? item.act : null
     readonly property real battery: item && item.battery >= 0 ? item.battery : -1
 
     property real link: 0             // the ring: drawn (connecting) or undone (going)
@@ -95,6 +96,12 @@ Item {
     }
     Accessible.onPressAction: card.openIt("pointer")
     TapHandler { onTapped: card.openIt("pointer") }
+    function actNow() {
+        const run = card.act ? card.act.run : null;
+        Island.cardKeys = false;
+        Moments.dropCard();
+        if (run) run();
+    }
     function focusFirst() { if (Island.cardKeys && visible) card.forceActiveFocus(Qt.TabFocusReason); }
     Connections { target: Island; function onCardKeysChanged() { if (Island.cardKeys) Qt.callLater(card.focusFirst); } }
     activeFocusOnTab: Island.cardKeys
@@ -265,7 +272,7 @@ Item {
         id: trail
         anchors { right: parent.right; rightMargin: 20; verticalCenter: parent.verticalCenter }
         width: 44; height: 44
-        visible: card.battery >= 0 || (!card.gone && !card.quiet)
+        visible: !!card.act || card.battery >= 0 || (!card.gone && !card.quiet)
         BatteryIcon {
             anchors.centerIn: parent
             visible: card.battery >= 0
@@ -276,7 +283,7 @@ Item {
         }
         Rectangle {
             anchors.centerIn: parent
-            visible: card.battery < 0
+            visible: card.battery < 0 && !card.act
             width: 30; height: 30; radius: 15
             scale: 0.8 + 0.2 * card.settle
             opacity: card.settle
@@ -287,6 +294,27 @@ Item {
                 name: "check"
                 size: Theme.glyphM
             }
+        }
+        Rectangle {
+            id: actButton
+            anchors.centerIn: parent
+            visible: !!card.act
+            width: 40; height: 40; radius: width / 2
+            color: actArea.containsMouse ? Theme.knobHover : Theme.knob
+            scale: actArea.pressed ? Theme.pressScaleSmall : 1
+            Behavior on color { ColorAnimation { duration: Theme.colorMs } }
+            Behavior on scale { NumberAnimation { duration: actArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+            Icon { anchors.centerIn: parent; color: Theme.textPrimary; name: card.act ? card.act.icon : ""; size: Theme.sp(20) }
+            MouseArea { id: actArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: card.actNow() }
+            activeFocusOnTab: visible && Island.cardKeys
+            FocusRing {}
+            Keys.onPressed: e => {
+                if (e.key === Qt.Key_Escape) { Island.cardKeys = false; e.accepted = true; }
+                else Nav.press(e, () => card.actNow());
+            }
+            Accessible.role: Accessible.Button
+            Accessible.name: card.act ? card.act.name : ""
+            Accessible.onPressAction: card.actNow()
         }
     }
 }

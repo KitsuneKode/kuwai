@@ -36,6 +36,7 @@ QtObject {
         { name: "Send newest screenshot", sub: "Choose a phone or someone nearby", also: "latest shot transfer share", run: () => Island.phoneShow(Island.screen, "shot") },
         { name: "Receive from phone", sub: "Ask for one file nearby", also: "nearby share android iphone transfer", run: () => Island.phoneShow(Island.screen, "receive") },
         { name: "Screenshot delay", sub: "Capture this monitor after 3 seconds", also: "delayed timer screenshot wait 3s", glyph: "\u{f0104}", run: () => Apps.run([Paths.bin + "/kuwai-shot", "delay"]) },
+        ...Drives.actions,
         { name: "Notifications", sub: "Notification center", glyph: "\u{f009a}", run: () => Notifs.toggleCenter("notifications", "key") },
         { name: "Choose agent model", need: "devin", sub: "Devin CLI · type >model to search", also: "opus astra neon", glyph: "\u{f06a9}", keep: true, run: () => launcher.enterMode(">model ") },
         ...["Claude", "Codex", "Devin", "Gemini", "OpenCode", "Aider"].map(label => ({

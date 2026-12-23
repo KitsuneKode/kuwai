@@ -20,11 +20,9 @@ import Quickshell.Networking
 import qs.config
 import "moments.mjs" as MomentsLogic
 import "outputs.mjs" as OutputsLogic
-import "sizes.mjs" as Sizes
 import "power.mjs" as PowerLogic
 import "netExtras.mjs" as Net
 import "cardDeferral.mjs" as Defer
-import "drives.mjs" as Drives
 
 Singleton {
     id: root
@@ -661,65 +659,6 @@ Singleton {
         for (const m of Hyprland.monitors.values) d[m.name] = displayTitle(m.name).title;
         displays = d;
         netSeen();
-    }
-
-    // ── Drives: a USB stick or disk plugged in or out ───────────────────
-    // udev says something changed; lsblk says what's there. Pulled out
-    // while still mounted: it says so, in orange.
-    property var drives: []           // [{ path, title, size, removable, mounted }]
-    property bool drivesKnown: false
-    property int driveRetry: 0
-    property real driveStarted: 0
-    Process {
-        id: udevWatch
-        running: true
-        command: ["setpriv", "--pdeathsig", "KILL", "--", "udevadm", "monitor", "--udev", "--subsystem-match=block"]
-        stdout: SplitParser { onRead: line => { if (/ (add|remove) /.test(line)) drivesLater.restart(); } }
-        onStarted: root.driveStarted = Date.now()
-        onExited: {
-            const stable = root.driveStarted > 0 && Date.now() - root.driveStarted >= Theme.panelPollMs;
-            root.driveRetry = stable ? 1 : root.driveRetry + 1;
-            if (root.driveRetry > 6) return;
-            udevRetry.interval = 1000 * Math.pow(2, root.driveRetry - 1);
-            udevRetry.restart();
-        }
-    }
-    Timer { id: udevRetry; onTriggered: udevWatch.running = true }
-    Timer { id: drivesLater; interval: 1200; onTriggered: if (!lsblk.running) lsblk.running = true }
-    Timer { interval: 2000; running: true; onTriggered: lsblk.running = true }
-    function bytes(n) { return Sizes.bytes(n); }
-    Process {
-        id: lsblk
-        command: Drives.LIST
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const blocks = Drives.parse(text);
-                if (!blocks) return;
-                const now = Drives.usb(blocks, root.bytes);
-                const was = root.drives;
-                root.drives = now;
-                if (!root.drivesKnown) { root.drivesKnown = true; return; }
-                if (!root.armed) return;
-                const { added, gone } = Drives.changes(was, now);
-                const glyph = d => d.removable ? "usb" : "hard-drive";
-                if (added.length) {
-                    const d = added[added.length - 1];
-                    root.showCard({ key: "drive:" + d.path, glyph: glyph(d), image: "", title: d.title, state: "Connected",
-                                    tone: Theme.green, detail: d.size, battery: -1, gone: false, link: "usb",
-                                    open: () => root.openDrive(d.part) }, 4000);
-                } else if (gone.length) {
-                    const d = gone[gone.length - 1];
-                    root.lastGone = { key: "drive:" + d.path, at: Date.now() };
-                    root.showCard({ key: "drive:" + d.path, glyph: glyph(d), image: "", title: d.title,
-                                    state: "Disconnected", tone: d.mounted ? Theme.orange : Theme.textSecondary,
-                                    detail: d.mounted ? "Removed without ejecting" : "", battery: -1, gone: true, link: "usb" }, d.mounted ? 5000 : 3400);
-                }
-            }
-        }
-    }
-    // Mounted already (an automounter), or mount it now; then the files.
-    function openDrive(dev) {
-        Apps.run(["sh", "-c", 'm=$(lsblk -nro MOUNTPOINT "$1" | head -n1); [ -n "$m" ] || m=$(udisksctl mount -b "$1" | sed -n "s/.* at //p"); [ -n "$m" ] && xdg-open "$m"', "sh", dev]);
     }
 
     // ── Network: the connection coming and going ─────────────────────────
