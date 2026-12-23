@@ -97,6 +97,7 @@ Singleton {
     readonly property var tally: A.counts(sessions)
     property var previous: ({})
     property var delivered: ({})
+    property int told: 0
     readonly property real openedAt: Date.now()
     onSessionsChanged: settle.restart()
     Timer {
@@ -118,6 +119,7 @@ Singleton {
         if (away || !Moments.armed || desktopPinned || Settings.bar !== "island" || Settings.islandTucked) return;
         for (const x of changes.next) {
             if (!A.oursToSay(x, Moments.splitOwnsNeeds) || inFront(x) || !claim(x.key, x.state)) continue;
+            told++;
             const needs = x.state === "needs", failed = x.state === "error", spent = x.state === "limited";
             const label = Kittymux.agentLabel(x.agent);
             Moments.show({ kind: "agent", glyph: "robot", image: AgentArt.mark(x.agent), label,
@@ -242,6 +244,7 @@ Singleton {
             return JSON.stringify({
                 head: root.head,
                 tally: root.tally,
+                told: root.told,
                 desktop: root.desktop.length,
                 next: root.next ? { src: root.next.src, word: root.next.word, title: root.next.title } : null
             });

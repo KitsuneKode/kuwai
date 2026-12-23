@@ -44,6 +44,7 @@ kuwai-sandbox-session act k7q2 --stdin '{"v":1,"principal":"owner-key","steps":[
 kuwai-sandbox-session act k7q2 -- apply 0123456789ab
 kuwai-sandbox-session scenario act-nav
 kuwai-sandbox-session scenario agent-desktop
+kuwai-sandbox-session scenario agent-notice
 kuwai-sandbox-session scenario lock-keys
 kuwai-sandbox-session scenario bluetooth-forget --id k7q2
 ```
