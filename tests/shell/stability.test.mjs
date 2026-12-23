@@ -120,7 +120,7 @@ test('updates stay in satellite pill in split mode and audio/notification/Kuu hy
   const outputs = readFileSync(new URL('../../shell/services/Outputs.qml', import.meta.url), 'utf8');
   expect(outputs).not.toContain('onLiveSignatureChanged: syncLive()');
   const osd = readFileSync(new URL('../../shell/modules/osd/Osd.qml', import.meta.url), 'utf8');
-  expect(osd).toContain('running: !Saver.screensOff');
+  expect(osd).toMatch(/StreamWatch\s*\{[^}]*wanted: !Saver\.screensOff/);
   const sound = readFileSync(new URL('../../shell/services/Sound.qml', import.meta.url), 'utf8');
   expect(sound).toContain('now - lastPlayed[cue] < 150');
   const adapters = readFileSync(new URL('../../shell/services/NotifAdapters.qml', import.meta.url), 'utf8');
