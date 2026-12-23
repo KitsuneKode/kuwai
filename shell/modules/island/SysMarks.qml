@@ -172,7 +172,6 @@ Row {
         Accessible.description: "Opens Usage"
         Accessible.onPressAction: Island.open("usage", sys.bar ? sys.bar.screenName : "", "key", "island")
         activeFocusOnTab: sys.interactive
-        Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { Island.open("usage", sys.bar ? sys.bar.screenName : "", "key", "island"); e.accepted = true; } }
         FocusRing { cornerRadius: Theme.r2 }
         Timer {
             interval: Settings.hoverDelay

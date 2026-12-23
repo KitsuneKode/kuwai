@@ -35,6 +35,7 @@ import "hoverCard.mjs" as HoverCard
 import "../../services/approvals.mjs" as Ap
 import "../../services/switcher.mjs" as SwitchLogic
 import "../../services/notchKeys.mjs" as NK
+import "../../services/keynav.mjs" as Nav
 
 Item {
     id: split
@@ -792,11 +793,13 @@ Item {
         id: capsules
         anchors.fill: parent
         split: split
-        Keys.onReturnPressed: e => { const p = capsules.focusedPill(); if (p) p.activate("key"); else e.accepted = false; }
-        Keys.onEnterPressed: e => { const p = capsules.focusedPill(); if (p) p.activate("key"); else e.accepted = false; }
-        Keys.onSpacePressed: e => { const p = capsules.focusedPill(); if (p) p.activate("key"); else e.accepted = false; }
-        Keys.onLeftPressed: e => { const p = capsules.focusedPill(); e.accepted = !!p && p.cycles; if (e.accepted) p.step(-1); }
-        Keys.onRightPressed: e => { const p = capsules.focusedPill(); e.accepted = !!p && p.cycles; if (e.accepted) p.step(1); }
+        Keys.onPressed: e => {
+            const p = capsules.focusedPill(), dir = Nav.direction(e.key);
+            if (!p || Nav.chorded(e.modifiers)) return;
+            if (Nav.press(e, () => p.activate("key")) || !p.cycles || (dir !== "left" && dir !== "right")) return;
+            p.step(dir === "left" ? -1 : 1);
+            e.accepted = true;
+        }
     }
 
     Spring { id: askSlideX; tier: Theme.springFast; target: 0; epsilon: 0.2 }
@@ -852,43 +855,16 @@ Item {
             SplitHoverCard {
                 id: hoverCard
                 split: cardHost.island
-                Keys.onEscapePressed: e => { split.closeHoverCard(); e.accepted = true; }
-                Keys.onDeletePressed: e => {
-                    const r = hot >= 0 && hot < rows.length ? rows[hot] : null;
-                    if (isMin && r && r.minTarget) split.closeMinimized(r.minTarget);
-                    e.accepted = true;
-                }
                 Keys.onPressed: e => {
-                    const c = NK.cardKey(e.key, e.modifiers, { surface: "rail" });
-                    if (c.cmd === "capsule") split.railStep(c.delta);
+                    const c = NK.cardKey(e.key, e.modifiers, { surface: "rail" }), n = rows.length;
+                    if (c.cmd === "release") split.closeHoverCard();
+                    else if (c.cmd === "dismiss") { const r = rows[hot]; if (isMin && r && r.minTarget) split.closeMinimized(r.minTarget); }
+                    else if (c.cmd === "capsule") split.railStep(c.delta);
                     else if (c.cmd === "menu") { const name = split.bar.screenName; split.closeHoverCard(); Island.openNotchMenu(name); }
-                    else if (c.cmd === "edge" && rows.length) hot = c.delta < 0 ? 0 : rows.length - 1;
+                    else if (c.cmd === "edge" && n) hot = c.delta < 0 ? 0 : n - 1;
+                    else if (c.cmd === "row" && n) hot = hot < 0 ? (c.delta < 0 ? n - 1 : 0) : Math.max(0, Math.min(n - 1, hot + c.delta));
+                    else if (c.cmd === "primary") { if (n && !e.isAutoRepeat) choose(rows[hot >= 0 && hot < n ? hot : 0]); }
                     else return;
-                    e.accepted = true;
-                }
-                Keys.onUpPressed: e => {
-                    if (!rows.length) return;
-                    hot = hot <= 0 ? rows.length - 1 : hot - 1;
-                    e.accepted = true;
-                }
-                Keys.onDownPressed: e => {
-                    if (!rows.length) return;
-                    hot = hot < 0 || hot >= rows.length - 1 ? 0 : hot + 1;
-                    e.accepted = true;
-                }
-                Keys.onReturnPressed: e => {
-                    const i = hot >= 0 && hot < rows.length ? hot : 0;
-                    if (rows.length) choose(rows[i]);
-                    e.accepted = true;
-                }
-                Keys.onEnterPressed: e => {
-                    const i = hot >= 0 && hot < rows.length ? hot : 0;
-                    if (rows.length) choose(rows[i]);
-                    e.accepted = true;
-                }
-                Keys.onSpacePressed: e => {
-                    const i = hot >= 0 && hot < rows.length ? hot : 0;
-                    if (rows.length) choose(rows[i]);
                     e.accepted = true;
                 }
             }

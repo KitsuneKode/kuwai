@@ -50,6 +50,7 @@ QtObject {
     function arrow(dir) {
         const on = path.holder(held, path.stops()), f = mainFlick(), down = dir === "down", upright = down || dir === "up";
         const step = down ? 56 : -56;
+        if (typing() && !upright && held.length > 0) return true;
         if (!on) {
             if (showPlace()) return true;
             if (f && upright && scrollBy(f, step)) return true;

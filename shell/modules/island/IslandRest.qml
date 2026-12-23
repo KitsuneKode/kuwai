@@ -10,6 +10,8 @@ import "panelSwipe.mjs" as PanelSwipe
 
 Item {
     id: rest
+    Keys.forwardTo: [presses]
+    PressKeys { id: presses }
     readonly property bool onScreen: visible && opacity > 0.01 && !Saver.locked && !Saver.screensOff && !Saver.showing
     required property var bar
     readonly property alias soonLabel: soonLabel
