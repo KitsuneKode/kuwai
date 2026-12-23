@@ -341,3 +341,36 @@ echo '[{"name":"private","model":"secret","serial":"123ABC","address":"1.2.3.4",
         assert json.loads(result.stdout.split("\n", 1)[1])["displays"] == ["1080×1920 @1.50"]
     (tmp_path / "bin/hyprctl").unlink()
     assert json.loads(doctor(env, "--hardware", "--report", "--json").stdout)["displays"] == ["unknown"]
+
+
+def test_doctor_report_file_writes_private_redacted_local_bundle_and_refuses_symlinks(tmp_path):
+    env = world(tmp_path)
+    tools = tmp_path / "bin"
+    for name in ("kuwai", "kuwai-ctl", "kuwai-doctor"):
+        shutil.copy(ROOT / "bin" / name, tools)
+    for name in ("bash", "dirname", "readlink"):
+        (tools / name).symlink_to("/usr/bin/" + name)
+    (tmp_path / "lib").symlink_to(ROOT / "lib")
+    (tmp_path / "VERSION").write_text("0.2.1")
+    fake(tools / "Hyprland", 'echo "Hyprland 0.57.1 $API_TOKEN"')
+    fake(tools / "journalctl", 'echo "secret line with /home/alice/private and hidden_value\nFailed to load something secret"')
+    fake(tools / "qs", 'echo "TypeError at /home/alice/secret?token=$API_TOKEN"')
+
+    dest = tmp_path / "out/bug-report.json"
+    result = subprocess.run([tools / "kuwai", "doctor", "--report", str(dest)], env=env, capture_output=True, text=True, timeout=12)
+    assert result.returncode == 0, result.stderr
+    assert "Nothing was uploaded" in result.stdout
+    assert dest.is_file() and dest.stat().st_mode & 0o777 == 0o600
+    raw = dest.read_text(encoding="utf-8")
+    assert "hidden_value" not in raw and "/home/alice" not in raw
+    data = json.loads(raw)
+    assert data["distro"] == "fedora"
+    assert data["versions"]["hyprland"] == "0.57.1"
+    assert isinstance(data["hardware"], dict)
+    assert data["journal"] == ["[redacted]", "Failed to load"]
+    assert data["shell_log"] == ["TypeError"]
+
+    link = tmp_path / "out/link.json"
+    link.symlink_to(tmp_path / "out/other.json")
+    bad = subprocess.run([tools / "kuwai", "doctor", "--report", str(link)], env=env, capture_output=True, text=True, timeout=12)
+    assert bad.returncode == 1 and "refusing" in bad.stderr
