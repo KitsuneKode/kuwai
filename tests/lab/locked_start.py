@@ -90,7 +90,7 @@ class Jail:
             self.note(f"no picture {name}: {r.stderr.strip()[:120]}")
 
     def keyring_locked(self):
-        r = subprocess.run(["busctl", "--address=unix:path=/run/k/bus", "get-property", "org.freedesktop.secrets",
+        r = subprocess.run(["busctl", "--address=unix:path=/run/k/bus", "--auto-start=no", "get-property", "org.freedesktop.secrets",
                             "/org/freedesktop/secrets/collection/login", "org.freedesktop.Secret.Collection", "Locked"],
                            env=self.env, capture_output=True, text=True, timeout=5)
         return {"b true": True, "b false": False}.get(r.stdout.strip())
@@ -138,6 +138,12 @@ class Jail:
             time.sleep(0.4)
         subprocess.run(["wtype", text, "-k", "Return"], env=self.inner_env(), timeout=10)
 
+    def bank(self):
+        r = subprocess.run(["gdbus", "call", "--address", "unix:path=/run/k/bus", "--dest", "org.freedesktop.Notifications",
+                            "--object-path", "/org/freedesktop/Notifications", "--method", "org.freedesktop.Notifications.Notify",
+                            "Bank", "0", "", "Payment to Anna", "900 went out today", "[]", "{'urgency': <byte 2>}", "0"], env=self.env, capture_output=True, text=True, timeout=5)
+        self.note(f"a notification arrives: {(r.stdout + r.stderr).strip()[:80]}", r.returncode == 0)
+
     def after_marks(self):
         return sorted(p.name for p in RT.glob("after-*"))
 
@@ -156,9 +162,7 @@ class Jail:
         self.until(lambda: not self.failed.exists(), 3)
         self.note("a confirmed lock clears the failure note", not self.failed.exists())
         time.sleep(1)
-        subprocess.run(["gdbus", "call", "--address", "unix:path=/run/k/bus", "--dest", "org.freedesktop.Notifications",
-                        "--object-path", "/org/freedesktop/Notifications", "--method", "org.freedesktop.Notifications.Notify",
-                        "Bank", "0", "", "Your code is 482913", "Never share it", "[]", "{}", "0"], env=self.env, capture_output=True, timeout=5)
+        self.bank()
         time.sleep(1.5)
         self.shot("locked")
         self.note("work kept for after the unlock hasn't started", self.after_marks() == [])
@@ -261,7 +265,9 @@ class Jail:
         self.note("with its PAM file taken away while locked, the password still opens it", self.until(lambda: self.locked() is False, 10) is True)
         subprocess.run(["qs", "ipc", "-p", f"{REPO}/shell", "call", "lock", "lock"], env=self.inner_env(), timeout=5)
         self.note("it locks again", bool(self.shell_up()))
-        time.sleep(1)
+        self.bank()
+        time.sleep(1.5)
+        self.shot("locked-later")
         self.type(PASSWORD)
         self.note("and opens again", self.until(lambda: self.locked() is False, 10) is True)
         self.hyprctl("dispatch", "hl.dsp.exit()")
