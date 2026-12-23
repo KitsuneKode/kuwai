@@ -4,6 +4,7 @@ import json
 import os
 import socket
 import subprocess
+import tempfile
 import threading
 from pathlib import Path
 
@@ -15,7 +16,12 @@ DAEMON = REPO / "lib/brightness/brightness.py"
 
 
 @pytest.fixture
-def controller(tmp_path):
+def controller():
+    with tempfile.TemporaryDirectory(prefix="kwb", dir="/tmp") as short:
+        yield from serving(Path(short))
+
+
+def serving(tmp_path):
     runtime = tmp_path / ("waybar-brightness-" + hashlib.sha256(b"test").hexdigest()[:12])
     runtime.mkdir(mode=0o700)
     owner = {"path": str(DAEMON), "sha": hashlib.sha256(DAEMON.read_bytes()).hexdigest()}
