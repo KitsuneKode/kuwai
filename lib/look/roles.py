@@ -75,18 +75,19 @@ def vivid_accent(hx, dark=True):
     return rgb_to_hex(*colorsys.hls_to_rgb(h, nl, ns))
 
 
-def ensure_contrast(fg, bg, target, dark=True):
-    """Adjust lightness of fg along its hue until contrast_ratio(fg, bg) >= target."""
-    if contrast_ratio(fg, bg) >= target:
-        return norm_hex(fg)
-    r, g, b = hex_to_rgb(fg)
+def ensure_contrast_on(fg, backgrounds, target, dark=True):
+    """Adjust lightness of fg along its hue until contrast against every background >= target."""
+    cand0 = norm_hex(fg)
+    if all(contrast_ratio(cand0, bg) >= target for bg in backgrounds):
+        return cand0
+    r, g, b = hex_to_rgb(cand0)
     h, l, s = colorsys.rgb_to_hls(r, g, b)
-    lo, hi = (l, 0.98) if dark else (0.02, l)
+    lo, hi = (l, 0.99) if dark else (0.01, l)
     best = "#ffffff" if dark else "#000000"
-    for _ in range(18):
+    for _ in range(20):
         mid = (lo + hi) / 2.0
         cand = rgb_to_hex(*colorsys.hls_to_rgb(h, mid, s))
-        if contrast_ratio(cand, bg) >= target:
+        if all(contrast_ratio(cand, bg) >= target for bg in backgrounds):
             best = cand
             if dark:
                 hi = mid
@@ -97,9 +98,14 @@ def ensure_contrast(fg, bg, target, dark=True):
                 lo = mid
             else:
                 hi = mid
-    if contrast_ratio(best, bg) < target:
+    if not all(contrast_ratio(best, bg) >= target for bg in backgrounds):
         return "#ffffff" if dark else "#000000"
     return best
+
+
+def ensure_contrast(fg, bg, target, dark=True):
+    """Adjust lightness of fg along its hue until contrast_ratio(fg, bg) >= target."""
+    return ensure_contrast_on(fg, (bg,), target, dark=dark)
 
 
 def clamp_ground(hx, dark=True):
@@ -111,29 +117,36 @@ def clamp_ground(hx, dark=True):
     return rgb_to_hex(*colorsys.hls_to_rgb(h, max(0.92, min(0.97, l)), min(s, 0.14)))
 
 
-def build_ansi(bg, fg, accent, secondary=None, tertiary=None, dark=True):
+def enforce_ansi_contrast(ansi, bg, surface, dark=True):
+    """Ensure all 16 ANSI colors meet at least 4.5:1 contrast against both bg and surface."""
+    grounds = (bg, surface)
+    return [ensure_contrast_on(norm_hex(c), grounds, 4.5, dark=dark) for c in ansi]
+
+
+def build_ansi(bg, fg, accent, secondary=None, tertiary=None, dark=True, surface=None):
     """Synthesize a readable 16-color ANSI palette harmonised with bg/fg/accent."""
+    grounds = (bg, surface) if surface else (bg,)
     sec = vivid_accent(secondary or "#86e0b4", dark=dark)
     ter = vivid_accent(tertiary or "#ff7a98", dark=dark)
     base = [
-        mix(bg, fg, 0.08),
-        ensure_contrast("#f38ba8" if dark else "#c93b5b", bg, 4.5, dark=dark),
-        ensure_contrast(sec, bg, 4.5, dark=dark),
-        ensure_contrast("#f9e2af" if dark else "#9a6700", bg, 4.5, dark=dark),
-        ensure_contrast(accent, bg, 4.5, dark=dark),
-        ensure_contrast(ter, bg, 4.5, dark=dark),
-        ensure_contrast("#74c7ec" if dark else "#0969da", bg, 4.5, dark=dark),
-        mix(bg, fg, 0.82),
+        ensure_contrast_on(mix(bg, fg, 0.42), grounds, 4.5, dark=dark),
+        ensure_contrast_on("#f38ba8" if dark else "#c93b5b", grounds, 4.5, dark=dark),
+        ensure_contrast_on(sec, grounds, 4.5, dark=dark),
+        ensure_contrast_on("#f9e2af" if dark else "#9a6700", grounds, 4.5, dark=dark),
+        ensure_contrast_on(accent, grounds, 4.5, dark=dark),
+        ensure_contrast_on(ter, grounds, 4.5, dark=dark),
+        ensure_contrast_on("#74c7ec" if dark else "#0969da", grounds, 4.5, dark=dark),
+        ensure_contrast_on(mix(bg, fg, 0.82), grounds, 4.5, dark=dark),
     ]
     bright = [
-        ensure_contrast(mix(bg, fg, 0.34), bg, 4.5, dark=dark),
-        mix(base[1], fg, 0.18),
-        mix(base[2], fg, 0.18),
-        mix(base[3], fg, 0.18),
-        mix(base[4], fg, 0.18),
-        mix(base[5], fg, 0.18),
-        mix(base[6], fg, 0.18),
-        fg,
+        ensure_contrast_on(mix(bg, fg, 0.50), grounds, 4.5, dark=dark),
+        ensure_contrast_on(mix(base[1], fg, 0.18), grounds, 4.5, dark=dark),
+        ensure_contrast_on(mix(base[2], fg, 0.18), grounds, 4.5, dark=dark),
+        ensure_contrast_on(mix(base[3], fg, 0.18), grounds, 4.5, dark=dark),
+        ensure_contrast_on(mix(base[4], fg, 0.18), grounds, 4.5, dark=dark),
+        ensure_contrast_on(mix(base[5], fg, 0.18), grounds, 4.5, dark=dark),
+        ensure_contrast_on(mix(base[6], fg, 0.18), grounds, 4.5, dark=dark),
+        ensure_contrast_on(fg, grounds, 4.5, dark=dark),
     ]
     return base + bright
 
@@ -146,14 +159,25 @@ def build_palette(raw, source, generation, mode="dark"):
         if luma is None and raw.get("bg"):
             luma = relative_luminance(raw["bg"])
         effective_mode = "light" if (luma is not None and luma > 0.62) else "dark"
-    dark = (raw.get("mode") != "light") if effective_mode == "theme" else (effective_mode != "light")
+    if effective_mode == "theme":
+        if raw.get("mode") in ("dark", "light"):
+            dark = raw.get("mode") != "light"
+        elif raw.get("bg"):
+            dark = relative_luminance(raw["bg"]) < 0.5
+        else:
+            dark = True
+    else:
+        dark = effective_mode != "light"
 
     raw_bg = norm_hex(raw.get("bg"), "#111114" if dark else "#f4f4f7")
-    bg = raw_bg if source.get("kind") == "theme" and raw.get("exactBg") else clamp_ground(raw_bg, dark=dark)
+    raw_bg_is_dark = relative_luminance(raw_bg) < 0.5
+    keep_exact = source.get("kind") == "theme" and raw.get("exactBg") and (raw_bg_is_dark == dark)
+    bg = raw_bg if keep_exact else clamp_ground(raw_bg, dark=dark)
     surface = mix(bg, "#ffffff" if dark else "#000000", 0.06)
-    fg = ensure_contrast(norm_hex(raw.get("fg"), "#f4f4f6" if dark else "#111114"), bg, 7.0, dark=dark)
-    fg_dim = ensure_contrast(mix(bg, fg, 0.68), bg, 4.5, dark=dark)
-    accent = ensure_contrast(vivid_accent(norm_hex(raw.get("accent"), "#66c7ff"), dark=dark), bg, 4.5, dark=dark)
+    grounds = (bg, surface)
+    fg = ensure_contrast_on(norm_hex(raw.get("fg"), "#f4f4f6" if dark else "#111114"), grounds, 7.0, dark=dark)
+    fg_dim = ensure_contrast_on(mix(bg, fg, 0.68), grounds, 4.5, dark=dark)
+    accent = ensure_contrast_on(vivid_accent(norm_hex(raw.get("accent"), "#66c7ff"), dark=dark), grounds, 4.5, dark=dark)
     accent_soft = mix(bg, accent, 0.55)
     on_accent = best_ink(accent)
     border = mix(bg, fg, 0.22)
@@ -176,9 +200,13 @@ def build_palette(raw, source, generation, mode="dark"):
             hx = norm_hex(c)
             if hx not in swatches:
                 swatches.append(hx)
-    ansi = raw.get("ansi") if isinstance(raw.get("ansi"), list) and len(raw.get("ansi")) == 16 else build_ansi(
-        bg, fg, accent, raw.get("secondary"), raw.get("tertiary"), dark=dark
-    )
+    raw_ansi = raw.get("ansi")
+    if isinstance(raw_ansi, list) and len(raw_ansi) == 16:
+        ansi = enforce_ansi_contrast(raw_ansi, bg, surface, dark=dark)
+    else:
+        ansi = build_ansi(
+            bg, fg, accent, raw.get("secondary"), raw.get("tertiary"), dark=dark, surface=surface
+        )
     top_luma = raw.get("topLuma")
     if top_luma is None:
         top_luma = round(relative_luminance(bg), 4)

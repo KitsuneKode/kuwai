@@ -13,10 +13,12 @@
     kuwai-look import-omarchy PATH-OR-DIR [SLUG] [--dry-run]
     kuwai-look follow-omarchy [--no-apply]
     kuwai-look sync-fonts [--no-apply] [--dry-run]
-    kuwai-look sync-apps
+    kuwai-look sync-apps [--no-apply] [--force]
+    kuwai-look app ID on|off [--no-apply]
+    kuwai-look undo-apps [--no-apply]
     kuwai-look undo [--no-apply]
     kuwai-look init [--no-apply]
-    kuwai-look status [--json]
+    kuwai-look status [--json|--human]
     kuwai-look list [--json] [--all]
 """
 import fcntl
@@ -35,31 +37,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 if os.path.join(ROOT, "lib") not in sys.path:
     sys.path.insert(0, os.path.join(ROOT, "lib"))
 
-from look.extract import extract_image
-from look.fonts import sync_desktop_fonts
 from look.omarchy import OmarchyParseError, derive_slug as omarchy_slug, follow as follow_omarchy, load_omarchy, render_theme_toml
-from look.packs import installed_walls
-from look.picks import still_picks
 from look.render import render_luciole, write_generation
 from look.roles import build_palette
-from look.screens import (
-    apply_awww_output,
-    clear_day_night,
-    connected_screen_walls,
-    day_night_for_monitor,
-    day_night_listing,
-    load_screen_walls,
-    output_identity,
-    primary_monitor,
-    query_monitors,
-    resolve_output,
-    restore_screens,
-    save_screen_walls,
-    set_global_wall,
-    set_day_night,
-    set_screen_wall,
-    wall_for_monitor,
-)
 
 HOME = os.path.expanduser("~")
 STATE_HOME = os.environ.get("XDG_STATE_HOME") or os.path.join(HOME, ".local/state")
@@ -309,6 +289,7 @@ def find_variant_wall(name, repo_dir, variant, fetch=False):
     if {row["variant"] for row in rows if row["variant"]} != {"day", "night"}:
         return ""
     matching = [row for row in rows if row["variant"] == want]
+    from look.packs import installed_walls
     downloads = {os.path.splitext(os.path.basename(item["path"]))[0]: item["path"]
                  for item in installed_walls(ROOT) if item["pack"] == name}
     for row in matching:
@@ -395,7 +376,32 @@ def set_wall_symlink(image):
 
 
 def apply_awww(image, output=None):
+    from look.screens import apply_awww_output
     return apply_awww_output(image, output=output)
+
+
+def sync_context():
+    from look.apps import make_context
+    return make_context(
+        home=HOME,
+        config_home=CONFIG_HOME,
+        state_home=STATE_HOME,
+        data_home=DATA_HOME,
+        runtime_dir=RUNTIME_DIR,
+    )
+
+
+def current_palette():
+    return load_json(os.path.join(LOOK_DIR, "current", "palette.json"), {})
+
+
+def sync_registered_apps(palette=None, apply_live=True, force=False):
+    pal = palette if isinstance(palette, dict) and palette.get("role") else current_palette()
+    if not pal or not pal.get("role"):
+        return {"ok": True, "skipped": "uninitialized", "applied": [], "undone": [], "announced": []}
+    from look.apps import sync_all_apps
+    appearance = "light" if light_appearance() else "dark"
+    return sync_all_apps(sync_context(), pal, appearance=appearance, apply_live=apply_live, force=force)
 
 
 def run_user_hooks(state):
@@ -444,45 +450,59 @@ def tell_apps(mode):
 def cmd_appearance(which, apply_live=True):
     if which not in ("dark", "light"):
         raise SystemExit("kuwai-look: appearance must be dark or light")
+    was_light = light_appearance()
     path = os.path.join(LOOK_DIR, "appearance")
-    if which == "light":
+    if which == "light" and not was_light:
         os.makedirs(LOOK_DIR, exist_ok=True)
         tmp = f"{path}.{os.getpid()}.tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             f.write("light\n")
         os.replace(tmp, path)
-    elif os.path.lexists(path):
+    elif which == "dark" and was_light and os.path.lexists(path):
         os.unlink(path)
-    if apply_live:
+    app_res = sync_registered_apps(apply_live=apply_live)
+    unchanged = (was_light == (which == "light")) and app_res.get("skipped") == "unchanged"
+    if apply_live and not unchanged:
         tell_apps(load_json(os.path.join(LOOK_DIR, "state.json"), {}).get("mode") or "dark")
-    return {"ok": True, "appearance": which}
+    return {"ok": True, "appearance": which, "unchanged": unchanged, "apps": app_res}
 
 
-def reload_consumers(image=None, mode="dark", state=None, output=None):
+def reload_consumers(image=None, mode="dark", state=None, output=None, palette=None):
     errors = []
+    procs = []
+    if shutil.which("hyprctl") and os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        try:
+            procs.append(("hyprctl", subprocess.Popen(
+                ["hyprctl", "eval", 'require("kuwai.look").apply_theme()'],
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )))
+        except OSError:
+            errors.append("hyprctl")
+    if shutil.which("qs") and os.environ.get("WAYLAND_DISPLAY"):
+        shell_dir = os.path.join(ROOT, "shell")
+        try:
+            procs.append(("qs", subprocess.Popen(
+                ["qs", "ipc", "-p", shell_dir, "call", "look", "reload"],
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )))
+        except OSError:
+            pass
     if image:
         try:
             apply_awww(image, output=output)
         except OSError as ex:
             errors.append(f"awww: {ex}")
-    if shutil.which("hyprctl") and os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
-        r = subprocess.run(
-            ["hyprctl", "eval", 'require("kuwai.look").apply_theme()'],
-            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=5,
-        )
-        if r.returncode != 0:
-            errors.append("hyprctl")
-    if shutil.which("qs") and os.environ.get("WAYLAND_DISPLAY"):
-        shell_dir = os.path.join(ROOT, "shell")
-        subprocess.run(
-            ["qs", "ipc", "-p", shell_dir, "call", "look", "reload"],
-            stdin=subprocess.DEVNULL, capture_output=True, timeout=5,
-        )
-    tell_apps(mode)
-    if shutil.which("pkill"):
-        subprocess.run(["pkill", "-USR1", "-x", "kitty"], stdin=subprocess.DEVNULL, capture_output=True)
-    sync_luciole_palette()
+    sync_registered_apps(palette=palette, apply_live=True)
     sync_greeter()
+    for name, proc in procs:
+        try:
+            rc = proc.wait(timeout=3)
+            if name == "hyprctl" and rc != 0:
+                errors.append("hyprctl")
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            if name == "hyprctl":
+                errors.append("hyprctl")
     errors.extend(run_user_hooks(state))
     return errors
 
@@ -564,6 +584,7 @@ def with_lock(fn):
 
 
 def wallpaper_palette(image, mode, prev):
+    from look.extract import extract_image
     raw = extract_image(image, mode=mode, cache_dir=PALETTE_CACHE)
     palette = build_palette(
         raw,
@@ -576,6 +597,7 @@ def wallpaper_palette(image, mode, prev):
 
 
 def cmd_set_wallpaper(image, mode="dark", apply_live=True, output=None, fallback_wall=""):
+    from look.screens import primary_monitor, query_monitors, resolve_output, set_global_wall, set_screen_wall
     real = os.path.realpath(image)
     if not os.path.isfile(real):
         raise SystemExit(f"kuwai-look: no such image: {image}")
@@ -594,7 +616,9 @@ def cmd_set_wallpaper(image, mode="dark", apply_live=True, output=None, fallback
         if recolored:
             state, palette = wallpaper_palette(real, mode, prev)
             if apply_live:
-                errors = reload_consumers(mode=palette["mode"], state=state)
+                errors = reload_consumers(mode=palette["mode"], state=state, palette=palette)
+            else:
+                sync_registered_apps(palette=palette, apply_live=False)
         if focused is not None and focused.get("name") == connector:
             set_wall_symlink(real)
         return {"ok": True, "output": connector, "outputId": ident, "wallpaper": real,
@@ -602,7 +626,11 @@ def cmd_set_wallpaper(image, mode="dark", apply_live=True, output=None, fallback
     state, palette = wallpaper_palette(real, mode, prev)
     set_wall_symlink(real)
     set_global_wall(STATE_HOME, real)
-    errors = reload_consumers(real, mode=palette["mode"], state=state) if apply_live else []
+    if apply_live:
+        errors = reload_consumers(real, mode=palette["mode"], state=state, palette=palette)
+    else:
+        sync_registered_apps(palette=palette, apply_live=False)
+        errors = []
     return {"ok": True, "recolored": True, "state": state, "palette": palette, "reloadErrors": errors}
 
 
@@ -611,6 +639,7 @@ def current_wall():
 
 
 def cmd_focus_wallpaper(apply_live=True, wall=None, mode=None):
+    from look.screens import load_screen_walls, primary_monitor, query_monitors, wall_for_monitor
     if wall is None:
         data = load_screen_walls(STATE_HOME)
         if not data["screens"]:
@@ -628,10 +657,13 @@ def cmd_focus_wallpaper(apply_live=True, wall=None, mode=None):
     if mode in ("auto", "dark", "light") and (prev.get("wallpaper") != wall or prev.get("mode") != mode):
         state, palette = wallpaper_palette(wall, mode, prev)
         if apply_live:
-            reload_consumers(mode=palette["mode"], state=state)
+            reload_consumers(mode=palette["mode"], state=state, palette=palette)
+        else:
+            sync_registered_apps(palette=palette, apply_live=False)
 
 
 def cmd_record_wallpaper(image, mode, apply_live=True):
+    from look.screens import load_screen_walls, set_global_wall
     real = os.path.realpath(image)
     if not os.path.isfile(real):
         return 1
@@ -647,6 +679,7 @@ def cmd_record_wallpaper(image, mode, apply_live=True):
 
 
 def cmd_restore(output=None, apply_live=True, fallback_wall=""):
+    from look.screens import restore_screens
     res = restore_screens(STATE_HOME, fallback_wall=current_wall() or fallback_wall, target_output=output, apply_live=apply_live)
     cmd_focus_wallpaper(apply_live, wall=res["primary"])
     return {"ok": all(row["ok"] for row in res["restored"]), **res}
@@ -672,8 +705,22 @@ def cmd_theme(name, mode="theme", apply_live=True, keep_wall=False):
         generation=gen,
         mode=mode,
     )
+    prev_state = load_json(os.path.join(LOOK_DIR, "state.json"), {})
+    prev_pal = current_palette()
+    same = (
+        prev_pal
+        and prev_state.get("theme") == name
+        and prev_state.get("mode") == palette["mode"]
+        and (prev_state.get("wallpaper") or "") == (wall or "")
+        and prev_pal.get("role") == palette["role"]
+        and prev_pal.get("ansi") == palette["ansi"]
+    )
+    if same:
+        app_res = sync_registered_apps(palette=prev_pal, apply_live=apply_live)
+        return {"ok": True, "unchanged": True, "state": prev_state, "palette": prev_pal, "reloadErrors": [], "apps": app_res}
     _, state = write_generation(LOOK_DIR, palette, custom_templates_dir=CUSTOM_TEMPLATES)
     if wall and not keep_wall:
+        from look.screens import set_global_wall
         set_wall_symlink(wall)
         set_global_wall(STATE_HOME, wall)
     if not keep_wall:
@@ -681,11 +728,16 @@ def cmd_theme(name, mode="theme", apply_live=True, keep_wall=False):
         lock_wall = find_named_wall(name, repo_dir, lock_stem) if lock_stem and repo_dir else ""
         set_lock_wall_symlink(lock_wall)
     live_mode = meta.get("mode", "dark") if palette["mode"] == "theme" else palette["mode"]
-    reload_errors = reload_consumers(wall if wall and not keep_wall else None, mode=live_mode, state=state) if apply_live else []
+    if apply_live:
+        reload_errors = reload_consumers(wall if wall and not keep_wall else None, mode=live_mode, state=state, palette=palette)
+    else:
+        sync_registered_apps(palette=palette, apply_live=False)
+        reload_errors = []
     return {"ok": True, "state": state, "palette": palette, "reloadErrors": reload_errors}
 
 
 def cmd_mode(mode, apply_live=True):
+    from look.screens import load_screen_walls, save_screen_walls
     if mode not in MODES:
         raise SystemExit(f"kuwai-look: unknown mode: {mode}")
     cur = load_json(os.path.join(LOOK_DIR, "state.json"), {})
@@ -701,7 +753,11 @@ def cmd_mode(mode, apply_live=True):
     wall = current_wall() or cur.get("wallpaper")
     if wall and os.path.isfile(wall):
         state, palette = wallpaper_palette(wall, mode, cur)
-        errors = reload_consumers(mode=palette["mode"], state=state) if apply_live else []
+        if apply_live:
+            errors = reload_consumers(mode=palette["mode"], state=state, palette=palette)
+        else:
+            sync_registered_apps(palette=palette, apply_live=False)
+            errors = []
         return {"ok": True, "state": state, "palette": palette, "reloadErrors": errors}
     return cmd_init(mode=mode, apply_live=apply_live, force=True)
 
@@ -939,6 +995,7 @@ def cmd_undo(apply_live=True):
     pal = load_json(os.path.join(LOOK_DIR, prev, "palette.json"), {})
     wall = (pal.get("source") or {}).get("wallpaper") or ""
     if wall and os.path.isfile(wall):
+        from look.screens import set_global_wall
         set_wall_symlink(wall)
         set_global_wall(STATE_HOME, wall)
     new_state = {
@@ -955,7 +1012,11 @@ def cmd_undo(apply_live=True):
         json.dump(new_state, f, indent=2)
         f.write("\n")
     os.replace(tmp_s, os.path.join(LOOK_DIR, "state.json"))
-    reload_errors = reload_consumers(wall if wall and os.path.isfile(wall) else None, mode=new_state["mode"], state=new_state) if apply_live else []
+    if apply_live:
+        reload_errors = reload_consumers(wall if wall and os.path.isfile(wall) else None, mode=new_state["mode"], state=new_state, palette=pal)
+    else:
+        sync_registered_apps(palette=pal, apply_live=False)
+        reload_errors = []
     return {"ok": True, "state": new_state, "palette": pal, "reloadErrors": reload_errors}
 
 
@@ -973,23 +1034,91 @@ def cmd_init(mode="dark", apply_live=False, force=False):
         mode="dark" if mode == "theme" else mode,
     )
     _, state = write_generation(LOOK_DIR, palette, custom_templates_dir=CUSTOM_TEMPLATES)
-    reload_errors = reload_consumers(None, mode=palette["mode"], state=state) if apply_live else []
+    if apply_live:
+        reload_errors = reload_consumers(None, mode=palette["mode"], state=state, palette=palette)
+    else:
+        sync_registered_apps(palette=palette, apply_live=False)
+        reload_errors = []
     return {"ok": True, "state": state, "palette": palette, "reloadErrors": reload_errors}
 
 
 def cmd_status():
+    from look.apps import app_status
     state = load_json(os.path.join(LOOK_DIR, "state.json"), {})
     pal = load_json(os.path.join(LOOK_DIR, "current", "palette.json"), {})
+    apps_info = app_status(sync_context())
     return {
         "schema": 1,
         "initialized": bool(pal),
         "wallpaper": os.path.realpath(WALL_LINK) if os.path.exists(WALL_LINK) else "",
+        "appearance": "light" if light_appearance() else "dark",
         "state": state,
         "palette": pal,
+        "apps": apps_info["apps"],
+        "restartNotice": apps_info["restartNotice"],
     }
 
 
+def format_status_human(doc):
+    st = doc.get("state") or {}
+    theme = st.get("theme") or "Default"
+    mode = st.get("mode") or "dark"
+    appearance = doc.get("appearance") or "dark"
+    lines = [
+        f"Look: {theme} ({mode}, {appearance})",
+        "",
+        "Apps that follow:",
+    ]
+    apps = doc.get("apps") or []
+    if not apps:
+        lines.append("  No supported apps detected.")
+    else:
+        width = max(len(a["name"]) for a in apps)
+        for a in apps:
+            flag = "on " if a.get("enabled") else "off"
+            follows = " · ".join(a.get("follows") or [])
+            suffix = " (reopen to update)" if a.get("enabled") and a.get("needsRestart") else ""
+            lines.append(f"  {a['name']:<{width}}  {flag}  {follows}{suffix}")
+    notice = doc.get("restartNotice") or ""
+    if notice:
+        lines.append("")
+        lines.append(notice)
+    return "\n".join(lines)
+
+
+def cmd_app(app_id, toggle, apply_live=True):
+    from look.apps import app_status, set_app_enabled
+    val = str(toggle or "").strip().lower()
+    if val not in ("on", "off", "true", "false"):
+        raise SystemExit("kuwai-look: app takes on or off")
+    enabled = val in ("on", "true")
+    ctx = sync_context()
+    pal = current_palette()
+    appearance = "light" if light_appearance() else "dark"
+    try:
+        res = set_app_enabled(ctx, app_id, enabled, palette=pal if pal.get("role") else None, appearance=appearance, apply_live=apply_live)
+    except ValueError as exc:
+        raise SystemExit(f"kuwai-look: {exc}") from exc
+    info = app_status(ctx)
+    return {**res, "apps": info["apps"], "restartNotice": info["restartNotice"]}
+
+
+def cmd_undo_apps(apply_live=True):
+    from look.apps import app_status, undo_all_apps
+    ctx = sync_context()
+    res = undo_all_apps(ctx, apply_live=apply_live)
+    info = app_status(ctx)
+    return {**res, "apps": info["apps"], "restartNotice": info["restartNotice"]}
+
+
+def cmd_sync_apps(apply_live=True, force=False):
+    res = sync_registered_apps(apply_live=apply_live, force=force)
+    luciole_ok = "luciole" in (res.get("applied") or []) or os.path.isfile(os.path.join(CONFIG_HOME, "luciole", "colors.toml"))
+    return {**res, "luciole": luciole_ok}
+
+
 def cmd_variant(variant, theme_name=None, fetch=False, boundary=None):
+    from look.screens import load_screen_walls, query_monitors
     want = str(variant or "").strip().lower()
     if want not in ("day", "night"):
         raise SystemExit(f"kuwai-look: variant must be day or night, got {variant!r}")
@@ -1017,6 +1146,7 @@ def cmd_variant(variant, theme_name=None, fetch=False, boundary=None):
 
 
 def day_night_plan(state_walls, monitors, phase, theme_path):
+    from look.screens import day_night_for_monitor
     base = state_walls["dayNight"]["default"][phase]
     path = os.path.realpath(base) if base and os.path.isfile(base) else theme_path
     if not monitors:
@@ -1031,6 +1161,7 @@ def day_night_plan(state_walls, monitors, phase, theme_path):
 
 
 def plan_current(state_walls, monitors, plan, path):
+    from look.screens import wall_for_monitor
     if not plan:
         return path == (state_walls["default"] or current_wall())
     fallback = current_wall()
@@ -1039,11 +1170,13 @@ def plan_current(state_walls, monitors, plan, path):
 
 
 def inherited_outputs(state_walls, monitors):
+    from look.screens import output_identity
     return [m["name"] for m in monitors if isinstance(m, dict) and m.get("name")
             and output_identity(m) not in state_walls["screens"]]
 
 
 def cmd_apply_variant(path, apply_live=True, mode=None, boundary=None):
+    from look.screens import load_screen_walls, output_identity, primary_monitor, query_monitors, save_screen_walls
     real = os.path.realpath(path) if path else ""
     if real and not os.path.isfile(real):
         return 1
@@ -1089,6 +1222,7 @@ def cmd_apply_variant(path, apply_live=True, mode=None, boundary=None):
 
 
 def cmd_set_day_night(phase, image, output=None):
+    from look.screens import clear_day_night, query_monitors, resolve_output, set_day_night
     if phase not in ("day", "night"):
         raise SystemExit(f"kuwai-look: phase must be day or night, got {phase!r}")
     ident = ""
@@ -1167,6 +1301,9 @@ def wallpapers(cur_theme, cur_wall, all_dirs):
                             "variant": variant_map.get(stem, ""),
                             "palette": [],
                         })
+    from look.packs import installed_walls
+    from look.picks import still_picks
+    from look.screens import connected_screen_walls, day_night_listing, load_screen_walls
     packed = installed_walls(ROOT)
     picks = still_picks(seen.union(item["path"] for item in packed), USER_THEMES, HOME)
     for item in packed + picks:
@@ -1388,11 +1525,25 @@ def main(argv):
         print(json.dumps(res))
         return 0 if res.get("ok") else 1
     if cmd == "sync-fonts" and not font_args:
+        from look.fonts import sync_desktop_fonts
         res = sync_desktop_fonts(CONFIG_HOME, STATE_HOME, apply_live=apply_live, dry_run=dry_fonts)
+        if not dry_fonts:
+            with_lock(lambda: sync_registered_apps(apply_live=apply_live))
         print(json.dumps(res))
         return 0
-    if cmd == "sync-apps" and not args:
-        res = with_lock(lambda: {"luciole": sync_luciole_palette()})
+    if cmd == "sync-apps":
+        force_sync = "--force" in args
+        rest_sync = [a for a in args if a != "--force"]
+        if not rest_sync:
+            res = with_lock(lambda: cmd_sync_apps(apply_live=apply_live, force=force_sync))
+            print(json.dumps(res))
+            return 0
+    if cmd == "app" and len(args) == 2:
+        res = with_lock(lambda: cmd_app(args[0], args[1], apply_live=apply_live))
+        print(json.dumps(res))
+        return 0
+    if cmd == "undo-apps" and not args:
+        res = with_lock(lambda: cmd_undo_apps(apply_live=apply_live))
         print(json.dumps(res))
         return 0
     if cmd == "undo" and not args:
@@ -1404,7 +1555,13 @@ def main(argv):
         print(json.dumps(res))
         return 0
     if cmd == "status":
-        print(json.dumps(cmd_status()))
+        doc = cmd_status()
+        want_json = "--json" in args
+        want_human = "--human" in args
+        if want_human or (sys.stdout.isatty() and not want_json):
+            print(format_status_human(doc))
+        else:
+            print(json.dumps(doc))
         return 0
     if cmd == "walls":
         print(json.dumps(cmd_walls()))
