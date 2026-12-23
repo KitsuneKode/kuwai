@@ -248,8 +248,8 @@ Singleton {
         if (/gaming|joystick|gamepad|controller|dualsense|dualshock|xbox|8bitdo|joy-con/.test(s)) return "gamepad";
         if (/phone|iphone|pixel|galaxy s/.test(s)) return "phone";
         if (/watch|band\b/.test(s)) return "watch";
-        if (/buds|pods|\bwf-|earbud|\btws\b|freebuds|liberty|\biem\b/.test(s)) return "earbuds";
-        if (/speaker|boost|\bflip|\bcharge|soundlink|soundcore|\bsrs-|boom/.test(s)) return "speaker";
+        const sound = OutputsLogic.soundKind(s);
+        if (sound) return sound;
         if (/audio|head|\bear|\bwh-|dac|btr|qudelix/.test(s)) return "headphones";
         return "bluetooth";
     }
