@@ -136,3 +136,19 @@ test("one delta replaces six compact reads on a 40-switch panel", () => {
     expect(delta.changed).toHaveLength(6);
     expect(JSON.stringify(delta).length).toBeLessThan(0.2 * steps.length * JSON.stringify(reg.snapshot()).length);
 });
+
+test("an interruption withdraws only Kuu's request, including a just-approved one", () => {
+    const broker = createBroker();
+    const kuu = { ...request, principal: "agent:kuu-session", action: "ui.set" };
+    const other = broker.submit(request).id;
+    const queued = broker.submit(kuu).id;
+    expect(broker.withdraw(other)).toBe(false);
+    expect(broker.withdraw(queued)).toBe(true);
+    expect(broker.poll(queued).error).toBe("changed");
+    expect(broker.active().id).toBe(other);
+    expect(broker.deny(other)).toBe(true);
+    const first = broker.submit(kuu).id;
+    expect(broker.approve(first)).toBe(true);
+    expect(broker.withdraw(first)).toBe(true);
+    expect(broker.consumeApproved(first)).toBeNull();
+});

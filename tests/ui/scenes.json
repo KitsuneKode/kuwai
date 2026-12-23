@@ -49269,6 +49269,57 @@
    ]
   },
   {
+   "id": "companion/point",
+   "name": "dictation",
+   "panel": "../voxtype/KuuMark"
+  },
+  {
+   "id": "companion/point-contrast",
+   "name": "dictation",
+   "panel": "../voxtype/KuuMark",
+   "set": [["@setting", "highContrast", true]]
+  },
+  {
+   "id": "companion/point-target",
+   "name": "dictation",
+   "panel": "../voxtype/KuuMark",
+   "screen": true,
+   "ground": "walls/night.jpg",
+   "size": [260, 48],
+   "wordless": true,
+   "props": {"mode": "target"}
+  },
+  {
+   "id": "companion/point-target-light",
+   "name": "dictation",
+   "panel": "../voxtype/KuuMark",
+   "screen": true,
+   "size": [260, 48],
+   "wordless": true,
+   "props": {"mode": "target"}
+  },
+  {
+   "id": "companion/point-target-contrast",
+   "name": "dictation",
+   "panel": "../voxtype/KuuMark",
+   "screen": true,
+   "ground": "walls/night.jpg",
+   "size": [260, 48],
+   "wordless": true,
+   "props": {"mode": "target"},
+   "set": [["@setting", "highContrast", true]]
+  },
+  {
+   "id": "companion/point-target-tight",
+   "name": "dictation",
+   "panel": "../voxtype/KuuMark",
+   "screen": true,
+   "ground": "walls/night.jpg",
+   "size": [88, 36],
+   "wordless": true,
+   "props": {"mode": "target", "tight": true}
+  },
+  {
    "id": "companion/listen",
    "name": "dictation",
    "panel": "../voxtype/CompanionCard",

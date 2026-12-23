@@ -82,5 +82,9 @@ export function createBroker(clock = Date.now) {
         return r;
     }
 
-    return { submit, active, approve, deny, denyAll, expire, poll, consumeApproved, size: () => requests.length };
+    function withdraw(id) {
+        return requests.some(r => r.id === id && r.principal === "agent:kuu-session") && remove(id, "changed");
+    }
+
+    return { submit, active, approve, deny, denyAll, expire, poll, consumeApproved, withdraw, size: () => requests.length };
 }

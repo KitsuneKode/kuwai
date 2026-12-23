@@ -841,6 +841,8 @@ class _Effects:
         self.check(aid, desk)
         if validate:
             validate(desk)
+        if self.executor.before_dispatch:
+            self.executor.before_dispatch(aid, desk)
         self.count += 1
         return write(*args)
 
@@ -848,7 +850,9 @@ class _Effects:
 class Executor:
     """Runs plans against a backend (kuwai_act_live.LiveBackend, or the test simulator)."""
 
-    def __init__(self, backend, store, *, confirm=True):
+    def __init__(self, backend, store, *, confirm=True, before_dispatch=None, cancelled=None):
+        self.cancelled = cancelled
+        self.before_dispatch = before_dispatch
         self.confirm = confirm
         self.b = backend
         self.store = store
@@ -956,10 +960,15 @@ class Executor:
 
     def _approved_request(self, request):
         deadline = time.monotonic() + cat.BY_ID[request["action"]]["timeout_ms"] / 1000
+        if self.cancelled and self.cancelled():
+            raise Denied("changed")
         reply = self._confirmation("submit", canon(request))
         nonce = reply.get("id")
         if reply.get("ok") is True and isinstance(nonce, str) and nonce:
             while time.monotonic() < deadline:
+                if self.cancelled and self.cancelled():
+                    self.b.ipc("actConfirm", "withdraw", nonce)
+                    raise Denied("changed")
                 reply = self._confirmation("poll", nonce)
                 if reply.get("status") == "approved" and time.monotonic() < deadline:
                     return nonce
@@ -987,7 +996,15 @@ class Executor:
         request = {"principal": effects.plan["principal"], "action": aid, "steps": steps}
         nonce = self._approved_request(request)
         self.store.audit(ts=self.b.wall_ms(), principal=request["principal"], verb=aid, outcome="approved")
-        effects.check(aid, self.desk())
+        try:
+            desk = self.desk()
+            effects.check(aid, desk)
+            if self.before_dispatch:
+                self.before_dispatch(aid, desk)
+        except Denied:
+            if self.cancelled:
+                self.b.ipc("actConfirm", "withdraw", nonce)
+            raise
         delta = self._confirmation("execute", nonce)
         done = delta.get("done")
         if (type(done) is not int or not 0 <= done <= len(steps) or not isinstance(delta.get("results"), list)

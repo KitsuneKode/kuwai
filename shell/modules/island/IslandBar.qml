@@ -79,10 +79,7 @@ Scope {
                     grown = false;
                     pushed = false;
                     pull = 0;
-                    armed = false;
-                    armSeq++;
-                    arm.seq = armSeq;
-                    arm.restart();
+                    armPanel();
                     win.touchIdle();
                 } else {
                     markExit();
@@ -269,7 +266,7 @@ Scope {
             // resting the pointer on the notch stole typing from the window,
             // and a window that opened then (Satty) came up without focus.
             // (And for its card while you asked for it: Super+Ctrl+↵, Island.cardKeys.)
-            WlrLayershell.keyboardFocus: !Island.authShowing && ((panelHere && !Island.keyless) || (Island.cardKeys && (peekHere || deviceHere || bannerHere)) || notchMenuOpen || peekKeysHere || split.pinnedHoverKind !== "")
+            WlrLayershell.keyboardFocus: !ActConfirm.keyboard && !Island.authShowing && ((panelHere && !Island.keyless) || (Island.cardKeys && (peekHere || deviceHere || bannerHere)) || notchMenuOpen || peekKeysHere || split.pinnedHoverKind !== "")
                 ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
             mask: Region {
                 item: frame.visible && frame.opacity > 0.01 ? frame : null
@@ -316,10 +313,17 @@ Scope {
             property bool armed: false
             property int armSeq: 0
             Timer { id: arm; property int seq: 0; interval: 160; onTriggered: if (win.panelHere && seq === win.armSeq) win.armed = true }
+            readonly property bool approvalKeys: ActConfirm.keyboard
+            onApprovalKeysChanged: if (panelHere) armPanel()
+            function armPanel() {
+                armed = false;
+                arm.seq = ++armSeq;
+                if (approvalKeys) arm.stop(); else arm.restart();
+            }
             HyprlandFocusGrab {
-                windows: [win]
-                active: win.panelHere && win.armed && !Island.keyless && !Island.authShowing
-                onCleared: if (win.panelHere) Island.close()
+                windows: ActConfirm.surface ? [win, ActConfirm.surface] : [win]
+                active: win.panelHere && win.armed && !Island.keyless && !Island.authShowing && !ActConfirm.keyboard
+                onCleared: if (win.panelHere && win.armed && !ActConfirm.keyboard) Island.close()
             }
             property bool menuArmed: false
             property int menuArmSeq: 0
