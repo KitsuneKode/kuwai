@@ -21,6 +21,9 @@ Item {
     property bool open: false
     signal dismissed()
     Accessible.role: Accessible.Dialog
+    Keys.forwardTo: [stops]
+    PressKeys { id: stops; arrows: true }
+    Keys.onEscapePressed: dismissed()
     Accessible.name: "When it was copied"
     property var counts: ({})                 // "YYYY-MM-DD" → entries copied that day
     property real from: 0                     // ms, inclusive; 0 = no lower bound
@@ -46,7 +49,7 @@ Item {
         if (!open) return false;
         const k = event.key;
         if (k === Qt.Key_Escape) dismissed();
-        else if ((k === Qt.Key_Tab || k === Qt.Key_Backtab) && quickCol.firstRow()) quickCol.firstRow().forceActiveFocus(Qt.TabFocusReason);
+        else if ((k === Qt.Key_Tab || k === Qt.Key_Backtab) && !dayGrid.activeFocus && quickCol.firstRow()) quickCol.firstRow().forceActiveFocus(Qt.TabFocusReason);
         else if (k === Qt.Key_PageUp || k === Qt.Key_PageDown) shift(k === Qt.Key_PageUp ? -1 : 1);
         else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space) pickDay(focusedDay, event.modifiers & Qt.ShiftModifier);
         else {
@@ -58,6 +61,7 @@ Item {
             else if (k === Qt.Key_Home) offset = -Dates.lead(focusedDay);
             else if (k === Qt.Key_End) offset = 6 - Dates.lead(focusedDay);
             else return false;
+            if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) return false;
             focusedDay = new Date(focusedDay.getFullYear(), focusedDay.getMonth(), focusedDay.getDate() + offset);
             month = new Date(focusedDay.getFullYear(), focusedDay.getMonth(), 1);
         }
@@ -148,6 +152,7 @@ Item {
             // Quick ranges
             Column {
                 id: quickCol
+                property KeyGroup keyGroup: KeyGroup {}
                 function firstRow() {
                     for (const c of children) if (c.activeFocusOnTab && c.visible) return c;
                     return null;
@@ -175,10 +180,6 @@ Item {
                         Accessible.role: Accessible.Button
                         Accessible.name: modelData.t
                         Accessible.onPressAction: dp.quick(modelData.id)
-                        Keys.onReturnPressed: dp.quick(modelData.id)
-                        Keys.onEnterPressed: dp.quick(modelData.id)
-                        Keys.onEscapePressed: dp.dismissed()
-                        Keys.onSpacePressed: dp.quick(modelData.id)
                         FocusRing { cornerRadius: Theme.r1 }
                         color: qa.containsMouse || activeFocus ? Theme.accentFill : "transparent"
                         Label { x: 10; anchors.verticalCenter: parent.verticalCenter; text: q.modelData.t; size: Theme.tBody; color: qa.containsMouse || activeFocus ? Theme.accentInk : Theme.textPrimary }
@@ -228,8 +229,6 @@ Item {
                             Accessible.role: Accessible.Button
                             Accessible.name: modelData.n < 0 ? "Previous month" : "Next month"
                             Accessible.onPressAction: dp.shift(modelData.n)
-                            Keys.onReturnPressed: dp.shift(modelData.n)
-                            Keys.onSpacePressed: dp.shift(modelData.n)
                             FocusRing { cornerRadius: Theme.r1 }
                             color: na.containsMouse || activeFocus ? Theme.pillHover : "transparent"
                             Icon { anchors.centerIn: parent; name: nav.modelData.g; size: Theme.sp(Theme.tCallout); color: Theme.textSecondary }

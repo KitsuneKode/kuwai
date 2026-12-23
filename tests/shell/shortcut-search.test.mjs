@@ -229,7 +229,7 @@ describe("the panels use it", () => {
     expect(keys).toContain("SM.rank(items, query, chip)");
     expect(keys).toContain("SM.collapseWorkspaces(ranked, wsOpen)");
     expect(keys).toContain("SM.chipsOf(items)");
-    expect(keys).toContain("Qt.Key_Backtab");
+    expect(keys).toContain("Nav.tabCycle(");
     expect(keys).not.toMatch(/readonly property var groupOrder/);
   });
   test("both lists lead each row with its mark", () => {

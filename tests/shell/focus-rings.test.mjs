@@ -37,6 +37,10 @@ function directText(body) {
     return out;
 }
 
+const ownRing = new Set(execSync("git ls-files 'shell/*.qml'", { cwd: ROOT, encoding: "utf8" }).split("\n").filter(Boolean)
+    .filter(f => /\bFocusRing\s*\{[^}]*\bcursor\s*:[^}]*\bkeyFocus\b/.test(readFileSync(join(ROOT, f), "utf8")))
+    .map(f => f.split("/").pop().replace(".qml", "")));
+
 export function ringless(source) {
     const code = blankCode(source);
     const missing = [];
@@ -46,6 +50,8 @@ export function ringless(source) {
         if (CARET_IS_THE_RING.test(type.split(".").pop())) continue;
         const direct = directText(body);
         if (/\bFocusRing\s*\{/.test(direct)) continue;
+        if (/\bFluidHighlight\s*\{[^}]*\bring\s*:/.test(body)) continue;
+        if (ownRing.has(type)) continue;
         const id = (direct.match(/\bid\s*:\s*(\w+)/) || [])[1];
         if (id && new RegExp(`\\bFocusRing\\s*\\{[^}]*\\bfocusOf\\s*:\\s*${id}\\b`).test(body)) continue;
         missing.push({ type, line: code.slice(0, m.index).split("\n").length });

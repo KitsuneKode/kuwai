@@ -7,6 +7,7 @@ import QtQuick.Layouts
 import qs.config
 import "../services/change.mjs" as Change
 import "../services/controlsRegistry.mjs" as ControlRegistry
+import "../services/keynav.mjs" as Nav
 
 Item {
     id: row
@@ -156,10 +157,10 @@ Item {
         activeFocusOnTab: changed
         Accessible.onPressAction: row.requestReset("program", "person")
         Keys.onPressed: e => {
-            if (e.key !== Qt.Key_Return && e.key !== Qt.Key_Enter && e.key !== Qt.Key_Space) return;
-            e.accepted = true;
-            const next = row.firstStop(slot);
-            if (row.requestReset("key", "person") && next) next.forceActiveFocus(Qt.TabFocusReason);
+            Nav.press(e, () => {
+                const next = row.firstStop(slot);
+                if (row.requestReset("key", "person") && next) next.forceActiveFocus(Qt.TabFocusReason);
+            });
         }
         FocusRing { cornerRadius: Theme.r1 }
     }

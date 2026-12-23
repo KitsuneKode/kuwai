@@ -6,6 +6,7 @@ import qs.config
 import qs.components
 import qs.services
 import "../../../services/readline.mjs" as Readline
+import "../../../services/keynav.mjs" as Nav
 
 Rectangle {
     id: root
@@ -326,9 +327,9 @@ Rectangle {
                             MouseArea { id: xArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.removeChip(chip.modelData.key) }
                             Accessible.role: Accessible.Button
                             Accessible.name: "Remove " + chip.modelData.label
-                            Accessible.onPressAction: root.removeChip(chip.modelData.key)
+                            Accessible.onPressAction: { root.removeChip(chip.modelData.key); root.focusInput(); }
                             activeFocusOnTab: true
-                            Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) { root.removeChip(chip.modelData.key); root.focusInput(); e.accepted = true; } }
+                            Keys.onPressed: e => { if (e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) { root.removeChip(chip.modelData.key); root.focusInput(); e.accepted = true; } }
                             FocusRing {}
                         }
                     }
@@ -502,9 +503,6 @@ Rectangle {
                     id: micBtn
                     width: 30; height: 30
                     activeFocusOnTab: true
-                    Keys.onSpacePressed: root.toggleMic()
-                    Keys.onReturnPressed: root.toggleMic()
-                    Keys.onEnterPressed: root.toggleMic()
                     FocusRing { cornerRadius: Theme.r3 }
                     anchors.verticalCenter: parent.verticalCenter
                     Rectangle {
@@ -562,9 +560,12 @@ Rectangle {
                     readonly property bool agent: OllamaService.mode === "agent"
                     function pick(m) { OllamaService.mode = m; OllamaService.syncCurrentSession(); }
                     activeFocusOnTab: true
-                    Keys.onLeftPressed: modeSwitch.pick("chat")
-                    Keys.onRightPressed: modeSwitch.pick("agent")
-                    Keys.onSpacePressed: modeSwitch.pick(modeSwitch.agent ? "chat" : "agent")
+                    Keys.onPressed: e => {
+                        const dir = Nav.direction(e.key);
+                        if (Nav.press(e, () => modeSwitch.pick(modeSwitch.agent ? "chat" : "agent")) || Nav.chorded(e.modifiers) || (dir !== "left" && dir !== "right")) return;
+                        modeSwitch.pick(dir === "left" ? "chat" : "agent");
+                        e.accepted = true;
+                    }
                     Accessible.role: Accessible.PageTabList
                     Accessible.name: "Mode, " + (modeSwitch.agent ? "Agent" : "Chat")
                     Accessible.description: "Left and right arrows, or Control period"
@@ -630,9 +631,6 @@ Rectangle {
                     id: modelPill
                     height: 30
                     activeFocusOnTab: true
-                    Keys.onSpacePressed: root.modelPickerRequested()
-                    Keys.onReturnPressed: root.modelPickerRequested()
-                    Keys.onEnterPressed: root.modelPickerRequested()
                     FocusRing { cornerRadius: modelPill.radius }
                     width: modelRow.implicitWidth + 22
                     radius: 15
@@ -709,9 +707,6 @@ Rectangle {
                     readonly property bool stopping: OllamaService.busyHere && !root.canSend
                     function press() { if (stopping) OllamaService.cancel(); else if (root.canSend) root.submit(); }
                     activeFocusOnTab: stopping || root.canSend
-                    Keys.onSpacePressed: sendBtn.press()
-                    Keys.onReturnPressed: sendBtn.press()
-                    Keys.onEnterPressed: sendBtn.press()
                     FocusRing { cornerRadius: sendBtn.radius }
                     color: stopping
                         ? (btnArea.containsMouse ? Theme.red : Qt.alpha(Theme.red, 0.90))
