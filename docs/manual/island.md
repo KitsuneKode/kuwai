@@ -151,6 +151,14 @@ their work. Kuwai checks the blockers again after locking and stops if another
 app or a package update is blocking sleep. Automatic sleep never takes the
 override. Run `kuwai sleep check` to inspect blockers without locking.
 
+## Logging out with apps open
+
+Log Out, Restart and Shut Down ask your open apps to close first, so each one can ask about unsaved work. If one is still open after five seconds, the notch says which: **Cancel** stays, and **Shut Down Anyway** goes without waiting. Once you have answered the last app, it goes on by itself. Turn it off with **Settings → Power & Idle → Let me save first**.
+
+## USB drives
+
+Plug one in and the notch shows its name and size. Click the card to open its files, or the eject button to make it safe to unplug. The launcher has **Eject** and **Open** for each drive too, and in a terminal it is `kuwai drive eject NAME`. If an app still holds the drive, the card names it. This needs `udisks2`.
+
 ## Apps hidden in the tray
 
 Right-click a tray icon or focus it and press Menu or Shift+F10. Its menu
