@@ -271,7 +271,7 @@ Scope {
             // resting the pointer on the notch stole typing from the window,
             // and a window that opened then (Satty) came up without focus.
             // (And for its card while you asked for it: Super+Ctrl+↵, Island.cardKeys.)
-            WlrLayershell.keyboardFocus: !Island.authShowing && ((panelHere && !Island.keyless) || (Island.cardKeys && (peekHere || deviceHere || bannerHere)) || notchMenuOpen || peekKeysHere || split.pinnedHoverKind !== "")
+            WlrLayershell.keyboardFocus: !Island.authShowing && (dropShelf.talking || (panelHere && !Island.keyless) || (Island.cardKeys && (peekHere || deviceHere || bannerHere)) || notchMenuOpen || peekKeysHere || split.pinnedHoverKind !== "")
                 ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
             mask: Region {
                 item: frame.visible && frame.opacity > 0.01 ? frame : null
@@ -279,7 +279,7 @@ Scope {
                 Region { item: nearStrip.visible ? nearStrip : null }
                 Region { item: frame.visible && win.hovered ? surface.slop : null }
                 Region { item: split.hoverCardItem }
-                Region { item: dropShelf.visible ? dropShelf : null }
+                Region { item: dropShelf.bridge.visible ? dropShelf.bridge : dropShelf.visible ? dropShelf : null }
                 // The split island's pills (IslandSplit), while out.
                 Region { item: split.pills.length > 0 && split.pills[0].masked ? split.pills[0].inputTarget : null }
                 Region { item: split.pills.length > 1 && split.pills[1].masked ? split.pills[1].inputTarget : null }

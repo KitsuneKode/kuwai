@@ -152,3 +152,32 @@ export function revealDirs(paths, limit = 3) {
 export function pathsText(paths) {
     return (Array.isArray(paths) ? paths : []).join("\n");
 }
+
+/** @param {unknown[]} urls @param {string} text */
+export function offer(urls, text) {
+    const list = Array.from(urls || [], String);
+    const files = list.filter(u => /^file:\/\/(?:localhost)?\//i.test(u));
+    if (files.length) {
+        const paths = parseDrop(files, "");
+        if (files.length > MAX_DROP || paths.length !== list.length) return null;
+        return { paths, text: "" };
+    }
+    const value = list.length ? list.join("\n") : String(text || "");
+    return value.trim() && value.length <= 65536 ? { paths: [], text: value } : null;
+}
+
+/** @param {string} state @param {string} next */
+export function phoneStep(state, next) {
+    const edges = {
+        loading: ["trust", "kept", "choose", "forgot", "options"],
+        trust: ["scan", "pair", "waiting", "requested", "battery", "plugins"],
+        plugins: ["changed"],
+        pair: ["verify"], verify: ["waiting"], waiting: ["pin", "sending"],
+        pin: ["waiting"], scan: ["ask", "allow"], ask: ["receiving"],
+        allow: ["sending"], sending: ["sending", "done"], receiving: ["receiving", "done"]
+    };
+    if (!(state in edges)) return false;
+    if (next === "failed") return true;
+    if (next === "refused") return ["verify", "waiting", "ask", "allow"].includes(state);
+    return edges[/** @type {keyof typeof edges} */ (state)].includes(next);
+}
