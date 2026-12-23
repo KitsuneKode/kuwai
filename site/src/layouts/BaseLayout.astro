@@ -13,6 +13,7 @@ interface Props {
   ogAlt?: string;
   noindex?: boolean;
   skipSchema?: boolean;
+  bare?: boolean;
   schemaJson?: Record<string, unknown>;
 }
 
@@ -26,6 +27,7 @@ const {
   ogAlt = "kuwai Hyprland desktop and Quickshell island",
   noindex = false,
   skipSchema = false,
+  bare = false,
   schemaJson
 } = Astro.props;
 
@@ -74,7 +76,7 @@ const navLinks = [
   { href: "/island/", label: "Island" },
   { href: "/docs/", label: "Docs" },
   { href: "/changelog/", label: "Changelog" },
-  { href: "/#suite", label: "Suite" }
+  { href: "/#compare", label: "Compare" }
 ];
 ---
 <!DOCTYPE html>
@@ -132,7 +134,7 @@ const navLinks = [
 <body>
   <a class="skip" href="#main">Skip to content</a>
 
-  <header class:list={["mast", { landing: currentPath === "/" }]}>
+  {!bare && <header class="mast">
     <nav aria-label="Primary">
       <a class="brand-home" href="/" aria-label="kuwai home">
         <img src="/assets/brand/kuwai-mark.svg" alt="" width="34" height="34" />
@@ -143,7 +145,7 @@ const navLinks = [
       ))}
       <a href="/#install" class="btn btn-primary btn-compact">Install</a>
     </nav>
-  </header>
+  </header>}
 
   <div id="main">
     <slot />
@@ -154,7 +156,7 @@ const navLinks = [
       <div class="foot-about">
         <p>
           Free software under <a class="link" href="https://github.com/KitsuneKode/kuwai/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">GPL-3.0-or-later</a>.
-          Geist, Pinyon Script (SIL OFL) and Phosphor icons (MIT) come bundled; wallpapers don’t, and each theme credits its own in <code>CREDITS.txt</code>.
+          Geist, Pinyon Script (SIL OFL) and Phosphor icons (MIT) come bundled; wallpapers don’t, and each theme credits its own in <code>CREDITS.txt</code>. The two on the home page are National Park Service photographs, in the public domain.
           Other marks belong to their owners (<a class="link" href="https://github.com/KitsuneKode/kuwai/blob/main/NOTICE.md" target="_blank" rel="noopener noreferrer">NOTICE.md</a>).
         </p>
         <div class="foot-actions">
@@ -167,10 +169,10 @@ const navLinks = [
         <h2>Home</h2>
         <ul>
           <li><a href="/#shortcuts">Shortcuts</a></li>
-          <li><a href="/#scenes">Desktop tour</a></li>
+          <li><a href="/#desk">Try it here</a></li>
           <li><a href="/#install">Install</a></li>
           <li><a href="/#requirements">Requirements</a></li>
-          <li><a href="/#security">Security</a></li>
+          <li><a href="/#remove">Remove kuwai</a></li>
           <li><a href="/#credits">Credits and licence</a></li>
         </ul>
       </div>
@@ -206,12 +208,6 @@ const navLinks = [
   <script is:inline>
     (() => {
       const root = document.documentElement;
-      const mast = document.querySelector(".mast.landing");
-      if (mast) {
-        const reveal = () => mast.classList.toggle("visible", scrollY > 64);
-        reveal();
-        addEventListener("scroll", reveal, { passive: true });
-      }
       const toggles = document.querySelectorAll("[data-still-toggle]");
       const syncToggles = () => toggles.forEach((b) => { b.hidden = false; b.setAttribute("aria-pressed", String(root.hasAttribute("data-still"))); });
       toggles.forEach((b) => b.addEventListener("click", () => {
