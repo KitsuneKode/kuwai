@@ -236,7 +236,7 @@
   "approvals/risky", "approvals/edit", "approvals/password", "settings/appearance", "settings/sound", "settings/displays", "settings/keyboard",
   "settings/account", "settings/dictation", "controls/sound", "controls/outputs", "calendar/events", "calendar/day-peek", "calendar/alarms-items",
   "calendar/timers-running", "notes/checklist", "notes/code", "notes/mixed", "notes/slash-menu", "clipboard/shelf", "clipboard/many", "clipboard/secret",
-  "clipboard/pins-first", "game/playing", "system/typical", "system/disks-critical", "system/screentime-day", "system/gpu-view", "system/activity-session",
+  "clipboard/pins-first", "system/typical", "system/disks-critical", "system/screentime-day", "system/gpu-view", "system/activity-session",
   "system/cpu-detail", "cleanup/typical", "cleanup/caches", "cleanup/safe-confirm", "osd/brightness", "osd/dnd", "dictation/listening-terminal",
   "dictation/writing-terminal", "dictation/delivered-terminal", "dictation/failed", "dictation/do-ask-options", "dictation/panel-listening",
   "dictation/panel-delivered-undo", "dictation/do-miss", "switcher/all-windows", "theme/packs", "theme/lock", "overview/typical", "media/playing",

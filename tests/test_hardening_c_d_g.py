@@ -49,7 +49,7 @@ def test_c7_resilience_debounces_lid_and_rechecks_on_monitor_added():
 
 def test_d3_d4_privacy_grace_and_clear_wired():
     auto = (ROOT / "hypr/kuwai/automation.lua").read_text()
-    assert "if shares > held_count() then" in auto
+    assert "if stream or picking > 0 or shares > held_count() then" in auto
     assert "if not force and shares > 0 then" in auto
     assert "live_capture_active" not in auto
     assert "grace" not in auto
