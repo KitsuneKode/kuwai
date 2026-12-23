@@ -271,11 +271,28 @@ FocusScope {
         keyboard = true;
         return true;
     }
+    function onList() {
+        const it = ap.Window.activeFocusItem;
+        return it === ap || it === list;
+    }
+    property ListKeys rowKeys: ListKeys {
+        count: ap.rows.length
+        current: ap.sel
+        lit: ap.keyboard
+        leaves: true
+        page: 6
+        recoverOnShrink: false
+        onMoved: i => ap.sel = i
+        onActivated: i => ap.go(ap.rows[i])
+    }
+    readonly property var keyMap: ({ home: list, more: [{ k: ["↑", "↓"], t: "Choose" }, { k: ["↵"], t: "Go to it" }, { k: ["⌫"], t: "Mark read, or forget" },
+        { k: ["Ctrl", "Shift", "⌫"], t: "Mark all read" }, { k: ["Ctrl", "↵"], t: "Allow what it asks" }, { k: ["Ctrl", "⌫"], t: "Deny it" }] })
     Keys.onReleased: e => { if (askKey(e, true)) e.accepted = true; }
     Keys.onPressed: e => {
         Island.noteKey();
+        if ((e.key === Qt.Key_Backspace || e.key === Qt.Key_Delete) && (e.modifiers & Qt.ControlModifier) && (e.modifiers & Qt.ShiftModifier)) { ap.markAllRead(); e.accepted = true; return; }
         if (askKey(e, false)) { e.accepted = true; return; }
-        if ([Qt.Key_Down, Qt.Key_Up, Qt.Key_Home, Qt.Key_End, Qt.Key_PageUp, Qt.Key_PageDown, Qt.Key_Return, Qt.Key_Enter].indexOf(e.key) >= 0) keyboard = true;
+        if (!onList()) return;
         // Menu / Shift+F10: the chosen row's menu (what a right-click shows).
         if (e.key === Qt.Key_Menu || (e.key === Qt.Key_F10 && (e.modifiers & Qt.ShiftModifier))) {
             const it = list.itemAtIndex(sel);
@@ -283,10 +300,7 @@ FocusScope {
             e.accepted = true;
             return;
         }
-        if (Nav.navigates(e.key) && !Nav.chorded(e.modifiers) && rows.length) sel = Math.max(0, Nav.move(e.key, sel, rows.length, { page: 6 }));
-        else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) go(rows[sel]);
-        else if (e.key === Qt.Key_U) { Island.open("usage", Island.screen, "key"); }
-        else if (e.key === Qt.Key_A) ap.markAllRead();
+        if (rowKeys.handle(e)) keyboard = true;
         else if ((e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) && rows[sel]) {
             if (canDismiss(rows[sel])) dismiss(rows[sel]);
             else if (rows[sel].event) Kittymux.ack(rows[sel].event);     // a waiting one: marked read, still listed
@@ -355,6 +369,14 @@ FocusScope {
         ListView {
             id: list
             visible: ap.phase === "content"
+            focus: true
+            activeFocusOnTab: true
+            keyNavigationEnabled: false
+            function keyPlace() { return itemAtIndex(ap.sel); }
+            onActiveFocusChanged: ap.keyboard = activeFocus && !FocusVia.pointerish() && (ap.keyboard || Island.via === "key")
+            function keyArrived() { ap.keyboard = true; }
+            Accessible.role: Accessible.List
+            Accessible.name: "Agents"
             opacity: visible ? 1 : 0
             Behavior on opacity { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
             width: parent.width
@@ -482,7 +504,7 @@ FocusScope {
                     ContextMenuSeparator {}
                     ContextMenuItem { text: "Mark read"; visible: !!row.modelData.event && !row.dismissable; onTriggered: Kittymux.ack(row.modelData.event) }
                     ContextMenuItem { text: row.modelData.src === "recent" ? "Forget" : "Remove from here"; glyph: "x"; shortcut: "⌫"; visible: row.dismissable; onTriggered: swipe.away(1) }
-                    ContextMenuItem { text: "Mark all read"; shortcut: "A"; visible: (Kittymux.attention || []).length > 1; onTriggered: ap.markAllRead() }
+                    ContextMenuItem { text: "Mark all read"; shortcut: "Ctrl+Shift+⌫"; visible: (Kittymux.attention || []).length > 1; onTriggered: ap.markAllRead() }
                 }
                 opacity: swipe.fade
                 transform: Translate { x: swipe.offset }
@@ -649,8 +671,8 @@ FocusScope {
         KeyHints {
             id: keyHints
             visible: Island.via === "key"
-            hints: !ap.rows.length ? (ap.inStrip ? [] : [["U", "Usage"]]).concat([["esc", "Back"]]) : ap.needN ? [["↑↓", "Choose"], ["↵", "Go"], ["⌃↵", "Allow"], ["⌃⌫", "Deny"], ["esc", "Leave it"]]
-                : [["↑↓", "Choose"], ["↵", "Go"], ["⌫", "Mark read / forget"]].concat(ap.unreadN ? [["A", "All read"]] : [], ap.inStrip ? [] : [["U", "Usage"]], [["esc", "Back"]])
+            hints: !ap.rows.length ? [["esc", "Back"]] : ap.needN ? [["↑↓", "Choose"], ["↵", "Go"], ["⌃↵", "Allow"], ["⌃⌫", "Deny"], ["esc", "Leave it"]]
+                : [["↑↓", "Choose"], ["↵", "Go"], ["⌫", "Mark read / forget"]].concat(ap.unreadN ? [["⌃⇧⌫", "All read"]] : [], [["?", "Keys"], ["esc", "Back"]])
         }
         // The way on: how much they've got left, or the full list with recent ones to resume.
         Label {

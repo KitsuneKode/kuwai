@@ -45,6 +45,9 @@ Not taken: a choice of signals, priorities, a tree of every process, a graph a r
 | A container | Asks what runs the containers |
 | One process inside a row | Asks only that one |
 
+Nothing stops on one tap or one key. The button says **Hold to stop**, or **Stop**
+where a question follows.
+
 1. **Asked first** when something would be lost: it has a window, agents work in
    it, it is the terminal you were just in, or it is a service. The question says
    what is lost, and Cancel has the keyboard.
@@ -68,11 +71,12 @@ had already stopped), hundreds of rows (only those on screen exist).
 
 | Key | Does |
 |---|---|
-| Tab | Columns, then the list, as one stop each |
-| ↑ ↓, Page Up/Down, Home/End | Choose a row |
+| Tab | Each column, then the list as one stop |
+| ↑ ↓, Page Up/Down, Home/End | Choose a row; ↑ from the first goes to the columns |
 | Enter, Space, → | Open the row and go to its Stop |
-| Enter on Stop | Stop. Holding the first Enter down never gets here |
-| Delete | Goes to Stop; it stops nothing itself |
+| Hold Enter on Hold to stop | Stops it. A tap does nothing, and the Enter that opened the row doesn't count |
+| Enter on Stop | Asks first; Cancel has the keyboard |
+| Delete, Backspace | Go to the chosen row's Stop; they stop nothing themselves |
 | ↑ ↓ ← → inside a row | Its controls, then on to the next row |
 | Esc | One step: controls, row, search, panel |
 | Any letter | Searches: name, project, `3000` or a process number |

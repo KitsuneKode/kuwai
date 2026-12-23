@@ -449,6 +449,7 @@ Item {
                 boundsBehavior: Flickable.StopAtBounds
                 Flow {
                     id: chips
+                    property KeyGroup keyGroup: KeyGroup {}
                     width: chipList.width
                     spacing: Theme.s1
                     Repeater {
@@ -531,6 +532,8 @@ Item {
         }
     }
 
+    Keys.forwardTo: [presses]
+    PressKeys { id: presses; arrows: true }
     Keys.onPressed: e => {
         if (e.key === Qt.Key_Z && (e.modifiers & Qt.ControlModifier)) {
             e.accepted = copiedPill.undo() || clearPill.undo();

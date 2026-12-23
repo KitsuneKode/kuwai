@@ -9,6 +9,7 @@ QC.Dialog {
     property bool destructive: true
     property string confirmLabel: "Forget"
     signal confirmed()
+    signal keyPressed(var event)
     modal: true
     focus: true
     closePolicy: QC.Popup.CloseOnEscape
@@ -47,7 +48,8 @@ QC.Dialog {
         spacing: Theme.s1
         Keys.priority: Keys.BeforeItem
         Keys.onPressed: e => {
-            if (e.isAutoRepeat && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space)) e.accepted = true;
+            if (e.isAutoRepeat && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space)) { e.accepted = true; return; }
+            dialog.keyPressed(e);
         }
         Label {
             width: parent.width

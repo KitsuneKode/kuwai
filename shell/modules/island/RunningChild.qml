@@ -10,6 +10,7 @@ Item {
     property var info: ({})
     property string rowKey: ""
     property bool locked: false
+    property bool asked: false
     property Item panel: null
     readonly property string process: info.pid + ":" + info.start
     readonly property var job: Running.jobs[rowKey + "|" + process] || null
@@ -43,7 +44,7 @@ Item {
         active: kid.offered
         anchors { right: nums.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
         focus: true
-        sourceComponent: kid.stuck ? holdFace : pressFace
+        sourceComponent: kid.stuck || !kid.asked ? holdFace : pressFace
     }
     Component {
         id: pressFace
@@ -60,8 +61,8 @@ Item {
         Ui.HoldPill {
             focus: true
             implicitHeight: Theme.sp(24); size: Theme.tFootnote
-            text: "Hold to force"
-            Accessible.name: "Hold to force " + kid.info.comm + " to stop"
+            text: kid.stuck ? "Hold to force" : "Hold to stop"
+            Accessible.name: kid.stuck ? "Hold to force " + kid.info.comm + " to stop" : "Hold to stop only " + kid.info.comm + ", number " + kid.info.pid
             onConfirmed: kid.act()
         }
     }

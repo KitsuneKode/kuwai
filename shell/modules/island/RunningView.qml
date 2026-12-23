@@ -12,7 +12,7 @@ FocusScope {
     property string mode: "apps"
     property real maxHeight: 400
     property bool embedded: false
-    property Item home: list
+    property Item home: seat
     readonly property bool ports: mode === "ports"
     readonly property bool stacked: width < Theme.sp(440)
     readonly property bool tight: !stacked && width < Theme.sp(560)
@@ -48,6 +48,8 @@ FocusScope {
     property bool filterOpen: false
     readonly property bool filterShown: !embedded && (filterOpen || Running.filter !== "")
     property int ticket: 0
+    readonly property Item place: seat
+    readonly property bool onList: view.Window.activeFocusItem === seat
     signal typed(string text)
 
     implicitHeight: topY + (face === "list" ? (noMatch ? rowH : list.height) : stage.height)
@@ -95,9 +97,19 @@ FocusScope {
         const want = foot > list.contentY + list.height ? Math.min(foot - list.height, top) : top < list.contentY ? top : list.contentY;
         list.contentY = Math.max(list.originY, Math.min(last, want));
     }
-    function step(key) {
-        moveTo(Nav.move(key, selIndex, Running.shown.length, { page: Math.max(1, Math.floor(list.height / rowH) - 1), skip: skip }));
+    function step(key) { rowKeys.handle({ key: key, modifiers: 0, text: "" }); }
+    property ListKeys rowKeys: ListKeys {
+        count: Running.shown.length
+        current: view.selIndex
+        lit: view.keyboard
+        leaves: !view.embedded
+        activate: false
+        recoverOnShrink: false
+        skip: i => view.skip(i)
+        page: Math.max(1, Math.floor(list.height / view.rowH) - 1)
+        onMoved: i => view.moveTo(i)
     }
+    readonly property string stopBy: { const n = openKey !== "" ? R.next(Running.rows[openKey], Running.jobs[openKey]) : null; return !n ? "" : !n.act ? "none" : n.hold ? "hold" : "press"; }
     function toggle(key, want) {
         openKey = want === false || (want === undefined && openKey === key) ? "" : key;
         if (openKey !== "") Qt.callLater(reveal);
@@ -126,12 +138,12 @@ FocusScope {
     function key(e) {
         const plain = Nav.bare(e.modifiers & ~Qt.KeypadModifier);
         if (!plain || face !== "list") return false;
-        const enters = e.key === Qt.Key_Return || e.key === Qt.Key_Enter;
-        if (Nav.navigates(e.key)) step(e.key);
-        else if (enters || (!embedded && e.key === Qt.Key_Space && !filterField.typing)) { if (!e.isAutoRepeat) enter(); }
-        else if (!embedded && e.key === Qt.Key_Right && selIndex >= 0) { if (!e.isAutoRepeat) enter(); }
-        else if (!embedded && e.key === Qt.Key_Left && openKey !== "") toggle(openKey, false);
-        else if (!embedded && e.key === Qt.Key_Delete && selIndex >= 0) { if (!e.isAutoRepeat) Qt.callLater(focusAction); }
+        const act = keyboard && selIndex >= 0, open = Nav.activates(e.key) && (onList || e.key !== Qt.Key_Space);
+        if ((onList || embedded || filterField.typing) && rowKeys.handle(e)) return true;
+        if (act && open) { if (!e.isAutoRepeat) enter(); }
+        else if (onList && act && e.key === Qt.Key_Right) { if (!e.isAutoRepeat) enter(); }
+        else if (onList && e.key === Qt.Key_Left && openKey !== "") toggle(openKey, false);
+        else if (onList && act && (e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace)) { if (!e.isAutoRepeat) Qt.callLater(focusAction); }
         else if (e.key === Qt.Key_Escape && openKey !== "") toggle(openKey, false);
         else if (e.key === Qt.Key_Escape && filterShown) { filterField.clear(); filterOpen = false; goHome(); }
         else return false;
@@ -157,9 +169,9 @@ FocusScope {
 
     property var pending: null
     function confirm(key, process) {
-        const r = Running.rows[key], q = r ? R.question(r, R.title(r)) : null;
-        if (!q) return;
-        pending = { key: key, process: process, question: q };
+        const r = Running.rows[key];
+        if (!r) return;
+        pending = { key: key, process: process, question: R.question(r, process) };
         asking.active = true;
     }
     Loader {
@@ -254,30 +266,45 @@ FocusScope {
 
     ScrollFade { flickable: list }
     ScrollHint { flickable: list; inside: true }
-    ListView {
-        id: list
+    Item {
         y: view.topY
-        visible: view.face === "list"
         width: parent.width
-        height: visible ? Math.min(contentHeight, Math.max(view.embedded ? 0 : view.rowH, view.maxHeight - view.topY)) : 0
-        clip: true
-        focus: true
-        activeFocusOnTab: !view.embedded
-        boundsBehavior: Flickable.StopAtBounds
-        reuseItems: false
-        cacheBuffer: 0
-        model: Running.list
-        Accessible.role: Accessible.List
-        Accessible.name: (view.ports ? "Ports, " : "What's running, ") + head.countText
-        FocusRing { cornerRadius: Theme.r2; visible: list.activeFocus && !view.keyboard }
-        function keyPlace() { return view.keyPlace(); }
+        height: list.height
+        visible: view.face === "list"
+        property KeyGroup keyGroup: KeyGroup { start: seat }
+        Item {
+            id: seat
+            anchors.fill: parent
+            focus: true
+            activeFocusOnTab: !view.embedded
+            Accessible.role: Accessible.List
+            Accessible.name: (view.ports ? "Ports, " : "What's running, ") + head.countText
+            function keyPlace() { return view.keyPlace(); }
+            function keyArrived() {
+                if (view.selIndex < 0) view.first();
+                else view.keyboard = true;
+                view.reveal();
+            }
+            ListView {
+                id: list
+                width: parent.width
+                height: visible ? Math.min(contentHeight, Math.max(view.embedded ? 0 : view.rowH, view.maxHeight - view.topY)) : 0
+                clip: true
+                currentIndex: -1
+                boundsBehavior: Flickable.StopAtBounds
+                reuseItems: false
+                cacheBuffer: 0
+                model: Running.list
 
-        FluidHighlight {
-            parent: list.contentItem
-            radius: Theme.r2
-            target: view.litRow ? view.litRow.place : null
-            ring: view.keyboard && !view.embedded && view.Window.activeFocusItem === list
+                FluidHighlight {
+                    parent: list.contentItem
+                    radius: Theme.r2
+                    target: view.litRow ? view.litRow.place : null
+                    ring: view.keyboard && !view.embedded && view.onList
+                }
+                delegate: RunningRow { panel: view }
+            }
+            FocusRing { cornerRadius: Theme.r2; visible: view.onList && !view.keyboard }
         }
-        delegate: RunningRow { panel: view }
     }
 }

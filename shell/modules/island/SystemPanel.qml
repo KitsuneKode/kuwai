@@ -55,6 +55,7 @@ FocusScope {
         const v = runningTab.item;
         if (v && v.openFilter) v.openFilter(String(q || ""));
     }
+    readonly property var keyMap: runningTab.item ? ({ home: runningTab.item.place, more: [{ k: ["↑", "↓"], t: "Choose" }, { k: ["↵"], t: "Open it" }, { k: ["⌫"], t: "Go to its Stop" }, { k: ["A–Z"], t: "Search" }] }) : null
     function aimList(key, what) { if (runningTab.item) runningTab.item.aim(key, what); }
     function closeDetail() {
         if (detail === "") return;
@@ -124,12 +125,6 @@ FocusScope {
         const step = Nav.tabCycle(e.key, e.modifiers);
         if (step) {
             tab = tabOrder[Nav.cycleIndex(tabOrder.indexOf(tab), tabOrder.length, step)];
-            e.accepted = true;
-            return;
-        }
-        const at = Nav.digitTab(e.key, e.modifiers, groups.length);
-        if (at >= 0) {
-            pickGroup(groups[at].id);
             e.accepted = true;
             return;
         }
@@ -366,7 +361,6 @@ FocusScope {
             Accessible.name: "CPU details: watts, undervolt and clocks"
             Accessible.description: SystemStats.performanceLine
             Accessible.onPressAction: sys.openDetail("cpu", cpuBox, "key")
-            Keys.onPressed: e => { Island.noteKey(); if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { sys.openDetail("cpu", cpuBox, "key"); e.accepted = true; } }
             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; Accessible.ignored: true; onClicked: sys.openDetail("cpu", cpuBox) }
             HoverHandler { id: cpuHover }
             Card {
@@ -519,7 +513,6 @@ FocusScope {
             Accessible.role: Accessible.Button
             Accessible.name: sys.dgpu ? "GPU details: why it's awake, power and clocks" : "Open GPU monitor"
             Accessible.onPressAction: nvidia.go("key")
-            Keys.onPressed: e => { Island.noteKey(); if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { nvidia.go("key"); e.accepted = true; } }
             Card {
                 id: nvidiaCard
                 width: parent.width
@@ -552,7 +545,6 @@ FocusScope {
             Accessible.role: Accessible.Button
             Accessible.name: "Open GPU monitor"
             Accessible.onPressAction: sys.tab = "gpu"
-            Keys.onPressed: e => { Island.noteKey(); if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { sys.tab = "gpu"; e.accepted = true; } }
             Card {
                 id: intelCard
                 width: parent.width
@@ -584,7 +576,6 @@ FocusScope {
                 Accessible.role: Accessible.Button
                 Accessible.name: "Network, down " + sys.rateOr(SystemStats.netRxHistory, SystemStats.netRxRate) + ", up " + sys.rateOr(SystemStats.netTxHistory, SystemStats.netTxRate) + ": open connections"
                 Accessible.onPressAction: sys.tab = "network"
-                Keys.onPressed: e => { Island.noteKey(); if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { sys.tab = "network"; e.accepted = true; } }
                 Card {
                     id: netCard
                     width: parent.width
@@ -621,7 +612,6 @@ FocusScope {
                 Accessible.role: linked ? Accessible.Button : Accessible.Grouping
                 Accessible.name: "Disk, read " + sys.rateOr(SystemStats.diskReadHistory, SystemStats.diskReadRate) + ", write " + sys.rateOr(SystemStats.diskWriteHistory, SystemStats.diskWriteRate) + (linked ? ": show storage" : "")
                 Accessible.onPressAction: sys.toStorage()
-                Keys.onPressed: e => { Island.noteKey(); if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { sys.toStorage(); e.accepted = true; } }
                 Card {
                     id: diskCard
                     width: parent.width
@@ -661,7 +651,6 @@ FocusScope {
             Accessible.role: Accessible.Button
             Accessible.name: "Battery details, " + Battery.detail
             Accessible.onPressAction: sys.openDetail("battery", batBox, "key")
-            Keys.onPressed: e => { Island.noteKey(); if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { sys.openDetail("battery", batBox, "key"); e.accepted = true; } }
             Card {
                 id: batCard
                 width: parent.width
@@ -752,7 +741,6 @@ FocusScope {
                             Accessible.role: Accessible.Button
                             Accessible.name: dpill.modelData.name + " disk, " + dpill.modelData.pct + "% used"
                             Accessible.onPressAction: { sys.diskIdx = dpill.index; sysStorage.triggerScan(); }
-                            Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { sys.diskIdx = dpill.index; sysStorage.triggerScan(); e.accepted = true; } }
                             MouseArea {
                                 id: dpillArea
                                 anchors.fill: parent
@@ -775,7 +763,6 @@ FocusScope {
                     Accessible.role: Accessible.Button
                     Accessible.name: "Open Cleanup, Caches"
                     Accessible.onPressAction: sys.openCaches("key")
-                    Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { sys.openCaches("key"); e.accepted = true; } }
                     MouseArea {
                         id: cleanupArea
                         anchors { fill: parent; leftMargin: -Theme.s1; rightMargin: -Theme.s1; topMargin: -Theme.s2; bottomMargin: -Theme.s2 }
@@ -870,7 +857,6 @@ FocusScope {
             Accessible.role: Accessible.Button
             Accessible.name: SystemStats.updates + (SystemStats.updates === 1 ? " update" : " updates") + " available: review and update"
             Accessible.onPressAction: upd.go()
-            Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { upd.go(); e.accepted = true; } }
             FocusRing {}
             Rectangle {
                 anchors.fill: parent; radius: Theme.r2

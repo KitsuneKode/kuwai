@@ -13,7 +13,7 @@ import { withKeys } from "../../services/rowKeys.mjs";
  * @typedef {{ id: ModeId, prefix: string, title: string, sub: string, glyph: string }} Mode
  * @typedef {"tap" | "hold" | "none"} CommitKind
  * @typedef {{ kind?: string, name?: string, fixed?: boolean, items?: any[], end?: string, onDisk?: boolean, pkg?: { installed?: boolean, aur?: boolean, flatpak?: boolean } }} Row
- * @typedef {{ query: string, row?: Row | null, onDock?: boolean, tips?: boolean, textScale?: number, tape?: boolean, numbers?: boolean, held?: boolean, last?: boolean, opened?: boolean }} HintContext
+ * @typedef {{ query: string, row?: Row | null, onDock?: boolean, tips?: boolean, textScale?: number, tape?: boolean, numbers?: boolean, held?: boolean, last?: boolean, opened?: string }} HintContext
  * @typedef {{ page: string, name: string, sub: string, also: string, glyph: string }} SettingsJump
  * @typedef {"emoji" | "symbols" | "glyphs"} PickerTab
  * @typedef {{ id: PickerTab, label: string, prefix: string }} PickerTabDef
@@ -225,7 +225,7 @@ export function hints(ctx) {
     if (ctx.onDock) return [["←→", "App"], ["↵", "Open"], ["Alt+1–" + (row?.items?.length || 8), "Open one"], esc];
     const mode = modeOf(ctx.query);
     if (mode === "shell") return [["↵", "Run in terminal"], esc];
-    if (mode === "proc") return [["↑↓", "Choose"], ctx.opened ? ["↵", "Stop"] : ["↵", "Open"], ["esc", ctx.opened ? "Back" : "Clear"]];
+    if (mode === "proc") return [["↑↓", "Choose"], ctx.opened === "hold" ? ["Hold ↵", "Stop"] : ["↵", ctx.opened === "press" ? "Stop" : "Open"], ["esc", ctx.opened ? "Back" : "Clear"]];
     if (mode === "pkg" && kind === "pkg") return [commitOf(row) === "hold" ? ["Hold ↵", verbOf(row)] : ["↵", verbOf(row)], esc];
     if (mode === "calc" && kind === "calc") return [["↵", "Copy"], ["Ctrl+↵", "Pin"]].concat(ctx.tape ? [["↑", "Recall"]] : []).concat(big ? [] : [esc]);
     if (ctx.tips) return [["Tab", "Try one"], ["↵", "Fill in"], esc];

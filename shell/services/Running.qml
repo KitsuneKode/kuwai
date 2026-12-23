@@ -130,7 +130,7 @@ Singleton {
     function ask(key, process) {
         const r = rows[key];
         if (!r || r.guard === "no" || R.jobBusy(jobOf(key, process))) return;
-        if (r.guard === "ask" && (!process || process === r.pid + ":" + r.start)) asks(key, process || "");
+        if (r.guard === "ask") asks(key, process || "");
         else stop(key, process, false, false);
     }
     function stop(key, process, confirmed, force) {

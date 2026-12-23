@@ -91,6 +91,13 @@ def key(name):
     pump(0.25)
 
 
+def hold_return(seconds):
+    Atspi.generate_keyboard_event(36, None, Atspi.KeySynthType.PRESS)
+    pump(seconds)
+    Atspi.generate_keyboard_event(36, None, Atspi.KeySynthType.RELEASE)
+    pump(0.25)
+
+
 def type_into(field, text):
     try:
         Atspi.EditableText.set_text_contents(field, text)
@@ -133,7 +140,7 @@ try:
     type_into(field, "! staged")
     described(field, lambda d: d.startswith("Staged server · shop, ") and "port 3000, this computer" in d, "the first row was never described")
     key("Return")
-    stop = wait("Enter never opened the row onto Stop", lambda: (lambda n: n if n and n.get_name() == "Stop Staged server · shop" else None)(focused()))
+    stop = wait("Enter never opened the row onto Stop", lambda: (lambda n: n if n and n.get_name() == "Hold to stop Staged server · shop" else None)(focused()))
     print("ENTER opened it, on", repr(stop.get_name()))
     key("Down")
     wait("Down never stepped to the port's Open", lambda: focused() and focused().get_name() == "Open port 3000 in the browser")
@@ -146,10 +153,12 @@ try:
     print("ESC went back one step at a time")
 
     key("Return")
-    wait("the row never opened again", lambda: focused() and focused().get_name() == "Stop Staged server · shop")
+    wait("the row never opened again", lambda: focused() and focused().get_name() == "Hold to stop Staged server · shop")
     key("Return")
-    described(field, lambda d: "Stopping" in d, "a second, separate Enter never stopped it")
-    print("STOP took two presses")
+    assert "Stopping" not in Atspi.Accessible.get_description(field), "a tap on Hold to stop must not stop it"
+    hold_return(1.2)
+    described(field, lambda d: "Stopping" in d, "holding Enter on it never stopped it")
+    print("STOP took a hold")
 
     key("Down")
     described(field, lambda d: d.startswith("Staged editor, "), "Down never reached the editor")

@@ -871,6 +871,6 @@ FocusScope {
         host: launcher
         hints: hands.hints || Modes.hints({ query: launcher.query, row: launcher.results[launcher.current] || null, onDock: launcher.onDock,
             tips: !launcher.selectable && !!launcher.tipsRow, textScale: Theme.textScale, tape: Island.calcTape.length > 0,
-            opened: !!running && running.openKey !== "", held: hands.numbers, numbers: launcher.selectable > 1, last: launcher.query === "" && !!hands.last })
+            opened: running ? running.stopBy : "", held: hands.numbers, numbers: launcher.selectable > 1, last: launcher.query === "" && !!hands.last })
     }
 }

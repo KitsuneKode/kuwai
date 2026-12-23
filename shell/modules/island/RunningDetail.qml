@@ -97,6 +97,7 @@ Item {
                 width: col.width
                 info: detail.kids.find(c => c.pid === modelData.pid) || modelData
                 rowKey: detail.key
+                asked: !!detail.info && detail.info.guard === "ask"
                 locked: !detail.info || detail.info.guard === "no"
                 panel: detail.panel
             }

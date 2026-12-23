@@ -238,6 +238,8 @@ Scope {
                 color: "transparent"
                 opacity: Math.min(1, win.m * 2.2)
                 clip: true
+                Keys.forwardTo: [presses]
+                PressKeys { id: presses }
                 Keys.onEscapePressed: {
                     if (OllamaService.pendingHere) {
                         OllamaService.resolveRequest(OllamaService.pendingHere.id, "decline");
@@ -633,7 +635,6 @@ Scope {
                                                 Accessible.role: Accessible.Button
                                                 Accessible.name: "Send your message again"
                                                 Accessible.onPressAction: OllamaService.retry()
-                                                Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { OllamaService.retry(); e.accepted = true; } }
                                                 FocusRing { cornerRadius: Theme.r1 }
                                             }
                                         }

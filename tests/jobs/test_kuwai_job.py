@@ -180,7 +180,7 @@ def test_inside_the_shells_unit_it_goes_to_systemd_with_values_as_arguments(worl
     args = record.read_text().splitlines()
     assert args[:4] == ["--user", "--collect", "--quiet", "--expand-environment=no"]
     assert any(a.startswith("--unit=kuwai-job-cleanup-") for a in args)
-    assert "--slice=app.slice" in args and f"--setenv=PATH={env['PATH']}" in args
+    assert "--slice=app-batch.slice" in args and f"--setenv=PATH={env['PATH']}" in args
     assert f"--setenv=HOME={env['HOME']}" in args and f"--setenv=SWEEP_CONFIG_DIR={env['SWEEP_CONFIG_DIR']}" in args
     assert "--property=Type=exec" in args
     assert "--property=StandardOutput=null" in args and "--property=StandardError=null" in args

@@ -23,6 +23,7 @@ import Quickshell
 import Quickshell.Widgets
 import qs.config
 import qs.components
+import "../../services/powerActions.mjs" as Actions
 import "greeterLook.mjs" as Look
 import "clockPalette.mjs" as ClockPalette
 
@@ -380,9 +381,9 @@ Item {
         spacing: 30
         opacity: view.shown(view.tPower) * view.mix(0.75, 1, view.f)
         transform: Translate { y: view.lift(view.tPower) }
-        HoldButton { id: sleepBtn; glyph: "moon-stars"; label: "Sleep"; verb: "sleep"; accent: view.accent; onFired: view.lock.power("suspend"); onConfirmRequested: view.confirmPower(sleepBtn, "suspend") }
-        HoldButton { id: restartBtn; glyph: "arrow-counter-clockwise"; label: "Restart"; verb: "restart"; accent: view.accent; onFired: view.lock.power("reboot"); onConfirmRequested: view.confirmPower(restartBtn, "reboot") }
-        HoldButton { id: shutBtn; glyph: "power"; label: "Shut Down"; verb: "shut down"; accent: view.accent; onFired: view.lock.power("poweroff"); onConfirmRequested: view.confirmPower(shutBtn, "poweroff") }
+        HoldButton { id: sleepBtn; glyph: Actions.ACTIONS.sleep.glyph; label: Actions.ACTIONS.sleep.label; verb: Actions.ACTIONS.sleep.verb; accent: view.accent; onFired: view.lock.power("suspend"); onConfirmRequested: view.confirmPower(sleepBtn, "suspend") }
+        HoldButton { id: restartBtn; glyph: Actions.ACTIONS.reboot.glyph; label: Actions.ACTIONS.reboot.label; verb: Actions.ACTIONS.reboot.verb; accent: view.accent; onFired: view.lock.power("reboot"); onConfirmRequested: view.confirmPower(restartBtn, "reboot") }
+        HoldButton { id: shutBtn; glyph: Actions.ACTIONS.poweroff.glyph; label: Actions.ACTIONS.poweroff.label; verb: Actions.ACTIONS.poweroff.verb; accent: view.accent; onFired: view.lock.power("poweroff"); onConfirmRequested: view.confirmPower(shutBtn, "poweroff") }
     }
 
     readonly property Item surfaceScrim: loginScrim

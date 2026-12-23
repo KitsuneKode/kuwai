@@ -145,8 +145,18 @@ describe("the story of a stop", () => {
     test("it came back: says what starts it and offers to stop that", () => {
         const back = walk({ s: "back", key: "k2", by: "PM2", byKey: "pm" });
         expect([R.jobText(back), back.key]).toEqual(["It came back: PM2 starts it again", "k2"]);
-        expect(R.next(row(), back)).toEqual({ act: "keeper", text: "Stop PM2", said: "Stop PM2, which starts Shop again" });
+        expect(R.next(row(), back, row({ guard: "ask" }))).toEqual({ act: "keeper", hold: false, text: "Stop PM2", said: "Stop PM2, which starts Shop again" });
+        expect(R.next(row(), back, row())).toMatchObject({ act: "keeper", hold: true, text: "Hold to stop PM2" });
+        expect(R.next(row(), back, row({ guard: "no" })).act).toBe("stop");
         expect(R.next(row(), walk({ s: "back", by: "service" })).act).toBe("stop");
+    });
+    test("stopping is always held or confirmed", () => {
+        for (const guard of ["", "ask"])
+            for (const j of [null, walk({ s: "stuck" }), walk({ s: "back" }), walk({ s: "refused" })]) {
+                const n = R.next(row({ guard }), j);
+                expect(n.act === "" || n.hold || (n.act === "stop" && guard === "ask")).toBe(true);
+                expect(n.hold).toBe(n.text.startsWith("Hold to"));
+            }
     });
     test("never claims what it doesn't know", () => {
         expect(R.jobText(walk({ s: "gone", already: true }))).toBe("It had already stopped");
@@ -163,8 +173,10 @@ describe("the story of a stop", () => {
         }
     });
     test("the question names what is lost", () => {
-        const q = (/** @type {any} */ more) => R.question(row({ guard: "ask", ...more }), "T3 Code")?.message;
-        expect(R.question(row(), "x")).toBeNull();
+        const q = (/** @type {any} */ more) => R.question(row({ guard: "ask", ...more }), "").message;
+        const app = row({ guard: "ask", section: "app", label: "T3 Code", children: [{ pid: 100, start: 7, comm: "t3code" }, { pid: 9, start: 3, comm: "claude" }] });
+        expect(R.question(app, "100:7").title).toBe("Stop T3 Code?");
+        expect(R.question(app, "9:3")).toEqual({ title: "Stop claude?", message: "It's a part of T3 Code, which may stop working. Anything unsaved in it is lost.", confirm: "Stop" });
         expect(q({ agents: 11, holds: 2, section: "app" })).toBe("11 agents are working in it and stop too. 2 servers started in it stop too. Anything unsaved in it is lost.");
         expect(q({ why: "current", windows: 1, section: "app" })).toStartWith("You were just working in it.");
         expect(q({ section: "service" })).toBe("It stays off until you start it or sign in again.");
@@ -199,8 +211,8 @@ describe("the service", () => {
         const { scope, ran, asked } = service([unit("a", { guard: "ask", why: "windows" }), unit("b", { guard: "no", why: "session" }), unit("c")]);
         scope.ask("a", ""); scope.ask("b", ""); scope.ask("gone", "");
         expect([ran, asked]).toEqual([[], [["a", ""]]]);
-        scope.ask("a", "100:7");
-        expect(asked.length).toBe(2);
+        scope.ask("a", "100:7"); scope.ask("a", "9:3");
+        expect(asked.length).toBe(3);
         scope.ask("c", "");
         expect(ran).toEqual([["/b/kuwai-procs", "--stop", "c"]]);
         scope.ask("c", ""); scope.stop("c", "", true, false);

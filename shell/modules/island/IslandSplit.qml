@@ -9,8 +9,8 @@
 // What gets a capsule: music, stepped aside while dictation, a recording, a
 // timer or an update has the island, or handed aside (left: it's yours);
 // the agents at work in one; a warning in its tone; the news (updates, idle
-// projects), calm; a used-up limit. Two a side at most: a full side stacks
-// its outer slot, the real capsule in front and the rest peeking behind,
+// projects), calm; a used-up limit. Music keeps a place of its own, nearest
+// the notch. Two a side at most: a full side stacks its outer slot, the real capsule in front and the rest peeking behind,
 // taking turns (islandCarousel.arrangeStacks). No "+2" to decode.
 //
 // A capsule buds from under the island's edge on its own spring (carried by
@@ -35,6 +35,7 @@ import "hoverCard.mjs" as HoverCard
 import "../../services/approvals.mjs" as Ap
 import "../../services/switcher.mjs" as SwitchLogic
 import "../../services/notchKeys.mjs" as NK
+import "../../services/keynav.mjs" as Nav
 
 Item {
     id: split
@@ -486,7 +487,7 @@ Item {
     // ── Who sits where ──
     // Fixed lanes, nearest the notch first: left is what you run, right is
     // what the system tells you. A lane never depends on what came first.
-    readonly property var order: ["agents", "music", "calc", "shelf", "sys", "updates", "limits", "custom", "caffeine", "min"]
+    readonly property var order: ["music", "agents", "calc", "shelf", "sys", "updates", "limits", "custom", "caffeine", "min"]
     // Windows tucked away with Super+O (special:minimized): a capsule of their
     // icons, each one a way back. Without it they were nowhere to be seen.
     property var minimized: Switcher.minimized
@@ -575,7 +576,7 @@ Item {
     readonly property int leftSlots: Math.floor(leftRoom / (minimumTarget + gap))
     readonly property int rightSlots: Math.floor(rightRoom / (minimumTarget + gap))
     property var stackFronts: ({})
-    readonly property var arrangement: IslandCarousel.arrangeStacks(priorityKeys, sideOf, leftSlots, rightSlots, perSide, Object.assign({}, stackFronts, engagedFront), quiet)
+    readonly property var arrangement: IslandCarousel.arrangeStacks(priorityKeys, sideOf, leftSlots, rightSlots, perSide, Object.assign({}, stackFronts, engagedFront), quiet, ["music"])
     function stackOf(k) { return IslandCarousel.stackOf(arrangement, k); }
     property var seenKeys: []
     onArrangementChanged: Qt.callLater(frontNewcomers)
@@ -633,7 +634,7 @@ Item {
         // complete target still fits there. New activity owns the space.
         const previous = sideOf[k];
         if (demand[k] || !previous || !pillOf(k).out) return undefined;
-        const capacity = Math.min(perSide, previous < 0 ? leftSlots : rightSlots);
+        const capacity = Math.min(perSide + (quiet && previous === sideOf.music && musicLive ? 1 : 0), previous < 0 ? leftSlots : rightSlots);
         const occupied = Object.values(arrangement.sides).filter(s => s === previous).length;
         const earlier = order.slice(0, order.indexOf(k)).filter(other => !demand[other] && sideOf[other] === previous && pillOf(other).out && !stackOf(other)).length;
         return occupied + earlier < capacity ? previous : undefined;
@@ -792,11 +793,13 @@ Item {
         id: capsules
         anchors.fill: parent
         split: split
-        Keys.onReturnPressed: e => { const p = capsules.focusedPill(); if (p) p.activate("key"); else e.accepted = false; }
-        Keys.onEnterPressed: e => { const p = capsules.focusedPill(); if (p) p.activate("key"); else e.accepted = false; }
-        Keys.onSpacePressed: e => { const p = capsules.focusedPill(); if (p) p.activate("key"); else e.accepted = false; }
-        Keys.onLeftPressed: e => { const p = capsules.focusedPill(); e.accepted = !!p && p.cycles; if (e.accepted) p.step(-1); }
-        Keys.onRightPressed: e => { const p = capsules.focusedPill(); e.accepted = !!p && p.cycles; if (e.accepted) p.step(1); }
+        Keys.onPressed: e => {
+            const p = capsules.focusedPill(), dir = Nav.direction(e.key);
+            if (!p || Nav.chorded(e.modifiers)) return;
+            if (Nav.press(e, () => p.activate("key")) || !p.cycles || (dir !== "left" && dir !== "right")) return;
+            p.step(dir === "left" ? -1 : 1);
+            e.accepted = true;
+        }
     }
 
     Spring { id: askSlideX; tier: Theme.springFast; target: 0; epsilon: 0.2 }
@@ -852,43 +855,16 @@ Item {
             SplitHoverCard {
                 id: hoverCard
                 split: cardHost.island
-                Keys.onEscapePressed: e => { split.closeHoverCard(); e.accepted = true; }
-                Keys.onDeletePressed: e => {
-                    const r = hot >= 0 && hot < rows.length ? rows[hot] : null;
-                    if (isMin && r && r.minTarget) split.closeMinimized(r.minTarget);
-                    e.accepted = true;
-                }
                 Keys.onPressed: e => {
-                    const c = NK.cardKey(e.key, e.modifiers, { surface: "rail" });
-                    if (c.cmd === "capsule") split.railStep(c.delta);
+                    const c = NK.cardKey(e.key, e.modifiers, { surface: "rail" }), n = rows.length;
+                    if (c.cmd === "release") split.closeHoverCard();
+                    else if (c.cmd === "dismiss") { const r = rows[hot]; if (isMin && r && r.minTarget) split.closeMinimized(r.minTarget); }
+                    else if (c.cmd === "capsule") split.railStep(c.delta);
                     else if (c.cmd === "menu") { const name = split.bar.screenName; split.closeHoverCard(); Island.openNotchMenu(name); }
-                    else if (c.cmd === "edge" && rows.length) hot = c.delta < 0 ? 0 : rows.length - 1;
+                    else if (c.cmd === "edge" && n) hot = c.delta < 0 ? 0 : n - 1;
+                    else if (c.cmd === "row" && n) hot = hot < 0 ? (c.delta < 0 ? n - 1 : 0) : Math.max(0, Math.min(n - 1, hot + c.delta));
+                    else if (c.cmd === "primary") { if (n && !e.isAutoRepeat) choose(rows[hot >= 0 && hot < n ? hot : 0]); }
                     else return;
-                    e.accepted = true;
-                }
-                Keys.onUpPressed: e => {
-                    if (!rows.length) return;
-                    hot = hot <= 0 ? rows.length - 1 : hot - 1;
-                    e.accepted = true;
-                }
-                Keys.onDownPressed: e => {
-                    if (!rows.length) return;
-                    hot = hot < 0 || hot >= rows.length - 1 ? 0 : hot + 1;
-                    e.accepted = true;
-                }
-                Keys.onReturnPressed: e => {
-                    const i = hot >= 0 && hot < rows.length ? hot : 0;
-                    if (rows.length) choose(rows[i]);
-                    e.accepted = true;
-                }
-                Keys.onEnterPressed: e => {
-                    const i = hot >= 0 && hot < rows.length ? hot : 0;
-                    if (rows.length) choose(rows[i]);
-                    e.accepted = true;
-                }
-                Keys.onSpacePressed: e => {
-                    const i = hot >= 0 && hot < rows.length ? hot : 0;
-                    if (rows.length) choose(rows[i]);
                     e.accepted = true;
                 }
             }

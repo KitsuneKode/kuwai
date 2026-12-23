@@ -14,6 +14,7 @@ import QtQuick
 import QtQuick.Shapes
 import Quickshell.Widgets
 import qs.config
+import "../services/keynav.mjs" as Nav
 
 Item {
     id: mark
@@ -34,8 +35,7 @@ Item {
     Accessible.role: Accessible.Button
     Accessible.name: tip || (wordmark + " " + value).trim() || "Open details"
     Accessible.onPressAction: mark.clicked()
-    Keys.onReturnPressed: mark.clicked()
-    Keys.onSpacePressed: mark.clicked()
+    Keys.onPressed: e => Nav.press(e, mark.clicked)
     FocusRing { cornerRadius: Theme.r2 }
     signal clicked()
     signal previewRequested()

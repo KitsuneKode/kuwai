@@ -16,9 +16,12 @@ Singleton {
 
     property string kind: ""          // suspend | reboot | poweroff | logout
     property var cmd: []
-    function run(k, c) {
+    property bool onLock: false
+    signal refused()
+    function run(k, c, locked) {
         if (kind) return;
         cmd = c;
+        onLock = locked === true;
         kind = k;
         backstop.restart();
     }
@@ -41,6 +44,7 @@ Singleton {
         stderr: StdioCollector { id: launchErr }
         onExited: (code) => {
             if (code === 0) return;
+            if (root.onLock && Saver.locked) { after.stop(); root.refused(); root.kind = ""; return; }
             const why = (launchErr.text || "").trim().split("\n").pop() || ("exit " + code);
             Quickshell.execDetached(["notify-send", "-u", "critical", "-a", "kuwai", "Couldn't " + ({ suspend: "sleep", reboot: "restart", poweroff: "shut down", logout: "log out" }[root.kind] || "do that"), why]);
             after.stop();

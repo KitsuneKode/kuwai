@@ -4,10 +4,11 @@ import { bytes } from "./sizes.mjs";
 export const SOON_DAYS = 21;
 export const LOUD_PCT = 92;
 export const CRIT_PCT = 97;
+export const FULL_FREE = 1e9;
 export const CALM_GAP = 5;
 export const SHOWN = 3;
 export const GLYPH = "\u{f02ca}";
-export const STEP = { soon: 1, over: 2, loud: 3, critical: 4 };
+export const STEP = { soon: 1, over: 2, loud: 3, critical: 4, full: 5 };
 
 /** @typedef {{ mount: string, name: string, total: number, used: number, free: number, pct: number, limit: number | null, perWeek: number, days: number | null, state: string }} Disk */
 
@@ -63,6 +64,15 @@ export function rows(list) {
         });
     }
     return out;
+}
+
+/**
+ * No room left to work in: a big disk rounds to 99 % with nothing free for your files.
+ * @param {number} pct
+ * @param {number} free
+ */
+export function isFull(pct, free) {
+    return pct >= 100 || (pct >= CRIT_PCT && free > 0 && free < FULL_FREE);
 }
 
 /** @param {string} m */
@@ -129,6 +139,7 @@ export function level(d) {
 
 /** @param {Disk} d */
 export function stepOf(d) {
+    if (isFull(d.pct, d.free)) return STEP.full;
     if (d.state === "critical") return STEP.critical;
     if (d.pct >= LOUD_PCT) return STEP.loud;
     if (d.state === "over") return STEP.over;
@@ -158,6 +169,7 @@ export function pace(d) {
 
 /** @param {Disk} d */
 export function brief(d) {
+    if (isFull(d.pct, d.free)) return "Full";
     if (d.pct >= LOUD_PCT) return "Almost full";
     if (d.state === "over") return "Over its " + d.limit + "% limit";
     if (d.state === "soon" && d.days !== null) return "Limit in " + inDays(d.days);
@@ -207,9 +219,11 @@ export function loud(live, list) {
         if (!d || typeof d.mount !== "string" || !(d.use >= LOUD_PCT)) continue;
         const crit = d.use >= CRIT_PCT;
         const name = nameOf(d.mount, named);
+        const full = isFull(d.use, d.free);
         out.push({ id: "disk:" + d.mount, level: crit ? "crit" : "warn", glyph: GLYPH, panel: "caches", action: "Free space",
-                   disk: d.mount, name, brief: "Almost full", step: crit ? STEP.critical : STEP.loud,
-                   title: name + " disk at " + d.use + "%", detail: "Almost full · " + bytes(d.free) + " free", use: d.use });
+                   disk: d.mount, name, brief: full ? "Full" : "Almost full", step: full ? STEP.full : crit ? STEP.critical : STEP.loud,
+                   title: full ? name + " disk is full" : name + " disk at " + d.use + "%",
+                   detail: full ? "Saves may fail · " + bytes(d.free) + " free" : "Almost full · " + bytes(d.free) + " free", use: d.use });
     }
     return out.sort((a, b) => b.use - a.use);
 }

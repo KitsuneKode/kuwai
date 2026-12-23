@@ -290,10 +290,11 @@ export function facts(r, mode) {
     return out;
 }
 
-/** What a person is asked before it is stopped, or null when nothing needs asking. @param {Row} r @param {string} name
- * @returns {{ title: string, message: string, confirm: string } | null} */
-export function question(r, name) {
-    if (r.guard !== "ask") return null;
+/** What a person is asked before a row, or one process in it, is stopped. @param {Row} r @param {string} process
+ * @returns {{ title: string, message: string, confirm: string }} */
+export function question(r, process) {
+    const kid = process === r.pid + ":" + r.start ? undefined : r.children.find(c => c.pid + ":" + c.start === process);
+    if (kid) return { title: "Stop " + kid.comm + "?", message: "It's a part of " + title(r) + ", which may stop working. Anything unsaved in it is lost.", confirm: "Stop" };
     const say = [];
     if (r.why === "current") say.push("You were just working in it.");
     if (r.agents) say.push(r.agents === 1 ? "An agent is working in it and stops too." : r.agents + " agents are working in it and stop too.");
@@ -301,7 +302,7 @@ export function question(r, name) {
     if (r.section === "service") say.push("It stays off until you start it or sign in again.");
     else if (r.why === "terminal" || (r.windows > 0 && !r.agents)) say.push("Whatever runs in it ends, and anything unsaved is lost.");
     else say.push("Anything unsaved in it is lost.");
-    return { title: "Stop " + name + "?", message: say.join(" "), confirm: "Stop" };
+    return { title: "Stop " + title(r) + "?", message: say.join(" "), confirm: "Stop" };
 }
 
 /** @param {string} key @param {string} name @param {string} process @param {boolean} forced @param {number} now @returns {Job} */
@@ -347,16 +348,21 @@ export function jobWarns(j) { return !!j && ["stuck", "back", "refused"].indexOf
 /** @param {Job | null | undefined} j */
 export function jobBusy(j) { return !!j && ["stopping", "forcing"].indexOf(j.phase) >= 0; }
 
-/** The one thing to do next about a row: stop it, force it, stop what restarts it, or nothing.
- * @param {Row | undefined} r @param {Job | null | undefined} j @returns {{ act: string, text: string, said: string }} */
-export function next(r, j) {
-    const none = { act: "", text: "", said: "" };
+/** The one thing to do next about a row: stop it, force it, stop what restarts it, or nothing. Stopping is always held or
+ * confirmed: `hold` where no question follows. @param {Row | undefined} r @param {Job | null | undefined} j
+ * @param {Row | null | undefined} [keeper] what starts it again @returns {{ act: string, hold: boolean, text: string, said: string }} */
+export function next(r, j, keeper) {
+    const none = { act: "", hold: false, text: "", said: "" };
+    const stop = (/** @type {Row} */ of) => of.guard === "ask" ? "Stop" : "Hold to stop";
     if (j && !j.process) {
-        if (j.phase === "stuck") return j.forced ? none : { act: "force", text: "Hold to force", said: "Hold to force " + j.name + " to stop" };
-        if (j.phase === "back" && j.byKey) return { act: "keeper", text: "Stop " + j.by, said: "Stop " + j.by + ", which starts " + j.name + " again" };
+        if (j.phase === "stuck") return j.forced ? none : { act: "force", hold: true, text: "Hold to force", said: "Hold to force " + j.name + " to stop" };
+        if (j.phase === "back" && keeper && keeper.guard !== "no") {
+            const text = stop(keeper) + " " + j.by;
+            return { act: "keeper", hold: keeper.guard !== "ask", text, said: text + ", which starts " + j.name + " again" };
+        }
         if (jobBusy(j) || j.phase === "gone") return none;
     }
-    return !r || r.guard === "no" ? none : { act: "stop", text: "Stop", said: "Stop " + title(r) };
+    return !r || r.guard === "no" ? none : { act: "stop", hold: r.guard !== "ask", text: stop(r), said: stop(r) + " " + title(r) };
 }
 
 /** @param {{ failed: boolean, ready: boolean, total: number }} s @returns {"error" | "loading" | "empty" | "list"} */

@@ -37,7 +37,7 @@ export function ringShown(item) {
     /** @param {any} it @param {number} depth @param {boolean} own @returns {boolean} */
     const look = (it, depth, own) => {
         for (const c of it.children || []) {
-            if (c.shown === true && c.visible && (c.focusOf === item || (own && !!c.focusOf && holds(c.focusOf)))) return true;
+            if (c.shown === true && c.visible && (c.focusOf === item || (own && (c.cursor === true || (!!c.focusOf && holds(c.focusOf)))))) return true;
             if (depth > 0 && look(c, depth - 1, own)) return true;
         }
         return false;

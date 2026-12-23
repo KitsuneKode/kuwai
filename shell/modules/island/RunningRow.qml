@@ -17,7 +17,7 @@ Item {
     readonly property bool heading: key[0] === "#"
     readonly property var info: Running.rows[key] || null
     readonly property var job: Running.jobs[key] || null
-    readonly property var next: R.next(info || undefined, job)
+    readonly property var next: R.next(info || undefined, job, job && job.byKey ? Running.rows[job.byKey] : null)
     readonly property bool warns: R.jobWarns(job)
     readonly property bool open: panel.openKey === key && !!info
     readonly property bool picked: panel.keyboard && panel.selKey === key
@@ -178,7 +178,7 @@ Item {
                 visible: wanted
                 active: wanted
                 focus: true
-                sourceComponent: row.next.act === "force" ? holdFace : pressFace
+                sourceComponent: row.next.hold ? holdFace : pressFace
             }
             RunningPort {
                 visible: !!row.info && row.info.ports.length > 0 && !row.warns && (row.panel.ports || !row.panel.tight || !button.wanted)

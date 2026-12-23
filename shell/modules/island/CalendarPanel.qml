@@ -8,11 +8,12 @@ import "../../services/links.mjs" as Links
 import "../../services/meeting.mjs" as MeetingLogic
 import "../../services/calendarGrid.mjs" as G
 import "../../services/calendarSync.mjs" as Sync
+import "../../services/keynav.mjs" as Nav
 
 FocusScope {
     id: cal
     focus: true
-    Accessible.role: Accessible.Table
+    Accessible.role: Accessible.Grouping
     Accessible.name: "Calendar"
     Accessible.description: Qt.formatDate(cal.selected, "dddd d MMMM yyyy")
 
@@ -31,7 +32,7 @@ FocusScope {
     property bool keyed: false
     property bool dayExpanded: false
     property int pinPeek: -1
-    readonly property bool keyFocus: cal.activeFocus && (keyed || Island.via === "key")
+    readonly property bool keyFocus: monthView.activeFocus && (keyed || Island.via === "key")
 
     readonly property int cell: Theme.sp(44)
     implicitWidth: Math.max(cell * 7 + Theme.s4 * 2, Theme.sp(430))
@@ -71,7 +72,7 @@ FocusScope {
     function focusTab(how) {
         const f = ({ timers: timersPage, alarms: alarmsPage, reminders: remindField })[tab];
         if (f) f.take(how === "key" ? Qt.TabFocusReason : Qt.MouseFocusReason);
-        else cal.forceActiveFocus();
+        else monthView.forceActiveFocus(how === "key" ? Qt.TabFocusReason : Qt.OtherFocusReason);
     }
     Spring { id: swap; tier: Theme.springModerate; epsilon: 0.002; target: 1; value: 1 }
 
@@ -87,25 +88,30 @@ FocusScope {
         selected = r.selected;
         dayExpanded = false;
     }
-    function move(how) { apply(G.navigate(how, month, selected, today)); }
+    function move(how) {
+        const day = monthView.selIndex % 7;
+        if (how === "weekStart" || how === "weekEnd") select(G.addDays(selected, how === "weekStart" ? -day : 6 - day));
+        else step(how);
+    }
+    function step(how) { apply(G.navigate(how, month, selected, today)); }
     function select(d) { apply(G.selectDay(month, d)); }
     function shiftMonth(n) { apply(G.shiftMonth(month, selected, n)); }
     function week(d) { return G.isoWeek(d); }
     readonly property var keyMoves: ({ [Qt.Key_Left]: "left", [Qt.Key_Right]: "right", [Qt.Key_Up]: "up", [Qt.Key_Down]: "down",
                                        [Qt.Key_PageUp]: "prevMonth", [Qt.Key_BracketLeft]: "prevMonth",
-                                       [Qt.Key_PageDown]: "nextMonth", [Qt.Key_BracketRight]: "nextMonth", [Qt.Key_T]: "today", [Qt.Key_Home]: "today" })
+                                       [Qt.Key_PageDown]: "nextMonth", [Qt.Key_BracketRight]: "nextMonth", [Qt.Key_Home]: "weekStart", [Qt.Key_End]: "weekEnd" })
+    readonly property var keyMap: ({ home: tab === "calendar" ? monthView : tabStrip, letters: tab === "calendar" ? [{ k: "T", t: "Today", run: () => { keyed = true; move("today"); } }] : [],
+        more: (tab === "calendar" ? [{ k: ["PgUp", "PgDn"], t: "Another month" }, { k: ["Home", "End"], t: "The week's first, last day" }] : []).concat([{ k: ["Alt", "1–4"], t: "Calendar, Timers, Alarms, Reminders" }]) })
 
     Keys.onPressed: event => {
         Island.noteKey();
         const k = event.key;
-        const ctrl = !!(event.modifiers & Qt.ControlModifier);
-        if (ctrl && (k === Qt.Key_Backtab || (k === Qt.Key_Tab && (event.modifiers & Qt.ShiftModifier)))) pick(nextTab(tab, -1), "key");
-        else if (ctrl && k === Qt.Key_Tab) pick(nextTab(tab, 1), "key");
-        else if (k === Qt.Key_Tab || k === Qt.Key_Backtab) return;
-        else if ((event.modifiers & Qt.AltModifier) && k >= Qt.Key_1 && k <= Qt.Key_4) pick(tabs[k - Qt.Key_1], "key");
-        else if (tab !== "calendar") return;
-        else if (keyMoves[k] && !ctrl) { keyed = true; move(keyMoves[k]); }
-        else return;
+        const turn = Nav.tabCycle(k, event.modifiers), at = Nav.digitTab(k, event.modifiers, tabs.length);
+        if (turn) pick(nextTab(tab, turn === "next" ? 1 : -1), "key");
+        else if (at >= 0) pick(tabs[at], "key");
+        else if (tab !== "calendar" || Nav.chorded(event.modifiers) || !keyMoves[k] || !(monthView.activeFocus || cal.Window.activeFocusItem === cal)) return;
+        else if (!keyFocus) { keyed = true; monthView.forceActiveFocus(Qt.TabFocusReason); }
+        else { keyed = true; move(keyMoves[k]); }
         event.accepted = true;
     }
 
@@ -164,6 +170,12 @@ FocusScope {
 
                 CalendarMonth {
                     id: monthView
+                    focus: true
+                    activeFocusOnTab: true
+                    function keyArrived() { cal.keyed = true; }
+                    Accessible.role: Accessible.Table
+                    Accessible.name: "Days"
+                    Accessible.description: cal.Accessible.description
                     width: cal.innerW
                     month: cal.month
                     selected: cal.selected
@@ -172,7 +184,7 @@ FocusScope {
                     keyFocus: cal.keyFocus
                     keyPeek: cal.keyed
                     pinPeek: cal.pinPeek
-                    onChose: d => { cal.keyed = false; cal.select(d); cal.forceActiveFocus(Qt.MouseFocusReason); }
+                    onChose: d => { cal.keyed = false; cal.select(d); monthView.forceActiveFocus(Qt.MouseFocusReason); }
                     onTurn: by => cal.shiftMonth(by)
                 }
 

@@ -16,6 +16,7 @@ import qs.components
 import qs.components.ui
 import qs.services
 import "../../services/rowKeys.mjs" as RowKeys
+import "../../services/keynav.mjs" as Nav
 
 FocusScope {
     id: settings
@@ -129,23 +130,22 @@ FocusScope {
     Component.onCompleted: { Account.load(); goTo(initialPage || Island.settingsPage); Qt.callLater(() => { if (!settings.query) sideFlick.reveal(current); }); }
     Connections { target: Island; function onSettingsPageChanged() { settings.goTo(Island.settingsPage); } }
 
-    // ↑ ↓ sections · Tab / ⇧Tab the page's controls (Tab used to switch
-    // sections, so no control was reachable without a mouse) · PgUp / PgDn
-    // scroll the page · Esc back (IslandBar).
+    // ↑ ↓ choose a section from the search or the sidebar; → or ↵ goes into
+    // the page, where arrows go to the nearest control. PgUp / PgDn scroll the
+    // page. Typing anywhere searches.
+    readonly property var keyMap: ({ field: page.item && page.item.typeTarget ? page.item.typeTarget : search,
+        more: [{ k: ["↑", "↓"], t: "Sections" }, { k: ["→"], t: "Into the page" }, { k: ["/"], t: "Search" }] })
+    property ListKeys sideKeys: ListKeys {
+        count: settings.sections.length
+        current: settings.current
+        page: 1
+        activate: false
+        onMoved: i => settings.current = i
+    }
     Keys.onPressed: event => {
-        // Typing anywhere in Settings searches (not Space: it presses the
-        // focused control). / and Ctrl+F go to the field too.
-        const mods = event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier);
         if (searchBox.shortcut(event)) return;
-        if (!search.activeFocus && !mods && event.text.length === 1 && event.text > " " && event.text !== "\u007f") {
-            const into = page.item && page.item.typeTarget ? page.item.typeTarget : search;
-            into.forceActiveFocus(); into.insert(into.cursorPosition, event.text); event.accepted = true; return;
-        }
-        const held = settings.Window.window ? settings.Window.window.activeFocusItem : null;
-        if ((event.key === Qt.Key_Down || event.key === Qt.Key_Up) && settings.inPage(held)) settings.pagePath.step(held, event.key === Qt.Key_Down);
-        else if (event.key === Qt.Key_Down) current = (current + 1) % sections.length;
-        else if (event.key === Qt.Key_Up) current = (current + sections.length - 1) % sections.length;
-        else if (event.key === Qt.Key_PageDown) pageFlick.contentY = Math.min(Math.max(0, pageFlick.contentHeight + pageFlick.bottomMargin - pageFlick.height), pageFlick.contentY + pageFlick.height * 0.85);
+        if (search.activeFocus && settings.sideKeys.handle(event)) { event.accepted = true; return; }
+        if (event.key === Qt.Key_PageDown) pageFlick.contentY = Math.min(Math.max(0, pageFlick.contentHeight + pageFlick.bottomMargin - pageFlick.height), pageFlick.contentY + pageFlick.height * 0.85);
         else if (event.key === Qt.Key_PageUp) pageFlick.contentY = Math.max(0, pageFlick.contentY - pageFlick.height * 0.85);
         else return;
         event.accepted = true;
@@ -248,9 +248,16 @@ FocusScope {
             Accessible.role: Accessible.PageTabList
             Accessible.name: "Settings"
             activeFocusOnTab: !settings.query
+            function keyPlace() { return settings.current === 0 ? meRow : sideRep.count > 0 ? sideRep.itemAt(settings.current - 1) : null; }
+            property ListKeys keys: ListKeys {
+                count: settings.sections.length
+                current: settings.current
+                activate: false
+                leaves: true
+                onMoved: i => settings.current = i
+            }
             Keys.onPressed: e => {
-                if (e.key === Qt.Key_Home || e.key === Qt.Key_End) { settings.current = e.key === Qt.Key_Home ? 0 : settings.sections.length - 1; e.accepted = true; }
-                else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) { if (settings.pagePath.enter(true)) e.accepted = true; }
+                if (keys.handle(e) || ((e.key === Qt.Key_Right || Nav.activates(e.key)) && settings.pagePath.enter(true))) e.accepted = true;
             }
 
             AccountRow {

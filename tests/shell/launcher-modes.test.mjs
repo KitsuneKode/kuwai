@@ -83,7 +83,8 @@ describe("footer hints", () => {
   });
   test("what is running: Enter opens a row, and only then stops it", () => {
     expect(hints({ query: "! z" })).toEqual([["↑↓", "Choose"], ["↵", "Open"], ["esc", "Clear"]]);
-    expect(hints({ query: "! z", opened: true })).toEqual([["↑↓", "Choose"], ["↵", "Stop"], ["esc", "Back"]]);
+    expect(hints({ query: "! z", opened: "press" })).toEqual([["↑↓", "Choose"], ["↵", "Stop"], ["esc", "Back"]]);
+    expect(hints({ query: "! z", opened: "hold" })).toEqual([["↑↓", "Choose"], ["Hold ↵", "Stop"], ["esc", "Back"]]);
   });
   test("the calculator offers pin and, with a tape, recall", () => {
     expect(keys(hints({ query: "= 2+2", row: { kind: "calc" } }))).toEqual(["↵ Copy", "Ctrl+↵ Pin", "esc Clear"]);

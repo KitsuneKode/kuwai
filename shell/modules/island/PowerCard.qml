@@ -2,6 +2,7 @@ import QtQuick
 import qs.config
 import qs.components
 import qs.services
+import "../../services/keynav.mjs" as Nav
 
 Item {
     id: card
@@ -67,8 +68,7 @@ Item {
     activeFocusOnTab: Island.cardKeys
     Keys.onPressed: e => {
         if (e.key === Qt.Key_Escape) Island.cardKeys = false;
-        else if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { Island.cardKeys = false; card.openIt(); }
-        else return;
+        else { Nav.press(e, () => { Island.cardKeys = false; card.openIt(); }); return; }
         e.accepted = true;
     }
     FocusRing { cornerRadius: Theme.r4 }
