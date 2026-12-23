@@ -14,6 +14,15 @@ if [ "$sig" = "OOM" ]; then
     title="${name:+${name} was stopped}"
     [ -n "$title" ] || title="An app was stopped"
     body="Memory ran short, so it was closed to keep your desktop responsive."
+elif [ "$sig" = "GPU-LOST" ]; then
+    title="The $name graphics card stopped working"
+    body="Save your work and restart the computer."
+elif [ "$sig" = "GPU-HANG" ]; then
+    title="The $name graphics card stopped responding"
+    body="Restart the computer if the screen stutters or freezes."
+elif [ "$sig" = "GPU-ERROR" ]; then
+    title="The $name graphics card had an error"
+    body="Restart an app that looks wrong. This is said once until you restart."
 elif [ -n "$name" ]; then
     title="$name crashed"
     body="It stopped unexpectedly${sig:+ (signal $sig)}."

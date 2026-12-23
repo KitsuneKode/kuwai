@@ -33,6 +33,21 @@ Singleton {
         OllamaService.enqueue(String(brief || "").slice(0, 12000));
     }
 
+    function pollGraphics() {
+        if (!graphicsProc.running) graphicsProc.running = true;
+    }
+    function tell(line) {
+        let row;
+        try { row = JSON.parse(line); } catch (e) { return; }
+        if (!row || !row.brief) return;
+        Quickshell.execDetached([root.alertBin, row.brief, String(row.exe || ""), String(row.signal || "")]);
+    }
+    Process {
+        id: graphicsProc
+        command: [root.pollBin, "--gpu"]
+        stdout: SplitParser { onRead: line => root.tell(line) }
+    }
+
     function poll() {
         pollProc.running = true;
     }
@@ -40,14 +55,7 @@ Singleton {
     Process {
         id: pollProc
         command: [root.pollBin]
-        stdout: SplitParser {
-            onRead: line => {
-                let row;
-                try { row = JSON.parse(line); } catch (e) { return; }
-                if (!row || !row.brief) return;
-                Quickshell.execDetached([root.alertBin, row.brief, String(row.exe || ""), String(row.signal || "")]);
-            }
-        }
+        stdout: SplitParser { onRead: line => root.tell(line) }
     }
 
     // systemd-coredump stores each dump in /var/lib/systemd/coredump (its

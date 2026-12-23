@@ -9,7 +9,7 @@ QT_WARNING = ("Quickshell was built against Qt 6.12.0 but the system has updated
 
 
 def world(tmp_path, *, module="620.73.04", utils="620.73.04", swap_free_kb=8 << 20, hyprland_mb=600,
-          voxtype_mb=300, shell_log="Configuration Loaded\n", lag_ms=40, journal_gap_s=5,
+          voxtype_mb=300, shell_log="Configuration Loaded\n", lag_ms=40, journal_gap_s=5, stall="0.40",
           manager_env="HOME=/home/x\nELECTRON_OZONE_PLATFORM_HINT=auto\n"):
     tmp_path.mkdir(parents=True, exist_ok=True)
     proc, sys_, pacman = tmp_path / "proc", tmp_path / "sys", tmp_path / "pacman"
@@ -22,6 +22,8 @@ def world(tmp_path, *, module="620.73.04", utils="620.73.04", swap_free_kb=8 << 
         'echo "$now.000000 host kernel: later"\n')
     (tools / "journalctl").chmod(0o755)
     (proc / "meminfo").write_text(f"MemTotal: 32000000 kB\nSwapTotal: {16 << 20} kB\nSwapFree: {swap_free_kb} kB\n")
+    (proc / "pressure").mkdir()
+    (proc / "pressure/memory").write_text(f"some avg10=90.00 avg60=90.00 avg300=90.00 total=1\nfull avg10=0.00 avg60=0.00 avg300={stall} total=1\n")
     for pid, (name, mb) in {"100": ("Hyprland", hyprland_mb), "200": ("voxtype", voxtype_mb)}.items():
         (proc / pid).mkdir()
         (proc / pid / "comm").write_text(name + "\n")
@@ -77,6 +79,14 @@ def test_memory_pressure_warns_without_failing(tmp_path):
     assert "swap almost full" in text
     assert "Hyprland holds 1600 MB" in text and "voxtype holds 960 MB" in text
     assert "fell 2194 ms behind" in text
+
+
+def test_programs_held_up_by_memory_warn_and_an_unreadable_figure_says_nothing(tmp_path):
+    code, levels, text, _ = world(tmp_path / "a", stall="8.20")
+    assert code == 0 and "warn" in levels
+    assert "programs spent 8% of the last five minutes waiting for it" in text
+    _, levels, text, _ = world(tmp_path / "b", stall="junk")
+    assert levels == {"ok"} and "waiting for it" not in text
 
 
 def test_a_journal_that_lost_the_boot_warns(tmp_path):
