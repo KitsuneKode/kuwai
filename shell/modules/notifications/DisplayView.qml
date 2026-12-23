@@ -47,11 +47,12 @@ Item {
     }
 
     // The keyboard: ↓ or ⇥ from the search field enters the tiles, sliders
-    // and rows (Tab walks them, each answers Space/↵, a slider its arrows);
+    // and rows (arrows go to the nearest, Space/↵ press it, a slider takes ←→);
     // Esc steps back (a password, the network list), then to the search, as
     // does typing (components/KeyPath).
     property Item searchField: null
-    KeyPath { id: keys; scope: view; home: view.searchField }
+    property var openSearch: null
+    KeyPath { id: keys; scope: view; home: view.searchField; openHome: () => view.openSearch ? view.openSearch() : keys.goHome("") }
     function key(event, queryEmpty) {
         const k = event.key;
         if (k === Qt.Key_Down || k === Qt.Key_Tab) return keys.enter(true);
@@ -178,6 +179,7 @@ Item {
 
             // ── Toggles ──────────────────────────────────────────────────
             Grid {
+                property KeyGroup keyGroup: KeyGroup {}
                 width: parent.width
                 columns: view.tileCols
                 columnSpacing: 8

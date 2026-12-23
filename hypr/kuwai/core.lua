@@ -224,6 +224,42 @@ local function run_deferred()
 		end
 	end
 end
+local faults = {}
+function K.timer_fault(at, err)
+	local key = at .. "\t" .. err
+	if faults[key] then
+		return
+	end
+	faults[key] = true
+	local f = io.open(K.state_dir .. "/timer-faults", "a")
+	if f then
+		f:write(os.date("%Y-%m-%d %H:%M:%S"), "\t", at, "\t", (err:gsub("[%c]", " ")), "\n")
+		f:close()
+	end
+end
+function K.guard_timer(fn)
+	local info = debug and debug.getinfo and debug.getinfo(fn, "S")
+	local at = info and (info.short_src:match("[^/]+$") .. ":" .. info.linedefined) or "timer"
+	return function(...)
+		local ok, err = pcall(fn, ...)
+		if ok then
+			return
+		end
+		err = tostring(err)
+		K.timer_fault(at, err)
+		if not err:find("execution timed out", 1, true) then
+			error(err, 0)
+		end
+	end
+end
+local raw_timer = type(hl) == "table" and rawget(hl, "timer")
+if type(raw_timer) == "function" and not rawget(hl, "kuwai_guarded") then
+	rawset(hl, "kuwai_guarded", true)
+	rawset(hl, "timer", function(fn, opts)
+		return raw_timer(type(fn) == "function" and K.guard_timer(fn) or fn, opts)
+	end)
+end
+
 K.shutting_down = false
 hl.on("hyprland.shutdown", function()
 	K.shutting_down = true
@@ -308,45 +344,64 @@ function K.counts_flush()
 	if next(counts.pending) == nil then
 		return
 	end
+	local lines = {}
+	for k, p in pairs(counts.pending) do
+		lines[#lines + 1] = table.concat({ k, p.n, tsv_field(p.group), tsv_field(p.text) }, "\t")
+	end
+	table.sort(lines)
+	local f = io.open(K.counts_path, "a")
+	if not f then
+		os.execute("mkdir -p " .. K.q(K.state_dir))
+		f = io.open(K.counts_path, "a")
+		if not f then
+			return
+		end
+	end
+	counts.pending = {}
+	f:write(table.concat(lines, "\n"), "\n")
+	f:close()
+end
+
+function K.counts_compact()
+	local s = K.read(K.counts_path)
+	if not s or s == "" then
+		return
+	end
 	local merged, order = {}, {}
 	local old = os.date("%Y-%m-%d", os.time() - K.counts_keep_days * 86400)
-	local s = K.read(K.counts_path) or ""
 	for line in s:gmatch("[^\n]+") do
 		local day, aid, n, grp, text = line:match("^([^\t]+)\t([^\t]+)\t(%d+)\t([^\t]*)\t([^\t]*)$")
 		if day and day >= old then
 			local k = day .. "\t" .. aid
 			if not merged[k] then
 				order[#order + 1] = k
-				merged[k] = { n = 0, group = grp, text = text }
+				merged[k] = { n = 0 }
 			end
-			merged[k].n = merged[k].n + tonumber(n)
+			local m = merged[k]
+			m.n, m.group, m.text = m.n + tonumber(n), grp, text
 		end
 	end
-	for k, p in pairs(counts.pending) do
-		if not merged[k] then
-			order[#order + 1] = k
-			merged[k] = { n = 0, group = p.group, text = p.text }
-		end
-		merged[k].n = merged[k].n + p.n
-		merged[k].group, merged[k].text = p.group, p.text
-	end
-	counts.pending = {}
 	table.sort(order)
+	local out = {}
+	for _, k in ipairs(order) do
+		local m = merged[k]
+		out[#out + 1] = table.concat({ k, m.n, m.group, m.text }, "\t") .. "\n"
+	end
+	local text = table.concat(out)
+	if text == s then
+		return
+	end
 	local tmp = K.counts_path .. ".tmp"
 	local f = io.open(tmp, "w")
 	if not f then
-		os.execute("mkdir -p " .. K.q(K.state_dir))
-		f = io.open(tmp, "w")
-		if not f then
-			return
-		end
+		return
 	end
-	for _, k in ipairs(order) do
-		local m = merged[k]
-		f:write(k, "\t", m.n, "\t", tsv_field(m.group), "\t", tsv_field(m.text), "\n")
+	local ok = f:write(text)
+	if f:close() and ok then
+		os.rename(tmp, K.counts_path)
+	else
+		os.remove(tmp)
 	end
-	f:close()
-	os.rename(tmp, K.counts_path)
 end
 
 function K.count_bind(id)

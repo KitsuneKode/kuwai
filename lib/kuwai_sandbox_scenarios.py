@@ -1137,13 +1137,19 @@ WALK_PANELS = (
     {"name": "keys", "chord": "SUPER+slash"},
     {"name": "notifications", "chord": "SUPER+N"},
     {"name": "controls", "chord": "SUPER+CTRL+space"},
-    {"name": "agents", "chord": "SUPER+SHIFT+N", "act": ("ALT+3", "system")},
+    {"name": "agents", "chord": "SUPER+SHIFT+N", "act": ("ALT+3", "usage")},
     {"name": "calendar", "chord": "SUPER+ALT+C", "act": ("CTRL+Tab", None)},
     {"name": "power", "chord": "SUPER+BACKSPACE"},
     {"name": "updates", "chord": "SUPER+CTRL+SHIFT+U"},
     {"name": "clipboard", "chord": "SUPER+V"},
+    {"name": "system", "chord": "CTRL+SHIFT+Escape", "act": ("ALT+2", "cleanup")},
+    {"name": "meeting", "chord": "SUPER+ALT+M"},
+    {"name": "usage", "ipc": True},
+    {"name": "timer", "ipc": True},
+    {"name": "welcome", "ipc": True},
 )
 WALK_TABS = 10
+WALK_ARROWS = ("Down", "Down", "Right", "Down", "Left", "Up")
 TYPED_TITLE = "keys-back:"
 
 
@@ -1181,11 +1187,15 @@ def _keys_back_to_window(sb, panel, n):
 
 def _walk_panel(sb, panel, n):
     def opened():
-        sb.input("key", panel["chord"])
+        if panel.get("ipc"):
+            sb.ipc("island", "open", panel["name"])
+        else:
+            sb.input("key", panel["chord"])
         sb.wait(f"the {panel['name']} to open", lambda: _panel_open(sb, panel), timeout=3.0)
         _, keys = sb.wait(f"the {panel['name']} to take the keyboard", lambda: (lambda f, k: (f, k) if k.get("active") and f.get("name") else None)(*_focus_now(sb, panel)), timeout=3.0)
         focus, _ = _focus_now(sb, panel)
-        _good_stop(f"{panel['name']} on opening", focus)
+        if not str(keys.get("item") or "").endswith("Panel"):
+            _good_stop(f"{panel['name']} on opening", focus)
         return {"first": focus.get("name"), "item": keys.get("item")}
 
     def tabbed():
@@ -1204,6 +1214,18 @@ def _walk_panel(sb, panel, n):
             back, _ = _focus_now(sb, panel)
             if back.get("name") != names[-2]:
                 raise ScenarioFailed(f"{panel['name']}: Shift+Tab from {names[-1]!r} went to {back.get('name')!r}, not {names[-2]!r}")
+        return {"stops": names}
+
+    def arrowed():
+        names = []
+        for i, key in enumerate(WALK_ARROWS):
+            sb.input("key", key)
+            time.sleep(0.12)
+            focus, keys = _focus_now(sb, panel)
+            if not keys.get("active") or not _panel_open(sb, panel):
+                raise ScenarioFailed(f"{panel['name']}: {key} took the keyboard away from the panel")
+            _good_stop(f"{panel['name']} after arrow {i + 1} ({key})", focus)
+            names.append(focus.get("name"))
         return {"stops": names}
 
     def acted():
@@ -1232,6 +1254,7 @@ def _walk_panel(sb, panel, n):
 
     sb.step(f"{panel['name']}-open", opened)
     sb.step(f"{panel['name']}-tab-walk", tabbed)
+    sb.step(f"{panel['name']}-arrow-walk", arrowed)
     if panel.get("act"):
         sb.step(f"{panel['name']}-act", acted)
     sb.step(f"{panel['name']}-esc-gives-keys-back", closed)
@@ -1551,6 +1574,153 @@ def scenario_agent_desktop(sb):
     sb.step("stopped", stops)
 
 
+def scenario_lock_keys(sb):
+    """The lock screen by keyboard and pointer: groups, the power menu, the waking key, a screen that leaves and comes back."""
+    from kuwai_sandbox_session import load_live_sandbox, sandbox_base_dir
+    _meta, rt, _state, _ctl = load_live_sandbox(sandbox_base_dir(), sb.sid)
+    sb.whole = True
+
+    def now():
+        return json.loads(sb.ipc("lock", "keys") or "{}")
+
+    def until(what, **want):
+        return sb.wait(what, lambda: (lambda d: d if all(d.get(k) == v for k, v in want.items()) else None)(now()), timeout=5)
+
+    def press(key, **want):
+        sb.input("key", key)
+        if want:
+            try:
+                until(key, **want)
+            except ScenarioFailed as exc:
+                raise ScenarioFailed(f"{key}: wanted {want}, got {now()}") from exc
+
+    def blocked():
+        path = rt / "blocked.jsonl"
+        return path.read_text(encoding="utf-8") if path.is_file() else ""
+
+    def lit():
+        return [bool(m.get("dpmsStatus")) for m in sb.call("hypr", sb.sid, "monitors").get("data") or []]
+
+    def middle(name):
+        x, y, w, h = now()["boxes"][name]
+        mon = next(m for m in sb.call("hypr", sb.sid, "monitors")["data"] if m["name"] == now()["screen"])
+        return mon["x"] + x + w / 2, mon["y"] + y + h / 2
+
+    def locks():
+        for title in ("First", "Second"):
+            sb.call("launch", sb.sid, "--timeout", 0.5, "--", "notify-send", "-u", "critical", "-a", title, title, "Something to read")
+        sb.ipc("lock", "lock")
+        sb.wait("the lock", lambda: sb.ipc("lock", "state") == "locked", timeout=10)
+        until("the password to have the keyboard", focus="password", shown=False)
+
+    def walks():
+        order = []
+        for _ in range(6):
+            sb.input("key", "Tab")
+            time.sleep(0.25)
+            order.append(now()["focus"])
+            if order[-1] == "password":
+                break
+        if order[-2:] != ["Power", "password"] or len(order) < 3:
+            raise ScenarioFailed(f"Tab went {order}")
+        press("Down", focus=order[-3])
+        press("Escape", focus="password", typed=0)
+        return {"order": order}
+
+    def menu():
+        press("shift+Tab", focus="Power", shown=True)
+        press("Return", focus="Turn off screens", menu=True)
+        press("Down", focus="Sleep")
+        press("End", focus="Shut down")
+
+    def asks():
+        press("Return", focus="Cancel")
+        time.sleep(0.4)
+        if "poweroff" in blocked():
+            raise ScenarioFailed("Shut down ran without a second step")
+
+    def cancels():
+        press("Return", focus="Shut down", menu=True)
+        press("Escape", focus="Power", menu=False)
+        press("Escape", focus="password")
+
+    def types():
+        press("shift+Tab", focus="Power")
+        press("Return", menu=True)
+        sb.input("text", "abc")
+        until("the letters to land in the password", focus="password", typed=3, menu=False)
+        press("Escape", typed=0)
+
+    def refused():
+        press("shift+Tab", focus="Power")
+        press("Return", menu=True)
+        press("Down", focus="Sleep")
+        sb.input("key", "Return")
+        sb.wait("the faked sleep", lambda: '"suspend"' in blocked() or '"sleep"' in blocked(), timeout=12)
+        said = sb.wait("a sentence about it", lambda: now().get("notice"), timeout=8)
+        time.sleep(1)
+        press("Escape", focus="Power", menu=False)
+        press("Escape", focus="password")
+        return {"said": said}
+
+    def darkens():
+        press("shift+Tab", focus="Power")
+        press("Return", focus="Turn off screens")
+        sb.input("key", "Return")
+        sb.wait("the screens to go off", lambda: lit() and not any(lit()), timeout=8)
+
+    def wakes():
+        sb.input("key", "a")
+        sb.wait("the screens to come back", lambda: lit() and all(lit()), timeout=8)
+        until("nothing typed by the waking key", focus="password", typed=0, dark=False)
+        sb.input("text", "b")
+        until("the next letter to be typed", typed=1)
+        press("Escape", typed=0)
+
+    def pointer():
+        sb.input("move", 400, 300)
+        time.sleep(0.8)
+        if now()["shown"]:
+            raise ScenarioFailed("the corner shows with the pointer far away")
+        x, y = middle("stop")
+        sb.move(x - 60, y - 40)
+        until("the corner to appear", shown=True, menu=False, focus="password")
+        sb.click(x, y)
+        until("the menu", menu=True, focus="password")
+        time.sleep(0.4)
+        sb.click(*middle("screens"))
+        sb.wait("the screens to go off", lambda: lit() and not any(lit()), timeout=8)
+
+    def pointer_wakes():
+        sb.input("move", 420, 320)
+        sb.wait("the screens to come back", lambda: lit() and all(lit()), timeout=8)
+        until("the corner to go again", shown=False, menu=False, dark=False)
+
+    def unplugged():
+        name = next(m["name"] for m in sb.call("hypr", sb.sid, "monitors")["data"] if m["name"] != sb.output)
+        before = now()["screens"]
+        darkens()
+        sb.call("launch", sb.sid, "--timeout", 0.5, "--", "hyprctl", "output", "remove", name)
+        sb.wait("the screen to leave", lambda: len(lit()) == before - 1, timeout=8)
+        sb.call("launch", sb.sid, "--timeout", 0.5, "--", "hyprctl", "output", "create", "headless", name)
+        sb.wait("the screen to return", lambda: len(lit()) == before, timeout=8)
+        time.sleep(3)
+        if sb.ipc("lock", "state") != "locked":
+            raise ScenarioFailed("the lock did not hold")
+        until("both screens covered", screens=before)
+        sb.input("key", "a")
+        until("nothing typed by the waking key", focus="password", typed=0, dark=False)
+        sb.wait("both screens lit", lambda: len(lit()) == before and all(lit()), timeout=8)
+        sb.input("text", "xy")
+        until("typing after it came back", focus="password", typed=2)
+        press("Escape", typed=0)
+
+    for name, act in (("locked", locks), ("tab-order", walks), ("menu", menu), ("asks-first", asks), ("cancelled", cancels), ("typing", types),
+                      ("sleep-refused", refused), ("screens-off", darkens), ("waking-key", wakes), ("pointer", pointer),
+                      ("pointer-wakes", pointer_wakes), ("screen-returns", unplugged)):
+        sb.step(name, act)
+
+
 SCENARIOS = {
     "notch": scenario_notch,
     "bluetooth-forget": scenario_bluetooth_forget,
@@ -1564,9 +1734,10 @@ SCENARIOS = {
     "keyboard-walk": scenario_keyboard_walk,
     "act-nav": scenario_act_nav,
     "agent-desktop": scenario_agent_desktop,
+    "lock-keys": scenario_lock_keys,
 }
 
-SCENARIO_MONITORS = {"workspace-pills": "dual", "mission-control": "dual", "act-nav": "dual"}
+SCENARIO_MONITORS = {"workspace-pills": "dual", "mission-control": "dual", "act-nav": "dual", "lock-keys": "dual"}
 
 
 def cache_root():

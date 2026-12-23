@@ -184,8 +184,7 @@ Rectangle {
                         root.rowKeys.current = row.index;
                         if (root.rowKeys.handle(e)) { e.accepted = true; return; }
                         if (!chat || e.isAutoRepeat) return;
-                        if (e.key === Qt.Key_Return || e.key === Qt.Key_Space) { OllamaService.switchSession(chat.id); root.sessionSelected(chat.id); }
-                        else if (e.key === Qt.Key_F2) root.renaming = chat.id;
+                        if (e.key === Qt.Key_F2) root.renaming = chat.id;
                         else if (e.key === Qt.Key_Delete) root.confirming = chat.id;
                         else return;
                         e.accepted = true;
@@ -335,8 +334,7 @@ Rectangle {
                                 activeFocusOnTab: true
                                 Accessible.role: Accessible.Button
                                 Accessible.name: "Cancel"
-                                Accessible.onPressAction: root.confirming = ""
-                                Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { root.confirming = ""; row.forceActiveFocus(Qt.TabFocusReason); e.accepted = true; } }
+                                Accessible.onPressAction: { root.confirming = ""; row.forceActiveFocus(Qt.TabFocusReason); }
                                 FocusRing { cornerRadius: Theme.r1 }
                             }
                             Label {
@@ -354,8 +352,7 @@ Rectangle {
                                 Accessible.role: Accessible.Button
                                 Accessible.name: "Delete chat"
                                 Accessible.description: row.chat ? row.chat.title || "" : ""
-                                Accessible.onPressAction: { const id = row.chat.id; root.confirming = ""; root.hoverRow = null; OllamaService.deleteSession(id); }
-                                Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { const id = row.chat.id, at = row.index; root.confirming = ""; root.hoverRow = null; OllamaService.deleteSession(id); Qt.callLater(() => root.focusRow(at)); e.accepted = true; } }
+                                Accessible.onPressAction: { const id = row.chat.id, at = row.index; root.confirming = ""; root.hoverRow = null; OllamaService.deleteSession(id); Qt.callLater(() => root.focusRow(at)); }
                                 FocusRing { cornerRadius: Theme.r1 }
                             }
                         }

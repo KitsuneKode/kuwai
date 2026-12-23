@@ -14,8 +14,8 @@ Trash) are listed as "check first" with what to do, never touched.
 
 Disk health comes from `depot trend --json` when depot is installed (one
 history of samples, kept by depot): each disk's use, its limit and the days
-until it reaches it at this week's pace. Without depot, the home and root
-filesystems are listed with no limit and no pace.
+until it reaches it at this week's pace. A mounted disk depot doesn't follow,
+and every disk without depot, is listed with no limit and no pace.
 
 Docker (`docker system df`) and the systemd journal (`journalctl --disk-usage`)
 are read the same way: sizes only, with the command that shrinks each. The one
@@ -231,6 +231,7 @@ def disk(sources=None):
 
 SOON_DAYS = 21
 CRIT_PCT = 97
+FULL_FREE = 10 ** 9
 NAMES = {"/": "System", "/home": "Home"}
 VIRTUAL_FS = {
     "autofs", "bpf", "cgroup", "cgroup2", "configfs", "debugfs", "devpts", "devtmpfs",
@@ -268,7 +269,8 @@ def disk_name(mount):
         return NAMES[mount]
     if mount == HOME:
         return "Home"
-    return os.path.basename(mount.rstrip("/")) or mount
+    name = os.path.basename(mount.rstrip("/")) or mount
+    return name[:1].upper() + name[1:]
 
 
 def disk_state(pct, limit, days):
@@ -306,12 +308,41 @@ def disk_row(raw):
             "state": disk_state(pct, limit, days)}
 
 
-def mount_sources(path="/proc/self/mountinfo"):
+def mountinfo():
+    return os.path.join(os.environ.get("KUWAI_PROC", "/proc"), "self/mountinfo")
+
+
+def read_only(path=None):
+    """Mount points nothing can be written to: a full one needs nothing done."""
+    out = set()
+    try:
+        with open(path or mountinfo()) as f:
+            for line in f:
+                left = line.partition(" - ")[0].split()
+                if len(left) >= 6 and "ro" in left[5].split(","):
+                    out.add(MOUNT_ESC.sub(lambda m: chr(int(m.group(1), 8)), left[4]))
+    except OSError:
+        pass
+    return out
+
+
+def removable(source, block="/sys/class/block"):
+    here = os.path.realpath(os.path.join(block, os.path.basename(source)))
+    for folder in (here, os.path.dirname(here)):
+        try:
+            with open(os.path.join(folder, "removable")) as f:
+                return f.read().strip() == "1"
+        except OSError:
+            continue
+    return False
+
+
+def mount_sources(path=None):
     """{mount point: (filesystem type, source device)}. btrfs subvolumes mounted at / and ~ are one filesystem
     with two device numbers; their source is the same."""
     out = {}
     try:
-        with open(path) as f:
+        with open(path or mountinfo()) as f:
             for line in f:
                 left, sep, right = line.partition(" - ")
                 if not sep:
@@ -338,13 +369,28 @@ def covering(mount, sources):
 
 def _real_mount(mp, spec):
     fstype, src = spec
+    if mp.startswith("/run/media/") and fstype not in VIRTUAL_FS:
+        return bool(src)
     if fstype in VIRTUAL_FS or mp in ("/boot", "/efi") or mp.startswith(("/boot/", "/efi/", "/proc", "/sys", "/dev", "/run")):
         return False
     return bool(src)
 
 
+def data_mounts(sources, frozen=None, unplugs=removable):
+    """Every local disk that is mounted to hold files: not the boot partition, a USB stick or a read-only one."""
+    frozen = read_only() if frozen is None else frozen
+    return [mp for mp, spec in sorted(sources.items())
+            if _real_mount(mp, spec) and spec[1].startswith("/dev/") and mp not in frozen and not unplugs(spec[1])]
+
+
+def missing_from(rows, sources):
+    """The mounted disks depot isn't set up to follow, so a full one is still seen."""
+    known = {sources.get(covering(r["mount"], sources)) for r in rows}
+    left = {mp: spec for mp, spec in sources.items() if spec not in known}
+    return plain_rows(data_mounts(left), sources, seen=known) if left else []
+
+
 def plain_disks(sources=None, extra=()):
-    out, seen = [], set()
     sources = mount_sources() if sources is None else sources
     home_prefix = HOME.rstrip("/") + "/"
     candidates = ["/", HOME]
@@ -356,6 +402,12 @@ def plain_disks(sources=None, extra=()):
             spec = sources.get(mp)
             if spec is None or _real_mount(mp, spec):
                 candidates.append(mp)
+    candidates += [mp for mp in data_mounts(sources) if mp not in candidates]
+    return plain_rows(candidates, sources)
+
+
+def plain_rows(candidates, sources, seen=()):
+    out, seen = [], set(seen)
     for mount in candidates:
         try:
             st = os.statvfs(mount)
@@ -381,6 +433,7 @@ def disks(sources=None, extra=()):
     if raw is None:
         return {"at": int(time.time()), "source": "plain", "disks": plain_disks(sources=sources, extra=extra)}
     rows = [r for r in (disk_row(x) for x in raw if isinstance(x, dict)) if r]
+    rows += missing_from(rows, mount_sources() if sources is None else sources)
     return {"at": int(time.time()), "source": "depot", "disks": rows}
 
 
@@ -390,7 +443,9 @@ def size_words(b):
 
 def disk_line(d):
     limit = "limit %d%%" % d["limit"] if d["limit"] is not None else "no limit set"
-    if d["state"] == "critical":
+    if d["pct"] >= CRIT_PCT and d["free"] < FULL_FREE:
+        pace = "full"
+    elif d["state"] == "critical":
         pace = "almost full"
     elif d["state"] == "over":
         pace = "over its limit"

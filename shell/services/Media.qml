@@ -138,7 +138,9 @@ Singleton {
     Connections {
         target: Saver
         function onSessionAwayChanged() {
-            if (!Saver.sessionAway && root.ciderKey && !root.ciderInfo && !root.ciderDenied) root.refreshCider();
+            if (Saver.sessionAway) return;
+            root.retryArt();
+            if (root.ciderKey && !root.ciderInfo && !root.ciderDenied) root.refreshCider();
         }
     }
     Process {
@@ -171,11 +173,26 @@ Singleton {
     readonly property string safeArt: /^file:\/\//i.test(art) ? art : artRemote ? artLocal : ""
     readonly property string cover: artRemote ? artLocal : art
     property string artLocal: ""
+    property int artTries: 0
+    readonly property string artSong: active ? (active.trackTitle || "") + "\n" + (active.trackArtist || "") : ""
     onPlayerArtChanged: failedArt = ""
-    onArtChanged: fetchArt()
+    onArtChanged: { artTries = 0; fetchArt(); }
+    onArtSongChanged: retryArt()
+    function retryArt() {
+        if (artLocal !== "" || !/^https:/i.test(playerArt)) return;
+        artTries = 0;
+        failedArt = "";
+        fetchArt();
+    }
+    Timer {
+        id: artAgain
+        interval: root.artTries < 3 ? 5000 : 30000
+        onTriggered: if (!Saver.sessionAway && root.artLocal === "") root.fetchArt()
+    }
     Component.onCompleted: fetchArt()
     function fetchArt() {
         artLocal = "";
+        artAgain.stop();
         if (!artRemote || artFetch.running || staged) return;
         artFetch.want = art;
         artFetch.running = true;
@@ -188,6 +205,7 @@ Singleton {
         onExited: code => {
             if (want !== root.art) Qt.callLater(root.fetchArt);
             else if (code === 0 && artOut.text.trim().startsWith("file:///")) root.artLocal = artOut.text.trim();
+            else if (code !== 4 && root.artTries++ < 8) artAgain.restart();
             else if (want === root.playerArt) root.failedArt = want;
         }
     }

@@ -6,6 +6,7 @@ Prints one line per check, `ok|warn|bad<TAB>message`, and exits 1 when any is ba
   bad   Quickshell was built against another Qt than the one installed (its log says so on start)
   bad   the loaded NVIDIA kernel module isn't the installed nvidia-utils (a reboot is pending)
   warn  less than 10 % of swap is free
+  warn  programs spent 5 % or more of the last five minutes all waiting for memory
   warn  Hyprland holds more than 1.5 GB (PSS + swap); voxtype more than 800 MB
   warn  Hyprland's event loop fell more than a second behind (its log, last 4 MB)
   warn  the journal no longer reaches back to this boot's start (the login's logs are gone)
@@ -35,6 +36,7 @@ MB = 1024
 HYPRLAND_LIMIT_MB = 1536
 VOXTYPE_LIMIT_MB = 800
 SWAP_FREE_MIN = 0.10
+STALL_LIMIT_PCT = 5
 LAG_LIMIT_MS = 1000
 TAIL_BYTES = 4 << 20
 JOURNAL_GAP_S = 600
@@ -121,6 +123,16 @@ def swap_pressure():
     if free < total * SWAP_FREE_MIN:
         return ("warn", f"swap almost full: {free // MB} of {total // MB} MB free; the next big build can wake the OOM killer")
     return ("ok", f"swap: {free // MB} of {total // MB} MB free")
+
+
+def memory_stall():
+    m = re.search(rb"^full .*\bavg300=([0-9.]+)", read(os.path.join(PROC, "pressure/memory")), re.M)
+    if not m:
+        return None
+    share = float(m.group(1))
+    if share >= STALL_LIMIT_PCT:
+        return ("warn", f"memory is short: programs spent {share:.0f}% of the last five minutes waiting for it")
+    return ("ok", "memory: programs aren't waiting for it")
 
 
 def held_mb(pid):
@@ -240,6 +252,7 @@ def main(argv):
             qt_mismatch(shell_log),
             nvidia_mismatch(),
             swap_pressure(),
+            memory_stall(),
             process_memory("Hyprland", HYPRLAND_LIMIT_MB, "log out and back in to give it back"),
             process_memory("voxtype", VOXTYPE_LIMIT_MB, "it frees itself after 30 minutes without dictation"),
             hyprland_lag(hypr_log),

@@ -8,7 +8,8 @@
 The shell runs in one systemd cgroup that is killed whole when it stops
 (KillMode=control-group, SIGKILL): a crash, `kuwai restart` or a panel that
 unloads would end a deletion half-way. `start` hands CMD to systemd-run --user
-(a transient unit, collected when it ends) so it outlives all three; outside
+(a transient unit in app-batch.slice, so it yields to the desktop, collected
+when it ends) so it outlives all three; outside
 the shell's unit it is a detached process. One run per KIND at a time: the
 runner holds a lock file for its whole life, so a second start is refused and
 a dead runner is seen as dead (the kernel drops the lock) instead of running
@@ -174,7 +175,7 @@ def start(kind: str, label: str, cmd: list[str]) -> dict:
         write_state(kind, {"id": jid, "kind": kind, "label": label, "state": "queued", "started": started, "seen": False})
         runner = [sys.executable, os.path.abspath(__file__), "run", kind, label, jid, "--", *cmd]
         mode = transient.launch(f"kuwai-job-{kind}-{jid}", f"kuwai: {kind} (a deletion that outlives the shell)",
-                                runner, log_prefix="kuwai-job")
+                                runner, log_prefix="kuwai-job", slice_name="app-batch.slice")
         if mode == "failed":
             write_state(kind, {"id": jid, "kind": kind, "label": label, "state": "lost", "started": started,
                                "finished": int(time.time()), "seen": False})

@@ -113,6 +113,82 @@ def test_last_says_so_when_nothing_was_caught(tmp_path):
     assert r.returncode == 1 and "hasn't been caught busy" in r.stdout
 
 
+def _frozen(tmp_path, answers, now=5000.0, uptime=1000.0, word="S", restart=True):
+    """One minute's look at a shell started at tick 777; `answers` is what the bus says each time it is asked."""
+    proc, state, out = tmp_path / "proc", tmp_path / "run/hotwatch.json", tmp_path / "hot"
+    fake_proc(proc, 42, {42: ("qs", 100)})
+    stat = proc / "42/stat"
+    stat.write_text(stat.read_text().replace(") S ", f") {word} "))
+    seen = iter(answers)
+    did = []
+    made = hw.unfreeze(42, proc, state, out, now, uptime, HZ, ask=lambda pid: next(seen), wait=lambda s: did.append("wait"),
+                       restart=lambda: did.append("restart") or restart, notify=lambda: did.append("told"))
+    return made, did, state, out
+
+
+def test_a_shell_that_answers_nothing_twice_is_restarted_and_kept(tmp_path):
+    made, did, state, out = _frozen(tmp_path, [False, False])
+    assert made and did == ["wait", "restart", "told"]
+    assert json.loads(state.read_text())["frozen"] == [5000.0]
+    assert (next(out.iterdir()) / "threads.txt").exists()
+
+
+def test_a_shell_that_answers_late_or_cannot_be_asked_is_left_alone(tmp_path):
+    for answers in ([True], [None], [False, True], [False, None]):
+        made, did, _, out = _frozen(tmp_path, answers)
+        assert not made and "restart" not in did and not out.exists(), answers
+
+
+def test_a_shell_just_started_or_paused_by_a_debugger_is_not_frozen(tmp_path):
+    assert not _frozen(tmp_path, [False, False], uptime=30.0)[0]
+    for word in ("T", "t"):
+        assert _frozen(tmp_path, [False, False], word=word)[:2] == (False, ["wait"])
+    assert not hw.unfreeze(0, tmp_path / "proc", tmp_path / "s", tmp_path / "hot", 5000.0, 1000.0, HZ, ask=lambda pid: False)
+
+
+def test_a_shell_that_keeps_freezing_is_restarted_twice_an_hour_at_most(tmp_path):
+    assert _frozen(tmp_path, [False, False], now=5000.0)[0]
+    assert _frozen(tmp_path, [False, False], now=5600.0)[0]
+    assert not _frozen(tmp_path, [False, False], now=6200.0)[0]
+    assert _frozen(tmp_path, [False, False], now=8700.0)[0], "an hour after the first"
+
+
+def test_the_minute_sample_keeps_the_count_of_restarts(tmp_path):
+    _, _, state, out = _frozen(tmp_path, [False, False])
+    hw.step(42, tmp_path / "proc", state, out, 5060.0, HZ, notify=lambda: None)
+    assert json.loads(state.read_text())["frozen"] == [5000.0]
+    hw.step(0, tmp_path / "proc", state, out, 5120.0, HZ, notify=lambda: None)
+    assert json.loads(state.read_text())["frozen"] == [5000.0]
+
+
+def test_a_restart_that_fails_says_nothing(tmp_path):
+    made, did, _, _ = _frozen(tmp_path, [False, False], restart=False)
+    assert not made and did == ["wait", "restart"]
+
+
+def test_the_bus_answer_is_about_this_shell_only(tmp_path, monkeypatch):
+    calls = tmp_path / "calls"
+    fake = tmp_path / "busctl"
+    fake.write_text(f"""#!/bin/sh
+echo "$*" >> {calls}
+case "$*" in
+  *GetConnectionUnixProcessID*) [ -n "$OWNER" ] && echo "u $OWNER" || exit 1 ;;
+  *GetServerInformation*) [ "$ANSWERS" = yes ] && echo ok || exit 1 ;;
+esac
+""")
+    fake.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}:/usr/bin:/bin")
+    monkeypatch.setenv("ANSWERS", "yes")
+    assert hw.answers(42) is None
+    monkeypatch.setenv("OWNER", "41")
+    assert hw.answers(42) is None, "another notification server is not ours to judge"
+    assert "GetServerInformation" not in calls.read_text()
+    monkeypatch.setenv("OWNER", "42")
+    assert hw.answers(42) is True
+    monkeypatch.setenv("ANSWERS", "no")
+    assert hw.answers(42) is False
+
+
 def test_the_units_and_the_installer_agree():
     timer = (ROOT / "systemd/kuwai-hotwatch.timer").read_text()
     service = (ROOT / "systemd/kuwai-hotwatch.service").read_text()
@@ -145,7 +221,8 @@ def _paths(tmp_path):
 
 def test_hotwatch_never_restarts_voxtype_itself():
     src = (ROOT / "bin/kuwai-hotwatch").read_text()
-    assert "try-restart" not in src and "kuwai-dictation" not in src and "systemctl\", \"--user\", \"restart" not in src
+    assert "try-restart" not in src and "kuwai-dictation" not in src
+    assert src.count('"restart"') == 1 and '"systemctl", "--user", "restart", "kuwai-shell.service"' in src
     assert '"idle-memory", "reclaim"' in src
 
 

@@ -58,11 +58,8 @@ shell/modules/island/IslandStatus.qml#batItem:TapHandler:1 # the notch at rest n
 shell/modules/island/IslandStatus.qml#btItem:TapHandler:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/IslandStatus.qml#netItem:MouseArea:1 # the notch at rest never takes the keyboard; its binds open the same panels
 shell/modules/island/KeysPanel.qml#editArea:MouseArea:1 # Ctrl+E edits the chosen shortcut
-shell/modules/island/MediaPanel.qml#artArea:MouseArea:1 # Enter or G goes to the player
-shell/modules/island/MediaScrub.qml#trackArea:MouseArea:1 # Left and Right seek (Shift for 30 s)
 shell/modules/island/NotifPeek.qml#copy:TapHandler:1 # Down opens it, as the tap does
-shell/modules/island/ThemeCard.qml#starArea:MouseArea:1 # F or Ctrl+D favourites the chosen theme
-shell/modules/island/UpdatesPanel.qml#aurCheck:TapHandler:1 # the row is the Tab stop; Space includes or leaves it out
+shell/modules/island/ThemeCard.qml#starArea:MouseArea:1 # Ctrl+D favourites the chosen theme
 shell/modules/island/UpdatesPanel.qml#fpCheck:TapHandler:1 # the row is the Tab stop; Space includes or leaves it out
 shell/modules/lock/PasswordPill.qml#goPress:MouseArea:1 # Enter submits
 shell/modules/notes/NoteEditor.qml#list:TapHandler:1 # Notes: owned by another job, not audited here
@@ -73,11 +70,10 @@ shell/modules/notifications/CenterContent.qml#helpArea:MouseArea:1 # ? or F1 ope
 shell/modules/notifications/CenterGroup.qml#clearArea:MouseArea:1 # the row menu (Menu or Shift+F10) clears the app
 shell/modules/notifications/CenterGroup.qml#lessArea:MouseArea:1 # Left folds the group, Right opens it
 shell/modules/notifications/CenterRow.qml#closeArea:MouseArea:1 # Backspace or Delete dismisses the chosen row
-shell/modules/notifications/CenterRow.qml#snoozeArea:MouseArea:1 # S snoozes the chosen row
+shell/modules/notifications/CenterRow.qml#snoozeArea:MouseArea:1 # Ctrl+S snoozes the chosen row
 shell/modules/notifications/NotifCard.qml#card:TapHandler:1 # toasts never take the keyboard; Super+N opens the same in the centre
 shell/modules/notifications/NotifCard.qml#closeArea:MouseArea:1 # toasts never take the keyboard; Super+N opens the same in the centre
 shell/modules/notifications/ShortcutSheet.qml#sheet:MouseArea:1 # a scrim; Esc closes it
-shell/modules/notifications/WifiList.qml#actArea:MouseArea:1 # Delete forgets or disconnects the chosen network
 shell/modules/osd/OsdWindow.qml#cardArea:MouseArea:1 # the OSD never takes the keyboard; every action has a hardware key or bind
 shell/modules/osd/OsdWindow.qml#platterArea:MouseArea:1 # the OSD never takes the keyboard; every action has a hardware key or bind
 shell/modules/osd/OsdWindow.qml#track:MouseArea:1 # the OSD never takes the keyboard; every action has a hardware key or bind

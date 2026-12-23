@@ -21,6 +21,7 @@ Column {
     required property var lock
     property bool preview: false
     property bool asking: true
+    property Item keysFirst: null
     readonly property Item inputField: field
     property string placeholder: entry.lock && entry.lock.challenge ? entry.lock.challenge : "Enter password"
     property color accent: Theme.accent
@@ -143,6 +144,7 @@ Column {
             // coming back) takes it back; losing it to a control Tab reached
             // keeps it there: Esc or any typed key returns (routeKey).
             activeFocusOnTab: !entry.preview
+            Keys.forwardTo: entry.keysFirst ? [entry.keysFirst] : []
             onActiveFocusChanged: if (!activeFocus && !entry.preview) Qt.callLater(entry.reclaim)
             color: "white"
             font.pixelSize: Theme.sp(14)

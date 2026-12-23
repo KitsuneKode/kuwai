@@ -19,7 +19,7 @@ ShellRoot {
             id: host
             focus: true
             width: 1000; height: 640
-            property PanelKeys keys: PanelKeys { scope: host }
+            property PanelKeys keys: PanelKeys { scope: host; surface: loader.item }
             Keys.onPressed: e => { if (keys.handle(e, scene)) e.accepted = true; }
             Loader { id: loader; anchors.fill: parent; focus: true; active: false; sourceComponent: SettingsPanel { initialPage: "shortcuts" } }
         }
@@ -89,6 +89,57 @@ ShellRoot {
                 check(row(want).holdsKeyboard(), "Shift+Tab goes back to " + want);
             }
             check(made() < 80, made() + " rows stayed made after walking them all");
+        }
+        function lit() { return rows().find(r => r.holdsKeyboard()) || null; }
+        function litInView(why) {
+            const at = scene.activeFocusItem, y = at.mapToItem(flick, 0, 0).y;
+            check(lit() && at !== lit(), why + ": the keyboard is on " + scene.name(at) + ", not in a row");
+            check(y >= -1 && y + at.height <= flick.height + 1, why + ": what is lit is out of view, at " + Math.round(y));
+        }
+        function arrowing() {
+            const can = rows().filter(r => r.stops).map(r => r.name);
+            const walk = (key, want, start) => {
+                const met = [];
+                let presses = 0;
+                row(start).enter();
+                t.wait(30);
+                met.push(lit().name);
+                while (presses++ < 900 && met[met.length - 1] !== want) {
+                    t.keyClick(key);
+                    const r = lit();
+                    if (!r) { check(false, "an arrow left the rows after " + met[met.length - 1] + " for " + scene.name(scene.activeFocusItem)); break; }
+                    if (scene.activeFocusItem === r) { check(false, "an arrow stopped on the empty place of " + r.name); break; }
+                    if (r.name !== met[met.length - 1]) met.push(r.name);
+                }
+                return met;
+            };
+            const down = walk(Qt.Key_Down, "Action 279", 0);
+            check(down.join() === can.join(), "↓ reached " + down.length + " of " + can.length + " rows, in order");
+            litInView("after ↓ to the last row");
+            const up = walk(Qt.Key_Up, "Action 0", 279);
+            check(up.join() === can.slice().reverse().join(), "↑ reached " + up.length + " of " + can.length + " rows, in order");
+            litInView("after ↑ to the first row");
+            check(made() < 80, made() + " rows stayed made after walking them all with arrows");
+
+            row(2).enter();
+            t.wait(30);
+            const held = scene.activeFocusItem, still = why => check(scene.activeFocusItem === held && row(2).item, why + " lost the keyboard");
+            const y = flick.contentY;
+            t.keyClick(Qt.Key_PageDown); t.wait(30);
+            check(flick.contentY > y + flick.height / 2 && empty() === 0, "PgDn goes a page down, with its rows there");
+            still("PgDn");
+            for (let i = 0; i < 5; i++) { t.keyClick(Qt.Key_PageDown); t.wait(5); check(empty() === 0, "PgDn " + i + " showed an empty row"); }
+            still("PgDn, six times");
+            t.keyClick(Qt.Key_End); t.wait(30);
+            check(top(row(279)) >= 0 && top(row(279)) + row(279).height <= flick.height && empty() === 0, "End goes to the last row, and it is there");
+            still("End");
+            t.keyClick(Qt.Key_PageUp); t.wait(30);
+            check(!flick.atYEnd && empty() === 0, "PgUp goes a page up");
+            t.keyClick(Qt.Key_Home); t.wait(30);
+            check(flick.contentY <= 1 && empty() === 0, "Home goes to the top");
+            still("Home");
+            t.keyClick(Qt.Key_Down);
+            check(lit() === row(3), "the next arrow goes on from the row that was lit, not to " + (lit() ? lit().name : "nothing"));
         }
         function scrolling() {
             page.typeTarget.forceActiveFocus();
@@ -194,6 +245,7 @@ ShellRoot {
             sheet.follow = false;
             sheet.contentY = sheet.contentHeight * 0.4;
             t.wait(40);
+            list()[0].parent.forceLayout();
             const mark = list().find(r => shown(r) && at(r) > 100), was = at(mark);
             for (let n = 621; n <= 630; n++) { hear(said(n)); t.wait(5); }
             mark.parent.forceLayout();
@@ -225,7 +277,7 @@ ShellRoot {
         Timer {
             interval: 300; running: true
             onTriggered: {
-                try { scene.opening(); scene.tabbing(); scene.scrolling(); scene.searching(); scene.changing(); scene.leaving(); scene.talking(); }
+                try { scene.opening(); scene.tabbing(); scene.arrowing(); scene.scrolling(); scene.searching(); scene.changing(); scene.leaving(); scene.talking(); }
                 catch (e) { scene.check(false, String(e) + " " + e.stack); }
                 for (const f of scene.faults) console.log("LAZY_FAULT " + f);
                 if (scene.faults.length) console.log("UI_SMOKE_FAILED: " + scene.faults.length);

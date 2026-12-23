@@ -62,7 +62,6 @@ Rectangle {
             }
             MouseArea { id: cmdArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: guideSheet.copyCmd(picker.guideNow.cmd) }
             activeFocusOnTab: true
-            Keys.forwardTo: [picker.guideKeys]
             FocusRing {}
             Accessible.role: Accessible.Button
             Accessible.name: guideSheet.copied === picker.guideNow.cmd ? "Copied" : "Copy the command"

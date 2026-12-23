@@ -182,6 +182,10 @@ local function cmdline(pid)
 	return table.concat(parts, " ")
 end
 
+function R.private_snapshot()
+	os.execute("umask 077 && : >> " .. K.q(SNAP) .. " && chmod 600 " .. K.q(SNAP))
+end
+
 function R.save(keep_if_empty)
 	local lines, seen = {}, {}
 	for _, w in ipairs(hl.get_windows() or {}) do
@@ -209,7 +213,9 @@ function R.save(keep_if_empty)
 		end
 		return 0
 	end
-	os.execute("umask 077 && : >> " .. K.q(SNAP) .. " && chmod 600 " .. K.q(SNAP))
+	if not K.exists(SNAP) then
+		R.private_snapshot()
+	end
 	local f = io.open(SNAP, "w")
 	if not f then
 		return 0
@@ -268,6 +274,9 @@ kuwai.session_save = R.save
 kuwai.session_restore = R.restore
 
 if K.feature("session_restore") then
+	if K.exists(SNAP) then
+		R.private_snapshot()
+	end
 	K.defer(function()
 		hl.timer(function()
 			R.save()

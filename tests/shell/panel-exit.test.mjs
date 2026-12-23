@@ -69,7 +69,7 @@ describe('the window keeps constant height so Hyprland never squashes a buffer o
     expect(holdsExpanded({ wanted: false, settled: true, loaded: false })).toBe(false);
     expect(COLLAPSE_HOLD_MS).toBe(120);
     expect(bar).toMatch(/implicitWidth: Math\.max\(maxWinW, /);
-    expect(bar).toMatch(/implicitHeight: maxWinH/);
+    expect(bar).toMatch(/implicitHeight: sharedStrip \? Math\.min\(maxWinH, [^\n]*\) : maxWinH/);
     expect(bar).not.toMatch(/islandExpanded \? maxWinH/);
   });
 });

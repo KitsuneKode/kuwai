@@ -402,7 +402,6 @@ Item {
                                                 Accessible.role: Accessible.Button
                                                 Accessible.name: codeBox.copied ? "Copied" : "Copy " + (seg.lang || "code")
                                                 Accessible.onPressAction: { Clipboard.copyText(seg.text); codeBox.copied = true; codeCopied.restart(); }
-                                                Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { Clipboard.copyText(seg.text); codeBox.copied = true; codeCopied.restart(); e.accepted = true; } }
                                                 FocusRing { cornerRadius: Theme.r1 }
                                             }
                                             Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.wash(1) }
@@ -488,7 +487,6 @@ Item {
                     Accessible.role: Accessible.Link
                     Accessible.name: "Open " + fileChip.modelData
                     Accessible.onPressAction: fileChip.openFile()
-                    Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { fileChip.openFile(); e.accepted = true; } }
                     FocusRing {}
                 }
             }
@@ -510,7 +508,6 @@ Item {
                 Accessible.role: Accessible.Link
                 Accessible.name: "Open the sandbox folder"
                 Accessible.onPressAction: Apps.open(FileChip.fileUri(OllamaService.sandboxDir()))
-                Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { Apps.open(FileChip.fileUri(OllamaService.sandboxDir())); e.accepted = true; } }
                 FocusRing {}
             }
         }
@@ -550,7 +547,6 @@ Item {
                     Accessible.name: src.modelData.domain
                     Accessible.description: src.modelData.read ? "A page it read" : "A search result it saw"
                     Accessible.onPressAction: { if (Turn.safeLink(src.modelData.url)) Apps.open(src.modelData.url); }
-                    Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { if (Turn.safeLink(src.modelData.url)) Apps.open(src.modelData.url); e.accepted = true; } }
                     FocusRing {}
                 }
             }

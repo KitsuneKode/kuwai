@@ -337,7 +337,7 @@ USE = re.compile(r"\bAccessible\.([a-zA-Z]\w*)")
 SIGNALS = {"onPressAction", "onToggleAction", "onIncreaseAction", "onDecreaseAction",
            "onScrollUpAction", "onScrollDownAction", "onScrollLeftAction", "onScrollRightAction",
            "onPreviousPageAction", "onNextPageAction", "onShowOnScreenAction"}
-METHODS = {"announce"}
+METHODS = {"announce", "pressAction"}
 
 
 def used_names():

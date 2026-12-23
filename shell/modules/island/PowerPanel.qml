@@ -21,10 +21,13 @@ import Quickshell.Widgets
 import qs.config
 import qs.components
 import qs.services
+import "../../services/keynav.mjs" as Nav
 
 FocusScope {
     id: power
     focus: true
+    activeFocusOnTab: true
+    readonly property var keyMap: ({ more: [{ k: ["←", "→", "↑", "↓"], t: "Choose" }, { k: ["1", "–", "6"], t: "Choose by number" }, { k: ["↵"], t: "Hold it to confirm" }] })
     Accessible.role: Accessible.List
     Accessible.name: "Power"
     Accessible.description: [power.actions[power.current]?.label, updateNote.visible ? updateNote.label : ""].filter(Boolean).join(". ")
@@ -194,23 +197,18 @@ FocusScope {
         Island.noteKey();
         const k = event.key;
         if (event.isAutoRepeat) { event.accepted = true; return; }
-        const inRows = current >= actions.length;
-        if (k === Qt.Key_U && updateNote.visible && event.modifiers === Qt.NoModifier) reviewUpdates("key");
-        else if (k === Qt.Key_Tab || k === Qt.Key_Backtab) current = (current + lastIndex + 1 + (k === Qt.Key_Backtab || (event.modifiers & Qt.ShiftModifier) ? -1 : 1)) % (lastIndex + 1);
-        else if (inRows && (k === Qt.Key_Left || k === Qt.Key_Right)) current = lastTile;
-        else if (inRows && k === Qt.Key_Up) current = current > actions.length ? current - 1 : lastTile;
-        else if (inRows && k === Qt.Key_Down) current = Math.min(current + 1, lastIndex);
-        else if (k === Qt.Key_Down && lastIndex >= actions.length && current + row.columns >= actions.length) current = actions.length;
-        else if (k === Qt.Key_Left) current = (current + actions.length - 1) % actions.length;
-        else if (k === Qt.Key_Right) current = (current + 1) % actions.length;
-        else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space) press(current);
+        if (power.Window.activeFocusItem !== power || Nav.chorded(event.modifiers)) return;
+        const inRows = current >= actions.length, across = row.columns, col = current % across;
+        if (Nav.activates(k)) press(current);
         else if (k >= Qt.Key_1 && k <= Qt.Key_6) current = k - Qt.Key_1;
         else if (k === Qt.Key_Home) current = 0;
         else if (k === Qt.Key_End) current = lastIndex;
-        else if ((k === Qt.Key_Down || k === Qt.Key_Up) && row.columns < actions.length) {
-            const to = current + (k === Qt.Key_Down ? row.columns : -row.columns);
-            if (to >= 0 && to < actions.length) current = to;
-        }
+        else if (k === Qt.Key_Left && !inRows && col > 0) current--;
+        else if (k === Qt.Key_Right && !inRows && col < across - 1 && current < actions.length - 1) current++;
+        else if (k === Qt.Key_Up && current > 0 && (inRows || current >= across)) current = !inRows ? current - across : current > actions.length ? current - 1 : lastTile;
+        else if (k === Qt.Key_Down && inRows && current < lastIndex) current++;
+        else if (k === Qt.Key_Down && !inRows && current + across < actions.length) current += across;
+        else if (k === Qt.Key_Down && !inRows && lastIndex >= actions.length) current = actions.length;
         else return;
         event.accepted = true;
     }
@@ -485,19 +483,17 @@ FocusScope {
     Pressable {
         id: updateNote
         visible: power.updateLine !== ""
-        activeFocusOnTab: false
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: hint.top
         anchors.bottomMargin: Theme.s1
         width: parent.width - Theme.s4 * 2
         height: Math.max(Theme.controlMin, Theme.sp(28), noteText.implicitHeight + Theme.s2)
-        label: power.updateLine + ". Press U for Updates"
-        onActivated: power.reviewUpdates("pointer")
+        label: power.updateLine + ". Open Updates"
+        onActivated: power.reviewUpdates(updateNote.activeFocus ? "key" : "pointer")
         Row {
             id: noteText
             anchors.centerIn: parent
             spacing: Theme.s2
-            KeyCap { anchors.verticalCenter: parent.verticalCenter; text: "U" }
             Label {
                 anchors.verticalCenter: parent.verticalCenter
                 text: power.updateLine

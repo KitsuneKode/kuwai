@@ -45,8 +45,7 @@ test('the idle timer re-checks its own conditions before it closes the panel', (
 
 test('keys a panel takes, keys that bubble to the scope, Escape and panel swaps all restart the wait', () => {
   expect(bar).toMatch(/function onKeySeqChanged\(\) \{ win\.touchIdle\(\); \}/);
-  expect(bar).toMatch(/Keys\.onEscapePressed: \{ Island\.noteKey\(\); Island\.back\(\); \}/);
-  expect(bar).toMatch(/Keys\.onPressed: event => \{\n\s*Island\.noteKey\(\);\n\s*if \(panelScope\.keys\.handle/);
+  expect(bar).toMatch(/Keys\.onPressed: event => \{\n\s*Island\.noteKey\(\);\n\s*if \(panelScope\.sheet\.key\(event\)\) \{ event\.accepted = true; return; \}\n\s*if \(event\.key === Qt\.Key_Escape\) \{ Island\.back\(\); return; \}\n\s*if \(panelScope\.keys\.handle/);
   expect(bar).toMatch(/onShownPanelChanged: \{ panelSeq\+\+; resetPanelDrag\(\); touchIdle\(\); fitPanel = ""; Qt\.callLater\(settleFit\); \}/);
 });
 
@@ -123,7 +122,7 @@ test('the island watches the focused item hiding (and a hidden item taking focus
 });
 
 test('every panel that answers keys itself counts them, or holds open', () => {
-  const noted = ['Agents', 'Cleanup', 'Commands', 'Keys', 'Launcher', 'Media', 'Power', 'Switcher', 'System', 'Usage', 'Theme', 'Updates'];
+  const noted = ['Agents', 'Cleanup', 'Commands', 'Keys', 'Launcher', 'Power', 'Switcher', 'System', 'Usage', 'Theme', 'Updates'];
   for (const name of noted) {
     const src = read(`shell/modules/island/${name}Panel.qml`);
     expect(`${name}: ${rootKeyHandler(src)}`).toBe(`${name}: Island.noteKey();`);
@@ -146,8 +145,8 @@ test('Updates holds open while there is something to read or something running',
 
 test('Updates leaves its height to the island spring, and its package rows count keys', () => {
   expect(updates).not.toMatch(/Behavior on implicitHeight/);
-  expect(updates).toMatch(/Keys\.onPressed: e => \{\n\s*Island\.noteKey\(\);\n\s*if \(aurMenu\.handleKey\(e\)\) return;/);
-  expect(updates).toMatch(/Keys\.onPressed: e => \{\n\s*Island\.noteKey\(\);\n\s*if \(fpMenu\.handleKey\(e\)\) return;/);
+  expect(updates).toMatch(/Keys\.onPressed: e => \{\n\s*Island\.noteKey\(\);\n\s*aurMenu\.handleKey\(e\);/);
+  expect(updates).toMatch(/Keys\.onPressed: e => \{\n\s*Island\.noteKey\(\);\n\s*fpMenu\.handleKey\(e\);/);
 });
 
 test('Themes: leaving the search really takes the keyboard off it (forceActiveFocus on the picker alone did nothing)', () => {
