@@ -23,19 +23,15 @@ never guesses a socket the session didn't name.
 from __future__ import annotations
 
 import ctypes
-import ctypes.util
 import json
 import os
 import re
-import shutil
 import socket
 import struct
-import subprocess
 import sys
 import time
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 import kuwai_vinput  # noqa: E402
 
 TERMINAL = re.compile(
@@ -86,14 +82,23 @@ class _Names(ctypes.Structure):
     _fields_ = [(f, ctypes.c_char_p) for f in ("rules", "model", "layout", "variant", "options")]
 
 
+def load_xkbcommon():
+    """By its own name first: asking the linker's cache for it starts a program."""
+    try:
+        return ctypes.CDLL("libxkbcommon.so.0")
+    except OSError:
+        from ctypes.util import find_library
+        path = find_library("xkbcommon")
+        if not path:
+            raise KeymapError("libxkbcommon is not installed") from None
+        return ctypes.CDLL(path)
+
+
 class Xkb:
     """The few libxkbcommon calls this needs, through ctypes."""
 
     def __init__(self, lib=None):
-        path = lib or ctypes.util.find_library("xkbcommon")
-        if not path:
-            raise KeymapError("libxkbcommon is not installed")
-        x = ctypes.CDLL(path)
+        x = ctypes.CDLL(lib) if lib else load_xkbcommon()
         p, u32, i = ctypes.c_void_p, ctypes.c_uint32, ctypes.c_int
         for name, res, args in (
             ("xkb_context_new", p, [i]),
@@ -113,7 +118,7 @@ class Xkb:
             fn = getattr(x, name)
             fn.restype, fn.argtypes = res, args
         self.x = x
-        libc = ctypes.CDLL(ctypes.util.find_library("c"))
+        libc = ctypes.CDLL(None)
         libc.free.argtypes = [p]
         self.free = libc.free
 
@@ -198,7 +203,38 @@ def plan(keymap, group, shift, caps=False, num=False):
     return {"key": key, "group": g, "mods": mods, "locked": locked}
 
 
+def hyprland_socket(env=None):
+    env = os.environ if env is None else env
+    rt, sig = env.get("XDG_RUNTIME_DIR", ""), env.get("HYPRLAND_INSTANCE_SIGNATURE", "")
+    return os.path.join(rt, "hypr", sig, ".socket.sock") if rt and sig and "/" not in sig else None
+
+
+def ask_hyprland(args, timeout):
+    """What hyprctl prints, from Hyprland's own socket; None when it isn't there."""
+    path = hyprland_socket()
+    if not path:
+        return None
+    words = " ".join(a for a in args if a != "-j")
+    try:
+        with socket.socket(socket.AF_UNIX) as sock:
+            sock.settimeout(timeout)
+            sock.connect(path)
+            sock.sendall((("j/" if "-j" in args else "/") + words).encode())
+            parts = []
+            while part := sock.recv(65536):
+                parts.append(part)
+    except (ConnectionError, FileNotFoundError):
+        return None
+    except OSError:
+        return ""
+    return b"".join(parts).decode("utf-8", "replace")
+
+
 def hyprctl(*args, timeout=2.0):
+    said = ask_hyprland(args, timeout)
+    if said is not None:
+        return said or None
+    import subprocess
     try:
         r = subprocess.run(["hyprctl", *args], capture_output=True, text=True, timeout=timeout)
     except (OSError, subprocess.TimeoutExpired):
@@ -266,6 +302,8 @@ def send_hyprland(shift, address):
 
 
 def send_wtype(shift):
+    import shutil
+    import subprocess
     if not shutil.which("wtype"):
         return False
     cmd = ["wtype", "-M", "ctrl"] + (["-M", "shift"] if shift else []) + ["-k", "v"] + (["-m", "shift"] if shift else []) + ["-m", "ctrl"]
@@ -317,7 +355,23 @@ def paste(window_class="", shift=None, address="", env=None, xkb_factory=Xkb, dr
     return EXIT_NO_KEYS, {**report, "via": None}
 
 
+def quick_args(argv):
+    """`--class=C --address=A`, as kuwai-clip calls it; None for anything else."""
+    got = {}
+    for arg in argv:
+        name, eq, value = arg.partition("=")
+        if not eq or name not in ("--class", "--address") or name in got:
+            return None
+        got[name] = value
+    return got
+
+
 def main(argv=None):
+    quick = quick_args(sys.argv[1:] if argv is None else argv)
+    if quick is not None:
+        code, report = paste(quick.get("--class", ""), None, quick.get("--address", ""))
+        print(json.dumps(report))
+        return code
     import argparse
     ap = argparse.ArgumentParser(prog="kuwai-paste", description=__doc__.split("\n\n")[0])
     ap.add_argument("--class", dest="window_class", default="", help="the focused window's class (terminals get Ctrl+Shift+V)")

@@ -275,7 +275,7 @@ def test_a_bad_address_is_never_put_in_the_dispatch(monkeypatch):
 def test_with_no_way_to_send_keys_it_exits_5(monkeypatch):
     calls = []
     monkeypatch.setattr(paste, "hyprctl", fake_hyprctl({}, calls, dispatch_ok=False))
-    monkeypatch.setattr(paste.shutil, "which", lambda name: None)
+    monkeypatch.setattr("shutil.which", lambda name: None)
     code, report = paste.paste("firefox", env={})
     assert code == paste.EXIT_NO_KEYS and report["via"] is None
 
@@ -299,3 +299,40 @@ def test_the_cli_dry_run_prints_a_plan(tmp_path):
     assert r.returncode == 0, r.stderr
     out = json.loads(r.stdout)
     assert out["via"] == "plan" and out["shift"] is True
+
+
+def test_hyprland_is_asked_on_its_own_socket(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    monkeypatch.setenv("HYPRLAND_INSTANCE_SIGNATURE", "s")
+    (tmp_path / "hypr/s").mkdir(parents=True)
+    asked = []
+    with socket.socket(socket.AF_UNIX) as server:
+        server.bind(str(tmp_path / "hypr/s/.socket.sock"))
+        server.listen(1)
+
+        def serve():
+            link, _ = server.accept()
+            with link:
+                asked.append(link.recv(4096))
+                link.sendall(b'{"a": ')
+                link.sendall(b"1}")
+
+        thread = threading.Thread(target=serve, daemon=True)
+        thread.start()
+        assert json.loads(paste.hyprctl("devices", "-j")) == {"a": 1}
+        thread.join(5)
+    assert asked == [b"j/devices"]
+
+
+def test_without_the_socket_hyprctl_is_asked(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    monkeypatch.setenv("HYPRLAND_INSTANCE_SIGNATURE", "s")
+    fake = tmp_path / "hyprctl"
+    fake.write_text('#!/bin/sh\necho "said $*"\n')
+    fake.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}:/usr/bin:/bin")
+    assert paste.hyprctl("devices", "-j") == "said devices -j\n"
+
+
+def test_the_keys_own_arguments_are_read_without_argparse():
+    assert paste.quick_args(["--unknown"]) is None

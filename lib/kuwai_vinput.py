@@ -16,12 +16,9 @@ same (zwp_virtual_keyboard_v1, SeatKeyboard): Hyprland 0.57 moves keyboard
 focus only while the seat has a keyboard, so a panel that asked for it then
 never got it and typing went to the window under it.
 """
-import argparse
 import json
 import os
-import shutil
 import socket
-import subprocess
 import struct
 import sys
 import threading
@@ -241,6 +238,8 @@ KEYMAP_FORMAT_XKB_V1 = 1
 
 
 def us_keymap():
+    import shutil
+    import subprocess
     return subprocess.run([shutil.which("xkbcli") or "/usr/bin/xkbcli", "compile-keymap", "--layout", "us"], capture_output=True, text=True, timeout=5.0, check=True).stdout
 
 
@@ -337,6 +336,7 @@ class SeatPointer:
 
 
 def main(argv=None):
+    import argparse
     ap = argparse.ArgumentParser(description="Virtual pointer helper over explicit Wayland socket.")
     ap.add_argument("--socket", required=True)
     ap.add_argument("--extent-w", type=int, default=1920)
