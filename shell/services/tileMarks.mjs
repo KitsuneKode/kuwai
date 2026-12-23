@@ -169,6 +169,20 @@ export function letterMark(name) {
     return { letter: first.toUpperCase(), tone: LETTER_TONES[sum % LETTER_TONES.length] };
 }
 
+/** @type {Readonly<Record<string, string>>} */
+const SENDERS = Object.freeze({ kuwai: "Settings", alarm: "Alarms", timer: "Timers", reminder: "Reminders", "replay buffer": "Screen Recording",
+    dictation: "Voice commands", usage: "Agent Usage", agent: "Agents", battery: "Battery mode", updates: "Software Update" });
+
+/** @param {unknown} app @returns {Mark} */
+export function senderMark(app) {
+    const said = String(app || "").trim().toLowerCase();
+    const name = SENDERS[said] || Object.keys(ACTIONS).find(k => k.toLowerCase() === said) || "";
+    const known = ACTIONS[name];
+    if (known) return mark(known.icon, known.tone);
+    const l = letterMark(String(app || ""));
+    return { icon: "", tone: l.tone, letter: l.letter, brand: "", plain: false };
+}
+
 /** @param {any} action @returns {string} */
 export function actionAid(action) {
     const known = action && ACTIONS[action.was || action.name];
