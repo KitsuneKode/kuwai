@@ -249,6 +249,54 @@ switch_to() {
     exec "$1/bin/kuwai-shell"
 }
 
+pin_release() {
+    local tmp
+    mkdir -p "$STATE_DIR" || return 1
+    tmp=$(mktemp "$pins.XXXXXXXX") || return 1
+    if { [ ! -e "$pins" ] || cat -- "$pins" > "$tmp"; } &&
+        printf '%s %s\n' "$ref" "$want" >> "$tmp" && mv -fT -- "$tmp" "$pins"; then
+        return 0
+    fi
+    rm -f -- "$tmp"
+    return 1
+}
+
+finish_update() {
+    git -C "$STABLE" branch -f stable-prev "$prev" || {
+        echo "kuwai: couldn't save the rollback point. Run the update again." >&2
+        exit 1
+    }
+    if ! "$STABLE/bin/kuwai-migrations"; then
+        undo_migrations "$prev"
+        undo_release "$prev" "$old_prev" || exit 1
+        rm -f -- "$pending"
+        echo "kuwai: migration failed; rolled back to $prev" >&2
+        exit 1
+    fi
+    git -C "$STABLE" diff --quiet "$prev" HEAD -- systemd || systemctl --user daemon-reload 2>/dev/null
+    echo "kuwai: updated stable to $(git -C "$STABLE" log --oneline -1)"
+    held=$(readlink /usr/local/lib/kuwai/current 2>/dev/null); held=${held#releases/}
+    if [ -n "$held" ] && [ -z "$follow" ] && [ "$held" != "$ref" ]; then
+        echo "kuwai: root's copy (login entry, login screen, alarms, password prompt, update helper) is still $held: kuwai setup --system --tag $ref brings it along"
+    fi
+    if [ "$(cat "$STATE_DIR/channel" 2>/dev/null)" = stable ]; then
+        if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && [ -e "${XDG_RUNTIME_DIR:-}/kuwai/preview-${HYPRLAND_INSTANCE_SIGNATURE}" ]; then
+            "$STABLE/bin/kuwai-preview" off >/dev/null 2>&1 || rm -f -- "${XDG_RUNTIME_DIR}/kuwai/preview-${HYPRLAND_INSTANCE_SIGNATURE}"
+        fi
+        KUWAI_ERRS_BEFORE=$(hyprctl configerrors 2>/dev/null)
+        if ! ( switch_to "$STABLE" ); then
+            unset KUWAI_ERRS_BEFORE
+            undo_migrations "$prev"
+            undo_release "$prev" "$old_prev" || exit 1
+            rm -f -- "$pending"
+            ( switch_to "$STABLE" ) || true
+            echo "kuwai: new shell failed to start; rolled back to $prev" >&2
+            exit 1
+        fi
+    fi
+    rm -f -- "$pending" || exit 1
+}
+
 known_commands() {
     sed -n '/^case \${1:-[a-z]*} in$/,/^esac$/p' "$KUWAI/bin/kuwai" "$KUWAI/bin/kuwai-ctl" \
         | grep -oE '^    [a-z][a-z|-]*\)' | tr -d ' )' | tr '|' '\n' | grep -v '^-' | sort -u
@@ -570,10 +618,32 @@ PY
         ;;
     update-self)
         [ -e "$STABLE/.git" ] || { echo "kuwai: no stable copy at $STABLE" >&2; exit 1; }
-        dirty=$(git -C "$STABLE" status --porcelain 2>/dev/null)
+        git_dir=$(git -C "$STABLE" rev-parse --absolute-git-dir) || exit 1
+        exec {update_lock}<"$git_dir" || exit 1
+        flock -n "$update_lock" || { echo "kuwai: another update is running" >&2; exit 1; }
+        pending="$git_dir/kuwai-update-pending"
+        dirty=$(git -C "$STABLE" status --porcelain 2>/dev/null) || exit 1
         [ -z "$dirty" ] || { echo "kuwai: stable has uncommitted changes; refusing update-self" >&2; exit 1; }
         git -C "$STABLE" remote get-url origin >/dev/null 2>&1 || { echo "kuwai: no origin remote configured in $STABLE" >&2; exit 1; }
-        prev=$(git -C "$STABLE" rev-parse HEAD)
+        prev=$(git -C "$STABLE" rev-parse HEAD) || exit 1
+        if [ -e "$pending" ] || [ -L "$pending" ]; then
+            if [ -L "$pending" ] || [ ! -f "$pending" ] || ! read -r prior target old_prev < "$pending" ||
+               [[ ! $prior =~ ^[a-f0-9]{40}$ || ! $target =~ ^[a-f0-9]{40}$ || ! $old_prev =~ ^(-|[a-f0-9]{40})$ ]] ||
+               ! git -C "$STABLE" merge-base --is-ancestor "$prior" "$target"; then
+                echo "kuwai: couldn't verify the interrupted update. Stable was left alone." >&2
+                exit 1
+            fi
+            if [ "$prev" = "$target" ]; then
+                prev=$prior
+                [ "$old_prev" != - ] || old_prev=""
+                follow=resume ref=""
+                echo "kuwai: finishing the interrupted update"
+                finish_update
+                exit 0
+            fi
+            [ "$prev" = "$prior" ] || { echo "kuwai: stable changed since the interrupted update. Left it alone." >&2; exit 1; }
+            rm -f -- "$pending" || exit 1
+        fi
         follow=""
         [ "${2:-}" = --ref ] && follow=${3:?usage: kuwai update-self [--ref REF]}
         [ -n "${KUWAI_UPDATE_REF:-}" ] && [ -z "$follow" ] && echo "kuwai: KUWAI_UPDATE_REF is ignored now (any program can set it); say kuwai update-self --ref $KUWAI_UPDATE_REF" >&2
@@ -590,7 +660,13 @@ PY
             net_git fetch --quiet --no-tags origin "+refs/tags/$ref:refs/kuwai/release/$ref" || { echo "kuwai: git fetch of $ref failed" >&2; exit 1; }
             [ "$(git -C "$STABLE" rev-parse "refs/kuwai/release/$ref")" = "$want" ] || { echo "kuwai: $ref changed while it was fetched; staying on $prev" >&2; exit 1; }
             pins="$STATE_DIR/release-pins"
-            pinned=$(awk -v t="$ref" '$1 == t { print $2 }' "$pins" 2>/dev/null | tail -n1)
+            pinned=""
+            if [ -e "$pins" ] || [ -L "$pins" ]; then
+                if [ -L "$pins" ] || [ ! -f "$pins" ] || ! pinned=$(awk -v t="$ref" '$1 == t { p=$2 } END { print p }' "$pins"); then
+                    echo "kuwai: couldn't read the record of trusted releases. Stable was left alone." >&2
+                    exit 1
+                fi
+            fi
             if [ -n "$pinned" ] && [ "$pinned" != "$want" ]; then
                 echo "kuwai: release $ref now points somewhere else than when this machine first saw it ($pinned → $want); staying on $prev" >&2
                 exit 1
@@ -609,7 +685,7 @@ PY
                 exit 1
             fi
             rm -rf -- "$keys"
-            [ -n "$pinned" ] || { mkdir -p "$STATE_DIR"; printf '%s %s\n' "$ref" "$want" >> "$pins"; }
+            [ -n "$pinned" ] || pin_release || { echo "kuwai: couldn't save the trusted release. Stable was left alone." >&2; exit 1; }
             git -C "$STABLE" rev-parse --verify -q "refs/tags/$ref" >/dev/null || git -C "$STABLE" update-ref "refs/tags/$ref" "$want"
             target=$(git -C "$STABLE" rev-parse --verify -q "refs/kuwai/release/$ref^{commit}") || { echo "kuwai: $ref is not a commit" >&2; exit 1; }
         fi
@@ -625,34 +701,15 @@ PY
         "$STABLE/bin/kuwai-loadtest" "$target" || { echo "kuwai: upstream shell failed loadtest; staying on $prev" >&2; exit 1; }
         "$STABLE/bin/kuwai-loadtest" "$target" greeter.qml || { echo "kuwai: upstream greeter failed loadtest; staying on $prev" >&2; exit 1; }
         old_prev=$(git -C "$STABLE" rev-parse --verify -q refs/heads/stable-prev)
-        git -C "$STABLE" merge --ff-only --quiet "$target" || { echo "kuwai: cannot fast-forward stable to $ref" >&2; exit 1; }
-        git -C "$STABLE" branch -f stable-prev "$prev" 2>/dev/null || true
-        if ! "$STABLE/bin/kuwai-migrations"; then
-            undo_migrations "$prev"
-            undo_release "$prev" "$old_prev" || exit 1
-            echo "kuwai: migration failed; rolled back to $prev" >&2
+        git -C "$STABLE" merge-base --is-ancestor "$prev" "$target" || { echo "kuwai: cannot fast-forward stable to $ref" >&2; exit 1; }
+        receipt=$(mktemp "$pending.XXXXXXXX") || exit 1
+        if ! printf '%s %s %s\n' "$prev" "$target" "${old_prev:--}" > "$receipt" || ! mv -fT -- "$receipt" "$pending"; then
+            rm -f -- "$receipt"
+            echo "kuwai: couldn't save the rollback point. The update hasn't started." >&2
             exit 1
         fi
-        git -C "$STABLE" diff --quiet "$prev" HEAD -- systemd || systemctl --user daemon-reload 2>/dev/null
-        echo "kuwai: updated stable to $(git -C "$STABLE" log --oneline -1)"
-        held=$(readlink /usr/local/lib/kuwai/current 2>/dev/null); held=${held#releases/}
-        if [ -n "$held" ] && [ -z "$follow" ] && [ "$held" != "$ref" ]; then
-            echo "kuwai: root's copy (login entry, login screen, alarms, password prompt, update helper) is still $held: kuwai setup --system --tag $ref brings it along"
-        fi
-        if [ "$(cat "$STATE_DIR/channel" 2>/dev/null)" = stable ]; then
-            if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && [ -e "${XDG_RUNTIME_DIR:-}/kuwai/preview-${HYPRLAND_INSTANCE_SIGNATURE}" ]; then
-                "$STABLE/bin/kuwai-preview" off >/dev/null 2>&1 || rm -f -- "${XDG_RUNTIME_DIR}/kuwai/preview-${HYPRLAND_INSTANCE_SIGNATURE}"
-            fi
-            KUWAI_ERRS_BEFORE=$(hyprctl configerrors 2>/dev/null)
-            if ! ( switch_to "$STABLE" ); then
-                unset KUWAI_ERRS_BEFORE
-                undo_migrations "$prev"
-                undo_release "$prev" "$old_prev" || exit 1
-                ( switch_to "$STABLE" ) || true
-                echo "kuwai: new shell failed to start; rolled back to $prev" >&2
-                exit 1
-            fi
-        fi ;;
+        git -C "$STABLE" merge --ff-only --quiet "$target" || { echo "kuwai: cannot fast-forward stable to $ref" >&2; exit 1; }
+        finish_update ;;
     look)          shift; exec "$KUWAI/bin/kuwai-look" "$@" ;;
     webapp)        shift; exec "$KUWAI/bin/kuwai-webapp" "$@" ;;
     export)        shift; exec "$KUWAI/bin/kuwai-profile" export "$@" ;;
@@ -660,7 +717,26 @@ PY
     migrations)    shift; exec "$KUWAI/bin/kuwai-migrations" "$@" ;;
     doctor)        shift; exec "$KUWAI/bin/kuwai-doctor" "$@" ;;
     suite)         shift; exec "$KUWAI/bin/kuwai-suite" "$@" ;;
-    start|restart) exec "$KUWAI/bin/kuwai-shell" ;;
+    start) exec "$KUWAI/bin/kuwai-shell" ;;
+    restart)
+        repair=$(timeout -k 1 4 "$KUWAI/bin/kuwai-settings" recover 2>/dev/null) || repair=unchanged
+        "$KUWAI/bin/kuwai-shell" || exit $?
+        case $repair in
+            restored) message="Your last saved settings were restored. The damaged copy was kept." ;;
+            defaults) message="Using defaults. The damaged settings were kept." ;;
+            unchanged) message="Settings were left unchanged because they couldn't be read." ;;
+            *) message="" ;;
+        esac
+        main=$(timeout 1 systemctl --user show -p MainPID --value kuwai-shell.service 2>/dev/null)
+        owner=$(timeout 1 busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus GetConnectionUnixProcessID s org.freedesktop.Notifications 2>/dev/null | awk '{print $2}')
+        if [ -z "$owner" ]; then
+            message="${message:+$message }Notifications are unavailable."
+        elif [[ "$main" =~ ^[1-9][0-9]*$ ]] && [ "$owner" != "$main" ]; then
+            message="${message:+$message }Notifications are going to another app."
+        fi
+        timeout 2 "$KUWAI/bin/kuwai-notify" -t "The island is back" "$message" >/dev/null 2>&1 ||
+            timeout 2 hyprctl notify -1 5000 0 "The island is back. $message" >/dev/null 2>&1 || true
+        ;;
     stop)          systemctl --user stop kuwai-shell.service kuwai-shell-broken.service 2>/dev/null
                    for pid in $(qs list -p "$SHELL_DIR" --json 2>/dev/null | jq -r ".[].pid"); do kill -9 "$pid"; done ;;
     status)        exec systemctl --user status kuwai-shell.service --no-pager ;;

@@ -461,6 +461,11 @@ export function createRegistry() {
         return JSON.stringify([row.handle, row.ref, row.rawPanel, row.rawName, row.confirm, row.secret, row.actions]);
     }
 
+    function approvalText(value = "") {
+        return value.replace(/[\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/g,
+            ch => "\\u" + ch.charCodeAt(0).toString(16).padStart(4, "0"));
+    }
+
     /** @param {any[]} steps */
     function prepare(steps) {
         if (!Array.isArray(steps) || !steps.length || steps.length > 12) return { ok: false, error: "bad_args" };
@@ -485,8 +490,8 @@ export function createRegistry() {
                 else summary += " " + JSON.stringify(input);
             }
             targets.push({
-                identity: identity(row), target: row.rawName, ref: row.ref, confirmText: row.confirm,
-                summary,
+                identity: identity(row), target: approvalText(row.rawName), ref: row.ref,
+                confirmText: approvalText(row.confirm), summary: approvalText(summary),
             });
         }
         return { ok: true, targets };

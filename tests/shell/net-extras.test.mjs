@@ -22,3 +22,18 @@ test('a network with no internet, or a sign-in page, is never "Back online"', ()
   expect(news('limited', 'limited')).toBe(null);
   expect([trouble('full'), trouble('limited'), trouble('portal')]).toEqual(['', 'no internet', 'needs a sign-in']);
 });
+
+import { functions } from "../helpers/qml.mjs";
+
+test("a missing network service cannot announce a second outage or premature recovery", () => {
+  const events = [];
+  const state = { NetworkConnectivity: { Unknown: -1, Full: 1, Limited: 2, Portal: 3 },
+    Networking: { connectivity: -1 }, onlineKnown: false, armed: true, Net: { news },
+    Theme: {}, show(event) { events.push(event.label); } };
+  const service = functions("shell/services/Moments.qml", ["netSeen"], state);
+  for (const c of [-1, 1, 0, -1, 0, 0, 1, 1]) {
+    state.Networking.connectivity = c;
+    service.netSeen();
+  }
+  expect(events).toEqual(["Offline", "Back online"]);
+});

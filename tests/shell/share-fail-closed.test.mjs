@@ -73,3 +73,31 @@ describe("the Today row names an event only as the privacy rules allow", () => {
     expect(named({ title: "Reset bank password" }, ctx)).toBe("Busy");
   });
 });
+
+import { functions } from "../helpers/qml.mjs";
+
+test("losing a known share state hides previews until a new clear reading", () => {
+  const scope = { SessionState: { values: { sharing: "0" } }, dndMute: false, shareKnown: false };
+  const { syncShare } = functions("shell/services/Notifs.qml", ["syncShare"], scope);
+  syncShare();
+  expect(scope.shareKnown).toBe(true);
+  for (const reading of [undefined, "", "?", "false"]) {
+    scope.SessionState.values.sharing = reading;
+    syncShare();
+    expect(scope.shareKnown).toBe(false);
+    scope.SessionState.values.sharing = "0";
+    syncShare();
+    expect(scope.shareKnown && !scope.dndMute).toBe(true);
+  }
+  expect(src("services/SessionState.qml")).toContain('onLoadFailed: root.snapshot = ""');
+});
+
+test("a delayed unmute cannot clear a newer share or an unknown state", () => {
+  const code = src("services/NotifsIpc.qml").match(/function setDndMute\(on: bool\): void \{([\s\S]*?)\n        \}/)[1];
+  const set = new Function("ipc", "SessionState", "on", code);
+  for (const sharing of ["1", undefined, "0"]) {
+    const ipc = { notifs: { dndMute: true, shareKnown: true } };
+    set(ipc, { values: { sharing } }, false);
+    expect(ipc.notifs.dndMute).toBe(sharing !== "0");
+  }
+});

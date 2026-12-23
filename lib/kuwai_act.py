@@ -12,6 +12,7 @@ import json
 import os
 import re
 import secrets
+import stat
 import sys
 import time
 from collections import deque
@@ -211,10 +212,14 @@ class Store:
         self.rate_path = self.dir / "act" / "rate.json"
 
     def _ensure(self):
-        for d in (self.dir, self.dir / "act", self.plans):
-            d.mkdir(parents=True, exist_ok=True)
+        self.dir.mkdir(mode=0o700, parents=True, exist_ok=True)
         for d in (self.dir / "act", self.plans):
-            os.chmod(d, 0o700)
+            d.mkdir(mode=0o700, exist_ok=True)
+            fd = os.open(d, os.O_DIRECTORY | os.O_RDONLY | os.O_NOFOLLOW)
+            try:
+                os.fchmod(fd, 0o700)
+            finally:
+                os.close(fd)
 
     def _write(self, path, doc):
         self._ensure()
@@ -232,8 +237,13 @@ class Store:
 
     def _read(self, path, default=None):
         try:
-            return json.loads(path.read_text())
-        except (OSError, ValueError):
+            fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+            with os.fdopen(fd, "rb") as stream:
+                info = os.fstat(fd)
+                if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+                    return default
+                return json.load(stream)
+        except (OSError, ValueError, RecursionError):
             return default
 
     @contextmanager
@@ -253,7 +263,23 @@ class Store:
     def load_plan(self, plan_id):
         if not isinstance(plan_id, str) or not PLAN_ID.fullmatch(plan_id):
             return None
-        return self._read(self.plans / (plan_id + ".json"))
+        plan = self._read(self.plans / (plan_id + ".json"))
+        if isinstance(plan, dict) and plan.get("v") == PLAN_VERSION and plan.get("plan_id") == plan_id:
+            return plan
+        return None
+
+    def claim(self, plan_id, now_ms):
+        with self.locked():
+            plan = self.load_plan(plan_id)
+            if plan is None:
+                raise ActError("no_such_plan")
+            if plan.get("status") != "planned":
+                raise ActError("already_applied")
+            created = plan.get("created_ms")
+            if type(created) is not int or not 0 <= now_ms - created <= PLAN_TTL_MS:
+                raise ActError("expired")
+            self.save_plan(dict(public_plan(plan), status="applying"))
+            return plan
 
     def _prune(self):
         try:
@@ -276,7 +302,8 @@ class Store:
             d = self._read(p)
             if isinstance(d, dict):
                 out.append(d)
-        out.sort(key=lambda d: d.get("updated_ms", d.get("created_ms", 0)), reverse=True)
+        out = [d for d in out if d.get("v") == PLAN_VERSION and type(d.get("updated_ms", d.get("created_ms"))) is int]
+        out.sort(key=lambda d: d.get("updated_ms", d.get("created_ms")), reverse=True)
         return out[:n]
 
     def _entries(self, path):
@@ -314,10 +341,14 @@ class Store:
 
     def leases(self):
         d = self._read(self.leases_path, {})
-        rows = d.get("leases") if isinstance(d, dict) else None
+        rows = d.get("leases") if isinstance(d, dict) and d.get("v") == 1 else None
         if not isinstance(rows, list):
             return []
         return [row for row in rows if isinstance(row, dict) and type(row.get("expires_ms")) is int
+                and type(row.get("granted_ms")) is int and 0 < row["expires_ms"] - row["granted_ms"] <= LEASE_MAX_S * 1000
+                and isinstance(row.get("id"), str) and re.fullmatch("[0-9a-f]{8}", row["id"])
+                and isinstance(row.get("principal"), str) and AGENT_NAME.fullmatch(row["principal"])
+                and type(row.get("fails")) is int and row["fails"] >= 0 and type(row.get("paused")) is bool
                 and isinstance(row.get("scope"), list)]
 
     def save_leases(self, leases):
@@ -337,7 +368,7 @@ def valid_principal(p):
 
 def live_lease(store, principal, now_ms, scope="nav"):
     for l in store.leases():
-        if l.get("principal") == principal and scope in (l.get("scope") or []) and l["expires_ms"] > now_ms:
+        if l.get("principal") == principal and scope in (l.get("scope") or []) and l["granted_ms"] <= now_ms < l["expires_ms"]:
             return l
     return None
 
@@ -633,10 +664,14 @@ def make_plan(request, desk, apps, store=None, now_ms=None):
         raise ActError("too_many_steps")
     now_ms = desk["taken_at_ms"] if now_ms is None else now_ms
     origin = bind_origin(request.get("origin"), desk)
+    lease_id = request.get("lease")
+    if principal.startswith("agent:") and lease_id is None:
+        lease = live_lease(store, principal, now_ms) if store else None
+        lease_id = (lease or {}).get("id", "")
     out = []
     for i, s in enumerate(steps):
         try:
-            why = policy(_step_action(s), principal, desk, bool(request.get("wake")), store, now_ms)
+            why = policy(_step_action(s), principal, desk, bool(request.get("wake")), store, now_ms, lease_id)
             if why:
                 raise ActError(why)
             rs = resolve_step(s, desk, origin, apps)
@@ -661,6 +696,8 @@ def make_plan(request, desk, apps, store=None, now_ms=None):
         "status": "planned",
         "request": {k: v for k, v in request.items() if k in ("v", "principal", "steps", "wake", "ref")},
     }
+    if principal.startswith("agent:") and plan["tier"] >= 1:
+        plan["request"]["lease"] = lease_id
     plan["hash"] = digest({"p": principal, "o": {k: origin.get(k) for k in ("monitor", "workspace", "window")},
                            "s": [(s["action"], s["resolved"]) for s in out]})
     return plan
@@ -1002,18 +1039,16 @@ class Executor:
 
     def apply(self, plan_id):
         t0 = self.b.now()
-        plan = self.store.load_plan(plan_id)
-        if plan is None:
-            raise ActError("no_such_plan")
-        if plan.get("status") != "planned":
-            self._audit_plan(plan, "already_applied")
-            raise ActError("already_applied")
-        if self.b.wall_ms() - int(plan.get("created_ms", 0)) > PLAN_TTL_MS:
-            self._audit_plan(plan, "expired")
-            raise ActError("expired")
+        try:
+            plan = self.store.claim(plan_id, self.b.wall_ms())
+        except ActError as e:
+            self._audit_plan(self.store.load_plan(plan_id), e.code)
+            raise
         desk = self.desk()
         apps = self.apps()
         req = dict(plan["request"])
+        if plan["principal"].startswith("agent:") and plan["tier"] >= 1:
+            req.setdefault("lease", "")
         req["origin"] = {k: plan["origin"].get(k) for k in ("monitor", "workspace", "workspace_n", "window", "at_ms", "rev")}
         try:
             fresh = make_plan(req, desk, apps, self.store, self.b.wall_ms())
@@ -1040,10 +1075,13 @@ class Executor:
         why = self._rate(plan["principal"], cost)
         if why:
             err = ActError(why).doc()
+            self._finish(plan, "refused", [], desk, t0, error=err)
             return self._result(plan, "refused", [], t0, error=err)
         before = {"shown": deskmod.shown(desk), "focus": dict(desk["focus"])}
         plan["before"] = before
         effects = _Effects(self, plan)
+        if plan["principal"].startswith("agent:") and plan["tier"] >= 1:
+            effects.lease_id = req["lease"]
         undo_steps = []
         receipts = []
         status = "done"

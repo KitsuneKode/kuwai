@@ -7,7 +7,11 @@
 //   import "../../services/links.mjs" as Links
 //   if (Links.safeLink(url)) Qt.openUrlExternally(url)
 /** @param {unknown} url */
-export function safeLink(url) { return /^(https?:\/\/|mailto:)/i.test(String(url || "").trim()); }
+export function safeLink(url) {
+    if (typeof url !== "string" || /[\x00-\x1f\x7f-\x9f\\\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069]/.test(url)) return false;
+    const link = url.trim();
+    return !/\s/.test(link) && /^(?:https?:\/\/[^/?#]+|mailto:.+)/i.test(link);
+}
 
 // The link if it may be opened, else "" (for a button's `enabled`).
 /** @param {unknown} url */

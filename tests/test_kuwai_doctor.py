@@ -315,3 +315,14 @@ def test_ssh_agent_none_is_ok(tmp_path):
 def test_ssh_agent_stale_socket_is_not_a_listener(tmp_path):
     path = ".1password/agent.sock"
     assert ssh_check(tmp_path, "1password", path, path, listening=False)["status"] == "warn"
+
+
+def test_recheck_recognizes_returning_audio_and_portal_services(tmp_path):
+    env = world(tmp_path)
+    manager = tmp_path / "bin/systemctl"
+    units = ("pipewire.service", "xdg-desktop-portal.service", "xdg-desktop-portal-hyprland.service")
+    for running in (False, True, False, True):
+        fake(manager, 'case "$2" in is-active) exit ' + ("0" if running else "3") + ';; cat) exit 0;; *) exit 1;; esac')
+        data = json.loads(doctor(env, "--json").stdout)
+        results = {c["id"]: c["status"] for c in data["checks"]}
+        assert [results[k] for k in units] == ["ok" if running else "warn"] * len(units)

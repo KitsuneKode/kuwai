@@ -55,10 +55,8 @@ Singleton {
         target: SessionState
         function syncShare() {
             const sharing = SessionState.values.sharing;
-            if (sharing === "0" || sharing === "1") {
-                root.dndMute = sharing === "1";
-                root.shareKnown = true;
-            }
+            if (sharing === "0" || sharing === "1") root.dndMute = sharing === "1";
+            root.shareKnown = sharing === "0" || sharing === "1";
         }
         function onValuesChanged() { syncShare(); }
         Component.onCompleted: syncShare()

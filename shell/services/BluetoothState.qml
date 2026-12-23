@@ -145,15 +145,12 @@ Singleton {
         syncScan();
     }
     function syncScan() {
-        if (!adapter) return;
-        if (!wantScan) {
+        if (!adapter || !wantScan) {
             retryScan.stop();
             scanTimeout.stop();
             pendingStart = false;
-            if (adapter.discovering) {
-                ownedStart = false;
-                adapter.discovering = false;
-            }
+            if (!adapter || adapter.discovering) ownedStart = false;
+            if (adapter && adapter.discovering) adapter.discovering = false;
             return;
         }
         if (!adapter.discovering) {

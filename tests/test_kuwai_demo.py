@@ -3,6 +3,7 @@ puts the real agents back, at the end or on Ctrl+C. Driven against a stand-in `q
 each call, so no shell, pane or hook is touched."""
 import json
 import os
+import select
 import signal
 import subprocess
 import time
@@ -22,7 +23,7 @@ printf '%s\\n' "$*" >> {log}
     (bin_ / "hyprctl").write_text('#!/bin/sh\necho \'[{"name": "DP-3", "focused": true}]\'\n')
     for f in bin_.iterdir():
         f.chmod(0o755)
-    env = {**os.environ, "PATH": f"{bin_}:{os.environ['PATH']}", "KUWAI_SHELL": str(tmp_path / "shell"), "KUWAI_DEMO_PACE": "0.01"}
+    env = {"HOME": str(tmp_path), "PATH": f"{bin_}:/usr/bin:/bin", "KUWAI_SHELL": str(tmp_path / "shell"), "KUWAI_DEMO_PACE": "0.01"}
     return env, log
 
 
@@ -52,13 +53,26 @@ def test_the_tour_tells_its_story_and_cleans_up(tmp_path):
 
 def test_ctrl_c_still_puts_everything_back(tmp_path):
     env, log = stage(tmp_path)
-    env["KUWAI_DEMO_PACE"] = "1"
-    p = subprocess.Popen([str(ROOT / "bin/kuwai-demo")], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
-    time.sleep(1.5)
-    p.send_signal(signal.SIGINT)
-    p.wait(timeout=10)
+    sleeper = tmp_path / "bin/sleep"
+    sleeper.write_text("#!/bin/sh\necho ready\nexec /usr/bin/sleep 30\n")
+    sleeper.chmod(0o700)
+    with subprocess.Popen(["env", "--default-signal=INT", ROOT / "bin/kuwai-demo"], env=env,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True) as p:
+        try:
+            output = b""
+            deadline = time.monotonic() + 10
+            while b"ready\n" not in output:
+                assert select.select([p.stdout], [], [], max(0, deadline - time.monotonic()))[0]
+                chunk = os.read(p.stdout.fileno(), 4096)
+                assert chunk
+                output += chunk
+            os.killpg(p.pid, signal.SIGINT)
+            assert p.wait(timeout=5) == 130
+        finally:
+            if p.poll() is None:
+                os.killpg(p.pid, signal.SIGKILL)
     tests = [l.split(" call test ", 1)[1] for l in calls(log) if " call test " in l]
-    assert tests[-1] == "clear"
+    assert len(tests) == 3 and tests[0] == tests[-1] == "clear" and tests[1].startswith("feed ")
 
 
 def test_it_waits_for_the_lock_and_for_a_shell(tmp_path):

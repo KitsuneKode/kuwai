@@ -12,6 +12,7 @@ import re
 import select
 import socket
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 
@@ -20,7 +21,33 @@ import kuwai_desk as deskmod
 SOCK_TIMEOUT_S = 2.0
 IPC_TIMEOUT_S = 5.0
 TOOL_TIMEOUT_S = 2.0
-VOLUME_RE = re.compile(r"Volume:\s*([0-9.]+)(\s*\[MUTED\])?")
+MAX_REPLY = 4 * 1024 * 1024
+VOLUME_RE = re.compile(r"Volume:\s*([0-9]{1,3}(?:\.[0-9]+)?)(\s*\[MUTED\])?\s*")
+
+
+def helper_reply(argv, env, timeout):
+    deadline = time.monotonic() + timeout
+    try:
+        with subprocess.Popen(argv, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL) as process:
+            try:
+                data = bytearray()
+                while True:
+                    left = deadline - time.monotonic()
+                    if left <= 0 or not select.select([process.stdout], [], [], left)[0]:
+                        return 127, ""
+                    chunk = os.read(process.stdout.fileno(), 65536)
+                    if not chunk:
+                        code = process.wait(timeout=max(0, deadline - time.monotonic()))
+                        return code, data.decode("utf-8")
+                    if len(data) + len(chunk) > MAX_REPLY:
+                        return 127, ""
+                    data.extend(chunk)
+            finally:
+                if process.poll() is None:
+                    process.kill()
+    except (OSError, subprocess.TimeoutExpired, UnicodeDecodeError):
+        return 127, ""
 
 
 def _home(env):
@@ -109,16 +136,24 @@ def cached_apps(env, cache_path):
     marks = _dir_marks(env)
     try:
         doc = json.loads(Path(cache_path).read_text())
-        if doc.get("v") == 1 and doc.get("marks") == {k: v for k, v in marks.items()}:
-            return doc["apps"]
+        apps = doc.get("apps")
+        if (doc.get("v") == 1 and doc.get("marks") == marks and isinstance(apps, list)
+                and all(isinstance(a, dict) and all(isinstance(a.get(k), str) for k in ("id", "name", "startup_class"))
+                        and deskmod.DESKTOP_ID.fullmatch(a["id"]) for a in apps)):
+            return apps
     except (OSError, ValueError, AttributeError, KeyError):
         pass
     apps = scan_apps(env)
     try:
-        Path(cache_path).parent.mkdir(parents=True, exist_ok=True)
-        tmp = Path(str(cache_path) + ".new")
-        tmp.write_text(json.dumps({"v": 1, "marks": marks, "apps": apps}))
-        os.replace(tmp, cache_path)
+        folder = Path(cache_path).parent
+        folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        fd, name = tempfile.mkstemp(dir=folder)
+        try:
+            with os.fdopen(fd, "w") as tmp:
+                json.dump({"v": 1, "marks": marks, "apps": apps}, tmp)
+            os.replace(name, cache_path)
+        finally:
+            Path(name).unlink(missing_ok=True)
     except OSError:
         pass
     return apps
@@ -271,27 +306,19 @@ class LiveBackend:
         return e
 
     def ipc(self, target, fn, *args):
-        try:
-            r = subprocess.run(["qs", "ipc", "-p", str(self.shell_dir()), "call", str(target), str(fn)] + [str(a) for a in args],
-                               env=self._env(), capture_output=True, text=True, timeout=IPC_TIMEOUT_S)
-        except (OSError, subprocess.TimeoutExpired):
-            return False, ""
-        return r.returncode == 0, r.stdout
+        argv = ["qs", "ipc", "-p", str(self.shell_dir()), "call", str(target), str(fn), *map(str, args)]
+        code, out = helper_reply(argv, self._env(), IPC_TIMEOUT_S)
+        return code == 0, out
 
     def shell_running(self):
         return read_json(self.rt / "kuwai" / "session.json") is not None
 
     def _tool(self, argv):
-        try:
-            r = subprocess.run(argv, env=self._env(), capture_output=True, text=True, timeout=TOOL_TIMEOUT_S,
-                               stdin=subprocess.DEVNULL)
-        except (OSError, subprocess.TimeoutExpired):
-            return 127, ""
-        return r.returncode, r.stdout
+        return helper_reply(argv, self._env(), TOOL_TIMEOUT_S)
 
     def volume(self):
         code, out = self._tool(["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"])
-        m = VOLUME_RE.search(out) if code == 0 else None
+        m = VOLUME_RE.fullmatch(out) if code == 0 else None
         if not m:
             return None
         return {"level": int(round(float(m.group(1)) * 100)), "muted": bool(m.group(2))}

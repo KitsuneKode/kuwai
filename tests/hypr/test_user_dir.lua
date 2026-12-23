@@ -18,5 +18,15 @@ assert(K.hypr == K.config_home .. '/hypr', "HyDE's ~/.config/hypr stays where Hy
 KUWAI_USER_DIR = nil
 package.loaded['kuwai.core'] = nil
 assert(require('kuwai.core').user_dir == K.config_home .. '/hypr', 'an older entry keeps ~/.config/hypr')
+local broken = K.user_dir .. "/user.lua"
+local function replace(text)
+    local file = assert(io.open(broken, "w"))
+    file:write(text)
+    file:close()
+end
+replace("local setting = {")
+assert(not K.load_user("user.lua") and #K.errors == 1)
+replace("return true")
+assert(K.load_user("user.lua"))
 os.execute('rm -rf ' .. dir)
 print('user dir fixtures pass')

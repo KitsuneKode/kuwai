@@ -136,3 +136,18 @@ test("DisplayView shares Bluetooth search matching, refreshes PowerMode on open,
   expect(readFileSync(resolve(root, "shell/services/NotifsCenter.qml"), "utf8")).toContain("const sameScreen = !screenName || screenName === (Island.hostsCenter ? Island.screen : n.centerScreen);");
   expect(linkedSrc).toContain("index < lb.owner.length ? lb.owner[index] : -1");
 });
+
+test("losing the adapter cancels its scan timers before a replacement starts", () => {
+  const timer = () => ({ running: true, stop() { this.running = false; }, restart() { this.running = true; } });
+  const state = { adapter: null, wantScan: false, pendingStart: true, ownedStart: true,
+    retryCount: 3, hasNamedNearby: false, retryScan: timer(), scanTimeout: timer() };
+  const scan = functions("shell/services/BluetoothState.qml", ["syncScan"], state);
+  scan.syncScan();
+  expect([state.retryScan.running, state.scanTimeout.running, state.pendingStart, state.ownedStart]).toEqual([false, false, false, false]);
+  state.adapter = { discovering: false };
+  state.wantScan = true;
+  scan.syncScan();
+  expect(state.adapter.discovering).toBe(true);
+  expect(state.retryCount).toBe(0);
+  expect(state.scanTimeout.running).toBe(true);
+});

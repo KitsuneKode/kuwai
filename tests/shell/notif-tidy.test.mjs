@@ -123,3 +123,23 @@ describe('preview: a newsletter body reads as its words', () => {
     expect(preview('')).toBe('');
   });
 });
+
+import { functions } from "../helpers/qml.mjs";
+
+test("a burst of 500 settled messages releases old senders and caps the history", () => {
+  const state = { items: [], perApp: 50, maxItems: 200, liveMax: 24, peek: null, peekQueue: [], Tidy: { pastLive } };
+  const { trim } = functions("shell/services/Notifs.qml", ["trim"], state);
+  let destroyed = 0, released = 0;
+  for (let i = 0; i < 500; i++) {
+    state.items.unshift(n({ app: "Chat " + (i % 5), title: String(i),
+      notification: { dismiss() { released++; } },
+      destroy() { destroyed++; },
+      letGo() { this.notification.dismiss(); this.notification = null; },
+    }));
+    trim();
+  }
+  expect(state.items).toHaveLength(200);
+  expect(state.items[0].title).toBe("499");
+  expect(state.items.filter(i => i.notification)).toHaveLength(24);
+  expect([destroyed, released]).toEqual([300, 476]);
+});
