@@ -275,7 +275,7 @@ Flickable {
                             onClicked: picker.toggleFav(picker.current)
                             onChangeRequested: (value, details) => picker.refocus(details)
                         }
-                        KeyCap { anchors.verticalCenter: parent.verticalCenter; text: "Ctrl+D" }
+                        KeyCap { visible: favBtn.width + parent.spacing + width <= parent.parent.width; anchors.verticalCenter: parent.verticalCenter; text: "Ctrl+D" }
                     }
                     Ui.Button {
                         visible: picker.mode === "lock" && !!preview.it
