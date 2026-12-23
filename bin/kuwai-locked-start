@@ -10,7 +10,7 @@ FIRST=$RUN/first-lock-$SIG
 SHELL_DIR=$(dirname "$HERE")/shell
 
 exec {idle}<> <(:)
-nap() { read -r -t "$1" -u "$idle"; }
+nap() { read -r -t "$1" -u "$idle" || :; }
 tell() { [ -p "$FIFO" ] && printf '%s\n' "$1" 1<>"$FIFO"; }
 mark() {
     local up

@@ -291,7 +291,7 @@ def test_the_shell_does_not_call_it_an_automatic_login(root):
     root.run("on")
     ns = {"__name__": "account", "__file__": str(REPO / "bin/kuwai-account")}
     exec(compile((REPO / "bin/kuwai-account").read_text(), "kuwai-account", "exec"), ns)
-    ns["ETC"] = str(root.sys / "etc")
+    ns.update(ETC=str(root.sys / "etc"), USER="me")
     assert ns["autologin"]({}) == {"on": False, "where": "locked"}
     root.config.write_text(root.config.read_text().replace("session-start --locked", "session-start"))
     assert ns["autologin"]({})["on"] is True
