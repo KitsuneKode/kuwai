@@ -5,7 +5,7 @@
 - **Arch Linux** with systemd user sessions.
 - **Hyprland 0.57 or newer** (Lua configuration). `install.sh` refuses older versions.
 - **Core packages** listed in [packages/core.txt](../../packages/core.txt) and fonts in [packages/fonts.txt](../../packages/fonts.txt) (`inter-font`, `ttf-nerd-fonts-symbols`).
-- **Optional packages** in [packages/optional.txt](../../packages/optional.txt) add screenshot annotation (`satty`), OCR (`tesseract`), live wallpapers (`mpv`, `mpvpaper`), external monitor brightness (`ddcutil`), Wi-Fi (`networkmanager`), Bluetooth (`bluez-utils`), GitHub/Gmail feeds (`github-cli`, `libsecret`), Cleanup (`ripgrep`), and the fallback bar (`waybar`). The fallback lock and idle daemon (`hyprlock`, `hypridle`) are core: sleep waits for a lock screen, and they are the one when the shell is down.
+- **Optional packages** in [packages/optional.txt](../../packages/optional.txt) add palette extraction and app theming (`matugen`, `qt6ct`, `adw-gtk-theme`), screen recording (`gpu-screen-recorder`, `wf-recorder`), screenshot annotation (`satty`), OCR (`tesseract`), live wallpapers (`mpv`, `mpvpaper`), external monitor brightness (`ddcutil`), Wi-Fi (`networkmanager`), Bluetooth (`bluez-utils`), GitHub/Gmail feeds (`github-cli`, `libsecret`), Cleanup (`ripgrep`), and the fallback bar (`waybar`). The fallback lock and idle daemon (`hyprlock`, `hypridle`) are core: sleep waits for a lock screen, and they are the one when the shell is down.
 
 ## Installing a signed release
 
@@ -56,11 +56,12 @@ What `install.sh` puts in place:
 
 1. Clones the `stable` branch into `~/.local/share/kuwai` (independent of your working clone).
 2. Records the original state of every file and user unit it replaces under `~/.local/state/kuwai/original/`.
-3. Writes `~/.config/kuwai/hypr/hyprland.lua` and creates empty `monitors.lua` and `user.lua` beside it if missing (never overwritten). `~/.config/hypr` is untouched.
-4. Symlinks `~/.local/bin/kuwai` to `~/.local/share/kuwai/bin/kuwai`.
-5. Links user systemd units (`kuwai-shell.service`, `kuwai-shell-broken.service`, `kuwai-sleepguard.service`, `kuwai-auth.service`, `kuwai-wallpaper.service`, `kuwai-backup.service`, `kuwai-backup.timer`, plus opt-in `kuwai-clipboard.service` and `kuwai-feeds.service`).
-6. Installs the **kuwai** login session entry (`sudo /usr/local/lib/kuwai/current/system/session`) and pins the polkit password prompt (`kuwai auth pin`) from root's checked copy when run interactively; without that copy it says how to get it.
-7. Downloads the first wallpaper from `themes/kuwai-night/wallpapers.tsv` (verified by checksum) when no wallpaper or HyDE setup is present.
+3. Runs pending migrations and links or seeds kuwai's default configs from `home/` (such as Kitty, mpv, Fastfetch, GTK/Qt, and browser flags) without overwriting your edits.
+4. Writes `~/.config/kuwai/hypr/hyprland.lua` and creates empty `monitors.lua` and `user.lua` beside it if missing (never overwritten). `~/.config/hypr` is untouched.
+5. Symlinks `~/.local/bin/kuwai` to `~/.local/share/kuwai/bin/kuwai`.
+6. Links user systemd units (`kuwai-shell.service`, `kuwai-shell-broken.service`, `kuwai-sleepguard.service`, `kuwai-auth.service`, `kuwai-screentime.service`, `kuwai-wallpaper.service`, `kuwai-backup.service`, `kuwai-backup.timer`, `kuwai-hotwatch.service`, `kuwai-hotwatch.timer`, `kuwai-notify-wait.service`, plus opt-in `kuwai-clipboard.service` and `kuwai-feeds.service`).
+7. Installs the **kuwai** login session entry (`sudo /usr/local/lib/kuwai/current/system/session`) and pins the polkit password prompt (`kuwai auth pin`) from root's checked copy when run interactively; without that copy it says how to get it.
+8. Downloads the first wallpaper from `themes/kuwai-night/wallpapers.tsv` (verified by checksum) when no wallpaper or HyDE setup is present.
 
 Log out and choose **kuwai** on your display manager, or start it from a TTY with `kuwai-session`.
 
@@ -90,13 +91,14 @@ For a quick first login and a local-only hardware preview, see the
 
 ## Optional root integrations
 
-All of them run only from root's checked copy, check it again first, and are reversible with `--undo`:
+All of them run only from root's checked copy and check it again first; the four `install` scripts below are reversible with `--undo`:
 
 ```sh
-sudo /usr/local/lib/kuwai/current/greeter/install   # greetd login screen (--code updates its root copy; --undo restores the previous login)
-sudo /usr/local/lib/kuwai/current/system/install    # kuwai-wake RTC alarm wake helper (--undo removes it)
-kuwai update install-helper                          # /usr/local/lib/kuwai/kuwai-update-root for Software Update, from root's copy (--trust-clone: from your clone, before root has a release)
+sudo /usr/local/lib/kuwai/current/greeter/install           # greetd login screen (--code updates its root copy; --undo restores the previous login)
+sudo /usr/local/lib/kuwai/current/system/tune/install       # boot, memory, power, and network tuning (--list to inspect, --undo removes it)
+sudo /usr/local/lib/kuwai/current/system/install            # kuwai-wake RTC alarm wake helper (--undo removes it)
 sudo /usr/local/lib/kuwai/current/system/plymouth/install   # boot splash theme (see boot.md; --dry-run first, --undo removes it)
+kuwai update install-helper                                 # /usr/local/lib/kuwai/kuwai-update-root for Software Update (--trust-clone: from a clone before root has a release)
 ```
 
 `greeter/install` writes a receipt the first time (`/var/lib/kuwai-greeter/original/receipt`, root's, `0600`): the files it replaced, the digest of each kept copy, and the login manager that was on. `--undo` restores only what that receipt lists, from copies that still match it. An install from before receipts has none: `--undo` then records what is kept, but only when every folder down to the kept copies, and each copy, is root's alone; otherwise it restores nothing.
@@ -145,8 +147,10 @@ run `bin/kuwai-sandbox-session start --worktree "$PWD" --monitors dual`.
 
 ## Uninstalling
 
+From your installed stable checkout (works offline), or `./install.sh --uninstall` from a clone:
+
 ```sh
-./install.sh --uninstall
+~/.local/share/kuwai/install.sh --uninstall
 ```
 
 This restores the files and systemd unit states captured before the first install. Your `~/.config/kuwai` settings and notes are kept. To remove the remaining pieces completely:
@@ -155,7 +159,9 @@ This restores the files and systemd unit states captured before the first instal
 rm -rf ~/.local/share/kuwai
 sudo /usr/local/lib/kuwai/current/system/session --undo
 kuwai auth unpin
-sudo /usr/local/lib/kuwai/current/greeter/install --undo   # if installed
-sudo /usr/local/lib/kuwai/current/system/install --undo    # if installed
-sudo rm -rf /usr/local/lib/kuwai                            # root's copy, last
+sudo /usr/local/lib/kuwai/current/greeter/install --undo           # if installed
+sudo /usr/local/lib/kuwai/current/system/tune/install --undo       # if installed
+sudo /usr/local/lib/kuwai/current/system/install --undo            # if installed
+sudo /usr/local/lib/kuwai/current/system/plymouth/install --undo   # if installed
+sudo rm -rf /usr/local/lib/kuwai                                   # root's copy, last
 ```

@@ -214,17 +214,14 @@ hypr_version() {
 hyde_report() {
     step "HyDE (optional)"
     if hyde_here; then
-        ok "HyDE is installed: kuwai uses its wallpaper, themes and theme colours, Waybar and a few pickers"
+        ok "HyDE is installed: kuwai uses its wallpaper, themes and theme colours, Waybar and optional pickers"
         return 0
     fi
-    say "  HyDE isn't installed. kuwai works without it; these features need it, and without it:"
-    say "    • the desktop wallpaper: set one with kuwai-wall set IMAGE (kept for the next login)"
-    say "    • the Themes panel's themes, wallpapers and Colours: it says HyDE isn't there"
-    say "    • the island's theme colour: kuwai's own blue"
+    say "  HyDE isn't installed. kuwai works on its own, including built-in themes, wallpapers and colours:"
+    say "    • themes and wallpapers: open the Themes panel or run kuwai look (kuwai Night is set at first login)"
     say "    • Waybar: plain waybar if it's installed, else the island is the bar"
-    say "    • Game mode: kuwai's gaming mode (Super+Alt+G) instead of HyDE's"
-    say "    • HyDE's pickers (Super+Shift+E, A, R, U, G) and 'update in a terminal': not bound / says so"
-    say "  Live wallpapers, screensavers, the island, notifications, the lock and login screens don't need it."
+    say "    • Game mode: kuwai's gaming mode (Super+Alt+G)"
+    say "  Live wallpapers, screensavers, the island, notifications, the lock and login screens all work without HyDE."
 }
 
 ORIG() { python3 "$REPO/bin/kuwai_install.py" --state "$STATE" "$@"; }
@@ -338,7 +335,7 @@ default_wallpaper() {
     esac
     dest=$STATE/wallpapers/$name.jpg
     mkdir -p "$STATE/wallpapers"
-    tmp=$(mktemp)
+    tmp=$(mktemp "$STATE/wallpapers/.dl.XXXXXX")
     if ! curl -fsSL --proto =https --proto-redir =https --connect-timeout 4 --max-time 15 --max-filesize 40M -A "kuwai-install/1 (+https://github.com/KitsuneKode/kuwai)" -o "$tmp" "$url"; then
         rm -f "$tmp"; warn "The wallpaper download failed. The desktop works without it. Choose a wallpaper in Themes later."; return 0
     fi
@@ -502,10 +499,12 @@ install_all() {
 
     [ $DRY = 1 ] || { step "Original state"; ok "kept in $STATE/original (./install.sh --uninstall puts it back)"; }
 
-    step "Optional, with sudo"
-    say "  sudo $LIB/current/greeter/install    the login screen (greetd; --undo puts the old login back)"
-    say "  sudo $LIB/current/system/install     alarms that wake the laptop from sleep"
-    say "  kuwai feeds gmail-setup        Gmail notifications (the app password goes to your keyring)"
+    step "Optional next steps"
+    say "  kuwai setup                             guided setup after first login (offers each step below, one yes/no each)"
+    say "  sudo $LIB/current/greeter/install       the login screen (greetd; --undo puts the old login back)"
+    say "  sudo $LIB/current/system/tune/install   system tuning for boot, memory, power and network (--undo removes it)"
+    say "  sudo $LIB/current/system/install        alarms that wake the laptop from sleep (--undo removes it)"
+    say "  kuwai feeds gmail-setup                 Gmail notifications (no sudo; the app password goes to your keyring)"
 
     say ""
     if [ $DRY = 1 ]; then
@@ -573,8 +572,11 @@ doctor() {
         ok "installed; no graphical session here, so the session checks wait for your first login: kuwai doctor"
         return 0
     fi
-    if [ -x "$STABLE/bin/kuwai" ] || [ -x "$REPO/bin/kuwai" ]; then
-        KUWAI_ROOT=$STABLE "${STABLE}/bin/kuwai" doctor 2>/dev/null || KUWAI_ROOT=$REPO "$REPO/bin/kuwai" doctor || rc=1
+    local kbin=""
+    if [ -x "$STABLE/bin/kuwai" ]; then kbin=$STABLE/bin/kuwai
+    elif [ -x "$REPO/bin/kuwai" ]; then kbin=$REPO/bin/kuwai; fi
+    if [ -n "$kbin" ]; then
+        KUWAI_ROOT=$(dirname "$(dirname "$kbin")") "$kbin" doctor || rc=1
     fi
     if [ -x "$REPO/bin/kuwai-doctor" ]; then
         KUWAI_ROOT=$REPO "$REPO/bin/kuwai-doctor" --quiet || rc=1
