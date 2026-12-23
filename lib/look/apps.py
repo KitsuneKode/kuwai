@@ -2124,6 +2124,7 @@ def sync_all_apps(ctx, palette, appearance="", apply_live=True, force=False, onl
     applied = []
     undone = []
     announced = []
+    failed = []
 
     for spec in installed_specs:
         prev_rec = rec_apps.get(spec.id) if isinstance(rec_apps.get(spec.id), dict) else {}
@@ -2133,7 +2134,11 @@ def sync_all_apps(ctx, palette, appearance="", apply_live=True, force=False, onl
                 rec_apps.pop(spec.id, None)
                 undone.append(spec.id)
             continue
-        new_rec, changed = spec.apply_fn(ctx, effective_palette, fonts, prev_rec, apply_live, running)
+        try:
+            new_rec, changed = spec.apply_fn(ctx, effective_palette, fonts, prev_rec, apply_live, running)
+        except OSError as err:
+            failed.append({"app": spec.id, "name": spec.name, "why": err.strerror or type(err).__name__})
+            continue
         rec_apps[spec.id] = new_rec
         if changed:
             applied.append(spec.id)
@@ -2148,7 +2153,7 @@ def sync_all_apps(ctx, palette, appearance="", apply_live=True, force=False, onl
                 REGISTRY_BY_ID[stale_id].undo_fn(ctx, rec_apps[stale_id], apply_live, running)
                 rec_apps.pop(stale_id, None)
                 undone.append(stale_id)
-        receipts["signature"] = sig
+        receipts["signature"] = "" if failed else sig
 
     save_receipts(ctx, receipts)
     return {
@@ -2157,6 +2162,7 @@ def sync_all_apps(ctx, palette, appearance="", apply_live=True, force=False, onl
         "applied": applied,
         "undone": undone,
         "announced": announced,
+        "failed": failed,
     }
 
 
@@ -2198,15 +2204,19 @@ def undo_all_apps(ctx, apply_live=True):
     if not rec_apps:
         return {"ok": True, "undone": []}
     running = _scan_running_comms() if apply_live else {}
-    undone = []
+    undone, failed = [], []
     for app_id in list(rec_apps.keys()):
         spec = REGISTRY_BY_ID.get(app_id)
         if spec:
-            spec.undo_fn(ctx, rec_apps[app_id], apply_live, running)
+            try:
+                spec.undo_fn(ctx, rec_apps[app_id], apply_live, running)
+            except OSError:
+                failed.append(app_id)
+                continue
             undone.append(app_id)
         rec_apps.pop(app_id, None)
     receipts["signature"] = ""
     save_receipts(ctx, receipts)
     if not rec_apps:
         _remove_if_exists(ctx.receipts_path, allowed_roots=ctx.allowed_roots())
-    return {"ok": True, "undone": undone}
+    return {"ok": not failed, "undone": undone, "failed": failed}

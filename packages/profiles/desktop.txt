@@ -22,4 +22,7 @@ gpu-screen-recorder
 wf-recorder
 wtype
 github-cli
+python-aiohttp
+qrencode
+fwupd
 noto-fonts-cjk

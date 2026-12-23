@@ -19,6 +19,14 @@ def stub(folder, name, body):
     exe.chmod(0o755)
 
 
+def ended(pid):
+    try:
+        stat = Path(f"/proc/{pid}/stat").read_text()
+    except (FileNotFoundError, ProcessLookupError):
+        return True
+    return stat.rpartition(")")[2].split()[0] == "Z"
+
+
 def holding(fifo):
     held = []
     for fd in Path("/proc").glob("[0-9]*/fd/*"):
@@ -163,8 +171,7 @@ def test_greetd_stopping_takes_the_session_with_it(boot):
     time.sleep(1.2)
     p.send_signal(signal.SIGTERM)
     p.wait(timeout=8)
-    with pytest.raises(ProcessLookupError):
-        os.kill(int(pidfile.read_text()), 0)
+    assert ended(int(pidfile.read_text()))
 
 
 def test_the_session_dies_with_its_supervisor(boot):
@@ -178,8 +185,7 @@ def test_the_session_dies_with_its_supervisor(boot):
     p.kill()
     p.wait()
     time.sleep(0.5)
-    with pytest.raises(ProcessLookupError):
-        os.kill(int(pidfile.read_text()), 0)
+    assert ended(int(pidfile.read_text()))
 
 
 def test_no_kuwai_config_or_an_unwritable_state_never_starts_a_session(boot):

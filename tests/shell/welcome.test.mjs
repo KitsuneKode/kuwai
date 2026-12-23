@@ -11,6 +11,11 @@ test('a release section becomes plain bullets with their group', () => {
   ]);
   expect(notesFor(md, '0.3.0')).toEqual([]);
 });
+test('a long release shows two notes from each group before it runs out of room', () => {
+  const md = '## 0.3.0\n### A\n- a1\n- a2\n- a3\n### B\n- b1\n- b2\n- b3\n### C\n- c1\n';
+  expect(notesFor(md, '0.3.0', 5).map(n => n.text)).toEqual(['a1', 'a2', 'b1', 'b2', 'c1']);
+  expect(notesFor(md, '0.3.0', 7).map(n => n.text)).toEqual(['a1', 'a2', 'a3', 'b1', 'b2', 'b3', 'c1']);
+});
 test('which welcome is due', () => {
   expect(due('', '0.2.0')).toBe('first');
   expect(due('0.1.0', '0.2.0')).toBe('new');
@@ -60,4 +65,9 @@ test('groupNotes groups items in order with contextual icons and tones', () => {
   expect(iconForGroup('Polish before the announcement')).toBe('paint-brush');
   expect(toneForGroup('Polish before the announcement')).toBe('purple');
   expect(iconForGroup('Motion')).toBe('sparkle');
+  const md = readFileSync(new URL('../../CHANGELOG.md', import.meta.url), 'utf8');
+  const v = readFileSync(new URL('../../VERSION', import.meta.url), 'utf8').trim();
+  const icons = groupNotes(notesFor(md, v, 14)).map(g => g.icon);
+  expect(icons).not.toContain('list-bullets');
+  expect(new Set(icons).size).toBe(icons.length);
 });

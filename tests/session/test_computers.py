@@ -135,6 +135,13 @@ def test_a_closed_pane_stops_counting_without_being_called_finished():
     assert [b.label for b in p.busy()] == ["sleep"]
 
 
+def test_another_computer_cannot_fill_memory_with_made_up_terminals():
+    p = computers.Panes()
+    for n in range(computers.PANES_MAX + 40):
+        p.feed(f"%subscription-changed kuwai $0 @0 0 %{n} : 1||||0|make", 1.0)
+    assert len(p.all) == computers.PANES_MAX
+
+
 def test_what_the_far_side_says_is_cleaned():
     p = computers.Panes()
     feed(p, 0, "0", "", "", "", "", "ma\x1b[31mke\u202e" + "x" * 200)

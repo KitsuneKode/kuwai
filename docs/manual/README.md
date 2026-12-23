@@ -16,6 +16,7 @@ Start with the first two. The rest answer one question each, or describe one par
 
 | Page | What it covers |
 | --- | --- |
+| [Send and receive files](sharing.md) | Your phone, someone nearby, and the shelf |
 | [Use a second monitor](second-monitor.md) | Scale, position, moving windows, brightness |
 | [Work on your other computers](computers.md) | Terminals that survive a dropped connection, and sending files there |
 | [Something broke](something-broke.md) | What to do, by what you see |

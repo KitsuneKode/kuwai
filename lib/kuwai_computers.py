@@ -22,6 +22,7 @@ CONFIG_MAX = 256 * 1024
 DEPTH_MAX = 8
 COMPUTERS_MAX = 64
 EVENTS_KEPT = 20
+PANES_MAX = 256
 SHOWN_AFTER_S = 5.0
 SESSION = "kuwai"
 NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.:@%-]{0,127}$")
@@ -366,6 +367,8 @@ class Panes:
         m = CHANGED.match(line)
         if m:
             fields = m.group(2).split("|", 5)
+            if m.group(1) not in self.all and len(self.all) >= PANES_MAX:
+                return None, False
             return (self.all.setdefault(m.group(1), Pane()).see(fields, now) if len(fields) == 6 else None), False
         if line.startswith("kuwai-pane "):
             self.listed = (self.listed or set()) | {line.split(" ", 1)[1].strip()}

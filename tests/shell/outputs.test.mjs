@@ -229,8 +229,8 @@ test("a device back within seconds is a re-apply or a rename, not a connect; any
   expect(O.freshConnect(ja11, [gone(ja11, 1500)], now)).toBe(false);
   expect(O.freshConnect(ja11, [gone(ja11, 4000)], now)).toBe(false);
   expect(O.freshConnect(ja11, [gone(ja11, 6000)], now)).toBe(true);
-  const renamed = Object.assign({}, buds, { name: BUDS.replace(/\.1$/, ".2"), address: "41:42:FC:8B:C5:71" });
-  expect(O.freshConnect(renamed, [gone(Object.assign({}, buds, { address: "41:42:FC:8B:C5:71" }), 3000)], now)).toBe(false);
+  const renamed = Object.assign({}, buds, { name: BUDS.replace(/\.1$/, ".2"), address: "AC:80:0A:11:22:04" });
+  expect(O.freshConnect(renamed, [gone(Object.assign({}, buds, { address: "AC:80:0A:11:22:04" }), 3000)], now)).toBe(false);
   expect(O.freshConnect(d07, [gone(buds, 300)], now)).toBe(false);
   expect(O.freshConnect(d07, [gone(buds, 3000)], now)).toBe(true);
   expect(O.recentGone([gone(buds, 9000), gone(ja11, 10)], now).map(g => g.name)).toEqual([JA11]);
@@ -340,7 +340,7 @@ test("call audio detects HFP degradation and recommends a good local mic, or con
   expect(O.pickGoodMic(sources)).toEqual({ name: "alsa_input.usb-BOYA_mini-00.mono-fallback", title: "BOYA mini" });
 
   const hfp = O.callAudioState({
-    activeOutput: { ...buds, address: "41:42:FC:8B:C5:71", profile: "headset-head-unit-msbc" },
+    activeOutput: { ...buds, address: "AC:80:0A:11:22:04", profile: "headset-head-unit-msbc" },
     sources
   });
   expect(hfp?.kind).toBe("degraded");
@@ -348,7 +348,7 @@ test("call audio detects HFP degradation and recommends a good local mic, or con
   expect(hfp?.detail).toContain("BOYA mini");
 
   const kept = O.callAudioState({
-    activeOutput: { ...buds, address: "41:42:FC:8B:C5:71", profile: "a2dp-sink-aac" },
+    activeOutput: { ...buds, address: "AC:80:0A:11:22:04", profile: "a2dp-sink-aac" },
     activeSource: { name: "alsa_input.usb-BOYA_mini-00.mono-fallback", title: "BOYA mini", kind: "usb" },
     sources,
     micInUse: true

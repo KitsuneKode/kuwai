@@ -7,12 +7,6 @@ is listed here.
 
 ## Unreleased
 
-### Drag it to the notch, send it to your phone
-- Drop files, text or a link on the notch: **Keep here**, **My phone** or
-  **Someone nearby**. The launcher sends the newest screenshot the same way.
-- What others send you waits for your yes and lands in `~/Downloads/kuwai`.
-  Phones use the LocalSend app or just their browser.
-
 ### Your other computers, one step away
 - **Computers** lists the ones you reach over SSH and opens a terminal there that
   comes back by itself after a dropped connection.
@@ -21,45 +15,19 @@ is listed here.
 - Drop files on the notch and choose the computer: they land in its
   `Downloads/kuwai`. `kuwai computers` does the same from a terminal.
 
-### Windows, edges and spaces
-- Drag a floating window to a side for half the screen, a corner for a
-  quarter, the top to maximize. A frame shows where it will land first; pull it
-  away and it has its own size again.
-- In Mission Control a dragged window shrinks to the size of a space and lands
-  where the pointer is, wherever you took hold of it.
-- What the session has to say ("Nothing minimized", a mode, the resize keys)
-  shows in the island instead of Hyprland's own banner.
+## 0.3.0 — 2026-12-24
 
-### Leaving, sleeping and drives
-- Shutting down asks open apps to close first. One that has something to save
-  is named, and you can cancel or go on (`Let me save first`, in Power & Idle).
-- After a sleep that cost far too much battery the island says so once, and
-  Battery shows the last sleep.
-- A USB drive's card ejects it, and says when it is safe to pull out.
-  `kuwai drive` and the launcher do the same.
+Send files to your phone from the notch, snap windows to the edges, keep an eye
+on every coding agent, and put your old setup back exactly as it was when you
+remove kuwai.
 
-### Sound that knows what is plugged in
-- The ear notice is for headphones only: never for speakers, a car or a TV.
-- Volume steps sound even, stop at 100%, and are finer with `Shift`.
-- Each app can remember its own output; a call that made your headphones mono
-  has **Restore stereo**.
+### Sharing
+- Drop files, text or a link on the notch: **Keep here**, **My phone** or
+  **Someone nearby**. The launcher sends the newest screenshot the same way.
+- What others send you waits for your yes and lands in `~/Downloads/kuwai`.
+  Phones use the LocalSend app or just their browser.
 
-### The lock screen and Settings
-- Six lock faces: Quiet, Behind, Day, Listen, Poster and Night. The clock and
-  the hint stay readable over a sharp, busy wallpaper.
-- Settings is 19 pages in four groups, with search.
-
-### One look everywhere
-- 31 apps follow the theme. `kuwai look app NAME on|off` picks which,
-  `kuwai look undo-apps` puts their own files back.
-
-### Setting up and going back
-- `kuwai setup` walks through a new machine; the launcher installs, removes and
-  sets up apps. Updates check for room first.
-- Software Update can go back to the version of kuwai you had before, and an
-  update restarts the background helpers it changed.
-
-### Agents you can follow and stop
+### Agents
 - `kuwai agents` lists your coding agents and what each one tells the island.
   `kuwai agents connect NAME` adds kuwai to that agent's own hooks, so it says
   finished, needs you or failed from any terminal; `disconnect` takes it out.
@@ -69,7 +37,46 @@ is listed here.
 - Software Update checks agent releases at most once a day, keeps the last
   known versions offline and explains failed updates.
 
-### Early warnings and a desktop that stays usable
+### Windows and spaces
+- Drag a floating window to a side for half the screen, a corner for a
+  quarter, the top to maximize. A frame shows where it will land first; pull it
+  away and it has its own size again.
+- In Mission Control a dragged window shrinks to the size of a space and lands
+  where the pointer is, wherever you took hold of it.
+- What the session has to say ("Nothing minimized", a mode, the resize keys)
+  shows in the island instead of Hyprland's own banner.
+
+### Leaving and sleeping
+- Shutting down asks open apps to close first. One that has something to save
+  is named, and you can cancel or go on (`Let me save first`, in Power & Idle).
+- After a sleep that cost far too much battery the island says so once, and
+  Battery shows the last sleep.
+- A USB drive's card ejects it, and says when it is safe to pull out.
+  `kuwai drive` and the launcher do the same.
+
+### Sound
+- The ear notice is for headphones only: never for speakers, a car or a TV.
+- Volume steps sound even, stop at 100%, and are finer with `Shift`.
+- Each app can remember its own output; a call that made your headphones mono
+  has **Restore stereo**.
+
+### Lock screen and Settings
+- Six lock faces: Quiet, Behind, Day, Listen, Poster and Night. The clock and
+  the hint stay readable over a sharp, busy wallpaper.
+- Settings is 19 pages in four groups, with search.
+
+### One look
+- 31 apps follow the theme. `kuwai look app NAME on|off` picks which,
+  `kuwai look undo-apps` puts their own files back.
+
+### Setting up and going back
+- `kuwai setup` walks through a new machine; the launcher installs, removes and
+  sets up apps. Updates check for room first.
+- Software Update can go back to the version of kuwai you had before, and an
+  update restarts the background helpers it changed.
+- Removing kuwai restores your own mpv configuration too. 0.2.1 left it changed.
+
+### Early warnings
 - When programs stall waiting for memory, one calm alert names the app that
   holds the most and opens System. Nothing is closed for you.
 - Rehearsals, release checks and `kuwai work` share one low-priority group with
@@ -78,8 +85,12 @@ is listed here.
 - `kuwai doctor` has a hardware section: graphics card, SSD health, heat, the
   firmware list, encryption, Secure Boot. `kuwai firmware` refreshes that list.
 - Every mounted data disk is watched, and one with no room left says so.
+- Temporary space has a limit of its own, and the island warns before it runs
+  out. `kuwai doctor --space --clean` offers what is safe to remove.
+- **System → Network → Check** says where a GitHub connection breaks: the
+  router, DNS, the website, the API or SSH.
 
-### One place for what wants you
+### What needs you
 - Notifications, Agents and Usage are now one panel with three sections
   (`Alt+1`–`3`, or `Alt+←` and `Alt+→`). System and Cleanup keep their own.
 - `Super+Ctrl+N` goes to what needs you: the notification on screen, else the
@@ -88,7 +99,7 @@ is listed here.
   `Super+Shift+Alt+N` is free. If you had moved Notes to a key of your own,
   set it again in Settings.
 
-### A sharper launcher
+### Launcher
 - Actions, settings, shortcuts, files and modes have coloured icons with one
   shape and light, and agents and services wear their own marks.
 - Every kuwai shortcut can be found by name or by its keys, and run.

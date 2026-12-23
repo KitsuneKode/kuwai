@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import qs.config
 import "agents.mjs" as AgentLogic
+import "dictationLive.mjs" as D
 import "liveThings.mjs" as L
 
 Singleton {
@@ -27,6 +28,10 @@ Singleton {
     property real openedAt: 0
     property real movedAt: 0
     property bool acted: false
+    property var rung: ({})
+    property var did: null
+    property string asked: ""
+    readonly property var ending: row.ended && current ? L.endingOf(current.kind, staged ? staged.facts || {} : factsOf(current)) : null
 
     readonly property bool showing: up && Island.panel === "live"
     readonly property bool hidden: Notifs.sharing
@@ -73,8 +78,8 @@ Singleton {
             act: failed ? { word: "Go to it", icon: "arrow-square-out" } : null }));
     }
     function collect() {
-        if (staged) return L.byNeed((staged.things || []).map(t => mark(t.kind, t)));
-        const out = [], hide = hidden, D = DictationLive;
+        if (staged) return L.byNeed((staged.things || []).map(t => mark(t.kind, t)).filter(t => !up || t.id !== staged.gone));
+        const out = [], hide = hidden, V = DictationLive;
         if (Island.authPending !== "") out.push(mark("auth", { tone: "needs", detail: "An app is waiting for your password" }));
         agentThings(out);
         if (Alerts.active.length) {
@@ -82,9 +87,9 @@ Singleton {
             out.push(mark("sys", { tier: crit ? L.NEEDS : L.AMBIENT, tone: crit ? "bad" : "needs", title: String(a.title || L.nameOf("sys")),
                 detail: [String(a.detail || ""), Alerts.active.length > 1 ? (Alerts.active.length - 1) + " more" : ""].filter(x => x).join(" · "), panel: a.panel || "system" }));
         }
-        if (D.live || D.writing || D.commanding || D.asking)
-            out.push(mark("vox", { tier: D.asking ? L.NEEDS : L.RUNNING, tone: D.asking ? "needs" : "vox", title: D.said || L.nameOf("vox"),
-                detail: hide ? kept : D.app ? L.nameOf("vox") + " · " + D.app : L.nameOf("vox"), act: D.live ? { word: "Finish", icon: "check" } : null }));
+        if (V.live || V.writing || V.commanding || V.asking)
+            out.push(mark("vox", { tier: V.asking ? L.NEEDS : L.RUNNING, tone: V.asking ? "needs" : "vox", title: V.said || L.nameOf("vox"),
+                detail: hide ? kept : V.app ? L.nameOf("vox") + " · " + V.app : L.nameOf("vox"), act: V.live ? { word: "Finish", icon: "check" } : null }));
         if (Clipboard.recSince > 0)
             out.push(mark("rec", { tone: "rec", title: Clipboard.recStopping ? "Saving the recording" : Clipboard.recPaused ? "Recording paused" : L.nameOf("rec"),
                 detail: Clipboard.recKnown ? Clipboard.recordedOn.join(" and ") : "Screen", act: Clipboard.recStopping ? null : { word: "Stop", icon: "stop" } }));
@@ -103,7 +108,12 @@ Singleton {
             out.push(mark("shazam", { title: Activities.shazamFound ? String(Activities.shazamFound.title || L.nameOf("shazam")) : "Listening for a song",
                 detail: L.nameOf("shazam"), act: Activities.shazamListening ? { word: "Stop", icon: "stop" } : null }));
         if (Updates.running) out.push(mark("updates", { tier: L.RUNNING, title: "Updating", detail: Updates.phaseLabel || "" }));
-        else if (Updates.fresh) out.push(mark("updates", { title: Updates.total === 1 ? "1 update" : Updates.total + " updates", detail: "Ready to install", act: { word: "Check again", icon: "arrow-clockwise" } }));
+        else if (Updates.fresh) {
+            const missed = Updates.checkMissed && !Updates.checking;
+            out.push(mark("updates", { title: Updates.total === 1 ? "1 update" : Updates.total + " updates",
+                detail: missed ? (Updates.cutOff ? Updates.cutOff.title : "The latest check didn’t finish") : "Ready to install",
+                act: Updates.checking ? { word: "Checking", icon: "arrow-clockwise", busy: true } : { word: missed ? "Try again" : "Check again", icon: "arrow-clockwise" } }));
+        }
         else if (Sweep.fresh) out.push(mark("updates", { title: "Reclaimable build files", icon: "broom", detail: Sweep.tip || Sweep.compact, panel: "sweep" }));
         else if (Updates.restartPending) out.push(mark("updates", { title: Updates.restartReview ? "Review update" : "Restart when ready", detail: Updates.restartSummary || "" }));
         const lim = Settings.limitAlerts ? Limits.carouselWith(Agents.extraLimited) : [];
@@ -111,7 +121,7 @@ Singleton {
             const p = lim[0];
             out.push(mark("limits", { tone: p.tone === "out" ? "bad" : "needs", source: p.brand || "", limit: p.id || "", title: [String(p.name || L.nameOf("limits")), p.windowLabel || ""].filter(x => x).join(" · "),
                 detail: [p.tone === "near" ? (p.usedPct ? p.usedPct + "% used" : "Almost out") : p.resetsAt > Limits.now ? "Back in " + p.label : "Out", lim.length > 1 ? (lim.length - 1) + " more" : ""].filter(x => x).join(" · "),
-                act: { word: "Refresh", icon: "arrow-clockwise" } }));
+                act: Limits.refreshing ? { word: "Refreshing", icon: "arrow-clockwise", busy: true } : { word: "Refresh", icon: "arrow-clockwise" } }));
         }
         if (Island.calcPin) out.push(mark("calc", { title: hide ? L.nameOf("calc") : String(Island.calcPin.value), detail: hide ? kept : String(Island.calcPin.expr || ""), act: { word: "Copy", icon: "copy" } }));
         if (Island.shelfFiles.length) {
@@ -142,6 +152,38 @@ Singleton {
         return (t.ask.src === "t3" ? T3Code.answers : Kittymux.answers)[t.ask.key] || null;
     }
 
+    function factsOf(t) {
+        const k = t.kind, U = Updates, a = k === "ask" ? answerOf(t) : null;
+        if (k === "timer") return { rang: !!rung[t.id] };
+        if (k === "rec") return { saved: !!Clipboard.recSaved };
+        if (k === "ask") return { answer: a ? String(a.done || "") : "" };
+        if (k === "vox") return DictationLive.onStage && !hidden ? { said: DictationLive.said, tone: D.tone(DictationLive.phase) } : {};
+        if (k === "updates") return { ran: t.tier === L.RUNNING, ok: !!U.result && U.result.ok !== false && !U.runError, none: U.total === 0 && !U.checkMissed };
+        return {};
+    }
+    function answered(kind, word) {
+        if (!up) return;
+        did = { kind: kind, word: word };
+        didFor.restart();
+    }
+    Timer { id: didFor; interval: Theme.copiedMs; onTriggered: root.did = null }
+    Connections {
+        target: Timers
+        function onFinished(t) { if (root.up) root.rung = Object.assign({}, root.rung, { ["timer:" + t.id]: true }); }
+    }
+    Connections {
+        target: Updates
+        function onCheckingChanged() {
+            if (Updates.checking || root.asked !== "updates") return;
+            root.asked = "";
+            Qt.callLater(() => { if (!Updates.checkMissed) root.answered("updates", "Checked"); });
+        }
+    }
+    Connections {
+        target: Limits
+        function onRefreshed() { if (root.asked === "limits") { root.asked = ""; root.answered("limits", "Refreshed"); } }
+    }
+
     function take() {
         if (!up) return;
         const now = things.map(t => t.id), next = Object.assign({}, known);
@@ -151,7 +193,7 @@ Singleton {
         known = next;
         row = r;
         if (was >= 0 && is >= 0 && is !== was) shift(is - was);
-        if (r.ended) { if (!goodbye.running) goodbye.restart(); } else goodbye.stop();
+        if (r.ended) { if (!goodbye.running && !(staged && staged.gone)) { goodbye.restart(); touch(); } } else goodbye.stop();
         if (!r.keys.length) cancel();
     }
     function shift(by) {
@@ -162,7 +204,7 @@ Singleton {
     onThingsChanged: if (up) Qt.callLater(take)
     Timer {
         id: goodbye
-        interval: root.answerOf(root.current) ? Theme.copiedMs : Theme.stepMs
+        interval: root.answerOf(root.current) || root.ending && root.ending.stays ? Theme.copiedMs : Theme.stepMs
         onTriggered: {
             if (!root.up || !root.row.ended) return;
             if (root.dragging) { restart(); return; }
@@ -191,6 +233,9 @@ Singleton {
         ring = false;
         dragging = false;
         acted = false;
+        rung = {};
+        did = null;
+        asked = "";
         const ids = list.map(t => t.id), at = id === "last" ? ids[ids.length - 1] : ids.includes(id) ? id : (list.find(t => t.kind === id) || list[0]).id;
         row = { keys: ids, at: at, ended: false };
         turn = ids.indexOf(at);
@@ -262,6 +307,7 @@ Singleton {
         if (row.ended) { leaving = row.at; goodbye.stop(); }
         row = { keys: keys, at: id, ended: !things.some(t => t.id === id) };
     }
+    function nth(n) { const id = L.nth(keys, n); if (id === "") { touch(); bumped(1); } else go(id); }
     function edge(dir) { if (count) go(keys[dir < 0 ? 0 : count - 1]); }
 
     property bool dragging: false
@@ -346,7 +392,7 @@ Singleton {
     }
     function act() {
         const t = current;
-        if (!t || !t.act || row.ended) return;
+        if (!t || !t.act || t.act.busy || row.ended) return;
         acted = true;
         touch();
         if (!staged) actOn(t.kind, t);
@@ -358,8 +404,8 @@ Singleton {
         else if (kind === "meet") Meeting.togglePause();
         else if (kind === "vox") DictationLive.finish();
         else if (kind === "shazam") Activities.shazamStop();
-        else if (kind === "updates") { if (Updates.running || !Updates.fresh) return false; Updates.check(); }
-        else if (kind === "limits") Limits.refresh();
+        else if (kind === "updates") { if (Updates.running || !Updates.fresh) return false; asked = "updates"; Updates.check(); }
+        else if (kind === "limits") { asked = "limits"; Limits.refresh(); }
         else if (kind === "caffeine") Caffeine.stop();
         else if (kind === "calc") copyCalc();
         else if (kind === "agents") { cancel(); Agents.goError(); }
@@ -371,6 +417,7 @@ Singleton {
         const pin = Island.calcPin;
         if (!pin) return;
         Clipboard.copyText(String(pin.value).replace(/,(?=\d{3})/g, ""));
+        if (showing) { answered("calc", "Copied"); return; }
         Moments.show({ kind: "copied", glyph: "copy", label: "Copied", value: String(pin.value), ring: -1, tone: Theme.textPrimary }, Theme.copiedMs);
     }
     function answer(choice) {
@@ -384,7 +431,7 @@ Singleton {
     }
     function space(repeat, readable) {
         const t = current, now = Date.now();
-        return !t || row.ended ? "" : L.spaceDoes({ repeat: repeat, sinceOpenMs: now - openedAt, sinceMoveMs: now - movedAt, ask: !!t.ask, canAllow: readable, word: t.act ? t.act.word : "" });
+        return !t || row.ended ? "" : L.spaceDoes({ repeat: repeat, sinceOpenMs: now - openedAt, sinceMoveMs: now - movedAt, ask: !!t.ask, canAllow: readable, word: t.act && !t.act.busy ? t.act.word : "" });
     }
 
     property int touches: 0

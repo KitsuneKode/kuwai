@@ -5,6 +5,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 
@@ -114,6 +115,11 @@ def ping_ms(host):
 
 
 def main():
+    if sys.argv[1:] == ["--check"]:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+        import kuwai_netcheck
+        print(json.dumps(kuwai_netcheck.diagnose()))
+        return
     dev, gw = default_route()
     with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
         f_addrs = pool.submit(iface_addrs, dev)

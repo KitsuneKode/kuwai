@@ -28,6 +28,7 @@ const META: Record<string, { section: string; order: number; title?: string }> =
   agents: { section: "Start here", order: 3 },
   keybindings: { section: "Start here", order: 4 },
   "getting-around": { section: "Start here", order: 5 },
+  sharing: { section: "When you need to", order: 9 },
   "second-monitor": { section: "When you need to", order: 10 },
   "something-broke": { section: "When you need to", order: 11 },
   "update-or-go-back": { section: "When you need to", order: 12 },
