@@ -1,5 +1,5 @@
 // @ts-check
-import { AGENTS as DATA } from "./agentRegistryData.mjs";
+import * as data from "./agentRegistryData.mjs";
 
 /**
  * @typedef {{ id: string, name: string, product: string, short: string, aliases: string[], drivers: string[], icon: string,
@@ -10,7 +10,7 @@ import { AGENTS as DATA } from "./agentRegistryData.mjs";
  */
 
 /** @type {Agent[]} */
-export const AGENTS = /** @type {any} */ (DATA);
+export const AGENTS = /** @type {any} */ (data.AGENTS);
 
 /** @type {Record<string, Agent>} */
 const INDEX = Object.create(null);

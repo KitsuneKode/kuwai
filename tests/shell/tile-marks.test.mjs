@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
+import { AGENTS, knownAgent } from "../../shell/config/agentRegistry.mjs";
 import { glyph } from "../../shell/config/icons.mjs";
 import { iconOf } from "../../shell/services/shortcutMeta.mjs";
 import { TONES, actionAid, actionNames, fileMark, iconNames, isLine, letterMark, markOf, toneOf } from "../../shell/services/tileMarks.mjs";
@@ -32,9 +33,10 @@ describe("tile marks", () => {
 
     test("a brand a mark names is in the repo", () => {
         const brands = actionNames().map(n => markOf({ kind: "action", action: { name: n } }).brand).filter(Boolean);
-        const files = Object.fromEntries([.../readonly property var brands: \(\{([\s\S]*?)\}\)/.exec(read("shell/services/Kittymux.qml"))[1].matchAll(/"?([\w-]+)"?: "([\w-]+)"/g)].map(m => [m[1], m[2]]));
+        const files = AGENTS.filter(a => a.tile.length).flatMap(a => [a.icon].concat(Object.values(a.marks || {})));
+        const named = b => (knownAgent(b) || { icon: b }).icon;
         expect(brands.length).toBeGreaterThan(5);
-        for (const b of new Set(brands.concat(Object.keys(files)))) expect([b, existsSync(new URL("../../shell/assets/brands/tiles/" + (files[b] || b) + ".svg", import.meta.url))]).toEqual([b, true]);
+        for (const b of new Set(brands.map(named).concat(files))) expect([b, existsSync(new URL("../../shell/assets/brands/tiles/" + b + ".svg", import.meta.url))]).toEqual([b, true]);
     });
 
     test("an action that renames itself keeps its mark and shortcut", () => {

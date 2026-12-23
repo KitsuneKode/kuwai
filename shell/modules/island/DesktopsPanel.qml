@@ -129,6 +129,7 @@ FocusScope {
             border.width: dp.held ? 2 : 1
             border.color: dp.held ? Theme.accent : Theme.wash(2)
         }
+        FocusRing { cornerRadius: Theme.r1 }
         MouseArea {
             id: hand
             anchors.fill: parent
