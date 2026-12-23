@@ -87,7 +87,7 @@ FocusScope {
         else spendView.step(step === "previous" ? -1 : 1);
         e.accepted = true;
     }
-    readonly property var keyMap: ({ more: [{ k: ["[", "]"], t: limitsView ? "Previous, next provider" : "Previous, next period" }, { k: ["Ctrl", "Tab"], t: "Limits, Spend, Tokens" }] })
+    readonly property var keyMap: ({ home: viewSeg, more: [{ k: ["[", "]"], t: limitsView ? "Previous, next provider" : "Previous, next period" }, { k: ["Ctrl", "Tab"], t: "Limits, Spend, Tokens" }] })
 
     // ── The model: one group per provider ────────────────────────────────
     // rank: 2 out, 1 near the line, 0 fine. One section per account.
@@ -207,6 +207,7 @@ FocusScope {
         // (six names didn't fit, and logos are what you scan for). A red dot: out.
         Segmented {
             id: viewSeg
+            focus: true
             width: parent.width
             options: [{ id: "limits", label: "Limits" }, { id: "spend", label: "Spend" }, { id: "tokens", label: "Tokens" }]
             current: usage.view

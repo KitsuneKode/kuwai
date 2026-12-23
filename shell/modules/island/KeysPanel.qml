@@ -181,6 +181,7 @@ FocusScope {
             id: field
             anchors { left: lens.right; leftMargin: 12; right: parent.right; verticalCenter: parent.verticalCenter }
             focus: true
+            activeFocusOnTab: true
             font.family: Theme.fontText
             font.pixelSize: Theme.sp(Theme.glyphM)
             color: Theme.textPrimary

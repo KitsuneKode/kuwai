@@ -206,6 +206,7 @@ FocusScope {
     }
     Segmented {
         id: viewSwitch
+        focus: true
         x: Theme.s4; y: cp.inStrip ? Theme.s2 : head.y + head.height + Theme.s3
         width: Math.min(implicitWidth, cp.width - Theme.s4 * 2)
         label: "Cleanup section"
