@@ -12,6 +12,7 @@ export const PEEK = 7;
 export const FOOT = 14;
 export const TALL = 31;
 export const PARTS = 11;
+export const RIMS = 6;
 export const ECHO_PARTS = 6;
 export const ECHO_ALPHA = 0.42;
 

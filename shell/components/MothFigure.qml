@@ -8,13 +8,16 @@ Item {
     property var mood: Shapes.MOODS.rest
     property real reach: 0
     property real unit: Theme.textScale
-    readonly property color ink: Theme.ink(1)
+    property real rim: 0
     readonly property color back: Theme.cutout
+    readonly property color ink: over(Theme.ink(1), Theme.ink(1).a)
+    readonly property var parts: Shapes.parts(figure, mood, reach)
     readonly property var paint: ({
         ink: ink, base: back, tone: mood.tone === "needs" ? Theme.caution : mood.tone === "done" ? Theme.positive : ink,
-        shade: Qt.rgba(back.r + (ink.r - back.r) * 0.62, back.g + (ink.g - back.g) * 0.62, back.b + (ink.b - back.b) * 0.62, 1)
+        shade: over(ink, 0.62)
     })
 
+    function over(c, much) { return Qt.rgba(back.r + (c.r - back.r) * much, back.g + (c.g - back.g) * much, back.b + (c.b - back.b) * much, 1); }
     function pen(points) { return points.concat([points[0]]).map(p => Qt.point(p[0] * unit, p[1] * unit)); }
 
     Loader {
@@ -39,7 +42,14 @@ Item {
     }
     MothParts {
         art: moth
+        visible: moth.rim > 0
+        rim: moth.rim * moth.unit
+        count: moth.rim > 0 ? Shapes.RIMS : 0
+        parts: moth.rim > 0 ? moth.parts.filter(p => p.role === "ink" || p.role === "shade") : []
+    }
+    MothParts {
+        art: moth
         count: Shapes.PARTS
-        parts: Shapes.parts(moth.figure, moth.mood, moth.reach)
+        parts: moth.parts
     }
 }

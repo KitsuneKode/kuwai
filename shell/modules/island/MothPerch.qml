@@ -72,6 +72,8 @@ Item {
     Loader {
         id: stage
         active: false
+        x: Math.round(perch.anchorX) - width / 2
+        y: perch.lip
         sourceComponent: MothStage { host: perch; onHome: stage.active = false }
         onLoaded: item.enter(Moth.cue)
     }

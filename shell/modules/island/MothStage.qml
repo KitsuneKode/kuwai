@@ -20,8 +20,6 @@ Item {
     property real wasX: 0
     property real wasV: 0
 
-    x: Math.round(host.anchorX) - width / 2
-    y: host.lip
     width: Shapes.ECHO_SPAN * unit
     height: Shapes.TALL * unit
     clip: true
@@ -105,5 +103,6 @@ Item {
         figure: stage.figure
         mood: stage.mood
         reach: stage.reach
+        rim: 0.9
     }
 }

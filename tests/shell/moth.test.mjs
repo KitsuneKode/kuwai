@@ -243,6 +243,7 @@ describe("the drawing", () => {
         for (const pose of Object.keys(S.POSES)) {
             const parts = S.parts(S.POSES[pose], S.MOODS[pose], S.HANG);
             expect(parts.length).toBe(S.PARTS);
+            expect(parts.filter(p => p.role === "ink" || p.role === "shade").length).toBe(S.RIMS);
             expect(parts.flatMap(p => p.points.flat()).every(Number.isFinite)).toBe(true);
         }
         expect(S.echo(1, 0).length).toBe(S.ECHO_PARTS);
