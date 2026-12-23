@@ -38,6 +38,8 @@ FocusScope {
     }
     readonly property bool todoMode: /^\s*todos?(?:\s|$)/i.test(query)
     LauncherTodos { id: todos; owner: launcher }
+    LauncherCatalog { id: catalog; owner: launcher }
+    function runCatalog(r, held) { catalog.run(r, held); }
     property var tasks: []
     function taskRows(items, next, done) {
         const rows = items.map(it => {
@@ -350,6 +352,8 @@ FocusScope {
             section("Resume", tasks.filter(t => n ? hit(t) : t.priority));
             section("Modes", modes.filter(hit).map(m => ({ kind: "mode", name: m.name, sub: m.sub + "  ·  " + m.prefix.trim(), glyph: m.glyph, prefix: m.prefix })));
             section("Run", actions.filter(hit).map(a => ({ kind: "action", action: a, name: a.name, sub: a.sub, glyph: a.glyph, mark: a.mark, brand: a.brand })));
+            const catModes = catalog.sectionsFor(n);
+            for (const g of ["Install", "Remove", "Set up", "Update"]) section(g, catModes[g]);
             section("Settings", Modes.settingsJumps(n).map(launcher.jumpRow));
             section("Keyboard shortcuts", n ? SM.searchIndex(KeyBinds.index, n).map(x => LK.bindRow(x.e)) : bindRows);
             return out;
@@ -482,6 +486,10 @@ FocusScope {
         section("Actions", acts);
         const shownAids = [top, ...acts].map(r => r && r.kind === "action" ? Marks.actionAid(r.action) : "");
         if (!Modes.isChord(q)) section("Keyboard shortcuts", bindHit.filter(r => r !== top && shownAids.indexOf(r.aid) < 0).slice(0, top && top.kind !== "bind" ? 3 : 5));
+        if (q.length >= 2 && !Modes.isChord(q)) {
+            const cat = catalog.sectionsFor(q);
+            for (const g of ["Install", "Remove", "Set up", "Update"]) section(g, cat[g].slice(0, 6));
+        }
         section("Files", fileRows);
         if (q.length >= 3) {
             const jumps = Modes.settingsJumps(q).map(launcher.jumpRow);
@@ -598,6 +606,7 @@ FocusScope {
         }
         if (r.kind === "proc") { endProc(r, false); return; }
         if (r.kind === "pkg") { runPkg(r, false); return; }
+        if (r.kind === "catalog") { runCatalog(r, false); return; }
         if (r.kind === "emoji" || r.kind === "glyph" || r.kind === "symbol") {
             Glyphs.used(r.ch);
             Quickshell.execDetached(["sh", "-c", "sleep 0.18; exec \"$1\" paste-text \"$2\"", "sh", Paths.bin + "/kuwai-clip", r.ch]);
@@ -754,7 +763,7 @@ FocusScope {
                 else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && launcher.mode === "vault") {
                     if (!event.isAutoRepeat) launcher.runVault(launcher.results[launcher.current], ctrl, alt);
                 }
-                else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && Modes.commitOf(launcher.results[launcher.current]) === "hold" && ["pkg", "bind"].includes(launcher.results[launcher.current].kind)) {
+                else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && Modes.commitOf(launcher.results[launcher.current]) === "hold" && ["pkg", "bind", "catalog"].includes(launcher.results[launcher.current].kind)) {
                     if (!event.isAutoRepeat && launcher.holdPill) launcher.holdPill.begin();
                 }
                 else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && Modes.removable(launcher.results[launcher.current]) && (ctrl || launcher.holdForce)) {

@@ -1,5 +1,6 @@
 // @ts-check
 import { isBangQuery } from "../../services/launcherSearch.mjs";
+import { catalogVerb } from "../../services/launcherCatalog.mjs";
 import { chordQuery } from "../../services/shortcutMeta.mjs";
 import { withKeys } from "../../services/rowKeys.mjs";
 
@@ -12,7 +13,7 @@ import { withKeys } from "../../services/rowKeys.mjs";
  * @typedef {"search" | "vault" | "calc" | "pkg" | "proc" | "emoji" | "glyph" | "modes" | "shell"} ModeId
  * @typedef {{ id: ModeId, prefix: string, title: string, sub: string, glyph: string }} Mode
  * @typedef {"tap" | "hold" | "none"} CommitKind
- * @typedef {{ kind?: string, name?: string, fixed?: boolean, items?: any[], end?: string, onDisk?: boolean, pkg?: { installed?: boolean, aur?: boolean, flatpak?: boolean, app?: string } }} Row
+ * @typedef {{ kind?: string, name?: string, fixed?: boolean, items?: any[], end?: string, onDisk?: boolean, checked?: boolean, destructive?: boolean, pkg?: { installed?: boolean, aur?: boolean, flatpak?: boolean, app?: string } }} Row
  * @typedef {{ query: string, row?: Row | null, onDock?: boolean, tips?: boolean, textScale?: number, tape?: boolean, numbers?: boolean, held?: boolean, last?: boolean }} HintContext
  * @typedef {{ page: string, name: string, sub: string, also: string, glyph: string }} SettingsJump
  * @typedef {"emoji" | "symbols" | "glyphs"} PickerTab
@@ -183,6 +184,7 @@ export const GUARDED = "Quit Hyprland";
 export function commitOf(row) {
     if (!row || !row.kind) return "none";
     if (row.kind === "pkg") return row.pkg && row.pkg.installed && !row.pkg.app ? "hold" : "tap";
+    if (row.kind === "catalog") return row.checked ? "none" : row.destructive ? "hold" : "tap";
     if (row.kind === "proc") return row.end === "hold" ? "hold" : row.end === "none" ? "none" : "tap";
     if (row.kind === "header" || row.kind === "tips") return "none";
     return row.kind === "bind" && row.name === GUARDED ? "hold" : "tap";
@@ -197,6 +199,7 @@ export function removable(row) {
 export function verbOf(row) {
     if (!row || !row.kind) return "";
     if (row.kind === "pkg") return row.pkg && row.pkg.installed ? (row.pkg.app ? "Open" : "Remove") : row.pkg && row.pkg.aur ? "Review" : "Install";
+    if (row.kind === "catalog") return catalogVerb(/** @type {any} */ (row));
     if (row.kind === "kura" && !row.onDisk) return "Show";
     if (row.kind === "bind") return row.fixed ? "Show" : row.name === GUARDED ? "Quit" : "Run";
     return VERBS[row.kind] || "";
@@ -352,6 +355,7 @@ export function rowKeyOf(r) {
         : k === "mode" ? r.prefix
         : k === "ext" ? r.ext && (r.ext.id || r.ext.url || r.ext.title)
         : k === "agentModel" || k === "vault" ? r.id
+        : k === "catalog" ? r.id
         : r.name;
     return id === "" ? k : k + ":" + String(id === undefined || id === null ? r.name || "" : id);
 }

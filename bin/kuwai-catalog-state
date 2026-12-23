@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+"""Read-only probe of machine capabilities and installed items for the launcher catalog."""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+LIB = ROOT / "lib"
+CATALOG = ROOT / "shell/config/launcherCatalog.json"
+
+
+def xdg_config():
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+
+
+def xdg_state():
+    return Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
+
+
+def sysroot():
+    return os.environ.get("KUWAI_SYSROOT", "")
+
+
+def platform():
+    try:
+        r = subprocess.run(
+            ["sh", "-c", '. "$1"; kuwai_platform', "sh", str(LIB / "platform.sh")],
+            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=3,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return "arch"
+    return r.stdout.strip() or "arch"
+
+
+def load_catalog_items():
+    items = []
+    for path in (CATALOG, xdg_config() / "kuwai/launcher-catalog.json"):
+        if not path.is_file():
+            continue
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        raw = doc.get("items") if isinstance(doc, dict) else doc
+        if isinstance(raw, list):
+            items.extend(x for x in raw if isinstance(x, dict))
+    return items
+
+
+def installed_pacman_pkgs(want):
+    if not want:
+        return []
+    local = Path(os.environ.get("KUWAI_PACMAN_LOCAL") or (sysroot() + "/var/lib/pacman/local" if sysroot() else "/var/lib/pacman/local"))
+    found = set()
+    if local.is_dir():
+        try:
+            for entry in os.scandir(local):
+                if not entry.is_dir():
+                    continue
+                parts = entry.name.rsplit("-", 2)
+                if len(parts) == 3 and parts[0] in want:
+                    found.add(parts[0])
+        except OSError:
+            pass
+    return sorted(found)
+
+
+def multilib_enabled():
+    conf = Path(os.environ.get("KUWAI_PACMAN_CONF") or (sysroot() + "/etc/pacman.conf" if sysroot() else "/etc/pacman.conf"))
+    try:
+        text = conf.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    return bool(re.search(r"^\s*\[multilib\]\s*$", text, re.M))
+
+
+def installed_flatpaks(want):
+    if not want or not shutil.which("flatpak"):
+        return []
+    found = set()
+    for inst in ("user", "system"):
+        try:
+            r = subprocess.run(
+                ["flatpak", "list", f"--{inst}", "--columns=application"],
+                stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=5,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        if r.returncode == 0:
+            for line in r.stdout.splitlines():
+                app = line.strip()
+                if app in want:
+                    found.add(app)
+    return sorted(found)
+
+
+def collect_on(name):
+    path = xdg_config() / "kuwai/collect.conf"
+    if not path.is_file():
+        return False
+    val = ""
+    try:
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            if line.startswith(name + "="):
+                val = line.split("=", 1)[1].strip()
+    except OSError:
+        return False
+    return val == "on"
+
+
+def flag_greeter():
+    base = Path(os.environ.get("KUWAI_GREETER_DIR") or (sysroot() + "/var/lib/kuwai-greeter" if sysroot() else "/var/lib/kuwai-greeter"))
+    return base.is_dir() and any((base / f).exists() for f in ("greeter.qml", "shell.qml", "manifest.json", "original"))
+
+
+def flag_tuning():
+    manifest = Path((sysroot() + "/var/lib/kuwai/tune/installed") if sysroot() else "/var/lib/kuwai/tune/installed")
+    try:
+        return manifest.is_file() and bool(manifest.read_text(encoding="utf-8", errors="replace").strip())
+    except OSError:
+        return False
+
+
+def flag_wallpaper():
+    home = Path.home()
+    if (home / ".local/lib/hyde/globalcontrol.sh").is_file():
+        return True
+    state = xdg_state() / "kuwai"
+    return (state / "wallpaper").exists() or (state / "look/current/wallpaper").exists()
+
+
+def flag_update_helper():
+    path = Path((sysroot() + "/usr/local/lib/kuwai/kuwai-update-root") if sysroot() else "/usr/local/lib/kuwai/kuwai-update-root")
+    return path.is_file()
+
+
+def main():
+    items = load_catalog_items()
+    want_pkgs = set()
+    want_flatpaks = set()
+    want_bins = set()
+    for item in items:
+        for block in (item.get("when"), item.get("done")):
+            if not isinstance(block, dict):
+                continue
+            if isinstance(block.get("pkg"), str):
+                want_pkgs.add(block["pkg"])
+            if isinstance(block.get("flatpak"), str):
+                want_flatpaks.add(block["flatpak"])
+            b = block.get("bin")
+            if isinstance(b, str):
+                want_bins.add(b)
+            elif isinstance(b, list):
+                want_bins.update(x for x in b if isinstance(x, str))
+        act = item.get("action")
+        if isinstance(act, dict):
+            if isinstance(act.get("pkg"), str):
+                want_pkgs.add(act["pkg"])
+            if isinstance(act.get("id"), str):
+                want_flatpaks.add(act["id"])
+
+    rel = Path((sysroot() + "/usr/local/lib/kuwai/current") if sysroot() else "/usr/local/lib/kuwai/current")
+    out = {
+        "platform": platform(),
+        "pacman": bool(shutil.which("pacman")),
+        "flatpak": bool(shutil.which("flatpak")),
+        "aur": bool(shutil.which("paru") or shutil.which("yay")),
+        "multilib": multilib_enabled(),
+        "release": rel.is_dir(),
+        "pkgs": installed_pacman_pkgs(want_pkgs),
+        "flatpaks": installed_flatpaks(want_flatpaks),
+        "bins": {b: bool(shutil.which(b)) for b in sorted(want_bins)},
+        "flags": {
+            "greeter": flag_greeter(),
+            "tuning": flag_tuning(),
+            "feeds": collect_on("feeds"),
+            "wallpaper": flag_wallpaper(),
+            "updateHelper": flag_update_helper(),
+        },
+    }
+    print(json.dumps(out))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
