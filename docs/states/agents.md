@@ -60,7 +60,7 @@ stateDiagram-v2
         [*] --> Locked
         Locked --> Recap: unlock after 2 min or more
     }
-    CapsuleNeeds --> Away: lock (reminders stop; T3 reads stop unless a run is running)
+    CapsuleNeeds --> Away: lock (reminders stop; T3 reads slow to one a minute)
     Away --> CapsuleNeeds: unlock / one T3 read
 ```
 
@@ -84,9 +84,9 @@ stateDiagram-v2
 | Needs (kitty) | event acked (focus, jump, swipe, Mark read) | — | `answered(id)` | the row's state | `shell/services/Kittymux.qml:58-65` |
 | Needs (kitty) | Allow / Deny from the island | `canAnswer` | answer file or `kittymux answer`; the event is **not** acked | (finding 5) | `shell/services/Kittymux.qml:412-440` |
 | T3 | database log, `server-runtime.json`, a window closing | not away, not settling | `kuwai-t3`, again every 5 s until two answers agree | per `stateOf` | `shell/services/T3Code.qml:63-99`, `shell/services/t3.mjs:52-69` |
-| T3 | lock or screens off | — | log watch off | Frozen | `shell/services/T3Code.qml:60`, `:69` |
-| Frozen | every 60 s | a run was running | `kuwai-t3` | fresh | `shell/services/T3Code.qml:92-96` (fixed here) |
-| Frozen | unlock or screens on | — | one read | fresh | `shell/services/T3Code.qml:91` |
+| T3 | lock or screens off | — | log still watched, 60 s between reads | Slow | `shell/services/T3Code.qml` |
+| Slow | every 60 s | a run was running | `kuwai-t3` | fresh | `shell/services/T3Code.qml` |
+| Slow | unlock or screens on | — | one read | fresh | `shell/services/T3Code.qml:91` |
 | per source | any change | same `identity()` | the most urgent state wins | session | `shell/services/agents.mjs:121-128`, `:149-189` |
 | CapsuleDone | Agents panel opened or closed | — | `lookedAt = now`, kept in a file | ✓ 0 | `shell/services/Agents.qml:82-100`, `agents.mjs:414-421` |
 | any | sessions change | — | capsule summary: done only as many as finished since you looked | Capsule* | `shell/modules/island/islandCarousel.mjs:114-150` (fixed here), `IslandSplit.qml:145` |

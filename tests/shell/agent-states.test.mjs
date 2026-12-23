@@ -8,8 +8,15 @@ const read = p => readFileSync(resolve(ROOT, p), "utf8");
 
 test("a T3 run that ends while you're locked is seen, so the screens it held go off (docs/states/agents.md)", () => {
     const t3 = read("shell/services/T3Code.qml");
-    expect(t3).toMatch(/running: root\.away && root\.atWork > 0\n\s+onTriggered: root\.read\(\)/);
+    expect(t3).toMatch(/running: root\.away && root\.atWork > 0 && !root\.settling\n\s+onTriggered: root\.read\(\)/);
     expect(read("shell/services/Caffeine.qml")).toContain("T3Code.atWork > 0");
+});
+
+test("a T3 run that starts while you're locked is seen too: the log stays watched, resting a minute between reads", () => {
+    const t3 = read("shell/services/T3Code.qml");
+    expect(t3).toMatch(/statev2\.sqlite-wal"[\s\S]{0,120}watchChanges: !root\.settling\n/);
+    expect(t3).toMatch(/function changed\(\) \{\s*if \(settling\) return;/);
+    expect(t3).toMatch(/id: again\s+interval: root\.away \? 60000 : 5000\s+onTriggered: \{\s+if \(root\.lastChanged\) root\.read\(\);/);
 });
 
 test("the wait under 'Needs you' counts while something waits, from the moment it starts", () => {

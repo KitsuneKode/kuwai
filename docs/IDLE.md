@@ -305,11 +305,12 @@ unlocked desktop accessible while you are away. The default is **Manual**.
 | Manual | Commands you explicitly start with `kuwai caffeine run -- COMMAND [ARGS…]` |
 | Tests | Manual commands, Kuwai rehearsals once they get a slot, release gates and promotion |
 | All work | Tests plus active agent work, running T3 threads and system updates while on AC power |
+| Lock, stay awake | None: the screen locks on its usual timer. The same work, tracked jobs and agents' own desktops hold off sleep instead, on AC power, for as long as they run |
 
 For example, `kuwai caffeine run -- bun test` keeps the current session
 awake for that test process and returns its exit status. `kuwai caffeine
-jobs manual`, `kuwai caffeine jobs tests` and `kuwai caffeine jobs work`
-choose the same policies as Settings. `kuwai caffeine status` shows the
+jobs manual`, `kuwai caffeine jobs tests`, `kuwai caffeine jobs work` and
+`kuwai caffeine jobs awake` choose the same policies as Settings. `kuwai caffeine status` shows the
 active mode, policy and deadline. Standalone test runners need the explicit
 wrapper unless Kuwai is tracking the agent that launched them.
 
@@ -325,3 +326,9 @@ hold cannot unlock a session or bypass the lock before sleep. It does not mute
 notifications. Process holds are never written to disk or renewed at login.
 If the shell restarts, a process needs a new request. A live AC work signal
 can start its own hold under All work. Use Manual on a shared desk.
+
+**Lock, stay awake** is the one to pick when agents should go on while you are
+away: locking doesn't drop their hold, they get a screen of their own
+(`docs/AGENT-DESKTOP.md`), and T3 threads are read about once a minute behind
+the lock, so the computer can sleep once the last one ends. An agent that died
+without saying so stops counting within 40 minutes.

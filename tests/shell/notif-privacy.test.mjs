@@ -139,3 +139,19 @@ describe('which event the lock names', () => {
     expect(c.nextToday(now, 0.25 * h)).toBe(null);
   });
 });
+
+describe('an agent\'s notice on the lock screen', () => {
+  const notices = [
+    { app: 'Claude Code', title: 'Claude needs your permission', body: 'Bash: rm -rf build && git push --force' },
+    { app: 'Codex', title: 'Approval requested', body: 'psql "postgres://admin@db/prod"' },
+    { app: 'T3 Code', title: 'Refactor the notch', body: 'Finished: edited 4 files' },
+    { app: 'kitty', title: 'kitty', body: 'Command finished: curl -H "Authorization: Bearer x"' },
+    { app: 'ghostty', title: 'make deploy', body: 'exit 1' },
+    { app: 'reaper', title: 'Asks', body: 'run the migration?', jump: 'kitty:3' }
+  ];
+  for (const item of notices) test(item.app + ': who, not the command', () => {
+    expect(hidden(item, ctx({ place: 'lock' }))).toBe(true);
+    expect(hidden(item, ctx({ place: 'lock', mode: 'never' }))).toBe(false);
+    expect(hidden(item, ctx())).toBe(false);
+  });
+});

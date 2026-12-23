@@ -1,0 +1,674 @@
+"""kuwai desktop: a private desktop for one agent, running beside the owner's and never through it.
+
+It is the sandbox's jail (lib/kuwai_sandbox_session.py) with its own small Hyprland and nothing of the
+owner's: no Wayland socket, clipboard, session bus, keyring or input device, and a home that is a tmpfs.
+So it keeps drawing while the real screen is locked, and nothing in it can unlock that screen.
+
+One agent owns a desktop: a random key, kept as a hash, is needed to see or drive it. The owner may
+look at or stop any of them, and take one over; while it is held the agent can neither see nor touch it.
+The design and its limits: docs/AGENT-DESKTOP.md.
+"""
+import argparse
+import base64
+import contextlib
+import fcntl
+import hashlib
+import json
+import os
+import re
+import secrets
+import shutil
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+import kuwai_leftovers as leftovers
+import kuwai_sandbox_session as sbx
+import kuwai_scope as scope
+
+TOOL_ROOT = Path(__file__).resolve().parents[1]
+ENTRY = TOOL_ROOT / "bin/kuwai-desktop"
+MAX_DESKTOPS = 3
+DEFAULT_SIZE = "1280x800"
+HZ = 30
+DEFAULT_IDLE = "20m"
+IDLE_RANGE_S = (60, 2 * 3600)
+HARD_TTL_S = 12 * 3600
+HOME_BYTES = 768 * 1024 * 1024
+TMP_BYTES = 512 * 1024 * 1024
+LIMITS = {"MemoryMax": "2G", "MemoryHigh": "1536M", "MemorySwapMax": "512M", "CPUQuota": "200%", "TasksMax": "1024"}
+MAX_ACTIONS = 20
+MAX_TEXT = 4000
+MAX_PAUSE_MS = 5000
+WATCH_EVERY_S = 0.6
+HELD_EVERY_S = 0.12
+VIEW_PREFIX = "agent-view-"
+SYSTEM_ROOTS = ("/etc", "/proc", "/sys", "/dev", "/run", "/boot", "/root", "/usr", "/var", "/opt", "/bin", "/lib", "/lib64", "/sbin")
+OPEN_SYSTEM = ("/var/tmp",)
+SHARED_ROOTS = ("/home", "/tmp", "/var/tmp", "/mnt", "/media", "/srv")
+HIDDEN_OK = (".worktrees",)
+BUTTONS = ("left", "right", "middle")
+
+FONTS = """<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+<fontconfig><alias binding="same"><family>monospace</family><prefer>
+<family>JetBrains Mono</family><family>JetBrainsMono Nerd Font</family><family>SF Mono</family><family>DejaVu Sans Mono</family>
+<family>Noto Sans Mono</family><family>Liberation Mono</family></prefer></alias></fontconfig>
+"""
+
+APP_ENV = {
+    "KUWAI_AGENT_DESKTOP": "1",
+    "XDG_SESSION_TYPE": "wayland",
+    "XDG_CURRENT_DESKTOP": "Hyprland",
+    "ELECTRON_OZONE_PLATFORM_HINT": "wayland",
+    "MOZ_ENABLE_WAYLAND": "1",
+    "QT_QPA_PLATFORM": "wayland",
+    "GDK_BACKEND": "wayland",
+    "SDL_VIDEODRIVER": "wayland",
+}
+
+SAY = {
+    "no_such_sandbox": "That desktop isn't running.",
+    "sandbox_dead": "That desktop isn't running.",
+    "not_ready": "That desktop is still starting.",
+    "unqualified": "This computer can't run a private desktop.",
+    "start_failed": "The desktop didn't start.",
+}
+
+
+class DesktopError(Exception):
+    def __init__(self, code, message, detail=""):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.detail = detail
+
+    def result(self):
+        error = {"code": self.code, "message": self.message}
+        if self.detail:
+            error["detail_untrusted"] = self.detail
+        return {"ok": False, "error": error}
+
+
+@contextlib.contextmanager
+def plain_errors():
+    try:
+        yield
+    except sbx.SandboxError as exc:
+        raise DesktopError(exc.code, SAY.get(exc.code, exc.message), exc.message if exc.code in SAY else "") from exc
+
+
+def runtime_dir(env):
+    rt = env.get("XDG_RUNTIME_DIR")
+    if not rt or not Path(rt).is_dir():
+        raise DesktopError("unqualified", "There is no session to run a private desktop in.")
+    return Path(rt)
+
+
+def base_dir(env):
+    base = Path(env.get("KUWAI_DESK_BASE") or runtime_dir(env) / "kad")
+    base.mkdir(mode=0o700, parents=True, exist_ok=True)
+    return base
+
+
+def index_path(env):
+    return runtime_dir(env) / "kuwai/agent-desktops.json"
+
+
+def _json(path):
+    try:
+        doc = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return doc if isinstance(doc, dict) else {}
+
+
+def _write_json(path, doc):
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.{secrets.token_hex(3)}")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fp:
+        json.dump(doc, fp)
+    os.replace(tmp, path)
+
+
+@contextlib.contextmanager
+def _locked(base):
+    with open(base / ".lock", "a", encoding="utf-8") as fp:
+        fcntl.flock(fp, fcntl.LOCK_EX)
+        yield
+
+
+def process_alive(rec):
+    pid = rec.get("pid")
+    return isinstance(pid, int) and rec.get("start") is not None and leftovers.start_ticks(pid) == rec.get("start")
+
+
+def identity(pid=None):
+    pid = pid or os.getpid()
+    return {"pid": pid, "start": leftovers.start_ticks(pid)}
+
+
+def _hash(key):
+    return hashlib.sha256(str(key or "").encode()).hexdigest()
+
+
+def live(base):
+    """The desktops that are up, oldest first: (id, meta folder, state)."""
+    out = []
+    for entry in sorted(base.glob("*.d")):
+        state = _json(entry / "state.json")
+        if state.get("ready") and leftovers.owner_alive(entry):
+            out.append((entry.name[:-2], entry, state))
+    return sorted(out, key=lambda x: x[2].get("created_at", 0))
+
+
+def held(meta):
+    return process_alive(_json(meta / "hold.json"))
+
+
+def refresh_index(env):
+    """What the shell shows: who has a desktop and since when. Never what is on it."""
+    base = base_dir(env)
+    path = index_path(env)
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with _locked(base):
+        rows = [{"id": sid, "agent": st["owner"]["name"].removeprefix("agent:"), "folder": Path(st["folder"]).name if st.get("folder") else "",
+                 "net": bool(st.get("net")), "since": int(st.get("created_at", 0)), "w": st["w"], "h": st["h"]}
+                for sid, _meta, st in live(base)]
+        _write_json(path, {"v": 1, "desktops": rows})
+    return rows
+
+
+def check_folder(raw, env):
+    """The one folder a desktop may see: a real project folder, never a home, a system folder or a hidden one."""
+    try:
+        path = Path(str(raw)).expanduser().resolve(strict=True)
+    except (OSError, RuntimeError):
+        raise DesktopError("bad_folder", "That folder doesn't exist.")
+    if not path.is_dir():
+        raise DesktopError("bad_folder", "That isn't a folder.")
+    home = Path(env.get("HOME") or Path.home()).resolve()
+    if path == home or path in home.parents or str(path) in SHARED_ROOTS:
+        raise DesktopError("bad_folder", "Choose one project folder, not your whole home.")
+    if not any(Path(r) in path.parents for r in OPEN_SYSTEM) and any(path == Path(r) or Path(r) in path.parents for r in SYSTEM_ROOTS):
+        raise DesktopError("bad_folder", "A system folder can't be shared with an agent's desktop.")
+    if home in path.parents:
+        parts = path.relative_to(home).parts
+        for i, part in enumerate(parts):
+            if part.startswith(".") and part not in HIDDEN_OK and "worktrees" not in parts[i + 1:-1]:
+                raise DesktopError("bad_folder", "A hidden folder can hold keys and logins, so it can't be shared.")
+    return path
+
+
+def parse_size(spec):
+    m = re.fullmatch(r"(\d{3,4})x(\d{3,4})", str(spec or DEFAULT_SIZE))
+    if not m or not (640 <= int(m[1]) <= 1920 and 480 <= int(m[2]) <= 1200):
+        raise DesktopError("bad_size", "Use a size from 640x480 to 1920x1200.")
+    return int(m[1]), int(m[2])
+
+
+def parse_idle(spec):
+    with plain_errors():
+        secs = sbx.parse_duration_s(spec, sbx.parse_duration_s(DEFAULT_IDLE, 0))
+    if not IDLE_RANGE_S[0] <= secs <= IDLE_RANGE_S[1]:
+        raise DesktopError("bad_idle", "Use an idle time from 1 minute to 2 hours.")
+    return secs
+
+
+def render_config(w, h):
+    return "\n".join([
+        "hl.config({",
+        "    general = { gaps_in = 0, gaps_out = 0, border_size = 0 },",
+        "    decoration = { rounding = 0, blur = { enabled = false }, shadow = { enabled = false } },",
+        "    animations = { enabled = false },",
+        "    misc = { vrr = 0, disable_hyprland_logo = true, disable_splash_rendering = true, disable_watchdog_warning = true },",
+        "    ecosystem = { no_update_news = true, no_donation_nag = true },",
+        "    xwayland = { enabled = false },",
+        "})",
+        'local function allow(b, t) pcall(hl.permission, { binary = b, type = t, mode = "allow" }) end',
+        'allow("/usr/bin/grim", "screencopy")',
+        'allow("/usr/bin/wtype", "input-capture")',
+        'allow("/usr/bin/python3", "input-capture")',
+        'allow("/usr/bin/python3", "cursorpos")',
+        'hl.monitor({ output = "WAYLAND-1", disabled = true })',
+        f'hl.monitor({{ output = "HEADLESS-1", mode = "{w}x{h}@{HZ}", position = "0x0", scale = 1 }})',
+    ]) + "\n"
+
+
+def start(env, agent, key, folder=None, write=False, net=False, size=None, idle=None, owner_pid=None):
+    t0 = time.monotonic()
+    env = dict(env)
+    base = base_dir(env)
+    share = check_folder(folder, env) if folder else None
+    if write and share is None:
+        raise DesktopError("bad_folder", "Name the folder this desktop may write to.")
+    if net and not scope.supported():
+        raise DesktopError("no_network", "This kernel can't give a private desktop the network safely. Start it without.")
+    w, h = parse_size(size)
+    idle_s = parse_idle(idle)
+    env["KUWAI_SBX_BASE"] = str(base)
+    with plain_errors():
+        render = sbx.require_host(env, sbx.JAIL_BINARIES)
+        with _locked(base):
+            sbx.reap_dead_sandboxes(base)
+            if sum(1 for d in base.glob("*.d") if leftovers.owner_alive(d)) >= MAX_DESKTOPS:
+                raise DesktopError("too_many", f"{MAX_DESKTOPS} agents already have a desktop. Stop one first.")
+            sid = sbx.allocate_id(base)
+            rt_dir, meta = base / sid, base / f"{sid}.d"
+            sbx.check_sun_path_budget(rt_dir)
+            for folder_ in (rt_dir, meta):
+                folder_.mkdir(mode=0o700)
+                leftovers.claim(folder_)
+        unit = f"kuwai-desk-{sid}.service"
+        try:
+            sbx.write_shims(meta / "shims")
+            sbx.write_synthetic_passwd_group(meta)
+            (meta / "sbx.lua").write_text(render_config(w, h), encoding="utf-8")
+            (meta / "fonts.conf").write_text(FONTS, encoding="utf-8")
+            now = time.time()
+            _write_json(rt_dir / "boot.json", {
+                "id": sid, "with_shell": False, "net": bool(net), "idle_ttl_s": idle_s, "hard_deadline": now + HARD_TTL_S,
+                "monitors": [{"name": "HEADLESS-1", "w": w, "h": h, "hz": HZ, "scale": 1.0, "x": 0, "y": 0}]})
+            binds = [("--ro-bind", p) for p in ("/opt", "/var/cache/fontconfig") if Path(p).is_dir()]
+            if Path("/proc/keys").exists():
+                binds.append(("--ro-bind", "/dev/null", "/proc/keys"))
+            binds.append(("--ro-bind", meta / "fonts.conf", "/home/sbx/.config/fontconfig/fonts.conf"))
+            if share:
+                binds.append(("--bind" if write else "--ro-bind", share))
+            argv = sbx.build_bwrap_argv(
+                sid=sid, worktree=None, rt_dir=rt_dir, meta_dir=meta, render_node_path=render["path"], allow_net=net, env=env,
+                binds=binds, workdir=share, extra_env=APP_ENV, home_bytes=HOME_BYTES, tmp_bytes=TMP_BYTES)
+            _write_json(meta / "launch.json", {"worktree": str(share or ""), "bwrap_argv": argv})
+            ready, pid, unit_used = sbx.boot_session(
+                base, sid, unit, [sys.executable, str(ENTRY), "_run", sid], env, HARD_TTL_S + 60, limits=LIMITS,
+                unit_props=("KeyringMode=private", "OOMPolicy=continue", f"ExecStopPost={sys.executable} {ENTRY} _index"),
+                hint="kuwai sandbox doctor")
+            _write_json(meta / "state.json", {
+                "id": sid, "ready": True, "created_at": now, "expires_at": now + HARD_TTL_S, "idle_ttl_s": idle_s,
+                "hypr_instance": ready["hypr_instance"], "wayland_display": ready["wayland_display"],
+                "folder": str(share) if share else "", "write": bool(write), "net": bool(net), "w": w, "h": h,
+                "unit": unit_used, "pid": pid, "owner": {"name": str(agent), "key": _hash(key), **identity(owner_pid)}})
+        except BaseException:
+            sbx._force_stop(base, sid, unit if sbx._has_systemd_user() else None)
+            refresh_index(env)
+            raise
+    refresh_index(env)
+    return {"ok": True, "id": sid, "width": w, "height": h, "folder": str(share) if share else None, "can_write": bool(write),
+            "network": bool(net), "stops_when_idle_s": idle_s, "ms": round((time.monotonic() - t0) * 1000)}
+
+
+class Desktop:
+    """One running desktop, opened as an agent (key), or as the person when no key is given."""
+
+    def __init__(self, env, sid, key=None, agent=None):
+        self.env = env
+        base = base_dir(env)
+        with plain_errors():
+            self.meta, self.rt, self.state, self.ctl = sbx.load_live_sandbox(base, str(sid))
+        self.sid = str(sid)
+        self.w, self.h = self.state["w"], self.state["h"]
+        self.person = key is None
+        if not self.person:
+            self._claim(base, key, agent)
+
+    def _claim(self, base, key, agent):
+        owner = self.state["owner"]
+        if secrets.compare_digest(owner["key"], _hash(key)):
+            return
+        if agent and owner["name"] == agent and not process_alive(owner):
+            with _locked(base):
+                now = _json(self.meta / "state.json")
+                if now.get("owner") == owner:
+                    now["owner"] = {"name": agent, "key": _hash(key), **identity()}
+                    _write_json(self.meta / "state.json", now)
+                    self.state = now
+                    return
+        raise DesktopError("not_yours", "That desktop belongs to another agent.")
+
+    def _ask(self, payload, timeout=10.0):
+        if not self.person and held(self.meta):
+            raise DesktopError("person_has_it", "The person has taken this desktop over. Wait for them to give it back.")
+        with plain_errors():
+            reply = sbx.ctl_request(self.ctl, payload, timeout=timeout)
+        if not isinstance(reply, dict) or not reply.get("ok"):
+            reply = reply if isinstance(reply, dict) else {}
+            raise DesktopError(str(reply.get("code", "failed")), "The desktop couldn't do that.",
+                               sbx.cap_untrusted(reply.get("message", ""), 400) + ("\n" + str(reply["log_untrusted"]) if reply.get("log_untrusted") else ""))
+        return reply
+
+    def picture(self, fmt="png", passive=False, windows=False):
+        """The screen's bytes, and the open windows. Refused while the person holds it, even if they took it midway."""
+        reply = self._ask({"op": "capture", "format": fmt, "passive": passive, "layers": windows})
+        with plain_errors():
+            data = sbx.take_jail_file(self.rt, str(reply.get("tmp_png", "")), sbx.CAPTURE_NAME_RE)
+        if not self.person and held(self.meta):
+            raise DesktopError("person_has_it", "The person has taken this desktop over. Wait for them to give it back.")
+        if not data.startswith(b"\x89PNG\r\n\x1a\n" if fmt == "png" else b"P6"):
+            raise DesktopError("failed", "The desktop didn't return a picture.")
+        rows = [{"app": c.get("class", ""), "title_untrusted": c.get("title_untrusted", c.get("title", "")), "at": c.get("at"), "size": c.get("size")}
+                for c in reply.get("clients", []) if isinstance(c, dict)]
+        return data, rows
+
+    def do(self, actions):
+        """Up to MAX_ACTIONS inputs in order; the first that fails stops the rest."""
+        if not isinstance(actions, list) or not 1 <= len(actions) <= MAX_ACTIONS:
+            raise DesktopError("bad_input", f"Send 1 to {MAX_ACTIONS} actions.")
+        checked = [check_action(a, self.w, self.h) for a in actions]
+        for n, act in enumerate(checked):
+            try:
+                if act["kind"] == "pause":
+                    time.sleep(act["ms"] / 1000)
+                    continue
+                for _ in range(act.pop("count", 1)):
+                    self._ask({"op": "input", **act}, timeout=5.0 + len(act.get("text", "")) / 50 + act.get("ms", 0) / 1000)
+            except DesktopError as exc:
+                exc.detail = (exc.detail + f"\n{n} of {len(checked)} actions were done.").strip()
+                raise
+        return len(checked)
+
+    def run(self, argv, wait_s=8.0):
+        if not isinstance(argv, list) or not argv or len(argv) > 64 or not all(isinstance(a, str) and "\0" not in a for a in argv):
+            raise DesktopError("bad_command", "Send the command as a list: the program, then its arguments.")
+        wait_s = min(30.0, max(0.5, float(wait_s)))
+        try:
+            reply = self._ask({"op": "launch", "argv": argv, "timeout": wait_s, "log": True}, timeout=wait_s + 5)
+        except DesktopError as exc:
+            if exc.code == "timeout":
+                return {"ok": True, "window": None, "note": "It started but has no window yet.", "output_untrusted": exc.detail}
+            raise
+        return {"ok": True, "window": {"app": reply.get("class", ""), "title_untrusted": reply.get("title_untrusted", ""),
+                                       "at": reply.get("at"), "size": reply.get("size")}}
+
+    def usage(self):
+        reply = self._ask({"op": "status", "passive": True})
+        return {"cpu_pct": reply.get("cpu_pct"), "memory_mb": reply.get("pss_mb")}
+
+    def take(self, pid=None):
+        """Hold it for the person for as long as the viewer's process lives."""
+        if not self.person:
+            raise DesktopError("not_yours", "Only the person can take a desktop over.")
+        _write_json(self.meta / "hold.json", {**identity(pid), "at": int(time.time())})
+
+    def give(self):
+        (self.meta / "hold.json").unlink(missing_ok=True)
+
+    def stop(self):
+        with plain_errors():
+            sbx._force_stop(self.meta.parent, self.sid, self.state.get("unit"))
+        refresh_index(self.env)
+
+
+def _number(value, low, high):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not low <= value <= high:
+        raise DesktopError("bad_input", f"A number is missing or outside {low} to {high}.")
+    return value
+
+
+def check_action(a, w, h):
+    if not isinstance(a, dict):
+        raise DesktopError("bad_input", "Each action is an object with a type.")
+    kind = a.get("type")
+
+    def xy(kx, ky, required=True):
+        if not required and a.get(kx) is None and a.get(ky) is None:
+            return {}
+        return {kx: _number(a.get(kx), 0, w - 1), ky: _number(a.get(ky), 0, h - 1)}
+
+    button = a.get("button", "left")
+    if button not in BUTTONS:
+        raise DesktopError("bad_input", "The button is left, right or middle.")
+    if kind == "click":
+        return {"kind": "click", **xy("x", "y", False), "button": button, "count": int(_number(a.get("count", 1), 1, 3))}
+    if kind == "move":
+        return {"kind": "move", **xy("x", "y")}
+    if kind == "drag":
+        return {"kind": "drag", **xy("x1", "y1"), **xy("x2", "y2"), "button": button, "ms": int(_number(a.get("ms", 300), 50, MAX_PAUSE_MS))}
+    if kind == "scroll":
+        return {"kind": "scroll", **xy("x", "y", False), "dy": _number(a.get("dy", 0), -5000, 5000), "dx": _number(a.get("dx", 0), -5000, 5000)}
+    if kind == "text":
+        text = a.get("text")
+        if not isinstance(text, str) or not 1 <= len(text) <= MAX_TEXT or "\0" in text:
+            raise DesktopError("bad_input", f"Text is 1 to {MAX_TEXT} characters.")
+        return {"kind": "text", "text": text}
+    if kind == "key":
+        chord = a.get("key")
+        if not isinstance(chord, str) or not re.fullmatch(r"[A-Za-z0-9_+]{1,40}", chord):
+            raise DesktopError("bad_input", "A key looks like Return or CTRL+L.")
+        return {"kind": "key", "chord": chord, "via": "keyboard"}
+    if kind == "wait":
+        return {"kind": "pause", "ms": int(_number(a.get("ms", 500), 1, MAX_PAUSE_MS))}
+    raise DesktopError("bad_input", "The type is click, move, drag, scroll, text, key or wait.")
+
+
+class AgentSession:
+    """What one agent's server process holds: its name, its key, and the desktops it started."""
+
+    def __init__(self, env, agent):
+        self.env = env
+        self.agent = agent
+        self.key = secrets.token_hex(16)
+
+    def mine(self):
+        return [sid for sid, _m, st in live(base_dir(self.env))
+                if secrets.compare_digest(st["owner"]["key"], _hash(self.key))]
+
+    def _orphans(self):
+        return [sid for sid, _m, st in live(base_dir(self.env)) if st["owner"]["name"] == self.agent and not process_alive(st["owner"])]
+
+    def open(self, sid=None):
+        if sid is None:
+            ids = self.mine() or self._orphans()
+            if not ids:
+                raise DesktopError("no_desktop", "You have no desktop. Start one first.")
+            if len(ids) > 1:
+                raise DesktopError("which", "You have more than one desktop: " + ", ".join(ids) + ". Name one.")
+            sid = ids[0]
+        return Desktop(self.env, sid, key=self.key, agent=self.agent)
+
+    def start(self, another=False, **kw):
+        have = self.mine()
+        if have and not another:
+            raise DesktopError("already", f"You already have desktop {have[0]}. Use it, stop it, or ask for another.")
+        return start(self.env, self.agent, self.key, **kw)
+
+    def status(self):
+        rows, others = [], 0
+        for sid, meta, st in live(base_dir(self.env)):
+            own = secrets.compare_digest(st["owner"]["key"], _hash(self.key))
+            left = st["owner"]["name"] == self.agent and not process_alive(st["owner"])
+            if not own and not left:
+                others += 1
+                continue
+            rows.append({"id": sid, "width": st["w"], "height": st["h"], "folder": st.get("folder") or None, "can_write": bool(st.get("write")),
+                         "network": bool(st.get("net")), "age_s": round(time.time() - st["created_at"]), "stops_when_idle_s": st["idle_ttl_s"],
+                         "person_has_it": held(meta), "left_by_earlier_session": left and not own})
+        return {"ok": True, "desktops": rows, "other_agents_desktops": others, "limit": MAX_DESKTOPS}
+
+
+def png_content(data):
+    return {"type": "image", "data": base64.b64encode(data).decode("ascii"), "mimeType": "image/png"}
+
+
+def watch(env, sid, inp, outp):
+    """The shell's viewer: a line for each new picture, and the person's take, give, input and stop on stdin."""
+    leftovers.exit_cleanly_on_term()
+    rt = runtime_dir(env) / "kuwai"
+    leftovers.reap_dead(rt, VIEW_PREFIX)
+    view = rt / f"{VIEW_PREFIX}{os.getpid()}"
+    ended = threading.Event()
+    wake = threading.Event()
+    lock = threading.Lock()
+
+    def say(doc):
+        with lock:
+            outp.write(json.dumps(doc) + "\n")
+            outp.flush()
+
+    desk = Desktop(env, sid)
+
+    def listen():
+        for line in inp:
+            try:
+                req = json.loads(line)
+                op = req.get("op")
+                if op == "take":
+                    desk.take()
+                    say({"type": "held", "held": True})
+                elif op == "give":
+                    desk.give()
+                    say({"type": "held", "held": False})
+                elif op == "input" and held(desk.meta):
+                    desk.do(req.get("actions"))
+                elif op == "stop":
+                    desk.stop()
+            except DesktopError as exc:
+                say({"type": "error", "message": exc.message})
+            except (ValueError, AttributeError, OSError):
+                continue
+            wake.set()
+        ended.set()
+        wake.set()
+
+    try:
+        view.mkdir(mode=0o700)
+        leftovers.claim(view)
+        threading.Thread(target=listen, daemon=True).start()
+        last, n = "", 0
+        while not ended.is_set():
+            mine = held(desk.meta)
+            try:
+                data, _ = desk.picture("ppm", passive=not mine)
+            except DesktopError:
+                if not any(row[0] == desk.sid for row in live(desk.meta.parent)):
+                    say({"type": "gone"})
+                    return 0
+                data = b""
+            digest = hashlib.blake2b(data, digest_size=16).hexdigest() if data else last
+            if digest != last:
+                last, n = digest, n + 1
+                path = view / f"{n % 3}.ppm"
+                path.write_bytes(data)
+                say({"type": "frame", "path": str(path), "n": n, "w": desk.w, "h": desk.h})
+            wake.wait(HELD_EVERY_S if mine else WATCH_EVERY_S)
+            wake.clear()
+    except (leftovers.Terminated, BrokenPipeError, KeyboardInterrupt):
+        pass
+    finally:
+        if _json(desk.meta / "hold.json").get("pid") == os.getpid():
+            desk.give()
+        shutil.rmtree(view, ignore_errors=True)
+    return 0
+
+
+def _list_text(env):
+    rows = live(base_dir(env))
+    if not rows:
+        return "No agent has a desktop open."
+    lines = []
+    for sid, meta, st in rows:
+        extra = [st["folder"] and Path(st["folder"]).name + (" (can write)" if st.get("write") else " (read only)"),
+                 "network" if st.get("net") else "", "you have it" if held(meta) else ""]
+        minutes = int((time.time() - st["created_at"]) // 60)
+        lines.append(f"{sid}  {st['owner']['name'].removeprefix('agent:')}  {minutes} min  " + "  ".join(x for x in extra if x))
+    return "\n".join(lines)
+
+
+def parser():
+    p = argparse.ArgumentParser(prog="kuwai desktop", description="Private desktops for agents. They keep running while your screen is locked, and can't see or unlock it.")
+    sub = p.add_subparsers(dest="cmd", metavar="COMMAND")
+    c = sub.add_parser("list", help="who has a desktop open")
+    c.add_argument("--json", action="store_true")
+    c = sub.add_parser("view", help="look at one in the island")
+    c.add_argument("id", nargs="?")
+    c = sub.add_parser("stop", help="stop one, or all of them")
+    c.add_argument("id", nargs="?")
+    c.add_argument("--all", action="store_true")
+    c = sub.add_parser("start", help="start one yourself; prints its id and the key that drives it")
+    c.add_argument("--folder", help="the one folder it may read")
+    c.add_argument("--write", action="store_true", help="let it write to that folder")
+    c.add_argument("--network", action="store_true", help="let it use the network, this computer's local servers included")
+    c.add_argument("--size", default=DEFAULT_SIZE)
+    c.add_argument("--idle", default=DEFAULT_IDLE, help="stop after this long unused (20m)")
+    c.add_argument("--name", default="you")
+    c = sub.add_parser("screenshot", help="save a picture of one")
+    c.add_argument("id")
+    c.add_argument("file")
+    c = sub.add_parser("run", help="open an app in one: kuwai desktop run ID --key KEY -- kitty")
+    c.add_argument("id")
+    c.add_argument("--key", required=True)
+    c.add_argument("argv", nargs="+")
+    c = sub.add_parser("input", help='send input to one: kuwai desktop input ID --key KEY \'[{"type":"text","text":"hi"}]\'')
+    c.add_argument("id")
+    c.add_argument("--key", required=True)
+    c.add_argument("actions")
+    c = sub.add_parser("_run")
+    c.add_argument("id")
+    sub.add_parser("_index")
+    c = sub.add_parser("_watch")
+    c.add_argument("id")
+    return p
+
+
+def command(args, env):
+    if args.cmd in (None, "list"):
+        if getattr(args, "json", False):
+            print(json.dumps({"v": 1, "desktops": refresh_index(env)}))
+        else:
+            print(_list_text(env))
+        return 0
+    if args.cmd in ("_index", "_run") and env.get("KUWAI_SBX_BASE"):
+        env = {**env, "KUWAI_DESK_BASE": env["KUWAI_SBX_BASE"]}
+    if args.cmd == "_index":
+        refresh_index(env)
+        return 0
+    if args.cmd == "_run":
+        try:
+            return sbx._supervisor_main(args.id)
+        finally:
+            refresh_index(env)
+    if args.cmd == "_watch":
+        return watch(env, args.id, sys.stdin, sys.stdout)
+    if args.cmd == "start":
+        key = secrets.token_hex(16)
+        got = start(env, "you" if args.name == "you" else args.name[:32], key, folder=args.folder, write=args.write, net=args.network, size=args.size, idle=args.idle)
+        print(json.dumps({**got, "key": key}))
+        return 0
+    if args.cmd == "stop":
+        ids = [s for s, _m, _st in live(base_dir(env))] if args.all else [args.id]
+        if not args.all and not args.id:
+            raise DesktopError("which", "Name the desktop to stop, or use --all.")
+        for sid in ids:
+            Desktop(env, sid).stop()
+        print("Stopped." if ids else "No agent has a desktop open.")
+        return 0
+    if args.cmd == "view":
+        r = subprocess.run([str(TOOL_ROOT / "bin/kuwai-ctl"), "ipc", "agentdesktops", "view", args.id or ""], capture_output=True, text=True)
+        if r.returncode != 0:
+            raise DesktopError("no_shell", "kuwai isn't running, so there is nowhere to show it.")
+        return 0
+    if args.cmd == "screenshot":
+        data, _ = Desktop(env, args.id).picture(passive=True)
+        Path(args.file).expanduser().write_bytes(data)
+        print(Path(args.file).expanduser().resolve())
+        return 0
+    desk = Desktop(env, args.id, key=args.key)
+    if args.cmd == "run":
+        print(json.dumps(desk.run(args.argv)))
+    else:
+        try:
+            actions = json.loads(args.actions)
+        except ValueError:
+            raise DesktopError("bad_input", "The actions aren't valid JSON.")
+        print(json.dumps({"ok": True, "done": desk.do(actions)}))
+    return 0
+
+
+def main(argv=None):
+    args = parser().parse_args(argv)
+    try:
+        return command(args, dict(os.environ)) or 0
+    except DesktopError as exc:
+        print(exc.message + (f"\n{exc.detail}" if exc.detail else ""), file=sys.stderr)
+        return 1

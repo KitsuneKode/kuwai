@@ -14,21 +14,21 @@ Singleton {
     property bool loaded: false
     JobHolds {
         id: jobs
-        available: root.loaded && root.mode === "off" && !Saver.sessionAway
+        available: root.loaded && root.mode === "off" && (!Saver.sessionAway || !holdsLock)
         policy: Settings.idleJobHold
         working: root.loaded && root.workNow.length > 0
     }
-    readonly property bool jobActive: jobs.active
+    readonly property bool jobActive: jobs.active && jobs.holdsLock
     readonly property real jobDeadline: jobs.deadline
-    readonly property bool on: mode !== "off" || jobs.active
+    readonly property bool on: mode !== "off" || jobActive
     readonly property bool presenting: mode === "presentation"
     readonly property bool stayAwake: mode === "stay"
-    readonly property bool holdsUnlocked: Ladder.caffeineHoldsUnlocked(mode) || jobs.active
+    readonly property bool holdsUnlocked: Ladder.caffeineHoldsUnlocked(mode) || jobActive
     readonly property bool notificationsHeld: presenting
     readonly property bool displays: mode === "normal" && Settings.caffeineEffect === "displays"
-    readonly property string label: jobs.active ? jobs.title : presenting ? "Presentation" : stayAwake ? "Stay awake" : "Caffeine"
+    readonly property string label: jobActive ? jobs.title : presenting ? "Presentation" : stayAwake ? "Stay awake" : "Caffeine"
     readonly property string icon: holdsUnlocked ? "sun" : "coffee"
-    readonly property string purpose: jobs.active ? jobs.title : presenting ? "Presentation" : stayAwake ? "Stay awake" : displays ? "Displays on" : "Keep awake"
+    readonly property string purpose: jobActive ? jobs.title : presenting ? "Presentation" : stayAwake ? "Stay awake" : displays ? "Displays on" : "Keep awake"
     readonly property string markText: holdsUnlocked
         ? label + " · Automatic lock paused" + (presenting ? " · Notifications held" : "") + " · " + endsText
         : "Caffeine on, " + endsText
@@ -74,7 +74,7 @@ Singleton {
         if (Saver.locked && holdsUnlocked) stop();
         else expire();
     }
-    readonly property string endsText: !on ? "" : jobs.active ? "until the job ends or " + Dates.time(new Date(jobs.deadline)) : until === -1 ? "while charging" : until > 0 ? "until " + Dates.time(new Date(until)) : "until you turn it off"
+    readonly property string endsText: !on ? "" : jobActive ? "until the job ends or " + Dates.time(new Date(jobs.deadline)) : until === -1 ? "while charging" : until > 0 ? "until " + Dates.time(new Date(until)) : "until you turn it off"
     Timer {
         running: root.on && root.until > 0
         repeat: true
@@ -94,9 +94,16 @@ Singleton {
         if (Updates.running) r.push("an update is running");
         return r;
     }
-    readonly property var reasons: Settings.caffeineMode === "work" ? workNow : []
+    readonly property bool lockAndWork: Settings.idleJobHold === "awake"
+    readonly property var reasons: !lockAndWork ? (Settings.caffeineMode === "work" ? workNow : [])
+        : Ladder.awakeReasons(workNow, UPower.onBattery ? 0 : AgentDesktops.count, !UPower.onBattery && jobs.active)
     readonly property bool working: reasons.length > 0
     readonly property string why: working ? "Staying up: " + reasons.join(", ") : ""
+    Timer {
+        interval: 10 * 60000; repeat: true
+        running: Saver.sessionAway && root.working
+        onTriggered: Agents.now = Date.now()
+    }
     property bool runtimeReady: false
     property string runtimeText: ""
     property bool fresh: false
@@ -168,7 +175,7 @@ Singleton {
         function present(span: string): void { root.present(span); }
         function track(kind: string, pid: string, start: string): bool { return jobs.track(kind, pid, start); }
         function status(): string {
-            return JSON.stringify({ on: root.on, mode: jobs.active ? "job" : root.mode, jobPolicy: jobs.policy, until: jobs.active ? jobs.deadline : root.until, ends: root.endsText, purpose: root.purpose,
+            return JSON.stringify({ on: root.on, mode: root.jobActive ? "job" : root.mode, jobPolicy: jobs.policy, until: root.jobActive ? jobs.deadline : root.until, ends: root.endsText, purpose: root.purpose,
                 holdsUnlocked: root.holdsUnlocked, stayAwake: root.stayAwake, presenting: root.presenting, notificationsHeld: root.notificationsHeld });
         }
     }

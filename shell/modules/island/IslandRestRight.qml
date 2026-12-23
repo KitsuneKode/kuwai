@@ -18,7 +18,7 @@ Row {
     readonly property alias trailSys: trailSys
     readonly property alias t3mark: t3mark
     readonly property alias caffeineIcon: caffeineIcon
-    readonly property bool hovered: agents.hovered || agents.open || trailSys.hovered || t3mark.hovered || missedHover.hovered || micHover.hovered || camHover.hovered || meetAsideHover.hovered || warmHover.hovered
+    readonly property bool hovered: agents.hovered || agents.open || trailSys.hovered || t3mark.hovered || missedHover.hovered || deskMark.hovered || micHover.hovered || camHover.hovered || meetAsideHover.hovered || warmHover.hovered
     onXChanged: rest.placeMomentGhosts()
     opacity: rest.chromeReveal
     visible: !rest.helloFocus || rest.chromeReveal > 0.01
@@ -99,6 +99,7 @@ Row {
         || (rest.activitiesHere && !rest.mini && trailSys.any && !rest.splitHere && !(rest.compact && rest.activity === "moment"))
         || (!!Display.hdrOn[rest.bar.screenName] && rest.shows("hdr"))
         || caffeineIcon.wanted
+        || deskMark.wanted
         || rest.miniHeld.length > 0
         || !rest.compact
     )
@@ -173,6 +174,15 @@ Row {
             Accessible.role: Accessible.StaticText
             Accessible.name: Caffeine.markText
         }
+        RestMark {
+            id: deskMark
+            readonly property bool wanted: rest.activitiesHere && AgentDesktops.count > 0 && (rest.mini ? rest.shows("desk") : !rest.compact)
+            visible: wanted
+            anchors.verticalCenter: parent.verticalCenter
+            glyph: "monitor-play"
+            tip: AgentDesktops.markText
+            onClicked: AgentDesktops.open(rest.bar.screenName, "pointer", "island")
+        }
         Item {
             id: moreDot
             visible: rest.miniHeld.length > 0
@@ -200,7 +210,7 @@ Row {
         }
         IslandStatus { id: statusControl; visible: !rest.compact; anchors.verticalCenter: parent.verticalCenter; bar: rest.bar; batteryAside: rest.activity === "moment" && !!Moments.now && (Moments.now.kind === "power" || Moments.now.kind === "battery") }
         HoverHandler { enabled: !rest.compact; cursorShape: Qt.PointingHandCursor }
-        TapHandler { enabled: parent.width > 0 && !rest.compact; margin: Math.max(Theme.s1, Math.ceil((Theme.s5 - Math.min(parent.width, parent.height)) / 2)); onTapped: if (!agents.hovered && !moreHit.containsMouse && !missedHover.hovered && !t3mark.hovered && !trailSys.hovered && !rest.agentMoment) Notifs.toggleCenter("controls", "pointer", rest.bar.screenName) }
+        TapHandler { enabled: parent.width > 0 && !rest.compact; margin: Math.max(Theme.s1, Math.ceil((Theme.s5 - Math.min(parent.width, parent.height)) / 2)); onTapped: if (!agents.hovered && !moreHit.containsMouse && !missedHover.hovered && !deskMark.hovered && !t3mark.hovered && !trailSys.hovered && !rest.agentMoment) Notifs.toggleCenter("controls", "pointer", rest.bar.screenName) }
         Accessible.role: Accessible.Button
         Accessible.name: "Status, open Control Center"
         Accessible.onPressAction: Notifs.toggleCenter("controls", "pointer", rest.bar.screenName)

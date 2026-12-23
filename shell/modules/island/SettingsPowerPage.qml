@@ -128,10 +128,11 @@ Column {
         SettingsRow {
             key: "idleJobHold"
             label: "Pause automatic lock"
-            detail: Settings.idleJobHold === "manual" ? "Only when requested"
+            detail: Settings.idleJobHold === "awake" ? "Locks as usual. On power, agents and other work keep running behind the lock"
+                : Settings.idleJobHold === "manual" ? "Only when requested"
                 : (Settings.idleJobHold === "work" ? "Tests and releases, plus agents and updates on AC" : "Kuwai tests and releases") + " · Up to 2 hours. Lock manually to end."
             Segmented {
-                options: [{ id: "manual", label: "Manual" }, { id: "tests", label: "Tests" }, { id: "work", label: "All work" }]
+                options: [{ id: "manual", label: "Manual" }, { id: "tests", label: "Tests" }, { id: "work", label: "All work" }, { id: "awake", label: "Lock, stay awake" }]
                 current: Settings.idleJobHold
                 onPicked: id => Settings.set("idleJobHold", id)
             }

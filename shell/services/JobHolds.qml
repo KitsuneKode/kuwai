@@ -13,6 +13,7 @@ Scope {
     property real deadline: 0
     readonly property bool active: workHeld || Object.values(watchers).some(w => w && w.ready)
     readonly property string title: workHeld ? "Work in progress" : Object.values(watchers).some(w => w && w.kind === "release") ? "Release checks" : "Running a task"
+    readonly property bool holdsLock: policy !== "awake"
     readonly property bool autoWork: working && policy === "work"
 
     function track(kind, pid, start) {
@@ -48,7 +49,7 @@ Scope {
         workHeld = available && policy === "work" && working;
     }
     onActiveChanged: {
-        if (active) { deadline = Date.now() + expiry.interval; expiry.restart(); }
+        if (active && holdsLock) { deadline = Date.now() + expiry.interval; expiry.restart(); }
         else { deadline = 0; expiry.stop(); }
     }
     Timer { id: expiry; interval: 2 * 60 * 60 * 1000; onTriggered: jobs.cancel() }

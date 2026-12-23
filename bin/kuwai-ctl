@@ -24,7 +24,7 @@ Control the running kuwai.
   kuwai fade [start|stop]    darken the screens before the idle lock
   kuwai caffeine [on [1h|until|charging]|off|toggle|status]   prevent idle sleep without disabling automatic locking
   kuwai caffeine run -- COMMAND [ARGS…]  pause automatic locking during this command (2h maximum)
-  kuwai caffeine jobs manual|tests|work    choose automatic job holds
+  kuwai caffeine jobs manual|tests|work|awake   what pauses the lock; awake: lock as usual, keep the computer up
   kuwai caffeine stay [on [1h|until|charging]|off|1h|until|charging]   keep the screen on and unlocked, toggle with no argument
   kuwai caffeine present [1h|until|charging]   stay awake and silence notifications
   kuwai timer 10m [label]    a timer in the island (cancel · list)
@@ -704,10 +704,10 @@ PY
             run) exec python3 -I "$KUWAI/lib/kuwai_job_hold.py" run "$@" ;;
             jobs)
                 if [ "$#" -eq 0 ]; then ipc caffeine status; exit $?; fi
-                if [ "$#" -eq 1 ] && [[ $1 =~ ^(manual|tests|work)$ ]]; then
+                if [ "$#" -eq 1 ] && [[ $1 =~ ^(manual|tests|work|awake)$ ]]; then
                     exec "$KUWAI/bin/kuwai-settings" set idleJobHold "\"$1\"" >/dev/null
                 fi
-                echo "usage: kuwai caffeine jobs manual|tests|work" >&2; exit 2 ;;
+                echo "usage: kuwai caffeine jobs manual|tests|work|awake" >&2; exit 2 ;;
             off|toggle|status)
                 if [ "$#" -eq 0 ]; then ipc caffeine "$verb"; exit $?; fi ;;
             stay)

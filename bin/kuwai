@@ -44,6 +44,7 @@ command goes to the shell half, bin/kuwai-ctl (channel, promote, bar, notifs, ti
   kuwai binds [WORD]              every bind, grouped as in the Shortcuts panel
   kuwai keys [set ACTION KEYS NAME|reset ACTION|reset-all]   your own chords for kuwai's shortcuts
   kuwai sandbox [start|list|status|input|selftest|scenario|capture|ipc|hypr|logs|stop|doctor]  ephemeral headless Hyprland + shell sandbox
+  kuwai desktop [list|view|stop|start|screenshot|run|input]   private desktops for agents; they run on while your screen is locked
   kuwai update install-helper     one password per update from then on (see kuwai update --help)
   kuwai pkg search|info|install|remove|installed|repo   software from Arch, the AUR and Flatpak (kuwai pkg help)
   kuwai player cider love|library|alive · cider-token · link URL   what the playing app can do beyond play and pause
@@ -867,6 +868,7 @@ case ${1:-info} in
     wall|walls) shift; exec "$HERE/kuwai-wall" "$@" ;;
     disk) shift; if [ "${1:-}" = --json ]; then exec "$HERE/kuwai-storage" disks; else exec "$HERE/kuwai-storage" disks --text; fi ;;
     sandbox) shift; exec "$HERE/kuwai-sandbox-session" "$@" ;;
+    desktop|desktops) shift; exec "$HERE/kuwai-desktop" "$@" ;;
     batch) shift; exec "$HERE/kuwai-batch" "$@" ;;
     sound)
         if [ "${2:-}" = doctor ]; then shift; exec "$HERE/kuwai-sound" "$@"; fi
