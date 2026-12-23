@@ -1140,6 +1140,8 @@ def cmd_undo_apps(apply_live=True):
 
 def cmd_sync_apps(apply_live=True, force=False):
     res = sync_registered_apps(apply_live=apply_live, force=force)
+    if res.get("skipped") == "uninitialized":
+        return {**res, "luciole": sync_luciole_palette()}
     luciole_ok = "luciole" in (res.get("applied") or []) or os.path.isfile(os.path.join(CONFIG_HOME, "luciole", "colors.toml"))
     return {**res, "luciole": luciole_ok}
 
