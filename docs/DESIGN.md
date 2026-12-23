@@ -690,7 +690,8 @@ Each place says one kind of thing, and says it in one way:
   what is out). When a side has more, its second capsule is a stack that turns
   slowly through them (4.5 s, 9 s when urgent; `IslandCarousel.stackDwell`), and
   stops while you hover it, a card shows, the screen is locked or saving, or
-  motion is reduced. ← → or a sideways swipe turns it by hand.
+  motion is reduced. Dragging it sideways turns it by hand; `Super+H` or a scroll
+  goes through everything live ([CAROUSEL.md](design/CAROUSEL.md)).
 - **No counts at rest.** No "+N", no "6": the agents show each provider's mark
   once (the three most used, one that needs you always among them), minimised
   windows three icons and a quiet dot. Counts live in the hover card, which

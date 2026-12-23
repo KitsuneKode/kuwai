@@ -22,8 +22,12 @@ Background activity floats beside the notch in separate capsules (Settings → B
 - **System news** (updates available, high CPU/temperature/memory warning, or idle projects when `sweep` is installed).
 - **Minimised windows** (`Super+O`).
 
-If several activities share a pill, scroll over it to switch or hover to see
-the list. Both sides use the same rule. Under **Settings → Bar & Island →
+Press `Super+H` to go through everything that's live, one at a time: again for
+the next, `Shift` for the one before, `Enter` to open it, `Space` to pause or
+stop it, `Esc` to close. Hold the keys and let go to open the one you stopped
+on. Scrolling or swiping on the notch or a capsule goes through the same list.
+
+If several activities share a pill, hover to see the list. Both sides use the same rule. Under **Settings → Bar & Island →
 Cycle stacked pills**, **On change** shows each item once, then returns to
 the priority item. **Manual** waits for you. **Always** keeps cycling.
 Automatic changes pause while you interact, while an urgent item needs your
@@ -88,14 +92,15 @@ type `pw ` again.
 |---|---|---|
 | a capsule | swipe up | hides it until its state changes (a new agent, another limit) |
 | a capsule | swipe left | dismisses it (music goes back into the notch); on a capsule taking turns, it steps back instead |
-| the agents or usage capsule | swipe right, swipe left, or ← → | the next or previous waiting agent or limit |
+| the notch or a capsule | scroll, or swipe sideways on a touchpad | goes through everything that's live |
 | the notch | swipe right or down | brings hidden capsules back |
 | the notch, while music plays | swipe left | music moves out into its own capsule; swipe right brings it back |
 | the notch | right-click | a menu: Settings, Wi-Fi, Bluetooth, Sound, Notifications, Show hidden (N), Do Not Disturb. Arrow keys, Home/End, the first letter and Enter work; Esc or a click anywhere else closes it |
 | a capsule | click | opens its panel (Agents, Usage, Now Playing) |
-| a capsule | right-click | its second action: agents go to the one waiting, usage opens that account, music plays or pauses |
+| a capsule | right-click | its main action: music and timers pause, a pinned result is copied, usage and updates check again, agents go to the one waiting |
+| a capsule | middle-click | puts it aside until it changes |
 
-The notch keeps to one main item and at most two capsules a side, with no counts at rest: when a side has more, its second capsule turns slowly through them (hover holds it, ← → or a sideways swipe turns it by hand). Swipe one up to ignore just that one; its side's bud brings it back.
+The notch keeps to one main item and at most two capsules a side, with no counts at rest: when a side has more, its second capsule turns slowly through them (hover holds it, dragging it sideways turns it by hand). Swipe one up to ignore just that one; its side's bud brings it back.
 
 ## Usage limits in the notch
 

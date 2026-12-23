@@ -32,6 +32,21 @@ System and Cleanup are the same kind of pair, about the machine.
 Notes sit with the other things you write down: `Super+Shift+J` notes,
 `Super+Ctrl+J` a quick note, `Super+Ctrl+Shift+J` a reminder.
 
+## H: what's live
+
+Music, agents, timers, a recording, dictation, updates, limits: everything the
+island has live, one at a time ([design](design/CAROUSEL.md)).
+
+| Keys | What it does |
+|---|---|
+| `Super+H` | Show what's live, the one that needs you first. Again: the next one. |
+| `Super+Shift+H` | Back. |
+| Hold, then let go | Open the one you stopped on. A quick tap leaves it up. |
+| `←` `→`, `Home` `End` | The previous or next one, the first or last. |
+| `↵` | Open it. |
+| `Space` | Its main action: pause, stop, copy. Hold it to allow an agent's request. |
+| `Esc` | Close. |
+
 ## What takes the keyboard
 
 `Super+Ctrl+↵` picks the first of these that is on screen:
@@ -41,9 +56,7 @@ Notes sit with the other things you write down: `Super+Shift+J` notes,
    are on it.
 2. **Toasts** in the top-right corner: the stack fans out, every toast's
    clock pauses, and the front one is selected.
-3. **Capsules** beside the notch (the capsule rail): the most urgent one opens
-   its card — an agent waiting on you first, then music, minimized windows,
-   usage, Caffeine, system alerts, updates, your own status.
+3. **What's live**: the same layer as `Super+H`, on the most urgent one.
 4. **Nothing**: the notch menu opens.
 
 `Super+Shift+⌫` never touches a ringing alarm, reminder or timer: those wait
@@ -59,14 +72,14 @@ the focus ring appear only while the keyboard is on the card.
 | `↵` / `Space` | The obvious thing: copy a one-time code, else an Approve/Stop-like button, else open the app, else read the whole message. |
 | `1` `2` `3` | Press the card's buttons, in order. |
 | `↑` `↓` (`Tab`, `Shift+Tab`) | Toasts: the next or previous toast. Peek: `↓` shows more, `Tab` walks the buttons. Capsule card: its rows. |
-| `←` `→` | Toast or peek: walk its buttons (`↵` presses the one ringed). Capsule rail: the previous or next capsule. |
+| `←` `→` | Toast or peek: walk its buttons (`↵` presses the one ringed). |
 | `Home` / `End` | The first or last toast, or row. |
 | `R` | Reply, when the app takes replies. |
 | `C` | Copy the code, or the notification's text. |
 | `P` / `Shift+↵` | Read the whole message in the notch. |
 | `S` | Snooze for an hour. |
 | `D` / `⌫` / `Del` | Dismiss it. `Shift+Del` on the toasts dismisses them all. |
-| `M` | Capsule rail: open the notch menu. |
+| `M` | Capsule card: open the notch menu. |
 | `Esc` | Let go: the keyboard goes back to your window, timers resume. |
 
 With the mouse nothing changes: hover pauses toasts, a click engages a toast,
