@@ -227,7 +227,7 @@ FocusScope {
                 const s = Math.floor(parseFloat(text));
                 if (!Number.isFinite(s)) return;
                 const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
-                power.uptime = Tr.t("up {time}", { time: (d ? Tr.t("{n}d", { n: d }) + " " : "") + (d || h ? Tr.t("{n}h", { n: h }) + " " : "") + Tr.t("{n}m", { n: m }) });
+                power.uptime = Tr.t("up {time}", { time: (d ? Tr.t("{n}d", { n: d }) + " " : "") + (d || h ? Tr.t("{n}h", { n: h }) : "") + (d ? "" : (h ? " " : "") + Tr.t("{n}m", { n: m })) });
             }
         }
     }
@@ -244,13 +244,19 @@ FocusScope {
             Label { visible: faceImg.status !== Image.Ready; anchors.centerIn: parent; text: power.user.charAt(0); size: Theme.tTitle3; weight: Theme.wSemibold }
         }
         Column {
-            anchors { left: face.right; leftMargin: 12; verticalCenter: parent.verticalCenter }
-            Label { text: power.user; size: Theme.tHeadline; weight: Theme.wSemibold }
+            anchors { left: face.right; leftMargin: 12; right: parent.right; verticalCenter: parent.verticalCenter }
+            Label { visible: text !== ""; width: parent.width; elide: Text.ElideRight; text: power.user; size: Theme.tHeadline; weight: Theme.wSemibold }
             Row {
+                id: facts
                 spacing: Theme.s2
-                Label { anchors.verticalCenter: parent.verticalCenter; text: power.uptime; size: Theme.tSub; color: Theme.textTertiary }
-                PowerGlyph { anchors.verticalCenter: parent.verticalCenter; place: "full"; ink: Theme.textSecondary }
-                Label { visible: Battery.present; anchors.verticalCenter: parent.verticalCenter; text: Battery.status; size: Theme.tSub; color: Theme.textTertiary }
+                Label {
+                    readonly property real others: battery.width + (charge.visible ? charge.width + facts.spacing : 0) + facts.spacing
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.max(0, Math.min(implicitWidth, facts.parent.width - others)); elide: Text.ElideRight
+                    text: power.uptime; size: Theme.tSub; color: Theme.textTertiary
+                }
+                PowerGlyph { id: battery; anchors.verticalCenter: parent.verticalCenter; place: "full"; ink: Theme.textSecondary }
+                Label { id: charge; visible: Battery.present; anchors.verticalCenter: parent.verticalCenter; text: Battery.status; size: Theme.tSub; color: Theme.textTertiary }
             }
         }
     }
