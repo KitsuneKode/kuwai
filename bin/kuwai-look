@@ -29,7 +29,6 @@ import subprocess
 import sys
 import tempfile
 import time
-import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 if os.path.join(ROOT, "lib") not in sys.path:
@@ -256,16 +255,17 @@ def image_ext_for_bytes(data):
     return ""
 
 
-class RejectRedirects(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
-
-
 def fetch_tsv_row(name, repo_dir, row):
     url = row["url"]
     pin = row["pin"]
     if not url.startswith("https://") or not pin:
         return ""
+    import urllib.request
+
+    class RejectRedirects(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            return None
+
     try:
         req = urllib.request.Request(
             url,
