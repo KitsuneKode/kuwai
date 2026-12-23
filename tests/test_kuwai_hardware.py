@@ -174,6 +174,7 @@ def test_machine_decisions(hw, profile):
     put(cls / "power_supply/mouse/type", "Battery")
     put(cls / "power_supply/mouse/scope", "Device")
     if p.get("battery"):
+        put(hw.proc_dir() / "acpi/button/lid/LID7/state", "state: open")
         put(cls / "power_supply/BATT9/type", "Battery")
         put(cls / "power_supply/BATT9/status", "Discharging")
         put(cls / "backlight/panel/max_brightness", "255")
@@ -189,6 +190,7 @@ def test_machine_decisions(hw, profile):
     width, height, scale, transform = p["display"]
     monitor = dict(name=output, width=width, height=height, scale=scale, transform=transform, refreshRate=60)
     data = hw.hardware_preview([monitor])
+    assert data["lid"] == p.get("battery", False)
     assert data["threads"] == p["threads"] and data["touchpads"] == p.get("pads", 0)
     assert data["batteries"] == data["backlights"] == int(p.get("battery", False))
     assert data["wifi"] == p.get("wifi", False) and data["bluetooth"] == p.get("bt", False)
@@ -217,3 +219,14 @@ print(gpu.primary, gpu.profile, #gpu.batteries, vars.GBM_BACKEND or "-", vars.AQ
     assert backend == ("nvidia-drm" if expected == "nvidia" else "-")
     if "first" in p:
         assert devices.split(":")[0] == "/dev/dri/" + p["first"]
+
+
+def test_lid_and_trackpad_are_independent_of_battery_and_update_on_rescan(hw):
+    cls = hw.sys_dir() / "class/input"
+    assert hw.inputs() == {"lid": False, "touchpads": 0}
+    put(cls / "input42/name", "Lid Switch")
+    put(cls / "event3/dev", "13:61")
+    put(hw.root_dir() / "run/udev/data/c13:61", "E:ID_INPUT_TOUCHPAD=1")
+    assert hw.inputs() == {"lid": True, "touchpads": 1}
+    (cls / "event3/dev").unlink()
+    assert hw.inputs() == {"lid": True, "touchpads": 0}

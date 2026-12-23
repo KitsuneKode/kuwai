@@ -272,6 +272,12 @@ def touchpads():
     return count
 
 
+def inputs():
+    lid = any(proc_dir().glob("acpi/button/lid/*/state")) or any(
+        text(p) == "Lid Switch" for p in sys_dir().glob("class/input/input*/name"))
+    return {"lid": lid, "touchpads": touchpads()}
+
+
 def hardware_preview(monitors):
     vendors = {"0x8086": "Intel", "0x1002": "AMD", "0x10de": "NVIDIA"}
     root = sys_dir() / "class"
@@ -303,7 +309,7 @@ def hardware_preview(monitors):
         "displays": sorted(screens) or ["unknown"],
         "batteries": batteries,
         "backlights": len(list(root.glob("backlight/*"))),
-        "touchpads": touchpads(),
+        **inputs(),
         "bluetooth": any(root.glob("bluetooth/hci*")),
         "wifi": any(root.glob("net/*/wireless")) or any(root.glob("ieee80211/phy*")),
     }

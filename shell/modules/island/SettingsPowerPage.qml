@@ -96,6 +96,7 @@ Column {
             label: "Turn screens off on idle"
             enabled: Idle.enabled
             detail: !Settings.idlePowerOff ? "Timers paused. Your times are saved."
+                : !Battery.present ? (Settings.idleOffAc ? "Uses the screen off time on power" : "Screen off is set to Never")
                 : !Settings.idleOffAc && !Settings.idleOffBattery ? "Choose a time below. Both are set to Never."
                 : "Use the separate times for power and battery"
             Toggle {
@@ -105,6 +106,7 @@ Column {
             }
         }
         SettingsRow {
+            visible: SettingsIndex.hasLid
             label: "Lid closed with a monitor"
             detail: SessionState.values["feature.clamshell"] !== "off"
                 ? "Laptop screen turns off; keep working on your monitor"

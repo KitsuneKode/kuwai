@@ -443,8 +443,8 @@ def network():
 
 
 def main(args):
-    if args == ["--touchpads"]:
-        print(kuwai_hardware.touchpads())
+    if args == ["--inputs"]:
+        print(json.dumps(kuwai_hardware.inputs()))
         return 0
     if "--hardware" in args and "--report" in args:
         data = kuwai_hardware.hardware_preview(json_output("hyprctl", "-j", "monitors"))

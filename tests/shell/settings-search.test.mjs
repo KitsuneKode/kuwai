@@ -70,3 +70,24 @@ describe("the found row is the setting, not a label that matches", () => {
     expect(foundRow([row("", "Top bar", "")], "", "", "")).toBe(null);
   });
 });
+
+test("hardware rows follow the same devices in search as in Settings", () => {
+  const Battery = { present: false };
+  const PowerMode = { available: false, gpu: { integrated: "amd", nvidiaPci: "" } };
+  const index = functions("shell/services/SettingsIndex.qml", ["find"], {
+    Battery, PowerMode, hasTrackpad: false, sections, rows, Find: { search }
+  });
+  const matches = q => index.find(q, 40).filter(r => r.row).map(r => r.row.label);
+  expect(matches("tap to click")).not.toContain("Tap to click");
+  expect(matches("drawn by")).not.toContain("Drawn by");
+  expect(matches("on battery")).not.toContain("On battery");
+  expect(matches("switch by itself")).not.toContain("Switch by itself");
+  Battery.present = true;
+  PowerMode.available = true;
+  PowerMode.gpu.nvidiaPci = "0000:01:00.0";
+  index.hasTrackpad = true;
+  expect(matches("tap to click")).toContain("Tap to click");
+  expect(matches("drawn by")).toContain("Drawn by");
+  expect(matches("on battery")).toContain("On battery");
+  expect(matches("switch by itself")).toContain("Switch by itself");
+});

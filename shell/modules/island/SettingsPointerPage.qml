@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Io
 import qs.config
 import qs.components
 import qs.components.ui
@@ -15,12 +14,6 @@ Column {
     readonly property var defaults: ({ speed: "-0.5", accel: "flat", "mouse-natural": "off", "trackpad-natural": "on", tap: "on", "trackpad-scroll": "0.7" })
     function get(k) { return kv["ptr." + k] || defaults[k]; }
     function set(k, v) { Quickshell.execDetached([kuwai, "pointer", k, String(v)]); }
-    property bool hasTrackpad: false
-    Process {
-        running: ptCol.visible
-        command: [Paths.bin + "/kuwai-doctor", "--touchpads"]
-        stdout: StdioCollector { onStreamFinished: ptCol.hasTrackpad = Number(text.trim()) > 0 }
-    }
     property real pendingSpeed: 0
     Timer { id: speedLater; interval: 200; onTriggered: ptCol.set("speed", ptCol.pendingSpeed.toFixed(2)) }
 
@@ -54,7 +47,7 @@ Column {
         }
     }
     SettingsGroup {
-        visible: ptCol.hasTrackpad
+        visible: SettingsIndex.hasTrackpad
         title: "Trackpad"
         SettingsRow {
             label: "Natural scrolling"
