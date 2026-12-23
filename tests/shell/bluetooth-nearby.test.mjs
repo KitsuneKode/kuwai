@@ -136,3 +136,48 @@ test("DisplayView shares Bluetooth search matching, refreshes PowerMode on open,
   expect(readFileSync(resolve(root, "shell/services/NotifsCenter.qml"), "utf8")).toContain("const sameScreen = !screenName || screenName === (Island.hostsCenter ? Island.screen : n.centerScreen);");
   expect(linkedSrc).toContain("index < lb.owner.length ? lb.owner[index] : -1");
 });
+
+test("one scanner asks BlueZ to start once and to stop once, and another app's scan is left alone", () => {
+  const asked = [];
+  const adapter = {
+    enabled: true,
+    now: false,
+    get discovering() { return this.now; },
+    set discovering(v) { asked.push(v); },
+  };
+  let want = false;
+  const scope = {
+    adapter,
+    _scanners: {},
+    pendingStart: false,
+    ownedStart: false,
+    scanPaused: false,
+    retryCount: 0,
+    hasNamedNearby: false,
+    retryScan: { restart() {}, stop() {} },
+    scanTimeout: { restart() {}, stop() {} },
+    get wantScan() { return want; },
+  };
+  const fns = functions("shell/services/BluetoothState.qml", ["syncScan", "setScanner"], scope);
+  const scanner = (id, on) => {
+    fns.setScanner(id, on);
+    const next = Object.keys(scope._scanners).length > 0;
+    if (next !== want) { want = next; fns.syncScan(); }
+  };
+  scanner("1", true);
+  scanner("2", true);
+  fns.syncScan();
+  expect(asked).toEqual([true]);
+  adapter.now = true;
+  scope.pendingStart = false;
+  scanner("1", false);
+  scanner("2", false);
+  fns.syncScan();
+  expect(asked).toEqual([true, false]);
+
+  asked.length = 0;
+  adapter.now = true;
+  scanner("3", true);
+  scanner("3", false);
+  expect(asked).toEqual([]);
+});
