@@ -1,6 +1,6 @@
 # Hardware and installation evidence
 
-Evidence as of 23 December 2026. **Fixture** means the real decision code ran against simulated devices. **Rehearsal** means a private X11 display drew the panels with software rendering. Neither establishes real driver behavior. See the [15-minute checklist](HARDWARE-TESTING.md) to contribute a result.
+Evidence as of 24 December 2026. **Fixture** means the real decision code ran against simulated devices. **Rehearsal** means a private X11 display drew the panels with software rendering. Neither establishes real driver behavior. See the [15-minute checklist](HARDWARE-TESTING.md) to contribute a result.
 
 | Machine or scenario | What passed | Evidence | Still needs a person |
 | --- | --- | --- | --- |
@@ -12,10 +12,17 @@ Evidence as of 23 December 2026. **Fixture** means the real decision code ran ag
 | NVIDIA-only portrait | Rotation gives 1080×1920, no suggestion to switch to Intel | portrait-nvidia and lid fixtures | Rotated pointer mapping and refresh rate |
 | Virtual GPU | Default rendering path at 1024×768 | vm fixture | Accelerated virtual graphics |
 | Monitor removal and lid | A short reconnect cancels recovery. Losing the last real monitor while closed restores the panel and requests a lock. Virtual outputs cannot cancel it | [Lua lid scenarios](../tests/hypr/test_clamshell.lua) | Real suspend, wake, lock timing and docks |
+| Charging and unplugging | Login and the automatic display policy read the same power sources. USB-C takes precedence over an offline barrel jack. Missing readings leave the mode unchanged | [Power transition tests](../tests/hypr/test_battery_display_policy.lua) | Real charger handoff and charge thresholds |
 | Panel brightness | Maps panel connectors to backlights, rejects ambiguous mappings | [controller fixtures](../tests/test_brightness_rescan.py) | Multi-panel hardware, permission errors and DDC |
 | Intel and NVIDIA laptop | Physical connector wiring and hybrid behavior on a Lenovo 83DV | [Earlier measurements](POWER-GPU.md) | Repeat with this candidate and other laptops |
 
 The [eight machine descriptions](../tests/hardware-profiles.json) drive [hardware tests](../tests/test_kuwai_hardware.py). They check the preview, logical geometry and Lua renderer choice. The desktop uses runtime services for actual controls. A missing service can also hide a control. The presence of a radio says nothing about pairing or connectivity.
+
+## Panel checks
+
+On 24 December, Welcome, Controls and both the AMD desktop and hybrid Power settings passed [isolated screen checks](design/REHEARSAL.md#screens-for-hardware-testing) at 1366×768, 3440×1440, 1080×1920, 3840×2160 at 2× and 2560×1600 at 1.6×. The gate verified all 20 physical frame sizes and the panel crops in logical coordinates.
+
+At 1920×1080 the same four scenes, light Welcome and an external brightness error passed at 100%, 120% and 200% text. The brightness warning originally ended in an ellipsis at 200% and now wraps. These 18 checks cover rendering and geometry. They do not test keyboard input or actual monitor events.
 
 ## Install and recovery
 
@@ -43,9 +50,11 @@ On 23 December both runs verified the tag, left the desktop untouched during pre
 
 The candidate run counted 2,137 additions and no removals before excluding the stable checkout, recovery and settings state, and the two opt-out choices in `collect.conf`. The comparison omits the temporary source repository, test system root, user cache and empty directories. Installed packages stay in the disposable container until it exits. The test does not establish whole-machine rollback.
 
+The 24 December offline replay used a local v0.2.1 tag, a temporary home and a simulated system root in bubblewrap. The signed install took 11.32 s and reinstall took 3.36 s with dependencies present. The uninstaller from `9a97eb52` restored all seeded paths. The 2,128 additions and zero removals before filtering came from retained checkout, state and preference files.
+
 ## Timing the installer
 
-The first two-run comparison was inconclusive. The original install took 10.85 s and the changed one 12.06 s, then changing the order produced first installs of 25 and 57 s under load. A repeat used separate fresh homes, no network or session bus, identical base trees, the same installed dependencies and a wallpaper already present. Only the installer, home linker and receipt helper varied. The baseline was the parent of `eeb1934e`. The final installer was `fadb8934`. Each trial immediately repeated the install in the same home.
+The first two-run comparison was inconclusive. The original install took 10.85 s and the changed one 12.06 s, then changing the order produced first installs of 25 and 57 s under load. A repeat used separate fresh homes, no network or session bus, identical base trees, the same installed dependencies and a wallpaper already present. Only the installer, home linker and receipt helper varied. The baseline was the parent of `eeb1934e`. This run used the installer from `fadb8934`. Each trial immediately repeated the install in the same home.
 
 | Local checkout, four trials per version | Before | Candidate |
 | --- | --- | --- |
@@ -55,3 +64,5 @@ The first two-run comparison was inconclusive. The original install took 10.85 s
 | Median elapsed, reinstall | 2.91 s | 1.30 s |
 
 The order was candidate, baseline, baseline, candidate, baseline, candidate, candidate, baseline. The slowdown did not reproduce. The new code batches service records and links and avoids starting Python separately for every home file. These are local checkout timings on one busy machine. The signed path also fetches and verifies a tag, and may need packages and authorization.
+
+On 24 December the same sequence with the installer from `9a97eb52` confirmed the direction after the linked-preference changes. The four baseline installs took 12.454, 14.102, 8.504 and 16.366 s. The candidate took 3.351, 3.286, 4.889 and 5.993 s. Median elapsed time fell from 13.28 to 4.12 s, median CPU time from 10.83 to 3.67 s, and median reinstall time from 1.70 to 0.87 s. Compare within a run because machine load varied.
