@@ -1,5 +1,5 @@
 import { afterAll } from "bun:test";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -18,13 +18,23 @@ function startTicks(pid) {
   }
 }
 
+/** @returns {string} */
+function pidSpace() {
+  try {
+    return readlinkSync("/proc/self/ns/pid");
+  } catch {
+    return "?";
+  }
+}
+
 /**
  * @param {string} folder
  * @returns {boolean}
  */
 function claimedByTheLiving(folder) {
   try {
-    const [pid, ticks] = readFileSync(join(folder, OWNER), "utf8").trim().split(/\s+/);
+    const [pid, ticks, space] = readFileSync(join(folder, OWNER), "utf8").trim().split(/\s+/);
+    if (space && space !== pidSpace()) throw new Error("its owner can't be seen from here");
     return startTicks(Number(pid)) === ticks;
   } catch {
     return Date.now() - statSync(folder).mtimeMs < 6 * 3600 * 1000;
@@ -41,7 +51,7 @@ for (const name of readdirSync(base)) {
 }
 
 const run = mkdtempSync(join(base, PREFIX));
-writeFileSync(join(run, OWNER), `${process.pid} ${startTicks(process.pid)}\n`);
+writeFileSync(join(run, OWNER), `${process.pid} ${startTicks(process.pid)} ${pidSpace()}\n`);
 process.env.TMPDIR = run;
 const end = () => {
   try {

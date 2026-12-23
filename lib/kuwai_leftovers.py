@@ -43,15 +43,26 @@ def age_s(pid):
 
 def claim(folder, pid=None):
     pid = pid or os.getpid()
-    Path(folder, OWNER).write_text(f"{pid} {start_ticks(pid)}\n")
+    Path(folder, OWNER).write_text(f"{pid} {start_ticks(pid)} {pid_space()}\n")
     return Path(folder)
 
 
-def owner_alive(folder):
-    """True or False for a claimed folder, None for one nobody claimed."""
+def pid_space():
+    """Which set of process numbers this process sees: a sandbox can have its own."""
     try:
-        pid, ticks = (int(x) for x in Path(folder, OWNER).read_text().split())
-    except (OSError, ValueError):
+        return os.readlink("/proc/self/ns/pid")
+    except OSError:
+        return "?"
+
+
+def owner_alive(folder):
+    """True or False for a claimed folder, None for one nobody claimed or whose owner can't be seen from here."""
+    try:
+        said = Path(folder, OWNER).read_text().split()
+        pid, ticks = int(said[0]), int(said[1])
+    except (OSError, ValueError, IndexError):
+        return None
+    if len(said) > 2 and said[2] != pid_space():
         return None
     return start_ticks(pid) == ticks
 

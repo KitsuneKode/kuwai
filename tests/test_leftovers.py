@@ -190,6 +190,22 @@ print("kept")
 """
 
 
+def test_a_run_whose_processes_cannot_be_seen_from_here_is_left_alone(tmp_path):
+    for name in ("kuwai-pytest-boxed", "kuwai-bun-boxed"):
+        d = dead_claim(tmp_path / name)
+        said = (d / kuwai_leftovers.OWNER).read_text().split()
+        (d / kuwai_leftovers.OWNER).write_text(f"{said[0]} {said[1]} pid:[1]\n")
+        assert kuwai_leftovers.owner_alive(d) is None, "a sandbox's own process numbers say nothing here"
+    assert kuwai_leftovers.reap_dead(str(tmp_path), "kuwai-pytest-") == []
+    subprocess.run(["bun", "test", "tests/helpers/inner-tmp.test.mjs"], cwd=ROOT, check=True, capture_output=True,
+                   env={"PATH": os.environ["PATH"], "HOME": str(tmp_path), "TMPDIR": str(tmp_path)})
+    assert (tmp_path / "kuwai-bun-boxed").is_dir()
+    mine = tmp_path / "kuwai-pytest-mine"
+    mine.mkdir()
+    kuwai_leftovers.claim(mine)
+    assert kuwai_leftovers.owner_alive(mine) is True
+
+
 def test_two_runs_sharing_a_base_never_reap_each_other(tmp_path):
     base = tmp_path / "base"
     base.mkdir()

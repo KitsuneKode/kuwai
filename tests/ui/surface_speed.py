@@ -67,10 +67,8 @@ def cases():
     def notif(row, i):
         return {**row, "nid": 1000 + i, "time": f"@now-{180000 * (i + 1)}ms", "groupKey": f"{row['groupKey']} {i // 12}"}
 
-    def port(row, i):
-        return {**row, "port": 3000 + i, "pid": 4300 + i}
     taken = {"notifications": many(scenes["notifications/many"], 66, notif), "agents": scenes["agents/typical"],
-             "ports": many(scenes["system/ports"], 40, port), "activity": scenes["system/activity-busy"],
+             "ports": scenes["system/ports"], "activity": scenes["system/activity-many"],
              "screentime": scenes["system/screentime-day"], "system": scenes["system/typical"], "calendar": scenes["calendar/month-events"],
              "usage": scenes["usage/typical"], "spend": scenes["usage/spend-t3db"], "updates": scenes["updates/tour"],
              "controls": next(s for i, s in scenes.items() if i.startswith("controls/")), "theme": next(s for i, s in scenes.items() if i.startswith("theme/")),
