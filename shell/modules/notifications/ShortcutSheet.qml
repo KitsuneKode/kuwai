@@ -16,7 +16,7 @@ FocusScope {
     readonly property var tabRows: (order.length > 1 ? [{ keys: ["Ctrl", "Tab"], label: "Switch tab" }] : [])
         .concat(order.length > 1 ? order.map((id, i) => ({ keys: ["Alt", String(i + 1)], label: ({ notifications: "Notifications", sound: "Sound", controls: "Controls" })[id] })) : [])
     readonly property real p: rise.value
-    visible: p > 0.001
+    visible: open || p > 0.001
     focus: open
     onOpenChanged: {
         if (open) {

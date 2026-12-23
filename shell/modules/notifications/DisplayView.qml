@@ -51,7 +51,8 @@ Item {
     // Esc steps back (a password, the network list), then to the search, as
     // does typing (components/KeyPath).
     property Item searchField: null
-    KeyPath { id: keys; scope: view; home: view.searchField }
+    property var openSearch: null
+    KeyPath { id: keys; scope: view; home: view.searchField; openHome: () => view.openSearch ? view.openSearch() : keys.goHome("") }
     function key(event, queryEmpty) {
         const k = event.key;
         if (k === Qt.Key_Down || k === Qt.Key_Tab) return keys.enter(true);

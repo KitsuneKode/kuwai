@@ -412,8 +412,8 @@ What each surface did before is in [the audit](design/KEYBOARD-AUDIT.md).
 | PgUp, PgDn, `[` `]` | A page of a list. `[` and `]` turn the surface's own pages (a month, a provider, a part of System). | |
 | Ctrl+Tab | The next tab of the surface, round and round. | |
 | Alt+1…9, Alt+← → | The outermost strip: the island's sections where it has them, else the surface's tabs. | reaches an inner strip |
-| Esc | One step back: a menu, a sub-page, the search text, the surface. Focus returns to what opened it. | closes two things |
-| *(typing)* | A list jumps to it, a surface with a search field filters. | runs a command |
+| Esc | One step back: a menu, a sub-page, from a control to the search field shown above it, the search text, the surface. Focus returns to what opened it. | closes two things |
+| *(typing)* | A list jumps to it, a surface with a search field filters. `/` and Ctrl+F go to the field. | runs a command |
 | Menu, Shift+F10 | What the lit thing offers. | |
 | ⌫, Del | Take the chosen thing away. Shift takes its group, Ctrl+Shift+⌫ takes all. | acts on something not chosen |
 | F5 | Check again. | |

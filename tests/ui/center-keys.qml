@@ -55,6 +55,17 @@ ShellRoot {
                 if (!first || !scene.within(first, content.display)) { scene.fail("↓ did not enter Controls (" + first + ")"); return; }
                 t.keyClick(Qt.Key_Tab);
                 if (scene.focused() === first) { scene.fail("Tab did not move inside Controls"); return; }
+                t.keyClick("?");
+                t.wait(50);
+                if (content.search.text !== "" || scene.within(scene.focused(), content.display)) { scene.fail("? on a tile did not open the shortcuts (" + scene.focused() + ")"); return; }
+                t.keyClick(Qt.Key_Escape);
+                t.wait(50);
+                if (!scene.within(scene.focused(), content.display)) { scene.fail("closing the shortcuts did not go back to the tiles (" + scene.focused() + ")"); return; }
+                t.keyClick(Qt.Key_Backtab, Qt.ControlModifier | Qt.ShiftModifier);
+                if (Notifs.centerTab !== "sound") { scene.fail("Ctrl+Shift+Tab on a tile went to " + Notifs.centerTab); return; }
+                t.keyClick(Qt.Key_Tab, Qt.ControlModifier);
+                t.wait(50);
+                if (Notifs.centerTab !== "controls" || !scene.within(scene.focused(), content.display)) { scene.fail("Ctrl+Tab into Controls did not land on a tile (" + scene.focused() + ")"); return; }
                 t.keyClick(Qt.Key_Q);
                 if (scene.focused() !== content.search || content.search.text !== "q") { scene.fail("typing in Controls did not return to the search with the key"); return; }
                 content.search.text = "";

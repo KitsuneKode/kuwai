@@ -4,7 +4,7 @@
 // the nearest stop in an arrow's direction (services/keynav.mjs); tab() to the
 // next group. A list that is one stop names its chosen row as `keyPlace`, so an
 // arrow leaves from there, and hears `keyArrived` when keys bring focus. `home` is where the keyboard usually is (a search field): Esc, a
-// typed character, and ↑ from the top go back to it.
+// typed character, and ↑ from the top go back to it (only a character opens a tucked one).
 import QtQuick
 import "../services/keynav.mjs" as Nav
 
@@ -104,9 +104,11 @@ QtObject {
         for (let i = at - 1; i >= 0; i--) if (shown.indexOf(all[i]) >= 0) return all[i];
         return null;
     }
+    property var openHome: () => goHome("")
     function goHome(text) {
-        if (!home) return false;
+        if (!home || (!text && home.height <= 0)) return false;
         home.forceActiveFocus(Qt.OtherFocusReason);
+        reveal(home);
         if (text && home.insert) home.insert(home.cursorPosition, text);
         return true;
     }
@@ -121,7 +123,8 @@ QtObject {
     function route(e) {
         const w = scope.Window.window, held = w ? w.activeFocusItem : null, dir = Nav.direction(e.key);
         if (e.key === Qt.Key_Escape) return goHome("");
-        if (Nav.chorded(e.modifiers)) return false;
+        if (home && (e.text === "/" || (e.key === Qt.Key_F && e.modifiers === Qt.ControlModifier))) { openHome(); return true; }
+        if (Nav.chorded(e.modifiers) || (e.text === "?" && home && !home.text)) return false;
         if (Nav.activates(e.key)) return e.isAutoRepeat || press(held);
         if (dir) return go(held, dir) || (dir === "up" ? goHome("") : true);
         if (Nav.tabStep(e.key, e.modifiers)) return tab(held, Nav.tabStep(e.key, e.modifiers) === "next");
