@@ -82,7 +82,7 @@ Singleton {
         viewedFile.setText(setKey + "\n");
     }
     readonly property real checkedAt: data ? data.checkedAt * 1000 : 0
-    UpdatesRestart { id: restartState; kernelPending: !!root.data?.kernelPending }
+    UpdatesRestart { id: restartState; kernelPending: !!root.data?.kernelPending; result: root.result }
     property alias bootId: restartState.bootId
     property alias restartSaved: restartState.restartSaved
     readonly property alias restartPending: restartState.restartPending
@@ -90,9 +90,12 @@ Singleton {
     readonly property alias restartDeferred: restartState.restartDeferred
     readonly property alias restartReasons: restartState.restartReasons
     readonly property alias restartSummary: restartState.restartSummary
+    readonly property alias staleAppsNotice: restartState.staleAppsNotice
+    readonly property alias restartingApps: restartState.restartingApps
     readonly property var serviceNotice: RestartNotice.serviceNotice(result)
     readonly property string restartOutcome: RestartNotice.outcome(result)
     function deferRestart(id) { restartState.deferRestart(id); }
+    function restartStaleApps() { restartState.restartStaleApps(); }
 
     property alias agents: agentChecks
     property alias agentRows: agentChecks.rows
@@ -506,7 +509,7 @@ Singleton {
         helperProc.command = [bin, "install-helper"].concat(helperInfo.trust === "clone" ? ["--trust-clone"] : []);
         helperProc.running = true;
     }
-    function resetRun() { jobSeen = false; cancelling = false; log = []; result = null; runError = ""; phase = ""; phaseLabel = "Starting"; phasesSeen = []; progress = 0.02; currentLine = ""; appCtl.stage = "Starting"; }
+    function resetRun() { jobSeen = false; cancelling = false; log = []; result = null; runError = ""; phase = ""; phaseLabel = "Starting"; phasesSeen = []; progress = 0.02; currentLine = ""; appCtl.stage = "Starting"; restartState.clearRestarts(); }
     property bool cancelling: false
     function cancel() {
         if (!running || cancelling) return;

@@ -163,13 +163,14 @@ Item {
             }
             titleFormat: row.modelData.pos && row.modelData.pos.length ? Text.StyledText : Text.PlainText
             title: row.modelData.pos && row.modelData.pos.length ? launcher.marked(row.modelData.name, row.modelData.pos) : (row.modelData.name || "")
+            titleColor: row.modelData.checked ? Theme.textTertiary : Theme.textPrimary
             titleSize: row.modelData.kind === "calc" ? 17 : Theme.tCallout
             titleWeight: Theme.wMedium
             titleRounded: row.modelData.kind === "calc"
             sub: row.modelData.sub || ""
             subSize: Theme.tSub
             forceStacked: false
-            trailOpacity: row.on || row.number > 0 || row.chord.length || row.alias || (row.modelData.kind === "kura" && !!row.modelData.pill) ? 1 : 0
+            trailOpacity: row.on || row.number > 0 || row.chord.length || row.alias || !!row.modelData.checked || (row.modelData.kind === "kura" && !!row.modelData.pill) ? 1 : 0
             trail: Item {
                 readonly property bool showPill: row.modelData.kind === "kura" && !!row.modelData.pill && !row.on && !row.number
                 implicitWidth: row.modelData.kind === "kura" ? Math.max(kuraPill.implicitWidth, hint.implicitWidth) : hint.implicitWidth
@@ -189,10 +190,18 @@ Item {
                 readonly property bool keysOnly: row.big && (row.modelData.kind === "bind" || row.number > 0)
                 readonly property bool quits: row.modelData.kind === "bind" && Modes.commitOf(row.modelData) === "hold"
                 readonly property bool opens: Modes.removable(row.modelData)
-                readonly property bool removes: quits || (row.modelData.kind === "pkg" && Modes.commitOf(row.modelData) === "hold") || (opens && row.on && launcher.holdForce)
+                readonly property bool removes: quits || ((row.modelData.kind === "pkg" || row.modelData.kind === "catalog") && Modes.commitOf(row.modelData) === "hold") || (opens && row.on && launcher.holdForce)
                 readonly property bool held: removes
+                Icon {
+                    visible: !!row.modelData.checked
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: "check-circle"
+                    style: "fill"
+                    size: Theme.sp(Theme.glyphS)
+                    color: Theme.green
+                }
                 Loader {
-                    active: row.on && !hint.held && !hint.keysOnly
+                    active: row.on && !hint.held && !hint.keysOnly && !row.modelData.checked
                     visible: active
                     anchors.verticalCenter: parent.verticalCenter
                     sourceComponent: Row {
@@ -227,6 +236,7 @@ Item {
                         onConfirmed: {
                             launcher.holdForce = false;
                             if (hint.quits) launcher.hands.runBind(row.modelData, true);
+                            else if (row.modelData.kind === "catalog") launcher.runCatalog(row.modelData, true);
                             else launcher.runPkg(row.modelData, true);
                         }
                     }

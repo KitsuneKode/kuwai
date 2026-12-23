@@ -311,11 +311,41 @@ def log_excerpts(argv):
             for line in result.stdout.splitlines()[-40:]]
 
 
+def write_private_file(dest, content):
+    path = Path(dest)
+    if path.is_symlink() or path.is_dir():
+        raise OSError(f"refusing to write report to {path}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=".kuwai-report-", dir=path.parent)
+    tmp = Path(tmp_name)
+    try:
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as out:
+            out.write(content)
+            out.write("\n")
+        os.replace(tmp, path)
+    finally:
+        if tmp.exists():
+            tmp.unlink()
+    return path
+
+
 def support_report(args):
-    if args not in ([], ["--json"]):
-        print("usage: kuwai report [--json]", file=sys.stderr)
+    as_json = False
+    target = ""
+    for arg in args:
+        if arg == "--json" and not as_json:
+            as_json = True
+        elif not arg.startswith("-") and not target:
+            target = arg
+        else:
+            print("usage: kuwai doctor --report [FILE] [--json]", file=sys.stderr)
+            return 2
+    if as_json and target:
+        print("usage: kuwai doctor --report [FILE] [--json]", file=sys.stderr)
         return 2
     os.environ["KUWAI_DOCTOR_NO_SMOKE"] = "1"
+    os.environ["KUWAI_DOCTOR_NO_NETWORK"] = "1"
     doctor = report_status("doctor")
     suite = report_status("suite", "status")
     system = report_status("system", "status")
@@ -366,7 +396,10 @@ def support_report(args):
                 pieces[name]["state"] = piece["state"]
     now = datetime.now(timezone.utc)
     report = {
-        "created": now.isoformat(), "versions": versions,
+        "created": now.isoformat(),
+        "distro": distro.detect_distro(),
+        "versions": versions,
+        "hardware": kuwai_hardware.hardware_preview(json_output("hyprctl", "-j", "monitors")),
         "doctor": dict(fields(doctor, ("ok",)), checks=checks) if doctor else None,
         "suite": {"tools": tools, "contracts": fields(suite.get("contracts"), ("ok",))} if suite else None,
         "system": dict(fields(system, ("in_sync", "service_ok", "metadata_ok")), pieces=pieces) if system else None,
@@ -375,8 +408,15 @@ def support_report(args):
         "shell_log": log_excerpts(["qs", "log", "-p", str(ROOT / "shell"), "--tail", "40"]),
     }
     content = json.dumps(report, indent=2)
-    if args:
+    if as_json:
         print(content)
+    elif target:
+        try:
+            saved = write_private_file(target, content)
+        except OSError as ex:
+            print(f"kuwai doctor: could not write report: {ex}", file=sys.stderr)
+            return 1
+        print(f"{saved}\nSaved locally (0600). Nothing was uploaded; review before sharing.")
     else:
         directory = state_home() / "kuwai/reports"
         directory.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -452,6 +492,15 @@ def network():
 
 
 def main(args):
+    if args == ["--inputs"]:
+        print(json.dumps(kuwai_hardware.inputs()))
+        return 0
+    if "--hardware" in args and "--report" in args:
+        data = kuwai_hardware.hardware_preview(json_output("hyprctl", "-j", "monitors"))
+        if "--json" not in args:
+            print("Hardware preview. Nothing was sent. Review these details before pasting them into an issue.")
+        print(json.dumps(data, ensure_ascii=False, indent=2))
+        return 0
     if args[:1] == ["--report"]:
         return support_report(args[1:])
     machine = "--json" in args

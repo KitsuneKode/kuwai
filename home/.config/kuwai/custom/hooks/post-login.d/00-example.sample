@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Example post-login hook for kuwai.
+# Runs once after your Hyprland session starts (and after unlock on locked start).
+# Copy this file without the .sample suffix and make it executable to enable:
+#   cp 00-example.sample 10-my-hook.sh && chmod +x 10-my-hook.sh
+#
+# Environment provided:
+#   KUWAI_HOOK_EVENT  post-login
+#
+# Example:
+# command -v rclone >/dev/null && rclone bisync ...

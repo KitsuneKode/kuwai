@@ -58,6 +58,7 @@ const ACTIONS = Object.freeze({
     "Meeting": { icon: "video-camera", tone: "green", aid: "SUPER+ALT+M" },
     "Voice commands": { icon: "microphone" },
     "Assistant": { icon: "sparkle", aid: "SUPER+CTRL+SHIFT+A" },
+    "Welcome": { icon: "hand-waving", tone: "blue" },
     "What’s new": { icon: "gift", tone: "blue" },
     "Clipboard": { icon: "clipboard-text", aid: "SUPER+V" },
     "Screen Recording": { icon: "record", aid: "SUPER+ALT+SHIFT+R" },
@@ -237,6 +238,10 @@ export function markOf(row, bind) {
     if (kind === "agentModel") return mark("robot", "purple", "devin");
     if (kind === "task") return mark("robot", "purple", String(r.agent || "").toLowerCase());
     if (kind === "pkg") return r.pkg && r.pkg.installed ? mark("check-circle", "green") : mark("package", "green");
+    if (kind === "catalog") {
+        const tone = r.group === "Install" ? "green" : r.group === "Remove" ? "red" : r.group === "Update" ? "blue" : "graphite";
+        return mark(named(r.mark) || "package", tone);
+    }
     if (kind === "file") { const f = fileMark(r.name, r.dir); return mark(f.icon, f.tone); }
     if (kind === "kura") {
         const f = fileMark(r.name, false);

@@ -9,7 +9,9 @@ command goes to the shell half, bin/kuwai-ctl (channel, promote, bar, notifs, ti
   kuwai info                      version, mode, GPU, theme
   kuwai report [--json]           save redacted diagnostics or print JSON
   kuwai doctor                    check config, session, scripts; exit 1 on problems
+  kuwai doctor --report [FILE]    save one redacted local bug-report file (never uploaded)
   kuwai doctor --network          where a bad connection breaks: Wi-Fi, router, DNS, internet, GitHub
+  kuwai doctor --hardware --report  preview anonymous hardware details for an issue (local only)
   kuwai doctor --hardware         graphics card, disk health, heat, firmware list, encryption, Secure Boot
   kuwai firmware                  download the list of firmware updates and show what is waiting
   kuwai mode [NAME|--pick|list]   focus · default · glass · gaming · battery
@@ -26,7 +28,7 @@ command goes to the shell half, bin/kuwai-ctl (channel, promote, bar, notifs, ti
   kuwai play [URL]                open a URL (or clipboard link) in mpv
   kuwai wall [list|play|add|koipond|off …]   live wallpapers (kuwai wall --help)
   kuwai motion [full|reduced|off]
-  kuwai gpu [auto|nvidia|intel]   renderer for the next login (Docked · Balanced · Battery)
+  kuwai gpu [auto|nvidia|igpu|intel]   renderer for the next login (Docked · Balanced · Battery)
   kuwai gpu sync [stock|workaround|report|cancel|reset]  compare hybrid GPU sync for one login
   kuwai ssh-agent [gcr|bitwarden|1password|none]  which agent ssh and git use (SSH_AUTH_SOCK)
   kuwai dev [status|list|pick|open|fit] inspect workload pressure, switch worktrees or arrange columns
@@ -271,11 +273,11 @@ cmd_gpu() {
         "") local prof prim
             prof=$(sed -n 's/^profile=//p' "$f" 2>/dev/null); prim=$(sed -n 's/^primary=//p' "$f" 2>/dev/null)
             echo "this session: ${prof:-?} (renders on ${prim:-${KUWAI_GPU_PRIMARY:-?}})  ·  choice: $(state_get gpu || true)${KUWAI_GPU:+ (KUWAI_GPU=$KUWAI_GPU)}"
-            [ -z "$(state_get gpu)" ] && echo "(auto: Docked renders on NVIDIA when a screen hangs off it at login; Balanced and Battery render on Intel so NVIDIA can sleep)"
+            [ -z "$(state_get gpu)" ] && echo "(auto: Docked renders on NVIDIA when a screen hangs off it at login; otherwise the integrated GPU is preferred)"
             [ "$(state_get gpu_leakfix)" = off ] && echo "NVIDIA explicit-sync profiler: driver default (kuwai gpu leakfix on)"
             return 0 ;;
         auto) state_set gpu "" ;;
-        nvidia|intel) state_set gpu "$1" ;;
+        nvidia|igpu|intel) state_set gpu "$1" ;;
         sync)
             local trial="" installed
             case ${2:-} in
@@ -326,7 +328,7 @@ cmd_gpu() {
                 *) echo "usage: kuwai gpu leakfix on|off" >&2; return 2 ;;
             esac
             echo "gpu leakfix: $2 — takes effect at the next login"; return 0 ;;
-        *) echo "usage: kuwai gpu [auto|nvidia|intel|sync [stock|workaround|report|cancel|reset]|leakfix on|off]" >&2; return 2 ;;
+        *) echo "usage: kuwai gpu [auto|nvidia|igpu|intel|sync [stock|workaround|report|cancel|reset]|leakfix on|off]" >&2; return 2 ;;
     esac
     echo "gpu: $1 — takes effect at the next login (Hyprland picks its renderer once; your windows stay until you log out)"
 }
@@ -939,7 +941,7 @@ cmd_rescue() {
 
 case ${1:-info} in
     info) live && lua 'return kuwai.info()' && echo || echo "kuwai (not running) · mode $(state_get mode || echo focus)" ;;
-    doctor) shift; if { [ "${1:-}" = --json ] || [ "${1:-}" = --network ] || [ "${1:-}" = --hardware ]; } && [ -x "$HERE/kuwai-doctor" ]; then exec "$HERE/kuwai-doctor" "$@"; fi; cmd_doctor; rc=$?; if [ "${KUWAI_IN_DOCTOR:-0}" != 1 ] && [ -x "$HERE/kuwai-doctor" ]; then KUWAI_IN_DOCTOR=1 "$HERE/kuwai-doctor" "$@" || rc=1; fi; exit $rc ;;
+    doctor) shift; if { [ "${1:-}" = --report ] || [ "${1:-}" = --json ] || [ "${1:-}" = --network ] || [ "${1:-}" = --hardware ]; } && [ -x "$HERE/kuwai-doctor" ]; then exec "$HERE/kuwai-doctor" "$@"; fi; cmd_doctor; rc=$?; if [ "${KUWAI_IN_DOCTOR:-0}" != 1 ] && [ -x "$HERE/kuwai-doctor" ]; then KUWAI_IN_DOCTOR=1 "$HERE/kuwai-doctor" "$@" || rc=1; fi; exit $rc ;;
     firmware)
         command -v fwupdmgr >/dev/null 2>&1 || { echo "Firmware updates need fwupd, which isn't installed." >&2; exit 1; }
         fwupdmgr refresh; rc=$?

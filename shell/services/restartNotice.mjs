@@ -73,3 +73,34 @@ export function serviceNotice(result) {
     else if (added?.length) detail += "\n" + (added.length === count ? "First seen after the update." : "New since the update: " + added.join(", "));
     return { title, detail, review: !prior || !!headers.length };
 }
+
+/**
+ * @typedef {{ name: string, appId: string, pids?: number[] }} StaleApp
+ * @param {StaleApp[] | null | undefined} apps
+ * @param {string[] | null | undefined} [restartedIds]
+ * @returns {{ title: string, detail: string, action: string, apps: StaleApp[] } | null}
+ */
+export function staleAppsNotice(apps, restartedIds = []) {
+    if (!Array.isArray(apps) || !apps.length) return null;
+    const done = new Set(Array.isArray(restartedIds) ? restartedIds : []);
+    const remaining = apps.filter(a => a && typeof a.name === "string" && a.name.trim() && typeof a.appId === "string" && !done.has(a.appId));
+    if (!remaining.length) return null;
+    const names = remaining.map(a => a.name.trim());
+    if (remaining.length === 1) {
+        return {
+            title: names[0] + " needs a restart",
+            detail: "Still running with files replaced by this update.",
+            action: "Restart " + names[0],
+            apps: remaining
+        };
+    }
+    const title = remaining.length === 2
+        ? names[0] + " and " + names[1] + " need a restart"
+        : names[0] + " and " + (remaining.length - 1) + " more apps need a restart";
+    return {
+        title,
+        detail: remaining.length === 2 ? "Still running with files replaced by this update." : names.join(" · "),
+        action: "Restart apps",
+        apps: remaining
+    };
+}

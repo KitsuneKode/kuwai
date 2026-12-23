@@ -127,7 +127,7 @@ FocusScope {
         if (page) Island.settingsPage = "";
     }
     onInitialPageChanged: if (initialPage) { goTo(initialPage); Qt.callLater(() => { if (!settings.query) sideFlick.reveal(current); }); }
-    Component.onCompleted: { Account.load(); goTo(initialPage || Island.settingsPage); Qt.callLater(() => { if (!settings.query) sideFlick.reveal(current); }); }
+    Component.onCompleted: { SettingsIndex.readInputs(); Account.load(); goTo(initialPage || Island.settingsPage); Qt.callLater(() => { if (!settings.query) sideFlick.reveal(current); }); }
     Connections { target: Island; function onSettingsPageChanged() { settings.goTo(Island.settingsPage); } }
 
     // ↑ ↓ choose a section from the search or the sidebar; → or ↵ goes into

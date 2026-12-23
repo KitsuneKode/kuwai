@@ -79,7 +79,7 @@ say()  { printf '%s\n' "$*"; }
 COLLECT=$CFG/kuwai/collect.conf
 collect_state() { [ -f "$COLLECT" ] || return 0; sed -n "s/^$1=//p" "$COLLECT" | tail -1; }
 consent() {
-    local name=$1 flag=$2 question=$3 answer
+    local name=$1 flag=$2 question=$3 answer tmp
     answer=${flag:-$(collect_state "$name")}
     if [ -z "$answer" ]; then
         answer=off
@@ -93,7 +93,14 @@ consent() {
     fi
     [ $DRY = 1 ] && { say "  would: $name=$answer in $COLLECT"; return 0; }
     mkdir -p "$(dirname "$COLLECT")"
-    { grep -v "^$name=" "$COLLECT" 2>/dev/null || true; echo "$name=$answer"; } >"$COLLECT.new" && mv -- "$COLLECT.new" "$COLLECT"
+    tmp=$(mktemp "$COLLECT.XXXXXXXX")
+    if [ -f "$COLLECT" ]; then
+        sed "/^$name=/d" "$COLLECT" >"$tmp" || { rm -f -- "$tmp"; return 1; }
+    fi
+    if ! printf '%s=%s\n' "$name" "$answer" >>"$tmp" || ! mv -fT -- "$tmp" "$COLLECT"; then
+        rm -f -- "$tmp"
+        return 1
+    fi
 }
 step() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 ok()   { printf '  ✓ %s\n' "$*"; }
@@ -171,11 +178,14 @@ check_deps() {
         if [ $DEPS = 1 ] && [ $DRY = 0 ]; then
             local pflags=(--needed)
             [ $YES = 1 ] && pflags+=(--noconfirm)
-            sudo pacman -S "${pflags[@]}" "${missing[@]}" "${fonts[@]}"
+            sudo pacman -S "${pflags[@]}" "${missing[@]}" "${fonts[@]}" || {
+                echo "Package installation stopped. Your desktop files are unchanged. Retry --deps after resolving the package error above." >&2
+                exit 1
+            }
         else
             say "  install: sudo pacman -S --needed ${missing[*]} ${fonts[*]}"
             say "  (or rerun with --deps)"
-            [ ${#missing[@]} -gt 0 ] && [ $DRY = 0 ] && { say "  (the needed ones first; stopping here)"; exit 1; }
+            [ ${#missing[@]} -gt 0 ] && [ $DRY = 0 ] && { say "  Required packages are missing. Your desktop files are unchanged. Run again with --deps."; exit 1; }
         fi
     fi
     hypr_version || exit 1
@@ -185,11 +195,13 @@ check_deps() {
 
 hypr_version() {
     command -v Hyprland >/dev/null || return 0
-    local v; v=$(Hyprland --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -1)
-    [ -n "$v" ] || { warn "couldn't read Hyprland's version; kuwai needs 0.57 or later (Lua config)"; return 0; }
+    local v
+    v=$(Hyprland --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | sed -n '1p') || v=""
+    [ -n "$v" ] || { warn "Hyprland did not report its version. Your desktop files are unchanged. Check Hyprland --version for 0.57 or later."; [ $DRY = 1 ]; return; }
     if [ "$(printf '%s\n0.57\n' "$v" | sort -V | head -1)" != 0.57 ]; then
         warn "Hyprland $v is too old: kuwai's config is Lua, which needs Hyprland 0.57 or later (sudo pacman -Syu)"
         [ $DRY = 1 ] && return 0
+        warn "Your desktop files are unchanged. Update Arch before retrying."
         return 1
     fi
     [ $PRINT_MISSING = 1 ] || ok "Hyprland $v (0.57 or later)"
@@ -202,17 +214,14 @@ hypr_version() {
 hyde_report() {
     step "HyDE (optional)"
     if hyde_here; then
-        ok "HyDE is installed: kuwai uses its wallpaper, themes and theme colours, Waybar and a few pickers"
+        ok "HyDE is installed: kuwai uses its wallpaper, themes and theme colours, Waybar and optional pickers"
         return 0
     fi
-    say "  HyDE isn't installed. kuwai works without it; these features need it, and without it:"
-    say "    • the desktop wallpaper: set one with kuwai-wall set IMAGE (kept for the next login)"
-    say "    • the Themes panel's themes, wallpapers and Colours: it says HyDE isn't there"
-    say "    • the island's theme colour: kuwai's own blue"
+    say "  HyDE isn't installed. kuwai works on its own, including built-in themes, wallpapers and colours:"
+    say "    • themes and wallpapers: open the Themes panel or run kuwai look (kuwai Night is set at first login)"
     say "    • Waybar: plain waybar if it's installed, else the island is the bar"
-    say "    • Game mode: kuwai's gaming mode (Super+Alt+G) instead of HyDE's"
-    say "    • HyDE's pickers (Super+Shift+E, A, R, U, G) and 'update in a terminal': not bound / says so"
-    say "  Live wallpapers, screensavers, the island, notifications, the lock and login screens don't need it."
+    say "    • Game mode: kuwai's gaming mode (Super+Alt+G)"
+    say "  Live wallpapers, screensavers, the island, notifications, the lock and login screens all work without HyDE."
 }
 
 ORIG() { python3 "$REPO/bin/kuwai_install.py" --state "$STATE" "$@"; }
@@ -326,9 +335,9 @@ default_wallpaper() {
     esac
     dest=$STATE/wallpapers/$name.jpg
     mkdir -p "$STATE/wallpapers"
-    tmp=$(mktemp)
-    if ! curl -fsSL --proto =https --proto-redir =https --max-time 120 --max-filesize 40M -A "kuwai-install/1 (+https://github.com/KitsuneKode/kuwai)" -o "$tmp" "$url"; then
-        rm -f "$tmp"; warn "couldn't download a wallpaper (offline?): set one later with kuwai-wall set IMAGE"; return 0
+    tmp=$(mktemp "$STATE/wallpapers/.dl.XXXXXX")
+    if ! curl -fsSL --proto =https --proto-redir =https --connect-timeout 4 --max-time 15 --max-filesize 40M -A "kuwai-install/1 (+https://github.com/KitsuneKode/kuwai)" -o "$tmp" "$url"; then
+        rm -f "$tmp"; warn "The wallpaper download failed. The desktop works without it. Choose a wallpaper in Themes later."; return 0
     fi
     if ! printf '%s  %s\n' "$sum" "$tmp" | "$sumtool" -c --status; then
         rm -f "$tmp"; warn "the wallpaper isn't the file kuwai Night lists; not used"; return 0
@@ -345,13 +354,14 @@ default_wallpaper() {
 
 install_all() {
     check_deps
+    trap 'if (( $? != 0 )); then echo "Setup stopped. Your backup records are kept. Fix the error above and rerun setup to resume." >&2; fi' EXIT
 
     step "Stable channel ($STABLE)"
     if git -C "$REPO" show-ref --verify --quiet refs/heads/stable; then ok "branch stable exists"
-    else do_ git -C "$REPO" branch stable HEAD; ok "branch stable made at $(git -C "$REPO" rev-parse --short HEAD)"; fi
+    else do_ git -C "$REPO" branch stable HEAD; [ $DRY = 1 ] || ok "branch stable made at $(git -C "$REPO" rev-parse --short HEAD)"; fi
     if [ -e "$STABLE/hypr/init.lua" ]; then ok "checkout exists ($(git -C "$STABLE" rev-parse --short HEAD 2>/dev/null))"
     else
-        do_ git clone -q --branch stable "$REPO" "$STABLE"
+        do_ git clone -q --branch stable "$REPO" "$STABLE" || stop_install "Could not copy the desktop. Your configuration is unchanged. Check free space and access to the install folder."
         if [ $DRY = 0 ]; then
             up=$(git -C "$REPO" remote get-url origin 2>/dev/null || true)
             if [ -n "$up" ]; then git -C "$STABLE" remote set-url origin "$up"; fi
@@ -429,7 +439,8 @@ install_all() {
         ok "skipped (--no-services)"
     else
         do_ mkdir -p "$CFG/systemd/user"
-        [ $DRY = 1 ] || for u in "${UNITS[@]}"; do ORIG unit "$u"; done
+        local links=()
+        [ $DRY = 1 ] || ORIG units "${UNITS[@]}"
         for u in "${UNITS[@]}"; do
             if [ "$u" = "kuwai-auth.service" ] && [ -f "${KUWAI_SYSROOT:-}/etc/systemd/user/kuwai-auth.service" ]; then
                 ok "$u pinned in /etc/systemd/user"
@@ -438,8 +449,10 @@ install_all() {
             local dst=$CFG/systemd/user/$u src=$STABLE/systemd/$u
             [ -f "$src" ] || src=$REPO/systemd/$u
             if [ "$(readlink -f "$dst" 2>/dev/null)" = "$(readlink -f "$src")" ]; then ok "$u linked"
-            elif place -s "$src" "$dst"; then ok "$u → $src"; fi
+            elif [ $DRY = 1 ]; then place -s "$src" "$dst"
+            else links+=("$src" "$dst"); fi
         done
+        if (( ${#links[@]} )); then ORIG links "${links[@]}"; fi
         local nsvc=$DATA/dbus-1/services/org.freedesktop.Notifications.service nsrc=$STABLE/systemd/org.freedesktop.Notifications.service
         [ -f "$nsrc" ] || nsrc=$REPO/systemd/org.freedesktop.Notifications.service
         do_ mkdir -p "$DATA/dbus-1/services"
@@ -486,17 +499,25 @@ install_all() {
 
     [ $DRY = 1 ] || { step "Original state"; ok "kept in $STATE/original (./install.sh --uninstall puts it back)"; }
 
-    step "Optional, with sudo"
-    say "  sudo $LIB/current/greeter/install    the login screen (greetd; --undo puts the old login back)"
-    say "  sudo $LIB/current/system/install     alarms that wake the laptop from sleep"
-    say "  kuwai feeds gmail-setup        Gmail notifications (the app password goes to your keyring)"
+    step "Optional next steps"
+    say "  kuwai setup                             guided setup after first login (offers each step below, one yes/no each)"
+    say "  sudo $LIB/current/greeter/install       the login screen (greetd; --undo puts the old login back)"
+    say "  sudo $LIB/current/system/tune/install   system tuning for boot, memory, power and network (--undo removes it)"
+    say "  sudo $LIB/current/system/install        alarms that wake the laptop from sleep (--undo removes it)"
+    say "  kuwai feeds gmail-setup                 Gmail notifications (no sudo; the app password goes to your keyring)"
 
     say ""
-    if platform_is omarchy && [ $NO_SERVICES = 0 ]; then
+    if [ $DRY = 1 ]; then
+        say "Preview complete. No desktop files were installed."
+    elif platform_is omarchy && [ $NO_SERVICES = 0 ]; then
         say "Done. Log out and back in to start the overlay."
     else
-        [ $DRY = 1 ] || doctor
-        say "Done. Log out and pick kuwai on the login screen (from a console: kuwai-session)."
+        doctor
+        if [ -x "$REPO/system/session" ] && "$REPO/system/session" --check >/dev/null 2>&1; then
+            say "Done. Log out and pick kuwai on the login screen (from a console: kuwai-session)."
+        else
+            say "User files installed. Your current session is safe. Finish the login entry step above before logging out."
+        fi
     fi
 }
 
@@ -510,16 +531,23 @@ uninstall_all() {
         say "  Nothing to put back: kuwai was never installed for this user (nothing is kept in $STATE/original)."
         return 0
     fi
-    local rc=0 overlay=0 managed=()
+    local rc=0 overlay=0 managed=() undo=() migration
+    for migration in 0011-mpv-quality-profiles.sh 0010-hardware-video-flags.sh; do
+        if [ -f "$STATE/migrations/done/$migration" ]; then undo+=("$migration"); fi
+    done
     if adapter_overlay_present; then
         overlay=1
         if ORIG manages "$CFG/hypr/hyprland.lua"; then managed=(--managed); fi
     fi
     if [ $DRY = 1 ]; then
         ORIG restore --dry-run
+        if (( ${#undo[@]} )); then say "  would: restore unchanged video settings from the migration backups"; fi
         if [ "$overlay" = 1 ]; then say "  would: remove the session overlay"; fi
     else
         ORIG restore || rc=$?
+        if (( rc == 0 && ${#undo[@]} )); then
+            "$REPO/bin/kuwai-migrations" --undo "${undo[@]}" || rc=$?
+        fi
         if [ "$overlay" = 1 ] && [ "$rc" = 0 ]; then
             bash "$REPO/lib/omarchy.sh" overlay-off "${managed[@]}" || rc=$?
         fi
@@ -531,6 +559,9 @@ uninstall_all() {
     say "  The pinned password prompt: kuwai auth unpin"
     say "  The login screen / alarms: sudo $LIB/current/greeter/install --undo · sudo $LIB/current/system/install --undo"
     say "  Root's copy of kuwai, after those: sudo rm -rf $LIB"
+    if (( rc )); then
+        warn "Some files or services could not be restored. Your remaining backups are kept. Fix the error above and run uninstall again."
+    fi
     return $rc
 }
 
@@ -541,8 +572,11 @@ doctor() {
         ok "installed; no graphical session here, so the session checks wait for your first login: kuwai doctor"
         return 0
     fi
-    if [ -x "$STABLE/bin/kuwai" ] || [ -x "$REPO/bin/kuwai" ]; then
-        KUWAI_ROOT=$STABLE "${STABLE}/bin/kuwai" doctor 2>/dev/null || KUWAI_ROOT=$REPO "$REPO/bin/kuwai" doctor || rc=1
+    local kbin=""
+    if [ -x "$STABLE/bin/kuwai" ]; then kbin=$STABLE/bin/kuwai
+    elif [ -x "$REPO/bin/kuwai" ]; then kbin=$REPO/bin/kuwai; fi
+    if [ -n "$kbin" ]; then
+        KUWAI_ROOT=$(dirname "$(dirname "$kbin")") "$kbin" doctor || rc=1
     fi
     if [ -x "$REPO/bin/kuwai-doctor" ]; then
         KUWAI_ROOT=$REPO "$REPO/bin/kuwai-doctor" --quiet || rc=1
@@ -561,7 +595,8 @@ if [ $PRINT_MISSING = 1 ]; then
 fi
 
 case $MODE in
-    install) install_all ;;
+    install)
+        install_all ;;
     uninstall) uninstall_all ;;
     doctor) check_deps; doctor ;;
 esac

@@ -95,7 +95,9 @@ import urllib.request
 import xml.etree.ElementTree as ET
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "lib"))
+import kuwai_hooks
 import kuwai_pkg_app
+import kuwai_stale_apps
 
 HOME = os.path.expanduser("~")
 STATE = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.join(HOME, ".local/state")), "kuwai")
@@ -2420,6 +2422,10 @@ def restart_report(R, root, result, active_kernel, needs_boot):
     result["restartNew"] = bool(result["restartWhy"] or review or (result["restart"] and not needs_boot))
     if entry:
         result["restartId"] = entry["id"] if "id" in entry else str(entry.get("at", ""))
+    if result["repo"] or result["installed"] or result.get("flatpak"):
+        stale = kuwai_stale_apps.stale_running_apps()
+        if stale:
+            result["restartApps"] = stale
 
 
 def failed_services():
@@ -2453,6 +2459,37 @@ def failure_report(result, before):
             continue
         if r.returncode == 0 and r.stdout.strip():
             result.setdefault("missingHeaderUnits", []).append(unit)
+
+
+BOOT_MIN_BYTES = 150 * 10 ** 6
+SPACE_MIN_BYTES = 3 * 10 ** 9
+
+
+def check_disk_space(want_repo, need_space):
+    targets = []
+    if need_space:
+        for dest in ("/", PACMAN_CACHE, CACHE, AUR_DIR):
+            targets.append((dest, SPACE_MIN_BYTES, f"Less than 3 GB free at {dest}. Free some space first."))
+    if want_repo and os.path.isdir("/boot"):
+        targets.append(("/boot", BOOT_MIN_BYTES, "Less than 150 MB free at /boot. Free some space before updating the kernel."))
+    seen = set()
+    for destination, minimum, msg in targets:
+        probe = os.path.abspath(destination)
+        while not os.path.exists(probe):
+            parent = os.path.dirname(probe)
+            if parent == probe:
+                break
+            probe = parent
+        if probe in seen:
+            continue
+        seen.add(probe)
+        try:
+            st = os.statvfs(probe)
+        except OSError:
+            continue
+        if st.f_bavail * st.f_frsize < minimum:
+            return msg
+    return ""
 
 
 def run_locked(args):
@@ -2508,15 +2545,11 @@ def run_locked(args):
         R.emit(e="done", **{**result, "ok": False, "needsHelper": helper})
         return 1
     R.emit(e="phase", id="check", label="Checking space and power")
-    for destination in ("/", CACHE, AUR_DIR) if (want_repo or aur or adds or flatpaks or fp_add or repo_new) else ():
-        probe = os.path.abspath(destination)
-        while not os.path.exists(probe):
-            probe = os.path.dirname(probe)
-        st = os.statvfs(probe)
-        if st.f_bavail * st.f_frsize < 3 * 10 ** 9:
-            R.emit(e="error", msg=f"Less than 3 GB free at {destination}. Free some space first.")
-            R.emit(e="done", **{**result, "ok": False})
-            return 1
+    space_err = check_disk_space(want_repo, bool(want_repo or aur or adds or flatpaks or fp_add or repo_new))
+    if space_err:
+        R.emit(e="error", msg=space_err)
+        R.emit(e="done", **{**result, "ok": False})
+        return 1
     if deferred:
         rc = hand_off_repo(R)
         result["repo"] = rc == 0
@@ -2882,6 +2915,16 @@ def run_locked(args):
     if missed:
         result["ok"] = False
     result["partial"] = done_any and not result["ok"]
+    if done_any:
+        hook_errors = kuwai_hooks.run_hooks("post-update", env_extra={
+            "KUWAI_UPDATE_OK": "1" if result["ok"] else "0",
+            "KUWAI_UPDATE_REPO": "1" if result["repo"] else "0",
+            "KUWAI_UPDATE_INSTALLED": ",".join(result["installed"]),
+            "KUWAI_UPDATE_ADDED": ",".join(result.get("added") or []),
+            "KUWAI_UPDATE_REMOVED": ",".join(result.get("removed") or []),
+        })
+        if hook_errors:
+            result["hookErrors"] = hook_errors
     R.emit(e="done", **result)
     return 0 if result["ok"] else 1
 
@@ -2910,6 +2953,10 @@ def human(ev):
         if ev.get(key):
             out.append(f"{label}: " + ", ".join(ev[key]))
     out += [f"· {x.get('pkg')}: {x.get('why')}" for x in ev.get("skipped") or []]
+    if ev.get("restartApps"):
+        names = [a.get("name", "") for a in ev["restartApps"] if isinstance(a, dict) and a.get("name")]
+        if names:
+            out.append("Needs a restart: " + ", ".join(names))
     if ev.get("needsHelper"):
         out.append(helper_how())
     if ev.get("cancelled"):
@@ -2994,6 +3041,9 @@ def main(argv):
                 print(json.dumps({**channel(), "handedOff": system_upgrades_itself()}))
         elif cmd == "orphans" and len(argv) in (1, 2):
             print(json.dumps(orphans() if len(argv) == 1 else single_orphan(argv[1])))
+        elif cmd == "stop-stale":
+            stopped = kuwai_stale_apps.stop_user_pids(argv[1:])
+            print(json.dumps({"stopped": stopped}))
         elif cmd == "storage" and len(argv) == 1:
             print(json.dumps(storage_report()))
         elif cmd == "clean":

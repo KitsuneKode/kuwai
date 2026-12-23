@@ -17,6 +17,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
+from rehearse import SCREENS
 import kuwai_leftovers as leftovers  # noqa: E402
 
 
@@ -41,6 +42,10 @@ def main():
     parser.add_argument('--pill-frames', default='', help='--case dictation: the frames to stage, a JSON list of [window, moment] (default: every window at every moment); --case pillstates: state ids, comma separated (default: all)')
     parser.add_argument('--output', required=True, type=Path)
     args = parser.parse_args()
+    screen = os.environ.get("KUWAI_REHEARSE_SCREEN", "2640x1520@1")
+    if screen != "2640x1520@1" and screen not in SCREENS:
+        parser.error("unsupported rehearsal screen")
+    dimensions, factor = screen.split("@")
     if args.compile_components and args.case != 'primitives':
         parser.error('--compile-components requires --case primitives')
     root = Path(__file__).resolve().parents[1]
@@ -180,6 +185,10 @@ echo '{reply}'
                        LIBGL_ALWAYS_SOFTWARE='true', __GLX_VENDOR_LIBRARY_NAME='mesa', __EGL_VENDOR_LIBRARY_FILENAMES=str(vendors[0]))
         if args.case == 'rehearse':
             env['KUWAI_SWEEP_ROOT'] = '/home/ada/Projects'
+            env['QT_SCALE_FACTOR'] = factor
+            env['KUWAI_REHEARSE_SIZE'] = dimensions
+            if 'KUWAI_REHEARSE_SCREEN' in os.environ:
+                env['KUWAI_REHEARSE_SCREEN'] = screen
         if args.case == 'rendering':
             env['QT_SCALE_FACTOR'] = str(args.pixels)
             if args.stems != 'default':
@@ -195,7 +204,7 @@ echo '{reply}'
             launch = 'mkdir -p /run/test; chmod 700 /run/test; ' + ('mkdir -p /run/test/kuwai /run/test/voxtype; printf idle > /run/test/voxtype/state; ' if args.case == 'voxpress' else '')
             if args.backend == 'x11':
                 launch += ('mkdir -p /tmp/.X11-unix; chmod 1777 /tmp/.X11-unix; '
-                           'Xvfb :99 -screen 0 ' + ('2640x1520x24 -extension RANDR' if args.case == 'rehearse' else '2640x1520x24' if args.case == 'rendering' else '1600x1000x24' if args.case == 'dictation' else '1280x720x24') + ' -nolisten tcp >/out/xvfb.log 2>&1 & server=$!; '
+                           'Xvfb :99 -screen 0 ' + ('"$KUWAI_REHEARSE_SIZE"x24 -extension RANDR' if args.case == 'rehearse' else '2640x1520x24' if args.case == 'rendering' else '1600x1000x24' if args.case == 'dictation' else '1280x720x24') + ' -nolisten tcp >/out/xvfb.log 2>&1 & server=$!; '
                            'i=0; while [ ! -S /tmp/.X11-unix/X99 ] && [ $i -lt 100 ]; do '
                            'kill -0 "$server" 2>/dev/null || exit 2; i=$((i+1)); sleep 0.02; done; '
                            '[ -S /tmp/.X11-unix/X99 ] || exit 2; ')

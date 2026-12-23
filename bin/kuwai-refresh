@@ -1,0 +1,182 @@
+#!/usr/bin/env python3
+"""Restore one shipped kuwai config file, showing the diff first and keeping a dated backup.
+
+  kuwai refresh                  list refreshable config parts and their status
+  kuwai refresh --list           same
+  kuwai refresh <part>           show unified diff, ask, keep a dated copy, restore shipped file
+  kuwai refresh <part> --diff    show the diff only (change nothing)
+  kuwai refresh <part> --yes     replace without prompting (still shows diff and keeps dated backup)
+"""
+import argparse
+import difflib
+import os
+import shutil
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+ALIASES = {
+    "hyprland": ("hypr/templates/hyprland.lua", "kuwai/hypr/hyprland.lua"),
+    "kitty": ("home/.config/kitty/kuwai.conf", "kitty/kuwai.conf"),
+    "kitty-rendering": ("home/.config/kitty/kuwai-rendering.conf", "kitty/kuwai-rendering.conf"),
+    "kitty-commands": ("home/.config/kitty/kuwai-commands.conf", "kitty/kuwai-commands.conf"),
+    "mpv": ("home/.config/mpv/mpv.conf", "mpv/mpv.conf"),
+    "mpv-profiles": ("home/.config/mpv/kuwai-profiles.conf", "mpv/kuwai-profiles.conf"),
+    "fastfetch": ("home/.config/fastfetch/config.jsonc", "fastfetch/config.jsonc"),
+    "gtk3": ("home/.config/gtk-3.0/kuwai.css", "gtk-3.0/kuwai.css"),
+    "gtk4": ("home/.config/gtk-4.0/kuwai.css", "gtk-4.0/kuwai.css"),
+    "qt6ct": ("home/.config/qt6ct/kuwai.conf", "qt6ct/kuwai.conf"),
+    "environment": ("home/.config/environment.d/kuwai.conf", "environment.d/kuwai.conf"),
+    "chromium-flags": ("home/.config/chromium-flags.conf", "chromium-flags.conf"),
+    "chrome-flags": ("home/.config/chrome-flags.conf", "chrome-flags.conf"),
+    "brave-flags": ("home/.config/brave-flags.conf", "brave-flags.conf"),
+    "electron-flags": ("home/.config/electron-flags.conf", "electron-flags.conf"),
+}
+
+
+def xdg_config():
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+
+
+def source_root():
+    override = os.environ.get("KUWAI_ROOT")
+    if override and Path(override).is_dir():
+        return Path(override)
+    return ROOT
+
+
+def parts_map(src_root=None):
+    base = src_root or source_root()
+    cfg = xdg_config()
+    found = {}
+    seen_rel = set()
+    for name, (src_rel, dst_rel) in ALIASES.items():
+        src = base / src_rel
+        if src.is_file() and not src.is_symlink():
+            found[name] = (src, cfg / dst_rel)
+            seen_rel.add(dst_rel)
+    home_cfg = base / "home/.config"
+    if home_cfg.is_dir():
+        for src in sorted(home_cfg.rglob("*")):
+            if src.is_symlink() or not src.is_file():
+                continue
+            dst_rel = src.relative_to(home_cfg).as_posix()
+            if dst_rel not in seen_rel:
+                found[dst_rel] = (src, cfg / dst_rel)
+    return found
+
+
+def same_content(src, dst):
+    if not dst.is_file():
+        return False
+    try:
+        return src.read_bytes() == dst.read_bytes()
+    except OSError:
+        return False
+
+
+def unified_diff(src, dst):
+    shipped = src.read_text(encoding="utf-8", errors="replace").splitlines(keepends=True)
+    if dst.is_file():
+        current = dst.read_text(encoding="utf-8", errors="replace").splitlines(keepends=True)
+        from_label = str(dst)
+    else:
+        current = []
+        from_label = "/dev/null"
+    return "".join(difflib.unified_diff(current, shipped, fromfile=from_label, tofile=f"shipped:{src.name}"))
+
+
+def backup_path(dst, stamp=None):
+    tag = stamp or time.strftime("%Y%m%d-%H%M%S")
+    candidate = dst.parent / f"{dst.name}.bak-{tag}"
+    n = 1
+    while candidate.exists() or candidate.is_symlink():
+        candidate = dst.parent / f"{dst.name}.bak-{tag}.{n}"
+        n += 1
+    return candidate
+
+
+def restore_file(src, dst, stamp=None):
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    kept = None
+    if dst.exists() or dst.is_symlink():
+        kept = backup_path(dst, stamp=stamp)
+        if dst.is_symlink():
+            if dst.is_file():
+                shutil.copy2(dst, kept)
+            else:
+                kept.symlink_to(os.readlink(dst))
+        else:
+            shutil.copy2(dst, kept)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{dst.name}.", dir=dst.parent)
+    tmp = Path(tmp_name)
+    try:
+        os.close(fd)
+        shutil.copyfile(src, tmp)
+        shutil.copymode(src, tmp)
+        os.replace(tmp, dst)
+    finally:
+        if tmp.exists():
+            tmp.unlink()
+    return kept
+
+
+def parse_args(argv):
+    parser = argparse.ArgumentParser(prog="kuwai refresh", description="Restore one shipped config file with a diff and dated backup.")
+    parser.add_argument("part", nargs="?", default="", help="config part name (run without arguments to list)")
+    parser.add_argument("--list", action="store_true", help="list available config parts")
+    parser.add_argument("--diff", "--dry-run", dest="diff_only", action="store_true", help="show the diff without replacing anything")
+    parser.add_argument("--yes", "-y", action="store_true", help="replace without prompting")
+    return parser.parse_args(argv)
+
+
+def main(argv=None):
+    args = parse_args(sys.argv[1:] if argv is None else argv)
+    parts = parts_map()
+    if args.list or not args.part:
+        for name, (src, dst) in sorted(parts.items()):
+            state = "missing" if not dst.exists() else ("matches shipped" if same_content(src, dst) else "modified")
+            print(f"  {name:<18} {state:<16} {dst}")
+        return 0
+
+    if args.part not in parts:
+        print(f"kuwai refresh: unknown part '{args.part}'. Run 'kuwai refresh --list' to see available parts.", file=sys.stderr)
+        return 2
+
+    src, dst = parts[args.part]
+    if same_content(src, dst):
+        print(f"{args.part}: already matches the shipped copy ({dst}). Nothing changed.")
+        return 0
+
+    diff = unified_diff(src, dst)
+    if diff:
+        print(diff, end="" if diff.endswith("\n") else "\n")
+
+    if args.diff_only:
+        return 0
+
+    if not args.yes:
+        if not sys.stdin.isatty():
+            print("kuwai refresh: non-interactive terminal; pass --yes to apply after reviewing the diff.", file=sys.stderr)
+            return 1
+        try:
+            reply = input(f"Restore shipped {args.part} to {dst} (keeping a dated backup)? [y/N] ").strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return 1
+        if reply not in ("y", "yes"):
+            print("Cancelled. Nothing changed.")
+            return 0
+
+    kept = restore_file(src, dst)
+    if kept:
+        print(f"Kept your previous copy at {kept}")
+    print(f"Restored shipped {args.part} to {dst}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

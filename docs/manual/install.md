@@ -5,10 +5,10 @@ You need Arch Linux and Hyprland 0.57 or newer. kuwai adds its own session besid
 ## Install it
 
 ```sh
-git clone https://github.com/KitsuneKode/kuwai.git ~/Projects/kuwai
-~/Projects/kuwai/bin/kuwai-setup --verify-only   # check the newest release; install nothing
-~/Projects/kuwai/bin/kuwai-setup --deps          # check it again, then install it
+git clone https://github.com/KitsuneKode/kuwai.git ~/Projects/kuwai && ~/Projects/kuwai/bin/kuwai-setup --deps
 ```
+
+Run it as your normal user, with Git, Python and GnuPG installed. It checks the release, shows what it will change, and stops until you say yes; Enter alone cancels. To only look, use `--preview --deps`. To check the newest release and install nothing, use `--verify-only`. With `--yes`, or without a terminal, it doesn't ask.
 
 It asks for your password to add missing packages, the login session and the password prompt. It also asks whether to keep a clipboard history and whether to show GitHub and Gmail notifications. Both are off unless you say yes.
 
@@ -75,11 +75,26 @@ What `install.sh` puts in place:
 
 1. Clones the `stable` branch into `~/.local/share/kuwai` (independent of your working clone).
 2. Records the original state of every file and user unit it replaces under `~/.local/state/kuwai/original/`.
-3. Writes `~/.config/kuwai/hypr/hyprland.lua` and creates empty `monitors.lua` and `user.lua` beside it if missing (never overwritten). `~/.config/hypr` is untouched.
-4. Symlinks `~/.local/bin/kuwai` to `~/.local/share/kuwai/bin/kuwai`.
-5. Links user systemd units (`kuwai-shell.service`, `kuwai-shell-broken.service`, `kuwai-sleepguard.service`, `kuwai-auth.service`, `kuwai-wallpaper.service`, `kuwai-backup.service`, `kuwai-backup.timer`, plus opt-in `kuwai-clipboard.service` and `kuwai-feeds.service`).
-6. Installs the **kuwai** login session entry (`sudo /usr/local/lib/kuwai/current/system/session`) and pins the polkit password prompt (`kuwai auth pin`) from root's checked copy when run interactively; without that copy it says how to get it.
-7. Downloads the first wallpaper from `themes/kuwai-night/wallpapers.tsv` (verified by checksum) when no wallpaper or HyDE setup is present.
+3. Runs pending migrations and links or seeds kuwai's default configs from `home/` (such as Kitty, mpv, Fastfetch, GTK/Qt, and browser flags) without overwriting your edits.
+4. Writes `~/.config/kuwai/hypr/hyprland.lua` and creates empty `monitors.lua` and `user.lua` beside it if missing (never overwritten). `~/.config/hypr` is untouched.
+5. Symlinks `~/.local/bin/kuwai` to `~/.local/share/kuwai/bin/kuwai`.
+6. Links user systemd units (`kuwai-shell.service`, `kuwai-shell-broken.service`, `kuwai-sleepguard.service`, `kuwai-auth.service`, `kuwai-screentime.service`, `kuwai-wallpaper.service`, `kuwai-backup.service`, `kuwai-backup.timer`, `kuwai-hotwatch.service`, `kuwai-hotwatch.timer`, `kuwai-notify-wait.service`, plus opt-in `kuwai-clipboard.service` and `kuwai-feeds.service`).
+7. Installs the **kuwai** login session entry (`sudo /usr/local/lib/kuwai/current/system/session`) and pins the polkit password prompt (`kuwai auth pin`) from root's checked copy when run interactively; without that copy it says how to get it.
+8. Downloads the first wallpaper from `themes/kuwai-night/wallpapers.tsv` (verified by checksum) when no wallpaper or HyDE setup is present.
+
+### If setup stops
+
+| What happened | What is safe | Next step |
+| --- | --- | --- |
+| Download interrupted or cache full | No release code has run | Reconnect or free space, then repeat setup |
+| Signature or digest rejected | The rejected release was never installed | Check the source and signer before proceeding |
+| Package transaction or version check failed | User desktop files are untouched. The verified system copy and some packages may already exist | Resolve the package error or update Arch, then repeat setup |
+| Configuration write failed | Existing receipts and backups are kept. Earlier steps may have completed | Fix the space or permission problem and repeat setup |
+| Wallpaper unavailable | The desktop still works | Choose a wallpaper later in Themes |
+| Login entry missing | Your running desktop is still available | Finish the printed login entry step before signing out |
+
+For a quick first login and a local-only hardware preview, see the
+[15-minute tester checklist](../HARDWARE-TESTING.md).
 
 ## AUR package
 
@@ -93,13 +108,14 @@ What `install.sh` puts in place:
 
 ## Optional root integrations
 
-All of them run only from root's checked copy, check it again first, and are reversible with `--undo`:
+All of them run only from root's checked copy and check it again first; the four `install` scripts below are reversible with `--undo`:
 
 ```sh
-sudo /usr/local/lib/kuwai/current/greeter/install   # greetd login screen (--code updates its root copy; --undo restores the previous login)
-sudo /usr/local/lib/kuwai/current/system/install    # kuwai-wake RTC alarm wake helper (--undo removes it)
-kuwai update install-helper                          # /usr/local/lib/kuwai/kuwai-update-root for Software Update, from root's copy (--trust-clone: from your clone, before root has a release)
+sudo /usr/local/lib/kuwai/current/greeter/install           # greetd login screen (--code updates its root copy; --undo restores the previous login)
+sudo /usr/local/lib/kuwai/current/system/tune/install       # boot, memory, power, and network tuning (--list to inspect, --undo removes it)
+sudo /usr/local/lib/kuwai/current/system/install            # kuwai-wake RTC alarm wake helper (--undo removes it)
 sudo /usr/local/lib/kuwai/current/system/plymouth/install   # boot splash theme (see boot.md; --dry-run first, --undo removes it)
+kuwai update install-helper                                 # /usr/local/lib/kuwai/kuwai-update-root for Software Update (--trust-clone: from a clone before root has a release)
 ```
 
 `greeter/install` writes a receipt the first time (`/var/lib/kuwai-greeter/original/receipt`, root's, `0600`): the files it replaced, the digest of each kept copy, and the login manager that was on. `--undo` restores only what that receipt lists, from copies that still match it. An install from before receipts has none: `--undo` then records what is kept, but only when every folder down to the kept copies, and each copy, is root's alone; otherwise it restores nothing.

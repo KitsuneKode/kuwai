@@ -107,6 +107,9 @@ hl.on("hyprland.start", function()
 	if os.getenv("KUWAI_UDISKIE") == "1" and K.has("udiskie") then
 		late("udiskie --no-automount --smart-tray")
 	end
+	if K.exists(K.bin .. "/kuwai-hook") then
+		late(K.q(K.bin .. "/kuwai-hook") .. " run post-login")
+	end
 
 	if locked_start then
 		local cmd = K.q(K.bin .. "/kuwai-locked-start")

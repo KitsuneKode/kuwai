@@ -290,3 +290,51 @@ def test_setup_refuses_dry_run_before_installing_root_copy(tmp_path, release_key
     r = run_setup(tmp_path, setup_dir(tmp_path, k, k.mine), "--source", repo, "--dry-run", sysroot=sysroot)
     assert not sysroot.exists() and not (tmp_path / "ran").exists()
     assert r.returncode == 2 and "--dry-run" in r.stderr
+
+
+def test_preview_checks_tag_then_only_runs_dry_installer(tmp_path, release_keys):
+    k = release_keys
+    repo = source_repo(tmp_path, k)
+    k.release(repo, "v1.0.0")
+    sysroot = tmp_path / "sys"
+    setup = setup_dir(tmp_path, k, k.mine)
+    r = run_setup(tmp_path, setup, "--source", repo, "--deps", "--preview", sysroot=sysroot)
+    assert r.returncode == 0, r.stderr
+    assert (tmp_path / "ran").read_text().split() == ["--from-release", "--dry-run", "--deps"]
+    assert not sysroot.exists() and not list((tmp_path / "cache/kuwai/releases").iterdir())
+    assert run_setup(tmp_path, setup, "--preview", "--system", sysroot=sysroot).returncode == 2
+    assert not sysroot.exists()
+
+
+def test_offline_fetch_never_runs_setup_or_changes_root(tmp_path, release_keys):
+    k = release_keys
+    sysroot = tmp_path / "sys"
+    r = run_setup(tmp_path, setup_dir(tmp_path, k, k.mine), "--source", tmp_path / "gone", sysroot=sysroot)
+    assert r.returncode and "nothing was installed" in r.stderr
+    assert not sysroot.exists() and not (tmp_path / "ran").exists()
+
+
+@pytest.mark.parametrize("reason,advice", [
+    ("No space left on device", "Free space"),
+    ("fatal: early EOF", "Retry when you are online"),
+])
+def test_mid_fetch_error_before_git_summary_is_preserved(tmp_path, release_keys, reason, advice):
+    k = release_keys
+    repo = source_repo(tmp_path, k)
+    k.release(repo, "v1.0.0")
+    setup = setup_dir(tmp_path, k, k.mine)
+    git = tmp_path / "git"
+    git.write_text(f"""#!/bin/sh
+case " $* " in
+    *" fetch "*) echo '{reason}' >&2; echo 'fatal: fetch-pack: invalid index-pack output' >&2; exit 1 ;;
+esac
+exec /usr/bin/git "$@"
+""")
+    git.chmod(0o755)
+    env = {"HOME": str(tmp_path), "TMPDIR": str(tmp_path), "PATH": f"{tmp_path}:/usr/bin",
+           "KUWAI_TEST_MARK": str(tmp_path / "ran"), "KUWAI_SYSROOT": str(tmp_path / "sys")}
+    result = subprocess.run([setup / "bin/kuwai-setup", "--source", repo], env=env, input="", capture_output=True, text=True)
+    assert result.returncode and advice in result.stderr.splitlines()[-1], result.stderr
+    assert "nothing was installed" in result.stderr.lower()
+    assert not (tmp_path / "sys").exists() and not (tmp_path / "ran").exists()
+    assert not list((tmp_path / ".cache/kuwai/releases").iterdir())

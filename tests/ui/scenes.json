@@ -235,7 +235,7 @@
   "notifications/code-mail", "popups/stack", "popups/critical", "popups/policy-warning", "notch/peek-keyboard", "notch/policy-message-no-peek",
   "agents/typical", "agents/worst", "agents/context", "usage/typical", "usage/worst", "usage/spend", "usage/providers", "approvals/asking",
   "approvals/risky", "approvals/edit", "approvals/password", "settings/appearance", "settings/sound", "settings/displays", "settings/keyboard",
-  "settings/account", "settings/dictation", "controls/sound", "controls/outputs", "calendar/events", "calendar/day-peek", "calendar/alarms-items",
+  "welcome/first-run", "settings/account", "settings/dictation", "controls/sound", "controls/outputs", "calendar/events", "calendar/day-peek", "calendar/alarms-items",
   "calendar/timers-running", "notes/checklist", "notes/code", "notes/mixed", "notes/slash-menu", "clipboard/shelf", "clipboard/many", "clipboard/secret",
   "clipboard/pins-first", "system/typical", "system/disks-critical", "system/screentime-day", "system/gpu-view", "system/activity-session",
   "system/cpu-detail", "cleanup/typical", "cleanup/caches", "cleanup/safe-confirm", "osd/brightness", "osd/dnd", "dictation/listening-terminal",
@@ -63883,6 +63883,8 @@
     "initialPage": "appearance"
    }
   },
+  {"id": "settings/hardware-desktop", "name": "settings", "panel": "SettingsPanel", "kind": "typical", "props": {"initialPage": "power", "searchText": "Gaming background services"}, "focus": ["show", [0, true]], "set": [["Battery", "stage", {"present": false}], ["PowerMode", "pinned", true], ["PowerMode", "staged", {"available": false, "gpu": {"profile": "balanced", "primary": "amd", "integrated": "amd"}}]]},
+  {"id": "settings/hardware-hybrid", "name": "settings", "panel": "SettingsPanel", "kind": "typical", "props": {"initialPage": "power", "searchText": "Drawn by"}, "focus": ["show", [0, true]], "set": [["PowerMode", "pinned", true], ["PowerMode", "staged", {"available": true, "profile": "balanced", "gpu": {"profile": "balanced", "primary": "amd", "integrated": "amd", "nvidiaPci": "0000:01:00.0"}, "gpuChoice": "igpu"}]]},
   {
    "id": "settings/appearance-apps",
    "name": "settings",

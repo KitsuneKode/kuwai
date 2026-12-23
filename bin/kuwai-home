@@ -1,52 +1,66 @@
-#!/usr/bin/env bash
-set -u
-REPO=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
-SRC=${KUWAI_HOME_SRC:-${KUWAI_ROOT:-$HOME/.local/share/kuwai}/home}
-[ -d "$SRC" ] || SRC=$REPO/home
-STATE=${XDG_STATE_HOME:-$HOME/.local/state}/kuwai
-DRY=0
-case "${1:-}" in
-    -n|--dry-run) DRY=1 ;;
-    -h|--help) printf 'kuwai-home [--dry-run]: link the configs kuwai owns (%s) into your home; what each replaces is kept and put back by install.sh --uninstall\n' "$SRC"; exit 0 ;;
-esac
-n=0
-while IFS= read -r -d '' f; do
-    rel=${f#"$SRC"/}
-    dst=$HOME/$rel
-    case $rel in .config/*) dst=${XDG_CONFIG_HOME:-$HOME/.config}/${rel#.config/} ;; esac
-    seed=0
-    case $rel in .config/*-flags.conf|.config/mpv/*) seed=1 ;; esac
-    if [ $seed = 1 ]; then
-        if [ -e "$dst" ] || [ -L "$dst" ]; then continue; fi
-        if [ $DRY = 1 ]; then printf 'would seed %s ← %s\n' "$dst" "$f"; n=$((n + 1)); continue; fi
-        python3 "$REPO/bin/kuwai_install.py" --state "$STATE" remember "$dst" || { printf 'kuwai-home: could not keep %s; left it alone\n' "$dst" >&2; continue; }
-        mkdir -p "$(dirname "$dst")"
-        tmp=$(dirname "$dst")/.$(basename "$dst").kuwai-new
-        rm -f "$tmp"
-        cp -- "$f" "$tmp" && mv -fT "$tmp" "$dst"
-        case $rel in
-            .config/*-flags.conf)
-                tname=$(basename "$rel" -flags.conf)
-                [ -x "$REPO/bin/kuwai-video" ] && "$REPO/bin/kuwai-video" apply --config-dir "$(dirname "$dst")" --targets "$tname" >/dev/null 2>&1 || true ;;
-        esac
-        python3 "$REPO/bin/kuwai_install.py" --state "$STATE" installed "$dst"
-        printf 'seeded %s\n' "$rel"
-        n=$((n + 1))
-        continue
-    fi
-    if [ -L "$dst" ] && [ "$(readlink "$dst")" = "$f" ]; then continue; fi
-    if [ $DRY = 1 ]; then printf 'would link %s → %s\n' "$dst" "$f"; n=$((n + 1)); continue; fi
-    python3 "$REPO/bin/kuwai_install.py" --state "$STATE" remember "$dst" || { printf 'kuwai-home: could not keep %s; left it alone\n' "$dst" >&2; continue; }
-    if [ -e "$dst" ] && [ ! -L "$dst" ] && python3 "$REPO/bin/kuwai_install.py" --state "$STATE" edited "$dst"; then
-        printf 'kuwai-home: %s is yours now (you replaced the link); kept it, left alone\n' "$dst" >&2
-        continue
-    fi
-    mkdir -p "$(dirname "$dst")"
-    tmp=$(dirname "$dst")/.$(basename "$dst").kuwai-new
-    rm -f "$tmp"
-    ln -s "$f" "$tmp" && mv -fT "$tmp" "$dst"
-    python3 "$REPO/bin/kuwai_install.py" --state "$STATE" installed "$dst"
-    printf 'linked %s\n' "$rel"
-    n=$((n + 1))
-done < <(find "$SRC" -type f -print0 | sort -z)
-[ $n -gt 0 ] || echo "kuwai-home: everything is already linked"
+#!/usr/bin/python3 -B
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from kuwai_install import Store
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Link desktop configs and record the originals for uninstall.")
+    parser.add_argument("-n", "--dry-run", action="store_true")
+    dry = parser.parse_args().dry_run
+    repo = Path(__file__).resolve().parents[1]
+    home = Path.home()
+    cfg = Path(os.getenv("XDG_CONFIG_HOME") or home / ".config")
+    src = Path(os.getenv("KUWAI_HOME_SRC") or Path(os.getenv("KUWAI_ROOT") or home / ".local/share/kuwai") / "home")
+    if not src.is_dir():
+        src = repo / "home"
+    store = Store(Path(os.getenv("XDG_STATE_HOME") or home / ".local/state") / "kuwai")
+    changes = 0
+    for f in sorted(src.rglob("*")):
+        if f.is_symlink() or not f.is_file():
+            continue
+        rel = f.relative_to(src)
+        dst = cfg / rel.relative_to(".config") if rel.parts[0] == ".config" else home / rel
+        flags = rel.match(".config/*-flags.conf")
+        seed = flags or rel.is_relative_to(".config/mpv")
+        if (seed and os.path.lexists(dst)) or (dst.is_symlink() and dst.readlink() == f):
+            continue
+        if dry:
+            print(f"would {'seed' if seed else 'link'} {dst} from {f}")
+            changes += 1
+            continue
+        store.remember(dst)
+        if store.changed(dst):
+            print(f"kuwai-home: {dst} is yours now. Kept your edit.", file=sys.stderr)
+            continue
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=dst.parent) as stage:
+            tmp = Path(stage) / dst.name
+            if seed:
+                shutil.copy(f, tmp)
+                video = repo / "bin/kuwai-video"
+                if flags and os.access(video, os.X_OK):
+                    subprocess.run([video, "apply", "--config-dir", stage, "--targets", dst.name.removesuffix("-flags.conf")],
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                os.link(tmp, dst)
+            else:
+                tmp.symlink_to(f)
+                os.replace(tmp, dst)
+        store.installed(dst)
+        print(f"{'seeded' if seed else 'linked'} {rel}")
+        changes += 1
+    if not changes:
+        print("kuwai-home: everything is already linked")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except OSError as error:
+        sys.exit(f"Could not place a desktop file ({error.strerror}). Your backups are kept. Check disk space and permissions before retrying.")

@@ -10,15 +10,25 @@ second install changing nothing, the login session, and an uninstall that puts
 the home folder back. Needs docker; downloads the packages (about 1 GB).
 
   kuwai-cleanroom            run it (committed HEAD only; uncommitted edits are left out)
+  kuwai-cleanroom --release vX.Y.Z   verify a local signed tag and install it under a test root
   kuwai-cleanroom --keep     keep the container's log in ./cleanroom.log
 KUWAI_USAGE
 exit "${1:-2}"
 }
-case ${1:-} in -h|--help) usage 0 ;; ""|--keep) ;; *) usage ;; esac
+case ${1:-} in -h|--help) usage 0 ;; ""|--keep) ;; --release) [[ ${2:-} =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || usage ;; *) usage ;; esac
 ROOT=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
 command -v docker >/dev/null || { echo "kuwai-cleanroom: needs docker" >&2; exit 2; }
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+if [ "${1:-}" = --release ]; then
+    git clone --bare --quiet --depth=1 --branch "$2" "file://$ROOT" "$tmp/repo"
+    mkdir "$tmp/bin"
+    cp "$ROOT/bin/kuwai-setup" "$ROOT/bin/kuwai-verify" "$tmp/bin/"
+    cp -r "$ROOT/packages" "$ROOT/release-signers" "$ROOT/tests/cleanroom/release.sh" "$tmp/"
+    chmod -R a+rX "$tmp"
+    docker run --rm -v "$tmp:/in:ro" quay.io/archlinux/archlinux:latest bash /in/release.sh "$2"
+    exit
+fi
 git -C "$ROOT" bundle create "$tmp/kuwai.bundle" HEAD >/dev/null 2>&1
 cp "$ROOT/tests/cleanroom/inside.sh" "$tmp/"
 chmod -R a+rX "$tmp"

@@ -40,7 +40,13 @@ Item {
     readonly property bool iwd: NetExtras.backend === "iwd"
     readonly property var vpnOn: NetExtras.vpns.filter(v => v.active)
     Binding { target: Display; property: "watching"; value: view.shown; when: view.hosting }
-    function validModule(m) { return m === "wifi" || m === "bluetooth" || m === "vpn" || m === "printers" || m === "caffeine" ? m : ""; }
+    function validModule(m) {
+        if (m === "wifi") return wifiDevice ? m : "";
+        if (m === "bluetooth") return adapter ? m : "";
+        return m === "vpn" || m === "printers" || m === "caffeine" ? m : "";
+    }
+    onWifiDeviceChanged: if (wifiOpen && !wifiDevice) module = ""
+    onAdapterChanged: if (btOpen && !adapter) module = ""
     Component.onCompleted: {
         Hyprland.refreshMonitors();
         if (shown) PowerMode.recheck();
@@ -123,7 +129,7 @@ Item {
             const wifi = !!view.wifiDevice && view.wifiDevice.networks.values.some(n => view.center.matchesText(n.name));
             if (view.module === "bluetooth" && (bt || !wifi)) return;
             view.quietSwap = true;
-            view.module = bt && !wifi ? "bluetooth" : "wifi";
+            view.module = view.validModule(bt && !wifi ? "bluetooth" : "wifi");
             view.quietSwap = false;
         }
     }
@@ -191,6 +197,7 @@ Item {
                 transformOrigin: Item.Top
 
                 Tile {
+                    visible: view.iwd || !!view.wifiDevice
                     icon: (view.iwd ? NetExtras.iwdPowered : Networking.wifiEnabled) ? "wifi-high" : "wifi-slash"
                     title: "Wi‑Fi"
                     subtitle: view.iwd ? (!NetExtras.iwdPowered ? "Off" : NetExtras.iwdNetwork || "Not connected")
@@ -203,6 +210,7 @@ Item {
                     onOpened: if (view.iwd) NetExtras.iwdPicker(); else view.openModule("wifi")
                 }
                 Tile {
+                    visible: !!view.adapter
                     icon: view.adapter && view.adapter.enabled ? "bluetooth" : "bluetooth-x"
                     title: "Bluetooth"
                     subtitle: !(view.adapter && view.adapter.enabled) ? "Off"
@@ -273,6 +281,7 @@ Item {
                     onOpened: view.openModule("caffeine")
                 }
                 Tile {
+                    visible: !!view.mic && !!view.mic.audio
                     icon: view.micMuted ? "microphone-slash" : "microphone"
                     title: "Microphone"
                     subtitle: view.micMuted ? "Muted" : (view.mic ? OutputModel.cleanMicName(view.mic.nickname || view.mic.description || view.mic.name || "") : "None")
@@ -482,6 +491,7 @@ Item {
 
             // ── Brightness ───────────────────────────────────────────────
             Column {
+                visible: Display.outputs.some(o => !o.internal || (!o.error && o.available !== false))
                 width: parent.width
                 spacing: 8
 
@@ -516,6 +526,7 @@ Item {
                     model: Display.outputNames
                     Column {
                         id: out
+                        visible: !info.internal || (!info.error && info.available !== false)
                         required property string modelData
                         readonly property var info: Display.outputMap[modelData] || ({ name: modelData, value: 0, internal: false, error: "" })
                         width: column.width
@@ -523,6 +534,7 @@ Item {
                         Slider {
                             width: parent.width
                             from: 0; to: 100; stepSize: 1
+                            visible: out.info.available !== false && !out.info.error
                             value: out.info.value
                             icon: out.info.internal ? "laptop" : "monitor"
                             label: out.info.internal ? "Built-in Display" : (view.modelOf(out.info.name) || out.info.name)

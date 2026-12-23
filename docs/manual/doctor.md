@@ -16,6 +16,10 @@ Run **`kuwai doctor`** (or `./install.sh --doctor`) whenever notifications stop 
 
 Exit code `0` means all checks passed; `1` prints one or more `→` fix lines.
 
+## A hardware preview for testers
+
+Run `kuwai doctor --hardware --report` to review a small, local-only list of device categories and screen sizes. Add `--json` for the data alone. This command sends nothing. See the [tester checklist](../HARDWARE-TESTING.md) and [support table](../HARDWARE-SUPPORT.md).
+
 ## Common fixes
 
 - **Shell not running or stuck:** run `kuwai restart` (never `killall qs` or bare `qs`). Check status and logs with `kuwai status` and `kuwai logs`.

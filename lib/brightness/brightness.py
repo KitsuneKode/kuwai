@@ -250,6 +250,16 @@ class Output:
     revision: int = 0
 
 
+def panel_backlight(name, devices, panels):
+    matches = [d for d in devices if any(p.endswith("-" + name) and p.startswith("card") for p in d.resolve().parts)]
+    if len(matches) == 1:
+        return matches[0]
+    if panels == 1 and len(devices) == 1 and not any(re.fullmatch(r"card[0-9]+-(eDP|DSI|LVDS)-[0-9]+", p)
+                                                    for p in devices[0].resolve().parts):
+        return devices[0]
+    return None
+
+
 class Controller:
     def __init__(self, runtime):
         self.runtime = runtime
@@ -605,8 +615,12 @@ class Controller:
         devices = sorted(Path('/sys/class/backlight').glob('*'))
         internals = [o for n, o in self.outputs.items() if internal(n)]
         for o in internals:
-            if len(internals) == 1 and len(devices) == 1:
-                o.device = devices[0]
+            device = panel_backlight(o.name, devices, len(internals))
+            if o.device != device:
+                if o.name in self.workers:
+                    self.workers[o.name].cancel()
+                o.device, o.value, o.desired = device, None, None
+            if device is not None:
                 try:
                     self.read_backlight(o)
                     o.error = ''

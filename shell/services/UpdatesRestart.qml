@@ -7,8 +7,38 @@ import "restartNotice.mjs" as RestartNotice
 Scope {
     id: root
     property bool kernelPending: false
+    property var result: null
     property string bootId: ""
     property var restartSaved: null
+    property var restartedApps: []
+    property var pendingApps: []
+    readonly property bool restartingApps: stopApps.running
+    readonly property var staleAppsNotice: RestartNotice.staleAppsNotice(result && result.restartApps, restartedApps)
+    function clearRestarts() { restartedApps = []; pendingApps = []; }
+    function restartStaleApps() {
+        const notice = staleAppsNotice;
+        if (!notice || stopApps.running) return;
+        const pids = [];
+        for (const a of notice.apps) {
+            for (const p of (a.pids || [])) pids.push(String(p));
+        }
+        pendingApps = notice.apps.slice();
+        stopApps.command = [Paths.bin + "/kuwai-update", "stop-stale", ...pids];
+        stopApps.running = true;
+    }
+    Process {
+        id: stopApps
+        onExited: {
+            const done = root.restartedApps.slice();
+            for (const a of root.pendingApps) {
+                const entry = DesktopEntries.byId(a.appId) || DesktopEntries.heuristicLookup(a.appId);
+                if (entry) Apps.launch(entry);
+                if (done.indexOf(a.appId) < 0) done.push(a.appId);
+            }
+            root.restartedApps = done;
+            root.pendingApps = [];
+        }
+    }
     readonly property var restartPending: RestartNotice.pending(restartSaved, bootId)
         || (kernelPending && bootId ? { why: ["the kernel"], kernel: true } : null)
     readonly property bool restartReview: !!restartPending?.review
