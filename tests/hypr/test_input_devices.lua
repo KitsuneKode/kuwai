@@ -20,6 +20,7 @@ local function load_input(opts)
 			return t
 		end,
 		dsp = {
+			no_op = function() return function() end end,
 			event = function(t) return 'event:' .. t end,
 			global = function(t) return 'global:' .. t end,
 			reload_config = function() return 'reload' end,
@@ -131,7 +132,7 @@ vol.action.update({ delta = { x = 0, y = -5 }, time_ms = 10 })
 vol.action.finish({ time_ms = 20, cancelled = true })
 assert(#r.commands == cmd_cancel, 'cancelled slider does not jump')
 
-kuwai.gesture_probe(true)
+assert(type(kuwai.gesture_probe(true)) ~= 'boolean', 'the probe answers a dispatch with a dispatcher')
 local probe_before = #r.events
 ov.action.start()
 assert(r.events[probe_before + 1] == 'event:kuwai:gesture-hit:3v', 'probe emits gesture hit')

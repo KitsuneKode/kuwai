@@ -274,7 +274,7 @@ end
 local probe_on = false
 function kuwai.gesture_probe(on)
 	probe_on = on == true or on == "on" or on == 1
-	return probe_on
+	return hl.dsp.no_op()
 end
 
 local function note_probe(slot)
