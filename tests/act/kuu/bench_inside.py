@@ -1,6 +1,7 @@
 """Runs the Kuu phrases inside a sandbox: puts the desktop back, says a phrase, looks at what changed.
 
 Started by tests/act/kuu_bench.py; refuses to run anywhere but a kuwai sandbox."""
+import contextlib
 import json
 import os
 import re
@@ -270,7 +271,8 @@ class Kuu:
         return rows, first
 
     def close(self):
-        self.p.stdin.close()
+        with contextlib.suppress(BrokenPipeError):
+            self.p.stdin.close()
         try:
             self.p.wait(5)
         except subprocess.TimeoutExpired:
@@ -380,6 +382,7 @@ def main():
             verdict = "missed"
         out.append({"id": row.get("id", row["say"]), "cat": row["cat"], "on": row["on"], "verdict": verdict, "first_ms": round(first * 1000) if first else None,
                     "said": [f"{r['event']}: {r['line']}"[:900] for r in rows], "changed": {k: [before[k], after[k]] for k in sorted(changes(before, after))}})
+        print(json.dumps(out[-1], ensure_ascii=False), flush=True)
         (HERE / "progress").write_text(f"{len(out)}/{len(spec['phrases'])}")
     kuu.close()
     (HERE / "result.new").write_text(json.dumps(out, ensure_ascii=False))

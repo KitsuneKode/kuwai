@@ -15,8 +15,8 @@ needs you. It is off until you start it, needs no account and calls no hosted mo
 | `kuwai kuu say "go to Chrome"` | One typed command, no microphone. |
 | `kuwai kuu on`, `off`, `toggle`, `status`, `answer 2` | The same controls from a terminal. |
 
-Kuu also ends by itself when the screen locks, you go away, the screen is being
-shared, or nothing is asked for a while. Nothing keeps running and its permission
+Kuu also ends by itself when the screen locks, you go away or the screen is being shared,
+and after 30 minutes of listening. A typed command keeps it for 45 seconds, for a follow-up. Nothing keeps running and its permission
 is handed back. Settings › Dictation has “Kuu answers out loud”, off at first.
 
 Things to say: “which agents need me”, “take me there”, “put this on the other
