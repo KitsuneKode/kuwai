@@ -107,7 +107,6 @@ Item {
     Accessible.onPressAction: stack.activate("key")
     function activate(how) { if (stack.list.length) { if (stack.jumpOnClick) stack.go(stack.list[0]); else Island.open("agents", stack.bar.screenName, how); } }
     activeFocusOnTab: stack.enabled && stack.list.length > 0
-    Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { stack.activate("key"); e.accepted = true; } }
     FocusRing { cornerRadius: Theme.r2 }
     MouseArea {
         anchors { fill: parent; topMargin: -Math.max(0, (Theme.hitMin - stack.height) / 2); bottomMargin: -Math.max(0, (Theme.hitMin - stack.height) / 2) }

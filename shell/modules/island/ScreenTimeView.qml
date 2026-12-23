@@ -364,7 +364,6 @@ FocusScope {
                                     onClicked: ScreenTime.toggleAgents()
                                 }
                                 activeFocusOnTab: visible
-                                Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { ScreenTime.toggleAgents(); e.accepted = true; } }
                                 FocusRing {}
                                 Accessible.role: Accessible.CheckBox
                                 Accessible.name: "Show agent time"

@@ -235,18 +235,15 @@ Item {
         const span = s.to - s.from, step = Math.max(Math.abs(s.stepSize), Math.abs(span) / 20) * (span < 0 ? -1 : 1);
         return s.request(s.value + dir * step, reason || "program", source || "person");
     }
-    Keys.onPressed: e => {
-        const span = s.to - s.from, big = (e.modifiers & Qt.ShiftModifier) || e.key === Qt.Key_PageUp || e.key === Qt.Key_PageDown;
-        const step = Math.max(Math.abs(s.stepSize), Math.abs(span) / (big ? 5 : 20)) * (span < 0 ? -1 : 1);
-        let v = null;
-        const more = s.vertical ? Qt.Key_Up : Qt.Key_Right, less = s.vertical ? Qt.Key_Down : Qt.Key_Left;
-        if (e.key === more || e.key === Qt.Key_PageUp) v = s.value + step;
-        else if (e.key === less || e.key === Qt.Key_PageDown) v = s.value - step;
-        else if (e.key === Qt.Key_Home) v = s.from;
-        else if (e.key === Qt.Key_End) v = s.to;
-        if (v === null) return;
-        s.request(v, "key", "person");
-        e.accepted = true;
+    Keys.forwardTo: [sliderKeys]
+    SliderKeys {
+        id: sliderKeys
+        readonly property real span: s.to - s.from
+        vertical: s.vertical
+        step: Math.max(Math.abs(s.stepSize), Math.abs(span) / 20) * (span < 0 ? -1 : 1)
+        bigStep: Math.max(Math.abs(s.stepSize), Math.abs(span) / 5) * (span < 0 ? -1 : 1)
+        onStepped: by => s.request(s.value + by, "key", "person")
+        onEnded: last => s.request(last ? s.to : s.from, "key", "person")
     }
     FocusRing { cornerRadius: track.radius }
 }

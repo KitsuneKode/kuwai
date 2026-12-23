@@ -859,15 +859,15 @@ Scope {
             readonly property alias sh: sh
             readonly property alias wv: wv
             property Item panelKeys: Item {
-                Keys.onEscapePressed: { Island.noteKey(); Island.back(); }
                 Keys.onPressed: event => {
                     Island.noteKey();
+                    if (panelScope.sheet.key(event)) { event.accepted = true; return; }
+                    if (event.key === Qt.Key_Escape) { Island.back(); return; }
                     if (panelScope.keys.handle(event, panelScope.Window.window)) { event.accepted = true; return; }
                     event.accepted = false;
                 }
             }
             SectionKeys { win: win }
-            property Item backKeys: Item { Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { Island.noteKey(); Island.back(); e.accepted = true; } } }
             IslandSurface {
                 id: surface
                 anchors.fill: parent

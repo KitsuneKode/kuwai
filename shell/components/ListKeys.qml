@@ -15,6 +15,8 @@ QtObject {
     property var skip: null
     property var labels: null
     property bool activate: true
+    property bool leaves: false
+    property bool lit: true
     property string typed: ""
     property real typedAt: 0
     signal moved(int index)
@@ -60,9 +62,11 @@ QtObject {
         }
         const opts = nav.options();
         if (Nav.navigates(e.key, opts)) {
-            const i = Nav.move(e.key, nav.current, nav.count, opts);
+            const shown = nav.lit || nav.current < 0 || nav.current >= nav.count;
+            const i = shown ? Nav.move(e.key, nav.current, nav.count, opts) : nav.current;
             if (i < 0) return false;
-            if (i !== nav.current) nav.moved(i);
+            if (i !== nav.current || !shown) nav.moved(i);
+            else if (nav.leaves && Nav.direction(e.key)) return false;
             return true;
         }
         if (nav.labels && Nav.printable(e.text, e.modifiers)) return nav.seek(e.text);
