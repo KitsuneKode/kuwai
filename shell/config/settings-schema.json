@@ -1735,6 +1735,18 @@
       "searchTerms": "wheel notch volume scroll mouse island sound audio",
       "requires": [],
       "restartScope": "live"
+    },
+    {
+      "key": "macKeys",
+      "type": "boolean",
+      "default": false,
+      "section": "keyboard",
+      "label": "Mac key set",
+      "detail": "Super acts like Command for copy, paste, tabs, close and app switching without breaking terminals",
+      "group": "Shortcuts",
+      "searchTerms": "mac key set command cmd copy paste switch apps spotlight terminal safe",
+      "requires": [],
+      "restartScope": "live"
     }
   ],
   "additionalRows": [

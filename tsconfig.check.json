@@ -90,6 +90,7 @@
     "shell/services/focusRecovery.mjs",
     "shell/services/idleLadder.mjs",
     "shell/services/idleRules.mjs",
+    "shell/services/inputCatalog.mjs",
     "shell/services/jobs.mjs",
     "shell/services/kuraClient.mjs",
     "shell/services/screenDim.mjs",
