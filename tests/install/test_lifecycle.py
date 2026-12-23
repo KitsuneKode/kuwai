@@ -788,7 +788,10 @@ def test_uninstall_restores_video_migrations_and_keeps_later_edits(install_env, 
     (dri / "renderD128").touch()
     (drm / "renderD128/device").mkdir(parents=True)
     (drm / "renderD128/device/vendor").write_text("0x8086\n")
-    i.env.update(KUWAI_DEV_DRI=str(dri), KUWAI_SYS_DRM=str(drm))
+    (i.repo / "bin/kuwai-video").write_text(
+        "import os, runpy\n"
+        f"os.environ.update(KUWAI_DEV_DRI={str(dri)!r}, KUWAI_SYS_DRM={str(drm)!r})\n"
+        f"runpy.run_path({str(ROOT / 'bin/kuwai-video')!r}, run_name='__main__')\n")
     i.run()
     assert "kuwai-profiles" in conf.read_text()
     assert flags.read_text() != "--custom-flag\n"
