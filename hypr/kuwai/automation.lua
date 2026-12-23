@@ -14,6 +14,10 @@ function kuwai.privacy_resync()
 	return hl.dsp.no_op()
 end
 kuwai.privacy_clear = kuwai.privacy_resync
+function kuwai.share_stream()
+	return hl.dsp.no_op()
+end
+kuwai.capture_hold, kuwai.capture_reset = kuwai.share_stream, kuwai.share_stream
 
 if K.feature("screenshare_privacy") then
 	local _, wr = pcall(hl.window_rule, { name = "privacy-windows", match = { class = K.privacy.windows }, no_screen_share = true, enabled = false })
@@ -29,11 +33,12 @@ if K.feature("screenshare_privacy") then
 	end
 	local session = os.getenv("HYPRLAND_INSTANCE_SIGNATURE") or ""
 	local kept_n = tonumber(((K.state.shares or ""):match("^" .. session:gsub("%p", "%%%0") .. ":(%d+)$")) or "") or 0
-	local shares, engaged = kept_n, kept_n > 0 and K.state.sharing == "1"
+	local stream = K.state.share_stream == session
+	local shares, engaged = kept_n, (kept_n > 0 or stream) and K.state.sharing == "1"
 	local function keep_count()
 		K.set_state("shares", session .. ":" .. shares)
 	end
-	privacy(shares > 0)
+	privacy(shares > 0 or stream)
 	K.set_state("sharing", engaged and "1" or "0")
 
 	local ALLOWED_SLOTS = { overview = true, switcher = true, shell = true }
@@ -91,13 +96,97 @@ if K.feature("screenshare_privacy") then
 			end
 		else
 			slots[tag] = nil
-			if shares > held_count() then
+			if stream or shares > held_count() then
 				privacy(true)
 			end
 		end
 		return hl.dsp.no_op()
 	end
-	local run = 0
+	local LINGER, RESTARTS, RESTART_SPAN = 60, 4, 6
+	local run, picking, over = 0, 0, stream
+	local quiet_until, starts = 0, {}
+	local function engage()
+		if engaged then
+			return
+		end
+		engaged = true
+		run = run + 1
+		privacy(true)
+		K.set_state("sharing", "1")
+		hl.exec_cmd(K.bin .. "/kuwai notifs mute-on")
+		if os.time() >= quiet_until then
+			K.notify("Sharing your screen — notifications muted, private apps hidden", 3000, "info")
+		end
+	end
+	local function unmute()
+		if engaged then
+			engaged = false
+			K.set_state("sharing", "0")
+			hl.exec_cmd(K.bin .. "/kuwai notifs mute-off")
+		end
+	end
+	local function release()
+		if stream or picking > 0 or shares > held_count() then
+			return
+		end
+		run = run + 1
+		unmute()
+		privacy(false)
+	end
+	local function settle(seconds)
+		run = run + 1
+		local mine = run
+		hl.timer(function()
+			if run == mine and shares == 0 then
+				release()
+			end
+		end, { timeout = seconds * 1000, type = "oneshot" })
+	end
+	local function restarted()
+		local now, kept = os.time(), {}
+		for _, at in ipairs(starts) do
+			if now - at < RESTART_SPAN then
+				kept[#kept + 1] = at
+			end
+		end
+		kept[#kept + 1] = now
+		starts = kept
+		return #kept >= RESTARTS
+	end
+	function kuwai.share_stream(on)
+		if on and not stream then
+			stream, over = true, true
+			K.set_state("share_stream", session)
+			engage()
+		elseif not on and stream then
+			stream = false
+			K.set_state("share_stream", nil)
+			if shares == 0 then
+				over = false
+				release()
+			end
+		end
+		return hl.dsp.no_op()
+	end
+	local function picker(w)
+		return w and (w.class or "") == "hyprland-share-picker"
+	end
+	hl.on("window.open_early", function(w)
+		if picker(w) then
+			picking = picking + 1
+			privacy(true)
+		end
+	end)
+	hl.on("window.close", function(w)
+		if picker(w) and picking > 0 then
+			hl.timer(function()
+				picking = math.max(0, picking - 1)
+				if shares == 0 and not engaged then
+					release()
+				end
+			end, { timeout = 10000, type = "oneshot" })
+		end
+	end)
 	local function check(mine)
 		if shares == 0 or run ~= mine or engaged then
 			return
@@ -108,11 +197,7 @@ if K.feature("screenshare_privacy") then
 			end, { timeout = 1000, type = "oneshot" })
 			return
 		end
-		engaged = true
-		privacy(true)
-		K.set_state("sharing", "1")
-		hl.exec_cmd(K.bin .. "/kuwai notifs mute-on")
-		K.notify("Sharing your screen — notifications muted, private apps hidden", 3000, "info")
+		engage()
 	end
 	function kuwai.privacy_resync()
 		K.set_state("sharing", engaged and "1" or "0")
@@ -120,11 +205,12 @@ if K.feature("screenshare_privacy") then
 		return hl.dsp.no_op()
 	end
 	function kuwai.privacy_clear(force)
-		if not force and shares > 0 then
+		if not force and (stream or shares > 0) then
 			privacy(true)
 			return hl.dsp.no_op()
 		end
-		shares = 0
+		shares, stream, picking, over = 0, false, 0, false
+		K.set_state("share_stream", nil)
 		engaged = false
 		run = run + 1
 		keep_count()
@@ -135,30 +221,39 @@ if K.feature("screenshare_privacy") then
 	end
 	hl.on("screenshare.state", function(active)
 		if active then
+			if shares == 0 then
+				run = run + 1
+			end
 			shares = shares + 1
 			keep_count()
-			if shares > held_count() then
-				privacy(true)
+			if shares <= held_count() then
+				return
+			end
+			privacy(true)
+			if held_count() == 0 and restarted() then
+				return engage()
 			end
 			local mine = run
 			hl.timer(function()
 				check(mine)
 			end, { timeout = 2500, type = "oneshot" })
-		else
-			shares = math.max(0, shares - 1)
-			keep_count()
-			if shares == 0 then
-				run = run + 1
-			end
-			if shares == 0 and engaged then
-				engaged = false
-				privacy(false)
-				K.set_state("sharing", "0")
-				hl.exec_cmd(K.bin .. "/kuwai notifs mute-off")
-			elseif shares == 0 then
-				privacy(false)
-			end
+			return
 		end
+		shares = math.max(0, shares - 1)
+		keep_count()
+		if shares > 0 or stream then
+			return
+		end
+		if engaged and not over then
+			quiet_until = os.time() + LINGER
+			unmute()
+			settle(LINGER)
+		elseif os.time() < quiet_until then
+			settle(quiet_until - os.time())
+		else
+			release()
+		end
+		over = false
 	end)
 end
 
