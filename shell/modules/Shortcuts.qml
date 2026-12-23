@@ -114,7 +114,7 @@ Scope {
         description: "AI Assistant: local LLM chat and multimodal vision"
         onPressed: {
             if (!Settings.assistantOptIn) {
-                Island.openSettings("assistant");
+                Island.openSettings("agents");
                 return;
             }
             Assistant.toggle();

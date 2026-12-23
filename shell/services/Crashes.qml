@@ -25,7 +25,7 @@ Singleton {
     function runDiagnose(brief) {
         if (!Settings.assistantOptIn) {
             Settings.set("seenAssistantPrompt", true);
-            Island.settingsPage = "assistant";
+            Island.settingsPage = "agents";
             Island.open("settings", Screens.focusedName || "", "key", "island");
             return;
         }

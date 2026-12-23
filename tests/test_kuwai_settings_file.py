@@ -68,3 +68,13 @@ def test_bad_values_are_left_out_and_counted(run, tmp_path):
                                                  "session": {"feature.desktops": "on", "ptr.natural": "$(reboot)", "mode\nx": "y"}}))
     assert run("import", tmp_path / "x.json")[1]["skipped"] == 4
     assert run("get", "clock24")[1] is True
+
+
+def test_an_export_without_a_name_is_found_again_on_the_same_or_another_computer(run, tmp_path):
+    run("set", "hoverDelay", "0")
+    (tmp_path / "a/.config").mkdir(exist_ok=True)
+    (tmp_path / "a/.config/user-dirs.dirs").write_text('XDG_DOCUMENTS_DIR="$HOME/Papers"\n')
+    path = Path(run("export")[1]["path"])
+    assert path.parent == tmp_path / "a/Papers"
+    (path.parent / "kuwai-settings-broken.json").write_text("{")
+    assert [f["path"] for f in run("files")[1]] == [str(path)]

@@ -40,7 +40,11 @@ Singleton {
     readonly property var rows: Contract.rows(Settings.schema)
     // Rows and pages matching every word of q, best first:
     // [{ section, row: { label, detail, group } | null }] (the Settings search).
-    function find(q, limit) { return Find.search(sections, rows, q, limit); }
+    function find(q, limit) {
+        if (String(q).trim().toLowerCase() !== "changed") return Find.search(sections, rows, q, limit);
+        const keys = Settings.changedOn("");
+        return rows.filter(r => keys.indexOf(r.key) >= 0).map(r => ({ section: sections.find(s => s.id === r.page), row: r })).filter(r => r.section);
+    }
     // Pages whose label or words match every word of q, best first.
     function search(q) {
         const words = String(q || "").toLowerCase().trim().split(/\s+/).filter(w => w.length > 1);

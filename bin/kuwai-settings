@@ -232,6 +232,29 @@ def import_from(source, path, contract, dry):
         return report
 
 
+def user_folder(name):
+    config = Path(os.environ.get('XDG_CONFIG_HOME') or str(Path.home() / '.config')) / 'user-dirs.dirs'
+    try:
+        found = re.search(rf'^XDG_{name}_DIR="\$HOME/([^"$]+)"', config.read_text(encoding='utf-8'), re.M)
+    except (OSError, UnicodeDecodeError):
+        found = None
+    return Path.home() / (found.group(1) if found else name.title())
+
+
+def find_files(contract):
+    seen = []
+    for folder in (user_folder('DOCUMENTS'), user_folder('DOWNLOAD'), Path.home() / 'Downloads', Path.home()):
+        seen += [p for p in folder.glob('kuwai-settings*.json') if p.is_file() and p not in seen] if folder.is_dir() else []
+    out = []
+    for p in sorted(seen, key=lambda p: p.stat().st_mtime, reverse=True)[:12]:
+        try:
+            read_bundle(p, contract)
+        except (OSError, ValueError):
+            continue
+        out.append({'path': str(p), 'name': p.name, 'folder': p.parent.name if p.parent != Path.home() else 'Home', 'at': int(p.stat().st_mtime * 1000)})
+    return out[:4]
+
+
 def parse_value(value):
     try:
         return json.loads(value, parse_constant=invalid_constant, parse_float=exact_float, object_pairs_hook=unique_object)
@@ -248,7 +271,8 @@ def main(argv=None):
         if op == 'set':
             command.add_argument('value')
     sub.add_parser('migrate').add_argument('--dry-run', action='store_true')
-    sub.add_parser('export').add_argument('file', type=Path)
+    sub.add_parser('export').add_argument('file', type=Path, nargs='?')
+    sub.add_parser('files')
     bring = sub.add_parser('import')
     bring.add_argument('file', type=Path)
     bring.add_argument('--dry-run', action='store_true')
@@ -256,6 +280,11 @@ def main(argv=None):
     path = Path((os.environ.get('XDG_CONFIG_HOME') or str(Path.home()/'.config'))) / 'kuwai/settings.json'
     try:
         contract = schema()
+        if args.op == 'files':
+            print(json.dumps(find_files(contract), ensure_ascii=False))
+            return 0
+        if args.op == 'export' and args.file is None:
+            args.file = user_folder('DOCUMENTS') / time.strftime('kuwai-settings-%Y-%m-%d.json')
         if args.op in ('export', 'import'):
             print(json.dumps(export_to(args.file, path, contract) if args.op == 'export' else import_from(args.file, path, contract, args.dry_run), ensure_ascii=False))
             return 0

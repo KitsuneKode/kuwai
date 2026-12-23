@@ -4,10 +4,10 @@
 // apply at once, nothing to save. Keys: ↑↓ section, type (or / or Ctrl+F)
 // to search every row of every page, Esc clears the search, then closes.
 //
-//   ▣ Bar & Island     Bar & Island
-//   ▣ Clock & Date     ┌──────────────────────────────────────────┐
-//   ▣ Notifications    │ Top bar              [ Waybar | Island ] │
-//   ▣ Motion           │ Workspaces at rest                  (●) │
+//   ▣ Island           Island                     Undo  Reset page
+//   ▣ Notifications    ┌──────────────────────────────────────────┐
+//   ▣ Launcher         │ Shape                 [ Island | Notch ] │
+//   ▣ Agents           │ Workspaces at rest                  (●) │
 //   ▣ About            └──────────────────────────────────────────┘
 import QtQuick
 import Quickshell
@@ -28,7 +28,7 @@ FocusScope {
 
     readonly property string kuwai: Paths.bin + "/kuwai"
     readonly property var sections: SettingsIndex.sections   // services/SettingsIndex (the launcher searches it too)
-    property int current: Math.max(0, SettingsIndex.sections.findIndex(x => x.id === "bar"))
+    property int current: Math.max(0, SettingsIndex.sections.findIndex(x => x.id === "island"))
     property string initialPage: ""
     property string searchText: ""
     onSearchTextChanged: if (searchBox.text !== searchText) searchBox.text = searchText
@@ -79,8 +79,9 @@ FocusScope {
             }
         };
         walk(page.item, "");
-        const hit = settings.foundRow(rows, settings.target, settings.targetKey, settings.targetGroup);
-        if (!hit) return;
+        let hit = settings.foundRow(rows, settings.target, settings.targetKey, settings.targetGroup);
+        if (hit && !hit.visible) hit = settings.foundRow(rows, "", settings.gateOf(settings.targetKey), "");
+        if (!hit || !hit.visible) return;
         hit.found = true;
         const y = hit.mapToItem(page, 0, 0).y;
         const to = Math.max(0, Math.min(pageFlick.contentHeight + pageFlick.bottomMargin - pageFlick.height, y - pageFlick.height * 0.3));
@@ -103,6 +104,13 @@ FocusScope {
         }
         return null;
     }
+    function gateOf(key) {
+        const e = Settings.schema.settings.find(x => x.key === key);
+        return e && e.requires && e.requires.length ? e.requires[0] : "";
+    }
+    readonly property string pageId: (sections[current] || { id: "" }).id
+    readonly property var changedHere: Settings.changedOn(pageId)
+    function undo() { return Settings.undo() > 0; }
     function firstStop(it) {
         if (!it || !it.visible || it.enabled === false) return null;
         for (const c of it.children) {
@@ -120,21 +128,23 @@ FocusScope {
     property KeyPath pagePath: KeyPath { scope: page; home: search }
     NumberAnimation { id: scrollTo; target: pageFlick; property: "contentY"; duration: Theme.reflowMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
     function goTo(page) {
-        const i = sections.findIndex(x => x.id === page);
+        const i = sections.findIndex(x => x.id === SettingsIndex.page(page));
         const keyed = settings.inPage(settings.Window.window ? settings.Window.window.activeFocusItem : null);
         if (i >= 0) current = i;
         if (keyed) Qt.callLater(() => settings.pagePath.enter(true));
         if (page) Island.settingsPage = "";
     }
     onInitialPageChanged: if (initialPage) { goTo(initialPage); Qt.callLater(() => { if (!settings.query) sideFlick.reveal(current); }); }
-    Component.onCompleted: { Account.load(); goTo(initialPage || Island.settingsPage); Qt.callLater(() => { if (!settings.query) sideFlick.reveal(current); }); }
+    Component.onDestruction: { Settings.keepers--; if (Settings.keepers <= 0) Settings.history = []; }
+    Component.onCompleted: { Settings.keepers++; Account.load(); goTo(initialPage || Island.settingsPage); Qt.callLater(() => { if (!settings.query) sideFlick.reveal(current); }); }
     Connections { target: Island; function onSettingsPageChanged() { settings.goTo(Island.settingsPage); } }
 
     // ↑ ↓ choose a section from the search or the sidebar; → or ↵ goes into
     // the page, where arrows go to the nearest control. PgUp / PgDn scroll the
     // page. Typing anywhere searches.
+    function sideItem(i) { const e = sideRep.itemAt(i); return e ? e.item : null; }
     readonly property var keyMap: ({ field: page.item && page.item.typeTarget ? page.item.typeTarget : search,
-        more: [{ k: ["↑", "↓"], t: "Sections" }, { k: ["→"], t: "Into the page" }, { k: ["/"], t: "Search" }] })
+        more: [{ k: ["↑", "↓"], t: "Sections" }, { k: ["→"], t: "Into the page" }, { k: ["/"], t: "Search" }, { k: ["Ctrl", "Z"], t: "Undo a change" }] })
     property ListKeys sideKeys: ListKeys {
         count: settings.sections.length
         current: settings.current
@@ -144,6 +154,7 @@ FocusScope {
     }
     Keys.onPressed: event => {
         if (searchBox.shortcut(event)) return;
+        if (event.key === Qt.Key_Z && event.modifiers === Qt.ControlModifier && settings.undo()) { event.accepted = true; return; }
         if (search.activeFocus && settings.sideKeys.handle(event)) { event.accepted = true; return; }
         if (event.key === Qt.Key_PageDown) pageFlick.contentY = Math.min(Math.max(0, pageFlick.contentHeight + pageFlick.bottomMargin - pageFlick.height), pageFlick.contentY + pageFlick.height * 0.85);
         else if (event.key === Qt.Key_PageUp) pageFlick.contentY = Math.max(0, pageFlick.contentY - pageFlick.height * 0.85);
@@ -195,7 +206,8 @@ FocusScope {
             description: !settings.query ? "Type to find any setting"
                 : settings.results.length === 1 ? "1 result" : settings.results.length + " results"
             onKeyPressed: event => {
-                if (settings.query && (event.key === Qt.Key_Down || event.key === Qt.Key_Up)) {
+                if (!settings.query && event.key === Qt.Key_Z && event.modifiers === Qt.ControlModifier) event.accepted = settings.undo();
+                else if (settings.query && (event.key === Qt.Key_Down || event.key === Qt.Key_Up)) {
                     const n = settings.results.length;
                     if (n) settings.show((settings.pick + (event.key === Qt.Key_Down ? 1 : n - 1)) % n, false);
                     event.accepted = true;
@@ -218,8 +230,8 @@ FocusScope {
           boundsBehavior: Flickable.StopAtBounds
           interactive: contentHeight + bottomMargin > height
           function reveal(i) {
-              const it = i === 0 ? meRow : sideRep.itemAt(i - 1);
-              if (it) revealAt(it.y, it.height);
+              const it = i === 0 ? meRow : settings.sideItem(i - 1);
+              if (it) revealAt(it.mapToItem(sideCol, 0, 0).y, it.height);
           }
           function revealAt(y, h) {
               const end = Math.max(0, contentHeight + bottomMargin - height);
@@ -233,7 +245,7 @@ FocusScope {
             height: sideCol.implicitHeight
             FluidHighlight {
                 z: 0
-                target: settings.query || settings.current < 0 ? null : settings.current === 0 ? meRow : sideRep.count > 0 ? sideRep.itemAt(settings.current - 1) : null
+                target: settings.query || settings.current < 0 ? null : settings.current === 0 ? meRow : sideRep.count > 0 ? settings.sideItem(settings.current - 1) : null
                 lit: target !== null
                 radius: Theme.r2
                 fill: Theme.tint(Theme.accent, 0.22)
@@ -248,7 +260,7 @@ FocusScope {
             Accessible.role: Accessible.PageTabList
             Accessible.name: "Settings"
             activeFocusOnTab: !settings.query
-            function keyPlace() { return settings.current === 0 ? meRow : sideRep.count > 0 ? sideRep.itemAt(settings.current - 1) : null; }
+            function keyPlace() { return settings.current === 0 ? meRow : sideRep.count > 0 ? settings.sideItem(settings.current - 1) : null; }
             property ListKeys keys: ListKeys {
                 count: settings.sections.length
                 current: settings.current
@@ -271,34 +283,46 @@ FocusScope {
             Repeater {
                 id: sideRep
                 model: settings.sections.slice(1)
-                Rectangle {
-                    id: item
+                Column {
+                    id: entry
                     required property var modelData
                     required property int index
-                    readonly property int at: index + 1
-                    readonly property bool on: settings.current === at
+                    readonly property alias item: item
                     width: parent.width
-                    height: Math.max(36, sideLabel.implicitHeight + 10)
-                    radius: Theme.r2
-                    color: !on && itemArea.containsMouse ? Theme.rowHover : "transparent"
-                    Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-                    Rectangle {
-                        id: chip
-                        x: 8; anchors.verticalCenter: parent.verticalCenter
-                        width: Theme.sp(24); height: Theme.sp(24); radius: Theme.r1
-                        color: item.on ? Theme.accent : Theme.wash(2)
-                        Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-                        Icon { anchors.centerIn: parent; nerd: item.modelData.glyph; size: Theme.sp(Theme.tBody); color: item.on ? Theme.accentInk : Theme.textSecondary }
+                    SectionLabel {
+                        visible: !!entry.modelData.group
+                        width: entry.width - x
+                        topPadding: Theme.s3
+                        bottomPadding: Theme.s1
+                        text: entry.modelData.group || ""
                     }
-                    Label { id: sideLabel; anchors { left: chip.right; leftMargin: 10; right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
-                    wrapMode: Text.Wrap; maximumLineCount: 2
-                    text: item.modelData.label; size: Theme.tBody; weight: Theme.wMedium; color: item.on ? Theme.textPrimary : Theme.textSecondary }
-                    MouseArea { id: itemArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: settings.current = item.at }
-                    FocusRing { focusOf: sideCol; visible: shown && item.on }
-                    Accessible.role: Accessible.PageTab
-                    Accessible.name: item.modelData.label
-                    Accessible.selected: item.on
-                    Accessible.onPressAction: settings.current = item.at
+                    Rectangle {
+                        id: item
+                        readonly property int at: entry.index + 1
+                        readonly property bool on: settings.current === at
+                        width: parent.width
+                        height: Math.max(36, sideLabel.implicitHeight + 10)
+                        radius: Theme.r2
+                        color: !on && itemArea.containsMouse ? Theme.rowHover : "transparent"
+                        Behavior on color { ColorAnimation { duration: Theme.colorMs } }
+                        Rectangle {
+                            id: chip
+                            x: 8; anchors.verticalCenter: parent.verticalCenter
+                            width: Theme.sp(24); height: Theme.sp(24); radius: Theme.r1
+                            color: item.on ? Theme.accent : Theme.wash(2)
+                            Behavior on color { ColorAnimation { duration: Theme.colorMs } }
+                            Icon { anchors.centerIn: parent; nerd: entry.modelData.glyph; size: Theme.sp(Theme.tBody); color: item.on ? Theme.accentInk : Theme.textSecondary }
+                        }
+                        Label { id: sideLabel; anchors { left: chip.right; leftMargin: 10; right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
+                        wrapMode: Text.Wrap; maximumLineCount: 2
+                        text: entry.modelData.label; size: Theme.tBody; weight: Theme.wMedium; color: item.on ? Theme.textPrimary : Theme.textSecondary }
+                        MouseArea { id: itemArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: settings.current = item.at }
+                        FocusRing { focusOf: sideCol; visible: shown && item.on }
+                        Accessible.role: Accessible.PageTab
+                        Accessible.name: entry.modelData.label
+                        Accessible.selected: item.on
+                        Accessible.onPressAction: settings.current = item.at
+                    }
                 }
             }
         }
@@ -378,8 +402,34 @@ FocusScope {
         width: parent.width - x
         height: parent.height
 
-        Label { id: heading; x: 28; y: 20; width: parent.width - 56; wrapMode: Text.Wrap; text: (settings.sections[settings.current] || {}).label || ""; size: Theme.tTitle2; weight: Theme.wSemibold }
+        Label { id: heading; x: 28; y: 20; width: parent.width - 56 - (changes.visible ? changes.width + Theme.s3 : 0); wrapMode: Text.Wrap; text: (settings.sections[settings.current] || {}).label || ""; size: Theme.tTitle2; weight: Theme.wSemibold }
 
+        Row {
+            id: changes
+            anchors { right: parent.right; rightMargin: 28 }
+            y: heading.y + Math.max(0, (Theme.sp(Theme.tTitle2) * 1.3 - height) / 2)
+            spacing: Theme.s2
+            visible: undoIt.visible || resetPage.visible
+            Button {
+                id: undoIt
+                visible: Settings.history.length > 0
+                height: Theme.sp(Theme.rowMark); size: Theme.tSub
+                icon: "arrow-u-up-left"
+                text: "Undo"
+                label: "Undo: " + Settings.undoLabel
+                onClicked: settings.undo()
+                Tip { text: "Put back " + Settings.undoLabel; shown: undoIt.hovered; below: true }
+            }
+            Button {
+                id: resetPage
+                visible: settings.changedHere.length > 1
+                height: Theme.sp(Theme.rowMark); size: Theme.tSub
+                kind: "quiet"
+                text: "Reset page"
+                label: "Reset " + settings.changedHere.length + " changed settings on this page"
+                onClicked: Settings.resetAll(settings.changedHere)
+            }
+        }
         Label {
             id: saveStatus
             x: 28; y: heading.y + heading.height + 8
@@ -427,7 +477,7 @@ FocusScope {
                 width: parent.width
                 opacity: Theme.reduceMotion ? 1 : Math.max(0, Math.min(1, pageSpring.value))
                 transform: Translate { y: Theme.reduceMotion ? 0 : (1 - Math.max(0, Math.min(1, pageSpring.value))) * Theme.s2 }
-                sourceComponent: [accountPage, barPage, clockPage, notifPage, agentsPage, assistantPage, appearancePage, motionPage, keyboardPage, shortcutsPage, pointerPage, displaysPage, islandRestPage, dictationPage, soundPage, workspacesPage, powerPage, saverPage, timePage, clipboardPage, updatesPage, aboutPage][settings.current]
+                sourceComponent: ({ account: accountPage, appearance: appearancePage, lock: lockPage, saver: saverPage, island: islandPage, notifs: notifPage, launcher: launcherPage, agents: agentsPage, displays: displaysPage, sound: soundPage, keyboard: keyboardPage, shortcuts: shortcutsPage, pointer: pointerPage, dictation: dictationPage, time: timePage, motion: motionPage, power: powerPage, updates: updatesPage, about: aboutPage })[settings.pageId]
             }
         }
         ScrollFade { flickable: pageFlick }
@@ -436,26 +486,12 @@ FocusScope {
 
     // ── Pages ────────────────────────────────────────────────────────────
     Component {
-        id: barPage
-        SettingsBarPage { settings: settings }
+        id: islandPage
+        SettingsIslandPage { settings: settings }
     }
     Component {
-        id: clockPage
-        Column {
-            spacing: 18
-            SettingsGroup {
-                SettingsRow {
-                    key: "clock24"
-                    label: "24-hour time"
-                    Toggle { on: Settings.clock24; onToggled: Settings.set("clock24", !Settings.clock24) }
-                }
-                SettingsRow {
-                    key: "showSeconds"
-                    label: "Show seconds"; detail: "Wakes the clock every second"
-                    Toggle { on: Settings.showSeconds; onToggled: Settings.set("showSeconds", !Settings.showSeconds) }
-                }
-            }
-        }
+        id: lockPage
+        SettingsLockPage { settings: settings }
     }
     Component {
         id: notifPage
@@ -464,34 +500,6 @@ FocusScope {
     Component {
         id: agentsPage
         SettingsAgentsPage {}
-    }
-    Component {
-        id: assistantPage
-        Column {
-            spacing: 18
-            SettingsGroup {
-                SettingsRow {
-                    label: "Local assistant"; detail: Settings.assistantOptIn ? "Opens with " + KeyBinds.chordFor("SUPER+CTRL+SHIFT+A") : "Off"
-                    Toggle {
-                        on: Settings.assistantOptIn
-                        onToggled: {
-                            Settings.set("assistantOptIn", !Settings.assistantOptIn);
-                            if (Settings.assistantOptIn) Settings.set("seenAssistantPrompt", true);
-                        }
-                    }
-                }
-                SettingsRow {
-                    key: "assistantTerminal"
-                    label: "Include the terminal's last command"
-                    detail: "Last command and output, secrets removed"
-                    Toggle { on: Settings.assistantTerminal; onToggled: Settings.set("assistantTerminal", !Settings.assistantTerminal) }
-                }
-                SettingsRow {
-                    label: "Crash diagnosis"
-                    detail: "Crashes offer Diagnose, on this computer"
-                }
-            }
-        }
     }
     Component {
         id: motionPage
@@ -583,11 +591,7 @@ FocusScope {
     }
     Component {
         id: displaysPage
-        SettingsDisplaysPage {}
-    }
-    Component {
-        id: islandRestPage
-        SettingsIslandPage {}
+        SettingsDisplaysPage { settings: settings }
     }
     Component {
         id: powerPage
@@ -599,103 +603,11 @@ FocusScope {
     }
     Component {
         id: timePage
-        Column {
-            spacing: 18
-            SettingsGroup {
-                title: "Reminders"
-                SettingsRow {
-                    visible: Reminders.items.length === 0
-                    label: "None"; detail: "Try \"remind me in 20m tea\" in the launcher"
-                }
-                Repeater {
-                    model: Reminders.items
-                    SettingsRow {
-                        id: remRow
-                        required property var modelData
-                        label: modelData.text; detail: Reminders.when(modelData.at)
-                        Button { height: Theme.sp(30); size: Theme.tSub; text: "Remove"; label: "Remove " + remRow.modelData.text; onClicked: Reminders.cancel(remRow.modelData.id) }
-                    }
-                }
-            }
-            SettingsGroup {
-                title: "Alarms"
-                SettingsRow {
-                    visible: Alarms.items.length === 0
-                    label: "None"; detail: "Set one in the clock's Alarms tab, or type \"alarm 7:30\" in the launcher"
-                }
-                Repeater {
-                    model: Alarms.items
-                    SettingsRow {
-                        id: alRow
-                        required property var modelData
-                        label: modelData.label; detail: modelData.on === false ? Alarms.timeOf(modelData) + " · Off" : Dates.weekdayTime(modelData.at)
-                        Button { height: Theme.sp(30); size: Theme.tSub; text: "Remove"; label: "Remove " + alRow.modelData.label; onClicked: Alarms.cancel(alRow.modelData.id) }
-                    }
-                }
-                SettingsRow {
-                    label: "Wake from sleep"
-                    detail: Alarms.canWake ? "Wakes a minute before an alarm" : "Alarms ring when it next wakes"
-                }
-            }
-            SettingsGroup {
-                title: "Notes and focus"
-                SettingsRow { label: "Quick note"; detail: KeyBinds.chordFor("SUPER+CTRL+J") + ", or \"note …\" in the launcher"
-                    Button { height: Theme.sp(30); size: Theme.tSub; text: "Open"; onClicked: Notes.open() } }
-                SettingsRow { label: "Pomodoro"; detail: "\"pomodoro\" in the launcher" }
-            }
-        }
+        SettingsTimePage {}
     }
     Component {
-        id: workspacesPage
-        Column {
-            spacing: 18
-            SettingsGroup {
-                title: "With more than one screen"
-                SettingsRow {
-                    label: "Workspaces"
-                    detail: Island.desktops ? "Every screen switches at once"
-                                            : "Each screen switches on its own"
-                    Segmented {
-                        options: [{ id: "per_screen", label: "Per screen" }, { id: "desktops", label: "All together" }]
-                        current: Island.desktops ? "desktops" : "per_screen"
-                        onPicked: id => Quickshell.execDetached([Paths.bin + "/kuwai", "feature", "desktops", id === "desktops" ? "on" : "off"])
-                    }
-                }
-                SettingsRow {
-                    label: "Workspaces shown"; detail: "At least " + Settings.workspaceCount + " · set in Bar & Island"
-                    Button { height: Theme.sp(30); size: Theme.tSub; text: "Change"; onClicked: settings.goTo("bar") }
-                }
-            }
-            SettingsGroup {
-                title: "Keys"
-                SettingsRow { label: "Go to 1–10"; detail: KeyBinds.chordFor("SUPER+1") + "…" + KeyBinds.capsFor("SUPER+0").slice(-1).join("") + " · press it again to go back or find it on another screen" }
-                SettingsRow { label: "Previous / next"; detail: KeyBinds.chordFor("SUPER+CTRL+LEFT") + " " + KeyBinds.capsFor("SUPER+CTRL+RIGHT").slice(-1).join("") }
-                SettingsRow { label: "Move a window there"; detail: KeyBinds.chordFor("SUPER+SHIFT+1") + "…" + KeyBinds.capsFor("SUPER+SHIFT+0").slice(-1).join("") }
-                SettingsRow { label: "Focus another screen"; detail: KeyBinds.chordFor("SUPER+ALT+COMMA") + " " + KeyBinds.capsFor("SUPER+ALT+PERIOD").slice(-1).join("") }
-                SettingsRow { label: "Window to the other screen"; detail: KeyBinds.chordFor("SUPER+CTRL+ALT+LEFT") + " " + KeyBinds.capsFor("SUPER+CTRL+ALT+RIGHT").slice(-1).join("") }
-                SettingsRow { label: "See everything"; detail: KeyBinds.chordFor("SUPER+TAB") + " or " + KeyBinds.chordFor("SUPER+CTRL+UP") }
-            }
-        }
-    }
-    Component {
-        id: clipboardPage
-        Column {
-            spacing: 18
-            SettingsGroup {
-                title: "Order"
-                SettingsRow {
-                    key: "clipPinsFirst"
-                    label: "Pinned first"; detail: "Off: pins sit in time order"
-                    Toggle { on: Settings.clipPinsFirst; onToggled: Settings.set("clipPinsFirst", !Settings.clipPinsFirst) }
-                }
-            }
-            SettingsGroup {
-                title: "Search"
-                SettingsRow {
-                    label: "Filters you can type"; detail: "@pin @image @link @code @today and more"
-                }
-            }
-        }
+        id: launcherPage
+        SettingsLauncherPage {}
     }
     Component {
         id: updatesPage
@@ -754,6 +666,7 @@ FocusScope {
                     Button { height: Theme.sp(30); size: Theme.tSub; text: "Restart"; onClicked: Quickshell.execDetached([settings.kuwai, "restart"]) }
                 }
             }
+            SettingsFileGroup { settings: settings }
             MachineGroups { width: parent.width }
         }
     }
