@@ -222,23 +222,15 @@ Singleton {
     readonly property string authPending: authLive ? AuthWords.believed(authWant, authCmd, authCgroup, Paths.root + "/shell-auth") : ""
     property string authScreen: ""
     property bool authTucked: false
-    property int authWatchBackoffMs: 1000
-    Timer {
-        id: authWatchRestart
-        interval: root.authWatchBackoffMs
-        onTriggered: authWatcher.running = true
-    }
-    Process {
+    StreamWatch {
         id: authWatcher
-        running: true
+        description: "authentication status"
+        firstDelay: 1000
+        maxDelay: 15000
         command: ["setpriv", "--pdeathsig", "TERM", "--", Paths.bin + "/kuwai-auth-ctl", "watch"]
-        onStarted: root.authWatchBackoffMs = 1000
-        onExited: {
+        onDisconnected: {
             root.authWant = "";
             root.authAlive = false;
-            authWatchRestart.interval = root.authWatchBackoffMs;
-            root.authWatchBackoffMs = Math.min(15000, root.authWatchBackoffMs * 2);
-            authWatchRestart.restart();
         }
         stdout: SplitParser {
             splitMarker: "\n"

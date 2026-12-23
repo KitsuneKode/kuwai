@@ -20,6 +20,7 @@ def test_meeting_follows_a_fake_voxtype_from_start_to_summary():
         verdict = json.loads(run.stdout.strip().splitlines()[-1])
         log = (Path(out) / "runtime.log").read_text() if (Path(out) / "runtime.log").exists() else ""
         assert verdict["status"] == "PASS", log[-2000:]
+        assert log.count("Lost fixture stream. Retrying.") == 1
         for frame in ("meeting-live", "meeting-paused", "meeting-ended", "meeting-list", "meeting-detail"):
             assert (Path(out) / (frame + ".png")).is_file(), frame
 

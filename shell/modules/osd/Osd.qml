@@ -439,10 +439,10 @@ Scope {
     // the node lists never changed and nothing was said. pactl tells us when
     // the card changes; then the ports' availability is compared.
     property var jackPorts: null        // { "analog-input-mic": "available", … }
-    Process {
+    StreamWatch {
         id: cardWatch
-        property bool resting: false
-        running: !Saver.screensOff && !resting
+        description: "audio device"
+        wanted: !Saver.screensOff
         command: ["setpriv", "--pdeathsig", "KILL", "--", "pactl", "subscribe"]
         stdout: SplitParser {
             onRead: line => {
@@ -451,16 +451,11 @@ Scope {
                 else if (root.sinkNeedsFallback && /^Event 'change' on sink #/.test(line)) sinkPoll.restart();
             }
         }
-        onExited: if (!Saver.screensOff) { resting = true; cardRetry.restart(); }
     }
     Connections {
         target: Saver
-        function onScreensOffChanged() {
-            if (Saver.screensOff) { cardRetry.stop(); cardWatch.resting = false; }
-            else jackCheck.restart();
-        }
+        function onScreensOffChanged() { if (!Saver.screensOff) jackCheck.restart(); }
     }
-    Timer { id: cardRetry; interval: 5000; onTriggered: cardWatch.resting = false }
     // A change while the list is being read is read again after: unplugging
     // and plugging back in quickly was one read, the second change lost.
     property bool jackAgain: false

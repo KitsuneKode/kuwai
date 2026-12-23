@@ -11,7 +11,7 @@ LISTENERS = re.compile(r"\b(?:gdbus monitor|busctl (?:--\S+ )*monitor|dbus-monit
 
 
 def processes(text):
-    for found in re.finditer(r"\bProcess\s*\{", text):
+    for found in re.finditer(r"\b(?:Process|StreamWatch)\s*\{", text):
         depth, at = 1, found.end()
         while depth and at < len(text):
             depth += {"{": 1, "}": -1}.get(text[at], 0)

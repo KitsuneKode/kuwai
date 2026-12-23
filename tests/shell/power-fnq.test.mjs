@@ -142,7 +142,7 @@ test('PowerMode hears Fn+Q through the poll() helper, not an inotify watch sysfs
   const qml = src('shell/services/PowerMode.qml');
   expect(qml).toContain('Paths.bin + "/kuwai-power-watch"');
   expect(qml).toContain('"setpriv", "--pdeathsig", "KILL"');
-  expect(qml).toContain('running: root.fwPresent && !root.pinned');
+  expect(qml).toContain('wanted: root.fwPresent && !root.pinned');
   expect(qml).toContain('SplitParser { onRead: line => root.landed(line) }');
   expect(qml).not.toMatch(/platform_profile"\s*\n\s*watchChanges/);
 });

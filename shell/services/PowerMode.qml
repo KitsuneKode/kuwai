@@ -146,10 +146,11 @@ Singleton {
         printErrors: false
         onLoaded: { root.fwPresent = true; root.landed(text()); }
     }
-    Process {
+    StreamWatch {
         id: fwWatch
+        description: "firmware power profile"
         command: ["setpriv", "--pdeathsig", "KILL", "--", Paths.bin + "/kuwai-power-watch", root.fwPath]
-        running: root.fwPresent && !root.pinned
+        wanted: root.fwPresent && !root.pinned
         stdout: SplitParser { onRead: line => root.landed(line) }
     }
     FileView { id: gpuFile; path: Paths.runtime + "/kuwai-gpu"; printErrors: false }
