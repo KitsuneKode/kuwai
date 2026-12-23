@@ -103,12 +103,12 @@ about 200 times a second. No answer after a crash was ever "open".
 | Crash | What follows |
 |---|---|
 | In its first 0.12 s, before it is ready | `start-hyprland` doesn't restart it; the greeter, within a second |
-| Locked, before or after the lock screen is up | It starts again locked; the greeter, 1 to 2 s later. Counts as a failed start |
+| Locked, before or after the lock screen is up | It starts again locked; the greeter, 1 to 4 s later. Counts as a failed start |
 | 0.1 to 0.6 s after the password, and at the moment it opens | The same |
 | While working | The same, and the next boot still uses the locked start |
 | 0 to 0.1 s into logging out | The greeter |
 | `start-hyprland` itself is killed, locked or open | Hyprland dies with it; the greeter |
-| With none of kuwai's watching, locked or open | Hyprland alone comes back **locked**: about 600 answers each time, none open |
+| With none of kuwai's watching, locked or open | Hyprland alone comes back **locked**: over 570 answers each time, none open |
 
 The last row matters most, because kuwai's watcher usually ends the returning Hyprland before it can answer.
 
