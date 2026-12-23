@@ -154,3 +154,79 @@ def test_kuwai_firmware_treats_nothing_to_do_as_fine_and_a_failure_as_one(tmp_pa
         tool.write_text(f'#!/bin/sh\n[ "$1" = refresh ] && exit {refresh}\nexit {updates}\n')
         tool.chmod(0o755)
         assert subprocess.run([ROOT / "bin/kuwai", "firmware"], env=env, capture_output=True).returncode == code
+
+
+PROFILES = json.loads((ROOT / "tests/hardware-profiles.json").read_text())
+
+
+@pytest.mark.parametrize("profile", PROFILES, ids=lambda p: p["id"])
+def test_machine_decisions(hw, profile):
+    import runpy
+    p = profile
+    cls = hw.sys_dir() / "class"
+    output = ""
+    for card, (vendor, *outputs) in p["cards"].items():
+        put(cls / f"drm/card{card}/device/vendor", "0x" + vendor)
+        for output in outputs:
+            put(cls / f"drm/card{card}-{output}/status", "connected")
+    put(hw.proc_dir() / "uptime", "900.0 0")
+    put(hw.proc_dir() / "cpuinfo", "processor : 0\n" * p["threads"])
+    put(cls / "power_supply/mouse/type", "Battery")
+    put(cls / "power_supply/mouse/scope", "Device")
+    if p.get("battery"):
+        put(hw.proc_dir() / "acpi/button/lid/LID7/state", "state: open")
+        put(cls / "power_supply/BATT9/type", "Battery")
+        put(cls / "power_supply/BATT9/status", "Discharging")
+        put(cls / "backlight/panel/max_brightness", "255")
+    if p.get("usb"):
+        put(cls / "power_supply/ucsi-source-psy-USBC000:001/online", "1")
+    for i in range(p.get("pads", 0)):
+        put(cls / f"input/event{i}/dev", f"13:{i}")
+        put(hw.root_dir() / f"run/udev/data/c13:{i}", "E:ID_INPUT_TOUCHPAD=1\n")
+    if p.get("wifi"):
+        (cls / "net/private/wireless").mkdir(parents=True)
+    if p.get("bt"):
+        (cls / "bluetooth/hci2").mkdir(parents=True)
+    width, height, scale, transform = p["display"]
+    monitor = dict(name=output, width=width, height=height, scale=scale, transform=transform, refreshRate=60)
+    data = hw.hardware_preview([monitor])
+    assert data["lid"] == p.get("battery", False)
+    assert data["threads"] == p["threads"] and data["touchpads"] == p.get("pads", 0)
+    assert data["batteries"] == data["backlights"] == int(p.get("battery", False))
+    assert data["wifi"] == p.get("wifi", False) and data["bluetooth"] == p.get("bt", False)
+    report = runpy.run_path(str(ROOT / "bin/kuwai-display-report"))
+    assert report["analyze_monitor"](monitor, 0)["logical"] == dict(zip(("width", "height"), p["logical"]))
+    expected = p["primary"]
+    env = {"HOME": str(hw.tmp), "PATH": "/usr/bin", "XDG_RUNTIME_DIR": str(hw.tmp)}
+    result = subprocess.run(["lua", "-"], input=r"""
+package.path = 'hypr/?.lua;' .. package.path
+local vars = {}
+hl = {on = function() end, env = function(k, v) vars[k] = v end, config = function() end}
+local K = require("kuwai.core")
+local open, popen = io.open, io.popen
+io.popen = function(cmd)
+    local probe = cmd:gsub(" /sys/", " ./sys/"):gsub(" /proc/", " ./proc/")
+    return popen('cd "$HOME" && ' .. probe .. ' | cut -c2-')
+end
+io.open = function(path, mode)
+    return open(os.getenv("HOME") .. path, mode)
+end
+local gpu = require("kuwai.gpu")
+print(gpu.primary, gpu.profile, #gpu.batteries, vars.GBM_BACKEND or "-", vars.AQ_DRM_DEVICES or "-")
+""", cwd=ROOT, env=env, text=True, capture_output=True, check=True)
+    primary, mode, batteries, backend, devices = result.stdout.splitlines()[-1].split()
+    assert (primary, mode, int(batteries)) == (expected, p["profile"], data["batteries"])
+    assert backend == ("nvidia-drm" if expected == "nvidia" else "-")
+    if "first" in p:
+        assert devices.split(":")[0] == "/dev/dri/" + p["first"]
+
+
+def test_lid_and_trackpad_are_independent_of_battery_and_update_on_rescan(hw):
+    cls = hw.sys_dir() / "class/input"
+    assert hw.inputs() == {"lid": False, "touchpads": 0}
+    put(cls / "input42/name", "Lid Switch")
+    put(cls / "event3/dev", "13:61")
+    put(hw.root_dir() / "run/udev/data/c13:61", "E:ID_INPUT_TOUCHPAD=1")
+    assert hw.inputs() == {"lid": True, "touchpads": 1}
+    (cls / "event3/dev").unlink()
+    assert hw.inputs() == {"lid": True, "touchpads": 0}

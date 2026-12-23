@@ -1,6 +1,5 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { functions } from "../helpers/qml.mjs";
 import * as KC from "../../shell/services/keychord.mjs";
 import * as SM from "../../shell/services/shortcutMeta.mjs";
 
@@ -10,15 +9,21 @@ const expr = (/** @type {string} */ name) => new RegExp(`readonly property var $
 const scope = {};
 const value = (/** @type {string} */ name) => Function("KeyBinds", "SM", "scope", `with (scope) { return ${expr(name)}; }`)(KeyBinds, SM, scope);
 
-test("the first welcome lists each shortcut once: Essentials leaves out the four keys above it", () => {
-    const { unshown } = functions("shell/modules/island/WelcomePanel.qml", ["unshown"], {});
+test("first run shows four unique shortcuts and keeps Essentials on the release page", () => {
     scope.essentialWords = value("essentialWords");
     const chords = value("chords"), essentials = value("essentials");
     expect(chords.length).toBe(4);
     expect(essentials.length).toBe(SM.ESSENTIALS.length);
-    const shown = unshown(essentials, chords).concat(chords).map(e => e.keys.join("+"));
-    expect(new Set(shown).size).toBe(shown.length);
-    expect(shown).toContain("Super+Ctrl+A");
-    expect(shown).toContain("Super+/");
-    expect(src).toContain("readonly property var essentialsShown: first ? unshown(essentials, chords) : essentials");
+    for (const list of [chords, essentials]) {
+        const shown = list.map(e => e.keys.join("+"));
+        expect(new Set(shown).size).toBe(shown.length);
+    }
+    expect(essentials.map(e => e.keys.join("+"))).toContain("Super+Ctrl+A");
+    expect(chords.map(e => e.keys.join("+"))).toContain("Super+/");
+    expect(src).toContain("model: wp.first ? wp.chords : []");
+    expect(src).toContain("model: wp.first ? [] : wp.essentials");
+    expect(src.match(/Toggle \{/g)).toHaveLength(2);
+    expect(src.match(/Ui\.Button \{/g)).toHaveLength(2);
+    expect(src).toContain('label: "Done", run: () => Island.close()');
+    expect(src).not.toContain("Keys.on");
 });

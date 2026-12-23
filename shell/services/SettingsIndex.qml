@@ -39,10 +39,35 @@ Singleton {
     ]
     // The panel's page Components, in sections' order (SettingsPanel's Loader).
     readonly property var pages: ({ accountPage: "account", barPage: "bar", clockPage: "clock", notifPage: "notifs", agentsPage: "agents", assistantPage: "assistant", appearancePage: "appearance", motionPage: "motion", keyboardPage: "keyboard", shortcutsPage: "shortcuts", pointerPage: "pointer", displaysPage: "displays", islandRestPage: "island", dictationPage: "dictation", soundPage: "sound", workspacesPage: "workspaces", powerPage: "power", saverPage: "saver", timePage: "time", clipboardPage: "clipboard", updatesPage: "updates", aboutPage: "about" })
+    property bool hasTrackpad: false
+    property bool hasLid: false
+    function readInputs() { if (!inputs.running) inputs.running = true; }
+    Process {
+        id: inputs
+        command: [Paths.bin + "/kuwai-doctor", "--inputs"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let devices = {};
+                try { devices = JSON.parse(text); } catch (e) {}
+                root.hasTrackpad = devices.touchpads > 0;
+                root.hasLid = devices.lid === true;
+            }
+        }
+    }
     readonly property var rows: Contract.rows(Settings.schema)
     // Rows and pages matching every word of q, best first:
     // [{ section, row: { label, detail, group } | null }] (the Settings search).
-    function find(q, limit) { return Find.search(sections, rows, q, limit); }
+    function find(q, limit) {
+        return Find.search(sections, rows.filter(r => {
+            if (r.group === "Trackpad") return hasTrackpad;
+            if (!Battery.present && (r.group === "On battery" || ["powerBattery", "screensaverBattery", "liveOnBattery"].includes(r.key))) return false;
+            if (r.page !== "power") return true;
+            if (r.group === "Performance") return PowerMode.available;
+            if (r.label === "Drawn by") return !!PowerMode.gpu.integrated && !!PowerMode.gpu.nvidiaPci;
+            if (r.label === "NVIDIA GPU") return !!PowerMode.gpu.nvidiaPci;
+            return true;
+        }), q, limit);
+    }
     // Pages whose label or words match every word of q, best first.
     function search(q) {
         const words = String(q || "").toLowerCase().trim().split(/\s+/).filter(w => w.length > 1);

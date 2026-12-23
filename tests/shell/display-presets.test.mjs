@@ -22,6 +22,7 @@ describe("display presets", () => {
   });
   test("the top row groups the creator presets under Accurate", () => {
     expect(P.topOptions().map(o => o.id)).toEqual(["everyday", "accurate", "movie", "gaming", "battery"]);
+    expect(P.topOptions(false).map(o => o.id)).toEqual(["everyday", "accurate", "movie", "gaming"]);
     expect(P.topOf("photo")).toBe("accurate");
     expect(P.topOf("movie")).toBe("movie");
     expect(P.pickTop("accurate", "video")).toBe("video");

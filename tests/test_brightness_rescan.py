@@ -610,3 +610,15 @@ def test_a_library_that_does_not_start_gives_the_bus_back_too(monkeypatch):
     d = bare_ddc(Lib())
     d._init()
     assert d.lib is None and "DBUS_SYSTEM_BUS_ADDRESS" not in os.environ
+
+
+def test_backlight_follows_drm_connector_and_never_guesses_between_devices(tmp_path):
+    panel = tmp_path / 'card5-eDP-7' / 'amdgpu_bl1'
+    other = tmp_path / 'card2-DSI-1' / 'panel0'
+    generic = tmp_path / 'firmware'
+    assert bd.panel_backlight('eDP-7', [generic, panel, other], 2) == panel
+    assert bd.panel_backlight('DSI-1', [generic, panel, other], 2) == other
+    assert bd.panel_backlight('eDP-1', [other], 1) is None
+    assert bd.panel_backlight('eDP-1', [generic], 1) == generic
+    assert bd.panel_backlight('eDP-1', [generic, panel], 1) is None
+    assert bd.panel_backlight('eDP-1', [], 1) is None

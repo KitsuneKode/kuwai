@@ -1,10 +1,41 @@
 local K = require("kuwai.core")
 
 local VENDORS = { ["0x10de"] = "nvidia", ["0x8086"] = "intel", ["0x1002"] = "amd" }
-local CONNECTORS = { "eDP", "DP", "HDMI-A", "DVI-D", "DVI-I", "USB-C", "Virtual" }
-
-local cards = {}
-for n = 0, 7 do
+local cards, indices, connectors, batteries, lids = {}, {}, {}, {}, {}
+local on_ac, supply_seen = false, false
+for _, path in ipairs(K.hardware_paths()) do
+	local n = path:match("^/sys/class/drm/card(%d+)$")
+	local owner, name = path:match("^/sys/class/drm/card(%d+)%-([%w%-]+)$")
+	if n then
+		indices[#indices + 1] = tonumber(n)
+	elseif owner then
+		owner = tonumber(owner)
+		connectors[owner] = connectors[owner] or {}
+		table.insert(connectors[owner], name)
+	elseif path:match("^/sys/class/power_supply/[^/]+$") and K.read_line(path .. "/scope") ~= "Device" then
+		if K.read_line(path .. "/type") == "Battery" then
+			if K.read_line(path .. "/present") ~= "0" then
+				batteries[#batteries + 1] = path
+			end
+		else
+			local online = K.read_line(path .. "/online")
+			supply_seen = supply_seen or online ~= nil
+			on_ac = on_ac or online == "1"
+		end
+	elseif path:match("^/proc/acpi/button/lid/[^/]+$") then
+		lids[#lids + 1] = path .. "/state"
+	end
+end
+if not supply_seen then
+	on_ac = true
+	for _, path in ipairs(batteries) do
+		if K.read_line(path .. "/status") == "Discharging" then
+			on_ac = false
+		end
+	end
+end
+table.sort(indices)
+for _, n in ipairs(indices) do
 	local vendor = K.read_line("/sys/class/drm/card" .. n .. "/device/vendor")
 	if vendor then
 		local card = { n = n, dev = "/dev/dri/card" .. n, vendor = VENDORS[vendor] or vendor, outputs = {} }
@@ -13,13 +44,9 @@ for n = 0, 7 do
 		local ps = K.read_line("/sys/class/drm/card" .. n .. "/device/power_state")
 		local asleep = rt == "suspended" or rt == "suspending" or ps == "D3cold" or ps == "D3hot" or ps == "D3"
 		if not asleep then
-			for _, kind in ipairs(CONNECTORS) do
-				for i = 1, 8 do
-					local name = kind .. "-" .. i
-					local status = K.read_line("/sys/class/drm/card" .. n .. "-" .. name .. "/status")
-					if status == "connected" then
-						card.outputs[#card.outputs + 1] = name
-					end
+			for _, name in ipairs(connectors[n] or {}) do
+				if K.read_line("/sys/class/drm/card" .. n .. "-" .. name .. "/status") == "connected" then
+					card.outputs[#card.outputs + 1] = name
 				end
 			end
 		end
@@ -38,14 +65,19 @@ end
 local nv = first("nvidia")
 local igpu = first("intel") or first("amd")
 
-local G = { cards = cards, nvidia = nv, igpu = igpu }
-
-local on_ac = false
-for _, name in ipairs({ "ACAD", "AC", "AC0", "ADP0", "ADP1", "ACAD0" }) do
-	if K.read_line("/sys/class/power_supply/" .. name .. "/online") == "1" then
-		on_ac = true
+for _, card in ipairs(cards) do
+	if card ~= nv and (card.vendor == "amd" or card.vendor == "intel") then
+		if #card.outputs > 0 and #igpu.outputs == 0 then
+			igpu = card
+		end
+		for _, output in ipairs(card.outputs) do
+			if output:match("^eDP") or output:match("^LVDS") or output:match("^DSI") then
+				igpu = card
+			end
+		end
 	end
 end
+local G = { cards = cards, nvidia = nv, igpu = igpu, batteries = batteries, lids = lids }
 
 local mode = os.getenv("KUWAI_GPU") or K.state["gpu"] or "auto"
 local primary = igpu or nv
@@ -72,7 +104,7 @@ end
 local same_session = instance ~= "" and kept.instance == instance
 if same_session then
 	for _, c in ipairs(cards) do
-		if c.vendor == kept.primary then
+		if c.vendor == kept.primary and (not kept.card or kept.card == tostring(c.n)) then
 			primary = c
 		end
 	end
@@ -114,11 +146,12 @@ if instance ~= "" and kept.instance ~= instance then
 	if f then
 		f:write(
 			(
-				"instance=%s\nprimary=%s\nprofile=%s\nmode=%s\nac=%s\nnvidia_outputs=%s\nnvidia_pci=%s\n"
+				"instance=%s\nprimary=%s\ncard=%s\nprofile=%s\nmode=%s\nac=%s\nnvidia_outputs=%s\nnvidia_pci=%s\n"
 				.. "igpu=%s\nigpu_outputs=%s\nsync=%s\nsync_source=%s\n"
 			):format(
 				instance,
 				G.primary,
+				primary and primary.n or "",
 				G.profile,
 				mode,
 				on_ac and "1" or "0",

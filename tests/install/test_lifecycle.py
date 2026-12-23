@@ -52,6 +52,7 @@ def install_env(tmp_path):
         if cmd and not line.startswith('#') and not shutil.which(cmd) and not (tools / cmd).exists():
             (tools / cmd).write_text('#!/bin/sh\nexit 0\n')
             (tools / cmd).chmod(0o755)
+    (tools / 'Hyprland').write_text('#!/bin/sh\necho Hyprland 0.57.2\n')
     (tools / 'pacman').write_text('#!/bin/sh\n[ "$1" = -Q ] && exit 0\nexit 1\n')
     (tools / 'pacman').chmod(0o755)
     (tools / 'fc-list').write_text('#!/bin/sh\nprintf "Inter\\nSymbols Nerd Font\\n"\n')
@@ -85,7 +86,8 @@ if a[0] in ('enable', 'disable'):
     with open(p, 'w') as f: json.dump(s, f)
 ''')
     systemctl.chmod(0o755)
-    env = dict(os.environ, HOME=str(home), PATH=str(tools) + ':' + os.environ['PATH'],
+    env = dict(HOME=str(home), PATH=str(tools) + ':/usr/bin:/bin', TMPDIR=str(tmp_path),
+               DBUS_SESSION_BUS_ADDRESS='unix:path=/nonexistent', DBUS_SYSTEM_BUS_ADDRESS='unix:path=/nonexistent',
                TEST_SERVICES=str(service_state), XDG_CONFIG_HOME=str(home / '.config'),
                XDG_DATA_HOME=str(home / '.local/share'), XDG_STATE_HOME=str(home / '.local/state'))
 
@@ -518,6 +520,8 @@ def test_offline_install_reads_enablement_from_the_links(install_env):
     i.run()
     rec = json.loads((Path(i.env['XDG_STATE_HOME']) / 'kuwai/original/manifest.json').read_text())
     assert rec['units'][UNITS[0]] == 'enabled' and rec['units'][UNITS[1]] == 'disabled'
+    i.run('--uninstall')
+    assert (wants / UNITS[0]).readlink() == Path('/nowhere')
 
 
 def test_a_failed_unit_restore_keeps_the_record_to_retry(install_env):
@@ -659,3 +663,146 @@ def test_overlay_restores_preexisting_launcher_and_dropin(install_env):
     i.run('--uninstall')
     assert shim.readlink() == target
     assert dropin.read_text() == 'original'
+
+
+@pytest.mark.parametrize("version", ["0.56.2", "unknown"])
+def test_wrong_or_unreadable_version_stops_before_configuration(install_env, version):
+    i = install_env
+    (Path(i.env["PATH"].split(":")[0]) / "Hyprland").write_text(f"#!/bin/sh\necho Hyprland {version}\n")
+    r = subprocess.run([i.repo / "install.sh"], env=i.env, text=True, capture_output=True)
+    assert r.returncode and "unchanged" in r.stdout and not i.entry.exists()
+
+
+def test_package_download_interrupted_before_config(install_env):
+    i = install_env
+    (i.repo / "packages/core.txt").write_text("not-installed:fixture\n")
+    tool = Path(i.env["PATH"].split(":")[0]) / "sudo"
+    tool.write_text("#!/bin/sh\necho connection lost >&2\nexit 1\n")
+    tool.chmod(0o755)
+    r = subprocess.run([i.repo / "install.sh", "--deps"], env=i.env, text=True, capture_output=True)
+    assert r.returncode and "desktop files are unchanged" in r.stderr and not i.entry.exists()
+
+
+def test_full_disk_during_staging_keeps_original_and_can_resume(install_env):
+    i = install_env
+    i.entry.parent.mkdir(parents=True)
+    i.entry.write_text("other desktop")
+    tool = Path(i.env["PATH"].split(":")[0]) / "cp"
+    tool.write_text("""#!/bin/sh
+case "$*" in *hyprland.lua*) echo 'No space left on device' >&2; exit 1;; esac
+exec /usr/bin/cp "$@"
+""")
+    tool.chmod(0o755)
+    r = subprocess.run([i.repo / "install.sh"], env=i.env, text=True, capture_output=True)
+    assert r.returncode and "No space left" in r.stderr and "rerun" in r.stderr
+    assert i.entry.read_text() == "other desktop"
+    tool.unlink()
+    i.run()
+    i.run("--uninstall")
+    assert i.entry.read_text() == "other desktop"
+
+
+def test_unreadable_receipt_is_never_replaced(install_env):
+    i = install_env
+    receipt = Path(i.env["XDG_STATE_HOME"]) / "kuwai/original/manifest.json"
+    receipt.parent.mkdir(parents=True)
+    receipt.write_text("{")
+    r = subprocess.run([i.repo / "install.sh"], env=i.env, text=True, capture_output=True)
+    assert r.returncode and "backup record" in r.stderr
+    assert receipt.read_text() == "{" and not i.entry.exists()
+
+
+def desktop_files(home):
+    files = {}
+    for p in home.rglob("*"):
+        if p.is_symlink():
+            files[str(p.relative_to(home))] = ("link", os.readlink(p))
+        elif p.is_file():
+            files[str(p.relative_to(home))] = (p.stat().st_mode, p.read_bytes())
+    return files
+
+
+def test_every_desktop_file_survives_install_twice_and_uninstall(install_env):
+    i = install_env
+    for name in ("hypr/hyprland.lua", "fastfetch/config.jsonc", "mpv/mpv.conf", "waybar/config", "chrome-flags.conf",
+                 "systemd/user/kuwai-shell.service", "kuwai/notes.md"):
+        f = i.cfg / name
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(b"personal settings\n")
+        f.chmod(0o600)
+    (i.cfg / "systemd/user/kuwai-feeds.service").symlink_to("/dev/null")
+    (i.cfg / "kuwai/collect.conf.new").symlink_to("../waybar/config")
+    before = desktop_files(i.home)
+    i.run()
+    installed = desktop_files(i.home)
+    i.run()
+    assert desktop_files(i.home) == installed
+    i.run("--uninstall")
+    after = desktop_files(i.home)
+    additions = after.keys() - before.keys()
+    assert {k for k in additions if not k.startswith(".local/state/kuwai/")} == {".config/kuwai/collect.conf"}
+    assert {k: v for k, v in after.items() if k not in additions} == before
+    assert after[".config/kuwai/collect.conf"][1] == b"clipboard=off\nfeeds=off\n"
+
+
+@pytest.mark.parametrize("edited", [True, False])
+def test_uninstall_restores_video_migrations_and_keeps_later_edits(install_env, edited):
+    i = install_env
+    for name in ("kuwai-migrations", "kuwai-video"):
+        shutil.copy2(ROOT / "bin" / name, i.repo / "bin" / name)
+    (i.repo / "migrations").mkdir()
+    for name in ("0010-hardware-video-flags.sh", "0011-mpv-quality-profiles.sh"):
+        shutil.copy2(ROOT / "migrations" / name, i.repo / "migrations" / name)
+    conf = i.cfg / "mpv/mpv.conf"
+    conf.parent.mkdir(parents=True)
+    conf.write_text("volume=15\n")
+    conf.chmod(0o600)
+    flags = i.cfg / "chrome-flags.conf"
+    flags.write_text("--custom-flag\n")
+    i.run()
+    assert "kuwai-profiles" in conf.read_text()
+    assert flags.read_text() != "--custom-flag\n"
+    if edited:
+        conf.write_text("volume=75\n")
+        flags.write_text("--owner-edit\n")
+    i.run("--uninstall", "--dry-run")
+    assert (conf.parent / "kuwai-profiles.conf").is_file()
+    i.run("--uninstall")
+    assert conf.read_text() == ("volume=75\n" if edited else "volume=15\n")
+    assert conf.stat().st_mode & 0o777 == 0o600
+    assert flags.read_text() == ("--owner-edit\n" if edited else "--custom-flag\n")
+    assert not (conf.parent / "kuwai-profiles.conf").exists()
+    assert not (conf.parent / "scripts/kuwai-profile.lua").exists()
+
+
+def test_interrupted_install_leaves_later_edits_and_unrelated_files_alone(install_env):
+    i = install_env
+    i.entry.parent.mkdir(parents=True)
+    i.entry.write_text("original")
+    state = Path(i.env["XDG_STATE_HOME"]) / "kuwai"
+    receipt = state / "original"
+    receipt.mkdir(parents=True)
+    unrelated = i.home / "other-app"
+    unrelated.write_text("other app")
+    (receipt / "manifest.tmp").symlink_to(unrelated)
+    sentinel = i.entry.with_name(".hyprland.lua.kuwai-restore")
+    sentinel.write_text("keep")
+    subprocess.run([sys.executable, i.repo / "bin/kuwai_install.py", "--state", state, "remember", i.entry],
+                   env=i.env, check=True)
+    i.entry.write_text("my edit after a failed install")
+    i.run()
+    assert i.entry.read_text() == "my edit after a failed install"
+    i.run("--uninstall")
+    assert i.entry.read_text() == "my edit after a failed install"
+    assert unrelated.read_text() == "other app" and sentinel.read_text() == "keep"
+
+
+@pytest.mark.parametrize("entry", ["manifest.json", "files"])
+def test_linked_backup_storage_refused_before_configuration(install_env, entry):
+    i = install_env
+    receipt = Path(i.env["XDG_STATE_HOME"]) / "kuwai/original"
+    receipt.mkdir(parents=True)
+    (receipt / entry).symlink_to(i.home / "missing")
+    result = subprocess.run([i.repo / "install.sh"], env=i.env, text=True, capture_output=True)
+    assert result.returncode and "backup record" in result.stderr
+    assert not i.entry.exists() and not (i.home / "missing").exists()

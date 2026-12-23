@@ -9,7 +9,8 @@ local function internal(m)
 end
 
 local function external(m)
-	return not internal(m) and (m and m.name) ~= "FALLBACK"
+	local name = m and m.name or ""
+	return name ~= "" and not internal(m) and not name:match("^FALLBACK") and not name:match("^HEADLESS") and not name:match("^Virtual")
 end
 
 local auto_panel = nil
@@ -44,8 +45,8 @@ local SLEEP = "systemctl sleep || systemctl suspend"
 local lid_recheck = 0
 
 function R.lid_closed()
-	for _, name in ipairs({ "LID0", "LID", "LID1" }) do
-		local s = K.read("/proc/acpi/button/lid/" .. name .. "/state")
+	for _, path in ipairs((K.gpu or {}).lids or {}) do
+		local s = K.read(path)
 		if s then
 			return s:match("closed") ~= nil
 		end
@@ -57,7 +58,7 @@ local function wired_externals()
 	local n = 0
 	for _, c in ipairs((K.gpu or {}).cards or {}) do
 		for _, o in ipairs(c.outputs or {}) do
-			if not (o:match("^eDP") or o:match("^LVDS") or o:match("^DSI")) then
+			if external({ name = o }) then
 				n = n + 1
 			end
 		end
@@ -121,16 +122,15 @@ hl.on("monitor.added", function(m)
 		panel_off()
 	end
 	local g = K.gpu or {}
-	if internal(m) or not g.nvidia or g.mode ~= "auto" then
+	if not external(m) or not g.nvidia or g.mode ~= "auto" then
 		return
 	end
-	if g.primary == "intel" then
-		K.notify(
-			(m.description or m.name) .. " is on the NVIDIA GPU, but the Intel GPU is drawing this session: "
-				.. "fine for desktop work. Log out and back in for full speed and smooth fullscreen.",
-			9000,
-			"info"
-		)
+	if (g.primary == "intel" or g.primary == "amd") and g.nvidia.n then
+		local status = "/sys/class/drm/card" .. g.nvidia.n .. "-" .. m.name .. "/status"
+		local state = K.read_line("/sys/class/drm/card" .. g.nvidia.n .. "/device/power/runtime_status")
+		if state ~= "suspended" and state ~= "suspending" and m.name:match("^[%w%-]+$") and K.read_line(status) == "connected" then
+			K.notify("This display is connected to NVIDIA. Log out and back in to use NVIDIA for rendering.", 9000, "info")
+		end
 	end
 end)
 
@@ -147,8 +147,8 @@ hl.on("monitor.removed", function()
 		end, { timeout = 3000, type = "oneshot" })
 	end
 	local g = K.gpu or {}
-	if g.primary == "nvidia" and g.mode == "auto" and externals() == 0 then
-		K.notify("Only the laptop screen is left, but NVIDIA is still drawing (more battery). Log out and back in to switch to Intel.", 9000, "info")
+	if g.primary == "nvidia" and g.igpu and g.mode == "auto" and externals() == 0 and resolve_panel() then
+		K.notify("NVIDIA is still drawing the laptop screen. Log out and back in to switch to integrated graphics.", 9000, "info")
 	end
 end)
 
@@ -308,9 +308,9 @@ function R.critical_verb(action)
 end
 
 local BAT
-for _, b in ipairs({ "BAT0", "BAT1", "BAT2", "CMB0" }) do
-	if K.read_line("/sys/class/power_supply/" .. b .. "/capacity") then
-		BAT = "/sys/class/power_supply/" .. b
+for _, b in ipairs((K.gpu or {}).batteries or {}) do
+	if K.read_line(b .. "/capacity") then
+		BAT = b
 		break
 	end
 end
@@ -333,7 +333,7 @@ if K.feature("battery_guard") and BAT then
 			hl.exec_cmd(K.bin .. "/kuwai-notify -u critical -a kuwai -i battery-empty 'Battery " .. cap .. "% — saving your session' 'Plug in within 30 seconds, or the laptop will " .. R.critical_verb(K.battery.critical_action) .. ".'")
 			hl.timer(function()
 				pending = false
-				if K.read_line(BAT .. "/status") == "Discharging" then
+				if K.read_line(BAT .. "/status") == "Discharging" and (tonumber(K.read_line(BAT .. "/capacity")) or 100) <= K.battery.critical then
 					hl.exec_cmd(R.critical_command(K.battery.critical_action))
 				end
 			end, { timeout = 30000, type = "oneshot" })

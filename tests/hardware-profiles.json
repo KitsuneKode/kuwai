@@ -1,0 +1,10 @@
+[
+  {"id":"desktop-amd", "threads":12, "cards":{"2":["1002","HDMI-A-4"]}, "display":[1920,1080,1,0], "logical":[1920,1080], "primary":"amd", "profile":"balanced"},
+  {"id":"mobile-intel", "threads":4, "cards":{"9":["8086","LVDS-2"]}, "display":[1366,768,1,0], "logical":[1366,768], "battery":true, "pads":1, "wifi":true, "primary":"intel", "profile":"battery"},
+  {"id":"mobile-amd", "threads":8, "cards":{"1":["1002","eDP-4"]}, "display":[2560,1600,1.6,0], "logical":[1600,1000], "battery":true, "pads":2, "wifi":true, "bt":true, "primary":"amd", "profile":"battery"},
+  {"id":"hybrid-amd", "threads":24, "cards":{"0":["10de"],"1":["1002","DSI-1"]}, "display":[1920,1080,1,0], "logical":[1920,1080], "battery":true, "pads":1, "primary":"amd", "profile":"battery"},
+  {"id":"hybrid-dock", "threads":16, "cards":{"1":["1002","eDP-7"],"10":["10de","DP-12"]}, "display":[3440,1440,1,0], "logical":[3440,1440], "battery":true, "usb":true, "bt":true, "primary":"nvidia", "profile":"docked"},
+  {"id":"dual-amd", "threads":32, "cards":{"0":["1002"],"5":["1002","eDP-3"]}, "display":[3840,2160,2,0], "logical":[1920,1080], "battery":true, "usb":true, "primary":"amd", "first":"card5", "profile":"balanced"},
+  {"id":"portrait-nvidia", "threads":20, "cards":{"2":["10de","DP-1"]}, "display":[1920,1080,1,1], "logical":[1080,1920], "primary":"nvidia", "profile":"docked"},
+  {"id":"vm", "threads":2, "cards":{"0":["1af4","Virtual-1"]}, "display":[1024,768,1,0], "logical":[1024,768], "primary":"none", "profile":"balanced"}
+]

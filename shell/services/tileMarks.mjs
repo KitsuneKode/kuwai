@@ -58,6 +58,7 @@ const ACTIONS = Object.freeze({
     "Meeting": { icon: "video-camera", tone: "green", aid: "SUPER+ALT+M" },
     "Voice commands": { icon: "microphone" },
     "Assistant": { icon: "sparkle", aid: "SUPER+CTRL+SHIFT+A" },
+    "Welcome": { icon: "hand-waving", tone: "blue" },
     "What’s new": { icon: "gift", tone: "blue" },
     "Clipboard": { icon: "clipboard-text", aid: "SUPER+V" },
     "Screen Recording": { icon: "record", aid: "SUPER+ALT+SHIFT+R" },

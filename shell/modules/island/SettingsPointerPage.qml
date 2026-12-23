@@ -47,6 +47,7 @@ Column {
         }
     }
     SettingsGroup {
+        visible: SettingsIndex.hasTrackpad
         title: "Trackpad"
         SettingsRow {
             label: "Natural scrolling"

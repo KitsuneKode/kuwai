@@ -6,6 +6,7 @@ local function load(battery, files)
     end
     local run, timers = {}, {}
     local K = {
+        gpu = { batteries = { '/sys/class/power_supply/BAT1' } },
         state = {}, home = '/nonexistent', bin = '/k/bin', config_home = '/nonexistent',
         state_dir = '/nonexistent/state', battery = battery,
     }
@@ -73,3 +74,11 @@ _, run = load({ low = 10, critical = 4, critical_action = 'hibernate' }, laptop(
 assert(run[1]:find('puts the laptop to hibernate%.') ~= nil, 'the low warning names what will happen: ' .. run[1])
 
 print('battery critical fixtures pass')
+
+local recovered = laptop(3, 'Discharging')
+_, run, timers = load(nil, recovered)
+recovered['/sys/class/power_supply/BAT1/capacity'] = '9'
+for _, timer in ipairs(timers) do
+    if timer.timeout == 30000 then timer.fn() end
+end
+assert(#run == 1, 'a recovered reading cancels the critical sleep')

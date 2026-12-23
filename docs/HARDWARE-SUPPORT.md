@@ -1,0 +1,44 @@
+# Hardware and installation evidence
+
+Evidence as of 23 December 2026. **Fixture** means the real decision code ran against simulated devices. **Rehearsal** means a private X11 display drew the panels with software rendering. Neither establishes real driver behavior. See the [15-minute checklist](HARDWARE-TESTING.md) to contribute a result.
+
+| Machine or scenario | What passed | Evidence | Still needs a person |
+| --- | --- | --- | --- |
+| Intel-only laptop, 1366×768, no Bluetooth | Intel selected, laptop battery and Wi-Fi detected, no Bluetooth reported | mobile-intel fixture | Brightness keys and real radio |
+| AMD laptop, 2560×1600 at 1.6× | AMD selected, 1600×1000 logical size, two touchpads counted | mobile-amd fixture | Fractional scaling, suspend and resume |
+| AMD desktop, 1920×1080 | No laptop battery, internal backlight, trackpad, Wi-Fi or Bluetooth reported | desktop-amd fixture | External DDC and wired-only networking |
+| AMD and NVIDIA | AMD on battery, NVIDIA for a connected dock on card 10 with DP-12, 3440×1440 | hybrid-amd and hybrid-dock fixtures | Physical dock, hotplug and GPU power use |
+| Two AMD cards, 3840×2160 at 2× | Card with the panel first, 1920×1080 logical size | dual-amd fixture | Real 4K scaling and multi-GPU rendering |
+| NVIDIA-only portrait | Rotation gives 1080×1920, no suggestion to switch to Intel | portrait-nvidia and lid fixtures | Rotated pointer mapping and refresh rate |
+| Virtual GPU | Default rendering path at 1024×768 | vm fixture | Accelerated virtual graphics |
+| Monitor removal and lid | A short reconnect cancels recovery. Losing the last real monitor while closed restores the panel and requests a lock. Virtual outputs cannot cancel it | [Lua lid scenarios](../tests/hypr/test_clamshell.lua) | Real suspend, wake, lock timing and docks |
+| Panel brightness | Maps panel connectors to backlights, rejects ambiguous mappings | [controller fixtures](../tests/test_brightness_rescan.py) | Multi-panel hardware, permission errors and DDC |
+| Intel and NVIDIA laptop | Physical connector wiring and hybrid behavior on a Lenovo 83DV | [Earlier measurements](POWER-GPU.md) | Repeat with this candidate and other laptops |
+
+The [eight machine descriptions](../tests/hardware-profiles.json) drive [hardware tests](../tests/test_kuwai_hardware.py). They check the preview, logical geometry and Lua renderer choice. The desktop uses runtime services for actual controls. A missing service can also hide a control. The presence of a radio says nothing about pairing or connectivity.
+
+## Install and recovery
+
+| Scenario | Evidence and boundary |
+| --- | --- |
+| Signed Arch install | The earlier fresh container installed v0.2.1 in 19.5 s with packages present. An offline KVM guest with a local release source took 18.6 s to install and reached shell load at 31.4 s. The system copy used a test root. These times exclude package downloads. |
+| Preview and reinstall | Offline Arch sandbox, local signed v0.2.1, candidate wrapper. Preview left desktop files and test root untouched. Reinstall matched file hashes, modes and links. Shell and greeter loaded offscreen. |
+| Existing desktop and uninstall | Adding a pre-existing mpv config exposed a v0.2.1 failure. Its uninstaller left an include and two files. The candidate uninstaller restored the same fixture, including its file modes, an unrelated Hyprland entry, a relative link and a masked unit. Checkout, receipts, preferences and cache are deliberately retained. |
+| Interrupted setup | A private 8 MiB cache filled during a real Git transfer. No system copy was made. Package failure, a failed config copy and an unreadable or old Hyprland version use [installer fixtures](../tests/install/test_lifecycle.py). |
+| Upgrade | A container upgraded v0.2.0 to v0.2.1 with a rollback ref. [Disposable repositories](../tests/recovery/test_release_refs.py) cover loss of connection after release discovery and automatic recovery from a failed migration or shell startup. The shell restart is simulated. |
+| Overlay | [Earlier VM trial](OMARCHY.md#what-stage-1-showed-2026-11-30) used 4.6.0rc1. The 4.5.0 image shipped an older compositor. Stock login and recovery on the current release need another test. |
+
+The candidate changes are available in the development checkout. A tag installs its own installer and desktop. A new signed release still needs a fresh install, real system authorization, login, a failed upgrade, and uninstall on an independent machine.
+
+## Timing the installer
+
+The first two-run comparison was inconclusive. The original install took 10.85 s and the changed one 12.06 s, then changing the order produced first installs of 25 and 57 s under load. A repeat used separate fresh homes, no network or session bus, identical base trees, the same installed dependencies and a wallpaper already present. Only the installer, home linker and receipt helper varied. The baseline was the parent of `eeb1934e`. The final installer was `fadb8934`. Each trial immediately repeated the install in the same home.
+
+| Local checkout, four trials per version | Before | Candidate |
+| --- | --- | --- |
+| First install, elapsed seconds | 15.69, 19.61, 18.99, 12.61 | 6.54, 8.56, 4.45, 5.72 |
+| Median elapsed, first install | 17.34 s | 6.13 s |
+| Median user + system CPU, first install | 14.01 s | 5.40 s |
+| Median elapsed, reinstall | 2.91 s | 1.30 s |
+
+The order was candidate, baseline, baseline, candidate, baseline, candidate, candidate, baseline. The slowdown did not reproduce. The new code batches service records and links and avoids starting Python separately for every home file. These are local checkout timings on one busy machine. The signed path also fetches and verifies a tag, and may need packages and authorization.

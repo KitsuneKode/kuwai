@@ -32,6 +32,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -54,24 +55,37 @@ class Store:
         self.dir = self.state / "original"
         self.file = self.dir / "manifest.json"
         try:
+            if self.dir.is_symlink() or self.file.is_symlink() or (self.dir / "files").is_symlink():
+                raise ValueError
             self.data = json.loads(self.file.read_text())
-        except (OSError, ValueError):
+            if not isinstance(self.data, dict) or not all(isinstance(self.data.get(k), dict) for k in ("paths", "units")):
+                raise ValueError
+        except FileNotFoundError:
             root = self.state / "backup"
             self.data = {"paths": {}, "units": {}, "legacy": root.is_dir() and any(root.glob("*/MANIFEST"))}
+        except (OSError, ValueError):
+            sys.exit("Cannot read the backup record. The record was left intact. Repair it before retrying.")
 
     def save(self):
-        self.dir.mkdir(parents=True, exist_ok=True)
-        tmp = self.file.with_suffix(".tmp")
-        tmp.write_text(json.dumps(self.data, indent=1, sort_keys=True))
-        os.replace(tmp, self.file)
+        self.dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=self.dir) as stage:
+            tmp = Path(stage) / self.file.name
+            tmp.write_text(json.dumps(self.data, indent=1, sort_keys=True))
+            tmp.chmod(0o600)
+            os.replace(tmp, self.file)
 
     def keep(self, src):
         """Save a copy of a file's bytes; returns its name under files/."""
         files = self.dir / "files"
-        files.mkdir(parents=True, exist_ok=True)
-        name = str(len(list(files.iterdir())) + 1)
-        shutil.copy2(src, files / name, follow_symlinks=True)
-        return name
+        files.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=files, delete=False) as saved:
+            path = Path(saved.name)
+        try:
+            shutil.copy2(src, path)
+        except OSError:
+            path.unlink(missing_ok=True)
+            raise
+        return path.name
 
     def legacy(self, path):
         """The oldest legacy backup of `path`: ('absent'|'copy', Path) or None
@@ -112,6 +126,7 @@ class Store:
         else:
             sys.exit(f"{path} is neither a file nor a link; not replacing it")
         rec["installed"] = None
+        rec["before"] = fingerprint(p)
         self.data["paths"][path] = rec
         self.save()
 
@@ -121,10 +136,14 @@ class Store:
             self.data["paths"][path]["installed"] = fingerprint(path)
             self.save()
 
-    def edited(self, path):
+    def changed(self, path, now=None):
         rec = self.data["paths"].get(str(Path(path).absolute())) or {}
-        now = fingerprint(path)
-        sys.exit(0 if rec.get("installed") and now != rec["installed"] and now != ["absent"] else 1)
+        now = now or fingerprint(path)
+        expected = rec.get("installed") or rec.get("before")
+        return expected is not None and now != expected and now != ["absent"]
+
+    def edited(self, path):
+        sys.exit(0 if self.changed(path) else 1)
 
     def original(self, rec):
         if rec["kind"] == "absent":
@@ -137,12 +156,12 @@ class Store:
     def manages(self, path):
         sys.exit(0 if str(Path(path).absolute()) in self.data["paths"] else 1)
 
-    def unit(self, name):
+    def unit(self, name, bus=None):
         if name in self.data["units"]:
             return
         if self.data.get("legacy"):
             state = "unknown"
-        elif user_bus():
+        elif (user_bus() if bus is None else bus):
             r = subprocess.run(["systemctl", "--user", "is-enabled", name], capture_output=True, text=True)
             state = "enabled" if r.stdout.strip() == "enabled" else "disabled"
         else:
@@ -150,14 +169,31 @@ class Store:
         self.data["units"][name] = state
         self.save()
 
+    def link(self, src, dst):
+        dst = Path(dst)
+        if dst.is_symlink() and os.readlink(dst) == str(src):
+            return
+        self.remember(dst)
+        edited = self.changed(dst)
+        target = dst.with_name(dst.name + ".kuwai-new") if edited else dst
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=dst.parent) as stage:
+            tmp = Path(stage) / "link"
+            tmp.symlink_to(src)
+            os.replace(tmp, target)
+        if edited:
+            print(f"  • Kept your changes to {dst}. The new link is at {target}.")
+        else:
+            self.installed(dst)
+            print(f"  ✓ {dst.name} → {src}")
+
     def restore_one(self, path):
         path = str(Path(path).absolute())
         rec = self.data["paths"].get(path)
         if not rec:
             print(f"  • {path}: kuwai has no record of what was there before; left as it is")
             return 1
-        now = fingerprint(path)
-        if rec.get("installed") and now != rec["installed"] and now != ["absent"]:
+        if self.changed(path):
             print(f"  • conflict: {path} changed since kuwai installed it; kept as it is")
             return 1
         put_back(Path(path), rec, self.dir / "files")
@@ -188,7 +224,7 @@ class Store:
             now = fingerprint(p)
             if now == self.original(rec):
                 continue
-            if rec.get("installed") and now != rec["installed"] and now != ["absent"]:
+            if self.changed(path, now):
                 conflicts += 1
                 where = f" (the original is saved at {(self.dir if dry else done) / 'files' / rec['saved']})" if rec["kind"] == "file" else ""
                 say(f"  • conflict: {path} changed since kuwai installed it; kept as it is{where}")
@@ -274,7 +310,7 @@ def set_unit(name, on, bus):
         missing = "not found" in (r.stderr or "") or "does not exist" in (r.stderr or "")
         return missing and not on
     if on:
-        return False
+        return bool(wanted_links(name))
     for link in wanted_links(name):
         link.unlink(missing_ok=True)
     return True
@@ -283,29 +319,29 @@ def set_unit(name, on, bus):
 def put_back(p, rec, files):
     """Make `p` what `rec` says, replacing whatever is there (never writing through a link)."""
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_name(f".{p.name}.kuwai-restore")
-    if tmp.exists() or tmp.is_symlink():
-        tmp.unlink()
     kind = rec["kind"]
     if kind == "absent":
         if p.is_symlink() or p.is_file():
             p.unlink()
         return
-    if kind == "link":
-        os.symlink(rec["target"], tmp)
-    elif kind == "file":
-        shutil.copy2(files / rec["saved"], tmp)
-        os.chmod(tmp, rec.get("mode", 0o644))
-    elif kind == "copy":
-        shutil.copy2(rec["src"], tmp)
-    os.replace(tmp, p)
+    with tempfile.TemporaryDirectory(dir=p.parent) as stage:
+        tmp = Path(stage) / p.name
+        if kind == "link":
+            os.symlink(rec["target"], tmp)
+        elif kind == "file":
+            shutil.copy2(files / rec["saved"], tmp)
+            os.chmod(tmp, rec.get("mode", 0o644))
+        elif kind == "copy":
+            shutil.copy2(rec["src"], tmp)
+        os.replace(tmp, p)
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--state", required=True)
-    ap.add_argument("cmd", choices=["remember", "installed", "edited", "manages", "unit", "restore", "restore-one"])
+    ap.add_argument("cmd", choices=["remember", "installed", "edited", "manages", "unit", "units", "links", "restore", "restore-one"])
     ap.add_argument("arg", nargs="?")
+    ap.add_argument("more", nargs="*")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
     s = Store(a.state)
@@ -313,10 +349,25 @@ def main():
         sys.exit(s.restore(a.dry_run))
     if not a.arg:
         ap.error(f"{a.cmd} needs an argument")
+    if a.cmd == "links":
+        args = [a.arg, *a.more]
+        if len(args) % 2:
+            ap.error("links expects source and destination pairs")
+        for src, dst in zip(args[::2], args[1::2]):
+            s.link(src, dst)
+        return
+    if a.cmd == "units":
+        bus = user_bus()
+        for name in [a.arg, *a.more]:
+            s.unit(name, bus)
+        return
     if a.cmd == "restore-one":
         sys.exit(s.restore_one(a.arg))
     getattr(s, a.cmd)(a.arg)
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except OSError as error:
+        sys.exit(f"Could not finish recording or restoring files ({error.strerror}). Existing backups are kept. Check free space and permissions before retrying.")

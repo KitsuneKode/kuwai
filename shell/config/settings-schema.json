@@ -2100,9 +2100,9 @@
     {
       "page": "power",
       "label": "Drawn by",
-      "detail": "Which GPU draws the screens: Automatic, Intel or NVIDIA, from the next login",
+      "detail": "Choose automatic, integrated or NVIDIA graphics for your next login",
       "group": "Graphics",
-      "words": "gpu graphics card drawn by nvidia intel hybrid docked renderer render prime"
+      "words": "gpu graphics card drawn by nvidia intel amd hybrid docked renderer render prime"
     },
     {
       "page": "power",

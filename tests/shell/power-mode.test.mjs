@@ -9,7 +9,7 @@ test('where the laptop is: battery wins, then an external screen, else plugged i
   expect(P.situation({ onBattery: false, external: false })).toBe('balanced');
   expect(P.hasExternal(['eDP-1', 'DP-3'])).toBe(true);
   expect(P.hasExternal(['eDP-1'])).toBe(false);
-  expect(P.hasExternal(['eDP-1', 'HEADLESS-2', 'FALLBACK'])).toBe(false);
+  expect(P.hasExternal(['eDP-1', 'HEADLESS-2', 'FALLBACK', 'Virtual-1'])).toBe(false);
 });
 
 test('a new situation asks for its own mode, once', () => {
@@ -93,7 +93,7 @@ test('the NVIDIA card: asleep, awake but able to sleep, or stuck on', () => {
 
 test('the session file Hyprland writes at login, and a forged one', () => {
   const s = P.gpuSession('instance=abc\nprimary=nvidia\nprofile=docked\nmode=auto\nac=1\nnvidia_outputs=DP-3\nnvidia_pci=0000:01:00.0\n');
-  expect(s).toEqual({ profile: 'docked', primary: 'nvidia', mode: 'auto', nvidiaPci: '0000:01:00.0' });
+  expect(s).toEqual({ profile: 'docked', primary: 'nvidia', mode: 'auto', nvidiaPci: '0000:01:00.0', integrated: '' });
   const bad = P.gpuSession('profile=../../x\nnvidia_pci=../../../etc/passwd\n');
   expect(bad.profile).toBe('');
   expect(bad.nvidiaPci).toBe('');
@@ -124,4 +124,13 @@ test('the 80% charge limit is read from the helper, and only shown when the hard
   expect(P.limitDetail({ supported: true, enabled: true, once: false })).toMatch(/80%/);
   expect(P.limitDetail({ supported: true, enabled: false, once: true })).toMatch(/full this time/);
   expect(P.limitDetail({ supported: true, enabled: false, once: false })).toBe('Charges to 100%');
+});
+
+test('integrated graphics names come from the login record', () => {
+  const g = P.gpuSession('primary=amd\nprofile=battery\nigpu=amd\nnvidia_pci=0000:01:00.0');
+  expect(g.integrated).toBe('amd');
+  expect(P.gpuText(g.profile, g.primary)).toBe('AMD graphics');
+  expect(P.gpuText('balanced', 'none')).toBe('System default');
+  expect(P.gpuNext({mode:'igpu', onBattery:false, external:true})).toBe('balanced');
+  expect(P.gpuSession('igpu=bogus').integrated).toBe('');
 });

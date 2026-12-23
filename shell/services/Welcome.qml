@@ -42,6 +42,7 @@ Singleton {
         onLoaded: root.notes = W.notesFor(text(), root.version, 14)
     }
     onVersionChanged: if (changelog.loaded) notes = W.notesFor(changelog.text(), version, 14)
+    property bool tour: false
     property bool announced: false
     Timer {
         interval: 6000
