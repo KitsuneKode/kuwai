@@ -7,8 +7,8 @@
 /** @typedef {{ appIcon: string, apps: string[], brand: string, glyph: string }} Meta */
 /** @typedef {{ id: string, label: string, count: number }} ChipEntry */
 
-export const GROUP_ORDER = Object.freeze(["Launch", "Apps", "Shell", "Capture", "Windows", "Workspaces", "Columns", "Screens", "Media", "Dictation", "Hardware", "Pickers", "Theming", "Zoom", "Utilities", "Features", "Modes"]);
-export const CHIPS = Object.freeze(["All", "Launch", "Apps", "Shell", "Capture", "Windows", "Screens", "Workspaces", "Media", "Dictation", "Features", "Modes"]);
+export const GROUP_ORDER = Object.freeze(["Launch", "Apps", "Shell", "Capture", "Windows", "Workspaces", "Columns", "Screens", "Media", "Dictation", "Hardware", "Gestures", "Pickers", "Theming", "Zoom", "Utilities", "Features", "Modes"]);
+export const CHIPS = Object.freeze(["All", "Gestures", "Launch", "Apps", "Shell", "Capture", "Windows", "Screens", "Workspaces", "Media", "Dictation", "Features", "Modes"]);
 export const WS_KEEP = 3;
 
 /** @param {string | undefined} g @returns {number} */
@@ -39,7 +39,8 @@ export const SYNONYMS = Object.freeze([
     ["brightness", "brighter", "dimmer", "backlight"],
     ["monitor", "btop", "task manager", "htop"],
     ["screen", "screens", "monitor", "monitors", "display", "displays"],
-    ["launcher", "search", "spotlight", "run"]
+    ["launcher", "search", "spotlight", "run"],
+    ["gesture", "gestures", "trackpad", "touchpad", "swipe", "pinch", "mouse", "scroll"]
 ].map(c => Object.freeze(c)));
 
 const KEY_ALIAS = /** @type {Record<string, string>} */ ({
@@ -344,6 +345,15 @@ export function chipsOf(entries) {
 }
 
 export const ESSENTIALS = Object.freeze(["SUPER+CTRL+RETURN", "SUPER+SHIFT+BACKSPACE", "SUPER+CTRL+N", "SUPER+N", "SUPER+CTRL+SPACE", "SUPER+BACKSPACE", "SUPER+A", "SUPER+CTRL+A"]);
+export const STARTER = Object.freeze([
+    "SUPER+A", "SUPER+SLASH", "SUPER+T", "SUPER+E", "SUPER+SHIFT+B",
+    "SUPER+Q", "SUPER+W", "SUPER+F", "SUPER+SHIFT+F", "SUPER+TAB",
+    "ALT+TAB", "ALT+GRAVE", "SUPER+LEFT", "SUPER+RIGHT", "SUPER+UP", "SUPER+DOWN",
+    "SUPER+CTRL+LEFT", "SUPER+CTRL+RIGHT", "SUPER+CODE:10", "SUPER+S", "SUPER+O",
+    "SUPER+N", "SUPER+CTRL+N", "SUPER+SHIFT+N", "SUPER+CTRL+A", "SUPER+CTRL+SPACE",
+    "SUPER+CTRL+RETURN", "SUPER+SHIFT+BACKSPACE", "SUPER+V", "SUPER+P",
+    "SUPER+CTRL+I", "SUPER+L", "SUPER+BACKSPACE"
+]);
 const MOD_ALIAS = Object.freeze({ SUPER: "SUPER", WIN: "SUPER", LOGO: "SUPER", MOD4: "SUPER", META: "SUPER", CTRL: "CTRL", CONTROL: "CTRL", ALT: "ALT", MOD1: "ALT", SHIFT: "SHIFT" });
 const MOD_ORDER = Object.freeze(["SUPER", "CTRL", "ALT", "SHIFT"]);
 
@@ -380,6 +390,29 @@ export function essentialsOf(entries) {
     for (const id of ESSENTIALS) {
         const e = byId.get(id);
         if (e) out.push(Object.assign({}, e, { sub: String(e.group || "").split("|")[0], group: "Essentials", essential: true }));
+    }
+    return out;
+}
+
+/**
+ * Curated starter shortcuts (< 40) so a newcomer sees the essential daily keys
+ * first instead of all ~300 binds, following each bind's live chord.
+ * @template {Entry} T
+ * @param {T[]} entries @returns {(T & { starter: boolean })[]}
+ */
+export function starterOf(entries) {
+    /** @type {Map<string, T>} */
+    const byId = new Map();
+    for (const e of entries || []) {
+        if (e.kind && e.kind !== "bind") continue;
+        const id = e.aid || chordId(e.keys);
+        if (!byId.has(id)) byId.set(id, e);
+    }
+    /** @type {(T & { starter: boolean })[]} */
+    const out = [];
+    for (const id of STARTER) {
+        const e = byId.get(id);
+        if (e) out.push(Object.assign({}, e, { sub: String(e.group || "").split("|")[0], starter: true }));
     }
     return out;
 }
@@ -435,7 +468,7 @@ const ACTIONS = Object.freeze([
 const GROUP_GLYPH = /** @type {Record<string, string>} */ (Object.freeze({
     Launch: "rocket-launch", Apps: "squares-four", Shell: "command", Capture: "camera", Windows: "app-window",
     Workspaces: "stack", Columns: "columns", Screens: "monitor", Media: "play-circle", Dictation: "microphone",
-    Hardware: "cpu", Pickers: "list-magnifying-glass", Theming: "palette", Zoom: "magnifying-glass-plus",
+    Hardware: "cpu", Gestures: "hand-swipe-right", Pickers: "list-magnifying-glass", Theming: "palette", Zoom: "magnifying-glass-plus",
     Utilities: "wrench", Features: "toggle-right", Modes: "sliders-horizontal", Essentials: "star"
 }));
 const SUB_GLYPH = /** @type {Record<string, string>} */ (Object.freeze({

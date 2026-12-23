@@ -8,6 +8,7 @@ MouseArea {
     property string screenName: ""
     property bool upright: true
     property Item except: null
+    property bool volume: false
     property real sum: 0
     property string axis: ""
     acceptedButtons: Qt.NoButton
@@ -19,6 +20,7 @@ MouseArea {
         const touch = PanelSwipe.isTouchpadWheel(wheel.device ? wheel.device.type : 0, px.y, px.x, wheel.phase, ad.y, ad.x);
         rest.restart();
         if (!touch) {
+            if (volume && !Live.up && Math.abs(ad.y) >= Math.abs(ad.x)) { wheel.accepted = false; return; }
             if (except && except.visible && except.contains(except.mapFromItem(lw, wheel.x, wheel.y))) { wheel.accepted = false; return; }
             const raw = Math.abs(ad.x) > Math.abs(ad.y) ? ad.x : -ad.y;
             sum += (wheel.inverted || SessionState.mouseNatural ? -1 : 1) * raw;

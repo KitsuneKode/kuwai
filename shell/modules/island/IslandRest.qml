@@ -7,6 +7,7 @@ import qs.components
 import qs.services
 import "islandGestures.mjs" as IslandGestures
 import "panelSwipe.mjs" as PanelSwipe
+import "notchWheel.mjs" as NotchWheel
 
 Item {
     id: rest
@@ -761,13 +762,14 @@ Item {
             rest.bar.toggleNotchMenu();
         }
     }
-    Timer { id: wheelXReset; interval: 160; onTriggered: { restWheel.sum = 0; restWheel.sumX = 0; restWheel.axis = ""; restWheel.fired = false; } }
+    Timer { id: wheelXReset; interval: 160; onTriggered: { restWheel.sum = 0; restWheel.sumX = 0; restWheel.volAcc = 0; restWheel.axis = ""; restWheel.fired = false; } }
     LiveWheel {
         anchors.fill: parent
         z: 41
         enabled: !rest.agentMoment
         upright: false
         except: pills
+        volume: Settings.notchWheelVolume
         kind: rest.liveKind
         screenName: rest.bar.screenName
     }
@@ -780,13 +782,34 @@ Item {
         hoverEnabled: false
         property real sum: 0
         property real sumX: 0
+        property real volAcc: 0
         property string axis: ""
         property bool fired: false
-        onEnabledChanged: if (!enabled) { sum = 0; sumX = 0; axis = ""; fired = false; wheelXReset.stop(); }
+        onEnabledChanged: if (!enabled) { sum = 0; sumX = 0; volAcc = 0; axis = ""; fired = false; wheelXReset.stop(); }
         onWheel: wheel => {
             const devType = wheel.device ? wheel.device.type : 0;
             const touch = PanelSwipe.isTouchpadWheel(devType, wheel.pixelDelta.y, wheel.pixelDelta.x, wheel.phase, wheel.angleDelta.y, wheel.angleDelta.x);
-            if (!touch) { wheel.accepted = false; return; }
+            if (!touch) {
+                if (!Settings.notchWheelVolume || rest.pillsHovered || rest.overItem(pills, wheel.x, wheel.y)) {
+                    wheel.accepted = false;
+                    return;
+                }
+                const res = NotchWheel.wheelVolumeStep(volAcc, wheel.angleDelta.y, SessionState.mouseNatural);
+                volAcc = res.acc;
+                wheelXReset.restart();
+                wheel.accepted = true;
+                if (res.steps !== 0) {
+                    const sink = PwState.defaultSink;
+                    if (sink && sink.audio) {
+                        if (res.steps > 0) sink.audio.muted = false;
+                        sink.audio.volume = NotchWheel.nextVolume(sink.audio.volume, res.steps);
+                    } else {
+                        const pct = Math.abs(res.steps) * 5;
+                        Quickshell.execDetached(["wpctl", "set-volume", "-l", "1.5", "@DEFAULT_AUDIO_SINK@", pct + "%" + (res.steps > 0 ? "+" : "-")]);
+                    }
+                }
+                return;
+            }
             const phased = wheel.phase !== Qt.NoScrollPhase;
             if (wheel.phase === Qt.ScrollBegin) { sum = 0; sumX = 0; axis = ""; fired = false; }
             if (wheel.phase === Qt.ScrollEnd) { sum = 0; sumX = 0; axis = ""; fired = false; wheelXReset.stop(); wheel.accepted = false; return; }

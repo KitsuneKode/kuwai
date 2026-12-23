@@ -168,6 +168,8 @@ Singleton {
     readonly property string wallTransition: value("wallTransition")
     readonly property bool wallDayNight: value("wallDayNight")
     readonly property string searchEngine: value("searchEngine")
+    readonly property bool notchWheelVolume: value("notchWheelVolume")
+    readonly property bool macKeys: value("macKeys")
 
     function value(key) {
         if (root.values && Object.prototype.hasOwnProperty.call(root.values, key)) return root.values[key];

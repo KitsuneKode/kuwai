@@ -214,7 +214,7 @@ describe("the service", () => {
         scope.ask("a", "100:7"); scope.ask("a", "9:3");
         expect(asked.length).toBe(3);
         scope.ask("c", "");
-        expect(ran).toEqual([["/b/kuwai-procs", "--stop", "c"]]);
+        expect(ran).toEqual([["setpriv", "--pdeathsig", "TERM", "--", "/b/kuwai-procs", "--stop", "c"]]);
         scope.ask("c", ""); scope.stop("c", "", true, false);
         expect(ran.length).toBe(1);
     });
@@ -251,7 +251,7 @@ describe("the service", () => {
         expect([wrote, ran]).toEqual([["force\n"], []]);
         scope.stoppers = [];
         scope.force("a", "");
-        expect(ran).toEqual([["/b/kuwai-procs", "--stop", "a", "--confirmed", "--force"]]);
+        expect(ran).toEqual([["setpriv", "--pdeathsig", "TERM", "--", "/b/kuwai-procs", "--stop", "a", "--confirmed", "--force"]]);
     });
     test("under a pointer or a selection the rows stay; between, they settle every fifth reading", () => {
         const at = (/** @type {number} */ a, /** @type {number} */ b) => [unit("a", { cpu: a }), unit("b", { cpu: b })];

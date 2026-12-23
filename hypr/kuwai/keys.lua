@@ -1,12 +1,36 @@
 local K = require("kuwai.core")
 
-local M = { changed = {}, hidden = {}, overrides = {}, own = {}, fkeys = { "F7", "F8", "F9", "F10" } }
+local M = { changed = {}, hidden = {}, overrides = {}, own = {}, mac_handles = {}, fkeys = { "F7", "F8", "F9", "F10" } }
 
 function M.path()
 	return K.config_home .. "/kuwai/keys.tsv"
 end
 
 local mods = { SUPER = true, CTRL = true, ALT = true, SHIFT = true }
+
+local TERMINALS = {
+	kitty = true,
+	["com.mitchellh.ghostty"] = true,
+	ghostty = true,
+	foot = true,
+	footclient = true,
+	alacritty = true,
+	["org.wezfurlong.wezterm"] = true,
+	wezterm = true,
+	["org.kde.konsole"] = true,
+	konsole = true,
+	["org.gnome.console"] = true,
+	["org.gnome.terminal"] = true,
+	rio = true,
+	["dev.warp.warp"] = true,
+	["drop-term"] = true,
+	["float-term"] = true,
+	["kuwai-monitor"] = true,
+}
+
+function M.is_terminal(cls)
+	return TERMINALS[tostring(cls or ""):lower()] == true
+end
 
 function M.valid(keys)
 	if keys == "" then
@@ -59,6 +83,13 @@ function M.plain()
 	return M.plain_fkeys
 end
 
+function M.mac_enabled()
+	if M.mac_mode == nil then
+		M.mac_mode = K.setting("macKeys") == true
+	end
+	return M.mac_mode
+end
+
 local function copy(t)
 	local o = {}
 	for k, v in pairs(t or {}) do
@@ -82,8 +113,71 @@ local function allowed(e, dest)
 	return dest ~= "|SUPER+L" and not K.bind_spec[dest .. "#release"] and not (target and lock(target))
 end
 
+local function mac_send(normal_mods, normal_key, term_mods, term_key)
+	return function()
+		local w = hl.get_active_window and hl.get_active_window() or nil
+		if not w or not w.address then
+			return
+		end
+		local addr = "address:" .. w.address
+		if M.is_terminal(w.class) then
+			if term_key then
+				hl.dispatch(hl.dsp.send_shortcut({ window = addr, mods = term_mods, key = term_key }))
+			end
+			return
+		end
+		hl.dispatch(hl.dsp.send_shortcut({ window = addr, mods = normal_mods, key = normal_key }))
+	end
+end
+
+local function mac_switch(which)
+	return function()
+		K.alt_switch = "super"
+		hl.dispatch(hl.dsp.global("kuwai:switch-" .. which))
+	end
+end
+
+M.MAC_RELOCATE = {
+	{ aid = "SUPER+A", keys = "SUPER + space" },
+	{ aid = "SUPER+V", keys = "SUPER + ALT + V" },
+	{ aid = "SUPER+W", keys = "SUPER + ALT + X" },
+	{ aid = "SUPER+S", keys = "SUPER + ALT + Z" },
+	{ aid = "SUPER+C", keys = "SUPER + CTRL + ALT + C" },
+	{ aid = "SUPER+F", keys = "SUPER + CTRL + ALT + F" },
+	{ aid = "SUPER+T", keys = "" },
+	{ aid = "SUPER+TAB", keys = "" },
+	{ aid = "SUPER+SHIFT+TAB", keys = "" },
+	{ aid = "SUPER+Z", keys = "" },
+	{ aid = "SUPER+X", keys = "" },
+}
+
+M.MAC_EXTRA = {
+	{ keys = "SUPER + C", desc = "Copy (Mac key set)", action = mac_send("CTRL", "c", "CTRL SHIFT", "c") },
+	{ keys = "SUPER + V", desc = "Paste (Mac key set)", action = mac_send("CTRL", "v", "CTRL SHIFT", "v") },
+	{ keys = "SUPER + X", desc = "Cut (Mac key set)", action = mac_send("CTRL", "x", nil, nil) },
+	{ keys = "SUPER + Z", desc = "Undo (Mac key set)", action = mac_send("CTRL", "z", nil, nil) },
+	{ keys = "SUPER + SHIFT + Z", desc = "Redo (Mac key set)", action = mac_send("CTRL SHIFT", "z", nil, nil) },
+	{ keys = "SUPER + A", desc = "Select all (Mac key set)", action = mac_send("CTRL", "a", nil, nil) },
+	{ keys = "SUPER + S", desc = "Save (Mac key set)", action = mac_send("CTRL", "s", nil, nil) },
+	{ keys = "SUPER + F", desc = "Find (Mac key set)", action = mac_send("CTRL", "f", "CTRL SHIFT", "f") },
+	{ keys = "SUPER + T", desc = "New tab (Mac key set)", action = mac_send("CTRL", "t", "CTRL SHIFT", "t") },
+	{ keys = "SUPER + W", desc = "Close tab (Mac key set)", action = mac_send("CTRL", "w", "CTRL SHIFT", "w") },
+	{ keys = "SUPER + R", desc = "Reload (Mac key set)", action = mac_send("CTRL", "r", nil, nil) },
+	{ keys = "SUPER + Tab", desc = "Switch apps (Mac key set)", action = mac_switch("next") },
+	{ keys = "SUPER + SHIFT + Tab", desc = "Switch apps back (Mac key set)", action = mac_switch("prev") },
+	{ keys = "SUPER + CTRL + Q", desc = "Lock screen (Mac key set)", action = function() hl.exec_cmd(K.q(K.bin .. "/kuwai") .. " lock") end },
+}
+
+local function clear_mac_handles()
+	for i = #M.mac_handles, 1, -1 do
+		pcall(function() M.mac_handles[i]:remove() end)
+		M.mac_handles[i] = nil
+	end
+end
+
 function M.apply()
 	local changes, overrides, hidden = {}, {}, {}
+	local user_taken = {}
 	for _, o in ipairs(M.read()) do
 		local e = K.palette_index["|" .. K.chord(o.aid)]
 		local dest = o.keys ~= "" and K.bind_id(o.keys) or nil
@@ -97,6 +191,29 @@ function M.apply()
 			if dest then
 				local spec = K.bind_spec[e.id]
 				changes[dest] = { keys = o.keys, d = spec.d, opts = spec.opts }
+				user_taken[dest] = true
+			end
+		end
+	end
+	if M.mac_enabled() then
+		for _, r in ipairs(M.MAC_RELOCATE) do
+			local id = "|" .. K.chord(r.aid)
+			local e = K.palette_index[id]
+			if e and not overrides[id] then
+				local dest = r.keys ~= "" and K.bind_id(r.keys) or nil
+				if dest and (changes[dest] or user_taken[dest]) then
+					dest = nil
+				end
+				overrides[id] = dest and r.keys or ""
+				changes[id] = changes[id] or false
+				if dest then
+					local spec = K.bind_spec[id]
+					if spec then
+						changes[dest] = { keys = r.keys, d = spec.d, opts = spec.opts }
+					end
+				end
+			elseif not e and K.bind_spec[id] and not overrides[id] then
+				changes[id] = changes[id] or false
 			end
 		end
 	end
@@ -136,11 +253,23 @@ function M.apply()
 			staged[id] = b
 		end
 	end
+	clear_mac_handles()
 	for id in pairs(pending) do
 		if K.binds[id] then
 			K.binds[id]:remove()
 		end
 		K.binds[id] = staged[id]
+	end
+	if M.mac_enabled() then
+		for _, m in ipairs(M.MAC_EXTRA) do
+			local dest = K.bind_id(m.keys)
+			if not user_taken[dest] then
+				local ok, b = pcall(hl.bind, m.keys, m.action, { description = "[Mac] " .. m.desc })
+				if ok and b then
+					M.mac_handles[#M.mac_handles + 1] = b
+				end
+			end
+		end
 	end
 	M.changed, M.overrides, M.hidden = changes, overrides, hidden
 end
@@ -239,6 +368,11 @@ end
 
 function kuwai.fkeys(plain)
 	M.plain_fkeys = plain and true or false
+	return kuwai.keys_apply()
+end
+
+function kuwai.mac_keys(on)
+	M.mac_mode = on and true or false
 	return kuwai.keys_apply()
 end
 

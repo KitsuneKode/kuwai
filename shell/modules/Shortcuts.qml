@@ -15,6 +15,14 @@ Scope {
     id: root
     readonly property string fKeys: Settings.loaded ? Settings.fKeys : ""
     onFKeysChanged: if (fKeys) Hyprland.dispatch(fKeys === "plain" ? "kuwai.fkeys(true)" : "kuwai.fkeys(false)")
+    readonly property bool macKeys: Settings.loaded && Settings.macKeys
+    property bool macKeysSynced: false
+    onMacKeysChanged: {
+        if (!Settings.loaded) return;
+        if (!macKeysSynced && !macKeys) { macKeysSynced = true; return; }
+        macKeysSynced = true;
+        Hyprland.dispatch(macKeys ? "kuwai.mac_keys(true)" : "kuwai.mac_keys(false)");
+    }
     // The island's card from the keyboard (Island.cardKeys): only while one
     // shows; held (its timer paused) while the keyboard is on it.
     readonly property bool cardUp: Notifs.peek !== null || Moments.card !== null || Alerts.banner !== null

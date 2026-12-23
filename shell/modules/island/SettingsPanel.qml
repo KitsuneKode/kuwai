@@ -427,7 +427,7 @@ FocusScope {
                 width: parent.width
                 opacity: Theme.reduceMotion ? 1 : Math.max(0, Math.min(1, pageSpring.value))
                 transform: Translate { y: Theme.reduceMotion ? 0 : (1 - Math.max(0, Math.min(1, pageSpring.value))) * Theme.s2 }
-                sourceComponent: [accountPage, barPage, clockPage, notifPage, agentsPage, assistantPage, appearancePage, motionPage, keyboardPage, shortcutsPage, pointerPage, displaysPage, islandRestPage, dictationPage, soundPage, workspacesPage, powerPage, saverPage, timePage, clipboardPage, updatesPage, aboutPage][settings.current]
+                sourceComponent: [accountPage, barPage, clockPage, notifPage, agentsPage, assistantPage, appearancePage, motionPage, keyboardPage, shortcutsPage, pointerPage, inputPage, displaysPage, islandRestPage, dictationPage, soundPage, workspacesPage, powerPage, saverPage, timePage, clipboardPage, updatesPage, aboutPage][settings.current]
             }
         }
         ScrollFade { flickable: pageFlick }
@@ -580,6 +580,10 @@ FocusScope {
     Component {
         id: pointerPage
         SettingsPointerPage {}
+    }
+    Component {
+        id: inputPage
+        SettingsInputPage { settings: settings }
     }
     Component {
         id: displaysPage

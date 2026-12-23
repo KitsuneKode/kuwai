@@ -5,6 +5,7 @@
     "shell/modules/island/SettingsAppearancePage.qml",
     "shell/modules/island/SettingsKeyboardPage.qml",
     "shell/modules/island/SettingsPointerPage.qml",
+    "shell/modules/island/SettingsInputPage.qml",
     "shell/modules/island/SettingsDisplaysPage.qml",
     "shell/modules/island/SettingsIslandPage.qml",
     "shell/modules/island/SettingsPowerPage.qml",

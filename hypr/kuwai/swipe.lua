@@ -13,7 +13,7 @@ local function ms(e)
 end
 
 function M.slider(o)
-	local travel, sent, last = 0, 0, nil
+	local travel, sent, last, live = 0, 0, nil, false
 	local function flush(now)
 		local due = toward_zero(-travel / o.px) - sent
 		if due == 0 then
@@ -25,8 +25,15 @@ function M.slider(o)
 	return {
 		start = function()
 			travel, sent, last = 0, 0, nil
+			live = not o.allowed or o.allowed() == true
+			if live and o.on_start then
+				o.on_start()
+			end
 		end,
 		update = function(e)
+			if not live then
+				return
+			end
 			travel = travel + dy(e)
 			local now = ms(e)
 			if not last or now - last >= o.gap or now < last then
@@ -34,7 +41,13 @@ function M.slider(o)
 			end
 		end,
 		finish = function(e)
-			flush(ms(e))
+			if not live then
+				return
+			end
+			live = false
+			if not (e and e.cancelled) then
+				flush(ms(e))
+			end
 		end,
 	}
 end
@@ -44,6 +57,9 @@ function M.pull(o)
 	return {
 		start = function()
 			travel, speed, last, live = 0, 0, nil, o.allowed()
+			if live and o.on_start then
+				o.on_start()
+			end
 		end,
 		update = function(e)
 			if not live then

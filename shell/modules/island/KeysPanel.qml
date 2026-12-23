@@ -17,6 +17,7 @@ import qs.components
 import qs.components.ui as Ui
 import qs.services
 import "../../services/shortcutMeta.mjs" as SM
+import "../../services/inputCatalog.mjs" as InputCatalog
 import "../../services/readline.mjs" as Readline
 import "../../services/rowKeys.mjs" as RowKeys
 import "../../services/keynav.mjs" as Nav
@@ -27,15 +28,17 @@ FocusScope {
     focus: true
     implicitWidth: Theme.panelL
     implicitHeight: empty ? 64 + emptyState.implicitHeight + 2 * Theme.s5 + 47 : 580
-    readonly property bool empty: (loaded || failed) && items.length === 0 && query.trim() === ""
+    readonly property bool empty: (loaded || failed) && rawItems.length === 0 && query.trim() === ""
     property bool loaded: false
     property bool failed: false
     function retry() { loaded = false; failed = false; ask.running = true; }
 
-    property var items: []
+    property var rawItems: []
+    readonly property var gestureItems: rawItems.length ? InputCatalog.gesturePaletteEntries(SessionState.values, { notchWheelVolume: Settings.notchWheelVolume }) : []
+    readonly property var items: rawItems.concat(gestureItems)
     property bool runnable: true
     property string query: ""
-    property string chip: "All"
+    property string chip: "Starter"
     property bool wsOpen: false
     property int current: -1
     property var lastPointer: null
@@ -69,7 +72,7 @@ FocusScope {
             merged.push(c);
             if (e.kind === "bind" || !e.kind) byKey[k] = c;
         }
-        items = merged.map(e => {
+        rawItems = merged.map(e => {
             const parts = String(e.group || "Other").split("|");
             return {
                 id: e.id, kind: e.kind || "bind", group: parts[0], sub: parts.slice(1).join(" · "),
@@ -113,10 +116,21 @@ FocusScope {
     // ── Results ──────────────────────────────────────────────────────────
     // Browsing: everyday groups first, under headers, workspaces 4–10 folded.
     // Searching: best match first, each row tagged with its group.
-    readonly property var chips: SM.chipsOf(items)
+    readonly property var starterItems: SM.starterOf(rawItems)
+    readonly property var chips: {
+        const base = SM.chipsOf(items);
+        return starterItems.length ? [{ id: "Starter", label: "Starter", count: starterItems.length }].concat(base) : base;
+    }
     readonly property bool searching: query.trim() !== ""
     readonly property var rows: {
-        const ranked = SM.rank(items, query, chip);
+        if (!searching && chip === "Starter" && starterItems.length) {
+            const out = [];
+            out.push({ header: "Starter shortcuts (" + starterItems.length + ")" }, ...starterItems);
+            if (gestureItems.length) out.push({ header: "Gestures" }, ...gestureItems.slice(0, 6));
+            out.push({ id: "starter-all", kind: "more", group: "All", sub: "Browse every shortcut, feature and mode", text: "Show all shortcuts", count: items.length, open: false });
+            return out;
+        }
+        const ranked = searching && chip === "Starter" ? SM.rank(items, query, "All") : SM.rank(items, query, chip);
         const flat = !searching && chip === "All" ? SM.collapseWorkspaces(ranked, wsOpen) : ranked;
         if (searching) return flat;
         const out = [];
@@ -162,7 +176,9 @@ FocusScope {
     }
     function run(e) {
         if (!e || e.header) return;
+        if (e.id === "starter-all") { chip = "All"; return; }
         if (e.kind === "more") { keepMore = true; wsOpen = !wsOpen; return; }
+        if (e.kind === "gesture") { Island.openSettings("input"); return; }
         if (!runnable) return;
         Island.close();
         // Over Hyprland's socket (no process); ids are kuwai's own: b12, o:3, f:name, m:name.
@@ -206,7 +222,7 @@ FocusScope {
                 else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && pal.empty) pal.retry();
                 else if (ctrl && k === Qt.Key_E) pal.edit(pal.rows[pal.current]);
                 else if (k === Qt.Key_Return || k === Qt.Key_Enter) pal.run(pal.rows[pal.current]);
-                else if (k === Qt.Key_Escape) { if (text) text = ""; else if (pal.chip !== "All") pal.chip = "All"; else Island.back(); }
+                else if (k === Qt.Key_Escape) { if (text) text = ""; else if (pal.chip !== "Starter" && pal.chip !== "All") pal.chip = pal.starterItems.length ? "Starter" : "All"; else Island.back(); }
                 else if (!Readline.handleKey(field, event)) return;
                 event.accepted = true;
             }
@@ -426,7 +442,7 @@ FocusScope {
                 }
                 Item { visible: editBtn.visible; width: Theme.s1; height: 1 }
                 Repeater {
-                    model: row.modelData.kind === "bind" ? (row.modelData.caps || []) : []
+                    model: row.modelData.kind === "bind" || row.modelData.kind === "gesture" ? (row.modelData.caps || []) : []
                     KeyCap { required property var modelData; anchors.verticalCenter: parent.verticalCenter; text: modelData }
                 }
                 Label {

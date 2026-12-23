@@ -551,6 +551,7 @@ if K.feature("island_switcher") then
 	local HELD = {
 		alt = { [64] = true, [108] = true },
 		ctrl = { [37] = true, [105] = true, [133] = true, [134] = true },
+		super = { [133] = true, [134] = true },
 	}
 	hl.on("input.keyboard.key", function(code, _, state)
 		local held = K.alt_switch and HELD[K.alt_switch]
