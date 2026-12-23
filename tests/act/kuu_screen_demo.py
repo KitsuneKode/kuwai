@@ -29,24 +29,26 @@ class Conversation:
         self.path = path
         self.turn = 0
 
+    def events(self):
+        log = self.path / "sight.log"
+        for line in log.read_text().splitlines() if log.is_file() else ():
+            try:
+                yield json.loads(line)
+            except ValueError:
+                continue
+
     def wait(self, kind, turn):
         deadline = time.monotonic() + 15
-        log = self.path / "sight.log"
         while time.monotonic() < deadline:
-            for line in log.read_text().splitlines() if log.is_file() else ():
-                try:
-                    row = json.loads(line)
-                except ValueError:
-                    continue
+            for row in self.events():
                 if row.get("request_turn", row.get("turn")) != turn:
                     continue
-                if row.get("event") == "reply" and kind == "point":
-                    raise RuntimeError(f"Pointing declined. {row.get('line')}")
-                if row.get("event") == "expired":
-                    raise RuntimeError(row["line"])
+                if (row["event"] == "expired" or (row["event"] == "reply" and kind != "reply")
+                        or (kind == "dispatched" and row["event"] == "receipt")):
+                    raise RuntimeError(f"Expected {kind} for turn {turn}: {row['line']}")
                 if row.get("event") == kind:
                     if row["line"]:
-                        print("Kuu ", row["line"], flush=True)
+                        print(f"Kuu [{kind} request={turn} turn={row['turn']}]", row["line"], flush=True)
                     return row
             time.sleep(0.04)
         raise TimeoutError(f"No {kind} event for turn {turn}. Check the fixture's accessibility and OCR dependencies.")
@@ -94,14 +96,43 @@ class Conversation:
         return self.wait("point", self.turn)
 
 
-def replay(sid, model):
+def watch_across_workspaces(sid, session, button):
+    before = sandbox("hypr", sid, "activeworkspace")["data"]
+    assert before["id"] == button["workspace"] and before["monitor"] == button["monitor"]
+    session.ask("Watch my tests", "watching")
+    watch = session.turn
+    with (session.path / "minitest.log").open("a") as log:
+        log.write("17 runs, 42 assertions, ")
+        log.flush()
+        step = dict(action="workspace.go", args=dict(workspace=3, monitor=before["monitor"]))
+        request = json.dumps(dict(v=1, principal="owner-key", steps=[step]))
+        plan = sandbox("act", sid, "--stdin", request, "--", "plan", "-")
+        assert plan["exit"] == 0 and plan["out"][-1]["ok"], plan
+        result = sandbox("act", sid, "--", "apply", plan["out"][-1]["plan_id"])
+        assert result["exit"] == 0 and result["out"][-1]["ok"], result
+        after = sandbox("hypr", sid, "activeworkspace")["data"]
+        assert after["monitor"] == before["monitor"] and after["id"] != before["id"]
+        print(f"Hyprland {after['monitor']}: workspace {before['id']} -> {after['id']} during Minitest.", flush=True)
+        assert "Waiting for the next test summary" in session.ask("Build status", "reply")["line"]
+        log.write("1 failure, 1 error, 0 skips\n")
+    report = session.wait("build", watch)
+    assert report["turn"] == session.turn and report["speak"] is False
+    assert report["line"] == "Minitest reported 17 tests, 2 failed."
+    assert session.ask("How did the tests go?", "reply")["line"] == report["line"]
+    assert sandbox("hypr", sid, "activeworkspace")["data"]["id"] == after["id"]
+
+
+def replay(sid, model, autonomous=False):
     rt = sandbox_base_dir() / sid
     lease = sandbox("act", sid, "--", "lease", "grant", "agent:kuu-session", "--ttl", "180")
     if lease["exit"] != 0:
         raise RuntimeError("Could not grant isolated lease.")
-    sandbox("selftest", sid)
-    sandbox("input", sid, "move", "240", "200")
-    app = sandbox("launch", "--timeout", "8", sid, "--", "/usr/bin/python3", "-I", "tests/act/kuu_window.py")
+    if autonomous:
+        (rt / "minitest.log").write_text("2 runs, 4 assertions, 0 failures, 0 errors, 0 skips\n")
+    else:
+        sandbox("selftest", sid)
+        sandbox("input", sid, "move", "240", "200")
+    app = sandbox("launch", "--timeout", "24", sid, "--", "/usr/bin/python3", "-I", "tests/act/kuu_window.py")
     assert app["class"] == "kuu_window.py"
     session = Conversation(rt)
     session.ask("Watch for Firefox", "watching")
@@ -113,7 +144,8 @@ def replay(sid, model):
         point = session.ask("Show me the error", "point")
     assert point["source"] == "accessibility" and point["rect"]
     assert "yaml" in session.ask("Read it", "point")["line"]
-    assert "yaml" in session.ask("Prepare a fix request", "draft")["line"]
+    draft = session.ask("Prepare a fix request", "draft")
+    assert "yaml" in draft["line"] and draft["speak"] is False
     assert session.ask("Find artifact validation on screen", "point")["source"] == "ocr"
     session.ask("Tell me when tests passed appears", "watching")
     watch = session.turn
@@ -124,13 +156,35 @@ def replay(sid, model):
     assert len(button["rect"]) == 4 and all(abs(a-b) <= 2 for a, b in zip(button["rect"], bounds))
     sandbox("wait", sid, "--layer", "kuwai-kuu-point", "--timeout", "2")
     x, y, w, h = bounds
-    sandbox("input", sid, "move", str(app["at"][0]+x+w//2), str(app["at"][1]+y+h//2))
-    sandbox("input", sid, "click")
+    if autonomous:
+        session.ask("Retry the build and watch it", "dispatched")
+        retry_turn = session.turn
+        status = session.ask("Where were we?", "reply")["line"]
+        assert "Checking the result" in status and "Watching this window" in status
+        running = session.ask("Read this window", "reading")
+        assert running["source"] == "accessibility" and "Build running" in running["line"]
+        assert not any(row["event"] in ("receipt", "found") for row in session.events())
+    else:
+        sandbox("input", sid, "move", str(app["at"][0]+x+w//2), str(app["at"][1]+y+h//2))
+        sandbox("input", sid, "click")
+    (rt / "finish-retry").write_text("pass\n")
+    if autonomous:
+        receipt = session.wait("receipt", retry_turn)
+        assert receipt["status"] == "verified" and receipt["speak"] is False and receipt["turn"] == session.turn
+        assert session.ask("Retry the build", "reply")["line"].startswith("A retry is already used")
     session.wait("found", watch)
     assert "Tests passed" in session.ask("What changed?", "reading")["line"]
+    if autonomous:
+        watch_across_workspaces(sid, session, button)
     assert "firefox" in session.ask("Where were we?", "reply")["line"]
-    assert "yaml" in session.ask("Show my draft", "draft")["line"]
+    restored = session.ask("Show my draft", "draft")
+    assert restored["line"] == draft["line"] and restored["speak"] is False
     session.ask("Stop everything", "stopped")
+    if autonomous:
+        dispatches = [row["request_turn"] for row in session.events() if row["event"] == "dispatched"]
+        clicks = (rt / "retry-clicks").read_text().splitlines()
+        assert dispatches == [retry_turn] and clicks == ["clicked"], (dispatches, clicks)
+        print(f"Verified one AT-SPI dispatch (turn {retry_turn}), one GTK click and no second activation.")
 
 
 if __name__ == "__main__":
@@ -138,6 +192,7 @@ if __name__ == "__main__":
         sys.exit("Run without -O to enable fixture assertions.")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--speech-model", type=Path, help="Parakeet Unified directory for a synthetic interruption")
+    parser.add_argument("--autonomous", action="store_true", help="let Kuu activate the one permitted synthetic retry")
     args = parser.parse_args()
     model = args.speech_model.resolve(strict=True) if args.speech_model else None
     desktop = sandbox("start", "--worktree", str(ROOT), "--monitors",
@@ -147,7 +202,7 @@ if __name__ == "__main__":
         if (desktop["net"] is not False or Path(desktop["worktree"]) != ROOT
                 or sorted(names) != ["HEADLESS-1", "HEADLESS-2"]):
             raise RuntimeError("This demo requires two isolated headless outputs with networking disabled.")
-        replay(desktop["id"], model)
+        replay(desktop["id"], model, args.autonomous)
     finally:
         sandbox("stop", desktop["id"])
     print("Verified the control, changed result, independent watch and unsent draft.")

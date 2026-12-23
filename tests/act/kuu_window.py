@@ -66,10 +66,22 @@ row.pack_start(retry, False, False, 0)
 row.pack_start(Gtk.Button(label="View report"), False, False, 0)
 
 
-def retry_build(_):
+def finish_retry():
+    if not (rt / "finish-retry").exists():
+        return True
     heading.set_text("Build passed")
     stats.set_text("Tests    ·    Python 3.14    ·    0 failures")
     problem.set_text("Tests passed")
+    return False
+
+
+def retry_build(_):
+    with (rt / "retry-clicks").open("a") as clicks:
+        print("clicked", file=clicks)
+    heading.set_text("Build running")
+    stats.set_text("Tests    ·    Python 3.14")
+    problem.set_text("Retrying tests")
+    GLib.timeout_add(1500, finish_retry)
 
 
 def save_button(_, size):
@@ -86,8 +98,12 @@ proc = None
 
 def launch():
     global proc
-    proc = subprocess.Popen([sys.executable, "-I", "bin/kuwai-kuu", "--events", "--controls", "--screen", "--ocr", "--overlay"],
-                            stdin=subprocess.PIPE, stdout=log, stderr=log, text=True)
+    args = [sys.executable, "-I", "bin/kuwai-kuu", "--events", "--controls", "--screen",
+            "--ocr", "--overlay", "--retry-pid", str(os.getpid())]
+    build_log = rt / "minitest.log"
+    if build_log.is_file():
+        args.extend(["--build-log", str(build_log)])
+    proc = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=log, stderr=log, text=True)
     return False
 
 

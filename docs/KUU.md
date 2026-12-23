@@ -43,7 +43,7 @@ and click-through. The following phrases work with no language model.
 | Say | What Kuu does |
 | --- | --- |
 | “Read this window” | Reads a short selection of visible labels and text. Remembers text fingerprints for comparison. |
-| “What changed?” | Reports newly observed strings in the same view for up to two minutes. It cannot identify removed text, changed colors or animations. |
+| “What changed?” | Reports newly observed strings in the same view for up to two minutes. If text only disappeared, Kuu says so without naming it. It cannot compare colors or animations. |
 | “Show me the error” | Locates a diagnostic line. Explicit errors take priority over a generic failure heading. |
 | “Read it” or “point again” | Scans again and compares matches to the prior result. A changed match invalidates the reference. |
 | “Explain this error” | Recognizes a small set of common failures including Python imports, missing files, access denied and occupied ports. Other failures get an uncertainty response. |
@@ -51,11 +51,23 @@ and click-through. The following phrases work with no language model.
 | “Point at the Retry build button” | Marks a control by its accessible label. Say “find Save on screen” to prefer text over an app called Save. |
 | “The second one”, “the other one” | Selects among the same matches in visual reading order, up to five. References expire after 30 seconds. |
 | “Tell me when tests passed appears” | Checks this window every two seconds for up to two minutes. The first match produces a quiet text notification. “Stop watching the screen” cancels the check. A focus change ends it. |
+| “Which button would run this build again?” or “Which button opens the detailed results?” | Marks a single matching accessible control, such as “Retry build” or “View report”. If several match, ask for one by name. |
+| “What Python module is missing?” | Names the missing module when the accessible diagnostic identifies one. Also recognizes Node module errors. |
+
+With `--screen`, Kuu first checks accessible labels and diagnostics for these
+questions. A direct match needs neither pixels nor a model, even with `--vision`
+enabled. Kuu refuses “Which button deletes my project?” before capture.
+These rules cover specific English phrases, not arbitrary instructions.
+Pointing at “Retry build” does not run the build.
 
 [Screen session](../lib/kuwai_sight.py) binds the first desktop snapshot on
 speech onset. It checks the active address, PID, app class, title fingerprint,
 workspace, monitor, scale and geometry before accepting a result. A newer
 turn cancels the previous read. Window and T3 watches remain separate.
+Before reading pixels for OCR or vision, Kuu checks `hyprctl -j layers` and
+mapped windows so covering windows or notifications block capture, then
+re-reads accessibility after inference and drops the answer if the window
+changed. Identical OCR misses are cached for 12 seconds to skip repeat work.
 Marked control locations never become executable targets. Kuu cannot click,
 type, send a draft or approve a prompt on the strength of screen content.
 
@@ -67,19 +79,31 @@ type, send a draft or approve a prompt on the strength of screen content.
   an unresolved focus or a known sensitive dictation prevents reading.
   With `--events` or piped input, an existing unpaused `agent:kuu-session` lease must stay
   valid through the read. The interactive terminal and mic are owner inputs.
+- Screen text is quiet by default, even in duplex mode. Add `--read-aloud`
+  with `--screen` to let `--duplex` or `--speak` read eligible screen replies
+  aloud. Drafts and model answers stay silent. This does not redact the
+  terminal or JSON stream.
 - `--ocr` additionally permits a [Tesseract fallback](../lib/kuwai_kuu_ocr.py)
   if accessibility is safe but lacks the requested bounds or text. Requires
   grim, Pillow and Tesseract English. The capture is a rectangular region of
-  the display. Covering windows and popups may be visible in it. The image
-  travels through pipes and is never saved by Kuu. This does not bypass
-  inaccessible apps. Kitty and Electron windows without a usable accessibility
-  tree may be unavailable.
-- `--vision MODEL` enables “ask screen what does this diagram show?” with
-  [a local Ollama vision model](../lib/kuwai_kuu_vision.py). It uses the
-  loopback API on port 11434, checks the model's advertised capabilities
-  and rejects remote models and redirects. No tool calls are provided.
-  This switch permits the same region capture even without OCR. Model replies
-  are untrusted. They can be wrong. No model is installed by this feature.
+  the display. Covering windows and popups block capture when detected by the
+  layer and client check. The image travels through pipes and is never saved by
+  Kuu. This does not bypass inaccessible apps. Kitty and Electron windows
+  without a usable accessibility tree may be unavailable.
+- `--vision MODEL` allows a fallback for unresolved questions such as
+  “Ask screen what colour is the error line?” Without it, Kuu declines
+  questions it cannot answer from accessible text. The
+  [local Ollama helper](../lib/kuwai_kuu_vision.py) sends the question, up to
+  32 accessibility labels and a window image of at most `448x320` pixels to
+  the loopback API on port 11434. It checks the model's
+  advertised vision capability and rejects remote or cloud models. No tool calls
+  are provided. Every answer must cite one unique visible accessibility item
+  with bounds. Questions naming destructive actions (such as delete, remove,
+  pay, send or install), windows containing password or secret-like text, and
+  non-control evidence for button questions are rejected. Model replies stay
+  read-only, unspoken and untrusted. They can still be wrong, and small local
+  models can fail absent-control abstention or run slowly on CPU. No model is
+  installed by this feature.
 
 The terminal and JSON stream can contain screen text, including quoted
 diagnostics. Avoid recording them when viewing private content. Screen checks
@@ -102,9 +126,40 @@ Kuu rechecks target, focus and lease before dispatch, then reads the actual
 switch state. It only announces success when the new value is visible.
 A command that already reached the shell cannot be recalled.
 
+## One delegated build retry and test-log watch
+
+Two opt-in flags cover narrow developer workflows rather than general desktop
+control.
+
+- `--retry-pid PID` (requires `--screen` and an existing, unpaused
+  `agent:kuu-session` lease) lets [the retry controller](../lib/kuwai_kuu_retry.py)
+  and [button helper](../lib/kuwai_kuu_press.py) activate one visible
+  `Retry build` accessibility push button in that single process. Kuu binds the
+  PID to its `/proc/<pid>/stat` start time, requires a failed build heading with
+  no success line, re-resolves the exact button after clearing the AT-SPI cache
+  and marks the retry spent before dispatch. Say “Retry the build and watch it”
+  or “Rerun this build”. After dispatch, Kuu polls the same window for a
+  standalone positive pass line while rejecting negative or error text such as
+  “0 tests passed” or “No tests passed”. Any lock, focus change, lease change or
+  interruption produces an `unknown` receipt instead of claiming success.
+  A second retry in the same session is refused. This never clicks arbitrary
+  apps or arbitrary buttons.
+- `--build-log PATH` lets [the log watcher](../lib/kuwai_kuu_build.py) follow
+  an owner-selected regular file across workspaces without reading terminal
+  contents or launching a build. It opens the file with `O_NOFOLLOW`, checks
+  owner UID and inode identity on each poll, reads only newly appended bytes
+  from current EOF and stops if the file is replaced or truncated. Say “Watch my
+  tests”, “Stop watching my tests” or “How did the tests go” (“build status” or
+  “test status”). Supported final summary lines are Minitest (Rails), RSpec,
+  pytest and Bun. Completed summaries emit a quiet unspoken event and appear in
+  “Where were we?” for up to ten minutes while the session stays unlocked and
+  not screen sharing.
+
 ## Replay a changing screen in the sandbox
 
-From this checkout run `python -I tests/act/kuu_screen_demo.py`. The
+From this checkout run `python -I tests/act/kuu_screen_demo.py`. Append
+`--autonomous` to exercise the single permitted `--retry-pid` activation and
+verify that a second retry is refused. The
 [screen replay](../tests/act/kuu_screen_demo.py) creates a network-isolated
 two-display [sandbox](AGENT-OS.md), starts the [test app](../tests/act/kuu_window.py)
 and grants a short lease inside that sandbox. It feeds text events into the
@@ -183,6 +238,12 @@ Use `/quit` to exit. The following flags are independent unless noted.
 | Flag | Behavior |
 | --- | --- |
 | `--controls` | List open Kuwai settings and request a single approved boolean change. |
+| `--build-log PATH` | Follow newly appended Minitest, RSpec, pytest or Bun summaries in one owner-selected regular file across workspaces. |
+| `--retry-pid PID` | Authorize one `Retry build` AT-SPI button press in one running build app. Requires `--screen` and an active `agent:kuu-session` lease. |
+| `--screen` | Read active-window accessibility text and answer supported control and missing-module questions without a vision model. |
+| `--read-aloud` | Allow eligible screen text in spoken replies. Off by default. Requires `--screen`. |
+| `--ocr` | Allow unobscured window-region Tesseract OCR fallback. Requires `--screen`. |
+| `--vision MODEL` | Allow a read-only local Ollama fallback for unresolved screen questions. Requires `--screen`. |
 | `--overlay` | Requires the matching candidate shell running in that session. Only one marker writer may run. |
 | `--speak` | Uses interruptible local espeak-ng for foreground replies. |
 | `--duplex` | Hands-free conversation with continuous local speech detection, echo cancellation and interruptible playback. Requires an interactive terminal. |
@@ -235,8 +296,10 @@ before and after a take and has no continuous echo processing.
 
 ## Parity milestones
 
-The references below informed the design. No cross-product speed comparison
-has been measured.
+See [Kuu Parity and Evidence Report](KUU-PARITY.md) for the full eight-project
+comparison, weighted baseline score, reproducible benchmark plan and model
+training analysis. The references below informed the design. No cross-product
+speed comparison has been measured.
 
 | Reference behavior | Working here | Next acceptance test |
 | --- | --- | --- |
@@ -306,6 +369,31 @@ route in the output. A socket can appear before the model is loaded.
   back to a second model load while the daemon was still initializing. Always
   inspect which route served a take. These are individual trials under variable
   host load. Speed parity with a production assistant remains unmeasured.
+
+### Synthetic results on 21 December 2026
+
+- Running `python -I tests/act/kuu_screen_demo.py --autonomous`
+  (`replay5.log`) on the synthetic GTK 3 fixture verified one-shot
+  `Retry the build and watch it` activation, mid-flight status reporting,
+  verified transition to “Tests passed”, refusal of a second retry, “What
+  changed?” diffing, survival of the Firefox watch and unsent draft, and clean
+  “Stop everything” teardown. Inputs were text events on one GTK window.
+  `--build-log` has not yet been exercised in an end-to-end sandbox replay.
+- Probing local Ollama `qwen3.5:0.8b` (`545 MB`) on an RTX 4050 Laptop GPU
+  (`5821 MiB` total VRAM, `433–581 MiB` free) failed GPU loading with
+  `cudaMalloc failed: out of memory` on a `278.40 MiB` draft buffer (`gpu.log`,
+  `probe1.log`).
+- Temporary 100% CPU fallback runs on one synthetic window with six labels and
+  five questions took `21.603 s` median at a `768x512` cap (`probe2.log`) and
+  `7.144 s` median at a `448x320` cap (`probe3.log`). Both runs matched all four
+  present items and wrongly pointed to a visible item on the absent control
+  question “Which button deletes my project?” (label `2` then label `5` instead
+  of `0`). Those were raw model responses. The current
+  [grounding tests](../tests/act/test_kuu_ground.py) verify that `deletes`
+  triggers a refusal and that a proposed “Retry build” answer is rejected.
+  The [screen tests](../tests/act/test_kuu_sight.py) check that the question
+  leaves no selection and triggers neither capture nor inference, with or
+  without a model configured. This tests the guard, not model accuracy.
 
 ## Should we train a small model?
 

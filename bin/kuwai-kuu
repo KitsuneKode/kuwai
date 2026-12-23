@@ -19,6 +19,9 @@ import kuwai_act as act
 import kuwai_act_live as live
 import kuwai_kuu as kuu
 import kuwai_sight as sight
+from kuwai_kuu_retry import Retry
+from kuwai_kuu_build import Build
+import kuwai_kuu_doctor as doctor
 import kuwai_duplex as audio
 from kuwai_duplex import reap
 
@@ -254,14 +257,19 @@ async def run(args, library=None):
     executor = act.Executor(backend, act.Store(backend.state))
 
     def lease():
-        active = act.live_lease(executor.store, kuu.PRINCIPAL, backend.wall_ms())
-        return active.get("id") if active and not active.get("paused") else None
+        return kuu.session_lease(executor)
 
     owner_input = sys.stdin.isatty() and not args.events
     eyes = None
     if args.screen:
         eyes = sight.Sight(sight.Reader(backend.rt, args.ocr, args.vision, None if owner_input else lease))
-    session = kuu.Session(executor, output, args.navigate, t3=t3_counts, sight=eyes, settings=args.controls)
+    retry = Retry(args.retry_pid, lease) if args.retry_pid else None
+    build = None
+    if args.build_log:
+        build = Build(args.build_log, lambda: permitted(backend) and not sight.private_take(backend.rt),
+                      lease=None if owner_input else lease)
+    session = kuu.Session(executor, output, args.navigate, t3=t3_counts, sight=eyes, settings=args.controls,
+                          retry=retry, build=build, read_aloud=args.read_aloud)
     mic = Microphone(session, backend.rt, args.engine)
     loop = asyncio.get_running_loop()
     main = asyncio.current_task()
@@ -289,21 +297,36 @@ async def run(args, library=None):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        epilog=doctor.HELP_EXAMPLES,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        allow_abbrev=False,
+    )
+    parser.add_argument("--doctor", action="store_true",
+                        help="inspect local dependencies and conflicts without starting a session")
     parser.add_argument("--events", action="store_true", help="read speech events and emit JSON lines")
     parser.add_argument("--duplex", action="store_true", help="continuous listening with interruptible speech until stop or /quit")
     parser.add_argument("--mic", action="store_true", help="Enter to start and finish a local Voxtype turn")
     parser.add_argument("--engine", choices=("cohere", "parakeet"), help="local Voxtype engine for either microphone mode")
     parser.add_argument("--speak", action="store_true", help="speak foreground replies with espeak-ng")
     parser.add_argument("--controls", action="store_true", help="list open Kuwai settings and request approved switch changes")
+    parser.add_argument("--build-log", type=Path, help="follow new test summaries in an owner-selected regular file")
+    parser.add_argument("--retry-pid", type=int, help="authorize one named Retry build button in a trusted build app with a session lease")
     parser.add_argument("--screen", action="store_true", help="read the active window using accessibility on request")
+    parser.add_argument("--read-aloud", action="store_true",
+                        help="allow untrusted screen text in spoken replies with --screen (quiet by default)")
     parser.add_argument("--ocr", action="store_true", help="allow a window-region OCR fallback with --screen")
     parser.add_argument("--vision", metavar="MODEL", help="enable local Ollama image questions with --screen")
     parser.add_argument("--overlay", action="store_true", help="mark visible windows in the Kuwai shell")
     parser.add_argument("--navigate", action="store_true", help="allow focus with an existing agent:kuu-session lease")
     args = parser.parse_args()
-    if (args.ocr or args.vision) and not args.screen:
-        parser.error("--ocr and --vision require --screen")
+    if args.doctor:
+        return doctor.run(args, root=ROOT)
+    if args.retry_pid is not None and (not args.screen or args.retry_pid < 2):
+        parser.error("--retry-pid needs --screen and a running build app PID")
+    if (args.ocr or args.vision or args.read_aloud) and not args.screen:
+        parser.error("--ocr, --vision and --read-aloud require --screen")
     if args.mic and args.duplex:
         parser.error("choose either --mic or --duplex")
     if args.mic or args.duplex:

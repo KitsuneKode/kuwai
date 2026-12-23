@@ -24,6 +24,13 @@ def available(desk):
     return flags["locked"] is False and flags["share_active"] is False and bool(desk["monitors"])
 
 
+def session_lease(executor):
+    active = act.live_lease(executor.store, PRINCIPAL, executor.b.wall_ms())
+    if active and active.get("paused") is False and isinstance(active.get("id"), str):
+        return active["id"] or None
+    return None
+
+
 @dataclass(frozen=True)
 class Target:
     address: str
@@ -72,7 +79,12 @@ def focus(ex, target, origin, revoked):
 
 
 class Session:
-    def __init__(self, executor, emit, navigate=False, watch_seconds=600, t3=None, sight=None, settings=False):
+    def __init__(self, executor, emit, navigate=False, watch_seconds=600, t3=None, sight=None,
+                 settings=False, retry=None, build=None, read_aloud=False):
+        self.read_aloud = read_aloud
+        self.build = build
+        self.retry = retry
+        self.retry_lease = None
         self.settings = settings
         self.sight = sight
         self.ex = executor
@@ -100,6 +112,8 @@ class Session:
         self.closed = False
 
     def send(self, kind, line="", **data):
+        if data.get("untrusted") and (not self.read_aloud or self.muted):
+            data["speak"] = False
         self.emit(dict(event=kind, turn=self.turn, line=line, **data))
 
     def reply(self, line):
@@ -121,6 +135,11 @@ class Session:
         for _, timer in self.watches.values():
             timer.cancel()
         self.watches.clear()
+        if self.build:
+            self.build.stop()
+        if self.retry:
+            self.retry.cancel()
+            self.retry_lease = None
         if self.sight:
             self.sight.stop()
         self.cancel_tracker()
@@ -133,6 +152,10 @@ class Session:
     async def close(self):
         self.closed = True
         tasks = [t for t in (self.tracker, self.checking, self.foreground) if t]
+        if self.build and self.build.task:
+            tasks.append(self.build.task)
+        if self.retry and self.retry.task:
+            tasks.append(self.retry.task)
         if self.sight:
             tasks.extend(t for t in (self.sight.pin, self.sight.watch) if t)
         self.stop()
@@ -149,6 +172,8 @@ class Session:
         self.interrupt()
         self.revoked = threading.Event()
         self.listening = True
+        if self.retry:
+            self.retry_lease = self.retry.lease()
         if self.sight:
             self.sight.start(self.read)
         self.send("listening")
@@ -163,7 +188,11 @@ class Session:
             self.send("partial", words)
             return True
         self.listening = False
+        original = words
         words = re.sub(r"^(?:no|actually|wait(?! for\b))[, ]+", "", words)
+        if self.retry and words != original and self.retry.accepts(words):
+            self.reply("Ask directly to retry the build.")
+            return True
         words = re.sub(r"^((?:change|cancel) watch) (one|two|three|four|five|six|seven|eight)\b",
                        lambda m: m[1] + " " + str("one two three four five six seven eight".split().index(m[2]) + 1), words)
         words = re.sub(r"\bt(?: three| 3|3)(?: code)?\b", "t3", words)
@@ -174,6 +203,13 @@ class Session:
             self.reply("Muted." if self.muted else "Voice on.")
         elif words in ("quiet", "stop talking", "wait"):
             self.send("quiet", "Quiet. Watches are still running.")
+        elif self.build and words in ("watch my tests", "watch my build", "watch the tests", "tell me when the tests finish"):
+            self.build.start(self)
+        elif self.build and words in ("stop watching my tests", "stop watching my build"):
+            self.build.stop()
+            self.reply("Stopped watching the test log.")
+        elif self.build and words in ("how did the tests go", "build status", "test status"):
+            self.reply(self.build.status() or "No recent test report.")
         elif self.t3 and words in ("t3 status", "how is t3 doing", "check t3", "what is t3 doing"):
             self.foreground = asyncio.create_task(self.track(None, turn))
         elif self.t3 and words in ("tell me when t3 needs me", "tell me when t3 finishes"):
@@ -186,6 +222,10 @@ class Session:
             self.reply("Stopped watching T3.")
         elif words in ("status", "where were we", "what are you doing"):
             items = [f"{n}. Watching for {name}." for n, (name, _) in self.watches.items()]
+            if self.build and (report := self.build.status()):
+                items.append(report)
+            if self.retry and self.retry.last:
+                items.append(self.retry.last)
             if self.sight and self.sight.watch:
                 items.append("Watching this window.")
             if self.sight and self.sight.draft:
@@ -337,6 +377,11 @@ class Session:
         if not available(desk):
             self.stop()
             self.send("unavailable", "Desktop unavailable.")
+            return
+        if self.retry and self.sight and self.retry.accepts(words):
+            self.options = []
+            self.selected = self.sight.selection = None
+            await self.retry.begin(self, turn)
             return
         if self.settings and (request := controls.command(words)):
             if self.sight:

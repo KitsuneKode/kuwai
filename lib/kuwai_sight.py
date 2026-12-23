@@ -9,6 +9,7 @@ import sys
 import time
 
 import kuwai_desk as deskmod
+import kuwai_kuu_ground as ground
 from kuwai_duplex import convert
 
 HERE = Path(__file__).parent
@@ -71,6 +72,16 @@ def current(desk):
 
 def digest(value):
     return hashlib.sha256(value.encode()).digest()
+
+
+def capture_scale(win):
+    w, h = win.frame[2:]
+    return min(win.scale, (16000000 / (w*h)) ** 0.5)
+
+
+def pixel_size(win):
+    scale = capture_scale(win)
+    return round(win.frame[2]*scale), round(win.frame[3]*scale)
 
 
 def private_take(runtime):
@@ -161,6 +172,23 @@ class Reader:
         self.runtime = runtime
         self.pixels = pixels
         self.model = model
+        self.ocr_miss = None
+        self.answers = {}
+
+    def reset(self):
+        self.ocr_miss = None
+        self.answers.clear()
+
+    def recall(self, seen):
+        now = time.monotonic()
+        for k in [k for k, v in self.answers.items() if v[0] < now]:
+            del self.answers[k]
+        return self.answers.get(seen, (0, None))[1]
+
+    def remember(self, seen, doc):
+        while len(self.answers) >= 8:
+            del self.answers[next(iter(self.answers))]
+        self.answers[seen] = time.monotonic()+30, doc
 
     async def access(self, win):
         args = [sys.executable, "-I", str(HERE / "kuwai_kuu_atspi.py"), str(win.pid), *map(str, win.frame[2:])]
@@ -171,8 +199,17 @@ class Reader:
 
     async def capture(self, win):
         x, y, w, h = win.frame
-        scale = min(win.scale, (16000000 / (w*h)) ** 0.5)
+        scale = capture_scale(win)
         return await convert(["grim", "-s", str(scale), "-l", "1", "-g", f"{x},{y} {w}x{h}", "-"], timeout=2)
+
+    async def check_layers(self, win, desk):
+        for delay in (0, 0.08, 0.16):
+            if delay:
+                await asyncio.sleep(delay)
+            layers = json.loads(await convert(["hyprctl", "-j", "layers"], timeout=1))
+            if ground.unobscured(win, desk, layers):
+                return
+        raise Unavailable("Uncover the window before I read its pixels.")
 
     async def inspect(self, win, read, query, question=None):
         lease_id = self.lease() if self.lease else None
@@ -193,27 +230,65 @@ class Reader:
         flags = dict(desk["privacy"], secret_field=False, private_take=False)
         if not deskmod.screen_readable(flags):
             raise Unavailable(PRIVATE)
-        if question and not self.model:
-            raise Unavailable("Choose a local vision model to ask about images.")
-        needs_pixels = not items or (query and not any(i.rect for i in matches(items, query)))
-        if not question and not (self.pixels and needs_pixels):
-            return items, "accessibility"
+        secret = any(i.role == "password" or ground.SECRET.search(i.text) for i in items)
+        if question:
+            if secret:
+                raise Unavailable(PRIVATE)
+            grounded = ground.answer(question, items)
+            if grounded:
+                item, line = grounded
+                if not item:
+                    raise Unavailable(line)
+                return [Item(line, "answer", item.rect), item], "accessibility"
+            if not items:
+                raise Unavailable("I need a clear, supported on-screen reference.")
+            if not self.model:
+                raise Unavailable(ground.UNSEEN if ground.control(question)
+                                  else "Choose a local vision model to ask about images.")
+        else:
+            if key(query) in ground.SUCCESS:
+                return items, "accessibility"
+            needs_pixels = not items or (query and not any(i.rect for i in matches(items, query)))
+            if not (self.pixels and needs_pixels):
+                return items, "accessibility"
+            if secret:
+                raise Unavailable(PRIVATE)
+        await self.check_layers(win, desk)
         image = await self.capture(win)
-        await verify()
+        await self.check_layers(win, await verify())
         if not image.startswith(b"\x89PNG\r\n\x1a\n") or len(image) > 32 << 20:
             raise Unavailable("The window image wasn't usable.")
         if question:
-            raw = await convert([sys.executable, "-I", str(HERE / "kuwai_kuu_vision.py"), self.model],
-                                question.encode() + b"\n" + image, timeout=25)
-            answer = clean(raw.decode())[:800]
-            result = [Item(answer, "answer", None)]
+            candidates = items[:32]
+            seen = (win, key(question), hashlib.sha256(image).digest(), tuple(i.signature() for i in items))
+            doc = self.recall(seen)
+            if doc is None:
+                meta = {"question": question, "labels": [i.role + " " + i.text[:96] for i in candidates],
+                        "size": list(pixel_size(win))}
+                raw = await convert([sys.executable, "-I", str(HERE / "kuwai_kuu_vision.py"), self.model],
+                                    json.dumps(meta).encode() + b"\n" + image, timeout=25)
+                doc = json.loads(raw)
+                if not isinstance(doc, dict) or set(doc) != {"answer", "evidence"} or not isinstance(doc["answer"], str):
+                    raise ValueError
+                self.remember(seen, doc)
+            item = ground.evidence(question, candidates, doc, items)
+            if not item:
+                raise Unavailable("I couldn't tie that answer to one visible item.")
+            result = [Item(clean(doc["answer"])[:400], "answer", item.rect), item]
         else:
+            signature = (win, query, hashlib.sha256(image).digest())
+            if self.ocr_miss and signature == self.ocr_miss[0] and time.monotonic() < self.ocr_miss[1]:
+                return items, "accessibility"
             raw = await convert([sys.executable, "-I", str(HERE / "kuwai_kuu_ocr.py"), *map(str, win.frame[2:])],
                                 image, timeout=6)
             result = parse(json.loads(raw), win)
+            if query and not matches(result, query):
+                self.ocr_miss = signature, time.monotonic()+12
         await verify()
-        await self.access(win)
+        fresh = await self.access(win)
         await verify()
+        if fresh != items:
+            raise Unavailable(CHANGED)
         if not question and not matches(result, query) and matches(items, query):
             return items, "accessibility"
         return result, "vision" if question else "ocr"
@@ -226,6 +301,11 @@ def intent(words):
         return "diff", ""
     if words in ("read the error", "what failed", "what's the error", "what is the error", "show the error"):
         return "read", "error"
+    if words.startswith(("which button ", "what button ", "where should i ", "how can i ", "what does this ",
+                         "which control ")):
+        return "vision", words
+    if ground.missing(words):
+        return "vision", words
     if words.startswith("ask screen "):
         return "vision", words[11:]
     if words in ("draft a fix request", "prepare a fix request", "draft a fix request for this error"):
@@ -270,6 +350,7 @@ class Sight:
     def changed(self):
         self.generation += 1
         self.last = self.selection = None
+        self.reader.reset()
         self.stop_watch()
 
     def forget(self):
@@ -318,7 +399,12 @@ class Sight:
             async with asyncio.timeout(min(120, session.watch_seconds)):
                 while True:
                     items, source = await self.scan(session, token, query)
-                    if matches(items, query):
+                    hits = matches(items, query)
+                    if key(query) in ground.SUCCESS:
+                        hits = [i for i in hits if key(i.text) == key(query)]
+                        if any(ground.NEGATIVE.search(i.text) or ERROR.search(i.text) for i in items):
+                            hits = []
+                    if hits:
                         if self.watch is asyncio.current_task():
                             session.send("found", "The text appeared in the watched window.",
                                          source=source, request_turn=self.watch_turn)
@@ -370,7 +456,14 @@ class Sight:
                 return
             self.presenting = True
             if mode == "vision":
-                session.send("answer", items[0].text, source=source, untrusted=True, speak=not session.muted)
+                answer, item = items
+                speak = source == "accessibility" and not session.muted
+                if not item.rect:
+                    session.send("reading", answer.text, source=source, untrusted=True, speak=speak)
+                    return
+                self.selection = token, item.text, (item.signature(),), 0, time.monotonic()+30, "find"
+                session.send("point", answer.text, source=source, untrusted=True, speak=speak,
+                             evidence=item.text[:96], **win.point(item.rect))
                 return
             if not items:
                 session.reply("I couldn't read any text in this window.")
@@ -384,7 +477,8 @@ class Sight:
                         return
                     items = [i for i in items if digest(i.text) not in old[1]]
                     if not items:
-                        session.reply("I found no new text.")
+                        session.reply("Some text went away. Nothing new appeared." if old[1] - self.last[1]
+                                      else "I found no new text.")
                         return
                 line = " · ".join(i.text for i in items[:8])[:480]
                 session.send("reading", line, source=source, untrusted=True, speak=not session.muted)
