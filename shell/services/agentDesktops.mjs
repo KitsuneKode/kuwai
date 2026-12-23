@@ -25,6 +25,24 @@ export function read(text) {
     }
 }
 
+/** What else the list says: the agents a new desktop can open, and why the last start failed. @param {string} text @returns {{ startable: string[], failed: string, failedAt: number }} */
+export function extra(text) {
+    let d = null;
+    try { d = JSON.parse(text); } catch (e) { d = null; }
+    const failed = d && d.failed && typeof d.failed.message === "string" ? d.failed : null;
+    return {
+        startable: d && Array.isArray(d.startable) ? d.startable.filter((/** @type {any} */ x) => typeof x === "string" && /^[a-z0-9-]{1,32}$/.test(x)) : [],
+        failed: failed ? failed.message.slice(0, 200) : "", failedAt: failed ? Number(failed.at) || 0 : 0
+    };
+}
+
+/** While only watching: a key that means you want the desktop, not a move through the panel. @param {KeyPress} e @returns {boolean} */
+export function takesOver(e) {
+    if (e.ctrl || e.alt || e.meta) return false;
+    if (e.key === 16777220 || e.key === 16777221) return true;
+    return !!e.text && e.text.charCodeAt(0) >= 32 && e.text.charCodeAt(0) !== 127;
+}
+
 /** @param {string} agent @returns {string} */
 export function nameOf(agent) {
     const a = String(agent || "mcp");

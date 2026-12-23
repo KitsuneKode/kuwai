@@ -6,6 +6,7 @@ Intel/non-NVIDIA DRM render node via lib/kuwai_wl_host.py. Never touches the
 owner's live Hyprland compositor, live Quickshell, user/system bus, or dGPU.
 """
 import argparse
+import contextlib
 import hashlib
 import json
 import os
@@ -1378,6 +1379,60 @@ def _extract_layers(raw_layers):
     return out
 
 
+TAKEN_OVER = {"ok": False, "code": "person_has_it", "message": "the person took over"}
+
+
+def _generation(path="/run/k/generation"):
+    """Changes each time the person takes a desktop over; "" while nobody has."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)["id"]
+    except FileNotFoundError:
+        return ""
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def type_text(argv, text, env, timeout, interrupted):
+    """Types text, or stops in the middle of it when the person takes over (then the exit status is None)."""
+    with tempfile.TemporaryFile() as src, tempfile.TemporaryFile() as err:
+        src.write(text.encode())
+        src.seek(0)
+        proc = subprocess.Popen(argv, stdin=src, stdout=subprocess.DEVNULL, stderr=err, env=env)
+        end = time.monotonic() + timeout
+        try:
+            while True:
+                try:
+                    code = proc.wait(0.02)
+                    err.seek(0)
+                    return code, err.read(400).decode(errors="replace")
+                except subprocess.TimeoutExpired:
+                    if interrupted():
+                        return None, ""
+                    if time.monotonic() > end:
+                        raise
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+
+
+def leave_selection(text, home):
+    """The owner's selection as a file only this desktop's user can read; it goes when the desktop does."""
+    fd, tmp = None, ""
+    try:
+        fd, tmp = tempfile.mkstemp(prefix=".selection-", dir=home)
+        with os.fdopen(fd, "wb") as f:
+            f.write(text.encode())
+        os.replace(tmp, os.path.join(home, "selection.txt"))
+        return True
+    except OSError:
+        if tmp:
+            with contextlib.suppress(OSError):
+                os.unlink(tmp)
+        return False
+
+
 def _inner_main(sid, worktree_str):
     worktree = Path(worktree_str)
     rt = Path("/run/k")
@@ -1757,6 +1812,11 @@ def _inner_main(sid, worktree_str):
                 t0 = time.monotonic()
                 kind = req.get("kind")
                 min_x, min_y, bbox_w, bbox_h = _monitor_bbox(mons)
+                def taken_over():
+                    return "generation" in req and _generation() != req["generation"]
+
+                if taken_over():
+                    return dict(TAKEN_OVER)
                 if kind in ("text", "key"):
                     try:
                         seat_keyboard.plug()
@@ -1765,11 +1825,13 @@ def _inner_main(sid, worktree_str):
                 if kind == "text":
                     txt = str(req.get("text", ""))
                     try:
-                        r = subprocess.run(["/usr/bin/wtype", "-"], input=txt, env=c_env, capture_output=True, text=True, timeout=3.0 + len(txt) / 100)
+                        code, said = type_text(["/usr/bin/wtype", "-"], txt, c_env, 3.0 + len(txt) / 100, taken_over)
                     except subprocess.TimeoutExpired:
                         return {"ok": False, "code": "timeout", "message": "wtype timed out"}
-                    if r.returncode != 0:
-                        return {"ok": False, "code": "input_failed", "message": r.stderr.strip() or "wtype failed"}
+                    if code is None:
+                        return dict(TAKEN_OVER)
+                    if code != 0:
+                        return {"ok": False, "code": "input_failed", "message": said.strip() or "wtype failed"}
                     return {"ok": True, "via": "virtual-keyboard", "ms": round((time.monotonic() - t0) * 1000)}
                 if kind == "key":
                     chord = str(req.get("chord", ""))
@@ -1836,6 +1898,7 @@ def _inner_main(sid, worktree_str):
                             bbox_h,
                             duration_ms=int(req.get("ms", 300)),
                             button_name=req.get("button", "left"),
+                            stop=taken_over,
                         )
                     elif kind == "scroll":
                         sx = (float(req["x"]) - min_x) if req.get("x") is not None else None
@@ -1847,6 +1910,8 @@ def _inner_main(sid, worktree_str):
                     return {"ok": False, "code": "bad_input", "message": f"unknown input kind: {kind}"}
                 try:
                     steps = seat_pointer.run(pointer_action)
+                    if taken_over():
+                        return dict(TAKEN_OVER)
                     reply = {"ok": True, "via": "virtual-pointer", "ms": round((time.monotonic() - t0) * 1000)}
                     if kind == "drag":
                         reply["steps"] = steps
@@ -2062,14 +2127,8 @@ def _inner_main(sid, worktree_str):
 
             if op == "selection" and c_env.get("KUWAI_AGENT_DESKTOP") == "1":
                 text = req.get("text")
-                if isinstance(text, str) and 0 < len(text.encode()) <= 8192:
-                    try:
-                        with tempfile.NamedTemporaryFile(dir="/home/sbx", delete=False) as f:
-                            f.write(text.encode())
-                        os.replace(f.name, "/home/sbx/selection.txt")
-                        return {"ok": True}
-                    except OSError:
-                        pass
+                if isinstance(text, str) and 0 < len(text.encode()) <= 8192 and leave_selection(text, "/home/sbx"):
+                    return {"ok": True}
                 return {"ok": False, "code": "share_failed", "message": "Could not share the selection."}
 
             if op == "elements":

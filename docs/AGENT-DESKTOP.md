@@ -41,9 +41,14 @@ compositor on the integrated GPU's render node, session bus, virtual pointer and
   keyrings are checked by user, not by namespace, so the jail could link and read the owner's: seccomp refuses the
   keyring calls. A kernel that can't do the first gets no network; one that can't do the second gets no desktop.
 - **Bounds.** 2 CPUs, 2 GB, 1024 tasks; three desktops at most; stops after 20 minutes unused (2 hours at most) and after 12 hours in any case.
+- **An agent inside one.** `kuwai desktop agent NAME` (and the panel's button) opens an agent installed as a system package in a new
+  desktop, with nothing of the owner's: no files, no sign-ins. It works by itself there, so only 2 hours unused, or Stop, end it.
+- **Handing over text.** **Share selected text** shows how much is selected and, on a second press, saves it as `selection.txt` in the
+  desktop's own home (up to 8 KB, readable only there, gone when it stops). The text is a file, never typed, run or said to the agent.
 - **Ownership.** The agent's server holds a random key for each desktop it starts; another agent can't see, drive or stop
   it. A restarted agent of the same name can pick up one whose process is gone.
-- **Taking over.** While the owner holds it, the agent can neither look nor type, so a sign-in stays unseen. The
+- **Taking over.** A click, the wheel or a key on the picture takes it, as **Take over** does, and cuts off what the agent is
+  typing or dragging. While the owner holds it, the agent can neither look nor type, so a sign-in stays unseen. The
   hold ends with Esc, with the panel, or when the screen locks. The agent then has whatever was left signed in.
 
 ## Lock normally, keep the computer awake
@@ -65,4 +70,5 @@ choosing Sleep still sleep. The default is unchanged (`docs/IDLE.md`).
 
 `kuwai-sandbox-session scenario agent-desktop` opens an agent's desktop inside a sandbox through the real MCP server, watches it in
 the island, takes it over with a real pointer, locks the sandbox's screen, and then checks that the desktop still draws, takes typed text and can't reach the locked session.
+`tests/act/private_desktop.py` checks a real one: a takeover in the middle of a word, the shared file, and that a stop ends every process it started.
 `tests/test_agent_desktop.py` covers folders, ownership, the hold, the index and the installer.

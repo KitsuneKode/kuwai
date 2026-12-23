@@ -45,6 +45,9 @@ MAX_PAUSE_MS = 5000
 WATCH_EVERY_S = 0.6
 HELD_EVERY_S = 0.12
 VIEW_PREFIX = "agent-view-"
+SYSTEM_BIN = Path("/usr/bin")
+MAX_SELECTION = 8192
+AGENT_IDLE = "2h"
 SYSTEM_ROOTS = ("/etc", "/proc", "/sys", "/dev", "/run", "/boot", "/root", "/usr", "/var", "/opt", "/bin", "/lib", "/lib64", "/sbin")
 OPEN_SYSTEM = ("/var/tmp",)
 SHARED_ROOTS = ("/home", "/tmp", "/var/tmp", "/mnt", "/media", "/srv")
@@ -172,8 +175,19 @@ def generation(meta):
     return _json(meta / "generation").get("id", "")
 
 
-def refresh_index(env):
-    """What the shell shows: who has a desktop and since when. Never what is on it."""
+def system_agents():
+    """The agents a private desktop can open: it sees /usr and nothing of the owner's home."""
+    from kuwai_agent_registry import AGENTS
+    found = {}
+    for agent in AGENTS:
+        exe = next((p for p in (SYSTEM_BIN / cmd for cmd in agent["commands"]) if os.access(p, os.X_OK)), None)
+        if exe:
+            found[agent["id"]] = str(exe)
+    return found
+
+
+def refresh_index(env, failed=None):
+    """What the shell shows: who has a desktop and since when, and why the last start failed. Never what is on it."""
     base = base_dir(env)
     path = index_path(env)
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -181,7 +195,10 @@ def refresh_index(env):
         rows = [{"id": sid, "agent": st["owner"]["name"].removeprefix("agent:"), "folder": Path(st["folder"]).name if st.get("folder") else "",
                  "net": bool(st.get("net")), "since": int(st.get("created_at", 0)), "w": st["w"], "h": st["h"]}
                 for sid, _meta, st in live(base)]
-        _write_json(path, {"v": 1, "desktops": rows})
+        doc = {"v": 1, "desktops": rows, "startable": list(system_agents())}
+        if failed:
+            doc["failed"] = {"at": time.time(), "message": failed}
+        _write_json(path, doc)
     return rows
 
 
@@ -375,7 +392,7 @@ class Desktop:
                     continue
                 for _ in range(act.pop("count", 1)):
                     check()
-                    self._ask({"op": "input", **act}, timeout=5.0 + len(act.get("text", "")) / 50 + act.get("ms", 0) / 1000)
+                    self._ask({"op": "input", **act, **({} if self.person else {"generation": start})}, timeout=5.0 + len(act.get("text", "")) / 50 + act.get("ms", 0) / 1000)
             except DesktopError as exc:
                 exc.detail = (exc.detail + f"\n{n} of {len(checked)} actions were done.").strip()
                 raise
@@ -507,32 +524,44 @@ def png_content(data):
     return {"type": "image", "data": base64.b64encode(data).decode("ascii"), "mimeType": "image/png"}
 
 
-def selection():
+def selection(argv=("/usr/bin/wl-paste", "--primary", "--no-newline", "--type", "text")):
+    """The owner's selected text, read once and never more than one byte past the limit."""
+    data = b""
     try:
-        result = subprocess.run(["/usr/bin/wl-paste", "--primary", "--no-newline", "--type", "text"],
-                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=2)
-        if not result.returncode and 0 < len(result.stdout) <= 8192 and b"\0" not in result.stdout:
-            return result.stdout.decode()
-    except (OSError, UnicodeError, subprocess.TimeoutExpired):
+        with subprocess.Popen(argv, stdout=subprocess.PIPE, stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as proc:
+            late = threading.Timer(2, proc.kill)
+            late.start()
+            try:
+                data = proc.stdout.read(MAX_SELECTION + 1)
+            finally:
+                late.cancel()
+                if len(data) > MAX_SELECTION:
+                    proc.kill()
+        text = data.decode()
+        if proc.returncode == 0 and 0 < len(data) <= MAX_SELECTION and "\0" not in text:
+            return text
+    except (OSError, UnicodeError):
         pass
     raise DesktopError("no_selection", "Select up to 8 KB of plain text first.")
 
 
 def start_agent(env, name, network):
-    from kuwai_agent_registry import AGENTS
-    agent = next(a for a in AGENTS if a["id"] == name)
-    exe = next((Path("/usr/bin") / cmd for cmd in agent["commands"] if os.access(Path("/usr/bin") / cmd, os.X_OK)), None)
-    if not exe:
-        raise DesktopError("not_installed", "Install the system package for this agent first.")
-    key = secrets.token_hex(16)
-    info = start(env, name, key, net=network)
-    desk = Desktop(env, info["id"], key=key)
+    """A coding agent in a desktop of its own. It works by itself there, so only the longest idle time ends it."""
     try:
-        launched = desk.run(["kitty", "--config", "NONE", "--", str(exe)], 10)
-        if not launched["window"]:
-            raise DesktopError("not_ready", "The agent didn’t open.")
-    except BaseException:
-        desk.stop()
+        exe = system_agents().get(name)
+        if not exe:
+            raise DesktopError("not_installed", "Install the system package for this agent first.")
+        key = secrets.token_hex(16)
+        info = start(env, name, key, net=network, idle=AGENT_IDLE)
+        desk = Desktop(env, info["id"], key=key)
+        try:
+            if not desk.run(["kitty", "--config", "NONE", "--", exe], 10)["window"]:
+                raise DesktopError("not_ready", "The agent didn’t open.")
+        except BaseException:
+            desk.stop()
+            raise
+    except DesktopError as exc:
+        refresh_index(env, failed=exc.message)
         raise
     return info
 
@@ -576,7 +605,7 @@ def watch(env, sid, inp, outp):
                     if not item or time.monotonic() >= item[1]:
                         raise DesktopError("expired", "Select the text again.")
                     desk._ask({"op": "selection", "text": item[0]})
-                    say({"type": "shared"})
+                    say({"type": "shared", "chars": len(item[0])})
                 elif op == "input" and held(desk.meta):
                     desk.do(req.get("actions"))
                 elif op == "stop":
