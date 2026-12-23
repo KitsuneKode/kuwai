@@ -115,8 +115,10 @@ def diagnose(store, sinks, cards, devices, ports, usb_readable=True):
         past = max(old, key=lambda p: ports[p].get("seen", -1), default="")
         usb = devices.get(port, {})
         card = usb.get("card")
-        profiles = [c.get("active_profile") for c in cards if card is not None and
-                    str((c.get("properties") or {}).get("api.alsa.card", (c.get("properties") or {}).get("alsa.card"))) == card]
+        matched_cards = [c for c in cards if card is not None and
+                         str((c.get("properties") or {}).get("api.alsa.card", (c.get("properties") or {}).get("alsa.card"))) == card]
+        profiles = [c.get("active_profile") for c in matched_cards]
+        card_name = next((str(c.get("name") or "") for c in matched_cards if c.get("name")), "")
         host = (port or past).rpartition(".")[0]
         if any(base(n) == base(name) for n in sinks or {}):
             state, hint = "ready", "Available in Sound. Choose it to switch."
@@ -149,7 +151,7 @@ def diagnose(store, sinks, cards, devices, ports, usb_readable=True):
         resets = ports.get(host, {}).get("disconnects", 0)
         key = hashlib.md5(base(name).encode(), usedforsecurity=False).hexdigest()
         rows.append({"index": index, "deviceKey": key, "title": title, "state": state, "detail": hint, "sharesHid": shares_hid,
-                     "port": port, "lastPort": past, "hubDisconnects": resets})
+                     "port": port, "lastPort": past, "hubDisconnects": resets, "cardName": card_name})
     return rows
 
 
