@@ -217,7 +217,7 @@ FocusScope {
                             title: note.title
                             detail: Calendar.syncing ? "Syncing…" : note.detail
                             tone: note.severe ? Theme.red : Theme.orange
-                            action: Calendar.syncing ? "" : "Retry"
+                            action: Calendar.syncing ? "" : "Sync again"
                             onActed: Calendar.retry()
                         }
                     }

@@ -40,7 +40,7 @@ Singleton {
     function ownerStarted(code) {
         if (root.attemptOwner !== (Settings.idleOwner === "hypridle" ? "hypridle" : "shell")) { reconcileOwner(); return; }
         if (code !== 0) {
-            root.ownerError = "Idle handoff failed; shell protection remains active. Retry or check hypridle.service.";
+            root.ownerError = "hypridle didn't take over, so kuwai still dims and locks. Pick it again to hand over.";
             root.confirmedOwner = "shell";
             return;
         }
@@ -50,7 +50,7 @@ Singleton {
     function ownerChecked(code) {
         if (Settings.idleOwner !== "hypridle") { root.confirmedOwner = "shell"; reconcileOwner(); return; }
         if (code === 0) { root.confirmedOwner = "hypridle"; root.ownerError = ""; }
-        else { root.confirmedOwner = "shell"; root.ownerError = "hypridle is unavailable; shell protection is active. Retry or check its service."; }
+        else { root.confirmedOwner = "shell"; root.ownerError = "hypridle isn't running, so kuwai still dims and locks. Start it, then pick it again."; }
     }
     Process { id: ownerCommand; onExited: (code, status) => root.ownerStarted(code) }
     Process {

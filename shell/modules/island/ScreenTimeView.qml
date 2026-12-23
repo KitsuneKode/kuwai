@@ -297,7 +297,7 @@ FocusScope {
                     icon: "warning-circle"
                     title: "Can't read screen time"
                     detail: "Your screen time history isn't available right now."
-                    action: "Try again"
+                    action: "Read it again"
                     onActed: ScreenTime.retry()
                 }
             }

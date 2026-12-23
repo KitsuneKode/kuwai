@@ -28,7 +28,7 @@ Column {
         icon: "warning"
         title: "Couldn't read your screens"
         detail: ""
-        action: "Try again"
+        action: "Read screens again"
         onActed: { Display.screenConfigsRead = false; dpCol.load(); }
     }
     Repeater {

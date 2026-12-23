@@ -120,7 +120,7 @@ Item {
             visible: cv.failed
             glyph: "\u{f0026}"
             title: "The disk couldn't be read"
-            action: "Try again"
+            action: "Read the disk again"
             onActed: cv.load(true)
         }
 

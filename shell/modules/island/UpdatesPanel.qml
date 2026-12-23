@@ -171,7 +171,7 @@ FocusScope {
                     anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                     kind: "quiet"
                     icon: "arrows-clockwise"
-                    label: Updates.checking ? "Checking for updates" : up.checkFailed ? "Retry the check (R)" : "Check again (R)"
+                    label: Updates.checking ? "Checking for updates" : up.checkFailed ? "Check for updates again (R)" : "Check again (R)"
                     busy: Updates.checking
                     onClicked: Updates.check()
                 }
@@ -182,7 +182,7 @@ FocusScope {
                 icon: "warning"; tone: Theme.red
                 title: "The check didn't finish"
                 detail: up.checkTrouble && up.checkTrouble !== "Couldn't read the update check" ? up.checkTrouble : ""
-                action: "Retry"
+                action: "Check again"
                 onActed: Updates.check()
             }
             UpdaterNotice {}

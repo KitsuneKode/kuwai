@@ -303,7 +303,7 @@ FocusScope {
             visible: usage.phase === "error"
             glyph: "\u{f0026}"
             title: "Usage can't be read right now"
-            action: "Retry"
+            action: "Read usage again"
             onActed: Limits.retry()
         }
 
@@ -737,7 +737,7 @@ FocusScope {
                 id: retry
                 visible: Limits.down
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                kind: "quiet"; text: "Retry"
+                kind: "quiet"; text: "Read again"; label: "Read usage again"
                 onClicked: Limits.retry()
             }
             Label {

@@ -488,7 +488,7 @@ FocusScope {
             icon: "keyboard"
             title: "No shortcuts to show"
             body: "Hyprland didn't list its key bindings."
-            actionLabel: "Try again"
+            actionLabel: "Read shortcuts again"
             onActionTriggered: pal.retry()
         }
     }

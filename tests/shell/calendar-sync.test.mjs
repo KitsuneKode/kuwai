@@ -97,9 +97,9 @@ describe("reading the status lines", () => {
 describe("the calendar panel", () => {
   const panel = read("shell/modules/island/CalendarPanel.qml");
 
-  test("shows each troubled calendar with Retry, and doesn't claim an empty day it couldn't read", () => {
+  test("shows each troubled calendar with a way to sync again, and doesn't claim an empty day it couldn't read", () => {
     expect(panel).toContain("model: Calendar.troubled");
-    expect(panel).toContain('action: Calendar.syncing ? "" : "Retry"');
+    expect(panel).toContain('action: Calendar.syncing ? "" : "Sync again"');
     expect(panel).toContain("onActed: Calendar.retry()");
     expect(panel).toContain("!Calendar.blind && dayList.dayEvents.length === 0");
     expect(src).toContain("root.accounts = Sync.syncOf(text);");

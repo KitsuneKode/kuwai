@@ -525,7 +525,7 @@ FocusScope {
                 : Kura.phase === "error" ? "It quit before answering."
                 : Kura.empty && Kura.scope !== "all" ? "They show up here once Shiori has read them."
                 : Kura.empty ? "Files you download and save show up here." : "Try fewer words, or remove a filter."
-            actionLabel: kura.failed ? "Try again" : Kura.phase !== "ready" ? "" : !Kura.empty ? "Clear search" : Kura.scope !== "all" ? "Show all" : ""
+            actionLabel: kura.failed ? "Start it again" : Kura.phase !== "ready" ? "" : !Kura.empty ? "Clear search" : Kura.scope !== "all" ? "Show all" : ""
             onActionTriggered: kura.failed ? Kura.tryAgain() : !Kura.empty ? Kura.clear() : Kura.setScope("all")
         }
     }
@@ -782,7 +782,7 @@ FocusScope {
             width: parent.width
             height: Theme.sp(22)
             clip: true
-            hints: kura.failed ? [["↩", "Try again"], ["esc", "Back"]]
+            hints: kura.failed ? [["↩", "Start it again"], ["esc", "Back"]]
                 : Theme.textScale >= 1.5
                 ? [["↩", "Open"], ["space", "Look"], ["esc", "Back"]]
                 : kura.recents ? [["↩", kura.sel && !kura.sel.onDisk ? "Copy" : "Open"], ["⇧↩", "Show in folder"], ["space", "Look"], ["⌥1–" + K.SCOPES.length, "Filter"], ["tab", kura.grid ? "List" : "Grid"], ["esc", "Back"]]

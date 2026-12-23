@@ -271,7 +271,7 @@ FocusScope {
                 glyph: "\u{f0026}"
                 title: "Can't read what's running"
                 detail: "Your apps' numbers aren't available right now."
-                action: "Try again"
+                action: "Read again"
                 onActed: Activity.retry()
             }
         }
@@ -495,8 +495,8 @@ FocusScope {
                             anchors { right: kidNums.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
                             height: Theme.sp(24); size: Theme.tCaption
                             kind: "secondary"
-                            text: kid.retry ? "Retry" : "Stop"
-                            label: (kid.retry ? "Retry stopping " : "Stop ") + kid.line.title
+                            text: kid.retry ? "Stop again" : "Stop"
+                            label: (kid.retry ? "Stop again: " : "Stop ") + kid.line.title
                             onClicked: Activity.endChild(row.key, kid.info.pid, kid.info.comm)
                         }
                     }

@@ -120,7 +120,7 @@ Column {
         width: sv.width
         glyph: "\u{f0026}"
         title: "Usage can't be read right now"
-        action: "Retry"
+        action: "Read usage again"
         onActed: sv.load()
     }
     Ui.EmptyState {

@@ -155,7 +155,7 @@ FocusScope {
             icon: "microphone"
             title: VoiceCommands.problem
             body: VoiceCommands.state === "missing" ? "They come with dictation's voice setup; once it's installed, they show here." : "Nothing was changed. Try again in a moment."
-            actionLabel: VoiceCommands.state === "missing" ? "" : "Try again"
+            actionLabel: VoiceCommands.state === "missing" ? "" : "Load commands again"
             onActionTriggered: VoiceCommands.load()
         }
     }

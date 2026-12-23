@@ -348,7 +348,7 @@ Flickable {
                 }
                 Ui.Button {
                     visible: picker.needsRender && KoiRender.state !== "rendering"
-                    text: KoiRender.state === "failed" ? "Retry render" : "Render loop"
+                    text: KoiRender.state === "failed" ? "Render again" : "Render loop"
                     onClicked: { picker.touched = true; KoiRender.start(); }
                     onChangeRequested: (value, details) => picker.refocus(details)
                 }

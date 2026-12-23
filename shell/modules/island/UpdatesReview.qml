@@ -158,7 +158,7 @@ Item {
         icon: "warning"; tone: Theme.red
         title: "Couldn't review this package"
         detail: reviewView.r ? (reviewView.r.error || "") : ""
-        action: "Retry"
+        action: "Review again"
         onActed: Updates.review(panel.pkg, true)
     }
 

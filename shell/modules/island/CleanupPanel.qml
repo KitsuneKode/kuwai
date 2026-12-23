@@ -241,7 +241,7 @@ FocusScope {
             visible: cp.phase === "error"
             icon: "warning"
             title: cp.error
-            action: "Try again"
+            action: "Check again"
             onActed: cp.load(true)
         }
 
