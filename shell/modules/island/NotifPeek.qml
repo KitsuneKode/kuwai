@@ -182,7 +182,7 @@ Item {
                 id: titleLine
                 width: parent.width; elide: Text.ElideRight
                 wrapMode: Text.Wrap; maximumLineCount: peek.lines
-                text: peek.item ? Notifs.titleForDisplay(peek.item) || peek.item.app : ""
+                text: peek.item ? Notifs.titleForDisplay(peek.item) || peek.item.app || "" : ""
                 size: Theme.tCallout; weight: Theme.wSemibold
             }
             Label {
