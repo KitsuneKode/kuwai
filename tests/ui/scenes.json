@@ -19577,6 +19577,19 @@
    ]
   },
   {
+   "id": "settings/displays-mirrored",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "props": {"initialPage": "displays"},
+   "late": [
+    ["Display","screenConfigsRead",true],
+    ["Display","screenConfigs",[
+     {"name":"HDMI-A-1","description":"Living room television with a very long name","size":"3840 × 2160","scale":2,"rate":60,"rates":[24,30,60],"profile":false,"changed":true,"place":"mirror"},
+     {"name":"eDP-1","description":"Built-in","size":"2560 × 1440","scale":1.33333,"rate":165,"rates":[60,165],"profile":false,"changed":false,"place":"extend"}
+    ]]
+   ]
+  },
+  {
    "id": "settings/displays-laptop",
    "name": "settings",
    "panel": "SettingsPanel",

@@ -666,6 +666,11 @@ FocusScope {
                     label: "Restart the shell"; detail: "Reloads everything; notifications stay"
                     Button { height: Theme.sp(30); size: Theme.tSub; text: "Restart"; onClicked: Quickshell.execDetached([settings.kuwai, "restart"]) }
                 }
+                SettingsRow {
+                    label: "Guided setup"; detail: "Sign-in screen, system tuning, feeds and wallpaper, one step at a time"
+                    Button { height: Theme.sp(30); size: Theme.tSub; text: "Open"; Accessible.name: "Open guided setup"
+                        onClicked: { Island.close(); Apps.run([Paths.bin + "/kuwai-term", "--title", "Guided setup", "--", settings.kuwai, "setup"]); } }
+                }
             }
             SettingsFileGroup { settings: settings }
             MachineGroups { width: parent.width }

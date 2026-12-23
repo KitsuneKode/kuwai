@@ -2064,6 +2064,17 @@
   ],
   "additionalRows": [
     {
+      "page": "about",
+      "label": "Guided setup",
+      "detail": "Sign-in screen, system tuning, feeds and wallpaper",
+      "group": "",
+      "words": "guided setup set up wizard first run onboarding login screen tuning start over",
+      "asks": [
+        "set up my computer",
+        "run setup again"
+      ]
+    },
+    {
       "page": "island",
       "label": "Top bar",
       "detail": "The island replaces Waybar; switch back any time",
@@ -2397,6 +2408,19 @@
       "detail": "Everyday shortcuts shown first in the shortcuts sheet",
       "group": "Mac key set",
       "words": "starter shortcuts learn basic beginner cheat sheet mac key set"
+    },
+    {
+      "page": "displays",
+      "label": "Arrangement",
+      "detail": "Put a second screen left or right, or show the same picture",
+      "group": "",
+      "words": "arrangement mirror duplicate extend second screen projector tv position left right",
+      "asks": [
+        "mirror my screen",
+        "duplicate the screen",
+        "extend the display",
+        "second monitor on the left"
+      ]
     },
     {
       "page": "displays",

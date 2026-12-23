@@ -5,6 +5,7 @@ import qs.components
 import qs.components.ui
 import qs.services
 import "../../config/displayText.mjs" as DisplayText
+import "../../services/screenPlace.mjs" as Place
 
 Column {
     id: dpCol
@@ -39,7 +40,19 @@ Column {
             required property var modelData
             readonly property string textChoice: Settings.textByScreen[modelData.name] || "follow"
             readonly property string effectiveMode: textChoice === "follow" ? Settings.textRendering : textChoice
+            readonly property string place: modelData.place || "extend"
             title: modelData.description ? modelData.description + " · " + modelData.name : modelData.name
+            SettingsRow {
+                visible: Place.placeable(dpCol.screens, scrGroup.modelData.name)
+                label: "Arrangement"
+                detail: Place.placeDetail(scrGroup.place, dpCol.screens)
+                Segmented {
+                    label: "Arrangement of " + scrGroup.modelData.name
+                    options: Place.PLACES
+                    current: scrGroup.place
+                    onPicked: id => dpCol.set(scrGroup.modelData.name, "place", id, scrGroup.place)
+                }
+            }
             SettingsRow {
                 label: "Scale"
                 detail: DisplayText.workspace(scrGroup.modelData.size, scrGroup.modelData.scale) + " workspace"
