@@ -348,8 +348,11 @@ def main():
     for row in spec["phrases"]:
         if row.get("fresh"):
             kuu.close()
-        if out and out[-1]["cat"] == "stop":
-            time.sleep(0.3)
+        if out and any(line.startswith("stopped") for line in out[-1]["said"]):
+            try:
+                kuu.p.wait(5)
+            except subprocess.TimeoutExpired:
+                raise SystemExit("Kuu said it stopped and was still running five seconds later") from None
         if kuu.p.poll() is not None:
             kuu = Kuu(spec["argv"])
             time.sleep(0.6)
