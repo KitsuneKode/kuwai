@@ -100,11 +100,11 @@ export function worthSaying(e, after, watching) {
 
 /** @param {Event} e */
 export function finished(e) {
-    const what = shortCommand(e.command || "") || "Command", failed = typeof e.status === "number" && e.status !== 0;
+    const what = shortCommand(e.command || "") || "Command", known = typeof e.status === "number", failed = known && e.status !== 0;
     const spent = Number(e.seconds || 0);
     return {
-        kind: "command", glyph: failed ? "x-circle" : "check-circle", label: what, value: e.name + " · " + duration(spent), failed, count: 1, at: e.at,
-        spoken: what + " on " + e.name + (failed ? " failed after " : " finished after ") + spokenDuration(spent)
+        kind: "command", glyph: failed ? "x-circle" : known ? "check-circle" : "terminal-window", known, label: what, value: e.name + " · " + duration(spent), failed, count: 1, at: e.at,
+        spoken: what + " on " + e.name + (failed ? " failed after " : known ? " finished after " : " ended after ") + spokenDuration(spent)
     };
 }
 

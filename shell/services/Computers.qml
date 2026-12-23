@@ -96,7 +96,7 @@ Singleton {
         const go = () => root.open(e.name);
         if (e.kind !== "done") { Moments.showCard(Logic.card(e, go), 8000); return; }
         const m = Logic.finished(e);
-        Moments.show(Object.assign(m, { tone: m.failed ? Theme.red : Theme.green, valueTone: Theme.textSecondary, ring: -1, go: go }), m.failed ? 6500 : 4500);
+        Moments.show(Object.assign(m, { tone: m.failed ? Theme.red : m.known ? Theme.green : Theme.textSecondary, valueTone: Theme.textSecondary, ring: -1, go: go }), m.failed ? 6500 : 4500);
     }
 
     FileView {

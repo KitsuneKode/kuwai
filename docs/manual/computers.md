@@ -28,7 +28,7 @@ If the other computer's host key changes while you are away, kuwai stops and say
 
 While a session is open, or something you started there is still running, the notch tells you:
 
-- when a command that ran longer than your **Finished commands** setting ends. The tick or cross needs tmux 3.7 or later and a shell that marks its commands; otherwise you get the name and the time.
+- when a command that ran longer than your **Finished commands** setting ends. The tick or cross needs tmux 3.7 or later and a shell that marks its commands; otherwise you get the name and the time, because the result is unknown.
 - when a program there rings the terminal bell, which is how most agents and prompts ask for you
 - when the connection drops, and when it could not come back within half an hour
 

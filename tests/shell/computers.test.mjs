@@ -73,10 +73,11 @@ test("what's worth saying follows the Finished commands setting and never the wi
     expect(worthSaying({ ...done, kind: "needs" }, 0, false)).toBe(false);
 });
 
-test("a finished command says where, and only a real exit code makes it a failure", () => {
+test("a finished command says where, and only a real exit code makes it a success or a failure", () => {
     const e = { id: "1", name: "studio", at: NOW, kind: "done", command: "bun test --bail", status: 1, seconds: 72 };
     expect(finished(e)).toMatchObject({ kind: "command", glyph: "x-circle", label: "bun test", value: "studio · 1 min 12 s", failed: true, spoken: "bun test on studio failed after 1 minute 12 seconds" });
-    expect(finished({ ...e, status: null })).toMatchObject({ glyph: "check-circle", failed: false });
+    expect(finished({ ...e, status: 0 })).toMatchObject({ glyph: "check-circle", failed: false, known: true });
+    expect(finished({ ...e, status: null })).toMatchObject({ glyph: "terminal-window", failed: false, known: false, spoken: "bun test on studio ended after 1 minute 12 seconds" });
 });
 
 test("the card for a computer that needs you, and for one that was lost", () => {
