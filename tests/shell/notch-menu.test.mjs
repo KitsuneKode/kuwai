@@ -52,7 +52,7 @@ describe("in-notch context menu lifecycle and disappearing-bug fixes", () => {
         expect(bar).toMatch(/readonly property real targetW: panelHere \? panelSize\.width : notchMenuOpen \? menuSize\.width :/);
         expect(bar).toMatch(/readonly property real targetH: panelHere \? panelSize\.height : notchMenuOpen \? menuSize\.height :/);
         expect(bar).toMatch(/filmWants: panelHere \|\| notchMenuOpen/);
-        expect(bar).toMatch(/implicitHeight: maxWinH/);
+        expect(bar).toMatch(/implicitHeight: sharedStrip \? Math\.min\(maxWinH, [^\n]*\) : maxWinH/);
         expect(bar).toMatch(/Spring \{ id: mv; tier: win\.notchMenuOpen \? win\.grow : win\.shrink; epsilon: 0\.001; target: win\.notchMenuOpen \? 1 : 0 \}/);
         expect(bar).toMatch(/expand: Math\.max\(pv\.value, mv\.value, m\.value\)/);
         expect(bar).toMatch(/strength: Math\.max\(pv\.value, mv\.value, m\.value \* 0\.8\)/);

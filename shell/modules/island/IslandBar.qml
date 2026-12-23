@@ -254,7 +254,9 @@ Scope {
             readonly property real recNeedW: 2 * (targetW / 2 + 14 + Theme.s2 + recSat.naturalW + Theme.s4)
             readonly property string recSeat: !showBar || !outNow ? "alone" : recNeedW <= screenW ? "beside" : "below"
             implicitWidth: Math.max(maxWinW, voxSplit || voxSat.out ? Math.min(screenW, voxNeedW) : 0, recOut || recSat.out ? Math.min(screenW, recNeedW) : 0)
-            implicitHeight: maxWinH
+            readonly property bool sharedStrip: Notifs.shareKnown && Notifs.sharing && !near && !hovered && !grown && !panelHere && !notchMenuOpen && !bannerHere && !peekHere && !deviceHere
+                && !split.hoverCardOut && !voxSat.out && !recSat.out && !dropShelf.visible && frame.height <= restH + 2
+            implicitHeight: sharedStrip ? Math.min(maxWinH, top + restH + Theme.s3) : maxWinH
             visible: !filmRest || filmFolding || voxSat.out || recSat.out
             exclusiveZone: showBar && !tucked && !screenFullscreen ? restH + top + (notch ? 2 : 6) : 0
             color: "transparent"

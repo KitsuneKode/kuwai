@@ -56,5 +56,24 @@ def test_failed_requests_never_install_an_error_page(tmp_path, cover, monkeypatc
         return subprocess.CompletedProcess(argv,0,b"200")
     monkeypatch.setattr(subprocess,"run",send)
     monkeypatch.setattr(time,"sleep",lambda delay: None)
-    assert cover["fetch"]("https://example.org/cover",tmp_path) is None
+    with pytest.raises(cover["NoPicture"]):
+        cover["fetch"]("https://example.org/cover",tmp_path)
     assert len(calls)==2 and not list(tmp_path.iterdir())
+
+
+def test_dropped_connections_are_tried_again_and_told_apart_from_no_picture(tmp_path, cover, monkeypatch):
+    from PIL import Image
+    replies = [(28, b"000"), (28, b"000"), (0, b"200")]
+    def send(argv,**kwargs):
+        code, status = replies.pop(0)
+        if code == 0:
+            Image.new("RGB",(16,16),"red").save(argv[argv.index("--output")+1],"PNG")
+        return subprocess.CompletedProcess(argv,code,status)
+    monkeypatch.setattr(subprocess,"run",send)
+    monkeypatch.setattr(time,"sleep",lambda delay: None)
+    assert cover["fetch"]("https://example.org/a",tmp_path) is not None
+    replies[:] = [(28, b"000")] * 4
+    assert cover["fetch"]("https://example.org/b",tmp_path) is None and not replies
+    replies[:] = [(22, b"404")]
+    with pytest.raises(cover["NoPicture"]):
+        cover["fetch"]("https://example.org/c",tmp_path)

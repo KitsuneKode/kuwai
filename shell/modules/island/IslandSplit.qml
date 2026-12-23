@@ -9,8 +9,8 @@
 // What gets a capsule: music, stepped aside while dictation, a recording, a
 // timer or an update has the island, or handed aside (left: it's yours);
 // the agents at work in one; a warning in its tone; the news (updates, idle
-// projects), calm; a used-up limit. Two a side at most: a full side stacks
-// its outer slot, the real capsule in front and the rest peeking behind,
+// projects), calm; a used-up limit. Music keeps a place of its own, nearest
+// the notch. Two a side at most: a full side stacks its outer slot, the real capsule in front and the rest peeking behind,
 // taking turns (islandCarousel.arrangeStacks). No "+2" to decode.
 //
 // A capsule buds from under the island's edge on its own spring (carried by
@@ -486,7 +486,7 @@ Item {
     // ── Who sits where ──
     // Fixed lanes, nearest the notch first: left is what you run, right is
     // what the system tells you. A lane never depends on what came first.
-    readonly property var order: ["agents", "music", "calc", "shelf", "sys", "updates", "limits", "custom", "caffeine", "min"]
+    readonly property var order: ["music", "agents", "calc", "shelf", "sys", "updates", "limits", "custom", "caffeine", "min"]
     // Windows tucked away with Super+O (special:minimized): a capsule of their
     // icons, each one a way back. Without it they were nowhere to be seen.
     property var minimized: Switcher.minimized
@@ -575,7 +575,7 @@ Item {
     readonly property int leftSlots: Math.floor(leftRoom / (minimumTarget + gap))
     readonly property int rightSlots: Math.floor(rightRoom / (minimumTarget + gap))
     property var stackFronts: ({})
-    readonly property var arrangement: IslandCarousel.arrangeStacks(priorityKeys, sideOf, leftSlots, rightSlots, perSide, Object.assign({}, stackFronts, engagedFront), quiet)
+    readonly property var arrangement: IslandCarousel.arrangeStacks(priorityKeys, sideOf, leftSlots, rightSlots, perSide, Object.assign({}, stackFronts, engagedFront), quiet, ["music"])
     function stackOf(k) { return IslandCarousel.stackOf(arrangement, k); }
     property var seenKeys: []
     onArrangementChanged: Qt.callLater(frontNewcomers)
@@ -633,7 +633,7 @@ Item {
         // complete target still fits there. New activity owns the space.
         const previous = sideOf[k];
         if (demand[k] || !previous || !pillOf(k).out) return undefined;
-        const capacity = Math.min(perSide, previous < 0 ? leftSlots : rightSlots);
+        const capacity = Math.min(perSide + (quiet && previous === sideOf.music && musicLive ? 1 : 0), previous < 0 ? leftSlots : rightSlots);
         const occupied = Object.values(arrangement.sides).filter(s => s === previous).length;
         const earlier = order.slice(0, order.indexOf(k)).filter(other => !demand[other] && sideOf[other] === previous && pillOf(other).out && !stackOf(other)).length;
         return occupied + earlier < capacity ? previous : undefined;

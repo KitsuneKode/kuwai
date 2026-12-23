@@ -35,6 +35,23 @@ describe("two a side, then a stack in the outer slot", () => {
         expect(plan.stacks["-1"].members).toEqual(["music", "min"]);
     });
 
+    test("music never takes turns: a place of its own in quiet and full pills alike", () => {
+        const quiet = arrangeStacks(["agents", "music", "sys"], sides, 3, 3, 1, {}, true, ["music"]);
+        expect(quiet.sides).toEqual({ music: -1, agents: -1, sys: 1 });
+        expect(quiet.stacks).toEqual({});
+        const busy = arrangeStacks(["agents", "music", "min"], sides, 5, 3, 1, { "-1": "min" }, true, ["music"]);
+        expect(busy.sides).toEqual({ music: -1, min: -1 });
+        expect(busy.stacks["-1"].members).toEqual(["agents", "min"]);
+        const full = arrangeStacks(["agents", "music", "min"], sides, 9, 0, 2, {}, false, ["music"]);
+        expect(full.sides).toEqual({ music: -1, agents: -1 });
+        expect(full.stacks["-1"].members).toEqual(["agents", "min"]);
+    });
+
+    test("music shares again only where a second capsule cannot fit", () => {
+        const plan = arrangeStacks(["agents", "music"], sides, 1, 1, 1, {}, true, ["music"]);
+        expect(plan.stacks["-1"].members).toEqual(["agents", "music"]);
+    });
+
     test("one full side spills to the other while it has room", () => {
         const plan = arrangeStacks(["agents", "music", "min"], sides, 2, 2, 2);
         expect(plan.sides.min).toBe(1);
@@ -86,7 +103,7 @@ describe("taking turns, weighted by what matters", () => {
     test("the split island wires the stack: no +N pill, turns per side, steps on scroll and swipe, fans out on hover", () => {
         expect(split).not.toMatch(/id: morePill/);
         expect(split).not.toMatch(/"\+" \+ Math\.max/);
-        expect(split).toMatch(/IslandCarousel\.arrangeStacks\(priorityKeys, sideOf, leftSlots, rightSlots, perSide, Object\.assign\(\{\}, stackFronts, engagedFront\), quiet\)/);
+        expect(split).toMatch(/IslandCarousel\.arrangeStacks\(priorityKeys, sideOf, leftSlots, rightSlots, perSide, Object\.assign\(\{\}, stackFronts, engagedFront\), quiet, \["music"\]\)/);
         expect(split).toMatch(/readonly property int marks: Island\.rehearseHover === "held" \? 8 : quiet \? 2 : 4/);
         expect(split).toContain("StackRotation {");
         expect(split).toContain("split.bar.near || split.bar.hovered");
