@@ -155,6 +155,10 @@ class Jail:
         self.note("the shell holds the lock", bool(self.shell_up()))
         self.until(lambda: not self.failed.exists(), 3)
         self.note("a confirmed lock clears the failure note", not self.failed.exists())
+        time.sleep(1)
+        subprocess.run(["gdbus", "call", "--address", "unix:path=/run/k/bus", "--dest", "org.freedesktop.Notifications",
+                        "--object-path", "/org/freedesktop/Notifications", "--method", "org.freedesktop.Notifications.Notify",
+                        "Bank", "0", "", "Your code is 482913", "Never share it", "[]", "{}", "0"], env=self.env, capture_output=True, timeout=5)
         time.sleep(1.5)
         self.shot("locked")
         self.note("work kept for after the unlock hasn't started", self.after_marks() == [])
