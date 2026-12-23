@@ -200,6 +200,8 @@ def autologin(props):
     text = read(os.path.join(ETC, "greetd", "config.toml"))
     section = re.search(r"^\[initial_session\](.*?)(?=^\[|\Z)", text, re.S | re.M)
     if section and re.search(r'^\s*user\s*=\s*"?' + re.escape(USER) + r'"?\s*$', section.group(1), re.M):
+        if re.search(r'^\s*command\s*=\s*"/var/lib/kuwai-greeter/session-start --locked"\s*$', section.group(1), re.M):
+            return {"on": False, "where": "locked"}
         return {"on": True, "where": "greetd"}
     drop = os.path.join(ETC, "systemd", "system", "getty@tty1.service.d")
     try:

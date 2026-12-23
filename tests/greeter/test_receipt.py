@@ -81,8 +81,13 @@ def test_install_writes_a_receipt_and_undo_follows_it(greeter):
     assert (sysroot / "var/lib/kuwai-greeter/code-revision").read_text().startswith("v1.0.0, root's checked copy")
     r = run("--yes")
     assert r.returncode == 0 and receipt.read_text().count("\n") == 4, "a second install keeps the first install's record"
+    locked = etc / "pam.d/kuwai-lock", etc / "systemd/system/greetd.service.d/kuwai-locked-start.conf"
+    for f in locked:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text("the locked start's\n")
     r = run("--undo")
     assert r.returncode == 0, r.stderr
+    assert not any(f.exists() for f in locked)
     assert (etc / "pam.d/greetd").read_text() == "old pam\n"
     assert not (etc / "greetd/config.toml").exists()
     assert (etc / "systemd/system/getty@tty1.service.d/override.conf").read_text() == "autologin\n"

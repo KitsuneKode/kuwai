@@ -34,6 +34,7 @@ command goes to the shell half, bin/kuwai-ctl (channel, promote, bar, notifs, ti
   kuwai auth [status|here|restart|fallback|restore|reset-tries|pin|unpin]   the password prompt (pin: root-owned copy, from root's checked release)
   kuwai greeter [status|sync|install|update|preview|undo]   the boot login screen (/var/lib/kuwai-greeter)
                                   pin, install, update: --trust-clone (this checkout) or --stable (the clean stable one)
+  kuwai greeter locked [status|on|off|retry]   start your desktop behind your lock screen at boot instead of the login screen (docs/BOOT.md)
   kuwai system [status|sync [--stable|--tag REF]]   unified status and single-prompt sync for root-owned pieces
   kuwai feature [NAME on|off]     list / switch what kuwai does on its own
   kuwai screen [NAME scale N|rate HZ|preview|reset]  a screen's scale and refresh rate (over monitors.lua)
@@ -722,6 +723,50 @@ cmd_auth() {
     esac
 }
 
+locked_start_status() {
+    local failed=$STATE_DIR/locked-start.failed on
+    on=$("$HERE/../system/locked-start" status)
+    echo "  locked start: $on"
+    if [ -e "$failed" ]; then
+        echo "    it didn't work: $(head -c 300 "$failed" | tr -d '\000-\037')"
+        echo "    the login screen opens instead until you say: kuwai greeter locked retry"
+    fi
+    [ "$on" = off ] || tail -n 300 "$STATE_DIR/handoff.log" 2>/dev/null | awk '$3 == "locked-start" { print "    " $1 "  " $4 }' | tail -n 3
+}
+
+cmd_locked_start() {
+    local sub=${1:-status} src="" args=() a
+    [ $# -gt 0 ] && shift
+    case $sub in
+        status) locked_start_status; return ;;
+        retry)
+            rm -f -- "$STATE_DIR/locked-start.failed"
+            echo "The next boot tries the locked start again."
+            return ;;
+        on|off) ;;
+        *) echo "kuwai greeter locked [status|on|off|retry]" >&2; return 2 ;;
+    esac
+    local LIB="${KUWAI_SYSROOT:-}/usr/local/lib/kuwai"
+    for a in "$@"; do
+        case $a in
+            --stable) src=$(stable_clone) || return 1; args+=(--trust-clone) ;;
+            --trust-clone) src=$ROOT; args+=("$a") ;;
+            --shared) args+=("$a") ;;
+            *) echo "kuwai greeter locked $sub: unknown option $a" >&2; return 2 ;;
+        esac
+    done
+    if [ -z "$src" ]; then
+        src=$LIB/current
+        if [ ! -x "$src/system/locked-start" ]; then
+            echo "The locked start installs from root's checked copy of a signed release, and there isn't one with it yet: kuwai setup puts it in place." >&2
+            echo "(Developing kuwai: --trust-clone uses this checkout as it is, --stable the clean stable checkout.)" >&2
+            return 1
+        fi
+    fi
+    if [ "$sub" = on ]; then rm -f -- "$STATE_DIR/locked-start.failed"; fi
+    as_root "$src/system/locked-start" "$sub" "${args[@]}"
+}
+
 cmd_greeter() {
     local sub=${1:-status}
     [ $# -gt 0 ] && shift
@@ -774,11 +819,13 @@ cmd_greeter() {
                 dm=$(systemctl is-enabled greetd.service 2>/dev/null || true)
                 [ -n "$dm" ] && echo "  greetd.service: $dm"
             fi
+            locked_start_status
             ;;
         sync)
             exec "$ROOT/greeter/sync" "$@" ;;
         preview)
             exec "$ROOT/greeter/preview" "$@" ;;
+        locked) cmd_locked_start "$@" ;;
         install|update|undo)
             local trust=0 stable=0 dirty=0 args=()
             [ "$sub" = update ] && args+=(--code)
@@ -819,7 +866,7 @@ cmd_greeter() {
             as_root "$ROOT/greeter/install" --trust-clone "${args[@]}" || return
             [ "$sub" = undo ] || "$ROOT/greeter/sync" || true ;;
         *)
-            echo "kuwai greeter [status|sync|install|update|preview|undo]" >&2; return 2 ;;
+            echo "kuwai greeter [status|sync|install|update|preview|undo|locked]" >&2; return 2 ;;
     esac
 }
 

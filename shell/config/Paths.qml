@@ -15,4 +15,5 @@ Singleton {
     // another session on another tty, must not lock this one.
     readonly property string runtime: (Quickshell.env("XDG_RUNTIME_DIR") || (Quickshell.env("HOME") + "/.cache/kuwai/runtime")).replace(/\/+$/, "")
     readonly property string lockFlag: runtime + "/kuwai/locked-" + (Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") || "session")
+    readonly property string firstLockFlag: runtime + "/kuwai/first-lock-" + (Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") || "session")
 }

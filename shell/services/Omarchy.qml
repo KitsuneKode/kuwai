@@ -30,6 +30,7 @@ Singleton {
         onFileChanged: awake.reload()
     }
 
+    FileView { id: pamOwn; path: "/etc/pam.d/kuwai-lock"; blockLoading: true; printErrors: false; watchChanges: true; onFileChanged: reload() }
     FileView { id: pamPassword; path: root.active ? "/etc/pam.d/omarchy-lock-password" : ""; blockLoading: true; printErrors: false }
     FileView { id: pamFinger; path: root.active ? "/etc/pam.d/omarchy-lock-fingerprint" : ""; blockLoading: true; printErrors: false }
     FileView {
@@ -38,8 +39,9 @@ Singleton {
         watchChanges: true
         onFileChanged: root.refreshPam()
     }
-    readonly property var lockPam: Contract.lockPam(pamPassword.loaded, pamFinger.loaded)
+    readonly property var lockPam: Contract.lockPam(pamPassword.loaded, pamFinger.loaded, pamOwn.loaded)
     function refreshPam() {
+        pamOwn.reload();
         if (!active) return;
         pamPassword.reload();
         pamFinger.reload();

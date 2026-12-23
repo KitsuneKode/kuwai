@@ -213,6 +213,7 @@ export function enrollEnd(result) {
 /** @param {any} a */
 export function autologinLine(a) {
     if (a && a.on) return { on: true, text: "On: anyone who turns on this computer is logged in as you, with no password" };
+    if (a && a.where === "locked") return { on: false, text: "Off: this computer starts on your lock screen, which asks for your password" };
     return { on: false, text: "Off: the login screen always asks for your password" };
 }
 

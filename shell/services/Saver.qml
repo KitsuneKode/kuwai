@@ -11,6 +11,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
+import qs.config
 import "mediaHold.mjs" as Hold
 
 Singleton {
@@ -20,6 +21,13 @@ Singleton {
     property real mediaKeyAt: 0
     signal mediaKey()
     property bool locked: false
+    property bool firstLock: false
+    FileView {
+        path: Paths.firstLockFlag
+        blockLoading: true
+        printErrors: false
+        onLoaded: root.firstLock = true
+    }
     property bool screensOff: false
     property var outputOff: ({})
     property var blankedOutputs: ({})
@@ -28,7 +36,7 @@ Singleton {
     // reconnects; none of that is news.
     readonly property bool away: locked || screensOff || settling.running
     readonly property bool sessionAway: showing || locked || screensOff
-    onLockedChanged: { if (!locked) settling.restart(); probeDpms(); }
+    onLockedChanged: { if (!locked) { firstLock = false; settling.restart(); } probeDpms(); }
     onScreensOffChanged: if (!screensOff) settling.restart()
     Timer { id: settling; interval: 8000 }
 

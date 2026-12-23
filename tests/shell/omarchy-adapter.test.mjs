@@ -70,6 +70,10 @@ describe("lock PAM stacks", () => {
         expect(lockPam(false, false)).toEqual({ password: "login", finger: "login" });
         expect(lockPam(false, true)).toEqual({ password: "login", finger: "login" });
     });
+    test("arch with the locked start on: kuwai's own, which opens the keyring too", () => {
+        expect(lockPam(false, false, true)).toEqual({ password: "kuwai-lock", finger: "kuwai-lock" });
+        expect(lockPam(true, false, true)).toEqual({ password: "omarchy-lock-password", finger: "omarchy-lock-password" });
+    });
     test("omarchy: its own password and fingerprint files", () => {
         expect(lockPam(true, true)).toEqual({ password: "omarchy-lock-password", finger: "omarchy-lock-fingerprint" });
         expect(lockPam(true, false)).toEqual({ password: "omarchy-lock-password", finger: "omarchy-lock-password" });
@@ -90,7 +94,7 @@ describe("wiring stays behind the platform", () => {
     });
     test("a lock PAM file that appears or goes while the shell runs is picked up", () => {
         const o = src("services/Omarchy.qml");
-        expect(o).toContain("readonly property var lockPam: Contract.lockPam(pamPassword.loaded, pamFinger.loaded)");
+        expect(o).toContain("readonly property var lockPam: Contract.lockPam(pamPassword.loaded, pamFinger.loaded, pamOwn.loaded)");
         expect(o).toContain('path: root.active ? "/etc/pam.d" : ""');
         expect(o).not.toMatch(/\blockPam = /);
         expect(src("modules/lock/Lock.qml")).toContain("onPamFingerChanged: if (locked && !leaving && !talking) { enrolled.running = false; enrolled.running = true; }");

@@ -150,3 +150,23 @@ def test_greeter_install_resolves_user_from_pkexec_uid(tmp_path):
     )
     assert r.returncode == 2
     assert "usage:" in r.stderr
+
+
+def test_a_locked_start_that_did_not_work_is_told_and_retried(tmp_path):
+    env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "KUWAI_ROOT": str(tmp_path / "an-older-build")}
+    failed = tmp_path / ".local/state/kuwai/locked-start.failed"
+    failed.parent.mkdir(parents=True)
+    failed.write_text("2026-12-23 no lock screen after 30 seconds\n")
+    r = run_kuwai(["greeter", "locked"], env=env)
+    assert r.returncode == 0 and "No such file" not in r.stderr
+    assert "no lock screen after 30 seconds" in r.stdout and "kuwai greeter locked retry" in r.stdout
+    assert run_kuwai(["greeter", "locked", "retry"], env=env).returncode == 0
+    assert not failed.exists()
+
+
+def test_turning_the_locked_start_on_needs_a_source_root_can_trust(tmp_path):
+    env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "KUWAI_SYSROOT": str(tmp_path / "sys")}
+    r = run_kuwai(["greeter", "locked", "on"], env=env)
+    assert r.returncode == 1 and "signed release" in r.stderr
+    assert run_kuwai(["greeter", "locked", "on", "--nonsense"], env=env).returncode == 2
+    assert run_kuwai(["greeter", "locked", "sideways"], env=env).returncode == 2

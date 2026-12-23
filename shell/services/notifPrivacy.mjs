@@ -3,7 +3,7 @@ import * as Triage from "./notifTriage.mjs";
 
 /**
  * @typedef {{ app?: string, title?: string, body?: string, severity?: string, jump?: string, desktopEntry?: string }} PrivacyItem
- * @typedef {{ sharing?: boolean, privateSenders?: string, place?: string, mode?: string }} PrivacyCtx
+ * @typedef {{ sharing?: boolean, privateSenders?: string, place?: string, mode?: string, sealed?: boolean }} PrivacyCtx
  * @typedef {{ title?: string, private?: boolean }} PrivacyEvent
  */
 
@@ -56,7 +56,7 @@ export function fromPrivateSender(item, list) {
 /** @param {PrivacyItem | null | undefined} item @param {PrivacyCtx} ctx @returns {boolean} */
 export function hidden(item, ctx) {
     if (!item) return false;
-    if (ctx.sharing) return true;
+    if (ctx.sharing || ctx.sealed) return true;
     const urgent = item.severity === "critical" || item.severity === "warning";
     if (fromPrivateSender(item, ctx.privateSenders)) return true;
     if (sensitiveText.test(String(item.title || "") + " " + String(item.body || ""))) return true;
@@ -68,7 +68,7 @@ export function hidden(item, ctx) {
 
 /** @param {PrivacyEvent | null | undefined} event @param {PrivacyCtx} ctx @returns {string} */
 export function eventTitle(event, ctx) {
-    if (!event || ctx.sharing || event.private) return "";
+    if (!event || ctx.sharing || ctx.sealed || event.private) return "";
     const title = String(event.title || "").replace(/\s+/g, " ").trim();
     if (!title || title === "(No title)" || sensitiveText.test(title)) return "";
     if (fromPrivateSender({ title: title }, ctx.privateSenders)) return "";

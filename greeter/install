@@ -247,7 +247,8 @@ if [ $MODE = undo ]; then
         exit 0
     fi
     systemctl disable kuwai-login-recover.service 2>/dev/null || true
-    rm -f "$SYS/etc/systemd/system/kuwai-login-recover.service" "$SYS/etc/systemd/system/greetd.service.d/wait-drm.conf"
+    rm -f "$SYS/etc/systemd/system/kuwai-login-recover.service" "$SYS/etc/systemd/system/greetd.service.d/wait-drm.conf" \
+        "$SYS/etc/systemd/system/greetd.service.d/kuwai-locked-start.conf" "$SYS/etc/pam.d/kuwai-lock"
     rmdir "$SYS/etc/systemd/system/greetd.service.d" 2>/dev/null || true
     rm -rf -- "$DEST"
     exit 0

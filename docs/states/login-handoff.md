@@ -8,6 +8,12 @@ unit), the shell's lock (`shell/modules/lock/Lock.qml`), and the sleep guard
 one login through them under `KUWAI_HANDOFF_ID`. Line numbers are this
 branch's.
 
+With the opt-in locked start ([BOOT.md](../BOOT.md)) the first login of a boot
+skips the Greeter: greetd runs `session-start --locked`, Hyprland starts
+locked, and the shell enters at Locking. Its marks are `compositor-up`,
+`lock-up` and `first-unlock` under the id `locked-start`. No lock in 30 s, a
+lock that can't be kept up, or a dead Hyprland leads to Greeter.
+
 ## Chart
 
 ```mermaid

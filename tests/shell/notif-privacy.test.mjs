@@ -15,6 +15,12 @@ describe('where a chat message shows', () => {
     expect(hidden(chat, ctx({ sharing: true }))).toBe(true);
     expect(hidden({ app: 'Bank', severity: 'critical', body: 'x' }, ctx({ sharing: true }))).toBe(true);
   });
+  test('before the first unlock after a start: nothing, from anyone, whatever the setting', () => {
+    const sealed = ctx({ sealed: true, place: 'lock', mode: 'never' });
+    expect(hidden(chat, sealed)).toBe(true);
+    expect(hidden({ app: 'Bank', severity: 'critical', body: 'x' }, sealed)).toBe(true);
+    expect(eventTitle({ title: 'Standup' }, sealed)).toBe('');
+  });
   test('not a chat app: shown on the lock screen as before', () => expect(hidden({ app: 'Calendar', title: 'Standup', body: 'Room 2' }, ctx({ place: 'lock' }))).toBe(false));
   test('the generic adapter keeps an unnamed notification private on the lock screen', () => {
     const adapter = functions('shell/services/NotifAdapters.qml', ['generic'], { lookupEntry: () => null, imageOrIcon: () => '' });

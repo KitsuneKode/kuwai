@@ -1,0 +1,134 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if [ "$EUID" -eq 0 ]; then
+    export PATH=/usr/sbin:/usr/bin:/sbin:/bin:/run/current-system/sw/bin
+fi
+SYS=""
+[ "$(id -u)" = 0 ] || SYS=${KUWAI_SYSROOT:-}
+KUWAI="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+# shellcheck source=system/release.sh
+. "$KUWAI/system/release.sh"
+
+GREETER=$SYS/var/lib/kuwai-greeter
+CONFIG=$SYS/etc/greetd/config.toml
+PAM=$SYS/etc/pam.d/kuwai-lock
+DROPIN=$SYS/etc/systemd/system/greetd.service.d/kuwai-locked-start.conf
+RUNFILE=/run/greetd.run
+COMMAND="/var/lib/kuwai-greeter/session-start --locked"
+
+MODE=status; TRUST=0; SHARED=0
+for a in "$@"; do
+    case $a in
+        on|off|status) MODE=$a ;;
+        --trust-clone) TRUST=1 ;;
+        --shared) SHARED=1 ;;
+        *) echo "usage: sudo $0 on|off|status [--trust-clone] [--shared]" >&2; exit 2 ;;
+    esac
+done
+
+is_on() { grep -qxF "command = \"$COMMAND\"" "$CONFIG" 2>/dev/null; }
+if [ $MODE = status ]; then
+    if is_on; then echo "on"; else echo "off"; fi
+    exit 0
+fi
+
+[ -n "$SYS" ] || [ "$(id -u)" = 0 ] || { echo "run with sudo: sudo $0 $MODE" >&2; exit 1; }
+from_release "$KUWAI" "$TRUST" "system/locked-start $MODE"
+own=(); [ -n "$SYS" ] || own=(-o root -g root)
+
+no() { echo "Nothing was changed: $1" >&2; exit 1; }
+
+base_config() {
+    cat <<CONF
+[general]
+source_profile = false
+
+[terminal]
+vt = 1
+
+[default_session]
+command = "/var/lib/kuwai-greeter/compositor-start"
+user = "greeter"
+CONF
+}
+
+locked_config() {
+    base_config
+    printf '\n[initial_session]\ncommand = "%s"\nuser = "%s"\n' "$COMMAND" "$1"
+}
+
+root_alone() {
+    local p=$1 perm
+    while :; do
+        [ -e "$p" ] && [ "$(stat -Lc %u -- "$p")" = "$(id -u)" ] || return 1
+        perm=$(stat -Lc %a -- "$p")
+        (( (8#$perm & 8#022) == 0 )) || return 1
+        [ "$p" != "${SYS:-/}" ] || return 0
+        p=$(dirname -- "$p")
+    done
+}
+
+put() {
+    local mode=$1 dest=$2 tmp
+    [ ! -L "$dest" ] || no "$dest is a link"
+    tmp=$(mktemp -- "$dest.XXXXXX")
+    cat >"$tmp"
+    if ! chmod "$mode" "$tmp" || ! sync -- "$tmp" || ! mv -fT -- "$tmp" "$dest"; then
+        rm -f -- "$tmp"
+        no "couldn't write $dest"
+    fi
+}
+
+if [ $MODE = off ]; then
+    if is_on; then
+        user=$(sed -n '/^\[initial_session\]$/,$s/^user = "\([a-z_][a-z0-9_-]*\)"$/\1/p' "$CONFIG")
+        if [ -n "$user" ] && locked_config "$user" | cmp -s - "$CONFIG"; then
+            base_config | put 644 "$CONFIG"
+        else
+            no "$CONFIG was edited since; take its [initial_session] section out by hand"
+        fi
+    fi
+    rm -f -- "$DROPIN" "$PAM"
+    [ -n "$SYS" ] || systemctl daemon-reload
+    echo "The locked start is off: the login screen is back from the next boot. This session is as it was."
+    exit 0
+fi
+
+user=${SUDO_USER:-}
+if [ -z "$user" ] && [[ ${PKEXEC_UID:-} =~ ^[0-9]+$ ]]; then user=$(id -un "$PKEXEC_UID" 2>/dev/null || true); fi
+[[ $user =~ ^[a-z_][a-z0-9_-]*$ ]] && [ "$user" != root ] || no "run it with sudo or pkexec from your own account"
+
+! is_on || { echo "The locked start is already on."; exit 0; }
+base_config | cmp -s - "$CONFIG" || no "$CONFIG isn't the one kuwai's login screen wrote (install that first: kuwai greeter install)"
+root_alone "$CONFIG" || no "$CONFIG isn't root's alone"
+start=$(readlink -f -- "$GREETER/session-start" || true)
+[ -x "$start" ] && root_alone "$start" || no "$GREETER/session-start isn't there, or isn't root's alone"
+grep -q -- '--locked-cmd' "$start" || no "the installed login screen is older than the locked start: kuwai system sync first"
+[ -n "$SYS" ] || grep -q -- '--locked-cmd' <<<"$(Hyprland --help 2>&1)" || no "this Hyprland has no --locked-cmd"
+mapfile -t people < <(awk -F: '$3 >= 1000 && $3 < 60000 && $7 !~ /(nologin|false)$/ { print $1 }' "$SYS/etc/passwd")
+if [ "${#people[@]}" -gt 1 ] && [ $SHARED = 0 ]; then
+    no "other people have accounts here (${people[*]}). With the locked start, each boot opens $user's lock screen; the others would have to use a text console. To turn it on anyway: --shared"
+fi
+
+install -d "${own[@]}" -m 755 "${PAM%/*}" "${DROPIN%/*}"
+put 644 "$PAM" <<'PAMFILE'
+#%PAM-1.0
+
+auth        include     login
+-auth       optional    pam_gnome_keyring.so
+
+account     include     login
+password    include     login
+session     include     login
+PAMFILE
+put 644 "$DROPIN" <<UNIT
+[Service]
+ExecStopPost=-/usr/bin/touch $RUNFILE
+UNIT
+locked_config "$user" | put 644 "$CONFIG"
+[ -n "$SYS" ] || systemctl daemon-reload
+cat <<DONE
+The locked start is on from the next boot: this computer starts your desktop behind your lock screen, once per boot.
+If the lock screen doesn't come up, the login screen does, and stays until you say: kuwai greeter locked retry
+Undo: kuwai greeter locked off
+DONE
