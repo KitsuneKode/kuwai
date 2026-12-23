@@ -24,9 +24,11 @@ def world(tmp_path, family="fedora"):
     release = tmp_path / "os-release"
     release.write_text(f"ID={family}\n")
     (tmp_path / "manager").write_text("API_TOKEN=hidden_value\n")
+    (tmp_path / "failed").write_text("")
     return {"HOME": str(tmp_path), "PATH": str(tools), "KUWAI_OS_RELEASE": str(release),
             "KUWAI_SYSROOT": str(tmp_path), "KUWAI_PROC": str(tmp_path), "KUWAI_SYS": str(tmp_path),
-            "KUWAI_MANAGER_ENV": str(tmp_path / "manager"), "XDG_RUNTIME_DIR": str(tmp_path),
+            "KUWAI_MANAGER_ENV": str(tmp_path / "manager"), "KUWAI_FAILED_UNITS": str(tmp_path / "failed"),
+            "XDG_RUNTIME_DIR": str(tmp_path),
             "KUWAI_DOCTOR_NO_SMOKE": "1", "KUWAI_DOCTOR_NO_NETWORK": "1", "KUWAI_IN_DOCTOR": "1", "API_TOKEN": "hidden_value"}
 
 
@@ -326,3 +328,19 @@ def test_recheck_recognizes_returning_audio_and_portal_services(tmp_path):
         data = json.loads(doctor(env, "--json").stdout)
         results = {c["id"]: c["status"] for c in data["checks"]}
         assert [results[k] for k in units] == ["ok" if running else "warn"] * len(units)
+
+
+def test_doctor_surfaces_stopped_backup_failed_unit_and_half_full_swap(tmp_path):
+    env = world(tmp_path)
+    (tmp_path / "meminfo").write_text("MemTotal: 24000000 kB\nSwapTotal: 20000000 kB\nSwapFree: 8000000 kB\n")
+    (tmp_path / "failed").write_text(
+        "kunai-wip-backup.service loaded failed failed Backup\n"
+        "shiori-watch.service loaded failed failed Indexer\n"
+    )
+    checks = {c["id"]: c for c in json.loads(doctor(env, "--json").stdout)["checks"]}
+    assert checks["backup"]["status"] == "warn"
+    assert checks["backup"]["fix"] == "systemctl --user start kunai-wip-backup.service"
+    assert checks["user-units"]["status"] == "warn"
+    assert checks["user-units"]["fix"] == "systemctl --user --failed"
+    assert checks["swap"]["status"] == "warn"
+    assert "over half full" in checks["swap"]["message"]

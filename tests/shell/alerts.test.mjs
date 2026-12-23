@@ -3,6 +3,7 @@ import { functions } from '../helpers/qml.mjs';
 import * as Sizes from '../../shell/services/sizes.mjs';
 import * as DiskHealth from '../../shell/services/diskHealth.mjs';
 import * as Pressure from '../../shell/services/pressure.mjs';
+import * as SessionHealth from '../../shell/services/sessionHealth.mjs';
 
 // services/Alerts.qml's commit(): what earns the island's orange pill.
 function alerts(v) {
@@ -19,13 +20,21 @@ test('a full swap while memory is short is', () => {
 });
 
 function run(v, extra = {}) {
-  const s = functions('shell/services/Alerts.qml', ['commit', 'tellDisks'], {
-    active: [], shown: {}, hot: 0, batteryLow: false, banner: null, diskTold: {}, kept: 0, quiet: false,
+  const s = functions('shell/services/Alerts.qml', ['commit', 'tellDisks', 'tellHealth', 'runBannerAction'], {
+    active: [], shown: {}, hot: 0, batteryLow: false, banner: null, diskTold: {}, kept: 0,
+    healthTold: {}, healthKept: 0, quiet: false,
     keepDisks() { this.kept++; },
-    Moments: { settled: true, now: null, card: null },
-    bannerFor: { restart() {} }, Screens: { focusedName: '' }, Sizes, DiskHealth, Pressure, ...extra,
+    keepHealth() { this.healthKept++; },
+    dismiss() { this.banner = null; },
+    Moments: { settled: true, now: null, card: null, shown: [], show(m) { this.shown.push(m); } },
+    Island: { settingsPage: '', opened: [], open(p, sc, how) { this.opened.push([p, sc, how]); } },
+    Theme: { textPrimary: '#fff' },
+    unitStarter: { running: false, command: [] },
+    bannerFor: { restart() {} }, Screens: { focusedName: '' }, Sizes, DiskHealth, Pressure, SessionHealth, ...extra,
   });
   s.keepDisks = () => { s.kept++; };
+  s.keepHealth = () => { s.healthKept++; };
+  s.dismiss = () => { s.banner = null; };
   s.commit(v);
   return s;
 }
@@ -103,4 +112,30 @@ test('a stall leaves disks and heat alone, keeps a critical level, and a quiet o
   const s = run({ ...short, MemAvailable: 1 * GB, quiet: true, disks: [{ mount: '/d', use: 99, free: 1e9, total: 2e11, used: 1.9e11 }] });
   expect(s.active.map(a => [a.id, a.level])).toEqual([['pressure', 'crit'], ['disk:/d', 'crit']]);
   expect(s.banner.id).toBe('disk:/d');
+});
+
+test('health alerts announce a stopped backup, failed service, and half-full swap once with working actions', () => {
+  const health = {
+    failedText: 'kunai-wip-backup.service loaded failed failed Backup\nshiori-watch.service loaded failed failed Watch\n',
+    swapTotalKiB: 38 * GB,
+    swapFreeKiB: 16 * GB,
+  };
+  const s = run({ ...calm, health });
+  expect(s.active.map(a => a.id)).toEqual(['health:backup', 'health:units', 'health:swap']);
+  expect(s.banner.id).toBe('health:backup');
+  expect(s.banner.action).toBe('Run again');
+  expect(s.healthKept).toBe(1);
+
+  s.runBannerAction(s.banner, 'DP-3', 'pointer');
+  expect(s.unitStarter.command).toEqual(['systemctl', '--user', 'start', 'kunai-wip-backup.service']);
+  expect(s.unitStarter.running).toBe(true);
+  expect(s.banner).toBe(null);
+
+  s.commit({ ...calm, health });
+  expect(s.banner).toBe(null);
+
+  const unitAlert = s.active.find(a => a.id === 'health:units');
+  s.runBannerAction(unitAlert, 'DP-3', 'pointer');
+  expect(s.Island.settingsPage).toBe('about');
+  expect(s.Island.opened).toEqual([['settings', 'DP-3', 'pointer']]);
 });

@@ -10,7 +10,7 @@ QT_WARNING = ("Quickshell was built against Qt 6.12.0 but the system has updated
 
 def world(tmp_path, *, module="620.73.04", utils="620.73.04", swap_free_kb=8 << 20, hyprland_mb=600,
           voxtype_mb=300, shell_log="Configuration Loaded\n", lag_ms=40, journal_gap_s=5, stall="0.40",
-          manager_env="HOME=/home/x\nELECTRON_OZONE_PLATFORM_HINT=auto\n"):
+          manager_env="HOME=/home/x\nELECTRON_OZONE_PLATFORM_HINT=auto\n", failed_units=""):
     tmp_path.mkdir(parents=True, exist_ok=True)
     proc, sys_, pacman = tmp_path / "proc", tmp_path / "sys", tmp_path / "pacman"
     proc.mkdir()
@@ -41,8 +41,11 @@ def world(tmp_path, *, module="620.73.04", utils="620.73.04", swap_free_kb=8 << 
     hypr.write_text(f"DEBUG ]: event processing lagging behind by {lag_ms}ms\n")
     manager = tmp_path / "manager.env"
     manager.write_text(manager_env)
+    failed = tmp_path / "failed.units"
+    failed.write_text(failed_units)
     env = {"PATH": f"{tools}:/usr/bin:/bin", "HOME": str(tmp_path), "KUWAI_PROC": str(proc), "KUWAI_SYS": str(sys_),
-           "KUWAI_PACMAN_LOCAL": str(pacman), "XDG_RUNTIME_DIR": str(tmp_path), "KUWAI_MANAGER_ENV": str(manager)}
+           "KUWAI_PACMAN_LOCAL": str(pacman), "XDG_RUNTIME_DIR": str(tmp_path), "KUWAI_MANAGER_ENV": str(manager),
+           "KUWAI_FAILED_UNITS": str(failed)}
     r = subprocess.run([ROOT / "bin/kuwai-stack-health", "--shell-log", str(qslog), "--hypr-log", str(hypr)],
                        env=env, capture_output=True, text=True, timeout=10)
     lines = [l.split("\t", 1) for l in r.stdout.splitlines()]
@@ -79,6 +82,18 @@ def test_memory_pressure_warns_without_failing(tmp_path):
     assert "swap almost full" in text
     assert "Hyprland holds 1600 MB" in text and "voxtype holds 960 MB" in text
     assert "fell 2194 ms behind" in text
+
+
+def test_swap_over_half_full_and_failed_user_units_and_backup_warn(tmp_path):
+    failed = (
+        "kunai-wip-backup.service loaded failed failed Nightly backup\n"
+        "shiori-watch.service loaded failed failed Shiori file index\n"
+    )
+    code, levels, text, _ = world(tmp_path, swap_free_kb=6 << 20, failed_units=failed)
+    assert code == 0 and levels == {"ok", "warn"}
+    assert "swap is over half full" in text
+    assert "a backup stopped: kunai-wip-backup.service" in text
+    assert "1 user service failed: shiori-watch.service" in text
 
 
 def test_programs_held_up_by_memory_warn_and_an_unreadable_figure_says_nothing(tmp_path):

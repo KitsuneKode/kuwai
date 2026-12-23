@@ -21,8 +21,7 @@ Item {
     HoverHandler { onHoveredChanged: Alerts.held = hovered || Island.cardKeys }
     readonly property bool canExpand: !!banner.alert && !!banner.alert.detail && (detailLine.truncated || banner.expanded)
     function goIn(how) {
-        Alerts.dismiss();
-        Island.open(banner.alert && banner.alert.panel ? banner.alert.panel : "system", banner.bar.screenName, how, "island");
+        Alerts.runBannerAction(banner.alert, banner.bar.screenName, how);
     }
     function focusFirst() { if (Island.cardKeys && visible) go.forceActiveFocus(Qt.TabFocusReason); }
     Connections { target: Island; function onCardKeysChanged() { if (Island.cardKeys) Qt.callLater(banner.focusFirst); } }
