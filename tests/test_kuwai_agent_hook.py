@@ -75,6 +75,8 @@ def test_cursor_hook_lifecycle_and_atomic_index(tmp_path: Path) -> None:
     assert idx["agents"][0]["state"] == "done"
     assert idx["agents"][0]["title"] == "Fix the island limit carousel"
 
+    row_file = d / "cursor-conv-42.json"
+    row_file.write_text(json.dumps({**json.loads(row_file.read_text()), "updated_at": time.time() - 20}))
     end_payload = json.dumps({"hook_event_name": "sessionEnd", "conversation_id": "conv-42"})
     assert run_hook(["--agent", "cursor"], env, end_payload).returncode == 0
     idx = json.loads(index_file.read_text(encoding="utf-8"))

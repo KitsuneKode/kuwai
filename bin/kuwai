@@ -47,6 +47,8 @@ command goes to the shell half, bin/kuwai-ctl (channel, promote, bar, notifs, ti
   kuwai keys [set ACTION KEYS NAME|reset ACTION|reset-all]   your own chords for kuwai's shortcuts
   kuwai sandbox [start|list|status|input|selftest|scenario|capture|ipc|hypr|logs|stop|doctor]  ephemeral headless Hyprland + shell sandbox
   kuwai desktop [list|view|stop|start|screenshot|run|input]   private desktops for agents; they run on while your screen is locked
+  kuwai agents [connect|disconnect NAME]   which coding agents tell the island what they do, in any terminal
+  kuwai agents run NAME [ARGS]    start an agent that has no hooks; the island says when it ends
   kuwai update install-helper     one password per update from then on (see kuwai update --help)
   kuwai pkg search|info|install|remove|installed|repo   software from Arch, the AUR and Flatpak (kuwai pkg help)
   kuwai player cider love|library|alive · cider-token · link URL   what the playing app can do beyond play and pause
@@ -879,6 +881,10 @@ case ${1:-info} in
     disk) shift; if [ "${1:-}" = --json ]; then exec "$HERE/kuwai-storage" disks; else exec "$HERE/kuwai-storage" disks --text; fi ;;
     sandbox) shift; exec "$HERE/kuwai-sandbox-session" "$@" ;;
     desktop|desktops) shift; exec "$HERE/kuwai-desktop" "$@" ;;
+    agent|agents)
+        shift
+        if [ "${1:-}" = run ] && [ "$#" -ge 2 ]; then exec "$HERE/kuwai-agent-hook" "$@"; fi
+        exec python3 -I "$HERE/../lib/kuwai_agent_hooks.py" "$@" ;;
     batch) shift; exec "$HERE/kuwai-batch" "$@" ;;
     sound)
         if [ "${2:-}" = doctor ]; then shift; exec "$HERE/kuwai-sound" "$@"; fi
