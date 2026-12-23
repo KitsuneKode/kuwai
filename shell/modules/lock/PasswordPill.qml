@@ -26,6 +26,7 @@ Column {
     property string placeholder: entry.lock && entry.lock.challenge ? entry.lock.challenge : "Enter password"
     property color accent: Theme.accent
     readonly property color accentInk: (0.2126 * accent.r + 0.7152 * accent.g + 0.0722 * accent.b) > 0.55 ? Theme.inkOnLight : "white"
+    property real plate: 0
     property bool capsLock: false
     property string layoutName: ""
     readonly property bool capsShown: capsLock || !!(lock && lock.capsLock)
@@ -88,7 +89,7 @@ Column {
         Rectangle {
             anchors.fill: parent
             radius: height / 2
-            color: Theme.wash(3)
+            color: Theme.plated(entry.plate, Theme.wash(3).a)
             border.width: 1
             border.color: entry.lock.error ? Qt.alpha(Theme.red, 0.6) : Theme.edge(2)
         }
@@ -165,7 +166,7 @@ Column {
                 if (Readline.handleKey(field, event, { home: true })) return;
                 event.accepted = event.key === Qt.Key_Space && !entry.asking && entry.lock.password === "";
             }
-            Label { visible: !field.text && !entry.lock.password; anchors.centerIn: parent; text: entry.placeholder; size: Theme.tCallout; color: Qt.rgba(1, 1, 1, 0.6) }
+            Label { visible: !field.text && !entry.lock.password; anchors.centerIn: parent; text: entry.placeholder; size: Theme.tCallout; color: Qt.rgba(1, 1, 1, entry.plate > 0 ? 0.8 : 0.6) }
         }
         Rectangle {
             id: go
@@ -196,6 +197,14 @@ Column {
         elide: Text.ElideRight
         text: entry.line
         size: Theme.tSub; weight: entry.lock.error ? Theme.wMedium : Theme.wRegular
-        color: entry.lock.error ? Theme.redText : Qt.rgba(1, 1, 1, 0.7)
+        color: entry.lock.error ? Theme.redText : Qt.rgba(1, 1, 1, entry.plate > 0 ? 0.85 : 0.7)
+        Rectangle {
+            z: -1
+            anchors.centerIn: parent
+            width: parent.width + Theme.s4; height: parent.height + Theme.s1
+            radius: height / 2
+            visible: entry.plate > 0.005 && entry.line.trim() !== ""
+            color: Qt.alpha(Theme.glassBlack, entry.plate)
+        }
     }
 }
