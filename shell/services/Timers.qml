@@ -94,6 +94,7 @@ Singleton {
             return "timer: " + root.label(s);
         }
         function cancel(): void { if (root.next) root.cancel(root.next.id); }
+        function drop(id: string): bool { if (!root.find(Number(id))) return false; root.cancel(Number(id)); return true; }
         function pause(): void { if (root.next) root.toggle(root.next.id); }
         function more(): void { if (root.next) root.addMinute(root.next.id); }
         function list(): string { return JSON.stringify(root.timers); }

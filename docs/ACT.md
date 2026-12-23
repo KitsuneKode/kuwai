@@ -23,7 +23,8 @@ drive the desktop through one executor. The safety lives there, never in whoever
    comes back (`changed: true`). Then per step: snapshot, pre, act, wait for Hyprland's event (bounded by the
    step's timeout), post. A pre that fails is re-resolved once; if it still fails the plan stops. A post that
    fails puts back the plan's reversible steps and the focus/workspaces it started from while permission holds.
-3. **Undo** (`kuwai act undo [id]`) walks the journal back. Windows a plan opened stay open (no closing in phase 1).
+3. **Undo** (`kuwai act undo [id]`) walks the journal back. A plan that moved nothing (volume, media, do not
+   disturb, appearance, keep awake, a timer) is undone without touching focus or workspaces. Windows a plan opened stay open (no closing in phase 1).
 
 Only enumerated, pattern-checked values reach Hyprland's dispatch; everything else reaches a command as an argument.
 
@@ -112,6 +113,14 @@ before retrying. The response includes `results`, a fresh default snapshot `etag
 appear in a later snapshot. In an apply receipt the response is under `steps[i].ui`.
 UI writes have no automatic undo. The private pending plan contains the arguments
 needed to execute it. Printed plans, completed plans and the audit log omit UI write values.
+
+## Press a button in an app
+
+`app.press {window, label}` presses one named button of the window in front, through accessibility. Only the
+principal `agent:kuu-session` with a live lease may ask. It is tier 2: the island shows
+"Press “Run backup” in Backups" and only the owner's key or click there approves it; a spoken yes does not. The
+button is found again right before the press and must be the same one (label, place, window). Two buttons of that
+name, a password field, a window that lost focus, or a button that itself approves something (Allow, Accept): refused.
 
 ## Agent spend
 

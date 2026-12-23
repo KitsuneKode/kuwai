@@ -703,6 +703,16 @@ def prune_caches(env=None):
                 shutil.rmtree(old, ignore_errors=True)
 
 
+def opt_binds(names, root=Path("/opt")):
+    binds = []
+    for name in names or ():
+        folder = root / name
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._ -]*", name) or folder.is_symlink() or not folder.is_dir():
+            raise SandboxError("bad_opt", f"no application folder {name!r} in {root}", f"--opt takes a folder name in {root}", exit_code=64)
+        binds.append(("--ro-bind", folder))
+    return binds
+
+
 def build_bwrap_argv(
     sid,
     worktree,
@@ -2408,6 +2418,7 @@ def cmd_start(args, env=None):
             fc_cache=fc_cache,
             mesa_cache=mesa_cache,
             lang=None if locale_conf else "C.UTF-8",
+            binds=opt_binds(getattr(args, "opt", None)),
         )
         (meta_dir / "launch.json").write_text(
             json.dumps({"worktree": str(worktree), "bwrap_argv": bwrap_argv}),
@@ -2725,6 +2736,7 @@ def build_parser():
     p_start.add_argument("--xwayland", action="store_true", help="enable Xwayland inside the sandbox")
     p_start.add_argument("--no-shell", action="store_true", help="boot Hyprland only without Quickshell")
     p_start.add_argument("--locale-conf", default=None, metavar="FILE", help="start without LANG, with FILE as the fake home's ~/.config/locale.conf (a session the greeter started)")
+    p_start.add_argument("--opt", action="append", default=[], metavar="NAME", help="show the sandbox the application folder /opt/NAME, read-only (repeatable)")
     p_start.add_argument("--shell-env", action="append", default=[], metavar="KEY=VALUE", help="set MALLOC_CONF or a QSG_/QT_/QML_/QV4_ variable for the shell (repeatable)")
 
     sub.add_parser("list", help="list active sandboxes (reaps dead folders first)")

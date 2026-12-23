@@ -64,6 +64,7 @@ SAY = {
     "no_such_monitor": "I can't find that screen.",
     "no_such_window": "I can't find that window.",
     "no_such_app": "That app isn't installed.",
+    "no_such_button": "I can't find one button with that name.",
     "no_origin": "I don't know where you were.",
     "no_audio": "There's no sound output to change.",
     "no_player": "Nothing is playing.",
@@ -581,7 +582,7 @@ def resolve_step(step, desk, origin, apps):
             target = _app_target(e, desk)
             if target:
                 r["window"] = target
-    for k in ("panel", "page", "state", "mode", "level", "delta", "command", "follow",
+    for k in ("panel", "page", "state", "mode", "level", "delta", "command", "follow", "seconds", "label",
               "query", "limit", "from", "since", "format", "ref", "value", "action", "steps"):
         if k in args:
             r[k] = args[k]
@@ -622,6 +623,9 @@ def summary(resolved_step, desk, apps):
         "query": r.get("query"),
         "ref": r.get("ref"),
         "action": r.get("action"),
+        "mode": r.get("mode"),
+        "seconds": r.get("seconds"),
+        "label": r.get("label"),
     }
     return action["summary"].format(**{k: ("" if v is None else v) for k, v in vals.items()}).replace("  ", " ").strip()
 
@@ -820,6 +824,23 @@ def predicate(name, r, desk, ctx, backend):
         if cmd == "play-pause":
             return m["status"] != before.get("status")
         return m["track"] != before.get("track")
+    if name == "hold_is":
+        return backend.dnd() == ctx["want_state"]
+    if name == "awake_is":
+        return backend.awake() == ctx["want_state"]
+    if name == "appearance_is":
+        return backend.appearance() == r["mode"]
+    if name == "timer_started":
+        new = [t for t in backend.timers() if t["id"] not in ctx["before_timers"]]
+        ctx["timer"] = new[0]["id"] if new else None
+        return bool(new)
+    if name == "agent_waiting":
+        return backend.agent_waiting()
+    if name == "agent_reached":
+        return desk["focus"] != ctx.get("before_focus") or _panel_state(desk) == "agents" or backend.agent_waiting() is False
+    if name == "button_found":
+        ctx["button"] = backend.find_button(c, r["label"])
+        return ctx["button"] is not None
     if name == "at_origin":
         o = ctx.get("origin") or {}
         ow = o.get("window")
@@ -878,6 +899,8 @@ class _Effects:
         self.check(aid, desk)
         if validate:
             validate(desk)
+        if self.executor.before_dispatch:
+            self.executor.before_dispatch(aid, desk)
         self.count += 1
         return write(*args)
 
@@ -885,7 +908,9 @@ class _Effects:
 class Executor:
     """Runs plans against a backend (kuwai_act_live.LiveBackend, or the test simulator)."""
 
-    def __init__(self, backend, store, *, confirm=True):
+    def __init__(self, backend, store, *, confirm=True, before_dispatch=None, cancelled=None):
+        self.cancelled = cancelled
+        self.before_dispatch = before_dispatch
         self.confirm = confirm
         self.b = backend
         self.store = store
@@ -993,10 +1018,15 @@ class Executor:
 
     def _approved_request(self, request):
         deadline = time.monotonic() + cat.BY_ID[request["action"]]["timeout_ms"] / 1000
+        if self.cancelled and self.cancelled():
+            raise Denied("changed")
         reply = self._confirmation("submit", canon(request))
         nonce = reply.get("id")
         if reply.get("ok") is True and isinstance(nonce, str) and nonce:
             while time.monotonic() < deadline:
+                if self.cancelled and self.cancelled():
+                    self.b.ipc("actConfirm", "withdraw", nonce)
+                    raise Denied("changed")
                 reply = self._confirmation("poll", nonce)
                 if reply.get("status") == "approved" and time.monotonic() < deadline:
                     return nonce
@@ -1016,6 +1046,26 @@ class Executor:
             raise Denied("denied")
         raise Denied("needs_confirmation")
 
+    def _press(self, resolved, effects, ctx):
+        """One named button of the window in front, once the owner has approved this exact press on the island."""
+        desk = self.desk()
+        win = deskmod.client(desk, resolved["window"])
+        if not win or not ctx.get("button"):
+            raise Denied("changed")
+        label = ctx["button"]["label"]
+        request = {"principal": effects.plan["principal"], "action": "app.press",
+                   "steps": [{"label": label, "app": (win["class"].split(".")[-1] or "this window")[:40]}]}
+        nonce = self._approved_request(request)
+        self.store.audit(ts=self.b.wall_ms(), principal=request["principal"], verb="app.press", outcome="approved")
+        if self._confirmation("execute", nonce).get("ok") is not True:
+            raise Denied("denied")
+
+        def still(now):
+            if now["focus"]["window"] != win["address"]:
+                raise Denied("changed")
+
+        return effects.call("app.press", self.b.press_button, win, ctx["button"], validate=still)
+
     def _ui_write(self, aid, resolved, effects, ctx):
         if aid == "ui.act":
             steps = resolved["steps"]
@@ -1024,7 +1074,15 @@ class Executor:
         request = {"principal": effects.plan["principal"], "action": aid, "steps": steps}
         nonce = self._approved_request(request)
         self.store.audit(ts=self.b.wall_ms(), principal=request["principal"], verb=aid, outcome="approved")
-        effects.check(aid, self.desk())
+        try:
+            desk = self.desk()
+            effects.check(aid, desk)
+            if self.before_dispatch:
+                self.before_dispatch(aid, desk)
+        except Denied:
+            if self.cancelled:
+                self.b.ipc("actConfirm", "withdraw", nonce)
+            raise
         delta = self._confirmation("execute", nonce)
         done = delta.get("done")
         if (type(done) is not int or not 0 <= done <= len(steps) or not isinstance(delta.get("results"), list)
@@ -1166,6 +1224,8 @@ class Executor:
             r = resolve(desk)
         ctx.update(apps=apps, origin=plan["origin"], app=r.get("app"), window=r.get("window"), last_window=None)
         pre_ok = r.get("window", "") is not None and all(predicate(p, r, desk, ctx, self.b) for p in action["pre"])
+        if not pre_ok and s["action"] == "app.press":
+            raise Denied("no_such_button")
         if not pre_ok and s["action"] in cat.UI_WRITES:
             raise Denied("needs_confirmation")
         if not pre_ok and not replanned:
@@ -1204,6 +1264,8 @@ class Executor:
                 if s["action"] in ("ui.snapshot", "ui.query"):
                     ctx["ui"] = self.ui_snapshot(r, plan["principal"])
                     ok = True
+                elif s["action"] == "app.press":
+                    ok = self._press(r, effects, ctx)
                 elif s["action"] in cat.UI_WRITES:
                     ok = self._ui_write(s["action"], r, effects, ctx)
                 else:
@@ -1297,6 +1359,14 @@ class Executor:
                 ctx["want_state"] = (not v["muted"]) if st == "toggle" else st == "on"
         if aid == "media.control":
             ctx["before_media"] = self.b.media() or {}
+        held = {"notify.hold": self.b.dnd, "awake.hold": self.b.awake}.get(aid)
+        if held:
+            ctx["before_state"] = held()
+            ctx["want_state"] = (not ctx["before_state"]) if r["state"] == "toggle" else r["state"] == "on"
+        if aid == "look.appearance":
+            ctx["before_mode"] = self.b.appearance()
+        if aid == "timer.start":
+            ctx["before_timers"] = {t["id"] for t in self.b.timers()}
         if aid == "origin.return":
             o = ctx["origin"]
             ctx["want_id"] = o.get("workspace")
@@ -1364,6 +1434,16 @@ class Executor:
             return write(b.set_mute, ctx["want_state"])
         if aid == "media.control":
             return write(b.media_cmd, r["command"])
+        if aid == "notify.hold":
+            return ctx["before_state"] == ctx["want_state"] or write(b.set_dnd, ctx["want_state"])
+        if aid == "awake.hold":
+            return ctx["before_state"] == ctx["want_state"] or write(b.set_awake, ctx["want_state"])
+        if aid == "look.appearance":
+            return ctx["before_mode"] == r["mode"] or write(b.set_appearance, r["mode"])
+        if aid == "timer.start":
+            return write(b.start_timer, r["seconds"])
+        if aid == "agent.go":
+            return write(b.ipc, "agents", "go")[0]
         if aid == "origin.return":
             return self._return_to(ctx["origin"], desk, dispatch)
         raise ActError("unknown_action")
@@ -1403,6 +1483,12 @@ class Executor:
         if aid == "media.control" and s["resolved"].get("command") in ("play", "pause", "play-pause"):
             st = (ctx.get("before_media") or {}).get("status")
             return {"kind": "media_back", "command": "play" if st == "Playing" else "pause"}
+        if aid in ("notify.hold", "awake.hold") and "before_state" in ctx:
+            return {"kind": "held_back", "action": aid, "state": bool(ctx["before_state"])}
+        if aid == "look.appearance" and ctx.get("before_mode"):
+            return {"kind": "look_back", "mode": ctx["before_mode"]}
+        if aid == "timer.start":
+            return {"kind": "timer_gone", "timer": ctx.get("timer")}
         if aid in cat.UI_WRITES:
             return {"kind": "none"}
         if aid == "panel.open":
@@ -1437,6 +1523,12 @@ class Executor:
                         and effects.call("volume.mute", self.b.set_mute, bool(u["muted"])))
             if k == "media_back":
                 return effects.call("media.control", self.b.media_cmd, u["command"])
+            if k == "held_back":
+                return effects.call(u["action"], self.b.set_dnd if u["action"] == "notify.hold" else self.b.set_awake, bool(u["state"]))
+            if k == "look_back":
+                return effects.call("look.appearance", self.b.set_appearance, u["mode"])
+            if k == "timer_gone":
+                return u["timer"] is None or effects.call("timer.start", self.b.cancel_timer, u["timer"])
             if k == "panel_close":
                 dispatch = partial(effects.call, "panel.close", self.b.dispatch)
                 call = cat.panel_call("panel.close", {"panel": u.get("panel")})
@@ -1497,7 +1589,7 @@ class Executor:
                         steps.append({"i": i, "kind": u["kind"], "ok": True})
                     continue
                 steps.append({"i": i, "kind": u["kind"], "ok": bool(self._undo_one(u, effects))})
-            nav_ok = not any(s["tier"] == 1 for s in plan["steps"]) or self._restore_nav(plan["before"], effects)
+            nav_ok = not any(s["tier"] == 1 and s["action"] not in cat.IN_PLACE for s in plan["steps"]) or self._restore_nav(plan["before"], effects)
             result.update(ok=nav_ok and all(x["ok"] for x in steps), focus_back=nav_ok)
         except Denied as e:
             result.update(error=e.doc(), partial=effects.count > count)
@@ -1555,9 +1647,10 @@ def grant_lease(store, principal, ttl_s, now_ms, scope=("nav",)):
 
 
 def revoke_leases(store, now_ms, lease_id=None):
+    """Every lease, one by its id, or one agent's by its name."""
     with store.locked():
         leases = store.leases()
-        keep = [l for l in leases if lease_id and l.get("id") != lease_id]
+        keep = [l for l in leases if lease_id and lease_id not in (l.get("id"), l.get("principal"))]
         store.save_leases(keep)
     store.audit(ts=now_ms, principal="owner-key", verb="lease_revoke", outcome="approved")
     return {"v": 1, "ok": True, "revoked": len(leases) - len(keep)}

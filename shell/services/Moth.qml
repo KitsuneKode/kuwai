@@ -25,7 +25,7 @@ Singleton {
         film: Notifs.fullscreenNow,
         away: Saver.away || Saver.sessionAway,
         muted: Notifs.muted,
-        voice: DictationLive.commanding || spoken
+        voice: DictationLive.commanding || spoken || KuuLive.hasPill
     })
     onBarredChanged: if (barred) drop()
     onOnChanged: { seen = null; if (!on) drop(); }

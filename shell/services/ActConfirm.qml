@@ -11,6 +11,7 @@ Singleton {
     readonly property var broker: Confirm.createBroker()
     readonly property string blocked: Saver.locked ? "locked" : Saver.sessionAway || Island.authShowing ? "away" : Notifs.sharing ? "privacy_sharing" : ""
     property var prompt: null
+    property var surface: null
     property bool keyboard: false
 
     function refresh() {
@@ -43,6 +44,14 @@ Singleton {
         try { req = JSON.parse(raw); } catch (e) { return { ok: false, error: "bad_args" }; }
         if (!req || typeof req.principal !== "string" || !/^agent:[a-z0-9][a-z0-9_.-]{0,31}$/.test(req.principal))
             return { ok: false, error: "bad_principal" };
+        if (req.action === "app.press") {
+            const press = Confirm.pressTarget(req);
+            if (!press) return { ok: false, error: "bad_args" };
+            const asked = broker.submit({ principal: req.principal, action: req.action, steps: req.steps,
+                targets: [press], target: press.target, summary: press.summary, confirmText: press.confirmText });
+            refresh();
+            return asked;
+        }
         if (["ui.set", "ui.press", "ui.act"].indexOf(req.action) < 0)
             return { ok: false, error: "bad_args" };
         const plan = Controls.prepare(req.steps);
@@ -59,12 +68,18 @@ Singleton {
         if (blocked) return { ok: false, error: blocked };
         const req = broker.consumeApproved(id);
         if (!req) return { ok: false, error: "denied" };
+        if (req.action === "app.press") return { ok: true };
         return Controls.act(req.steps, "agent", { approved: true, targets: req.targets });
     }
 
     IpcHandler {
         target: "actConfirm"
         function submit(raw: string): string { return JSON.stringify(root.submit(raw)); }
+        function withdraw(id: string): bool {
+            const removed = root.broker.withdraw(id);
+            root.refresh();
+            return removed;
+        }
         function poll(id: string): string { return JSON.stringify(root.broker.poll(id)); }
         function execute(id: string): string { return JSON.stringify(root.execute(id)); }
     }

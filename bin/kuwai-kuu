@@ -1,0 +1,418 @@
+#!/usr/bin/python3 -I
+"""An opt-in Kuu session. No microphone, speech, overlay or navigation by default."""
+import argparse
+import asyncio
+import fcntl
+import json
+import os
+from pathlib import Path
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import tomllib
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "lib"))
+import kuwai_act as act
+import kuwai_act_live as live
+import kuwai_kuu as kuu
+import kuwai_kuu_desk as desktop
+from kuwai_kuu_pill import Pill
+import kuwai_sight as sight
+from kuwai_kuu_retry import Retry
+from kuwai_kuu_build import Build
+import kuwai_kuu_doctor as doctor
+import kuwai_duplex as audio
+from kuwai_duplex import reap
+
+
+class Outputs:
+    def __init__(self, args, runtime):
+        self.args = args
+        self.speaker = None
+        self.path = None
+        self.duplex = None
+        self.over = asyncio.Event()
+        self.heard_at = time.monotonic()
+        self.pill = Pill(runtime.parent, lambda: time.time_ns() // 1000000) if getattr(args, "desktop", False) else None
+        if args.overlay or getattr(args, "duplex", False) or getattr(args, "mic", False):
+            if not runtime.is_dir():
+                raise OSError("Kuwai runtime unavailable")
+        if getattr(args, "mic", False) or getattr(args, "duplex", False):
+            self.mic_lock = (runtime / "kuu-mic.lock").open("a")
+            fcntl.flock(self.mic_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if args.overlay:
+            self.lock = (runtime / "kuu-point.lock").open("a")
+            fcntl.flock(self.lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            self.path = runtime / "kuu-point.json"
+
+    def mark(self, data):
+        with tempfile.NamedTemporaryFile(dir=self.path.parent, delete=False, mode="w") as f:
+            json.dump(data, f)
+        os.replace(f.name, self.path)
+
+    def hush(self):
+        if self.duplex:
+            self.duplex.silence()
+        if self.speaker and self.speaker.poll() is None:
+            self.speaker.kill()
+            self.speaker.wait()
+        self.speaker = None
+
+    def silence(self):
+        self.hush()
+        if self.path and self.path.exists():
+            self.mark({})
+
+    def __call__(self, event):
+        kind = event["event"]
+        if self.pill:
+            if kind not in ("silence", "pass"):
+                self.heard_at = time.monotonic()
+            self.pill(event)
+            if kind == "stopped":
+                self.over.set()
+        if kind == "silence":
+            self.silence()
+        if self.path and kind == "point":
+            marker = {k: event[k] for k in ("address", "pid", "monitor", "workspace")}
+            if "rect" in event:
+                marker.update(frame=event["frame"], rect=event["rect"])
+            self.mark(dict(marker, at_ms=time.time_ns() // 1000000))
+        if self.duplex and kind == "stopped":
+            self.duplex.stop()
+        if self.duplex and event.get("speak"):
+            self.duplex.speak(event["line"])
+        elif self.args.speak and event.get("speak"):
+            self.hush()
+            try:
+                self.speaker = subprocess.Popen(["setpriv", "--pdeathsig", "KILL", "--", "espeak-ng", "--", event["line"]],
+                                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
+            except OSError:
+                self.args.speak = False
+                print("Speech unavailable. Continuing with text.", file=sys.stderr)
+        if self.args.events:
+            print(json.dumps(event), flush=True)
+        elif self.duplex and kind == "listening" and self.duplex.turn == event["turn"]:
+            print("Listening…", flush=True)
+        elif event["line"]:
+            print("".join(c for c in event["line"] if c.isprintable()), flush=True)
+
+
+def local_engine():
+    config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    try:
+        with (config / "voxtype/config.toml").open("rb") as f:
+            engine = tomllib.load(f).get("engine")
+    except (ValueError, OSError):
+        return None
+    return engine if engine in ("parakeet", "cohere") else None
+
+
+class Microphone:
+    def __init__(self, session, runtime, engine):
+        self.engine = engine
+        self.session = session
+        self.runtime = runtime
+        self.release = asyncio.Event()
+        self.task = None
+
+    def toggle(self):
+        if self.task and not self.task.done() and not self.release.is_set():
+            self.release.set()
+            return
+        self.cancel()
+        self.session.start(self.session.turn + 1)
+        self.release = asyncio.Event()
+        self.task = asyncio.create_task(self.take(self.session.turn, self.release))
+
+    def cancel(self):
+        if self.task and not self.task.done():
+            self.task.cancel()
+
+    async def take(self, turn, release):
+        try:
+            if not kuu.available(await self.session.read()) or self.session.turn != turn or release.is_set():
+                raise ValueError
+            with tempfile.TemporaryDirectory(dir=self.runtime) as folder:
+                path = Path(folder) / "take.wav"
+                rec = await asyncio.create_subprocess_exec(
+                    "setpriv", "--pdeathsig", "KILL", "--", "pw-record", "--rate=16000", "--channels=1", "--format=s16", str(path),
+                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
+                try:
+                    print("Listening. Press Enter to finish.", flush=True)
+                    await asyncio.wait_for(release.wait(), 20)
+                    rec.send_signal(signal.SIGINT)
+                    await asyncio.wait_for(rec.wait(), 2)
+                finally:
+                    await reap(rec)
+                    release.set()
+                if not path.exists() or path.stat().st_size <= 44:
+                    raise ValueError
+                text = await self.transcribe(path)
+                if not kuu.available(await self.session.read()) or not self.session.transcript(turn, text):
+                    raise ValueError
+        except (OSError, ValueError, TimeoutError, TypeError, KeyError):
+            if self.session.turn == turn and self.session.listening:
+                self.session.listening = False
+                self.session.send("error", "Couldn't hear that turn.")
+
+    async def transcribe(self, path):
+        asr = await asyncio.create_subprocess_exec(
+            "setpriv", "--pdeathsig", "KILL", "--", "voxtype", "transcribe", "--engine", self.engine, "--json", str(path),
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
+        try:
+            raw, _ = await asyncio.wait_for(asr.communicate(), 60)
+            if asr.returncode:
+                raise ValueError
+            doc = json.loads(raw)
+            if doc["engine"] != self.engine:
+                raise ValueError
+            return doc["text"]
+        finally:
+            await reap(asr)
+
+
+def finder(backend):
+    """True while the owner is dictating with voxtype: those words are not for Kuu. Read at most ten times a second."""
+    seen = [0.0, False]
+
+    def dictating():
+        now = time.monotonic()
+        if now - seen[0] > 0.1:
+            try:
+                state = (backend.rt / "voxtype/state").read_text().strip()
+            except OSError:
+                state = ""
+            seen[:] = now, state in ("recording", "streaming", "listening")
+        return seen[1]
+    return dictating
+
+
+async def tend(session, output, lease, idle):
+    """Ends a desktop session: Stop, the pill's Cancel, the lease's end, or nobody talking to one without a microphone."""
+    while not output.over.is_set():
+        if output.pill.cancelled():
+            session.stop()
+        elif not lease():
+            session.stop()
+            session.send("stopped", "Time's up, so I switched off.")
+        elif idle and time.monotonic() - output.heard_at > idle and not (session.question or session.writer or session.watches or session.tracker):
+            session.stop()
+        try:
+            await asyncio.wait_for(output.over.wait(), 0.5)
+        except TimeoutError:
+            pass
+    await asyncio.sleep(0.05)
+
+
+def permitted(backend):
+    session = live.read_json(backend.rt / "kuwai" / "session.json")
+    return (isinstance(session, dict) and session.get("locked") is False
+            and live.read_kstate(backend.state / "state").get("sharing") == "0")
+
+
+async def changes(session, reader):
+    while True:
+        line = await reader.readline()
+        if not line:
+            raise OSError("Hyprland disconnected")
+        name = line.partition(b">>")[0]
+        if session.sight and name.startswith((b"activewindowv2", b"workspacev2", b"focusedmon",
+                                              b"activespecial", b"monitor", b"movewindow", b"fullscreen")):
+            if session.sight.presenting:
+                session.send("silence")
+                session.sight.presenting = False
+            if session.sight.watch:
+                session.send("expired", "Screen watch ended after a desktop change.", request_turn=session.sight.watch_turn)
+            session.sight.changed()
+        if name.startswith((b"openwindow", b"closewindow", b"movewindow", b"workspace", b"monitor",
+                            b"activespecial", b"fullscreen", b"focusedmon", b"activewindow", b"lockgroups", b"activeclass")):
+            if session.watches or session.selected or session.options:
+                session.refresh()
+
+
+def ingest(session, raw):
+    try:
+        doc = json.loads(raw)
+        if not isinstance(doc, dict):
+            return False
+        kind, turn = doc.get("event"), doc.get("turn")
+        if kind == "stop":
+            session.stop()
+            return True
+        if kind == "start":
+            return session.start(turn)
+        if kind == "say" and isinstance(session, desktop.Desk):
+            session.say(doc.get("text"))
+            return True
+        if kind == "answer" and isinstance(session, desktop.Desk):
+            return session.choose(doc.get("ask"), doc.get("option"))
+        if kind in ("partial", "final"):
+            return session.transcript(turn, doc.get("text"), kind == "final")
+    except (ValueError, RecursionError):
+        pass
+    return False
+
+
+async def inputs(session, args, mic):
+    stream = asyncio.StreamReader(limit=4096)
+    transport, _ = await asyncio.get_running_loop().connect_read_pipe(
+        lambda: asyncio.StreamReaderProtocol(stream), sys.stdin.buffer)
+    try:
+        if not args.events:
+            print(kuu.HELP, "Type /quit to exit.", flush=True)
+            if args.mic:
+                print("Press Enter to speak. Press it again to finish.", flush=True)
+        while raw := await stream.readline():
+            if args.events:
+                if not ingest(session, raw):
+                    session.send("ignored")
+                continue
+            line = raw.decode(errors="replace").strip()
+            if line == "/quit":
+                break
+            if not line and args.mic:
+                mic.toggle()
+            elif line:
+                mic.cancel()
+                session.say(line)
+    finally:
+        transport.close()
+
+
+async def t3_counts():
+    raw = await audio.convert([str(ROOT / "bin/kuwai-t3")], timeout=6)
+    doc = json.loads(raw)
+    if not isinstance(doc, dict) or doc.get("alive") is not True or doc.get("error"):
+        return None
+    counts = tuple(doc.get(k) for k in ("running", "waiting", "finished"))
+    if not all(type(c) is int and 0 <= c <= 1000000 for c in counts):
+        return None
+    if any(isinstance(row, dict) and row.get("blocked") for row in doc.get("items", [])):
+        if not counts[0] and not counts[1]:
+            return None
+    return counts
+
+
+async def run(args, library=None):
+    backend = live.LiveBackend()
+    if not backend.hypr:
+        raise OSError("No Hyprland instance")
+    output = Outputs(args, backend.rt / "kuwai")
+    reader, writer = await asyncio.open_unix_connection(str(backend.hypr / ".socket2.sock"))
+    executor = act.Executor(backend, act.Store(backend.state))
+
+    def lease():
+        return kuu.session_lease(executor)
+
+    owner_input = sys.stdin.isatty() and not args.events
+    eyes = None
+    if args.screen:
+        eyes = sight.Sight(sight.Reader(backend.rt, args.ocr, args.vision, None if owner_input else lease))
+    retry = Retry(args.retry_pid, lease) if args.retry_pid else None
+    build = None
+    if args.build_log:
+        build = Build(args.build_log, lambda: permitted(backend) and not sight.private_take(backend.rt),
+                      lease=None if owner_input else lease)
+    make = desktop.Desk if args.desktop else kuu.Session
+    session = make(executor, output, navigate=args.navigate, t3=t3_counts, sight=eyes, settings=args.controls,
+                          retry=retry, build=build, read_aloud=args.read_aloud)
+    session.muted = args.quiet
+    mic = Microphone(session, backend.rt, args.engine)
+    loop = asyncio.get_running_loop()
+    main = asyncio.current_task()
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        loop.add_signal_handler(sig, main.cancel)
+    tasks = [asyncio.create_task(changes(session, reader))]
+    if args.duplex:
+        output.duplex = audio.Conversation(session, backend.rt, mic.transcribe, lambda: permitted(backend), finder(backend) if args.desktop else None)
+        tasks.append(asyncio.create_task(output.duplex.run(library)))
+    tasks.append(asyncio.create_task(inputs(session, args, output.duplex or mic)))
+    if args.desktop:
+        tasks.append(asyncio.create_task(tend(session, output, lease, args.idle)))
+        session.send("open")
+    try:
+        done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        for job in done:
+            job.result()
+    finally:
+        for job in tasks:
+            job.cancel()
+        mic.cancel()
+        if output.duplex:
+            output.duplex.stop()
+        writer.close()
+        mine = lease()
+        if args.desktop and mine:
+            act.revoke_leases(executor.store, backend.wall_ms(), mine)
+        await session.close()
+        await asyncio.gather(*tasks, *([mic.task] if mic.task else []), return_exceptions=True)
+        await writer.wait_closed()
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        epilog=doctor.HELP_EXAMPLES,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        allow_abbrev=False,
+    )
+    parser.add_argument("--doctor", action="store_true",
+                        help="inspect local dependencies and conflicts without starting a session")
+    parser.add_argument("--events", action="store_true", help="read speech events and emit JSON lines")
+    parser.add_argument("--desktop", action="store_true", help="the session kuwai's shell runs: ordinary wording, kuwai act, questions and undo")
+    parser.add_argument("--quiet", action="store_true", help="answer in text only, until unmuted")
+    parser.add_argument("--idle", type=int, default=0, metavar="SECONDS", help="with --desktop: end when nothing is asked for this long")
+    parser.add_argument("--duplex", action="store_true", help="continuous listening with interruptible speech until stop or /quit")
+    parser.add_argument("--mic", action="store_true", help="Enter to start and finish a local Voxtype turn")
+    parser.add_argument("--engine", choices=("cohere", "parakeet"), help="local Voxtype engine for either microphone mode")
+    parser.add_argument("--speak", action="store_true", help="speak foreground replies with espeak-ng")
+    parser.add_argument("--controls", action="store_true", help="list open Kuwai settings and request approved switch changes")
+    parser.add_argument("--build-log", type=Path, help="follow new test summaries in an owner-selected regular file")
+    parser.add_argument("--retry-pid", type=int, help="authorize one named Retry build button in a trusted build app with a session lease")
+    parser.add_argument("--screen", action="store_true", help="read the active window using accessibility on request")
+    parser.add_argument("--read-aloud", action="store_true",
+                        help="allow untrusted screen text in spoken replies with --screen (quiet by default)")
+    parser.add_argument("--ocr", action="store_true", help="allow a window-region OCR fallback with --screen")
+    parser.add_argument("--vision", metavar="MODEL", help="enable local Ollama image questions with --screen")
+    parser.add_argument("--overlay", action="store_true", help="mark visible windows in the Kuwai shell")
+    parser.add_argument("--navigate", action="store_true", help="allow focus with an existing agent:kuu-session lease")
+    args = parser.parse_args()
+    if args.desktop:
+        args.screen = args.ocr = args.navigate = args.controls = True
+    if args.doctor:
+        return doctor.run(args, root=ROOT)
+    if args.retry_pid is not None and (not args.screen or args.retry_pid < 2):
+        parser.error("--retry-pid needs --screen and a running build app PID")
+    if (args.ocr or args.vision or args.read_aloud) and not args.screen:
+        parser.error("--ocr, --vision and --read-aloud require --screen")
+    if args.mic and args.duplex:
+        parser.error("choose either --mic or --duplex")
+    if args.mic or args.duplex:
+        if not args.desktop and (args.events or not sys.stdin.isatty()):
+            parser.error("microphone modes require an interactive terminal without --events")
+        args.engine = args.engine or local_engine()
+        if not args.engine:
+            if args.desktop:
+                print(json.dumps({"event": "error", "line": "There's no local speech model to listen with."}), flush=True)
+                return 1
+            parser.error("choose a configured local Voxtype engine with --engine")
+    try:
+        library = audio.build_audio() if args.duplex else None
+        asyncio.run(run(args, library))
+    except (KeyboardInterrupt, asyncio.CancelledError):
+        return 130
+    except (OSError, ValueError, EOFError, subprocess.SubprocessError) as error:
+        if args.desktop:
+            line = "I can't use the microphone." if args.duplex else "I couldn't start."
+            print(json.dumps({"event": "error", "line": line}), flush=True)
+        print(f"Kuu stopped. {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

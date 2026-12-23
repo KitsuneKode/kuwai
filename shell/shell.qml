@@ -121,6 +121,8 @@ ShellRoot {
     LazyLoader {
         active: !!ActConfirm.prompt
         PanelWindow {
+            id: confirmationWindow
+            Binding { target: ActConfirm; property: "surface"; value: confirmationWindow }
             screen: Screens.focused
             anchors.top: true
             margins.top: Theme.s5 * 2
@@ -154,6 +156,7 @@ ShellRoot {
     PrivacyOverFilm {}
     VoxTarget { host: voxHost; kuu: companion.dock }
     VoiceCompanion { id: companion }
+    KuuPoint {}
     AssistantOverlay {}
     Shortcuts {}
     LauncherRemote {}

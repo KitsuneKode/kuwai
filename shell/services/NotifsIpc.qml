@@ -53,6 +53,11 @@ Scope {
                 last.popup = true;
             }
         }
+        function recent(): string {
+            if (ipc.notifs.sharing || Saver.locked) return "null";
+            const rows = ipc.notifs.items.slice(0, 20);
+            return JSON.stringify(rows.map(i => ({ app: String(i.app || ""), title: ipc.notifs.bodyRedacted(i) ? "a private message" : String(i.title || ""), unread: !ipc.notifs.isRead(i) })));
+        }
         function waybar(): string {
             const n = ipc.notifs.unread;
             const alt = (ipc.notifs.muted ? "dnd" : "") + (ipc.notifs.muted && n ? "-" : "") + (n ? "notification" : (ipc.notifs.muted ? "" : "none"));

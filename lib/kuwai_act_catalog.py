@@ -56,6 +56,9 @@ APP_REF = {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$", "
            "description": "a desktop entry id, without .desktop"}
 PANEL_REF = {"type": "string", "enum": list(PANELS)}
 ON_OFF = {"type": "string", "enum": ["on", "off", "toggle"]}
+IN_PLACE = frozenset({"volume.set", "volume.step", "volume.mute", "media.control", "notify.hold", "look.appearance", "awake.hold", "timer.start"})
+KUU = "agent:kuu-session"
+PRESS_LABEL = {"type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[^\\x00-\\x1f]+$"}
 UI_FORMAT = {"type": "string", "enum": ["compact", "json"]}
 UI_ETAG = {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$"}
 UI_REF = {"type": "string", "minLength": 1, "maxLength": 128}
@@ -83,7 +86,7 @@ def _action(id, scope, summary, args, tier, principals, undo, pre, post, timeout
     }
 
 
-UI_WRITES = frozenset({"ui.set", "ui.press", "ui.act"})
+UI_WRITES = frozenset({"ui.set", "ui.press", "ui.act", "app.press"})
 UI_ACTION = {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$"}
 UI_STEP = _obj({"ref": UI_REF, "action": UI_ACTION, "value": {}, "args": {"type": "object"}, "panel": PANEL_REF},
                ["ref", "action"])
@@ -156,6 +159,17 @@ ACTIONS = [
     _action("media.control", "mutate", "Media: {command}", _obj({"command": {"type": "string", "enum": list(MEDIA_COMMANDS)}}, ["command"]),
             1, NAV, {"kind": "inverse", "how": "play/pause swap back; a skipped track is not skipped back"},
             ["unlocked", "player_available"], ["media_state"], 2000, False, []),
+    _action("notify.hold", "mutate", "Do not disturb {state}", _obj({"state": ON_OFF}, ["state"]), 1, NAV,
+            {"kind": "previous", "how": "set it back"}, ["unlocked", "shell_running"], ["hold_is"], 3000, False, []),
+    _action("look.appearance", "mutate", "Switch to {mode} mode", _obj({"mode": {"type": "string", "enum": ["dark", "light"]}}, ["mode"]), 1, NAV,
+            {"kind": "previous", "how": "set the old appearance back"}, ["unlocked", "shell_running"], ["appearance_is"], 5000, True, []),
+    _action("awake.hold", "mutate", "Keep the screen awake {state}", _obj({"state": ON_OFF}, ["state"]), 1, NAV,
+            {"kind": "previous", "how": "set it back"}, ["unlocked", "shell_running"], ["awake_is"], 3000, False, []),
+    _action("timer.start", "mutate", "Start a timer of {seconds} seconds",
+            _obj({"seconds": {"type": "integer", "minimum": 5, "maximum": 86400}}, ["seconds"]), 1, NAV,
+            {"kind": "previous", "how": "cancel the timer it started"}, ["unlocked", "shell_running"], ["timer_started"], 3000, False, []),
+    _action("agent.go", "ui", "Go to the agent that needs you", _obj(), 1, OWNER, NAV_UNDO, ["unlocked", "shell_running", "agent_waiting"],
+            ["agent_reached"], 4000, True, ["activewindowv2", "workspacev2", "focusedmonv2"], note="it may open the agents panel: the owner's only"),
     _action("origin.return", "ui", "Come back to where you were", _obj(), 1, NAV, NAV_UNDO, ["unlocked", "origin_known"],
             ["at_origin"], 1500, True, ["activewindowv2", "workspacev2", "focusedmonv2"]),
     _action("ui.snapshot", "read", "Read UI controls", _obj(UI_QUERY_PROPS), 0, OWNER + ("kuu", AGENT),
@@ -169,6 +183,10 @@ ACTIONS = [
             2, NAV, UI_UNDO, ["unlocked", "shell_running"], [], 30000, False, [], note=UI_NOTE),
     _action("ui.act", "mutate", "Change UI controls", UI_BATCH,
             2, NAV, UI_UNDO, ["unlocked", "shell_running"], [], 30000, False, [], note=UI_NOTE),
+    _action("app.press", "mutate", "Press “{label}” in {window}", _obj({"window": WINDOW_REF, "label": PRESS_LABEL}, ["window", "label"]),
+            2, (KUU,), {"kind": "none", "how": "what a button did in an app is not undone"},
+            ["unlocked", "shell_running", "window_exists", "window_focused", "button_found"], [], 30000, False, [],
+            note="Only the owner's own Kuu session may ask, only for a button of the window in front, and only the island's card can approve it."),
 ]
 
 BY_ID = {a["id"]: a for a in ACTIONS}
@@ -281,4 +299,4 @@ def principal_kind(principal):
 
 
 def principal_allowed(action, principal):
-    return principal_kind(principal) in action["principals"]
+    return principal in action["principals"] or principal_kind(principal) in action["principals"]

@@ -9,7 +9,7 @@ import "companion.mjs" as K
 
 Scope {
     id: root
-    readonly property bool allowed: Settings.voiceCompanion && !DictationLive.hidden && !Saver.away && !Saver.showing && Clipboard.recSince <= 0
+    readonly property bool allowed: (Settings.voiceCompanion || KuuLive.hasPill) && !DictationLive.hidden && !Saver.away && !Saver.showing && Clipboard.recSince <= 0
     property var reply: null
     FileView {
         path: root.allowed ? DictationLive.dir + "/wake-speaking.json" : ""
@@ -28,7 +28,7 @@ Scope {
     Timer { id: expire; onTriggered: root.reply = null }
     function forget() { expire.stop(); reply = null; }
     onAllowedChanged: if (!allowed) forget()
-    readonly property var cue: allowed ? K.cue(DictationLive.phase, DictationLive.waking, DictationLive.seen, reply) : null
+    readonly property var cue: allowed ? KuuLive.cue || K.cue(DictationLive.phase, DictationLive.waking, DictationLive.seen, reply) : null
     readonly property var focus: cue ? Hyprland.activeToplevel : null
     readonly property var desktop: cue ? Hyprland.focusedWorkspace : null
     readonly property string output: cue ? Screens.focusedName : ""
@@ -230,7 +230,8 @@ Scope {
                         onScoot: root.moveAside()
                         onDismiss: {
                             if (!win.landed) return;
-                            if (DictationLive.asking) DictationLive.dismiss();
+                            if (KuuLive.on) KuuLive.stop();
+                            else if (DictationLive.asking) DictationLive.dismiss();
                             else if (cue.pose === "speak" && root.reply) {
                                 Quickshell.execDetached(["sh", "-c", 'command -v shuush >/dev/null 2>&1 && exec shuush wake --cancel "$1"', "sh", String(root.reply.at)]);
                                 root.forget();

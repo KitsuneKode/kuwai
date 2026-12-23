@@ -12,6 +12,7 @@ import re
 import select
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -21,6 +22,8 @@ import kuwai_desk as deskmod
 SOCK_TIMEOUT_S = 2.0
 IPC_TIMEOUT_S = 5.0
 TOOL_TIMEOUT_S = 2.0
+BUTTON_TIMEOUT_S = 5.0
+LAZY_TREE_S = 0.35
 MAX_REPLY = 4 * 1024 * 1024
 VOLUME_RE = re.compile(r"Volume:\s*([0-9]{1,3}(?:\.[0-9]+)?)(\s*\[MUTED\])?\s*")
 
@@ -313,8 +316,8 @@ class LiveBackend:
     def shell_running(self):
         return read_json(self.rt / "kuwai" / "session.json") is not None
 
-    def _tool(self, argv):
-        return helper_reply(argv, self._env(), TOOL_TIMEOUT_S)
+    def _tool(self, argv, timeout=TOOL_TIMEOUT_S):
+        return helper_reply(argv, self._env(), timeout)
 
     def volume(self):
         code, out = self._tool(["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"])
@@ -342,3 +345,71 @@ class LiveBackend:
         if cmd not in ("play", "pause", "play-pause", "next", "previous"):
             return False
         return self._tool(["playerctl", cmd])[0] == 0
+
+    def dnd(self):
+        ok, out = self.ipc("notifs", "isDnd")
+        return out.strip() == "true" if ok and out.strip() in ("true", "false") else None
+
+    def set_dnd(self, on):
+        return self.ipc("notifs", "setDnd", "true" if on else "false")[0]
+
+    def _ipc_doc(self, *call):
+        ok, out = self.ipc(*call)
+        try:
+            return json.loads(out) if ok else None
+        except ValueError:
+            return None
+
+    def awake(self):
+        doc = self._ipc_doc("caffeine", "status")
+        return doc.get("on") is True if isinstance(doc, dict) else None
+
+    def set_awake(self, on):
+        return self.ipc("caffeine", "on", "")[0] if on else self.ipc("caffeine", "off")[0]
+
+    def timers(self):
+        doc = self._ipc_doc("timer", "list")
+        return [t for t in doc if isinstance(t, dict) and type(t.get("id")) is int] if isinstance(doc, list) else []
+
+    def start_timer(self, seconds):
+        ok, out = self.ipc("timer", "start", f"{int(seconds)}s", "")
+        return ok and out.startswith("timer:")
+
+    def cancel_timer(self, timer):
+        ok, out = self.ipc("timer", "drop", str(int(timer)))
+        return ok and out.strip() == "true"
+
+    def agent_waiting(self):
+        doc = self._ipc_doc("agents", "state")
+        return bool(isinstance(doc, dict) and doc.get("next"))
+
+    def appearance(self):
+        code, out = self._tool([str(self.root / "bin/kuwai-settings"), "get", "appearance"])
+        try:
+            mode = json.loads(out) if code == 0 else None
+        except ValueError:
+            return None
+        return mode if mode in ("dark", "light", "auto") else None
+
+    def set_appearance(self, mode):
+        return mode in ("dark", "light", "auto") and self._tool([str(self.root / "bin/kuwai-settings"), "set", "appearance", mode])[0] == 0
+
+    def _button(self, verb, win, label, seen=""):
+        code, out = self._tool([sys.executable, "-I", str(self.root / "lib/kuwai_kuu_click.py"), verb, str(win["pid"]),
+                                *(str(n) for n in win["size"]), label] + ([seen] if seen else []), timeout=BUTTON_TIMEOUT_S)
+        try:
+            doc = json.loads(out) if code == 0 else None
+        except ValueError:
+            return None
+        return doc if isinstance(doc, dict) else None
+
+    def find_button(self, win, label):
+        doc = self._button("find", win, label) if win else None
+        if win and not doc:
+            time.sleep(LAZY_TREE_S)
+            doc = self._button("find", win, label)
+        return doc if doc and isinstance(doc.get("label"), str) and isinstance(doc.get("seen"), str) else None
+
+    def press_button(self, win, button):
+        doc = self._button("press", win, button["label"], button["seen"])
+        return bool(doc and doc.get("sent") is True)

@@ -1,0 +1,160 @@
+ok jump over to the fourth workspace	workspace 4
+switch to number two workspace	workspace 2
+I need the seventh desk now	workspace 7
+put the laptop screen on workspace five	monitor 1 workspace 5
+send the other screen to workspace two	monitor 1 workspace 2
+hop over to the next desk	next workspace
+slide back one desk	previous workspace
+take me back to where I was before	last workspace
+a workspace with nothing on it, find me one	empty workspace
+shove this window to workspace four	move this to workspace 4
+send this one over to workspace six	move this to workspace 6
+move this window to workspace one, uh, two	move this to workspace 2
+go to the other screen	monitor 1
+throw this over to the other screen	move this to monitor 1
+bring up the browser, Zen	go to Zen
+switch to kitty	go to kitty
+get me to Obsidian	go to Obsidian
+show T3 Code	go to T3 Code
+open Firefox	open Firefox
+launch Spotify	open Spotify
+can you open Discord for me	open Discord
+start Telegram	open Telegram
+open the file manager	open Files
+open Calculator	open Calculator
+start Steam	open Steam
+open Cursor	open Cursor
+open a fresh terminal	new terminal
+shut down Zen	close Zen
+close this window	close window
+make it take the whole screen	fullscreen
+let this window float over the rest	float this
+keep this window on top of everything	pin this
+center this window	centre this
+make this wider	wider
+narrower please	narrower
+focus the window on the left	focus left
+look at the window on the right	focus right
+swap this with the left one	swap left
+exchange with the one on the right	swap right
+minimize this for now	minimise this
+flip to the window after this	next window
+app menu please	open the launcher
+show my notifications	notifications
+show what I copied recently	clipboard
+I need the settings app	open settings
+wifi menu please	open wifi
+bluetooth menu	open bluetooth
+sound menu, please	open sound
+check on the agents panel	open agents
+pull up the usage panel	open usage
+system panel up	open system
+pull up the calendar	open calendar
+make the panel go away	close the panel
+take a screenshot	screenshot
+grab a shot of only this window	screenshot this window
+lock my computer now	lock the screen
+start the music again	play
+resume playback	play
+hold the music	pause
+next song please	next track
+skip this song	next track
+the song before this one	previous track
+make it louder	volume up
+make it quieter	volume down
+lower the volume	volume down
+silence everything please	mute
+mute the sound	mute
+sound back on please	unmute
+unmute the speakers	unmute
+cut my microphone	mute the mic
+screen is too dark, brighten it	brightness up
+make the screen brighter	brightness up
+too bright, tone it down	brightness down
+dim the screen	brightness down
+don't let notifications bother me for a bit	do not disturb
+quiet mode, no popups	do not disturb
+I'm done focusing, let the notifications through	turn off do not disturb
+notifications back on please	turn off do not disturb
+grab that text	copy that
+copy the selection	copy that
+go ahead and drop it in	paste
+paste it here	paste
+take that back	undo
+undo that	undo
+move down the page	scroll down
+scroll down a bit	scroll down
+page up please	scroll up
+go up a little	scroll up
+jump to the very top	scroll to the top
+back to the top of the page	scroll to the top
+open Spotify then mute	open Spotify && mute
+go to Zen and then scroll down a bit	go to Zen && scroll down
+turn on do not disturb, then lock the screen	do not disturb && lock the screen
+first move this to workspace three, then make it fullscreen	move this to workspace 3 && fullscreen
+take a screenshot and then close the panel	screenshot && close the panel
+pause the music then turn the volume down	pause && volume down
+cut the microphone and then dim the screen	mute the mic && brightness down
+open the calendar and after that show the system panel	open calendar && open system
+go to kitty, then open a new terminal	go to kitty && new terminal
+paste it, then undo	paste && undo
+my brother kept saying cut the mic every time we had a call, it was so annoying	NONE
+the story ends with her locking the screen and walking out	NONE
+I didn't want to close Zen, I just needed the tab for one more second	NONE
+don't mute anything yet, let me finish the sentence	NONE
+yesterday I told it to open Spotify and it played the wrong playlist	NONE
+if I said volume up right now the speakers would blast, so no	NONE
+the workspace was empty, nobody had touched it since monday	NONE
+remember when we switched to workspace four and the build broke	NONE
+the lecturer asked us to scroll to the top of the document and read the intro	NONE
+she said lock the door to the dog	NONE
+hypothetically, if I pressed pause would the recording stop	NONE
+I'd never turn off do not disturb during a meeting	NONE
+did you close the window or not	NONE
+the mic was muted the whole call and nobody noticed	NONE
+play it again, that's the best part of the movie	NONE
+the brightness was too high in the hotel room last night	NONE
+kitty was asleep on the keyboard all morning	NONE
+we used to open Telegram every morning before the stand-up	NONE
+the bug was that paste stopped working after the update	NONE
+when the screenshot tool crashed the whole desk froze	NONE
+ugh I think I'll lock myself out if I keep going	NONE
+the volume was turned down by the cleaner, not me	NONE
+so, um, the scroll down thing on the old mouse was broken	NONE
+I keep saying next track in my sleep apparently	NONE
+the Calculator app crashed in the demo so we moved on	NONE
+close the panel? nah, leave it open	NONE
+mute, unmute, lock, that's just the list on the slide	NONE
+and then he said wider and that was the end of the review	NONE
+fullscreen mode in that game is so laggy	NONE
+I can't believe he almost went to Firefox instead	NONE
+the centre this thing was in the changelog	NONE
+she asked if it's okay to play music in the office	NONE
+wifi went down again during the call	NONE
+oh sorry, I was talking to the cat, keep going	NONE
+uh, the, um, so yeah	NONE
+bluetooth was the reason the headphones kept dropping	NONE
+the undo button in that app is in the wrong place	NONE
+I used to hit minimise all the time before this laptop	NONE
+read the PDF I downloaded and give me the three main points	AGENT
+open the report in Obsidian and rewrite the intro so it's shorter	AGENT
+write a reply to Priya's email saying I'll be late	AGENT
+search the web for the best Hyprland screenshot tool and compare them	AGENT
+check why the Telegram bot stopped responding and fix it	AGENT
+look through my calendar and find a free hour on thursday for a call	AGENT
+summarise what changed in T3 Code this week	AGENT
+mute the notifications from the build bot, but keep the failures and tell me which ones matter	AGENT
+play the lecture recording and write a summary of section two	AGENT
+lock down the repo permissions and check the git log for anything strange	AGENT
+find the spreadsheet with last quarter's numbers and tell me the total	AGENT
+go through the kitty session logs and tell me why the test failed	AGENT
+compare volume pricing from two cloud providers, read their docs	AGENT
+translate the Zen article into Spanish and keep the headings	AGENT
+draft a message to the landlord about the broken heater	AGENT
+open Cursor and refactor the login function so it stops crashing	AGENT
+figure out why Spotify keeps crashing and suggest a fix	AGENT
+screenshot this window and tell me what the error says	AGENT
+close the panel and then rewrite my standup notes into three bullets	AGENT
+look at Discord messages from yesterday and list the decisions we made	AGENT
+what's on the Calculator sheet from Friday, sum the column	AGENT
+go to Obsidian and find every note that mentions the Acer monitor, then list them	AGENT

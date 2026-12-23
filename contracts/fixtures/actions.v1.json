@@ -1298,6 +1298,215 @@
     {
       "args": {
         "additionalProperties": false,
+        "properties": {
+          "state": {
+            "enum": [
+              "on",
+              "off",
+              "toggle"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "type": "object"
+      },
+      "events": [],
+      "id": "notify.hold",
+      "idempotent": false,
+      "note": "",
+      "post": [
+        "hold_is"
+      ],
+      "pre": [
+        "unlocked",
+        "shell_running"
+      ],
+      "principals": [
+        "owner-voice",
+        "owner-key",
+        "agent:*"
+      ],
+      "reads_screen": false,
+      "sinks": [],
+      "summary": "Do not disturb {state}",
+      "tier": 1,
+      "timeout_ms": 3000,
+      "undo": {
+        "how": "set it back",
+        "kind": "previous"
+      }
+    },
+    {
+      "args": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "enum": [
+              "dark",
+              "light"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "type": "object"
+      },
+      "events": [],
+      "id": "look.appearance",
+      "idempotent": true,
+      "note": "",
+      "post": [
+        "appearance_is"
+      ],
+      "pre": [
+        "unlocked",
+        "shell_running"
+      ],
+      "principals": [
+        "owner-voice",
+        "owner-key",
+        "agent:*"
+      ],
+      "reads_screen": false,
+      "sinks": [],
+      "summary": "Switch to {mode} mode",
+      "tier": 1,
+      "timeout_ms": 5000,
+      "undo": {
+        "how": "set the old appearance back",
+        "kind": "previous"
+      }
+    },
+    {
+      "args": {
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "enum": [
+              "on",
+              "off",
+              "toggle"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "type": "object"
+      },
+      "events": [],
+      "id": "awake.hold",
+      "idempotent": false,
+      "note": "",
+      "post": [
+        "awake_is"
+      ],
+      "pre": [
+        "unlocked",
+        "shell_running"
+      ],
+      "principals": [
+        "owner-voice",
+        "owner-key",
+        "agent:*"
+      ],
+      "reads_screen": false,
+      "sinks": [],
+      "summary": "Keep the screen awake {state}",
+      "tier": 1,
+      "timeout_ms": 3000,
+      "undo": {
+        "how": "set it back",
+        "kind": "previous"
+      }
+    },
+    {
+      "args": {
+        "additionalProperties": false,
+        "properties": {
+          "seconds": {
+            "maximum": 86400,
+            "minimum": 5,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "seconds"
+        ],
+        "type": "object"
+      },
+      "events": [],
+      "id": "timer.start",
+      "idempotent": false,
+      "note": "",
+      "post": [
+        "timer_started"
+      ],
+      "pre": [
+        "unlocked",
+        "shell_running"
+      ],
+      "principals": [
+        "owner-voice",
+        "owner-key",
+        "agent:*"
+      ],
+      "reads_screen": false,
+      "sinks": [],
+      "summary": "Start a timer of {seconds} seconds",
+      "tier": 1,
+      "timeout_ms": 3000,
+      "undo": {
+        "how": "cancel the timer it started",
+        "kind": "previous"
+      }
+    },
+    {
+      "args": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "events": [
+        "activewindowv2",
+        "workspacev2",
+        "focusedmonv2"
+      ],
+      "id": "agent.go",
+      "idempotent": true,
+      "note": "it may open the agents panel: the owner's only",
+      "post": [
+        "agent_reached"
+      ],
+      "pre": [
+        "unlocked",
+        "shell_running",
+        "agent_waiting"
+      ],
+      "principals": [
+        "owner-voice",
+        "owner-key"
+      ],
+      "reads_screen": false,
+      "sinks": [],
+      "summary": "Go to the agent that needs you",
+      "tier": 1,
+      "timeout_ms": 4000,
+      "undo": {
+        "how": "put back the workspace each monitor showed and the focused window",
+        "kind": "journal"
+      }
+    },
+    {
+      "args": {
+        "additionalProperties": false,
         "properties": {},
         "required": [],
         "type": "object"
@@ -1737,6 +1946,88 @@
       "timeout_ms": 30000,
       "undo": {
         "how": "UI actions are not automatically undone",
+        "kind": "none"
+      }
+    },
+    {
+      "args": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f]+$",
+            "type": "string"
+          },
+          "window": {
+            "description": "a window: its address, a word, or the only matching window of an app",
+            "oneOf": [
+              {
+                "enum": [
+                  "0x5010",
+                  "0x5020"
+                ],
+                "pattern": "^0x[0-9a-f]{1,16}$",
+                "type": "string",
+                "x-enum": "windows"
+              },
+              {
+                "enum": [
+                  "focused",
+                  "$origin.window"
+                ],
+                "type": "string"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "app": {
+                    "enum": [
+                      "firefox",
+                      "google-chrome",
+                      "kitty",
+                      "org.gnome.Nautilus"
+                    ],
+                    "type": "string",
+                    "x-enum": "apps"
+                  }
+                },
+                "required": [
+                  "app"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "required": [
+          "window",
+          "label"
+        ],
+        "type": "object"
+      },
+      "events": [],
+      "id": "app.press",
+      "idempotent": false,
+      "note": "Only the owner's own Kuu session may ask, only for a button of the window in front, and only the island's card can approve it.",
+      "post": [],
+      "pre": [
+        "unlocked",
+        "shell_running",
+        "window_exists",
+        "window_focused",
+        "button_found"
+      ],
+      "principals": [
+        "agent:kuu-session"
+      ],
+      "reads_screen": false,
+      "sinks": [],
+      "summary": "Press “{label}” in {window}",
+      "tier": 2,
+      "timeout_ms": 30000,
+      "undo": {
+        "how": "what a button did in an app is not undone",
         "kind": "none"
       }
     }

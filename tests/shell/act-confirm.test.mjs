@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createRequest, createBroker } from "../../shell/services/actConfirm.mjs";
+import { createRequest, createBroker, pressTarget } from "../../shell/services/actConfirm.mjs";
 import { createRegistry } from "../../shell/services/controlsRegistry.mjs";
 
 const request = { principal: "agent:demo", action: "ui.press", target: "Reset", summary: "press",
@@ -165,4 +165,29 @@ test("direction and line controls are visible in approval text, with the origina
     expect(target.confirmText).toContain("\\u2066");
     expect(reg.act(steps, "agent", { approved: true, targets: plan.targets }).ok).toBe(true);
     expect(written).toBe(value);
+});
+
+test("an interruption withdraws only Kuu's request, including a just-approved one", () => {
+    const broker = createBroker();
+    const kuu = { ...request, principal: "agent:kuu-session", action: "ui.set" };
+    const other = broker.submit(request).id;
+    const queued = broker.submit(kuu).id;
+    expect(broker.withdraw(other)).toBe(false);
+    expect(broker.withdraw(queued)).toBe(true);
+    expect(broker.poll(queued).error).toBe("changed");
+    expect(broker.active().id).toBe(other);
+    expect(broker.deny(other)).toBe(true);
+    const first = broker.submit(kuu).id;
+    expect(broker.approve(first)).toBe(true);
+    expect(broker.withdraw(first)).toBe(true);
+    expect(broker.consumeApproved(first)).toBeNull();
+});
+
+test("the card for a button in an app names the button and the app, and only Kuu's session can ask for it", () => {
+    const ask = (over = {}, step = {}) => pressTarget({ principal: "agent:kuu-session", action: "app.press", steps: [{ label: "Run backup", app: "Backups", ...step }], ...over });
+    expect(ask().summary).toBe("Press “Run backup” in Backups");
+    expect(ask({ principal: "agent:claude" })).toBeNull();
+    expect(ask({ steps: [] })).toBeNull();
+    expect(ask({ steps: [{ label: "a", app: "b" }, { label: "c", app: "d" }] })).toBeNull();
+    for (const label of ["", "  ", "x".repeat(81), "Cancel\nAllow", "Run\u202Epukcab", "Al\u200Blow", "Run\u{E0041}", 7]) expect(ask({}, { label })).toBeNull();
 });

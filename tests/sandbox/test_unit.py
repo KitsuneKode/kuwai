@@ -350,6 +350,16 @@ def test_a_greeter_session_starts_without_lang_and_with_the_users_locale_conf(tm
         sbx.seed_locale_conf(meta / "home", tmp_path)
 
 
+def test_opt_shows_one_application_folder_read_only(tmp_path):
+    (tmp_path / "google").mkdir()
+    (tmp_path / "away").symlink_to("/etc")
+    assert sbx.opt_binds(["google"], tmp_path) == [("--ro-bind", tmp_path / "google")]
+    assert sbx.opt_binds(None) == []
+    for name in ("away", "missing", "..", "google/../..", "", "/etc"):
+        with pytest.raises(sbx.SandboxError):
+            sbx.opt_binds([name], tmp_path)
+
+
 def test_reap_dead_and_idempotent_stop_and_concurrency_cap(tmp_path):
     base = tmp_path / "ksb"
     base.mkdir(mode=0o700)
