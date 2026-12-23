@@ -115,6 +115,7 @@ def test_only_real_work_counts(tmp_path):
     assert titles["Hit a limit that says when"]["resetAt"] == "2099-01-03T01:41:00.000Z"
     assert titles["Done, not seen"].get("resetAt", "") == ""
     assert d["finished"] == 3
+    assert d["byProvider"] == {"codex": {"running": 1, "finished": 3}}
 
 
 def test_every_unseen_finished_thread_is_counted(tmp_path):

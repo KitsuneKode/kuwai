@@ -37,6 +37,16 @@ is listed here.
 - A reply from the assistant can no longer load a picture from the web while
   it is being written.
 
+### Your coding agents
+- **Settings → Agents** has a switch for each agent and each of its accounts.
+  Off means kuwai stops showing it, checking its limits and alerting for it.
+  It stays signed in and on in T3 Code, and it still appears when it's
+  waiting for your answer.
+- Cleanup covers every agent it knows: older versions where they pile up, and
+  caches that are made again. It keeps the version in use and the one before,
+  and never touches sessions or sign-in.
+- Spend counts Grok Build and Gemini under their own names.
+
 ### Fixes
 - The assistant's text follows Text size.
 - A failed update marks the step that failed.

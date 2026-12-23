@@ -12,6 +12,7 @@ Changes apply immediately and are stored in `~/.config/kuwai/settings.json`, val
 | Bar & Island | `bar` | Top bar (`island` or `waybar`), notch vs floating shape, split capsules, rest workspaces/status/media/weather, hover delay and view |
 | Clock & Date | `clock` | 24-hour clock, show seconds |
 | Notifications | `notifs` | Peek vs toast routing, hide sensitive chat text, fullscreen notifications, how long seen rows stay |
+| Agents | `agents` | Which coding agents and accounts kuwai shows, checks and alerts for (they stay signed in and on in T3 Code) |
 | Assistant | `assistant` | Opt-in switch for the local Ollama assistant, model selection |
 | Accessibility & Motion | `motion` | Reduce Motion, Increase Contrast, Text Size (100%–200%) |
 | Keyboard | `keyboard` | Keyboard layouts, switch shortcut, key repeat, function keys (`actions` vs `plain` for F7–F10) |

@@ -143,6 +143,7 @@ Singleton {
     readonly property string notifPrivateSenders: value("notifPrivateSenders")
     readonly property bool assistantOptIn: value("assistantOptIn")
     readonly property bool seenAssistantPrompt: value("seenAssistantPrompt")
+    readonly property var agentsHidden: value("agentsHidden")
     readonly property bool limitAlerts: value("limitAlerts")
     readonly property bool limitLapseHints: value("limitLapseHints")
     readonly property bool awayRecap: value("awayRecap")

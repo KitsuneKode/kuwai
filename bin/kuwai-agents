@@ -9,6 +9,9 @@ const HERE = dirname(realpathSync(fileURLToPath(import.meta.url)));
 const ROOT = dirname(HERE);
 const A = await import(join(ROOT, "shell/services/agents.mjs"));
 const Ap = await import(join(ROOT, "shell/services/approvals.mjs"));
+const R = await import(join(ROOT, "shell/config/agentRegistry.mjs"));
+const { offAgents } = await import(join(ROOT, "lib/agents_off.mjs"));
+const OFF = offAgents([], process.env);
 
 const HOME = process.env.HOME || "";
 const STATE = process.env.XDG_STATE_HOME || join(HOME, ".local/state");
@@ -22,15 +25,13 @@ const MUX_BIN = process.env.KITTYMUX_BIN || "kittymux";
 const STALE_S = 30;
 const FRESH_S = 3;
 const BODY_LINES = 12;
-const AGENT_RE = /\b(claude|codex|kiro|kiro-cli|opencode|gemini|aider|amp|cursor-agent|goose|crush|qwen|devin|grok|agy)\b/;
 const MENU_RE = /❯\s*1\.\s*Yes|Do you want to (?:proceed|make this edit|create|allow)|Press enter to confirm or esc to cancel/;
 const WHAT_MAX = 240;
 const TELL_MAX = 2000;
 const PANE = /^w\d{1,10}\.\d{1,10}$/;
 const THREAD = /^[A-Za-z0-9:%._-]{1,400}$/;
 const ASK_ID = /^[0-9a-f]{8,64}$/;
-const LABELS = { claude: "Claude", codex: "Codex", cursor: "Cursor", agy: "Antigravity", antigravity: "Antigravity", gemini: "Gemini",
-  opencode: "OpenCode", devin: "Devin", grok: "Grok", kiro: "Kiro", amp: "Amp", goose: "Goose", qwen: "Qwen", aider: "Aider" };
+const COMMANDS = R.AGENTS.flatMap(a => a.commands.concat(a.processes));
 const TOOLS = { command: "Run", "file-change": "Edit", "file-read": "Read" };
 const DECIDE = { allow: "accept", always: "acceptForSession", deny: "decline" };
 
@@ -40,7 +41,7 @@ const run = (cmd, args, opts = {}) => {
   const r = spawnSync(cmd, args, { encoding: "utf8", timeout: opts.timeout || 4000, input: opts.input, stdio: [opts.input == null ? "ignore" : "pipe", "pipe", "pipe"], env: process.env });
   return { code: r.error ? 127 : r.status == null ? 124 : r.status, out: String(r.stdout || ""), err: String(r.stderr || "") };
 };
-const label = (a) => { const n = String(a || "").toLowerCase().replace(/-agent$/, ""); return LABELS[n] || (n ? n[0].toUpperCase() + n.slice(1) : "Agent"); };
+const label = (a) => R.agentName(a);
 const readable = (s) => { const t = String(s || "").trim(); return t !== "" && t.length <= WHAT_MAX && !/[\u0000-\u001f\u007f]/.test(t); };
 const short = (s, n) => { const t = String(s || "").replace(/\s+/g, " ").trim(); return t.length > n ? t.slice(0, n - 1) + "…" : t; };
 
@@ -104,8 +105,8 @@ function front(pid, w) {
   if (r.code !== 0 || !Array.isArray(doc)) return null;
   const win = doc.flatMap(o => (o.tabs || []).flatMap(t => t.windows || [])).find(x => String(x.id) === String(w));
   if (!win) return null;
-  const fg = (win.foreground_processes || []).map(p => (p.cmdline || []).map(x => String(x).split("/").pop()).join(" ")).join(" ").toLowerCase();
-  return { agent: AGENT_RE.test(fg) };
+  const words = (win.foreground_processes || []).flatMap(p => (p.cmdline || []).map(x => String(x).split("/").pop())).join(" ").toLowerCase().split(/[^a-z0-9-]+/);
+  return { agent: words.some(w => COMMANDS.includes(w)) };
 }
 
 function paneAsk(row, hook, body) {
@@ -145,7 +146,7 @@ function collect() {
     working: a.state === "working", ask: !!asks[a.key], since: a.since || 0, limitReset: a.limit_reset || 0, account: a.account || "",
     event: "", action: a.action, pid: a.kitty_pid, w: String(a.window_id || ""), where: a.cwd || "", question: a.question || "", project: a.project || ""
   }));
-  const list = A.sessions(panes, items, desk, { home: HOME });
+  const list = A.sessions(panes, items, desk, { home: HOME }).filter(s => !R.sessionOff(OFF, s));
   const ranked = A.ranked(list);
   const agents = list.map(s => {
     const src = s.pane ? "kitty" : s.t3 ? "t3" : "desktop";

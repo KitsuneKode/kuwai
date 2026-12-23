@@ -1,4 +1,5 @@
 // @ts-check
+import { agentFor } from "../../config/agentRegistry.mjs";
 
 /** @param {number} index @param {number} length */
 export function clampIndex(index, length) {
@@ -16,23 +17,9 @@ export function stepIndex(index, delta, length) {
 
 /** @param {string | undefined} agent @param {string | undefined} fallback */
 export function shortAgent(agent, fallback) {
+    const known = agentFor(agent);
+    if (known) return known.short;
     const raw = String(agent || "").trim().toLowerCase();
-    const map = /** @type {Record<string, string>} */ ({
-        claude: "Claude",
-        codex: "Codex",
-        cursor: "Cursor",
-        antigravity: "Agy",
-        agy: "Agy",
-        devin: "Devin",
-        kiro: "Kiro",
-        gemini: "Gemini",
-        grok: "Grok",
-        opencode: "OpenCode",
-        kimi: "Kimi",
-        qwen: "Qwen",
-        t3: "T3"
-    });
-    if (map[raw]) return map[raw];
     if (raw) return raw.charAt(0).toUpperCase() + raw.slice(1, 10);
     return String(fallback || "Agent");
 }

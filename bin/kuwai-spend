@@ -4,12 +4,15 @@ import { execFileSync } from "node:child_process";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { claudeLine, codexLine, opencodeMessage, costOf, add, prune, summary, dayOf } from "../lib/spend.mjs";
-import { sessionOf, turnsSql, NATIVE_SQL, toBuckets, outsideT3 } from "../lib/t3usage.mjs";
+import { sessionOf, turnsSql, NATIVE_SQL, toBuckets, outsideT3, rowsOn } from "../lib/t3usage.mjs";
+import { offAgents } from "../lib/agents_off.mjs";
+import { agentOff } from "../shell/config/agentRegistry.mjs";
 
 const HOME = process.env.HOME || "";
 const T3_HOME = process.env.T3CODE_HOME || join(HOME, ".t3");
 const T3_DB = join(process.env.T3_USERDATA || join(T3_HOME, "userdata"), "statev2.sqlite");
 const KEEP = 35;
+const OFF = offAgents(process.argv.slice(2), process.env);
 const here = dirname(fileURLToPath(import.meta.url));
 const prices = JSON.parse(readFileSync(join(here, "../lib/spend-prices.json"), "utf8"));
 const cacheDir = join(process.env.XDG_CACHE_HOME || join(HOME, ".cache"), "kuwai");
@@ -34,6 +37,7 @@ const ROOTS = {
   codex: homes("CODEX_HOME", ".codex", "sessions"),
   opencode: [join(HOME, ".local/share/opencode/storage/message")],
 };
+for (const id of Object.keys(ROOTS)) if (agentOff(OFF, id)) ROOTS[id] = [];
 
 let state = { version: 2, files: {}, days: {} };
 let dirty = true;
@@ -164,7 +168,7 @@ function scan(pending = null) {
     });
     if (meta.model !== ctx.model) { meta.model = ctx.model; dirty = true; }
   }
-  for (const [path, st] of logs(ROOTS.opencode[0], ".json", pending, unseen)) {
+  for (const root of ROOTS.opencode) for (const [path, st] of logs(root, ".json", pending, unseen)) {
     const f = state.files[path];
     if (f && f.size === st.size && f.mtime === st.mtimeMs) continue;
     if (f && f.counted) continue;
@@ -213,7 +217,7 @@ function t3Providers(today) {
     };
     let snapshot = t3Snapshot;
     if (!snapshot || snapshot.version !== version) {
-      const { buckets } = toBuckets(sql(turnsSql(since)), prices, false);
+      const { buckets } = toBuckets(rowsOn(sql(turnsSql(since)), OFF), prices, false);
       const native = new Set(sql(NATIVE_SQL).map(r => String(r.id)));
       snapshot = { version, buckets, native };
       t3Snapshot = t3Version(since) === version ? snapshot : null;
@@ -252,7 +256,8 @@ function t3Providers(today) {
 let last = "";
 function emit() {
   const today = dayOf(Date.now());
-  const providers = t3Providers(today) || summary(state.days, today, 7);
+  const all = t3Providers(today) || summary(state.days, today, 7);
+  const providers = Object.fromEntries(Object.entries(all).filter(([id]) => !agentOff(OFF, id)));
   const line = JSON.stringify({ asOf: Date.now(), today, pricesAsOf: prices.asOf, providers });
   const key = line.replace(/"asOf":\d+,/, "");
   if (key !== last) { last = key; process.stdout.write(line + "\n"); }

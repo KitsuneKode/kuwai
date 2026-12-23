@@ -23,6 +23,9 @@ Item {
     property bool agentHidden: false
     property bool agentUntrusted: false
     property string _regId: ""
+    property Component lead: null
+    property bool first: row.Positioner.isFirstItem
+    readonly property real leadRoom: lead ? leadBox.width + Theme.s3 : 0
     signal changeRequested(var value, var details)
 
     function requestReset(reason, source) {
@@ -109,15 +112,22 @@ Item {
     }
 
     Rectangle {
-        visible: !row.Positioner.isFirstItem
-        x: 14; width: parent.width - 14; height: 1 / Theme.pixelRatio(this)
+        visible: !row.first
+        x: 14 + row.leadRoom; width: parent.width - x; height: 1 / Theme.pixelRatio(this)
         color: Theme.wash(1)
+    }
+    Loader {
+        id: leadBox
+        active: !!row.lead
+        sourceComponent: row.lead
+        x: 14
+        y: row.stacked ? text.y : (row.height - height) / 2
     }
     Column {
         id: text
         height: implicitHeight
-        x: 14
-        width: Math.max(0, row.stacked ? row.width - (resetMark.visible ? 54 : 28) : (resetMark.visible ? resetMark.x : slot.x) - x - 16)
+        x: 14 + row.leadRoom
+        width: Math.max(0, row.stacked ? row.width - row.leadRoom - (resetMark.visible ? 54 : 28) : (resetMark.visible ? resetMark.x : slot.x) - x - 16)
         y: row.stacked ? 12 : (row.height - height) / 2
         spacing: 2
         Label { width: parent.width; wrapMode: Text.Wrap; text: row.label; size: Theme.tBody }

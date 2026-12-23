@@ -155,6 +155,8 @@ jq -cn --argjson rows "$rows" --arg env "$env_id" '
      running: ($run | map(select(.s == "running")) | length),
      waiting: ($wait | length),
      finished: ($ended | length),
+     byProvider: ((($run | map(select(.s == "running")) | map({p: .provider, k: "running"})) + ($ended | map({p: .provider, k: "finished"})))
+       | reduce .[] as $x ({}; .[$x.p // ""][$x.k] += 1)),
      items: ([($wait + ($run | sort_by(.active_at // .latest_at) | reverse))[0:16][]
               | {status: (if .s == "blocked" or .s == "held" then "running" else .s end), blocked: (.s == "blocked" or .s == "held"), held: (.s == "held"),
                  # Why it needs you: something to approve, a question to answer, or a message from a guest.

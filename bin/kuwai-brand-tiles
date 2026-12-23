@@ -9,33 +9,12 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "lib"))
+from kuwai_agent_registry import AGENTS
 BRANDS = ROOT / "shell/assets/brands"
 TILES = BRANDS / "tiles"
-STYLE = {
-    "claude": ("#D97757", "#FFFFFF"),
-    "claudecode": ("#D97757", "#FFFFFF"),
-    "openai": ("#F4F4F5", "#0B0B0D"),
-    "antigravity": ("#F4F4F5", "#3B6FF5"),
-    "googlegemini": ("#F4F4F5", "#6E5BD3"),
-    "grok": ("#0B0B0D", "#FFFFFF"),
-    "cursor": ("#141416", "#FFFFFF"),
-    "devin": ("#12203A", "#FFFFFF"),
-    "opencode": ("#141416", "#FFFFFF"),
-    "kimi": ("#141416", "#FFFFFF"),
-    "qwen": ("#5B45E0", "#FFFFFF"),
-    "kiro": ("#9046FF", "#FFFFFF"),
-    "pi": ("#141416", "#FFFFFF"),
-    "fx": ("#0B0B0D", "#FFFFFF"),
-    "amp": ("#141416", "#FFFFFF"),
-    "goose": ("#141416", "#FFFFFF"),
-    "mistralvibe": ("#FA520F", "#FFFFFF"),
-    "junie": ("#141416", "#FFFFFF"),
-    "kilo": ("#141416", "#FFFFFF"),
-    "auggie": ("#141416", "#FFFFFF"),
-    "factorydroid": ("#141416", "#FFFFFF"),
-    "kittymux": ("#2E7DE9", "#FFFFFF"),
-    "shazam": ("#0A84FF", "#FFFFFF"),
-}
+STYLE = {icon: tuple(a["tile"]) for a in AGENTS if a["tile"] for icon in (a["icon"], *a.get("marks", {}).values())}
+STYLE |= {"kittymux": ("#2E7DE9", "#FFFFFF"), "shazam": ("#0A84FF", "#FFFFFF")}
 CORNER, BEND = 36, 0.73
 
 

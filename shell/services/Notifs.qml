@@ -164,7 +164,7 @@ Singleton {
             attachCarried(n);
             return;
         }
-        const a = NotifAdapters.adapt(n);
+        const a = NotifAdapters.adapt(n); if (AgentPrefs.mutes(n, a)) { n.dismiss(); return; }
         if (a.shot) { lastShotAt = Date.now(); copyFallback.stop(); }
         if (a.silent) {
             // The clipboard pill says it, with what was copied (a thumbnail,

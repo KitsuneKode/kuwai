@@ -18,7 +18,8 @@ def world(tmp_path, monkeypatch):
     home.mkdir()
     monkeypatch.setattr(m, "HOME", home)
     monkeypatch.setattr(m, "CACHE", tmp_path / "cache")
-    monkeypatch.setattr(m, "CLAUDE_VERSIONS", home / ".local/share/claude/versions")
+    m.CLAUDE_VERSIONS = home / ".local/share/claude/versions"
+    monkeypatch.setattr(m, "running_agents", lambda: set())
     monkeypatch.setattr(m, "NPX_CACHE", home / ".npm/_npx")
     monkeypatch.setattr(m, "PLAYWRIGHT", home / ".cache/ms-playwright")
     monkeypatch.setattr(m, "MIN_SHOWN", 1)

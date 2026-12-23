@@ -19,6 +19,19 @@ export function compactDuration(ms) {
 }
 
 /**
+ * What was said about limits, without the windows that went because their agent was turned off:
+ * those never report a reset, and a reset must not be announced for them.
+ * @template T @param {Record<string, T>} told @param {string[]} gone @returns {Record<string, T>}
+ */
+export function forgetTold(told, gone) {
+    /** @type {Record<string, T>} */
+    const out = {};
+    for (const k of Object.keys(told || {}))
+        if (!gone.some(g => k === g || k === "lapse:" + g)) out[k] = told[k];
+    return out;
+}
+
+/**
  * Partition exhausted quota entries (and any extra session-reported limits) into
  * two disjoint, deduplicated lists for the right-side island pills:
  *   - resettingSoon: resetsAt in (now, now + soonMs], soonest first

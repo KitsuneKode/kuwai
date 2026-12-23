@@ -49,6 +49,8 @@
     "shell/services/calendarGrid.mjs",
     "shell/services/alarmLogic.mjs",
     "shell/services/activity.mjs",
+    "shell/config/agentRegistry.mjs",
+    "shell/config/agentRegistryData.mjs",
     "shell/services/agents.mjs",
     "shell/services/ai/chatstore.mjs",
     "shell/services/ai/fileChip.mjs",

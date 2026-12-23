@@ -2,6 +2,8 @@
 import os
 from pathlib import Path
 
+from kuwai_agent_registry import AGENTS
+
 DOWNLOAD_EXTS = (".part", ".crdownload", ".download", ".partial", ".aria2", ".!qb", ".filepart", ".opdownload", ".downloading")
 VM_EXTS = (".qcow2", ".qcow", ".vmdk", ".vdi", ".vhdx", ".vhd", ".ova", ".ovf", ".hdd", ".iso")
 VM_LARGE_EXTS = (".img", ".raw")
@@ -74,8 +76,6 @@ def protected_roots(home=None, env=None):
         (os.path.join(data, "cliphist"), "clipboard"),
         (os.path.join(state, "kuwai", "clip"), "clipboard"),
         (os.path.join(h, ".local", "bin"), "runtime"),
-        (os.path.join(data, "claude", "versions"), "runtime"),
-        (os.path.join(h, ".local", "share", "claude", "versions"), "runtime"),
         (os.path.join(h, ".bun", "bin"), "runtime"),
         (os.path.join(h, ".nvm"), "runtime"),
         (os.path.join(h, ".fnm"), "runtime"),
@@ -138,6 +138,12 @@ def protected_roots(home=None, env=None):
         val = env.get(key)
         if val:
             items.append((_norm(val), tag))
+    for agent in AGENTS:
+        root = agent.get("versions", {}).get("root")
+        if root:
+            items.append((os.path.join(h, root), "runtime"))
+            if root.startswith(".local/share/"):
+                items.append((os.path.join(data, root[len(".local/share/"):]), "runtime"))
     for key in ("CARGO_HOME", "BUN_INSTALL"):
         val = env.get(key)
         if val:

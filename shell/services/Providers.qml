@@ -12,7 +12,8 @@ Singleton {
     property bool pinned: false
     readonly property bool wanted: agentsShown || usageShown
     property string availability: ""
-    property var instances: []
+    property var every: []
+    readonly property var instances: AgentPrefs.instances(every)
     property real readAt: 0
     readonly property var byId: P.index(instances)
     readonly property var trouble: P.trouble(instances)
@@ -63,7 +64,7 @@ Singleton {
                 if (root.pinned || text.trim() === "") return;
                 const d = P.parse(text);
                 root.availability = d.state;
-                if (JSON.stringify(d.list) !== JSON.stringify(root.instances)) root.instances = d.list;
+                if (JSON.stringify(d.list) !== JSON.stringify(root.every)) root.every = d.list;
             }
         }
     }

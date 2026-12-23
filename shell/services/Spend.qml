@@ -11,6 +11,7 @@ import Quickshell
 import Quickshell.Io
 import qs.config
 import "spendreport.mjs" as SpendReport
+import "../config/agentRegistry.mjs" as R
 
 Singleton {
     id: root
@@ -20,17 +21,7 @@ Singleton {
     property string pricesAsOf: ""
     property bool loaded: false
     // A Usage card's provider (its driver: "claude", "claudeAgent", "codex"…) → the logs it keeps.
-    function key(id) {
-        const s = String(id || "").toLowerCase();
-        if (/claude/.test(s)) return "claude";
-        if (/codex|openai/.test(s)) return "codex";
-        if (/opencode/.test(s)) return "opencode";
-        if (/cursor|grok/.test(s)) return "cursor";
-        if (/antigravity|gemini/.test(s)) return "antigravity";
-        if (/devin/.test(s)) return "devin";
-        if (/kiro/.test(s)) return "kiro";
-        return s;
-    }
+    function key(id) { return R.agentId(id); }
     function of(id) { return providers[key(id)] || null; }
     // As lib/spend.mjs tokensText (the shell's tree doesn't import lib/).
     function tokens(n) {
@@ -65,10 +56,17 @@ Singleton {
         onTriggered: root.clear()
     }
 
+    Connections {
+        target: AgentPrefs
+        function onOffChanged() { if (reader.running) { reader.again = true; reader.running = false; } }
+    }
     Process {
+        id: reader
+        property bool again: false
         running: root.wanted
+        onExited: if (again) { again = false; running = Qt.binding(() => root.wanted); }
         command: ["setpriv", "--pdeathsig", "KILL", "--", "sh", "-c",
-                  'command -v bun >/dev/null 2>&1 && exec bun "$1" --watch; exec node "$1" --watch', "kuwai-spend", Paths.bin + "/kuwai-spend"]
+                  'command -v bun >/dev/null 2>&1 && exec bun "$1" --watch "$2"; exec node "$1" --watch "$2"', "kuwai-spend", Paths.bin + "/kuwai-spend", AgentPrefs.offArg]
         stdout: SplitParser {
             onRead: data => {
                 try {

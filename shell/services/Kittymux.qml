@@ -28,6 +28,7 @@ import Quickshell.Hyprland
 import qs.config
 import "approvals.mjs" as Ap
 import "kittyFeed.mjs" as FeedLogic
+import "../config/agentRegistry.mjs" as R
 
 Singleton {
     id: root
@@ -54,7 +55,7 @@ Singleton {
     // What needs you: unread inbox events, the ones blocking an agent first.
     readonly property var attention: {
         const rank = { "needs-you": 0, "warn": 1, "info": 2 };
-        return (inbox.events || []).filter(e => e.status === "unread")
+        return AgentPrefs.events((inbox.events || []).filter(e => e.status === "unread"))
             .sort((a, b) => (rank[a.severity] ?? 3) - (rank[b.severity] ?? 3) || b.t - a.t);
     }
     readonly property int needsYou: inbox.needs_you || 0
@@ -72,7 +73,8 @@ Singleton {
     readonly property var beatBox: ({ beats: {}, sig: "" })
     function fresh(a) { return FeedLogic.fresh(a, beatBox.beats, Math.max(root.now, Date.now()), staleS); }
     property bool heartbeats: false
-    readonly property var running: (live ? feed.agents.filter(fresh).map(fromFeed) : rows.filter(r => r.kind === "running").map(parse))
+    readonly property var running: AgentPrefs.panes(everyPane)
+    readonly property var everyPane: (live ? feed.agents.filter(fresh).map(fromFeed) : rows.filter(r => r.kind === "running").map(parse))
         .filter(r => !isQuiet(r))
     // A limit or an error you put away (× or a swipe in the Agents panel, a
     // right-click on the capsule's ⏳ or ⚠): gone until that pane's state
@@ -91,7 +93,7 @@ Singleton {
     // repeats fold into one, four at most. (It listed raw commands.)
     readonly property var recent: {
         const seen = {}, out = [];
-        for (const r of rows.filter(x => x.kind === "closed").map(parse)) {
+        for (const r of AgentPrefs.panes(rows.filter(x => x.kind === "closed").map(parse))) {
             // No real title (a command, a bare shell or agent name): nothing to
             // tell it apart from the others, so it isn't offered (it listed
             // "zsh", "zsh", "claude · resume" side by side).
@@ -131,8 +133,7 @@ Singleton {
             || /(^|\s)(-{1,2}[a-z]|~\/|\/[a-z])/i.test(x);
     }
     function agentLabel(a) {
-        const n = String(a || "").replace(/-agent$/, "");
-        return ({ claude: "Claude", codex: "Codex", cursor: "Cursor", agy: "Antigravity", antigravity: "Antigravity", gemini: "Gemini", opencode: "OpenCode", devin: "Devin", grok: "Grok", pi: "Pi", fx: "fx" })[n] || (n ? n.charAt(0).toUpperCase() + n.slice(1) : "Agent");
+        return R.agentName(a);
     }
 
     // OSC 9;4: a fraction from agents.json, or {state, pct} from tabs.json (pct is 0–100).
@@ -211,7 +212,7 @@ Singleton {
     // No tabs.json yet: the agents the island already shows, one group per kitty.
     function fallbackTabs() {
         const raw = (live && feed && Array.isArray(feed.agents)) ? feed.agents : null;
-        const list = raw || (running || []).map(a => ({
+        const list = raw || (everyPane || []).map(a => ({
             key: a.key,
             kitty_pid: a.action && a.action.pid,
             agent: a.agent,
@@ -318,21 +319,14 @@ Singleton {
 
     // The real brand mark (shell/assets/brands, tinted copies of kittymux's
     // assets/icons), else kittymux's own notification art.
-    readonly property var brands: ({
-        claude: "claude", "claude-code": "claudecode", codex: "openai", openai: "openai", cursor: "cursor",
-        "cursor-agent": "cursor", gemini: "googlegemini", agy: "antigravity", antigravity: "antigravity",
-        grok: "grok", devin: "devin", opencode: "opencode", amp: "amp", goose: "goose", kimi: "kimi",
-        qwen: "qwen", vibe: "mistralvibe", junie: "junie", kilo: "kilo", auggie: "auggie", droid: "factorydroid",
-        kiro: "kiro", "kiro-cli": "kiro", pi: "pi", fx: "fx", kittymux: "kittymux"
-    })
     readonly property string brandDir: Qt.resolvedUrl("../assets/brands")
     function brand(agent) {
-        const name = (agent || "").toLowerCase().replace(/[^a-z0-9-]/g, "");
-        return brands[name] ? brandDir + "/" + brands[name] + ".svg" : "";
+        const mark = agent === "kittymux" ? "kittymux" : R.iconOf(agent);
+        return mark ? brandDir + "/" + mark + ".svg" : "";
     }
     function tile(agent) {
-        const name = (agent || "").toLowerCase().replace(/[^a-z0-9-]/g, "");
-        return brands[name] ? brandDir + "/tiles/" + brands[name] + ".svg" : "";
+        const mark = R.iconOf(agent);
+        return mark ? brandDir + "/tiles/" + mark + ".svg" : "";
     }
     function icon(agent) {
         const name = (agent || "").toLowerCase().replace(/[^a-z0-9-]/g, "");

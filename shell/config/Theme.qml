@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 import "dictationPalette.mjs" as DictationPalette
+import "agentRegistry.mjs" as AgentRegistry
 
 Singleton {
     id: root
@@ -45,9 +46,7 @@ Singleton {
     readonly property color chip: Qt.rgba(0.11, 0.11, 0.12, 1)
     readonly property int statRingSize: 40
     readonly property int cardRingSize: 44
-    readonly property var brandTint: ({ claude: "#d97757", antigravity: "#8c7bd1", opencode: "#5b9bbd",
-                                        cursor: "#8b8b8b", openai: "#e8e8ea", grok: "#b8b8bc", googlegemini: "#7aa2f7",
-                                        kimi: "#6d8cff", qwen: "#7f6cf0", devin: "#38bdf8", kiro: "#9046ff" })
+    readonly property var brandTint: AgentRegistry.tints()
     readonly property color loginAccent: "#fc2e64"
     readonly property real tintChip: 0.16
     readonly property real tintNotice: 0.12

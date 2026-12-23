@@ -79,7 +79,7 @@ Singleton {
 
     readonly property var panes: {
         const events = Kittymux.attention || [];
-        return Kittymux.running.map(r => {
+        return Kittymux.everyPane.map(r => {
             const ev = events.find(e => e.severity === "needs-you" && String(e.pid) === String(r.pid) && String(e.w) === r.w);
             const blocked = r.state === "error" || r.state === "limited";
             return {
@@ -91,7 +91,8 @@ Singleton {
             };
         });
     }
-    readonly property var sessions: A.withResets(A.sessions(panes, T3Code.liveItems, hooks, { home: Quickshell.env("HOME") || "" }), Limits.windows, Limits.now)
+    readonly property var everySession: A.withResets(A.sessions(panes, T3Code.alive ? T3Code.everyItem : [], hooks, { home: Quickshell.env("HOME") || "" }), Limits.windows, Limits.now)
+    readonly property var sessions: AgentPrefs.sessions(everySession)
     readonly property var desktop: sessions.filter(s => s.src === "desktop").map(s => s.hook)
     readonly property var tally: A.counts(sessions)
     property real lookedAt: 0

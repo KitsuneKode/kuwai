@@ -2025,6 +2025,13 @@
    "name": "agents",
    "panel": "AgentsPanel"
   },
+  {"id": "settings/agents", "name": "settings", "panel": "SettingsPanel", "kind": "typical", "props": {"initialPage": "agents"}, "set": [["AgentPrefs", "pinned", true], ["AgentPrefs", "looked", true], ["AgentPrefs", "here", ["codex", "claude", "grok", "cursor", "opencode", "antigravity", "muse", "kiro", "devin", "fx", "droid"]], ["Providers", "pinned", true], ["Providers", "availability", "ok"], ["Providers", "every", [{"id": "codex", "driver": "codex", "name": "Work", "accent": "", "enabled": true, "status": "ready", "reason": "", "auth": "authenticated", "plan": "", "models": []}, {"id": "codex_2", "driver": "codex", "name": "Personal", "accent": "", "enabled": true, "status": "ready", "reason": "", "auth": "authenticated", "plan": "", "models": []}, {"id": "claudeAgent", "driver": "claudeAgent", "name": "Claude", "accent": "", "enabled": true, "status": "ready", "reason": "", "auth": "authenticated", "plan": "", "models": []}, {"id": "claudeAgent_2", "driver": "claudeAgent", "name": "Claude-2", "accent": "", "enabled": true, "status": "ready", "reason": "", "auth": "authenticated", "plan": "", "models": []}, {"id": "acpRegistry_devin", "driver": "acpRegistry", "name": "Devin", "accent": "", "enabled": true, "status": "ready", "reason": "", "auth": "authenticated", "plan": "", "models": []}]], ["Limits", "providers", [{"driver": "devin", "label": "Devin", "color": "#5ac8fa", "accounts": [{"key": "devin:a", "driver": "devin", "name": "Devin", "email": null, "direct": true, "refs": ["devin:0000000000000001"], "windows": []}, {"key": "devin:b", "driver": "devin", "name": "Devin-2", "email": null, "direct": true, "refs": ["devin:0000000000000002"], "windows": []}]}]], ["@setting", "agentsHidden", ["opencode", "instance:claudeAgent_2"]]]},
+  {"id": "settings/agents-all-off", "name": "settings", "panel": "SettingsPanel", "kind": "typical", "props": {"initialPage": "agents"}, "set": [["AgentPrefs", "pinned", true], ["AgentPrefs", "looked", true], ["AgentPrefs", "here", ["codex", "claude", "opencode", "antigravity", "fx"]], ["Providers", "pinned", true], ["Providers", "availability", "ok"], ["Providers", "every", []], ["Limits", "providers", []], ["@setting", "agentsHidden", ["codex", "claude", "opencode", "antigravity", "fx"]]]},
+  {"id": "settings/agents-none", "name": "settings", "panel": "SettingsPanel", "kind": "typical", "props": {"initialPage": "agents"}, "set": [["AgentPrefs", "pinned", true], ["AgentPrefs", "looked", true], ["AgentPrefs", "here", []], ["Providers", "pinned", true], ["Providers", "availability", "ok"], ["Providers", "every", []], ["Limits", "providers", []], ["@setting", "agentsHidden", []]]},
+  {"id": "settings/agents-worst", "name": "settings", "panel": "SettingsPanel", "kind": "worst", "props": {"initialPage": "agents"}, "set": [["AgentPrefs", "pinned", true], ["AgentPrefs", "looked", true], ["AgentPrefs", "here", ["codex", "claude"]], ["Providers", "pinned", true], ["Providers", "availability", "ok"], ["Providers", "every", [{"id": "codex", "driver": "codex", "name": "The research team's shared account, billed to the lab", "accent": "", "enabled": true, "status": "ready", "reason": "", "auth": "authenticated", "plan": "", "models": []}, {"id": "codex_2", "driver": "codex", "name": "The research team's shared account, billed to the lab", "accent": "", "enabled": true, "status": "ready", "reason": "", "auth": "authenticated", "plan": "", "models": []}, {"id": "acpRegistry_somebodys-own-agent-with-a-long-name", "driver": "acpRegistry", "name": "Somebody", "accent": "", "enabled": true, "status": "ready", "reason": "", "auth": "authenticated", "plan": "", "models": []}]], ["Limits", "providers", []], ["@setting", "agentsHidden", ["instance:codex_2"]]]},
+  {"id": "agents/off-still-asks", "name": "agents", "panel": "AgentsPanel", "set": [["Kittymux", "feedPinned", true], ["Kittymux", "feed", {"version": 1, "agents": [{"key": "fx-1", "agent": "claude", "brand": "claude", "title": "Fix the calendar header at large text", "tab_title": "rice", "cwd": "~/Projects/rice", "state": "waiting", "account": "main", "question": "Allow Bash: bun test tests/shell in ~/Projects/rice?"}, {"key": "fx-2", "agent": "codex", "brand": "codex", "title": "Review the updates panel", "tab_title": "rice", "cwd": "~/Projects/rice", "state": "working", "account": "main"}, {"key": "fx-3", "agent": "claude", "brand": "claude", "title": "Write the rehearsal notes", "tab_title": "rice", "cwd": "~/Projects/rice", "state": "done", "account": "main"}]}], ["T3Code", "alive", true], ["T3Code", "running", 1], ["T3Code", "waiting", 2], ["T3Code", "rawFinished", 2], ["T3Code", "rawItems", [{"thread": "t1", "env": "e1", "project": "rice", "status": "waiting", "provider": "claudeAgent", "title": "Approve the migration plan", "at": "@now-460iso", "ask": "approval", "request": {"id": "req-fixture", "kind": "command", "prompt": "bun run migrate --plan plans/0042.sql"}}, {"thread": "t2", "env": "e1", "project": "rice", "status": "waiting", "provider": "codex", "title": "Which shortcut for the switcher?", "at": "@now-920iso", "ask": "question"}, {"thread": "t3", "env": "e1", "project": "rice", "status": "running", "provider": "claudeAgent", "title": "Rehearsal harness", "at": "@now-1380iso"}, {"thread": "t4", "env": "e1", "project": "rice", "status": "running", "provider": "codex", "title": "Port the greeter", "at": "@now-1840iso", "blocked": true}, {"thread": "t5", "env": "e1", "project": "rice", "status": "completed", "provider": "claudeAgent", "title": "OTP detection: origin-bound codes", "at": "@now-2300iso"}, {"thread": "t6", "env": "e1", "project": "rice", "status": "failed", "provider": "gemini", "title": "Translate the settings pages", "at": "@now-2760iso", "limited": true}]], ["@setting", "agentsHidden", ["claude", "gemini"]]], "kind": "worst"},
+  {"id": "usage/agent-off", "name": "usage", "panel": "UsagePanel", "kind": "typical", "set": [["Limits", "loaded", true], ["Limits", "source", "t3"], ["Limits", "checkedAt", "@now-240000ms"], ["Limits", "providers", [{"driver": "claude", "label": "Claude", "color": "#d97757", "accounts": [{"key": "claude:Work", "driver": "claude", "name": "Work", "email": "ada@example.com", "plan": "Max 20x", "accent": null, "note": null, "credits": 0, "checkedAt": "@now-240000ms", "windows": [{"id": "session", "kind": "session", "label": "Session", "used": 38, "resetsAt": "@now+10800000ms", "durationMins": 300}, {"id": "weekly", "kind": "weekly", "label": "Weekly", "used": 61, "resetsAt": "@now+259200000ms", "durationMins": 10080}]}]}, {"driver": "codex", "label": "Codex", "color": "#10a37f", "accounts": [{"key": "codex:Personal", "driver": "codex", "name": "Personal", "email": "ada@example.com", "plan": "Pro", "accent": null, "note": null, "credits": 0, "checkedAt": "@now-240000ms", "windows": [{"id": "session", "kind": "session", "label": "Session", "used": 12, "resetsAt": "@now+14400000ms", "durationMins": 300}, {"id": "weekly", "kind": "weekly", "label": "Weekly", "used": 27, "resetsAt": "@now+432000000ms", "durationMins": 10080}]}]}]], ["Limits", "fails", 0], ["@setting", "agentsHidden", ["claude"]]]},
+  {"id": "cleanup/agents-review", "name": "cleanup", "panel": "CleanupPanel", "props": {"view": "leftovers", "report": {"days": 30, "unused": [], "skills": 50, "unusedTokens": 0, "listTokens": 1200, "coverage": "Usage unavailable \u00b7 all skills kept", "leftovers": [{"id": "claude-versions", "label": "Older Claude Code versions", "detail": "Keep 2.1.355 and 2.1.354 for rollback", "paths": ["/home/test/.claude-versions"], "bytes": 324009984, "safe": true, "identities": ["demo"], "eligible": true}, {"id": "grok-versions", "label": "Older Grok Build versions", "detail": "Keep 2.0.25 and 2.0.21 for rollback", "paths": ["/home/test/.grok-versions"], "bytes": 218103808, "safe": true, "identities": ["demo"], "eligible": true}, {"id": "grok-caches", "label": "Grok Build caches and logs", "detail": "Made again when needed \u00b7 sessions and sign-in stay", "paths": ["/home/test/.grok-caches"], "bytes": 97517568, "safe": true, "identities": ["demo"], "eligible": true}, {"id": "devin-caches", "label": "Devin caches and logs", "detail": "Made again when needed \u00b7 sessions and sign-in stay", "paths": ["/home/test/.devin-caches"], "bytes": 41943040, "safe": true, "identities": ["demo"], "eligible": true}, {"id": "cursor-caches", "label": "Cursor caches and logs", "detail": "Made again when needed \u00b7 sessions and sign-in stay", "paths": ["/home/test/.cursor-caches"], "bytes": 16777216, "safe": true, "identities": ["demo"], "eligible": true}, {"id": "codex-caches-linked", "label": "Codex caches in a linked folder", "detail": "Linked to another location \u00b7 check before clearing", "paths": ["/home/test/.codex-caches-linked"], "bytes": 2902458368, "safe": false}, {"id": "antigravity-caches", "label": "Antigravity caches and logs", "detail": "In use \u00b7 close the app before cleaning", "paths": ["/home/test/.antigravity-caches"], "bytes": 8388608, "safe": false}], "recovery": []}}, "kind": "typical"},
   {"id": "cleanup/safe-review", "name": "cleanup", "panel": "CleanupPanel", "props": {"view": "leftovers", "report": {"days": 30, "unused": [], "skills": 50, "unusedTokens": 0, "listTokens": 1200, "coverage": "Usage unavailable \u00b7 all skills kept", "leftovers": [{"id": "npx-cache", "label": "npx downloads", "detail": "Downloads again on demand \u00b7 needs a network connection", "paths": ["/home/test/.npm/_npx"], "identities": ["demo"], "bytes": 1122210721, "eligible": true, "safe": true}, {"id": "playwright-browsers", "label": "Playwright browsers", "detail": "In use \u00b7 close the app before cleaning", "safe": false, "paths": ["/home/test/.cache/ms-playwright"], "bytes": 753016945}, {"id": "refs", "label": "Reference clones", "detail": "Kept for research \u00b7 may include local work", "safe": false, "paths": ["/home/test/Projects/rice/refs"], "bytes": 3578859443}], "recovery": [{"id": "one", "at": 1797706401, "count": 1, "label": "npx downloads"}, {"id": "two", "at": 1797620000, "count": 1, "label": "old-build"}]}}},
   {"id": "cleanup/safe-recovery", "name": "cleanup", "panel": "CleanupPanel", "props": {"view": "recovery", "report": {"days": 30, "unused": [], "skills": 50, "unusedTokens": 0, "listTokens": 1200, "coverage": "Usage unavailable \u00b7 all skills kept", "leftovers": [{"id": "npx-cache", "label": "npx downloads", "detail": "Downloads again on demand \u00b7 needs a network connection", "paths": ["/home/test/.npm/_npx"], "identities": ["demo"], "bytes": 1122210721, "eligible": true, "safe": true}, {"id": "playwright-browsers", "label": "Playwright browsers", "detail": "In use \u00b7 close the app before cleaning", "safe": false, "paths": ["/home/test/.cache/ms-playwright"], "bytes": 753016945}, {"id": "refs", "label": "Reference clones", "detail": "Kept for research \u00b7 may include local work", "safe": false, "paths": ["/home/test/Projects/rice/refs"], "bytes": 3578859443}], "recovery": [{"id": "one", "at": 1797706401, "count": 1, "label": "npx downloads"}, {"id": "two", "at": 1797620000, "count": 1, "label": "old-build"}]}}},
   {"id": "cleanup/safe-confirm", "name": "cleanup", "panel": "CleanupPanel", "props": {"view": "leftovers", "report": {"days": 30, "unused": [], "skills": 50, "unusedTokens": 0, "listTokens": 1200, "coverage": "Usage unavailable \u00b7 all skills kept", "leftovers": [{"id": "npx-cache", "label": "npx downloads", "detail": "Downloads again on demand \u00b7 needs a network connection", "paths": ["/home/test/.npm/_npx"], "identities": ["demo"], "bytes": 1122210721, "eligible": true, "safe": true}, {"id": "playwright-browsers", "label": "Playwright browsers", "detail": "In use \u00b7 close the app before cleaning", "safe": false, "paths": ["/home/test/.cache/ms-playwright"], "bytes": 753016945}, {"id": "refs", "label": "Reference clones", "detail": "Kept for research \u00b7 may include local work", "safe": false, "paths": ["/home/test/Projects/rice/refs"], "bytes": 3578859443}], "recovery": [{"id": "one", "at": 1797706401, "count": 1, "label": "npx downloads"}, {"id": "two", "at": 1797620000, "count": 1, "label": "old-build"}]}}, "size": [640, 520], "open": ["reviewMove", [{"id": "npx-cache", "label": "npx downloads", "detail": "Downloads again on demand \u00b7 needs a network connection", "paths": ["/home/test/.npm/_npx"], "identities": ["demo"], "bytes": 1122210721, "eligible": true, "safe": true}]]},
@@ -6849,7 +6856,7 @@
     ],
     [
      "Providers",
-     "instances",
+     "every",
      [
       {
        "id": "claudeAgent_2",
@@ -7052,7 +7059,7 @@
     ],
     [
      "Providers",
-     "instances",
+     "every",
      [
       {
        "id": "claudeAgent_2",
@@ -7219,7 +7226,7 @@
     ],
     [
      "Providers",
-     "instances",
+     "every",
      [
       {
        "id": "codex_20219caf-90a9-4531-a5b1-4fc5b519dae7",
@@ -7994,7 +8001,7 @@
     ],
     [
      "Providers",
-     "instances",
+     "every",
      [
       {
        "id": "claudeAgent",
@@ -8529,7 +8536,7 @@
     ],
     [
      "Providers",
-     "instances",
+     "every",
      [
       {
        "id": "claudeAgent",
@@ -9064,7 +9071,7 @@
     ],
     [
      "Providers",
-     "instances",
+     "every",
      [
       {
        "id": "claudeAgent",
@@ -10697,7 +10704,7 @@
     ],
     [
      "Providers",
-     "instances",
+     "every",
      [
       {
        "id": "codex",
@@ -12208,7 +12215,7 @@
     ],
     [
      "Providers",
-     "instances",
+     "every",
      [
       {
        "id": "claudeAgent_2",
@@ -12412,7 +12419,7 @@
     ],
     [
      "Providers",
-     "instances",
+     "every",
      [
       {
        "id": "claudeAgent_2",
@@ -12569,7 +12576,7 @@
     ],
     [
      "Providers",
-     "instances",
+     "every",
      [
       {
        "id": "codex_20219caf-90a9-4531-a5b1-4fc5b519dae7",
