@@ -20,3 +20,22 @@ export function steamTwin(items, n, now) {
         steam.test(i.app) && i.notification !== n && now - i.time < 2000
         && i.title === n.summary && i.body === n.body && i.urgency === n.urgency);
 }
+
+/**
+ * @param {{ app?: string, name?: string }} game
+ * @param {string} [entry]
+ * @returns {string}
+ */
+export function gameName(game, entry) {
+    const app = String(game.app || ""), title = String(game.name || "").trim();
+    if (entry) return entry;
+    if (title && title.toLowerCase() !== app) return title;
+    if (/^steam_app_\d+$/.test(app)) return "Steam game";
+    return app ? app[0].toUpperCase() + app.slice(1) : "";
+}
+
+/** @param {{ on?: boolean, choice?: string }} game @returns {string} */
+export function gameState(game) {
+    if (game.on) return game.choice === "on" ? "On every time you play this" : "Turned on by itself";
+    return game.choice === "off" ? "Off for this game" : "Turn it on to play without interruptions";
+}

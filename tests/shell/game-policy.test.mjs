@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { gameInterrupt, steamTwin } from "../../shell/services/gamePolicy.mjs";
+import { gameInterrupt, gameName, gameState, steamTwin } from "../../shell/services/gamePolicy.mjs";
 import { ownsWindow } from "../../shell/services/trayClick.mjs";
 import { hdrDetail } from "../../shell/services/displayPresets.mjs";
 
@@ -32,4 +32,13 @@ test("a running Steam game does not count as the Steam tray window", () => {
   const tray = { id: "steam", hasMenu: true };
   expect(ownsWindow(tray, ["steam_app_730", "steamwebhelper"])).toBe(false);
   expect(ownsWindow(tray, ["com.valvesoftware.Steam"])).toBe(true);
+});
+
+test("the bar names the game, never its id", () => {
+  expect(gameName({ app: "steam_app_730", name: "Counter-Strike 2" })).toBe("Counter-Strike 2");
+  expect(gameName({ app: "steam_app_730", name: "steam_app_730" })).toBe("Steam game");
+  expect(gameName({ app: "cs2", name: "" })).toBe("Cs2");
+  expect(gameName({ app: "gamescope", name: "" }, "Hades II")).toBe("Hades II");
+  expect(gameState({ on: true, choice: "auto" })).toBe("Turned on by itself");
+  expect(gameState({ on: false, choice: "off" })).toBe("Off for this game");
 });

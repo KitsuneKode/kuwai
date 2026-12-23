@@ -28,7 +28,8 @@ function G.identify(w)
 	local key = "game." .. id:gsub(".", function(c) return ("%02x"):format(c:byte()) end)
 	local choice = K.state[key] or "auto"
 	local on = choice == "on" or (choice == "auto" and known and K.feature("auto_game"))
-	return { key = key, id = id, addr = w.address, token = w.stable_id, output = w.monitor.name, full = full,
+	local name = w.title or ""
+	return { key = key, id = id, name = #name <= 200 and name or "", addr = w.address, token = w.stable_id, output = w.monitor.name, full = full,
 		choice = choice, on = not not on, big = not not big }
 end
 
@@ -43,8 +44,8 @@ end
 local function encode(g)
 	if not g then return "{}" end
 	local j = K.json_str
-	return ('{"app":%s,"token":%s,"screen":%s,"choice":%s,"on":%s,"big":%s}'):format(
-		j(g.id), j(g.token), j(g.output), j(g.choice), tostring(g.on), tostring(g.big))
+	return ('{"app":%s,"name":%s,"token":%s,"screen":%s,"choice":%s,"on":%s,"big":%s}'):format(
+		j(g.id), j(g.name), j(g.token), j(g.output), j(g.choice), tostring(g.on), tostring(g.big))
 end
 
 function G.refresh(force)

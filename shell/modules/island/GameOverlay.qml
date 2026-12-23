@@ -18,7 +18,16 @@ LazyLoader {
         color: "transparent"
         implicitWidth: Math.min(bar.implicitWidth, Theme.screenSize(screen, "width", Theme.panelS) - Theme.s4 * 2)
         implicitHeight: bar.implicitHeight
-        GlassCard { anchors.fill: parent; radius: Theme.r4; level: "elevated" }
-        GameBar { id: bar; anchors.fill: parent }
+        Item {
+            id: card
+            width: parent.width
+            height: parent.height
+            property real shown: Theme.reduceMotion ? 1 : 0
+            opacity: shown
+            y: (shown - 1) * Theme.s2
+            NumberAnimation on shown { running: !Theme.reduceMotion; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+            GlassCard { anchors.fill: parent; radius: Theme.r4; level: "elevated" }
+            GameBar { id: bar; anchors.fill: parent }
+        }
     }
 }

@@ -14409,6 +14409,8 @@
     "fixture": {
      "token": "ab1",
      "app": "steam_app_730",
+     "name": "Counter-Strike 2",
+     "outputs": 2,
      "screen": "DP-3",
      "choice": "auto",
      "on": true,
@@ -14444,6 +14446,8 @@
     "fixture": {
      "token": "ab1",
      "app": "steam_app_730",
+     "name": "Counter-Strike 2",
+     "outputs": 2,
      "screen": "DP-3",
      "choice": "auto",
      "on": true,
@@ -14469,6 +14473,7 @@
     "fixture": {
      "token": "ab1",
      "app": "超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮",
+     "name": "超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮",
      "screen": "DP-3",
      "choice": "auto",
      "on": true,
@@ -14478,6 +14483,7 @@
      "level": 0.65,
      "battery": "82%",
      "available": false,
+     "outputs": 3,
      "hud": true,
      "limit": 197,
      "capture": true
@@ -14494,6 +14500,8 @@
     "fixture": {
      "token": "ab1",
      "app": "steam_app_730",
+     "name": "Counter-Strike 2",
+     "outputs": 2,
      "screen": "DP-3",
      "choice": "off",
      "on": false,
