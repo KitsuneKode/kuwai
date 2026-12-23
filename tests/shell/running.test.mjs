@@ -183,8 +183,8 @@ describe("the story of a stop", () => {
     });
     test("the command carries values as arguments", () => {
         expect(R.stopCommand("/b", "app-a b;c.scope", { process: "4:5", confirmed: true, force: true }))
-            .toEqual(["/b/kuwai-procs", "--stop", "app-a b;c.scope", "--process", "4:5", "--confirmed", "--force"]);
-        expect(R.stopCommand("/b", "k", {})).toEqual(["/b/kuwai-procs", "--stop", "k"]);
+            .toEqual(["setpriv", "--pdeathsig", "TERM", "--", "/b/kuwai-procs", "--stop", "app-a b;c.scope", "--process", "4:5", "--confirmed", "--force"]);
+        expect(R.stopCommand("/b", "k", {})).toEqual(["setpriv", "--pdeathsig", "TERM", "--", "/b/kuwai-procs", "--stop", "k"]);
     });
     test("silence is a failure only after two readings, three at the start", () => {
         const s = { ready: true, lastAt: 1000, waitFrom: 0, now: 2999, poll: 1000 };

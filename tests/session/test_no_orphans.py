@@ -5,6 +5,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 STREAMS = re.compile(r'"(?:subscribe|monitor|watch|--watch|--serve|--stream|--follow|-F|agent)"|while (?::|true);|sleep infinity|"-w", "-a"')
 ONE_SHOT = {("shell/services/Crashes.qml", "pollProc"), ("shell/shell.qml", "reaper")}
+BUILT = {("shell/services/Running.qml", "one"): ("shell/services/running.mjs", "stopCommand")}
 LISTENERS = re.compile(r"\b(?:gdbus monitor|busctl (?:--\S+ )*monitor|dbus-monitor|pactl subscribe|udevadm monitor|nmcli monitor|playerctl \S.*--follow|socat -u|systemd-inhibit --what)")
 
 
@@ -31,8 +32,11 @@ def test_the_shells_streaming_helpers_end_with_it():
     left = [f"{path.relative_to(ROOT)}:{line} {name}"
             for path in sorted((ROOT / "shell").rglob("*.qml"))
             for line, name in unguarded(path.read_text())
-            if (str(path.relative_to(ROOT)), name) not in ONE_SHOT]
+            if (str(path.relative_to(ROOT)), name) not in {*ONE_SHOT, *BUILT}]
     assert left == [], "start these with setpriv --pdeathsig KILL --"
+    for module, builder in BUILT.values():
+        body = (ROOT / module).read_text().split(f"function {builder}(", 1)[1].split("\n}", 1)[0]
+        assert '"--pdeathsig"' in body, f"{builder} in {module} builds a command that outlives the shell"
 
 
 def test_a_helpers_own_listener_ends_with_it():

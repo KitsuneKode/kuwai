@@ -373,5 +373,5 @@ export function overdue(s) { return s.now - Math.max(s.lastAt, s.waitFrom) > (s.
 
 /** @param {string} bin @param {string} key @param {{ process?: string, confirmed?: boolean, force?: boolean }} o @returns {string[]} */
 export function stopCommand(bin, key, o) {
-    return [bin + "/kuwai-procs", "--stop", key].concat(o.process ? ["--process", o.process] : [], o.confirmed ? ["--confirmed"] : [], o.force ? ["--force"] : []);
+    return ["setpriv", "--pdeathsig", "TERM", "--", bin + "/kuwai-procs", "--stop", key].concat(o.process ? ["--process", o.process] : [], o.confirmed ? ["--confirmed"] : [], o.force ? ["--force"] : []);
 }

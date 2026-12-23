@@ -94,6 +94,7 @@ export function createBroker(clock = Date.now) {
         return r;
     }
 
+    /** @param {string} id */
     function withdraw(id) {
         return requests.some(r => r.id === id && r.principal === "agent:kuu-session") && remove(id, "changed");
     }

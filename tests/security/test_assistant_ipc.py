@@ -43,7 +43,7 @@ def test_assistant_ipc_keeps_window_control_only():
 
 def test_local_control_ipc_keeps_approval_and_unlock_out_of_reach():
     for rel, target, allowed in [
-        ("services/ActConfirm.qml", "actConfirm", {"submit", "poll", "execute"}),
+        ("services/ActConfirm.qml", "actConfirm", {"submit", "withdraw", "poll", "execute"}),
         ("services/Controls.qml", "ui", {"snapshot", "query"}),
         ("modules/lock/Lock.qml", "lock", {"lock", "keys", "state", "status"}),
     ]:
