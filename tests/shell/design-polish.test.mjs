@@ -27,7 +27,7 @@ test("panels start at the one inset the design system names", () => {
 test("an ask you can answer leads, and its buttons fit the panel at a large Text size", () => {
   const a = island("AgentsPanel");
   expect(a).toContain("(!!b.answerable - !!a.answerable)");
-  expect(a).toContain("room: list.maxH - row.headH - lrow.line - y");
+  expect(a).toContain("room: list.maxH - row.headH - lrow.line - answerSlot.y");
   const ask = src("shell/components/ui/AskAnswer.qml");
   expect(ask).toContain("Math.max(1, Math.min(8, fits))");
   expect(ask).toContain("readable: canAllow && !(chip.visible && chip.cut)");

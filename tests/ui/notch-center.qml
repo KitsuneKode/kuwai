@@ -25,7 +25,7 @@ ShellRoot {
             interval: 600; running: true
             onTriggered: {
                 if (!Island.hostsCenter) { scene.fail("notch settings did not take"); return; }
-                Island.openOn("agents", "fixture", "key");
+                Island.openOn("calendar", "fixture", "key");
                 Notifs.toggleCenter("notifications", "key", "fixture");
                 t.wait(300);
                 if (Island.panel !== "notifications" || !Notifs.centerOpen || Notifs.centerTab !== "notifications") { scene.fail("Notifications did not open as the island's panel"); return; }
@@ -38,7 +38,7 @@ ShellRoot {
                 if (Island.panel !== "controls" || Notifs.centerTab !== "sound") { scene.fail("Sound is not a tab of Controls"); return; }
                 Notifs.centerBack();
                 t.wait(100);
-                if (Island.panel !== "agents" || Notifs.centerOpen) { scene.fail("Esc did not go back to where it came from"); return; }
+                if (Island.panel !== "calendar" || Notifs.centerOpen) { scene.fail("Esc did not go back to where it came from"); return; }
                 Notifs.toggleCenter("notifications", "key", "fixture");
                 t.wait(100);
                 Notifs.toggleCenter("notifications", "key", "fixture");
