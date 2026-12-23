@@ -38,7 +38,8 @@ Column {
         Qt.callLater(settleFresh);
         open = true;
         syncModel();
-        Qt.callLater(focusAt, i);
+        list.forceLayout();
+        focusAt(i);
     }
     readonly property int stop: { for (let i = 0; i < shownGroups.length; i++) if (shownGroups[i].k === last) return i; return 0; }
     function focusAt(i) {

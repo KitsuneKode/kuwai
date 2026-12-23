@@ -1623,9 +1623,10 @@ def scenario_lock_keys(sb):
                 break
         if order[-2:] != ["Power", "password"] or len(order) < 3:
             raise ScenarioFailed(f"Tab went {order}")
-        press("Down", focus=order[-3])
+        sb.input("key", "Down")
+        card = sb.wait("Down to stand on the newest message", lambda: (lambda f: f if "Second" in f else None)(now()["focus"]), timeout=5)
         press("Escape", focus="password", typed=0)
-        return {"order": order}
+        return {"order": order, "down": card}
 
     def menu():
         press("shift+Tab", focus="Power", shown=True)
