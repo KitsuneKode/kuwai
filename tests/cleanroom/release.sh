@@ -12,7 +12,11 @@ runuser -u kwrelease -- env -i PATH=/usr/bin HOME=/home/kwrelease LANG=C.UTF-8 U
 set -euo pipefail
 cd
 cp -r /in/repo repo
-mkdir -p .config/{hypr,fastfetch}
+mkdir -p .config/{hypr,fastfetch,mpv,waybar,systemd/user}
+echo personal >.config/mpv/mpv.conf
+chmod 600 .config/mpv/mpv.conf
+ln -s ../hypr/hyprland.lua .config/waybar/config
+ln -s /dev/null .config/systemd/user/kuwai-feeds.service
 echo 'other session' >.config/hypr/hyprland.lua
 echo 'original' >.config/fastfetch/config.jsonc
 snapshot() {
@@ -59,8 +63,9 @@ echo "PASS  identical file hashes, modes and links after second setup"
 test ! -e "$KUWAI_SYSROOT/usr/share/wayland-sessions/kuwai.desktop"
 test ! -e "$KUWAI_SYSROOT/usr/local/bin/kuwai-session"
 snapshot >"$work/after"
-diff -u "$work"/{before,after} >"$work/all.diff" || true
+diff -u "$work"/{before,after} >"$work/all.diff" || test $? = 1
 echo "Full diff including retained files: $(grep -c '^+\.' "$work/all.diff") additions, $(grep -c '^-\.' "$work/all.diff") removals"
+test "$(cat .config/kuwai/collect.conf)" = "$(printf 'clipboard=off\nfeeds=off')"
 grep -vE '^\.local/(share|state)/kuwai/|^\.config/kuwai/collect\.conf ' "$work/after" >"$work/restored"
 diff -u "$work"/{before,restored}
 echo "PASS  restored desktop file list, modes, links and contents (checkout, settings, state and cache retained)"

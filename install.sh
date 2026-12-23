@@ -79,7 +79,7 @@ say()  { printf '%s\n' "$*"; }
 COLLECT=$CFG/kuwai/collect.conf
 collect_state() { [ -f "$COLLECT" ] || return 0; sed -n "s/^$1=//p" "$COLLECT" | tail -1; }
 consent() {
-    local name=$1 flag=$2 question=$3 answer
+    local name=$1 flag=$2 question=$3 answer tmp
     answer=${flag:-$(collect_state "$name")}
     if [ -z "$answer" ]; then
         answer=off
@@ -93,7 +93,14 @@ consent() {
     fi
     [ $DRY = 1 ] && { say "  would: $name=$answer in $COLLECT"; return 0; }
     mkdir -p "$(dirname "$COLLECT")"
-    { grep -v "^$name=" "$COLLECT" 2>/dev/null || true; echo "$name=$answer"; } >"$COLLECT.new" && mv -- "$COLLECT.new" "$COLLECT"
+    tmp=$(mktemp "$COLLECT.XXXXXXXX")
+    if [ -f "$COLLECT" ]; then
+        sed "/^$name=/d" "$COLLECT" >"$tmp" || { rm -f -- "$tmp"; return 1; }
+    fi
+    if ! printf '%s=%s\n' "$name" "$answer" >>"$tmp" || ! mv -fT -- "$tmp" "$COLLECT"; then
+        rm -f -- "$tmp"
+        return 1
+    fi
 }
 step() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 ok()   { printf '  ✓ %s\n' "$*"; }
@@ -188,7 +195,8 @@ check_deps() {
 
 hypr_version() {
     command -v Hyprland >/dev/null || return 0
-    local v; v=$(Hyprland --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -1)
+    local v
+    v=$(Hyprland --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | sed -n '1p') || v=""
     [ -n "$v" ] || { warn "Hyprland did not report its version. Your desktop files are unchanged. Check Hyprland --version for 0.57 or later."; [ $DRY = 1 ]; return; }
     if [ "$(printf '%s\n0.57\n' "$v" | sort -V | head -1)" != 0.57 ]; then
         warn "Hyprland $v is too old: kuwai's config is Lua, which needs Hyprland 0.57 or later (sudo pacman -Syu)"
@@ -349,6 +357,7 @@ default_wallpaper() {
 
 install_all() {
     check_deps
+    trap 'if (( $? != 0 )); then echo "Setup stopped. Your backup records are kept. Fix the error above and rerun setup to resume." >&2; fi' EXIT
 
     step "Stable channel ($STABLE)"
     if git -C "$REPO" show-ref --verify --quiet refs/heads/stable; then ok "branch stable exists"
@@ -523,16 +532,23 @@ uninstall_all() {
         say "  Nothing to put back: kuwai was never installed for this user (nothing is kept in $STATE/original)."
         return 0
     fi
-    local rc=0 overlay=0 managed=()
+    local rc=0 overlay=0 managed=() undo=() migration
+    for migration in 0011-mpv-quality-profiles.sh 0010-hardware-video-flags.sh; do
+        if [ -f "$STATE/migrations/done/$migration" ]; then undo+=("$migration"); fi
+    done
     if adapter_overlay_present; then
         overlay=1
         if ORIG manages "$CFG/hypr/hyprland.lua"; then managed=(--managed); fi
     fi
     if [ $DRY = 1 ]; then
         ORIG restore --dry-run
+        if (( ${#undo[@]} )); then say "  would: restore unchanged video settings from the migration backups"; fi
         if [ "$overlay" = 1 ]; then say "  would: remove the session overlay"; fi
     else
         ORIG restore || rc=$?
+        if (( rc == 0 && ${#undo[@]} )); then
+            "$REPO/bin/kuwai-migrations" --undo "${undo[@]}" || rc=$?
+        fi
         if [ "$overlay" = 1 ] && [ "$rc" = 0 ]; then
             bash "$REPO/lib/omarchy.sh" overlay-off "${managed[@]}" || rc=$?
         fi
@@ -544,6 +560,9 @@ uninstall_all() {
     say "  The pinned password prompt: kuwai auth unpin"
     say "  The login screen / alarms: sudo $LIB/current/greeter/install --undo · sudo $LIB/current/system/install --undo"
     say "  Root's copy of kuwai, after those: sudo rm -rf $LIB"
+    if (( rc )); then
+        warn "Some files or services could not be restored. Your remaining backups are kept. Fix the error above and run uninstall again."
+    fi
     return $rc
 }
 
@@ -575,7 +594,6 @@ fi
 
 case $MODE in
     install)
-        trap 'if (( $? != 0 )); then echo "Setup stopped. Keep your original backups. Correct the error above and rerun setup to resume." >&2; fi' EXIT
         install_all ;;
     uninstall) uninstall_all ;;
     doctor) check_deps; doctor ;;

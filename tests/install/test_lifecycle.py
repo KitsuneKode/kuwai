@@ -706,3 +706,66 @@ def test_unreadable_receipt_is_never_replaced(install_env):
     r = subprocess.run([i.repo / "install.sh"], env=i.env, text=True, capture_output=True)
     assert r.returncode and "backup record" in r.stderr
     assert receipt.read_text() == "{" and not i.entry.exists()
+
+
+def desktop_files(home):
+    files = {}
+    for p in home.rglob("*"):
+        if p.is_symlink():
+            files[str(p.relative_to(home))] = ("link", os.readlink(p))
+        elif p.is_file():
+            files[str(p.relative_to(home))] = (p.stat().st_mode, p.read_bytes())
+    return files
+
+
+def test_every_desktop_file_survives_install_twice_and_uninstall(install_env):
+    i = install_env
+    for name in ("hypr/hyprland.lua", "fastfetch/config.jsonc", "mpv/mpv.conf", "waybar/config", "chrome-flags.conf",
+                 "systemd/user/kuwai-shell.service", "kuwai/notes.md"):
+        f = i.cfg / name
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(b"personal settings\n")
+        f.chmod(0o600)
+    (i.cfg / "systemd/user/kuwai-feeds.service").symlink_to("/dev/null")
+    (i.cfg / "kuwai/collect.conf.new").symlink_to("../waybar/config")
+    before = desktop_files(i.home)
+    i.run()
+    installed = desktop_files(i.home)
+    i.run()
+    assert desktop_files(i.home) == installed
+    i.run("--uninstall")
+    after = desktop_files(i.home)
+    additions = after.keys() - before.keys()
+    assert {k for k in additions if not k.startswith(".local/state/kuwai/")} == {".config/kuwai/collect.conf"}
+    assert {k: v for k, v in after.items() if k not in additions} == before
+    assert after[".config/kuwai/collect.conf"][1] == b"clipboard=off\nfeeds=off\n"
+
+
+@pytest.mark.parametrize("edited", [True, False])
+def test_uninstall_restores_video_migrations_and_keeps_later_edits(install_env, edited):
+    i = install_env
+    for name in ("kuwai-migrations", "kuwai-video"):
+        shutil.copy2(ROOT / "bin" / name, i.repo / "bin" / name)
+    (i.repo / "migrations").mkdir()
+    for name in ("0010-hardware-video-flags.sh", "0011-mpv-quality-profiles.sh"):
+        shutil.copy2(ROOT / "migrations" / name, i.repo / "migrations" / name)
+    conf = i.cfg / "mpv/mpv.conf"
+    conf.parent.mkdir(parents=True)
+    conf.write_text("volume=15\n")
+    conf.chmod(0o600)
+    flags = i.cfg / "chrome-flags.conf"
+    flags.write_text("--custom-flag\n")
+    i.run()
+    assert "kuwai-profiles" in conf.read_text()
+    assert flags.read_text() != "--custom-flag\n"
+    if edited:
+        conf.write_text("volume=75\n")
+        flags.write_text("--owner-edit\n")
+    i.run("--uninstall", "--dry-run")
+    assert (conf.parent / "kuwai-profiles.conf").is_file()
+    i.run("--uninstall")
+    assert conf.read_text() == ("volume=75\n" if edited else "volume=15\n")
+    assert conf.stat().st_mode & 0o777 == 0o600
+    assert flags.read_text() == ("--owner-edit\n" if edited else "--custom-flag\n")
+    assert not (conf.parent / "kuwai-profiles.conf").exists()
+    assert not (conf.parent / "scripts/kuwai-profile.lua").exists()
