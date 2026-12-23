@@ -39,7 +39,7 @@ export function fromAgent(item) {
 export function glance(text, max) {
     const cap = max || LOCK_GLANCE;
     const line = String(text || "").replace(/\s+/g, " ").trim();
-    return line.length > cap ? line.slice(0, cap - 1).trimEnd() + "…" : line;
+    return line.length > cap ? line.slice(0, cap - 1).trim() + "…" : line;
 }
 
 /** @param {unknown} list @returns {string[]} */

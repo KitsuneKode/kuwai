@@ -97,6 +97,7 @@
     "shell/services/quietHours.mjs",
     "shell/services/screenPlace.mjs",
     "shell/services/diskHealth.mjs",
+    "shell/services/drives.mjs",
     "shell/services/dropShelf.mjs",
     "shell/services/earGuard.mjs",
     "shell/services/faillock.mjs",

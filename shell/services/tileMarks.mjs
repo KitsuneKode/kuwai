@@ -198,7 +198,7 @@ export function actionAid(action) {
 /** @returns {string[]} */
 export function iconNames() {
     const tables = [ACTIONS, MODES, KINDS];
-    return [...new Set(tables.flatMap(t => Object.values(t).map(m => m.icon)).concat(Object.keys(TONE_OF), [...LINE], FILES.map(f => f[1]), ["folder", "file-text"]))];
+    return [...new Set(/** @type {string[]} */ ([]).concat(...tables.map(t => Object.values(t).map(m => m.icon)), Object.keys(TONE_OF), [...LINE], FILES.map(f => f[1]), ["folder", "file-text"]))];
 }
 
 /** @returns {string[]} */

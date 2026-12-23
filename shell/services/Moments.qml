@@ -24,6 +24,7 @@ import "sizes.mjs" as Sizes
 import "power.mjs" as PowerLogic
 import "netExtras.mjs" as Net
 import "cardDeferral.mjs" as Defer
+import "drives.mjs" as Drives
 
 Singleton {
     id: root
@@ -691,22 +692,14 @@ Singleton {
         command: ["lsblk", "-J", "-b", "-o", "PATH,TYPE,TRAN,HOTPLUG,RM,SIZE,LABEL,MODEL,VENDOR,MOUNTPOINTS"]
         stdout: StdioCollector {
             onStreamFinished: {
-                let devs = [];
-                try { devs = JSON.parse(text).blockdevices || []; } catch (e) { return; }
-                const now = devs.filter(d => d.type === "disk" && d.tran === "usb" && d.hotplug).map(d => {
-                    const parts = d.children || [];
-                    const label = (parts.find(p => p.label) || {}).label || "";
-                    const name = [d.vendor, d.model].filter(x => x && x.trim()).map(x => x.trim()).join(" ");
-                    const mounts = parts.concat([d]).flatMap(p => (p.mountpoints || []).filter(m => m));
-                    return { path: d.path, title: label || name || "USB Drive", size: root.bytes(d.size),
-                             removable: !!d.rm, mounted: mounts.length > 0, part: (parts[0] || d).path };
-                });
+                const blocks = Drives.parse(text);
+                if (!blocks) return;
+                const now = Drives.usb(blocks, root.bytes);
                 const was = root.drives;
                 root.drives = now;
                 if (!root.drivesKnown) { root.drivesKnown = true; return; }
                 if (!root.armed) return;
-                const added = now.filter(x => !was.some(w => w.path === x.path));
-                const gone = was.filter(w => !now.some(x => x.path === w.path));
+                const { added, gone } = Drives.changes(was, now);
                 const glyph = d => d.removable ? "usb" : "hard-drive";
                 if (added.length) {
                     const d = added[added.length - 1];

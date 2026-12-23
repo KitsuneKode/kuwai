@@ -277,7 +277,7 @@ export function latest(segments) {
 export function oneLine(text, max) {
     const t = String(text || "").replace(/\s+/g, " ").trim();
     const cap = max || 140;
-    return t.length > cap ? t.slice(0, cap - 1).trimEnd() + "…" : t;
+    return t.length > cap ? t.slice(0, cap - 1).trim() + "…" : t;
 }
 
 /** @param {MeetingSegment | null | undefined} seg @param {{ sharing?: boolean, max?: number } | null | undefined} [opts] @returns {string} */
