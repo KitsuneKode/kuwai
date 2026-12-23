@@ -79,8 +79,16 @@ say()  { printf '%s\n' "$*"; }
 COLLECT=$CFG/kuwai/collect.conf
 collect_state() { [ -f "$COLLECT" ] || return 0; sed -n "s/^$1=//p" "$COLLECT" | tail -1; }
 consent() {
-    local name=$1 flag=$2 question=$3 answer tmp
-    answer=${flag:-$(collect_state "$name")}
+    local name=$1 flag=$2 question=$3 answer tmp saved
+    saved=$(collect_state "$name")
+    if [ -L "$COLLECT" ]; then
+        if [ -n "$flag" ] && [ "$flag" != "$saved" ]; then
+            stop_install "The collection preferences are linked. Your choices are unchanged. Set $name in the linked file before retrying."
+        fi
+        ok "$name: kept the linked preferences"
+        return 0
+    fi
+    answer=${flag:-$saved}
     if [ -z "$answer" ]; then
         answer=off
         if [ $DRY = 0 ] && [ -t 0 ]; then
@@ -90,6 +98,10 @@ consent() {
         else
             warn "$name: off (asked only on a terminal; --$name turns it on, or later: kuwai collect $name on)"
         fi
+    fi
+    if [ "$answer" = "$saved" ]; then
+        ok "$name: $answer (kept)"
+        return 0
     fi
     [ $DRY = 1 ] && { say "  would: $name=$answer in $COLLECT"; return 0; }
     mkdir -p "$(dirname "$COLLECT")"
@@ -382,8 +394,17 @@ install_all() {
         fi
     fi
     do_ mkdir -p "$STATE"
-    [ $DRY = 1 ] || [ $FROM_RELEASE = 1 ] || printf '%s\n' "$REPO" >"$STATE/dev-root"
-    [ -f "$STATE/channel" ] || { [ $DRY = 1 ] && say "  would: write stable to $STATE/channel" || echo stable >"$STATE/channel"; }
+    if [ $FROM_RELEASE = 0 ] && [ -L "$STATE/dev-root" ]; then
+        ok "kept your linked development checkout preference"
+    elif [ $DRY = 0 ] && [ $FROM_RELEASE = 0 ] && ! cmp -s "$STATE/dev-root" <(printf '%s\n' "$REPO"); then
+        local marker
+        marker=$(mktemp "$STATE/.dev-root.XXXXXXXX")
+        printf '%s\n' "$REPO" > "$marker" && mv -fT -- "$marker" "$STATE/dev-root" || {
+            rm -f -- "$marker"
+            stop_install "Could not save the development checkout. Your existing settings are safe. Check storage and permissions."
+        }
+    fi
+    [ -L "$STATE/channel" ] || [ -f "$STATE/channel" ] || { [ $DRY = 1 ] && say "  would: write stable to $STATE/channel" || create "$STATE/channel" stable; }
     ok "channel: $(cat "$STATE/channel" 2>/dev/null || echo stable)"
 
     step "Migrations"

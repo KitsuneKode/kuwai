@@ -804,3 +804,32 @@ def test_linked_backup_storage_refused_before_configuration(install_env, entry):
     result = subprocess.run([i.repo / "install.sh"], env=i.env, text=True, capture_output=True)
     assert result.returncode and "backup record" in result.stderr
     assert not i.entry.exists() and not (i.home / "missing").exists()
+
+
+def test_reinstall_preserves_the_actual_preference_files(install_env):
+    i = install_env
+    i.run()
+    state = Path(i.env["XDG_STATE_HOME"]) / "kuwai"
+    paths = (state / "channel", state / "dev-root", i.cfg / "kuwai/collect.conf")
+    for p in paths:
+        os.utime(p, (100, 100))
+    i.run()
+    assert all(p.stat().st_mtime == 100 for p in paths)
+    i.run("--clipboard")
+    assert "clipboard=on" in paths[-1].read_text()
+
+
+@pytest.mark.parametrize("name", ["channel", "dev-root", "collect.conf"])
+def test_install_never_writes_through_linked_preferences(install_env, name):
+    i = install_env
+    source = i.home / "personal"
+    source.write_text("unchanged")
+    folder = i.cfg if name == "collect.conf" else Path(i.env["XDG_STATE_HOME"])
+    link = folder / "kuwai" / name
+    link.parent.mkdir(parents=True)
+    link.symlink_to(source)
+    i.run()
+    if name == "collect.conf":
+        result = subprocess.run([i.repo / "install.sh", "--clipboard"], env=i.env, text=True, capture_output=True)
+        assert result.returncode and "linked file" in result.stderr
+    assert source.read_text() == "unchanged" and link.is_symlink()
