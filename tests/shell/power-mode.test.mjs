@@ -93,17 +93,22 @@ test('the NVIDIA card: asleep, awake but able to sleep, or stuck on', () => {
 
 test('the session file Hyprland writes at login, and a forged one', () => {
   const s = P.gpuSession('instance=abc\nprimary=nvidia\nprofile=docked\nmode=auto\nac=1\nnvidia_outputs=DP-3\nnvidia_pci=0000:01:00.0\n');
-  expect(s).toEqual({ profile: 'docked', primary: 'nvidia', mode: 'auto', nvidiaPci: '0000:01:00.0', integrated: '' });
+  expect(s).toEqual({ profile: 'docked', primary: 'nvidia', mode: 'auto', nvidiaPci: '0000:01:00.0', integrated: '', nvidiaOutputs: ['DP-3'], integratedOutputs: [] });
   const bad = P.gpuSession('profile=../../x\nnvidia_pci=../../../etc/passwd\n');
   expect(bad.profile).toBe('');
   expect(bad.nvidiaPci).toBe('');
 });
 
-test('next login follows the choice, then the screens and the charger', () => {
-  expect(P.gpuNext({ mode: 'auto', onBattery: false, external: true })).toBe('docked');
-  expect(P.gpuNext({ mode: 'auto', onBattery: true, external: false })).toBe('battery');
-  expect(P.gpuNext({ mode: 'intel', onBattery: false, external: true })).toBe('balanced');
-  expect(P.gpuNext({ mode: 'nvidia', onBattery: true, external: false })).toBe('docked');
+test('next login follows the choice and actual GPU wiring, leaving new ports undecided', () => {
+  const gpu = P.gpuSession('igpu_outputs=eDP-1,HDMI-A-2\nnvidia_outputs=DP-12');
+  const next = (outputs, onBattery = false, mode = 'auto') => P.gpuNext({mode, onBattery, outputs, gpu});
+  expect(next(['eDP-1', 'DP-12'])).toBe('docked');
+  expect(next(['eDP-1', 'HDMI-A-2'])).toBe('balanced');
+  expect(next(['eDP-1', 'Virtual-1'], true)).toBe('battery');
+  expect(next(['eDP-1', 'DP-9'])).toBe('');
+  expect(next([])).toBe('');
+  expect(next(['DP-12'], false, 'intel')).toBe('balanced');
+  expect(next([], true, 'nvidia')).toBe('docked');
 });
 
 test('kuwai state lines: the last value of a key wins', () => {
@@ -131,6 +136,6 @@ test('integrated graphics names come from the login record', () => {
   expect(g.integrated).toBe('amd');
   expect(P.gpuText(g.profile, g.primary)).toBe('AMD graphics');
   expect(P.gpuText('balanced', 'none')).toBe('System default');
-  expect(P.gpuNext({mode:'igpu', onBattery:false, external:true})).toBe('balanced');
+  expect(P.gpuNext({mode:'igpu', onBattery:false, outputs:[], gpu:g})).toBe('balanced');
   expect(P.gpuSession('igpu=bogus').integrated).toBe('');
 });

@@ -21,6 +21,7 @@ local function load(files, mode, instance, state)
                 local prefix = path:match('^(/sys/class/drm/card%d+)/device/vendor')
                     or path:match('^(/sys/class/drm/card%d+%-.-)/status')
                     or path:match('^(/sys/class/power_supply/.-)/online')
+                    or path:match('^(/sys/class/power_supply/.-)/type')
                 if prefix then table.insert(paths, prefix) end
             end
             return paths
@@ -53,6 +54,7 @@ local function machine(t)
         ['/sys/class/drm/card0/device/vendor'] = '0x10de',
         ['/sys/class/drm/card1/device/vendor'] = '0x8086',
         ['/sys/class/drm/card1-eDP-1/status'] = 'connected',
+        ['/sys/class/power_supply/BAT9/type'] = 'Battery',
         ['/sys/class/power_supply/ACAD/online'] = t.ac and '1' or '0',
         ['/proc/uptime'] = tostring(t.up or 3600) .. ' 1000.0',
     }
@@ -114,6 +116,19 @@ local tracked_files = setmetatable({}, {
 local Gs = load(tracked_files, nil, 'sig-sus')
 assert(Gs.primary == 'intel', 'suspended dGPU card is skipped and Intel renders')
 assert(reads['/sys/class/drm/card0-DP-3/status'] == nil, 'suspended dGPU connectors are never probed')
+
+local boot = machine{ ac = true, up = 18 }
+boot['/sys/class/drm/card0/device/power/runtime_status'] = 'suspended'
+assert(pick(boot) == 'intel', 'the early dock grace period never wakes a sleeping GPU')
+assert(pick(boot, 'nvidia') == 'nvidia', 'explicit preference remains available')
+local virtual = machine{ ac = true }
+virtual['/sys/class/drm/card0-Virtual-1/status'] = 'connected'
+assert(pick(virtual) == 'intel', 'a virtual connector is not a physical dock')
+local desktop = {
+    ['/sys/class/drm/card2/device/vendor'] = '0x1002',
+    ['/sys/class/power_supply/USB0/online'] = '0',
+}
+assert(load(desktop).profile == 'balanced', 'an unused USB supply does not make a desktop a laptop on battery')
 
 local function session_text()
     local fh = io.open(tmp .. '/kuwai-gpu')

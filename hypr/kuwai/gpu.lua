@@ -26,7 +26,9 @@ for _, path in ipairs(K.hardware_paths()) do
 		lids[#lids + 1] = path .. "/state"
 	end
 end
-if not supply_seen then
+if #batteries == 0 then
+	on_ac = true
+elseif not supply_seen then
 	on_ac = true
 	for _, path in ipairs(batteries) do
 		if K.read_line(path .. "/status") == "Discharging" then
@@ -43,9 +45,10 @@ for _, n in ipairs(indices) do
 		local rt = K.read_line("/sys/class/drm/card" .. n .. "/device/power/runtime_status")
 		local ps = K.read_line("/sys/class/drm/card" .. n .. "/device/power_state")
 		local asleep = rt == "suspended" or rt == "suspending" or ps == "D3cold" or ps == "D3hot" or ps == "D3"
+		card.asleep = asleep
 		if not asleep then
 			for _, name in ipairs(connectors[n] or {}) do
-				if K.read_line("/sys/class/drm/card" .. n .. "-" .. name .. "/status") == "connected" then
+				if not name:match("^Virtual") and K.read_line("/sys/class/drm/card" .. n .. "-" .. name .. "/status") == "connected" then
 					card.outputs[#card.outputs + 1] = name
 				end
 			end
@@ -88,7 +91,7 @@ if nv and igpu then
 		primary = igpu
 	else
 		local uptime = tonumber((K.read_line("/proc/uptime") or ""):match("^[%d.]+")) or 0
-		primary = (#nv.outputs > 0 or (on_ac and uptime < 120)) and nv or igpu
+		primary = (#nv.outputs > 0 or (on_ac and uptime < 120 and not nv.asleep)) and nv or igpu
 	end
 end
 

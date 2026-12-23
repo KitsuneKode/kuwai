@@ -104,13 +104,13 @@ Column {
             label: "This session"
             detail: PowerMode.gpu.profile ? Power.gpuText(PowerMode.gpu.profile, PowerMode.gpu.primary) : "Chosen when you log in"
             Chip {
-                visible: PowerMode.gpu.profile !== ""
+                visible: groups.hybrid && PowerMode.gpu.profile !== ""
                 text: Power.SITUATION_LABELS[PowerMode.gpu.profile] || ""
                 tone: PowerMode.gpu.profile === "battery" ? Theme.green : Theme.textSecondary
             }
         }
         SettingsRow {
-            visible: groups.hybrid && PowerMode.gpu.profile !== "" && PowerMode.gpuNext !== PowerMode.gpu.profile
+            visible: groups.hybrid && PowerMode.gpu.profile !== "" && PowerMode.gpuNext !== "" && PowerMode.gpuNext !== PowerMode.gpu.profile
             label: "Next login"
             detail: Power.gpuText(PowerMode.gpuNext, PowerMode.gpuNext === "docked" ? "nvidia" : PowerMode.gpu.integrated) + " · after you log out"
             Chip { text: Power.SITUATION_LABELS[PowerMode.gpuNext] || ""; tone: Theme.orange }
@@ -118,9 +118,9 @@ Column {
         SettingsRow {
             visible: groups.hybrid
             label: "Drawn by"
-            detail: PowerMode.gpuChoice === "nvidia" ? "NVIDIA always: smoothest, more battery"
+            detail: PowerMode.gpuChoice === "nvidia" ? "Always use NVIDIA, even on battery"
                 : PowerMode.gpuChoice !== "auto" ? groups.integratedName + " even with an external screen"
-                : "NVIDIA with an external screen at login"
+                : "Use NVIDIA when it drives a connected screen"
             Segmented {
                 options: [{ id: "auto", label: "Automatic" }, { id: "igpu", label: groups.integratedName }, { id: "nvidia", label: "NVIDIA" }]
                 current: PowerMode.gpuChoice === "intel" ? "igpu" : PowerMode.gpuChoice

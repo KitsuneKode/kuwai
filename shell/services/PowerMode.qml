@@ -25,14 +25,15 @@ Singleton {
     readonly property string degraded: daemonUp && PowerProfiles.degradationReason !== PerformanceDegradationReason.None ? "Held back while the laptop is hot or on your lap" : ""
 
     readonly property bool onBattery: pinned && staged ? !!staged.onBattery : UPower.onBattery
-    readonly property bool external: pinned && staged ? !!staged.external : Power.hasExternal(Hyprland.monitors.values.map(m => m.name))
+    readonly property var monitorNames: Hyprland.monitors.values.map(m => m.name)
+    readonly property bool external: pinned && staged ? !!staged.external : Power.hasExternal(monitorNames)
     readonly property string sit: Power.situation({ onBattery: onBattery, external: external })
     readonly property string sitLabel: Power.SITUATION_LABELS[sit]
     readonly property var prefs: ({ powerDocked: Settings.powerDocked, powerBalanced: Settings.powerBalanced, powerBattery: Settings.powerBattery })
 
     readonly property var gpu: pinned && staged && staged.gpu ? staged.gpu : Power.gpuSession(gpuFile.text())
     readonly property string gpuChoice: pinned && staged && staged.gpuChoice ? staged.gpuChoice : Power.stateValue(stateFile.text(), "gpu") || "auto"
-    readonly property string gpuNext: Power.gpuNext({ mode: gpuChoice, onBattery: onBattery, external: external })
+    readonly property string gpuNext: Power.gpuNext({ mode: gpuChoice, onBattery: onBattery, outputs: monitorNames, gpu: gpu })
     readonly property var nvidia: pinned && staged && staged.nvidia ? staged.nvidia : Power.nvidiaState(nvPower.text(), nvRuntime.text())
     property bool watchingNvidia: false
 
