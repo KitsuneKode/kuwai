@@ -806,7 +806,7 @@ def scenes_run(args, scenes, seed, running, out, targeted):
 
 if __name__ == "__main__":
     from kuwai_workload import isolate_check
-    isolate_check()
+    isolate_check(wait="--no-wait" not in sys.argv)
     leftovers.exit_cleanly_on_term()
     rc = 1
     try:

@@ -42,30 +42,6 @@ FocusScope {
     function reveal(item) { Apps.run([Paths.bin + "/kuwai-reveal", String(item.path)]); }
     function open(item) { Apps.open(String(item.path)); }
 
-    readonly property KeyPath path: KeyPath { scope: col }
-    function rowOf(it) {
-        for (let p = it; p && p !== col; p = p.parent) if (p.actionRow === true) return p;
-        return null;
-    }
-    function rowStep(from, step) {
-        const all = path.stops();
-        const at = path.holder(from, all);
-        if (!at) return false;
-        const row = rowOf(at);
-        const peers = row ? all.filter(s => rowOf(s) === row) : [at];
-        const i = peers.indexOf(at);
-        const to = step === "first" ? 0 : step === "last" ? peers.length - 1 : Math.max(0, Math.min(peers.length - 1, i + step));
-        return to !== i ? path.focusOn(peers[to], step === "last" || step > 0) : true;
-    }
-    Keys.onPressed: e => {
-        Island.noteKey();
-        const held = sv.Window.window ? sv.Window.window.activeFocusItem : null;
-        if (e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) return;
-        if (e.key === Qt.Key_Down || e.key === Qt.Key_Up) e.accepted = path.step(held, e.key === Qt.Key_Down);
-        else if (e.key === Qt.Key_Right || e.key === Qt.Key_Left) e.accepted = sv.rowStep(held, e.key === Qt.Key_Right ? 1 : -1);
-        else if (e.key === Qt.Key_Home || e.key === Qt.Key_End) e.accepted = sv.rowStep(held, e.key === Qt.Key_Home ? "first" : "last");
-    }
-
     Process {
         id: probe
         command: [Paths.bin + "/kuwai-sec-info"]

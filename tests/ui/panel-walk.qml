@@ -102,7 +102,7 @@ ShellRoot {
                 if (stops.length && it === stops[0]) break;
                 if (stops.indexOf(it) >= 0) { faults.push("Tab went round without coming back to the first stop (" + scene.label(it) + ")"); break; }
                 stops.push(it);
-                const f = KeyProbe.focusFacts(it, it.Accessible.name, it.Accessible.role === Accessible.List);
+                const f = KeyProbe.focusFacts(it, it.Accessible.name, it.Accessible.role === Accessible.List || it.Accessible.role === Accessible.Table);
                 if (it === closeStop) continue;
                 if (!f.name) faults.push("a stop has no name: " + scene.label(it));
                 if (!f.shown) faults.push("Tab landed on something not shown: " + scene.label(it));
@@ -112,6 +112,11 @@ ShellRoot {
                 const at = scene.activeFocusItem;
                 t.keyClick(Qt.Key_Backtab);
                 if (scene.activeFocusItem !== stops[stops.length - 1]) faults.push("Shift+Tab from " + scene.label(at) + " went to " + scene.label(scene.activeFocusItem));
+            }
+            const path = host.keys.path, all = path.stops(), places = all.map(path.place);
+            if (all.length > 1) {
+                const got = Nav.reachable(places, 0);
+                for (let i = 0; i < all.length; i++) if (!got.has(i)) faults.push("the arrows never reach " + scene.label(all[i]));
             }
             const deep = scene.activeFocusItem;
             for (let i = 0; i < 4 && Island.panel === panel.name; i++) t.keyClick(Qt.Key_Escape);

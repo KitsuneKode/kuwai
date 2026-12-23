@@ -12,7 +12,7 @@ BIN = ROOT / "bin/kuwai-storage"
 
 def run(home, *args, path=None, env=None):
     env = {"HOME": str(home), "PATH": path or os.environ["PATH"], "XDG_CACHE_HOME": str(home / ".cache"),
-           "XDG_DATA_HOME": str(home / ".local/share"), **(env or {})}
+           "XDG_DATA_HOME": str(home / ".local/share"), "KUWAI_PROC": str(home / "proc"), **(env or {})}
     r = subprocess.run([str(BIN), *args], capture_output=True, text=True, env=env, timeout=60)
     return json.loads(r.stdout)
 
@@ -358,9 +358,9 @@ def test_disks_take_limits_and_pace_from_depot(tmp_path):
     assert out["source"] == "depot"
     got = {d["name"]: d for d in out["disks"]}
     assert got["System"]["state"] == "over" and got["System"]["days"] is None
-    assert got["depot"]["state"] == "soon" and got["depot"]["days"] == 12
-    assert got["depot"]["perWeek"] == 3 * (1 << 30)
-    assert got["storage"]["state"] == "ok"
+    assert got["Depot"]["state"] == "soon" and got["Depot"]["days"] == 12
+    assert got["Depot"]["perWeek"] == 3 * (1 << 30)
+    assert got["Storage"]["state"] == "ok"
 
 
 def test_disks_without_depot_list_home_and_root_with_no_limit(tmp_path):
@@ -386,20 +386,20 @@ def test_bad_rows_from_depot_are_dropped(tmp_path):
 
 
 def test_a_nearly_full_disk_is_critical_with_or_without_a_limit(tmp_path):
-    rows = {"disks": [{"mount": "/", "size": 100, "used": 98, "free": 2, "pct": 98, "limit": 80, "days": 0},
-                      {"mount": "/srv/scratch", "size": 100, "used": 97, "free": 3, "pct": 97},
+    rows = {"disks": [{"mount": "/", "size": 10**11, "used": 98 * 10**9, "free": 2 * 10**9, "pct": 98, "limit": 80, "days": 0},
+                      {"mount": "/srv/scratch", "size": 10**11, "used": 97 * 10**9, "free": 3 * 10**9, "pct": 97},
                       {"mount": "/srv/depot", "size": 100, "used": 96, "free": 4, "pct": 96}]}
     only = fake_depot(tmp_path, "cat <<'J'\n" + json.dumps(rows) + "\nJ\n")
     out = run(tmp_path, "disks", path=str(only))
     assert [d["state"] for d in out["disks"]] == ["critical", "critical", "unknown"]
-    env = {"HOME": str(tmp_path), "PATH": str(only)}
+    env = {"HOME": str(tmp_path), "PATH": str(only), "KUWAI_PROC": str(tmp_path / "proc")}
     text = subprocess.run([str(BIN), "disks", "--text"], capture_output=True, text=True, env=env, timeout=60).stdout
     assert text.count("almost full") == 2
 
 
 def test_disk_text_says_limit_and_pace_without_paths(tmp_path):
     only = fake_depot(tmp_path, "cat <<'J'\n" + json.dumps(DEPOT_OUT) + "\nJ\n")
-    env = {"HOME": str(tmp_path), "PATH": str(only)}
+    env = {"HOME": str(tmp_path), "PATH": str(only), "KUWAI_PROC": str(tmp_path / "proc")}
     text = subprocess.run([str(BIN), "disks", "--text"], capture_output=True, text=True, env=env, timeout=60).stdout
     assert "System" in text and "over its limit" in text and "at its limit in 12 days" in text
     assert "/srv" not in text
@@ -411,7 +411,7 @@ def test_kuwai_disk_routes_to_the_text_table(tmp_path):
         link = only / tool
         if not link.exists():
             link.symlink_to(subprocess.run(["sh", "-c", "command -v " + tool], capture_output=True, text=True).stdout.strip())
-    env = {"HOME": str(tmp_path), "PATH": str(only)}
+    env = {"HOME": str(tmp_path), "PATH": str(only), "KUWAI_PROC": str(tmp_path / "proc")}
     r = subprocess.run([str(ROOT / "bin/kuwai"), "disk"], capture_output=True, text=True, env=env, timeout=60)
     assert r.returncode == 0 and "limit 75%" in r.stdout
     j = subprocess.run([str(ROOT / "bin/kuwai"), "disk", "--json"], capture_output=True, text=True, env=env, timeout=60)
@@ -434,12 +434,13 @@ def test_btrfs_subvolumes_at_root_and_home_are_one_disk(tmp_path, monkeypatch):
     class Fs:
         f_blocks, f_frsize, f_bfree, f_bavail = 1000, 4096, 400, 350
 
-    devs = iter([26, 28])
+    devs = {"/": 26, "/home/me": 28, "/mnt/my disk": 30}
+    real = os.stat
     monkeypatch.setattr(m, "HOME", "/home/me")
     monkeypatch.setattr(m.os, "statvfs", lambda path: Fs())
-    monkeypatch.setattr(m.os, "stat", lambda path: type("S", (), {"st_dev": next(devs)})())
+    monkeypatch.setattr(m.os, "stat", lambda path, *a, **k: type("S", (), {"st_dev": devs[path]})() if path in devs else real(path, *a, **k))
     rows = m.plain_disks(sources)
-    assert [r["mount"] for r in rows] == ["/"], "two subvolumes of one filesystem counted its space twice"
+    assert [r["mount"] for r in rows] == ["/", "/mnt/my disk"], "two subvolumes of one filesystem counted its space twice"
 
 
 def test_separate_home_and_depot_mounts_use_real_mount_points(tmp_path, monkeypatch):
@@ -457,7 +458,7 @@ def test_separate_home_and_depot_mounts_use_real_mount_points(tmp_path, monkeypa
     class Fs:
         f_blocks, f_frsize, f_bfree, f_bavail = 1000, 4096, 400, 350
 
-    dev_map = {"/": 26, home: 28, depot: 30}
+    dev_map = {"/": 26, "/home": 28, home: 28, depot: 30}
     monkeypatch.setattr(m, "HOME", home)
     monkeypatch.setattr(m.os, "statvfs", lambda path: Fs())
     monkeypatch.setattr(m.os, "stat", lambda path: type("S", (), {"st_dev": dev_map[path]})())
@@ -573,3 +574,62 @@ def test_removal_guard_refuses_incomplete_scans_and_deep_downloads(tmp_path):
     assert m.removal_guard(tmp_path, max_depth=6) == "incomplete"
     assert m.removal_guard(tmp_path, max_entries=4) == "incomplete"
     assert m.removal_guard(tmp_path / "vanished") == "incomplete"
+
+
+MOUNTS = """29 1 0:26 / / rw,relatime - ext4 /dev/nvme0n1p6 rw
+31 29 0:30 / /home/me/Depot rw,noatime - ext4 /dev/nvme1n1p6 rw
+32 29 0:31 / /home/me/Storage rw,noatime - ext4 /dev/nvme0n1p8 rw
+33 29 0:31 /Projects /home/me/Projects rw,noatime - ext4 /dev/nvme0n1p8 rw
+34 29 0:33 / /mnt/films rw,relatime - xfs /dev/sdb1 rw
+35 29 0:34 / /run/media/me/Backup rw,relatime - ext4 /dev/sdc1 rw
+36 29 0:35 / /run/media/me/STICK rw,relatime - vfat /dev/sdd1 rw
+37 29 0:36 / /run/winro/games ro,nosuid - fuseblk /dev/nvme1n1p3 ro
+38 29 0:37 / /mnt/old ro,relatime - ext4 /dev/sde1 ro
+39 29 0:38 / /boot rw,relatime - vfat /dev/nvme0n1p5 rw
+40 29 0:39 / /mnt/nas rw,relatime - nfs4 nas:/export rw
+41 29 0:40 / /tmp rw - tmpfs tmpfs rw
+"""
+
+
+def mounted(tmp_path, monkeypatch):
+    m = module()
+    info = tmp_path / "self/mountinfo"
+    info.parent.mkdir()
+    info.write_text(MOUNTS)
+    monkeypatch.setenv("KUWAI_PROC", str(tmp_path))
+    monkeypatch.setattr(m, "data_mounts", lambda sources, real=m.data_mounts: real(sources, unplugs=lambda source: source == "/dev/sdd1"))
+
+    class Fs:
+        f_blocks, f_frsize, f_bfree, f_bavail = 1000, 4096, 20, 10
+    monkeypatch.setattr(m.os, "statvfs", lambda path: Fs())
+    real = os.stat
+    monkeypatch.setattr(m.os, "stat", lambda path, *a, **k: type("S", (), {"st_dev": hash(path)})()
+                        if str(path).startswith(("/home/me", "/mnt", "/run/media")) else real(path, *a, **k))
+    return m
+
+
+def test_every_mounted_data_disk_is_found_and_nothing_that_cannot_fill(tmp_path, monkeypatch):
+    m = mounted(tmp_path, monkeypatch)
+    assert m.data_mounts(m.mount_sources()) == [
+        "/", "/home/me/Depot", "/home/me/Projects", "/home/me/Storage", "/mnt/films", "/run/media/me/Backup"]
+
+
+def test_a_disk_depot_does_not_follow_is_still_watched_once_and_by_its_name(tmp_path, monkeypatch):
+    m = mounted(tmp_path, monkeypatch)
+    follows = [{"mount": at, "size": 100, "used": 50, "free": 50, "pct": 50, "limit": 80} for at in ("/", "/home/me/Storage")]
+    monkeypatch.setattr(m, "depot_trend", lambda: follows)
+    rows = {d["name"]: d for d in m.disks()["disks"]}
+    assert list(rows) == ["System", "Storage", "Depot", "Films", "Backup"]
+    assert rows["Depot"]["state"] == "critical" and rows["Depot"]["limit"] is None
+    assert rows["System"]["limit"] == 80
+
+
+def test_a_stick_is_told_apart_from_a_disk_by_the_kernels_own_mark(tmp_path):
+    m = module()
+    for name, mark in (("sda", "0"), ("sdd", "1")):
+        (tmp_path / "devices" / name / (name + "1")).mkdir(parents=True)
+        (tmp_path / "devices" / name / "removable").write_text(mark + "\n")
+        (tmp_path / (name + "1")).symlink_to(tmp_path / "devices" / name / (name + "1"))
+    assert m.removable("/dev/sdd1", str(tmp_path)) is True
+    assert m.removable("/dev/sda1", str(tmp_path)) is False
+    assert m.removable("/dev/mapper/gone", str(tmp_path)) is False

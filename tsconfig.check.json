@@ -134,6 +134,7 @@
     "shell/services/panelSchema.mjs",
     "shell/services/memparts.mjs",
     "shell/services/ports.mjs",
+    "shell/services/pressure.mjs",
     "shell/services/power.mjs",
     "shell/services/powerProbe.mjs",
     "shell/services/procrows.mjs",

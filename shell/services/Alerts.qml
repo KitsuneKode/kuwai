@@ -3,11 +3,11 @@ pragma Singleton
 // Warnings worth interrupting for, shown by the island like a notification
 // that grows out of it (then a coloured mark at rest until it clears):
 // memory past 82 %, swap almost full, a disk past 92 %, the CPU above 95 °C
-// for half a minute, the battery at 10 % and not charging. Every 10 s two
-// small reads with no process (/proc/meminfo, the CPU sensor); the biggest
+// for half a minute, the battery at 10 % and not charging. Every 10 s small
+// reads with no process (memory, its stalls, the CPU sensor); the biggest
 // app and the disks once a minute (ps, df), or at once when memory is high;
-// nothing while locked or the screens are off. Each alert shows once when
-// it starts or gets worse, not on every check.
+// one calm alert when programs stall waiting for memory; nothing while locked
+// or the screens are off. Each alert shows once: when it starts or gets worse.
 // (No braces before the pragma: Quickshell's scanner stops at the first.)
 
 import QtQuick
@@ -17,6 +17,7 @@ import qs.config
 import "sizes.mjs" as Sizes
 import "diskHealth.mjs" as DiskHealth
 import "systemstats.mjs" as Stats
+import "pressure.mjs" as Pressure
 
 Singleton {
     id: root
@@ -56,6 +57,7 @@ Singleton {
         if (v.hog && v.hog.kb >= memT * 0.2) out.push({ id: "hog:" + v.hog.name, level: "warn", glyph: "\u{f035b}",
             title: v.hog.name + " is holding " + gb(v.hog.kb),
             detail: (v.hog.tab ? "One browser tab: find it in about:processes and reload or close it" : "Quit or restart it to give the memory back") + " · " + Math.round(v.hog.kb / memT * 100) + "% of memory" });
+        if (v.stalled) out.splice(0, out.length, Pressure.alert(v.holder, v.quiet, out.some(a => a.level === "crit")));
         const disks = DiskHealth.withLive(v.trend, v.disks);
         for (const n of DiskHealth.loud(v.disks, disks)) out.push(n);
         hot = (v.cpuTemp || 0) >= root.tempLimit ? hot + 1 : 0;
@@ -66,7 +68,7 @@ Singleton {
         const now = {};
         for (const a of out) {
             now[a.id] = a.level;
-            if (!a.disk && shown[a.id] !== a.level && !(shown[a.id] === "crit" && a.level === "warn")) { banner = a; bannerFor.restart(); }
+            if (!a.disk && !a.quiet && shown[a.id] !== a.level && !(shown[a.id] === "crit" && a.level === "warn")) { banner = a; bannerFor.restart(); }
         }
         if (JSON.stringify(now) !== JSON.stringify(shown)) shown = now;
         tellDisks(out, disks);
@@ -193,7 +195,10 @@ Singleton {
         repeat: true
         triggeredOnStart: true
         running: !root.paused
-        onTriggered: if (!trendRead.running) trendRead.running = true
+        onTriggered: {
+            if (!trendRead.running) trendRead.running = true;
+            Crashes.pollGraphics();
+        }
     }
     Process {
         id: trendRead
@@ -233,7 +238,31 @@ Singleton {
         repeat: true
         triggeredOnStart: true
         running: !root.paused
-        onTriggered: { if (root.tempPath) tempFile.reload(); meminfo.reload(); }
+        onTriggered: { if (root.tempPath) tempFile.reload(); stallFile.reload(); meminfo.reload(); }
+    }
+    property var stall: Pressure.calm()
+    property var holder: null
+    property bool holderRead: false
+    FileView { id: stallFile; path: "/proc/pressure/memory"; printErrors: false; onLoaded: root.takeStall(text()) }
+    function takeStall(text) {
+        const next = Pressure.step(stall, Pressure.full(text), Date.now());
+        if (next.on && !stall.on) {
+            holder = null;
+            holderRead = false;
+            whoHolds.running = true;
+        }
+        if (next !== stall) stall = next;
+    }
+    Process {
+        id: whoHolds
+        command: [Paths.bin + "/kuwai-activity", "--by-app"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root.holder = Pressure.holder(text);
+                root.holderRead = true;
+                meminfo.reload();
+            }
+        }
     }
     function sample(text) {
         const v = {};
@@ -247,6 +276,9 @@ Singleton {
         v.trend = trend;
         v.hog = last.hog;
         v.top = last.top;
+        v.stalled = stall.on && holderRead;
+        v.quiet = stall.quiet;
+        v.holder = holder;
         const high = 1 - (v.MemAvailable || 0) / v.MemTotal >= 0.82;
         if (!paused && (tick % 6 === 0 || high) && !heavy.running) heavy.running = true;
         tick++;

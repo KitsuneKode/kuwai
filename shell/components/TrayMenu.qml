@@ -144,6 +144,8 @@ Item {
                 onActivated: i => { const r = tm.rowAt(i); if (r) tm.trigger(r.e); }
                 function move(key) { return Nav.move(key, keys.current, keys.count, keys.options()); }
             }
+            Keys.forwardTo: [presses]
+            PressKeys { id: presses }
             Keys.onPressed: e => {
                 if (e.key === Qt.Key_Escape) tm.close();
                 else if ((e.key === Qt.Key_Left || e.key === Qt.Key_Backspace) && tm.stack.length) tm.back();
@@ -170,12 +172,11 @@ Item {
                 }
                 MouseArea { id: backArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: tm.back() }
                 activeFocusOnTab: tm.byKeys && visible
-                Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { tm.back(); card.forceActiveFocus(Qt.TabFocusReason); e.accepted = true; } }
                 FocusRing { cornerRadius: Theme.r1 }
                 Accessible.role: Accessible.Button
                 Accessible.name: "Back"
                 Accessible.description: tm.stack.length ? (tm.stack[tm.stack.length - 1].title || "").replace(/_/g, "") : ""
-                Accessible.onPressAction: tm.back()
+                Accessible.onPressAction: { tm.back(); card.forceActiveFocus(Qt.TabFocusReason); }
             }
 
             ListView {

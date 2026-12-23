@@ -71,7 +71,6 @@ Column {
             hoverEnabled: true; cursorShape: Qt.PointingHandCursor
             onClicked: row.toggled()
             activeFocusOnTab: true
-            Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { if (!e.isAutoRepeat) row.toggled(); e.accepted = true; } }
             FocusRing { cornerRadius: Theme.r1 }
             Accessible.role: Accessible.Button
             Accessible.name: row.item.title + ", " + row.line
