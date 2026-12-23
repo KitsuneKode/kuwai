@@ -151,10 +151,21 @@ ShellRoot {
             check(row(3) === was && was.item === item, "a changed shortcut keeps its row");
             check(find(row(3).item, it => it.text === "F8") && !find(row(3).item, it => it.text === "F3"), "the row shows its new keys");
         }
+        function leaving() {
+            for (let i = 0; i < 6; i++) {
+                loader.active = true;
+                t.wait(i % 2 ? 120 : 40);
+                flick.contentY = i * 900;
+                page.typeTarget.text = i % 3 ? "Action 1" : "";
+                loader.active = false;
+                t.wait(20);
+            }
+            check(!loader.item, "the page is gone after leaving");
+        }
         Timer {
             interval: 300; running: true
             onTriggered: {
-                try { scene.opening(); scene.tabbing(); scene.scrolling(); scene.searching(); scene.changing(); }
+                try { scene.opening(); scene.tabbing(); scene.scrolling(); scene.searching(); scene.changing(); scene.leaving(); }
                 catch (e) { scene.check(false, String(e) + " " + e.stack); }
                 for (const f of scene.faults) console.log("LAZY_FAULT " + f);
                 if (scene.faults.length) console.log("UI_SMOKE_FAILED: " + scene.faults.length);

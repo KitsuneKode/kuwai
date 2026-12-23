@@ -6,7 +6,7 @@ QtObject {
     required property Item scope
     property real reach: 0.6
     property bool live: true
-    readonly property var held: ({ rows: [], sweptAt: 0, from: 0, end: false, grown: false })
+    readonly property var held: ({ rows: [], sweptAt: 0, from: 0, end: false, grown: false, over: false })
     property var sizes: ({})
     readonly property Flickable flick: {
         for (let p = scope ? scope.parent : null; p; p = p.parent)
@@ -21,7 +21,7 @@ QtObject {
     }
     function later() { Qt.callLater(win.settle); }
     function settle() {
-        if (!live || !flick) return;
+        if (held.over || !live || !flick) return;
         const boxes = [];
         let last = null;
         for (const row of held.rows) {
@@ -39,7 +39,7 @@ QtObject {
     }
     function top(row) { return row.mapToItem(flick.contentItem, 0, 0).y; }
     function sweep() {
-        if (!live || !flick || flick.height <= 0) return;
+        if (held.over || !live || !flick || flick.height <= 0) return;
         held.from = held.sweptAt;
         held.sweptAt = flick.contentY;
         held.end = flick.contentY > 0 && flick.atYEnd;
@@ -61,6 +61,7 @@ QtObject {
         if (next !== sizes) sizes = next;
     }
     onLiveChanged: if (live) later()
+    Component.onDestruction: held.over = true
     property Connections moves: Connections {
         target: win.flick
         function onContentYChanged() { if (W.moved(win.held.sweptAt, win.flick.contentY, win.flick.height, win.reach)) win.sweep(); }

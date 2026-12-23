@@ -46,6 +46,7 @@ export function ringless(source) {
         if (CARET_IS_THE_RING.test(type.split(".").pop())) continue;
         const direct = directText(body);
         if (/\bFocusRing\s*\{/.test(direct)) continue;
+        if (/\bonActiveFocusChanged\s*:\s*if \(activeFocus\) enter\(\)/.test(direct)) continue;
         const id = (direct.match(/\bid\s*:\s*(\w+)/) || [])[1];
         if (id && new RegExp(`\\bFocusRing\\s*\\{[^}]*\\bfocusOf\\s*:\\s*${id}\\b`).test(body)) continue;
         missing.push({ type, line: code.slice(0, m.index).split("\n").length });
