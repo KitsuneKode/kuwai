@@ -1,6 +1,8 @@
 """Kuu's optional acoustic front end. All timing in the segmenter uses 10 ms frames."""
 import asyncio
 import ctypes
+import hashlib
+import os
 from collections import deque
 from pathlib import Path
 import shlex
@@ -13,15 +15,25 @@ QUIET = bytes(FRAME)
 PIPE = ("--raw", "--rate=16000", "--channels=1", "--format=s16", "--latency=10ms", "-")
 
 
-def build_audio():
+def build_audio(cache=None):
+    """The echo canceller, compiled once per version of its source and kept in the owner's cache."""
+    source = Path(__file__).with_name("kuu_audio.cpp")
+    cache = cache or Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "kuwai/kuu"
+    kept = cache / f"audio-{hashlib.sha256(source.read_bytes()).hexdigest()[:16]}.so"
+    if kept.is_file():
+        try:
+            return ctypes.CDLL(str(kept))
+        except OSError:
+            kept.unlink()
     flags = subprocess.check_output(["pkg-config", "--cflags", "--libs", "webrtc-audio-processing-2"],
                                     text=True, timeout=10)
-    with tempfile.TemporaryDirectory() as folder:
+    cache.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=cache) as folder:
         target = Path(folder) / "audio.so"
-        source = Path(__file__).with_name("kuu_audio.cpp")
         subprocess.run(["g++", "-std=c++17", "-O2", "-shared", "-fPIC", str(source),
                         "-o", str(target), *shlex.split(flags)], check=True, timeout=60)
-        return ctypes.CDLL(str(target))
+        target.replace(kept)
+    return ctypes.CDLL(str(kept))
 
 
 class Processor:
@@ -122,7 +134,8 @@ def save_take(path, pcm):
 
 
 class Conversation:
-    def __init__(self, session, runtime, transcribe, allowed):
+    def __init__(self, session, runtime, transcribe, allowed, deaf=None):
+        self.deaf = deaf or (lambda: False)
         self.session = session
         self.runtime = runtime
         self.transcribe = transcribe
@@ -180,6 +193,9 @@ class Conversation:
 
     def accept(self, clean, voiced, playing):
         if self.finished.is_set():
+            return
+        if self.deaf():
+            self.cancel()
             return
         event = self.segment.feed(clean, voiced, playing)
         if event == "start":

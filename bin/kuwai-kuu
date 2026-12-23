@@ -19,6 +19,7 @@ import kuwai_act as act
 import kuwai_act_live as live
 import kuwai_kuu as kuu
 import kuwai_kuu_desk as desktop
+from kuwai_kuu_pill import Pill
 import kuwai_sight as sight
 from kuwai_kuu_retry import Retry
 from kuwai_kuu_build import Build
@@ -33,6 +34,9 @@ class Outputs:
         self.speaker = None
         self.path = None
         self.duplex = None
+        self.over = asyncio.Event()
+        self.heard_at = time.monotonic()
+        self.pill = Pill(runtime.parent, lambda: time.time_ns() // 1000000) if getattr(args, "desktop", False) else None
         if args.overlay or getattr(args, "duplex", False) or getattr(args, "mic", False):
             if not runtime.is_dir():
                 raise OSError("Kuwai runtime unavailable")
@@ -64,6 +68,12 @@ class Outputs:
 
     def __call__(self, event):
         kind = event["event"]
+        if self.pill:
+            if kind not in ("silence", "pass"):
+                self.heard_at = time.monotonic()
+            self.pill(event)
+            if kind == "stopped":
+                self.over.set()
         if kind == "silence":
             self.silence()
         if self.path and kind == "point":
@@ -165,6 +175,39 @@ class Microphone:
             await reap(asr)
 
 
+def finder(backend):
+    """True while the owner is dictating with voxtype: those words are not for Kuu. Read at most ten times a second."""
+    seen = [0.0, False]
+
+    def dictating():
+        now = time.monotonic()
+        if now - seen[0] > 0.1:
+            try:
+                state = (backend.rt / "voxtype/state").read_text().strip()
+            except OSError:
+                state = ""
+            seen[:] = now, state in ("recording", "streaming", "listening")
+        return seen[1]
+    return dictating
+
+
+async def tend(session, output, lease, idle):
+    """Ends a desktop session: Stop, the pill's Cancel, the lease's end, or nobody talking to one without a microphone."""
+    while not output.over.is_set():
+        if output.pill.cancelled():
+            session.stop()
+        elif not lease():
+            session.stop()
+            session.send("stopped", "Time's up, so I switched off.")
+        elif idle and time.monotonic() - output.heard_at > idle and not (session.question or session.writer or session.watches or session.tracker):
+            session.stop()
+        try:
+            await asyncio.wait_for(output.over.wait(), 0.5)
+        except TimeoutError:
+            pass
+    await asyncio.sleep(0.05)
+
+
 def permitted(backend):
     session = live.read_json(backend.rt / "kuwai" / "session.json")
     return (isinstance(session, dict) and session.get("locked") is False
@@ -202,6 +245,9 @@ def ingest(session, raw):
             return True
         if kind == "start":
             return session.start(turn)
+        if kind == "say" and isinstance(session, desktop.Desk):
+            session.say(doc.get("text"))
+            return True
         if kind == "answer" and isinstance(session, desktop.Desk):
             return session.choose(doc.get("ask"), doc.get("option"))
         if kind in ("partial", "final"):
@@ -274,6 +320,7 @@ async def run(args, library=None):
     make = desktop.Desk if args.desktop else kuu.Session
     session = make(executor, output, navigate=args.navigate, t3=t3_counts, sight=eyes, settings=args.controls,
                           retry=retry, build=build, read_aloud=args.read_aloud)
+    session.muted = args.quiet
     mic = Microphone(session, backend.rt, args.engine)
     loop = asyncio.get_running_loop()
     main = asyncio.current_task()
@@ -281,9 +328,12 @@ async def run(args, library=None):
         loop.add_signal_handler(sig, main.cancel)
     tasks = [asyncio.create_task(changes(session, reader))]
     if args.duplex:
-        output.duplex = audio.Conversation(session, backend.rt, mic.transcribe, lambda: permitted(backend))
+        output.duplex = audio.Conversation(session, backend.rt, mic.transcribe, lambda: permitted(backend), finder(backend) if args.desktop else None)
         tasks.append(asyncio.create_task(output.duplex.run(library)))
     tasks.append(asyncio.create_task(inputs(session, args, output.duplex or mic)))
+    if args.desktop:
+        tasks.append(asyncio.create_task(tend(session, output, lease, args.idle)))
+        session.send("open")
     try:
         done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
         for job in done:
@@ -295,6 +345,9 @@ async def run(args, library=None):
         if output.duplex:
             output.duplex.stop()
         writer.close()
+        mine = lease()
+        if args.desktop and mine:
+            act.revoke_leases(executor.store, backend.wall_ms(), mine)
         await session.close()
         await asyncio.gather(*tasks, *([mic.task] if mic.task else []), return_exceptions=True)
         await writer.wait_closed()
@@ -311,6 +364,8 @@ def main():
                         help="inspect local dependencies and conflicts without starting a session")
     parser.add_argument("--events", action="store_true", help="read speech events and emit JSON lines")
     parser.add_argument("--desktop", action="store_true", help="the session kuwai's shell runs: ordinary wording, kuwai act, questions and undo")
+    parser.add_argument("--quiet", action="store_true", help="answer in text only, until unmuted")
+    parser.add_argument("--idle", type=int, default=0, metavar="SECONDS", help="with --desktop: end when nothing is asked for this long")
     parser.add_argument("--duplex", action="store_true", help="continuous listening with interruptible speech until stop or /quit")
     parser.add_argument("--mic", action="store_true", help="Enter to start and finish a local Voxtype turn")
     parser.add_argument("--engine", choices=("cohere", "parakeet"), help="local Voxtype engine for either microphone mode")
@@ -341,6 +396,9 @@ def main():
             parser.error("microphone modes require an interactive terminal without --events")
         args.engine = args.engine or local_engine()
         if not args.engine:
+            if args.desktop:
+                print(json.dumps({"event": "error", "line": "There's no local speech model to listen with."}), flush=True)
+                return 1
             parser.error("choose a configured local Voxtype engine with --engine")
     try:
         library = audio.build_audio() if args.duplex else None
@@ -348,6 +406,9 @@ def main():
     except (KeyboardInterrupt, asyncio.CancelledError):
         return 130
     except (OSError, ValueError, EOFError, subprocess.SubprocessError) as error:
+        if args.desktop:
+            line = "I can't use the microphone." if args.duplex else "I couldn't start."
+            print(json.dumps({"event": "error", "line": line}), flush=True)
         print(f"Kuu stopped. {error}", file=sys.stderr)
         return 1
     return 0
