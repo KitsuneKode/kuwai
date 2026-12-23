@@ -709,7 +709,7 @@ FocusScope {
             id: lens
             anchors.verticalCenter: parent.verticalCenter
             name: "magnifying-glass"
-            size: Theme.glyphM
+            size: Theme.sp(Theme.glyphM)
             color: field.activeFocus && field.text !== "" ? Theme.accentText : Theme.textTertiary
             Behavior on color { enabled: !Theme.reduceMotion; ColorAnimation { duration: Theme.colorMs } }
         }
@@ -718,8 +718,8 @@ FocusScope {
             anchors { left: lens.right; leftMargin: 12; right: parent.right; verticalCenter: parent.verticalCenter }
             focus: true
             font.family: Theme.fontText
-            font.pixelSize: Theme.tTitle3
-            font.variableAxes: ({ "opsz": Theme.opszFor(Theme.tTitle3), "wght": Theme.wRegular })
+            font.pixelSize: Theme.sp(Theme.tTitle3)
+            font.variableAxes: ({ "opsz": Theme.opszFor(Theme.sp(Theme.tTitle3)), "wght": Theme.wRegular })
             color: Theme.textPrimary
             selectionColor: Qt.alpha(Theme.accent, 0.45)
             selectedTextColor: Theme.textPrimary

@@ -226,7 +226,7 @@ FocusScope {
                 visible: Updates.repo.length > 0
                 Item {
                     width: parent.width; height: Math.max(Theme.sp(34), archHead.implicitHeight)
-                    Icon { anchors.verticalCenter: parent.verticalCenter; nerd: "\u{f08c7}"; size: Theme.glyphM; color: Theme.accent }
+                    Icon { anchors.verticalCenter: parent.verticalCenter; nerd: "\u{f08c7}"; size: Theme.sp(Theme.glyphM); color: Theme.accent }
                     Column {
                         id: archHead
                         x: 32; anchors.verticalCenter: parent.verticalCenter
@@ -345,7 +345,7 @@ FocusScope {
                 Item {
                     width: parent.width; height: Math.max(Theme.sp(34), aurHead.implicitHeight)
                     FluidHighlight { target: aurCard.hoverRow; radius: Theme.r1 }
-                    Icon { anchors.verticalCenter: parent.verticalCenter; name: "package"; size: Theme.glyphM; color: Theme.accent }
+                    Icon { anchors.verticalCenter: parent.verticalCenter; name: "package"; size: Theme.sp(Theme.glyphM); color: Theme.accent }
                     Column {
                         id: aurHead
                         x: 32; anchors.verticalCenter: parent.verticalCenter
@@ -507,7 +507,7 @@ FocusScope {
                 visible: Updates.flatpak.length > 0
                 Item {
                     width: parent.width; height: Math.max(Theme.sp(34), fpHead.implicitHeight)
-                    Icon { anchors.verticalCenter: parent.verticalCenter; nerd: "\u{f08c4}"; size: Theme.glyphM; color: Theme.accent }
+                    Icon { anchors.verticalCenter: parent.verticalCenter; nerd: "\u{f08c4}"; size: Theme.sp(Theme.glyphM); color: Theme.accent }
                     Column {
                         id: fpHead
                         x: Theme.s5 + Theme.s2; anchors.verticalCenter: parent.verticalCenter

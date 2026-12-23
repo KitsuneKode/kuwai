@@ -76,7 +76,7 @@ FocusScope {
                 verticalAlignment: TextInput.AlignVCenter
                 clip: true
                 color: Theme.textPrimary
-                font.family: Theme.fontText; font.pixelSize: Theme.tBody
+                font.family: Theme.fontText; font.pixelSize: Theme.sp(Theme.tBody)
                 selectByMouse: true
                 onTextChanged: pv.filter = text
                 Keys.onEscapePressed: event => { if (text) { text = ""; event.accepted = true; } else event.accepted = false; }
@@ -192,7 +192,7 @@ FocusScope {
                     model: !row.expanded ? [] : [
                         ["Size", pv.mb(row.modelData.size || 0)],
                         ["Installed", row.modelData.installed || ""],
-                        ["Licence", (row.modelData.licenses || []).join(", ")],
+                        ["License", (row.modelData.licenses || []).join(", ")],
                         ["Needs", (row.modelData.depends || []).length ? (row.modelData.depends || []).length + ": " + row.modelData.depends.slice(0, 8).join(", ") + (row.modelData.depends.length > 8 ? "…" : "") : "nothing"],
                         ["Needed by", (row.modelData.requiredBy || []).join(", ") || "nothing you installed depends on it"]
                     ].filter(x => x[1])

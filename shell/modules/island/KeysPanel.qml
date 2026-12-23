@@ -174,7 +174,7 @@ FocusScope {
         id: searchBar
         x: Theme.s4; y: 12
         width: parent.width - Theme.s4 * 2; height: 40
-        Icon { id: lens; anchors.verticalCenter: parent.verticalCenter; color: Theme.textTertiary; name: "magnifying-glass"; size: Theme.glyphM }
+        Icon { id: lens; anchors.verticalCenter: parent.verticalCenter; color: Theme.textTertiary; name: "magnifying-glass"; size: Theme.sp(Theme.glyphM) }
         TextInput {
             id: field
             anchors { left: lens.right; leftMargin: 12; right: parent.right; verticalCenter: parent.verticalCenter }
