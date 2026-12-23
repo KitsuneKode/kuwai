@@ -304,7 +304,7 @@ Item {
             scale: actArea.pressed ? Theme.pressScaleSmall : 1
             Behavior on color { ColorAnimation { duration: Theme.colorMs } }
             Behavior on scale { NumberAnimation { duration: actArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-            Icon { anchors.centerIn: parent; color: Theme.textPrimary; name: card.act ? card.act.icon : ""; size: Theme.sp(20) }
+            Icon { anchors.centerIn: parent; color: Theme.textPrimary; name: card.act ? card.act.icon : ""; size: Math.min(Theme.sp(20), parent.width * 0.6) }
             MouseArea { id: actArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: card.actNow() }
             activeFocusOnTab: visible && Island.cardKeys
             FocusRing {}
