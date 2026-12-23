@@ -23,6 +23,9 @@ if [ -r "$log" ]; then
 else
     bad "load: no log for pid $pid"
 fi
+if [ -r "$log" ] && strings "$log" | grep -q "Component creation is recursing"; then
+    bad "load: a service was left half started (component creation is recursing)"
+fi
 
 if systemctl --user cat kuwai-shell.service >/dev/null 2>&1; then
     if [ "$(systemctl --user show -p MainPID --value kuwai-shell.service 2>/dev/null)" = "$pid" ]; then

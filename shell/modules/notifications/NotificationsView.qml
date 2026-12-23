@@ -418,11 +418,11 @@ Item {
         spacing: 8
         Ui.EmptyArt {
             anchors.horizontalCenter: parent.horizontalCenter
-            name: "no-notifications"
-            visible: !view.narrowed && list.height >= emptyTitle.implicitHeight + emptyBody.implicitHeight + height + 2 * parent.spacing
+            name: view.center.query === "" && view.filter === "unread" ? "all-caught-up" : "no-notifications"
+            visible: (!view.narrowed || name === "all-caught-up") && list.height >= emptyTitle.implicitHeight + emptyBody.implicitHeight + height + 2 * parent.spacing
         }
         Rectangle {
-            visible: view.narrowed && list.height >= emptyTitle.implicitHeight + emptyBody.implicitHeight + height + 2 * parent.spacing
+            visible: view.narrowed && !(view.center.query === "" && view.filter === "unread") && list.height >= emptyTitle.implicitHeight + emptyBody.implicitHeight + height + 2 * parent.spacing
             anchors.horizontalCenter: parent.horizontalCenter
             width: Theme.sp(56); height: width; radius: height / 2
             color: Theme.platterDim

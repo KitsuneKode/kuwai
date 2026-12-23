@@ -251,7 +251,7 @@ Singleton {
             activeOutput: playingDev,
             activeSource: activeSourceSummary,
             sources: sourceSummaries,
-            micInUse: Activities.micInUse
+            micInUse: !!playingDev && playingDev.kind === "bluetooth" && Activities.micInUse
         });
     }
 

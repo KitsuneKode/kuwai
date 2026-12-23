@@ -51,8 +51,11 @@ def platform():
 
 
 def hyde_here():
-    home = Path.home()
-    return (home / ".local/lib/hyde/globalcontrol.sh").is_file()
+    try:
+        return subprocess.run(["sh", "-c", '. "$1"; hyde_here', "sh", str(ROOT / "lib/hyde.sh")],
+                              stdin=subprocess.DEVNULL, capture_output=True, timeout=5).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
 
 
 def read_collect(name):

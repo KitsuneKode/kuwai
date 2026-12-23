@@ -14,7 +14,7 @@ ANSI = re.compile(r"\x1b\[[0-9;]*m")
 PART = re.compile(r"REHEARSE_PART (\S+) (\d+) (.*)$")
 BEGIN = re.compile(r"REHEARSE_BEGIN (\S+)")
 FAULT = re.compile(r"REHEARSE_FAULT (\S+) (.*)$")
-ERROR = re.compile(r"(TypeError|ReferenceError|SyntaxError|Unable to assign)\b.*")
+ERROR = re.compile(r"(TypeError|ReferenceError|SyntaxError|Unable to assign|Component creation is recursing)\b.*")
 RETRY = re.compile(r"expected no window")
 
 

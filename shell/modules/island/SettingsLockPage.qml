@@ -65,6 +65,7 @@ Column {
                         Accessible.name: tile.modelData.label
                         Accessible.description: tile.modelData.says
                         Accessible.checked: tile.on
+                        Accessible.selected: tile.on
                         Accessible.onPressAction: page.pick(tile.modelData.id)
                         LockPreview { id: small; width: parent.width; face: tile.modelData.id }
                         Rectangle {

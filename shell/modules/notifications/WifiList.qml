@@ -14,6 +14,7 @@ import Quickshell
 import Quickshell.Networking
 import qs.config
 import qs.components
+import qs.components.ui
 import "../../services/readline.mjs" as Readline
 
 Column {
@@ -78,6 +79,7 @@ Column {
         device.scannerEnabled = false;
         Qt.callLater(() => { if (wifi.device) wifi.device.scannerEnabled = true; });
     }
+    readonly property bool empty: radio && present && found === 0 && scanStale
     readonly property string status: !radio ? "Wi‑Fi is off"
         : !present ? "No Wi‑Fi adapter"
         : found === 0 ? (scanStale ? "None found" : "Looking for networks…")
@@ -113,22 +115,9 @@ Column {
             spacing: 8
             Label {
                 anchors.verticalCenter: parent.verticalCenter
-                text: wifi.status
+                text: wifi.empty ? "" : wifi.status
                 size: Theme.tFootnote
                 color: Theme.textTertiary
-            }
-            Label {
-                visible: wifi.status === "None found"
-                anchors.verticalCenter: parent.verticalCenter
-                text: "Rescan"
-                size: Theme.tFootnote; weight: Theme.wSemibold
-                color: rescanArea.containsMouse ? Theme.textPrimary : Theme.accent
-                MouseArea { id: rescanArea; anchors.fill: parent; anchors.margins: -6; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: wifi.rescan() }
-                activeFocusOnTab: true
-                Accessible.role: Accessible.Button
-                Accessible.name: "Rescan for networks"
-                Accessible.onPressAction: wifi.rescan()
-                FocusRing { cornerRadius: 6 }
             }
         }
     }
@@ -141,6 +130,17 @@ Column {
         mark: Theme.sp(Theme.glyphM)
         inset: 10
         lines: [Theme.sp(120)]
+    }
+    EmptyState {
+        visible: wifi.empty
+        width: wifi.width
+        topPadding: Theme.s2
+        bottomPadding: Theme.s3
+        art: "offline"
+        title: "No networks found"
+        body: "Move closer to your router, or check that it’s on"
+        actionLabel: "Search again"
+        onActionTriggered: wifi.rescan()
     }
     Repeater {
         model: SettledModel { source: wifi.radio ? wifi.networks.slice(0, 12) : []; comparisonMode: ObjectComparison.Identity }

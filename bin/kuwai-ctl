@@ -39,6 +39,7 @@ Control the running kuwai.
   kuwai hook [list|init|run] user hooks (look-changed, post-update, battery-low, post-login)
   kuwai promote              validate dev HEAD and fast-forward stable (with auto-rollback)
   kuwai rollback             revert stable to the previous promoted commit (stable-prev)
+  kuwai versions             the version in use and the one rollback goes to, as JSON
   kuwai update-self          update stable to origin's newest release tag (signed by a key in release-signers, every file the
                              signed one; a tag that moves is refused; --ref REF follows another on purpose, unchecked),
                              validate, migrate, restart
@@ -563,6 +564,33 @@ PY
             printf 'stable  %s\n' "$(git -C "$STABLE" describe --tags --always 2>/dev/null)"
         fi
         printf 'channel %s\n' "$(cat "$STATE_DIR/channel" 2>/dev/null || echo stable)" ;;
+    versions)
+        python3 - "$STABLE" "$(cat "$STATE_DIR/channel" 2>/dev/null)" <<'PY'
+import json, subprocess, sys
+stable, channel = sys.argv[1:]
+
+
+def git(*args):
+    got = subprocess.run(["git", "-C", stable, *args], capture_output=True, text=True)
+    return got.stdout.strip() if got.returncode == 0 else ""
+
+
+def told(ref):
+    commit = git("rev-parse", "--verify", "-q", ref + "^{commit}")
+    if not commit:
+        return None
+    return {"id": commit[:8], "at": int(git("show", "-s", "--format=%ct", commit) or 0) * 1000,
+            "version": git("show", commit + ":VERSION")}
+
+
+now, other = told("HEAD"), told("refs/heads/stable-prev")
+if not now or not other or now["id"] == other["id"]:
+    other = None
+newer = bool(other) and subprocess.run(["git", "-C", stable, "merge-base", "--is-ancestor", now["id"], other["id"]],
+                                       capture_output=True).returncode == 0
+print(json.dumps({"channel": channel or "dev", "now": now, "other": other, "newer": newer}))
+PY
+        ;;
     rollback)
         [ -e "$STABLE/.git" ] || { echo "kuwai: no stable copy at $STABLE" >&2; exit 1; }
         target=$(git -C "$STABLE" rev-parse --verify refs/heads/stable-prev 2>/dev/null) || { echo "kuwai: no stable-prev rollback target recorded yet" >&2; exit 1; }

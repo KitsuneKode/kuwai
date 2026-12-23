@@ -2471,6 +2471,18 @@
     },
     {
       "page": "updates",
+      "label": "Previous version",
+      "detail": "Go back to the kuwai you had before the last update",
+      "group": "kuwai",
+      "words": "previous version kuwai go back roll back rollback undo update downgrade revert broken older newer",
+      "asks": [
+        "undo the last update",
+        "go back to the old version",
+        "kuwai broke after an update"
+      ]
+    },
+    {
+      "page": "updates",
       "label": "Trusted packages",
       "detail": "",
       "group": "AUR",

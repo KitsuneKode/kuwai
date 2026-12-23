@@ -1,4 +1,5 @@
 """kuwai promote / rollback keep a usable recovery ref in disposable repos."""
+import json
 import os
 import subprocess
 from pathlib import Path
@@ -546,3 +547,24 @@ def test_failed_migration_undo_does_not_claim_full_recovery(tmp_path, release_ke
     assert result.returncode and "settings could not be restored" in result.stderr
     assert "rolled back" not in result.stderr
     assert git(stable, "rev-parse", "HEAD") == a
+
+
+def test_versions_names_the_one_in_use_and_the_one_rollback_goes_to(tmp_path):
+    env, _dev, stable, a, b = make_world(tmp_path)
+    (Path(env["XDG_STATE_HOME"]) / "kuwai").mkdir(parents=True, exist_ok=True)
+    (Path(env["XDG_STATE_HOME"]) / "kuwai/channel").write_text("stable\n")
+
+    def versions():
+        got = subprocess.run([CTL, "versions"], env=env, capture_output=True, text=True, timeout=30)
+        assert got.returncode == 0, got.stderr
+        return json.loads(got.stdout)
+
+    assert versions() == {"channel": "stable", "now": versions()["now"], "other": None, "newer": False}
+    git(stable, "branch", "-f", "stable-prev", b)
+    now = versions()
+    assert (now["now"]["id"], now["other"]["id"], now["newer"]) == (a[:8], b[:8], True)
+    git(stable, "merge", "-q", "--ff-only", b)
+    git(stable, "branch", "-f", "stable-prev", a)
+    now = versions()
+    assert (now["now"]["id"], now["other"]["id"], now["newer"]) == (b[:8], a[:8], False)
+    assert now["now"]["at"] > 1_000_000_000_000

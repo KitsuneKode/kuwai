@@ -613,6 +613,7 @@ FocusScope {
         id: updatesPage
         Column {
             spacing: 18
+            SettingsVersionGroup {}
             SettingsGroup {
                 title: "Checking"
                 SettingsRow {

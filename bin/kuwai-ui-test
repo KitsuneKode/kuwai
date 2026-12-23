@@ -22,7 +22,7 @@ import kuwai_leftovers as leftovers  # noqa: E402
 
 
 def has_runtime_failure(log):
-    return any(marker in log for marker in ('UI_SMOKE_FAILED', 'TypeError:', 'ReferenceError:', 'SyntaxError:', 'Unable to assign', 'Binding loop detected'))
+    return any(marker in log for marker in ('UI_SMOKE_FAILED', 'TypeError:', 'ReferenceError:', 'SyntaxError:', 'Unable to assign', 'Binding loop detected', 'creation is recursing'))
 
 
 def main():

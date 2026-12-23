@@ -125,9 +125,16 @@ def flag_tuning():
         return False
 
 
+def hyde_here():
+    try:
+        return subprocess.run(["sh", "-c", '. "$1"; hyde_here', "sh", str(ROOT / "lib/hyde.sh")],
+                              stdin=subprocess.DEVNULL, capture_output=True, timeout=5).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
 def flag_wallpaper():
-    home = Path.home()
-    if (home / ".local/lib/hyde/globalcontrol.sh").is_file():
+    if hyde_here():
         return True
     state = xdg_state() / "kuwai"
     return (state / "wallpaper").exists() or (state / "look/current/wallpaper").exists()

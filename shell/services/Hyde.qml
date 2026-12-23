@@ -38,6 +38,8 @@ Singleton {
     // A small text file, read now: present from the first frame, no process.
     FileView { id: marker; path: root.lib + "/globalcontrol.sh"; blockLoading: true; printErrors: false }
     readonly property bool present: marker.loaded
+    readonly property string absentTitle: "Themes and wallpapers come from HyDE, which isn't installed"
+    function sourced(info) { return info.hyde !== false; }
 
     property bool hasShell: false
     property string wallpaper: ""
