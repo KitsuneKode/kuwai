@@ -26,8 +26,10 @@ Flickable {
         Item {
             id: preview
             width: parent.width
-            height: big.height + 14 + (previewSkeleton.visible ? Theme.s5 * 2 + Theme.s3 : details.implicitHeight)
+            visible: !!it || picker.loading
+            height: !visible ? 0 : big.height + 14 + (previewSkeleton.visible ? Theme.s5 * 2 + Theme.s3 : details.implicitHeight)
             readonly property var it: picker.items[picker.current] || null
+            readonly property color groundInk: it && it.bg ? Theme.inkOver(it.bg) : Theme.textSecondary
             ClippingRectangle {
                 id: big
                 width: parent.width; height: Math.round(width * (Theme.textScale > 1.5 ? 0.36 : 0.5625))
@@ -145,7 +147,7 @@ Flickable {
                         anchors.horizontalCenter: parent.horizontalCenter
                         name: "palette"
                         size: Theme.glyphL
-                        color: Theme.textSecondary
+                        color: preview.groundInk
                     }
                     Label {
                         width: parent.width
@@ -153,7 +155,7 @@ Flickable {
                         wrapMode: Text.Wrap
                         text: "Downloads on first use"
                         size: Theme.tSub
-                        color: Theme.textSecondary
+                        color: preview.groundInk
                     }
                 }
                 Loader {
@@ -384,7 +386,7 @@ Flickable {
         }
         Column {
             id: controls
-            visible: picker.listed || (picker.mode === "live" && picker.liveDisplays.length > 0)
+            visible: (picker.listed && !picker.bare) || (picker.mode === "live" && picker.liveDisplays.length > 0)
             width: parent.width
             spacing: Theme.s2
             Column {

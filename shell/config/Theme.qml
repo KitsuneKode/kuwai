@@ -336,6 +336,7 @@ Singleton {
         if (light && 1.05 / (y + 0.05) >= 4.5) return "#ffffff";
         return (y + 0.05) / 0.05 >= 1.05 / (y + 0.05) ? "#000000" : "#ffffff";
     }
+    function inkOver(c) { return Qt.alpha(contrastInk(Qt.color(c)), contrast ? 0.88 : 0.72); }
     function fillFor(c) {
         c = Qt.color(c);
         if (contrastRatio("#ffffff", c) >= 4.5) return c;
