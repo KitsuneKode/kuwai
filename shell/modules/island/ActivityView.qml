@@ -44,6 +44,18 @@ FocusScope {
     height: implicitHeight
     focus: true
     activeFocusOnTab: true
+    readonly property bool onList: av.Window.activeFocusItem === av
+    function keyPlace() { return av.keyboard && list.visible ? list.itemAtIndex(selIndex) : null; }
+    property ListKeys rowKeys: ListKeys {
+        count: av.onList ? Activity.count : 0
+        current: av.selIndex
+        lit: av.keyboard
+        leaves: true
+        activate: false
+        recoverOnShrink: false
+        page: Math.max(1, Math.floor(list.height / av.rowH) - 1)
+        onMoved: i => av.moveTo(i)
+    }
     Accessible.role: Accessible.List
     Accessible.name: "Apps by activity"
     FocusRing { cornerRadius: Theme.r2 }
@@ -125,14 +137,14 @@ FocusScope {
     Keys.onPressed: e => {
         Island.noteKey();
         const plain = !(e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier));
-        const enter = e.key === Qt.Key_Return || e.key === Qt.Key_Enter;
-        if (plain && Nav.navigates(e.key) && Activity.count > 0) moveTo(Nav.move(e.key, selIndex, Activity.count, { page: Math.max(1, Math.floor(list.height / av.rowH) - 1) }));
-        else if (plain && av.view === "list" && selIndex >= 0 && (e.key === Qt.Key_Right || (enter && openKey !== selKey))) { keyboard = true; toggleOpen(selKey, true); }
+        const enter = Nav.activates(e.key);
+        if (rowKeys.handle(e)) { e.accepted = true; return; }
+        if (plain && !av.onList && (Nav.direction(e.key) || enter)) return;
+        if (plain && av.view === "list" && selIndex >= 0 && (e.key === Qt.Key_Right || (enter && openKey !== selKey))) { keyboard = true; toggleOpen(selKey, true); }
         else if (plain && openKey !== "" && (e.key === Qt.Key_Left || enter)) toggleOpen(openKey, false);
         else if ((e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) && av.view === "list" && selIndex >= 0) { if (!e.isAutoRepeat) act((e.modifiers & Qt.ShiftModifier) ? "force" : "stop"); }
         else if (e.key === Qt.Key_Escape && Activity.armedKey !== "") { letGo(); Activity.letGo(Activity.armedKey); }
         else if (e.key === Qt.Key_Escape && av.openShown) toggleOpen(openKey, false);
-        else if (plain && e.key === Qt.Key_S && !(e.modifiers & Qt.ShiftModifier) && av.view === "list" && !av.filterShown) Activity.cycleSort();
         else if (e.key === Qt.Key_Escape && av.filterShown) { filterField.clear(); filterOpen = false; }
         else {
             const start = av.view === "list" ? F.starts({ text: e.text, ctrl: !!(e.modifiers & Qt.ControlModifier), alt: !!(e.modifiers & Qt.AltModifier), meta: !!(e.modifiers & Qt.MetaModifier), f: e.key === Qt.Key_F }) : "";

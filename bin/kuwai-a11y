@@ -28,6 +28,8 @@ BASE = os.path.join(ROOT, "docs", "design", "a11y-baseline.json")
 BINDER_FILES = frozenset({
     "shell/components/ListKeys.qml",
     "shell/components/PanelKeys.qml",
+    "shell/components/PressKeys.qml",
+    "shell/components/SliderKeys.qml",
     "shell/components/Dismissable.qml",
 })
 

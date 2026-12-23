@@ -193,7 +193,6 @@ FocusScope {
                                 onClicked: if (mcard.index !== rp.convo.length - 1) rp.toggle(mcard.index)
                             }
                             activeFocusOnTab: mcard.index !== rp.convo.length - 1
-                            Keys.onPressed: e => { if (mcard.index !== rp.convo.length - 1 && (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) { rp.toggle(mcard.index); e.accepted = true; } }
                             FocusRing { cornerRadius: mcard.radius }
                             Accessible.role: Accessible.ListItem
                             Accessible.name: mcard.who
@@ -314,11 +313,6 @@ FocusScope {
                     cursorDelegate: SpringCaret {}
                     Keys.onPressed: e => {
                         if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && (e.modifiers & Qt.ControlModifier)) { rp.send(); e.accepted = true; }
-                        else if ((e.key === Qt.Key_Tab || e.key === Qt.Key_Backtab) && !(e.modifiers & (Qt.ControlModifier | Qt.AltModifier))) {
-                            const next = composer.nextItemInFocusChain(e.key === Qt.Key_Tab && !(e.modifiers & Qt.ShiftModifier));
-                            if (next && next !== composer) next.forceActiveFocus(e.key === Qt.Key_Tab ? Qt.TabFocusReason : Qt.BacktabFocusReason);
-                            e.accepted = true;
-                        }
                     }
                     onCursorRectangleChanged: {
                         // Keep the caret in view while the reply grows past the box.

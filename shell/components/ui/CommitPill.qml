@@ -2,6 +2,7 @@ import QtQuick
 import qs.config
 import qs.components
 import "../../services/commit.mjs" as Commit
+import "../../services/keynav.mjs" as Nav
 
 FocusScope {
     id: c
@@ -124,10 +125,8 @@ FocusScope {
     Keys.onPressed: e => {
         if (e.isAutoRepeat) return;
         if (e.key === Qt.Key_Z && (e.modifiers & Qt.ControlModifier)) { e.accepted = c.undo(); return; }
-        if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) {
-            if (c.pending) c.undo(); else c.press();
-            e.accepted = true;
-        } else if (e.key === Qt.Key_Escape && c.armed) {
+        if (Nav.press(e, () => { if (c.pending) c.undo(); else c.press(); })) return;
+        if (e.key === Qt.Key_Escape && c.armed) {
             c.cancel();
             e.accepted = true;
         }

@@ -7,6 +7,7 @@
 import QtQuick
 import QtQuick.Shapes
 import qs.config
+import "../services/keynav.mjs" as Nav
 
 Item {
     id: q
@@ -36,7 +37,7 @@ Item {
     Accessible.role: Accessible.Button
     Accessible.name: q.tip
     Accessible.onPressAction: q.clicked()
-    Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { q.clicked(); e.accepted = true; } }
+    Keys.onPressed: e => Nav.press(e, q.clicked)
 
     Rectangle {
         anchors.fill: parent

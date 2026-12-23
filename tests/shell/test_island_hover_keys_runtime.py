@@ -17,6 +17,7 @@ pytestmark = pytest.mark.skipif(not RUNNER, reason="needs Qt 6 qmltestrunner")
 HARNESS = """
 import QtQuick
 import QtTest
+import "ui/components"
 
 Item {
     id: root
@@ -111,8 +112,12 @@ Item {
 def test_expanded_island_keyboard_cycle_and_escape(tmp_path):
     qml = tmp_path / "tst_island_hover_keys.qml"
     qml.write_text(HARNESS)
-    shutil.copy2(ROOT / "shell/components/KeyPath.qml", tmp_path / "KeyPath.qml")
-    shutil.copy2(ROOT / "shell/components/PanelKeys.qml", tmp_path / "PanelKeys.qml")
+    (tmp_path / "ui/components").mkdir(parents=True)
+    (tmp_path / "ui/services").mkdir()
+    shutil.copy2(ROOT / "shell/services/keynav.mjs", tmp_path / "ui/services/keynav.mjs")
+    shutil.copy2(ROOT / "shell/components/KeyGroup.qml", tmp_path / "ui/components/KeyGroup.qml")
+    shutil.copy2(ROOT / "shell/components/KeyPath.qml", tmp_path / "ui/components/KeyPath.qml")
+    shutil.copy2(ROOT / "shell/components/PanelKeys.qml", tmp_path / "ui/components/PanelKeys.qml")
     env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "XDG_RUNTIME_DIR": str(tmp_path), "QT_QPA_PLATFORM": "offscreen"}
     r = subprocess.run([RUNNER, "-input", str(qml)], env=env, capture_output=True, text=True, timeout=60)
     out = r.stdout + r.stderr

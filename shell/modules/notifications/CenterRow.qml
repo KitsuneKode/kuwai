@@ -172,7 +172,7 @@ Item {
             { visible: !!row.it.full || String(row.it.body || "").length > 0, text: "Read in the island", glyph: "eye", triggered: () => Notifs.readInIsland(row.item) },
             { visible: row.canReply, text: "Reply", glyph: "arrow-bend-up-left", triggered: () => row.beginReply() }
         ].concat(row.liveActions.map(a => ({ text: a.text, triggered: () => Notifs.invokeAction(row.item, a.id) }))).concat([
-            { text: "Snooze…", glyph: "bell-z", shortcut: "S", triggered: () => row.toggleSnooze() },
+            { text: "Snooze…", glyph: "bell-z", shortcut: "Ctrl+S", triggered: () => row.toggleSnooze() },
             { visible: /^https?:\/\//.test(row.it.url || ""), text: "Copy link", glyph: "link", triggered: () => Clipboard.copyText(row.it.url) },
             { visible: !!Notifs.senderOf(row.it), text: (Notifs.isPrivateSender(row.it) ? "Stop hiding messages from " : "Always hide messages from ") + Notifs.senderOf(row.it), glyph: "eye-slash", triggered: () => Notifs.togglePrivate(row.it) },
             { kind: "separator" },
@@ -279,7 +279,6 @@ Item {
                     Behavior on border.color { ColorAnimation { duration: Theme.hoverMs } }
                     id: quickChip
                     activeFocusOnTab: visible
-                    Keys.onPressed: e => { if ((e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && row.quickAction) { Notifs.invokeAction(row.item, row.quickAction.id); e.accepted = true; } }
                     FocusRing { cornerRadius: quickChip.radius }
                     Accessible.role: Accessible.Button
                     Accessible.name: row.quickAction ? row.quickAction.text : ""
@@ -405,14 +404,16 @@ Item {
         Flow {
             id: chipFlow
             Keys.onPressed: e => {
-                const c = row.chips(), at = c.indexOf(row.Window.activeFocusItem);
+                const c = row.chips(), at = c.indexOf(row.Window.activeFocusItem), up = e.key === Qt.Key_Up;
                 const plain = !(e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier));
                 if ((e.key === Qt.Key_Right || e.key === Qt.Key_Left) && at >= 0) {
                     const n = c[at + (e.key === Qt.Key_Right ? 1 : -1)];
                     if (n) n.forceActiveFocus(Qt.TabFocusReason);
-                } else if (e.key === Qt.Key_Escape || e.key === Qt.Key_Up || e.key === Qt.Key_Down) {
+                    else if (e.key === Qt.Key_Left) row.backToSearch("");
+                } else if (e.key === Qt.Key_Escape || up || e.key === Qt.Key_Down) {
                     if (row.snoozing) row.snoozing = false;
                     row.backToSearch("");
+                    if (e.key !== Qt.Key_Escape && row.center) row.center.move(up ? -1 : 1);
                 } else if (plain && e.text.length === 1 && e.text > " " && e.text !== "\u007f") {
                     row.backToSearch(e.text);
                 } else return;

@@ -16,9 +16,8 @@ Rectangle {
         : (chipArea.containsMouse ? Theme.pillHover : Theme.pill)
     border.width: 1
     border.color: chip.filled ? Qt.alpha(Theme.accent, 0.5) : chipArea.containsMouse ? Theme.edge(2) : Theme.edge(1)
-    // The keyboard: Space or ↵ (reached from the row: Space, or S for snooze).
+    // The keyboard: Space or ↵ (reached from the row: →).
     activeFocusOnTab: visible
-    Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { chip.clicked(); e.accepted = true; } }
     FocusRing { cornerRadius: height / 2 }
     Accessible.role: Accessible.Button
     Accessible.name: chip.text
