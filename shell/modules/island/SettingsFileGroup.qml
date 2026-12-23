@@ -75,6 +75,7 @@ SettingsGroup {
             id: file
             required property int index
             readonly property var from: group.files[index] || ({ path: "", name: "", folder: "", at: 0 })
+            readonly property bool ready: asked && group.preview.changes + group.preview.later > 0
             readonly property bool asked: group.chosen === from.path && !!group.preview
             lead: Component { Icon { name: "file-text"; size: Theme.sp(Theme.glyphS); color: Theme.textSecondary } }
             label: from.name
@@ -82,13 +83,12 @@ SettingsGroup {
                 : group.preview.changes + group.preview.later === 0 ? "Same as what you have now"
                 : "Changes " + group.counted(group.preview.changes + group.preview.later) + (group.preview.skipped ? ". " + group.preview.skipped + " it can’t use are left out" : "")
             Button {
-                visible: !file.asked || group.preview.changes + group.preview.later > 0
                 height: Theme.sp(Theme.rowMark); size: Theme.tSub
-                primary: file.asked
-                text: file.asked ? "Import" : "Check"
+                primary: file.ready
+                text: file.ready ? "Import" : "Check"
                 label: text + " " + file.from.name
                 onClicked: {
-                    if (file.asked) { group.run("import", ["import", file.from.path]); return; }
+                    if (file.ready) { group.run("import", ["import", file.from.path]); return; }
                     group.preview = null;
                     group.chosen = file.from.path;
                     group.run("preview", ["import", file.from.path, "--dry-run"]);
