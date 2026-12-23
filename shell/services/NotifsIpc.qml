@@ -18,6 +18,7 @@ Scope {
             ipc.notifs.dnd = on;
         }
         function setDndMute(on: bool): void {
+            if (!on && SessionState.values.sharing !== "0") return;
             ipc.notifs.dndMute = on;
             ipc.notifs.shareKnown = true;
         }

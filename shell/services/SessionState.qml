@@ -28,5 +28,6 @@ Singleton {
         printErrors: false
         onFileChanged: reload()
         onLoaded: root.snapshot = text()
+        onLoadFailed: root.snapshot = ""
     }
 }
