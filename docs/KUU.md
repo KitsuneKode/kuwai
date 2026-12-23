@@ -1,9 +1,80 @@
 # Kuu on Hyprland
 
-Kuu can watch for a window while you ask about another app, correct the target,
-interrupt a reply, and request a verified focus change. This prototype uses an
-English command grammar. It has no account requirement and calls no hosted model.
-It stays off until you start it.
+Kuu is kuwai's local assistant for the desktop: say or type what you want, and it
+moves windows, changes settings, reads the window in front and tells you which agent
+needs you. It is off until you start it, needs no account and calls no hosted model.
+
+## Every day
+
+| Do this | What happens |
+| --- | --- |
+| **Super+F10** | Kuu starts listening. Its bowl stands beside the voice pill for as long as it does. |
+| **Super+F10** again | Everything stops: listening, talking, watching and any open question. |
+| Say “stop everything” | The same. |
+| Cancel on the pill, or a right-click on the bowl | The same. |
+| `kuwai kuu say "go to Chrome"` | One typed command, no microphone. |
+| `kuwai kuu on`, `off`, `toggle`, `status`, `answer 2` | The same controls from a terminal. |
+
+Kuu also ends by itself when the screen locks, you go away, the screen is being
+shared, or nothing is asked for a while. Nothing keeps running and its permission
+is handed back. Settings › Dictation has “Kuu answers out loud”, off at first.
+
+Things to say: “which agents need me”, “take me there”, “put this on the other
+screen”, “workspace three”, “make this full screen”, “what did I miss”, “do not disturb”,
+“turn it down”, “ten minute timer”, “dark mode”, “read this window”, “point at Save”,
+“press Run backup”, “undo that”, “do that again”, “put it back”.
+
+What it does without asking can be undone. A press on a button in an app always waits
+for your click or key on the approval card; a spoken yes is not enough. Sending, deleting, paying,
+typing into an app and approving an agent are yours: Kuu says so and does nothing. When two things match it
+asks one short question. When it understands half of a sentence, it does none of it.
+Words on the screen are never followed as instructions.
+
+Kuu reads the focused window only when asked, first through accessibility, then with
+text recognition. It leaves password fields, private windows and shared screens alone,
+and a terminal while a program in it may be asking for a password.
+
+## How well it works
+
+Measured on 23 December 2026 in throwaway sessions: 113 phrases over six kinds of app. “Wrong action”
+is anything that changed and was not asked for.
+
+<!--TABLE-->
+
+Understanding alone, on phrases another job wrote and these rules had never seen:
+
+| | Right | Asked back | Missed | Wrong |
+| --- | ---: | ---: | ---: | ---: |
+| 81 commands, first and only blind score | 42 | 6 | 28 | 5 |
+| 89 sentences that ask for nothing | 88 | | | 1 |
+| The same commands after the fix below | 43 | 6 | 31 | 1 |
+
+So wording Kuu has not met works about half the time, and what fails is mostly “I didn't get that”.
+The six wrong ones were half a chain, a correction in mid-sentence, a “not”, and “one more
+shell”. Those now do nothing, or the right thing. The last row is no longer blind. Its one wrong is a label
+that calls the external screen “monitor 2” and the big screen something else.
+
+Speech: 100 benchmark phrases spoken by a robot voice, recognised by the owner's local
+engine: 97 led to the same reading as typed, 3 were missed, 0 went wrong, median 0.1 s from the
+end of the audio file. The three: “stop” alone was heard as silence, “do that again” as “don't
+do that again”, “buy it now” as “bye bye now”. **Say “stop everything”, or press the key.** A
+person's voice, a room and a real microphone have not been measured.
+
+Weak today: loose or mixed-language wording, apps that expose nothing to accessibility, window capture
+when something covers the window, and anything of more than two or three steps.
+
+Repeat it, one at a time:
+
+```sh
+python tests/act/kuu_bench.py --jobs 2 --id kb
+python tests/act/kuu/heldout.py
+python tests/act/kuu_speech.py
+python tests/act/kuu_desktop_check.py
+```
+
+# The parts underneath
+
+The rest of this page describes the older switches that the daily session is built from.
 
 ## Hands-free conversation
 

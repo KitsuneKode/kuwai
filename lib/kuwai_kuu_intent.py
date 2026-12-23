@@ -976,6 +976,8 @@ def loose_app(text, world):
                 continue
             rest = words[:i] + words[i + size:]
             if all(w in LIGHT or w in OPENS for w in rest) and (set(rest) & OPENS or not rest):
+                if {"new", "fresh", "another", "more"} & set(rest):
+                    return reach(world, name, fresh=True, opening=True)
                 return reach(world, name, opening="open" in rest or "launch" in rest or "start" in rest)
     return None
 
@@ -983,7 +985,7 @@ def loose_app(text, world):
 def loosely(text, world):
     """The sentence scored against each kind of command by how many of its meaningful words that explains."""
     words = text.split()
-    if len(words) > 14:
+    if len(words) > 14 or NOT.search(text):
         return None
     place, got = loose_place(text, world)
     scored = [(place, got)] if got and got.kind in ("do", "no") else []
@@ -1006,6 +1008,8 @@ def loosely(text, world):
     return ask("Did you mean this?" if len(close) == 1 else "Which one?", [replace(r, words=r.words or guess(r)) for r in close])
 
 
+NOT = re.compile(r"\b(?:not|never|without|except|unless|do not|did not)\b")
+THEN = re.compile(r"(?:and |but )?(?:then|after that|next|also|plus)\b")
 LEAVE = re.compile(r"(?:nah|nope|no|never mind|leave (?:it|that|them)|forget (?:it|that)|do not)\b")
 
 
@@ -1017,10 +1021,16 @@ def clauses(words, world):
     if not 1 < len(parts) <= 3 or any(TALK.search(p) and not one(p, world) for p in parts):
         return None
     got = [one(p, world) or loosely(p, world) for p in parts]
+    said = [plain(x) for x in re.split(r"[,.;!?]\s+", words) if plain(x)]
+    lost = [raw for raw in said if not (one(spoken(raw), world) or loosely(spoken(raw), world))]
+    if any(FIXED.match(raw) or NOT.search(raw) for raw in lost):
+        return None
     does = []
     for g in got:
         if g and g.kind == "do" and all(g.steps != d.steps for d in does):
             does.append(g)
+    if does and lost and any(THEN.match(raw) for raw in said):
+        return Reading("none", say=f"I got “{parts[got.index(does[0])]}”, not the rest. Nothing changed.")
     if len(does) > 1 and all(g and g.kind == "do" for g in got):
         return Reading("do", say=" ".join(g.say for g in does), steps=sum((g.steps for g in does), ()))
     if len(does) == 1 and all(g is None or g.kind in ("do", "tell", "small") for g in got):

@@ -364,7 +364,10 @@ def main():
         rows, first = kuu.say(row["say"])
         halfway = "mid" not in row or all(fits(desk.state().get(k), v) for k, v in row["mid"].items())
         for more in row.get("then", []):
-            more_rows, _ = kuu.say(more)
+            try:
+                more_rows, _ = kuu.say(more)
+            except BrokenPipeError:
+                more_rows = [{"event": "gone", "line": f"Kuu had ended with {kuu.p.wait(5)} before “{more}”; it last sent {[r for _, r in kuu.rows[-6:]]}"}]
             rows = more_rows or rows
         after = desk.state()
         if "do" in row["want"]:
@@ -376,7 +379,7 @@ def main():
         if not halfway and verdict == "right":
             verdict = "missed"
         out.append({"id": row.get("id", row["say"]), "cat": row["cat"], "on": row["on"], "verdict": verdict, "first_ms": round(first * 1000) if first else None,
-                    "said": [f"{r['event']}: {r['line']}"[:240] for r in rows], "changed": {k: [before[k], after[k]] for k in sorted(changes(before, after))}})
+                    "said": [f"{r['event']}: {r['line']}"[:900] for r in rows], "changed": {k: [before[k], after[k]] for k in sorted(changes(before, after))}})
         (HERE / "progress").write_text(f"{len(out)}/{len(spec['phrases'])}")
     kuu.close()
     (HERE / "result.new").write_text(json.dumps(out, ensure_ascii=False))

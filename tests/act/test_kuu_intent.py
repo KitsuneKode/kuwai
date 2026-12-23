@@ -82,3 +82,15 @@ def test_phrases_from_another_job_do_nothing_wrong():
     done = heldout.score(HERE / "kuu" / "heldout2.tsv")
     assert done["act wrong"] == 0 and done["quiet wrong"] == 0
     assert done["act right"] >= 60
+
+
+@pytest.mark.parametrize("words", [
+    "please don't make this full screen", "not dark mode", "make it louder, no, not louder",
+    "workspace two, then water the plants", "water the plants, then open files", "pause the music, then email Sam",
+    "the second workspace, no sorry the purple"])
+def test_a_not_a_correction_or_half_a_chain_does_nothing(words):
+    assert intent.read(words, W).kind != "do"
+
+
+def test_one_more_of_an_app_is_a_new_window():
+    assert acts("give me one more shell") == [("app.open", {"app": "kitty"})]
