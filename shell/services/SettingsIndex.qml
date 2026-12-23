@@ -45,8 +45,9 @@ Singleton {
         command: [Paths.bin + "/kuwai-doctor", "--inputs"]
         stdout: StdioCollector {
             onStreamFinished: {
-                let devices = {};
+                let devices = null;
                 try { devices = JSON.parse(text); } catch (e) {}
+                if (!devices) return;
                 root.hasTrackpad = devices.touchpads > 0;
                 root.hasLid = devices.lid === true;
             }

@@ -215,7 +215,7 @@ Item {
                     const ic = String(row.dev.icon || "");
                     if (ic.indexOf("mouse") >= 0) return "mouse";
                     if (ic.indexOf("input") >= 0) return "keyboard";
-                    if (ic.indexOf("phone") >= 0) return "device-mobile";
+                    if (ic.indexOf("phone") === 0) return "device-mobile";
                     const sound = OutputModel.soundKind((row.dev.name || "") + " " + ic);
                     if (sound) return OutputModel.deviceIcon(sound);
                     if (ic.indexOf("audio") >= 0) return "headphones";

@@ -197,7 +197,7 @@ export const HOT_CORNER_MODES = Object.freeze([
 export const MAC_KEY_SUMMARY = Object.freeze([
     { keys: ["Super", "C"], text: "Copy (Ctrl+Shift+C in terminals)" },
     { keys: ["Super", "V"], text: "Paste (Ctrl+Shift+V in terminals; Clipboard moves to Super+Alt+V)" },
-    { keys: ["Super", "X"], text: "Cut (safe no-op in terminals)" },
+    { keys: ["Super", "X"], text: "Cut (does nothing in terminals)" },
     { keys: ["Super", "Z"], text: "Undo · Super+Shift+Z Redo (Ctrl+Z stays intact in terminals)" },
     { keys: ["Super", "T"], text: "New tab · Super+W Close tab (Ctrl+Shift+T / W in terminals)" },
     { keys: ["Super", "Q"], text: "Close / quit window" },

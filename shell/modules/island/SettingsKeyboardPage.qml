@@ -30,7 +30,9 @@ Column {
             detail: kbPage.layouts.length > 1 ? kbPage.layouts.join(" · ") : "Pick more to switch between them"
         }
         Flow {
-            width: parent.width
+            x: Theme.s2
+            width: parent.width - Theme.s2 * 2
+            bottomPadding: Theme.s2
             spacing: 6
             Repeater {
                 model: kbPage.choices

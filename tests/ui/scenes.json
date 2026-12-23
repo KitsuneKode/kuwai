@@ -19186,8 +19186,11 @@
    "kind": "typical",
    "props": {
     "initialPage": "pointer"
-   }
+   },
+   "set": [["SettingsIndex", "hasTrackpad", true]]
   },
+  {"id": "settings/pointer-mouse-only", "name": "settings", "panel": "SettingsPanel", "kind": "typical", "props": {"initialPage": "pointer"}, "set": [["SettingsIndex", "hasTrackpad", false]]},
+  {"id": "settings/pointer-corners", "name": "settings", "panel": "SettingsPanel", "kind": "typical", "props": {"initialPage": "pointer", "searchText": "Hot corners"}},
   {
    "id": "settings/about-backups",
    "name": "settings",
@@ -63700,13 +63703,13 @@
     ["Look", "appsPinned", true],
     ["Look", "appsLoaded", true],
     ["Look", "apps", [
-     {"id": "kitty", "name": "Kitty", "installed": true, "enabled": true, "follows": ["colours", "font", "light/dark"], "needsRestart": false},
-     {"id": "ghostty", "name": "Ghostty", "installed": true, "enabled": true, "follows": ["colours", "font", "light/dark"], "needsRestart": false},
-     {"id": "gtk", "name": "GTK apps", "installed": true, "enabled": true, "follows": ["colours", "font", "light/dark"], "needsRestart": true},
-     {"id": "qt", "name": "Qt apps", "installed": true, "enabled": true, "follows": ["colours", "font", "light/dark"], "needsRestart": true},
-     {"id": "neovim", "name": "Neovim", "installed": true, "enabled": false, "follows": ["colours", "light/dark"], "needsRestart": false},
-     {"id": "claude", "name": "Claude Code", "installed": true, "enabled": true, "follows": ["colours", "light/dark"], "needsRestart": false},
-     {"id": "t3code", "name": "T3 Code", "installed": true, "enabled": true, "follows": ["colours", "light/dark"], "needsRestart": false}
+     {"id": "kitty", "name": "Kitty", "installed": true, "enabled": true, "follows": ["colors", "font", "light/dark"], "needsRestart": false},
+     {"id": "ghostty", "name": "Ghostty", "installed": true, "enabled": true, "follows": ["colors", "font", "light/dark"], "needsRestart": false},
+     {"id": "gtk", "name": "GTK apps", "installed": true, "enabled": true, "follows": ["colors", "font", "light/dark"], "needsRestart": true},
+     {"id": "qt", "name": "Qt apps", "installed": true, "enabled": true, "follows": ["colors", "font", "light/dark"], "needsRestart": true},
+     {"id": "neovim", "name": "Neovim", "installed": true, "enabled": false, "follows": ["colors", "light/dark"], "needsRestart": false},
+     {"id": "claude", "name": "Claude Code", "installed": true, "enabled": true, "follows": ["colors", "light/dark"], "needsRestart": false},
+     {"id": "t3code", "name": "T3 Code", "installed": true, "enabled": true, "follows": ["colors", "light/dark"], "needsRestart": false}
     ]],
     ["Look", "restartNotice", "Reopen GTK apps and Qt apps to finish applying changes."]
    ]
