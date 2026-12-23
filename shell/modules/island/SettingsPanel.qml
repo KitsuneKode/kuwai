@@ -457,10 +457,8 @@ FocusScope {
                 detail: Display.screenRollbackDetail
                 action: "Keep"
                 onActed: Display.keepScreenChange()
-            }
-            Row {
-                spacing: Theme.s2
-                Button { height: Theme.sp(Theme.rowMark); size: Theme.tSub; text: "Revert now"; onClicked: Display.revertScreenChange() }
+                otherAction: "Revert now"
+                onOtherActed: Display.revertScreenChange()
             }
         }
         Flickable {

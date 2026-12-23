@@ -17,9 +17,11 @@ Rectangle {
     property string action: ""
     property int detailLines: 2
     property string actionKind: "secondary"
+    property string otherAction: ""
     property string more: ""
     property bool moreShown: false
     signal acted()
+    signal otherActed()
     readonly property bool hasMore: more !== ""
     readonly property bool stacked: acts.visible && n.width - Theme.sp(42) - acts.implicitWidth - 24 < Theme.sp(180)
     readonly property real headH: stacked ? col.implicitHeight + acts.height + 30 : Math.max(Theme.sp(48), col.implicitHeight + 20, acts.visible ? acts.height + 16 : 0)
@@ -54,6 +56,15 @@ Rectangle {
                 kind: "quiet"
                 height: Theme.sp(28)
                 onClicked: n.moreShown = !n.moreShown
+            }
+        }
+        Loader {
+            active: n.otherAction !== ""
+            visible: active
+            sourceComponent: Button {
+                text: n.otherAction; kind: "quiet"
+                height: Theme.sp(28)
+                onClicked: n.otherActed()
             }
         }
         Loader {
