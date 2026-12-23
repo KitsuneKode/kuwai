@@ -33,6 +33,7 @@ Your old session is still there: choose it at login. [Something broke](something
 | `mpv`, `mpvpaper` | Live wallpapers |
 | `ddcutil` | Brightness of external monitors |
 | `networkmanager`, `bluez-utils` | Wi-Fi and Bluetooth panels |
+| `udisks2` | Opening and ejecting USB drives |
 | `github-cli`, `libsecret` | GitHub and Gmail notifications |
 | `ripgrep` | Cleanup |
 | `waybar` | The fallback bar |
