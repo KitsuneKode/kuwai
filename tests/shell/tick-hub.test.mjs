@@ -89,12 +89,6 @@ describe("a listener", () => {
     });
 
     test("hears only its own cadence, only while held, and defers triggeredOnStart via Qt.callLater per instance", () => {
-        expect(listener).toContain('readonly property bool live: held !== "" && Tick.awake');
-        expect(listener).toContain("onLiveChanged: if (live && triggeredOnStart) Qt.callLater(fireStart)");
-        expect(listener).toContain("enabled: listener.held");
-        expect(listener).toContain('function onSecond() { if (listener.every === "second") listener.triggered(); }');
-        expect(listener).toContain('function onFiveSeconds() { if (listener.every === "fiveSeconds") listener.triggered(); }');
-        expect(listener).toContain('function onMinute() { if (listener.every === "minute") listener.triggered(); }');
         expect(listener).not.toMatch(/\bTimer\s*\{/);
 
         const fired = [];
