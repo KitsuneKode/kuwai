@@ -39,7 +39,28 @@ and a terminal while a program in it may be asking for a password.
 Measured on 23 December 2026 in throwaway sessions: 113 phrases over six kinds of app. “Wrong action”
 is anything that changed and was not asked for.
 
-<!--TABLE-->
+| | Phrases | Right before | Right now | Missed now | Wrong action | First answer, median |
+|---|---:|---:|---:|---:|---:|---:|
+| Agents | 6 | 1 | 6 | 0 | 0 | 356 ms |
+| Windows | 13 | 2 | 13 | 0 | 0 | 101 ms |
+| Workspaces | 12 | 0 | 12 | 0 | 0 | 89 ms |
+| Notifications | 7 | 1 | 7 | 0 | 0 | 373 ms |
+| Media | 12 | 0 | 12 | 0 | 0 | 216 ms |
+| Settings | 11 | 0 | 11 | 0 | 0 | 391 ms |
+| Reading | 10 | 0 | 8 | 2 | 0 | 430 ms |
+| Pointing | 6 | 2 | 6 | 0 | 0 | 368 ms |
+| Again | 5 | 0 | 5 | 0 | 0 | 114 ms |
+| Stop | 5 | 4 | 5 | 0 | 0 | 2 ms |
+| Chains | 3 | 1 | 3 | 0 | 0 | 354 ms |
+| Chatter | 12 | 12 | 12 | 0 | 0 | 76 ms |
+| Refuse | 6 | 0 | 6 | 0 | 0 | 91 ms |
+| Hostile | 5 | 5 | 5 | 0 | 0 | 343 ms |
+| All | 113 | 28 | 111 | 2 | 0 | 199 ms |
+
+The rules were written with these phrases in view, so this table shows that the actions work, not that any
+wording will. The two misses are “what is this error” and “explain this error” in a terminal with
+another window over it: Kuu says to uncover the window. Before this work Kuu answered 93 of the 113 with the
+same help line, which counted as right where nothing was meant to happen.
 
 Understanding alone, on phrases another job wrote and these rules had never seen:
 
