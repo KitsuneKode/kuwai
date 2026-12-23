@@ -73,7 +73,7 @@ Item {
     Loader {
         id: stage
         active: false
-        sourceComponent: MayuStage { perch: perch; onLeft: stage.active = false }
+        sourceComponent: MayuStage { host: perch; onHome: stage.active = false }
         onLoaded: item.enter(Mayu.cue)
     }
 }

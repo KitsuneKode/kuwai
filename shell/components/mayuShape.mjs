@@ -37,15 +37,15 @@ const VEIL_EDGE = [[0, 10], [13, 17], [27, 33], [31, 46], [26, 58], [13, 73], [0
 const STILL = { lift: 38, ant: 0, eye: 1, lid: 1, pupil: 0, smile: 0, look: 0, up: 0, sweep: -9, burst: -9 };
 /** @type {Record<string, Figure & { tone: string }>} */
 export const POSES = {
-    rest: { ...STILL, tone: "ink" },
-    peek: { ...STILL, lift: 26, tone: "ink" },
-    listen: { ...STILL, lift: 44, ant: 1, tone: "listen" },
-    think: { ...STILL, lift: 34, ant: 0.35, look: 1, up: 1, tone: "think" },
-    speak: { ...STILL, lift: 41, ant: 0.5, tone: "think" },
-    work: { ...STILL, lift: 31, lid: 0.5, sweep: 3, tone: "ink" },
-    needs: { ...STILL, lift: 64, ant: 0.9, eye: 1.62, pupil: 0.5, tone: "needs" },
-    done: { ...STILL, lift: 55, ant: 0.7, eye: 1.25, smile: 1, tone: "done" },
-    sleep: { ...STILL, lift: 0, ant: -0.25, lid: 0.1, tone: "ink" }
+    rest: Object.assign({}, STILL, { tone: "ink" }),
+    peek: Object.assign({}, STILL, { lift: 26, tone: "ink" }),
+    listen: Object.assign({}, STILL, { lift: 44, ant: 1, tone: "listen" }),
+    think: Object.assign({}, STILL, { lift: 34, ant: 0.35, look: 1, up: 1, tone: "think" }),
+    speak: Object.assign({}, STILL, { lift: 41, ant: 0.5, tone: "think" }),
+    work: Object.assign({}, STILL, { lift: 31, lid: 0.5, sweep: 3, tone: "ink" }),
+    needs: Object.assign({}, STILL, { lift: 64, ant: 0.9, eye: 1.62, pupil: 0.5, tone: "needs" }),
+    done: Object.assign({}, STILL, { lift: 55, ant: 0.7, eye: 1.25, smile: 1, tone: "done" }),
+    sleep: Object.assign({}, STILL, { lift: 0, ant: -0.25, lid: 0.1, tone: "ink" })
 };
 
 /** @param {number} v @param {number} lo @param {number} hi */
@@ -174,6 +174,6 @@ const NIGHT = { ink: "#ffffff", base: "#000000" };
 /** @type {Record<string, { ink: string, base: string, tone?: string }>} */
 export const EXPORT = {
     rest: NIGHT, peek: NIGHT, work: NIGHT, sleep: NIGHT,
-    listen: { ...NIGHT, tone: "#7cc4ff" }, think: { ...NIGHT, tone: "#b7a5ff" }, speak: { ...NIGHT, tone: "#b7a5ff" },
-    needs: { ...NIGHT, tone: "#ff9f0a" }, done: { ...NIGHT, tone: "#30d158" }
+    listen: Object.assign({}, NIGHT, { tone: "#7cc4ff" }), think: Object.assign({}, NIGHT, { tone: "#b7a5ff" }), speak: Object.assign({}, NIGHT, { tone: "#b7a5ff" }),
+    needs: Object.assign({}, NIGHT, { tone: "#ff9f0a" }), done: Object.assign({}, NIGHT, { tone: "#30d158" })
 };

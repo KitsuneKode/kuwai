@@ -258,26 +258,26 @@ export function decide(level, memory, news, barred, now) {
     const no = why => ({ cue: null, memory, why });
     if (!temper) return no("off");
     const today = dayOf(now);
-    const m = { ...memory, day: today, finishes: memory.finishes.filter(t => dayOf(t) === today && t <= now),
-        said: Object.fromEntries(Object.entries(memory.said).filter(([, t]) => now - t < SAID_FOR && t <= now)) };
+    const m = Object.assign({}, memory, { day: today, finishes: memory.finishes.filter(t => dayOf(t) === today && t <= now),
+        said: Object.fromEntries(Object.entries(memory.said).filter(([, t]) => now - t < SAID_FOR && t <= now)) });
     if (barred) return no(barred);
     if (news.kind === "hover") {
         if (m.hoverDay === today) return no("met today");
-        return { cue: { pose: "peek", act: "", hold: HOLD.hover, rank: 1 }, memory: { ...m, hoverDay: today, visitAt: now }, why: "" };
+        return { cue: { pose: "peek", act: "", hold: HOLD.hover, rank: 1 }, memory: Object.assign({}, m, { hoverDay: today, visitAt: now }), why: "" };
     }
     if (news.kind === "needs") {
         const key = String(news.key || "");
         if (!key || m.said[key]) return no("said");
-        return { cue: { pose: "needs", act: "", hold: HOLD.needs, rank: 3 }, memory: { ...m, said: { ...m.said, [key]: now }, visitAt: now }, why: "" };
+        return { cue: { pose: "needs", act: "", hold: HOLD.needs, rank: 3 }, memory: Object.assign({}, m, { said: Object.assign({}, m.said, { [key]: now }), visitAt: now }), why: "" };
     }
     if (news.kind === "done") {
         const took = Number(news.seconds) || 0;
         if (news.failed) return no("failed");
         const last = m.finishes.length ? Math.max(...m.finishes) : -Infinity;
         if (took >= temper.big && m.finishes.length < temper.most && now - last >= temper.apart)
-            return { cue: { pose: "done", act: "finish", hold: 0, rank: 2 }, memory: { ...m, finishes: m.finishes.concat([now]), visitAt: now }, why: "" };
+            return { cue: { pose: "done", act: "finish", hold: 0, rank: 2 }, memory: Object.assign({}, m, { finishes: m.finishes.concat([now]), visitAt: now }), why: "" };
         if (took >= temper.small && now - m.visitAt >= temper.smallApart)
-            return { cue: { pose: "done", act: "", hold: HOLD.done, rank: 2 }, memory: { ...m, visitAt: now }, why: "" };
+            return { cue: { pose: "done", act: "", hold: HOLD.done, rank: 2 }, memory: Object.assign({}, m, { visitAt: now }), why: "" };
         return no(took < Math.min(temper.small, temper.big) ? "short" : "enough");
     }
     return no("unknown");

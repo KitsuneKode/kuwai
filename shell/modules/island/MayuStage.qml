@@ -7,11 +7,11 @@ import "../../components/mayuShape.mjs" as Shapes
 
 Item {
     id: stage
-    required property var perch
-    signal left()
-    readonly property real unit: perch.unit
+    required property var host
+    signal home()
+    readonly property real unit: host.unit
     readonly property bool still: Theme.reduceMotion
-    readonly property bool strip: perch.place === "strip"
+    readonly property bool strip: host.place === "strip"
     readonly property var body: M.create(strip ? M.STRIP_THREAD : M.THREAD)
     property var figure: M.figureOf(body)
     property string tone: "ink"
@@ -24,10 +24,10 @@ Item {
     property real wasX: 0
     property real wasV: 0
 
-    x: Math.round(perch.anchorX) - width / 2
-    y: perch.lip
+    x: Math.round(host.anchorX) - width / 2
+    y: host.lip
     width: Math.ceil(Shapes.SPAN * 1.7 * unit)
-    height: strip ? perch.floor : Math.ceil((M.THREAD + Shapes.TALL) * 1.35 * unit)
+    height: strip ? host.floor : Math.ceil((M.THREAD + Shapes.TALL) * 1.35 * unit)
     clip: true
     opacity: 1
 
@@ -58,7 +58,7 @@ Item {
         go();
     }
     function go() {
-        if (!moving) { wasX = perch.anchorX; wasV = 0; }
+        if (!moving) { wasX = host.anchorX; wasV = 0; }
         moving = true;
     }
     function publish() {
@@ -72,15 +72,15 @@ Item {
     }
     function tick(dt) {
         if (!(dt > 0)) return;
-        const v = (perch.anchorX - wasX) / dt, push = (v - wasV) / dt / (30 / M.UNIT * unit);
-        wasX = perch.anchorX;
+        const v = (host.anchorX - wasX) / dt, push = (v - wasV) / dt / (30 / M.UNIT * unit);
+        wasX = host.anchorX;
         wasV = v;
         body.level = DictationLive.commanding ? Math.min(1, DictationLive.level.glow || 0) : 0;
         M.step(body, dt, { push: push });
         frames++;
         publish();
         if (M.finished(body)) Mayu.drop();
-        if (M.gone(body)) { moving = false; left(); return; }
+        if (M.gone(body)) { moving = false; home(); return; }
         if (body.still) moving = false;
     }
     FrameAnimation { running: stage.moving && !stage.still; onTriggered: stage.tick(Math.min(frameTime, 0.05)) }
@@ -88,12 +88,12 @@ Item {
         id: fade
         target: stage; property: "opacity"
         easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut
-        onFinished: if (to === 0) stage.left()
+        onFinished: if (to === 0) stage.home()
     }
     Timer { id: linger; interval: Theme.copiedMs; onTriggered: Mayu.drop() }
 
     Connections {
-        target: perch
+        target: host
         function onAnchorXChanged() { if (!stage.moving && !stage.still) stage.go(); }
     }
     Component.onCompleted: if (!still) Pointer.want()
@@ -101,8 +101,8 @@ Item {
     Connections {
         target: stage.still ? null : Pointer
         function onTChanged() {
-            const w = perch.win, dx = Pointer.x - w.modelData.x - (w.screenW - w.width) / 2 - perch.anchorX;
-            const dy = Pointer.y - w.modelData.y - perch.lip - stage.height / 2;
+            const w = host.win, dx = Pointer.x - w.modelData.x - (w.screenW - w.width) / 2 - host.anchorX;
+            const dy = Pointer.y - w.modelData.y - host.lip - stage.height / 2;
             const near = Math.hypot(dx, dy);
             M.glance(stage.body, near < 420 ? dx / 160 : 0, near < 420 ? -dy / 220 : 0);
             if (near < 90) M.gust(stage.body, Pointer.vx / 260 * (1 - near / 90));
@@ -127,7 +127,7 @@ Item {
             height: Math.max(0, stage.drop * stage.unit + Theme.s2)
             color: Theme.ink(1)
         }
-        Mayu {
+        MayuFigure {
             x: -width / 2
             y: stage.drop * stage.unit
             unit: stage.unit
