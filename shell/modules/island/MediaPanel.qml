@@ -285,7 +285,7 @@ FocusScope {
 
     Item {
         visible: !!np.p && !np.shazamOpen && !np.lyricsOpen
-        anchors { fill: parent; margins: 22 }
+        anchors { fill: parent; margins: 22; leftMargin: Theme.s4; rightMargin: Theme.s4 }
 
         // ── Art, title, live waveform ────────────────────────────────────
         ClippingRectangle {

@@ -141,8 +141,8 @@ FocusScope {
 
         Column {
             id: listCol
-            x: 22; y: 20
-            width: up.width - 44
+            x: Theme.s4; y: Theme.s4
+            width: up.width - Theme.s4 * 2
             spacing: 12
 
             // Header
@@ -646,7 +646,7 @@ FocusScope {
         id: listFoot
         visible: up.view === "list" && Updates.total > 0
         opacity: up.enter
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 22; rightMargin: 22; bottomMargin: 18 }
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: Theme.s4; rightMargin: Theme.s4; bottomMargin: 18 }
         height: visible ? Math.max(footBtns.implicitHeight, footLine.implicitHeight) : 0
         Icon {
             id: blockMark
@@ -706,7 +706,7 @@ FocusScope {
         id: runActions
         visible: runFlick.visible
         opacity: runFlick.opacity
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 22; rightMargin: 22; bottomMargin: Theme.s4 }
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: Theme.s4; rightMargin: Theme.s4; bottomMargin: Theme.s4 }
         height: Math.max(showLogBtn.implicitHeight, runBtns.implicitHeight)
         Button {
             id: showLogBtn

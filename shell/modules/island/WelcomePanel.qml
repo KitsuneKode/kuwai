@@ -100,8 +100,8 @@ FocusScope {
 
     Flickable {
         id: flick
-        x: Theme.s4 + Theme.s1; y: Theme.s4
-        width: parent.width - (Theme.s4 + Theme.s1) * 2
+        x: Theme.s4; y: Theme.s4
+        width: parent.width - Theme.s4 * 2
         height: parent.height - Theme.s5 - buttons.height - Theme.s4
         contentHeight: col.implicitHeight
         clip: true
@@ -556,7 +556,7 @@ FocusScope {
 
     Row {
         id: buttons
-        anchors { right: parent.right; rightMargin: Theme.s4 + Theme.s1; bottom: parent.bottom; bottomMargin: Theme.s4 }
+        anchors { right: parent.right; rightMargin: Theme.s4; bottom: parent.bottom; bottomMargin: Theme.s4 }
         spacing: Theme.s2
         Ui.Button {
             kind: "secondary"

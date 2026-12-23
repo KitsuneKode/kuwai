@@ -17,7 +17,7 @@ FocusScope {
     readonly property var rows: VoiceCommands.rows(query)
     readonly property int count: rows.filter(r => !r.header).length
     readonly property string view: V.view(VoiceCommands.state, VoiceCommands.groups, query, count)
-    readonly property int pad: Theme.s5 - Theme.s1
+    readonly property int pad: Theme.s4
     readonly property int searchH: Theme.sp(40)
     readonly property int headH: searchH + 2 * Theme.s3
     readonly property int footH: Theme.sp(46)
@@ -97,8 +97,8 @@ FocusScope {
             }
             Label {
                 visible: row.header
-                x: Theme.s3; anchors.bottom: parent.bottom; anchors.bottomMargin: Theme.s2
-                width: parent.width - 2 * Theme.s3
+                x: Theme.s2; anchors.bottom: parent.bottom; anchors.bottomMargin: Theme.s2
+                width: parent.width - 2 * Theme.s2
                 elide: Text.ElideRight
                 text: row.modelData.header || ""
                 size: Theme.tSub; weight: Theme.wSemibold; color: Theme.textTertiary
@@ -106,7 +106,7 @@ FocusScope {
             Column {
                 id: lines
                 visible: !row.header
-                anchors { left: parent.left; leftMargin: Theme.s3; right: parent.right; rightMargin: Theme.s3; verticalCenter: parent.verticalCenter }
+                anchors { left: parent.left; leftMargin: Theme.s2; right: parent.right; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
                 spacing: 1
                 Label { width: parent.width; wrapMode: Text.Wrap; text: row.modelData.say || ""; size: Theme.tBody; weight: Theme.wMedium }
                 Label { width: parent.width; wrapMode: Text.Wrap; text: row.modelData.does || ""; size: Theme.tFootnote; color: Theme.textTertiary }

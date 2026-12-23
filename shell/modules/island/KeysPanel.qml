@@ -172,8 +172,8 @@ FocusScope {
     // ── Search ───────────────────────────────────────────────────────────
     Item {
         id: searchBar
-        x: 20; y: 12
-        width: parent.width - 40; height: 40
+        x: Theme.s4; y: 12
+        width: parent.width - Theme.s4 * 2; height: 40
         Icon { id: lens; anchors.verticalCenter: parent.verticalCenter; color: Theme.textTertiary; name: "magnifying-glass"; size: Theme.glyphM }
         TextInput {
             id: field
@@ -221,7 +221,7 @@ FocusScope {
     ListView {
         id: chipList
         visible: pal.chips.length > 1
-        x: 16; y: 58
+        x: Theme.s4; y: 58
         width: parent.width - 32
         height: Theme.sp(28)
         orientation: ListView.Horizontal
@@ -338,7 +338,7 @@ FocusScope {
 
             Label {
                 visible: row.header
-                x: 14; anchors.bottom: parent.bottom; anchors.bottomMargin: 7
+                x: Theme.s2; anchors.bottom: parent.bottom; anchors.bottomMargin: 7
                 text: row.modelData.header || ""
                 size: Theme.tSub; weight: Theme.wSemibold; color: Theme.textTertiary
             }
@@ -347,7 +347,7 @@ FocusScope {
                 id: mark
                 visible: !row.header
                 entry: row.header ? null : row.modelData
-                anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
+                anchors { left: parent.left; leftMargin: Theme.s2; verticalCenter: parent.verticalCenter }
             }
 
             Column {
@@ -497,7 +497,7 @@ FocusScope {
     Rectangle { x: 0; y: parent.height - 46; width: parent.width; height: 1; color: Theme.wash(1) }
     Row {
         id: keysFoot
-        anchors { left: parent.left; leftMargin: 20; bottom: parent.bottom; bottomMargin: 14 }
+        anchors { left: parent.left; leftMargin: Theme.s4; bottom: parent.bottom; bottomMargin: 14 }
         spacing: 16
         Repeater {
             model: pal.runnable ? [["↑↓", "Choose"], ["↵", "Run"], ["Tab", "Category"], ["⌃E", "Edit"], ["Esc", "Close"]] : [["↑↓", "Choose"], ["Tab", "Category"], ["Esc", "Close"]]
@@ -510,9 +510,9 @@ FocusScope {
         }
     }
     Label {
-        anchors { right: parent.right; rightMargin: 20; bottom: parent.bottom; bottomMargin: 15 }
+        anchors { right: parent.right; rightMargin: Theme.s4; bottom: parent.bottom; bottomMargin: 15 }
         // Only where it fits beside the keys (at 200 % it ran into "Close").
-        visible: pal.width - 20 - implicitWidth > keysFoot.x + keysFoot.width + Theme.s3
+        visible: pal.width - Theme.s4 - implicitWidth > keysFoot.x + keysFoot.width + Theme.s3
         text: pal.query ? pal.count + (pal.count === 1 ? " match" : " matches") : "Hold Super to open · tap it to close"
         size: Theme.tSub; color: Theme.textTertiary
     }

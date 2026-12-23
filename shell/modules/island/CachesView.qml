@@ -112,8 +112,8 @@ Item {
         interactive: contentHeight > height
     Column {
         id: col
-        x: 20; y: Theme.s2
-        width: cv.width - 40
+        x: Theme.s4; y: Theme.s2
+        width: cv.width - Theme.s4 * 2
         spacing: 14
 
         Ui.Notice {

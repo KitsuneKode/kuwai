@@ -34,8 +34,8 @@ FocusScope {
     readonly property bool keyFocus: cal.activeFocus && (keyed || Island.via === "key")
 
     readonly property int cell: Theme.sp(44)
-    implicitWidth: Math.max(cell * 7 + 44, Theme.sp(430))
-    readonly property real innerW: width - 44
+    implicitWidth: Math.max(cell * 7 + Theme.s4 * 2, Theme.sp(430))
+    readonly property real innerW: width - Theme.s4 * 2
     readonly property real cellW: innerW / 7
 
     readonly property var tabs: ["calendar", "timers", "alarms", "reminders"]
@@ -79,7 +79,7 @@ FocusScope {
         if (Reminders.add(remindField.text)) remindField.clear();
     }
     readonly property real ceiling: Math.min(Theme.panelMaxH, Theme.screenSize(Screen, "height", 1080) - 64)
-    implicitHeight: Math.min(col.implicitHeight + 40, ceiling)
+    implicitHeight: Math.min(col.implicitHeight + Theme.s4 + Theme.s5, ceiling)
 
     function sameDay(a, b) { return G.sameDay(a, b); }
     function apply(r) {
@@ -116,12 +116,12 @@ FocusScope {
         anchors.fill: parent
         clip: true
         contentWidth: width
-        contentHeight: col.implicitHeight + 40
+        contentHeight: col.implicitHeight + Theme.s4 + Theme.s5
         interactive: contentHeight > height + 1
         boundsBehavior: Flickable.StopAtBounds
         Column {
             id: col
-            x: 22; y: 20
+            x: Theme.s4; y: Theme.s4
             width: cal.innerW
             spacing: Theme.s3
 

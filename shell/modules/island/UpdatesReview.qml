@@ -15,8 +15,8 @@ Item {
 
     Item {
         id: rvHead
-        x: 22; y: 12
-        width: parent.width - 44; height: Math.max(Theme.sp(44), rvTitle.implicitHeight)
+        x: Theme.s4; y: 12
+        width: parent.width - Theme.s4 * 2; height: Math.max(Theme.sp(44), rvTitle.implicitHeight)
         Column {
             id: rvTitle
             anchors.verticalCenter: parent.verticalCenter
@@ -47,8 +47,8 @@ Item {
 
     Column {
         id: rvInfo
-        x: 22; y: rvHead.y + rvHead.height + 10
-        width: parent.width - 44
+        x: Theme.s4; y: rvHead.y + rvHead.height + 10
+        width: parent.width - Theme.s4 * 2
         spacing: 6
         Repeater {
             model: reviewView.r && reviewView.r.commits ? reviewView.r.commits.slice(0, 2) : []
@@ -130,25 +130,25 @@ Item {
     ReviewFiles {
         id: fileList
         visible: !!(reviewView.r && !reviewView.r.error && reviewView.r.files && reviewView.r.files.length > 1)
-        x: Theme.s5 - 2
+        x: Theme.s4
         anchors { top: rvInfo.bottom; topMargin: 10; bottom: rvFoot.top; bottomMargin: 12 }
-        width: Math.min(Theme.sp(200), (reviewView.width - 44) * 0.4)
+        width: Math.min(Theme.sp(200), (reviewView.width - Theme.s4 * 2) * 0.4)
         files: visible ? reviewView.r.files : []
         current: panel.fileIx
         onPicked: i => panel.fileIx = i
     }
     DiffView {
         id: diff
-        x: 22 + (fileList.visible ? fileList.width + Theme.s3 : 0)
+        x: Theme.s4 + (fileList.visible ? fileList.width + Theme.s3 : 0)
         anchors { top: rvInfo.bottom; topMargin: 10; bottom: rvFoot.top; bottomMargin: 12 }
-        width: parent.width - 44 - (fileList.visible ? fileList.width + Theme.s3 : 0)
+        width: parent.width - Theme.s4 * 2 - (fileList.visible ? fileList.width + Theme.s3 : 0)
         file: reviewView.file
         flags: reviewView.r ? reviewView.r.flags : []
         visible: !!reviewView.r && !reviewView.r.error
     }
     Skeleton {
         visible: !reviewView.r
-        x: 22; width: parent.width - 44
+        x: Theme.s4; width: parent.width - Theme.s4 * 2
         anchors { top: rvInfo.bottom; topMargin: 10; bottom: rvFoot.top; bottomMargin: 12 }
         radius: Theme.r2
     }
@@ -164,7 +164,7 @@ Item {
 
     Item {
         id: rvFoot
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 22; rightMargin: 22; bottomMargin: 18 }
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: Theme.s4; rightMargin: Theme.s4; bottomMargin: 18 }
         height: Theme.sp(34)
         Label {
             visible: Updates.mutationError !== ""

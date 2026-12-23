@@ -303,6 +303,14 @@ the top. `! 3000` or `kill 3000` is what listens on a port.
   `bin/kuwai-procs --end` signals only the process that was listed (pidfd and
   start time).
 
+## A panel's inset
+
+Everything in a panel starts `Theme.s4` (16) from its left and right edge: the
+title, the fields, the cards, the footer. The top is `Theme.s4` too (`Theme.s2`
+under the strip's own header) and the bottom `Theme.s5`, which clears the
+grabber. Only a full-width list may go nearer the edge, by its highlight: the
+plate hangs out so that the words in it line up with the rest.
+
 ## Interaction
 
 - Feedback surfaces (HUD) are click-through.
