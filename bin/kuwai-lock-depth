@@ -14,7 +14,7 @@ from pathlib import Path
 import sys
 import tempfile
 
-VERSION = 2
+VERSION = 3
 SMALL = 384
 LARGE = 1600
 COLUMNS = 64
@@ -22,6 +22,7 @@ ROWS = 36
 STEP = 11.0
 DRIFT = 0.06
 KEEP = 24
+THIN = 2
 
 
 def cache_dir():
@@ -87,12 +88,29 @@ def parts(np, mask):
     return np.array(label).reshape(h, w), out
 
 
+def grow(np, mask):
+    pad = np.pad(mask, 1, mode='edge')
+    return pad[1:-1, 1:-1] | pad[:-2, 1:-1] | pad[2:, 1:-1] | pad[1:-1, :-2] | pad[1:-1, 2:]
+
+
+def standing(np, mask):
+    h, w = mask.shape
+    label, found = parts(np, mask)
+    return np.isin(label, [n for n, size, low in found if low >= h - 2 and size > h * w * 0.002])
+
+
 def subject(np, lab):
-    front = ~sky(np, lab)
-    h, w = front.shape
-    label, found = parts(np, front)
-    grounded = [n for n, size, low in found if low >= h - 2 and size > h * w * 0.002]
-    return np.isin(label, grounded)
+    front = standing(np, ~sky(np, lab))
+    thick = ~front
+    for _ in range(THIN):
+        thick = grow(np, thick)
+    kept = ~thick
+    for _ in range(THIN):
+        kept = grow(np, kept)
+    kept = standing(np, kept & front)
+    for _ in range(THIN * 4):
+        kept = grow(np, kept) & front
+    return kept
 
 
 def verdict(np, front):

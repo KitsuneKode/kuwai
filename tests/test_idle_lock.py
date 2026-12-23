@@ -34,7 +34,7 @@ class LockNeverStuck(unittest.TestCase):
 class LockListsNeverRebuildInADestructor(unittest.TestCase):
     def test_the_transport_model_is_fixed(self):
         media = read("shell/modules/lock/LockMedia.qml")
-        self.assertIn('model: ["previous", "toggle", "next"]', media)
+        self.assertIn('model: ["previous", "toggle", "next"]', read("shell/modules/lock/LockTransport.qml"))
         self.assertNotRegex(media, r"model: \[\s*\{")
 
     def test_the_cards_sync_a_turn_later(self):
@@ -70,7 +70,7 @@ class LockEntrance(unittest.TestCase):
         self.assertIn("onSharpSettledChanged: if (sharpSettled && enterQueued) enter()", view)
         island = read("shell/modules/lock/LockIsland.qml")
         self.assertIn("onEnteredChanged: lockMoment()", island)
-        self.assertIn("LockIsland { id: lockIsland; lock: view.lock; preview: view.preview; entered: view.entered; resting: view.resting; screenName: view.screenName }", view)
+        self.assertIn('LockIsland { id: lockIsland; lock: view.lock; hush: view.notifs.mode === "off"; preview: view.preview; entered: view.entered; resting: view.resting; screenName: view.screenName }', view)
         self.assertLess(view.index("LockRest { id: rest;"), view.index("LockIsland { id: lockIsland;"), "the island draws above the rest")
 
 

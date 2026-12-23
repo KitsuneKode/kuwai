@@ -89,6 +89,8 @@ Singleton {
     readonly property bool screensaverPulse: value("screensaverPulse")
     readonly property string screensaverEvent: value("screensaverEvent")
     readonly property string lockClockColor: value("lockClockColor")
+    readonly property string lockFace: value("lockFace")
+    readonly property var lockFaceLook: value("lockFaceLook")
     readonly property int screensaverPhotoMins: value("screensaverPhotoMins")
     readonly property string screensaverFolder: value("screensaverFolder")
     readonly property string idleOwner: value("idleOwner")

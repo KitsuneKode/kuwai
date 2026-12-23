@@ -25,7 +25,7 @@ export const CHOICES = Object.freeze({
 export const FACES = Object.freeze([
     { id: "quiet", label: "Quiet", says: "One big clock over your picture",
         rows: ["style", "weight", "size", "place", "picture", "dim", "date", "weather", "status", "event", "music", "notifs"],
-        look: { style: "auto", weight: "heavy", size: "l", place: "middle", picture: "sharp", dim: "medium", date: "on", weather: "off", status: "on", event: "off", music: "on", notifs: "count" } },
+        look: { style: "auto", weight: "heavy", size: "l", place: "middle", picture: "sharp", dim: "medium", date: "on", weather: "on", status: "on", event: "on", music: "on", notifs: "count" } },
     { id: "behind", label: "Behind", says: "The clock stands behind what’s in the picture",
         rows: ["style", "weight", "size", "dim", "date", "weather", "status", "music", "notifs"],
         look: { style: "auto", weight: "heavy", size: "xl", place: "top", picture: "sharp", dim: "light", date: "on", weather: "off", status: "on", event: "off", music: "off", notifs: "count" } },
@@ -99,17 +99,49 @@ export function dimOf(dim) { return /** @type {Record<string, number>} */ (DIMS)
 export function clockPx(look, w, h, textScale, perPx) {
     const grow = Math.max(1, Math.min(MOST_TEXT, textScale || 1));
     const portrait = h > w;
-    if (look.face === "poster") return Math.floor(Math.min(h * 0.46, (w * (portrait ? 0.86 : 0.46)) / (perPx / 2)));
+    if (look.face === "poster") return Math.floor(Math.min(h * 0.42, (w * (portrait ? 0.86 : 0.46)) / (perPx / 2)));
     const want = /** @type {Record<string, number>} */ (SIZES)[look.size] ?? SIZES.m;
     const room = look.face === "day" && !portrait ? 0.4 : 0.84;
     return Math.floor(Math.min(Math.min(w * 1.1, h) * want * grow, (w * room) / perPx));
 }
 
 /**
- * What a face can really draw now: Listening needs music.
- * @param {string} face @param {{ playing?: boolean }} now @returns {string}
+ * The face drawn now: Listening with nothing playing stands as Quiet.
+ * @param {unknown} face @param {ReadonlyArray<unknown> | null | undefined} tweaks @param {{ music?: boolean }} now
+ * @returns {Look & { face: string, chosen: string }}
  */
-export function standing(face, now) { return face === "listen" && !now.playing ? "quiet" : faceOf(face).id; }
+export function drawn(face, tweaks, now) {
+    const f = faceOf(face).id;
+    return Object.assign(lookOf(f === "listen" && !now.music ? "quiet" : f, tweaks), { chosen: f });
+}
+
+/** @param {string} key @param {{ style: string }} look @returns {ReadonlyArray<Choice>} */
+export function choices(key, look) {
+    const all = CHOICES[key] || [];
+    return key === "weight" && look.style === "mono" ? all.filter(c => c.id !== "heavy") : all;
+}
+
+/** @param {{ style: string, weight: string }} look @param {boolean} geist @returns {number} */
+export function weightOf(look, geist) {
+    if (look.weight === "regular") return 400;
+    if (look.style === "mono") return 500;
+    if (look.weight === "medium") return geist ? 500 : 600;
+    return geist ? 700 : 800;
+}
+
+/** @param {{ size: string, face: string }} look @returns {boolean} */
+export function hero(look) { return look.face === "poster" || look.size === "l" || look.size === "xl"; }
+
+/**
+ * Where the time stands, as a share of the screen's height, before anything else is placed.
+ * @param {{ face: string, place: string }} look @param {boolean} portrait @returns {number}
+ */
+export function topOf(look, portrait) {
+    if (look.face === "day") return portrait ? 0.09 : 0.16;
+    if (look.face === "listen") return 0.08;
+    if (look.face === "poster") return portrait ? 0.14 : 0.07;
+    return look.place === "middle" ? 0.4 : 0.11;
+}
 
 /** @param {number} minute @param {number} span @returns {{ x: number, y: number }} */
 export function wander(minute, span) {

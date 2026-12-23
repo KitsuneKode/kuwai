@@ -4,7 +4,7 @@
  * @typedef {{ r: number, g: number, b: number }} Rgb
  * @typedef {{ L: number, C: number, h: number }} Lch
  * @typedef {"auto" | "theme" | "crisp"} ClockMode
- * @typedef {{ mode?: string, accent?: Rgb | null, mood?: Rgb | null, bright?: number, dim?: number, base?: number, most?: number, want?: number }} InkAsk
+ * @typedef {{ mode?: string, accent?: Rgb | null, mood?: Rgb | null, bright?: number, dim?: number, base?: number, most?: number, want?: number, rich?: boolean }} InkAsk
  * @typedef {{ r: number, g: number, b: number, dark: boolean, contrast: number, shade: number, mode: ClockMode }} Ink
  * @typedef {{ bright: number, dim: number, mood: Rgb }} ZoneStats
  * @typedef {{ hue: number, chroma: number, L: number }} Voice
@@ -123,8 +123,8 @@ export function modeOf(mode) {
     return MODES.indexOf(/** @type {ClockMode} */ (mode)) >= 0 ? /** @type {ClockMode} */ (mode) : "auto";
 }
 
-/** @param {ClockMode} mode @param {Lch} accent @param {Lch | null} mood @param {boolean} dark @returns {Voice} */
-export function voiceOf(mode, accent, mood, dark) {
+/** @param {ClockMode} mode @param {Lch} accent @param {Lch | null} mood @param {boolean} dark @param {boolean} [rich] @returns {Voice} */
+export function voiceOf(mode, accent, mood, dark, rich) {
     if (mode === "crisp") return dark ? { hue: INK_HUE, chroma: 0.012, L: 0.22 } : { hue: WARM_HUE, chroma: 0.012, L: 0.975 };
     if (mode === "theme") {
         const c = Math.min(accent.C, dark ? 0.1 : 0.075);
@@ -133,8 +133,8 @@ export function voiceOf(mode, accent, mood, dark) {
     const fromMood = !!mood && mood.C >= 0.025;
     const hue = fromMood && mood ? mood.h : accent.h;
     const source = Math.max(fromMood && mood ? mood.C : 0, accent.C);
-    const c = Math.min(source * 0.6, dark ? 0.055 : 0.04);
-    return dark ? { hue: hue, chroma: c, L: 0.3 } : { hue: hue, chroma: c, L: 0.95 };
+    const c = Math.min(source * (rich ? 0.9 : 0.6), rich ? 0.1 : dark ? 0.055 : 0.04);
+    return dark ? { hue: hue, chroma: c, L: 0.3 } : { hue: hue, chroma: c, L: rich ? 0.92 : 0.95 };
 }
 
 /** @param {Voice} v @param {number} L @returns {Rgb} */
@@ -208,10 +208,11 @@ export function clockInk(ask) {
     const accent = toOklch(a.accent || { r: 0.04, g: 0.52, b: 1 });
     const mood = a.mood ? toOklch(a.mood) : null;
     const dark = wantsDark(dim, bright, base, want);
-    const voice = voiceOf(mode, accent, mood, dark);
+    const rich = a.rich === true;
+    const voice = voiceOf(mode, accent, mood, dark, rich);
     let got = dark ? darkInk(voice, dim, base, want) : lightInk(voice, bright, base, most, want);
     if (got.contrast < want) {
-        const other = dark ? lightInk(voiceOf(mode, accent, mood, false), bright, base, most, want) : darkInk(voiceOf(mode, accent, mood, true), dim, base, want);
+        const other = dark ? lightInk(voiceOf(mode, accent, mood, false, rich), bright, base, most, want) : darkInk(voiceOf(mode, accent, mood, true, rich), dim, base, want);
         if (other.contrast > got.contrast) return Object.assign({}, other.ink, { dark: !dark, contrast: other.contrast, shade: other.shade, mode: mode });
     }
     return Object.assign({}, got.ink, { dark: dark, contrast: got.contrast, shade: got.shade, mode: mode });

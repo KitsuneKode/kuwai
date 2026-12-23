@@ -79,6 +79,7 @@ Scope {
         recount();
         enrolled.running = true;
         lockMarker.request(true);
+        Island.putAway();
         locked = true;
         fading = false;
         // Type the password in your first layout, not whatever was last on.

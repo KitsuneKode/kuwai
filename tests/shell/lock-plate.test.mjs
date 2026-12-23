@@ -77,6 +77,6 @@ test('the lock samples its picture once per change, not every frame', () => {
   const tone = readFileSync(new URL('../../shell/modules/lock/WallTone.qml', import.meta.url), 'utf8');
   expect(tone).not.toMatch(/Timer|FrameAnimation|live:\s*true/);
   expect(tone).toMatch(/onSourceChanged: take\(\)/);
-  const view = readFileSync(new URL('../../shell/modules/lock/LockView.qml', import.meta.url), 'utf8');
-  expect(view).toMatch(/source: view\.artShown \? lockArt\.source : wall\.source/);
+  const face = readFileSync(new URL('../../shell/modules/lock/LockFace.qml', import.meta.url), 'utf8');
+  expect(face.match(/source: picture\.probe/g)).toHaveLength(2);
 });

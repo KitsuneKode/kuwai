@@ -6,9 +6,9 @@
  * @typedef {{ y: number, hidden: number, deep: boolean }} Place
  */
 
-export const DIGIT_MOST = 0.42;
+export const DIGIT_MOST = 0.45;
 export const TOTAL_MOST = 0.3;
-export const TOTAL_LEAST = 0.015;
+export const TOTAL_LEAST = 0.07;
 const LIKED = 0.13;
 const STEP = 0.01;
 
@@ -50,6 +50,19 @@ export function place(cover, crop, clock, from, to) {
         if (score < bestScore) { bestScore = score; best = { y: Math.round(y * 1000) / 1000, hidden: hidden, deep: true }; }
     }
     return best || rest;
+}
+
+/**
+ * As large as the picture allows: the asked size first, then smaller, then in front of everything at the asked size.
+ * @param {unknown} cover @param {Crop} crop @param {Size} clock @param {number} from @param {number} to
+ * @returns {Place & { scale: number }}
+ */
+export function fit(cover, crop, clock, from, to) {
+    for (const scale of [1, 0.85, 0.72]) {
+        const got = place(cover, crop, { width: clock.width * scale, height: clock.height * scale }, from, to);
+        if (got.deep) return Object.assign(got, { scale: scale });
+    }
+    return { y: from, hidden: 0, deep: false, scale: 1 };
 }
 
 /** @param {unknown} text @returns {{ ok: boolean, mask: string, cover: string[], why: string }} */

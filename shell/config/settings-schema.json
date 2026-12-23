@@ -548,6 +548,41 @@
       "restartScope": "live"
     },
     {
+      "key": "lockFace",
+      "type": "string",
+      "default": "quiet",
+      "enum": [
+        "quiet",
+        "behind",
+        "day",
+        "listen",
+        "poster",
+        "night"
+      ],
+      "maxLength": 512,
+      "section": "saver",
+      "label": "Lock screen face",
+      "detail": "How the lock screen looks: Quiet, Behind, Day, Listening, Poster or Night",
+      "group": "",
+      "searchTerms": "lock screen face layout style look big clock agenda music minimal always on night poster depth subject behind",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
+      "key": "lockFaceLook",
+      "type": "array",
+      "default": [],
+      "maxItems": 96,
+      "maxLength": 64,
+      "section": "saver",
+      "label": "Lock screen details",
+      "detail": "Clock style, weight, size and position, the picture, and what else the face shows",
+      "group": "",
+      "searchTerms": "lock screen clock font weight size position blur dim date weather battery music event notifications count messages",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
       "key": "lockSaverMins",
       "type": "integer",
       "default": 5,

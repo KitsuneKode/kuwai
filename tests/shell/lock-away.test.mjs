@@ -187,7 +187,7 @@ describe("lock cards measured as they are drawn", () => {
     return functions("shell/modules/lock/LockNotifs.qml", ["key", "isCode", "preview", "guarded", "members", "guardNote", "cardHeight", "fits"], {
       Theme: { sp: (/** @type {number} */ n) => Math.round(n * scale) },
       probeSub: { implicitHeight: line(13) }, probeHead: { implicitHeight: line(15) }, probeBody: { implicitHeight: line(14) },
-      Privacy,
+      Privacy, items,
       Notifs: {
         items, otpOf: Otp.otpOf, otpLikely: Otp.otpLikely, codeShaped: Otp.codeShaped,
         lockHidden: (/** @type {any} */ i) => Privacy.hidden(i, ctx),
@@ -225,7 +225,8 @@ describe("lock cards measured as they are drawn", () => {
   });
 
   test("the room ends at the password pill as well as the hint", () => {
-    expect(read("shell/modules/lock/LockView.qml")).toMatch(/room: unlockBox\.y \+ Math\.min\(hint\.y, entry\.y\) - cards\.y/);
+    expect(read("shell/modules/lock/LockView.qml")).toContain("floor: unlockBox.y + Math.min(hint.y, entry.y)");
+    expect(read("shell/modules/lock/LockFace.qml")).toContain("room: face.floor - cards.y - ");
   });
 });
 
@@ -234,7 +235,7 @@ describe("the lock's island", () => {
     const ctx = { sharing: false, place: "lock", mode: "lock", privateSenders: "" };
     const swells = { n: 0 };
     const s = functions("shell/modules/lock/LockIsland.qml", ["offer", "peekTitle", "swellOnce"], Object.assign({
-      preview: false, resting: false, peeked: null,
+      preview: false, resting: false, hush: false, peeked: null,
       Saver: { screensOff: false },
       peekFor: { restart() {} }, bump: { restart() { swells.n++; } }, Theme: { reduceMotion: false },
       Notifs: {
@@ -274,6 +275,11 @@ describe("the lock's island", () => {
     m.Notifs.muted = true;
     m.offer(build);
     expect(m.peeked).toBe(null);
+    const h = island({ hush: true });
+    h.offer(build);
+    expect(h.peeked).toBe(null);
+    h.offer(fire);
+    expect(h.peeked).toBe(fire);
     const p = island({ preview: true });
     p.offer(fire);
     expect(p.peeked).toBe(null);
@@ -313,7 +319,7 @@ describe("the lock's island", () => {
     expect(src).toMatch(/readonly property bool lifts: !!done \|\| \(!!peek && Notifs\.urgent\(peek\)\)/);
     expect(src).toMatch(/function onArrived\(item\) \{ island\.offer\(item\); \}/);
     const view = read("shell/modules/lock/LockView.qml");
-    expect(view).toMatch(/resting: view\.resting && !view\.lock\.leaving && !Alarms\.ringing && !lockIsland\.lifts/);
+    expect(view).toMatch(/resting: view\.resting && !face\.night && !view\.lock\.leaving && !Alarms\.ringing && !lockIsland\.lifts/);
     expect(view.indexOf("LockRest { id: rest;")).toBeLessThan(view.indexOf("LockIsland { id: lockIsland;"));
     const notifs = read("shell/services/Notifs.qml");
     expect(notifs).toMatch(/signal arrived\(var item\)/);

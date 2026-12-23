@@ -157,13 +157,13 @@ describe("what each mode looks like", () => {
 });
 
 describe("the lock and login use it", () => {
-  test("LockView and GreeterView ink the clock from the palette", () => {
-    for (const f of ["shell/modules/lock/LockView.qml", "shell/modules/lock/GreeterView.qml"]) {
+  test("LockFace and GreeterView ink the clock from the palette", () => {
+    for (const f of ["shell/modules/lock/LockFace.qml", "shell/modules/lock/GreeterView.qml"]) {
       const src = read(f);
       expect(src).toContain('import "clockPalette.mjs" as ClockPalette');
       expect(src).toContain("ClockPalette.clockInk(");
       expect(src).toContain("Settings.lockClockColor");
-      expect(src).toMatch(/ink: view\.clockInk/);
+      expect(src).toMatch(/ink: (view\.clockInk|face\.ink)/);
     }
   });
   test("ClockGround shares the shade rule and reads the zone's range", () => {
