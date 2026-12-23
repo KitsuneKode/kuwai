@@ -393,47 +393,89 @@ plate hangs out so that the words in it line up with the rest.
   one, never a window behind it, and nothing while a window that was refused
   focus still shows.
 
-## Keyboard: one model for every surface
+## Keyboard: one contract for every surface
 
 kuwai is a Linux desktop: everything a pointer can do, the keyboard can do,
-the same way on every surface. The pure rules are `services/keynav.mjs`
-(`tests/shell/keynav.test.mjs`); lists and tab strips use `ListKeys`
-(`components/ListKeys.qml`), the rest of a panel `PanelKeys` + `KeyPath`.
+and a key means one thing. The contract takes its norms from the WAI-ARIA
+Authoring Practices (one Tab stop per group, roving arrows), macOS (letters
+are typeahead, Space presses), Raycast (a search field that keeps the caret
+while the list moves) and tvOS (an arrow goes to the nearest thing that way).
+What each surface did before is in [the audit](design/KEYBOARD-AUDIT.md).
 
-| Key | Does | Where it lives |
+| Key | Means | Never |
 | --- | --- | --- |
-| *(opening)* | The surface takes the keyboard on its first frame: its field, or its first control. The first key typed is never lost. | `focus: true` on the field; `FocusGrabber` only where a compositor grant lags |
-| Esc | Closes, or goes back one step first: clears a search, closes a menu, a sub-page, a confirmation. | the surface's `Keys.onEscapePressed`, else `Island.back()` (`Island.innerBack` for steps) |
-| Tab / Shift+Tab | Every control in reading order: the header (Back, sections, Close), then the content. Never a hidden, clipped or disabled one. | `activeFocusOnTab`; `PanelKeys` cycles what a control didn't take |
-| ↑ ↓ (← → across) | Move within a list, a grid, a tab strip or a segmented control. In a search-first surface (launcher, commands, clipboard) the caret stays in the field and ↑↓ (and Tab) move the choice. | `ListKeys` (`axis: "vertical" \| "horizontal" \| "grid"`) |
-| Enter, Space | Activate the focused control or chosen row. Space types in a field. | the control's `Keys.onPressed`, `ListKeys.activated` |
-| Home / End, PgUp / PgDn | The ends of a list, a page of it; on a panel with nothing chosen, they scroll it. | `ListKeys`, `PanelKeys.mainFlick` |
-| *(typing)* | A long list filters (its search field) or jumps to the next row starting with what you typed. | the field, or `ListKeys.labels` |
-| Menu, Shift+F10 | What a focused row offers (`ContextMenu`). | `ContextMenu.handleKey` |
-| Alt+1–3, Alt+← → | The island's sections: Notifications · Agents · Usage, and System · Cleanup. Opening one from another moves sideways, never adds a Back step. | `sections.mjs`, `IslandBar` |
+| *(opening)* | The surface has the keyboard on its first frame: its field, its list, or nothing lit yet. | loses the first key typed |
+| Tab, Shift+Tab | The next or previous **group**. A group is one stop and remembers where you were in it. | steps a choice, changes a tab |
+| ↑ ↓ ← → | The nearest control that way. Inside a group they move in it; at its edge they leave it, so arrows alone reach everything. A page taller than its room scrolls first. | wraps, seeks, changes a tab from outside the strip |
+| Enter, Space | Press the control that is lit, and only that. A surface's default action answers only while nothing is lit, and `?` names it. | press something else than what is lit; repeat while held |
+| Home, End | The ends of the group; of the page when nothing is lit. | |
+| PgUp, PgDn, `[` `]` | A page of a list. `[` and `]` turn the surface's own pages (a month, a provider, a part of System). | |
+| Ctrl+Tab | The next tab of the surface, round and round. | |
+| Alt+1…9, Alt+← → | The outermost strip: the island's sections where it has them, else the surface's tabs. | reaches an inner strip |
+| Esc | One step back: a menu, a sub-page, the search text, the surface. Focus returns to what opened it. | closes two things |
+| *(typing)* | A list jumps to it, a surface with a search field filters. | runs a command |
+| Menu, Shift+F10 | What the lit thing offers. | |
+| ⌫, Del | Take the chosen thing away. Shift takes its group, Ctrl+Shift+⌫ takes all. | acts on something not chosen |
+| F5 | Check again. | |
+| `?` | This surface's keys. In a field with text it is a question mark. | |
+
+**Sliders** (a volume, brightness, the scrubber) take ← → only while they are
+lit; Shift or PgUp/PgDn is the big step, Home and End the ends. A vertical
+fader takes ↑ ↓ instead.
+
+**A surface's own letters** exist only where nothing takes text, are shown by
+`?`, and mean the same everywhere (`LETTERS` in `services/keynav.mjs`): **N**
+next, **P** previous, **T** today, **+** one minute more. A notification on
+screen, which also takes no text, has **R** reply, **C** copy, **S** snooze,
+**1–3** its buttons. Where a search field holds the keyboard the same letters
+work with **Ctrl**. kuwai takes no vim keys, except where a setting offers them.
+
+**Where it departs from the norm, and why**
+
+- *Now playing*: Space plays or pauses while nothing is lit, or on the
+  scrubber. On a lit button it presses that button, as everywhere.
+- *A gallery you look through* (Themes): Space looks, Enter applies, as Quick
+  Look does. An apply redraws the desktop; a look must not.
+- *A calendar's days*: arrows stay in the grid (they turn the month at its
+  edge), as the APG date grid does. Tab leaves it.
+- *Search first* (launcher, commands, shortcuts, clipboard, files): the caret
+  stays in the field and ↑ ↓ move the choice. ← → are the caret's while there
+  is text.
+- *Tab strips go round* with Ctrl+Tab; lists and rows don't.
+
+**How it is built.** A surface writes no key code for any of this:
+
+| Piece | Does |
+| --- | --- |
+| `services/keynav.mjs` | The pure rules: the nearest control, the next group, typeahead, `press`, `letterAt`. `tests/shell/keynav.test.mjs` |
+| `KeyPath` | The stops of a surface (its `activeFocusOnTab` items) and moving between them. `press()` runs the lit control's `Accessible.onPressAction`, so a click by a screen reader and Enter are one path. |
+| `PanelKeys` | The whole contract for an island panel. It reads the panel's `keyMap`: `home` (lit by the first key), `act` (the default action), `letters`, `field` (where typing goes), `more` (what else `?` lists). |
+| `KeyGroup` | `property KeyGroup keyGroup: KeyGroup { start: … }` on a container makes it one Tab stop with a memory. |
+| `ListKeys` | A list drawn from a model: one stop, `leaves: true` lets an arrow out at its ends, and `keyPlace()` names the chosen row. |
+| `SliderKeys`, `PressKeys` | A slider's keys; Enter and Space for a card that isn't a panel. |
+| `PanelSheet` | The `?` sheet, written from the `keyMap`, so it can't name a key that doesn't work. |
 
 - **Focus is always visible**: one ring, `FocusRing` (`Theme.focusRing`,
   `focusRingW`, `focusRingGap`), drawn only for focus that came from the
-  keyboard. A field's ring is its caret and edge. The ring never sits on
-  something you can't see: a control that hides gives the keys back
-  (`IslandBar.dropHiddenFocus`).
+  keyboard. The first Tab or arrow in a surface opened by the pointer shows
+  where you are and moves nothing. A field's ring is its caret and edge. A
+  control that hides gives the keys back (`IslandBar.dropHiddenFocus`).
 - **Closing gives the keyboard back** where it was: a sub-page to the row that
   opened it, a dialog or menu to its opener, a panel to the window you were in
   (the layer drops its keyboard grant).
 - **A shortcut shown is a shortcut that works**: a `KeyCap`, a hint or a menu
   `shortcut` names a key that surface really answers to.
-- **Every control has a role and a name** (`Accessible.role`,
-  `Accessible.name`); a toggle says `checked`, a chosen row or tab `selected`.
-  `tests/ui/test_accessibility.py` holds both: every pointer handler is named,
-  and every named control is keyboard-ready (`keyboard-baseline.txt` lists
-  the ones Tab doesn't reach, each with the key that does the same, and only
-  shrinks).
+- **Every control has a role, a name and a press action**; a toggle says
+  `checked`, a chosen row or tab `selected`. `tests/ui/test_accessibility.py`
+  holds the names and what Tab reaches (`keyboard-baseline.txt`, only
+  shrinks), `bin/kuwai-a11y` the count of hand-written key handlers (only
+  shrinks), `tests/shell/key-contract.test.mjs` the letters and the press.
 - **The notch at rest never takes the keyboard** (typing stays in your
   window): its pills are pointer-first, and every one has a key that opens
   the same thing (`docs/manual/keybindings.md`).
-- Proved offscreen by `bin/kuwai-ui-test --case panel-walk` (every panel
-  opened, Tab walked, Shift+Tab, Esc) and with the sandbox's real keyboard by
-  `kuwai-sandbox-session scenario keyboard-walk`.
+- Proved offscreen by `bin/kuwai-ui-test --case panel-walk` (every panel:
+  every stop reached by Tab and by arrows, Esc) and `panel-arrows`, and with
+  the sandbox's real keyboard by `kuwai-sandbox-session scenario keyboard-walk`.
 
 ## The nine rules (approved 2026-12-03)
 
