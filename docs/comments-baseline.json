@@ -1,5 +1,5 @@
 {
-  "total_comment_lines": 5349,
+  "total_comment_lines": 5346,
   "files_with_comments": 243,
   "files": {
     "shell/components/ActionMenu.qml": 21,
@@ -157,7 +157,7 @@
     "shell/services/Hyde.qml": 20,
     "shell/services/Idle.qml": 13,
     "shell/services/Island.qml": 69,
-    "shell/services/Kittymux.qml": 91,
+    "shell/services/Kittymux.qml": 88,
     "shell/services/Limits.qml": 100,
     "shell/services/Media.qml": 41,
     "shell/services/MemLog.qml": 4,

@@ -47,7 +47,7 @@ QtObject {
         { name: "T3 Code", need: "t3", sub: "Open T3 Code", glyph: "\u{f0a1e}", run: () => T3Code.focus() },
         { name: "Bluetooth", sub: "Pair and manage devices", glyph: "\u{f00af}", run: () => Notifs.openControls("bluetooth", "key") },
         { name: "Cleanup", sub: "Unused skills, caches, and idle projects", glyph: "\u{f00e2}", run: () => Qt.callLater(() => Island.open("cleanup", Island.screen, "key")), keep: true },
-        { name: "Install software", sub: "Search Arch, the AUR and Flatpak · or type + name", also: "package app store pacman aur flatpak add remove uninstall", glyph: "\u{f03d7}", run: () => launcher.enterMode("+ "), keep: true },
+        { name: "Install software", sub: "Search Arch, AUR and Flatpak · or type + name", also: "package app store pacman aur flatpak add remove uninstall", glyph: "\u{f03d7}", run: () => launcher.enterMode("+ "), keep: true },
         { name: "Software Update", sub: "Review and install updates", glyph: "\u{f06b0}", run: () => Qt.callLater(() => Island.open("updates", Island.screen, "key")), keep: true },
         { name: "Update in a terminal", sub: "Arch, the AUR and Flatpak", glyph: "\u{f018d}", run: () => Updates.terminal() },
         { name: "Do Not Disturb", sub: Notifs.dnd ? "On · turn off" : "Off · turn on", glyph: "\u{f0594}", run: () => { Notifs.toggleUserDnd(); } },
