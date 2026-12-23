@@ -112,6 +112,7 @@ Flickable {
             visible: !Updates.running && !!Updates.staleAppsNotice
             icon: "arrow-clockwise"
             tone: Theme.accent
+            detailLines: 3
             title: Updates.staleAppsNotice ? Updates.staleAppsNotice.title : ""
             detail: Updates.staleAppsNotice ? Updates.staleAppsNotice.detail : ""
             action: Updates.restartingApps ? "Restarting…" : (Updates.staleAppsNotice ? Updates.staleAppsNotice.action : "")

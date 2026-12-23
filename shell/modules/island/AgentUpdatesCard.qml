@@ -89,7 +89,6 @@ Card {
                 UpdateVersion {
                     visible: agentRow.modelData.ready
                     width: parent.width
-                    clip: true
                     from: agentRow.modelData.current
                     to: agentRow.modelData.latest
                 }

@@ -32,6 +32,8 @@ ShellRoot {
             function setExpanded(app, on) {}
             function setHover(row, on) {}
         }
+        QtObject { id: wifiCard; property var networks: ({ values: [] }); property bool scannerEnabled: false }
+        QtObject { id: btCard; property bool enabled: true; property bool discovering: false }
         CenterContent { id: content; anchors.fill: parent; center: fake; hosting: true }
         TestCase { id: t; name: "CenterControls"; when: false }
         function fail(reason) { console.log("UI_SMOKE_FAILED: " + reason); Qt.quit(); }
@@ -52,6 +54,8 @@ ShellRoot {
                 Notifs.centerTab = "controls";
                 t.wait(400);
                 const d = content.display;
+                d.wifiDevice = wifiCard;
+                d.adapter = btCard;
                 scene.picture("controls-home");
                 if (!scene.find(d, c => c.visible && c.label === "Play on Headphones")
                         || !scene.find(d, c => c.visible && c.label === "Playing on Speakers")) {

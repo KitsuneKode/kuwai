@@ -42,7 +42,7 @@ Item {
     Binding { target: Display; property: "watching"; value: view.shown; when: view.hosting }
     function validModule(m) {
         if (m === "wifi") return wifiDevice ? m : "";
-        if (m === "bluetooth") return adapter || BluetoothState.testStage ? m : "";
+        if (m === "bluetooth") return adapter ? m : "";
         return m === "vpn" || m === "printers" || m === "caffeine" ? m : "";
     }
     onWifiDeviceChanged: if (wifiOpen && !wifiDevice) module = ""
@@ -141,9 +141,9 @@ Item {
     }
 
     // ── State ────────────────────────────────────────────────────────────
-    readonly property var wifiDevice: Networking.devices.values.find(d => d.type === DeviceType.Wifi) || null
+    property var wifiDevice: Networking.devices.values.find(d => d.type === DeviceType.Wifi) || null
     readonly property var wifiNetwork: wifiDevice ? wifiDevice.networks.values.find(n => n.connected) || null : null
-    readonly property var adapter: Bluetooth.defaultAdapter
+    property var adapter: BluetoothState.testStage ? BluetoothState.testStage.adapter : Bluetooth.defaultAdapter
     readonly property var btDevices: Bluetooth.devices.values.filter(d => d.paired || d.connected)
         .sort((a, b) => (b.connected - a.connected) || a.name.localeCompare(b.name))
     readonly property var btConnected: btDevices.filter(d => d.connected)
@@ -491,7 +491,6 @@ Item {
 
             // ── Brightness ───────────────────────────────────────────────
             Column {
-                visible: Display.outputs.some(o => !o.internal || (!o.error && o.available !== false))
                 width: parent.width
                 spacing: 8
 
