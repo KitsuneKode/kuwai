@@ -59,7 +59,7 @@ Column {
         }
         if (stage === "pair") return "Open LocalSend on your phone. Enter its local IPv4 address.";
         if (stage === "verify") return detail.ip + " · Only pair if the SHA-256 fingerprint matches.";
-        if (stage === "scan") return "Same Wi-Fi · Check the certificate’s SHA-256 fingerprint before continuing. Cancel if you can’t verify it.";
+        if (stage === "scan") return "Use the same Wi-Fi. Check the phone browser’s SHA-256 fingerprint. Cancel if you can’t verify it.";
         if (ask) return detail.sender + " · " + detail.ip + "\n" + detail.name + " · " + Sizes.bytes(detail.total);
         if (stage === "waiting") return detail.name + " · " + Sizes.bytes(detail.total);
         if (busy) return Sizes.bytes(detail.count) + " of " + Sizes.bytes(detail.total) + " · " + Sizes.bytes(detail.speed) + "/s";
@@ -106,7 +106,7 @@ Column {
     }
     function focusFirst() {
         if (!visible) return;
-        if (stage === "trust" || stage === "verify" || stage === "plugins") cancel.forceActiveFocus(Qt.TabFocusReason);
+        if (stage === "trust" || stage === "verify" || stage === "plugins" || saved) cancel.forceActiveFocus(Qt.TabFocusReason);
         else if (!nav.path.enter(true)) card.forceActiveFocus();
     }
     onStageChanged: if (stage) Qt.callLater(focusFirst)
@@ -225,7 +225,7 @@ Column {
             model: card.stage === "plugins" ? card.detail.items : []
             Ui.Button {
                 required property var modelData
-                text: (modelData.enabled ? "Disable " : "Enable ") + modelData.title
+                text: (modelData.enabled ? "Disable " : "Enable ") + modelData.title.toLowerCase()
                 enabled: !card.submitted
                 agentHidden: true
                 onClicked: card.answer(modelData.key)
@@ -266,6 +266,7 @@ Column {
         }
         Ui.Button {
             id: cancel
+            visible: !card.ask
             kind: "quiet"; text: card.terminal || card.ready || card.options ? "Done" : "Cancel"
             onClicked: card.closed()
         }

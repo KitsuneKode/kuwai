@@ -448,7 +448,7 @@ def kde(action):
 
 PLUGINS = {
     "kdeconnect_notifications": "Notifications and replies",
-    "kdeconnect_mpriscontrol": "Control desktop media",
+    "kdeconnect_mpriscontrol": "Desktop media controls",
     "kdeconnect_mprisremote": "Phone media",
     "kdeconnect_clipboard": "Clipboard sync",
     "kdeconnect_battery": "Battery",

@@ -209,6 +209,7 @@ Item {
             }];
         }
         if (isShelf) {
+            if (Saver.sessionAway || Notifs.sharing || Clipboard.recSince > 0) return [];
             const home = Quickshell.env("HOME") || "";
             return Island.shelfFiles.slice(0, 6).map(p => {
                 const clean = String(p || "").replace(/\/+$/, "");

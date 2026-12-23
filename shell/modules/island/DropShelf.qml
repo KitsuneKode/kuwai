@@ -35,7 +35,7 @@ Item {
     width: Math.min(parent ? parent.width - Theme.s4 : Theme.panelXL,
                     phase === "targets" ? Math.min(Theme.panelXL, Theme.sp(152) * tileCount + Theme.s3 * 2 + Theme.s2 * (tileCount - 1))
                     : talking ? Math.min(Theme.panelXL, Theme.sp(460)) : Math.min(Theme.panelS, Theme.sp(400)))
-    height: (phase === "targets" ? targetsRow.implicitHeight : talking ? phone.implicitHeight : contentCol.implicitHeight) + Theme.s3 * 2
+    height: (phase === "targets" ? targetsRow.implicitHeight : talking && phone ? phone.implicitHeight : contentCol.implicitHeight) + Theme.s3 * 2
     onBlockedChanged: if (blocked && open) close()
     z: 950
 
@@ -90,13 +90,13 @@ Item {
         phase = "kept";
     }
     function close() {
+        if (phone) phone.reset();
         phase = "";
-        phone.reset();
         dragPaths = [];
         stagedTarget = "";
         readText = "";
     }
-    function reopen() { if (files.length) phase = "kept"; }
+    function reopen() { if (files.length && !blocked) phase = "kept"; }
 
     property var readQueue: []
     property var readParts: []
@@ -221,12 +221,16 @@ Item {
     }
     Ui.MenuSurface { anchors.fill: parent; radius: Theme.r3 }
 
-    PhoneShare {
-        id: phone
+    readonly property var phone: phoneLoader.item
+    Loader {
+        id: phoneLoader
+        active: shelf.phase === "phone"
         visible: shelf.talking
         anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: Theme.s3; rightMargin: Theme.s3 }
-        onClosed: shelf.close()
-        onKept: paths => { shelf.close(); shelf.keep(paths); }
+        sourceComponent: PhoneShare {
+            onClosed: shelf.close()
+            onKept: paths => { shelf.close(); shelf.keep(paths); }
+        }
     }
     function kindIcon(p) {
         const k = DropShelfLogic.kindOf(p);
