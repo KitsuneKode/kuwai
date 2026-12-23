@@ -6,6 +6,7 @@ import qs.config
 import qs.components
 import qs.components.ui
 import qs.services
+import "panelSize.mjs" as PanelSize
 import "../../services/links.mjs" as Links
 import "../../services/calc.js" as Calc
 import "../../services/appmatch.mjs" as AppMatch
@@ -129,11 +130,11 @@ FocusScope {
     }
     property int current: 0
     readonly property int rowH: Theme.sp(50)
-    readonly property int maxRows: Math.max(3, Math.floor(350 / rowH))
+    readonly property int maxRows: PanelSize.launcherRows(rowH)
     readonly property int footH: Theme.sp(52) + (Settings.largerTargets ? Theme.s4 : 0)
 
     implicitWidth: Theme.panelM
-    implicitHeight: 64 + maxRows * rowH + footH
+    implicitHeight: PanelSize.launcherHeight(rowH, footH)
 
     function frecency(id) { return Island.frecency(id); }
     function used(id) { Island.used(id); }

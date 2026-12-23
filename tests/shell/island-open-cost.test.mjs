@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
+import * as PanelSize from "../../shell/modules/island/panelSize.mjs";
 import { functions } from '../helpers/qml.mjs';
 import { surface } from "../helpers/surfaces.mjs";
 
@@ -79,7 +80,7 @@ describe('a panel opens at its own size on the first frame', () => {
   const size = (width, height) => ({ width, height });
   function sizes(over = {}) {
     return functions('shell/modules/island/IslandBar.qml', ['knownPanelSize'], {
-      panelSizes: {}, Theme: { panelM: 640, sp: n => n }, maxWinW: 1120, maxWinH: 640, Qt: { size }, ...over,
+      PanelSize, panelSizes: {}, Theme: { panelM: 640, sp: n => n }, maxWinW: 1120, maxWinH: 640, Qt: { size }, ...over,
     });
   }
 
@@ -89,9 +90,11 @@ describe('a panel opens at its own size on the first frame', () => {
     expect(sizes({ maxWinW: 600, maxWinH: 400 }).knownPanelSize('launcher')).toEqual(size(560, 360));
     expect(launcher).toContain('implicitWidth: Theme.panelM');
     expect(launcher).toContain('readonly property int rowH: Theme.sp(50)');
-    expect(launcher).toContain('readonly property int maxRows: Math.max(3, Math.floor(350 / rowH))');
+    expect([50, 60, 100, 120].map(PanelSize.launcherRows)).toEqual([7, 5, 3, 3]);
     expect(launcher).toMatch(/readonly property int footH: Theme\.sp\(52\)/);
-    expect(launcher).toContain('implicitHeight: 64 + maxRows * rowH + footH');
+    expect(PanelSize.launcherHeight(60, 62)).toBe(426);
+    expect(PanelSize.launcherHeight(60, 78)).toBe(442);
+    expect(PanelSize.fit(442, 420)).toBe(380);
   });
 
   test('a panel seen before starts at its last size; one never seen keeps the old behaviour', () => {
