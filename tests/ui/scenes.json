@@ -218,6 +218,8 @@
   "agent-desktop.png": "copy:tests/ui/fixtures/agent-desktop.png", "walls/bright.jpg": "copy:tests/ui/fixtures/wall-bright.jpg",
   "face.png": "copy:tests/ui/fixtures/face-sample.png",
   "walls/night.jpg": "copy:tests/ui/fixtures/wall-night.jpg",
+  "walls/peaks.jpg": "copy:tests/ui/fixtures/wall-peaks.jpg",
+  "walls/peaks-front.png": "copy:tests/ui/fixtures/wall-peaks-front.png",
   "walls/busy.jpg": "copy:tests/ui/fixtures/wall-busy.jpg"
  },
  "light": [
