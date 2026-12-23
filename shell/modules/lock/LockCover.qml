@@ -8,6 +8,7 @@ Column {
     id: cover
     property var player: null
     property string art: ""
+    property color ink: "white"
     property real side: 320
     signal ended()
     function focusAt(i) { keys.focusAt(i); }
@@ -18,8 +19,8 @@ Column {
         anchors.horizontalCenter: parent.horizontalCenter
         width: cover.side; height: width
         radius: Theme.r4
-        color: Theme.wash(3)
-        Icon { anchors.centerIn: parent; visible: picture.status !== Image.Ready; name: "music-note"; size: Math.round(cover.side / 4); color: Qt.rgba(1, 1, 1, 0.72) }
+        color: Qt.alpha(cover.ink, 0.12)
+        Icon { anchors.centerIn: parent; visible: picture.status !== Image.Ready; name: "music-note"; size: Math.round(cover.side / 4); color: Qt.alpha(cover.ink, 0.72) }
         Image {
             id: picture
             anchors.fill: parent
@@ -40,7 +41,7 @@ Column {
             elide: Text.ElideRight
             text: cover.player ? Media.title(cover.player) || "Unknown" : ""
             size: Theme.tTitle1; weight: Theme.wSemibold
-            color: "white"
+            color: cover.ink
         }
         Label {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -50,13 +51,14 @@ Column {
             text: Media.byline(cover.player)
             visible: text !== ""
             size: Theme.tLockBody
-            color: Qt.rgba(1, 1, 1, 0.8)
+            color: cover.ink
         }
     }
     LockTransport {
         id: keys
         anchors.horizontalCenter: parent.horizontalCenter
         player: cover.player
+        ink: cover.ink
         keySize: 44
         spacing: Theme.s3
     }

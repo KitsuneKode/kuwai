@@ -6,6 +6,7 @@ import "lockKeys.mjs" as LockKeys
 Row {
     id: transport
     property var player: null
+    property color ink: "white"
     property real keySize: 34
     spacing: 2
     property bool keyed: false
@@ -44,7 +45,7 @@ Row {
             color: bArea.containsMouse ? Theme.wash(4) : "transparent"
             scale: bArea.pressed ? Theme.pressScaleSmall : 1
             Behavior on scale { NumberAnimation { duration: bArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-            Icon { anchors.centerIn: parent; color: "white"; name: b.g; style: "fill"; size: Theme.sp(transport.keySize * (b.big ? 0.65 : 0.5)) }
+            Icon { anchors.centerIn: parent; color: transport.ink; name: b.g; style: "fill"; size: Theme.sp(transport.keySize * (b.big ? 0.65 : 0.5)) }
             MouseArea { id: bArea; anchors.fill: parent; enabled: b.ok; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: b.press() }
             activeFocusOnTab: activeFocus || b.ok && b.index === transport.stop
             onActiveFocusChanged: { transport.keyed = activeFocus; if (activeFocus) transport.last = index; }

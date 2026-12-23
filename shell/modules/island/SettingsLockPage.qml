@@ -61,6 +61,11 @@ Column {
                     Item {
                         width: parent.width
                         height: small.height
+                        Accessible.role: Accessible.RadioButton
+                        Accessible.name: tile.modelData.label
+                        Accessible.description: tile.modelData.says
+                        Accessible.checked: tile.on
+                        Accessible.onPressAction: page.pick(tile.modelData.id)
                         LockPreview { id: small; width: parent.width; face: tile.modelData.id }
                         Rectangle {
                             anchors.fill: parent
@@ -74,11 +79,6 @@ Column {
                         MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: page.pick(tile.modelData.id) }
                     }
                     Label { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: tile.modelData.label; size: Theme.tSub; weight: tile.on ? Theme.wSemibold : Theme.wRegular; color: tile.on ? Theme.textPrimary : Theme.textSecondary }
-                    Accessible.role: Accessible.RadioButton
-                    Accessible.name: modelData.label
-                    Accessible.description: modelData.says
-                    Accessible.checked: on
-                    Accessible.onPressAction: page.pick(modelData.id)
                 }
             }
         }

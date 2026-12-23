@@ -50,9 +50,9 @@ describe("one source for every shortcut the shell names", () => {
     }
     const welcome = read("shell/modules/island/WelcomePanel.qml");
     expect(welcome).toContain("SM.ESSENTIALS.map(aid => ({ keys: KeyBinds.capsFor(aid)");
-    const settings = read("shell/modules/island/SettingsPanel.qml");
-    expect(settings).toContain('label: "Go to 1–10"');
-    expect(settings).toContain('KeyBinds.chordFor("SUPER+ALT+COMMA")');
+    const settings = read("shell/modules/island/SettingsDisplaysPage.qml");
+    expect(settings).toContain('label: "Keys for workspaces"');
+    expect(settings).toContain('KeyBinds.chordFor("SUPER+1")');
     expect(settings).not.toContain('"Super+1…9"');
     expect(ESSENTIALS.length).toBe(8);
     expect(CHIPS).toContain("Screens");

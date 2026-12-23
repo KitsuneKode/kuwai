@@ -14,7 +14,6 @@ ClippingRectangle {
     readonly property var full: Screens.screenNamed(screenName) || ({ width: 1920, height: 1080 })
     readonly property real shape: full.height / full.width
     readonly property real shrink: width / full.width
-    readonly property real crisp: Math.min(1, shrink * 4)
     readonly property string wall: Hyde.lockWallpaperFile || Hyde.wallpaperFor(screenName)
     height: Math.round(width * Math.min(0.62, shape))
     radius: Theme.r2
@@ -29,7 +28,6 @@ ClippingRectangle {
         layer.enabled: frame.visible
         layer.smooth: true
         layer.mipmap: true
-        layer.textureSize: Qt.size(Math.round(width * frame.crisp), Math.round(height * frame.crisp))
         sample: true
         detail: Math.min(1, frame.shrink * 1.5)
         chosen: frame.face

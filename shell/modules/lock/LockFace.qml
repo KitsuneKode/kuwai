@@ -100,7 +100,7 @@ Item {
         ink: face.ink
         want: ClockPalette.TARGET
         base: face.dim
-        area: Qt.rect(Math.min(face.clockX, dateLine.x), face.blockTop, Math.max(clock.width, dateLine.width, line.visible ? line.width : 0), face.blockFoot - face.blockTop)
+        area: Qt.rect(Math.min(face.clockX, dateLine.x), face.blockTop, Math.max(clock.width, dateLine.width, line.visible ? line.width : 0), (face.listening ? cards.y + cover.y + cover.height : face.blockFoot) - face.blockTop)
         opacity: 1 - face.u
     }
     WallTone {
@@ -213,6 +213,7 @@ Item {
                 player: face.listening ? heard.player : null
                 art: face.sample ? "" : Media.safeArt
                 side: Math.round(Math.min(face.height * 0.36, face.width * 0.6))
+                ink: face.ink
                 onEnded: face.ended()
             }
             LockMedia { id: media; anchors.horizontalCenter: parent.horizontalCenter; allowed: face.look.music === "on" && !face.listening; sample: face.sample; plate: face.plate; live: face.shown && face.awake && !face.sample; onEnded: face.ended() }

@@ -69,6 +69,14 @@ export function cells(z, width, height) {
 }
 
 /** @param {ArrayLike<number>} rgba @returns {number} */
+export function worst(rgba) {
+    const top = brightest(rgba);
+    let low = 1;
+    for (let i = 0; i + 2 < rgba.length; i += 4) low = Math.min(low, Math.max(rgba[i], rgba[i + 1], rgba[i + 2]) / 255);
+    return rgba.length && top - low > 0.2 ? Math.min(1, top + (top - low)) : top;
+}
+
+/** @param {ArrayLike<number>} rgba @returns {number} */
 export function brightest(rgba) {
     /** @type {number[]} */
     const tones = [];

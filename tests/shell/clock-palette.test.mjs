@@ -178,7 +178,7 @@ describe("the lock and login use it", () => {
     const e = schema.settings.find((/** @type {any} */ s) => s.key === "lockClockColor");
     expect(e.default).toBe("auto");
     expect(e.enum).toEqual(["auto", "theme", "crisp"]);
-    expect(e.section).toBe("saver");
+    expect(e.section).toBe("lock");
     expect(read("shell/config/Settings.qml")).toContain('readonly property string lockClockColor: value("lockClockColor")');
     const panel = surface("shell/modules/island/SettingsPanel.qml");
     expect(panel).toContain('key: "lockClockColor"');

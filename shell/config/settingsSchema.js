@@ -42,7 +42,6 @@ function rows(schema) {
     return result.filter(r => { const key = JSON.stringify([r.page,r.label,r.group]); if (seen.has(key)) return false; seen.add(key); return true; });
 }
 
-// The settings of a page ("" for every page) that aren't at their default: choices only, never a list or name someone built up.
 function changed(schema, overrides, page) {
     const own = overrides || {};
     return schema.settings.filter(e => !e.kept && (!page || e.section === page) && Object.prototype.hasOwnProperty.call(own, e.key)
