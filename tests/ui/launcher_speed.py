@@ -22,10 +22,10 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 
 
-def once(shell, palette, work):
+def once(shell, palette, work, fixture="launcher-speed.qml", text=None, screen="1100x700", seconds=100, extra=None):
     stage = work / "shell"
     shutil.copytree(shell, stage)
-    shutil.copyfile(HERE / "launcher-speed.qml", stage / "launcher-speed.qml")
+    (stage / fixture).write_text(text or (HERE / fixture).read_text())
     passwd = work / "passwd"
     passwd.write_text(f"tester:x:{os.getuid()}:{os.getgid()}::/home/test:/bin/sh\n")
     args = ["bwrap", "--unshare-all", "--die-with-parent", "--new-session", "--clearenv",
@@ -37,14 +37,14 @@ def once(shell, palette, work):
         args += ["--ro-bind", str(palette), "/app/palette.json"]
     env = dict(PATH="/usr/bin:/bin", HOME="/home/test", LANG="C.UTF-8", XDG_RUNTIME_DIR="/run/test", QT_QPA_PLATFORM="xcb",
                __EGL_VENDOR_LIBRARY_FILENAMES="/usr/share/glvnd/egl_vendor.d/50_mesa.json", __GLX_VENDOR_LIBRARY_NAME="mesa",
-               LIBGL_ALWAYS_SOFTWARE="true", DISPLAY=":99", KUWAI_ROOT="/app", KUWAI_REDUCE_MOTION="1")
+               LIBGL_ALWAYS_SOFTWARE="true", DISPLAY=":99", KUWAI_ROOT="/app", KUWAI_REDUCE_MOTION="1", **(extra or {}))
     for key, value in env.items():
         args += ["--setenv", key, value]
     args += ["sh", "-ec", "mkdir -m700 /home/test /run/test; mkdir -p /run/test/kuwai; mkdir -m1777 /tmp/.X11-unix; "
              "if [ -e /app/palette.json ]; then cp /app/palette.json /run/test/kuwai/palette.json; fi; "
-             "Xvfb :99 -screen 0 1100x700x24 -nolisten tcp 2>/dev/null & sleep .4; "
-             "exec dbus-run-session -- timeout 100 qs -p /app/shell/launcher-speed.qml"]
-    run = subprocess.run(args, capture_output=True, text=True, timeout=110)
+             "Xvfb :99 -screen 0 " + screen + "x24 -nolisten tcp 2>/dev/null & sleep .4; "
+             "exec dbus-run-session -- timeout " + str(seconds) + " qs -p /app/shell/" + fixture]
+    run = subprocess.run(args, capture_output=True, text=True, timeout=seconds + 10)
     return run.stdout + run.stderr
 
 

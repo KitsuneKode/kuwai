@@ -14,10 +14,12 @@ Singleton {
     property var entries: []
     property var own: []
     property var live: []
+    property string liveText: ""
     readonly property var index: SM.indexOf(entries)
     property string replaced: ""
     property bool loaded: false
     property bool failed: false
+    property string taken: ""
     property bool pinned: false
     property string error: ""
     property string editing: ""
@@ -47,11 +49,13 @@ Singleton {
     function chordFor(aid, fallback) { return capsFor(aid, fallback).join("+"); }
     function takePalette(text) {
         if (pinned) return false;
+        if (loaded && !failed && text === taken) return true;
         let got = null;
         try { got = JSON.parse(text); } catch (e) { return false; }
         if (!Array.isArray(got)) return false;
         entries = got.filter(e => e && e.kind === "bind" && e.aid);
         own = got.filter(e => e && e.kind === "own" && e.target);
+        taken = text;
         failed = false;
         loaded = true;
         return true;
@@ -119,6 +123,8 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: {
                 if (root.pinned) return;
+                if (text === root.liveText) return;
+                root.liveText = text;
                 try { root.live = JSON.parse(text); } catch (e) { root.live = []; }
             }
         }

@@ -20,28 +20,10 @@ Column {
     property Item returnTo: null
     property string returnAid: ""
     property Item typeTarget: field
-    function stopIn(it) {
-        for (const c of it.children) {
-            if (!c.visible || c.enabled === false) continue;
-            if (c.activeFocusOnTab) return c;
-            const d = page.stopIn(c);
-            if (d) return d;
-        }
-        return null;
-    }
-    function rowWhere(test, it) {
-        for (const c of it.children) {
-            if (c.entry !== undefined && c.entry && test(c)) return c;
-            const d = page.rowWhere(test, c);
-            if (d) return d;
-        }
-        return null;
-    }
+    property RowWindow rows: RowWindow { scope: page; live: page.visible }
     function focusRow(test) {
-        const row = page.rowWhere(test, page);
-        const stop = row ? page.stopIn(row) : null;
-        if (stop) stop.forceActiveFocus(Qt.TabFocusReason);
-        return !!stop;
+        const row = page.rows.held.rows.find(test);
+        return !!row && row.enter();
     }
     function settle() {
         if (page.returnAid) { const aid = page.returnAid; page.returnAid = ""; page.focusRow(r => r.entry.aid === aid); }
@@ -230,63 +212,73 @@ Column {
     }
 
     Repeater {
-        model: page.groups
+        model: ScriptModel { values: page.groups; objectProp: "group" }
         SettingsGroup {
             id: grp
             required property var modelData
             title: modelData.group
             Repeater {
-                model: grp.modelData.items
-                ShortcutRow {
+                model: ScriptModel { values: grp.modelData.items; objectProp: "aid" }
+                LazyRow {
                     id: r
                     required property var modelData
+                    readonly property var entry: modelData
                     readonly property bool on: KeyBinds.editing === modelData.aid
-                    entry: modelData
-                    target: page.jumped !== "" && page.filter === page.jumped && String(modelData.text || "").toLowerCase() === page.jumped.toLowerCase()
-                    label: modelData.text
-                    detail: page.rowDetail(modelData)
-                    Repeater {
-                        model: r.on ? (KeyBinds.pending ? KC.caps(KeyBinds.pending.keys) : []) : KC.caps(r.modelData.keys)
-                        KeyCap { required property var modelData; text: modelData }
-                    }
-                    Label {
-                        visible: r.on && !KeyBinds.pending
-                        text: "…"
-                        size: Theme.tBody
-                        color: Theme.textTertiary
-                    }
-                    Loader {
-                        active: r.on
-                        visible: active
-                        sourceComponent: RowLayout {
-                            spacing: Theme.s1
-                            Button { height: Theme.sp(30); size: Theme.tSub; primary: true; enabled: KeyBinds.canSave; text: KeyBinds.clash && KeyBinds.clash.kind === "kuwai" ? "Replace" : "Save"; onClicked: page.save() }
-                            Button { visible: !!r.modelData.keys && r.modelData.text !== "Lock"; height: Theme.sp(30); size: Theme.tSub; kind: "quiet"; text: "None"; onClicked: page.none() }
-                            Button { height: Theme.sp(30); size: Theme.tSub; kind: "quiet"; text: "Cancel"; onClicked: page.stop(true) }
+                    readonly property bool target: page.jumped !== "" && page.filter === page.jumped && String(modelData.text || "").toLowerCase() === page.jumped.toLowerCase()
+                    window: page.rows
+                    keep: on
+                    stops: !modelData.fixed
+                    name: modelData.text
+                    description: page.rowDetail(modelData)
+                    row: ShortcutRow {
+                        entry: r.modelData
+                        first: r.Positioner.isFirstItem
+                        target: r.target
+                        label: r.name
+                        detail: r.description
+                        Repeater {
+                            model: r.on ? (KeyBinds.pending ? KC.caps(KeyBinds.pending.keys) : []) : KC.caps(r.modelData.keys)
+                            KeyCap { required property var modelData; text: modelData }
                         }
-                    }
-                    Loader {
-                        active: !r.modelData.fixed
-                        visible: active && !r.on
-                        sourceComponent: RowLayout {
-                            spacing: Theme.s1
-                            Button {
-                                id: change
-                                height: Theme.sp(30); size: Theme.tSub; kind: "secondary"
-                                text: r.modelData.keys ? "Change" : "Set"
-                                label: (r.modelData.keys ? "Change the shortcut for " : "Set a shortcut for ") + r.modelData.text
-                                enabled: !KeyBinds.busy
-                                onClicked: page.edit(r.modelData, change)
+                        Label {
+                            visible: r.on && !KeyBinds.pending
+                            text: "…"
+                            size: Theme.tBody
+                            color: Theme.textTertiary
+                        }
+                        Loader {
+                            active: r.on
+                            visible: active
+                            sourceComponent: RowLayout {
+                                spacing: Theme.s1
+                                Button { height: Theme.sp(30); size: Theme.tSub; primary: true; enabled: KeyBinds.canSave; text: KeyBinds.clash && KeyBinds.clash.kind === "kuwai" ? "Replace" : "Save"; onClicked: page.save() }
+                                Button { visible: !!r.modelData.keys && r.modelData.text !== "Lock"; height: Theme.sp(30); size: Theme.tSub; kind: "quiet"; text: "None"; onClicked: page.none() }
+                                Button { height: Theme.sp(30); size: Theme.tSub; kind: "quiet"; text: "Cancel"; onClicked: page.stop(true) }
                             }
-                            Loader {
-                                active: !!r.modelData.custom
-                                visible: active
-                                sourceComponent: Button {
-                                    height: Theme.sp(30); size: Theme.tSub; kind: "quiet"
-                                    text: "Default"
-                                    label: "Default shortcut for " + r.modelData.text
+                        }
+                        Loader {
+                            active: !r.modelData.fixed
+                            visible: active && !r.on
+                            sourceComponent: RowLayout {
+                                spacing: Theme.s1
+                                Button {
+                                    id: change
+                                    height: Theme.sp(30); size: Theme.tSub; kind: "secondary"
+                                    text: r.modelData.keys ? "Change" : "Set"
+                                    label: (r.modelData.keys ? "Change the shortcut for " : "Set a shortcut for ") + r.modelData.text
                                     enabled: !KeyBinds.busy
-                                    onClicked: { page.returnAid = r.modelData.aid; KeyBinds.reset(r.modelData); }
+                                    onClicked: page.edit(r.modelData, change)
+                                }
+                                Loader {
+                                    active: !!r.modelData.custom
+                                    visible: active
+                                    sourceComponent: Button {
+                                        height: Theme.sp(30); size: Theme.tSub; kind: "quiet"
+                                        text: "Default"
+                                        label: "Default shortcut for " + r.modelData.text
+                                        enabled: !KeyBinds.busy
+                                        onClicked: { page.returnAid = r.modelData.aid; KeyBinds.reset(r.modelData); }
+                                    }
                                 }
                             }
                         }
@@ -301,6 +293,7 @@ Column {
         property string label
         property string detail
         property var entry: null
+        property bool first: false
         property bool found: false
         property bool target: false
         property real pulseK: 0
@@ -322,7 +315,7 @@ Column {
             Behavior on opacity { NumberAnimation { duration: Theme.colorMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
         }
         Rectangle {
-            visible: !sr.Positioner.isFirstItem
+            visible: !sr.first
             x: txt.x; width: parent.width - x; height: 1
             color: Theme.wash(1)
         }

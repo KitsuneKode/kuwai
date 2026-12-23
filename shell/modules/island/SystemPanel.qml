@@ -94,7 +94,8 @@ FocusScope {
     implicitWidth: Theme.panelM
     implicitHeight: col.implicitHeight + Theme.s4 + Theme.s5
 
-    Component.onCompleted: { showDisks = showDisks || (Alerts.active.length > 0 && !!Alerts.active[0].disk); SystemStats.watch(); takeIslandTab(); if (Battery.present) Battery.readLimit(); }
+    Component.onCompleted: { showDisks = showDisks || (Alerts.active.length > 0 && !!Alerts.active[0].disk); SystemStats.watch(); takeIslandTab(); placed = true; if (Battery.present) Battery.readLimit(); }
+    property bool placed: false
     property bool showDisks: false
     function openCaches(how) {
         if (Island.panel === "system") {
@@ -223,8 +224,7 @@ FocusScope {
     }
     function rateOr(series, rate) { return series.length ? Stats.formatRate(rate) : "–"; }
     function toStorage() {
-        if (!storageCard.visible) return;
-        readings.contentY = Math.max(0, Math.min(storageCard.y - Theme.sp(Theme.s3), readings.contentHeight - readings.height));
+        if (readingsBox.item) readingsBox.item.toStorage();
     }
     readonly property real ceiling: Math.min(640, Theme.screenSize(Screen, "height", 1080) - 24) - 40 - Theme.sp(34)
     readonly property real overviewRoom: Math.min(Island.room(inStrip), Theme.screenSize(Screen, "height", 1080) - 64)
@@ -463,10 +463,16 @@ FocusScope {
         // switches under them never leave the panel. (Memory by app made the
         // column taller than the island's ceiling: on a 1080-high screen the
         // four switches were cut off at the bottom edge, seen 2026-11-17.)
-        Item {
-          visible: sys.resting
+        OnceLoader {
+          id: readingsBox
+          wanted: sys.placed && sys.resting
           width: parent.width
-          height: readings.height
+          sourceComponent: Item {
+          implicitHeight: readings.height
+          function toStorage() {
+              if (!storageCard.visible) return;
+              readings.contentY = Math.max(0, Math.min(storageCard.y - Theme.sp(Theme.s3), readings.contentHeight - readings.height));
+          }
         Flickable {
             id: readings
             width: parent.width
@@ -846,6 +852,7 @@ FocusScope {
         }   // readings
         ScrollFade { flickable: readings; reach: Theme.sp(24) }
         ScrollHint { flickable: readings; anchors { right: parent.right; top: parent.top; bottom: parent.bottom; rightMargin: -10 } }
+        }
         }
 
         // ── Game mode, and the rest of the switches where they live ──────

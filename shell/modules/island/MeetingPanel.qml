@@ -600,50 +600,56 @@ FocusScope {
             text: "The transcript is hidden while you share your screen."
             size: Theme.tFootnote; color: Theme.textTertiary
         }
+        RowWindow { id: near; scope: tr }
         Repeater {
-            model: tr.hidden ? [] : tr.segments
-            Item {
+            model: ScriptModel { values: tr.hidden ? [] : tr.segments; objectProp: "id" }
+            LazyRow {
                 id: seg
                 required property var modelData
                 readonly property bool marked: !!modelData.note && !!modelData.note.highlight
-                width: tr.width
-                height: said.implicitHeight
-                Rectangle {
-                    visible: seg.marked
-                    x: -Theme.s2; y: -Theme.s1
-                    width: parent.width + 2 * Theme.s2; height: parent.height + 2 * Theme.s1
-                    radius: Theme.r1
-                    color: Theme.tint(Theme.yellow, Theme.tintNotice)
-                }
-                Column {
-                    id: said
-                    width: parent.width
-                    spacing: Theme.s1
-                    Row {
-                        spacing: Theme.s2
-                        Label {
-                            width: Math.min(implicitWidth, tr.width - when.implicitWidth - Theme.s2)
-                            elide: Text.ElideRight
-                            text: seg.modelData.who
-                            size: Theme.tFootnote; weight: Theme.wSemibold
-                            color: seg.modelData.you ? Theme.textPrimary : Theme.textSecondary
-                        }
-                        Label {
-                            id: when
-                            text: Meeting.stamp(seg.modelData.start)
-                            size: Theme.tFootnote; color: Theme.textTertiary
-                            tabular: true
-                        }
+                window: near
+                stops: false
+                name: modelData.who + ", " + Meeting.stamp(modelData.start) + (marked ? ", highlighted" : "") + ": " + modelData.text
+                row: Item {
+                    width: tr.width
+                    height: said.implicitHeight
+                    Rectangle {
+                        visible: seg.marked
+                        x: -Theme.s2; y: -Theme.s1
+                        width: parent.width + 2 * Theme.s2; height: parent.height + 2 * Theme.s1
+                        radius: Theme.r1
+                        color: Theme.tint(Theme.yellow, Theme.tintNotice)
                     }
-                    Label {
+                    Column {
+                        id: said
                         width: parent.width
-                        wrapMode: Text.Wrap
-                        text: seg.modelData.text
-                        size: Theme.tSub
+                        spacing: Theme.s1
+                        Row {
+                            spacing: Theme.s2
+                            Label {
+                                width: Math.min(implicitWidth, tr.width - when.implicitWidth - Theme.s2)
+                                elide: Text.ElideRight
+                                text: seg.modelData.who
+                                size: Theme.tFootnote; weight: Theme.wSemibold
+                                color: seg.modelData.you ? Theme.textPrimary : Theme.textSecondary
+                            }
+                            Label {
+                                id: when
+                                text: Meeting.stamp(seg.modelData.start)
+                                size: Theme.tFootnote; color: Theme.textTertiary
+                                tabular: true
+                            }
+                        }
+                        Label {
+                            width: parent.width
+                            wrapMode: Text.Wrap
+                            text: seg.modelData.text
+                            size: Theme.tSub
+                        }
                     }
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: seg.name
                 }
-                Accessible.role: Accessible.StaticText
-                Accessible.name: seg.modelData.who + ", " + Meeting.stamp(seg.modelData.start) + (seg.marked ? ", highlighted" : "") + ": " + seg.modelData.text
             }
         }
         Label {
