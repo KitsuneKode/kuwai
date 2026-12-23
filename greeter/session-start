@@ -1,4 +1,18 @@
-#!/bin/sh
+#!/usr/bin/env bash
+say() {
+    printf 'kuwai locked start: %s\n' "$*" >&2
+    if command -v systemd-cat >/dev/null 2>&1 && [ -S /run/systemd/journal/stdout ]; then
+        printf '%s\n' "$*" | systemd-cat -t kuwai-locked-start
+    fi
+}
+
+if [ "${1:-}" = --locker ]; then
+    [ -p "${KUWAI_LOCKED_START:-}" ] || exit 1
+    printf 'locker\n' 1<>"$KUWAI_LOCKED_START"
+    exit
+fi
+LOCKED=0
+[ "${1:-}" != --locked ] || LOCKED=1
 [ -t 1 ] && printf '\033[2J\033[3J\033[H\033[?25l'
 if command -v systemd-cat >/dev/null 2>&1 && [ -S /run/systemd/journal/stdout ]; then
     printf 'kuwai-handoff %s user-session-exec\n' "${KUWAI_HANDOFF_ID:-unknown}" | systemd-cat -t kuwai-session
@@ -25,7 +39,7 @@ load_locale() {
 }
 load_locale
 
-if [ -x /usr/local/bin/kuwai-session ]; then
+if [ $LOCKED = 0 ] && [ -x /usr/local/bin/kuwai-session ]; then
     exec /usr/local/bin/kuwai-session
 fi
 
@@ -34,6 +48,7 @@ entry=$cfg/kuwai/hypr/hyprland.lua
 [ -f "$entry" ] || entry=$cfg/hypr/hyprland.lua
 set --
 if [ -f "$entry" ]; then set -- --config "$entry"; fi
+if [ $LOCKED = 1 ]; then set -- "$@" --locked-cmd "$(readlink -f -- "$0") --locker"; fi
 if command -v start-hyprland >/dev/null 2>&1; then
     if [ "$#" -gt 0 ]; then set -- -- "$@"; fi
     set -- start-hyprland "$@"
@@ -41,6 +56,85 @@ else
     set -- Hyprland "$@"
 fi
 if command -v systemd-cat >/dev/null 2>&1 && [ -S /run/systemd/journal/stdout ]; then
-    exec systemd-cat -t kuwai-session "$@"
+    set -- systemd-cat -t kuwai-session "$@"
 fi
-exec "$@"
+[ $LOCKED = 1 ] || exec "$@"
+
+FAILED=${XDG_STATE_HOME:-$HOME/.local/state}/kuwai/locked-start.failed
+RUN=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/kuwai
+FIFO=$RUN/locked-start
+LIMIT=${KUWAI_LOCKED_START_LIMIT:-30}
+pid=
+tty=
+watch=
+
+note() { printf '%s %s\n' "$(date -Iseconds)" "$*" >"$FAILED" && sync -- "$FAILED"; }
+
+end_session() {
+    [ -n "$pid" ] || return 0
+    kill -TERM "$pid" 2>/dev/null
+    for _ in {1..30}; do
+        kill -0 "$pid" 2>/dev/null || break
+        sleep 0.1
+    done
+    kill -KILL "$pid" 2>/dev/null
+    wait "$pid" 2>/dev/null
+    pid=
+    timeout -k 1s 5s systemctl --user stop kuwai-shell.service kuwai-shell-broken.service 2>/dev/null
+}
+
+leave() {
+    end_session
+    [ -z "$watch" ] || kill "$watch" 2>/dev/null
+    rm -f -- "$FIFO"
+    [ -z "$tty" ] || stty "$tty" <&3
+}
+
+give_up() {
+    say "$1; the login screen takes over"
+    note "$1"
+    exit 0
+}
+
+if [ -e "$FAILED" ]; then
+    say "skipped: an earlier one didn't work ($(head -c 200 -- "$FAILED")). To try again: kuwai greeter locked retry"
+    exit 0
+fi
+[ -f "$entry" ] || { say "skipped: there is no kuwai config for $(id -un)"; exit 0; }
+[ "$(id -u)" != 0 ] || { say "skipped: never as root"; exit 0; }
+mkdir -p -- "${FAILED%/*}" && { [ -d "$RUN" ] || mkdir -m 700 -- "$RUN"; } && note "the start didn't finish" \
+    || { say "skipped: can't write ${FAILED%/*}"; exit 0; }
+exec 3<&0
+trap leave EXIT
+trap 'exit 1' HUP INT TERM
+rm -f -- "$FIFO"
+mkfifo -m 600 -- "$FIFO" && exec 4<>"$FIFO" || give_up "can't make $FIFO"
+if tty=$(stty -g <&3 2>/dev/null); then stty -isig -echo <&3; else tty=; fi
+export KUWAI_LOCKED_START=$FIFO
+setpriv --pdeathsig TERM -- "$@" <&3 3<&- 4<&- &
+pid=$!
+
+phase=starting
+while [ $phase != open ]; do
+    word=
+    read -r -t 1 -u 4 word
+    case $phase:$word in
+        starting:locker) phase=claiming ;;
+        claiming:secure) phase=locked; rm -f -- "$FAILED" ;;
+        locked:unlocked) phase=open ;;
+        claiming:locker | locked:locker) give_up "Hyprland stopped behind the lock" ;;
+        claiming:lost | locked:lost) give_up "the lock screen couldn't be kept up" ;;
+    esac
+    alive=1
+    kill -0 "$pid" 2>/dev/null || alive=0
+    case $phase in
+        starting | claiming)
+            [ $alive = 1 ] || { pid=; give_up "Hyprland ended before the lock screen was up"; }
+            [ $SECONDS -lt "$LIMIT" ] || give_up "no lock screen after $LIMIT seconds" ;;
+        *) [ $alive = 1 ] || { pid=; exit 0; } ;;
+    esac
+done
+grep -m1 -qx locker <&4 &
+watch=$!
+wait -n "$pid" "$watch"
+if ! kill -0 "$pid" 2>/dev/null; then pid=; else say "Hyprland stopped and came back locked with nothing to unlock it; the login screen takes over"; fi
