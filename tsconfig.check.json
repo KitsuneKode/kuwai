@@ -34,6 +34,7 @@
     "shell/modules/lock/greeterLook.mjs",
     "shell/modules/lock/lockCues.mjs",
     "shell/modules/lock/lockKeys.mjs",
+    "shell/services/liveThings.mjs",
     "shell/services/powerActions.mjs",
     "shell/modules/lock/lockSharp.mjs",
     "shell/modules/notes/blocks.mjs",
