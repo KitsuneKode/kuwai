@@ -77,13 +77,18 @@ export function endingOf(o) {
     if (!r.ok || r.unknown) return {
         ok: false,
         title: (o.change.op === "add" ? "Couldn’t install " : "Couldn’t remove ") + o.name,
-        sub: r.unknown ? "It stopped before it finished" : o.error || r.reason || "Open Updates for details",
+        sub: r.unknown ? "It stopped before it finished" : brief(o.error) || brief(r.reason) || "Details say why, and what to try",
         act: "details"
     };
     if (o.change.op === "remove") return { ok: true, title: o.name + " removed", sub: "Your own files weren’t touched", act: "done" };
     const installed = "Installed" + (o.size ? " · " + o.size : "");
     return o.openable ? { ok: true, title: o.name + " is ready", sub: installed, act: "open" }
         : { ok: true, title: o.name + " installed", sub: o.size || "Ready to use", act: "done" };
+}
+
+/** @param {string | undefined} s */
+function brief(s) {
+    return s && s.length <= 48 && !/\blog\b/.test(s) ? s : "";
 }
 
 /** @param {string} s */

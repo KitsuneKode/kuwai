@@ -56,7 +56,7 @@ Singleton {
     }
     Process {
         id: graphicsProc
-        command: [root.pollBin, "--gpu"]
+        command: ["setpriv", "--pdeathsig", "KILL", "--", root.pollBin, "--gpu"]
         stdout: SplitParser { onRead: line => root.tell(line) }
     }
 

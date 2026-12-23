@@ -67,7 +67,7 @@ export function jumpable(item) {
 /** @param {string} text @param {number} index @param {boolean} critical @returns {boolean} */
 function emphatic(text, index, critical) {
     if (critical && index === 0) return true;
-    return /^(allow|approve|accept|yes|confirm|ok|join|answer|install|update|restart now|stop)\b/.test(String(text || "").trim().toLowerCase());
+    return /^(allow|approve|accept|yes|confirm|ok|join|answer|install|update|restart now|stop|reopen|find out why)\b/.test(String(text || "").trim().toLowerCase());
 }
 
 /** @param {Openable | null | undefined} item @returns {Primary} */

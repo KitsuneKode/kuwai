@@ -53,7 +53,7 @@ Flickable {
                     wrapMode: !Updates.running && Updates.runError ? Text.Wrap : Text.NoWrap
                     maximumLineCount: !Updates.running && Updates.runError ? 3 : 1
                     elide: Text.ElideRight
-                    text: Updates.running ? Updates.phaseLabel
+                    text: Updates.running ? (Updates.app.doing ? Updates.app.stage : Updates.phaseLabel)
                         : Updates.runError || (runCol.res && !runCol.res.ok && runCol.res.reason ? runCol.res.reason : "") || (runCol.res ? [runCol.res.repo ? "Arch packages updated" : "", runCol.res.installed && runCol.res.installed.length ? runCol.res.installed.length + " AUR installed" : "",
                                                              runCol.res.added && runCol.res.added.length ? runCol.res.added.join(", ") + " installed" : "",
                                                              runCol.res.removed && runCol.res.removed.length ? runCol.res.removed.join(", ") + " removed" : ""].filter(x => x).join(" · ") : "")

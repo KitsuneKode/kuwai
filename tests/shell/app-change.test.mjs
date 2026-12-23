@@ -51,6 +51,7 @@ test("the ending says what happened and offers the one next step", () => {
   expect(endingOf({ change, name, openable: true, result: { ok: true }, size: "82 MB" })).toEqual({ ok: true, title: "OBS Studio is ready", sub: "Installed · 82 MB", act: "open" });
   expect(endingOf({ change, name, openable: false, result: { ok: true } }).act).toBe("done");
   expect(endingOf({ change, name, openable: true, result: { ok: false, reason: "No space" } })).toEqual({ ok: false, title: "Couldn’t install OBS Studio", sub: "No space", act: "details" });
+  expect(endingOf({ change, name, openable: true, result: { ok: false }, error: "obs-studio wasn't installed (see the log). If it couldn't be downloaded, update first." }).sub).toBe("Details say why, and what to try");
   expect(endingOf({ change, name, openable: true, result: { ok: true, unknown: true } }).ok).toBe(false);
   expect(endingOf({ change: { op: "remove", ids: ["x"] }, name, openable: false, result: { ok: true } }).title).toBe("OBS Studio removed");
   expect(endingOf({ change, name, openable: false, result: null }).ok).toBe(false);
