@@ -186,25 +186,6 @@ describe("the row filter", () => {
     expect(F.matches(["next dev"], "vite")).toBe(false);
     expect(F.matches(["anything"], "   ")).toBe(true);
   });
-  test("apps match by name, command and id, never by the scope or a reverse-domain prefix", () => {
-    const t3 = { label: "T3 Code", main: "t3code", id: "com.t3tools.T3Code", unit: "app-com.t3tools.T3Code-4102.scope" };
-    const zen = { label: "Zen", main: "zen-bin", id: "zen-browser", unit: "app-Hyprland-zen-4101.scope" };
-    const rows = { t3, zen };
-    expect(F.pick(["t3", "zen"], rows, "scope", F.activityFields)).toEqual([]);
-    expect(F.pick(["t3", "zen"], rows, "com", F.activityFields)).toEqual([]);
-    expect(F.pick(["t3", "zen"], rows, "browser", F.activityFields)).toEqual(["zen"]);
-    expect(F.pick(["t3", "zen"], rows, "t3", F.activityFields)).toEqual(["t3"]);
-  });
-  test("ports match by number, host, project and the program", () => {
-    const rows = {
-      a: { title: "marketplace", proc: "node", what: "next dev", project: "marketplace", port: 3000, host: "127.0.0.1" },
-      b: { title: "portfolio", proc: "bun", what: "vite dev", project: "portfolio", port: 5173, host: "192.168.1.20" },
-    };
-    expect(F.pick(["a", "b"], rows, ":5173", F.portFields)).toEqual(["b"]);
-    expect(F.pick(["a", "b"], rows, "192.168", F.portFields)).toEqual(["b"]);
-    expect(F.pick(["a", "b"], rows, "node", F.portFields)).toEqual(["a"]);
-    expect(F.pick(["a", "b"], rows, "", F.portFields)).toEqual(["a", "b"]);
-  });
   test("a printable key starts it; / and Ctrl+F open it; modifiers and whitespace don't", () => {
     const k = (text, o = {}) => F.starts({ text, ctrl: false, alt: false, meta: false, f: false, ...o });
     expect([k("z"), k("Z"), k("3"), k(":")]).toEqual(["type", "type", "type", "type"]);
@@ -216,14 +197,11 @@ describe("the row filter", () => {
     expect(F.countText(41, 41, "", "app", "apps")).toBe("41 apps");
     expect(F.countText(1, 1, "", "port", "ports")).toBe("1 port");
   });
-  test("both lists filter in place in the header row and reset when they close", () => {
-    for (const [file, svc] of [["ActivityView.qml", "Activity"], ["PortsView.qml", "Ports"]]) {
-      const v = read("shell/modules/island/" + file);
-      expect(v).toContain("Ui.SearchField {");
-      expect(v).toContain("height: parent.height");
-      expect(v).toContain(svc + '.setFilter("")');
-      expect(v).toContain("F.starts(");
-      expect(v).toContain("text: " + svc + ".countText");
-    }
+  test("the list filters in place in the header row, and starts clean the next time", () => {
+    const v = read("shell/modules/island/RunningView.qml");
+    expect(v).toContain("Ui.SearchField {");
+    expect(v).toContain("height: parent.height");
+    expect(v).toContain("F.starts(");
+    expect(read("shell/services/Running.qml")).toMatch(/function leave\(ticket\) \{[^}]*filter = "";/);
   });
 });

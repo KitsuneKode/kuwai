@@ -3,9 +3,7 @@ import Quickshell
 import Quickshell.Io
 import qs.config
 import qs.services
-import "../../services/procrows.mjs" as ProcRows
 import "../../services/calc.js" as Calc
-import "../../services/appmatch.mjs" as AppMatch
 import "../../services/appChange.mjs" as Change
 import "../../services/sizes.mjs" as Sizes
 
@@ -72,22 +70,6 @@ Item {
         command: ["sh", "-c", "mkdir -p \"$(dirname \"$1\")\" && curl -sf --max-time 6 --max-filesize 512K --proto =https https://open.er-api.com/v6/latest/USD -o \"$1.tmp\" && mv -f \"$1.tmp\" \"$1\"", "sh", sources.fxPath]
     }
     property alias fetching: fxFetch.running
-    property var iconMemo: ({})
-    function procIcon(p) {
-        const logo = ProcRows.logo(ProcRows.title(p)) || ProcRows.logo(p.exe || p.name);
-        if (logo) return String(Qt.resolvedUrl("../../assets/" + logo));
-        for (const k of ProcRows.iconKeys(p)) {
-            if (!(k in iconMemo)) {
-                const e = DesktopEntries.heuristicLookup(k);
-                iconMemo[k] = e && e.icon && ProcRows.sameApp(AppMatch.entryKeys(e), k) ? e.icon : NotifAdapters.iconSource(k.toLowerCase()) ? k.toLowerCase() : "";
-            }
-            if (iconMemo[k]) return iconMemo[k];
-        }
-        return "";
-    }
-    function procRow(p) {
-        return { kind: "proc", proc: p, name: ProcRows.title(p), sub: ProcRows.sub(p), icon: procIcon(p), mark: ProcRows.mark(p), end: ProcRows.endKind(p) };
-    }
     readonly property var calc: {
         const q = launcher.query.trim().replace(/×/g, "*").replace(/÷/g, "/").replace(/,/g, ".");
         if (!/^[\d\s+\-*/().%^]+$/.test(q) || !/\d/.test(q) || !/[+\-*/%^]/.test(q)) return null;
@@ -211,53 +193,5 @@ Item {
                 launcher.extLoaded = true;
             }
         }
-    }
-    property Timer procSoon: Timer { interval: 180; onTriggered: procs.refresh() }
-    Timer { interval: 2500; repeat: true; running: launcher.showing && launcher.procMode && !launcher.procStaged && !launcher.holding && !procEnd.running; onTriggered: procs.refresh() }
-    property Process procs: Process {
-        property string requested: ""
-        function refresh() {
-            if (!launcher.showing || !launcher.procMode || launcher.procStaged || launcher.holding) return;
-            if (running) { procSoon.restart(); return; }
-            requested = launcher.procQuery;
-            command = [Paths.bin + "/kuwai-procs", requested];
-            running = true;
-        }
-        stdout: StdioCollector {
-            onStreamFinished: {
-                if (launcher.procStaged || !launcher.showing || !launcher.procMode || launcher.holding || procs.requested !== launcher.procQuery) return;
-                try { launcher.procHits = JSON.parse(text) || []; } catch (e) { launcher.procHits = []; }
-                launcher.procLoaded = true;
-            }
-        }
-    }
-    property Process procEnd: Process {
-        property string who: ""
-        stdout: StdioCollector {
-            onStreamFinished: {
-                let r = {};
-                try { r = JSON.parse(text); } catch (e) {}
-                const why = String(r.why || "");
-                launcher.procNote = r.ok && r.gone !== false ? "Ended " + procEnd.who
-                    : r.ok ? procEnd.who + " is still running · hold Ctrl+↵ to force"
-                    : "Couldn't end " + procEnd.who + (/session/.test(why) ? " · your session needs it" : /not yours/.test(why) ? " · it isn't yours"
-                        : /another one|already/.test(why) ? " · it already ended" : /launcher/.test(why) ? " · it runs this launcher" : "");
-                procSoon.restart();
-            }
-        }
-    }
-    function endProc(r, force, held) {
-        if (!r || r.kind !== "proc" || procEnd.running) return;
-        const p = r.proc, how = ProcRows.endKind(p);
-        if (how === "none") {
-            const note = r.name + (p.protected ? " · your session needs it" : p.pid ? " · it isn't yours" : " · its owner is hidden");
-            if (launcher.procNote === note) launcher.say(note); else launcher.procNote = note;
-            return;
-        }
-        if ((how === "hold" || force) && !held) return;
-        procEnd.who = r.name;
-        launcher.endedPid = p.pid;
-        procEnd.command = [Paths.bin + "/kuwai-procs", "--end", String(p.pid)].concat(p.start ? ["--start", String(p.start)] : []).concat(force ? ["--force"] : []);
-        procEnd.running = true;
     }
 }

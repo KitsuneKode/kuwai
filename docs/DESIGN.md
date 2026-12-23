@@ -324,27 +324,23 @@ came from.
 - The shelf grows with Text size (cards, rows, footer: `Theme.sp`); it is
   rehearsed at 100, 120 and 200 % like every other surface.
 
-## Processes and ports (the launcher's `!`)
+## What's running (System › Activity and Ports, the launcher's `!`)
 
-`! ` lists what you'd most likely end, in that order: something busy, then a
-server holding a port, then the biggest. An app of many processes is one row
-(Zen, T3 Code: ending it closes the app). The system's own (another user's,
-the session's, your manager's services) come last under **System**, never at
-the top. `! 3000` or `kill 3000` is what listens on a port.
+One list wherever it is shown: `modules/island/RunningView.qml` on
+`services/Running.qml`, read by `bin/kuwai-activity` only while a surface shows
+it, and stopped only through `bin/kuwai-procs`. `! 3000` or `kill 3000` is what
+uses a port. Why it is so, every state and every key: `docs/design/PROCESSES.md`.
 
-- **Icons:** an app's own icon from its desktop entry or the icon theme (a
-  terminal shows the program running in it: nvim's mark, not Kitty's), else
-  a mark for what it is: a globe for a server, a terminal, a gear for the
-  system's, a chip for anything else (`services/procrows.mjs`).
-- **Words:** the name, then its ports, CPU while it works, memory, and whose
-  it is when not yours. No pid on the row (the stop logic still pins it).
-- **Ending:** one ↵ ends a process of yours (SIGTERM). A whole app or one of
-  your services is **Hold to end** (`HoldPill`, `Theme.holdMs`, the approvals'
-  gesture); a force quit (Ctrl+↵) is always held. Another user's, the
-  session's or the launcher's own show a lock and are not offered. After an
-  end nothing is chosen until you move, so a second ↵ can't end the next row.
-  `bin/kuwai-procs --end` signals only the process that was listed (pidfd and
-  start time).
+- **Rows are what a person started**: an app, a server with its project and
+  port, a container, a background service. Their processes are inside the row.
+- **The order** is grouped, the busiest three first; a column makes it one flat
+  list. No row moves while one is under the pointer, chosen or open.
+- **Stopping** asks the program itself, or whoever keeps it running. It is
+  always held (`HoldPill`), or answered in a question where something would be
+  lost; forcing is a second hold. ⌫ only goes to a row's Stop. What the session
+  needs, and what isn't yours, has no Stop and says why.
+- **Afterwards** the row says what happened, "It came back" and what brings it
+  back included, before it leaves.
 
 ## A panel's inset
 

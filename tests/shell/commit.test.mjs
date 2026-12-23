@@ -159,27 +159,18 @@ describe("the views use it", () => {
     expect(src).toContain("Theme.undoMs");
     expect(src).toContain("Qt.Key_Z");
   });
-  test("Ports, Activity and Caches confirm their destructive actions with a hold, not a second press", () => {
-    const ports = read("modules/island/PortsView.qml");
-    expect(ports).toContain("Ui.HoldPill {");
-    expect(ports).not.toContain('"Stop?"');
-    expect(ports).toContain("Ports.holdRow(row.key, action)");
-    const activity = read("modules/island/ActivityView.qml");
-    expect(activity).toContain("Ui.HoldPill {");
-    expect(activity).not.toContain("Press again to quit");
-    expect(activity).toContain('Activity.holdRow(row.key, "force")');
+  test("forcing something to stop and emptying a cache are holds, never a second press", () => {
+    for (const f of ["RunningRow", "RunningChild"]) {
+      const src = read("modules/island/" + f + ".qml");
+      expect(src).toContain("Ui.HoldPill {");
+      expect(src).toMatch(/HoldPill \{[^}]*onConfirmed: (row|kid)\.act\(\)/);
+      expect(src).toMatch(/if \((does === "force"|forced)\) Running\.force\(/);
+      expect(src).not.toMatch(/onClicked:[^\n]*force/);
+    }
     const caches = read("modules/island/CachesView.qml");
     expect(caches).toContain("Ui.HoldPill {");
     expect(caches).not.toContain("disarm");
     expect(caches).not.toMatch(/cv\.armed/);
-  });
-  test("holding a row freezes its list the way arming did", () => {
-    for (const f of ["services/Ports.qml", "services/Activity.qml"]) {
-      const src = read(f);
-      expect(src).toContain("function holdRow(key, action)");
-      expect(src).toContain("function confirmRow(key, action, name)");
-      expect(src).toMatch(/freeze: hold \|\| armedKey !== ""/);
-    }
   });
   test("the tsconfig checks it", () => {
     expect(readFileSync(new URL("../../tsconfig.check.json", import.meta.url), "utf8")).toContain('"shell/services/commit.mjs"');

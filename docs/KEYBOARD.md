@@ -122,12 +122,15 @@ Letters always search, so a word never answers a message by accident.
 
 | Keys | What it does |
 |---|---|
-| `↑` `↓`, `PgUp` `PgDn`, `Home` `End` | Choose an app. |
-| `→` / `↵` | Show the app's busiest processes, each with its own Stop. |
-| `←` / `↵` / `Esc` | Fold them away again. |
+| `↑` `↓`, `PgUp` `PgDn`, `Home` `End` | Choose an app or a server. |
+| `→` / `↵` | Open it: its ports and processes, and its Stop. |
+| `←` / `Esc` | Close it again. |
 | `Tab` to a column, `↵` | Sort by it; again turns the order around. |
-| `⌫` / `Shift+⌫` | Stop the app / hold to force quit it. |
-| Type, `/` | Filter the apps. |
+| Hold `↵` on **Hold to stop** | Stop it. Where something would be lost it says **Stop** and asks first. |
+| `⌫` / `Del` | Go to its Stop. They stop nothing themselves. |
+| Type, `/` | Search by name, project, port or process number. |
+
+Ports, beside it, has the same keys.
 
 ## Everyday keys
 

@@ -8,7 +8,6 @@ import qs.components.ui
 import qs.services
 import "../../services/links.mjs" as Links
 import "../../services/calc.js" as Calc
-import "../../services/procrows.mjs" as ProcRows
 import "../../services/appmatch.mjs" as AppMatch
 import "../../services/keynav.mjs" as Nav
 import "../../services/switcher.mjs" as Windows
@@ -31,9 +30,8 @@ FocusScope {
     readonly property bool showing: Island.panel === "launcher"
     onShowingChanged: if (!showing) {
         if (mode === "vault") field.text = "";
-        sources.fileSoon.stop(); sources.qalcSoon.stop(); sources.pkgSoon.stop(); sources.extSoon.stop(); sources.procSoon.stop();
+        sources.fileSoon.stop(); sources.qalcSoon.stop(); sources.pkgSoon.stop(); sources.extSoon.stop();
         if (holdPill) holdPill.end();
-        holdForce = false;
         hands.reset();
     }
     readonly property bool todoMode: /^\s*todos?(?:\s|$)/i.test(query)
@@ -262,20 +260,26 @@ FocusScope {
         if ((k === Qt.Key_Up || k === Qt.Key_Down) && !ctrl && Island.calcTape.length) { recall(k === Qt.Key_Up ? 1 : -1); return true; }
         return false;
     }
-    property var procHits: []
-    property bool procLoaded: false
-    property bool procStaged: false
-    property bool holdForce: false
-    property int endedPid: 0
     property Item holdPill: null
-    readonly property bool holding: !!holdPill && holdPill.holding
-    property string procNote: ""
-    onProcNoteChanged: say(procNote)
-    onProcQueryChanged: if (!procStaged) { procNote = ""; procLoaded = false; if (procMode) sources.procSoon.restart(); }
-    onProcModeChanged: if (procMode && !procStaged) { procLoaded = false; sources.procSoon.restart(); }
+    property bool holdForce: false
+    readonly property Item running: runningSlot.item
+    onProcQueryChanged: aimRunning()
+    function aimRunning() {
+        if (!running) return;
+        Running.setFilter(procQuery);
+        running.openKey = "";
+        running.settle();
+    }
+    function aimList(key, what) { if (running) running.aim(key, what); }
+    function runningKey(e) {
+        if (!running || e.key === Qt.Key_Home || e.key === Qt.Key_End) return false;
+        const tab = Nav.tabStep(e.key, e.modifiers);
+        if (!tab) return running.key(e);
+        running.step(tab === "next" ? Qt.Key_Down : Qt.Key_Up);
+        return true;
+    }
     readonly property var verbs: Modes.VERBS
     property int menuAt: -1
-    function endProc(r, force, held) { sources.endProc(r, force, held); }
     function fileFolder(r) { Apps.open(r.dir ? r.path : r.path.slice(0, r.path.lastIndexOf("/"))); Island.close(); }
     function copyPath(r) { Quickshell.execDetached(["wl-copy", "--", r.path]); Island.close(); }
     function kuraFolder(r) { if (r.onDisk) Kura.reveal(r.hit); }
@@ -373,19 +377,7 @@ FocusScope {
             else out.push({ kind: "tips", name: "", prefix: "$ ", sub: "Run a shell command in a terminal", tips: ["htop", "git status", "df -h"] });
             return out;
         }
-        if (procMode) {
-            const n = procQuery.trim();
-            const port = /^:?\d{1,5}$/.test(n);
-            if (procNote) out.push({ kind: "tips", name: "", sub: procNote, tips: [], note: true });
-            if (!procLoaded) out.push({ kind: "tips", name: "", sub: "Reading what's running…", tips: [] });
-            else if (!procHits.length) out.push({ kind: "tips", name: "", prefix: "! ", sub: "", tips: ["! zen", "! 3000", "! node"] });
-            else {
-                const parts = ProcRows.split(procHits);
-                section(port ? "Listening on " + n.replace(/^:/, "") : n ? "Yours" : "Using the most", parts.yours.map(sources.procRow));
-                section("System", parts.system.map(sources.procRow));
-            }
-            return out;
-        }
+        if (procMode) return out;
         if (pickerMode) {
             const tab = pickTab;
             const emo = tab === "emoji", sym = tab === "symbols";
@@ -513,15 +505,11 @@ FocusScope {
     function tipText(t) { return (tipsRow && tipsRow.prefix !== undefined ? tipsRow.prefix : "= ") + t.replace(/^! /, "").replace("×", "*"); }
     function tryTip(t) { field.text = tipText(t); field.cursorPosition = field.text.length; field.forceActiveFocus(); }
     readonly property string spoken: Modes.spokenOf({ rows: results, current: current, dockSel: dockSel, tipSel: selectable ? -1 : tipSel, empty: emptyText })
-    readonly property string emptyText: selectable === 0 && query.trim() !== "" && !calcMode && !results.some(r => r.kind === "tips" && !!r.sub)
+    readonly property string emptyText: selectable === 0 && query.trim() !== "" && !calcMode && !procMode && !results.some(r => r.kind === "tips" && !!r.sub)
         ? emptyNote || "No results for “" + query.trim() + "”" : ""
     function say(text) { if (showing && text) field.Accessible.announce(text); }
     readonly property string emptyNote: {
         if (mode === "vault") return Saver.sessionAway ? "Logins hidden while away" : Notifs.sharing ? "Hidden while sharing your screen" : "No matching logins";
-        if (procMode && procLoaded && !procHits.length) {
-            const n = procQuery.trim();
-            return /^:?\d{1,5}$/.test(n) ? "Nothing listens on " + n.replace(/^:/, "") : n ? "Nothing running matches “" + n + "”" : "Nothing running";
-        }
         if (pkgMode && pkgLoaded && pkgDone && !pkgHits.length && pkgQuery.trim().length >= 2) return "No package matches “" + pkgQuery.trim() + "”";
         return "";
     }
@@ -538,25 +526,13 @@ FocusScope {
     }
     function reveal() { if (current >= 0) list.positionViewAtIndex(current, ListView.Contain); }
     onResultsChanged: {
-        if (procMode && selPid) {
-            const at = results.findIndex(r => r.kind === "proc" && r.proc.pid === selPid);
-            if (at >= 0) { current = at; Qt.callLater(reveal); return; }
-            if (selPid === endedPid) { current = -1; endedPid = 0; return; }
-        }
         if (chosen && query === chosenQuery && mode === "search") {
             const at = results.findIndex(r => identity(r) === chosen);
             if (at >= 0) { current = at; Qt.callLater(reveal); return; }
         }
         chosen = "";
         current = results.findIndex(r => launcher.isRow(r));
-        selPid = procMode && results[current]?.proc ? results[current].proc.pid : 0;
         list.positionViewAtBeginning();
-    }
-    property int selPid: 0
-    onCurrentChanged: {
-        holdForce = false;
-        const r = results[current];
-        selPid = procMode && r && r.kind === "proc" ? r.proc.pid : 0;
     }
 
     function arrive() {
@@ -596,7 +572,6 @@ FocusScope {
             Island.close();
             return;
         }
-        if (r.kind === "proc") { endProc(r, false); return; }
         if (r.kind === "pkg") { runPkg(r, false); return; }
         if (r.kind === "emoji" || r.kind === "glyph" || r.kind === "symbol") {
             Glyphs.used(r.ch);
@@ -711,7 +686,7 @@ FocusScope {
             selectByMouse: true
             Accessible.role: Accessible.EditableText
             Accessible.name: launcher.mode === "vault" ? "Search Bitwarden logins" : "Search apps, windows, actions"
-            Accessible.description: launcher.spoken
+            Accessible.description: launcher.running ? launcher.running.spoken : launcher.spoken
             onTextChanged: {
                 if (launcher.mode === "vault" && !text.startsWith("pw ") && text !== "pw") text = "";
                 if (text.startsWith("pw ") && Vault.blocked && text.length > 3) text = "pw ";
@@ -722,6 +697,7 @@ FocusScope {
                 Island.noteKey();
                 const k = event.key, ctrl = event.modifiers & Qt.ControlModifier;
                 const alt = event.modifiers & Qt.AltModifier;
+                if (launcher.procMode && launcher.runningKey(event)) { event.accepted = true; return; }
                 if (k === Qt.Key_Escape && field.text !== "") { field.text = ""; event.accepted = true; return; }
                 if (Readline.handleKey(field, event, { home: true })) return;
                 if (k === Qt.Key_Menu || (ctrl && k === Qt.Key_Period) || (k === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
@@ -759,13 +735,6 @@ FocusScope {
                 }
                 else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && Modes.removable(launcher.results[launcher.current]) && (ctrl || launcher.holdForce)) {
                     if (!event.isAutoRepeat && launcher.holdPill) { launcher.holdForce = true; launcher.holdPill.begin(); }
-                }
-                else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && launcher.results[launcher.current] && launcher.results[launcher.current].kind === "proc") {
-                    const r = launcher.results[launcher.current];
-                    if (!event.isAutoRepeat) {
-                        if ((ctrl || launcher.holdForce || r.end === "hold") && launcher.holdPill) { launcher.holdForce = !!ctrl || launcher.holdForce; launcher.holdPill.begin(); }
-                        else launcher.endProc(r, false, false);
-                    }
                 }
                 else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && launcher.results[launcher.current] && launcher.results[launcher.current].kind === "kura" && (ctrl || alt)) {
                     const r = launcher.results[launcher.current];
@@ -812,7 +781,7 @@ FocusScope {
 
     ListView {
         id: list
-        visible: !hands.choosing
+        visible: !hands.choosing && !launcher.procMode
         x: 8; y: 64 + launcher.tabsH
         width: parent.width - 16
         height: launcher.maxRows * launcher.rowH - launcher.tabsH
@@ -846,6 +815,20 @@ FocusScope {
             color: Theme.textTertiary
         }
     }
+    Loader {
+        id: runningSlot
+        active: launcher.procMode && launcher.showing
+        visible: active && !hands.choosing
+        x: list.x; y: list.y + Theme.s2
+        width: list.width
+        onLoaded: launcher.aimRunning()
+        sourceComponent: RunningView {
+            embedded: true
+            home: field
+            maxHeight: list.height - Theme.s2
+            onTyped: text => { launcher.focusField(); if (text !== "") field.insert(field.cursorPosition, text); }
+        }
+    }
     LauncherHands {
         id: hands
         anchors.fill: list
@@ -876,6 +859,6 @@ FocusScope {
         host: launcher
         hints: hands.hints || Modes.hints({ query: launcher.query, row: launcher.results[launcher.current] || null, onDock: launcher.onDock,
             tips: !launcher.selectable && !!launcher.tipsRow, textScale: Theme.textScale, tape: Island.calcTape.length > 0,
-            held: hands.numbers, numbers: launcher.selectable > 1, last: launcher.query === "" && !!hands.last })
+            opened: running ? running.stopBy : "", held: hands.numbers, numbers: launcher.selectable > 1, last: launcher.query === "" && !!hands.last })
     }
 }
