@@ -57,10 +57,11 @@ def fence(monkeypatch):
 
 
 @pytest.fixture
-def started(fence):
+def started(fence, tmp_path):
     held = []
 
     def start(argv, ready=False, **more):
+        more.setdefault("cwd", tmp_path)
         p = subprocess.Popen(argv, stdout=subprocess.PIPE if ready else subprocess.DEVNULL, start_new_session=True, **more)
         held.append(p)
         if ready:

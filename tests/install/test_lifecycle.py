@@ -745,6 +745,30 @@ def test_every_desktop_file_survives_install_twice_and_uninstall(install_env):
     assert after[".config/kuwai/collect.conf"][1] == b"clipboard=off\nfeeds=off\n"
 
 
+def test_uninstall_takes_the_colours_out_of_every_app(install_env):
+    i = install_env
+    shutil.copy2(ROOT / "bin/kuwai-look", i.repo / "bin/kuwai-look")
+    shutil.copytree(ROOT / "lib", i.repo / "lib", dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copytree(ROOT / "themes", i.repo / "themes")
+    kitty = i.cfg / "kitty/kitty.conf"
+    kitty.parent.mkdir(parents=True)
+    kitty.write_text("font_size 11\n")
+    (i.cfg / "gtk-3.0").mkdir()
+    i.run()
+    settled = desktop_files(i.home)
+    look = [sys.executable, "-B", str(i.repo / "bin/kuwai-look")]
+    done = subprocess.run([*look, "theme", "kuwai-night", "--no-apply"], env=i.env, text=True, capture_output=True)
+    assert done.returncode == 0, done.stderr
+    assert kitty.read_text() != "font_size 11\n"
+    assert (i.cfg / "gtk-3.0/kuwai.css").is_file()
+    said = i.run("--uninstall", "--dry-run")
+    assert "colours" in said and (i.cfg / "gtk-3.0/kuwai.css").is_file()
+    i.run("--uninstall")
+    assert kitty.read_text() == "font_size 11\n"
+    left = {k for k in desktop_files(i.home).keys() - settled.keys() if not k.startswith((".config/kuwai/", ".local/state/kuwai/", ".cache/"))}
+    assert left == set()
+
+
 @pytest.mark.parametrize("edited", [True, False])
 def test_uninstall_restores_video_migrations_and_keeps_later_edits(install_env, edited):
     i = install_env
@@ -759,6 +783,12 @@ def test_uninstall_restores_video_migrations_and_keeps_later_edits(install_env, 
     conf.chmod(0o600)
     flags = i.cfg / "chrome-flags.conf"
     flags.write_text("--custom-flag\n")
+    dri, drm = i.home.parent / "dri", i.home.parent / "drm"
+    dri.mkdir()
+    (dri / "renderD128").touch()
+    (drm / "renderD128/device").mkdir(parents=True)
+    (drm / "renderD128/device/vendor").write_text("0x8086\n")
+    i.env.update(KUWAI_DEV_DRI=str(dri), KUWAI_SYS_DRM=str(drm))
     i.run()
     assert "kuwai-profiles" in conf.read_text()
     assert flags.read_text() != "--custom-flag\n"

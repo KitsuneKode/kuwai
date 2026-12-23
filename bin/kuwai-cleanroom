@@ -37,7 +37,7 @@ if [ "${1:-}" = --release ]; then
     cp -R "$ROOT/packages" "$ROOT/release-signers" "$ROOT/tests/cleanroom/release.sh" "$tmp/"
     if [ "${3:-}" = --candidate-uninstall ]; then
         mkdir "$tmp/candidate"
-        git -C "$ROOT" archive HEAD install.sh bin/kuwai_install.py bin/kuwai-migrations lib | tar -xf - -C "$tmp/candidate"
+        git -C "$ROOT" archive HEAD install.sh bin/kuwai_install.py bin/kuwai-look bin/kuwai-migrations lib | tar -xf - -C "$tmp/candidate"
         echo "Testing the uninstaller from $(git -C "$ROOT" rev-parse --short HEAD) against $2"
     fi
     chmod -R a+rX "$tmp"

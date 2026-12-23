@@ -28,7 +28,13 @@ export function notesFor(text, version, max = 8) {
     if (cur && /^\s{2,}\S/.test(l)) cur.text = plain(cur.text + " " + l.trim());
     else if (!l.trim()) cur = null;
   }
-  return out.slice(0, max);
+  if (out.length <= max) return out;
+  const seen = new Map();
+  return out.filter(n => {
+    const count = (seen.get(n.group) || 0) + 1;
+    seen.set(n.group, count);
+    return count <= 2;
+  }).slice(0, max);
 }
 
 /** @param {unknown} group @returns {string} */
