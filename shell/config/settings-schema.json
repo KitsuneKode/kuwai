@@ -1119,10 +1119,10 @@
       "type": "boolean",
       "default": true,
       "section": "power",
-      "label": "Ask apps to close first",
+      "label": "Let me save first",
       "detail": "Before you log out, restart or shut down",
       "group": "Restart and shut down",
-      "searchTerms": "ask apps to close first save work unsaved graceful quit log out restart shut down reboot power off",
+      "searchTerms": "ask to close first save work unsaved graceful quit log out restart shut down reboot power off",
       "requires": [],
       "restartScope": "live",
       "asks": [

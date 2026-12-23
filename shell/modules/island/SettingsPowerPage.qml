@@ -187,9 +187,9 @@ Column {
         title: "Restart and shut down"
         SettingsRow {
             key: "closeAppsFirst"
-            label: "Ask apps to close first"
-            detail: Settings.closeAppsFirst ? "Each app can still ask you to save" : "Everything closes at once"
-            Toggle { on: Settings.closeAppsFirst; label: "Ask apps to close first"; onToggled: Settings.set("closeAppsFirst", !Settings.closeAppsFirst) }
+            label: "Let me save first"
+            detail: Settings.closeAppsFirst ? "Each app can ask before you log out, restart or shut down" : "Everything closes at once"
+            Toggle { on: Settings.closeAppsFirst; label: "Let me save first"; onToggled: Settings.set("closeAppsFirst", !Settings.closeAppsFirst) }
         }
     }
     Repeater {

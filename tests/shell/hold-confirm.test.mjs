@@ -97,7 +97,7 @@ test("Power offers Cancel first to assistive actions and protects active install
     current:0, limitAt: 2, holding:-1, actions:[{id:"lock"}, {id:"reboot", label:"Restart", bye:"reboot"}],
     confirm: {visible:false, open(){asked++;}}, isBoot:()=>false, holds:i=>i===1, letGo(){},
     Updates:{running:false,restartReview:false}, reviewUpdates(){opened++;},
-    Island:{close(){}}, Goodbye:{run(){powerActions++;}}
+    Island:{close(){}}, Settings:{closeAppsFirst:true}, Leaving:{start(){powerActions++;}}
   };
   functions(path, ["confirmAction","changesSession","run"], scope);
   scope.confirmAction(1);
