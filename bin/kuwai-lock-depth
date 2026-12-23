@@ -1,0 +1,207 @@
+#!/usr/bin/env python3
+"""Find what stands in front of the sky in a wallpaper, once, for the lock's Behind face.
+
+  kuwai-lock-depth PICTURE    one JSON line: {"ok": true, "mask": PATH, "cover": [...]}
+                              or {"ok": false, "why": "flat" | "busy" | "tools" | "unreadable"}
+
+The sky is what can be reached from the top edge without crossing an edge. The
+answer is kept in the cache under the picture's path, size and time.
+"""
+import hashlib
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+
+VERSION = 2
+SMALL = 384
+LARGE = 1600
+COLUMNS = 64
+ROWS = 36
+STEP = 11.0
+DRIFT = 0.06
+KEEP = 24
+
+
+def cache_dir():
+    base = os.environ.get('XDG_CACHE_HOME') or str(Path.home() / '.cache')
+    return Path(base) / 'kuwai' / 'lock-depth'
+
+
+def key(path):
+    st = path.stat()
+    return hashlib.sha256(f'{VERSION}\0{path}\0{st.st_size}\0{st.st_mtime_ns}'.encode()).hexdigest()[:24]
+
+
+def sky(np, lab):
+    h, w, _ = lab.shape
+    pixels = lab.reshape(-1, 3).tolist()
+    ref = [None] * (h * w)
+    queue = []
+    for x in range(w):
+        ref[x] = pixels[x]
+        queue.append(x)
+    limit = STEP * STEP
+    keep = 1 - DRIFT
+    at = 0
+    while at < len(queue):
+        i = queue[at]
+        at += 1
+        a, b, c = ref[i]
+        x = i % w
+        for j in (i - w, i + w, i - 1 if x else -1, i + 1 if x < w - 1 else -1):
+            if j < 0 or j >= h * w or ref[j] is not None:
+                continue
+            p, q, r = pixels[j]
+            if (p - a) ** 2 + 2 * (q - b) ** 2 + 2 * (r - c) ** 2 > limit:
+                continue
+            ref[j] = [a * keep + p * DRIFT, b * keep + q * DRIFT, c * keep + r * DRIFT]
+            queue.append(j)
+    return np.array([r is not None for r in ref], dtype=bool).reshape(h, w)
+
+
+def parts(np, mask):
+    h, w = mask.shape
+    flat = mask.ravel().tolist()
+    label = [0] * (h * w)
+    out = []
+    for start in range(h * w):
+        if not flat[start] or label[start]:
+            continue
+        name = len(out) + 1
+        label[start] = name
+        stack = [start]
+        size = 0
+        low = 0
+        while stack:
+            i = stack.pop()
+            size += 1
+            low = max(low, i // w)
+            x = i % w
+            for j in (i - w, i + w, i - 1 if x else -1, i + 1 if x < w - 1 else -1):
+                if 0 <= j < h * w and flat[j] and not label[j]:
+                    label[j] = name
+                    stack.append(j)
+        out.append((name, size, low))
+    return np.array(label).reshape(h, w), out
+
+
+def subject(np, lab):
+    front = ~sky(np, lab)
+    h, w = front.shape
+    label, found = parts(np, front)
+    grounded = [n for n, size, low in found if low >= h - 2 and size > h * w * 0.002]
+    return np.isin(label, grounded)
+
+
+def verdict(np, front):
+    h, w = front.shape
+    share = front.mean()
+    if share < 0.06:
+        return 'flat'
+    if share > 0.86 or front[: max(1, h // 10)].mean() > 0.12:
+        return 'busy'
+    edges = np.abs(np.diff(front.astype(np.int8), axis=1)).sum() / h
+    return 'busy' if edges > w * 0.09 else ''
+
+
+def box(np, a, r):
+    pad = np.pad(a, ((r + 1, r), (r + 1, r)), mode='edge').cumsum(0).cumsum(1)
+    n = 2 * r + 1
+    return (pad[n:, n:] - pad[:-n, n:] - pad[n:, :-n] + pad[:-n, :-n]) / (n * n)
+
+
+def refine(np, grey, mask, r, eps):
+    mean_i, mean_p = box(np, grey, r), box(np, mask, r)
+    a = (box(np, grey * mask, r) - mean_i * mean_p) / (box(np, grey * grey, r) - mean_i * mean_i + eps)
+    b = mean_p - a * mean_i
+    return box(np, a, r) * grey + box(np, b, r)
+
+
+def grid(np, front):
+    h, w = front.shape
+    rows = [i * h // ROWS for i in range(ROWS + 1)]
+    cols = [i * w // COLUMNS for i in range(COLUMNS + 1)]
+    return [''.join(str(min(9, int(10 * front[rows[y]:max(rows[y] + 1, rows[y + 1]), cols[x]:max(cols[x] + 1, cols[x + 1])].mean())))
+                    for x in range(COLUMNS)) for y in range(ROWS)]
+
+
+def cut(path, target):
+    try:
+        import numpy as np
+        from PIL import Image, ImageCms, ImageFilter
+    except ImportError:
+        return {'ok': False, 'why': 'tools'}
+    try:
+        with Image.open(path) as opened:
+            opened.draft('RGB', (LARGE, LARGE))
+            picture = opened.convert('RGB')
+        picture.thumbnail((LARGE, LARGE), Image.Resampling.LANCZOS)
+        small = picture.copy()
+        small.thumbnail((SMALL, SMALL), Image.Resampling.LANCZOS)
+        to_lab = ImageCms.buildTransform(ImageCms.createProfile('sRGB'), ImageCms.createProfile('LAB'), 'RGB', 'LAB')
+        lab = np.asarray(ImageCms.applyTransform(small.filter(ImageFilter.GaussianBlur(0.8)), to_lab)).astype(np.float32)
+    except (OSError, ValueError, Image.DecompressionBombError, ImageCms.PyCMSError):
+        return {'ok': False, 'why': 'unreadable'}
+    lab[..., 0] *= 100 / 255
+    lab[..., 1:] = (lab[..., 1:].astype(np.uint8).astype(np.int8)).astype(np.float32)
+    front = subject(np, lab)
+    why = verdict(np, front)
+    if why:
+        return {'ok': False, 'why': why}
+    grey = np.asarray(picture.convert('L')).astype(np.float64) / 255
+    rough = np.asarray(Image.fromarray((front * 255).astype(np.uint8)).resize(picture.size, Image.Resampling.BICUBIC)).astype(np.float64) / 255
+    fine = refine(np, grey, rough, max(4, picture.size[0] // 200), 1e-4)
+    fine = np.clip((fine - 0.35) / 0.3, 0, 1)
+    fine[box(np, rough, max(4, picture.size[0] // 100)) < 0.02] = 0
+    alpha = Image.fromarray((fine * 255).astype(np.uint8))
+    out = Image.merge('RGBA', [Image.new('L', alpha.size, 255)] * 3 + [alpha])
+    fd, name = tempfile.mkstemp(prefix=target.stem + '.', suffix='.tmp', dir=target.parent)
+    try:
+        with os.fdopen(fd, 'wb') as stream:
+            out.save(stream, format='PNG', compress_level=4)
+        os.replace(name, target)
+    finally:
+        if os.path.exists(name):
+            os.unlink(name)
+    return {'ok': True, 'mask': str(target), 'cover': grid(np, front), 'size': list(picture.size)}
+
+
+def prune(folder):
+    kept = sorted(folder.glob('*.json'), key=lambda p: p.stat().st_mtime, reverse=True)
+    for old in kept[KEEP:]:
+        old.with_suffix('.png').unlink(missing_ok=True)
+        old.unlink(missing_ok=True)
+
+
+def main(argv):
+    if len(argv) != 1 or argv[0] in ('-h', '--help'):
+        print(__doc__.strip())
+        return 0 if argv else 2
+    path = Path(argv[0]).resolve()
+    if not path.is_file():
+        print(json.dumps({'ok': False, 'why': 'unreadable'}))
+        return 0
+    folder = cache_dir()
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    name = key(path)
+    note, mask = folder / (name + '.json'), folder / (name + '.png')
+    try:
+        known = json.loads(note.read_text())
+        if not known.get('ok') or mask.is_file():
+            os.utime(note)
+            print(json.dumps(known))
+            return 0
+    except (OSError, ValueError):
+        pass
+    got = cut(path, mask)
+    if got.get('why') != 'tools':
+        note.write_text(json.dumps(got))
+        prune(folder)
+    print(json.dumps(got))
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main(sys.argv[1:]))
