@@ -55,6 +55,7 @@ Scope {
         target: "test"
         function moth(pose: string): string {
             if (pose === "off") { Mayu.drop(); return "gone"; }
+            if (pose === "why") return JSON.stringify({ why: Mayu.why, barred: Mayu.barred, cue: Mayu.cue, on: Mayu.on });
             Mayu.show({ pose: pose === "finish" ? "done" : pose, act: pose === "finish" ? "finish" : "", hold: 0, rank: 9 }, "");
             return Mayu.screen;
         }

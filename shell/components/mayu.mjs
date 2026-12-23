@@ -211,6 +211,14 @@ const TEMPER = {
 const HOLD = { hover: 1500, needs: 5000, done: 1400 };
 const SAID_FOR = 10 * 60000;
 
+/** @param {Record<string, number>} all @param {(v: number) => boolean} keep */
+function only(all, keep) {
+    /** @type {Record<string, number>} */
+    const kept = {};
+    for (const k of Object.keys(all)) if (keep(all[k])) kept[k] = all[k];
+    return kept;
+}
+
 /** @returns {Memory} */
 export function blank() { return { day: "", hoverDay: "", finishes: [], visitAt: 0, said: {} }; }
 
@@ -223,7 +231,7 @@ export function recall(text) {
         return {
             day: String(o.day || ""), hoverDay: String(o.hoverDay || ""), visitAt: Number(o.visitAt) || 0,
             finishes: Array.isArray(o.finishes) ? o.finishes.map(Number).filter(Number.isFinite) : [],
-            said: Object.fromEntries(Object.entries(said).filter(([, v]) => Number.isFinite(v)))
+            said: only(said, v => Number.isFinite(v))
         };
     } catch (e) { return blank(); }
 }
@@ -259,7 +267,7 @@ export function decide(level, memory, news, barred, now) {
     if (!temper) return no("off");
     const today = dayOf(now);
     const m = Object.assign({}, memory, { day: today, finishes: memory.finishes.filter(t => dayOf(t) === today && t <= now),
-        said: Object.fromEntries(Object.entries(memory.said).filter(([, t]) => now - t < SAID_FOR && t <= now)) });
+        said: only(memory.said, t => now - t < SAID_FOR && t <= now) });
     if (barred) return no(barred);
     if (news.kind === "hover") {
         if (m.hoverDay === today) return no("met today");
