@@ -26,6 +26,7 @@ Column {
 
     DurationWheel {
         id: wheel
+        rows: Theme.textScale >= 1.15 ? 3 : 5
         width: Math.min(parent.width, Theme.sp(320))
         anchors.horizontalCenter: parent.horizontalCenter
         seconds: page.length

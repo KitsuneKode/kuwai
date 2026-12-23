@@ -63,6 +63,7 @@ Column {
 
     TimeWheel {
         id: wheel
+        rows: Theme.textScale >= 1.15 ? 3 : 5
         anchors.horizontalCenter: parent.horizontalCenter
         hour: page.hour
         minute: page.minute

@@ -8,13 +8,14 @@ Item {
     readonly property bool twelve: !Settings.clock24
     signal edited(int hour, int minute)
     signal accepted()
+    property int rows: 5
     readonly property real rowH: Theme.sp(36)
     readonly property var hours24: Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"))
     readonly property var hours12: Array.from({ length: 12 }, (_, i) => String(i === 0 ? 12 : i))
     readonly property var sixty: Array.from({ length: 60 }, (_, i) => String(i).padStart(2, "0"))
     readonly property var halves: [Qt.locale().amText || "AM", Qt.locale().pmText || "PM"]
     implicitWidth: Theme.sp(twelve ? 260 : 200)
-    implicitHeight: rowH * 5
+    implicitHeight: rowH * rows
 
     function show(h, m) {
         hour = h;
@@ -64,7 +65,7 @@ Item {
             width: cols.hourEnd
             inkWidth: Theme.sp(56)
             inkX: cols.hourX
-            rowH: tw.rowH
+            rowH: tw.rowH; rows: tw.rows
             model: tw.twelve ? tw.hours12 : tw.hours24
             loop: true
             name: "Hour"
@@ -89,7 +90,7 @@ Item {
             width: cols.minuteEnd - x
             inkWidth: Theme.sp(56)
             inkX: cols.minuteX - x
-            rowH: tw.rowH
+            rowH: tw.rowH; rows: tw.rows
             model: tw.sixty
             loop: true
             name: "Minute"
@@ -106,7 +107,7 @@ Item {
             width: tw.twelve ? cols.width - x : 0
             inkWidth: Theme.sp(64)
             inkX: cols.halfX - x
-            rowH: tw.rowH
+            rowH: tw.rowH; rows: tw.rows
             model: tw.halves
             labelSize: Theme.tHeadline
             name: "AM or PM"
