@@ -80,7 +80,7 @@ test('completed power hold resets progress so the next use requires a full hold'
 
 test('the standalone auth prompt uses the same readable accent contract',()=>{
  const src=readFileSync(new URL('../../shell-auth/config/Theme.qml',import.meta.url),'utf8');
- const expression=src.match(/readonly property color onAccent: (.+)/)[1];
+ const expression=src.match(/readonly property color accentInk: (.+)/)[1];
  const scope={accent:{r:10/255,g:132/255,b:1}};
  if(src.includes('function contrastInk('))functions('shell-auth/config/Theme.qml',['contrastInk','luminance'],scope);
  expect(new Function('s','with(s){return '+expression+'}')(scope)).toBe('#000000');

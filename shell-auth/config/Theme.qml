@@ -90,7 +90,7 @@ Singleton {
         return (y + 0.05) / 0.05 >= 1.05 / (y + 0.05) ? "#000000" : "#ffffff";
     }
     readonly property color accentFill: fillFor(accent)
-    readonly property color onAccent: contrastInk(accent)
+    readonly property color accentInk: contrastInk(accent)
     readonly property color onDanger: contrastInk(red)
     property int colorMode: 0
     property string themeName: ""

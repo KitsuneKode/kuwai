@@ -24,7 +24,7 @@ Column {
     readonly property Item inputField: field
     property string placeholder: entry.lock && entry.lock.challenge ? entry.lock.challenge : "Enter password"
     property color accent: Theme.accent
-    readonly property color onAccent: (0.2126 * accent.r + 0.7152 * accent.g + 0.0722 * accent.b) > 0.55 ? Theme.inkOnLight : "white"
+    readonly property color accentInk: (0.2126 * accent.r + 0.7152 * accent.g + 0.0722 * accent.b) > 0.55 ? Theme.inkOnLight : "white"
     property bool capsLock: false
     property string layoutName: ""
     readonly property bool capsShown: capsLock || !!(lock && lock.capsLock)
@@ -177,7 +177,7 @@ Column {
                 anchors.centerIn: parent
                 name: entry.lock.checking ? "spinner" : "arrow-right"
                 size: Theme.sp(Theme.glyphS)
-                color: entry.lock.password ? entry.onAccent : "white"
+                color: entry.lock.password ? entry.accentInk : "white"
                 Behavior on color { ColorAnimation { duration: Theme.colorMs } }
                 RotationAnimation on rotation { running: entry.lock.checking && !Theme.reduceMotion; loops: Animation.Infinite; from: 0; to: 360; duration: Theme.spinMs }
                 onNameChanged: rotation = 0

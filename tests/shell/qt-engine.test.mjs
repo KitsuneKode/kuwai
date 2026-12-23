@@ -60,3 +60,13 @@ QtObject {
         expect(JSON.parse(/OUT(.*)/.exec(said)?.[1] || JSON.stringify(said))).toEqual([]);
     } finally { rmSync(dir, { recursive: true, force: true }); }
 }, 25000);
+
+test("no property is named on<X> beside a property x: QML reads it as x's handler and the value is lost", () => {
+    const bad = [];
+    const repo = new URL("../../", import.meta.url).pathname;
+    for (const f of new Glob("{shell,shell-auth}/**/*.qml").scanSync(repo)) {
+        const names = new Set([...readFileSync(repo + f, "utf8").matchAll(/\b(?:property\s+[\w.<>]+|signal)\s+(\w+)/g)].map(m => m[1]));
+        for (const n of names) if (/^on[A-Z]/.test(n) && names.has(n[2].toLowerCase() + n.slice(3))) bad.push(f + " " + n);
+    }
+    expect(bad).toEqual([]);
+});
