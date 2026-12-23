@@ -283,7 +283,15 @@ Singleton {
     // Sharing comes before urgency (review 2026-11-10, finding 04): a critical
     // message still arrives (its title, the island grows for it), but its body
     // is not in the capture. Outside a share, warnings and critical ones show.
-    function privacyFor(place) { return { sharing: sharing, place: place, mode: Settings.notifPrivacy, privateSenders: Settings.notifPrivateSenders }; }
+    property bool firstLock: false
+    FileView {
+        path: Paths.firstLockFlag
+        blockLoading: true
+        printErrors: false
+        onLoaded: root.firstLock = true
+    }
+    Connections { target: Saver; function onLockedChanged() { if (!Saver.locked) root.firstLock = false; } }
+    function privacyFor(place) { return { sharing: sharing, sealed: place === "lock" && firstLock, place: place, mode: Settings.notifPrivacy, privateSenders: Settings.notifPrivateSenders }; }
     function bodyRedacted(item) { return Privacy.hidden(item, privacyFor("desktop")); }
     function lockHidden(item) { return Privacy.hidden(item, privacyFor("lock")); }
     function senderOf(item) { return item ? String(sensitiveApps.test(String(item.app || "")) ? item.title || item.app : item.app || "") : ""; }

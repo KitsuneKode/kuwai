@@ -71,9 +71,9 @@ export function actionArgv(hints, id) {
     return hit ? hit.argv : null;
 }
 
-/** @param {unknown} passwordFile @param {unknown} fingerFile @returns {{ password: string, finger: string }} */
-export function lockPam(passwordFile, fingerFile) {
-    if (!passwordFile) return { password: "login", finger: "login" };
+/** @param {unknown} passwordFile @param {unknown} fingerFile @param {unknown} [ownFile] @returns {{ password: string, finger: string }} */
+export function lockPam(passwordFile, fingerFile, ownFile) {
+    if (!passwordFile) return ownFile ? { password: "kuwai-lock", finger: "kuwai-lock" } : { password: "login", finger: "login" };
     return { password: "omarchy-lock-password", finger: fingerFile ? "omarchy-lock-fingerprint" : "omarchy-lock-password" };
 }
 

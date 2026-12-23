@@ -108,6 +108,7 @@ describe("fingers", () => {
 describe("read-only lines", () => {
   test("auto-login", () => {
     expect(A.autologinLine({ on: true, where: "greetd" }).on).toBe(true);
+    expect(A.autologinLine({ on: false, where: "locked" }).text).toContain("asks for your password");
     expect(A.autologinLine(null).text).toMatch(/always asks/);
   });
   test("disk use", () => {
