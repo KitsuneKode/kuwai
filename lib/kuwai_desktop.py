@@ -45,6 +45,9 @@ MAX_PAUSE_MS = 5000
 WATCH_EVERY_S = 0.6
 HELD_EVERY_S = 0.12
 VIEW_PREFIX = "agent-view-"
+SYSTEM_BIN = Path("/usr/bin")
+MAX_SELECTION = 8192
+AGENT_IDLE = "2h"
 SYSTEM_ROOTS = ("/etc", "/proc", "/sys", "/dev", "/run", "/boot", "/root", "/usr", "/var", "/opt", "/bin", "/lib", "/lib64", "/sbin")
 OPEN_SYSTEM = ("/var/tmp",)
 SHARED_ROOTS = ("/home", "/tmp", "/var/tmp", "/mnt", "/media", "/srv")
@@ -168,8 +171,23 @@ def held(meta):
     return process_alive(_json(meta / "hold.json"))
 
 
-def refresh_index(env):
-    """What the shell shows: who has a desktop and since when. Never what is on it."""
+def generation(meta):
+    return _json(meta / "generation").get("id", "")
+
+
+def system_agents():
+    """The agents a private desktop can open: it sees /usr and nothing of the owner's home."""
+    from kuwai_agent_registry import AGENTS
+    found = {}
+    for agent in AGENTS:
+        exe = next((p for p in (SYSTEM_BIN / cmd for cmd in agent["commands"]) if os.access(p, os.X_OK)), None)
+        if exe:
+            found[agent["id"]] = str(exe)
+    return found
+
+
+def refresh_index(env, failed=None):
+    """What the shell shows: who has a desktop and since when, and why the last start failed. Never what is on it."""
     base = base_dir(env)
     path = index_path(env)
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -177,7 +195,10 @@ def refresh_index(env):
         rows = [{"id": sid, "agent": st["owner"]["name"].removeprefix("agent:"), "folder": Path(st["folder"]).name if st.get("folder") else "",
                  "net": bool(st.get("net")), "since": int(st.get("created_at", 0)), "w": st["w"], "h": st["h"]}
                 for sid, _meta, st in live(base)]
-        _write_json(path, {"v": 1, "desktops": rows})
+        doc = {"v": 1, "desktops": rows, "startable": list(system_agents())}
+        if failed:
+            doc["failed"] = {"at": time.time(), "message": failed}
+        _write_json(path, doc)
     return rows
 
 
@@ -340,11 +361,12 @@ class Desktop:
 
     def picture(self, fmt="png", passive=False, windows=False):
         """The screen's bytes, and the open windows. Refused while the person holds it, even if they took it midway."""
+        start = generation(self.meta)
         reply = self._ask({"op": "capture", "format": fmt, "passive": passive, "layers": windows})
         with plain_errors():
             data = sbx.take_jail_file(self.rt, str(reply.get("tmp_png", "")), sbx.CAPTURE_NAME_RE)
-        if not self.person and held(self.meta):
-            raise DesktopError("person_has_it", "The person has taken this desktop over. Wait for them to give it back.")
+        if not self.person and (held(self.meta) or start != generation(self.meta)):
+            raise DesktopError("person_has_it", "The person took over.")
         if not data.startswith(b"\x89PNG\r\n\x1a\n" if fmt == "png" else b"P6"):
             raise DesktopError("failed", "The desktop didn't return a picture.")
         rows = [{"app": c.get("class", ""), "title_untrusted": c.get("title_untrusted", c.get("title", "")), "at": c.get("at"), "size": c.get("size")}
@@ -356,13 +378,21 @@ class Desktop:
         if not isinstance(actions, list) or not 1 <= len(actions) <= MAX_ACTIONS:
             raise DesktopError("bad_input", f"Send 1 to {MAX_ACTIONS} actions.")
         checked = [check_action(a, self.w, self.h) for a in actions]
+        start = generation(self.meta)
+        def check():
+            if not self.person and (held(self.meta) or generation(self.meta) != start):
+                raise DesktopError("person_has_it", "The person took over. Look again before continuing.")
         for n, act in enumerate(checked):
             try:
                 if act["kind"] == "pause":
-                    time.sleep(act["ms"] / 1000)
+                    until = time.monotonic() + act["ms"] / 1000
+                    while time.monotonic() < until:
+                        check()
+                        time.sleep(max(0, min(.04, until - time.monotonic())))
                     continue
                 for _ in range(act.pop("count", 1)):
-                    self._ask({"op": "input", **act}, timeout=5.0 + len(act.get("text", "")) / 50 + act.get("ms", 0) / 1000)
+                    check()
+                    self._ask({"op": "input", **act, **({} if self.person else {"generation": start})}, timeout=5.0 + len(act.get("text", "")) / 50 + act.get("ms", 0) / 1000)
             except DesktopError as exc:
                 exc.detail = (exc.detail + f"\n{n} of {len(checked)} actions were done.").strip()
                 raise
@@ -390,6 +420,9 @@ class Desktop:
         if not self.person:
             raise DesktopError("not_yours", "Only the person can take a desktop over.")
         _write_json(self.meta / "hold.json", {**identity(pid), "at": int(time.time())})
+        token = {"id": secrets.token_hex(12)}
+        _write_json(self.meta / "generation", token)
+        _write_json(self.rt / "generation", token)
 
     def give(self):
         (self.meta / "hold.json").unlink(missing_ok=True)
@@ -491,6 +524,48 @@ def png_content(data):
     return {"type": "image", "data": base64.b64encode(data).decode("ascii"), "mimeType": "image/png"}
 
 
+def selection(argv=("/usr/bin/wl-paste", "--primary", "--no-newline", "--type", "text")):
+    """The owner's selected text, read once and never more than one byte past the limit."""
+    data = b""
+    try:
+        with subprocess.Popen(argv, stdout=subprocess.PIPE, stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as proc:
+            late = threading.Timer(2, proc.kill)
+            late.start()
+            try:
+                data = proc.stdout.read(MAX_SELECTION + 1)
+            finally:
+                late.cancel()
+                if len(data) > MAX_SELECTION:
+                    proc.kill()
+        text = data.decode()
+        if proc.returncode == 0 and 0 < len(data) <= MAX_SELECTION and "\0" not in text:
+            return text
+    except (OSError, UnicodeError):
+        pass
+    raise DesktopError("no_selection", "Select up to 8 KB of plain text first.")
+
+
+def start_agent(env, name, network):
+    """A coding agent in a desktop of its own. It works by itself there, so only the longest idle time ends it."""
+    try:
+        exe = system_agents().get(name)
+        if not exe:
+            raise DesktopError("not_installed", "Install the system package for this agent first.")
+        key = secrets.token_hex(16)
+        info = start(env, name, key, net=network, idle=AGENT_IDLE)
+        desk = Desktop(env, info["id"], key=key)
+        try:
+            if not desk.run(["kitty", "--config", "NONE", "--", exe], 10)["window"]:
+                raise DesktopError("not_ready", "The agent didn’t open.")
+        except BaseException:
+            desk.stop()
+            raise
+    except DesktopError as exc:
+        refresh_index(env, failed=exc.message)
+        raise
+    return info
+
+
 def watch(env, sid, inp, outp):
     """The shell's viewer: a line for each new picture, and the person's take, give, input and stop on stdin."""
     leftovers.exit_cleanly_on_term()
@@ -509,6 +584,7 @@ def watch(env, sid, inp, outp):
     desk = Desktop(env, sid)
 
     def listen():
+        pending = None
         for line in inp:
             try:
                 req = json.loads(line)
@@ -519,6 +595,17 @@ def watch(env, sid, inp, outp):
                 elif op == "give":
                     desk.give()
                     say({"type": "held", "held": False})
+                elif op == "preview" and req.get("id") == sid:
+                    pending = None
+                    text = selection()
+                    pending = (text, time.monotonic() + 30)
+                    say({"type": "selection", "chars": len(text)})
+                elif op == "share" and req.get("id") == sid:
+                    item, pending = pending, None
+                    if not item or time.monotonic() >= item[1]:
+                        raise DesktopError("expired", "Select the text again.")
+                    desk._ask({"op": "selection", "text": item[0]})
+                    say({"type": "shared", "chars": len(item[0])})
                 elif op == "input" and held(desk.meta):
                     desk.do(req.get("actions"))
                 elif op == "stop":
@@ -532,7 +619,7 @@ def watch(env, sid, inp, outp):
         wake.set()
 
     try:
-        view.mkdir(mode=0o700)
+        view.mkdir(mode=0o700, parents=True)
         leftovers.claim(view)
         threading.Thread(target=listen, daemon=True).start()
         last, n = "", 0
@@ -592,6 +679,10 @@ def parser():
     c.add_argument("--size", default=DEFAULT_SIZE)
     c.add_argument("--idle", default=DEFAULT_IDLE, help="stop after this long unused (20m)")
     c.add_argument("--name", default="you")
+    from kuwai_agent_registry import AGENTS
+    c = sub.add_parser("agent", help="open a system-installed coding agent in a fresh private desktop")
+    c.add_argument("name", choices=[a["id"] for a in AGENTS])
+    c.add_argument("--network", action="store_true")
     c = sub.add_parser("screenshot", help="save a picture of one")
     c.add_argument("id")
     c.add_argument("file")
@@ -630,6 +721,9 @@ def command(args, env):
             refresh_index(env)
     if args.cmd == "_watch":
         return watch(env, args.id, sys.stdin, sys.stdout)
+    if args.cmd == "agent":
+        print(json.dumps(start_agent(env, args.name, args.network)))
+        return 0
     if args.cmd == "start":
         key = secrets.token_hex(16)
         got = start(env, "you" if args.name == "you" else args.name[:32], key, folder=args.folder, write=args.write, net=args.network, size=args.size, idle=args.idle)

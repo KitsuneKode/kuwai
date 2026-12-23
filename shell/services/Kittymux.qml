@@ -283,7 +283,7 @@ Singleton {
             agent: a.agent,
             brand: a.brand || "",
             title: clean(a.title) || a.tab_title || a.agent,
-            where: a.cwd || "",
+            where: a.cwd || "", branch: a.branch || "",
             status: status,
             state: state,
             account: a.account || "",            // "" = the default config dir (kittymux)

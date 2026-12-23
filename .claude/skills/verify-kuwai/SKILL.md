@@ -43,16 +43,10 @@ same way and can stop half-configured (2026-11-17: 74 of 270 binds until a clean
 module now). Change `hypr/` one file at a time and check `hyprctl binds -j | jq length` and `hyprctl configerrors`
 after; for `shell/`, `touch shell/shell.qml` once the write is done and read the log again.
 
-## Rehearsal: one at a time, only what changed
-`bin/kuwai-rehearse` pictures and judges panels in its own sandbox (`docs/design/REHEARSAL.md`).
-A job runs `bin/kuwai-rehearse --changed` (the scenes its branch can move) or prefix filters
-(`bin/kuwai-rehearse usage calendar`), never the full gate; the coordinator runs the full gate
-(`--gate`) once per landing. Before starting one, `pgrep -af kuwai-rehearse`; give it its own
-`TMPDIR` and `--out` (under `~/.cache/kw/<you>/`) and remove only those, by exact path. Never stop
-another agent's run. Runs take a slot: one full and one targeted run on the machine at a time; a
-run that finds its pool full waits and says `waiting for a rehearsal slot (N running: <out dirs>)`
-(`--no-wait` exits 75 instead). Everything it starts runs at nice 10, idle I/O. A summary line
-`flaky  <scene> | … (passed on retry)` is not a fault, but say so in your report.
+## Rehearsal: only what changed
+`bin/kuwai-rehearse` pictures and judges panels in its own sandbox (`docs/design/REHEARSAL.md`). Who runs
+what, the slots and the folders are in `AGENTS.md`, Checks. Remove only your own run's folder, by exact
+path. A summary line `flaky  <scene> | … (passed on retry)` is not a fault, but say so in your report.
 
 ## Doctor (before driving, and after anything surprising)
 - `bin/kuwai check` — load, orphans, idle owner, memory budget, CPU at rest (median of 5 s, want < 5 %),
@@ -77,7 +71,8 @@ run that finds its pool full waits and says `waiting for a rehearsal slot (N run
 - Stills: `grim -o DP-3 file.png` (eDP-1 screencopy can return the previous frame on this hybrid GPU;
   prefer DP-3). Crop with `magick … -crop WxH+X+Y`.
 - Motion: start the recorder **before** changing state (starting a capture folds an open island):
-  `(gpu-screen-recorder -w DP-3 -f 60 -o rec.mp4 &)`, drive, `pkill -INT -x gpu-screen-reco`. Then
+  `gpu-screen-recorder -w DP-3 -f 60 -o rec.mp4 & echo $! > rec.pid`, drive, `kill -INT "$(cat rec.pid)"`
+  (by PID: the owner may be recording with Reaper, which runs the same program). Then
   `ffmpeg -ss … -t … -i rec.mp4 -vf "crop=W:H:X:Y,fps=40" f/%02d.png` and find the change by sampling a
   region's mean (`magick f.png -crop … -colorspace gray -format '%[fx:mean]' info:`); read the frames.
 - Logs: the `qs log` lines after the last `Configuration Loaded` (TypeError/ReferenceError are real).
@@ -88,11 +83,11 @@ run that finds its pool full waits and says `waiting for a rehearsal slot (N run
 
 ## Cleanup
 `q test clear` (fake agents, test timers, peeks), `q island close`, `q islandbar-DP-3 hover off`; stop any
-recorder you started (`pkill -INT -x gpu-screen-reco`, never by a broader pattern). Restore anything you
+recorder you started (`kill -INT "$(cat rec.pid)"`, never by name). Restore anything you
 changed for the test (a wallpaper: play the original back).
 
 ## Feature map (maintained user-POV journeys)
-The full user-POV feature verification map lives in [`features/README.md`](features/README.md) (one file per major surface with `Sub-features`, `How to get to it (user POV)`, `Driving it with kuwai-sandbox-session`, and `Gotchas`). For exhaustive formal verification of kuwai's critical state machines (`ActConfirm`, `DisplayRollback`, `Dismiss`, `ControlsRegistry`, `IdleLadder`), run `bin/kuwai-verify-states --self-test` (documented in `.claude/skills/verify-kuwai-formal/SKILL.md`). Use `/maintain-verification-skill` to keep the feature map in step as kuwai evolves.
+The full user-POV feature verification map lives in [`features/README.md`](features/README.md) (one file per major surface with `Sub-features`, `How to get to it (user POV)`, `Driving it with kuwai-sandbox-session`, and `Gotchas`). For exhaustive formal verification of kuwai's critical state machines (`ActConfirm`, `DisplayRollback`, `Dismiss`, `ControlsRegistry`, `IdleLadder`), run `bin/kuwai-verify-states --self-test` (documented in `.claude/skills/verify-kuwai-formal/SKILL.md`). A change to a surface updates its file there.
 
 Quick surface checklist:
 - **Capsules:** their content always sits inside the outline, after a count or badge changes too

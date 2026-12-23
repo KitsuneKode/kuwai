@@ -94,8 +94,12 @@ Singleton {
     readonly property string restartOutcome: RestartNotice.outcome(result)
     function deferRestart(id) { restartState.deferRestart(id); }
 
+    property alias agents: agentChecks
+    property alias agentRows: agentChecks.rows
+    AgentUpdates { id: agentChecks }
     function check() {
         if (checking || running) return;
+        agentChecks.check();
         checking = true;
         checkError = "";
         localChanged = false;

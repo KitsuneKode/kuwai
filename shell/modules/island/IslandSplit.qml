@@ -92,6 +92,15 @@ Item {
         t3FinishedWas = T3Code.finished;
     }
 
+    property int doneByHookWas: Agents.doneDesktop
+    Connections {
+        target: Agents
+        function onDoneDesktopChanged() {
+            if (Agents.doneDesktop > split.doneByHookWas) agentsPill.celebrate();
+            split.doneByHookWas = Agents.doneDesktop;
+        }
+    }
+
     readonly property var agentsHead: Agents.head
     readonly property var askList: Agents.stack("needs")
     property var lastAskList: []

@@ -64,6 +64,7 @@ rows=$(timeout 3 sqlite3 -readonly -json -cmd ".timeout 2000" "file:$DB?mode=ro"
       and coalesce(json_extract(t.payload_json, '\$.lineage.relationshipToParent'), '') != 'subagent'
       and coalesce(json_extract(t.payload_json, '\$.snoozedUntil'), '') <= strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
   select th.thread, th.title,
+         json_extract(th.pj, '\$.branch') as branch, json_extract(th.pj, '\$.worktreePath') as worktree,
          a.status as active, coalesce(json_extract(a.payload_json, '\$.workStartedAt'), json_extract(a.payload_json, '\$.startedAt'), a.requested_at) as active_at, coalesce(a.provider, l.provider) as provider,
          l.status as latest, l.completed_at as latest_at,
          json_extract(th.pj, '\$.lastVisitedAt') as visited,
@@ -163,11 +164,11 @@ jq -cn --argjson rows "$rows" --arg env "$env_id" '
                  ask: (if .s != "waiting" then null elif ((.asks // 0) - (.questions // 0)) > 0 then "approval"
                        elif (.questions // 0) > 0 then "question" else "request" end),
                  request: (if .s == "waiting" and .req != null then (.req | fromjson? // null) else null end),
-                 provider, title: (.title | .[0:80]), thread, at: (.active_at // .latest_at), model, effort, project,
+                 provider, title: (.title | .[0:80]), thread, at: (.active_at // .latest_at), model, effort, project, branch, worktree,
                  ctx: (.ctx // 0), win: (.win // 0), cacheUntil: (.cache_until // "")}]
             + [$done[] | {status: (if .s == "limited" then "failed" else .s end), limited: (.s == "limited"),
                  workspaceCredits: (.s == "limited" and .failure == "workspace_credits"),
                  retryAt: (if .s == "limited" and .failure == "workspace_credits" and (.failure_reset | type) == "string" then .failure_reset else "" end),
                  resetAt: (if .s == "limited" and .failure != "workspace_credits" and (.failure_reset | type) == "string" then .failure_reset else "" end),
-                 provider, title: (.title | .[0:80]), thread, at: .latest_at, model, effort, project,
+                 provider, title: (.title | .[0:80]), thread, at: .latest_at, model, effort, project, branch, worktree,
                  ctx: (.ctx // 0), win: (.win // 0), cacheUntil: (.cache_until // "")}])}' 2>/dev/null || none

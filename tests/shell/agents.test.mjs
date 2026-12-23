@@ -252,3 +252,54 @@ test("credit exhaustion and numbered accounts never borrow another account's res
     expect(rows(thread(timed)).reset).toBe(0);
     expect(rows(thread({...timed,resetAt:new Date(now+60000).toISOString()})).reset).toBe(now+60000);
 });
+
+test("only one eligible release per idle installation, across aliases", async () => {
+  const { availableUpdates } = await import("../../shell/services/agents.mjs");
+  const rows = [{ id: "grok", ids: ["grok", "cursor"], latest: "2.1.0", ready: true, busy: false }];
+  expect(availableUpdates(rows, [], {})).toEqual(rows);
+  expect(availableUpdates(rows, [], { grok: "2.1.0" })).toEqual([]);
+  expect(availableUpdates(rows, sessions([], [thread({ provider: "cursor" })]), {})).toEqual([]);
+  expect(availableUpdates([{...rows[0], busy: true}], [], {})).toEqual([]);
+});
+
+test("one transition across a terminal, hook, and repeated reports", async () => {
+  const { transitions, terminalAddress } = await import("../../shell/services/agents.mjs");
+  const items = sessions([pane({ key: "w1.1", state: "working" })], [], [desktop({ pane: "w1.1", state: "waiting" })]);
+  const first = transitions({}, items, 0);
+  expect(first.next.map(x => x.key)).toEqual(["pane:w1.1"]);
+  expect(transitions(first.current, items, 0).next).toEqual([]);
+  const windows = [{ pid: 42, address: "0x1", class: "term" }, { pid: 9, address: "0x2", class: "term" }];
+  expect(terminalAddress(windows, [2,9], [])).toBe("0x2");
+  expect(terminalAddress(windows, [], ["term"])).toBe("");
+  expect(terminalAddress(windows, [11], ["term"])).toBe("");
+});
+
+test("fleet identity, exact remaining context and unambiguous quota", async () => {
+  const { locationOf, fleetHint } = await import("../../shell/services/agents.mjs");
+  const item = sessions([], [thread({ project: "app", branch: "next", worktree: "/home/user/tmp/blue" })])[0];
+  const windows = [{ provider: {driver: "codex"}, account: {key: "bob"}, used: .7 }];
+  const location = locationOf(item, windows, now);
+  expect(location).toMatchObject({ place: "app · next · blue", quota: 30 });
+  expect(fleetHint({location, win: 1200, ctx: 250})).toContain("950 context tokens left");
+  expect(locationOf(item, [...windows, {...windows[0], account: {key: "ann"}}], now).quota).toBeNull();
+});
+
+test("one voice per event: kittymux for its panes, T3 for its threads, kuwai for the rest", async () => {
+  const { oursToSay } = await import("../../shell/services/agents.mjs");
+  const ask = desktop({ state: "waiting", ask: "approval" });
+  const [alone] = sessions([], [], [ask]);
+  const [inPane] = sessions([pane({ key: "w1.1", state: "working" })], [], [desktop({ pane: "w1.1", state: "waiting" })]);
+  const [inThread] = sessions([], [thread({ thread: "t" })], []);
+  expect([alone, inPane, inThread].map(x => oursToSay(x, false))).toEqual([true, false, false]);
+  expect(oursToSay(alone, true)).toBe(false);
+  for (const state of ["done", "limited", "failed"])
+    expect(oursToSay(sessions([], [], [desktop({ state })])[0], true)).toBe(state === "failed");
+});
+
+test("an ask answered in the pane is over even when its hook hasn't said so", () => {
+  const at = (state, since, hookSince) => sessions([pane({ key: "w1.1", state, working: state === "working", since })], [], [desktop({ pane: "w1.1", state: "waiting", since: hookSince })])[0].state;
+  expect(at("working", 100, 200)).toBe("needs");
+  expect(at("working", 300, 200)).toBe("working");
+  expect(at("done", 300, 200)).toBe("done");
+  expect(at("idle", 300, 200)).toBe("needs");
+});

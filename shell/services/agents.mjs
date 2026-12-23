@@ -134,6 +134,14 @@ function stateOfItem(it) {
 }
 
 /**
+ * A pane that went on working, or finished, after its hook asked: the ask was answered there.
+ * @param {{ it: Item } | undefined} pane @param {{ it: Item }} hook
+ */
+function answeredIn(pane, hook) {
+    return !!pane && (pane.it.rank === WORKING || pane.it.stateKey === "done") && pane.it.t > hook.it.t + 1000;
+}
+
+/**
  * Every real agent session once. A hook session inside a kitty pane (the
  * pane it names; a folder in common is not the same session), a thread T3
  * lists twice, a pane kittymux lists twice: one session, whose state is the
@@ -157,7 +165,8 @@ export function sessions(panes, threads, desktop, opts) {
         by[x.id].push(x);
     }
     return order.map(id => {
-        const group = by[id];
+        const pane0 = by[id].find(x => x.it.src === "kitty");
+        const group = by[id].filter(x => x.it.src !== "desktop" || x.it.rank !== WANTS || !answeredIn(pane0, x));
         const lead = group.slice().sort((a, b) => LEAD[a.it.src] - LEAD[b.it.src])[0];
         const hot = group.slice().sort((a, b) => STATES.indexOf(stateOfItem(a.it)) - STATES.indexOf(stateOfItem(b.it))
             || LEAD[a.it.src] - LEAD[b.it.src])[0];
@@ -414,4 +423,75 @@ export function doneSince(times, lookedAt) {
         if (t ? t > (lookedAt || 0) : !lookedAt) n++;
     }
     return n;
+}
+
+/** @param {{ids:string[],busy:boolean}} row @param {Session[]} sessions */
+export function inUse(row, sessions) {
+    return row.busy || sessions.some(s => row.ids.includes(providerId(s.agent))
+        && (s.state === "working" || s.state === "needs" || s.stateKey === "blocked"));
+}
+
+/** @param {Array<{id:string,ids:string[],busy:boolean,ready:boolean,latest:string}>} rows @param {Session[]} sessions @param {Record<string,string>} seen */
+export function availableUpdates(rows, sessions, seen) {
+    return rows.filter(r => r.ready && seen[r.id] !== r.latest && !inUse(r, sessions));
+}
+
+/** @param {any} session @param {any[]} windows @param {number} now */
+export function locationOf(session, windows, now) {
+    const t = session.t3 || {}, p = session.pane?.raw || session.pane || {}, d = session.hook || {};
+    const folder = String(t.worktree || p.where || d.cwd || "");
+    const project = String(t.project && t.project !== "No project" ? t.project : p.project || d.project || folder.split("/").pop() || "");
+    const branch = String(t.branch || p.branch || d.branch || "");
+    const worktree = folder.split("/").filter(Boolean).pop() || "";
+    const id = providerId(session.agent);
+    const given = session.account || t.account || "";
+    const matches = (windows || []).filter(x => x.provider && providerId(x.provider.driver || x.provider.label) === id
+        && x.account && (!given || [x.account.key, x.account.name].includes(given))
+        && Number.isFinite(x.used) && x.used >= 0 && x.used <= 1 && (!x.window?.resetsAt || x.window.resetsAt > now));
+    const accounts = new Set(matches.map(x => x.account.key || x.account.name || x.account));
+    const quota = accounts.size !== 1 || (!given && /[_-]\d+$/.test(t.provider || "")) ? null
+        : Math.round(100 * (1 - Math.max(...matches.map(x => x.used))));
+    const place = [...new Set([project, branch, worktree].filter(Boolean))].join(" · ");
+    return { project, branch, worktree, quota, place };
+}
+
+/** @param {any} row */
+export function fleetHint(row) {
+    const x = row.location;
+    if (!x) return "";
+    return [x.project, x.branch, x.worktree && x.worktree !== x.project ? "Worktree " + x.worktree : "",
+        row.win > 0 && row.ctx >= 0 ? Math.max(0, row.win - row.ctx).toLocaleString("en-US") + " context tokens left" : "",
+        x.quota != null ? x.quota + "% quota left" : ""].filter(Boolean).join(" · ");
+}
+
+/** @param {Record<string,string>} previous @param {Session[]} list @param {number} since */
+export function transitions(previous, list, since) {
+    const current = Object.create(null);
+    const next = [];
+    for (const x of list) {
+        current[x.key] = x.state;
+        if (previous[x.key] === x.state || (!previous[x.key] && x.t < since)) continue;
+        if (["needs", "error", "limited", "done"].includes(x.state)) next.push(x);
+    }
+    return { current, next };
+}
+
+/**
+ * Whether kuwai itself says this change: kittymux speaks for its panes and T3 Code for its threads, so only a session
+ * its hook alone reports is left. While the capsule beside the island shows asks and finishes, a failure is all that is said here.
+ * @param {Session} x @param {boolean} capsule
+ */
+export function oursToSay(x, capsule) {
+    return !!x.hook && !x.pane && !x.t3 && (!capsule || x.state === "error");
+}
+
+/** @param {any[]} windows @param {number[]} ancestors @param {string[]} classes */
+export function terminalAddress(windows, ancestors, classes) {
+    for (const pid of ancestors) {
+        const matches = windows.filter(w => w.pid === pid);
+        if (matches.length) return matches.length === 1 ? matches[0].address : "";
+    }
+    if (ancestors.length) return "";
+    const matches = windows.filter(w => classes.includes(w.class));
+    return matches.length === 1 ? matches[0].address : "";
 }

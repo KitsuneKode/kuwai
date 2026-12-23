@@ -95,6 +95,43 @@ Singleton {
     readonly property var sessions: AgentPrefs.sessions(everySession)
     readonly property var desktop: sessions.filter(s => s.src === "desktop").map(s => s.hook)
     readonly property var tally: A.counts(sessions)
+    property var previous: ({})
+    property var delivered: ({})
+    property int told: 0
+    readonly property real openedAt: Date.now()
+    onSessionsChanged: settle.restart()
+    Timer {
+        id: settle
+        interval: Theme.settleMs
+        onTriggered: root.publish()
+    }
+    function claim(key, state) {
+        const last = delivered[key], now = Date.now();
+        if (last && last.state === state && now - last.at < 15000) return false;
+        delivered[key] = { state, at: now };
+        return true;
+    }
+    function publish() {
+        const changes = A.transitions(previous, sessions, openedAt);
+        previous = changes.current;
+        for (const key of Object.keys(delivered))
+            if (previous[key] === "working" || Date.now() - delivered[key].at > 15000) delete delivered[key];
+        if (away || !Moments.armed || desktopPinned || Settings.bar !== "island" || Settings.islandTucked) return;
+        for (const x of changes.next) {
+            if (!A.oursToSay(x, Moments.splitOwnsNeeds) || inFront(x) || !claim(x.key, x.state)) continue;
+            told++;
+            const needs = x.state === "needs", failed = x.state === "error", spent = x.state === "limited";
+            const label = Kittymux.agentLabel(x.agent);
+            Moments.show({ kind: "agent", glyph: "robot", image: AgentArt.mark(x.agent), label,
+                value: needs ? "Needs you" : failed ? "Failed" : spent ? "Hit a limit" : "Finished", ring: -1,
+                tone: needs || spent ? Theme.orange : failed ? Theme.red : Theme.green, asks: needs,
+                go: () => { if (!root.go(x)) Island.open("agents", "", "pointer"); } }, Theme.markNewsMs);
+        }
+    }
+    function goProvider(driver) {
+        const candidates = sessions.filter(s => A.providerId(s.agent) === A.providerId(driver));
+        if (candidates.length !== 1 || !go(candidates[0])) Island.open("usage", "", "pointer");
+    }
     property real lookedAt: 0
     property string lookedOn: ""
     function look() {
@@ -149,12 +186,21 @@ Singleton {
     function stateGlyph(key) { return A.stateGlyph(key); }
     function backIn(at) { return A.until(at, Date.now()); }
 
-    function focusDesktop(it) {
+    function windowOf(it) {
         const raw = String((it && (it.windowClass || it.window_class)) || "");
         const names = raw.replace(/^\^\(?/, "").replace(/\)?\$$/, "").replace(/\\/g, "").split("|").filter(n => n);
-        if (!names.length || !names.every(n => /^[A-Za-z0-9._:@+-]+$/.test(n))) return false;
+        const windows = Hyprland.toplevels.values.filter(t => t.lastIpcObject).map(t => t.lastIpcObject);
+        return A.terminalAddress(windows, it.ancestors || it.hook?.ancestors || [], names);
+    }
+    function inFront(it) {
+        const here = String(Hyprland.activeToplevel?.address || "").replace(/^0x/, "");
+        return here !== "" && windowOf(it).replace(/^0x/, "") === here;
+    }
+    function focusDesktop(it) {
+        const address = windowOf(it);
+        if (!/^0x[0-9a-fA-F]+$/.test(address)) return false;
         Island.closeSpecial();
-        Hyprland.dispatch("hl.dsp.focus({window = [[class:^(" + names.map(n => n.replace(/\./g, "\\.")).join("|") + ")$]]})");
+        Hyprland.dispatch("hl.dsp.focus({window = [[address:" + address + "]]})");
         return true;
     }
 
@@ -198,6 +244,7 @@ Singleton {
             return JSON.stringify({
                 head: root.head,
                 tally: root.tally,
+                told: root.told,
                 desktop: root.desktop.length,
                 next: root.next ? { src: root.next.src, word: root.next.word, title: root.next.title, who: Kittymux.agentLabel(root.next.agent) } : null
             });

@@ -18,6 +18,7 @@ so a miss is the shell's, not the driver's.
     kuwai-sandbox-session scenario mission-control [...]
     kuwai-sandbox-session scenario keyboard-walk [...]
     kuwai-sandbox-session scenario agent-desktop [...]
+    kuwai-sandbox-session scenario agent-notice [...]
 """
 import json
 import os
@@ -1574,6 +1575,75 @@ def scenario_agent_desktop(sb):
     sb.step("stopped", stops)
 
 
+def scenario_agent_notice(sb):
+    """An agent in a plain terminal: one notice when it fails, none for the window in front, and a click goes to its window."""
+    from kuwai_sandbox_session import load_live_sandbox, sandbox_base_dir
+    _meta, rt, state, _ctl = load_live_sandbox(sandbox_base_dir(), sb.sid)
+    proof = rt / "proof"
+    proof.mkdir(exist_ok=True)
+    hook = Path(state["worktree"]) / "bin/kuwai-agent-hook"
+    follow = ('say() { "$0" --agent devin --session "$1" --event "$2" --title "$1" </dev/null; }; n=1; '
+              'while [ ! -e /run/k/proof/end ]; do if [ -e "/run/k/proof/$1.$n" ]; then say "$1" "$(cat "/run/k/proof/$1.$n")"; n=$((n+1)); fi; sleep 0.1; done')
+    count = {}
+
+    def agents():
+        return json.loads(sb.ipc("agents", "state"))
+
+    def says(who, event):
+        n = count[who] = count.get(who, 0) + 1
+        (proof / f"{who}.tmp").write_text(event, encoding="utf-8")
+        (proof / f"{who}.tmp").rename(proof / f"{who}.{n}")
+
+    def front():
+        shown = sb.call("hypr", sb.sid, "activewindow").get("data") or {}
+        return shown.get("title_untrusted") or shown.get("title") or ""
+
+    def terminal(who):
+        sb.call("launch", sb.sid, "--timeout", 8, "--", "kitty", "--config", "NONE", "--title", who,
+                "env", "-u", "KITTY_PID", "-u", "KITTY_WINDOW_ID", "sh", "-c", follow, hook, who)
+        sb.wait(f"{who}'s window in front", lambda: front() == who, timeout=6)
+
+    def working():
+        terminal("first")
+        terminal("second")
+        says("first", "UserPromptSubmit")
+        says("second", "UserPromptSubmit")
+        sb.wait("both at work", lambda: agents()["tally"]["working"] == 2, timeout=8)
+        return {"told": agents()["told"]}
+
+    def in_front():
+        was = agents()["told"]
+        says("second", "error")
+        sb.wait("the failure to be known", lambda: agents()["tally"]["error"] == 1, timeout=6)
+        time.sleep(1)
+        if agents()["told"] != was:
+            raise ScenarioFailed("the window in front was announced")
+
+    def behind():
+        was = agents()["told"]
+        says("first", "error")
+        sb.wait("the notice", lambda: agents()["told"] == was + 1, timeout=6)
+        says("first", "error")
+        time.sleep(0.6)
+        if agents()["told"] != was + 1:
+            raise ScenarioFailed("one failure was announced twice")
+
+    def click():
+        ox, oy, w, _h = sb.bar_origin()
+        sb.click(ox + w / 2.0, oy + 14)
+        sb.wait("its window in front", lambda: front() == "first")
+
+    def ends():
+        (proof / "end").touch()
+
+    sb.park()
+    sb.step("two-agents-at-work", working)
+    sb.step("the-one-in-front-fails", in_front)
+    sb.step("the-one-behind-fails", behind)
+    sb.step("a-click-goes-to-it", click)
+    sb.step("ended", ends)
+
+
 def scenario_lock_keys(sb):
     """The lock screen by keyboard and pointer: groups, the power menu, the waking key, a screen that leaves and comes back."""
     from kuwai_sandbox_session import load_live_sandbox, sandbox_base_dir
@@ -1734,6 +1804,7 @@ SCENARIOS = {
     "keyboard-walk": scenario_keyboard_walk,
     "act-nav": scenario_act_nav,
     "agent-desktop": scenario_agent_desktop,
+    "agent-notice": scenario_agent_notice,
     "lock-keys": scenario_lock_keys,
 }
 

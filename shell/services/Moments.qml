@@ -775,6 +775,7 @@ Singleton {
         const needs = st === "waiting";
         if (root.splitOwnsNeeds && (needs || st === "done" || st === "limited")) return;
         const [kpid, kw] = String(item.jump || "").split(":");
+        if (kpid && kw && !Agents.claim("pane:w" + kpid + "." + kw, needs ? "needs" : st)) return;
         const answerable = needs && Kittymux.canAnswer(Kittymux.running.find(r => r.key === "w" + kpid + "." + kw));
         // Which one: two Codex panes otherwise look the same. The tab's title
         // (the adapter moved the state out of it), kept short for the notch.
@@ -821,6 +822,8 @@ Singleton {
                     : tone === "caution" ? "Needs you" : "Done";
         const t = String(item.title || item.app);
         const hits = (T3Code.items || []).filter(i => i.title === t && i.provider);
+        const thread = hits.length === 1 ? hits[0].thread : "";
+        if (thread && !Agents.claim("t3:" + thread, tone === "critical" ? "error" : tone === "caution" ? "needs" : "done")) return;
         const provs = [...new Set(hits.map(i => Agents.t3Agent(i.provider)).filter(Boolean))];
         const ag = provs.length === 1 ? provs[0] : "";
         const brand = ag ? AgentArt.mark(ag) : "";
@@ -832,7 +835,7 @@ Singleton {
             tone: tone === "critical" ? Theme.red : tone === "caution" ? Theme.orange : Theme.green,
             // T3 Code's own notification action opens that thread; once it's
             // gone, the thread that matters most.
-            go: () => { if (!(item.notification && Notifs.invokeDefault(item))) T3Code.openBest(); else T3Code.focus(); },
+            go: () => { if (item.notification && Notifs.invokeDefault(item)) T3Code.focus(); else if (thread) T3Code.openThread(thread); else root.openAgents(); },
             list: root.openRecent,
             sticky: tone === "caution", t3: true, t3Title: t
         }, tone === "caution" ? 600000 : tone === "critical" ? 8000 : 5000);

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { countText, detail, keyAction, markText, nameOf, read, tabName, toScreen } from "../../shell/services/agentDesktops.mjs";
+import { countText, detail, extra, keyAction, markText, nameOf, read, tabName, takesOver, toScreen } from "../../shell/services/agentDesktops.mjs";
 import { awakeReasons } from "../../shell/services/idleLadder.mjs";
 
 const src = p => readFileSync(new URL("../../" + p, import.meta.url), "utf8");
@@ -11,6 +11,31 @@ describe("the index the helper writes", () => {
         const text = JSON.stringify({ v: 1, desktops: [one, { id: "../x", w: 1, h: 1 }, { id: "ok", w: 0, h: 5 }, null] });
         expect(read(text)).toEqual([one]);
         for (const bad of ["", "{", "[]", "null", '{"v":2,"desktops":[]}', '{"v":1}']) expect(read(bad)).toEqual([]);
+    });
+});
+
+describe("starting one from the panel", () => {
+    test("only what the helper found, and its own reason for a failure", () => {
+        const text = JSON.stringify({ v: 1, desktops: [], startable: ["opencode", "../sh", 3], failed: { at: 12.5, message: "x".repeat(300) } });
+        expect(extra(text).startable).toEqual(["opencode"]);
+        expect(extra(text).failedAt).toBe(12.5);
+        expect(extra(text).failed.length).toBe(200);
+        for (const bad of ["", "{", "null", "[]", '{"startable":"x","failed":{"message":4}}']) expect(extra(bad)).toEqual({ startable: [], failed: "", failedAt: 0 });
+    });
+});
+
+describe("touching the picture while only watching", () => {
+    test("letters, Enter and Space take it; keys that move through the panel don't", () => {
+        for (const e of [{ key: 65, text: "a" }, { key: 16777220, text: "\r" }, { key: 32, text: " " }]) expect(takesOver(e)).toBe(true);
+        for (const e of [{ key: 16777217, text: "\t" }, { key: 16777216, text: "\u001b" }, { key: 16777235, text: "" }, { key: 65, text: "a", ctrl: true }, { key: 49, text: "1", alt: true }])
+            expect(takesOver(e)).toBe(false);
+    });
+    test("a press or the wheel takes it before anything is sent, and that press isn't passed on", () => {
+        const panel = src("shell/modules/island/DesktopsPanel.qml");
+        expect(panel).toContain("onPressed: e => { taking = !dp.held; if (taking) dp.take();");
+        expect(panel).toContain("if (taking) return;");
+        expect(panel).toContain("onWheel: e => { if (!dp.held) { dp.take(); return; }");
+        expect(panel).toMatch(/enabled: dp\.frame !== ""\n\s+property bool taking/);
     });
 });
 

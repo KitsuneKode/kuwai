@@ -200,7 +200,7 @@ class VirtualPointer(_WaylandClient):
             time.sleep(hold_ms / 1000.0)
         self.button(button_name, False)
 
-    def drag(self, x1, y1, x2, y2, extent_w, extent_h, duration_ms=300, button_name="left", steps=None):
+    def drag(self, x1, y1, x2, y2, extent_w, extent_h, duration_ms=300, button_name="left", steps=None, stop=None):
         duration_ms = max(16, int(duration_ms))
         n = int(steps) if steps is not None else max(4, min(60, duration_ms // 16))
         self.move_abs(x1, y1, extent_w, extent_h)
@@ -211,6 +211,8 @@ class VirtualPointer(_WaylandClient):
             delay = target - time.monotonic()
             if delay > 0:
                 time.sleep(delay)
+            if stop and stop():
+                break
             frac = i / n
             cx = x1 + (x2 - x1) * frac
             cy = y1 + (y2 - y1) * frac
