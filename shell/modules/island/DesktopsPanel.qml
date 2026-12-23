@@ -27,7 +27,7 @@ FocusScope {
     readonly property string who: AgentDesktops.nameOf(d)
     readonly property real chrome: head.height + foot.height + Theme.s5 * 2 + Theme.s3 * 2
     readonly property real ratio: d ? d.h / d.w : 0.625
-    implicitWidth: d ? Theme.panelL : Theme.panelS
+    implicitWidth: d ? Theme.panelL : AgentDesktops.startable !== "" ? Theme.panelM : Theme.panelS
     implicitHeight: d ? Math.min(Theme.panelMaxH, chrome + (width - Theme.s4 * 2) * ratio) : empty.implicitHeight + Theme.s5 * 2
     Accessible.role: Accessible.Grouping
     Accessible.name: Island.titleOf("desktops")
@@ -83,8 +83,9 @@ FocusScope {
         Ui.EmptyState {
             icon: "monitor-play"
             title: "No agent has a desktop open"
-            body: "Ask an agent to try an app on its own desktop, and watch it here. It keeps running while your screen is locked, and can't see or unlock yours.\n\nFirst time? Run “kuwai mcp install claude” in a terminal (or codex)."
-                + (AgentDesktops.startable !== "" ? "\n\nOr start one inside a new desktop. It gets none of your files or sign-ins, and can reach the internet and this computer's local servers." : "")
+            body: AgentDesktops.startable !== ""
+                ? "Ask an agent to try an app on its own desktop, or start one inside a new desktop. It gets none of your files or sign-ins, and can reach the internet and this computer's local servers."
+                : "Ask an agent to try an app on its own desktop, and watch it here. It keeps running while your screen is locked, and can't see or unlock yours.\n\nFirst time? Run “kuwai mcp install claude” in a terminal (or codex)."
             actionLabel: "Show agents"
             onActionTriggered: Island.open("agents", Island.screen, "pointer")
         }
@@ -223,7 +224,7 @@ FocusScope {
                 : dp.held ? "You have it. " + dp.who + " can't see or use it. Esc gives it back."
                 : dp.frame === "" ? ""
                 : dp.who === "You" ? "Click the picture or type on it to use it."
-                : "You're watching. Click the picture or type on it to stop " + dp.who + " and take over."
+                : "Click the picture or type on it to stop " + dp.who + "."
             size: Theme.tFootnote
             color: Theme.textSecondary
         }

@@ -1595,7 +1595,8 @@ def scenario_agent_notice(sb):
         (proof / f"{who}.tmp").rename(proof / f"{who}.{n}")
 
     def front():
-        return ((sb.call("hypr", sb.sid, "activewindow").get("data") or {}).get("title") or "")
+        shown = sb.call("hypr", sb.sid, "activewindow").get("data") or {}
+        return shown.get("title_untrusted") or shown.get("title") or ""
 
     def terminal(who):
         sb.call("launch", sb.sid, "--timeout", 8, "--", "kitty", "--config", "NONE", "--title", who,
