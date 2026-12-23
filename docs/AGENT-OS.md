@@ -275,10 +275,21 @@ Use `kuwai work -- COMMAND [ARGS]` for a large local build or test. For example,
 The job inherits the caller's environment, working directory and terminal.
 This is a resource limit, not a sandbox. Use the private desktop for input tests.
 
-When started from a T3 provider scope with a reachable user manager, the
-Kuwai gate and rehearsal automatically enter their own scope. Under contention
-they yield CPU and disk access to the desktop. Each job starts reclaiming memory
-at 10% of RAM, has a ceiling of 20% and can use up to 1 GiB of swap.
-A job that runs out of memory can fail. Read its result before retrying.
+With a reachable user manager the Kuwai gate and rehearsal enter their own scope
+by themselves, wherever they were started. All of it runs in
+`app-batch-work.slice`, inside the `app-batch.slice` of `kuwai batch`, at CPU
+weight 20 against an app's 100. Each job starts reclaiming memory at 10% of RAM,
+has a ceiling of 20% and can use up to 1 GiB of swap; all jobs together are
+slowed past 25% of RAM. A job that runs out of memory can fail. Read its result
+before retrying.
+
+A job waits while memory is short: when every program was held up for 10% or more
+of the last ten seconds it starts once that is under 4%, or after 15 minutes.
+`kuwai-rehearse --no-wait` exits 75 instead.
+
+The disk weight does nothing on a default Arch setup: the user manager isn't
+given the I/O controller, and the kyber disk scheduler ignores priorities (bfq
+and mq-deadline read them). What protects the disk is the memory ceiling, which
+keeps the work from pushing everyone else into swap.
 Run one heavy suite at a time. Existing shells, providers and unrelated builds
 are left alone. To change pytest parallelism, set `KUWAI_GATE_JOBS` explicitly.
