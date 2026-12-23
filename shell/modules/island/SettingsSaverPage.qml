@@ -134,7 +134,7 @@ Column {
         }
         SettingsRow {
             key: "lockClockColor"
-            label: "Lock screen clock colour"
+            label: "Lock screen clock color"
             detail: Settings.lockClockColor === "theme" ? "Your accent: a soft tint, or deep ink on a bright wallpaper"
                 : Settings.lockClockColor === "crisp" ? "Warm white, or dark ink on a bright wallpaper"
                 : "Tinted from your wallpaper, always readable"

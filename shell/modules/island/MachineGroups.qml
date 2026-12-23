@@ -256,7 +256,7 @@ Column {
     SettingsGroup {
         title: "Desktop suite & apps"
         SettingsRow {
-            label: "Colours"
+            label: "Colors"
             detail: "Give the apps that follow your theme its current palette"
             Button {
                 height: Theme.sp(30); size: Theme.tSub
@@ -306,7 +306,7 @@ Column {
                         visible: suiteRow.acts.indexOf("sync") >= 0
                         height: Theme.sp(30); size: Theme.tSub
                         kind: "quiet"
-                        text: "Sync colours"
+                        text: "Sync colors"
                         label: "Give " + suiteRow.modelData.name + " the current palette"
                         enabled: machine.suiteBusy === ""
                         onClicked: machine.suiteRun("sync", [Paths.bin + "/kuwai-suite", "sync-palettes"], "Palettes synced", "Couldn’t sync the palettes")

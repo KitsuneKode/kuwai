@@ -309,7 +309,6 @@ Item {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             spacing: 5
-            opacity: helpArea.containsMouse ? 1 : 0.85
             KeyCap { text: "?"; anchors.verticalCenter: parent.verticalCenter }
             Label {
                 anchors.verticalCenter: parent.verticalCenter
