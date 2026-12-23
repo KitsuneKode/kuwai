@@ -818,6 +818,9 @@ Singleton {
     }
 
     readonly property int barGap: 6
+    readonly property int kuuPillW: 66
+    readonly property int kuuPillH: 34
+    readonly property int stopGraceMs: 1500
     readonly property real kuuTiltThink: -8
     readonly property real kuuTiltWave: 4
     readonly property real kuuTiltSpan: 8

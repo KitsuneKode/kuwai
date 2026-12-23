@@ -35,7 +35,7 @@ export function cue(phase, wake, ending, reply) {
     case "do-help": return { pose: "listen", line: "Try \"show calendar\"." };
     case "do-cancelled": return { pose: "rest", line: "I'll leave it." };
     case "do-miss": case "do-nothing": return { pose: "miss", line: "I missed that.", hint: "Hold F10 to try again" };
-    case "do-failed": case "do-not": return { pose: "miss", line: "I couldn't do that." };
+    case "do-failed": case "do-not": return { pose: phase === "do-failed" ? "failed" : "miss", line: "I couldn't do that." };
     default: return null;
     }
 }

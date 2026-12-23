@@ -9,7 +9,7 @@ test("Kuu's card is the sprite alone: the pill docked beside it carries every wo
     const card = source("CompanionCard.qml").replace(/\/\/.*$/gm, "");
     for (const banned of [/\bLabel\s*\{/, /\bText\s*\{/, /\bTextEdit\s*\{/, /Button\s*\{/, /GlassCard\s*\{/, /cue\.line/, /cue\.hint/, /\btext\s*:/])
         expect(card).not.toMatch(banned);
-    expect(card).toContain("Sprout {");
+    expect(card).toContain("KuuBowl {");
     expect(card).toContain("acceptedButtons: Qt.RightButton");
     expect(card).toContain("card.scoot()");
 });

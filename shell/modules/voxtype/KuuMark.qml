@@ -69,10 +69,9 @@ Item {
             id: row
             anchors.centerIn: parent
             spacing: Theme.s2
-            Sprout {
-                width: Theme.sp(Theme.s5)
-                height: width
+            KuuBowl {
                 anchors.verticalCenter: parent.verticalCenter
+                bare: true
                 pose: "done"
                 moving: false
             }

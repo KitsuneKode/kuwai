@@ -49373,6 +49373,20 @@
    "props": {"cue":{"pose":"miss","line":"I missed that.","hint":"Hold F10 to try again"}}
   },
   {
+   "id": "companion/verified",
+   "name": "dictation",
+   "panel": "../voxtype/CompanionCard",
+   "wordless": true,
+   "props": {"cue":{"pose":"done","line":"Workspace 3.","verified":true}}
+  },
+  {
+   "id": "companion/failed",
+   "name": "dictation",
+   "panel": "../voxtype/CompanionCard",
+   "wordless": true,
+   "props": {"cue":{"pose":"failed","line":"That didn't take, so I put things back."}}
+  },
+  {
    "id": "companion/cancel",
    "name": "dictation",
    "panel": "../voxtype/CompanionCard",

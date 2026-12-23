@@ -1,5 +1,6 @@
 import QtQuick
 import qs.config
+import qs.components
 
 Item {
     id: card
@@ -9,22 +10,22 @@ Item {
     property bool moving: true
     signal scoot()
     signal dismiss()
-    readonly property real sprite: Math.min(Theme.sp(124), 158)
-    implicitWidth: sprite + Theme.s3
-    implicitHeight: sprite + Theme.s5 * 2
+    implicitWidth: buddy.width + Theme.s3
+    implicitHeight: buddy.height + Theme.s5 * 2
 
     Item {
         id: buddy
-        width: card.sprite
-        height: width
+        width: bowl.implicitWidth
+        height: bowl.implicitHeight
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        Sprout {
+        KuuBowl {
+            id: bowl
             anchors.fill: parent
             pose: card.cue.pose
-            energy: card.energy
+            verified: card.cue.verified === true
+            ring: card.cue.ring === true
             moving: card.moving
-            lean: card.lean
         }
         Accessible.role: Accessible.Button
         Accessible.name: "Move Kuu to the other side"
