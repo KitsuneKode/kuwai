@@ -62,7 +62,7 @@
         },
         "summary": { "type": "array", "items": { "type": "string" } },
         "desk_rev": { "type": "string" },
-        "status": { "enum": ["planned", "done", "failed", "stopped", "refused", "ask", "replaced", "undone", "undone_after_failure"] },
+        "status": { "enum": ["planned", "applying", "done", "failed", "stopped", "refused", "ask", "replaced", "undone", "undone_after_failure"] },
         "hash": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
         "request": { "type": "object" }
       }

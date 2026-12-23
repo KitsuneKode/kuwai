@@ -44,7 +44,10 @@ An ask or refusal runs no desktop effects. Get the owner's choice and submit a f
 
 **Stopped.** The executor rechecks principal, current catalog tier, wake scope, lease and privacy before
 every write, including retries, follow-up focus, undo and automatic rollback. A replacement lease
-cannot authorize the rest of a running plan or its rollback. If eligibility changes after
+cannot authorize a plan saved under an earlier grant, the rest of a running plan or its rollback.
+Apply claims the plan under the state lock before contacting the desktop. If the executor
+dies while the status is `applying`, inspect the desktop and make a fresh plan. Retrying
+that ID could repeat an effect whose receipt was never written, so the executor refuses it. If eligibility changes after
 an effect, apply returns [`status: "stopped"`](../contracts/fixtures/result.v1.stopped.json) with the reason
 in `error.code` (for example `privacy_sharing` or `lease_required`). An ambiguity that first appears
 mid-plan also stops execution and carries the same `error.code: "ask"` and choices. Inspect the receipts

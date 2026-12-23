@@ -262,3 +262,73 @@ def test_duplicate_labels_remain_distinguishable_and_title_free(tmp_path):
     res = RUN_OP(ex, hy, "plan", {"request": req})
     assert len({c["label"] for c in res["error"]["candidates"]}) == 2
     assert "private title" not in json.dumps(res)
+
+
+def test_one_claim_before_first_effect(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Event
+
+    hy, ex, _ = owner_desk(tmp_path)
+    pid = ex.plan({"principal": "owner-key", "steps": [GO]})["plan_id"]
+    entered, release = Event(), Event()
+    dispatch = hy.dispatch
+
+    def hold(lua):
+        entered.set()
+        assert release.wait(5)
+        return dispatch(lua)
+
+    monkeypatch.setattr(hy, "dispatch", hold)
+    other = act.Executor(hy, act.Store(ex.store.dir))
+    with ThreadPoolExecutor(1) as pool:
+        running = pool.submit(ex.apply, pid)
+        try:
+            assert entered.wait(5)
+            with pytest.raises(act.ActError, match="already_applied"):
+                other.apply(pid)
+        finally:
+            release.set()
+        assert running.result()["ok"]
+    assert len(hy.log) == 1
+
+
+def test_plan_cannot_borrow_a_new_grant(tmp_path):
+    hy, ex, _ = owner_desk(tmp_path)
+    pid = leased(ex, GO)
+    act.revoke_leases(ex.store, hy.wall_ms())
+    act.grant_lease(ex.store, AGENT, 60, hy.wall_ms())
+    assert ex.apply(pid)["error"]["code"] == "lease_required"
+    assert not hy.log
+
+
+def test_clock_before_grant_or_plan_is_not_valid(tmp_path):
+    hy, ex, _ = owner_desk(tmp_path)
+    pid = leased(ex, GO)
+    hy.t -= 5
+    with pytest.raises(act.ActError, match="expired"):
+        ex.apply(pid)
+    assert act.live_lease(ex.store, AGENT, hy.wall_ms()) is None
+    assert not hy.log
+
+
+@pytest.mark.parametrize("damage", ["version", "missing_id", "duration", "counter", "link"])
+def test_broken_permission_is_not_authority(tmp_path, damage):
+    hy, ex, _ = owner_desk(tmp_path)
+    leased(ex, GO)
+    path = ex.store.leases_path
+    doc = json.loads(path.read_text())
+    lease = doc["leases"][0]
+    if damage == "version":
+        doc["v"] += 1
+    elif damage == "missing_id":
+        del lease["id"]
+    elif damage == "duration":
+        lease["expires_ms"] += act.LEASE_MAX_S * 1000
+    elif damage == "counter":
+        lease["fails"] = "unknown"
+    elif damage == "link":
+        path.rename(tmp_path / "other")
+        path.symlink_to(tmp_path / "other")
+    if damage != "link":
+        path.write_text(json.dumps(doc))
+    assert act.live_lease(ex.store, AGENT, hy.wall_ms()) is None
