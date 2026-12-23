@@ -106,8 +106,8 @@ describe("a card tapped on the lock opens only that card, only now", () => {
     expect(source).toContain("property int rev: 0");
     const fields = Array.from(source.matchAll(/property \w+ (\w+)/g), m => [m[1], undefined]);
     const notification = { id: 7, actions: [], hints: { value: 40 }, body: "Original" };
-    const m = functions(path, ["apply", "refresh", "absorb", "progress"], {
-      ...Object.fromEntries(fields), ...mail(), notification, bumps: 0, Triage, Tidy, syncExpiry() {},
+    const m = functions(path, ["apply", "refresh", "absorb"], {
+      ...Object.fromEntries(fields), ...mail(), notification, bumps: 0, running: true, Triage, Tidy, syncExpiry() {},
       NotifAdapters: { adapt: n => ({ app: "Mail", body: n.body }), lastingIcon: () => "" },
       Notifs: { otpOf: () => "" }
     });

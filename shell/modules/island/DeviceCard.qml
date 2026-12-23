@@ -5,20 +5,16 @@
 // battery. A click does the card's `open` (Sound in the center by default);
 // it folds back by itself, never under the pointer.
 //
-// Motion: it's rare (gear comes and goes a few times a day), so connecting
-// gets a moment, in order, as the island springs open. Nothing overshoots:
-// nothing was thrown.
-//   the device comes up, dim, from 0.92           300 ms ease-out
-//   its name, then its state, 50 ms apart, rising 4 px   260 ms ease-out
+// Motion: the island's growth carries the card in whole; what follows says
+// something. Nothing overshoots: nothing was thrown.
 //   a ring of light closes around it              480 ms ease-out
 //   and, as it closes: the device lights up, the ring breathes out and
 //   fades (450 ms), the badge lands, the state's dot ripples once, the
 //   battery fills (BatteryIcon's glide) or the tick lands.
 //   Sound gear then says how loud: "Connected" hands its line to the level,
 //   which fills from empty (220 ms crossfade, 600 ms fill).
-// Going, the same entrance, greyed, and the ring comes undone (420 ms
-// ease-in-out): the link breaking. Picked in Sound (quiet), no link: just
-// the entrance. Reduced motion: the island's fade alone.
+// Going, it is greyed and the ring comes undone (420 ms ease-in-out): the
+// link breaking. Picked in Sound (quiet), no ring. Reduced motion: no ring.
 import QtQuick
 import QtQuick.Effects
 import Quickshell.Widgets
@@ -38,9 +34,6 @@ Item {
     readonly property bool quiet: !!(item && item.quiet)
     readonly property real battery: item && item.battery >= 0 ? item.battery : -1
 
-    property real enter: 1            // the device coming up
-    property real line1: 1            // the name
-    property real line2: 1            // the state
     property real link: 0             // the ring: drawn (connecting) or undone (going)
     property real ping: 0
     property real settle: 1
@@ -54,11 +47,10 @@ Item {
     onItemChanged: {
         if (!item || item.key + !!item.gone + !!item.quiet === shownKey) return;
         shownKey = item.key + !!item.gone + !!item.quiet;
-        connecting.stop(); going.stop(); entering.stop();
+        connecting.stop(); going.stop();
         swap = 0; levelFill = 1;
-        if (Theme.reduceMotion) { enter = 1; line1 = 1; line2 = 1; link = 0; ping = 0; settle = 1; ripple = 1; fill = 1; swap = level >= 0 && !gone && !quiet ? 1 : 0; return; }
-        enter = 0; line1 = 0; line2 = 0; ping = 0; ripple = 1;
-        entering.restart();
+        if (Theme.reduceMotion) { link = 0; ping = 0; settle = 1; ripple = 1; fill = 1; swap = level >= 0 && !gone && !quiet ? 1 : 0; return; }
+        ping = 0; ripple = 1;
         if (gone) { link = 1; settle = 1; fill = 1; going.restart(); }
         else if (quiet) { link = 0; settle = 1; fill = 1; }
         else { link = 0; settle = 0; fill = 0; ripple = 0; connecting.restart(); }
@@ -66,21 +58,6 @@ Item {
     // The level can arrive a moment after the link (the sound moving to it).
     onLevelChanged: if (level >= 0 && !gone && !quiet && swap === 0 && !connecting.running && !Theme.reduceMotion && shownKey !== "") toLevel.restart()
     readonly property var ease: Theme.easeOut
-    ParallelAnimation {
-        id: entering
-        SequentialAnimation {
-            PauseAnimation { duration: Theme.handoffMs * 2 }
-            NumberAnimation { target: card; property: "enter"; to: 1; duration: Theme.cardInMs; easing.type: Easing.BezierSpline; easing.bezierCurve: card.ease }
-        }
-        SequentialAnimation {
-            PauseAnimation { duration: Theme.handoffMs * 4 }
-            NumberAnimation { target: card; property: "line1"; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: card.ease }
-        }
-        SequentialAnimation {
-            PauseAnimation { duration: Theme.handoffMs * 4 }
-            NumberAnimation { target: card; property: "line2"; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: card.ease }
-        }
-    }
     SequentialAnimation {
         id: connecting
         PauseAnimation { duration: Theme.enterMs }
@@ -134,8 +111,8 @@ Item {
         x: 18; anchors.verticalCenter: parent.verticalCenter
         width: 54; height: 54
         // Connecting: up from a little small and dim; lit as the link closes.
-        opacity: card.enter * (card.gone ? 0.5 : 0.6 + 0.4 * card.settle)
-        scale: (0.92 + 0.08 * card.enter) * (card.gone ? 0.94 : 1)
+        opacity: (card.gone ? 0.5 : 0.6 + 0.4 * card.settle)
+        scale: card.gone ? 0.94 : 1
         Image {
             id: photo
             anchors.fill: parent
@@ -176,7 +153,7 @@ Item {
         color: Theme.chip            // an opaque disc on black
         border.width: 2; border.color: Theme.cutout
         scale: 0.8 + 0.2 * card.settle
-        opacity: card.enter * card.settle * (card.gone ? 0.6 : 1)
+        opacity: card.settle * (card.gone ? 0.6 : 1)
         Icon {
             anchors.centerIn: parent
             color: card.gone ? Theme.textSecondary : card.item && card.item.link === "bluetooth" ? Theme.blue : Theme.textPrimary
@@ -194,14 +171,10 @@ Item {
             text: card.item ? card.item.title || "" : ""
             size: Theme.tHeadline; weight: Theme.wSemibold
             color: card.gone ? Theme.textSecondary : Theme.textPrimary
-            opacity: card.line1
-            transform: Translate { y: 4 * (1 - card.line1) }
         }
         Item {
             width: parent.width
             height: stateRow.height
-            opacity: card.line2
-            transform: Translate { y: 4 * (1 - card.line2) }
             Row {
                 id: stateRow
                 width: parent.width
@@ -282,7 +255,7 @@ Item {
             text: card.item ? card.item.detail || "" : ""
             size: Theme.tSub
             color: Theme.textSecondary
-            opacity: card.line2 * (1 - card.swap)
+            opacity: 1 - card.swap
         }
     }
 
@@ -293,7 +266,6 @@ Item {
         anchors { right: parent.right; rightMargin: 20; verticalCenter: parent.verticalCenter }
         width: 44; height: 44
         visible: card.battery >= 0 || (!card.gone && !card.quiet)
-        opacity: card.line2
         BatteryIcon {
             anchors.centerIn: parent
             visible: card.battery >= 0

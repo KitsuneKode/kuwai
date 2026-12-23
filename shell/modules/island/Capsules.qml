@@ -195,8 +195,7 @@ Item {
             // fractional scales.
             width: caps.px(pill.width + (firstGuest ? 6 * caps.scale : 0))
             height: caps.height
-            opacity: caps.bar.special ? 0.45 : 1
-            Behavior on opacity { NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+            opacity: 1 - 0.55 * special.value
 
             Spring { id: grow; tier: ({ stiffness: 520, damping: 38 }); target: cap.on ? 1 : 0; Component.onCompleted: settle() }   // settles with the workspace slide (kuwaiPage 520), a hint of give
             readonly property real g: Math.max(0, Math.min(1.1, grow.value))
@@ -252,7 +251,7 @@ Item {
     }
 
     // A special workspace (scratchpad, notes, console, minimized) open on this
-    // screen: an accent capsule with its glyph pops in on a bouncy spring, and
+    // screen: an accent capsule with its glyph comes in on a calm spring, and
     // the workspace pills dim behind it — it sits on top of your workspace.
     Item {
         id: sp
@@ -263,7 +262,7 @@ Item {
         visible: special.value > 0.01
         width: 24 * caps.scale * Math.min(1, special.value)
         height: caps.height
-        Spring { id: special; tier: ({ stiffness: 380, damping: 16 }); target: caps.bar.special ? 1 : 0 }
+        Spring { id: special; tier: Theme.springModerate; target: caps.bar.special ? 1 : 0 }
         RectangularShadow {
             anchors.fill: chip
             radius: chip.radius

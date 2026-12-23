@@ -641,7 +641,6 @@ Singleton {
     readonly property int shimmerMs: 1300
     readonly property int hudInMs: durBase
     readonly property int hudOutMs: durFast
-    readonly property int cardInMs: 300
     readonly property int cardRiseMs: 260
     readonly property int ringDrawMs: 480
     readonly property int swingMs: durGentle

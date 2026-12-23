@@ -1,5 +1,5 @@
 {
-  "total_comment_lines": 5302,
+  "total_comment_lines": 5293,
   "files_with_comments": 243,
   "files": {
     "shell/components/ActionMenu.qml": 21,
@@ -82,11 +82,11 @@
     "shell/modules/clipboard/RecordSetup.qml": 12,
     "shell/modules/island/AgentStack.qml": 9,
     "shell/modules/island/AgentsPanel.qml": 48,
-    "shell/modules/island/AlarmCard.qml": 33,
+    "shell/modules/island/AlarmCard.qml": 31,
     "shell/modules/island/AlertBanner.qml": 6,
     "shell/modules/island/Capsules.qml": 57,
     "shell/modules/island/CleanupPanel.qml": 6,
-    "shell/modules/island/DeviceCard.qml": 35,
+    "shell/modules/island/DeviceCard.qml": 28,
     "shell/modules/island/IslandBar.qml": 98,
     "shell/modules/island/IslandClock.qml": 4,
     "shell/modules/island/IslandGlance.qml": 23,
