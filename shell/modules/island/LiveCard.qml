@@ -136,8 +136,10 @@ Item {
                 text: !visible ? "" : card.did ? card.did.word : card.t.act.word
                 icon: !visible ? "" : card.did ? "check" : card.t.act.icon
                 enabled: visible && !card.t.act.busy
-                width: implicitWidth + Math.max(0, ...faces.map(w => faceSize.advanceWidth(w))) - (visible ? faceSize.advanceWidth(text) : 0)
-                FontMetrics { id: faceSize; font.family: Theme.fontText; font.pixelSize: Theme.tBody * Theme.textScale; font.weight: Theme.wMedium }
+                readonly property real around: Theme.sp(Theme.tBody) + Theme.s1 + Theme.s1 / 2 + Theme.s4 + Theme.s3
+                width: Math.max(implicitWidth, ...faces.map(w => Math.ceil(faceSize.advanceWidth(w) + around)))
+                Label { id: faceFont; visible: false; size: Theme.tBody; weight: Theme.wMedium }
+                FontMetrics { id: faceSize; font: faceFont.font }
                 onClicked: Live.act()
             }
         }
