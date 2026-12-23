@@ -845,7 +845,7 @@ FocusScope {
             instant: true
             inset: 2
             radius: Theme.r2
-            fill: Qt.alpha(Theme.accent, 0.18)
+            fill: Theme.tint(Theme.accent, 0.18)
             edge: Qt.alpha(Theme.accent, 0.36)
         }
 

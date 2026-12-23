@@ -346,7 +346,7 @@ FocusScope {
                 target: listView.selRow && listView.selRow.lit ? listView.selRow : null
                 instant: !kura.pointerPicked
                 radius: Theme.r2
-                fill: Qt.alpha(Theme.accent, 0.18)
+                fill: Theme.tint(Theme.accent, 0.18)
                 edge: Qt.alpha(Theme.accent, 0.36)
             }
             delegate: Item {
@@ -440,7 +440,7 @@ FocusScope {
                     width: parent.width - Theme.s2
                     height: Math.round(kura.cellW * 0.78) - Theme.s1
                     radius: Theme.r2 + Theme.s1
-                    color: tile.lit ? Qt.alpha(Theme.accent, 0.18) : "transparent"
+                    color: tile.lit ? Theme.tint(Theme.accent, 0.18) : "transparent"
                     border.width: tile.lit ? Theme.focusRingW : 0
                     border.color: Qt.alpha(Theme.accent, 0.7)
                     ClippingRectangle {

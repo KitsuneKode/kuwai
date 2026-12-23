@@ -9,6 +9,20 @@ Column {
     id: appCol
     spacing: 18
     SettingsGroup {
+        title: "Look"
+        SettingsRow {
+            key: "appearance"
+            label: "Appearance"
+            detail: Settings.appearance !== "auto" ? "The lock and login screens stay dark"
+                : "Light by day, dark by night · " + (Theme.wantsLight ? "light" : "dark") + " now"
+            Segmented {
+                options: [{ id: "dark", label: "Dark" }, { id: "light", label: "Light" }, { id: "auto", label: "Time of day" }]
+                current: Settings.appearance
+                onPicked: id => Settings.set("appearance", id)
+            }
+        }
+    }
+    SettingsGroup {
         title: "Typography"
         SettingsRow {
             key: "fontProfile"

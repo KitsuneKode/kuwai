@@ -54,7 +54,7 @@ Rectangle {
             width: parent.width
             implicitHeight: detail.implicitHeight + 16
             radius: Theme.innerRadius(root.radius, 4)
-            color: Qt.rgba(0, 0, 0, 0.30)
+            color: Theme.well(0.30)
 
             TextEdit {
                 id: detail

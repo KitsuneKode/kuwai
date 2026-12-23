@@ -134,7 +134,7 @@ PanelWindow {
         w: frame.width
         h: frame.height
         radius: win.shapeRadius
-        fill: Qt.rgba(0, 0, 0, 0.94)
+        fill: Theme.notchFill
         expand: Math.min(1, win.m)
         capH: win.pillH
         drawStroke: !clipRim.visible || clipRim.strength < 0.25
@@ -173,7 +173,7 @@ PanelWindow {
             visible: !win.notch
             anchors.fill: parent
             radius: frame.radius
-            tint: win.inIsland ? Qt.rgba(0, 0, 0, 0.9) : Theme.glassTintElevated
+            tint: win.inIsland ? Theme.floatFill : Theme.glassTintElevated
         }
 
         Row {

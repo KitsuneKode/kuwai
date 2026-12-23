@@ -39,9 +39,9 @@ Item {
         height: badgeLbl.implicitHeight + Theme.sp(4)
         radius: height / 2
         width: Math.max(height, badgeLbl.implicitWidth + Theme.sp(8))
-        color: badgeTone
+        color: Theme.lively(badgeTone)
         border.width: 1
-        border.color: Qt.rgba(0, 0, 0, 0.85)
+        border.color: Qt.alpha(Theme.cutout, 0.85)
         Label {
             id: badgeLbl
             anchors.centerIn: parent
@@ -67,7 +67,7 @@ Item {
         radius: 4
         color: urgent ? Theme.critical : badgeTone
         border.width: 1.5
-        border.color: Qt.rgba(0, 0, 0, 0.85)
+        border.color: Qt.alpha(Theme.cutout, 0.85)
     }
 
     property bool holdDone: false

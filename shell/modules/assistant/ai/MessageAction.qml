@@ -11,7 +11,7 @@ Rectangle {
     signal clicked()
     width: 28; height: 28
     radius: Theme.r1
-    color: Qt.rgba(1, 1, 1, abArea.containsMouse ? 0.08 : 0)
+    color: Theme.ink(abArea.containsMouse ? 0.08 : 0)
     scale: abArea.pressed ? Theme.pressScale : 1
     Behavior on color { ColorAnimation { duration: Theme.colorMs } }
     Behavior on scale { NumberAnimation { duration: abArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
@@ -47,7 +47,7 @@ Rectangle {
         width: tipLabel.implicitWidth + 14
         height: 22
         radius: 6
-        color: Qt.rgba(0.15, 0.15, 0.18, 0.98)
+        color: Theme.sheet(Qt.rgba(0.15, 0.15, 0.18, 0.98))
         border.width: 1
         border.color: Theme.edge(1)
         z: 60

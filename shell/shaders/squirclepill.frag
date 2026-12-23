@@ -11,6 +11,8 @@ layout(std140, binding = 0) uniform buf {
     vec4 tone;
     float aura;
     float edgeBoost;
+    float foot;
+    float ring;
 };
 
 float fall(float lo, float hi, float x) { return 1.0 - smoothstep(lo, hi, x); }
@@ -59,7 +61,7 @@ void main() {
 
     float yFrac = clamp(px.y / bs.y, 0.0, 1.0);
     vec3 topLift = mix(fillRgb, vec3(1.0), 0.045);
-    vec3 botShade = fillRgb * 0.78;
+    vec3 botShade = fillRgb * foot;
     vec3 bodyRgb = mix(topLift, botShade, smoothstep(0.0, 1.0, yFrac));
     vec4 body = vec4(bodyRgb * fill.a, fill.a);
 
@@ -84,7 +86,7 @@ void main() {
         body = over(vec4(toneRgb * ta, ta), body);
     }
 
-    float darkOuter = smoothstep(-0.65, -0.05, d) * 0.36;
+    float darkOuter = smoothstep(-0.65, -0.05, d) * ring;
     body = mix(body, vec4(0.0, 0.0, 0.0, fill.a), darkOuter);
 
     vec4 merged = over(body * aa, outCol);

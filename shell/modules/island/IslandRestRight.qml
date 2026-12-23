@@ -230,7 +230,7 @@ Row {
             anchors.verticalCenter: parent.verticalCenter
             text: parent.m.value || ""
             size: Theme.tBody; weight: Theme.wSemibold; rounded: true
-            color: parent.m.valueTone || parent.m.tone || Theme.textPrimary
+            color: Theme.legible(parent.m.valueTone || parent.m.tone || Theme.textPrimary)
             tabular: true
         }
         StatRing {
@@ -239,7 +239,7 @@ Row {
             anchors.verticalCenter: parent.verticalCenter
             size: 20; stroke: 2.5
             value: rest.activity === "moment" && visible ? Math.max(0, parent.m.ring || 0) : 0
-            color: parent.m.tone || Theme.green
+            color: Theme.legible(parent.m.tone || Theme.green)
             text: ""; label: ""
         }
         PowerMoment {
@@ -253,7 +253,7 @@ Row {
             anchors.verticalCenter: parent.verticalCenter
             bodyH: Theme.sp(Theme.batteryMomentH)
             pct: Battery.present ? Battery.pct : 0
-            tone: parent.m.tone || Theme.caution
+            tone: Theme.legible(parent.m.tone || Theme.caution)
             glides: false
         }
     }

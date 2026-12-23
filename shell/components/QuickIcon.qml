@@ -42,7 +42,7 @@ Item {
         anchors.fill: parent
         radius: width / 2
         // A tinted disc only when it's lit in a colour (white glyphs don't need one).
-        color: area.containsMouse ? Theme.ghostHover : q.on && !Qt.colorEqual(q.tone, Theme.textPrimary) ? Qt.alpha(q.tone, 0.14) : "transparent"
+        color: area.containsMouse ? Theme.ghostHover : q.on && !Qt.colorEqual(q.tone, Theme.textPrimary) ? Theme.tint(q.tone, 0.14) : "transparent"
         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
     }
     Icon {
@@ -78,7 +78,7 @@ Item {
         visible: q.holdT > 0.01
         layer.enabled: true; layer.samples: 4; layer.smooth: true
         ShapePath {
-            strokeColor: Qt.rgba(1, 1, 1, 0.85); strokeWidth: 2; fillColor: "transparent"; capStyle: ShapePath.RoundCap
+            strokeColor: Theme.ink(0.85); strokeWidth: 2; fillColor: "transparent"; capStyle: ShapePath.RoundCap
             PathAngleArc { centerX: q.width / 2; centerY: q.height / 2; radiusX: q.width / 2 - 1.5; radiusY: q.height / 2 - 1.5; startAngle: -90; sweepAngle: 360 * q.holdT }
         }
     }
@@ -88,7 +88,7 @@ Item {
         width: 6; height: 6; radius: 3
         x: q.width - 7; y: 1
         color: q.badgeTone
-        border.width: 1.5; border.color: "black"
+        border.width: 1.5; border.color: Theme.cutout
     }
     Tip { text: q.tip; shown: area.containsMouse && q.holdT === 0; below: true }
     FocusRing { cornerRadius: 13; gap: 1 }

@@ -212,7 +212,7 @@ Scope {
                 w: frame.width; h: frame.height
                 ear: 9
                 radius: frame.radius
-                fill: Qt.rgba(0.02, 0.02, 0.03, 0.96)
+                fill: Theme.sheet(Qt.rgba(0.02, 0.02, 0.03, 0.96), 0.97)
                 opacity: frame.opacity
             }
             LiquidRim {
@@ -284,7 +284,7 @@ Scope {
                     visible: !win.notch
                     anchors.fill: parent
                     radius: frame.radius
-                    tint: win.inIsland ? Qt.rgba(0.05, 0.05, 0.07, 0.88) : Theme.glassTintElevated
+                    tint: win.inIsland ? Theme.sheet(Qt.rgba(0.05, 0.05, 0.07, 0.88), 0.97) : Theme.glassTintElevated
                 }
                 MouseArea {
                     id: assistEdgeWheel
@@ -349,7 +349,7 @@ Scope {
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: parent.height - height - Theme.s1
                         width: 32; height: 3; radius: 1.5
-                        color: Qt.rgba(1, 1, 1, assistGrabHover.hovered ? 0.32 : 0.14)
+                        color: Theme.ink(assistGrabHover.hovered ? 0.32 : 0.14)
                         Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
                     }
                 }
@@ -656,7 +656,7 @@ Scope {
                                     anchors.bottomMargin: show || Theme.reduceMotion ? 10 : 6
                                     width: 34; height: 34
                                     radius: 17
-                                    color: Qt.rgba(0.16, 0.16, 0.19, 0.96)
+                                    color: Theme.sheet(Qt.rgba(0.16, 0.16, 0.19, 0.96))
                                     border.width: 1
                                     border.color: Theme.edge(1)
                                     opacity: show ? 1 : 0
@@ -783,7 +783,7 @@ Scope {
                     // Only over the panel (the layer window is bigger than the panel: filling
                     // it drew a black box around the panel).
                     x: frame.x; y: frame.y; width: frame.width; height: frame.height
-                    color: Qt.rgba(0, 0, 0, 0.45 * Math.min(1, appT.value))
+                    color: Theme.scrim(0.45 * Math.min(1, appT.value))
                     radius: frame.radius
                     z: 99
 
@@ -823,7 +823,7 @@ Scope {
                                 width: parent.width
                                 height: 42
                                 radius: 10
-                                color: Qt.rgba(0, 0, 0, 0.35)
+                                color: Theme.well(0.35)
                                 border.width: 1
                                 border.color: appSearchInput.activeFocus ? Theme.accent : Theme.edge(1)
 
@@ -927,7 +927,7 @@ Scope {
                                     height: 44
                                     radius: Theme.r1
                                     color: (appListView.currentIndex === index || appItemArea.containsMouse) 
-                                        ? Qt.alpha(Theme.accent, 0.15) 
+                                        ? Theme.tint(Theme.accent, 0.15) 
                                         : "transparent"
                                     border.width: appListView.currentIndex === index ? 1 : 0
                                     border.color: Qt.alpha(Theme.accent, 0.3)

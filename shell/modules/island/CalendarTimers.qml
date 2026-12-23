@@ -92,7 +92,7 @@ Column {
         width: page.width
         height: Math.max(Theme.sp(56), pomoText.implicitHeight + Theme.s3 * 2)
         radius: Theme.r3
-        color: Timers.pomo ? Qt.alpha(Theme.accent, Theme.tintChip) : Theme.wash(1)
+        color: Timers.pomo ? Theme.tint(Theme.accent, Theme.tintChip) : Theme.wash(1)
         border.width: 1
         border.color: Theme.edge(1)
         Icon {

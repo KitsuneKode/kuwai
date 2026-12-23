@@ -87,13 +87,13 @@ Item {
         RectangularShadow {
             anchors.fill: bg; radius: bg.radius
             offset.y: 8; blur: 24; spread: -6
-            color: Qt.rgba(0, 0, 0, 0.45 * panel.reveal)
+            color: Theme.shadow(0.45 * panel.reveal)
         }
         Rectangle {
             id: bg
             anchors.fill: parent
             radius: height / 2
-            color: Qt.rgba(0.1, 0.1, 0.11, 0.98)
+            color: Theme.sheet(Qt.rgba(0.1, 0.1, 0.11, 0.98))
             border.width: 1; border.color: Theme.edge(1)
         }
         Row {

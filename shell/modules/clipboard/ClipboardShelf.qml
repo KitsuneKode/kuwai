@@ -55,7 +55,7 @@ Item {
             anchors { left: glyph.right; leftMargin: 10; verticalCenter: parent.verticalCenter }
             width: visible ? scopeRow.implicitWidth + 16 : 0
             height: Theme.sp(26); radius: Theme.r1
-            color: Qt.alpha(Theme.accent, 0.20)
+            color: Theme.tint(Theme.accent, 0.20)
             border.width: 1
             border.color: Qt.alpha(Theme.accent, 0.45)
             Row {
@@ -82,7 +82,7 @@ Item {
             anchors { left: scope.visible ? scope.right : glyph.right; leftMargin: scope.visible ? 6 : 10; verticalCenter: parent.verticalCenter }
             width: visible ? whenRow.implicitWidth + 16 : 0
             height: Theme.sp(26); radius: Theme.r1
-            color: Qt.alpha(Theme.orange, 0.20)
+            color: Theme.tint(Theme.orange, 0.20)
             border.width: 1
             border.color: Qt.alpha(Theme.orange, 0.42)
             Row {
@@ -144,7 +144,7 @@ Item {
             height: Theme.sp(30); radius: Theme.r2
             width: dateRow.implicitWidth + 20
             readonly property bool lit: panel.mode === "date" || panel.whenLabel !== ""
-            color: lit ? Qt.alpha(Theme.accent, 0.14) : dateArea.containsMouse ? Theme.pillHover : Theme.wash(2)
+            color: lit ? Theme.tint(Theme.accent, 0.14) : dateArea.containsMouse ? Theme.pillHover : Theme.wash(2)
             border.width: 1
             border.color: lit ? Qt.alpha(Theme.accent, 0.45) : Theme.edge(1)
             scale: dateArea.pressed && !Theme.reduceMotion ? Theme.pressScale : 1
@@ -204,7 +204,7 @@ Item {
             height: Theme.sp(30); radius: Theme.r2
             width: typeRow.implicitWidth + 20
             readonly property bool lit: panel.mode === "filter" || panel.filter !== "all"
-            color: lit ? Qt.alpha(Theme.accent, 0.14) : typeArea.containsMouse ? Theme.pillHover : Theme.wash(2)
+            color: lit ? Theme.tint(Theme.accent, 0.14) : typeArea.containsMouse ? Theme.pillHover : Theme.wash(2)
             border.width: 1
             border.color: lit ? Qt.alpha(Theme.accent, 0.45) : Theme.edge(1)
             scale: typeArea.pressed && !Theme.reduceMotion ? Theme.pressScale : 1
@@ -415,7 +415,7 @@ Item {
         visible: opacity > 0.01
         opacity: panel.naming ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Theme.quickMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-        color: Qt.rgba(0.11, 0.11, 0.13, 0.98)
+        color: Theme.sheet(Qt.rgba(0.11, 0.11, 0.13, 0.98))
         border.width: 1
         border.color: Qt.alpha(Theme.accent, 0.6)
         Icon { id: saveGlyph; x: 12; anchors.verticalCenter: parent.verticalCenter; name: "floppy-disk"; size: Theme.sp(Theme.glyphS); color: Theme.textSecondary }
@@ -446,7 +446,7 @@ Item {
     Rectangle {
         anchors { horizontalCenter: parent.horizontalCenter; bottom: foot.top; bottomMargin: 8 }
         height: Theme.sp(30); radius: height / 2
-        color: Qt.rgba(0.18, 0.18, 0.21, 0.98)
+        color: Theme.sheet(Qt.rgba(0.18, 0.18, 0.21, 0.98), 0.9)
         border.width: 1
         border.color: panel.confirmWipe ? Qt.alpha(Theme.red, 0.5) : Theme.edge(1)
         opacity: panel.status ? 1 : 0

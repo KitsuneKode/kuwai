@@ -22,7 +22,7 @@ Item {
         height: bar.height
         radius: height / 2
         visible: bar.shown > 0.004
-        color: bar.fillColor
+        color: Theme.lively(bar.fillColor)
         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
     }
     Rectangle {

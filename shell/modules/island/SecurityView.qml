@@ -472,7 +472,7 @@ FocusScope {
                             required property var modelData
                             height: Theme.sp(24); radius: Theme.r1
                             width: Math.min(portLbl.implicitWidth + Theme.s3, parent.width)
-                            color: Qt.alpha(Theme.orange, Theme.tintNotice)
+                            color: Theme.tint(Theme.orange, Theme.tintNotice)
                             Label {
                                 id: portLbl
                                 anchors { fill: parent; leftMargin: Theme.s1; rightMargin: Theme.s1 }

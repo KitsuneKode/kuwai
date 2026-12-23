@@ -20,7 +20,7 @@ Item {
         offset.y: 30
         blur: 72
         spread: -14
-        color: Qt.rgba(0, 0, 0, 0.42 * e.strength)
+        color: Theme.shadow(0.42 * e.strength)
     }
     RectangularShadow {
         anchors.fill: parent
@@ -28,13 +28,13 @@ Item {
         offset.y: 10
         blur: 24
         spread: -6
-        color: Qt.rgba(0, 0, 0, 0.30 * e.strength)
+        color: Theme.shadow(0.30 * e.strength)
     }
     RectangularShadow {
         anchors.fill: parent
         radius: e.radius
         offset.y: 1 / Theme.pixelRatio(this)
         blur: 3
-        color: Qt.rgba(0, 0, 0, 0.35 * e.strength)
+        color: Theme.shadow(0.35 * e.strength)
     }
 }

@@ -45,7 +45,7 @@ FocusScope {
     readonly property var inks: host ? { link: host.ink.link, code: host.ink.code, mono: host.ink.mono, faint: host.ink.faint, bold: boldFamily } : {}
     readonly property var plainCode: coded && !editing && host ? B.renderCode(raw) : null
     readonly property var shown: editing || !host ? null
-        : coded ? (lit && lit.html ? { html: C.wrap(lit.html), map: plainCode.map } : plainCode)
+        : coded ? (lit && lit.html ? { html: C.wrap(Theme.markup(lit.html)), map: plainCode.map } : plainCode)
         : kind === "table" ? B.renderTable(raw, inks, { edge: host.css(Theme.edge(2)), pad: Theme.s1 })
         : kind === "divider" ? null
         : B.render(info.body, inks)
@@ -117,7 +117,7 @@ FocusScope {
         anchors.fill: parent
         anchors.bottomMargin: Theme.s1 / 2
         radius: Theme.r1
-        color: Qt.alpha(Theme.accent, Theme.tintChip)
+        color: Theme.tint(Theme.accent, Theme.tintChip)
     }
     Rectangle {
         visible: block.boxed
@@ -202,6 +202,12 @@ FocusScope {
         width: Math.max(Theme.sp(40), block.width - x - Theme.s3 - block.pad)
         height: Math.max(block.lineH, block.editing ? (block.live ? block.live.height : block.lineH) : block.kind === "divider" ? block.lineH : block.drawn ? diagram.height : view.height)
 
+        Rectangle {
+            visible: diagram.visible
+            anchors { fill: diagram; margins: -Theme.s1 }
+            radius: Theme.r2
+            color: Theme.pictureWell
+        }
         Image {
             id: diagram
             visible: block.drawn

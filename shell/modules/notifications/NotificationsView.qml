@@ -303,7 +303,7 @@ Item {
                 width: chipRow.implicitWidth + 2 * Theme.s3
                 scale: chipArea.pressed ? Theme.pressScale : 1
                 Behavior on scale { NumberAnimation { duration: chipArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-                color: on ? Qt.alpha(Theme.accent, 0.22) : chipArea.containsMouse ? Theme.wash(2) : "transparent"
+                color: on ? Theme.tint(Theme.accent, 0.22) : chipArea.containsMouse ? Theme.wash(2) : "transparent"
                 border.width: 1
                 border.color: on ? Qt.alpha(Theme.accent, 0.42) : chipArea.containsMouse ? Theme.edge(1) : "transparent"
                 Behavior on color { ColorAnimation { duration: Theme.hoverMs } }

@@ -25,7 +25,7 @@ Item {
     readonly property bool lit: (area.containsMouse || hot) && enabled
     readonly property color fill: !enabled ? Theme.wash(2)
         : kind === "danger" ? Theme.redFill
-        : kind === "secondary" ? Theme.wash(2)
+        : kind === "secondary" ? Theme.raised
         : Qt.colorEqual(Theme.accent, Theme.blue) ? Theme.blueFill : Theme.accentFill
     readonly property bool solid: enabled && kind !== "secondary"
     readonly property color ink: !enabled ? Theme.textTertiary
@@ -40,7 +40,7 @@ Item {
         height: b.height
         radius: b.radius
         visible: b.enabled
-        color: Qt.rgba(0, 0, 0, b.pressed ? 0.18 : 0.34)
+        color: Theme.shadow(b.pressed ? 0.18 : 0.34)
         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
         Behavior on y { NumberAnimation { duration: b.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
     }
@@ -50,7 +50,7 @@ Item {
         height: b.height
         radius: b.radius
         visible: b.enabled
-        color: b.solid ? Qt.darker(b.fill, 1.55) : Qt.rgba(0, 0, 0, 0.42)
+        color: b.solid ? Qt.darker(b.fill, 1.55) : Theme.raisedSide
     }
 
     Item {
@@ -65,7 +65,7 @@ Item {
         Rectangle {
             id: face
             readonly property color base: b.pressed && b.solid ? Qt.darker(b.fill, 1.08)
-                : b.lit && !b.solid ? Theme.wash(4)
+                : b.lit && !b.solid ? Theme.raisedLit
                 : b.fill
             anchors.fill: parent
             radius: b.radius
@@ -83,7 +83,7 @@ Item {
             anchors.margins: 1
             radius: Math.max(0, b.radius - 1)
             gradient: Gradient {
-                GradientStop { position: 0.0; color: b.pressed ? Theme.wash(0) : Theme.wash(b.lit ? 2 : 1) }
+                GradientStop { position: 0.0; color: b.pressed ? Theme.gloss(0) : Theme.gloss(b.lit ? 2 : 1) }
                 GradientStop { position: 0.42; color: "transparent" }
             }
         }
@@ -95,7 +95,7 @@ Item {
             gradient: Gradient {
                 orientation: Gradient.Horizontal
                 GradientStop { position: 0.0; color: "transparent" }
-                GradientStop { position: 0.5; color: b.lit ? Theme.edge(5) : Theme.edge(b.solid ? 4 : 3) }
+                GradientStop { position: 0.5; color: b.lit ? Theme.glossLine(5) : Theme.glossLine(b.solid ? 4 : 3) }
                 GradientStop { position: 1.0; color: "transparent" }
             }
         }

@@ -3,6 +3,7 @@ import { ATTACK_MS, BATTERY_TICK_MS, COMMAND_MOTION, DRIFT_PER_S, EDGE_REACH, ED
 import { tone, words, LIVE } from '../../shell/services/dictationLive.mjs';
 import { readFileSync } from 'node:fs';
 import { surface } from "../helpers/surfaces.mjs";
+import { dark } from '../helpers/theme.mjs';
 
 const look = { border: 2, rounding: 18, gap: 3, stroke: 3 };
 const dp = { id: 0, name: 'DP-3', x: 1920, y: 0, width: 2560, height: 1440, scale: 1, transform: 0, reserved: [0, 36, 0, 0],
@@ -116,10 +117,12 @@ describe('what the pill is told', () => {
 
 describe('one palette for the island, the ring and the pill', () => {
   const theme = readFileSync(new URL('../../shell/config/Theme.qml', import.meta.url), 'utf8');
-  const named = k => theme.match(new RegExp('readonly property color ' + k + ': "(#[0-9a-f]{6})"'))[1];
+  const roles = dark();
+  const named = k => '#' + ['r', 'g', 'b'].map(c => Math.round(roles[k][c] * 255).toString(16).padStart(2, '0')).join('');
   const tokens = { ...dictationPalette(named('blue'), { done: named('green'), warn: named('yellow'), bad: named('red') }), bar: 3, barGap: 2 };
   test('Theme derives the colours from its accent and names the bars once', () => {
-    expect(theme).toContain('readonly property var dictation: Object.assign(DictationPalette.dictationPalette(accent, { done: green, warn: yellow, bad: red }), { bar: 3, barGap: 2 })');
+    expect(roles.dictation).toEqual(tokens);
+    expect(roles.dictationGlow).toEqual(tokens);
     expect(theme).not.toMatch(/#ff7a98|#a9a4ff/i);
     expect(Object.keys(tokens).sort()).toEqual(['bad', 'bar', 'barGap', 'done', 'listening', 'private', 'warn', 'writing']);
     expect(tokens.done).toBe(named('green'));
@@ -137,9 +140,9 @@ describe('one palette for the island, the ring and the pill', () => {
   test('the ring and the island draw from it, not from the system red or the accent', () => {
     const read = p => readFileSync(new URL('../../shell/' + p, import.meta.url), 'utf8');
     const ring = read('modules/voxtype/VoxTarget.qml');
-    expect(ring).toContain('Theme.dictation[VoxRing.RING_TONE[shownKind]]');
+    expect(ring).toContain('Theme.dictationGlow[VoxRing.RING_TONE[shownKind]]');
     expect(ring).not.toMatch(/Theme\.(red|orange|green|accent)\b/);
-    expect(ring).toContain('Theme.dictation, { hide: Notifs.sharing');
+    expect(ring).toContain('Theme.dictationGlow, { hide: Notifs.sharing');
     const mark = read('modules/island/DictationMark.qml');
     expect(mark).not.toMatch(/Theme\.(red|orange|green|accent)\b/);
     expect(read('services/DictationLive.qml')).not.toMatch(/Theme\.(red|orange|green|accent)\b/);

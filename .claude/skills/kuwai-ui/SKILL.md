@@ -52,6 +52,11 @@ changed state, or answered you — and it can always be caught mid-flight.
 
 - **Text over glass:** `textPrimary/Secondary/Tertiary` (.96 / .72 / .56). Never below tertiary
   for readable copy.
+- **Two appearances, one set of roles:** every colour comes from `Theme` and turns with
+  `Settings.appearance`; a surface never asks the mode. No literal white or black: `Theme.ink(a)`,
+  `shadow(a)`, `well(a)`, `scrim(a)`, `sheet(dark)`, `cutout`, `fillInk`; `legible(c)` for a foreign
+  colour as text, `lively(c)` for one as a shape; `pictureInk` & co. on a photo (they never turn).
+  Look at it both ways: `bin/kuwai-rehearse <panel> light/<panel>` (docs/DESIGN.md, Light and dark).
 - **One meaning per colour:** accent = where you are; green = done/ok; orange = needs-you/warning;
   red = error/out/critical; yellow = HDR/caffeine. Privacy dots: orange = mic, green = camera.
 - **Primary & danger fills carry white ink** at ≥ 4.5:1 WCAG AA: `Theme.blueFill` (`#0071e3`) and

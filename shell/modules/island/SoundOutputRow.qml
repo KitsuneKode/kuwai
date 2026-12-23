@@ -41,7 +41,7 @@ Column {
             id: disc
             x: Theme.s3 + 2; anchors.verticalCenter: parent.verticalCenter
             width: Theme.sp(32); height: width; radius: width / 2
-            color: row.isPlaying ? Qt.alpha(Theme.green, 0.18) : Theme.wash(1)
+            color: row.isPlaying ? Theme.tint(Theme.green, 0.18) : Theme.wash(1)
             Icon {
                 anchors.centerIn: parent
                 color: row.isPlaying ? Theme.green : row.item.present ? Theme.textPrimary : Theme.textTertiary

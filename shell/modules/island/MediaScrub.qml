@@ -48,7 +48,7 @@ Item {
             Rectangle {
                 width: parent.width * scrub.f
                 height: parent.height; radius: parent.radius
-                color: track.active ? scrub.host.tint : Qt.rgba(1, 1, 1, 0.85)
+                color: track.active ? scrub.host.tint : Theme.ink(0.85)
                 Behavior on color { ColorAnimation { duration: Theme.colorMs } }
             }
         }

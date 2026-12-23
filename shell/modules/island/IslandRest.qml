@@ -384,7 +384,7 @@ Item {
                 radius: momentLead.m.round ? width / 2 : 0
                 color: "transparent"
                 visible: momentPic.status === Image.Ready
-                Image { id: momentPic; onStatusChanged: if (status === Image.Ready) Qt.callLater(rest.placeMomentGhosts); anchors.fill: parent; source: momentLead.m.image || ""; sourceSize: Qt.size(44, 44); fillMode: momentLead.m.round ? Image.PreserveAspectCrop : Image.PreserveAspectFit; asynchronous: true; mipmap: true }
+                Image { id: momentPic; onStatusChanged: if (status === Image.Ready) Qt.callLater(rest.placeMomentGhosts); anchors.fill: parent; source: Theme.mark(momentLead.m.image); sourceSize: Qt.size(44, 44); fillMode: momentLead.m.round ? Image.PreserveAspectCrop : Image.PreserveAspectFit; asynchronous: true; mipmap: true }
             }
             Rectangle {
                 visible: !!momentLead.m.t3Badge && momentPic.status === Image.Ready && momentT3Badge.status === Image.Ready
@@ -400,7 +400,7 @@ Item {
                     asynchronous: true; smooth: true; mipmap: true
                 }
             }
-            Icon { visible: !momentPic.visible && momentLead.m.kind !== "command"; anchors.centerIn: parent; nerd: momentLead.m.glyph || ""; size: Theme.glyphM; color: momentLead.m.kind !== "device" && momentLead.m.kind !== "power" && momentLead.m.tone ? momentLead.m.tone : Theme.textPrimary }
+            Icon { visible: !momentPic.visible && momentLead.m.kind !== "command"; anchors.centerIn: parent; nerd: momentLead.m.glyph || ""; size: Theme.glyphM; color: momentLead.m.kind !== "device" && momentLead.m.kind !== "power" && momentLead.m.tone ? Theme.legible(momentLead.m.tone) : Theme.textPrimary }
             CommandMark { visible: momentLead.m.kind === "command"; anchors.centerIn: parent; m: momentLead.m; onSettled: rest.placeMomentGhosts() }
         }
         Label {
@@ -416,7 +416,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             text: parent.m.value ? " · " + parent.m.value : ""
             size: Theme.tBody; weight: Theme.wMedium; rounded: true
-            color: parent.m.valueTone || parent.m.tone || Theme.textSecondary
+            color: Theme.legible(parent.m.valueTone || parent.m.tone || Theme.textSecondary)
             tabular: true
         }
     }

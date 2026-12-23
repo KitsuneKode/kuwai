@@ -445,7 +445,7 @@ FocusScope {
                     height: Theme.sp(22)
                     radius: Theme.r1
                     width: stateRow.implicitWidth + Theme.s3 * 2
-                    color: row.modelData.on ? Qt.alpha(Theme.accent, 0.22) : Theme.wash(1)
+                    color: row.modelData.on ? Theme.tint(Theme.accent, 0.22) : Theme.wash(1)
                     border.width: 1
                     border.color: row.modelData.on ? Qt.alpha(Theme.accent, 0.45) : Theme.edge(0)
                     Row {

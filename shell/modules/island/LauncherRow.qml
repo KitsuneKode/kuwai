@@ -279,7 +279,7 @@ Item {
                     Rectangle {
                         anchors.fill: parent
                         radius: Theme.r2
-                        color: tile.chosen ? Qt.alpha(Theme.accent, 0.18) : Theme.wash(2)
+                        color: tile.chosen ? Theme.tint(Theme.accent, 0.18) : Theme.wash(2)
                         border.width: 1
                         border.color: tile.chosen ? Qt.alpha(Theme.accent, 0.38) : Theme.edge(1)
                         opacity: tile.chosen ? 1 : tileArea.containsMouse ? 0.85 : 0

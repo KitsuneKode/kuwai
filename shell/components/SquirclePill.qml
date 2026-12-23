@@ -9,6 +9,8 @@ ShaderEffect {
     property color tone: "transparent"
     property real aura: 0
     property real edgeBoost: 0
+    property real foot: Theme.pillFoot
+    property real ring: Theme.pillRing
     readonly property vector2d size: Qt.vector2d(width, height)
     visible: width > 2 && height > 2
     blending: true

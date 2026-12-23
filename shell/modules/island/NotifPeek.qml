@@ -143,7 +143,7 @@ Item {
             anchors.fill: parent
             visible: senderArt.status !== Image.Ready && peek.loud
             radius: 21
-            color: peek.loud ? Qt.alpha(peek.tone, 0.22) : Theme.platter
+            color: peek.loud ? Theme.tint(peek.tone, 0.22) : Theme.platter
             Icon {
                 anchors.centerIn: parent
                 color: peek.loud ? peek.tone : Theme.textPrimary
@@ -238,7 +238,7 @@ Item {
                     visible: bodyScroll.contentY + bodyScroll.height < bodyScroll.contentHeight - 2
                     gradient: Gradient {
                         GradientStop { position: 0; color: "transparent" }
-                        GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.94) }
+                        GradientStop { position: 1; color: Qt.alpha(Theme.cutout, 0.94) }
                     }
                 }
             }
@@ -292,7 +292,7 @@ Item {
         height: 28; radius: 14
         width: goLabel.implicitWidth + 22
         readonly property color c: peek.otp !== "" ? Theme.accent : peek.loud ? peek.tone : Theme.textPrimary
-        color: goArea.containsMouse ? Qt.alpha(c, peek.otp !== "" ? 0.36 : 0.3) : Qt.alpha(c, peek.otp !== "" ? 0.24 : 0.16)
+        color: goArea.containsMouse ? Theme.tint(c, peek.otp !== "" ? 0.36 : 0.3) : Theme.tint(c, peek.otp !== "" ? 0.24 : 0.16)
         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
         Label { id: goLabel; anchors.centerIn: parent; text: peek.otp !== "" ? "Copy" : peek.primaryText; size: Theme.tSub; weight: Theme.wMedium; color: peek.otp !== "" ? Theme.textPrimary : go.c }
         MouseArea {
@@ -323,9 +323,9 @@ Item {
                 activeFocusOnTab: visible && Island.cardKeys
                 Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { peek.runAction(modelData.id); e.accepted = true; } }
                 FocusRing {}
-                color: index === 0 ? (actArea.containsMouse ? Qt.rgba(1, 1, 1, 0.92) : Qt.rgba(1, 1, 1, 0.88))
+                color: index === 0 ? (actArea.containsMouse ? Theme.ink(0.92) : Theme.ink(0.88))
                                    : (actArea.containsMouse ? Theme.pillHover : Theme.pill)
-                Label { id: actLbl; anchors.centerIn: parent; text: Island.cardKeys ? (index + 1) + "  " + modelData.text : modelData.text; size: Theme.tSub; weight: Theme.wMedium; color: index === 0 ? Theme.inkOnLight : Theme.textPrimary }
+                Label { id: actLbl; anchors.centerIn: parent; text: Island.cardKeys ? (index + 1) + "  " + modelData.text : modelData.text; size: Theme.tSub; weight: Theme.wMedium; color: index === 0 ? Theme.fillInk : Theme.textPrimary }
                 MouseArea {
                     id: actArea
                     anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -344,8 +344,8 @@ Item {
             activeFocusOnTab: visible && Island.cardKeys
             Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { peek.openItem("key"); e.accepted = true; } }
             FocusRing {}
-            color: openArea.containsMouse ? Qt.rgba(1, 1, 1, 0.92) : Qt.rgba(1, 1, 1, 0.88)
-            Label { id: openLbl; anchors.centerIn: parent; text: Notifs.jumpable(peek.item) ? "Open" : "Read"; size: Theme.tSub; weight: Theme.wMedium; color: Theme.inkOnLight }
+            color: openArea.containsMouse ? Theme.ink(0.92) : Theme.ink(0.88)
+            Label { id: openLbl; anchors.centerIn: parent; text: Notifs.jumpable(peek.item) ? "Open" : "Read"; size: Theme.tSub; weight: Theme.wMedium; color: Theme.fillInk }
             MouseArea {
                 id: openArea
                 anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
@@ -363,7 +363,7 @@ Item {
             FocusRing {}
             height: 28; radius: 14
             width: copyLbl.implicitWidth + 22
-            color: copyArea.containsMouse ? Qt.alpha(Theme.accent, 0.4) : Qt.alpha(Theme.accent, 0.25)
+            color: copyArea.containsMouse ? Theme.tint(Theme.accent, 0.4) : Theme.tint(Theme.accent, 0.25)
             Label { id: copyLbl; anchors.centerIn: parent; text: "Copy code"; size: Theme.tSub; weight: Theme.wMedium }
             MouseArea {
                 id: copyArea

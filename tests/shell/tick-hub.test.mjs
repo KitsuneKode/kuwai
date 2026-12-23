@@ -119,7 +119,7 @@ const MIGRATED = {
     "shell/modules/island/CalendarPanel.qml": "minute",
     "shell/services/Agents.qml": "minute",
     "shell/services/Outputs.qml": "minute",
-    "shell/services/WallFx.qml": "minute",
+    "shell/services/Sun.qml": "minute",
     "shell/services/PowerMode.qml": "fiveSeconds",
     "shell/services/NetExtras.qml": "fiveSeconds",
     "shell/services/Activity.qml": "fiveSeconds",

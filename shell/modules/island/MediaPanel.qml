@@ -641,7 +641,7 @@ FocusScope {
                         color: Activities.shazamListening ? Theme.contrastInk(Theme.accent) : Theme.textPrimary
                     }
                 }
-                Icon { visible: Activities.shazamListening; anchors.centerIn: parent; name: "stop"; size: Theme.glyphM; color: Theme.onAccent }
+                Icon { visible: Activities.shazamListening; anchors.centerIn: parent; name: "stop"; size: Theme.glyphM; color: Theme.accentInk }
                 MouseArea {
                     id: shzOrbArea
                     anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor

@@ -48,7 +48,7 @@ Item {
             anchors.centerIn: parent
             width: parent.width - Theme.s1; height: width
             sourceSize: Qt.size(32, 32)
-            source: AgentArt.vendor(am.vendor)
+            source: Theme.mark(AgentArt.vendor(am.vendor))
             asynchronous: true; smooth: true; mipmap: true
         }
     }

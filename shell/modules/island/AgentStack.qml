@@ -67,7 +67,7 @@ Item {
                         anchors.centerIn: parent
                         width: stack.markSize; height: width
                         sourceSize: Qt.size(26, 26)
-                        source: AgentArt.mark(m.modelData.agent)
+                        source: Theme.mark(AgentArt.mark(m.modelData.agent))
                         asynchronous: true
                         visible: status === Image.Ready
                         opacity: stack.open ? 0.35 : 1

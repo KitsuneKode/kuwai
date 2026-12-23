@@ -1,6 +1,7 @@
 import { test, expect } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { dark } from "../helpers/theme.mjs";
 
 const root = resolve(import.meta.dir, "../..");
 const themeSrc = readFileSync(resolve(root, "shell/config/Theme.qml"), "utf8");
@@ -22,9 +23,7 @@ function contrast(a, b) {
 
 test("4-step ascending glass opacity ladder in Theme.qml", () => {
   const grab = (name) => {
-    const m = themeSrc.match(new RegExp(`property color ${name}:.*contrast \\? ([0-9.]+) : ([0-9.]+)`));
-    expect(m).not.toBeNull();
-    return { hc: Number(m[1]), normal: Number(m[2]) };
+    return { hc: dark({ highContrast: true })[name].a, normal: dark()[name].a };
   };
   const base = grab("glassTint");
   const thick = grab("glassTintThick");
@@ -45,7 +44,7 @@ test("blueFill and redFill achieve >= 4.5:1 WCAG AA contrast with white ink", ()
     expect(contrast("#ffffff", blue[1])).toBeGreaterThanOrEqual(4.5);
     expect(contrast("#ffffff", red[1])).toBeGreaterThanOrEqual(4.5);
     expect(src).toContain("function fillFor(c)");
-    expect(src).toContain("readonly property color accentFill: fillFor(accent)");
+    expect(src).toMatch(/readonly property color accentFill: fillFor\(accent(Seed)?\)/);
   }
 });
 
@@ -62,14 +61,10 @@ const read = (p) => readFileSync(resolve(root, p), "utf8");
 const lin = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
 const ratioOf = (a, b) => (Math.max(lin(a), lin(b)) + 0.05) / (Math.min(lin(a), lin(b)) + 0.05);
 function token(name) {
-  const m = themeSrc.match(new RegExp(`property color ${name}: Qt\\.rgba\\(([0-9.]+), [0-9.]+, [0-9.]+, Settings\\.reduceTransparency \\? 1 : contrast \\? ([0-9.]+) : ([0-9.]+)\\)`));
-  expect(m, name).not.toBeNull();
-  return { grey: Number(m[1]), hc: Number(m[2]), normal: Number(m[3]) };
+  return { grey: dark()[name].r, hc: dark({ highContrast: true })[name].a, normal: dark()[name].a };
 }
 function inkAlpha(name) {
-  const m = themeSrc.match(new RegExp(`property color ${name}: Qt\\.rgba\\(1, 1, 1, contrast \\? [0-9.]+ : ([0-9.]+)\\)`));
-  expect(m, name).not.toBeNull();
-  return Number(m[1]);
+  return dark()[name].a;
 }
 function worstOnWhite(grey, alpha, sheen) {
   const glow = sheen * 0.45;
@@ -81,11 +76,9 @@ function worstOnWhite(grey, alpha, sheen) {
 }
 
 test("menu glass keeps every ink at 4.5:1 over a white window with nothing blurred, sheen included", () => {
-  const m = themeSrc.match(/level === "menu"\) return \{ tint: (\w+), rim: edge\(1\), sheen: ([0-9.]+)/);
-  expect(m).not.toBeNull();
-  const tint = token(m[1]);
-  expect(worstOnWhite(tint.grey, tint.normal, Number(m[2]))).toBeGreaterThanOrEqual(4.5);
-  expect(tint.hc).toBeGreaterThanOrEqual(0.96);
+  const menu = dark().materialSpec("menu");
+  expect(worstOnWhite(menu.tint.r, menu.tint.a, menu.sheen)).toBeGreaterThanOrEqual(4.5);
+  expect(dark({ highContrast: true }).materialSpec("menu").tint.a).toBeGreaterThanOrEqual(0.96);
 });
 
 test("the expanded island breathes (76-80 %) yet keeps 4.5:1 on white; the resting notch stays deep; high contrast 96 %+", () => {

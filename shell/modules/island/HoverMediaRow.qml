@@ -122,7 +122,7 @@ Row {
                     Image {
                         anchors.centerIn: parent
                         width: Theme.sp(10); height: width
-                        source: mag.e.brand
+                        source: Theme.mark(mag.e.brand)
                         sourceSize: Qt.size(20, 20)
                         asynchronous: true
                     }

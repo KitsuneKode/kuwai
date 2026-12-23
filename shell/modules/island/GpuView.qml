@@ -106,7 +106,7 @@ FocusScope {
                         width: modeRow.implicitWidth + Theme.s3
                         height: Theme.sp(24)
                         radius: height / 2
-                        color: Qt.alpha(gv.modeTone, 0.16)
+                        color: Theme.tint(gv.modeTone, 0.16)
                         border.width: 1
                         border.color: Qt.alpha(gv.modeTone, 0.42)
                         Row {
@@ -195,7 +195,7 @@ FocusScope {
                         width: nvPillLabel.implicitWidth + Theme.s3
                         height: Theme.sp(22)
                         radius: height / 2
-                        color: gv.nvAsleep ? Qt.alpha(Theme.green, 0.14) : Theme.wash(2)
+                        color: gv.nvAsleep ? Theme.tint(Theme.green, 0.14) : Theme.wash(2)
                         border.width: 1
                         border.color: gv.nvAsleep ? Qt.alpha(Theme.green, 0.36) : Theme.edge(2)
                         Label {
@@ -317,7 +317,7 @@ FocusScope {
                                     width: kindLbl.implicitWidth + Theme.s2
                                     height: Theme.sp(18)
                                     radius: Theme.r1 / 2
-                                    color: modelData.kind && modelData.kind.indexOf("C") >= 0 ? Qt.alpha(Theme.orange, 0.16) : Theme.wash(2)
+                                    color: modelData.kind && modelData.kind.indexOf("C") >= 0 ? Theme.tint(Theme.orange, 0.16) : Theme.wash(2)
                                     Label {
                                         id: kindLbl
                                         anchors.centerIn: parent

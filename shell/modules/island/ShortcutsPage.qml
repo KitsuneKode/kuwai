@@ -316,7 +316,7 @@ Column {
         Rectangle {
             anchors { fill: parent; margins: 4 }
             radius: Theme.r1
-            color: Qt.alpha(Theme.accent, 0.14 + 0.1 * sr.pulseK)
+            color: Theme.tint(Theme.accent, 0.14 + 0.1 * sr.pulseK)
             opacity: sr.found || sr.target || sr.pulseK > 0 ? 1 : 0
             visible: opacity > 0.01
             Behavior on opacity { NumberAnimation { duration: Theme.colorMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }

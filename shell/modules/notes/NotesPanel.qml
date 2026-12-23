@@ -397,7 +397,7 @@ Scope {
                     w: frame.width
                     h: frame.height
                     radius: win.shapeRadius
-                    fill: Qt.rgba(0, 0, 0, 0.94)
+                    fill: Theme.notchFill
                     expand: root.g
                     capH: win.pillH
                     drawStroke: rim.strength < 0.25
@@ -433,7 +433,7 @@ Scope {
                         visible: !win.notch
                         anchors.fill: parent
                         radius: frame.radius
-                        tint: win.inIsland ? Qt.rgba(0, 0, 0, 0.9) : Theme.glassTintElevated
+                        tint: win.inIsland ? Theme.floatFill : Theme.glassTintElevated
                     }
 
                     FocusScope {
@@ -494,7 +494,7 @@ Scope {
                                         width: parent.width
                                         height: Theme.sp(44)
                                         radius: Theme.r2
-                                        color: row.active ? Qt.alpha(Theme.accent, Theme.tintChip) : row.keyed || rowArea.containsMouse ? Theme.rowHover : "transparent"
+                                        color: row.active ? Theme.tint(Theme.accent, Theme.tintChip) : row.keyed || rowArea.containsMouse ? Theme.rowHover : "transparent"
                                         border.width: row.keyed ? 1 : 0
                                         border.color: Theme.edge(3)
                                         scale: rowArea.pressed ? Theme.pressScaleRow : 1

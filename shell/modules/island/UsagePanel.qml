@@ -242,7 +242,7 @@ FocusScope {
                     height: Theme.sp(30)
                     width: isAll ? tbRow.implicitWidth + Theme.s4 : Theme.sp(36)
                     radius: Theme.r2
-                    color: on ? Qt.alpha(Theme.accent, 0.22) : tbArea.containsMouse ? Theme.wash(1) : "transparent"
+                    color: on ? Theme.tint(Theme.accent, 0.22) : tbArea.containsMouse ? Theme.wash(1) : "transparent"
                     border.width: 1
                     border.color: on ? Qt.alpha(Theme.accent, 0.42) : tbArea.containsMouse ? Theme.edge(1) : "transparent"
                     Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
@@ -360,7 +360,7 @@ FocusScope {
                         lift: true
                         padding: Theme.s4
                         spacing: Theme.s3
-                        ambient: g.rank === 2 ? Qt.alpha(Theme.red, Theme.tintAsk) : "transparent"
+                        ambient: g.rank === 2 ? Theme.tint(Theme.red, Theme.tintAsk) : "transparent"
                         edgeTone: g.rank === 2 ? Qt.alpha(Theme.red, Theme.edgeAsk) : Theme.cardEdge
 
                         Item {

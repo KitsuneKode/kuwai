@@ -426,7 +426,7 @@ FocusScope {
                                     anchors.bottom: parent.bottom
                                     width: parent.width; radius: 4
                                     height: Math.max(3, parent.height * parent.v)
-                                    color: parent.v > 0.9 ? Theme.red : parent.v > 0.7 ? Theme.orange : Theme.accent
+                                    color: Theme.lively(parent.v > 0.9 ? Theme.red : parent.v > 0.7 ? Theme.orange : Theme.accent)
                                     Behavior on height { NumberAnimation { duration: Theme.glideMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                                 }
                             }
@@ -879,7 +879,7 @@ FocusScope {
             FocusRing {}
             Rectangle {
                 anchors.fill: parent; radius: Theme.r2
-                color: updArea.containsMouse ? Qt.alpha(Theme.accent, 0.22) : Qt.alpha(Theme.accent, 0.12)
+                color: updArea.containsMouse ? Theme.tint(Theme.accent, 0.22) : Theme.tint(Theme.accent, 0.12)
                 Behavior on color { ColorAnimation { duration: Theme.colorMs } }
             }
             Row {

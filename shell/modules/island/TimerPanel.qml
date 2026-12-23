@@ -64,11 +64,11 @@ FocusScope {
                     anchors.fill: parent
                     preferredRendererType: Shape.CurveRenderer
                     ShapePath {
-                        strokeColor: Qt.alpha(tp.tone, Theme.tintChip); strokeWidth: ring.stroke; fillColor: "transparent"; capStyle: ShapePath.RoundCap
+                        strokeColor: Theme.tint(tp.tone, Theme.tintChip); strokeWidth: ring.stroke; fillColor: "transparent"; capStyle: ShapePath.RoundCap
                         PathAngleArc { centerX: ring.width / 2; centerY: ring.height / 2; radiusX: ring.rad; radiusY: ring.rad; startAngle: -90; sweepAngle: 360 }
                     }
                     ShapePath {
-                        strokeColor: tp.paused ? Theme.textTertiary : tp.tone; strokeWidth: ring.stroke; fillColor: "transparent"; capStyle: ShapePath.RoundCap
+                        strokeColor: tp.paused ? Theme.textTertiary : Theme.lively(tp.tone); strokeWidth: ring.stroke; fillColor: "transparent"; capStyle: ShapePath.RoundCap
                         PathAngleArc { centerX: ring.width / 2; centerY: ring.height / 2; radiusX: ring.rad; radiusY: ring.rad; startAngle: -90; sweepAngle: -360 * Math.max(0.003, Math.min(1, ring.shown)) }
                     }
                 }

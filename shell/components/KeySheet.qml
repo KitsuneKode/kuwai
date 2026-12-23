@@ -35,7 +35,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: 24
-        color: Qt.rgba(0.05, 0.05, 0.07, 0.86)
+        color: Theme.sheet(Qt.rgba(0.05, 0.05, 0.07, 0.86))
         MouseArea { anchors.fill: parent; onClicked: sheet.open = false }
         Accessible.role: Accessible.Button
         Accessible.name: "Close " + sheet.title.toLowerCase()

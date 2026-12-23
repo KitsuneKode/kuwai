@@ -57,7 +57,7 @@ Item {
         name: cm.m.glyph || "check-circle"
         style: "fill"
         size: Theme.glyphM
-        color: cm.m.tone || Theme.green
+        color: Theme.legible(cm.m.tone || Theme.green)
         opacity: cm.enter
         scale: Theme.reduceMotion ? 1 : (Theme.pressScale + (1 - Theme.pressScale) * cm.enter) * (1 + (cm.bumpScale - 1) * cm.bump)
     }

@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { functions } from '../helpers/qml.mjs';
+import { colour, dark, ratio } from '../helpers/theme.mjs';
 import * as Lay from '../../shell/modules/overview/overview.mjs';
 test('proximity follows visible monitor center rather than capped host center',()=>{
  const rules=new Function(readFileSync(new URL('../../shell/services/proximity.js',import.meta.url),'utf8').replace(/^\.pragma library\s*$/m,'')+'\nreturn { inZone };')();
@@ -14,11 +15,9 @@ test('failed package review can be retried without losing other package reviews'
  s.review('a');expect(requests).toBe(1);expect(s.reviews.b.head).toBe('good');
 });
 test('default accent chooses readable dark ink for small text',()=>{
- const src=readFileSync(new URL('../../shell/config/Theme.qml',import.meta.url),'utf8');
- const expression=src.match(/readonly property color onAccent: (.+)/)[1];
- const scope={accent:{r:10/255,g:132/255,b:1}};
- if(src.includes('function contrastInk(')) functions('shell/config/Theme.qml',['contrastInk','luminance'],scope);
- expect(new Function('s','with(s){return '+expression+'}')(scope)).toBe('#000000');
+ const t=dark();
+ expect(ratio(t.accentInk,t.accent)).toBeGreaterThanOrEqual(4.5);
+ expect(t.accentInk).toEqual(colour('#000000'));
 });
 
 test('the high-contrast setting cannot hide inkFor contrast arithmetic',()=>{

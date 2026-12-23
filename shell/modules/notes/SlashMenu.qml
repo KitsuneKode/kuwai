@@ -57,7 +57,7 @@ Item {
             Rectangle {
                 anchors.fill: parent
                 radius: Theme.innerRadius(Theme.r2, Theme.s1)
-                color: entry.lit ? Qt.alpha(Theme.accent, Theme.tintChip) : "transparent"
+                color: entry.lit ? Theme.tint(Theme.accent, Theme.tintChip) : "transparent"
             }
             Icon {
                 id: glyph

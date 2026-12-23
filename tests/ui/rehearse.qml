@@ -36,11 +36,12 @@ ShellRoot {
         height: cur && cur.size ? cur.size[1] + margin : 640
         // The brightest thing a wallpaper can put behind the island: the
         // island's black is 94 % opaque, so this is its lightest ground.
-        color: "#ffffff"
+        color: Theme.light ? "#000000" : "#ffffff"
 
         readonly property var scenes: /*SCENES*/[]
         property int at: -1
         property var undo: []
+        readonly property var settledSettings: ({})
         property var cur: null
         property Item ref: island
         property var hosted: null
@@ -98,7 +99,7 @@ ShellRoot {
             readonly property Item surfaceScrim: stageScrim
             width: stage.screen && !(stage.cur && stage.cur.size) ? 1066 : stage.cur && stage.cur.size ? Math.min(stage.cur.size[0], stage.width - stage.margin) : panel.item ? Math.min(panel.item.implicitWidth, stage.width - 40) : 0
             height: stage.screen && !(stage.cur && stage.cur.size) ? 600 : stage.cur && stage.cur.size ? Math.min(stage.cur.size[1], stage.height - stage.margin) : panel.item ? Math.min(panel.item.implicitHeight, stage.height - 40) : 0
-            Rectangle { visible: !stage.screen; anchors.fill: parent; radius: Theme.r4; color: Qt.rgba(0, 0, 0, 0.94) }
+            Rectangle { visible: !stage.screen; anchors.fill: parent; radius: Theme.r4; color: Theme.notchFill }
             Loader { id: panel; anchors.fill: parent; focus: true }
             SurfaceScrim { id: stageScrim; shape: "rect"; cornerRadius: Theme.r4 }
         }
@@ -299,7 +300,8 @@ ShellRoot {
         function applySets(s, sets) {
             for (const one of sets) {
                 if (one[0] === "@setting") {
-                    undo.push([Settings, one[1], Settings.value(one[1])]);
+                    if (!(one[1] in settledSettings)) settledSettings[one[1]] = Settings.value(one[1]);
+                    undo.push([Settings, one[1], settledSettings[one[1]]]);
                     if (!Settings.set(one[1], one[2])) { sceneFault("scene " + s.id + ": setting " + one[1] + " refused"); return false; }
                     continue;
                 }
@@ -348,7 +350,7 @@ ShellRoot {
             steadyWaits = 0;
             watchdog.stop();
             panel.source = "";
-            if (++at >= scenes.length) { console.log("UI_SMOKE_CAPTURED"); Qt.quit(); return; }
+            if (++at >= scenes.length) { Theme.dayTurn.stop(); console.log("UI_SMOKE_CAPTURED"); Qt.quit(); return; }
             gap.interval = Pace.startDelay(scenes[at], Date.now(), Theme.morphMs);
             gap.restart();
         }

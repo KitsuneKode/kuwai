@@ -12,6 +12,7 @@ layout(std140, binding = 0) uniform buf {
     float darkRing;
     float grain;
     vec4 edgeColor;
+    float shade;
 };
 
 float sdBox(vec2 p, vec2 b, float r) {
@@ -51,7 +52,7 @@ void main() {
     float sa = clamp(lip + glow, 0.0, 0.45);
     dst = over(vec4(vec3(sa), sa), dst);
 
-    float da = smoothstep(0.70, 1.0, yFrac) * 0.12;
+    float da = smoothstep(0.70, 1.0, yFrac) * shade;
     dst = over(vec4(vec3(0.0), da), dst);
 
     vec2 e = vec2(0.75, 0.0);

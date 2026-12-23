@@ -106,14 +106,14 @@ ShellRoot {
 
         function flowFrame(i) {
             if (i >= accents.length) { flow.active = false; next(); return; }
-            const was = Theme.accent;
-            if (accents[i] !== "") Theme.accent = accents[i];
+            const was = Theme.accentSeed;
+            if (accents[i] !== "") Theme.accentSeed = accents[i];
             flowT = i * 400;
             flow.active = true;
             settle.run(500, () => {
                 const dark = flow.item ? true : false;
                 if (!dark) { fail("flow did not load"); return; }
-                save(stage, "flow-" + i, () => { Theme.accent = was; flowFrame(i + 1); });
+                save(stage, "flow-" + i, () => { Theme.accentSeed = was; flowFrame(i + 1); });
             });
         }
 

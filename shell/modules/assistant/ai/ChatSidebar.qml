@@ -15,7 +15,7 @@ Rectangle {
     implicitWidth: open ? 260 : 0
     implicitHeight: parent ? parent.height : 600
     clip: true
-    color: Qt.rgba(0.04, 0.04, 0.05, 0.55)
+    color: Theme.sheet(Qt.rgba(0.04, 0.04, 0.05, 0.55), 0.93)
 
     Behavior on implicitWidth {
         enabled: !Theme.reduceMotion
@@ -110,7 +110,7 @@ Rectangle {
                 width: parent.width
                 height: 32
                 radius: 9
-                color: Qt.rgba(1, 1, 1, search.activeFocus ? 0.08 : 0.05)
+                color: Theme.ink(search.activeFocus ? 0.08 : 0.05)
                 border.width: 1
                 border.color: search.activeFocus ? Qt.alpha(Theme.accent, 0.5) : "transparent"
                 Behavior on color { ColorAnimation { duration: Theme.colorMs } }

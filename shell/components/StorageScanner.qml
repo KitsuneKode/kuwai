@@ -171,7 +171,7 @@ Column {
                 width: badgeLbl.implicitWidth + Theme.s3
                 height: badgeLbl.implicitHeight + Theme.s1
                 radius: height / 2
-                color: Qt.alpha(sc.statusTone, 0.16)
+                color: Theme.tint(sc.statusTone, 0.16)
                 border.width: 1
                 border.color: Qt.alpha(sc.statusTone, 0.34)
                 Label {
@@ -229,7 +229,7 @@ Column {
                             ctx.fill();
                             continue;
                         }
-                        const col = parts[p] ? parts[p].color : Theme.accent;
+                        const col = Theme.lively(parts[p] ? parts[p].color : Theme.accent);
                         const lit = hot < 0 || p === hot;
                         const alpha = (lit ? 1.0 : 0.22) * revealed;
                         if (lit) {
@@ -300,7 +300,7 @@ Column {
                     id: chipRow
                     anchors.centerIn: parent
                     spacing: 5
-                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 7; height: 7; radius: 3.5; color: chip.modelData.color }
+                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 7; height: 7; radius: 3.5; color: Theme.lively(chip.modelData.color) }
                     Label { anchors.verticalCenter: parent.verticalCenter; text: chip.modelData.label; size: Theme.tFootnote; color: chip.lit ? Theme.textPrimary : Theme.textSecondary }
                     Label { anchors.verticalCenter: parent.verticalCenter; text: sc.fmt(chip.modelData.value); size: Theme.tFootnote; color: Theme.textTertiary; tabular: true }
                 }

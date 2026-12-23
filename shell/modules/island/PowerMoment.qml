@@ -6,7 +6,7 @@ Row {
     id: pm
     property var m: ({})
     property real enter: 1
-    readonly property color tone: m.tone || Theme.textPrimary
+    readonly property color tone: Theme.legible(m.tone || Theme.textPrimary)
     signal settled()
 
     spacing: Theme.s1

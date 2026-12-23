@@ -165,7 +165,7 @@ Item {
                 implicitHeight: Math.max(chipRow.implicitHeight + Theme.s1, sat.ph - Theme.s2)
                 width: implicitWidth; height: implicitHeight
                 radius: height / 2
-                color: sat.switched ? Qt.alpha(Theme.accent, Theme.tintChip) : Theme.wash(2)
+                color: sat.switched ? Theme.tint(Theme.accent, Theme.tintChip) : Theme.wash(2)
                 Behavior on color { ColorAnimation { duration: Theme.colorMs } }
                 SequentialAnimation on scale {
                     id: switchPulse

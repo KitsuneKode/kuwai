@@ -36,7 +36,7 @@ Item {
     Component {
         id: picture
         IconImage {
-            source: lead.app
+            source: Theme.mark(lead.app)
             asynchronous: true
             mipmap: true
             onStatusChanged: if (status === Image.Error) lead.failed = lead.app

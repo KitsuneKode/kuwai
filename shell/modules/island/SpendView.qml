@@ -360,7 +360,7 @@ Column {
                         y: chart.headroom
                         width: chart.slotW; height: parent.height - chart.headroom
                         radius: Theme.s1 / 2
-                        color: chart.activeFocus ? Qt.alpha(Theme.accent, 0.16) : Theme.wash(1)
+                        color: chart.activeFocus ? Theme.tint(Theme.accent, 0.16) : Theme.wash(1)
                         border.width: chart.activeFocus ? 1 : 0
                         border.color: Qt.alpha(Theme.accent, 0.35)
                     }
@@ -370,6 +370,8 @@ Column {
                         property var rep: sv.rep
                         function repaint() { if (visible && width > 0 && height > 0) requestPaint(); }
                         onVisibleChanged: repaint()
+                        property color ink: Theme.textPrimary
+                        onInkChanged: repaint()
                         onRepChanged: repaint()
                         onWidthChanged: repaint()
                         onHeightChanged: repaint()
@@ -401,7 +403,7 @@ Column {
                                     const h = j > 0 ? Math.max(1, rawH - 1) : rawH;
                                     const topY = y - h;
                                     const x = i * w + gap / 2;
-                                    const ink = sv.tone(seg.id);
+                                    const ink = Theme.lively(sv.tone(seg.id));
                                     const grad = c.createLinearGradient(0, topY, 0, y);
                                     grad.addColorStop(0, Qt.alpha(ink, Theme.chartTop));
                                     grad.addColorStop(1, Qt.alpha(ink, Theme.chartBottom));

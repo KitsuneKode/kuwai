@@ -27,7 +27,7 @@ Rectangle {
 
     implicitHeight: mainCol.implicitHeight + 24
     radius: 18
-    color: Qt.rgba(0.08, 0.08, 0.10, 0.85)
+    color: Theme.sheet(Qt.rgba(0.08, 0.08, 0.10, 0.85), 1)
     border.width: 1
     border.color: inputArea.activeFocus ? Theme.accent : Theme.edge(1)
 
@@ -110,7 +110,7 @@ Rectangle {
     Rectangle {
         anchors.fill: parent
         radius: root.radius
-        color: Qt.alpha(Theme.accent, 0.08)
+        color: Theme.tint(Theme.accent, 0.08)
         border.width: 1.5
         border.color: Qt.alpha(Theme.accent, 0.6)
         opacity: drop.containsDrag ? 1 : 0
@@ -199,7 +199,7 @@ Rectangle {
                     width: queueList.width
                     height: 30
                     radius: Theme.r1
-                    color: Qt.rgba(1, 1, 1, qArea.containsMouse ? 0.06 : 0)
+                    color: Theme.ink(qArea.containsMouse ? 0.06 : 0)
                     Behavior on color { ColorAnimation { duration: Theme.colorMs } }
                     opacity: 0
                     Component.onCompleted: opacity = 1
@@ -319,7 +319,7 @@ Rectangle {
                         Rectangle {
                             width: 18; height: 18
                             radius: 9
-                            color: Qt.rgba(1, 1, 1, xArea.containsMouse ? 0.14 : 0)
+                            color: Theme.ink(xArea.containsMouse ? 0.14 : 0)
                             anchors.verticalCenter: parent.verticalCenter
                             Behavior on color { ColorAnimation { duration: Theme.colorMs } }
                             Icon { anchors.centerIn: parent; name: "x"; style: "bold"; size: 10; color: Theme.textTertiary }
@@ -354,7 +354,7 @@ Rectangle {
                 wrapMode: TextEdit.Wrap
                 selectByMouse: true
                 selectionColor: Theme.accent
-                selectedTextColor: Theme.onAccent
+                selectedTextColor: Theme.accentInk
 
                 Label {
                     anchors.fill: parent
@@ -510,7 +510,7 @@ Rectangle {
                     Rectangle {
                         anchors.centerIn: parent
                         width: 30; height: 30; radius: 15
-                        color: root.micState === "recording" ? Qt.alpha(Theme.red, 0.18) : Qt.rgba(1, 1, 1, micArea.containsMouse ? 0.08 : 0)
+                        color: root.micState === "recording" ? Theme.tint(Theme.red, 0.18) : Theme.ink(micArea.containsMouse ? 0.08 : 0)
                         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
                         SequentialAnimation on scale {
                             running: root.visible && root.micState === "recording" && !Theme.reduceMotion
@@ -575,7 +575,7 @@ Rectangle {
                         width: modeSwitch.agent ? agentSeg.width : chatSeg.width
                         height: 24
                         radius: Theme.r2
-                        color: modeSwitch.agent ? Qt.alpha(Theme.accent, 0.22) : Theme.wash(2)
+                        color: modeSwitch.agent ? Theme.tint(Theme.accent, 0.22) : Theme.wash(2)
                         Behavior on x { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                         Behavior on width { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
@@ -637,7 +637,7 @@ Rectangle {
                     width: modelRow.implicitWidth + 22
                     radius: 15
                     anchors.verticalCenter: parent.verticalCenter
-                    color: Qt.rgba(1, 1, 1, modelArea.containsMouse || (root.picker && root.picker.open) ? 0.10 : 0.05)
+                    color: Theme.ink(modelArea.containsMouse || (root.picker && root.picker.open) ? 0.10 : 0.05)
                     scale: modelArea.pressed ? Theme.pressScale : 1
                     Behavior on color { ColorAnimation { duration: Theme.colorMs } }
                     Behavior on scale { NumberAnimation { duration: modelArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
@@ -726,7 +726,7 @@ Rectangle {
                         name: parent.stopping ? "stop" : "arrow-up"
                         style: parent.stopping ? "fill" : "bold"
                         size: Theme.glyphS
-                        color: parent.stopping || root.canSend ? Theme.onAccent : Theme.textDim
+                        color: parent.stopping || root.canSend ? Theme.accentInk : Theme.textDim
                     }
 
                     MouseArea {

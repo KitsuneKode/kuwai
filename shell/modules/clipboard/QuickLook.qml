@@ -192,7 +192,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: 30
-        color: Qt.rgba(0.05, 0.05, 0.07, 0.78 * Math.min(1, t.value))
+        color: Theme.sheet(Qt.rgba(0.05, 0.05, 0.07, 0.78 * Math.min(1, t.value)), 0.9)
         MouseArea { anchors.fill: parent; enabled: ql.open; onClicked: ql.panel.setMode("browse") }
         Accessible.role: Accessible.Button
         Accessible.name: "Close Quick Look"
@@ -208,9 +208,9 @@ Item {
         height: Math.max(1, ql.lerp(ql.from.height, ql.to.height, t.value))
         radius: ql.lerp(Theme.r2, Theme.r3, Math.min(1, t.value))
         color: ql.isColor && ql.entry ? ql.panel.colorOf(ql.entry.preview)
-             : ql.isImage ? Qt.rgba(0, 0, 0, 0.3) : Qt.rgba(0.13, 0.13, 0.16, 0.97)
+             : ql.isImage ? Theme.well(0.3) : Theme.sheet(Qt.rgba(0.13, 0.13, 0.16, 0.97))
         border.width: 1
-        border.color: ql.editing ? Qt.alpha(Theme.accent, 0.65) : Qt.rgba(1, 1, 1, 0.10 * Math.min(1, t.value))
+        border.color: ql.editing ? Qt.alpha(Theme.accent, 0.65) : Theme.ink(0.10 * Math.min(1, t.value))
 
         Image {
             visible: ql.visible && ql.isImage
@@ -387,7 +387,7 @@ Item {
             spacing: 6
             opacity: Math.max(0, Math.min(1, (t.value - 0.5) / 0.4))
             readonly property color c: ql.isColor && ql.entry ? ql.panel.colorOf(ql.entry.preview) : "black"
-            readonly property color ink: (0.299 * c.r + 0.587 * c.g + 0.114 * c.b) > 0.6 ? Theme.inkOnLight : "white"
+            readonly property color ink: (0.299 * c.r + 0.587 * c.g + 0.114 * c.b) > 0.6 ? Theme.inkOnLight : Theme.white
             Repeater {
                 model: ql.isColor ? ql.panel.colorValues(parent.c) : []
                 Label {
@@ -398,7 +398,7 @@ Item {
                     size: index === 0 ? Theme.tTitle1 : Theme.tCallout
                     weight: index === 0 ? Theme.wBold : Theme.wMedium
                     font.family: Theme.fontMono
-                    color: parent ? parent.ink : "white"
+                    color: parent ? parent.ink : Theme.white
                 }
             }
         }
@@ -420,7 +420,7 @@ Item {
                 Keys.forwardTo: ql.open ? [ql.panel.searchKeys] : []
                 textFormat: TextEdit.RichText
                 wrapMode: TextEdit.Wrap
-                text: ql.rich ? (ql.rendered.html || "") : ""
+                text: ql.rich ? Theme.markup(ql.rendered.html || "") : ""
                 color: Theme.textPrimary
                 selectionColor: Qt.alpha(Theme.accent, 0.45)
                 font.family: Theme.fontText
@@ -428,7 +428,14 @@ Item {
                 onLinkActivated: link => { if (/^(https?:\/\/|mailto:)/i.test(link)) Apps.open(link); }   // the web and mail only: a copied text can carry any scheme
             }
         }
+        Rectangle {
+            visible: diagram.visible
+            anchors { fill: diagram; margins: -Theme.s2 }
+            radius: Theme.r2
+            color: Theme.pictureWell
+        }
         Image {
+            id: diagram
             visible: ql.visible && ql.rich && ql.rendered.kind === "mermaid" && !!ql.rendered.image
             anchors.fill: parent
             anchors.margins: 22

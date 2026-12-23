@@ -375,7 +375,7 @@ Item {
                         radius: 5
                         color: "transparent"
                         border.width: 1.5
-                        border.color: Qt.rgba(1, 1, 1, 0.5)
+                        border.color: Theme.ink(0.5)
                     }
                     Rectangle {
                         x: 3; y: 3
@@ -384,7 +384,7 @@ Item {
                         radius: 2.5
                         color: parent.parent.charging ? Theme.green : parent.parent.level <= 20 ? Theme.red : Theme.textPrimary
                     }
-                    Rectangle { x: parent.width + 1; anchors.verticalCenter: parent.verticalCenter; width: 2; height: 6; radius: 1; color: Qt.rgba(1, 1, 1, 0.5) }
+                    Rectangle { x: parent.width + 1; anchors.verticalCenter: parent.verticalCenter; width: 2; height: 6; radius: 1; color: Theme.ink(0.5) }
                 }
                 Column {
                     anchors { left: cell.right; leftMargin: 14; verticalCenter: parent.verticalCenter }

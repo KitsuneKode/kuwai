@@ -299,7 +299,7 @@ FocusScope {
                                         width: Theme.sp(28)
                                         height: Theme.sp(16)
                                         radius: height / 2
-                                        color: row.activeOn ? Theme.accent : Theme.wash(2)
+                                        color: row.activeOn ? Theme.accent : Theme.switchRest
                                         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
                                         Rectangle {
                                             width: parent.height - Theme.s1
@@ -307,7 +307,7 @@ FocusScope {
                                             radius: width / 2
                                             y: Theme.s1 / 2
                                             x: row.activeOn ? parent.width - width - Theme.s1 / 2 : Theme.s1 / 2
-                                            color: Theme.fill
+                                            color: Theme.switchKnob
                                             Behavior on x { NumberAnimation { duration: Theme.hoverMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                                         }
                                     }
@@ -380,7 +380,7 @@ FocusScope {
                         height: footerRow.height
                         radius: Theme.r2
                         color: accented
-                            ? Qt.alpha(Theme.accent, selected ? 0.28 : 0.16)
+                            ? Theme.tint(Theme.accent, selected ? 0.28 : 0.16)
                             : selected ? (root.byKeys ? Theme.wash(3) : Theme.rowHover) : pillArea.containsMouse ? Theme.rowHover : "transparent"
                         border.width: selected && root.byKeys ? 2 : 0
                         border.color: Theme.edge(4)

@@ -437,7 +437,7 @@ FocusScope {
                                 anchors.centerIn: parent
                                 width: lanText.implicitWidth + Theme.s3; height: Theme.sp(20)
                                 radius: Theme.r1
-                                color: Qt.alpha(Theme.orange, Theme.tintNotice)
+                                color: Theme.tint(Theme.orange, Theme.tintNotice)
                                 Label {
                                     id: lanText
                                     anchors.centerIn: parent
@@ -476,7 +476,7 @@ FocusScope {
                                 anchors.centerIn: parent
                                 width: actLanText.implicitWidth + Theme.s3; height: Theme.sp(20)
                                 radius: Theme.r1
-                                color: Qt.alpha(Theme.orange, Theme.tintNotice)
+                                color: Theme.tint(Theme.orange, Theme.tintNotice)
                                 Label {
                                     id: actLanText
                                     anchors.centerIn: parent

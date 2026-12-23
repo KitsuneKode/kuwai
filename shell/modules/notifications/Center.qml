@@ -296,9 +296,9 @@ Scope {
                         focalX: centerX; focalY: centerY
                         centerRadius: Math.hypot(spot.width, spot.height) * (Theme.reduceMotion ? 1 : 0.75 + 0.25 * spot.t)
                         focalRadius: 0
-                        GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, 0.06) }
-                        GradientStop { position: 0.35; color: Qt.rgba(0, 0, 0, 0.22) }
-                        GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.42) }
+                        GradientStop { position: 0.0; color: Theme.scrim(0.06) }
+                        GradientStop { position: 0.35; color: Theme.scrim(0.22) }
+                        GradientStop { position: 1.0; color: Theme.scrim(0.42) }
                     }
                     PathRectangle { x: 0; y: 0; width: spot.width; height: spot.height }
                     PathRectangle { x: spot.c.x + 1; y: spot.c.y + 1; width: spot.c.w - 2; height: spot.c.h - 2; radius: spot.c.r }

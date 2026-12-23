@@ -50,7 +50,7 @@ function makeTheme(phaseRef) {
     reduceMotion: false,
     textPrimary: 'white',
   };
-  Object.defineProperty(scope, 'accent', {
+  Object.defineProperty(scope, 'accentSeed', {
     get: () => accentVal,
     set: v => { accentVal = v; commits.push({ phase: phaseRef(), hex: v.hex }); },
     enumerable: true,

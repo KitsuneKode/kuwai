@@ -14,7 +14,7 @@ Rectangle {
     y: 58
     height: Math.min(parent.height - y - 14, gcol.implicitHeight + 32)
     radius: Theme.r3
-    color: Qt.rgba(0.07, 0.07, 0.08, 0.98)
+    color: Theme.sheet(Qt.rgba(0.07, 0.07, 0.08, 0.98))
     border.width: 1; border.color: Theme.edge(1)
     z: 10
     visible: opacity > 0.01

@@ -39,7 +39,7 @@ Item {
                 PathAngleArc { centerX: ring.size / 2; centerY: ring.size / 2; radiusX: ring.size / 2 - ring.stroke / 2 - 1; radiusY: ring.size / 2 - ring.stroke / 2 - 1; startAngle: -90; sweepAngle: 360 }
             }
             ShapePath {
-                strokeColor: ring.color; strokeWidth: ring.stroke; fillColor: "transparent"; capStyle: ShapePath.RoundCap
+                strokeColor: Theme.lively(ring.color); strokeWidth: ring.stroke; fillColor: "transparent"; capStyle: ShapePath.RoundCap
                 PathAngleArc { centerX: ring.size / 2; centerY: ring.size / 2; radiusX: ring.size / 2 - ring.stroke / 2 - 1; radiusY: ring.size / 2 - ring.stroke / 2 - 1; startAngle: -90; sweepAngle: 360 * Math.max(0.005, Math.min(1, ring.shown)) }
             }
         }

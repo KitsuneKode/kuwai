@@ -66,7 +66,7 @@ Scope {
     readonly property int rounding: Theme.hyprRounding
     readonly property int gap: 3
     readonly property int stroke: 3
-    readonly property var tints: VoxRing.edgeTints(Theme.dictation[VoxRing.RING_TONE[shownKind]], shownKind, light)
+    readonly property var tints: VoxRing.edgeTints(Theme.dictationGlow[VoxRing.RING_TONE[shownKind]], shownKind, light)
     readonly property color tint: tints.tint
     readonly property color tint2: tints.tint2
     readonly property color tint3: tints.tint3
@@ -148,11 +148,11 @@ Scope {
     readonly property bool waiting: on && ((seeking.running && !fresh) || (fieldWait.running && VoxRing.fieldWait(box, fieldRead, cls, 0)))
 
     FileView { id: wishFile; path: root.runtime + "/kuwai/voxtype-pill.json"; blockWrites: true; atomicWrites: true; printErrors: false }
-    readonly property string wish: JSON.stringify(VoxRing.pillWish(Settings.dictationPill, Theme.textScale, box, stroke, { tier: Theme.springSlow, still: Theme.reduceMotion }, Theme.dictation, { hide: Notifs.sharing, contrast: Theme.contrast, tag: tagAt ? Object.assign({ monitor: box.monitor }, tagAt) : null }, { under: VoxRing.under(Island.reaches, Theme.s2), away: on && address !== "", at: takeAt, kind: seatKind, field: seatKind === "field" ? field : null, wait: waiting, kuu: kuu }))
+    readonly property string wish: JSON.stringify(VoxRing.pillWish(Settings.dictationPill, Theme.textScale, box, stroke, { tier: Theme.springSlow, still: Theme.reduceMotion }, Theme.dictationGlow, { hide: Notifs.sharing, contrast: Theme.contrast, tag: tagAt ? Object.assign({ monitor: box.monitor }, tagAt) : null }, { under: VoxRing.under(Island.reaches, Theme.s2), away: on && address !== "", at: takeAt, kind: seatKind, field: seatKind === "field" ? field : null, wait: waiting, kuu: kuu }))
     readonly property bool wishActive: on || DictationLive.onStage || Activities.voxActive || (!!kuu && kuu.state !== "gone")
     property string writtenWish: ""
     property string writtenIdleKey: ""
-    readonly property string idleWishKey: JSON.stringify([Settings.dictationPill, Theme.textScale, Theme.reduceMotion, Notifs.sharing, Theme.contrast, Theme.dictation, kuu ? kuu.seq : 0])
+    readonly property string idleWishKey: JSON.stringify([Settings.dictationPill, Theme.textScale, Theme.reduceMotion, Notifs.sharing, Theme.contrast, Theme.dictationGlow, kuu ? kuu.seq : 0])
     function flushWish(force) {
         if (!force && !wishActive && writtenWish !== "" && idleWishKey === writtenIdleKey) return;
         if (!force && wish === writtenWish) return;
@@ -447,7 +447,7 @@ Scope {
                     x: win ? win.x + (win.w - width) / 2 : 0
                     y: win ? Math.min(win.y + win.h - height - Theme.s5, parent.height - Theme.s5 * 4 - height) : 0
                     radius: height / 2
-                    color: Qt.rgba(0.07, 0.07, 0.09, 0.88)
+                    color: Theme.sheet(Qt.rgba(0.07, 0.07, 0.09, 0.88), 0.97)
                     border.width: 1; border.color: Theme.edge(1)
                     opacity: want ? 1 : 0
                     visible: opacity > 0.01

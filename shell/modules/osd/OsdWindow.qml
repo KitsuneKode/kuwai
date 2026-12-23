@@ -79,7 +79,7 @@ GlassCard {
     width: win.inIsland ? win.islandW + (win.cardW - win.islandW) * reveal : win.cardW
     height: Math.max(34, (win.inIsland ? 34 + (win.cardH - 34) * reveal : win.cardH) - Math.max(0, pullY))
     radius: win.inIsland ? 14 + (30 - 14) * reveal : height / 2.9
-    tint: win.notch ? "transparent" : win.inIsland ? Qt.rgba(0, 0, 0, 0.9) : Theme.glassTint
+    tint: win.notch ? "transparent" : win.inIsland ? Theme.floatFill : Theme.glassTint
     rimColor: win.notch ? "transparent" : spec.rim
     sheen: win.notch ? 0 : spec.sheen
     darkRing: win.notch ? 0 : spec.darkRing

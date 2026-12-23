@@ -330,7 +330,7 @@ FocusScope {
                     target: filterRep.count > filterWrap.activeIndex ? filterRep.itemAt(filterWrap.activeIndex) : null
                     lit: target !== null
                     radius: Theme.sp(26) / 2
-                    fill: Qt.alpha(Theme.accent, Theme.tintChip)
+                    fill: Theme.tint(Theme.accent, Theme.tintChip)
                     edge: Qt.alpha(Theme.accent, 0.36)
                     glideKeys: true
                 }
@@ -452,7 +452,7 @@ FocusScope {
                                     width: Theme.sp(24); height: width
                                     radius: Theme.r1
                                     anchors.verticalCenter: parent.verticalCenter
-                                    color: Qt.alpha(cardSlot.accentTone, Theme.tintChip)
+                                    color: Theme.tint(cardSlot.accentTone, Theme.tintChip)
                                     Icon {
                                         anchors.centerIn: parent
                                         name: cardSlot.modelData.icon

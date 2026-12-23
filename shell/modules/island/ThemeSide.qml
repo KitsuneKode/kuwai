@@ -66,7 +66,7 @@ Flickable {
                         anchors { left: parent.left; right: parent.right; top: parent.top }
                         height: parent.height * 0.48
                         gradient: Gradient {
-                            GradientStop { position: 0; color: Theme.cardDrop }
+                            GradientStop { position: 0; color: Theme.pictureShade(0.5) }
                             GradientStop { position: 1; color: "transparent" }
                         }
                     }
@@ -78,14 +78,14 @@ Flickable {
                             text: parent.parent.topLine
                             size: Theme.tCaption
                             weight: Theme.wMedium
-                            color: Theme.textPrimary
+                            color: Theme.pictureInk
                         }
                         Label {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: parent.parent.clockText
                             size: Theme.textScale > 1.5 ? Theme.tHeadline : Theme.tTitle1
                             weight: Theme.wBold
-                            color: Theme.lockTint(Theme.accent)
+                            color: Theme.lockTint(Theme.accentSeed)
                         }
                     }
                     Rectangle {
@@ -94,14 +94,14 @@ Flickable {
                         width: lockHintLbl.implicitWidth + Theme.s4
                         height: lockHintLbl.implicitHeight + Theme.s2
                         radius: height / 2
-                        color: Theme.chip
-                        border.width: 1; border.color: Theme.edge(1)
+                        color: Theme.pictureChip
+                        border.width: 1; border.color: Theme.pictureEdge
                         Label {
                             id: lockHintLbl
                             anchors.centerIn: parent
                             text: "Press any key to unlock"
                             size: Theme.tCaption
-                            color: Theme.textSecondary
+                            color: Theme.pictureInkSoft
                         }
                     }
                     Row {
@@ -111,8 +111,8 @@ Flickable {
                         Rectangle {
                             anchors.verticalCenter: parent.verticalCenter
                             width: Theme.sp(26); height: Theme.sp(26); radius: height / 2
-                            color: Theme.pill
-                            border.width: 2; border.color: Theme.accent
+                            color: Theme.pictureChip
+                            border.width: 2; border.color: Theme.accentSeed
                             ClippingRectangle {
                                 anchors { fill: parent; margins: 2 }
                                 radius: height / 2
@@ -132,7 +132,7 @@ Flickable {
                             text: Quickshell.env("USER") || "user"
                             size: Theme.tCaption
                             weight: Theme.wSemibold
-                            color: Theme.textPrimary
+                            color: Theme.pictureInk
                         }
                     }
                 }

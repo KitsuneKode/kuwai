@@ -6,6 +6,7 @@
 //   LiquidRim { anchors.fill: body; radius: 30; light: Qt.point(x, y); strength: k }
 import QtQuick
 import Quickshell.Services.UPower
+import qs.config
 
 ShaderEffect {
     id: rim
@@ -20,6 +21,7 @@ ShaderEffect {
     // Information, not decoration: shown on battery too (it's still — it
     // redraws only while glow changes).
     property color tint: "transparent"
+    property color line: Theme.rimLight
     property real glow: 0
     property real spread: 0
     readonly property vector2d size: Qt.vector2d(width, height)

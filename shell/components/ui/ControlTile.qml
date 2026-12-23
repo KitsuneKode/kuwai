@@ -50,7 +50,7 @@ Rectangle {
     radius: Theme.r3
     color: area.containsMouse ? Theme.tileHover : Theme.tileRest
     border.width: 1
-    border.color: tile.on ? Qt.alpha(tile.tone, 0.28) : Theme.edge(0)
+    border.color: tile.on ? Theme.tint(tile.tone, 0.28) : Theme.edge(0)
     Behavior on border.color { ColorAnimation { duration: Theme.colorMs } }
     scale: area.pressed ? Theme.pressScale : 1
     Behavior on color { ColorAnimation { duration: Theme.hoverMs } }

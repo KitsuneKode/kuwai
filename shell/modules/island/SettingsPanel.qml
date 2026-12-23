@@ -236,7 +236,7 @@ FocusScope {
                 target: settings.query || settings.current < 0 ? null : settings.current === 0 ? meRow : sideRep.count > 0 ? sideRep.itemAt(settings.current - 1) : null
                 lit: target !== null
                 radius: Theme.r2
-                fill: Qt.alpha(Theme.accent, 0.22)
+                fill: Theme.tint(Theme.accent, 0.22)
                 edge: Qt.alpha(Theme.accent, 0.38)
                 glideKeys: true
             }
@@ -281,7 +281,7 @@ FocusScope {
                         width: Theme.sp(24); height: Theme.sp(24); radius: Theme.r1
                         color: item.on ? Theme.accent : Theme.wash(2)
                         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-                        Icon { anchors.centerIn: parent; nerd: item.modelData.glyph; size: Theme.sp(Theme.tBody); color: item.on ? Theme.onAccent : Theme.textSecondary }
+                        Icon { anchors.centerIn: parent; nerd: item.modelData.glyph; size: Theme.sp(Theme.tBody); color: item.on ? Theme.accentInk : Theme.textSecondary }
                     }
                     Label { id: sideLabel; anchors { left: chip.right; leftMargin: 10; right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
                     wrapMode: Text.Wrap; maximumLineCount: 2
@@ -314,7 +314,7 @@ FocusScope {
                     width: parent.width
                     height: Math.max(Theme.sp(44), resText.implicitHeight + 12)
                     radius: Theme.r2
-                    color: on ? Qt.alpha(Theme.accent, 0.22) : resArea.containsMouse ? Theme.rowHover : "transparent"
+                    color: on ? Theme.tint(Theme.accent, 0.22) : resArea.containsMouse ? Theme.rowHover : "transparent"
                     border.width: 1
                     border.color: on ? Qt.alpha(Theme.accent, 0.38) : "transparent"
                     Behavior on color { ColorAnimation { duration: Theme.hoverMs } }

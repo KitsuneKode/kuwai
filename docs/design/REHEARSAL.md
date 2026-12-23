@@ -12,6 +12,7 @@ bin/kuwai-rehearse usage calendar  # only those panels
 bin/kuwai-rehearse --changed       # only the scenes your branch can move (against the merge-base with main)
 bin/kuwai-rehearse --changed HEAD~3 --gate   # against another base, gated
 bin/kuwai-rehearse --scale 1.2     # one text size
+bin/kuwai-rehearse light           # the `light` list: those scenes again, light, over black
 bin/kuwai-rehearse --gate          # exit 1 on a new fault (run before a promote)
 ```
 

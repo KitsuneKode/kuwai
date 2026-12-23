@@ -31,7 +31,7 @@ Item {
             Rectangle {
                 anchors { fill: parent; topMargin: 1; leftMargin: 0.5; rightMargin: -0.5; bottomMargin: -1 }
                 radius: stack.tileRadius
-                color: Qt.rgba(0, 0, 0, 0.32)
+                color: Theme.shadow(0.32)
                 antialiasing: true
             }
             Rectangle {
@@ -40,7 +40,7 @@ Item {
                 color: Qt.tint(Theme.glassIsland, Theme.wash(3))
                 antialiasing: true
                 border.width: 2
-                border.color: tile.modelData.edge || Theme.glassIsland
+                border.color: Theme.lively(tile.modelData.edge || Theme.glassIsland)
                 Rectangle {
                     anchors { fill: parent; margins: 2 }
                     radius: Math.max(0, stack.tileRadius - 2)
@@ -57,7 +57,7 @@ Item {
                     y: Math.round((parent.height - height) / 2)
                     rotation: -tile.rotation
                     sourceSize: Qt.size(Math.ceil(width * 2), Math.ceil(width * 2))
-                    source: tile.modelData.source || ""
+                    source: Theme.mark(tile.modelData.source)
                     visible: status === Image.Ready
                     asynchronous: true
                     smooth: true; mipmap: true

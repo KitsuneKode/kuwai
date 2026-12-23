@@ -17,7 +17,7 @@ function theme() {
   const scope = { Qt, JSON, coloured: true, recolorHeld: false, recolorDirty: false, colorMode: 0, themeName: '', wallTopLuma: 0.1, palette: [],
     kuwaiPalette: file(), themeDcol: file(), themeKitty: file(), wallDcol: file(),
     recolorSettle: { running: false, restarts: 0, stops: 0, restart() { this.running = true; this.restarts++; }, stop() { this.running = false; this.stops++; } } };
-  for (const k of ['accent', 'accentSoft', 'themeBg', 'themeFg', 'wallInk']) {
+  for (const k of ['accentSeed', 'accentSoft', 'themeBg', 'themeFg', 'wallInk']) {
     let v = { hex: 'start-' + k };
     sets[k] = 0;
     Object.defineProperty(scope, k, { get: () => v, set: x => { v = x; sets[k]++; }, enumerable: true });
@@ -32,7 +32,7 @@ test('a burst of file changes is one recolour: every load only restarts the sett
   const { t, sets } = theme();
   for (let i = 0; i < 5; i++) t.recolor();
   expect(t.recolorSettle.restarts).toBe(5);
-  expect(sets.accent).toBe(0);
+  expect(sets.accentSeed).toBe(0);
 });
 
 test('HyDE switching theme lands once, on the theme, never on the wallpaper colours on the way', () => {
@@ -43,7 +43,7 @@ test('HyDE switching theme lands once, on the theme, never on the wallpaper colo
   t.themeDcol.loaded = true; t.themeDcol.body = dcol('00AA00', '001100');
   t.recolor();
   expect(t.fire()).toBeGreaterThan(0);
-  expect(sets.accent).toBe(1);
+  expect(sets.accentSeed).toBe(1);
   expect(sets.themeBg).toBe(1);
   expect(t.themeBg.hex).toBe('#001100');
   expect(t.palette).toEqual(['#001100', '#00AA00']);
@@ -54,7 +54,7 @@ test('the first colours after a start land at once, not after the settle', () =>
   t.coloured = false;
   t.wallDcol.loaded = true; t.wallDcol.body = dcol('AA0000', '110000');
   t.recolor();
-  expect(sets.accent).toBe(1);
+  expect(sets.accentSeed).toBe(1);
   expect(t.recolorSettle.restarts).toBe(1);
 });
 
@@ -76,18 +76,20 @@ test("kuwai look's palette wins and brings its mode, name and wall ink in the sa
     source: { name: 'Kuwai Night' }, wall: { topLuma: 0.4, ink: '#000000' } });
   t.colorMode = 2;
   t.fire();
-  expect(t.accent.hex).toBe('#3366ff');
+  expect(t.accentSeed.hex).toBe('#3366ff');
   expect(t.themeName).toBe('Kuwai Night');
   expect(t.colorMode).toBe(0);
   expect(t.wallTopLuma).toBe(0.4);
-  expect(sets.accent).toBe(1);
+  expect(sets.accentSeed).toBe(1);
   expect(sets.wallInk).toBe(1);
 });
 
 test('only the always-visible fills blend; the accent itself is one commit', () => {
   const qml = read('shell/config/Theme.qml');
   expect(qml).not.toMatch(/Behavior on accent\s*\{/);
-  expect(qml).toMatch(/property color accentLive: accent\n\s*Behavior on accentLive \{ ColorAnimation/);
+  expect(qml).not.toMatch(/Behavior on accentSeed\s*\{/);
+  expect(qml).toMatch(/property color accentGlide: accentSeed\n\s*Behavior on accentGlide \{ ColorAnimation/);
+  expect(qml).toContain('readonly property color accentLive: legible(accentGlide)');
   expect(qml).toMatch(/Timer \{ interval: root\.recolorMs; onTriggered: \{ root\.coloured = true; root\.commit\(root\.colours\(\)\); \} \}/);
   for (const m of qml.matchAll(/onLoaded: \{[^}]*\}/g)) expect(m[0]).not.toMatch(/from(Dcol|Kitty|KuwaiLook)\(/);
   const capsules = read('shell/modules/island/Capsules.qml');
@@ -104,9 +106,9 @@ test('a held recolour batches until flushRecolor commits it once', () => {
   t.recolor();
   t.recolor();
   expect(t.recolorSettle.restarts).toBe(0);
-  expect(sets.accent).toBe(0);
+  expect(sets.accentSeed).toBe(0);
   expect(t.flushRecolor()).toBeGreaterThan(0);
-  expect(sets.accent).toBe(1);
+  expect(sets.accentSeed).toBe(1);
   expect(t.recolorHeld).toBe(false);
   expect(t.recolorDirty).toBe(false);
 });

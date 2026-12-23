@@ -27,16 +27,17 @@ Singleton {
         })) + "\n");
     }
     function publishPalette() {
+        if (Theme.covered || Theme.day % 1 !== 0) return;
         paletteFile.setText(JSON.stringify(PaletteContract.buildPaletteV1({
             theme: String(Theme.themeName || ""),
-            mode: Theme.colorMode === 3 ? "light" : "dark",
+            mode: Theme.light || Theme.colorMode === 3 ? "light" : "dark",
             highContrast: Theme.contrast,
             reduceMotion: Theme.reduceMotion,
             textScale: Theme.textScale,
             colors: {
                 accent: String(Theme.accent),
                 accentText: String(Theme.accentText),
-                onAccent: String(Theme.onAccent),
+                onAccent: String(Theme.accentInk),
                 bg: String(Theme.themeBg),
                 fg: String(Theme.themeFg),
                 surface: String(Theme.glassBlack),
@@ -64,6 +65,7 @@ Singleton {
         function onThemeNameChanged() { root.publish(); root.publishPalette(); }
         function onAccentChanged() { root.publishPalette(); }
         function onColorModeChanged() { root.publishPalette(); }
+        function onDayChanged() { root.publishPalette(); }
         function onContrastChanged() { root.publishPalette(); }
         function onTextScaleChanged() { root.publishPalette(); }
         function onReduceMotionChanged() { root.publishPalette(); }

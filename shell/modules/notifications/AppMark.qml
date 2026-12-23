@@ -22,7 +22,7 @@ Item {
         color: "transparent"
         Image {
             anchors.fill: parent
-            source: mark.sources[mark.at] || ""
+            source: Theme.mark(mark.sources[mark.at])
             sourceSize: Qt.size(40, 40)
             asynchronous: true
             smooth: true

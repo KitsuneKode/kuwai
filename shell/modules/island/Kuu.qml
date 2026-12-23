@@ -48,7 +48,7 @@ Item {
                 c.bezierCurveTo(94, 3, 95, 35, 92, 50);
                 c.bezierCurveTo(107, 99, -7, 99, 8, 50);
                 c.fill();
-                c.fillStyle = Theme.textPrimary;
+                c.fillStyle = Theme.pictureInk;
                 c.beginPath();
                 c.moveTo(7, 58);
                 c.bezierCurveTo(16, 31, 38, 43, 50, 54);
@@ -58,7 +58,7 @@ Item {
                 for (let side = 0; side < 2; ++side) {
                     c.save();
                     if (side) { c.translate(100, 0); c.scale(-1, 1); }
-                    c.fillStyle = Qt.alpha(Theme.glassBlack, 0.52);
+                    c.fillStyle = Qt.alpha(Theme.kuuInk, 0.52);
                     c.beginPath();
                     c.moveTo(15, 15); c.lineTo(29, 27); c.lineTo(14, 37);
                     c.quadraticCurveTo(12, 24, 15, 15);
@@ -67,10 +67,10 @@ Item {
                     c.beginPath(); c.ellipse(15, 64, 12, 6); c.fill();
                     c.restore();
                 }
-                c.fillStyle = Theme.textPrimary;
+                c.fillStyle = Theme.pictureInk;
                 c.beginPath();
                 c.moveTo(50, 25); c.lineTo(56, 34); c.lineTo(50, 43); c.lineTo(44, 34); c.fill();
-                c.fillStyle = Theme.glassBlack;
+                c.fillStyle = Theme.kuuInk;
                 c.beginPath(); c.ellipse(45, 63, 10, 8); c.fill();
             }
         }
@@ -82,7 +82,7 @@ Item {
                 x: face.width * (index ? 0.62 : 0.27)
                 y: face.height * 0.49
                 radius: width / 2
-                color: Theme.glassBlack
+                color: Theme.kuuInk
                 transform: Scale {
                     origin.y: face.height * 0.085
                     yScale: kuu.thinking ? 0.32 : 1
@@ -92,7 +92,7 @@ Item {
                     visible: !kuu.thinking
                     x: parent.width * 0.16; y: x
                     width: parent.width * 0.38; height: width; radius: width / 2
-                    color: Theme.textPrimary
+                    color: Theme.pictureInk
                 }
             }
         }
