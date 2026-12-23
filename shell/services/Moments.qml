@@ -696,7 +696,9 @@ Singleton {
         const reach = c === NetworkConnectivity.Portal ? "portal" : c === NetworkConnectivity.Limited ? "limited" : now ? "full" : "none";
         const said = root.onlineKnown && root.armed ? Net.news(root.reach, reach) : null;
         if (said) root.show({ kind: "net", glyph: said.glyph, label: said.label, value: "", ring: -1, tone: Theme[said.tone] }, said.ms);
+        const back = reach === "full" && root.reach !== "full";
         root.reach = reach;
+        if (back) Updates.backOnline();
         root.online = now;
         root.onlineKnown = true;
     }
