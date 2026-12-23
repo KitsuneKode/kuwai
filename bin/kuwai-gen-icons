@@ -53,13 +53,21 @@ def render():
         for name, entry in sorted(data.items())
     )
     nerd = ",".join(json.dumps(str(cp)) + ":" + json.dumps(name) for cp, name in sorted(NERD_TO_PHOSPHOR.items()))
-    return """export const entries=Object.freeze({%s});
+    return """/** @type {Readonly<Record<string, (number | null)[]>>} */
+export const entries=Object.freeze({%s});
+/** @type {Readonly<Record<string, string>>} */
 export const nerdToPhosphor=Object.freeze({%s});
+/** @type {Record<string, number>} */
 const keys={r:0,db:1,df:2};
+/** @param {string} name */
 export function entry(name){return entries[name]||null}
+/** @param {string} name @param {string} [key] */
 export function codepoint(name,key){const e=entry(name);if(!e)return 0;const k=keys[key||"r"];if(k===undefined)return 0;if(k>0&&(!e[1]||!e[2]))return 0;return e[k]||0}
+/** @param {string} name @param {string} [key] */
 export function glyph(name,key){const cp=codepoint(name,key);return cp?String.fromCodePoint(cp):""}
+/** @param {number | string} cp */
 export function phosphorForNerd(cp){return nerdToPhosphor[String(cp)]||""}
+/** @param {number | string} cp @param {string} [key] */
 export function nerdGlyph(cp,key){const name=phosphorForNerd(cp);return name?glyph(name,key):""}
 """ % (entries, nerd)
 

@@ -1,7 +1,7 @@
 {
   "totals": {
     "unnamed_interactive": 0,
-    "adhoc_keys": 327
+    "adhoc_keys": 315
   },
   "files": {
     "shell-auth/components/RaisedButton.qml": {
@@ -80,13 +80,13 @@
       "adhoc_keys": 1
     },
     "shell/modules/assistant/AssistantOverlay.qml": {
-      "adhoc_keys": 11
+      "adhoc_keys": 5
     },
     "shell/modules/assistant/ai/ChatMessage.qml": {
       "adhoc_keys": 7
     },
     "shell/modules/assistant/ai/ChatSidebar.qml": {
-      "adhoc_keys": 9
+      "adhoc_keys": 6
     },
     "shell/modules/assistant/ai/MessageAction.qml": {
       "adhoc_keys": 1
@@ -167,7 +167,7 @@
       "adhoc_keys": 3
     },
     "shell/modules/island/IslandHover.qml": {
-      "adhoc_keys": 6
+      "adhoc_keys": 3
     },
     "shell/modules/island/IslandSplit.qml": {
       "adhoc_keys": 13
@@ -185,7 +185,7 @@
       "adhoc_keys": 2
     },
     "shell/modules/island/MediaPanel.qml": {
-      "adhoc_keys": 34
+      "adhoc_keys": 33
     },
     "shell/modules/island/MeetingPanel.qml": {
       "adhoc_keys": 2
@@ -277,6 +277,9 @@
     "shell/modules/island/launcher/CalcTape.qml": {
       "adhoc_keys": 2
     },
+    "shell/modules/island/launcher/LauncherAssign.qml": {
+      "adhoc_keys": 3
+    },
     "shell/modules/lock/GreeterView.qml": {
       "adhoc_keys": 1
     },
@@ -338,13 +341,13 @@
       "adhoc_keys": 2
     },
     "shell/modules/notifications/SoundView.qml": {
-      "adhoc_keys": 3
+      "adhoc_keys": 2
     },
     "shell/modules/notifications/TodayRow.qml": {
       "adhoc_keys": 3
     },
     "shell/modules/notifications/WifiList.qml": {
-      "adhoc_keys": 6
+      "adhoc_keys": 5
     },
     "shell/modules/overview/Overview.qml": {
       "adhoc_keys": 2
