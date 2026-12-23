@@ -20,6 +20,17 @@ export function activates(key) {
     return key === KEY.Return || key === KEY.Enter || key === KEY.Space;
 }
 
+/**
+ * @param {{ key: number, modifiers: number, isAutoRepeat: boolean, accepted: boolean }} e @param {() => void} run
+ * @returns {boolean}
+ */
+export function press(e, run) {
+    if (!activates(e.key) || chorded(e.modifiers)) return false;
+    if (!e.isAutoRepeat) run();
+    e.accepted = true;
+    return true;
+}
+
 /** @param {number} modifiers @returns {boolean} */
 export function chorded(modifiers) {
     return !!(modifiers & (MOD.Control | MOD.Alt | MOD.Meta));

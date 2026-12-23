@@ -7,6 +7,7 @@ import qs.components
 import qs.services
 import qs.components.ui as Ui
 import "../../services/readline.mjs" as Readline
+import "../../services/keynav.mjs" as Nav
 
 Item {
     id: content
@@ -39,6 +40,8 @@ Item {
     readonly property bool searchTucked: center.tab === "controls" && search.text === "" && !searchOpen
     readonly property string tab: center.tab
     onTabChanged: searchOpen = false
+    KeyPath { id: path; scope: content; home: content.search }
+    Keys.onPressed: e => { if (Nav.activates(e.key) && !Nav.chorded(e.modifiers)) e.accepted = path.route(e); }
     function openSearch() { searchOpen = true; search.forceActiveFocus(); }
     function reset() {
         usedKeys = false;
@@ -278,7 +281,7 @@ Item {
                 model: content.center.tab === "notifications"
                     ? (Notifs.undoSurface === "center"
                         ? [{ k: ["↑", "↓"], t: "Select" }, { k: ["↵"], t: "Open" }, { k: ["⌫"], t: "Dismiss" }, { k: ["Ctrl", "Z"], t: "Undo" }]
-                        : [{ k: ["↑", "↓"], t: "Select" }, { k: ["↵"], t: "Open" }, { k: ["P"], t: "Read" }, { k: ["⌫"], t: "Dismiss" }])
+                        : [{ k: ["↑", "↓"], t: "Select" }, { k: ["↵"], t: "Open" }, { k: ["→"], t: "Buttons" }, { k: ["⌫"], t: "Dismiss" }])
                     : [{ k: ["Alt", content.center.inIsland ? "1–2" : "1–3"], t: "Tabs" }, { k: ["Esc"], t: "Close" }]
                 Row {
                     id: hint

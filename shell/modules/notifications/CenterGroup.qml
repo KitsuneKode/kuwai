@@ -403,7 +403,6 @@ Item {
                 onClicked: Notifs.undoClear()
             }
             activeFocusOnTab: group.ghost
-            Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { Notifs.undoClear(); e.accepted = true; } }
             FocusRing { cornerRadius: undoPill.radius }
             Accessible.role: Accessible.Button
             Accessible.name: "Undo: bring back " + (group.modelData.count || 0) + " from " + group.title

@@ -5,6 +5,7 @@ import QtQuick
 import qs.config
 import qs.components
 import qs.services
+import "../../services/keynav.mjs" as Nav
 
 FocusScope {
     id: sheet
@@ -29,8 +30,8 @@ FocusScope {
     Spring { id: rise; tier: Theme.springModerate; target: sheet.open ? 1 : 0; epsilon: 0.001 }
     function scroll(key, shift) {
         const f = sheetFlick, page = f.height * 0.85, bottom = Math.max(0, f.contentHeight - f.height);
-        const by = key === Qt.Key_Down || key === Qt.Key_J ? Theme.sp(Theme.s5) * 2
-            : key === Qt.Key_Up || key === Qt.Key_K ? -Theme.sp(Theme.s5) * 2
+        const by = key === Qt.Key_Down ? Theme.sp(Theme.s5) * 2
+            : key === Qt.Key_Up ? -Theme.sp(Theme.s5) * 2
             : key === Qt.Key_PageDown || (key === Qt.Key_Space && !shift) ? page
             : key === Qt.Key_PageUp || (key === Qt.Key_Space && shift) ? -page
             : key === Qt.Key_Home ? -f.contentHeight : key === Qt.Key_End ? f.contentHeight : 0;
@@ -53,21 +54,20 @@ FocusScope {
     readonly property var groups: [
         { title: "Navigate", rows: [
             { keys: ["↑", "↓"], label: "Select" },
-            { keys: ["→", "←"], label: "Expand or fold a group" },
+            { keys: ["→"], label: "Open a group, then its buttons" },
+            { keys: ["←"], label: "Back, then fold the group" },
             { keys: ["Home", "End"], label: "First, last" },
             { keys: ["PgUp", "PgDn"], label: "A page up or down" },
-            { keys: ["Tab"], label: "To the filters, then ← → to change" },
-            { keys: ["↓"], label: "Sound, Controls: into the controls (Esc back)" } ].concat(sheet.tabRows) },
+            { keys: ["Tab"], label: "To the next part" },
+            { keys: ["↓"], label: "Sound, Controls: into the controls, then ↑ ↓ ← →" } ].concat(sheet.tabRows) },
         { title: "Act", rows: [
             { keys: ["↵"], label: "Open (or read it, when it opens nothing)" },
-            { keys: ["P"], label: "Read the whole message (also Shift+↵)" },
-            { keys: ["1", "2", "3"], label: "Its buttons, in order" },
-            { keys: ["C"], label: "Copy the code, or the text" },
-            { keys: ["Space"], label: "The selected one's buttons" },
+            { keys: ["Shift", "↵"], label: "Read the whole message" },
+            { keys: ["Ctrl", "C"], label: "Copy the code, or the text" },
+            { keys: ["Ctrl", "R"], label: "Reply" },
+            { keys: ["Ctrl", "S"], label: "Snooze" },
             { keys: ["Menu"], label: "Everything the selected one offers" },
             { keys: ["Ctrl", "T"], label: "Today" },
-            { keys: ["S"], label: "Snooze" },
-            { keys: ["R"], label: "Reply" },
             { keys: ["⌫"], label: "Dismiss (when search is empty)" },
             { keys: ["Ctrl", "Shift", "⌫"], label: "Clear all · mark all read" },
             { keys: ["Ctrl", "D"], label: "Do Not Disturb" } ] },
@@ -140,12 +140,7 @@ FocusScope {
                         Accessible.role: Accessible.Button
                         Accessible.name: "Close shortcuts"
                         Accessible.onPressAction: sheet.open = false
-                        Keys.onPressed: event => {
-                            if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
-                                sheet.open = false;
-                                event.accepted = true;
-                            }
-                        }
+                        Keys.onPressed: event => Nav.press(event, () => sheet.open = false)
                         Row {
                             id: closeRow
                             anchors.centerIn: parent

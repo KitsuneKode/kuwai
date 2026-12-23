@@ -74,17 +74,23 @@ ShellRoot {
                 t.keyClick(Qt.Key_Down);
                 if (!content.notifications.selected) { scene.fail("↓ selected nothing in Notifications"); return; }
                 t.wait(100);
-                t.keyClick(Qt.Key_Space);
+                t.keyClick(Qt.Key_Right);
                 const chip = scene.focused();
-                if (!chip || chip === content.search || !chip.text) { scene.fail("Space did not reach the row's buttons (" + chip + ")"); return; }
+                if (!chip || chip === content.search || !chip.text) { scene.fail("→ did not reach the row's buttons (" + chip + ")"); return; }
                 t.keyClick(Qt.Key_Right);
                 if (scene.focused() === chip) { scene.fail("→ did not move along the row's buttons"); return; }
                 t.keyClick(Qt.Key_Escape);
                 if (scene.focused() !== content.search) { scene.fail("Esc on a button did not return to the search"); return; }
-                t.keyClick(Qt.Key_S);
+                for (const k of [Qt.Key_S, Qt.Key_P, Qt.Key_C, Qt.Key_R, Qt.Key_1]) t.keyClick(k);
+                if (content.search.text !== "spcr1" || content.notifications.selectedRow?.snoozing) { scene.fail("typing over a selected message did not search (" + content.search.text + ")"); return; }
+                content.search.text = "";
+                t.wait(100);
+                t.keyClick(Qt.Key_Down);
+                t.wait(50);
+                t.keyClick(Qt.Key_S, Qt.ControlModifier);
                 t.wait(50);
                 const snooze = scene.focused();
-                if (!content.notifications.selectedRow.snoozing || !snooze || !/min|hour|tomorrow|evening|morning|\d/i.test(snooze.text || "")) { scene.fail("S did not open snooze on its first time (" + (snooze && snooze.text) + ")"); return; }
+                if (!content.notifications.selectedRow.snoozing || !snooze || !/min|hour|tomorrow|evening|morning|\d/i.test(snooze.text || "")) { scene.fail("Ctrl+S did not open snooze on its first time (" + (snooze && snooze.text) + ")"); return; }
                 t.keyClick(Qt.Key_Escape);
                 if (content.notifications.selectedRow.snoozing || scene.focused() !== content.search) { scene.fail("Esc did not close snooze back to the search"); return; }
                 Notifs.items = [];

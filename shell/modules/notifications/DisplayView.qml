@@ -47,7 +47,7 @@ Item {
     }
 
     // The keyboard: ↓ or ⇥ from the search field enters the tiles, sliders
-    // and rows (Tab walks them, each answers Space/↵, a slider its arrows);
+    // and rows (arrows go to the nearest, Space/↵ press it, a slider takes ←→);
     // Esc steps back (a password, the network list), then to the search, as
     // does typing (components/KeyPath).
     property Item searchField: null
@@ -178,6 +178,7 @@ Item {
 
             // ── Toggles ──────────────────────────────────────────────────
             Grid {
+                property KeyGroup keyGroup: KeyGroup {}
                 width: parent.width
                 columns: view.tileCols
                 columnSpacing: 8

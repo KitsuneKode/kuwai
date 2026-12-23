@@ -5,6 +5,7 @@
 import QtQuick
 import qs.config
 import qs.components
+import "../../services/keynav.mjs" as Nav
 
 Rectangle {
     id: t
@@ -38,6 +39,6 @@ Rectangle {
     Accessible.checked: t.on
     Accessible.name: t.label
     Accessible.onPressAction: t.clicked()
-    Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { t.clicked(); e.accepted = true; } }
+    Keys.onPressed: e => Nav.press(e, t.clicked)
     FocusRing {}
 }
