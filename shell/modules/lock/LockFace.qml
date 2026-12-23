@@ -4,7 +4,7 @@ import qs.components
 import qs.services
 import "../../services/lockPlate.mjs" as Plate
 import "clockPalette.mjs" as ClockPalette
-import "lockDepth.mjs" as Depth
+import "../../services/lockDepth.mjs" as Depth
 import "lockFaces.mjs" as Faces
 
 Item {

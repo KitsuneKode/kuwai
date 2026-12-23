@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import * as Faces from "../../shell/modules/lock/lockFaces.mjs";
-import * as Depth from "../../shell/modules/lock/lockDepth.mjs";
+import * as Depth from "../../shell/services/lockDepth.mjs";
 import { clockInk, contrast } from "../../shell/modules/lock/clockPalette.mjs";
 
 const read = p => readFileSync(new URL("../../" + p, import.meta.url), "utf8");

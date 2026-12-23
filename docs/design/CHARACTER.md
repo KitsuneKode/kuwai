@@ -67,9 +67,9 @@ reduced motion or the power saver it is a still pose that fades.
 
 ## How it is made
 
-- `shell/components/mothShape.mjs`: the drawing, seven poses and the two measured
+- `shell/services/mothShape.mjs`: the drawing, seven poses and the two measured
   motion boards. Swap this file to change the character.
-- `shell/components/moth.mjs`: springs, interruption, when it may come, where it hangs.
+- `shell/services/moth.mjs`: springs, interruption, when it may come, where it hangs.
 - `MothFigure.qml` draws any pose and can be used by itself (`figure`, `mood`, `unit`).
 - `shell/services/Moth.qml` listens, `MothPerch.qml` finds the place, `MothStage.qml` moves it.
 - `docs/design/character/moth-<pose>-<dark|light>.svg` are the module's own output for

@@ -1,6 +1,6 @@
 import QtQuick
 import qs.config
-import "voxRing.mjs" as VoxRing
+import "../../services/voxRing.mjs" as VoxRing
 
 Item {
     id: edge

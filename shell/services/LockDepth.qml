@@ -4,7 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.config
-import "../modules/lock/lockDepth.mjs" as Depth
+import "lockDepth.mjs" as Depth
 
 Singleton {
     id: root

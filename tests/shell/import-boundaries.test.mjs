@@ -33,13 +33,7 @@ test("shell imports flow towards config, with only pure service scripts in contr
         if (file.endsWith(".test.mjs")) continue;
         edges.push(...violations(file, readFileSync(join(shell, file), "utf8")));
     }
-    expect(edges.sort()).toEqual([
-        "services/DictationLive.qml -> modules/voxtype/voxRing.mjs",
-        "services/LockDepth.qml -> modules/lock/lockDepth.mjs",
-        "services/Moth.qml -> components/moth.mjs",
-        "services/Notes.qml -> modules/notes/notes.mjs",
-        "services/dictationLive.mjs -> modules/voxtype/voxRing.mjs",
-    ]);
+    expect(edges).toEqual([]);
 });
 
 test("namespace, relative, nested and re-exported dependencies count", () => {

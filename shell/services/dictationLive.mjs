@@ -1,5 +1,5 @@
 // @ts-check
-import { TERMINAL } from "../modules/voxtype/voxRing.mjs";
+import { TERMINAL } from "./voxRing.mjs";
 
 /**
  * @typedef {{ n: number, say: string }} DoOption

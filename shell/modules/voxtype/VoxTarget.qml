@@ -20,7 +20,7 @@ import qs.config
 import qs.components
 import qs.services
 import "."
-import "voxRing.mjs" as VoxRing
+import "../../services/voxRing.mjs" as VoxRing
 import "../../services/dictationLive.mjs" as D
 import "../../services/stacking.mjs" as Stacking
 

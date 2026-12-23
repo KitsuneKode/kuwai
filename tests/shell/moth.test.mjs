@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import * as M from "../../shell/components/moth.mjs";
-import * as S from "../../shell/components/mothShape.mjs";
+import * as M from "../../shell/services/moth.mjs";
+import * as S from "../../shell/services/mothShape.mjs";
 
 const NOON = new Date(2026, 11, 23, 12).getTime(), MIN = 60000;
 const run = (b, secs, world) => { for (let i = 0; i < secs * 60; i++) M.step(b, 1 / 60, world); return b; };

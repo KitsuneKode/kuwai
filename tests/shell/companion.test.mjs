@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { cue, dock, dockWish, folded, perch, speech, travel } from "../../shell/modules/voxtype/companion.mjs";
-import { pillWish } from "../../shell/modules/voxtype/voxRing.mjs";
+import { pillWish } from "../../shell/services/voxRing.mjs";
 
 const source = name => readFileSync(new URL("../../shell/modules/voxtype/" + name, import.meta.url), "utf8");
 

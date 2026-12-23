@@ -6,7 +6,7 @@ import qs.config
 import qs.components
 import qs.components.ui as Ui
 import qs.services
-import "notes.mjs" as N
+import "../../services/notes.mjs" as N
 import "../island/panelSwipe.mjs" as PanelSwipe
 
 Scope {

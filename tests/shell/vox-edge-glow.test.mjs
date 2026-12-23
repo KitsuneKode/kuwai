@@ -5,7 +5,7 @@ import {
   AC_TICK_MS, COMMAND_POLE, CREST_MS, EDGE_TAP_PX, EDGE_VEIL, FLOW_MAX_MS, ISLAND_GROUND, SEMANTIC_GAP,
   calm, clearHue, contrastRatio, dictationPalette, edgeArc, edgeLength, edgeRound, edgeSource, edgeTints,
   flowStep, hueGap, oklch, oklchHex, pushed, rgbOf,
-} from '../../shell/modules/voxtype/voxRing.mjs';
+} from '../../shell/services/voxRing.mjs';
 
 const read = p => readFileSync(new URL('../../shell/' + p, import.meta.url), 'utf8');
 const roles = dark();
@@ -285,7 +285,7 @@ describe('wired as it is drawn', () => {
   test('the three looks keep their ids; aurora is the default', () => {
     expect(frag).toContain('if (style > 1.5) {');
     expect(frag).toContain('} else if (style < 0.5) {');
-    expect(read('modules/voxtype/voxRing.mjs')).toContain("export const EDGE_STYLES = ['trace', 'halo', 'aurora'];");
+    expect(read('services/voxRing.mjs')).toContain("export const EDGE_STYLES = ['trace', 'halo', 'aurora'];");
   });
   test('the glow hugs the window: a veil inside, spill outside only with even room', () => {
     expect(frag).toContain('if (d > spill + 1.5 || inner > veil) {');

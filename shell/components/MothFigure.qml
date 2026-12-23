@@ -1,6 +1,6 @@
 import QtQuick
 import qs.config
-import "mothShape.mjs" as Shapes
+import "../services/mothShape.mjs" as Shapes
 
 Item {
     id: moth

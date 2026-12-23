@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { functions } from "../helpers/qml.mjs";
-import * as N from "../../shell/modules/notes/notes.mjs";
+import * as N from "../../shell/services/notes.mjs";
 import * as Modes from "../../shell/modules/island/launcherModes.mjs";
 import * as Quick from "../../shell/services/reminderQuickAdd.mjs";
 

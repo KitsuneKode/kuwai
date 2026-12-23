@@ -1,6 +1,6 @@
 import QtQuick
 import qs.services
-import "../../notes/notes.mjs" as N
+import "../../../services/notes.mjs" as N
 
 QtObject {
     id: box
