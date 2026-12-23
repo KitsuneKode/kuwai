@@ -113,6 +113,11 @@ ShellRoot {
                 t.keyClick(Qt.Key_Backtab);
                 if (scene.activeFocusItem !== stops[stops.length - 1]) faults.push("Shift+Tab from " + scene.label(at) + " went to " + scene.label(scene.activeFocusItem));
             }
+            const path = host.keys.path, all = path.stops(), places = all.map(path.place);
+            if (all.length > 1) {
+                const got = Nav.reachable(places, 0);
+                for (let i = 0; i < all.length; i++) if (!got.has(i)) faults.push("the arrows never reach " + scene.label(all[i]));
+            }
             const deep = scene.activeFocusItem;
             for (let i = 0; i < 4 && Island.panel === panel.name; i++) t.keyClick(Qt.Key_Escape);
             if (Island.panel === panel.name) faults.push("Esc never closed it (from " + scene.label(deep) + ")");

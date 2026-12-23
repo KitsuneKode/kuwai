@@ -265,7 +265,7 @@ Item {
             autoPaddingEnabled: false
         }
         Keys.forwardTo: [win.panelKeys]
-        property PanelKeys keys: PanelKeys { scope: panelScope }
+        property PanelKeys keys: PanelKeys { scope: panelScope; surface: panelLoader.item; onSheetAsked: panelSheet.ask() }
         Connections {
             target: panelScope.Window.window
             enabled: win.panelHere
@@ -392,6 +392,12 @@ Item {
                 when: win.panelHere && panelLoader.item?.inStrip !== undefined
                 restoreMode: Binding.RestoreNone
             }
+        }
+        PanelSheet {
+            id: panelSheet
+            keys: panelScope.keys
+            title: Island.titleOf(win.shownPanel) + " keys"
+            corner: Theme.r4
         }
         PanelEdgeSwipe {
             z: -1

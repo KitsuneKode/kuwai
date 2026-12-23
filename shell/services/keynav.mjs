@@ -201,3 +201,139 @@ export function hoverStep(prev, x, y, keySeq, slop) {
 export function opensMenu(key, modifiers) {
     return key === KEY.Menu || (key === KEY.F10 && !!(modifiers & MOD.Shift));
 }
+
+/**
+ * @typedef {"left" | "right" | "up" | "down"} Direction
+ * @typedef {{ x: number, y: number, w: number, h: number }} Box
+ * @typedef {Box & { regions?: ReadonlyArray<unknown> }} Place
+ */
+
+/** @param {number} key @returns {Direction | ""} */
+export function direction(key) {
+    return key === KEY.Left ? "left" : key === KEY.Right ? "right" : key === KEY.Up ? "up" : key === KEY.Down ? "down" : "";
+}
+
+const SLACK = 1;
+const SIDEWAYS = 2;
+const INNER = 1e4;
+const STEEP = 1e6;
+
+/** @param {Box} outer @param {Box} inner @returns {boolean} */
+function holds(outer, inner) {
+    return inner.x >= outer.x - SLACK && inner.y >= outer.y - SLACK && inner.x + inner.w <= outer.x + outer.w + SLACK
+        && inner.y + inner.h <= outer.y + outer.h + SLACK && inner.w * inner.h < outer.w * outer.h;
+}
+
+/** @param {Box} b @param {boolean} across @returns {{ a: number, z: number, s: number, e: number }} */
+function spans(b, across) {
+    return across ? { a: b.x, z: b.x + b.w, s: b.y, e: b.y + b.h } : { a: b.y, z: b.y + b.h, s: b.x, e: b.x + b.w };
+}
+
+/**
+ * @param {Box} from @param {Box} to @param {Direction} dir
+ * @returns {number}
+ */
+export function reach(from, to, dir) {
+    const across = dir === "left" || dir === "right", ahead = dir === "right" || dir === "down";
+    const f = spans(from, across), t = spans(to, across);
+    const fromMid = (f.a + f.z) / 2, toMid = (t.a + t.z) / 2;
+    if (holds(from, to)) return !ahead || (!across && t.a < fromMid) ? Infinity : (t.a - f.a) / INNER;
+    if (holds(to, from)) return ahead || (!across && t.a > f.a - SLACK) ? Infinity : f.a - t.a;
+    if (ahead ? toMid <= fromMid : toMid >= fromMid) return Infinity;
+    const gap = ahead ? t.a - f.z : f.a - t.z;
+    if (gap < -Math.min(f.z - f.a, t.z - t.a) / 2) return Infinity;
+    const along = Math.max(0, gap);
+    const side = Math.max(0, t.s - f.e, f.s - t.e);
+    if (side <= along) return along + SIDEWAYS * side;
+    return across ? Infinity : STEEP + along + SIDEWAYS * side;
+}
+
+/**
+ * @param {Place} from @param {ReadonlyArray<Place>} places @param {Direction} dir @param {number} [lane]
+ * @returns {number}
+ */
+export function nearest(from, places, dir, lane) {
+    const across = dir === "left" || dir === "right";
+    const line = lane === undefined || !Number.isFinite(lane) ? laneOf(from, dir, Infinity) : lane;
+    const far = places.map(p => p === from ? Infinity : reach(from, p, dir));
+    /** @param {Box} b @returns {number} */
+    const depth = b => places.reduce((n, p) => n + (p !== b && holds(p, b) ? 1 : 0), 0);
+    /** @param {Box} b @returns {number} */
+    const off = b => { const t = spans(b, across); return line < t.s ? t.s - line : line > t.e ? line - t.e : 0; };
+    for (const region of [...(from.regions || []), null]) {
+        const pool = [];
+        for (let i = 0; i < places.length; i++)
+            if (Number.isFinite(far[i]) && (region === null || (places[i].regions || []).includes(region))) pool.push(i);
+        if (!pool.length) continue;
+        const first = pool.reduce((a, b) => far[b] < far[a] ? b : a);
+        const f = spans(places[first], across), within = holds(from, places[first]), level = depth(from) + (within ? 1 : 0);
+        const row = pool.filter(i => {
+            if (holds(from, places[i]) !== within || (far[i] >= STEEP) !== (far[first] >= STEEP)) return false;
+            const t = spans(places[i], across);
+            return Math.min(t.z, f.z) - Math.max(t.a, f.a) >= Math.min(t.z - t.a, f.z - f.a) / 2;
+        });
+        const peers = row.filter(i => depth(places[i]) === level);
+        return (peers.length ? peers : row).reduce((a, b) => off(places[b]) < off(places[a]) || (off(places[b]) === off(places[a]) && far[b] < far[a]) ? b : a);
+    }
+    return -1;
+}
+
+/**
+ * @param {Box} from @param {Direction} dir @param {number} room
+ * @returns {number}
+ */
+export function laneOf(from, dir, room) {
+    if (dir === "left" || dir === "right") return from.y + from.h / 2;
+    return from.w > room / 2 ? from.x : from.x + from.w / 2;
+}
+
+/**
+ * @param {ReadonlyArray<{ group: unknown, kept?: boolean }>} stops @param {number} at @param {boolean} forward
+ * @returns {number}
+ */
+export function tabTo(stops, at, forward) {
+    const units = [];
+    const seen = new Map();
+    for (let i = 0; i < stops.length; i++) {
+        const g = stops[i].group;
+        if (!g) { units.push(i); continue; }
+        if (!seen.has(g)) { seen.set(g, units.length); units.push(i); }
+        else if (stops[i].kept) units[seen.get(g)] = i;
+    }
+    if (!units.length) return -1;
+    const g = at >= 0 && at < stops.length ? stops[at].group : null;
+    const here = at < 0 ? -1 : g ? seen.get(g) : units.indexOf(at);
+    if (here === undefined || here < 0) return units[forward ? 0 : units.length - 1];
+    return units[(here + (forward ? 1 : units.length - 1)) % units.length];
+}
+
+/**
+ * @param {ReadonlyArray<Place>} places @param {number} from
+ * @returns {Set<number>}
+ */
+export function reachable(places, from) {
+    const seen = new Set([from]), todo = [from];
+    /** @type {Direction[]} */
+    const ways = ["left", "right", "up", "down"];
+    while (todo.length) {
+        const i = /** @type {number} */ (todo.pop());
+        for (const d of ways) {
+            const n = nearest(places[i], places, d);
+            if (n >= 0 && !seen.has(n)) { seen.add(n); todo.push(n); }
+        }
+    }
+    return seen;
+}
+
+export const LETTERS = Object.freeze({ n: "Next", p: "Previous", r: "Check again", t: "Today", "+": "One minute more" });
+
+/**
+ * @typedef {{ k: string, t: string, run: () => void }} Letter
+ * @param {ReadonlyArray<Letter> | null | undefined} letters @param {string} text @param {number} modifiers
+ * @returns {Letter | null}
+ */
+export function letterAt(letters, text, modifiers) {
+    if (!letters || !printable(text, modifiers)) return null;
+    const typed = text === "=" ? "+" : text.toLowerCase();
+    return letters.find(l => l.k.toLowerCase() === typed) || null;
+}

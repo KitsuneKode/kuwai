@@ -16,6 +16,9 @@ Item {
     property int columns: 3
     property string title: "Keyboard shortcuts"
     property bool open: false
+    property real inset: 28
+    property real keysW: 92
+    property real corner: 24
 
     anchors.fill: parent
     z: 40
@@ -28,13 +31,18 @@ Item {
     // Keys from whoever owns the keyboard: anything closes it.
     function key(event) {
         if (!open) return false;
+        const down = event.key === Qt.Key_Down || event.key === Qt.Key_PageDown, up = event.key === Qt.Key_Up || event.key === Qt.Key_PageUp;
+        if (page.contentHeight > page.height + 1 && (down || up)) {
+            page.contentY = Math.max(0, Math.min(page.contentHeight - page.height, page.contentY + (down ? 1 : -1) * Theme.sp(56)));
+            return true;
+        }
         open = false;
         return true;
     }
 
     Rectangle {
         anchors.fill: parent
-        radius: 24
+        radius: sheet.corner
         color: Theme.sheet(Qt.rgba(0.05, 0.05, 0.07, 0.86))
         MouseArea { anchors.fill: parent; onClicked: sheet.open = false }
         Accessible.role: Accessible.Button
@@ -45,7 +53,7 @@ Item {
     Item {
         id: body
         anchors.fill: parent
-        anchors.margins: 28
+        anchors.margins: sheet.inset
         transform: Translate { y: sheet.open || Theme.reduceMotion ? 0 : 8 }
 
         Label {
@@ -61,9 +69,17 @@ Item {
             color: Theme.textTertiary
         }
 
+        Flickable {
+            id: page
+            anchors { left: parent.left; right: parent.right; top: head.bottom; topMargin: Math.min(18, sheet.inset); bottom: parent.bottom }
+            clip: true
+            contentHeight: cols.implicitHeight
+            interactive: contentHeight > height + 1
+            boundsBehavior: Flickable.StopAtBounds
         Row {
-            anchors { left: parent.left; right: parent.right; top: head.bottom; topMargin: 18 }
-            spacing: 28
+            id: cols
+            width: parent.width
+            spacing: sheet.inset
             readonly property real colW: (body.width - spacing * (sheet.columns - 1)) / sheet.columns
             Repeater {
                 model: sheet.columns
@@ -92,7 +108,7 @@ Item {
                                     id: line
                                     required property var modelData
                                     width: sec.width
-                                    height: 22
+                                    height: Theme.sp(22)
                                     Row {
                                         id: caps
                                         anchors.verticalCenter: parent.verticalCenter
@@ -100,7 +116,7 @@ Item {
                                         Repeater { model: line.modelData.k; KeyCap { required property string modelData; text: modelData } }
                                     }
                                     Label {
-                                        anchors { left: parent.left; leftMargin: 92; right: parent.right; verticalCenter: parent.verticalCenter }
+                                        anchors { left: parent.left; leftMargin: Theme.sp(sheet.keysW); right: parent.right; verticalCenter: parent.verticalCenter }
                                         elide: Text.ElideRight
                                         text: line.modelData.t
                                         size: Theme.tSub
@@ -112,6 +128,7 @@ Item {
                     }
                 }
             }
+        }
         }
     }
 }
