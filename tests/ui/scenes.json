@@ -221,6 +221,7 @@
   "walls/busy.jpg": "copy:tests/ui/fixtures/wall-busy.jpg"
  },
  "light": [
+   "moth/needs", "moth/done", "moth/peek", "game/playing",
    "live/music",
    "live/needs-you",
    "live/needs-long",
