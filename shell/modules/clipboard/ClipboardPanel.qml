@@ -189,13 +189,14 @@ Scope {
     readonly property var kindAliases: ({ pin: "pinned", pins: "pinned", pinned: "pinned", image: "image", images: "image", img: "image",
         text: "text", file: "files", files: "files", path: "files", link: "link", links: "link", url: "link",
         code: "code", color: "color", colour: "color", colors: "color", secret: "secret", secrets: "secret" })
-    readonly property var atKinds: {
+    readonly property string atNames: {
         const out = [];
         const re = /(^|\s)@([a-z]+)\b/gi;
         let m;
         while ((m = re.exec(query)) !== null) { const k = kindAliases[m[2].toLowerCase()]; if (k && out.indexOf(k) < 0) out.push(k); }
-        return out;
+        return out.join(" ");
     }
+    readonly property var atKinds: atNames ? atNames.split(" ") : []
     readonly property var ts: Clipboard.terms(query.replace(/(^|\s)@(today|yesterday|7d|week|month)\b/gi, " ")
                                                   .replace(/(^|\s)@([a-z]+)\b/gi, (all, sp, w) => kindAliases[w.toLowerCase()] ? " " : all))
     function kindIs(e, k) {

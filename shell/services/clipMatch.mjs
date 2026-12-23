@@ -58,11 +58,14 @@ export function isBoundary(c) { return c === undefined || /[\s\/\\_\-.:,;()\[\]{
  * @returns {Match | null}
  */
 export function fuzzy(needle, hay) {
-    let i = 0, end = -1;
-    for (let j = 0; j < hay.length && i < needle.length; j++) if (hay[j] === needle[i]) { i++; if (i === needle.length) end = j; }
+    let end = -1;
+    for (let i = 0; i < needle.length; i++) {
+        end = hay.indexOf(needle[i], end + 1);
+        if (end < 0) return null;
+    }
     if (end < 0) return null;
     let start = end;
-    for (let k = needle.length - 1, j = end; j >= 0; j--) if (hay[j] === needle[k]) { start = j; if (--k < 0) break; }
+    for (let k = needle.length - 2; k >= 0; k--) start = hay.lastIndexOf(needle[k], start - 1);
     const pos = [];
     let score = 0, run = 0, prev = -2;
     for (let k = 0, j = start; j <= end && k < needle.length; j++) {
