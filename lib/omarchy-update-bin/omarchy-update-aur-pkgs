@@ -1,2 +1,6 @@
 #!/usr/bin/env bash
+if [ "${1:-}" = --pending ]; then
+    echo "AUR packages will be reviewed by kuwai." >&2
+    exit 1
+fi
 echo "AUR packages will be reviewed by kuwai."

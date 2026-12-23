@@ -14,9 +14,8 @@ adapter_install() {
     local backup="$CFG/kuwai/omarchy-hyprland.lua.bak"
     local hook="$HOME/.config/omarchy/hooks/theme-set.d/40-kuwai"
     local compat="${STABLE}/bin/compat"
-    local shim="$compat/omarchy-launch-shell"
-    local dropin_dir="$CFG/systemd/user/kuwai-shell.service.d"
-    local unit
+    local old="$CFG/systemd/user/kuwai-shell.service.d/50-omarchy-fallback.conf"
+    local unit shim
     if [ "$DRY" != 1 ] && [ -f "$config" ] && [ ! -e "$backup" ] \
         && ! grep -q 'kuwai/hypr/hyprland\.lua' "$config" 2>/dev/null; then
         mkdir -p "$(dirname "$backup")"
@@ -27,8 +26,10 @@ adapter_install() {
         place -s /dev/null "$CFG/systemd/user/$unit" || return 1
     done
     if [ "$DRY" != 1 ]; then
-        adapter_place adapter_shim 755 "$shim" || return 1
-        adapter_place adapter_dropin 644 "$dropin_dir/50-omarchy-fallback.conf" || return 1
+        for shim in $ADAPTER_SHIMS; do
+            adapter_place 755 "$compat/$shim" adapter_shim "$shim" || return 1
+        done
+        if [ -f "$old" ] && [ ! -L "$old" ] && cmp -s "$old" <(adapter_dropin); then rm -f -- "$old"; fi
     fi
     place "$REPO/hypr/templates/overlay.lua" "$config" || return 1
     [ "$DRY" = 1 ] || adapter_video_flags || true
@@ -40,13 +41,22 @@ adapter_place() (
     local tmp
     tmp=$(mktemp) || return 1
     trap 'rm -f -- "$tmp"' EXIT
-    "$1" > "$tmp" && chmod "$2" "$tmp" && place "$tmp" "$3"
+    "${@:3}" > "$tmp" && chmod "$1" "$tmp" && place "$tmp" "$2"
 )
 
+ADAPTER_SHIMS="omarchy-launch-shell omarchy-restart-shell omarchy-shell"
+
 adapter_shim() {
-    cat <<'SHIM'
+    local to
+    case $1 in
+        omarchy-launch-shell) to=bin/kuwai-shell ;;
+        omarchy-restart-shell) to=lib/omarchy-update-bin/omarchy-restart-shell ;;
+        omarchy-shell) to=lib/omarchy-bin/omarchy-shell ;;
+        *) return 1 ;;
+    esac
+    cat <<SHIM
 #!/usr/bin/env bash
-exec "${XDG_DATA_HOME:-$HOME/.local/share}/kuwai/bin/kuwai-shell" "$@"
+exec "\${XDG_DATA_HOME:-\$HOME/.local/share}/kuwai/$to" "\$@"
 SHIM
 }
 
@@ -71,9 +81,8 @@ adapter_uninstall() {
     local config="$cfg/hypr/hyprland.lua"
     local backup="$cfg/kuwai/omarchy-hyprland.lua.bak"
     local hook="$HOME/.config/omarchy/hooks/theme-set.d/40-kuwai"
-    local shim="$stable/bin/compat/omarchy-launch-shell"
     local dropin="$cfg/systemd/user/kuwai-shell.service.d/50-omarchy-fallback.conf"
-    local unit root
+    local unit root shim
     root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
     if [ "${1:-}" != --managed ] && [ -f "$config" ] && [ ! -L "$config" ] && cmp -s "$config" "$root/hypr/templates/overlay.lua"; then
         if [ -f "$backup" ] && [ ! -L "$backup" ]; then
@@ -92,9 +101,12 @@ adapter_uninstall() {
     elif [ -f "$backup" ] && [ ! -L "$backup" ] && [ -f "$config" ] && cmp -s "$backup" "$config"; then
         rm -f -- "$backup" || return 1
     fi
-    if [ -f "$shim" ] && [ ! -L "$shim" ] && cmp -s "$shim" <(adapter_shim); then
-        rm -f -- "$shim" || return 1
-    fi
+    for shim in $ADAPTER_SHIMS; do
+        unit="$stable/bin/compat/$shim"
+        if [ -f "$unit" ] && [ ! -L "$unit" ] && cmp -s "$unit" <(adapter_shim "$shim"); then
+            rm -f -- "$unit" || return 1
+        fi
+    done
     if [ -f "$dropin" ] && [ ! -L "$dropin" ] && cmp -s "$dropin" <(adapter_dropin); then
         rm -f -- "$dropin" || return 1
     fi

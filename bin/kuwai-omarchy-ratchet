@@ -33,6 +33,7 @@ ADAPTER_FILES = {
     "shell/services/Omarchy.qml",
     "shell/services/omarchy.mjs",
     "lib/omarchy.sh",
+    "lib/omarchy-bin/omarchy-shell",
     "lib/omarchy-update-bin/omarchy-restart-shell",
     "lib/omarchy-update-bin/omarchy-update-aur-pkgs",
     "lib/omarchy-update-bin/omarchy-update-confirm",

@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+set -u
+here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+root="$(cd "$here/../.." && pwd)"
+quiet=0
+if [ "${1:-}" = -q ]; then quiet=1; shift; fi
+
+fail() {
+    [ "$quiet" = 1 ] && exit 0
+    printf '%s\n' "$1" >&2
+    exit 1
+}
+say() { [ "$quiet" = 1 ] || printf '%s\n' "$1"; }
+unknown() { fail "kuwai has no answer for: omarchy-shell $target $method"; }
+
+ask() { "$root/bin/kuwai-ctl" ipc "$@"; }
+press() { hyprctl dispatch "hl.dsp.global(\"kuwai:$1\")" >/dev/null 2>&1 || fail "kuwai isn't answering"; say ok; }
+panel() {
+    local verb=toggle
+    case $1 in open|show|summon) verb=open ;; esac
+    ask island "$verb" "$2" >/dev/null || fail "kuwai isn't answering"
+    say ok
+}
+page() { ask island settings "$1" >/dev/null || fail "kuwai isn't answering"; say ok; }
+
+if [ $# -eq 0 ] || [ "$1" = -h ] || [ "$1" = --help ]; then
+    printf 'Usage: omarchy-shell [-q] <target> <method> [args...]\n\nkuwai is the shell in this session. It answers for the lock, notifications,\nmedia and menu calls; bar and plugin calls have nothing to act on.\n'
+    exit 0
+fi
+[ $# -ge 2 ] || fail "Usage: omarchy-shell <target> <method> [args...]"
+
+if ! systemctl --user -q is-active kuwai-shell.service 2>/dev/null; then
+    real="${OMARCHY_PATH:-/usr/share/omarchy}/bin/omarchy-shell"
+    [ -x "$real" ] || fail "omarchy-shell is not running"
+    [ "$quiet" = 0 ] || set -- -q "$@"
+    exec "$real" "$@"
+fi
+
+target=$1 method=$2
+shift 2
+
+menu() {
+    case $1 in
+        root|apps) panel "$method" launcher ;;
+        system|power) panel "$method" power ;;
+        theme|*.theme) press themes ;;
+        background|*.background) press wallpapers ;;
+        capture|trigger.capture) ask island launch screenshot >/dev/null; say ok ;;
+        *.screenrecord) press record ;;
+        toggle|hardware|audio|bluetooth) press controls ;;
+        reminder-set) press remind ;;
+        learn.keybindings|keybindings) panel "$method" keys ;;
+        update|update.*) panel "$method" updates ;;
+        setup|setup.*|style|style.*|appearance|appearance.*) panel "$method" settings ;;
+        *) panel "$method" launcher ;;
+    esac
+}
+
+plugin() {
+    case $1 in
+        omarchy.menu)
+            case ${2:-} in *'"keybindings"'*) press keys; return ;; esac
+            route=$(jq -r 'if type == "object" and keys == ["menu"] then .menu | strings else empty end' <<<"${2:-}" 2>/dev/null)
+            [ "${2:-}" = "{}" ] && route=root
+            [ -n "$route" ] || unknown
+            menu "$route" ;;
+        omarchy.image-picker)
+            case ${2:-} in
+                *'"themes"'*) press themes ;;
+                *'"backgrounds"'*) press wallpapers ;;
+                *) unknown ;;
+            esac ;;
+        omarchy.clipboard) press clipboard ;;
+        omarchy.emojis) press emoji ;;
+        omarchy.audio) press controls ;;
+        omarchy.bluetooth) press bluetooth ;;
+        omarchy.network) press wifi ;;
+        omarchy.monitor) page displays ;;
+        omarchy.power) page power ;;
+        omarchy.clock|omarchy.elsewhen|omarchy.weather) panel "$method" calendar ;;
+        omarchy.agents) panel "$method" agents ;;
+        omarchy.reminders) press remind ;;
+        *) unknown ;;
+    esac
+}
+
+case $target.$method in
+    shell.ping|notifications.ping)
+        [ -n "$(ask lock state)" ] || fail "omarchy-shell is not ready"
+        say ok ;;
+    shell.desktopReady) say true ;;
+    shell.toggle|shell.summon) plugin "${1:-}" "${2:-{\}}" ;;
+    shell.hide|shell.hideAll) ask island close >/dev/null; say ok ;;
+    shell.call)
+        [ "${1:-}" = omarchy.menu ] || unknown
+        say ok ;;
+    lock.lock)
+        "$root/bin/kuwai-ctl" lock >/dev/null || fail failed
+        say ok ;;
+    lock.status)
+        state=$(ask lock status)
+        [ -n "$state" ] || fail "omarchy-shell is not responding"
+        say "$state" ;;
+    lock.isLocked) if [ "$(ask lock state)" = locked ]; then say true; else say false; fi ;;
+    lock.wake) say unlocked ;;
+    notifications.isDnd) if [ "$(ask notifs isDnd)" = true ]; then say on; else say off; fi ;;
+    notifications.toggleDnd) if [ "$(ask notifs toggleDnd)" = true ]; then say on; else say off; fi ;;
+    notifications.act|notifications.invokeLast) ask notifs openLatest >/dev/null; say ok ;;
+    notifications.dismissOne) press dismiss-latest ;;
+    notifications.dismissAll) ask notifs dismissPopups >/dev/null; say ok ;;
+    notifications.keyboard|notifications.showHistory) press center ;;
+    media.playPause) playerctl play-pause >/dev/null 2>&1; say ok ;;
+    media.next) playerctl next >/dev/null 2>&1; say ok ;;
+    media.previous) playerctl previous >/dev/null 2>&1; say ok ;;
+    omarchy.dock.apps) panel open launcher ;;
+    omarchy.*.open|omarchy.*.show|omarchy.*.toggle) plugin "$target" ;;
+    *) unknown ;;
+esac

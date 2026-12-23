@@ -339,6 +339,9 @@ def test_omarchy_overlay_install_and_rollback_round_trip(tmp_path):
     (stable / "hypr/templates/follow-system-theme").write_text("#!/bin/sh\n")
     orig_lua = "-- original omarchy hyprland.lua\nrequire('default.hypr.omarchy')\n"
     (cfg / "hypr/hyprland.lua").write_text(orig_lua)
+    old_dropin = cfg / "systemd/user/kuwai-shell.service.d/50-omarchy-fallback.conf"
+    old_dropin.parent.mkdir(parents=True)
+    old_dropin.write_text("[Unit]\nOnFailure=omarchy-fallback-shell.service\n")
 
     env = base_env(tmp_path, HOME=home, XDG_CONFIG_HOME=cfg, XDG_DATA_HOME=tmp_path / "data")
     script = f"""
@@ -366,8 +369,12 @@ adapter_install
     assert r.returncode == 0
     assert "kuwai/hypr/hyprland.lua" in (cfg / "hypr/hyprland.lua").read_text()
     assert (cfg / "kuwai/omarchy-hyprland.lua.bak").read_text() == orig_lua
-    assert (stable / "bin/compat/omarchy-launch-shell").is_file()
-    assert (cfg / "systemd/user/kuwai-shell.service.d/50-omarchy-fallback.conf").is_file()
+    shims = [stable / "bin/compat" / n for n in ("omarchy-launch-shell", "omarchy-restart-shell", "omarchy-shell")]
+    for shim in shims:
+        assert os.access(shim, os.X_OK)
+        target = shim.read_text().split('}/kuwai/')[1].split('"')[0]
+        assert os.access(ROOT / target, os.X_OK), f"{shim.name} starts something that doesn't exist"
+    assert not old_dropin.exists(), "an earlier release's reference to a unit nobody ships goes"
     assert (cfg / "systemd/user/owed.service").is_symlink()
 
     r2 = subprocess.run(
@@ -380,6 +387,102 @@ adapter_install
     assert r2.returncode == 0
     assert (cfg / "hypr/hyprland.lua").read_text() == orig_lua
     assert not (cfg / "kuwai/omarchy-hyprland.lua.bak").exists()
-    assert not (stable / "bin/compat/omarchy-launch-shell").exists()
-    assert not (cfg / "systemd/user/kuwai-shell.service.d/50-omarchy-fallback.conf").exists()
+    assert not any(shim.exists() for shim in shims)
     assert not (cfg / "systemd/user/owed.service").exists()
+
+
+class Bridge:
+    """A copy of the command bridge beside a fake kuwai-ctl, hyprctl, playerctl and systemctl that only write down what they were asked."""
+
+    def __init__(self, tmp_path):
+        self.root = tmp_path / "kuwai"
+        self.log = tmp_path / "log"
+        self.bin = tmp_path / "fakes"
+        for d in (self.root / "bin", self.root / "lib/omarchy-bin", self.bin, tmp_path / "home", tmp_path / "omarchy/bin"):
+            d.mkdir(parents=True, exist_ok=True)
+        shutil.copy(ROOT / "lib/omarchy-bin/omarchy-shell", self.root / "lib/omarchy-bin/omarchy-shell")
+        fake(self.root / "bin", "kuwai-ctl", 'echo "ctl $*" >>"$LOG"\ncase "$*" in\n'
+             '"ipc lock state") echo "$LOCK" ;;\n"ipc lock status") echo \'{"secure":false,"requested":false}\' ;;\n'
+             '"ipc notifs isDnd") echo false ;;\n"ipc notifs toggleDnd") echo true ;;\nesac\n')
+        fake(self.bin, "hyprctl", 'echo "hyprctl $*" >>"$LOG"\n')
+        fake(self.bin, "playerctl", 'echo "playerctl $*" >>"$LOG"\n')
+        fake(self.bin, "systemctl", 'exit "${KUWAI_DOWN:-0}"\n')
+        fake(tmp_path / "omarchy/bin", "omarchy-shell", 'echo "real $*"\n')
+        self.env = {"PATH": f"{self.bin}:/usr/bin:/bin", "HOME": str(tmp_path / "home"), "LANG": "C.UTF-8", "LOG": str(self.log),
+                    "LOCK": "unlocked", "OMARCHY_PATH": str(tmp_path / "omarchy")}
+
+    def __call__(self, *args, **env):
+        self.log.write_text("")
+        r = subprocess.run([str(self.root / "lib/omarchy-bin/omarchy-shell"), *args], env={**self.env, **env},
+                           capture_output=True, text=True, timeout=10)
+        return r.returncode, r.stdout.strip(), self.log.read_text().splitlines()
+
+
+@pytest.fixture
+def bridge(tmp_path):
+    return Bridge(tmp_path)
+
+
+@pytest.mark.parametrize("args,did", [
+    (("shell", "toggle", "omarchy.menu", '{"menu":"root"}'), "ctl ipc island toggle launcher"),
+    (("shell", "summon", "omarchy.menu", '{"menu":"system"}'), "ctl ipc island open power"),
+    (("shell", "toggle", "omarchy.menu"), "ctl ipc island toggle launcher"),
+    (("shell", "toggle", "omarchy.menu", '{"mode":"keybindings"}'), 'hyprctl dispatch hl.dsp.global("kuwai:keys")'),
+    (("shell", "toggle", "omarchy.menu", '{"menu":"theme"}'), 'hyprctl dispatch hl.dsp.global("kuwai:themes")'),
+    (("shell", "toggle", "omarchy.emojis"), 'hyprctl dispatch hl.dsp.global("kuwai:emoji")'),
+    (("shell", "toggle", "omarchy.monitor"), "ctl ipc island settings displays"),
+    (("omarchy.agents", "open"), "ctl ipc island open agents"),
+    (("shell", "toggle", "omarchy.menu", '{"menu":"capture"}'), "ctl ipc island launch screenshot"),
+    (("lock", "lock"), "ctl lock"),
+    (("notifications", "act"), "ctl ipc notifs openLatest"),
+    (("media", "playPause"), "playerctl play-pause"),
+])
+def test_omarchys_shell_calls_reach_kuwai(bridge, args, did):
+    rc, _, log = bridge(*args)
+    assert rc == 0 and log[-1] == did
+
+
+def test_the_calls_scripts_read_answer_as_omarchys_shell_does(bridge):
+    assert bridge("shell", "ping")[:2] == (0, "ok")
+    assert bridge("shell", "ping", LOCK="")[0] == 1, "a shell that doesn't answer isn't ready"
+    assert json.loads(bridge("lock", "status")[1]) == {"secure": False, "requested": False}
+    assert bridge("notifications", "isDnd")[1] == "off"
+    assert bridge("notifications", "toggleDnd")[1] == "on"
+
+
+def test_a_picker_kuwai_cannot_show_fails_at_once_and_quiet_calls_stay_quiet(bridge):
+    rc, out, log = bridge("shell", "summon", "omarchy.menu", '{"prompt":"Format","options":["jpg"],"doneFile":"/x"}')
+    assert (rc, out, log) == (1, "", [])
+    assert bridge("shell", "switchBackground", "/x", "")[0] == 1, "Omarchy then links the picture itself"
+    assert bridge("-q", "omarchy.indicators", "refresh") == (0, "", [])
+
+
+def test_without_kuwai_the_real_shell_answers(bridge):
+    assert bridge("-q", "shell", "ping", KUWAI_DOWN="3")[:2] == (0, "real -q shell ping")
+
+
+def test_restarting_omarchys_shell_restarts_kuwai_and_never_while_locked(tmp_path):
+    root = tmp_path / "kuwai"
+    here = root / "lib/omarchy-update-bin"
+    here.mkdir(parents=True)
+    (root / "bin").mkdir()
+    shutil.copy(ROOT / "lib/omarchy-update-bin/omarchy-restart-shell", here)
+    fake(root / "bin", "kuwai-shell", 'echo "$PATH"\n')
+    fakes = tmp_path / "fakes"
+    fakes.mkdir()
+    fake(fakes, "omarchy-hyprland-session-locked", 'exit "$FREE"\n')
+    run = lambda path, free: subprocess.run([str(here / "omarchy-restart-shell")], capture_output=True, text=True, timeout=10,
+                                            env={"PATH": path, "HOME": str(tmp_path), "FREE": free})
+    plain = f"{fakes}:/usr/bin:/bin"
+    assert run(plain, "1").stdout.strip() == plain, "called from a terminal the PATH stays whole"
+    assert run(f"{here}:{plain}", "1").stdout.strip() == plain, "inside an update its stand-ins go"
+    locked = run(plain, "0")
+    assert locked.returncode == 1 and locked.stdout == ""
+
+
+def test_an_update_never_asks_for_the_password_again_for_packages_kuwai_reviews():
+    run = lambda *a: subprocess.run([str(ROOT / "lib/omarchy-update-bin/omarchy-update-aur-pkgs"), *a], capture_output=True, text=True,
+                                    env={"PATH": "/usr/bin:/bin"}, timeout=10)
+    pending = run("--pending")
+    assert pending.returncode == 1 and pending.stdout == "" and "kuwai" in pending.stderr
+    assert run().returncode == 0
