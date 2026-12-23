@@ -159,6 +159,20 @@ def scene_files(scene, names, cache):
     return files
 
 
+def staged(doc):
+    """Every scene of a scenes file: its own, and a light copy (`light/usage-typical`) of each one its `light` list names."""
+    if not isinstance(doc, dict):
+        return doc
+    scenes = list(doc["scenes"])
+    known = {s["id"]: s for s in scenes}
+    for one in doc.get("light", []):
+        entry = one if isinstance(one, dict) else {"id": one}
+        twin = known[entry["id"]]
+        scenes.append({**twin, "id": "light/" + twin["id"].replace("/", "-"),
+                       "set": [["@setting", "appearance", "light"]] + twin.get("set", []) + entry.get("set", [])})
+    return scenes
+
+
 def scene_moves(root, base, scenes):
     """Ids of scenes that are new or differ from base, or None when the shared seed changed."""
     try:
@@ -168,7 +182,7 @@ def scene_moves(root, base, scenes):
     now = json.loads((Path(root) / SCENES).read_text())
     if isinstance(old, dict) and isinstance(now, dict) and (old.get("seed") != now.get("seed") or old.get("running") != now.get("running")):
         return None
-    before = {s["id"]: s for s in (old["scenes"] if isinstance(old, dict) else old)}
+    before = {s["id"]: s for s in staged(old)}
     return [s["id"] for s in scenes if before.get(s["id"]) != s]
 
 

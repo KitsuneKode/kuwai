@@ -641,7 +641,7 @@ def pick_changed(args, scenes):
 
 def scenes_main(args):
     doc = json.loads(args.scenes.read_text())
-    seed, scenes = (doc.get("seed", {}), doc["scenes"]) if isinstance(doc, dict) else ({}, doc)
+    seed, scenes = (doc.get("seed", {}) if isinstance(doc, dict) else {}), changed.staged(doc)
     running = doc.get("running", []) if isinstance(doc, dict) else []
     targeted = bool(args.only)
     if args.changed is not None:
