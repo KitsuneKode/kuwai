@@ -1615,6 +1615,7 @@ def scenario_agent_notice(sb):
         says("first", "UserPromptSubmit")
         says("second", "UserPromptSubmit")
         sb.wait("both at work", lambda: agents()["tally"]["working"] == 2, timeout=8)
+        sb.wait("notices to be armed", lambda: agents()["noticesReady"], timeout=6)
         return {"told": agents()["told"]}
 
     def in_front():
@@ -1629,6 +1630,7 @@ def scenario_agent_notice(sb):
         was = agents()["told"]
         says("first", "error")
         sb.wait("the notice", lambda: agents()["told"] == was + 1, timeout=6)
+        sb.wait("the clickable notice", lambda: agents()["noticeVisible"] and sb.dump()["activity"] == "moment", timeout=8)
         says("first", "error")
         time.sleep(0.6)
         if agents()["told"] != was + 1:
