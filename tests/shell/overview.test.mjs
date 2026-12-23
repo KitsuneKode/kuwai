@@ -141,3 +141,28 @@ describe("where windows are", () => {
     expect(order.map(r => r.address)).toEqual(["a", "b", "c"]);
   });
 });
+
+describe("Mission Control under three fingers", () => {
+  test("only kuwai's own event moves it, and a wild number is refused", () => {
+    expect(L.swipeOf("kuwai:overview:0.4213")).toEqual({ travel: 0.4213 });
+    expect(L.swipeOf("kuwai:overview:-0.2000")).toEqual({ travel: -0.2 });
+    expect(L.swipeOf("kuwai:overview:end:3.250")).toEqual({ speed: 3.25 });
+    expect(L.swipeOf("kuwai:overview:end:-400")).toEqual({ speed: -12 });
+    for (const bad of ["", null, "overview:1", "kuwai:overview:", "kuwai:overview:nan", "kuwai:overview:1e9", "kuwai:overview:end:", "kuwai:overview:1;rm"])
+      expect(L.swipeOf(bad)).toBe(null);
+  });
+
+  test("it follows the fingers and stops at both ends", () => {
+    expect(L.pullAt(0, 0.4)).toBeCloseTo(0.4);
+    expect(L.pullAt(0, 1.7)).toBe(1);
+    expect(L.pullAt(1, -0.3)).toBeCloseTo(0.7);
+    expect(L.pullAt(1, -1.4)).toBe(0);
+  });
+
+  test("letting go: past half stays, a flick decides, resting does not", () => {
+    expect(L.staysOpen(0.6, 0)).toBe(true);
+    expect(L.staysOpen(0.4, 0)).toBe(false);
+    expect(L.staysOpen(0.2, 4)).toBe(true);
+    expect(L.staysOpen(0.8, -4)).toBe(false);
+  });
+});

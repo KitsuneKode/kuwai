@@ -171,3 +171,21 @@ export function cycleTarget(spaces, windowsOf, viewId, picked, count, d) {
 export function lerp(a, b, p) {
     return a + (b - a) * p;
 }
+
+/** @param {unknown} data @returns {{ travel: number } | { speed: number } | null} */
+export function swipeOf(data) {
+    const m = /^kuwai:overview:(end:)?(-?\d{1,4}(?:\.\d{1,6})?)$/.exec(String(data || ""));
+    if (!m) return null;
+    const n = Number(m[2]);
+    return m[1] ? { speed: Math.max(-12, Math.min(12, n)) } : { travel: n };
+}
+
+/** @param {number} from @param {number} travel */
+export function pullAt(from, travel) {
+    return Math.max(0, Math.min(1, from + travel));
+}
+
+/** @param {number} pull @param {number} speed */
+export function staysOpen(pull, speed) {
+    return pull + speed * 0.12 > 0.5;
+}

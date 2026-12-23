@@ -488,7 +488,7 @@ FocusScope {
                 }
                 SettingsRow {
                     label: "Crash diagnosis"
-                    detail: "Crashes offer Diagnose, on this computer"
+                    detail: "Find out why an app crashed, on this computer"
                 }
             }
         }

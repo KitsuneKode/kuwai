@@ -1,19 +1,23 @@
 #!/usr/bin/env bash
 set -eu
 ROOT="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
-brief=${1:?usage: kuwai-crash-alert BRIEF [PROGRAM] [SIGNAL]}
+brief=${1:?usage: kuwai-crash-alert BRIEF [PROGRAM] [SIGNAL] [APP-ID] [APP-NAME] [open]}
 brief=${brief:0:8000}
 name=$(basename -- "${2:-}")
 sig=${3:-}
+app_id=${4:-}
+app=${5:-}
+still=${6:-}
 run="${XDG_RUNTIME_DIR:?}/kuwai"
 mkdir -p "$run"
 token=$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')
 (umask 077; printf '%s' "$token" >"$run/crash-token")
 title="Something crashed"; body=$brief
+reopen=
 if [ "$sig" = "OOM" ]; then
-    title="${name:+${name} was stopped}"
-    [ -n "$title" ] || title="An app was stopped"
+    title="${app:-${name:-An app}} was closed"
     body="Memory ran short, so it was closed to keep your desktop responsive."
+    [ -z "$app_id" ] || [ -n "$still" ] || reopen=1
 elif [ "$sig" = "GPU-LOST" ]; then
     title="The $name graphics card stopped working"
     body="Save your work and restart the computer."
@@ -23,11 +27,23 @@ elif [ "$sig" = "GPU-HANG" ]; then
 elif [ "$sig" = "GPU-ERROR" ]; then
     title="The $name graphics card had an error"
     body="Restart an app that looks wrong. This is said once until you restart."
+elif [ -n "$app" ] && [ -n "$still" ]; then
+    title="A part of $app crashed"
+    body="$app is still open. If something in it looks wrong, close it and open it again."
+elif [ -n "$app" ]; then
+    title="$app closed unexpectedly"
+    body="Reopen it to carry on. Work it hadn't saved may be gone."
+    reopen=1
 elif [ -n "$name" ]; then
-    title="$name crashed"
-    body="It stopped unexpectedly${sig:+ (signal $sig)}."
+    title="$name stopped"
+    body="It runs in the background. If nothing looks wrong, you can ignore this."
+fi
+if [ -n "$reopen" ]; then
+    set -- -H x-kuwai-app="$app_id" -A default=Reopen -A reopen=Reopen -A why="Find out why"
+else
+    set -- -A default="Find out why" -A why="Find out why"
 fi
 exec "$ROOT/bin/kuwai-notify" -a System -u critical -i dialog-warning \
     -H x-kuwai-crash="$token" -H x-kuwai-brief="$brief" \
-    -A default=Diagnose -A dismiss=Dismiss \
+    "$@" -A dismiss=Dismiss \
     "$title" "$body"

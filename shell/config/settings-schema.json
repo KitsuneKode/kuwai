@@ -1743,9 +1743,9 @@
     {
       "page": "assistant",
       "label": "Crash diagnosis",
-      "detail": "Coredump toasts offer Diagnose → local assistant only; nothing sent upstream without you",
+      "detail": "Find out why an app crashed, on this computer; nothing is sent without you",
       "group": "",
-      "words": "crash diagnosis coredump toasts offer diagnose → local assistant only; nothing sent upstream without you  "
+      "words": "crash diagnosis find out why an app crashed, on this computer; nothing is sent without you  "
     },
     {
       "page": "motion",

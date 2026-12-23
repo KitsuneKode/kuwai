@@ -1,4 +1,5 @@
 local K = require("kuwai.core")
+local swipe = require("kuwai.swipe")
 
 local KB_SWITCH = {
 	["alt-shift"] = "grp:alt_shift_toggle",
@@ -147,25 +148,51 @@ local function gesture(spec)
 	end
 end
 
-local function cmd(c)
-	return function()
-		hl.exec_cmd(c)
-	end
-end
-
 local VOL = "wpctl set-volume -l 1.5 @DEFAULT_AUDIO_SINK@ "
-local BRIGHT = K.bin .. "/kuwai-brightness "
 
 gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
-gesture({ fingers = 3, direction = "up", action = cmd(VOL .. "5%+") })
-gesture({ fingers = 3, direction = "down", action = cmd(VOL .. "5%-") })
+local volume = swipe.slider({
+	px = 10,
+	gap = 40,
+	send = function(n)
+		hl.exec_cmd(VOL .. math.abs(n) .. "%" .. (n > 0 and "+" or "-"))
+	end,
+})
+if K.feature("overview") then
+	gesture({
+		fingers = 3,
+		direction = "vertical",
+		action = swipe.pull({
+			span = 350,
+			allowed = function()
+				return not K.locked()
+			end,
+			send = function(text)
+				hl.dispatch(hl.dsp.event("kuwai:overview:" .. text))
+			end,
+		}),
+	})
+	gesture({ fingers = 3, direction = "vertical", mods = "ALT", action = volume })
+else
+	gesture({ fingers = 3, direction = "vertical", action = volume })
+end
 gesture({ fingers = 3, direction = "pinchin", action = "float", mode = "tile" })
 gesture({ fingers = 3, direction = "pinchout", action = "float", mode = "float" })
 
 gesture({ fingers = 4, direction = "horizontal", action = "scroll_move" })
 if K.exists(K.bin .. "/kuwai-brightness") then
-	gesture({ fingers = 4, direction = "up", action = cmd(BRIGHT .. "i") })
-	gesture({ fingers = 4, direction = "down", action = cmd(BRIGHT .. "d") })
+	gesture({
+		fingers = 4,
+		direction = "vertical",
+		action = swipe.slider({
+			px = 50,
+			gap = 100,
+			send = function(n)
+				local one = K.q(K.bin .. "/kuwai-brightness") .. (n > 0 and " i" or " d")
+				hl.exec_cmd(string.rep(one, math.min(4, math.abs(n)), "; "))
+			end,
+		}),
+	})
 end
 
 gesture({ fingers = 4, direction = "up", mods = "SUPER", scale = 1.5, action = "fullscreen" })

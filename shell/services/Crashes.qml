@@ -7,6 +7,8 @@ import Quickshell
 import Quickshell.Io
 import qs.config
 import qs.services
+import "appmatch.mjs" as Match
+import "crashCard.mjs" as Card
 
 Singleton {
     id: root
@@ -33,6 +35,13 @@ Singleton {
         OllamaService.enqueue(String(brief || "").slice(0, 12000));
     }
 
+    function act(n, action) {
+        const app = n.hints["x-kuwai-app"] || "";
+        const does = Card.meaning(action, app !== "");
+        if (does === "reopen") Apps.launch(DesktopEntries.byId(app));
+        else if (does === "why") runDiagnose(n.hints["x-kuwai-brief"] || n.body);
+    }
+
     function pollGraphics() {
         if (!graphicsProc.running) graphicsProc.running = true;
     }
@@ -40,7 +49,10 @@ Singleton {
         let row;
         try { row = JSON.parse(line); } catch (e) { return; }
         if (!row || !row.brief) return;
-        Quickshell.execDetached([root.alertBin, row.brief, String(row.exe || ""), String(row.signal || "")]);
+        const app = Card.appOf(row.exe, DesktopEntries.applications.values);
+        const stillOpen = !!app && !!Match.windowFor(app, Apps.world().windows);
+        Quickshell.execDetached([root.alertBin, row.brief, String(row.exe || ""), String(row.signal || ""),
+            app ? app.id : "", app ? app.name : "", stillOpen ? "open" : ""]);
     }
     Process {
         id: graphicsProc

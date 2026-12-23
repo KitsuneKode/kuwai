@@ -559,6 +559,7 @@ Singleton {
     }
     function invokeDefault(item) {
         const n = item.notification;
+        if (Crashes.isAlert(n)) { Crashes.act(n, "default"); return true; }
         if (openFile(item, "open")) return true;
         // A feed card (bin/kuwai-feeds) with a link: the shell opens the link
         // itself and asks the feed only to mark it read. Its "Open" lived in
@@ -595,23 +596,14 @@ Singleton {
 
     function invokeAction(item, id) {
         const n = item.notification;
-        if (Crashes.isAlert(n)) {
-            item.discard = true;
-            if (item.popup) item.leaving = true;
-            else forget.later(item);
-            if (id === "default") Crashes.runDiagnose(n.hints["x-kuwai-brief"] || item.body);
-            return;
-        }
-        if (n && n.hints && n.hints["x-kuwai-agent-limit"] === "1") {
-            item.discard = true;
-            if (item.popup) item.leaving = true;
-            else forget.later(item);
-            if (id === "default") Island.open("agents", Screens.focusedName, "pointer");
-            return;
-        }
         item.discard = true;
         if (item.popup) item.leaving = true;
         else forget.later(item);
+        if (Crashes.isAlert(n)) { Crashes.act(n, id); return; }
+        if (n && n.hints && n.hints["x-kuwai-agent-limit"] === "1") {
+            if (id === "default") Island.open("agents", Screens.focusedName, "pointer");
+            return;
+        }
         if ((id === "open" || id === "reveal") && openFile(item, id)) return;
         const argv = Platform.omarchy && n ? Omarchy.actionArgv(n.hints, id) : null;
         if (argv) { Apps.run(argv); return; }

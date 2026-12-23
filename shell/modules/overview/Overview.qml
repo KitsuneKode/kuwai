@@ -30,6 +30,9 @@ Scope {
     property bool cycled: false
     property bool lingering: false
     property bool holding: false
+    property real pull: -1
+    property real pullFrom: 0
+    property real flung: 0
     signal next(int d)
     signal keyed(var event)
     signal typed(string text)
@@ -60,6 +63,7 @@ Scope {
     Connections {
         target: Hyprland
         function onRawEvent(event) {
+            if (event.name === "custom") { root.swiped(event.data); return; }
             if (event.name !== "openwindow" || !root.open) return;
             const addr = Island.yieldsTo(event.data);
             if (!addr) return;
@@ -94,6 +98,29 @@ Scope {
                 root.screenName = looking;
         });
     }
+    function swiped(data) {
+        const g = Lay.swipeOf(data);
+        if (!g || staged) return;
+        if (g.speed !== undefined) { letGo(g.speed); return; }
+        if (pull < 0) {
+            if (open ? g.travel >= 0 : g.travel <= 0 || Island.authShowing) return;
+            pullFrom = open ? 1 : 0;
+            pull = pullFrom;
+            if (!open) toggle();
+        }
+        pull = Lay.pullAt(pullFrom, g.travel);
+        fingersGone.restart();
+    }
+    function letGo(speed) {
+        fingersGone.stop();
+        if (pull < 0) return;
+        const stays = Lay.staysOpen(pull, speed);
+        flung = speed;
+        pull = -1;
+        flung = 0;
+        if (!stays) open = false;
+    }
+    Timer { id: fingersGone; interval: Theme.springGiveUpMs; onTriggered: root.letGo(0) }
     // The layer lets go of the keyboard a moment after it closes; a focus
     // sent before that is undone, so it is sent again once it has.
     property string focusAddr: ""
@@ -174,13 +201,17 @@ Scope {
             anchors { top: true; bottom: true; left: true; right: true }
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.namespace: "kuwai-overview"
-            WlrLayershell.keyboardFocus: here && !Island.authShowing ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: here && root.pull < 0 && !Island.authShowing ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
             Spring {
                 id: show
                 tier: win.here ? Theme.surfaceKeyIn : Theme.surfaceKeyOut
                 epsilon: 0.002
-                target: win.here ? 1 : 0
+                target: win.here ? (root.pull >= 0 ? root.pull : 1) : 0
+                onTargetChanged: {
+                    if (root.pull >= 0 && win.here) settle();
+                    else if (root.flung) velocity = root.flung;
+                }
             }
             onHereChanged: if (here) start()
             Component.onCompleted: if (here) start()

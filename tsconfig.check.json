@@ -61,6 +61,7 @@
     "shell/services/ai/fileChip.mjs",
     "shell/services/ai/turn.mjs",
     "shell/services/appmatch.mjs",
+    "shell/services/crashCard.mjs",
     "shell/services/approvals.mjs",
     "shell/services/appsLaunch.mjs",
     "shell/services/authWords.mjs",
