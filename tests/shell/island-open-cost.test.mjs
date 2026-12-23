@@ -158,3 +158,18 @@ describe('the shared controls build only what they show', () => {
     expect(read('shell/components/Icon.qml').match(/^    Loader \{/gm).length).toBe(2);
   });
 });
+
+describe('a panel builds a view the first time it is shown', () => {
+  test('Later loads when wanted and never unloads', () => {
+    const later = read('shell/components/Later.qml');
+    expect(later).toContain('active: false');
+    expect(later).toContain('onWantedChanged: if (wanted) active = true');
+    expect(later).not.toContain('active = false');
+  });
+
+  test('Software Update opens on its list alone', () => {
+    const updates = read('shell/modules/island/UpdatesPanel.qml');
+    for (const view of ['pkgs', 'review', 'run']) expect(updates).toContain(`wanted: up.view === "${view}"`);
+    for (const type of ['PackagesView', 'UpdatesReview', 'UpdatesRun']) expect(updates).not.toMatch(new RegExp(`^    ${type} \\{`, 'm'));
+  });
+});
