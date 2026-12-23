@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { functions } from "../helpers/qml.mjs";
-import { RAIL_ORDER } from "../../shell/services/notchKeys.mjs";
+import { KINDS } from "../../shell/services/liveThings.mjs";
 
 const read = p => readFileSync(new URL("../../" + p, import.meta.url), "utf8");
 
@@ -21,15 +21,12 @@ describe("unified pullable, hoverable, non-destructive split capsules", () => {
     expect(pillSrc).toContain('if (name === "custom") { split.pinHoverCard("custom"); return; }');
   });
 
-  test("every capsule has right-click quick actions and shelf swipe-up is non-destructive", () => {
-    const blocks = ["musicPill", "agentsPill", "sysPill", "updatesPill", "caffeinePill", "calcPill", "shelfPill", "customPill", "limitsPill", "minPill"];
-    for (let i = 0; i < blocks.length; i++) {
-      const start = capsSrc.indexOf("id: " + blocks[i]);
-      const end = i + 1 < blocks.length ? capsSrc.indexOf("id: " + blocks[i + 1]) : capsSrc.length;
-      const chunk = capsSrc.slice(start, end);
-      expect(chunk).toContain("hasAlt: true");
-      expect(chunk).toContain("onAltActivated:");
-    }
+  test("every capsule takes the same clicks: left opens, right is the layer's Space, middle puts it aside; shelf swipe-up is non-destructive", () => {
+    expect(pillSrc).toContain("acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton");
+    expect(pillSrc).toContain("else if (!Live.actOn(name, null)) activate();");
+    expect(pillSrc).toContain("if (pill.dismissible) pill.dismissed();");
+    expect(capsSrc.match(/onAltActivated/g)).toHaveLength(1);
+    expect(capsSrc.match(/dismissible: true/g)).toHaveLength(9);
     const shelfStart = capsSrc.indexOf("id: shelfPill");
     const shelfEnd = capsSrc.indexOf("id: customPill");
     const shelfChunk = capsSrc.slice(shelfStart, shelfEnd);
@@ -37,9 +34,7 @@ describe("unified pullable, hoverable, non-destructive split capsules", () => {
     expect(shelfChunk).not.toContain("Island.shelfClear()");
   });
 
-  test("calc and shelf have hover-card, glyphFor, stateFor, and keyboard rail support", () => {
-    expect(splitSrc).toContain('calc: "\\u{f00ec}"');
-    expect(splitSrc).toContain('shelf: "\\u{f0757}"');
+  test("calc and shelf have a hover card, a state and a place in the layer", () => {
     expect(splitSrc).toContain('if (k === "calc") return Island.calcPin');
     expect(splitSrc).toContain('if (k === "shelf") return Island.shelfFiles.length');
     expect(splitSrc).toContain('if (k === "calc") return calcPill.shown');
@@ -48,8 +43,7 @@ describe("unified pullable, hoverable, non-destructive split capsules", () => {
     expect(hoverSrc).toContain('readonly property bool isCalc: kind === "calc"');
     expect(hoverSrc).toContain('readonly property bool isShelf: kind === "shelf"');
     expect(hoverSrc).toContain("else if (isShelf) Island.shelfClear();");
-    expect(RAIL_ORDER).toContain("calc");
-    expect(RAIL_ORDER).toContain("shelf");
+    for (const k of ["music", "calc", "shelf", "sys", "updates", "limits", "custom", "caffeine", "agents", "min"]) expect(Object.keys(KINDS)).toContain(k);
   });
 
   test("UserCapsules.activate(name) selects the named capsule rather than ignoring its argument", () => {

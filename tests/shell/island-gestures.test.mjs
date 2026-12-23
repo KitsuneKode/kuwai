@@ -30,13 +30,11 @@ describe("islandGestures", () => {
         expect(pillSwipeOutcome({ ...base, axis: "y", vy: 600 })).toBe("open");
     });
 
-    test("notchSwipeOutcome prioritizes media and carousels, restoring only toward a side with hidden capsules", () => {
+    test("notchSwipeOutcome hands the music over, restoring only toward a side with hidden capsules", () => {
         const base = { axis: "x", rawX: 0, vx: 0, hasHidden: false, mediaOnStage: true, mediaDetached: false, splitOn: true, swipeThreshold: 40, swipeFlick: 0.45 };
         expect(notchSwipeOutcome({ ...base, rawX: -30 })).toBe("detachMedia");
         expect(notchSwipeOutcome({ ...base, rawX: -30, splitOn: false })).toBe("none");
         expect(notchSwipeOutcome({ ...base, rawX: 30, hasHidden: true, mediaDetached: true })).toBe("attachMedia");
-        expect(notchSwipeOutcome({ ...base, rawX: 30, hasHidden: true, askCarousel: true })).toBe("nextAsk");
-        expect(notchSwipeOutcome({ ...base, rawX: -30, hasHidden: true, mediaOnStage: false, usageCarousel: true })).toBe("prevUsage");
         expect(notchSwipeOutcome({ ...base, rawX: 30, hasHidden: true, hiddenRight: 1, hiddenLeft: 0, mediaOnStage: false })).toBe("restoreRight");
         expect(notchSwipeOutcome({ ...base, rawX: 30, hasHidden: true, hiddenRight: 0, hiddenLeft: 1, mediaOnStage: false })).toBe("none");
         expect(notchSwipeOutcome({ ...base, rawX: -30, hasHidden: true, hiddenLeft: 1, hiddenRight: 0, mediaOnStage: false })).toBe("restoreLeft");

@@ -8,7 +8,8 @@ import qs.services
 FocusScope {
     id: tp
     focus: true
-    readonly property var t: Timers.next
+    readonly property var t: Timers.find(Timers.chosen) || Timers.next
+    Component.onDestruction: Timers.chosen = 0
     readonly property var pomo: t && t.pomo ? t.pomo : null
     readonly property bool paused: !!(t && t.pausedAt)
     readonly property real secsLeft: Timers.remaining(t)

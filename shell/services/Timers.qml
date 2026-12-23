@@ -11,6 +11,7 @@ Singleton {
 
     property var timers: []
     readonly property var next: timers.length ? timers[0] : null
+    property int chosen: 0
     readonly property var running: timers.filter(t => !t.pausedAt)
     property real now: Date.now()
     onTimersChanged: now = Date.now()

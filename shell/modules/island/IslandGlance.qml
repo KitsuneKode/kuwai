@@ -170,6 +170,14 @@ Item {
     // Pull it down for everything (or up to put it away): the island follows
     // the pointer and the release decides on distance or speed (IslandBar).
     Fling { id: pullFling }
+    LiveWheel {
+        anchors.fill: parent
+        z: 41
+        enabled: glanceWheelArea.enabled
+        upright: false
+        kind: glance.bar.liveKind || ""
+        screenName: glance.bar.screenName
+    }
     MouseArea {
         id: glanceWheelArea
         anchors.fill: parent

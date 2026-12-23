@@ -100,7 +100,7 @@ describe("taking turns, weighted by what matters", () => {
         expect(stackTurns({ ...base, atRest: false })).toBe(false);
     });
 
-    test("the split island wires the stack: no +N pill, turns per side, steps on scroll and swipe, fans out on hover", () => {
+    test("the split island wires the stack: no +N pill, turns per side, scroll opens the layer, a drag steps, fans out on hover", () => {
         expect(split).not.toMatch(/id: morePill/);
         expect(split).not.toMatch(/"\+" \+ Math\.max/);
         expect(split).toMatch(/IslandCarousel\.arrangeStacks\(priorityKeys, sideOf, leftSlots, rightSlots, perSide, Object\.assign\(\{\}, stackFronts, engagedFront\), quiet, \["music"\]\)/);
@@ -108,7 +108,7 @@ describe("taking turns, weighted by what matters", () => {
         expect(split).toContain("StackRotation {");
         expect(split).toContain("split.bar.near || split.bar.hovered");
         expect(split).toContain("!!split.engagedPill");
-        expect(split).toMatch(/MouseArea \{\s*parent: hitTarget\s*anchors\.fill: parent\s*enabled: pill\.enabled && pill\.cycles\s*acceptedButtons: Qt\.NoButton/);
+        expect(split).toMatch(/LiveWheel \{\s*parent: hitTarget\s*anchors\.fill: parent\s*enabled: pill\.enabled\s*kind: pill\.name/);
         expect(split).toMatch(/carousel: pill\.cycles,/);
         expect(split).toMatch(/if \(stacked\) split\.stepStack\(stack\.side, delta\)/);
         expect(split).toMatch(/readonly property string pillHoverKind: hoverStackSide !== 2 \? "stack"/);

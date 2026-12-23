@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { KEY, MOD } from "../../shell/services/keynav.mjs";
 import {
-    CHAR, smartGrab, dismissTarget, railKinds, railStep, jumpable, primaryOf, centerEnter,
-    cardKey, walk, keyHints, primaryLabel, RAIL_ORDER,
+    CHAR, smartGrab, dismissTarget, jumpable, primaryOf, centerEnter,
+    cardKey, walk, keyHints, primaryLabel,
 } from "../../shell/services/notchKeys.mjs";
 import { essentialsOf, chordId, ESSENTIALS } from "../../shell/services/shortcutMeta.mjs";
 
@@ -31,28 +31,6 @@ test("dismiss latest: peek, then the front toast, then a card (never a ringing a
     expect(dismissTarget({ card: true, alarm: true })).toBe("");
     expect(dismissTarget({ moment: true })).toBe("moment");
     expect(dismissTarget({})).toBe("");
-});
-
-test("capsule rail: a waiting agent leads, an idle one trails, the rest keep the fixed order", () => {
-    expect(railKinds(["sys", "music", "agents", "min"], true)).toEqual(["agents", "music", "min", "sys"]);
-    expect(railKinds(["sys", "music", "agents", "min"], false)).toEqual(["music", "min", "sys", "agents"]);
-    expect(railKinds(["caffeine", "limits"], false)).toEqual(["limits", "caffeine"]);
-    expect(railKinds([], true)).toEqual([]);
-    expect(railKinds(["unknown"], false)).toEqual([]);
-    expect(RAIL_ORDER.indexOf("music")).toBeLessThan(RAIL_ORDER.indexOf("min"));
-    expect(RAIL_ORDER.indexOf("min")).toBeLessThan(RAIL_ORDER.indexOf("limits"));
-    expect(RAIL_ORDER.indexOf("caffeine")).toBeLessThan(RAIL_ORDER.indexOf("sys"));
-});
-
-test("capsule rail: ← → cycle and wrap; an unknown current starts at an end", () => {
-    const k = ["agents", "music", "sys"];
-    expect(railStep(k, "agents", 1)).toBe("music");
-    expect(railStep(k, "sys", 1)).toBe("agents");
-    expect(railStep(k, "agents", -1)).toBe("sys");
-    expect(railStep(k, "", 1)).toBe("agents");
-    expect(railStep(k, "", -1)).toBe("sys");
-    expect(railStep([], "music", 1)).toBe("");
-    expect(railStep(["music"], "music", 1)).toBe("music");
 });
 
 test("jumpable: a jump, file, window, default action or web link; nothing else", () => {

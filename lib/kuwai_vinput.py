@@ -222,16 +222,38 @@ class VirtualPointer(_WaylandClient):
         if x is not None and y is not None:
             self.move_abs(x, y, extent_w, extent_h)
         t = _now_ms()
-        out = _wl_msg(self.vp_id, 5, struct.pack("<I", 0))
+        out = b""
         if dy:
             discrete = 1 if dy > 0 else -1
-            out += _wl_msg(self.vp_id, 7, struct.pack("<IIii", t, 0, _wl_fixed(dy), discrete))
+            out += _wl_msg(self.vp_id, 7, struct.pack("<IIii", t, 0, _wl_fixed(dy), discrete)) + _wl_msg(self.vp_id, 5, struct.pack("<I", 0))
         if dx:
             discrete = 1 if dx > 0 else -1
-            out += _wl_msg(self.vp_id, 7, struct.pack("<IIii", t, 1, _wl_fixed(dx), discrete))
+            out += _wl_msg(self.vp_id, 7, struct.pack("<IIii", t, 1, _wl_fixed(dx), discrete)) + _wl_msg(self.vp_id, 5, struct.pack("<I", 0))
         out += _wl_msg(self.vp_id, 4, b"")
         self.sock.sendall(out)
         self._roundtrip()
+
+    def swipe(self, dx, dy=0.0, duration_ms=200, x=None, y=None, extent_w=1920, extent_h=1080, lift=True):
+        if x is not None and y is not None:
+            self.move_abs(x, y, extent_w, extent_h)
+        n = max(2, min(240, int(duration_ms) // 8))
+        finger = _wl_msg(self.vp_id, 5, struct.pack("<I", 1))
+        axes = [(axis, by / n) for axis, by in ((0, dy), (1, dx)) if by]
+        start = time.monotonic()
+        for i in range(1, n + 1):
+            delay = start + (duration_ms / 1000.0) * (i / n) - time.monotonic()
+            if delay > 0:
+                time.sleep(delay)
+            t = _now_ms()
+            moves = b"".join(_wl_msg(self.vp_id, 3, struct.pack("<IIi", t, axis, _wl_fixed(by))) + finger for axis, by in axes)
+            self.sock.sendall(moves + _wl_msg(self.vp_id, 4, b""))
+            self._roundtrip()
+        if lift:
+            t = _now_ms()
+            stops = b"".join(_wl_msg(self.vp_id, 6, struct.pack("<II", t, axis)) + finger for axis, _ in axes)
+            self.sock.sendall(stops + _wl_msg(self.vp_id, 4, b""))
+            self._roundtrip()
+        return n
 
 
 KEYMAP_FORMAT_XKB_V1 = 1

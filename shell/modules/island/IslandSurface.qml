@@ -32,6 +32,7 @@ Item {
     readonly property alias pushDrag: pushDrag
     readonly property alias recSat: recSat
     readonly property alias slop: slop
+    readonly property alias liveReach: liveReach
     readonly property alias slopHover: slopHover
     readonly property alias split: split
     readonly property alias voxSat: voxSat
@@ -94,6 +95,7 @@ Item {
                 && !win.panelHere && !win.notchMenuOpen && !win.grown && !win.bannerHere && !win.peekHere && !win.deviceHere
                 && restRow.opacity > 0.01
     }
+    LiveReach { id: liveReach; win: surface.win }
     GooBridge {
         id: capsuleJoin
         readonly property Item pill: {
@@ -258,7 +260,7 @@ Item {
         Item {
             id: notchBand
             objectName: "notchBand"
-            visible: win.panelHere
+            visible: win.panelHere && win.shownPanel !== "live"
             z: 800
             width: Math.max(win.zoneW, Theme.sp(140))
             height: win.backH > 0 ? win.top + Theme.s2 + 2 : Math.max(Theme.sp(18), win.top + Theme.s4)

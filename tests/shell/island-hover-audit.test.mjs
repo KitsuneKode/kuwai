@@ -1,3 +1,4 @@
+import * as LiveLogic from "../../shell/services/liveThings.mjs";
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -212,6 +213,7 @@ describe("intentional keyboard access via Super+Alt+I without hover stealing key
 describe("hidden capsule menu with names and selective restore", () => {
     test("IslandSplit names hidden capsules and restores a single key selectively", () => {
         const scope = {
+            LiveLogic,
             stackOf: () => null,
             agentsMasked: true,
             agentsPresent: true,
@@ -247,7 +249,7 @@ describe("hidden capsule menu with names and selective restore", () => {
             sourceFor: () => "",
             pillOf: () => ({ toned: false }),
         };
-        const api = functions("shell/modules/island/IslandSplit.qml", ["hiddenNameFor", "hiddenItemsFor", "restoreOne"], scope);
+        const api = functions("shell/modules/island/IslandSplit.qml", ["hiddenNameFor", "nameFor", "hiddenItemsFor", "restoreOne"], scope);
 
         const items = api.hiddenItemsFor(0);
         expect(items.map(i => ({ key: i.key, name: i.name, state: i.state }))).toEqual([

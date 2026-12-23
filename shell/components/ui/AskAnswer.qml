@@ -13,6 +13,7 @@ Column {
     property real now: 0
     property bool canAllow: true
     property bool showChip: true
+    property bool held: false
     property string askId
     property real room: 0
     readonly property bool readable: canAllow && !(chip.visible && chip.cut)
@@ -33,7 +34,7 @@ Column {
     readonly property bool asking: phase === "asking"
     readonly property bool answering: phase === "asking" || phase === "busy"
     readonly property bool resolved: phase === "approved" || phase === "denied"
-    readonly property bool risky: ask.risky
+    readonly property bool risky: ask.risky || held
     readonly property color tone: ({ needs: Theme.orange, done: Theme.green, denied: Theme.redText, dim: Theme.textTertiary })[Ap.toneOf(phase)]
     readonly property string word: phase === "failed" ? String((answer && answer.why) || Ap.failure("")) : Ap.outcome(phase)
     property bool spent: false

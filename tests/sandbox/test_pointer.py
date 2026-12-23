@@ -210,3 +210,27 @@ def test_bud_is_aimed_where_it_shows_beside_the_island():
             return 400.0, 0.0, 1120.0, 72.0
 
     assert scenarios._bud_point(Sb(), [440, 1, 32, 32]) == (845.5, 17.0)
+
+
+def test_a_two_finger_swipe_is_a_touchpads_and_adds_up(monkeypatch):
+    sent = []
+    pointer = object.__new__(vinput.VirtualPointer)
+    pointer.vp_id = 9
+    pointer.sock = type("Sock", (), {"sendall": lambda self, raw: sent.append(raw)})()
+    monkeypatch.setattr(vinput.VirtualPointer, "_roundtrip", lambda self: None)
+    assert pointer.swipe(160, duration_ms=16) == 2
+    ops, moved = [], 0
+    raw = b"".join(sent)
+    while raw:
+        _, head = struct.unpack("<II", raw[:8])
+        size, op, body = head >> 16, head & 0xFFFF, raw[8:head >> 16]
+        ops.append(op)
+        if op == 5:
+            assert struct.unpack("<I", body) == (1,), "from fingers, not a wheel"
+        if op == 3:
+            _, axis, value = struct.unpack("<IIi", body)
+            assert axis == 1
+            moved += value / 256
+        raw = raw[size:]
+    assert moved == 160
+    assert ops == [3, 5, 4, 3, 5, 4, 6, 5, 4], "it ends with the fingers lifted"
