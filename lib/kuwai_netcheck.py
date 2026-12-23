@@ -16,7 +16,7 @@ WAIT_S = 1.4
 RESTART = "Turn the router off for a minute. If it stays like this, tell your internet provider"
 REDIAL = ('Put "Host github.com" in ~/.ssh/config with "ConnectTimeout 3" and "ConnectionAttempts 8" under it, '
           "so ssh tries again instead of waiting")
-WEB_PORT = ('Put "Host github.com" in ~/.ssh/config with "HostName ssh.github.com" and "Port 443" under it')
+WEB_PORT = ('Preview ssh.github.com on port 443 with kuwai doctor --github-ssh')
 
 
 def command(argv, timeout=3):
@@ -171,9 +171,9 @@ def judge(seen):
     if dns["addresses"]:
         slow = dns["ms"] > 1500
         yield ("dns", "warn" if slow else "ok", f"Finds addresses in {dns['ms']} ms",
-               "Set this network's DNS server to 1.1.1.1" if slow else "")
+               "Check again on another network before changing DNS" if slow else "")
     elif dns["direct"]:
-        yield "dns", "warn", "Your DNS server doesn't answer, though the internet is up", "Set this network's DNS server to 1.1.1.1"
+        yield "dns", "warn", "Your DNS server doesn't answer, though the internet is up", "Check again on another network before changing DNS"
     else:
         yield "dns", "warn", "No answer", RESTART
 
@@ -200,9 +200,62 @@ def judge(seen):
     else:
         yield "github-https", "ok", "Connects", ""
     if not over_ssh["works"]:
-        yield "github-ssh", "warn", "This network blocks GitHub over ssh", WEB_PORT
+        yield "github-ssh", "warn", "GitHub SSH did not answer. Some networks block port 22", WEB_PORT
     elif patchy(over_ssh):
         yield ("github-ssh", "ok" if seen["redials"] else "warn", dropped(over_ssh)
                + ("; ssh tries again by itself" if seen["redials"] else "; the ones that open work"), REDIAL)
     else:
         yield "github-ssh", "ok", "Connects", ""
+
+
+def handshake(host, ssh_port=None):
+    names = look_up(host)
+    if not names["addresses"]:
+        return None, False
+    for attempt in range(2):
+        address = names["addresses"][attempt % len(names["addresses"])]
+        if answers(host, address, ssh_port):
+            return names["ms"], True
+    return names["ms"], False
+
+
+def answers(host, address, ssh_port):
+    try:
+        with socket.create_connection((address, ssh_port or 443), WAIT_S) as client:
+            client.settimeout(4)
+            if ssh_port:
+                with client.makefile("rb") as banner:
+                    return banner.read(4) == b"SSH-"
+            with ssl.create_default_context().wrap_socket(client, server_hostname=host):
+                return True
+    except OSError:
+        return False
+
+
+def diagnosis(near, portal, web, api, ssh, alternate):
+    if portal:
+        return "This network needs a sign-in", "Open the sign-in page in your browser.", False
+    if not near["address"] and not any((web[1], api[1], ssh[1], alternate[1])):
+        return "No route to the internet", "Choose a network in Controls.", False
+    timing = f"Router replied in {near['ms']} ms." if near["ms"] is not None else "Router timing unavailable."
+    if web[0] is None or api[0] is None:
+        return "DNS could not find GitHub" if web[0] is None else "DNS could not find the GitHub API", timing, False
+    slow = max(web[0], api[0])
+    if slow >= 500:
+        return f"DNS took {slow} ms", timing + " Check again to see if the delay lasts.", False
+    if not web[1] or not api[1]:
+        return ("GitHub" if not web[1] else "GitHub API") + " did not connect securely", timing + " Check GitHub Status.", False
+    if not ssh[1] and alternate[1]:
+        return "GitHub SSH answered only on port 443", "Review the SSH change before saving it.", True
+    if not ssh[1]:
+        return "Neither GitHub SSH port answered", "Web access works. Try another network.", False
+    return "GitHub web, API and SSH answered", f"DNS took up to {slow} ms. " + timing, False
+
+
+def diagnose():
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        near = pool.submit(lambda: router(gateway()))
+        portal = pool.submit(command, ["nmcli", "-t", "-f", "CONNECTIVITY", "general"])
+        probes = [pool.submit(handshake, *args) for args in ((GITHUB,), ("api.github.com",), (GITHUB, 22), ("ssh.github.com", 443))]
+        title, detail, offer = diagnosis(near.result(), portal.result().strip() == "portal", *(p.result() for p in probes))
+        return {"title": title, "detail": detail, "offer": offer}

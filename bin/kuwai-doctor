@@ -492,6 +492,11 @@ def network():
 
 
 def main(args):
+    if "--github-ssh" in args:
+        if args not in (["--github-ssh"], ["--github-ssh", "--undo"]):
+            return 2
+        import kuwai_github_ssh
+        return kuwai_github_ssh.change("--undo" in args)
     if args == ["--inputs"]:
         print(json.dumps(kuwai_hardware.inputs()))
         return 0

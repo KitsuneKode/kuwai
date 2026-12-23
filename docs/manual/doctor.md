@@ -34,3 +34,19 @@ Run `kuwai doctor --hardware --report` to review a small, local-only list of dev
 - **Bad update on stable:** run `kuwai rollback` to revert `~/.local/share/kuwai` to `stable-prev` and undo its migrations.
 
 Related: [notifications.md](notifications.md) · [install.md](install.md) · [security.md](security.md).
+
+## Trouble reaching GitHub
+
+Open **System → Network → Check**. This contacts GitHub only when you ask.
+It times IPv4 address lookups and the router, checks the website and API with
+TLS, and reads SSH greetings on ports 22 and 443 without signing in. It retries
+a failed connection once. An unanswered ping alone does not prove an outage.
+
+If only SSH on port 443 answers, **Review SSH** opens a terminal with the exact
+change. You can also run `kuwai doctor --github-ssh`. Type `yes` to put the
+[GitHub preset](https://docs.github.com/en/authentication/troubleshooting-ssh/using-ssh-over-the-https-port)
+first in `~/.ssh/config`. It overrides later host and port choices for github.com.
+Check the host key against GitHub's published fingerprints on first use.
+This cannot repair API timeouts. Use `kuwai doctor --github-ssh --undo` to
+preview removal and confirm it. An edited preset is left alone. The file is
+saved privately, with mode 0600. Removing the only entry leaves an empty file.
