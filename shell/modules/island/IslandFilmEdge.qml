@@ -8,7 +8,7 @@ Scope {
     id: edge
     required property var win
     readonly property bool away: Saver.showing || Saver.locked || Saver.screensOff
-    readonly property bool armed: FilmState.edgeArmed({ showBar: win.showBar, film: win.screenFullscreen, overFilm: win.overFilm, peeking: win.filmPeek, away: away })
+    readonly property bool armed: !GameSession.here(win.screenName) && FilmState.edgeArmed({ showBar: win.showBar, film: win.screenFullscreen, overFilm: win.overFilm, peeking: win.filmPeek, away: away })
     property bool pointerOn: false
     readonly property bool holding: pointerOn || win.hovered || win.panelHere || win.notchMenuOpen || win.grown || win.menus > 0
         || win.cardHere || win.peeked || win.dropShelf.visible || win.split.pinnedHoverKind !== ""

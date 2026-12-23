@@ -162,12 +162,9 @@ FocusScope {
     }
     TickListener { every: "fiveSeconds"; running: sys.resting; triggeredOnStart: true; onTriggered: if (!memProbe.running) memProbe.running = true }
 
-    // Game mode: HyDE's when it's installed, else kuwai's own gaming mode (the
-    // same as Super+Alt+G); both turn animations off, which is what's read.
-    readonly property bool gameMode: SessionState.values.mode === "gaming"
-    function toggleGame() {
-        Quickshell.execDetached(["hyprctl", "eval", "kuwai.mode_toggle('gaming')"]);
-    }
+    readonly property bool gameMode: GameSession.active || SessionState.values.mode === "gaming"
+    function toggleGame() { GameSession.toggle(); }
+
 
     property string uptime: ""
     Process {

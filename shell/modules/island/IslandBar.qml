@@ -257,7 +257,7 @@ Scope {
             readonly property bool sharedStrip: Notifs.shareKnown && Notifs.sharing && !near && !hovered && !grown && !panelHere && !notchMenuOpen && !bannerHere && !peekHere && !deviceHere
                 && !split.hoverCardOut && !voxSat.out && !recSat.out && !dropShelf.visible && frame.height <= restH + 2
             implicitHeight: sharedStrip ? Math.min(maxWinH, top + restH + Theme.s3) : maxWinH
-            visible: !filmRest || filmFolding || voxSat.out || recSat.out
+            visible: (!GameSession.here(screenName) || panelHere) && (!filmRest || filmFolding || voxSat.out || recSat.out)
             exclusiveZone: showBar && !tucked && !screenFullscreen ? restH + top + (notch ? 2 : 6) : 0
             color: "transparent"
             WlrLayershell.namespace: "kuwai-islandbar"

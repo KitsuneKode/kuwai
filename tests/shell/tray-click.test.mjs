@@ -43,7 +43,7 @@ describe("when activating did nothing, the menu opens instead", () => {
 describe("whose window is it", () => {
   test("its id or title in the window class, either way round, case and punctuation aside", () => {
     expect(ownsWindow({ id: "vesktop", title: "Vesktop" }, ["kitty", "vesktop"])).toBe(true);
-    expect(ownsWindow({ id: "steam", title: "" }, ["steam_app_0"])).toBe(true);
+    expect(ownsWindow({ id: "steam", title: "" }, ["steam_app_0"])).toBe(false);
     expect(ownsWindow({ id: "chrome_status_icon_1", title: "Telegram Desktop" }, ["org.telegram.desktop"])).toBe(true);
     expect(ownsWindow({ id: "chrome_status_icon_1", title: "Slack" }, ["org.telegram.desktop"])).toBe(false);
     expect(ownsWindow({ id: "", title: "Telegram Desktop" }, ["TelegramDesktop"])).toBe(true);

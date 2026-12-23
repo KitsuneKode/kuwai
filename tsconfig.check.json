@@ -92,6 +92,7 @@
     "shell/services/kuraClient.mjs",
     "shell/services/screenDim.mjs",
     "shell/services/displayPresets.mjs",
+    "shell/services/gamePolicy.mjs",
     "shell/services/keychord.mjs",
     "shell/services/keynav.mjs",
     "shell/services/launcherSearch.mjs",

@@ -21,7 +21,7 @@ Singleton {
 
     property var lastPlayed: ({})
     function play(cue, force) {
-        if (!force && (Saver.away || Notifs.muted)) return false;
+        if (!force && (Saver.away || Notifs.muted || GameSession.playing)) return false;
         const path = cues[cue] || "";
         if (!path) return false;
         const now = Date.now();

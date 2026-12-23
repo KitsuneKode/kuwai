@@ -29,6 +29,7 @@ import "services/memoryHygiene.mjs" as Hygiene
 
 ShellRoot {
     id: shellRoot
+    GameOverlay {}
     // Idle (dim, lock, screens off, sleep) lives in services/Idle: wake it up.
     readonly property bool idleOwned: Idle.enabled
     // Reminders fire from the shell, so they load with it (not on first use).

@@ -69,6 +69,11 @@ Singleton {
         PowerProfiles.profile = levels[Power.PROFILES.indexOf(next.want)];
     }
 
+    Timer { id: holdRelease; interval: Theme.panelFirstPollMs }
+    Connections {
+        target: GameSession
+        function onBoostChanged() { if (!GameSession.boost) holdRelease.restart(); }
+    }
     function heard(cause) {
         const mine = Power.ours(expect, profile, Date.now());
         const key = mine && !!expect.key;
@@ -81,6 +86,7 @@ Singleton {
             expect = null;
             if (!key) return;
         }
+        if (GameSession.boost || holdRelease.running) return;
         const remember = Power.learn({ auto: Settings.powerAuto, available: available, sit: sit, profile: profile, prefs: prefs, ours: false });
         if (remember) Settings.set(remember.key, remember.value);
         if (!key && !fwWatch.running) say(cause);
@@ -89,7 +95,7 @@ Singleton {
     function landed(raw) {
         const was = Power.firmware(fwRaw), now = Power.firmware(raw), t = Date.now();
         fwRaw = now.id;
-        if (pinned || was.id === now.id || Power.asked(expect, now.profile, t) || Power.asked(settled, now.profile, t)) return;
+        if (GameSession.boost || holdRelease.running || pinned || was.id === now.id || Power.asked(expect, now.profile, t) || Power.asked(settled, now.profile, t)) return;
         const target = Power.firmwareSyncTarget({ fwRaw: now.id, currentProfile: liveProfile, available: daemonUp, expect: expect, now: t });
         if (now.profile) expect = { profile: now.profile, at: t, key: !!was.id };
         if (was.id) say("key");
