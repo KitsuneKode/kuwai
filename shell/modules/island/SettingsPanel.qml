@@ -409,7 +409,7 @@ FocusScope {
             anchors { right: parent.right; rightMargin: 28 }
             y: heading.y + Math.max(0, (Theme.sp(Theme.tTitle2) * 1.3 - height) / 2)
             spacing: Theme.s2
-            visible: undoIt.visible || resetPage.visible
+            visible: undoIt.visible || resetHere.visible
             Button {
                 id: undoIt
                 visible: Settings.history.length > 0
@@ -421,7 +421,7 @@ FocusScope {
                 Tip { text: "Put back " + Settings.undoLabel; shown: undoIt.hovered; below: true }
             }
             Button {
-                id: resetPage
+                id: resetHere
                 visible: settings.changedHere.length > 1
                 height: Theme.sp(Theme.rowMark); size: Theme.tSub
                 kind: "quiet"

@@ -165,7 +165,7 @@ describe("hybrid file search, shell mode, and screenshot commands", () => {
     expect(launcher).toContain('name: "Screenshot delay"');
     expect(launcher).toContain("AppMatch.scoreMatch(");
     expect(launcher).toContain("AppMatch.blendFrecency(");
-    const settingsPage = read("shell/modules/island/SettingsIslandPage.qml");
+    const settingsPage = read("shell/modules/island/SettingsLauncherPage.qml");
     expect(settingsPage).toContain('key: "searchEngine"');
     expect(settingsPage).toContain('id: "google"');
   });

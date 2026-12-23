@@ -548,7 +548,7 @@ export function toPanel(s, c) {
     if (p.state !== "empty") p.primaryAction = { id: "reviewProject", label: c.reviewing ? "Sweep is open" : "Open in Sweep" };
     const foot = [scanning ? "counting again…" : "counted " + agoText(s.checkedAt, c.nowMs), s.protectedCount > 0 ? s.protectedCount + " protected" : ""]
         .filter(x => x).join(" · ");
-    p.footnote = (p.rows.some((/** @type {any} */ r) => r.holdId) ? "Moves to project trash. Space stays used until emptied. " : "") + (foot ? foot.charAt(0).toUpperCase() + foot.slice(1) + "." : "") + (c.markOff ? " Idle projects mark is off in Settings → Island Behaviour." : "");
+    p.footnote = (p.rows.some((/** @type {any} */ r) => r.holdId) ? "Moves to project trash. Space stays used until emptied. " : "") + (foot ? foot.charAt(0).toUpperCase() + foot.slice(1) + "." : "") + (c.markOff ? " Idle projects mark is off in Settings → Island." : "");
     return p;
 }
 
