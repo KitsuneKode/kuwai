@@ -14,7 +14,6 @@ and never fails loudly: a shell that isn't running just misses it.
 """
 from __future__ import annotations
 
-import argparse
 import json
 import os
 import re
@@ -22,6 +21,10 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+TYPE_CHECKING = False
+if TYPE_CHECKING:
+    import argparse
 
 ROOT = Path(__file__).resolve().parents[1]
 COMMAND_MAX = 2000
@@ -94,7 +97,31 @@ def deliver(payload: str, env: dict | None = None) -> bool:
     return False
 
 
+class Done:
+    """What the parser gives, without its start-up."""
+    socket = ""
+
+
+def quick_args(argv: list[str]) -> Done | None:
+    """The watcher's own call, read as it is written there; None for anything else."""
+    if "--" not in argv or argv[:1] != ["done"]:
+        return None
+    end = argv.index("--")
+    flags, args = argv[1:end], Done()
+    kinds = {"--window": int, "--pid": int, "--socket": str, "--status": int, "--seconds": float}
+    if flags[::2] != list(kinds) or len(flags) != 2 * len(kinds):
+        return None
+    try:
+        for name, value in zip(flags[::2], flags[1::2]):
+            setattr(args, name[2:], kinds[name](value))
+    except ValueError:
+        return None
+    args.command = argv[end:]
+    return args
+
+
 def parser() -> argparse.ArgumentParser:
+    import argparse
     p = argparse.ArgumentParser(prog="kuwai-command-done", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -109,7 +136,8 @@ def parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = parser().parse_args(argv)
+    argv = sys.argv[1:] if argv is None else argv
+    args = quick_args(argv) or parser().parse_args(argv)
     if args.command and args.command[0] == "--":
         args.command = args.command[1:]
     try:

@@ -7,7 +7,8 @@
     kuwai-feeds status          what it's watching, and when it last looked
 
 GitHub: your notifications inbox through `gh` (its login, no token of ours).
-It asks every X-Poll-Interval seconds (60) with If-Modified-Since, and a 304
+It asks every two minutes (or GitHub's X-Poll-Interval, when that is longer: each
+look is a run of gh) with If-Modified-Since, and a 304
 ("nothing new") doesn't count against the rate limit; each new thread costs
 one more call, for who wrote it and what they said. Review requests,
 mentions, assignments and failed CI on main peek out of the island; comments
@@ -471,12 +472,15 @@ def gh_reply(notify, repo, number, tid, text):
         notify.flash("GitHub", "github", "Couldn't post the comment", clip(r.stderr, 120))
 
 
+LOOK_S = 120
+
+
 def github(notify):
     g = state.setdefault("github", {})
     first = "seen" not in g
     seen = g.setdefault("seen", {})
     shown = {}
-    wait, backoff = 60, 60
+    wait, backoff = LOOK_S, 60
     while True:
         if not conf()["github"]:
             time.sleep(300)
@@ -494,7 +498,7 @@ def github(notify):
         code = re.match(r"HTTP/\S+ (\d+)", head)
         code = int(code.group(1)) if code else 0
         pi = re.search(r"(?im)^x-poll-interval:\s*(\d+)", head)
-        wait = max(60, int(pi.group(1))) if pi else wait
+        wait = max(LOOK_S, int(pi.group(1))) if pi else wait
         if code == 304:
             backoff = 60
             now = int(time.time())
@@ -575,7 +579,7 @@ def github(notify):
 
 def gmail_secret(address):
     r = subprocess.run(["secret-tool", "lookup", "service", "kuwai-feeds", "account", address],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, timeout=120)
     return r.stdout.strip() if r.returncode == 0 else ""
 
 

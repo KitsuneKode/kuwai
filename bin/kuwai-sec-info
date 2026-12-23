@@ -3,8 +3,8 @@ import json
 import os
 import re
 import shutil
-import sqlite3
 import subprocess
+import threading
 from pathlib import Path
 
 BIN = os.path.dirname(os.path.realpath(__file__))
@@ -66,6 +66,7 @@ def secret_shots():
     db = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "kuwai" / "shots-index.db"
     if not db.is_file():
         return []
+    import sqlite3
     try:
         conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
         columns = {row[1] for row in conn.execute("PRAGMA table_info(shots)")}
@@ -140,21 +141,39 @@ def kernel_drift():
     return {"running": running, "needsReboot": not (mods / running).is_dir()}
 
 
+def together(**checks):
+    """Every check at once: each mostly waits for a program of its own."""
+    found = {}
+
+    def one(name, check):
+        found[name] = check()
+    threads = [threading.Thread(target=one, args=item) for item in checks.items()]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    return found
+
+
 def main():
-    ufw_on = unit_active("ufw.service")
-    nft_on = unit_active("nftables.service")
+    found = together(
+        ufw=lambda: unit_active("ufw.service"), nft=lambda: unit_active("nftables.service"),
+        polkit=lambda: unit_active("kuwai-auth.service", user=True),
+        podman=lambda: unit_active("podman.socket", user=True), docker=lambda: unit_active("docker.service"),
+        ports=exposed_ports, keys=ssh_key_items, plain=shell_secrets, health=stack_health)
+    ufw_on, nft_on = found["ufw"], found["nft"]
     fw_name = "ufw" if ufw_on else "nftables" if nft_on else "off"
-    polkit_on = unit_active("kuwai-auth.service", user=True)
-    podman_sock = unit_active("podman.socket", user=True)
-    docker_on = unit_active("docker.service")
+    polkit_on = found["polkit"]
+    podman_sock = found["podman"]
+    docker_on = found["docker"]
     has_podman = bool(shutil.which("podman"))
-    ports = exposed_ports()
+    ports = found["ports"]
     shots = secret_shots()
     secrets = len(shots)
-    key_items = ssh_key_items()
+    key_items = found["keys"]
     keys = len(key_items)
-    plain = shell_secrets()
-    health = stack_health()
+    plain = found["plain"]
+    health = found["health"]
     kern = kernel_drift()
     tips = []
     if fw_name == "off":
