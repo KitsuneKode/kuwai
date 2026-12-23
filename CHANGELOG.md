@@ -7,6 +7,50 @@ is listed here.
 
 ## Unreleased
 
+### Drag it to the notch, send it to your phone
+- Drop files, text or a link on the notch: **Keep here**, **My phone** or
+  **Someone nearby**. The launcher sends the newest screenshot the same way.
+- What others send you waits for your yes and lands in `~/Downloads/kuwai`.
+  Phones use the LocalSend app or just their browser.
+
+### Windows, edges and spaces
+- Drag a floating window to a side for half the screen, a corner for a
+  quarter, the top to maximize. A frame shows where it will land first; pull it
+  away and it has its own size again.
+- In Mission Control a dragged window shrinks to the size of a space and lands
+  where the pointer is, wherever you took hold of it.
+- What the session has to say ("Nothing minimized", a mode, the resize keys)
+  shows in the island instead of Hyprland's own banner.
+
+### Leaving, sleeping and drives
+- Shutting down asks open apps to close first. One that has something to save
+  is named, and you can cancel or go on (`Let me save first`, in Power & Idle).
+- After a sleep that cost far too much battery the island says so once, and
+  Battery shows the last sleep.
+- A USB drive's card ejects it, and says when it is safe to pull out.
+  `kuwai drive` and the launcher do the same.
+
+### Sound that knows what is plugged in
+- The ear notice is for headphones only: never for speakers, a car or a TV.
+- Volume steps sound even, stop at 100%, and are finer with `Shift`.
+- Each app can remember its own output; a call that made your headphones mono
+  has **Restore stereo**.
+
+### The lock screen and Settings
+- Six lock faces: Quiet, Behind, Day, Listen, Poster and Night. The clock and
+  the hint stay readable over a sharp, busy wallpaper.
+- Settings is 19 pages in four groups, with search.
+
+### One look everywhere
+- 31 apps follow the theme. `kuwai look app NAME on|off` picks which,
+  `kuwai look undo-apps` puts their own files back.
+
+### Setting up and going back
+- `kuwai setup` walks through a new machine; the launcher installs, removes and
+  sets up apps. Updates check for room first.
+- Software Update can go back to the version of kuwai you had before, and an
+  update restarts the background helpers it changed.
+
 ### Agents you can follow and stop
 - `kuwai agents` lists your coding agents and what each one tells the island.
   `kuwai agents connect NAME` adds kuwai to that agent's own hooks, so it says
