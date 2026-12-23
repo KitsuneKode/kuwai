@@ -21,9 +21,9 @@ Item {
     readonly property real searchLine: searchBox.height
     readonly property alias sheet: sheet
     readonly property alias tabs: tabs
-    readonly property alias notifications: notifications
-    readonly property alias sound: sound
-    readonly property alias display: display
+    readonly property Item notifications: notifSlot.item
+    readonly property Item sound: soundSlot.item
+    readonly property Item display: displaySlot.item
     readonly property alias tips: tipLayer
     readonly property var order: !center.inIsland ? ["notifications", "sound", "controls"]
                                  : center.tab === "notifications" ? ["notifications"] : ["controls", "sound"]
@@ -33,7 +33,7 @@ Item {
     }
     readonly property int inset: Theme.s4
     readonly property real wantH: pages.y + Theme.s4 + footer.height + Theme.s4
-                                  + Math.max(160, currentView().naturalHeight || 0)
+                                  + Math.max(160, currentView()?.naturalHeight || 0)
     property bool usedKeys: false
     property bool searchOpen: false
     readonly property bool searchTucked: center.tab === "controls" && search.text === "" && !searchOpen
@@ -45,14 +45,12 @@ Item {
         searchOpen = false;
         search.text = "";
         sheet.open = false;
-        notifications.reset();
-        sound.reset();
-        display.reset();
+        for (const view of [notifications, sound, display]) view?.reset();
     }
 
     readonly property string settingsPage: ({ notifications: "notifs", sound: "sound", controls: "displays" })[content.center.tab] || ""
     readonly property var sections: ({
-        notifications: { id: "notifications", label: "Notifications", glyph: "bell", badge: notifications.unreadCount },
+        notifications: { id: "notifications", label: "Notifications", glyph: "bell", badge: notifications?.unreadCount || 0 },
         sound: { id: "sound", label: "Sound", glyph: "speaker-high" },
         controls: { id: "controls", label: "Controls", glyph: "sliders-horizontal" }
     })
@@ -91,7 +89,7 @@ Item {
                 onClicked: Notifs.toggleUserDnd()
             }
             Ui.Button {
-                visible: side.notifs && Notifs.items.length > 0 && !notifications.narrowed && !notifications.undoing
+                visible: side.notifs && Notifs.items.length > 0 && !!notifications && !notifications.narrowed && !notifications.undoing
                 anchors.verticalCenter: parent.verticalCenter
                 height: Theme.sp(28)
                 size: Theme.tFootnote
@@ -111,7 +109,7 @@ Item {
             }
             UndoPill {
                 anchors.verticalCenter: parent.verticalCenter
-                live: side.notifs && notifications.undoing && !notifications.ghost && Notifs.undoLabel !== ""
+                live: side.notifs && !!notifications && notifications.undoing && !notifications.ghost && Notifs.undoLabel !== ""
                 label: Notifs.undoLabel
                 count: Notifs.undoCount
                 onUndoRequested: Notifs.undoClear()
@@ -147,7 +145,7 @@ Item {
         placeholder: ({ notifications: content.inStrip ? "Search" : "Search notifications", sound: "Search sound", controls: "Search controls" })[content.center.tab] || "Search"
         onTextChanged: {
             content.center.query = text;
-            Qt.callLater(() => content.currentView().selectFirst());
+            Qt.callLater(() => content.currentView()?.selectFirst());
         }
         onKeyPressed: event => {
             const k = event.key;
@@ -227,32 +225,31 @@ Item {
             return id === shown ? dir * 12 * (1 - swapT.value) : id === prev ? -dir * 12 * swapT.value : 0;
         }
 
-        NotificationsView {
-            hosting: content.hosting
-            searchField: search
-            id: notifications
-            center: content.center
+        component Page: Later {
+            required property string of
+            wanted: !content.center.inIsland || content.center.tab === of
             anchors.fill: parent
+        }
+        Page {
+            id: notifSlot
+            of: "notifications"
+            sourceComponent: NotificationsView { hosting: content.hosting; searchField: search; center: content.center }
             visible: opacity > 0.01
             opacity: pages.vis("notifications")
             transform: Translate { x: pages.drift("notifications") }
         }
-        SoundView {
-            hosting: content.hosting
-            searchField: search
-            id: sound
-            center: content.center
-            anchors.fill: parent
+        Page {
+            id: soundSlot
+            of: "sound"
+            sourceComponent: SoundView { hosting: content.hosting; searchField: search; center: content.center }
             visible: opacity > 0.01
             opacity: pages.vis("sound")
             transform: Translate { x: pages.drift("sound") }
         }
-        DisplayView {
-            hosting: content.hosting
-            searchField: search
-            id: display
-            center: content.center
-            anchors.fill: parent
+        Page {
+            id: displaySlot
+            of: "controls"
+            sourceComponent: DisplayView { hosting: content.hosting; searchField: search; center: content.center }
             visible: opacity > 0.01
             opacity: pages.vis("controls")
             transform: Translate { x: pages.drift("controls") }

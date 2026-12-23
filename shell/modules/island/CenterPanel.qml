@@ -26,11 +26,11 @@ FocusScope {
 
     function focusFirstResult() {
         if (!content.searchTucked || !content.search.activeFocus) return false;
-        return content.display.focusFirst();
+        return !!content.display && content.display.focusFirst();
     }
 
     Component.onCompleted: {
-        if (Notifs.centerTab === "notifications") Qt.callLater(() => content.notifications.applyHandoff());
+        if (Notifs.centerTab === "notifications") Qt.callLater(() => content.notifications?.applyHandoff());
         if (panel.query !== "") content.search.text = panel.query;
         if (Notifs.centerFocusReply) return;
         content.search.forceActiveFocus();

@@ -172,4 +172,10 @@ describe('a panel builds a view the first time it is shown', () => {
     for (const view of ['pkgs', 'review', 'run']) expect(updates).toContain(`wanted: up.view === "${view}"`);
     for (const type of ['PackagesView', 'UpdatesReview', 'UpdatesRun']) expect(updates).not.toMatch(new RegExp(`^    ${type} \\{`, 'm'));
   });
+
+  test('Notifications and Controls build their own page, not each other\'s; the old center keeps all three', () => {
+    const center = read('shell/modules/notifications/CenterContent.qml');
+    expect(center).toContain('wanted: !content.center.inIsland || content.center.tab === of');
+    for (const type of ['NotificationsView', 'SoundView', 'DisplayView']) expect(center).toContain(`sourceComponent: ${type} {`);
+  });
 });
