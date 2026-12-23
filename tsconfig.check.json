@@ -28,6 +28,7 @@
     "shell/modules/island/launcher/launcherKeys.mjs",
     "shell/modules/lock/clockPalette.mjs",
     "shell/modules/island/lyrics.mjs",
+    "shell/modules/island/notchWheel.mjs",
     "shell/modules/island/panelSwipe.mjs",
     "shell/modules/island/state.mjs",
     "shell/modules/island/wheelFlick.mjs",

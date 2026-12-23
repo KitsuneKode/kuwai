@@ -1723,6 +1723,18 @@
       "searchTerms": "web search engine default google duckduckgo kagi perplexity bangs launcher",
       "requires": [],
       "restartScope": "live"
+    },
+    {
+      "key": "notchWheelVolume",
+      "type": "boolean",
+      "default": true,
+      "section": "pointer",
+      "label": "Wheel on notch changes volume",
+      "detail": "Scroll with a mouse wheel over the island (outside workspace pills) to turn volume up or down",
+      "group": "Mouse",
+      "searchTerms": "wheel notch volume scroll mouse island sound audio",
+      "requires": [],
+      "restartScope": "live"
     }
   ],
   "additionalRows": [

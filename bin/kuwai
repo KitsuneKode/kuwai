@@ -406,6 +406,22 @@ cmd_gesture() {
     else state_set "gest.$slot" "$value"; echo "saved for the next login"; fi
 }
 
+cmd_mouse() {
+    local key=${1:-} value=${2:-}
+    if [ -z "$key" ]; then
+        if live; then lua "return kuwai.mouse_state()"; echo
+        else grep '^mouse\.' "$STATE" 2>/dev/null || echo "all mouse actions on defaults"; fi
+        return 0
+    fi
+    case $key in
+        thumb|tilt|edge-tile|gap-double-click|middle-paste|corner-tl|corner-tr|corner-bl|corner-br) ;;
+        *) echo "usage: kuwai mouse thumb|tilt|edge-tile|gap-double-click|middle-paste|corner-tl|corner-tr|corner-bl|corner-br VALUE" >&2; return 2 ;;
+    esac
+    [[ "$value" =~ ^[a-z0-9_-]+$ ]] || { echo "kuwai mouse: $key needs a value" >&2; return 2; }
+    if live; then lua "return kuwai.mouse('$key', '$value')"; echo
+    else state_set "mouse.$key" "$value"; echo "saved for the next login"; fi
+}
+
 cmd_keyboard() {
     local layout="" variant="" switch="" set=0
     while [ $# -gt 0 ]; do
@@ -956,7 +972,8 @@ case ${1:-info} in
     pkg|pkgs|package|packages) shift; exec "$HERE/kuwai-pkgs" "$@" ;;
     feature|features) shift; cmd_feature "$@" ;;
     keyboard|kb) shift; cmd_keyboard "$@" ;;
-    pointer|mouse|trackpad) shift; cmd_pointer "$@" ;;
+    pointer|trackpad) shift; cmd_pointer "$@" ;;
+    mouse) shift; cmd_mouse "$@" ;;
     gesture|gestures) shift; cmd_gesture "$@" ;;
     screen|screens) shift; cmd_screen "$@" ;;
     session) shift; snap=$STATE_DIR/session
