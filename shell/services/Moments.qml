@@ -689,7 +689,7 @@ Singleton {
     function bytes(n) { return Sizes.bytes(n); }
     Process {
         id: lsblk
-        command: ["lsblk", "-J", "-b", "-o", "PATH,TYPE,TRAN,HOTPLUG,RM,SIZE,LABEL,MODEL,VENDOR,MOUNTPOINTS"]
+        command: Drives.LIST
         stdout: StdioCollector {
             onStreamFinished: {
                 const blocks = Drives.parse(text);

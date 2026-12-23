@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { changes, parse, usb } from "../../shell/services/drives.mjs";
+import { LIST, changes, parse, usb } from "../../shell/services/drives.mjs";
 
 const bytes = (/** @type {number} */ n) => n + " B";
 const stick = { path: "/dev/sda", type: "disk", tran: "usb", hotplug: true, rm: true, size: 64, label: null, vendor: "SanDisk ", model: "Ultra", mountpoints: [null],
@@ -29,4 +29,11 @@ test("what was plugged in and pulled out", () => {
 test("a list that can't be read says nothing", () => {
     expect(parse("lsblk: no")).toBeNull();
     expect(parse("{}")).toEqual([]);
+});
+
+test.skipIf(!Bun.which("lsblk"))("partitions come listed under their drive", () => {
+    const text = Bun.spawnSync(LIST).stdout.toString();
+    const all = parse(text) || [];
+    expect(all.some(d => d.type === "part")).toBe(false);
+    expect(LIST[4].split(",")[0]).toBe("NAME");
 });

@@ -3,6 +3,8 @@
 /** @typedef {{ path: string, type?: string, tran?: string | null, hotplug?: boolean, rm?: boolean, size?: number, label?: string | null, model?: string | null, vendor?: string | null, mountpoints?: (string | null)[], children?: Block[] }} Block */
 /** @typedef {{ path: string, title: string, size: string, removable: boolean, mounted: boolean, part: string }} Drive */
 
+export const LIST = ["lsblk", "-J", "-b", "-o", "NAME,PATH,TYPE,TRAN,HOTPLUG,RM,SIZE,LABEL,MODEL,VENDOR,MOUNTPOINTS"];
+
 /** @param {string} text @returns {Block[] | null} */
 export function parse(text) {
     try { return JSON.parse(text).blockdevices || []; } catch (e) { return null; }
