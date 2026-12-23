@@ -282,3 +282,22 @@ def test_app_launches_scrub_preview_roots():
         assert name in unset
         assert f"{name}: null" in src
     assert src.count("environment: scrub") == 3
+
+
+def test_an_update_restarts_only_the_helpers_whose_files_changed(tmp_path):
+    fake, calls, helper = tmp_path / "bin", tmp_path / "calls", tmp_path / "helper"
+    fake.mkdir()
+    helper.write_text("x")
+    text = (REPO / "bin/kuwai-shell").read_text()
+    parts = "\n".join(re.search(rf"^{name}\(\) \{{.*?^\}}", text, re.M | re.S)[0] for name in ("outdated", "start_fresh"))
+
+    def ran(began, **mtime):
+        os.utime(helper, (mtime["at"], mtime["at"]))
+        calls.write_text("")
+        stub(fake / "systemctl", f'case "$*" in *ActiveEnterTimestamp*) echo "{began}" ;; *) echo "$*" >>{calls} ;; esac')
+        subprocess.run(["bash", "-c", parts + '\nstart_fresh a.service "$1"', "bash", helper],
+                       env={"PATH": f"{fake}:/usr/bin:/bin"}, check=True)
+        return calls.read_text().splitlines()
+    assert ran("@1000", at=2000) == ["--user try-restart a.service", "--user start a.service"]
+    assert ran("@2000", at=1000) == ["--user start a.service"]
+    assert ran("", at=2000) == ["--user start a.service"], "one that isn't running just starts"

@@ -210,6 +210,18 @@ sync_env() {
         XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP PATH 2>/dev/null
 }
 
+outdated() {
+    local since
+    since=$(systemctl --user show --timestamp=unix -p ActiveEnterTimestamp --value "$1" 2>/dev/null)
+    shift
+    [[ $since =~ ^@[0-9]+$ ]] && [ -n "$(find "$@" -name '*.pyc' -prune -o -type f -newermt "$since" -print -quit 2>/dev/null)" ]
+}
+
+start_fresh() {
+    outdated "$@" && systemctl --user try-restart "$1" 2>/dev/null
+    systemctl --user start "$1" 2>/dev/null
+}
+
 start_unit() {
     if inside_unit; then
         local keep=()
@@ -220,8 +232,9 @@ start_unit() {
     prepare
     sync_env
     write_env
-    systemctl --user start kuwai-sleepguard.service 2>/dev/null
-    systemctl --user start kuwai-screentime.service 2>/dev/null
+    start_fresh kuwai-sleepguard.service "$KUWAI/bin/kuwai-sleepguard"
+    start_fresh kuwai-screentime.service "$KUWAI/bin/kuwai-screentime" "$KUWAI/lib/screentime"
+    outdated kuwai-feeds.service "$KUWAI/bin/kuwai-feeds" && systemctl --user try-restart kuwai-feeds.service 2>/dev/null
     local main
     main=$(unit_pid)
     for pid in $(shell_pids); do [ "$pid" != "$main" ] && kill -9 "$pid" 2>/dev/null; done
