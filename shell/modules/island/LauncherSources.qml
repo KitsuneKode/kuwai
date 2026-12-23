@@ -109,7 +109,7 @@ Item {
     property Process files: Process {
         property int gen: 0
         property string ask: ""
-        command: ["sh", "-c", "cd \"$HOME\" && timeout 1.5 fd --hidden --ignore-case --max-results 8 --max-depth 6 --exclude node_modules --exclude .cache --exclude .git --exclude .local/share/Steam --exclude .npm --exclude .cargo --exclude .rustup -- \"$1\" 2>/dev/null", "sh", launcher.fileAsk]
+        command: ["sh", "-c", "cd \"$HOME\" && timeout 1.5 fd --hidden --ignore-case --max-results 8 --max-depth 6 --exclude node_modules --exclude .cache --exclude .git --exclude .local/share/Steam --exclude .npm --exclude .cargo --exclude .rustup --exclude '**/kuwai-data/*.json' -- \"$1\" 2>/dev/null", "sh", launcher.fileAsk]
         stdout: StdioCollector {
             onStreamFinished: {
                 if (files.gen !== launcher.fileGen) return;

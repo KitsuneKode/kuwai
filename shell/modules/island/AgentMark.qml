@@ -33,7 +33,7 @@ Item {
             readonly property var ink: AgentArt.ink(am.agent)
             size: Math.round(am.width)
             tone: am.agent === "other" ? "graphite" : "purple"
-            fill: ink || Theme.tileTone(tone)
+            fill: ink || toneFill
             icon: am.agent === "other" ? "dots-three" : ""
             letter: am.agent === "other" ? "" : P.monogram(am.name || am.agent).charAt(0).toUpperCase()
         }

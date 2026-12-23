@@ -9,7 +9,8 @@ Item {
     property string letter: ""
     property string tone: "graphite"
     property int size: Theme.rowMark
-    property color fill: letter && !Theme.contrast ? Qt.darker(Theme.tileTone(tone), 1.25) : Theme.tileTone(tone)
+    readonly property color toneFill: letter && !Theme.contrast ? Qt.darker(Theme.tileTone(tone), 1.25) : Theme.tileTone(tone)
+    property color fill: toneFill
     readonly property bool bold: Marks.isLine(icon)
 
     implicitWidth: size

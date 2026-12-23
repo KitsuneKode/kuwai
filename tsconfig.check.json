@@ -13,6 +13,7 @@
     "shell/components/ui/contextMenu.mjs",
     "shell/components/wheelPick.mjs",
     "shell/components/scrollHint.mjs",
+    "shell/config/appearance.mjs",
     "shell/config/dates.mjs",
     "shell/config/displayText.mjs",
     "shell/config/dictationPalette.mjs",
