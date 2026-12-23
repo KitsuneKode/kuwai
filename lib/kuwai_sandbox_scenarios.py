@@ -1861,10 +1861,16 @@ def scenario_lock_over(sb):
     sb.whole = True
     ox, oy, w, _h = sb.bar_origin()
     high = 700
-    crop = f"{int(w)}x{high}+{int(ox)}+{int(oy)}"
-    window = (int(w * 0.06), 420, int(w * 0.2), high - 20)
+    mon = next(m for m in sb.call("hypr", sb.sid, "monitors")["data"] if m["name"] == sb.output)
+    wide = int(mon["width"] / mon["scale"])
+
+    def seen(kind):
+        """The crop for a kind and the patch of the window under it: a notification slides in at the screen's edge, so its film is as wide as the screen."""
+        x, across = (int(mon["x"]), wide) if kind == "toast" else (int(ox), int(w))
+        return f"{across}x{high}+{x}+{int(oy)}", (int(across * 0.06), 420, int(across * 0.2), high - 20)
 
     def film(name, ms, act):
+        crop, _window = seen(name.split("-")[-1])
         got = {}
         folder = sb.out_dir / name
         for old in folder.glob("*ms.png"):
@@ -1880,7 +1886,7 @@ def scenario_lock_over(sb):
 
     def still(name):
         path = sb.out_dir / f"{name}.png"
-        sb.call("capture", sb.sid, "--crop", crop, "--out", path)
+        sb.call("capture", sb.sid, "--crop", seen(name.split("-")[-1])[0], "--out", path)
         return Image.open(path).convert("RGB")
 
     def opens(kind):
@@ -1921,7 +1927,7 @@ def scenario_lock_over(sb):
                 sb.ipc("island", "open", "launcher")
             sb.ipc("lock", "lock")
 
-        told = judge_lock_frames(film(f"lock-{kind}", 2200, lock), rest, opened, window)
+        told = judge_lock_frames(film(f"lock-{kind}", 2200, lock), rest, opened, seen(kind)[1])
         if told["first"] is None:
             raise ScenarioFailed(f"no lock frame over {kind}")
         if told["leaks"]:
