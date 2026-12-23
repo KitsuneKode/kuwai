@@ -377,7 +377,7 @@ Item {
         Ui.Button {
             visible: panel.dictation && Clipboard.dictationState === "unavailable"
             anchors.horizontalCenter: parent.horizontalCenter
-            height: Theme.sp(30); size: Theme.tSub; kind: "secondary"; text: "Retry"
+            height: Theme.sp(30); size: Theme.tSub; kind: "secondary"; text: "Read dictations again"
             onClicked: Clipboard.refreshDictation()
         }
     }

@@ -271,7 +271,7 @@ export function brokenPanel(id, title) {
     return { kuwaiPanelSchema: SCHEMA, id: PANEL_ID.test(id) ? id : "panel", title: String(title || "").slice(0, LEN.title), subtitle: "",
         state: "error", hero: null, visualization: null, rowsLabel: "", rows: [], empty: null, primaryAction: null, footnote: "",
         notice: { tone: "bad", title: "This panel can't be shown", detail: "What it sent isn't something kuwai can draw. Updating it may help.",
-            actionId: "refresh", actionLabel: "Try again", url: "" } };
+            actionId: "refresh", actionLabel: "Load panel again", url: "" } };
 }
 
 /**

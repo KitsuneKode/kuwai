@@ -45,7 +45,7 @@ Column {
         glyph: "\u{f0026}"
         title: "Couldn't read how dictation is doing"
         detail: "Nothing was changed"
-        action: "Try again"
+        action: "Check again"
         onActed: Dictation.load()
     }
 

@@ -141,8 +141,8 @@ FocusScope {
 
         Column {
             id: listCol
-            x: 22; y: 20
-            width: up.width - 44
+            x: Theme.s4; y: Theme.s4
+            width: up.width - Theme.s4 * 2
             spacing: 12
 
             // Header
@@ -171,7 +171,7 @@ FocusScope {
                     anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                     kind: "quiet"
                     icon: "arrows-clockwise"
-                    label: Updates.checking ? "Checking for updates" : up.checkFailed ? "Retry the check (R)" : "Check again (R)"
+                    label: Updates.checking ? "Checking for updates" : up.checkFailed ? "Check for updates again (R)" : "Check again (R)"
                     busy: Updates.checking
                     onClicked: Updates.check()
                 }
@@ -182,7 +182,7 @@ FocusScope {
                 icon: "warning"; tone: Theme.red
                 title: "The check didn't finish"
                 detail: up.checkTrouble && up.checkTrouble !== "Couldn't read the update check" ? up.checkTrouble : ""
-                action: "Retry"
+                action: "Check again"
                 onActed: Updates.check()
             }
             UpdaterNotice {}
@@ -345,7 +345,7 @@ FocusScope {
                 Item {
                     width: parent.width; height: Math.max(Theme.sp(34), aurHead.implicitHeight)
                     FluidHighlight { target: aurCard.hoverRow; radius: Theme.r1 }
-                    Icon { anchors.verticalCenter: parent.verticalCenter; name: "thermometer"; size: Theme.glyphM; color: Theme.accent }
+                    Icon { anchors.verticalCenter: parent.verticalCenter; name: "package"; size: Theme.glyphM; color: Theme.accent }
                     Column {
                         id: aurHead
                         x: 32; anchors.verticalCenter: parent.verticalCenter
@@ -646,7 +646,7 @@ FocusScope {
         id: listFoot
         visible: up.view === "list" && Updates.total > 0
         opacity: up.enter
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 22; rightMargin: 22; bottomMargin: 18 }
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: Theme.s4; rightMargin: Theme.s4; bottomMargin: 18 }
         height: visible ? Math.max(footBtns.implicitHeight, footLine.implicitHeight) : 0
         Icon {
             id: blockMark
@@ -706,7 +706,7 @@ FocusScope {
         id: runActions
         visible: runFlick.visible
         opacity: runFlick.opacity
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 22; rightMargin: 22; bottomMargin: Theme.s4 }
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: Theme.s4; rightMargin: Theme.s4; bottomMargin: Theme.s4 }
         height: Math.max(showLogBtn.implicitHeight, runBtns.implicitHeight)
         Button {
             id: showLogBtn

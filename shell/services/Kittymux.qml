@@ -35,9 +35,6 @@ Singleton {
 
     readonly property string stateDir: Paths.kittymuxState
     property string bin: ""
-    // KITTYMUX_ROOT can still point at a checkout for its notification art.
-    readonly property string muxRoot: Quickshell.env("KITTYMUX_ROOT") || ""
-    readonly property string iconDir: muxRoot ? muxRoot + "/assets/notify" : ""
     function muxBin() { return bin || "kittymux"; }
 
     property bool available: false
@@ -315,22 +312,6 @@ Singleton {
             working: r.tone === "active",
             action: r.action
         };
-    }
-
-    // The real brand mark (shell/assets/brands, tinted copies of kittymux's
-    // assets/icons), else kittymux's own notification art.
-    readonly property string brandDir: Qt.resolvedUrl("../assets/brands")
-    function brand(agent) {
-        const mark = agent === "kittymux" ? "kittymux" : R.iconOf(agent);
-        return mark ? brandDir + "/" + mark + ".svg" : "";
-    }
-    function tile(agent) {
-        const mark = R.iconOf(agent);
-        return mark ? brandDir + "/tiles/" + mark + ".svg" : "";
-    }
-    function icon(agent) {
-        const name = (agent || "").toLowerCase().replace(/[^a-z0-9-]/g, "");
-        return brand(name) || (name && iconDir ? "file://" + iconDir + "/" + name + ".png" : "");
     }
 
     // ── Actions ──────────────────────────────────────────────────────────

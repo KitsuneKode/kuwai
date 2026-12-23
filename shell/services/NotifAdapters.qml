@@ -27,6 +27,7 @@ import Quickshell.Io
 import Quickshell.Services.Notifications
 import qs.config
 import "links.mjs" as Links
+import "appmatch.mjs" as Match
 import "notifWeb.mjs" as Web
 import "../config/agentRegistry.mjs" as R
 
@@ -40,9 +41,7 @@ Singleton {
             adapt: n => {
                 const h = n.hints;
                 const driver = h["x-kuwai-driver"] || "";
-                const icon = driver === "codex" ? root.entryIcon("com.openai.chatgpt")
-                           : driver === "claude" ? root.entryIcon("com.anthropic.claude") || root.entryIcon("t3code")
-                           : root.entryIcon("t3code") || root.entryIcon("com.t3tools.T3Code");
+                const icon = AgentArt.tile(driver) || root.entryIcon("t3code") || root.entryIcon("com.t3tools.T3Code");
                 const sev = h["x-kuwai-severity"] || "warning";
                 return {
                     app: n.appName || "Agent",
@@ -246,9 +245,9 @@ Singleton {
         if (/^kittymux$/i.test(n.appName || "")) {
             const m = String(n.appIcon || n.image || "").match(/notify\/([\w-]+)\.png$/);
             const agent = String(h["x-kittymux-agent"] || "").replace(/[^\w-]/g, "");
-            const b = Kittymux.brand(String(h["x-kittymux-brand"] || "")) || Kittymux.brand(agent) || (m ? Kittymux.brand(m[1]) : "");
+            const b = AgentArt.tile(String(h["x-kittymux-brand"] || "")) || AgentArt.tile(agent) || (m ? AgentArt.tile(m[1]) : "");
             if (b) out.icon = b;
-            if (agent) out.app = agent.charAt(0).toUpperCase() + agent.slice(1);
+            if (agent) out.app = R.agentName(agent);
             // Hierarchy: the app is the agent, the title which session (its
             // tab), the chip the state, the body what it asks. kittymux's
             // title is a sentence ("<tab> needs you") for any daemon; here
@@ -366,14 +365,21 @@ Singleton {
 
     function resolveIcon(item) {
         if (!item) return "";
-        if (item.icon) return item.icon;
+        return item.icon ? AgentArt.tileOf(item.icon) : appIcon(item);
+    }
+    function appIcon(item) {
         const app = String(item.app || "");
-        const agent = Kittymux.brand(app.replace(/\s+(Code|CLI|Agent)$/i, ""));
+        const agent = AgentArt.tile(app.replace(/\s+(Code|CLI|Agent)$/i, ""));
         if (agent) return agent;
         const alias = ({ "t3 code": "t3code", "t3": "t3code", "whatsapp": "com.rtosta.zapzap", "zapzap": "com.rtosta.zapzap" })[app.toLowerCase()];
         return (alias && entryIcon(alias)) || iconForApp(app);
     }
-    readonly property string tileDir: Qt.resolvedUrl("../assets/brands/tiles/").toString()
+    function iconChain(item) {
+        if (!item) return [];
+        const own = resolveIcon(item), app = appIcon(item);
+        return own === app ? [own].filter(s => s) : [own, app].filter(s => s);
+    }
+    readonly property string tileDir: AgentArt.tiles
 
     function brandWebNotification(item) {
         Web.brand(item, tileDir);
@@ -399,13 +405,26 @@ Singleton {
     function iconForApp(app) {
         const tile = Web.icon(app, tileDir);
         if (tile) return tile;
-        const e = DesktopEntries.heuristicLookup(app);
-        return e ? iconSource(e.icon) : "";
+        const parts = String(app || "").split(" · ").filter(p => p);
+        for (const name of [app].concat(parts.length > 1 ? parts : [])) {
+            if (parts.length > 1 && name === "WhatsApp" && entryIcon("com.rtosta.zapzap")) return entryIcon("com.rtosta.zapzap");
+            const e = DesktopEntries.heuristicLookup(name) || entryNamed(name);
+            const icon = e ? iconSource(e.icon) : "";
+            if (icon) return icon;
+        }
+        return "";
+    }
+    readonly property var namedEntries: ({ all: null, names: {} })
+    function entryNamed(name) {
+        const all = DesktopEntries.applications.values, c = namedEntries;
+        if (c.all !== all || c.count !== all.length) { c.all = all; c.count = all.length; c.names = {}; }
+        if (!Object.prototype.hasOwnProperty.call(c.names, name)) c.names[name] = Match.entryNamed(name, all);
+        return c.names[name];
     }
 
     function lookupEntry(n) {
         return (n.desktopEntry && (DesktopEntries.byId(n.desktopEntry) || DesktopEntries.heuristicLookup(n.desktopEntry)))
-            || (n.appName && DesktopEntries.heuristicLookup(n.appName))
+            || (n.appName && (DesktopEntries.heuristicLookup(n.appName) || entryNamed(n.appName)))
             || null;
     }
 
@@ -480,6 +499,7 @@ Singleton {
     Connections {
         target: DesktopEntries
         function onApplicationsChanged() {
+            root.namedEntries.names = {};
             if (!Object.keys(root.iconCache.misses).length) return;
             if (root.away) root.refreshIcons = true;
             else iconScan.restart();

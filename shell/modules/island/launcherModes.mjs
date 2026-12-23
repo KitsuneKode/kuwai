@@ -102,8 +102,8 @@ export function tabOfPick(pick) {
 
 /** @type {Readonly<Record<string, string>>} */
 export const VERBS = Object.freeze({
-    bind: "Run", todoAdd: "Add", todoRetry: "Retry", todoDone: "Complete", todoReopen: "Reopen", todoSwitch: "Show",
-    vault: "Copy", vaultUnlock: "Unlock", vaultRetry: "Retry", task: "Return", setting: "Open", agentModel: "Start",
+    bind: "Run", todoAdd: "Add", todoRetry: "Read again", todoDone: "Complete", todoReopen: "Reopen", todoSwitch: "Show",
+    vault: "Copy", vaultUnlock: "Unlock", vaultRetry: "Read again", task: "Return", setting: "Open", agentModel: "Start",
     findpkg: "Search", app: "Open", window: "Switch to", action: "Run", calc: "Copy", mode: "Use",
     emoji: "Type", glyph: "Type", symbol: "Type", file: "Open", kura: "Open", kuraAll: "Open", web: "Search", timer: "Start", pkg: "Install", proc: "End", shell: "Run"
 });
@@ -218,7 +218,7 @@ export function hints(ctx) {
     if (!kind && /^\s*todos?\b/i.test(ctx.query)) return [esc];
     if (kind === "vault") return Object.values(VAULT_COPIES).map(action => [action.key, action.label]);
     if (kind === "vaultUnlock") return [["↵", "Unlock"], esc];
-    if (kind === "vaultRetry") return [["↵", "Retry"], esc];
+    if (kind === "vaultRetry") return [["↵", "Read again"], esc];
     if (modeOf(ctx.query) === "vault") return [esc];
     if (kind === "file") return [["↵", "Open"], ["Ctrl+↵", "Folder"], ["Alt+↵", "Copy path"], esc];
     if (kind === "kura" && row && row.onDisk) return [["↵", "Open"], ["Ctrl+↵", "Folder"], ["Alt+↵", "Copy path"]].concat(big ? [] : [esc]);

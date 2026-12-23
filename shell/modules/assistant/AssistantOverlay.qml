@@ -623,7 +623,7 @@ Scope {
                                                 anchors.verticalCenter: parent.verticalCenter
                                             }
                                             Label {
-                                                text: "Try again"
+                                                text: "Send again"
                                                 size: Theme.tBody
                                                 weight: Theme.wMedium
                                                 color: Theme.accent
@@ -631,7 +631,7 @@ Scope {
                                                 MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: OllamaService.retry() }
                                                 activeFocusOnTab: true
                                                 Accessible.role: Accessible.Button
-                                                Accessible.name: "Try again"
+                                                Accessible.name: "Send your message again"
                                                 Accessible.onPressAction: OllamaService.retry()
                                                 Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { OllamaService.retry(); e.accepted = true; } }
                                                 FocusRing { cornerRadius: Theme.r1 }

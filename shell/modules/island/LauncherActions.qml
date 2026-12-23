@@ -39,6 +39,7 @@ QtObject {
             glyph: "\u{f06a9}", keep: true, run: () => launcher.agentHere(label.toLowerCase())
         })),
         { name: "Agents", sub: "Kitty panes and T3 threads", glyph: "\u{f0e7b}", run: () => Qt.callLater(() => Island.open("agents", Island.screen, "key")), keep: true },
+        { name: "Agent desktops", sub: AgentDesktops.count ? AgentDesktops.countText + " · watch or take over" : "Watch an agent try out apps, apart from yours", also: "isolated private virtual desktop sandbox screen watch take over claude codex", glyph: "\u{f0e7b}", run: () => Qt.callLater(() => AgentDesktops.open(Island.screen, "key")), keep: true },
         { name: "Agent usage", was: "Agent Usage", sub: "Account quotas and reset timers", glyph: "\u{f029a}", run: () => Qt.callLater(() => Island.open("usage", Island.screen, "key")), keep: true },
         { name: "Files (Shiori)", power: "files", sub: "Find a file by kind, source and date · or type f", also: "shiori kura find search documents pdf photos screenshots downloads", mark: "files", run: () => Qt.callLater(() => Island.open("kura", Island.screen, "key")), keep: true },
         { name: "Idle projects", was: "Idle Projects", sub: "Reclaimable build folders (Sweep)", glyph: "\u{f00e2}", run: () => Qt.callLater(() => Island.open("sweep", Island.screen, "key")), keep: true },
@@ -46,7 +47,7 @@ QtObject {
         { name: "T3 Code", need: "t3", sub: "Open T3 Code", glyph: "\u{f0a1e}", run: () => T3Code.focus() },
         { name: "Bluetooth", sub: "Pair and manage devices", glyph: "\u{f00af}", run: () => Notifs.openControls("bluetooth", "key") },
         { name: "Cleanup", sub: "Unused skills, caches, and idle projects", glyph: "\u{f00e2}", run: () => Qt.callLater(() => Island.open("cleanup", Island.screen, "key")), keep: true },
-        { name: "Install software", sub: "Search Arch, the AUR and Flatpak · or type + name", also: "package app store pacman aur flatpak add remove uninstall", glyph: "\u{f03d7}", run: () => launcher.enterMode("+ "), keep: true },
+        { name: "Install software", sub: "Search Arch, AUR and Flatpak · or type + name", also: "package app store pacman aur flatpak add remove uninstall", glyph: "\u{f03d7}", run: () => launcher.enterMode("+ "), keep: true },
         { name: "Software Update", sub: "Review and install updates", glyph: "\u{f06b0}", run: () => Qt.callLater(() => Island.open("updates", Island.screen, "key")), keep: true },
         { name: "Update in a terminal", sub: "Arch, the AUR and Flatpak", glyph: "\u{f018d}", run: () => Updates.terminal() },
         { name: "Do Not Disturb", sub: Notifs.dnd ? "On · turn off" : "Off · turn on", glyph: "\u{f0594}", run: () => { Notifs.toggleUserDnd(); } },

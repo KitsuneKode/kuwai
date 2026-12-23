@@ -6,8 +6,10 @@ import QtQuick
 import Quickshell.Widgets
 import qs.config
 import qs.components
+import qs.components.ui
 import qs.services
 import "../../services/notchKeys.mjs" as NK
+import "../../services/tileMarks.mjs" as Marks
 
 Item {
     id: peek
@@ -127,12 +129,19 @@ Item {
             anchors.fill: parent
             radius: 11
             color: "transparent"
-            visible: icon.status === Image.Ready
-            Image { id: icon; anchors.fill: parent; source: NotifAdapters.resolveIcon(peek.item); sourceSize: Qt.size(84, 84); fillMode: Image.PreserveAspectCrop; asynchronous: true; mipmap: true }
+            visible: senderArt.status === Image.Ready
+            Image { id: senderArt; anchors.fill: parent; source: NotifAdapters.resolveIcon(peek.item); sourceSize: Qt.size(84, 84); fillMode: Image.PreserveAspectCrop; asynchronous: true; mipmap: true }
+        }
+        MarkTile {
+            readonly property var sender: Marks.senderMark(peek.item && peek.item.app)
+            anchors.fill: parent
+            visible: !!peek.item && senderArt.status !== Image.Ready && !peek.loud
+            size: Math.round(width)
+            icon: sender.icon; letter: sender.letter; tone: sender.tone
         }
         Rectangle {
             anchors.fill: parent
-            visible: icon.status !== Image.Ready
+            visible: senderArt.status !== Image.Ready && peek.loud
             radius: 21
             color: peek.loud ? Theme.tint(peek.tone, 0.22) : Theme.platter
             Icon {

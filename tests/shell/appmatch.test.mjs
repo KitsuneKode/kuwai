@@ -58,3 +58,13 @@ test("secondary patterns follow the latest query and preserve punctuation and Un
   expect(M.scoreMatch("vsc", "Visual Studio Code", ["vsc"])).toMatchObject({ pos: [0, 7, 14], tier: "acronym" });
   expect(M.scoreText("tttttz", Array(16).fill("Test").join(" "))).toBeNull();
 });
+
+test("an app is found by the name its notifications carry, not only by its id", () => {
+  const strip = { id: "org.example.StripPrinter", name: "Photo Booth", startupClass: "" };
+  const all = [cider, kitty, strip];
+  expect(M.entryNamed("Photo Booth", all)).toBe(strip);
+  expect(M.entryNamed("Photo Booth Desktop", all)).toBe(strip);
+  expect(M.entryNamed("CIDER", all)).toBe(cider);
+  expect(M.entryNamed("Photo", all)).toBeNull();
+  expect(M.entryNamed("", all)).toBeNull();
+});

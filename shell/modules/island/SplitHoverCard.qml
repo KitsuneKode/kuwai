@@ -270,7 +270,7 @@ Item {
                     for (const r of af.rows) {
                         out.push({
                             nested: true,
-                            source: Kittymux.brand(r.agent), glyph: "", icon: "robot",
+                            source: AgentArt.mark(r.agent), glyph: "", icon: "robot",
                             title: r.task ? r.who + " · " + r.task : r.who,
                             state: r.stateLabel,
                             loud: r.state === "needs" || r.state === "error",
@@ -314,7 +314,7 @@ Item {
         }
         if (isAgents) {
             return fanData.rows.map(r => ({
-                source: Kittymux.brand(r.agent), icon: "robot",
+                source: AgentArt.mark(r.agent), icon: "robot",
                 title: r.task ? r.who + " · " + r.task : r.who,
                 state: r.stateLabel, loud: r.state === "needs" || r.state === "error",
                 tone: r.state === "needs" ? Theme.orange : r.state === "error" ? Theme.redText : r.state === "working" ? Theme.cyan : Theme.green,

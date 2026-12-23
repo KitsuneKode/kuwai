@@ -664,8 +664,8 @@ FocusScope {
 
     Item {
         id: head
-        x: 22; y: 18
-        width: parent.width - 44; height: picker.mode === "wallpapers" ? Math.max(tabs.implicitHeight, guideBtn.height) : 36
+        x: Theme.s4; y: Theme.s4 + 2
+        width: parent.width - Theme.s4 * 2; height: picker.mode === "wallpapers" ? Math.max(tabs.implicitHeight, guideBtn.height) : 36
         Segmented {
             id: tabs
             downTarget: grid
@@ -814,7 +814,7 @@ FocusScope {
     GridView {
         id: grid
         visible: !picker.showPacks
-        x: 16; y: picker.galleryTop
+        x: Theme.s4; y: picker.galleryTop
         width: parent.width - 32 - 330
         height: parent.height - y - (themeHints.visible ? themeHints.height + Theme.s5 : Theme.s4)
         cellWidth: Math.floor(width / picker.cols)
@@ -845,7 +845,7 @@ FocusScope {
 
     Row {
         id: themeHints
-        anchors { left: parent.left; leftMargin: 22; bottom: parent.bottom; bottomMargin: 14 }
+        anchors { left: parent.left; leftMargin: Theme.s4; bottom: parent.bottom; bottomMargin: 14 }
         visible: !picker.showPacks && picker.items.length > 0 && Theme.textScale <= 1.5
         readonly property real room: side.x - Theme.s2 - x
         spacing: 14

@@ -10,7 +10,7 @@ Rectangle {
     readonly property var meta: SM.iconOf(entry || {})
     readonly property string art: {
         if (!entry) return "";
-        const b = meta.brand ? Kittymux.brand(meta.brand) : "";
+        const b = meta.brand ? AgentArt.tile(meta.brand) : "";
         if (b) return b;
         for (const a of meta.apps) { const s = NotifAdapters.entryIcon(a); if (s) return s; }
         for (const a of meta.apps) { const s = NotifAdapters.iconForApp(a); if (s) return s; }

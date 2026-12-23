@@ -3,7 +3,7 @@
 **The rule.** An agent never holds the owner's password and never unlocks the owner's screen, by T3 Code, a
 remote command or anything else. When an agent needs a screen it opens **its own**: an isolated Hyprland with
 no monitor, which keeps drawing and taking input while the real one is locked. The owner can watch it, take it
-over and stop it from the island.
+over and stop it from the island, or find it in the launcher as **Agent desktops**.
 
 ## What the lock protects, and what it doesn't
 

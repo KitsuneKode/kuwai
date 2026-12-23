@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { AGENTS, knownAgent } from "../../shell/config/agentRegistry.mjs";
 import { glyph } from "../../shell/config/icons.mjs";
 import { iconOf } from "../../shell/services/shortcutMeta.mjs";
-import { TONES, actionAid, actionNames, fileMark, iconNames, isLine, letterMark, markOf, toneOf } from "../../shell/services/tileMarks.mjs";
+import { TONES, actionAid, actionNames, fileMark, iconNames, isLine, letterMark, markOf, senderMark, toneOf } from "../../shell/services/tileMarks.mjs";
 
 const read = p => readFileSync(new URL("../../" + p, import.meta.url), "utf8");
 const theme = read("shell/config/Theme.qml");
@@ -79,4 +79,12 @@ describe("tile marks", () => {
         expect(isLine("sign-out")).toBe(true);
         expect(toneOf("no-such-icon")).toBe("graphite");
     });
+});
+
+test("a sender without an app icon gets kuwai's own mark, and a letter only when it has none", () => {
+  expect(senderMark("Screenshot")).toMatchObject({ icon: "camera", letter: "" });
+  expect(senderMark("Alarm")).toMatchObject({ icon: "alarm", letter: "" });
+  expect(senderMark("Reminders").icon).toBe("bell-ringing");
+  expect(senderMark("Backups")).toMatchObject({ icon: "", letter: "B" });
+  expect(senderMark("")).toMatchObject({ icon: "", letter: "?" });
 });

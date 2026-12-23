@@ -135,7 +135,7 @@ Singleton {
     readonly property var extraLimited: A.limitedOf(sessions).map(it => ({
         key: it.key,
         id: A.providerId(it.agent),
-        brand: Kittymux.brand(it.agent),
+        brand: AgentArt.mark(it.agent),
         tint: String(Theme.brandTint[it.agent] || Theme.red),
         name: Kittymux.agentLabel(it.agent),
         account: it.account || "",

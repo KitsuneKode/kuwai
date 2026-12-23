@@ -425,7 +425,7 @@ describe("the service and panel keep the house rules", () => {
     expect(s.crashes).toBe(0);
     expect(s.answered).toBe(true);
     expect(s.problem).toBe("");
-    expect(panel).toContain('actionLabel: kura.failed ? "Try again"');
+    expect(panel).toContain('actionLabel: kura.failed ? "Start it again"');
   });
 
   test("a committed path stays gone even if a stale result arrives, a failed trash restores it", () => {

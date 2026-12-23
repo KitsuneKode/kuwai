@@ -385,9 +385,9 @@ FocusScope {
                 tone: Theme.red
                 icon: "warning"
                 title: "Couldn't load your meetings"
-                detail: "Try again in a moment."
+                detail: "Nothing was changed."
                 detailLines: 3
-                action: "Try again"
+                action: "Load meetings again"
                 onActed: Meeting.loadList()
             }
             Ui.EmptyState {
@@ -504,7 +504,7 @@ FocusScope {
                 icon: "warning"
                 title: "Couldn't open this meeting"
                 detail: "It may still be saving another meeting. Try again in a moment."
-                action: "Try again"
+                action: "Open it again"
                 onActed: Meeting.show(Meeting.detailId)
             }
             Loader {

@@ -24,7 +24,7 @@ describe("Agents panel", () => {
     expect(panel).not.toMatch(/:\s*"All read"/);
     expect(panel).toContain('text: "Mark all read (" + ap.unreadN + ")"');
     expect(panel).toContain("readonly property bool unread: ap.phase === \"content\" && ap.unreadN > 0");
-    expect(panel).toContain("visible: usage || unread");
+    expect(panel).toContain("visible: (usage || unread) && !ap.crowded");
   });
   test("radii come from Theme", () => {
     expect(panel).not.toMatch(NUM_RADIUS);

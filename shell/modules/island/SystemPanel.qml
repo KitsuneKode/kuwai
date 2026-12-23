@@ -92,7 +92,7 @@ FocusScope {
     readonly property bool headerPower: true
     focus: true
     implicitWidth: Theme.panelM
-    implicitHeight: col.implicitHeight + 40
+    implicitHeight: col.implicitHeight + Theme.s4 + Theme.s5
 
     Component.onCompleted: { showDisks = showDisks || (Alerts.active.length > 0 && !!Alerts.active[0].disk); SystemStats.watch(); takeIslandTab(); if (Battery.present) Battery.readLimit(); }
     property bool showDisks: false
@@ -236,8 +236,8 @@ FocusScope {
 
     Column {
         id: col
-        x: 22; y: sys.inStrip ? Theme.s2 : 20
-        width: parent.width - 44
+        x: Theme.s4; y: sys.inStrip ? Theme.s2 : Theme.s4
+        width: parent.width - Theme.s4 * 2
         spacing: 14
 
         Item {

@@ -1,28 +1,41 @@
 import QtQuick
 import Quickshell.Widgets
 import qs.config
-import qs.components
+import qs.components.ui
 import qs.services
+import "../../services/tileMarks.mjs" as Marks
 
-ClippingRectangle {
+Item {
     id: mark
     property var entry: ({})
-    width: Theme.sp(18); height: width; radius: Math.round(width * 0.28)
-    color: Theme.platter
-    Image {
-        id: appIcon
+    readonly property var sources: NotifAdapters.iconChain(entry)
+    readonly property string sourceKey: sources.join("\n")
+    readonly property var tile: Marks.senderMark(entry && entry.app)
+    property int at: 0
+    onSourceKeyChanged: at = 0
+    width: Theme.sp(20); height: width
+
+    ClippingRectangle {
         anchors.fill: parent
-        source: Theme.mark(NotifAdapters.resolveIcon(mark.entry))
-        sourceSize: Qt.size(36, 36)
-        asynchronous: true
-        smooth: true
-        mipmap: true
+        visible: mark.at < mark.sources.length
+        radius: Math.round(width * 0.28)
+        color: "transparent"
+        Image {
+            anchors.fill: parent
+            source: Theme.mark(mark.sources[mark.at])
+            sourceSize: Qt.size(40, 40)
+            asynchronous: true
+            smooth: true
+            mipmap: true
+            onStatusChanged: if (status === Image.Error) Qt.callLater(() => mark.at++)
+        }
     }
-    Label {
-        visible: appIcon.status !== Image.Ready
-        anchors.centerIn: parent
-        text: (Array.from(String(mark.entry && mark.entry.app || "").trim())[0] || "?").toUpperCase()
-        size: Theme.tFootnote; weight: Theme.wSemibold
-        color: Theme.textSecondary
+    MarkTile {
+        anchors.fill: parent
+        visible: mark.at >= mark.sources.length
+        size: Math.round(mark.width)
+        icon: mark.tile.icon
+        letter: mark.tile.letter
+        tone: mark.tile.tone
     }
 }

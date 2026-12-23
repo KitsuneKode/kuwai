@@ -31,7 +31,7 @@ Item {
             }
             Ui.Button {
                 visible: view.state === "error"
-                text: "Try again"
+                text: "Load packs again"
                 Layout.preferredHeight: implicitHeight
                 onClicked: view.refresh()
             }
@@ -97,7 +97,7 @@ Item {
                         }
                         Ui.Button {
                             visible: !card.modelData.installed
-                            text: card.downloading ? "Downloading " + view.done + "/" + view.total : card.failed ? "Try again" : "Download"
+                            text: card.downloading ? "Downloading " + view.done + "/" + view.total : card.failed ? "Download again" : "Download"
                             enabled: card.downloading || !view.activePack
                             size: Theme.tSub
                             Layout.preferredHeight: implicitHeight

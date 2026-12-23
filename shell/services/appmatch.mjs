@@ -21,6 +21,20 @@ export function entryKeys(entry) {
     return Array.from(new Set(keys));
 }
 
+/**
+ * @template {AppEntry} E
+ * @param {string} name @param {E[]} entries @returns {E | null}
+ */
+export function entryNamed(name, entries) {
+    const said = String(name || "").trim();
+    for (const want of [said, said.replace(/\s+(desktop|app|client|browser)$/i, "")].map(norm)) {
+        if (want.length < 2) continue;
+        const hit = entries.find(e => entryKeys(e).indexOf(want) >= 0);
+        if (hit) return hit;
+    }
+    return null;
+}
+
 /** @param {TrayItem | null | undefined} item @returns {string[]} */
 export function trayKeys(item) {
     const i = item || {};

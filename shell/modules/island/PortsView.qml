@@ -283,7 +283,7 @@ FocusScope {
                 glyph: "\u{f0026}"
                 title: "Can't read listening ports"
                 detail: "The port list isn't available right now."
-                action: "Try again"
+                action: "Read ports again"
                 onActed: Ports.retry()
             }
         }

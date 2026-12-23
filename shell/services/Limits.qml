@@ -143,14 +143,12 @@ Singleton {
         return Object.values(by).sort((a, b) => a.resetsAt - b.resetsAt);
     }
     // A provider's brand mark (shell/assets/brands), "" for none.
-    readonly property string brandDir: Qt.resolvedUrl("../assets/brands")
     // The agent's colour (Theme.brandTint), the text colour when unknown.
     function tintFor(p) {
-        return Theme.brandTint[R.agentId(p && (p.driver || p.label))] || Theme.textPrimary;
+        return AgentArt.ink(p && (p.driver || p.label)) || Theme.textPrimary;
     }
     function brandFor(p) {
-        const f = R.iconOf(R.agentId(p && (p.driver || p.label)));
-        return f ? brandDir + "/" + f + ".svg" : "";
+        return AgentArt.mark(R.agentId(p && (p.driver || p.label)));
     }
     // The soonest reset among exhausted windows (ms from now, -1 if none known).
     readonly property real soonestReset: {

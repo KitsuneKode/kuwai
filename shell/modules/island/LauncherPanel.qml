@@ -705,8 +705,8 @@ FocusScope {
 
     Item {
         id: search
-        x: 20; y: 12
-        width: parent.width - 40
+        x: Theme.s4; y: 12
+        width: parent.width - Theme.s4 * 2
         height: 40
         Icon {
             id: lens
@@ -813,8 +813,8 @@ FocusScope {
     Item {
         id: pickerTabs
         visible: launcher.pickerMode
-        x: Theme.s5; y: 64
-        width: parent.width - Theme.s5 * 2
+        x: Theme.s4; y: 64
+        width: parent.width - Theme.s4 * 2
         height: launcher.tabsH
         Segmented {
             anchors.verticalCenter: parent.verticalCenter
@@ -888,7 +888,7 @@ FocusScope {
     Rectangle { x: 0; y: parent.height - launcher.footH; width: parent.width; height: 1; color: Theme.edge(0) }
     LauncherFooter {
         id: footer
-        anchors { left: parent.left; right: parent.right; leftMargin: Theme.s5; rightMargin: Theme.s5; bottom: parent.bottom; bottomMargin: Theme.s5 }
+        anchors { left: parent.left; right: parent.right; leftMargin: Theme.s4; rightMargin: Theme.s4; bottom: parent.bottom; bottomMargin: Theme.s5 }
         host: launcher
         hints: hands.hints || Modes.hints({ query: launcher.query, row: launcher.results[launcher.current] || null, onDock: launcher.onDock,
             tips: !launcher.selectable && !!launcher.tipsRow, textScale: Theme.textScale, tape: Island.calcTape.length > 0,

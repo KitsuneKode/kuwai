@@ -19,7 +19,7 @@ FocusScope {
     Accessible.name: Island.titleOf("timer")
     Accessible.description: t ? (pomo ? Timers.phaseName(pomo) : t.label) + ", " + Timers.clock(secsLeft) + (paused ? " paused" : " left") + ". Space pauses, plus adds a minute, Delete cancels" : "No timer running"
     implicitWidth: Theme.textScale > 1.4 ? Theme.panelM : Theme.panelS
-    implicitHeight: Math.min(Theme.panelMaxH, body.implicitHeight + Theme.s5 * 2)
+    implicitHeight: Math.min(Theme.panelMaxH, body.implicitHeight + Theme.s4 + Theme.s5)
 
     function act(what) {
         if (!t) return;
@@ -42,9 +42,9 @@ FocusScope {
 
     Column {
         id: body
-        x: Theme.s5
-        y: Theme.s5
-        width: tp.width - Theme.s5 * 2
+        x: Theme.s4
+        y: Theme.s4
+        width: tp.width - Theme.s4 * 2
         spacing: Theme.s4
 
         Row {

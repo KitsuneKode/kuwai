@@ -551,8 +551,8 @@ Item {
                                 size: Theme.tFootnote
                                 enabled: !Display.rescanning
                                 busy: Display.rescanning
-                                text: Display.rescanning ? "Scanning…" : "Retry"
-                                label: "Retry " + (view.modelOf(out.info.name) || out.info.name)
+                                text: Display.rescanning ? "Scanning…" : "Scan again"
+                                label: "Scan again for " + (view.modelOf(out.info.name) || out.info.name)
                                 onClicked: Display.rescan()
                             }
                         }

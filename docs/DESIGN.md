@@ -77,6 +77,14 @@ apps and brands keep their own artwork.
   graphite is settings and system, ink is the terminal and code. White on a
   tone is at least 3.5:1, and 5.5:1 in high contrast (`tile-marks.test.mjs`).
 - **An app with no icon** gets its first letter, in a colour its name picks.
+- **An agent** wears its brand tile everywhere it is named in a panel or a
+  notification: `AgentMark`, from `config/agentRegistryData.mjs` through
+  `config/AgentArt`. An agent without artwork gets a letter in its registry
+  colour. No surface keeps an icon or colour table of its own. The resting
+  notch and the rings around a mark stay flat (`AgentArt.mark`).
+- **A notification's sender** shows its app's icon, found by id, window class or
+  name; then the mark of kuwai's own surface (`tileMarks.mjs` `senderMark`: an
+  alarm, a screenshot); a letter only when there is neither.
 
 The table from row to tile is `services/tileMarks.mjs`; brand tiles come from
 `bin/kuwai-brand-tiles` in the same shape and light.
@@ -339,6 +347,14 @@ the top. `! 3000` or `kill 3000` is what listens on a port.
   `bin/kuwai-procs --end` signals only the process that was listed (pidfd and
   start time).
 
+## A panel's inset
+
+Everything in a panel starts `Theme.s4` (16) from its left and right edge: the
+title, the fields, the cards, the footer. The top is `Theme.s4` too (`Theme.s2`
+under the strip's own header) and the bottom `Theme.s5`, which clears the
+grabber. Only a full-width list may go nearer the edge, by its highlight: the
+plate hangs out so that the words in it line up with the rest.
+
 ## Interaction
 
 - Feedback surfaces (HUD) are click-through.
@@ -351,6 +367,12 @@ the top. `! 3000` or `kill 3000` is what listens on a port.
   you, the primary fill allows, a green check, a red prohibit mark or a
   tertiary clock says what happened, held in place for `Theme.copiedMs`.
   What can't be taken back is **Hold to allow**. `docs/design/APPROVALS.md`.
+- An agent's ask you can answer comes first in its list, and its buttons are on
+  screen when the panel opens, at every Text size: from 150 % the footer steps
+  aside, and a command too long to fit is cut and offers Open, never Allow.
+- A button that does something again says what: "Check again", "Read ports
+  again", "Save again". Never a bare Retry. A choice between two versions says
+  what happens to each.
 - Committing an action has four shapes, one state machine
   (`services/commit.mjs`): **tap** when something else already confirms it
   (a package install: polkit asks), **hold** (`Theme.holdMs`) for what can't

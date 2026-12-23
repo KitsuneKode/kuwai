@@ -690,20 +690,35 @@ Scope {
                                 anchors.top: head.bottom
                                 width: parent.width
                                 visible: root.failedPath !== ""
-                                height: visible ? actions.height + Theme.s2 : 0
+                                height: visible ? actions.y + actions.height : 0
                                 readonly property bool here: root.failedPath === root.activePath
                                 Label {
-                                    anchors { left: parent.left; right: actions.left; rightMargin: Theme.s2; verticalCenter: actions.verticalCenter }
+                                    id: warnTitle
+                                    anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: Theme.s2 }
                                     text: !warning.here ? "Unsaved draft · " + N.titleOf(root.failedPath.split("/").pop(), new Date())
-                                        : root.conflict ? "Changed in another editor" : "Couldn’t save this note"
+                                        : root.conflict ? "This note changed somewhere else while you were writing" : "Couldn’t save this note"
                                     size: Theme.tSub
+                                    weight: Theme.wMedium
                                     color: Theme.orange
+                                    wrapMode: Text.Wrap
+                                    maximumLineCount: 3
                                     elide: Text.ElideRight
                                 }
-                                Row {
+                                Label {
+                                    id: warnDetail
+                                    anchors { left: parent.left; right: parent.right; top: warnTitle.bottom; topMargin: Theme.s1 }
+                                    text: !warning.here ? "What you typed there isn't saved yet. View it to save it again."
+                                        : root.conflict ? "Keep mine saves what you typed over the other version. Use the other drops what you typed. The one you don't pick is gone."
+                                        : "What you typed is still here, but only until you close kuwai."
+                                    size: Theme.tFootnote
+                                    color: Theme.textSecondary
+                                    wrapMode: Text.Wrap
+                                }
+                                Flow {
                                     id: actions
-                                    anchors { top: parent.top; topMargin: Theme.s2; right: parent.right }
-                                    spacing: Theme.s1
+                                    anchors { top: warnDetail.bottom; topMargin: Theme.s2; left: parent.left; right: parent.right }
+                                    layoutDirection: Qt.RightToLeft
+                                    spacing: Theme.s2
                                     Ui.Button {
                                         visible: !warning.here
                                         text: "View draft"
@@ -714,16 +729,16 @@ Scope {
                                         visible: root.conflict
                                         enabled: root.docReady && !Notes.writing[root.activePath]
                                         kind: "quiet"
-                                        text: "Reload"
-                                        label: "Reload from disk and discard draft"
+                                        text: "Use the other"
+                                        label: "Use the other version and drop what I typed"
                                         agentConfirm: "Discard draft"
                                         onClicked: root.reloadNote()
                                     }
                                     Ui.Button {
                                         visible: warning.here
                                         enabled: root.docReady && !Notes.writing[root.activePath]
-                                        text: root.conflict ? "Overwrite" : "Retry"
-                                        label: root.conflict ? "Overwrite note with draft" : "Retry saving note"
+                                        text: root.conflict ? "Keep mine" : "Save again"
+                                        label: root.conflict ? "Keep mine and replace the other version" : "Save this note again"
                                         agentConfirm: root.conflict ? "Overwrite note" : ""
                                         onClicked: root.saveDraft(root.conflict)
                                     }

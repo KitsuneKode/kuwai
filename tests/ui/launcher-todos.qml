@@ -78,8 +78,9 @@ ShellRoot {
             t.keyClick(Qt.Key_Right);
             t.keyClick(Qt.Key_Period, Qt.ControlModifier);
             t.wait(180);
-            t.keyClick(Qt.Key_Down);
-            if (!waitFor(() => scene.activeFocusItem?.Accessible.name === "Unpin from launcher")) return "dock action unavailable";
+            const onUnpin = () => scene.activeFocusItem?.Accessible.name === "Unpin from launcher";
+            for (let i = 0; i < 8 && !onUnpin(); i++) { t.keyClick(Qt.Key_Down); t.wait(60); }
+            if (!onUnpin()) return "dock action unavailable";
             t.keyClick(Qt.Key_Return);
             if (!waitFor(() => !Settings.pending && Settings.launcherPins.length === 2)) return "unpin failed";
             if (Settings.launcherPins.includes(ids[1]) || panel.dockRow.items[1].entry.id !== ids[1]) return "wrong tile unpinned or moved";

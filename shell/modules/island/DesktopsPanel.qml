@@ -17,11 +17,12 @@ FocusScope {
     property bool lost: false
     property real nowS: Date.now() / 1000
     Timer { interval: 30000; repeat: true; running: !!dp.d && !Saver.sessionAway; onTriggered: dp.nowS = Date.now() / 1000 }
+    readonly property bool named: !!d && d.agent !== "you" && d.agent !== "mcp" && d.agent !== ""
     readonly property string who: AgentDesktops.nameOf(d)
     readonly property real chrome: head.height + foot.height + Theme.s5 * 2 + Theme.s3 * 2
     readonly property real ratio: d ? d.h / d.w : 0.625
     implicitWidth: d ? Theme.panelL : Theme.panelS
-    implicitHeight: d ? Math.min(Theme.panelMaxH, chrome + (width - Theme.s5 * 2) * ratio) : empty.implicitHeight + Theme.s5 * 2
+    implicitHeight: d ? Math.min(Theme.panelMaxH, chrome + (width - Theme.s4 * 2) * ratio) : empty.implicitHeight + Theme.s5 * 2
     Accessible.role: Accessible.Grouping
     Accessible.name: Island.titleOf("desktops")
     Accessible.description: d ? who + "'s desktop. " + hint.text : "No agent has a desktop open"
@@ -61,23 +62,38 @@ FocusScope {
         id: empty
         visible: !dp.d
         y: Theme.s5
-        x: Theme.s5
-        width: parent.width - Theme.s5 * 2
+        x: Theme.s4
+        width: parent.width - Theme.s4 * 2
         icon: "monitor-play"
         title: "No agent has a desktop open"
-        body: "Agents can open one of their own to try out apps. It keeps running while your screen is locked, and can't see or unlock yours."
+        body: "Ask an agent to try an app on its own desktop, and watch it here. It keeps running while your screen is locked, and can't see or unlock yours.\n\nFirst time? Run “kuwai mcp install claude” in a terminal (or codex)."
+        actionLabel: "Show agents"
+        onActionTriggered: Island.open("agents", Island.screen, "pointer")
     }
 
     Row {
         id: head
         visible: !!dp.d
-        x: Theme.s5
+        x: Theme.s4
         y: Theme.s5
-        width: parent.width - Theme.s5 * 2
-        spacing: Theme.s4
+        width: parent.width - Theme.s4 * 2
+        spacing: Theme.s3
+        AgentMark {
+            visible: dp.named
+            anchors.verticalCenter: parent.verticalCenter
+            agent: dp.named ? dp.d.agent : ""
+            name: dp.who
+        }
+        Ui.MarkTile {
+            visible: !dp.named
+            anchors.verticalCenter: parent.verticalCenter
+            size: Theme.sp(Theme.s5)
+            icon: "monitor-play"
+            tone: "cyan"
+        }
         Column {
             anchors.verticalCenter: parent.verticalCenter
-            width: parent.width - (pick.visible ? pick.width + parent.spacing : 0)
+            width: parent.width - Theme.sp(Theme.s5) - parent.spacing - (pick.visible ? pick.width + parent.spacing : 0)
             Label { width: parent.width; elide: Text.ElideRight; text: dp.who === "You" ? "Your extra desktop" : dp.who + "'s desktop"; size: Theme.tTitle3; weight: Theme.wSemibold }
             Label { width: parent.width; elide: Text.ElideRight; text: dp.d ? Desk.detail(dp.d, dp.nowS) : ""; size: Theme.tFootnote; color: Theme.textSecondary }
         }
@@ -97,7 +113,7 @@ FocusScope {
         visible: !!dp.d
         anchors.horizontalCenter: parent.horizontalCenter
         y: head.y + head.height + Theme.s3
-        height: Math.max(0, Math.min(dp.height - dp.chrome, (dp.width - Theme.s5 * 2) * dp.ratio))
+        height: Math.max(0, Math.min(dp.height - dp.chrome, (dp.width - Theme.s4 * 2) * dp.ratio))
         width: height / dp.ratio
         color: Theme.glassBlack
         radius: Theme.r1
@@ -154,9 +170,9 @@ FocusScope {
     Row {
         id: foot
         visible: !!dp.d
-        x: Theme.s5
+        x: Theme.s4
         y: dp.height - Theme.s5 - height
-        width: parent.width - Theme.s5 * 2
+        width: parent.width - Theme.s4 * 2
         spacing: Theme.s3
         Label {
             id: hint

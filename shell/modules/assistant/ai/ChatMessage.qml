@@ -563,7 +563,7 @@ Item {
             Behavior on opacity { NumberAnimation { duration: Theme.colorMs } }
 
             MessageAction { id: aCopy; icon: root.copied ? "check" : "copy"; tip: root.copied ? "Copied" : "Copy"; visible: root.plainText !== ""; onClicked: root.copyText() }
-            MessageAction { id: aRetry; icon: "arrow-clockwise"; tip: "Retry"; visible: !OllamaService.busyHere; onClicked: OllamaService.regenerate(root.msgIndex) }
+            MessageAction { id: aRetry; icon: "arrow-clockwise"; tip: "Answer again"; visible: !OllamaService.busyHere; onClicked: OllamaService.regenerate(root.msgIndex) }
             MessageAction { id: aFork; icon: "git-branch"; tip: "Fork from here"; visible: !OllamaService.busyHere && root.msgIndex >= 0; onClicked: OllamaService.forkAt(root.msgIndex) }
             Label {
                 text: [OllamaService.modelLabel(root.msg.model),

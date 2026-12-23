@@ -138,7 +138,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 fan: fanSpring.value
                 marks: split.agentsSummary.avatars.map(a => ({
-                    source: Kittymux.brand(a.agent),
+                    source: AgentArt.mark(a.agent),
                     edge: a.state === "needs" ? Theme.orange : a.state === "error" ? Theme.red : ""
                 }))
             }

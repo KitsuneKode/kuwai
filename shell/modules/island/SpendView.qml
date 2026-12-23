@@ -120,7 +120,7 @@ Column {
         width: sv.width
         glyph: "\u{f0026}"
         title: "Usage can't be read right now"
-        action: "Retry"
+        action: "Read usage again"
         onActed: sv.load()
     }
     Ui.EmptyState {
@@ -474,10 +474,8 @@ Column {
                                 id: plogo
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: Theme.sp(20); height: width
-                                tiled: false
                                 agent: prow.modelData.id
                                 name: prow.modelData.id === "other" ? "Other" : SR.providerName(prow.modelData.id)
-                                tint: sv.tone(prow.modelData.id)
                             }
                             Row {
                                 id: ptitleRow
@@ -557,15 +555,13 @@ Column {
                         AgentMark {
                             id: mlogo
                             anchors.verticalCenter: parent.verticalCenter
-                            width: Theme.sp(14); height: width
-                            tiled: false
+                            width: Theme.sp(20); height: width
                             agent: mrow.modelData.provider
                             name: SR.providerName(mrow.modelData.provider)
-                            tint: sv.tone(mrow.modelData.provider)
                         }
                         Label {
                             id: mname
-                            x: Theme.sp(14) + Theme.s2
+                            x: mlogo.width + Theme.s2
                             anchors.verticalCenter: parent.verticalCenter
                             width: Math.max(0, mval.x - x - Theme.s2)
                             elide: Text.ElideRight

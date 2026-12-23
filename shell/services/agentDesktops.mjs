@@ -1,9 +1,10 @@
 // @ts-check
+import { agentName } from "../config/agentRegistry.mjs";
 
 /** @typedef {{ id: string, agent: string, folder: string, net: boolean, since: number, w: number, h: number }} AgentDesktop */
 /** @typedef {{ key: number, text: string, ctrl?: boolean, alt?: boolean, shift?: boolean, meta?: boolean }} KeyPress */
 
-const NAMES = { claude: "Claude", codex: "Codex", cursor: "Cursor", gemini: "Gemini", opencode: "OpenCode", mcp: "An agent", you: "You" };
+const NAMES = { mcp: "An agent", you: "You" };
 /** @type {Record<number, string>} */
 const KEYS = {
     16777217: "Tab", 16777218: "SHIFT+Tab", 16777219: "BackSpace", 16777220: "Return", 16777221: "Return", 16777222: "Insert", 16777223: "Delete",
@@ -27,7 +28,7 @@ export function read(text) {
 /** @param {string} agent @returns {string} */
 export function nameOf(agent) {
     const a = String(agent || "mcp");
-    return /** @type {Record<string, string>} */ (NAMES)[a] || a.charAt(0).toUpperCase() + a.slice(1);
+    return /** @type {Record<string, string>} */ (NAMES)[a] || agentName(a);
 }
 
 /** @param {AgentDesktop[]} list @param {number} i @returns {string} */
