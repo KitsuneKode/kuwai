@@ -340,7 +340,7 @@ case ${1:-} in
                 [ -n "$out" ] && bad="${bad}${nl}${f}:${nl}${out}"
                 for id in $(git -C "$dev" diff -U0 "$(git -C "$STABLE" rev-parse HEAD)" "$head" -- "$f" | sed -nE 's/^-\s*id:\s*([A-Za-z_][A-Za-z0-9_]*)\s*$/\1/p' | sort -u); do
                     git -C "$dev" show "$head:$f" | grep -qE "(^|[{;([:space:]])(id:\s*$id\s*($|[;}])|(readonly\s+)?property\s+[A-Za-z_.<>]+\s+$id\s*[:;]|(const|let|var)\s+$id\b|function\s+[A-Za-z0-9_]*\s*\([^)]*\b$id\b)" && continue
-                    left=$(git -C "$dev" show "$head:$f" | sed -E 's/"([^"\\]|\\.)*"/""/g; s/'\''([^'\''\\]|\\.)*'\''/'\'''\''/g' | grep -nE "(^|[^A-Za-z0-9_.\"])$id(\.|\s*[,;)}]|$)" | grep -vE '^\s*[0-9]+:\s*//' | head -3)
+                    left=$(git -C "$dev" show "$head:$f" | sed -E 's/"([^"\\]|\\.)*"/""/g; s/'\''([^'\''\\]|\\.)*'\''/'\'''\''/g; s#(^|[[:space:]])//.*##' | grep -nE "(^|[^A-Za-z0-9_.\"])$id(\.|\s*[,;)}]|$)" | head -3)
                     [ -n "$left" ] && bad="${bad}${nl}${f} (uses id '$id', which this promote removes):${nl}${left}"
                 done
                 fin=$(git -C "$dev" diff -U0 "$(git -C "$STABLE" rev-parse HEAD)" "$head" -- "$f" | grep -E '^\+\s*(readonly\s+)?property\s+[A-Za-z_.<>]+\s+(left|right|top|bottom|horizontalCenter|verticalCenter|baseline)\s*[:;]')
