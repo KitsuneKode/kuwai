@@ -174,6 +174,31 @@ Open the launcher with **Super+A**. Select a result and press **Ctrl+.**, the Me
 
 Use **Pin to launcher** on an application for quick access. Up to eight pinned apps appear in pin order, followed by frequent apps if there is room. On the app strip, use Left and Right to select, or Alt+1 through Alt+8 to launch. Removing a pin from the strip changes the order on the next opening.
 
+### Keys in the launcher
+
+| Press | To |
+| --- | --- |
+| Hold **Alt**, then **1**–**9** | Open that result. The numbers appear on the rows while Alt is held |
+| **Ctrl+1**–**9** | Open the selected app in that workspace, or move the selected window there |
+| **Ctrl+0** | Open the selected app in an empty workspace |
+| **Ctrl+Enter** | Open another window of the app. On a calculation, pin the result to the island |
+| **Ctrl+C** | Copy the path, link, result or name, when no text is selected |
+| **Ctrl+R** | Repeat the last thing you opened from the launcher |
+| **Up** in an empty search | Bring back earlier searches. Down goes forward again |
+| **Ctrl+Up**, **Ctrl+Down** | Jump to the previous or next group of results |
+| **Ctrl+Shift+P** | Pin or unpin the app |
+| **Ctrl+Shift+A** | Give the result an alias |
+| **Ctrl+Shift+K** | Give the result a keyboard shortcut that works anywhere |
+| **Ctrl+Shift+W** | Close the selected window |
+
+An **alias** is a short word that puts one result first: give Obsidian the alias `ob`, then type `ob` and press Enter. Save an empty alias to remove it.
+
+A **shortcut** can open any app, launcher action or Settings page. If something else already uses the keys, the card says what does and asks for others. Press Delete to remove a shortcut you gave. For one of kuwai's own shortcuts, the same key opens its editor in Settings.
+
+Every kuwai shortcut is also a result. Type what it does (`move window left`) or its keys (`super+shift+p`) and press Enter to run it. **Quit Hyprland** has to be held. A shortcut that Settings can't change opens there instead of running.
+
+### To-dos
+
 | Type | Result |
 | --- | --- |
 | `todo` | Open tasks and a completed count |

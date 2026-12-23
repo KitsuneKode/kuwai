@@ -39,3 +39,24 @@ QtObject {
         expect(got).toEqual([hold, "ls ⏎ rm -rf ~ \ufffdx", "\\`[x](https://e.example)\\` and `a` \\<b>"]);
     } finally { rmSync(dir, { recursive: true, force: true }); }
 }, 25000);
+
+test.skipIf(!qml)("every module loads in Qt's own engine", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "qt-"));
+    try {
+        const named = files.map((f, i) => ({ f, as: "M" + i, first: /^export (?:async )?(?:function|const|let) (\w+)/m.exec(readFileSync(root + f, "utf8"))?.[1] })).filter(m => m.first);
+        writeFileSync(join(dir, "t.qml"), `import QtQml
+${named.map(m => `import ${JSON.stringify(root + m.f)} as ${m.as}`).join("\n")}
+QtObject {
+    property Timer later: Timer { interval: 1; running: true; onTriggered: {
+        const bad = [];
+        ${named.map(m => `try { if (${m.as}.${m.first} === undefined) bad.push(${JSON.stringify(m.f)}); } catch (e) { bad.push(${JSON.stringify(m.f)} + ": " + e); }`).join("\n        ")}
+        console.log("OUT" + JSON.stringify(bad));
+        Qt.quit();
+    } }
+}`);
+        const p = Bun.spawn([String(qml), join(dir, "t.qml")], { stderr: "pipe", stdout: "ignore", timeout: 20000,
+            env: { PATH: "/usr/bin:/bin", HOME: dir, XDG_RUNTIME_DIR: dir, LANG: "C.UTF-8", QT_QPA_PLATFORM: "offscreen", QT_FORCE_STDERR_LOGGING: "1" } });
+        const said = await new Response(p.stderr).text();
+        expect(JSON.parse(/OUT(.*)/.exec(said)?.[1] || JSON.stringify(said))).toEqual([]);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+}, 25000);

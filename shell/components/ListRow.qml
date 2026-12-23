@@ -47,10 +47,12 @@ Item {
     property bool forceStacked: Theme.textScale >= 1.5
     readonly property real sideRoom: width - textX - Theme.rowInset - (hasTrail ? trailBox.width : stateMeasure.width) - Theme.s3
     readonly property bool stacked: forceStacked || (stateText !== "" && !hasTrail && titleMeasure.width > sideRoom)
-    TextMetrics { id: titleMeasure; text: lr.title; font: titleLabel.font }
+    readonly property bool measured: stateText !== "" && !hasTrail
+    TextMetrics { id: titleMeasure; text: lr.measured ? lr.title : ""; font: titleLabel.font }
     TextMetrics { id: stateMeasure; text: lr.stateText; font: stateLabel.font }
     property real minHeight: Theme.sp(Theme.rowMin)
-    readonly property real textX: Theme.rowInset + Theme.rowMark + Theme.rowGap
+    property int markSize: Theme.rowMark
+    readonly property real textX: Theme.rowInset + markSize + Theme.rowGap
     readonly property real line: Math.max(minHeight, words.implicitHeight + Theme.s3)
     readonly property real belowHeight: belowCol.children.length && belowCol.implicitHeight > 0 ? belowCol.implicitHeight + Theme.s2 : 0
 
@@ -60,7 +62,7 @@ Item {
         id: leadBox
         x: Theme.rowInset
         y: (lr.line - height) / 2
-        width: Theme.rowMark; height: Theme.rowMark
+        width: lr.markSize; height: lr.markSize
     }
     Label {
         id: stateLabel
@@ -98,13 +100,17 @@ Item {
             color: lr.titleColor
         }
         // Stacked: the state under the title, in its colour.
-        Label {
-            visible: lr.stacked && lr.stateText !== ""
-            width: parent.width; elide: Text.ElideRight
-            text: lr.stateText
-            size: Theme.tFootnote; weight: lr.stateWeight
-            color: lr.stateColor
-            tabular: true
+        Loader {
+            active: lr.stacked && lr.stateText !== ""
+            visible: active
+            width: parent.width
+            sourceComponent: Label {
+                elide: Text.ElideRight
+                text: lr.stateText
+                size: Theme.tFootnote; weight: lr.stateWeight
+                color: lr.stateColor
+                tabular: true
+            }
         }
         Label {
             visible: lr.sub !== ""

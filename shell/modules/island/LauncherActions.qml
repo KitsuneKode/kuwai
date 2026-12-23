@@ -19,7 +19,7 @@ QtObject {
         { name: "Alarms", sub: "Set and turn off alarms · or type alarm 7am", also: "wake up", glyph: "\u{f0020}", run: () => Qt.callLater(() => Island.openCalendar("alarms")), keep: true },
         { name: "To-dos", sub: "Type todo followed by a task · saved in Notes", also: "checklist to do inbox todos tasks", glyph: "\u{f012e}", run: () => launcher.enterMode("todo "), keep: true },
         { name: "Reminders", sub: "What you asked to be told · or type remind me", also: "todo", glyph: "\u{f009e}", run: () => Qt.callLater(() => Island.openCalendar("reminders")), keep: true },
-        { name: Timers.pomo ? "Stop the pomodoro" : "Pomodoro", sub: "25 min work · 5 min break · ×4, then 15", also: "focus timer", glyph: "\u{f051f}", run: () => Timers.pomo ? Timers.stopPomo() : Timers.startPomo() },
+        { name: Timers.pomo ? "Stop the pomodoro" : "Pomodoro", was: "Pomodoro", sub: "25 min work · 5 min break · ×4, then 15", also: "focus timer", glyph: "\u{f051f}", run: () => Timers.pomo ? Timers.stopPomo() : Timers.startPomo() },
         { name: "Notes", sub: "Every note, searchable · or type note …", also: "notebook memo", glyph: "\u{f082e}", run: () => Qt.callLater(() => Notes.show("")) },
         { name: "Mission Control", sub: "Every workspace and window", also: "overview expose windows", glyph: "\u{f056e}", run: () => Qt.callLater(() => Island.overviewRequested()) },
         { name: "Meeting", sub: "Live transcript and past meetings", also: "call record transcript", glyph: "\u{f0849}", run: () => Qt.callLater(() => Meeting.openOn(Island.screen)), keep: true },

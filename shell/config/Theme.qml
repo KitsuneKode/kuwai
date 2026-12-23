@@ -123,7 +123,13 @@ Singleton {
     readonly property real recordDim: 0.5
     readonly property int rowInset: 10
     readonly property int rowMark: 30
+    readonly property int dockMark: 36
+    readonly property int assignMark: 56
     readonly property int rowGap: 12
+    readonly property real tileCorner: 0.36
+    readonly property real tileGlyph: 0.7
+    readonly property real tileLine: 0.62
+    readonly property real tileLetter: 0.54
     readonly property int rowMin: 46
     readonly property int r1: 8
     readonly property int r2: 12
@@ -176,6 +182,13 @@ Singleton {
     readonly property color activityWarning: DictationPalette.oklchHex(contrast ? 0.92 : 0.825, 0.158, 79)
     readonly property color activityCritical: DictationPalette.oklchHex(contrast ? 0.87 : 0.746, 0.172, 25)
     readonly property color redText: "#ff6961"
+    readonly property color tileInk: "#ffffff"
+    readonly property var tileTones: contrast ? tileTonesHigh : tileTonesNormal
+    readonly property var tileTonesNormal: ({ blue: "#1b84fc", cyan: "#0c92b3", teal: "#07978b", green: "#0b9c3f", amber: "#b67b0b", orange: "#db6204",
+        red: "#f1373b", pink: "#ef3e8e", purple: "#bc57f1", indigo: "#7875fe", graphite: "#84858d", ink: "#2c2d35" })
+    readonly property var tileTonesHigh: ({ blue: "#0365cb", cyan: "#04718b", teal: "#04746b", green: "#07782f", amber: "#8d5e02", orange: "#aa4b04",
+        red: "#cf0522", pink: "#c9046f", purple: "#9b31cd", indigo: "#5c51e0", graphite: "#66676f", ink: "#1b1c21" })
+    function tileTone(name) { return tileTones[name] || tileTones.graphite; }
     readonly property var dictation: Object.assign(DictationPalette.dictationPalette(accent, { done: green, warn: yellow, bad: red }), { bar: 3, barGap: 2 })
     readonly property color inkOnLight: glassBlack
 

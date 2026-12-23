@@ -193,6 +193,32 @@ write({ 'SUPER+E\t\tFiles' })
 kuwai.keys_apply()
 assert(K.read(path) ~= first and K.read(path) == kuwai.palette(true))
 assert(K.read(path):find('"text":"Files","keys":""', 1, true))
+
+local function own(lines)
+	local f = assert(io.open(dir .. '/kuwai/launch-keys.tsv', 'w'))
+	f:write(table.concat(lines, '\n'), '\n')
+	f:close()
+	kuwai.keys_apply()
+end
+local sent = {}
+rawset(hl, 'dsp', setmetatable({ event = function(data) return { event = data } end }, { __index = hl.dsp }))
+rawset(hl, 'dispatch', function(d) sent[#sent + 1] = d.event end)
+own({ 'SUPER + CTRL + ALT + 7\tapp:org.kde.dolphin\tDolphin', 'SUPER + T\taction:Notes\tNotes', 'A\tapp:kitty\tkitty',
+	'SUPER + CTRL + ALT + code:16\tapp:kitty\tkitty', 'SUPER + CTRL + ALT + 8\t$(reboot)\tBad' })
+assert(#M.own == 1 and bound('SUPER + CTRL + ALT + 7') == 1, 'a free chord opens the result; a taken, bare, repeated or malformed one is left out')
+assert(select(2, bound('SUPER + CTRL + ALT + 7')).opts.description == '[Launch|Yours] Dolphin')
+assert(K.read(path):find('"kind":"own","group":"Launch|Yours","text":"Dolphin","keys":"SUPER + CTRL + ALT + 7","target":"app:org.kde.dolphin"', 1, true))
+kuwai.run('o:1')
+assert(sent[#sent] == 'kuwai-launch:app:org.kde.dolphin')
+kuwai.run('o:9')
+own({})
+assert(#M.own == 0 and bound('SUPER + CTRL + ALT + 7') == 0, 'a key taken back is free again')
+local ran = 0
+entry('Terminal').action = function() ran = ran + 1 end
+kuwai.run('a:SUPER+T')
+kuwai.run('a:SUPER+NOPE')
+assert(ran == 1, 'a shortcut runs by its default chord, whatever its place in the list')
+
 runtime = ''
 os.remove(path)
 kuwai.keys_apply()

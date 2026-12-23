@@ -363,7 +363,7 @@ describe("tab bars, tab cycles, focus that survives", () => {
             expect(src).toContain("Theme.rowHover");
         }
         const src = surface("shell/modules/island/LauncherPanel.qml");
-        expect(src).toMatch(/onClicked: mouse => \{\s*if \(mouse.button === Qt.RightButton\)[^}]+rowMenu.popup\(\);\s*\} else launcher.run\(tile.modelData\);/);
+        expect(src).toMatch(/onClicked: mouse => \{\s*if \(mouse.button === Qt.RightButton\)[^}]+launcher\.hands\.menu\.openFor\(row\);\s*\} else launcher.run\(tile.modelData\);/);
         expect(src).toContain("launcher.run(launcher.results[launcher.current])");
     });
 });

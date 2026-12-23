@@ -130,18 +130,34 @@ export function groupsOf(entries, filter) {
         .map(g => ({ group: g, items: by[g].map(x => x.e) }));
 }
 
+/** @type {Map<string, string[]>} */
+const DRAWN = new Map();
+
+const CAPS = /** @type {Record<string, string>} */ ({ SUPER: "Super", CTRL: "Ctrl", CONTROL: "Ctrl", ALT: "Alt", SHIFT: "Shift",
+    RETURN: "↵", ESCAPE: "esc", DELETE: "Del", BACKSPACE: "⌫", TAB: "Tab", SPACE: "Space", LEFT: "←", RIGHT: "→", UP: "↑", DOWN: "↓",
+    GRAVE: "`", SLASH: "/", BACKSLASH: "\\", COMMA: ",", PERIOD: ".", EQUAL: "=", MINUS: "−", BRACKETLEFT: "[", BRACKETRIGHT: "]",
+    SEMICOLON: ";", APOSTROPHE: "'", PRIOR: "PgUp", NEXT: "PgDn", PRINT: "PrtSc" });
+
+const CAP_LABELS = /** @type {Record<string, string>} */ ({ "super": "Super", meta: "Super", cmd: "Super", win: "Super", "⌘": "Super",
+    ctrl: "Ctrl", control: "Ctrl", "⌃": "Ctrl", "^": "Ctrl", shift: "Shift", "⇧": "Shift", alt: "Alt", option: "Alt", "⌥": "Alt",
+    esc: "Esc", escape: "Esc", "⎋": "Esc", enter: "↵", "return": "↵", "↩": "↵", tab: "Tab", "⇥": "Tab",
+    backspace: "⌫", "delete": "Del", del: "Del", "⌦": "Del", up: "↑", down: "↓", left: "←", right: "→", space: "Space" });
+
+/** @param {string} text @returns {string} */
+export function capLabel(text) { return CAP_LABELS[String(text).toLowerCase()] || text; }
+
 /**
  * A chord as caps to draw: "SUPER + SHIFT + code:10" → Super, Shift, 1.
  * @param {string | undefined} keys @returns {string[]}
  */
 export function caps(keys) {
-    const names = /** @type {Record<string, string>} */ ({ SUPER: "Super", CTRL: "Ctrl", CONTROL: "Ctrl", ALT: "Alt", SHIFT: "Shift",
-        RETURN: "↵", ESCAPE: "esc", DELETE: "Del", BACKSPACE: "⌫", TAB: "Tab", SPACE: "Space", LEFT: "←", RIGHT: "→", UP: "↑", DOWN: "↓",
-        GRAVE: "`", SLASH: "/", BACKSLASH: "\\", COMMA: ",", PERIOD: ".", EQUAL: "=", MINUS: "−", BRACKETLEFT: "[", BRACKETRIGHT: "]",
-        SEMICOLON: ";", APOSTROPHE: "'", PRIOR: "PgUp", NEXT: "PgDn", PRINT: "PrtSc" });
-    return String(keys || "").split("+").map(k => k.trim()).filter(k => k).map(k => {
+    const known = DRAWN.get(keys || "");
+    if (known) return known;
+    const out = String(keys || "").split("+").map(k => k.trim()).filter(k => k).map(k => {
         const code = /^code:(\d+)$/i.exec(k);
         if (code && Number(code[1]) >= 10 && Number(code[1]) <= 19) return String((Number(code[1]) - 9) % 10);
-        return names[k.toUpperCase()] || (k.length === 1 ? k.toUpperCase() : k);
+        return CAPS[k.toUpperCase()] || (k.length === 1 ? k.toUpperCase() : k);
     });
+    DRAWN.set(keys || "", out);
+    return out;
 }

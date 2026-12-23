@@ -163,8 +163,8 @@ FocusScope {
         if (e.kind === "more") { keepMore = true; wsOpen = !wsOpen; return; }
         if (!runnable) return;
         Island.close();
-        // Over Hyprland's socket (no process); ids are kuwai's own: b12, f:name, m:name.
-        if (/^(b\d+|[fm]:[A-Za-z0-9_]+)$/.test(e.id)) Hyprland.dispatch("kuwai.run('" + e.id + "')");
+        // Over Hyprland's socket (no process); ids are kuwai's own: b12, o:3, f:name, m:name.
+        if (/^(b\d+|o:\d+|[fm]:[A-Za-z0-9_]+)$/.test(e.id)) Hyprland.dispatch("kuwai.run('" + e.id + "')");
     }
     function canEdit(e) { return !!e && !e.header && e.kind === "bind" && !e.fixed && runnable; }
     function edit(e) { if (canEdit(e)) Island.openShortcuts(e.text); }

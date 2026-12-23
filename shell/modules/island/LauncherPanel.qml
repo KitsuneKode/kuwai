@@ -18,7 +18,10 @@ import "../../services/readline.mjs" as Readline
 import "../../services/symbols.mjs" as Symbols
 import "../../services/kuraClient.mjs" as K
 import "../../services/launcherSearch.mjs" as WebSearch
+import "../../services/tileMarks.mjs" as Marks
+import "../../services/shortcutMeta.mjs" as SM
 import "launcherModes.mjs" as Modes
+import "launcher/launcherKeys.mjs" as LK
 import "launcher"
 
 FocusScope {
@@ -32,6 +35,7 @@ FocusScope {
         sources.fileSoon.stop(); sources.qalcSoon.stop(); sources.pkgSoon.stop(); sources.extSoon.stop(); sources.procSoon.stop();
         if (holdPill) holdPill.end();
         holdForce = false;
+        hands.reset();
     }
     readonly property bool todoMode: /^\s*todos?(?:\s|$)/i.test(query)
     LauncherTodos { id: todos; owner: launcher }
@@ -44,7 +48,7 @@ FocusScope {
             const first = next && next.key === it.key;
             const status = it.word || "Working";
             const model = String(thread.model || hook.model || pane.model || "").slice(0, 96);
-            return { kind: "task", key: it.key, priority: !!first, name: it.title || project || it.agent,
+            return { kind: "task", key: it.key, agent: it.agent, priority: !!first, name: it.title || project || it.agent,
                 sub: [status, project, it.agent, model].filter(Boolean).join(" · "), glyph: "\u{f0e7b}",
                 also: "agent task project " + model.replace(/(\d)[-_](\d)/g, "$1.$2") + (first ? " return resume next away attention" : "") };
         });
@@ -76,6 +80,7 @@ FocusScope {
         const wantFiles = !/^\s*todos?(?:\s|$)/i.test(query) && (Modes.searchesFiles(query) || !!kuraAsk) && !webBang;
         if (!wantFiles || query.trim() === "" || fileAsk.length < 2) { fileHits = []; fileFor = ""; }
         if (!recalling) tapeSel = -1;
+        hands.searchAt = -1;
         if (wantFiles) sources.fileSoon.restart(); else sources.fileSoon.stop();
         if (hasQalc && !calcHit && Calc.looksLikeMath(calcQuery)) sources.qalcSoon.restart();
         else { sources.qalcSoon.stop(); qalcOut = ""; qalcFor = ""; }
@@ -152,6 +157,7 @@ FocusScope {
     readonly property var have: Island.launcherHave
     Component.onCompleted: Island.ensureLauncherCaps()
     readonly property var actions: launcherActions.list
+    readonly property alias hands: hands
     LauncherSources {
         id: sources
         launcher: launcher
@@ -161,27 +167,14 @@ FocusScope {
         launcher: launcher
     }
 
-    readonly property string fxPath: (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache") + "/kuwai/fx.json"
-    property var fx: null
-    FileView {
-        id: fxFile
-        path: launcher.fxPath
-        printErrors: false
-        watchChanges: true
-        onFileChanged: reload()
-        onLoaded: { try { const d = JSON.parse(text()); if (d && d.rates) launcher.fx = { time: (d.time_last_update_unix || 0) * 1000, rates: d.rates }; } catch (e) {} }
-    }
-    Process {
-        id: fxFetch
-        command: ["sh", "-c", "mkdir -p \"$(dirname \"$1\")\" && curl -sf --max-time 6 --max-filesize 512K --proto =https https://open.er-api.com/v6/latest/USD -o \"$1.tmp\" && mv -f \"$1.tmp\" \"$1\"", "sh", launcher.fxPath]
-    }
     readonly property var calcHit: {
-        const h = Calc.evaluate(calcQuery, fx);
-        if (h && (h.pending || h.rates) && (!fx || Date.now() - fx.time > 12 * 3600 * 1000) && !fxFetch.running)
-            Qt.callLater(() => { fxFetch.running = true; });
+        const h = Calc.evaluate(calcQuery, sources.fx);
+        if (h && (h.pending || h.rates) && (!sources.fx || Date.now() - sources.fx.time > 12 * 3600 * 1000) && !sources.fetching)
+            Qt.callLater(() => { sources.fetching = true; });
         return h;
     }
     readonly property bool hasQalc: Island.launcherHasQalc
+    readonly property var bindRows: KeyBinds.index.map(x => LK.bindRow(x.e))
     property string qalcFor: ""
     property string qalcOut: ""
     readonly property string mode: Modes.modeOf(query)
@@ -303,23 +296,6 @@ FocusScope {
     function copyPath(r) { Quickshell.execDetached(["wl-copy", "--", r.path]); Island.close(); }
     function kuraFolder(r) { if (r.onDisk) Kura.reveal(r.hit); }
     function kuraCopy(r) { if (r.onDisk) Kura.copyPath(r.hit); else Kura.copyText(r.hit); Island.close(); }
-    property var iconMemo: ({})
-    function procIcon(p) {
-        const logo = ProcRows.logo(ProcRows.title(p)) || ProcRows.logo(p.exe || p.name);
-        if (logo) return String(Qt.resolvedUrl("../../assets/" + logo));
-        for (const k of ProcRows.iconKeys(p)) {
-            if (!(k in iconMemo)) {
-                const e = DesktopEntries.heuristicLookup(k);
-                iconMemo[k] = e && e.icon && ProcRows.sameApp(AppMatch.entryKeys(e), k) ? e.icon : NotifAdapters.iconSource(k.toLowerCase()) ? k.toLowerCase() : "";
-            }
-            if (iconMemo[k]) return iconMemo[k];
-        }
-        return "";
-    }
-    function procRow(p) {
-        return { kind: "proc", proc: p, name: ProcRows.title(p), sub: ProcRows.sub(p), icon: procIcon(p), mark: ProcRows.mark(p), end: ProcRows.endKind(p) };
-    }
-
     readonly property var timerRow: {
         const m = /^(?:timer\s+)?(\d+(?:\.\d+)?\s*(?:h|hr|hours?|m|min|mins|minutes?|s|sec|secs|seconds?)(?:\s*\d+\s*(?:m|min|s|sec))?|\d+:\d{2})(?:\s+(.+))?$/i.exec(query.trim());
         if (!m) { const t = /^timer\s+(\d+)(?:\s+(.+))?$/i.exec(query.trim()); if (!t) return null; return { secs: +t[1] * 60, name: t[2] || "" }; }
@@ -383,6 +359,7 @@ FocusScope {
             section("Modes", modes.filter(hit).map(m => ({ kind: "mode", name: m.name, sub: m.sub + "  ·  " + m.prefix.trim(), glyph: m.glyph, prefix: m.prefix })));
             section("Run", actions.filter(hit).map(a => ({ kind: "action", action: a, name: a.name, sub: a.sub, glyph: a.glyph, mark: a.mark, brand: a.brand })));
             section("Settings", Modes.settingsJumps(n).map(launcher.jumpRow));
+            section("Keyboard shortcuts", n ? SM.searchIndex(KeyBinds.index, n).map(x => LK.bindRow(x.e)) : bindRows);
             return out;
         }
         if (pkgMode) {
@@ -412,8 +389,8 @@ FocusScope {
             else if (!procHits.length) out.push({ kind: "tips", name: "", prefix: "! ", sub: "", tips: ["! zen", "! 3000", "! node"] });
             else {
                 const parts = ProcRows.split(procHits);
-                section(port ? "Listening on " + n.replace(/^:/, "") : n ? "Yours" : "Using the most", parts.yours.map(launcher.procRow));
-                section("System", parts.system.map(launcher.procRow));
+                section(port ? "Listening on " + n.replace(/^:/, "") : n ? "Yours" : "Using the most", parts.yours.map(sources.procRow));
+                section("System", parts.system.map(sources.procRow));
             }
             return out;
         }
@@ -488,7 +465,12 @@ FocusScope {
             const lead = a.power && power.indexOf(a.power) >= 0 ? launcher.powerLead - power.indexOf(a.power) : 0;
             if (m || lead) actHit.push({ kind: "action", action: a, name: a.name, pos: m ? m.pos : [], sub: a.sub, glyph: a.glyph, mark: a.mark, brand: a.brand, lead: lead, rank: (m ? AppMatch.blendFrecency(m.score * 0.9, frecency(launcher.actionKey(a)), 35) : 0) + lead });
         }
-        const all = [...appsHit, ...winHit, ...actHit];
+        const found = q.length < 2 ? [] : SM.searchIndex(KeyBinds.index, q, Modes.isChord(q) ? 0 : SM.chordQuery(q) ? 280 : appsHit.length || winHit.length || actHit.length ? 550 : 280);
+        const bindHit = found.slice(0, 12).map(x => Object.assign(LK.bindRow(x.e), { score: x.score, rank: AppMatch.blendFrecency(x.score * 0.85, frecency("bind:" + x.e.aid), 35) }));
+        if (Modes.isChord(q)) section("Keyboard shortcuts", bindHit.slice(0, 8));
+        const known = hands.aliases.find(a => a.alias === q);
+        const named = known ? hands.rowFor(known.target) : null;
+        const all = [...appsHit, ...winHit, ...actHit, ...(Modes.isChord(q) ? [] : bindHit.filter(r => r.score >= 800))];
         const bestRank = all.reduce((b, r) => Math.max(b, r.rank - (r.lead || 0)), 0);
         const keep = r => r.lead > 0 || r.rank - (r.lead || 0) >= bestRank * 0.35;
         const by = rows => rows.filter(keep).sort((a, b) => b.rank - a.rank);
@@ -498,19 +480,23 @@ FocusScope {
         if (alarmRow) section("Alarm", [{ kind: "alarm", name: "Alarm " + (Dates.dayOffset(alarmRow.at) === 0 ? Dates.time(alarmRow.at) : Dates.weekdayTime(alarmRow.at)) + (alarmRow.label !== "Alarm" ? " · " + alarmRow.label : ""), sub: Alarms.canWake ? "Wakes the laptop if it's asleep" : "Rings when the laptop is awake (Settings → Reminders & Alarms to wake it)", glyph: "\u{f0020}" }]);
         if (noteText) section("Note", [{ kind: "note", name: "Note “" + noteText + "”", sub: "Added to " + Notes.file.replace(Quickshell.env("HOME"), "~"), glyph: "\u{f0219}", text: noteText }]);
         if (pomoRow) section("Focus", [{ kind: "pomo", name: Timers.pomo ? "Stop the pomodoro" : "Start a pomodoro", sub: "25 min work · 5 min break · ×4, then 15", glyph: "\u{f13ab}" }]);
-        const top = topHit(q, all);
+        const topTarget = LK.targetOf(named);
+        const top = topTarget ? all.find(r => LK.targetOf(r) === topTarget) || named : topHit(q, all);
         if (top) section("Top hit", [top]);
         if (!resume && q.length >= 2) section("Tasks", tasks.filter(t => Modes.commandMatch(q, t.name, t.sub, t.also)).slice(0, 4));
         section("Applications", by(appsHit).filter(r => r !== top).slice(0, 8));
         section("Windows", by(winHit).filter(r => r !== top).slice(0, 5));
-        section("Actions", by(actHit).filter(r => r !== top).slice(0, 4));
+        const acts = by(actHit).filter(r => r !== top).slice(0, 4);
+        section("Actions", acts);
+        const shownAids = [top, ...acts].map(r => r && r.kind === "action" ? Marks.actionAid(r.action) : "");
+        if (!Modes.isChord(q)) section("Keyboard shortcuts", bindHit.filter(r => r !== top && shownAids.indexOf(r.aid) < 0).slice(0, top && top.kind !== "bind" ? 3 : 5));
         section("Files", fileRows);
         if (q.length >= 3) {
             const jumps = Modes.settingsJumps(q).map(launcher.jumpRow);
             const pages = SettingsIndex.search(q).filter(x => !jumps.some(j => j.page === x.id)).map(x => ({ kind: "setting", name: x.label, sub: "Settings", glyph: x.glyph, page: x.id }));
             section("Settings", jumps.concat(pages).slice(0, 3));
         }
-        if (!calcRow && !timerRow && !remindRow && !alarmRow && !noteText && !pomoRow && !appsHit.length && /^[\w.+-]{2,}$/.test(query.trim())) section("Install", [{ kind: "findpkg", name: "Find “" + query.trim() + "” to install", sub: "Arch, AUR and Flatpak", glyph: "\u{f03d7}" }]);
+        if (!calcRow && !timerRow && !remindRow && !alarmRow && !noteText && !pomoRow && !appsHit.length && !Modes.isChord(q) && /^[\w.+-]{2,}$/.test(query.trim())) section("Install", [{ kind: "findpkg", name: "Find “" + query.trim() + "” to install", sub: "Arch, AUR and Flatpak", glyph: "\u{f03d7}" }]);
         if (!calcRow && !timerRow && !remindRow && !alarmRow && !noteText && !pomoRow && webHit) section("Web", [{ kind: "web", name: webHit.title, sub: webHit.label, url: webHit.url, glyph: "\u{f059f}" }]);
         return out;
     }
@@ -538,6 +524,7 @@ FocusScope {
     readonly property var dockRow: results.find(r => r.kind === "dock") || null
     readonly property bool onDock: !!results[current] && results[current].kind === "dock"
     onDockRowChanged: dockSel = 0
+    readonly property int firstRow: results.findIndex(r => launcher.isRow(r))
     readonly property int selectable: results.filter(r => launcher.isRow(r)).length
     readonly property var tipsRow: results.find(r => r.kind === "tips" && r.tips && r.tips.length > 0) || null
     property int tipSel: -1
@@ -612,13 +599,14 @@ FocusScope {
         if (footer.quick) { footer.openQuick(); return; }
         if (current < 0 || !isRow(results[current])) return;
         reveal();
-        const it = list.itemAtIndex(current);
-        if (it?.menu?.enabled) it.menu.popup();
+        hands.menu.openFor(list.itemAtIndex(current));
     }
     function run(r) {
         if (!r) return;
         if (r.kind.startsWith("todo")) { todos.run(r); return; }
         if (r.kind.startsWith("vault")) { runVault(r, false, false); return; }
+        hands.note(r);
+        if (r.kind === "bind") { hands.runBind(r, false); return; }
         if (r.kind === "agentModel") { agentHere("devin", r.id); return; }
         if (r.kind === "task") { returnToTask(r.key); return; }
         if (r.kind === "ext") {
@@ -676,8 +664,7 @@ FocusScope {
         } else if (r.kind === "web") {
             if (r.url && Links.safeLink(r.url)) Apps.open(r.url);
         } else if (r.kind === "window") {
-            const addr = String(r.toplevel && r.toplevel.address || "").replace(/^0x/i, "");
-            if (/^[0-9a-fA-F]+$/.test(addr)) Hyprland.dispatch("hl.dsp.focus({window = 'address:0x" + addr + "'})");
+            hands.focusWindow(r);
         } else if (r.kind === "action") {
             used(launcher.actionKey(r.action));
             if (!r.action.keep) Island.close();
@@ -772,6 +759,7 @@ FocusScope {
                     if (it) { launcher.run(it); event.accepted = true; return; }
                 }
                 if (launcher.calcMode && launcher.calcKeys(event)) { event.accepted = true; return; }
+                if (hands.press(event)) { event.accepted = true; return; }
                 const tab = Nav.tabStep(k, event.modifiers);
                 if (launcher.pickerMode && (tab || (alt && k >= Qt.Key_1 && k <= Qt.Key_3))) {
                     launcher.pickTabTo(tab === "next" ? Modes.stepPicker(launcher.pickTab, 1) : tab === "previous" ? Modes.stepPicker(launcher.pickTab, -1) : Modes.PICKER_TABS[k - Qt.Key_1].id);
@@ -785,7 +773,7 @@ FocusScope {
                 else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && launcher.mode === "vault") {
                     if (!event.isAutoRepeat) launcher.runVault(launcher.results[launcher.current], ctrl, alt);
                 }
-                else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && Modes.commitOf(launcher.results[launcher.current]) === "hold" && launcher.results[launcher.current].kind === "pkg") {
+                else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && Modes.commitOf(launcher.results[launcher.current]) === "hold" && ["pkg", "bind"].includes(launcher.results[launcher.current].kind)) {
                     if (!event.isAutoRepeat && launcher.holdPill) launcher.holdPill.begin();
                 }
                 else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && launcher.results[launcher.current] && launcher.results[launcher.current].kind === "proc") {
@@ -807,7 +795,9 @@ FocusScope {
                 else return;
                 event.accepted = true;
             }
+            onActiveFocusChanged: if (!activeFocus) hands.numbers = false; else hands.assigning = null
             Keys.onReleased: event => {
+                if (event.key === Qt.Key_Alt) hands.numbers = false;
                 if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !event.isAutoRepeat && launcher.holdPill) launcher.holdPill.end();
             }
             Label {
@@ -838,6 +828,7 @@ FocusScope {
 
     ListView {
         id: list
+        visible: !hands.choosing
         x: 8; y: 64 + launcher.tabsH
         width: parent.width - 16
         height: launcher.maxRows * launcher.rowH - launcher.tabsH
@@ -852,6 +843,7 @@ FocusScope {
         property Item selRow: null
         FluidHighlight {
             parent: list.contentItem
+            z: -1
             target: list.selRow && list.selRow.lit ? list.selRow : null
             instant: true
             inset: 2
@@ -869,6 +861,13 @@ FocusScope {
             size: Theme.tBody
             color: Theme.textTertiary
         }
+    }
+    LauncherHands {
+        id: hands
+        anchors.fill: list
+        host: launcher
+        view: list
+        input: field
     }
     ScrollFade { flickable: list }
     ScrollHint { flickable: list; inside: true }
@@ -891,7 +890,8 @@ FocusScope {
         id: footer
         anchors { left: parent.left; right: parent.right; leftMargin: Theme.s5; rightMargin: Theme.s5; bottom: parent.bottom; bottomMargin: Theme.s5 }
         host: launcher
-        hints: Modes.hints({ query: launcher.query, row: launcher.results[launcher.current] || null, onDock: launcher.onDock,
-            tips: !launcher.selectable && !!launcher.tipsRow, textScale: Theme.textScale, tape: Island.calcTape.length > 0 })
+        hints: hands.hints || Modes.hints({ query: launcher.query, row: launcher.results[launcher.current] || null, onDock: launcher.onDock,
+            tips: !launcher.selectable && !!launcher.tipsRow, textScale: Theme.textScale, tape: Island.calcTape.length > 0,
+            held: hands.numbers, numbers: launcher.selectable > 1, last: launcher.query === "" && !!hands.last })
     }
 }

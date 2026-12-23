@@ -26,7 +26,25 @@ STYLE = {
     "kiro": ("#9046FF", "#FFFFFF"),
     "pi": ("#141416", "#FFFFFF"),
     "fx": ("#0B0B0D", "#FFFFFF"),
+    "amp": ("#141416", "#FFFFFF"),
+    "goose": ("#141416", "#FFFFFF"),
+    "mistralvibe": ("#FA520F", "#FFFFFF"),
+    "junie": ("#141416", "#FFFFFF"),
+    "kilo": ("#141416", "#FFFFFF"),
+    "auggie": ("#141416", "#FFFFFF"),
+    "factorydroid": ("#141416", "#FFFFFF"),
+    "kittymux": ("#2E7DE9", "#FFFFFF"),
+    "shazam": ("#0A84FF", "#FFFFFF"),
 }
+CORNER, BEND = 36, 0.73
+
+
+def outline(inset=0.0):
+    a, b, r = inset, 100 - inset, CORNER - inset
+    k = r * (1 - BEND)
+    return (f"M{a + r:g} {a:g}H{b - r:g}C{b - k:g} {a:g} {b:g} {a + k:g} {b:g} {a + r:g}V{b - r:g}"
+            f"C{b:g} {b - k:g} {b - k:g} {b:g} {b - r:g} {b:g}H{a + r:g}C{a + k:g} {b:g} {a:g} {b - k:g} {a:g} {b - r:g}"
+            f"V{a + r:g}C{a:g} {a + k:g} {a + k:g} {a:g} {a + r:g} {a:g}Z")
 
 
 def tile(name, bg, fg):
@@ -38,9 +56,14 @@ def tile(name, bg, fg):
     inner = re.sub(r'\s(fill|stroke)="(?!none)[^"]*"', "", inner)
     s = 58 / max(w, h)
     tx, ty = 50 - (x + w / 2) * s, 50 - (y + h / 2) * s
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
-            f'<rect width="100" height="100" rx="23" fill="{bg}"/>'
-            f'<rect x="0.5" y="0.5" width="99" height="99" rx="22.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.12"/>'
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs>'
+            '<linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/>'
+            '<stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset=".46" stop-color="#000" stop-opacity="0"/>'
+            '<stop offset="1" stop-color="#000" stop-opacity=".13"/></linearGradient>'
+            '<linearGradient id="r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".5"/>'
+            '<stop offset=".42" stop-color="#fff" stop-opacity=".13"/><stop offset="1" stop-color="#fff" stop-opacity=".13"/></linearGradient></defs>'
+            f'<path d="{outline()}" fill="{bg}"/><path d="{outline()}" fill="url(#g)"/>'
+            f'<path d="{outline(1.5)}" fill="none" stroke="url(#r)" stroke-width="3"/>'
             f'<g fill="{fg}" fill-rule="evenodd" transform="translate({tx:.3f} {ty:.3f}) scale({s:.5f})">{inner.strip()}</g></svg>\n')
 
 

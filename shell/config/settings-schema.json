@@ -245,6 +245,21 @@
       "restartScope": "live"
     },
     {
+      "key": "launcherAliases",
+      "type": "array",
+      "default": [],
+      "items": "string",
+      "maxItems": 100,
+      "maxLength": 512,
+      "section": "keyboard",
+      "label": "Launcher aliases",
+      "detail": "Use Actions on a launcher result to give it a short name",
+      "group": "",
+      "searchTerms": "launcher alias short name",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
       "key": "favoriteThemes",
       "type": "array",
       "default": [],

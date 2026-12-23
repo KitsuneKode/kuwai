@@ -2,15 +2,19 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import qs.config
 import "keychord.mjs" as KC
+import "shortcutMeta.mjs" as SM
 
 Singleton {
     id: root
 
     property var entries: []
+    property var own: []
     property var live: []
+    readonly property var index: SM.indexOf(entries)
     property string replaced: ""
     property bool loaded: false
     property bool failed: false
@@ -36,6 +40,10 @@ Singleton {
         return fallback === undefined ? String(aid || "") : String(fallback);
     }
     function capsFor(aid, fallback) { return KC.caps(keysFor(aid, fallback)); }
+    function ownFor(target) { return own.find(o => o.target === target) || null; }
+    function runBind(aid) {
+        if (/^[A-Z0-9_:+]{1,80}$/.test(String(aid || ""))) Hyprland.dispatch("kuwai.run('a:" + aid + "')");
+    }
     function chordFor(aid, fallback) { return capsFor(aid, fallback).join("+"); }
     function takePalette(text) {
         if (pinned) return false;
@@ -43,6 +51,7 @@ Singleton {
         try { got = JSON.parse(text); } catch (e) { return false; }
         if (!Array.isArray(got)) return false;
         entries = got.filter(e => e && e.kind === "bind" && e.aid);
+        own = got.filter(e => e && e.kind === "own" && e.target);
         failed = false;
         loaded = true;
         return true;

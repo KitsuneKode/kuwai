@@ -171,3 +171,44 @@ def test_lock_during_capture_discards_pixels(tmp_path):
     subprocess.run([BIN.with_name("kuwai-shot"), "all"], env=env, timeout=5, check=True)
     assert (tmp_path / "kuwai/locked-test").exists()
     assert not list(tmp_path.rglob("*.png")) and not (tmp_path / "copied").exists()
+
+
+def given(tmp_path):
+    return json.loads(run(tmp_path, "given", "--json").stdout)
+
+
+def test_a_launcher_result_gets_and_loses_its_own_chord(tmp_path):
+    assert given(tmp_path) == {}
+    assert run(tmp_path, "give", "SUPER + CTRL + ALT + 7", "app:org.kde.dolphin", "Dolphin").returncode == 0
+    f = tmp_path / "kuwai" / "launch-keys.tsv"
+    assert f.read_text() == "SUPER + CTRL + ALT + 7\tapp:org.kde.dolphin\tDolphin\n"
+    assert stat.S_IMODE(f.stat().st_mode) == 0o600
+    assert run(tmp_path, "give", "SUPER + F12", "app:org.kde.dolphin", "Dolphin").returncode == 0
+    assert given(tmp_path) == {"app:org.kde.dolphin": {"keys": "SUPER + F12", "text": "Dolphin"}}
+    assert run(tmp_path, "take", "app:org.kde.dolphin").returncode == 0
+    assert given(tmp_path) == {}
+    assert listed(tmp_path) == {}
+
+
+def test_a_chord_in_use_or_malformed_is_never_given(tmp_path):
+    (tmp_path / "kuwai").mkdir()
+    (tmp_path / "kuwai" / "palette.json").write_text(json.dumps([
+        {"kind": "bind", "aid": "SUPER+E", "keys": "SUPER + E", "text": "Files"},
+        {"kind": "bind", "aid": "SUPER+L", "keys": "SUPER + L", "text": "Lock"},
+        {"kind": "bind", "aid": "F10", "keys": "F10", "text": "Talk", "fixed": True}]))
+    assert run(tmp_path, "give", "SUPER + F12", "action:Notes", "Notes").returncode == 0
+    for args, why in ((["SUPER + E", "app:kitty", "kitty"], "taken by Files"), (["SUPER + L", "app:kitty", "kitty"], "Lock"),
+                      (["F10", "app:kitty", "kitty"], "hold"), (["SUPER + F12", "app:kitty", "kitty"], "already opens"),
+                      (["K", "app:kitty", "kitty"], "not a chord"), (["SUPER + F11", "$(reboot)", "x"], "not something"),
+                      (["SUPER + F11", "app:a\tb", "x"], "not something")):
+        r = run(tmp_path, "give", *args)
+        assert r.returncode == 2 and why in r.stderr, (args, r.stderr)
+    assert list(given(tmp_path)) == ["action:Notes"]
+
+
+def test_a_chord_an_action_left_can_be_given(tmp_path):
+    (tmp_path / "kuwai").mkdir()
+    (tmp_path / "kuwai" / "palette.json").write_text(json.dumps([{"kind": "bind", "aid": "SUPER+E", "keys": "SUPER + E", "text": "Files"}]))
+    assert run(tmp_path, "set", "SUPER+E", "SUPER + CTRL + E", "Files").returncode == 0
+    assert run(tmp_path, "give", "SUPER + CTRL + E", "app:kitty", "kitty").returncode == 2
+    assert run(tmp_path, "give", "SUPER + E", "app:kitty", "kitty").returncode == 0
