@@ -483,7 +483,8 @@ export function bars(history) {
 /** @param {number} ms @returns {string} */
 export function clock(ms) {
     const s = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
-    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, tail = ':' + String(s % 60).padStart(2, '0');
+    return h > 0 ? h + ':' + String(m).padStart(2, '0') + tail : m + tail;
 }
 
 export const PRESS_MS = 1500;

@@ -119,6 +119,7 @@ describe('what it says', () => {
   test('the clock', () => {
     expect(D.clock(0)).toBe('0:00');
     expect(D.clock(65400)).toBe('1:05');
+    expect(D.clock(4512000)).toBe('1:15:12');
   });
 });
 
