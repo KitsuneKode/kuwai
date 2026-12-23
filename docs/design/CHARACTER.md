@@ -79,8 +79,23 @@ reduced motion or the power saver it is a still pose that fades.
 Where it differs from the concept boards: a cut-short move settles on
 `springModerate` (the boards name `springFast`, but their own +40 and +100 ms
 pictures match the slower one); the feelers stretch to stay on the lip in the poses
-where the boards draw them shorter; the finisher holds its last pose 0.4 s before leaving.
+where the boards draw them shorter; the finisher holds its last pose 0.4 s before leaving;
+and in the notch a hairline of the notch's own colour runs around the wings, because
+white wings vanish over a bright wallpaper without it.
 
 ## Cost
 
-COST
+Measured on 2026-12-23 in the sandbox session on the integrated GPU (2560 × 1440 at
+2×, 60 Hz), on a busy machine:
+
+| | Frames | Shell CPU time |
+|---|---|---|
+| A peek arrives and settles | 16 | 0.06 to 0.14 s |
+| It hangs there | 0 | none |
+| It leaves | 6 | in the peek's |
+| The finisher, all of it | 80 | 0.34 to 0.62 s |
+| Gone | 0 | none, nothing is loaded |
+
+A frame took under 1 ms to draw at the median and 1 ms at the 95th percentile. The
+frames were counted before the outline was added; the higher CPU figures are with it,
+at a load of 37.
