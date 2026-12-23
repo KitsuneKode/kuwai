@@ -507,6 +507,36 @@ def png_content(data):
     return {"type": "image", "data": base64.b64encode(data).decode("ascii"), "mimeType": "image/png"}
 
 
+def selection():
+    try:
+        result = subprocess.run(["/usr/bin/wl-paste", "--primary", "--no-newline", "--type", "text"],
+                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=2)
+        if not result.returncode and 0 < len(result.stdout) <= 8192 and b"\0" not in result.stdout:
+            return result.stdout.decode()
+    except (OSError, UnicodeError, subprocess.TimeoutExpired):
+        pass
+    raise DesktopError("no_selection", "Select up to 8 KB of plain text first.")
+
+
+def start_agent(env, name, network):
+    from kuwai_agent_registry import AGENTS
+    agent = next(a for a in AGENTS if a["id"] == name)
+    exe = next((Path("/usr/bin") / cmd for cmd in agent["commands"] if os.access(Path("/usr/bin") / cmd, os.X_OK)), None)
+    if not exe:
+        raise DesktopError("not_installed", "Install the system package for this agent first.")
+    key = secrets.token_hex(16)
+    info = start(env, name, key, net=network)
+    desk = Desktop(env, info["id"], key=key)
+    try:
+        launched = desk.run(["kitty", "--config", "NONE", "--", str(exe)], 10)
+        if not launched["window"]:
+            raise DesktopError("not_ready", "The agent didn’t open.")
+    except BaseException:
+        desk.stop()
+        raise
+    return info
+
+
 def watch(env, sid, inp, outp):
     """The shell's viewer: a line for each new picture, and the person's take, give, input and stop on stdin."""
     leftovers.exit_cleanly_on_term()
@@ -525,6 +555,7 @@ def watch(env, sid, inp, outp):
     desk = Desktop(env, sid)
 
     def listen():
+        pending = None
         for line in inp:
             try:
                 req = json.loads(line)
@@ -535,6 +566,17 @@ def watch(env, sid, inp, outp):
                 elif op == "give":
                     desk.give()
                     say({"type": "held", "held": False})
+                elif op == "preview" and req.get("id") == sid:
+                    pending = None
+                    text = selection()
+                    pending = (text, time.monotonic() + 30)
+                    say({"type": "selection", "chars": len(text)})
+                elif op == "share" and req.get("id") == sid:
+                    item, pending = pending, None
+                    if not item or time.monotonic() >= item[1]:
+                        raise DesktopError("expired", "Select the text again.")
+                    desk._ask({"op": "selection", "text": item[0]})
+                    say({"type": "shared"})
                 elif op == "input" and held(desk.meta):
                     desk.do(req.get("actions"))
                 elif op == "stop":
@@ -548,7 +590,7 @@ def watch(env, sid, inp, outp):
         wake.set()
 
     try:
-        view.mkdir(mode=0o700)
+        view.mkdir(mode=0o700, parents=True)
         leftovers.claim(view)
         threading.Thread(target=listen, daemon=True).start()
         last, n = "", 0
@@ -608,6 +650,10 @@ def parser():
     c.add_argument("--size", default=DEFAULT_SIZE)
     c.add_argument("--idle", default=DEFAULT_IDLE, help="stop after this long unused (20m)")
     c.add_argument("--name", default="you")
+    from kuwai_agent_registry import AGENTS
+    c = sub.add_parser("agent", help="open a system-installed coding agent in a fresh private desktop")
+    c.add_argument("name", choices=[a["id"] for a in AGENTS])
+    c.add_argument("--network", action="store_true")
     c = sub.add_parser("screenshot", help="save a picture of one")
     c.add_argument("id")
     c.add_argument("file")
@@ -646,6 +692,9 @@ def command(args, env):
             refresh_index(env)
     if args.cmd == "_watch":
         return watch(env, args.id, sys.stdin, sys.stdout)
+    if args.cmd == "agent":
+        print(json.dumps(start_agent(env, args.name, args.network)))
+        return 0
     if args.cmd == "start":
         key = secrets.token_hex(16)
         got = start(env, "you" if args.name == "you" else args.name[:32], key, folder=args.folder, write=args.write, net=args.network, size=args.size, idle=args.idle)

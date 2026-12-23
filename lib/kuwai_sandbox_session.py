@@ -19,6 +19,7 @@ import stat
 import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -2058,6 +2059,18 @@ def _inner_main(sid, worktree_str):
                         return {"ok": True, "matched": True, "ms": round((time.monotonic() - t0) * 1000)}
                     time.sleep(0.08)
                 return {"ok": False, "code": "timeout", "message": f"wait timed out after {timeout_s:g}s"}
+
+            if op == "selection" and c_env.get("KUWAI_AGENT_DESKTOP") == "1":
+                text = req.get("text")
+                if isinstance(text, str) and 0 < len(text.encode()) <= 8192:
+                    try:
+                        with tempfile.NamedTemporaryFile(dir="/home/sbx", delete=False) as f:
+                            f.write(text.encode())
+                        os.replace(f.name, "/home/sbx/selection.txt")
+                        return {"ok": True}
+                    except OSError:
+                        pass
+                return {"ok": False, "code": "share_failed", "message": "Could not share the selection."}
 
             if op == "elements":
                 try:

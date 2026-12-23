@@ -13,6 +13,10 @@ FocusScope {
     readonly property var d: AgentDesktops.shown
     property string frame: ""
     property bool held: false
+    property int selectionLength: 0
+    readonly property bool privateNow: !Saver.sessionAway && !Saver.locked && !Notifs.sharing
+    onPrivateNowChanged: if (!privateNow) selectionLength = 0
+    Timer { id: expiry; interval: 30000; onTriggered: dp.selectionLength = 0 }
     property string trouble: ""
     property bool lost: false
     property real nowS: Date.now() / 1000
@@ -29,17 +33,19 @@ FocusScope {
 
     function send(doc) { if (viewer.running) viewer.write(JSON.stringify(doc) + "\n"); }
     function act(action) { if (held && action) send({ op: "input", actions: [action] }); }
-    function take() { trouble = ""; send({ op: "take" }); picture.forceActiveFocus(); }
+    function take() { selectionLength = 0; trouble = ""; send({ op: "take" }); picture.forceActiveFocus(); }
     function give() { send({ op: "give" }); held = false; dp.forceActiveFocus(); }
     function heard(line) {
         let m = null;
         try { m = JSON.parse(line); } catch (e) { return; }
         if (m.type === "frame") { frame = "file://" + m.path; lost = false; }
         else if (m.type === "held") held = m.held;
-        else if (m.type === "error") trouble = m.message;
+        else if (m.type === "selection" && privateNow) { selectionLength = m.chars; expiry.restart(); }
+        else if (m.type === "shared") trouble = "Selection saved as selection.txt.";
+        else if (m.type === "error") { trouble = m.message; selectionLength = 0; }
     }
     readonly property string watching: d && !Saver.sessionAway ? d.id : ""
-    onWatchingChanged: { viewer.running = false; frame = ""; held = false; trouble = ""; lost = false; begin.restart(); }
+    onWatchingChanged: { viewer.running = false; frame = ""; selectionLength = 0; held = false; trouble = ""; lost = false; begin.restart(); }
     Component.onCompleted: begin.restart()
     Timer { id: begin; interval: Theme.handoffMs; onTriggered: if (dp.watching !== "" && !viewer.running) viewer.running = true }
     Process {
@@ -58,17 +64,34 @@ FocusScope {
         e.accepted = true;
     }
 
-    Ui.EmptyState {
+    Column {
         id: empty
         visible: !dp.d
         y: Theme.s5
         x: Theme.s4
         width: parent.width - Theme.s4 * 2
-        icon: "monitor-play"
-        title: "No agent has a desktop open"
-        body: "Ask an agent to try an app on its own desktop, and watch it here. It keeps running while your screen is locked, and can't see or unlock yours.\n\nFirst time? Run “kuwai mcp install claude” in a terminal (or codex)."
-        actionLabel: "Show agents"
-        onActionTriggered: Island.open("agents", Island.screen, "pointer")
+        spacing: Theme.s3
+        Ui.EmptyState {
+            icon: "monitor-play"
+            title: "No agent has a desktop open"
+            body: "Start with an empty home and no shared files. Online access includes local servers. Stop to close everything.\n\nTo connect Claude Code, run “kuwai mcp install claude” in a terminal."
+            actionLabel: "Show agents"
+            onActionTriggered: Island.open("agents", Island.screen, "pointer")
+        }
+        Ui.Button {
+            anchors.horizontalCenter: parent.horizontalCenter
+            agentHidden: true
+            text: AgentDesktops.starting ? "Starting…" : "Start OpenCode online"
+            enabled: dp.privateNow && !AgentDesktops.starting
+            onClicked: AgentDesktops.startPrivate()
+        }
+        Label {
+            width: parent.width
+            visible: text !== ""
+            wrapMode: Text.Wrap
+            text: AgentDesktops.problem
+            color: Theme.orange
+        }
     }
 
     Row {
@@ -176,12 +199,13 @@ FocusScope {
         spacing: Theme.s3
         Label {
             id: hint
-            width: parent.width - buttons.width - parent.spacing
+            width: Math.max(0, parent.width - buttons.width - parent.spacing)
             anchors.verticalCenter: parent.verticalCenter
             wrapMode: Text.WordWrap
             maximumLineCount: 2
             elide: Text.ElideRight
-            text: dp.trouble !== "" ? dp.trouble
+            text: dp.selectionLength ? "Replace selection.txt with " + dp.selectionLength + " selected characters?"
+                : dp.trouble !== "" ? dp.trouble
                 : dp.held ? "You have it. " + dp.who + " can't see or use it. Esc gives it back."
                 : dp.frame === "" ? ""
                 : "You're watching. Take over to sign in or help, without " + dp.who + " seeing."
@@ -193,6 +217,19 @@ FocusScope {
             anchors.verticalCenter: parent.verticalCenter
             spacing: Theme.s2
             Ui.Button {
+                agentHidden: true
+                enabled: dp.privateNow && dp.frame !== ""
+                visible: !dp.held
+                kind: "quiet"
+                icon: dp.selectionLength ? "check" : "selection"
+                label: dp.selectionLength ? "Confirm sharing " + dp.selectionLength + " characters" : "Share selected text"
+                onClicked: {
+                    dp.send({ op: dp.selectionLength ? "share" : "preview", id: dp.watching });
+                    dp.selectionLength = 0;
+                }
+            }
+            Ui.Button {
+                agentHidden: true
                 objectName: "desk-take"
                 enabled: dp.frame !== ""
                 kind: dp.held ? "primary" : "secondary"
