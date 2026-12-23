@@ -15,6 +15,7 @@ import qs.config
 import qs.components
 import qs.components.ui
 import qs.services
+import "settingsTarget.mjs" as Target
 import "../../services/rowKeys.mjs" as RowKeys
 import "../../services/keynav.mjs" as Nav
 
@@ -79,9 +80,8 @@ FocusScope {
             }
         };
         walk(page.item, "");
-        let hit = settings.foundRow(rows, settings.target, settings.targetKey, settings.targetGroup);
-        if (hit && !hit.visible) hit = settings.foundRow(rows, "", settings.gateOf(settings.targetKey), "");
-        if (!hit || !hit.visible) return;
+        const hit = Target.visibleTarget(rows, settings.target, settings.targetKey, settings.targetGroup, Settings.schema.settings);
+        if (!hit) return;
         hit.found = true;
         const y = hit.mapToItem(page, 0, 0).y;
         const to = Math.max(0, Math.min(pageFlick.contentHeight + pageFlick.bottomMargin - pageFlick.height, y - pageFlick.height * 0.3));
@@ -92,21 +92,6 @@ FocusScope {
             const stop = settings.firstStop(hit);
             if (stop) stop.forceActiveFocus(Qt.TabFocusReason);
         }
-    }
-    function foundRow(rows, label, key, group) {
-        if (label === "" && key === "") return null;
-        const inGroup = x => group === "" || x.group === group;
-        const tiers = key !== "" ? [x => x.row.key === key && inGroup(x), x => x.row.key === key, x => x.row.label === label && inGroup(x)]
-            : [x => x.row.label === label && inGroup(x)];
-        for (const tier of tiers) {
-            const found = rows.find(tier);
-            if (found) return found.row;
-        }
-        return null;
-    }
-    function gateOf(key) {
-        const e = Settings.schema.settings.find(x => x.key === key);
-        return e && e.requires && e.requires.length ? e.requires[0] : "";
     }
     readonly property string pageId: (sections[current] || { id: "" }).id
     readonly property var changedHere: Settings.changedOn(pageId)

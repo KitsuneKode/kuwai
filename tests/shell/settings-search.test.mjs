@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
+import { foundRow, visibleTarget } from "../../shell/modules/island/settingsTarget.mjs";
 import { functions } from "../helpers/qml.mjs";
 
 const lib = readFileSync(new URL("../../shell/services/settingsSearch.js", import.meta.url), "utf8").replace(/^\.pragma library\s*$/m, "");
@@ -79,8 +80,19 @@ describe("in your own words", () => {
 });
 
 describe("the found row is the setting, not a label that matches", () => {
-  const { foundRow } = functions("shell/modules/island/SettingsPanel.qml", ["foundRow"], {});
   const row = (key, label, group) => ({ row: { key, label }, group });
+  test("a hidden setting points to its first visible prerequisite or nowhere", () => {
+    const rows = [row("detail", "Detail", ""), row("enabled", "Enabled", "")];
+    const schema = [{ key: "detail", requires: ["enabled"] }];
+    const match = () => visibleTarget(rows, "Detail", "detail", "", schema);
+    rows[0].row.visible = false;
+    rows[1].row.visible = true;
+    expect(match()).toBe(rows[1].row);
+    rows[1].row.visible = false;
+    expect(match()).toBeNull();
+    rows[0].row.visible = true;
+    expect(match()).toBe(rows[0].row);
+  });
   test("a result carries its setting's key", () => expect(first("hover delay").row.key).toBe("hoverDelay"));
   test("a row whose label differs from the index is found by its key", () => {
     const rows = [row("other", "Hover delay", "On hover"), row("hoverDelay", "Delay before it opens", "On hover")];
