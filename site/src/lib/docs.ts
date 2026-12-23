@@ -31,6 +31,7 @@ const META: Record<string, { section: string; order: number; title?: string }> =
   "second-monitor": { section: "When you need to", order: 10 },
   "something-broke": { section: "When you need to", order: 11 },
   "update-or-go-back": { section: "When you need to", order: 12 },
+  computers: { section: "When you need to", order: 14 },
   uninstall: { section: "When you need to", order: 13 },
   island: { section: "Every part in full", order: 20 },
   notifications: { section: "Every part in full", order: 21 },

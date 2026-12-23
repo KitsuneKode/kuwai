@@ -210,7 +210,7 @@ Item {
         }
         if (isCustom) {
             return UserCapsules.items.slice(0, 6).map(u => ({
-                source: "", glyph: u.glyph || "", icon: "sparkle",
+                source: "", glyph: u.glyph || "", icon: u.icon || "sparkle",
                 title: u.text || u.name || "Status",
                 detail: u.detail || "",
                 state: u.badge || "",

@@ -42,7 +42,7 @@ FocusScope {
     property Item detailFrom: null
     property string detailVia: "pointer"
     readonly property bool resting: overview && detail === ""
-    readonly property bool listTab: ["activity", "screentime", "network", "ports", "security"].indexOf(tab) >= 0
+    readonly property bool listTab: ["activity", "screentime", "network", "computers", "ports", "security"].indexOf(tab) >= 0
     readonly property bool dgpu: hasNvidia && SystemStats.gpuVendor !== "amd"
     function openDetail(kind, from, how) {
         if (["cpu", "gpu", "battery"].indexOf(kind) < 0) return;
@@ -68,10 +68,10 @@ FocusScope {
     readonly property var groups: [
         { id: "overview", label: "Overview", views: [{ id: "overview", label: "Summary" }, { id: "gpu", label: "GPU" }] },
         { id: "activity", label: "Activity", views: [{ id: "activity", label: "Apps" }, { id: "ports", label: "Ports" }, { id: "screentime", label: "Screen time" }] },
-        { id: "network", label: "Network", views: [{ id: "network", label: "Network" }] },
+        { id: "network", label: "Network", views: [{ id: "network", label: "This computer" }, { id: "computers", label: "Computers" }] },
         { id: "security", label: "Security", views: [{ id: "security", label: "Security" }] }
     ]
-    readonly property var tabOrder: ["overview", "gpu", "activity", "ports", "screentime", "network", "security"]
+    readonly property var tabOrder: ["overview", "gpu", "activity", "ports", "screentime", "network", "computers", "security"]
     function groupOf(view) { return groups.find(g => g.views.some(v => v.id === view)) || groups[0]; }
     readonly property var group: groupOf(tab)
     property var lastView: ({})
@@ -311,9 +311,11 @@ FocusScope {
             Loader {
                 id: networkTab
                 width: parent.width
-                active: sys.tab === "network"
+                active: sys.tab === "network" || sys.tab === "computers"
                 visible: active
-                sourceComponent: NetworkView { maxHeight: sys.activityRoom }
+                sourceComponent: sys.tab === "computers" ? computersFace : networkFace
+                Component { id: networkFace; NetworkView { maxHeight: sys.activityRoom } }
+                Component { id: computersFace; ComputersView { maxHeight: sys.activityRoom } }
             }
 
             Loader {

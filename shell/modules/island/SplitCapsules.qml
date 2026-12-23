@@ -266,8 +266,15 @@ Item {
         onDismissed: UserCapsules.dismiss()
         Row {
             spacing: Theme.s1
+            Icon {
+                visible: !!UserCapsules.latest && !!UserCapsules.latest.icon
+                anchors.verticalCenter: parent.verticalCenter
+                name: visible ? UserCapsules.latest.icon : ""
+                size: customPill.iconPx
+                color: Theme.textSecondary
+            }
             Text {
-                visible: !!UserCapsules.latest && !!UserCapsules.latest.glyph
+                visible: !!UserCapsules.latest && !UserCapsules.latest.icon && !!UserCapsules.latest.glyph
                 anchors.verticalCenter: parent.verticalCenter
                 textFormat: Text.PlainText
                 text: UserCapsules.latest ? UserCapsules.latest.glyph || "" : ""
@@ -281,7 +288,7 @@ Item {
                 tabular: true
             }
         }
-        Accessible.name: UserCapsules.latest ? UserCapsules.latest.text : ""
+        Accessible.name: UserCapsules.latest ? [UserCapsules.latest.text, UserCapsules.latest.badge].filter(x => x).join(", ") : ""
     }
     SplitPill {
         id: limitsPill

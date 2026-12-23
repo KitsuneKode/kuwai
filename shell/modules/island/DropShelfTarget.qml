@@ -31,6 +31,8 @@ Rectangle {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
+            maximumLineCount: 2
+            elide: Text.ElideRight
             text: tile.title
             size: Theme.tCallout; weight: Theme.wSemibold
             color: Theme.textPrimary

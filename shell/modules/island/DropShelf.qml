@@ -7,6 +7,7 @@ import qs.config
 import qs.components
 import qs.components.ui as Ui
 import qs.services
+import "../../services/computers.mjs" as Logic
 import "../../services/dropShelf.mjs" as DropShelfLogic
 
 Item {
@@ -25,12 +26,13 @@ Item {
     readonly property string readFirst: readPaths.length ? readPaths[0] : ""
     readonly property bool clearing: clearPill.pending
     readonly property bool blocked: Saver.sessionAway || Notifs.sharing || Clipboard.recSince > 0
-    readonly property bool talking: phase === "phone" && !blocked
+    readonly property bool talking: (phase === "phone" || phase === "computer") && !blocked
     readonly property alias bridge: bridge
     readonly property bool acceptsDrop: !blocked && !talking && phase !== "reading"
     property string stagedTarget: ""
     readonly property real tileW: (width - Theme.s3 * 2 - Theme.s2 * (tileCount - 1)) / tileCount
-    readonly property int tileCount: dragReadable && dragPaths.length ? 4 : 3
+    readonly property bool toComputer: dragPaths.length > 0 && Computers.shown.length > 0
+    readonly property int tileCount: 3 + (dragReadable && dragPaths.length ? 1 : 0) + (toComputer ? 1 : 0)
     visible: open && !blocked
     width: Math.min(parent ? parent.width - Theme.s4 : Theme.panelXL,
                     phase === "targets" ? Math.min(Theme.panelXL, Theme.sp(152) * tileCount + Theme.s3 * 2 + Theme.s2 * (tileCount - 1))
@@ -52,7 +54,7 @@ Item {
 
     property string before: ""
     property bool hot: false
-    readonly property bool overTarget: keepDrop.containsDrag || textDrop.containsDrag || ownDrop.containsDrag || guestDrop.containsDrag
+    readonly property bool overTarget: keepDrop.containsDrag || textDrop.containsDrag || ownDrop.containsDrag || farDrop.containsDrag || guestDrop.containsDrag
     function dragEnter(urls, text) {
         if (!acceptsDrop) return;
         leaveGrace.stop();
@@ -79,6 +81,7 @@ Item {
             share(paths, offer.text, mode === "keep" ? "note" : mode);
             return true;
         }
+        if (mode === "computer") { sendAway(paths); return true; }
         const readable = DropShelfLogic.readable(paths);
         if (mode === "read" && readable.length) startRead(readable);
         else keep(paths);
@@ -205,6 +208,11 @@ Item {
         phone.show(paths, text);
         if (mode) phone.start(mode);
     }
+    function sendAway(paths) {
+        if (blocked || talking || !paths.length || !Computers.shown.length) return;
+        phase = "computer";
+        phone.show(paths);
+    }
     Item {
         id: bridge
         visible: shelf.phase === "targets"
@@ -224,13 +232,18 @@ Item {
     readonly property var phone: phoneLoader.item
     Loader {
         id: phoneLoader
-        active: shelf.phase === "phone"
+        active: shelf.phase === "phone" || shelf.phase === "computer"
         visible: shelf.talking
         anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: Theme.s3; rightMargin: Theme.s3 }
-        sourceComponent: PhoneShare {
-            onClosed: shelf.close()
-            onKept: paths => { shelf.close(); shelf.keep(paths); }
+        sourceComponent: shelf.phase === "computer" ? computerCard : phoneCard
+        Component {
+            id: phoneCard
+            PhoneShare {
+                onClosed: shelf.close()
+                onKept: paths => { shelf.close(); shelf.keep(paths); }
+            }
         }
+        Component { id: computerCard; ComputerSend { onClosed: shelf.close() } }
     }
     function kindIcon(p) {
         const k = DropShelfLogic.kindOf(p);
@@ -255,6 +268,7 @@ Item {
             if (st.mode === "keep") { if (paths.length) shelf.keep(DropShelfLogic.parseDrop(paths, "")); }
             else if (st.mode === "targets") { shelf.stagedTarget = st.target || ""; shelf.dragPaths = paths; shelf.phase = "targets"; }
             else if (st.mode === "phone") { shelf.share(paths, "", ""); phone.detail = st.detail; }
+            else if (st.mode === "computer") { shelf.phase = "computer"; phone.paths = paths; phone.name = st.target || ""; phone.detail = st.detail; }
             else if (st.mode === "reading") { shelf.readPaths = paths; shelf.phase = "reading"; }
             else if (st.mode === "read") { shelf.readPaths = paths; shelf.readText = String(st.text || ""); shelf.showRead(); }
             else if (st.mode === "note") { shelf.note = String(st.note || ""); shelf.phase = "note"; }
@@ -299,6 +313,23 @@ Item {
             }
         }
         DropShelfTarget {
+            readonly property var words: Logic.tile(Computers.shown)
+            visible: shelf.toComputer
+            width: shelf.tileW
+            icon: "desktop-tower"
+            title: visible ? words.title : ""
+            sub: visible ? words.sub : ""
+            lit: farDrop.containsDrag || shelf.stagedTarget === "computer"
+            DropArea {
+                id: farDrop
+                anchors.fill: parent
+                keys: ["text/uri-list"]
+                onEntered: drag => shelf.dragEnter(drag.urls, drag.hasText ? drag.text : "")
+                onExited: shelf.dragLeave()
+                onDropped: drop => { if (shelf.dropped(drop.urls, drop.hasText ? drop.text : "", "computer")) drop.accept(Qt.CopyAction); }
+            }
+        }
+        DropShelfTarget {
             width: shelf.tileW
             icon: "qr-code"
             title: "Someone nearby"
@@ -314,7 +345,7 @@ Item {
             }
         }
         DropShelfTarget {
-            visible: shelf.tileCount === 4
+            visible: shelf.dragReadable && shelf.dragPaths.length > 0
             width: shelf.tileW
             icon: "text-aa"
             title: "Copy text"
@@ -576,6 +607,13 @@ Item {
                 kind: "secondary"
                 text: "Send to phone"
                 onClicked: shelf.share(shelf.files, "", "")
+            }
+            Ui.Button {
+                visible: !shelf.clearing && shelf.files.length > 0 && Computers.shown.length > 0
+                height: Theme.sp(28); size: Theme.tFootnote
+                kind: "secondary"
+                text: Computers.shown.length === 1 ? "Send to " + Computers.shown[0].name : "Send to computer"
+                onClicked: shelf.sendAway(shelf.files)
             }
             Ui.Button {
                 visible: !shelf.clearing && shelf.files.length > 0

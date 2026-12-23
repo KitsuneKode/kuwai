@@ -165,7 +165,7 @@ Column {
         }
         SettingsRow {
             key: "commandDoneAfter"
-            label: "Finished commands"; detail: "A kitty pane you're not looking at, after"
+            label: "Finished commands"; detail: "In a terminal you're not looking at, after"
             Segmented {
                 options: [0, 10, 30, 60].map(n => ({ id: String(n), label: n === 0 ? "Off" : n < 60 ? n + " s" : n / 60 + " min" }))
                 current: String(Settings.commandDoneAfter)

@@ -17,6 +17,7 @@ Start with the first two. The rest answer one question each, or describe one par
 | Page | What it covers |
 | --- | --- |
 | [Use a second monitor](second-monitor.md) | Scale, position, moving windows, brightness |
+| [Work on your other computers](computers.md) | Terminals that survive a dropped connection, and sending files there |
 | [Something broke](something-broke.md) | What to do, by what you see |
 | [Update or go back](update-or-go-back.md) | Your system, kuwai, and returning to the version before |
 | [Remove kuwai](uninstall.md) | Putting your old desktop back |

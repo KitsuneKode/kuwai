@@ -11,9 +11,9 @@ Singleton {
 
     property var raw: ({})
     property real now: Date.now()
-    readonly property var items: Object.keys(raw).map(k => Object.assign({ name: k }, raw[k]))
+    readonly property var items: Computers.capsules.concat(Object.keys(raw).map(k => Object.assign({ name: k }, raw[k]))
         .filter(c => c && c.text && (c.until || 0) * 1000 > now)
-        .sort((a, b) => (b.since || 0) - (a.since || 0))
+        .sort((a, b) => (b.since || 0) - (a.since || 0)))
     readonly property var latest: items.length ? items[0] : null
 
     FileView {
@@ -29,11 +29,13 @@ Singleton {
     function activate(name) {
         const c = name ? items.find(i => i.name === name) : latest;
         if (!c) return;
-        if (c.url) { if (Links.safeLink(c.url)) Apps.open(c.url); }
+        if (c.computer) Computers.open(c.computer);
+        else if (c.url) { if (Links.safeLink(c.url)) Apps.open(c.url); }
         else if (Array.isArray(c.run) && c.run.length) Apps.run(c.run);
     }
     function dismiss(name) {
         const c = name ? items.find(i => i.name === name) : latest;
-        if (c) Quickshell.execDetached([Paths.bin + "/kuwai-ext", "capsule", "clear", c.name]);
+        if (c && c.computer) Computers.dismiss(c.name);
+        else if (c) Quickshell.execDetached([Paths.bin + "/kuwai-ext", "capsule", "clear", c.name]);
     }
 }

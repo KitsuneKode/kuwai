@@ -52,6 +52,7 @@ test.skipIf(!qml)("approvals and the live answer read the same in Qt's own engin
 import ${JSON.stringify(root + "services/approvals.mjs")} as Ap
 import ${JSON.stringify(root + "services/ai/turn.mjs")} as Turn
 import ${JSON.stringify(root + "services/drives.mjs")} as Drives
+import ${JSON.stringify(root + "services/computers.mjs")} as Computers
 import ${JSON.stringify(root + "services/notifPrivacy.mjs")} as Privacy
 import ${JSON.stringify(root + "services/meeting.mjs")} as Meeting
 QtObject {
@@ -72,6 +73,8 @@ QtObject {
         expect(got).toEqual([hold, "ls ⏎ rm -rf ~ \ufffdx", "\\`[x](https://e.example)\\` and `a` \\<b>"]);
         expect(await run(`[Drives.usb([{ path: "/dev/sda", type: "disk", tran: "usb", hotplug: true, children: [{ path: "/dev/sda1", label: "PHOTOS", mountpoints: ["/x"] }] }], String)[0].mounted,
             Privacy.glance("one two three", 5), Meeting.oneLine("one two three", 5)]`)).toEqual([true, "one…", "one…"]);
+        expect(await run(`[Computers.capsules({ computers: { studio: { link: "lost" } }, events: [] }, {}, { now: 1, after: 10, hide: false })[0].badge,
+            Computers.actions([{ name: "studio" }], String, String).length, Computers.parseList('[{"name":"a"}]')[0].up]`)).toEqual(["Reconnecting", 2, null]);
     } finally { rmSync(dir, { recursive: true, force: true }); }
 }, 25000);
 

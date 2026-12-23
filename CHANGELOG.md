@@ -13,6 +13,14 @@ is listed here.
 - What others send you waits for your yes and lands in `~/Downloads/kuwai`.
   Phones use the LocalSend app or just their browser.
 
+### Your other computers, one step away
+- **Computers** lists the ones you reach over SSH and opens a terminal there that
+  comes back by itself after a dropped connection.
+- The notch says when a long command there ends, when something needs you, and
+  when the connection drops. Nothing is installed on the other computer.
+- Drop files on the notch and choose the computer: they land in its
+  `Downloads/kuwai`. `kuwai computers` does the same from a terminal.
+
 ### Windows, edges and spaces
 - Drag a floating window to a side for half the screen, a corner for a
   quarter, the top to maximize. A frame shows where it will land first; pull it

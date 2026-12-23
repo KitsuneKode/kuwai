@@ -98,6 +98,7 @@
     "shell/services/quietHours.mjs",
     "shell/services/screenPlace.mjs",
     "shell/services/diskHealth.mjs",
+    "shell/services/computers.mjs",
     "shell/services/drives.mjs",
     "shell/services/dropShelf.mjs",
     "shell/services/sessionNotes.mjs",

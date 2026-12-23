@@ -423,6 +423,7 @@ Item {
     }
     readonly property string activeHoverKind: (Island.rehearseHover === "agents" || Island.rehearseHover === "ask") && agentsPill.shown && agentsSummary.total > 0 ? "agents"
         : Island.rehearseHover === "limits" && limitsPill.shown && limitActive ? "limits"
+        : Island.rehearseHover === "custom" && customPill.shown ? "custom"
         : Island.rehearseHover === "music" && musicPill.shown && player ? "music"
         : pinnedHoverKind !== "" && hoverKindValid(pinnedHoverKind) ? pinnedHoverKind
         : keptHoverKind !== "" && hoverKindValid(keptHoverKind) ? keptHoverKind
