@@ -1393,6 +1393,11 @@ def _generation(path="/run/k/generation"):
         return None
 
 
+def input_interrupted(req):
+    return (("generation" in req and _generation() != req["generation"]) or
+            ("expires_ms" in req and time.time() * 1000 >= req["expires_ms"]))
+
+
 def type_text(argv, text, env, timeout, interrupted):
     """Types text, or stops in the middle of it when the person takes over (then the exit status is None)."""
     with tempfile.TemporaryFile() as src, tempfile.TemporaryFile() as err:
@@ -1813,7 +1818,7 @@ def _inner_main(sid, worktree_str):
                 kind = req.get("kind")
                 min_x, min_y, bbox_w, bbox_h = _monitor_bbox(mons)
                 def taken_over():
-                    return "generation" in req and _generation() != req["generation"]
+                    return input_interrupted(req)
 
                 if taken_over():
                     return dict(TAKEN_OVER)
@@ -2024,6 +2029,8 @@ def _inner_main(sid, worktree_str):
                         return {}
 
                 try:
+                    if input_interrupted(req):
+                        return dict(TAKEN_OVER)
                     app = spawn([str(a) for a in argv], c_env, app_log, tied=False)
                 except OSError as exc:
                     return {"ok": False, "code": "launch_failed", "message": str(exc)}

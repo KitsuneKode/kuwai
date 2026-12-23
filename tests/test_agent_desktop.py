@@ -408,3 +408,16 @@ def test_only_the_agents_input_is_tied_to_the_takeover(env, running):
     token = json.loads((desk.base_dir(env) / "k7q2" / "generation").read_text())["id"]
     assert "generation" not in running.asked[0] and running.asked[1]["generation"] == token == sbx._generation(desk.base_dir(env) / "k7q2" / "generation")
     assert sbx._generation(env["HOME"] + "/none") == ""
+
+
+def test_crop_is_checked_before_capture_and_never_includes_other_titles(env, running, monkeypatch):
+    running()
+    d = desk.Desktop(env, "k7q2", key="mine")
+    for bad in ([], [0, 1, -1, 5], [1000, 0, 400, 500], [True, 5, 7, 9]):
+        with pytest.raises(desk.DesktopError):
+            d.picture(crop=bad)
+    assert not running.asked
+    monkeypatch.setattr(sbx, "take_jail_file", lambda *_: b"\x89PNG\r\n\x1a\n")
+    assert d.picture(crop=[10, 24, 160, 64])[1] == []
+    assert running.asked[0]["crop"] == "160x64+10+24"
+    assert running.asked[0]["layers"] is False

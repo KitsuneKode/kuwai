@@ -1512,7 +1512,13 @@ def scenario_agent_desktop(sb):
             raise ScenarioFailed(f"{bad[0]['step']}: {bad[0]['said']}")
 
     def opens():
-        doc = _probe_doc(proof, "before.json", 15)
+        wait = sb.call("wait", sb.sid, "--layer", "kuwai-act-confirm", "--settled", "--timeout", 10)
+        if not wait.get("ok"):
+            raise ScenarioFailed("No private desktop permission prompt")
+        sb.input("key", "SUPER+CTRL+Return")
+        time.sleep(.4)
+        sb.input("key", "y")
+        doc = _probe_doc(proof, "before.json", 25)
         said(doc)
         kept["id"] = doc["steps"][0]["said"]["id"]
         pictures("before-lock.png")

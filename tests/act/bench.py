@@ -34,7 +34,8 @@ class Bench(desktop.Desktop):
         self.view = Inspection()
         self.hy, self.executor, _ = owner_desk(tmp)
         self.principal = "agent:bench"
-        act.grant_lease(self.executor.store, self.principal, 600, self.hy.wall_ms())
+        grant = act.grant_lease(self.executor.store, self.principal, 600, self.hy.wall_ms(), ("private:bench",))
+        self.authorize = lambda: self.executor.check_private(self.principal, grant)
         self.hy.ipc = self.broker
 
     def broker(self, target, method, arg):
@@ -173,7 +174,7 @@ class Bench(desktop.Desktop):
 
 if __name__ == "__main__":
     mode, = sys.argv[1:]
-    if mode not in ("before","after"):
+    if mode not in ("before", "after"):
         sys.exit("choose before or after")
     for attempt in range(30):
         try:
