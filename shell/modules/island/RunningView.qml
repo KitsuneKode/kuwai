@@ -259,7 +259,7 @@ FocusScope {
         y: view.topY
         visible: view.face === "list"
         width: parent.width
-        height: visible ? Math.min(contentHeight, Math.max(2 * view.rowH, view.maxHeight - view.topY)) : 0
+        height: visible ? Math.min(contentHeight, Math.max(view.embedded ? 0 : view.rowH, view.maxHeight - view.topY)) : 0
         clip: true
         focus: true
         activeFocusOnTab: !view.embedded

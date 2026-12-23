@@ -33,12 +33,12 @@ Item {
     readonly property string words: job && !job.process ? R.jobText(job) : info ? R.sub(info, panel.mode) : ""
     width: ListView.view ? ListView.view.width : 0
     height: heading ? headLine.height : panel.rowH + (detail.item ? detail.item.height : 0)
-    opacity: job && job.phase === "gone" ? 0.7 : 1
+    opacity: job && job.phase === "gone" ? 0.75 : 1
     Behavior on opacity { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.colorMs } }
 
     Accessible.role: heading && !folds ? Accessible.Heading : Accessible.ListItem
     Accessible.name: said
-    readonly property string said: heading ? headText : info ? [name, words, panel.ports ? "" : R.cpuText(info.cpu, Running.cpus) + " processor",
+    readonly property string said: heading ? headText : info ? [name, words, info.section === "system" && info.about ? R.lockText(info) : "", panel.ports ? "" : R.cpuText(info.cpu, Running.cpus) + " processor",
         panel.ports ? "" : R.memText(R.footprint(info)) + " memory", ...info.ports.slice(0, 2).map(p => "port " + p.port + ", " + R.reachText(p).toLowerCase())].filter(Boolean).join(", ") : ""
     Accessible.selected: picked
     Accessible.description: heading ? "" : open ? "Details shown" : "Press for details"

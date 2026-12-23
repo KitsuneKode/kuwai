@@ -28,7 +28,7 @@ Item {
     HoverHandler { id: over }
     Label {
         id: words
-        anchors { left: parent.left; right: act.visible ? act.left : nums.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
+        anchors { left: parent.left; right: act.visible && act.opacity > 0 ? act.left : nums.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
         text: kid.info.comm + " · " + kid.info.pid + (kid.job ? " · " + R.jobText(kid.job) : kid.info.protected ? " · needed by your session" : "")
         elide: Text.ElideRight
         size: Theme.tFootnote; tabular: true

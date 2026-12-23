@@ -211,7 +211,7 @@ export function count(n, one, many) { return n + " " + (n === 1 ? one : many); }
 /** @param {Row} r the quiet line under its name @param {string} mode */
 export function sub(r, mode) {
     const parts = [];
-    if (r.section === "system") return [r.about, lockText(r)].filter(Boolean).join(" · ");
+    if (r.section === "system") return r.about || lockText(r);
     if (r.section === "container") parts.push(r.id);
     else if (r.section === "server") {
         parts.push([r.copy, r.inside].filter(Boolean).join(" · "));
