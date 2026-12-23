@@ -35,6 +35,7 @@ Control the running kuwai.
   kuwai webapp <cmd>         install/remove/list standalone web apps (bin/kuwai-webapp)
   kuwai export [file]        export or diff a portable machine manifest (bin/kuwai-profile)
   kuwai refresh [part]       put one shipped config file back, keeping a dated copy after showing the diff
+  kuwai hook [list|init|run] user hooks (look-changed, post-update, battery-low, post-login)
   kuwai promote              validate dev HEAD and fast-forward stable (with auto-rollback)
   kuwai rollback             revert stable to the previous promoted commit (stable-prev)
   kuwai update-self          update stable to origin's newest release tag (signed by a key in release-signers, every file the
@@ -740,6 +741,7 @@ PY
     webapp)        shift; exec "$KUWAI/bin/kuwai-webapp" "$@" ;;
     export)        shift; exec "$KUWAI/bin/kuwai-profile" export "$@" ;;
     refresh)       shift; exec /usr/bin/python3 -I "$KUWAI/bin/kuwai-refresh" "$@" ;;
+    hook)          shift; exec /usr/bin/python3 -I "$KUWAI/bin/kuwai-hook" "$@" ;;
     profile)       shift; exec "$KUWAI/bin/kuwai-profile" "$@" ;;
     migrations)    shift; exec "$KUWAI/bin/kuwai-migrations" "$@" ;;
     doctor)        shift; exec "$KUWAI/bin/kuwai-doctor" "$@" ;;

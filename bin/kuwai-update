@@ -95,6 +95,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "lib"))
+import kuwai_hooks
 import kuwai_pkg_app
 import kuwai_stale_apps
 
@@ -2914,6 +2915,16 @@ def run_locked(args):
     if missed:
         result["ok"] = False
     result["partial"] = done_any and not result["ok"]
+    if done_any:
+        hook_errors = kuwai_hooks.run_hooks("post-update", env_extra={
+            "KUWAI_UPDATE_OK": "1" if result["ok"] else "0",
+            "KUWAI_UPDATE_REPO": "1" if result["repo"] else "0",
+            "KUWAI_UPDATE_INSTALLED": ",".join(result["installed"]),
+            "KUWAI_UPDATE_ADDED": ",".join(result.get("added") or []),
+            "KUWAI_UPDATE_REMOVED": ",".join(result.get("removed") or []),
+        })
+        if hook_errors:
+            result["hookErrors"] = hook_errors
     R.emit(e="done", **result)
     return 0 if result["ok"] else 1
 

@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Example post-update hook for kuwai.
+# Runs after `kuwai update` finishes changing packages.
+# Copy this file without the .sample suffix and make it executable to enable:
+#   cp 00-example.sample 10-my-hook.sh && chmod +x 10-my-hook.sh
+#
+# Environment provided:
+#   KUWAI_HOOK_EVENT        post-update
+#   KUWAI_UPDATE_OK         1 if the update succeeded, 0 otherwise
+#   KUWAI_UPDATE_REPO       1 if Arch repo packages were upgraded
+#   KUWAI_UPDATE_INSTALLED  comma-separated AUR packages installed
+#   KUWAI_UPDATE_ADDED      comma-separated newly added packages or apps
+#   KUWAI_UPDATE_REMOVED    comma-separated removed packages or apps
+#
+# Example:
+# [ "$KUWAI_UPDATE_OK" = "1" ] && command -v rustup >/dev/null && rustup check

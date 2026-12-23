@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""Run and inspect user hooks under ~/.config/kuwai/custom/hooks/.
+
+  kuwai hook list                        list hook folders and active scripts
+  kuwai hook init                        create hook folders and copy missing samples
+  kuwai hook run <event> [KUWAI_K=V...]  run executable hooks for an event
+"""
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "lib"))
+import kuwai_hooks as hooks
+
+
+def main(argv=None):
+    args = sys.argv[1:] if argv is None else argv
+    cmd = args[0] if args else "list"
+    if cmd == "list":
+        data = hooks.list_hooks()
+        if "--json" in args[1:]:
+            print(json.dumps(data, indent=2))
+            return 0
+        for event, info in data.items():
+            names = ", ".join(info["hooks"]) if info["hooks"] else "(none active)"
+            print(f"  {event:<14} {names}  [{info['dir']}]")
+        return 0
+    if cmd == "init":
+        created = hooks.ensure_samples()
+        if created:
+            for path in created:
+                print(f"created {path}")
+        else:
+            print("kuwai hook: all hook folders and samples already exist")
+        return 0
+    if cmd == "run" and len(args) >= 2:
+        event = args[1]
+        if event not in hooks.HOOK_EVENTS:
+            print(f"kuwai hook: unknown event '{event}' (expected: {', '.join(hooks.HOOK_EVENTS)})", file=sys.stderr)
+            return 2
+        extra = {}
+        for pair in args[2:]:
+            if "=" in pair:
+                k, v = pair.split("=", 1)
+                if hooks.ENV_KEY_RE.fullmatch(k):
+                    extra[k] = v
+        errors = hooks.run_hooks(event, env_extra=extra)
+        for err in errors:
+            print(err, file=sys.stderr)
+        return 0
+    print(__doc__.strip(), file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

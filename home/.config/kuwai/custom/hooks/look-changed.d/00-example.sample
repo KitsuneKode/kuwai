@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Example look-changed hook for kuwai.
+# Copy this file without the .sample suffix and make it executable to enable:
+#   cp 00-example.sample 10-my-hook.sh && chmod +x 10-my-hook.sh
+#
+# Environment provided:
+#   KUWAI_LOOK_THEME      active theme name
+#   KUWAI_LOOK_MODE       dark or light
+#   KUWAI_LOOK_WALLPAPER  current wallpaper path
+#   KUWAI_LOOK_GEN        generation id
+#
+# Example:
+# printf '%s %s\n' "$KUWAI_LOOK_THEME" "$KUWAI_LOOK_MODE" >> "${XDG_STATE_HOME:-$HOME/.local/state}/kuwai/look-hook.log"

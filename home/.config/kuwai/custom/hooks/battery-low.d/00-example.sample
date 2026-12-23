@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Example battery-low hook for kuwai.
+# Runs when discharging battery crosses the low or critical threshold.
+# Copy this file without the .sample suffix and make it executable to enable:
+#   cp 00-example.sample 10-my-hook.sh && chmod +x 10-my-hook.sh
+#
+# Environment provided:
+#   KUWAI_HOOK_EVENT     battery-low
+#   KUWAI_BATTERY_PCT    remaining battery percentage (integer)
+#   KUWAI_BATTERY_LEVEL  low or critical
+#
+# Example:
+# [ "$KUWAI_BATTERY_LEVEL" = "low" ] && command -v kuwai >/dev/null && kuwai mode battery

@@ -331,6 +331,10 @@ if K.feature("battery_guard") and BAT then
 			pending = true
 			R.save()
 			hl.exec_cmd(K.bin .. "/kuwai-notify -u critical -a kuwai -i battery-empty 'Battery " .. cap .. "% — saving your session' 'Plug in within 30 seconds, or the laptop will " .. R.critical_verb(K.battery.critical_action) .. ".'")
+			if K.exists(K.bin .. "/kuwai-hook") then
+				local hook = K.q and K.q(K.bin .. "/kuwai-hook") or (K.bin .. "/kuwai-hook")
+				hl.exec_cmd(hook .. " run battery-low KUWAI_BATTERY_PCT=" .. tostring(cap) .. " KUWAI_BATTERY_LEVEL=critical")
+			end
 			hl.timer(function()
 				pending = false
 				if K.read_line(BAT .. "/status") == "Discharging" and (tonumber(K.read_line(BAT .. "/capacity")) or 100) <= K.battery.critical then
@@ -340,6 +344,10 @@ if K.feature("battery_guard") and BAT then
 		elseif cap <= K.battery.low and not warned then
 			warned = true
 			hl.exec_cmd(K.bin .. "/kuwai-notify -u critical -a kuwai -i battery-caution 'Battery " .. cap .. "%' 'Plug in soon. At " .. K.battery.critical .. "% kuwai saves your session and puts the laptop to " .. (K.battery.critical_action == "hibernate" and "hibernate" or "sleep") .. ".'")
+			if K.exists(K.bin .. "/kuwai-hook") then
+				local hook = K.q and K.q(K.bin .. "/kuwai-hook") or (K.bin .. "/kuwai-hook")
+				hl.exec_cmd(hook .. " run battery-low KUWAI_BATTERY_PCT=" .. tostring(cap) .. " KUWAI_BATTERY_LEVEL=low")
+			end
 		end
 	end
 	K.defer(function()
