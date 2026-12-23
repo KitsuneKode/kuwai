@@ -335,12 +335,13 @@ FocusScope {
                             delegate: AgentMark {
                                 required property string modelData
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: Theme.sp(20); height: width
+                                width: Theme.sp(Theme.s4); height: width
                                 agent: modelData
                                 name: modelData
                             }
                         }
                         Label {
+                            anchors.verticalCenter: parent.verticalCenter
                             width: parent.width - x; elide: Text.ElideRight
                             text: (row.modelData.agents.length ? row.modelData.agents.join(", ") : "Every agent that reads ~/.agents")
                                 + (row.modelData.copies > 1 ? " · " + row.modelData.copies + " copies" : "")

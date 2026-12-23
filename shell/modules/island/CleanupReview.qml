@@ -3,6 +3,8 @@ import qs.config
 import qs.components
 import qs.components.ui as Ui
 import qs.services
+import "../../services/cleanupMarks.mjs" as Marks
+import "../../services/tileMarks.mjs" as Tiles
 
 Flickable {
     id: review
@@ -45,7 +47,9 @@ Flickable {
                 required property var modelData
                 required property int index
                 readonly property string title: modelData.label || "Cleanup"
-                readonly property bool below: width - buttons.implicitWidth < Theme.sp(245)
+                readonly property var mark: Marks.leftoverMark(modelData.id)
+                readonly property real lane: review.restoring ? 0 : Theme.sp(Theme.s5) + Theme.s3
+                readonly property bool below: width - lane - buttons.implicitWidth < Theme.sp(245)
                 width: content.width
                 spacing: Theme.s2
                 Label {
@@ -57,10 +61,20 @@ Flickable {
                     width: row.width
                     height: row.below ? details.implicitHeight + Theme.s2 + buttons.implicitHeight
                                       : Math.max(details.implicitHeight, buttons.implicitHeight)
+                    Loader {
+                        active: !review.restoring
+                        visible: active
+                        y: details.y + Math.round((details.implicitHeight - height) / 2)
+                        width: Theme.sp(Theme.s5); height: width
+                        sourceComponent: row.mark.agent ? agentMark : tileMark
+                        Component { id: agentMark; AgentMark { agent: row.mark.agent } }
+                        Component { id: tileMark; Ui.MarkTile { size: Theme.sp(Theme.s5); icon: row.mark.icon; tone: Tiles.toneOf(row.mark.icon) } }
+                    }
                     Column {
                         id: details
+                        x: row.lane
                         y: row.below ? 0 : Math.round((parent.height - implicitHeight) / 2)
-                        width: row.below ? parent.width : parent.width - buttons.implicitWidth - Theme.s3
+                        width: (row.below ? parent.width : parent.width - buttons.implicitWidth - Theme.s3) - row.lane
                         spacing: Theme.s1
                         Label {
                             width: parent.width

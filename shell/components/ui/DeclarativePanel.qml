@@ -37,7 +37,8 @@ FocusScope {
     onVisChanged: focused = vis ? Math.min(focused, vis.buckets.length - 1) : -1
 
     implicitWidth: Theme.panelS
-    implicitHeight: Math.min(col.implicitHeight + pad * 2, maxHeight)
+    readonly property real footH: foot.visible ? foot.implicitHeight + pad + Theme.s3 : 0
+    implicitHeight: Math.min(flick.contentHeight + footH, maxHeight)
     focus: true
     activeFocusOnTab: true
     Accessible.role: Accessible.List
@@ -116,8 +117,8 @@ FocusScope {
 
     Flickable {
         id: flick
-        anchors.fill: parent
-        contentHeight: col.implicitHeight + dp.pad * 2
+        anchors { fill: parent; bottomMargin: dp.footH }
+        contentHeight: col.implicitHeight + dp.pad * (dp.footH > 0 ? 1 : 2)
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         interactive: contentHeight > height + 1
@@ -228,6 +229,15 @@ FocusScope {
                 visible: !!dp.vis && !dp.loading
                 width: parent.width
                 spacing: Theme.s2
+                Label {
+                    width: parent.width
+                    elide: Text.ElideRight
+                    readonly property var b: dp.vis && dp.focused >= 0 ? dp.vis.buckets[dp.focused] : null
+                    text: b ? b.label + (b.detail ? " · " + b.detail : "") : dp.vis ? dp.vis.label : ""
+                    size: Theme.tSub; weight: Theme.wMedium
+                    color: b ? Theme.textPrimary : Theme.textSecondary
+                    tabular: true
+                }
                 DotBar {
                     visible: !!dp.vis && dp.vis.type === "dotBar"
                     width: parent.width
@@ -256,15 +266,6 @@ FocusScope {
                         color: dp.vis && dp.vis.buckets.length ? dp.toneColour(dp.vis.buckets[0].tone) : Theme.cyan
                         Behavior on width { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.quickMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                     }
-                }
-                Label {
-                    width: parent.width
-                    elide: Text.ElideRight
-                    readonly property var b: dp.vis && dp.focused >= 0 ? dp.vis.buckets[dp.focused] : null
-                    text: b ? b.label + (b.detail ? " · " + b.detail : "") : dp.vis ? dp.vis.label : ""
-                    size: Theme.tSub; weight: Theme.wMedium
-                    color: b ? Theme.textPrimary : Theme.textSecondary
-                    tabular: true
                 }
             }
 
@@ -379,16 +380,18 @@ FocusScope {
                 text: dp.p.primaryAction ? dp.p.primaryAction.label : ""
                 onClicked: dp.fire(dp.p.primaryAction.id, "", dp.p.primaryAction.url)
             }
-
-            Label {
-                visible: dp.p.footnote !== ""
-                width: parent.width
-                wrapMode: Text.WordWrap
-                text: dp.p.footnote
-                size: Theme.tCaption
-                color: Theme.textTertiary
-            }
         }
+    }
+    Label {
+        id: foot
+        visible: dp.p.footnote !== ""
+        x: dp.pad
+        anchors { bottom: parent.bottom; bottomMargin: dp.pad }
+        width: dp.width - dp.pad * 2
+        wrapMode: Text.WordWrap
+        text: dp.p.footnote
+        size: Theme.tCaption
+        color: Theme.textTertiary
     }
     ScrollFade { flickable: flick }
     ScrollHint { flickable: flick; inside: true }
