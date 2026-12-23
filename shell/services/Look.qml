@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.config
+import "appSync.mjs" as AppSync
 
 Singleton {
     id: root
@@ -11,6 +12,10 @@ Singleton {
     property var themes: []
     property var wallpapers: []
     property var state: ({})
+    property var apps: []
+    property string restartNotice: ""
+    property bool appsLoaded: false
+    property bool appsPinned: false
     property bool busy: runner.running
     property string error: ""
     property bool loaded: false
@@ -19,6 +24,24 @@ Singleton {
     function refresh() {
         if (!lister.running) lister.running = true;
         if (!statProc.running) statProc.running = true;
+    }
+
+    function refreshApps() {
+        if (root.appsPinned) return;
+        if (!statProc.running) statProc.running = true;
+    }
+
+    function setAppFollow(id, on) {
+        const key = String(id || "");
+        if (!key) return false;
+        const next = AppSync.setEnabledLocal(root.apps, key, Boolean(on));
+        root.apps = next;
+        root.restartNotice = AppSync.restartLine(next);
+        if (root.appsPinned) return true;
+        if (appProc.running) return false;
+        appProc.command = [bin, "app", key, on ? "on" : "off"];
+        appProc.running = true;
+        return true;
     }
 
     function runCmd(args) {
@@ -64,12 +87,33 @@ Singleton {
 
     Process {
         id: statProc
-        command: [root.bin, "status"]
+        command: [root.bin, "status", "--json"]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
                     const d = JSON.parse(text);
                     if (d && d.state) root.state = d.state;
+                    if (!root.appsPinned && d && Array.isArray(d.apps)) {
+                        root.apps = AppSync.visibleApps(d.apps);
+                        root.restartNotice = typeof d.restartNotice === "string" ? d.restartNotice : AppSync.restartLine(root.apps);
+                        root.appsLoaded = true;
+                    }
+                } catch (e) {}
+            }
+        }
+    }
+
+    Process {
+        id: appProc
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const d = JSON.parse(text);
+                    if (!root.appsPinned && d && Array.isArray(d.apps)) {
+                        root.apps = AppSync.visibleApps(d.apps);
+                        root.restartNotice = typeof d.restartNotice === "string" ? d.restartNotice : AppSync.restartLine(root.apps);
+                        root.appsLoaded = true;
+                    }
                 } catch (e) {}
             }
         }
