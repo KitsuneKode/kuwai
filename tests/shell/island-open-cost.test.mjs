@@ -179,6 +179,12 @@ describe('a panel builds a view the first time it is shown', () => {
     for (const type of ['NotificationsView', 'SoundView', 'DisplayView']) expect(center).toContain(`sourceComponent: ${type} {`);
   });
 
+  test('Controls opens without the lists behind its chevrons', () => {
+    const controls = read('shell/modules/notifications/DisplayView.qml');
+    for (const want of ['view.wifiOpen', 'view.btOpen', 'view.module === "vpn"', 'view.module === "printers"', 'view.module === "caffeine"']) expect(controls).toContain(`wanted: ${want}\n`);
+    for (const type of ['WifiList', 'BluetoothDevices', 'SettingsGroup']) expect(controls).toMatch(new RegExp(`sourceComponent: ${type} \\{`));
+  });
+
   test('an agent row that asks nothing builds no answer', () => {
     const agents = read('shell/modules/island/AgentsPanel.qml');
     expect(agents).toContain('wanted: row.kittyAsks || !!row.t3Req || (!!st && !!st.done)');
