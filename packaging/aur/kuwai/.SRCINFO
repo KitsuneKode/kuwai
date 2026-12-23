@@ -58,6 +58,7 @@ pkgbase = kuwai
 	optdepends = waybar: fallback bar if the shell cannot load
 	optdepends = satty: screenshot editing
 	optdepends = tesseract: copy text from images
+	optdepends = udisks2: opening and ejecting USB drives
 	optdepends = mpv: live wallpapers
 	optdepends = mpvpaper: live wallpapers outside the shell
 	optdepends = socat: live wallpapers outside the shell
