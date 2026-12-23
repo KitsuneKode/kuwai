@@ -46,13 +46,13 @@ Shot list, all from real recordings. No music, no voice, no speed-ups.
 
 | Seconds | Shot | Caption |
 | --- | --- | --- |
-| 0–10 | The question arrives while you write. The island opens, you hold Allow, it runs, you go on typing | Claude needs a yes. You're writing. / Read it. Hold to allow. / It ran. You never left your note. |
-| 10–20 | Clock, launcher, controls, music | This is a clock. / It's also the launcher. / And your controls. / And your music. / One shape. It folds away. |
-| 20–28 | The switch from dark to light and back | One switch. / Your apps turn with it. / And back. |
-| 28–38 | Lock, the power menu by keyboard, back in | Lock it. / Sleep, restart, shut down: all on the keyboard. / Just start typing to get back in. |
-| 38–41 | The mark and the address | kuwai. For Arch Linux. |
+| 0–11 | The question arrives while you write. The island opens, you hold Allow, it runs, you go on typing | Claude needs a yes. You're writing. / Read it. Hold to allow. / It ran. You never left your note. |
+| 11–21 | Clock, launcher, controls, music | This is a clock. / It's also the launcher. / And your controls. / And your music. / One shape. It folds away. |
+| 21–31 | The switch from dark to light and back | One switch. / Your apps turn with it. / And back. |
+| 31–40 | Lock, the power menu by keyboard, back in | Lock it. / Sleep, restart, shut down: all on the keyboard. / Just start typing to get back in. |
+| 40–42 | The mark | kuwai. A Linux desktop for people who work with coding agents |
 
-`python3 site/clips/intro.py` joins the clips. It cuts only the still frames at the ends of a take.
+`python3 site/clips/intro.py` joins the clips. It only trims the end of a take.
 
 ## Clips
 
