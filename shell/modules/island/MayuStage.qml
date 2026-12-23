@@ -20,7 +20,6 @@ Item {
     property real drop: M.hidden()
     property real burst: -1
     property bool moving: false
-    property int frames: 0
     property real wasX: 0
     property real wasV: 0
 
@@ -77,7 +76,6 @@ Item {
         wasV = v;
         body.level = DictationLive.commanding ? Math.min(1, DictationLive.level.glow || 0) : 0;
         M.step(body, dt, { push: push });
-        frames++;
         publish();
         if (M.finished(body)) Mayu.drop();
         if (M.gone(body)) { moving = false; home(); return; }

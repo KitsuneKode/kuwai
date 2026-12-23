@@ -1,12 +1,12 @@
 // @ts-check
 
 /** @typedef {[number, number]} P */
-/** @typedef {{ lift: number, ant: number, eye: number, lid: number, pupil: number, smile: number, look: number, up: number, sweep: number, burst: number }} Figure */
+/** @typedef {{ lift: number, ant: number, eye: number, lid: number, pupil: number, smile: number, look: number, up: number, tilt: number, sweep: number, burst: number }} Figure */
 /** @typedef {{ role: string, alpha: number, line: number, glow: number, points: P[] }} Facet */
 
 export const SPAN = 104;
 export const TALL = 77;
-export const PARTS = 31;
+export const PARTS = 28;
 export const SPARKS = 9;
 const SPLINTERS = SPARKS - 2;
 
@@ -25,25 +25,26 @@ const HOOD = [
 const HOOD_EDGE = [SHOULDER, [13, 17], [27, 34], [36, 53], [29, 60], [18, 60], [9, 65], [0.6, 64], [0.6, 14]];
 /** @type {{ points: P[], alpha: number }[]} */
 const VEIL = [
-    { points: [[0, 10], [13, 17], [27, 33], [12, 40]], alpha: 0.24 },
-    { points: [[27, 33], [31, 46], [26, 58], [12, 40]], alpha: 0.15 },
-    { points: [[26, 58], [13, 73], [0, 57], [0, 40], [12, 40]], alpha: 0.09 },
-    { points: [[0, 10], [12, 40], [0, 40]], alpha: 0.17 }
+    { points: [[0, 10], [13, 17], [27, 33], [31, 46], [22, 50], [0, 34]], alpha: 0.4 },
+    { points: [[31, 46], [26, 58], [19, 66], [16, 54], [22, 50]], alpha: 0.52 },
+    { points: [[19, 66], [13, 73], [0, 57], [0, 52], [16, 54]], alpha: 0.36 }
 ];
+/** @type {P[]} */
+const FACE = [[0, 27], [9, 29], [17, 35], [21.5, 44], [20.5, 53], [14, 60], [6, 62], [0, 60]];
 /** @type {P[]} */
 const VEIL_EDGE = [[0, 10], [13, 17], [27, 33], [31, 46], [26, 58], [13, 73], [0, 57]];
 
 /** @type {Figure} */
-const STILL = { lift: 38, ant: 0, eye: 1, lid: 1, pupil: 0, smile: 0, look: 0, up: 0, sweep: -9, burst: -9 };
+const STILL = { lift: 38, ant: 0, eye: 1, lid: 1, pupil: 0, smile: 0, look: 0, up: 0, tilt: 0, sweep: -9, burst: -9 };
 /** @type {Record<string, Figure & { tone: string }>} */
 export const POSES = {
     rest: Object.assign({}, STILL, { tone: "ink" }),
-    peek: Object.assign({}, STILL, { lift: 26, tone: "ink" }),
-    listen: Object.assign({}, STILL, { lift: 44, ant: 1, tone: "listen" }),
-    think: Object.assign({}, STILL, { lift: 34, ant: 0.35, look: 1, up: 1, tone: "think" }),
+    peek: Object.assign({}, STILL, { lift: 27, tilt: -6, tone: "ink" }),
+    listen: Object.assign({}, STILL, { lift: 44, ant: 1, tilt: 7, tone: "listen" }),
+    think: Object.assign({}, STILL, { lift: 34, ant: 0.35, look: 1, up: 1, tilt: -4, tone: "think" }),
     speak: Object.assign({}, STILL, { lift: 41, ant: 0.5, tone: "think" }),
     work: Object.assign({}, STILL, { lift: 31, lid: 0.5, sweep: 3, tone: "ink" }),
-    needs: Object.assign({}, STILL, { lift: 64, ant: 0.9, eye: 1.62, pupil: 0.5, tone: "needs" }),
+    needs: Object.assign({}, STILL, { lift: 64, ant: 0.9, eye: 1.5, pupil: 0.5, tone: "needs" }),
     done: Object.assign({}, STILL, { lift: 55, ant: 0.7, eye: 1.25, smile: 1, tone: "done" }),
     sleep: Object.assign({}, STILL, { lift: 0, ant: -0.25, lid: 0.1, tone: "ink" })
 };
@@ -61,8 +62,12 @@ function turn(p, o, a) {
 function mirror(points, side) { return points.map(([x, y]) => /** @type {P} */ ([side * x, y])); }
 
 /** @param {number} cx @param {number} cy @param {number} rx @param {number} ry @returns {P[]} */
-function oval(cx, cy, rx, ry) {
-    return Array.from({ length: 20 }, (_, i) => /** @type {P} */ ([cx + rx * Math.cos(i * Math.PI / 10), cy + ry * Math.sin(i * Math.PI / 10)]));
+function pill(cx, cy, rx, ry) {
+    const r = Math.min(rx, ry);
+    return Array.from({ length: 24 }, (_, i) => {
+        const a = (i + 0.5) * Math.PI / 12, c = Math.cos(a), d = Math.sin(a);
+        return /** @type {P} */ ([cx + c * r + Math.sign(c) * (rx - r), cy + d * r + Math.sign(d) * (ry - r)]);
+    });
 }
 
 /** @param {number} cx @param {number} cy @param {number} rx @param {number} rise @param {number} thick @returns {P[]} */
@@ -72,11 +77,31 @@ function grin(cx, cy, rx, rise, thick) {
     /** @type {P[]} */
     const under = [];
     for (let i = 0; i <= 9; i++) {
-        const u = i / 9 * 2 - 1, bow = 1 - u * u;
+        const u = i / 9 * 2 - 1, bow = 1 - Math.abs(u) ** 2.6;
         top.push([cx + u * (rx + thick / 2), cy + thick * 0.35 - bow * (rise + thick * 0.35)]);
         under.push([cx + u * (rx - thick / 2), cy + thick * 0.35 - bow * (rise - thick * 0.65)]);
     }
     return top.concat(under.reverse());
+}
+
+/** @param {number} raised @returns {P[]} */
+function curl(raised) {
+    const long = 19 + raised * 3, from = (4 + raised * 50) * RAD, bend = (34 - raised * 14) * RAD;
+    /** @type {P[]} */
+    const over = [];
+    /** @type {P[]} */
+    const under = [];
+    let x = 1.5, y = 7;
+    for (let i = 0; i <= 8; i++) {
+        const u = i / 8, a = from + bend * u, w = 1 + 1.5 * u * u;
+        over.push([x - Math.sin(a) * w, y - Math.cos(a) * w]);
+        under.push([x + Math.sin(a) * w, y + Math.cos(a) * w]);
+        x += Math.cos(a) * long / 8;
+        y -= Math.sin(a) * long / 8;
+    }
+    const a = from + bend, tip = [x - Math.cos(a) * long / 8, y + Math.sin(a) * long / 8];
+    const cap = [60, 0, -60].map(d => /** @type {P} */ ([tip[0] + 2.5 * Math.cos(a + d * RAD), tip[1] - 2.5 * Math.sin(a + d * RAD)]));
+    return over.concat(cap, under.reverse());
 }
 
 /**
@@ -98,14 +123,16 @@ export function facets(f, sway = 0) {
     };
     sides.forEach((_, i) => out.push({ role: "base", alpha: 1, line: 3.2, glow: 0, points: veil(VEIL_EDGE, i) }));
     sides.forEach((_, i) => VEIL.forEach(v => out.push({ role: "ink", alpha: v.alpha, line: 0, glow: 0, points: veil(v.points, i) })));
+    out.push({ role: "base", alpha: 1, line: 0, glow: 0, points: veil(FACE, 0).concat(veil(FACE, 1).reverse()) });
     const open = clamp((f.lift - 6) / 12, 0, 1);
     sides.forEach((_, i) => {
-        const [c] = veil([[10.5, 48]], i);
+        const [c] = veil([[9.6, 46]], i);
         const cx = c[0] + f.look * 2.4, cy = c[1] - f.up * 3;
-        const rx = 5.2 * f.eye * open, ry = 7.4 * f.eye * open * clamp(f.lid, 0.12, 1);
+        const stare = clamp(f.pupil * 2, 0, 1);
+        const rx = 4.9 * f.eye * open * (1 + 0.34 * stare), ry = 9 * f.eye * open * (1 - 0.18 * stare) * clamp(f.lid, 0.12, 1);
         const smiling = f.smile > 0.5;
-        out.push({ role: "tone", alpha: open, line: 0, glow: 1, points: smiling ? grin(cx, cy + 2, rx, ry * 0.85, 3.6) : oval(cx, cy, rx, ry) });
-        out.push({ role: "base", alpha: smiling ? 0 : 1, line: 0, glow: 0, points: oval(cx, cy, rx * clamp(f.pupil, 0, 0.8), ry * clamp(f.pupil, 0, 0.8)) });
+        out.push({ role: "tone", alpha: open, line: 0, glow: 1, points: smiling ? grin(cx, cy + 2, rx, ry * 0.85, 3.6) : pill(cx, cy, rx, ry) });
+        out.push({ role: "base", alpha: smiling ? 0 : 1, line: 0, glow: 0, points: pill(cx, cy, rx * clamp(f.pupil, 0, 0.8), ry * clamp(f.pupil, 0, 0.8)) });
     });
     sides.forEach((m, i) => {
         const a = lifts[i] * RAD;
@@ -119,19 +146,14 @@ export function facets(f, sway = 0) {
         });
     });
     sides.forEach(m => {
-        const a = (-8 + f.ant * 62) * RAD, long = 17 + f.ant * 5, bend = f.ant * -1.5;
-        const ux = Math.cos(a), uy = -Math.sin(a);
-        /** @param {number} d @param {number} w @returns {P} */
-        const at = (d, w) => [1 + ux * d - uy * w, 7 + uy * d + ux * w];
-        const root = at(0, 0), above = at(long * 0.55, bend - 2.7), tip = at(long, -bend), below = at(long * 0.55, bend + 1.6);
-        out.push({ role: "base", alpha: 1, line: 2.6, glow: 0, points: mirror([root, above, tip, below], m) });
-        out.push({ role: "ink", alpha: 0.95, line: 0, glow: 0, points: mirror([root, above, tip], m) });
-        out.push({ role: "ink", alpha: 0.62, line: 0, glow: 0, points: mirror([root, tip, below], m) });
+        const feeler = curl(f.ant);
+        out.push({ role: "base", alpha: 1, line: 3, glow: 0, points: mirror(feeler, m) });
+        out.push({ role: "ink", alpha: 1, line: 0, glow: 0, points: mirror(feeler, m) });
     });
     out.push({ role: "base", alpha: 1, line: 2.4, glow: 0, points: [[0, -1], [5, 6.5], [0, 15], [-5, 6.5]] });
     out.push({ role: "ink", alpha: 0.78, line: 0, glow: 0, points: [[0, -1], [5, 6.5], [0, 15]] });
     out.push({ role: "ink", alpha: 1, line: 0, glow: 0, points: [[0, -1], [-5, 6.5], [0, 15]] });
-    return out;
+    return f.tilt ? out.map(o => Object.assign(o, { points: o.points.map(p => turn(p, [0, 0], f.tilt * RAD)) })) : out;
 }
 
 /**

@@ -22,11 +22,11 @@ export function lipLight(t) {
     return { reach: 1 - Math.exp(-t * 11), alpha: clamp(1 - t / 0.5, 0, 1) ** 1.5 };
 }
 
-const FIGURE = /** @type {(keyof Figure)[]} */ (["lift", "ant", "eye", "lid", "pupil", "smile", "look", "up"]);
+const FIGURE = /** @type {(keyof Figure)[]} */ (["lift", "ant", "eye", "lid", "pupil", "smile", "look", "up", "tilt"]);
 /** @type {Record<string, [number, number]>} */
-const GIVE = { lift: [430, 28], ant: [520, 21], eye: [900, 46], lid: [1300, 60], pupil: [900, 50], smile: [1300, 72], look: [420, 36], up: [420, 36] };
+const GIVE = { lift: [430, 28], ant: [520, 21], eye: [900, 46], lid: [1300, 60], pupil: [900, 50], smile: [1300, 72], look: [420, 36], up: [420, 36], tilt: [260, 20] };
 /** @type {Record<string, number>} */
-const REST = { lift: 0.08, ant: 0.004, eye: 0.004, lid: 0.004, pupil: 0.004, smile: 0.01, look: 0.01, up: 0.01 };
+const REST = { lift: 0.08, ant: 0.004, eye: 0.004, lid: 0.004, pupil: 0.004, smile: 0.01, look: 0.01, up: 0.01, tilt: 0.05 };
 const HANG = 210, AIR = 4.9, SWING_MAX = 0.62;
 
 export function hidden() { return -TALL - 2; }
@@ -193,7 +193,7 @@ export function rest(b) {
 /** @param {Body} b @returns {Figure} */
 export function figureOf(b) {
     const f = b.figure;
-    return { lift: f.lift.x, ant: f.ant.x, eye: f.eye.x, lid: f.lid.x, pupil: f.pupil.x, smile: f.smile.x, look: f.look.x, up: f.up.x, sweep: b.sweep, burst: b.burst };
+    return { lift: f.lift.x, ant: f.ant.x, eye: f.eye.x, lid: f.lid.x, pupil: f.pupil.x, smile: f.smile.x, look: f.look.x, up: f.up.x, tilt: f.tilt.x, sweep: b.sweep, burst: b.burst };
 }
 /** @param {Figure} a @param {Figure} b */
 export function alike(a, b) {
