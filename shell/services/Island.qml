@@ -333,8 +333,25 @@ Singleton {
     Timer { id: lockDelay; interval: 220; onTriggered: Quickshell.execDetached([Paths.bin + "/kuwai", "lock"]) }
     Connections {
         target: Saver
-        function onLockedChanged() { if (Saver.locked) { root.closePeek(); root.closeNotchMenu(); } }
+        function onLockedChanged() { if (Saver.locked) root.putAway(); }
         function onShowingChanged() { if (Saver.showing) { root.closePeek(); root.closeNotchMenu(); } }
+    }
+    signal cleared()
+    property var lockedFrom: ({})
+    function putAway() {
+        const from = {};
+        for (const s in restShapes) from[s] = { w: restWidths[s] || restShapes[s].w, h: Math.max(0, (reaches[s] || 0) - restShapes[s].top) };
+        lockedFrom = from;
+        closePeek();
+        closeNotchMenu();
+        if (Notifs.centerOpen) Notifs.setCenter(false, "key");
+        Clipboard.open = false;
+        Clipboard.recordSetup = false;
+        if (Notes.shown) Notes.hide();
+        if (Assistant.open) Assistant.hide();
+        close();
+        dismissed();
+        cleared();
     }
     function toggleNotchMenu(screenName) {
         const scr = screenName || Screens.focusedName;
@@ -354,6 +371,7 @@ Singleton {
         if (panel !== "") close();
         peekTimer.stop();
         Screens.refresh(n => {
+            if (Saver.locked) return;
             root.peekScreen = n || Screens.focusedName;
             root.peekKeys = true;
             root.peek = true;
@@ -362,6 +380,7 @@ Singleton {
     function peekFor(ms) {
         if (peek) { closePeek(); return; }
         Screens.underPointer(looking => {
+            if (Saver.locked) return;
             root.peekScreen = looking || Screens.focusedName;
             root.peekKeys = false;
             root.peek = true;
@@ -415,6 +434,7 @@ Singleton {
         return "cleanup";
     }
     function openOn(name, screenName, how, from, asPreview) {
+        if (Saver.locked) return;
         if (name !== "power") powerChoice = "";
         closePeek();
         closeNotchMenu();

@@ -68,6 +68,7 @@ Singleton {
     function open() { request("ensure", file, "", ok => { if (ok) Apps.open(root.file); }); }
 
     function show(screenName) {
+        if (Saver.locked) return;
         root.screen = screenName ? Screens.screenNamed(screenName) : Screens.focused;
         if (Clipboard.open) Clipboard.open = false;
         if (Island.panel !== "" && !Island.keyless) Island.close();

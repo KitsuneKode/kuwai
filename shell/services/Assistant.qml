@@ -34,6 +34,7 @@ Singleton {
     }
 
     function show() {
+        if (Saver.locked) return;
         if (typeof Screens !== "undefined" && Screens.focusedName) {
             targetScreen = Screens.focusedName;
         }

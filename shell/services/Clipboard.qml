@@ -122,6 +122,7 @@ Singleton {
     }
     function toggle(filter) {
         if (open && (!filter || filter === startFilter)) { open = false; return; }
+        if (Saver.locked) return;
         startFilter = filter || "all";
         refresh();
         target = { cls: "", title: "" };
