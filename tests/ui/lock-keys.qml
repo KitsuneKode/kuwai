@@ -9,7 +9,7 @@ ShellRoot {
     Window {
         id: scene
         width: 1440
-        height: 900
+        height: 1100
         visible: true
         property int submitted: 0
         TestCase { id: t; name: "LockKeys"; when: false }
@@ -171,6 +171,7 @@ ShellRoot {
         }
         Component.onCompleted: {
             Saver.locked = true;
+            Settings.set("lockFaceLook", ["quiet:notifs=full"]);
             Notifs.shareKnown = true;
             Media.stagePlayer(player);
             Notifs.stageItems([
