@@ -1,0 +1,497 @@
+import asyncio
+import base64
+from contextlib import ExitStack
+import hashlib
+import ipaddress
+import io
+import json
+import mimetypes
+import os
+from pathlib import Path
+import re
+import secrets
+import shutil
+import ssl
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+import unicodedata
+import zipfile
+
+
+LIMIT = 250_000_000
+BLOCK = 128 * 1024
+PRIVATE = tuple(map(ipaddress.ip_network, ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")))
+API = "/api/localsend/v2/"
+
+
+class Stop(Exception):
+    pass
+
+
+def emit(state, **fields):
+    print(json.dumps(dict(state=state, **fields)), flush=True)
+
+
+def clean(name):
+    if not isinstance(name, str):
+        raise Stop("name")
+    name = unicodedata.normalize("NFKC", name)
+    if not name or name.startswith(".") or name != name.strip() or len(name.encode()) > 180 or any(
+            c in '/\\:' or unicodedata.category(c)[0] == "C" for c in name):
+        raise Stop("name")
+    if name.lower().endswith((".desktop", ".lnk", ".url", ".appimage", ".service")):
+        raise Stop("name")
+    return name
+
+
+def size_check(size):
+    if type(size) is not int or not 0 < size <= LIMIT:
+        raise Stop("size")
+    return size
+
+
+def regular(path):
+    p = Path(path)
+    if not p.is_absolute() or ".." in p.parts or (any(c.startswith(".") for c in p.parts) and p.parent != pairing().parent / "notes"):
+        raise Stop("file")
+    parent = os.open("/", os.O_DIRECTORY)
+    try:
+        for part in p.parts[1:-1]:
+            child = os.open(part, os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
+            os.close(parent)
+            parent = child
+        fd = os.open(p.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
+    finally:
+        os.close(parent)
+    if not stat.S_ISREG(os.fstat(fd).st_mode):
+        os.close(fd)
+        raise Stop("file")
+    return os.fdopen(fd, "rb")
+
+
+def newest():
+    folder = Path(os.getenv("XDG_PICTURES_DIR") or Path.home() / "Pictures") / "Screenshots"
+    shots = (p for p in folder.glob("*") if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")
+             and p.is_file() and not p.is_symlink() and not p.name.startswith("."))
+    path = max(shots, key=lambda p: p.stat().st_mtime_ns, default=None)
+    if not path:
+        raise Stop("shot")
+    return str(path)
+
+
+def payload(job, stack):
+    paths, text = job.get("paths", []), job.get("text", "")
+    if text and not paths:
+        raw = text.encode()
+        if len(raw) > 65536:
+            raise Stop("size")
+        return "Note.txt", len(raw), io.BytesIO(raw)
+    if not 1 <= len(paths) <= 20 or text:
+        raise Stop("file")
+    sources = []
+    total = 0
+    for path in paths:
+        src = stack.enter_context(regular(path))
+        size = size_check(os.fstat(src.fileno()).st_size)
+        total = size_check(total + size)
+        sources.append((clean(Path(path).name), size, src))
+    if len(sources) == 1:
+        return sources[0]
+    bundle = stack.enter_context(tempfile.TemporaryFile())
+    with zipfile.ZipFile(bundle, "w") as archive:
+        for n, (name, size, src) in enumerate(sources, 1):
+            with archive.open(f"{n:02}-{name}", "w") as dest:
+                while size:
+                    chunk = src.read(min(size, BLOCK))
+                    if not chunk:
+                        raise Stop("file")
+                    dest.write(chunk)
+                    size -= len(chunk)
+    length = size_check(bundle.tell())
+    bundle.seek(0)
+    return "Files.zip", length, bundle
+
+
+def networks():
+    info = subprocess.run(["ip", "-j", "-4", "address", "show", "up", "scope", "global"],
+                          capture_output=True, check=True, timeout=2)
+    for item in json.loads(info.stdout):
+        device = item["ifname"]
+        if not re.fullmatch(r"[a-zA-Z0-9_.-]+", device) or not (Path("/sys/class/net") / device / "device").exists():
+            continue
+        for addr in item["addr_info"]:
+            local = ipaddress.ip_interface(f'{addr["local"]}/{addr["prefixlen"]}')
+            if local.version == 4 and any(local.network.subnet_of(n) for n in PRIVATE):
+                yield device, local
+
+
+def network():
+    try:
+        return next(networks())
+    except (StopIteration, OSError, subprocess.SubprocessError):
+        raise Stop("network") from None
+
+
+def peer_ip(address, local):
+    try:
+        ip = ipaddress.IPv4Address(address)
+    except ValueError:
+        raise Stop("address") from None
+    if ip not in local.network or ip in (local.ip, local.network.broadcast_address, local.network.network_address):
+        raise Stop("address")
+    return str(ip)
+
+
+async def guard(expected):
+    while True:
+        await asyncio.sleep(1)
+        if await asyncio.to_thread(network) != expected:
+            raise Stop("network")
+
+
+def certificate(ip):
+    with tempfile.TemporaryDirectory() as d:
+        key, cert = Path(d) / "key", Path(d) / "cert"
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256",
+                        "-nodes", "-days", "1", "-subj", "/CN=kuwai", "-addext", f"subjectAltName=IP:{ip}",
+                        "-keyout", str(key), "-out", str(cert)], capture_output=True, check=True, timeout=5)
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+        ctx.load_cert_chain(cert, key)
+        return ctx, hashlib.sha256(ssl.PEM_cert_to_DER_cert(cert.read_text())).hexdigest()
+
+
+def qr(url):
+    result = subprocess.run(["qrencode", "-o", "-", "-s", "6"], input=url.encode(),
+                            capture_output=True, check=True, timeout=4)
+    return "data:image/png;base64," + base64.b64encode(result.stdout).decode()
+
+
+class Progress:
+    def __init__(self, state, total):
+        self.state, self.total = state, total
+        self.start = time.monotonic()
+        self.last = self.count = 0
+        emit(state, total=total, count=0, speed=0)
+
+    def add(self, n):
+        self.count += n
+        now = time.monotonic()
+        if self.count > self.total:
+            raise Stop("size")
+        if now - self.last >= .15 or self.count == self.total:
+            self.last = now
+            emit(self.state, total=self.total, count=self.count, speed=round(self.count / max(.001, now - self.start)))
+
+
+async def chunks(source):
+    _, total, src = source
+    meter = Progress("sending", total)
+    while meter.count < total:
+        chunk = src.read(min(BLOCK, total - meter.count))
+        if not chunk:
+            raise Stop("file")
+        yield chunk
+        meter.add(len(chunk))
+
+
+async def save(stream, folder, name, total):
+    name = clean(name)
+    meter = Progress("receiving", size_check(total))
+    folder.parent.mkdir(mode=0o700, exist_ok=True)
+    if folder.parent.is_symlink():
+        raise Stop("folder")
+    folder.mkdir(mode=0o700, exist_ok=True)
+    directory = os.open(folder, os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        info = os.fstat(directory)
+        if info.st_uid != os.getuid() or info.st_mode & 0o077:
+            raise Stop("folder")
+        with os.fdopen(os.open(".", os.O_TMPFILE | os.O_WRONLY, 0o600, dir_fd=directory), "wb") as out:
+            async for chunk in stream.iter_chunked(BLOCK):
+                meter.add(len(chunk))
+                out.write(chunk)
+            if meter.count != total:
+                raise Stop("incomplete")
+            out.flush()
+            os.fsync(out.fileno())
+            for n in range(100):
+                target = name if not n else f"{n}-{name}"
+                try:
+                    os.link(f"/proc/self/fd/{out.fileno()}", target, dst_dir_fd=directory, follow_symlinks=True)
+                    return str(folder / target)
+                except FileExistsError:
+                    continue
+            raise Stop("folder")
+    finally:
+        os.close(directory)
+
+
+class Nearby:
+    def __init__(self, local, source, answer, folder):
+        self.local, self.source, self.answer, self.folder = local, source, answer, folder
+        self.token = secrets.token_urlsafe(32)
+        self.ticket = self.sender = ""
+        self.done = asyncio.get_running_loop().create_future()
+
+    async def handle(self, request):
+        from aiohttp import web
+        if request.host != self.host or ipaddress.ip_address(request.remote) not in self.local.network:
+            raise web.HTTPForbidden()
+        if request.method == "GET":
+            page = Path(__file__).with_name("kuwai_phone.html").read_text()
+            return web.Response(text=page.replace("RECEIVE_MODE", "false" if self.source else "true"),
+                                content_type="text/html", headers={"Cache-Control": "no-store",
+                                "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY",
+                                "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'"})
+        if request.headers.get("Origin") != "https://" + self.host or "Content-Encoding" in request.headers:
+            raise web.HTTPForbidden()
+        token = request.headers.get("X-Invitation", "")
+        offer = request.path == "/offer"
+        expected = self.token if offer else self.ticket
+        if not expected or not token.isascii() or not secrets.compare_digest(token, expected):
+            raise web.HTTPForbidden()
+        if not offer and request.remote != self.sender:
+            raise web.HTTPForbidden()
+        if offer:
+            self.token = ""
+            self.sender = request.remote
+        else:
+            self.ticket = ""
+        try:
+            if offer:
+                if not request.content_length or request.content_length > 2048:
+                    raise Stop("size")
+                body = await request.json()
+                if not isinstance(body, dict):
+                    raise Stop("name")
+                who = clean(body.get("sender"))[:40]
+                self.name, self.size = self.source[:2] if self.source else (clean(body.get("name")), size_check(body.get("size")))
+                emit("allow" if self.source else "ask", name=self.name, total=self.size, sender=who, ip=self.sender)
+                if (await self.answer()).get("action") != "accept":
+                    self.done.set_result({"state": "refused"})
+                    return web.Response(status=403)
+                self.ticket = secrets.token_urlsafe(32)
+                return web.json_response({"ticket": self.ticket, "name": self.name}, headers={"Cache-Control": "no-store"})
+            if self.source:
+                response = web.StreamResponse(headers={"Content-Type": "application/octet-stream",
+                    "Content-Length": str(self.size), "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
+                await response.prepare(request)
+                async for chunk in chunks(self.source):
+                    await response.write(chunk)
+                await response.write_eof()
+                result = {}
+            else:
+                if request.content_length != self.size:
+                    raise Stop("size")
+                path = await save(request.content, self.folder, self.name, self.size)
+                response = web.Response(text="Saved")
+                result = {"path": path, "name": Path(path).name}
+            self.done.set_result(dict(state="done", **result))
+            return response
+        except (ValueError, OSError, Stop, web.HTTPException) as error:
+            self.done.set_exception(error if isinstance(error, Stop) else Stop("incomplete"))
+            return web.Response(status=400)
+
+    async def serve(self):
+        from aiohttp import web
+        ip = str(self.local.ip)
+        ctx, fingerprint = certificate(ip)
+        app = web.Application(client_max_size=4096)
+        app.router.add_get("/", self.handle)
+        app.router.add_post("/offer", self.handle)
+        app.router.add_post("/file", self.handle)
+        runner = web.AppRunner(app, access_log=None, shutdown_timeout=1, auto_decompress=False, keepalive_timeout=5)
+        await runner.setup()
+        try:
+            await web.TCPSite(runner, ip, 0, ssl_context=ctx).start()
+            self.host = f"{ip}:{runner.addresses[0][1]}"
+            emit("scan", qr=qr("https://" + self.host + "/#" + self.token), fingerprint=fingerprint)
+            return await self.done
+        finally:
+            await runner.cleanup()
+
+
+async def identify(ip, port):
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    _, writer = await asyncio.open_connection(ip, port, ssl=ctx)
+    try:
+        cert = writer.get_extra_info("ssl_object").getpeercert(binary_form=True)
+        return hashlib.sha256(cert).hexdigest()
+    finally:
+        writer.close()
+
+
+async def send_phone(source, ip, pin, answer, port=53317):
+    import aiohttp
+    name, size, _ = source
+    base = f"https://{ip}:{port}" + API
+    tls = aiohttp.Fingerprint(bytes.fromhex(pin))
+    async with aiohttp.ClientSession(connector=aiohttp.TCPConnector(ssl=tls), auto_decompress=False,
+                                     timeout=aiohttp.ClientTimeout(total=180, sock_connect=6)) as client:
+        fid = secrets.token_hex(16)
+        info = dict(alias="kuwai", version="2.1", deviceType="desktop", protocol="https", port=53317,
+                    fingerprint=secrets.token_hex(32), download=False)
+        meta = dict(id=fid, fileName=name, size=size, fileType=mimetypes.guess_type(name)[0] or "application/octet-stream")
+        params = {}
+        for attempt in range(2):
+            emit("waiting", name=name, total=size)
+            async with client.post(base + "prepare-upload", params=params, json=dict(info=info, files={fid: meta}),
+                                   allow_redirects=False) as response:
+                if response.status == 401 and not attempt:
+                    emit("pin")
+                    code = (await answer()).get("pin", "")
+                    if not re.fullmatch(r"[0-9]{4,12}", code):
+                        raise Stop("pin")
+                    params = {"pin": code}
+                    continue
+                if response.status == 403:
+                    return {"state": "refused"}
+                if response.status != 200:
+                    raise Stop("pin" if response.status == 401 else "busy")
+                raw = bytearray()
+                async for part in response.content.iter_chunked(8192):
+                    raw.extend(part)
+                    if len(raw) > 8192:
+                        raise Stop("incomplete")
+                result = json.loads(raw)
+                break
+        token, session = result["files"][fid], result["sessionId"]
+        if not all(isinstance(v, str) and 0 < len(v) <= 512 for v in (token, session)):
+            raise Stop("incomplete")
+        params = dict(sessionId=session, fileId=fid, token=token)
+        async with client.post(base + "upload", params=params, data=chunks(source), allow_redirects=False,
+                               headers={"Content-Length": str(size), "Content-Type": "application/octet-stream"}) as response:
+            if response.status not in (200, 204):
+                raise Stop("incomplete")
+    return {"state": "done"}
+
+
+def pairing():
+    root = Path(os.getenv("XDG_STATE_HOME") or Path.home() / ".local/state") / "kuwai"
+    return root / "phone.json"
+
+
+def remembered():
+    try:
+        with os.fdopen(os.open(pairing(), os.O_NOFOLLOW | os.O_RDONLY | os.O_NONBLOCK)) as src:
+            item = json.load(src)
+        if isinstance(item, dict) and re.fullmatch("[a-f0-9]{64}", str(item.get("pin"))) and isinstance(item.get("ip"), str):
+            return item
+    except (ValueError, OSError):
+        pass
+    return {}
+
+
+async def transfer(job, source, local, answer):
+    if job["mode"] in ("nearby", "receive"):
+        return await Nearby(local, source, answer, Path.home() / "Downloads" / "kuwai").serve()
+    if job["mode"] != "phone":
+        raise Stop("file")
+    known = remembered()
+    if not known:
+        emit("pair")
+        ip = peer_ip((await answer()).get("ip", ""), local)
+        pin = await asyncio.wait_for(identify(ip, 53317), 7)
+        emit("verify", ip=ip, fingerprint=pin)
+        if (await answer()).get("action") != "pair":
+            return {"state": "refused"}
+        from kuwai_shelf import save as remember
+        remember(pairing(), dict(ip=ip, pin=pin))
+    else:
+        ip, pin = peer_ip(known["ip"], local), known["pin"]
+    return await send_phone(source, ip, pin, answer)
+
+
+def kde(action):
+    def cli(*args):
+        return subprocess.run(args, capture_output=True, timeout=6, text=True, check=True).stdout.strip()
+
+    devices = cli("kdeconnect-cli", "-a", "--id-only").splitlines()
+    if len(devices) != 1 or not re.fullmatch("[a-zA-Z0-9_-]+", devices[0]):
+        raise Stop("device")
+    device = devices[0]
+    if action == "battery":
+        level = cli("busctl", "--user", "get-property", "org.kde.kdeconnect",
+                    "/modules/kdeconnect/devices/" + device + "/battery", "org.kde.kdeconnect.device.battery", "charge")
+        if not re.fullmatch(r"[iu] (?:100|[1-9]?[0-9])", level):
+            raise Stop("device")
+        return dict(state="battery", level=int(level.split()[1]))
+    cli("kdeconnect-cli", "-d", device, {"ring": "--ring", "clipboard": "--send-clipboard"}[action])
+    return {"state": "requested"}
+
+
+async def run(job, answer):
+    mode = job["mode"]
+    if mode == "forget":
+        pairing().unlink(missing_ok=True)
+        return {"state": "forgot"}
+    if mode == "options":
+        return dict(state="options", paired=bool(remembered()), kde=bool(shutil.which("kdeconnect-cli")),
+                    settings=bool(shutil.which("kdeconnect-settings")))
+    if mode == "shot":
+        return dict(state="choose", paths=[newest()])
+    if mode == "note":
+        text = job.get("text", "")
+        if not 0 < len(text.encode()) <= 65536:
+            raise Stop("size")
+        folder = pairing().parent / "notes"
+        folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(mode="w", dir=folder, prefix="Note-", suffix=".txt", delete=False) as note:
+            note.write(text)
+        return dict(state="kept", paths=[note.name])
+    with ExitStack() as stack:
+        control = mode in ("ring", "clipboard", "battery")
+        source = None if control or mode == "receive" else payload(job, stack)
+        expected = network()
+        device, local = expected
+        emit("trust", network=f"{device} · {local.network}", name=source[0] if source else "",
+             total=source[1] if source else 0, countFiles=len(job.get("paths", [])))
+        if (await answer()).get("action") != "trust" or expected != network():
+            raise Stop("network")
+        if control:
+            return kde(mode)
+        watch = asyncio.create_task(guard(expected))
+        task = asyncio.create_task(transfer(job, source, local, answer))
+        try:
+            done, _ = await asyncio.wait([watch, task], return_when=asyncio.FIRST_COMPLETED)
+            return await (watch if watch in done else task)
+        finally:
+            for pending in (watch, task):
+                pending.cancel()
+            await asyncio.gather(watch, task, return_exceptions=True)
+
+
+async def main():
+    stream = asyncio.StreamReader(limit=512000)
+    await asyncio.get_running_loop().connect_read_pipe(lambda: asyncio.StreamReaderProtocol(stream), sys.stdin)
+
+    async def answer():
+        line = await stream.readline()
+        if not line:
+            raise Stop("incomplete")
+        return json.loads(line)
+
+    try:
+        async with asyncio.timeout(300):
+            result = await run(await answer(), answer)
+            emit(**result)
+    except Stop as e:
+        emit("failed", reason=str(e))
+    except TimeoutError:
+        emit("failed", reason="expired")
+    except ImportError:
+        emit("failed", reason="setup")
+    except (ValueError, TypeError, KeyError, AttributeError, OSError, subprocess.SubprocessError):
+        emit("failed", reason="connection")
+    except Exception:
+        emit("failed", reason="connection")
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

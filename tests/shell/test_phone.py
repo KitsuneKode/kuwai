@@ -1,0 +1,188 @@
+import asyncio
+from contextlib import ExitStack
+import io
+import ipaddress
+import os
+from pathlib import Path
+import sys
+import zipfile
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "lib"))
+import kuwai_phone as phone
+
+LOCAL = ipaddress.ip_interface("127.0.0.1/8")
+
+
+@pytest.mark.parametrize("name", ["", ".", "..", ".hidden", "../file", "/etc/x", "a\\b", "a\x00", "a\u202eb",
+                                 "bad\n", "a.desktop", "full／width", "x" * 181, "a.url", "x:", None])
+def test_hostile_name(name):
+    with pytest.raises(phone.Stop):
+        phone.clean(name)
+
+
+def test_limits_and_peer():
+    for size in [-1, 0, True, 250000001, "1", None]:
+        with pytest.raises(phone.Stop):
+            phone.size_check(size)
+    local = ipaddress.ip_interface("192.168.2.4/24")
+    for peer in ["192.168.2.4", "192.168.2.255", "192.168.2.0", "10.0.0.1", "127.0.0.1", "::1", "x.local"]:
+        with pytest.raises(phone.Stop):
+            phone.peer_ip(peer, local)
+    assert phone.peer_ip("192.168.2.6", local) == "192.168.2.6"
+
+
+def test_outgoing(tmp_path):
+    a, b = tmp_path / "photo.jpg", tmp_path / "歌.png"
+    a.write_bytes(b"image")
+    b.write_bytes(b"picture")
+    link = tmp_path / "alias"
+    link.symlink_to(a)
+    (tmp_path / "sub").symlink_to(tmp_path)
+    pipe = tmp_path / "pipe"
+    os.mkfifo(pipe)
+    with ExitStack() as stack:
+        for path in [pipe, link, tmp_path, tmp_path / "sub" / "photo.jpg", tmp_path / ".." / "x"]:
+            with pytest.raises((phone.Stop, OSError)):
+                phone.payload(dict(paths=[str(path)]), stack)
+        for job in [dict(paths=[str(a)] * 21), dict(text="ø" * 40000), dict(text="a", paths=[str(a)])]:
+            with pytest.raises(phone.Stop):
+                phone.payload(job, stack)
+        name, size, src = phone.payload(dict(paths=[str(a), str(b)]), stack)
+        assert name == "Files.zip" and size > 12
+        assert zipfile.ZipFile(src).read("02-歌.png") == b"picture"
+        assert phone.payload(dict(text="/etc/passwd"), stack)[2].read() == b"/etc/passwd"
+
+
+def test_newest(tmp_path, monkeypatch):
+    monkeypatch.setenv("XDG_PICTURES_DIR", str(tmp_path))
+    folder = tmp_path / "Screenshots"
+    folder.mkdir()
+    with pytest.raises(phone.Stop):
+        phone.newest()
+    (folder / "old.png").touch()
+    os.utime(folder / "old.png", (1, 1))
+    (folder / "new.png").touch()
+    (folder / "link.png").symlink_to(folder / "new.png")
+    assert phone.newest() == str(folder / "new.png")
+
+
+class Stream:
+    def __init__(self, block):
+        self.block = block
+
+    async def iter_chunked(self, size):
+        yield self.block
+
+
+def test_save_never_overwrites(tmp_path):
+    folder = tmp_path / "Inbox"
+    folder.mkdir(mode=0o700)
+    dest = tmp_path / "existing"
+    dest.write_text("safe")
+    (folder / "x").symlink_to(dest)
+    for block in [b"x", b"extra"]:
+        with pytest.raises(phone.Stop):
+            asyncio.run(phone.save(Stream(block), folder, "x", 2))
+    assert len(list(folder.iterdir())) == 1
+    path = Path(asyncio.run(phone.save(Stream(b"ok"), folder, "x", 2)))
+    assert path.name == "1-x" and path.read_bytes() == b"ok" and dest.read_text() == "safe"
+    assert path.stat().st_mode & 0o777 == 0o600
+    (tmp_path / "alias").symlink_to(folder)
+    with pytest.raises((OSError, phone.Stop)):
+        asyncio.run(phone.save(Stream(b"ok"), tmp_path / "alias", "bad", 2))
+
+
+@pytest.mark.parametrize("outgoing,consent", [(True, True), (False, True), (False, False)])
+def test_one_time_https(tmp_path, monkeypatch, outgoing, consent):
+    aiohttp = pytest.importorskip("aiohttp")
+    events = []
+    monkeypatch.setattr(phone, "emit", lambda state, **kw: events.append(dict(state=state, **kw)))
+
+    async def scenario():
+        async def answer():
+            assert events[-1]["state"] == ("allow" if outgoing else "ask")
+            assert not (tmp_path / "in").exists()
+            return dict(action="accept" if consent else "refuse")
+
+        data = os.urandom(phone.BLOCK * 2 + 1)
+        source = ("photo.png", len(data), io.BytesIO(data)) if outgoing else None
+        share = phone.Nearby(LOCAL, source, answer, tmp_path / "in")
+        server = asyncio.create_task(share.serve())
+        await asyncio.sleep(0)
+        while not events and not server.done():
+            await asyncio.sleep(.01)
+        if server.done():
+            await server
+        assert events[0]["qr"].startswith("data:image/png")
+        tls = aiohttp.Fingerprint(bytes.fromhex(events[0]["fingerprint"]))
+        origin = "https://" + share.host
+        async with aiohttp.ClientSession(origin, connector=aiohttp.TCPConnector(ssl=tls)) as client:
+            assert "RECEIVE_MODE" not in await (await client.get("/")).text()
+            assert (await client.post("/offer")).status == 403
+            headers = {"X-Invitation": share.token, "Origin": origin}
+            assert (await client.post("/file", headers=headers)).status == 403
+            response = await client.post("/offer", headers=headers, json=dict(name="photo.png", size=len(data), sender="Sam"))
+            if consent:
+                ticket = (await response.json())["ticket"]
+                assert (await client.post("/offer", headers=headers)).status == 403
+                headers["X-Invitation"] = ticket
+                response = await client.post("/file", headers=headers, data=None if outgoing else data)
+                assert response.status == 200
+                if outgoing:
+                    assert await response.read() == data
+                else:
+                    assert (tmp_path / "in/photo.png").read_bytes() == data
+                assert events[-1]["count"] == len(data)
+                assert not share.ticket and not share.token
+            else:
+                assert response.status == 403
+                assert not (tmp_path / "in").exists()
+        assert (await server)["state"] == ("done" if consent else "refused")
+
+    asyncio.run(asyncio.wait_for(scenario(), 10))
+
+
+def test_pinned_localsend(monkeypatch):
+    aiohttp = pytest.importorskip("aiohttp")
+    from aiohttp import web
+    received = []
+
+    async def prepare(request):
+        meta = await request.json()
+        fid, = meta["files"]
+        assert meta["files"][fid]["size"] == 5
+        if request.query.get("pin") != "123456":
+            return web.Response(status=401)
+        return web.json_response({"sessionId": "123", "files": {fid: "ticket"}})
+
+    async def upload(request):
+        assert request.query["token"] == "ticket" and request.query["sessionId"] == "123"
+        received.append(await request.read())
+        return web.Response()
+
+    async def answer():
+        return {"pin": "123456"}
+
+    async def scenario():
+        ip = str(LOCAL.ip)
+        ctx, pin = phone.certificate(ip)
+        app = web.Application()
+        app.router.add_post(phone.API + "prepare-upload", prepare)
+        app.router.add_post(phone.API + "upload", upload)
+        runner = web.AppRunner(app)
+        await runner.setup()
+        try:
+            await web.TCPSite(runner, ip, 0, ssl_context=ctx).start()
+            port = runner.addresses[0][1]
+            assert await phone.identify(ip, port) == pin
+            source = ("test.txt", 5, io.BytesIO(b"hello"))
+            with pytest.raises(aiohttp.ServerFingerprintMismatch):
+                await phone.send_phone(source, ip, "ff" * 32, answer, port)
+            assert received == []
+            assert await phone.send_phone(source, ip, pin, answer, port) == {"state": "done"}
+            assert received == [b"hello"]
+        finally:
+            await runner.cleanup()
+    asyncio.run(asyncio.wait_for(scenario(), 10))
