@@ -225,10 +225,10 @@ FocusScope {
                 visible: Updates.repo.length > 0
                 Item {
                     width: parent.width; height: Math.max(Theme.sp(34), archHead.implicitHeight)
-                    Icon { anchors.verticalCenter: parent.verticalCenter; nerd: "\u{f08c7}"; size: Theme.sp(Theme.glyphM); color: Theme.accent }
+                    Icon { id: archMark; anchors.verticalCenter: parent.verticalCenter; nerd: "\u{f08c7}"; size: Theme.sp(Theme.glyphM); color: Theme.accent }
                     Column {
                         id: archHead
-                        x: 32; anchors.verticalCenter: parent.verticalCenter
+                        x: Math.max(32, archMark.width + Theme.s3); anchors.verticalCenter: parent.verticalCenter
                         width: parent.width - x - archToggle.width - Theme.s3
                         spacing: 1
                         Label { text: "Arch Linux · " + Updates.repo.length + (Updates.repo.length === 1 ? " package" : " packages"); size: Theme.tCallout; weight: Theme.wSemibold }
@@ -342,11 +342,11 @@ FocusScope {
                 Item {
                     width: parent.width; height: Math.max(Theme.sp(34), aurHead.implicitHeight)
                     FluidHighlight { target: aurCard.hoverRow; radius: Theme.r1 }
-                    Icon { anchors.verticalCenter: parent.verticalCenter; name: "package"; size: Theme.sp(Theme.glyphM); color: Theme.accent }
+                    Icon { id: aurMark; anchors.verticalCenter: parent.verticalCenter; name: "package"; size: Theme.sp(Theme.glyphM); color: Theme.accent }
                     Column {
                         id: aurHead
-                        x: 32; anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width - 32 - (bumps.visible ? bumps.width + Theme.s3 : 0)
+                        x: Math.max(32, aurMark.width + Theme.s3); anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width - x - (bumps.visible ? bumps.width + Theme.s3 : 0)
                         spacing: 1
                         Label { text: "AUR · " + Updates.aur.length + (Updates.aur.length === 1 ? " package" : " packages"); size: Theme.tCallout; weight: Theme.wSemibold }
                         Label { width: parent.width; wrapMode: Text.Wrap; text: Updates.aurReadOnly ? "Read-only here · update from a terminal" : "Built as you, from exactly the change you approve"; size: Theme.tFootnote; color: Theme.textTertiary }
@@ -504,10 +504,10 @@ FocusScope {
                 visible: Updates.flatpak.length > 0
                 Item {
                     width: parent.width; height: Math.max(Theme.sp(34), fpHead.implicitHeight)
-                    Icon { anchors.verticalCenter: parent.verticalCenter; nerd: "\u{f08c4}"; size: Theme.sp(Theme.glyphM); color: Theme.accent }
+                    Icon { id: flatpakMark; anchors.verticalCenter: parent.verticalCenter; nerd: "\u{f08c4}"; size: Theme.sp(Theme.glyphM); color: Theme.accent }
                     Column {
                         id: fpHead
-                        x: Theme.s5 + Theme.s2; anchors.verticalCenter: parent.verticalCenter
+                        x: Math.max(Theme.s5 + Theme.s2, flatpakMark.width + Theme.s3); anchors.verticalCenter: parent.verticalCenter
                         width: parent.width - x
                         spacing: 1
                         Label { text: "Flatpak · " + Updates.flatpak.length + (Updates.flatpak.length === 1 ? " update" : " updates"); size: Theme.tCallout; weight: Theme.wSemibold }
