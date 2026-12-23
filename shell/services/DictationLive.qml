@@ -7,7 +7,7 @@ import Quickshell.Hyprland
 import Quickshell.Services.Pipewire
 import qs.config
 import "dictationLive.mjs" as D
-import "../modules/voxtype/voxRing.mjs" as VoxRing
+import "voxRing.mjs" as VoxRing
 
 Singleton {
     id: root

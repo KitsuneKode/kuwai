@@ -1,5 +1,7 @@
 # Contributing
 
+Follow the [architecture guide](docs/ARCHITECTURE.md) to trace a panel, setting or helper.
+
 ## Layout
 
 | Path | What |

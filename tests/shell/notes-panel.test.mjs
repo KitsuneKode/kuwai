@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import * as N from "../../shell/modules/notes/notes.mjs";
+import * as N from "../../shell/services/notes.mjs";
 
 const ROOT = join(import.meta.dir, "..", "..");
 const read = p => readFileSync(join(ROOT, p), "utf8");

@@ -81,20 +81,22 @@ Singleton {
         if (staged) return;
         if (Logic.active(h.status) && !follow.running) {
             if (!seenAt) seenAt = Date.now();
-            follow.running = true;
+            follow.requested = true;
         }
     }
 
-    Process {
+    StreamWatch {
         id: follow
+        description: "meeting status"
+        property bool requested: false
+        wanted: requested && !root.staged
         command: ["setpriv", "--pdeathsig", "KILL", "--", root.bin, "meeting", "watch", "--json", "--levels"]
         stdout: SplitParser { onRead: line => root.take(line) }
         onRunningChanged: if (!running) { root.micLevel = -1; root.callLevel = -1; }
-        onExited: if (!root.staged && root.active) retry.restart()
+        onDisconnected: if (!root.active) requested = false
     }
-    Timer { id: retry; interval: 5000; onTriggered: if (root.active && !follow.running) follow.running = true }
-    Timer { id: letGo; interval: 3000; onTriggered: if (Logic.feedDone(root.feed, Date.now())) follow.running = false }
-    Timer { interval: 60000; repeat: true; running: follow.running && !root.active; onTriggered: if (Logic.feedDone(root.feed, Date.now())) follow.running = false }
+    Timer { id: letGo; interval: 3000; onTriggered: if (Logic.feedDone(root.feed, Date.now())) follow.requested = false }
+    Timer { interval: 60000; repeat: true; running: follow.running && !root.active; onTriggered: if (Logic.feedDone(root.feed, Date.now())) follow.requested = false }
     Timer { id: askedFor; interval: 15000; onTriggered: root.asked = "" }
 
     function take(line) {
@@ -184,7 +186,7 @@ Singleton {
         askedFor.restart();
         voxtype(args, code => {
             root.asked = "";
-            if (code === 0) { if (!follow.running) follow.running = true; return; }
+            if (code === 0) { if (!follow.running) follow.requested = true; return; }
             root.checkEnabled(() => root.say(root.enabledState === "off" ? "Meetings are off" : "Couldn't start recording", Theme.red));
         });
     }
@@ -402,7 +404,7 @@ Singleton {
             ])
         };
         staged = state !== "off";
-        follow.running = false;
+        follow.requested = false;
         if (state === "off") { feed = Logic.empty(); micLevel = -1; callLevel = -1; return; }
         const s = Object.assign(Logic.empty(), base);
         if (state === "paused") s.status = "paused";

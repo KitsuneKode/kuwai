@@ -4,7 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.config
-import "../components/moth.mjs" as M
+import "moth.mjs" as M
 
 Singleton {
     id: root

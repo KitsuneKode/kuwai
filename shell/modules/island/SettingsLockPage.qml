@@ -3,7 +3,7 @@ import qs.config
 import qs.components
 import qs.components.ui
 import qs.services
-import "../lock/lockDepth.mjs" as Depth
+import "../../services/lockDepth.mjs" as Depth
 import "../lock/lockFaces.mjs" as Faces
 
 Column {

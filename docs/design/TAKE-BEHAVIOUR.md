@@ -232,7 +232,7 @@ Measured in a nested Hyprland (`bin/kuwai-sandbox-session`):
 
 ## Seats (one rule, `shuush/osd/kitsune-hud/pill.mjs` `seatSpot`)
 
-kuwai (`shell/modules/voxtype/voxRing.mjs` `pillSeat`, `fieldBox`) decides the
+kuwai (`shell/services/voxRing.mjs` `pillSeat`, `fieldBox`) decides the
 seat *kind* and the window's box; the pill's `seatSpot` turns it into a
 position. Dictation and commands (F10) use the same two functions.
 

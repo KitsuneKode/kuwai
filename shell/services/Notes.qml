@@ -9,7 +9,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.config
-import "../modules/notes/notes.mjs" as N
+import "notes.mjs" as N
 
 Singleton {
     id: root

@@ -1,4 +1,4 @@
-import { place } from "./voxRing.mjs";
+import { place } from "../../services/voxRing.mjs";
 
 export const TTL_MS = 4000;
 export const TARGET_OUTSET = 12;

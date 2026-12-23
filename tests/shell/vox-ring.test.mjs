@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { ATTACK_MS, BATTERY_TICK_MS, COMMAND_MOTION, DRIFT_PER_S, EDGE_REACH, EDGE_SPILL_MIN, EDGE_STYLES, EDGE_VEIL, RELEASE_MS, RING_TONE, TARGET_STYLES, VARIANTS, breathe, dictationPalette, drift, edgeFrame, edgeLook, travel, ribbonPlace, targetKind, variantMix, captionWanted, fieldBox, fieldWait, pillSeat, seatKey, COMPOSERS, FIELD_WAIT_MS, TERMINAL, listen, logical, notchRect, others, pillRect, pillWish, place, quiet, ringKind, ringLook, shift, tagSpot, under } from '../../shell/modules/voxtype/voxRing.mjs';
+import { ATTACK_MS, BATTERY_TICK_MS, COMMAND_MOTION, DRIFT_PER_S, EDGE_REACH, EDGE_SPILL_MIN, EDGE_STYLES, EDGE_VEIL, RELEASE_MS, RING_TONE, TARGET_STYLES, VARIANTS, breathe, dictationPalette, drift, edgeFrame, edgeLook, travel, ribbonPlace, targetKind, variantMix, captionWanted, fieldBox, fieldWait, pillSeat, seatKey, COMPOSERS, FIELD_WAIT_MS, TERMINAL, listen, logical, notchRect, others, pillRect, pillWish, place, quiet, ringKind, ringLook, shift, tagSpot, under } from '../../shell/services/voxRing.mjs';
 import { tone, words, LIVE } from '../../shell/services/dictationLive.mjs';
 import { readFileSync } from 'node:fs';
 import { surface } from "../helpers/surfaces.mjs";

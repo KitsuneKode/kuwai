@@ -6,7 +6,7 @@ import Quickshell.Wayland
 import qs.config
 import qs.services
 import "kuuPoint.mjs" as Point
-import "voxRing.mjs" as Ring
+import "../../services/voxRing.mjs" as Ring
 
 Scope {
     id: root

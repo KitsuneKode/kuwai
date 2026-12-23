@@ -23,14 +23,6 @@ def hex_to_rgb(h):
     return tuple(int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4))
 
 
-def rgb_to_hex(r, g, b):
-    return "#{:02x}{:02x}{:02x}".format(
-        max(0, min(255, round(r * 255))),
-        max(0, min(255, round(g * 255))),
-        max(0, min(255, round(b * 255))),
-    )
-
-
 def _extract_matugen(path, mode):
     exe = shutil.which("matugen")
     if not exe:

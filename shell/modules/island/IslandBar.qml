@@ -9,6 +9,7 @@ import qs.config
 import qs.components
 import qs.components.ui as Ui
 import qs.services
+import "panelSize.mjs" as PanelSize
 import "../../services/proximity.js" as Proximity
 import "state.mjs" as IslandState
 import "panelSwipe.mjs" as PanelSwipe
@@ -581,7 +582,7 @@ Scope {
             // A panel's own size, but never past the window (room for the shadow):
             // on a normal screen nothing changes, on a small one it fits.
             readonly property size livePanelSize: panelLoader.item
-                ? Qt.size(Math.min(panelLoader.item.implicitWidth, maxWinW - 40), Math.min(panelLoader.item.implicitHeight + backH, maxWinH - 40))
+                ? Qt.size(PanelSize.fit(panelLoader.item.implicitWidth, maxWinW), PanelSize.fit(panelLoader.item.implicitHeight + backH, maxWinH))
                 : Qt.size(Theme.panelS, 300)
             property size panelSize: Qt.size(Theme.panelS, 300)
             Binding on panelSize { value: win.livePanelSize; when: win.panelHere && !!panelLoader.item && panelLoader.item.implicitHeight > 0 && panelLoader.item.implicitWidth > 0; restoreMode: Binding.RestoreNone }
@@ -589,11 +590,11 @@ Scope {
             onPanelSizeChanged: if (panelHere && shownPanel === Island.panel && !!panelLoader.item && panelLoader.item.implicitHeight > 0 && panelLoader.item.implicitWidth > 0) panelSizes[shownPanel] = Qt.size(panelSize.width, panelSize.height)
             function knownPanelSize(name) {
                 if (panelSizes[name]) return panelSizes[name];
-                if (name === "launcher") return Qt.size(Math.min(Theme.panelM, maxWinW - 40), Math.min(64 + Math.max(3, Math.floor(350 / Theme.sp(50))) * Theme.sp(50) + Theme.sp(52), maxWinH - 40));
+                if (name === "launcher") return Qt.size(PanelSize.fit(Theme.panelM, maxWinW), PanelSize.fit(PanelSize.launcherHeight(Theme.sp(50), Theme.sp(52)), maxWinH));
                 return null;
             }
             readonly property size liveMenuSize: notchMenuLoader.item
-                ? Qt.size(Math.min(notchMenuLoader.item.implicitWidth, maxWinW - 40), Math.min(notchMenuLoader.item.implicitHeight, maxWinH - 40))
+                ? Qt.size(PanelSize.fit(notchMenuLoader.item.implicitWidth, maxWinW), PanelSize.fit(notchMenuLoader.item.implicitHeight, maxWinH))
                 : Qt.size(Theme.sp(272), Theme.sp(380))
             property size menuSize: Qt.size(Theme.sp(272), Theme.sp(380))
             Binding on menuSize { value: win.liveMenuSize; when: win.notchMenuOpen && !!notchMenuLoader.item && notchMenuLoader.item.implicitHeight > 0 && notchMenuLoader.item.implicitWidth > 0; restoreMode: Binding.RestoreNone }

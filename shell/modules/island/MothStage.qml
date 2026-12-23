@@ -2,8 +2,8 @@ import QtQuick
 import qs.config
 import qs.components
 import qs.services
-import "../../components/moth.mjs" as M
-import "../../components/mothShape.mjs" as Shapes
+import "../../services/moth.mjs" as M
+import "../../services/mothShape.mjs" as Shapes
 
 Item {
     id: stage

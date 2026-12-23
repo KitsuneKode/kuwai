@@ -8,23 +8,25 @@ QtObject {
     property bool triggeredOnStart: false
     signal triggered()
 
-    property bool held: false
-    readonly property bool live: held && Tick.awake
+    property string held: ""
+    readonly property bool live: held !== "" && Tick.awake
 
-    function sync() {
-        if (running === held) return;
-        held = running;
-        Tick.hold(every, held);
+    function sync(next) {
+        if (next === held) return;
+        if (held) Tick.hold(held, false);
+        held = next;
+        if (held) Tick.hold(held, true);
     }
     function fireStart() { if (live && triggeredOnStart) triggered(); }
-    onRunningChanged: sync()
+    onRunningChanged: sync(running ? every : "")
+    onEveryChanged: sync(running ? every : "")
     onLiveChanged: if (live && triggeredOnStart) Qt.callLater(fireStart)
-    Component.onCompleted: sync()
-    Component.onDestruction: if (held) { held = false; Tick.hold(every, false); }
+    Component.onCompleted: sync(running ? every : "")
+    Component.onDestruction: sync("")
 
     property Connections link: Connections {
         target: Tick
-        enabled: listener.held
+        enabled: listener.held !== ""
         function onSecond() { if (listener.every === "second") listener.triggered(); }
         function onFiveSeconds() { if (listener.every === "fiveSeconds") listener.triggered(); }
         function onMinute() { if (listener.every === "minute") listener.triggered(); }

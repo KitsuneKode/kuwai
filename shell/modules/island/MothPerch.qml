@@ -2,7 +2,7 @@ import QtQuick
 import Quickshell.Hyprland
 import qs.config
 import qs.services
-import "../../components/moth.mjs" as M
+import "../../services/moth.mjs" as M
 
 Item {
     id: perch

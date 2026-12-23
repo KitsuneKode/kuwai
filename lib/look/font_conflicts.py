@@ -5,6 +5,8 @@ import subprocess
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from look.files import read_text_safe
+
 FONTCONFIG_FILENAME = "50-kuwai-fonts.conf"
 
 KUWAI_UI_GENERICS = ("sans-serif", "system-ui", "ui-sans-serif")
@@ -74,13 +76,6 @@ def _safe_run(cmd, timeout=5, env=None):
             env=env,
         )
     except (subprocess.TimeoutExpired, OSError):
-        return None
-
-
-def _read_text_safe(path):
-    try:
-        return Path(path).read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
         return None
 
 
@@ -209,7 +204,7 @@ def inspect_fontconfig_file(path, order="after"):
         "rendering": {},
         "parseError": "",
     }
-    text = _read_text_safe(p)
+    text = read_text_safe(p)
     if text is None:
         return result
     try:
@@ -321,7 +316,7 @@ def _inspect_kitty_conflicts(config_home, plan):
     kitty_conf = Path(config_home) / "kitty" / "kitty.conf"
     if not kitty_conf.is_file():
         return conflicts
-    text = _read_text_safe(kitty_conf)
+    text = read_text_safe(kitty_conf)
     if text is None:
         return conflicts
     include_line = -1
@@ -405,7 +400,7 @@ def _inspect_xresources_conflicts(home, rendering):
     xres = Path(home) / ".Xresources"
     if not xres.is_file():
         return conflicts
-    text = _read_text_safe(xres)
+    text = read_text_safe(xres)
     if text is None:
         return conflicts
     mismatches = []

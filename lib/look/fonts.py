@@ -8,6 +8,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from look.files import read_text_safe, within_roots
 from look.font_conflicts import (
     FONTCONFIG_FILENAME,
     KUWAI_MONO_GENERICS,
@@ -221,27 +222,13 @@ def resolve_desktop_fonts(settings, installed, rendering=None):
     }
 
 
-def _within_roots(path, roots):
-    try:
-        resolved = Path(path).resolve(strict=False)
-    except OSError:
-        return False
-    for root in roots:
-        try:
-            resolved.relative_to(Path(root).resolve(strict=False))
-            return True
-        except ValueError:
-            continue
-    return False
-
-
 def _atomic_write_if_changed(path, content, follow_symlinks=True, allowed_roots=None):
     target = Path(path)
     if follow_symlinks and target.is_symlink():
         resolved = target.resolve(strict=False)
-        if allowed_roots is None or _within_roots(resolved, allowed_roots):
+        if allowed_roots is None or within_roots(resolved, allowed_roots):
             target = resolved
-    if allowed_roots is not None and not _within_roots(target, allowed_roots):
+    if allowed_roots is not None and not within_roots(target, allowed_roots):
         return False
     if target.is_file() and not target.is_symlink():
         try:
@@ -270,13 +257,6 @@ def _dump_ini(parser):
     return buf.getvalue().rstrip("\n") + "\n"
 
 
-def _read_text_safe(path):
-    try:
-        return Path(path).read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
-        return None
-
-
 def upsert_gtk_ini(
     path,
     font_spec,
@@ -288,14 +268,14 @@ def upsert_gtk_ini(
     target = Path(path)
     if target.is_symlink():
         resolved = target.resolve(strict=False)
-        if allowed_roots is not None and not _within_roots(resolved, allowed_roots):
+        if allowed_roots is not None and not within_roots(resolved, allowed_roots):
             return False
         target = resolved
-    if allowed_roots is not None and not _within_roots(target, allowed_roots):
+    if allowed_roots is not None and not within_roots(target, allowed_roots):
         return False
     orig = ""
     if target.is_file():
-        orig = _read_text_safe(target)
+        orig = read_text_safe(target)
         if orig is None:
             return False
     try:
@@ -362,14 +342,14 @@ def upsert_qtct_conf(path, ui_family, ui_pt, mono_family, mono_pt, clear_general
     target = Path(path)
     if target.is_symlink():
         resolved = target.resolve(strict=False)
-        if allowed_roots is not None and not _within_roots(resolved, allowed_roots):
+        if allowed_roots is not None and not within_roots(resolved, allowed_roots):
             return False
         target = resolved
-    if allowed_roots is not None and not _within_roots(target, allowed_roots):
+    if allowed_roots is not None and not within_roots(target, allowed_roots):
         return False
     orig = ""
     if target.is_file():
-        orig = _read_text_safe(target)
+        orig = read_text_safe(target)
         if orig is None:
             return False
     try:
@@ -406,14 +386,14 @@ def upsert_kdeglobals(path, ui_family, ui_pt, mono_family, mono_pt, allowed_root
     target = Path(path)
     if target.is_symlink():
         resolved = target.resolve(strict=False)
-        if allowed_roots is not None and not _within_roots(resolved, allowed_roots):
+        if allowed_roots is not None and not within_roots(resolved, allowed_roots):
             return False
         target = resolved
-    if allowed_roots is not None and not _within_roots(target, allowed_roots):
+    if allowed_roots is not None and not within_roots(target, allowed_roots):
         return False
     if not target.is_file():
         return False
-    orig = _read_text_safe(target)
+    orig = read_text_safe(target)
     if orig is None:
         return False
     try:
@@ -631,7 +611,7 @@ def _capture_originals(paths, env=None):
     for name, path in paths.items():
         target = path.resolve() if path.is_symlink() else path
         if target.is_file():
-            content = _read_text_safe(target)
+            content = read_text_safe(target)
             if content is not None:
                 files[name] = {"path": str(path), "exists": True, "content": content}
             else:
@@ -660,7 +640,7 @@ def _plan_signature(plan):
 
 
 def _is_empty_ini(path):
-    text = _read_text_safe(path)
+    text = read_text_safe(path)
     if text is None:
         return False
     try:
@@ -697,7 +677,7 @@ def restore_app_fonts(config_home, state_home, apply_live=True, dry_run=False, e
                     errors.append(f"left a linked file alone: {raw_path}")
                     continue
                 if meta.get("exists") and isinstance(meta.get("content"), str):
-                    current = _read_text_safe(path) if path.is_file() else None
+                    current = read_text_safe(path) if path.is_file() else None
                     if current == meta["content"]:
                         continue
                     if current != strip_stale_xft_dpi(meta["content"]):
@@ -712,7 +692,7 @@ def restore_app_fonts(config_home, state_home, apply_live=True, dry_run=False, e
                     else:
                         restored_files.append(str(path))
                 continue
-            if not _within_roots(path, allowed_roots):
+            if not within_roots(path, allowed_roots):
                 errors.append(f"refused path outside XDG roots: {raw_path}")
                 continue
             if meta.get("exists"):
@@ -864,7 +844,7 @@ def apply_app_fonts(
             fc_xml = render_fontconfig_xml(plan["uiFamily"], plan["monoFamily"], rendering=plan["rendering"])
             if _atomic_write_if_changed(paths["fontconfig"], fc_xml, allowed_roots=cfg_root):
                 written.append(str(paths["fontconfig"]))
-        elif (paths["fontconfig"].exists() or paths["fontconfig"].is_symlink()) and _within_roots(
+        elif (paths["fontconfig"].exists() or paths["fontconfig"].is_symlink()) and within_roots(
             paths["fontconfig"], cfg_root
         ):
             try:
@@ -894,7 +874,7 @@ def apply_app_fonts(
                     and not orig_exists
                     and ini.is_file()
                     and not ini.is_symlink()
-                    and _within_roots(ini, cfg_root)
+                    and within_roots(ini, cfg_root)
                     and _is_empty_ini(ini)
                 ):
                     try:
@@ -936,7 +916,7 @@ def apply_app_fonts(
 
         xres = _xresources_path(home)
         if xres is not None and xres.is_file() and not xres.is_symlink():
-            before = _read_text_safe(xres)
+            before = read_text_safe(xres)
             after = strip_stale_xft_dpi(before) if before is not None else None
             if after is not None and after != before:
                 files = receipt.setdefault("files", {})

@@ -27,6 +27,19 @@ ShellRoot {
         FileView { id: saved; path: Quickshell.env("HOME") + "/Documents/Meetings/2026-11-11 Release sync.md"; printErrors: false; blockLoading: true }
         FileView { id: requestFile; path: Quickshell.env("XDG_RUNTIME_DIR") + "/voxtype/meeting-view.request"; printErrors: false; blockLoading: true }
 
+        StreamWatch {
+            id: broken
+            description: "fixture"
+            command: ["setpriv", "--pdeathsig", "KILL", "--", "/usr/bin/false"]
+            firstDelay: 20
+            maxDelay: 60
+            property int exits: 0
+            onDisconnected: {
+                exits++;
+                if (lastDelay !== [0, 20, 40, 60, 60][exits - 1]) scene.fail("unexpected retry delay " + lastDelay);
+                if (exits === 5) Qt.callLater(() => broken.wanted = false);
+            }
+        }
         function fail(why) { console.log("UI_SMOKE_FAILED: meeting: " + why); Qt.quit(); }
         function called(words) { return log.text().split("\n").some(l => l === JSON.stringify(words)); }
         property int step: 0
@@ -132,6 +145,7 @@ ShellRoot {
             });
         }
         function requesting() {
+            if (broken.exits !== 5 || broken.running || broken.retry.running || broken.lastDelay) return fail("retry did not stop");
             requestFile.setText(JSON.stringify({ meeting_id: "latest", open: true, requested_at: Date.now(), tab: "transcript", window: null }));
             requestFile.reload();
             Meeting.serve(requestFile.text());

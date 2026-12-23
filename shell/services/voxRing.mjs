@@ -333,7 +333,7 @@ export {
     rgbOf, oklch, oklchHex, luminance, contrastRatio, hueGap,
     ISLAND_GROUND, TONE_L, TONE_C, GREY_TONE, SEMANTIC_GAP, COMMAND_TURN, COMMAND_POLE,
     clearHue, dictationPalette, COMPANION_TURN, companionTurn, edgeTints,
-} from '../../config/dictationPalette.mjs';
+} from '../config/dictationPalette.mjs';
 
 export const DRIFT_PER_S = 0.15;
 

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import * as VoxRing from '../../shell/modules/voxtype/voxRing.mjs';
+import * as VoxRing from '../../shell/services/voxRing.mjs';
 
 const read = p => readFileSync(new URL('../../shell/' + p, import.meta.url), 'utf8');
 
