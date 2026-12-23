@@ -188,7 +188,7 @@ Item {
         }
 
         Label {
-            visible: bar.ready && text !== ""
+            visible: bar.ready && !bar.confirming && text !== ""
             width: parent.width
             wrapMode: Text.Wrap
             size: Theme.tSub
@@ -204,7 +204,7 @@ Item {
         Column {
             visible: bar.ready && bar.confirming
             width: parent.width
-            spacing: Theme.s2
+            spacing: Theme.s4
             Label { width: parent.width; wrapMode: Text.Wrap; text: "Quit the game? What you haven’t saved is lost." }
             Row {
                 spacing: Theme.s2
