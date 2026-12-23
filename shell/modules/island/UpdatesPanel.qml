@@ -193,13 +193,13 @@ FocusScope {
                 spacing: Theme.s2
                 Button {
                     kind: "quiet"
-                    text: "Coding agents · " + (Updates.agents.available.length ? Updates.agents.available.length + " updates" : "Versions")
+                    text: "Coding agents · " + (Updates.agents.available.length ? Updates.agents.available.length + (Updates.agents.available.length === 1 ? " update" : " updates") : "Versions")
                     icon: up.allAgents ? "caret-up" : "caret-down"
                     onClicked: up.allAgents = !up.allAgents
                 }
                 Label {
                     visible: text !== ""
-                    text: Updates.agents.trouble || (Updates.agents.unreachable ? "No connection to the agents’ release pages. The next check tries again." : "")
+                    text: Updates.agents.trouble || (Updates.agents.unreachable ? "Release pages unavailable. Showing saved versions until the next daily check." : "")
                     color: Theme.orange
                     width: parent.width
                     wrapMode: Text.Wrap

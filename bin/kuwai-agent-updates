@@ -8,9 +8,18 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 from kuwai_agent_updates import scan
 from kuwai_agent_registry import AGENTS
+from kuwai_agent_storage import running_agents
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--apply", choices=[a["id"] for a in AGENTS])
+parser.add_argument("--expected")
+parser.add_argument("--busy", action="store_true")
 args = parser.parse_args()
+if args.busy:
+    busy = running_agents()
+    print(json.dumps(sorted(busy) if busy is not None else None))
+    sys.exit(0)
+if args.apply and not args.expected:
+    parser.error("Name the release shown in Software Update.")
 cache = Path(os.getenv("XDG_CACHE_HOME") or Path.home() / ".cache") / "kuwai"
-print(json.dumps(scan(cache, Path.home(), args.apply)))
+print(json.dumps(scan(cache, Path.home(), args.apply, expected=args.expected)))

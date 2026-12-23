@@ -17,12 +17,27 @@ Scope {
     readonly property var eligible: Fleet.availableUpdates(rows, Agents.everySession, announced)
     readonly property bool canTell: Moments.armed && !Saver.sessionAway && !Notifs.muted && !Notifs.fullscreenNow && !Moments.now
     onCanTellChanged: if (canTell) announce()
-    onEligibleChanged: announce()
+    onEligibleChanged: Qt.callLater(root.announce)
     function inUse(row) { return Fleet.inUse(row, Agents.everySession); }
     function announce() {
-        if (!canTell || !eligible.length || isolated || busy) return;
+        if (canTell && eligible.length && !isolated && !busy && !activity.running) activity.running = true;
+    }
+    Process {
+        id: activity
+        command: [Paths.bin + "/kuwai-agent-updates", "--busy"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let active;
+                try { active = JSON.parse(text); } catch (e) { return; }
+                if (Array.isArray(active)) root.say(active);
+            }
+        }
+    }
+    function say(active) {
+        if (!canTell || busy || isolated) return;
+        const list = eligible.filter(r => !r.ids.some(id => active.includes(id)));
+        if (!list.length) return;
         const next = Object.assign({}, announced);
-        const list = eligible;
         for (const row of list) next[row.id] = row.latest;
         announced = next;
         told.setText(JSON.stringify(next));
@@ -41,7 +56,7 @@ Scope {
         if (busy || isolated || (row && (!row.canUpdate || inUse(row)))) return;
         applying = row ? row.id : "";
         trouble = "";
-        reader.command = [Paths.bin + "/kuwai-agent-updates"].concat(row ? ["--apply", row.id] : []);
+        reader.command = [Paths.bin + "/kuwai-agent-updates"].concat(row ? ["--apply", row.id, "--expected", row.latest] : []);
         reader.running = true;
     }
     Process {

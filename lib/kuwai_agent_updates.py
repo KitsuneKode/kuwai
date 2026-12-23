@@ -14,7 +14,6 @@ from kuwai_agent_storage import running_agents
 
 VERSION = re.compile(r"(?<![\d.])v?(\d{1,6}\.\d{1,6}\.\d{1,6}(?:-R\d{1,8}\.\d{1,6})?)")
 DAY = 86400
-RETRY = 1800
 LIMIT = 180
 REASONS = (
     (r"could not resolve|enotfound|eai_again|network is unreachable|econnrefused|connection (?:refused|reset|timed out)|etimedout|offline",
@@ -132,7 +131,7 @@ def write(path, data):
 
 
 def daily(path, apps, now):
-    """The newest release of each agent, asked once a day; half an hour later when no site answered at all."""
+    """Record the attempt before the first request, including on a failed or interrupted run."""
     old = {"checked": None, "latest": {}, "reached": True}
     try:
         doc = json.loads(path.read_text())
@@ -140,7 +139,7 @@ def daily(path, apps, now):
             old = {"checked": float(doc["checked"]), "latest": doc["latest"], "reached": doc.get("reached") is not False}
     except (ValueError, TypeError, OSError, KeyError):
         pass
-    if old["checked"] is not None and 0 <= now - old["checked"] < (DAY if old["reached"] else RETRY):
+    if old["checked"] is not None and 0 <= now - old["checked"] < DAY:
         return old["latest"], old["reached"]
     doc = {"checked": now, "latest": dict(old["latest"]), "reached": False}
     write(path, doc)
@@ -188,7 +187,7 @@ def apply(agent, exe, home, ids, current, latest, argv):
     return actual, "Updated."
 
 
-def scan(root, home, requested="", now=None):
+def scan(root, home, requested="", now=None, expected=None):
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     with (root / "agents.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -206,8 +205,13 @@ def scan(root, home, requested="", now=None):
                 if "beta" in package:
                     note = "Beta channel · managed with system packages."
                     latest = ""
-            if requested == name and argv and current and numbers(current) < numbers(latest):
-                current, note = apply(agent, exe, home, ids, current, latest, argv)
+            if requested == name:
+                if expected is not None and expected != latest:
+                    note = "The release changed. Review it again."
+                elif not current or not latest or not argv:
+                    note = "Couldn’t verify the installation."
+                elif numbers(current) < numbers(latest):
+                    current, note = apply(agent, exe, home, ids, current, latest, argv)
             ready = bool(current and latest and numbers(current) < numbers(latest))
             rows.append(dict(id=name, ids=ids, name=agent["product"], current=current, latest=latest, source=source,
                              ready=ready, canUpdate=bool(argv and ready), note=note, reached=reached))
