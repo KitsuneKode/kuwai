@@ -1,9 +1,11 @@
 import asyncio
 from contextlib import ExitStack
+import hashlib
 import io
 import ipaddress
 import os
 from pathlib import Path
+import ssl
 import sys
 import zipfile
 
@@ -151,6 +153,8 @@ def test_pinned_localsend(monkeypatch):
 
     async def prepare(request):
         meta = await request.json()
+        cert = request.transport.get_extra_info("ssl_object").getpeercert(binary_form=True)
+        assert hashlib.sha256(cert).hexdigest().upper() == meta["info"]["fingerprint"]
         fid, = meta["files"]
         assert meta["files"][fid]["size"] == 5
         if request.query.get("pin") != "123456":
@@ -168,6 +172,19 @@ def test_pinned_localsend(monkeypatch):
     async def scenario():
         ip = str(LOCAL.ip)
         ctx, pin = phone.certificate(ip)
+        old = phone.certificate
+        def client_identity(ip, client=False):
+            def trust(server, cert, key):
+                ctx.load_verify_locations(cafile=str(cert))
+                return original_load(server, cert, key)
+
+            original_load = ssl.SSLContext.load_cert_chain
+            with monkeypatch.context() as patch:
+                patch.setattr(ssl.SSLContext, "load_cert_chain", trust)
+                return old(ip, client=client)
+
+        monkeypatch.setattr(phone, "certificate", client_identity)
+        ctx.verify_mode = ssl.CERT_REQUIRED
         app = web.Application()
         app.router.add_post(phone.API + "prepare-upload", prepare)
         app.router.add_post(phone.API + "upload", upload)
@@ -186,3 +203,106 @@ def test_pinned_localsend(monkeypatch):
         finally:
             await runner.cleanup()
     asyncio.run(asyncio.wait_for(scenario(), 10))
+
+
+def test_network_must_be_trusted_and_unchanged(monkeypatch):
+    expected = ("test", LOCAL, "one", "LAN")
+    events = []
+    monkeypatch.setattr(phone, "emit", lambda state, **fields: events.append(state))
+    monkeypatch.setattr(phone, "transfer", lambda *a: pytest.fail("transfer started without trust"))
+
+    async def refuse():
+        return {"action": "cancel"}
+
+    async def change():
+        monkeypatch.setattr(phone, "network", lambda: ("test", LOCAL, "two", "LAN"))
+        return {"action": "trust"}
+
+    for answer in [refuse, change]:
+        monkeypatch.setattr(phone, "network", lambda: expected)
+        with pytest.raises(phone.Stop, match="network"):
+            asyncio.run(phone.run({"mode": "receive"}, answer))
+    assert events == ["trust", "trust"]
+
+
+def test_kde_single_paired_device_and_plugin_consent(monkeypatch):
+    commands = []
+    devices = ["abc"]
+    plugin = "kdeconnect_notifications"
+    active = False
+
+    def cli(*args):
+        nonlocal active
+        commands.append(args)
+        if "-a" in args:
+            return "\n".join(devices)
+        if args[-1] == "supportedPlugins":
+            return '{"data":["kdeconnect_notifications","kdeconnect_runcommand"]}'
+        if args[-1] == "name":
+            return '{"data":"Phone"}'
+        if args[-1] == "charge":
+            return "i 88"
+        if "isPluginEnabled" in args:
+            return "b true" if active else "b false"
+        if "setPluginEnabled" in args:
+            assert args[-2:] == (plugin, "true")
+            active = True
+        return ""
+
+    monkeypatch.setattr(phone, "cli", cli)
+    assert phone.kde("battery")["level"] == 88
+    assert phone.kde("ring") == {"state": "requested"}
+    assert commands[-1][-2:] == ("abc", "--ring")
+    phone.kde("clipboard")
+    assert commands[-1][-2:] == ("abc", "--send-clipboard")
+
+    async def invalid():
+        return {"action": "kdeconnect_runcommand"}
+
+    async def allow():
+        assert not active
+        return {"action": plugin}
+
+    with pytest.raises(phone.Stop):
+        asyncio.run(phone.plugins(invalid))
+    assert asyncio.run(phone.plugins(allow))["enabled"]
+    devices.append("other")
+    with pytest.raises(phone.Stop):
+        phone.kde("clipboard")
+    assert commands[-1] == ("kdeconnect-cli", "-a", "--id-only")
+
+
+def test_cancel_and_partial_transfer_leave_nothing(tmp_path):
+    class Slow:
+        async def iter_chunked(self, count):
+            yield b"x"
+            await asyncio.sleep(30)
+
+    async def scenario():
+        task = asyncio.create_task(phone.save(Slow(), tmp_path / "Inbox", "photo.png", 20))
+        await asyncio.sleep(0)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(scenario())
+    assert list((tmp_path / "Inbox").iterdir()) == []
+
+
+def test_invitation_expires_and_closes_listener(tmp_path, monkeypatch):
+    pytest.importorskip("aiohttp")
+    monkeypatch.setattr(phone, "emit", lambda *args, **kwargs: None)
+
+    async def scenario():
+        share = phone.Nearby(LOCAL, None, None, tmp_path)
+        task = asyncio.create_task(share.serve())
+        while not hasattr(share, "host"):
+            if task.done():
+                await task
+            await asyncio.sleep(.01)
+        with pytest.raises(TimeoutError):
+            await asyncio.wait_for(task, .02)
+        with pytest.raises(OSError):
+            await asyncio.open_connection("127.0.0.1", int(share.host.split(":")[1]))
+
+    asyncio.run(asyncio.wait_for(scenario(), 7))

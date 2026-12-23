@@ -32,7 +32,7 @@ if (upload) {
     pick.hidden = false;
 }
 async function post(path, secret, body) {
-    const response = await fetch(path, {method:"POST", headers:{"X-Invitation":secret}, body, redirect:"error", credentials:"omit"});
+    const response = await fetch(path, {method:"POST", headers:{"X-Invitation":secret, "Content-Type":path === "/offer" ? "application/json" : "application/octet-stream"}, body, redirect:"error", credentials:"omit"});
     if (!response.ok) throw new Error();
     return response;
 }

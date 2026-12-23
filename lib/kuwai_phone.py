@@ -130,8 +130,17 @@ def networks():
 
 def network():
     try:
-        return next(networks())
-    except (StopIteration, OSError, subprocess.SubprocessError):
+        device, local = next(networks())
+        label, uuid = device, ""
+        if shutil.which("nmcli"):
+            fields = cli("nmcli", "-e", "no", "-g", "GENERAL.CON-UUID,GENERAL.CONNECTION", "device", "show", device).splitlines()
+            if len(fields) < 2 or not re.fullmatch("[0-9a-fA-F-]{36}", fields[0]):
+                raise Stop("network")
+            uuid, label = fields[0], fields[1][:40]
+        elif (Path("/sys/class/net") / device / "wireless").exists():
+            raise Stop("network")
+        return device, local, uuid, label
+    except (StopIteration, OSError, subprocess.SubprocessError, ValueError):
         raise Stop("network") from None
 
 
@@ -152,13 +161,16 @@ async def guard(expected):
             raise Stop("network")
 
 
-def certificate(ip):
+def certificate(ip, client=False):
     with tempfile.TemporaryDirectory() as d:
         key, cert = Path(d) / "key", Path(d) / "cert"
         subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256",
-                        "-nodes", "-days", "1", "-subj", "/CN=kuwai", "-addext", f"subjectAltName=IP:{ip}",
+                        "-nodes", "-days", "1", "-subj", "/CN=kuwai-" + secrets.token_hex(6), "-addext", f"subjectAltName=IP:{ip}",
                         "-keyout", str(key), "-out", str(cert)], capture_output=True, check=True, timeout=5)
-        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT if client else ssl.PROTOCOL_TLS_SERVER)
+        if client:
+            ctx.check_hostname = False
+            ctx.verify_mode = ssl.CERT_NONE
         ctx.minimum_version = ssl.TLSVersion.TLSv1_2
         ctx.load_cert_chain(cert, key)
         return ctx, hashlib.sha256(ssl.PEM_cert_to_DER_cert(cert.read_text())).hexdigest()
@@ -265,7 +277,7 @@ class Nearby:
             if offer:
                 if not request.content_length or request.content_length > 2048:
                     raise Stop("size")
-                body = await request.json()
+                body = json.loads((await request.read()).decode("utf-8"))
                 if not isinstance(body, dict):
                     raise Stop("name")
                 who = clean(body.get("sender"))[:40]
@@ -316,9 +328,7 @@ class Nearby:
 
 
 async def identify(ip, port):
-    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-    ctx.check_hostname = False
-    ctx.verify_mode = ssl.CERT_NONE
+    ctx, _ = certificate("127.0.0.1", client=True)
     _, writer = await asyncio.open_connection(ip, port, ssl=ctx)
     try:
         cert = writer.get_extra_info("ssl_object").getpeercert(binary_form=True)
@@ -332,16 +342,17 @@ async def send_phone(source, ip, pin, answer, port=53317):
     name, size, _ = source
     base = f"https://{ip}:{port}" + API
     tls = aiohttp.Fingerprint(bytes.fromhex(pin))
+    identity, fingerprint = certificate("127.0.0.1", client=True)
     async with aiohttp.ClientSession(connector=aiohttp.TCPConnector(ssl=tls), auto_decompress=False,
                                      timeout=aiohttp.ClientTimeout(total=180, sock_connect=6)) as client:
         fid = secrets.token_hex(16)
         info = dict(alias="kuwai", version="2.1", deviceType="desktop", protocol="https", port=53317,
-                    fingerprint=secrets.token_hex(32), download=False)
+                    fingerprint=fingerprint.upper(), download=False)
         meta = dict(id=fid, fileName=name, size=size, fileType=mimetypes.guess_type(name)[0] or "application/octet-stream")
         params = {}
         for attempt in range(2):
             emit("waiting", name=name, total=size)
-            async with client.post(base + "prepare-upload", params=params, json=dict(info=info, files={fid: meta}),
+            async with client.post(base + "prepare-upload", ssl=identity, params=params, json=dict(info=info, files={fid: meta}),
                                    allow_redirects=False) as response:
                 if response.status == 401 and not attempt:
                     emit("pin")
@@ -365,7 +376,7 @@ async def send_phone(source, ip, pin, answer, port=53317):
         if not all(isinstance(v, str) and 0 < len(v) <= 512 for v in (token, session)):
             raise Stop("incomplete")
         params = dict(sessionId=session, fileId=fid, token=token)
-        async with client.post(base + "upload", params=params, data=chunks(source), allow_redirects=False,
+        async with client.post(base + "upload", ssl=identity, params=params, data=chunks(source), allow_redirects=False,
                                headers={"Content-Length": str(size), "Content-Type": "application/octet-stream"}) as response:
             if response.status not in (200, 204):
                 raise Stop("incomplete")
@@ -405,17 +416,26 @@ async def transfer(job, source, local, answer):
         remember(pairing(), dict(ip=ip, pin=pin))
     else:
         ip, pin = peer_ip(known["ip"], local), known["pin"]
-    return await send_phone(source, ip, pin, answer)
+    import aiohttp
+    try:
+        return await send_phone(source, ip, pin, answer)
+    except aiohttp.ServerFingerprintMismatch:
+        raise Stop("identity") from None
 
 
-def kde(action):
-    def cli(*args):
-        return subprocess.run(args, capture_output=True, timeout=6, text=True, check=True).stdout.strip()
+def cli(*args):
+    return subprocess.run(args, capture_output=True, timeout=6, text=True, check=True).stdout.strip()
 
+
+def paired_device():
     devices = cli("kdeconnect-cli", "-a", "--id-only").splitlines()
     if len(devices) != 1 or not re.fullmatch("[a-zA-Z0-9_-]+", devices[0]):
         raise Stop("device")
-    device = devices[0]
+    return devices[0]
+
+
+def kde(action):
+    device = paired_device()
     if action == "battery":
         level = cli("busctl", "--user", "get-property", "org.kde.kdeconnect",
                     "/modules/kdeconnect/devices/" + device + "/battery", "org.kde.kdeconnect.device.battery", "charge")
@@ -424,6 +444,44 @@ def kde(action):
         return dict(state="battery", level=int(level.split()[1]))
     cli("kdeconnect-cli", "-d", device, {"ring": "--ring", "clipboard": "--send-clipboard"}[action])
     return {"state": "requested"}
+
+
+PLUGINS = {
+    "kdeconnect_notifications": "Notifications and replies",
+    "kdeconnect_mpriscontrol": "Control desktop media",
+    "kdeconnect_mprisremote": "Phone media",
+    "kdeconnect_clipboard": "Clipboard sync",
+    "kdeconnect_battery": "Battery",
+    "kdeconnect_findmyphone": "Find my phone",
+}
+
+
+async def plugins(answer):
+    device = paired_device()
+    target = ("org.kde.kdeconnect", "/modules/kdeconnect/devices/" + device, "org.kde.kdeconnect.device")
+
+    def prop(key):
+        return json.loads(cli("busctl", "--user", "--json=short", "get-property", *target, key))["data"]
+
+    def enabled(key):
+        value = cli("busctl", "--user", "call", *target, "isPluginEnabled", "s", key)
+        if value not in ("b true", "b false"):
+            raise Stop("device")
+        return value == "b true"
+
+    supported = prop("supportedPlugins")
+    available = {key: enabled(key) for key in PLUGINS if key in supported}
+    if not available:
+        raise Stop("device")
+    emit("plugins", device=clean(prop("name"))[:48],
+         items=[dict(key=k, title=PLUGINS[k], enabled=v) for k, v in available.items()])
+    key = (await answer()).get("action")
+    if key not in available or paired_device() != device or enabled(key) != available[key]:
+        raise Stop("device")
+    cli("busctl", "--user", "call", *target, "setPluginEnabled", "sb", key, "false" if available[key] else "true")
+    if enabled(key) == available[key]:
+        raise Stop("device")
+    return dict(state="changed", name=PLUGINS[key], enabled=not available[key])
 
 
 async def run(job, answer):
@@ -446,18 +504,18 @@ async def run(job, answer):
             note.write(text)
         return dict(state="kept", paths=[note.name])
     with ExitStack() as stack:
-        control = mode in ("ring", "clipboard", "battery")
+        control = mode in ("ring", "clipboard", "battery", "plugins")
         source = None if control or mode == "receive" else payload(job, stack)
         expected = network()
-        device, local = expected
-        emit("trust", network=f"{device} · {local.network}", name=source[0] if source else "",
+        device, local, _, label = expected
+        emit("trust", network=f"{label} · {device} · {local.network}" if device != label else f"{device} · {local.network}", name=source[0] if source else "",
              total=source[1] if source else 0, countFiles=len(job.get("paths", [])))
         if (await answer()).get("action") != "trust" or expected != network():
             raise Stop("network")
-        if control:
+        if control and mode != "plugins":
             return kde(mode)
         watch = asyncio.create_task(guard(expected))
-        task = asyncio.create_task(transfer(job, source, local, answer))
+        task = asyncio.create_task(plugins(answer) if mode == "plugins" else transfer(job, source, local, answer))
         try:
             done, _ = await asyncio.wait([watch, task], return_when=asyncio.FIRST_COMPLETED)
             return await (watch if watch in done else task)
@@ -487,8 +545,8 @@ async def main():
         emit("failed", reason="expired")
     except ImportError:
         emit("failed", reason="setup")
-    except (ValueError, TypeError, KeyError, AttributeError, OSError, subprocess.SubprocessError):
-        emit("failed", reason="connection")
+    except FileNotFoundError as e:
+        emit("failed", reason="setup" if e.filename in ("openssl", "qrencode") else "file")
     except Exception:
         emit("failed", reason="connection")
 
