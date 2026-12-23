@@ -96,7 +96,7 @@ end
 
 do
 	local DP1 = {
-		name = "DP-1",
+		name = "DP-1", hardware_details = { hdr = true },
 		description = "Dell Inc. DELL U2723QE",
 		width = 2560,
 		height = 1440,

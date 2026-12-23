@@ -14,7 +14,9 @@ command goes to the shell half, bin/kuwai-ctl (channel, promote, bar, notifs, ti
   kuwai firmware                  download the list of firmware updates and show what is waiting
   kuwai mode [NAME|--pick|list]   focus · default · glass · gaming · battery
   kuwai display [NAME|list]       everyday · accurate · design · photo · video · movie · gaming · battery
-  kuwai display hdr [on|off|toggle] explicit HDR (hdredid) on external HDR screens (for browser HDR)
+  kuwai display hdr [on [SCREEN]|off|toggle|keep ID] try HDR for 16 seconds
+  kuwai game run [--app ID] [--gpu nvidia] -- COMMAND   launch with per-game performance settings
+  kuwai game allow|mute APP      let a sender interrupt games or remove that exception
   kuwai display calibrate [SCREEN] adjust a screen by eye with test patterns (→ next, q done)
   kuwai display report [--json]   resolution, density, frame timing and playback rates by screen
   kuwai display profile           ICC profiles: where they go and which are selected
@@ -181,18 +183,18 @@ cmd_display() {
                     if live; then lua 'return kuwai.display_hdr()'; echo
                     else [ "$(state_get display_hdr)" = on ] && echo on || echo off; fi
                     return ;;
-                on|off|toggle)
-                    if live; then
-                        local res; res=$(lua "return kuwai.display_hdr('$v')")
-                        echo "display hdr: ${res:-$v}"
-                    else
-                        local cur; cur=$(state_get display_hdr)
-                        [ "$v" = toggle ] && { [ "$cur" = on ] && v=off || v=on; }
-                        state_set display_hdr "$([ "$v" = on ] && echo on)"
-                        echo "display hdr: $v"
-                    fi
+                on|off|toggle|keep)
+                    if ! live; then echo "HDR needs an active desktop." >&2; return 1; fi
+                    local arg=${3:-} res
+                    [[ $arg =~ ^[a-zA-Z0-9_.-]*$ ]] || return 2
+                    res=$(lua "return kuwai.display_hdr('$v'${arg:+,'$arg'})")
+                    case $res in
+                        "preview "*) echo "Keep within 16 seconds with kuwai display hdr keep ${res#preview }" ;;
+                        unavailable|expired) echo "display hdr: $res" >&2; return 1 ;;
+                        *) echo "display hdr: $res" ;;
+                    esac
                     return ;;
-                *) echo "usage: kuwai display hdr [on|off|toggle]" >&2; return 2 ;;
+                *) echo "usage: kuwai display hdr [on [SCREEN]|off|toggle|keep ID]" >&2; return 2 ;;
             esac ;;
         calibrate) shift; display_calibrate "$@"; return ;;
         report) shift; "$HERE/kuwai-display-report" "$@"; return ;;
@@ -859,6 +861,7 @@ case ${1:-info} in
     rescue) cmd_rescue ;;
     mode) shift; cmd_mode "$@" ;;
     display) shift; cmd_display "$@" ;;
+    game) shift; exec "$HERE/kuwai-game" "$@" ;;
     play) shift; cmd_play "$@" ;;
     motion) shift; cmd_motion "$@" ;;
     gpu) shift; cmd_gpu "$@" ;;

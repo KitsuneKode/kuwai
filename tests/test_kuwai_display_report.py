@@ -451,3 +451,14 @@ def test_movie_choice_tracks_docking_and_only_considers_current_resolution(tmp_p
     assert rates([laptop, dict(acer, disabled=True)]) == [60, None]
     assert rates([dict(acer, width=1920, height=1080, refreshRate=60,
                        availableModes=["2560x1440@120Hz", "1920x1080@60Hz"])]) == [60]
+
+
+def test_game_signal_reports_facts_without_a_window_address(tmp_path):
+    snapshot = [{"name": "DP-3", "hardwareDetails": {"hdr": True, "vrrCapable": True},
+                 "sdrMaxLuminance": 140, "colorManagementPreset": "srgb", "activelyTearing": False,
+                 "directScanoutTo": "abcd11aa", "vrr": False}]
+    result = _run(tmp_path, "--input", "-", "--json", stdin_text=json.dumps(snapshot))
+    screen, = json.loads(result.stdout)["monitors"]
+    assert screen["hdrAdvertised"] and "wire" not in screen
+    assert screen["sdrMaxNits"] == 140 and screen["vrrCapable"] and not screen["vrr"]
+    assert screen["directScanout"] and not screen["tearing"] and "abcd11aa" not in result.stdout

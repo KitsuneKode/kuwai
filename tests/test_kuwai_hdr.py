@@ -95,3 +95,14 @@ def test_suspended_and_d3_cards_are_never_opened(tmp_path):
     )
     assert opened == ["card3"]
     assert out == {"DP-3": {"hdr": True, "eotf": "PQ", "maxNits": 1000, "colorspace": 9}}
+
+
+def test_unreadable_blob_or_colorspace_alone_is_not_sdr():
+    mod = load_hdr()
+    for count in (1, 2):
+        lib = FakeDrm(mod)
+        lib._props.count_props = count
+        lib._blob.length = 3
+        out = {}
+        mod.read_card("fake", out, lib, lambda *_: 1, lambda *_: None)
+        assert not out

@@ -12,7 +12,7 @@ local ICC = "/kw-home/.local/share/kuwai-data/icc/dell-inc-dell-u2723qe.icc"
 
 local function screens()
 	return {
-		{ name = "DP-1", description = "Dell Inc. DELL U2723QE", width = 2560, height = 1440, refresh_rate = 200, scale = 1, x = 0, y = 0,
+		{ name = "DP-1", hardware_details = { hdr = true }, description = "Dell Inc. DELL U2723QE", width = 2560, height = 1440, refresh_rate = 200, scale = 1, x = 0, y = 0,
 			available_modes = { { width = 2560, height = 1440, refresh_rate = 200 }, { width = 2560, height = 1440, refresh_rate = 120 } } },
 		{ name = "eDP-1", description = "Built-in Panel", width = 2560, height = 1440, refresh_rate = 165, scale = 1, x = 2560, y = 0,
 			available_modes = { { width = 2560, height = 1440, refresh_rate = 165 }, { width = 2560, height = 1440, refresh_rate = 60 } } },
