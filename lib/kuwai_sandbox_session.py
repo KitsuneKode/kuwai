@@ -1840,14 +1840,19 @@ def _inner_main(sid, worktree_str):
                         sx = (float(req["x"]) - min_x) if req.get("x") is not None else None
                         sy = (float(req["y"]) - min_y) if req.get("y") is not None else None
                         vp.scroll(float(req["dy"]), dx=float(req.get("dx", 0.0)), x=sx, y=sy, extent_w=bbox_w, extent_h=bbox_h)
+                    elif kind == "swipe":
+                        sx = (float(req["x"]) - min_x) if req.get("x") is not None else None
+                        sy = (float(req["y"]) - min_y) if req.get("y") is not None else None
+                        return vp.swipe(float(req["dx"]), float(req.get("dy", 0.0)), duration_ms=int(req.get("ms", 200)), x=sx, y=sy,
+                                        extent_w=bbox_w, extent_h=bbox_h, lift=not req.get("rest"))
                     return None
 
-                if kind not in ("move", "click", "drag", "scroll"):
+                if kind not in ("move", "click", "drag", "scroll", "swipe"):
                     return {"ok": False, "code": "bad_input", "message": f"unknown input kind: {kind}"}
                 try:
                     steps = seat_pointer.run(pointer_action)
                     reply = {"ok": True, "via": "virtual-pointer", "ms": round((time.monotonic() - t0) * 1000)}
-                    if kind == "drag":
+                    if kind in ("drag", "swipe"):
                         reply["steps"] = steps
                     return reply
                 except (OSError, vinput.VirtualPointerError) as exc:
@@ -2765,6 +2770,13 @@ def build_parser():
     p_scroll.add_argument("--dx", type=float, default=0.0)
     p_scroll.add_argument("--x", type=float, default=None)
     p_scroll.add_argument("--y", type=float, default=None)
+    p_swipe = in_sub.add_parser("swipe", help="scroll with two fingers, as a touchpad does")
+    p_swipe.add_argument("dx", type=float)
+    p_swipe.add_argument("dy", type=float, nargs="?", default=0.0)
+    p_swipe.add_argument("--ms", type=int, default=200)
+    p_swipe.add_argument("--x", type=float, default=None)
+    p_swipe.add_argument("--y", type=float, default=None)
+    p_swipe.add_argument("--rest", action="store_true", help="leave the fingers down at the end")
 
     p_scn = sub.add_parser("scenario", help="run a real-pointer scenario (notch, bluetooth-forget, hover-cards, memory, dictation-stack, keyboard-panels, workspace-pills, mission-control) and keep a capture per step")
     p_scn.add_argument("name")
@@ -2941,7 +2953,7 @@ def dispatch(argv=None, env=None):
 
         if args.cmd == "input":
             if not args.kind:
-                raise SandboxError("usage", "input requires an action (key|text|move|click|drag|scroll)", "kuwai-sandbox-session input --help", exit_code=64)
+                raise SandboxError("usage", "input requires an action (key|text|move|click|drag|scroll|swipe)", "kuwai-sandbox-session input --help", exit_code=64)
             _, _, _, ctl_sock = load_live_sandbox(base, args.id)
             req = {"op": "input", "kind": args.kind}
             if args.kind == "key":
@@ -2959,6 +2971,8 @@ def dispatch(argv=None, env=None):
                 req.update(x1=args.x1, y1=args.y1, x2=args.x2, y2=args.y2, ms=args.ms, button=args.button)
             elif args.kind == "scroll":
                 req.update(dy=args.dy, dx=args.dx, x=args.x, y=args.y)
+            elif args.kind == "swipe":
+                req.update(dx=args.dx, dy=args.dy, ms=args.ms, x=args.x, y=args.y, rest=args.rest)
             reply = ctl_request(ctl_sock, req, timeout=max(5.0, (req.get("ms", 0) / 1000.0) + 4.0))
             if not reply.get("ok"):
                 raise SandboxError(reply.get("code", "input_failed"), reply.get("message", "input failed"), reply.get("hint", ""))

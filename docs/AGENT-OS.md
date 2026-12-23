@@ -27,6 +27,7 @@ kuwai-sandbox-session selftest k7q2
 kuwai-sandbox-session input k7q2 move 960 8
 kuwai-sandbox-session input k7q2 click
 kuwai-sandbox-session input k7q2 drag 480 240 680 240 --ms 200
+kuwai-sandbox-session input k7q2 swipe 160 --ms 200 --x 960 --y 16   # two fingers on a touchpad
 kuwai-sandbox-session input k7q2 key SUPER+W
 kuwai-sandbox-session input k7q2 text "hello"
 kuwai-sandbox-session launch k7q2 -- kitty --title test sh -c "sleep 30"
