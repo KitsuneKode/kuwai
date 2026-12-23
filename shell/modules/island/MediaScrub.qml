@@ -11,6 +11,9 @@ Item {
     readonly property bool can: !!scrub.host.p && scrub.host.p.canSeek && Media.length > 0
     property real dragF: -1
     readonly property real f: dragF >= 0 ? dragF : Media.fraction
+    function nudge(seconds) {
+        if (scrub.can) Media.seekTo(Math.max(0, Math.min(1 - 1 / Media.length, (Media.position + seconds) / Media.length)));
+    }
     Label {
         id: elapsed
         anchors { left: parent.left; verticalCenter: parent.verticalCenter }
@@ -36,9 +39,19 @@ Item {
         readonly property real to: 1
         Accessible.role: Accessible.Slider
         Accessible.name: "Position, " + Media.clock(scrub.f * Media.length) + " of " + Media.clock(Media.length)
-        Accessible.onIncreaseAction: if (scrub.can) Media.seekTo(Math.min(1, Media.fraction + 0.05))
-        Accessible.onDecreaseAction: if (scrub.can) Media.seekTo(Math.max(0, Media.fraction - 0.05))
-        readonly property bool active: trackArea.containsMouse || trackArea.pressed
+        Accessible.onIncreaseAction: scrub.nudge(10)
+        Accessible.onDecreaseAction: scrub.nudge(-10)
+        activeFocusOnTab: scrub.can
+        Keys.forwardTo: [scrubKeys]
+        SliderKeys {
+            id: scrubKeys
+            live: scrub.can
+            step: 10; bigStep: 30
+            onStepped: by => scrub.nudge(by)
+            onEnded: last => { if (last) scrub.nudge(Media.length); else Media.seekTo(0); }
+        }
+        FocusRing { cornerRadius: Theme.r1; gap: 0 }
+        readonly property bool active: trackArea.containsMouse || trackArea.pressed || activeFocus
         Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width

@@ -27,13 +27,9 @@ Item {
     function focusFirst() { if (Island.cardKeys && visible) go.forceActiveFocus(Qt.TabFocusReason); }
     Connections { target: Island; function onCardKeysChanged() { if (Island.cardKeys) Qt.callLater(banner.focusFirst); } }
     Component.onCompleted: if (Island.cardKeys) Qt.callLater(banner.focusFirst)
-    Keys.onPressed: e => {
-        if (e.key === Qt.Key_Escape) Island.cardKeys = false;
-        else if (e.key === Qt.Key_Left && go.activeFocus && copy.activeFocusOnTab) copy.forceActiveFocus(Qt.TabFocusReason);
-        else if (e.key === Qt.Key_Right && copy.activeFocus) go.forceActiveFocus(Qt.TabFocusReason);
-        else return;
-        e.accepted = true;
-    }
+    Keys.forwardTo: [presses]
+    PressKeys { id: presses; arrows: true }
+    Keys.onEscapePressed: Island.cardKeys = false
 
     Rectangle {
         id: mark
@@ -65,7 +61,6 @@ Item {
             }
         }
         activeFocusOnTab: Island.cardKeys && banner.canExpand
-        Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { banner.expanded = !banner.expanded; e.accepted = true; } }
         FocusRing { cornerRadius: Theme.r1 }
         Accessible.role: Accessible.Button
         Accessible.name: banner.alert ? banner.alert.title : ""
@@ -130,10 +125,9 @@ Item {
             onClicked: banner.goIn("pointer")
         }
         activeFocusOnTab: Island.cardKeys
-        Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { Island.cardKeys = false; banner.goIn("key"); e.accepted = true; } }
         FocusRing {}
         Accessible.role: Accessible.Button
         Accessible.name: banner.alert && banner.alert.action ? banner.alert.action : "Details"
-        Accessible.onPressAction: banner.goIn("pointer")
+        Accessible.onPressAction: { Island.cardKeys = false; banner.goIn("key"); }
     }
 }

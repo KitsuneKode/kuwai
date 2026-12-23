@@ -13,8 +13,7 @@ FocusScope {
     implicitWidth: Theme.panelS
     implicitHeight: Math.min(Theme.panelMaxH, col.implicitHeight + buttons.height + Theme.s5 + Theme.s5 + Theme.s3)
     focus: true
-    Keys.onReturnPressed: Island.close()
-    Keys.onEnterPressed: Island.close()
+    readonly property var keyMap: ({ act: { label: "Done", run: () => Island.close() } })
 
     property string shownMode: ""
     property string activeGroup: ""
@@ -52,7 +51,6 @@ FocusScope {
         } else firstEntryDone = true;
     }
     Component.onDestruction: Welcome.markSeen()
-    Keys.onEscapePressed: Island.close()
 
     Spring {
         id: swapSpring
@@ -337,6 +335,7 @@ FocusScope {
 
                 Flow {
                     id: filterFlow
+                    property KeyGroup keyGroup: KeyGroup {}
                     z: 1
                     width: parent.width
                     spacing: Theme.s2
@@ -348,14 +347,6 @@ FocusScope {
                             id: pill
                             required property var modelData
                             required property int index
-                            function step(d) {
-                                const to = filterRep.itemAt(pill.index + d);
-                                if (!to) return;
-                                to.forceActiveFocus(Qt.TabFocusReason);
-                                wp.pickGroup(to.modelData.group);
-                            }
-                            Keys.onLeftPressed: pill.step(-1)
-                            Keys.onRightPressed: pill.step(1)
                             readonly property bool selected: wp.activeGroup === modelData.group
                             width: pillRow.implicitWidth + Theme.s3 + Theme.s2
                             height: Theme.sp(26)
@@ -398,8 +389,6 @@ FocusScope {
                             Accessible.name: pill.modelData.label
                             Accessible.selected: pill.selected
                             Accessible.onPressAction: wp.pickGroup(pill.modelData.group)
-                            Keys.onReturnPressed: wp.pickGroup(pill.modelData.group)
-                            Keys.onSpacePressed: wp.pickGroup(pill.modelData.group)
                             FocusRing { cornerRadius: pill.radius }
                         }
                     }

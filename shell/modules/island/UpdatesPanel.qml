@@ -119,11 +119,10 @@ FocusScope {
         Island.noteKey();
         if (event.key === Qt.Key_Escape && (view === "review" || view === "pkgs")) { go("list"); event.accepted = true; }
         else if (event.key === Qt.Key_Escape && view === "run" && !Updates.running && Updates.result) { Updates.result = null; go("list"); event.accepted = true; }
-        else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && view === "list" && up.bare()) { Updates.run(); event.accepted = true; }
-        else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && view === "review" && up.bare()) { approveHere(); event.accepted = true; }
-        else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) event.accepted = true;
-        else if (event.key === Qt.Key_R && view === "list") { Updates.check(); event.accepted = true; }
+        else if (event.key === Qt.Key_F5 && view === "list") { if (!event.isAutoRepeat) Updates.check(); event.accepted = true; }
     }
+    readonly property var keyMap: ({ home: view === "review" ? (reviewSlot.item ? reviewSlot.item.approveButton : null) : view === "list" ? (runBtn.visible && runBtn.enabled ? runBtn : refresh) : null,
+        more: view === "list" ? [{ k: ["F5"], t: "Check again" }, { k: ["menu"], t: "A package's menu" }] : [] })
 
     readonly property real enter: Theme.reduceMotion ? 1 : Math.max(0, Math.min(1, enterSpring.value))
     Spring { id: enterSpring; tier: Theme.springModerate; target: 1; epsilon: 0.005; Component.onCompleted: settle() }
@@ -173,7 +172,7 @@ FocusScope {
                     anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                     kind: "quiet"
                     icon: "arrows-clockwise"
-                    label: Updates.checking ? "Checking for updates" : up.checkFailed ? "Check for updates again (R)" : "Check again (R)"
+                    label: Updates.checking ? "Checking for updates" : up.checkFailed ? "Check for updates again" : "Check again"
                     busy: Updates.checking
                     onClicked: Updates.check()
                 }
@@ -314,16 +313,14 @@ FocusScope {
                             activeFocusOnTab: true
                             Keys.onPressed: e => {
                                 Island.noteKey();
-                                if (repoMenu.handleKey(e)) return;
-                                if (e.key === Qt.Key_Space) { Updates.setHeld(repoRow.modelData.name, !repoRow.held); e.accepted = true; }
-                                else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) e.accepted = true;
+                                repoMenu.handleKey(e);
                             }
                             FocusRing { cornerRadius: Theme.r1 }
                             Accessible.role: Accessible.CheckBox
                             Accessible.checkable: true
                             Accessible.checked: !repoRow.held
                             Accessible.name: (repoRow.held ? "Held: " : "Update ") + repoRow.modelData.name
-                            Accessible.description: "Space holds it at " + repoRow.modelData.old + ". More in its menu."
+                            Accessible.description: "More in its menu."
                             Accessible.onToggleAction: Updates.setHeld(repoRow.modelData.name, !repoRow.held)
                             Accessible.onPressAction: Updates.setHeld(repoRow.modelData.name, !repoRow.held)
                             ContextMenu {
@@ -440,13 +437,11 @@ FocusScope {
                                 else if (aurCard.hoverRow === aurWash) aurCard.hoverRow = null;
                             }
                         }
-                        // Keyboard: Tab reaches the row; ↵ reviews it, Space includes or leaves it out, Menu / Shift+F10 its menu.
+                        // Keyboard: ↵ or Space reviews it, ← goes to its tick, Menu / Shift+F10 its menu.
                         activeFocusOnTab: true
                         Keys.onPressed: e => {
                             Island.noteKey();
-                            if (aurMenu.handleKey(e)) return;
-                            if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { up.openAurRow(aurRow); e.accepted = true; }
-                            else if (e.key === Qt.Key_Space && Updates.selectable(aurRow.modelData.name)) { Updates.setExcluded(aurRow.modelData.name, Updates.selected(aurRow.modelData.name)); e.accepted = true; }
+                            aurMenu.handleKey(e);
                         }
                         FocusRing { anchors.fill: aurWash; cornerRadius: Theme.r1 }
                         Accessible.role: Accessible.ListItem
@@ -493,6 +488,8 @@ FocusScope {
                         }
                         Rectangle {
                             id: aurCheck
+                            activeFocusOnTab: canPick
+                            FocusRing { cornerRadius: aurCheck.radius }
                             readonly property bool canPick: Updates.selectable(aurRow.modelData.name)
                             readonly property bool picked: Updates.selected(aurRow.modelData.name)
                             anchors.verticalCenter: parent.verticalCenter
@@ -578,12 +575,14 @@ FocusScope {
                         activeFocusOnTab: true
                         Keys.onPressed: e => {
                             Island.noteKey();
-                            if (fpMenu.handleKey(e)) return;
-                            if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { Updates.setFlatpakOff(fpRow.modelData.id, fpRow.chosen); e.accepted = true; }
+                            fpMenu.handleKey(e);
                         }
                         FocusRing { cornerRadius: Theme.r1 }
-                        Accessible.role: Accessible.ListItem
+                        Accessible.role: Accessible.CheckBox
+                        Accessible.checkable: true
+                        Accessible.checked: fpRow.chosen
                         Accessible.name: fpRow.modelData.name + (fpRow.chosen ? ", included" : ", left out")
+                        Accessible.onPressAction: Updates.setFlatpakOff(fpRow.modelData.id, fpRow.chosen)
                         ContextMenu {
                             id: fpMenu
                             target: fpRow

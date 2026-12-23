@@ -57,7 +57,12 @@ ShellRoot {
                         || !scene.find(d, c => c.visible && c.label === "Playing on Speakers")) {
                     scene.fail("missing inline output choices"); return;
                 }
-                d.openModule("wifi");
+                const more = scene.find(d, c => c.visible && c.activeFocusOnTab && c.Accessible.name === "Wi‑Fi: Show networks");
+                if (!more) { scene.fail("no chevron to open the networks with"); return; }
+                more.parent.forceActiveFocus(Qt.TabFocusReason);
+                t.keyClick(Qt.Key_Right);
+                if (!more.activeFocus) { scene.fail("→ on the Wi-Fi tile did not reach its chevron (" + scene.activeFocusItem + ")"); return; }
+                t.keyClick(Qt.Key_Return);
                 t.wait(500);
                 scene.picture("controls-wifi");
                 if (d.module !== "wifi") { scene.fail("the Wi-Fi chevron did not open its module"); return; }
@@ -67,6 +72,17 @@ ShellRoot {
                 t.keyClick(Qt.Key_Down);
                 t.keyClick(Qt.Key_Escape);
                 if (d.module !== "") { scene.fail("Esc in the Wi-Fi module did not return to the tiles (" + d.module + ")"); return; }
+                t.wait(100);
+                if (!more.activeFocus) { scene.fail("Esc in the Wi-Fi module did not go back to the chevron that opened it (" + scene.activeFocusItem + ")"); return; }
+                for (let i = 0; i < 6; i++) t.keyClick(Qt.Key_Up);
+                if (content.search.activeFocus) { scene.fail("↑ from the top went to a search field that isn't shown"); return; }
+                more.forceActiveFocus(Qt.TabFocusReason);
+                t.keyClick("/");
+                if (!content.search.activeFocus || content.search.text !== "" || content.searchTucked) { scene.fail("/ did not open an empty search (" + content.search.text + ")"); return; }
+                t.keyClick(Qt.Key_Escape);
+                t.wait(100);
+                if (content.search.activeFocus) { scene.fail("Esc in an empty search left the keys on a hidden field"); return; }
+                more.forceActiveFocus(Qt.TabFocusReason);
                 d.openModule("bluetooth");
                 t.wait(500);
                 scene.picture("controls-bluetooth");

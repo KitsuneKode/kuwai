@@ -106,8 +106,7 @@ test("card grammar: one set of keys on every surface", () => {
     expect(cardKey(CHAR.R, 0, { surface: "toast" })).toEqual({ cmd: "" });
     expect(cardKey(CHAR.C, 0, toast)).toEqual({ cmd: "copy" });
     expect(cardKey(CHAR.S, 0, toast)).toEqual({ cmd: "snooze" });
-    expect(cardKey(CHAR.P, 0, toast)).toEqual({ cmd: "preview" });
-    expect(cardKey(CHAR.D, 0, toast)).toEqual({ cmd: "dismiss" });
+    for (const letter of [0x44, 0x50]) expect(cardKey(letter, 0, toast)).toEqual({ cmd: "" });
     expect(cardKey(KEY.Delete, 0, toast)).toEqual({ cmd: "dismiss" });
     expect(cardKey(KEY.Backspace, 0, toast)).toEqual({ cmd: "dismiss" });
     expect(cardKey(KEY.Delete, MOD.Shift, toast)).toEqual({ cmd: "clear-all" });

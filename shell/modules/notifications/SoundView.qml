@@ -22,6 +22,7 @@ import qs.components
 import qs.components.ui
 import qs.services
 import "../../services/outputs.mjs" as OutputModel
+import "../../services/keynav.mjs" as Nav
 
 Item {
     id: view
@@ -31,8 +32,8 @@ Item {
     readonly property bool shown: hosting && center.open && center.tab === "sound"
 
     // The keyboard: ↓ or ⇥ from the search field enters the tab's controls
-    // (Tab then walks them, each answers Space/↵, a fader its arrows); Esc
-    // or typing goes back to the search (components/KeyPath).
+    // (arrows go to the nearest, Space/↵ press it, a fader takes ↑↓); Esc or
+    // typing goes back to the search (components/KeyPath).
     property Item searchField: null
     KeyPath { id: keys; scope: view; home: view.searchField }
     function key(event, queryEmpty) {
@@ -43,10 +44,6 @@ Item {
     }
     Keys.onPressed: e => {
         if (e.key === Qt.Key_Escape && view.back()) { e.accepted = true; return; }
-        if (focusedItem?.soundKey) {
-            focusedItem.soundKey(e);
-            if (e.accepted) return;
-        }
         if (keys.route(e)) e.accepted = true;
     }
     readonly property Item focusedItem: Window.activeFocusItem
@@ -55,47 +52,6 @@ Item {
     function reset() { strips.contentX = 0; soundFlick.contentY = 0; routeMenu.close(); }
     function selectFirst() {}
     function back() { if (!routeMenu.open) return false; routeMenu.close(); return true; }
-
-    function allStrips() {
-        const list = [micStrip];
-        for (let i = 0; i < appRepeater.count; i++) {
-            const it = appRepeater.itemAt(i);
-            if (it && it.visible) list.push(it);
-        }
-        list.push(masterStrip);
-        return list;
-    }
-    function focusStrip(strip, part, forward) {
-        if (!strip) return false;
-        const order = part === "route" ? [strip.routeControl, strip.faderControl, strip.muteControl]
-                    : part === "mute" ? [strip.muteControl, strip.faderControl]
-                    : [strip.faderControl, strip.muteControl, strip.routeControl];
-        for (const target of order) {
-            if (target && target.visible && target.enabled && target.activeFocusOnTab)
-                return keys.focusOn(target, forward);
-        }
-        return false;
-    }
-    function moveStrip(fromStrip, part, dir) {
-        const list = allStrips();
-        const i = list.indexOf(fromStrip);
-        if (i < 0) return false;
-        for (let j = i + dir; j >= 0 && j < list.length; j += dir) {
-            if (focusStrip(list[j], part, dir > 0)) return true;
-        }
-        return false;
-    }
-    function moveOutputPill(fromIndex, dir) {
-        const next = fromIndex + dir;
-        if (next < 0 || next >= outputPillRepeater.count) return false;
-        const item = outputPillRepeater.itemAt(next);
-        return item ? keys.focusOn(item, dir > 0) : false;
-    }
-    function focusOutputPill(index, forward) {
-        if (index < 0 || index >= outputPillRepeater.count) return false;
-        const item = outputPillRepeater.itemAt(index);
-        return item ? keys.focusOn(item, forward) : false;
-    }
 
     // The app whose output picker is open (null: none).
     property var routeFor: null
@@ -326,6 +282,7 @@ Item {
 
                     Flow {
                         id: outputPillsFlow
+                        property KeyGroup keyGroup: KeyGroup { start: outputPillRepeater.count ? outputPillRepeater.itemAt(Math.max(0, view.orderedSinks.indexOf(view.activeOutput))) : null }
                         visible: view.orderedSinks.length > 1 || (view.hasQuery && view.orderedSinks.length > 0)
                         width: parent.width
                         spacing: Theme.s1
@@ -378,20 +335,6 @@ Item {
                                     color: outputPill.current ? Theme.textPrimary : Theme.textSecondary
                                 }
                                 activeFocusOnTab: true
-                                function soundKey(e) {
-                                    if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) {
-                                        if (!e.isAutoRepeat && !outputPill.current) view.pickOutput(outputPill.modelData);
-                                        e.accepted = true;
-                                    } else if (e.key === Qt.Key_Right) {
-                                        if (view.moveOutputPill(outputPill.index, 1)) e.accepted = true;
-                                    } else if (e.key === Qt.Key_Left) {
-                                        if (view.moveOutputPill(outputPill.index, -1)) e.accepted = true;
-                                    } else if (e.key === Qt.Key_Home) {
-                                        if (view.focusOutputPill(0, false)) e.accepted = true;
-                                    } else if (e.key === Qt.Key_End) {
-                                        if (view.focusOutputPill(outputPillRepeater.count - 1, true)) e.accepted = true;
-                                    }
-                                }
                                 FocusRing { cornerRadius: outputPill.radius }
                                 Accessible.role: Accessible.RadioButton
                                 Accessible.name: outputPill.label + (outputPill.current ? ", current output" : ", available output")
@@ -544,6 +487,11 @@ Item {
 
     component Strip: Item {
         id: strip
+        Keys.onPressed: e => {
+            if (e.accepted || !strip.canRoute || !Nav.opensMenu(e.key, e.modifiers)) return;
+            routeChip.openRoute(true);
+            e.accepted = true;
+        }
         property var node: null
         property string title
         property string glyph
@@ -655,15 +603,6 @@ Item {
                     if (keyboard) routeMenu.popup(); else routeMenu.popup(routeChip.width / 2, routeChip.height + Theme.s1);
                 }
                 activeFocusOnTab: strip.canRoute
-                function soundKey(e) {
-                    if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Down
-                        || e.key === Qt.Key_Menu || (e.key === Qt.Key_F10 && (e.modifiers & Qt.ShiftModifier))) {
-                        routeChip.openRoute(true);
-                        e.accepted = true;
-                    } else if (e.key === Qt.Key_Left || e.key === Qt.Key_Right) {
-                        if (view.moveStrip(strip, "route", e.key === Qt.Key_Right ? 1 : -1)) e.accepted = true;
-                    }
-                }
                 FocusRing { cornerRadius: routeChip.radius }
                 Accessible.role: strip.canRoute ? Accessible.ButtonMenu : Accessible.StaticText
                 Accessible.name: strip.routable ? strip.title + " plays on " + strip.outputName : strip.caption
@@ -701,18 +640,6 @@ Item {
                     fillColor: Qt.alpha(strip.tint, Qt.colorEqual(strip.tint, Theme.fillPlain) ? 0.30 : 0.62)
                     onMoved: v => { if (strip.audio) strip.audio.volume = v; }
                     onRightClicked: if (strip.audio) strip.audio.muted = !strip.audio.muted
-                    Keys.onPressed: e => {
-                        if (e.accepted) return;
-                        if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) {
-                            if (!e.isAutoRepeat && strip.audio) strip.audio.muted = !strip.audio.muted;
-                            e.accepted = true;
-                        } else if (e.key === Qt.Key_Left || e.key === Qt.Key_Right) {
-                            if (view.moveStrip(strip, "fader", e.key === Qt.Key_Right ? 1 : -1)) e.accepted = true;
-                        } else if (strip.canRoute && (e.key === Qt.Key_Menu || (e.key === Qt.Key_F10 && (e.modifiers & Qt.ShiftModifier)))) {
-                            routeChip.openRoute(true);
-                            e.accepted = true;
-                        }
-                    }
                 }
             }
 
@@ -764,14 +691,6 @@ Item {
                     onClicked: if (strip.audio) strip.audio.muted = !strip.audio.muted
                 }
                 activeFocusOnTab: !!strip.audio
-                function soundKey(e) {
-                    if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) {
-                        if (!e.isAutoRepeat && strip.audio) strip.audio.muted = !strip.audio.muted;
-                        e.accepted = true;
-                    } else if (e.key === Qt.Key_Left || e.key === Qt.Key_Right) {
-                        if (view.moveStrip(strip, "mute", e.key === Qt.Key_Right ? 1 : -1)) e.accepted = true;
-                    }
-                }
                 FocusRing { cornerRadius: muteBtn.radius }
                 Accessible.role: Accessible.CheckBox
                 Accessible.name: "Mute " + strip.title
