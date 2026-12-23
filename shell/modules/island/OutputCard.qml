@@ -72,7 +72,7 @@ Item {
             color: Theme.platter
             Icon {
                 anchors.centerIn: parent
-                nerd: card.item ? card.item.glyph || "\u{f04c3}" : ""
+                nerd: card.item ? card.item.glyph || "speaker-high" : ""
                 size: Theme.glyphXL
             }
         }

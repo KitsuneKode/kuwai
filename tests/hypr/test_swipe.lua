@@ -60,7 +60,7 @@ three.action.start(); three.action.update(ev(-35, 0)); three.action.finish({ tim
 assert(events[1] == 'kuwai:overview:0.1000' and events[2]:match('^kuwai:overview:end:'), 'three fingers open Mission Control')
 local vol = find(3, 'vertical', 'ALT')
 vol.action.start(); vol.action.update(ev(-60, 0))
-assert(commands[1] == 'wpctl set-volume -l 1.5 @DEFAULT_AUDIO_SINK@ 6%+', commands[1])
+assert(commands[1] == 'wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 6%+', commands[1])
 local four = find(4, 'vertical')
 four.action.start(); four.action.update(ev(100, 0))
 assert(commands[2] == "'/fix ture/bin/kuwai-brightness' d; '/fix ture/bin/kuwai-brightness' d", commands[2])

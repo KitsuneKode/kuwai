@@ -58,7 +58,7 @@ function M.is_nav_app(cls)
 	return NAV_APPS[tostring(cls or ""):lower()] == true
 end
 
-local VOL = "wpctl set-volume -l 1.5 @DEFAULT_AUDIO_SINK@ "
+local VOL = "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ "
 
 local function run_named(action)
 	if action == "overview" then

@@ -30,6 +30,7 @@ Nothing here changes a default output, a volume, a stream or a running service.
 import errno
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -37,6 +38,71 @@ import tempfile
 FLAT = "No effects"
 FLAT_PRESET = {"output": {"blocklist": [], "plugins_order": []}}
 MAX_NAME = 256
+VOLUME_STEPS = (
+    0.0, 0.02, 0.04, 0.07, 0.10, 0.14, 0.18, 0.23, 0.28, 0.34,
+    0.40, 0.46, 0.53, 0.60, 0.68, 0.76, 0.84, 0.92, 1.00,
+)
+ALLOWED_RATES_FOLLOW = (44100, 48000, 88200, 96000, 176400, 192000)
+A2DP_PRIORITY = (
+    "a2dp-sink-ldac", "a2dp-sink-aptx_hd", "a2dp-sink-aptx",
+    "a2dp-sink-aac", "a2dp-sink-sbc_xq", "a2dp-sink-sbc", "a2dp-sink",
+)
+
+
+def _eq_bands(gains):
+    freqs = (32.0, 64.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0)
+    channel = {}
+    for idx, (freq, gain) in enumerate(zip(freqs, gains)):
+        channel[f"band{idx}"] = {
+            "frequency": freq,
+            "gain": float(gain),
+            "mode": "RLC (BT)",
+            "mute": False,
+            "q": 1.4,
+            "slope": "x1",
+            "solo": False,
+            "type": "Bell",
+            "width": 4.0,
+        }
+    return {
+        "output": {
+            "blocklist": [],
+            "equalizer#0": {
+                "balance": 0.0,
+                "bypass": False,
+                "input-gain": 0.0,
+                "left": channel,
+                "mode": "IIR",
+                "num-bands": len(freqs),
+                "output-gain": 0.0,
+                "pitch-left": 0.0,
+                "pitch-right": 0.0,
+                "right": channel,
+                "split-channels": False,
+            },
+            "plugins_order": ["equalizer#0"],
+        }
+    }
+
+
+STARTER_PRESETS = {
+    "Warm": _eq_bands((2.5, 2.0, 1.5, 0.5, 0.0, -0.5, -1.0, -1.5, -2.0, -2.0)),
+    "Vocal": _eq_bands((-1.5, -1.0, -0.5, 0.5, 1.5, 2.5, 3.0, 2.0, 0.5, 0.0)),
+    "Bass": _eq_bands((4.0, 3.5, 2.0, 0.5, 0.0, 0.0, 0.0, 0.0, 0.5, 0.5)),
+    "Bright": _eq_bands((-1.0, -0.5, 0.0, 0.0, 0.0, 0.5, 1.5, 2.5, 3.0, 2.5)),
+}
+
+
+def config_home():
+    return os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
+
+
+def pipewire_conf_path():
+    return os.path.join(config_home(), "pipewire", "pipewire.conf.d", "60-kuwai-clock.conf")
+
+
+def outputs_store_path():
+    return os.path.join(config_home(), "kuwai", "outputs.json")
 
 
 def data_home():
@@ -91,8 +157,18 @@ def effects_running(doc):
     return any(isinstance(s, dict) and s.get("name") == "easyeffects_sink" for s in doc or [])
 
 
+def parse_sample_spec(spec):
+    """Extract (sample_rate_hz, sample_format) from pactl sample_specification."""
+    text = str(spec or "")
+    rate_m = re.search(r"(\d+)\s*Hz\b", text, re.I)
+    fmt_m = re.match(r"^\s*([a-z0-9_]+)", text, re.I)
+    rate = int(rate_m.group(1)) if rate_m else 0
+    fmt = fmt_m.group(1).lower() if fmt_m else ""
+    return rate, fmt
+
+
 def sinks(doc=None):
-    """Every output sink PipeWire has now: {name: {"routes": [...], "route": str, "description": str}}."""
+    """Every output sink PipeWire has now: {name: {"routes": [...], "route": str, "description": str, "sampleRate": int, "sampleFormat": str}}."""
     doc = list_sinks() if doc is None else doc
     if doc is None:
         return None
@@ -105,8 +181,14 @@ def sinks(doc=None):
         routes = [str(p.get("description") or p.get("name") or "") for p in ports]
         active = next((str(p.get("description") or p.get("name") or "") for p in ports if p.get("name") == s.get("active_port")), "")
         props = s.get("properties") if isinstance(s.get("properties"), dict) else {}
-        found[name] = {"routes": [r for r in routes if r] or [""], "route": active or (routes[0] if routes else ""),
-                       "description": str(props.get("node.nick") or s.get("description") or name)}
+        rate, fmt = parse_sample_spec(s.get("sample_specification"))
+        found[name] = {
+            "routes": [r for r in routes if r] or [""],
+            "route": active or (routes[0] if routes else ""),
+            "description": str(props.get("node.nick") or s.get("description") or name),
+            "sampleRate": rate,
+            "sampleFormat": fmt,
+        }
     return found
 
 
@@ -181,18 +263,86 @@ def ensure_flat():
     return os.path.exists(path) or write_json(path, FLAT_PRESET)
 
 
+def ensure_starter_preset(name):
+    if name not in STARTER_PRESETS:
+        return False
+    path = os.path.join(presets_dir(), name + ".json")
+    return os.path.exists(path) or write_json(path, STARTER_PRESETS[name])
+
+
+def clock_status():
+    """Read PipeWire clock metadata without changing anything."""
+    info = {"rate": 0, "allowedRates": [], "forceRate": 0, "mode": "smooth"}
+    try:
+        out = subprocess.run(["setpriv", "--pdeathsig", "KILL", "--", "pw-metadata", "-n", "settings"],
+                             capture_output=True, text=True, timeout=3, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        return info
+    if out.returncode != 0:
+        return info
+    for line in out.stdout.splitlines():
+        key_m = re.search(r"key:'([^']+)'\s+value:'([^']*)'", line)
+        if not key_m:
+            continue
+        key, val = key_m.group(1), key_m.group(2).strip()
+        if key == "clock.rate":
+            try:
+                info["rate"] = int(val)
+            except ValueError:
+                pass
+        elif key == "clock.force-rate":
+            try:
+                info["forceRate"] = int(val)
+            except ValueError:
+                pass
+        elif key == "clock.allowed-rates":
+            info["allowedRates"] = [int(x) for x in re.findall(r"\d+", val)]
+    if info["forceRate"] >= 88200:
+        info["mode"] = "hires"
+    elif info["forceRate"] > 0:
+        info["mode"] = "smooth"
+    elif len(info["allowedRates"]) > 1:
+        info["mode"] = "follow"
+    elif info["rate"] >= 88200:
+        info["mode"] = "hires"
+    else:
+        info["mode"] = "smooth"
+    return info
+
+
+def bt_autoswitch_status():
+    """Read WirePlumber bluetooth.autoswitch-to-headset-profile setting."""
+    try:
+        out = subprocess.run(["setpriv", "--pdeathsig", "KILL", "--", "wpctl", "settings", "bluetooth.autoswitch-to-headset-profile"],
+                             capture_output=True, text=True, timeout=3, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if out.returncode != 0:
+        return None
+    text = out.stdout.lower()
+    if "false" in text:
+        return False
+    if "true" in text:
+        return True
+    return None
+
+
 def status():
     doc = list_sinks()
     here = sinks(doc)
     files = autoload_files()
     by_name = {n: d for n, d in files}
-    report = {"presets": presets(), "flat": FLAT, "readable": here is not None, "running": effects_running(doc),
-              "unit": unit_loaded(), "sinks": {}, "stale": []}
+    report = {
+        "presets": presets(), "flat": FLAT, "readable": here is not None, "running": effects_running(doc),
+        "unit": unit_loaded(), "sinks": {}, "stale": [],
+        "clock": clock_status(), "btAutoswitch": bt_autoswitch_status(),
+    }
     for name, s in (here or {}).items():
         current = by_name.get(safe(name) + ":" + safe(s["route"]) + ".json")
         legacy = by_name.get(safe(name) + ".json")
         report["sinks"][name] = {
             "routes": s["routes"], "route": s["route"], "description": s["description"],
+            "sampleRate": s.get("sampleRate", 0), "sampleFormat": s.get("sampleFormat", ""),
             "eq": str(current.get("preset-name") or "") if current else None,
             "legacy": str(legacy.get("preset-name") or "") if legacy else None,
         }
@@ -241,8 +391,15 @@ def load_now(name):
 def set_eq(node, preset, now=False):
     if not valid_node(node):
         return {"ok": False, "reason": "name"}
-    if preset and (not valid_preset(preset) or preset not in presets()):
-        return {"ok": False, "reason": "preset"}
+    if preset:
+        if not valid_preset(preset):
+            return {"ok": False, "reason": "preset"}
+        if preset not in presets():
+            if preset in STARTER_PRESETS:
+                if not ensure_starter_preset(preset):
+                    return {"ok": False, "reason": "staging"}
+            else:
+                return {"ok": False, "reason": "preset"}
     listed = list_sinks()
     here = sinks(listed)
     if here is None:
@@ -263,6 +420,268 @@ def set_eq(node, preset, now=False):
             written += 1
     loaded = bool(now) and effects_running(listed) and load_now(name)
     return {"ok": True, "written": written, "preset": name, "loaded": loaded}
+
+
+def step_volume_value(current, direction, limit=1.0, fine=False, muted=False):
+    """Perceptual volume step matching shell/services/volumeCurve.mjs."""
+    cur = max(0.0, min(1.0, round(float(current), 2)))
+    cap = round(float(limit), 2) if 0 < float(limit) < 1.0 else 1.0
+    if direction == 0:
+        return min(cur, cap), False
+    if muted and direction > 0:
+        return (min(cur, cap) if cur > 0.005 else min(VOLUME_STEPS[1], cap)), True
+    if fine:
+        delta = 0.01 if cur < 0.15 else 0.02 if cur < 0.45 else 0.03
+        nxt = max(0.0, min(1.0, round(cur + direction * delta, 2)))
+        return min(nxt, cap), direction > 0 and nxt > 0
+    if direction > 0:
+        for step in VOLUME_STEPS:
+            if step > cur + 0.004:
+                return min(step, cap), True
+        return cap, True
+    for step in reversed(VOLUME_STEPS):
+        if step < cur - 0.004:
+            return min(step, cap), False
+    return 0.0, False
+
+
+def active_sink_limit():
+    """Find per-device volume limit for the active default sink from outputs.json."""
+    store = read_json(outputs_store_path())
+    if not isinstance(store, dict):
+        return 1.0
+    devices = store.get("devices")
+    if not isinstance(devices, dict) or not devices:
+        return 1.0
+    try:
+        out = subprocess.run(["setpriv", "--pdeathsig", "KILL", "--", "wpctl", "inspect", "@DEFAULT_AUDIO_SINK@"],
+                             capture_output=True, text=True, timeout=3, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        return 1.0
+    if out.returncode != 0:
+        return 1.0
+    m = re.search(r'node\.name\s*=\s*"([^"]+)"', out.stdout)
+    name = m.group(1) if m else ""
+    if name == "easyeffects_sink":
+        ee_rc = os.path.join(config_home(), "easyeffects", "db", "easyeffectsrc")
+        try:
+            rc_text = open(ee_rc, encoding="utf-8").read()
+            dev_m = re.search(r"^outputDevice=(.+)$", rc_text, re.M)
+            if dev_m:
+                name = dev_m.group(1).strip()
+        except OSError:
+            pass
+    rec = devices.get(name)
+    if isinstance(rec, dict):
+        lim = rec.get("limit")
+        if isinstance(lim, (int, float)) and 0 < lim <= 1:
+            return float(lim)
+    return 1.0
+
+
+def change_volume(action, value=None):
+    """Apply perceptual volume step or mute with hard 100% and per-device limit."""
+    if action == "mute":
+        try:
+            res = subprocess.run(["setpriv", "--pdeathsig", "KILL", "--", "wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"],
+                                 capture_output=True, text=True, timeout=4, stdin=subprocess.DEVNULL)
+        except (OSError, subprocess.SubprocessError):
+            return {"ok": False, "reason": "wpctl"}
+        return {"ok": res.returncode == 0}
+    try:
+        cur_out = subprocess.run(["setpriv", "--pdeathsig", "KILL", "--", "wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"],
+                                 capture_output=True, text=True, timeout=4, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        return {"ok": False, "reason": "wpctl"}
+    if cur_out.returncode != 0:
+        return {"ok": False, "reason": "wpctl"}
+    m = re.search(r"Volume:\s*([0-9]+(?:\.[0-9]+)?)", cur_out.stdout)
+    if not m:
+        return {"ok": False, "reason": "parse"}
+    cur = float(m.group(1))
+    muted = "[MUTED]" in cur_out.stdout
+    limit = active_sink_limit()
+    if action == "set":
+        try:
+            raw = float(value)
+        except (TypeError, ValueError):
+            return {"ok": False, "reason": "value"}
+        nxt = min(max(0.0, min(1.0, round(raw, 2))), limit)
+        unmute = nxt > 0 and muted
+    elif action in ("up", "down", "fine-up", "fine-down"):
+        direction = 1 if "up" in action else -1
+        fine = action.startswith("fine-")
+        nxt, unmute = step_volume_value(cur, direction, limit=limit, fine=fine, muted=muted)
+    else:
+        return {"ok": False, "reason": "action"}
+    if unmute and muted:
+        subprocess.run(["setpriv", "--pdeathsig", "KILL", "--", "wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "0"],
+                       capture_output=True, text=True, timeout=4, stdin=subprocess.DEVNULL)
+    res = subprocess.run(["setpriv", "--pdeathsig", "KILL", "--", "wpctl", "set-volume", "-l", "1.0", "@DEFAULT_AUDIO_SINK@", f"{nxt:.2f}"],
+                         capture_output=True, text=True, timeout=4, stdin=subprocess.DEVNULL)
+    return {"ok": res.returncode == 0, "volume": nxt, "limit": limit, "unmuted": bool(unmute and muted)}
+
+
+def list_cards(timeout=6):
+    try:
+        out = subprocess.run(["setpriv", "--pdeathsig", "KILL", "--", "pactl", "-f", "json", "list", "cards"],
+                             capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if out.returncode != 0:
+        return None
+    try:
+        doc = json.loads(out.stdout)
+    except ValueError:
+        return None
+    return doc if isinstance(doc, list) else []
+
+
+def valid_card_name(name):
+    return isinstance(name, str) and 0 < len(name) <= MAX_NAME and not any(c in name for c in "/\\\0\n") and not name.startswith(".")
+
+
+def pick_a2dp_profile(profiles):
+    if not isinstance(profiles, dict):
+        return ""
+    avail = {k: v for k, v in profiles.items() if isinstance(v, dict) and v.get("available") is not False}
+    for pref in A2DP_PRIORITY:
+        if pref in avail:
+            return pref
+    a2dp = [k for k in avail if k.startswith("a2dp-sink")]
+    if a2dp:
+        return sorted(a2dp, key=lambda k: int(avail[k].get("priority") or 0), reverse=True)[0]
+    return ""
+
+
+def restore_stereo(sink_name, mic_name=""):
+    """Switch mic away from Bluetooth headset and restore A2DP stereo profile."""
+    if not valid_node(sink_name):
+        return {"ok": False, "reason": "name"}
+    if mic_name and not valid_node(mic_name):
+        return {"ok": False, "reason": "mic"}
+    if mic_name:
+        subprocess.run(["setpriv", "--pdeathsig", "KILL", "--", "pactl", "set-default-source", mic_name],
+                       capture_output=True, text=True, timeout=5, stdin=subprocess.DEVNULL)
+    cards = list_cards()
+    if cards is None:
+        return {"ok": False, "reason": "unreadable"}
+    addr_m = re.search(r"bluez_output\.([0-9A-Fa-f_]{17})", sink_name)
+    addr = addr_m.group(1).replace("_", ":").upper() if addr_m else ""
+    card = None
+    for c in cards:
+        if not isinstance(c, dict):
+            continue
+        props = c.get("properties") if isinstance(c.get("properties"), dict) else {}
+        cname = str(c.get("name") or "")
+        caddr = str(props.get("api.bluez5.address") or props.get("device.string") or "").upper()
+        if addr and (caddr == addr or addr.replace(":", "_") in cname):
+            card = c
+            break
+    if not card:
+        return {"ok": False, "reason": "card"}
+    profile = pick_a2dp_profile(card.get("profiles"))
+    if not profile:
+        return {"ok": False, "reason": "profile"}
+    res = subprocess.run(["setpriv", "--pdeathsig", "KILL", "--", "pactl", "set-card-profile", str(card.get("name")), profile],
+                         capture_output=True, text=True, timeout=6, stdin=subprocess.DEVNULL)
+    return {"ok": res.returncode == 0, "card": card.get("name"), "profile": profile, "mic": mic_name}
+
+
+def enable_profile(card_ref):
+    """Enable the best playback profile on a card whose profile is currently off."""
+    if not valid_card_name(card_ref):
+        return {"ok": False, "reason": "card"}
+    cards = list_cards()
+    if cards is None:
+        return {"ok": False, "reason": "unreadable"}
+    card = next((c for c in cards if isinstance(c, dict) and str(c.get("name") or "") == card_ref), None)
+    if not card:
+        return {"ok": False, "reason": "absent"}
+    profiles = card.get("profiles") if isinstance(card.get("profiles"), dict) else {}
+    choices = [
+        (k, v) for k, v in profiles.items()
+        if k != "off" and isinstance(v, dict) and v.get("available") is not False and int(v.get("sinks") or 0) > 0
+    ]
+    if not choices:
+        return {"ok": False, "reason": "profile"}
+    choices.sort(key=lambda item: (0 if "analog-stereo" in item[0] else 1, -int(item[1].get("priority") or 0)))
+    profile = choices[0][0]
+    res = subprocess.run(["setpriv", "--pdeathsig", "KILL", "--", "pactl", "set-card-profile", card_ref, profile],
+                         capture_output=True, text=True, timeout=6, stdin=subprocess.DEVNULL)
+    return {"ok": res.returncode == 0, "card": card_ref, "profile": profile}
+
+
+def set_bt_autoswitch(state):
+    """Toggle WirePlumber Bluetooth headset autoswitch persistently."""
+    if state not in ("on", "off"):
+        return {"ok": False, "reason": "state"}
+    val = "true" if state == "on" else "false"
+    try:
+        res = subprocess.run(
+            ["setpriv", "--pdeathsig", "KILL", "--", "wpctl", "settings", "--save", "bluetooth.autoswitch-to-headset-profile", val],
+            capture_output=True, text=True, timeout=6, stdin=subprocess.DEVNULL,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return {"ok": False, "reason": "wpctl"}
+    return {"ok": res.returncode == 0, "btAutoswitch": state == "on"}
+
+
+def write_text_atomic(path, content):
+    parent = os.path.dirname(path)
+    os.makedirs(parent, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=parent, prefix=".kuwai-", suffix=".part")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(content)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+
+
+def set_rate_mode(mode):
+    """Set PipeWire clock rate policy smoothly without clicks or following source."""
+    if mode not in ("smooth", "hires", "follow"):
+        return {"ok": False, "reason": "mode"}
+    if mode == "smooth":
+        force, rate, allowed = "48000", 48000, [48000]
+    elif mode == "hires":
+        force, rate, allowed = "96000", 96000, [96000]
+    else:
+        force, rate, allowed = "0", 48000, list(ALLOWED_RATES_FOLLOW)
+    allowed_str = " ".join(str(r) for r in allowed)
+    conf = (
+        "context.properties = {\n"
+        f"    default.clock.rate = {rate}\n"
+        f"    default.clock.allowed-rates = [ {allowed_str} ]\n"
+        "}\n"
+    )
+    write_text_atomic(pipewire_conf_path(), conf)
+    applied = False
+    try:
+        res = subprocess.run(
+            ["setpriv", "--pdeathsig", "KILL", "--", "pw-metadata", "-n", "settings", "0", "clock.force-rate", force],
+            capture_output=True, text=True, timeout=5, stdin=subprocess.DEVNULL,
+        )
+        applied = res.returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        applied = False
+    return {"ok": True, "mode": mode, "rate": rate, "allowedRates": allowed, "applied": applied}
+
+
+def fix_service():
+    """Restart user PipeWire and WirePlumber services when requested."""
+    try:
+        res = subprocess.run(
+            ["setpriv", "--pdeathsig", "KILL", "--", "systemctl", "--user", "restart", "--no-block", "pipewire.service", "wireplumber.service"],
+            capture_output=True, text=True, timeout=10, stdin=subprocess.DEVNULL,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return {"ok": False, "reason": "systemctl"}
+    return {"ok": res.returncode == 0}
 
 
 def migrate():
@@ -331,7 +750,31 @@ def main(argv):
         res = migrate()
         print(json.dumps(res))
         return 0 if res["ok"] else 1
-    sys.stderr.write("usage: kuwai-sound doctor [--json] | status | eq NODE PRESET [--now] | start | migrate\n")
+    if len(argv) in (3, 4) and argv[1] == "volume":
+        res = change_volume(argv[2], argv[3] if len(argv) == 4 else None)
+        print(json.dumps(res))
+        return 0 if res["ok"] else 1
+    if len(argv) in (3, 4) and argv[1] == "restore-stereo":
+        res = restore_stereo(argv[2], argv[3] if len(argv) == 4 else "")
+        print(json.dumps(res))
+        return 0 if res["ok"] else 1
+    if len(argv) == 3 and argv[1] == "enable-profile":
+        res = enable_profile(argv[2])
+        print(json.dumps(res))
+        return 0 if res["ok"] else 1
+    if len(argv) == 3 and argv[1] == "bt-autoswitch":
+        res = set_bt_autoswitch(argv[2])
+        print(json.dumps(res))
+        return 0 if res["ok"] else 1
+    if len(argv) == 3 and argv[1] == "rate":
+        res = set_rate_mode(argv[2])
+        print(json.dumps(res))
+        return 0 if res["ok"] else 1
+    if len(argv) == 2 and argv[1] == "fix-service":
+        res = fix_service()
+        print(json.dumps(res))
+        return 0 if res["ok"] else 1
+    sys.stderr.write("usage: kuwai-sound doctor [--json] | status | eq NODE PRESET [--now] | start | migrate | volume up|down|fine-up|fine-down|mute|set V | restore-stereo SINK [MIC] | enable-profile CARD | bt-autoswitch on|off | rate smooth|hires|follow | fix-service\n")
     return 2
 
 

@@ -14,6 +14,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Bluetooth
 import Quickshell.Widgets
 import Quickshell.Services.Pipewire
 import Quickshell.Services.Mpris
@@ -60,7 +61,28 @@ Item {
     function route(stream, sink) {
         if (!stream || !stream.properties || !sink) return;
         const serial = stream.properties["object.serial"];
-        if (serial && sink.name) runner.createObject(view, { command: ["pactl", "move-sink-input", String(serial), sink.name] }).running = true;
+        if (serial && sink.name) {
+            runner.createObject(view, { command: ["pactl", "move-sink-input", String(serial), sink.name] }).running = true;
+            if (Outputs.setAppRoute && typeof OutputModel !== "undefined") {
+                const key = OutputModel.normalizeAppKey(stream.properties["application.process.binary"] || stream.properties["application.name"] || stream.name || "");
+                if (key) Outputs.setAppRoute(key, sink.name);
+            }
+        }
+    }
+    function followDefault(stream) {
+        if (!stream || !stream.properties) return;
+        if (Outputs.clearAppRoute && typeof OutputModel !== "undefined") {
+            const key = OutputModel.normalizeAppKey(stream.properties["application.process.binary"] || stream.properties["application.name"] || stream.name || "");
+            if (key) Outputs.clearAppRoute(key);
+        }
+        const serial = stream.properties["object.serial"];
+        const target = view.activeOutput;
+        if (serial && target && target.name) runner.createObject(view, { command: ["pactl", "move-sink-input", String(serial), target.name] }).running = true;
+    }
+    function savedRouteFor(stream) {
+        if (!stream || !stream.properties || !Outputs.appRouteFor || typeof OutputModel === "undefined") return "";
+        const key = OutputModel.normalizeAppKey(stream.properties["application.process.binary"] || stream.properties["application.name"] || stream.name || "");
+        return key ? Outputs.appRouteFor(key) : "";
     }
     function pickOutput(n) {
         if (!n || !n.name) return;
@@ -89,7 +111,7 @@ Item {
     // By node type, which PipeWire tells before a node is bound. (Its
     // properties come only once bound, and only listed nodes get bound: the
     // old media.class filter left most outputs and every app out for good.)
-    readonly property var apps: all.filter(n => n.type === PwNodeType.AudioOutStream && center.matchesText(appName(n)))
+    readonly property var apps: all.filter(n => n.type === PwNodeType.AudioOutStream && !OutputModel.isEffects(n.name) && center.matchesText(appName(n)))
     // EasyEffects' own sink isn't a place to send sound: it follows the
     // default (a real DAC). Picked as the default it fell back to the last
     // device it remembered (the Audiocular while the Cadenza was in the FiiO).
@@ -157,11 +179,69 @@ Item {
         const own = p["application.icon-name"] ? NotifAdapters.iconSource(String(p["application.icon-name"])) : "";
         return own || NotifAdapters.iconForApp(appName(n)) || "";
     }
+    readonly property var btAudioDevices: Bluetooth.devices.values.filter(d => d && (d.paired || d.connected)
+        && (String(d.icon || "").indexOf("audio") >= 0 || OutputModel.soundKind(d.name || "") !== ""))
+    readonly property var btConnectingAudio: {
+        const d = btAudioDevices.find(x => x.state === BluetoothDeviceState.Connecting);
+        return d ? { name: d.name || d.deviceName || "Bluetooth audio", address: d.address || "" } : null;
+    }
+    readonly property var btFailedAudio: {
+        const errs = BluetoothState.errors || ({});
+        for (const d of btAudioDevices) {
+            if (d.address && errs[d.address]) return { name: d.name || d.deviceName || "Bluetooth audio", address: d.address, reason: String(errs[d.address]) };
+        }
+        return null;
+    }
+    readonly property var activeIssue: {
+        if (Outputs.pinned && Outputs.stagedIssue) return Outputs.stagedIssue;
+        const activeDev = view.activeOutput ? (Outputs.dev(view.activeOutput.name) || { name: view.activeOutput.name, title: view.currentOutputTitle }) : null;
+        const vol = view.sink && view.sink.audio ? Number(view.sink.audio.volume)
+                  : (view.activeOutput && view.activeOutput.audio ? Number(view.activeOutput.audio.volume) : -1);
+        return OutputModel.soundIssue({
+            pwReady: Outputs.pinned ? true : Pipewire.ready,
+            activeOutput: activeDev,
+            sinkCount: view.orderedAllSinks.length,
+            muted: view.outputMuted,
+            volume: vol,
+            hasPlayingApp: view.apps.length > 0 || Media.playing,
+            callState: Outputs.callState,
+            btConnecting: Outputs.pinned ? null : view.btConnectingAudio,
+            btFailed: Outputs.pinned ? null : view.btFailedAudio,
+            usbProfileOff: Outputs.usbProfileOff,
+            eqStopped: !!view.activeOutput && !!Outputs.route && !!Outputs.route.stopped && Outputs.presets.length > 0,
+            hasEqUnit: !!(Outputs.report && Outputs.report.unit)
+        });
+    }
+    function fixIssue(issue) {
+        if (!issue) return;
+        if (issue.id === "service-down") Outputs.restartAudio();
+        else if (issue.id === "bt-failed" && issue.target) {
+            const dev = Bluetooth.devices.values.find(d => d && d.address === issue.target);
+            if (dev) BluetoothState.act(dev);
+        } else if (issue.id === "profile-off" && issue.target) Outputs.enableProfile(issue.target);
+        else if (issue.id === "no-output") Outputs.checkUsb();
+        else if (issue.id === "wrong-profile" && view.activeOutput) Outputs.restoreStereo(view.activeOutput.name, issue.target || "");
+        else if (issue.id === "muted") {
+            const target = (view.sink && view.sink.audio) ? view.sink.audio : (view.activeOutput && view.activeOutput.audio ? view.activeOutput.audio : null);
+            if (target) target.muted = false;
+        } else if (issue.id === "zero-volume") {
+            const target = (view.sink && view.sink.audio) ? view.sink.audio : (view.activeOutput && view.activeOutput.audio ? view.activeOutput.audio : null);
+            if (target) {
+                target.muted = false;
+                target.volume = Outputs.clampVolume(view.activeOutput ? view.activeOutput.name : "", Outputs.safeLevel);
+            }
+        } else if (issue.id === "eq-stopped") Outputs.startEq();
+    }
     function deviceName(n) {
         if (!n) return "";
         const d = Outputs.dev(n.name);
         if (d && d.title) return d.title;
-        return n.nickname || n.description || n.name || "";
+        const raw = n.nickname || n.description || n.name || "";
+        if (typeof OutputModel !== "undefined" && n.type !== undefined) {
+            if (n.type === PwNodeType.AudioSource) return OutputModel.cleanMicName(raw);
+            return OutputModel.cleanDeviceName(raw, { kind: OutputModel.kindOf(n.properties || {}, n.name), nick: n.nickname || "" });
+        }
+        return raw;
     }
     function deviceSearchText(n) {
         if (!n) return "";
@@ -220,7 +300,8 @@ Item {
                             id: currentOutputIcon
                             anchors.left: parent.left
                             anchors.verticalCenter: parent.verticalCenter
-                            name: view.outputMuted ? "speaker-simple-x" : "speaker-high"
+                            name: view.outputMuted ? "speaker-simple-x"
+                                : view.activeOutput ? Outputs.deviceIcon(view.activeOutput.name) : "speaker-high"
                             size: Theme.sp(Theme.glyphS)
                             color: !view.activeOutput ? Theme.textTertiary
                                  : view.outputMuted ? Theme.redText
@@ -314,7 +395,7 @@ Item {
                                 Icon {
                                     id: pillIcon
                                     anchors { left: parent.left; leftMargin: Theme.s2; verticalCenter: parent.verticalCenter }
-                                    name: outputPill.current ? "check" : "speaker-high"
+                                    name: outputPill.current ? "check" : Outputs.deviceIcon(outputPill.modelData.name)
                                     size: Theme.sp(Theme.tFootnote)
                                     color: outputPill.current ? Theme.accentText : Theme.textSecondary
                                 }
@@ -363,6 +444,23 @@ Item {
                         color: Theme.textTertiary
                     }
                 }
+            }
+
+            Notice {
+                id: soundHealthNotice
+                readonly property var issue: view.activeIssue
+                visible: !!issue && !(issue.id === "no-output" && view.matchesMissing && !!Outputs.missingUsb)
+                title: issue ? issue.title : ""
+                detail: issue ? issue.detail : ""
+                detailLines: 4
+                icon: issue ? issue.icon : "info"
+                tone: !issue ? Theme.textSecondary
+                    : issue.tone === "critical" ? Theme.red
+                    : issue.tone === "warning" ? Theme.orange
+                    : issue.tone === "positive" ? Theme.green
+                    : Theme.accent
+                action: issue ? issue.actionLabel : ""
+                onActed: view.fixIssue(issue)
             }
 
             Notice {
@@ -448,7 +546,7 @@ Item {
                         anchors.centerIn: parent
                         node: view.sink
                         title: "Master"
-                        glyph: "speaker-high"
+                        glyph: view.activeOutput ? Outputs.deviceIcon(view.activeOutput.name) : "speaker-high"
                         tint: Theme.fillPlain
                         caption: view.deviceName(view.activeOutput) || "No output"
                     }
@@ -638,7 +736,12 @@ Item {
                     label: strip.title + " volume"
                     valueText: !strip.audio ? "Unavailable" : strip.muted ? "Muted, " + Math.round(strip.vol * 100) + "%" : Math.round(strip.vol * 100) + "%"
                     fillColor: Qt.alpha(strip.tint, Qt.colorEqual(strip.tint, Theme.fillPlain) ? 0.30 : 0.62)
-                    onMoved: v => { if (strip.audio) strip.audio.volume = v; }
+                    onMoved: v => {
+                        if (!strip.audio) return;
+                        strip.audio.volume = strip.node === view.sink && view.activeOutput
+                            ? Outputs.clampVolume(view.activeOutput.name, v)
+                            : v;
+                    }
                     onRightClicked: if (strip.audio) strip.audio.muted = !strip.audio.muted
                 }
             }
@@ -713,10 +816,17 @@ Item {
         items: {
             const st = view.routeFor;
             if (!st) return [];
-            return [{ kind: "label", text: "Play on" }].concat(view.orderedAllSinks.map(sink => ({
+            const saved = view.savedRouteFor(st);
+            const followItem = {
+                kind: "checkbox",
+                text: "Follow default",
+                checked: saved === "",
+                toggled: () => view.followDefault(st)
+            };
+            return [{ kind: "label", text: "Play on" }, followItem, { kind: "separator" }].concat(view.orderedAllSinks.map(sink => ({
                 kind: "checkbox",
                 text: view.deviceName(sink) + (sink === view.activeOutput ? " · Current" : ""),
-                checked: !!view.routeCurrent && view.routeCurrent === sink,
+                checked: saved ? saved === sink.name : (!!view.routeCurrent && view.routeCurrent === sink),
                 toggled: () => view.route(st, sink)
             })));
         }

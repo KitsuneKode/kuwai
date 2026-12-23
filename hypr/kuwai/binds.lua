@@ -470,12 +470,15 @@ local function mic_key()
 end
 
 group("Hardware|Audio")
-local VOL = "wpctl set-volume -l 1.5 @DEFAULT_AUDIO_SINK@ "
+local SND = K.exists(K.bin .. "/kuwai-sound") and (K.bin .. "/kuwai-sound volume ") or nil
+local VOL = "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ "
 local lr = { locked = true, repeating = true }
 local l = { locked = true }
-bind("XF86AudioRaiseVolume", "Volume up", media(VOL .. "5%+"), lr)
-bind("XF86AudioLowerVolume", "Volume down", media(VOL .. "5%-"), lr)
-bind("XF86AudioMute", "Mute", media("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), l)
+bind("XF86AudioRaiseVolume", "Volume up", media(SND and (SND .. "up") or (VOL .. "5%+")), lr)
+bind("XF86AudioLowerVolume", "Volume down", media(SND and (SND .. "down") or (VOL .. "5%-")), lr)
+bind("SHIFT + XF86AudioRaiseVolume", "Volume up (fine)", media(SND and (SND .. "fine-up") or (VOL .. "2%+")), lr)
+bind("SHIFT + XF86AudioLowerVolume", "Volume down (fine)", media(SND and (SND .. "fine-down") or (VOL .. "2%-")), lr)
+bind("XF86AudioMute", "Mute", media(SND and (SND .. "mute") or "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), l)
 bind("XF86AudioMicMute", "Microphone on/off", mic_key, l)
 bind("CTRL + ALT + M", "Microphone on/off", mic_key, l)
 

@@ -52,7 +52,10 @@ Singleton {
     }
     readonly property string codec: output ? String((output.properties || {})["api.bluez5.codec"] || "") : ""
     readonly property var device: output ? Outputs.dev(output.name) : null
-    readonly property var summary: O.route({ name: output ? output.name || "" : "", title: device ? device.title : output ? (output.nickname || output.description || "") : "",
-                                            detail: device ? device.detail : "", running: running, effects: effects, bypass: bypass, preset: preset, codec: codec })
+    readonly property var sinkRep: output && Outputs.report && Outputs.report.sinks ? Outputs.report.sinks[output.name] || null : null
+    readonly property var summary: O.route({ name: output ? output.name || "" : "", title: device ? device.title : output ? O.cleanDeviceName(output.nickname || output.description || "") : "",
+                                            detail: device ? device.detail : "", running: running, effects: effects, bypass: bypass, preset: preset, codec: codec,
+                                            sampleRate: device && device.sampleRate ? device.sampleRate : (sinkRep ? Number(sinkRep.sampleRate || 0) : 0),
+                                            sampleFormat: device && device.sampleFormat ? device.sampleFormat : (sinkRep ? String(sinkRep.sampleFormat || "") : "") })
     PwObjectTracker { objects: [root.sink, root.output, root.eeSink].filter(n => n) }
 }

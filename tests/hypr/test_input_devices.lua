@@ -149,6 +149,6 @@ local g3v_vol = find_g(r2.gestures, 3, 'vertical', nil)
 assert(g3v_vol, '3v remapped to volume')
 g3v_vol.action.start()
 g3v_vol.action.update({ delta = { x = 0, y = -20 }, time_ms = 10 })
-assert(r2.commands[1] == 'wpctl set-volume -l 1.5 @DEFAULT_AUDIO_SINK@ 2%+')
+assert(r2.commands[1] == 'wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 2%+')
 
 print('input devices and gesture controls pass')

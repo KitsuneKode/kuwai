@@ -6,6 +6,7 @@ import qs.components
 import qs.components.ui as Ui
 import qs.services
 import "../../services/bluetooth.mjs" as Bt
+import "../../services/outputs.mjs" as OutputModel
 
 Item {
     id: bt
@@ -210,10 +211,16 @@ Item {
             width: parent.width
             lead: Icon {
                 anchors.centerIn: parent
-                name: String(row.dev.icon || "").indexOf("audio") >= 0 ? "headphones"
-                    : String(row.dev.icon || "").indexOf("mouse") >= 0 ? "mouse"
-                    : String(row.dev.icon || "").indexOf("input") >= 0 ? "keyboard"
-                    : String(row.dev.icon || "").indexOf("phone") >= 0 ? "device-mobile" : "bluetooth"
+                name: {
+                    const ic = String(row.dev.icon || "");
+                    if (ic.indexOf("mouse") >= 0) return "mouse";
+                    if (ic.indexOf("input") >= 0) return "keyboard";
+                    if (ic.indexOf("phone") >= 0) return "device-mobile";
+                    const sound = OutputModel.soundKind((row.dev.name || "") + " " + ic);
+                    if (sound) return OutputModel.deviceIcon(sound);
+                    if (ic.indexOf("audio") >= 0) return "headphones";
+                    return "bluetooth";
+                }
                 size: Theme.glyphM
                 color: row.dev.connected ? Theme.accent : Theme.textSecondary
             }

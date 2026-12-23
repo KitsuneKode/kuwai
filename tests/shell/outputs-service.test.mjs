@@ -10,7 +10,8 @@ const BUDS = "bluez_output.E4_98_E0_03_C9_C4.1";
 const BUDS_ADDR = "E4:98:E0:03:C9:C4";
 
 const NAMES = ["take", "checkTransport", "choose", "play", "anchor", "defaultMoved", "quiet", "speaking", "changed", "arrived", "ask", "expect",
-               "left", "sayFellBack", "playerKey", "notePlayer", "playerStates", "armResume", "resume", "setVolume", "noteVolume", "setEq", "dev", "node", "eqFor", "knows", "start"];
+               "left", "sayFellBack", "playerKey", "notePlayer", "playerStates", "armResume", "resume", "setVolume", "noteVolume", "setEq", "dev", "node", "eqFor", "knows", "start",
+               "setDeviceType", "setWarned", "wasWarned", "setAppRoute", "clearAppRoute", "appRouteFor", "restoreStereo", "enableProfile", "setBtAutoswitch", "setRateMode", "deviceType", "deviceIcon", "limitFor"];
 
 function world(opts) {
   const o = opts || {};
@@ -95,6 +96,7 @@ function world(opts) {
       if (then) then();
     },
     refresh(then) { sim.helpers.push(["status"]); s.report = report(); if (then) then(); },
+    syncLive() {},
     save() {}
   };
   functions("shell/services/Outputs.qml", NAMES, s);
@@ -621,4 +623,42 @@ test("a shared hub that loses the main DAC before the temporary DAC still restor
   expect(w.s.liveDefault).toBe(JA11);
   expect(w.s.asking).toBe("");
   expect(w.cards).toHaveLength(0);
+});
+
+test("device type override, non-repeating ear warning memory, per-app routes and helper actions work end to end", () => {
+  const w = world({ configured: JA11, files: FILES });
+  w.boot(BOOT);
+  w.plug(BUDS, "bluetooth", "Sony WF-C510", 0.4);
+  expect(w.s.deviceType(BUDS)).toBe("earbuds");
+  expect(w.s.deviceIcon(BUDS)).toBe("ear");
+
+  w.s.setDeviceType({ name: BUDS, kind: "bluetooth", title: "Sony WF-C510" }, "car");
+  expect(w.s.deviceType(BUDS)).toBe("car");
+  expect(w.s.deviceIcon(BUDS)).toBe("car");
+  expect(w.s.store.devices[BUDS].worn).toBe("speaker");
+
+  expect(w.s.wasWarned(JA11)).toBe(false);
+  w.s.setWarned(JA11);
+  expect(w.s.wasWarned(JA11)).toBe(true);
+  w.unplug(JA11);
+  w.advance(10_000);
+  w.plug(JA11, "usb", "FiiO JA11", 0.8);
+  expect(w.s.wasWarned(JA11)).toBe(true);
+
+  w.s.setAppRoute("discord", BUDS);
+  expect(w.s.appRouteFor("discord")).toBe(BUDS);
+  w.s.clearAppRoute("discord");
+  expect(w.s.appRouteFor("discord")).toBe("");
+
+  w.helpers = [];
+  w.s.restoreStereo(BUDS, "alsa_input.usb-BOYA-00.mono");
+  w.s.enableProfile("alsa_card.usb-ja11");
+  w.s.setBtAutoswitch(false);
+  w.s.setRateMode("hires");
+  expect(w.helpers.filter(h => h[0] !== "status")).toEqual([
+    ["restore-stereo", BUDS, "alsa_input.usb-BOYA-00.mono"],
+    ["enable-profile", "alsa_card.usb-ja11"],
+    ["bt-autoswitch", "off"],
+    ["rate", "hires"]
+  ]);
 });

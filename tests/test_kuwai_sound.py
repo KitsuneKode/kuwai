@@ -401,3 +401,185 @@ def test_diagnosis_child_process_has_parent_death_signal_and_timeout(doctor, mon
         raise subprocess.TimeoutExpired(argv, 1)
     monkeypatch.setattr(doctor.subprocess, "run", spawn)
     assert doctor.capture(["fixture"], 1) is None
+
+
+def test_starter_eq_preset_is_created_atomically_and_never_overwrites_user_preset(env):
+    code, res = run(env, "eq", JA11, "Warm")
+    assert code == 0 and res["ok"] and res["preset"] == "Warm"
+    warm_path = env["data"] / "easyeffects" / "output" / "Warm.json"
+    assert warm_path.exists()
+    doc = json.loads(warm_path.read_text())
+    assert doc["output"]["plugins_order"] == ["equalizer#0"]
+
+    custom = '{"output": {"plugins_order": ["equalizer#0"], "custom": true}}'
+    warm_path.write_text(custom)
+    code, res = run(env, "eq", D07, "Warm")
+    assert code == 0 and res["ok"]
+    assert warm_path.read_text() == custom
+
+
+def test_volume_cli_uses_perceptual_steps_respects_device_limit_and_unmutes(tmp_path):
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    cfg = tmp_path / "cfg"
+    (cfg / "kuwai").mkdir(parents=True)
+    (cfg / "kuwai" / "outputs.json").write_text(json.dumps({
+        "version": 1, "order": [JA11],
+        "devices": {JA11: {"title": "FiiO JA11", "kind": "usb", "limit": 0.50}}
+    }))
+    state = tmp_path / "vol.state"
+    state.write_text("Volume: 0.00 [MUTED]\n")
+    wpctl = bin_ / "wpctl"
+    wpctl.write_text(
+        f'#!/bin/sh\n'
+        f'echo "$*" >> "{tmp_path}/wpctl.calls"\n'
+        f'case "$1" in\n'
+        f'  get-volume) cat "{state}" ;;\n'
+        f'  inspect) echo \'node.name = "{JA11}"\' ;;\n'
+        f'  set-mute) sed -i "s/ \\[MUTED\\]//" "{state}" ;;\n'
+        f'  set-volume) echo "Volume: $5" > "{state}" ;;\n'
+        f'esac\n'
+    )
+    wpctl.chmod(0o755)
+    e = dict(os.environ, PATH=f"{bin_}:{os.environ['PATH']}", XDG_CONFIG_HOME=str(cfg), HOME=str(tmp_path))
+
+    def call(*args):
+        out = subprocess.run([str(HELPER), *args], env=e, capture_output=True, text=True, timeout=10)
+        return out.returncode, json.loads(out.stdout)
+
+    code, res = call("volume", "up")
+    assert code == 0 and res["ok"] and res["volume"] == 0.02 and res["unmuted"] is True
+    code, res = call("volume", "up")
+    assert code == 0 and res["volume"] == 0.04
+    code, res = call("volume", "set", "0.90")
+    assert code == 0 and res["volume"] == 0.50 and res["limit"] == 0.50
+    code, res = call("volume", "up")
+    assert code == 0 and res["volume"] == 0.50
+    code, res = call("volume", "down")
+    assert code == 0 and res["volume"] == 0.46
+
+
+def test_restore_stereo_enable_profile_bt_autoswitch_and_rate_mode(tmp_path):
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    cfg = tmp_path / "cfg"
+    cards = [
+        {
+            "name": "bluez_card.41_42_FC_8B_C5_71",
+            "active_profile": "headset-head-unit-msbc",
+            "properties": {"api.bluez5.address": "41:42:FC:8B:C5:71"},
+            "profiles": {
+                "a2dp-sink-aac": {"available": True, "priority": 200, "sinks": 1},
+                "a2dp-sink-sbc": {"available": True, "priority": 100, "sinks": 1},
+                "headset-head-unit-msbc": {"available": True, "priority": 50, "sinks": 1},
+            },
+        },
+        {
+            "name": "alsa_card.usb-FIIO_JA11-00",
+            "active_profile": "off",
+            "properties": {"api.alsa.card": "3"},
+            "profiles": {
+                "off": {"available": True, "priority": 0, "sinks": 0},
+                "output:analog-stereo": {"available": True, "priority": 500, "sinks": 1},
+            },
+        },
+    ]
+    cards_file = tmp_path / "cards.json"
+    cards_file.write_text(json.dumps(cards))
+    pactl = bin_ / "pactl"
+    pactl.write_text(
+        f'#!/bin/sh\n'
+        f'echo "$*" >> "{tmp_path}/pactl.calls"\n'
+        f'if [ "$*" = "-f json list cards" ]; then cat "{cards_file}"; fi\n'
+    )
+    pactl.chmod(0o755)
+    wpctl = bin_ / "wpctl"
+    wpctl.write_text(f'#!/bin/sh\necho "$*" >> "{tmp_path}/wpctl.calls"\n')
+    wpctl.chmod(0o755)
+    pw_meta = bin_ / "pw-metadata"
+    pw_meta.write_text(f'#!/bin/sh\necho "$*" >> "{tmp_path}/pw-metadata.calls"\n')
+    pw_meta.chmod(0o755)
+    e = dict(os.environ, PATH=f"{bin_}:{os.environ['PATH']}", XDG_CONFIG_HOME=str(cfg), HOME=str(tmp_path))
+
+    def call(*args):
+        out = subprocess.run([str(HELPER), *args], env=e, capture_output=True, text=True, timeout=10)
+        return out.returncode, json.loads(out.stdout)
+
+    code, res = call("restore-stereo", "bluez_output.41_42_FC_8B_C5_71.1", "alsa_input.usb-BOYA-00.mono")
+    assert code == 0 and res["ok"] and res["profile"] == "a2dp-sink-aac"
+    pcalls = (tmp_path / "pactl.calls").read_text().splitlines()
+    assert "set-default-source alsa_input.usb-BOYA-00.mono" in pcalls
+    assert "set-card-profile bluez_card.41_42_FC_8B_C5_71 a2dp-sink-aac" in pcalls
+
+    code, res = call("enable-profile", "alsa_card.usb-FIIO_JA11-00")
+    assert code == 0 and res["ok"] and res["profile"] == "output:analog-stereo"
+
+    code, res = call("bt-autoswitch", "off")
+    assert code == 0 and res["ok"] and res["btAutoswitch"] is False
+    assert "settings --save bluetooth.autoswitch-to-headset-profile false" in (tmp_path / "wpctl.calls").read_text()
+
+    for mode, expected_force, expected_snippet in [
+        ("smooth", "48000", "[ 48000 ]"),
+        ("hires", "96000", "[ 96000 ]"),
+        ("follow", "0", "44100 48000 88200 96000 176400 192000"),
+    ]:
+        code, res = call("rate", mode)
+        assert code == 0 and res["ok"] and res["applied"] is True
+        conf_text = (cfg / "pipewire" / "pipewire.conf.d" / "60-kuwai-clock.conf").read_text()
+        assert expected_snippet in conf_text
+        assert f"-n settings 0 clock.force-rate {expected_force}" in (tmp_path / "pw-metadata.calls").read_text()
+
+
+def test_private_pipewire_null_sink_and_rate_metadata(tmp_path):
+    """Run a private PipeWire daemon in an isolated runtime dir (never touching the live session)
+    to verify real pw-metadata rate switching and null-sink node creation."""
+    import shutil
+    import time
+
+    if not all(shutil.which(cmd) for cmd in ("pipewire", "pw-cli", "pw-metadata")):
+        pytest.skip("pipewire tools not installed")
+    runtime = tmp_path / "pw-rt"
+    runtime.mkdir(mode=0o700)
+    cfg = tmp_path / "cfg"
+    cfg.mkdir()
+    pw_env = {
+        "PATH": os.environ["PATH"],
+        "HOME": str(tmp_path),
+        "XDG_RUNTIME_DIR": str(runtime),
+        "XDG_CONFIG_HOME": str(cfg),
+        "XDG_DATA_HOME": str(tmp_path / "share"),
+        "PIPEWIRE_RUNTIME_DIR": str(runtime),
+        "DBUS_SESSION_BUS_ADDRESS": "unix:path=/dev/null/kuwai-test-no-bus",
+    }
+    proc = subprocess.Popen(["pipewire"], env=pw_env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        sock = runtime / "pipewire-0"
+        deadline = time.monotonic() + 5.0
+        while time.monotonic() < deadline and not sock.exists():
+            if proc.poll() is not None:
+                pytest.skip("private pipewire exited early in sandbox")
+            time.sleep(0.05)
+        if not sock.exists():
+            pytest.skip("private pipewire socket did not appear in time")
+
+        null_sink = subprocess.run(
+            ["pw-cli", "create-node", "adapter",
+             "{ factory.name=support.null-audio-sink node.name=kuwai_test_null_sink media.class=Audio/Sink object.linger=true }"],
+            env=pw_env, capture_output=True, text=True, timeout=5,
+        )
+        assert null_sink.returncode == 0
+
+        for mode, expected_force in (("hires", "96000"), ("smooth", "48000"), ("follow", "0")):
+            res = subprocess.run([str(HELPER), "rate", mode], env=pw_env, capture_output=True, text=True, timeout=8)
+            assert res.returncode == 0
+            data = json.loads(res.stdout)
+            assert data["ok"] is True and data["applied"] is True
+            meta = subprocess.run(["pw-metadata", "-n", "settings"], env=pw_env, capture_output=True, text=True, timeout=5)
+            assert meta.returncode == 0
+            assert f"key:'clock.force-rate' value:'{expected_force}'" in meta.stdout
+    finally:
+        proc.terminate()
+        try:
+            proc.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            proc.kill()

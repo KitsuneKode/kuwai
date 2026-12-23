@@ -334,7 +334,7 @@ local function gesture(spec)
 	end
 end
 
-local VOL = "wpctl set-volume -l 1.5 @DEFAULT_AUDIO_SINK@ "
+local VOL = "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ "
 
 local function make_volume(slot)
 	return swipe.slider({
@@ -406,13 +406,7 @@ else
 	end
 end
 
-local g3p = gest("3p")
-if g3p == "float" then
-	gesture({ fingers = 3, direction = "pinchin", action = "float", mode = "tile" })
-	gesture({ fingers = 3, direction = "pinchout", action = "float", mode = "float" })
-elseif g3p == "zoom" then
-	gesture({ fingers = 3, direction = "pinch", action = "cursor_zoom", mode = "live", zoom_level = 2 })
-end
+oursend
 
 local g4h = gest("4h")
 if g4h ~= "off" then
