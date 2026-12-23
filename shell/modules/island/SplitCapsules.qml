@@ -30,11 +30,9 @@ Item {
         name: "music"
         panel: "media"
         dismissible: true
-        hasAlt: true
         mergeable: !!split.bar.canAttachMedia
         onMerged: if (split.bar.attachMedia) split.bar.attachMedia()
         onDismissed: { split.musicHiddenKey = split.musicKey; }
-        onAltActivated: { if (split.player) split.player.togglePlaying(); }
         stateKey: (split.player ? (split.player.trackTitle || "") : "") + ":" + (Media.playing ? "1" : "0")
         readonly property var calm: IslandCarousel.calmTone(Media.artColor.r, Media.artColor.g, Media.artColor.b)
         tone: Media.playing ? Qt.rgba(calm.r, calm.g, calm.b, calm.a) : "transparent"
@@ -43,7 +41,7 @@ Item {
             id: musicPillRow
             spacing: Theme.s1
             Item {
-                width: Theme.glyphM; height: Theme.glyphM
+                width: musicPill.artPx; height: musicPill.artPx
                 anchors.verticalCenter: parent.verticalCenter
                 Rectangle {
                     visible: Media.playing
@@ -114,7 +112,6 @@ Item {
         needs: split.agentsStatus === "needs"
         dismissible: true
         carousel: split.shownAskList.length > 1
-        hasAlt: true
         onDismissed: { split.agentsHiddenKey = split.agentsKey; split.stopLinger("agents"); }
         onStepped: d => split.stepAsk(d)
         onAltActivated: {
@@ -161,9 +158,7 @@ Item {
         tone: Alerts.active.some(a => a.level === "crit") ? Theme.activityCritical : Alerts.active.length ? Theme.activityWarning : "transparent"
         attention: Alerts.active.some(a => !split.quiet || a.level === "crit")
         dismissible: true
-        hasAlt: true
         onDismissed: { split.sysHidden = split.sysKey; split.stopLinger("sys"); }
-        onAltActivated: sysPill.openPanel()
         SysMarks {
             id: sysMarks
             bar: split.bar
@@ -180,9 +175,7 @@ Item {
         stateKey: Updates.running ? "run" : Updates.fresh ? "updates" : Sweep.fresh ? "sweep" : Updates.restartPending ? "restart" : ""
         panel: Updates.fresh || Updates.running ? "updates" : Sweep.fresh ? "sweep" : "updates"
         dismissible: true
-        hasAlt: true
         onDismissed: { split.updatesHidden = split.updatesKey; split.stopLinger("updates"); }
-        onAltActivated: { if (!Updates.running) Updates.check(); else updatesPill.openPanel(); }
         SysMarks {
             id: updatesMarks
             bar: split.bar
@@ -200,13 +193,11 @@ Item {
         split: capsules.split
         name: "caffeine"
         dismissible: true
-        hasAlt: true
         stateKey: Caffeine.mode + ":" + Caffeine.until
         onDismissed: { split.caffeineDismissed = true; split.caffeineHidden = true; split.stopLinger("caffeine"); }
-        onAltActivated: Caffeine.stop()
         Icon {
             name: Caffeine.icon
-            size: Theme.sp(Theme.tSub)
+            size: caffeinePill.iconPx
             active: true
             color: Caffeine.holdsUnlocked ? Theme.yellow : Qt.alpha(Theme.yellow, 0.9)
         }
@@ -218,16 +209,14 @@ Item {
         name: "calc"
         panel: "launcher"
         dismissible: true
-        hasAlt: true
         stateKey: Island.calcPin ? Island.calcPin.expr + "=" + Island.calcPin.value : ""
         onDismissed: Island.calcPin = null
-        onAltActivated: calcPill.openPanel()
         Row {
             spacing: Theme.s1
             Label {
                 anchors.verticalCenter: parent.verticalCenter
                 text: "="
-                size: Theme.tFootnote; weight: Theme.wMedium
+                size: Theme.tSub; weight: Theme.wMedium
                 color: Theme.textTertiary
                 rounded: true
             }
@@ -236,7 +225,7 @@ Item {
                 width: Math.min(implicitWidth, Theme.sp(140))
                 elide: Text.ElideRight
                 text: Island.calcPin ? Island.calcPin.value : ""
-                size: Theme.tFootnote; weight: Theme.wMedium
+                size: Theme.tSub; weight: Theme.wMedium
                 rounded: true
                 tabular: true
             }
@@ -248,22 +237,20 @@ Item {
         split: capsules.split
         name: "shelf"
         dismissible: true
-        hasAlt: true
         stateKey: String(Island.shelfFiles.length)
         onDismissed: { split.shelfHiddenKey = split.shelfKey; }
-        onAltActivated: Island.shelfShow(split.bar.screenName)
         Row {
             spacing: Theme.s1
             Icon {
                 anchors.verticalCenter: parent.verticalCenter
                 name: "tray"
-                size: Theme.sp(Theme.tSub)
+                size: shelfPill.iconPx
                 color: Theme.textSecondary
             }
             Label {
                 anchors.verticalCenter: parent.verticalCenter
                 text: String(Island.shelfFiles.length)
-                size: Theme.tFootnote; weight: Theme.wMedium
+                size: Theme.tSub; weight: Theme.wMedium
                 tabular: true
             }
         }
@@ -276,9 +263,7 @@ Item {
         stateKey: UserCapsules.latest ? UserCapsules.latest.name : ""
         tone: !UserCapsules.latest ? "transparent" : ({ green: Theme.green, orange: Theme.orange, red: Theme.red })[UserCapsules.latest.tone] || "transparent"
         dismissible: true
-        hasAlt: true
         onDismissed: UserCapsules.dismiss()
-        onAltActivated: split.pinHoverCard("custom")
         Row {
             spacing: Theme.s1
             Text {
@@ -286,13 +271,13 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 textFormat: Text.PlainText
                 text: UserCapsules.latest ? UserCapsules.latest.glyph || "" : ""
-                font.family: Theme.fontGlyph; font.pixelSize: Theme.sp(Theme.glyphS)
+                font.family: Theme.fontGlyph; font.pixelSize: customPill.iconPx
                 color: Theme.textSecondary
             }
             Label {
                 anchors.verticalCenter: parent.verticalCenter
                 text: UserCapsules.latest ? UserCapsules.latest.text : ""
-                size: Theme.tFootnote; weight: Theme.wMedium
+                size: Theme.tSub; weight: Theme.wMedium
                 tabular: true
             }
         }
@@ -308,10 +293,8 @@ Item {
         attention: false
         dismissible: true
         carousel: split.shownLimitList.length > 1
-        hasAlt: true
         onDismissed: { split.limitsHidden = split.limitsKey; split.stopLinger("limits"); }
         onStepped: d => split.stepLimit(d)
-        onAltActivated: Limits.refresh()
         Row {
             id: limitsContent
             spacing: Theme.s1
@@ -328,7 +311,7 @@ Item {
                         const key = String((p && p.brand) || (p && p.name) || k);
                         if (seen.has(key)) continue;
                         seen.add(key);
-                        out.push({ source: (p && p.brand) || "", icon: "timer", edge: out.length === 0 ? split.limitTint : "" });
+                        out.push({ source: (p && p.brand) || "", icon: split.iconFor("limits"), edge: out.length === 0 ? split.limitTint : "" });
                     }
                     return out;
                 }
@@ -338,7 +321,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 text: split.limitActive ? split.limitActive.label : ""
                 size: Theme.tSub
-                weight: Theme.wSemibold
+                weight: Theme.wMedium
                 tabular: true
                 color: split.limitTint
             }
@@ -348,10 +331,8 @@ Item {
         id: minPill
         split: capsules.split
         name: "min"
-        hasAlt: true
-        onAltActivated: { if (split.orderedMinimized.length) split.bringBack(split.orderedMinimized[0]); }
         Row {
-            spacing: split.minimized.length > 3 ? -4 : 6
+            spacing: split.minimized.length > 3 ? -Theme.s1 : Theme.s1
             Repeater {
                 model: split.orderedMinimized.slice(0, 3)
                 delegate: Item {
@@ -359,7 +340,7 @@ Item {
                     required property var modelData
                     required property int index
                     readonly property string cls: modelData.lastIpcObject ? (modelData.lastIpcObject.class || "") : ""
-                    width: 18; height: 18
+                    width: minPill.artPx; height: minPill.artPx
                     z: 3 - index
                     anchors.verticalCenter: parent ? parent.verticalCenter : undefined
                     Rectangle {
@@ -378,7 +359,7 @@ Item {
                     Image {
                         id: mwImg
                         anchors.centerIn: parent
-                        width: split.minimized.length > 3 ? 13 : 18
+                        width: split.minimized.length > 3 ? Theme.sp(Theme.tSub) : minPill.artPx
                         height: width
                         source: mw.cls ? NotifAdapters.iconForApp(mw.cls) : ""
                         sourceSize: Qt.size(36, 36)
@@ -396,7 +377,7 @@ Item {
                 visible: split.minimized.length > 3
                 anchors.verticalCenter: parent.verticalCenter
                 width: Theme.s3
-                height: 18
+                height: minPill.artPx
                 Rectangle {
                     anchors.centerIn: parent
                     width: Theme.sp(4); height: width; radius: width / 2
