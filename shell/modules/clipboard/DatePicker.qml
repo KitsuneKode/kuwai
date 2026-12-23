@@ -132,7 +132,7 @@ Item {
         width: Math.max(1, dp.lerp(dp.src.width, dp.toW, t.value))
         height: Math.max(1, dp.lerp(dp.src.height, dp.toH, t.value))
         radius: dp.lerp(dp.src.height / 2, 16, Math.min(1, t.value))
-        color: Qt.rgba(0.09, 0.09, 0.105, 0.98)
+        color: Theme.sheet(Qt.rgba(0.09, 0.09, 0.105, 0.98))
         border.width: 1
         border.color: Theme.edge(1)
         opacity: Math.min(1, t.value * 4)
@@ -181,7 +181,7 @@ Item {
                         Keys.onSpacePressed: dp.quick(modelData.id)
                         FocusRing { cornerRadius: Theme.r1 }
                         color: qa.containsMouse || activeFocus ? Theme.accentFill : "transparent"
-                        Label { x: 10; anchors.verticalCenter: parent.verticalCenter; text: q.modelData.t; size: Theme.tBody; color: qa.containsMouse || activeFocus ? Theme.onAccent : Theme.textPrimary }
+                        Label { x: 10; anchors.verticalCenter: parent.verticalCenter; text: q.modelData.t; size: Theme.tBody; color: qa.containsMouse || activeFocus ? Theme.accentInk : Theme.textPrimary }
                         Label {
                             readonly property int n: q.modelData.ms ? (dp.counts[dp.dayKey(new Date(q.modelData.ms))] || 0) : 0
                             visible: n > 0
@@ -189,7 +189,7 @@ Item {
                             text: n
                             size: Theme.tFootnote
                             rounded: true
-                            color: qa.containsMouse || activeFocus ? Theme.onAccent : Theme.textTertiary
+                            color: qa.containsMouse || activeFocus ? Theme.accentInk : Theme.textTertiary
                         }
                         MouseArea { id: qa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: dp.quick(q.modelData.id) }
                     }
@@ -279,7 +279,7 @@ Item {
                                 size: Theme.tSub
                                 rounded: true
                                 weight: cell.n > 0 ? Theme.wSemibold : Theme.wRegular
-                                color: cell.inRange ? Theme.onAccent : !cell.modelData.inMonth ? Theme.textTertiary : cell.n > 0 ? Theme.textPrimary : Theme.textSecondary
+                                color: cell.inRange ? Theme.accentInk : !cell.modelData.inMonth ? Theme.textTertiary : cell.n > 0 ? Theme.textPrimary : Theme.textSecondary
                                 opacity: cell.modelData.inMonth ? 1 : 0.5
                             }
                             // How much was copied that day.
@@ -287,7 +287,7 @@ Item {
                                 visible: cell.n > 0
                                 anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 5 }
                                 width: 3 + Math.round(5 * cell.n / dp.maxCount); height: 3; radius: 1.5
-                                color: cell.inRange ? Theme.onAccent : Theme.accent
+                                color: cell.inRange ? Theme.accentInk : Theme.accent
                             }
                             MouseArea {
                                 id: ca

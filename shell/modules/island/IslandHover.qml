@@ -159,7 +159,7 @@ FocusScope {
             height: Theme.sp(26)
             width: nowRow.implicitWidth + 18
             radius: height / 2
-            color: Qt.rgba(1, 1, 1, nowArea.containsMouse ? 0.12 : 0.07)
+            color: Theme.ink(nowArea.containsMouse ? 0.12 : 0.07)
             Behavior on color { ColorAnimation { duration: Theme.colorMs } }
             activeFocusOnTab: visible
             FocusRing { cornerRadius: nowChip.radius }
@@ -197,7 +197,7 @@ FocusScope {
                 height: Theme.sp(26)
                 width: workRow.implicitWidth + 16
                 radius: height / 2
-                color: Qt.rgba(1, 1, 1, workArea.containsMouse ? 0.12 : 0.07)
+                color: Theme.ink(workArea.containsMouse ? 0.12 : 0.07)
                 Behavior on color { ColorAnimation { duration: Theme.colorMs } }
                 activeFocusOnTab: visible
                 FocusRing { cornerRadius: workChip.radius }
@@ -356,7 +356,7 @@ FocusScope {
         anchors.horizontalCenter: parent.horizontalCenter
         y: hover.bodyY
         width: hover.cardW; height: Theme.sp(66); radius: Theme.r3
-        color: Qt.rgba(1, 1, 1, cardHover.hovered ? 0.07 : 0.045)
+        color: Theme.ink(cardHover.hovered ? 0.07 : 0.045)
         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
         HoverHandler { id: cardHover }
 
@@ -688,7 +688,7 @@ FocusScope {
                 scale: updArea.pressed ? Theme.pressScaleSmall : 1
                 Behavior on scale { NumberAnimation { duration: updArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                 readonly property bool hot: updArea.containsMouse
-                color: Qt.alpha(Theme.activityWorking, Updates.running ? 0.12 : hot ? 0.2 : 0.11)
+                color: Theme.tint(Theme.activityWorking, Updates.running ? 0.12 : hot ? 0.2 : 0.11)
                 Behavior on color { ColorAnimation { duration: Theme.colorMs } }
                 activeFocusOnTab: visible
                 FocusRing { cornerRadius: updChip.radius }

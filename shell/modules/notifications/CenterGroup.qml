@@ -192,7 +192,7 @@ Item {
                 Behavior on opacity { NumberAnimation { duration: Theme.colorMs } }
                 height: Theme.sp(22); radius: height / 2
                 width: clearLabel.implicitWidth + Theme.sp(18)
-                color: group.clearHot ? Qt.alpha(Theme.red, Theme.tintChip) : Theme.pill
+                color: group.clearHot ? Theme.tint(Theme.red, Theme.tintChip) : Theme.pill
                 border.width: 1
                 border.color: group.clearHot ? Qt.alpha(Theme.red, 0.35) : Theme.edge(1)
                 Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
@@ -251,7 +251,7 @@ Item {
                     height: Theme.sp(36)
                     y: parent.height - height
                     radius: Theme.r3
-                    color: Theme.wash(1)
+                    color: Theme.cardTop
                     opacity: parent.depth === 1 ? 0.8 : 0.5
                     border.width: 1
                     border.color: group.clearHot ? Qt.alpha(Theme.red, 0.35) : Theme.edge(1)

@@ -59,6 +59,7 @@ Desktop look modes (`hypr/kuwai/modes.lua`) and Hyprland automatic features (`hy
 ```sh
 kuwai mode list                       # focus · default · glass · gaming · battery
 kuwai mode glass                      # switch desktop mode
+kuwai appearance dark|light|auto      # auto: light by day, dark by night
 kuwai motion full|reduced|off         # Hyprland motion tier
 kuwai feature                         # list automatic Hyprland features
 kuwai feature wobble off              # disable one automatic feature

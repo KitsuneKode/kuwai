@@ -124,7 +124,7 @@ Item {
             anchors.right: parent.right
             width: 220; height: 132
             radius: Theme.r2
-            color: Qt.rgba(0, 0, 0, 0.35)
+            color: Theme.well(0.35)
             border.width: 1
             border.color: Theme.edge(1)
             clip: true
@@ -347,7 +347,7 @@ Item {
                                     TextEdit {
                                         width: seg.width
                                         textFormat: seg.shown ? TextEdit.RichText : TextEdit.MarkdownText
-                                        text: seg.shown ? seg.shown : Turn.liveMarkdown(seg.text)
+                                        text: seg.shown ? Theme.markup(seg.shown) : Turn.liveMarkdown(seg.text)
                                         topPadding: /^#{1,3}\s/.test(seg.text) && seg.index > 0 ? 6 : 0
                                         readOnly: true
                                         selectByMouse: true
@@ -367,7 +367,7 @@ Item {
                                         width: seg.width
                                         height: codeHead.height + codeFlick.height + 12
                                         radius: 10
-                                        color: Qt.rgba(0, 0, 0, 0.30)
+                                        color: Theme.well(0.30)
                                         border.width: 1
                                         border.color: Theme.edge(0)
                                         property bool copied: false
@@ -424,7 +424,7 @@ Item {
                                             TextEdit {
                                                 id: codeText
                                                 textFormat: seg.shown ? TextEdit.RichText : TextEdit.PlainText
-                                                text: seg.shown ? seg.shown : seg.text
+                                                text: seg.shown ? Theme.markup(seg.shown) : seg.text
                                                 readOnly: true
                                                 selectByMouse: true
                                                 selectionColor: Qt.alpha(Theme.accent, 0.5)
@@ -467,7 +467,7 @@ Item {
                     height: 28
                     width: fileRow.implicitWidth + 18
                     radius: Theme.r1
-                    color: Qt.rgba(1, 1, 1, fileArea.containsMouse ? 0.09 : 0.05)
+                    color: Theme.ink(fileArea.containsMouse ? 0.09 : 0.05)
                     Behavior on color { ColorAnimation { duration: Theme.colorMs } }
                     Row {
                         id: fileRow
@@ -496,7 +496,7 @@ Item {
                 height: 28
                 width: folderRow.implicitWidth + 18
                 radius: Theme.r1
-                color: Qt.rgba(1, 1, 1, folderArea.containsMouse ? 0.09 : 0)
+                color: Theme.ink(folderArea.containsMouse ? 0.09 : 0)
                 Behavior on color { ColorAnimation { duration: Theme.colorMs } }
                 Row {
                     id: folderRow
@@ -528,7 +528,7 @@ Item {
                     height: 26
                     width: srcRow.implicitWidth + 16
                     radius: Theme.r1
-                    color: Qt.rgba(1, 1, 1, srcArea.containsMouse ? 0.09 : 0.05)
+                    color: Theme.ink(srcArea.containsMouse ? 0.09 : 0.05)
                     scale: srcArea.pressed ? Theme.pressScale : 1
                     Behavior on color { ColorAnimation { duration: Theme.colorMs } }
                     Behavior on scale { NumberAnimation { duration: srcArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }

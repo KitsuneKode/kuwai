@@ -75,7 +75,7 @@ Item {
             Rectangle {
                 anchors.fill: parent
                 radius: Theme.r1
-                color: Qt.rgba(1, 1, 1, area.containsMouse && root.hasBody ? 0.05 : 0)
+                color: Theme.ink(area.containsMouse && root.hasBody ? 0.05 : 0)
                 Behavior on color { ColorAnimation { duration: Theme.colorMs } }
             }
 
@@ -138,7 +138,7 @@ Item {
                     width: exitLabel.implicitWidth + 12
                     height: 18
                     radius: 9
-                    color: Qt.alpha(Theme.red, 0.16)
+                    color: Theme.tint(Theme.red, 0.16)
                     anchors.verticalCenter: parent.verticalCenter
                     Label {
                         id: exitLabel
@@ -238,7 +238,7 @@ Item {
                 width: parent.width
                 implicitHeight: bodyCol.implicitHeight + 20
                 radius: 10
-                color: Qt.rgba(0, 0, 0, 0.28)
+                color: Theme.well(0.28)
 
                 Column {
                     id: bodyCol

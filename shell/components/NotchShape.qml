@@ -14,7 +14,7 @@ Shape {
     property real h: 32
     property real radius: 14
     property real ear: 9
-    property color fill: "black"
+    property color fill: Theme.cutout
     property color edge: Theme.edge(0)
     property real expand: 0
     property real capH: 34

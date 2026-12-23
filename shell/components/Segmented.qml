@@ -137,7 +137,7 @@ Rectangle {
         pickCurrent();
     }
     readonly property real extra: rep.count ? Math.max(0, (width - pad * 2 - naturalSum) / rep.count) : 0
-    color: Theme.wash(1)
+    color: Theme.trough
 
     // Found, not bound: a binding over itemAt() ran once, before the
     // segments existed, and stayed null, so the selected pill never showed
@@ -188,7 +188,7 @@ Rectangle {
         width: pw.value
         height: seg.height - seg.pad * 2
         radius: seg.radius - seg.pad
-        color: Theme.wash(3)
+        color: Theme.thumb
         border.width: 1
         border.color: Theme.edge(1)
     }

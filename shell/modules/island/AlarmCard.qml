@@ -132,7 +132,7 @@ Item {
         Rectangle {
             anchors.fill: parent
             radius: width / 2
-            color: Qt.alpha(card.tone, 0.2)
+            color: Theme.tint(card.tone, 0.2)
         }
         StatRing {
             anchors.centerIn: parent
@@ -208,7 +208,7 @@ Item {
             visible: !!acts.a.secondary
             anchors.verticalCenter: parent.verticalCenter
             width: secLabel.implicitWidth + 28; height: 40; radius: 20
-            color: card.asks ? (secArea.containsMouse ? Theme.wash(2) : "transparent") : Qt.alpha(card.tone, secArea.containsMouse ? 0.34 : 0.24)
+            color: card.asks ? (secArea.containsMouse ? Theme.wash(2) : "transparent") : Theme.tint(card.tone, secArea.containsMouse ? 0.34 : 0.24)
             scale: secArea.pressed ? Theme.pressScaleSmall : 1
             Behavior on color { ColorAnimation { duration: Theme.colorMs } }
             Behavior on scale { NumberAnimation { duration: secArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }

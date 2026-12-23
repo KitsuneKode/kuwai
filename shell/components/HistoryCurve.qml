@@ -122,7 +122,7 @@ Item {
             ctx.lineTo(pts[pts.length - 1].x, height);
             ctx.lineTo(pts[0].x, height);
             ctx.closePath();
-            ctx.fillStyle = Qt.alpha(hc.tone, Theme.chartVeil);
+            ctx.fillStyle = Qt.alpha(Theme.lively(hc.tone), Theme.chartVeil);
             ctx.fill();
             const more = hc.points(hc.secondary);
             if (more.length >= 2) {
@@ -137,7 +137,7 @@ Item {
             ctx.beginPath();
             hc.trace(ctx, pts);
             ctx.lineWidth = Theme.chartStroke;
-            ctx.strokeStyle = hc.tone;
+            ctx.strokeStyle = Theme.lively(hc.tone);
             ctx.stroke();
         }
     }
@@ -154,7 +154,7 @@ Item {
             x: parent.px - width / 2; y: parent.py - height / 2
             width: Theme.s3; height: width; radius: width / 2
             color: Theme.glassIsland
-            Rectangle { anchors.centerIn: parent; width: Theme.s2; height: width; radius: width / 2; color: hc.tone }
+            Rectangle { anchors.centerIn: parent; width: Theme.s2; height: width; radius: width / 2; color: Theme.lively(hc.tone) }
         }
     }
 

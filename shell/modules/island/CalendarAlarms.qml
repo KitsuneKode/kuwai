@@ -26,9 +26,9 @@ Column {
         width: page.width
         height: Math.max(Theme.sp(56), ringText.implicitHeight + Theme.s3 * 2)
         radius: Theme.r3
-        color: Qt.alpha(Theme.orange, Theme.tintNotice)
+        color: Theme.tint(Theme.orange, Theme.tintNotice)
         border.width: 1
-        border.color: Qt.alpha(Theme.orange, Theme.tintChip)
+        border.color: Theme.tint(Theme.orange, Theme.tintChip)
         Icon {
             id: ringIcon
             x: Theme.s3

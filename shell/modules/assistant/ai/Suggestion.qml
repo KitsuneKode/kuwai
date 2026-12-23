@@ -13,7 +13,7 @@ Rectangle {
     radius: 17
     color: area.containsMouse ? Theme.tileHover : Theme.tileRest
     border.width: 1
-    border.color: Qt.rgba(1, 1, 1, area.containsMouse ? 0.14 : 0.08)
+    border.color: Theme.ink(area.containsMouse ? 0.14 : 0.08)
     scale: area.pressed ? Theme.pressScale : 1
 
     Behavior on scale { NumberAnimation { duration: area.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }

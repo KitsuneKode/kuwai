@@ -36,7 +36,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: Theme.r3
-        color: Theme.raisedGround
+        color: Theme.popGround
         border.width: 1
         border.color: Theme.menuEdge
     }

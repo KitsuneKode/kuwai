@@ -572,7 +572,7 @@ Item {
                                     id: rowBrand
                                     anchors.fill: parent
                                     sourceSize: Qt.size(Math.ceil(width * 2), Math.ceil(width * 2))
-                                    source: fanRow.modelData.source || ""
+                                    source: Theme.mark(fanRow.modelData.source)
                                     visible: status === Image.Ready
                                     asynchronous: true; smooth: true; mipmap: true
                                 }

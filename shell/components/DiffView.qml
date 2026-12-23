@@ -48,7 +48,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: Theme.r2
-        color: Qt.rgba(0, 0, 0, 0.35)
+        color: Theme.well(0.35)
         border.width: 1
         border.color: Theme.edge(0)
     }
@@ -119,7 +119,7 @@ Item {
                 z: 2
                 Rectangle {
                     anchors.fill: parent
-                    color: row.add ? Qt.rgba(0.05, 0.12, 0.07, 1) : row.del ? Qt.rgba(0.14, 0.05, 0.05, 1) : Qt.rgba(0.05, 0.05, 0.06, 1)
+                    color: row.add ? Theme.both(Qt.rgba(0.05, 0.12, 0.07, 1), Qt.rgba(0.89, 0.96, 0.90, 1)) : row.del ? Theme.both(Qt.rgba(0.14, 0.05, 0.05, 1), Qt.rgba(0.99, 0.91, 0.90, 1)) : Theme.sheet(Qt.rgba(0.05, 0.05, 0.06, 1), 0.95)
                     opacity: 0.92
                 }
                 Label {
@@ -160,7 +160,7 @@ Item {
                 verticalAlignment: Text.AlignVCenter
                 text: row.r.s || " "
                 font.family: Theme.fontMono; font.pixelSize: dv.fontSize; font.letterSpacing: 0; font.features: Theme.featCode
-                color: row.del ? Qt.rgba(1, 0.86, 0.85, 0.82) : row.add ? Qt.rgba(0.88, 1, 0.9, 0.95) : Theme.textSecondary
+                color: row.del ? Theme.inked(Qt.rgba(1, 0.86, 0.85, 0.82), Theme.textSecondary) : row.add ? Theme.inked(Qt.rgba(0.88, 1, 0.9, 0.95), Theme.textPrimary) : Theme.textSecondary
             }
             // Why it's flagged, at the right edge, on a solid chip so it never
             // blends into the code under it. (Routine lines carry no tag: the
@@ -171,7 +171,7 @@ Item {
                 anchors { right: parent.right; rightMargin: 8; top: parent.top; topMargin: 2 }
                 height: dv.rowH - 4; radius: height / 2
                 width: tag.implicitWidth + 14
-                color: Qt.tint(Theme.glassBlack, Qt.alpha(Theme.orange, 0.18))
+                color: Qt.tint(Theme.glassBlack, Theme.tint(Theme.orange, 0.18))
                 border.width: 1
                 border.color: Qt.rgba(1, 0.62, 0.04, 0.5)
                 z: 3

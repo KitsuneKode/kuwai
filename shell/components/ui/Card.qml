@@ -28,8 +28,8 @@ Rectangle {
         anchors { fill: parent; margins: 1 }
         radius: Math.max(0, card.radius - 1)
         gradient: Gradient {
-            GradientStop { position: 0; color: Theme.wash(1) }
-            GradientStop { position: 1; color: Theme.wash(0) }
+            GradientStop { position: 0; color: Theme.cardTop }
+            GradientStop { position: 1; color: Theme.cardFoot }
         }
     }
 
@@ -61,7 +61,7 @@ Rectangle {
         gradient: Gradient {
             orientation: Gradient.Horizontal
             GradientStop { position: 0; color: "transparent" }
-            GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, Theme.contrast ? 0.16 : 0.07) }
+            GradientStop { position: 0.5; color: Theme.sheenLine }
             GradientStop { position: 1; color: "transparent" }
         }
     }

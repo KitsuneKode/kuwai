@@ -71,7 +71,7 @@ Column {
                         Icon {
                             anchors.centerIn: parent
                             visible: dev.on
-                            color: "white"
+                            color: Theme.white
                             name: "check"
                             size: Theme.sp(14)
                         }
@@ -110,7 +110,7 @@ Column {
                         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
                         Icon {
                             anchors.centerIn: parent
-                            color: muteBtn.muted ? "white" : Theme.textSecondary
+                            color: muteBtn.muted ? Theme.white : Theme.textSecondary
                             name: muteBtn.muted ? "speaker-none" : "speaker-high"
                             size: Theme.sp(13)
                         }

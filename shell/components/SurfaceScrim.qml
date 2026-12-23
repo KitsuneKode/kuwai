@@ -27,7 +27,7 @@ Item {
             h: scrim.height
             ear: 0
             radius: scrim.cornerRadius
-            fill: Theme.cardDrop
+            fill: Theme.scrim(0.5)
             expand: 0
             drawStroke: false
         }
@@ -36,7 +36,7 @@ Item {
         id: glassDim
         GlassCard {
             radius: scrim.cornerRadius
-            tint: Theme.cardDrop
+            tint: Theme.scrim(0.5)
             rimColor: "transparent"
             sheen: 0
             darkRing: 0
@@ -46,7 +46,7 @@ Item {
         id: rectDim
         Rectangle {
             radius: scrim.cornerRadius
-            color: Theme.cardDrop
+            color: Theme.scrim(0.5)
         }
     }
 }

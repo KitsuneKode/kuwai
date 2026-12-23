@@ -19,7 +19,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: 15
-        color: Qt.rgba(1, 1, 1, hover.hovered ? 0.08 : 0)
+        color: Theme.ink(hover.hovered ? 0.08 : 0)
         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
     }
     HoverHandler { id: hover }
@@ -68,7 +68,7 @@ Item {
         width: tip.implicitWidth + 24
         height: tip.implicitHeight + 16
         radius: 10
-        color: Qt.rgba(0.15, 0.15, 0.18, 0.98)
+        color: Theme.sheet(Qt.rgba(0.15, 0.15, 0.18, 0.98))
         border.width: 1
         border.color: Theme.edge(1)
         z: 50

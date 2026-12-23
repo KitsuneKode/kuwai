@@ -176,7 +176,7 @@ FocusScope {
                             height: Math.max(Theme.sp(20), deltaLbl.implicitHeight + Theme.s1)
                             width: Math.min(heroRow.width, deltaLbl.implicitWidth + Theme.s2 * 2)
                             radius: height / 2
-                            color: Qt.alpha(dTone, Theme.tintChip)
+                            color: Theme.tint(dTone, Theme.tintChip)
                             Label {
                                 id: deltaLbl
                                 anchors.centerIn: parent
@@ -338,7 +338,7 @@ FocusScope {
                                 height: Math.max(Theme.sp(22), agentToggleLbl.implicitHeight + Theme.s1)
                                 width: agentToggleRow.implicitWidth + Theme.s2 * 2
                                 radius: height / 2
-                                color: agentToggleHover.hovered ? Theme.pillHover : (ScreenTime.showAgents ? Qt.alpha(Theme.purple, Theme.tintChip) : Theme.pill)
+                                color: agentToggleHover.hovered ? Theme.pillHover : (ScreenTime.showAgents ? Theme.tint(Theme.purple, Theme.tintChip) : Theme.pill)
                                 Behavior on color { ColorAnimation { duration: Theme.colorMs } }
                                 Row {
                                     id: agentToggleRow
@@ -519,7 +519,7 @@ FocusScope {
                                                     width: parent.width
                                                     height: Math.max(2, Math.round(barSlot.activeH * modelData.ratio))
                                                     radius: index === 0 ? Theme.r1 / 2 : Theme.s1 / 2
-                                                    color: barSlot.hovered ? Theme.textPrimary : st.toneColor(modelData.tone)
+                                                    color: barSlot.hovered ? Theme.textPrimary : Theme.lively(st.toneColor(modelData.tone))
                                                     Behavior on color { ColorAnimation { duration: Theme.colorMs } }
                                                 }
                                             }
@@ -532,7 +532,7 @@ FocusScope {
                                         width: Math.max(Theme.s1 / 2, Math.floor(parent.width * 0.26))
                                         height: barSlot.agentH
                                         radius: Theme.r1 / 2
-                                        color: barSlot.hovered ? Theme.textPrimary : Theme.purple
+                                        color: barSlot.hovered ? Theme.textPrimary : Theme.lively(Theme.purple)
                                         opacity: barSlot.dimmed ? 0.45 : 0.92
                                         Behavior on height { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.glideMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                                         Behavior on opacity { NumberAnimation { duration: Theme.colorMs } }
@@ -593,7 +593,7 @@ FocusScope {
                                 width: Math.max(0, parent.width - parent.spacing * (ScreenTime.categories.length - 1)) * modelData.ratio
                                 height: parent.height
                                 radius: height / 2
-                                color: st.toneColor(modelData.tone)
+                                color: Theme.lively(st.toneColor(modelData.tone))
                                 opacity: ScreenTime.categoryFilter === "" || ScreenTime.categoryFilter === modelData.id ? 1.0 : 0.3
                             }
                         }
@@ -631,7 +631,7 @@ FocusScope {
                         height: Theme.sp(26)
                         radius: height / 2
                         width: Math.min(catFlow.width, chipLbl.implicitWidth + Theme.s4 + Theme.s2)
-                        color: selected ? tone : chipHover.hovered ? Theme.pillHover : Qt.alpha(tone, Theme.tintChip)
+                        color: selected ? tone : chipHover.hovered ? Theme.pillHover : Theme.tint(tone, Theme.tintChip)
                         Behavior on color { ColorAnimation { duration: Theme.colorMs } }
 
                         Label {
@@ -769,7 +769,7 @@ FocusScope {
                                         anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
                                         width: Math.max(Theme.s1, parent.width * appRow.modelData.ratio)
                                         radius: parent.radius
-                                        color: appRow.barTone
+                                        color: Theme.lively(appRow.barTone)
                                     }
                                 }
                                 Label {
@@ -901,7 +901,7 @@ FocusScope {
                         height: Math.max(Theme.sp(22), agChipLbl.implicitHeight + Theme.s1)
                         width: Math.min(bodyCol.width, agChipLbl.implicitWidth + Theme.s3 + Theme.s2)
                         radius: height / 2
-                        color: Qt.alpha(Theme.purple, Theme.tintChip)
+                        color: Theme.tint(Theme.purple, Theme.tintChip)
                         Row {
                             anchors.centerIn: parent
                             spacing: Theme.s1
@@ -969,7 +969,7 @@ FocusScope {
                                 visible: appDetailCol.iconPath === ""
                                 anchors.fill: parent
                                 radius: Theme.r1
-                                color: Qt.alpha(appDetailCol.appTone, Theme.tintChip)
+                                color: Theme.tint(appDetailCol.appTone, Theme.tintChip)
                                 Label {
                                     anchors.centerIn: parent
                                     text: appDetailCol.displayName.slice(0, 1).toUpperCase()
@@ -1267,7 +1267,7 @@ FocusScope {
                                 width: Math.min(catPickFlow.width, catPickLbl.implicitWidth + Theme.s3 * 2)
                                 height: Math.max(Theme.sp(26), catPickLbl.implicitHeight + Theme.s1 * 2)
                                 radius: height / 2
-                                color: selected ? tone : catPickHover.hovered ? Theme.pillHover : Qt.alpha(tone, Theme.tintChip)
+                                color: selected ? tone : catPickHover.hovered ? Theme.pillHover : Theme.tint(tone, Theme.tintChip)
                                 Label {
                                     id: catPickLbl
                                     anchors.centerIn: parent

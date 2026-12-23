@@ -59,7 +59,7 @@ Item {
         anchors.centerIn: parent
         width: parent.width; height: 26
         radius: height / 2
-        color: Qt.tint(Theme.wash(3), Qt.alpha(Theme.green, Math.max(0, Math.min(1, k.value))))
+        color: Qt.tint(Theme.wash(3), Qt.alpha(Theme.lively(Theme.green), Math.max(0, Math.min(1, k.value))))
     }
     // The knob: Apple's pressed stretch is 19/16 of its width (22 → 26 px),
     // with a soft shadow under it so it sits on the track rather than in it.
@@ -67,7 +67,7 @@ Item {
         x: knob.x; y: knob.y + 1
         width: knob.width; height: knob.height
         radius: knob.radius
-        color: Qt.rgba(0, 0, 0, 0.22)
+        color: Theme.shadow(0.22)
     }
     Rectangle {
         id: knob
@@ -78,7 +78,7 @@ Item {
         radius: 11
         y: (t.height - height) / 2
         x: 2 + (t.width - 4 - width) * k.value
-        color: "white"
+        color: Theme.white
     }
     MouseArea {
         id: area

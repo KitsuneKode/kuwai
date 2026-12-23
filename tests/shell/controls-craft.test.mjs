@@ -9,7 +9,7 @@ test('a Control Center tile: a rounded well inside the rounded tile, legible ink
   expect(tile).toContain('radius: Theme.r3');
   expect(tile).toContain('width: 34; height: 34; radius: Theme.r2');
   expect(tile).toContain('color: tile.on ? Theme.inkOnFill(tile.tone) : Theme.textPrimary');
-  expect(tile).toContain('border.color: tile.on ? Qt.alpha(tile.tone, 0.28) : Theme.edge(0)');
+  expect(tile).toContain('border.color: tile.on ? Theme.tint(tile.tone, 0.28) : Theme.edge(0)');
 });
 
 test('the slider track and its focus ring share one Theme radius', () => {
@@ -71,6 +71,6 @@ test('disabled sliders and unavailable choices reject requests from assistive ac
 
 test('bright green and orange control tiles use dark ink', () => {
   const Qt = { color: c => c, colorEqual: (a, b) => a === b };
-  const ink = functions('shell/config/Theme.qml', ['inkOnFill'], { Qt, yellow: 'yellow', green: 'green', orange: 'orange', inkOnLight: 'dark' });
+  const ink = functions('shell/config/Theme.qml', ['inkOnFill'], { Qt, light: false, yellow: 'yellow', green: 'green', orange: 'orange', inkOnLight: 'dark' });
   for (const tone of ['green', 'orange']) expect(ink.inkOnFill(tone)).toBe('dark');
 });

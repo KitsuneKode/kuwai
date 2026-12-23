@@ -98,7 +98,7 @@ Item {
     Rectangle {
         anchors { fill: parent; margins: 4 }
         radius: Theme.r1
-        color: Qt.alpha(Theme.accent, 0.14)
+        color: Theme.tint(Theme.accent, 0.14)
         opacity: row.found ? 1 : 0
         visible: opacity > 0.01
         Behavior on opacity { NumberAnimation { duration: Theme.colorMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
@@ -106,7 +106,7 @@ Item {
     Rectangle {
         anchors { fill: parent; margins: 4 }
         radius: Theme.r1
-        color: Qt.alpha(Theme.accent, 0.24)
+        color: Theme.tint(Theme.accent, 0.24)
         opacity: row.pulseK
         visible: opacity > 0.01
     }

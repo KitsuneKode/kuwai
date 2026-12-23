@@ -30,6 +30,7 @@ ShaderEffect {
     property color rimColor: spec.rim
     property real sheen: spec.sheen
     property real darkRing: spec.darkRing
+    property real shade: spec.shade
     property real grain: 0
     property color edgeColor: "transparent"
     readonly property vector2d size: Qt.vector2d(width, height)

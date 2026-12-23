@@ -38,7 +38,7 @@ Item {
             Rectangle {
                 anchors.fill: parent
                 radius: Theme.r1
-                color: entry.chosen ? Qt.alpha(Theme.accent, 0.18) : Theme.rowHover
+                color: entry.chosen ? Theme.tint(Theme.accent, 0.18) : Theme.rowHover
                 opacity: entry.chosen || area.containsMouse ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: Theme.hoverMs } }
             }

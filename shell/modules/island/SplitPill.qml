@@ -332,7 +332,7 @@ Item {
                 required property int index
                 width: 2.5; height: 2.5; radius: 1.25
                 color: split.quiet ? (index === pill.stack.index ? Theme.textPrimary : Theme.textDim)
-                    : Qt.rgba(1, 1, 1, index === pill.stack.index ? 0.55 : 0.2)
+                    : Theme.ink(index === pill.stack.index ? 0.55 : 0.2)
             }
         }
     }

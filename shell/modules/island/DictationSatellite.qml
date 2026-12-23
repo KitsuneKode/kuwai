@@ -84,7 +84,7 @@ Item {
         radius: sat.ph / 2 + 3
         color: "transparent"
         border.width: 3
-        border.color: Qt.alpha(Theme.dictation.warn, 0.22)
+        border.color: Theme.tint(Theme.dictation.warn, 0.22)
         opacity: sat.warn ? 1 : 0
         visible: opacity > 0.01
         Behavior on opacity { NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }

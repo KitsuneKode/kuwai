@@ -173,7 +173,7 @@ Row {
                     Image {
                         x: ag.rx + (row.ringSize - width) / 2; y: (row.ringSize - height) / 2
                         width: Theme.sp(12); height: width
-                        source: ag.e.brand
+                        source: Theme.mark(ag.e.brand)
                         sourceSize: Qt.size(width * 2, height * 2)
                         asynchronous: true
                     }

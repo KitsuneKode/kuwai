@@ -92,12 +92,12 @@ FocusScope {
             width: plate.width; height: plate.height
             radius: height / 2
             visible: h.enabled
-            color: Theme.cardDrop
+            color: Theme.raisedDrop
         }
         Rectangle {
             anchors.fill: parent
             radius: height / 2
-            color: !h.enabled ? Theme.wash(2) : area.containsMouse ? Theme.wash(4) : Theme.wash(2)
+            color: !h.enabled ? Theme.wash(2) : area.containsMouse ? Theme.raisedLit : Theme.raised
             border.width: 1
             border.color: Theme.edge(4)
             Behavior on color { ColorAnimation { duration: Theme.colorMs } }

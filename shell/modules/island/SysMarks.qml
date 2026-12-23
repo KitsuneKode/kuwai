@@ -120,7 +120,7 @@ Row {
         implicitHeight: 22
         Rectangle {
             anchors.fill: parent; radius: height / 2
-            color: Qt.rgba(1, 1, 1, limArea.pressed ? 0.14 : 0.09)
+            color: Theme.ink(limArea.pressed ? 0.14 : 0.09)
             opacity: limArea.containsMouse ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Theme.hoverMs } }
         }
@@ -144,7 +144,7 @@ Row {
                 Image {
                     anchors.centerIn: parent
                     width: 10; height: 10
-                    source: lim.b ? lim.b.brand : ""
+                    source: Theme.mark(lim.b ? lim.b.brand : "")
                     sourceSize: Qt.size(20, 20)
                     asynchronous: true
                 }

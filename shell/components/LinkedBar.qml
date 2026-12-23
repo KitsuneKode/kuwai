@@ -100,7 +100,7 @@ Column {
                 readonly property int part: index < lb.owner.length ? lb.owner[index] : -1
                 x: col * (lb.dot + lb.gap); y: row * (lb.dot + lb.gap)
                 width: lb.dot; height: lb.dot; radius: lb.dot / 2
-                color: part >= 0 && lb.shownParts[part] ? lb.shownParts[part].color : Theme.wash(2)
+                color: part >= 0 && lb.shownParts[part] ? Theme.lively(lb.shownParts[part].color) : Theme.wash(2)
                 opacity: lb.hot < 0 || part === lb.hot ? 1 : 0.28
                 Behavior on opacity { NumberAnimation { duration: Theme.hoverMs } }
             }
@@ -137,13 +137,13 @@ Column {
                 readonly property var modelData: lb.shownParts[index] || ({ label: "", value: 0, color: "transparent" })
                 readonly property bool lit: lb.hot === index
                 width: Math.min(chipRow.implicitWidth + 14, lb.width); height: Math.max(22, chipRow.implicitHeight + 6); radius: height / 2
-                color: Qt.rgba(1, 1, 1, lit ? 0.12 : 0)
+                color: Theme.ink(lit ? 0.12 : 0)
                 Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
                 Row {
                     id: chipRow
                     anchors.centerIn: parent
                     spacing: 5
-                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 7; height: 7; radius: 3.5; color: chip.modelData.color }
+                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 7; height: 7; radius: 3.5; color: Theme.lively(chip.modelData.color) }
                     Label { anchors.verticalCenter: parent.verticalCenter; text: chip.modelData.label; size: Theme.tFootnote; color: chip.lit ? Theme.textPrimary : Theme.textSecondary }
                     Label { anchors.verticalCenter: parent.verticalCenter; text: lb.fmt(chip.modelData.value); size: Theme.tFootnote; color: Theme.textTertiary; tabular: true }
                 }

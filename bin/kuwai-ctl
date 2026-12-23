@@ -16,6 +16,7 @@ Control the running kuwai.
   kuwai capsule set NAME --text T [--glyph G] [--tone green|orange|red] [--ttl S] [--url U | --run CMD…] | clear NAME | list
                              a capsule of your own beside the island (bin/kuwai-ext)
   kuwai collect [clipboard|feeds on|off]  what kuwai collects in the background; with no arguments, what it does now
+  kuwai appearance [dark|light|auto]   dark, light, or light by day and dark by night
   kuwai center [notifications|controls|sound] [pointer]   toggle the center (the notch grown);
                             agents opens the island's Agents panel
   kuwai assistant [here|open] toggle the AI assistant; `here` opens it about the focused window
@@ -110,6 +111,14 @@ dunst_waybar() {
 SETTINGS="${XDG_CONFIG_HOME:-$HOME/.config}/kuwai/settings.json"
 
 set_setting() { "$KUWAI/bin/kuwai-settings" set "$1" "$2" >/dev/null; }
+
+appearance() {
+    case ${1:-} in
+        "") get_setting appearance ;;
+        dark|light|auto) set_setting appearance "\"$1\"" && echo "appearance: $1" ;;
+        *) echo "usage: kuwai appearance [dark|light|auto]" >&2; return 2 ;;
+    esac
+}
 
 get_setting() {
     local value
@@ -798,6 +807,7 @@ PY
             list|"") ipc timer list ;;
             *) ipc timer start "$2" "${*:3}" ;;
         esac ;;
+    appearance)    shift; appearance "$@" ;;
     set)           [ $# -eq 3 ] || { echo "usage: kuwai set KEY VALUE" >&2; exit 2; }; set_setting "$2" "$3" ;;
     get)           if [ -n "${2:-}" ]; then get_setting "$2"; else jq . "$SETTINGS" 2>/dev/null || echo '{}'; fi ;;
     blank)         ipc blank toggle ;;

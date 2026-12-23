@@ -313,7 +313,7 @@ Item {
         offset.y: 6
         blur: 22
         spread: -2
-        color: Qt.rgba(0, 0, 0, 0.26)
+        color: Theme.shadow(0.26)
     }
 
     GlassCard {
@@ -331,9 +331,9 @@ Item {
         visible: card.critical || card.warning
         gradient: Gradient {
             orientation: Gradient.Horizontal
-            GradientStop { position: 0.0; color: Qt.alpha(card.accent, card.critical ? 0.26 : 0.15) }
-            GradientStop { position: 0.55; color: Qt.alpha(card.accent, card.critical ? 0.10 : 0.05) }
-            GradientStop { position: 1.0; color: Qt.alpha(card.accent, card.critical ? 0.05 : 0.02) }
+            GradientStop { position: 0.0; color: Theme.tint(card.accent, card.critical ? 0.26 : 0.15) }
+            GradientStop { position: 0.55; color: Theme.tint(card.accent, card.critical ? 0.10 : 0.05) }
+            GradientStop { position: 1.0; color: Theme.tint(card.accent, card.critical ? 0.05 : 0.02) }
         }
         border.width: 1
         border.color: Qt.alpha(card.accent, card.critical ? 0.55 : 0.32)
@@ -388,7 +388,7 @@ Item {
                 Image {
                     id: icon
                     anchors.fill: parent
-                    source: NotifAdapters.resolveIcon(card.item)
+                    source: Theme.mark(NotifAdapters.resolveIcon(card.item))
                     sourceSize: Qt.size(84, 84)
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
@@ -401,7 +401,7 @@ Item {
                 anchors.fill: parent
                 visible: icon.status !== Image.Ready
                 radius: 21
-                color: card.critical || card.warning ? Qt.alpha(card.accent, 0.22) : Theme.platter
+                color: card.critical || card.warning ? Theme.tint(card.accent, 0.22) : Theme.platter
                 Icon {
                     anchors.centerIn: parent
                     color: card.critical || card.warning ? card.accent : Theme.textPrimary
@@ -418,14 +418,14 @@ Item {
                 y: parent.height - height + Theme.s1
                 color: card.accent
                 border.width: 2
-                border.color: Qt.rgba(0.08, 0.08, 0.10, 1)
+                border.color: Theme.sheet(Qt.rgba(0.08, 0.08, 0.10, 1), 0.97)
                 Label {
                     anchors.centerIn: parent
                     anchors.verticalCenterOffset: 0.5
                     text: "!"
                     size: Theme.tFootnote
                     weight: Theme.wBold
-                    color: card.critical ? "white" : Qt.rgba(0.12, 0.08, 0, 1)
+                    color: card.critical ? Theme.white : Theme.inked(Qt.rgba(0.12, 0.08, 0, 1), Theme.white)
                 }
             }
         }
@@ -452,7 +452,7 @@ Item {
                         height: 16
                         width: chipLabel.implicitWidth + 12
                         radius: Theme.r1
-                        color: Qt.tint(Theme.glassBlack, Qt.alpha(card.accent, card.critical ? 0.32 : 0.24))
+                        color: Qt.tint(Theme.glassBlack, Theme.tint(card.accent, card.critical ? 0.32 : 0.24))
                         Label {
                             id: chipLabel
                             anchors.centerIn: parent
@@ -661,7 +661,7 @@ Item {
         scale: closeArea.pressed ? Theme.pressScaleSmall : 1
         Behavior on opacity { NumberAnimation { duration: Theme.hoverMs } }
         Behavior on scale { enabled: !Theme.reduceMotion; NumberAnimation { duration: closeArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-        color: closeArea.containsMouse ? Qt.rgba(0.30, 0.30, 0.33, 0.97) : Qt.rgba(0.18, 0.18, 0.20, 0.95)
+        color: closeArea.containsMouse ? Theme.sheet(Qt.rgba(0.30, 0.30, 0.33, 0.97), 0.86) : Theme.sheet(Qt.rgba(0.18, 0.18, 0.20, 0.95), 0.94)
         border.width: 1
         border.color: Theme.edge(2)
         Icon {

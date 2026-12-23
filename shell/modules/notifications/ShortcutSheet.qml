@@ -88,7 +88,7 @@ FocusScope {
     // Dim what's behind, so the sheet is the one thing in focus.
     Rectangle {
         anchors.fill: parent
-        color: Qt.rgba(0, 0, 0, 0.35 * sheet.p)
+        color: Theme.scrim(0.35 * sheet.p)
         MouseArea { anchors.fill: parent; enabled: sheet.open; onClicked: sheet.open = false }
         Accessible.role: Accessible.Button
         Accessible.name: "Close shortcuts"
@@ -102,7 +102,7 @@ FocusScope {
         // Never taller than the panel; scrolls when it has to.
         height: Math.min(body.implicitHeight + 32, sheet.height - 16)
         radius: 18
-        color: Qt.rgba(0.11, 0.11, 0.13, 0.97)
+        color: Theme.sheet(Qt.rgba(0.11, 0.11, 0.13, 0.97))
         border.width: 1
         border.color: Theme.edge(1)
         transform: Translate { y: Theme.reduceMotion ? 0 : (1 - sheet.p) * (card.height * 0.35) }

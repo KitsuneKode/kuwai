@@ -42,7 +42,7 @@ Item {
         anchors.topMargin: 14
         anchors.verticalCenter: expanded ? undefined : parent.verticalCenter
         width: Theme.sp(38); height: width; radius: Theme.r2
-        color: banner.calm ? Theme.wash(3) : Qt.alpha(banner.tone, 0.2)
+        color: banner.calm ? Theme.wash(3) : Theme.tint(banner.tone, 0.2)
         border.width: 1
         border.color: banner.calm ? Theme.edge(2) : Qt.alpha(banner.tone, 0.35)
         Icon { anchors.centerIn: parent; nerd: banner.alert ? banner.alert.glyph : ""; size: Theme.sp(Theme.glyphM); color: banner.calm ? Theme.accentText : Qt.lighter(banner.tone, 1.15) }
@@ -119,7 +119,7 @@ Item {
         anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
         height: Theme.sp(28); radius: Theme.r2
         width: goLabel.implicitWidth + 22
-        color: banner.calm ? (goArea.containsMouse ? Theme.wash(4) : Theme.wash(2)) : goArea.containsMouse ? Qt.alpha(banner.tone, 0.35) : Qt.alpha(banner.tone, 0.2)
+        color: banner.calm ? (goArea.containsMouse ? Theme.wash(4) : Theme.wash(2)) : goArea.containsMouse ? Theme.tint(banner.tone, 0.35) : Theme.tint(banner.tone, 0.2)
         border.width: 1
         border.color: banner.calm ? Theme.edge(2) : Qt.alpha(banner.tone, 0.35)
         Behavior on color { ColorAnimation { duration: Theme.hoverMs } }

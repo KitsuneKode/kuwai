@@ -174,7 +174,7 @@ Item {
         x: mark.x + mark.width - width + 3; y: mark.y - 3
         width: 22; height: 22; radius: 11
         color: Theme.chip            // an opaque disc on black
-        border.width: 2; border.color: "black"
+        border.width: 2; border.color: Theme.cutout
         scale: 0.8 + 0.2 * card.settle
         opacity: card.enter * card.settle * (card.gone ? 0.6 : 1)
         Icon {
@@ -214,7 +214,7 @@ Item {
                     Rectangle {
                         anchors.fill: parent
                         radius: 3
-                        color: card.item ? card.item.tone || Theme.green : Theme.green
+                        color: Theme.legible(card.item ? card.item.tone || Theme.green : Theme.green)
                     }
                     // One ripple from the dot as the link closes.
                     Rectangle {
@@ -232,7 +232,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     text: card.item ? card.item.state || "" : ""
                     size: Theme.tSub; weight: Theme.wMedium
-                    color: card.item ? card.item.tone || Theme.green : Theme.green
+                    color: Theme.legible(card.item ? card.item.tone || Theme.green : Theme.green)
                 }
                 Label {
                     id: detailBeside
@@ -308,7 +308,7 @@ Item {
             width: 30; height: 30; radius: 15
             scale: 0.8 + 0.2 * card.settle
             opacity: card.settle
-            color: Qt.alpha(Theme.green, 0.18)
+            color: Theme.tint(Theme.green, 0.18)
             Icon {
                 anchors.centerIn: parent
                 color: Theme.green

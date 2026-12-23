@@ -52,7 +52,7 @@ Column {
                 x: Math.floor(index / bar.rows) * (bar.dot + bar.gap)
                 y: (index % bar.rows) * (bar.dot + bar.gap)
                 width: bar.dot; height: bar.dot; radius: bar.dot / 2
-                color: part < 0 ? Theme.wash(2) : bar.colourOf(part)
+                color: part < 0 ? Theme.wash(2) : Theme.lively(bar.colourOf(part))
                 opacity: part < 0 || bar.focused < 0 || bar.focused === part ? 1 : bar.dimTo
                 Behavior on opacity {
                     enabled: !bar.keys && !Theme.reduceMotion
@@ -91,7 +91,7 @@ Column {
                     id: chipRow
                     anchors.centerIn: parent
                     spacing: Theme.s1 + 1
-                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: bar.dot + 2; height: width; radius: width / 2; color: bar.colourOf(chip.index) }
+                    Rectangle { anchors.verticalCenter: parent.verticalCenter; width: bar.dot + 2; height: width; radius: width / 2; color: Theme.lively(bar.colourOf(chip.index)) }
                     Label {
                         anchors.verticalCenter: parent.verticalCenter
                         width: Math.min(implicitWidth, bar.width - bar.dot - Theme.s4)

@@ -146,16 +146,9 @@ Singleton {
             }
         }
     }
-    TickListener {
-        every: "minute"
-        triggeredOnStart: true
-        running: Settings.wallDayNight
-        onTriggered: if (!sunProbe.running) sunProbe.running = true
-    }
-    Process {
-        id: sunProbe
-        command: ["hyprctl", "repl", "return kuwai.sun_schedule()"]
-        stdout: StdioCollector { onStreamFinished: root.onSunSchedule(text) }
+    Connections {
+        target: Sun
+        function onSchedule(text) { root.onSunSchedule(text); }
     }
     Process {
         id: sunApply

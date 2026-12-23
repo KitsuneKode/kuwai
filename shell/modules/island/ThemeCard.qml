@@ -182,7 +182,7 @@ Item {
             anchors.centerIn: parent
             width: Math.max(0, parent.width - Theme.s4)
             text: card.applied; size: Theme.tCaption; weight: Theme.wSemibold
-            color: Theme.onAccent; elide: Text.ElideRight
+            color: Theme.accentInk; elide: Text.ElideRight
         }
     }
     Row {

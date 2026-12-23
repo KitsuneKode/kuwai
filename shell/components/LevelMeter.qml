@@ -62,12 +62,12 @@ Item {
                         height: bar.height
                         radius: 2
                         gradient: Gradient {
-                            GradientStop { position: 0.0; color: Theme.red }
-                            GradientStop { position: 0.06; color: Theme.red }
-                            GradientStop { position: 0.07; color: Theme.yellow }
-                            GradientStop { position: 0.20; color: Theme.yellow }
-                            GradientStop { position: 0.21; color: Theme.green }
-                            GradientStop { position: 1.0; color: Theme.green }
+                            GradientStop { position: 0.0; color: Theme.lively(Theme.red) }
+                            GradientStop { position: 0.06; color: Theme.lively(Theme.red) }
+                            GradientStop { position: 0.07; color: Theme.lively(Theme.yellow) }
+                            GradientStop { position: 0.20; color: Theme.lively(Theme.yellow) }
+                            GradientStop { position: 0.21; color: Theme.lively(Theme.green) }
+                            GradientStop { position: 1.0; color: Theme.lively(Theme.green) }
                         }
                     }
                 }
@@ -76,7 +76,7 @@ Item {
                     width: parent.width
                     height: 2
                     y: parent.height * (1 - bar.hold)
-                    color: Qt.rgba(1, 1, 1, 0.7)
+                    color: Theme.ink(0.7)
                 }
                 NumberAnimation { id: holdFall; target: bar; property: "hold"; to: 0; duration: Theme.peakFallMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeIn }
             }

@@ -19,6 +19,10 @@ Palette switches run WCAG 4.5:1 contrast checks and update the shell, Hyprland b
 
 If HyDE is installed, kuwai continues to read HyDE themes and wallpapers alongside its own.
 
+## Light and dark
+
+*Settings › Appearance* has **Dark**, **Light** and **Time of day** (light between sunrise and sunset). The launcher has *Light appearance* and *Appearance by time of day*, and the command is `kuwai appearance dark|light|auto`. Apps that follow the desktop's colour scheme change with it; your theme, wallpaper and terminal colours stay as they are. The lock and login screens are always dark.
+
 ## Shipped themes
 
 kuwai offers 3 verified, digest-pinned dark themes by default under `themes/`. **No third-party wallpaper images are shipped in the repository.** Each default theme lists SHA-pinned Wikimedia Commons URLs, licences, authors and source pages in `themes/<slug>/wallpapers.tsv` (checked by `kuwai-wallcheck --default`) with full attributions in `themes/<slug>/CREDITS.txt`. Applying a theme downloads its first wallpaper on first use (verifying its digest before writing it), and `kuwai-theme install <slug> [--apply]` downloads the full set.

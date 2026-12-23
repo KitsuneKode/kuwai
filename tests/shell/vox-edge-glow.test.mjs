@@ -1,3 +1,4 @@
+import { dark } from '../helpers/theme.mjs';
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import {
@@ -7,8 +8,8 @@ import {
 } from '../../shell/modules/voxtype/voxRing.mjs';
 
 const read = p => readFileSync(new URL('../../shell/' + p, import.meta.url), 'utf8');
-const theme = read('config/Theme.qml');
-const named = k => theme.match(new RegExp('readonly property color ' + k + ': "(#[0-9a-f]{6})"'))[1];
+const roles = dark();
+const named = k => '#' + ['r', 'g', 'b'].map(c => Math.round(roles[k][c] * 255).toString(16).padStart(2, '0')).join('');
 const semantic = { done: named('green'), warn: named('yellow'), bad: named('red') };
 const semanticHues = Object.values(semantic).map(c => oklch(c).h);
 const sweep = Array.from({ length: 72 }, (_, i) => oklchHex(0.68, 0.16, i * 5));
@@ -271,7 +272,7 @@ describe('wired as it is drawn', () => {
     expect(target).toContain('if (everyTick) root.flow = VoxRing.pushed(root.flow);');
   });
   test('the colours come from the theme palette as three stops', () => {
-    expect(target).toContain('readonly property var tints: VoxRing.edgeTints(Theme.dictation[VoxRing.RING_TONE[shownKind]], shownKind, light)');
+    expect(target).toContain('readonly property var tints: VoxRing.edgeTints(Theme.dictationGlow[VoxRing.RING_TONE[shownKind]], shownKind, light)');
     expect(target).not.toMatch(/Theme\.(textPrimary|inkOnLight)\b.*tint/);
     expect(target).not.toMatch(/companionHue|hslHue/);
   });

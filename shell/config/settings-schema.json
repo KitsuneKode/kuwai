@@ -1021,6 +1021,24 @@
       "restartScope": "live"
     },
     {
+      "key": "appearance",
+      "type": "string",
+      "default": "dark",
+      "enum": [
+        "dark",
+        "light",
+        "auto"
+      ],
+      "maxLength": 512,
+      "section": "appearance",
+      "label": "Appearance",
+      "detail": "Dark, light, or light by day and dark by night",
+      "group": "Look",
+      "searchTerms": "appearance dark light mode auto automatic follow time of day sunrise sunset theme bright white black",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
       "key": "fontProfile",
       "type": "string",
       "default": "auto",

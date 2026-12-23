@@ -133,7 +133,7 @@ Item {
         // Surface-relative overlays: hover +6% white, selected +10%.
         color: h.fill
         border.width: h.ring ? 2 : h.edge.a > 0 ? 1 : 0
-        border.color: h.ring ? Qt.rgba(1, 1, 1, 0.6) : h.edge          // = components/FocusRing
+        border.color: h.ring ? Theme.ink(0.6) : h.edge          // = components/FocusRing
         Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
     }
 }

@@ -128,6 +128,7 @@ Singleton {
         const entries = DisplayText.change(screenTextRendering, name, mode);
         return entries.length ? set("screenTextRendering", entries) : reset("screenTextRendering");
     }
+    readonly property string appearance: value("appearance")
     readonly property string fontProfile: value("fontProfile")
     readonly property string clockFont: value("clockFont")
     readonly property string monoFont: value("monoFont")

@@ -718,7 +718,7 @@ FocusScope {
                 id: searchInput
                 anchors { fill: parent; leftMargin: Theme.s2; rightMargin: Theme.s2 }
                 verticalAlignment: TextInput.AlignVCenter
-                color: Theme.textPrimary; selectionColor: Theme.accent; selectedTextColor: Theme.onAccent
+                color: Theme.textPrimary; selectionColor: Theme.accent; selectedTextColor: Theme.accentInk
                 font.family: Theme.fontUi; font.pixelSize: Theme.tSub
                 text: picker.searchQuery
                 activeFocusOnTab: true

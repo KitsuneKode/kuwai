@@ -19,9 +19,9 @@ Rectangle {
     implicitHeight: head.height + (open ? list.implicitHeight + Theme.s3 : 0)
     height: implicitHeight
     radius: Theme.r3 - 2
-    color: needsYou ? Qt.alpha(Theme.orange, Theme.tintNotice) : Theme.wash(1)
+    color: needsYou ? Theme.tint(Theme.orange, Theme.tintNotice) : Theme.wash(1)
     border.width: 1
-    border.color: needsYou ? Qt.alpha(Theme.orange, Theme.tintChip) : Theme.edge(1)
+    border.color: needsYou ? Theme.tint(Theme.orange, Theme.tintChip) : Theme.edge(1)
     clip: true
     Behavior on implicitHeight { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.reflowMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut } }
 

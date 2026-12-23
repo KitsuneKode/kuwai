@@ -95,6 +95,8 @@ const ACTIONS = Object.freeze({
     "Wi-Fi": { icon: "wifi-high", aid: "SUPER+CTRL+ALT+W" },
     "Dim screen": { icon: "moon" },
     "Display": { icon: "sun" },
+    "Appearance": { icon: "circle-half", tone: "cyan" },
+    "Appearance by time of day": { icon: "circle-half", tone: "cyan" },
     "Kill Process": { icon: "skull" },
     "Kill Port": { icon: "plugs", tone: "red" },
     "Calculator": { icon: "calculator" },

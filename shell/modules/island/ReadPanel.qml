@@ -85,7 +85,7 @@ FocusScope {
                 clip: true
                 Image {
                     anchors.fill: parent
-                    source: NotifAdapters.resolveIcon(rp.item)
+                    source: Theme.mark(NotifAdapters.resolveIcon(rp.item))
                     sourceSize: Qt.size(72, 72)
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
@@ -210,7 +210,7 @@ FocusScope {
                                     id: initial
                                     width: 26; height: 26; radius: 13
                                     anchors.verticalCenter: parent.verticalCenter
-                                    color: mcard.modelData.me ? Qt.alpha(Theme.accent, 0.25) : Theme.chip
+                                    color: mcard.modelData.me ? Theme.tint(Theme.accent, 0.25) : Theme.chip
                                     Label {
                                         anchors.centerIn: parent
                                         text: mcard.who.slice(0, 1).toUpperCase()
@@ -271,8 +271,8 @@ FocusScope {
                 height: 32
                 visible: msgFlick.contentY < msgFlick.contentHeight - msgFlick.height - 1
                 gradient: Gradient {
-                    GradientStop { position: 0; color: Qt.rgba(0, 0, 0, 0) }
-                    GradientStop { position: 1; color: Qt.rgba(0, 0, 0, 0.92) }
+                    GradientStop { position: 0; color: Qt.alpha(Theme.cutout, 0) }
+                    GradientStop { position: 1; color: Qt.alpha(Theme.cutout, 0.92) }
                 }
             }
             ScrollFade { flickable: msgFlick }

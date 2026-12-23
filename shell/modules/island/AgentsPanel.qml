@@ -429,7 +429,7 @@ FocusScope {
                     width: parent.width
                     height: parent.height - row.headH
                     radius: Theme.r3
-                    color: row.tinted ? Qt.alpha(Theme.orange, Theme.tintAsk) : Theme.card
+                    color: row.tinted ? Theme.tint(Theme.orange, Theme.tintAsk) : Theme.card
                     border.width: 1
                     border.color: row.tinted ? Qt.alpha(Theme.orange, Theme.edgeAsk) : Theme.cardEdge
                     Behavior on color { ColorAnimation { duration: Theme.colorMs } }

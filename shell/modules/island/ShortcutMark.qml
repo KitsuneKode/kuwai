@@ -26,7 +26,7 @@ Rectangle {
         id: artImg
         anchors.fill: parent
         visible: mk.showsArt
-        source: mk.art
+        source: Theme.mark(mk.art)
         sourceSize: Qt.size(mk.width * 2, mk.height * 2)
         fillMode: Image.PreserveAspectFit
         asynchronous: true

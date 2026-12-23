@@ -67,7 +67,7 @@ Item {
                         anchors.centerIn: parent
                         width: stack.markSize; height: width
                         sourceSize: Qt.size(26, 26)
-                        source: Kittymux.brand(m.modelData.agent)
+                        source: Theme.mark(Kittymux.brand(m.modelData.agent))
                         asynchronous: true
                         visible: status === Image.Ready
                         opacity: stack.open ? 0.35 : 1

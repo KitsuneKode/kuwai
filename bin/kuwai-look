@@ -8,6 +8,7 @@
     kuwai-look variant day|night [--theme NAME] [--fetch]
     kuwai-look theme NAME [--mode theme|auto|dark|light] [--no-apply]
     kuwai-look mode theme|auto|dark|light [--no-apply]
+    kuwai-look appearance dark|light [--no-apply]
     kuwai-look install REPO [SLUG]
     kuwai-look import-omarchy PATH-OR-DIR [SLUG] [--dry-run]
     kuwai-look follow-omarchy [--no-apply]
@@ -422,6 +423,41 @@ def run_user_hooks(state):
     return errors
 
 
+def light_appearance():
+    try:
+        with open(os.path.join(LOOK_DIR, "appearance"), encoding="utf-8") as f:
+            return f.read(16).strip() == "light"
+    except OSError:
+        return False
+
+
+def tell_apps(mode):
+    if not shutil.which("gsettings") or not os.environ.get("DBUS_SESSION_BUS_ADDRESS"):
+        return
+    scheme = "prefer-light" if mode == "light" or light_appearance() else "prefer-dark"
+    subprocess.run(
+        ["gsettings", "set", "org.gnome.desktop.interface", "color-scheme", scheme],
+        stdin=subprocess.DEVNULL, capture_output=True, timeout=5,
+    )
+
+
+def cmd_appearance(which, apply_live=True):
+    if which not in ("dark", "light"):
+        raise SystemExit("kuwai-look: appearance must be dark or light")
+    path = os.path.join(LOOK_DIR, "appearance")
+    if which == "light":
+        os.makedirs(LOOK_DIR, exist_ok=True)
+        tmp = f"{path}.{os.getpid()}.tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write("light\n")
+        os.replace(tmp, path)
+    elif os.path.lexists(path):
+        os.unlink(path)
+    if apply_live:
+        tell_apps(load_json(os.path.join(LOOK_DIR, "state.json"), {}).get("mode") or "dark")
+    return {"ok": True, "appearance": which}
+
+
 def reload_consumers(image=None, mode="dark", state=None, output=None):
     errors = []
     if image:
@@ -442,12 +478,7 @@ def reload_consumers(image=None, mode="dark", state=None, output=None):
             ["qs", "ipc", "-p", shell_dir, "call", "look", "reload"],
             stdin=subprocess.DEVNULL, capture_output=True, timeout=5,
         )
-    if shutil.which("gsettings") and os.environ.get("DBUS_SESSION_BUS_ADDRESS"):
-        scheme = "prefer-light" if mode == "light" else "prefer-dark"
-        subprocess.run(
-            ["gsettings", "set", "org.gnome.desktop.interface", "color-scheme", scheme],
-            stdin=subprocess.DEVNULL, capture_output=True, timeout=5,
-        )
+    tell_apps(mode)
     if shutil.which("pkill"):
         subprocess.run(["pkill", "-USR1", "-x", "kitty"], stdin=subprocess.DEVNULL, capture_output=True)
     sync_luciole_palette()
@@ -1319,6 +1350,9 @@ def main(argv):
     if cmd == "mode" and len(args) == 1:
         res = with_lock(lambda: cmd_mode(args[0], apply_live=apply_live))
         print(json.dumps(res))
+        return 0
+    if cmd == "appearance" and len(args) == 1:
+        print(json.dumps(with_lock(lambda: cmd_appearance(args[0], apply_live=apply_live))))
         return 0
     if cmd == "install" and len(args) in (1, 2):
         res = with_lock(lambda: cmd_install(args[0], args[1] if len(args) == 2 else None))

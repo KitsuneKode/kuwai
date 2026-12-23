@@ -19,7 +19,7 @@ Rectangle {
     implicitHeight: Math.max(Theme.sp(52), codeCol.implicitHeight + Theme.s4)
     height: visible ? implicitHeight : 0
     radius: Theme.r3
-    color: chip.stale ? Theme.card : Qt.alpha(Theme.accent, 0.14)
+    color: chip.stale ? Theme.card : Theme.tint(Theme.accent, 0.14)
     border.width: 1
     border.color: chip.stale ? Theme.cardEdge : Qt.alpha(Theme.accent, 0.32)
     clip: true

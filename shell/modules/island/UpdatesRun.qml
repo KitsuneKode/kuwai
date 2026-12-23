@@ -259,7 +259,7 @@ Flickable {
             visible: panel.showLog
             onVisibleChanged: if (visible) Qt.callLater(() => { if (visible) runFlick.contentY = Math.max(0, runFlick.contentHeight - runFlick.height); })
             width: parent.width; height: 190; radius: Theme.r2
-            color: Qt.rgba(0, 0, 0, 0.35)
+            color: Theme.well(0.35)
             ListView {
                 id: logList
                 anchors { fill: parent; margins: 10 }

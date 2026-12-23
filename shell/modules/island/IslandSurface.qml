@@ -250,7 +250,7 @@ Item {
                 readonly property real bh: dropReach.dropH * Math.max(0, Math.min(1, reachS.value))
                 blob: Qt.rect(dropReach.pad + reachX.value - bw / 2, frame.height + Theme.s2 * (0.5 + 0.5 * dropReach.lean) * reachS.value, bw, bh)
                 blobRadius: bh / 2
-                fill: Qt.rgba(0, 0, 0, 0.94)
+                fill: Theme.notchFill
                 edge: Qt.alpha(Theme.accent, 0.8)
             }
         }
@@ -389,7 +389,7 @@ Item {
             h: frame.height
             ear: win.ear
             radius: win.shapeRadius
-            fill: Qt.rgba(0, 0, 0, 0.94)
+            fill: Theme.notchFill
             expand: Math.max(pv.value, mv.value, m.value)
             capH: win.restH
             drawStroke: !rim.visible || rim.strength < 0.25
@@ -424,7 +424,7 @@ Item {
             visible: !win.notch
             anchors.fill: parent
             radius: Math.min(frame.height / 2, 30)
-            tint: Qt.rgba(0, 0, 0, 0.9)
+            tint: Theme.floatFill
         }
 
         IslandBody {

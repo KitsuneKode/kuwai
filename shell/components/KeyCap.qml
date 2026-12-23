@@ -26,7 +26,7 @@ Rectangle {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 1 }
         height: 1
         radius: 0.5
-        color: Qt.rgba(0, 0, 0, 0.25)
+        color: Theme.shadow(0.25)
     }
 
     Label {

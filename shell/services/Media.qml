@@ -198,7 +198,8 @@ Singleton {
         rescaleSize: 64
     }
     // The most vivid of the art's colours, lifted until it reads on black.
-    readonly property color artColor: {
+    readonly property color artColor: Theme.legible(artSeed)
+    readonly property color artSeed: {
         const cs = quant.colors || [];
         let best = null, score = -1;
         for (const c of cs) {
@@ -218,8 +219,9 @@ Singleton {
     // different hue (a gradient across the bars, from artColor to this),
     // lifted the same way. Art with one colour: artColor, a little lighter,
     // so the bars still read as one colour, not two. Set once per track.
-    readonly property color artColor2: {
-        const a = artColor;
+    readonly property color artColor2: Theme.legible(artSeed2)
+    readonly property color artSeed2: {
+        const a = artSeed;
         const cs = quant.colors || [];
         let best = null, score = -1;
         for (const c of cs) {

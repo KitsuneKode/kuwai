@@ -21,6 +21,7 @@ layout(std140, binding = 0) uniform buf {
     vec4 tint;      // the "needs you" light's colour (premultiplied)
     float glow;     // 0..1+: something waits on you — the rim lit in tint, inside and out
     float spread;   // px the item reaches past the shape (left, right, below) for the halo
+    vec4 line;
 };
 
 const float NOTCH_K = 1.28;
@@ -116,6 +117,7 @@ void main() {
     a *= strength * fall(-halfPixel, halfPixel, d);
     a *= mix(1.0, smoothstep(0.0, 2.5, px.y), step(0.5, ear));   // the ears' line dissolves into the edge
     a = clamp(a, 0.0, 1.0);
-    float oa = clamp(a + la * (1.0 - a), 0.0, 1.0);
-    fragColor = vec4(vec3(1.0) * a + lit * (1.0 - a), oa) * qt_Opacity;   // premultiplied
+    vec4 lineInk = line * a;
+    float oa = clamp(lineInk.a + la * (1.0 - lineInk.a), 0.0, 1.0);
+    fragColor = vec4(lineInk.rgb + lit * (1.0 - lineInk.a), oa) * qt_Opacity;   // premultiplied
 }

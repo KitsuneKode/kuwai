@@ -139,7 +139,7 @@ test("code blocks are highlighted by one queued helper, never while the caret is
     expect(block).toMatch(/function shade\(\) \{[\s\S]*?if \(!coded \|\| editing \|\| !h\) \{/);
     expect(block).toMatch(/onClicked: block\.copyCode\(\)/);
     expect(block).toMatch(/Clipboard\.copyText\(C\.source\(info\.body\)\)/);
-    expect(block).toMatch(/coded \? \(lit && lit\.html \? \{ html: C\.wrap\(lit\.html\), map: plainCode\.map \} : plainCode\)/);
+    expect(block).toMatch(/coded \? \(lit && lit\.html \? \{ html: C\.wrap\(Theme\.markup\(lit\.html\)\), map: plainCode\.map \} : plainCode\)/);
 });
 
 test("the notes shortcut is registered without taking a bound key", () => {

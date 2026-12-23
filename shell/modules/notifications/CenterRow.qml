@@ -186,7 +186,7 @@ Item {
         anchors.fill: parent
         radius: Theme.r3
         // Hover and the keyboard ring are the view's one gliding highlight.
-        color: Theme.wash(1)
+        color: Theme.cardTop
         border.width: 1
         border.color: row.doomed ? Qt.alpha(Theme.red, 0.35)
             : row.selected ? (row.critical || row.warning ? Qt.alpha(row.accent, 0.55) : Qt.alpha(Theme.accent, 0.45))
@@ -197,7 +197,7 @@ Item {
             anchors.fill: parent
             radius: parent.radius
             visible: row.critical || row.warning
-            color: Qt.alpha(row.accent, row.critical ? 0.12 : 0.07)
+            color: Theme.tint(row.accent, row.critical ? 0.12 : 0.07)
         }
     }
 
@@ -222,7 +222,7 @@ Item {
                     anchors.verticalCenter: titleText.verticalCenter
                     height: Theme.sp(18); radius: height / 2
                     width: chip.implicitWidth + 12
-                    color: Qt.tint(Theme.glassBlack, Qt.alpha(row.accent, 0.24))
+                    color: Qt.tint(Theme.glassBlack, Theme.tint(row.accent, 0.24))
                     border.width: 1
                     border.color: Qt.alpha(row.accent, 0.35)
                     Label {
@@ -319,7 +319,7 @@ Item {
                     visible: hover.hovered
                     anchors.verticalCenter: parent.verticalCenter
                     width: Theme.sp(22); height: width; radius: height / 2
-                    color: closeArea.containsMouse ? Qt.alpha(Theme.red, Theme.tintChip) : Theme.pill
+                    color: closeArea.containsMouse ? Theme.tint(Theme.red, Theme.tintChip) : Theme.pill
                     border.width: 1
                     border.color: closeArea.containsMouse ? Qt.alpha(Theme.red, 0.35) : Theme.edge(1)
                     Behavior on color { ColorAnimation { duration: Theme.hoverMs } }

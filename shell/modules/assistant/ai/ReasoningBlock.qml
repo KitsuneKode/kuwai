@@ -37,7 +37,7 @@ Item {
             Rectangle {
                 anchors.fill: parent
                 radius: Theme.r1
-                color: Qt.rgba(1, 1, 1, area.containsMouse ? 0.05 : 0)
+                color: Theme.ink(area.containsMouse ? 0.05 : 0)
                 Behavior on color { ColorAnimation { duration: Theme.colorMs } }
             }
 

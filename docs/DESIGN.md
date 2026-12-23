@@ -90,6 +90,50 @@ Severity changes the material, not just one word's colour:
 | normal | default | thick glass (`glassTintThick`) | 5.5 s |
 | low | urgency Low | lighter glass, one body line | 3.5 s |
 
+## Light and dark (2026-12-23)
+
+`Settings.appearance` is `dark` (the default), `light` or `auto` (light between
+sunrise and sunset, read from the schedule Hyprland already keeps for the
+day/night wallpaper: `kuwai.sun_schedule()`, one probe a minute in
+`services/Sun.qml`, running only while something needs it).
+
+- **One number.** `Theme.day` goes 0 → 1. Every role in `config/Theme.qml` is
+  `both(dark, light)` (grounds: they cross-fade over the whole turn) or
+  `inked(dark, light)` (inks and washes: they turn in its middle fifth, so text
+  never spends the fade as grey on grey). A surface never asks which mode it is
+  in; `tests/shell/appearance.test.mjs` fails if one does.
+- **Same hierarchy, not inverted.** Light glass is `#f6f6f6`–`#f7f7f7` at
+  92–95 %, thicker than dark's because a dark wallpaper greys it. Cards are
+  lighter than the glass they lie on, hover washes darker; ink is black at
+  `.88 / .70 / .60`; shadows are 38 % of dark's. Greys have no tint.
+- **Tones.** The system colours have a light value at 4.5:1 or more on the
+  darkest light glass (`#e3e3e3`). `Theme.legible(c)` does the same for a colour
+  that isn't ours (an accent, an agent's brand, cover art); `Theme.lively(c)` is
+  for shapes, not text: 3:1, and brighter, so a chart doesn't turn to mud.
+- **Helpers instead of literals:** `ink(a)` for white-at-a, `shadow(a)`,
+  `well(a)` (a sunken area), `scrim(a)`, `sheet(dark)` (an opaque pop-up),
+  `cutout` (the notch's own black), `fillInk` (ink on `fill`), `tint(c, a)` (a
+  wash of a tone; plain `Qt.alpha` of a dark ink is a brown stain),
+  `raised`/`raisedLit`/`raisedSide` (a key you press), `cardTop`/`cardFoot`,
+  `trough`/`thumb` (a segmented control), `switchRest`/`switchKnob`.
+- **Marks and markup.** `Theme.mark(url)` swaps a white brand mark for its dark
+  copy (`assets/brands/day/`, made by `bin/kuwai-brand-tiles`);
+  `Theme.markup(html)` recolours highlighted code. A drawn diagram, whose
+  colours are fixed, sits on `pictureWell`.
+- Never name a role `on<X>` when `<x>` is a role too: QML reads it as a signal
+  handler and the colour stays black. A test holds this.
+- **On a picture nothing turns:** `pictureInk`, `pictureInkSoft`,
+  `pictureShade(a)`, `pictureChip`, `pictureTag`, `pictureEdge`. Kuu keeps its
+  colours too.
+- **The lock, the screensaver and the login screen stay dark.** Their ink sits
+  on the wallpaper itself, under a shade the clock's contrast is measured
+  against, and they are what you meet in a dark room. `Theme.covered` holds the
+  night while one is up; `Theme.inGreeter` always.
+- **Apps** are told on the switch only (`kuwai-look appearance`): the
+  freedesktop colour scheme. The terminal's palette stays the theme's own.
+- Every main surface has a light scene: `bin/kuwai-rehearse light`, over black,
+  which is the hard case for light glass as white is for dark.
+
 ## Motion
 
 Three sources, one rule set: Apple's fluid-interface talks, Fluid

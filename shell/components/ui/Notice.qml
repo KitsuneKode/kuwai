@@ -28,7 +28,7 @@ Rectangle {
     implicitHeight: headH + (moreText.visible ? moreText.implicitHeight + Theme.s3 : 0)
     height: implicitHeight
     radius: Theme.r3 - 2
-    color: Qt.alpha(tone, Theme.tintNotice)
+    color: Theme.tint(tone, Theme.tintNotice)
 
     Icon { x: 14; y: n.stacked ? 10 : (n.headH - height) / 2; name: n.icon; nerd: n.glyph; style: n.iconStyle; size: Theme.sp(Theme.glyphM); color: n.tone }
     Column {

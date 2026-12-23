@@ -99,7 +99,7 @@ Item {
         id: track
         anchors.fill: parent
         radius: s.vertical ? 14 : Theme.r3
-        color: Qt.rgba(1, 1, 1, s.hot ? 0.08 : 0.065)
+        color: Theme.ink(s.hot ? 0.08 : 0.065)
         border.width: 1
         border.color: Theme.edge(0)
         clip: true
@@ -126,7 +126,7 @@ Item {
             width: s.vertical ? parent.width - inset * 2 : 2
             height: s.vertical ? 2 : parent.height - inset * 2
             radius: 1
-            color: Qt.rgba(1, 1, 1, s.active ? 1 : s.hot ? 0.7 : 0.45)
+            color: Theme.ink(s.active ? 1 : s.hot ? 0.7 : 0.45)
             Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
         }
 

@@ -12,7 +12,7 @@ ClippingRectangle {
     Image {
         id: appIcon
         anchors.fill: parent
-        source: NotifAdapters.resolveIcon(mark.entry)
+        source: Theme.mark(NotifAdapters.resolveIcon(mark.entry))
         sourceSize: Qt.size(36, 36)
         asynchronous: true
         smooth: true

@@ -78,7 +78,7 @@ Item {
             id: plate
             anchors.fill: parent
             radius: Theme.r3
-            color: card.selected ? Qt.alpha(Theme.accent, 0.08) : hover.hovered ? Theme.wash(2) : Theme.wash(1)
+            color: card.selected ? Theme.tint(Theme.accent, 0.08) : hover.hovered ? Theme.wash(2) : Theme.cardTop
             border.width: card.selected ? 2 : card.marked ? 1.5 : 1
             border.color: card.selected ? Qt.alpha(Theme.accent, 0.90) : card.marked ? Qt.alpha(Theme.accent, 0.60) : Theme.edge(1)
         }
@@ -114,8 +114,8 @@ Item {
             x: 12; y: 12
             width: Theme.sp(20); height: width; radius: width / 2
             color: Theme.accent
-            border.width: 2; border.color: Qt.rgba(0, 0, 0, 0.5)
-            Icon { anchors.centerIn: parent; name: "check"; style: "bold"; size: Theme.sp(Theme.tFootnote); color: Theme.onAccent }
+            border.width: 2; border.color: Theme.cutoutSoft
+            Icon { anchors.centerIn: parent; name: "check"; style: "bold"; size: Theme.sp(Theme.tFootnote); color: Theme.accentInk }
         }
 
         // Face: the entry itself (4 px inset inside r3 = concentric r2).
@@ -126,9 +126,9 @@ Item {
             height: parent.height - Theme.sp(38)
             radius: Theme.r2
             color: card.e && card.e.kind === "color" ? card.panel.colorOf(card.e.preview)
-                 : card.e && card.e.kind === "image" ? Qt.rgba(0, 0, 0, 0.25)
-                 : card.e && card.e.secret ? Qt.alpha(Theme.orange, 0.10)
-                 : Qt.rgba(0, 0, 0, 0.18)
+                 : card.e && card.e.kind === "image" ? Theme.well(0.25)
+                 : card.e && card.e.secret ? Theme.tint(Theme.orange, 0.10)
+                 : Theme.well(0.18)
 
             Image {
                 id: img
@@ -149,7 +149,7 @@ Item {
                 anchors { left: parent.left; bottom: parent.bottom; margins: Theme.s2 }
                 height: Theme.sp(20); radius: height / 2
                 width: shotSecLbl.implicitWidth + Theme.s3
-                color: Qt.alpha(Theme.orange, 0.92)
+                color: Qt.alpha(Theme.lively(Theme.orange), 0.92)
                 Label {
                     id: shotSecLbl
                     anchors.centerIn: parent
@@ -201,14 +201,14 @@ Item {
                 anchors { left: parent.left; bottom: parent.bottom; margins: 8 }
                 height: Theme.sp(20); radius: height / 2
                 width: fcount.implicitWidth + 14
-                color: card.missing ? Qt.alpha(Theme.red, 0.9) : Qt.rgba(0.08, 0.08, 0.1, 0.9)
+                color: card.missing ? Qt.alpha(Theme.red, 0.9) : Theme.pictureTag
                 Label {
                     id: fcount
                     anchors.centerIn: parent
                     text: !card.fileList ? "" : card.missing ? (card.missing === card.fileList?.length ? "Missing" : card.missing + " missing") : card.fileList.length + " files"
                     size: Theme.tFootnote
                     weight: Theme.wSemibold
-                    color: "white"
+                    color: Theme.white
                 }
             }
 
@@ -221,7 +221,7 @@ Item {
                 size: Theme.tBody
                 weight: Theme.wSemibold
                 font.family: Theme.fontMono
-                color: (0.299 * c.r + 0.587 * c.g + 0.114 * c.b) > 0.6 ? Theme.inkOnLight : "white"
+                color: (0.299 * c.r + 0.587 * c.g + 0.114 * c.b) > 0.6 ? Theme.inkOnLight : Theme.white
             }
 
             // Link: domain big, path small.
@@ -289,7 +289,7 @@ Item {
                         id: q
                         required property var modelData
                         width: Theme.sp(26); height: width; radius: Theme.r1
-                        color: qa.containsMouse ? (q.modelData.a === "delete" ? Qt.alpha(Theme.red, 0.9) : Qt.rgba(0.25, 0.25, 0.28, 0.98)) : Qt.rgba(0.12, 0.12, 0.14, 0.92)
+                        color: qa.containsMouse ? (q.modelData.a === "delete" ? Qt.alpha(Theme.red, 0.9) : Theme.sheet(Qt.rgba(0.25, 0.25, 0.28, 0.98), 0.88)) : Theme.sheet(Qt.rgba(0.12, 0.12, 0.14, 0.92))
                         scale: qa.pressed ? Theme.pressScaleHold : 1
                         Behavior on scale { NumberAnimation { duration: qa.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                         Icon {

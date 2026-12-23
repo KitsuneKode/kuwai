@@ -82,7 +82,7 @@ Item {
             x: parent.width - width + Theme.s1; y: -Theme.s1
             width: Theme.glyphL; height: width; radius: width / 2
             color: Theme.chip
-            border.width: 2; border.color: "black"
+            border.width: 2; border.color: Theme.cutout
             Icon {
                 anchors.centerIn: parent
                 name: parent.link

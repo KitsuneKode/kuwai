@@ -11,7 +11,7 @@ Rectangle {
     width: Theme.sp(168)
     height: Theme.sp(92)
     radius: Theme.r2
-    color: lit ? Qt.alpha(Theme.accent, Theme.tintChip) : Theme.wash(2)
+    color: lit ? Theme.tint(Theme.accent, Theme.tintChip) : Theme.wash(2)
     border.width: lit ? Theme.focusRingW : 1
     border.color: lit ? Theme.accent : Theme.edge(2)
     scale: lit && !Theme.reduceMotion ? 1.02 : 1

@@ -613,7 +613,7 @@ FocusScope {
                     x: -Theme.s2; y: -Theme.s1
                     width: parent.width + 2 * Theme.s2; height: parent.height + 2 * Theme.s1
                     radius: Theme.r1
-                    color: Qt.alpha(Theme.yellow, Theme.tintNotice)
+                    color: Theme.tint(Theme.yellow, Theme.tintNotice)
                 }
                 Column {
                     id: said

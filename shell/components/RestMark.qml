@@ -47,7 +47,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: height / 2
-        color: Qt.rgba(1, 1, 1, area.pressed ? 0.14 : 0.09)
+        color: Theme.ink(area.pressed ? 0.14 : 0.09)
         opacity: area.containsMouse ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Theme.hoverMs } }
     }
@@ -87,7 +87,7 @@ Item {
             visible: mark.progress < 0 && mark.icon !== "" && mark.wordmark === ""
             anchors.verticalCenter: parent.verticalCenter
             implicitSize: 14
-            source: mark.icon
+            source: Theme.mark(mark.icon)
             asynchronous: true
         }
         // ③: the number centred in an 18 px ring. Working: a still
@@ -109,7 +109,7 @@ Item {
                 anchors.fill: parent; radius: height / 2
                 color: "transparent"
                 border.width: 1.5
-                border.color: mark.ring === "solid" ? mark.tone : Qt.alpha(mark.tone, 0.25)
+                border.color: mark.ring === "solid" ? mark.tone : Theme.tint(mark.tone, 0.25)
                 Behavior on border.color { ColorAnimation { duration: Theme.colorMs } }
             }
             Shape {

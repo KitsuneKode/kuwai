@@ -345,7 +345,7 @@ Item {
                                 height: Math.max(Theme.controlMin, Theme.sp(30), pillLabel.implicitHeight + Theme.s2)
                                 radius: Theme.r2
                                 color: current
-                                    ? Qt.alpha(Theme.accent, pillArea.containsMouse ? 0.26 : 0.20)
+                                    ? Theme.tint(Theme.accent, pillArea.containsMouse ? 0.26 : 0.20)
                                     : pillArea.containsMouse ? Theme.pillHover : Theme.pill
                                 border.width: 1
                                 border.color: current ? Qt.alpha(Theme.accent, 0.55) : Theme.edge(0)
@@ -462,7 +462,7 @@ Item {
                             input: true
                             glyph: "microphone"
                             // Orange means "recording now" (the island's dot too).
-                            tint: Activities.micInUse ? Theme.orange : "white"
+                            tint: Activities.micInUse ? Theme.orange : Theme.fillPlain
                             caption: view.deviceName(view.source) || "No input"
                         }
                         Repeater {
@@ -506,7 +506,7 @@ Item {
                         node: view.sink
                         title: "Master"
                         glyph: "speaker-high"
-                        tint: "white"
+                        tint: Theme.fillPlain
                         caption: view.deviceName(view.activeOutput) || "No output"
                     }
                 }
@@ -583,9 +583,9 @@ Item {
             Rectangle {
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: Theme.sp(32); height: width; radius: Theme.r1
-                color: Qt.alpha(strip.tint, 0.20)
+                color: Theme.tint(strip.tint, 0.20)
                 border.width: 1
-                border.color: Qt.alpha(strip.tint, 0.28)
+                border.color: Theme.tint(strip.tint, 0.28)
                 ClippingRectangle {
                     anchors.fill: parent
                     anchors.margins: Theme.s1
@@ -698,7 +698,7 @@ Item {
                     dim: strip.muted || !strip.audio
                     label: strip.title + " volume"
                     valueText: !strip.audio ? "Unavailable" : strip.muted ? "Muted, " + Math.round(strip.vol * 100) + "%" : Math.round(strip.vol * 100) + "%"
-                    fillColor: Qt.alpha(strip.tint, strip.tint === Qt.color("white") ? 0.30 : 0.62)
+                    fillColor: Qt.alpha(strip.tint, Qt.colorEqual(strip.tint, Theme.fillPlain) ? 0.30 : 0.62)
                     onMoved: v => { if (strip.audio) strip.audio.volume = v; }
                     onRightClicked: if (strip.audio) strip.audio.muted = !strip.audio.muted
                     Keys.onPressed: e => {
@@ -751,7 +751,7 @@ Item {
                 Icon {
                     anchors.centerIn: parent
                     readonly property bool input: strip.input || (!!strip.node && !strip.node.isSink && !strip.node.isStream)
-                    color: strip.muted ? "white" : Theme.textSecondary
+                    color: strip.muted ? Theme.white : Theme.textSecondary
                     nerd: input ? (strip.muted ? "microphone-slash" : "microphone") : (strip.muted ? "speaker-simple-x" : "speaker-high")
                     size: Theme.sp(Theme.glyphS)
                 }

@@ -120,7 +120,7 @@ FocusScope {
                 Rectangle {
                     x: Theme.s2; y: parent.height - height - Theme.s2
                     width: Theme.sp(30); height: width; radius: Theme.r1
-                    color: Qt.rgba(0, 0, 0, 0.55)
+                    color: Theme.pictureShade(0.55)
                     IconImage {
                         id: ico
                         anchors.fill: parent; anchors.margins: 3
@@ -132,7 +132,7 @@ FocusScope {
                         visible: !ico.visible
                         anchors.centerIn: parent
                         text: (Switcher.classOf(card.modelData) || "?").charAt(0).toUpperCase()
-                        size: Theme.tHeadline; weight: Theme.wSemibold
+                        size: Theme.tHeadline; weight: Theme.wSemibold; color: Theme.pictureInk
                     }
                 }
                 // Workspace number (special ones show their name).
@@ -142,12 +142,12 @@ FocusScope {
                     anchors { right: parent.right; top: parent.top; margins: Theme.s2 }
                     height: Math.max(Theme.sp(20), wsLabel.implicitHeight); radius: height / 2
                     width: Math.max(height, wsLabel.implicitWidth + Theme.s3)
-                    color: Qt.rgba(0, 0, 0, 0.55)
+                    color: Theme.pictureShade(0.55)
                     Label {
                         id: wsLabel
                         anchors.centerIn: parent
                         text: Switcher.minimizedOnly ? Logic.workspaceLabel(card.origin) : parent.ws ? (parent.ws.id > 0 ? Logic.workspaceLabel(parent.ws.id) : parent.ws.name.replace("special:", "")) : ""
-                        size: Theme.tFootnote; weight: Theme.wMedium; rounded: true
+                        size: Theme.tFootnote; weight: Theme.wMedium; rounded: true; color: Theme.pictureInk
                     }
                 }
             }

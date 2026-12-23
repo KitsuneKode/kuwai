@@ -38,7 +38,7 @@ describe('Settings panel craft', () => {
     expect(field).toContain('color: Theme.wash(input.activeFocus ? 2 : 1)');
     expect(field).toContain('border.color: input.activeFocus ? Theme.edge(3) : Theme.edge(0)');
     expect(field).toContain('cursorDelegate: SpringCaret {}');
-    expect(s).toContain('fill: Qt.alpha(Theme.accent, 0.22)');
+    expect(s).toContain('fill: Theme.tint(Theme.accent, 0.22)');
     expect(s).toContain('edge: Qt.alpha(Theme.accent, 0.38)');
     expect(s).toContain('width: Theme.sp(24); height: Theme.sp(24); radius: Theme.r1');
     expect(s).toContain('width: Theme.sp(22); height: Theme.sp(22); radius: Theme.r1');
@@ -67,7 +67,7 @@ describe('Notifications list craft', () => {
   });
 
   test('filter chips, selected row rim, inline reply and primary action chip use Theme.accent', () => {
-    expect(view).toContain('color: on ? Qt.alpha(Theme.accent, 0.22) : chipArea.containsMouse ? Theme.wash(2) : "transparent"');
+    expect(view).toContain('color: on ? Theme.tint(Theme.accent, 0.22) : chipArea.containsMouse ? Theme.wash(2) : "transparent"');
     expect(view).toContain('border.color: on ? Qt.alpha(Theme.accent, 0.42) : chipArea.containsMouse ? Theme.edge(1) : "transparent"');
     expect(view).toContain('bottomMargin: Theme.s2');
     expect(row).toContain('Qt.alpha(Theme.accent, 0.45)');
@@ -87,10 +87,10 @@ describe('Launcher panel craft', () => {
     expect(l).toContain('Theme.accentText');
     expect(l).toContain('selectionColor: Qt.alpha(Theme.accent, 0.45)');
     expect(l).toContain('cursorDelegate: SpringCaret { color: Theme.accent }');
-    expect(l).toContain('fill: Qt.alpha(Theme.accent, 0.18)');
+    expect(l).toContain('fill: Theme.tint(Theme.accent, 0.18)');
     expect(l).toContain('edge: Qt.alpha(Theme.accent, 0.36)');
     expect(l).toContain('radius: Theme.r1\n            color: Theme.pill\n            border.width: 1\n            border.color: Theme.edge(1)');
-    expect(l).toContain('color: tile.chosen ? Qt.alpha(Theme.accent, 0.18) : Theme.wash(2)');
+    expect(l).toContain('color: tile.chosen ? Theme.tint(Theme.accent, 0.18) : Theme.wash(2)');
   });
 
   test('footer clears the bottom island grabber and preserves Island.noteKey()', () => {
@@ -108,7 +108,7 @@ describe('Usage, Spend and Agents craft', () => {
 
   test('Usage tabs and card logo wells use concentric Theme.r2 and accent selection; bottom clears grabber', () => {
     expect(u).toContain('implicitHeight: col.implicitHeight + (usage.inStrip ? Theme.s2 + Theme.s5 : Theme.s4 + Theme.s5)');
-    expect(u).toContain('color: on ? Qt.alpha(Theme.accent, 0.22) : tbArea.containsMouse ? Theme.wash(1) : "transparent"');
+    expect(u).toContain('color: on ? Theme.tint(Theme.accent, 0.22) : tbArea.containsMouse ? Theme.wash(1) : "transparent"');
     expect(u).toContain('width: Theme.sp(28); height: width; radius: Theme.r2');
     expect(u).toContain('bottomMargin: Theme.s2');
     expect(u).toContain('Island.noteKey();');
@@ -118,7 +118,7 @@ describe('Usage, Spend and Agents craft', () => {
     expect(sv).toContain('Skeleton { width: parent.width; height: Theme.sp(96); radius: Theme.r3 }');
     expect(sv).toContain('bottomMargin: Theme.s2');
     expect(sv).toContain('tone: sv.showSourceNote ? Theme.accentText : Theme.textTertiary');
-    expect(sv).toContain('color: chart.activeFocus ? Qt.alpha(Theme.accent, 0.16) : Theme.wash(1)');
+    expect(sv).toContain('color: chart.activeFocus ? Theme.tint(Theme.accent, 0.16) : Theme.wash(1)');
     expect(sv.match(/Island\.noteKey\(\);/g)).toHaveLength(4);
   });
 

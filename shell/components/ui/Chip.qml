@@ -21,7 +21,7 @@ Rectangle {
         return maxWidth > 0 ? Math.min(natural, maxWidth) : natural;
     }
     radius: height / 2
-    color: Qt.alpha(tone, Theme.tintChip)
+    color: Theme.tint(tone, Theme.tintChip)
 
     Row {
         id: row

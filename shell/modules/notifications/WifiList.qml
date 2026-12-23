@@ -143,7 +143,7 @@ Column {
                 width: parent.width
                 height: Theme.sp(38)
                 radius: Theme.r2
-                color: row.net.connected ? Qt.alpha(Theme.accent, 0.16) : "transparent"
+                color: row.net.connected ? Theme.tint(Theme.accent, 0.16) : "transparent"
                 Behavior on color { ColorAnimation { duration: Theme.colorMs } }
             }
             HoverHandler {

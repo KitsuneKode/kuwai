@@ -27,8 +27,8 @@ Rectangle {
         id: tileRow
         anchors.centerIn: parent
         spacing: 7
-        Icon { anchors.verticalCenter: parent.verticalCenter; name: t.icon; nerd: t.glyph; size: Theme.sp(15); active: t.on; color: t.on ? Theme.onAccent : Theme.textPrimary }
-        Label { anchors.verticalCenter: parent.verticalCenter; text: t.label; size: Theme.tSub; weight: Theme.wMedium; color: t.on ? Theme.onAccent : Theme.textPrimary }
+        Icon { anchors.verticalCenter: parent.verticalCenter; name: t.icon; nerd: t.glyph; size: Theme.sp(15); active: t.on; color: t.on ? Theme.accentInk : Theme.textPrimary }
+        Label { anchors.verticalCenter: parent.verticalCenter; text: t.label; size: Theme.tSub; weight: Theme.wMedium; color: t.on ? Theme.accentInk : Theme.textPrimary }
     }
     MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: t.clicked() }
 

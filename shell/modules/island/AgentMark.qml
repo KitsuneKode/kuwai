@@ -37,7 +37,7 @@ Item {
             anchors.centerIn: parent
             width: am.tiled ? parent.width * 0.6 : parent.width; height: width
             sourceSize: Qt.size(64, 64)
-            source: Kittymux.brand(am.agent)
+            source: Theme.mark(Kittymux.brand(am.agent))
             asynchronous: true; smooth: true; mipmap: true
         }
         Label {
@@ -58,7 +58,7 @@ Item {
             anchors.centerIn: parent
             width: parent.width - Theme.s1; height: width
             sourceSize: Qt.size(32, 32)
-            source: am.vendor ? Kittymux.brandDir + "/" + am.vendor + ".svg" : ""
+            source: Theme.mark(am.vendor ? Kittymux.brandDir + "/" + am.vendor + ".svg" : "")
             asynchronous: true; smooth: true; mipmap: true
         }
     }
