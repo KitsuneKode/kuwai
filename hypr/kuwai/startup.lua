@@ -4,6 +4,28 @@ local function unit(name)
 	return "systemctl --user start " .. name
 end
 
+local function first_lock()
+	local rt, sig = os.getenv("XDG_RUNTIME_DIR") or "", os.getenv("HYPRLAND_INSTANCE_SIGNATURE") or ""
+	if (os.getenv("KUWAI_LOCKED_START") or "") == "" or rt == "" or sig == "" then
+		return false
+	end
+	local f = io.open(rt .. "/kuwai/first-lock-" .. sig, "w")
+	if f then
+		f:close()
+	end
+	hl.env("KUWAI_LOCKED_START", "")
+	return true
+end
+
+local locked_start = false
+
+function K.after_unlock(cmd)
+	if locked_start then
+		cmd = K.q(K.bin .. "/kuwai-locked-start") .. " --after " .. K.q(cmd)
+	end
+	hl.exec_cmd(cmd)
+end
+
 hl.on("hyprland.shutdown", function()
 	if (os.getenv("KUWAI_SANDBOX_SESSION") or "") ~= "" then
 		return
@@ -18,6 +40,8 @@ hl.on("hyprland.start", function()
 	end
 	hl.exec_cmd(K.q(K.bin .. "/kuwai-handoff-log") .. " " .. K.q(os.getenv("KUWAI_HANDOFF_ID") or "unknown") .. " hyprland-start-hook")
 
+	locked_start = first_lock()
+
 	local home = os.getenv("HOME") or ""
 	local xdg = os.getenv("XDG_CONFIG_HOME") or (home ~= "" and (home .. "/.config") or "")
 	local auth_unit = "plasma-polkit-agent.service"
@@ -30,39 +54,69 @@ hl.on("hyprland.start", function()
 		unit(auth_unit),
 		unit("kuwai-wallpaper.service"),
 	}
+	local after = {}
+	local function late(cmd)
+		if locked_start then
+			after[#after + 1] = cmd
+		else
+			hl.exec_cmd(cmd)
+		end
+	end
+	local behind = {}
+	local function soon(cmd)
+		if locked_start then
+			behind[#behind + 1] = cmd
+		else
+			hl.exec_cmd(cmd)
+		end
+	end
 	local collect = xdg ~= "" and (K.read(xdg .. "/kuwai/collect.conf") or "") or ""
+	local collectors = locked_start and after or units
 	if collect:find("clipboard=on", 1, true) then
-		units[#units + 1] = unit("kuwai-clipboard.service")
+		collectors[#collectors + 1] = unit("kuwai-clipboard.service")
 	end
 	if os.getenv("KUWAI_FEEDS") == "1" or collect:find("feeds=on", 1, true) then
-		units[#units + 1] = unit("kuwai-feeds.service")
+		collectors[#collectors + 1] = unit("kuwai-feeds.service")
 	end
 	hl.exec_cmd(table.concat(units, "; "))
 
 	hl.exec_cmd(K.bin .. "/kuwai-look init --no-apply")
-	hl.exec_cmd(K.bin .. "/kuwai-shell")
+	if not locked_start then
+		hl.exec_cmd(K.bin .. "/kuwai-shell")
+	end
 	if K.exists(K.bin .. "/kuwai-brightness") then
 		hl.exec_cmd(K.bin .. "/kuwai-brightness circadian")
 	end
 	if not K.hyde or K.saved_walls() then
-		hl.exec_cmd(K.bin .. "/kuwai-wall restore")
+		soon(K.bin .. "/kuwai-wall restore")
 	end
 	if not K.hyde then
-		hl.exec_cmd(K.q(K.bin .. "/kuwai-fonts") .. " apply --if-changed")
+		soon(K.q(K.bin .. "/kuwai-fonts") .. " apply --if-changed")
 	end
 	if K.platform ~= "omarchy" then
-		hl.exec_cmd(KUWAI_ROOT .. "/greeter/sync")
+		soon(KUWAI_ROOT .. "/greeter/sync")
 	end
 
 	if K.has("wl-clip-persist") then
-		hl.exec_cmd("wl-clip-persist --clipboard regular --all-mime-type-regex " .. K.q("(?i)^(?!.*password-?manager).+"))
+		late("wl-clip-persist --clipboard regular --all-mime-type-regex " .. K.q("(?i)^(?!.*password-?manager).+"))
 	end
 
 	if os.getenv("KUWAI_NM_APPLET") == "1" and K.has("nm-applet") then
-		hl.exec_cmd("nm-applet --indicator")
+		late("nm-applet --indicator")
 	end
 	if os.getenv("KUWAI_UDISKIE") == "1" and K.has("udiskie") then
-		hl.exec_cmd("udiskie --no-automount --smart-tray")
+		late("udiskie --no-automount --smart-tray")
+	end
+
+	if locked_start then
+		local cmd = K.q(K.bin .. "/kuwai-locked-start")
+		for _, c in ipairs(behind) do
+			cmd = cmd .. " --behind " .. K.q(c)
+		end
+		for _, c in ipairs(after) do
+			cmd = cmd .. " --then " .. K.q(c)
+		end
+		hl.exec_cmd(cmd)
 	end
 end)
 

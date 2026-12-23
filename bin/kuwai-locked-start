@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+set -u
+
+HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+RUN=${XDG_RUNTIME_DIR:?}/kuwai
+FIFO=$RUN/locked-start
+SIG=${HYPRLAND_INSTANCE_SIGNATURE:?}
+FLAG=$RUN/locked-$SIG
+FIRST=$RUN/first-lock-$SIG
+SHELL_DIR=$(dirname "$HERE")/shell
+
+exec {idle}<> <(:)
+nap() { read -r -t "$1" -u "$idle"; }
+tell() { [ -p "$FIFO" ] && printf '%s\n' "$1" 1<>"$FIFO"; }
+mark() {
+    local up
+    read -r up _ </proc/uptime
+    "$HERE/kuwai-handoff-log" locked-start "$1.at-${up}s" 2>/dev/null
+}
+alive() { [ -p "$FIFO" ] && [ -e "$FIRST" ]; }
+
+if [ "${1:-}" = --after ]; then
+    while alive; do nap 1; done
+    [ -p "$FIFO" ] || exit 0
+    exec sh -c "${2:?}"
+fi
+
+behind=()
+after=()
+while [ $# -gt 0 ]; do
+    case $1 in
+        --behind) behind+=("${2:?}"); shift 2 ;;
+        --then) after+=("${2:?}"); shift 2 ;;
+        *) echo "usage: kuwai-locked-start [--behind CMD]... [--then CMD]... | --after CMD" >&2; exit 2 ;;
+    esac
+done
+
+[ -e "$FIRST" ] && : >"$FLAG" || exit 1
+mark compositor-up
+"$HERE/kuwai-shell" &
+
+until [ "$(timeout 3 qs ipc -p "$SHELL_DIR" call lock state 2>/dev/null)" = locked ]; do
+    [ -p "$FIFO" ] || exit 1
+    nap 0.2
+done
+tell secure
+mark lock-up
+for cmd in "${behind[@]}"; do sh -c "$cmd" & done
+
+unlocked() { [ ! -e "$FLAG" ] && hyprctl -j locked 2>/dev/null | grep -Eq '"locked": *false'; }
+until unlocked; do
+    [ -p "$FIFO" ] || exit 0
+    nap 0.5
+done
+rm -f -- "$FIRST"
+tell unlocked
+mark first-unlock
+for cmd in "${after[@]}"; do sh -c "$cmd" & nap 0.3; done
