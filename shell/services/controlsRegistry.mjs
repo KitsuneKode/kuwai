@@ -575,7 +575,7 @@ export function inferContext(item) {
     let surface = "";
     for (let p = item, k = 0; p && k < 14; p = p.parent, k++) {
         if (!surface && typeof p.agentSurface === "string" && p.agentSurface) surface = p.agentSurface;
-        if (p.isLockSurface === true || isForbiddenSurface(p.agentSurface, p.agentPanel) || isForbiddenSurface("", p.panelId)) surface = "lock";
+        if (p.isLockSurface === true || ((p.agentSurface || p.agentPanel || p.panelId) && (isForbiddenSurface(p.agentSurface, p.agentPanel) || isForbiddenSurface("", p.panelId)))) surface = "lock";
         if (!panel && typeof p.agentPanel === "string" && p.agentPanel) panel = p.agentPanel;
         if (!panel && typeof p.panelId === "string" && p.panelId) panel = p.panelId;
         if (!group && typeof p.agentGroup === "string" && p.agentGroup) group = p.agentGroup;

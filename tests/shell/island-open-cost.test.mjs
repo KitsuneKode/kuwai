@@ -146,3 +146,15 @@ describe('the island shape never flips between its grow and shrink springs mid-o
     expect(bar).toContain('Spring { id: sh; monotonic: win.atRestTarget; tier: win.targetH >= sh.value ? win.grow : win.shrink; epsilon: 0.3; target: win.targetH; Component.onCompleted: settle() }');
   });
 });
+
+describe('the shared controls build only what they show', () => {
+  test('a button builds one face, a notice only the buttons it has, an icon one glyph', () => {
+    const button = read('shell/components/ui/Button.qml');
+    expect(button).toContain('sourceComponent: b.kind === "quiet" ? quietFace : raisedFace');
+    expect(button.match(/^    RaisedButton \{/m)).toBeNull();
+    const notice = read('shell/components/ui/Notice.qml');
+    expect(notice).toContain('active: n.hasMore');
+    expect(notice).toContain('active: n.action !== ""');
+    expect(read('shell/components/Icon.qml').match(/^    Loader \{/gm).length).toBe(2);
+  });
+});

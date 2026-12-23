@@ -45,20 +45,25 @@ Rectangle {
         spacing: Theme.s1
         x: n.stacked ? col.x - Theme.s3 * (moreBtn.visible ? 1 : 0) : n.width - width - 10
         y: n.stacked ? col.y + col.implicitHeight + 10 : (n.headH - height) / 2
-        Button {
+        Loader {
             id: moreBtn
-            visible: n.hasMore
-            text: n.moreShown ? "Less" : "More"
-            kind: "quiet"
-            height: Theme.sp(28)
-            onClicked: n.moreShown = !n.moreShown
+            active: n.hasMore
+            visible: active
+            sourceComponent: Button {
+                text: n.moreShown ? "Less" : "More"
+                kind: "quiet"
+                height: Theme.sp(28)
+                onClicked: n.moreShown = !n.moreShown
+            }
         }
-        Button {
-            id: act
-            visible: n.action !== ""
-            text: n.action; kind: n.actionKind
-            height: Theme.sp(28)
-            onClicked: n.acted()
+        Loader {
+            active: n.action !== ""
+            visible: active
+            sourceComponent: Button {
+                text: n.action; kind: n.actionKind
+                height: Theme.sp(28)
+                onClicked: n.acted()
+            }
         }
     }
     Label {

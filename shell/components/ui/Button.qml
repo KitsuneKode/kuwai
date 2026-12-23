@@ -40,10 +40,9 @@ FocusScope {
     property bool agentUntrusted: false
     property string _regId: ""
     readonly property bool iconOnly: text === "" && (glyph !== "" || icon !== "")
-    readonly property bool hovered: kind === "quiet" ? qArea.containsMouse : raised.lit
+    readonly property bool hovered: !!face.item && face.item.lit
     signal clicked()
     signal changeRequested(var value, var details)
-    onBusyChanged: if (!busy) qglyph.rotation = 0
 
     function request(value, reason, source) {
         if (!b.enabled) return false;
@@ -67,52 +66,60 @@ FocusScope {
     Component.onDestruction: ControlRegistry.unregisterControl(b._regId)
 
     implicitHeight: Math.max(Theme.controlMin, Theme.sp(34))
-    implicitWidth: kind === "quiet" ? (iconOnly ? implicitHeight : quiet.implicitWidth) : raised.implicitWidth
+    implicitWidth: kind === "quiet" && iconOnly ? implicitHeight : face.implicitWidth
 
-    RaisedButton {
-        id: raised
-        visible: b.kind !== "quiet"
-        focus: b.kind !== "quiet"
+    Loader {
+        id: face
         anchors.fill: parent
-        text: b.text; label: b.label; glyph: b.glyph; icon: b.icon; iconStyle: b.iconStyle; kind: b.kind; enabled: b.enabled; elideText: b.elideText; size: b.size
-        onClicked: b.request(true, "press", "person")
+        focus: true
+        sourceComponent: b.kind === "quiet" ? quietFace : raisedFace
     }
-    Rectangle {
-        id: quiet
-        visible: b.kind === "quiet"
-        focus: b.kind === "quiet"
-        anchors.fill: parent
-        implicitWidth: qrow.implicitWidth + 24
-        radius: Math.min(height / 2, Theme.r3)
-        color: qArea.containsMouse && b.enabled ? Theme.pill : "transparent"
-        scale: qArea.pressed && b.enabled ? Theme.pressScale : 1
-        Behavior on color { ColorAnimation { duration: Theme.colorMs } }
-        Behavior on scale { NumberAnimation { duration: (qArea.pressed && b.enabled) ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
-        Row {
-            id: qrow
-            anchors.centerIn: parent
-            spacing: 6
-            Icon {
-                id: qglyph
-                visible: b.icon !== "" || b.glyph !== ""
-                anchors.verticalCenter: parent.verticalCenter
-                name: b.icon
-                nerd: b.glyph
-                style: b.iconStyle
-                size: Theme.sp(b.iconOnly ? Math.max(b.size, Theme.glyphS) : b.size)
-                color: b.enabled ? b.tone : Theme.textTertiary
-                RotationAnimation on rotation { running: b.busy && !Theme.reduceMotion; loops: Animation.Infinite; from: 0; to: 360; duration: Theme.spinMs }
-            }
-            Label { visible: b.text !== ""; anchors.verticalCenter: parent.verticalCenter; text: b.text; size: b.size; weight: Theme.wMedium; color: b.enabled ? Theme.textSecondary : Theme.textTertiary }
+    Component {
+        id: raisedFace
+        RaisedButton {
+            focus: true
+            text: b.text; label: b.label; glyph: b.glyph; icon: b.icon; iconStyle: b.iconStyle; kind: b.kind; enabled: b.enabled; elideText: b.elideText; size: b.size
+            onClicked: b.request(true, "press", "person")
         }
-        MouseArea { id: qArea; anchors.fill: parent; hoverEnabled: true; enabled: b.enabled; cursorShape: Qt.PointingHandCursor; onClicked: b.request(true, "press", "person") }
-        activeFocusOnTab: b.kind === "quiet" && b.enabled
-        Accessible.role: Accessible.Button
-        Accessible.name: b.label || b.text
-        Accessible.description: b.busy ? "busy" : ""
-        Accessible.onPressAction: if (b.enabled) b.request(true, "program", "person")
-        Keys.onPressed: e => { if (b.enabled && (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) { if (!e.isAutoRepeat) b.request(true, "key", "person"); e.accepted = true; } }
-        FocusRing {}
     }
-    Tip { text: b.label; shown: b.iconOnly && b.label !== "" && qArea.containsMouse; below: true }
+    Component {
+        id: quietFace
+        Rectangle {
+            focus: true
+            readonly property bool lit: qArea.containsMouse
+            Connections { target: b; function onBusyChanged() { if (!b.busy) qglyph.rotation = 0; } }
+            implicitWidth: qrow.implicitWidth + 24
+            radius: Math.min(height / 2, Theme.r3)
+            color: qArea.containsMouse && b.enabled ? Theme.pill : "transparent"
+            scale: qArea.pressed && b.enabled ? Theme.pressScale : 1
+            Behavior on color { ColorAnimation { duration: Theme.colorMs } }
+            Behavior on scale { NumberAnimation { duration: (qArea.pressed && b.enabled) ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
+            Row {
+                id: qrow
+                anchors.centerIn: parent
+                spacing: 6
+                Icon {
+                    id: qglyph
+                    visible: b.icon !== "" || b.glyph !== ""
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: b.icon
+                    nerd: b.glyph
+                    style: b.iconStyle
+                    size: Theme.sp(b.iconOnly ? Math.max(b.size, Theme.glyphS) : b.size)
+                    color: b.enabled ? b.tone : Theme.textTertiary
+                    RotationAnimation on rotation { running: b.busy && !Theme.reduceMotion; loops: Animation.Infinite; from: 0; to: 360; duration: Theme.spinMs }
+                }
+                Label { visible: b.text !== ""; anchors.verticalCenter: parent.verticalCenter; text: b.text; size: b.size; weight: Theme.wMedium; color: b.enabled ? Theme.textSecondary : Theme.textTertiary }
+            }
+            MouseArea { id: qArea; anchors.fill: parent; hoverEnabled: true; enabled: b.enabled; cursorShape: Qt.PointingHandCursor; onClicked: b.request(true, "press", "person") }
+            activeFocusOnTab: b.enabled
+            Accessible.role: Accessible.Button
+            Accessible.name: b.label || b.text
+            Accessible.description: b.busy ? "busy" : ""
+            Accessible.onPressAction: if (b.enabled) b.request(true, "program", "person")
+            Keys.onPressed: e => { if (b.enabled && (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) { if (!e.isAutoRepeat) b.request(true, "key", "person"); e.accepted = true; } }
+            FocusRing {}
+        }
+    }
+    Tip { text: b.label; shown: b.kind === "quiet" && b.iconOnly && b.label !== "" && b.hovered; below: true }
 }
