@@ -66,7 +66,9 @@ FocusScope {
         width: parent.width - Theme.s5 * 2
         icon: "monitor-play"
         title: "No agent has a desktop open"
-        body: "Agents can open one of their own to try out apps. It keeps running while your screen is locked, and can't see or unlock yours."
+        body: "Ask an agent to try an app on its own desktop, and watch it here. It keeps running while your screen is locked, and can't see or unlock yours.\n\nFirst time? Run “kuwai mcp install claude” in a terminal (or codex)."
+        actionLabel: "Show agents"
+        onActionTriggered: Island.open("agents", Island.screen, "pointer")
     }
 
     Row {
@@ -91,7 +93,7 @@ FocusScope {
         }
         Column {
             anchors.verticalCenter: parent.verticalCenter
-            width: parent.width - (pick.visible ? pick.width + parent.spacing : 0)
+            width: parent.width - Theme.sp(Theme.s5) - parent.spacing - (pick.visible ? pick.width + parent.spacing : 0)
             Label { width: parent.width; elide: Text.ElideRight; text: dp.who === "You" ? "Your extra desktop" : dp.who + "'s desktop"; size: Theme.tTitle3; weight: Theme.wSemibold }
             Label { width: parent.width; elide: Text.ElideRight; text: dp.d ? Desk.detail(dp.d, dp.nowS) : ""; size: Theme.tFootnote; color: Theme.textSecondary }
         }

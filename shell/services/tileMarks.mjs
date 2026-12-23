@@ -74,6 +74,7 @@ const ACTIONS = Object.freeze({
     "OpenCode here": { icon: "robot", brand: "opencode" },
     "Aider here": { icon: "robot" },
     "Agents": { icon: "robot", aid: "SUPER+SHIFT+N" },
+    "Agent desktops": { icon: "monitor-play", tone: "purple" },
     "Agent Usage": { icon: "gauge" },
     "Files (Shiori)": { icon: "folder-open", aid: "SUPER+SHIFT+E" },
     "Idle Projects": { icon: "broom", tone: "amber" },
