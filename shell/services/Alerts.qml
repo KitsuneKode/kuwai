@@ -85,12 +85,13 @@ Singleton {
     // Folds away after 7 s — but never while the pointer is on it.
     property bool held: false
     readonly property bool waits: Moments.covered || (!!banner && !Notifs.fullscreenLevelOk(banner.level, Notifs.fullscreenNow))
-    readonly property bool paused: held || waits
-    onPausedChanged: if (paused) bannerFor.stop(); else if (banner) bannerFor.restart()
+    readonly property bool parked: held || waits
+    readonly property bool showing: banner !== null && !waits
+    onParkedChanged: if (parked) bannerFor.stop(); else if (banner) bannerFor.restart()
     onWaitsChanged: if (!waits && banner && !stands(banner)) banner = null
     function stands(b) { return !b.live || active.some(a => a.id === b.id); }
-    function say(b) { banner = b; if (!paused) bannerFor.restart(); }
-    Timer { id: bannerFor; interval: 7000; onTriggered: if (!root.paused) root.banner = null }
+    function say(b) { banner = b; if (!parked) bannerFor.restart(); }
+    Timer { id: bannerFor; interval: 7000; onTriggered: if (!root.parked) root.banner = null }
 
     // Updates: told once, when the session has settled (after the greeting
     // and the first look at what's connected) and the island is free; only

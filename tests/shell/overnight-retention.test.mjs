@@ -51,7 +51,7 @@ describe("long-session service work suppression and deduplication", () => {
     const s = functions("shell/services/Alerts.qml", ["commit", "tellDisks", "say"], {
       active: [], shown: {}, hot: 0, batteryLow: false, banner: null, diskTold: {}, quiet: false,
       keepDisks() {}, Moments: { settled: true, now: null, card: null },
-      bannerFor: { restart() {} }, Screens: { focusedName: "" }, Sizes, DiskHealth, Defer, paused: false,
+      bannerFor: { restart() {} }, Screens: { focusedName: "" }, Sizes, DiskHealth, Defer, parked: false,
     });
     const GB = 1048576;
     const calm = { MemTotal: 24 * GB, MemAvailable: 14 * GB };

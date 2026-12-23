@@ -216,7 +216,7 @@ describe("the services use it", () => {
   test("Moments holds cards while the island is covered", () => {
     expect(moments).toContain('import "cardDeferral.mjs" as Defer');
     expect(moments).toMatch(/covered: Defer\.obscured\(\{ authShowing: Island\.authShowing, panelOpen: Notifs\.islandCovered/);
-    expect(moments).toContain("readonly property bool cardObscured: covered");
+    expect(moments).toContain("readonly property bool cardObscured: covered || Alerts.showing || Notifs.peekShowing");
     expect(moments).toContain("Defer.hold(");
     expect(moments).toContain("Defer.resume(");
     expect(moments).toContain("Defer.release(");

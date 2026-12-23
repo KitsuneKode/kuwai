@@ -161,7 +161,7 @@ Singleton {
     property bool cardHeld: false
     property real cardAt: 0
     property var heldCards: []
-    readonly property bool cardObscured: covered
+    readonly property bool cardObscured: covered || Alerts.showing || Notifs.peekShowing
     function filmHides(c) { return !!c.failed && !Notifs.fullscreenCardOk(c, Notifs.fullscreenNow); }
     readonly property bool filmOver: !Notifs.fullscreenNow
     onFilmOverChanged: if (filmOver && !card) nextHeldCard()

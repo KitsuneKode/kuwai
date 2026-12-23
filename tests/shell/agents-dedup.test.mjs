@@ -35,7 +35,7 @@ describe("Agents panel", () => {
 
 function alerts(extra) {
   return functions("shell/services/Alerts.qml", ["updateNote", "tellUpdates", "toldData", "say"], Object.assign({
-    bigBatch: 15, banner: null, written: null, paused: false,
+    bigBatch: 15, banner: null, written: null, parked: false,
     Updates: { total: 1, manualNews: [] }, Settings: { updatesAnnounce: true }, Moments: { settled: true, now: null, card: null }, Notifs: { fullscreenNow: false, fullscreenLevelOk: () => true },
     updateKeys: ["htop@3.4"],
     told: { body: "{}", text() { return this.body; }, setText(t) { this.body = t; } },

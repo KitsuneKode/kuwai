@@ -336,7 +336,8 @@ Singleton {
         peekExpanded = false; peekFor.interval = 5000;
         if (!peek) peekOn = ""; else if (!peekOn || !Screens.present(peekOn)) peekOn = Screens.focusedName;
     }
-    readonly property bool peekObscured: Defer.obscured({ authShowing: Island.authShowing, panelOpen: islandCovered, centerOpen: centerOpen, away: away })
+    readonly property bool peekObscured: Defer.obscured({ authShowing: Island.authShowing, panelOpen: islandCovered || Alerts.showing, centerOpen: centerOpen, away: away })
+    readonly property bool peekShowing: peek !== null && !peekObscured && !peekWaits && fullscreenRankOk(peek)
     property real peekAwayAt: 0
     property real awaySince: 0
     onAwayChanged: {

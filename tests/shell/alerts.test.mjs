@@ -23,7 +23,7 @@ function run(v, extra = {}) {
     active: [], shown: {}, hot: 0, batteryLow: false, banner: null, diskTold: {}, kept: 0, quiet: false,
     keepDisks() { this.kept++; },
     Moments: { settled: true, now: null, card: null },
-    bannerFor: { restart() {} }, Screens: { focusedName: '' }, Sizes, DiskHealth, Defer, paused: false, ...extra,
+    bannerFor: { restart() {} }, Screens: { focusedName: '' }, Sizes, DiskHealth, Defer, parked: false, ...extra,
   });
   s.keepDisks = () => { s.kept++; };
   s.commit(v);
@@ -88,7 +88,7 @@ test('no trend read yet is no notice', () => {
 
 test('a warning that comes behind an open panel keeps its place and its clock does not run', () => {
   let started = 0;
-  const s = run({ ...calm, MemAvailable: 1 * GB }, { paused: true, bannerFor: { restart() { started++; } } });
+  const s = run({ ...calm, MemAvailable: 1 * GB }, { parked: true, bannerFor: { restart() { started++; } } });
   expect(s.banner.id).toBe('mem');
   expect(started).toBe(0);
   expect(s.stands(s.banner)).toBe(true);
