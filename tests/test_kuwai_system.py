@@ -176,7 +176,7 @@ def test_system_sync_stable_updates_all_drifted_pieces_in_one_pkexec_call(tmp_pa
     assert json.loads(changed.stdout)["drifted"] == ["auth"]
 
 
-def test_system_sync_tag_syncs_specific_git_tag(tmp_path):
+def test_system_sync_tag_syncs_specific_git_ref_and_says_nobody_checked_it(tmp_path):
     repo, rev1, _ = make_stable_repo(tmp_path)
     sysroot = tmp_path / "sysroot"
     populate_drifted_sysroot(sysroot, "0000000000000000000000000000000000000000")
@@ -188,12 +188,74 @@ def test_system_sync_tag_syncs_specific_git_tag(tmp_path):
         "KUWAI_SYSROOT": str(sysroot),
         "KUWAI_SYSTEM_DIRECT": "1",
     }
-    r = run_kuwai(["system", "sync", "--tag", "v0.1.0", "--json"], env=env)
+    r = run_kuwai(["system", "sync", "--tag", rev1, "--json"], env=env)
     assert r.returncode == 0, r.stderr
     out = json.loads(r.stdout)
     assert out["in_sync"] is True
     assert (sysroot / "var/lib/kuwai-greeter/code-revision").read_text().strip() == rev1
     assert "v: 2" not in (sysroot / "var/lib/kuwai-greeter/shell/shell.qml").read_text()
+    assert "not a signed release" in r.stderr
+
+
+def test_a_release_name_in_your_own_clone_is_never_taken_as_the_release(tmp_path):
+    repo, rev1, _ = make_stable_repo(tmp_path)
+    sysroot = tmp_path / "sysroot"
+    populate_drifted_sysroot(sysroot, rev1)
+    setup = tmp_path / "setup/bin"
+    setup.mkdir(parents=True)
+    asked = tmp_path / "asked"
+    make_stub(setup / "kuwai-setup", f'echo "$*" > "{asked}"\necho "it is a plain tag" >&2\nexit 1')
+    env = {
+        "PATH": "/usr/bin:/bin",
+        "HOME": str(tmp_path / "home"),
+        "KUWAI_ROOT": str(setup.parent),
+        "KUWAI_STABLE_DIR": str(repo),
+        "KUWAI_SYSROOT": str(sysroot),
+        "KUWAI_SYSTEM_DIRECT": "1",
+    }
+    r = subprocess.run([ROOT / "bin/kuwai-system", "sync", "--tag", "v0.2.0"], env=env, capture_output=True, text=True, timeout=20)
+    assert r.returncode == 1
+    assert "upd-v1" in (sysroot / "usr/local/lib/kuwai/kuwai-update-root").read_text()
+    assert asked.read_text().strip() == "--prepare-sync --tag v0.2.0"
+
+
+def test_root_pieces_are_staged_on_disk_in_a_folder_of_yours(tmp_path):
+    repo, rev1, _ = make_stable_repo(tmp_path)
+    sysroot = tmp_path / "sysroot"
+    populate_drifted_sysroot(sysroot, rev1)
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    seen = tmp_path / "seen"
+    make_stub(tools / "pkexec", f'stage=$5\nprintf "%s\\n" "$stage" > "{seen}"\n'
+              f'stat -c %a "$stage" "$(dirname "$stage")" >> "{seen}"\nexec "$@"')
+    make_stub(tools / "systemctl", "exit 0")
+    make_stub(tools / "sudo", "exit 99")
+    home = tmp_path / "home"
+    env = {
+        "PATH": f"{tools}:/usr/bin:/bin",
+        "HOME": str(home),
+        "TMPDIR": str(tmp_path / "full"),
+        "KUWAI_STABLE_DIR": str(repo),
+        "KUWAI_SYSROOT": str(sysroot),
+        "WAYLAND_DISPLAY": "wayland-1",
+    }
+    (tmp_path / "full").mkdir()
+    (tmp_path / "full").chmod(0o500)
+    r = run_kuwai(["system", "sync", "--stable"], env=env)
+    assert r.returncode == 0, r.stderr
+    stage, *modes = seen.read_text().split()
+    assert Path(stage).parent == home / ".cache/kuwai/system"
+    assert modes == ["700", "700"]
+    assert not Path(stage).exists()
+
+    shutil.rmtree(home / ".cache/kuwai/system")
+    (tmp_path / "elsewhere").mkdir()
+    (home / ".cache/kuwai/system").symlink_to(tmp_path / "elsewhere")
+    (sysroot / "usr/local/lib/kuwai/kuwai-update-root").write_text("old")
+    linked = run_kuwai(["system", "sync", "--stable"], env=env)
+    assert linked.returncode == 1
+    assert "linked" in linked.stderr
+    assert (sysroot / "usr/local/lib/kuwai/kuwai-update-root").read_text() == "old"
 
 
 def test_system_sync_refuses_dirty_stable_checkout(tmp_path):
@@ -296,7 +358,7 @@ def test_failed_activation_never_looks_synced(tmp_path, monkeypatch, capsys):
         return subprocess.CompletedProcess(argv, 0)
 
     monkeypatch.setattr(subprocess, "run", fake)
-    assert sync(SimpleNamespace(json=True, dry_run=False), target, []) == 1
+    assert sync(SimpleNamespace(json=True, dry_run=False), target, tmp_path, []) == 1
     report = json.loads(capsys.readouterr().out)
     assert report["synced"] == ["auth"]
     assert not report["service_ok"] and not report["in_sync"]
@@ -304,7 +366,7 @@ def test_failed_activation_never_looks_synced(tmp_path, monkeypatch, capsys):
 
     monkeypatch.setitem(sync.__globals__, "compute_status", lambda _: {"drifted": [], "target": target, "service_ok": False})
     monkeypatch.setitem(sync.__globals__, "install_pieces", lambda *_: 99)
-    assert sync(SimpleNamespace(json=True, dry_run=False), target, []) == 1
+    assert sync(SimpleNamespace(json=True, dry_run=False), target, tmp_path, []) == 1
     retry = json.loads(capsys.readouterr().out)
     assert not retry["synced"] and not retry["in_sync"] and not retry["service_ok"]
 

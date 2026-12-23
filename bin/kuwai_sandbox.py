@@ -463,6 +463,38 @@ def stop_job(chat, jid):
     write_file(chat, [".jobs", f"{jid}.status"], "143")
 
 
+def cut_off(chat):
+    """End everything running in the chat's container (background jobs, and anything a command left behind).
+    Returns the jobs it stopped; raises when something may still be running."""
+    import shutil
+    slug = chat_slug(chat)
+    if not (host_root() / slug).is_dir() or not shutil.which(DOCKER):
+        return []
+    p = _docker("ps", "--filter", "label=kuwai.sandbox=1", "--format", "{{.Names}}", timeout=10)
+    if p.returncode != 0:
+        if re.search(r"cannot connect|daemon running|permission denied", p.stderr or "", re.I):
+            return []
+        raise SandboxError("Docker didn't say what's running")
+    name = container(chat)
+    if name not in (p.stdout or "").split():
+        return []
+    if _docker("kill", name).returncode != 0 and _docker("rm", "-f", name).returncode != 0:
+        raise SandboxError("Docker couldn't stop it")
+    try:
+        d = _walk(chat, [".jobs"])
+    except SandboxError:
+        return []
+    try:
+        names = set(os.listdir(d))
+    finally:
+        os.close(d)
+    stopped = sorted(n[:-4] for n in names if n.endswith(".cmd") and JOB_ID.fullmatch(n[:-4]) and n[:-4] + ".status" not in names)
+    for jid in stopped:
+        write_file(chat, [".jobs", f"{jid}.status"], "143")
+    audit(chat, "stop", " ".join(stopped) or "leftovers", "the chat read something of yours")
+    return stopped
+
+
 def finished_unnotified():
     """Every chat's jobs that finished and haven't been announced; marks them announced."""
     out = []

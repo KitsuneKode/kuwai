@@ -377,3 +377,22 @@ def test_a_second_rollback_moves_forward_and_runs_the_migrations(tmp_path):
     assert r.returncode == 0, r.stderr
     assert git(stable, "rev-parse", "HEAD") == b
     assert "kuwai-migrations \n" in calls.read_text(), "going forward again runs that release's migrations"
+
+
+def test_update_self_redials_a_connection_that_hangs_unless_you_set_your_own_ssh(tmp_path):
+    env, dev, stable, a, b = make_world(tmp_path)
+    git(dev, "remote", "add", "origin", "git@github.invalid:kuwai/kuwai.git")
+    log = tmp_path / "ssh-args"
+    for name in ("ssh", "my-ssh"):
+        fake = tmp_path / "ssh-bin" / name
+        fake.parent.mkdir(exist_ok=True)
+        fake.write_text(f'#!/bin/sh\necho "{name} $*" >> "{log}"\nexit 1\n')
+        fake.chmod(0o755)
+    env = {**env, "PATH": f"{tmp_path / 'ssh-bin'}:{env['PATH']}"}
+    assert ctl(env, "update-self").returncode != 0
+    said = log.read_text()
+    assert "ConnectTimeout=5" in said and "ConnectionAttempts=6" in said
+    log.unlink()
+    git(stable, "config", "core.sshCommand", str(tmp_path / "ssh-bin/my-ssh"))
+    ctl(env, "update-self")
+    assert log.read_text().startswith("my-ssh") and "ConnectTimeout" not in log.read_text()

@@ -14,6 +14,13 @@ ExecStart=/bin/sh -c 'R="${KUWAI_ROOT:-%h/.local/share/kuwai}"; wl-paste --type 
 Restart=always
 RestartSec=1
 Slice=background.slice
+LimitCORE=0
+NoNewPrivileges=yes
+LockPersonality=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+UMask=0077
+RestrictAddressFamilies=AF_UNIX
 
 [Install]
 WantedBy=graphical-session.target

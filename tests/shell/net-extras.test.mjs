@@ -1,5 +1,5 @@
 import { test, expect } from 'bun:test';
-import { vpns, printers, jobs, iwdStation, nmFields } from '../../shell/services/netExtras.mjs';
+import { vpns, printers, jobs, iwdStation, nmFields, news, trouble } from '../../shell/services/netExtras.mjs';
 
 test('VPN and WireGuard connections, with escaped colons', () => {
   const out = vpns('Home Wi\\:Fi:aaa:802-11-wireless:yes\nWork:bbb:vpn:no\nwg0:ccc:wireguard:yes\n');
@@ -13,4 +13,12 @@ test('printers, the default, and queued jobs', () => {
 });
 test('iwd station', () => {
   expect(iwdStation('  State      connected\n  Connected network     Home 5G   \n')).toEqual({ network: 'Home 5G', state: 'connected' });
+});
+test('a network with no internet, or a sign-in page, is never "Back online"', () => {
+  expect(news('none', 'limited').label).toBe('Connected, no internet');
+  expect(news('none', 'portal').label).toBe('Wi-Fi needs a sign-in');
+  expect(news('portal', 'full').label).toBe('Back online');
+  expect(news('full', 'none').label).toBe('Offline');
+  expect(news('limited', 'limited')).toBe(null);
+  expect([trouble('full'), trouble('limited'), trouble('portal')]).toEqual(['', 'no internet', 'needs a sign-in']);
 });

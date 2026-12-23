@@ -19,4 +19,4 @@ if [ -n "$uri" ] && timeout 3 gdbus call --session --dest org.freedesktop.FileMa
     --method org.freedesktop.FileManager1.ShowItems "['$uri']" "" >/dev/null 2>&1; then
     exit 0
 fi
-exec xdg-open "$(dirname -- "$path")"
+exec "$(dirname -- "$(readlink -f -- "$0")")/kuwai-launch" xdg-open "$(dirname -- "$path")"

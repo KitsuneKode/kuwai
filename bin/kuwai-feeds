@@ -229,12 +229,29 @@ def open_url(url):
                      stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+GH_REDIALS = 3
+GH_REDIAL_S = 8
+UNREACHED = re.compile(r"i/o timeout|timed out|connection reset|dial tcp|TLS handshake|error connecting", re.I)
+
+
 def gh(args, timeout=30, body=None):
-    """body: a JSON request body, sent on stdin (--input -), never in the arguments."""
+    """body: a JSON request body, sent on stdin (--input -), never in the arguments.
+    A read that never reached GitHub is dialled again at once; a write is sent only once."""
     if body is not None:
         return subprocess.run(["gh", "api", *args, "--input", "-"], input=json.dumps(body),
                               capture_output=True, text=True, timeout=timeout)
-    return subprocess.run(["gh", "api", *args], capture_output=True, text=True, timeout=timeout)
+    if "-X" in args:
+        return subprocess.run(["gh", "api", *args], capture_output=True, text=True, timeout=timeout)
+    for left in range(GH_REDIALS, -1, -1):
+        try:
+            r = subprocess.run(["gh", "api", *args], capture_output=True, text=True,
+                               timeout=GH_REDIAL_S if left else timeout)
+        except subprocess.TimeoutExpired:
+            if not left:
+                raise
+            continue
+        if r.returncode == 0 or not left or not UNREACHED.search(r.stderr or ""):
+            return r
 
 
 BOTS = re.compile(r"(\[bot\]$|^dependabot|^renovate|^github-actions|^snyk-bot|^greenkeeper)", re.I)
@@ -309,13 +326,22 @@ def avatar(login, url):
 
 
 _me = []
+_me_again = [0.0]
 
 
 def me():
     """Your GitHub login, lower-cased (asked once)."""
     if not _me:
-        r = gh(["user", "--jq", ".login"], timeout=20)
-        _me.append(r.stdout.strip().lower() if r.returncode == 0 else "")
+        if time.monotonic() < _me_again[0]:
+            return ""
+        _me_again[0] = time.monotonic() + 300
+        try:
+            r = gh(["user", "--jq", ".login"], timeout=20)
+        except subprocess.TimeoutExpired:
+            return ""
+        if r.returncode != 0:
+            return ""
+        _me.append(r.stdout.strip().lower())
     return _me[0]
 
 

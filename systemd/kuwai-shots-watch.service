@@ -11,3 +11,10 @@ Environment=OMP_THREAD_LIMIT=1
 Environment=OPENBLAS_NUM_THREADS=1
 Slice=background.slice
 ExecStart=/bin/sh -c 'R="${KUWAI_ROOT:-%h/.local/share/kuwai}"; exec "$R/bin/kuwai-shots-index" index --limit 1'
+LimitCORE=0
+NoNewPrivileges=yes
+LockPersonality=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+UMask=0077
+RestrictAddressFamilies=AF_UNIX

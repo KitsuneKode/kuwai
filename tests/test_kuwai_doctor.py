@@ -27,7 +27,7 @@ def world(tmp_path, family="fedora"):
     return {"HOME": str(tmp_path), "PATH": str(tools), "KUWAI_OS_RELEASE": str(release),
             "KUWAI_SYSROOT": str(tmp_path), "KUWAI_PROC": str(tmp_path), "KUWAI_SYS": str(tmp_path),
             "KUWAI_MANAGER_ENV": str(tmp_path / "manager"), "XDG_RUNTIME_DIR": str(tmp_path),
-            "KUWAI_DOCTOR_NO_SMOKE": "1", "KUWAI_IN_DOCTOR": "1", "API_TOKEN": "hidden_value"}
+            "KUWAI_DOCTOR_NO_SMOKE": "1", "KUWAI_DOCTOR_NO_NETWORK": "1", "KUWAI_IN_DOCTOR": "1", "API_TOKEN": "hidden_value"}
 
 
 def doctor(env, *args, root=ROOT):

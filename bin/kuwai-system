@@ -219,12 +219,12 @@ def resolve_target(mode: str, tag_ref: str, for_sync: bool):
         rel_dir = sysroot_path(f"/usr/local/lib/kuwai/releases/{tag_ref}")
         if RELEASE_TAG_RE.fullmatch(tag_ref) and rel_dir.is_dir():
             return {"channel": "tag", "ref": tag_ref, "rev": tag_ref, "short": tag_ref, "source": str(rel_dir), "git_repo": ""}
+        if for_sync and RELEASE_TAG_RE.fullmatch(tag_ref):
+            return {"channel": "tag", "ref": tag_ref, "rev": tag_ref, "short": tag_ref, "source": "", "git_repo": "", "fetch_release": True}
         for candidate in (sdir, ROOT):
             rev = git_rev_verify(candidate, tag_ref)
             if rev:
                 return {"channel": "tag", "ref": tag_ref, "rev": rev, "short": rev[:8], "source": str(candidate.resolve()), "git_repo": str(candidate.resolve())}
-        if for_sync and RELEASE_TAG_RE.fullmatch(tag_ref):
-            return {"channel": "tag", "ref": tag_ref, "rev": tag_ref, "short": tag_ref, "source": "", "git_repo": "", "fetch_release": True}
         raise RuntimeError(f"--tag: couldn't resolve '{tag_ref}'")
 
     if mode == "trust-clone":
@@ -508,6 +508,17 @@ def compute_status(target: dict) -> dict:
         "drifted": drifted,
         "pieces": pieces,
     }
+
+
+def workspace() -> Path:
+    """Where a sync is staged: on disk, since /tmp has a quota, and yours alone. Root checks every file it takes from here."""
+    base = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "kuwai"
+    work = base / "system"
+    if base.is_symlink() or work.is_symlink():
+        raise RuntimeError(f"refusing a linked folder to prepare the update in: {work}")
+    work.mkdir(parents=True, exist_ok=True)
+    work.chmod(0o700)
+    return work
 
 
 def as_root_prefix() -> list:
@@ -827,27 +838,31 @@ def cmd_sync(args) -> int:
     mode = "stable" if args.stable else "tag" if args.tag else "trust-clone" if args.trust_clone else "auto"
     try:
         target = resolve_target(mode, args.tag or "", for_sync=True)
-    except RuntimeError as exc:
+        work = workspace()
+    except (OSError, RuntimeError) as exc:
         print(f"kuwai system sync: {exc}", file=sys.stderr)
         return 1
 
     if not target.get("fetch_release"):
-        return sync_target(args, target, [])
-    with tempfile.TemporaryDirectory(prefix="kuwai-system-release-") as cache:
+        return sync_target(args, target, work, [])
+    with tempfile.TemporaryDirectory(prefix="release-", dir=work) as cache:
         prepared = subprocess.run(
             [str(ROOT / "bin/kuwai-setup"), "--prepare-sync", "--tag", target["ref"]],
-            env=dict(os.environ, XDG_CACHE_HOME=cache),
+            env=dict(os.environ, XDG_CACHE_HOME=cache, TMPDIR=cache),
             stdout=subprocess.PIPE, text=True, stdin=subprocess.DEVNULL,
         )
         if prepared.returncode:
             return prepared.returncode
         release = json.loads(prepared.stdout)
         target["source"] = release["stage"]
-        return sync_target(args, target, [BOOTSTRAP_VERIFIER.read_text(), *release["args"]])
+        return sync_target(args, target, work, [BOOTSTRAP_VERIFIER.read_text(), *release["args"]])
 
 
-def install_pieces(target, drifted, install_release) -> int:
-    with tempfile.TemporaryDirectory(prefix="kuwai-system-sync-") as td:
+def install_pieces(target, drifted, work, install_release) -> int:
+    if target.get("git_repo"):
+        print(f"kuwai system sync: {target['source']} is not a signed release. Root takes its pieces from that copy as it is, "
+              "and your account can change it.", file=sys.stderr)
+    with tempfile.TemporaryDirectory(prefix="sync-", dir=work) as td:
         stage = Path(td)
         try:
             manifest = stage_pieces(target, drifted, stage)
@@ -867,7 +882,7 @@ def install_pieces(target, drifted, install_release) -> int:
         return subprocess.run(cmd, check=False).returncode
 
 
-def sync_target(args, target, install_release) -> int:
+def sync_target(args, target, work, install_release) -> int:
     report = compute_status(target)
     drifted = report["drifted"]
     if not drifted and report["service_ok"]:
@@ -888,7 +903,7 @@ def sync_target(args, target, install_release) -> int:
         return 0
 
     if drifted:
-        result = install_pieces(target, drifted, install_release)
+        result = install_pieces(target, drifted, work, install_release)
         if result:
             return result
 

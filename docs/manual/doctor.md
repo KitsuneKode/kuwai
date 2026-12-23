@@ -10,6 +10,7 @@ Run **`kuwai doctor`** (or `./install.sh --doctor`) whenever notifications stop 
 | **Notifications** | Checks who owns `org.freedesktop.Notifications` (`qs` vs `dunst` vs empty), `notify-send` status, sends a `bin/kuwai-notify` D-Bus smoke test, and checks saved Focus/DND state |
 | **Shell** | Runs `bin/kuwai-check` (load log, orphaned helpers, idle inhibitor guard, memory, CPU, compile check) and queries `limits` state |
 | **Services** | Checks `kuwai-feeds.service` and `kuwai-clipboard.service` status, plus ZapZap notification ownership if installed |
+| **Network** | Wi-Fi, router, DNS, internet, then GitHub over https and over ssh: the first one that isn't right is where the fault is. `kuwai doctor --network` runs only these (about three seconds) |
 | **Channel** | Reports whether the session runs `stable` or `dev` |
 
 Exit code `0` means all checks passed; `1` prints one or more `→` fix lines.

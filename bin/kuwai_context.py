@@ -140,8 +140,12 @@ def instructions():
     return _read(AGENTS, 4000)
 
 
+def one_fact(fact):
+    return " ".join(str(fact or "").split())[:300]
+
+
 def remember(fact):
-    fact = " ".join(str(fact or "").split())[:300]
+    fact = one_fact(fact)
     if not fact:
         raise ValueError("Nothing to remember")
     CONFIG.mkdir(parents=True, exist_ok=True)
