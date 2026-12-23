@@ -1,0 +1,268 @@
+import QtQuick
+import qs.config
+import qs.components
+import qs.components.ui as Ui
+import qs.services
+import "../../services/running.mjs" as R
+import "../../services/keynav.mjs" as Nav
+import "../../services/rowFilter.mjs" as F
+
+FocusScope {
+    id: view
+    property string mode: "apps"
+    property real maxHeight: 400
+    property bool embedded: false
+    property Item home: list
+    readonly property bool ports: mode === "ports"
+    readonly property bool stacked: width < Theme.sp(560)
+    readonly property real rowH: Theme.sp(Theme.rowMin) + (stacked ? Theme.sp(22) : 0)
+    readonly property real cpuW: Theme.sp(44)
+    readonly property real memW: Theme.sp(64)
+    readonly property real portW: Theme.sp(58)
+    readonly property real caretW: Theme.sp(14)
+    readonly property string face: Running.face
+    readonly property bool noMatch: face === "list" && Running.count === 0
+    readonly property real topY: head.visible ? head.height + Theme.s2 : 0
+    property bool keyboard: false
+    property string selKey: ""
+    property string openKey: ""
+    property Item hoverRow: null
+    property Item selRow: null
+    property bool pointing: false
+    property point pointAt: Qt.point(-1, -1)
+    onKeyboardChanged: if (keyboard) pointing = false
+    HoverHandler {
+        onPointChanged: {
+            const at = point.scenePosition;
+            if (at.x === view.pointAt.x && at.y === view.pointAt.y) return;
+            if (view.pointAt.x >= 0) view.pointing = true;
+            view.pointAt = Qt.point(at.x, at.y);
+        }
+    }
+    readonly property int selIndex: Running.shown.indexOf(selKey)
+    readonly property bool canFold: !ports && Running.filter === ""
+    property bool filterOpen: false
+    readonly property bool filterShown: !embedded && (filterOpen || Running.filter !== "")
+    property int ticket: 0
+    signal typed(string text)
+
+    implicitHeight: topY + (face === "list" ? (noMatch ? rowH : list.height) : stage.height)
+    height: implicitHeight
+    focus: true
+    Accessible.role: Accessible.Grouping
+    Accessible.name: ports ? "Ports" : "What's running"
+
+    Component.onCompleted: ticket = Running.enter(mode)
+    Component.onDestruction: Running.leave(ticket)
+    Binding { target: Running; property: "hold"; value: view.hoverRow !== null || view.keyboard || view.openKey !== "" }
+    Connections {
+        target: Running
+        function onAsks(key, process) { view.confirm(key, process); }
+        function onShownChanged() {
+            if (view.openKey !== "" && Running.shown.indexOf(view.openKey) < 0) view.openKey = "";
+            if (Running.shown.indexOf(view.selKey) < 0) view.settle();
+        }
+    }
+
+    function skip(i) { const k = Running.shown[i]; return k[0] === "#" && !(k === "#system" && canFold); }
+    function settle() {
+        selKey = "";
+        if (embedded && Running.filter !== "") first();
+    }
+    function first() {
+        const at = Running.shown.findIndex((k, i) => !skip(i));
+        selKey = at >= 0 ? Running.shown[at] : "";
+        keyboard = selKey !== "";
+        if (at >= 0) list.positionViewAtBeginning();
+    }
+    function moveTo(at) {
+        if (at < 0 || at >= Running.shown.length) return;
+        keyboard = true;
+        selKey = Running.shown[at];
+        list.positionViewAtIndex(at, ListView.Contain);
+        if (Running.shown.findIndex((k, i) => !skip(i)) === at) list.positionViewAtBeginning();
+    }
+    function step(key) {
+        moveTo(Nav.move(key, selIndex, Running.shown.length, { page: Math.max(1, Math.floor(list.height / rowH) - 1), skip: skip }));
+    }
+    function toggle(key, want) {
+        openKey = want === false || (want === undefined && openKey === key) ? "" : key;
+        if (openKey !== "") Qt.callLater(() => list.positionViewAtIndex(Running.shown.indexOf(key), ListView.Contain));
+    }
+    function aim(key, what) {
+        if (what === "system") { Running.toggleSystem(); return; }
+        if (key === "") { Running.pickSort(what); return; }
+        moveTo(Running.shown.indexOf(key));
+        if (what === "stop") Running.ask(key, "");
+        else if (what === "open") enter();
+    }
+    function goHome() { home.forceActiveFocus(Qt.TabFocusReason); }
+    function enter() {
+        if (selKey === "#system") { Running.toggleSystem(); return; }
+        if (selIndex < 0) return;
+        keyboard = true;
+        const j = Running.jobOf(selKey, "");
+        if (!R.jobWarns(j)) toggle(selKey, true);
+        Qt.callLater(focusAction);
+    }
+    function focusAction() {
+        list.forceLayout();
+        if (selRow) selRow.focusFirst();
+    }
+    function key(e) {
+        const plain = Nav.bare(e.modifiers & ~Qt.KeypadModifier);
+        if (!plain || face !== "list") return false;
+        const enters = e.key === Qt.Key_Return || e.key === Qt.Key_Enter;
+        if (Nav.navigates(e.key)) step(e.key);
+        else if (enters || (!embedded && e.key === Qt.Key_Space && !filterField.typing)) { if (!e.isAutoRepeat) enter(); }
+        else if (!embedded && e.key === Qt.Key_Right && selIndex >= 0) { if (!e.isAutoRepeat) enter(); }
+        else if (!embedded && e.key === Qt.Key_Left && openKey !== "") toggle(openKey, false);
+        else if (!embedded && e.key === Qt.Key_Delete && selIndex >= 0) { if (!e.isAutoRepeat) Qt.callLater(focusAction); }
+        else if (e.key === Qt.Key_Escape && openKey !== "") toggle(openKey, false);
+        else if (e.key === Qt.Key_Escape && filterShown) { filterField.clear(); filterOpen = false; goHome(); }
+        else return false;
+        return true;
+    }
+    readonly property string spoken: {
+        return noMatch ? noMatchText : selRow ? selRow.said : face === "list" ? head.countText : "";
+    }
+    readonly property string noMatchText: /^\s*:?\d+\s*$/.test(Running.filter) ? "Nothing uses " + Running.filter.trim().replace(/^:/, "")
+        : "Nothing running matches \u201c" + Running.filter.trim() + "\u201d"
+    function keyPlace() { return selRow; }
+    function openFilter(typed) {
+        if (embedded) { view.typed(typed); return; }
+        filterOpen = true;
+        filterField.take(typed === "");
+        if (typed !== "") filterField.insert(filterField.cursorPosition, typed);
+    }
+    function starts(e) {
+        const start = face === "list" ? F.starts({ text: e.text, ctrl: !!(e.modifiers & Qt.ControlModifier), alt: !!(e.modifiers & Qt.AltModifier), meta: !!(e.modifiers & Qt.MetaModifier), f: e.key === Qt.Key_F }) : "";
+        if (start !== "") openFilter(start === "type" ? e.text : "");
+        return start !== "";
+    }
+
+    property var pending: null
+    function confirm(key, process) {
+        const r = Running.rows[key], q = r ? R.question(r, R.title(r)) : null;
+        if (!q) return;
+        pending = { key: key, process: process, question: q };
+        asking.active = true;
+    }
+    Loader {
+        id: asking
+        active: false
+        sourceComponent: ConfirmationDialog {
+            parent: view.Window.window?.contentItem ?? view
+            returnFocus: view.home
+            title: view.pending.question.title
+            message: view.pending.question.message
+            confirmLabel: view.pending.question.confirm
+            Component.onCompleted: open()
+            onConfirmed: Running.stop(view.pending.key, view.pending.process, true, false)
+            onClosed: Qt.callLater(() => asking.active = false)
+        }
+    }
+
+    Keys.onPressed: e => { Island.noteKey(); if (view.key(e) || view.starts(e)) e.accepted = true; }
+
+    RunningHead {
+        id: head
+        visible: view.face === "list" || view.face === "loading"
+        width: parent.width
+        panel: view
+        field: filterField
+        Ui.SearchField {
+            id: filterField
+            visible: view.filterShown
+            x: 0
+            width: Math.min(head.leftRoom, Theme.sp(260))
+            height: parent.height
+            tabbable: false
+            placeholder: view.ports ? "Name, project or port" : "Name, project, port or number"
+            name: view.ports ? "Search ports" : "Search what's running"
+            description: head.countText
+            onTextChanged: { Running.setFilter(text); if (text !== "") view.first(); }
+            onTypingChanged: if (!typing && text === "") view.filterOpen = false
+            onKeyPressed: e => {
+                Island.noteKey();
+                if (e.key === Qt.Key_Home || e.key === Qt.Key_End || e.key === Qt.Key_Left || e.key === Qt.Key_Right || e.key === Qt.Key_Space) return;
+                if (view.key(e)) e.accepted = true;
+            }
+        }
+    }
+
+    Column {
+        id: stage
+        y: view.topY
+        width: parent.width
+        visible: view.face !== "list"
+        height: visible ? implicitHeight : 0
+        SkeletonRows {
+            visible: view.face === "loading"
+            width: parent.width
+            count: Math.max(2, Math.min(6, Math.floor((view.maxHeight - view.topY) / view.rowH)))
+        }
+        Ui.EmptyState {
+            visible: view.face === "empty"
+            width: parent.width
+            topPadding: Theme.s5; bottomPadding: Theme.s5
+            icon: view.ports ? "globe-simple" : "app-window"
+            title: view.ports ? "Nothing is listening" : "Nothing is running"
+            body: view.ports ? "Servers you start show up here with their port and project." : "Apps and servers show up here with what each one uses."
+        }
+        Item {
+            visible: view.face === "error"
+            width: parent.width
+            height: notice.height + Theme.s5
+            Ui.Notice {
+                id: notice
+                y: Theme.s2
+                icon: "warning"
+                title: "Can't read what's running"
+                detail: "This computer isn't answering. Nothing was stopped."
+                action: "Read again"
+                onActed: Running.retry()
+            }
+        }
+    }
+    Label {
+        visible: view.noMatch
+        x: Theme.rowInset
+        y: view.topY
+        width: parent.width - Theme.rowInset * 2
+        height: view.rowH
+        verticalAlignment: Text.AlignVCenter
+        elide: Text.ElideRight
+        text: view.noMatchText
+        size: Theme.tSub; color: Theme.textTertiary
+    }
+
+    ScrollFade { flickable: list }
+    ScrollHint { flickable: list; inside: true }
+    ListView {
+        id: list
+        y: view.topY
+        visible: view.face === "list"
+        width: parent.width
+        height: visible ? Math.min(contentHeight, Math.max(2 * view.rowH, view.maxHeight - view.topY)) : 0
+        clip: true
+        focus: true
+        activeFocusOnTab: !view.embedded
+        boundsBehavior: Flickable.StopAtBounds
+        reuseItems: false
+        cacheBuffer: 0
+        model: Running.list
+        Accessible.role: Accessible.List
+        Accessible.name: (view.ports ? "Ports, " : "What's running, ") + head.countText
+        FocusRing { cornerRadius: Theme.r2; visible: list.activeFocus && !view.keyboard }
+        function keyPlace() { return view.keyPlace(); }
+
+        FluidHighlight {
+            parent: list.contentItem
+            radius: Theme.r2
+            target: view.keyboard ? view.selRow : view.hoverRow
+            ring: view.keyboard && !view.embedded
+        }
+        delegate: RunningRow { panel: view }
+    }
+}

@@ -10,7 +10,7 @@ gi.require_version("Atspi", "2.0")
 from gi.repository import Atspi, GLib
 
 FIELD = "Search apps, windows, actions"
-KEYS = {"Down": 0xFF54, "Escape": 0xFF1B, "Menu": 0xFF67, "Tab": 0xFF09}
+KEYS = {"Down": 0xFF54, "Escape": 0xFF1B, "Menu": 0xFF67, "Tab": 0xFF09, "Return": 0xFF0D}
 
 Atspi.init()
 desktop = Atspi.get_desktop(0)
@@ -63,10 +63,9 @@ def find(name, role=None, tries=80):
 
 
 def focused():
-    for node in walk(desktop):
-        if has(node, "FOCUSED"):
-            return node
-    return None
+    """The control that takes the keys: the innermost of the groups that hold it."""
+    held = [node for node in walk(desktop) if has(node, "FOCUSED")]
+    return held[-1] if held else None
 
 
 def wait(what, check, tries=80):
@@ -75,7 +74,7 @@ def wait(what, check, tries=80):
         if got:
             return got
         pump(0.05)
-    raise AssertionError(f"{what}; heard {heard[-12:]}")
+    raise AssertionError(f"{what}; on {[(n.get_role_name(), n.get_name()) for n in walk(desktop) if has(n, 'FOCUSED')]}; heard {heard[-12:]}")
 
 
 def press(node, action="Press"):
@@ -132,23 +131,44 @@ try:
     print("EMPTY", described(field, lambda d: d == "Nothing running matches “nothing”", "an empty list was never spoken"))
 
     type_into(field, "! staged")
-    held = described(field, lambda d: d.startswith("Staged editor, ") and d.endswith("hold Enter to end, 1 of 2"), "a held row never said how it commits")
-    print("HELD", held)
-    find("Results", "list")
+    described(field, lambda d: d.startswith("Staged server · shop, ") and "port 3000, this computer" in d, "the first row was never described")
+    key("Return")
+    stop = wait("Enter never opened the row onto Stop", lambda: (lambda n: n if n and n.get_name() == "Stop Staged server · shop" else None)(focused()))
+    print("ENTER opened it, on", repr(stop.get_name()))
+    key("Down")
+    wait("Down never stepped to the port's Open", lambda: focused() and focused().get_name() == "Open port 3000 in the browser")
+    key("Escape")
+    wait("Esc never went back to the field", lambda: has(find(FIELD, "text"), "FOCUSED"))
+    find("Details", "panel")
+    key("Escape")
+    wait("the second Esc never closed the row", lambda: not [n for n in walk(desktop) if n.get_name() == "Details" and has(n, "SHOWING")])
+    assert Atspi.Text.get_text(find(FIELD, "text"), 0, -1) == "! staged", "closing a row must not clear what was typed"
+    print("ESC went back one step at a time")
 
-    press(find("Hold to end", "button"))
-    wait("the hold's confirmation never took the keyboard", lambda: has(find("Cancel", "button"), "FOCUSED"))
-    press(find("Cancel", "button"))
-    wait(f"cancelling the confirmation left the keyboard on {focused() and focused().get_name()!r}", lambda: has(find(FIELD, "text"), "FOCUSED"))
-    print("CANCEL returned to the field")
+    key("Return")
+    wait("the row never opened again", lambda: focused() and focused().get_name() == "Stop Staged server · shop")
+    key("Return")
+    described(field, lambda d: "Stopping" in d, "a second, separate Enter never stopped it")
+    print("STOP took two presses")
 
-    daemon = find("Staged daemon", "list item")
-    press(daemon)
-    wait("a locked process never announced why", lambda: told("Staged daemon · it isn't yours"))
-    press(daemon)
-    wait("pressing it again never announced it again", lambda: len(told("Staged daemon · it isn't yours")) >= 2)
-    print("LOCKED announced twice")
+    key("Down")
+    described(field, lambda d: d.startswith("Staged editor, "), "Down never reached the editor")
+    key("Return")
+    wait("the editor never opened", lambda: focused() and focused().get_name() == "Stop Staged editor")
+    key("Return")
+    wait("stopping an app with a window never asked first", lambda: has(find("Cancel", "button"), "FOCUSED"))
+    key("Return")
+    wait(f"cancelling left the keyboard on {focused() and focused().get_name()!r}", lambda: has(find(FIELD, "text"), "FOCUSED"))
+    described(field, lambda d: d.startswith("Staged editor, ") and "Stopping" not in d, "Cancel must not stop it")
+    print("CANCEL returned to the field and stopped nothing")
 
+    key("Down")
+    described(field, lambda d: d.startswith("Staged daemon, Belongs to the administrator"), "a locked row never says why")
+    assert not [n for n in walk(desktop) if n.get_name() == "Stop Staged daemon"], "a locked row must not offer Stop"
+    print("LOCKED says why")
+
+    type_into(field, "Alpha")
+    described(field, lambda d: d.startswith("Alpha Notes, "), "the search never came back")
     key("Menu")
     wait("the Menu key never moved the keyboard into the menu", lambda: not has(find(FIELD, "text"), "FOCUSED"))
     def current_item():

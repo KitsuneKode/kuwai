@@ -14,7 +14,7 @@
 //   [ Game mode ] [ Night light ] [ Caffeine ] [ Focus ]
 //   12 updates available                                 Review and update ›
 //
-// Numbers that need a process (kuwai-procs, hyprctl) are read only while this
+// Numbers that need a process (kuwai-activity, hyprctl) are read only while this
 // is open: the poll lives in the panel and goes with it (Theme.panelPollMs).
 import QtQuick
 import Quickshell
@@ -52,9 +52,10 @@ FocusScope {
         Island.pushLayer("system-detail", "Overview", () => { sys.closeDetail(); }, true);
     }
     function filterList(q) {
-        const v = activityTab.item || portsTab.item;
+        const v = runningTab.item;
         if (v && v.openFilter) v.openFilter(String(q || ""));
     }
+    function aimList(key, what) { if (runningTab.item) runningTab.item.aim(key, what); }
     function closeDetail() {
         if (detail === "") return;
         detail = "";
@@ -65,11 +66,11 @@ FocusScope {
     }
     readonly property var groups: [
         { id: "overview", label: "Overview", views: [{ id: "overview", label: "Summary" }, { id: "gpu", label: "GPU" }] },
-        { id: "activity", label: "Activity", views: [{ id: "activity", label: "Apps" }, { id: "screentime", label: "Screen time" }] },
-        { id: "network", label: "Network", views: [{ id: "network", label: "Connections" }, { id: "ports", label: "Ports" }] },
+        { id: "activity", label: "Activity", views: [{ id: "activity", label: "Apps" }, { id: "ports", label: "Ports" }, { id: "screentime", label: "Screen time" }] },
+        { id: "network", label: "Network", views: [{ id: "network", label: "Network" }] },
         { id: "security", label: "Security", views: [{ id: "security", label: "Security" }] }
     ]
-    readonly property var tabOrder: ["overview", "gpu", "activity", "screentime", "network", "ports", "security"]
+    readonly property var tabOrder: ["overview", "gpu", "activity", "ports", "screentime", "network", "security"]
     function groupOf(view) { return groups.find(g => g.views.some(v => v.id === view)) || groups[0]; }
     readonly property var group: groupOf(tab)
     property var lastView: ({})
@@ -306,19 +307,13 @@ FocusScope {
             width: parent.width
             height: visible ? sys.activityRoom : 0
             Loader {
-                id: activityTab
+                id: runningTab
                 width: parent.width
-                active: sys.tab === "activity"
+                active: sys.tab === "activity" || sys.tab === "ports"
                 visible: active
-                sourceComponent: ActivityView { maxHeight: sys.activityRoom }
-            }
-
-            Loader {
-                id: portsTab
-                width: parent.width
-                active: sys.tab === "ports"
-                visible: active
-                sourceComponent: PortsView { maxHeight: sys.activityRoom }
+                sourceComponent: sys.tab === "ports" ? portsFace : appsFace
+                Component { id: appsFace; RunningView { mode: "apps"; maxHeight: sys.activityRoom } }
+                Component { id: portsFace; RunningView { mode: "ports"; maxHeight: sys.activityRoom } }
             }
 
             Loader {

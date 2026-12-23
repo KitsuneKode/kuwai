@@ -120,7 +120,7 @@ test("click opens the clicked row, but a protected action only selects for holdi
     });
     row.activate();
     expect(row.launcher.current).toBe(1);
-    row.modelData = { kind: "proc", end: "hold" };
+    row.modelData = { kind: "pkg", pkg: { installed: true } };
     row.activate();
     expect(row.launcher.current).toBe(3);
     expect(runs).toEqual(["Editor"]);

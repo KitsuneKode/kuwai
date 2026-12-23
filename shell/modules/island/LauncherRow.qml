@@ -27,7 +27,7 @@ Item {
 
     readonly property bool big: Theme.textScale >= 1.5
     readonly property real grown: Math.min(Theme.textScale, 1.5)
-    readonly property int markSize: launcher.procMode ? Theme.rowMark : Math.round(Theme.rowMark * grown)
+    readonly property int markSize: Math.round(Theme.rowMark * grown)
     readonly property string target: LK.targetOf(modelData)
     readonly property string alias: target ? launcher.hands.aliases.find(a => a.target === target)?.alias || "" : ""
     readonly property var chord: {
@@ -186,20 +186,12 @@ Item {
                     visible: !parent.showPill
                     anchors.centerIn: parent
                     spacing: 8
-                readonly property bool proc: row.modelData.kind === "proc"
                 readonly property bool keysOnly: row.big && (row.modelData.kind === "bind" || row.number > 0)
                 readonly property bool quits: row.modelData.kind === "bind" && Modes.commitOf(row.modelData) === "hold"
                 readonly property bool removes: quits || (row.modelData.kind === "pkg" && Modes.commitOf(row.modelData) === "hold")
-                readonly property bool held: removes || (proc && (row.modelData.end === "hold" || (row.on && launcher.holdForce)))
-                Icon {
-                    visible: hint.proc && row.modelData.end === "none"
-                    anchors.verticalCenter: parent.verticalCenter
-                    name: "lock-simple"
-                    size: Theme.sp(Theme.glyphS)
-                    color: Theme.textTertiary
-                }
+                readonly property bool held: removes
                 Loader {
-                    active: row.on && !hint.held && !hint.keysOnly && !(hint.proc && row.modelData.end === "none")
+                    active: row.on && !hint.held && !hint.keysOnly
                     visible: active
                     anchors.verticalCenter: parent.verticalCenter
                     sourceComponent: Row {
@@ -215,28 +207,24 @@ Item {
                     }
                 }
                 Loader {
-                    active: hint.removes || hint.proc
-                    visible: row.on && (hint.removes || (hint.proc && row.modelData.end !== "none" && (hint.held || !!item?.holding)))
+                    active: hint.removes
+                    visible: row.on && hint.removes
                     anchors.verticalCenter: parent.verticalCenter
                     sourceComponent: HoldPill {
                         id: endPill
                         activeFocusOnTab: false
                         implicitHeight: Theme.sp(28)
                         size: Theme.tSub
-                        text: launcher.holdForce && row.on ? "Hold to force quit" : row.big ? "Hold" : hint.quits ? "Hold to quit" : hint.removes ? "Hold to remove" : "Hold to end"
-                        settledText: hint.quits ? "Quitting" : hint.removes ? "Removing" : ""
-                        enabled: hint.removes || (hint.proc && row.modelData.end !== "none")
+                        text: row.big ? "Hold" : hint.quits ? "Hold to quit" : "Hold to remove"
+                        settledText: hint.quits ? "Quitting" : "Removing"
                         readonly property bool mine: row.lit
                         onMineChanged: if (mine) launcher.holdPill = endPill; else if (launcher.holdPill === endPill) { end(); launcher.holdPill = null; }
                         Component.onCompleted: if (mine) launcher.holdPill = endPill
                         Component.onDestruction: if (launcher.holdPill === endPill) launcher.holdPill = null
-                        onHoldingChanged: if (!holding && !fired) launcher.holdForce = false
                         onActiveFocusChanged: if (activeFocus) launcher.focusField()
                         onConfirmed: {
-                            if (hint.quits) { launcher.hands.runBind(row.modelData, true); return; }
-                            if (hint.removes) { launcher.runPkg(row.modelData, true); return; }
-                            launcher.endProc(row.modelData, launcher.holdForce, true);
-                            launcher.holdForce = false;
+                            if (hint.quits) launcher.hands.runBind(row.modelData, true);
+                            else launcher.runPkg(row.modelData, true);
                         }
                     }
                 }

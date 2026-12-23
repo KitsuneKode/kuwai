@@ -12,13 +12,13 @@ ShellRoot {
         x: 0; y: 0
         width: 1000; height: 700
         color: Theme.glassSolid
-        readonly property var staged: ({
-            "! staged": [
-                { pid: 999901, mine: true, group: 2, app: "Staged editor", name: "staged", memMB: 120 },
-                { pid: 999902, mine: false, name: "Staged daemon", memMB: 8 }
-            ],
-            "! nothing": []
-        })
+        readonly property var staged: ({ cpus: 16, ram: 16e9, units: [
+            { key: "job:1:1", kind: "job", section: "server", label: "Staged server", project: "shop", cpu: 0, mem: 120e6, age: 7200, main: "node", pid: 999901, start: 1,
+              ports: [{ port: 3000, host: "127.0.0.1", reach: "here" }], children: [{ pid: 999901, start: 1, comm: "node", cpu: 0, mem: 120e6 }] },
+            { key: "app-staged.scope", kind: "unit", section: "app", label: "Staged editor", cpu: 0, mem: 90e6, procs: 2, guard: "ask", why: "windows", windows: 1, main: "editor", pid: 999902, start: 1,
+              children: [{ pid: 999902, start: 1, comm: "editor", cpu: 0, mem: 90e6 }] },
+            { key: "system:cups", kind: "system", section: "system", label: "Staged daemon", cpu: 0, mem: 8e6, guard: "no", why: "root", main: "cupsd", pid: 999903, start: 1, children: [] }
+        ] })
         FocusScope {
             id: host
             anchors.fill: parent
@@ -31,16 +31,8 @@ ShellRoot {
             }
         }
         Connections {
-            target: loader.item
-            function onQueryChanged() {
-                const panel = loader.item;
-                const hits = view.staged[panel.query];
-                if (hits === undefined) return;
-                panel.procStaged = true;
-                panel.procNote = "";
-                panel.procHits = hits;
-                panel.procLoaded = true;
-            }
+            target: Running
+            function onWatchedChanged() { if (Running.watched) Running.show(view.staged); }
         }
         Timer {
             interval: 200

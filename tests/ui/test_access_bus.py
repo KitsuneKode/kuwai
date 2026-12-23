@@ -67,8 +67,8 @@ def test_assistive_actions_in_private_desktop(tmp_path):
 
 def test_launcher_speaks_and_returns_focus_in_private_desktop(tmp_path):
     """The launcher as a screen reader meets it: the field describes the chosen
-    row and its place, an empty list and a held commit say so, notes are
-    announced (again when repeated), and the keyboard comes back to the field
-    from a hold's confirmation and from the row menu."""
+    row and its place and an empty list says so. In what's running, Enter opens a
+    row and only a second one stops it, an app with a window asks first, a locked
+    row says why, and Esc and Cancel bring the keyboard back one step."""
     code, log = private_desktop(tmp_path, "launcher-access.qml", "launcher_access_probe.py", timeout=60)
     assert code == 0 and "LAUNCHER_ACCESS_OK" in log, log

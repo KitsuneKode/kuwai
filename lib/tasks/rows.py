@@ -8,7 +8,7 @@ import re
 import time
 
 from . import containers, guard, names, ports, units, windows
-from .table import ME, TICK, Table, held, subtree, uptime
+from .table import ME, TICK, Table, held, ram, subtree, uptime
 
 CHILDREN = 8
 CLIMB = {"npm", "npx", "pnpm", "yarn", "make", "just", "task", "env", "uv", "poetry", "turbo", "nodemon", "watchexec", "air", "go",
@@ -290,7 +290,7 @@ class Sampler:
         else:
             rows = [{k: v for k, v in r.items() if k not in ("main", "path", "box", "service", "cut")} | {"main": r["main"].name} for r in rows]
         rows.sort(key=lambda r: r["key"])
-        return {"t": round(time.time(), 1), "cpus": self.cpus, "units": rows}
+        return {"t": round(time.time(), 1), "cpus": self.cpus, "ram": ram(self.root), "units": rows}
 
     def forget(self, groups):
         live = {p.ident for p in self.table.procs.values()}

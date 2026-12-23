@@ -54,7 +54,6 @@ describe("the table", () => {
     expect(verbOf({ kind: "pkg", pkg: { installed: true } })).toBe("Remove");
     expect(verbOf({ kind: "pkg", pkg: { installed: false } })).toBe("Install");
     expect(verbOf({ kind: "pkg", pkg: { aur: true } })).toBe("Review");
-    expect(verbOf({ kind: "proc" })).toBe("End");
     expect(verbOf(null)).toBe("");
   });
 });
@@ -64,11 +63,6 @@ describe("commit policy", () => {
     expect(commitOf({ kind: "pkg", pkg: { installed: false } })).toBe("tap");
     expect(commitOf({ kind: "pkg", pkg: { installed: false, aur: true } })).toBe("tap");
     expect(commitOf({ kind: "pkg", pkg: { installed: true, flatpak: true } })).toBe("hold");
-  });
-  test("processes follow how they end", () => {
-    expect(commitOf({ kind: "proc", end: "hold" })).toBe("hold");
-    expect(commitOf({ kind: "proc", end: "tap" })).toBe("tap");
-    expect(commitOf({ kind: "proc", end: "none" })).toBe("none");
   });
   test("everything else taps; headers do nothing", () => {
     expect(commitOf({ kind: "calc" })).toBe("tap");
@@ -87,9 +81,9 @@ describe("footer hints", () => {
     expect(hints({ query: "+ rg", row: { kind: "pkg", pkg: { installed: false } } })[0]).toEqual(["↵", "Install"]);
     expect(hints({ query: "+ rg", row: { kind: "pkg", pkg: { installed: true } } })[0]).toEqual(["Hold ↵", "Remove"]);
   });
-  test("processes", () => {
-    expect(hints({ query: "! z", row: { kind: "proc", end: "hold" } })[0]).toEqual(["Hold ↵", "End"]);
-    expect(hints({ query: "! z", row: { kind: "proc", end: "tap" }, textScale: 2 }).length).toBe(2);
+  test("what is running: Enter opens a row, and only then stops it", () => {
+    expect(hints({ query: "! z" })).toEqual([["↑↓", "Choose"], ["↵", "Open"], ["esc", "Clear"]]);
+    expect(hints({ query: "! z", opened: true })).toEqual([["↑↓", "Choose"], ["↵", "Stop"], ["esc", "Back"]]);
   });
   test("the calculator offers pin and, with a tape, recall", () => {
     expect(keys(hints({ query: "= 2+2", row: { kind: "calc" } }))).toEqual(["↵ Copy", "Ctrl+↵ Pin", "esc Clear"]);
@@ -107,13 +101,9 @@ describe("what a screen reader hears from the field", () => {
     expect(spokenOf({ rows, current: 1 })).toBe("Alpha Notes, Text editor, 1 of 2");
     expect(spokenOf({ rows, current: 3 })).toBe("notes.md, Alpha Notes · workspace 2, 2 of 2");
   });
-  test("a held commit says so; a process you can't end says it's locked", () => {
-    const held = { kind: "proc", name: "Editor", sub: "2 processes", end: "hold" };
-    const locked = { kind: "proc", name: "daemon", sub: "root", end: "none" };
+  test("a held commit says so", () => {
     const pkg = { kind: "pkg", name: "ripgrep", sub: "extra · installed", pkg: { installed: true } };
-    expect(spokenOf({ rows: [held, locked, pkg], current: 0 })).toBe("Editor, 2 processes, hold Enter to end, 1 of 3");
-    expect(spokenOf({ rows: [held, locked, pkg], current: 1 })).toBe("daemon, root, locked, 2 of 3");
-    expect(spokenOf({ rows: [held, locked, pkg], current: 2 })).toBe("ripgrep, extra · installed, hold Enter to remove, 3 of 3");
+    expect(spokenOf({ rows: [pkg], current: 0 })).toBe("ripgrep, extra · installed, hold Enter to remove, 1 of 1");
   });
   test("the dock speaks the lit app and its place in the dock", () => {
     const dock = { kind: "dock", name: "Frequent", items: [{ name: "Alpha" }, { name: "Beta" }, { name: "Gamma" }] };

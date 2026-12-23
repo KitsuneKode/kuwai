@@ -17,25 +17,6 @@ export function matches(fields, query) {
 }
 
 /**
- * An app is found by its name, its command and the last part of its id (never "com." or ".scope").
- * @param {{ label?: string, main?: string, id?: string }} r
- * @returns {string[]}
- */
-export function activityFields(r) {
-    const id = String(r.id || "").split(".").pop() || "";
-    return [r.label || "", r.main || "", id];
-}
-
-/**
- * @param {{ title?: string, proc?: string, what?: string, project?: string, sub?: string, port?: number, host?: string, agent?: string, parentApp?: string }} r
- * @returns {string[]}
- */
-export function portFields(r) {
-    const port = r.port ? String(r.port) : "";
-    return [r.title || "", r.proc || "", r.what || "", r.project || "", r.sub || "", port, port ? ":" + port : "", r.host || "", r.agent || "", r.parentApp || ""];
-}
-
-/**
  * The keys whose rows match, in their order.
  * @template T
  * @param {string[]} keys @param {Record<string, T>} rows @param {string} query

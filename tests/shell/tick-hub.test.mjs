@@ -122,13 +122,12 @@ const MIGRATED = {
     "shell/services/Sun.qml": "minute",
     "shell/services/PowerMode.qml": "fiveSeconds",
     "shell/services/NetExtras.qml": "fiveSeconds",
-    "shell/services/Activity.qml": "fiveSeconds",
+    "shell/services/Running.qml": "fiveSeconds",
     "shell/modules/island/GpuView.qml": "fiveSeconds",
     "shell/modules/island/NetworkView.qml": "fiveSeconds",
     "shell/modules/island/SecurityView.qml": "fiveSeconds",
     "shell/modules/island/SystemPanel.qml": "fiveSeconds",
     "shell/modules/assistant/ai/ChatMessage.qml": "second",
-    "shell/services/Ports.qml": "second",
     "shell/services/Activities.qml": "fiveSeconds",
     "shell/services/Kittymux.qml": "fiveSeconds",
     "shell/services/Battery.qml": "minute",
@@ -152,7 +151,7 @@ const AWAKE_ONLY = [
 
 describe("the passive clocks share it", () => {
     test("each of them listens on its cadence and keeps no repeating timer of that cadence", () => {
-        expect(Object.keys(MIGRATED).length).toBeGreaterThanOrEqual(22);
+        expect(Object.keys(MIGRATED).length).toBeGreaterThanOrEqual(21);
         const passive = /interval:\s*(1000|5000|60000|Theme\.panelPollMs|60000 - \(Date\.now\(\) % 60000\) \+ 50)\s*[;\n]/;
         for (const [file, every] of Object.entries(MIGRATED)) {
             const src = read(file);

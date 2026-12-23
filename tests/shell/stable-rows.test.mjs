@@ -16,7 +16,6 @@ describe("searchable lists keep their rows while you type", () => {
       { kind: "file", path: "/home/u/a.txt", name: "a.txt" },
       { kind: "calc", name: "4" }, { kind: "dock", name: "Frequent" },
       { kind: "tips", name: "", sub: "Searching…" }, { kind: "tips", name: "", sub: "Again" },
-      { kind: "proc", proc: { pid: 42 }, name: "node" },
       { kind: "emoji", ch: "😀", name: "grin" },
       { kind: "setting", page: "power", name: "Power" },
       { kind: "kura", hit: { id: 7 }, name: "shot" },
@@ -24,7 +23,7 @@ describe("searchable lists keep their rows while you type", () => {
     const keys = rows.map(r => r.rowKey);
     expect(new Set(keys).size).toBe(keys.length);
     expect(keys).toEqual(["header:Top hit", "app:firefox.desktop", "header:Applications", "app:firefox.desktop#1",
-      "window:0xabc", "action:Lock", "file:/home/u/a.txt", "calc", "dock", "tips", "tips#1", "proc:42", "emoji:😀",
+      "window:0xabc", "action:Lock", "file:/home/u/a.txt", "calc", "dock", "tips", "tips#1", "emoji:😀",
       "setting:power", "kura:7"]);
     expect(rowKeyOf({ kind: "web", url: "https://x" })).toBe("web:https://x");
     expect(rows[1]).not.toBe(app);

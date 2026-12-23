@@ -3,18 +3,17 @@ import { readFileSync } from "node:fs";
 
 const read = f => readFileSync(new URL("../../shell/" + f, import.meta.url), "utf8");
 
-test("local servers have one surface, System → Ports, with Open and Stop", () => {
-  const ports = read("modules/island/PortsView.qml");
-  expect(ports).toContain("Ports.openUrl(row.port, row.host)");
-  expect(ports).toContain("Ui.HoldPill {");
-  expect(ports).toContain("Ports.confirmRow(row.key, action, row.title)");
-  expect(ports).toContain("on this network");
+test("what runs has one surface and one helper: System's tabs and the launcher show the same view", () => {
+  expect(read("modules/island/SystemPanel.qml").match(/RunningView \{/g)).toHaveLength(2);
+  expect(read("modules/island/LauncherPanel.qml").match(/RunningView \{/g)).toHaveLength(1);
+  for (const f of ["modules/island/LauncherPanel.qml", "modules/island/LauncherSources.qml", "modules/island/RunningView.qml", "modules/island/RunningRow.qml"])
+    expect(read(f)).not.toContain("kuwai-procs");
 });
 
 test("the Agents panel doesn't repeat them, and never stops anything itself", () => {
   const src = read("modules/island/AgentsPanel.qml");
   expect(src).not.toContain('text: "All ports"');
-  expect(src).not.toContain("Ports.watch");
+  expect(src).not.toContain("Running.");
   expect(src).not.toContain("serverSubline");
   expect(src).not.toContain("stopServer");
   expect(src).not.toContain("Force stop");

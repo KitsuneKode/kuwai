@@ -17,14 +17,12 @@ ContextMenu {
     readonly property bool pinned: !!app && (Settings.launcherPins || []).includes(app.id)
     readonly property bool full: !!app && !pinned && host.installedPins.length >= 8
     readonly property bool vault: what.kind === "vault"
-    readonly property bool proc: what.kind === "proc"
     readonly property bool file: what.kind === "file"
     readonly property bool kura: what.kind === "kura"
     readonly property bool todo: what.kind === "todoDone" || what.kind === "todoReopen"
     readonly property string aim: LK.targetOf(subject)
     readonly property var copied: LK.copyOf(subject)
     readonly property bool boundHere: subject?.kind === "bind" || (subject?.kind === "action" && !!KeyBinds.byAid[Marks.actionAid(subject.action)])
-    readonly property bool endable: proc && what.end !== "none"
     target: row || host
     bounds: host
     title: vault ? "Bitwarden" : app?.name || what.name || ""
@@ -39,19 +37,10 @@ ContextMenu {
     onRowChanged: if (!row) close()
 
     ContextMenuItem {
-        visible: !rowMenu.proc || rowMenu.endable
         text: rowMenu.vault ? "Copy password" : rowMenu.dock && rowMenu.app ? "Open " + rowMenu.app.name : Modes.verbOf(rowMenu.what) || "Open"
-        glyph: rowMenu.what.kind === "todoDone" ? "\u{f012c}" : rowMenu.what.kind === "todoReopen" ? "\u{f054c}" : rowMenu.proc ? "\u{f0156}" : "\u{f03cc}"
+        glyph: rowMenu.what.kind === "todoDone" ? "\u{f012c}" : rowMenu.what.kind === "todoReopen" ? "\u{f054c}" : "\u{f03cc}"
         shortcut: Modes.commitOf(rowMenu.what) === "hold" ? "Hold ↵" : "↵"
         onTriggered: rowMenu.row?.activate()
-    }
-    ContextMenuItem {
-        visible: rowMenu.endable
-        text: "Force quit"
-        glyph: "\u{f0a7a}"
-        shortcut: "Hold Ctrl+↵"
-        variant: "destructive"
-        onTriggered: { rowMenu.host.current = rowMenu.row.index; rowMenu.host.holdForce = true; rowMenu.host.focusField(); }
     }
     ContextMenuItem { visible: rowMenu.vault; text: "Copy username"; shortcut: "Alt+↵"; onTriggered: rowMenu.host.runVault(rowMenu.what, false, true) }
     ContextMenuItem { visible: rowMenu.vault; text: "Copy code"; shortcut: "Ctrl+↵"; onTriggered: rowMenu.host.runVault(rowMenu.what, true, false) }

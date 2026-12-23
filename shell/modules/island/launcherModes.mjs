@@ -13,7 +13,7 @@ import { withKeys } from "../../services/rowKeys.mjs";
  * @typedef {{ id: ModeId, prefix: string, title: string, sub: string, glyph: string }} Mode
  * @typedef {"tap" | "hold" | "none"} CommitKind
  * @typedef {{ kind?: string, name?: string, fixed?: boolean, items?: any[], end?: string, onDisk?: boolean, pkg?: { installed?: boolean, aur?: boolean, flatpak?: boolean } }} Row
- * @typedef {{ query: string, row?: Row | null, onDock?: boolean, tips?: boolean, textScale?: number, tape?: boolean, numbers?: boolean, held?: boolean, last?: boolean }} HintContext
+ * @typedef {{ query: string, row?: Row | null, onDock?: boolean, tips?: boolean, textScale?: number, tape?: boolean, numbers?: boolean, held?: boolean, last?: boolean, opened?: boolean }} HintContext
  * @typedef {{ page: string, name: string, sub: string, also: string, glyph: string }} SettingsJump
  * @typedef {"emoji" | "symbols" | "glyphs"} PickerTab
  * @typedef {{ id: PickerTab, label: string, prefix: string }} PickerTabDef
@@ -27,7 +27,7 @@ export const MODES = Object.freeze({
     calc: { id: "calc", prefix: "= ", title: "Calculator", sub: "Math, units, currencies", glyph: "=" },
     emoji: { id: "emoji", prefix: ":", title: "Emoji", sub: "Emoji and symbols, by name or U+ code", glyph: "\u{f0785}" },
     glyph: { id: "glyph", prefix: ";", title: "Glyphs", sub: "Nerd Font symbols", glyph: "\u{f0f3c}" },
-    proc: { id: "proc", prefix: "!", title: "Processes", sub: "End a process or free a port (! 3000)", glyph: "\u{f0675}" },
+    proc: { id: "proc", prefix: "!", title: "Running", sub: "Stop an app, a server or a port (! 3000)", glyph: "\u{f0675}" },
     pkg: { id: "pkg", prefix: "+ ", title: "Packages", sub: "Search Arch, AUR and Flatpak (+ firefox)", glyph: "\u{f03d7}" },
     shell: { id: "shell", prefix: "$ ", title: "Shell", sub: "Run a command in a terminal ($ htop)", glyph: "$" },
     modes: { id: "modes", prefix: ">", title: "Modes", sub: "Every mode and action", glyph: ">" }
@@ -45,8 +45,8 @@ export const PICKER_TABS = Object.freeze([
 
 /** @type {ReadonlyArray<PowerMode>} */
 export const POWER = Object.freeze([
-    { id: "proc", name: "Kill process", words: "kill process end quit force task pkill" },
-    { id: "port", name: "Kill port", words: "kill port free listening" },
+    { id: "proc", name: "Stop an app or server", words: "kill process end quit force task pkill stop app server running" },
+    { id: "port", name: "Free a port", words: "kill port free listening stop server" },
     { id: "calc", name: "Calculator", words: "calc calculator math calculate convert units currency" },
     { id: "emoji", name: "Emoji & symbols", words: "emoji emoticon smiley symbols symbol unicode picker" },
     { id: "glyph", name: "Nerd Font glyphs", words: "glyph glyphs nerd font icons" },
@@ -105,7 +105,7 @@ export const VERBS = Object.freeze({
     bind: "Run", todoAdd: "Add", todoRetry: "Read again", todoDone: "Complete", todoReopen: "Reopen", todoSwitch: "Show",
     vault: "Copy", vaultUnlock: "Unlock", vaultRetry: "Read again", task: "Return", setting: "Open", agentModel: "Start",
     findpkg: "Search", app: "Open", window: "Switch to", action: "Run", calc: "Copy", mode: "Use",
-    emoji: "Type", glyph: "Type", symbol: "Type", file: "Open", kura: "Open", kuraAll: "Open", web: "Search", timer: "Start", pkg: "Install", proc: "End", shell: "Run"
+    emoji: "Type", glyph: "Type", symbol: "Type", file: "Open", kura: "Open", kuraAll: "Open", web: "Search", timer: "Start", pkg: "Install", shell: "Run"
 });
 
 /** @type {ReadonlyArray<SettingsJump>} */
@@ -183,7 +183,6 @@ export const GUARDED = "Quit Hyprland";
 export function commitOf(row) {
     if (!row || !row.kind) return "none";
     if (row.kind === "pkg") return row.pkg && row.pkg.installed ? "hold" : "tap";
-    if (row.kind === "proc") return row.end === "hold" ? "hold" : row.end === "none" ? "none" : "tap";
     if (row.kind === "header" || row.kind === "tips") return "none";
     return row.kind === "bind" && row.name === GUARDED ? "hold" : "tap";
 }
@@ -226,7 +225,7 @@ export function hints(ctx) {
     if (ctx.onDock) return [["←→", "App"], ["↵", "Open"], ["Alt+1–" + (row?.items?.length || 8), "Open one"], esc];
     const mode = modeOf(ctx.query);
     if (mode === "shell") return [["↵", "Run in terminal"], esc];
-    if (mode === "proc") return [commitOf(row) === "hold" ? ["Hold ↵", "End"] : ["↵", "End"], ["Hold Ctrl+↵", "Force quit"]].concat(big ? [] : [esc]);
+    if (mode === "proc") return [["↑↓", "Choose"], ctx.opened ? ["↵", "Stop"] : ["↵", "Open"], ["esc", ctx.opened ? "Back" : "Clear"]];
     if (mode === "pkg" && kind === "pkg") return [commitOf(row) === "hold" ? ["Hold ↵", verbOf(row)] : ["↵", verbOf(row)], esc];
     if (mode === "calc" && kind === "calc") return [["↵", "Copy"], ["Ctrl+↵", "Pin"]].concat(ctx.tape ? [["↑", "Recall"]] : []).concat(big ? [] : [esc]);
     if (ctx.tips) return [["Tab", "Try one"], ["↵", "Fill in"], esc];
@@ -254,7 +253,6 @@ export function spokenOf(ctx) {
         const choices = rows.filter(picks);
         const verb = verbOf(row).toLowerCase();
         const how = row.kind === "vault" ? "Enter for password, Alt Enter for username, Control Enter for code"
-            : row.kind === "proc" && row.end === "none" ? "locked"
             : commitOf(row) === "hold" && verb ? "hold Enter to " + verb
             : row.kind?.startsWith("todo") && verb ? "Enter to " + verb : "";
         return [row.name, row.sub, how, (choices.indexOf(row) + 1) + " of " + choices.length].filter(Boolean).join(", ");
@@ -338,7 +336,6 @@ export function rowKeyOf(r) {
         : k === "tips" ? r.name
         : k === "web" ? r.url
         : k === "pkg" ? r.pkg && ((r.pkg.flatpak ? "flatpak:" + r.pkg.id : r.pkg.aur ? "aur:" : "") + r.pkg.name)
-        : k === "proc" ? r.proc && r.proc.pid
         : k === "emoji" || k === "glyph" || k === "symbol" ? r.ch
         : k === "setting" ? r.page
         : k === "bind" ? r.aid

@@ -1,7 +1,7 @@
 {
   "totals": {
     "unnamed_interactive": 0,
-    "adhoc_keys": 315
+    "adhoc_keys": 310
   },
   "files": {
     "shell-auth/components/RaisedButton.qml": {
@@ -124,9 +124,6 @@
     "shell/modules/island/AccountPicture.qml": {
       "adhoc_keys": 2
     },
-    "shell/modules/island/ActivityView.qml": {
-      "adhoc_keys": 2
-    },
     "shell/modules/island/AgentStack.qml": {
       "adhoc_keys": 1
     },
@@ -202,9 +199,6 @@
     "shell/modules/island/PackagesView.qml": {
       "adhoc_keys": 3
     },
-    "shell/modules/island/PortsView.qml": {
-      "adhoc_keys": 5
-    },
     "shell/modules/island/PowerCard.qml": {
       "adhoc_keys": 1
     },
@@ -224,6 +218,12 @@
       "adhoc_keys": 3
     },
     "shell/modules/island/ReviewFiles.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/island/RunningRow.qml": {
+      "adhoc_keys": 1
+    },
+    "shell/modules/island/RunningView.qml": {
       "adhoc_keys": 1
     },
     "shell/modules/island/ScreenTimeView.qml": {

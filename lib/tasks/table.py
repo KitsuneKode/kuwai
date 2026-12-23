@@ -139,6 +139,14 @@ def uptime(root="/proc"):
         return 0.0
 
 
+def ram(root="/proc"):
+    """How much memory the machine has, in bytes (0 when it can't be read)."""
+    try:
+        return int(read(root + "/meminfo").split("MemTotal:")[1].split()[0]) * 1024
+    except (OSError, ValueError, IndexError):
+        return 0
+
+
 def held(root, pid, rss):
     """(bytes that can't be dropped, bytes swapped out). A shared page is split between those who share it. A process
     that won't show its map (another user's) counts its resident pages, and no swap."""

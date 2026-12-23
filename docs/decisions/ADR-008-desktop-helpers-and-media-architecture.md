@@ -81,26 +81,25 @@ solve concrete desktop failure modes:
    - `bin/kuwai-spend` + `lib/spend.mjs` read agent logs incrementally by byte
      offset in 8 MB chunks (skipping >64 MB lines), keeping 35 days and
      deduplicating Claude's multi-block assistant entries by message ID.
-   - `bin/kuwai-procs` samples `/proc` over 0.6 s with a 10% CPU busy threshold
-     and restricts full-cmdline matching to 4+ character queries.
-   - `bin/kuwai-activity` streams one JSON line a second while the System
-     panel's Activity tab is open (`setpriv --pdeathsig KILL`, nothing runs
-     when it is closed): app units (`app-*.scope`, `app-*.service`, the
-     shell's `run-*.service`, scopes an app made for its children such as
-     `kitty-PID-N.scope` and T3 Code's agent scopes) and the programs the
-     compositor started into the login session, each with what it started.
-     A group whose main process another group started is counted in that
-     one (a terminal's shells, an editor's agents); the compositor and its
-     session processes are one protected row. CPU comes from the cgroup's
-     `cpu.stat` `usage_usec` deltas (a session program: its processes' clock
-     ticks), memory every 5 s as Pss_Anon + Pss_Shmem summed (what can't be
-     dropped: mapped files are page cache, counted as available) with
-     SwapPss beside it. `kuwai-activity --by-app` is the Overview's memory
-     by app from the same groups, services included, one per name.
-     `kuwai-procs --end-unit UNIT [--force]` signals every process of one
-     unit through pidfds and refuses a unit holding the session, a portal,
-     a key or login agent, kuwai itself or the launcher that asked; a
-     session program is stopped by its main process (`--end PID --start`).
+   - `bin/kuwai-activity` streams one JSON line a second while System's
+     Activity or Ports tab or the launcher's `!` is open (`setpriv --pdeathsig
+     KILL`; nothing runs when they are closed). One reader (`lib/tasks/`) makes
+     every row: app units (`app-*.scope`, `app-*.service`, the shell's
+     `run-*.service`, scopes an app made for its children), the programs the
+     compositor started into the login session, servers taken out of the
+     terminal or agent they were started in, containers, your own services,
+     and what listens without belonging to you. A group whose main process
+     another group started is counted in that one. CPU comes from the cgroup's
+     `cpu.stat` deltas (a session program: its processes' clock ticks), memory
+     every 5 s as Pss_Anon + Pss_Shmem summed with SwapPss beside it (mapped
+     files are page cache, counted as available). `--by-app` is the Overview's
+     memory by app from the same groups, one per name.
+   - `bin/kuwai-procs --stop KEY` finds that row again for itself and refuses
+     what holds the session, the compositor, a portal, a key agent, kuwai or
+     another user's program. It pins each process by pidfd and compares its
+     start time before every signal, asks a service or container's keeper
+     instead of signalling its processes, and watches afterwards whether it
+     came back. One JSON line a step; "force" on its stdin forces.
    - `bin/kuwai-rehearse` + `lib/rehearse/` enforce WCAG 2.2 minimum target
      size (24 px) and contrast (4.5:1 normal, 3:1 large); `bin/kuwai-ui-test`
      runs offscreen scenes in isolated net/home namespaces with real

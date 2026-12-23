@@ -11,7 +11,7 @@ Item {
     readonly property bool quick: !host.hands.choosing && host.mode === "search" && !host.todoMode && !host.kuraOnly
         && (!result || result.kind === "findpkg" || (result.kind === "mode" && result.prefix === ">"))
     readonly property bool actionable: quick || !host.hands.choosing && !!result && (["app","dock","window","action","task","setting","bind","shell","emoji","glyph","symbol","file","kura","todoDone","todoReopen","todoRetry","web","note"].includes(result.kind)
-        || result.kind === "vault" || (result.kind === "proc" && result.end !== "none") || (result.kind === "calc" && result.name !== "…"))
+        || result.kind === "vault" || (result.kind === "calc" && result.name !== "…"))
     implicitHeight: Math.max(Theme.controlMin, Theme.sp(24))
 
     function openQuick() { quickMenu.popup(); }

@@ -12,8 +12,8 @@ describe("Agents panel", () => {
     expect(panel).not.toContain("portsCard");
     expect(panel).not.toContain("local server");
     expect(panel).not.toContain('"All ports"');
-    expect(panel).not.toMatch(/\bPorts\./);
-    expect(read("modules/island/PortsView.qml")).toContain("Ports.openUrl");
+    expect(panel).not.toMatch(/\bRunning\./);
+    expect(read("modules/island/RunningDetail.qml")).toContain("Running.openPort");
   });
   test("Usage at the foot only outside the strip, where it isn't already a tab", () => {
     expect(panel).toContain("readonly property bool usage: !ap.inStrip");
