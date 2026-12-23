@@ -1,0 +1,322 @@
+#!/usr/bin/env python3
+"""Guided post-login setup for optional steps left after installation.
+
+  kuwai setup                  offer each pending step (yes/no)
+  kuwai setup --status         show what is done and what is still available
+  kuwai setup --dry-run        show what each pending step would run
+  kuwai setup --only a,b       only run selected steps (login-screen, system-tuning, feeds, wallpaper)
+  kuwai setup --yes            accept every available pending step without prompting
+  kuwai setup --json           machine-readable status (changes nothing)
+"""
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+BIN = ROOT / "bin"
+LIB = ROOT / "lib"
+
+STEPS = ("login-screen", "system-tuning", "feeds", "wallpaper")
+
+
+def xdg_config():
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+
+
+def xdg_state():
+    return Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
+
+
+def sysroot():
+    return os.environ.get("KUWAI_SYSROOT", "")
+
+
+def release_lib():
+    return Path(sysroot() + "/usr/local/lib/kuwai") if sysroot() else Path("/usr/local/lib/kuwai")
+
+
+def platform():
+    try:
+        r = subprocess.run(
+            ["sh", "-c", '. "$1"; kuwai_platform', "sh", str(LIB / "platform.sh")],
+            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=5,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return "arch"
+    return r.stdout.strip() or "arch"
+
+
+def hyde_here():
+    home = Path.home()
+    return (home / ".local/lib/hyde/globalcontrol.sh").is_file()
+
+
+def read_collect(name):
+    path = xdg_config() / "kuwai/collect.conf"
+    if not path.is_file():
+        return ""
+    value = ""
+    try:
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            if line.startswith(name + "="):
+                value = line.split("=", 1)[1].strip()
+    except OSError:
+        return ""
+    return value
+
+
+def gmail_configured():
+    path = xdg_config() / "kuwai/feeds.json"
+    if not path.is_file():
+        return False
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if not isinstance(data, dict):
+        return False
+    gmail = data.get("gmail")
+    if isinstance(gmail, dict):
+        return bool(gmail.get("address") or gmail.get("user"))
+    return bool(gmail)
+
+
+def run_quiet(argv, timeout=15):
+    try:
+        return subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def root_cmd(script, *args):
+    cmd = [str(script), *args]
+    if sysroot() or os.geteuid() == 0:
+        return cmd
+    return ["sudo", *cmd]
+
+
+def check_login_screen():
+    title = "Login screen"
+    summary = "Use kuwai's greetd login screen at boot (reversible with --undo)."
+    if platform() == "omarchy":
+        return {"id": "login-screen", "title": title, "summary": summary, "state": "skipped",
+                "reason": "managed by your system", "needs_root": False, "needs": "Nothing to do on this system.", "command": []}
+    greeter_dir = Path(os.environ.get("KUWAI_GREETER_DIR") or (sysroot() + "/var/lib/kuwai-greeter" if sysroot() else "/var/lib/kuwai-greeter"))
+    if greeter_dir.is_dir() and any((greeter_dir / f).exists() for f in ("greeter.qml", "shell.qml", "manifest.json", "original")):
+        return {"id": "login-screen", "title": title, "summary": summary, "state": "done",
+                "reason": "already installed", "needs_root": True, "needs": "Already installed.", "command": []}
+    installer = release_lib() / "current/greeter/install"
+    if not os.access(installer, os.X_OK):
+        return {"id": "login-screen", "title": title, "summary": summary, "state": "unavailable",
+                "reason": "needs root's verified copy of kuwai first (run: kuwai setup --system)",
+                "needs_root": True, "needs": "Administrator password (sudo) and root's verified copy of kuwai.", "command": []}
+    return {"id": "login-screen", "title": title, "summary": summary, "state": "pending",
+            "reason": "not installed yet", "needs_root": True,
+            "needs": "Administrator password (sudo) once. Replaces the display manager and saves a receipt for --undo.",
+            "command": root_cmd(installer)}
+
+
+def parse_tune_list(text):
+    rows = {}
+    for line in text.splitlines():
+        parts = line.split()
+        if len(parts) >= 3:
+            rows[parts[0]] = (parts[1], parts[2])
+    pending = []
+    zswap_done = rows.get("zswap", ("", ""))[1] == "installed"
+    for name, (applies, state) in rows.items():
+        if applies != "applies":
+            continue
+        if name == "zram" and zswap_done:
+            continue
+        if state != "installed":
+            pending.append(name)
+    return rows, pending
+
+
+def check_system_tuning():
+    title = "System tuning"
+    summary = "Apply kuwai's boot, memory, power, and network tuning for this machine (reversible with --undo)."
+    if platform() == "omarchy":
+        return {"id": "system-tuning", "title": title, "summary": summary, "state": "skipped",
+                "reason": "managed by your system", "needs_root": False, "needs": "Nothing to do on this system.", "command": []}
+    installer = release_lib() / "current/system/tune/install"
+    probe = installer if os.access(installer, os.X_OK) else ROOT / "system/tune/install"
+    if os.access(probe, os.X_OK):
+        list_cmd = [str(probe), "--list"]
+        if sysroot():
+            list_cmd += ["--root", sysroot()]
+        res = run_quiet(list_cmd, timeout=15)
+        if res and res.returncode == 0:
+            rows, pending = parse_tune_list(res.stdout)
+            if rows and not pending:
+                return {"id": "system-tuning", "title": title, "summary": summary, "state": "done",
+                        "reason": "all applicable parts are installed", "needs_root": True, "needs": "Already installed.", "command": []}
+    if not os.access(installer, os.X_OK):
+        return {"id": "system-tuning", "title": title, "summary": summary, "state": "unavailable",
+                "reason": "needs root's verified copy of kuwai first (run: kuwai setup --system)",
+                "needs_root": True, "needs": "Administrator password (sudo) and root's verified copy of kuwai.", "command": []}
+    cmd = root_cmd(installer)
+    if sysroot():
+        cmd += ["--root", sysroot()]
+    return {"id": "system-tuning", "title": title, "summary": summary, "state": "pending",
+            "reason": "not installed yet", "needs_root": True,
+            "needs": "Administrator password (sudo) once. Writes system drop-ins that --undo removes.",
+            "command": cmd}
+
+
+def check_feeds():
+    title = "Feeds (GitHub and Gmail)"
+    summary = "Turn on background notifications for GitHub and optionally Gmail."
+    on = read_collect("feeds") == "on"
+    if on:
+        return {"id": "feeds", "title": title, "summary": summary, "state": "done",
+                "reason": "feeds are enabled (kuwai collect feeds)", "needs_root": False,
+                "needs": "Already enabled.", "command": []}
+    return {"id": "feeds", "title": title, "summary": summary, "state": "pending",
+            "reason": "currently off", "needs_root": False,
+            "needs": "No administrator password needed. Uses your gh login for GitHub; Gmail asks for an app password saved in your keyring.",
+            "command": [str(BIN / "kuwai-ctl"), "collect", "feeds", "on"]}
+
+
+def has_wallpaper():
+    if hyde_here():
+        return True
+    state = xdg_state() / "kuwai"
+    for candidate in (state / "wallpaper", state / "look/current/wallpaper"):
+        if candidate.exists():
+            return True
+    return False
+
+
+def check_wallpaper():
+    title = "Wallpaper and theme"
+    summary = "Set kuwai Night's default wallpaper and matching palette."
+    if has_wallpaper():
+        return {"id": "wallpaper", "title": title, "summary": summary, "state": "done",
+                "reason": "a wallpaper is already set", "needs_root": False,
+                "needs": "Already set.", "command": []}
+    return {"id": "wallpaper", "title": title, "summary": summary, "state": "pending",
+            "reason": "no wallpaper set yet", "needs_root": False,
+            "needs": "No administrator password needed. Uses kuwai's built-in theme and downloads kuwai Night's verified wallpaper if needed.",
+            "command": [str(BIN / "kuwai-look"), "theme", "kuwai-night"]}
+
+
+CHECKERS = {
+    "login-screen": check_login_screen,
+    "system-tuning": check_system_tuning,
+    "feeds": check_feeds,
+    "wallpaper": check_wallpaper,
+}
+
+
+def ask(prompt, auto_yes=False):
+    if auto_yes:
+        return True
+    if not sys.stdin.isatty():
+        return False
+    try:
+        reply = input(f"  {prompt} [y/N] ").strip().lower()
+    except (EOFError, KeyboardInterrupt):
+        print()
+        return False
+    return reply in ("y", "yes")
+
+
+def run_step(step, dry_run=False, auto_yes=False):
+    cmd = step["command"]
+    if not cmd:
+        return 0
+    if dry_run:
+        print("  would run:", " ".join(cmd))
+        return 0
+    rc = subprocess.run(cmd).returncode
+    if rc != 0:
+        print(f"  ✗ {step['title']} did not finish (exit {rc}).", file=sys.stderr)
+        return rc
+    print(f"  ✓ {step['title']} done.")
+    if step["id"] == "feeds":
+        if not shutil.which("gh"):
+            print("  • GitHub CLI (gh) is not installed yet; install github-cli and run gh auth login for GitHub feeds.")
+        else:
+            auth = run_quiet(["gh", "auth", "status"], timeout=5)
+            if not auth or auth.returncode != 0:
+                print("  • Run gh auth login when you are ready for GitHub notifications.")
+        if not gmail_configured() and sys.stdin.isatty() and not auto_yes:
+            print("  Gmail needs an app password stored in your keyring (no administrator password needed).")
+            if ask("Set up Gmail notifications now?", auto_yes=False):
+                subprocess.run([str(BIN / "kuwai-feeds"), "gmail-setup"])
+    return 0
+
+
+def parse_args(argv):
+    parser = argparse.ArgumentParser(prog="kuwai setup", description="Finish optional kuwai setup after first login.")
+    parser.add_argument("--status", action="store_true", help="show what is done and what is still available")
+    parser.add_argument("--json", action="store_true", help="print status as JSON and exit")
+    parser.add_argument("--dry-run", action="store_true", help="show what each pending step would run without changing anything")
+    parser.add_argument("--yes", "-y", action="store_true", help="run all available pending steps without asking")
+    parser.add_argument("--only", default="", help="comma-separated list of steps: " + ", ".join(STEPS))
+    return parser.parse_args(argv)
+
+
+def main(argv=None):
+    args = parse_args(sys.argv[1:] if argv is None else argv)
+    selected = list(STEPS)
+    if args.only:
+        selected = [s.strip() for s in args.only.split(",") if s.strip()]
+        bad = [s for s in selected if s not in CHECKERS]
+        if bad:
+            print(f"kuwai setup: unknown step {', '.join(bad)} (expected: {', '.join(STEPS)})", file=sys.stderr)
+            return 2
+
+    items = [CHECKERS[s]() for s in selected]
+    if args.json:
+        print(json.dumps({"steps": items}, indent=2))
+        return 0
+
+    if args.status:
+        for item in items:
+            mark = {"done": "✓", "pending": "•", "unavailable": "–", "skipped": "–"}[item["state"]]
+            root_tag = " [sudo]" if item["needs_root"] and item["state"] == "pending" else ""
+            print(f"  {mark} {item['title']}{root_tag}: {item['reason']}")
+        return 0
+
+    pending = [i for i in items if i["state"] == "pending"]
+    for item in items:
+        if item["state"] == "done":
+            print(f"✓ {item['title']}: {item['reason']} (skipped)")
+        elif item["state"] in ("skipped", "unavailable"):
+            print(f"– {item['title']}: {item['reason']}")
+
+    if not pending:
+        print("\nEverything offered here is already set up or not needed on this machine.")
+        return 0
+
+    interactive = sys.stdin.isatty() or args.yes or args.dry_run
+    failures = 0
+    for item in pending:
+        print(f"\n{item['title']}")
+        print(f"  {item['summary']}")
+        print(f"  Needs: {item['needs']}")
+        if args.dry_run:
+            run_step(item, dry_run=True, auto_yes=False)
+            continue
+        if not interactive:
+            print("  Skipped (no terminal to ask; rerun interactively or pass --yes).")
+            continue
+        question = f"Set up {item['title'].lower()}?" + (" (will ask for sudo)" if item["needs_root"] else "")
+        if ask(question, auto_yes=args.yes):
+            if run_step(item, dry_run=False, auto_yes=args.yes) != 0:
+                failures += 1
+        else:
+            print("  Skipped.")
+
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

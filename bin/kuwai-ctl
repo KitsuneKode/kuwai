@@ -39,7 +39,8 @@ Control the running kuwai.
   kuwai update-self          update stable to origin's newest release tag (signed by a key in release-signers, every file the
                              signed one; a tag that moves is refused; --ref REF follows another on purpose, unchecked),
                              validate, migrate, restart
-  kuwai setup [--system] …   install a signed release, checked before anything in it runs (bin/kuwai-setup; --system: root's copy only)
+  kuwai setup [--status|--dry-run|--only STEP]  finish optional setup after login (login screen, system tuning, feeds, wallpaper);
+                             --system/--tag/… runs bin/kuwai-setup to install or sync a signed release
   kuwai version              the version, the commit stable runs, and the channel
   kuwai preview [stage|on|off|status]   freeze this build, try it for this session, or restore Stable
   kuwai release vX.Y.Z       tag main's HEAD as a release: git tag -s with your OpenPGP key in release-signers
@@ -588,7 +589,15 @@ PY
         if [ "$(cat "$STATE_DIR/channel" 2>/dev/null)" = stable ]; then
             switch_to "$STABLE"
         fi ;;
-    setup)         shift; exec "$KUWAI/bin/kuwai-setup" "$@" ;;
+    setup)
+        shift
+        for _a in "$@"; do
+            case "$_a" in
+                --system|--tag|--source|--preview|--verify-only|--prepare-sync|--deps|--uninstall|--doctor|--print-missing|--clipboard|--no-clipboard|--feeds|--no-feeds|--no-services|--separate-session|--release)
+                    exec "$KUWAI/bin/kuwai-setup" "$@" ;;
+            esac
+        done
+        exec /usr/bin/python3 -I "$KUWAI/bin/kuwai-post-setup" "$@" ;;
     release)
         v=${2:-}
         [[ $v =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "usage: kuwai release vX.Y.Z" >&2; exit 2; }
