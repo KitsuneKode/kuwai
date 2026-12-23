@@ -319,26 +319,19 @@ Column {
                     readonly property real headroom: Math.max(Theme.sp(18), peakLbl.implicitHeight + Theme.s1)
                     activeFocusOnTab: slots.length > 0
                     onActiveFocusChanged: if (!activeFocus) hot = -1
-                    Keys.onLeftPressed: e => {
-                        Island.noteKey();
-                        if (!slots.length) return;
-                        hot = hot <= 0 ? slots.length - 1 : hot - 1;
-                        e.accepted = true;
-                    }
-                    Keys.onRightPressed: e => {
-                        Island.noteKey();
-                        if (!slots.length) return;
-                        hot = hot < 0 || hot >= slots.length - 1 ? 0 : hot + 1;
-                        e.accepted = true;
-                    }
-                    Keys.onEscapePressed: e => {
-                        Island.noteKey();
-                        if (hot >= 0) { hot = -1; e.accepted = true; }
+                    property ListKeys keys: ListKeys {
+                        axis: "horizontal"
+                        activate: false
+                        leaves: true
+                        recoverOnShrink: false
+                        count: chart.slots.length
+                        current: chart.hot
+                        onMoved: i => chart.hot = i
                     }
                     Keys.onPressed: e => {
-                        if (!slots.length || (e.key !== Qt.Key_Home && e.key !== Qt.Key_End)) return;
                         Island.noteKey();
-                        hot = e.key === Qt.Key_Home ? 0 : slots.length - 1;
+                        if (e.key === Qt.Key_Escape && hot >= 0) hot = -1;
+                        else if (!keys.handle(e)) return;
                         e.accepted = true;
                     }
                     Rectangle {

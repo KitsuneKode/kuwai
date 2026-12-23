@@ -16,6 +16,7 @@ import qs.services
 import "../../services/usage.mjs" as Usage
 import "../../services/spendreport.mjs" as SR
 import qs.components.ui as Ui
+import "../../services/keynav.mjs" as Nav
 
 FocusScope {
     id: usage
@@ -80,18 +81,13 @@ FocusScope {
             e.accepted = true;
             return;
         }
-        if (!limitsView && (e.key === Qt.Key_Left || e.key === Qt.Key_Right)) {
-            spendView.step(e.key === Qt.Key_Left ? -1 : 1);
-            e.accepted = true;
-            return;
-        }
-        const back = e.key === Qt.Key_Left || e.key === Qt.Key_BracketLeft;
-        if (back || e.key === Qt.Key_Right || e.key === Qt.Key_BracketRight) {
-            const i = tabs.findIndex(t => t.id === tab);
-            tab = tabs[(i + (back ? tabs.length - 1 : 1)) % tabs.length].id;
-            e.accepted = true;
-        }
+        const step = Nav.bracketStep(e.key, e.modifiers, false);
+        if (!step) return;
+        if (limitsView) tab = tabs[Nav.cycleIndex(tabs.findIndex(t => t.id === tab), tabs.length, step)].id;
+        else spendView.step(step === "previous" ? -1 : 1);
+        e.accepted = true;
     }
+    readonly property var keyMap: ({ more: [{ k: ["[", "]"], t: limitsView ? "Previous, next provider" : "Previous, next period" }, { k: ["Ctrl", "Tab"], t: "Limits, Spend, Tokens" }] })
 
     // ── The model: one group per provider ────────────────────────────────
     // rank: 2 out, 1 near the line, 0 fine. One section per account.
@@ -228,6 +224,7 @@ FocusScope {
         }
 
         Flow {
+            property KeyGroup keyGroup: KeyGroup {}
             id: tabsRow
             visible: usage.limitsView && usage.hasTabs
             width: parent.width
@@ -286,9 +283,6 @@ FocusScope {
                     }
                     FocusRing { cornerRadius: parent.radius }
                     activeFocusOnTab: visible
-                    Keys.onReturnPressed: usage.tab = tb.modelData.id
-                    Keys.onEnterPressed: usage.tab = tb.modelData.id
-                    Keys.onSpacePressed: usage.tab = tb.modelData.id
                     Accessible.role: Accessible.PageTab
                     Accessible.name: tb.modelData.label
                     Accessible.description: tb.modelData.rank === 2 ? "Out" : tb.modelData.rank >= 1.5 ? "Near its limit" : ""
@@ -630,9 +624,6 @@ FocusScope {
                                 width: parent.width
                                 height: Math.max(Theme.sp(24), spToday.implicitHeight)
                                 activeFocusOnTab: true
-                                Keys.onSpacePressed: usage.view = "spend"
-                                Keys.onReturnPressed: usage.view = "spend"
-                                Keys.onEnterPressed: usage.view = "spend"
                                 FocusRing { cornerRadius: Theme.r1 }
                                 Rectangle {
                                     anchors { fill: parent; leftMargin: -Theme.s2; rightMargin: -Theme.s2; topMargin: -Theme.s1; bottomMargin: -Theme.s1 }
