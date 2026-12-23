@@ -117,12 +117,12 @@ Singleton {
             if (previous[key] === "working" || Date.now() - delivered[key].at > 15000) delete delivered[key];
         if (away || !Moments.armed || desktopPinned || Settings.bar !== "island" || Settings.islandTucked) return;
         for (const x of changes.next) {
-            if (!claim(x.key, x.state)) continue;
-            const needs = x.state === "needs", failed = x.state === "error";
+            if (!A.oursToSay(x, Moments.splitOwnsNeeds) || inFront(x) || !claim(x.key, x.state)) continue;
+            const needs = x.state === "needs", failed = x.state === "error", spent = x.state === "limited";
             const label = Kittymux.agentLabel(x.agent);
             Moments.show({ kind: "agent", glyph: "robot", image: AgentArt.mark(x.agent), label,
-                value: needs ? "Needs you" : failed ? "Failed" : "Finished", ring: -1,
-                tone: needs ? Theme.orange : failed ? Theme.red : Theme.green, asks: needs,
+                value: needs ? "Needs you" : failed ? "Failed" : spent ? "Hit a limit" : "Finished", ring: -1,
+                tone: needs || spent ? Theme.orange : failed ? Theme.red : Theme.green, asks: needs,
                 go: () => { if (!root.go(x)) Island.open("agents", "", "pointer"); } }, Theme.markNewsMs);
         }
     }
@@ -184,11 +184,18 @@ Singleton {
     function stateGlyph(key) { return A.stateGlyph(key); }
     function backIn(at) { return A.until(at, Date.now()); }
 
-    function focusDesktop(it) {
+    function windowOf(it) {
         const raw = String((it && (it.windowClass || it.window_class)) || "");
         const names = raw.replace(/^\^\(?/, "").replace(/\)?\$$/, "").replace(/\\/g, "").split("|").filter(n => n);
         const windows = Hyprland.toplevels.values.filter(t => t.lastIpcObject).map(t => t.lastIpcObject);
-        const address = A.terminalAddress(windows, it.ancestors || it.hook?.ancestors || [], names);
+        return A.terminalAddress(windows, it.ancestors || it.hook?.ancestors || [], names);
+    }
+    function inFront(it) {
+        const here = String(Hyprland.activeToplevel?.address || "").replace(/^0x/, "");
+        return here !== "" && windowOf(it).replace(/^0x/, "") === here;
+    }
+    function focusDesktop(it) {
+        const address = windowOf(it);
         if (!/^0x[0-9a-fA-F]+$/.test(address)) return false;
         Island.closeSpecial();
         Hyprland.dispatch("hl.dsp.focus({window = [[address:" + address + "]]})");

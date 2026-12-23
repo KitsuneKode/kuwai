@@ -141,7 +141,7 @@ def first_str(data: dict[str, Any], *keys: str) -> str:
 
 
 def clean_line(text: str, limit: int = 120) -> str:
-    s = re.sub(r"\s+", " ", text or "").strip()
+    s = re.sub(r"[\s\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]+", " ", text or "").strip()
     return (s[: limit - 1] + "…") if len(s) > limit else s
 
 

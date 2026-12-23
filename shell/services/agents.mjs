@@ -134,6 +134,14 @@ function stateOfItem(it) {
 }
 
 /**
+ * A pane that went on working, or finished, after its hook asked: the ask was answered there.
+ * @param {{ it: Item } | undefined} pane @param {{ it: Item }} hook
+ */
+function answeredIn(pane, hook) {
+    return !!pane && (pane.it.rank === WORKING || pane.it.stateKey === "done") && pane.it.t > hook.it.t + 1000;
+}
+
+/**
  * Every real agent session once. A hook session inside a kitty pane (the
  * pane it names; a folder in common is not the same session), a thread T3
  * lists twice, a pane kittymux lists twice: one session, whose state is the
@@ -157,7 +165,8 @@ export function sessions(panes, threads, desktop, opts) {
         by[x.id].push(x);
     }
     return order.map(id => {
-        const group = by[id];
+        const pane0 = by[id].find(x => x.it.src === "kitty");
+        const group = by[id].filter(x => x.it.src !== "desktop" || x.it.rank !== WANTS || !answeredIn(pane0, x));
         const lead = group.slice().sort((a, b) => LEAD[a.it.src] - LEAD[b.it.src])[0];
         const hot = group.slice().sort((a, b) => STATES.indexOf(stateOfItem(a.it)) - STATES.indexOf(stateOfItem(b.it))
             || LEAD[a.it.src] - LEAD[b.it.src])[0];
@@ -462,9 +471,18 @@ export function transitions(previous, list, since) {
     for (const x of list) {
         current[x.key] = x.state;
         if (previous[x.key] === x.state || (!previous[x.key] && x.t < since)) continue;
-        if (["needs", "error", "done"].includes(x.state)) next.push(x);
+        if (["needs", "error", "limited", "done"].includes(x.state)) next.push(x);
     }
     return { current, next };
+}
+
+/**
+ * Whether kuwai itself says this change: kittymux speaks for its panes and T3 Code for its threads, so only a session
+ * its hook alone reports is left. While the capsule beside the island shows asks and finishes, a failure is all that is said here.
+ * @param {Session} x @param {boolean} capsule
+ */
+export function oursToSay(x, capsule) {
+    return !!x.hook && !x.pane && !x.t3 && (!capsule || x.state === "error");
 }
 
 /** @param {any[]} windows @param {number[]} ancestors @param {string[]} classes */

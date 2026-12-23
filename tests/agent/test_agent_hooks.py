@@ -339,4 +339,4 @@ def test_words_in_an_event_are_shown_and_never_obeyed(tmp_path):
     row, = hook_list(tmp_path)
     assert (row["state"], row["ask"]) == ("waiting", "approval")
     assert "\n" not in row["question"] and "\x1b" not in row["question"]
-    assert not (tmp_path / "pwned").exists() and sorted(p.name for p in (tmp_path / "state/kuwai/desktop-agents").iterdir()) == ["claude-x.json"]
+    assert not (tmp_path / "pwned").exists() and sorted(p.name for p in (tmp_path / "state/kuwai/desktop-agents").iterdir()) == ["claude--x.json"]

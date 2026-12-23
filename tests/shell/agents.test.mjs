@@ -283,3 +283,23 @@ test("fleet identity, exact remaining context and unambiguous quota", async () =
   expect(fleetHint({location, win: 1200, ctx: 250})).toContain("950 context tokens left");
   expect(locationOf(item, [...windows, {...windows[0], account: {key: "ann"}}], now).quota).toBeNull();
 });
+
+test("one voice per event: kittymux for its panes, T3 for its threads, kuwai for the rest", async () => {
+  const { oursToSay } = await import("../../shell/services/agents.mjs");
+  const ask = desktop({ state: "waiting", ask: "approval" });
+  const [alone] = sessions([], [], [ask]);
+  const [inPane] = sessions([pane({ key: "w1.1", state: "working" })], [], [desktop({ pane: "w1.1", state: "waiting" })]);
+  const [inThread] = sessions([], [thread({ thread: "t" })], []);
+  expect([alone, inPane, inThread].map(x => oursToSay(x, false))).toEqual([true, false, false]);
+  expect(oursToSay(alone, true)).toBe(false);
+  for (const state of ["done", "limited", "failed"])
+    expect(oursToSay(sessions([], [], [desktop({ state })])[0], true)).toBe(state === "failed");
+});
+
+test("an ask answered in the pane is over even when its hook hasn't said so", () => {
+  const at = (state, since, hookSince) => sessions([pane({ key: "w1.1", state, working: state === "working", since })], [], [desktop({ pane: "w1.1", state: "waiting", since: hookSince })])[0].state;
+  expect(at("working", 100, 200)).toBe("needs");
+  expect(at("working", 300, 200)).toBe("working");
+  expect(at("done", 300, 200)).toBe("done");
+  expect(at("idle", 300, 200)).toBe("needs");
+});
