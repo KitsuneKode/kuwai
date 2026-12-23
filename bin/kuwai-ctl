@@ -225,6 +225,17 @@ undo_release() {
     fi
     return 0
 }
+restore_update() {
+    local undone=1
+    undo_migrations "$1" || undone=0
+    undo_release "$1" "$2" || return 1
+    git -C "$STABLE" diff --quiet "$3" HEAD -- systemd || systemctl --user daemon-reload 2>/dev/null
+    if [ "$undone" = 0 ]; then
+        echo "kuwai: the previous release is back but some settings could not be restored. Review the migration error above before restarting." >&2
+        return 1
+    fi
+    return 0
+}
 switch_to() {
     hyprctl reload >/dev/null 2>&1
     sleep 0.5
@@ -628,8 +639,7 @@ PY
         git -C "$STABLE" merge --ff-only --quiet "$target" || { echo "kuwai: cannot fast-forward stable to $ref" >&2; exit 1; }
         git -C "$STABLE" branch -f stable-prev "$prev" 2>/dev/null || true
         if ! "$STABLE/bin/kuwai-migrations"; then
-            undo_migrations "$prev"
-            undo_release "$prev" "$old_prev" || exit 1
+            restore_update "$prev" "$old_prev" "$target" || exit 1
             echo "kuwai: migration failed; rolled back to $prev. Keep using this version and check the migration error above before retrying." >&2
             exit 1
         fi
@@ -646,8 +656,7 @@ PY
             KUWAI_ERRS_BEFORE=$(hyprctl configerrors 2>/dev/null)
             if ! ( switch_to "$STABLE" ); then
                 unset KUWAI_ERRS_BEFORE
-                undo_migrations "$prev"
-                undo_release "$prev" "$old_prev" || exit 1
+                restore_update "$prev" "$old_prev" "$target" || exit 1
                 if ( switch_to "$STABLE" ); then
                     echo "kuwai: new shell failed to start; rolled back to $prev. Keep using the restored desktop and check kuwai logs." >&2
                 else

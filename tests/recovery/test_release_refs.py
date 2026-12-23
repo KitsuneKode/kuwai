@@ -411,3 +411,58 @@ def test_failed_signed_upgrade_restores_previous_checkout(tmp_path, release_keys
     assert git(stable, "rev-parse", "HEAD") == a
     assert not (stable / "hypr/extra.lua").exists()
     assert not git(stable, "status", "--porcelain")
+
+
+def test_connection_lost_after_listing_tags_keeps_the_checkout(tmp_path):
+    env, dev, stable, a, b = make_world(tmp_path)
+    git(dev, "remote", "add", "origin", str(dev))
+    git(dev, "tag", "v1.0.0", b)
+    shim = tmp_path / "stubs/git"
+    shim.write_text("""#!/bin/sh
+case " $* " in
+    *" fetch "*) echo "connection reset during transfer" >&2; exit 1 ;;
+esac
+exec /usr/bin/git "$@"
+""")
+    shim.chmod(0o755)
+    result = ctl(env, "update-self")
+    assert result.returncode and "connection reset during transfer" in result.stderr
+    assert "desktop is unchanged" in result.stderr and "Retry" in result.stderr
+    assert git(stable, "rev-parse", "HEAD") == a
+    assert not git(stable, "status", "--porcelain")
+
+
+def test_signed_update_restarts_old_shell_when_new_shell_fails(tmp_path, release_keys):
+    env, dev, stable, a, b = make_world(tmp_path)
+    trust(env, release_keys)
+    calls = tmp_path / "calls"
+    env["KUWAI_TEST_CALLS"] = str(calls)
+    state = Path(env["XDG_STATE_HOME"]) / "kuwai"
+    state.mkdir()
+    (state / "channel").write_text("stable\n")
+    (dev / "bin/kuwai-shell").write_text('#!/bin/sh\necho failed-shell >> "$KUWAI_TEST_CALLS"\nexit 1\n')
+    git(dev, "commit", "-qam", "shell cannot start")
+    release_keys.release(dev, "v1.0.0", git(dev, "rev-parse", "HEAD"))
+    git(dev, "remote", "add", "origin", str(dev))
+    result = ctl(env, "update-self")
+    assert result.returncode and "rolled back" in result.stderr, result.stdout + result.stderr
+    assert "restored desktop" in result.stderr
+    assert calls.read_text().splitlines()[-2:] == ["failed-shell", "kuwai-shell "]
+    assert git(stable, "rev-parse", "HEAD") == a
+    assert not git(stable, "status", "--porcelain")
+
+
+def test_failed_migration_undo_does_not_claim_full_recovery(tmp_path, release_keys):
+    env, dev, stable, a, _ = make_world(tmp_path)
+    trust(env, release_keys)
+    done = Path(env["XDG_STATE_HOME"]) / "kuwai/migrations/done"
+    done.mkdir(parents=True)
+    (done / "0042-change.sh").touch()
+    (dev / "bin/kuwai-migrations").write_text("#!/bin/sh\nexit 1\n")
+    git(dev, "commit", "-qam", "migration and undo both fail")
+    release_keys.release(dev, "v1.0.0", git(dev, "rev-parse", "HEAD"))
+    git(dev, "remote", "add", "origin", str(dev))
+    result = ctl(env, "update-self")
+    assert result.returncode and "settings could not be restored" in result.stderr
+    assert "rolled back" not in result.stderr
+    assert git(stable, "rev-parse", "HEAD") == a
