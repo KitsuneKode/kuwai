@@ -128,8 +128,7 @@ PLAN = "\033[1mQ1 plan\033[0m\n\n1  Ship the new sign-in\n2  Move billing over\n
 
 
 @scene("sharing", "The same moment, twice: your own screen, and the one people see while you share it.", poster=5.6,
-       scale={"wide": 1.5, "tall": 1.5}, wipe=[(0.9, 1), (1.5, 0), (4.0, 0), (4.6, 0.5), (8.2, 0.5), (8.8, 1)],
-       held="a still screen drops the cover, and the next change shows viewers one frame of the private window")
+       scale={"wide": 1.5, "tall": 1.5}, wipe=[(0.9, 1), (1.5, 0), (4.0, 0), (4.6, 0.5), (8.2, 0.5), (8.8, 1)])
 def sharing(s):
     tall = s.h > s.w
     s.wallpaper("milky.jpg")
@@ -137,7 +136,10 @@ def sharing(s):
     s.window("still", CHAT, app="Signal", title="Signal", size=17)
     s.jail("notify-send", "-a", "Messages", "Sam", "Are you two hiding something?")
     s.glide(s.w * 0.25, s.h * (0.25 if tall else 0.9), 60)
+    s.jail("sh", "-c", "kitty --class hyprland-share-picker sh -c 'sleep 1.2' >/dev/null 2>&1 &")
     time.sleep(6)
+    s.jail("hyprctl", "dispatch", "kuwai.share_stream(true)")
+    time.sleep(3.4)
     s.roll()
     s.say("Your screen, while you share it.")
     s.hold_until(1.1)

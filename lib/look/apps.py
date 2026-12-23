@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from look.render import render_gtk_css, render_kitty, render_luciole, render_qtct
-from look.roles import best_ink, contrast_ratio, ensure_contrast_on, mix, relative_luminance
+from look.roles import best_ink, build_palette, contrast_ratio, ensure_contrast_on, mix, relative_luminance
 
 MARKER = "kuwai-look"
 PREFS_FILENAME = "look-apps.json"
@@ -1291,7 +1291,7 @@ def _apply_kitty(ctx, palette, fonts, receipt, apply_live, running):
         ctx.config_home / "kitty" / "kitty.conf",
         inc_line,
         "bottom",
-        ("look/apps/kitty.conf", "look/current/kitty.conf", "kuwai.conf"),
+        ("look/apps/kitty.conf",),
         roots,
     )
     changed = changed or inc_changed
@@ -1323,7 +1323,7 @@ def _apply_ghostty(ctx, palette, fonts, receipt, apply_live, running):
         ctx.config_home / "ghostty" / "config",
         inc_line,
         "bottom",
-        ("look/apps/ghostty.conf", "look/current/ghostty.conf"),
+        ("look/apps/ghostty.conf",),
         roots,
     )
     changed = changed or inc_changed
@@ -1355,13 +1355,13 @@ def _apply_alacritty(ctx, palette, fonts, receipt, apply_live, running):
     if has_general and not has_import:
         inc_line = f"import = [{json.dumps(str(owned))}]"
         inc_rec, inc_changed = _add_include_line(
-            user_conf, inc_line, "after_section_general", ("look/apps/alacritty.toml", "look/current/alacritty.toml"), roots
+            user_conf, inc_line, "after_section_general", ("look/apps/alacritty.toml",), roots
         )
         changed = changed or inc_changed
     elif not has_general:
         inc_line = f"general.import = [{json.dumps(str(owned))}]"
         inc_rec, inc_changed = _add_include_line(
-            user_conf, inc_line, "top", ("look/apps/alacritty.toml", "look/current/alacritty.toml"), roots
+            user_conf, inc_line, "top", ("look/apps/alacritty.toml",), roots
         )
         changed = changed or inc_changed
     else:
@@ -1400,7 +1400,7 @@ def _apply_foot(ctx, palette, fonts, receipt, apply_live, running):
         ctx.config_home / "foot" / "foot.ini",
         inc_line,
         "after_section_main",
-        ("look/apps/foot.ini", "look/current/foot.ini"),
+        ("look/apps/foot.ini",),
         roots,
     )
     changed = changed or inc_changed
@@ -1561,7 +1561,7 @@ def _apply_tmux(ctx, palette, fonts, receipt, apply_live, running):
     changed = _atomic_write_if_changed(owned, _render_tmux(palette, fonts), allowed_roots=roots)
     user_conf = _tmux_user_conf(ctx)
     inc_line = f"source-file -q {owned}"
-    inc_rec, inc_changed = _add_include_line(user_conf, inc_line, "bottom", ("look/apps/tmux.conf", "look/current/tmux.conf"), roots)
+    inc_rec, inc_changed = _add_include_line(user_conf, inc_line, "bottom", ("look/apps/tmux.conf",), roots)
     changed = changed or inc_changed
     if apply_live and changed and ctx.which("tmux") and _tmux_socket_exists(ctx):
         try:
@@ -1638,7 +1638,7 @@ def _apply_zsh(ctx, palette, fonts, receipt, apply_live, running):
         _zsh_user_rc(ctx),
         inc_line,
         "bottom",
-        ("look/apps/zsh.zsh", "look/current/zsh.zsh"),
+        ("look/apps/zsh.zsh",),
         roots,
     )
     changed = changed or inc_changed
@@ -2090,6 +2090,20 @@ def app_status(ctx):
     }
 
 
+def palette_in(palette, appearance):
+    """The same theme in the asked-for appearance, so one switch turns the apps as well as the shell."""
+    if appearance not in ("dark", "light"):
+        return dict(palette)
+    if _palette_is_dark(palette) == (appearance == "dark"):
+        return dict(palette, appearance=appearance)
+    role = palette.get("role") or {}
+    turned = build_palette(
+        {"bg": role.get("bg"), "accent": role.get("accent"), "ansi": palette.get("ansi")},
+        palette.get("source") or {}, palette.get("generation") or "", mode=appearance,
+    )
+    return dict(turned, appearance=appearance)
+
+
 def sync_all_apps(ctx, palette, appearance="", apply_live=True, force=False, only_ids=None):
     prefs = load_app_prefs(ctx)
     disabled = set(prefs["disabled"])
@@ -2101,9 +2115,7 @@ def sync_all_apps(ctx, palette, appearance="", apply_live=True, force=False, onl
     installed_specs = [spec for spec in specs if spec.detect(ctx)]
     installed_ids = [spec.id for spec in installed_specs]
 
-    effective_palette = dict(palette)
-    if appearance in ("dark", "light"):
-        effective_palette["appearance"] = appearance
+    effective_palette = palette_in(palette, appearance)
     sig = _sync_signature(palette, appearance, fonts, disabled, installed_ids)
     if not force and only_ids is None and receipts.get("signature") == sig:
         return {"ok": True, "skipped": "unchanged", "applied": [], "undone": [], "announced": []}
@@ -2174,7 +2186,7 @@ def set_app_enabled(ctx, app_id, enabled, palette=None, appearance="", apply_liv
     if palette and spec.detect(ctx):
         fonts = _cached_font_plan(ctx)
         prev = rec_apps.get(app_id) if isinstance(rec_apps.get(app_id), dict) else {}
-        new_rec, changed = spec.apply_fn(ctx, palette, fonts, prev, apply_live, running)
+        new_rec, changed = spec.apply_fn(ctx, palette_in(palette, appearance), fonts, prev, apply_live, running)
         rec_apps[app_id] = new_rec
     save_receipts(ctx, receipts)
     return {"ok": True, "app": app_id, "enabled": True, "applied": changed}

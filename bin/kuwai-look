@@ -395,12 +395,16 @@ def current_palette():
     return load_json(os.path.join(LOOK_DIR, "current", "palette.json"), {})
 
 
+def apps_appearance(palette):
+    return "light" if light_appearance() or (palette or {}).get("mode") == "light" else "dark"
+
+
 def sync_registered_apps(palette=None, apply_live=True, force=False):
     pal = palette if isinstance(palette, dict) and palette.get("role") else current_palette()
     if not pal or not pal.get("role"):
         return {"ok": True, "skipped": "uninitialized", "applied": [], "undone": [], "announced": []}
     from look.apps import sync_all_apps
-    appearance = "light" if light_appearance() else "dark"
+    appearance = apps_appearance(pal)
     res = sync_all_apps(sync_context(), pal, appearance=appearance, apply_live=apply_live, force=force)
     if apply_live:
         tell_first_sync(res.get("announced") or [])
@@ -1121,7 +1125,7 @@ def cmd_app(app_id, toggle, apply_live=True):
     enabled = val in ("on", "true")
     ctx = sync_context()
     pal = current_palette()
-    appearance = "light" if light_appearance() else "dark"
+    appearance = apps_appearance(pal)
     try:
         res = set_app_enabled(ctx, app_id, enabled, palette=pal if pal.get("role") else None, appearance=appearance, apply_live=apply_live)
     except ValueError as exc:

@@ -20,6 +20,7 @@ from look.apps import (
     REGISTRY_BY_ID,
     app_status,
     make_context,
+    palette_in,
     set_app_enabled,
     sync_all_apps,
     undo_all_apps,
@@ -261,6 +262,28 @@ KITTY_PALETTES = [
     build_palette({"bg": bg, "fg": "#f4f4f6", "accent": "#66c7ff"}, {"kind": "theme", "name": "t"}, "g", "dark")
     for bg in ("#111114", "#14201a")
 ]
+
+
+@pytest.mark.parametrize("theme_dir", sorted(p for p in (ROOT / "themes").iterdir() if p.is_dir()), ids=lambda p: p.name)
+def test_one_switch_turns_the_apps_light_and_back(tmp_path, theme_dir):
+    mod = _load_kuwai_look()
+    raw, _ = mod.theme_raw_from_dir(str(theme_dir))
+    dark = build_palette(raw, {"kind": "theme", "name": theme_dir.name}, "g", "dark")
+    light = palette_in(dark, "light")
+    assert light["mode"] == light["appearance"] == "light"
+    ground, ink = light["role"]["bg"], light["role"]["fg"]
+    assert contrast_ratio(ground, "#000000") > contrast_ratio(ground, "#ffffff")
+    assert contrast_ratio(ink, ground) >= 7
+    assert min(contrast_ratio(c, ground) for i, c in enumerate(light["ansi"]) if i not in (0, 7, 8, 15)) >= 4.5
+    assert palette_in(dark, "dark")["role"] == dark["role"]
+
+    cfg, ctx = _kitty_context(tmp_path)
+    sync_all_apps(ctx, dark, appearance="dark", apply_live=False)
+    was = (ctx.apps_dir / "kitty.conf").read_text()
+    sync_all_apps(ctx, dark, appearance="light", apply_live=False)
+    assert f"background {ground}" in (ctx.apps_dir / "kitty.conf").read_text()
+    sync_all_apps(ctx, dark, appearance="dark", apply_live=False)
+    assert (ctx.apps_dir / "kitty.conf").read_text() == was
 
 
 def test_the_line_added_to_a_users_file_is_told_once(tmp_path):
