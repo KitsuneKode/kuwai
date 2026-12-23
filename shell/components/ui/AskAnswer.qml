@@ -27,7 +27,7 @@ Column {
     property string kept: ""
     onWhatChanged: if (what !== "") kept = what
     Component.onCompleted: if (what !== "") kept = what
-    readonly property var ask: Ap.parse({ what: kept || what, tool: tool, kind: kind })
+    readonly property var ask: Ap.parse({ what: what || kept, tool: tool, kind: kind })
     readonly property string phase: Ap.stateOf({ answer: answer, until: until, now: now })
     readonly property bool asking: phase === "asking"
     readonly property bool answering: phase === "asking" || phase === "busy"

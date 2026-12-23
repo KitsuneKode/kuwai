@@ -242,7 +242,7 @@ FocusScope {
         return r.word || word(r.state);
     }
 
-    function letGoHold() { for (let i = 0; i < rows.length; i++) { const it = list.itemAtIndex(i); if (it) it.answerBox.holdEnd(); } }
+    function letGoHold() { for (let i = 0; i < rows.length; i++) { const it = list.itemAtIndex(i); it?.answerBox?.holdEnd(); } }
     onActiveFocusChanged: if (!activeFocus) letGoHold()
     onSelChanged: letGoHold()
     function askKey(e, release) {
@@ -252,7 +252,7 @@ FocusScope {
         if (release && !e.isAutoRepeat && (enter || e.key === Qt.Key_Control)) letGoHold();
         if (!ctrl || !(enter || back)) return false;
         const it = list.itemAtIndex(sel);
-        if (!it || !it.answerBox.visible) return false;
+        if (!it?.answerBox?.visible) return false;
         const box = it.answerBox;
         const intent = Ap.keyIntent({ key: enter ? "Enter" : "Backspace", ctrl: true, repeat: e.isAutoRepeat, kind: release ? "release" : "press" }, box.risky);
         if (intent === "allow") box.keyAllow();
@@ -446,9 +446,10 @@ FocusScope {
                 property string t3ReqId: ""
                 onT3ReqChanged: if (t3Req && t3Req.id) t3ReqId = String(t3Req.id)
                 Component.onCompleted: if (t3Req && t3Req.id) t3ReqId = String(t3Req.id)
-                readonly property alias answerBox: answer
-                readonly property bool asking: answer.visible && answer.asking
-                readonly property bool tinted: answer.visible && (answer.answering || answer.phase === "failed")
+                readonly property var answerBox: answerSlot.item
+                readonly property var answer: answerBox && answerSlot.visible ? answerBox : null
+                readonly property bool asking: !!answer && answer.asking
+                readonly property bool tinted: !!answer && (answer.answering || answer.phase === "failed")
                 function answerWith(choice) {
                     if (kittyAsks) Kittymux.answer(askRaw, choice);
                     else if (t3Req) ap.answerT3(modelData, choice === "allow" ? "accept" : "decline");
@@ -530,7 +531,7 @@ FocusScope {
                         size: Theme.tFootnote
                     }
                     Label {
-                        visible: row.needs && !answer.visible && text !== ""
+                        visible: row.needs && !answer && text !== ""
                         width: parent.width
                         wrapMode: Text.Wrap
                         maximumLineCount: 3
@@ -574,24 +575,29 @@ FocusScope {
                         text: row.modelData.reply ? T3.excerpt(row.modelData.reply) : ""
                         size: Theme.tSub; lineHeight: 1.3; color: Theme.textTertiary
                     }
-                    AskAnswer {
-                        id: answer
+                    Later {
+                        id: answerSlot
                         readonly property var st: row.askRaw ? Kittymux.answers[row.askRaw.key] || null
                             : row.t3ReqId ? ap.t3Answers[row.t3ReqId] || null : null
-                        visible: (row.kittyAsks || !!row.t3Req || (!!st && !!st.done)) && showing && (what !== "" || kept !== "" || !canAllow)
-                        what: row.hookAsk ? String(row.hookAsk.what || "") : row.kittyAsks ? String(row.modelData.raw.question || "")
-                            : row.t3Req ? String(row.t3Req.prompt || "") : ""
-                        tool: row.hookAsk ? String(row.hookAsk.tool || "") : ""
-                        kind: row.t3Req ? String(row.t3Req.kind || "") : ""
-                        askId: row.t3Req ? String(row.t3Req.id || "") : row.hookAsk ? String(row.hookAsk.id || row.hookAsk.until || "") : ""
-                        canAllow: !row.t3Req || (what.trim() !== "" && what.length < 2000)
-                        answer: st
-                        until: row.hookAsk && row.hookAsk.until ? row.hookAsk.until * 1000 : 0
-                        now: ap.now
-                        onAllow: row.answerWith("allow")
-                        onDeny: row.answerWith("deny")
-                        onOpen: ap.go(row.modelData)
-                        HoverHandler { id: answerHover }
+                        width: parent.width
+                        wanted: row.kittyAsks || !!row.t3Req || (!!st && !!st.done)
+                        visible: wanted && !!item && item.showing && (item.what !== "" || item.kept !== "" || !item.canAllow)
+                        sourceComponent: AskAnswer {
+                            readonly property alias pointed: answerHover.hovered
+                            what: row.hookAsk ? String(row.hookAsk.what || "") : row.kittyAsks ? String(row.modelData.raw.question || "")
+                                : row.t3Req ? String(row.t3Req.prompt || "") : ""
+                            tool: row.hookAsk ? String(row.hookAsk.tool || "") : ""
+                            kind: row.t3Req ? String(row.t3Req.kind || "") : ""
+                            askId: row.t3Req ? String(row.t3Req.id || "") : row.hookAsk ? String(row.hookAsk.id || row.hookAsk.until || "") : ""
+                            canAllow: !row.t3Req || (what.trim() !== "" && what.length < 2000)
+                            answer: answerSlot.st
+                            until: row.hookAsk && row.hookAsk.until ? row.hookAsk.until * 1000 : 0
+                            now: ap.now
+                            onAllow: row.answerWith("allow")
+                            onDeny: row.answerWith("deny")
+                            onOpen: ap.go(row.modelData)
+                            HoverHandler { id: answerHover }
+                        }
                     }
                 }
                 HoverHandler {
@@ -602,7 +608,7 @@ FocusScope {
                         else if (ap.hoverRow === row.plate) ap.hoverRow = null;
                     }
                 }
-                TapHandler { onTapped: if (!xHover.hovered && !answerHover.hovered) ap.go(row.modelData) }
+                TapHandler { onTapped: if (!xHover.hovered && !row.answer?.pointed) ap.go(row.modelData) }
                 Accessible.onPressAction: ap.go(row.modelData)
                 Rectangle {
                     visible: row.dismissable

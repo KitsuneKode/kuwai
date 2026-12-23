@@ -178,4 +178,10 @@ describe('a panel builds a view the first time it is shown', () => {
     expect(center).toContain('wanted: !content.center.inIsland || content.center.tab === of');
     for (const type of ['NotificationsView', 'SoundView', 'DisplayView']) expect(center).toContain(`sourceComponent: ${type} {`);
   });
+
+  test('an agent row that asks nothing builds no answer', () => {
+    const agents = read('shell/modules/island/AgentsPanel.qml');
+    expect(agents).toContain('wanted: row.kittyAsks || !!row.t3Req || (!!st && !!st.done)');
+    expect(agents).toContain('sourceComponent: AskAnswer {');
+  });
 });
