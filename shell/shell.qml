@@ -158,6 +158,7 @@ ShellRoot {
     VoxTarget { host: voxHost; kuu: companion.dock }
     VoiceCompanion { id: companion }
     KuuPoint {}
+    SnapPreview {}
     AssistantOverlay {}
     Shortcuts {}
     LauncherRemote {}

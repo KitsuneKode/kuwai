@@ -143,16 +143,24 @@ end
 
 local EDGE_PX = 14
 local DRAG_MIN_PX = 16
+local GAPS = { out = 10, within = 5, border = 2 }
+local WATCH_MS = 50
+local WATCH_MOST = 1200
 
 function M.edge_zone(c, u)
 	if not c or not u or not c.x or not c.y then
 		return nil
 	end
-	if c.x <= u.x + EDGE_PX then
-		return "left"
-	end
-	if c.x >= u.x + u.w - EDGE_PX then
-		return "right"
+	local band = math.min(180, math.floor(u.h * 0.18))
+	local side = (c.x <= u.x + EDGE_PX and "left") or (c.x >= u.x + u.w - EDGE_PX and "right") or nil
+	if side then
+		if c.y <= u.y + band then
+			return "top-" .. side
+		end
+		if c.y >= u.y + u.h - band then
+			return "bottom-" .. side
+		end
+		return side
 	end
 	if c.y <= u.y + EDGE_PX then
 		return "top"
@@ -160,15 +168,55 @@ function M.edge_zone(c, u)
 	return nil
 end
 
+local function gaps()
+	local function read(key, fallback)
+		local ok, v = pcall(hl.get_config, key)
+		v = ok and (type(v) == "table" and (v.top or v[1]) or v)
+		return tonumber(v) or fallback
+	end
+	local border = read("general.border_size", GAPS.border)
+	return read("general.gaps_out", GAPS.out) + border, 2 * (read("general.gaps_in", GAPS.within) + border)
+end
+
+function M.zone_rect(zone, u)
+	local g, mid = gaps()
+	if zone == "top" then
+		return u.x + g, u.y + g, u.w - g * 2, u.h - g * 2
+	end
+	local w = math.floor((u.w - g * 2 - mid) / 2)
+	local x = zone:find("left", 1, true) and (u.x + g) or (u.x + g + mid + w)
+	if zone == "left" or zone == "right" then
+		return x, u.y + g, w, u.h - g * 2
+	end
+	local h = math.floor((u.h - g * 2 - mid) / 2)
+	return x, zone:find("top", 1, true) and (u.y + g) or (u.y + g + mid + h), w, h
+end
+
+local function monitor_under(c, w)
+	return (c and hl.get_monitor_at and hl.get_monitor_at(c.x, c.y)) or (w and w.monitor) or hl.get_active_monitor()
+end
+
 local function is_pip_window(w)
 	return w and (w.title or ""):lower():find("picture.?in.?picture") ~= nil
+end
+
+local before = {}
+
+local function place(addr, x, y, width, height)
+	hl.dispatch(hl.dsp.window.resize({ window = addr, x = width, y = height }))
+	hl.dispatch(hl.dsp.window.move({ window = addr, x = x, y = y }))
+end
+
+local function xy(t)
+	t = t or {}
+	return t.x or t[1] or 0, t.y or t[2] or 0
 end
 
 function M.edge_tile_window(w, c)
 	if not w or not w.floating or w.pinned or is_pip_window(w) then
 		return nil
 	end
-	local m = w.monitor or (hl.get_monitor_at and hl.get_monitor_at(c.x, c.y)) or hl.get_active_monitor()
+	local m = monitor_under(c, w)
 	if not m then
 		return nil
 	end
@@ -178,18 +226,42 @@ function M.edge_tile_window(w, c)
 		return nil
 	end
 	local addr = "address:" .. w.address
+	local x, y, width, height = M.zone_rect(zone, u)
+	local ow, oh = xy(w.size)
+	local old = before[w.address]
+	if old and math.abs(ow - old.sw) <= 2 and math.abs(oh - old.sh) <= 2 then
+		ow, oh = old.w, old.h
+	end
 	if zone == "top" then
+		before[w.address] = nil
+		if ow > 0 and oh > 0 then
+			local left = math.max(x, math.min(x + width - ow, c.x - ow / 2))
+			place(addr, math.floor(left + 0.5), y, ow, oh)
+		end
 		hl.dispatch(hl.dsp.window.fullscreen({ window = addr, mode = "maximized" }))
 		return "top"
 	end
-	local gap = 10
-	local half = math.floor((u.w - gap * 3) / 2)
-	local h = u.h - gap * 2
-	local x = zone == "left" and (u.x + gap) or (u.x + gap * 2 + half)
-	local y = u.y + gap
-	hl.dispatch(hl.dsp.window.resize({ window = addr, x = half, y = h }))
-	hl.dispatch(hl.dsp.window.move({ window = addr, x = x, y = y }))
+	if ow > 0 and oh > 0 then
+		before[w.address] = { w = ow, h = oh, sw = width, sh = height }
+	end
+	place(addr, x, y, width, height)
 	return zone
+end
+
+function M.restore_size(w, c)
+	local old = before[w.address]
+	if not old then
+		return nil
+	end
+	before[w.address] = nil
+	local width, height = xy(w.size)
+	if math.abs(width - old.sw) > 2 or math.abs(height - old.sh) > 2 then
+		return nil
+	end
+	local x, y = xy(w.at)
+	local share = math.max(0, math.min(1, (c.x - x) / math.max(1, width)))
+	place("address:" .. w.address, math.floor(c.x - share * old.w + 0.5), y, old.w, old.h)
+	return "restored"
 end
 
 local function point_in_window(c, w)
@@ -230,7 +302,65 @@ local last_gap_click = nil
 local DOUBLE_CLICK_SEC = 0.38
 
 local function now_sec()
-	return os.clock()
+	local f = io.open("/proc/uptime", "r")
+	if not f then
+		return os.time()
+	end
+	local line = f:read("l") or ""
+	f:close()
+	return tonumber(line:match("^[%d.]+")) or os.time()
+end
+
+local watch, watched, shown, wanted = nil, 0, nil, nil
+
+local function preview(zone, c, w)
+	if zone == shown then
+		return
+	end
+	shown = zone
+	local text = ""
+	if zone then
+		text = zone .. "," .. table.concat({ M.zone_rect(zone, A.usable(monitor_under(c, w))) }, ",")
+	end
+	pcall(hl.dispatch, hl.dsp.event("kuwai:snap:" .. text))
+end
+
+local function watch_stop()
+	watched, wanted = 0, nil
+	if watch then
+		pcall(function() watch:set_enabled(false) end)
+	end
+	preview(nil)
+end
+
+function M.watch_tick()
+	watched = watched + 1
+	local d = drag_start
+	local w = d and hl.get_active_window() or nil
+	if not w or w.address ~= d.address or not w.floating or watched > WATCH_MOST or K.locked() then
+		watch_stop()
+		return nil
+	end
+	local x, y = xy(w.at)
+	if math.abs(x - d.x) < DRAG_MIN_PX and math.abs(y - d.y) < DRAG_MIN_PX then
+		return nil
+	end
+	local c = hl.get_cursor_pos()
+	local zone = M.edge_zone(c, A.usable(monitor_under(c, w)))
+	if zone == wanted then
+		preview(zone, c, w)
+	end
+	wanted = zone
+	return shown
+end
+
+local function watch_start()
+	watched, wanted = 0, nil
+	if watch then
+		pcall(function() watch:set_enabled(true) end)
+	elseif type(hl.timer) == "function" then
+		watch = hl.timer(M.watch_tick, { timeout = WATCH_MS, type = "repeat" })
+	end
 end
 
 function M.on_press(t)
@@ -239,6 +369,7 @@ function M.on_press(t)
 		local w = hl.get_active_window()
 		if w and w.floating and not w.pinned and not is_pip_window(w) and w.at then
 			drag_start = { address = w.address, x = w.at.x or w.at[1] or 0, y = w.at.y or w.at[2] or 0 }
+			watch_start()
 		else
 			drag_start = nil
 		end
@@ -267,6 +398,9 @@ end
 function M.on_release()
 	local d = drag_start
 	drag_start = nil
+	if d then
+		watch_stop()
+	end
 	if not d or opt("edge-tile") ~= "on" or K.locked() then
 		return nil
 	end
@@ -282,8 +416,14 @@ function M.on_release()
 	if not c then
 		return nil
 	end
-	return M.edge_tile_window(w, c)
+	return M.edge_tile_window(w, c) or M.restore_size(w, c)
 end
+
+pcall(hl.on, "window.destroy", function(w)
+	if w and w.address then
+		before[w.address] = nil
+	end
+end)
 
 pcall(hl.bind, "mouse:272", function() M.on_press() end, { transparent = true, ignore_mods = true, non_consuming = true })
 pcall(hl.bind, "mouse:272", function() M.on_release() end, { release = true, transparent = true, ignore_mods = true, non_consuming = true })

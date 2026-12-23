@@ -398,7 +398,7 @@ Column {
         }
         SettingsRow {
             label: "Drag to edge to tile"
-            detail: "Drop a floating window on the left, right or top screen edge to snap-tile or maximize"
+            detail: "Sides fill half the screen, corners a quarter, the top all of it"
             Toggle { on: pointerPage.mouseOpt("edge-tile") === "on"; onToggled: pointerPage.setMouse("edge-tile", on ? "off" : "on") }
         }
         SettingsRow {

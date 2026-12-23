@@ -35,6 +35,7 @@ local function load_mouse(opts)
 		end,
 		dsp = {
 			global = function(n) return { kind = 'global', name = n } end,
+			event = function(n) return { kind = 'event', text = n } end,
 			layout = function(a) return { kind = 'layout', arg = a } end,
 			send_shortcut = function(s) return { kind = 'send_shortcut', spec = s } end,
 			window = {
@@ -168,6 +169,51 @@ pip.at = { x = 10, y = 300 }
 r.set_cursor(4, 320)
 assert(r.M.on_release() == nil, 'PiP windows are not hijacked by edge-tile')
 
+local u = { x = 0, y = 40, w = 1920, h = 1040 }
+for _, at in ipairs({ { 4, 60, 'top-left' }, { 4, 600, 'left' }, { 4, 1060, 'bottom-left' }, { 1916, 60, 'top-right' }, { 1916, 1070, 'bottom-right' }, { 900, 45, 'top' }, { 900, 1078, nil }, { 900, 500, nil } }) do
+	assert(r.M.edge_zone({ x = at[1], y = at[2] }, u) == at[3], 'zone at ' .. at[1] .. ',' .. at[2])
+end
+local function rect(zone) return table.concat({ r.M.zone_rect(zone, u) }, ',') end
+assert(rect('left') == '12,52,941,1016' and rect('right') == '967,52,941,1016')
+assert(rect('top-left') == '12,52,941,501' and rect('bottom-right') == '967,567,941,501')
+assert(rect('top') == '12,52,1896,1016')
+
+local clock = r.timers[1]
+local function said()
+	local last
+	for _, d in ipairs(r.dispatches) do if d.kind == 'event' then last = d.text end end
+	return last
+end
+local drag = { address = '0x333', floating = true, pinned = false, title = 'Draw', at = { x = 500, y = 300 }, size = { x = 600, y = 400 } }
+r.set_active(drag)
+r.set_cursor(700, 320)
+r.M.on_press(6.0)
+assert(clock.enabled, 'the watch runs while a floating window is held')
+r.set_cursor(4, 600)
+r.M.watch_tick()
+r.M.watch_tick()
+assert(said() == nil, 'a press that moves nothing shows nothing')
+drag.at = { x = -196, y = 580 }
+r.M.watch_tick()
+assert(said() == nil, 'a pointer passing through an edge shows nothing yet')
+r.M.watch_tick()
+assert(said() == 'kuwai:snap:left,12,52,941,1016', 'where the window will land')
+assert(r.M.on_release() == 'left' and not clock.enabled)
+assert(said() == 'kuwai:snap:', 'the preview goes when the button does')
+drag.at, drag.size = { x = 12, y = 52 }, { x = 941, y = 1016 }
+r.set_cursor(400, 60)
+r.M.on_press(7.0)
+drag.at = { x = 310, y = 350 }
+r.set_cursor(700, 360)
+assert(r.M.on_release() == 'restored', 'pulled off the edge, a window has its own size again')
+local moved, sized = r.dispatches[#r.dispatches].spec, r.dispatches[#r.dispatches - 1].spec
+assert(sized.x == 600 and sized.y == 400 and moved.y == 350)
+assert(moved.x <= 700 and moved.x + 600 >= 700, 'and stays under the pointer')
+r.M.on_press(8.0)
+r.set_active(nil)
+r.M.watch_tick()
+assert(not clock.enabled, 'the watch ends with the window')
+
 assert(kuwai.mouse('gap-double-click', 'overview') == 'gap-double-click overview')
 r.set_active(nil)
 r.set_windows({ { mapped = true, hidden = false, at = { x = 100, y = 100 }, size = { x = 400, y = 400 }, workspace = { id = 1 } } })
@@ -180,7 +226,7 @@ r.set_cursor(200, 200)
 assert(r.M.on_press(11.0) == nil and r.M.on_press(11.15) == nil, 'double-click on a window does not trigger gap action')
 
 assert(kuwai.mouse('corner-tl', 'overview') == 'corner-tl overview')
-assert(#r.timers == 1 and r.timers[1].enabled == true, 'enabling one hot corner starts timer')
+assert(#r.timers == 2 and r.timers[2].enabled == true, 'enabling one hot corner starts timer')
 r.set_cursor(2, 2)
 assert(r.M.corner_tick() == nil, 'first tick dwells')
 assert(r.M.corner_tick() == 'overview', 'second tick fires hot corner')
@@ -193,7 +239,7 @@ assert(r.M.corner_tick() == nil and r.M.corner_tick() == nil, 'hot corner never 
 r.monitors[1].active_workspace.has_fullscreen = false
 
 assert(kuwai.mouse('corner-tl', 'off') == 'corner-tl off')
-assert(r.timers[1].enabled == false, 'disabling all corners stops timer for 0% idle CPU')
+assert(r.timers[2].enabled == false, 'disabling all corners stops timer for 0% idle CPU')
 
 assert(kuwai.mouse('nope', 'on'):find('unknown mouse setting'))
 assert(kuwai.mouse('thumb', 'bogus'):find('not a choice'))
