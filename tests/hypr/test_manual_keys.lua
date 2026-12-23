@@ -32,6 +32,7 @@ end
 
 local K = require('kuwai.core')
 K.config_home, K.state_home, K.state_dir, K.state = dir, dir, dir .. '/state', {}
+K.bin = 'bin'
 K.counts_path = dir .. '/state/bind-counts.tsv'
 K.voxtype_scripts = dir .. '/scripts/'
 K.has = function() return true end
