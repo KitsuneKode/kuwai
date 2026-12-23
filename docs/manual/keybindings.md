@@ -36,7 +36,7 @@ Press **`Super+/`** to search and run shortcuts, or hold **`Super`** alone for 0
 | `Super+Ctrl+Shift+U` | Software Update |
 | `Ctrl+Shift+Esc` | System: live curves and the apps using the machine |
 | `Super+Ctrl+Shift+A` | Local AI Assistant (opt-in) |
-| `Super+L` | Lock screen |
+| `Super+L` | Lock screen. While locked, `Tab` moves between the password, the player, notifications and power; `Esc` goes back to the password. |
 | `Super+Backspace` | Power menu (hold to confirm) |
 | `Super+/` | Keyboard shortcuts sheet |
 | `Super+Shift+/` | Desktop mode picker (focus, default, glass, gaming, battery) |

@@ -249,6 +249,37 @@ What follows from it, and why the defaults are what they are:
   a PipeWire node's destructor; a player quitting while locked was the same
   shape).
 
+## Lock: power and keys
+
+The bottom-right corner of the lock screen holds a power button. It is drawn
+only while the pointer is near, Tab is on it or its menu is open; otherwise it
+is a hover zone and nothing else.
+
+- **The menu** offers Turn off screens, Sleep, Hibernate (only when logind says
+  yes), Restart and Shut down. `services/powerActions.mjs` holds the words, the
+  marks and the rules for the lock and the login screen;
+  `tests/shell/lock-power.test.mjs` keeps the island's panel on the same words.
+- **Restart and Shut down ask first**, with Cancel focused. So does Sleep while
+  agents are working.
+- **What stands in the way** is said without a name: `kuwai-sleep can` reports
+  states only, so the lock never learns which app or job it is.
+- **Restarting from the lock** gives no more than the machine's power button
+  does. With autologin on, either one ends at an unlocked desktop.
+- **Turn off screens** (`Idle.darken`) covers the lock in black, then turns the
+  screens off once input has been still for a second. Any input brings them
+  back. The key that wakes them, here or after the idle timer, is swallowed with
+  its repeats, so it never becomes part of the password.
+
+| Key | On the lock |
+|---|---|
+| Any letter | Types the password, from anywhere; it closes the menu or the question |
+| `Tab` / `Shift+Tab` | Password, player, notifications, power |
+| `↓` / `↑` | With no password typed: into the notifications, newest or oldest first. `↓` past the last returns |
+| Arrows, `Home`, `End` | Move inside the player, the notifications or the menu |
+| `Enter` / `Space` | Presses what has the ring |
+| `Delete` | Clears a notification that may be cleared while locked |
+| `Esc` | Closes the menu, then returns to the password |
+
 ## Lock: how it comes and goes
 
 The lock's first frame is the wallpaper itself, sharp (decoded before that
