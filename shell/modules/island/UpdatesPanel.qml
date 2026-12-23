@@ -345,7 +345,7 @@ FocusScope {
                 Item {
                     width: parent.width; height: Math.max(Theme.sp(34), aurHead.implicitHeight)
                     FluidHighlight { target: aurCard.hoverRow; radius: Theme.r1 }
-                    Icon { anchors.verticalCenter: parent.verticalCenter; name: "thermometer"; size: Theme.glyphM; color: Theme.accent }
+                    Icon { anchors.verticalCenter: parent.verticalCenter; name: "package"; size: Theme.glyphM; color: Theme.accent }
                     Column {
                         id: aurHead
                         x: 32; anchors.verticalCenter: parent.verticalCenter

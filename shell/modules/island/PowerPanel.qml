@@ -262,8 +262,9 @@ FocusScope {
         anchors.horizontalCenter: parent.horizontalCenter
         y: 80
         columnSpacing: 10; rowSpacing: 10
-        readonly property real tileW: Math.max(88, power.widestLabel + 2 * Theme.s3)
-        columns: power.actions.length * (tileW + columnSpacing) - columnSpacing <= power.width - 48 ? power.actions.length : Math.ceil(power.actions.length / 2)
+        readonly property real minW: Math.max(88, power.widestLabel + 2 * Theme.s3)
+        readonly property real tileW: Math.max(minW, Math.floor((power.width - Theme.s4 * 2 - (columns - 1) * columnSpacing) / columns))
+        columns: power.actions.length * (minW + columnSpacing) - columnSpacing <= power.width - Theme.s4 * 2 ? power.actions.length : Math.ceil(power.actions.length / 2)
         Repeater {
             model: power.actions
             Item {

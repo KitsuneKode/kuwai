@@ -246,14 +246,15 @@ FocusScope {
                             color: Theme.textSecondary
                         }
                     }
-                    Ui.EmptyState {
+                    Ui.Notice {
                         visible: !Calendar.configured
                         width: parent.width
-                        glyph: "calendar-blank"
+                        icon: "calendar-blank"
+                        tone: Theme.textSecondary
                         title: "No calendars yet"
-                        body: "Add one: paste an iCal link or the path of an .ics file, one per line."
-                        actionLabel: "Add a calendar"
-                        onActionTriggered: { Apps.run(["sh", "-c", 'mkdir -p "$(dirname "$1")" && touch "$1" && xdg-open "$1"', "sh", Calendar.listPath]); Island.close(); }
+                        detail: "Paste iCal links or .ics paths, one per line"
+                        action: "Add a calendar"
+                        onActed: { Apps.run(["sh", "-c", 'mkdir -p "$(dirname "$1")" && touch "$1" && xdg-open "$1"', "sh", Calendar.listPath]); Island.close(); }
                     }
                     Repeater {
                         model: dayList.shownEvents
