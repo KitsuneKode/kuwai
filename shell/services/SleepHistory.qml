@@ -15,7 +15,7 @@ Singleton {
     property bool ready: false
 
     function look() {
-        if (!ready || !Battery.present) return;
+        if (!ready) return;
         const n = Logic.news(sleeps, prefs.at, Date.now() / 1000);
         if (!n) return;
         waiting = n;
