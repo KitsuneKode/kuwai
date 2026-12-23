@@ -318,9 +318,10 @@ Singleton {
         notchMenuScreen = "";
     }
     property string powerChoice: ""
-    function requestRestart() {
+    function requestRestart() { requestPower("reboot"); }
+    function requestPower(choice) {
         if (Saver.locked || authShowing || Goodbye.kind || panel === "power") return;
-        powerChoice = "reboot";
+        powerChoice = choice;
         openOn("power", panel ? screen : Screens.focusedName, "key");
     }
     function lock() {

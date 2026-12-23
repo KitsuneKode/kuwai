@@ -186,6 +186,12 @@ Scope {
     }
     GlobalShortcut {
         appid: "kuwai"
+        name: "logout"
+        description: "Power menu, on Log Out"
+        onPressed: Island.requestPower("logout")
+    }
+    GlobalShortcut {
+        appid: "kuwai"
         name: "launcher"
         description: "Launcher: apps, windows, actions, a calculator"
         onPressed: Island.toggle("launcher", "", "key")

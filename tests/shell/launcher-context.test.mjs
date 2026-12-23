@@ -36,7 +36,7 @@ test("the selected catalog variant reaches a new session without the query or a 
 
 test("restart from updates selects the ordinary power confirmation without initiating a hold", () => {
     const requests = [];
-    const Island = functions("shell/services/Island.qml", ["requestRestart"], {
+    const Island = functions("shell/services/Island.qml", ["requestRestart", "requestPower"], {
         panel: "updates", screen: "studio", powerChoice: "", authShowing: false,
         Saver: { locked: true }, Goodbye: { kind: "" }, openOn: (...args) => requests.push(args)
     });
@@ -54,6 +54,11 @@ test("restart from updates selects the ordinary power confirmation without initi
     expect(power.current).toBe(2);
     power.reopened();
     expect(power.current).toBe(0);
+    power.actions = [{id:"lock"}, {id:"logout"}, {id:"reboot"}];
+    Island.requestPower("logout");
+    expect(requests.at(-1)).toEqual(["power", "studio", "key"]);
+    power.reopened();
+    expect(power.current).toBe(1);
 });
 
 test("result navigation skips headings, wraps, and keeps the caret in search", () => {

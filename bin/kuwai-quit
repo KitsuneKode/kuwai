@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -u
+
+shell_here() {
+    pgrep -u "$UID" -a -x 'qs|quickshell' 2>/dev/null | grep -qE ' (-p|--path)[ =].*/shell( |$)' && return 0
+    case "$(timeout 3 systemctl --user is-active kuwai-shell.service 2>/dev/null)" in
+        active|activating|reloading|deactivating) return 0 ;;
+    esac
+    return 1
+}
+
+shell_here && exit 0
+command -v hyprshutdown >/dev/null 2>&1 && exec hyprshutdown
+exec hyprctl dispatch 'hl.dsp.exit()'

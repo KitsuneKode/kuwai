@@ -94,7 +94,7 @@ Press **`Super+/`** to search and run shortcuts, or hold **`Super`** alone for 0
 | `Super+O` / `Super+Shift+O` | Minimise window / restore last minimised |
 | `Super+Alt+W` / `Super+Alt+Shift+W` | Picture-in-picture: next corner / other screen |
 | `Super+Ctrl+Shift+BackSpace` | Click a window to kill it |
-| `Super+Delete` | Quit Hyprland |
+| `Super+Delete` | Power menu, on Log Out (hold to confirm). When kuwai's shell isn't running it quits Hyprland at once |
 
 ### Scrolling columns and multi-monitor
 
