@@ -9,7 +9,8 @@ Keep the greeter, but don't start with it. Once per boot greetd starts the owner
 kuwai's lock screen is the login. The greeter stays for what comes after: a log out, a crash, or a locked start that
 didn't work.
 
-It is opt-in, off by default, and one command takes it back.
+It is opt-in, off by default, and one command takes it back. Call it experimental until it has started this machine
+once: everything below was proven without a real screen.
 
 ## What was measured
 
@@ -84,8 +85,7 @@ counts as a failure, and **one failure is enough**: every later boot shows the g
 | The lock screen crashes | Hyprland stays locked and systemd restarts the shell, which locks again | lab `locker-crash` |
 | It never starts, or is too slow | Locked and black, then the greeter after 30 s | lab `no-locker` |
 | The shell can't load | The greeter, at once | lab `broken-shell` |
-| Hyprland crashes behind the lock | Every answer it gave was "locked"; then the greeter | lab `compositor-crash` |
-| Hyprland crashes later, while working | The greeter, and it isn't held against the locked start | lab `later-crash` |
+| Hyprland crashes, at any point | The greeter, never an open session: [below](#if-hyprland-crashes) | lab, seven crash scenarios |
 | greetd can't open the account | Without help greetd would retry until systemd gives up. A drop-in makes the retry show the greeter | `greetd_handoff.sh` |
 | Login keyring | Automatic login leaves it locked. The lock's own PAM file (`/etc/pam.d/kuwai-lock`: `login` plus `pam_gnome_keyring`) opens it with the same password | lab `unlock` |
 | That file is removed while locked | The lock goes back to `login`; the password still works | lab `undone` |
@@ -94,6 +94,29 @@ counts as a failure, and **one failure is enough**: every later boot shows the g
 | Another text console (Ctrl+Alt+F3) | Works from the lock and asks for its own login | reading (`handleVT` comes before the lock check) |
 | A second person | Each boot opens the first person's lock, so turning it on is refused when there is another account, unless `--shared` | unit test |
 | Root and user files | Root runs nothing the user can change: greetd starts `/var/lib/kuwai-greeter/session-start` **as the user**. Turning it on checks that this file is root's alone | unit test |
+
+### If Hyprland crashes
+
+The lab ends Hyprland with SIGSEGV on purpose, at every stage, and asks each Hyprland it can find "are you locked?"
+about 200 times a second. No answer after a crash was ever "open".
+
+| Crash | What follows |
+|---|---|
+| In its first 0.12 s, before it is ready | `start-hyprland` doesn't restart it; the greeter, within a second |
+| Locked, before or after the lock screen is up | It starts again locked; the greeter, 1 to 2 s later. Counts as a failed start |
+| 0.1 to 0.6 s after the password, and at the moment it opens | The same |
+| While working | The same, and the next boot still uses the locked start |
+| 0 to 0.1 s into logging out | The greeter |
+| `start-hyprland` itself is killed, locked or open | Hyprland dies with it; the greeter |
+| With none of kuwai's watching, locked or open | Hyprland alone comes back **locked**: about 600 answers each time, none open |
+
+The last row matters most, because kuwai's watcher usually ends the returning Hyprland before it can answer.
+
+On 2026-12-23 between 18:30 and 18:32 the system recorded four Hyprland dumps from this lab. All four were these
+deliberate signals: `si_code: SI_USER` (sent by a process, not a fault), the main thread idle in `epoll_wait`, and four
+matching runs: three at the lock screen and one while working. The dialog, update screen and portal dumps beside them are
+clients whose compositor had gone. The lab now writes no dumps, skips Hyprland's news screen, and fails if Hyprland is
+ever ended by a signal the lab didn't send. None has been.
 
 **What runs before the password.** Today nothing of the session does, although this account has lingering on, so its
 own systemd services already run before login. With the locked start the shell runs, with the wallpaper and the
@@ -191,7 +214,7 @@ If a picture matters more than those points, `system/plymouth/install --dry-run`
 - `tests/greeter/test_locked_start.py`: the watcher, the switch and its refusals, the helper. Everything faked.
 - `tests/hypr/test_locked_start.lua`: a normal start runs what it always did, in the same order.
 - `tests/lab/locked_start.py`: the real `session-start`, `start-hyprland`, Hyprland, shell, PAM and gnome-keyring,
-  headless in the sandbox's jail, in seven scenarios. The password check behind PAM is a stand-in.
+  headless in the sandbox's jail, in thirteen scenarios. The password check behind PAM is a stand-in.
 - `tests/lab/greetd_handoff.sh`: the real greetd in a private namespace, with the config `system/locked-start` writes,
   without a screen.
 
