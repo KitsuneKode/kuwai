@@ -80,7 +80,7 @@ the nav above.
 | --- | --- | --- |
 | Script on the home page | 60 KB | 12 KB |
 | Script on any other page | none in `_astro` | none |
-| Everything the home page can load before you scroll | 1.5 MB | 647 KB |
+| Everything the home page can load before you scroll | 1.5 MB | 531 KB |
 
 `site/budget.mjs` checks this in CI after the build. The rule used to be "no
 client script at all". It changed because the demo is the argument: you allow
