@@ -537,6 +537,14 @@ Item {
                     color: Theme.textSecondary
                     font.italic: Notifs.bodyRedacted(card.item) && !card.engaged
                 }
+                LevelBar {
+                    visible: card.item.part >= 0
+                    width: parent.width
+                    height: Theme.s1
+                    value: card.item.part
+                    fillColor: Theme.accent
+                    Accessible.name: card.item.title
+                }
                 // A one-time code: the hero, with Copy.
                 OtpChip {
                     readonly property string otp: Notifs.otpOf(card.item)

@@ -18,6 +18,7 @@ QtObject {
     property string app
     property string title
     property string body
+    property real part: -1
     // The whole text when the sender gave it (kuwai-feeds: a mail, a GitHub
     // comment): what the expanded preview reads; body stays the short line.
     property string full
@@ -98,6 +99,7 @@ QtObject {
         function onBodyChanged() { item.refresh(); }
         function onImageChanged() { item.refresh(); }
         function onActionsChanged() { item.refresh(); }
+        function onHintsChanged() { if (item.notification) item.part = Tidy.partOf(item.notification.hints); }
         function onClosed(reason) {
             item.notification = null;
             // The app took it back: it was read or answered there, so it
@@ -117,6 +119,7 @@ QtObject {
         app = a.app || "";
         title = a.title || "";
         body = a.body || "";
+        part = Tidy.partOf(n.hints);
         status = a.status || "";
         statusGlyph = a.statusGlyph || "";
         statusTone = a.statusTone || "";
@@ -163,12 +166,12 @@ QtObject {
         n.expire();
     }
 
-    function progress(n) { return !!n.hints && n.hints.value !== undefined; }
+    readonly property bool running: part >= 0 && part < 1
     function refresh() {
         if (!notification) return;
         const was = { title: title, body: body };
         apply(notification, NotifAdapters.adapt(notification));
-        if (Tidy.changeOf(was, item, progress(notification)) !== "news") return;
+        if (Tidy.changeOf(was, item, running) !== "news") return;
         time = Date.now();
         seen = false;
         Notifs.returned(item);
@@ -182,7 +185,7 @@ QtObject {
         apply(n, a);
         time = Date.now();
         seen = false;
-        if (Tidy.changeOf(was, item, progress(n)) !== "quiet") {
+        if (Tidy.changeOf(was, item, running) !== "quiet") {
             count += 1;
             bumps += 1;
         }

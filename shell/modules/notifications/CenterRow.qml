@@ -358,6 +358,15 @@ Item {
             color: Theme.textSecondary
         }
 
+        LevelBar {
+            visible: row.it.part >= 0
+            width: parent.width
+            height: Theme.s1
+            value: row.it.part >= 0 ? row.it.part : 0
+            fillColor: Theme.accent
+            Accessible.name: String(row.it.title || "")
+        }
+
         OtpChip {
             code: row.otp
             spacedCode: Notifs.spacedCode(row.otp)

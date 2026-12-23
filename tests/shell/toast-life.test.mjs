@@ -178,3 +178,18 @@ describe("the card's motion", () => {
     expect(card).toContain("if (front && !Theme.reduceMotion) place.value = -naturalHeight;");
   });
 });
+
+describe("progress and pictures", () => {
+  test("a value hint is a share of the whole; anything else is no progress", () => {
+    expect(Tidy.partOf({ value: 42 })).toBe(0.42);
+    expect(Tidy.partOf({ value: 140 })).toBe(1);
+    expect(Tidy.partOf({ value: "7" })).toBe(0.07);
+    for (const h of [null, {}, { value: "" }, { value: -1 }, { value: "x" }]) expect(Tidy.partOf(h)).toBe(-1);
+  });
+  test("a picture named as an icon is looked up by its own path or name, so a missing one falls back to the app", () => {
+    expect(Tidy.pictureOf("image://icon//home/a/pic.png")).toBe("/home/a/pic.png");
+    expect(Tidy.pictureOf("image://icon/firefox")).toBe("firefox");
+    expect(Tidy.pictureOf("image://qsimage/3/1")).toBe("image://qsimage/3/1");
+    expect(Tidy.pictureOf(undefined)).toBe("");
+  });
+});

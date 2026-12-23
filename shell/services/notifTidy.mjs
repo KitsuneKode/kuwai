@@ -35,6 +35,19 @@ export function changeOf(a, b, progress) {
     return progress || was.replace(/\d+/g, "#") === now.replace(/\d+/g, "#") ? "quiet" : "news";
 }
 
+/** @param {Record<string, unknown> | null | undefined} hints @returns {number} */
+export function partOf(hints) {
+    const v = hints ? hints.value : undefined;
+    const n = typeof v === "number" || (typeof v === "string" && v !== "") ? Number(v) : NaN;
+    return Number.isFinite(n) && n >= 0 ? Math.min(1, n / 100) : -1;
+}
+
+/** @param {unknown} src @returns {string} */
+export function pictureOf(src) {
+    const s = String(src || "");
+    return s.startsWith("image://icon/") ? s.slice("image://icon/".length) : s;
+}
+
 /** @typedef {{ app?: string, popup?: boolean, leaving?: boolean, flung?: boolean, waiting?: boolean }} OnScreen */
 
 /**
