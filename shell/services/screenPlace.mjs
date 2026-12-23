@@ -22,7 +22,7 @@ export function card(screen, choose) {
 }
 
 export const PLACES = [
-    { id: "extend", label: "Automatic" },
+    { id: "extend", label: "Auto" },
     { id: "left", label: "Left" },
     { id: "right", label: "Right" },
     { id: "mirror", label: "Mirror" }
