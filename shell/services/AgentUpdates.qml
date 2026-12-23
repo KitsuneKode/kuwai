@@ -1,0 +1,60 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import qs.config
+import "agents.mjs" as Fleet
+
+Scope {
+    id: root
+    property var rows: []
+    property var announced: ({})
+    property string applying: ""
+    property string trouble: ""
+    readonly property bool busy: reader.running
+    readonly property bool isolated: !!Quickshell.env("KUWAI_UI_COMPILE") || !!Quickshell.env("KUWAI_SANDBOX_SESSION")
+    readonly property var available: rows.filter(r => r.ready)
+    readonly property var eligible: Fleet.availableUpdates(rows, Agents.everySession, announced)
+    readonly property bool canTell: Moments.armed && !Saver.sessionAway && !Notifs.muted && !Notifs.fullscreenNow && !Moments.now
+    onCanTellChanged: if (canTell) announce()
+    onEligibleChanged: announce()
+    function inUse(row) { return Fleet.inUse(row, Agents.everySession); }
+    function announce() {
+        if (!canTell || !eligible.length || isolated || busy) return;
+        const next = Object.assign({}, announced);
+        const list = eligible;
+        for (const row of list) next[row.id] = row.latest;
+        announced = next;
+        told.setText(JSON.stringify(next));
+        Moments.show({ kind: "update", glyph: "arrow-circle-up", tone: Theme.accent, ring: -1,
+            label: list.length === 1 ? list[0].name : "Coding agents",
+            value: list.length === 1 ? "Update ready" : list.length + " updates ready",
+            go: () => Island.open("updates", "", "pointer") }, Theme.markNewsMs);
+    }
+    FileView {
+        id: told
+        path: Paths.stateHome + "/kuwai/agent-updates-seen.json"
+        printErrors: false
+        onLoaded: { try { root.announced = JSON.parse(text()); } catch (e) {} }
+    }
+    function check(row) {
+        if (busy || isolated || (row && (!row.canUpdate || inUse(row)))) return;
+        applying = row ? row.id : "";
+        trouble = "";
+        reader.command = [Paths.bin + "/kuwai-agent-updates"].concat(row ? ["--apply", row.id] : []);
+        reader.running = true;
+    }
+    Process {
+        id: reader
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { root.rows = JSON.parse(text); }
+                catch (e) { root.trouble = "Couldn’t check coding agents."; }
+            }
+        }
+        onExited: code => {
+            if (code !== 0) root.trouble = root.applying ? "The agent update stopped." : "Couldn’t check coding agents.";
+            root.applying = "";
+            Qt.callLater(root.announce);
+        }
+    }
+}

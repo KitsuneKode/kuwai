@@ -1,0 +1,16 @@
+#!/usr/bin/python3 -I
+import argparse
+import json
+import os
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+from kuwai_agent_updates import scan
+from kuwai_agent_registry import AGENTS
+
+parser = argparse.ArgumentParser()
+parser.add_argument("--apply", choices=[a["id"] for a in AGENTS])
+args = parser.parse_args()
+cache = Path(os.getenv("XDG_CACHE_HOME") or Path.home() / ".cache") / "kuwai"
+print(json.dumps(scan(cache, Path.home(), args.apply)))

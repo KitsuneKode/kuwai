@@ -817,6 +817,7 @@
     }]]
    ]
   },
+  {"id": "updates/agents", "name": "updates", "panel": "UpdatesPanel", "props": {"allAgents": true}, "set": [["Updates", "data", {"checkedAt": "@now-60s", "repo": [], "aur": [], "flatpak": []}], ["Updates", "agentRows", [{"id":"pi","ids":["pi"],"name":"Pi","source":"npm","current":"1.0.0","latest":"1.1.0","canUpdate":true,"ready":true,"busy":false},{"id":"fx","ids":["fx"],"name":"fx","source":"Official updater","current":"0.0.2","latest":"0.0.4","canUpdate":true,"ready":true,"busy":true}]]]},
   {
    "id": "updates/new-machine",
    "name": "updates",

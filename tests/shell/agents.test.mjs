@@ -252,3 +252,12 @@ test("credit exhaustion and numbered accounts never borrow another account's res
     expect(rows(thread(timed)).reset).toBe(0);
     expect(rows(thread({...timed,resetAt:new Date(now+60000).toISOString()})).reset).toBe(now+60000);
 });
+
+test("only one eligible release per idle installation, across aliases", async () => {
+  const { availableUpdates } = await import("../../shell/services/agents.mjs");
+  const rows = [{ id: "grok", ids: ["grok", "cursor"], latest: "2.1.0", ready: true, busy: false }];
+  expect(availableUpdates(rows, [], {})).toEqual(rows);
+  expect(availableUpdates(rows, [], { grok: "2.1.0" })).toEqual([]);
+  expect(availableUpdates(rows, sessions([], [thread({ provider: "cursor" })]), {})).toEqual([]);
+  expect(availableUpdates([{...rows[0], busy: true}], [], {})).toEqual([]);
+});

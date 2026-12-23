@@ -415,3 +415,14 @@ export function doneSince(times, lookedAt) {
     }
     return n;
 }
+
+/** @param {{ids:string[],busy:boolean}} row @param {Session[]} sessions */
+export function inUse(row, sessions) {
+    return row.busy || sessions.some(s => row.ids.includes(providerId(s.agent))
+        && (s.state === "working" || s.state === "needs" || s.stateKey === "blocked"));
+}
+
+/** @param {Array<{id:string,ids:string[],busy:boolean,ready:boolean,latest:string}>} rows @param {Session[]} sessions @param {Record<string,string>} seen */
+export function availableUpdates(rows, sessions, seen) {
+    return rows.filter(r => r.ready && seen[r.id] !== r.latest && !inUse(r, sessions));
+}
