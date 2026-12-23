@@ -23,6 +23,7 @@ import "outputs.mjs" as OutputsLogic
 import "power.mjs" as PowerLogic
 import "netExtras.mjs" as Net
 import "cardDeferral.mjs" as Defer
+import "sessionNotes.mjs" as SessionNotes
 
 Singleton {
     id: root
@@ -48,6 +49,23 @@ Singleton {
     IpcHandler {
         target: "moment"
         function say(text: string): void { root.show({ kind: "note", glyph: "chat-text", label: String(text).slice(0, 80), value: "", ring: -1, tone: Theme.textPrimary }, 1600); }
+    }
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) {
+            if (event.name !== "custom") return;
+            const n = SessionNotes.said(event.data);
+            if (!n) return;
+            if (n.kind === "hint" && !n.label) root.unhint();
+            else if (n.kind === "card")
+                root.showCard({ key: "session", kind: "update", id: n.label, ok: n.tone !== "error", failed: n.tone === "error", plain: n.tone === "info", icon: n.glyph, title: n.label, sub: n.value,
+                                act: { primary: ["Close", () => {}] } }, Math.max(n.ms, 6000));
+            else root.show({ kind: n.kind, glyph: n.glyph, label: n.label, value: n.value, ring: -1, tone: Theme.textPrimary, valueTone: Theme.textSecondary }, n.ms);
+        }
+    }
+    function unhint() {
+        queue = queue.filter(q => q.m.kind !== "hint");
+        if (now && now.kind === "hint") dismissNow();
     }
     function show(m, ms) {
         if (!allowed(m)) return;

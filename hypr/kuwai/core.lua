@@ -218,8 +218,49 @@ end
 
 K.night_off = "hyprctl hyprsunset temperature 6500; hyprctl hyprsunset gamma 100; hyprctl hyprsunset identity"
 
-function K.notify(text, ms, icon)
+function K.shell_alive()
+	local pid = tostring(K.state.shell_pid or "")
+	if not pid:match("^%d+$") then
+		pid = tostring(K.read_line(K.runtime .. "/kuwai/shell.pid") or "")
+	end
+	if not pid:match("^%d+$") then
+		return false
+	end
+	local f = io.open("/proc/" .. pid .. "/cmdline", "rb")
+	if not f then
+		return false
+	end
+	local cmd = f:read(256) or ""
+	f:close()
+	return cmd:find("quickshell", 1, true) ~= nil or cmd:find("/qs\0", 1, true) ~= nil or cmd:sub(1, 3) == "qs\0"
+end
+
+function K.banner(text, ms, icon)
 	pcall(hl.notification.create, { text = text, timeout = ms or 2500, icon = icon or "ok" })
+end
+
+local function to_shell(what)
+	return #what <= 700 and K.shell_alive() and (pcall(hl.dispatch, hl.dsp.event("kuwai:" .. what:gsub("%s*\n%s*", " "))))
+end
+
+function K.notify(text, ms, icon, glyph)
+	if not to_shell(("say:%s,%s,%d,%s"):format(icon or "ok", glyph or "", ms or 2500, text)) then
+		K.banner(text, ms, icon)
+	end
+end
+
+local hinting
+function K.hint(text)
+	if hinting then
+		pcall(function()
+			hinting:dismiss()
+		end)
+		hinting = nil
+	end
+	if not to_shell("hint:" .. (text or "")) and text then
+		local ok, n = pcall(hl.notification.create, { text = text, timeout = 600000, icon = "info" })
+		hinting = ok and n or nil
+	end
 end
 
 local deferred, ran = {}, false

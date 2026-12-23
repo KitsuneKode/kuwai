@@ -28,16 +28,14 @@ if K.feature("resize_mode") then
 		bind("Escape", "", dsp.submap("reset"))
 		bind("catchall", "", dsp.submap("reset"))
 	end)
-	local note
+	local resizing = false
 	hl.on("keybinds.submap", function(name)
 		if name == "resize" then
-			local ok, n = pcall(hl.notification.create, { text = "Resize · Arrows or wheel · Shift for larger steps · A fit all · F fill · Esc done", timeout = 600000, icon = "info" })
-			note = ok and n or nil
-		elseif note then
-			pcall(function()
-				note:dismiss()
-			end)
-			note = nil
+			resizing = true
+			K.hint("Resize — arrows or wheel · A fit all · F fill · Esc done")
+		elseif resizing then
+			resizing = false
+			K.hint()
 		end
 	end)
 end
@@ -400,7 +398,7 @@ if K.feature("focus_sessions") then
 	function kuwai.focus(minutes)
 		if K.state["focus_until"] and minutes == nil then
 			finish(true)
-			K.notify("Focus session stopped", 1500)
+			K.notify("Focus session stopped", 1500, "ok", "moon")
 			return "stopped"
 		end
 		minutes = tonumber(minutes) or 25
@@ -413,7 +411,7 @@ if K.feature("focus_sessions") then
 		local until_ts = os.time() + minutes * 60
 		K.set_state("focus_until", until_ts)
 		hl.exec_cmd(K.bin .. "/kuwai notifs dnd-on")
-		K.notify(("Focus for %d minutes — notifications held until %s"):format(minutes, os.date("%H:%M", until_ts)), 3000)
+		K.notify(("Focus for %d minutes — notifications held until %s"):format(minutes, os.date("%H:%M", until_ts)), 3000, "ok", "moon")
 		arm(until_ts)
 		return "until " .. os.date("%H:%M", until_ts)
 	end

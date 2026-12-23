@@ -123,7 +123,7 @@ function kuwai.mode(name)
 		return M.current
 	end
 	if not apply[name] then
-		K.notify("kuwai: no mode '" .. tostring(name) .. "'", 2500, "error")
+		K.notify("There’s no “" .. tostring(name) .. "” mode", 2500, "info")
 		return M.current
 	end
 	local was_gaming = M.current == "gaming" or K.state["mode"] == "gaming"
@@ -150,7 +150,7 @@ function kuwai.mode(name)
 	end
 	K.set_state("mode", name)
 	M.current = name
-	K.notify("Mode: " .. name .. " — " .. (M.describe[name] or ""), 2000)
+	K.notify((name:gsub("^%l", string.upper)) .. " mode — " .. (M.describe[name] or ""), 2000, "ok", ({ gaming = "game-controller", battery = "battery-high" })[name] or "sparkle")
 	hl.dispatch(hl.dsp.reload_config())
 	return name
 end

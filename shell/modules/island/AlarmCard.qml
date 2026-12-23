@@ -29,7 +29,7 @@ Item {
     readonly property bool stacked: (asks || kind === "update") && width - mark.x - mark.width - 14 - 12 - acts.implicitWidth - 16 < Theme.sp(120)
 
     readonly property string kind: item ? item.kind || "" : ""
-    readonly property color tone: kind === "timer" || (kind === "update" && (!item || item.ok !== false)) ? Theme.green : Theme.orange
+    readonly property color tone: item && item.plain ? Theme.textSecondary : kind === "timer" || (kind === "update" && (!item || item.ok !== false)) ? Theme.green : Theme.orange
     readonly property bool ringing: kind === "alarm"
     readonly property bool asks: kind === "meeting"
     readonly property bool calm: Theme.reduceMotion

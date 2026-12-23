@@ -129,7 +129,7 @@ hl.on("monitor.added", function(m)
 		local status = "/sys/class/drm/card" .. g.nvidia.n .. "-" .. m.name .. "/status"
 		local state = K.read_line("/sys/class/drm/card" .. g.nvidia.n .. "/device/power/runtime_status")
 		if state ~= "suspended" and state ~= "suspending" and m.name:match("^[%w%-]+$") and K.read_line(status) == "connected" then
-			K.notify("This display is connected to NVIDIA. Log out and back in to use NVIDIA for rendering.", 9000, "info")
+			K.notify("This display is connected to NVIDIA. Log out and back in to use NVIDIA for rendering.", 9000, "info", "graphics-card")
 		end
 	end
 end)
@@ -148,7 +148,7 @@ hl.on("monitor.removed", function()
 	end
 	local g = K.gpu or {}
 	if g.primary == "nvidia" and g.igpu and g.mode == "auto" and externals() == 0 and resolve_panel() then
-		K.notify("NVIDIA is still drawing the laptop screen. Log out and back in to switch to integrated graphics.", 9000, "info")
+		K.notify("NVIDIA is still drawing the laptop screen. Log out and back in to switch to integrated graphics.", 9000, "info", "graphics-card")
 	end
 end)
 
@@ -237,7 +237,7 @@ function R.restore()
 	local mode, owner, me = out:match("^(%d+) (%d+)%s+(%d+)")
 	local m = tonumber(mode or "", 8)
 	if not m or owner ~= me or (m % 64) ~= 0 then
-		K.notify("kuwai: not restoring — " .. SNAP .. " isn't private to you", 4000, "error")
+		K.notify("Last session’s apps weren’t reopened — another account can change the saved list", 6000, "error")
 		return "unsafe snapshot"
 	end
 	local s = K.read(SNAP)
@@ -268,7 +268,7 @@ function R.restore()
 			n = n + 1
 		end
 	end
-	K.notify(n > 0 and ("Restoring " .. n .. " apps to their workspaces") or "Everything from the last session is already open", 2500)
+	K.notify(n > 0 and ("Restoring " .. n .. " apps to their workspaces") or "Everything from the last session is already open", 2500, "ok", "arrow-counter-clockwise")
 	return n
 end
 

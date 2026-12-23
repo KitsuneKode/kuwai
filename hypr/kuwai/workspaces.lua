@@ -514,7 +514,7 @@ local function choose_layout(ws, name)
 	set_layout(ws.id, name)
 	K.set_state("layout." .. ws.id, name)
 	local label = ({ scrolling = "Scrolling", dwindle = "Split tiles", monocle = "One at a time", floating = "Floating" })[name]
-	K.notify("Workspace " .. (ws.id - W.base()) .. ": " .. (label or name), 1200)
+	K.notify("Workspace " .. (ws.id - W.base()) .. " — " .. (label or name), 1200, "ok", "squares-four")
 end
 
 function W.toggle_tiles()
@@ -654,7 +654,7 @@ function W.restore()
 		end
 	end
 	if not target then
-		K.notify("Nothing minimized", 1200)
+		K.notify("Nothing minimized", 1200, "info", "minus-square")
 		return
 	end
 	W.close_special(nil)
@@ -701,7 +701,7 @@ end
 function W.restore_all()
 	local list = windows_on("special:minimized")
 	if #list == 0 then
-		K.notify("Nothing minimized", 1200)
+		K.notify("Nothing minimized", 1200, "info", "minus-square")
 		return
 	end
 	W.close_special(nil)

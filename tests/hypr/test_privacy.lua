@@ -106,7 +106,7 @@ assert(rules_on == true and state.sharing == '1', 'an unforced privacy_clear fai
 kuwai.privacy_clear(true)
 assert(rules_on == false and state.sharing == '0', 'forced privacy_clear overrides stuck state when requested')
 setup(true)
-package.loaded['kuwai.core'].shell_alive = nil
+package.loaded['kuwai.core'].shell_alive = function() return false end
 kuwai.capture_hold(true, 'overview')
 handlers['screenshare.state'](true)
 assert(rules_on == true, 'unknown shell_pid fails closed and refuses capture_hold')

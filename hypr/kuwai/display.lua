@@ -544,7 +544,7 @@ function kuwai.display(name)
 		return D.current()
 	end
 	if not valid(name) then
-		K.notify("kuwai: no display preset '" .. tostring(name) .. "'", 2500, "error")
+		K.notify("There’s no “" .. tostring(name) .. "” display preset", 2500, "info", "monitor")
 		return D.current()
 	end
 	local from = D.current()

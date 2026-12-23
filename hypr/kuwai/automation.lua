@@ -44,27 +44,8 @@ if K.feature("screenshare_privacy") then
 	local ALLOWED_SLOTS = { overview = true, switcher = true, shell = true }
 	local HOLD_TTL = 15
 	local slots = {}
-	local function shell_alive()
-		if type(K.shell_alive) == "function" then
-			return not not K.shell_alive()
-		end
-		local pid = tostring(K.state.shell_pid or "")
-		if not pid:match("^%d+$") and type(K.read_line) == "function" and type(K.runtime) == "string" then
-			pid = tostring(K.read_line(K.runtime .. "/kuwai/shell.pid") or "")
-		end
-		if not pid:match("^%d+$") then
-			return false
-		end
-		local f = io.open("/proc/" .. pid .. "/cmdline", "rb")
-		if not f then
-			return false
-		end
-		local cmd = f:read(256) or ""
-		f:close()
-		return cmd:find("quickshell", 1, true) ~= nil or cmd:find("/qs\0", 1, true) ~= nil or cmd:sub(1, 3) == "qs\0"
-	end
 	local function held_count()
-		if not shell_alive() then
+		if not K.shell_alive() then
 			slots = {}
 			return 0
 		end
@@ -91,7 +72,7 @@ if K.feature("screenshare_privacy") then
 			return hl.dsp.no_op()
 		end
 		if on then
-			if shell_alive() then
+			if K.shell_alive() then
 				slots[tag] = os.time() + HOLD_TTL
 			end
 		else
@@ -115,7 +96,7 @@ if K.feature("screenshare_privacy") then
 		K.set_state("sharing", "1")
 		hl.exec_cmd(K.bin .. "/kuwai notifs mute-on")
 		if os.time() >= quiet_until then
-			K.notify("Sharing your screen — notifications muted, private apps hidden", 3000, "info")
+			K.notify("Sharing your screen — notifications muted, private apps hidden", 3000, "info", "screencast")
 		end
 	end
 	local function unmute()

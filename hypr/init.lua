@@ -74,7 +74,7 @@ if f then
 	f:close()
 end
 if #K.errors > 0 then
-	K.notify("kuwai: " .. #K.errors .. " problem(s) — run `kuwai doctor`\n" .. K.errors[1], 10000, "error")
+	K.banner("kuwai: " .. #K.errors .. " problem(s) — run `kuwai doctor`\n" .. K.errors[1], 10000, "error")
 end
 
 function kuwai.errors()

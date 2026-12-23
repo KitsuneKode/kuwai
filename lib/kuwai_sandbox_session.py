@@ -1109,6 +1109,11 @@ def _run_hyprctl(env, args, json_mode=True, timeout=3.0):
     return r
 
 
+def _own_capture(env):
+    with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+        _run_hyprctl(env, ["eval", 'if kuwai and kuwai.capture_hold then kuwai.capture_hold(true, "shell") end'], json_mode=False, timeout=1.5)
+
+
 def _verify_inner_compositor(env, expected_sig):
     if env.get("HYPRLAND_INSTANCE_SIGNATURE") != expected_sig:
         return False, "instance signature mismatch"
@@ -1689,6 +1694,8 @@ def _inner_main(sid, worktree_str):
             qs_env["MALLOC_CONF"] = SHELL_MALLOC_CONF
             qs_env.update(shell_env)
             shell_proc = spawn(["/usr/bin/qs", "-p", str(worktree / "shell")], qs_env, shell_log)
+            (rt / "kuwai").mkdir(parents=True, exist_ok=True)
+            (rt / "kuwai/shell.pid").write_text(f"{shell_proc.pid}\n", encoding="utf-8")
             qs_deadline = time.monotonic() + 20.0
             while time.monotonic() < qs_deadline and not stop_flag[0]:
                 if shell_proc.poll() is not None:
@@ -1977,6 +1984,7 @@ def _inner_main(sid, worktree_str):
                 token = secrets.token_hex(6)
                 region = f"{cm.group(3)},{cm.group(4)} {cm.group(1)}x{cm.group(2)}"
                 frames = []
+                _own_capture(c_env)
                 t0 = time.monotonic()
                 while (time.monotonic() - t0) * 1000 < span and len(frames) < RECORD_MAX_FRAMES and not stop_flag[0]:
                     name = f".rec-{token}-{len(frames):03d}.ppm"
@@ -2006,6 +2014,7 @@ def _inner_main(sid, worktree_str):
                         return {"ok": False, "code": "bad_crop", "message": f"invalid crop: {req['crop']!r}", "hint": "use WxH+X+Y"}
                     g_cmd.extend(["-g", f"{cm.group(3)},{cm.group(4)} {cm.group(1)}x{cm.group(2)}"])
                 g_cmd.append(str(cap_path))
+                _own_capture(c_env)
                 try:
                     r = subprocess.run(g_cmd, env=c_env, capture_output=True, text=True, timeout=float(req.get("timeout", 5.0)))
                 except subprocess.TimeoutExpired:
