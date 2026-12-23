@@ -1565,6 +1565,18 @@
       "restartScope": "live"
     },
     {
+      "key": "kuuVoice",
+      "type": "boolean",
+      "default": false,
+      "section": "dictation",
+      "label": "Kuu answers out loud",
+      "detail": "Speak short answers as well as showing them. Talking over Kuu silences it.",
+      "group": "Words on screen",
+      "searchTerms": "kuu voice speak aloud answers spoken assistant",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
       "key": "dictationTarget",
       "type": "string",
       "default": "ring",

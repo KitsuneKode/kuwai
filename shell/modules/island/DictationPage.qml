@@ -145,6 +145,12 @@ Column {
             Toggle { on: Settings.voiceCompanion; label: "Desktop companion"; onToggled: Settings.set("voiceCompanion", !Settings.voiceCompanion) }
         }
         SettingsRow {
+            key: "kuuVoice"
+            label: "Kuu answers out loud"
+            detail: "Speaks short answers too. Talk over it to silence it."
+            Toggle { on: Settings.kuuVoice; label: "Kuu answers out loud"; onToggled: Settings.set("kuuVoice", !Settings.kuuVoice) }
+        }
+        SettingsRow {
             key: "dictationTarget"
             label: "Target window"
             detail: D.targetDetail(page.targets, Settings.dictationTarget)

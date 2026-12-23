@@ -28,6 +28,7 @@ Control the running kuwai.
   kuwai caffeine jobs manual|tests|work|awake   what pauses the lock; awake: lock as usual, keep the computer up
   kuwai caffeine stay [on [1h|until|charging]|off|1h|until|charging]   keep the screen on and unlocked, toggle with no argument
   kuwai caffeine present [1h|until|charging]   stay awake and silence notifications
+  kuwai kuu [on|off|toggle|status|say "WORDS"|answer NUMBER]   talk to Kuu, the local assistant (off until asked)
   kuwai timer 10m [label]    a timer in the island (cancel · list)
   kuwai pomodoro             start/stop 25/5 focus cycles
   kuwai remind in 20m tea    a reminder ("at 5 call mum", "tomorrow 9am x"; list · clear)
@@ -801,6 +802,15 @@ PY
         esac ;;
     note)
         if [ $# -lt 2 ]; then ipc note open; else ipc note add "${*:2}"; fi ;;
+    kuu)
+        case ${2:-toggle} in
+            on|off|toggle|status) ipc kuu "${2:-toggle}" ;;
+            stop) ipc kuu off ;;
+            say) [ $# -gt 2 ] || { echo 'usage: kuwai kuu say "WORDS"' >&2; exit 2; }; ipc kuu say "${*:3}" ;;
+            answer) [ $# -eq 3 ] || { echo "usage: kuwai kuu answer NUMBER" >&2; exit 2; }
+                ipc kuu answer "$(ipc kuu status | jq -r '.ask // empty')" "$3" ;;
+            *) echo 'usage: kuwai kuu [on|off|toggle|status|say "WORDS"|answer NUMBER]' >&2; exit 2 ;;
+        esac ;;
     timer)
         case ${2:-} in
             cancel) ipc timer cancel ;;

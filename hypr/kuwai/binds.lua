@@ -214,6 +214,7 @@ bind(S .. " + ALT + I", "Show the island's details (minimal island)", kuwai("isl
 bind(S .. " + ALT + H", "Show hidden island capsules", kuwai("island-unhide"))
 bind(S .. " + SHIFT + C", "Caffeine · Prevent idle sleep", kuwai("caffeine"))
 bind(S .. " + CTRL + SHIFT + C", "Stay awake · Keep screen on and unlocked", kuwai("caffeine-stay"))
+bind(S .. " + F10", "Kuu · Listen for commands, or stop everything", kuwai("kuu"))
 bind(S .. " + A", "Launcher", kuwai("launcher"))
 bind(S .. " + CTRL + SHIFT + A", "AI Assistant", kuwai("assistant"))
 bind(S .. " + N", "Notifications", kuwai("center"))

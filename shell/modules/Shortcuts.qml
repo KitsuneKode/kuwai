@@ -244,6 +244,7 @@ Scope {
         }
     }
     GlobalShortcut { appid: "kuwai"; name: "caffeine"; description: "Caffeine: prevent sleep"; onPressed: Caffeine.toggle() }
+    GlobalShortcut { appid: "kuwai"; name: "kuu"; description: "Kuu: start listening, or stop everything"; onPressed: Kuu.toggle() }
     GlobalShortcut { appid: "kuwai"; name: "caffeine-stay"; description: "Stay awake: keep the screen on and unlocked"; onPressed: Caffeine.toggleStay() }
     GlobalShortcut {
         appid: "kuwai"
