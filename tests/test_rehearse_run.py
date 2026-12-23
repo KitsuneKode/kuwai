@@ -373,3 +373,27 @@ def test_sheet_streams_full_then_partial_row(tmp_path):
         assert sheet.getpixel((800, 100)) == (0, 0, 255)
         assert sheet.getpixel((200, 400)) == (0, 128, 0)
         assert sheet.getpixel((800, 400)) == (128, 128, 128)
+
+
+def test_screen_batch_shares_one_targeted_slot_and_keeps_early_failure(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    mod = rehearse_module()
+    monkeypatch.delenv("KUWAI_REHEARSE_SCREEN", raising=False)
+    slots, runs = [], []
+
+    def hold(pool, out, no_wait, run):
+        slots.append(pool)
+        return run()
+
+    def stage(args, scenes, seed, running, out, targeted):
+        assert targeted and out.name == os.environ["KUWAI_REHEARSE_SCREEN"]
+        runs.append(out.name)
+        return int(len(runs) == 1)
+
+    monkeypatch.setattr(mod, "with_slot", hold)
+    monkeypatch.setattr(mod, "scenes_run", stage)
+    args = SimpleNamespace(scenes=ROOT / "tests/ui/scenes.json", changed=None, out=tmp_path, only=["welcome/first-run"],
+                           screen=["1366x768@1", "3840x2160@2", "1366x768@1"], no_wait=False)
+    assert mod.scenes_main(args) == 1
+    assert slots == ["targeted"] and runs == ["1366x768@1", "3840x2160@2"]
+    assert "KUWAI_REHEARSE_SCREEN" not in os.environ

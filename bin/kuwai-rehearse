@@ -67,6 +67,7 @@ Xvfb or Mesa).
 import argparse
 import collections
 import json
+import os
 import re
 import subprocess
 import sys
@@ -76,7 +77,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "lib"))
-from rehearse import changed, gate, runlog, slot  # noqa: E402
+from rehearse import SCREENS, changed, gate, runlog, slot  # noqa: E402
 import kuwai_leftovers as leftovers  # noqa: E402
 
 KNOWN = ROOT / "tests/ui/rehearsal-known.txt"
@@ -538,6 +539,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("only", nargs="*", help="scene id prefixes (default: all)")
     ap.add_argument("--scale", type=float, action="append", choices=[1, 1.2, 2], help="text scale (default: 1, 1.2 and 2)")
+    ap.add_argument("--screen", action="append", choices=SCREENS, help="stage selected panels at this output size and scale (repeatable)")
     ap.add_argument("--scenes", type=Path, default=ROOT / "tests/ui/scenes.json")
     ap.add_argument("--out", type=Path)
     ap.add_argument("--pixels", type=float, default=1, help="draw the pictures at this many times the pixels, text 100 %%, and do not judge them (for documentation)")
@@ -555,6 +557,8 @@ def main():
     ap.add_argument("--no-wait", action="store_true", help=f"when every rehearsal slot is taken, say so and exit {slot.NO_SLOT} instead of waiting")
     args = ap.parse_args()
 
+    if args.screen and (not args.only or args.pill or args.wall or args.accept or args.pixels != 1):
+        ap.error("--screen needs scene prefixes and cannot change the baseline or export scale")
     if args.wall:
         return wall_run(args)
     slot.lower_priority()
@@ -660,7 +664,24 @@ def scenes_main(args):
         return 2
     out = args.out or own_folder("kuwai-rehearsal-")
     RUN["out"] = out
-    return with_slot("targeted" if targeted else "full", out, args.no_wait, lambda: scenes_run(args, scenes, seed, running, out, targeted))
+    def run():
+        if not args.screen:
+            return scenes_run(args, scenes, seed, running, out, targeted)
+        previous = os.environ.get("KUWAI_REHEARSE_SCREEN")
+        result = 0
+        try:
+            for screen in dict.fromkeys(args.screen):
+                os.environ["KUWAI_REHEARSE_SCREEN"] = screen
+                print(f"Screen {screen}", flush=True)
+                result = max(result, scenes_run(args, scenes, seed, running, out / screen, targeted))
+        finally:
+            if previous is None:
+                os.environ.pop("KUWAI_REHEARSE_SCREEN", None)
+            else:
+                os.environ["KUWAI_REHEARSE_SCREEN"] = previous
+        return result
+
+    return with_slot("targeted" if targeted else "full", out, args.no_wait, run)
 
 
 def scenes_run(args, scenes, seed, running, out, targeted):

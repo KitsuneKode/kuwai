@@ -32,8 +32,9 @@ ShellRoot {
         // panel may take all but 40 of each).
         readonly property bool dialog: !!(cur && cur.open)
         readonly property int margin: dialog ? 0 : 40
-        width: cur && cur.size ? cur.size[0] + margin : 1120
-        height: cur && cur.size ? cur.size[1] + margin : 640
+        readonly property bool fullOutput: !!Quickshell.env("KUWAI_REHEARSE_SCREEN")
+        width: fullOutput ? Screen.width : cur && cur.size ? cur.size[0] + margin : 1120
+        height: fullOutput ? Screen.height : cur && cur.size ? cur.size[1] + margin : 640
         // The brightest thing a wallpaper can put behind the island: the
         // island's black is 94 % opaque, so this is its lightest ground.
         color: Theme.light ? "#000000" : "#ffffff"
@@ -527,7 +528,13 @@ ShellRoot {
                 for (let i = 0, n = 0; i < json.length; i += 3000, n++) console.log("REHEARSE_PART", s.id, n, json.slice(i, i + 3000));
                 console.log("REHEARSE_END", s.id);
                 if (!result.saveToFile("/out/" + s.id.replace(/[^\w.-]+/g, "_") + ".png")) { stage.sceneFault("capture failed: " + s.id); return; }
-                stage.next();
+                if (!stage.fullOutput) { stage.next(); return; }
+                const path = "/out/" + s.id.replace(/[^\w.-]+/g, "_") + ".screen.png";
+                if (!stage.contentItem.grabToImage(frame => {
+                    if (stage.at !== here || stage.faulted) return;
+                    if (!frame.saveToFile(path)) { stage.sceneFault("screen capture failed: " + s.id); return; }
+                    stage.next();
+                })) stage.sceneFault("no screen capture: " + s.id);
             }, px === 1 ? Qt.size(0, 0) : Qt.size(Math.round(grab.width * px), Math.round(grab.height * px)));
         }
         Timer {

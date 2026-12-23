@@ -482,3 +482,16 @@ individual items and the whole list.
 Run `bin/kuwai-ui-test --case screen-time --backend x11 --text-scale 2` to
 check keyboard paging, a change of rank, app detail, Back and category
 filtering against a synthetic 15-app day. Both cases use a private display.
+
+## Screens for hardware testing
+
+For a short set of named scenes, repeat `--screen WIDTHxHEIGHT@SCALE`. The runs share one targeted slot and run in sequence. The scale after @ is the display scale. The separate `--scale` controls text. Use the usual dedicated temporary folder and output path.
+
+```sh
+bin/kuwai-rehearse --gate --scale 1 --out "$out" \
+  --screen 1366x768@1 --screen 3440x1440@1 --screen 1080x1920@1 \
+  --screen 3840x2160@2 --screen 2560x1600@1.6 \
+  welcome/first-run controls/new-machine settings/hardware-desktop
+```
+
+Each screen folder has its own sheet. Under `x1`, the panel crop is used for the usual checks. The extra `*.screen.png` shows its footprint on a full-size rehearsal background. These are isolated Xvfb windows with Qt scaling. Check actual Wayland positioning, scale changes between monitors and physical dock events separately.
