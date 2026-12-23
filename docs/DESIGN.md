@@ -77,6 +77,14 @@ apps and brands keep their own artwork.
   graphite is settings and system, ink is the terminal and code. White on a
   tone is at least 3.5:1, and 5.5:1 in high contrast (`tile-marks.test.mjs`).
 - **An app with no icon** gets its first letter, in a colour its name picks.
+- **An agent** wears its brand tile everywhere it is named in a panel or a
+  notification: `AgentMark`, from `config/agentRegistryData.mjs` through
+  `config/AgentArt`. An agent without artwork gets a letter in its registry
+  colour. No surface keeps an icon or colour table of its own. The resting
+  notch and the rings around a mark stay flat (`AgentArt.mark`).
+- **A notification's sender** shows its app's icon, found by id, window class or
+  name; then the mark of kuwai's own surface (`tileMarks.mjs` `senderMark`: an
+  alarm, a screenshot); a letter only when there is neither.
 
 The table from row to tile is `services/tileMarks.mjs`; brand tiles come from
 `bin/kuwai-brand-tiles` in the same shape and light.

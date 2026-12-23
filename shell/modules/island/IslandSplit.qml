@@ -832,7 +832,7 @@ Item {
     }
     function sourceFor(k) {
         if (k === "music" && player) return Media.cover || MediaFrame.url;
-        if (k === "agents" && agentsSummary.avatars.length) return Kittymux.brand(agentsSummary.avatars[0].agent);
+        if (k === "agents" && agentsSummary.avatars.length) return AgentArt.mark(agentsSummary.avatars[0].agent);
         if (k === "limits" && limitActive) return limitActive.brand || "";
         return "";
     }

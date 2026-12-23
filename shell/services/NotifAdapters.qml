@@ -40,9 +40,7 @@ Singleton {
             adapt: n => {
                 const h = n.hints;
                 const driver = h["x-kuwai-driver"] || "";
-                const icon = driver === "codex" ? root.entryIcon("com.openai.chatgpt")
-                           : driver === "claude" ? root.entryIcon("com.anthropic.claude") || root.entryIcon("t3code")
-                           : root.entryIcon("t3code") || root.entryIcon("com.t3tools.T3Code");
+                const icon = AgentArt.tile(driver) || root.entryIcon("t3code") || root.entryIcon("com.t3tools.T3Code");
                 const sev = h["x-kuwai-severity"] || "warning";
                 return {
                     app: n.appName || "Agent",
@@ -246,9 +244,9 @@ Singleton {
         if (/^kittymux$/i.test(n.appName || "")) {
             const m = String(n.appIcon || n.image || "").match(/notify\/([\w-]+)\.png$/);
             const agent = String(h["x-kittymux-agent"] || "").replace(/[^\w-]/g, "");
-            const b = Kittymux.brand(String(h["x-kittymux-brand"] || "")) || Kittymux.brand(agent) || (m ? Kittymux.brand(m[1]) : "");
+            const b = AgentArt.tile(String(h["x-kittymux-brand"] || "")) || AgentArt.tile(agent) || (m ? AgentArt.tile(m[1]) : "");
             if (b) out.icon = b;
-            if (agent) out.app = agent.charAt(0).toUpperCase() + agent.slice(1);
+            if (agent) out.app = R.agentName(agent);
             // Hierarchy: the app is the agent, the title which session (its
             // tab), the chip the state, the body what it asks. kittymux's
             // title is a sentence ("<tab> needs you") for any daemon; here

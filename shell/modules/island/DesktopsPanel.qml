@@ -17,6 +17,7 @@ FocusScope {
     property bool lost: false
     property real nowS: Date.now() / 1000
     Timer { interval: 30000; repeat: true; running: !!dp.d && !Saver.sessionAway; onTriggered: dp.nowS = Date.now() / 1000 }
+    readonly property bool named: !!d && d.agent !== "you" && d.agent !== "mcp" && d.agent !== ""
     readonly property string who: AgentDesktops.nameOf(d)
     readonly property real chrome: head.height + foot.height + Theme.s5 * 2 + Theme.s3 * 2
     readonly property real ratio: d ? d.h / d.w : 0.625
@@ -73,8 +74,21 @@ FocusScope {
         visible: !!dp.d
         x: Theme.s5
         y: Theme.s5
-        width: parent.width - Theme.s5 * 2
-        spacing: Theme.s4
+        width: parent.width - Theme.s4 * 2
+        spacing: Theme.s3
+        AgentMark {
+            visible: dp.named
+            anchors.verticalCenter: parent.verticalCenter
+            agent: dp.named ? dp.d.agent : ""
+            name: dp.who
+        }
+        Ui.MarkTile {
+            visible: !dp.named
+            anchors.verticalCenter: parent.verticalCenter
+            size: Theme.sp(Theme.s5)
+            icon: "monitor-play"
+            tone: "cyan"
+        }
         Column {
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width - (pick.visible ? pick.width + parent.spacing : 0)

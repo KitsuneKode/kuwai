@@ -23,7 +23,7 @@ Item {
     }
     property string failed: ""
     readonly property bool pictured: app !== "" && failed !== app
-    readonly property string art: mark?.brand ? mark.brand === "shazam" ? "../../../assets/brands/tiles/shazam.svg" : Kittymux.tile(mark.brand) : ""
+    readonly property string art: mark?.brand ? mark.brand === "shazam" ? AgentArt.tiles + "shazam.svg" : AgentArt.tile(mark.brand) : ""
 
     width: size
     height: size
@@ -45,7 +45,7 @@ Item {
     Component {
         id: brand
         Image {
-            source: Qt.resolvedUrl(lead.art)
+            source: lead.art
             sourceSize: Qt.size(Math.round(lead.size * Theme.pixelRatio(this)), Math.round(lead.size * Theme.pixelRatio(this)))
         }
     }

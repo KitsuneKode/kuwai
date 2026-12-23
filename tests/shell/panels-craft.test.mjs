@@ -106,10 +106,11 @@ describe('Usage, Spend and Agents craft', () => {
   const sv = read('modules/island/SpendView.qml');
   const a = read('modules/island/AgentsPanel.qml');
 
-  test('Usage tabs and card logo wells use concentric Theme.r2 and accent selection; bottom clears grabber', () => {
+  test('Usage tabs use accent selection, tabs and cards the shared agent mark; bottom clears grabber', () => {
     expect(u).toContain('implicitHeight: col.implicitHeight + (usage.inStrip ? Theme.s2 + Theme.s5 : Theme.s4 + Theme.s5)');
     expect(u).toContain('color: on ? Qt.alpha(Theme.accent, 0.22) : tbArea.containsMouse ? Theme.wash(1) : "transparent"');
-    expect(u).toContain('width: Theme.sp(28); height: width; radius: Theme.r2');
+    expect(u.split('AgentMark {').length - 1).toBe(2);
+    expect(u).not.toContain('g.brand');
     expect(u).toContain('bottomMargin: Theme.s2');
     expect(u).toContain('Island.noteKey();');
   });

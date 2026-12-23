@@ -67,7 +67,7 @@ Item {
                         anchors.centerIn: parent
                         width: stack.markSize; height: width
                         sourceSize: Qt.size(26, 26)
-                        source: Kittymux.brand(m.modelData.agent)
+                        source: AgentArt.mark(m.modelData.agent)
                         asynchronous: true
                         visible: status === Image.Ready
                         opacity: stack.open ? 0.35 : 1
@@ -90,7 +90,7 @@ Item {
                             anchors.centerIn: parent
                             width: parent.width - 2; height: width
                             sourceSize: Qt.size(20, 20)
-                            source: m.modelData.t3 ? (NotifAdapters.entryIcon("t3code") || NotifAdapters.entryIcon("com.t3tools.T3Code") || (Kittymux.brandDir + "/t3.svg")) : ""
+                            source: m.modelData.t3 ? (NotifAdapters.entryIcon("t3code") || NotifAdapters.entryIcon("com.t3tools.T3Code") || AgentArt.t3) : ""
                             asynchronous: true; smooth: true; mipmap: true
                         }
                     }

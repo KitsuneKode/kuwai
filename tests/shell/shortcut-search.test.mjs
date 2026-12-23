@@ -235,7 +235,7 @@ describe("the panels use it", () => {
   test("both lists lead each row with its mark", () => {
     const mark = src("modules/island/ShortcutMark.qml");
     expect(mark).toContain("SM.iconOf(entry || {})");
-    expect(mark).toContain("Kittymux.brand(meta.brand)");
+    expect(mark).toContain("AgentArt.tile(meta.brand)");
     expect(mark).toContain("NotifAdapters.iconForApp(a)");
     for (const s of [keys, page]) {
       expect(s).toContain("ShortcutMark {");

@@ -1,6 +1,7 @@
 import QtQuick
 import qs.config
 import qs.components
+import qs.components.ui
 import qs.services
 import "../../services/providers.mjs" as P
 
@@ -9,43 +10,32 @@ Item {
     property string agent: ""
     property string name: ""
     property string model: ""
-    property bool tiled: true
     property bool t3: false
-    property color tint: Theme.wash(2)
     readonly property string vendor: {
         const v = P.vendorOf(model);
-        const own = String(Kittymux.brand(agent)).replace(/^.*\//, "").replace(/\.svg$/, "");
-        return v && v !== own ? v : "";
+        return v && v !== AgentArt.markFile(agent) ? v : "";
     }
     implicitWidth: Theme.sp(Theme.s5); implicitHeight: implicitWidth
+    Accessible.ignored: true
 
     Image {
         id: tileImg
         anchors.fill: parent
-        visible: am.tiled
-        sourceSize: Qt.size(64, 64)
-        source: am.tiled ? Kittymux.tile(am.agent) : ""
+        readonly property int px: Math.ceil(am.width * Theme.pixelRatio(am))
+        sourceSize: Qt.size(px, px)
+        source: AgentArt.tile(am.agent)
         asynchronous: true; smooth: true; mipmap: true
     }
-    Rectangle {
-        visible: !am.tiled || tileImg.status !== Image.Ready
+    Loader {
         anchors.fill: parent
-        radius: am.tiled ? Theme.r1 : width / 2
-        color: am.tiled || markImg.status !== Image.Ready ? am.tint : "transparent"
-        Image {
-            id: markImg
-            anchors.centerIn: parent
-            width: am.tiled ? parent.width * 0.6 : parent.width; height: width
-            sourceSize: Qt.size(64, 64)
-            source: Kittymux.brand(am.agent)
-            asynchronous: true; smooth: true; mipmap: true
-        }
-        Label {
-            visible: markImg.status !== Image.Ready
-            anchors.centerIn: parent
-            text: P.monogram(am.name || am.agent)
-            size: Theme.tCaption; weight: Theme.wSemibold
-            color: Theme.textPrimary
+        active: tileImg.source == "" || tileImg.status === Image.Error
+        sourceComponent: MarkTile {
+            readonly property var ink: AgentArt.ink(am.agent)
+            size: Math.round(am.width)
+            tone: am.agent === "other" ? "graphite" : "purple"
+            fill: ink || Theme.tileTone(tone)
+            icon: am.agent === "other" ? "dots-three" : ""
+            letter: am.agent === "other" ? "" : P.monogram(am.name || am.agent).charAt(0).toUpperCase()
         }
     }
     Rectangle {
@@ -58,7 +48,7 @@ Item {
             anchors.centerIn: parent
             width: parent.width - Theme.s1; height: width
             sourceSize: Qt.size(32, 32)
-            source: am.vendor ? Kittymux.brandDir + "/" + am.vendor + ".svg" : ""
+            source: AgentArt.vendor(am.vendor)
             asynchronous: true; smooth: true; mipmap: true
         }
     }
@@ -72,9 +62,8 @@ Item {
             anchors.centerIn: parent
             width: parent.width - 3; height: width
             sourceSize: Qt.size(26, 26)
-            source: am.t3 ? (NotifAdapters.entryIcon("t3code") || NotifAdapters.entryIcon("com.t3tools.T3Code") || (Kittymux.brandDir + "/t3.svg")) : ""
+            source: am.t3 ? (NotifAdapters.entryIcon("t3code") || NotifAdapters.entryIcon("com.t3tools.T3Code") || AgentArt.t3) : ""
             asynchronous: true; smooth: true; mipmap: true
         }
     }
-    Accessible.ignored: true
 }
