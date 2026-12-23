@@ -67,9 +67,9 @@ fi
 reply=$(printf '%s\n' "$out" | grep -m1 '^(uint32' || true)
 if [ "$wait" = 1 ] && [ ${#actions[@]} -gt 0 ]; then
     nid=$(echo "$reply" | awk '{print $2}' | tr -d '(),')
-    exec 3< <(gdbus monitor --session --dest org.freedesktop.Notifications 2>/dev/null)
+    exec 3< <(LC_ALL=C exec setpriv --pdeathsig KILL -- gdbus monitor --session --dest org.freedesktop.Notifications 2>/dev/null)
     mon=$!
-    choice=""
+    choice="" lost=0
     while read -r line <&3; do
         case "$line" in
             *"ActionInvoked"*"uint32 $nid,"*)
@@ -79,9 +79,14 @@ if [ "$wait" = 1 ] && [ ${#actions[@]} -gt 0 ]; then
             *"NotificationClosed"*"uint32 $nid,"*)
                 break
                 ;;
+            *"does not have an owner"*)
+                lost=1
+                break
+                ;;
         esac
     done
     kill "$mon" 2>/dev/null
     exec 3<&-
     if [ -n "$choice" ]; then echo "$choice"; fi
+    [ "$lost" = 0 ] || exit 1
 fi

@@ -30,6 +30,8 @@ SERVER = textwrap.dedent('''
         a = params.unpack()
         print("GOT", a[3], a[5], sorted(a[6].items()), flush=True)
         inv.return_value(GLib.Variant("(u)", (7,)))
+        if a[3] == "Gone":
+            GLib.timeout_add(700, loop.quit)
     def acquired(conn, name):
         conn.register_object("/org/freedesktop/Notifications", iface, call, None, None)
     def owned(conn, name):
@@ -45,6 +47,18 @@ RUN = textwrap.dedent('''
     for _ in $(seq 50); do grep -q READY "$2" 2>/dev/null && break; sleep 0.1; done
     shift 2
     "$@"; echo "exit=$?"
+    kill %1 2>/dev/null; wait
+''')
+
+
+KILLED = textwrap.dedent('''
+    python3 -I "$1" > "$2" &
+    for _ in $(seq 50); do grep -q READY "$2" 2>/dev/null && break; sleep 0.1; done
+    "$3" -w -A done=Done Title Body & waiter=$!
+    for _ in $(seq 50); do monitor=$(pgrep -P $waiter -x gdbus) && break; sleep 0.1; done
+    echo "monitor=${monitor:-none}"
+    kill -9 $waiter
+    for _ in $(seq 20); do kill -0 "$monitor" 2>/dev/null || { echo ended; break; }; sleep 0.1; done
     kill %1 2>/dev/null; wait
 ''')
 
@@ -79,6 +93,20 @@ class NotifyTests(unittest.TestCase):
         self.assertIn("exit=0", out, err)
         self.assertIn("GOT Crash ['default', 'Diagnose']", got)
         self.assertIn("('x-kuwai-crash', 'a \"quoted\" é')", got)
+
+    def test_a_wait_ends_when_the_server_goes_away(self):
+        out, err, _ = self.notify("-w", "-A", "done=Done", "Gone", "Body")
+        self.assertIn("exit=1", out, err)
+
+    def test_a_killed_wait_leaves_no_monitor(self):
+        with tempfile.TemporaryDirectory() as d:
+            server, log = Path(d, "server.py"), Path(d, "log")
+            server.write_text(SERVER)
+            env = {k: v for k, v in os.environ.items() if k != "DBUS_SESSION_BUS_ADDRESS"}
+            r = subprocess.run(["dbus-run-session", "--", "bash", "-c", KILLED, "run", str(server), str(log), str(NOTIFY)],
+                               capture_output=True, text=True, env=env, timeout=30)
+        self.assertNotIn("monitor=none", r.stdout, r.stderr)
+        self.assertIn("ended", r.stdout, r.stderr)
 
     def test_a_failed_call_says_what_failed(self):
         env = dict(os.environ, DBUS_SESSION_BUS_ADDRESS="unix:path=/nonexistent/bus")

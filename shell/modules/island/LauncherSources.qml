@@ -162,7 +162,7 @@ Item {
         launcher.pkgLoaded = true;
     }
     property Process pkgSearch: Process {
-        command: [Paths.bin + "/kuwai-pkgs", "search", "--stream", launcher.pkgQuery.trim()]
+        command: ["setpriv", "--pdeathsig", "KILL", "--", Paths.bin + "/kuwai-pkgs", "search", "--stream", launcher.pkgQuery.trim()]
         stdout: SplitParser { onRead: line => sources.takePkgLine(line) }
         onExited: {
             launcher.pkgDone = true;

@@ -1152,7 +1152,7 @@ function onPanelClosed() {
         property bool sawTurnEnd: false
         property var sentIndex: []
         property int sentUpTo: 0
-        command: [root.bin, "agent", "-"]
+        command: ["setpriv", "--pdeathsig", "TERM", "--", root.bin, "agent", "-"]
         stdinEnabled: true
         property string request: ""
         onStarted: { write(request + "\n"); request = ""; }
