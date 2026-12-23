@@ -31,7 +31,7 @@ FocusScope {
     focus: true
     Accessible.role: Accessible.Grouping
     Accessible.name: Island.titleOf("media")
-    Accessible.description: np.p ? (Media.title(np.p) || "Unknown") + ". Space plays or pauses, Left and Right seek, N and P skip" : "Nothing playing"
+    Accessible.description: np.p ? (Media.title(np.p) || "Unknown") + ". Space plays or pauses, the arrows move between the controls, N and P skip" : "Nothing playing"
     implicitWidth: Theme.textScale > 1.4 ? Theme.panelM : Theme.panelS
     implicitHeight: np.lyricsOpen || np.shazamOpen ? Math.min(Theme.panelMaxH - Theme.s5 * 2, Theme.sp(396)) : (212 + titleSpill + Theme.sp(48) - 48 + (Island.via === "key" && np.p ? Theme.sp(30) : 0))
     readonly property real titleSpill: Math.max(0, titles.height - art.height)
@@ -40,12 +40,17 @@ FocusScope {
     property string shazamQuery: ""
     readonly property var shazamItems: shazamOpen ? ShazamLogic.filterHistory(Activities.shazamHistory || [], shazamQuery) : []
     onShazamQueryChanged: shzList.positionViewAtBeginning()
-    onShazamOpenChanged: if (Activities.shazamPanel !== shazamOpen) Activities.shazamPanel = shazamOpen
+    onShazamOpenChanged: {
+        if (Activities.shazamPanel !== shazamOpen) Activities.shazamPanel = shazamOpen;
+        if (shazamOpen) Island.pushLayer("media-shazam", "", () => { np.shazamOpen = false; }, false);
+        else Island.popLayer("media-shazam");
+        np.handTo(shazamOpen ? shzListenOrb : np.p ? transport.shazam : emptyShz);
+    }
     Connections {
         target: Activities
         function onShazamPanelChanged() { np.shazamOpen = Activities.shazamPanel; }
     }
-    Component.onDestruction: { Media.unwatch(); Activities.shazamPanel = false; Island.popLayer("media-lyrics"); }
+    Component.onDestruction: { Media.unwatch(); Activities.shazamPanel = false; Island.popLayer("media-lyrics"); Island.popLayer("media-shazam"); }
 
     property bool lyricsOpen: false
     property var lyricsStage: null
@@ -63,6 +68,7 @@ FocusScope {
         if (lyricsOpen) Island.pushLayer("media-lyrics", "", () => { np.lyricsOpen = false; }, false);
         else { Island.popLayer("media-lyrics"); lyricsSoon.stop(); lyricsProc.running = false; }
         askLyrics();
+        np.handTo(lyricsOpen ? lyrBack : lyricsBtn);
     }
     onLyricsKeyChanged: askLyrics()
     onLyricsStageChanged: askLyrics()
@@ -145,40 +151,29 @@ FocusScope {
         case "next": return { g: "skip-forward", tip: "Next", show: true, ok: !none && p.canGoNext, size: Theme.tTitle1, act: () => p.next() };
         case "loop": return { g: loop === MprisLoopState.Track ? "repeat-once" : "repeat", tip: loop === MprisLoopState.Track ? "Repeat one" : "Repeat", show: !none && p.loopSupported,
                               on: !none && loop !== MprisLoopState.None, ok: !none && p.canControl, size: Theme.glyphM, act: () => np.cycleLoop() };
-        case "shazam": return { g: "waveform", mark: "shazam", tip: Activities.shazamListening ? "Listening with Shazam" : "Shazam · identify song & history (Z)", show: true, on: Activities.shazamListening || np.shazamOpen, ok: true, size: Theme.glyphM,
+        case "shazam": return { g: "waveform", mark: "shazam", tip: Activities.shazamListening ? "Listening with Shazam" : "Shazam · identify song & history", show: true, on: Activities.shazamListening || np.shazamOpen, ok: true, size: Theme.glyphM,
                           act: () => { np.shazamOpen = !np.shazamOpen; } };
         default: return { g: "headphones", tip: "Plays on " + (PwState.defaultSink ? (PwState.defaultSink.nickname || PwState.defaultSink.description) : "…"), show: true, ok: true, size: Theme.glyphM,
                           act: how => { Island.close(); Notifs.toggleCenter("sound", how || "pointer", Island.screen); } };
         }
     }
-    function nudge(s) { if (p && p.canSeek && Media.length > 0) Media.seekTo((Media.position + s) / Media.length); }
+    readonly property var keyMap: np.shazamOpen
+        ? ({ home: shzListenOrb, field: shazamInput })
+        : np.lyricsOpen ? ({ home: lyrList.seekable ? lyrList : lyrBack, act: np.playKey, letters: np.trackLetters })
+        : np.p ? ({ home: transport.play, act: np.playKey, letters: np.trackLetters, more: np.pageUrl ? [{ k: ["ctrl", "C"], t: "Copy link" }] : [] })
+        : ({ home: emptyShz })
+    readonly property var playKey: np.p ? ({ label: "Play or pause", run: () => { if (np.p && np.p.canTogglePlaying) np.p.togglePlaying(); } }) : null
+    readonly property var trackLetters: np.p ? [
+        { k: "N", t: "Next", run: () => { if (np.p && np.p.canGoNext) np.p.next(); } },
+        { k: "P", t: "Previous", run: () => { if (np.p && np.p.canGoPrevious) np.p.previous(); } }] : []
     Keys.onPressed: event => {
-        Island.noteKey();
-        const k = event.key, shift = event.modifiers & Qt.ShiftModifier;
-        if (k === Qt.Key_Z && !shazamInput.activeFocus) { np.shazamOpen = !np.shazamOpen; event.accepted = true; return; }
-        if (k === Qt.Key_Y && !np.shazamOpen) { np.lyricsOpen = !np.lyricsOpen; event.accepted = true; return; }
-        if (np.shazamOpen) {
-            if (k === Qt.Key_Escape) {
-                if (shazamInput.text) shazamInput.clear();
-                else np.shazamOpen = false;
-                event.accepted = true;
-            }
-            return;
-        }
-        if (!p) return;
-        if (k === Qt.Key_Space) p.togglePlaying();
-        else if (k === Qt.Key_Right) nudge(shift ? 30 : 10);
-        else if (k === Qt.Key_Left) nudge(shift ? -30 : -10);
-        else if (k === Qt.Key_N && p.canGoNext) p.next();
-        else if (k === Qt.Key_P && p.canGoPrevious) p.previous();
-        else if (k === Qt.Key_S && p.shuffleSupported) p.shuffle = !p.shuffle;
-        else if (k === Qt.Key_R && p.loopSupported) np.cycleLoop();
-        else if (k === Qt.Key_L && np.kind !== "") { if (!event.isAutoRepeat) np.contextAct(); }
-        else if (k === Qt.Key_C && (event.modifiers & Qt.ControlModifier) && np.pageUrl) { if (!event.isAutoRepeat) np.copyLink(); }
-        else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_G) { Media.goTo(); Island.close(); }
-        else if (k === Qt.Key_O) { Island.close(); Notifs.toggleCenter("sound", "key", Island.screen); }
-        else return;
+        if (event.key !== Qt.Key_C || event.modifiers !== Qt.ControlModifier || !np.pageUrl || np.shazamOpen) return;
+        if (!event.isAutoRepeat) np.copyLink();
         event.accepted = true;
+    }
+    function goToPlayer() { Media.goTo(); Island.close(); }
+    function handTo(item) {
+        if (np.activeFocus && !FocusVia.pointerish()) Qt.callLater(() => { if (item && item.visible) item.forceActiveFocus(Qt.TabFocusReason); });
     }
     readonly property string kind: Media.isCider(p) ? "cider" : Media.pageUrl(p) ? "link" : ""
     readonly property string trackKey: Media.currentKey(p)
@@ -259,15 +254,13 @@ FocusScope {
             text: "Start something in any player and it shows here."; size: Theme.tFootnote; color: Theme.textTertiary
         }
         Rectangle {
+            id: emptyShz
             anchors.horizontalCenter: parent.horizontalCenter
             implicitWidth: emptyShzRow.implicitWidth + Theme.s4 * 2
             height: Theme.sp(30); radius: height / 2
             color: emptyShzArea.containsMouse ? Theme.pillHover : Theme.wash(2)
             border.width: 1; border.color: Activities.shazamListening ? Theme.accent : Theme.edge(1)
             activeFocusOnTab: visible
-            Keys.onSpacePressed: np.shazamOpen = true
-            Keys.onReturnPressed: np.shazamOpen = true
-            Keys.onEnterPressed: np.shazamOpen = true
             FocusRing {}
             Accessible.role: Accessible.Button
             Accessible.name: Activities.shazamListening ? "Listening with Shazam" : "Open Shazam"
@@ -317,21 +310,20 @@ FocusScope {
             anchors { left: art.left; right: titles.right; top: art.top; bottom: art.bottom }
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: { Media.goTo(); Island.close(); }
+            onClicked: np.goToPlayer()
+            activeFocusOnTab: true
+            FocusRing { cornerRadius: art.radius }
             Accessible.role: Accessible.Button
             Accessible.name: "Go to " + (np.p ? np.p.identity : "the player") + ": " + (np.p ? (Media.title(np.p) || "Unknown") : "")
-            Accessible.onPressAction: { Media.goTo(); Island.close(); }
+            Accessible.onPressAction: np.goToPlayer()
         }
-        Tip { anchors.horizontalCenter: undefined; x: 0; text: "Go to " + (np.p ? np.p.identity : "the player"); shown: artArea.containsMouse; below: true }
+        Tip { anchors.horizontalCenter: undefined; x: 0; text: "Go to " + (np.p ? np.p.identity : "the player"); shown: artArea.containsMouse || artArea.activeFocus; below: true }
 
         Item {
             id: lyricsBtn
             anchors { right: ctx.visible ? ctx.left : wave.left; rightMargin: Theme.s1; verticalCenter: art.verticalCenter }
             width: Theme.sp(34); height: width
             activeFocusOnTab: true
-            Keys.onSpacePressed: np.lyricsOpen = true
-            Keys.onReturnPressed: np.lyricsOpen = true
-            Keys.onEnterPressed: np.lyricsOpen = true
             FocusRing {}
             Rectangle {
                 anchors.fill: parent; radius: width / 2
@@ -349,9 +341,8 @@ FocusScope {
             MouseArea { id: lyricsArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: np.lyricsOpen = true }
             Accessible.role: Accessible.Button
             Accessible.name: "Lyrics"
-            Accessible.description: "Y"
             Accessible.onPressAction: np.lyricsOpen = true
-            Tip { text: "Lyrics (Y)"; shown: lyricsArea.containsMouse || lyricsBtn.activeFocus; below: true }
+            Tip { text: "Lyrics"; shown: lyricsArea.containsMouse || lyricsBtn.activeFocus; below: true }
         }
 
         Pressable {
@@ -381,7 +372,7 @@ FocusScope {
                 opacity: act.running ? 0.5 : 1
                 size: Theme.sp(Theme.glyphS)
             }
-            Tip { text: ctx.label + " · L"; shown: ctx.hovered || ctx.activeFocus; below: true }
+            Tip { text: ctx.label + (np.kind === "link" ? " · Ctrl+C" : ""); shown: ctx.hovered || ctx.activeFocus; below: true }
         }
         MediaWave {
             id: wave
@@ -398,6 +389,9 @@ FocusScope {
         // ── Controls ─────────────────────────────────────────────────────
         Item {
             id: transport
+            property KeyGroup keyGroup: KeyGroup { start: transport.play }
+            property Item play: null
+            property Item shazam: null
             readonly property bool extras: np.video && !!np.p && (np.p.shuffleSupported || np.p.loopSupported)
             readonly property int slotsNeeded: extras ? 8 : 6
             readonly property real room: width - Theme.sp(48) - Theme.s2 * 2
@@ -422,7 +416,7 @@ FocusScope {
             id: keyHints
             anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }
             visible: Island.via === "key"
-            hints: [["space", "Play"], ["←→", "Seek"], ["N P", "Next, back"], ["Z", "Shazam"], ["↵", "Go to it"], ["esc", "Back"]]
+            hints: [["space", "Play"], ["↑↓←→", "Move"], ["N P", "Next, back"], ["?", "Keys"], ["esc", "Close"]]
         }
     }
 
@@ -443,9 +437,6 @@ FocusScope {
                 width: Theme.sp(30); height: Theme.sp(30); radius: width / 2
                 color: lyrBackArea.containsMouse ? Theme.pillHover : Theme.wash(2)
                 activeFocusOnTab: true
-                Keys.onSpacePressed: np.lyricsOpen = false
-                Keys.onReturnPressed: np.lyricsOpen = false
-                Keys.onEnterPressed: np.lyricsOpen = false
                 FocusRing {}
                 Accessible.role: Accessible.Button
                 Accessible.name: "Back to Now Playing"
@@ -467,6 +458,22 @@ FocusScope {
 
         ListView {
             id: lyrList
+            property int cursor: -1
+            readonly property bool seekable: np.lyrics.synced && !!np.p && np.p.canSeek
+            readonly property int at: cursor >= 0 && cursor < count ? cursor : Math.max(0, np.lyricLine)
+            property ListKeys keys: ListKeys {
+                count: lyrList.count
+                current: lyrList.at
+                page: 6
+                onMoved: i => { lyrList.cursor = i; lyrList.positionViewAtIndex(i, ListView.Contain); }
+                onActivated: i => { np.seekLine(i); lyrList.cursor = -1; }
+            }
+            keyNavigationEnabled: false
+            activeFocusOnTab: visible && seekable
+            onActiveFocusChanged: cursor = -1
+            Keys.onPressed: e => { if (lyrList.keys.handle(e)) e.accepted = true; }
+            Accessible.role: Accessible.List
+            Accessible.name: "Lyrics"
             anchors { left: parent.left; right: parent.right; top: lyrHead.bottom; topMargin: Theme.s2; bottom: lyrFoot.top; bottomMargin: Theme.s1 }
             visible: np.lyrics.lines.length > 0
             clip: true
@@ -487,6 +494,7 @@ FocusScope {
                 readonly property bool past: np.lyrics.synced && np.lyricLine >= 0 && index < np.lyricLine
                 width: lyrList.width
                 height: Math.max(lyrText.implicitHeight, Theme.sp(Theme.hitMin))
+                FocusRing { focusOf: lyrList; visible: shown && lyrRow.index === lyrList.at; gap: 0; cornerRadius: Theme.r1 }
                 Label {
                     id: lyrText
                     width: parent.width
@@ -553,9 +561,6 @@ FocusScope {
                 color: lyrRetryArea.containsMouse ? Theme.pillHover : Theme.wash(2)
                 border.width: 1; border.color: Theme.edge(1)
                 activeFocusOnTab: visible
-                Keys.onSpacePressed: np.retryLyrics()
-                Keys.onReturnPressed: np.retryLyrics()
-                Keys.onEnterPressed: np.retryLyrics()
                 FocusRing {}
                 Accessible.role: Accessible.Button
                 Accessible.name: "Look for lyrics again"
@@ -569,7 +574,7 @@ FocusScope {
             id: lyrFoot
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
             elide: Text.ElideRight
-            text: np.lyrics.lines.length === 0 ? "" : np.lyrics.synced ? (np.p && np.p.canSeek ? "Synced · click a line to jump · LRCLIB" : "Synced · LRCLIB") : "Not synced · LRCLIB"
+            text: np.lyrics.lines.length === 0 ? "" : np.lyrics.synced ? (np.p && np.p.canSeek ? "Synced · pick a line to jump · LRCLIB" : "Synced · LRCLIB") : "Not synced · LRCLIB"
             size: Theme.tCaption
             color: Theme.textTertiary
         }
@@ -590,9 +595,6 @@ FocusScope {
                 width: Theme.sp(30); height: Theme.sp(30); radius: width / 2
                 color: shzBackArea.containsMouse ? Theme.pillHover : Theme.wash(2)
                 activeFocusOnTab: true
-                Keys.onSpacePressed: np.shazamOpen = false
-                Keys.onReturnPressed: np.shazamOpen = false
-                Keys.onEnterPressed: np.shazamOpen = false
                 FocusRing {}
                 Accessible.role: Accessible.Button
                 Accessible.name: "Back to Now Playing"
@@ -620,9 +622,6 @@ FocusScope {
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                 width: Theme.sp(40); height: Theme.sp(40)
                 activeFocusOnTab: true
-                Keys.onSpacePressed: Activities.shazamToggle()
-                Keys.onReturnPressed: Activities.shazamToggle()
-                Keys.onEnterPressed: Activities.shazamToggle()
                 FocusRing {}
                 Accessible.role: Accessible.Button
                 Accessible.name: Activities.shazamListening ? "Stop Shazam listening" : "Listen with Shazam"
@@ -667,7 +666,10 @@ FocusScope {
                 text: np.shazamQuery
                 onTextChanged: np.shazamQuery = text
                 selectByMouse: true
-                Keys.onPressed: event => Readline.handleKey(shazamInput, event)
+                Keys.onPressed: event => {
+                    if (event.key === Qt.Key_Escape && text !== "") { clear(); event.accepted = true; }
+                    else Readline.handleKey(shazamInput, event);
+                }
                 color: Theme.textPrimary
                 selectionColor: Theme.accent
                 font.family: Theme.fontText
@@ -682,10 +684,6 @@ FocusScope {
                 width: Theme.sp(20); height: Theme.sp(20); radius: width / 2
                 color: shzClearArea.containsMouse ? Theme.pillHover : "transparent"
                 activeFocusOnTab: visible
-                Keys.onPressed: event => {
-                    if (event.key !== Qt.Key_Space && event.key !== Qt.Key_Return && event.key !== Qt.Key_Enter) return;
-                    np.shazamQuery = ""; shazamInput.text = ""; event.accepted = true;
-                }
                 FocusRing {}
                 Accessible.role: Accessible.Button
                 Accessible.name: "Clear Shazam search"
@@ -697,6 +695,8 @@ FocusScope {
 
         ListView {
             id: shzList
+            property KeyGroup keyGroup: KeyGroup {}
+            keyNavigationEnabled: false
             anchors { left: parent.left; right: parent.right; top: shzSearchBox.bottom; topMargin: Theme.s2; bottom: parent.bottom }
             clip: true
             spacing: Theme.s2
@@ -739,9 +739,6 @@ FocusScope {
                         width: Theme.sp(30); height: width; radius: width / 2
                         color: ciderArea.containsMouse ? Theme.accent : Theme.wash(3)
                         activeFocusOnTab: visible
-                        Keys.onSpacePressed: Activities.shazamOpenCider(shzRow.modelData)
-                        Keys.onReturnPressed: Activities.shazamOpenCider(shzRow.modelData)
-                        Keys.onEnterPressed: Activities.shazamOpenCider(shzRow.modelData)
                         FocusRing {}
                         Accessible.role: Accessible.Button
                         Accessible.name: "Play " + shzRow.modelData.title + " in Cider"
@@ -755,9 +752,6 @@ FocusScope {
                         color: ytArea.containsMouse ? Theme.pillHover : Theme.wash(2)
                         border.width: 1; border.color: Theme.edge(1)
                         activeFocusOnTab: true
-                        Keys.onSpacePressed: Activities.shazamOpenYtMusic(shzRow.modelData)
-                        Keys.onReturnPressed: Activities.shazamOpenYtMusic(shzRow.modelData)
-                        Keys.onEnterPressed: Activities.shazamOpenYtMusic(shzRow.modelData)
                         FocusRing {}
                         Accessible.role: Accessible.Button
                         Accessible.name: "Play " + shzRow.modelData.title + " on YouTube Music"
@@ -773,9 +767,6 @@ FocusScope {
                         anchors.verticalCenter: parent.verticalCenter
                         color: delArea.containsMouse ? Theme.pillHover : "transparent"
                         activeFocusOnTab: enabled
-                        Keys.onSpacePressed: Activities.shazamDelete(shzRow.modelData)
-                        Keys.onReturnPressed: Activities.shazamDelete(shzRow.modelData)
-                        Keys.onEnterPressed: Activities.shazamDelete(shzRow.modelData)
                         FocusRing {}
                         Accessible.role: Accessible.Button
                         Accessible.name: "Remove " + shzRow.modelData.title + " from Shazam history"
@@ -815,14 +806,12 @@ FocusScope {
         opacity: !b.show ? 0 : b.ok ? 1 : 0.3
         Rectangle {
             id: face
+            Component.onCompleted: if (btn.kind === "play" || btn.kind === "shazam") transport[btn.kind] = face
             anchors.centerIn: parent
             width: Math.min(btn.width, Theme.sp(btn.b.big ? 48 : 34)); height: width; radius: width / 2
             color: btnArea.containsMouse ? Theme.ghostHover : btn.b.on ? Qt.alpha(np.tint, 0.18) : "transparent"
             Behavior on color { ColorAnimation { duration: Theme.colorMs } }
             activeFocusOnTab: btn.b.ok
-            Keys.onSpacePressed: btn.b.act("key")
-            Keys.onReturnPressed: btn.b.act("key")
-            Keys.onEnterPressed: btn.b.act("key")
             FocusRing {}
             Accessible.ignored: !btn.b.show
             Accessible.role: Accessible.Button

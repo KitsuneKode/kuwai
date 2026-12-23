@@ -2,6 +2,7 @@ import QtQuick
 import qs.config
 import qs.components
 import qs.services
+import "../../services/keynav.mjs" as Nav
 
 Item {
     id: scrub
@@ -11,6 +12,9 @@ Item {
     readonly property bool can: !!scrub.host.p && scrub.host.p.canSeek && Media.length > 0
     property real dragF: -1
     readonly property real f: dragF >= 0 ? dragF : Media.fraction
+    function nudge(seconds) {
+        if (scrub.can) Media.seekTo(Math.max(0, Math.min(1 - 1 / Media.length, (Media.position + seconds) / Media.length)));
+    }
     Label {
         id: elapsed
         anchors { left: parent.left; verticalCenter: parent.verticalCenter }
@@ -36,9 +40,21 @@ Item {
         readonly property real to: 1
         Accessible.role: Accessible.Slider
         Accessible.name: "Position, " + Media.clock(scrub.f * Media.length) + " of " + Media.clock(Media.length)
-        Accessible.onIncreaseAction: if (scrub.can) Media.seekTo(Math.min(1, Media.fraction + 0.05))
-        Accessible.onDecreaseAction: if (scrub.can) Media.seekTo(Math.max(0, Media.fraction - 0.05))
-        readonly property bool active: trackArea.containsMouse || trackArea.pressed
+        Accessible.onIncreaseAction: scrub.nudge(10)
+        Accessible.onDecreaseAction: scrub.nudge(-10)
+        activeFocusOnTab: scrub.can
+        Keys.onPressed: e => {
+            if (!scrub.can || Nav.chorded(e.modifiers)) return;
+            const big = e.modifiers & Qt.ShiftModifier ? 30 : 10;
+            if (e.key === Qt.Key_Right) scrub.nudge(big);
+            else if (e.key === Qt.Key_Left) scrub.nudge(-big);
+            else if (e.key === Qt.Key_Home) Media.seekTo(0);
+            else if (e.key === Qt.Key_End) scrub.nudge(Media.length);
+            else return;
+            e.accepted = true;
+        }
+        FocusRing { cornerRadius: Theme.r1; gap: 0 }
+        readonly property bool active: trackArea.containsMouse || trackArea.pressed || activeFocus
         Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width
