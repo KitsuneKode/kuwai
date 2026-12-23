@@ -382,12 +382,28 @@ cmd_screen() {
 cmd_pointer() {
     local key=${1:-} value=${2:-}
     case $key in
-        speed|accel|mouse-natural|trackpad-natural|tap|trackpad-scroll|repeat-delay|repeat-rate) ;;
-        *) echo "usage: kuwai pointer speed -1..1 | accel flat|adaptive | mouse-natural on|off | trackpad-natural on|off | tap on|off | trackpad-scroll 0.2..3 | repeat-delay 150..1000 | repeat-rate 10..80" >&2; return 2 ;;
+        speed|accel|mouse-natural|mouse-scroll|scroll-smooth|trackpad-speed|trackpad-accel|trackpad-natural|tap|tap-drag|drag-lock|drag-3fg|palm-reject|typing-guard|clickfinger|middle-emu|trackpad-scroll|repeat-delay|repeat-rate) ;;
+        *) echo "usage: kuwai pointer speed|trackpad-speed -1..1 | accel|trackpad-accel flat|adaptive | mouse-natural|trackpad-natural|tap|tap-drag|palm-reject|clickfinger|middle-emu on|off | mouse-scroll|trackpad-scroll 0.2..3 | scroll-smooth auto|raw|discrete | drag-lock off|timeout|sticky | drag-3fg off|3fg|4fg | typing-guard 0..1500 | repeat-delay 150..1000 | repeat-rate 10..80" >&2; return 2 ;;
     esac
-    [[ "$value" =~ ^(-?[0-9]+(\.[0-9]+)?|flat|adaptive|on|off)$ ]] || { echo "kuwai pointer: $key needs a value" >&2; return 2; }
+    [[ "$value" =~ ^(-?[0-9]+(\.[0-9]+)?|flat|adaptive|on|off|auto|raw|discrete|timeout|sticky|3fg|4fg)$ ]] || { echo "kuwai pointer: $key needs a value" >&2; return 2; }
     if live; then lua "return kuwai.pointer('$key', '$value')"; echo
     else state_set "ptr.$key" "$value"; echo "saved for the next login"; fi
+}
+
+cmd_gesture() {
+    local slot=${1:-} value=${2:-}
+    if [ -z "$slot" ]; then
+        if live; then lua "return kuwai.gestures()"; echo
+        else grep '^gest\.' "$STATE" 2>/dev/null || echo "all gestures on defaults"; fi
+        return 0
+    fi
+    case $slot in
+        3h|3v|3v-alt|3p|4h|4v|4v-super|4p|4p-alt|4p-super) ;;
+        *) echo "usage: kuwai gesture 3h|3v|3v-alt|3p|4h|4v|4v-super|4p|4p-alt|4p-super ACTION" >&2; return 2 ;;
+    esac
+    [[ "$value" =~ ^[a-z0-9_-]+$ ]] || { echo "kuwai gesture: $slot needs an action" >&2; return 2; }
+    if live; then lua "return kuwai.gesture('$slot', '$value')"; echo
+    else state_set "gest.$slot" "$value"; echo "saved for the next login"; fi
 }
 
 cmd_keyboard() {
@@ -941,6 +957,7 @@ case ${1:-info} in
     feature|features) shift; cmd_feature "$@" ;;
     keyboard|kb) shift; cmd_keyboard "$@" ;;
     pointer|mouse|trackpad) shift; cmd_pointer "$@" ;;
+    gesture|gestures) shift; cmd_gesture "$@" ;;
     screen|screens) shift; cmd_screen "$@" ;;
     session) shift; snap=$STATE_DIR/session
         case ${1:-show} in
