@@ -235,6 +235,7 @@ def test_parser_finds_the_known_patterns():
 
 KEYBOARD_BASELINE = Path(__file__).with_name("keyboard-baseline.txt")
 SURFACES = json.loads((REPO / "tests/helpers/surfaces.json").read_text())
+SURFACES["shell/modules/island/LivePanel.qml"] = [f"shell/modules/island/{f}.qml" for f in ("LiveCard", "LiveMarks")]
 PART_OF = {part: parent for parent, parts in SURFACES.items() for part in parts}
 
 
