@@ -254,6 +254,8 @@ Column {
 
     DictationCommands {}
 
+    MeetingSettings {}
+
     SettingsGroup {
         title: "Shortcuts"
         SettingsRow {

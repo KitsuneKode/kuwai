@@ -16,15 +16,34 @@ import qs.components
 import qs.services
 import "../../services/notifPrivacy.mjs" as Privacy
 import "lockKeys.mjs" as LockKeys
+import "lockSamples.mjs" as Samples
 
 Column {
     id: stack
     signal tapped(var item)
     signal ended()
     property string last: ""
-    readonly property int count: list.count
+    property string mode: "full"
+    property bool sample: false
+    property bool open: false
+    readonly property var items: sample ? Samples.messages(now) : Notifs.items
+    readonly property bool folded: mode === "count" && !open && !privateStack
+    readonly property int count: folded ? groups.length : list.count
+    onModeChanged: open = false
+    property bool fresh: false
+    function settleFresh() { fresh = false; }
+    function covers(from, p) { return fresh || rest.enabled && rest.visible && rest.contains(rest.mapFromItem(from, p)); }
+    function unfold(i) {
+        fresh = true;
+        Qt.callLater(settleFresh);
+        open = true;
+        syncModel();
+        list.forceLayout();
+        focusAt(i);
+    }
     readonly property int stop: { for (let i = 0; i < shownGroups.length; i++) if (shownGroups[i].k === last) return i; return 0; }
     function focusAt(i) {
+        if (folded) { if (groups.length) unfold(i); return; }
         const card = list.itemAtIndex(i < 0 ? list.count - 1 : i);
         if (card) card.button.forceActiveFocus(Qt.TabFocusReason);
     }
@@ -58,7 +77,7 @@ Column {
     // Newest first, one entry per group: { k, item (the newest), count }.
     readonly property var groups: {
         const out = [], at = Object.create(null);
-        for (const i of Notifs.items.filter(notable).sort((a, b) => b.time - a.time)) {
+        for (const i of items.filter(notable).sort((a, b) => b.time - a.time)) {
             const k = key(i);
             if (at[k] === undefined) { at[k] = out.length; out.push({ k: k, item: i, count: 1 }); }
             else out[at[k]].count++;
@@ -87,7 +106,7 @@ Column {
     Label { id: probeHead; visible: false; text: "Ag"; size: Theme.tCallout; weight: Theme.wSemibold }
     Label { id: probeBody; visible: false; text: "Ag"; size: Theme.tBody; weight: Theme.wMedium }
     readonly property bool privateStack: groups.length > 0 && groups.every(g => Notifs.lockHidden(g.item))
-    readonly property var shownGroups: privateStack ? [] : groups.slice(0, fits(groups.length, room, groups.slice(0, 3).map(cardHeight), spacing, probeBody.implicitHeight + Theme.s2))
+    readonly property var shownGroups: privateStack || folded || mode === "off" ? [] : groups.slice(0, fits(groups.length, room, groups.slice(0, 3).map(cardHeight), spacing, probeBody.implicitHeight + Theme.s2))
     readonly property var byKey: { const m = Object.create(null); for (const g of shownGroups) m[g.k] = g; return m; }
 
     readonly property int remaining: groups.slice(shownGroups.length).reduce((n, group) => n + group.count, 0)
@@ -114,7 +133,7 @@ Column {
     }
 
     function guarded(list) { return list.some(i => Notifs.lockHidden(i) || isCode(i) || Notifs.urgent(i)); }
-    function members(k) { return Notifs.items.filter(i => key(i) === k); }
+    function members(k) { return items.filter(i => key(i) === k); }
     function clear(k) {
         const all = members(k);
         if (guarded(all)) return false;
@@ -359,20 +378,30 @@ Column {
             }
         }
     }
-    Item {
+    Pressable {
+        id: rest
         anchors.horizontalCenter: parent.horizontalCenter
-        visible: stack.remaining > 0 && height <= stack.room
-        width: more.width + Theme.s5; height: more.height + Theme.s2
-        GlassCard { anchors.fill: parent; radius: height / 2; tint: Theme.plated(stack.plate, Theme.platter.a); sheen: 0; darkRing: 0 }
+        visible: stack.mode !== "off" && stack.remaining > 0 && height <= stack.room
+        enabled: stack.folded
+        cornerRadius: height / 2
+        width: more.width + Theme.s5; height: more.height + Theme.s3
+        onActivated: stack.unfold(0)
+        onKeyPressed: e => {
+            if (LockKeys.down(e, 0, 1) === null) return;
+            e.accepted = true;
+            stack.ended();
+        }
+        GlassCard { anchors.fill: parent; radius: height / 2; tint: Theme.plated(stack.plate, rest.hovered ? Theme.wash(4).a : Theme.platter.a); sheen: 0; darkRing: 0 }
         Label {
             id: more
             anchors.centerIn: parent
             text: stack.summary
-            Accessible.role: Accessible.StaticText
-            Accessible.name: stack.summary
             tabular: true
             size: Theme.tBody; weight: Theme.wMedium
             color: Theme.textPrimary
         }
+        Accessible.role: stack.folded ? Accessible.Button : Accessible.StaticText
+        Accessible.name: stack.summary
+        Accessible.description: stack.folded ? "Shows the messages" : ""
     }
 }

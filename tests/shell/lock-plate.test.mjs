@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { plateFor, reads, ground, ratio, grey, linear, zoneOf, cells, brightest } from '../../shell/services/lockPlate.mjs';
+import { plateFor, reads, ground, ratio, grey, linear, zoneOf, cells, brightest, worst } from '../../shell/services/lockPlate.mjs';
 import { functions } from '../helpers/qml.mjs';
 
 const cards = { scrim: 0.22, frost: 0.15, tone: 0.067, most: 0.84, inks: [{ alpha: 1, want: 4.5 }, { alpha: 0.5, want: 3 }] };
@@ -77,6 +77,16 @@ test('the lock samples its picture once per change, not every frame', () => {
   const tone = readFileSync(new URL('../../shell/modules/lock/WallTone.qml', import.meta.url), 'utf8');
   expect(tone).not.toMatch(/Timer|FrameAnimation|live:\s*true/);
   expect(tone).toMatch(/onSourceChanged: take\(\)/);
-  const view = readFileSync(new URL('../../shell/modules/lock/LockView.qml', import.meta.url), 'utf8');
-  expect(view).toMatch(/source: view\.artShown \? lockArt\.source : wall\.source/);
+  const face = readFileSync(new URL('../../shell/modules/lock/LockFace.qml', import.meta.url), 'utf8');
+  expect(face.match(/source: picture\.probe/g)).toHaveLength(2);
+});
+
+describe("fine detail behind words", () => {
+  const px = (/** @type {number[]} */ greys) => greys.flatMap((g) => [g, g, g, 255]);
+  test("a calm ground is judged by its brightest part, a busy one as brighter still", () => {
+    expect(worst(px([60, 70, 80, 75]))).toBe(brightest(px([60, 70, 80, 75])));
+    expect(worst(px([40, 140, 60, 150]))).toBeGreaterThan(brightest(px([40, 140, 60, 150])));
+    expect(worst(px([0, 255, 0, 255]))).toBe(1);
+    expect(worst([])).toBe(0);
+  });
 });

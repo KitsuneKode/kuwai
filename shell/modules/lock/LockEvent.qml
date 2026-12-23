@@ -3,14 +3,17 @@ import qs.config
 import qs.components
 import qs.services
 import "../../services/notifPrivacy.mjs" as Privacy
+import "lockSamples.mjs" as Samples
 
 Item {
     id: line
     property real now: Date.now()
     property real plate: 0
     property real within: 4 * 3600000
-    readonly property var event: Calendar.nextToday(now, within)
-    readonly property string title: event ? Privacy.eventTitle(event, Notifs.privacyFor("lock")) : ""
+    property bool allowed: true
+    property bool sample: false
+    readonly property var event: !allowed ? null : sample ? Samples.events(now)[0] : Calendar.nextToday(now, within)
+    readonly property string title: !event ? "" : sample ? event.title : Privacy.eventTitle(event, Notifs.privacyFor("lock"))
     readonly property string at: event ? "at " + Dates.time(event.start) : ""
     visible: event !== null
     width: Math.min(Theme.sp(430), row.implicitWidth + Theme.s5)

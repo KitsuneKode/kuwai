@@ -71,7 +71,9 @@ describe("the lock view", () => {
     const view = read("shell/modules/lock/LockView.qml");
 
     test("decodes both pictures off the main thread", () => {
-        expect(view).toMatch(/id: wall\n[\s\S]*?asynchronous: true/);
+        const picture = read("shell/modules/lock/LockPicture.qml");
+        for (const id of ["wall", "full", "art"]) expect(picture, id).toMatch(new RegExp("id: " + id + "\\n[\\s\\S]*?asynchronous: true"));
+        expect(picture).not.toContain("asynchronous: false");
         expect(view).toMatch(/id: sharp\n[\s\S]*?asynchronous: true/);
         expect(view).not.toContain("asynchronous: false");
     });
@@ -123,7 +125,7 @@ describe("the clock ground", () => {
     });
 
     test("WallTone's own probe stays off in the lock, which shares the clock ground's pixels", () => {
-        const view = read("shell/modules/lock/LockView.qml");
+        const view = read("shell/modules/lock/LockFace.qml");
         expect(view).toContain("externalPixels: true");
         expect(view).toContain("pixels: ground.sampledPixels");
     });
@@ -333,15 +335,17 @@ describe("lock and saver wallpapers", () => {
         expect(view).toContain("readonly property var lockWalls: Walls.wallChain(view.preview && view.previewWall !== \"\" ? view.previewWall : Hyde.lockWallpaperFile, view.desktopWall, view.globalWall)");
         expect(view).toContain("readonly property var desktopWalls: Walls.wallChain(view.desktopWall, view.globalWall)");
         expect(view).toContain("onLockKeyChanged: lockTry = 0");
-        expect(view).toMatch(/id: wall\n[\s\S]*?source: view\.lockSource[\s\S]*?onStatusChanged: view\.failed\(wall, "lock"\)/);
+        expect(view).toMatch(/source: view\.lockSource\n[\s\S]*?onFailed: img => view\.failed\(img, "lock"\)/);
+        const picture = read("shell/modules/lock/LockPicture.qml");
+        for (const id of ["wall", "full"]) expect(picture, id).toContain("onStatusChanged: picture.failed(" + id + ")");
         expect(view).toMatch(/id: sharp\n[\s\S]*?onStatusChanged: view\.failed\(sharp, "desktop"\)/);
         expect(view).not.toContain("Hyde.lockWallpaper !== Hyde.wallpaper");
     });
 
     test("the small picture stays decoded while the screens are off, so waking shows it at once", () => {
-        const view = read("shell/modules/lock/LockView.qml");
-        expect(view).not.toMatch(/id: wall\n[^}]*source: view\.obscured/);
-        expect(view).toMatch(/id: wallBlur[\s\S]*?active: !view\.obscured && wall\.status === Image\.Ready/);
+        const picture = read("shell/modules/lock/LockPicture.qml");
+        expect(picture).toContain('source: picture.plain || picture.sharp ? "" : picture.source');
+        expect(picture).toMatch(/id: wallBlur[\s\S]*?active: picture\.shown && wall\.status === Image\.Ready/);
     });
 
     test("resting on the lock shows the picture this screen's lock shows", () => {

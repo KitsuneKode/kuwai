@@ -28,6 +28,9 @@ Item {
     property Item face: null
     property int edge: Qt.TopEdge
     property rect area: Qt.rect(0, 0, 0, 0)
+    readonly property real below: ground.edge === Qt.BottomEdge ? 1 - zone.y : zone.y + zone.height
+    readonly property real reach: Math.max(0.72, Math.min(1, below + 0.15))
+    readonly property alias full: band.full
     readonly property rect zone: {
         if (width <= 0 || height <= 0) return Qt.rect(0.33, 0.10, 0.34, 0.20);
         if (area.width > 0) return Qt.rect(area.x / width, area.y / height, area.width / width, area.height / height);
@@ -95,11 +98,11 @@ Item {
     Rectangle {
         id: band
         width: parent.width
-        height: Math.round(parent.height * 0.72)
+        height: Math.round(parent.height * ground.reach)
         y: ground.edge === Qt.BottomEdge ? parent.height - height : 0
         rotation: ground.edge === Qt.BottomEdge ? 180 : 0
         visible: ground.shade > 0.005
-        readonly property real full: Math.max(0.44, Math.min(0.9, ((ground.edge === Qt.BottomEdge ? 1 - ground.zone.y : ground.zone.y + ground.zone.height) + 0.03) / 0.72))
+        readonly property real full: Math.max(0.44, Math.min(0.95, (ground.below + 0.03) / ground.reach))
         gradient: Gradient {
             GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, ground.shade) }
             GradientStop { position: band.full; color: Qt.rgba(0, 0, 0, ground.shade) }

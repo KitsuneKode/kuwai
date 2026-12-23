@@ -26,7 +26,7 @@ Item {
                     sub.push(data[i], data[i + 1], data[i + 2], data[i + 3]);
                 }
             }
-            return Plate.brightest(sub);
+            return Plate.worst(sub);
         });
     }
     function take() {

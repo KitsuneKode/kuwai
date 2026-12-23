@@ -17,7 +17,7 @@
 // the edge, and by the capsules inside it, as they resize), and folds back
 // under when the island grows: the grown island holds everything again.
 // A capsule whose work blinks out for a moment (T3 between two runs of a
-// thread) waits a few seconds before it goes. Settings → Bar & Island →
+// thread) waits a few seconds before it goes. Settings → Island →
 // Separate pills.
 import QtQuick
 import QtQuick.Effects

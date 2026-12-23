@@ -84,6 +84,7 @@ Scope {
     // pinch opened it and the two disagree.
     function toggle() {
         if (open) { open = false; return; }
+        if (Saver.locked) return;
         staged = null;
         openedAt = Date.now();
         openMs = -1;

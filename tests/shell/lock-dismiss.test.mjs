@@ -15,7 +15,7 @@ function stack(items, o) {
     urgent: i => !!i && (i.severity === 'critical' || i.urgency === 2),
     remove(i) { removed.push(i); Notifs.items = Notifs.items.filter(x => x !== i); }
   };
-  const s = functions('shell/modules/lock/LockNotifs.qml', ['key', 'isCode', 'guarded', 'members', 'clear', 'preview', 'heading'], { Notifs, Privacy });
+  const s = functions('shell/modules/lock/LockNotifs.qml', ['key', 'isCode', 'guarded', 'members', 'clear', 'preview', 'heading'], { Notifs, get items() { return Notifs.items; }, Privacy });
   s.removed = removed;
   s.Notifs = Notifs;
   return s;

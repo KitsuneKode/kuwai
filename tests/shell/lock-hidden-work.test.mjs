@@ -11,16 +11,22 @@ describe("lock hidden work and memory lifecycle", () => {
         expect(view).toContain("readonly property bool needSharp: !obscured && (u > 0 || !preview && unlockNear)");
         expect(view).toContain("onObscuredChanged: if (obscured) awake = false");
         expect(view).toMatch(/Timer \{ id: idleFor; interval: 30000; running: !view\.obscured && view\.awake/);
-        expect(view).toMatch(/id: wallBlur[\s\S]*?active: !view\.obscured && wall\.status === Image\.Ready/);
+        const face = read("shell/modules/lock/LockFace.qml"), picture = read("shell/modules/lock/LockPicture.qml");
+        expect(view).toContain("shown: !view.obscured");
+        expect(picture).toMatch(/id: wallBlur[\s\S]*?active: picture\.shown && wall\.status === Image\.Ready/);
+        expect(picture).toContain('source: picture.sharp && picture.shown ? picture.source : ""');
+        expect(picture).toContain('source: picture.shown && picture.covered ? picture.cover : ""');
         expect(view).toMatch(/id: sharpLoader[\s\S]*?active: view\.needSharp/);
-        expect(view).toMatch(/id: clockFace[\s\S]*?running: !view\.obscured/);
+        expect(face).toMatch(/Timer \{ id: minute; running: face\.shown;/);
+        for (const id of ["picture", "behind", "front", "below"]) expect(face, id).toMatch(new RegExp("id: " + id + "\\n[\\s\\S]*?visible: face\\.shown"));
         expect(view).toMatch(/id: content[\s\S]*?visible: !view\.obscured/);
-        expect(view).toMatch(/LockMedia \{ id: media;[^\n]*live: !view\.obscured && \(view\.awake \|\| view\.preview\)/);
+        expect(view).toContain("awake: view.awake || view.preview");
+        expect(face).toMatch(/LockMedia \{ id: media;[^\n]*live: face\.shown && face\.awake && !face\.sample/);
         expect(view).toMatch(/LockOsd \{\s*active: !view\.preview\n/);
     });
 
     test("LockView renders blurred wallpaper and cover art at half resolution and shares sampled pixels", () => {
-        const view = read("shell/modules/lock/LockView.qml");
+        const view = read("shell/modules/lock/LockPicture.qml") + read("shell/modules/lock/LockFace.qml");
         expect((view.match(/width: Math\.ceil\(parent\.width \/ 2\)/g) || []).length).toBeGreaterThanOrEqual(4);
         expect(view).toContain("externalPixels: true");
         expect(view).toContain("pixels: ground.sampledPixels");

@@ -157,13 +157,13 @@ describe("what each mode looks like", () => {
 });
 
 describe("the lock and login use it", () => {
-  test("LockView and GreeterView ink the clock from the palette", () => {
-    for (const f of ["shell/modules/lock/LockView.qml", "shell/modules/lock/GreeterView.qml"]) {
+  test("LockFace and GreeterView ink the clock from the palette", () => {
+    for (const f of ["shell/modules/lock/LockFace.qml", "shell/modules/lock/GreeterView.qml"]) {
       const src = read(f);
       expect(src).toContain('import "clockPalette.mjs" as ClockPalette');
       expect(src).toContain("ClockPalette.clockInk(");
       expect(src).toContain("Settings.lockClockColor");
-      expect(src).toMatch(/ink: view\.clockInk/);
+      expect(src).toMatch(/ink: (view\.clockInk|face\.ink)/);
     }
   });
   test("ClockGround shares the shade rule and reads the zone's range", () => {
@@ -178,7 +178,7 @@ describe("the lock and login use it", () => {
     const e = schema.settings.find((/** @type {any} */ s) => s.key === "lockClockColor");
     expect(e.default).toBe("auto");
     expect(e.enum).toEqual(["auto", "theme", "crisp"]);
-    expect(e.section).toBe("saver");
+    expect(e.section).toBe("lock");
     expect(read("shell/config/Settings.qml")).toContain('readonly property string lockClockColor: value("lockClockColor")');
     const panel = surface("shell/modules/island/SettingsPanel.qml");
     expect(panel).toContain('key: "lockClockColor"');

@@ -4,6 +4,8 @@ import qs.config
 import qs.components
 import qs.components.ui
 import qs.services
+import "../../services/inputCatalog.mjs" as Catalog
+import "../../services/shortcutMeta.mjs" as SM
 
 Column {
     required property var settings
@@ -83,10 +85,37 @@ Column {
                 onPicked: id => Settings.set("fKeys", id)
             }
         }
+    }
+    SettingsGroup {
+        title: "Mac key set"
         SettingsRow {
-            label: "Shortcuts"
-            detail: "Your own keys for any action"
-            Button { height: Theme.sp(30); size: Theme.tSub; text: "Change shortcuts"; onClicked: settings.goTo("shortcuts") }
+            key: "macKeys"
+            label: "Mac key set"
+            detail: "Super acts like Command for copy, paste, tabs, close and switching apps without breaking terminals"
+            Toggle { on: Settings.macKeys; onToggled: Settings.set("macKeys", !Settings.macKeys) }
+        }
+        Repeater {
+            model: Settings.macKeys ? Catalog.MAC_KEY_SUMMARY : []
+            SettingsRow {
+                required property var modelData
+                label: modelData.text
+                Row {
+                    spacing: Theme.s1
+                    Repeater {
+                        model: modelData.keys
+                        KeyCap { required property var modelData; text: modelData }
+                    }
+                }
+            }
+        }
+        SettingsRow {
+            label: "Starter shortcuts"
+            detail: SM.STARTER.length + " everyday shortcuts shown first in the shortcuts sheet"
+            Row {
+                spacing: Theme.s2
+                Button { height: Theme.sp(30); size: Theme.tSub; kind: "secondary"; text: "Shortcuts sheet"; onClicked: Island.open("keys", "", "pointer") }
+                Button { height: Theme.sp(30); size: Theme.tSub; text: "Edit shortcuts"; onClicked: settings.goTo("shortcuts") }
+            }
         }
     }
     SettingsGroup {

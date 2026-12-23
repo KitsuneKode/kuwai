@@ -1090,7 +1090,7 @@ KitsuneHud's own `island` style stays hidden while this shell is alive).
 ## Meetings (voxtype's meeting mode)
 
 kuwai is voxtype's meeting view host (`services/Meeting.qml`, logic in
-`services/meeting.mjs`). Settings → Island Behaviour → Meetings turns it off,
+`services/meeting.mjs`). Settings → Dictation & Meetings → Meetings turns it off,
 and voxtype's own meeting window comes back.
 
 - **Nothing runs at rest.** The daemon's `meeting_state` file and its runtime

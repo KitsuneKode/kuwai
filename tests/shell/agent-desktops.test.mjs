@@ -42,7 +42,7 @@ describe("touching the picture while only watching", () => {
 describe("what the island and the lock say", () => {
     test("the lock says how many, and nothing else", () => {
         expect([0, 1, 3].map(countText)).toEqual(["", "1 agent desktop running", "3 agent desktops running"]);
-        const lock = src("shell/modules/lock/LockView.qml") + src("shell/modules/lock/LockIsland.qml") + src("shell/modules/lock/LockCorner.qml");
+        const lock = src("shell/modules/lock/LockView.qml") + src("shell/modules/lock/LockFace.qml") + src("shell/modules/lock/LockIsland.qml") + src("shell/modules/lock/LockCorner.qml");
         const uses = [...lock.matchAll(/AgentDesktops\.(\w+)/g)].map(m => m[1]);
         expect(uses.length).toBeGreaterThan(0);
         expect(uses.every(u => u === "count" || u === "countText")).toBe(true);

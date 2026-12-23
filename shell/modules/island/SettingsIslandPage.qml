@@ -7,13 +7,24 @@ import qs.components.ui
 import qs.services
 
 Column {
+    required property var settings
     spacing: 18
     SettingsGroup {
-        title: "The island at rest"
+        title: "At rest"
+        SettingsRow {
+            key: "islandStyle"
+            label: "Shape"; detail: "Floating, or hanging from the top"
+            Segmented {
+                options: [{ id: "floating", label: "Island" }, { id: "notch", label: "Notch" }]
+                current: Settings.islandStyle
+                onPicked: id => Settings.set("islandStyle", id)
+            }
+        }
         SettingsRow {
             id: styleRow
             readonly property string style: Settings.islandTucked ? "hidden" : Settings.islandRest === "full" ? "full" : "minimal"
-            label: "Style"
+            label: "Style at rest"
+            keys: ["islandRest", "islandTucked"]
             detail: style === "hidden" ? "Shows near the top or when needed"
                   : style === "full" ? "Workspaces, time and status"
                   : "Time and live activities"
@@ -27,9 +38,86 @@ Column {
             }
         }
         SettingsRow {
+            key: "restWorkspaces"
+            label: "Workspaces at rest"; detail: "Capsules beside the clock"
+            Toggle { on: Settings.restWorkspaces; onToggled: Settings.set("restWorkspaces", !Settings.restWorkspaces) }
+        }
+        SettingsRow {
+            key: "workspaceCount"
+            label: "Workspaces shown"; detail: "More appear as they fill"
+            Segmented {
+                options: [3, 5, 7, 10].map(n => ({ id: String(n), label: String(n) }))
+                current: String(Settings.workspaceCount)
+                onPicked: id => Settings.set("workspaceCount", Number(id))
+            }
+        }
+        SettingsRow {
+            key: "restStatus"
+            label: "Signal and battery at rest"
+            Toggle { on: Settings.restStatus; onToggled: Settings.set("restStatus", !Settings.restStatus) }
+        }
+        SettingsRow {
+            key: "restMedia"
+            label: "Music at rest"; detail: "Art and bars beside the island"
+            Toggle { on: Settings.restMedia; onToggled: Settings.set("restMedia", !Settings.restMedia) }
+        }
+        SettingsRow {
             key: "islandProximity"
             label: "Reveal on approach"; detail: Settings.islandProximity ? "As the pointer nears the top" : "Only at the top edge"
             Toggle { on: Settings.islandProximity; onToggled: Settings.set("islandProximity", !Settings.islandProximity) }
+        }
+        SettingsRow {
+            label: "Top bar"; detail: "The island, or Waybar"
+            Segmented {
+                options: [{ id: "waybar", label: "Waybar" }, { id: "island", label: "Island" }]
+                current: Settings.bar
+                onPicked: id => Quickshell.execDetached([settings.kuwai, "bar", id])
+            }
+        }
+    }
+    SettingsGroup {
+        title: "On hover"
+        SettingsRow {
+            key: "hoverView"
+            label: "Hover shows"; detail: Settings.hoverView === "full" ? "Everything at once" : "A glance; click for everything"
+            Segmented {
+                options: [{ id: "glance", label: "A glance" }, { id: "full", label: "Everything" }]
+                current: Settings.hoverView
+                onPicked: id => Settings.set("hoverView", id)
+            }
+        }
+        SettingsRow {
+            key: "hoverDelay"
+            label: "Hover delay"; detail: "Before the island grows"
+            Segmented {
+                options: [0, 120, 220, 400].map(n => ({ id: String(n), label: n ? n + " ms" : "None" }))
+                current: String(Settings.hoverDelay)
+                onPicked: id => Settings.set("hoverDelay", Number(id))
+            }
+        }
+        SettingsRow {
+            key: "hoverMedia"
+            label: "Now playing"; detail: "The media card under the clock"
+            Toggle { on: Settings.hoverMedia; onToggled: Settings.set("hoverMedia", !Settings.hoverMedia) }
+        }
+        SettingsRow {
+            key: "restWeather"
+            label: "Weather"; detail: "For " + (Settings.weatherLocation || Weather.place || "where you are")
+            Toggle { on: Settings.restWeather; onToggled: Settings.set("restWeather", !Settings.restWeather) }
+        }
+        SettingsRow {
+            key: "weatherLocation"
+            visible: Settings.restWeather
+            label: "Weather for"
+            detail: Settings.weatherLocation ? "" : Weather.place ? "Found: " + Weather.place : "Found from your connection"
+            Field {
+                implicitWidth: Theme.sp(190)
+                placeholder: "Town or city"
+                name: "Weather for"
+                text: Settings.weatherLocation
+                maximumLength: 80
+                onAccepted: if (text.trim() === "") Settings.reset("weatherLocation"); else Settings.set("weatherLocation", text.trim())
+            }
         }
         SettingsRow {
             label: "Quick switch"; detail: "First: " + (({ caffeine: "Caffeine", dnd: "Do Not Disturb", focus: "Do Not Disturb", mic: "Microphone", speaker: "Sound", night: "Night Shift", display: "Display", assistant: "Assistant" })[Settings.quickPrimary || "caffeine"] || Settings.quickPrimary)
@@ -51,15 +139,52 @@ Column {
         }
     }
     SettingsGroup {
-        title: "Launcher"
+        title: "Beside the island"
         SettingsRow {
-            key: "searchEngine"
-            label: "Web search"
-            detail: "Default engine in the launcher, or use !g, !ddg, !gh, !yt, !arch"
+            key: "islandSplit"
+            label: "Separate pills"; detail: "Agents, music and news beside the island"
+            Toggle { on: Settings.islandSplit; onToggled: Settings.set("islandSplit", !Settings.islandSplit) }
+        }
+        SettingsRow {
+            key: "quietPills"
+            enabled: Settings.islandSplit
+            label: "Group background activity"; detail: "One pill per side. Hover to see the list or scroll to switch."
+            Toggle { on: Settings.quietPills; label: "Group background activity"; onToggled: Settings.set("quietPills", !Settings.quietPills) }
+        }
+        SettingsRow {
+            key: "pillRotation"
+            enabled: Settings.islandSplit && !Theme.reduceMotion
+            label: "Cycle stacked pills"
+            detail: Theme.reduceMotion ? "Paused by Reduce Motion. Scroll to switch." : "On change shows each item once. Hover to pause."
             Segmented {
-                options: [{ id: "google", label: "Google" }, { id: "duckduckgo", label: "DuckDuckGo" }, { id: "kagi", label: "Kagi" }, { id: "perplexity", label: "Perplexity" }]
-                current: Settings.searchEngine
-                onPicked: id => Settings.set("searchEngine", id)
+                label: "Cycle stacked pills"
+                options: [{id:"manual", label:"Manual"}, {id:"changes", label:"On change"}, {id:"always", label:"Always"}]
+                current: Settings.pillRotation
+                onPicked: id => Settings.set("pillRotation", id)
+            }
+        }
+        SettingsRow {
+            key: "commandDoneAfter"
+            label: "Finished commands"; detail: "A kitty pane you're not looking at, after"
+            Segmented {
+                options: [0, 10, 30, 60].map(n => ({ id: String(n), label: n === 0 ? "Off" : n < 60 ? n + " s" : n / 60 + " min" }))
+                current: String(Settings.commandDoneAfter)
+                onPicked: id => Settings.set("commandDoneAfter", Number(id))
+            }
+        }
+        SettingsRow {
+            key: "sweepMark"
+            label: "Idle projects mark"; detail: "When old build folders can go"
+            Toggle { on: Settings.sweepMark; label: "Idle projects mark"; onToggled: Settings.set("sweepMark", !Settings.sweepMark) }
+        }
+        SettingsRow {
+            key: "sweepMinGB"
+            visible: Settings.sweepMark
+            label: "Show the idle mark from"; detail: "How much idle space is worth a mark"
+            Segmented {
+                options: [5, 10, 20, 50].map(n => ({ id: String(n), label: n + " GB" }))
+                current: String(Settings.sweepMinGB)
+                onPicked: id => Settings.set("sweepMinGB", Number(id))
             }
         }
     }
@@ -151,41 +276,6 @@ Column {
                 options: [{ id: "away", label: "Keep clean" }, { id: "reach", label: "On approach" }, { id: "everywhere", label: "Always" }]
                 current: Settings.recordControls
                 onPicked: id => Settings.set("recordControls", id)
-            }
-        }
-    }
-    SettingsGroup {
-        title: "Meetings"
-        SettingsRow {
-            key: "meetingsInIsland"
-            label: "Meetings in the island"; detail: Settings.meetingsInIsland ? "Time, level and captions in the island" : "In their own window"
-            Toggle { on: Settings.meetingsInIsland; label: "Meetings in the island"; onToggled: Settings.set("meetingsInIsland", !Settings.meetingsInIsland) }
-        }
-        SettingsRow {
-            key: "meetingOffers"
-            label: "Offer to record calls"; detail: "Asks once; never records on its own"
-            Toggle { on: Settings.meetingOffers; label: "Offer to record calls"; onToggled: Settings.set("meetingOffers", !Settings.meetingOffers) }
-        }
-        SettingsRow {
-            label: "Past meetings"; detail: "Transcripts, summaries, and action items"
-            Button { height: Theme.sp(30); size: Theme.tSub; text: "Open"; onClicked: { Meeting.startView = "past"; Island.open("meeting", Island.screen, Island.via, "island"); } }
-        }
-    }
-    SettingsGroup {
-        title: "Idle projects"
-        SettingsRow {
-            key: "sweepMark"
-            label: "Idle projects mark"; detail: "When old build folders can go"
-            Toggle { on: Settings.sweepMark; label: "Idle projects mark"; onToggled: Settings.set("sweepMark", !Settings.sweepMark) }
-        }
-        SettingsRow {
-            key: "sweepMinGB"
-            visible: Settings.sweepMark
-            label: "Show it from"; detail: "How much idle space is worth a mark"
-            Segmented {
-                options: [5, 10, 20, 50].map(n => ({ id: String(n), label: n + " GB" }))
-                current: String(Settings.sweepMinGB)
-                onPicked: id => Settings.set("sweepMinGB", Number(id))
             }
         }
     }

@@ -9,7 +9,7 @@ ShellRoot {
     Window {
         id: scene
         width: 1440
-        height: 900
+        height: 1100
         visible: true
         property int submitted: 0
         TestCase { id: t; name: "LockKeys"; when: false }
@@ -58,6 +58,18 @@ ShellRoot {
             if (expected !== undefined) want("key 0x" + k.toString(16), at, expected);
         }
         readonly property string field: "Enter password"
+        function counted() {
+            want("at rest", at, field);
+            key(Qt.Key_Tab);
+            key(Qt.Key_Tab, "2 notifications");
+            key(Qt.Key_Escape, field);
+            key(Qt.Key_Down);
+            t.wait(200);
+            want("Down shows them and stands on the first", at, "Files: First");
+            key(Qt.Key_Escape, field);
+            Settings.set("lockFaceLook", ["quiet:notifs=full"]);
+            t.wait(300);
+        }
         function groups() {
             want("start", at, field);
             key(Qt.Key_Tab, "Pause");
@@ -183,7 +195,7 @@ ShellRoot {
             interval: 1500
             onTriggered: {
                 scene.requestActivate();
-                for (const part of ["groups", "menu", "confirming", "vanishing", "dark"]) {
+                for (const part of ["counted", "groups", "menu", "confirming", "vanishing", "dark"]) {
                     if (scene.issue === "") scene[part]();
                     if (scene.issue !== "") { scene.issue = part + ", " + scene.issue; break; }
                 }

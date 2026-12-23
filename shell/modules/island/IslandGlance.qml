@@ -2,7 +2,7 @@
 // than the notch at rest. Pulled down (anywhere on it), or clicked away from
 // the time and what's playing, it opens the whole hover view
 // (IslandHover); hovering alone never does — big things answer a click
-// (Settings → Bar & Island → Hover shows: a glance or everything).
+// (Settings → Island → Hover shows: a glance or everything).
 //
 //   ▣ Kitty              23:29  Thu, Oct 30              ▧ Rock It
 //

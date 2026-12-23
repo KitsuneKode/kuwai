@@ -47,6 +47,7 @@ kuwai-sandbox-session scenario act-nav
 kuwai-sandbox-session scenario agent-desktop
 kuwai-sandbox-session scenario agent-notice
 kuwai-sandbox-session scenario lock-keys
+kuwai-sandbox-session scenario lock-over
 kuwai-sandbox-session scenario bluetooth-forget --id k7q2
 ```
 
@@ -134,6 +135,11 @@ scenario must reach.
   order, the power menu, its question, the key that wakes the screens, a second
   screen that leaves while dark and comes back. Sleep and shut down only reach
   the shims. `lock keys` answers only in a sandbox.
+- `lock-over`: lock with the launcher, Control Center, notifications, Settings,
+  a capsule's card, the power menu or a toast open, and while the launcher is
+  still opening. Films the lock and the unlock and compares every frame with
+  what was open: none of it may be in a lock frame, and the island rests after.
+  The sandbox's password is `open` (`slow` takes four seconds, all else fails).
 - `notch`: hover the notch (`hovered`), hover a capsule (its hover card), click
   it (its panel opens), swipe it up (it is ignored into its side's bud), hover
   the bud from beside the island (the bud's hover card) and click it (the

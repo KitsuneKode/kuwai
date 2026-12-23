@@ -140,6 +140,127 @@ def locked(path):
         yield
 
 
+STATE_KEYS = r'(feature\.[a-z_]{1,40}|ptr\.[a-z-]{1,40}|kb_(layout|variant|switch)|motion)'
+STATE_VALUE = r'[A-Za-z0-9_.,:+() -]{1,120}'
+KIND = 'kuwai-settings'
+
+
+def state_path():
+    return Path(os.environ.get('XDG_STATE_HOME') or str(Path.home() / '.local/state')) / 'kuwai/state'
+
+
+def read_state():
+    try:
+        lines = state_path().read_text(encoding='utf-8').splitlines()
+    except FileNotFoundError:
+        return {}
+    return dict(line.split('=', 1) for line in lines if '=' in line)
+
+
+def movable(key, value):
+    import re
+    return isinstance(value, str) and bool(re.fullmatch(STATE_KEYS, key) and re.fullmatch(STATE_VALUE, value))
+
+
+def portable(state):
+    return {k: v for k, v in state.items() if movable(k, v)}
+
+
+def write_private(path, content):
+    import tempfile
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(prefix='.' + path.name + '.', dir=path.parent)
+    try:
+        with os.fdopen(fd, 'wb') as stream:
+            stream.write(content)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(name, path)
+    finally:
+        if os.path.exists(name):
+            os.unlink(name)
+
+
+def bundle(doc, contract):
+    known = {e['key'] for e in contract['settings']}
+    return {'kind': KIND, 'version': contract['version'], 'settings': {k: v for k, v in doc.items() if k in known}, 'session': portable(read_state())}
+
+
+def export_to(target, path, contract):
+    doc = decode(read_bytes(path))
+    if validate_document(doc, contract):
+        raise ValueError('some saved settings are invalid; repair them first')
+    made = bundle(doc, contract)
+    write_private(target, (json.dumps(made, ensure_ascii=False, indent=2, sort_keys=True) + '\n').encode())
+    return {'path': str(target), 'settings': len(made['settings']), 'session': len(made['session'])}
+
+
+def read_bundle(source, contract):
+    raw = read_bytes(source)
+    if raw is None:
+        raise ValueError('no such file')
+    got = decode(raw)
+    if got.get('kind') != KIND or not isinstance(got.get('settings'), dict) or not isinstance(got.get('session', {}), dict):
+        raise ValueError('not a kuwai settings file')
+    if not integral(got.get('version')) or not 0 <= got['version'] <= contract['version']:
+        raise ValueError('made by a newer version')
+    entries = {e['key']: e for e in contract['settings']}
+    settings = {k: v for k, v in got['settings'].items() if k in entries and valid(entries[k], v)}
+    session = {k: v for k, v in got.get('session', {}).items() if movable(k, v)}
+    skipped = len(got['settings']) - len(settings) + len(got.get('session', {})) - len(session)
+    return settings, session, skipped
+
+
+def import_from(source, path, contract, dry):
+    settings, session, skipped = read_bundle(source, contract)
+    with locked(path):
+        before = read_bytes(path)
+        doc = decode(before)
+        validate_document(doc, contract)
+        known = {e['key']: e['default'] for e in contract['settings']}
+        merged = {k: v for k, v in doc.items() if k not in known}
+        merged.update(settings)
+        merged['_schemaVersion'] = contract['version']
+        old = read_state()
+        changed = sum(1 for k, d in known.items() if doc.get(k, d) != settings.get(k, d))
+        later = sum(1 for k, v in session.items() if old.get(k) != v)
+        report = {'changes': changed, 'later': later, 'skipped': skipped}
+        if dry or not (changed or later):
+            return report
+        kept = path.parent / 'settings-before-import.json'
+        write_private(kept, (json.dumps(bundle(doc, contract), ensure_ascii=False, indent=2, sort_keys=True) + '\n').encode())
+        report['before'] = str(kept)
+        atomic_write(path, (json.dumps(merged, ensure_ascii=False, indent=2) + '\n').encode(), before)
+        if later:
+            old.update(session)
+            write_private(state_path(), ''.join(f'{k}={old[k]}\n' for k in sorted(old)).encode())
+        return report
+
+
+def user_folder(name):
+    import re
+    config = Path(os.environ.get('XDG_CONFIG_HOME') or str(Path.home() / '.config')) / 'user-dirs.dirs'
+    try:
+        found = re.search(rf'^XDG_{name}_DIR="\$HOME/([^"$]+)"', config.read_text(encoding='utf-8'), re.M)
+    except (OSError, UnicodeDecodeError):
+        found = None
+    return Path.home() / (found.group(1) if found else name.title())
+
+
+def find_files(contract):
+    seen = []
+    for folder in (user_folder('DOCUMENTS'), user_folder('DOWNLOAD'), Path.home() / 'Downloads', Path.home()):
+        seen += [p for p in folder.glob('kuwai-settings*.json') if p.is_file() and p not in seen] if folder.is_dir() else []
+    out = []
+    for p in sorted(seen, key=lambda p: p.stat().st_mtime, reverse=True)[:12]:
+        try:
+            read_bundle(p, contract)
+        except (OSError, ValueError):
+            continue
+        out.append({'path': str(p), 'name': p.name, 'folder': p.parent.name if p.parent != Path.home() else 'Home', 'at': int(p.stat().st_mtime * 1000)})
+    return out[:4]
+
+
 def parse_value(value):
     try:
         return json.loads(value, parse_constant=invalid_constant, parse_float=exact_float, object_pairs_hook=unique_object)
@@ -217,6 +338,11 @@ def parsed(argv):
             command.add_argument('value')
     sub.add_parser('migrate').add_argument('--dry-run', action='store_true')
     sub.add_parser("recover")
+    sub.add_parser('export').add_argument('file', type=Path, nargs='?')
+    sub.add_parser('files')
+    bring = sub.add_parser('import')
+    bring.add_argument('file', type=Path)
+    bring.add_argument('--dry-run', action='store_true')
     return parser.parse_args(argv)
 
 
@@ -226,6 +352,14 @@ def main(argv=None):
     path = Path((os.environ.get('XDG_CONFIG_HOME') or str(Path.home()/'.config'))) / 'kuwai/settings.json'
     try:
         contract = schema()
+        if args.op == 'files':
+            print(json.dumps(find_files(contract), ensure_ascii=False))
+            return 0
+        if args.op == 'export' and args.file is None:
+            args.file = user_folder('DOCUMENTS') / time.strftime('kuwai-settings-%Y-%m-%d.json')
+        if args.op in ('export', 'import'):
+            print(json.dumps(export_to(args.file, path, contract) if args.op == 'export' else import_from(args.file, path, contract, args.dry_run), ensure_ascii=False))
+            return 0
         entries = {e['key']:e for e in contract['settings']}
         if args.op not in ('migrate', 'recover') and args.key not in entries:
             raise ValueError('unknown setting: ' + args.key)

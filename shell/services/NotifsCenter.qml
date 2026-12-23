@@ -45,7 +45,7 @@ Scope {
     function setCenter(open, via) {
         const n = center.notifs;
         console.info("center: " + (open ? "open" : "close") + " via " + via + (open === n.centerOpen ? " (no change)" : ""));
-        if (open === n.centerOpen) return;
+        if (open === n.centerOpen || open && Saver.locked) return;
         if (Island.hostsCenter) {
             if (!open) { if (Island.isCenter(Island.panel)) Island.close(); return; }
             if (via === "pointer" && Date.now() - n.closedAt < 350) return;

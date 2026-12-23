@@ -15,19 +15,19 @@ test("More… beside the films opens Themes on its Screensaver tab", () => {
     expect(page("Saver")).toContain('text: "More…"\n                    onClicked: { Island.themeMode = "saver"; Island.open("theme", Island.screen, Island.via); }');
 });
 
-test("the diagnose prompt opens Settings on Assistant, where the opt-in is", () => {
+test("the diagnose prompt opens Settings on Agents & Assistant, where the opt-in is", () => {
     const crashes = read("shell/services/Crashes.qml");
-    expect(crashes).toMatch(/if \(!Settings\.assistantOptIn\) \{\n\s*Settings\.set\("seenAssistantPrompt", true\);\n\s*Island\.settingsPage = "assistant";\n\s*Island\.open\("settings"/);
+    expect(crashes).toMatch(/if \(!Settings\.assistantOptIn\) \{\n\s*Settings\.set\("seenAssistantPrompt", true\);\n\s*Island\.settingsPage = "agents";\n\s*Island\.open\("settings"/);
 });
 
 test("Music at rest is a row of the bar at rest, not of On hover; the workspace count has one control", () => {
-    expect(/id: barPage\n\s*SettingsBarPage \{/.test(panel)).toBe(true);
-    const bar = page("Bar");
+    expect(/id: islandPage\n\s*SettingsIslandPage \{/.test(panel)).toBe(true);
+    const bar = page("Island");
     const hover = bar.slice(bar.indexOf('title: "On hover"'));
     expect(bar).toContain('label: "Music at rest"');
     expect(hover).not.toContain('label: "Music at rest"');
-    const every = panel + ["Bar", "Notifications", "Appearance", "Keyboard", "Pointer", "Displays", "Island", "Power", "Saver"].map(page).join("\n");
+    const every = panel + ["Lock", "Launcher", "Time", "Notifications", "Appearance", "Keyboard", "Pointer", "Displays", "Island", "Power", "Saver"].map(page).join("\n");
     expect(every.match(/key: "workspaceCount"/g).length).toBe(1);
     const schema = JSON.parse(read("shell/config/settings-schema.json"));
-    expect(schema.settings.find(e => e.key === "restMedia").group).toBe("");
+    expect(schema.settings.find(e => e.key === "restMedia").group).toBe("At rest");
 });

@@ -20,7 +20,7 @@ def test_a_hidden_message_shows_no_status_or_picture_of_its_own():
 def test_lock_art_is_never_fetched_from_the_web():
     media = (ROOT / "shell/services/Media.qml").read_text()
     assert 'readonly property string safeArt: /^file:\\/\\//i.test(art) ? art : artRemote ? artLocal : ""' in media
-    for f in ("LockMedia.qml", "LockView.qml"):
+    for f in ("LockMedia.qml", "LockFace.qml"):
         src = (ROOT / "shell/modules/lock" / f).read_text()
         assert "Media.safeArt" in src, f"{f}: only local or already-cached art on the lock"
         assert "Media.art :" not in src and "Media.art)" not in src

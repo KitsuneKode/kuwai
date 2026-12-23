@@ -42,12 +42,12 @@ Item {
     readonly property bool dark: screenHidden || !preview && Idle.darkAsked
     readonly property bool obscured: screenHidden || rest.covering
     readonly property bool sharpReady: !!(sharpLoader.item && sharpLoader.item.ready)
-    readonly property bool sharpSettled: !!(sharpLoader.item && sharpLoader.item.settled)
+    readonly property bool sharpSettled: !!(sharpLoader.item && sharpLoader.item.settled) && face.settled
     readonly property bool unlockNear: Sharp.unlockNear({ entered: entered, asking: asking, challenge: !!view.lock.challenge, checking: !!view.lock.checking, leaving: !!view.lock.leaving, finger: !!view.lock.fingerReady })
     readonly property bool needSharp: !obscured && (u > 0 || !preview && unlockNear)
 
     readonly property string home: Quickshell.env("HOME")
-    readonly property date now: clockFace.now
+    readonly property date now: face.now
     // Someone's there: for 30 s after the last key, click or pointer move.
     // Without them the lock draws nothing new (LockMedia rests its bars).
     property bool awake: true
@@ -57,8 +57,6 @@ Item {
     // The clock's tint: the theme's accent, lifted towards white. That alone does
     // not make it readable over a light wallpaper: ClockGround below does.
     readonly property color tint: Theme.lockTint(Theme.accent)
-    readonly property var clockPick: ClockPalette.clockInk({ mode: Settings.lockClockColor, accent: Theme.accent, mood: ground.mood, bright: ground.bright, dim: ground.dim, base: ground.base, most: ground.most })
-    readonly property color clockInk: Qt.rgba(clockPick.r, clockPick.g, clockPick.b, 1)
 
     // Asking for the password, or just showing the time.
     property bool asking: false
@@ -128,11 +126,11 @@ Item {
         if (farewell) return true;
         stir();
         if (!entry.fieldFocused) return typed(e);
-        const to = LockKeys.fromField(e, { empty: view.lock.password === "", open: power.open, cards: notifs.count });
+        const to = LockKeys.fromField(e, { empty: view.lock.password === "", open: power.open, cards: view.notifs.count });
         if (to === "next" || to === "previous") step(to === "next");
         else if (to === "close") power.close(false);
         else if (to === "menu-first" || to === "menu-last") power.enter(to === "menu-first" ? 0 : -1);
-        else if (to === "cards-first" || to === "cards-last") notifs.focusAt(to === "cards-first" ? 0 : -1);
+        else if (to === "cards-first" || to === "cards-last") view.notifs.focusAt(to === "cards-first" ? 0 : -1);
         else {
             if (to === "type") power.close(false);
             return false;
@@ -185,81 +183,25 @@ Item {
         return Qt.vector4d(c.x, c.y, c.z, c.w);
     }
 
-    // ── Background ───────────────────────────────────────────────────────
-    Item {
+    readonly property alias face: face
+    readonly property Item notifs: face.notifs
+    LockFace {
+        id: face
         anchors.fill: parent
-        visible: !view.obscured
-        scale: 1 + 0.08 * (1 - view.u) * view.move
-        // The wallpaper, decoded small and blurred once: the layer caches the
-        // result.
-        Image {
-            id: wall
-            width: Math.ceil(parent.width / 2)
-            height: Math.ceil(parent.height / 2)
-            source: view.lockSource      // none: the desktop's ground below (Theme.desktop)
-            sourceSize: Qt.size(640, 360)
-            fillMode: Image.PreserveAspectCrop
-            asynchronous: true
-            cache: false
-            visible: false
-            onStatusChanged: view.failed(wall, "lock")
-        }
-        Loader {
-            id: wallBlur
-            anchors.fill: parent
-            active: !view.obscured && wall.status === Image.Ready
-            sourceComponent: Item {
-                anchors.fill: parent
-                opacity: view.sharpReady ? 1 : 1 - view.u
-                Item {
-                    width: Math.ceil(parent.width / 2)
-                    height: Math.ceil(parent.height / 2)
-                    scale: 2
-                    transformOrigin: Item.TopLeft
-                    layer.enabled: true
-                    layer.smooth: true
-                    MultiEffect { anchors.fill: parent; source: wall; blurEnabled: true; blur: 1; blurMax: 24; saturation: 0.55 }
-                }
-            }
-        }
-        // While music plays, its cover over the wallpaper: blurred a long way
-        // and darkened, so it's the room's colour, not a picture to read. One
-        // still layer (blurred once, cached); it only redraws while it fades,
-        // when the track changes. It goes with the blur on unlock.
-        Image {
-            id: lockArt
-            width: Math.ceil(parent.width / 2)
-            height: Math.ceil(parent.height / 2)
-            source: !view.obscured && Media.playing ? Media.safeArt : ""
-            sourceSize: Qt.size(256, 256)
-            fillMode: Image.PreserveAspectCrop
-            asynchronous: true
-            cache: false
-            visible: false
-        }
-        Item {
-            id: artWrap
-            anchors.fill: parent
-            property real artFade: view.artShown ? 1 : 0
-            Behavior on artFade { enabled: !view.obscured; NumberAnimation { duration: Theme.artMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut } }
-            opacity: artFade * (1 - view.u)
-            visible: !view.obscured && opacity > 0.01
-            Loader {
-                anchors.fill: parent
-                active: artWrap.visible && lockArt.status === Image.Ready
-                sourceComponent: Item {
-                    width: Math.ceil(parent.width / 2)
-                    height: Math.ceil(parent.height / 2)
-                    scale: 2
-                    transformOrigin: Item.TopLeft
-                    layer.enabled: true
-                    layer.smooth: true
-                    MultiEffect { anchors.fill: parent; source: lockArt; blurEnabled: true; blur: 1; blurMax: 32; saturation: 0.55; brightness: -0.18 }
-                }
-            }
-        }
+        shown: !view.obscured
+        awake: view.awake || view.preview
+        wall: view.lockWall
+        source: view.lockSource
+        unveil: view.sharpReady
+        u: view.u
+        ask: ask.value
+        floor: unlockBox.y + Math.min(hint.y, entry.y)
+        hintZone: Qt.rect(unlockBox.x + hint.x, unlockBox.y + hint.y, hint.width, hint.height)
+        onFailed: img => view.failed(img, "lock")
+        onTapped: item => view.tap(item)
+        onEnded: entry.focusField()
         // The same picture sharp: the lock closes out of it, and opens back onto it.
-        Loader {
+        portal: Loader {
             id: sharpLoader
             anchors.fill: parent
             active: view.needSharp
@@ -294,31 +236,14 @@ Item {
             }
         }
     }
-    Rectangle { anchors.fill: parent; visible: !view.obscured; color: Qt.rgba(0, 0, 0, 0.22 * (1 - view.u)) }
-    // Under the date and clock, as much darker as this wallpaper needs (none
-    // over a dark one). It goes with the scrim on unlock.
-    ClockGround { id: ground; anchors.fill: parent; visible: !view.obscured; active: !view.obscured; source: view.artShown ? lockArt.source : wall.source; ink: view.clockInk; want: ClockPalette.TARGET; base: 0.22; face: clockFace; opacity: 1 - view.u }
-    readonly property bool artShown: !view.obscured && Media.playing && lockArt.status === Image.Ready
-    WallTone {
-        id: tones
-        active: !view.obscured
-        externalPixels: true
-        pixels: ground.sampledPixels
-        source: view.artShown ? lockArt.source : wall.source
-        zones: [
-            Plate.zoneOf(cards, view.width, view.height),
-            Plate.zoneOf({ x: unlockBox.x + hint.x, y: unlockBox.y + hint.y, width: hint.width, height: hint.height }, view.width, view.height)
-        ]
-    }
-    property real plate: Plate.plateFor(tones.tones[0] || 0, {
-        scrim: 0.22, frost: Theme.platter.a, tone: Theme.glassBlack.r, most: Theme.glassIsland.a,
-        inks: [{ alpha: 1, want: 4.5 }, { alpha: 0.5, want: 3 }]
-    })
-    property real hintPlate: Plate.plateFor(tones.tones[1] || 0, {
-        scrim: 0.22, frost: 0, tone: Theme.glassBlack.r, most: Theme.glassIsland.a,
+    property real hintPlate: Plate.plateFor(face.hintTone, {
+        scrim: face.dim, frost: 0, tone: Theme.glassBlack.r, most: Theme.glassIsland.a,
         inks: [{ alpha: 0.85 * view.tint.a, tone: Plate.grey(Theme.luminance(view.tint)), want: 4.5 }]
     })
-    Behavior on plate { enabled: !view.obscured; NumberAnimation { duration: Theme.artMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut } }
+    readonly property real pillPlate: Plate.plateFor(face.hintTone, {
+        scrim: face.dim, frost: 0, tone: Theme.glassBlack.r, most: Theme.glassIsland.a,
+        inks: [{ alpha: 0.8, want: 4.5 }, { alpha: 1, tone: Plate.grey(Theme.luminance(Theme.redText)), want: 4.5 }]
+    })
     Behavior on hintPlate { enabled: !view.obscured; NumberAnimation { duration: Theme.artMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut } }
 
     // ── What sits on the wallpaper (lifts away on unlock) ────────────────
@@ -329,51 +254,6 @@ Item {
         visible: !view.obscured
         transform: Translate { y: -view.u * 40 * view.move }
         scale: 1 + view.u * 0.03 * view.move
-
-        // ── Status in the corner, a timer in the island ──────────────────────
-        LockCorner {
-            id: corner
-            shown: 1 - view.u
-        }
-
-        // ── Date, time, glance ───────────────────────────────────────────────
-        // Asking for the password, it makes room: smaller, a little higher.
-        ClockFace {
-            id: clockFace
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: Math.round(parent.height * Theme.lockClockTop) - ask.value * 24 * view.move
-            transformOrigin: Item.Top
-            scale: 1 - ask.value * 0.16 * view.move
-            running: !view.obscured
-            ink: view.clockInk
-            screenH: view.height
-            Row {
-                anchors.horizontalCenter: parent.horizontalCenter
-                visible: SystemStats.weatherTemp !== "" || Notifs.muted || AgentDesktops.count > 0
-                spacing: Theme.s5
-                ClockChip { visible: SystemStats.weatherTemp !== ""; glyph: SystemStats.weatherGlyph; text: SystemStats.weatherTemp; size: clockFace.lineSize; color: view.clockInk }
-                ClockChip { visible: Notifs.muted; glyph: "\u{f0594}"; text: "Do Not Disturb"; size: clockFace.lineSize; color: view.clockInk }
-                ClockChip { visible: AgentDesktops.count > 0; icon: "monitor-play"; text: AgentDesktops.countText; size: clockFace.lineSize; color: view.clockInk }
-            }
-        }
-
-        // ── Now playing ──────────────────────────────────────────────────────
-        Column {
-            id: cards
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: Math.max(Math.round(parent.height * 0.46), Math.round(parent.height * Theme.lockClockTop) + clockFace.height + Theme.s3)
-            spacing: 12
-            LockEvent { id: nextEvent; anchors.horizontalCenter: parent.horizontalCenter; now: view.now.getTime(); plate: view.plate }
-            LockMedia { id: media; anchors.horizontalCenter: parent.horizontalCenter; plate: view.plate; live: !view.obscured && (view.awake || view.preview); onEnded: entry.focusField() }
-            LockNotifs {
-                id: notifs
-                anchors.horizontalCenter: parent.horizontalCenter
-                plate: view.plate
-                room: unlockBox.y + Math.min(hint.y, entry.y) - cards.y - (media.visible ? media.height + cards.spacing : 0) - (nextEvent.visible ? nextEvent.height + cards.spacing : 0) - Theme.s4
-                onTapped: item => view.tap(item)
-                onEnded: entry.focusField()
-            }
-        }
 
         LockPower {
             id: power
@@ -422,6 +302,7 @@ Item {
                 lock: view.lock
                 preview: view.preview
                 asking: view.asking
+                plate: view.pillPlate
                 keysFirst: view.preview ? null : view
                 placeholder: view.lock.challenge ? view.lock.challenge : view.lock.openAfter ? "Unlock to open " + (view.lock.openAfter.app || "it") : "Enter password"
                 onActivity: view.ask()
@@ -444,15 +325,15 @@ Item {
         }
     }
 
-    LockRest { id: rest; anchors.fill: parent; wallpaper: view.lockWall; resting: view.resting && !view.lock.leaving && !Alarms.ringing && !lockIsland.lifts; instant: view.preview }
+    LockRest { id: rest; anchors.fill: parent; wallpaper: view.lockWall; resting: view.resting && !face.night && !view.lock.leaving && !Alarms.ringing && !lockIsland.lifts; instant: view.preview }
 
     // Above what lifts away and the rest: it says "Unlocked" until the lock goes.
-    LockIsland { id: lockIsland; lock: view.lock; preview: view.preview; entered: view.entered; resting: view.resting; screenName: view.screenName }
+    LockIsland { id: lockIsland; lock: view.lock; hush: view.notifs.mode === "off"; preview: view.preview; entered: view.entered; resting: view.resting; screenName: view.screenName }
 
     // Any click wakes the password pill too.
     TapHandler {
         onTapped: p => {
-            if (power.covers(view, p.position)) return;
+            if (power.covers(view, p.position) || face.covers(view, p.position)) return;
             if (power.open) power.close(true);
             else view.ask();
         }

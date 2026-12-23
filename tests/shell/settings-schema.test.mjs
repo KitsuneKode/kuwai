@@ -59,11 +59,11 @@ test('a pre-write file read cannot replace a newer acknowledged value',async ()=
   r.loadedFile('{"idleOwner":"shell"}');
   expect(r.document.idleOwner).toBe('shell');
 });
-test('bedtime choices find the Power wellbeing row without Screensaver contamination',()=>{
+test('bedtime choices find the bedtime row without Screensaver contamination',()=>{
   const searchLib=readFileSync(new URL('../../shell/services/settingsSearch.js',import.meta.url),'utf8').replace(/^\.pragma library\s*$/m,'');
   const {search}=new Function(searchLib+'\nreturn {search};')();
-  const sections=[{id:'power',label:'Power & Idle',keys:'wellbeing sleep bedtime'},{id:'saver',label:'Screensaver',keys:'screensaver'}];
+  const sections=[{id:'time',label:'Time & Alarms',keys:'wellbeing sleep bedtime'},{id:'saver',label:'Screensaver',keys:'screensaver'}];
   const results=search(sections,Contract.rows(schema),'00:30');
   expect(results.length).toBeGreaterThan(0);
-  expect(results.every(r=>r.section.id==='power' && r.row.label==='After' && r.row.group==='Wellbeing')).toBe(true);
+  expect(results.every(r=>r.section.id==='time' && r.row.label==='Remind me past' && r.row.group==='Breaks and bedtime')).toBe(true);
 });

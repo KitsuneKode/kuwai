@@ -751,6 +751,9 @@ Scope {
             Spring { id: sw; monotonic: win.atRestTarget; tier: win.targetW >= sw.value ? win.grow : win.shrink; epsilon: 0.3; target: win.targetW; Component.onCompleted: settle() }
             Spring { id: sh; monotonic: win.atRestTarget; tier: win.targetH >= sh.value ? win.grow : win.shrink; epsilon: 0.3; target: win.targetH; Component.onCompleted: settle() }
 
+            function rest() { for (const s of [m, fv, pv, mv, bv, nv, dv, wv, sw, sh]) s.settle(); }
+            Connections { target: Island; function onCleared() { split.closeHoverCard(); Qt.callLater(win.rest); } }
+
             readonly property alias activeWs: workspaces.activeWs
             readonly property alias special: workspaces.special
             readonly property alias mine: workspaces.mine

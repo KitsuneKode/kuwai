@@ -617,6 +617,24 @@ def seed_locale_conf(home_dir, src):
     (home_dir / ".config/locale.conf").write_text(src.read_text(encoding="utf-8", errors="replace"), encoding="utf-8")
 
 
+LOCK_PASSWORD = "open"
+LOCK_PASSWORD_SLOW = "slow"
+PAM_LOGIN = "auth required pam_exec.so expose_authtok quiet /run/sbx-bin/lock-password\naccount required pam_permit.so\n"
+PAM_CHECK = f"""#!/bin/sh
+IFS= read -r word || :
+[ "$word" = {LOCK_PASSWORD_SLOW} ] && sleep 4 && exit 0
+[ "$word" = {LOCK_PASSWORD} ]
+"""
+
+
+def seed_lock_password(meta_dir):
+    """What the sandbox's own lock screen takes: LOCK_PASSWORD at once, LOCK_PASSWORD_SLOW after a wait, nothing else. Its /etc only."""
+    (meta_dir / "pam-login").write_text(PAM_LOGIN, encoding="utf-8")
+    check = meta_dir / "shims" / "lock-password"
+    check.write_text(PAM_CHECK, encoding="utf-8")
+    check.chmod(0o755)
+
+
 def write_shims(shims_dir):
     shims_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     for name in ("systemctl", "loginctl"):
@@ -761,6 +779,8 @@ def build_bwrap_argv(
         "--ro-bind", str(meta_dir / "group"), "/etc/group",
         "--dir", "/etc/dbus-1",
     ])
+    if (meta_dir / "pam-login").is_file():
+        cmd.extend(["--dir", "/etc/pam.d", "--ro-bind", str(meta_dir / "pam-login"), "/etc/pam.d/login"])
     if allow_net and Path("/etc/resolv.conf").exists():
         cmd.extend(["--ro-bind", "/etc/resolv.conf", "/etc/resolv.conf"])
     for net_file in ("/etc/ssl", "/etc/ca-certificates", "/etc/hosts") if allow_net else ():
@@ -2475,6 +2495,8 @@ def cmd_start(args, env=None):
         if locale_conf:
             seed_locale_conf(meta_dir / "home", Path(locale_conf))
         write_shims(meta_dir / "shims")
+        if not args.no_shell:
+            seed_lock_password(meta_dir)
         write_synthetic_passwd_group(meta_dir)
         (meta_dir / "sbx.lua").write_text(render_bootstrap_lua(worktree, monitors, xwayland=args.xwayland, film=args.film), encoding="utf-8")
 

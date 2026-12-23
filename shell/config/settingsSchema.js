@@ -37,7 +37,13 @@ function overrides(doc, active, queue) {
     return result;
 }
 function rows(schema) {
-    const result = schema.settings.map(e => ({page:e.section, key:e.key, label:e.label, detail:e.detail, group:e.group || "", words:(e.label + " " + e.detail + " " + e.searchTerms).toLowerCase()})).concat(schema.additionalRows || []);
+    const result = schema.settings.filter(e => !e.hidden).map(e => ({page:e.section, key:e.key, label:e.label, detail:e.detail, group:e.group || "", words:(e.label + " " + e.detail + " " + e.searchTerms).toLowerCase(), asks:e.asks || [], requires:e.requires || []})).concat(schema.additionalRows || []);
     const seen = new Set();
     return result.filter(r => { const key = JSON.stringify([r.page,r.label,r.group]); if (seen.has(key)) return false; seen.add(key); return true; });
+}
+
+function changed(schema, overrides, page) {
+    const own = overrides || {};
+    return schema.settings.filter(e => !e.kept && (!page || e.section === page) && Object.prototype.hasOwnProperty.call(own, e.key)
+        && JSON.stringify(own[e.key]) !== JSON.stringify(e.default)).map(e => e.key);
 }

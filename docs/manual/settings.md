@@ -8,27 +8,25 @@ Changes apply immediately and are stored in `~/.config/kuwai/settings.json`, val
 
 | Section | ID (`kuwai settings <id>`) | What it configures |
 | --- | --- | --- |
-| Account | `account` | Your picture (a recent one, a file, or the camera, cropped to a circle), full name, login password (and the login keyring with it), fingerprints, automatic login (read only), the groups that give apps more than your files |
-| Bar & Island | `bar` | Top bar (`island` or `waybar`), notch vs floating shape, split capsules, rest workspaces/status/media/weather, hover delay and view |
-| Clock & Date | `clock` | 24-hour clock, show seconds |
-| Notifications | `notifs` | Peek vs toast routing, hide sensitive chat text, fullscreen notifications, how long seen rows stay |
-| Agents | `agents` | Which coding agents and accounts kuwai shows, checks and alerts for (they stay signed in and on in T3 Code) |
-| Assistant | `assistant` | Opt-in switch for the local Ollama assistant, model selection |
-| Accessibility & Motion | `motion` | Reduce Motion, Increase Contrast, Text Size (100%–200%) |
-| Keyboard | `keyboard` | Keyboard layouts, switch shortcut, key repeat, function keys (`actions` vs `plain` for F7–F10) |
-| Shortcuts | `shortcuts` | Rebind any kuwai shortcut by pressing the new chord (`~/.config/kuwai/keys.tsv`) |
-| Mouse & Trackpad | `pointer` | Pointer speed, acceleration, natural scrolling, tap-to-click |
-| Displays | `displays` | Scale, refresh rate, screen text, colour profile and display presets |
-| Island Behaviour | `island` | Minimal vs everything at rest, reveal on approach, limit alerts threshold, idle project threshold |
-| Dictation | `dictation` | Engine status, listening choices, words on screen, cleanup, learning, speed |
-| Sound | `sound` | Outputs, best first: what plays when the one in use goes, what happens when each connects (ask, always, never), its EQ and its volume limit; where new devices start |
-| Workspaces | `workspaces` | Minimum workspaces shown, per-monitor workspace behaviour |
-| Power & Idle | `power` | Idle dim, lock, screen-off, and suspend timeouts on AC and battery |
-| Screensaver | `saver` | Style (`still` by default, `live`, `dusk`, `borealis`, `night`, `photos`, `flow`), when it runs (`always` before the fade and lock by default, `caffeine`, `off`), timeout, Night clip, photo interval and folder, the long-wait black clock |
-| Reminders & Alarms | `time` | Alarm sound, snooze, Pomodoro lengths, Focus on work blocks |
-| Clipboard | `clipboard` | History behaviour, secret masking |
-| Software Update | `updates` | Check interval (`0` = only when opened), Flatpak inclusion, routine AUR bump approval, post-update cache pruning |
-| About | `about` | Version, channel, restart shell |
+| Account | `account` | Picture, name, password, fingerprint, automatic login, groups |
+| Appearance | `appearance` | Dark, light or by time of day; fonts and text rendering |
+| Lock Screen | `lock` | Six faces with a live preview; clock style, weight, size, position and color; the picture; what shows |
+| Screensaver & Wallpaper | `saver` | When it starts, its look, live wallpaper, how a wallpaper changes |
+| Island | `island` | Shape, what shows at rest and on hover, capsules beside it, per-screen choices, recording controls (`bar` still opens it) |
+| Notifications | `notifs` | Where they appear, fullscreen, message privacy, how long they stay |
+| Launcher & Clipboard | `launcher` | Web search, pinned apps, short names, clipboard order |
+| Agents & Assistant | `agents` | Which agents show, limit alerts, daily budget, the local assistant |
+| Displays & Workspaces | `displays` | Scale, refresh rate, screen text, color profile, workspaces on several screens |
+| Sound | `sound` | Outputs in order, EQ, volume limits |
+| Keyboard | `keyboard` | Layouts, input method, key repeat, F7 to F10, the Mac key set |
+| Shortcuts | `shortcuts` | Find, change and reset any shortcut |
+| Mouse & Trackpad | `pointer` | Trackpad gestures, speed, scrolling, clicks, thumb buttons, hot corners (`input` still opens it) |
+| Dictation & Meetings | `dictation` | Listening, cleanup, corrections, meetings in the island |
+| Time & Alarms | `time` | 24-hour clock, seconds, reminders, alarms, breaks and bedtime |
+| Accessibility | `motion` | Reduce motion, contrast, transparency, larger controls, text size |
+| Power & Idle | `power` | Dim, lock, screen off and sleep times; performance; Caffeine; graphics |
+| Software Update | `updates` | How often it checks, Flatpak, AUR approvals |
+| About | `about` | Export, import and reset your settings; backups; hardware; health check |
 
 ## Command-line settings
 
@@ -68,3 +66,8 @@ kuwai ssh-agent none                   # leave the choice to your next login ses
 ```
 
 See [docs/SETTINGS.md](../SETTINGS.md) for the full schema and concurrency contract.
+
+Type what you want in the search field, in your own words ("make text bigger", "stop my laptop from sleeping").
+A changed setting has a reset arrow beside it, **Undo** (Ctrl+Z) puts the last change back, **Reset page** resets the
+page you're on, and typing `changed` lists everything that isn't at its default. **About → Your settings** exports
+every choice to one file and imports it on another computer; what you had is kept beside it.

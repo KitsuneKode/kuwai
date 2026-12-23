@@ -4,7 +4,7 @@ The island is kuwai's top-edge status surface. At rest it shows workspaces, the 
 
 ## Bar modes and rest styles
 
-- Switch between **Island** (default) and **Waybar**: `Settings → Bar & Island`, or `kuwai bar island|waybar`.
+- Switch between **Island** (default) and **Waybar**: `Settings → Island`, or `kuwai bar island|waybar`.
 - Toggle rest density (`minimal` vs `full`): `Super+Ctrl+Alt+I`.
 - Tuck or untuck the island: `Super+Alt+Shift+I`.
 - Press **Super+Alt+I** to open details with keyboard focus. Tab through the controls, press Enter or Space to activate one, and press Escape to return. Hovering leaves the keyboard with your app.
@@ -15,7 +15,7 @@ The island is kuwai's top-edge status surface. At rest it shows workspaces, the 
 
 ## Capsules and sections
 
-Background activity floats beside the notch in separate capsules (Settings → Bar & Island → *Separate pills*):
+Background activity floats beside the notch in separate capsules (Settings → Island → *Separate pills*):
 
 - **Agents** on the left use a blue dot for work in progress, amber for a request, red for a failure and green for completion. Hover to read the list. Grouping keeps the status colors and softens the border.
 - **Usage limits** on the right show amber near the limit and red when a window is spent. Hover to check session and weekly usage, or select an account to open Usage.
@@ -27,7 +27,7 @@ the next, `Shift` for the one before, `Enter` to open it, `Space` to pause or
 stop it, `Esc` to close. Hold the keys and let go to open the one you stopped
 on. Scrolling or swiping on the notch or a capsule goes through the same list.
 
-If several activities share a pill, hover to see the list. Both sides use the same rule. Under **Settings → Bar & Island →
+If several activities share a pill, hover to see the list. Both sides use the same rule. Under **Settings → Island →
 Cycle stacked pills**, **On change** shows each item once, then returns to
 the priority item. **Manual** waits for you. **Always** keeps cycling.
 Automatic changes pause while you interact, while an urgent item needs your
@@ -106,7 +106,7 @@ The notch keeps to one main item and at most two capsules a side, with no counts
 
 kuwai reads usage data from T3 Code (over localhost using a read-only token), local Devin CLI profiles, or kittymux's `agent-usage.json` fallback.
 
-- **Approaching** (window ≥ 80%, configurable in `Settings → Island Behaviour`): shows one moment once per window per reset period, remembered in `~/.local/state/kuwai/limits-told.json`.
+- **Approaching** (window ≥ 80%, configurable in `Settings → Island`): shows one moment once per window per reset period, remembered in `~/.local/state/kuwai/limits-told.json`.
 - **Used up** (100%): shows a moment and keeps an orange ring with the soonest reset time beside the notch until the window resets.
 - **Setting up T3 Code tokens (optional):**
 
@@ -119,7 +119,7 @@ To answer T3 permission requests from the notch, issue a separate operate token 
 
 ## Media and Now Playing
 
-- While media plays, the rest row shows album art and live levels (if enabled in `Settings → Bar & Island`). Paused tracks show art and a still silhouette beside the clock.
+- While media plays, the rest row shows album art and live levels (if enabled in `Settings → Island`). Paused tracks show art and a still silhouette beside the clock.
 - Click the media card or hover to open **Now Playing** with a seek bar and transport controls (`Space` play/pause, `N`/`P` next and previous; `Tab` and the arrows reach every button; on the seek bar `←`/`→` move ±10 s, with `Shift` ±30 s; `?` lists the keys).
 - **Lyrics** (the quote button) shows synced lyrics from LRCLIB that follow the song; click a line to jump there. Nothing is asked unless the view is open.
 - **Picture-in-picture** appears to the right of Next for recognized videos with one matching non-private window. Keep the video tab selected. Firefox and Zen use their built-in `Ctrl+Shift+]` shortcut. Chrome and Chromium need [Google's Picture-in-Picture extension](https://chromewebstore.google.com/detail/picture-in-picture-extens/hkgfoiooedgoejojocmhlaklaeopbecg) with `Alt+P` assigned. The website can still block PiP.

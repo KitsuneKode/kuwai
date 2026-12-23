@@ -178,7 +178,7 @@ FocusScope {
         if (!e || e.header) return;
         if (e.id === "starter-all") { chip = "All"; return; }
         if (e.kind === "more") { keepMore = true; wsOpen = !wsOpen; return; }
-        if (e.kind === "gesture") { Island.openSettings("input"); return; }
+        if (e.kind === "gesture") { Island.openSettings("pointer"); return; }
         if (!runnable) return;
         Island.close();
         // Over Hyprland's socket (no process); ids are kuwai's own: b12, o:3, f:name, m:name.

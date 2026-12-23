@@ -1,11 +1,15 @@
 {
   "shell/modules/island/SettingsPanel.qml": [
-    "shell/modules/island/SettingsBarPage.qml",
+    "shell/modules/island/SettingsLockPage.qml",
+    "shell/modules/island/SettingsLauncherPage.qml",
+    "shell/modules/island/SettingsTimePage.qml",
+    "shell/modules/island/SettingsAgentsPage.qml",
+    "shell/modules/island/SettingsFileGroup.qml",
+    "shell/modules/island/MeetingSettings.qml",
     "shell/modules/island/SettingsNotificationsPage.qml",
     "shell/modules/island/SettingsAppearancePage.qml",
     "shell/modules/island/SettingsKeyboardPage.qml",
     "shell/modules/island/SettingsPointerPage.qml",
-    "shell/modules/island/SettingsInputPage.qml",
     "shell/modules/island/SettingsDisplaysPage.qml",
     "shell/modules/island/SettingsIslandPage.qml",
     "shell/modules/island/SettingsPowerPage.qml",
