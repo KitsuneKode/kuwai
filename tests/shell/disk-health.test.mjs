@@ -268,7 +268,7 @@ test("a disk with no room left is full by name, tells once more than almost full
   const depot = "/home/k/Depot";
   const at = (use, free) => Disk.loud([{ mount: depot, use, free }], [{ mount: depot, name: "Depot", total: 2e11, pct: 99 }])[0];
   const full = at(100, 743e6);
-  expect([full.title, full.detail, full.brief, full.level]).toEqual(["Depot disk is full", "743 MB free · new files may not save", "Full", "crit"]);
+  expect([full.title, full.detail, full.brief, full.level]).toEqual(["Depot disk is full", "Saves may fail · 743 MB free", "Full", "crit"]);
   expect([full.action, full.panel, full.disk]).toEqual(["Free space", "caches", depot]);
   expect(at(99, 743e6).title).toBe("Depot disk is full");
   expect(at(99, 4e9).title).toBe("Depot disk at 99%");

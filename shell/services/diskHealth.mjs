@@ -223,7 +223,7 @@ export function loud(live, list) {
         out.push({ id: "disk:" + d.mount, level: crit ? "crit" : "warn", glyph: GLYPH, panel: "caches", action: "Free space",
                    disk: d.mount, name, brief: full ? "Full" : "Almost full", step: full ? STEP.full : crit ? STEP.critical : STEP.loud,
                    title: full ? name + " disk is full" : name + " disk at " + d.use + "%",
-                   detail: full ? bytes(d.free) + " free · new files may not save" : "Almost full · " + bytes(d.free) + " free", use: d.use });
+                   detail: full ? "Saves may fail · " + bytes(d.free) + " free" : "Almost full · " + bytes(d.free) + " free", use: d.use });
     }
     return out.sort((a, b) => b.use - a.use);
 }
