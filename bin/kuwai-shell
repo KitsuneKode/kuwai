@@ -89,7 +89,12 @@ fall_back() {
     local bar="Waybar is up meanwhile; "
     waybar_start || bar=""
     systemctl --user start hypridle.service 2>/dev/null
-    notify_critical "The island didn't load" "$why · ${bar}saving a fixed QML file reloads the island"
+    if [ "$KUWAI" = "$(readlink -f "${XDG_DATA_HOME:-$HOME/.local/share}/kuwai")" ]; then
+        notify_critical "The island stopped working" "Your windows are fine. Super + Ctrl + Alt + Backspace starts it again."
+    else
+        notify_critical "The island didn't load" "$why · ${bar}saving a fixed QML file reloads the island"
+    fi
+    "$KUWAI/bin/kuwai-rescue" >/dev/null 2>&1 </dev/null &
 }
 
 broken() {

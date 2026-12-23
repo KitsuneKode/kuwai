@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+set -u
+ROOT="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+STABLE="${XDG_DATA_HOME:-$HOME/.local/share}/kuwai"
+START="Start it again"
+BACK="Go back a version"
+STEADY="Use the stable version"
+WHY="What went wrong"
+FINE="Your windows and your work are fine."
+KEYS="Super + Ctrl + Alt + Backspace starts it at any time."
+
+apart() { systemd-run --user --collect --quiet -- "$@"; }
+
+ask() {
+    local title=$1 text=$2 buttons
+    shift 2
+    buttons=$(IFS=';'; printf '%s' "$*")
+    hyprland-dialog --title "$title" --apptitle "kuwai" --text "$text" --buttons "$buttons" 2>/dev/null
+}
+
+updated_at() {
+    git -C "$STABLE" reflog -1 --date=unix --format=%gd HEAD 2>/dev/null | sed -n 's/.*{\([0-9]*\)}.*/\1/p'
+}
+
+way_back() {
+    local now prev
+    [ "$ROOT" = "$(readlink -f "$STABLE")" ] || { [ -e "$STABLE/shell/shell.qml" ] && printf '%s' "$STEADY"; return; }
+    now=$(git -C "$STABLE" rev-parse HEAD 2>/dev/null) || return
+    prev=$(git -C "$STABLE" rev-parse --verify -q refs/heads/stable-prev) || return
+    [ "$now" = "$prev" ] || printf '%s' "$BACK"
+}
+
+go() {
+    local said
+    if [ "$1" = steady ]; then
+        said=$("$STABLE/bin/kuwai" channel stable 2>&1) && return 0
+    else
+        said=$("$ROOT/bin/kuwai" rollback 2>&1) && return 0
+    fi
+    [ "$(ask "That didn’t work" "$(printf '%s' "${said:-Nothing was changed.}" | tail -n 2 | sed "s/^kuwai: //" | fold -s -w 56 | head -n 4)" "$START" "Close")" = "$START" ] || return 1
+    "$ROOT/bin/kuwai" restart
+}
+
+case ${1:-ask} in
+    back | steady) go "$1"; exit ;;
+    ask) ;;
+    *) echo "usage: kuwai-rescue [back|steady]" >&2; exit 2 ;;
+esac
+
+[ -n "${WAYLAND_DISPLAY:-}" ] && command -v hyprland-dialog >/dev/null 2>&1 || exit 0
+back=$(way_back)
+at=$(updated_at)
+text="$FINE"$'\n'"$KEYS"
+choices=("$START")
+if [ -n "$back" ]; then
+    choices+=("$back")
+    if [ "$back" = "$BACK" ] && [ -n "$at" ] && [ $(($(date +%s) - at)) -lt 172800 ]; then
+        day="on $(date -d "@$at" +%A)"
+        [ "$(date -d "@$at" +%F)" != "$(date +%F)" ] || day=today
+        text="kuwai was updated $day at $(date -d "@$at" +%H:%M)."$'\n'"Going back a version will probably fix it."$'\n'"$FINE"
+        choices=("$BACK" "$START")
+    fi
+fi
+while :; do
+    case $(ask "The island stopped working" "$text" "${choices[@]}" "$WHY") in
+        "$START") apart "$ROOT/bin/kuwai" restart; exit ;;
+        "$BACK") apart "$ROOT/bin/kuwai-rescue" back; exit ;;
+        "$STEADY") apart "$ROOT/bin/kuwai-rescue" steady; exit ;;
+        "$WHY") apart "$ROOT/bin/kuwai-term" --title "What went wrong" -- sh -c 'journalctl --user -u kuwai-shell.service -n 200 --no-pager -o cat | less +G' ;;
+        *) exit ;;
+    esac
+done
