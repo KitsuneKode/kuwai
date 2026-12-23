@@ -340,3 +340,14 @@ def test_words_in_an_event_are_shown_and_never_obeyed(tmp_path):
     assert (row["state"], row["ask"]) == ("waiting", "approval")
     assert "\n" not in row["question"] and "\x1b" not in row["question"]
     assert not (tmp_path / "pwned").exists() and sorted(p.name for p in (tmp_path / "state/kuwai/desktop-agents").iterdir()) == ["claude--x.json"]
+
+
+def test_rebuilding_the_index_leaves_pending_writes_alone(tmp_path):
+    root = tmp_path / "state/kuwai/desktop-agents"
+    root.mkdir(parents=True)
+    pending = root / ".tmp-inflight.json"
+    pending.write_text("{")
+    assert hook_list(tmp_path) == []
+    assert pending.read_text() == "{"
+    pending.write_text(json.dumps({"id": "not-published", "state": "failed", "updated_at": 9e12}))
+    assert hook_list(tmp_path) == []

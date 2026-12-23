@@ -20,61 +20,9 @@ from kuwai_agent_registry import AGENTS, agent_for, command_path
 
 MARK = "kuwai-agent-hook"
 PLUGINS = Path(__file__).resolve().parent / "agent-hooks"
-TURN = ["UserPromptSubmit", "PostToolUse", "Stop", "SessionEnd"]
 FULL = "Finished, needs you, failed"
-
-HOOKS = {
-    "claude": {"file": "settings.json", "homes": [".claude", ".claude_*"], "shape": "groups", "says": FULL,
-               "events": [*TURN, "PermissionRequest", "Notification", "StopFailure", "Interrupt"]},
-    "codex": {"file": "hooks.json", "homes": [".codex", ".codex_*"], "shape": "groups", "says": "Finished, needs you",
-              "events": [*TURN, "PermissionRequest", "Interrupt"],
-              "then": "Codex runs a new hook only after you trust it: open Codex and enter /hooks.",
-              "gap": "Codex has no event for a turn that fails."},
-    "grok": {"file": "hooks/kuwai.json", "homes": [".grok", ".grok_*"], "shape": "groups", "own": True, "says": FULL,
-             "events": [*TURN, "Notification", "StopFailure", "StopCancelled"]},
-    "cursor": {"file": "hooks.json", "homes": [".cursor"], "shape": "flat", "says": "Finished, failed",
-               "events": ["sessionStart", "beforeSubmitPrompt", "preToolUse", "postToolUse", "stop", "sessionEnd"],
-               "gap": "Cursor has no event for a question or an approval."},
-    "opencode": {"file": "plugins/kuwai.js", "homes": [".config/opencode"], "shape": "source", "source": "opencode.js", "own": True,
-                 "says": FULL},
-    "antigravity": {"file": "hooks.json", "homes": [".gemini/config"], "shape": "named", "says": "Finished, failed",
-                    "events": ["PreInvocation", "PostToolUse", "Stop"], "grouped": ["PostToolUse"],
-                    "gap": "Antigravity has no event for a question or an approval."},
-    "pi": {"file": "extensions/kuwai.ts", "homes": [".pi/agent"], "shape": "source", "source": "pi.ts", "own": True,
-           "says": "Finished, failed", "gap": "Pi doesn't ask before it acts, so there is nothing to report."},
-    "kiro": {"file": "hooks/kuwai.json", "homes": [".kiro"], "shape": "kiro", "own": True, "says": "Finished, needs you",
-             "events": [*TURN, "PermissionRequest"], "gap": "Kiro has no event for a turn that fails. Its command line needs version 3.4 or newer."},
-    "devin": {"file": "config.json", "homes": [".config/devin"], "shape": "groups", "says": "Finished, needs you",
-              "events": ["SessionStart", *TURN[:1], "PreToolUse", *TURN[1:], "PermissionRequest", "Notification"],
-              "gap": "Devin has no event for a turn that fails."},
-    "droid": {"file": "settings.json", "beside": "hooks.json", "homes": [".factory"], "shape": "groups", "says": "Finished, needs you",
-              "events": [*TURN, "Notification"], "gap": "Factory Droid has no event for a turn that fails."},
-    "gemini": {"file": "settings.json", "homes": [".gemini"], "shape": "groups", "says": "Finished, needs you",
-               "events": ["BeforeAgent", "AfterTool", "AfterAgent", "Notification", "SessionEnd"],
-               "gap": "Gemini has no event for a turn that fails."},
-    "copilot": {"file": "hooks/kuwai.json", "homes": [".copilot"], "shape": "copilot", "own": True, "says": FULL,
-                "events": ["userPromptSubmitted", "postToolUse", "agentStop", "errorOccurred", "notification", "sessionEnd"]},
-    "amp": {"file": "plugins/kuwai.ts", "homes": [".config/amp"], "shape": "source", "source": "amp.ts", "own": True,
-            "says": "Finished, failed", "gap": "Amp's plugins aren't told about a question or an approval."},
-    "kimi": {"file": "config.toml", "homes": [".kimi"], "shape": "toml", "says": FULL,
-             "events": [*TURN, "Notification", "StopFailure"]},
-    "qwen": {"file": "settings.json", "homes": [".qwen"], "shape": "groups", "says": FULL,
-             "events": [*TURN, "PermissionRequest", "Notification", "StopFailure"]},
-    "auggie": {"file": "settings.json", "homes": [".augment"], "shape": "groups", "says": "Finished, failed",
-               "events": ["PromptSubmit", "PostToolUse", "Stop", "SessionEnd"],
-               "gap": "Auggie's notices don't say when it is waiting for you."},
-}
-
-NO_HOOKS = {
-    "fx": "fx documents no hook for what it is doing.",
-    "muse": "No documented hook was found for Muse Code.",
-    "goose": "No documented hook was found for Goose.",
-    "vibe": "No documented hook was found for Vibe.",
-    "junie": "No documented hook was found for Junie.",
-    "kilo": "No documented hook was found for Kilo.",
-    "aider": "Aider can only run a command when it waits for you, and that command isn't told which session.",
-    "crush": "No documented hook was found for Crush.",
-}
+HOOKS = {a["id"]: a["hook"] for a in AGENTS if "hook" in a}
+NO_HOOKS = {a["id"]: a["hookGap"] for a in AGENTS if "hookGap" in a}
 
 
 class Refused(Exception):

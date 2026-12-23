@@ -8,6 +8,8 @@ Dynamic Island watches one file via inotify with 0% idle CPU.
 from __future__ import annotations
 
 import argparse
+import fcntl
+from contextlib import contextmanager
 import hashlib
 import json
 import subprocess
@@ -122,6 +124,16 @@ def ensure_dirs() -> Path:
     return d
 
 
+@contextmanager
+def session_lock():
+    fd = os.open(ensure_dirs(), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(fd)
+
+
 def safe_id(raw: str) -> str:
     cleaned = re.sub(r"[^A-Za-z0-9_-]+", "-", raw.strip()).strip("-")
     return cleaned[:96] or "session"
@@ -163,7 +175,7 @@ def read_stdin_json() -> dict[str, Any]:
 
 def atomic_write_json(path: Path, payload: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(prefix=".tmp-", suffix=".json", dir=str(path.parent))
+    fd, tmp = tempfile.mkstemp(prefix=".tmp-", suffix=".pending", dir=str(path.parent))
     try:
         os.chmod(fd, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
@@ -231,6 +243,8 @@ def load_fresh_agents(now: float | None = None, prune: bool = True) -> list[dict
         return []
     out: list[dict[str, Any]] = []
     for p in sorted(d.glob("*.json")):
+        if p.name.startswith("."):
+            continue
         try:
             entry = json.loads(p.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -466,13 +480,18 @@ def handle_hook(args: argparse.Namespace) -> int:
         or os.environ.get("DEVIN_SESSION_ID")
         or ""
     )
+    proc = owner(agent)
     if not raw_sid:
-        digest = hashlib.sha256(f"{agent}:{project_path or 'default'}".encode()).hexdigest()[:12]
+        digest = hashlib.sha256(f"{agent}:{project_path or 'default'}:{proc or ''}".encode()).hexdigest()[:12]
         raw_sid = digest
     sid = safe_id(f"{agent}-{raw_sid}")
 
-    d = ensure_dirs()
-    session_file = d / f"{sid}.json"
+    with session_lock():
+        return record_event(args, agent, event, payload, sid, proc, state, ask, project_path, project_name)
+
+
+def record_event(args, agent, event, payload, sid, proc, state, ask, project_path, project_name):
+    session_file = sessions_dir() / f"{sid}.json"
     now_t = time.time()
 
     prev: dict[str, Any] = {}
@@ -540,7 +559,6 @@ def handle_hook(args: argparse.Namespace) -> int:
         "updated_at": now_t,
         "ttl": ttl,
     }
-    proc = owner(agent)
     if proc:
         record["pid"], record["pid_start"] = proc
     atomic_write_json(session_file, record)
@@ -610,22 +628,18 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "run":
         return terminal(args)
     if args.cmd == "list":
-        agents = rebuild_index()
+        with session_lock():
+            agents = rebuild_index()
         json.dump(agents, sys.stdout, ensure_ascii=False)
         sys.stdout.write("\n")
         return 0
-    if args.cmd == "dismiss":
-        ensure_dirs()
-        target = sessions_dir() / f"{safe_id(args.id)}.json"
-        target.unlink(missing_ok=True)
-        rebuild_index()
-        return 0
-    if args.cmd == "clear":
-        d = sessions_dir()
-        if d.is_dir():
-            for f in d.glob("*.json"):
-                f.unlink(missing_ok=True)
-        rebuild_index()
+    if args.cmd in ("dismiss", "clear"):
+        with session_lock():
+            paths = [sessions_dir() / f"{safe_id(args.id)}.json"] if args.cmd == "dismiss" else sessions_dir().glob("*.json")
+            for path in paths:
+                if not path.name.startswith("."):
+                    path.unlink(missing_ok=True)
+            rebuild_index()
         return 0
     if args.cmd == "install-hooks":
         return install_hooks(args)
