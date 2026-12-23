@@ -55,26 +55,37 @@ class Store:
         self.dir = self.state / "original"
         self.file = self.dir / "manifest.json"
         try:
+            if self.dir.is_symlink() or self.file.is_symlink() or (self.dir / "files").is_symlink():
+                raise ValueError
             self.data = json.loads(self.file.read_text())
-        except (PermissionError, ValueError):
-            sys.exit("Cannot read the backup record. The backup record was left intact. Repair the record before retrying.")
+            if not isinstance(self.data, dict) or not all(isinstance(self.data.get(k), dict) for k in ("paths", "units")):
+                raise ValueError
         except FileNotFoundError:
             root = self.state / "backup"
             self.data = {"paths": {}, "units": {}, "legacy": root.is_dir() and any(root.glob("*/MANIFEST"))}
+        except (OSError, ValueError):
+            sys.exit("Cannot read the backup record. The record was left intact. Repair it before retrying.")
 
     def save(self):
-        self.dir.mkdir(parents=True, exist_ok=True)
-        tmp = self.file.with_suffix(".tmp")
-        tmp.write_text(json.dumps(self.data, indent=1, sort_keys=True))
-        os.replace(tmp, self.file)
+        self.dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=self.dir) as stage:
+            tmp = Path(stage) / self.file.name
+            tmp.write_text(json.dumps(self.data, indent=1, sort_keys=True))
+            tmp.chmod(0o600)
+            os.replace(tmp, self.file)
 
     def keep(self, src):
         """Save a copy of a file's bytes; returns its name under files/."""
         files = self.dir / "files"
-        files.mkdir(parents=True, exist_ok=True)
-        name = str(len(list(files.iterdir())) + 1)
-        shutil.copy2(src, files / name, follow_symlinks=True)
-        return name
+        files.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=files, delete=False) as saved:
+            path = Path(saved.name)
+        try:
+            shutil.copy2(src, path)
+        except OSError:
+            path.unlink(missing_ok=True)
+            raise
+        return path.name
 
     def legacy(self, path):
         """The oldest legacy backup of `path`: ('absent'|'copy', Path) or None
@@ -115,6 +126,7 @@ class Store:
         else:
             sys.exit(f"{path} is neither a file nor a link; not replacing it")
         rec["installed"] = None
+        rec["before"] = fingerprint(p)
         self.data["paths"][path] = rec
         self.save()
 
@@ -124,10 +136,11 @@ class Store:
             self.data["paths"][path]["installed"] = fingerprint(path)
             self.save()
 
-    def changed(self, path):
+    def changed(self, path, now=None):
         rec = self.data["paths"].get(str(Path(path).absolute())) or {}
-        now = fingerprint(path)
-        return rec.get("installed") and now != rec["installed"] and now != ["absent"]
+        now = now or fingerprint(path)
+        expected = rec.get("installed") or rec.get("before")
+        return expected is not None and now != expected and now != ["absent"]
 
     def edited(self, path):
         sys.exit(0 if self.changed(path) else 1)
@@ -180,8 +193,7 @@ class Store:
         if not rec:
             print(f"  • {path}: kuwai has no record of what was there before; left as it is")
             return 1
-        now = fingerprint(path)
-        if rec.get("installed") and now != rec["installed"] and now != ["absent"]:
+        if self.changed(path):
             print(f"  • conflict: {path} changed since kuwai installed it; kept as it is")
             return 1
         put_back(Path(path), rec, self.dir / "files")
@@ -212,7 +224,7 @@ class Store:
             now = fingerprint(p)
             if now == self.original(rec):
                 continue
-            if rec.get("installed") and now != rec["installed"] and now != ["absent"]:
+            if self.changed(path, now):
                 conflicts += 1
                 where = f" (the original is saved at {(self.dir if dry else done) / 'files' / rec['saved']})" if rec["kind"] == "file" else ""
                 say(f"  • conflict: {path} changed since kuwai installed it; kept as it is{where}")
@@ -298,7 +310,7 @@ def set_unit(name, on, bus):
         missing = "not found" in (r.stderr or "") or "does not exist" in (r.stderr or "")
         return missing and not on
     if on:
-        return False
+        return bool(wanted_links(name))
     for link in wanted_links(name):
         link.unlink(missing_ok=True)
     return True
@@ -307,22 +319,21 @@ def set_unit(name, on, bus):
 def put_back(p, rec, files):
     """Make `p` what `rec` says, replacing whatever is there (never writing through a link)."""
     p.parent.mkdir(parents=True, exist_ok=True)
-    tmp = p.with_name(f".{p.name}.kuwai-restore")
-    if tmp.exists() or tmp.is_symlink():
-        tmp.unlink()
     kind = rec["kind"]
     if kind == "absent":
         if p.is_symlink() or p.is_file():
             p.unlink()
         return
-    if kind == "link":
-        os.symlink(rec["target"], tmp)
-    elif kind == "file":
-        shutil.copy2(files / rec["saved"], tmp)
-        os.chmod(tmp, rec.get("mode", 0o644))
-    elif kind == "copy":
-        shutil.copy2(rec["src"], tmp)
-    os.replace(tmp, p)
+    with tempfile.TemporaryDirectory(dir=p.parent) as stage:
+        tmp = Path(stage) / p.name
+        if kind == "link":
+            os.symlink(rec["target"], tmp)
+        elif kind == "file":
+            shutil.copy2(files / rec["saved"], tmp)
+            os.chmod(tmp, rec.get("mode", 0o644))
+        elif kind == "copy":
+            shutil.copy2(rec["src"], tmp)
+        os.replace(tmp, p)
 
 
 def main():
@@ -356,4 +367,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except OSError as error:
+        sys.exit(f"Could not finish recording or restoring files ({error.strerror}). Existing backups are kept. Check free space and permissions before retrying.")

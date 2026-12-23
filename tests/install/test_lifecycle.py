@@ -520,6 +520,8 @@ def test_offline_install_reads_enablement_from_the_links(install_env):
     i.run()
     rec = json.loads((Path(i.env['XDG_STATE_HOME']) / 'kuwai/original/manifest.json').read_text())
     assert rec['units'][UNITS[0]] == 'enabled' and rec['units'][UNITS[1]] == 'disabled'
+    i.run('--uninstall')
+    assert (wants / UNITS[0]).readlink() == Path('/nowhere')
 
 
 def test_a_failed_unit_restore_keeps_the_record_to_retry(install_env):
@@ -769,3 +771,36 @@ def test_uninstall_restores_video_migrations_and_keeps_later_edits(install_env, 
     assert flags.read_text() == ("--owner-edit\n" if edited else "--custom-flag\n")
     assert not (conf.parent / "kuwai-profiles.conf").exists()
     assert not (conf.parent / "scripts/kuwai-profile.lua").exists()
+
+
+def test_interrupted_install_leaves_later_edits_and_unrelated_files_alone(install_env):
+    i = install_env
+    i.entry.parent.mkdir(parents=True)
+    i.entry.write_text("original")
+    state = Path(i.env["XDG_STATE_HOME"]) / "kuwai"
+    receipt = state / "original"
+    receipt.mkdir(parents=True)
+    unrelated = i.home / "other-app"
+    unrelated.write_text("other app")
+    (receipt / "manifest.tmp").symlink_to(unrelated)
+    sentinel = i.entry.with_name(".hyprland.lua.kuwai-restore")
+    sentinel.write_text("keep")
+    subprocess.run([sys.executable, i.repo / "bin/kuwai_install.py", "--state", state, "remember", i.entry],
+                   env=i.env, check=True)
+    i.entry.write_text("my edit after a failed install")
+    i.run()
+    assert i.entry.read_text() == "my edit after a failed install"
+    i.run("--uninstall")
+    assert i.entry.read_text() == "my edit after a failed install"
+    assert unrelated.read_text() == "other app" and sentinel.read_text() == "keep"
+
+
+@pytest.mark.parametrize("entry", ["manifest.json", "files"])
+def test_linked_backup_storage_refused_before_configuration(install_env, entry):
+    i = install_env
+    receipt = Path(i.env["XDG_STATE_HOME"]) / "kuwai/original"
+    receipt.mkdir(parents=True)
+    (receipt / entry).symlink_to(i.home / "missing")
+    result = subprocess.run([i.repo / "install.sh"], env=i.env, text=True, capture_output=True)
+    assert result.returncode and "backup record" in result.stderr
+    assert not i.entry.exists() and not (i.home / "missing").exists()
