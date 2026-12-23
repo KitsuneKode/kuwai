@@ -396,3 +396,83 @@ def test_update_self_redials_a_connection_that_hangs_unless_you_set_your_own_ssh
     git(stable, "config", "core.sshCommand", str(tmp_path / "ssh-bin/my-ssh"))
     ctl(env, "update-self")
     assert log.read_text().startswith("my-ssh") and "ConnectTimeout" not in log.read_text()
+
+
+@pytest.mark.parametrize("phase", ["fetch", "shell", "greeter", "merge", "previous", "migration", "activate"])
+def test_update_retry_finishes_after_interruption(tmp_path, phase):
+    import signal
+    import time
+
+    env, dev, stable, original, _ = make_world(tmp_path)
+    trigger = tmp_path / "paused"
+    calls = tmp_path / "finished"
+    env.update(PAUSE_PHASE=phase, PAUSED=str(trigger), FINISHED=str(calls))
+    pause = """
+pause() {
+    if [ "$PAUSE_PHASE" = "$1" ]; then
+        touch "$PAUSED"
+        exec /usr/bin/sleep 30
+    fi
+}
+"""
+    stub = tmp_path / "stubs/git"
+    stub.write_text('#!/bin/sh\n' + pause + """
+/usr/bin/git "$@" || exit $?
+case "$*" in
+    *" fetch "*) pause fetch ;;
+    *" merge --ff-only "*) pause merge ;;
+    *" branch -f stable-prev "*) pause previous ;;
+esac
+exit 0
+""")
+    stub.chmod(0o700)
+    for tool, body in {
+        "loadtest": 'if [ "$2" = greeter.qml ]; then pause greeter; else pause shell; fi',
+        "migrations": 'pause migration; echo migrated >> "$FINISHED"',
+        "shell": 'pause activate; echo started >> "$FINISHED"',
+    }.items():
+        (dev / "bin" / ("kuwai-" + tool)).write_text("#!/bin/sh\n" + pause + body + "\n")
+    git(dev, "commit", "-qam", "Fixture tools")
+    target = git(dev, "rev-parse", "HEAD")
+    git(stable, "merge", "--ff-only", "-q", target)
+    original = target
+    (dev / "hypr/change.lua").write_text("return true\n")
+    git(dev, "add", "hypr/change.lua")
+    git(dev, "commit", "-qm", "Next release")
+    target = git(dev, "rev-parse", "HEAD")
+    with_origin(tmp_path, dev)
+    channel = Path(env["XDG_STATE_HOME"]) / "kuwai/channel"
+    channel.parent.mkdir()
+    channel.write_text("stable\n")
+    args = ["update-self", "--ref", "origin/main"]
+    with subprocess.Popen([CTL, *args], env=env, start_new_session=True, stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE) as child:
+        try:
+            deadline = time.monotonic() + 10
+            while not trigger.exists() and child.poll() is None and time.monotonic() < deadline:
+                time.sleep(0.02)
+            assert trigger.exists()
+        finally:
+            if child.poll() is None:
+                os.killpg(child.pid, signal.SIGKILL)
+    env["PAUSE_PHASE"] = ""
+    r = ctl(env, *args)
+    assert r.returncode == 0, r.stderr
+    assert git(stable, "rev-parse", "HEAD") == target
+    assert prev_of(stable) == original
+    assert calls.read_text().splitlines()[-2:] == ["migrated", "started"]
+    before = calls.read_bytes()
+    assert ctl(env, *args).returncode == 0
+    assert calls.read_bytes() == before
+
+
+def test_update_stays_put_when_pin_cannot_be_recorded(tmp_path, release_keys):
+    env, dev, stable, original, _ = make_world(tmp_path)
+    with_origin(tmp_path, dev)
+    trust(env, release_keys)
+    release_keys.release(dev, "v0.2.0")
+    git(dev, "push", "-q", "origin", "--tags")
+    pins = Path(env["XDG_STATE_HOME"]) / "kuwai/release-pins"
+    pins.mkdir(parents=True)
+    result = ctl(env, "update-self")
+    assert result.returncode and git(stable, "rev-parse", "HEAD") == original
