@@ -1,0 +1,170 @@
+uh take me over to the third one	workspace 3
+I'd like to be on number seven please	workspace 7
+ten, jump to ten	workspace 10
+on the big screen bring up the fourth space	monitor 2 workspace 4
+Acer pe desktop two dikhao, I mean show number two on the Acer	monitor 2 workspace 2
+one space forward	next workspace
+okay go back one desktop, the one to the left in the order	previous workspace
+take me back where I just was	last workspace
+I want a clean blank desktop with nothing on it	empty workspace
+send this window over to five	move this to workspace 5
+shift this fellow to desktop number nine only	move this to workspace 9
+can you park this on eight	move this to workspace 8
+over to the laptop screen	monitor 1
+focus the Acer	monitor 2
+hop to the other display	next monitor
+throw this onto the laptop	move this to monitor 1
+this belongs on the big screen, send it there	move this to monitor 2
+bring Zen to the front	go to Zen
+switch me to the terminal I already have	go to kitty
+where's my notes app, take me to Obsidian	go to Obsidian
+get me back into T3, the coding thing	go to T3 Code
+uh I need the browser	go to Zen
+fire up Firefox	open Firefox
+I want some music app running, start Spotify	open Spotify
+launch discord for me na	open Discord
+get telegram going	open Telegram
+need to browse my folders, start the file manager	open Files
+I have to do some sums, bring up a calculator	open Calculator
+boot Steam, it's gaming time	open Steam
+spin up the Cursor editor	open Cursor
+give me one more shell	new terminal
+kill the Zen window, I'm done browsing	close Zen
+get rid of this thing	close window
+shut this one	close window
+make this take up the whole screen	fullscreen
+let this window hover freely instead of tiling	float this
+keep this one stuck on top across every desktop	pin this
+this is sitting all lopsided, put it in the middle	centre this
+this is too cramped sideways, give it more room	wider
+slim this window down a bit	narrower
+look at the window on the left side	focus left
+move my focus rightwards	focus right
+exchange this with the one on its left	swap left
+trade places with the right neighbour	swap right
+tuck this away for now, don't close it	minimise this
+cycle to the following window	next window
+flip back to the window before this	previous window
+show me the app launcher	open the launcher
+did anything ping me, pull up the alerts panel	notifications
+let me see the stuff I copied earlier	clipboard
+I need to tweak some preferences, settings please	open settings
+net's not connected, show me the wireless networks	open wifi
+my earbuds need pairing, bring up the bluetooth panel	open bluetooth
+let me pick which speaker is used, open the audio panel	open sound
+show the agents panel	open agents
+how much quota have I burned, show the usage screen	open usage
+pull up the system stats panel	open system
+let me have a look at the calendar	open calendar
+okay dismiss that popup panel	close the panel
+grab a picture of my screen	screenshot
+I'm stepping away, secure the computer	lock the screen
+resume the song	play
+hold the music a sec	pause
+this song is boring, skip it	next track
+go back to the earlier song	previous track
+arre which song is this	what's playing
+it's too soft, I can barely hear	volume up
+bro my ears, tone it down	volume down
+silence the speakers	mute
+bring the sound back on	unmute
+people in the call shouldn't hear me, cut my microphone	mute the mic
+screen is so dim I can't see anything	brightness up
+this glare is hurting my eyes, dim the display	brightness down
+no interruptions for now, hush all notifications	do not disturb
+okay I'm free again, let notifications come through	turn off do not disturb
+put the selection on the clipboard	copy that
+drop what I copied in here	paste
+oops revert that last change	undo
+go further down the page	scroll down
+move the page up a little	scroll up
+jump right back to the very beginning of the page	scroll to the top
+what all commands do you understand	what can I say
+could you make it louder yaar	volume up
+uh, the fifth workspace, no sorry the sixth	workspace 6
+shove this to the other screen, the laptop one I mean	move this to monitor 1
+maximise it properly, no borders, full display	fullscreen
+step to the desktop after this one	next workspace
+zara music rok do	pause
+close this tab... I mean the whole window	close window
+terminal chahiye, a fresh one	new terminal
+put me on two, then start the file manager	workspace 2 && open Files
+send this to four and then follow it there	move this to workspace 4 && workspace 4
+mute the speakers and also lock up	mute && lock the screen
+open Spotify and after that hit play	open Spotify && play
+go to the browser and make it fill the screen	go to Zen && fullscreen
+first pause the song, then mute my mic	pause && mute the mic
+turn on do not disturb, then switch to kitty	do not disturb && go to kitty
+shift this to the Acer and make it full screen	move this to monitor 2 && fullscreen
+get me an empty desktop and put a new terminal there	empty workspace && new terminal
+take a screenshot and after that show the clipboard	screenshot && clipboard
+so then I told him, just close the window and the draught will stop	NONE
+don't close Zen, I've got forty tabs in there	NONE
+I already muted the mic before the call started	NONE
+if I pause the video now he'll think I'm not watching	NONE
+she said turn the volume up and I was like, no way	NONE
+we should probably lock the screen policy down in next week's meeting	NONE
+the next track on that album is honestly the weakest	NONE
+yesterday I moved everything to workspace three and lost it all	NONE
+no no, not fullscreen	NONE
+uh the volume of water in the tank	NONE
+screenshot wali baat toh alag hai	NONE
+my brother keeps saying open Steam open Steam all evening	NONE
+you know how undo never works when you actually need it	NONE
+mute point really, we'll never ship by Friday	NONE
+play it by ear, that's what I'd say	NONE
+hmm so the	NONE
+and then the workspace	NONE
+mummy I'm coming, two minutes	NONE
+yeah yeah, scroll down, scroll up, that's all they do all day on their phones	NONE
+never mind, leave the brightness as it is	NONE
+the close button on this design looks a bit off to me	NONE
+I was going to open Discord but then I thought better of it	NONE
+would be funny if the laptop just locked the screen on him mid demo	NONE
+paste is what you put on a wall before the paper goes up	NONE
+can you pass the salt	NONE
+he's pinned this whole thing on me, can you believe it	NONE
+when you say next window do you mean the Tuesday slot or Wednesday	NONE
+okay so that's basically it for my side, any questions	NONE
+the float in this function is losing precision, that's what he reckons	NONE
+haan haan bol, I'm listening	NONE
+focus, focus, come on man, just finish the chapter	NONE
+I usually hit pause around the halfway mark anyway	NONE
+wider audience, that's the whole pitch really	NONE
+um, the thing is	NONE
+in the video they press super and open the launcher, then nothing happens	NONE
+summarise whatever is on this page for me	AGENT
+write a reply to that Telegram message saying I'll be late	AGENT
+why is the terminal throwing that permission denied error	AGENT
+search the web for how to mute a mic in PipeWire from the command line	AGENT
+find the Obsidian note where I wrote down the router login	AGENT
+can you fix the failing test in this repo	AGENT
+what does this stack trace mean	AGENT
+read my latest notification out and tell me if it's urgent	AGENT
+draft an email to the landlord about the leaking tap	AGENT
+translate the selected paragraph into Assamese	AGENT
+open the pull request and review the diff properly, then leave comments	AGENT
+rename all the screenshots in my downloads by date	AGENT
+add a keyboard shortcut in the config so fullscreen is on super F	AGENT
+what's sixteen percent of four thousand two hundred	AGENT
+play that lo-fi playlist I was listening to last Sunday, find it in Spotify	AGENT
+check my calendar and tell me whether I'm free on Thursday afternoon	AGENT
+explain how workspaces differ between Hyprland and GNOME	AGENT
+kindly do the needful and revert to Rahul's message stating we accept the quote	AGENT
+compare these two functions and say which one is faster	AGENT
+remind me to push the branch before I leave tonight	AGENT
+go through the Discord server and pull out what they decided about the release	AGENT
+type out a commit message for these changes	AGENT
+turn it up	ASK|volume up|brightness up
+bring it down a notch	ASK|volume down|brightness down
+next one	ASK|next track|next window
+go back	ASK|previous workspace|previous window
+close it	ASK|close window|close the panel
+send this to the second one	ASK|move this to workspace 2|move this to monitor 2
+make it shut up	ASK|mute|pause
+move right	ASK|focus right|swap right
+boss, first workspace once	workspace 1
+I can't read this, the panel is too dark, bump up the backlight	brightness up
+the laptop screen's one, I mean just switch my focus over there	monitor 1
+quickly grab whatever is on the display as an image	screenshot
+too many windows here, hide this one down for a while	minimise this
