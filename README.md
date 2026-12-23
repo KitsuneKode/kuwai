@@ -73,15 +73,15 @@ More clips, and how each was made: [docs/media/clips/MANIFEST.md](docs/media/cli
 **Already on Omarchy?** Read the [overlay and rollback guide](docs/OMARCHY.md#before-switching) first.
 This changes which shell and shortcuts you use at login. It is not a second bar layered on top.
 
-You need Arch Linux with systemd and Hyprland 0.57 or newer. The clone only supplies the installer and the release keys; what gets installed is the newest signed release:
+Use a terminal on Arch Linux with systemd, Git, Python and GnuPG. The desktop requires Hyprland 0.57 or newer. Run this as your normal user to preview the newest signed release and decide whether to install it.
 
 ```sh
-git clone https://github.com/KitsuneKode/kuwai.git ~/Projects/kuwai
-~/Projects/kuwai/bin/kuwai-setup --verify-only   # check the newest release, install nothing
-~/Projects/kuwai/bin/kuwai-setup --deps          # check it again and install it (sudo once)
+git clone https://github.com/KitsuneKode/kuwai.git ~/Projects/kuwai && ~/Projects/kuwai/bin/kuwai-setup --deps
 ```
 
-`kuwai-setup` prints the fingerprint of the key that signed the release. It must be `7C78 CB85 5D50 4BDF 3E9B 74AF F150 E88B 5072 0270`; if it differs, stop. Then log out and choose the **kuwai** session. Your plain Hyprland session and `~/.config/hypr` are left alone.
+The current setup wrapper verifies the release and shows its plan before asking for system access. Check the signer against `7C78 CB85 5D50 4BDF 3E9B 74AF F150 E88B 5072 0270`. Press Enter to cancel. For a preview alone, use `--preview --deps`.
+
+When setup confirms the login entry, log out and choose **kuwai**. On plain Arch your existing Hyprland session and `~/.config/hypr` stay in place. See [hardware evidence](docs/HARDWARE-SUPPORT.md) and the [15-minute tester checklist](docs/HARDWARE-TESTING.md).
 
 The login screen, alarm wake-up, the AUR package, channels and uninstalling are in [docs/manual/install.md](docs/manual/install.md). Optional packages (OCR, live wallpapers, external monitor brightness, Wi-Fi and Bluetooth controls, GitHub and Gmail feeds, dictation) are listed in [packages/optional.txt](packages/optional.txt).
 
