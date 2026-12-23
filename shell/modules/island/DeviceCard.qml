@@ -107,7 +107,7 @@ Item {
     activeFocusOnTab: Island.cardKeys
     Keys.onPressed: e => {
         if (e.key === Qt.Key_Escape) Island.cardKeys = false;
-        else { Nav.press(e, () => { Island.cardKeys = false; card.openIt("key"); }); return; }
+        else { Nav.press(e, () => { if (actButton.activeFocus) { card.actNow(); return; } Island.cardKeys = false; card.openIt("key"); }); return; }
         e.accepted = true;
     }
     FocusRing { cornerRadius: Theme.r4 }
@@ -308,10 +308,6 @@ Item {
             MouseArea { id: actArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: card.actNow() }
             activeFocusOnTab: visible && Island.cardKeys
             FocusRing {}
-            Keys.onPressed: e => {
-                if (e.key === Qt.Key_Escape) { Island.cardKeys = false; e.accepted = true; }
-                else Nav.press(e, () => card.actNow());
-            }
             Accessible.role: Accessible.Button
             Accessible.name: card.act ? card.act.name : ""
             Accessible.onPressAction: card.actNow()
