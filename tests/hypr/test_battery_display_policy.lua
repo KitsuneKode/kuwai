@@ -19,6 +19,10 @@ local function fresh(opts)
 	local reloads, monitor_calls, timers, deferred, mode_calls = 0, {}, {}, {}, {}
 	local windows = opts.windows or {}
 	local K = {
+		gpu = {
+			batteries = { "/sys/class/power_supply/BAT9" },
+			supplies = { "/sys/class/power_supply/ACAD", "/sys/class/power_supply/ucsi-source-psy-USBC000:001" },
+		},
 		state = opts.state or {},
 		home = "/tmp/kuwai-test-home",
 		night_off = "true",
@@ -43,6 +47,9 @@ local function fresh(opts)
 	end
 	function K.read_line(p)
 		if p == "/sys/class/power_supply/ACAD/online" then
+			if opts.usb then return "0" end
+			return ac
+		elseif opts.usb and p == "/sys/class/power_supply/ucsi-source-psy-USBC000:001/online" then
 			return ac
 		end
 	end
@@ -165,6 +172,23 @@ do
 	check(env.K.state.display_auto == nil, "replug clears display_auto immediately")
 	check(env.K.state.mode == "focus", "replug restores previous mode")
 	check(env.reloads() == 1, "replug combines mode and refresh restore into one reload")
+
+	local usb = fresh({ ac = true, usb = true, monitors = { edp }, state = { mode = "focus", ac_last = "1" } })
+	check(usb.K.state.mode == "focus", "a live USB-C source wins over the offline barrel connector")
+	usb.set_ac(false)
+	usb.poll_ac()
+	check(usb.K.state.mode == "battery", "disconnecting USB-C switches to battery")
+	usb.set_ac(true)
+	usb.poll_ac()
+	check(usb.K.state.mode == "focus", "reconnecting USB-C restores focus")
+	usb.K.read_line = function() return nil end
+	usb.poll_ac()
+	check(usb.K.ac_online() == nil and usb.K.state.mode == "focus", "a missing reading does not force battery mode")
+	usb.K.read_line = function(path)
+		if path == "/sys/class/power_supply/BAT9/status" then return "Discharging" end
+	end
+	usb.poll_ac()
+	check(usb.K.state.mode == "battery", "battery status covers a charger that disappeared")
 end
 
 do

@@ -2,7 +2,7 @@ local K = require("kuwai.core")
 
 local VENDORS = { ["0x10de"] = "nvidia", ["0x8086"] = "intel", ["0x1002"] = "amd" }
 local cards, indices, connectors, batteries, lids = {}, {}, {}, {}, {}
-local on_ac, supply_seen = false, false
+local supplies = {}
 for _, path in ipairs(K.hardware_paths()) do
 	local n = path:match("^/sys/class/drm/card(%d+)$")
 	local owner, name = path:match("^/sys/class/drm/card(%d+)%-([%w%-]+)$")
@@ -18,24 +18,14 @@ for _, path in ipairs(K.hardware_paths()) do
 				batteries[#batteries + 1] = path
 			end
 		else
-			local online = K.read_line(path .. "/online")
-			supply_seen = supply_seen or online ~= nil
-			on_ac = on_ac or online == "1"
+			supplies[#supplies + 1] = path
 		end
 	elseif path:match("^/proc/acpi/button/lid/[^/]+$") then
 		lids[#lids + 1] = path .. "/state"
 	end
 end
-if #batteries == 0 then
-	on_ac = true
-elseif not supply_seen then
-	on_ac = true
-	for _, path in ipairs(batteries) do
-		if K.read_line(path .. "/status") == "Discharging" then
-			on_ac = false
-		end
-	end
-end
+local supply = require("kuwai.supply")
+local on_ac = #batteries == 0 or supply(K.read_line, supplies, batteries) ~= false
 table.sort(indices)
 for _, n in ipairs(indices) do
 	local vendor = K.read_line("/sys/class/drm/card" .. n .. "/device/vendor")
@@ -80,7 +70,7 @@ for _, card in ipairs(cards) do
 		end
 	end
 end
-local G = { cards = cards, nvidia = nv, igpu = igpu, batteries = batteries, lids = lids }
+local G = { cards = cards, nvidia = nv, igpu = igpu, batteries = batteries, supplies = supplies, lids = lids }
 
 local mode = os.getenv("KUWAI_GPU") or K.state["gpu"] or "auto"
 local primary = igpu or nv

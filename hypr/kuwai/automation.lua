@@ -254,24 +254,23 @@ K.config({
 })
 pcall(hl.window_rule, { name = "no-wobble-games", match = { content = "game" }, no_wobble = true })
 
-local AC
-for _, name in ipairs({ "ACAD", "AC", "AC0", "ADP0", "ADP1", "ACAD0" }) do
-	if K.read_line("/sys/class/power_supply/" .. name .. "/online") then
-		AC = "/sys/class/power_supply/" .. name .. "/online"
-		break
-	end
-end
+local supply = require("kuwai.supply")
+local batteries = (K.gpu or {}).batteries or {}
+local supplies = (K.gpu or {}).supplies or {}
 
 function K.ac_online()
-	if not AC then
-		return nil
+	if #batteries > 0 then
+		return supply(K.read_line, supplies, batteries)
 	end
-	return K.read_line(AC) == "1"
+	return nil
 end
 
-if K.feature("auto_battery") and AC then
+if K.feature("auto_battery") and #batteries > 0 then
 	local function check()
-		local online = K.read_line(AC) == "1"
+		local online = K.ac_online()
+		if online == nil then
+			return
+		end
 		local last = K.state["ac_last"]
 		local now = online and "1" or "0"
 		if last == now then
