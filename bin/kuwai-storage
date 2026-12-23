@@ -620,6 +620,10 @@ def clear(kid):
 
 
 def main(argv):
+    if argv == ["temporary"]:
+        from kuwai_space import temporary
+        print(json.dumps(temporary()))
+        return 0
     if argv[:1] == ["clear"] and len(argv) == 2:
         print(json.dumps(clear(argv[1])))
         return 0

@@ -11,10 +11,12 @@ Item {
     property real maxHeight: 400
     property var info: null
     property bool failed: false
+    property var result: null
+    property bool checking: false
     property var wanHist: []
     property var gwHist: []
     property string copied: ""
-    implicitWidth: parent ? parent.width : Theme.panelM
+    implicitWidth: Theme.panelM
     implicitHeight: Math.min(maxHeight, col.implicitHeight)
     height: implicitHeight
 
@@ -74,6 +76,19 @@ Item {
         }
         onExited: code => { if (code !== 0 && !nv.info) nv.failed = true; }
     }
+    Process {
+        id: diagnosis
+        command: ["setpriv", "--pdeathsig", "KILL", "--", "timeout", "15", Paths.bin + "/kuwai-net-info", "--check"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { nv.result = JSON.parse(text); } catch (e) {}
+            }
+        }
+        onExited: code => {
+            nv.checking = false;
+            if (code !== 0 || !nv.result) nv.result = { title: "Check interrupted", detail: "Try again when the network is ready." };
+        }
+    }
     TickListener {
         every: "fiveSeconds"
         running: nv.visible
@@ -93,6 +108,27 @@ Item {
             id: col
             width: flick.width
             spacing: Theme.s3
+
+            Ui.Notice {
+                icon: "globe"
+                tone: nv.result?.offer ? Theme.orange : Theme.blue
+                title: nv.checking ? "Checking GitHub…" : nv.result?.title || "Trouble reaching GitHub?"
+                detail: nv.checking ? "Waiting for a reply." : nv.result?.detail || "Check the router, DNS, web and SSH connections."
+                detailLines: 4
+                action: nv.checking ? "" : nv.result?.offer ? "Review SSH" : nv.result ? "Check again" : "Check"
+                otherAction: nv.result?.offer ? "Retry" : ""
+                function check() {
+                    nv.result = null;
+                    nv.checking = true;
+                    diagnosis.running = true;
+                }
+                onActed: {
+                    if (nv.result?.offer)
+                        Apps.run([Paths.bin + "/kuwai-term", "--hold", "--title", "Review GitHub SSH", "--", Paths.bin + "/kuwai-doctor", "--github-ssh"]);
+                    else check();
+                }
+                onOtherActed: check()
+            }
 
             Ui.Card {
                 spacing: Theme.s2

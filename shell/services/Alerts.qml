@@ -61,6 +61,10 @@ Singleton {
             detail: (v.hog.tab ? "One browser tab: find it in about:processes and reload or close it" : "Quit or restart it to give the memory back") + " · " + Math.round(v.hog.kb / memT * 100) + "% of memory" });
         if (v.stalled) out.splice(0, out.length, Pressure.alert(v.holder, v.quiet, out.some(a => a.level === "crit")));
         const disks = DiskHealth.withLive(v.trend, v.disks);
+        if (temporary) {
+            disks.push(Object.assign({}, temporary, { mount: "/tmp", limit: 90,
+                name: temporary.kind.endsWith("files") ? "Temporary file count" : "Temporary space" }));
+        }
         for (const n of DiskHealth.loud(v.disks, disks)) out.push(n);
         hot = (v.cpuTemp || 0) >= root.tempLimit ? hot + 1 : 0;
         if (hot >= 3) out.push({ id: "temp", level: "crit", glyph: "\u{f050f}", title: "CPU at " + v.cpuTemp + "°", detail: "Running hot for 30 seconds" });
@@ -96,6 +100,13 @@ Singleton {
         const t = DiskHealth.tell(out, list, diskTold);
         if (t.say.length) {
             if (!Moments.settled || Moments.now || Moments.card || banner) return;
+            const temp = t.say.find(a => a.disk === "/tmp");
+            if (temp && t.say.length > 1) {
+                say(temp);
+                diskTold = Object.assign({}, diskTold, { "/tmp": temp.step });
+                keepDisks();
+                return;
+            }
             say(DiskHealth.banner(t.say, list));
         }
         if (JSON.stringify(t.told) !== JSON.stringify(diskTold)) { diskTold = t.told; keepDisks(); }
@@ -189,6 +200,11 @@ Singleton {
     function runBannerAction(alert, screenName, how) {
         dismiss();
         if (!alert) return;
+        if (alert.disk === "/tmp") {
+            Apps.run([Paths.bin + "/kuwai-term", "--hold", "--title", "Review temporary files", "--",
+                      Paths.bin + "/kuwai-doctor", "--space", "--clean"]);
+            return;
+        }
         if (alert.runUnit && SessionHealth.safeUnitName(alert.runUnit)) {
             unitStarter.running = false;
             unitStarter.command = ["systemctl", "--user", "start", alert.runUnit];
@@ -206,6 +222,7 @@ Singleton {
 
     property int tick: 0
     property var trend: []
+    property var temporary: null
     property var diskTold: ({})
     property bool disksRead: false
     property string failedUnitsRaw: ""
@@ -259,7 +276,17 @@ Singleton {
             }
         }
     }
+    Process {
+        id: temporaryRead
+        command: [Paths.bin + "/kuwai-storage", "temporary"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { root.temporary = JSON.parse(text); } catch (e) {}
+            }
+        }
+    }
     function refreshDisks() {
+        if (!temporaryRead.running) temporaryRead.running = true;
         if (!trendRead.running) trendRead.running = true;
         if (!heavy.running) heavy.running = true;
     }
@@ -356,6 +383,7 @@ Singleton {
         v.holder = holder;
         if (healthRead) v.health = { failedText: failedUnitsRaw, swapTotalKiB: v.SwapTotal || 0, swapFreeKiB: v.SwapFree || 0 };
         const high = 1 - (v.MemAvailable || 0) / v.MemTotal >= 0.82;
+        if (!paused && tick % 6 === 0 && !temporaryRead.running) temporaryRead.running = true;
         if (!paused && (tick % 6 === 0 || high) && !heavy.running) heavy.running = true;
         tick++;
         commit(v);
