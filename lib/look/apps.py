@@ -9,6 +9,7 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
+from look.files import within_roots
 from look.render import render_gtk_css, render_kitty, render_luciole, render_qtct
 from look.roles import best_ink, build_palette, contrast_ratio, ensure_contrast_on, mix, relative_luminance
 
@@ -71,25 +72,11 @@ def make_context(home=None, config_home=None, state_home=None, data_home=None, r
     return SyncContext(h, cfg, st, dat, rt, env_map, {})
 
 
-def _within_roots(path, roots):
-    try:
-        resolved = Path(path).resolve(strict=False)
-    except OSError:
-        return False
-    for root in roots:
-        try:
-            resolved.relative_to(Path(root).resolve(strict=False))
-            return True
-        except ValueError:
-            continue
-    return False
-
-
 def _atomic_write_if_changed(path, content, allowed_roots=None):
     target = Path(path)
     if target.is_symlink():
         return False
-    if allowed_roots is not None and not _within_roots(target, allowed_roots):
+    if allowed_roots is not None and not within_roots(target, allowed_roots):
         return False
     if target.is_file():
         try:
@@ -106,7 +93,7 @@ def _atomic_write_if_changed(path, content, allowed_roots=None):
 
 def _remove_if_exists(path, allowed_roots=None):
     target = Path(path)
-    if allowed_roots is not None and not _within_roots(target, allowed_roots):
+    if allowed_roots is not None and not within_roots(target, allowed_roots):
         return False
     if target.is_symlink() or target.is_file():
         try:
@@ -1063,7 +1050,7 @@ def _render_spicetify(palette, _fonts):
 
 def _add_include_line(path, line, position, already_patterns, allowed_roots):
     target = Path(path)
-    if target.is_symlink() or not _within_roots(target, allowed_roots):
+    if target.is_symlink() or not within_roots(target, allowed_roots):
         return {"path": str(target), "added": False, "skipped": "unsafe"}, False
     if not target.exists():
         _atomic_write_if_changed(target, line + "\n", allowed_roots=allowed_roots)
@@ -1107,7 +1094,7 @@ def _remove_include_line(rec, allowed_roots):
     if not isinstance(rec, dict) or not rec.get("added"):
         return False
     target = Path(rec["path"])
-    if target.is_symlink() or not target.is_file() or not _within_roots(target, allowed_roots):
+    if target.is_symlink() or not target.is_file() or not within_roots(target, allowed_roots):
         return False
     try:
         cur = target.read_text(encoding="utf-8")
@@ -1153,7 +1140,7 @@ def _obsidian_vaults(ctx):
         if not isinstance(raw_path, str) or not raw_path:
             continue
         vp = Path(raw_path)
-        if (vp / ".obsidian").is_dir() and _within_roots(vp, ctx.allowed_roots()):
+        if (vp / ".obsidian").is_dir() and within_roots(vp, ctx.allowed_roots()):
             out.append(vp)
     return out
 
@@ -1194,7 +1181,7 @@ def _tmux_user_conf(ctx):
 
 def _zsh_user_rc(ctx):
     zdot = ctx.env.get("ZDOTDIR")
-    if zdot and _within_roots(Path(zdot), ctx.allowed_roots()):
+    if zdot and within_roots(Path(zdot), ctx.allowed_roots()):
         return Path(zdot) / ".zshrc"
     return ctx.home / ".zshrc"
 
@@ -1549,7 +1536,7 @@ def _undo_vscode(ctx, receipt, apply_live, running):
         changed = _remove_if_exists(p, allowed_roots=roots) or changed
     for d in receipt.get("extDirs", []):
         dp = Path(d)
-        if dp.is_dir() and _within_roots(dp, roots):
+        if dp.is_dir() and within_roots(dp, roots):
             _prune_empty_dir(dp / "themes", dp.parent)
             _prune_empty_dir(dp, dp.parent)
     return changed
@@ -1679,7 +1666,7 @@ def _undo_obsidian(ctx, receipt, apply_live, running):
         changed = _remove_if_exists(p, allowed_roots=roots) or changed
     for d in receipt.get("themeDirs", []):
         dp = Path(d)
-        if dp.is_dir() and _within_roots(dp, roots):
+        if dp.is_dir() and within_roots(dp, roots):
             _prune_empty_dir(dp, dp.parent)
     return changed
 
