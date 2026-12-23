@@ -167,6 +167,11 @@ def rehearse_pass(scenes_now, scale, tag, motion, out, seed, running, staging=No
             continue
         frame["id"] = sid
         found = gate.judge(frame, img)
+        screen = os.environ.get("KUWAI_REHEARSE_SCREEN")
+        if screen in SCREENS:
+            issue = check_output(here, s["id"], screen, frame, img)
+            if issue:
+                found.append(gate.Fault(sid, "screen-size", "fail", issue, None))
         faults.extend(found)
         if img is not None:
             shots.append((sid, here, s["id"], img.size, found))
@@ -183,6 +188,23 @@ def rehearse_pass(scenes_now, scale, tag, motion, out, seed, running, staging=No
     if verdict.get("status") != "PASS" and not explained:
         faults.append(gate.Fault(f"all @{tag}", "runtime", "fail", f"the stage reported: {verdict.get('reason')} ({(where / 'runtime.log').relative_to(out)})", None))
     return faults, shots, flaky
+
+
+def check_output(out, sid, screen, frame, img):
+    from PIL import Image
+    path = out / (re.sub(r"[^\w.-]+", "_", sid) + ".screen.png")
+    pixels, factor = screen.split("@")
+    try:
+        with Image.open(path) as full:
+            actual = f"{full.width}x{full.height}"
+            full.verify()
+    except (OSError, SyntaxError):
+        return "full screen capture missing or unreadable"
+    if actual != pixels:
+        return f"expected a {pixels} output but captured {actual}"
+    if img is None or abs(img.width - frame["w"]) > 1 or abs(img.height - frame["h"]) > 1:
+        return f"panel capture does not match the logical size at {factor}×"
+    return None
 
 
 def picture(out, sid):

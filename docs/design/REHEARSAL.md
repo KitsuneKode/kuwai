@@ -489,9 +489,9 @@ For a short set of named scenes, repeat `--screen WIDTHxHEIGHT@SCALE`. The runs 
 
 ```sh
 bin/kuwai-rehearse --gate --scale 1 --out "$out" \
-  --screen 1366x768@1 --screen 3440x1440@1 --screen 1080x1920@1 \
-  --screen 3840x2160@2 --screen 2560x1600@1.6 \
-  welcome/first-run controls/new-machine settings/hardware-desktop
+  --screen 1366x768@1 --screen 1920x1080@1 --screen 1080x1920@1 \
+  --screen 3440x1440@1 --screen 3840x2160@2 --screen 2560x1600@1.6 \
+  welcome/first-run island/update-later controls/new-machine settings/hardware
 ```
 
-Each screen folder has its own sheet. Under `x1`, the panel crop is used for the usual checks. The extra `*.screen.png` shows its footprint on a full-size rehearsal background. These are isolated Xvfb windows with Qt scaling. Check actual Wayland positioning, scale changes between monitors and physical dock events separately.
+Each screen folder has its own sheet. Under `x1` the extra `*.screen.png` shows the panel on a full-size rehearsal background. The gate checks the physical resolution of each full frame, then compares the panel crop in logical pixels with the recorded QML geometry. Both PNGs keep their original resolution. These are isolated Xvfb windows with Qt scaling. Check actual Wayland positioning, scale changes between monitors and physical dock events separately.

@@ -414,3 +414,21 @@ def test_scaled_screens_use_logical_coordinates_without_changing_captures(tmp_pa
     assert picture.getpixel((240, 200)) == (0, 0, 0)
     with Image.open(path) as capture:
         assert capture.size == physical
+
+
+def test_screen_gate_requires_the_requested_physical_and_logical_sizes(tmp_path, monkeypatch):
+    from PIL import Image
+    monkeypatch.setenv("KUWAI_REHEARSE_SCREEN", "2560x1600@1.6")
+    output = tmp_path / "x1/a_one.screen.png"
+    output.parent.mkdir()
+    def check(size=(440, 300)):
+        (faults, _, _), _ = run_pass(tmp_path, monkeypatch, [staged("a/one")],
+                                      sizes={("x1", "a/one"): size}, ids=("a/one",))
+        return [f.rule for f in faults]
+
+    assert "screen-size" in check()
+    Image.new("RGB", (1600, 1000)).save(output)
+    assert "screen-size" in check()
+    Image.new("RGB", (2560, 1600)).save(output)
+    assert "screen-size" in check((704, 480))
+    assert check() == []
