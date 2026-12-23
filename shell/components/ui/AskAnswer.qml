@@ -14,6 +14,7 @@ Column {
     property bool canAllow: true
     property bool showChip: true
     property string askId
+    property real room: 0
     readonly property bool readable: canAllow && !(chip.visible && chip.cut)
     readonly property string seen: askId + "\n" + what
     property bool fresh: true
@@ -50,7 +51,8 @@ Column {
 
     AskChip {
         id: chip
-        lines: aa.answering ? 8 : 3
+        readonly property int fits: aa.room > 0 ? Math.floor((aa.room - Theme.sp(30) - aa.spacing - Theme.s2 * 2) / linePx) : 8
+        lines: aa.answering ? Math.max(1, Math.min(8, fits)) : 3
         visible: aa.showChip && aa.ask.target !== ""
         icon: aa.ask.icon
         text: aa.ask.target

@@ -315,6 +315,12 @@ the top. `! 3000` or `kill 3000` is what listens on a port.
   you, the primary fill allows, a green check, a red prohibit mark or a
   tertiary clock says what happened, held in place for `Theme.copiedMs`.
   What can't be taken back is **Hold to allow**. `docs/design/APPROVALS.md`.
+- An agent's ask you can answer comes first in its list, and its buttons are on
+  screen when the panel opens, at every Text size: from 150 % the footer steps
+  aside, and a command too long to fit is cut and offers Open, never Allow.
+- A button that does something again says what: "Check again", "Read ports
+  again", "Save again". Never a bare Retry. A choice between two versions says
+  what happens to each.
 - Committing an action has four shapes, one state machine
   (`services/commit.mjs`): **tap** when something else already confirms it
   (a package install: polkit asks), **hold** (`Theme.holdMs`) for what can't

@@ -151,6 +151,7 @@ FocusScope {
                 room: i && !i.workspaceCredits && x.state === "limited" ? Providers.roomFor(i.provider) : "", reply: m.reply || "", steps: m.steps || [],
                 question: x.question || (ev && ev.severity === "needs-you" ? Notifs.readable(ev.body || "") : ""),
                 request: i ? i.request || null : null,
+                answerable: x.state === "needs" && (r ? Kittymux.canAnswer(r) : !!(i && i.request)),
                 t: x.t, event: x.event, action: x.action, thread: x.thread, item: i,
                 windowClass: x.windowClass, desktopId: x.desktopId, raw: r || d, sources: x.sources
             });
@@ -168,8 +169,9 @@ FocusScope {
         }
         const rank = { needs: 0, error: 1, limited: 2, working: 3, done: 4, idle: 5, recent: 6 };
         const secOrder = { "T3 Code": 0, "Terminal": 1, "Desktop": 2, "Recent": 3 };
-        const secUrgent = {};
+        const secUrgent = {}, secAsks = {};
         for (const row of out) {
+            if (row.answerable) secAsks[row.section] = true;
             const r = rank[row.state] ?? 9;
             if (secUrgent[row.section] === undefined || r < secUrgent[row.section]) secUrgent[row.section] = r;
         }
@@ -177,18 +179,25 @@ FocusScope {
             if (a.section !== b.section) {
                 if (a.section === "Recent") return 1;
                 if (b.section === "Recent") return -1;
-                const ua = secUrgent[a.section] <= 1 ? 0 : 1;
-                const ub = secUrgent[b.section] <= 1 ? 0 : 1;
+                const ua = secAsks[a.section] ? 0 : secUrgent[a.section] <= 1 ? 1 : 2;
+                const ub = secAsks[b.section] ? 0 : secUrgent[b.section] <= 1 ? 1 : 2;
                 if (ua !== ub) return ua - ub;
                 return (secOrder[a.section] ?? 9) - (secOrder[b.section] ?? 9);
             }
-            return (rank[a.state] - rank[b.state]) || (a.state === "needs" ? (a.t || Infinity) - (b.t || Infinity) : b.t - a.t);
+            return (rank[a.state] - rank[b.state]) || (!!b.answerable - !!a.answerable) || (a.state === "needs" ? (a.t || Infinity) - (b.t || Infinity) : b.t - a.t);
         });
     }
     onRowsChanged: {
         sel = Math.min(sel, Math.max(0, rows.length - 1));
         if (list.followTop) Qt.callLater(() => list.positionViewAtBeginning());
     }
+    readonly property int askN: rows.filter(r => r.answerable).length
+    property int askedN: 0
+    onAskNChanged: {
+        if (askN > askedN && askedN === 0) { list.followTop = true; Qt.callLater(() => list.positionViewAtBeginning()); }
+        askedN = askN;
+    }
+    readonly property bool crowded: askN > 0 && Theme.textScale >= 1.5
     readonly property int unreadN: (Kittymux.attention || []).length
     readonly property int needN: Agents.tally.needs
     readonly property int workN: Agents.tally.working
@@ -299,7 +308,7 @@ FocusScope {
             id: head
             visible: !ap.inStrip
             width: parent.width
-            height: 24
+            height: Theme.sp(24)
             Label {
                 anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                 text: "Agents"
@@ -317,7 +326,7 @@ FocusScope {
         SkeletonRows {
             visible: ap.phase === "loading"
             width: parent.width
-            count: 3
+            count: Theme.textScale >= 1.5 ? 2 : 3
             plates: true
             rowH: Theme.sp(64)
             mark: Theme.sp(Theme.s5)
@@ -353,7 +362,8 @@ FocusScope {
                 + (keyHints.visible ? keyHints.height + col.spacing : 0) + (health.visible ? health.height + col.spacing : 0)
                 + (budgetNote.visible ? budgetNote.height + col.spacing : 0)
             readonly property real room: Theme.panelMaxH - (ap.inStrip ? Theme.sp(34) : 0) - col.y - Theme.s5
-            height: Math.min(contentHeight + bottomMargin, Math.max(Theme.sp(96), room - others))
+            readonly property real maxH: Math.max(Theme.sp(96), room - others)
+            height: Math.min(contentHeight + bottomMargin, maxH)
             bottomMargin: Theme.s1
             clip: true
             spacing: Theme.s2
@@ -504,6 +514,7 @@ FocusScope {
                         t3: row.modelData.src === "t3"
                     }
                     title: row.modelData.title
+                    minHeight: forceStacked ? 0 : Theme.sp(Theme.rowMin)
                     trail: Column {
                         opacity: row.dismissable && rowHover.hovered ? 0 : 1
                         Ui.Chip { text: ap.pillText(row.modelData); tone: ap.tone(row.modelData.state) }
@@ -588,6 +599,7 @@ FocusScope {
                         answer: st
                         until: row.hookAsk && row.hookAsk.until ? row.hookAsk.until * 1000 : 0
                         now: ap.now
+                        room: list.maxH - row.headH - lrow.line - y - Theme.s2 * 2 - Theme.s5
                         onAllow: row.answerWith("allow")
                         onDeny: row.answerWith("deny")
                         onOpen: ap.go(row.modelData)
@@ -646,7 +658,7 @@ FocusScope {
         }
         Button {
             id: health
-            visible: Providers.troubleLine !== ""
+            visible: Providers.troubleLine !== "" && !ap.crowded
             kind: "quiet"; icon: "warning-circle"; tone: Theme.orange
             height: Theme.sp(30); size: Theme.tFootnote
             text: Providers.troubleLine + " ›"
@@ -657,7 +669,7 @@ FocusScope {
             id: footRow
             readonly property bool usage: !ap.inStrip
             readonly property bool unread: ap.phase === "content" && ap.unreadN > 0
-            visible: usage || unread
+            visible: (usage || unread) && !ap.crowded
             width: parent.width
             spacing: Theme.s2
             Button {
