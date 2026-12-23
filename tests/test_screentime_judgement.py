@@ -1,7 +1,10 @@
 """Screen Time judgements replayed through the reducer, the store, the agent signals and the migration."""
 import datetime as dt
+import importlib.machinery
+import importlib.util
 import json
 import os
+import select
 import sqlite3
 import subprocess
 import sys
@@ -479,6 +482,35 @@ def test_recorder_gives_a_watched_videos_time_to_the_player(tmp_path):
     finally:
         store.close()
     assert [k for k, _ in rows] == ["code", "mpv"], rows
+
+
+def _recorder():
+    loader = importlib.machinery.SourceFileLoader("screentime_cli", str(ROOT / "bin/kuwai-screentime"))
+    mod = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+    loader.exec_module(mod)
+    return mod
+
+
+def test_the_recorder_sleeps_until_something_is_due():
+    rec = _recorder()
+    assert rec.sleep_for(10_000_000, [25_000_000, 40_000_000], True) == 15.0
+    assert rec.sleep_for(10_000_000, [25_000_000, 40_000_000], False) == 5.0
+    assert rec.sleep_for(30_000_000, [25_000_000], True) == 0.05
+
+
+def test_a_flag_that_changes_wakes_the_recorder(tmp_path):
+    rec = _recorder()
+    fd = rec.watch_flags(tmp_path)
+    try:
+        assert not select.select([fd], [], [], 0)[0]
+        for change in (lambda: (tmp_path / "screentime.idle").write_text("0 mpv\n"), lambda: (tmp_path / "screentime.idle").unlink()):
+            change()
+            assert select.select([fd], [], [], 2)[0]
+            rec.drain(fd)
+            assert not select.select([fd], [], [], 0)[0]
+    finally:
+        os.close(fd)
+    assert rec.watch_flags(tmp_path / "missing") is None
 
 
 def test_idle_t3_snapshot_expires_and_sees_uncheckpointed_changes(tmp_path):

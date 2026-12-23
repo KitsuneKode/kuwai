@@ -2,6 +2,7 @@
 """Session-scoped Screen Time recorder and CLI reporter for kuwai."""
 import argparse
 import csv
+import ctypes
 import datetime as dt
 import fcntl
 import io
@@ -245,6 +246,40 @@ def lock_flag_path():
     return state_dir() / "screentime.locked"
 
 
+IN_CLOEXEC, IN_NONBLOCK = os.O_CLOEXEC, os.O_NONBLOCK
+IN_FLAGS_CHANGED = 0x8 | 0x40 | 0x80 | 0x100 | 0x200
+
+
+def watch_flags(folder):
+    """A descriptor that turns readable when a file in the folder is written,
+    made, moved or removed (the pause, idle and lock flags live there), or None."""
+    try:
+        libc = ctypes.CDLL(None, use_errno=True)
+        fd = libc.inotify_init1(IN_CLOEXEC | IN_NONBLOCK)
+        if fd < 0:
+            return None
+        if libc.inotify_add_watch(fd, os.fsencode(folder), IN_FLAGS_CHANGED) < 0:
+            os.close(fd)
+            return None
+        return fd
+    except (OSError, AttributeError):
+        return None
+
+
+def drain(fd):
+    try:
+        while os.read(fd, 65536):
+            pass
+    except OSError:
+        pass
+
+
+def sleep_for(now, due, flags_watched):
+    """Seconds until the next thing is due. Unwatched flags are read every 5."""
+    wait = max(0.05, (min(due) - now) / 1_000_000)
+    return wait if flags_watched else min(wait, 5.0)
+
+
 def watch_lock_path():
     return state_dir() / "screentime.watch.lock"
 
@@ -325,6 +360,7 @@ def run_watch(db_path):
     store.prune(utc)
     epoch_id = store.start_epoch(boot_id(), mono, utc, zone)
     reducer = ScreenTimeReducer()
+    flags_fd = watch_flags(state_dir())
     reducer.paused = pause_flag_path().exists()
     session_marker, session_id = current_logind_session_marker()
     init_logind = query_logind_session_state(session_id)
@@ -598,10 +634,19 @@ def run_watch(db_path):
             fds = [sock]
             if logind_fd is not None:
                 fds.append(logind_fd)
-            readable, _, _ = select.select(fds, [], [], 5.0)
+            if flags_fd is not None:
+                fds.append(flags_fd)
+            due = [last_poll + 15_000_000, last_beat + 30_000_000]
+            if logind_fd is None:
+                due.append(last_logind_retry + 10_000_000)
+            if pending_closed or pending_gaps:
+                due.append(last_flush + 10_000_000)
+            readable, _, _ = select.select(fds, [], [], sleep_for(now_clocks()[0], due, flags_fd is not None))
 
             for fd in readable:
-                if fd is sock:
+                if fd == flags_fd:
+                    drain(flags_fd)
+                elif fd is sock:
                     try:
                         chunk = sock.recv(8192)
                     except OSError:
@@ -684,6 +729,8 @@ def run_watch(db_path):
             sock.close()
         if logind:
             logind.terminate()
+        if flags_fd is not None:
+            os.close(flags_fd)
         store.close()
         try:
             fcntl.flock(lock_fd, fcntl.LOCK_UN)
