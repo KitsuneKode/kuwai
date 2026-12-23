@@ -65,4 +65,9 @@ test('groupNotes groups items in order with contextual icons and tones', () => {
   expect(iconForGroup('Polish before the announcement')).toBe('paint-brush');
   expect(toneForGroup('Polish before the announcement')).toBe('purple');
   expect(iconForGroup('Motion')).toBe('sparkle');
+  const md = readFileSync(new URL('../../CHANGELOG.md', import.meta.url), 'utf8');
+  const v = readFileSync(new URL('../../VERSION', import.meta.url), 'utf8').trim();
+  const icons = groupNotes(notesFor(md, v, 14)).map(g => g.icon);
+  expect(icons).not.toContain('list-bullets');
+  expect(new Set(icons).size).toBe(icons.length);
 });

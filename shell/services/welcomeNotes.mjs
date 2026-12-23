@@ -43,6 +43,14 @@ export function iconForGroup(group) {
   if (/notch|island/.test(g)) return "app-window";
   if (/motion|animat/.test(g)) return "sparkle";
   if (/secur|privac|auth/.test(g)) return "shield-check";
+  if (/sharing|phone/.test(g)) return "device-mobile";
+  if (/window|space/.test(g)) return "squares-four";
+  if (/sleep|power|idle/.test(g)) return "moon";
+  if (/sound|audio/.test(g)) return "speaker-high";
+  if (/lock screen/.test(g)) return "lock";
+  if (/warning/.test(g)) return "warning";
+  if (/going back/.test(g)) return "arrow-counter-clockwise";
+  if (/launcher|search/.test(g)) return "magnifying-glass";
   if (/install|update|software|package/.test(g)) return "package";
   if (/polish|design|theme|look|ui/.test(g)) return "paint-brush";
   if (/welcome|start/.test(g)) return "hand-waving";
