@@ -1848,6 +1848,8 @@ def scenario_lock_over(sb):
     def film(name, ms, act):
         got = {}
         folder = sb.out_dir / name
+        for old in folder.glob("*ms.png"):
+            old.unlink()
         t = threading.Thread(target=lambda: got.update(sb.call("record", sb.sid, "--crop", crop, "--ms", ms, "--out", folder)))
         t.start()
         time.sleep(0.35)

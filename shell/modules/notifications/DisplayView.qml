@@ -42,7 +42,7 @@ Item {
     Binding { target: Display; property: "watching"; value: view.shown; when: view.hosting }
     function validModule(m) {
         if (m === "wifi") return wifiDevice ? m : "";
-        if (m === "bluetooth") return adapter ? m : "";
+        if (m === "bluetooth") return adapter || BluetoothState.testStage ? m : "";
         return m === "vpn" || m === "printers" || m === "caffeine" ? m : "";
     }
     onWifiDeviceChanged: if (wifiOpen && !wifiDevice) module = ""
