@@ -172,7 +172,7 @@ Item {
             readonly property real cell: (width - Theme.s2) / 2
             visible: bar.ready
             width: parent.width
-            columns: Theme.textScale > 1.5 ? 1 : 2
+            columns: width < Theme.sp(340) ? 1 : 2
             spacing: Theme.s2
             Ui.Tile { width: tiles.columns > 1 ? tiles.cell : tiles.width; icon: "camera"; label: "Screenshot"; onClicked: GameSession.capture(false) }
             Ui.Tile {

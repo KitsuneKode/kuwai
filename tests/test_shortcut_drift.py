@@ -15,6 +15,8 @@ CALL = re.compile(r'\bkuwai\(\s*"([\w-]+)"\s*\)')
 GLOBAL = re.compile(r'\bglobal\(\s*"kuwai:([\w-]+)"\s*\)')
 SWITCH = re.compile(r'\bsw\(\s*"([\w-]+)"')
 PREFIXED = re.compile(r'\bglobal\(\s*"kuwai:([\w-]+)"\s*\.\.')
+LIVE_PREFIX = re.compile(r'\bkuwai\(\s*"(live-)"\s*\.\.')
+LIVE_WHICH = re.compile(r'\b(?:live\(|unless_live\(.*,)\s*"([\w-]+)"\s*\)')
 SHORTCUT = re.compile(r'GlobalShortcut\s*\{[^{}]*?\bname:\s*"([\w-]+)"', re.S)
 
 
@@ -26,6 +28,8 @@ def sent():
         prefixes = PREFIXED.findall(text)
         if prefixes:
             found |= {p + s for p in prefixes for s in SWITCH.findall(text)}
+        for prefix in set(LIVE_PREFIX.findall(text)):
+            found |= {prefix + which for which in LIVE_WHICH.findall(text)}
         for name in found:
             names.setdefault(name, set()).add(str(path.relative_to(ROOT)))
     return names
@@ -41,7 +45,7 @@ def answered():
 
 def test_the_scan_sees_the_known_shortcuts():
     out, shell = sent(), answered()
-    for name in ("launcher", "caffeine", "caffeine-stay", "overview", "overview-back", "switch-next", "switch-app-prev", "dismiss", "keys-open"):
+    for name in ("launcher", "caffeine", "caffeine-stay", "overview", "overview-back", "switch-next", "switch-app-prev", "dismiss", "keys-open", "live-next", "live-cancel"):
         assert name in out, f"{name} is no longer found in hypr/: the scan is stale"
         assert name in shell, f"{name} is no longer found in shell/: the scan is stale"
 

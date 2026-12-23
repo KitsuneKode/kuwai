@@ -20,10 +20,10 @@ test("collapse matching Steam copies without losing actions or new messages", ()
 });
 
 test("EDID, user intent and HDR signal remain separate", () => {
-  expect(hdrDetail("supported", null, true, false)).toContain("unknown");
-  expect(hdrDetail("supported", { hdr: false }, true, false)).toContain("still sending SDR");
-  expect(hdrDetail("unsupported", null, false, false)).toContain("unavailable");
-  expect(hdrDetail("supported", { hdr: true, eotf: "HLG" }, false, false)).toBe("HDR on · HLG");
+  expect(hdrDetail("supported", null, true, false)).toContain("not confirmed");
+  expect(hdrDetail("supported", { hdr: false }, true, false)).toContain("isn’t showing it yet");
+  expect(hdrDetail("unsupported", null, false, false)).toContain("doesn’t support HDR");
+  expect(hdrDetail("supported", { hdr: true, eotf: "HLG" }, false, false)).toBe("HDR is on");
   expect(hdrDetail("supported", { hdr: false }, false, true)).toContain("paused");
 });
 

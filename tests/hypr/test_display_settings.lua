@@ -6,7 +6,7 @@ local EDP = { name = "eDP-1", description = "Panel", refresh_rate = 165, scale =
 	{ width = 2560, height = 1440, refresh_rate = 165 }, { width = 2560, height = 1440, refresh_rate = 60 } } }
 
 local W, active, timers, modes, cms, last_cfg, reloads, handlers
-local scales = {}
+local scales, mirrors, sides = {}, {}, {}
 local function fresh(state)
 	for k in pairs(package.loaded) do
 		if k:match("^kuwai") then package.loaded[k] = nil end
@@ -26,7 +26,7 @@ local function fresh(state)
 	package.loaded["kuwai.core"] = K
 	_G.hl = {
 		dsp = { reload_config = function() return "reload" end },
-		monitor = function(spec) modes[spec.output] = spec.mode; cms[spec.output] = spec.cm; scales[spec.output] = spec.scale end,
+		monitor = function(spec) modes[spec.output] = spec.mode; cms[spec.output] = spec.cm; scales[spec.output] = spec.scale; mirrors[spec.output] = spec.mirror; sides[spec.output] = spec.position end,
 		get_monitors = function() return { DP3, EDP } end,
 		get_windows = function() return W end,
 		get_active_window = function() return active end,
@@ -214,12 +214,15 @@ assert(kuwai.screens_json():find('"name":"DP%-3".-"met":true'), "one with its ow
 assert(kuwai.screen("HDMI-A-1", "place", "above"):find("^place takes"), "an unknown side is refused")
 assert(kuwai.screen("HDMI-A-1", "place", "mirror"):find("HDMI"), "mirror applies")
 assert(K12.state["screen.hdmi-a-1.place"] == "mirror:eDP-1", "a mirror shows the built-in screen")
+assert(mirrors["HDMI-A-1"] == "eDP-1", "Hyprland is told what to mirror")
 live, TV.is_mirror = { DP3, EDP }, true
 assert(kuwai.screens_json():find('"name":"HDMI%-A%-1".-"place":"mirror".-"pending":true'), "a mirroring screen is still listed, waiting for an answer")
 timers[#timers]()
 assert(K12.state["screen.hdmi-a-1.place"] == nil, "unanswered, the mirror goes back by itself")
+assert(mirrors["HDMI-A-1"] == "", "leaving the field out keeps Hyprland mirroring, so the end of it is said")
 live, TV.is_mirror = all, false
 assert(kuwai.screen("HDMI-A-1", "place", "left"):find("HDMI"))
+assert(sides["HDMI-A-1"] == "auto-left" and mirrors["HDMI-A-1"] == "", "a side is applied at once")
 kuwai.screen("HDMI-A-1", "confirm")
 assert(K12.state["screen.hdmi-a-1.place"] == "left", "a kept side is remembered")
 local spec = kuwai.display_module.override({ output = "HDMI-A-1", mode = "1920x1080@60", position = "5120x0" })

@@ -98,12 +98,11 @@ export function profileDetail(s, preset) {
  * @param {boolean} held
  */
 export function hdrDetail(support, wire, requested, held) {
-    if (wire?.hdr === true) return "HDR on · " + wire.eotf;
-    if (support === "unsupported") return "HDR unavailable · no HDR metadata";
-    if (support === "disabled") return "HDR disabled for this screen";
-    if (held) return "HDR paused for color work";
-    if (requested) return wire?.hdr === false ? "HDR requested · still sending SDR" : "HDR requested · signal unknown";
-    if (support === "unknown" || !support) return "HDR support unknown";
-    const source = support === "configured" ? "configured" : "supported";
-    return wire?.hdr === false ? "HDR off · " + source : "HDR " + source + " · signal unknown";
+    if (wire?.hdr === true) return "HDR is on";
+    if (support === "unsupported") return "This screen doesn’t support HDR";
+    if (support === "disabled") return "HDR is turned off for this screen";
+    if (held) return "HDR is paused while colors are accurate";
+    if (requested) return wire?.hdr === false ? "HDR is on, but the screen isn’t showing it yet" : "HDR is on, not confirmed by the screen";
+    if (support === "unknown" || !support) return "Can’t tell if this screen supports HDR";
+    return "HDR is off";
 }

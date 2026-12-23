@@ -16,27 +16,27 @@ title="Something crashed"; body=$brief
 reopen=
 if [ "$sig" = "OOM" ]; then
     title="${app:-${name:-An app}} was closed"
-    body="Memory ran short, so it was closed to keep your desktop responsive."
+    body="Memory ran short. Unsaved work may be gone."
     [ -z "$app_id" ] || [ -n "$still" ] || reopen=1
 elif [ "$sig" = "GPU-LOST" ]; then
     title="The $name graphics card stopped working"
     body="Save your work and restart the computer."
 elif [ "$sig" = "GPU-HANG" ]; then
     title="The $name graphics card stopped responding"
-    body="Restart the computer if the screen stutters or freezes."
+    body="Restart if the screen stutters or freezes."
 elif [ "$sig" = "GPU-ERROR" ]; then
     title="The $name graphics card had an error"
-    body="Restart an app that looks wrong. This is said once until you restart."
+    body="Restart any app that looks wrong."
 elif [ -n "$app" ] && [ -n "$still" ]; then
     title="A part of $app crashed"
-    body="$app is still open. If something in it looks wrong, close it and open it again."
+    body="It’s still open. Restart it if it looks wrong."
 elif [ -n "$app" ]; then
     title="$app closed unexpectedly"
-    body="Reopen it to carry on. Work it hadn't saved may be gone."
+    body="Work you hadn’t saved may be gone."
     reopen=1
 elif [ -n "$name" ]; then
     title="$name stopped"
-    body="It runs in the background. If nothing looks wrong, you can ignore this."
+    body="It runs in the background. Usually harmless."
 fi
 if [ -n "$reopen" ]; then
     set -- -H x-kuwai-app="$app_id" -A default=Reopen -A reopen=Reopen -A why="Find out why"

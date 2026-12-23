@@ -62,9 +62,6 @@ Singleton {
                 app: "System",
                 title: n.summary,
                 body: n.body,
-                status: n.hints["x-kuwai-app"] ? "Click to reopen" : "Click to find out why",
-                statusGlyph: "\u{f0028}",
-                statusTone: "caution",
                 icon: root.entryIcon(n.hints["x-kuwai-app"] || "") || root.entryIcon("dialog-warning") || "",
                 groupKey: "crash:" + (n.summary || ""),
                 severity: "warning"

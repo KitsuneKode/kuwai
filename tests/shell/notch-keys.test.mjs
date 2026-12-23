@@ -177,3 +177,10 @@ test("the shell wires the new global shortcuts and the key grammar", () => {
     expect(view.includes("Notifs.openOrPreview(")).toBe(true);
     expect(/function openItem\(item\) \{\s*if \(!root\.jumpable\(item\)\)/.test(read("shell/services/Notifs.qml"))).toBe(true);
 });
+
+test("a crash card's button says what it does", () => {
+  const card = { hasDefault: true, actions: [{ id: "reopen", text: "Reopen" }, { id: "why", text: "Find out why" }] };
+  expect(primaryLabel(primaryOf(card), card.actions)).toBe("Reopen");
+  const part = { hasDefault: true, actions: [{ id: "why", text: "Find out why" }, { id: "dismiss", text: "Dismiss" }] };
+  expect(primaryLabel(primaryOf(part), part.actions)).toBe("Find out why");
+});

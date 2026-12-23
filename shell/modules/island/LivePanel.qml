@@ -64,23 +64,29 @@ FocusScope {
         if (track.settled) Qt.callLater(Live.landed);
     }
 
-    Keys.onPressed: e => {
-        const k = e.key;
-        if (k === Qt.Key_Right || k === Qt.Key_Left) Live.move(k === Qt.Key_Right ? 1 : -1, false);
-        else if (k === Qt.Key_Home || k === Qt.Key_End) Live.edge(k === Qt.Key_Home ? -1 : 1);
-        else if (k === Qt.Key_Escape) Live.cancel();
-        else if (k === Qt.Key_Return || k === Qt.Key_Enter) { if (!e.isAutoRepeat) Live.openCurrent("key"); }
-        else if (k === Qt.Key_Space) {
-            const does = Live.space(e.isAutoRepeat, !!lp.card && lp.card.readable);
-            if (does === "act") Live.act();
-            else if (does === "hold") { Live.acted = true; Live.pressing = true; lp.card.answer.holdBegin(); }
-        } else return;
-        e.accepted = true;
+    Keys.forwardTo: [keyed]
+    PressKeys {
+        id: keyed
+        command: e => {
+            const k = e.key;
+            if (k === Qt.Key_Right || k === Qt.Key_Left) Live.move(k === Qt.Key_Right ? 1 : -1, false);
+            else if (k === Qt.Key_Home || k === Qt.Key_End) Live.edge(k === Qt.Key_Home ? -1 : 1);
+            else if (k === Qt.Key_Escape) Live.cancel();
+            else if (k === Qt.Key_Return || k === Qt.Key_Enter) { if (!e.isAutoRepeat) Live.openCurrent("key"); }
+            else if (k === Qt.Key_Space) lp.space(e.isAutoRepeat);
+            else return false;
+            return true;
+        }
+        release: e => {
+            if (e.key !== Qt.Key_Space || e.isAutoRepeat) return false;
+            lp.letUp();
+            return true;
+        }
     }
-    Keys.onReleased: e => {
-        if (e.key !== Qt.Key_Space || e.isAutoRepeat) return;
-        lp.letUp();
-        e.accepted = true;
+    function space(repeat) {
+        const does = Live.space(repeat, !!card && card.readable);
+        if (does === "act") Live.act();
+        else if (does === "hold") { Live.acted = true; Live.pressing = true; card.answer.holdBegin(); }
     }
     function letUp() {
         if (!Live.pressing) return;

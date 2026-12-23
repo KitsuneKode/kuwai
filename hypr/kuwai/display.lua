@@ -422,6 +422,7 @@ local function compose_screen(m, r, mons, preset)
 		eff.output = m.name
 	end
 	eff.mode = mode
+	eff.mirror = base.mirror or ""
 	if cm ~= nil then
 		eff.cm = cm
 	end

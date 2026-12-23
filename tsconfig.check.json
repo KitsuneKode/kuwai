@@ -13,6 +13,7 @@
     "shell/components/ui/contextMenu.mjs",
     "shell/components/moth.mjs",
     "shell/components/mothShape.mjs",
+    "shell/components/rowWindow.mjs",
     "shell/components/wheelPick.mjs",
     "shell/components/scrollHint.mjs",
     "shell/config/appearance.mjs",
