@@ -1,6 +1,6 @@
 # Other agent desktops, 2026-12-23
 
-Read from public pages and reviews, not tried here. Rex has its own notes in
+From search summaries of public pages and reviews, not tried here. Rex has its own notes in
 `inspiration/rex-video/NOTES.md`, Omarchy in `AGENT-NATIVE-AND-OMARCHY-PLUGINS.md`.
 
 | Who | Does better than kuwai | Next for kuwai |
@@ -11,6 +11,6 @@ Read from public pages and reviews, not tried here. Rex has its own notes in
 | Rex | Mute one agent; asks before closing a busy one | Mute one agent |
 | Omarchy | One place for plugins, with a check before they load | Nothing new for agents |
 
-What none of these pages describes, and kuwai has: a private desktop an agent
+What none of those summaries mentions, and kuwai has: a private desktop an agent
 works on that stops the moment you touch it, and an approval bound to what was
 on screen when it was asked for.
