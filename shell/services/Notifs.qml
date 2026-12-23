@@ -391,7 +391,7 @@ Singleton {
     function drop(item) { toastCtl.drop(item); }
     onPeekHeldChanged: if (peekHeld) peekFor.stop(); else if (peek && !peekObscured) peekFor.restart()
     Timer { id: peekFor; interval: 5000; onTriggered: if (!root.peekPaused && !root.peekWaits) root.nextPeek() }
-    readonly property bool peekWaits: !!peek && rank(peek) > 0 && peek !== DictationLive.keptPeek && (DictationLive.live || DictationLive.writing)
+    readonly property bool peekWaits: !!peek && (Moments.cardFirst || rank(peek) > 0 && peek !== DictationLive.keptPeek && (DictationLive.live || DictationLive.writing))
     onPeekWaitsChanged: if (!peekWaits && peek && !peekPaused) peekFor.restart()
 
     // Read it in the island: the Read & Reply panel (modules/island/

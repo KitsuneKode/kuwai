@@ -22,15 +22,16 @@ local closed = {}
 rawset(hl, 'get_windows', function() return wins end)
 rawset(hl, 'dispatch', function(d) closed[#closed + 1] = d end)
 hl.dsp.window.close = function(o) return o.window end
+hl.dsp.no_op = function() return 'none' end
 local R = require('kuwai.resilience')
-assert(kuwai.session_leave() == 2)
+assert(kuwai.session_leave() == 'none')
 assert(#closed == 1 and closed[1] == 'address:0xa1', "kuwai's own windows stay")
 local before = real_read(dir .. '/session') or ''
 assert(before:find('krita'), 'the apps are written down before they are asked to close')
 wins = {}
 R.save()
 assert(real_read(dir .. '/session') == before, 'closing apps does not empty the saved session')
-kuwai.session_stay()
+assert(kuwai.session_stay() == 'none')
 R.save()
 assert(not K.exists(dir .. '/session'), 'after Cancel it follows the desktop again')
 wins = { { class = 'krita', address = '0xa1', pid = 1, workspace = { id = 1 }, at = {}, size = {}, monitor = {} } }

@@ -206,6 +206,7 @@ Singleton {
         cardFor.restart();
         return true;
     }
+    readonly property bool cardFirst: !!card && card.first === true
     function dropCard() { cardFor.stop(); cardHeld = false; card = null; nextHeldCard(); }
     function dropCardByKey(key) {
         heldCards = heldCards.filter(e => e.key !== key);

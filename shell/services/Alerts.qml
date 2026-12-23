@@ -102,7 +102,7 @@ Singleton {
     }
     // Folds away after 7 s — but never while the pointer is on it.
     property bool held: false
-    readonly property bool yields: Defer.yields(banner, Notifs.peekAhead)
+    readonly property bool yields: Moments.cardFirst || Defer.yields(banner, Notifs.peekAhead)
     readonly property bool waits: Moments.covered || yields || (!!banner && !Notifs.fullscreenLevelOk(banner.level, Notifs.fullscreenNow))
     readonly property bool parked: held || waits
     readonly property bool showing: banner !== null && !waits

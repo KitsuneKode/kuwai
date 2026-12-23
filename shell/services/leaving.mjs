@@ -9,7 +9,7 @@ export const GIVE_UP_MS = 600000;
 const ANYWAY = { logout: "Log Out Anyway", reboot: "Restart Anyway", poweroff: "Shut Down Anyway" };
 
 /** @param {string} kind */
-export function ends(kind) { return Object.hasOwn(ANYWAY, kind); }
+export function ends(kind) { return typeof ANYWAY[kind] === "string"; }
 
 /** @param {Win[]} windows @returns {Win[]} */
 export function open(windows) {
@@ -37,6 +37,7 @@ export function card(kind, windows, anyway, cancel) {
         ok: false,
         named: true,
         sticky: true,
+        first: true,
         critical: true,
         icon: "power",
         title: who.length > 2 ? who.length + " apps are still open" : who.join(" and ") + (one ? " is" : " are") + " still open",

@@ -286,11 +286,12 @@ function kuwai.session_leave()
 			pcall(hl.dispatch, hl.dsp.window.close({ window = "address:" .. w.address }))
 		end
 	end
-	return #windows
+	return hl.dsp.no_op()
 end
 
 function kuwai.session_stay()
 	R.held = 0
+	return hl.dsp.no_op()
 end
 
 kuwai.session_restore = R.restore
