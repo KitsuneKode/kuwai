@@ -2059,6 +2059,16 @@ def _inner_main(sid, worktree_str):
                     time.sleep(0.08)
                 return {"ok": False, "code": "timeout", "message": f"wait timed out after {timeout_s:g}s"}
 
+            if op == "elements":
+                try:
+                    r = subprocess.run(["/usr/bin/python3", "-I", "/run/sbx-lib/kuwai_elements.py"], env=c_env,
+                                       input=json.dumps(req), text=True, capture_output=True, timeout=8)
+                    if r.returncode == 0:
+                        return json.loads(r.stdout)
+                except (ValueError, subprocess.TimeoutExpired):
+                    pass
+                return {"ok": False, "code": "structure_unavailable", "message": "No accessibility reply. Inspect before retrying."}
+
             if op == "act":
                 argv = [str(a) for a in (req.get("argv") or [])]
                 if not argv or argv[0] not in ACT_SUBCOMMANDS:

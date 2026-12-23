@@ -280,3 +280,16 @@ def test_the_viewer_sends_new_pictures_and_lets_go_when_it_ends(env, running, mo
     assert [l["type"] for l in lines].count("frame") == 2 and {"type": "held", "held": True} in lines
     assert not (meta / "hold.json").exists()
     assert not list((Path(env["XDG_RUNTIME_DIR"]) / "kuwai").glob(desk.VIEW_PREFIX + "*"))
+
+
+def test_take_then_give_during_a_batch_stops_remaining_actions(env, running, monkeypatch):
+    running()
+    agent = desk.Desktop(env, "k7q2", key="mine")
+    person = desk.Desktop(env, "k7q2")
+    def interrupt(*args):
+        person.take()
+        person.give()
+    monkeypatch.setattr(agent, "_ask", lambda *args, **kwargs: (running.asked.append(args), interrupt()))
+    with pytest.raises(desk.DesktopError, match="took over"):
+        agent.do([{"type": "click", "count": 2}])
+    assert len(running.asked) == 1

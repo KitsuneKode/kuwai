@@ -162,7 +162,7 @@ def lua_int(n, lo=-1000000, hi=1000000):
 
 
 AUDIT_SCOPES = {a["id"]: a["scope"] for a in cat.ACTIONS}
-AUDIT_SCOPES.update({"lease_grant": "mutate", "lease_revoke": "mutate", "undo": "mutate",
+AUDIT_SCOPES.update({"desktop.change": "ui", "lease_grant": "mutate", "lease_revoke": "mutate", "undo": "mutate",
                      "apply": "mutate", "plan": "read", "catalog": "read", "unknown": "mutate"})
 
 
@@ -955,7 +955,7 @@ class Executor:
         return reply
 
     def _approved_request(self, request):
-        deadline = time.monotonic() + cat.BY_ID[request["action"]]["timeout_ms"] / 1000
+        deadline = time.monotonic() + (30 if request["action"] == "desktop.change" else cat.BY_ID[request["action"]]["timeout_ms"] / 1000)
         reply = self._confirmation("submit", canon(request))
         nonce = reply.get("id")
         if reply.get("ok") is True and isinstance(nonce, str) and nonce:
@@ -978,6 +978,38 @@ class Executor:
         if reply.get("status") == "denied" and reason != "timeout":
             raise Denied("denied")
         raise Denied("needs_confirmation")
+
+    def private_change(self, principal, target, binding, execute):
+        if not self.confirm or not AGENT_NAME.fullmatch(principal):
+            raise Denied("needs_confirmation")
+        effects = _Effects(self, {"principal": principal})
+        def record(outcome, reason=None):
+            self.store.audit(ts=self.b.wall_ms(), principal=principal, verb="desktop.change", outcome=outcome, reason=reason)
+        record("requested")
+        try:
+            effects.check("ui.act", self.desk())
+            limit = self._rate(principal, 1)
+            if limit:
+                raise Denied(limit)
+            nonce = self._approved_request({"principal": principal, "action": "desktop.change",
+                                            "target": target, "binding": binding})
+            record("approved")
+            effects.check("ui.act", self.desk())
+            receipt = self._confirmation("execute", nonce)
+            if receipt.get("ok") is not True or receipt.get("binding") != binding:
+                self._refuse_ui(receipt)
+            with self.store.locked():
+                result = effects.call("ui.act", execute)
+        except ActError as exc:
+            record("denied", exc.code)
+            raise
+        except Exception:
+            record("failed", "act_failed")
+            self._lease_result(principal, effects.lease_id, False)
+            raise
+        record("executed")
+        self._lease_result(principal, effects.lease_id, True)
+        return result
 
     def _ui_write(self, aid, resolved, effects, ctx):
         if aid == "ui.act":

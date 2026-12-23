@@ -168,6 +168,10 @@ def held(meta):
     return process_alive(_json(meta / "hold.json"))
 
 
+def generation(meta):
+    return _json(meta / "generation").get("id", "")
+
+
 def refresh_index(env):
     """What the shell shows: who has a desktop and since when. Never what is on it."""
     base = base_dir(env)
@@ -340,11 +344,12 @@ class Desktop:
 
     def picture(self, fmt="png", passive=False, windows=False):
         """The screen's bytes, and the open windows. Refused while the person holds it, even if they took it midway."""
+        start = generation(self.meta)
         reply = self._ask({"op": "capture", "format": fmt, "passive": passive, "layers": windows})
         with plain_errors():
             data = sbx.take_jail_file(self.rt, str(reply.get("tmp_png", "")), sbx.CAPTURE_NAME_RE)
-        if not self.person and held(self.meta):
-            raise DesktopError("person_has_it", "The person has taken this desktop over. Wait for them to give it back.")
+        if not self.person and (held(self.meta) or start != generation(self.meta)):
+            raise DesktopError("person_has_it", "The person took over.")
         if not data.startswith(b"\x89PNG\r\n\x1a\n" if fmt == "png" else b"P6"):
             raise DesktopError("failed", "The desktop didn't return a picture.")
         rows = [{"app": c.get("class", ""), "title_untrusted": c.get("title_untrusted", c.get("title", "")), "at": c.get("at"), "size": c.get("size")}
@@ -356,12 +361,20 @@ class Desktop:
         if not isinstance(actions, list) or not 1 <= len(actions) <= MAX_ACTIONS:
             raise DesktopError("bad_input", f"Send 1 to {MAX_ACTIONS} actions.")
         checked = [check_action(a, self.w, self.h) for a in actions]
+        start = generation(self.meta)
+        def check():
+            if not self.person and (held(self.meta) or generation(self.meta) != start):
+                raise DesktopError("person_has_it", "The person took over. Look again before continuing.")
         for n, act in enumerate(checked):
             try:
                 if act["kind"] == "pause":
-                    time.sleep(act["ms"] / 1000)
+                    until = time.monotonic() + act["ms"] / 1000
+                    while time.monotonic() < until:
+                        check()
+                        time.sleep(max(0, min(.04, until - time.monotonic())))
                     continue
                 for _ in range(act.pop("count", 1)):
+                    check()
                     self._ask({"op": "input", **act}, timeout=5.0 + len(act.get("text", "")) / 50 + act.get("ms", 0) / 1000)
             except DesktopError as exc:
                 exc.detail = (exc.detail + f"\n{n} of {len(checked)} actions were done.").strip()
@@ -390,6 +403,9 @@ class Desktop:
         if not self.person:
             raise DesktopError("not_yours", "Only the person can take a desktop over.")
         _write_json(self.meta / "hold.json", {**identity(pid), "at": int(time.time())})
+        token = {"id": secrets.token_hex(12)}
+        _write_json(self.meta / "generation", token)
+        _write_json(self.rt / "generation", token)
 
     def give(self):
         (self.meta / "hold.json").unlink(missing_ok=True)

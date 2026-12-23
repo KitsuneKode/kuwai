@@ -43,6 +43,16 @@ Singleton {
         try { req = JSON.parse(raw); } catch (e) { return { ok: false, error: "bad_args" }; }
         if (!req || typeof req.principal !== "string" || !/^agent:[a-z0-9][a-z0-9_.-]{0,31}$/.test(req.principal))
             return { ok: false, error: "bad_principal" };
+        if (req.action === "desktop.change") {
+            const t = req.target;
+            if (!t || !["target", "summary", "ref", "confirmText"].every(k => typeof t[k] === "string" && t[k].length <= 4096)
+                    || typeof req.binding !== "string" || !/^[0-9a-f]{16}$/.test(req.binding))
+                return { ok: false, error: "bad_args" };
+            const result = broker.submit({ principal: req.principal, action: req.action, steps: [], targets: [t],
+                binding: req.binding, target: t.target, summary: t.summary, confirmText: t.confirmText });
+            refresh();
+            return result;
+        }
         if (["ui.set", "ui.press", "ui.act"].indexOf(req.action) < 0)
             return { ok: false, error: "bad_args" };
         const plan = Controls.prepare(req.steps);
@@ -59,6 +69,7 @@ Singleton {
         if (blocked) return { ok: false, error: blocked };
         const req = broker.consumeApproved(id);
         if (!req) return { ok: false, error: "denied" };
+        if (req.action === "desktop.change") return { ok: true, binding: req.binding };
         return Controls.act(req.steps, "agent", { approved: true, targets: req.targets });
     }
 
