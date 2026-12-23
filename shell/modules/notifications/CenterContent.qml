@@ -284,6 +284,7 @@ Item {
                     id: hint
                     required property var modelData
                     spacing: 5
+                    opacity: x + width + Theme.s3 <= settingsBtn.x ? 1 : 0
                     Row {
                         spacing: 3
                         anchors.verticalCenter: parent.verticalCenter
