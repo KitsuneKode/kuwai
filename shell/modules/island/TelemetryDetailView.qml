@@ -216,7 +216,7 @@ FocusScope {
                     visible: batRepeater.count > 0
                     Repeater {
                         id: batRepeater
-                        model: batPage.b ? PP.batteryRows(batPage.b, tv.f.wakeups) : []
+                        model: batPage.b ? PP.batteryRows(batPage.b, tv.f.wakeups, SleepHistory.last) : []
                         TelemetryRow { required property var modelData; label: modelData.label; value: modelData.value; tone: modelData.tone }
                     }
                 }

@@ -267,14 +267,15 @@ export function wakeupsLine(list, max) {
     return (list || []).slice(0, max || 3).map(w => w.name + " " + Math.round(w.perSec) + "/s").join(" · ");
 }
 
-/** @param {Bat} b @param {Wakeup[]} wakeups @returns {Row[]} */
-export function batteryRows(b, wakeups) {
+/** @param {Bat} b @param {Wakeup[]} wakeups @param {string} [lastSleep] @returns {Row[]} */
+export function batteryRows(b, wakeups, lastSleep) {
     /** @type {Row[]} */
     const rows = [];
     if (!b.present) return rows;
     const health = healthLine(b);
     if (health) rows.push({ label: "Health", value: health, tone: b.healthPct !== null && b.healthPct < 80 ? "warn" : "" });
     if (b.powerW !== null) rows.push({ label: b.status.toLowerCase() === "charging" ? "Charging at" : "Draw", value: watts(b.powerW), tone: "" });
+    if (lastSleep) rows.push({ label: "Last sleep", value: lastSleep, tone: "" });
     const wake = wakeupsLine(wakeups);
     if (wake) rows.push({ label: "Top wakeups", value: wake, tone: "" });
     return rows;

@@ -36,6 +36,7 @@ ShellRoot {
     readonly property int remindersKept: Reminders.items.length
     readonly property int alarmsKept: Alarms.items.length
     readonly property int drivesKept: Drives.list.length
+    readonly property int sleepsKept: SleepHistory.sleeps.length
     // Usage limits too: connected from the start (push-based, cheap).
     readonly property bool limitsAlive: Limits.alive
     readonly property var crashWatcher: Crashes

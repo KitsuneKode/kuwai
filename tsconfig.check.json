@@ -101,6 +101,7 @@
     "shell/services/drives.mjs",
     "shell/services/dropShelf.mjs",
     "shell/services/sessionNotes.mjs",
+    "shell/services/sleepHistory.mjs",
     "shell/services/snapPreview.mjs",
     "shell/services/earGuard.mjs",
     "shell/services/faillock.mjs",
