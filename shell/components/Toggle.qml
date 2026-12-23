@@ -7,6 +7,7 @@ import QtQuick
 import qs.config
 import "../services/change.mjs" as Change
 import "../services/controlsRegistry.mjs" as ControlRegistry
+import "../services/keynav.mjs" as Nav
 
 Item {
     id: t
@@ -103,6 +104,6 @@ Item {
     }
     Accessible.onToggleAction: if (t.enabled) t.request(!t.on, "program", "person")
     Accessible.onPressAction: if (t.enabled) t.request(!t.on, "program", "person")
-    Keys.onPressed: e => { if (t.enabled && (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) { t.request(!t.on, "key", "person"); e.accepted = true; } }
+    Keys.onPressed: e => { if (t.enabled) Nav.press(e, () => t.request(!t.on, "key", "person")); }
     FocusRing { cornerRadius: 13 }
 }

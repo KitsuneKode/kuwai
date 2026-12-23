@@ -7,6 +7,16 @@ is listed here.
 
 ## Unreleased
 
+### Early warnings and a desktop that stays usable
+- When programs stall waiting for memory, one calm alert names the app that
+  holds the most and opens System. Nothing is closed for you.
+- Rehearsals, release checks and `kuwai work` share one low-priority group with
+  a memory ceiling, and wait while memory is short.
+- A graphics card fault (NVIDIA or Intel) is told once, in plain words.
+- `kuwai doctor` has a hardware section: graphics card, SSD health, heat, the
+  firmware list, encryption, Secure Boot. `kuwai firmware` refreshes that list.
+- Every mounted data disk is watched, and one with no room left says so.
+
 ### One place for what wants you
 - Notifications, Agents and Usage are now one panel with three sections
   (`Alt+1`–`3`, or `Alt+←` and `Alt+→`). System and Cleanup keep their own.

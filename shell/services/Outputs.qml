@@ -130,9 +130,9 @@ Singleton {
         const title = kind === "builtin" ? (jack ? "Headphone Jack" : "Built-in Speakers")
                     : kind === "hdmi" ? (nick || "Display Audio")
                     : art ? (art.via || art.label) : (bt && bt.name) || nick || raw;
-        const look = art && art.kind ? art.kind : kind === "bluetooth" ? "earbuds" : kind;
+        const look = art && art.kind ? art.kind : kind === "bluetooth" ? (O.soundKind(raw) || "bluetooth") : kind;
         return {
-            name: n.name, kind: kind, title: title, detail: art && art.via ? art.label : "",
+            name: n.name, kind: kind, title: title, jack: jack, art: art && art.kind ? art.kind : "", names: [raw, nick, String(p["device.description"] || "")], detail: art && art.via ? art.label : "",
             profile: String(p["api.bluez5.profile"] || ""), codec: String(p["api.bluez5.codec"] || ""),
             glyph: glyphs[look] || glyphs.other, image: art ? art.image : "",
             volume: n.audio ? n.audio.volume : null, muted: n.audio ? n.audio.muted : false,
@@ -141,6 +141,10 @@ Singleton {
     }
     function node(name) { return sinkNodes.find(n => n.name === name) || null; }
     function dev(name) { return present.find(p => p.name === name) || null; }
+    function worn(name) {
+        const d = dev(name), r = store.devices[name];
+        return !!d && O.wornOnEars({ kind: d.kind, names: d.names, art: d.art, jack: d.jack, said: r ? r.worn || "" : "" });
+    }
     function eqFor(name) {
         const auto = O.autoloadEq(report, name);
         if (auto !== null) return auto;
@@ -441,6 +445,7 @@ Singleton {
         save();
     }
     function setLimit(d, v) { store = O.setField(store, d, "limit", v); save(); if (d.name === inUse) noteVolume(); }
+    function setWorn(name, v) { store = O.setField(store, dev(name) || { name: name }, "worn", v); save(); }
     function setEq(d, preset) {
         store = O.setField(store, d, "eq", preset);
         save();

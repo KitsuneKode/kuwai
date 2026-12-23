@@ -3,6 +3,7 @@ import { functions } from '../helpers/qml.mjs';
 import * as Sizes from '../../shell/services/sizes.mjs';
 import * as DiskHealth from '../../shell/services/diskHealth.mjs';
 import * as Defer from '../../shell/services/cardDeferral.mjs';
+import * as Pressure from '../../shell/services/pressure.mjs';
 
 // services/Alerts.qml's commit(): what earns the island's orange pill.
 function alerts(v) {
@@ -23,7 +24,7 @@ function run(v, extra = {}) {
     active: [], shown: {}, hot: 0, batteryLow: false, banner: null, diskTold: {}, kept: 0, quiet: false,
     keepDisks() { this.kept++; },
     Moments: { settled: true, now: null, card: null },
-    bannerFor: { restart() {} }, Screens: { focusedName: '' }, Sizes, DiskHealth, Defer, parked: false, ...extra,
+    bannerFor: { restart() {} }, Screens: { focusedName: '' }, Sizes, DiskHealth, Defer, Pressure, parked: false, ...extra,
   });
   s.keepDisks = () => { s.kept++; };
   s.commit(v);
@@ -102,4 +103,23 @@ test('a lesser warning never takes the place of a critical one', () => {
   s.commit({ ...calm, MemAvailable: 1 * GB, hog: { name: 'Helium', kb: 9 * GB } });
   expect(s.banner.id).toBe('mem');
   expect(s.active.map(a => a.id)).toContain('hog:Helium');
+});
+
+const short = { MemTotal: 23 * GB, MemAvailable: 3 * GB, SwapTotal: 18 * GB, SwapFree: 1 * GB, hog: { kb: 6 * GB, name: 'node' },
+  stalled: true, quiet: false, holder: { app: 'T3 Code', bytes: 8e9 } };
+
+test('a stall is one alert in place of memory, swap and hog, and its button opens System', () => {
+  const s = run(short);
+  expect(s.active.map(a => a.id)).toEqual(['pressure']);
+  expect(s.active[0]).toMatchObject({ level: 'warn', title: 'Memory is running short', detail: 'T3 Code holds the most, 8 GB', panel: 'system' });
+  expect(s.banner.id).toBe('pressure');
+  s.banner = null;
+  s.commit(short);
+  expect(s.banner).toBe(null);
+});
+
+test('a stall leaves disks and heat alone, keeps a critical level, and a quiet one has no banner', () => {
+  const s = run({ ...short, MemAvailable: 1 * GB, quiet: true, disks: [{ mount: '/d', use: 99, free: 1e9, total: 2e11, used: 1.9e11 }] });
+  expect(s.active.map(a => [a.id, a.level])).toEqual([['pressure', 'crit'], ['disk:/d', 'crit']]);
+  expect(s.banner.id).toBe('disk:/d');
 });

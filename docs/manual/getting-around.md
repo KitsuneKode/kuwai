@@ -153,4 +153,4 @@ With Mission Control disabled, both `Super+Tab` and `Super+Shift+Tab` go back.
 | `Super+Backspace` | Power |
 | `Super+/` | Every shortcut |
 
-Inside any panel: `Tab` and `Shift+Tab` walk its controls, `Esc` clears a search and then closes. Panels with pages turn them with `Ctrl+Tab` or `Alt+1`–`4` (the island's sections: Agents, Usage, System, Cleanup; the clock's: Calendar, Timers, Alarms, Reminders).
+Inside any panel: arrows go to the nearest control, `Tab` and `Shift+Tab` to the next group, `Enter` or `Space` presses the one that is lit, `Esc` clears a search and then closes, and `?` lists the panel's keys. `Ctrl+Tab` turns its tabs; `Alt+1`, `Alt+2`… pick across the top (the island's sections, or the clock's: Calendar, Timers, Alarms, Reminders).

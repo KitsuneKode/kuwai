@@ -102,6 +102,8 @@ Item {
     onExpandedChanged: if (Island.cardKeys) Qt.callLater(peek.focusFirst)
     Component.onCompleted: if (Island.cardKeys) Qt.callLater(peek.focusFirst)
     function buttons() { return [dismissBtn, go].concat(Array.from({ length: actRow.count }, (_, i) => actRow.itemAt(i))).concat([openBtn, copyBtn, replyBtn]).filter(b => b && b.visible); }
+    Keys.forwardTo: Island.cardKeys ? [presses] : []
+    PressKeys { id: presses }
     Keys.onPressed: e => {
         if (!Island.cardKeys) return;
         const c = NK.cardKey(e.key, e.modifiers, { surface: "peek", actions: peek.acts.length, canReply: peek.canReply, expanded: peek.expanded });
@@ -269,11 +271,10 @@ Item {
             onClicked: Notifs.dismissPeekItem(peek.item)
         }
         activeFocusOnTab: visible && Island.cardKeys
-        Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { Island.cardKeys = false; Notifs.dismissPeekItem(peek.item); e.accepted = true; } }
         FocusRing {}
         Accessible.role: Accessible.Button
         Accessible.name: "Dismiss"
-        Accessible.onPressAction: Notifs.dismissPeekItem(peek.item)
+        Accessible.onPressAction: { Island.cardKeys = false; Notifs.dismissPeekItem(peek.item); }
     }
 
     Rectangle {
@@ -292,11 +293,10 @@ Item {
             onClicked: peek.primary()
         }
         activeFocusOnTab: visible && Island.cardKeys
-        Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { peek.primary("key"); e.accepted = true; } }
         FocusRing {}
         Accessible.role: Accessible.Button
         Accessible.name: goLabel.text
-        Accessible.onPressAction: peek.primary()
+        Accessible.onPressAction: peek.primary("key")
     }
 
     Row {
@@ -312,7 +312,6 @@ Item {
                 height: 28; radius: 14
                 width: actLbl.implicitWidth + 22
                 activeFocusOnTab: visible && Island.cardKeys
-                Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { peek.runAction(modelData.id); e.accepted = true; } }
                 FocusRing {}
                 color: index === 0 ? (actArea.containsMouse ? Theme.ink(0.92) : Theme.ink(0.88))
                                    : (actArea.containsMouse ? Theme.pillHover : Theme.pill)
@@ -333,7 +332,6 @@ Item {
             height: 28; radius: 14
             width: openLbl.implicitWidth + 22
             activeFocusOnTab: visible && Island.cardKeys
-            Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { peek.openItem("key"); e.accepted = true; } }
             FocusRing {}
             color: openArea.containsMouse ? Theme.ink(0.92) : Theme.ink(0.88)
             Label { id: openLbl; anchors.centerIn: parent; text: Notifs.jumpable(peek.item) ? "Open" : "Read"; size: Theme.tSub; weight: Theme.wMedium; color: Theme.fillInk }
@@ -344,13 +342,12 @@ Item {
             }
             Accessible.role: Accessible.Button
             Accessible.name: openLbl.text
-            Accessible.onPressAction: peek.openItem()
+            Accessible.onPressAction: peek.openItem("key")
         }
         Rectangle {
             id: copyBtn
             visible: peek.otp !== ""
             activeFocusOnTab: visible && Island.cardKeys
-            Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { Notifs.copyCode(peek.item); e.accepted = true; } }
             FocusRing {}
             height: 28; radius: 14
             width: copyLbl.implicitWidth + 22
@@ -369,7 +366,6 @@ Item {
             id: replyBtn
             visible: peek.canReply
             activeFocusOnTab: visible && Island.cardKeys
-            Keys.onPressed: e => { if ((e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && peek.item) { Island.cardKeys = false; Notifs.readInIsland(peek.item); e.accepted = true; } }
             FocusRing {}
             height: 28; radius: 14
             width: replyLbl.implicitWidth + 22
@@ -386,7 +382,7 @@ Item {
             }
             Accessible.role: Accessible.Button
             Accessible.name: "Reply"
-            Accessible.onPressAction: if (peek.item) Notifs.readInIsland(peek.item)
+            Accessible.onPressAction: peek.leaveWith(i => Notifs.readInIsland(i, "key"))
         }
     }
 }

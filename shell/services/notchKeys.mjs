@@ -2,7 +2,7 @@
 
 import { KEY, MOD } from "./keynav.mjs";
 
-export const CHAR = Object.freeze({ One: 0x31, Two: 0x32, Three: 0x33, C: 0x43, D: 0x44, M: 0x4d, P: 0x50, R: 0x52, S: 0x53 });
+export const CHAR = Object.freeze({ One: 0x31, Two: 0x32, Three: 0x33, C: 0x43, M: 0x4d, R: 0x52, S: 0x53 });
 
 /**
  * @typedef {"" | "card" | "toasts" | "rail" | "menu"} Held
@@ -104,9 +104,8 @@ export function cardKey(key, modifiers, ctx) {
     if (key === CHAR.R) return ctx.canReply ? { cmd: "reply" } : { cmd: "" };
     if (key === CHAR.C) return { cmd: "copy" };
     if (key === CHAR.S) return { cmd: "snooze" };
-    if (key === CHAR.P) return { cmd: "preview" };
     if (key === KEY.Delete && shift && s === "toast") return { cmd: "clear-all" };
-    if (key === KEY.Delete || key === KEY.Backspace || key === CHAR.D) return { cmd: "dismiss" };
+    if (key === KEY.Delete || key === KEY.Backspace) return { cmd: "dismiss" };
     if (key === KEY.Home || key === KEY.End) return s === "toast" || s === "rail" ? { cmd: "edge", delta: key === KEY.Home ? -1 : 1 } : { cmd: "" };
     if (key === KEY.Left || key === KEY.Right) {
         const delta = key === KEY.Right ? 1 : -1;

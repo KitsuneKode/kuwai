@@ -6,6 +6,7 @@
 import QtQuick
 import qs.config
 import qs.components
+import "../../services/keynav.mjs" as Nav
 
 Rectangle {
     id: tile
@@ -25,9 +26,8 @@ Rectangle {
 
     implicitWidth: 200
     implicitHeight: Theme.sp(56)
-    // Keyboard, like Tile: Space toggles; Return toggles, or on an
-    // expandable tile opens more (so does →). The expandable split is a
-    // pointer idea, so the keys name both halves instead.
+    // Two halves, two stops: the tile turns it on and off, its chevron (→)
+    // opens more.
     activeFocusOnTab: true
     Accessible.role: Accessible.CheckBox
     Accessible.checkable: true
@@ -35,17 +35,10 @@ Rectangle {
     Accessible.expandable: tile.expandable
     Accessible.expanded: tile.expandable && tile.expanded
     Accessible.name: tile.title
-    Accessible.description: tile.expandable ? tile.subtitle + ". Space: turn " + (tile.on ? "off" : "on") + ". Return: " + tile.moreText : tile.subtitle
+    Accessible.description: tile.subtitle
     Accessible.onPressAction: tile.toggled()
     Accessible.onToggleAction: tile.toggled()
-    Keys.onPressed: e => {
-        const activates = e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter || (e.key === Qt.Key_Right && tile.expandable);
-        if (activates && e.isAutoRepeat) { e.accepted = true; return; }
-        if (e.key === Qt.Key_Space) { tile.toggled(); e.accepted = true; }
-        else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { if (tile.expandable) tile.opened(); else tile.toggled(); e.accepted = true; }
-        else if (e.key === Qt.Key_Right && tile.expandable) { tile.opened(); e.accepted = true; }
-    }
-    onActiveFocusChanged: if (tile.expandable) tile.tip(activeFocus, "Space: turn " + tile.title + (tile.on ? " off" : " on") + " · Return: " + tile.moreText)
+    onActiveFocusChanged: if (tile.expandable) tile.tip(activeFocus, "Turn " + tile.title + (tile.on ? " off" : " on") + "  ·  →  " + tile.moreText)
     FocusRing {}
     radius: Theme.r3
     color: area.containsMouse ? Theme.tileHover : Theme.tileRest
@@ -83,6 +76,12 @@ Rectangle {
         anchors { right: parent.right; rightMargin: tile.expandable ? 10 : 0; verticalCenter: parent.verticalCenter }
         width: tile.expandable ? implicitWidth : 0
         visible: tile.expandable
+        activeFocusOnTab: tile.expandable
+        onActiveFocusChanged: tile.tip(activeFocus, tile.moreText)
+        Accessible.role: Accessible.Button
+        Accessible.name: tile.title + ": " + tile.moreText
+        Accessible.onPressAction: tile.opened()
+        FocusRing { cornerRadius: Theme.r1 }
         name: "caret-right"
         size: Theme.glyphS
         color: Theme.textTertiary

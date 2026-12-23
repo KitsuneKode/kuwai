@@ -148,33 +148,23 @@ Item {
         if (g >= 0) list.positionViewAtIndex(g, ListView.Contain);
     }
     function key(event, queryEmpty) {
-        const k = event.key;
-        if (selected && selectedRow && selectedRow.menu.handleKey(event)) return true;
-        if (k === Qt.Key_T && queryEmpty && todayRow.visible && (event.modifiers & Qt.ControlModifier)) todayRow.open();
+        const k = event.key, row = selected ? selectedRow : null;
+        const ctrl = (event.modifiers & (Qt.ControlModifier | Qt.ShiftModifier | Qt.AltModifier | Qt.MetaModifier)) === Qt.ControlModifier;
+        if (row && row.menu.handleKey(event)) return true;
+        if (k === Qt.Key_T && queryEmpty && todayRow.visible && ctrl) todayRow.open();
         else if (k === Qt.Key_Down) move(1);
         else if (k === Qt.Key_Up) move(-1);
-        else if (k === Qt.Key_Return || k === Qt.Key_Enter) {
-            if (selected && selectedRow && selectedRow.replying) return false;
-            if (selected) Notifs.openOrPreview(selected, !!(event.modifiers & Qt.ShiftModifier));
+        else if (k === Qt.Key_Return || k === Qt.Key_Enter || (k === Qt.Key_Space && queryEmpty && selected)) {
+            if (row && row.replying) return false;
+            if (selected && !event.isAutoRepeat) Notifs.openOrPreview(selected, !!(event.modifiers & Qt.ShiftModifier));
         }
-        else if (k === Qt.Key_P && queryEmpty && plain(event) && selected) Notifs.openOrPreview(selected, true);
-        else if (k >= Qt.Key_1 && k <= Qt.Key_3 && queryEmpty && plain(event) && selected && selectedActions().length > k - Qt.Key_1) {
-            Notifs.invokeAction(selected, selectedActions()[k - Qt.Key_1].id);
-        }
-        else if (k === Qt.Key_C && queryEmpty && plain(event) && selected) Notifs.copyItem(selected);
-        else if (k === Qt.Key_R && queryEmpty && plain(event) && selected && selectedRow && selectedRow.canReply && !selectedRow.replying) {
-            selectedRow.beginReply();
-        }
-        else if (k === Qt.Key_A && queryEmpty && plain(event) && selected && selectedRow && selectedRow.archiveAction) {
-            Notifs.invokeAction(selected, selectedRow.archiveAction.id);
-        }
-        // The selected row's buttons (Open, Read, Copy link, its actions, Reply), and snooze.
-        else if (k === Qt.Key_Space && queryEmpty && selected && selectedRow) { keyboard = true; if (!selectedRow.enterChips()) return false; }
-        else if (k === Qt.Key_S && queryEmpty && selected && selectedRow) { keyboard = true; selectedRow.toggleSnooze(); }
-        else if (k === Qt.Key_Z && (event.modifiers & Qt.ControlModifier) && Notifs.undoSurface === "center") Notifs.undoClear();
+        else if (k === Qt.Key_C && queryEmpty && ctrl && selected) Notifs.copyItem(selected);
+        else if (k === Qt.Key_R && queryEmpty && ctrl && row && row.canReply && !row.replying) row.beginReply();
+        else if (k === Qt.Key_S && queryEmpty && ctrl && row) { keyboard = true; row.toggleSnooze(); }
+        else if (k === Qt.Key_Z && ctrl && Notifs.undoSurface === "center") Notifs.undoClear();
         else if (k === Qt.Key_Delete && (event.modifiers & Qt.ShiftModifier)) clearSelectedGroup();
         else if (k === Qt.Key_Delete || (k === Qt.Key_Backspace && queryEmpty)) removeSelected();
-        else if (k === Qt.Key_Right && queryEmpty && selected) setExpanded(groupKeyOf(selected), true);
+        else if (k === Qt.Key_Right && queryEmpty && selected) stepIn();
         else if (k === Qt.Key_Left && queryEmpty && selected) setExpanded(groupKeyOf(selected), false);
         else if (k === Qt.Key_PageDown) move(5);
         else if (k === Qt.Key_PageUp) move(-5);
@@ -182,6 +172,14 @@ Item {
         else if (k === Qt.Key_End && queryEmpty) jump(visibleItems.length - 1);
         else return false;
         return true;
+    }
+
+    // →: a folded group opens; then the row's own buttons.
+    function stepIn() {
+        const key = groupKeyOf(selected), g = groups.find(x => x.key === key);
+        keyboard = true;
+        if (g && g.items.length > 1 && !isExpanded(key)) setExpanded(key, true);
+        else if (selectedRow) selectedRow.enterChips();
     }
 
     function removeSelected() {
@@ -192,9 +190,6 @@ Item {
         if (r && r.item === gone) r.remove();
         else Notifs.discard(gone, "center");
     }
-
-    function selectedActions() { return selectedRow && selectedRow.item === selected ? selectedRow.liveActions.filter(a => a.id !== "inline-reply") : []; }
-    function plain(event) { return !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)); }
 
     function stepOff(gone) {
         if (!selected || !gone.includes(selected)) return;

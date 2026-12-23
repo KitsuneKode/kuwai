@@ -48,7 +48,7 @@ def systemd_run(env=None):
     return shutil.which("systemd-run", path=env.get("PATH") or os.defpath)
 
 
-def service_argv(exe, unit, description, cmd, env=None, cwd=None, keep_env=KEPT_ENV):
+def service_argv(exe, unit, description, cmd, env=None, cwd=None, keep_env=KEPT_ENV, slice_name="app.slice"):
     env = os.environ if env is None else env
     argv = [
         exe,
@@ -57,7 +57,7 @@ def service_argv(exe, unit, description, cmd, env=None, cwd=None, keep_env=KEPT_
         "--quiet",
         "--expand-environment=no",
         f"--unit={unit}",
-        "--slice=app.slice",
+        f"--slice={slice_name}",
         f"--description={description}",
         "--property=Type=exec",
         "--property=StandardOutput=null",
@@ -87,11 +87,11 @@ def log(prefix, text):
     print(f"{prefix}: {text}", file=sys.stderr)
 
 
-def launch(unit, description, cmd, cwd=None, env=None, keep_env=KEPT_ENV, log_prefix="kuwai", timeout=10):
+def launch(unit, description, cmd, cwd=None, env=None, keep_env=KEPT_ENV, log_prefix="kuwai", timeout=10, slice_name="app.slice"):
     env = os.environ if env is None else env
     exe = systemd_run(env)
     if exe:
-        argv = service_argv(exe, unit, description, cmd, env=env, cwd=cwd, keep_env=keep_env)
+        argv = service_argv(exe, unit, description, cmd, env=env, cwd=cwd, keep_env=keep_env, slice_name=slice_name)
         try:
             done = subprocess.run(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                   stderr=subprocess.DEVNULL, timeout=timeout, check=False)
