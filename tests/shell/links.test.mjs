@@ -13,3 +13,13 @@ describe('links from outside the shell', () => {
   });
   test('the assistant uses the same check', () => { expect(turnSafeLink).toBe(safeLink); });
 });
+
+test("reject ambiguous links before handing them to another application", () => {
+  for (const link of ["https://", "https:///page", "https://?x", "https://host/\nnext", "mailto:",
+    "https://host/\u202eabc", "https://host\\page", "https://a b", ["https://host"]]) {
+    expect(safeLink(link)).toBe(false);
+    expect(webLink(link)).toBe("");
+  }
+  for (const link of ["https://[::1]:8000/p", "https://例.jp/空", "mailto:test@example.org?subject=hello%20world"])
+    expect(safeLink(link)).toBe(true);
+});

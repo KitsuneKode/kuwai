@@ -14,6 +14,7 @@ export function createBroker(clock = Date.now) {
     /** @type {ReturnType<typeof createRequest>[]} */
     const requests = [];
     const reasons = new Map();
+    let lastCheck = clock();
 
     function active() {
         return requests.find(r => r.status === "pending") || null;
@@ -32,6 +33,8 @@ export function createBroker(clock = Date.now) {
     }
 
     function expire(now = clock()) {
+        if (now < lastCheck) denyAll("timeout");
+        lastCheck = now;
         for (const r of requests.slice()) if (now >= r.expiresAt) remove(r.id, "timeout");
     }
 

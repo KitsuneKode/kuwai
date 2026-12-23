@@ -136,3 +136,33 @@ test("one delta replaces six compact reads on a 40-switch panel", () => {
     expect(delta.changed).toHaveLength(6);
     expect(JSON.stringify(delta).length).toBeLessThan(0.2 * steps.length * JSON.stringify(reg.snapshot()).length);
 });
+
+test("a clock rollback cancels pending and approved requests", () => {
+    let now = 20000;
+    const broker = createBroker(() => now);
+    const first = broker.submit(request).id;
+    const next = broker.submit(request).id;
+    now += 2000;
+    expect(broker.approve(first)).toBe(true);
+    now -= 1000;
+    expect(broker.consumeApproved(first)).toBeNull();
+    expect(broker.poll(next).error).toBe("timeout");
+    expect(broker.approve(broker.submit(request).id)).toBe(true);
+});
+
+test("direction and line controls are visible in approval text, with the original value used on approval", () => {
+    const reg = createRegistry();
+    let written;
+    const value = "visible\u202eabc\u2069\u2028next";
+    reg.register({ name: "Edit\u202eabc", ref: "edit", actions: ["set"],
+        confirm: "Apply\u2066?", request: v => { written = v; return true; } });
+    const steps = [{ ref: "edit", action: "set", value }];
+    const plan = reg.prepare(steps);
+    expect(plan.ok).toBe(true);
+    const [target] = plan.targets;
+    expect(target.summary).toContain("\\u202eabc\\u2069\\u2028next");
+    expect(target.target).toContain("\\u202e");
+    expect(target.confirmText).toContain("\\u2066");
+    expect(reg.act(steps, "agent", { approved: true, targets: plan.targets }).ok).toBe(true);
+    expect(written).toBe(value);
+});
