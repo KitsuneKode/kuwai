@@ -23,28 +23,12 @@ FocusScope {
     implicitHeight: Math.min(maxHeight, topH + Theme.s3 + body.implicitHeight)
     height: implicitHeight
     focus: true
-    activeFocusOnTab: true
     Accessible.role: Accessible.Grouping
     Accessible.name: PP.title(kind) + " details"
-    FocusRing { cornerRadius: Theme.r2 }
 
     Component.onCompleted: { PowerProbe.watch(); if (kind === "battery") Battery.readLimit(); }
     Component.onDestruction: PowerProbe.unwatch()
     onKindChanged: { flick.contentY = 0; if (kind === "battery") Battery.readLimit(); }
-
-    Keys.onPressed: e => {
-        Island.noteKey();
-        const plain = !(e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier | Qt.ShiftModifier));
-        if (!plain) return;
-        if (e.key >= Qt.Key_1 && e.key <= Qt.Key_3) {
-            const k = PP.kindAt(tv.kinds, e.key - Qt.Key_0);
-            if (k !== "" && k !== tv.kind) tv.picked(k);
-            e.accepted = true;
-        } else if (e.key === Qt.Key_Left) {
-            tv.leave();
-            e.accepted = true;
-        }
-    }
 
     Item {
         id: top
@@ -52,6 +36,7 @@ FocusScope {
         height: tv.topH
         Segmented {
             id: kindTabs
+            focus: true
             anchors.verticalCenter: parent.verticalCenter
             width: Math.min(implicitWidth, parent.width - status.width - Theme.s3)
             label: "Telemetry"

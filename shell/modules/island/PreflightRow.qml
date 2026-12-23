@@ -26,12 +26,10 @@ Rectangle {
     Behavior on implicitHeight { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.reflowMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeInOut } }
 
     Accessible.role: Accessible.Button
+    Accessible.onPressAction: pf.open = !pf.open
     Accessible.name: "Before you update: " + Preflight.summary(pf.notes)
     Accessible.description: pf.open ? "Expanded" : "Collapsed"
     activeFocusOnTab: true
-    Keys.onSpacePressed: pf.open = !pf.open
-    Keys.onReturnPressed: pf.open = !pf.open
-    Keys.onEnterPressed: pf.open = !pf.open
     FocusRing { cornerRadius: pf.radius }
 
     MouseArea {

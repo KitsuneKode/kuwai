@@ -42,6 +42,18 @@ FocusScope {
     height: implicitHeight
     focus: true
     activeFocusOnTab: true
+    readonly property bool onList: pv.Window.activeFocusItem === pv
+    function keyPlace() { return pv.keyboard && list.visible ? list.itemAtIndex(selIndex) : null; }
+    property ListKeys rowKeys: ListKeys {
+        count: pv.onList ? Ports.count : 0
+        current: pv.selIndex
+        lit: pv.keyboard
+        leaves: true
+        activate: false
+        recoverOnShrink: false
+        page: Math.max(1, Math.floor(list.height / pv.rowH) - 1)
+        onMoved: i => pv.moveTo(i)
+    }
     Accessible.role: Accessible.List
     Accessible.name: "Open ports"
     FocusRing { cornerRadius: Theme.r2 }
@@ -118,8 +130,9 @@ FocusScope {
     Keys.onPressed: e => {
         Island.noteKey();
         const plain = !(e.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier));
-        if (plain && Nav.navigates(e.key) && Ports.count > 0) moveTo(Nav.move(e.key, selIndex, Ports.count, { page: Math.max(1, Math.floor(list.height / pv.rowH) - 1) }));
-        else if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && plain && pv.Window.activeFocusItem === pv && selIndex >= 0) openSel();
+        if (rowKeys.handle(e)) { e.accepted = true; return; }
+        if (plain && !pv.onList && (Nav.direction(e.key) || Nav.activates(e.key))) return;
+        if (Nav.activates(e.key) && plain && selIndex >= 0) openSel();
         else if ((e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) && pv.phase === "ready" && selIndex >= 0) { if (!e.isAutoRepeat) act((e.modifiers & Qt.ShiftModifier) ? "force" : "stop"); }
         else if (e.key === Qt.Key_O && (e.modifiers & Qt.ControlModifier)) openSel();
         else if (e.key === Qt.Key_Escape && Ports.armedKey !== "") { letGo(); Ports.letGo(Ports.armedKey); }
@@ -192,7 +205,6 @@ FocusScope {
                 Accessible.description: Ports.sortKey === "port" ? (Ports.sortDir < 0 ? "sorted descending" : "sorted ascending") : ""
                 Accessible.onPressAction: Ports.chooseSort("port")
                 activeFocusOnTab: true
-                Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { Ports.chooseSort("port"); e.accepted = true; } }
                 FocusRing { cornerRadius: Theme.r1 }
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Ports.chooseSort("port") }
             }
@@ -211,7 +223,6 @@ FocusScope {
                 Accessible.description: Ports.sortKey === "cpu" ? (Ports.sortDir < 0 ? "sorted descending" : "sorted ascending") : ""
                 Accessible.onPressAction: Ports.chooseSort("cpu")
                 activeFocusOnTab: true
-                Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { Ports.chooseSort("cpu"); e.accepted = true; } }
                 FocusRing { cornerRadius: Theme.r1 }
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Ports.chooseSort("cpu") }
             }
@@ -227,7 +238,6 @@ FocusScope {
                 Accessible.description: Ports.sortKey === "memory" ? (Ports.sortDir < 0 ? "sorted descending" : "sorted ascending") : ""
                 Accessible.onPressAction: Ports.chooseSort("memory")
                 activeFocusOnTab: true
-                Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { Ports.chooseSort("memory"); e.accepted = true; } }
                 FocusRing { cornerRadius: Theme.r1 }
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: Ports.chooseSort("memory") }
             }
