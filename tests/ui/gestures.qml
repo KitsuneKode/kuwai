@@ -19,6 +19,7 @@ import qs.config
 import qs.services
 import qs.modules.lock
 import qs.modules.island
+import qs.modules.notifications
 
 ShellRoot {
     Window {
@@ -79,6 +80,42 @@ ShellRoot {
                 property var actions: []
                 property var notification: null
                 function toJson() { return ({ nid: nid, time: time, app: app, title: title, body: body, groupKey: groupKey }); }
+            }
+        }
+
+        Component {
+            id: toastNote
+            NotifItem { app: "Mail"; title: "Invoice 2041"; body: "Due Friday"; severity: "normal"; popup: true; expireMs: 0 }
+        }
+        Component {
+            id: toastHost
+            Item {
+                id: host
+                property var only
+                readonly property alias card: toast
+                x: 30; y: 330; z: 5
+                width: Theme.toastWidth; height: 200
+                QtObject {
+                    id: stackStub
+                    property var engaged: null
+                    property int focusedIdx: 0
+                    property bool interacting: false
+                    property var keyCard: null
+                    property bool pinnedOpen: false
+                    property int typing: 0
+                    property string typingOn: ""
+                }
+                QtObject {
+                    id: laneStub
+                    property bool expanded: false
+                    property bool open: false
+                    property bool keys: false
+                    property string name: "test"
+                    property real frontHeight: 90
+                    readonly property var live: host.only.flung || host.only.leaving ? [] : [host.only]
+                    function offsetOf(i) { return 0; }
+                }
+                NotifCard { id: toast; modelData: host.only; stack: stackStub; lane: laneStub }
             }
         }
 
@@ -236,6 +273,34 @@ ShellRoot {
                 for (let i = 1; i <= 4; i++) driver.mouseMove(scene.contentItem, ex, ey - 12 * i, 8, Qt.LeftButton);
                 driver.mouseRelease(scene.contentItem, ex, ey - 48, Qt.LeftButton);
                 if (fakeBar.lets !== 2 || fakeBar.lastV > -Theme.swipeFlick) { scene.fail("a flick up a panel's edge did not hand over its speed (" + fakeBar.lastV + " px/ms)"); return; }
+
+                Notifs.items = [];
+                const thrown = toastNote.createObject(scene);
+                const host = toastHost.createObject(scene.contentItem, { only: thrown });
+                driver.wait(500);
+                const ty = host.y + 40, tx = host.x + 200;
+                driver.mousePress(scene.contentItem, tx, ty, Qt.LeftButton);
+                for (let i = 1; i <= 4; i++) driver.mouseMove(scene.contentItem, tx + 20 * i, ty, 16, Qt.LeftButton);
+                if (!scene.near(host.card.swipeX, 80, 1)) { scene.fail("a held toast is not the pointer (80 px gave " + host.card.swipeX + ")"); return; }
+                driver.mouseRelease(scene.contentItem, tx + 80, ty, Qt.LeftButton);
+                if (still ? thrown.popup : !thrown.flung) { scene.fail("a toast let go past the distance did not leave"); return; }
+                if (!still) {
+                    driver.wait(24);
+                    const at = host.card.swipeX;
+                    if (at <= 80 || host.card.opacity >= 1) { scene.fail("a thrown toast is not in flight (" + at + ")"); return; }
+                    driver.mousePress(scene.contentItem, 440, ty, Qt.LeftButton);
+                    driver.mouseMove(scene.contentItem, 434, ty, 1, Qt.LeftButton);
+                    driver.mouseMove(scene.contentItem, 428, ty, 1, Qt.LeftButton);
+                    if (thrown.flung || !host.card.swiping || host.card.opacity < 1) { scene.fail("a toast caught mid-flight went on leaving"); return; }
+                    const held = host.card.swipeX;
+                    driver.mouseMove(scene.contentItem, 408, ty, 1, Qt.LeftButton);
+                    if (!scene.near(host.card.swipeX, held - 20, 1)) { scene.fail("a caught toast does not follow the pointer"); return; }
+                    for (let x = 400; x > 120; x -= 20) driver.mouseMove(scene.contentItem, x, ty, 8, Qt.LeftButton);
+                    driver.wait(180);
+                    driver.mouseRelease(scene.contentItem, 120, ty, Qt.LeftButton);
+                    driver.wait(600);
+                    if (thrown.flung || !scene.near(host.card.swipeX, 0, 1) || !thrown.popup) { scene.fail("a toast caught and brought back did not come home (" + host.card.swipeX + ")"); return; }
+                }
 
                 scene.contentItem.grabToImage(result => {
                     console.log(result.saveToFile("/out/gestures.png") ? "UI_SMOKE_CAPTURED" : "UI_SMOKE_FAILED: capture failed");

@@ -131,7 +131,7 @@ Item {
             }
             NotifSender {
                 anchors.verticalCenter: parent.verticalCenter
-                available: group.width - moreRow.width - Theme.sp(60)
+                available: group.width - (clearPill.opacity > 0 ? moreRow.width : lessPill.width) - Theme.sp(60)
                 elide: Text.ElideRight
                 sender: group.title
                 size: Theme.tBody
@@ -167,6 +167,7 @@ Item {
             spacing: Theme.s2
 
             Rectangle {
+                id: lessPill
                 visible: group.canFold && group.count > 1
                 height: Theme.sp(22); radius: height / 2
                 width: lessLabel.implicitWidth + Theme.sp(18)
@@ -195,6 +196,7 @@ Item {
                 Accessible.onPressAction: group.toggled()
             }
             Rectangle {
+                id: clearPill
                 opacity: headerHover.hovered || group.expanded || clearArea.activeFocus ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: Theme.colorMs } }
                 height: Theme.sp(22); radius: height / 2
