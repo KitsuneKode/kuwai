@@ -25,6 +25,7 @@ Singleton {
         { id: "keyboard", keys: "keyboard layout language input method ime fcitx ibus switch layouts typing function keys f7 f8 f10 fn", label: "Keyboard", glyph: "keyboard" },
         { id: "shortcuts", keys: "shortcuts keys keybindings keybinds hotkeys bind rebind chord change reset default super", label: "Shortcuts", glyph: "command" },
         { id: "pointer", keys: "mouse trackpad touchpad pointer speed acceleration natural scrolling tap to click scroll", label: "Mouse & Trackpad", glyph: "mouse" },
+        { id: "input", keys: "trackpad mouse keys gestures swipe pinch palm rejection tap drag scroll wheel notch thumb buttons hot corners mac command starter", label: "Trackpad, mouse & keys", glyph: "hand-swipe-right" },
         { id: "displays", keys: "displays screens monitors scale resolution refresh rate hz hidpi", label: "Displays", glyph: "monitor" },
         { id: "island", keys: "island style minimal hidden everything reveal approach proximity quick switch caffeine meetings record calls transcript voxtype", label: "Island Behaviour", glyph: "hand-tap" },
         { id: "dictation", keys: "dictation voice speech dictate microphone mic warm listen queue takes live words field preedit cleanup tidy offline studio learning corrections vocabulary speed delivered restart voxtype shuush", label: "Dictation", glyph: "microphone" },
@@ -38,7 +39,7 @@ Singleton {
         { id: "about", keys: "about restart version shell hardware cpu processor gpu graphics nvidia gsp displays ddc backup backups snapshot restore machine profile export secrets keys ssh security privacy suite apps install luciole file manager efibootmgr hyprsunset reaper shiori kura shuush palettes colours web app webapp webapps pwa site sites doctor diagnostics health check", label: "About", glyph: "info" }
     ]
     // The panel's page Components, in sections' order (SettingsPanel's Loader).
-    readonly property var pages: ({ accountPage: "account", barPage: "bar", clockPage: "clock", notifPage: "notifs", agentsPage: "agents", assistantPage: "assistant", appearancePage: "appearance", motionPage: "motion", keyboardPage: "keyboard", shortcutsPage: "shortcuts", pointerPage: "pointer", displaysPage: "displays", islandRestPage: "island", dictationPage: "dictation", soundPage: "sound", workspacesPage: "workspaces", powerPage: "power", saverPage: "saver", timePage: "time", clipboardPage: "clipboard", updatesPage: "updates", aboutPage: "about" })
+    readonly property var pages: ({ accountPage: "account", barPage: "bar", clockPage: "clock", notifPage: "notifs", agentsPage: "agents", assistantPage: "assistant", appearancePage: "appearance", motionPage: "motion", keyboardPage: "keyboard", shortcutsPage: "shortcuts", pointerPage: "pointer", inputPage: "input", displaysPage: "displays", islandRestPage: "island", dictationPage: "dictation", soundPage: "sound", workspacesPage: "workspaces", powerPage: "power", saverPage: "saver", timePage: "time", clipboardPage: "clipboard", updatesPage: "updates", aboutPage: "about" })
     readonly property var rows: Contract.rows(Settings.schema)
     // Rows and pages matching every word of q, best first:
     // [{ section, row: { label, detail, group } | null }] (the Settings search).
