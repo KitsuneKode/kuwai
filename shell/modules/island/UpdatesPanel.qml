@@ -199,7 +199,7 @@ FocusScope {
                 }
                 Label {
                     visible: text !== ""
-                    text: Updates.agents.trouble
+                    text: Updates.agents.trouble || (Updates.agents.unreachable ? "No connection to the agents’ release pages. The next check tries again." : "")
                     color: Theme.orange
                     width: parent.width
                     wrapMode: Text.Wrap

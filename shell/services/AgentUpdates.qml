@@ -10,6 +10,7 @@ Scope {
     property var announced: ({})
     property string applying: ""
     property string trouble: ""
+    readonly property bool unreachable: rows.length > 0 && rows.every(r => r.reached === false)
     readonly property bool busy: reader.running
     readonly property bool isolated: !!Quickshell.env("KUWAI_UI_COMPILE") || !!Quickshell.env("KUWAI_SANDBOX_SESSION")
     readonly property var available: rows.filter(r => r.ready)

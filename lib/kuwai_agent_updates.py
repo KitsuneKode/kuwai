@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import re
+import signal
 import subprocess
 import tempfile
 import time
@@ -13,6 +14,16 @@ from kuwai_agent_storage import running_agents
 
 VERSION = re.compile(r"(?<![\d.])v?(\d{1,6}\.\d{1,6}\.\d{1,6}(?:-R\d{1,8}\.\d{1,6})?)")
 DAY = 86400
+RETRY = 1800
+LIMIT = 180
+REASONS = (
+    (r"could not resolve|enotfound|eai_again|network is unreachable|econnrefused|connection (?:refused|reset|timed out)|etimedout|offline",
+     "There was no connection."),
+    (r"no space left|enospc|disk quota", "There wasn’t enough disk space."),
+    (r"permission denied|eacces|eperm|read-only file system", "It isn’t allowed to change its own files."),
+    (r"checksum|signature|integrity", "The download didn’t match its checksum."),
+    (r"\b(?:403|404|429|50[0-4])\b", "The download site refused it."),
+)
 
 
 def numbers(v):
@@ -121,18 +132,42 @@ def write(path, data):
 
 
 def daily(path, apps, now):
+    """The newest release of each agent, asked once a day; half an hour later when no site answered at all."""
+    old = {"checked": None, "latest": {}, "reached": True}
     try:
         doc = json.loads(path.read_text())
-        if now - doc["checked"] < DAY and isinstance(doc["latest"], dict):
-            return doc["latest"]
+        if isinstance(doc["latest"], dict):
+            old = {"checked": float(doc["checked"]), "latest": doc["latest"], "reached": doc.get("reached") is not False}
     except (ValueError, TypeError, OSError, KeyError):
         pass
-    doc = {"checked": now, "latest": {}}
+    if old["checked"] is not None and 0 <= now - old["checked"] < (DAY if old["reached"] else RETRY):
+        return old["latest"], old["reached"]
+    doc = {"checked": now, "latest": dict(old["latest"]), "reached": False}
     write(path, doc)
     for agent, _, _ in apps:
-        doc["latest"][agent["id"]] = newest(agent["release"])
+        got = newest(agent["release"])
+        doc["reached"] = doc["reached"] or bool(got)
+        doc["latest"][agent["id"]] = got or doc["latest"].get(agent["id"], "")
         write(path, doc)
-    return doc["latest"]
+    return doc["latest"], doc["reached"] or not apps
+
+
+def reason(said):
+    return next((words for pattern, words in REASONS if re.search(pattern, said, re.I)), "")
+
+
+def run_updater(argv, home):
+    """The updater's exit code and the end of what it said. On a time-out everything it started stops with it."""
+    with tempfile.TemporaryFile() as said:
+        proc = subprocess.Popen(argv, cwd=home, stdin=subprocess.DEVNULL, stdout=said, stderr=said, start_new_session=True)
+        try:
+            code = proc.wait(LIMIT)
+        except subprocess.TimeoutExpired:
+            os.killpg(proc.pid, signal.SIGKILL)
+            proc.wait()
+            raise
+        said.seek(max(0, said.seek(0, os.SEEK_END) - 8192))
+        return code, said.read().decode(errors="replace")
 
 
 def apply(agent, exe, home, ids, current, latest, argv):
@@ -140,14 +175,14 @@ def apply(agent, exe, home, ids, current, latest, argv):
     if busy is None or busy.intersection(ids):
         return current, "Close the agent before updating."
     try:
-        result = subprocess.run(argv, timeout=180, cwd=home, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        code, said = run_updater(argv, home)
     except subprocess.TimeoutExpired:
         return current, "The update took too long. Check again."
     except OSError:
         return current, "The updater couldn’t start."
     actual, _, _ = installation(agent, exe, home, latest)
-    if result.returncode:
-        return actual, "The updater stopped before finishing."
+    if code:
+        return actual, " ".join(["The updater stopped before finishing.", reason(said)]).strip()
     if not actual or numbers(actual) < numbers(latest):
         return actual, "The new version couldn’t be verified."
     return actual, "Updated."
@@ -158,7 +193,7 @@ def scan(root, home, requested="", now=None):
     with (root / "agents.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         apps = list(installations(home))
-        releases = daily(root / "agent-releases.json", apps, time.time() if now is None else now)
+        releases, reached = daily(root / "agent-releases.json", apps, time.time() if now is None else now)
         rows = []
         for agent, exe, ids in apps:
             name = agent["id"]
@@ -175,7 +210,7 @@ def scan(root, home, requested="", now=None):
                 current, note = apply(agent, exe, home, ids, current, latest, argv)
             ready = bool(current and latest and numbers(current) < numbers(latest))
             rows.append(dict(id=name, ids=ids, name=agent["product"], current=current, latest=latest, source=source,
-                             ready=ready, canUpdate=bool(argv and ready), note=note))
+                             ready=ready, canUpdate=bool(argv and ready), note=note, reached=reached))
         busy = running_agents()
         for row in rows:
             row["busy"] = busy is None or bool(busy.intersection(row["ids"]))
