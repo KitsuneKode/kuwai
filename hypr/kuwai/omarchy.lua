@@ -1,6 +1,6 @@
 local K = require("kuwai.core")
 
-local M = { active = K.platform == "omarchy", loaded_base = false, user_overrides = {} }
+local M = { active = K.platform == "omarchy", loaded_base = false, user_overrides = {}, spare = {} }
 if not M.active then
 	return M
 end
@@ -152,6 +152,79 @@ local function load_file(name)
 	end
 end
 
+local function bind_as_ours(bind, keys, action, opts)
+	local ours = {}
+	for k, v in pairs(opts) do
+		ours[k] = v
+	end
+	ours.description = nil
+	local wrapper = hl.bind
+	hl.bind = bind
+	local made = K.bind(keys, opts.description, action, ours)
+	hl.bind = wrapper
+	return made
+end
+
+local SPARE = {
+	{ "media" },
+	{ "clipboard", "SUPER + CTRL + V" },
+	{
+		"utilities",
+		"SUPER + SPACE", "SUPER + ALT + SPACE", "SUPER + K", "XF86PowerOff", "SUPER + CTRL + L",
+		"SUPER + CTRL + E", "SUPER + CTRL + C", "SUPER + CTRL + O", "SUPER + CTRL + H", "SUPER + CTRL + W",
+		"SUPER + SHIFT + CTRL + SPACE", "SUPER + CTRL + B", "SUPER + CTRL + D", "SUPER + CTRL + ALT + D", "SUPER + CTRL + X",
+		"SUPER + CTRL + R", "SUPER + SHIFT + CTRL + R", "SUPER + SHIFT + ALT + comma", "SUPER + CTRL + ALT + comma",
+		"SUPER + CTRL + ALT + T", "SUPER + CTRL + ALT + B", "SUPER + CTRL + PRINT", "ALT + PRINT",
+	},
+	{ "applications" },
+}
+
+local function own_choices()
+	local text = "\n" .. (K.read(K.config_home .. "/kuwai/omarchy-hyprland.lua.bak") or "")
+	local function off(name)
+		return text:find("\n%s*" .. name .. "%s*=%s*false") ~= nil
+	end
+	if off("omarchy_preinstalled_bindings") then
+		_G.omarchy_preinstalled_bindings = false
+	end
+	return off("omarchy_default_bindings")
+end
+
+local function load_spare_keys()
+	if not M.loaded_base or own_choices() then
+		return
+	end
+	local bind, unbind, on = hl.bind, hl.unbind, hl.on
+	local inert = { set_enabled = function() end, remove = function() end }
+	local wanted
+	hl.on, hl.unbind = function() end, function() end
+	hl.bind = function(keys, action, opts)
+		opts = opts or {}
+		local taken = K.binds[K.bind_id(keys)] or K.binds[K.bind_id(keys, true)]
+		if taken or (opts.description or "") == "" or (wanted and not wanted[K.chord(keys)]) then
+			return inert
+		end
+		M.spare[#M.spare + 1] = keys
+		return bind_as_ours(bind, keys, action, opts) or inert
+	end
+	K.group("Omarchy")
+	for _, set in ipairs(SPARE) do
+		wanted = #set > 1 and {} or nil
+		for i = 2, #set do
+			wanted[K.chord(set[i])] = true
+		end
+		local name = "default.hypr.bindings." .. set[1]
+		if package.searchpath(name, package.path) then
+			local ok, err = pcall(require, name)
+			if not ok then
+				K.err(name .. ": " .. tostring(err))
+			end
+		end
+	end
+	K.group(nil)
+	hl.bind, hl.unbind, hl.on = bind, unbind, on
+end
+
 local function with_user_keys(load)
 	local bind, unbind, define = hl.bind, hl.unbind, hl.define_submap
 	local cleared, inside = {}, false
@@ -189,16 +262,7 @@ local function with_user_keys(load)
 		if K.binds[K.bind_id(keys, opts.release)] then
 			return bind(keys, action, opts)
 		end
-		local ours = {}
-		for k, v in pairs(opts) do
-			ours[k] = v
-		end
-		ours.description = nil
-		local wrapper = hl.bind
-		hl.bind = bind
-		local made = K.bind(keys, opts.description, action, ours)
-		hl.bind = wrapper
-		return made
+		return bind_as_ours(bind, keys, action, opts)
 	end
 	K.group("Launch|Yours")
 	local ok, err = pcall(load)
@@ -269,6 +333,7 @@ end
 function M.load_user_overrides()
 	load_file("monitors.lua")
 	load_screens()
+	load_spare_keys()
 	with_user_keys(function()
 		load_file("input.lua")
 		load_devices()

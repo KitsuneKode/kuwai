@@ -5,11 +5,15 @@ shell never runs: kuwai keeps the island, notifications, lock, sleep, idle and
 the polkit prompt, all with kuwai's own UI. Omarchy keeps the packages,
 updates, boot, login screen and system tuning.
 
+Checked against Omarchy **4.6.2** (22 December 2026) by reading its source,
+with tests that build its folder layout, and by loading its real Hyprland files
+through `Hyprland --verify-config`. The last run in a virtual machine was on
+4.6.0rc1 ([below](#what-stage-1-showed-2026-11-30)); nothing newer has been run live.
+
 ## Before switching
 
 1. Run `Hyprland --version` in your existing Omarchy session. The overlay
-   requires 0.57 or newer. The [VM trial](#what-stage-1-showed-2026-11-30)
-   used 4.6.0rc1, not 4.5.0. Don't change release channels just to try it.
+   requires 0.57 or newer, which Omarchy ships since 4.6.0; 4.5.0 is too old.
 2. Back up your own Hyprland configuration and hooks. Check that
    `OMARCHY_PATH` is set and `/usr/share/omarchy/default/hypr/bootstrap.lua`
    exists. If either is missing the installer selects the Arch path instead.
@@ -19,11 +23,51 @@ updates, boot, login screen and system tuning.
    pass `--dry-run` to the setup wrapper: it can install the system copy first.
 4. Log in again. Expect **one** shell and lock owner. Run `kuwai check`,
    open Settings with `Super+Ctrl+I` (`Super+,` opens Emoji) and review Keyboard Shortcuts and Power & Idle.
-   The overlay follows theme colours. It does not merge your personal
-   shortcuts, panel layout or autostart commands.
+   [What you keep, and what is different](#what-you-keep-and-what-is-different)
+   says what comes along.
 5. To return to stock, use `./install.sh --uninstall` from the matching
    release and log in again. Packages installed with `--deps` remain.
    Preserve edits made after installation separately before rolling back.
+
+## What you keep, and what is different
+
+Kept:
+
+- **Your files.** `monitors.lua`, `input.lua`, `bindings.lua`, `looknfeel.lua` and
+  `autostart.lua` in `~/.config/hypr` load as before. A file with a mistake is named
+  in a notification, and the others still load. kuwai's own `user.lua` loads last and wins.
+- **Your keys.** A key you bind or unbind in `bindings.lua` replaces kuwai's and is on the
+  shortcuts sheet under Launch.
+- **56 of Omarchy's stock keys**, the ones kuwai leaves free: `Super+Space` (Search in place of
+  the menu), `Super+K` (shortcuts), `Super+Ctrl+L` (lock), `Super+Ctrl+V` (clipboard),
+  `Super+Ctrl+B`/`D`/`X` (Bluetooth, displays, agents), the power key, the app keys and
+  the fine volume and brightness steps. They are on the sheet under Omarchy. If your
+  `hyprland.lua` turned default or app keys off, they stay off.
+- **Display choices** made in Omarchy's display panel, and a touchpad or touchscreen you switched off.
+  A scale or rate chosen in kuwai wins.
+- **Themes.** `omarchy theme set` recolours kuwai.
+- **Commands.** `omarchy update`, `omarchy menu`, `omarchy system lock` and `omarchy restart shell`
+  reach kuwai.
+
+Different:
+
+- **Keys kuwai already uses.** The ones you will notice: `Super+W` floats a window (`Super+Q`
+  closes), `Super+C`/`V`/`X` are Editor, Clipboard and resize rather than copy, paste and
+  cut, `Super+T` is a terminal, `Super+L` locks, `Super+Escape` jumps to what needs
+  you, and `Super+Shift+F` maximises. Put `o.rebind(...)` in `bindings.lua` to have yours back.
+- **The Omarchy menu is Search.** Its Install, Remove, Setup and Style pages have no page in
+  kuwai; use the `omarchy` command in a terminal. Pickers that Omarchy's scripts open
+  in its menu (`omarchy menu select`, `file`, `input`, `images`) stop with an error.
+- **The top bar, its plugins, the dock and `shell.json`** belong to Omarchy's shell and do nothing.
+  So do the bar, gap, corner and glass switches, and the saved layout of a workspace.
+- **A theme brings its colours, not its wallpapers** or its `hyprland.lua` borders.
+- **A line you added to `hyprland.lua` itself** is not read. The file is kept as
+  `~/.config/kuwai/omarchy-hyprland.lua.bak`; move the line to
+  `~/.config/kuwai/hypr/user.lua`.
+- **Clicking an Omarchy notification** opens a web link, the manual or About. Anything else,
+  such as "migrations are waiting", has to be started by hand (`omarchy migrate`).
+- **`omarchy shell …`** talks to Omarchy's own shell and says it isn't running. `omarchy-shell …`
+  in the session reaches kuwai.
 
 ## The seam
 
@@ -51,7 +95,10 @@ All Omarchy-specific code lives in the adapter:
 - `hypr/kuwai/omarchy.lua`: Hyprland. On Omarchy it sets `omarchy_default_bindings`
   and `omarchy_default_gestures` to `false`, so Omarchy's own binds and its 3/4-finger
   gestures never load on top of kuwai's (Hyprland rejects a second gesture on the same
-  fingers). It also sets `GSK_RENDERER=gl` on NVIDIA machines unless you set it yourself.
+  fingers). Then it reads the user's files, saved displays and switched-off touch devices, and binds the stock keys
+  kuwai leaves free. Omarchy's `monitor-workspaces.lua` loads without its event handlers: kuwai also gives each
+  screen its own ten workspaces, and two managers would move the same windows. `o.workspaces` goes to kuwai's.
+  A bind to one of Omarchy's global shortcuts (`{ menu = … }`, `{ panel = … }`, `{ ipc = … }`) runs the matching command. It also sets `GSK_RENDERER=gl` on NVIDIA machines unless you set it yourself.
   `hypr/kuwai/gpu.lua` stays in charge of `AQ_DRM_DEVICES`, VA-API and GLX: Omarchy's
   `nvidia.lua` decides by `boot_vga`, which is wrong on a hybrid laptop whose external
   monitor is wired to the NVIDIA card.
@@ -62,11 +109,11 @@ All Omarchy-specific code lives in the adapter:
     file and its folder are watched.
   - **Notification hints.** `omarchy-exec-argv` is what a click runs. `omarchy-actions`
     gives up to three buttons, and the first one is also the click. `omarchy-glyph` is the
-    status glyph. A command is a JSON argv: at most 32 words, no NUL, no leading dash,
-    and the program is an `omarchy-*` command or `xdg-open`. It runs as words through
+    status glyph. A command is a JSON argv, and only three are accepted: `omarchy-launch-about`,
+    `omarchy-launch-manual`, and `xdg-open` with one web or mail link. It runs as words through
     `Apps.run` and never through a shell. kuwai is stricter than Omarchy here: any program
     on the session bus can set these hints (a Flatpak app that may send notifications
-    included), so a click can only start Omarchy's own commands.
+    included), so a click never starts a command that changes something.
   - **Lock PAM.** When `/etc/pam.d/omarchy-lock-password` exists, the lock checks
     passwords with it, and fingerprints with `omarchy-lock-fingerprint` when that file
     exists. Omarchy's fingerprint setup writes those files and never touches
@@ -74,6 +121,10 @@ All Omarchy-specific code lives in the adapter:
     and checks the password. On Arch both stay `login`, as before.
 - `lib/omarchy.sh`: helpers. `omarchy.sh update STATUS` runs `omarchy update` in a
   terminal in its own unit in `app.slice`, waits for it to finish and returns its exit status.
+  It also installs three stand-ins in the stable checkout's `bin/compat`, which comes before `/usr/bin` in the session:
+  `omarchy-launch-shell` and `omarchy-restart-shell` start kuwai (never while locked), and `omarchy-shell`
+  (`lib/omarchy-bin/`) answers the calls Omarchy's scripts make. When kuwai isn't running it hands over to the real one.
+  `--uninstall` removes them.
 - `lib/look/omarchy.py`: reads `colors.toml` (the existing `kuwai-look import-omarchy`) and
   `follow()`, which brings Omarchy's current theme into kuwai (see below).
 
@@ -82,7 +133,7 @@ The branches outside the adapter are each one line behind the seam:
 | Branch | On Arch | On Omarchy |
 |---|---|---|
 | `hypr/kuwai/startup.lua`, `greeter/sync` | the login screen is kept in sync | skipped: Omarchy's greetd and splash own the login |
-| `kuwai-look follow-omarchy` | does nothing (`skipped: platform`, exit 1) | brings in `~/.config/omarchy/current/theme/colors.toml` as the `omarchy-current` theme and applies it; the wallpaper stays kuwai's |
+| `kuwai-look follow-omarchy` | does nothing (`skipped: platform`, exit 1) | brings in `~/.local/state/omarchy/current/theme/colors.toml` (`~/.config/omarchy/current/theme/` before 4.6) as the `omarchy-current` theme and applies it; the wallpaper stays kuwai's |
 | `Idle.qml` | unchanged | also holds for Omarchy's stay-awake |
 | `NotifAdapters` / `Notifs` | unchanged | understands the hints above |
 | `kuwai-update run --repo` | `pacman -Syu` through `kuwai-update-root`, as before | Arch packages go through `omarchy update` (snapshot, migrations, its pacman guard); kuwai still reviews the AUR diffs and installs the builds with `pacman -U` |
@@ -152,10 +203,10 @@ Comments and docs are not counted.
   next to `lock state`. This is the contract `omarchy-restart-shell` expects from a shell
   provider.
 
-## Stage 1: what the VM will prove
+## Stage 1: what the VM had to prove
 
-Stage 1 runs in a QEMU/KVM VM on `~/Depot/vms/omarchy/` with a thin overlay repo
-(`omarchy dev link`), never on this laptop. It must show:
+Stage 1 ran in a QEMU/KVM VM, never on this laptop. That VM is gone, so a newer
+release needs a new one. It must show:
 
 1. One GPU Quickshell (`kuwai-shell`), the software `kuwai-auth`, and no `omarchy-shell`,
    including during and after `omarchy update` (which restarts the shell twice).
@@ -164,7 +215,7 @@ Stage 1 runs in a QEMU/KVM VM on `~/Depot/vms/omarchy/` with a thin overlay repo
 3. `omarchy update` end to end: a snapshot, migrations, kuwai restarted rather than
    Omarchy's shell, the AUR handled only by `kuwai-update`, and the stay-awake respected.
 4. A theme change in Omarchy recolours kuwai once, with no loop.
-5. Notifications from `omarchy-notification-send --exec/--action/-g` behave as in the table above.
+5. Notifications from `omarchy-notification-send --exec/--action/-g` behave as described above.
 6. The lock with `omarchy-lock-password` and `omarchy-lock-fingerprint` (a virtual fprint
    device, or the password path only).
 7. Snapper rollback across a kuwai upgrade is caught by `kuwai doctor`, and undoing the
@@ -172,9 +223,9 @@ Stage 1 runs in a QEMU/KVM VM on `~/Depot/vms/omarchy/` with a thin overlay repo
 
 ### What stage 1 showed (2026-11-30)
 
-The VM was `~/Depot/vm/omarchy-stage1/`: the official Omarchy 4.5.0 ISO, 2.75 GiB, 4 cores,
+The VM: the official Omarchy 4.5.0 ISO, 2.75 GiB, 4 cores,
 std VGA (no render node, so Quickshell drew into shared memory), LUKS and Limine as the
-installer makes them. Evidence (logs, screenshots, the memory samples) sits in `evidence/` beside the disks.
+installer makes them.
 
 - **Hyprland version.** Omarchy stable (4.5.0) ships Hyprland 0.56.2, which kuwai refuses.
   `omarchy-channel-set rc` (4.6.0rc1, Hyprland 0.57.2) was the way in; everything below ran on rc.
@@ -199,7 +250,8 @@ installer makes them. Evidence (logs, screenshots, the memory samples) sits in `
   Omarchy's prompt stopped kuwai-update (Omarchy itself exits 0 there; the confirm shim reports it).
   Installing the helper added no kuwai pacman guard beside `00-omarchy-update-guard.hook`.
   An AUR package was reviewed, approved, built with paru (installed with yay first) and installed.
-- **Notifications.** `omarchy-notification-send --exec` and the first `--action` run on a click;
+- **Notifications.** `omarchy-notification-send --exec` and the first `--action` run on a click (then any
+  `omarchy-*` command; since 15 December only the three above);
   `touch`, `sh -c`, a path and a hostile action are refused. Omarchy sends at urgency low by
   default, which kuwai files without a popup.
 - **Stay awake.** With the file present nothing dimmed or locked; removed, the lock came on time.

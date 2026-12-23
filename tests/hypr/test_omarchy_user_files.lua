@@ -31,6 +31,20 @@ o.workspaces = { workspace_id = function() return 99 end, focus = function() err
 return o.workspaces
 ]])
 put("omarchy/default/hypr/disabled-input-device.lua", 'return function(kind) hl.device({ name = kind, enabled = false }) end\n')
+put("omarchy/default/hypr/bindings/utilities.lua", [[
+o.bind("SUPER + CTRL + L", "Lock system", "omarchy-system-lock")
+o.bind("SUPER + SPACE", "Omarchy menu", { menu = "root" })
+o.bind("SUPER + W", "Not kuwai's", "x")
+o.bind("SUPER + SHIFT + SPACE", "Toggle top bar", "omarchy-toggle-bar")
+o.bind("switch:on:Lid Switch", nil, "omarchy-system-lid-close", { locked = true })
+hl.on("layer.opened", function() error("no picker keys") end)
+hl.bind("RETURN", hl.dsp.exec_cmd("x")):set_enabled(false)
+]])
+put("omarchy/default/hypr/bindings/applications.lua", [[
+o.bind("SUPER + SHIFT + Q", "Calculator", "omacalc")
+if _G.omarchy_preinstalled_bindings ~= false then o.bind("SUPER + SHIFT + D", "Docker", "docker") end
+]])
+put("cfg/kuwai/omarchy-hyprland.lua.bak", "-- omarchy_default_bindings = false\nomarchy_preinstalled_bindings = false\n")
 put("cfg/hypr/monitors.lua", 'hl.monitor({ output = "DP-9", mode = "preferred" })\n')
 put("cfg/hypr/bindings.lua", [[
 o.bind("SUPER + T", "Notes", "my-notes")
@@ -116,6 +130,13 @@ assert(press("SUPER + W") == "close", "every other key stays")
 assert(#bound("mouse:274") == 2, "a bind for one device sits beside kuwai's")
 assert(K.palette_index[K.bind_id("SUPER + T")].text == "Notes", "the user's key is on the shortcuts sheet")
 assert(#K.conflicts == 0, table.concat(K.conflicts, "\n"))
+
+assert(press("SUPER + CTRL + L") == "omarchy-system-lock", "a stock key kuwai leaves free keeps working")
+assert(press("SUPER + SHIFT + Q") == "omacalc")
+assert(#bound("SUPER + SHIFT + D") == 0, "app keys the user had switched off stay off")
+assert(#bound("SUPER + SHIFT + SPACE") == 0 and #bound("switch:on:Lid Switch") == 0 and #bound("RETURN") == 0, "a key with nothing to act on stays unbound")
+assert(table.concat(M.spare, " ") == "SUPER + CTRL + L SUPER + SHIFT + Q", table.concat(M.spare, " "))
+for _, h in ipairs(handlers) do assert(h.name ~= "layer.opened") end
 
 assert(#K.errors == 1 and K.errors[1]:find("hypr/looknfeel.lua", 1, true) and K.errors[1]:find("a typo", 1, true), "a broken file is named")
 assert(table.concat(M.user_overrides, " ") == "monitors.lua displays bindings.lua autostart.lua", table.concat(M.user_overrides, " "))
