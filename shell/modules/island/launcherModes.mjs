@@ -358,6 +358,30 @@ export function keyRows(rows) {
     return withKeys(rows, rowKeyOf);
 }
 
+/** @param {any} r @returns {string} */
+function slotOf(r) {
+    if (!r || r.kind === "kura" || commitOf(r) === "hold") return rowKeyOf(r);
+    return r.kind === "header" || r.kind === "tips" || r.kind === "dock" ? r.kind : r.card ? "card" : "row";
+}
+
+/** @param {any[]} rows @returns {any[]} */
+export function slotRows(rows) {
+    return withKeys(rows, slotOf);
+}
+
+/** @param {string} q @param {any[]} rows @returns {any} */
+export function topHit(q, rows) {
+    let top = null, exact = false;
+    for (const row of rows) {
+        const match = (row.kind === "app" || row.kind === "action") && row.name.toLowerCase() === q;
+        if (!top || (match !== exact ? match : row.rank > top.rank)) {
+            top = row;
+            exact = match;
+        }
+    }
+    return top;
+}
+
 /** @param {any[]} apps @param {string[]} pins @param {(id:string)=>number} score */
 export function topApps(apps, pins, score) {
     const positions = new Map(Array.from(new Set(pins)).map((id,i) => [id, i]));

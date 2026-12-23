@@ -7,7 +7,7 @@ import * as Modes from "../../shell/modules/island/launcherModes.mjs";
 const panel = "shell/modules/island/LauncherPanel.qml";
 
 test("exact actions beat partial application names without letting a window title take priority", () => {
-    const { topHit } = functions(panel, ["topHit"], {});
+    const { topHit } = Modes;
     const qt = { kind: "app", name: "Qt5 Settings", rank: 370 };
     const settings = { kind: "action", name: "Settings", rank: 320 };
     const window = { kind: "window", name: "Settings", rank: 330 };

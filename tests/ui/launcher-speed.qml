@@ -12,6 +12,8 @@ ShellRoot {
         color: Theme.glassSolid
         property var opens: []
         property var keys: []
+        property var counts: []
+        property int passes: 0
         property var frames: []
         property int round: 0
         property int at: 0
@@ -27,6 +29,7 @@ ShellRoot {
             waiting = "";
             next.restart();
         }
+        function passed() { passes++; }
         function field(it) {
             for (const c of it.children) {
                 if (c instanceof TextInput) return c;
@@ -61,14 +64,19 @@ ShellRoot {
                 if (view.at < view.words.length * 7) {
                     const f = view.field(loader.item);
                     view.t0 = Date.now();
+                    loader.item.plainResultsChanged.connect(view.passed);
                     f.text = view.words[view.at % view.words.length];
+                    loader.item.plainResultsChanged.disconnect(view.passed);
                     const took = Date.now() - view.t0;
                     if (view.at >= view.words.length) view.keys.push(took);
+                    view.counts[view.at % view.words.length] = loader.item.results.length;
                     view.at++;
                     view.waiting = "key";
                     view.requestUpdate();
                     return;
                 }
+                console.log("SPEED found " + view.words.map((w, i) => (w || "clear") + " " + view.counts[i]).join(", "));
+                console.log("SPEED passes " + (view.passes / view.at).toFixed(2));
                 view.report("open", view.opens, 1);
                 view.report("keystroke", view.keys, view.words.length);
                 view.report("frame", view.frames, view.words.length);

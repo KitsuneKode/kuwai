@@ -5,7 +5,9 @@
 
 Nothing reaches the session: its own X server, bus, home and process space.
 "best" is the quickest of each word's repeats, averaged: the figure to compare
-on a busy machine.
+on a busy machine. "found" is how many rows each word found and "passes" how
+many times one key ran the search: a quick run that finds nothing, or a search
+that runs twice, shows there.
 """
 import argparse
 import os
@@ -62,7 +64,8 @@ def main():
             return 1
         for name, *values in found:
             seen.setdefault(name, []).append([float(v) for v in values])
-        print(re.search(r"SPEED rows.*", log).group(0))
+        for line in ("rows", "found", "passes"):
+            print(re.search(rf"SPEED {line}.*", log).group(0))
     for name, values in seen.items():
         median, p90, mean = (statistics.median(v[i] for v in values) for i in range(3))
         best = min(v[3] for v in values)

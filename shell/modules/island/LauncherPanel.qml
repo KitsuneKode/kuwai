@@ -325,8 +325,16 @@ FocusScope {
                      wsName: ws ? "workspace " + Windows.workspaceLabel(ws.id) : "" };
         });
     }
-    readonly property var results: Modes.keyRows(plainResults)
-    readonly property var plainResults: {
+    readonly property var results: mode === "search" ? Modes.slotRows(plainResults) : Modes.keyRows(plainResults)
+    property bool settling: false
+    readonly property var held: ({ rows: [] })
+    readonly property var plainResults: settling ? held.rows : (held.rows = findRows())
+    function ask(text) {
+        settling = true;
+        query = text;
+        settling = false;
+    }
+    function findRows() {
         if (todoMode) return todos.rows;
         const q = query.trim().toLowerCase();
         const out = [];
@@ -481,7 +489,7 @@ FocusScope {
         if (noteText) section("Note", [{ kind: "note", name: "Note “" + noteText + "”", sub: "Added to " + Notes.file.replace(Quickshell.env("HOME"), "~"), glyph: "\u{f0219}", text: noteText }]);
         if (pomoRow) section("Focus", [{ kind: "pomo", name: Timers.pomo ? "Stop the pomodoro" : "Start a pomodoro", sub: "25 min work · 5 min break · ×4, then 15", glyph: "\u{f13ab}" }]);
         const topTarget = LK.targetOf(named);
-        const top = topTarget ? all.find(r => LK.targetOf(r) === topTarget) || named : topHit(q, all);
+        const top = topTarget ? all.find(r => LK.targetOf(r) === topTarget) || named : Modes.topHit(q, all);
         if (top) section("Top hit", [top]);
         if (!resume && q.length >= 2) section("Tasks", tasks.filter(t => Modes.commandMatch(q, t.name, t.sub, t.also)).slice(0, 4));
         section("Applications", by(appsHit).filter(r => r !== top).slice(0, 8));
@@ -499,17 +507,6 @@ FocusScope {
         if (!calcRow && !timerRow && !remindRow && !alarmRow && !noteText && !pomoRow && !appsHit.length && !Modes.isChord(q) && /^[\w.+-]{2,}$/.test(query.trim())) section("Install", [{ kind: "findpkg", name: "Find “" + query.trim() + "” to install", sub: "Arch, AUR and Flatpak", glyph: "\u{f03d7}" }]);
         if (!calcRow && !timerRow && !remindRow && !alarmRow && !noteText && !pomoRow && webHit) section("Web", [{ kind: "web", name: webHit.title, sub: webHit.label, url: webHit.url, glyph: "\u{f059f}" }]);
         return out;
-    }
-    function topHit(q, rows) {
-        let top = null, exact = false;
-        for (const row of rows) {
-            const match = (row.kind === "app" || row.kind === "action") && row.name.toLowerCase() === q;
-            if (!top || (match !== exact ? match : row.rank > top.rank)) {
-                top = row;
-                exact = match;
-            }
-        }
-        return top;
     }
     readonly property var commandBrowser: ({ kind: "mode", name: "Browse commands", sub: "Type > for actions and settings", glyph: ">", prefix: ">" })
     function jumpRow(j) { return { kind: "setting", name: j.name, sub: j.sub, glyph: j.glyph, page: j.page }; }
@@ -734,7 +731,7 @@ FocusScope {
             onTextChanged: {
                 if (launcher.mode === "vault" && !text.startsWith("pw ") && text !== "pw") text = "";
                 if (text.startsWith("pw ") && Vault.blocked && text.length > 3) text = "pw ";
-                launcher.query = text;
+                launcher.ask(text);
             }
             Component.onCompleted: launcher.arrive()
             Keys.onPressed: event => {
