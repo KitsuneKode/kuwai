@@ -1,5 +1,5 @@
 import { startAgent } from "./agent";
-import { all, pick } from "./dom";
+import { all, pick, root } from "./dom";
 import { startDay } from "./day";
 import { startDrop } from "./drop";
 import { contains, hide, isOpen, show, startIsland } from "./island";
@@ -11,15 +11,26 @@ import { startWindows } from "./snap";
 import { soundOn } from "./sound";
 import { playing, startStone } from "./stone";
 
+function near(where: string, act: () => void) {
+  const eye = new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) return;
+    eye.disconnect();
+    act();
+  }, { rootMargin: "60% 0px" });
+  eye.observe(pick(where));
+}
+
 startIsland();
 startNotes();
 startLauncher();
 startAgent();
 startDay();
-startWindows();
-startJump();
+near("#jump", () => {
+  startWindows();
+  startJump();
+});
 startDrop();
-startScreens();
+near("#screens", startScreens);
 startStone();
 
 for (const b of all<HTMLButtonElement>("[data-share]")) {
@@ -42,6 +53,10 @@ sound.addEventListener("click", () => {
   sound.setAttribute("aria-checked", String(on));
   soundOn(on);
 });
+
+document.addEventListener("click", (e) => {
+  if ((e.target as Element).closest("a[href^='#']")) root.classList.add("all");
+}, true);
 
 document.addEventListener("click", (e) => {
   const target = e.target as Element;

@@ -1,0 +1,66 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { DEMO_URL, REPO, REPORT_URL, TIP_URL } from "../lib/install";
+---
+<BaseLayout
+  title="Why is kuwai free?"
+  description="So you can fix the one thing about your desktop that bothers you every morning. And how you can help, with a coffee or a hardware report."
+  canonicalPath="/free/"
+  ogImage="/og-free.jpg"
+  ogAlt="Why is kuwai free? So you can fix the one thing about your desktop that bothers you every morning."
+>
+  <main>
+    <header class="page-head">
+      <div class="container">
+        <h1>Why is it free?</h1>
+        <p class="lead">I want you to be able to fix the one thing about your desktop that bothers you every morning. That might be a shortcut. It might be where the clock sits.</p>
+        <p class="lead">You can read the code, change it and share your version under the <a class="link" href={`${REPO}/blob/main/LICENSE`}>GPLv3 or later</a>. You get the whole desktop either way. There’s no account and no telemetry.</p>
+      </div>
+    </header>
+
+    <section class="block" id="help" aria-labelledby="help-title">
+      <div class="container pair">
+        <div>
+          <h2 id="help-title">Help me test the part that happens after install</h2>
+        </div>
+        <div class="stack">
+          <p>I build kuwai on my own. I can check what happens on my laptop when I close the lid. I’d like to know what happens on yours, especially with a dock and a second monitor.</p>
+          <p>Support helps pay for time to test upgrades, try more hardware and write down how to get back to a working desktop if something goes wrong.</p>
+          <div class="actions"><a class="btn btn-primary" href={TIP_URL}>Buy a coffee</a><a class="btn btn-ghost" href={REPORT_URL}>Send a hardware report</a></div>
+          <p class="foot-note">A coffee is a one-off thank-you. It doesn’t buy a feature or a place in a queue.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="report" aria-labelledby="report-title">
+      <div class="container pair">
+        <div><h2 id="report-title">What to put in a report</h2></div>
+        <dl>
+          <div><dt>Include</dt><dd>Your kuwai version, graphics card and screens, what you tried and what happened.</dd></div>
+          <div><dt>Leave out</dt><dd>Personal details, device addresses and private logs.</dd></div>
+          <div><dt>Short is fine</dt><dd>If you already have a spare machine, a few lines about what worked on it would be lovely.</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="block" id="share" aria-labelledby="share-title">
+      <div class="container pair">
+        <div><h2 id="share-title">Or show someone</h2></div>
+        <div class="stack">
+          <p>The home page has an agent that wants to change the headline. Let them say no first.</p>
+          <div class="actions"><button type="button" class="btn btn-ghost" data-copy={DEMO_URL} hidden>Copy the link</button><a class="btn btn-ghost" href="/#desk">Open the demo</a></div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script is:inline>
+    document.querySelectorAll("[data-copy]").forEach((b) => {
+      const label = b.textContent;
+      b.hidden = !navigator.clipboard;
+      b.addEventListener("click", async () => {
+        try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = "Link copied"; } catch { b.textContent = "Copy it from the address bar"; }
+        setTimeout(() => (b.textContent = label), 2200);
+      });
+    });
+  </script>
+</BaseLayout>

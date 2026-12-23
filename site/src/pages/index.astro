@@ -21,6 +21,7 @@ import "../styles/home.css";
   canonicalPath="/"
   bare
 >
+  <Island />
   <main class="home" style={`--morning:${gradient(7.75, 0, 0.32)}`}>
     <canvas class="sea" data-sea aria-hidden="true"></canvas>
     <Ask />
@@ -33,7 +34,6 @@ import "../styles/home.css";
     <Install />
     <Sponsor />
   </main>
-  <Island />
   <CopyScript />
   <script>
     import "../scripts/home";

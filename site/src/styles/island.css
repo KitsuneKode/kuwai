@@ -2,7 +2,7 @@
 .island-body { position: absolute; inset: 0; pointer-events: auto; background: var(--notch); clip-path: inset(0 calc(50% - 66px) calc(100% - 34px) round 0 0 14px 14px);}
 .rim { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--notch-rim); overflow: visible; }
 .rest { position: absolute; top: 0; left: 50%; width: 320px; height: 34px; margin-left: -160px; padding: 0; border: 0; background: none; cursor: pointer; transition: opacity 120ms; }
-.rest > span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; transition: opacity 180ms, transform 320ms var(--ease-out); }
+.rest > span:not(.visually-hidden) { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; transition: opacity 180ms, transform 320ms var(--ease-out); }
 .rest-word { opacity: 0; transform: translateY(10px); }
 [data-told] .rest-time { opacity: 0; transform: translateY(-10px); } [data-told] .rest-word { opacity: 1; transform: none; }
 .rest-word i { width: 8px; height: 8px; border-radius: 50%; background: var(--tone, var(--blue)); }

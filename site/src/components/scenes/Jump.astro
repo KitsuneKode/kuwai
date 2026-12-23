@@ -15,7 +15,7 @@ const keys = shortcut("Super+Ctrl+A").split("+");
     <div class="frame" data-frame aria-hidden="true"></div>
     {fleet.map(({ id, who, says, wants }) => (
       <article class={`win flying w-${id}`} data-win={id} data-who={who} data-wants={wants}>
-        <button type="button" class="win-bar" data-grip aria-label={`Move the ${id} terminal. Arrow keys snap it to an edge.`}><b>{id}</b><span>{who}</span></button>
+        <button type="button" class="win-bar" data-grip><b>{id}</b><span>{who}</span><small class="visually-hidden">Arrow keys snap this window to an edge</small></button>
         <div class="term">
           {says.map((line) => <p><i class="dot"></i>{line}</p>)}
           <div class="then" data-lines>{id === "docs" && <p class="wants"><i class="gem"></i>Wants to run <span>{wants}</span></p>}</div>
@@ -23,7 +23,7 @@ const keys = shortcut("Super+Ctrl+A").split("+");
       </article>
     ))}
     <article class="win flying w-note" data-win="note" data-front>
-      <button type="button" class="win-bar" data-grip aria-label="Move the note. Arrow keys snap it to an edge."><b>Note</b><span>Drag me to an edge</span></button>
+      <button type="button" class="win-bar" data-grip><b>Note</b><span>Drag me to an edge</span><small class="visually-hidden">Or use the arrow keys</small></button>
       <div class="page"><h3>Lake weekend</h3><p>Sam brings the boat. I bring breakfast, so the shopping has to happen before Friday, and<i class="caret"></i></p></div>
     </article>
   </div>

@@ -9,8 +9,8 @@ export const tiers = {
 } as const;
 export type Tier = keyof typeof tiers;
 
-export const still = () =>
-  matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.hasAttribute("data-still");
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+export const still = () => calm.matches || document.documentElement.hasAttribute("data-still");
 
 export class Spring {
   value: number;

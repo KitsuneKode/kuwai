@@ -71,13 +71,19 @@ export class Sky {
   private energy = 0;
   private last = 0;
   private raf = 0;
+  private detail = 1;
+  private slow = 16;
+  private seen = 0;
   private look: Look = { hour: 6.2, dim: 0 };
   hidden = false;
   constructor(readonly canvas: HTMLCanvasElement) {}
 
   start(): boolean {
-    const gl = this.canvas.getContext("webgl", { alpha: false, antialias: false, depth: false, powerPreference: "low-power", failIfMajorPerformanceCaveat: !location.search.includes("sky") });
+    const forced = location.search.includes("sky");
+    const gl = this.canvas.getContext("webgl", { alpha: false, antialias: false, depth: false, powerPreference: "low-power", failIfMajorPerformanceCaveat: !forced });
     if (!gl) return false;
+    const named = gl.getExtension("WEBGL_debug_renderer_info");
+    if (!forced && named && /swiftshader|llvmpipe|software|basic render/i.test(String(gl.getParameter(named.UNMASKED_RENDERER_WEBGL)))) return false;
     const program = gl.createProgram()!;
     for (const [kind, source] of [[gl.VERTEX_SHADER, "attribute vec2 a;void main(){gl_Position=vec4(a,0,1);}"], [gl.FRAGMENT_SHADER, FRAGMENT]] as const) {
       const shader = gl.createShader(kind)!;
@@ -96,12 +102,25 @@ export class Sky {
     for (const name of ["r", "s", "w", "dim", "hz"]) this.at[name] = gl.getUniformLocation(program, name);
     this.gl = gl;
     this.ok = true;
-    this.canvas.addEventListener("webglcontextlost", () => {
-      this.ok = false;
-      delete document.documentElement.dataset.sky;
-    });
+    this.canvas.addEventListener("webglcontextlost", () => this.stop());
     this.size();
     return true;
+  }
+
+  private stop() {
+    this.ok = false;
+    delete document.documentElement.dataset.sky;
+  }
+
+  private pace(ms: number) {
+    if (ms > 160 || location.search.includes("sky")) return;
+    this.slow = this.slow * 0.96 + ms * 0.04;
+    if (++this.seen < 40 || this.slow < 34) return;
+    this.seen = 0;
+    this.slow = 16;
+    this.detail *= 0.6;
+    if (this.detail < 0.2) this.stop();
+    else this.size();
   }
 
   size() {
@@ -109,7 +128,7 @@ export class Sky {
     const w = innerWidth;
     const h = this.canvas.clientHeight || innerHeight;
     const most = w < 700 ? 520_000 : 1_500_000;
-    const scale = Math.min(devicePixelRatio, Math.sqrt(most / (w * h)));
+    const scale = Math.min(devicePixelRatio, Math.sqrt(most / (w * h))) * Math.sqrt(this.detail);
     this.canvas.width = Math.round(w * scale);
     this.canvas.height = Math.round(h * scale);
     this.draw();
@@ -128,6 +147,7 @@ export class Sky {
 
   private frame = (now: number) => {
     const dt = this.last ? Math.min(0.05, (now - this.last) / 1000) : 1 / 60;
+    if (this.last) this.pace(now - this.last);
     this.last = now;
     this.wave += dt * this.energy * 1.5;
     this.energy *= Math.exp(-dt / 0.9);
@@ -146,7 +166,7 @@ export class Sky {
     const alt = altitude(hour);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.uniform2f(this.at.r, this.canvas.width, this.canvas.height);
-    gl.uniform4f(this.at.s, sunX(hour), alt * (innerWidth < innerHeight * 0.8 ? 0.3 : 0.72), alt, 0);
+    gl.uniform4f(this.at.s, sunX(hour), alt * (this.canvas.width < this.canvas.height * 0.8 ? 0.3 : 0.72), alt, 0);
     gl.uniform1f(this.at.w, this.wave);
     gl.uniform1f(this.at.dim, dim);
     gl.uniform1f(this.at.hz, HORIZON);

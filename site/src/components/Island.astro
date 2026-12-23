@@ -12,9 +12,10 @@ import { qr } from "../lib/qr";
   <a class="capsule c-install" href="#install">Install</a>
 
   <div class="island-body">
-    <button type="button" class="rest" data-open="launcher" aria-label="Open the launcher">
+    <button type="button" class="rest" data-open="launcher">
       <span class="rest-time"><time data-clock>06:10</time></span>
       <span class="rest-word" data-word aria-hidden="true"></span>
+      <span class="visually-hidden">Open the launcher</span>
     </button>
 
     <section class="panel p-agents" data-panel="agents" role="dialog" aria-label="Agents">
@@ -96,5 +97,5 @@ import { qr } from "../lib/qr";
   <svg class="rim" aria-hidden="true"><path /></svg>
 </div>
 
-<ol class="toasts" id="toasts" aria-label="Pretend messages"></ol>
+<aside aria-label="Pretend messages"><ol class="toasts" id="toasts"></ol></aside>
 <p class="visually-hidden" role="status" id="said"></p>

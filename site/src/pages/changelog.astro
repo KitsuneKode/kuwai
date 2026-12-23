@@ -36,8 +36,8 @@ const schema = {
   title="Changelog: kuwai"
   description="Release notes for every tagged kuwai release, newest first."
   canonicalPath="/changelog/"
-  ogImage="/og-changelog.png"
-  ogAlt="kuwai release notes"
+  ogImage="/og-changelog.jpg"
+  ogAlt="kuwai 0.3.0. Send a file to your phone, snap a window to an edge, see which agent needs you."
   schemaJson={schema}
 >
   <main>
@@ -50,19 +50,6 @@ const schema = {
 
     <section class="block" aria-label="Releases">
       <div class="container">
-        <article class="changelog-entry" id="unreleased">
-          <span>In development</span>
-          <div class="changelog-body">
-            <h2>Since 0.2.1</h2>
-            <ul>
-              <li>Use <kbd>Ctrl+O</kbd> on a clipboard image to find text and join wrapped lines. With a compatible Reaper overlay, Live Text lets you select words on the picture.</li>
-              <li>Compare Kiro, Claude and Codex limits. “Use first” points out quota likely to go unused before a reset.</li>
-              <li>Review recent requests with <code>kuwai act audit --limit 5 --json</code>. Check the five tools with <code>kuwai suite status --json</code>.</li>
-              <li>Try the experimental NixOS flake or run diagnostics on Fedora. Arch Linux remains the supported install target.</li>
-            </ul>
-            <p class="foot-note">These changes are in <a class="link" href="https://github.com/KitsuneKode/kuwai/tree/45b20006">the development checkout</a>. The feeds below follow tagged releases.</p>
-          </div>
-        </article>
         {rendered.map(({ entry, rendered: { Content } }) => (
           <article class="changelog-entry" id={entry.data.slugId}>
             <time datetime={entry.data.date.toISOString()}>{entry.data.date.toISOString().slice(0, 10)}</time>

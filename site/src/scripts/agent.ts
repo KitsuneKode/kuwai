@@ -95,20 +95,24 @@ function again(where: HTMLElement) {
 }
 
 let holding = 0;
+let since = 0;
 function press() {
   if (holding || card.dataset.ask !== "asking") return;
   button.classList.add("held");
   hum(true);
+  since = performance.now();
   holding = window.setTimeout(() => {
     release();
     allow();
   }, 800);
 }
 function release() {
+  const full = holding && performance.now() - since >= 790;
   if (holding) hum(false);
   clearTimeout(holding);
   holding = 0;
   button.classList.remove("held");
+  if (full) allow();
 }
 
 export function startAgent() {

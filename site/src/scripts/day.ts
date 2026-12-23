@@ -22,27 +22,29 @@ let minute = "";
 let at = "";
 let look: Look = "auto";
 let vh = innerHeight;
+let top = 0;
 
 const time = (h: number) => {
   const m = Math.round((((h % 24) + 24) % 24) * 60) % 1440;
   return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 };
 const current = () => {
-  const middle = scrollY + vh / 2;
+  const middle = top + vh / 2;
   return parts.find((p) => middle < p.top + p.height)?.name;
 };
 
 function measure() {
   vh = innerHeight;
+  top = scrollY;
   for (const p of parts) {
     const r = p.el.getBoundingClientRect();
-    p.top = r.top + scrollY;
+    p.top = r.top + top;
     p.height = r.height;
   }
 }
 
 function wanted(): number {
-  const middle = scrollY + vh / 2;
+  const middle = top + vh / 2;
   const stops: [number, number][] = parts.flatMap((p) => [[p.top + p.height * 0.28, p.hour - 0.12], [p.top + p.height * 0.72, p.hour + 0.12]]);
   stops[0][1] = parts[0].hour;
   if (middle <= stops[0][0]) return stops[0][1];
@@ -76,7 +78,7 @@ function paint(force = false) {
     if (here === "screens") part("screens").el.style.setProperty("--sky-now", gradient(h, dim.value));
   }
   const bottom = parts[parts.length - 1];
-  const ground = scrollY > bottom.top + bottom.height;
+  const ground = top > bottom.top + bottom.height;
   if (ground !== root.hasAttribute("data-ground")) root.toggleAttribute("data-ground", ground);
   sky.hidden = ground;
   sky.set({ hour: h, dim: dim.value }, Math.abs(h - last) * 1.6);
@@ -84,6 +86,7 @@ function paint(force = false) {
 }
 
 const run = loop((dt) => {
+  top = scrollY;
   hour.target = wanted();
   const a = hour.step(dt, lifting ? "sun" : "slow");
   const b = dim.step(dt, "slow");

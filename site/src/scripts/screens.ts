@@ -131,7 +131,7 @@ export function startScreens() {
     const side = { ArrowLeft: "left", ArrowRight: "right" }[e.key] as Side | undefined;
     if (!side) return;
     e.preventDefault();
-    dock(side);
+    dock(side, true);
   });
   for (const b of document.querySelectorAll<HTMLElement>("[data-place]")) b.addEventListener("click", (e) => {
     e.stopPropagation();

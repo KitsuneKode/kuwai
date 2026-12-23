@@ -153,13 +153,13 @@ const next = idx >= 0 && idx + 1 < docs.length ? docs[idx + 1] : null;
     }
     .docs-prose :global(h3) { font-size: 0.95rem; font-weight: 600; color: var(--color-ink); margin: 22px 0 8px; }
     .docs-prose :global(p), .docs-prose :global(li) {
-      font-size: 0.96rem; line-height: 1.65; color: rgba(245, 245, 247, 0.62);
+      font-size: 0.96rem; line-height: 1.65; color: var(--color-ink-2);
     }
     .docs-prose :global(ul), .docs-prose :global(ol) {
       padding-left: 1.35rem; margin: 12px 0 16px;
     }
     .docs-prose :global(li + li) { margin-top: 6px; }
-    .docs-prose :global(a) { color: var(--color-ink); text-underline-offset: 3px; text-decoration-color: rgba(245, 245, 247, 0.4); }
+    .docs-prose :global(a) { color: var(--color-ink); text-underline-offset: 3px; text-decoration-color: var(--color-faint); }
     .docs-prose :global(a:hover) { text-decoration-color: currentColor; }
     .docs-prose :global(li > ul), .docs-prose :global(li > ol) { margin: 6px 0; }
     .docs-prose :global(td:first-child code) { white-space: nowrap; }
@@ -177,7 +177,7 @@ const next = idx >= 0 && idx + 1 < docs.length ? docs[idx + 1] : null;
     .docs-prose :global(table) { width: 100%; border-collapse: collapse; margin: 18px 0; font-size: 0.88rem; }
     .docs-prose :global(th), .docs-prose :global(td) {
       text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--color-rule);
-      color: rgba(245, 245, 247, 0.72);
+      color: var(--color-ink-2);
     }
     .docs-prose :global(th) { color: var(--color-ink); font-weight: 500; }
     .docs-pager {

@@ -11,6 +11,7 @@ let chosen = 0;
 let manual: Row[] | null = null;
 const visit = (href: string) => () => {
   hide();
+  root.classList.add("all");
   location.href = href;
 };
 const places: Row[] = [

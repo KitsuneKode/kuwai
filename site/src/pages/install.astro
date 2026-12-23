@@ -1,0 +1,134 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import Command from "../components/Command.astro";
+import CopyScript from "../components/CopyScript.astro";
+import { FINGERPRINT, INSTALL, PREVIEW, REMOVE, REMOVE_DRY, REPO } from "../lib/install";
+import { shortcut } from "../lib/facts";
+const menu = shortcut("Super+/").split("+");
+---
+<BaseLayout
+  title="Install kuwai, one step at a time"
+  description="Look before anything changes, check who signed it, install it beside the desktop you have, and know the way back at every step."
+  canonicalPath="/install/"
+  ogImage="/og-install.jpg"
+  ogAlt="Install kuwai, one step at a time. Look before anything changes."
+>
+  <main>
+    <header class="page-head">
+      <div class="container">
+        <h1>One step at a time</h1>
+        <p class="lead">Six steps on plain Arch Linux. Nothing on your desktop changes before step four, and each step says how to get back.</p>
+      </div>
+    </header>
+
+    <section class="container walk" aria-label="Steps">
+      <aside class="note">
+        <h2>On Omarchy?</h2>
+        <p>There kuwai takes over the shell and changes shortcuts, instead of adding a second desktop. Back up your configuration and follow <a class="link" href={`${REPO}/blob/main/docs/OMARCHY.md#before-switching`}>the Omarchy guide</a> before you run anything below.</p>
+      </aside>
+
+      <ol class="walk-steps">
+        <li>
+          <h2>See if your PC is ready</h2>
+          <div>
+            <p>You need Arch Linux with systemd, plus Git, Python and GnuPG. Hyprland has to be 0.57 or newer. This tells you which one you have.</p>
+            <Command code="Hyprland --version" />
+            <p class="back"><b>Nothing to undo.</b> You only read a number.</p>
+          </div>
+        </li>
+        <li>
+          <h2>Preview it</h2>
+          <div>
+            <p>This downloads a copy to <code>~/Projects/kuwai</code>, checks the newest release and lists what it would change. Run it as your usual user, without <code>sudo</code>.</p>
+            <Command code={PREVIEW} label="Copy preview commands" />
+            <p class="back"><b>To undo it,</b> delete <code>~/Projects/kuwai</code>. Your installed desktop hasn’t changed.</p>
+          </div>
+        </li>
+        <li>
+          <h2>Check who signed it</h2>
+          <div>
+            <p>Setup prints the fingerprint of the key that signed the release. Compare it with this one. If the release isn’t signed with it, setup refuses to run anything.</p>
+            <p class="key"><code>{FINGERPRINT}</code></p>
+            <p class="back"><b>If it doesn’t match,</b> stop there and <a class="link" href="/.well-known/security.txt">tell me</a>.</p>
+          </div>
+        </li>
+        <li>
+          <h2>Install it</h2>
+          <div>
+            <p>You see the plan once more. It waits for your yes, and pressing Enter alone cancels. After that it asks for your password to add missing packages, the entry on your login screen and the password prompt. It also asks about clipboard history and about GitHub and Gmail notifications. Both stay off unless you say yes.</p>
+            <Command code={INSTALL} label="Copy install command" />
+            <p class="back"><b>If it stops halfway,</b> <a class="link" href="/docs/install/#if-setup-stops">this table</a> says what is safe and what to do next.</p>
+          </div>
+        </li>
+        <li>
+          <h2>Choose it at login</h2>
+          <div>
+            <p>Log out. On the login screen, pick <b>kuwai</b> as the session. Your old session is still in the same list, and <code>~/.config/hypr</code> is as you left it.</p>
+            <p class="back"><b>To go back,</b> log out and pick your old session.</p>
+          </div>
+        </li>
+        <li>
+          <h2>Look around</h2>
+          <div>
+            <p>Hold <kbd>Super</kbd> to see the shortcuts, or press {menu.map((k) => <kbd>{k}</kbd>)} to search them. This one shows you around with pretend agents, so nothing real is at stake.</p>
+            <Command code="kuwai demo" />
+            <p><a class="link" href="/docs/first-ten-minutes/">Your first ten minutes</a></p>
+          </div>
+        </li>
+      </ol>
+    </section>
+
+    <section class="block" id="undo" aria-labelledby="undo-title">
+      <div class="container pair">
+        <div>
+          <h2 id="undo-title">Changed your mind?</h2>
+          <p>The first line shows what removing it would do. The second does it, and puts back the files and services kuwai replaced. Your settings and notes stay, in case you return.</p>
+          <p><a class="link" href="/docs/uninstall/">Remove every last file</a></p>
+        </div>
+        <div class="stack"><Command code={REMOVE_DRY} /><Command code={REMOVE} /></div>
+      </div>
+    </section>
+
+    <section class="block" id="shared" aria-labelledby="shared-title">
+      <div class="container pair">
+        <div><h2 id="shared-title">What the two desktops share</h2></div>
+        <dl>
+          <div><dt>Kept apart</dt><dd>The login entry, the Hyprland folder and kuwai’s own settings. Yours stay in <code>~/.config/hypr</code>, and kuwai’s live in <code>~/.config/kuwai</code>.</dd></div>
+          <div><dt>Shared</dt><dd>Some apps, such as kitty, mpv and GTK, read one configuration in every session. kuwai adds its defaults there, keeps your edits, and notes what was there first so it can put it back.</dd></div>
+          <div><dt>Left behind</dt><dd>Arch packages. Removing kuwai doesn’t remove them, because your other programs may use them.</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="block" id="hardware" aria-labelledby="hardware-title">
+      <div class="container pair">
+        <div>
+          <h2 id="hardware-title">What it has run on</h2>
+          <p>If your machine isn’t here, it may still work. Nobody has checked, so <a class="link" href={`${REPO}/blob/main/docs/HARDWARE-TESTING.md`}>a 15-minute report</a> helps the next person.</p>
+        </div>
+        <dl>
+          <div><dt>Every day</dt><dd>A Lenovo laptop with Intel and NVIDIA RTX 4050 graphics and a second screen.</dd></div>
+          <div><dt>In a clean container</dt><dd>Installing and removing on Arch Linux.</dd></div>
+          <div><dt>In a virtual machine</dt><dd>As an overlay on Omarchy. The newest Omarchy hasn’t had a live run yet.</dd></div>
+          <div><dt>Not on a real machine yet</dt><dd>AMD graphics, ARM and touchscreens.</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="block" id="compare" aria-labelledby="compare-title">
+      <div class="container pair">
+        <div>
+          <h2 id="compare-title">When to pick something else</h2>
+          <p>kuwai is young, and one person builds it, for Arch Linux and Hyprland only. These are good, and may suit you better.</p>
+        </div>
+        <dl>
+          <div><dt><a class="link" href="https://omarchy.org/">Omarchy</a></dt><dd>A whole system on a USB stick, with a large community and an excellent manual.</dd></div>
+          <div><dt><a class="link" href="https://duxlabs.dev/">Dux</a></dt><dd>For niri, Sway, labwc and more as well as Hyprland, on more distributions than Arch.</dd></div>
+          <div><dt><a class="link" href="https://noctalia.dev/">Noctalia</a></dt><dd>A family of Wayland projects with its own compositor and file manager.</dd></div>
+          <div><dt><a class="link" href="https://github.com/caelestia-dots/shell">Caelestia</a></dt><dd>A fluid Hyprland shell that takes its colours from your wallpaper.</dd></div>
+        </dl>
+      </div>
+    </section>
+  </main>
+  <CopyScript />
+</BaseLayout>
