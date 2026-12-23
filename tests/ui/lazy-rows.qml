@@ -23,6 +23,7 @@ ShellRoot {
             Keys.onPressed: e => { if (keys.handle(e, scene)) e.accepted = true; }
             Loader { id: loader; anchors.fill: parent; focus: true; active: false; sourceComponent: SettingsPanel { initialPage: "shortcuts" } }
         }
+        Loader { id: meeting; width: 560; height: 640; active: false; sourceComponent: MeetingPanel {} }
         TestCase { id: t; name: "LazyRows"; when: false }
 
         function check(ok, why) { if (!ok) scene.faults = scene.faults.concat([why]); }
@@ -162,10 +163,69 @@ ShellRoot {
             }
             check(!loader.item, "the page is gone after leaving");
         }
+        function said(n, first) {
+            const out = [];
+            for (let i = 0; i < n; i++)
+                out.push({ id: i, start: i * 4000, end: i * 4000 + 3000, text: i === 3 && first ? first : "Line " + i + (i % 5 ? "" : " and a good deal more about the release, the restart banner, who checks it on which machine, and what is still open for the week after that one"),
+                    source: "loopback", speakerId: "R", label: "", who: i % 3 ? "Dana" : "You", you: i % 3 === 0 });
+            return out;
+        }
+        function hear(segments) {
+            Meeting.feed = Object.assign({}, Meeting.feed, { status: "recording", id: "x", title: "Release sync", startedAt: Date.now() - 724000, segments: segments });
+        }
+        function talking() {
+            Meeting.staged = true;
+            Meeting.enabledState = "on";
+            Notifs.shareKnown = true;
+            Notifs.dndMute = false;
+            hear(said(600));
+            meeting.active = true;
+            t.wait(300);
+            const near = find(meeting.item, it => it.shape !== undefined && it.window !== undefined).window, sheet = near.flick;
+            const list = () => near.held.rows, at = r => r.mapToItem(sheet, 0, 0).y;
+            const shown = r => at(r) + r.height > 0 && at(r) < sheet.height, blank = () => list().filter(r => shown(r) && !r.item).length;
+            const line = i => list().find(r => r.modelData.id === i);
+            check(list().length === 600 && list().filter(r => r.item).length < 60, list().filter(r => r.item).length + " lines were made of " + list().length);
+            check(sheet.atYEnd && blank() === 0 && shown(line(599)), "a live meeting opens on its last line");
+            check(line(4).name === "Dana, " + Meeting.stamp(16000) + ": Line 4" && !line(4).item && !line(4).Accessible.ignored, "a line not made yet is read out: " + line(4).name);
+            const kept = line(590);
+            for (let n = 601; n <= 620; n++) { hear(said(n)); t.wait(5); check(sheet.atYEnd && blank() === 0, "line " + n + " is followed"); }
+            check(line(590) === kept, "a new line leaves the others as they are");
+            sheet.follow = false;
+            sheet.contentY = sheet.contentHeight * 0.4;
+            t.wait(40);
+            const mark = list().find(r => shown(r) && at(r) > 100), was = at(mark);
+            for (let n = 621; n <= 630; n++) { hear(said(n)); t.wait(5); }
+            mark.parent.forceLayout();
+            check(Math.abs(at(mark) - was) < 0.5, "new lines moved what is being read by " + (at(mark) - was));
+            let jumps = 0;
+            for (let i = 0; i < 20; i++) {
+                const m = list().find(r => shown(r) && at(r) > sheet.height / 2), y = (m.parent.forceLayout(), at(m));
+                sheet.contentY -= 200;
+                t.wait(1);
+                m.parent.forceLayout();
+                if (Math.abs(at(m) - y - 200) > 0.5) jumps++;
+            }
+            check(jumps === 0 && blank() === 0, "the lines jumped " + jumps + " times while scrolling up, " + blank() + " empty");
+            sheet.contentY = 0;
+            t.wait(40);
+            const third = line(3);
+            hear(said(630, "Put right by hand"));
+            t.wait(40);
+            check(line(3) === third && find(third.item, it => it.text === "Put right by hand"), "a corrected line shows its new words in place");
+            Notifs.dndMute = true;
+            t.wait(40);
+            check(list().length === 0, "sharing the screen takes every line away");
+            Notifs.dndMute = false;
+            t.wait(40);
+            check(list().length === 630 && blank() === 0, "the lines are back after sharing");
+            meeting.active = false;
+            t.wait(40);
+        }
         Timer {
             interval: 300; running: true
             onTriggered: {
-                try { scene.opening(); scene.tabbing(); scene.scrolling(); scene.searching(); scene.changing(); scene.leaving(); }
+                try { scene.opening(); scene.tabbing(); scene.scrolling(); scene.searching(); scene.changing(); scene.leaving(); scene.talking(); }
                 catch (e) { scene.check(false, String(e) + " " + e.stack); }
                 for (const f of scene.faults) console.log("LAZY_FAULT " + f);
                 if (scene.faults.length) console.log("UI_SMOKE_FAILED: " + scene.faults.length);
