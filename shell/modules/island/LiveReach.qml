@@ -7,6 +7,7 @@ Item {
     required property var win
     readonly property bool wanted: Live.showing && !Live.byKey && win.panelHere
     readonly property bool hovered: visible && over.hovered
+    Accessible.ignored: true
     property real from: 0
     property real to: 0
     visible: wanted && to > from

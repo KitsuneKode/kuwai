@@ -53,20 +53,26 @@ Item {
                 color: Theme.wash(1)
                 Icon {
                     anchors.centerIn: parent
-                    visible: !pic.visible
+                    visible: !pic.visible && logo.status !== Image.Ready
                     name: card.t ? card.t.icon : ""
                     size: Theme.sp(Theme.glyphL)
                     color: card.tone
                 }
                 ArtImage {
                     id: pic
-                    readonly property bool art: !!card.t && card.t.kind === "music"
-                    anchors.centerIn: parent
-                    width: art ? plate.width : Theme.sp(26)
-                    height: width
-                    visible: !!card.t && String(card.t.source || "") !== ""
-                    source: card.t ? card.t.source || "" : ""
+                    anchors.fill: parent
+                    visible: !!card.t && card.t.kind === "music" && String(card.t.source || "") !== ""
+                    source: visible ? card.t.source : ""
                     px: 96
+                }
+                Image {
+                    id: logo
+                    anchors.centerIn: parent
+                    width: Theme.sp(26); height: width
+                    source: card.t && card.t.kind !== "music" ? card.t.source || "" : ""
+                    sourceSize: Qt.size(96, 96)
+                    fillMode: Image.PreserveAspectFit
+                    asynchronous: true
                 }
             }
             Column {

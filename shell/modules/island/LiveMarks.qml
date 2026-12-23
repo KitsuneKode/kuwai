@@ -47,6 +47,7 @@ Item {
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: Live.go(m.modelData) }
                 Accessible.role: Accessible.Button
+                Accessible.selected: m.on
                 Accessible.name: (m.t ? m.t.title : "") + (m.needs ? ", needs you" : "")
                 Accessible.onPressAction: Live.go(m.modelData)
             }

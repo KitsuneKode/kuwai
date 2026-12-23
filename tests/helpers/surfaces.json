@@ -66,5 +66,9 @@
   "shell/modules/island/MediaPanel.qml": [
     "shell/modules/island/MediaWave.qml",
     "shell/modules/island/MediaScrub.qml"
+  ],
+  "shell/modules/island/LivePanel.qml": [
+    "shell/modules/island/LiveCard.qml",
+    "shell/modules/island/LiveMarks.qml"
   ]
 }
