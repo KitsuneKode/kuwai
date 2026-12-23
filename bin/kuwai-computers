@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""Computers you already reach over SSH.
+
+  kuwai computers                       which ones, and whether they answer
+  kuwai computers open NAME             a terminal there that outlives a dropped connection
+  kuwai computers send NAME FILE...     put files in Downloads/kuwai there
+  kuwai computers hide NAME             leave it out of kuwai (your SSH settings stay as they are)
+  kuwai computers show NAME             bring it back
+
+The names come from your SSH config. With tmux on the other computer, the session keeps running when
+the connection drops, and the notch tells you when a long command there ends or asks for you.
+"""
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+import kuwai_computers as computers
+
+
+def table():
+    rows = computers.listing(probe=True)
+    if not rows:
+        print("No computers yet. Add a Host to your SSH config and it shows up here.")
+        return 0
+    wide = max(len(r["name"]) for r in rows)
+    for r in rows:
+        at = (r["user"] + "@" if r["user"] else "") + r["host"]
+        state = "hidden" if r["hidden"] else f"through {r['via']}" if r["via"] else "answers" if r.get("up") else "not answering"
+        print(f"{r['name']:<{wide}}  {state:<14}  {at}")
+    return 0
+
+
+def report(step):
+    if step["state"] == "sending":
+        whole = step["total"] or 1
+        print(f"\rSending {100 * step['count'] // whole}%", end="", file=sys.stderr, flush=True)
+    elif step["state"] == "done":
+        print("\rSent. Look in Downloads/kuwai there.", file=sys.stderr)
+    else:
+        why = {"identity": "Its host key is new or has changed. Open it in a terminal once and check.",
+               "signin": "It wants a password. Open it in a terminal first, then send again.",
+               "space": "It has no room left.", "reach": "It isn't answering.", "files": "Choose up to 20 readable files or folders.",
+               "many": "That folder has too many files.", "changed": "A file changed while it was being sent.",
+               "unknown": "There is no computer with that name."}.get(step["reason"], "Nothing was left half sent.")
+        print(f"\rCouldn't send. {why}", file=sys.stderr)
+
+
+def main(argv):
+    verb, rest = (argv[0], argv[1:]) if argv else ("list", [])
+    if verb in ("-h", "--help", "help"):
+        print(__doc__.strip())
+        return 0
+    try:
+        if verb == "list" and not rest:
+            return table()
+        if verb == "list" and rest in (["--json"], ["--json", "--probe"]):
+            print(json.dumps(computers.listing(probe="--probe" in rest), separators=(",", ":")))
+            return 0
+        if verb == "tidy" and not rest:
+            computers.change()
+            return 0
+        if verb in ("hide", "show") and len(rest) == 1:
+            computers.set_hidden(computers.find(rest[0])["name"], verb == "hide")
+            return 0
+        if verb in ("open", "watch") and len(rest) == 1:
+            import kuwai_computers_open as away
+            return away.session(rest[0]) if verb == "open" else away.watch(rest[0])
+        if verb == "send" and len(rest) >= 2:
+            import kuwai_computers_send as sending
+            plain = rest[0] == "--json"
+            name, files = (rest[1], rest[2:]) if plain else (rest[0], rest[1:])
+            tell = (lambda step: print(json.dumps(step, separators=(",", ":")), flush=True)) if plain else report
+            return 0 if sending.send(name, files, tell) else 1
+    except LookupError as err:
+        print(f"There is no computer named {computers.clean(err.args[0])} in your SSH config.", file=sys.stderr)
+        return 1
+    except (RuntimeError, FileNotFoundError) as err:
+        print(f"kuwai computers: {err}", file=sys.stderr)
+        return 1
+    print(__doc__.strip(), file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

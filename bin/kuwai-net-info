@@ -113,34 +113,6 @@ def ping_ms(host):
     return round(float(m.group(1)), 1) if m else -1.0
 
 
-def ssh_targets():
-    cfg = Path.home() / ".ssh" / "config"
-    if not cfg.is_file():
-        return []
-    targets = []
-    cur = None
-    for raw in cfg.read_text(errors="ignore").splitlines():
-        line = raw.split("#", 1)[0].strip()
-        if not line:
-            continue
-        parts = line.split(None, 1)
-        if len(parts) < 2:
-            continue
-        k, v = parts[0].lower(), parts[1].strip()
-        if k == "host":
-            names = [h for h in v.split() if "*" not in h and "?" not in h and not h.startswith("!")]
-            if names:
-                cur = {"host": names[0], "hostname": "", "user": ""}
-                targets.append(cur)
-            else:
-                cur = None
-        elif cur and k == "hostname":
-            cur["hostname"] = v
-        elif cur and k == "user":
-            cur["user"] = v
-    return targets[:8]
-
-
 def main():
     dev, gw = default_route()
     with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
@@ -170,7 +142,6 @@ def main():
         "tailscale": ts,
         "gatewayMs": gw_ms,
         "wanMs": wan_ms,
-        "ssh": ssh_targets(),
     }
     print(json.dumps(out))
 

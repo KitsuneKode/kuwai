@@ -25,11 +25,6 @@ Item {
         copied = label;
         copyClear.restart();
     }
-    function openSsh(host) {
-        if (!host) return;
-        const term = Quickshell.env("KUWAI_TERMINAL") || "kitty";
-        Apps.run([term, "-e", "ssh", host]);
-    }
     function toggleTailscale() {
         const up = info && info.tailscale && info.tailscale.active;
         Apps.run(["tailscale", up ? "down" : "up"]);
@@ -219,29 +214,6 @@ Item {
                                 color: parent.val >= 0 ? nv.msColor(parent.val) : Theme.wash(1)
                                 Behavior on height { NumberAnimation { duration: Theme.glideMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                             }
-                        }
-                    }
-                }
-            }
-
-            Ui.Card {
-                spacing: Theme.s2
-                visible: !!(nv.info && nv.info.ssh && nv.info.ssh.length)
-                Label {
-                    text: "SSH targets"
-                    size: Theme.tFootnote; weight: Theme.wMedium; color: Theme.textTertiary
-                }
-                Flow {
-                    width: parent.width
-                    spacing: Theme.s2
-                    Repeater {
-                        model: nv.info && nv.info.ssh ? nv.info.ssh : []
-                        Ui.Button {
-                            required property var modelData
-                            height: Theme.sp(28); size: Theme.tFootnote
-                            kind: "secondary"
-                            text: modelData.host
-                            onClicked: nv.openSsh(modelData.host)
                         }
                     }
                 }
