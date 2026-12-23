@@ -38,8 +38,9 @@ export function closes(pull, vy, threshold, flick) {
  * @param {number} [angleX]
  */
 export function isTouchpadWheel(deviceType, pixelY, pixelX, phase = 0, angleY = 0, angleX = 0) {
-    if (deviceType === 4) return true;
     if (phase !== undefined && phase !== 0) return true;
+    if ((angleY !== 0 || angleX !== 0) && angleY % 120 === 0 && angleX % 120 === 0) return false;
+    if (deviceType === 4) return true;
     return (pixelY !== 0 || pixelX !== 0) && angleY === 0 && angleX === 0;
 }
 

@@ -110,6 +110,8 @@ test('wheelUpDelta respects Wayland natural scrolling and phased touchpad frames
   expect(isTouchpadWheel(1, -12, 0, 2, -120, 0)).toBe(true);
   expect(isTouchpadWheel(0, 0, 0, 0, 0, 0)).toBe(false);
   expect(isTouchpadWheel(4, 0, 0, 0, 0, 0)).toBe(true);
+  expect(isTouchpadWheel(4, -15, 0, 0, -120, 0)).toBe(false);
+  expect(isTouchpadWheel(4, -15, 0, 2, -120, 0)).toBe(true);
   expect(isTouchpadWheel(1, -12, 0, 0, 0, 0)).toBe(true);
   expect(bar).toMatch(/PanelSwipe\.wheelUpDelta\(/);
   const caps = readFileSync(new URL('../../shell/modules/island/Capsules.qml', import.meta.url), 'utf8');
