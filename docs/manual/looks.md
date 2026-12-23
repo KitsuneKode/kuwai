@@ -21,7 +21,18 @@ If HyDE is installed, kuwai continues to read HyDE themes and wallpapers alongsi
 
 ## Light and dark
 
-*Settings › Appearance* has **Dark**, **Light** and **Time of day** (light between sunrise and sunset). The launcher has *Light appearance* and *Appearance by time of day*, and the command is `kuwai appearance dark|light|auto`. Apps that follow the desktop's colour scheme change with it; your theme, wallpaper and terminal colours stay as they are. The lock and login screens are always dark.
+*Settings › Appearance* has **Dark**, **Light** and **Time of day** (light between sunrise and sunset). The launcher has *Light appearance* and *Appearance by time of day*, and the command is `kuwai appearance dark|light|auto`. Apps that follow the desktop's colour scheme change with it, and so do the ones under [Apps that follow](#apps-that-follow); your theme and wallpaper stay as they are. The lock and login screens are always dark.
+
+## Apps that follow
+
+Terminals, editors, GTK and Qt apps, chat apps and command-line tools take their colours from the same theme. *Settings › Appearance › Apps that follow* lists the ones you have installed, each with a switch.
+
+Most only get a theme file of their own. Some need to be told to read it, so kuwai adds **one line** to that app's settings file and tells you the first time it does. Turning the app off takes the line and the file away again. A settings file that is a link (a dotfiles manager, for example) is never changed; its row says so.
+
+```sh
+kuwai look app kitty off      # one app stops following
+kuwai look undo-apps          # take back every line and file
+```
 
 ## Shipped themes
 

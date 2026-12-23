@@ -1,7 +1,7 @@
 // @ts-check
 
 /**
- * @typedef {{ id: string, name: string, installed?: boolean, enabled?: boolean, follows?: string[], needsRestart?: boolean, restartNote?: string }} SyncApp
+ * @typedef {{ id: string, name: string, installed?: boolean, enabled?: boolean, follows?: string[], needsRestart?: boolean, restartNote?: string, leftAlone?: string[] }} SyncApp
  */
 
 /**
@@ -25,6 +25,7 @@ export function visibleApps(apps) {
             follows: Array.isArray(item.follows) ? item.follows.map(String).filter(Boolean) : [],
             needsRestart: Boolean(item.needsRestart),
             restartNote: typeof item.restartNote === "string" ? item.restartNote : "",
+            leftAlone: Array.isArray(item.leftAlone) ? item.leftAlone.map(String).filter(Boolean) : [],
         });
     }
     return out;
@@ -50,6 +51,7 @@ export function followsText(follows) {
 export function rowDetail(app) {
     const what = followsText(app && app.follows);
     if (!app || app.enabled === false) return what ? "Off · " + what : "Off";
+    if (app.leftAlone && app.leftAlone.length > 0) return "Its settings file is a link, so kuwai left it alone";
     return what;
 }
 

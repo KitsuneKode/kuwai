@@ -26,6 +26,12 @@ describe("appSync", () => {
         expect(rowDetail(qt)).toBe("Off · Colours · font · light/dark");
     });
 
+    test("says when a settings file was left alone", () => {
+        const [app] = visibleApps([Object.assign({}, SAMPLE[0], { leftAlone: ["/home/me/.config/kitty/kitty.conf"] })]);
+        expect(rowDetail(app)).toBe("Its settings file is a link, so kuwai left it alone");
+        expect(rowDetail(Object.assign({}, app, { enabled: false }))).toBe("Off · Colours · font · light/dark");
+    });
+
     test("builds one restart line only for enabled apps that need restart", () => {
         expect(restartLine(SAMPLE)).toBe("Reopen GTK apps to finish applying changes.");
         const two = setEnabledLocal(SAMPLE, "qt", true);

@@ -2066,7 +2066,9 @@ def app_status(ctx):
         if not installed:
             continue
         rec = rec_apps.get(spec.id) if isinstance(rec_apps.get(spec.id), dict) else {}
-        includes = [inc["line"] for inc in (rec.get("includes") or []) if isinstance(inc, dict) and inc.get("added")]
+        recorded = [inc for inc in (rec.get("includes") or []) if isinstance(inc, dict)]
+        includes = [inc["line"] for inc in recorded if inc.get("added")]
+        left_alone = [inc["path"] for inc in recorded if inc.get("skipped")]
         rows.append({
             "id": spec.id,
             "name": spec.name,
@@ -2080,6 +2082,7 @@ def app_status(ctx):
             "applied": spec.id in rec_apps,
             "ownedFiles": list(rec.get("owned") or []),
             "includes": includes,
+            "leftAlone": left_alone,
         })
     return {
         "apps": rows,
@@ -2122,9 +2125,10 @@ def sync_all_apps(ctx, palette, appearance="", apply_live=True, force=False, onl
         rec_apps[spec.id] = new_rec
         if changed:
             applied.append(spec.id)
+        known = {inc.get("path") for inc in prev_rec.get("includes") or [] if isinstance(inc, dict) and inc.get("added")}
         for inc in new_rec.get("includes", []):
-            if isinstance(inc, dict) and inc.get("added"):
-                announced.append({"app": spec.id, "path": inc["path"], "line": inc["line"]})
+            if isinstance(inc, dict) and inc.get("added") and inc["path"] not in known:
+                announced.append({"app": spec.id, "name": spec.name, "path": inc["path"], "line": inc["line"]})
 
     if only_ids is None:
         for stale_id in list(rec_apps.keys()):

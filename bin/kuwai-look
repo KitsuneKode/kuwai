@@ -401,7 +401,34 @@ def sync_registered_apps(palette=None, apply_live=True, force=False):
         return {"ok": True, "skipped": "uninitialized", "applied": [], "undone": [], "announced": []}
     from look.apps import sync_all_apps
     appearance = "light" if light_appearance() else "dark"
-    return sync_all_apps(sync_context(), pal, appearance=appearance, apply_live=apply_live, force=force)
+    res = sync_all_apps(sync_context(), pal, appearance=appearance, apply_live=apply_live, force=force)
+    if apply_live:
+        tell_first_sync(res.get("announced") or [])
+    return res
+
+
+def first_sync_text(announced):
+    names = list(dict.fromkeys(str(a.get("name") or a.get("app") or "") for a in announced))
+    if not names:
+        return "", ""
+    if len(names) <= 4:
+        listed = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+    else:
+        listed = ", ".join(names[:3]) + f" and {len(names) - 3} more"
+    title = f"{names[0]} now follows your theme" if len(names) == 1 else f"{len(names)} apps now follow your theme"
+    body = f"kuwai added one line to the settings of {listed}. Turn any of them off in Settings, Appearance, and the line goes away."
+    return title, body
+
+
+def tell_first_sync(announced):
+    title, body = first_sync_text(announced)
+    if not title or not shutil.which("notify-send") or not os.environ.get("DBUS_SESSION_BUS_ADDRESS"):
+        return
+    try:
+        subprocess.run(["notify-send", "-a", "kuwai", "-i", "preferences-desktop-theme", title, body],
+                       stdin=subprocess.DEVNULL, capture_output=True, timeout=5)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
 
 
 def run_user_hooks(state):

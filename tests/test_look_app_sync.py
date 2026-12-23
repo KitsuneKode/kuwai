@@ -246,6 +246,54 @@ def test_each_app_apply_change_turn_off_and_undo_leaves_user_files_byte_identica
         assert path.read_bytes() == orig_bytes, f"{spec.id} mutated user file after undo: {path}"
 
 
+def _kitty_context(tmp_path):
+    home, cfg, bin_dir = tmp_path / "home", tmp_path / "cfg", tmp_path / "bin"
+    for d in (home, cfg / "kitty", bin_dir, tmp_path / "state", tmp_path / "data", tmp_path / "run"):
+        d.mkdir(parents=True, exist_ok=True)
+    _make_fake_bin(bin_dir, "kitty")
+    return cfg, make_context(
+        home=home, config_home=cfg, state_home=tmp_path / "state", data_home=tmp_path / "data",
+        runtime_dir=tmp_path / "run", env={"HOME": str(home), "PATH": str(bin_dir)},
+    )
+
+
+KITTY_PALETTES = [
+    build_palette({"bg": bg, "fg": "#f4f4f6", "accent": "#66c7ff"}, {"kind": "theme", "name": "t"}, "g", "dark")
+    for bg in ("#111114", "#14201a")
+]
+
+
+def test_the_line_added_to_a_users_file_is_told_once(tmp_path):
+    cfg, ctx = _kitty_context(tmp_path)
+    (cfg / "kitty" / "kitty.conf").write_text("font_size 13\n")
+    first = sync_all_apps(ctx, KITTY_PALETTES[0], appearance="dark", apply_live=False)
+    assert [(a["app"], a["name"], a["path"]) for a in first["announced"]] == [
+        ("kitty", "Kitty", str(cfg / "kitty" / "kitty.conf"))]
+    second = sync_all_apps(ctx, KITTY_PALETTES[1], appearance="dark", apply_live=False)
+    assert second["applied"] == ["kitty"] and second["announced"] == []
+
+
+def test_a_settings_file_that_is_a_link_is_left_alone_and_said_so(tmp_path):
+    cfg, ctx = _kitty_context(tmp_path)
+    dotfile = tmp_path / "home" / "dotfiles-kitty.conf"
+    dotfile.write_text("font_size 13\n")
+    (cfg / "kitty" / "kitty.conf").symlink_to(dotfile)
+    res = sync_all_apps(ctx, KITTY_PALETTES[0], appearance="dark", apply_live=False)
+    assert res["announced"] == [] and dotfile.read_text() == "font_size 13\n"
+    row = next(a for a in app_status(ctx)["apps"] if a["id"] == "kitty")
+    assert row["leftAlone"] == [str(cfg / "kitty" / "kitty.conf")] and row["includes"] == []
+
+
+@pytest.mark.parametrize("names, title, listed", [
+    (["kitty"], "kitty now follows your theme", "settings of kitty."),
+    (["kitty", "tmux"], "2 apps now follow your theme", "settings of kitty and tmux."),
+    (["a", "b", "c", "d", "e"], "5 apps now follow your theme", "settings of a, b, c and 2 more."),
+])
+def test_the_first_sync_says_which_apps_got_a_line(names, title, listed):
+    got_title, body = _load_kuwai_look().first_sync_text([{"name": n} for n in names])
+    assert got_title == title and listed in body
+
+
 def test_alacritty_with_existing_general_section_inserts_single_reversible_line(tmp_path):
     home, cfg, st, dat, rt, bin_dir = (tmp_path / x for x in ("home", "cfg", "state", "data", "run", "bin"))
     for d in (home, cfg, st, dat, rt, bin_dir):
