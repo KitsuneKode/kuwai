@@ -34,7 +34,7 @@ ShellRoot {
 
         function service(name) {
             switch (name) {
-            SERVICES_HERE
+            /*SERVICES*/
             }
             return null;
         }

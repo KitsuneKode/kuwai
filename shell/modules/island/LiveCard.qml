@@ -20,7 +20,7 @@ Item {
     readonly property bool ended: on && Live.row.ended
     readonly property real away: LiveLogic.offset(index, pos, Live.count, Live.ring)
     readonly property real near: Math.max(0, 1 - Math.abs(away))
-    readonly property alias readable: ask.readable
+    readonly property bool readable: ask.readable
     readonly property alias answer: ask
     readonly property string time: t ? Live.timeOf(t, now) : ""
     readonly property bool waits: !!t && t.kind === "ask"
