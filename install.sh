@@ -552,7 +552,8 @@ uninstall_all() {
         say "  Nothing to put back: kuwai was never installed for this user (nothing is kept in $STATE/original)."
         return 0
     fi
-    local rc=0 overlay=0 managed=() undo=() migration
+    local rc=0 overlay=0 managed=() undo=() migration colours=0
+    if [ -f "$STATE/look/app-receipts.json" ] && [ -x "$REPO/bin/kuwai-look" ]; then colours=1; fi
     for migration in 0011-mpv-quality-profiles.sh 0010-hardware-video-flags.sh; do
         if [ -f "$STATE/migrations/done/$migration" ]; then undo+=("$migration"); fi
     done
@@ -561,10 +562,12 @@ uninstall_all() {
         if ORIG manages "$CFG/hypr/hyprland.lua"; then managed=(--managed); fi
     fi
     if [ $DRY = 1 ]; then
+        if [ "$colours" = 1 ]; then say "  would: take kuwai's colours out of your apps"; fi
         ORIG restore --dry-run
         if (( ${#undo[@]} )); then say "  would: restore unchanged video settings from the migration backups"; fi
         if [ "$overlay" = 1 ]; then say "  would: remove the session overlay"; fi
     else
+        if [ "$colours" = 1 ]; then "$REPO/bin/kuwai-look" undo-apps >/dev/null || rc=$?; fi
         ORIG restore || rc=$?
         if (( rc == 0 && ${#undo[@]} )); then
             "$REPO/bin/kuwai-migrations" --undo "${undo[@]}" || rc=$?

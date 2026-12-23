@@ -467,7 +467,7 @@ def test_restore_stereo_enable_profile_bt_autoswitch_and_rate_mode(tmp_path):
         {
             "name": "bluez_card.41_42_FC_8B_C5_71",
             "active_profile": "headset-head-unit-msbc",
-            "properties": {"api.bluez5.address": "41:42:FC:8B:C5:71"},
+            "properties": {"api.bluez5.address": "AC:80:0A:11:22:04"},
             "profiles": {
                 "a2dp-sink-aac": {"available": True, "priority": 200, "sinks": 1},
                 "a2dp-sink-sbc": {"available": True, "priority": 100, "sinks": 1},

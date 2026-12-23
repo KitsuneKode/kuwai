@@ -190,6 +190,7 @@ print("kept")
 """
 
 
+@pytest.mark.skipif(not shutil.which("bun"), reason="needs bun")
 def test_a_run_whose_processes_cannot_be_seen_from_here_is_left_alone(tmp_path):
     for name in ("kuwai-pytest-boxed", "kuwai-bun-boxed"):
         d = dead_claim(tmp_path / name)

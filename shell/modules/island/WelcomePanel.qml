@@ -80,7 +80,7 @@ FocusScope {
         { keys: KeyBinds.capsFor("SUPER+SLASH"), what: "Every shortcut" }
     ].filter(c => c.keys.length > 0)
     readonly property var essentialWords: ({
-        "SUPER+CTRL+RETURN": "The notch: its card, the toasts, the capsules",
+        "SUPER+CTRL+RETURN": "Use the notch from the keyboard",
         "SUPER+SHIFT+BACKSPACE": "Dismiss the newest, keeping your window",
         "SUPER+CTRL+N": "Go to what needs you",
         "SUPER+N": "Notifications, to read and answer",
@@ -230,59 +230,6 @@ FocusScope {
                 }
             }
 
-            Ui.Card {
-                id: essCard
-                visible: !wp.first && wp.activeGroup === ""
-                spacing: Theme.s2
-                Accessible.role: Accessible.List
-                Accessible.name: "Essentials: notch and notifications without a mouse"
-                Column {
-                    width: parent.width
-                    spacing: Theme.s1 / 2
-                    Label {
-                        width: parent.width
-                        wrapMode: Text.Wrap
-                        text: "Essentials"
-                        size: Theme.tSub; weight: Theme.wSemibold
-                    }
-                    Label {
-                        width: parent.width
-                        wrapMode: Text.Wrap
-                        text: "Notch, notifications and controls without a mouse"
-                        size: Theme.tFootnote
-                        color: Theme.textSecondary
-                    }
-                }
-                Repeater {
-                    model: wp.first ? [] : wp.essentials
-                    Item {
-                        id: essRow
-                        required property var modelData
-                        readonly property bool stacked: wp.capW > width * 0.48
-                        width: parent.width
-                        height: stacked ? essKeys.height + Theme.s1 + essWhat.implicitHeight : Math.max(essKeys.height, essWhat.implicitHeight)
-                        Accessible.role: Accessible.ListItem
-                        Accessible.name: modelData.keys.join(" + ") + ": " + modelData.what
-                        Row {
-                            id: essKeys
-                            y: essRow.stacked ? 0 : Math.round((essRow.height - height) / 2)
-                            spacing: Theme.s1
-                            onImplicitWidthChanged: wp.capW = Math.max(wp.capW, implicitWidth)
-                            Repeater { model: essRow.modelData.keys; KeyCap { required property string modelData; text: modelData; size: Theme.tFootnote } }
-                        }
-                        Label {
-                            id: essWhat
-                            x: essRow.stacked ? 0 : wp.capW + Theme.s3
-                            y: essRow.stacked ? essKeys.height + Theme.s1 : Math.round((essRow.height - implicitHeight) / 2)
-                            width: essRow.width - x
-                            wrapMode: Text.Wrap
-                            text: essRow.modelData.what
-                            size: Theme.tBody
-                        }
-                    }
-                }
-            }
-
             Item {
                 id: filterWrap
                 visible: !wp.first && wp.grouped.length > 1
@@ -339,6 +286,8 @@ FocusScope {
                                 }
                                 Label {
                                     anchors.verticalCenter: parent.verticalCenter
+                                    width: Math.min(implicitWidth, filterWrap.width - Theme.sp(26) - Theme.s4)
+                                    elide: Text.ElideRight
                                     text: pill.modelData.label
                                     size: Theme.tFootnote
                                     weight: Theme.wMedium
@@ -504,6 +453,59 @@ FocusScope {
                     icon: "list-bullets"
                     title: "No notes for this version"
                     body: "Open the full changelog to read every release."
+                }
+            }
+
+            Ui.Card {
+                id: essCard
+                visible: !wp.first && wp.activeGroup === ""
+                spacing: Theme.s2
+                Accessible.role: Accessible.List
+                Accessible.name: "Keys worth knowing: the notch and notifications without a mouse"
+                Column {
+                    width: parent.width
+                    spacing: Theme.s1 / 2
+                    Label {
+                        width: parent.width
+                        wrapMode: Text.Wrap
+                        text: "Keys worth knowing"
+                        size: Theme.tSub; weight: Theme.wSemibold
+                    }
+                    Label {
+                        width: parent.width
+                        wrapMode: Text.Wrap
+                        text: "Notch, notifications and controls without a mouse"
+                        size: Theme.tFootnote
+                        color: Theme.textSecondary
+                    }
+                }
+                Repeater {
+                    model: wp.first ? [] : wp.essentials
+                    Item {
+                        id: essRow
+                        required property var modelData
+                        readonly property bool stacked: wp.capW > width * 0.48
+                        width: parent.width
+                        height: stacked ? essKeys.height + Theme.s1 + essWhat.implicitHeight : Math.max(essKeys.height, essWhat.implicitHeight)
+                        Accessible.role: Accessible.ListItem
+                        Accessible.name: modelData.keys.join(" + ") + ": " + modelData.what
+                        Row {
+                            id: essKeys
+                            y: essRow.stacked ? 0 : Math.round((essRow.height - height) / 2)
+                            spacing: Theme.s1
+                            onImplicitWidthChanged: wp.capW = Math.max(wp.capW, implicitWidth)
+                            Repeater { model: essRow.modelData.keys; KeyCap { required property string modelData; text: modelData; size: Theme.tFootnote } }
+                        }
+                        Label {
+                            id: essWhat
+                            x: essRow.stacked ? 0 : wp.capW + Theme.s3
+                            y: essRow.stacked ? essKeys.height + Theme.s1 : Math.round((essRow.height - implicitHeight) / 2)
+                            width: essRow.width - x
+                            wrapMode: Text.Wrap
+                            text: essRow.modelData.what
+                            size: Theme.tBody
+                        }
+                    }
                 }
             }
         }
