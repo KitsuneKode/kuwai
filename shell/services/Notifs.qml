@@ -42,6 +42,8 @@ Singleton {
     property bool shareKnown: false
     property int shareSyncTries: 0
     readonly property bool muted: root.dnd || root.dndMute || Caffeine.presenting
+    readonly property string dndNote: !dnd ? "Off" : quiet.own ? "Until " + Settings.quietUntil : "On"
+    QuietHours { id: quiet; notifs: root }
     Connections {
         target: SessionState
         function syncShare() {
@@ -118,7 +120,7 @@ Singleton {
     readonly property color bellBadgeTone: missed.some(i => i.severity === "critical") ? Theme.critical
         : missed.some(i => i.severity === "warning") ? Theme.orange : Theme.accent
     readonly property string bellTip: !shareKnown ? "Screen-sharing state unconfirmed · previews held"
-        : dnd ? "Do Not Disturb · notifications held"
+        : dnd ? (quiet.own ? "Quiet hours until " + Settings.quietUntil : "Do Not Disturb") + " · notifications held"
         : dndMute ? "Sharing your screen · notifications held"
         : Caffeine.presenting ? "Presenting · notifications held"
         : inbox === 0 ? "Notifications"
@@ -820,6 +822,8 @@ Singleton {
             let data = {};
             try { data = JSON.parse(text()); } catch (e) {}
             root.dnd = !!data.dnd;
+            quiet.own = !!data.quiet;
+            quiet.handled = data.quietFrom || 0;
             root.lastSeen = data.lastSeen || 0;
             // Older entries may hold an in-memory image handle from a past run.
             for (const h of data.history || []) {
@@ -850,7 +854,7 @@ Singleton {
         id: saveDelay
         interval: 800
         onTriggered: store.setText(JSON.stringify({
-            dnd: root.dnd,
+            dnd: root.dnd, quiet: quiet.own, quietFrom: quiet.handled,
             lastSeen: root.lastSeen,
             history: Undo.persisted(root.items, root.snoozed, root.undo, i => Otp.secretForHistory(i)).map(i => i.toJson())
         }))

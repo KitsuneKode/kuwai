@@ -35,6 +35,7 @@ Item {
         return M.seat({ lip: frame.y + frame.height, mid: mid, edge: edge, wide: win.width,
             stripH: floor, unit: unit, windows: windows() });
     }
+    function answer() { if (called) begin(); else if (stage.item) stage.item.exit(); }
     function begin() {
         if (!called) return;
         if (busy) { Moth.refuse("busy"); return; }
@@ -52,11 +53,11 @@ Item {
         stage.active = true;
     }
     Timer { id: look; interval: Theme.durInstant; onTriggered: perch.check() }
-    onCalledChanged: { if (called) begin(); else if (stage.item) stage.item.exit(); }
+    onCalledChanged: Qt.callLater(perch.answer)
     onBusyChanged: if (busy && called) Moth.refuse("busy")
     Connections {
         target: Moth
-        function onSeqChanged() { Qt.callLater(perch.begin); }
+        function onSeqChanged() { Qt.callLater(perch.answer); }
         function onBarredChanged() { if (M.atOnce(Moth.barred)) stage.active = false; }
     }
     Connections {

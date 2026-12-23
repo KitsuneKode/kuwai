@@ -19564,6 +19564,13 @@
    ]
   },
   {
+   "id": "settings/notifs-quiet-hours",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "props": {"initialPage": "notifs"},
+   "set": [["@setting","quietHours",true],["Notifs","dnd",true]]
+  },
+  {
    "id": "settings/displays-qhd",
    "name": "settings",
    "panel": "SettingsPanel",

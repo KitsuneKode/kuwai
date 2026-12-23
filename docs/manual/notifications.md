@@ -22,6 +22,7 @@ In the default **One place** mode, chat alerts that can be replied to peek from 
 ## Do Not Disturb and Focus
 
 - Toggle Do Not Disturb with **`Super+Alt+N`**, `kuwai notifs dnd`, the moon control in Controls, or right-clicking/holding the island bell.
+- **Quiet hours** (Settings → Notifications) turn it on by themselves at night and off in the morning, also while the screen is locked. Turn it off by hand and it stays off until the next night.
 - `kuwai notifs dnd-off` clears both Focus/DND and any stuck screen-share mute.
 - Only **critical** notifications break through Do Not Disturb.
 

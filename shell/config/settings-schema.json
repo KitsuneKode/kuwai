@@ -227,6 +227,54 @@
       ]
     },
     {
+      "key": "quietHours",
+      "type": "boolean",
+      "default": false,
+      "section": "notifs",
+      "label": "Quiet hours",
+      "detail": "Turns on Do Not Disturb by itself at night",
+      "group": "",
+      "searchTerms": "quiet hours schedule do not disturb night sleep focus silence dnd automatic",
+      "requires": [],
+      "restartScope": "live",
+      "asks": [
+        "no notifications at night",
+        "schedule do not disturb"
+      ]
+    },
+    {
+      "key": "quietFrom",
+      "type": "string",
+      "default": "22:00",
+      "maxLength": 512,
+      "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$",
+      "section": "notifs",
+      "label": "From",
+      "detail": "When quiet hours start",
+      "group": "",
+      "searchTerms": "quiet hours start begin 21:00 22:00 23:00 00:00",
+      "requires": [
+        "quietHours"
+      ],
+      "restartScope": "live"
+    },
+    {
+      "key": "quietUntil",
+      "type": "string",
+      "default": "07:00",
+      "maxLength": 512,
+      "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$",
+      "section": "notifs",
+      "label": "Until",
+      "detail": "When quiet hours end",
+      "group": "",
+      "searchTerms": "quiet hours end stop morning 06:00 07:00 08:00 09:00",
+      "requires": [
+        "quietHours"
+      ],
+      "restartScope": "live"
+    },
+    {
       "key": "islandStyle",
       "type": "string",
       "default": "notch",

@@ -28,13 +28,13 @@ export const PLACES = [
     { id: "mirror", label: "Mirror" }
 ];
 
-/** @param {{ name: string }[]} screens */
+/** @param {{ name: string, description?: string }[]} screens */
 export function anchor(screens) {
     return screens.find(s => /^(eDP|LVDS|DSI)-/.test(s.name)) || screens[0] || null;
 }
 
 /**
- * @param {{ name: string }[]} screens
+ * @param {{ name: string, description?: string }[]} screens
  * @param {string} name
  */
 export function placeable(screens, name) {

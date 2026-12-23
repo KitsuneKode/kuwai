@@ -254,7 +254,7 @@ Item {
                 Tile {
                     icon: "moon-stars"
                     title: "Do Not Disturb"
-                    subtitle: Notifs.dnd ? "On" : "Off"
+                    subtitle: Notifs.dndNote
                     on: Notifs.dnd
                     tone: Theme.textPrimary
                     onToggled: Notifs.toggleUserDnd()

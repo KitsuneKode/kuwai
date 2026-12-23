@@ -13,10 +13,10 @@ Changes apply immediately and are stored in `~/.config/kuwai/settings.json`, val
 | Lock Screen | `lock` | Six faces with a live preview; clock style, weight, size, position and color; the picture; what shows |
 | Screensaver & Wallpaper | `saver` | When it starts, its look, live wallpaper, how a wallpaper changes |
 | Island | `island` | Shape, what shows at rest and on hover, capsules beside it, per-screen choices, recording controls (`bar` still opens it) |
-| Notifications | `notifs` | Where they appear, fullscreen, message privacy, how long they stay |
+| Notifications | `notifs` | Quiet hours, where they appear, fullscreen, message privacy, how long they stay |
 | Launcher & Clipboard | `launcher` | Web search, pinned apps, short names, clipboard order |
 | Agents & Assistant | `agents` | Which agents show, limit alerts, daily budget, the local assistant |
-| Displays & Workspaces | `displays` | Scale, refresh rate, screen text, color profile, workspaces on several screens |
+| Displays & Workspaces | `displays` | Arrangement (left, right, mirror), scale, refresh rate, screen text, color profile, workspaces on several screens |
 | Sound | `sound` | Outputs in order, EQ, volume limits |
 | Keyboard | `keyboard` | Layouts, input method, key repeat, F7 to F10, the Mac key set |
 | Shortcuts | `shortcuts` | Find, change and reset any shortcut |

@@ -9,6 +9,37 @@ Column {
     spacing: 18
     SettingsGroup {
         SettingsRow {
+            key: "quietHours"
+            label: "Quiet hours"
+            detail: Settings.quietHours ? "Do Not Disturb from " + Settings.quietFrom + " until " + Settings.quietUntil : "Turns on Do Not Disturb by itself at night"
+            Toggle { on: Settings.quietHours; label: "Quiet hours"; onToggled: Settings.set("quietHours", !Settings.quietHours) }
+        }
+        SettingsRow {
+            key: "quietFrom"
+            visible: Settings.quietHours
+            label: "From"
+            Segmented {
+                label: "Quiet hours from"
+                options: ["21:00", "22:00", "23:00", "00:00"].map(t => ({ id: t, label: t }))
+                current: Settings.quietFrom
+                onPicked: id => Settings.set("quietFrom", id)
+            }
+        }
+        SettingsRow {
+            key: "quietUntil"
+            visible: Settings.quietHours
+            label: "Until"
+            Segmented {
+                label: "Quiet hours until"
+                options: ["06:00", "07:00", "08:00", "09:00"].map(t => ({ id: t, label: t }))
+                current: Settings.quietUntil
+                onPicked: id => Settings.set("quietUntil", id)
+            }
+        }
+    }
+    SettingsGroup {
+        title: "How they show"
+        SettingsRow {
             key: "notifSurface"
             label: "Where they appear"
             detail: Settings.notifSurface === "both" ? "In the island and as a toast" : "Urgent in the island, the rest as toasts"
