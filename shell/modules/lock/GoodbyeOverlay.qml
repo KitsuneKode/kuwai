@@ -10,7 +10,7 @@ Variants {
     LazyLoader {
         id: slot
         required property ShellScreen modelData
-        active: Goodbye.kind !== "" || (slot.item && slot.item.busy)
+        active: Goodbye.kind !== "" && !(Goodbye.onLock && Saver.locked) || (slot.item && slot.item.busy)
         PanelWindow {
             readonly property bool busy: bye.visible
             screen: slot.modelData

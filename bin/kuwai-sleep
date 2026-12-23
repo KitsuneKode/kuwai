@@ -6,19 +6,33 @@ import subprocess
 import sys
 
 
+ABILITIES = (("sleep", "CanSuspend"), ("hibernate", "CanHibernate"), ("reboot", "CanReboot"), ("poweroff", "CanPowerOff"))
+FAILURES = (OSError, subprocess.SubprocessError, ValueError, AttributeError, KeyError, TypeError)
+
+
+def logind(method):
+    result = subprocess.run(["busctl", "--system", "--json=short", "call", "org.freedesktop.login1",
+                             "/org/freedesktop/login1", "org.freedesktop.login1.Manager", method],
+                            capture_output=True, check=True, timeout=3)
+    value, = json.loads(result.stdout)["data"]
+    return value
+
+
+def inhibitors():
+    rows = logind("ListInhibitors")
+    if not isinstance(rows, list):
+        raise ValueError
+    return rows
+
+
 def inspect():
     try:
-        result = subprocess.run(["busctl", "--system", "--json=short", "call", "org.freedesktop.login1",
-                                 "/org/freedesktop/login1", "org.freedesktop.login1.Manager", "ListInhibitors"],
-                                capture_output=True, check=True, timeout=3)
-        rows, = json.loads(result.stdout)["data"]
-        if not isinstance(rows, list):
-            raise ValueError
+        rows = inhibitors()
         blocks = []
         for what, who, why, mode, uid, pid in rows:
             if "sleep" in what.split(":") and mode != "delay":
                 blocks.append((who, why, mode, uid, pid))
-    except (OSError, subprocess.SubprocessError, ValueError, AttributeError, KeyError, TypeError):
+    except FAILURES:
         return {"state": "unknown", "message": "Couldn’t check sleep blockers."}
     if not blocks:
         return {"state": "ready", "message": ""}
@@ -31,11 +45,38 @@ def inspect():
     return {"state": "blocked", "message": "Another app is preventing sleep. Check active tasks and try again."}
 
 
+def ending():
+    try:
+        whys = [why for what, _, why, mode, _, _ in inhibitors() if "shutdown" in what.split(":") and mode == "block"]
+    except FAILURES:
+        return "unknown"
+    return "updates" if "Installing updates" in whys else "blocked" if whys else "ready"
+
+
+def abilities():
+    """What this machine can do and what stands in the way, without a name in it: the lock screen reads this."""
+    can = {}
+    try:
+        for name, method in ABILITIES:
+            can[name] = str(logind(method))
+    except FAILURES:
+        can = {}
+    sleep = inspect()
+    state = "updates" if "updates" in sleep["message"] else sleep["state"]
+    return {"can": can, "sleep": state, "end": ending(), "ticket": sleep.get("ticket", "")}
+
+
 def run(args):
+    if args == ["can"]:
+        print(json.dumps(abilities()))
+        return 0
     before = inspect()
     if args == ["check"]:
         print(json.dumps(before))
         return 0
+    deep = args[:1] == ["hibernate"]
+    if deep:
+        args = args[1:]
     idle = args == ["--idle"]
     if idle:
         args = []
@@ -60,7 +101,7 @@ def run(args):
     after = inspect()
     if not allowed(after):
         return 1
-    action = "sleep" if Path("/etc/systemd/logind.conf.d/30-kuwai-sleep.conf").exists() else "suspend"
+    action = "hibernate" if deep else "sleep" if Path("/etc/systemd/logind.conf.d/30-kuwai-sleep.conf").exists() else "suspend"
     override = before["state"] == after["state"] == "agents" and before["ticket"] == after["ticket"] == approved
     cmd = ["systemctl", *(["--check-inhibitors=no"] if override else []), action]
     if subprocess.run(cmd, stderr=subprocess.DEVNULL).returncode:

@@ -174,3 +174,65 @@ def test_sleep_blockers_before_and_after_lock(tmp_path):
     check([t3], [t3[:-1]+[43]], override, False)
     check([t3[:-2]+[os.getuid()+1,42]], [], override, False, locked=False)
     check([updates,t3], [], override, False, locked=False)
+
+
+def _sleep_tool(answers, rows, calls):
+    import json
+    import runpy
+    from unittest.mock import patch
+    run = runpy.run_path(str(ROOT / "bin/kuwai-sleep"))["run"]
+
+    def fake(cmd, **kw):
+        if cmd[0] != "busctl":
+            calls.append([str(c) for c in cmd])
+            return subprocess.CompletedProcess(cmd, 0)
+        if cmd[-1] == "ListInhibitors":
+            return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps({"data": [rows]}))
+        if answers is None:
+            raise subprocess.CalledProcessError(1, cmd)
+        return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps({"data": [answers[cmd[-1]]]}))
+    return run, patch("subprocess.run", fake)
+
+
+def test_what_the_lock_screen_is_told_names_nobody(capsys):
+    import json
+    import os
+    can = {"CanSuspend": "yes", "CanHibernate": "na", "CanReboot": "yes", "CanPowerOff": "challenge"}
+    t3 = ["sleep", "T3 Code", "Agents are working", "block", os.getuid(), 42]
+    updates = ["sleep:idle:shutdown", "kuwai", "Installing updates", "block", os.getuid(), 8]
+    film = ["sleep:shutdown", "Secret Film Editor", "Rendering merger.mov", "block", os.getuid(), 9]
+    for rows, sleep, end, ticket in (([], "ready", "ready", ""), ([t3], "agents", "ready", "42"),
+                                     ([updates, t3], "updates", "updates", ""), ([film], "blocked", "blocked", "")):
+        calls = []
+        run, patched = _sleep_tool(can, rows, calls)
+        with patched:
+            assert run(["can"]) == 0
+        said = capsys.readouterr().out
+        doc = json.loads(said)
+        assert doc == {"can": {"sleep": "yes", "hibernate": "na", "reboot": "yes", "poweroff": "challenge"},
+                       "sleep": sleep, "end": end, "ticket": ticket}
+        assert "Secret" not in said and "merger" not in said and "T3" not in said
+        assert calls == []
+
+
+def test_no_answer_from_the_system_is_unknown_not_an_error(capsys):
+    import json
+    run, patched = _sleep_tool(None, [], [])
+    with patched:
+        assert run(["can"]) == 0
+    assert json.loads(capsys.readouterr().out)["can"] == {}
+
+
+def test_hibernate_locks_first_and_keeps_the_same_guards():
+    import os
+    t3 = ["sleep", "T3 Code", "Agents are working", "block", os.getuid(), 42]
+    for rows, args, ok in (([], ["hibernate"], True), ([t3], ["hibernate"], False), ([t3], ["hibernate", "--pause-agents", "42"], True)):
+        calls = []
+        run, patched = _sleep_tool({}, rows, calls)
+        with patched:
+            assert (run(args) == 0) == ok
+        if ok:
+            assert calls[0][1:] == ["lock", "--wait"]
+            assert calls[-1][-1] == "hibernate"
+        else:
+            assert calls == []
