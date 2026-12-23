@@ -133,7 +133,7 @@ DRIVE = {
 const seen = %s
 const ctx = { event: { subscribe: async function* ({ types }) { for (const e of seen) if (types.includes(e.type)) yield e } } }
 const stop = await plugin.setup(ctx)
-await new Promise(r => setTimeout(r, 2500)); stop()""",
+await new Promise(r => setTimeout(r, 1500)); stop()""",
     "pi": """
 const on = {}; plugin({ on: (n, f) => on[n] = f })
 const ctx = { cwd: process.cwd(), sessionManager: { getSessionId: () => id } }
