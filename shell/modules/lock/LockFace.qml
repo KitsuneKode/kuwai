@@ -194,6 +194,7 @@ Item {
             now: face.now.getTime()
             sample: face.sample
             plate: face.agendaPlate
+            ink: face.ink
         }
         Column {
             id: cards

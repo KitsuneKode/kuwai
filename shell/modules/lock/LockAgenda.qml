@@ -11,6 +11,8 @@ Column {
     property bool sample: false
     property real plate: 0
     property int most: 4
+    property color ink: "white"
+    readonly property bool bare: rows.length === 0
     readonly property var today: {
         const midnight = new Date(now);
         midnight.setHours(24, 0, 0, 0);
@@ -24,8 +26,9 @@ Column {
 
     Item {
         width: parent.width
-        height: list.implicitHeight + 2 * Theme.s4
+        height: list.implicitHeight + (agenda.bare ? 0 : 2 * Theme.s4)
         GlassCard {
+            visible: !agenda.bare
             anchors.fill: parent
             radius: Theme.r4
             tint: Theme.plated(agenda.plate, Theme.platter.a)
@@ -35,14 +38,14 @@ Column {
         }
         Column {
             id: list
-            anchors { left: parent.left; right: parent.right; margins: Theme.s4; verticalCenter: parent.verticalCenter }
+            anchors { left: parent.left; right: parent.right; margins: agenda.bare ? 0 : Theme.s4; verticalCenter: parent.verticalCenter }
             spacing: Theme.s3
             Label {
-                visible: agenda.rows.length === 0
+                visible: agenda.bare
                 width: parent.width
                 text: "Nothing else today"
-                size: Theme.tCallout; weight: Theme.wMedium
-                color: Qt.rgba(1, 1, 1, 0.8)
+                size: Theme.tLockBody; weight: Theme.wMedium
+                color: agenda.ink
             }
             Repeater {
                 model: agenda.rows
