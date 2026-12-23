@@ -155,7 +155,7 @@ Row {
             HoverHandler { id: hdrHover; margin: 6 }
             Tip {
                 readonly property var w: Display.hdrWire[rest.bar.screenName]
-                text: w && w.hdr ? "HDR on the wire: " + w.eotf + (w.maxNits ? ", mastered at " + w.maxNits + " nits" : "") + "\nThe screen is receiving a real HDR picture"
+                text: w && w.hdr ? "HDR on the wire: " + w.eotf + (w.maxNits ? ", mastered at " + w.maxNits + " nits" : "") + "\nThe output carries HDR metadata"
                                  : "HDR is enabled for this display"
                 shown: hdrHover.hovered; below: true
             }

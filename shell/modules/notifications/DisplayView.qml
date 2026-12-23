@@ -650,62 +650,76 @@ Item {
                     size: Theme.tSub
                     color: Theme.textTertiary
                 }
-                Rectangle {
-                    visible: Display.monitorList.some(o => !o.internal) || Display.outputs.some(o => !o.internal)
-                    width: parent.width
-                    height: Math.max(48, hdrText.implicitHeight + 18)
-                    radius: Theme.r3
-                    color: Theme.wash(1)
-                    border.width: 1
-                    border.color: Theme.edge(0)
-
-                    Column {
-                        id: hdrText
-                        anchors { left: parent.left; leftMargin: 14; right: hdrSwitch.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
-                        spacing: 1
-                        Label { text: "HDR"; size: Theme.tBody; weight: Theme.wSemibold }
-                        Label {
-                            width: parent.width
-                            wrapMode: Text.WordWrap
-                            text: Display.hdrHeld ? "Paused · " + Display.presetInfo(Display.preset).label
-                                : Display.hdrPending ? (Display.hdrRequested ? "Turning HDR on…" : "Returning to SDR…")
-                                : Display.hdrError !== "" ? Display.hdrError
-                                : Display.hdrActive ? "On · external display (EDID)"
-                                : "Off · turn on before watching HDR content"
-                            size: Theme.tFootnote
-                            color: Display.hdrError !== "" ? Theme.orange : Theme.textTertiary
-                        }
-                    }
-                    Toggle {
-                        id: hdrSwitch
-                        anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
-                        label: "HDR"
-                        on: Display.hdrActive
-                        enabled: !Display.hdrHeld && !Display.hdrPending
-                        onToggled: Display.toggleHdr()
-                    }
-                }
                 Repeater {
-                    model: Display.monitorList.length ? Display.monitorList : Display.outputs
-                    Row {
+                    model: Display.screenConfigs
+                    Column {
                         id: sig
                         required property var modelData
-                        readonly property var s: Display.screens[modelData.name]
-                        visible: !!s
-                        x: 4
-                        spacing: 6
-                        Label {
-                            text: sig.modelData.internal ? "Built-in" : (sig.modelData.model || view.modelOf(sig.modelData.name) || sig.modelData.name)
-                            size: Theme.tSub; weight: Theme.wMedium
-                            color: Theme.textSecondary
+                        readonly property var signalInfo: Display.screens[modelData.name]
+                        readonly property bool preview: Display.previewScreen === modelData.name
+                        readonly property bool chosen: preview || !!modelData.hdr
+                        readonly property bool capable: ["supported", "configured"].includes(modelData.hdrSupport)
+                        width: parent.width
+                        spacing: Theme.s1
+                        Row {
+                            width: parent.width
+                            spacing: Theme.s2
+                            Column {
+                                width: parent.width - hdrSwitch.width - parent.spacing
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: Theme.s1
+                                Label {
+                                    width: parent.width
+                                    text: sig.modelData.name + (sig.signalInfo ? "  ·  " + sig.signalInfo.hz + " Hz  ·  " + sig.signalInfo.depth + "-bit" + (sig.signalInfo.vrr ? "  ·  VRR" : "") : "")
+                                    size: Theme.tBody
+                                    wrapMode: Text.Wrap
+                                    weight: Theme.wMedium
+                                }
+                                Label {
+                                    width: parent.width
+                                    text: Display.hdrDetail(sig.modelData)
+                                    size: Theme.tSub
+                                    wrapMode: Text.Wrap
+                                    color: Theme.textSecondary
+                                }
+                            }
+                            Toggle {
+                                id: hdrSwitch
+                                anchors.verticalCenter: parent.verticalCenter
+                                label: "HDR on " + sig.modelData.name
+                                on: sig.chosen
+                                enabled: !Display.hdrHeld && !Display.hdrPending && (sig.chosen || (sig.capable && !Display.hdrChoice))
+                                onToggled: Display.setHdr(!sig.chosen, sig.modelData.name)
+                            }
                         }
-                        Label {
-                            text: sig.s ? [sig.s.hz + " Hz", sig.s.depth + "-bit", sig.s.hdr ? "HDR" : "SDR"].concat(sig.s.vrr ? ["VRR"] : []).join(" · ") : ""
-                            size: Theme.tSub
-                            tabular: true
-                            color: Theme.textTertiary
+                        Row {
+                            visible: sig.preview
+                            spacing: Theme.s2
+                            Button { text: "Keep HDR"; primary: true; enabled: Display.hdrSeconds > 0 && !!Display.hdrOn[sig.modelData.name]; onClicked: Display.keepHdr() }
+                            Button { text: "Revert · " + Display.hdrSeconds + " s"; onClicked: Display.setHdr(false) }
                         }
                     }
+                }
+                Label {
+                    visible: Display.hdrActive && (Display.nightOn || Display.dimOn)
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    text: "Turn off Night Shift and Dim to judge HDR brightness."
+                    color: Theme.textSecondary
+                    size: Theme.tSub
+                }
+                Label {
+                    visible: !!Display.hdrError || Display.hdrPending
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                    text: Display.hdrError || (Display.hdrRequested ? "Turning HDR on…" : "Returning to SDR…")
+                    color: Display.hdrError ? Theme.orange : Theme.textSecondary
+                    size: Theme.tSub
+                }
+                Button {
+                    visible: Display.hdrActive && !Display.hdrPreview && !Display.screenConfigs.some(o => o.hdr)
+                    text: "Clear saved HDR choice"
+                    onClicked: Display.setHdr(false)
                 }
             }
 

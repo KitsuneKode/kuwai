@@ -230,7 +230,7 @@
   "approvals/risky", "approvals/edit", "approvals/password", "settings/appearance", "settings/sound", "settings/displays", "settings/keyboard",
   "settings/account", "settings/dictation", "controls/sound", "controls/outputs", "calendar/events", "calendar/day-peek", "calendar/alarms-items",
   "calendar/timers-running", "notes/checklist", "notes/code", "notes/mixed", "notes/slash-menu", "clipboard/shelf", "clipboard/many", "clipboard/secret",
-  "clipboard/pins-first", "system/typical", "system/disks-critical", "system/screentime-day", "system/gpu-view", "system/activity-session",
+  "clipboard/pins-first", "game/playing", "system/typical", "system/disks-critical", "system/screentime-day", "system/gpu-view", "system/activity-session",
   "system/cpu-detail", "cleanup/typical", "cleanup/caches", "cleanup/safe-confirm", "osd/brightness", "osd/dnd", "dictation/listening-terminal",
   "dictation/writing-terminal", "dictation/delivered-terminal", "dictation/failed", "dictation/do-ask-options", "dictation/panel-listening",
   "dictation/panel-delivered-undo", "dictation/do-miss", "switcher/all-windows", "theme/packs", "theme/lock", "overview/typical", "media/playing",
@@ -14398,6 +14398,116 @@
    ]
   },
   {
+   "id": "game/playing",
+   "name": "game",
+   "panel": "GameBar",
+   "props": {
+    "fixture": {
+     "token": "ab1",
+     "app": "steam_app_730",
+     "screen": "DP-3",
+     "choice": "auto",
+     "on": true,
+     "output": {
+      "title": "Studio headphones"
+     },
+     "level": 0.65,
+     "battery": "82%",
+     "available": true,
+     "hud": true,
+     "limit": 197,
+     "capture": true
+    },
+    "confirming": false
+   },
+   "kind": "typical"
+  },
+  {
+   "id": "game/empty",
+   "name": "game",
+   "panel": "GameBar",
+   "props": {
+    "fixture": {"steam": true},
+    "confirming": false
+   },
+   "kind": "typical"
+  },
+  {
+   "id": "game/quit",
+   "name": "game",
+   "panel": "GameBar",
+   "props": {
+    "fixture": {
+     "token": "ab1",
+     "app": "steam_app_730",
+     "screen": "DP-3",
+     "choice": "auto",
+     "on": true,
+     "output": {
+      "title": "Studio headphones"
+     },
+     "level": 0.65,
+     "battery": "82%",
+     "available": true,
+     "hud": true,
+     "limit": 197,
+     "capture": true
+    },
+    "confirming": true
+   },
+   "kind": "typical"
+  },
+  {
+   "id": "game/worst",
+   "name": "game",
+   "panel": "GameBar",
+   "props": {
+    "fixture": {
+     "token": "ab1",
+     "app": "超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮超長いゲームのタイトル🎮",
+     "screen": "DP-3",
+     "choice": "auto",
+     "on": true,
+     "output": {
+      "title": "External monitor audio External monitor audio External monitor audio External monitor audio External monitor audio External monitor audio External monitor audio External monitor audio External monitor audio "
+     },
+     "level": 0.65,
+     "battery": "82%",
+     "available": false,
+     "hud": true,
+     "limit": 197,
+     "capture": true
+    },
+    "confirming": false
+   },
+   "kind": "worst"
+  },
+  {
+   "id": "game/off",
+   "name": "game",
+   "panel": "GameBar",
+   "props": {
+    "fixture": {
+     "token": "ab1",
+     "app": "steam_app_730",
+     "screen": "DP-3",
+     "choice": "off",
+     "on": false,
+     "output": {
+      "title": "Studio headphones"
+     },
+     "level": 0.65,
+     "battery": "82%",
+     "available": true,
+     "hud": true,
+     "limit": 197,
+     "capture": true
+    },
+    "confirming": false
+   },
+   "kind": "typical"
+  },
+  {
    "id": "system/typical",
    "name": "system",
    "panel": "SystemPanel"
@@ -20496,6 +20606,13 @@
      {"name":"eDP-1","description":"Built-in","size":"2560 × 1440","scale":1.333333,"rate":165,"rates":[60,165],"changed":false,"profile":false}
     ]]
    ]
+  },
+  {
+   "id": "controls/hdr-preview",
+   "name": "controls",
+   "panel": "CenterPanel",
+   "set": [["Notifs","centerTab","controls"],["Display","choice","everyday"]],
+   "steps": [{"set": [["Display","screenConfigs",[{"name":"DP-3","hdrSupport":"supported","hdr":true},{"name":"eDP-1","hdrSupport":"unsupported"}]],["Display","hdrChoice",true],["Display","hdrPreview","123|1798050000|DP-3"],["Display","hdrWire",{"DP-3":{"hdr":true,"eotf":"PQ"}}],["Display","hdrOn",{"DP-3":true}]]},{"calls":[["~DisplayView.revealPresets",[]]]}]
   },
   {
    "id": "controls/creator-design",
