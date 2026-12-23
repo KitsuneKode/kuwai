@@ -61,3 +61,33 @@ test("service notices distinguish newly failed, pre-existing and unmeasurable un
     expect(R.serviceNotice({failedUnits:["vpn.service"],missingHeaderUnits:["vpn.service"],restartReview:true}).detail).not.toContain("Restart when ready");
     expect(R.serviceNotice(null).title).toBe("");
 });
+
+describe("stale running apps notice", () => {
+  test("names one or more apps with one restart button and hides restarted ones", () => {
+    expect(R.staleAppsNotice([])).toBeNull();
+    const one = R.staleAppsNotice([{ name: "Firefox", appId: "firefox", pids: [10] }]);
+    expect(one).toEqual({
+      title: "Firefox needs a restart",
+      detail: "Still running with files replaced by this update.",
+      action: "Restart Firefox",
+      apps: [{ name: "Firefox", appId: "firefox", pids: [10] }]
+    });
+    expect(R.staleAppsNotice([{ name: "Firefox", appId: "firefox", pids: [10] }], ["firefox"])).toBeNull();
+
+    const two = R.staleAppsNotice([
+      { name: "Firefox", appId: "firefox", pids: [10] },
+      { name: "Discord", appId: "discord", pids: [20] }
+    ]);
+    expect(two?.title).toBe("Firefox and Discord need a restart");
+    expect(two?.action).toBe("Restart apps");
+
+    const three = R.staleAppsNotice([
+      { name: "Firefox", appId: "firefox", pids: [10] },
+      { name: "Discord", appId: "discord", pids: [20] },
+      { name: "Obsidian", appId: "obsidian", pids: [30] }
+    ]);
+    expect(three?.title).toBe("Firefox and 2 more apps need a restart");
+    expect(three?.detail).toBe("Firefox · Discord · Obsidian");
+    expect(three?.action).toBe("Restart apps");
+  });
+});

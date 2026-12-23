@@ -109,6 +109,15 @@ Flickable {
 
         }
         Notice {
+            visible: !Updates.running && !!Updates.staleAppsNotice
+            icon: "arrow-clockwise"
+            tone: Theme.accent
+            title: Updates.staleAppsNotice ? Updates.staleAppsNotice.title : ""
+            detail: Updates.staleAppsNotice ? Updates.staleAppsNotice.detail : ""
+            action: Updates.restartingApps ? "Restarting…" : (Updates.staleAppsNotice ? Updates.staleAppsNotice.action : "")
+            onActed: if (!Updates.restartingApps) Updates.restartStaleApps()
+        }
+        Notice {
             visible: !Updates.running && !!runCol.res && runCol.res.deferred === "system"
             icon: "arrow-counter-clockwise"; tone: Theme.accent
             title: "Arch packages update with " + Omarchy.label
