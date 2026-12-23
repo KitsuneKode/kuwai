@@ -10,6 +10,8 @@ command goes to the shell half, bin/kuwai-ctl (channel, promote, bar, notifs, ti
   kuwai report [--json]           save redacted diagnostics or print JSON
   kuwai doctor                    check config, session, scripts; exit 1 on problems
   kuwai doctor --network          where a bad connection breaks: Wi-Fi, router, DNS, internet, GitHub
+  kuwai doctor --hardware         graphics card, disk health, heat, firmware list, encryption, Secure Boot
+  kuwai firmware                  download the list of firmware updates and show what is waiting
   kuwai mode [NAME|--pick|list]   focus · default · glass · gaming · battery
   kuwai display [NAME|list]       everyday · accurate · design · photo · video · movie · gaming · battery
   kuwai display hdr [on|off|toggle] explicit HDR (hdredid) on external HDR screens (for browser HDR)
@@ -841,7 +843,14 @@ cmd_rescue() {
 
 case ${1:-info} in
     info) live && lua 'return kuwai.info()' && echo || echo "kuwai (not running) · mode $(state_get mode || echo focus)" ;;
-    doctor) shift; if { [ "${1:-}" = --json ] || [ "${1:-}" = --network ]; } && [ -x "$HERE/kuwai-doctor" ]; then exec "$HERE/kuwai-doctor" "$@"; fi; cmd_doctor; rc=$?; if [ "${KUWAI_IN_DOCTOR:-0}" != 1 ] && [ -x "$HERE/kuwai-doctor" ]; then KUWAI_IN_DOCTOR=1 "$HERE/kuwai-doctor" "$@" || rc=1; fi; exit $rc ;;
+    doctor) shift; if { [ "${1:-}" = --json ] || [ "${1:-}" = --network ] || [ "${1:-}" = --hardware ]; } && [ -x "$HERE/kuwai-doctor" ]; then exec "$HERE/kuwai-doctor" "$@"; fi; cmd_doctor; rc=$?; if [ "${KUWAI_IN_DOCTOR:-0}" != 1 ] && [ -x "$HERE/kuwai-doctor" ]; then KUWAI_IN_DOCTOR=1 "$HERE/kuwai-doctor" "$@" || rc=1; fi; exit $rc ;;
+    firmware)
+        command -v fwupdmgr >/dev/null 2>&1 || { echo "Firmware updates need fwupd, which isn't installed." >&2; exit 1; }
+        fwupdmgr refresh; rc=$?
+        [ "$rc" = 0 ] || [ "$rc" = 2 ] || { echo "The list couldn't be downloaded. Check the connection and try again." >&2; exit 1; }
+        fwupdmgr get-updates; rc=$?
+        [ "$rc" = 2 ] && exit 0
+        exit "$rc" ;;
     suite) shift; exec "$HERE/kuwai-suite" "$@" ;;
     auth) shift; cmd_auth "$@" ;;
     greeter) shift; cmd_greeter "$@" ;;
