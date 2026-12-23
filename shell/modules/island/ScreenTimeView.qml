@@ -72,7 +72,7 @@ FocusScope {
         syncInnerBack();
         if (inAppDetail) {
             bodyFlick.contentY = 0;
-            if (openedByKeys) Qt.callLater(() => backBtn.forceActiveFocus(Qt.TabFocusReason));
+            if (openedByKeys) Qt.callLater(() => { if (appDetail.item) appDetail.item.back.forceActiveFocus(Qt.TabFocusReason); });
             return;
         }
         Qt.callLater(() => {
@@ -928,10 +928,13 @@ FocusScope {
                 text: ScreenTime.ruleText
                 size: Theme.tCaption; color: Theme.textTertiary
             }
-            Column {
+            OnceLoader {
+              id: appDetail
+              wanted: st.inAppDetail
+              width: parent.width
+              sourceComponent: Column {
                 id: appDetailCol
-                visible: st.inAppDetail
-                width: parent.width
+                readonly property alias back: backBtn
                 spacing: Theme.s3
                 readonly property var entry: ScreenTime.selectedApp !== "" ? DesktopEntries.heuristicLookup(ScreenTime.selectedApp) : null
                 readonly property string displayName: entry && entry.name ? entry.name : ScreenTime.appData.label
@@ -1318,6 +1321,7 @@ FocusScope {
                         }
                     }
                 }
+              }
             }
         }
     }

@@ -61,7 +61,7 @@ Singleton {
         Process {
             property var reminder
             running: true
-            command: [Paths.bin + "/kuwai-notify", "-w", "-a", "Reminders", "-i", "appointment-soon",
+            command: ["setpriv", "--pdeathsig", "KILL", "--", Paths.bin + "/kuwai-notify", "-w", "-a", "Reminders", "-i", "appointment-soon",
                       "-A", "snooze=Snooze 10 min", "-A", "done=Done", "Reminder", reminder.text]
             stdout: StdioCollector { id: said }
             onExited: code => {

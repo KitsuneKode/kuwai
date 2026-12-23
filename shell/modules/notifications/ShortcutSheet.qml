@@ -159,7 +159,7 @@ FocusScope {
                 }
 
                 Repeater {
-                    model: sheet.groups
+                    model: sheet.open || sheet.visible ? sheet.groups : []
                     Column {
                         id: group
                         required property var modelData

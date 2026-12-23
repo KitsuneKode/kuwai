@@ -50,6 +50,7 @@ export function ringless(source) {
         if (CARET_IS_THE_RING.test(type.split(".").pop())) continue;
         const direct = directText(body);
         if (/\bFocusRing\s*\{/.test(direct)) continue;
+        if (/\bonActiveFocusChanged\s*:\s*if \(activeFocus\) enter\(\)/.test(direct)) continue;
         if (/\bFluidHighlight\s*\{[^}]*\bring\s*:/.test(body)) continue;
         if (ownRing.has(type)) continue;
         const id = (direct.match(/\bid\s*:\s*(\w+)/) || [])[1];
