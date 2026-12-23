@@ -1,19 +1,45 @@
-# Install, updates, and uninstall
+# Install kuwai
 
-## Requirements
+You need Arch Linux and Hyprland 0.57 or newer. kuwai adds its own session beside the one you have, and leaves `~/.config/hypr` alone.
 
-- **Arch Linux** with systemd user sessions.
-- **Hyprland 0.57 or newer** (Lua configuration). `install.sh` refuses older versions.
-- **Core packages** listed in [packages/core.txt](../../packages/core.txt) and fonts in [packages/fonts.txt](../../packages/fonts.txt) (`inter-font`, `ttf-nerd-fonts-symbols`).
-- **Optional packages** in [packages/optional.txt](../../packages/optional.txt) add screenshot annotation (`satty`), OCR (`tesseract`), live wallpapers (`mpv`, `mpvpaper`), external monitor brightness (`ddcutil`), Wi-Fi (`networkmanager`), Bluetooth (`bluez-utils`), GitHub/Gmail feeds (`github-cli`, `libsecret`), Cleanup (`ripgrep`), and the fallback bar (`waybar`). The fallback lock and idle daemon (`hyprlock`, `hypridle`) are core: sleep waits for a lock screen, and they are the one when the shell is down.
-
-## Installing a signed release
+## Install it
 
 ```sh
 git clone https://github.com/KitsuneKode/kuwai.git ~/Projects/kuwai
-~/Projects/kuwai/bin/kuwai-setup --verify-only   # fetch and check the newest release; install nothing
-~/Projects/kuwai/bin/kuwai-setup --deps          # check it, give root a checked copy, install it for you
+~/Projects/kuwai/bin/kuwai-setup --verify-only   # check the newest release; install nothing
+~/Projects/kuwai/bin/kuwai-setup --deps          # check it again, then install it
 ```
+
+It asks for your password to add missing packages, the login session and the password prompt. It also asks whether to keep a clipboard history and whether to show GitHub and Gmail notifications. Both are off unless you say yes.
+
+## Start it
+
+Log out. On the login screen, choose **kuwai** as the session, then log in. Without a login screen, run `kuwai-session` from a text console.
+
+Then read [Your first ten minutes](first-ten-minutes.md).
+
+## If it doesn't start
+
+Your old session is still there: choose it at login. [Something broke](something-broke.md) has the next steps, and [Remove kuwai](uninstall.md) puts everything back.
+
+## What it needs
+
+- **Core packages** in [packages/core.txt](../../packages/core.txt) and fonts in [packages/fonts.txt](../../packages/fonts.txt). `--deps` adds the missing ones.
+- **Optional packages** in [packages/optional.txt](../../packages/optional.txt), for these:
+
+| Package | Adds |
+| --- | --- |
+| `satty`, `tesseract` | Marking up screenshots, and reading text from them |
+| `mpv`, `mpvpaper` | Live wallpapers |
+| `ddcutil` | Brightness of external monitors |
+| `networkmanager`, `bluez-utils` | Wi-Fi and Bluetooth panels |
+| `github-cli`, `libsecret` | GitHub and Gmail notifications |
+| `ripgrep` | Cleanup |
+| `waybar` | The fallback bar |
+
+The fallback lock and idle programs (`hyprlock`, `hypridle`) are core, because sleep waits for a lock screen and they take over when the shell is down.
+
+## How a release is checked
 
 The clone only provides `kuwai-setup` and the release keys; what gets installed is the release `kuwai-setup` checked:
 
@@ -55,8 +81,6 @@ What `install.sh` puts in place:
 6. Installs the **kuwai** login session entry (`sudo /usr/local/lib/kuwai/current/system/session`) and pins the polkit password prompt (`kuwai auth pin`) from root's checked copy when run interactively; without that copy it says how to get it.
 7. Downloads the first wallpaper from `themes/kuwai-night/wallpapers.tsv` (verified by checksum) when no wallpaper or HyDE setup is present.
 
-Log out and choose **kuwai** on your display manager, or start it from a TTY with `kuwai-session`.
-
 ## AUR package
 
 `packaging/aur/kuwai/PKGBUILD` builds from the signed release tag (`?signed`, checked by makepkg against `validpgpkeys`) and installs that tag's `kuwai-setup`, `kuwai-verify` and `release-signers/` under `/usr/lib/kuwai`, with `/usr/bin/kuwai-setup`. Installing the package installs the Arch dependencies through `pacman`; running `kuwai-setup` as your normal user does everything above.
@@ -65,7 +89,7 @@ Log out and choose **kuwai** on your display manager, or start it from a TTY wit
 
 - **Omarchy** (Arch-based): kuwai installs cleanly as an overlay and can import `colors.toml` themes without touching Omarchy scripts. See [docs/OMARCHY.md](../OMARCHY.md).
 - **NixOS** (experimental): use the repo's `flake.nix` (`packages.<system>.default`, `checks.<system>.default`, and `homeManagerModules.default`) to run kuwai through Home Manager with `kuwai-shell.service` and `kuwai-sleepguard.service`. See [docs/DISTRO.md](../DISTRO.md).
-- **Fedora / Debian / other Linux** (diagnostics only): `install.sh` and `kuwai update-self` currently require Arch Linux (`pacman`); `kuwai doctor`, `kuwai stack-health`, and `kuwai suite status --json` run read-only and print distro-specific package hints where available. See [docs/DISTRO.md](../DISTRO.md).
+- **Fedora / Debian / other Linux** (diagnostics only): `install.sh` and `kuwai update-self` currently require Arch Linux (`pacman`); `kuwai doctor` and `kuwai suite status --json` run read-only and print distro-specific package hints where available. See [docs/DISTRO.md](../DISTRO.md).
 
 ## Optional root integrations
 
@@ -91,7 +115,7 @@ Your live desktop runs from `~/.local/share/kuwai` (the **stable** channel).
 | `kuwai update-self --ref REF` | Follows an explicit git ref (unsigned, for testing; `KUWAI_UPDATE_REF` is ignored) |
 | `kuwai rollback` | Reverts `stable` to `stable-prev`, undoing migrations introduced after that commit. Rolling forward again runs that release's migrations first; if one fails, stable stays where it was and nothing restarts |
 | `kuwai channel [stable\|dev]` | Show or switch whether `kuwai-shell.service` runs `~/.local/share/kuwai` or your dev checkout |
-| `kuwai promote` | Validates dev `HEAD` (`kuwai-check`, backup, `qmllint`, `pdeathsig` check, Lua parse, load tests, migration check) and fast-forwards `stable` |
+| `kuwai promote` | Validates dev `HEAD` (`kuwai check`, backup, `qmllint`, `pdeathsig` check, Lua parse, load tests, migration check) and fast-forwards `stable` |
 | `kuwai migrations` | Lists, runs, or undoes (`--undo N`) state/config migrations |
 | `kuwai backup` | Snapshots user config/state files; supports diff and restore |
 | `kuwai export [FILE]` | Exports a portable machine manifest (packages, monitors, settings; no secrets) |
@@ -120,21 +144,8 @@ Stable. A new login ignores the previous session's selector.
 This is not a sandbox. Both versions use your real settings and history;
 returning to Stable does not undo those changes. Exit Preview before
 updating, switching channels or promoting. For an isolated test instead,
-run `bin/kuwai-sandbox-session start --worktree "$PWD" --monitors dual`.
+run `bin/kuwai sandbox start --worktree "$PWD" --monitors dual`.
 
 ## Uninstalling
 
-```sh
-./install.sh --uninstall
-```
-
-This restores the files and systemd unit states captured before the first install. Your `~/.config/kuwai` settings and notes are kept. To remove the remaining pieces completely:
-
-```sh
-rm -rf ~/.local/share/kuwai
-sudo /usr/local/lib/kuwai/current/system/session --undo
-kuwai auth unpin
-sudo /usr/local/lib/kuwai/current/greeter/install --undo   # if installed
-sudo /usr/local/lib/kuwai/current/system/install --undo    # if installed
-sudo rm -rf /usr/local/lib/kuwai                            # root's copy, last
-```
+See [Remove kuwai](uninstall.md).

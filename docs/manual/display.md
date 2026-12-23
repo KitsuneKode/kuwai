@@ -14,14 +14,14 @@ Display presets control refresh rate, colour pipeline, and HDR separately from d
 
 Switch presets from `Controls → Display`, the island quick shelf, or the CLI (`kuwai display everyday|accurate|movie|gaming|battery`, `kuwai display list`).
 
-### Automatic switching (`auto_display`)
+### Automatic switching
 
-While on **Everyday** (disable with `kuwai feature auto_display off`):
+This happens only while you are on **Everyday**. Pick any other preset to stop it.
+
 
 - An open colour-critical app (Krita, GIMP, Inkscape, Darktable, Kdenlive, Blender, Figma; extend `K.colour_apps` in `user.lua`) switches to **Accurate** until the last one closes.
 - Running on battery switches to **Battery** unless a colour app is open.
 - A film never changes a screen's refresh rate, VRR or HDR: pick **Movie** yourself for 120 Hz ([ADR-013](../decisions/ADR-013-fullscreen-without-modesets.md)).
-- Picking a preset manually overrides automatic switching until you return to **Everyday**.
 
 ## HDR
 
@@ -57,6 +57,8 @@ Use a meter to verify it. Disable dimming and warmth for the comparison.
 Automatic HDR remains disabled under [ADR-013](../decisions/ADR-013-fullscreen-without-modesets.md).
 This system has retrained the external link on switches, and fullscreen
 alone cannot identify an HDR frame. Without HDR, mpv can tone-map to SDR.
+
+The notch shows an `HDR` indicator when the screen is really receiving HDR (PQ or HLG) or when an HDR preset is active.
 
 ## 10-bit output
 

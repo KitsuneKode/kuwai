@@ -1,150 +1,141 @@
 ---
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import BaseLayout from "../layouts/BaseLayout.astro";
+import Desk from "../components/Desk.astro";
 import InstallBlock from "../components/InstallBlock.astro";
-import DesktopTools from "../components/DesktopTools.astro";
-import DailyFlows from "../components/DailyFlows.astro";
-import IslandStage from "../components/IslandStage.astro";
+import { holdSeconds, scenes, shortcut, themes } from "../lib/facts";
+import "../styles/desk.css";
 import "../styles/home.css";
 
 const repo = "https://github.com/KitsuneKode/kuwai";
-const suite = [
-  ["kuwai", "The desktop, island and panels."],
-  ["Reaper", "Capture, annotate and read text in an image."],
-  ["KirX", "Follow terminal panes and answer agent requests."],
-  ["Shuush", "Dictate into the focused window."],
-  ["Shiori", "Find files, screenshots, notes and transcripts."]
+const has = (path: string) => existsSync(fileURLToPath(new URL(`../../public${path}`, import.meta.url)));
+const film = has("/media/film/intro.mp4");
+const keys = [
+  [shortcut("Super+A"), "Open an app, a file or a setting. Start with = for a sum."],
+  [shortcut("Super+Ctrl+A"), "Go to the agent that needs you."],
+  [shortcut("Super+N"), "Read your notifications."],
+  [shortcut("Super+V"), "Paste something you copied earlier."],
+  [shortcut("Super+Shift+T"), "Change the theme."],
+  [shortcut("Super+/"), "Find any other shortcut, and run it."],
 ];
-const shortcuts = [
-  ["Super+A", "Launch an app", "Type a name, a sum or a port number."],
-  ["Super+Tab", "Switch windows", "Search across workspaces by title or app."],
-  ["Super+N", "Read notifications", "Filter by app or show only unread alerts."],
-  ["Super+V", "Open the clipboard", "Press Space for Quick Look with history enabled."],
-  ["Super+Ctrl+N", "Go to what needs you", "Open the alert on screen, or the agent waiting longest."],
-  ["Super+/", "Find a shortcut", "Search by action and run it from the list."]
-];
-const measures = [
-  ["215 MiB", "Cold shell PSS"],
-  ["0%", "Median idle CPU"],
-  ["3,841", "Bun tests"],
-  ["2,562", "Python tests"],
-  ["3,510", "States explored by BFS"],
-  ["0", "Unnamed interactive controls"]
+const facts = [
+  ["548–569 MB", "Memory for the shell and all its helpers, on one laptop on 15 December 2026", "kuwai check"],
+  ["Under 5%", "The most it may use of one CPU core at rest. The check fails above it", "kuwai check"],
+  [scenes.toLocaleString("en-GB"), "Panel states drawn and measured for faults", "jq '.scenes | length' tests/ui/scenes.json"],
+  ["Signed", "Every release is a signed tag. Setup refuses any other", "~/Projects/kuwai/bin/kuwai-setup --verify-only"],
 ];
 ---
 <BaseLayout
-  title="kuwai — An agent-native Hyprland desktop for Arch Linux"
-  description="Try kuwai’s island, read text in screenshots, compare agent limits and review commands. Explore the suite and install a signed release on Arch Linux."
+  title="kuwai: a Linux desktop for people who work with coding agents"
+  description="A Hyprland desktop for Arch Linux. One island shows what your coding agents are doing, and you allow or stop them from there. Try it on this page."
   canonicalPath="/"
+  bare
 >
   <main class="home">
-    <section class="hero" aria-labelledby="hero-title">
-      <div class="intro tile">
-        <img src="/assets/brand/kuwai-mark-tile.svg" width="80" height="80" alt="" />
-        <h1 id="hero-title">Meet kuwai.<br /><span>The calm, <span>agent-native</span> <span>Hyprland desktop.</span></span></h1>
-        <div class="actions">
-          <a href="#install" class="btn btn-primary">
-            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v15m-6-6 6 6 6-6" /></svg>
-            Install
-          </a>
-          <a href="/docs/" class="btn btn-ghost">Docs</a>
-        </div>
-        <a href="#requirements" class="platforms">Arch Linux · Omarchy · NixOS (exp.) · Hyprland 0.57+</a>
+    <Desk />
+
+    <section class="block" id="film" aria-labelledby="film-title">
+      <div class="words">
+        <h2 id="film-title">{film ? "See it on a real screen" : "An agent asks. You answer."}</h2>
+        <p>Recorded from kuwai running in its own test desktop. The agents and messages in it are samples.</p>
       </div>
-      <IslandStage />
+      {film
+        ? <video class="film" poster="/media/film/intro-poster.webp" src="/media/film/intro.mp4" width="1920" height="1080" muted playsinline controls preload="none" aria-label="A short film with captions: an agent asks for permission and is allowed, the island opens as the launcher, controls and music player, the desktop turns from dark to light, and the lock screen is used by keyboard."></video>
+        : <video class="film" poster="/media/clips/agent-ask-allow-poster.webp" src="/media/clips/agent-ask-allow.mp4" width="760" height="480" muted playsinline controls preload="none" aria-label="An agent asks to run a build. Holding Allow starts it."></video>}
     </section>
 
-    <DailyFlows />
-    <DesktopTools />
-
-    <section id="workflows" class="strip workflows" aria-label="Core workflows">
-      <article class="tile">
-        <div class="wf-surface" aria-hidden="true">
-          <div class="wf-row">
-            <span class="wf-pill">3 files · drop-shelf.json</span>
-            <kbd>Drag</kbd>
-          </div>
-          <div class="wf-chips">
-            <span>Copy paths</span><span>Reveal</span><span>Send to phone</span>
-          </div>
-        </div>
-        <h2>Global DropShelf</h2>
-        <p>Hold files on the notch across workspaces and shell restarts. Copy text from images or PDFs, copy every path, reveal folders or share straight to your phone.</p>
-      </article>
-      <article class="tile">
-        <div class="wf-surface" aria-hidden="true">
-          <div class="wf-row">
-            <span class="wf-pill wf-warn">Use first · Kiro</span>
-            <span class="wf-mono">64% left</span>
-          </div>
-          <div class="wf-bar"><span style="width: 64%"></span></div>
-          <div class="wf-meta">resets 09:40 · reserves excluded</div>
-        </div>
-        <h2>Calm Quota Pacing</h2>
-        <p>Track multi-account session and weekly windows without pop-ups. When spare quota is about to expire, one quiet cue shows which account to spend first.</p>
-      </article>
-      <article class="tile">
-        <div class="wf-surface" aria-hidden="true">
-          <div class="wf-row">
-            <code class="wf-cmd">$ kuwai-verify-states --self-test</code>
-          </div>
-          <div class="wf-row wf-ok">
-            <span>3,530 states · 31 invariants</span>
-            <span>PASS</span>
-          </div>
-        </div>
-        <h2>Verified by Math</h2>
-        <p>Approval replay, display rollback, lock lifecycle and idle timers are explored exhaustively by BFS with mutation self-tests on every landing.</p>
-      </article>
-    </section>
-
-    <section class="pair" aria-label="Inside the island">
-      <article class="tile">
-        <video poster="/media/clips/agent-ask-allow-poster.webp" src="/media/clips/agent-ask-allow.mp4" muted playsinline controls preload="none" width="760" height="480" aria-label="An agent asks to build. The orange capsule opens Agents, where holding Allow starts the build."></video>
-        <h2>Decide from the island</h2>
-        <p>Open the orange capsule to see what an agent wants to run. Hold to allow it, or jump back to the pane for context.</p>
-      </article>
-      <article class="tile">
-        <video poster="/media/clips/meeting-mark-poster.webp" src="/media/clips/meeting-mark.mp4" muted playsinline controls preload="none" width="680" height="400" aria-label="Opening the meeting timer reveals the live transcript."></video>
-        <h2>Keep a meeting in view</h2>
-        <p>Start a recording with the optional meeting integration. The notch keeps time and hides transcript lines while you share your screen.</p>
-      </article>
-    </section>
-
-    <section class="suite tile" id="suite" aria-labelledby="suite-title">
-      <h2 id="suite-title">One desktop, four optional tools</h2>
-      <p>Start with kuwai. Add the tools you use and check what’s connected with <code>kuwai suite status --json</code>.</p>
-      <div class="companions">
-        {suite.map(([name, description]) => <div><h3>{name}</h3><p>{description}</p></div>)}
+    <section class="block split" id="agents" aria-labelledby="agents-title">
+      <div class="words">
+        <h2 id="agents-title">An agent that needs you can’t get lost</h2>
+        <p>When Claude Code or Codex asks for permission, its mark turns orange beside the island. You read the whole command and answer it there, from any workspace.</p>
+        <p>It works with both in the kitty terminal through <a class="link" href="https://github.com/KitsuneKode/kirx">kirX</a>, and with agents in T3 Code. <a class="link" href="/docs/agents/">Connect your agents</a></p>
       </div>
-      <a class="link" href="/changelog/#unreleased">What’s changed since the signed release?</a>
+      <dl class="points">
+        <div><dt>Allow</dt><dd>One press for an ordinary command.</dd></div>
+        <div><dt>Hold to allow</dt><dd>For anything that deletes, forces or needs root. You hold the button for {holdSeconds} seconds, so a stray click does nothing.</dd></div>
+        <div><dt>Deny</dt><dd>The agent is told no and carries on without it.</dd></div>
+        <div><dt>Go there</dt><dd>One key opens the terminal that asked.</dd></div>
+      </dl>
     </section>
 
-    <section id="shortcuts" class="strip" aria-label="Keyboard shortcuts">
-      {shortcuts.map(([key, title, description]) => (
-        <article class="tile">
-          <div class="chord">{key.split("+").map(k => <kbd>{k}</kbd>)}</div>
-          <h3>{title}</h3>
-          <p>{description}</p>
-        </article>
-      ))}
+    <section class="block" id="looks" aria-labelledby="looks-title">
+      <div class="words">
+        <h2 id="looks-title">Light or dark with one switch</h2>
+        <p>The island, its panels and your apps turn together. You can also let the time of day decide. Your terminal and wallpaper keep their own look.</p>
+      </div>
+      <div class="views">
+        <figure><img src="/media/desk/look-dark.webp" width="1280" height="624" loading="lazy" alt="kuwai’s settings open over a text editor, all dark" /></figure>
+        <figure><img src="/media/desk/look-light.webp" width="1280" height="624" loading="lazy" alt="The same settings and text editor, all light" /></figure>
+      </div>
     </section>
 
-    <section class="measures tile" aria-labelledby="checks-title">
-      <h2 id="checks-title">Under the hood</h2>
-      <dl>{measures.map(([value, name]) => <div><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
-      <p>One Arch machine, cold start and idle sample on <a href={`${repo}/commit/a63c40ae`}>a63c40ae</a>. Helpers and active workloads add to memory use. Recorded test counts and bounded state checks cover <a href={`${repo}/commit/45b20006`}>45b20006</a>.</p>
+    <section class="block split" id="shortcuts" aria-labelledby="keys-title">
+      <div class="words">
+        <h2 id="keys-title">Your hands can stay on the keyboard</h2>
+        <p>Every panel opens, moves and closes with keys. Hold <kbd>Super</kbd> for a moment and kuwai shows you all of them.</p>
+        <p><a class="link" href="/docs/keybindings/">Every shortcut</a></p>
+      </div>
+      <dl class="chords">
+        {keys.map(([chord, what]) => <div><dt>{chord.split("+").map((k) => <kbd>{k}</kbd>)}</dt><dd>{what}</dd></div>)}
+      </dl>
     </section>
 
-    <section class="install tile" id="install" aria-labelledby="install-title">
-      <div id="requirements">
-        <h2 id="install-title">Install on Arch Linux</h2>
-        <p>Use Hyprland 0.57 or newer with systemd, Git, Python 3 and GnuPG. Setup adds a separate session at login and leaves your Hyprland configuration in place.</p>
-        <p>Choose the signed release or build the <a href="/docs/install/#aur-package">AUR package</a>. CI tests installation and removal in a clean Arch container.</p>
-        <p>On Omarchy, follow the <a href={`${repo}/blob/main/docs/OMARCHY.md`}>overlay and rollback guide</a>. The <a href={`${repo}/blob/main/docs/DISTRO.md`}>NixOS flake</a> is experimental. Fedora support covers diagnostics only.</p>
-        <p id="security">Clipboard history and notification feeds are opt-in. <a href="/docs/security/">Review permissions</a> or read the <a href="/docs/install/">installation guide</a>.</p>
-        <a class="btn btn-ghost btn-compact" href="/changelog/">Release notes ↗</a>
+    <section class="block" id="proof" aria-labelledby="proof-title">
+      <div class="words">
+        <h2 id="proof-title">Check these yourself</h2>
+        <p>Each figure comes from the command beside it. The last two run in a clone of the repository.</p>
+      </div>
+      <table class="facts">
+        <thead class="visually-hidden"><tr><th scope="col">Figure</th><th scope="col">What it is</th><th scope="col">Command</th></tr></thead>
+        <tbody>{facts.map(([figure, what, command]) => <tr><th scope="row">{figure}</th><td>{what}</td><td><code>{command}</code></td></tr>)}</tbody>
+      </table>
+    </section>
+
+    <section class="block split" id="compare" aria-labelledby="compare-title">
+      <div class="words">
+        <h2 id="compare-title">When to pick something else</h2>
+        <p>kuwai is young. One person builds it, on Arch Linux and Hyprland only. These are good, and may suit you better.</p>
+      </div>
+      <dl class="others">
+        <div><dt><a class="link" href="https://omarchy.org/">Omarchy</a></dt><dd>A whole system on a USB stick, with a large community and an excellent manual. Its agent launchers <a class="link" href="https://omarchy.org/manual/ai/">skip permission prompts</a> by default. kuwai can also <a class="link" href={`${repo}/blob/main/docs/OMARCHY.md`}>run on top of it</a>.</dd></div>
+        <div><dt><a class="link" href="https://duxlabs.dev/">Dux</a></dt><dd>For niri, Sway, labwc and more as well as Hyprland, on more distributions than Arch.</dd></div>
+        <div><dt><a class="link" href="https://noctalia.dev/">Noctalia</a></dt><dd>A family of Wayland projects with its own compositor and file manager.</dd></div>
+        <div><dt><a class="link" href="https://github.com/caelestia-dots/shell">Caelestia</a></dt><dd>A fluid Hyprland shell that takes its colours from your wallpaper.</dd></div>
+      </dl>
+    </section>
+
+    <section class="block split" id="requirements" aria-labelledby="hardware-title">
+      <div class="words">
+        <h2 id="hardware-title">What it has run on</h2>
+        <p>If your machine isn’t here, it may still work. Nobody has checked, so please <a class="link" href={`${repo}/issues`}>tell us</a>.</p>
+      </div>
+      <dl class="others">
+        <div><dt>Used every day</dt><dd>A Lenovo laptop with Intel and NVIDIA RTX 4050 graphics, with a 2560×1440 screen at 165 Hz and an external one at 200 Hz.</dd></div>
+        <div><dt>Tested in a virtual machine</dt><dd>As an overlay on Omarchy.</dd></div>
+        <div><dt>Checked on every change</dt><dd>Installing and removing in a clean Arch container.</dd></div>
+        <div><dt>Not tested</dt><dd>AMD graphics, ARM and touchscreens. There is no install for other distributions, apart from an experimental NixOS flake.</dd></div>
+      </dl>
+    </section>
+
+    <section class="block split" id="install" aria-labelledby="install-title">
+      <div class="words">
+        <h2 id="install-title">Install</h2>
+        <p>You need Arch Linux and Hyprland 0.57 or newer. kuwai adds its own session at login and leaves your Hyprland configuration alone.</p>
+        <p>It comes with {themes} themes, no telemetry and no account. Read <a class="link" href="/docs/security/">what it stores and what runs as root</a>.</p>
       </div>
       <InstallBlock />
+    </section>
+
+    <section class="block split" id="remove" aria-labelledby="remove-title">
+      <div class="words">
+        <h2 id="remove-title">Remove it</h2>
+        <p>This puts back the files and services kuwai replaced. Your settings and notes stay until you delete them.</p>
+      </div>
+      <div class="undo">
+        <pre class="cmd"><code>~/.local/share/kuwai/install.sh --uninstall</code></pre>
+        <p>Then log out and choose your old session. <a class="link" href="/docs/uninstall/">Remove every last file</a>.</p>
+      </div>
     </section>
   </main>
 </BaseLayout>

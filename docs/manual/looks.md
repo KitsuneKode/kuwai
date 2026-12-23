@@ -4,7 +4,7 @@ Open the picker with **`Super+Shift+T`** (Themes) or **`Super+Shift+W`** (Wallpa
 
 ## Standalone look engine (`kuwai look`)
 
-kuwai includes its own palette and wallpaper engine (`bin/kuwai-look`), so HyDE is optional:
+kuwai includes its own palette and wallpaper engine, so HyDE is optional:
 
 ```sh
 kuwai look list                          # list available themes
@@ -25,7 +25,7 @@ If HyDE is installed, kuwai continues to read HyDE themes and wallpapers alongsi
 
 ## Shipped themes
 
-kuwai offers 3 verified, digest-pinned dark themes by default under `themes/`. **No third-party wallpaper images are shipped in the repository.** Each default theme lists SHA-pinned Wikimedia Commons URLs, licences, authors and source pages in `themes/<slug>/wallpapers.tsv` (checked by `kuwai-wallcheck --default`) with full attributions in `themes/<slug>/CREDITS.txt`. Applying a theme downloads its first wallpaper on first use (verifying its digest before writing it), and `kuwai-theme install <slug> [--apply]` downloads the full set.
+kuwai offers 3 verified, digest-pinned dark themes by default under `themes/`. **No third-party wallpaper images are shipped in the repository.** Each default theme lists SHA-pinned Wikimedia Commons URLs, licences, authors and source pages in `themes/<slug>/wallpapers.tsv` with full attributions in `themes/<slug>/CREDITS.txt`. Applying a theme downloads its first wallpaper on first use (verifying its digest before writing it), and **Get more** in Themes → Wallpapers downloads the full set.
 
 | Slug | Accent | Mood | Licence |
 | --- | --- | --- | --- |
@@ -33,7 +33,7 @@ kuwai offers 3 verified, digest-pinned dark themes by default under `themes/`. *
 | `deep-field` | `#a48bff` | Deep-sky photography (Webb, Hubble, Euclid) | Public domain (NASA), CC BY 4.0 / CC BY-SA 3.0 / CC0 |
 | `earthlight` | `#ffad4a` | Earth and orbital photography (ISS crew) | Public domain (NASA) |
 
-Fourteen additional personal-use palettes (`aurora`, `chrome-sunset`, `comet-dusk`, `crimson-noir`, `garage`, `gilt-nocturne`, `lantern-rain`, `matcha`, `monarch-ink`, `neon-district`, `pixel-dusk`, `sakura-night`, `violet-hour`, `void`) carry `personal = true` in `theme.toml` because their `wallpapers.tsv` links point to Wallhaven images without a verifiable redistributable licence. They are not offered by default in `kuwai-look list` or the Themes panel; pass `--all` to `kuwai-look list` or apply a palette explicitly by slug if you use your own wallpapers.
+Fourteen additional personal-use palettes (`aurora`, `chrome-sunset`, `comet-dusk`, `crimson-noir`, `garage`, `gilt-nocturne`, `lantern-rain`, `matcha`, `monarch-ink`, `neon-district`, `pixel-dusk`, `sakura-night`, `violet-hour`, `void`) carry `personal = true` in `theme.toml` because their `wallpapers.tsv` links point to Wallhaven images without a verifiable redistributable licence. They are not offered by default in `kuwai look list` or the Themes panel; pass `--all` to `kuwai look list` or apply a palette explicitly by slug if you use your own wallpapers.
 
 Every theme keeps kuwai's shared window geometry and motion curves (`hypr/kuwai/look.lua`, `hypr/kuwai/motion.lua`); only colour and imagery change.
 
@@ -41,27 +41,27 @@ Every theme keeps kuwai's shared window geometry and motion curves (`hypr/kuwai/
 
 - Open **Themes → Wallpapers**, click a picture to look at it, then choose **Apply** (or double-click it, or press `↵`). With more than one display, **Apply to** picks **All screens** or any one display, wherever the panel opened. kuwai remembers a display by its hardware description when you reconnect it and puts every display's picture back at login, HyDE or not. Wallpaper-based colours follow the focused display.
 - Choose **Get more** to download Deep Field or Earthlight. The pictures appear in the wallpaper gallery once the full pack verifies. Each downloaded pack includes image credits and source links.
-- Turn on **Day/night** in the Wallpapers tab (or **Settings → Screensaver → Day/night**) to change wallpapers at sunrise and sunset. A theme with paired pictures brings its own; **Set day** and **Set night** under the preview pick your own pair for all screens or for the display chosen in **Apply to** (press again to clear it). A display with a picture of its own keeps it unless it has a pair of its own. kuwai waits until the screens are awake and unlocked. From a terminal: `kuwai-look set-day-night day|night IMAGE|--clear [--output DISPLAY]`.
+- Turn on **Day/night** in the Wallpapers tab (or **Settings → Screensaver → Day/night**) to change wallpapers at sunrise and sunset. A theme with paired pictures brings its own; **Set day** and **Set night** under the preview pick your own pair for all screens or for the display chosen in **Apply to** (press again to clear it). A display with a picture of its own keeps it unless it has a pair of its own. kuwai waits until the screens are awake and unlocked. From a terminal: `kuwai look set-day-night day|night IMAGE|--clear [--output DISPLAY]`.
 
 - Step through still wallpapers with **`Super+Alt+]`** (next) and **`Super+Alt+[`** (previous).
-- Set any image directly without HyDE: `kuwai-wall set ~/Pictures/image.jpg` (restored at login by `kuwai-wallpaper.service`).
-- Check whether a picture works well under the island and lock clock: `kuwai-wallcheck IMAGE`. Images with a dark, calm top 60 px strip keep the island legible.
-- Wallpaper changes spread out from the notch using a shader transition (`WallFx`). Settings → *Wallpaper change* picks one: Shards, Contour, Glass, Sweep (a frosted band of light that follows the sun), Fluted (reeded glass opening from the notch), or Auto, which plays Fluted for a theme and Sweep for a single picture (its subject first, once the picture has a map). Optional subject-first transitions can be enabled by installing the segmentation model with `kuwai-wallmap --install` (once, ~1 GB).
+- Set any image directly without HyDE: `kuwai wall set ~/Pictures/image.jpg` (restored at login by `kuwai-wallpaper.service`).
+- Pictures with a dark, calm strip along the top keep the island and the lock clock easy to read.
+- Wallpaper changes spread out from the notch using a shader transition (`WallFx`). Settings → *Wallpaper change* picks one: Shards, Contour, Glass, Sweep (a frosted band of light that follows the sun), Fluted (reeded glass opening from the notch), or Auto, which plays Fluted for a theme and Sweep for a single picture (its subject first, for pictures that come with a map).
 
 ## Live wallpapers
 
 ```sh
-kuwai-wall add ~/Videos/rain.mp4 rain   # re-encode to ≤1440p 30 fps seamless loop
-kuwai-wall import <steam-workshop-dir>  # import your own Wallpaper Engine video items
-kuwai-wall list                         # list live wallpapers in play order
-kuwai-wall play NAME|FILE               # play one now
+kuwai wall add ~/Videos/rain.mp4 rain   # re-encode to ≤1440p 30 fps seamless loop
+kuwai wall import <steam-workshop-dir>  # import your own Wallpaper Engine video items
+kuwai wall list                         # list live wallpapers in play order
+kuwai wall play NAME|FILE               # play one now
 ```
 
 Live wallpapers are stored in `~/Pictures/live-wallpapers/` (or a theme's `wallpapers/live/`). Step through them with **`Super+Ctrl+]`** and **`Super+Ctrl+[`**. They pause automatically when windows cover them and stay off on battery unless enabled in Settings.
 
-Two live wallpapers need no video at all: `kuwai-livewall target SCREEN shader rain` (or `tide`) draws Rain or Tide over the theme's still with a shader, at half resolution and about 30 frames a second. Like video, they draw only when uncovered and pause while an island panel is open on that screen; they stay still under Reduce Motion and unload when the screen locks or blanks.
+Two live wallpapers, Rain and Tide, need no video: a shader draws them over the theme's still picture, at half resolution and about 30 frames a second. No panel offers them yet. Like video, they draw only when uncovered and pause while an island panel is open on that screen; they stay still under Reduce Motion and unload when the screen locks or blanks.
 
-Loops are encoded on the integrated GPU (HEVC, then H.264 over VA-API) before NVENC or the CPU. `kuwai-livewall prep-loop IN OUT.mp4 [BLEND]` makes a seamless 1440p30 loop with a cross-fade and a poster still.
+Loops are encoded on the integrated GPU (HEVC, then H.264 over VA-API) before NVENC or the CPU. `kuwai wall add` does this for your own videos.
 
 ### Koi pond
 

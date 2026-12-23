@@ -6,16 +6,16 @@ const docs = loadDocs();
 const groups = groupDocs(docs);
 ---
 <BaseLayout
-  title="Manual — kuwai"
-  description="Complete human- and agent-readable documentation for kuwai on Arch Linux and Hyprland 0.57."
+  title="The kuwai manual"
+  description="How to install kuwai, find your way around, connect your coding agents, fix it when it breaks, and remove it."
   canonicalPath="/docs/"
   ogImage="/og-docs.png"
 >
   <main class="docs-index container">
     <header class="docs-index-head">
-      <h1>kuwai manual.<span class="muted"> Everything from first boot to signed updates.</span></h1>
+      <h1>The kuwai manual</h1>
       <p class="docs-index-sub">
-        Every page has a clean <code>.md</code> twin for coding agents, plus <a href="/docs/llms.txt"><code>llms.txt</code></a> and <a href="/docs/llms-full.txt"><code>llms-full.txt</code></a>.
+        New here? Read the first two. For a coding agent, every page is also plain Markdown: <a href="/docs/llms.txt">llms.txt</a> lists them, <a href="/docs/llms-full.txt">llms-full.txt</a> has them all.
       </p>
     </header>
     <div class="docs-index-grid">
@@ -47,8 +47,7 @@ const groups = groupDocs(docs);
     .docs-index-sub a { color: var(--color-ink); }
     .docs-index-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); gap: 36px; }
     .docs-index-sec h2 {
-      font-family: var(--font-mono); font-size: 0.75rem; text-transform: uppercase;
-      letter-spacing: 0.08em; color: var(--color-muted); margin: 0 0 12px;
+      font-size: 1.05rem; font-weight: 600; letter-spacing: -0.015em; color: var(--color-ink); margin: 0 0 12px;
     }
     .docs-index-sec ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
     .docs-index-sec a {

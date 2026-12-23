@@ -17,7 +17,7 @@ through `Hyprland --verify-config`. The last run in a virtual machine was on
 2. Back up your own Hyprland configuration and hooks. Check that
    `OMARCHY_PATH` is set and `/usr/share/omarchy/default/hypr/bootstrap.lua`
    exists. If either is missing the installer selects the Arch path instead.
-3. Follow [signed release installation](manual/install.md#installing-a-signed-release).
+3. Follow [signed release installation](manual/install.md#install-it).
    Use `bin/kuwai-setup --verify-only` to check a release before installing.
    For a preview use `./install.sh --dry-run` in a trusted checkout. Do not
    pass `--dry-run` to the setup wrapper: it can install the system copy first.

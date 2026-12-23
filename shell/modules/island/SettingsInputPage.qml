@@ -143,6 +143,8 @@ Column {
             }
             MouseArea {
                 anchors.fill: parent
+                Accessible.role: Accessible.Pane
+                Accessible.name: "Try your mouse buttons here"
                 acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton | Qt.BackButton | Qt.ForwardButton
                 onClicked: mouse => {
                     if (mouse.button === Qt.MiddleButton) inputPage.noteTry("middle", "Middle click detected");

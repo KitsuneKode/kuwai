@@ -22,7 +22,7 @@ Enable it in **`Settings → Assistant`**. Until enabled, pressing `Super+Ctrl+S
 
 ## Crash diagnosis
 
-When `coredumpctl` records a new user coredump (`bin/kuwai-crash-poll`), kuwai says which app closed and offers **Reopen** first. When only a part of an app crashed and its window is still there, it says so instead. **Find out why** opens the assistant with a local crash summary ready for you to review and send (requires Assistant opt-in).
+When `coredumpctl` records a new user coredump, kuwai says which app closed and offers **Reopen** first. When only a part of an app crashed and its window is still there, it says so instead. **Find out why** opens the assistant with a local crash summary ready for you to review and send (requires Assistant opt-in).
 
 ## Keys inside the assistant
 

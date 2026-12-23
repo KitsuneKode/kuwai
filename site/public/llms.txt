@@ -1,9 +1,9 @@
 # kuwai
 
-> An Arch Linux desktop built from a Lua Hyprland 0.57 session and a Quickshell shell around one top-edge island.
+> A Hyprland session for Arch Linux, for people who work with coding agents. One island at the top of the screen shows what every agent is doing, and you allow or stop it from there.
 
 ## Pages
-- [Home](https://kuwai.kitsunekode.in/): Overview, capabilities, requirements, signed install, privacy and security, credits and licence.
+- [Home](https://kuwai.kitsunekode.in/): What it is, a small pretend kuwai to try, hardware it has run on, install and removal.
 - [Docs](https://kuwai.kitsunekode.in/docs/): Full human- and agent-readable manual with `.md` twins and keyboard search.
 - [Island](https://kuwai.kitsunekode.in/island/): Top-edge notch states, split agent and usage capsules, drop shelf, Files (Shiori), CPU, GPU and battery detail, and idle project cleanup.
 - [Extending](https://kuwai.kitsunekode.in/extending/): Custom launcher providers, custom capsules, Omarchy theme import, and declarative JSON panels.
@@ -26,6 +26,6 @@
 - Platform: Arch Linux, Hyprland 0.57+ (Lua), Quickshell (QtQuick/QML), systemd user services
 - Distribution support: Arch Linux, Omarchy overlay, experimental NixOS flake, Fedora diagnostics only
 - Optional companions: Reaper, KirX, Shuush and Shiori
-- One cold shell sample at a63c40ae: 215 MiB PSS, 0% median idle CPU, excluding helpers
-- Verification at 45b20006: 3,841 Bun tests, 2,562 Python tests, 3,510 states explored, 0 unnamed interactive controls in the QML scan
+- Answering an agent from the island: Claude Code and Codex in kitty through kirX, or agents in T3 Code with a token that may answer
+- Memory: 548 to 569 MB for the shell and all its helpers, one laptop, 15 December 2026 (`kuwai check`)
 - Privacy: Clipboard history, GitHub/Gmail feeds, and local assistant are opt-in; no telemetry

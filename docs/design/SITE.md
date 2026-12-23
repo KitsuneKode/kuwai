@@ -59,43 +59,34 @@ clock or agent rings, because live data on a web page would be invented.
 
 ## Home
 
-1. **Hero.** An exploded stack of three real captures: the desktop, then
-   Notification Centre, then the island glance on top. The figure is set in
-   `perspective` with `translateZ` layers. Where `animation-timeline: view()`
-   exists, the stack closes as the hero scrolls out. Elsewhere it stays open.
-   The headline, one sentence, Install and Watch the island all fit in
-   1280 × 800. Watch the island is a `popover` that needs no JS, and its clip
-   loads only when opened.
-2. **Proof.** Three figures, each footnoted to the command that measured it
-   on 4 December 2026: 691 scenes, 17 themes, and 277 MB of shell memory.
-   CPU is left out because music was playing during the measurement. No
-   quotes and no logos, because there are none to show.
-3. **Surfaces.** Seven sticky cards, each offset by 14 px, with one line of
-   copy each. Clips swap in from `data-clip` only while a card is 40 % in
-   view. They stop when it leaves, when the tab is hidden, and in still mode.
-4. **Install.** The two signed-release steps, the fingerprint, and what kuwai
-   needs. Every package and helper is listed in two `<details>`.
-5. **Security.** Three facts. The tables moved to `/extending/#security`.
-6. **Footer.** Credits, three link columns, the feeds, and the giant
-   wordmark.
+The first screen is a small kuwai the visitor drives. [SITE-2.md](SITE-2.md)
+says why, what we studied, and how the clips and the film are made. It is
+the one page with a script of its own, and it draws its own island instead of
+the nav above.
 
-Implementation detail that used to be on the home page moved to `/island/`
-(panels, capsules, the full capability list) and `/extending/` (root steps
-and data locations). No route or feed was removed.
+1. **The desk.** Headline, one sentence, Install, and a pretend agent that
+   wants to run a command. The island opens as Agents, Launcher,
+   Notifications and Controls, with the shell's springs
+   (`site/src/scripts/spring.ts`).
+2. **The film**, or the older clip while there is no film.
+3. **Agents, looks, shortcuts.** Each shows one difference and links to its page
+   in the manual.
+4. **Proof.** Each figure sits beside the command that prints it.
+5. **When to pick something else, what it has run on, install, remove.**
 
-## Dictation card
+### Budget
 
-The dictation card shows the island while dictating, built in HTML: the red
-recording dot, five level bars, "Writing into Kitty", and the words arriving
-one by one. Under it is the meeting panel capture. The Fabric Kit Ripple orb
-was considered and not used, for three reasons:
+| What | Limit | On 23 December 2026 |
+| --- | --- | --- |
+| Script on the home page | 60 KB | 12 KB |
+| Script on any other page | none in `_astro` | none |
+| Everything the home page can load before you scroll | 1.5 MB | 531 KB |
 
-- The orb is not how kuwai's dictation looks. A borrowed effect would
-  describe another product.
-- The transcript costs no canvas and no script beyond the shared observer.
-- In still mode the transcript reads as finished text.
-
-Nothing was ported from Fabric Kit, so `NOTICE.md` is unchanged.
+`site/budget.mjs` checks this in CI after the build. The rule used to be "no
+client script at all". It changed because the demo is the argument: you allow
+the agent, and the page you are reading changes. The rule's purpose stays.
+Without JavaScript the page is complete, and one island is the only thing that
+may load any.
 
 ## Still mode
 
@@ -116,28 +107,10 @@ There are two textured breaks and one grain:
 
 Each gradient is masked so it fades into the ground.
 
-## Departures from the brief
-
-- **Island rest height.** The notch is drawn at its real 34 px, with a 46 px
-  hit area, instead of scaled up.
-- **Headline size.** It is 112 px at 1280 wide, so that the headline, the
-  sentence and both actions fit in 800 px of height. It caps at 120.
-- **Theme count.** The site says 17 themes, the current count in `themes/`.
-  The old site said 13.
-
 ## Checks
 
 ```sh
-cd site && bun install --frozen-lockfile && bun run build    # CI also fails on any emitted client JS
-node <hallmark>/scripts/sloplint.mjs src --genre atmospheric --render --kept \
-  --url http://127.0.0.1:4391/ --url http://127.0.0.1:4391/island/ --url http://127.0.0.1:4391/changelog/
+cd site && bun install --frozen-lockfile && bun run build && bun budget.mjs
+python -m pytest -q tests/test_manual.py       # the manual's commands and links
+lua tests/hypr/test_manual_keys.lua            # the manual's shortcuts
 ```
-
-These were the results on 4 December 2026:
-
-- **sloplint.** 0 FAIL and 0 REFLEX, with 6 waived on record. All 36 links
-  were kept.
-- **Lighthouse, mobile.** Performance 96–99 and accessibility 100 on every
-  page.
-- **Lighthouse, desktop (home page).** 100 for both.
-- **Weight.** The home page is 455 KB before any clip loads.

@@ -319,6 +319,8 @@ def test_bootstrap_lua_and_fake_home_seeding(tmp_path):
     assert 'allow("/usr/bin/wtype", "input-capture")' in lua
     assert 'output = "WAYLAND-1", disabled = true' in lua
     assert "xwayland = { enabled = false }" in lua
+    assert "python3[.0-9]*" not in lua
+    assert 'allow("/usr/bin/python3[.0-9]*", "screencopy")' in sbx.render_bootstrap_lua(wt, sbx.parse_monitors_spec("single"), film=True)
 
     home = tmp_path / "fake-home"
     sbx.seed_fake_home(home, wt)

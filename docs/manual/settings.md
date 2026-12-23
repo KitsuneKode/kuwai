@@ -18,7 +18,7 @@ Changes apply immediately and are stored in `~/.config/kuwai/settings.json`, val
 | Keyboard | `keyboard` | Keyboard layouts, switch shortcut, key repeat, function keys (`actions` vs `plain` for F7–F10) |
 | Shortcuts | `shortcuts` | Rebind any kuwai shortcut by pressing the new chord (`~/.config/kuwai/keys.tsv`) |
 | Mouse & Trackpad | `pointer` | Pointer speed, acceleration, natural scrolling, tap-to-click |
-| Displays | `displays` | Monitor resolution, refresh rate, scale, and display presets |
+| Displays | `displays` | Scale, refresh rate, screen text, colour profile and display presets |
 | Island Behaviour | `island` | Minimal vs everything at rest, reveal on approach, limit alerts threshold, idle project threshold |
 | Dictation | `dictation` | Engine status, listening choices, words on screen, cleanup, learning, speed |
 | Sound | `sound` | Outputs, best first: what plays when the one in use goes, what happens when each connects (ask, always, never), its EQ and its volume limit; where new devices start |
@@ -32,14 +32,13 @@ Changes apply immediately and are stored in `~/.config/kuwai/settings.json`, val
 
 ## Command-line settings
 
-Use `kuwai set` and `kuwai get` (backed by `bin/kuwai-settings` with file locking and atomic rewrites):
+Use `kuwai set` and `kuwai get`:
 
 ```sh
 kuwai get                       # print current settings.json
 kuwai get clock24               # read one key
 kuwai set clock24 false         # update one key immediately
 kuwai set textScale 1.25        # scale UI text (1.0 to 2.0)
-kuwai-settings reset clock24    # remove override and revert to schema default
 ```
 
 ## Background collection (`kuwai collect`)
