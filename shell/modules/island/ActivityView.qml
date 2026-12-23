@@ -382,7 +382,7 @@ FocusScope {
                     Row {
                         id: nums
                         anchors.right: parent.right
-                        y: av.stacked ? 0 : (parent.height - height) / 2
+                        y: av.stacked && row.offered ? 0 : (parent.height - height) / 2
                         spacing: Theme.s2
                         Label {
                             visible: row.tone !== "" && !av.stacked
