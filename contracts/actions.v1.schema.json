@@ -34,7 +34,7 @@
         "summary": { "type": "string", "description": "a fixed template; {name} is filled from resolved arguments" },
         "args": { "type": "object", "description": "JSON Schema of the arguments" },
         "tier": { "type": "integer", "minimum": 0, "maximum": 3 },
-        "principals": { "type": "array", "items": { "enum": ["owner-voice", "owner-key", "kuu", "agent:*"] } },
+        "principals": { "type": "array", "items": { "enum": ["owner-voice", "owner-key", "kuu", "agent:*", "agent:kuu-session"] } },
         "undo": {
           "type": "object",
           "required": ["kind", "how"],
@@ -58,7 +58,7 @@
                "audio_available", "player_available", "origin_known", "workspace_shown", "monitor_focused",
                "workspace_changed", "window_focused", "window_on_workspace", "window_on_monitor", "window_fullscreen",
                "window_floating", "window_centered", "app_window_appeared", "app_window_focused", "panel_open",
-               "panel_toggled", "panel_closed", "session_locking", "volume_is", "mute_is", "media_state", "at_origin"]
+               "panel_toggled", "panel_closed", "session_locking", "volume_is", "mute_is", "media_state", "at_origin", "hold_is", "awake_is", "appearance_is", "timer_started", "agent_waiting", "agent_reached", "button_found"]
     }
   }
 }

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createRequest, createBroker } from "../../shell/services/actConfirm.mjs";
+import { createRequest, createBroker, pressTarget } from "../../shell/services/actConfirm.mjs";
 import { createRegistry } from "../../shell/services/controlsRegistry.mjs";
 
 const request = { principal: "agent:demo", action: "ui.press", target: "Reset", summary: "press",
@@ -151,4 +151,13 @@ test("an interruption withdraws only Kuu's request, including a just-approved on
     expect(broker.approve(first)).toBe(true);
     expect(broker.withdraw(first)).toBe(true);
     expect(broker.consumeApproved(first)).toBeNull();
+});
+
+test("the card for a button in an app names the button and the app, and only Kuu's session can ask for it", () => {
+    const ask = (over = {}, step = {}) => pressTarget({ principal: "agent:kuu-session", action: "app.press", steps: [{ label: "Run backup", app: "Backups", ...step }], ...over });
+    expect(ask().summary).toBe("Press “Run backup” in Backups");
+    expect(ask({ principal: "agent:claude" })).toBeNull();
+    expect(ask({ steps: [] })).toBeNull();
+    expect(ask({ steps: [{ label: "a", app: "b" }, { label: "c", app: "d" }] })).toBeNull();
+    for (const label of ["", "  ", "x".repeat(81), "Cancel\nAllow", "Run\u202Epukcab", 7]) expect(ask({}, { label })).toBeNull();
 });

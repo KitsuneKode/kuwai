@@ -58,6 +58,12 @@ class FakeHypr:
         self.log = []
         self.rejected = []
         self.ipc_log = []
+        self.held = {"dnd": False, "awake": False}
+        self.look = "auto"
+        self.timer_list = []
+        self.agents_waiting = False
+        self.buttons = ()
+        self.pressed = []
         self.model = model
         self.effect_delay = 0.0
         self.reorder = False
@@ -504,6 +510,9 @@ class FakeHypr:
                 return True, ""
             if fn == "state":
                 return True, ("locked" if self.session["locked"] else "unlocked") + "\n"
+        if (target, fn) == ("agents", "go"):
+            self.agents_waiting and self._panel("agents")
+            return True, ""
         if target == "ui" and fn in ("snapshot", "query"):
             return True, json.dumps(self._ui_snapshot(args[0] if args else "{}"), separators=(",", ":")) + "\n"
         return False, ""
@@ -614,4 +623,47 @@ class FakeHypr:
             self.player["status"] = "Paused" if self.player["status"] == "Playing" else "Playing"
         else:
             self.player["track"] = self.player["track"] + ("+" if cmd == "next" else "-")
+        return True
+
+    def dnd(self):
+        return self.held["dnd"]
+
+    def set_dnd(self, on):
+        self.held["dnd"] = on
+        return True
+
+    def awake(self):
+        return self.held["awake"]
+
+    def set_awake(self, on):
+        self.held["awake"] = on
+        return True
+
+    def appearance(self):
+        return self.look
+
+    def set_appearance(self, mode):
+        self.look = mode
+        return True
+
+    def timers(self):
+        return [dict(t) for t in self.timer_list]
+
+    def start_timer(self, seconds):
+        self.timer_list.append({"id": len(self.timer_list) + 100, "seconds": seconds})
+        return True
+
+    def cancel_timer(self, timer):
+        before = len(self.timer_list)
+        self.timer_list = [t for t in self.timer_list if t["id"] != timer]
+        return len(self.timer_list) < before
+
+    def agent_waiting(self):
+        return self.agents_waiting
+
+    def find_button(self, win, label):
+        return {"label": label, "seen": "s1"} if win and label in self.buttons else None
+
+    def press_button(self, win, button):
+        self.pressed.append((win["class"], button["label"]))
         return True

@@ -9,6 +9,15 @@ export function createRequest(input, now = Date.now()) {
     return Object.assign({}, input, { id, expiresAt: now + timeout, status: "pending" });
 }
 
+/** The card for one button in another app. Only Kuu's own session may ask, and only with plain, short words.
+ * @param {any} req */
+export function pressTarget(req) {
+    const step = req && req.principal === "agent:kuu-session" && Array.isArray(req.steps) && req.steps.length === 1 ? req.steps[0] : null;
+    const plain = (/** @type {any} */ s, /** @type {number} */ max) => typeof s === "string" && s.trim() !== "" && s.length <= max && !/[\p{C}\p{Zl}\p{Zp}]/u.test(s);
+    if (!step || !plain(step.label, 80) || !plain(step.app, 40)) return null;
+    return { target: "Kuu", summary: `Press “${step.label}” in ${step.app}`, ref: "What the app does next can't be undone from here.", confirmText: "Is this the button you meant?" };
+}
+
 /** @param {() => number} [clock] */
 export function createBroker(clock = Date.now) {
     /** @type {ReturnType<typeof createRequest>[]} */
