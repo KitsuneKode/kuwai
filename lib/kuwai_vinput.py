@@ -18,6 +18,8 @@ never got it and typing went to the window under it.
 """
 import json
 import os
+import re
+import shutil
 import socket
 import struct
 import sys
@@ -289,6 +291,55 @@ class VirtualKeyboard(_WaylandClient):
         finally:
             os.close(fd)
         self._roundtrip()
+
+    def tap(self, key):
+        now = _now_ms()
+        pair = b"".join(_wl_msg(self.vp_id, 1, struct.pack("<III", now, key, state)) for state in (1, 0))
+        self.sock.sendall(pair)
+        self._roundtrip()
+
+
+def text_keymap(chars):
+    codes = {char: 30 + i for i, char in enumerate(dict.fromkeys(chars))}
+    if not codes or len(codes) > 200:
+        raise ValueError("a text keymap needs 1 to 200 symbols")
+    special = {"\n": "Return", "\r": "Return", "\t": "Tab", "\b": "BackSpace", "\x1b": "Escape"}
+    names = " ".join(f"<K{k}> = {k + 8};" for k in codes.values())
+    keys = []
+    for char, k in codes.items():
+        symbol = special.get(char, f"U{ord(char):04X}")
+        keys.append(f"key <K{k}> {{ repeat=no, [ {symbol} ] }};")
+    return codes, ('xkb_keymap { xkb_keycodes "kuwai" { minimum=8; maximum=255; ' + names +
+                   ' }; xkb_types "kuwai" { include "complete" }; xkb_compatibility "kuwai" {}; '
+                   'xkb_symbols "kuwai" { ' + " ".join(keys) + ' }; };')
+
+
+def type_in_jail(socket_path, text, interrupted, timeout):
+    """Cancel only between complete taps. Losing the keyboard halfway through a key leaves some clients repeating it."""
+    if not os.environ.get("KUWAI_SANDBOX_SESSION") or os.environ.get("XDG_RUNTIME_DIR") != "/run/k" or not re.fullmatch(r"/run/k/wayland-[0-9]+", socket_path):
+        raise VirtualPointerError("expected a private display")
+    until = time.monotonic() + timeout
+    while text:
+        if interrupted():
+            return False
+        unique = set()
+        for i, c in enumerate(text):
+            unique.add(c)
+            if len(unique) > 200:
+                break
+        else:
+            i = len(text)
+        part, text = text[:i], text[i:]
+        codes, keymap = text_keymap(part)
+        with VirtualKeyboard(socket_path, keymap=keymap) as keyboard:
+            for char in part:
+                if interrupted():
+                    return False
+                if time.monotonic() >= until:
+                    raise TimeoutError("private keyboard timed out")
+                keyboard.tap(codes[char])
+                time.sleep(.001)
+    return not interrupted()
 
 
 class SeatKeyboard:
