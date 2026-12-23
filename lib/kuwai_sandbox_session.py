@@ -632,7 +632,7 @@ def write_synthetic_passwd_group(meta_dir):
     (meta_dir / "group").write_text(f"sbx:x:{gid}:\n", encoding="utf-8")
 
 
-def render_bootstrap_lua(worktree, monitors, xwayland=False):
+def render_bootstrap_lua(worktree, monitors, xwayland=False, film=False):
     wt_lua = json.dumps(str(worktree))
     startup_file = worktree / "hypr/kuwai/startup.lua"
     has_guard = startup_file.is_file() and "KUWAI_SANDBOX_SESSION" in startup_file.read_text(encoding="utf-8", errors="replace")
@@ -660,6 +660,8 @@ def render_bootstrap_lua(worktree, monitors, xwayland=False):
         'allow("/usr/bin/python3", "cursorpos")',
         'hl.monitor({ output = "WAYLAND-1", disabled = true })',
     ])
+    if film:
+        lines.append('allow("/usr/bin/python3[.0-9]*", "screencopy")')
     for m in monitors:
         lines.append(
             f'hl.monitor({{ output = {json.dumps(m["name"])}, mode = "{m["w"]}x{m["h"]}@{m["hz"]}", '
@@ -2370,7 +2372,7 @@ def cmd_start(args, env=None):
             seed_locale_conf(meta_dir / "home", Path(locale_conf))
         write_shims(meta_dir / "shims")
         write_synthetic_passwd_group(meta_dir)
-        (meta_dir / "sbx.lua").write_text(render_bootstrap_lua(worktree, monitors, xwayland=args.xwayland), encoding="utf-8")
+        (meta_dir / "sbx.lua").write_text(render_bootstrap_lua(worktree, monitors, xwayland=args.xwayland, film=args.film), encoding="utf-8")
 
         now = time.time()
         hard_deadline = now + hard_ttl_s
@@ -2717,6 +2719,7 @@ def build_parser():
     p_start.add_argument("--ttl", default="10m", help="idle timeout before auto-stop (default: 10m)")
     p_start.add_argument("--hard-ttl", default="2h", help="maximum session lifetime (default: 2h)")
     p_start.add_argument("--seed", default=None, help="seed fake home from tests/ui/scenes.json")
+    p_start.add_argument("--film", action="store_true", help="let a recorder inside the sandbox copy its screen (site/clips)")
     p_start.add_argument("--xwayland", action="store_true", help="enable Xwayland inside the sandbox")
     p_start.add_argument("--no-shell", action="store_true", help="boot Hyprland only without Quickshell")
     p_start.add_argument("--locale-conf", default=None, metavar="FILE", help="start without LANG, with FILE as the fake home's ~/.config/locale.conf (a session the greeter started)")
