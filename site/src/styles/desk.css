@@ -136,5 +136,5 @@ html:not(.js) .p-agents { position: static; transform: none; width: auto; opacit
   .wall { background-image: url("/media/desk/milky-way-phone.webp"); }
   .capsule span { display: none; } .capsule { padding: 0 6px; }
 }
-@media (max-width: 30rem) { .keys button { flex-basis: 48%; } .ask { padding: 12px; } .answers button { flex: 1; padding: 0 10px; } .answers, .ask code, .answered { grid-column: 1 / -1; } }
+@media (max-width: 30rem) { .desk-brand span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .keys button { flex-basis: 48%; } .ask { padding: 12px; } .answers button { flex: 1; padding: 0 10px; } .answers, .ask code, .answered { grid-column: 1 / -1; } }
 @media (max-height: 46rem) and (min-width: 56rem) { .win-page h1 { font-size: clamp(2.25rem, 3.4vw, 3.4rem); } }
