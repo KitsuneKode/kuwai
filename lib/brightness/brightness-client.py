@@ -1,15 +1,69 @@
 #!/usr/bin/env python3
 """Small synchronous socket client; keeps Waybar subscribers lightweight."""
+import os
+import sys
+
+
+def quick(argv):
+    """The keys' way in: one request to a controller already running this very code, with
+    none of the imports below. None means nothing was sent and main() does it instead."""
+    if len(argv)!=1 or argv[0] not in ('i','d','up','down','toggle'):
+        return None
+    import hashlib
+    import socket
+    signature=hashlib.sha256(os.environ.get('HYPRLAND_INSTANCE_SIGNATURE','default').encode()).hexdigest()[:12]
+    runtime=os.path.join(os.environ.get('XDG_RUNTIME_DIR',f'/run/user/{os.getuid()}'),f'waybar-brightness-{signature}')
+    daemon=os.path.join(os.path.dirname(os.path.realpath(__file__)),'brightness.py')
+    sock=socket.socket(socket.AF_UNIX)
+    sock.settimeout(25)
+    with sock:
+        try:
+            st=os.stat(runtime)
+            if st.st_uid!=os.getuid() or st.st_mode & 0o077:
+                return None
+            with open(daemon,'rb') as code,open(os.path.join(runtime,'owner')) as owner:
+                sha,says=hashlib.sha256(code.read()).hexdigest(),owner.read()
+            if f'"{daemon}"' not in says or f'"{sha}"' not in says:
+                return None
+            sock.connect(os.path.join(runtime,'control.sock'))
+        except (OSError,ValueError):
+            return None
+        reply=b''
+        try:
+            sock.sendall(b'{"action": "%s"}\n' % argv[0].encode())
+            while not reply.endswith(b'\n'):
+                part=sock.recv(65536)
+                if not part:
+                    break
+                reply+=part
+        except OSError as exc:
+            print(f'Brightness: {exc}',file=sys.stderr)
+            return 1
+    if not reply:
+        print('Brightness: Brightness controller closed without a reply',file=sys.stderr)
+        return 1
+    if b'false' in reply:
+        import json
+        result=json.loads(reply)
+        if result.get('ok') is False:
+            print(f"Brightness: {result.get('error','Brightness request failed')}",file=sys.stderr)
+            return 1
+    return 0
+
+
+if __name__=='__main__':
+    done=quick(sys.argv[1:])
+    if done is not None:
+        sys.exit(done)
+
 import argparse
 import fcntl
 import hashlib
 import json
-import os
 from pathlib import Path
 import signal
 import socket
 import subprocess
-import sys
 import time
 
 
