@@ -29,6 +29,31 @@ Column {
         }
     }
     SettingsGroup {
+        title: "Idle"
+        SettingsRow {
+            key: "idleOwner"
+            label: "Who handles idle"; detail: Idle.ownerError || (Idle.confirmedOwner === "shell" ? "Kuwai dims, locks and sleeps" : "Your own setup; the times here are off")
+            Segmented {
+                options: [{ id: "shell", label: "Kuwai" }, { id: "hypridle", label: "External" }]
+                current: Settings.idleOwner
+                onPicked: id => Settings.set("idleOwner", id)
+            }
+        }
+        SettingsRow {
+            key: "idlePowerOff"
+            label: "Turn screens off on idle"
+            enabled: Idle.enabled
+            detail: !Settings.idlePowerOff ? "Timers paused. Your times are saved."
+                : !Settings.idleOffAc && !Settings.idleOffBattery ? "Choose a time first. Both are set to Never."
+                : "Use the separate times for power and battery"
+            Toggle {
+                on: Settings.idlePowerOff
+                label: "Turn screens off on idle"
+                onToggled: Settings.set("idlePowerOff", !Settings.idlePowerOff)
+            }
+        }
+    }
+    SettingsGroup {
         title: "On power"
         enabled: Idle.enabled
         opacity: enabled ? 1 : 0.45
@@ -48,61 +73,7 @@ Column {
     }
     PowerModeGroups { width: parent.width }
     SettingsGroup {
-        title: "Wellbeing"
-        SettingsRow {
-            key: "breakReminders"
-            label: "Break reminders"; detail: "Once per stretch. Five minutes away resets it."
-            Toggle { on: Settings.breakReminders; label: "Break reminders"; onToggled: Settings.set("breakReminders", !Settings.breakReminders) }
-        }
-        SettingsRow {
-            key: "breakMins"
-            visible: Settings.breakReminders
-            label: "After"
-            Segmented {
-                options: [{ id: "40", label: "40 min" }, { id: "50", label: "50 min" }, { id: "60", label: "1 h" }, { id: "90", label: "90 min" }]
-                current: String(Settings.breakMins)
-                onPicked: id => Settings.set("breakMins", Number(id))
-            }
-        }
-        SettingsRow {
-            key: "sleepReminder"
-            label: "Bedtime nudge"; detail: "A wind-down nudge past this hour"
-            Toggle { on: Settings.sleepReminder; label: "Bedtime nudge"; onToggled: Settings.set("sleepReminder", !Settings.sleepReminder) }
-        }
-        SettingsRow {
-            key: "sleepAt"
-            visible: Settings.sleepReminder
-            label: "After"
-            Segmented {
-                options: [{ id: "23:30", label: "23:30" }, { id: "00:00", label: "00:00" }, { id: "00:30", label: "00:30" }, { id: "01:00", label: "01:00" }]
-                current: Settings.sleepAt
-                onPicked: id => Settings.set("sleepAt", id)
-            }
-        }
-    }
-    SettingsGroup {
-        SettingsRow {
-            key: "idleOwner"
-            label: "Who handles idle"; detail: Idle.ownerError || (Idle.confirmedOwner === "shell" ? "Kuwai dims, locks and sleeps" : "Your own setup; timers below are off")
-            Segmented {
-                options: [{ id: "shell", label: "Kuwai" }, { id: "hypridle", label: "External" }]
-                current: Settings.idleOwner
-                onPicked: id => Settings.set("idleOwner", id)
-            }
-        }
-        SettingsRow {
-            key: "idlePowerOff"
-            label: "Turn screens off on idle"
-            enabled: Idle.enabled
-            detail: !Settings.idlePowerOff ? "Timers paused. Your times are saved."
-                : !Settings.idleOffAc && !Settings.idleOffBattery ? "Choose a time below. Both are set to Never."
-                : "Use the separate times for power and battery"
-            Toggle {
-                on: Settings.idlePowerOff
-                label: "Turn screens off on idle"
-                onToggled: Settings.set("idlePowerOff", !Settings.idlePowerOff)
-            }
-        }
+        title: "Staying awake"
         SettingsRow {
             label: "Lid closed with a monitor"
             detail: SessionState.values["feature.clamshell"] !== "off"
@@ -138,9 +109,42 @@ Column {
             }
         }
         SettingsRow {
+            label: "Stay awake"
+            detail: Caffeine.stayAwake ? "Automatic lock paused " + Caffeine.endsText : "Keep the screen on and unlocked; ends when you lock"
+            Segmented {
+                enabled: Idle.enabled
+                options: [{ id: "off", label: "Off" }, { id: "hour", label: "1 hour" }, { id: "until", label: "Until off" }, { id: "charging", label: "While charging" }]
+                current: !Caffeine.stayAwake ? "off" : Caffeine.until > 0 ? "hour" : Caffeine.until < 0 ? "charging" : "until"
+                onPicked: id => Caffeine.stay(id)
+            }
+        }
+        SettingsRow {
+            label: "Presentation"
+            detail: Caffeine.presenting ? "Automatic lock paused " + Caffeine.endsText : "Hold the screen, automatic lock and notifications for one hour"
+            Button {
+                height: Theme.sp(30); size: Theme.tSub
+                enabled: Idle.enabled
+                text: Caffeine.presenting ? "End presentation" : "Present for 1 hour"
+                onClicked: Caffeine.presenting ? Caffeine.stop() : Caffeine.present("hour")
+            }
+        }
+        SettingsRow {
+            key: "idleAwakeLockMins"
+            label: "When kept awake, lock after"
+            detail: "Except during presentations, calls, sharing or video"
+            Segmented {
+                options: [{ id: "30", label: "30 min" }, { id: "60", label: "1 h" }, { id: "120", label: "2 h" }, { id: "240", label: "4 h" }]
+                current: String(Settings.idleAwakeLockMins)
+                onPicked: id => Settings.set("idleAwakeLockMins", Number(id))
+            }
+        }
+    }
+    SettingsGroup {
+        title: "Caffeine"
+        SettingsRow {
             key: "caffeineMode"
-            label: "Keep awake"
-            detail: Settings.caffeineMode === "login" ? "Caffeine starts at login"
+            label: "Caffeine turns on"
+            detail: Settings.caffeineMode === "login" ? "At login"
                   : Settings.caffeineMode === "work" ? "No sleep on power while work runs"
                   : "Only while Caffeine is on"
             Segmented {
@@ -170,40 +174,10 @@ Column {
             }
         }
         SettingsRow {
-            label: "Stay awake"
-            detail: Caffeine.stayAwake ? "Automatic lock paused " + Caffeine.endsText : "Keep the screen on and unlocked; ends when you lock"
-            Segmented {
-                enabled: Idle.enabled
-                options: [{ id: "off", label: "Off" }, { id: "hour", label: "1 hour" }, { id: "until", label: "Until off" }, { id: "charging", label: "While charging" }]
-                current: !Caffeine.stayAwake ? "off" : Caffeine.until > 0 ? "hour" : Caffeine.until < 0 ? "charging" : "until"
-                onPicked: id => Caffeine.stay(id)
-            }
-        }
-        SettingsRow {
-            label: "Presentation"
-            detail: Caffeine.presenting ? "Automatic lock paused " + Caffeine.endsText : "Hold the screen, automatic lock and notifications for one hour"
-            Button {
-                height: Theme.sp(30); size: Theme.tSub
-                enabled: Idle.enabled
-                text: Caffeine.presenting ? "End presentation" : "Present for 1 hour"
-                onClicked: Caffeine.presenting ? Caffeine.stop() : Caffeine.present("hour")
-            }
-        }
-        SettingsRow {
             key: "caffeinePersist"
             label: "Keep across restarts"
             detail: Settings.caffeinePersist ? "Remembers Caffeine after a reboot or logout; never Stay awake" : "This session only"
             Toggle { on: Settings.caffeinePersist; onToggled: Settings.set("caffeinePersist", !Settings.caffeinePersist) }
-        }
-        SettingsRow {
-            key: "idleAwakeLockMins"
-            label: "When kept awake, lock after"
-            detail: "Except during presentations, calls, sharing or video"
-            Segmented {
-                options: [{ id: "30", label: "30 min" }, { id: "60", label: "1 h" }, { id: "120", label: "2 h" }, { id: "240", label: "4 h" }]
-                current: String(Settings.idleAwakeLockMins)
-                onPicked: id => Settings.set("idleAwakeLockMins", Number(id))
-            }
         }
     }
     Repeater {

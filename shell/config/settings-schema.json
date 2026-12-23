@@ -17,7 +17,8 @@
       "searchTerms": "bar",
       "requires": [],
       "restartScope": "bar",
-      "hidden": true
+      "hidden": true,
+      "kept": true
     },
     {
       "key": "clock24",
@@ -256,7 +257,8 @@
         "wrong city",
         "weather location",
         "change weather city"
-      ]
+      ],
+      "kept": true
     },
     {
       "key": "restMedia",
@@ -286,7 +288,8 @@
       "group": "Launcher",
       "searchTerms": "launcher pins",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "kept": true
     },
     {
       "key": "launcherAliases",
@@ -301,7 +304,8 @@
       "group": "Launcher",
       "searchTerms": "launcher alias short name",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "kept": true
     },
     {
       "key": "favoriteThemes",
@@ -317,7 +321,8 @@
       "searchTerms": "favoriteThemes",
       "requires": [],
       "restartScope": "live",
-      "hidden": true
+      "hidden": true,
+      "kept": true
     },
     {
       "key": "updatesAutoRoutine",
@@ -410,7 +415,7 @@
       ],
       "maxLength": 512,
       "section": "island",
-      "label": "islandRest",
+      "label": "Style at rest",
       "detail": "",
       "group": "",
       "searchTerms": "islandRest",
@@ -423,7 +428,7 @@
       "type": "boolean",
       "default": false,
       "section": "island",
-      "label": "islandTucked",
+      "label": "Style at rest",
       "detail": "",
       "group": "",
       "searchTerms": "islandTucked",
@@ -443,7 +448,8 @@
       "group": "Per screen",
       "searchTerms": "per screen monitor notch hide hidden floating pills activities",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "kept": true
     },
     {
       "key": "screensaverWhen",
@@ -515,7 +521,8 @@
       "searchTerms": "jackMicName",
       "requires": [],
       "restartScope": "live",
-      "hidden": true
+      "hidden": true,
+      "kept": true
     },
     {
       "key": "screensaverClip",
@@ -649,7 +656,7 @@
       "maxItems": 96,
       "maxLength": 64,
       "section": "lock",
-      "label": "Lock screen details",
+      "label": "Lock screen look",
       "detail": "Clock style, weight, size and position, the picture, and what else the face shows",
       "group": "",
       "searchTerms": "lock screen clock font weight size position blur dim date weather battery music event notifications count messages",
@@ -1080,7 +1087,8 @@
       "group": "Keep awake when active",
       "searchTerms": "keep awake when active allowlist allow list app window class inhibit idle hold stay awake",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "kept": true
     },
     {
       "key": "idleDenyApps",
@@ -1095,7 +1103,8 @@
       "group": "Ignore idle blocks",
       "searchTerms": "ignore idle blocks denylist deny list block app inhibit fullscreen dashboard screensaver lock buggy noisy",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "kept": true
     },
     {
       "key": "highContrast",
@@ -1257,7 +1266,8 @@
       "searchTerms": "per monitor screen text smoothing adaptive font hinting",
       "requires": [],
       "restartScope": "live",
-      "hidden": true
+      "hidden": true,
+      "kept": true
     },
     {
       "key": "textRendering",
@@ -1479,7 +1489,8 @@
       "group": "",
       "searchTerms": "people kept private senders contacts hide censor ",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "kept": true
     },
     {
       "key": "assistantOptIn",
@@ -1492,7 +1503,8 @@
       "searchTerms": "assistantOptIn",
       "requires": [],
       "restartScope": "live",
-      "hidden": true
+      "hidden": true,
+      "kept": true
     },
     {
       "key": "assistantTerminal",
@@ -1517,7 +1529,8 @@
       "searchTerms": "seenAssistantPrompt",
       "requires": [],
       "restartScope": "live",
-      "hidden": true
+      "hidden": true,
+      "kept": true
     },
     {
       "key": "agentsHidden",
@@ -1532,7 +1545,8 @@
       "group": "",
       "searchTerms": "agents providers accounts hide turn off disable claude codex cursor grok opencode antigravity kiro devin muse pi fx factory gemini copilot",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "kept": true
     },
     {
       "key": "limitAlerts",
@@ -1863,7 +1877,8 @@
       "searchTerms": "quickPrimary",
       "requires": [],
       "restartScope": "live",
-      "hidden": true
+      "hidden": true,
+      "kept": true
     },
     {
       "key": "liveOnBattery",

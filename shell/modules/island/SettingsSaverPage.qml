@@ -9,6 +9,7 @@ Column {
     required property var settings
     spacing: 18
     SettingsGroup {
+        title: "Screensaver"
         SettingsRow {
             key: "screensaverWhen"
             label: "Show the screensaver"
@@ -20,55 +21,8 @@ Column {
             }
         }
         SettingsRow {
-            key: "screensaverMins"
-            label: "After"
-            detail: Idle.saverAllowed && Idle.saverAfter < Settings.screensaverMins * 60 ? "Comes " + Idle.saverAfterText + " in, with the dim" : ""
-            Segmented {
-                options: [1, 2, 3, 5, 10].map(n => ({ id: String(n), label: n + " min" }))
-                current: String(Settings.screensaverMins)
-                onPicked: id => Settings.set("screensaverMins", Number(id))
-            }
-        }
-        SettingsRow {
-            key: "lockSaverMins"
-            label: "On the lock screen"
-            visible: Settings.screensaverWhen !== "off"
-            detail: Idle.steps.lockSaver > 0 ? "After " + Idle.lockSaverText + " untouched; screens off after " + Idle.lockedOffText
-                : Settings.lockSaverMins > 0 && Idle.steps.lockedOff > 0 ? "Screens go off first, after " + Idle.lockedOffText : ""
-            Segmented {
-                options: [{ id: "2", label: "2 min" }, { id: "5", label: "5 min" }, { id: "10", label: "10 min" }, { id: "30", label: "30 min" }, { id: "0", label: "Never" }]
-                current: String(Settings.lockSaverMins)
-                onPicked: id => Settings.set("lockSaverMins", Number(id))
-            }
-        }
-        SettingsRow {
-            key: "screensaverLongMins"
-            label: "Then go dark"
-            detail: Settings.screensaverLongMins <= 0 ? "Stays until you come back"
-                : Idle.saverLong.action === "screens" ? "Screens turn off first, " + Idle.saverLongText + " in"
-                : Idle.saverLong.action === "none" ? "The screen locks first"
-                : "A dim clock on black after " + Idle.saverLongText
-            Segmented {
-                options: [{ id: "30", label: "30 min" }, { id: "60", label: "1 h" }, { id: "120", label: "2 h" }, { id: "0", label: "Never" }]
-                current: String(Settings.screensaverLongMins)
-                onPicked: id => Settings.set("screensaverLongMins", Number(id))
-            }
-        }
-        SettingsRow {
-            key: "screensaverBattery"
-            label: "On battery"
-            detail: Settings.screensaverBattery === "off" ? "The screens dim, then turn off"
-                : Settings.screensaverBattery === "same" ? "Uses more battery"
-                : "Your wallpaper, still"
-            Segmented {
-                options: [{ id: "still", label: "Still" }, { id: "same", label: "As on power" }, { id: "off", label: "Off" }]
-                current: Settings.screensaverBattery
-                onPicked: id => Settings.set("screensaverBattery", id)
-            }
-        }
-        SettingsRow {
             key: "screensaverStyle"
-            label: "Look"; detail: Settings.screensaverStyle === "dusk" ? "A dusk sky with drifting petals"
+            label: "Screensaver look"; detail: Settings.screensaverStyle === "dusk" ? "A dusk sky with drifting petals"
                 : Settings.screensaverStyle === "borealis" ? "Northern lights over a night sky"
                 : Settings.screensaverStyle === "night" ? "A dark film on your screen"
                 : Settings.screensaverStyle === "live" ? "Your live wallpaper, full screen"
@@ -119,8 +73,43 @@ Column {
             }
         }
         SettingsRow {
+            key: "screensaverMins"
+            label: "Start after"
+            detail: Idle.saverAllowed && Idle.saverAfter < Settings.screensaverMins * 60 ? "Comes " + Idle.saverAfterText + " in, with the dim" : ""
+            Segmented {
+                options: [1, 2, 3, 5, 10].map(n => ({ id: String(n), label: n + " min" }))
+                current: String(Settings.screensaverMins)
+                onPicked: id => Settings.set("screensaverMins", Number(id))
+            }
+        }
+        SettingsRow {
+            key: "screensaverLongMins"
+            label: "Then go dark"
+            detail: Settings.screensaverLongMins <= 0 ? "Stays until you come back"
+                : Idle.saverLong.action === "screens" ? "Screens turn off first, " + Idle.saverLongText + " in"
+                : Idle.saverLong.action === "none" ? "The screen locks first"
+                : "A dim clock on black after " + Idle.saverLongText
+            Segmented {
+                options: [{ id: "30", label: "30 min" }, { id: "60", label: "1 h" }, { id: "120", label: "2 h" }, { id: "0", label: "Never" }]
+                current: String(Settings.screensaverLongMins)
+                onPicked: id => Settings.set("screensaverLongMins", Number(id))
+            }
+        }
+        SettingsRow {
+            key: "screensaverBattery"
+            label: "Screensaver on battery"
+            detail: Settings.screensaverBattery === "off" ? "The screens dim, then turn off"
+                : Settings.screensaverBattery === "same" ? "Uses more battery"
+                : "Your wallpaper, still"
+            Segmented {
+                options: [{ id: "still", label: "Still" }, { id: "same", label: "As on power" }, { id: "off", label: "Off" }]
+                current: Settings.screensaverBattery
+                onPicked: id => Settings.set("screensaverBattery", id)
+            }
+        }
+        SettingsRow {
             key: "screensaverEvent"
-            label: "Next event"
+            label: "Next event on the screensaver"
             detail: Settings.screensaverEvent === "off" ? "Not shown"
                 : Settings.screensaverEvent === "time" ? "When it starts, never its name"
                 : Settings.notifPrivacy === "always" ? "When it starts: Message privacy hides names"
@@ -130,18 +119,6 @@ Column {
                 options: [{ id: "title", label: "Name" }, { id: "time", label: "Time only" }, { id: "off", label: "Off" }]
                 current: Settings.screensaverEvent
                 onPicked: id => Settings.set("screensaverEvent", id)
-            }
-        }
-        SettingsRow {
-            key: "lockClockColor"
-            label: "Lock screen clock colour"
-            detail: Settings.lockClockColor === "theme" ? "Your accent: a soft tint, or deep ink on a bright wallpaper"
-                : Settings.lockClockColor === "crisp" ? "Warm white, or dark ink on a bright wallpaper"
-                : "Tinted from your wallpaper, always readable"
-            Segmented {
-                options: [{ id: "auto", label: "Auto" }, { id: "theme", label: "Theme" }, { id: "crisp", label: "Crisp" }]
-                current: Settings.lockClockColor
-                onPicked: id => Settings.set("lockClockColor", id)
             }
         }
         SettingsRow {

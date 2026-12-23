@@ -70,5 +70,21 @@ Column {
                 onPicked: id => Settings.set("notifKeepSeenHours", Number(id))
             }
         }
+        SettingsRow {
+            key: "awayRecap"
+            label: "While you were away"
+            detail: "One line about what happened, when you come back"
+            Toggle { on: Settings.awayRecap; label: "While you were away"; onToggled: Settings.set("awayRecap", !Settings.awayRecap) }
+        }
+        SettingsRow {
+            key: "notifPrivateSenders"
+            label: "People kept private"
+            detail: Settings.notifPrivateSenders.trim() ? Settings.notifPrivateSenders.trim().split(/\s*[,\n]\s*/).filter(x => x).join(", ") : "Right-click a message to keep its sender private"
+        }
+        SettingsRow {
+            label: "Try it"
+            detail: "Sends one, the way they appear now"
+            Button { height: Theme.sp(30); size: Theme.tSub; text: "Send a sample"; onClicked: Quickshell.execDetached(["notify-send", "-a", "kuwai", "Sample notification", "This is how one looks"]) }
+        }
     }
 }

@@ -16,6 +16,7 @@ Item {
     property bool shown: true
     property bool awake: true
     property bool sample: false
+    property real detail: 1
     property bool unveil: false
     property real u: 0
     property real ask: 0
@@ -81,6 +82,7 @@ Item {
         shown: face.shown
         source: face.source
         manner: face.look.picture
+        detail: face.detail
         cover: Media.safeArt
         covered: !face.sample && !face.night && face.look.music === "on" && Media.playing && Media.safeArt !== "" && (face.listening || !sharp)
         u: face.u

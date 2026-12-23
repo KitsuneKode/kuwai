@@ -13,6 +13,7 @@ Item {
     property bool covered: false
     property real u: 0
     property bool unveil: false
+    property real detail: 1
     signal failed(var img)
     readonly property bool plain: manner === "none"
     readonly property bool sharp: manner === "sharp"
@@ -42,7 +43,7 @@ Item {
         id: full
         anchors.fill: parent
         source: picture.sharp && picture.shown ? picture.source : ""
-        sourceSize: Qt.size(Math.round(width * Theme.pixelRatio(this)), Math.round(height * Theme.pixelRatio(this)))
+        sourceSize: Qt.size(Math.round(width * Theme.pixelRatio(this) * picture.detail), Math.round(height * Theme.pixelRatio(this) * picture.detail))
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         cache: false

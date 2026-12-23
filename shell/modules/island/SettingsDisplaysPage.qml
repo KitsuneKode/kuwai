@@ -8,6 +8,7 @@ import "../../config/displayText.mjs" as DisplayText
 
 Column {
     id: dpCol
+    required property var settings
     spacing: 18
     readonly property var screens: Display.screenConfigs
     readonly property bool read: Display.screenConfigsRead
@@ -92,6 +93,33 @@ Column {
                 detail: "Differs from the saved layout"
                 Button { height: Theme.sp(30); size: Theme.tSub; text: "Preview saved"; onClicked: dpCol.set(scrGroup.modelData.name, "preview", "", "") }
             }
+        }
+    }
+    SettingsGroup {
+        title: "Brightness"
+        SettingsRow {
+            key: "screenDim"
+            label: "Dim below the backlight"
+            detail: "Darker than the screen’s own lowest setting"
+            Toggle { on: Settings.screenDim; label: "Dim below the backlight"; onToggled: Settings.set("screenDim", !Settings.screenDim) }
+        }
+    }
+    SettingsGroup {
+        title: "Workspaces"
+        SettingsRow {
+            label: "Workspaces on several screens"
+            detail: Island.desktops ? "Every screen switches at once"
+                                    : "Each screen switches on its own"
+            Segmented {
+                options: [{ id: "per_screen", label: "Per screen" }, { id: "desktops", label: "All together" }]
+                current: Island.desktops ? "desktops" : "per_screen"
+                onPicked: id => Quickshell.execDetached([Paths.bin + "/kuwai", "feature", "desktops", id === "desktops" ? "on" : "off"])
+            }
+        }
+        SettingsRow {
+            label: "Keys for workspaces"
+            detail: KeyBinds.chordFor("SUPER+1") + "…" + KeyBinds.capsFor("SUPER+0").slice(-1).join("") + ", and more"
+            Button { height: Theme.sp(30); size: Theme.tSub; text: "Shortcuts"; onClicked: { Island.shortcutsQuery = "workspace"; dpCol.settings.goTo("shortcuts"); } }
         }
     }
 }

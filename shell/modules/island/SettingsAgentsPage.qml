@@ -62,4 +62,60 @@ Column {
         title: "No coding agents"
         body: "Install one and it appears here."
     }
+    SettingsGroup {
+        title: "Limits and budget"
+        SettingsRow {
+            key: "limitAlerts"
+            label: "Limit alerts in the notch"; detail: "When an agent nears or hits its cap"
+            Toggle { on: Settings.limitAlerts; onToggled: Settings.set("limitAlerts", !Settings.limitAlerts) }
+        }
+        SettingsRow {
+            key: "limitThreshold"
+            visible: Settings.limitAlerts
+            label: "Alert at this much used"
+            Segmented {
+                options: [70, 80, 90].map(n => ({ id: String(n), label: n + "%" }))
+                current: String(Settings.limitThreshold)
+                onPicked: id => Settings.set("limitThreshold", Number(id))
+            }
+        }
+        SettingsRow {
+            key: "limitLapseHints"
+            visible: Settings.limitAlerts
+            label: "Unused quota hints"; detail: "One quiet moment when a week or month resets soon with a lot left"
+            Toggle { on: Settings.limitLapseHints; onToggled: Settings.set("limitLapseHints", !Settings.limitLapseHints) }
+        }
+        SettingsRow {
+            key: "agentBudget"
+            label: "Daily agent budget"; detail: "Estimated at list prices"
+            Segmented {
+                options: [0, 10, 25, 50, 100].map(n => ({ id: String(n), label: n ? "$" + n : "Off" }))
+                current: String(Settings.agentBudget)
+                onPicked: id => Settings.set("agentBudget", Number(id))
+            }
+        }
+    }
+    SettingsGroup {
+        title: "Assistant"
+        SettingsRow {
+            label: "Local assistant"; detail: Settings.assistantOptIn ? "Opens with " + KeyBinds.chordFor("SUPER+CTRL+SHIFT+A") : "Off"
+            Toggle {
+                on: Settings.assistantOptIn
+                onToggled: {
+                    Settings.set("assistantOptIn", !Settings.assistantOptIn);
+                    if (Settings.assistantOptIn) Settings.set("seenAssistantPrompt", true);
+                }
+            }
+        }
+        SettingsRow {
+            key: "assistantTerminal"
+            label: "Include the terminal's last command"
+            detail: "Last command and output, secrets removed"
+            Toggle { on: Settings.assistantTerminal; onToggled: Settings.set("assistantTerminal", !Settings.assistantTerminal) }
+        }
+        SettingsRow {
+            label: "Crash diagnosis"
+            detail: "Crashes offer Diagnose, on this computer"
+        }
+    }
 }

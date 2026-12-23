@@ -16,6 +16,11 @@ Item {
     // The setting this row changes (config/Settings): a ↺ beside the control
     // when it isn't the default, to put the default back.
     property string key: ""
+    property var keys: []
+    property bool altered: false
+    readonly property var owned: keys.length ? keys : key !== "" ? [key] : []
+    readonly property bool changed: altered || owned.some(k => !Settings.isDefault(k))
+    signal restored()
     property string agentRef: ""
     property string agentPanel: ""
     property string agentGroup: ""
@@ -30,6 +35,8 @@ Item {
     signal changeRequested(var value, var details)
 
     function requestReset(reason, source) {
+        if (row.altered) { row.restored(); return true; }
+        if (row.keys && row.keys.length) { Settings.resetAll(row.keys.filter(k => !Settings.isDefault(k))); return true; }
         if (!row.key || Settings.isDefault(row.key)) return false;
         const details = Change.details(reason || "program", source || "person");
         row.changeRequested(Settings.defaultOf(row.key), details);
@@ -51,7 +58,7 @@ Item {
     }
     Component.onDestruction: ControlRegistry.unregisterControl(row._regId)
     // For a screen reader only: sighted, the ↺ beside the control says it.
-    readonly property string provenance: key && !Settings.isDefault(key) ? "Changed from the default" : ""
+    readonly property string provenance: changed ? "Changed from the default" : ""
     Accessible.role: Accessible.Grouping
     Accessible.name: label
     Accessible.description: detail + (provenance ? ". " + provenance : "")
@@ -136,8 +143,8 @@ Item {
     }
     Icon {
         id: resetMark
-        readonly property bool changed: row.key !== "" && !Settings.isDefault(row.key)
-        readonly property string defaultLabel: changed ? row.defaultText() : ""
+        readonly property bool changed: row.changed
+        readonly property string defaultLabel: changed && row.key !== "" ? row.defaultText() : ""
         visible: changed
         x: row.stacked ? row.width - width - 14 : slot.x - width - 10
         y: row.stacked ? text.y : (row.height - height) / 2

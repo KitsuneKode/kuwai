@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import "settingsSchema.js" as Contract
 import "settingsState.mjs" as SettingsState
+import "settingsHistory.mjs" as History
 import "islandScreens.mjs" as IslandScreens
 import "displayText.mjs" as DisplayText
 
@@ -174,6 +175,20 @@ Singleton {
         const contract = root.schema || JSON.parse(schemaFile.text());
         return Contract.entry(contract, key).default;
     }
+    property int keepers: 0
+    property var history: []
+    readonly property string undoLabel: History.label(history, key => (Contract.entry(schema, key) || { label: "" }).label)
+    function remember(key) {
+        if (keepers > 0) history = History.push(history, { key: key, had: !isDefault(key), value: value(key) }, Date.now());
+    }
+    function undo() {
+        const back = History.pop(history);
+        history = back.list;
+        for (const s of back.steps) dispatch({ type: "enqueue", patch: s.had ? { key: s.key, value: s.value } : { key: s.key, reset: true } });
+        return back.steps.length;
+    }
+    function changedOn(page) { return Contract.changed(schema, overrides, page); }
+    function resetAll(keys) { for (const k of keys) reset(k); }
     function defaultOf(key) { const e = Contract.entry(root.schema, key); return e ? e.default : undefined; }
     function isDefault(key) { return !Object.prototype.hasOwnProperty.call(root.overrides || ({}), key); }
     function sourceOf(key) { return isDefault(key) ? "Default" : "Override"; }
@@ -202,12 +217,14 @@ Singleton {
     function set(key, value) {
         if (!Contract.valid(Contract.entry(schema, key), value)) { root.writeError = "Invalid value for " + key; return false; }
         root.writeError = "";
+        if (root.remember) root.remember(key);
         dispatch({ type: "enqueue", patch: { key: key, value: value } });
         return true;
     }
     function reset(key) {
         if (!Contract.entry(schema, key)) return false;
         root.writeError = "";
+        if (root.remember) root.remember(key);
         dispatch({ type: "enqueue", patch: { key: key, reset: true } });
         return true;
     }
