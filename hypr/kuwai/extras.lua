@@ -102,15 +102,8 @@ local PIP_FAST = 1100
 local PIP_CHASE = 30
 local PIP_MARGIN = 16
 local PIP_PAD = 28
-local PIP_TITLES = { "picture.?in.?picture", "mini.?player" }
 local function pip_title(w)
-	local t = (w and w.title or ""):lower()
-	for _, pat in ipairs(PIP_TITLES) do
-		if t:find(pat) then
-			return true
-		end
-	end
-	return false
+	return (w and w.title or ""):lower():find("picture.?in.?picture") ~= nil
 end
 local function is_special_ws(ws)
 	if not ws then

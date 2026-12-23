@@ -5,6 +5,7 @@ kuwai.K = K
 kuwai.version = (K.read_line(K.root .. "/VERSION") or "0.1.0"):gsub("%s+$", "")
 kuwai.loaded_at = os.time()
 
+pcall(K.counts_compact)
 K.F = K.load("kuwai.features")
 K.load_user("features.lua")
 

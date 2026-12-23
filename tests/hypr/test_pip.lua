@@ -176,36 +176,38 @@ binds["SUPER + ALT + SHIFT + W"]()
 check("other screen: the laptop", world.pip.monitor.name, "eDP-1")
 check("other screen: same corner (bottom-left)", world.pip.at.x .. "," .. world.pip.at.y, 16 .. "," .. (1080 - 270 - 16))
 
-setup("Cider - Mini Player")
+setup("Picture in picture")
 at(3000, 1300)
 at(3970, 1300)
-check("mini player, fast pass: steps aside", world.pip.at.x, 1920 + 16)
+check("spelled another way, fast pass: steps aside", world.pip.at.x, 1920 + 16)
 
-setup("Cider - Mini Player", "window.title")
+setup("Picture in picture", "window.title")
 at(3000, 1300)
 at(3970, 1300)
-check("mini player by title change: steps aside", world.pip.at.x, 1920 + 16)
+check("a window that becomes one: steps aside", world.pip.at.x, 1920 + 16)
 
-setup("Cider")
-check("the main window: no dodging look runs", tick, nil)
+for _, own in ipairs({ "Cider", "Cider - Mini Player", "Mini Player" }) do
+	setup(own)
+	check(own .. ": a player's own window is left alone", tick, nil)
+end
 
-setup("Cider - Mini Player")
+setup("Picture in picture")
 at(3000, 1300)
 at(4150, 1300)
 check("fast flick tunneling inside: still dodges", world.pip.at.x, 1920 + 16)
 
-setup("Cider - Mini Player")
+setup("Picture in picture")
 at(3970, 1300)
 at(3000, 1300)
 check("fast flick away: stays", world.pip.at.x, home)
 
-setup("Cider - Mini Player")
+setup("Picture in picture")
 world.shift = true
 at(3000, 1300)
 at(4150, 1300)
 check("shift held on fast flick: stays", world.pip.at.x, home)
 
-local mini = { address = "0xm", title = "Cider - Mini Player", floating = true,
+local mini = { address = "0xm", title = "Picture in picture", floating = true,
 	at = { x = 1920 + 2560 - 340 - 20, y = 54 }, size = { x = 340, y = 120 } }
 setup("Picture-in-Picture", nil, { mini })
 at(3950, 1220)
@@ -214,10 +216,10 @@ at(4020, 1245)
 check("two pips: slow approach to first stays despite second", world.pip.at.x, home)
 world.cursor = { x = mini.at.x + 50, y = mini.at.y + 50 }
 binds["SUPER + ALT + W"]()
-check("two pips: corner key moves hovered mini player", mini.at.x, 1920 + 2560 - 340 - 16)
+check("two pips: corner key moves the hovered one", mini.at.x, 1920 + 2560 - 340 - 16)
 check("two pips: unhovered pip untouched by corner key", world.pip.at.x, home)
 
-setup("Cider - Mini Player")
+setup("Picture in picture")
 at(100, 100)
 local dock_x, dock_y = 1920 + 2560 - 480 - 20, 54
 _G.kuwai.pip_note_move(world.pip.address, dock_x, dock_y)
@@ -227,19 +229,19 @@ at(100, 100)
 at(100, 100)
 check("programmatic dock: not throw-snapped", world.pip.at.y, 54)
 
-setup("Cider - Mini Player", "defer")
-check("reload with existing mini player: wakes timer", tick ~= nil, true)
+setup("Picture in picture", "defer")
+check("reload with one already open: wakes timer", tick ~= nil, true)
 
 setup("Cider", "defer")
 check("reload with only main window: no timer", tick, nil)
 
-setup("Cider - Mini Player")
-world.pip.workspace = { id = -98, name = "special:cider-mini" }
+setup("Picture in picture")
+world.pip.workspace = { id = -98, name = "special:away" }
 at(3000, 1300)
-check("stashed mini player: timer stops and does not dodge", timer_on, false)
+check("stashed pip: timer stops and does not dodge", timer_on, false)
 world.pip.workspace = { id = 12, name = "12" }
 _G.kuwai.pip_note_move(world.pip.address, home, 1154)
-check("unstashed mini player via pip_note_move: wakes timer", timer_on, true)
+check("unstashed pip via pip_note_move: wakes timer", timer_on, true)
 
 if failed > 0 then
 	print(failed .. " failed")
