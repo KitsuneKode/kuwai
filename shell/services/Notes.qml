@@ -61,7 +61,8 @@ Singleton {
         const stamp = Qt.formatDateTime(new Date(), "yyyy-MM-dd HH:mm");
         request("append", file, "- " + stamp + " · " + t + "\n", ok => {
             if (ok) { root.added++; root.touched(root.file); root.refresh(); }
-            Moments.show({ kind: "note", glyph: "note", label: ok ? "Noted" : "Couldn’t save note", value: "", ring: -1, tone: ok ? Theme.textPrimary : Theme.orange }, Theme.copiedMs);
+            if (ok) Moments.show({ kind: "note", glyph: "note", label: "Noted", value: "", ring: -1, tone: Theme.textPrimary }, Theme.copiedMs);
+            else Moments.failed({ key: "note", label: "Couldn’t save note", still: "Not lost: " + t, icon: "note", act: ["Try again", () => root.add(t)] });
         });
         return true;
     }

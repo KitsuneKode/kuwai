@@ -107,6 +107,22 @@ export function waitsBehind(now, m) {
     return !!(now && now.sticky) && m.kind === "command";
 }
 
+/** @param {{ sticky?: boolean, asks?: boolean, waits?: boolean, kind?: string } | null | undefined} m @returns {boolean} */
+export function outlasts(m) {
+    return !!m && (!!m.sticky || !!m.asks || !!m.waits || m.kind === "error");
+}
+
+/**
+ * @param {{ label: string, still?: string, icon?: string, key?: string, act?: [string, () => void] }} f
+ * @param {number} id
+ */
+export function failedCard(f, id) {
+    const close = () => {};
+    return { key: "failed:" + (f.key || f.label), kind: "update", id: id, ok: false, failed: true, icon: f.icon || "warning",
+             title: f.label, sub: f.still || "",
+             act: f.act ? { secondary: f.act, primary: ["Close", close] } : { primary: ["Close", close] } };
+}
+
 /** @param {boolean} splitOwnsNeeds @returns {"capsule" | "notch"} */
 export function limitGoesTo(splitOwnsNeeds) {
     return splitOwnsNeeds ? "capsule" : "notch";

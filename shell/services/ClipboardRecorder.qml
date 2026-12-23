@@ -67,15 +67,21 @@ Scope {
         const cmd = !reaper ? [recBin, "pause", want ? "on" : "off", kuwaiRecPid]
             : reaperContractOk ? [reaperBin, want ? "pause" : "resume"]
             : RecordSeat.pauseArgs(want, Paths.runtime + "/reaper/recording.active", reaperBin);
-        const p = pauseCommand.createObject(root, { command: cmd, pausing: want });
+        const p = pauseCommand.createObject(root, { command: cmd, pausing: want, reaper: !!reaper });
         p.running = true;
     }
     Component {
         id: pauseCommand
         Process {
             property bool pausing
+            property bool reaper
             onExited: code => {
-                if (code !== 0) root.recordError(pausing ? "Couldn't pause recording" : "Couldn't resume recording");
+                if (code !== 0) {
+                    const want = pausing, own = reaper;
+                    Moments.failed({ key: "recording", label: want ? "Couldn’t pause recording" : "Couldn’t resume recording",
+                                     still: want ? "It is still recording" : "It is still paused, and what you have is safe", icon: "record",
+                                     act: ["Try again", () => root.setPaused(want, own)] });
+                }
                 destroy();
             }
         }

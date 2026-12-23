@@ -157,7 +157,7 @@ describe("toasts over a film", () => {
     test("over a film only the toasts allowed there are drawn: a quiet one never rides along with a critical one", () => {
         const popups = read("shell/modules/notifications/Popups.qml");
         expect(popups).toContain("readonly property var stack: overFilm && !typingHere && !(root.pinnedOpen && keys) ? slot.stack.filter(i => Notifs.fullscreenRankOk(i, true)) : slot.stack");
-        expect(popups).toContain("readonly property var live: stack.filter(i => !i.leaving)");
+        expect(popups).toContain("readonly property var live: stack.filter(i => !i.leaving && !i.flung)");
         expect(popups).toContain("model: ScriptModel { values: win.stack }");
         expect(popups).toContain("readonly property bool overFilm: Island.filmWs(screenWs)");
     });

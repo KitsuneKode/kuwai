@@ -215,6 +215,15 @@ export function kindOf(i) {
     return Web.priority(i);
 }
 
+/** @param {RouteItem} i @returns {boolean} */
+export function waitsForYou(i) {
+    const kind = kindOf(i);
+    return kind === "auth" || kind === "agent-needs" || kind === "critical";
+}
+
+/** @param {RouteItem} i @returns {boolean} */
+export function offersNow(i) { return waitsForYou(i) || kindOf(i) === "call"; }
+
 /** @param {RouteItem} i @returns {0 | 1 | 2 | 3} */
 export function rankOf(i) {
     const kind = kindOf(i);

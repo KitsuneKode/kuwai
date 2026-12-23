@@ -1,10 +1,10 @@
 // @ts-check
 
 /**
- * @typedef {"alarm" | "otp" | "output" | "device" | "normal"} CardClass
+ * @typedef {"alarm" | "otp" | "failed" | "output" | "device" | "normal"} CardClass
  * @typedef {{ key: string, cls: CardClass, at: number, ms: number, sticky: boolean, payload: any }} Held
  * @typedef {{ authShowing?: boolean, panelOpen?: boolean, centerOpen?: boolean, away?: boolean }} Cover
- * @typedef {{ key?: string, kind?: string, sticky?: boolean, critical?: boolean, link?: string, gone?: boolean }} CardLike
+ * @typedef {{ key?: string, kind?: string, sticky?: boolean, critical?: boolean, failed?: boolean, link?: string, gone?: boolean }} CardLike
  */
 
 export const STALE_MS = 90000;
@@ -12,7 +12,7 @@ export const MAX_HELD = 4;
 export const READ_MS = 5000;
 
 /** @type {Readonly<Record<CardClass, number>>} */
-export const PRIORITY = Object.freeze({ alarm: 0, otp: 1, output: 2, device: 2, normal: 3 });
+export const PRIORITY = Object.freeze({ alarm: 0, otp: 1, failed: 1, output: 2, device: 2, normal: 3 });
 
 const TOLD = ["alarm", "reminder", "timer"];
 
@@ -27,6 +27,7 @@ export function classOfCard(card) {
     const kind = String(card.kind || "");
     const key = String(card.key || "");
     if (card.critical || TOLD.indexOf(kind) >= 0) return "alarm";
+    if (card.failed) return "failed";
     if (kind === "output") return "output";
     if (kind === "power" || key === "power" || !!card.link || /^(?:bt|usb|drive|display|output|input|hdr):/.test(key)) return "device";
     return "normal";
@@ -98,6 +99,28 @@ export function release(queue, now) {
 export function resume(current, queue, now, max) {
     const all = order(fresh((current ? [current] : []).concat(queue || []), now));
     return { show: all.length ? all[0] : null, rest: all.slice(1, 1 + (max || MAX_HELD)) };
+}
+
+/** @param {CardLike | null | undefined} card @returns {boolean} */
+export function keeps(card) {
+    return !!card && (!!card.sticky || !!card.failed);
+}
+
+/**
+ * @template {{ level?: string }} T
+ * @param {T | null | undefined} now @param {T} next
+ * @returns {T}
+ */
+export function louder(now, next) {
+    return now && now.level === "crit" && next.level !== "crit" ? now : next;
+}
+
+/**
+ * @param {{level?: string} | null | undefined} banner @param {boolean} asked
+ * @returns {boolean}
+ */
+export function yields(banner, asked) {
+    return !!banner && banner.level !== "crit" && asked;
 }
 
 /** @param {number} ms @returns {number} */

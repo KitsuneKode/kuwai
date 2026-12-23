@@ -147,7 +147,7 @@ Singleton {
         onExited: code => {
             stdinEnabled = true;
             if (root.shelfPending) root.saveShelf();
-            else if (code !== 0) Moments.show({ kind: "shelf", glyph: "warning", label: "Couldn’t save kept files", value: "", ring: -1, tone: Theme.orange }, Theme.undoMs);
+            else if (code !== 0) Moments.failed({ label: "Couldn’t save kept files", still: "They stay here until you log out", icon: "files", act: ["Try again", () => root.saveShelf()] });
         }
         stdinEnabled: true
     }
@@ -174,6 +174,14 @@ Singleton {
         }
     }
     function voxLayer(screen) { return Stacking.voxLayer(filmOn(screen)) === "overlay" ? WlrLayer.Overlay : WlrLayer.Top; }
+    property var spreadOn: ({})
+    readonly property bool spread: Object.keys(spreadOn).some(s => Screens.present(s))
+    function setSpread(screenName, on) {
+        if (!screenName || !!spreadOn[screenName] === on) return;
+        const m = Object.assign({}, spreadOn);
+        if (on) m[screenName] = true; else delete m[screenName];
+        spreadOn = m;
+    }
     function setRestShape(screenName, w, h, top, notch) {
         if (!screenName) return;
         const cur = restShapes[screenName];

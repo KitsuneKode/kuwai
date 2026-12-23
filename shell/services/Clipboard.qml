@@ -665,7 +665,7 @@ Singleton {
             onStarted: if (stdinEnabled) { write(input); input = ""; stdinEnabled = false; }
             onExited: code => {
                 if (command[1] === "copy-temporary") {
-                    if (code !== 0 && code !== 124) root.recordError("Couldn't copy privately");
+                    if (code !== 0 && code !== 124) Moments.failed({ key: "copy", label: "Couldn’t copy", still: "It is still in Notifications", icon: "copy", act: ["Open", () => Notifs.toggleCenter("notifications", "pointer", "")] });
                     destroy();
                     return;
                 }
@@ -674,7 +674,7 @@ Singleton {
                 if (code === 5 && command[1] && command[1].startsWith("paste"))
                     Moments.show({ kind: "copied", glyph: "\u{f018f}", label: "Copied", value: "Couldn’t paste here: press paste yourself", ring: -1, tone: Theme.textPrimary }, 2600);
                 if (code === 4 && command[1] === "paste-dictation")
-                    Moments.show({ kind: "error", glyph: "\u{f002c}", label: "Couldn’t paste dictation", ring: -1, tone: Theme.textPrimary }, 2600);
+                    Moments.failed({ key: "dictation", label: "Couldn’t paste dictation", still: "Your words are kept in Dictation", icon: "microphone", act: ["Open", () => root.toggle("dictation")] });
                 destroy();
                 root.refresh();
             }

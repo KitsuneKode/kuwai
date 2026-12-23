@@ -6,10 +6,8 @@
 //
 //   card: { key, kind, title, sub, id, act: { primary: [label, fn], secondary: [label, fn] } }
 //
-// Motion: rare (a few times a day) and asking for attention, so it may
-// move, but calmly and only while it asks.
-//   in        the mark comes up from 0.9 (300 ms ease-out), the title then the
-//             line under it rise 4 px (260 ms, 50 ms apart), the buttons last
+// Motion: the island's growth carries the card in whole; only what asks for
+// attention moves after that.
 //   alarm     the bell rings: a damped swing (±16° → 0 over 700 ms), a ring of
 //             light breathing out of the disc with each swing, every 1.4 s
 //   reminder  the disc's ring fills once (480 ms) and the bell swings once
@@ -36,10 +34,6 @@ Item {
     readonly property bool asks: kind === "meeting"
     readonly property bool calm: Theme.reduceMotion
 
-    property real enter: 1
-    property real line1: 1
-    property real line2: 1
-    property real actsIn: 1
     property real swing: 0          // the bell's angle, degrees
     // The keyboard (Super+Ctrl+↵, Island.cardKeys): the answer (Stop, Done)
     // takes it; Tab or ←→ reach the other, ↵ presses, Esc gives it back.
@@ -56,33 +50,13 @@ Item {
     onItemChanged: {
         if (!item || item.key + item.id === shownKey) return;
         shownKey = item.key + item.id;
-        entering.stop(); ringOnce.stop();
-        if (calm) { enter = 1; line1 = 1; line2 = 1; actsIn = 1; fill = 1; swing = 0; breathe = 1; return; }
-        enter = 0; line1 = 0; line2 = 0; actsIn = 0; fill = ringing ? 1 : 0;
-        entering.restart();
+        ringOnce.stop();
+        if (calm) { fill = 1; swing = 0; breathe = 1; return; }
+        fill = ringing ? 1 : 0;
         if (!ringing) ringOnce.restart();
     }
 
     readonly property var ease: Theme.easeOut
-    ParallelAnimation {
-        id: entering
-        SequentialAnimation {
-            PauseAnimation { duration: Theme.handoffMs * 2 }
-            NumberAnimation { target: card; property: "enter"; to: 1; duration: Theme.cardInMs; easing.type: Easing.BezierSpline; easing.bezierCurve: card.ease }
-        }
-        SequentialAnimation {
-            PauseAnimation { duration: Theme.handoffMs * 4 }
-            NumberAnimation { target: card; property: "line1"; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: card.ease }
-        }
-        SequentialAnimation {
-            PauseAnimation { duration: Theme.handoffMs * 4 }
-            NumberAnimation { target: card; property: "line2"; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: card.ease }
-        }
-        SequentialAnimation {
-            PauseAnimation { duration: Theme.handoffMs * 4 }
-            NumberAnimation { target: card; property: "actsIn"; to: 1; duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: card.ease }
-        }
-    }
     // A reminder or a timer: the ring fills, the bell swings once.
     SequentialAnimation {
         id: ringOnce
@@ -114,8 +88,6 @@ Item {
         id: mark
         x: 16; anchors.verticalCenter: card.stacked ? words.verticalCenter : parent.verticalCenter
         width: 52; height: 52
-        opacity: card.enter
-        scale: 0.9 + 0.1 * card.enter
 
         // The light breathing out of it.
         Rectangle {
@@ -184,8 +156,6 @@ Item {
             wrapMode: Text.Wrap; maximumLineCount: 2
             text: card.item ? card.item.title || "" : ""
             size: Theme.tHeadline; weight: Theme.wSemibold
-            opacity: card.line1
-            transform: Translate { y: 4 * (1 - card.line1) }
         }
         Label {
             width: parent.width; elide: Text.ElideRight
@@ -194,8 +164,6 @@ Item {
             size: Theme.tBody; weight: Theme.wMedium; rounded: true
             color: card.asks ? Theme.textSecondary : card.tone
             tabular: true
-            opacity: card.line2
-            transform: Translate { y: 4 * (1 - card.line2) }
         }
     }
 
@@ -211,8 +179,6 @@ Item {
             verticalCenter: card.stacked ? undefined : parent.verticalCenter
         }
         spacing: 10
-        opacity: card.actsIn
-        transform: Translate { x: 6 * (1 - card.actsIn) }
         readonly property var a: card.item && card.item.act ? card.item.act : ({})
         function answer(which) {
             const p = acts.a[which];

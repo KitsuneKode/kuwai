@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { functions } from '../helpers/qml.mjs';
 import * as Sizes from '../../shell/services/sizes.mjs';
 import * as DiskHealth from '../../shell/services/diskHealth.mjs';
+import * as Defer from '../../shell/services/cardDeferral.mjs';
 import * as Pressure from '../../shell/services/pressure.mjs';
 
 // services/Alerts.qml's commit(): what earns the island's orange pill.
@@ -19,11 +20,11 @@ test('a full swap while memory is short is', () => {
 });
 
 function run(v, extra = {}) {
-  const s = functions('shell/services/Alerts.qml', ['commit', 'tellDisks'], {
+  const s = functions('shell/services/Alerts.qml', ['commit', 'tellDisks', 'say', 'stands'], {
     active: [], shown: {}, hot: 0, batteryLow: false, banner: null, diskTold: {}, kept: 0, quiet: false,
     keepDisks() { this.kept++; },
     Moments: { settled: true, now: null, card: null },
-    bannerFor: { restart() {} }, Screens: { focusedName: '' }, Sizes, DiskHealth, Pressure, ...extra,
+    bannerFor: { restart() {} }, Screens: { focusedName: '' }, Sizes, DiskHealth, Defer, Pressure, parked: false, ...extra,
   });
   s.keepDisks = () => { s.kept++; };
   s.commit(v);
@@ -84,6 +85,24 @@ test('a loud alert still banners beside a quiet one', () => {
 
 test('no trend read yet is no notice', () => {
   expect(run({ ...calm }).active).toEqual([]);
+});
+
+test('a warning that comes behind an open panel keeps its place and its clock does not run', () => {
+  let started = 0;
+  const s = run({ ...calm, MemAvailable: 1 * GB }, { parked: true, bannerFor: { restart() { started++; } } });
+  expect(s.banner.id).toBe('mem');
+  expect(started).toBe(0);
+  expect(s.stands(s.banner)).toBe(true);
+  s.commit(calm);
+  expect(s.stands(s.banner)).toBe(false);
+});
+
+test('a lesser warning never takes the place of a critical one', () => {
+  const s = run({ ...calm, MemAvailable: 1 * GB });
+  expect(s.banner.level).toBe('crit');
+  s.commit({ ...calm, MemAvailable: 1 * GB, hog: { name: 'Helium', kb: 9 * GB } });
+  expect(s.banner.id).toBe('mem');
+  expect(s.active.map(a => a.id)).toContain('hog:Helium');
 });
 
 const short = { MemTotal: 23 * GB, MemAvailable: 3 * GB, SwapTotal: 18 * GB, SwapFree: 1 * GB, hog: { kb: 6 * GB, name: 'node' },

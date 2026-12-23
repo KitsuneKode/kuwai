@@ -405,7 +405,7 @@ describe("the service and panel keep the house rules", () => {
       seq: 0, shownId: 0, searching: false, answered: false, problem: "", lastLine: "", sentKey: "",
       hits: [], peekHits: [], thumbs: {}, chips: [], folded: [], field: "", cursor: 0, scope: "all", removed: [],
       trashPending: [], drain: { restart: noop }, peekNow: noop, querySoon: { stop: noop }, retry: { stop: noop },
-      Moments: { show: noop }, Theme: {}
+      Moments: { show: noop, failed: noop }, Theme: {}
     });
   }
 

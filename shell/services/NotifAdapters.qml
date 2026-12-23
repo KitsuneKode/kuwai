@@ -29,6 +29,7 @@ import qs.config
 import "links.mjs" as Links
 import "appmatch.mjs" as Match
 import "notifWeb.mjs" as Web
+import "notifTidy.mjs" as Tidy
 import "../config/agentRegistry.mjs" as R
 
 Singleton {
@@ -341,9 +342,9 @@ Singleton {
     // Order: the notification's own image (screenshots, album art, avatars),
     // its app icon, then the icon of its desktop entry, looked up by the
     // desktop-entry hint or, failing that, by app name.
-    function localImage(src) { return /^(file:|image:\/\/|\/)/.test(String(src || "")) ? (String(src).startsWith("/") ? "file://" + src : String(src)) : ""; }
     function imageOrIcon(n) {
-        if (localImage(n.image)) return localImage(n.image);
+        const picture = iconSource(Tidy.pictureOf(n.image));
+        if (picture) return picture;
         const own = iconSource(n.appIcon);
         if (own) return own;
         const entry = lookupEntry(n);

@@ -191,15 +191,17 @@ Item {
         else Notifs.discard(gone, "center");
     }
 
+    function stepOff(gone) {
+        if (!selected || !gone.includes(selected)) return;
+        const rest = visibleItems.filter(i => !gone.includes(i));
+        const after = visibleItems.slice(selectedIndex + 1).find(i => !gone.includes(i));
+        selected = after || rest[rest.length - 1] || null;
+    }
     function clearGroup(key) {
         const g = groups.find(x => x.key === key && !x.ghost);
         if (!g) return;
         const gone = g.items.slice();
-        if (selected && gone.includes(selected)) {
-            const rest = visibleItems.filter(i => !gone.includes(i));
-            const after = visibleItems.slice(selectedIndex + 1).find(i => !gone.includes(i));
-            selected = after || rest[rest.length - 1] || null;
-        }
+        stepOff(gone);
         const next = Groups.ghostOf(g, groups, 0, Date.now());
         Notifs.clear(gone, "center");
         const held = Notifs.undoSurface === "center" && Notifs.undo ? Notifs.undo.held.filter(i => gone.includes(i)).length : 0;
@@ -214,7 +216,7 @@ Item {
         else clearGroup(key);
     }
 
-    function clearAll() { clearOut.start(); }
+    function clearAll() { Notifs.clearAll("center"); }
 
     // For Center's diagnostics.
     readonly property Item filterRowItem: filterRow
@@ -347,15 +349,6 @@ Item {
         tabular: true
     }
 
-    SequentialAnimation {
-        id: clearOut
-        ParallelAnimation {
-            NumberAnimation { target: list; property: "opacity"; to: 0; duration: Theme.springSlow.exitMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
-            NumberAnimation { target: listShift; property: "y"; to: Theme.reduceMotion ? 0 : 12; duration: Theme.springSlow.exitMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
-        }
-        ScriptAction { script: { Notifs.clearAll("center"); list.opacity = 1; listShift.y = 0; } }
-    }
-
     ListView {
         id: list
         anchors { left: parent.left; right: parent.right; top: filterBar.bottom; bottom: parent.bottom; topMargin: Theme.s3 }
@@ -363,7 +356,6 @@ Item {
         clip: true
         spacing: 18
         boundsBehavior: Flickable.DragAndOvershootBounds
-        transform: Translate { id: listShift }
         model: ScriptModel { values: view.groups; objectProp: "key" }
 
         delegate: CenterGroup {
@@ -411,7 +403,17 @@ Item {
 
     // Empty: nothing at all, or nothing matching.
     Column {
-        visible: view.groups.length === 0
+        id: empty
+        readonly property bool wanted: view.groups.length === 0
+        visible: wanted
+        opacity: wanted ? 1 : 0
+        Behavior on opacity {
+            enabled: !view.instant && !Theme.reduceMotion
+            SequentialAnimation {
+                PauseAnimation { duration: Theme.springFast.exitMs }
+                NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut }
+            }
+        }
         anchors.centerIn: list
         spacing: 8
         Rectangle {

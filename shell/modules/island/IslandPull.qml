@@ -19,7 +19,7 @@ Scope {
         win.pushed = true;
         Alerts.held = false; Notifs.peekHeld = false; Moments.cardHeld = false;
         if (win.bannerHere) Alerts.dismiss();
-        else if (win.peekHere) Notifs.dropPeek();
+        else if (win.peekHere) Notifs.putAway(Notifs.peek);
         else if (win.deviceHere) Moments.dropCard();
     }
     property bool panelTracking: false

@@ -47,7 +47,10 @@ Singleton {
         onExited: code => {
             root.busy = false;
             if (code === 0) Goodbye.run("reboot", [root.bin, "reboot", preparer.target.id]);
-            else Moments.show({ kind: "error", glyph: "warning", label: Tr.t("Didn’t restart into {name}", { name: preparer.target.title }), value: "", ring: -1, tone: Theme.textPrimary }, 2600);
+            else {
+                const t = preparer.target;
+                Moments.failed({ key: "boot", label: Tr.t("Didn’t restart into {name}", { name: t.title }), still: Tr.t("Nothing changed, your apps are still open"), icon: "power", act: [Tr.t("Try again"), () => root.restartInto(t)] });
+            }
         }
     }
 }

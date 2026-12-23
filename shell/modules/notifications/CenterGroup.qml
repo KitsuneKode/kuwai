@@ -51,13 +51,14 @@ Item {
         epsilon: 0.25
         onSettledChanged: if (settled) group.swapping = false
     }
+    function sway(from) {
+        if (swapping) return;
+        swapSpring.snap(from);
+        swapping = true;
+    }
     onFullHChanged: {
-        const folding = lastExpanded && !expanded;
-        if ((folding || ghost !== lastGhost) && !still && lastH > 0 && Math.abs(lastH - fullH) > 1) {
-            swapSpring.snap(swapping ? swapSpring.value : lastH);
-            swapping = true;
-        }
-        if (swapping) swapSpring.target = fullH;
+        if ((lastExpanded !== expanded || ghost !== lastGhost) && !still && lastH > 0 && Math.abs(lastH - fullH) > 1) sway(lastH);
+        if (swapping && !clearing) swapSpring.target = fullH;
         lastExpanded = expanded;
         lastGhost = ghost;
         lastH = fullH;
@@ -92,12 +93,18 @@ Item {
     }
     function clearAll() {
         if (clearing || ghost) return;
+        if (!still) {
+            sway(height);
+            swapSpring.target = ghostRow.height;
+        }
         clearing = true;
+        if (group.center) group.center.stepOff(group.items);
         clearOut.start();
     }
     onGhostChanged: {
         clearOut.stop();
         clearing = false;
+        if (swapping) swapSpring.target = fullH;
         fade = 0;
         fadeIn.restart();
     }
@@ -124,7 +131,7 @@ Item {
             }
             NotifSender {
                 anchors.verticalCenter: parent.verticalCenter
-                available: group.width - moreRow.width - Theme.sp(60)
+                available: group.width - (clearPill.opacity > 0 ? moreRow.width : lessPill.width) - Theme.sp(60)
                 elide: Text.ElideRight
                 sender: group.title
                 size: Theme.tBody
@@ -160,6 +167,7 @@ Item {
             spacing: Theme.s2
 
             Rectangle {
+                id: lessPill
                 visible: group.canFold && group.count > 1
                 height: Theme.sp(22); radius: height / 2
                 width: lessLabel.implicitWidth + Theme.sp(18)
@@ -188,6 +196,7 @@ Item {
                 Accessible.onPressAction: group.toggled()
             }
             Rectangle {
+                id: clearPill
                 opacity: headerHover.hovered || group.expanded || clearArea.activeFocus ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: Theme.colorMs } }
                 height: Theme.sp(22); radius: height / 2
@@ -300,7 +309,7 @@ Item {
                         required property int index
                         item: modelData
                         center: group.center
-                        startShown: index === 0 && group.fanning
+                        startShown: group.fanning
                         groupDoomed: group.clearHot
                     }
                 }

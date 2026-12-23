@@ -98,11 +98,11 @@ Scope {
         onPressed: {
             const top = Notifs.popups.find(i => !i.leaving) || null;
             const card = Moments.card;
-            const t = NK.dismissTarget({ peek: Notifs.peek !== null, toasts: top ? 1 : 0, card: card !== null,
+            const t = NK.dismissTarget({ peek: Notifs.peekShowing, toasts: top ? 1 : 0, card: card !== null && !Moments.cardObscured,
                                          alarm: card !== null && ["alarm", "reminder", "timer"].indexOf(card.kind || card.key || "") >= 0,
-                                         banner: Alerts.banner !== null, moment: Moments.now !== null });
+                                         banner: Alerts.showing, moment: Moments.now !== null });
             if (t === "peek") Notifs.dismissPeekItem(Notifs.peek);
-            else if (t === "toast") Notifs.dismiss(top);
+            else if (t === "toast") Notifs.putAway(top);
             else if (t === "card") Moments.dropCard();
             else if (t === "banner") Alerts.dismiss();
             else if (t === "moment") Moments.dismissNow();

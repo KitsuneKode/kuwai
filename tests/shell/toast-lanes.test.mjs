@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { heights, keyScreen, laneOf, laneScreen, offsetOf, placeOn, unplaced } from "../../shell/modules/notifications/toastLanes.mjs";
+import { arrange, flightReach, heights, keyScreen, laneOf, laneScreen, offsetOf, placeOn, pointerOver, unplaced } from "../../shell/modules/notifications/toastLanes.mjs";
 import { hudScreen } from "../../shell/modules/osd/state.mjs";
 
 const SCREENS = ["eDP-1", "DP-2"];
@@ -69,6 +69,41 @@ describe("each lane is laid out on its own", () => {
   });
 });
 
+describe("the order of the stack", () => {
+  const a = { id: "a" }, b = { id: "b" }, c = { id: "c" };
+
+  test("newest first while nobody is on it", () => {
+    expect(arrange([a], [c, b, a], false)).toEqual([c, b, a]);
+  });
+
+  test("held: what is there keeps its place and a new one waits below", () => {
+    expect(arrange([b, a], [c, b, a], true)).toEqual([b, a, c]);
+    expect(arrange([], [a], true)).toEqual([a]);
+  });
+
+  test("held: one that left closes up without reordering the rest", () => {
+    expect(arrange([c, b, a], [c, a], true)).toEqual([c, a]);
+  });
+
+  test("let go: the one that waited comes to the front", () => {
+    expect(arrange(arrange([b, a], [c, b, a], true), [c, b, a], false)).toEqual([c, b, a]);
+  });
+});
+
+describe("where the pointer counts", () => {
+  test("a flung card can be caught as far down as it hung", () => {
+    expect(flightReach([{ flung: true, reach: 180 }, { reach: 900 }])).toBe(180);
+    expect(flightReach([{ cardHeight: 80 }])).toBe(0);
+  });
+
+  test("only a pointer already where the toast lands lets clicks through", () => {
+    const land = { right: 1600, top: 0, width: 440, height: 110 };
+    expect(pointerOver({ ...land, x: 1500, y: 60 })).toBe(true);
+    expect(pointerOver({ ...land, x: 1100, y: 60 })).toBe(false);
+    expect(pointerOver({ ...land, x: 1500, y: 140 })).toBe(false);
+  });
+});
+
 describe("the toasts' surface", () => {
   const popups = read("shell/modules/notifications/Popups.qml");
   const card = read("shell/modules/notifications/NotifCard.qml");
@@ -81,7 +116,7 @@ describe("the toasts' surface", () => {
   });
 
   test("a card is laid out by its screen's lane, hover fans out only that lane", () => {
-    expect(popups).toContain("NotifCard { stack: root; lane: win; islandW: win.islandW }");
+    expect(popups).toContain("NotifCard { stack: root; lane: win }");
     expect(popups).toContain("(root.hoveredOn === name || root.interacting || root.pinnedOpen) && live.length > 1");
     expect(card).toContain("readonly property int index: lane.live.indexOf(item)");
     expect(card).not.toMatch(/stack\.(live|offsetOf|frontHeight|expanded)\b/);

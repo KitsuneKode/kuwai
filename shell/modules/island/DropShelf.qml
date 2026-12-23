@@ -192,7 +192,10 @@ Item {
                 5: "Phone sharing isn’t set up"
             };
             const message = messages[code] || "Couldn’t confirm the transfer";
-            Moments.show({ kind: "shelf", glyph: "device-mobile", label: message, value: "", ring: -1, tone: code === 0 ? Theme.accent : Theme.orange }, Theme.undoMs);
+            if (code === 0) { Moments.show({ kind: "shelf", glyph: "device-mobile", label: message, value: "", ring: -1, tone: Theme.accent }, Theme.undoMs); return; }
+            const again = command.slice(3);
+            Moments.failed({ key: "phone", label: message, still: "Your files are still here", icon: "device-mobile",
+                             act: ["Show them", () => Island.stageShelf({ mode: "keep", paths: again })] });
         }
     }
     function kindIcon(p) {

@@ -5,6 +5,7 @@ import { spawnSync } from "node:child_process";
 import { functions } from "../helpers/qml.mjs";
 import { surface } from "../helpers/surfaces.mjs";
 import * as Sizes from "../../shell/services/sizes.mjs";
+import * as Defer from "../../shell/services/cardDeferral.mjs";
 import * as DiskHealth from "../../shell/services/diskHealth.mjs";
 
 const read = (p) => readFileSync(new URL("../../" + p, import.meta.url), "utf8");
@@ -47,10 +48,10 @@ describe("long-session service work suppression and deduplication", () => {
     expect(qml).toContain("running: !root.paused");
     expect(qml).toContain("if (JSON.stringify(out) !== JSON.stringify(root.last))");
 
-    const s = functions("shell/services/Alerts.qml", ["commit", "tellDisks"], {
+    const s = functions("shell/services/Alerts.qml", ["commit", "tellDisks", "say"], {
       active: [], shown: {}, hot: 0, batteryLow: false, banner: null, diskTold: {}, quiet: false,
       keepDisks() {}, Moments: { settled: true, now: null, card: null },
-      bannerFor: { restart() {} }, Screens: { focusedName: "" }, Sizes, DiskHealth,
+      bannerFor: { restart() {} }, Screens: { focusedName: "" }, Sizes, DiskHealth, Defer, parked: false,
     });
     const GB = 1048576;
     const calm = { MemTotal: 24 * GB, MemAvailable: 14 * GB };

@@ -66,6 +66,8 @@ Scope {
         function alert(level: string, title: string): void {
             Alerts.active = [{ id: "test", level: level === "crit" ? "crit" : "warn", glyph: "\u{f050f}", title: title, detail: "test" }];
         }
+        function banner(level: string, title: string, detail: string): void { Alerts.say({ id: "test", level: level, glyph: "\u{f035b}", title: title, detail: detail }); }
+        function failed(title: string, still: string, act: string): void { Moments.failed({ key: "test", label: title, still: still, act: act ? [act, () => {}] : undefined }); }
         function agents(n: int, waiting: int): void {
             // The agents.json shape (kittymux plan 014); the real feed comes back on clear.
             if (!hook.testing) { hook.realFeed = Kittymux.feed; hook.testing = true; Kittymux.feedPinned = true; }

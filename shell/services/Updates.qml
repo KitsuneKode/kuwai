@@ -747,7 +747,7 @@ Singleton {
                     : restartOutcome === "session" ? "Changes apply at next login"
                     : ok ? (parts.length ? parts.join(" · ") : "Everything is up to date") : result.reason || "Open Updates for details";
                 Moments.showCard(appCtl.change && !review && !later && !serviceNotice.review ? appCtl.ending(runError) : {
-                    key: "update-done", kind: "update", id: Date.now(), ok: ok && !review && !serviceNotice.review,
+                    key: "update-done", kind: "update", id: Date.now(), ok: ok && !review && !serviceNotice.review, failed: !ok || review,
                     title: review ? "Review update" : ok ? "System updated" : (result.partial && !result.unknown ? "Partly updated" : "Update stopped"),
                     sub: sub,
                     act: {
