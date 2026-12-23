@@ -211,7 +211,7 @@ export function count(n, one, many) { return n + " " + (n === 1 ? one : many); }
 /** @param {Row} r the quiet line under its name @param {string} mode */
 export function sub(r, mode) {
     const parts = [];
-    if (r.section === "system") return lockText(r);
+    if (r.section === "system") return [r.about, lockText(r)].filter(Boolean).join(" · ");
     if (r.section === "container") parts.push(r.id);
     else if (r.section === "server") {
         parts.push([r.copy, r.inside].filter(Boolean).join(" · "));
@@ -222,7 +222,7 @@ export function sub(r, mode) {
         parts.push(r.agents ? count(r.agents, "agent", "agents") : count(r.procs, "process", "processes"));
         if (r.holds) parts.push("started " + count(r.holds, "server", "servers"));
     }
-    if (mode === "ports" || r.section === "server" || r.section === "container") parts.push(ageText(r.age));
+    if (aged(r, mode)) parts.push(ageText(r.age));
     return parts.filter(Boolean).join(" · ");
 }
 
@@ -278,11 +278,14 @@ export function lockReason(r) {
     return "The desktop, your sound or your keys depend on it, so it can't be stopped from here.";
 }
 
-/** The facts a closed row leaves out. @param {Row} r @returns {string[]} */
-export function facts(r) {
+/** Whether a row's own line says how long it has run. @param {Row} r @param {string} mode */
+function aged(r, mode) { return mode === "ports" || r.section === "server" || r.section === "container"; }
+
+/** The facts a closed row leaves out. @param {Row} r @param {string} mode @returns {string[]} */
+export function facts(r, mode) {
     const out = [];
     if (r.section === "service" && r.restarts) out.push("Starts again by itself if it ends");
-    if (r.age) out.push(r.age < 60 ? "Started just now" : "Running for " + ageText(r.age));
+    if (r.age && !aged(r, mode)) out.push(r.age < 60 ? "Started just now" : "Running for " + ageText(r.age));
     if (r.mem >= 0) out.push(sizeText(r.mem) + " in memory" + (r.swap >= 1e6 ? ", " + sizeText(r.swap) + " swapped out" : ""));
     return out;
 }

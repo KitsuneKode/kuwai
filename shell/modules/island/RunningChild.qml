@@ -38,7 +38,8 @@ Item {
     Loader {
         id: act
         readonly property bool runningStep: true
-        visible: kid.offered && (over.hovered || activeFocus || kid.stuck || (kid.panel && kid.panel.keyboard))
+        visible: kid.offered
+        opacity: over.hovered || activeFocus || kid.stuck ? 1 : 0
         active: kid.offered
         anchors { right: nums.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
         focus: true

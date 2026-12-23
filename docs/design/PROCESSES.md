@@ -27,7 +27,7 @@ Not taken: a choice of signals, priorities, a tree of every process, a graph a r
   its name; a service what it says it does.
 - **Numbers**: processor use is a share of the whole computer. Memory is what
   stopping it would free: its private memory and its share of what it shares,
-  plus what was swapped out (read every five seconds; the open row spells out
+  plus what was swapped out (read every six seconds; the open row spells out
   both). A single process shows the same measure for itself.
 - **Port**: orange and marked when the whole network can connect; plain when only
   this computer can. The open row says it in words, with Open and Copy.
@@ -81,8 +81,9 @@ In the launcher the field keeps the keyboard: Space, ←, →, Home, End and Del
 
 ## Cost
 
-Closed: nothing runs. Open: one reader, one line a second; the numbers are in the
-job's report. Rows off screen are not built.
+Closed: nothing runs. Open: one reader, a line every two seconds, about 5 % of one
+core of sixteen and 12 MB with 630 processes and 88 rows on a busy computer
+(2026-12-23). Rows off screen are not built.
 
 ## Limits
 

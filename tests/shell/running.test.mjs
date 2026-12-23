@@ -32,7 +32,7 @@ describe("reading", () => {
     test("memory counts what was swapped out, and the details say both", () => {
         const r = row({ mem: 2e6, swap: 300e6 });
         expect(R.footprint(r)).toBe(302e6);
-        expect(R.facts(r).join()).toContain("2 MB in memory, 300 MB swapped out");
+        expect(R.facts(r, "apps").join()).toContain("2 MB in memory, 300 MB swapped out");
     });
     test("processor use is a share of the whole machine", () => {
         expect([R.cpuText(100, 10), R.cpuText(1000, 10), R.cpuText(5000, 10)]).toEqual(["10%", "100%", "100%"]);

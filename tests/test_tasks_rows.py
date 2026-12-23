@@ -131,7 +131,7 @@ def test_background_services_are_listed_and_those_the_session_needs_are_not_stop
                                    (14, "ssh-agent", "agent.service", "app.slice")):
         world.process(pid, name)
         world.unit(unit, [pid], slice=where)
-    rows = world.rows(describe=lambda wanted: {"ollama.service": {"about": "Local models", "restarts": True}})
+    rows = world.rows(describe=lambda wanted, mine: {"ollama.service": {"about": "Local models", "restarts": True}})
     assert {k: (r["section"], r["guard"], r["why"]) for k, r in rows.items()} == {
         "ollama.service": ("service", "ask", "service"), "pipewire.service": ("system", "no", "session"),
         "kuwai-shell.service": ("system", "no", "session"), "xdg-desktop-portal.service": ("system", "no", "session"),
@@ -170,6 +170,21 @@ def test_a_server_is_a_row_of_its_own_with_its_project_and_who_started_it(world)
     assert job["members"] == ["210:30", "211:31", "212:32", "213:33"], "the runner that would start it again goes with it"
     assert job["guard"] == "" and job["age"] == 999
     assert app["holds"] == 1 and app["procs"] == 2 and [p["port"] for p in app["ports"]] == [3773]
+
+
+def test_freeing_a_port_never_means_stopping_the_app_it_was_started_in(world):
+    world.process(100, "t3code", start=10)
+    world.process(101, "node", ppid=100, start=11, cmd=["node", "/opt/t3/backend.mjs"])
+    world.process(102, "helperd", ppid=100, start=12)
+    world.process(200, "claude", ppid=100, start=20)
+    world.process(201, "zsh", ppid=200, start=21, cmd=["zsh", "-c", "python3 -c serve"])
+    world.process(202, "python3", ppid=201, start=22, cmd=["python3", "-c", "serve"])
+    world.process(300, "gotool", ppid=1, start=30)
+    world.unit("app-com.t3tools.T3Code-100.scope", [100, 101, 102, 200, 201, 202, 300])
+    for port, pid in ((3773, 100), (3774, 101), (3775, 102), (8391, 202), (8392, 300), (45001, 200)):
+        world.listen(port, [pid])
+    rows = {k: sorted(p["port"] for p in r["ports"]) for k, r in world.rows().items()}
+    assert rows == {"app-com.t3tools.T3Code-100.scope": [3773, 3774, 3775, 45001], "job:201:21": [8391], "job:300:30": [8392]}
 
 
 def test_a_server_never_takes_the_shell_it_was_typed_in_or_a_supervisor(world):

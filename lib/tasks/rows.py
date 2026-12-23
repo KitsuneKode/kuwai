@@ -40,7 +40,7 @@ class Sampler:
         self.mem_every = mem_every
         self.detail = detail
         self.weigh = weigh
-        self.describe = describe or (units.describe if real else lambda wanted: {})
+        self.describe = describe or (units.describe if real else lambda wanted, mine: {})
         self.ask_windows = ask_windows or (windows.ask if real else lambda: {})
         self.ask_containers = ask_containers or containers.ask
         self.table = Table(proc_root)
@@ -162,6 +162,20 @@ class Sampler:
             at = self.table.procs.get(at.ppid)
         return out
 
+    def set_apart(self, root, group, inside):
+        """Whether a person or an agent started this in the app's group, or left it behind there: it is under a shell, an
+        agent or a terminal, or under nobody. What the app runs for itself never is."""
+        procs, at = self.table.procs, group["main"]
+        while at is not None:
+            if at.pid == root.pid:
+                return False
+            at = procs.get(at.ppid)
+        up = procs.get(root.ppid)
+        if self.agent(root) or guard.named(root.name):
+            return False
+        return bool(up is None or up.pid not in inside or self.agent(up)
+                    or names.bare(up.name) in names.SHELLS | names.MULTIPLEXERS | set(names.TERMINALS))
+
     def split(self, group, listening):
         """The servers inside a group, each as a group of its own; what is left of the group stays with it."""
         if group["protected"] or group["box"] or group["service"] or group["kind"] in ("session", "system"):
@@ -178,7 +192,7 @@ class Sampler:
             place = self.places.of(self.cwd(p))
             open_ports = [x for x in mine if x["port"] < ports.EPHEMERAL]
             own = base in names.RUNTIMES or (p.argv and os.path.realpath(p.argv[0]).startswith(self.places.home + os.sep))
-            if not what and not (open_ports and own and place["project"]):
+            if not what and not (open_ports and (own and place["project"] or self.set_apart(root, group, inside))):
                 continue
             jobs.setdefault(root.pid, {"root": root, "what": what, "server": p})
             if what and not jobs[root.pid]["what"]:
@@ -314,11 +328,12 @@ class Sampler:
         views = self.ask_windows()
         boxes = self.boxes_of({r["box"] for r in rows if r["box"]})
         claimed = {x["port"] for r in rows if r["box"] for x in boxes.get(r["box"], {}).get("ports", [])}
-        wanted = {r["unit"] for r in rows if r["service"] and r["kind"] == "unit"}
-        missing = [u for u in wanted if u not in self.about]
-        if missing:
-            told = self.describe(sorted(missing))
-            self.about.update({u: told.get(u, {}) for u in missing})
+        wanted = {(r["kind"], r["unit"]) for r in rows if r["service"] and r["kind"] in ("unit", "system")}
+        for kind in ("unit", "system"):
+            missing = sorted(u for k, u in wanted if k == kind and (k, u) not in self.about)
+            if missing:
+                told = self.describe(missing, mine=kind == "unit")
+                self.about.update({(kind, u): told.get(u, {}) for u in missing})
         for u in [u for u in self.about if u not in wanted]:
             del self.about[u]
         for r in rows:
@@ -326,7 +341,7 @@ class Sampler:
             pids = [p for p in r.pop("pids") if p in procs]
             service = r.pop("service")
             r.pop("path", None), r.pop("cut", None)
-            about = self.about.get(r["unit"], {})
+            about = self.about.get((r["kind"], r["unit"]), {})
             entries = [s for p in pids for s in listening.get(p, []) if s["port"] not in claimed]
             what = r.pop("what", "")
             if box:

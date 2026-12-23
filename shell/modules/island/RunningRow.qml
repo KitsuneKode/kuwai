@@ -20,24 +20,27 @@ Item {
     readonly property var next: R.next(info || undefined, job)
     readonly property bool warns: R.jobWarns(job)
     readonly property bool open: panel.openKey === key && !!info
-    readonly property bool chosen: panel.keyboard && panel.selKey === key
+    readonly property bool picked: panel.keyboard && panel.selKey === key
+    readonly property Item place: heading ? headLine : line
+    readonly property real leadH: heading ? headLine.height : panel.rowH
+    onHeightChanged: if (selected) panel.reveal()
     readonly property bool selected: panel.selKey === key
     onSelectedChanged: mark()
     Component.onCompleted: mark()
     function mark() { if (selected) panel.selRow = row; else if (panel.selRow === row) panel.selRow = null; }
-    readonly property bool lit: chosen || panel.hoverRow === row
+    readonly property bool lit: picked || panel.hoverRow === row
     readonly property string name: info ? R.title(info) : ""
     readonly property string words: job && !job.process ? R.jobText(job) : info ? R.sub(info, panel.mode) : ""
     width: ListView.view ? ListView.view.width : 0
     height: heading ? headLine.height : panel.rowH + (detail.item ? detail.item.height : 0)
-    opacity: job && job.phase === "gone" ? 0.6 : 1
+    opacity: job && job.phase === "gone" ? 0.7 : 1
     Behavior on opacity { enabled: !Theme.reduceMotion; NumberAnimation { duration: Theme.colorMs } }
 
     Accessible.role: heading && !folds ? Accessible.Heading : Accessible.ListItem
     Accessible.name: said
     readonly property string said: heading ? headText : info ? [name, words, panel.ports ? "" : R.cpuText(info.cpu, Running.cpus) + " processor",
         panel.ports ? "" : R.memText(R.footprint(info)) + " memory", ...info.ports.slice(0, 2).map(p => "port " + p.port + ", " + R.reachText(p).toLowerCase())].filter(Boolean).join(", ") : ""
-    Accessible.selected: chosen
+    Accessible.selected: picked
     Accessible.description: heading ? "" : open ? "Details shown" : "Press for details"
     Accessible.onPressAction: heading ? (folds && Running.toggleSystem()) : press()
 
@@ -81,8 +84,15 @@ Item {
         e.accepted = true;
     }
 
+    Rectangle {
+        anchors.fill: parent
+        visible: row.open
+        radius: Theme.r2
+        color: Theme.card
+    }
     Item {
         id: headLine
+        readonly property bool chosen: row.heading && row.picked
         visible: row.heading
         width: parent.width
         height: visible ? Theme.sp(30) : 0
@@ -104,7 +114,7 @@ Item {
 
     MouseArea {
         width: parent.width
-        height: row.heading ? headLine.height : row.panel.rowH
+        height: row.leadH
         enabled: !row.heading || row.folds
         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
         Accessible.ignored: true
@@ -112,6 +122,8 @@ Item {
     }
 
     ListRow {
+        id: line
+        readonly property bool chosen: !row.heading && row.picked
         visible: !row.heading
         width: parent.width
         height: row.panel.rowH

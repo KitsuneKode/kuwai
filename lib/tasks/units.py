@@ -70,13 +70,13 @@ def memory(path):
         return None
 
 
-def describe(names, run=subprocess.run):
-    """{unit: {about, restarts, trigger}} for services of the user's manager."""
+def describe(names, run=subprocess.run, mine=True):
+    """{unit: {about, restarts, trigger}} for services of the user's manager, or of the system's."""
     wanted = [n for n in names if NAME.fullmatch(n)]
     if not wanted:
         return {}
     try:
-        r = run(["systemctl", "--user", "show", "-p", "Id,Description,Restart,TriggeredBy", "--", *wanted],
+        r = run(["systemctl", *(["--user"] if mine else []), "show", "-p", "Id,Description,Restart,TriggeredBy", "--", *wanted],
                 capture_output=True, text=True, timeout=4)
     except (OSError, subprocess.TimeoutExpired):
         return {}

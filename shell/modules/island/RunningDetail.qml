@@ -34,7 +34,7 @@ Item {
         Label {
             visible: text !== ""
             width: parent.width
-            text: detail.info ? R.facts(detail.info).join(" · ") : ""
+            text: detail.info ? R.facts(detail.info, detail.panel.mode).join(" · ") : ""
             wrapMode: Text.Wrap
             size: Theme.tFootnote; color: Theme.textTertiary; tabular: true
         }

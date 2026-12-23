@@ -81,7 +81,7 @@ solve concrete desktop failure modes:
    - `bin/kuwai-spend` + `lib/spend.mjs` read agent logs incrementally by byte
      offset in 8 MB chunks (skipping >64 MB lines), keeping 35 days and
      deduplicating Claude's multi-block assistant entries by message ID.
-   - `bin/kuwai-activity` streams one JSON line a second while System's
+   - `bin/kuwai-activity` streams one JSON line every two seconds while System's
      Activity or Ports tab or the launcher's `!` is open (`setpriv --pdeathsig
      KILL`; nothing runs when they are closed). One reader (`lib/tasks/`) makes
      every row: app units (`app-*.scope`, `app-*.service`, the shell's
@@ -91,7 +91,7 @@ solve concrete desktop failure modes:
      and what listens without belonging to you. A group whose main process
      another group started is counted in that one. CPU comes from the cgroup's
      `cpu.stat` deltas (a session program: its processes' clock ticks), memory
-     every 5 s as Pss_Anon + Pss_Shmem summed with SwapPss beside it (mapped
+     every 6 s as Pss_Anon + Pss_Shmem summed with SwapPss beside it (mapped
      files are page cache, counted as available). `--by-app` is the Overview's
      memory by app from the same groups, one per name.
    - `bin/kuwai-procs --stop KEY` finds that row again for itself and refuses

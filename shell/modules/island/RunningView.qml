@@ -28,6 +28,7 @@ FocusScope {
     property string openKey: ""
     property Item hoverRow: null
     property Item selRow: null
+    readonly property Item litRow: keyboard ? selRow : hoverRow
     property bool pointing: false
     property point pointAt: Qt.point(-1, -1)
     onKeyboardChanged: if (keyboard) pointing = false
@@ -80,19 +81,28 @@ FocusScope {
         keyboard = true;
         selKey = Running.shown[at];
         list.positionViewAtIndex(at, ListView.Contain);
-        if (Running.shown.findIndex((k, i) => !skip(i)) === at) list.positionViewAtBeginning();
+        reveal();
+    }
+    function reveal() {
+        if (!selRow || list.moving) return;
+        if (Running.shown.findIndex((k, i) => !skip(i)) === selIndex) { list.positionViewAtBeginning(); return; }
+        const clear = Theme.sp(24), top = selRow.y - clear, foot = selRow.y + selRow.height + clear;
+        const last = Math.max(list.originY, list.originY + list.contentHeight - list.height);
+        const want = foot > list.contentY + list.height ? Math.min(foot - list.height, top) : top < list.contentY ? top : list.contentY;
+        list.contentY = Math.max(list.originY, Math.min(last, want));
     }
     function step(key) {
         moveTo(Nav.move(key, selIndex, Running.shown.length, { page: Math.max(1, Math.floor(list.height / rowH) - 1), skip: skip }));
     }
     function toggle(key, want) {
         openKey = want === false || (want === undefined && openKey === key) ? "" : key;
-        if (openKey !== "") Qt.callLater(() => list.positionViewAtIndex(Running.shown.indexOf(key), ListView.Contain));
+        if (openKey !== "") Qt.callLater(reveal);
     }
     function aim(key, what) {
         if (what === "system") { Running.toggleSystem(); return; }
         if (key === "") { Running.pickSort(what); return; }
         moveTo(Running.shown.indexOf(key));
+        if (!embedded) goHome();
         if (what === "stop") Running.ask(key, "");
         else if (what === "open") enter();
     }
@@ -128,7 +138,7 @@ FocusScope {
     }
     readonly property string noMatchText: /^\s*:?\d+\s*$/.test(Running.filter) ? "Nothing uses " + Running.filter.trim().replace(/^:/, "")
         : "Nothing running matches \u201c" + Running.filter.trim() + "\u201d"
-    function keyPlace() { return selRow; }
+    function keyPlace() { return selRow ? selRow.place : null; }
     function openFilter(typed) {
         if (embedded) { view.typed(typed); return; }
         filterOpen = true;
@@ -152,7 +162,8 @@ FocusScope {
         id: asking
         active: false
         sourceComponent: ConfirmationDialog {
-            parent: view.Window.window?.contentItem ?? view
+            parent: view
+            margins: Theme.s2
             returnFocus: view.home
             title: view.pending.question.title
             message: view.pending.question.message
@@ -260,8 +271,8 @@ FocusScope {
         FluidHighlight {
             parent: list.contentItem
             radius: Theme.r2
-            target: view.keyboard ? view.selRow : view.hoverRow
-            ring: view.keyboard && !view.embedded
+            target: view.litRow ? view.litRow.place : null
+            ring: view.keyboard && !view.embedded && view.Window.activeFocusItem === list
         }
         delegate: RunningRow { panel: view }
     }
