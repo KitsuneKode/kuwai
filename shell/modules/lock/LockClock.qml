@@ -20,6 +20,7 @@ Item {
         return split ? { hour: split[1], minute: split[2] } : { hour: String(now.getHours()), minute: String(now.getMinutes()).padStart(2, "0") };
     }
     readonly property real cap: Math.ceil(glyphs.tightBoundingRect.height)
+    readonly property real glyphTop: glyphs.tightBoundingRect.y
     readonly property real rowGap: Math.round(px * 0.1)
 
     implicitWidth: stacked ? Math.max(hours.width, minutes.width) : hours.width + colon.width + minutes.width
@@ -28,13 +29,12 @@ Item {
     height: implicitHeight
 
     TextMetrics { id: probe; text: "00:00"; font.family: clock.family; font.weight: clock.weight; font.pixelSize: Theme.tLockClock }
-    TextMetrics { id: glyphs; text: "0123456789"; font: hours.font }
+    TextMetrics { id: glyphs; text: "0123456789"; font: hours.face }
 
     LockDigits {
         id: hours
         clock: clock
         x: clock.stacked ? (clock.width - width) / 2 : 0
-        y: -baselineOffset - glyphs.tightBoundingRect.y
         text: clock.parts.hour
     }
     LockDigits {
@@ -42,14 +42,14 @@ Item {
         clock: clock
         visible: !clock.stacked
         x: hours.width
-        y: hours.y - clock.px * 0.05
+        y: -clock.px * 0.05
         text: ":"
     }
     LockDigits {
         id: minutes
         clock: clock
         x: clock.stacked ? (clock.width - width) / 2 : colon.x + colon.width
-        y: hours.y + (clock.stacked ? clock.cap + clock.rowGap : 0)
+        y: clock.stacked ? clock.cap + clock.rowGap : 0
         text: clock.parts.minute
     }
     Accessible.role: Accessible.StaticText

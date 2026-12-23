@@ -2,12 +2,24 @@ import QtQuick
 import qs.config
 import qs.components
 
-Label {
+Item {
+    id: digits
     required property Item clock
-    transformed: true
-    color: clock.ink
-    weight: clock.weight
-    font.family: clock.family
-    font.pixelSize: Math.max(1, clock.px)
-    font.letterSpacing: clock.tightness * clock.px
+    property alias text: label.text
+    readonly property alias face: label.font
+    readonly property real capH: clock.cap
+    readonly property rect inkBox: Qt.rect(0, label.y + label.baselineOffset + ink.tightBoundingRect.y, width, ink.tightBoundingRect.height)
+    width: label.implicitWidth
+    height: clock.cap
+    TextMetrics { id: ink; text: label.text; font: label.font }
+    Label {
+        id: label
+        y: -baselineOffset - digits.clock.glyphTop
+        transformed: true
+        color: digits.clock.ink
+        weight: digits.clock.weight
+        font.family: digits.clock.family
+        font.pixelSize: Math.max(1, digits.clock.px)
+        font.letterSpacing: digits.clock.tightness * digits.clock.px
+    }
 }
