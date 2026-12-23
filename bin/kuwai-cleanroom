@@ -34,7 +34,7 @@ if [ "${1:-}" = --release ]; then
     git -C "$tmp/repo" fetch --quiet --depth=1 --no-tags "$ROOT" "refs/tags/$2:refs/tags/$2"
     mkdir "$tmp/bin"
     cp "$ROOT/bin/kuwai-setup" "$ROOT/bin/kuwai-verify" "$tmp/bin/"
-    cp -r "$ROOT/packages" "$ROOT/release-signers" "$ROOT/tests/cleanroom/release.sh" "$tmp/"
+    cp -R "$ROOT/packages" "$ROOT/release-signers" "$ROOT/tests/cleanroom/release.sh" "$tmp/"
     if [ "${3:-}" = --candidate-uninstall ]; then
         mkdir "$tmp/candidate"
         git -C "$ROOT" archive HEAD install.sh bin/kuwai_install.py bin/kuwai-migrations lib | tar -xf - -C "$tmp/candidate"
