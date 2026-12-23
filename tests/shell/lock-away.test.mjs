@@ -327,7 +327,7 @@ describe("press, keys and origin", () => {
     const src = read("shell/components/Pressable.qml");
     expect(src).toMatch(/row \? Theme\.pressScaleRow : Theme\.pressScale/);
     expect(src).toMatch(/duration: press\.down \? Theme\.pressMs : Theme\.pressReleaseMs/);
-    expect(src).toMatch(/Qt\.Key_Space \|\| e\.key === Qt\.Key_Return \|\| e\.key === Qt\.Key_Enter/);
+    expect(src).toMatch(/Nav\.press\(/);
     expect(src).toMatch(/FocusRing \{ cornerRadius: press\.cornerRadius \}/);
     expect(src).toMatch(/Accessible\.role: Accessible\.Button/);
     expect(src).not.toMatch(/\/\/|\/\*/);

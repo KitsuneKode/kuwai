@@ -1,6 +1,6 @@
 # Looks: themes, wallpapers, live wallpapers, and screensavers
 
-Open the picker with **`Super+Shift+T`** (Themes) or **`Super+Shift+W`** (Wallpapers), then press **`Tab`** to switch between *Themes · Wallpapers · Live · Screensaver*. Press **`Enter`** to apply, **`F`** to favourite a theme, or **`P`** to preview a screensaver immediately. Everything here lives in your home directory and requires no root privileges.
+Open the picker with **`Super+Shift+T`** (Themes) or **`Super+Shift+W`** (Wallpapers), then press **`Ctrl+Tab`** to switch between *Themes · Wallpapers · Lock · Live · Screensaver*. Arrows choose, **`Space`** previews, **`Enter`** applies, **`Ctrl+D`** favourites a theme and **`Ctrl+R`** picks one at random. Typing filters. Everything here lives in your home directory and requires no root privileges.
 
 ## Standalone look engine (`kuwai look`)
 
@@ -39,7 +39,7 @@ Every theme keeps kuwai's shared window geometry and motion curves (`hypr/kuwai/
 
 ## Wallpapers
 
-- Open **Themes → Wallpapers**, click a picture to look at it, then choose **Apply** (or double-click it, or press `↵`). With more than one display, **Apply to** picks **All screens** or any one display, wherever the panel opened; `S` steps through them. kuwai remembers a display by its hardware description when you reconnect it and puts every display's picture back at login, HyDE or not. Wallpaper-based colours follow the focused display.
+- Open **Themes → Wallpapers**, click a picture to look at it, then choose **Apply** (or double-click it, or press `↵`). With more than one display, **Apply to** picks **All screens** or any one display, wherever the panel opened. kuwai remembers a display by its hardware description when you reconnect it and puts every display's picture back at login, HyDE or not. Wallpaper-based colours follow the focused display.
 - Choose **Get more** to download Deep Field or Earthlight. The pictures appear in the wallpaper gallery once the full pack verifies. Each downloaded pack includes image credits and source links.
 - Turn on **Day/night** in the Wallpapers tab (or **Settings → Screensaver → Day/night**) to change wallpapers at sunrise and sunset. A theme with paired pictures brings its own; **Set day** and **Set night** under the preview pick your own pair for all screens or for the display chosen in **Apply to** (press again to clear it). A display with a picture of its own keeps it unless it has a pair of its own. kuwai waits until the screens are awake and unlocked. From a terminal: `kuwai-look set-day-night day|night IMAGE|--clear [--output DISPLAY]`.
 

@@ -60,7 +60,6 @@ Column {
                 }
                 MouseArea { id: presetArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: page.startPreset(preset.modelData) }
                 activeFocusOnTab: true
-                Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { if (!e.isAutoRepeat) page.startPreset(preset.modelData); e.accepted = true; } }
                 FocusRing { cornerRadius: parent.radius }
                 Accessible.role: Accessible.Button
                 Accessible.name: "Start a " + Timers.label(preset.modelData) + " timer"

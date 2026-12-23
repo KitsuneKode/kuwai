@@ -76,6 +76,12 @@ version):
     scan-out buffer (`CDRMRenderer::blit`, `src/backend/drm/Renderer.cpp`;
     `CDRMOutput::commitState`, `src/backend/drm/DRM.cpp`).
   - If the import fails, it falls back to a CPU read-back and `memcpy` per frame.
+  - **On this machine the import always fails** (measured 2026-12-23): NVIDIA can't
+    draw into a linear buffer and Intel can't import NVIDIA's own layout, so every
+    panel frame takes the CPU path on the compositor's main thread: about 2.7 ms at
+    2560×1440 (read 1.6, upload 1.1), of the 6.1 ms a 165 Hz frame has. No setting
+    changes that, the "stock" sync trial included. Fewer panel frames (60 Hz) or the
+    panel off do. Upstream: [aquamarine#408](https://github.com/hyprwm/aquamarine/issues/408).
 - At 2560×1440, 4 bytes a pixel, that is 14.7 MB a frame: 2.9 GB/s over PCIe at
   200 Hz, and a GPU wait in every commit.
 

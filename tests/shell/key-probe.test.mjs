@@ -60,3 +60,14 @@ test("a list that holds the keys is ringed by its chosen row", () => {
     expect(focusFacts(node(), "Agents", false).ring).toBe(false);
     expect(focusFacts(null, "x", true).ring).toBe(false);
 });
+
+test("a day grid is ringed by the cursor on its chosen day, and only while that shows", () => {
+    const days = node();
+    const day = node({ parent: days });
+    const ring = { focusOf: null, cursor: true, shown: true, visible: true, children: [] };
+    day.children = [ring];
+    days.children = [day];
+    expect(focusFacts(days, "Days").ring).toBe(true);
+    ring.shown = ring.cursor = false;
+    expect(focusFacts(days, "Days").ring).toBe(false);
+});

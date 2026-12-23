@@ -12,6 +12,11 @@ from urllib.parse import urlsplit
 
 MAX = 6_000_000
 CAP = 50 * 1024 * 1024
+GONE = 4
+
+
+class NoPicture(Exception):
+    pass
 
 
 def source(value):
@@ -68,21 +73,22 @@ def prune(directory):
 def fetch(raw, directory):
     url = source(raw)
     if not url:
-        return None
+        raise NoPicture
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     path = directory / hashlib.md5(raw.encode(), usedforsecurity=False).hexdigest()
     if valid(path):
         return path
-    for delay in (0, 0.45):
+    bad = 0
+    for delay in (0, 0.2, 0.6, 1.2):
         if delay:
             time.sleep(delay)
         with tempfile.TemporaryDirectory(dir=directory) as staging:
             tmp = Path(staging) / "download"
             try:
                 proc = subprocess.run(["setpriv", "--pdeathsig", "KILL", "--", "curl", "-q", "--silent", "--fail",
-                                       "--proto", "=https", "--globoff", "--max-time", "4", "--max-filesize", str(MAX),
+                                       "--proto", "=https", "--globoff", "--connect-timeout", "2", "--max-time", "6", "--max-filesize", str(MAX),
                                        "--output", str(tmp), "--write-out", "%{http_code}", "--", url],
-                                      capture_output=True, stdin=subprocess.DEVNULL, timeout=5)
+                                      capture_output=True, stdin=subprocess.DEVNULL, timeout=7)
             except subprocess.TimeoutExpired:
                 continue
             if proc.returncode == 0 and proc.stdout == b"200" and valid(tmp):
@@ -91,8 +97,10 @@ def fetch(raw, directory):
                 os.replace(tmp, path)
                 prune(directory)
                 return path
-            if proc.stdout.startswith(b"4"):
-                break
+            if proc.returncode == 0:
+                bad += 1
+            if bad > 1 or (proc.stdout.startswith(b"4") and proc.stdout not in (b"408", b"429")):
+                raise NoPicture
     return None
 
 
@@ -102,6 +110,8 @@ if __name__ == "__main__":
         cover = fetch(sys.argv[1], root / "kuwai/art") if len(sys.argv) == 2 else None
         if cover:
             print(cover.absolute().as_uri())
+    except NoPicture:
+        sys.exit(GONE)
     except OSError:
         sys.exit(1)
     sys.exit(0 if cover else 1)

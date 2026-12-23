@@ -5,7 +5,7 @@ umask 077
 directory=${STATE%/*}
 mkdir -p "$directory"
 exec 9<"$directory"
-flock -n 9 || exit 0
+flock -w 10 9 || exit 0
 seen=$STATE
 tmp=
 trap 'if [ -n "$tmp" ]; then rm -f -- "$tmp"; fi' EXIT
@@ -23,6 +23,16 @@ remember() {
         return 1
     fi
 }
+if [ "${KUWAI_CRASH_POLL_GPU:-1}" != "0" ] && command -v journalctl >/dev/null 2>&1; then
+    row=$(python3 -I "$(dirname "$(readlink -f "$0")")/../lib/kuwai_gpu_faults.py" 2>/dev/null || true)
+    id=$(jq -r '.id // ""' <<<"$row" 2>/dev/null || true)
+    if [ -n "$id" ] && ! jq -e --arg k "$id" '.[$k]' "$seen" >/dev/null 2>&1; then
+        printf '%s\n' "$row"
+        remember
+    fi
+fi
+[ "${1:-}" != "--gpu" ] || exit 0
+
 uid=$(id -u)
 json=$(coredumpctl list --since "3 min ago" --json=short 2>/dev/null || true)
 if [ -n "$json" ]; then
@@ -42,6 +52,13 @@ while IFS=$'\t' read -r time pid sig exe; do
     esac
     sess=$(sed -n 's/^ *Session: *\([0-9a-z]*\).*/\1/p' <<<"$info" | head -1)
     if [ -n "$sess" ] && command -v loginctl >/dev/null 2>&1 && ! loginctl show-session "$sess" >/dev/null 2>&1; then
+        remember
+        continue
+    fi
+    home=$(journalctl "COREDUMP_PID=$pid" --since "10 min ago" -o json --no-pager 2>/dev/null | tail -1 |
+        jq -r '.COREDUMP_ENVIRON | if type == "array" then implode elif type == "string" then . else "" end' 2>/dev/null |
+        sed -n 's/^HOME=//p' | head -1) || home=
+    if [ -n "$home" ] && [ "${home%/}" != "${HOME%/}" ]; then
         remember
         continue
     fi

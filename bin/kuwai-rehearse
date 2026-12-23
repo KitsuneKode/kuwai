@@ -701,7 +701,7 @@ def scenes_run(args, scenes, seed, running, out, targeted):
                                          said[1].strip() if said else f"the gesture run did not finish ({log})", None))
 
     if whole:
-        for case in ("center-keys", "center-clear", "center-controls", "card-keys", "pill", "screen-time", "job-holds", "tray-menu", "sleep-choice", "update-review", "launcher-todos"):
+        for case in ("center-keys", "center-clear", "center-controls", "card-keys", "pill", "screen-time", "job-holds", "tray-menu", "sleep-choice", "lock-keys", "update-review", "launcher-todos"):
             run = leftovers.run([str(ROOT / "bin/kuwai-ui-test"), "--case", case, "--backend", "x11",
                                   "--output", str(out / case)], capture_output=True, text=True)
             log = out / case / "runtime.log"
@@ -806,7 +806,7 @@ def scenes_run(args, scenes, seed, running, out, targeted):
 
 if __name__ == "__main__":
     from kuwai_workload import isolate_check
-    isolate_check()
+    isolate_check(wait="--no-wait" not in sys.argv)
     leftovers.exit_cleanly_on_term()
     rc = 1
     try:

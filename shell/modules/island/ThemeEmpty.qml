@@ -15,7 +15,7 @@ Ui.EmptyState {
     title: !hyde ? "Themes and wallpapers come from HyDE, which isn't installed"
         : picker.favsOnly ? "No favourites match" : searched ? (picker.mode === "themes" ? "No themes match" : "No wallpapers match")
         : picker.mode === "themes" ? "No themes found" : picker.useLook ? "No wallpapers yet" : "This theme has no wallpapers of its own"
-    body: !hyde ? "Live wallpapers and screensavers (their tabs) work without it." : picker.favsOnly ? "Shift+F shows every theme." : ""
-    actionLabel: hyde && !picker.favsOnly && !searched ? "How to add" : ""
-    onActionTriggered: picker.guide = true
+    body: !hyde ? "Live wallpapers and screensavers (their tabs) work without it." : ""
+    actionLabel: picker.favsOnly ? "Show every theme" : hyde && !searched ? "How to add" : ""
+    onActionTriggered: if (picker.favsOnly) picker.toggleFavsOnly(); else picker.guide = true
 }

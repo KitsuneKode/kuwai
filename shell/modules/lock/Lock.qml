@@ -438,7 +438,8 @@ Scope {
                 color: Theme.desktop          // under the wallpaper; with none, the desktop's own ground
                 Component.onCompleted: root.lockSurfaces = root.lockSurfaces.concat([lockSurface])
                 Component.onDestruction: root.lockSurfaces = root.lockSurfaces.filter(x => x !== lockSurface)
-                LockView { anchors.fill: parent; lock: root; screenName: lockSurface.screen ? lockSurface.screen.name : "" }
+                readonly property alias view: face
+                LockView { id: face; anchors.fill: parent; lock: root; screenName: lockSurface.screen ? lockSurface.screen.name : "" }
             }
         }
     }
@@ -460,6 +461,11 @@ Scope {
         // "locked" only once the compositor confirms the lock (secure):
         // what `kuwai lock --wait` waits for before the machine may sleep.
         function state(): string { return root.secure ? "locked" : root.locked ? "locking" : "unlocked"; }
+        function keys(): string {
+            if (!Quickshell.env("KUWAI_SANDBOX_SESSION")) return "";
+            const s = root.lockSurfaces.find(x => x && x.view.focusedItem) || root.lockSurfaces[0];
+            return JSON.stringify(Object.assign({ typed: root.password.length, screens: root.lockSurfaces.length }, s ? s.view.report() : {}));
+        }
         function status(): string { return JSON.stringify({ secure: root.secure, requested: root.locked }); }
     }
 }

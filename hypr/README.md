@@ -105,7 +105,8 @@ to `$XDG_RUNTIME_DIR/kuwai/palette.json` on load and after a shortcut edit.
 ## How it's built (and why)
 
 - **Never block the compositor.** Hyprland runs the whole config, every bind
-  and every event handler on its event loop with a ~1.5 s budget. kuwai reads
+  and every event handler on its event loop: 1.5 s to load, 100 ms a bind, 50 ms
+  an event or a timer. kuwai reads
   only sysfs/tmpfs/config files and spawns everything else with `hl.exec_cmd`.
   No `io.popen`, no `lspci`/`nvidia-smi` (they wake a sleeping dGPU).
 - **One broken module isn't a broken desktop.** Each module loads through
@@ -123,6 +124,14 @@ to `$XDG_RUNTIME_DIR/kuwai/palette.json` on load and after a shortcut edit.
   while the config loads crashes `Hyprland --verify-config` on exit (0.57).
 - **Modes are applied last** and a mode switch is a reload, so leaving a mode
   restores exactly what the theme and `user.lua` said.
+
+Hyprland gives a timer 50 ms of wall clock (`LUA_TIMEOUT_TIMER_CALLBACK_MS`), so
+any stall of the machine can stop one, and it says so only in a 5 s popup. Every
+`hl.timer` callback goes through `K.guard_timer` (`core.lua`): a timer that ran
+over is written to `~/.local/state/kuwai/timer-faults` (`kuwai doctor` shows the
+last five) without a popup, a real error is written down and still raised. A timer
+or an event never rewrites a whole file or starts a shell: it appends, and
+`K.counts_compact` tidies the shortcut counts while the config loads.
 
 ## GPU
 

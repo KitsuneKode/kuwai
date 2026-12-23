@@ -273,11 +273,11 @@ Flickable {
                             icon: "star"; iconStyle: fav ? "fill" : "bold"
                             tone: fav ? Theme.yellow : Theme.textSecondary
                             text: fav ? "In favourites" : "Add to favourites"
-                            label: (fav ? "Remove from favourites" : "Add to favourites") + " (F)"
+                            label: (fav ? "Remove from favourites" : "Add to favourites") + " (Ctrl+D)"
                             onClicked: picker.toggleFav(picker.current)
                             onChangeRequested: (value, details) => picker.refocus(details)
                         }
-                        KeyCap { anchors.verticalCenter: parent.verticalCenter; text: "F" }
+                        KeyCap { visible: favBtn.width + parent.spacing + width <= parent.parent.width; anchors.verticalCenter: parent.verticalCenter; text: "Ctrl+D" }
                     }
                     Ui.Button {
                         visible: picker.mode === "lock" && !!preview.it

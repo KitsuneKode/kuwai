@@ -56,10 +56,12 @@ Column {
     spacing: 2
 
     property var asking: null                  // the network whose password is being typed
+    property Item askingRow: null
+    property KeyGroup keyGroup: KeyGroup {}
     property Item hoverRow: null
     property var failed: ({})                  // network name → why it didn't join
     function back() {
-        if (asking) { asking = null; return true; }
+        if (asking) { asking = null; if (askingRow) askingRow.forceActiveFocus(Qt.TabFocusReason); return true; }
         return false;
     }
     onOpenChanged: { if (!open) { asking = null; failed = {}; } scanStale = false; }
@@ -123,7 +125,6 @@ Column {
                 color: rescanArea.containsMouse ? Theme.textPrimary : Theme.accent
                 MouseArea { id: rescanArea; anchors.fill: parent; anchors.margins: -6; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: wifi.rescan() }
                 activeFocusOnTab: true
-                Keys.onPressed: e => { if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) { wifi.rescan(); e.accepted = true; } }
                 Accessible.role: Accessible.Button
                 Accessible.name: "Rescan for networks"
                 Accessible.onPressAction: wifi.rescan()
@@ -150,6 +151,7 @@ Column {
             readonly property var net: modelData
             readonly property bool busy: net.stateChanging || net.state === ConnectionState.Connecting
             readonly property bool asking: wifi.asking === net
+            onAskingChanged: if (asking) wifi.askingRow = row
             readonly property string why: wifi.failed[net.name] || ""
             width: wifi.width
             height: Theme.sp(38) + (asking ? Theme.sp(44) : 0) + (why ? whyLabel.height + Theme.s1 : 0)
@@ -184,20 +186,17 @@ Column {
             }
             TapHandler { enabled: !row.net.connected; onTapped: wifi.join(row.net) }
             // The keyboard reaches all of it (review 2026-11-10, finding 18):
-            // Tab to a network, Return/Space joins, Delete disconnects the one
-            // you're on or forgets a saved one, R rescans. Focus shows the
-            // same Disconnect/Forget pill hover does.
-            readonly property bool lit: hover.hovered || activeFocus
+            // Enter or Space joins, → goes to its Disconnect or Forget, and
+            // Delete does the same.
+            readonly property bool lit: hover.hovered || activeFocus || act.activeFocus
             activeFocusOnTab: true
             function secondary() { if (row.busy) return; if (row.net.connected) row.net.disconnect(); else if (row.net.known) wifi.requestForget(row.net); }
             Keys.onPressed: e => {
-                if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) && !row.net.connected) { wifi.join(row.net); e.accepted = true; }
-                else if (e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) { row.secondary(); e.accepted = true; }
-                else if (e.key === Qt.Key_R && !(e.modifiers & Qt.ControlModifier)) { wifi.rescan(); e.accepted = true; }
+                if (!row.asking && (e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace)) { row.secondary(); e.accepted = true; }
             }
             Accessible.role: Accessible.Button
             Accessible.name: row.net.name + (row.net.connected ? ", connected" : row.net.known ? ", saved" : "") + (wifi.secured(row.net) ? ", secured" : "")
-            Accessible.description: row.net.connected ? "Delete: disconnect" : (row.net.known ? "Return: join. Delete: forget" : "Return: join")
+            Accessible.description: row.net.connected ? "Delete: disconnect" : row.net.known ? "Delete: forget" : ""
             Accessible.onPressAction: if (!row.net.connected) wifi.join(row.net)
             FocusRing { cornerRadius: 12; gap: 0 }    // the row clips: drawn on its edge, not 3 px out
 
@@ -234,7 +233,10 @@ Column {
                 }
                 // Hover actions: leave the one you're on; forget a saved one.
                 Rectangle {
+                    id: act
                     visible: row.lit && !row.busy && (row.net.connected || row.net.known)
+                    activeFocusOnTab: true
+                    FocusRing { cornerRadius: act.radius }
                     anchors.verticalCenter: parent.verticalCenter
                     height: Theme.sp(20); radius: height / 2
                     width: actLabel.implicitWidth + 14
@@ -302,7 +304,6 @@ Column {
                         if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { joinBtn.join(); event.accepted = true; }
                         else Readline.handleKey(psk, event);
                     }
-                    Keys.onEscapePressed: { wifi.asking = null; row.forceActiveFocus(); }    // back where you were
                 }
                 Rectangle {
                     id: joinBtn
@@ -321,7 +322,6 @@ Column {
                     Label { id: joinLabel; anchors.centerIn: parent; text: "Join"; size: Theme.tSub; weight: Theme.wSemibold; color: psk.text.length >= 8 ? Theme.accentInk : Theme.textPrimary }
                     MouseArea { id: joinArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: joinBtn.join() }
                     activeFocusOnTab: true
-                    Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { joinBtn.join(); e.accepted = true; } else if (e.key === Qt.Key_Escape) { wifi.asking = null; row.forceActiveFocus(); e.accepted = true; } }
                     FocusRing { cornerRadius: joinBtn.radius }
                     Accessible.role: Accessible.Button
                     Accessible.name: "Join " + row.net.name

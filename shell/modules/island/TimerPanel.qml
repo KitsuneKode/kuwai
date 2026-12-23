@@ -30,15 +30,13 @@ FocusScope {
     }
     Keys.onPressed: e => {
         Island.noteKey();
-        const k = e.key;
-        if (k === Qt.Key_Space) act("toggle");
-        else if (k === Qt.Key_Plus || k === Qt.Key_Equal) act("more");
-        else if (k === Qt.Key_N && pomo) act("next");
-        else if (k === Qt.Key_Delete || k === Qt.Key_Backspace) act("cancel");
-        else if (k === Qt.Key_T) Island.openCalendar("timers");
-        else return;
+        if (e.key !== Qt.Key_Delete && e.key !== Qt.Key_Backspace) return;
+        if (!e.isAutoRepeat) act("cancel");
         e.accepted = true;
     }
+    readonly property var keyMap: ({ act: t ? { label: paused ? "Resume" : "Pause", run: () => act("toggle") } : null,
+        letters: !t ? [] : [{ k: "+", t: "One minute more", run: () => act("more") }].concat(pomo ? [{ k: "N", t: "Next", run: () => act("next") }] : []),
+        more: t ? [{ k: ["⌫"], t: pomo ? "Stop" : "Cancel" }] : [] })
 
     Column {
         id: body
@@ -141,13 +139,12 @@ FocusScope {
             }
         }
 
-        Label {
+        Ui.Button {
             visible: tp.others > 0
-            width: parent.width
-            elide: Text.ElideRight
-            text: tp.others === 1 ? "1 more timer · T shows all" : tp.others + " more timers · T shows all"
+            kind: "quiet"
             size: Theme.tFootnote
-            color: Theme.textTertiary
+            text: tp.others === 1 ? "1 more timer" : tp.others + " more timers"
+            onClicked: Island.openCalendar("timers")
         }
 
         Ui.EmptyState {

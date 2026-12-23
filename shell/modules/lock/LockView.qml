@@ -29,6 +29,7 @@ import "clockPalette.mjs" as ClockPalette
 import "greeterLook.mjs" as Look
 import "lockSharp.mjs" as Sharp
 import "lockCues.mjs" as Cues
+import "lockKeys.mjs" as LockKeys
 
 Item {
     id: view
@@ -38,6 +39,7 @@ Item {
     property string screenName: ""
     property bool resting: !preview && Idle.lockResting
     readonly property bool screenHidden: !preview && Saver.screensOff
+    readonly property bool dark: screenHidden || !preview && Idle.darkAsked
     readonly property bool obscured: screenHidden || rest.covering
     readonly property bool sharpReady: !!(sharpLoader.item && sharpLoader.item.ready)
     readonly property bool sharpSettled: !!(sharpLoader.item && sharpLoader.item.settled)
@@ -91,6 +93,51 @@ Item {
         enterWait.stop();
         enterAnim.restart();
         if (!preview) focusGrab.arm();
+    }
+    property bool wakeArmed: false
+    property int wakeKey: 0
+    property alias powerNear: power.near
+    onDarkChanged: {
+        if (dark) { wakeArmed = true; wakeLate.stop(); entry.focusField(); }
+        else wakeLate.restart();
+    }
+    Timer { id: wakeLate; interval: Theme.hoverLeaveMs; onTriggered: view.wakeArmed = false }
+    readonly property bool farewell: !preview && Goodbye.onLock && Goodbye.kind !== ""
+    readonly property Item focusedItem: Window.activeFocusItem
+    onFocusedItemChanged: if (!preview) Qt.callLater(entry.reclaim)
+    function report() {
+        const f = focusedItem;
+        return { screen: screenName, focus: entry.fieldFocused ? "password" : f ? f.Accessible.name : "", asking: asking, dark: dark, menu: power.open, shown: power.shown, notice: PowerActions.notice, boxes: power.boxes() };
+    }
+    function requestPower(id) { power.show(); power.choose(id); }
+    function step(forward) {
+        power.close(true);
+        const to = entry.inputField.nextItemInFocusChain(forward);
+        if (to) to.forceActiveFocus(forward ? Qt.TabFocusReason : Qt.BacktabFocusReason);
+    }
+    function typed(e) {
+        if (!entry.routeKey(e)) return false;
+        power.close(false);
+        return true;
+    }
+    function key(e) {
+        const woke = LockKeys.waking({ armed: wakeArmed, key: wakeKey }, e.key, e.isAutoRepeat);
+        wakeArmed = woke.armed;
+        wakeKey = woke.key;
+        if (woke.eaten) { Idle.lighten(); return true; }
+        if (farewell) return true;
+        stir();
+        if (!entry.fieldFocused) return typed(e);
+        const to = LockKeys.fromField(e, { empty: view.lock.password === "", open: power.open, cards: notifs.count });
+        if (to === "next" || to === "previous") step(to === "next");
+        else if (to === "close") power.close(false);
+        else if (to === "menu-first" || to === "menu-last") power.enter(to === "menu-first" ? 0 : -1);
+        else if (to === "cards-first" || to === "cards-last") notifs.focusAt(to === "cards-first" ? 0 : -1);
+        else {
+            if (to === "type") power.close(false);
+            return false;
+        }
+        return true;
     }
     FocusGrabber { id: focusGrab; target: view.preview ? null : entry.inputField }
     Connections { target: view.lock; ignoreUnknownSignals: true; function onSecureChanged() { if (view.lock.secure) view.enter(); } }
@@ -317,13 +364,25 @@ Item {
             y: Math.max(Math.round(parent.height * 0.46), Math.round(parent.height * Theme.lockClockTop) + clockFace.height + Theme.s3)
             spacing: 12
             LockEvent { id: nextEvent; anchors.horizontalCenter: parent.horizontalCenter; now: view.now.getTime(); plate: view.plate }
-            LockMedia { id: media; anchors.horizontalCenter: parent.horizontalCenter; plate: view.plate; live: !view.obscured && (view.awake || view.preview) }
+            LockMedia { id: media; anchors.horizontalCenter: parent.horizontalCenter; plate: view.plate; live: !view.obscured && (view.awake || view.preview); onEnded: entry.focusField() }
             LockNotifs {
+                id: notifs
                 anchors.horizontalCenter: parent.horizontalCenter
                 plate: view.plate
                 room: unlockBox.y + Math.min(hint.y, entry.y) - cards.y - (media.visible ? media.height + cards.spacing : 0) - (nextEvent.visible ? nextEvent.height + cards.spacing : 0) - Theme.s4
                 onTapped: item => view.tap(item)
+                onEnded: entry.focusField()
             }
+        }
+
+        LockPower {
+            id: power
+            anchors { right: parent.right; bottom: parent.bottom }
+            z: 1
+            host: view
+            awake: view.awake || view.preview
+            away: view.obscured || view.dark || !!view.lock.leaving
+            onTyped: e => { if (view.typed(e)) e.accepted = true; }
         }
 
         // ── Unlock ───────────────────────────────────────────────────────────
@@ -363,6 +422,7 @@ Item {
                 lock: view.lock
                 preview: view.preview
                 asking: view.asking
+                keysFirst: view.preview ? null : view
                 placeholder: view.lock.challenge ? view.lock.challenge : view.lock.openAfter ? "Unlock to open " + (view.lock.openAfter.app || "it") : "Enter password"
                 onActivity: view.ask()
                 onDismissed: { view.dropTap(); view.asking = false; }
@@ -390,9 +450,15 @@ Item {
     LockIsland { id: lockIsland; lock: view.lock; preview: view.preview; entered: view.entered; resting: view.resting; screenName: view.screenName }
 
     // Any click wakes the password pill too.
-    TapHandler { onTapped: view.ask() }
+    TapHandler {
+        onTapped: p => {
+            if (power.covers(view, p.position)) return;
+            if (power.open) power.close(true);
+            else view.ask();
+        }
+    }
     // Keys a control Tab reached doesn't use: Esc or typing goes back to the field.
-    Keys.onPressed: e => { Idle.restTouched(); if (entry.routeKey(e)) e.accepted = true; }
+    Keys.onPressed: e => { Idle.restTouched(); if (view.key(e)) e.accepted = true; }
     Accessible.role: Accessible.Pane
     Accessible.name: "Locked"
     Accessible.onPressAction: view.ask()
@@ -407,5 +473,18 @@ Item {
         brightnessFeed: true
         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 72 }
         z: 50
+    }
+
+    readonly property Item surfaceScrim: lockScrim
+    SurfaceScrim { id: lockScrim; cornerRadius: 0 }
+    Rectangle { anchors.fill: parent; z: 2000; visible: !view.preview && Idle.darkAsked; color: "black" }
+    Loader {
+        anchors.fill: parent
+        z: 2000
+        id: bye
+        property bool fading: false
+        active: view.farewell || fading
+        onLoaded: fading = true
+        sourceComponent: Farewell { kind: view.farewell ? Goodbye.kind : ""; onDone: Goodbye.black(); onVisibleChanged: if (!visible) bye.fading = false }
     }
 }

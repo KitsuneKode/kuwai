@@ -158,15 +158,27 @@ FocusScope {
         chosen.forEach(r => args.push(r.path, r.identity));
         askMove("Move " + what + " to Trash?", "The selected skills will no longer be available. Restore them in Recovery.", args, what);
     }
+    function onList() {
+        const it = cp.Window.activeFocusItem;
+        return it === cp || it === list;
+    }
+    property ListKeys rowKeys: ListKeys {
+        count: cp.rows.length
+        current: cp.sel
+        lit: cp.keyboard
+        leaves: true
+        recoverOnShrink: false
+        onMoved: i => cp.sel = i
+        onActivated: i => cp.toggle(cp.rows[i].name)
+    }
+    readonly property var keyMap: ({ home: view === "skills" && list.visible ? list : viewSwitch,
+        more: [{ k: ["Ctrl", "Tab"], t: "Next section" }].concat(view === "skills" ? [{ k: ["↵"], t: "Mark, or unmark" }, { k: ["Ctrl", "A"], t: "Mark all" }, { k: ["⌫"], t: "Move the marked to Trash" }] : []) })
     function gb(b) { return Sizes.bytes(b); }
 
     Keys.onPressed: e => {
         Island.noteKey();
         if (ask.visible) return;
-        if (e.isAutoRepeat && [Qt.Key_Backspace, Qt.Key_Delete, Qt.Key_Space, Qt.Key_U, Qt.Key_A].includes(e.key)) { e.accepted = true; return; }
-        if (e.key === Qt.Key_U && !e.modifiers && (canPutBack || batches.length)) {
-            view = "recovery"; e.accepted = true; return;
-        }
+        if (e.isAutoRepeat && [Qt.Key_Backspace, Qt.Key_Delete, Qt.Key_Space, Qt.Key_A].includes(e.key)) { e.accepted = true; return; }
         if ((e.key === Qt.Key_Tab || e.key === Qt.Key_Backtab) && (e.modifiers & Qt.ControlModifier)) {
             const ids = viewSwitch.options.map(o => o.id);
             const back = e.key === Qt.Key_Backtab || (e.modifiers & Qt.ShiftModifier);
@@ -176,9 +188,8 @@ FocusScope {
         }
         if (view !== "skills" || !rows.length || !!error) return;
         if (e.key === Qt.Key_A && (e.modifiers & Qt.ControlModifier)) { markAll(); e.accepted = true; return; }
-        if ([Qt.Key_Down, Qt.Key_Up, Qt.Key_Home, Qt.Key_End, Qt.Key_PageUp, Qt.Key_PageDown, Qt.Key_Space, Qt.Key_Delete, Qt.Key_Backspace].indexOf(e.key) >= 0) keyboard = true;
-        if (Nav.navigates(e.key) && !(e.modifiers & (Qt.ControlModifier | Qt.AltModifier))) sel = Math.max(0, Nav.move(e.key, sel, rows.length, { page: 8 }));
-        else if (e.key === Qt.Key_Space && rows[sel]) toggle(rows[sel].name);
+        if (!onList()) return;
+        if (rowKeys.handle(e)) keyboard = true;
         else if (e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) trashMarked();
         else return;
         list.positionViewAtIndex(sel, ListView.Contain);
@@ -195,6 +206,7 @@ FocusScope {
     }
     Segmented {
         id: viewSwitch
+        focus: true
         x: Theme.s4; y: cp.inStrip ? Theme.s2 : head.y + head.height + Theme.s3
         width: Math.min(implicitWidth, cp.width - Theme.s4 * 2)
         label: "Cleanup section"
@@ -281,6 +293,12 @@ FocusScope {
         ListView {
             id: list
             visible: cp.view === "skills" && cp.phase === "content" && cp.rows.length > 0
+            activeFocusOnTab: true
+            keyNavigationEnabled: false
+            function keyPlace() { return itemAtIndex(cp.sel); }
+            onActiveFocusChanged: cp.keyboard = activeFocus && !FocusVia.pointerish()
+            Accessible.role: Accessible.List
+            Accessible.name: "Skills"
             width: parent.width
             // Room for the leftovers and the action under it (the island has a ceiling).
             height: Math.min(contentHeight, Math.max(Theme.sp(44) + 2, Island.room(cp.inStrip) - col.y - Theme.s5

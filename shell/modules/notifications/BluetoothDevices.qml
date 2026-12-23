@@ -9,6 +9,7 @@ import "../../services/bluetooth.mjs" as Bt
 
 Item {
     id: bt
+    property KeyGroup keyGroup: KeyGroup {}
 
     property var center: null
     property var stage: null
@@ -191,11 +192,7 @@ Item {
         color: row.activeFocus && bt.hoverRow !== row ? Theme.rowHover : "transparent"
         Behavior on color { ColorAnimation { duration: Theme.hoverMs } }
         activeFocusOnTab: true
-        Keys.onReturnPressed: bt.act(row.dev)
-        Keys.onEnterPressed: bt.act(row.dev)
-        Keys.onSpacePressed: bt.act(row.dev)
         Keys.onDeletePressed: if (!bt.busy(row.dev)) bt.requestForget(row.dev)
-        Keys.onPressed: e => { if (e.key === Qt.Key_R && (e.modifiers & Qt.ControlModifier)) { bt.rescan(); e.accepted = true; } }
         FocusRing { cornerRadius: Theme.r2 }
         MouseArea {
             id: rowArea
@@ -225,7 +222,7 @@ Item {
             subColor: bt.busy(row.dev) ? Theme.accent
                 : bt.errors[row.dev.address] ? Theme.orange
                 : row.dev.connected && row.dev.batteryAvailable && Battery.accessory(row.dev.battery).level !== "normal" ? Battery.accessoryTone(row.dev.battery) : Theme.textTertiary
-            trailOpacity: (row.dev.paired || row.dev.connected) && (rowArea.containsMouse || disconnectBtn.hovered || forget.hovered || row.activeFocus) ? 1 : 0
+            trailOpacity: (row.dev.paired || row.dev.connected) && (rowArea.containsMouse || disconnectBtn.hovered || forget.hovered || row.activeFocus || disconnectBtn.activeFocus || forget.activeFocus) ? 1 : 0
             trail: Row {
                 spacing: Theme.s1
                 RestMark {
@@ -289,8 +286,6 @@ Item {
             }
             opacity: Theme.reduceMotion ? 1 : Math.max(0, Math.min(1, cardIn.value))
             transform: Translate { y: Theme.reduceMotion ? 0 : (1 - Math.max(0, Math.min(1, cardIn.value))) * Theme.s1 }
-            Keys.onReturnPressed: if (!isDisplay && inputValid) bt.replyPairing(true, pairingInput.text)
-            Keys.onEnterPressed: if (!isDisplay && inputValid) bt.replyPairing(true, pairingInput.text)
             Keys.onEscapePressed: bt.dismissPairing()
             Accessible.role: Accessible.AlertMessage
             Accessible.name: pairingTitle.text + (prompt.code ? ", code " + prompt.code : "")
@@ -425,9 +420,6 @@ Item {
                     color: unnamedArea.containsMouse ? Theme.textPrimary : Theme.textTertiary
                     MouseArea { id: unnamedArea; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: bt.showUnnamed = !bt.showUnnamed }
                     activeFocusOnTab: visible
-                    Keys.onReturnPressed: bt.showUnnamed = !bt.showUnnamed
-                    Keys.onEnterPressed: bt.showUnnamed = !bt.showUnnamed
-                    Keys.onSpacePressed: bt.showUnnamed = !bt.showUnnamed
                     Accessible.role: Accessible.Button
                     Accessible.name: bt.showUnnamed ? "Hide unnamed nearby devices" : "Show " + bt.unnamedNearby.length + " unnamed nearby devices"
                     Accessible.onPressAction: bt.showUnnamed = !bt.showUnnamed
@@ -440,9 +432,6 @@ Item {
                     color: bt.discovering ? Theme.textTertiary : rescanArea.containsMouse ? Theme.textPrimary : Theme.accent
                     MouseArea { id: rescanArea; anchors.fill: parent; anchors.margins: -6; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: bt.rescan() }
                     activeFocusOnTab: bt.on
-                    Keys.onReturnPressed: bt.rescan()
-                    Keys.onEnterPressed: bt.rescan()
-                    Keys.onSpacePressed: bt.rescan()
                     Accessible.role: Accessible.Button
                     Accessible.name: "Rescan for nearby Bluetooth devices"
                     Accessible.onPressAction: bt.rescan()

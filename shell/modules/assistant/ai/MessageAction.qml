@@ -22,7 +22,6 @@ Rectangle {
     Accessible.role: Accessible.Button
     Accessible.name: ab.tip || ab.icon
     Accessible.onPressAction: ab.clicked()
-    Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { ab.clicked(); e.accepted = true; } }
     FocusRing {}
 
     property bool tipShown: false

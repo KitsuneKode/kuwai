@@ -325,7 +325,32 @@ Singleton {
         onIsIdleChanged: root.syncScreens()
         onEnabledChanged: root.syncScreens()
     }
-    Connections { target: Saver; function onLockedChanged() { root.syncScreens(); root.syncWarning(); } }
+    property bool darkAsked: false
+    property bool darkDone: false
+    function darken() {
+        if (!Saver.locked) return;
+        darkAsked = true;
+        darkLate.restart();
+    }
+    function lighten() {
+        darkLate.stop();
+        if (!darkAsked) return;
+        const off = darkDone;
+        darkAsked = false;
+        darkDone = false;
+        if (off && !screensWanted) screens(false);
+    }
+    IdleStep {
+        wanted: root.darkAsked
+        after: 1
+        respectInhibitors: false
+        onIsIdleChanged: {
+            if (isIdle && wanted) { root.darkDone = true; root.screens(true); }
+            else if (root.darkDone) root.lighten();
+        }
+    }
+    Timer { id: darkLate; interval: 8000; onTriggered: if (!root.darkDone) root.lighten() }
+    Connections { target: Saver; function onLockedChanged() { root.syncScreens(); root.syncWarning(); if (!Saver.locked) root.lighten(); } }
     readonly property bool screensWanted: !screensHeld
         && ((offMonitor.isIdle && offMonitor.wanted) || (lockedOff.isIdle && lockedOff.wanted))
     property bool screensDone: false

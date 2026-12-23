@@ -254,7 +254,9 @@ Scope {
             readonly property real recNeedW: 2 * (targetW / 2 + 14 + Theme.s2 + recSat.naturalW + Theme.s4)
             readonly property string recSeat: !showBar || !outNow ? "alone" : recNeedW <= screenW ? "beside" : "below"
             implicitWidth: Math.max(maxWinW, voxSplit || voxSat.out ? Math.min(screenW, voxNeedW) : 0, recOut || recSat.out ? Math.min(screenW, recNeedW) : 0)
-            implicitHeight: maxWinH
+            readonly property bool sharedStrip: Notifs.shareKnown && Notifs.sharing && !near && !hovered && !grown && !panelHere && !notchMenuOpen && !bannerHere && !peekHere && !deviceHere
+                && !split.hoverCardOut && !voxSat.out && !recSat.out && !dropShelf.visible && frame.height <= restH + 2
+            implicitHeight: sharedStrip ? Math.min(maxWinH, top + restH + Theme.s3) : maxWinH
             visible: !filmRest || filmFolding || voxSat.out || recSat.out
             exclusiveZone: showBar && !tucked && !screenFullscreen ? restH + top + (notch ? 2 : 6) : 0
             color: "transparent"
@@ -857,15 +859,15 @@ Scope {
             readonly property alias sh: sh
             readonly property alias wv: wv
             property Item panelKeys: Item {
-                Keys.onEscapePressed: { Island.noteKey(); Island.back(); }
                 Keys.onPressed: event => {
                     Island.noteKey();
+                    if (panelScope.sheet.key(event)) { event.accepted = true; return; }
+                    if (event.key === Qt.Key_Escape) { Island.back(); return; }
                     if (panelScope.keys.handle(event, panelScope.Window.window)) { event.accepted = true; return; }
                     event.accepted = false;
                 }
             }
             SectionKeys { win: win }
-            property Item backKeys: Item { Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { Island.noteKey(); Island.back(); e.accepted = true; } } }
             IslandSurface {
                 id: surface
                 anchors.fill: parent

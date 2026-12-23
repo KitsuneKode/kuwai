@@ -1,6 +1,7 @@
 import QtQuick
 import qs.config
 import qs.components
+import "../../services/keynav.mjs" as Nav
 
 Rectangle {
     id: p
@@ -41,7 +42,7 @@ Rectangle {
         onClicked: p.clicked()
     }
     activeFocusOnTab: true
-    Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { if (!e.isAutoRepeat) p.clicked(); e.accepted = true; } }
+    Keys.onPressed: e => Nav.press(e, p.clicked)
     FocusRing {}
     Accessible.role: Accessible.Button
     Accessible.name: p.text

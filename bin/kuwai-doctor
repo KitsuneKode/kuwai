@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BIN = ROOT / "bin"
 sys.path.insert(0, str(ROOT / "lib"))
 import distro
+import kuwai_hardware
 import kuwai_netcheck
 from kuwai_suite import binary_version, ecosystem, run, state_home, version_number
 
@@ -110,6 +111,8 @@ def stack():
             fix = "journalctl --disk-usage"
         elif message.startswith("voxtype holds"):
             fix = "kuwai dictation restart"
+        elif message.startswith("memory is short"):
+            fix = "Close the app that holds the most: kuwai dev shows what is waiting"
         elif message.startswith("swap"):
             fix = "free -h"
         yield check(name, level, message, fix)
@@ -327,6 +330,7 @@ def support_report(args):
                  "xdg-desktop-portal-hyprland.service reaper-overlay kirx-mcp shuush kura greeter stack qt "
                  "config notifications notify-send kuwai-notify focus shell limits compile kuwai-feeds.service "
                  "kuwai-clipboard.service zapzap channel channel-integrity ssh-agent "
+                 "graphics-card disk-health cpu-heat firmware disk-encryption secure-boot tpm "
                  "wifi router dns internet github-https github-ssh").split())
     items = doctor.get("checks")
     for item in items if isinstance(items, list) else []:
@@ -426,6 +430,11 @@ def ssh_agent():
     yield check("ssh-agent", "ok", f"{name} ({live})")
 
 
+def hardware():
+    for item in kuwai_hardware.checks():
+        yield check(*item)
+
+
 def network():
     if os.environ.get("KUWAI_DOCTOR_NO_NETWORK") == "1":
         return
@@ -439,8 +448,10 @@ def main(args):
     machine = "--json" in args
     if "--network" in args:
         checks = [*network()]
+    elif "--hardware" in args:
+        checks = [*hardware()]
     else:
-        checks = [*dependencies(), *greeter(), *stack(), *session(), *ssh_agent(), *network()]
+        checks = [*dependencies(), *greeter(), *stack(), *hardware(), *session(), *ssh_agent(), *network()]
     ok = all(item["status"] != "bad" for item in checks)
     if machine:
         print(json.dumps({"ok": ok, "distro": distro.detect_distro(), "checks": checks}))

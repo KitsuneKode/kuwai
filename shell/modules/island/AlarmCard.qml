@@ -45,13 +45,9 @@ Item {
     function focusFirst() { if (Island.cardKeys && visible) (priBtn.visible ? priBtn : secBtn).forceActiveFocus(Qt.TabFocusReason); }
     Connections { target: Island; function onCardKeysChanged() { if (Island.cardKeys) Qt.callLater(card.focusFirst); } }
     Component.onCompleted: if (Island.cardKeys) Qt.callLater(card.focusFirst)
-    Keys.onPressed: e => {
-        if (e.key === Qt.Key_Escape) Island.cardKeys = false;
-        else if (e.key === Qt.Key_Left && priBtn.activeFocus && secBtn.visible) secBtn.forceActiveFocus(Qt.TabFocusReason);
-        else if (e.key === Qt.Key_Right && secBtn.activeFocus && priBtn.visible) priBtn.forceActiveFocus(Qt.TabFocusReason);
-        else return;
-        e.accepted = true;
-    }
+    Keys.forwardTo: [presses]
+    PressKeys { id: presses; arrows: true }
+    Keys.onEscapePressed: Island.cardKeys = false
     property real breathe: 1        // the ring of light: 0 at the disc → 1 gone
     property real fill: 1           // the disc's ring (reminder, timer)
 
@@ -216,7 +212,6 @@ Item {
             MouseArea { id: secArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: acts.answer("secondary") }
             id: secBtn
             activeFocusOnTab: visible && Island.cardKeys
-            Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { if (!e.isAutoRepeat) acts.answer("secondary"); e.accepted = true; } }
             FocusRing {}
             Accessible.role: Accessible.Button
             Accessible.name: acts.a.secondary ? acts.a.secondary[0] : ""
@@ -249,7 +244,6 @@ Item {
             MouseArea { id: priArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: acts.answer("primary") }
             id: priBtn
             activeFocusOnTab: visible && Island.cardKeys
-            Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { if (!e.isAutoRepeat) acts.answer("primary"); e.accepted = true; } }
             FocusRing {}
             Accessible.role: Accessible.Button
             Accessible.name: acts.a.primary ? acts.a.primary[0] : ""

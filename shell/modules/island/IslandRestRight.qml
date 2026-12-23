@@ -6,6 +6,8 @@ import qs.services
 
 Row {
     id: rightGroup
+    Keys.forwardTo: [presses]
+    PressKeys { id: presses }
     required property var rest
     readonly property alias meetAside: meetAside
     readonly property alias privacyRow: privacyRow

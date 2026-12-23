@@ -179,24 +179,41 @@ export function agentFanRows(sessions, nowMs, maxRows) {
  * @param {number} rightSlots  and on the right
  * @param {number} perSide  the most either side shows
  * @param {Record<string, string>} [fronts]  per side ("-1", "0", "1"), the stack member in front
+ * @param {boolean} [keepSides]
+ * @param {string[]} [own]  what never takes turns: a slot of its own on its side while two fit there
  * @returns {SlotPlan}
  */
-export function arrangeStacks(keys, preferred, leftSlots, rightSlots, perSide, fronts, keepSides = false) {
+export function arrangeStacks(keys, preferred, leftSlots, rightSlots, perSide, fronts, keepSides = false, own = []) {
     const most = Math.max(0, Math.trunc(perSide || 0));
+    /** @param {string} key */
+    const home = key => (preferred && preferred[key]) === 1 ? 1 : -1;
     /** @type {Record<string, number>} */
-    const cap = { "-1": Math.max(0, Math.min(most, Math.trunc(leftSlots || 0))), "1": Math.max(0, Math.min(most, Math.trunc(rightSlots || 0))) };
+    const room = { "-1": Math.max(0, Math.trunc(leftSlots || 0)), "1": Math.max(0, Math.trunc(rightSlots || 0)) };
+    /** @type {Record<string, number>} */
+    const cap = { "-1": most, "1": most };
+    const wanted = Array.isArray(keys) ? keys : [];
+    const alone = wanted.filter(key => {
+        const side = home(key);
+        if (own.indexOf(key) < 0 || room[side] < 2) return false;
+        room[side]--;
+        cap[side] = Math.max(1, cap[side] - 1);
+        return true;
+    });
+    for (const side of [-1, 1]) cap[side] = Math.min(cap[side], room[side]);
     /** @type {Record<string, string[]>} */
     const lanes = { "-1": [], "1": [] };
     /** @type {Record<string, string[]>} */
     const spill = { "-1": [], "0": [], "1": [] };
-    for (const key of Array.isArray(keys) ? keys : []) {
-        const pref = (preferred && preferred[key]) === 1 ? 1 : -1;
+    for (const key of wanted) {
+        if (alone.indexOf(key) >= 0) continue;
+        const pref = home(key);
         if (lanes[pref].length < cap[pref]) lanes[pref].push(key);
         else if ((!keepSides || !cap[pref]) && lanes[-pref].length < cap[-pref]) lanes[-pref].push(key);
         else spill[cap[pref] > 0 ? pref : cap[-pref] > 0 ? -pref : 0].push(key);
     }
     /** @type {Record<string, number>} */
     const sides = {};
+    for (const key of alone) sides[key] = home(key);
     /** @type {Record<string, SlotStack>} */
     const stacks = {};
     /** @type {string[]} */

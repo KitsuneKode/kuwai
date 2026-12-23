@@ -174,7 +174,6 @@ FocusScope {
                 HoverHandler { id: lockHover; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: Updates.setHeld(row.modelData.name, !row.held) }
                 activeFocusOnTab: row.expanded
-                Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { Updates.setHeld(row.modelData.name, !row.held); e.accepted = true; } }
                 FocusRing { cornerRadius: lock.radius }
                 Accessible.role: Accessible.CheckBox
                 Accessible.checkable: true

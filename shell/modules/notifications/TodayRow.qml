@@ -16,9 +16,6 @@ Rectangle {
     readonly property string named: next ? (Privacy.eventTitle(next, Notifs.privacyFor("desktop")) || "Busy") : ""
     function open() { Notifs.setCenter(false, "key"); Island.open("calendar", Notifs.centerScreen, "key"); }
     activeFocusOnTab: true
-    Keys.onReturnPressed: open()
-    Keys.onEnterPressed: open()
-    Keys.onSpacePressed: open()
     FocusRing { cornerRadius: Theme.r3 }
     height: Math.max(Theme.sp(64), textCol.implicitHeight + Theme.s4)
     radius: Theme.r3
@@ -84,5 +81,6 @@ Rectangle {
         onClicked: { Notifs.setCenter(false, "pointer"); Island.open("calendar", Notifs.centerScreen, "pointer"); }
     }
     Accessible.role: Accessible.Button
+    Accessible.onPressAction: today.open()
     Accessible.name: "Today, " + Dates.longDate(today.now) + (today.next ? ". Next: " + today.named : "") + (Weather.ok ? ". " + Weather.temp + " degrees" : "") + ". Open the calendar"
 }
