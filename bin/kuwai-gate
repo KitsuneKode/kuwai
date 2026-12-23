@@ -260,7 +260,8 @@ def main():
         sha, tree = checkout(args.repo, args.rev, tmp)
         line = subprocess.run(["git", "-C", str(tree), "log", "--oneline", "-1"], capture_output=True, text=True).stdout.strip()
         print(f"kuwai-gate: testing {line} (load {load():.1f})", flush=True)
-        env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+        (tmp / "t").mkdir()
+        env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", TMPDIR=str(tmp / "t"))
         step_shellcheck(tree, env)
         step_types(tree, env)
         lua_home = tmp / "lua-home"
