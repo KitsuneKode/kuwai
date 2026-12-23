@@ -7,7 +7,8 @@ island shows the sum. Line numbers are this branch's.
 - **Kitty panes**: kittymux's `~/.local/state/kittymux/agents.json` (one row
   per pane, `published_at` heartbeat) and its inbox snapshot (events,
   `needs-you` severity), read by `shell/services/Kittymux.qml`.
-- **Desktop hooks**: `bin/kuwai-agent-hook` (Cursor, Devin; one file per
+- **Hooks**: `bin/kuwai-agent-hook` (any agent connected with `kuwai agents
+  connect NAME`, `lib/kuwai_agent_hooks.py`; one file per
   session under `~/.local/state/kuwai/desktop-agents/`, the index
   `desktop-agents.json`), read by `shell/services/Agents.qml`.
 - **T3 runs**: `bin/kuwai-t3` reading T3 Code's database, run by
@@ -20,6 +21,58 @@ Python (`lib/kuwai_agent_registry.py`). An agent or account turned off in
 Settings (`agentsHidden`) is left out by `shell/services/AgentPrefs.qml`. One
 exception: a session in **Needs** always shows and alerts, because only the
 owner can unblock it. An off agent's work still keeps the machine awake.
+
+## What each agent tells kuwai
+
+Three places, one notice. A pane kittymux lists is announced by kittymux, a
+thread by T3 Code, and only a session its hook alone reports by kuwai
+(`oursToSay`). With the capsule beside the island on, asks and finishes show
+there and only a failure is also said in the island. Nothing is said for the
+window you are in.
+
+In kitty every agent's state comes from kittymux reading the pane; in T3 Code
+from T3's own records, whatever the agent. In any other terminal or app it
+comes from the agent's own hook once connected:
+
+| Agent | Finished | Needs you | Failed | Not told, and why |
+|---|---|---|---|---|
+| Codex | yes | yes | no | Codex has no event for a turn that fails. Codex runs a new hook only after you trust it: open Codex and enter /hooks. |
+| Claude Code | yes | yes | yes |  |
+| Grok Build | yes | yes | yes |  |
+| Cursor | yes | no | yes | Cursor has no event for a question or an approval. |
+| OpenCode | yes | yes | yes |  |
+| Antigravity | yes | no | yes | Antigravity has no event for a question or an approval. |
+| Pi | yes | no | yes | Pi doesn't ask before it acts, so there is nothing to report. |
+| Muse Code | with `kuwai agents run` | no | with `kuwai agents run` | Muse Code documents no hook. |
+| Kiro | yes | yes | no | Kiro has no event for a turn that fails. Its command line needs version 3.4 or newer. |
+| Devin | yes | yes | no | Devin has no event for a turn that fails. |
+| fx | with `kuwai agents run` | no | with `kuwai agents run` | fx documents no hook for what it is doing. |
+| Factory Droid | yes | yes | no | Factory Droid has no event for a turn that fails. |
+| Gemini | yes | yes | no | Gemini has no event for a turn that fails. |
+| GitHub Copilot | yes | yes | yes |  |
+| Amp | yes | no | yes | Amp's plugins aren't told about a question or an approval. |
+| Goose | with `kuwai agents run` | no | with `kuwai agents run` | Goose documents no hook for what it is doing. |
+| Kimi | yes | yes | yes |  |
+| Qwen Code | yes | yes | yes |  |
+| Mistral Vibe | with `kuwai agents run` | no | with `kuwai agents run` | Vibe documents no hook for what it is doing. |
+| Junie | with `kuwai agents run` | no | with `kuwai agents run` | Junie documents no hook for what it is doing. |
+| Kilo Code | with `kuwai agents run` | no | with `kuwai agents run` | Kilo documents no hook for what it is doing. |
+| Auggie | yes | no | yes | Auggie's notices don't say when it is waiting for you. |
+| Aider | with `kuwai agents run` | no | with `kuwai agents run` | Aider can only run a command when it waits for you, and that command isn't told which session. |
+| Crush | with `kuwai agents run` | no | with `kuwai agents run` | Crush documents no hook for what it is doing. |
+
+"Limit reached" is told apart from "Failed" when the agent names a rate limit,
+a quota or billing. "Limit nearly reached" never comes from a hook: it comes
+from the usage windows in `bin/kuwai-usage` (T3 Code's providers, Devin, Kiro,
+kittymux), so an agent none of these measures has no early warning.
+
+A click goes to the pane, the thread or the window whose process started the
+agent. Two windows of one terminal process, tmux, and an agent on another
+machine can't be told apart: the click opens the Agents panel instead.
+
+Tried with the real program, offline: OpenCode 2.6.6 (finished, failed). The
+others are checked against the fields their documentation names
+(`tests/agent/test_agent_hooks.py`), not against a paid turn.
 
 ## Chart: one agent
 
@@ -70,9 +123,9 @@ stateDiagram-v2
 |---|---|---|---|---|---|
 | — | hook `PreToolUse`, `UserPromptSubmit`… | not under T3 or another host | session file written, index rebuilt | Working | `bin/kuwai-agent-hook:37-79`, `:340-350`, `:405-438` |
 | any | hook `PermissionRequest` | — | `ask = approval`, question from the payload | Needs | `bin/kuwai-agent-hook:37-79`, `:405-411` |
-| Working | hook `Notification` | was working or goal | `ask = question` | Needs | `bin/kuwai-agent-hook:37-79` |
+| Working | hook `Notification` | a prompt or question by its type; without a type, was working or goal | `ask` by type | Needs | `bin/kuwai-agent-hook:37-79` |
 | busy | hook `Stop` | was busy | `ttl = 900` | Done | `bin/kuwai-agent-hook:26`, `:415` |
-| any | hook `SessionEnd`, `clear` | — | file removed | Gone | `bin/kuwai-agent-hook:37-79` |
+| any | hook `SessionEnd`, `clear` | a finish or failure under 10 s old stays | file removed | Gone | `bin/kuwai-agent-hook:37-79` |
 | Working | `list` every 20 s | quiet over 600 s | reads as ready (hidden) | Idle | `bin/kuwai-agent-hook:251-252`, `shell/services/Agents.qml:57-61` |
 | any not ended | `list` | the owner process's start time differs | file removed | Gone | `bin/kuwai-agent-hook:212-216`, `:247-250` |
 | any | `list` | older than its ttl (1800 s, 900 s ended) | file removed | Gone | `bin/kuwai-agent-hook:236-245` |

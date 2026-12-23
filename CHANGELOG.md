@@ -7,6 +7,16 @@ is listed here.
 
 ## Unreleased
 
+### Agents you can follow and stop
+- `kuwai agents` lists your coding agents and what each one tells the island.
+  `kuwai agents connect NAME` adds kuwai to that agent's own hooks, so it says
+  finished, needs you or failed from any terminal; `disconnect` takes it out.
+  `kuwai agents run NAME` follows one that has no hooks until it ends.
+- One notice per event, and none for the window you are in.
+- Clicking or typing on an agent's private desktop takes it over at once.
+- An agent update that fails says why, and a check made offline is tried again
+  within the hour.
+
 ### Early warnings and a desktop that stays usable
 - When programs stall waiting for memory, one calm alert names the app that
   holds the most and opens System. Nothing is closed for you.
