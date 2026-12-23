@@ -13,14 +13,14 @@ import threading
 import time
 from pathlib import Path
 
-sys.path.insert(0, "/run/sbx-lib")
+sys.path[:0] = ["/run/sbx-lib", str(Path(__file__).resolve().parents[2] / "lib")]
 from kuwai_vinput import VirtualPointerError, _wl_msg, _WaylandClient
 
 MANAGER = "ext_image_copy_capture_manager_v1"
 SOURCES = "ext_output_image_capture_source_manager_v1"
 PAINT_CURSORS = 1
 XRGB8888 = 1
-SLOTS = 6
+SLOTS = 14
 
 
 class Film(_WaylandClient):
@@ -117,24 +117,14 @@ class Take:
             stdin=subprocess.PIPE)
 
     def _write(self, encoder):
-        """Repeat each frame until the next one was drawn, so a slow moment stays slow."""
-        n, held = 0, None
+        """Each drawn frame once; `develop` holds it for as long as the screen did."""
         view = memoryview(self.film.memory)
         size = self.film.frame_bytes
-        while True:
-            item = self.ready.get()
-            slot, at = item if item else (None, self.stop_at)
-            while held is not None and n / self.fps < at:
-                encoder.stdin.write(view[held * size:(held + 1) * size])
-                n += 1
-            if held is not None:
-                self.free.put(held)
-            if item is None:
-                break
-            held = slot
+        while (slot := self.ready.get()) is not None:
+            encoder.stdin.write(view[slot * size:(slot + 1) * size])
+            self.free.put(slot)
         encoder.stdin.close()
         encoder.wait()
-        self.frames = n
 
     def _run(self):
         film = self.film
@@ -164,10 +154,10 @@ class Take:
                     if self.start is None:
                         self.start = drawn
                     self.stamps.append(drawn - self.start)
-                    self.ready.put((slot, drawn - self.start))
+                    self.ready.put(slot)
                     self.running.set()
                     film.sock.sendall(_wl_msg(frame, 0))
-                    slot = self.free.get(timeout=5)
+                    slot = self.free.get(timeout=20)
                     frame = film.ask(slot)
                 elif oid == frame and op == 4:
                     raise RuntimeError(f"the compositor refused a frame ({struct.unpack('<I', data)[0]})")
@@ -180,9 +170,26 @@ class Take:
         self.film.close()
         if self.error:
             raise self.error
-        gaps = [b - a for a, b in zip(self.stamps, self.stamps[1:])]
-        return {"seconds": round(self.stop_at, 3), "drawn": len(self.stamps), "written": self.frames,
-                "gaps_over_25ms": sum(1 for g in gaps if g > 0.025)}
+        return {"seconds": round(self.stop_at, 3), "drawn": len(self.stamps), "size": [self.film.width, self.film.height],
+                "stamps": [round(s, 4) for s in self.stamps]}
+
+
+def develop(raw, report, out, fps=60):
+    """Hold every frame until the next one was drawn, so a slow moment stays slow."""
+    (w, h), stamps = report["size"], report["stamps"]
+    size = w * h * 3
+    reader = subprocess.Popen(["ffmpeg", "-v", "error", "-i", str(raw), "-f", "rawvideo", "-pix_fmt", "bgr24", "-"], stdout=subprocess.PIPE)
+    writer = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", str(fps), "-i", "-",
+                               "-c:v", "libx264", "-preset", "ultrafast", "-qp", "4", "-pix_fmt", "yuv444p", str(out)], stdin=subprocess.PIPE)
+    n = 0
+    for until in stamps[1:] + [report["seconds"]]:
+        frame = reader.stdout.read(size)
+        while n / fps < until:
+            writer.stdin.write(frame)
+            n += 1
+    writer.stdin.close()
+    if writer.wait() or reader.wait():
+        raise RuntimeError("the film did not develop")
 
 
 def main():
@@ -195,7 +202,7 @@ def main():
     try:
         report.write_text(json.dumps(take.stop()))
     except Exception as exc:
-        report.write_text(json.dumps({"error": str(exc)}))
+        report.write_text(json.dumps({"error": repr(exc)}))
     report.rename(control.with_suffix(".done"))
 
 
