@@ -67,13 +67,13 @@ HOOKS = {
 
 NO_HOOKS = {
     "fx": "fx documents no hook for what it is doing.",
-    "muse": "Muse Code documents no hook.",
-    "goose": "Goose documents no hook for what it is doing.",
-    "vibe": "Vibe documents no hook for what it is doing.",
-    "junie": "Junie documents no hook for what it is doing.",
-    "kilo": "Kilo documents no hook for what it is doing.",
+    "muse": "No documented hook was found for Muse Code.",
+    "goose": "No documented hook was found for Goose.",
+    "vibe": "No documented hook was found for Vibe.",
+    "junie": "No documented hook was found for Junie.",
+    "kilo": "No documented hook was found for Kilo.",
     "aider": "Aider can only run a command when it waits for you, and that command isn't told which session.",
-    "crush": "Crush documents no hook for what it is doing.",
+    "crush": "No documented hook was found for Crush.",
 }
 
 

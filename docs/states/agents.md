@@ -43,7 +43,7 @@ comes from the agent's own hook once connected:
 | OpenCode | yes | yes | yes |  |
 | Antigravity | yes | no | yes | Antigravity has no event for a question or an approval. |
 | Pi | yes | no | yes | Pi doesn't ask before it acts, so there is nothing to report. |
-| Muse Code | with `kuwai agents run` | no | with `kuwai agents run` | Muse Code documents no hook. |
+| Muse Code | with `kuwai agents run` | no | with `kuwai agents run` | No documented hook was found for Muse Code. |
 | Kiro | yes | yes | no | Kiro has no event for a turn that fails. Its command line needs version 3.4 or newer. |
 | Devin | yes | yes | no | Devin has no event for a turn that fails. |
 | fx | with `kuwai agents run` | no | with `kuwai agents run` | fx documents no hook for what it is doing. |
@@ -51,15 +51,15 @@ comes from the agent's own hook once connected:
 | Gemini | yes | yes | no | Gemini has no event for a turn that fails. |
 | GitHub Copilot | yes | yes | yes |  |
 | Amp | yes | no | yes | Amp's plugins aren't told about a question or an approval. |
-| Goose | with `kuwai agents run` | no | with `kuwai agents run` | Goose documents no hook for what it is doing. |
+| Goose | with `kuwai agents run` | no | with `kuwai agents run` | No documented hook was found for Goose. |
 | Kimi | yes | yes | yes |  |
 | Qwen Code | yes | yes | yes |  |
-| Mistral Vibe | with `kuwai agents run` | no | with `kuwai agents run` | Vibe documents no hook for what it is doing. |
-| Junie | with `kuwai agents run` | no | with `kuwai agents run` | Junie documents no hook for what it is doing. |
-| Kilo Code | with `kuwai agents run` | no | with `kuwai agents run` | Kilo documents no hook for what it is doing. |
+| Mistral Vibe | with `kuwai agents run` | no | with `kuwai agents run` | No documented hook was found for Vibe. |
+| Junie | with `kuwai agents run` | no | with `kuwai agents run` | No documented hook was found for Junie. |
+| Kilo Code | with `kuwai agents run` | no | with `kuwai agents run` | No documented hook was found for Kilo. |
 | Auggie | yes | no | yes | Auggie's notices don't say when it is waiting for you. |
 | Aider | with `kuwai agents run` | no | with `kuwai agents run` | Aider can only run a command when it waits for you, and that command isn't told which session. |
-| Crush | with `kuwai agents run` | no | with `kuwai agents run` | Crush documents no hook for what it is doing. |
+| Crush | with `kuwai agents run` | no | with `kuwai agents run` | No documented hook was found for Crush. |
 
 "Limit reached" is told apart from "Failed" when the agent names a rate limit,
 a quota or billing. "Limit nearly reached" never comes from a hook: it comes
