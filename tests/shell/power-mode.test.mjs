@@ -9,7 +9,7 @@ test('where the laptop is: battery wins, then an external screen, else plugged i
   expect(P.situation({ onBattery: false, external: false })).toBe('balanced');
   expect(P.hasExternal(['eDP-1', 'DP-3'])).toBe(true);
   expect(P.hasExternal(['eDP-1'])).toBe(false);
-  expect(P.hasExternal(['eDP-1', 'HEADLESS-2', 'FALLBACK'])).toBe(false);
+  expect(P.hasExternal(['eDP-1', 'HEADLESS-2', 'FALLBACK', 'Virtual-1'])).toBe(false);
 });
 
 test('a new situation asks for its own mode, once', () => {

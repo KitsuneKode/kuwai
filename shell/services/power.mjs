@@ -64,7 +64,7 @@ export function profileOf(value) {
 
 /** @param {Array<string | null | undefined> | null | undefined} names */
 export function hasExternal(names) {
-    return (names || []).some(n => !!n && !INTERNAL.test(n) && !/^(HEADLESS|FALLBACK)/.test(n));
+    return (names || []).some(n => !!n && !INTERNAL.test(n) && !/^(HEADLESS|FALLBACK|Virtual)/.test(n));
 }
 
 /** @param {{ onBattery: boolean, external: boolean }} o */

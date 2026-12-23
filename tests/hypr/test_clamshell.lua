@@ -140,8 +140,32 @@ assert(panel_back(mons), 'clamshell off: opening lid re-enables panel as a safet
 R, mons, timers, handlers, binds, live, t = load({ lid = 'open', docked = false, clamshell = false, live = { { name = 'eDP-1' } } })
 binds['switch:on:Lid Switch']()
 assert(#t.cmds == 1 and t.cmds[1] == '/k/bin/kuwai lock', 'clamshell off undocked: locks and lets logind handle sleep')
-print('clamshell fixtures pass')
 
 R, mons, timers, handlers, binds, live, t = load({ lid = 'closed', docked = true })
 t.K.gpu.cards[2].outputs = { 'HEADLESS-1', 'Virtual-1' }
 assert(not R.clamshell_at_load() and #mons == 0, 'a virtual screen cannot replace the laptop panel')
+
+for _, name in ipairs({ 'Virtual-1', 'HEADLESS-2', 'FALLBACK-1' }) do
+    R, mons, timers, handlers, binds, live, t = load({ lid = 'closed', docked = true, live = {} })
+    fire(handlers, 'monitor.removed')
+    live[1] = { name = name }
+    fire(handlers, 'monitor.added', live[1])
+    due(timers)
+    assert(panel_back(mons) and t.cmds[#t.cmds] == '/k/bin/kuwai lock', name .. ' cannot cancel a lid safety check')
+end
+
+R, mons, timers, handlers, binds, live, t = load({ lid = 'open', live = {} })
+t.K.gpu.primary, t.K.gpu.mode = 'nvidia', 'auto'
+local notices = {}
+t.K.notify = function(text) table.insert(notices, text) end
+fire(handlers, 'monitor.removed')
+assert(#notices == 0, 'NVIDIA only: no suggestion to switch to another GPU')
+t.K.gpu.primary, t.K.gpu.nvidia = 'amd', { n = 10 }
+t.K.read_line = function(path)
+    if path == '/sys/class/drm/card10-DP-12/status' then return 'connected' end
+end
+fire(handlers, 'monitor.added', { name = 'DP-1' })
+assert(#notices == 0, 'a monitor on the integrated GPU needs no advice')
+fire(handlers, 'monitor.added', { name = 'DP-12' })
+assert(#notices == 1 and not notices[1]:find('Intel'), 'an AMD hybrid gets the right dock advice')
+print('clamshell fixtures pass')
