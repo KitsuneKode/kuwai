@@ -221,6 +221,10 @@
   "walls/busy.jpg": "copy:tests/ui/fixtures/wall-busy.jpg"
  },
  "light": [
+   "live/music",
+   "live/needs-you",
+   "live/needs-long",
+   "live/worst",
   "island/update-later", "island/rest-agents-many", "island/media-pill", "island/usage-hover", "island/overview-glance", "island/music-hover",
   "island/notch-menu", "island/needs-three", "island/held-2", "island/agents-hover", "island/usage-card", "island/device-buds",
   "island/power-full-charging", "island/attention-urgent", "island/moment-timer", "launcher/new-machine", "launcher/menu", "launcher/commands",
@@ -236,7 +240,7 @@
   "dictation/panel-delivered-undo", "dictation/do-miss", "switcher/all-windows", "theme/packs", "theme/lock", "overview/typical", "media/playing",
   "media/lyrics", "power/charging", "power/updates-review", "power/critical-5", "assistant/chat", "timer/running", "meeting/detail", "meeting/offer",
   "kura/results", "kura/grid", "dropshelf/many", "updates/typical", "updates/review-files", "updates/before-you-update", "keys/essentials",
-  {"id": "lock/rest", "set": [["Theme", "covered", "live/music", "live/needs-you", "live/needs-long", "live/worst", true]]}, {"id": "lock/notifications", "set": [["Theme", "covered", true]]},
+  {"id": "lock/rest", "set": [["Theme", "covered", true]]}, {"id": "lock/notifications", "set": [["Theme", "covered", true]]},
   {"id": "lock/media-bright", "set": [["Theme", "covered", true]]}
  ],
  "scenes": [
