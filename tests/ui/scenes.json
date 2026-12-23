@@ -65166,6 +65166,30 @@
    }
   },
   {
+   "id": "settings/appearance-apps",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "kind": "typical",
+   "props": {
+    "initialPage": "appearance",
+    "target": "Kitty"
+   },
+   "set": [
+    ["Look", "appsPinned", true],
+    ["Look", "appsLoaded", true],
+    ["Look", "apps", [
+     {"id": "kitty", "name": "Kitty", "installed": true, "enabled": true, "follows": ["colours", "font", "light/dark"], "needsRestart": false},
+     {"id": "ghostty", "name": "Ghostty", "installed": true, "enabled": true, "follows": ["colours", "font", "light/dark"], "needsRestart": false},
+     {"id": "gtk", "name": "GTK apps", "installed": true, "enabled": true, "follows": ["colours", "font", "light/dark"], "needsRestart": true},
+     {"id": "qt", "name": "Qt apps", "installed": true, "enabled": true, "follows": ["colours", "font", "light/dark"], "needsRestart": true},
+     {"id": "neovim", "name": "Neovim", "installed": true, "enabled": false, "follows": ["colours", "light/dark"], "needsRestart": false},
+     {"id": "claude", "name": "Claude Code", "installed": true, "enabled": true, "follows": ["colours", "light/dark"], "needsRestart": false},
+     {"id": "t3code", "name": "T3 Code", "installed": true, "enabled": true, "follows": ["colours", "light/dark"], "needsRestart": false}
+    ]],
+    ["Look", "restartNotice", "Reopen GTK apps and Qt apps to finish applying changes."]
+   ]
+  },
+  {
    "id": "settings/power",
    "name": "settings",
    "panel": "SettingsPanel",
