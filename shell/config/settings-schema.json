@@ -110,6 +110,24 @@
       "restartScope": "live"
     },
     {
+      "key": "notchMoth",
+      "type": "string",
+      "default": "quiet",
+      "enum": [
+        "off",
+        "quiet",
+        "lively"
+      ],
+      "maxLength": 512,
+      "section": "island",
+      "label": "Moth",
+      "detail": "A small paper moth that drops in when something needs you or a long job is done",
+      "group": "Moth",
+      "searchTerms": "moth fold character mascot companion butterfly pet notch quiet lively off",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
       "key": "islandSplit",
       "type": "boolean",
       "default": true,

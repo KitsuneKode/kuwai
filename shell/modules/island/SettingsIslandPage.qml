@@ -36,6 +36,21 @@ Column {
         }
     }
     SettingsGroup {
+        title: "Moth"
+        SettingsRow {
+            key: "notchMoth"
+            label: "Moth in the notch"
+            detail: Settings.notchMoth === "off" ? "Never shows"
+                  : Settings.notchMoth === "lively" ? "Also for shorter jobs, and a little more often"
+                  : "When something needs you or a long job is done"
+            Segmented {
+                options: [{ id: "off", label: "Off" }, { id: "quiet", label: "Quiet" }, { id: "lively", label: "Lively" }]
+                current: Settings.notchMoth
+                onPicked: id => Settings.set("notchMoth", id)
+            }
+        }
+    }
+    SettingsGroup {
         title: "Launcher"
         SettingsRow {
             key: "searchEngine"
