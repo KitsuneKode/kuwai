@@ -183,6 +183,15 @@ Column {
             Toggle { on: Settings.caffeinePersist; onToggled: Settings.set("caffeinePersist", !Settings.caffeinePersist) }
         }
     }
+    SettingsGroup {
+        title: "Restart and shut down"
+        SettingsRow {
+            key: "closeAppsFirst"
+            label: "Ask apps to close first"
+            detail: Settings.closeAppsFirst ? "Each app can still ask you to save" : "Everything closes at once"
+            Toggle { on: Settings.closeAppsFirst; label: "Ask apps to close first"; onToggled: Settings.set("closeAppsFirst", !Settings.closeAppsFirst) }
+        }
+    }
     Repeater {
         model: [
             { key: "idleAllowApps", title: "Keep awake when active", hint: "allow", label: "Keep awake when active",

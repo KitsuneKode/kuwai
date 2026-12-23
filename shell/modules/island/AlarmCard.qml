@@ -210,7 +210,7 @@ Item {
         Rectangle {
             visible: !!acts.a.primary
             anchors.verticalCenter: parent.verticalCenter
-            readonly property bool named: card.asks || (card.kind === "update" && ["Later", "Open", "Put left"].includes(acts.a.primary?.[0] || ""))
+            readonly property bool named: card.asks || (card.kind === "update" && (card.item?.named || ["Later", "Open", "Put left"].includes(acts.a.primary?.[0] || "")))
             width: named ? record.implicitWidth + Theme.s5 : 40; height: 40; radius: 20
             color: priArea.containsMouse ? Theme.knobHover : Theme.knob
             scale: priArea.pressed ? Theme.pressScaleSmall : 1

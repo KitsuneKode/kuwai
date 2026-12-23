@@ -148,7 +148,7 @@ FocusScope {
         onRejected: { power.agentTicket = ""; power.sleepHint = ""; }
         destructive: choice !== 1
         message: pausing ? power.sleepHint : Updates.restartReview && power.changesSession(choice) ? "An update step failed. Check Updates before restarting."
-            : power.changesSession(choice) ? "Save your work first. Open apps will close." : ""
+            : power.changesSession(choice) ? Settings.closeAppsFirst ? "Open apps are asked to close first, so you can still save." : "Save your work first. Open apps will close." : ""
         onConfirmed: {
             if (choice < 0 || choice >= power.limitAt) return;
             if (power.isBoot(choice) && Boot.targets[choice - power.bootAt]?.id !== destination) return;
@@ -164,7 +164,7 @@ FocusScope {
         if (isBoot(i)) { Island.close(); Boot.restartInto(Boot.targets[i - bootAt]); return; }
         const a = actions[i];
         if (a.id === "sleep") { checkSleep(); return; }
-        if (a.bye) { Island.close(); Goodbye.run(a.bye, a.cmd); return; }
+        if (a.bye) { Island.close(); Leaving.start(a.bye, a.cmd); return; }
         if (Quickshell.env("KUWAI_DRYRUN") === "1") { Island.close(); console.warn("power (dry run): " + a.cmd.join(" ")); return; }
         Island.lock();
     }

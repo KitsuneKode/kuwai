@@ -1115,6 +1115,21 @@
       "restartScope": "live"
     },
     {
+      "key": "closeAppsFirst",
+      "type": "boolean",
+      "default": true,
+      "section": "power",
+      "label": "Ask apps to close first",
+      "detail": "Before you log out, restart or shut down",
+      "group": "Restart and shut down",
+      "searchTerms": "ask apps to close first save work unsaved graceful quit log out restart shut down reboot power off",
+      "requires": [],
+      "restartScope": "live",
+      "asks": [
+        "save my work before shutting down"
+      ]
+    },
+    {
       "key": "caffeinePersist",
       "type": "boolean",
       "default": false,

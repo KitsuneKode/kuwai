@@ -187,6 +187,9 @@ function R.private_snapshot()
 end
 
 function R.save(keep_if_empty)
+	if os.time() < (R.held or 0) then
+		return 0
+	end
 	local lines, seen = {}, {}
 	for _, w in ipairs(hl.get_windows() or {}) do
 		local cls = (w.class or ""):lower()
@@ -271,6 +274,25 @@ end
 
 _G.kuwai = _G.kuwai or {}
 kuwai.session_save = R.save
+
+function kuwai.session_leave()
+	local windows = hl.get_windows() or {}
+	if K.feature("session_restore") then
+		R.save(true)
+	end
+	R.held = os.time() + 900
+	for _, w in ipairs(windows) do
+		if w.address and not (w.class or ""):find("^kuwai%-") then
+			pcall(hl.dispatch, hl.dsp.window.close({ window = "address:" .. w.address }))
+		end
+	end
+	return #windows
+end
+
+function kuwai.session_stay()
+	R.held = 0
+end
+
 kuwai.session_restore = R.restore
 
 if K.feature("session_restore") then

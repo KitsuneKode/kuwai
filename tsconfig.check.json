@@ -94,6 +94,7 @@
     "shell/services/dictationLive.mjs",
     "shell/services/dismiss.mjs",
     "shell/services/displayRollback.mjs",
+    "shell/services/leaving.mjs",
     "shell/services/quietHours.mjs",
     "shell/services/screenPlace.mjs",
     "shell/services/diskHealth.mjs",

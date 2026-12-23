@@ -158,6 +158,7 @@ Singleton {
     readonly property int breakMins: value("breakMins")
     readonly property bool sleepReminder: value("sleepReminder")
     readonly property string sleepAt: value("sleepAt")
+    readonly property bool closeAppsFirst: value("closeAppsFirst")
     readonly property bool quietHours: value("quietHours")
     readonly property string quietFrom: value("quietFrom")
     readonly property string quietUntil: value("quietUntil")
