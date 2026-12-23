@@ -8,7 +8,7 @@ Item {
     property alias text: label.text
     readonly property alias face: label.font
     readonly property real capH: clock.cap
-    readonly property rect inkBox: Qt.rect(0, label.y + label.baselineOffset + ink.tightBoundingRect.y, width, ink.tightBoundingRect.height)
+    readonly property rect inkBox: Qt.rect(ink.tightBoundingRect.x, label.y + label.baselineOffset + ink.tightBoundingRect.y, ink.tightBoundingRect.width, ink.tightBoundingRect.height)
     width: label.implicitWidth
     height: clock.cap
     TextMetrics { id: ink; text: label.text; font: label.font }
