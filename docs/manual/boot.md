@@ -1,5 +1,7 @@
 # Boot splash
 
+For the whole way from the power button to the desktop, and starting straight behind your lock screen, see [BOOT.md](../BOOT.md).
+
 kuwai ships a minimal [Plymouth](https://www.freedesktop.org/wiki/Software/Plymouth/) theme: a black screen, one ring in kuwai's pink that turns slowly (about one turn in ten seconds), and, when an encrypted disk asks for its passphrase, the lock screen's password pill (270 × 42, the same wash and edge) with five dots that ripple once per key and never show how long the passphrase is. When the prompt is answered the pill goes and the ring stays until the login screen takes over.
 
 It lives in `system/plymouth/kuwai/` (`kuwai.plymouth`, `kuwai.script`, three small pictures). Installing it is a separate step you run yourself, because it changes your initramfs. Nothing else in kuwai touches it, and `system/install` and `greeter/install` are untouched.
