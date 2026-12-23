@@ -46,6 +46,7 @@
     "shell/modules/voxtype/voxRing.mjs",
     "shell/modules/voxtype/voxScreens.mjs",
     "shell/services/account.mjs",
+    "shell/services/appChange.mjs",
     "shell/services/fullscreenState.mjs",
     "shell/services/timerLogic.mjs",
     "shell/services/trayClick.mjs",

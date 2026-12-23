@@ -13,7 +13,7 @@ function updates(over = {}) {
     enqueueMutation(job) { calls.push(job.args.join(" ")); this.mutationCurrent = job; },
     Island: { screen: "DP-3", open: (...a) => calls.push("open " + a.join(" ")) },
     helperStale: false, helperState: "", helperError: "", helperInfo: { state: "ok", trust: "release" },
-    helperProc: { command: [], running: false }, steady: false, handedOff: false, pendingStart: null, lastStart: null
+    helperProc: { command: [], running: false }, steady: false, handedOff: false, pendingStart: null, lastStart: null, appCtl: { seen: null }
   }, over);
   s.calls = calls;
   return functions("shell/services/Updates.qml", ["requestInstall", "approveAndInstall", "installNew", "review", "approve", "unapprove", "setTrusted", "finishMutation", "runAll", "change", "begin", "needsHelper", "updateUpdater"], s);
@@ -151,4 +151,17 @@ test("an Arch-only update never waits on the updater", () => {
   const steady = updates({ helperStale: true, steady: true });
   expect(steady.change("add", "ripgrep")).toBe(false);
   expect(steady.pendingStart.args).toEqual(["kuwai-update", "start", "--add", "ripgrep"]);
+});
+
+test("an app picked in the launcher installs in the notch; a refused start still opens Updates", () => {
+  const seen = { id: "obs-studio", title: "OBS Studio" };
+  const u = updates();
+  u.Island.close = () => u.calls.push("close");
+  expect(u.change("add", "obs-studio", seen)).toBe(true);
+  expect(u.appCtl.seen).toBe(seen);
+  expect(u.calls).toEqual(["reset", "close"]);
+  const stale = updates({ helperStale: true, steady: true });
+  stale.Island.close = () => stale.calls.push("close");
+  expect(stale.change("add", "obs-studio", seen)).toBe(false);
+  expect(stale.calls).toEqual(["open updates DP-3 pointer"]);
 });

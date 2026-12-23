@@ -158,9 +158,9 @@ Item {
             const out = [];
             if (Updates.running) {
                 out.push({
-                    source: "", glyph: "", icon: "arrow-circle-up",
-                    title: Updates.phaseLabel || "Installing updates",
-                    state: Math.round(Updates.progress * 100) + "%",
+                    source: Updates.app.change ? Updates.app.icon : "", glyph: "", icon: "arrow-circle-up",
+                    title: Updates.app.doing || Updates.phaseLabel || "Installing updates",
+                    state: Updates.app.change ? Updates.app.stage : Math.round(Updates.progress * 100) + "%",
                     loud: true, tone: Theme.accent,
                     bar: Math.max(0.04, Math.min(1, Updates.progress)),
                     barTone: Theme.accent,

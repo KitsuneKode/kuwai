@@ -189,7 +189,8 @@ Item {
                 readonly property bool proc: row.modelData.kind === "proc"
                 readonly property bool keysOnly: row.big && (row.modelData.kind === "bind" || row.number > 0)
                 readonly property bool quits: row.modelData.kind === "bind" && Modes.commitOf(row.modelData) === "hold"
-                readonly property bool removes: quits || (row.modelData.kind === "pkg" && Modes.commitOf(row.modelData) === "hold")
+                readonly property bool opens: Modes.removable(row.modelData)
+                readonly property bool removes: quits || (row.modelData.kind === "pkg" && Modes.commitOf(row.modelData) === "hold") || (opens && row.on && launcher.holdForce)
                 readonly property bool held: removes || (proc && (row.modelData.end === "hold" || (row.on && launcher.holdForce)))
                 Icon {
                     visible: hint.proc && row.modelData.end === "none"
@@ -215,17 +216,17 @@ Item {
                     }
                 }
                 Loader {
-                    active: hint.removes || hint.proc
-                    visible: row.on && (hint.removes || (hint.proc && row.modelData.end !== "none" && (hint.held || !!item?.holding)))
+                    active: hint.removes || hint.proc || hint.opens
+                    visible: row.on && (hint.removes || (hint.opens && !!item?.holding) || (hint.proc && row.modelData.end !== "none" && (hint.held || !!item?.holding)))
                     anchors.verticalCenter: parent.verticalCenter
                     sourceComponent: HoldPill {
                         id: endPill
                         activeFocusOnTab: false
                         implicitHeight: Theme.sp(28)
                         size: Theme.tSub
-                        text: launcher.holdForce && row.on ? "Hold to force quit" : row.big ? "Hold" : hint.quits ? "Hold to quit" : hint.removes ? "Hold to remove" : "Hold to end"
+                        text: launcher.holdForce && row.on && hint.proc ? "Hold to force quit" : row.big ? "Hold" : hint.quits ? "Hold to quit" : hint.removes || hint.opens ? "Hold to remove" : "Hold to end"
                         settledText: hint.quits ? "Quitting" : hint.removes ? "Removing" : ""
-                        enabled: hint.removes || (hint.proc && row.modelData.end !== "none")
+                        enabled: hint.removes || hint.opens || (hint.proc && row.modelData.end !== "none")
                         readonly property bool mine: row.lit
                         onMineChanged: if (mine) launcher.holdPill = endPill; else if (launcher.holdPill === endPill) { end(); launcher.holdPill = null; }
                         Component.onCompleted: if (mine) launcher.holdPill = endPill
@@ -234,7 +235,7 @@ Item {
                         onActiveFocusChanged: if (activeFocus) launcher.focusField()
                         onConfirmed: {
                             if (hint.quits) { launcher.hands.runBind(row.modelData, true); return; }
-                            if (hint.removes) { launcher.runPkg(row.modelData, true); return; }
+                            if (hint.removes || hint.opens) { launcher.holdForce = false; launcher.runPkg(row.modelData, true); return; }
                             launcher.endProc(row.modelData, launcher.holdForce, true);
                             launcher.holdForce = false;
                         }

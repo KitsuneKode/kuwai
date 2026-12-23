@@ -12,7 +12,7 @@ import { withKeys } from "../../services/rowKeys.mjs";
  * @typedef {"search" | "vault" | "calc" | "pkg" | "proc" | "emoji" | "glyph" | "modes" | "shell"} ModeId
  * @typedef {{ id: ModeId, prefix: string, title: string, sub: string, glyph: string }} Mode
  * @typedef {"tap" | "hold" | "none"} CommitKind
- * @typedef {{ kind?: string, name?: string, fixed?: boolean, items?: any[], end?: string, onDisk?: boolean, pkg?: { installed?: boolean, aur?: boolean, flatpak?: boolean } }} Row
+ * @typedef {{ kind?: string, name?: string, fixed?: boolean, items?: any[], end?: string, onDisk?: boolean, pkg?: { installed?: boolean, aur?: boolean, flatpak?: boolean, app?: string } }} Row
  * @typedef {{ query: string, row?: Row | null, onDock?: boolean, tips?: boolean, textScale?: number, tape?: boolean, numbers?: boolean, held?: boolean, last?: boolean }} HintContext
  * @typedef {{ page: string, name: string, sub: string, also: string, glyph: string }} SettingsJump
  * @typedef {"emoji" | "symbols" | "glyphs"} PickerTab
@@ -182,16 +182,21 @@ export const GUARDED = "Quit Hyprland";
 /** @param {Row | null | undefined} row @returns {CommitKind} */
 export function commitOf(row) {
     if (!row || !row.kind) return "none";
-    if (row.kind === "pkg") return row.pkg && row.pkg.installed ? "hold" : "tap";
+    if (row.kind === "pkg") return row.pkg && row.pkg.installed && !row.pkg.app ? "hold" : "tap";
     if (row.kind === "proc") return row.end === "hold" ? "hold" : row.end === "none" ? "none" : "tap";
     if (row.kind === "header" || row.kind === "tips") return "none";
     return row.kind === "bind" && row.name === GUARDED ? "hold" : "tap";
 }
 
+/** @param {Row | null | undefined} row */
+export function removable(row) {
+    return !!row && row.kind === "pkg" && !!row.pkg && !!row.pkg.installed && !!row.pkg.app;
+}
+
 /** @param {Row | null | undefined} row @returns {string} */
 export function verbOf(row) {
     if (!row || !row.kind) return "";
-    if (row.kind === "pkg") return row.pkg && row.pkg.installed ? "Remove" : row.pkg && row.pkg.aur ? "Review" : "Install";
+    if (row.kind === "pkg") return row.pkg && row.pkg.installed ? (row.pkg.app ? "Open" : "Remove") : row.pkg && row.pkg.aur ? "Review" : "Install";
     if (row.kind === "kura" && !row.onDisk) return "Show";
     if (row.kind === "bind") return row.fixed ? "Show" : row.name === GUARDED ? "Quit" : "Run";
     return VERBS[row.kind] || "";
@@ -227,6 +232,7 @@ export function hints(ctx) {
     const mode = modeOf(ctx.query);
     if (mode === "shell") return [["↵", "Run in terminal"], esc];
     if (mode === "proc") return [commitOf(row) === "hold" ? ["Hold ↵", "End"] : ["↵", "End"], ["Hold Ctrl+↵", "Force quit"]].concat(big ? [] : [esc]);
+    if (mode === "pkg" && removable(row)) return [["↵", "Open"], ["Hold Ctrl+↵", "Remove"]].concat(big ? [] : [esc]);
     if (mode === "pkg" && kind === "pkg") return [commitOf(row) === "hold" ? ["Hold ↵", verbOf(row)] : ["↵", verbOf(row)], esc];
     if (mode === "calc" && kind === "calc") return [["↵", "Copy"], ["Ctrl+↵", "Pin"]].concat(ctx.tape ? [["↑", "Recall"]] : []).concat(big ? [] : [esc]);
     if (ctx.tips) return [["Tab", "Try one"], ["↵", "Fill in"], esc];
@@ -255,6 +261,7 @@ export function spokenOf(ctx) {
         const verb = verbOf(row).toLowerCase();
         const how = row.kind === "vault" ? "Enter for password, Alt Enter for username, Control Enter for code"
             : row.kind === "proc" && row.end === "none" ? "locked"
+            : removable(row) ? "Enter to open, hold Control Enter to remove"
             : commitOf(row) === "hold" && verb ? "hold Enter to " + verb
             : row.kind?.startsWith("todo") && verb ? "Enter to " + verb : "";
         return [row.name, row.sub, how, (choices.indexOf(row) + 1) + " of " + choices.length].filter(Boolean).join(", ");

@@ -724,11 +724,12 @@ FocusScope {
                     Label {
                         visible: Updates.running
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "Installing"
+                        text: Updates.app.doing || "Installing"
                         size: Theme.tSub; weight: Theme.wMedium
                         color: Theme.activityWorking
                     }
                     RollingNumber {
+                        visible: !Updates.running || !Updates.app.change
                         anchors.verticalCenter: parent.verticalCenter
                         value: Updates.running ? Math.round(Updates.progress * 100) : Updates.total
                         suffix: Updates.running ? "%" : ""
@@ -755,7 +756,7 @@ FocusScope {
                     }
                 }
                 Accessible.role: Accessible.Button
-                Accessible.name: Updates.running ? "Installing updates, " + Math.round(Updates.progress * 100) + "%" : Updates.total + (Updates.total === 1 ? " update" : " updates")
+                Accessible.name: Updates.running && Updates.app.change ? Updates.app.doing + ", " + Updates.app.stage : Updates.running ? "Installing updates, " + Math.round(Updates.progress * 100) + "%" : Updates.total + (Updates.total === 1 ? " update" : " updates")
                 Accessible.onPressAction: Island.open("updates", hover.bar.screenName, hover.openVia, "island")
                 TrayMenu {
                     id: updMenu
@@ -776,7 +777,7 @@ FocusScope {
                     ]
                 }
                 Tip {
-                    text: Updates.running ? "Updating · " + Updates.phaseLabel
+                    text: Updates.running ? Updates.app.change ? Updates.app.doing + " · " + Updates.app.stage : "Updating · " + Updates.phaseLabel
                         : Updates.repoLive.length + " Arch · " + Updates.aurLive.length + " AUR" + (Updates.waitingReview ? " · " + Updates.waitingReview + " to review" : "") + " · click to install"
                     shown: updArea.containsMouse
                     below: true

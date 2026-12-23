@@ -94,6 +94,9 @@ import time
 import urllib.request
 import xml.etree.ElementTree as ET
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "lib"))
+import kuwai_pkg_app
+
 HOME = os.path.expanduser("~")
 STATE = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.join(HOME, ".local/state")), "kuwai")
 CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME", os.path.join(HOME, ".cache")), "kuwai")
@@ -2867,6 +2870,12 @@ def run_locked(args):
     failure_report(result, before_services)
     if result["repo"] or result["installed"] or result.get("removed"):
         result["orphans"] = orphans()
+    added = [*result["installed"], *(result.get("added") or [])]
+    if 0 < len(added) <= 3:
+        apps = {**kuwai_pkg_app.package_apps([n for n in added if NAME_OK.match(n)]),
+                **{n: n for n in added if kuwai_pkg_app.flatpak_app(n)}}
+        if apps:
+            result["apps"] = apps
     missed = [x for x in result["skipped"] if not x.get("benign")]
     done_any = bool(result["repo"] or result["deps"] or result["installed"] or result.get("flatpak")
                     or result.get("added") or result.get("removed") or result.get("repoAdded"))

@@ -43,9 +43,7 @@ Flickable {
                 width: parent.width - 56
                 spacing: 2
                 Label {
-                    readonly property var p: Updates.plan
-                    readonly property bool onlyChange: !p.repo && !(p.aur || []).length && !(p.flatpak || []).length
-                    text: Updates.running ? (onlyChange && ((p.add || []).length || (p.flatpakAdd || []).length) ? "Installing" : onlyChange && ((p.remove || []).length || (p.flatpakRemove || []).length) ? "Removing" : "Updating") : Updates.restartOutcome === "review" ? "Review update" : runCol.clean ? (Updates.serviceNotice.title ? "Update installed" : "All done") : runCol.ok ? "Installed · Review needed" : (runCol.res && runCol.res.cancelled) ? "Cancelled"
+                    text: Updates.running ? (Updates.app.doing || "Updating") : Updates.restartOutcome === "review" ? "Review update" : runCol.clean ? (Updates.serviceNotice.title ? "Update installed" : "All done") : runCol.ok ? "Installed · Review needed" : (runCol.res && runCol.res.cancelled) ? "Cancelled"
                         : (runCol.res && runCol.res.partial && !runCol.res.unknown) ? "Partly updated" : "Update stopped"
                     width: parent.width; wrapMode: Text.Wrap
                     size: Theme.tTitle3; weight: Theme.wSemibold

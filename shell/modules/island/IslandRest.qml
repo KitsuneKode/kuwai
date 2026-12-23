@@ -194,6 +194,7 @@ Item {
     readonly property string recWhat: (Clipboard.recPaused ? (Clipboard.recLockPaused ? "Recording paused while locked" : "Recording paused") : "Recording") + (Clipboard.recKnown ? " " + Clipboard.recordedOn.join(" and ") : "")
     readonly property string activityDetail: {
         const line = s => { s = String(s || "").trim(); return s.length > 70 ? s.slice(0, 69) + "…" : s; };
+        if (activity === "update" && Updates.app.change) return Updates.app.doing + " · click for details";
         if (activity === "update") return [Updates.phaseLabel || "Updating", line(Updates.currentLine)].filter(x => x).join(" · ") + " · click for details";
         if (activity === "vox") return DictationLive.phase === "recovered" ? "Kept because the window changed · click to bring it back"
             : DictationLive.commanding ? "A command" + (!DictationLive.hidden && DictationLive.app ? " for " + DictationLive.app : "") + " · right-click to cancel"
@@ -469,12 +470,22 @@ Item {
             StatRing {
                 visible: rest.activity === "update"
                 anchors.centerIn: parent
-                size: 18
-                stroke: 2.5
+                size: updateApp.shown ? 22 : 18
+                stroke: updateApp.shown ? 2 : 2.5
                 value: Updates.progress
                 color: Theme.accent
                 text: ""
                 label: ""
+                IconImage {
+                    id: updateApp
+                    readonly property bool shown: Updates.app.icon !== "" && status !== Image.Error
+                    visible: shown
+                    anchors.centerIn: parent
+                    implicitSize: 14
+                    source: Updates.app.change ? Updates.app.icon : ""
+                    asynchronous: true
+                    mipmap: true
+                }
             }
             DictationMark {
                 id: voxLead
@@ -539,7 +550,7 @@ Item {
         Label {
             visible: rest.joined && text !== ""
             anchors.verticalCenter: parent.verticalCenter
-            text: rest.activity === "update" ? Math.round(Updates.progress * 100) + "%"
+            text: rest.activity === "update" ? Updates.app.change ? Updates.app.stage : Math.round(Updates.progress * 100) + "%"
                 : rest.activity === "meet" ? Meeting.clock(rest.meetNow)
                 : rest.activity === "auth" ? "Password"
                 : rest.activity === "timer" ? rest.timerLeft : ""

@@ -8,7 +8,6 @@ import qs.components.ui
 import qs.services
 import "../../services/links.mjs" as Links
 import "../../services/calc.js" as Calc
-import "../../services/sizes.mjs" as Sizes
 import "../../services/procrows.mjs" as ProcRows
 import "../../services/appmatch.mjs" as AppMatch
 import "../../services/keynav.mjs" as Nav
@@ -198,22 +197,7 @@ FocusScope {
     property string pkgNote: ""
     onPkgNoteChanged: say(pkgNote)
     onPkgQueryChanged: { pkgNote = ""; pkgLoaded = false; if (pkgMode) sources.pkgSoon.restart(); }
-    function runPkg(r, held) {
-        const p = r.pkg;
-        if (p.aur && !p.installed) { Updates.requestInstall(p.name); return; }
-        if (Modes.commitOf(r) === "hold" && !held) return;
-        const done = p.flatpak ? Updates.change(p.installed ? "flatpak-remove" : "flatpak-add", p.installed ? p.id : p.repo + ":" + p.id)
-                               : Updates.change(p.installed ? "remove" : "add", p.name);
-        if (!done)
-            pkgNote = Updates.running ? "An update is running: " + (p.installed ? "remove " : "install ") + p.name + " when it's done" : "Not enough free space to install " + p.name;
-    }
-    function pkgRow(p) {
-        const where = p.flatpak ? "Flatpak · " + p.repo : p.aur ? (p.installed ? "AUR" : "AUR · ↵ reads its build files first") : p.repo;
-        const weight = p.size ? " · " + Sizes.bytes(p.size) : p.aur && p.votes !== undefined ? " · " + p.votes + (p.votes === 1 ? " vote" : " votes") : "";
-        return { kind: "pkg", pkg: p, name: p.name,
-                 sub: where + (p.version ? " · " + p.version : "") + weight + (p.installed ? " · installed" : "") + (p.desc ? " · " + p.desc : ""),
-                 glyph: p.installed ? "\u{f012c}" : "\u{f03d7}" };
-    }
+    function runPkg(r, held) { sources.runPkg(r, held); }
     readonly property var providers: Island.launcherProviders
     readonly property var extProvider: {
         if (todoMode || mode === "vault") return null;
@@ -377,9 +361,9 @@ FocusScope {
             else if (!pkgLoaded) out.push({ kind: "tips", name: "", sub: "Searching…", tips: [] });
             else if (!pkgHits.length && pkgDone) return out;
             else {
-                section("Arch", pkgHits.filter(p => !p.aur && !p.flatpak).map(pkgRow));
-                section("AUR", pkgHits.filter(p => p.aur).map(pkgRow));
-                section("Flatpak", pkgHits.filter(p => p.flatpak).map(pkgRow));
+                section("Arch", pkgHits.filter(p => !p.aur && !p.flatpak).map(sources.pkgRow));
+                section("AUR", pkgHits.filter(p => p.aur).map(sources.pkgRow));
+                section("Flatpak", pkgHits.filter(p => p.flatpak).map(sources.pkgRow));
                 if (!pkgDone) out.push({ kind: "tips", name: "", sub: "Searching…", tips: [] });
             }
             return out;
@@ -772,6 +756,9 @@ FocusScope {
                 }
                 else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && Modes.commitOf(launcher.results[launcher.current]) === "hold" && ["pkg", "bind"].includes(launcher.results[launcher.current].kind)) {
                     if (!event.isAutoRepeat && launcher.holdPill) launcher.holdPill.begin();
+                }
+                else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && Modes.removable(launcher.results[launcher.current]) && (ctrl || launcher.holdForce)) {
+                    if (!event.isAutoRepeat && launcher.holdPill) { launcher.holdForce = true; launcher.holdPill.begin(); }
                 }
                 else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && launcher.results[launcher.current] && launcher.results[launcher.current].kind === "proc") {
                     const r = launcher.results[launcher.current];

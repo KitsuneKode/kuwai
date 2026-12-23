@@ -17,6 +17,7 @@
 //   press     buttons sink to 0.96 (Theme.pressMs)
 // Reduced motion: no swinging or breathing; the island's fade alone.
 import QtQuick
+import Quickshell.Widgets
 import qs.config
 import qs.components
 import qs.services
@@ -125,20 +126,43 @@ Item {
             border.color: Qt.alpha(card.tone, 0.55 * (1 - card.breathe))
             visible: card.ringing && !card.calm
         }
+        readonly property string source: card.item && card.item.source ? card.item.source : ""
+        readonly property bool pictured: source !== "" && appIcon.status !== Image.Error
+        IconImage {
+            id: appIcon
+            visible: mark.pictured
+            anchors.fill: parent
+            source: mark.source
+            asynchronous: true
+            mipmap: true
+        }
         Rectangle {
+            visible: mark.pictured
+            anchors { right: parent.right; bottom: parent.bottom; margins: -Theme.s1 }
+            width: Theme.sp(20); height: width; radius: width / 2
+            color: Theme.green
+            border.width: 2
+            border.color: Theme.notchFill
+            opacity: card.fill
+            scale: 0.6 + 0.4 * card.fill
+            Icon { anchors.centerIn: parent; name: "check"; size: Theme.sp(Theme.glyphS - 2); color: Theme.inkOnFill(Theme.green); active: true }
+        }
+        Rectangle {
+            visible: !mark.pictured
             anchors.fill: parent
             radius: width / 2
             color: Theme.tint(card.tone, 0.2)
         }
         StatRing {
             anchors.centerIn: parent
-            visible: !card.ringing
+            visible: !card.ringing && !mark.pictured
             size: mark.width; stroke: 2.5
             value: card.fill
             color: card.tone
             text: ""; label: ""
         }
         Icon {
+            visible: !mark.pictured
             anchors.centerIn: parent
             name: card.item && card.item.icon ? card.item.icon : card.kind === "timer" ? "check" : card.kind === "update" ? (card.item && card.item.ok === false ? "warning" : "check") : card.kind === "reminder" ? "bell" : card.kind === "meeting" ? "microphone" : "alarm"
             size: Theme.sp(24)
@@ -220,7 +244,7 @@ Item {
         Rectangle {
             visible: !!acts.a.primary
             anchors.verticalCenter: parent.verticalCenter
-            readonly property bool named: card.asks || (card.kind === "update" && acts.a.primary?.[0] === "Later")
+            readonly property bool named: card.asks || (card.kind === "update" && ["Later", "Open"].includes(acts.a.primary?.[0] || ""))
             width: named ? record.implicitWidth + Theme.s5 : 40; height: 40; radius: 20
             color: priArea.containsMouse ? Theme.knobHover : Theme.knob
             scale: priArea.pressed ? Theme.pressScaleSmall : 1

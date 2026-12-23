@@ -6,6 +6,8 @@ import qs.services
 import "../../services/procrows.mjs" as ProcRows
 import "../../services/calc.js" as Calc
 import "../../services/appmatch.mjs" as AppMatch
+import "../../services/appChange.mjs" as Change
+import "../../services/sizes.mjs" as Sizes
 
 Item {
     id: sources
@@ -132,6 +134,28 @@ Item {
                 launcher.qalcOut = Calc.qalcAnswer(launcher.qalcFor, text);
             }
         }
+    }
+    function runPkg(r, held) {
+        const p = r.pkg;
+        if (p.aur && !p.installed) { Updates.requestInstall(p.name); return; }
+        const entry = p.installed && p.app && !held ? DesktopEntries.byId(p.app) : null;
+        if (entry) { Island.close(); Apps.launch(entry); return; }
+        if (p.installed && !held) return;
+        const pic = Change.pictureOf(p, launcher.pkgHits);
+        const seen = { id: p.flatpak ? p.id : p.name, title: p.name, icon: pic.icon ? NotifAdapters.iconSource(pic.icon) : "", app: pic.app, size: p.size || 0 };
+        const done = p.flatpak ? Updates.change(p.installed ? "flatpak-remove" : "flatpak-add", p.installed ? p.id : p.repo + ":" + p.id, seen)
+                               : Updates.change(p.installed ? "remove" : "add", p.name, seen);
+        if (!done)
+            launcher.pkgNote = Updates.running ? "An update is running: " + (p.installed ? "remove " : "install ") + p.name + " when it's done" : "Not enough free space to install " + p.name;
+    }
+    function pkgRow(p) {
+        const where = p.flatpak ? "Flatpak · " + p.repo : p.aur ? (p.installed ? "AUR" : "AUR · ↵ reads its build files first") : p.repo;
+        const weight = p.size ? " · " + Sizes.bytes(p.size) : p.aur && p.votes !== undefined ? " · " + p.votes + (p.votes === 1 ? " vote" : " votes") : "";
+        const pic = Change.pictureOf(p, launcher.pkgHits);
+        const entry = pic.app ? DesktopEntries.byId(pic.app) : null;
+        return { kind: "pkg", pkg: p, name: p.name, icon: entry ? entry.icon : pic.icon,
+                 sub: (p.installed ? "Installed · " : "") + where + (p.version ? " · " + p.version : "") + weight + (p.desc ? " · " + p.desc : ""),
+                 glyph: p.installed ? "\u{f012c}" : "\u{f03d7}" };
     }
     property Timer pkgSoon: Timer {
         interval: 350

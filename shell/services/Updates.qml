@@ -357,9 +357,12 @@ Singleton {
     }
     function installNew(name) {
         if (running || lowSpace || aurReadOnly) return false;
+        appCtl.seen = { id: name };
         return begin([bin, "start", "--aur", name], { repo: false, aur: [name], flatpak: [], add: [], remove: [] });
     }
-    function change(op, name) {
+    readonly property alias app: appCtl
+    UpdatesApp { id: appCtl; plan: root.plan; result: root.result }
+    function change(op, name, seen) {
         const names = Array.isArray(name) ? name.slice() : [name];
         const flat = op === "flatpak-add" || op === "flatpak-remove";
         const ok = flat ? n => /^(?:[A-Za-z0-9][A-Za-z0-9_.-]{0,39}:)?[A-Za-z][A-Za-z0-9_-]*(?:\.[A-Za-z0-9_-]+){2,}$/.test(String(n || ""))
@@ -369,8 +372,10 @@ Singleton {
         const p = { repo: false, aur: [], flatpak: [], add: op === "add" ? names : [], remove: op === "remove" ? names : [] };
         if (op === "flatpak-add") p.flatpakAdd = names;
         if (op === "flatpak-remove") p.flatpakRemove = names;
+        appCtl.seen = seen || null;
         const started = begin([bin, "start", "--" + op, ...names], p);
-        Island.open("updates", Island.screen, "pointer");
+        if (started && seen) Island.close();
+        else Island.open("updates", Island.screen, "pointer");
         return started;
     }
     readonly property var orphansLeft: result && result.orphans ? result.orphans : []
@@ -497,7 +502,7 @@ Singleton {
         helperProc.command = [bin, "install-helper"].concat(helperInfo.trust === "clone" ? ["--trust-clone"] : []);
         helperProc.running = true;
     }
-    function resetRun() { jobSeen = false; cancelling = false; log = []; result = null; runError = ""; phase = ""; phaseLabel = "Starting"; phasesSeen = []; progress = 0.02; currentLine = ""; }
+    function resetRun() { jobSeen = false; cancelling = false; log = []; result = null; runError = ""; phase = ""; phaseLabel = "Starting"; phasesSeen = []; progress = 0.02; currentLine = ""; appCtl.stage = "Starting"; }
     property bool cancelling: false
     function cancel() {
         if (!running || cancelling) return;
@@ -741,7 +746,7 @@ Singleton {
                 const sub = review ? "Check Updates before restarting" : ok && serviceNotice.review ? serviceNotice.title : later ? "Ready to restart?"
                     : restartOutcome === "session" ? "Changes apply at next login"
                     : ok ? (parts.length ? parts.join(" · ") : "Everything is up to date") : result.reason || "Open Updates for details";
-                Moments.showCard({
+                Moments.showCard(appCtl.change && !review && !later && !serviceNotice.review ? appCtl.ending(runError) : {
                     key: "update-done", kind: "update", id: Date.now(), ok: ok && !review && !serviceNotice.review,
                     title: review ? "Review update" : ok ? "System updated" : (result.partial && !result.unknown ? "Partly updated" : "Update stopped"),
                     sub: sub,
@@ -756,6 +761,7 @@ Singleton {
     }
     // Rough weights for one ring: Arch packages 0.05–0.6, builds 0.6–0.9, install 0.9–0.98.
     function place(ev) {
+        if (appCtl.change) { progress = appCtl.follow(ev, progress); return; }
         const hasAur = plan.aur.length > 0;
         const repoEnd = hasAur ? 0.6 : 0.97;
         if (ev.e === "phase" && ev.id === "check") progress = Math.max(progress, 0.06);
@@ -792,7 +798,7 @@ Singleton {
                 } else if (ev.e === "plan") {
                     // What this run will do (kuwai-update writes it first), so
                     // the ring is scaled right when joining mid-run.
-                    root.plan = { repo: !!ev.repo, aur: ev.aur || [], flatpak: ev.flatpak || [], add: ev.add || [], remove: ev.remove || [] };
+                    root.plan = { repo: !!ev.repo, aur: ev.aur || [], flatpak: ev.flatpak || [], add: ev.add || [], remove: ev.remove || [], flatpakAdd: ev.flatpakAdd || [], flatpakRemove: ev.flatpakRemove || [] };
                 } else if (ev.e === "error") {
                     if (!root.runError) root.runError = ev.msg;
                 } else if (ev.e === "done") {

@@ -120,7 +120,7 @@ Scope {
         flung = 0;
         if (!stays) open = false;
     }
-    Timer { id: fingersGone; interval: Theme.springGiveUpMs; onTriggered: root.letGo(0) }
+    Timer { id: fingersGone; interval: Theme.springGiveUpMs * 5; onTriggered: root.letGo(0) }
     // The layer lets go of the keyboard a moment after it closes; a focus
     // sent before that is undone, so it is sent again once it has.
     property string focusAddr: ""

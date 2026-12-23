@@ -337,7 +337,7 @@ Row {
             Label {
                 visible: rest.activity === "update"
                 anchors.verticalCenter: parent.verticalCenter
-                text: Math.round(Updates.progress * 100) + "%"
+                text: Updates.app.change ? Updates.app.stage : Math.round(Updates.progress * 100) + "%"
                 size: Theme.tBody; weight: Theme.wSemibold; rounded: true
                 color: Theme.accent
                 tabular: true
