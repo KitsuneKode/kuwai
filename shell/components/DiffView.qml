@@ -171,7 +171,7 @@ Item {
                 anchors { right: parent.right; rightMargin: 8; top: parent.top; topMargin: 2 }
                 height: dv.rowH - 4; radius: height / 2
                 width: tag.implicitWidth + 14
-                color: Qt.tint(Theme.glassBlack, Theme.tint(Theme.orange, 0.18))
+                color: Qt.tint(Theme.badgeGround, Theme.tint(Theme.orange, 0.18))
                 border.width: 1
                 border.color: Qt.rgba(1, 0.62, 0.04, 0.5)
                 z: 3

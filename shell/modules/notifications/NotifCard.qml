@@ -460,7 +460,7 @@ Item {
                         height: 16
                         width: chipLabel.implicitWidth + 12
                         radius: Theme.r1
-                        color: Qt.tint(Theme.glassBlack, Theme.tint(card.accent, card.critical ? 0.32 : 0.24))
+                        color: Qt.tint(Theme.badgeGround, Theme.tint(card.accent, card.critical ? 0.32 : 0.24))
                         Label {
                             id: chipLabel
                             anchors.centerIn: parent

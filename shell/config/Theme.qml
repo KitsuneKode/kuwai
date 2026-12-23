@@ -107,6 +107,7 @@ Singleton {
     readonly property color cardDrop: both(Qt.rgba(0, 0, 0, 0.5), Qt.rgba(0, 0, 0, 0.05))
     readonly property color glassBlack: both("#111114", "#f4f4f4")
     readonly property color glassSolid: both("#1c1c1f", "#fafafa")
+    readonly property color badgeGround: both("#111114", "#ffffff")
     readonly property color menuEdge: inked(Qt.rgba(1, 1, 1, contrast ? 0.3 : 0.12), Qt.rgba(0, 0, 0, contrast ? 0.4 : 0.12))
     readonly property color cutout: both("#000000", "#f6f6f6")
     readonly property color desktop: "#0b0b0f"
