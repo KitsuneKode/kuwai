@@ -920,6 +920,51 @@ def sync_target(args, target, work, install_release) -> int:
     return int(not after["in_sync"])
 
 
+def cmd_tune(args) -> int:
+    read_only = bool(args.list or args.dry_run)
+    if not read_only and os.geteuid() == 0:
+        print("kuwai system tune: run as yourself to authorize only installation", file=sys.stderr)
+        return 1
+    mode = "stable" if args.stable else "tag" if args.tag else "trust-clone" if args.trust_clone else "auto"
+    try:
+        target = resolve_target(mode, args.tag or "", for_sync=not read_only)
+    except RuntimeError as exc:
+        print(f"kuwai system tune: {exc}", file=sys.stderr)
+        return 1
+    if not target.get("source"):
+        print("kuwai system tune: no installed source tree for that target", file=sys.stderr)
+        return 1
+    installer = Path(target["source"]) / "system/tune/install"
+    if not installer.is_file():
+        print(f"kuwai system tune: tuning installer missing in {target['source']}", file=sys.stderr)
+        return 1
+
+    base = [str(installer)]
+    sysroot = os.environ.get("KUWAI_SYSROOT", "")
+    if sysroot:
+        base.extend(["--root", sysroot])
+    if args.only:
+        base.extend(["--only", args.only])
+    if args.skip:
+        base.extend(["--skip", args.skip])
+    if args.no_initramfs:
+        base.append("--no-initramfs")
+    if args.undo:
+        base.append("--undo")
+    if args.list:
+        return subprocess.run([*base, "--list"], check=False).returncode
+
+    preview = subprocess.run([*base, "--dry-run"], check=False)
+    if preview.returncode != 0 or args.dry_run:
+        return preview.returncode
+
+    apply_cmd = [*base]
+    if target.get("git_repo") and not sysroot:
+        apply_cmd.append("--trust-clone")
+    prefix = as_root_prefix()
+    return subprocess.run([*prefix, *apply_cmd], check=False).returncode
+
+
 def main(argv) -> int:
     parser = argparse.ArgumentParser(prog="kuwai system")
     sub = parser.add_subparsers(dest="subcommand")
@@ -939,6 +984,18 @@ def main(argv) -> int:
     grp_y.add_argument("--tag", metavar="REF")
     grp_y.add_argument("--trust-clone", action="store_true")
 
+    p_tune = sub.add_parser("tune")
+    p_tune.add_argument("--list", action="store_true")
+    p_tune.add_argument("--dry-run", action="store_true")
+    p_tune.add_argument("--undo", action="store_true")
+    p_tune.add_argument("--no-initramfs", action="store_true")
+    p_tune.add_argument("--only", metavar="PARTS")
+    p_tune.add_argument("--skip", metavar="PARTS")
+    grp_t = p_tune.add_mutually_exclusive_group()
+    grp_t.add_argument("--stable", action="store_true")
+    grp_t.add_argument("--tag", metavar="REF")
+    grp_t.add_argument("--trust-clone", action="store_true")
+
     if not argv:
         argv = ["status"]
     args = parser.parse_args(argv)
@@ -946,6 +1003,8 @@ def main(argv) -> int:
         return cmd_status(args)
     if args.subcommand == "sync":
         return cmd_sync(args)
+    if args.subcommand == "tune":
+        return cmd_tune(args)
     parser.print_help(sys.stderr)
     return 2
 

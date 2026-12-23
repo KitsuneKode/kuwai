@@ -13,19 +13,21 @@ INSTALL = TUNE / "install"
 KMS = TUNE / "etc/mkinitcpio.conf.d/90-kuwai-kms.conf"
 STATS = TUNE / "usr/lib/systemd/system-sleep/kuwai-sleep-stats"
 REBIND = TUNE / "usr/local/lib/kuwai/nvidia-rtd3-rebind"
-PARTS = ["sysctl", "thp", "zram", "oomd", "logind", "resolved", "initramfs", "wait-online", "sleep-stats",
+PARTS = ["sysctl", "thp", "mglru", "zram", "oomd", "logind", "resolved", "initramfs", "wait-online", "sleep-stats",
          "power", "thermald", "nvidia-rtd3", "cpuidle", "nvme", "session", "zswap", "audio-rt", "wifi-latency",
-         "shutdown", "journal", "hibernate", "session-noswap"]
+         "shutdown", "journal", "hibernate", "session-noswap", "agent-limits"]
 FILES = {
     "sysctl": ["etc/sysctl.d/90-kuwai-power.conf", "etc/modules-load.d/90-kuwai-bbr.conf"],
     "thp": ["etc/tmpfiles.d/kuwai-thp.conf"],
+    "mglru": ["etc/tmpfiles.d/kuwai-mglru.conf"],
     "zram": ["etc/systemd/zram-generator.conf.d/90-kuwai.conf"],
     "oomd": ["etc/systemd/oomd.conf.d/10-kuwai.conf", "etc/systemd/user/app.slice.d/10-kuwai-oomd.conf"],
     "logind": ["etc/systemd/logind.conf.d/20-kuwai-inhibit-delay.conf"],
     "resolved": ["etc/systemd/resolved.conf.d/10-kuwai-no-llmnr.conf"],
     "initramfs": ["etc/mkinitcpio.conf.d/90-kuwai-kms.conf"],
     "sleep-stats": ["usr/lib/systemd/system-sleep/kuwai-sleep-stats"],
-    "nvidia-rtd3": ["etc/modprobe.d/90-kuwai-nvidia-rtd3.conf", "usr/local/lib/kuwai/nvidia-rtd3-rebind", "etc/systemd/system/kuwai-nvidia-rtd3.service"],
+    "nvidia-rtd3": ["etc/modprobe.d/90-kuwai-nvidia-rtd3.conf", "etc/udev/rules.d/80-kuwai-nvidia-pm.rules",
+                    "usr/local/lib/kuwai/nvidia-rtd3-rebind", "etc/systemd/system/kuwai-nvidia-rtd3.service"],
     "cpuidle": ["etc/tmpfiles.d/kuwai-cpuidle.conf"],
     "nvme": ["etc/udev/rules.d/60-kuwai-nvme-apst.rules"],
     "session": ["etc/systemd/user/session.slice.d/10-kuwai.conf", "etc/systemd/user/app-batch.slice.d/10-kuwai.conf",
@@ -42,6 +44,7 @@ OPTIONAL = {
               "usr/local/lib/kuwai/swappiness", "etc/systemd/system/kuwai-swappiness.service"],
     "hibernate": ["etc/systemd/sleep.conf.d/20-kuwai-hibernate.conf", "etc/systemd/logind.conf.d/30-kuwai-sleep.conf"],
     "session-noswap": ["etc/systemd/user/session.slice.d/20-kuwai-noswap.conf", "etc/systemd/user/kuwai-shell.service.d/20-kuwai-noswap.conf"],
+    "agent-limits": ["etc/systemd/user/app-t3code.slice.d/20-kuwai-limits.conf", "etc/systemd/user/app-batch.slice.d/20-kuwai-limits.conf"],
 }
 RAM_KB = 24296148
 
@@ -53,9 +56,10 @@ def machine(tmp_path, *, zram=True, oomd=True, nm=True, pipewire=True, swap_kb=1
     (fake / "proc/meminfo").write_text(f"MemTotal:       {RAM_KB} kB\nMemFree:         1000 kB\n")
     (fake / "proc/swaps").write_text("Filename\tType\tSize\tUsed\tPriority\n/dev/zram0 partition\t12148220\t0\t100\n"
                                      f"/dev/nvme1n1p7 partition\t{swap_kb}\t0\t-1\n")
-    for d in ("proc/driver/nvidia/gpus/0000:01:00.0", "sys/class/nvme/nvme0", "sys/module/zswap", "sys/devices/system/cpu/cpuidle", "sys/power"):
+    for d in ("proc/driver/nvidia/gpus/0000:01:00.0", "sys/class/nvme/nvme0", "sys/module/zswap", "sys/devices/system/cpu/cpuidle", "sys/kernel/mm/lru_gen", "sys/power"):
         (fake / d).mkdir(parents=True)
     (fake / "sys/devices/system/cpu/cpuidle/available_governors").write_text("ladder menu teo\n")
+    (fake / "sys/kernel/mm/lru_gen/min_ttl_ms").write_text("0\n")
     (fake / "sys/power/disk").write_text("[platform] shutdown reboot suspend\n")
     (fake / "etc/mkinitcpio.conf").write_text("MODULES=(i915 nvidia nvidia_modeset nvidia_uvm nvidia_drm)\nHOOKS=(base systemd autodetect kms block)\n")
     present = ["usr/lib/systemd/systemd-resolved", "usr/lib/power-profiles-daemon", "usr/bin/thermald"]
@@ -722,3 +726,35 @@ def test_agents_get_the_batch_weight_on_the_slice_where_they_meet_the_desktop():
     batch.optionxform = str
     batch.read_string((TUNE / "etc/systemd/user/app-batch.slice.d/10-kuwai.conf").read_text())
     assert ini["Slice"]["CPUWeight"] == batch["Slice"]["CPUWeight"] == "20"
+
+
+def test_mglru_and_agent_limits_and_nvidia_pm_udev_install_and_undo(tmp_path):
+    fake = machine(tmp_path)
+    done = run(fake, "--only", "mglru,agent-limits,nvidia-rtd3")
+    assert done.returncode == 0, done.stderr + done.stdout
+    mglru_text = (fake / "etc/tmpfiles.d/kuwai-mglru.conf").read_text()
+    assert "w! /sys/kernel/mm/lru_gen/min_ttl_ms - - - - 1000" in mglru_text
+    udev_text = (fake / "etc/udev/rules.d/80-kuwai-nvidia-pm.rules").read_text()
+    assert 'ATTR{vendor}=="0x10de"' in udev_text and 'ATTR{power/control}="auto"' in udev_text
+    t3 = configparser.ConfigParser(interpolation=None)
+    t3.optionxform = str
+    t3.read_string((fake / "etc/systemd/user/app-t3code.slice.d/20-kuwai-limits.conf").read_text())
+    assert t3["Slice"]["MemoryHigh"] == "70%" and t3["Slice"]["MemorySwapMax"] == "8G"
+    assert t3["Slice"]["ManagedOOMMemoryPressure"] == "kill"
+    assert run(fake, "--undo", "--only", "mglru,agent-limits,nvidia-rtd3").returncode == 0
+    for rel in (FILES["mglru"] + OPTIONAL["agent-limits"] + FILES["nvidia-rtd3"]):
+        assert not (fake / rel).exists(), rel
+
+
+def test_rtd3_sets_pci_power_control_auto_when_enabled(tmp_path):
+    proc, sysd, run_dir, bin_dir = tmp_path / "proc", tmp_path / "sys", tmp_path / "run", tmp_path / "bin"
+    gpu = proc / "driver/nvidia/gpus/0000:01:00.0"
+    gpu.mkdir(parents=True)
+    (gpu / "power").write_text("Runtime D3 status:          Enabled (fine-grained)\n")
+    ctrl = sysd / "bus/pci/devices/0000:01:00.0/power/control"
+    ctrl.parent.mkdir(parents=True)
+    ctrl.write_text("on\n")
+    env = {"PATH": os.environ["PATH"], "KUWAI_RTD3_PROC": str(proc), "KUWAI_RTD3_SYS": str(sysd),
+           "KUWAI_RTD3_RUN": str(run_dir), "KUWAI_RTD3_TIMEOUT": "5"}
+    out = subprocess.run([str(REBIND)], env=env, capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0 and ctrl.read_text().strip() == "auto"

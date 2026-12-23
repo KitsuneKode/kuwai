@@ -19,6 +19,7 @@ import "diskHealth.mjs" as DiskHealth
 import "systemstats.mjs" as Stats
 import "cardDeferral.mjs" as Defer
 import "pressure.mjs" as Pressure
+import "sessionHealth.mjs" as SessionHealth
 
 Singleton {
     id: root
@@ -65,16 +66,31 @@ Singleton {
         if (hot >= 3) out.push({ id: "temp", level: "crit", glyph: "\u{f050f}", title: "CPU at " + v.cpuTemp + "°", detail: "Running hot for 30 seconds" });
         if (batteryLow) out.push({ id: "battery", level: "crit", glyph: "\u{f008e}", title: "Battery low", detail: "Plug in soon" });
         for (const n of DiskHealth.notices(disks, v.disks)) out.push(n);
+        const healthItems = v.health ? SessionHealth.alerts(v.health) : [];
+        const hasSwapOrStall = out.some(a => a.id === "swap" || a.id === "pressure");
+        for (const h of healthItems) {
+            if (h.id === "health:swap" && hasSwapOrStall) continue;
+            out.push(h);
+        }
         if (JSON.stringify(out) !== JSON.stringify(active)) active = out;
         const now = {};
         let next = null;
         for (const a of out) {
             now[a.id] = a.level;
-            if (!a.disk && !a.quiet && shown[a.id] !== a.level && !(shown[a.id] === "crit" && a.level === "warn")) next = Defer.louder(next, a);
+            if (!a.disk && !a.health && !a.quiet && shown[a.id] !== a.level && !(shown[a.id] === "crit" && a.level === "warn")) next = Defer.louder(next, a);
         }
         if (next) say(Defer.louder(banner, Object.assign({ live: true }, next)));
         if (JSON.stringify(now) !== JSON.stringify(shown)) shown = now;
         tellDisks(out, disks);
+        if (v.health) tellHealth(healthItems);
+    }
+    function tellHealth(items) {
+        const t = SessionHealth.tell(items, healthTold);
+        if (t.say.length) {
+            if (!Moments.settled || Moments.now || Moments.card || banner) return;
+            say(t.say[0]);
+        }
+        if (JSON.stringify(t.told) !== JSON.stringify(healthTold)) { healthTold = t.told; keepHealth(); }
     }
     function tellDisks(out, list) {
         const t = DiskHealth.tell(out, list, diskTold);
@@ -166,11 +182,35 @@ Singleton {
     Connections { target: Moments; function onSettledChanged() { root.tellUpdates(); } }
     Connections { target: Notifs; function onFullscreenNowChanged() { if (!Notifs.fullscreenNow) root.tellUpdates(); } }
     function dismiss() { banner = null; }
+    Process {
+        id: unitStarter
+        onExited: { if (!healthProbe.running) healthProbe.running = true; }
+    }
+    function runBannerAction(alert, screenName, how) {
+        dismiss();
+        if (!alert) return;
+        if (alert.runUnit && SessionHealth.safeUnitName(alert.runUnit)) {
+            unitStarter.running = false;
+            unitStarter.command = ["systemctl", "--user", "start", alert.runUnit];
+            unitStarter.running = true;
+            Moments.show({ glyph: alert.glyph || SessionHealth.GLYPH_BACKUP, label: "Starting " + (alert.unitLabel || "backup"), tone: Theme.textPrimary }, 2200);
+            return;
+        }
+        if (alert.panel === "settings" && alert.settingsPage) {
+            Island.settingsPage = alert.settingsPage;
+            Island.open("settings", screenName, how, "island");
+            return;
+        }
+        Island.open(alert.panel || "system", screenName, how, "island");
+    }
 
     property int tick: 0
     property var trend: []
     property var diskTold: ({})
     property bool disksRead: false
+    property string failedUnitsRaw: ""
+    property bool healthRead: false
+    property var healthTold: ({})
     readonly property var disks: DiskHealth.shown(DiskHealth.withLive(trend, last.disks))
     readonly property var diskMounts: {
         const named = trend.map(d => d && d.mount).filter(m => typeof m === "string" && m.startsWith("/"));
@@ -193,6 +233,32 @@ Singleton {
     function keepDisks() {
         diskFile.setText(JSON.stringify({ disks: trend, told: diskTold }) + "\n");
     }
+    FileView {
+        id: healthFile
+        path: Paths.stateHome + "/kuwai/health-told.json"
+        blockLoading: true
+        printErrors: false
+        Component.onCompleted: root.takeHealth()
+    }
+    function takeHealth() {
+        let h = null;
+        try { h = JSON.parse(healthFile.text() || "null"); } catch (e) {}
+        if (h && typeof h === "object" && !Array.isArray(h)) healthTold = h;
+    }
+    function keepHealth() {
+        healthFile.setText(JSON.stringify(healthTold) + "\n");
+    }
+    Process {
+        id: healthProbe
+        command: ["systemctl", "--user", "list-units", "--failed", "--plain", "--no-legend", "--no-pager"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root.failedUnitsRaw = text;
+                root.healthRead = true;
+                meminfo.reload();
+            }
+        }
+    }
     function refreshDisks() {
         if (!trendRead.running) trendRead.running = true;
         if (!heavy.running) heavy.running = true;
@@ -205,6 +271,7 @@ Singleton {
         running: !root.paused
         onTriggered: {
             if (!trendRead.running) trendRead.running = true;
+            if (!healthProbe.running) healthProbe.running = true;
             Crashes.pollGraphics();
         }
     }
@@ -287,6 +354,7 @@ Singleton {
         v.stalled = stall.on && holderRead;
         v.quiet = stall.quiet;
         v.holder = holder;
+        if (healthRead) v.health = { failedText: failedUnitsRaw, swapTotalKiB: v.SwapTotal || 0, swapFreeKiB: v.SwapFree || 0 };
         const high = 1 - (v.MemAvailable || 0) / v.MemTotal >= 0.82;
         if (!paused && (tick % 6 === 0 || high) && !heavy.running) heavy.running = true;
         tick++;

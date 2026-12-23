@@ -81,7 +81,8 @@ Item {
         if (id.indexOf("disk") >= 0) return "hard-drives";
         if (id === "temp") return "thermometer";
         if (id === "battery") return "battery-warning";
-        if (id === "mem" || id === "swap" || id.indexOf("hog:") === 0) return "cpu";
+        if (id === "health:backup") return "clock-counter-clockwise";
+        if (id === "mem" || id === "swap" || id === "health:swap" || id.indexOf("hog:") === 0) return "cpu";
         return "warning-circle";
     }
     function alertBar(a) {
@@ -128,7 +129,8 @@ Item {
                     tone: crit ? Theme.redText : Theme.orange,
                     bar: barVal,
                     barTone: crit ? Theme.red : Theme.orange,
-                    panelTarget: a.panel || "system"
+                    panelTarget: a.panel || "system",
+                    alertObj: a
                 };
             });
         }
@@ -352,6 +354,7 @@ Item {
         else if (row.copyCalc) Live.copyCalc();
         else if (row.shelfFile) Apps.open(row.shelfFile);
         else if (row.openControls) Notifs.openControls("", "pointer", split.bar.screenName);
+        else if (row.alertObj) Alerts.runBannerAction(row.alertObj, split.bar.screenName, "pointer");
         else if (row.panelTarget) Island.open(row.panelTarget, split.bar.screenName, "pointer");
         else if (row.customName) UserCapsules.activate(row.customName);
         else if (row.stackKey) split.pillOf(row.stackKey).activate();

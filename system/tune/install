@@ -2,8 +2,8 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 ROOT=""; DRY=0; TRUST=0; MODE=install; REBUILD=1; ONLY=""; SKIP=""
-ALL="sysctl thp zram oomd logind resolved initramfs wait-online sleep-stats power thermald nvidia-rtd3 cpuidle nvme session zswap audio-rt wifi-latency shutdown journal"
-OPTIN="hibernate session-noswap"
+ALL="sysctl thp mglru zram oomd logind resolved initramfs wait-online sleep-stats power thermald nvidia-rtd3 cpuidle nvme session zswap audio-rt wifi-latency shutdown journal"
+OPTIN="hibernate session-noswap agent-limits"
 
 usage() {
     echo "usage: sudo /usr/local/lib/kuwai/current/system/tune/install [--list] [--only a,b] [--skip a,b] [--undo] [--dry-run] [--no-initramfs] [--trust-clone] [--root DIR]
@@ -11,6 +11,7 @@ usage() {
   (docs/OMARCHY-PORT.md says what each one does and why). Parts:
     sysctl       bounded writeback, BBR + FQ pacing, low-latency TCP, split-lock off, dev watchers
     thp          transparent huge pages only where a program asks (madvise, no sync compaction)
+    mglru        protect the active 1 s working set from eviction under heavy memory pressure (min_ttl_ms=1000)
     zram         compressed swap in RAM sized at RAM (zram-generator)
     oomd         systemd-oomd ends the app that makes the desktop thrash, never the session
     logind       15 s for the lock screen before sleep (kuwai-sleepguard)
@@ -32,6 +33,7 @@ usage() {
   opt-in (only with --only):
     hibernate    suspend-then-hibernate on battery, plain sleep on the charger (needs swap >= RAM)
     session-noswap  the shell and session.slice never swap, capped so a leak is ended, not pinned
+    agent-limits    cap agent and batch slices in memory and swap so swarms never starve the desktop
   --list          says which parts apply here and which are installed
   --only, --skip  a comma-separated list of the parts above
   --undo          removes what this installed (a file changed since is left, and named)
@@ -106,18 +108,20 @@ files_of() {
     case $1 in
         sysctl) echo etc/sysctl.d/90-kuwai-power.conf etc/modules-load.d/90-kuwai-bbr.conf ;;
         thp) echo etc/tmpfiles.d/kuwai-thp.conf ;;
+        mglru) echo etc/tmpfiles.d/kuwai-mglru.conf ;;
         zram) echo etc/systemd/zram-generator.conf.d/90-kuwai.conf ;;
         oomd) echo etc/systemd/oomd.conf.d/10-kuwai.conf etc/systemd/user/app.slice.d/10-kuwai-oomd.conf ;;
         logind) echo etc/systemd/logind.conf.d/20-kuwai-inhibit-delay.conf ;;
         resolved) echo etc/systemd/resolved.conf.d/10-kuwai-no-llmnr.conf ;;
         initramfs) echo etc/mkinitcpio.conf.d/90-kuwai-kms.conf ;;
         sleep-stats) echo usr/lib/systemd/system-sleep/kuwai-sleep-stats ;;
-        nvidia-rtd3) echo etc/modprobe.d/90-kuwai-nvidia-rtd3.conf usr/local/lib/kuwai/nvidia-rtd3-rebind etc/systemd/system/kuwai-nvidia-rtd3.service ;;
+        nvidia-rtd3) echo etc/modprobe.d/90-kuwai-nvidia-rtd3.conf etc/udev/rules.d/80-kuwai-nvidia-pm.rules usr/local/lib/kuwai/nvidia-rtd3-rebind etc/systemd/system/kuwai-nvidia-rtd3.service ;;
         cpuidle) echo etc/tmpfiles.d/kuwai-cpuidle.conf ;;
         nvme) echo etc/udev/rules.d/60-kuwai-nvme-apst.rules ;;
         session) echo etc/systemd/user/session.slice.d/10-kuwai.conf etc/systemd/user/app-batch.slice.d/10-kuwai.conf etc/systemd/user/app-t3code.slice.d/10-kuwai.conf etc/systemd/user/voxtype.service.d/10-kuwai-session.conf etc/systemd/system/session-.scope.d/10-kuwai.conf etc/systemd/system/user-.slice.d/10-kuwai.conf etc/systemd/system/user@.service.d/10-kuwai-memory.conf ;;
         zswap) echo etc/systemd/zram-generator.conf.d/95-kuwai-zswap.conf etc/tmpfiles.d/kuwai-zswap.conf etc/sysctl.d/95-kuwai-zswap.conf usr/local/lib/kuwai/swappiness etc/systemd/system/kuwai-swappiness.service ;;
         session-noswap) echo etc/systemd/user/session.slice.d/20-kuwai-noswap.conf etc/systemd/user/kuwai-shell.service.d/20-kuwai-noswap.conf ;;
+        agent-limits) echo etc/systemd/user/app-t3code.slice.d/20-kuwai-limits.conf etc/systemd/user/app-batch.slice.d/20-kuwai-limits.conf ;;
         audio-rt) echo etc/pipewire/client.conf.d/50-kuwai-rtkit.conf etc/pipewire/jack.conf.d/50-kuwai-rtkit.conf ;;
         wifi-latency) echo etc/NetworkManager/conf.d/60-kuwai-wifi-powersave.conf ;;
         shutdown) echo etc/systemd/system.conf.d/10-kuwai-shutdown.conf etc/systemd/user.conf.d/10-kuwai-shutdown.conf ;;
@@ -146,6 +150,7 @@ swap_holds_ram() {
 applies() {
     case $1 in
         zram) [ -e "$ROOT/usr/lib/systemd/system-generators/zram-generator" ] ;;
+        mglru) [ -e "$ROOT/sys/kernel/mm/lru_gen/min_ttl_ms" ] ;;
         oomd) [ -e "$ROOT/usr/lib/systemd/systemd-oomd" ] ;;
         resolved) [ -e "$ROOT/usr/lib/systemd/systemd-resolved" ] ;;
         initramfs) [ -e "$ROOT/etc/mkinitcpio.conf" ] ;;
@@ -412,10 +417,11 @@ if [ $MODE = undo ]; then
         done
         [ $had = 1 ] || continue
         case $p in
-            initramfs|nvidia-rtd3) rebuild ;;
+            initramfs) rebuild ;;
+            nvidia-rtd3) live udevadm control --reload || true; rebuild ;;
             logind|hibernate) live systemctl reload systemd-logind || say "logind: back as it was at the next boot" ;;
             nvme) live udevadm control --reload || true ;;
-            session|session-noswap|shutdown|zswap) live systemctl daemon-reload || true ;;
+            session|session-noswap|agent-limits|shutdown|zswap) live systemctl daemon-reload || true ;;
             resolved) live systemctl try-reload-or-restart systemd-resolved || true ;;
             wifi-latency) live systemctl reload NetworkManager || true ;;
             journal) live systemctl try-reload-or-restart systemd-journald || true ;;
@@ -446,6 +452,7 @@ for p in $ALL $OPTIN; do
             live modprobe sch_fq 2>/dev/null || true
             live /usr/lib/systemd/systemd-sysctl "$ROOT/etc/sysctl.d/90-kuwai-power.conf" ;;
         thp) live systemd-tmpfiles --create --boot "$ROOT/etc/tmpfiles.d/kuwai-thp.conf" ;;
+        mglru) live systemd-tmpfiles --create --boot "$ROOT/etc/tmpfiles.d/kuwai-mglru.conf" ;;
         zram) later+=("zram: the next boot sizes zram at RAM (a device in use isn't resized)") ;;
         oomd)
             if [ $LIVE = 1 ] && ! systemctl -q is-enabled systemd-oomd.service 2>/dev/null; then
@@ -470,6 +477,7 @@ for p in $ALL $OPTIN; do
             later+=("power: Fn+Q, Settings and the CPU now share one profile (powerprofilesctl)") ;;
         thermald) svc enable thermald.service ;;
         nvidia-rtd3)
+            live udevadm control --reload
             live systemctl daemon-reload
             svc enable kuwai-nvidia-rtd3.service later
             rebuild
@@ -489,6 +497,8 @@ for p in $ALL $OPTIN; do
             later+=("zswap: from the next boot zswap compresses in front of the disk swap and zram is gone; cat /run/kuwai/swappiness says which value the swap layer got") ;;
         session-noswap)
             later+=("session-noswap: run 'systemctl --user daemon-reload'; then 'systemctl --user show session.slice kuwai-shell.service -p MemorySwapMax -p MemoryHigh -p MemoryMax' shows the limits") ;;
+        agent-limits)
+            later+=("agent-limits: run 'systemctl --user daemon-reload'; agent and batch slices now cap memory and swap") ;;
         audio-rt)
             later+=("audio-rt: PipeWire and JACK clients read it when they next start") ;;
         wifi-latency)

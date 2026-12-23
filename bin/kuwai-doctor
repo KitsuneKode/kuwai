@@ -113,8 +113,16 @@ def stack():
             fix = "kuwai dictation restart"
         elif message.startswith("memory is short"):
             fix = "Close the app that holds the most: kuwai dev shows what is waiting"
+        elif message.startswith("a backup stopped:"):
+            name = "backup"
+            first = message.partition(":")[2].split(",")[0].strip()
+            fix = f"systemctl --user start {first}" if first.endswith(".service") else "systemctl --user --failed"
+        elif " user service" in message and " failed:" in message:
+            name = "user-units"
+            fix = "systemctl --user --failed"
         elif message.startswith("swap"):
-            fix = "free -h"
+            name = "swap"
+            fix = "Close idle apps or check free -h"
         yield check(name, level, message, fix)
 
 
@@ -328,6 +336,7 @@ def support_report(args):
     checks = []
     known = set(("distro hyprland quickshell pipewire tesseract pipewire.service xdg-desktop-portal.service "
                  "xdg-desktop-portal-hyprland.service reaper-overlay kirx-mcp shuush kura greeter stack qt "
+                 "backup user-units swap "
                  "config notifications notify-send kuwai-notify focus shell limits compile kuwai-feeds.service "
                  "kuwai-clipboard.service zapzap channel channel-integrity ssh-agent "
                  "graphics-card disk-health cpu-heat firmware disk-encryption secure-boot tpm "

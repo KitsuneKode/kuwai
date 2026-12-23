@@ -153,6 +153,7 @@
     "shell/services/wellbeing.mjs",
     "shell/services/sections.mjs",
     "shell/services/security.mjs",
+    "shell/services/sessionHealth.mjs",
     "shell/services/symbols.mjs",
     "shell/services/shortcutMeta.mjs",
     "shell/services/tileMarks.mjs",

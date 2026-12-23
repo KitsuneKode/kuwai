@@ -441,3 +441,50 @@ def test_status_rejects_unexpected_owner_and_group(tmp_path, monkeypatch):
             patch.setattr(os, method, lambda: wrong)
             piece = inspect({})
             assert not piece["metadata_ok"] and piece["drifted"] and piece["security_issues"]
+
+
+def test_system_tune_previews_applies_with_one_prompt_and_undoes(tmp_path):
+    repo, _, _ = make_stable_repo(tmp_path)
+    shutil.copytree(ROOT / "system/tune", repo / "system/tune")
+    shutil.copy(ROOT / "system/release.sh", repo / "system/release.sh")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-qm", "add tune")
+
+    sysroot = tmp_path / "sysroot"
+    (sysroot / "sys/kernel/mm/lru_gen").mkdir(parents=True)
+    (sysroot / "sys/kernel/mm/lru_gen/min_ttl_ms").write_text("0\n")
+
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    pkexec_count = tmp_path / "pkexec.count"
+    make_stub(tools / "pkexec", f'echo call >> "{pkexec_count}"\nexec "$@"')
+    make_stub(tools / "systemctl", "exit 0")
+    make_stub(tools / "sudo", "exit 99")
+
+    env = {
+        "PATH": f"{tools}:/usr/bin:/bin",
+        "HOME": str(tmp_path / "home"),
+        "KUWAI_STABLE_DIR": str(repo),
+        "KUWAI_SYSROOT": str(sysroot),
+        "WAYLAND_DISPLAY": "wayland-1",
+    }
+    listed = run_kuwai(["system", "tune", "--stable", "--list"], env=env)
+    assert listed.returncode == 0 and "mglru" in listed.stdout
+    assert not pkexec_count.exists()
+
+    dry = run_kuwai(["system", "tune", "--stable", "--dry-run", "--only", "mglru,agent-limits"], env=env)
+    assert dry.returncode == 0 and "would: install" in dry.stdout
+    assert not pkexec_count.exists() and not (sysroot / "etc/tmpfiles.d/kuwai-mglru.conf").exists()
+
+    applied = run_kuwai(["system", "tune", "--stable", "--only", "mglru,agent-limits"], env=env)
+    assert applied.returncode == 0, applied.stderr + applied.stdout
+    assert "would: install" in applied.stdout
+    assert (sysroot / "etc/tmpfiles.d/kuwai-mglru.conf").is_file()
+    assert (sysroot / "etc/systemd/user/app-t3code.slice.d/20-kuwai-limits.conf").is_file()
+    assert len(pkexec_count.read_text().splitlines()) == 1
+
+    undone = run_kuwai(["system", "tune", "--stable", "--undo", "--only", "mglru,agent-limits"], env=env)
+    assert undone.returncode == 0, undone.stderr + undone.stdout
+    assert not (sysroot / "etc/tmpfiles.d/kuwai-mglru.conf").exists()
+    assert not (sysroot / "etc/systemd/user/app-t3code.slice.d/20-kuwai-limits.conf").exists()
+    assert len(pkexec_count.read_text().splitlines()) == 2
