@@ -10,46 +10,57 @@
         "island"
       ],
       "maxLength": 512,
-      "section": "bar",
+      "section": "island",
       "label": "bar",
       "detail": "",
       "group": "",
       "searchTerms": "bar",
       "requires": [],
-      "restartScope": "bar"
+      "restartScope": "bar",
+      "hidden": true
     },
     {
       "key": "clock24",
       "type": "boolean",
       "default": true,
-      "section": "clock",
+      "section": "time",
       "label": "24-hour time",
       "detail": "",
-      "group": "",
+      "group": "Clock",
       "searchTerms": "24-hour time   ",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "asks": [
+        "am pm",
+        "12 hour clock",
+        "24 hour clock",
+        "military time",
+        "12 hour"
+      ]
     },
     {
       "key": "showSeconds",
       "type": "boolean",
       "default": false,
-      "section": "clock",
+      "section": "time",
       "label": "Show seconds",
       "detail": "The clock wakes every second instead of every five",
-      "group": "",
+      "group": "Clock",
       "searchTerms": "show seconds the clock wakes every second instead of every five  ",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "asks": [
+        "seconds on the clock"
+      ]
     },
     {
       "key": "restWorkspaces",
       "type": "boolean",
       "default": true,
-      "section": "bar",
+      "section": "island",
       "label": "Workspaces at rest",
       "detail": "Capsules beside the clock",
-      "group": "",
+      "group": "At rest",
       "searchTerms": "workspaces at rest capsules beside the clock  ",
       "requires": [],
       "restartScope": "live"
@@ -58,19 +69,24 @@
       "key": "restStatus",
       "type": "boolean",
       "default": true,
-      "section": "bar",
+      "section": "island",
       "label": "Signal and battery at rest",
       "detail": "",
-      "group": "",
+      "group": "At rest",
       "searchTerms": "signal and battery at rest   ",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "asks": [
+        "show battery in the bar",
+        "battery percentage",
+        "show wifi in the bar"
+      ]
     },
     {
       "key": "hoverMedia",
       "type": "boolean",
       "default": true,
-      "section": "bar",
+      "section": "island",
       "label": "Now playing",
       "detail": "The media card under the clock",
       "group": "On hover",
@@ -84,13 +100,17 @@
       "default": 220,
       "min": 0,
       "max": 5000,
-      "section": "bar",
+      "section": "island",
       "label": "Hover delay",
       "detail": "How long the pointer rests before the island grows",
       "group": "On hover",
       "searchTerms": "hover delay how long the pointer rests before the island grows  on hover",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "asks": [
+        "island opens too fast",
+        "island opens too soon"
+      ]
     },
     {
       "key": "hoverView",
@@ -101,7 +121,7 @@
         "full"
       ],
       "maxLength": 512,
-      "section": "bar",
+      "section": "island",
       "label": "Hover shows",
       "detail": "",
       "group": "On hover",
@@ -113,10 +133,10 @@
       "key": "islandSplit",
       "type": "boolean",
       "default": true,
-      "section": "bar",
+      "section": "island",
       "label": "Separate pills",
       "detail": "Agents, T3 and system news float in small capsules either side of the island, and music steps into one while something else has it",
-      "group": "",
+      "group": "Beside the island",
       "searchTerms": "separate pills agents, t3 and system news float in small capsules either side of the island, and music steps into one while something else has it  ",
       "requires": [],
       "restartScope": "live"
@@ -125,12 +145,16 @@
       "key": "pillRotation",
       "type": "string",
       "default": "changes",
-      "enum": ["manual", "changes", "always"],
+      "enum": [
+        "manual",
+        "changes",
+        "always"
+      ],
       "maxLength": 12,
-      "section": "bar",
+      "section": "island",
       "label": "Cycle stacked pills",
       "detail": "Show new activity once, keep cycling or switch by hand.",
-      "group": "",
+      "group": "Beside the island",
       "searchTerms": "cycle stacked pills rotate carousel live activities",
       "requires": [],
       "restartScope": "live"
@@ -139,10 +163,10 @@
       "key": "quietPills",
       "type": "boolean",
       "default": true,
-      "section": "bar",
+      "section": "island",
       "label": "Group background activity",
       "detail": "One pill per side. Hover to see the list or scroll to switch.",
-      "group": "",
+      "group": "Beside the island",
       "searchTerms": "group background activity one pill per side. hover to see the list or scroll to switch.",
       "requires": [],
       "restartScope": "live"
@@ -153,13 +177,17 @@
       "default": 5,
       "min": 1,
       "max": 30,
-      "section": "bar",
+      "section": "island",
       "label": "Workspaces shown",
       "detail": "At least this many; more appear as they fill",
-      "group": "",
+      "group": "At rest",
       "searchTerms": "workspaces shown at least this many; more appear as they fill  ",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "asks": [
+        "how many workspaces",
+        "number of workspaces"
+      ]
     },
     {
       "key": "notifKeepSeenHours",
@@ -173,7 +201,11 @@
       "group": "",
       "searchTerms": "keep seen notifications how long dismissed-but-unread rows stay in the center centre 6 h 1 day 3 days never until cleared ",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "asks": [
+        "delete old notifications",
+        "clear old notifications"
+      ]
     },
     {
       "key": "islandStyle",
@@ -184,19 +216,23 @@
         "floating"
       ],
       "maxLength": 512,
-      "section": "bar",
+      "section": "island",
       "label": "Shape",
       "detail": "A floating island, or a notch hanging from the top edge",
-      "group": "",
+      "group": "At rest",
       "searchTerms": "shape a floating island, or a notch hanging from the top edge island notch ",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "asks": [
+        "notch or island",
+        "hide the notch"
+      ]
     },
     {
       "key": "restWeather",
       "type": "boolean",
       "default": true,
-      "section": "bar",
+      "section": "island",
       "label": "Weather",
       "detail": "In the island, for ",
       "group": "On hover",
@@ -209,25 +245,33 @@
       "type": "string",
       "default": "",
       "maxLength": 512,
-      "section": "bar",
-      "label": "weatherLocation",
-      "detail": "",
-      "group": "",
+      "section": "island",
+      "label": "Weather for",
+      "detail": "A town or city; empty finds it from your connection",
+      "group": "On hover",
       "searchTerms": "weatherLocation",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "asks": [
+        "wrong city",
+        "weather location",
+        "change weather city"
+      ]
     },
     {
       "key": "restMedia",
       "type": "boolean",
       "default": true,
-      "section": "bar",
+      "section": "island",
       "label": "Music at rest",
       "detail": "Tiny art and bars beside the island while something plays",
-      "group": "",
+      "group": "At rest",
       "searchTerms": "music at rest tiny art and bars beside the island while something plays  ",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "asks": [
+        "show music in the bar"
+      ]
     },
     {
       "key": "launcherPins",
@@ -236,10 +280,10 @@
       "items": "string",
       "maxItems": 8,
       "maxLength": 512,
-      "section": "keyboard",
-      "label": "Pinned launcher apps",
-      "detail": "Use Actions on an application to pin or unpin it",
-      "group": "",
+      "section": "launcher",
+      "label": "Pinned apps",
+      "detail": "Pin or unpin an app from its Actions in the launcher",
+      "group": "Launcher",
       "searchTerms": "launcher pins",
       "requires": [],
       "restartScope": "live"
@@ -251,10 +295,10 @@
       "items": "string",
       "maxItems": 100,
       "maxLength": 512,
-      "section": "keyboard",
-      "label": "Launcher aliases",
-      "detail": "Use Actions on a launcher result to give it a short name",
-      "group": "",
+      "section": "launcher",
+      "label": "Short names",
+      "detail": "Give a result a short name from its Actions in the launcher",
+      "group": "Launcher",
       "searchTerms": "launcher alias short name",
       "requires": [],
       "restartScope": "live"
@@ -272,7 +316,8 @@
       "group": "",
       "searchTerms": "favoriteThemes",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "hidden": true
     },
     {
       "key": "updatesAutoRoutine",
@@ -298,7 +343,10 @@
       "group": "Checking",
       "searchTerms": "check every  hour never 1 h 3 h 12 h checking",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "asks": [
+        "check for updates"
+      ]
     },
     {
       "key": "updatesFlatpak",
@@ -340,13 +388,16 @@
       "key": "clipPinsFirst",
       "type": "boolean",
       "default": false,
-      "section": "clipboard",
+      "section": "launcher",
       "label": "Pinned first",
       "detail": "Off: pins sit in their place by time, with a pin. Type @pin to see only them.",
-      "group": "Order",
+      "group": "Clipboard",
       "searchTerms": "pinned first off: pins sit in their place by time, with a pin. type @pin to see only them.  order",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "asks": [
+        "pinned clips first"
+      ]
     },
     {
       "key": "islandRest",
@@ -358,25 +409,27 @@
         "auto"
       ],
       "maxLength": 512,
-      "section": "bar",
+      "section": "island",
       "label": "islandRest",
       "detail": "",
       "group": "",
       "searchTerms": "islandRest",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "hidden": true
     },
     {
       "key": "islandTucked",
       "type": "boolean",
       "default": false,
-      "section": "bar",
+      "section": "island",
       "label": "islandTucked",
       "detail": "",
       "group": "",
       "searchTerms": "islandTucked",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "hidden": true
     },
     {
       "key": "islandScreens",
@@ -408,7 +461,11 @@
       "group": "",
       "searchTerms": "show the screensaver  with caffeine always off lock screen ",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "asks": [
+        "turn off the screensaver",
+        "screensaver"
+      ]
     },
     {
       "key": "screensaverMins",
@@ -417,7 +474,7 @@
       "min": 1,
       "max": 1440,
       "section": "saver",
-      "label": "After",
+      "label": "Start after",
       "detail": "",
       "group": "",
       "searchTerms": "after screensaver 1 min 3 min 5 min 10 min",
@@ -439,7 +496,7 @@
       ],
       "maxLength": 512,
       "section": "saver",
-      "label": "Look",
+      "label": "Screensaver look",
       "detail": "",
       "group": "",
       "searchTerms": "look  dusk borealis aurora northern lights night live still photos photo shuffle slideshow wallpapers flow gradient drift shader ",
@@ -457,7 +514,8 @@
       "group": "",
       "searchTerms": "jackMicName",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "hidden": true
     },
     {
       "key": "screensaverClip",
@@ -469,7 +527,9 @@
       "detail": "Files in ~/.local/share/kuwai-data/screensavers",
       "group": "",
       "searchTerms": "film files in ~/.local/share/kuwai-data/screensavers smoke aurora stars ",
-      "requires": [],
+      "requires": [
+        "screensaverStyle"
+      ],
       "restartScope": "live"
     },
     {
@@ -483,7 +543,9 @@
       "detail": "How long each picture stays before the next fades in",
       "group": "",
       "searchTerms": "change photo every minutes 1 min 5 min 15 min 30 min slideshow shuffle",
-      "requires": [],
+      "requires": [
+        "screensaverStyle"
+      ],
       "restartScope": "live"
     },
     {
@@ -496,7 +558,9 @@
       "detail": "A folder of pictures; empty is your theme's wallpapers",
       "group": "",
       "searchTerms": "photos from folder pictures directory wallpapers slideshow",
-      "requires": [],
+      "requires": [
+        "screensaverStyle"
+      ],
       "restartScope": "live"
     },
     {
@@ -522,7 +586,7 @@
       ],
       "maxLength": 512,
       "section": "saver",
-      "label": "Next event",
+      "label": "Next event on the screensaver",
       "detail": "Your next event in the coming day, under the clock. Over the lock its name follows Message privacy",
       "group": "",
       "searchTerms": "next event calendar meeting title name time only privacy screensaver",
@@ -539,13 +603,16 @@
         "crisp"
       ],
       "maxLength": 512,
-      "section": "saver",
-      "label": "Lock clock colour",
-      "detail": "Auto tints it from your wallpaper, Theme from your accent, Crisp is plain white or ink; each stays readable on any wallpaper",
-      "group": "",
+      "section": "lock",
+      "label": "Clock color",
+      "detail": "Auto tints it from your wallpaper, Theme from your accent, Crisp is warm white",
+      "group": "Clock",
       "searchTerms": "lock screen clock colour color tint ink accent theme wallpaper auto crisp white contrast login greeter",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "asks": [
+        "lock screen clock color"
+      ]
     },
     {
       "key": "lockFace",
@@ -560,13 +627,20 @@
         "night"
       ],
       "maxLength": 512,
-      "section": "saver",
+      "section": "lock",
       "label": "Lock screen face",
       "detail": "How the lock screen looks: Quiet, Behind, Day, Listening, Poster or Night",
-      "group": "",
+      "group": "Face",
       "searchTerms": "lock screen face layout style look big clock agenda music minimal always on night poster depth subject behind",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "asks": [
+        "lock screen look",
+        "lock screen style",
+        "lock screen",
+        "change the lock screen",
+        "customize lock screen"
+      ]
     },
     {
       "key": "lockFaceLook",
@@ -574,13 +648,14 @@
       "default": [],
       "maxItems": 96,
       "maxLength": 64,
-      "section": "saver",
+      "section": "lock",
       "label": "Lock screen details",
       "detail": "Clock style, weight, size and position, the picture, and what else the face shows",
       "group": "",
       "searchTerms": "lock screen clock font weight size position blur dim date weather battery music event notifications count messages",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "hidden": true
     },
     {
       "key": "lockSaverMins",
@@ -588,10 +663,10 @@
       "default": 5,
       "min": 0,
       "max": 120,
-      "section": "saver",
-      "label": "On the lock screen",
-      "detail": "",
-      "group": "",
+      "section": "lock",
+      "label": "Screensaver over the lock",
+      "detail": "After this long untouched",
+      "group": "When it locks",
       "searchTerms": "on the lock screen screensaver over the lock after locked 2 min 5 min 10 min 30 min never",
       "requires": [],
       "restartScope": "live"
@@ -621,7 +696,7 @@
       ],
       "maxLength": 512,
       "section": "saver",
-      "label": "On battery",
+      "label": "Screensaver on battery",
       "detail": "Still: your wallpaper without motion, the cheapest look. Off: the screens dim, then turn off",
       "group": "",
       "searchTerms": "on battery screensaver still same off power saving cheap battery look",
@@ -640,7 +715,7 @@
       "section": "power",
       "label": "Who handles idle",
       "detail": "",
-      "group": "",
+      "group": "Idle",
       "searchTerms": "who handles idle  shell hypridle ",
       "requires": [],
       "restartScope": "live"
@@ -652,7 +727,7 @@
       "section": "power",
       "label": "Turn screens off on idle",
       "detail": "Pause both screen-off timers without changing their durations",
-      "group": "",
+      "group": "Idle",
       "searchTerms": "screen display off dpms battery power",
       "requires": [],
       "restartScope": "live"
@@ -683,7 +758,14 @@
       "group": "On power",
       "searchTerms": "lock   on power",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "asks": [
+        "lock after",
+        "lock automatically",
+        "auto lock",
+        "stop locking",
+        "locks too soon"
+      ]
     },
     {
       "key": "idleOffAc",
@@ -697,7 +779,14 @@
       "group": "On power",
       "searchTerms": "screen off   on power lock screen display dpms ",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "asks": [
+        "screen turns off",
+        "screen off time",
+        "turn off the screen",
+        "screen turns off",
+        "screen goes black"
+      ]
     },
     {
       "key": "idleSleepAc",
@@ -711,7 +800,15 @@
       "group": "On power",
       "searchTerms": "sleep   on power",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "asks": [
+        "stop sleeping",
+        "keep from sleeping",
+        "go to sleep",
+        "stop sleeping",
+        "laptop sleeping",
+        "computer sleeps"
+      ]
     },
     {
       "key": "idleDimBattery",
@@ -796,7 +893,9 @@
       "detail": "On power with the external screen",
       "group": "Performance",
       "searchTerms": "docked external monitor screen power mode performance balanced power saver",
-      "requires": [],
+      "requires": [
+        "powerAuto"
+      ],
       "restartScope": "live"
     },
     {
@@ -814,7 +913,9 @@
       "detail": "On power, laptop screen only",
       "group": "Performance",
       "searchTerms": "plugged in charger ac power mode balanced performance power saver",
-      "requires": [],
+      "requires": [
+        "powerAuto"
+      ],
       "restartScope": "live"
     },
     {
@@ -832,7 +933,9 @@
       "detail": "Unplugged",
       "group": "Performance",
       "searchTerms": "battery unplugged power saver mode quiet",
-      "requires": [],
+      "requires": [
+        "powerAuto"
+      ],
       "restartScope": "live"
     },
     {
@@ -842,10 +945,13 @@
       "section": "power",
       "label": "Don't sleep while music plays",
       "detail": "",
-      "group": "",
+      "group": "Staying awake",
       "searchTerms": "don't sleep while music plays   ",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "asks": [
+        "sleep while music plays"
+      ]
     },
     {
       "key": "idleScreensWhileWork",
@@ -854,7 +960,7 @@
       "section": "power",
       "label": "Keep screens on while work runs",
       "detail": "",
-      "group": "",
+      "group": "Staying awake",
       "searchTerms": "keep screens on while work runs agents t3 updates screen off dpms monitor",
       "requires": [],
       "restartScope": "live"
@@ -863,12 +969,17 @@
       "key": "idleJobHold",
       "type": "string",
       "default": "manual",
-      "enum": ["manual", "tests", "work", "awake"],
+      "enum": [
+        "manual",
+        "tests",
+        "work",
+        "awake"
+      ],
       "maxLength": 12,
       "section": "power",
       "label": "Pause automatic lock",
       "detail": "While selected jobs run, up to two hours. Manual lock always ends the hold. Or lock as usual and only keep the computer awake.",
-      "group": "",
+      "group": "Staying awake",
       "searchTerms": "automatic lock while working test rehearsal release agents updates caffeine stay awake lock normally keep computer awake",
       "requires": [],
       "restartScope": "live"
@@ -884,23 +995,30 @@
       ],
       "maxLength": 512,
       "section": "power",
-      "label": "Keep awake",
+      "label": "Caffeine turns on",
       "detail": "",
-      "group": "",
+      "group": "Caffeine",
       "searchTerms": "keep awake caffeine at login startup while work runs agents updates manual",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "asks": [
+        "keep awake",
+        "stay awake"
+      ]
     },
     {
       "key": "caffeineEffect",
       "type": "string",
       "default": "awake",
-      "enum": ["awake", "displays"],
+      "enum": [
+        "awake",
+        "displays"
+      ],
       "maxLength": 512,
       "section": "power",
       "label": "Caffeine keeps on",
       "detail": "Automatic locking stays on",
-      "group": "",
+      "group": "Caffeine",
       "searchTerms": "caffeine sleep displays dim lock keep awake presentation",
       "requires": [],
       "restartScope": "live"
@@ -918,7 +1036,7 @@
       "section": "power",
       "label": "Caffeine lasts",
       "detail": "",
-      "group": "",
+      "group": "Caffeine",
       "searchTerms": "caffeine lasts duration one hour until off while charging keep awake timer",
       "requires": [],
       "restartScope": "live"
@@ -930,7 +1048,7 @@
       "section": "power",
       "label": "Keep Caffeine across restarts",
       "detail": "Remember whether Caffeine was on after you log out or restart",
-      "group": "",
+      "group": "Caffeine",
       "searchTerms": "caffeine persist reboot restart session remember keep awake",
       "requires": [],
       "restartScope": "live"
@@ -944,7 +1062,7 @@
       "section": "power",
       "label": "When kept awake, lock after",
       "detail": "With a fullscreen window or an app keeping things awake, it still locks after this long with no input. Never with Caffeine, in a call or while a film plays",
-      "group": "",
+      "group": "Staying awake",
       "searchTerms": "lock anyway after long away walk away security fullscreen app hour",
       "requires": [],
       "restartScope": "live"
@@ -959,7 +1077,7 @@
       "section": "power",
       "label": "Keep awake when active",
       "detail": "While one of these apps is on a screen you can see, nothing dims, fades or locks until lock anyway",
-      "group": "",
+      "group": "Keep awake when active",
       "searchTerms": "keep awake when active allowlist allow list app window class inhibit idle hold stay awake",
       "requires": [],
       "restartScope": "live"
@@ -974,7 +1092,7 @@
       "section": "power",
       "label": "Ignore idle blocks from",
       "detail": "These apps can't keep the screen awake by asking or by going fullscreen",
-      "group": "",
+      "group": "Ignore idle blocks",
       "searchTerms": "ignore idle blocks denylist deny list block app inhibit fullscreen dashboard screensaver lock buggy noisy",
       "requires": [],
       "restartScope": "live"
@@ -989,7 +1107,11 @@
       "group": "Seeing",
       "searchTerms": "increase contrast secondary text brighter, edges stronger, the glass nearly opaque (less of what's behind shows through)  seeing",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "asks": [
+        "hard to read",
+        "easier to read"
+      ]
     },
     {
       "key": "reduceTransparency",
@@ -1001,7 +1123,13 @@
       "group": "Seeing",
       "searchTerms": "reduce transparency make glass surfaces opaque",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "asks": [
+        "turn off blur",
+        "no blur",
+        "less transparent",
+        "solid background"
+      ]
     },
     {
       "key": "largerTargets",
@@ -1025,7 +1153,10 @@
       "group": "Seeing",
       "searchTerms": "magnify keyboard focus show a larger copy of the focused control",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "asks": [
+        "magnifier"
+      ]
     },
     {
       "key": "holdDuration",
@@ -1039,7 +1170,10 @@
       "group": "Seeing",
       "searchTerms": "hold duration time to hold a button to confirm an action",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "asks": [
+        "long press"
+      ]
     },
     {
       "key": "textScale",
@@ -1053,7 +1187,14 @@
       "group": "Seeing",
       "searchTerms": "text size every label in the shell; rows grow with it 100 % 110 % 120 % 150 % 200 % seeing",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "asks": [
+        "make text bigger",
+        "bigger text",
+        "larger text",
+        "text too small",
+        "font size"
+      ]
     },
     {
       "key": "appearance",
@@ -1071,7 +1212,13 @@
       "group": "Look",
       "searchTerms": "appearance dark light mode auto automatic follow time of day sunrise sunset theme bright white black",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "asks": [
+        "dark mode",
+        "light mode",
+        "night mode",
+        "dark theme"
+      ]
     },
     {
       "key": "fontProfile",
@@ -1087,12 +1234,15 @@
       ],
       "maxLength": 512,
       "section": "appearance",
-      "label": "UI font",
+      "label": "Font",
       "detail": "Interface typeface; automatic uses installed Apple fonts or the bundled Geist",
       "group": "Typography",
       "searchTerms": "ui font interface typeface; automatic uses installed apple fonts or the bundled geist sf rounded geist inter system typography",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "asks": [
+        "change the font"
+      ]
     },
     {
       "key": "screenTextRendering",
@@ -1106,13 +1256,18 @@
       "group": "",
       "searchTerms": "per monitor screen text smoothing adaptive font hinting",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "hidden": true
     },
     {
       "key": "textRendering",
       "type": "string",
       "default": "adaptive",
-      "enum": ["standard", "adaptive", "smooth"],
+      "enum": [
+        "standard",
+        "adaptive",
+        "smooth"
+      ],
       "maxLength": 16,
       "section": "appearance",
       "label": "Text rendering",
@@ -1134,7 +1289,7 @@
       ],
       "maxLength": 512,
       "section": "appearance",
-      "label": "Clock face",
+      "label": "Clock numerals",
       "detail": "The numerals in the island clock",
       "group": "Typography",
       "searchTerms": "clock face the numerals in the island clock sf rounded geist sf display typography",
@@ -1162,7 +1317,11 @@
       "group": "Typography",
       "searchTerms": "mono font fixed-width text in code paths and logs sf mono geist monolisa dank mono jetbrains maple iosevka typography",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "asks": [
+        "terminal font",
+        "code font"
+      ]
     },
     {
       "key": "appsUseKuwaiFonts",
@@ -1180,7 +1339,10 @@
       "key": "appsFontRendering",
       "type": "string",
       "default": "preserve",
-      "enum": ["preserve", "grayscale-slight"],
+      "enum": [
+        "preserve",
+        "grayscale-slight"
+      ],
       "maxLength": 32,
       "section": "appearance",
       "label": "App font smoothing",
@@ -1194,10 +1356,10 @@
       "key": "screenDim",
       "type": "boolean",
       "default": false,
-      "section": "appearance",
-      "label": "Dim the screen",
+      "section": "displays",
+      "label": "Dim below the backlight",
       "detail": "Lowers the screen below its dimmest backlight, never under 55 %, so a bright page at night doesn't flash",
-      "group": "Screen",
+      "group": "Brightness",
       "searchTerms": "dim the screen lowers the screen below its dimmest backlight, never under 55 %, so a bright page at night doesn't flash screen night gamma flashbang dark dimmer",
       "requires": [],
       "restartScope": "live"
@@ -1208,12 +1370,14 @@
       "default": 75,
       "min": 55,
       "max": 95,
-      "section": "appearance",
+      "section": "displays",
       "label": "Dim level",
       "detail": "How bright the screen stays while dimmed",
-      "group": "Screen",
+      "group": "Brightness",
       "searchTerms": "dim level how bright the screen stays while dimmed screen night gamma",
-      "requires": [],
+      "requires": [
+        "screenDim"
+      ],
       "restartScope": "live"
     },
     {
@@ -1249,7 +1413,12 @@
       "group": "",
       "searchTerms": "in fullscreen  important critical off ",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "asks": [
+        "notifications while gaming",
+        "notifications during a video",
+        "notifications in fullscreen"
+      ]
     },
     {
       "key": "notifToastInstantOpen",
@@ -1291,7 +1460,13 @@
       "group": "",
       "searchTerms": "message privacy chat messages hide sensitive whatsapp lock screen always never ",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "asks": [
+        "hide message content",
+        "hide messages on lock screen",
+        "message preview",
+        "hide notifications on the lock screen"
+      ]
     },
     {
       "key": "notifPrivateSenders",
@@ -1300,7 +1475,7 @@
       "maxLength": 512,
       "section": "notifs",
       "label": "People kept private",
-      "detail": "Their messages stay hidden until opened, everywhere (right-click a notification, or kuwai set notifPrivateSenders \"Mom, Bank\")",
+      "detail": "Their messages stay hidden until opened, everywhere",
       "group": "",
       "searchTerms": "people kept private senders contacts hide censor ",
       "requires": [],
@@ -1310,22 +1485,23 @@
       "key": "assistantOptIn",
       "type": "boolean",
       "default": false,
-      "section": "bar",
+      "section": "agents",
       "label": "assistantOptIn",
       "detail": "",
       "group": "",
       "searchTerms": "assistantOptIn",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "hidden": true
     },
     {
       "key": "assistantTerminal",
       "type": "boolean",
       "default": false,
-      "section": "assistant",
+      "section": "agents",
       "label": "Include the terminal's last command",
       "detail": "When you snapshot a terminal: its last command and output go to the assistant (secrets removed). Off: only its folder",
-      "group": "",
+      "group": "Assistant",
       "searchTerms": "include the terminal's last command output snapshot assistant context",
       "requires": [],
       "restartScope": "live"
@@ -1334,13 +1510,14 @@
       "key": "seenAssistantPrompt",
       "type": "boolean",
       "default": false,
-      "section": "assistant",
+      "section": "agents",
       "label": "seenAssistantPrompt",
       "detail": "",
       "group": "",
       "searchTerms": "seenAssistantPrompt",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "hidden": true
     },
     {
       "key": "agentsHidden",
@@ -1361,10 +1538,10 @@
       "key": "limitAlerts",
       "type": "boolean",
       "default": true,
-      "section": "bar",
+      "section": "agents",
       "label": "Limit alerts in the notch",
       "detail": "A moment when an agent's usage window nears its cap; a mark on the notch while one is used up, until it resets",
-      "group": "",
+      "group": "Limits and budget",
       "searchTerms": "limit alerts in the notch a moment when an agent's usage window nears its cap; a mark on the notch while one is used up, until it resets  ",
       "requires": [],
       "restartScope": "live"
@@ -1373,19 +1550,21 @@
       "key": "limitLapseHints",
       "type": "boolean",
       "default": true,
-      "section": "bar",
+      "section": "agents",
       "label": "Unused quota hints",
       "detail": "One quiet moment when a week or month resets soon with a lot left",
-      "group": "",
+      "group": "Limits and budget",
       "searchTerms": "unused quota hints one quiet moment when a week or month resets soon with a lot left  ",
-      "requires": [],
+      "requires": [
+        "limitAlerts"
+      ],
       "restartScope": "live"
     },
     {
       "key": "awayRecap",
       "type": "boolean",
       "default": true,
-      "section": "bar",
+      "section": "notifs",
       "label": "While you were away",
       "detail": "Back from the screensaver or the lock after two minutes: one line in the notch with what needs you, what finished and important alerts",
       "group": "",
@@ -1397,13 +1576,17 @@
       "key": "breakReminders",
       "type": "boolean",
       "default": true,
-      "section": "power",
+      "section": "time",
       "label": "Break reminders",
       "detail": "A moment after a long stretch at the screen; five idle minutes or a lock counts as a break",
-      "group": "Wellbeing",
+      "group": "Breaks and bedtime",
       "searchTerms": "break reminders a moment after a long stretch at the screen; five idle minutes or a lock counts as a break  wellbeing",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "asks": [
+        "remind me to take a break",
+        "take breaks"
+      ]
     },
     {
       "key": "breakMins",
@@ -1411,25 +1594,31 @@
       "default": 50,
       "min": 1,
       "max": 240,
-      "section": "power",
-      "label": "Every",
+      "section": "time",
+      "label": "Remind me after",
       "detail": "",
-      "group": "Wellbeing",
+      "group": "Breaks and bedtime",
       "searchTerms": "every  40 min 50 min 1 h 90 min wellbeing",
-      "requires": [],
+      "requires": [
+        "breakReminders"
+      ],
       "restartScope": "live"
     },
     {
       "key": "sleepReminder",
       "type": "boolean",
       "default": true,
-      "section": "power",
+      "section": "time",
       "label": "Bedtime nudge",
       "detail": "Past this time, a calm reminder to wind down (three at most, 45 min apart)",
-      "group": "Wellbeing",
+      "group": "Breaks and bedtime",
       "searchTerms": "bedtime nudge past this time, a calm reminder to wind down (three at most, 45 min apart)  wellbeing",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "asks": [
+        "remind me to go to bed",
+        "bedtime"
+      ]
     },
     {
       "key": "sleepAt",
@@ -1437,12 +1626,14 @@
       "default": "00:30",
       "maxLength": 512,
       "pattern": "^(?:[01][0-9]|2[0-3]):[0-5][0-9]$",
-      "section": "power",
-      "label": "After",
+      "section": "time",
+      "label": "Remind me past",
       "detail": "",
-      "group": "Wellbeing",
+      "group": "Breaks and bedtime",
       "searchTerms": "after bedtime 23:30 00:00 00:30 01:00 wellbeing",
-      "requires": [],
+      "requires": [
+        "sleepReminder"
+      ],
       "restartScope": "live"
     },
     {
@@ -1451,12 +1642,14 @@
       "default": 80,
       "min": 1,
       "max": 100,
-      "section": "bar",
-      "label": "Alert at",
+      "section": "agents",
+      "label": "Alert at this much used",
       "detail": "How much of a window is used before the notch says so",
-      "group": "",
+      "group": "Limits and budget",
       "searchTerms": "alert at how much of a window is used before the notch says so  ",
-      "requires": [],
+      "requires": [
+        "limitAlerts"
+      ],
       "restartScope": "live"
     },
     {
@@ -1465,13 +1658,17 @@
       "default": 0,
       "min": 0,
       "max": 100000,
-      "section": "bar",
+      "section": "agents",
       "label": "Daily agent budget",
       "detail": "An estimate at list prices from T3 Code's records; the Agents panel says when today passes it, each row says what its thread cost",
-      "group": "",
+      "group": "Limits and budget",
       "searchTerms": "daily agent budget an estimate at list prices from t3 code's records; the agents panel says when today passes it, each row says what its thread cost spend cost money dollars budget per day limit",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "asks": [
+        "how much agents cost",
+        "spending limit"
+      ]
     },
     {
       "key": "commandDoneAfter",
@@ -1479,11 +1676,11 @@
       "default": 10,
       "min": 0,
       "max": 3600,
-      "section": "bar",
+      "section": "island",
       "label": "Finished commands",
-      "detail": "A \u2713 in the notch when a command in a kitty pane you're not looking at ends, once it has run this long",
-      "group": "",
-      "searchTerms": "finished commands a \u2713 in the notch when a command in a kitty pane you're not looking at ends, once it has run this long  terminal build test done check long running job exit",
+      "detail": "A ✓ in the notch when a command in a kitty pane you're not looking at ends, once it has run this long",
+      "group": "Beside the island",
+      "searchTerms": "finished commands a ✓ in the notch when a command in a kitty pane you're not looking at ends, once it has run this long  terminal build test done check long running job exit",
       "requires": [],
       "restartScope": "live"
     },
@@ -1494,7 +1691,7 @@
       "section": "island",
       "label": "Reveal on approach",
       "detail": "The pointer coming within 30–60 px of the island shows it",
-      "group": "The island at rest",
+      "group": "At rest",
       "searchTerms": "reveal on approach the pointer coming within 30–60 px of the island shows it  the island at rest",
       "requires": [],
       "restartScope": "live"
@@ -1524,7 +1721,7 @@
       "section": "island",
       "label": "Idle projects mark",
       "detail": "A small mark when sweep finds old projects holding space; rest on it to see which. Needs sweep installed",
-      "group": "Idle projects",
+      "group": "Beside the island",
       "searchTerms": "idle projects mark a small mark when sweep finds old projects holding space; rest on it to see which. needs sweep installed  idle projects",
       "requires": [],
       "restartScope": "live"
@@ -1536,18 +1733,20 @@
       "min": 1,
       "max": 500,
       "section": "island",
-      "label": "Show it from",
+      "label": "Show the idle mark from",
       "detail": "How much idle space is worth a mark (GB)",
-      "group": "Idle projects",
+      "group": "Beside the island",
       "searchTerms": "show it from how much idle space is worth a mark (gb)  idle projects",
-      "requires": [],
+      "requires": [
+        "sweepMark"
+      ],
       "restartScope": "live"
     },
     {
       "key": "meetingsInIsland",
       "type": "boolean",
       "default": true,
-      "section": "island",
+      "section": "dictation",
       "label": "Meetings in the island",
       "detail": "A meeting voxtype records shows in the island: its time, its level and its latest line; click it for the transcript, speakers and notes",
       "group": "Meetings",
@@ -1559,7 +1758,7 @@
       "key": "meetingOffers",
       "type": "boolean",
       "default": true,
-      "section": "island",
+      "section": "dictation",
       "label": "Offer to record calls",
       "detail": "When a calendar event with a call link starts, or a call takes the microphone, the island asks once; it never records by itself",
       "group": "Meetings",
@@ -1647,20 +1846,24 @@
       "group": "New devices",
       "searchTerms": "first volume where something new starts the first time it appears, so headphones never start loud new devices start at volume safe level cap loud iem headphones earbuds",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "asks": [
+        "too loud when i connect"
+      ]
     },
     {
       "key": "quickPrimary",
       "type": "string",
       "default": "caffeine",
       "maxLength": 512,
-      "section": "bar",
+      "section": "island",
       "label": "quickPrimary",
       "detail": "",
       "group": "",
       "searchTerms": "quickPrimary",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "hidden": true
     },
     {
       "key": "liveOnBattery",
@@ -1672,7 +1875,10 @@
       "group": "Live wallpaper",
       "searchTerms": "keep playing on battery off: it pauses on battery to save power  live wallpaper",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "asks": [
+        "live wallpaper drains battery"
+      ]
     },
     {
       "key": "pondFps",
@@ -1688,7 +1894,10 @@
       "group": "Live wallpaper",
       "searchTerms": "koi pond frame rate fps 30 60 smooth stutter power live wallpaper",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "asks": [
+        "fish wallpaper"
+      ]
     },
     {
       "key": "wallTransition",
@@ -1721,7 +1930,10 @@
       "group": "Wallpaper",
       "searchTerms": "day night wallpaper sunrise sunset sun hours automatic switch variant",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "asks": [
+        "wallpaper by time of day"
+      ]
     },
     {
       "key": "fKeys",
@@ -1738,7 +1950,11 @@
       "group": "Function keys",
       "searchTerms": "function keys fn f7 f8 f9 f10 brightness dictation do media plain raw laptop games ide",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "asks": [
+        "function keys",
+        "brightness keys"
+      ]
     },
     {
       "key": "searchEngine",
@@ -1751,71 +1967,65 @@
         "perplexity"
       ],
       "maxLength": 512,
-      "section": "island",
+      "section": "launcher",
       "label": "Web search",
       "detail": "Default engine in the launcher, or use !g, !ddg, !gh, !yt, !arch",
       "group": "Launcher",
       "searchTerms": "web search engine default google duckduckgo kagi perplexity bangs launcher",
       "requires": [],
-      "restartScope": "live"
+      "restartScope": "live",
+      "asks": [
+        "use duckduckgo",
+        "search with google",
+        "default search engine"
+      ]
     }
   ],
   "additionalRows": [
     {
-      "page": "bar",
+      "page": "island",
       "label": "Top bar",
       "detail": "The island replaces Waybar; switch back any time",
-      "group": "",
-      "words": "top bar the island replaces waybar; switch back any time waybar island "
-    },
-    {
-      "page": "assistant",
-      "label": "Local assistant",
-      "detail": "Super+Ctrl+Shift+A opens the overlay (Ollama)",
-      "group": "",
-      "words": "local assistant super+ctrl+shift+a opens the overlay (ollama)  "
-    },
-    {
-      "page": "assistant",
-      "label": "Crash diagnosis",
-      "detail": "Coredump toasts offer Diagnose → local assistant only; nothing sent upstream without you",
-      "group": "",
-      "words": "crash diagnosis coredump toasts offer diagnose → local assistant only; nothing sent upstream without you  "
+      "group": "At rest",
+      "words": "top bar the island replaces waybar; switch back any time waybar island"
     },
     {
       "page": "motion",
       "label": "Reduce motion",
       "detail": "Fades instead of slides and springs; digits change without rolling",
       "group": "",
-      "words": "reduce motion fades instead of slides and springs; digits change without rolling  "
+      "words": "reduce motion fades instead of slides and springs; digits change without rolling",
+      "asks": [
+        "turn off animations",
+        "stop animations",
+        "no animations",
+        "less animation"
+      ]
     },
     {
       "page": "keyboard",
       "label": "Layouts",
       "detail": "",
       "group": "",
-      "words": "layouts   "
+      "words": "layouts",
+      "asks": [
+        "add a language",
+        "keyboard language"
+      ]
     },
     {
       "page": "keyboard",
       "label": "Switch layouts with",
       "detail": "Or any other: kuwai keyboard us,de --switch …",
       "group": "",
-      "words": "switch layouts with or any other: kuwai keyboard us,de --switch … off alt+shift super+space caps lock "
+      "words": "switch layouts with or any other: kuwai keyboard us,de --switch … off alt+shift super+space caps lock"
     },
     {
       "page": "keyboard",
       "label": "Input method",
       "detail": "fcitx5 (or ibus) for Japanese, Chinese, Korean, Indic scripts; applies after a reload",
       "group": "",
-      "words": "input method fcitx5 (or ibus) for japanese, chinese, korean, indic scripts; applies after a reload  "
-    },
-    {
-      "page": "keyboard",
-      "label": "Shortcuts",
-      "detail": "Give any of kuwai's actions keys of your own",
-      "group": "Function keys",
-      "words": "shortcuts give any of kuwai's actions keys of your own keybindings rebind change function keys"
+      "words": "input method fcitx5 (or ibus) for japanese, chinese, korean, indic scripts; applies after a reload"
     },
     {
       "page": "shortcuts",
@@ -1857,7 +2067,12 @@
       "label": "Natural scrolling",
       "detail": "Content moves with your fingers",
       "group": "Trackpad",
-      "words": "natural scrolling content moves with your fingers touchpad reverse trackpad"
+      "words": "natural scrolling content moves with your fingers touchpad reverse trackpad",
+      "asks": [
+        "scroll the other way",
+        "reverse scrolling",
+        "scroll direction"
+      ]
     },
     {
       "page": "pointer",
@@ -1871,112 +2086,92 @@
       "label": "Scrolling speed",
       "detail": "",
       "group": "Trackpad",
-      "words": "scrolling speed  slow normal fast touchpad trackpad"
+      "words": "scrolling speed slow normal fast touchpad trackpad"
     },
     {
       "page": "displays",
       "label": "Scale",
       "detail": "How big everything is on a screen",
       "group": "",
-      "words": "scale how big everything is on a screen hidpi zoom "
+      "words": "scale how big everything is on a screen hidpi zoom",
+      "asks": [
+        "everything is too small",
+        "make everything bigger",
+        "screen scaling"
+      ]
     },
     {
       "page": "displays",
       "label": "Refresh rate",
       "detail": "",
       "group": "",
-      "words": "refresh rate  hz smooth "
+      "words": "refresh rate hz smooth",
+      "asks": [
+        "120 hz",
+        "60 hz",
+        "144 hz"
+      ]
     },
     {
       "page": "keyboard",
       "label": "Delay before repeating",
       "detail": "",
       "group": "Key repeat",
-      "words": "delay before repeating  short normal long key repeat"
+      "words": "delay before repeating short normal long key repeat"
     },
     {
       "page": "keyboard",
       "label": "Repeat speed",
       "detail": "",
       "group": "Key repeat",
-      "words": "repeat speed  slow normal fast key repeat"
+      "words": "repeat speed slow normal fast key repeat"
     },
     {
       "page": "island",
-      "label": "Style",
+      "label": "Style at rest",
       "detail": "",
-      "group": "The island at rest",
-      "words": "style  minimal hidden everything the island at rest"
+      "group": "At rest",
+      "words": "style minimal hidden everything show hide the island auto hide",
+      "asks": [
+        "hide the island",
+        "auto hide the bar",
+        "hide the bar"
+      ]
     },
     {
       "page": "island",
       "label": "Quick switch",
       "detail": "Shown first in the hover shelf: ",
-      "group": "The island at rest",
-      "words": "quick switch shown first in the hover shelf:   the island at rest"
+      "group": "On hover",
+      "words": "quick switch shown first in the hover shelf: the island at rest"
     },
     {
       "page": "saver",
       "label": "Preview",
       "detail": "Any input ends it",
       "group": "",
-      "words": "preview any input ends it  "
-    },
-    {
-      "page": "time",
-      "label": "None",
-      "detail": "Type \\",
-      "group": "Reminders",
-      "words": "none type \\  reminders"
-    },
-    {
-      "page": "time",
-      "label": "None",
-      "detail": "Type \\",
-      "group": "Alarms",
-      "words": "none type \\  alarms"
+      "words": "preview any input ends it"
     },
     {
       "page": "time",
       "label": "Wake from sleep",
       "detail": "On: the laptop wakes a minute before an alarm",
       "group": "Alarms",
-      "words": "wake from sleep on: the laptop wakes a minute before an alarm  alarms"
-    },
-    {
-      "page": "workspaces",
-      "label": "Workspaces",
-      "detail": "Together: Super+3 or Super+Ctrl+→ switch every screen at once; one row of pills everywhere",
-      "group": "With more than one screen",
-      "words": "workspaces together: super+3 or super+ctrl+→ switch every screen at once; one row of pills everywhere per screen all together with more than one screen"
-    },
-    {
-      "page": "workspaces",
-      "label": "Pills shown at least",
-      "detail": "More appear as you use them",
-      "group": "With more than one screen",
-      "words": "pills shown at least more appear as you use them 3 5 7 10 with more than one screen"
-    },
-    {
-      "page": "clipboard",
-      "label": "Filters you can type",
-      "detail": "@pin @image @text @file @link @code @color @secret, and @today @week; mix with words",
-      "group": "Search",
-      "words": "filters you can type @pin @image @text @file @link @code @color @secret, and @today @week; mix with words  search"
+      "words": "wake from sleep on: the laptop wakes a minute before an alarm alarms"
     },
     {
       "page": "updates",
       "label": "Trusted packages",
       "detail": "",
       "group": "AUR",
-      "words": "trusted packages   aur"
+      "words": "trusted packages aur"
     },
     {
       "page": "about",
       "label": "Restart the shell",
       "detail": "Reloads everything; notifications stay",
       "group": "",
-      "words": "restart the shell reloads everything; notifications stay  "
+      "words": "restart the shell reloads everything; notifications stay"
     },
     {
       "page": "dictation",
@@ -2036,8 +2231,8 @@
     },
     {
       "page": "dictation",
-      "label": "Say \u201csend\u201d to send",
-      "detail": "Ending a take with \u201csend\u201d presses Enter in that window",
+      "label": "Say “send” to send",
+      "detail": "Ending a take with “send” presses Enter in that window",
       "group": "Cleanup",
       "words": "say send to send ending a take with send presses enter in that window spoken send enter submit"
     },
@@ -2109,7 +2304,11 @@
       "label": "Volume limit",
       "detail": "A volume each output never goes above",
       "group": "Outputs, best first",
-      "words": "volume limit a volume each output never goes above outputs, best first never louder than cap maximum loud iem hearing"
+      "words": "volume limit a volume each output never goes above outputs, best first never louder than cap maximum loud iem hearing",
+      "asks": [
+        "limit the volume",
+        "maximum volume"
+      ]
     },
     {
       "page": "sound",
@@ -2130,7 +2329,12 @@
       "label": "Power mode",
       "detail": "Power Saver, Balanced or Performance; Fn+Q changes it too",
       "group": "Performance",
-      "words": "power mode profile power saver balanced performance fn+q extreme quiet fan"
+      "words": "power mode profile power saver balanced performance fn+q extreme quiet fan",
+      "asks": [
+        "save battery",
+        "make it faster",
+        "battery saver"
+      ]
     },
     {
       "page": "power",
@@ -2151,7 +2355,11 @@
       "label": "Your picture",
       "detail": "On the login screen, the lock screen and in apps that ask",
       "group": "Picture",
-      "words": "your picture on the login screen, the lock screen and in apps that ask picture profile picture photo avatar face camera take photo crop choose remove"
+      "words": "your picture on the login screen, the lock screen and in apps that ask picture profile picture photo avatar face camera take photo crop choose remove",
+      "asks": [
+        "change profile picture",
+        "change my photo"
+      ]
     },
     {
       "page": "account",
@@ -2165,7 +2373,10 @@
       "label": "Login password",
       "detail": "For logging in, unlocking and approving changes",
       "group": "Password",
-      "words": "login password for logging in, unlocking and approving changes password change password new password keyring strength"
+      "words": "login password for logging in, unlocking and approving changes password change password new password keyring strength",
+      "asks": [
+        "change my password"
+      ]
     },
     {
       "page": "account",
@@ -2194,13 +2405,6 @@
       "detail": "What every app you run is allowed",
       "group": "Permissions",
       "words": "groups what every app you run is allowed groups docker wheel sudo admin input libvirt risky permissions"
-    },
-    {
-      "page": "power",
-      "label": "Power mode",
-      "detail": "Power Saver, Balanced or Performance",
-      "group": "Performance",
-      "words": "power mode power saver balanced performance profile fn+q"
     },
     {
       "page": "power",
@@ -2256,7 +2460,10 @@
       "label": "Web apps",
       "detail": "Sites that open in their own window, like an app",
       "group": "Web apps",
-      "words": "web apps web app webapp webapps pwa site sites own window add remove open launcher"
+      "words": "web apps web app webapp webapps pwa site sites own window add remove open launcher",
+      "asks": [
+        "add a website as an app"
+      ]
     },
     {
       "page": "about",
@@ -2264,6 +2471,179 @@
       "detail": "Hyprland, the shell, notifications and services",
       "group": "Health check",
       "words": "health check doctor diagnostics diagnose run check problems issues session hyprland shell notifications services"
+    },
+    {
+      "page": "lock",
+      "label": "Clock style",
+      "detail": "Auto, Rounded, Geist or Mono",
+      "group": "Clock",
+      "words": "clock style auto, rounded, geist or mono font numerals typeface",
+      "asks": [
+        "lock screen font"
+      ]
+    },
+    {
+      "page": "lock",
+      "label": "Clock weight",
+      "detail": "How bold the time is",
+      "group": "Clock",
+      "words": "clock weight how bold the time is bold heavy thin regular medium"
+    },
+    {
+      "page": "lock",
+      "label": "Clock size",
+      "detail": "S to XL",
+      "group": "Clock",
+      "words": "clock size s to xl big bigger large small",
+      "asks": [
+        "bigger clock",
+        "lock screen clock size",
+        "make the clock bigger",
+        "clock size"
+      ]
+    },
+    {
+      "page": "lock",
+      "label": "Clock position",
+      "detail": "Top or middle",
+      "group": "Clock",
+      "words": "clock position top or middle place move center"
+    },
+    {
+      "page": "lock",
+      "label": "Wallpaper on the lock screen",
+      "detail": "Sharp, soft or blurred",
+      "group": "Picture",
+      "words": "wallpaper on the lock screen sharp, soft or blurred blur picture background",
+      "asks": [
+        "blur the lock screen"
+      ]
+    },
+    {
+      "page": "lock",
+      "label": "Dim the picture",
+      "detail": "So the clock stands out",
+      "group": "Picture",
+      "words": "dim the picture so the clock stands out darker shade brightness"
+    },
+    {
+      "page": "lock",
+      "label": "Date",
+      "detail": "",
+      "group": "What shows",
+      "words": "date  day"
+    },
+    {
+      "page": "lock",
+      "label": "Weather",
+      "detail": "",
+      "group": "What shows",
+      "words": "weather  temperature"
+    },
+    {
+      "page": "lock",
+      "label": "Status",
+      "detail": "Battery, network and Do Not Disturb",
+      "group": "What shows",
+      "words": "status battery, network and do not disturb battery wifi signal"
+    },
+    {
+      "page": "lock",
+      "label": "Next event",
+      "detail": "",
+      "group": "What shows",
+      "words": "next event  calendar meeting"
+    },
+    {
+      "page": "lock",
+      "label": "Music",
+      "detail": "",
+      "group": "What shows",
+      "words": "music  now playing song media controls"
+    },
+    {
+      "page": "lock",
+      "label": "Notifications",
+      "detail": "Off, a count, or the messages",
+      "group": "What shows",
+      "words": "notifications off, a count, or the messages messages count",
+      "asks": [
+        "notifications on the lock screen"
+      ]
+    },
+    {
+      "page": "launcher",
+      "label": "Clipboard filters",
+      "detail": "Words that narrow what you see",
+      "group": "Clipboard",
+      "words": "clipboard filters words that narrow what you see @pin @image @text @file @link @code @color @secret @today @week clipboard history search"
+    },
+    {
+      "page": "agents",
+      "label": "Local assistant",
+      "detail": "Answers on this computer",
+      "group": "Assistant",
+      "words": "local assistant answers on this computer ai ollama opt in overlay"
+    },
+    {
+      "page": "agents",
+      "label": "Crash diagnosis",
+      "detail": "An app that crashes offers Diagnose",
+      "group": "Assistant",
+      "words": "crash diagnosis an app that crashes offers diagnose coredump assistant"
+    },
+    {
+      "page": "displays",
+      "label": "Workspaces on several screens",
+      "detail": "Switch each screen on its own, or all together",
+      "group": "Workspaces",
+      "words": "workspaces on several screens switch each screen on its own, or all together monitors desktops per screen together",
+      "asks": [
+        "switch all screens together"
+      ]
+    },
+    {
+      "page": "about",
+      "label": "Export settings",
+      "detail": "Every setting in one file",
+      "group": "Your settings",
+      "words": "export settings every setting in one file save copy move transfer new computer",
+      "asks": [
+        "save my settings",
+        "copy my settings to another computer",
+        "move to a new computer"
+      ]
+    },
+    {
+      "page": "about",
+      "label": "Import settings",
+      "detail": "From a file you exported",
+      "group": "Your settings",
+      "words": "import settings from a file you exported load restore transfer",
+      "asks": [
+        "load my settings"
+      ]
+    },
+    {
+      "page": "about",
+      "label": "Changed settings",
+      "detail": "What differs from the defaults",
+      "group": "Your settings",
+      "words": "changed settings what differs from the defaults modified overrides customized",
+      "asks": [
+        "what have i changed"
+      ]
+    },
+    {
+      "page": "about",
+      "label": "Reset all settings",
+      "detail": "Every setting back to its default",
+      "group": "Your settings",
+      "words": "reset all settings every setting back to its default factory restore defaults",
+      "asks": [
+        "start over",
+        "reset everything"
+      ]
     }
   ]
 }

@@ -17,14 +17,14 @@ const first = q => search(sections, rows, q)[0];
 
 describe("the index", () => {
   test("every page in the panel is mapped", () => {
-    const ids = [...panel.matchAll(/\bid:\s*(\w+Page)\b/g)].map(m => m[1]).filter(id => id !== "kbPage");
+    const ids = [...panel.matchAll(/\bid:\s*(\w+Page)\b/g)].map(m => m[1]).filter(id => !["kbPage", "inPage"].includes(id));
     for (const id of ids) expect(pages[id]).toBeTruthy();
   });
   test("indexes most of the panel's rows", () => expect(rows.length).toBeGreaterThan(55));
   test("an option's label isn't taken for the row's", () => expect(rows.some(r => r.label === "Waybar")).toBe(false));
   test("a row knows its group", () => expect(rows.find(r => r.label === "Hover delay").group).toBe("On hover"));
-  test("an untitled group doesn't inherit the title above", () => expect(rows.find(r => r.label === "Who handles idle").group).toBe(""));
-  test("a row knows its page", () => expect(rows.find(r => r.label === "Hover delay").page).toBe("bar"));
+  test("a row outside the first group knows its own", () => expect(rows.find(r => r.label === "Backups").group).toBe("Backups"));
+  test("a row knows its page", () => expect(rows.find(r => r.label === "Hover delay").page).toBe("island"));
 });
 
 describe("searching", () => {
@@ -36,19 +36,45 @@ describe("searching", () => {
     expect(r.section.id).toBe("keyboard");
     expect(r.row).toBe(null);
   });
+  test("no setting shows its raw key, and every page has rows", () => {
+    for (const r of rows) expect(r.label, r.key || r.label).toMatch(/^[A-Z0-9“]/);
+    for (const p of sections.filter(s => !["shortcuts"].includes(s.id))) expect(rows.some(r => r.page === p.id), p.id).toBe(true);
+    for (const r of rows) expect(sections.some(p => p.id === r.page), r.label + " is on " + r.page).toBe(true);
+  });
   test("a page by its keywords", () => expect(search(sections, rows, "hypridle").some(r => r.section.id === "power")).toBe(true));
   test("every word must match", () => expect(search(sections, rows, "hover zzzz")).toEqual([]));
   test("one letter isn't a search", () => expect(search(sections, rows, "a")).toEqual([]));
   test("case doesn't matter", () => expect(first("HOVER DELAY").row.label).toBe("Hover delay"));
-  test("words across the row and its page: lock screen → On the lock screen, then Lock", () => {
-    expect(first("lock screen").row.label).toBe("On the lock screen");
-    expect(search(sections, rows, "lock screen").slice(0, 3).some(r => r.row && r.row.label === "Lock")).toBe(true);
+  test("lock screen: its face first, and when it locks is there too", () => {
+    expect(first("lock screen").section.id).toBe("lock");
+    expect(search(sections, rows, "lock screen", 14).some(r => r.section.id === "power")).toBe(true);
   });
   test("one word never lists a whole page", () => expect(search(sections, rows, "hover").every(r => !r.row || /hover/i.test(r.row.label + r.row.detail + r.row.group))).toBe(true));
   test("capped", () => expect(search(sections, rows, "the", 5).length).toBeLessThanOrEqual(5));
   test("the desktop suite is found on About", () => {
     for (const q of ["suite", "apps", "luciole", "install", "file manager"])
       expect(search(sections, rows, q).some(r => r.section.id === "about" && r.row === null)).toBe(true);
+  });
+});
+
+const ASKED = [
+  ["make text bigger", "Text size"], ["dark mode", "Appearance"], ["turn off animations", "Reduce motion"], ["stop my laptop from sleeping", "Sleep"],
+  ["how do i change the lock screen clock size", "Clock size"], ["blur the lock screen", "Wallpaper on the lock screen"], ["hide messages on lock screen", "Message privacy"],
+  ["screen turns off too quickly", "Screen off"], ["lock automatically", "Lock"], ["keep awake", "Caffeine turns on"], ["reverse scrolling", "Natural scrolling"],
+  ["mouse is too slow", "Speed"], ["120 hz", "Refresh rate"], ["everything is too small", "Scale"], ["12 hour clock", "24-hour time"],
+  ["wrong city for the weather", "Weather for"], ["change my password", "Login password"], ["use duckduckgo", "Web search"], ["hide the island", "Style at rest"],
+  ["show battery in the bar", "Signal and battery at rest"], ["remind me to take a break", "Break reminders"], ["wich gpu draws the scren", "Drawn by"],
+  ["fingerprnt", "Fingerprint"], ["transparancy", "Reduce transparency"], ["add a language", "Layouts"], ["volume limit for my headphones", "Volume limit"],
+  ["copy my settings to another computer", "Export settings"], ["what have i changed", "Changed settings"], ["check for updates", "Check every"], ["font for code", "Mono font"],
+  ["how many workspaces", "Workspaces shown"], ["clear old notifications", "Keep seen notifications"], ["save battery", "Power mode"], ["koi pond", "Koi pond frame rate"]
+];
+describe("in your own words", () => {
+  for (const [q, label] of ASKED) test(q, () => expect(first(q)?.row?.label ?? "page " + first(q)?.section.label).toBe(label));
+  test("nonsense finds nothing", () => { for (const q of ["xyzzy", "qwrtp zzz", "the my"]) expect(search(sections, rows, q)).toEqual([]); });
+  test("a search is quick", () => {
+    const t = performance.now();
+    for (const [q] of ASKED) search(sections, rows, q, 14);
+    expect((performance.now() - t) / ASKED.length).toBeLessThan(12);
   });
 });
 

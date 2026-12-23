@@ -14,31 +14,29 @@ import "../config/settingsSchema.js" as Contract
 Singleton {
     id: root
     readonly property var sections: [
-        { id: "account", keys: "account user profile picture photo avatar face name full name password change login keyring fingerprint fprint touch enrol enroll auto-login automatic login groups docker wheel admin administrator home folder disk", label: "Account", glyph: "user-circle" },
-        { id: "bar", keys: "top bar waybar notch shape workspaces at rest battery signal music weather hover delay now playing", label: "Bar & Island", glyph: "pill" },
-        { id: "clock", keys: "clock 24-hour time seconds date", label: "Clock & Date", glyph: "clock" },
-        { id: "notifs", keys: "notifications toast where they appear clear seen", label: "Notifications", glyph: "bell" },
-        { id: "agents", keys: "agents providers accounts coding claude codex cursor grok opencode antigravity kiro devin muse pi fx factory gemini copilot hide show turn off disable usage limits", label: "Agents", glyph: "code" },
-        { id: "assistant", keys: "assistant ai agent opt in local ollama diagnose crash", label: "Assistant", glyph: "robot" },
-        { id: "appearance", keys: "appearance typography font typeface ui clock mono geist sf inter text", label: "Appearance", glyph: "palette" },
-        { id: "motion", keys: "reduce motion animation accessibility contrast transparency text size larger bigger", label: "Accessibility & Motion", glyph: "person-arms-spread" },
-        { id: "keyboard", keys: "keyboard layout language input method ime fcitx ibus switch layouts typing function keys f7 f8 f10 fn", label: "Keyboard", glyph: "keyboard" },
+        { id: "account", keys: "account user profile avatar name password login keyring fingerprint fprint enrol enroll auto-login automatic groups docker wheel admin administrator home folder disk", label: "Account", glyph: "user-circle" },
+        { id: "appearance", keys: "look typography font typeface dark light theme mono geist sf inter text rendering", label: "Appearance", glyph: "palette", group: "Look" },
+        { id: "lock", keys: "lock locked locking face clock wallpaper blur", label: "Lock Screen", glyph: "lock-key" },
+        { id: "saver", keys: "screensaver wallpaper live dusk still photos film", label: "Screensaver & Wallpaper", glyph: "monitor-play" },
+        { id: "island", keys: "island behaviour top bar waybar notch shape style minimal hidden everything reveal approach pills hover weather now playing record recording", label: "Island", glyph: "pill", group: "Desktop" },
+        { id: "notifs", keys: "notifications toast where they appear clear seen private away recap", label: "Notifications", glyph: "bell" },
+        { id: "launcher", keys: "launcher clipboard pins history secrets search web", label: "Launcher & Clipboard", glyph: "magnifying-glass" },
+        { id: "agents", keys: "agents providers accounts coding claude codex cursor grok opencode antigravity kiro devin muse pi fx factory gemini copilot usage limits budget assistant ai local ollama diagnose crash", label: "Agents & Assistant", glyph: "code" },
+        { id: "displays", keys: "displays screens monitors workspaces desktops scale resolution refresh rate hz hidpi dim brightness", label: "Displays & Workspaces", glyph: "monitor", group: "Devices" },
+        { id: "sound", keys: "sound audio output outputs speakers headphones iem dac bluetooth earbuds hdmi priority order best first eq equalizer preset volume limit loud safe connect codec", label: "Sound", glyph: "speaker-high" },
+        { id: "keyboard", keys: "keyboard layout language input method ime fcitx ibus switch layouts typing function keys f7 f8 f10 fn repeat", label: "Keyboard", glyph: "keyboard" },
         { id: "shortcuts", keys: "shortcuts keys keybindings keybinds hotkeys bind rebind chord change reset default super", label: "Shortcuts", glyph: "command" },
         { id: "pointer", keys: "mouse trackpad touchpad pointer speed acceleration natural scrolling tap to click scroll", label: "Mouse & Trackpad", glyph: "mouse" },
-        { id: "displays", keys: "displays screens monitors scale resolution refresh rate hz hidpi", label: "Displays", glyph: "monitor" },
-        { id: "island", keys: "island style minimal hidden everything reveal approach proximity quick switch caffeine meetings record calls transcript voxtype", label: "Island Behaviour", glyph: "hand-tap" },
-        { id: "dictation", keys: "dictation voice speech dictate microphone mic warm listen queue takes live words field preedit cleanup tidy offline studio learning corrections vocabulary speed delivered restart voxtype shuush", label: "Dictation", glyph: "microphone" },
-        { id: "sound", keys: "sound audio output outputs speakers headphones iem dac bluetooth earbuds hdmi priority order best first eq equalizer preset volume limit loud safe connect ask always never codec", label: "Sound", glyph: "speaker-high" },
-        { id: "workspaces", keys: "workspaces screens monitors desktops pills keys", label: "Workspaces", glyph: "squares-four" },
-        { id: "power", keys: "power idle dim lock screen off sleep battery hypridle suspend caffeine music performance mode power mode profile balanced saver fn+q docked gpu graphics nvidia intel gaming game background services pause dictation", label: "Power & Idle", glyph: "power" },
-        { id: "saver", keys: "screensaver dusk live wallpaper still battery lock screen clock colour color tint", label: "Screensaver", glyph: "monitor-play" },
-        { id: "time", keys: "reminders alarms wake notes pomodoro focus timer", label: "Reminders & Alarms", glyph: "alarm" },
-        { id: "clipboard", keys: "clipboard pins history secrets", label: "Clipboard", glyph: "clipboard" },
+        { id: "dictation", keys: "dictation voice speech dictate microphone mic warm listen queue takes live words preedit cleanup tidy offline studio learning corrections vocabulary restart voxtype shuush meetings calls transcript", label: "Dictation & Meetings", glyph: "microphone" },
+        { id: "time", keys: "clock time date 24-hour seconds reminders alarms wake notes pomodoro focus timer breaks bedtime wellbeing", label: "Time & Alarms", glyph: "alarm", group: "System" },
+        { id: "motion", keys: "accessibility reduce motion animation contrast transparency text size larger bigger seeing", label: "Accessibility", glyph: "person-arms-spread" },
+        { id: "power", keys: "power idle dim lock screen off sleep battery hypridle suspend caffeine performance mode profile balanced saver fn+q docked gpu graphics nvidia intel gaming game lid", label: "Power & Idle", glyph: "power" },
         { id: "updates", keys: "software update aur flatpak check packages", label: "Software Update", glyph: "arrow-circle-up" },
-        { id: "about", keys: "about restart version shell hardware cpu processor gpu graphics nvidia gsp displays ddc backup backups snapshot restore machine profile export secrets keys ssh security privacy suite apps install luciole file manager efibootmgr hyprsunset reaper shiori kura shuush palettes colours web app webapp webapps pwa site sites doctor diagnostics health check", label: "About", glyph: "info" }
+        { id: "about", keys: "about restart version shell hardware cpu processor gpu graphics nvidia gsp displays ddc backup backups snapshot restore machine profile export import reset settings secrets keys ssh security privacy suite apps install luciole file manager efibootmgr hyprsunset reaper shiori kura shuush palettes colours web app webapp webapps pwa site sites doctor diagnostics health check", label: "About", glyph: "info" }
     ]
-    // The panel's page Components, in sections' order (SettingsPanel's Loader).
-    readonly property var pages: ({ accountPage: "account", barPage: "bar", clockPage: "clock", notifPage: "notifs", agentsPage: "agents", assistantPage: "assistant", appearancePage: "appearance", motionPage: "motion", keyboardPage: "keyboard", shortcutsPage: "shortcuts", pointerPage: "pointer", displaysPage: "displays", islandRestPage: "island", dictationPage: "dictation", soundPage: "sound", workspacesPage: "workspaces", powerPage: "power", saverPage: "saver", timePage: "time", clipboardPage: "clipboard", updatesPage: "updates", aboutPage: "about" })
+    readonly property var moved: ({ bar: "island", clock: "time", workspaces: "displays", clipboard: "launcher", assistant: "agents" })
+    function page(id) { return moved[id] || id; }
+    readonly property var pages: ({ accountPage: "account", appearancePage: "appearance", lockPage: "lock", saverPage: "saver", islandPage: "island", notifPage: "notifs", launcherPage: "launcher", agentsPage: "agents", displaysPage: "displays", soundPage: "sound", keyboardPage: "keyboard", shortcutsPage: "shortcuts", pointerPage: "pointer", dictationPage: "dictation", timePage: "time", motionPage: "motion", powerPage: "power", updatesPage: "updates", aboutPage: "about" })
     readonly property var rows: Contract.rows(Settings.schema)
     // Rows and pages matching every word of q, best first:
     // [{ section, row: { label, detail, group } | null }] (the Settings search).
