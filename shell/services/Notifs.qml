@@ -338,6 +338,7 @@ Singleton {
     }
     readonly property bool peekObscured: Defer.obscured({ authShowing: Island.authShowing, panelOpen: islandCovered || Alerts.showing, centerOpen: centerOpen, away: away })
     readonly property bool peekShowing: peek !== null && !peekObscured && !peekWaits && fullscreenRankOk(peek)
+    readonly property bool peekAhead: peek !== null && !peek.discard && !peekWaits && !away && fullscreenRankOk(peek) && Triage.offersNow(peek)
     property real peekAwayAt: 0
     property real awaySince: 0
     onAwayChanged: {

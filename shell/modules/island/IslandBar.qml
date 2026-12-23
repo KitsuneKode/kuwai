@@ -600,7 +600,7 @@ Scope {
                 : Qt.size(hoverLoader.item ? Math.min(hoverLoader.item.implicitWidth, maxWinW - 40) : Math.min(720, maxWinW - 40),
                           hoverLoader.item ? Math.min(hoverLoader.item.implicitHeight, maxWinH - 40) : Theme.sp(148) + (OllamaService.recentWork.length || OllamaService.bgWorking ? Theme.sp(38) : 0))
             // A warning grows the island too (below panels and hover in priority).
-            readonly property bool bannerHere: Alerts.banner !== null && Notifs.fullscreenLevelOk(Alerts.banner.level, screenFullscreen) && screenName === (Screens.present(Alerts.bannerOn) ? Alerts.bannerOn : Screens.focusedName) && !panelHere && !notchMenuOpen && !grown
+            readonly property bool bannerHere: Alerts.banner !== null && !Alerts.yields && Notifs.fullscreenLevelOk(Alerts.banner.level, screenFullscreen) && screenName === (Screens.present(Alerts.bannerOn) ? Alerts.bannerOn : Screens.focusedName) && !panelHere && !notchMenuOpen && !grown
             Spring { id: bv; tier: win.bannerHere ? win.grow : win.shrink; epsilon: 0.001; target: win.bannerHere ? 1 : 0 }
             // A notification that matters peeks the same way (below a warning).
             readonly property bool peekHere: Notifs.peek !== null && !Notifs.peek.discard && !Notifs.peekWaits && Notifs.fullscreenRankOk(Notifs.peek, screenFullscreen) && screenName === (Screens.present(Notifs.peekOn) ? Notifs.peekOn : Screens.focusedName) && !panelHere && !notchMenuOpen && !grown && !bannerHere

@@ -115,6 +115,14 @@ export function louder(now, next) {
     return now && now.level === "crit" && next.level !== "crit" ? now : next;
 }
 
+/**
+ * @param {{level?: string} | null | undefined} banner @param {boolean} asked
+ * @returns {boolean}
+ */
+export function yields(banner, asked) {
+    return !!banner && banner.level !== "crit" && asked;
+}
+
 /** @param {number} ms @returns {number} */
 export function dwell(ms) {
     return Math.max(Number(ms) || 0, READ_MS);

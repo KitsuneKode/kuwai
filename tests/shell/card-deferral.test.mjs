@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import {
-  MAX_HELD, READ_MS, STALE_MS, classOfCard, classOfPeek, dwell, entry, fresh, hold, keeps, louder, obscured, order, priorityOf, release, resume
+  MAX_HELD, READ_MS, STALE_MS, classOfCard, classOfPeek, dwell, entry, fresh, hold, keeps, louder, obscured, order, priorityOf, release, resume, yields
 } from "../../shell/services/cardDeferral.mjs";
 
 const read = (/** @type {string} */ f) => readFileSync(new URL("../../" + f, import.meta.url), "utf8");
@@ -249,4 +249,11 @@ describe("failures and warnings behind a panel", () => {
     expect(louder(crit, { level: "crit" })).not.toBe(crit);
     expect(louder(null, warn)).toBe(warn);
   });
+});
+
+test("a call or a question goes before a warning, never before a critical one", () => {
+  expect(yields({ level: "warn" }, true)).toBe(true);
+  expect(yields({ level: "crit" }, true)).toBe(false);
+  expect(yields({ level: "warn" }, false)).toBe(false);
+  expect(yields(null, true)).toBe(false);
 });

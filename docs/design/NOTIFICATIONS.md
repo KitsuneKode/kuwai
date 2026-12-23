@@ -37,7 +37,8 @@ away means read and kept in history; Clear means gone, with Undo for
 password prompt is never resized, covered or restyled. A notification goes to
 the side; a warning, a card or a question for the island waits with its clock
 stopped, and gets a full reading time after. Behind each other they take turns:
-warning, message, card. A device card older than 90 s is dropped; a failure
+warning, message, card; a call, a sign-in or a question goes before a warning
+that isn't critical. A device card older than 90 s is dropped; a failure
 never is.
 
 **Failures** are cards (`Moments.failed`): what happened, what still stands,
