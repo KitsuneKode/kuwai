@@ -4,7 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.config
-import "../components/mayu.mjs" as M
+import "../components/moth.mjs" as M
 
 Singleton {
     id: root
@@ -24,7 +24,8 @@ Singleton {
         recording: Clipboard.recSince > 0,
         film: Notifs.fullscreenNow,
         away: Saver.away || Saver.sessionAway,
-        muted: Notifs.muted
+        muted: Notifs.muted,
+        voice: DictationLive.commanding || spoken
     })
     onBarredChanged: if (barred) drop()
     onOnChanged: { seen = null; if (!on) drop(); }
@@ -56,7 +57,7 @@ Singleton {
 
     FileView {
         id: kept
-        path: root.on ? Paths.runtime + "/kuwai/mayu.json" : ""
+        path: root.on ? Paths.runtime + "/kuwai/moth.json" : ""
         atomicWrites: true
         printErrors: false
         onLoaded: root.memory = M.recall(text())
@@ -77,7 +78,7 @@ Singleton {
         target: root.on ? CommandDone : null
         function onRecentChanged() {
             const f = CommandDone.recent[CommandDone.recent.length - 1];
-            if (f) root.hear({ kind: "done", seconds: f.seconds, failed: f.status !== 0 }, "");
+            if (f) root.hear({ kind: "done", seconds: f.seconds, failed: f.status !== 0, verified: true }, "");
         }
     }
     property real updatingSince: 0
@@ -87,21 +88,14 @@ Singleton {
             if (Updates.running) { root.updatingSince = Date.now(); return; }
             const took = root.updatingSince > 0 ? (Date.now() - root.updatingSince) / 1000 : 0;
             root.updatingSince = 0;
-            Qt.callLater(() => root.hear({ kind: "done", seconds: took, failed: !(Updates.result && Updates.result.ok) }, ""));
+            Qt.callLater(() => root.hear({ kind: "done", seconds: took, failed: !(Updates.result && Updates.result.ok), verified: true }, ""));
         }
     }
 
-    readonly property bool voices: on && !Settings.voiceCompanion && !DictationLive.hidden && !barred
-    readonly property var voiceCue: voices ? M.voice(DictationLive.phase, spoken) : null
-    readonly property string voicePose: voiceCue ? voiceCue.pose : ""
-    onVoicePoseChanged: {
-        if (voicePose) show(voiceCue, DictationLive.screen);
-        else if (cue && cue.rank === 4) drop();
-    }
     property bool spoken: false
     FileView {
-        path: root.voices ? DictationLive.dir + "/wake-speaking.json" : ""
-        watchChanges: root.voices
+        path: root.on ? DictationLive.dir + "/wake-speaking.json" : ""
+        watchChanges: root.on
         printErrors: false
         onFileChanged: reload()
         onLoadFailed: root.spoken = false

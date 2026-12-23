@@ -54,10 +54,10 @@ Scope {
     IpcHandler {
         target: "test"
         function moth(pose: string): string {
-            if (pose === "off") { Mayu.drop(); return "gone"; }
-            if (pose === "why") return JSON.stringify({ why: Mayu.why, barred: Mayu.barred, cue: Mayu.cue, on: Mayu.on });
-            Mayu.show({ pose: pose === "finish" ? "done" : pose, act: pose === "finish" ? "finish" : "", hold: 0, rank: 9 }, "");
-            return Mayu.screen;
+            if (pose === "off") { Moth.drop(); return "gone"; }
+            if (pose === "why") return JSON.stringify({ why: Moth.why, barred: Moth.barred, cue: Moth.cue, on: Moth.on });
+            Moth.show({ pose: pose === "finish" ? "done" : pose, act: pose === "finish" ? "finish" : "", hold: 0, rank: 9 }, "");
+            return Moth.screen;
         }
         function moment(kind: string, label: string, value: string): void {
             const tone = { focus: Theme.focus, battery: Theme.red, timer: Theme.green, agent: Theme.orange }[kind] || Theme.textPrimary;
