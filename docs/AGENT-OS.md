@@ -44,6 +44,7 @@ kuwai-sandbox-session act k7q2 --stdin '{"v":1,"principal":"owner-key","steps":[
 kuwai-sandbox-session act k7q2 -- apply 0123456789ab
 kuwai-sandbox-session scenario act-nav
 kuwai-sandbox-session scenario agent-desktop
+kuwai-sandbox-session scenario lock-keys
 kuwai-sandbox-session scenario bluetooth-forget --id k7q2
 ```
 
@@ -127,6 +128,10 @@ counts; `islandbar-<OUTPUT> find <objectName>` returns the window-local boxes
 of visible items with that `objectName`, popups included. Add one to an item a
 scenario must reach.
 
+- `lock-keys`: lock, then drive the lock screen by keys and pointer: the Tab
+  order, the power menu, its question, the key that wakes the screens, a second
+  screen that leaves while dark and comes back. Sleep and shut down only reach
+  the shims. `lock keys` answers only in a sandbox.
 - `notch`: hover the notch (`hovered`), hover a capsule (its hover card), click
   it (its panel opens), swipe it up (it is ignored into its side's bud), hover
   the bud from beside the island (the bud's hover card) and click it (the
