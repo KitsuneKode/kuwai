@@ -13,24 +13,21 @@ Column {
     readonly property string face: Faces.faceOf(Settings.lockFace).id
     readonly property var cutout: LockDepth.of(big.wall)
     function pick(id) { Settings.set("lockFace", id); }
-    Component.onCompleted: if (face === "behind") LockDepth.ask([big.wall])
+    Component.onCompleted: { Hyde.refresh(); looking(); }
+    function looking() { if (face === "behind") LockDepth.ask([big.wall]); }
+    onFaceChanged: looking()
+    Connections { target: big; function onWallChanged() { page.looking(); } }
 
     Column {
         width: parent.width
         spacing: Theme.s3
         LockPreview {
             id: big
-            width: parent.width
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: Math.round(Math.min(parent.width, Theme.sp(220) / Math.min(0.62, shape)))
             face: page.face
             Accessible.role: Accessible.Graphic
-            Accessible.name: "Preview of the lock screen: " + Faces.faceOf(page.face).label
-        }
-        Label {
-            width: parent.width
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.Wrap
-            text: "Preview, with sample messages and music"
-            size: Theme.tFootnote; color: Theme.textTertiary
+            Accessible.name: "Preview of the lock screen with sample messages: " + Faces.faceOf(page.face).label
         }
         Grid {
             id: faces
@@ -66,8 +63,8 @@ Column {
                         height: small.height
                         LockPreview { id: small; width: parent.width; face: tile.modelData.id }
                         Rectangle {
-                            anchors { fill: parent; margins: -3 }
-                            radius: Theme.r2 + 3
+                            anchors.fill: parent
+                            radius: Theme.r2
                             color: "transparent"
                             border.width: 2
                             border.color: tile.on ? Theme.accent : area.containsMouse ? Theme.edge(3) : "transparent"

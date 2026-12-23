@@ -1757,7 +1757,7 @@ def judge_lock_frames(frames, rest, opened, window):
 
 
 def scenario_lock_over(sb):
-    """Lock over each open thing: gone before the lock's first frame, nothing of it in any later one, and at rest after unlocking."""
+    """Lock over each open thing (KUWAI_LOCK_OVER=power,toast for some): gone before the lock's first frame, nothing of it in any later one, and at rest after unlocking."""
     import threading
     from PIL import Image
     sb.whole = True
@@ -1794,6 +1794,7 @@ def scenario_lock_over(sb):
             return rest
         rest = still(f"rest-{kind}")
         if kind == "toast":
+            sb.ipc("test", "quiet", "off")
             sb.call("launch", sb.sid, "--timeout", 0.5, "--", "notify-send", "-a", "Mail", "Private subject line", "The door code is four words long")
             time.sleep(1.2)
         else:
@@ -1847,7 +1848,7 @@ def scenario_lock_over(sb):
     time.sleep(1)
     failed = []
     try:
-        for kind in LOCK_OVER:
+        for kind in [k for k in os.environ.get("KUWAI_LOCK_OVER", ",".join(LOCK_OVER)).split(",") if k in LOCK_OVER]:
             try:
                 sb.step(kind, lambda kind=kind: one(kind))
             except ScenarioFailed as exc:
