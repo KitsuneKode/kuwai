@@ -29,3 +29,16 @@ The [eight machine descriptions](../tests/hardware-profiles.json) drive [hardwar
 | Overlay | [Earlier VM trial](OMARCHY.md#what-stage-1-showed-2026-11-30) used 4.6.0rc1. The 4.5.0 image shipped an older compositor. Stock login and recovery on the current release need another test. |
 
 The candidate changes are available in the development checkout. A tag installs its own installer and desktop. A new signed release still needs a fresh install, real system authorization, login, a failed upgrade, and uninstall on an independent machine.
+
+## Timing the installer
+
+The first two-run comparison was inconclusive. The original install took 10.85 s and the changed one 12.06 s, then changing the order produced first installs of 25 and 57 s under load. A repeat used separate fresh homes, no network or session bus, identical base trees, the same installed dependencies and a wallpaper already present. Only the installer, home linker and receipt helper varied. The baseline was the parent of `eeb1934e`. The final installer was `fadb8934`. Each trial immediately repeated the install in the same home.
+
+| Local checkout, four trials per version | Before | Candidate |
+| --- | --- | --- |
+| First install, elapsed seconds | 15.69, 19.61, 18.99, 12.61 | 6.54, 8.56, 4.45, 5.72 |
+| Median elapsed, first install | 17.34 s | 6.13 s |
+| Median user + system CPU, first install | 14.01 s | 5.40 s |
+| Median elapsed, reinstall | 2.91 s | 1.30 s |
+
+The order was candidate, baseline, baseline, candidate, baseline, candidate, candidate, baseline. The slowdown did not reproduce. The new code batches service records and links and avoids starting Python separately for every home file. These are local checkout timings on one busy machine. The signed path also fetches and verifies a tag, and may need packages and authorization.

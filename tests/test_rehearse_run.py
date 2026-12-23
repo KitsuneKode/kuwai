@@ -397,3 +397,20 @@ def test_screen_batch_shares_one_targeted_slot_and_keeps_early_failure(tmp_path,
     assert mod.scenes_main(args) == 1
     assert slots == ["targeted"] and runs == ["1366x768@1", "3840x2160@2"]
     assert "KUWAI_REHEARSE_SCREEN" not in os.environ
+
+
+@pytest.mark.parametrize("screen,physical", [("3840x2160@2", (920, 956)), ("2560x1600@1.6", (736, 765))])
+def test_scaled_screens_use_logical_coordinates_without_changing_captures(tmp_path, monkeypatch, screen, physical):
+    from PIL import Image
+    mod = rehearse_module()
+    monkeypatch.setenv("KUWAI_REHEARSE_SCREEN", screen)
+    path = tmp_path / "welcome_first-run.png"
+    with Image.new("RGBA", physical, "black") as img:
+        img.paste("white", (0, 0, physical[0] // 2, physical[1]))
+        img.save(path)
+    picture = mod.picture(tmp_path, "welcome/first-run")
+    assert picture.size == (460, 478)
+    assert picture.getpixel((220, 200)) == (255, 255, 255)
+    assert picture.getpixel((240, 200)) == (0, 0, 0)
+    with Image.open(path) as capture:
+        assert capture.size == physical

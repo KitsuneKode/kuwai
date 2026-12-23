@@ -192,6 +192,12 @@ def picture(out, sid):
     if not path.is_file():
         return None
     img = Image.open(path).convert("RGBA")
+    screen = os.environ.get("KUWAI_REHEARSE_SCREEN")
+    if screen in SCREENS:
+        factor = float(screen.split("@")[1])
+        if factor != 1:
+            logical = tuple(max(1, round(n / factor)) for n in img.size)
+            img = img.resize(logical, Image.Resampling.LANCZOS)
     white = Image.new("RGBA", img.size, (255, 255, 255, 255))
     return Image.alpha_composite(white, img).convert("RGB")
 

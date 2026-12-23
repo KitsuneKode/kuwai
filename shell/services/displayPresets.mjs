@@ -37,8 +37,8 @@ export function info(id) {
 }
 
 /** @returns {{ id: string, label: string }[]} */
-export function topOptions() {
-    return TOP.map(id => ({ id, label: info(id).label }));
+export function topOptions(hasPanel = true) {
+    return TOP.filter(id => id !== "battery" || hasPanel).map(id => ({ id, label: info(id).label }));
 }
 
 /** @returns {{ id: string, label: string }[]} */

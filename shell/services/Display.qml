@@ -160,7 +160,7 @@ Singleton {
     // choice = what you picked; auto = what kuwai put on top of everyday
     // (an open colour app → accurate, unplugged → battery); preset = in effect.
     readonly property var presets: Presets.PRESETS
-    readonly property var topPresets: Presets.topOptions()
+    readonly property var topPresets: Presets.topOptions(monitorList.some(m => m.internal) || outputs.some(o => o.internal))
     readonly property var creatorPresets: Presets.creatorOptions()
     readonly property bool creator: Presets.isCreator(preset)
     readonly property string profileNote: Presets.profileNote(screenConfigs, preset)
