@@ -1721,6 +1721,151 @@ def scenario_lock_keys(sb):
         sb.step(name, act)
 
 
+LOCK_OVER = ("launcher", "controls", "notifications", "settings", "capsule", "power", "opening", "toast")
+LEAK_MOST = 0.25
+
+
+def _fine(px):
+    import numpy as np
+    a = np.asarray(px.convert("L"), dtype=np.float32)
+    return a - (np.roll(a, 1, 0) + np.roll(a, -1, 0) + np.roll(a, 1, 1) + np.roll(a, -1, 1)) / 4
+
+
+def likeness(a, b):
+    """How much of picture a's fine detail (its text and edges) is in b: 1 the same, 0 none of it."""
+    import numpy as np
+    x, y = _fine(a)[2:-2, 2:-2].ravel(), _fine(b)[2:-2, 2:-2].ravel()
+    n = float(np.linalg.norm(x) * np.linalg.norm(y))
+    return float(np.dot(x, y)) / n if n > 1 else 0.0
+
+
+def changed_box(a, b, least=24):
+    from PIL import ImageChops
+    return ImageChops.difference(a.convert("L"), b.convert("L")).point(lambda v: 255 if v > least else 0).getbbox()
+
+
+def judge_lock_frames(frames, rest, opened, window):
+    """frames: [(ms, picture)] across the lock. The lock has begun once the window under it is gone; from then on none of what was open may show."""
+    region = changed_box(rest, opened)
+    seen = []
+    for ms, px in frames:
+        seen.append({"ms": ms, "window": round(likeness(opened.crop(window), px.crop(window)), 3),
+                     "panel": round(likeness(opened.crop(region), px.crop(region)), 3) if region else 0.0})
+    first = next((i for i, f in enumerate(seen) if f["window"] < 0.5), None)
+    leaks = [f for f in seen[first:] if f["panel"] > LEAK_MOST or f["window"] > LEAK_MOST] if first is not None else []
+    return {"region": region, "first": first, "leaks": leaks, "frames": seen}
+
+
+def scenario_lock_over(sb):
+    """Lock over each open thing: gone before the lock's first frame, nothing of it in any later one, and at rest after unlocking."""
+    import threading
+    from PIL import Image
+    sb.whole = True
+    ox, oy, w, _h = sb.bar_origin()
+    high = 700
+    crop = f"{int(w)}x{high}+{int(ox)}+{int(oy)}"
+    window = (int(w * 0.06), 420, int(w * 0.2), high - 20)
+
+    def film(name, ms, act):
+        got = {}
+        folder = sb.out_dir / name
+        t = threading.Thread(target=lambda: got.update(sb.call("record", sb.sid, "--crop", crop, "--ms", ms, "--out", folder)))
+        t.start()
+        time.sleep(0.35)
+        act()
+        t.join()
+        if not got.get("ok"):
+            raise ScenarioFailed(f"filming {name}: {got}")
+        return [(int(p.stem.split("-")[1][:-2]), Image.open(p).convert("RGB")) for p in sorted(folder.glob("*.png"))]
+
+    def still(name):
+        path = sb.out_dir / f"{name}.png"
+        sb.call("capture", sb.sid, "--crop", crop, "--out", path)
+        return Image.open(path).convert("RGB")
+
+    def opens(kind):
+        if kind == "capsule":
+            sb.ipc("test", "agentStates", "working,waiting")
+            box = _stable_box(sb, lambda: (_pill(sb, "agents") or {}).get("box"), "the agents capsule", timeout=8.0)
+            rest = still("rest-capsule")
+            sb.move(*sb.to_global(box))
+            sb.wait("its card", lambda: _card(sb)[0] == "agents", timeout=3)
+            time.sleep(0.6)
+            return rest
+        rest = still(f"rest-{kind}")
+        if kind == "toast":
+            sb.call("launch", sb.sid, "--timeout", 0.5, "--", "notify-send", "-a", "Mail", "Private subject line", "The door code is four words long")
+            time.sleep(1.2)
+        else:
+            sb.ipc("island", "open", "launcher" if kind == "opening" else kind)
+            sb.wait(f"the {kind} panel", lambda: _island_state(sb) != "none", timeout=4)
+            time.sleep(1.2)
+        return rest
+
+    def one(kind):
+        sb.park()
+        sb.wait("the island to have no panel", lambda: _island_state(sb) == "none", timeout=4.0)
+        _at_rest(sb)
+        rest = opens(kind)
+        opened = still(f"open-{kind}")
+        if not changed_box(rest, opened):
+            raise ScenarioFailed(f"nothing was open for {kind}")
+        if kind == "opening":
+            sb.ipc("island", "close")
+            _at_rest(sb)
+
+        def lock():
+            if kind == "opening":
+                sb.ipc("island", "open", "launcher")
+            sb.ipc("lock", "lock")
+
+        told = judge_lock_frames(film(f"lock-{kind}", 2200, lock), rest, opened, window)
+        if told["first"] is None:
+            raise ScenarioFailed(f"no lock frame over {kind}")
+        if told["leaks"]:
+            raise ScenarioFailed(f"{kind} shows on the lock: {told['leaks'][:3]}")
+        sb.wait("the lock", lambda: sb.ipc("lock", "state") == "locked", timeout=6)
+        sb.ipc("island", "open", "launcher")
+        if _island_state(sb) != "none":
+            raise ScenarioFailed("a panel opened over the lock")
+        sb.capture(f"locked-{kind}")
+        sb.park()
+        sb.input("text", "open")
+        after = film(f"unlock-{kind}", 2600, lambda: sb.input("key", "Return"))
+        sb.wait("the desktop", lambda: sb.ipc("lock", "state") == "unlocked", timeout=6)
+        region = told["region"]
+        back = [ms for ms, px in after if likeness(opened.crop(region), px.crop(region)) - likeness(opened.crop(region), rest.crop(region)) > LEAK_MOST] if kind != "toast" else []
+        if back:
+            raise ScenarioFailed(f"{kind} came back after unlocking, at {back[:4]} ms")
+        d = sb.dump()
+        if d.get("panelHere") or d.get("grown") or _island_state(sb) != "none":
+            raise ScenarioFailed(f"the island is not at rest after {kind}: {d.get('frameBox')}")
+        first = told["first"]
+        return {"first_lock_frame_ms": told["frames"][first]["ms"], "frames": len(told["frames"]), "before": told["frames"][max(0, first - 1)], "after": told["frames"][first:first + 3]}
+
+    sb.call("launch", sb.sid, "--class", "kitty", "--", "kitty", "-o", "font_size=15", "sh", "-c", "for i in $(seq 40); do echo \"private line $i of the window under the lock, with words in it\"; done; sleep 900")
+    time.sleep(1)
+    failed = []
+    try:
+        for kind in LOCK_OVER:
+            try:
+                sb.step(kind, lambda kind=kind: one(kind))
+            except ScenarioFailed as exc:
+                failed.append(str(exc))
+                if sb.ipc("lock", "state") != "unlocked":
+                    sb.input("key", "Escape")
+                    sb.input("text", "open")
+                    sb.input("key", "Return")
+                    time.sleep(2.5)
+                sb.call("ipc", sb.sid, "island", "close")
+            sb.call("ipc", sb.sid, "test", "clear")
+    finally:
+        sb.call("ipc", sb.sid, "island", "close")
+        sb.park()
+    if failed:
+        raise ScenarioFailed(" · ".join(failed))
+
+
 SCENARIOS = {
     "notch": scenario_notch,
     "bluetooth-forget": scenario_bluetooth_forget,
@@ -1735,6 +1880,7 @@ SCENARIOS = {
     "act-nav": scenario_act_nav,
     "agent-desktop": scenario_agent_desktop,
     "lock-keys": scenario_lock_keys,
+    "lock-over": scenario_lock_over,
 }
 
 SCENARIO_MONITORS = {"workspace-pills": "dual", "mission-control": "dual", "act-nav": "dual", "lock-keys": "dual"}
