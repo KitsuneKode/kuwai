@@ -409,7 +409,7 @@ FocusScope {
             anchors { right: parent.right; rightMargin: 28 }
             y: heading.y + Math.max(0, (Theme.sp(Theme.tTitle2) * 1.3 - height) / 2)
             spacing: Theme.s2
-            visible: undoIt.visible || resetHere.visible
+            visible: Settings.history.length > 0 || settings.changedHere.length > 1
             Button {
                 id: undoIt
                 visible: Settings.history.length > 0
