@@ -426,3 +426,54 @@ export function inUse(row, sessions) {
 export function availableUpdates(rows, sessions, seen) {
     return rows.filter(r => r.ready && seen[r.id] !== r.latest && !inUse(r, sessions));
 }
+
+/** @param {any} session @param {any[]} windows @param {number} now */
+export function locationOf(session, windows, now) {
+    const t = session.t3 || {}, p = session.pane?.raw || session.pane || {}, d = session.hook || {};
+    const folder = String(t.worktree || p.where || d.cwd || "");
+    const project = String(t.project && t.project !== "No project" ? t.project : p.project || d.project || folder.split("/").pop() || "");
+    const branch = String(t.branch || p.branch || d.branch || "");
+    const worktree = folder.split("/").filter(Boolean).pop() || "";
+    const id = providerId(session.agent);
+    const given = session.account || t.account || "";
+    const matches = (windows || []).filter(x => x.provider && providerId(x.provider.driver || x.provider.label) === id
+        && x.account && (!given || [x.account.key, x.account.name].includes(given))
+        && Number.isFinite(x.used) && x.used >= 0 && x.used <= 1 && (!x.window?.resetsAt || x.window.resetsAt > now));
+    const accounts = new Set(matches.map(x => x.account.key || x.account.name || x.account));
+    const quota = accounts.size !== 1 || (!given && /[_-]\d+$/.test(t.provider || "")) ? null
+        : Math.round(100 * (1 - Math.max(...matches.map(x => x.used))));
+    const place = [...new Set([project, branch, worktree].filter(Boolean))].join(" · ");
+    return { project, branch, worktree, quota, place };
+}
+
+/** @param {any} row */
+export function fleetHint(row) {
+    const x = row.location;
+    if (!x) return "";
+    return [x.project, x.branch, x.worktree && x.worktree !== x.project ? "Worktree " + x.worktree : "",
+        row.win > 0 && row.ctx >= 0 ? Math.max(0, row.win - row.ctx).toLocaleString("en-US") + " context tokens left" : "",
+        x.quota != null ? x.quota + "% quota left" : ""].filter(Boolean).join(" · ");
+}
+
+/** @param {Record<string,string>} previous @param {Session[]} list @param {number} since */
+export function transitions(previous, list, since) {
+    const current = Object.create(null);
+    const next = [];
+    for (const x of list) {
+        current[x.key] = x.state;
+        if (previous[x.key] === x.state || (!previous[x.key] && x.t < since)) continue;
+        if (["needs", "error", "done"].includes(x.state)) next.push(x);
+    }
+    return { current, next };
+}
+
+/** @param {any[]} windows @param {number[]} ancestors @param {string[]} classes */
+export function terminalAddress(windows, ancestors, classes) {
+    for (const pid of ancestors) {
+        const matches = windows.filter(w => w.pid === pid);
+        if (matches.length) return matches.length === 1 ? matches[0].address : "";
+    }
+    if (ancestors.length) return "";
+    const matches = windows.filter(w => classes.includes(w.class));
+    return matches.length === 1 ? matches[0].address : "";
+}

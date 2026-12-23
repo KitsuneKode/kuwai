@@ -130,6 +130,7 @@ FocusScope {
             const r = x.pane && x.pane.raw ? x.pane.raw : null, i = x.t3, d = x.hook;
             const ev = x.event ? Kittymux.eventById(x.event) : null;
             const m = r ? ap.models[r.agent + ":" + r.where] || {} : {};
+            const location = Ag.locationOf(x, Limits.windows, Limits.now);
             const back = x.state === "limited" ? Ag.until(x.reset, ap.now) : "";
             out.push({
                 section: x.section,
@@ -139,8 +140,7 @@ FocusScope {
                     : ({ approval: "Approval", question: "Question", request: "Request", woke: "Woke", goal: "Goal" })[x.stateKey] || "",
                 stateKey: x.stateKey || x.state,
                 key: x.key, src: x.src, agent: x.agent, who: i ? Providers.name(i.provider) : "", title: x.title || (x.src === "t3" ? "Untitled thread" : Kittymux.agentLabel(x.agent)),
-                where: r ? r.project || String(r.where || "").replace(/^.*\//, "")
-                    : i ? (i.project && i.project !== "No project" ? i.project : "") : d ? d.project || "" : "",
+                where: location.place, location,
                 model: m.model ? ap.on(m.model, m.effort)
                     : i ? (Providers.modelName(i.provider, i.model) ? Providers.modelName(i.provider, i.model) + (i.effort ? " " + i.effort : "") : ap.on(i.model, i.effort))
                     : d ? ap.on(d.model, "") : "",
@@ -153,7 +153,7 @@ FocusScope {
                 request: i ? i.request || null : null,
                 answerable: x.state === "needs" && (r ? Kittymux.canAnswer(r) : !!(i && i.request)),
                 t: x.t, event: x.event, action: x.action, thread: x.thread, item: i,
-                windowClass: x.windowClass, desktopId: x.desktopId, raw: r || d, sources: x.sources
+                windowClass: x.windowClass, ancestors: d?.ancestors || [], desktopId: x.desktopId, raw: r || d, sources: x.sources
             });
         }
         // Closed conversations to reopen (kittymux asks before resuming one),
@@ -494,8 +494,9 @@ FocusScope {
                     const wait = Ag.until(Date.parse(modelData.item.retryAt || ""), ap.now);
                     return "Check workspace billing" + (wait ? " · T3 retry estimate " + wait : "");
                 }
-                Accessible.description: creditHint || modelData.question || ""
-                Tip { text: row.creditHint; below: true; shown: rowHover.hovered && row.creditHint !== "" }
+                readonly property string fleetDetail: [creditHint, Ag.fleetHint(modelData)].filter(Boolean).join(" · ")
+                Accessible.description: [fleetDetail, modelData.question].filter(Boolean).join(" · ")
+                Tip { text: row.fleetDetail; below: true; shown: rowHover.hovered && row.fleetDetail !== "" }
                 Accessible.selected: ap.sel === index
                 // The keyboard's ring is the list's FluidHighlight (ring: keyboard).
 

@@ -11,6 +11,7 @@ import argparse
 import hashlib
 import json
 import shlex
+import subprocess
 import shutil
 import os
 import re
@@ -349,6 +350,42 @@ def reported_elsewhere(agent: str, payload: dict[str, Any]) -> bool:
     return bool(host) and agent != host
 
 
+def ancestors():
+    pid, parents = os.getppid(), []
+    for _ in range(12):
+        if pid <= 1:
+            break
+        parents.append(pid)
+        try:
+            st = Path(f"/proc/{pid}/stat").read_text()
+            pid = int(st[st.rindex(")") + 2:].split()[1])
+        except (OSError, ValueError, IndexError):
+            break
+    return parents
+
+
+def terminal(args):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+    from kuwai_agent_registry import AGENTS, command_path
+    agent = next((a for a in AGENTS if args.name in [a["id"], *a["commands"]]), None)
+    exe = command_path(agent["commands"], Path.home()) if agent else None
+    if not exe:
+        return 127
+    env = dict(os.environ, KUWAI_AGENT_SESSION=f"term-{os.getpid()}-{time.time_ns()}")
+    def report(event):
+        subprocess.run([sys.executable, __file__, "--agent", agent["id"], "--event", event, "--project", os.getcwd()],
+                       env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
+    report("working")
+    try:
+        status = subprocess.call([exe, *args.argv], env=env)
+    except KeyboardInterrupt:
+        status = 130
+    except OSError:
+        status = 126
+    report("done" if status == 0 else "failed")
+    return status
+
+
 def handle_hook(args: argparse.Namespace) -> int:
     payload = read_stdin_json()
     agent = infer_agent(payload, args.agent or "")
@@ -361,6 +398,7 @@ def handle_hook(args: argparse.Namespace) -> int:
 
     raw_sid = (
         args.session
+        or os.environ.get("KUWAI_AGENT_SESSION")
         or first_str(payload, "session_id", "sessionId", "conversation_id", "conversationId", "generation_id", "id")
         or os.environ.get("DEVIN_SESSION_ID")
         or ""
@@ -422,6 +460,8 @@ def handle_hook(args: argparse.Namespace) -> int:
         "title": title,
         "project": project_name,
         "cwd": project_path,
+        "branch": clean_line(first_str(payload, "branch", "git_branch") or prev.get("branch", ""), 100),
+        "ancestors": ancestors(),
         "model": model,
         "question": question,
         "window_class": window_class,
@@ -522,6 +562,9 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="kuwai-agent-hook", description="kuwai desktop agent HUD hook receiver")
     sub = p.add_subparsers(dest="cmd")
 
+    runner = sub.add_parser("run", help="Report a terminal agent’s start and exit")
+    runner.add_argument("name")
+    runner.add_argument("argv", nargs=argparse.REMAINDER)
     sub.add_parser("list", help="Print live desktop agents as JSON")
 
     dp = sub.add_parser("dismiss", help="Remove a single desktop agent session")
@@ -552,6 +595,8 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.cmd == "run":
+        return terminal(args)
     if args.cmd == "list":
         agents = rebuild_index()
         json.dump(agents, sys.stdout, ensure_ascii=False)

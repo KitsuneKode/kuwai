@@ -261,3 +261,25 @@ test("only one eligible release per idle installation, across aliases", async ()
   expect(availableUpdates(rows, sessions([], [thread({ provider: "cursor" })]), {})).toEqual([]);
   expect(availableUpdates([{...rows[0], busy: true}], [], {})).toEqual([]);
 });
+
+test("one transition across a terminal, hook, and repeated reports", async () => {
+  const { transitions, terminalAddress } = await import("../../shell/services/agents.mjs");
+  const items = sessions([pane({ key: "w1.1", state: "working" })], [], [desktop({ pane: "w1.1", state: "waiting" })]);
+  const first = transitions({}, items, 0);
+  expect(first.next.map(x => x.key)).toEqual(["pane:w1.1"]);
+  expect(transitions(first.current, items, 0).next).toEqual([]);
+  const windows = [{ pid: 42, address: "0x1", class: "term" }, { pid: 9, address: "0x2", class: "term" }];
+  expect(terminalAddress(windows, [2,9], [])).toBe("0x2");
+  expect(terminalAddress(windows, [], ["term"])).toBe("");
+  expect(terminalAddress(windows, [11], ["term"])).toBe("");
+});
+
+test("fleet identity, exact remaining context and unambiguous quota", async () => {
+  const { locationOf, fleetHint } = await import("../../shell/services/agents.mjs");
+  const item = sessions([], [thread({ project: "app", branch: "next", worktree: "/home/user/tmp/blue" })])[0];
+  const windows = [{ provider: {driver: "codex"}, account: {key: "bob"}, used: .7 }];
+  const location = locationOf(item, windows, now);
+  expect(location).toMatchObject({ place: "app · next · blue", quota: 30 });
+  expect(fleetHint({location, win: 1200, ctx: 250})).toContain("950 context tokens left");
+  expect(locationOf(item, [...windows, {...windows[0], account: {key: "ann"}}], now).quota).toBeNull();
+});

@@ -42,7 +42,7 @@ def run(db, rid, tid, status, completed=None, ordinal=1, **payload):
 def build(tmp_path):
     db = sqlite3.connect(tmp_path / "statev2.sqlite")
     db.executescript(SCHEMA)
-    thread(db, "t-work", "Working")
+    thread(db, "t-work", "Working", branch="task", worktreePath="/work/tree")
     run(db, "r-work", "t-work", "running")
     thread(db, "t-silent", "Only a silent run")
     run(db, "r-silent", "t-silent", "running", silent=1)
@@ -106,6 +106,7 @@ def test_only_real_work_counts(tmp_path):
     for hidden in ("Only a silent run", "Only queued", "Delegated child", "Settled", "Done and seen"):
         assert hidden not in titles, hidden
     assert d["running"] == 1                       # Working; the one waiting on a child is not work
+    assert (titles["Working"]["branch"], titles["Working"]["worktree"]) == ("task", "/work/tree")
     assert titles["Waits on a child"]["blocked"] is True
     assert d["waiting"] == 3 and titles["Needs approval"]["status"] == "waiting"   # an approval, a question, a guest
     assert d["items"][0]["title"] == "Needs approval"       # attention first

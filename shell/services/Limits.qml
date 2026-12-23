@@ -512,7 +512,8 @@ Singleton {
         Moments.show({ kind: "limit:" + x.key, image: brandFor(x.provider), glyph: "gauge",
                        label: reset ? providerShort(x.provider) + " is back" : x.name,
                        value: reset ? windowLabel(x.window).toLowerCase() : value,
-                       ring: reset ? 1 : x.used, tone: reset ? Theme.green : tone }, ms);
+                       ring: reset ? 1 : x.used, tone: reset ? Theme.green : tone,
+                       go: () => Agents.goProvider(x.provider.driver || x.provider.label) }, ms);
     }
 
     function scan() {
