@@ -71,6 +71,8 @@ def populate_drifted_sysroot(sysroot: Path, rev1: str):
     gdir = sysroot / "var/lib/kuwai-greeter"
     (gdir / "shell").mkdir(parents=True)
     (gdir / "code-revision").write_text(rev1 + "\n")
+    (gdir / "shell").chmod(0o755)
+    (gdir / "code-revision").chmod(0o644)
 
     adir = sysroot / "usr/local/share/kuwai/shell-auth"
     adir.mkdir(parents=True)
