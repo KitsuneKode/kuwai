@@ -99,6 +99,8 @@ Item {
                         anchors.baseline: clock.visible ? clock.baseline : undefined
                         width: parent.width - (clock.visible ? clock.width + parent.spacing : 0)
                         elide: Text.ElideRight
+                        wrapMode: card.waits ? Text.Wrap : Text.NoWrap
+                        maximumLineCount: card.waits ? 2 : 1
                         text: card.ended ? "Ended" : card.t ? card.t.detail + (card.waits && card.time !== "" ? " · " + card.time : "") : ""
                         size: Theme.tSub
                         color: Theme.textSecondary
