@@ -94,13 +94,13 @@ def contrast(fg, bg) -> float:
     return (max(a, b) + 0.05) / (min(a, b) + 0.05)
 
 
-def ground(image, box):
+def ground(image, box, out=3):
     """The colour a text sits on: the commonest colour in a thin ring just
     outside its box (its own strokes are inside; a neighbour is rarely the
     majority). (r, g, b) in 0–1, or None when the box is off the picture."""
     w, h = image.size
-    x0, y0 = int(box[0]) - 3, int(box[1]) - 3
-    x1, y1 = int(box[0] + box[2]) + 3, int(box[1] + box[3]) + 3
+    x0, y0 = int(box[0]) - out, int(box[1]) - out
+    x1, y1 = int(box[0] + box[2]) + out, int(box[1] + box[3]) + out
     px = image.load()
     seen = {}
     for y in range(max(0, y0), min(h, y1 + 1)):
@@ -196,7 +196,7 @@ def judge(frame: dict, image=None) -> list[Fault]:
                     add("on-top", "fail", f"{_label(t)} is drawn over {_label(other)}", hit)
             seen.append((t, mine))
         if image is not None and not glyph and not midway and not _in_fade(t):
-            bg = ground(image, _shown(t))
+            bg = ground(image, _shown(t), 2 if "MarkTile>" in t.get("path", "") else 3)
             if bg is not None:
                 r, g, b, a = rgba(t["color"])
                 a *= t.get("op", 1)
@@ -330,6 +330,12 @@ def _inkless(image, text, bg) -> bool:
     return True
 
 
+def _past_corner(x, y, w, h, r=28) -> bool:
+    """Outside the panel's rounded corner, where the wallpaper shows."""
+    dx, dy = max(r - x, x - (w - 1 - r), 0), max(r - y, y - (h - 1 - r), 0)
+    return dx * dx + dy * dy > r * r
+
+
 def _cut_rows(frame, texts, image) -> list[Fault]:
     """A scrolling list that ends on a line of text cut through its middle,
     still at full strength: it reads as broken. A list with more below fades
@@ -364,6 +370,8 @@ def _cut_rows(frame, texts, image) -> list[Fault]:
         strongest = 1.0
         for y in range(y0, y1):
             for x in range(x0, x1):
+                if _past_corner(x, y, w, h):
+                    continue
                 strongest = max(strongest, contrast(tuple(v / 255 for v in px[x, y][:3]), ground))
         if strongest >= FAINT:
             seen.add(edge)
