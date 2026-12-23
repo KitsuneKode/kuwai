@@ -40,7 +40,7 @@ Press **`Super+/`** to search and run shortcuts, or hold **`Super`** alone for 0
 | `Super+Backspace` | Power menu (hold to confirm) |
 | `Super+/` | Keyboard shortcuts sheet |
 | `Super+Shift+/` | Desktop mode picker (focus, default, glass, gaming, battery) |
-| `Super+Alt+G` | Toggle Gaming mode |
+| `Super+Alt+G` | Set a game preference for the foreground app |
 | `Super+Shift+C` | Toggle Caffeine to prevent idle sleep. Automatic locking still works. |
 | `Super+Ctrl+Shift+C` | Toggle Stay awake to keep the screen on and unlocked until you stop it, the hold expires or you lock manually. |
 | `Super+Ctrl+G` | Focus session (25 min DND; press again to stop) |
@@ -67,7 +67,8 @@ Press **`Super+/`** to search and run shortcuts, or hold **`Super`** alone for 0
 | `Super+F` / `Super+F11` | Fullscreen |
 | `Super+Shift+F` | Maximise (bar and gaps stay) |
 | `Super+Ctrl+F` | Pin window on every workspace |
-| `Super+G` | Toggle window group (tabs) |
+| `Super+G` | Show the game bar during play, group tabs elsewhere |
+| `Super+Ctrl+Alt+G` | Show the game bar anywhere |
 | `Super+[` / `Super+]` | Previous / next tab, column, or window |
 | `Super+J` | Rearrange layout |
 | `Super+Esc` | Jump to urgent window or previous window |
