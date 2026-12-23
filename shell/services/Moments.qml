@@ -87,7 +87,13 @@ Singleton {
     // longer timed out just as you reached it; let go and it stays 2 s more.
     property bool held: false
     onHeldChanged: if (!held && now) { hide.interval = MomentsLogic.nextHideInterval(now, hide.interval, held); hide.restart(); }
-    Timer { id: hide; onTriggered: { if (root.held) { restart(); return; } root.now = null; if (root.queue.length) gap.start(); } }
+    readonly property bool covered: Defer.obscured({ authShowing: Island.authShowing, panelOpen: Notifs.islandCovered, centerOpen: Notifs.centerOpen })
+    onCoveredChanged: {
+        if (covered) return;
+        queue = queue.filter(q => MomentsLogic.outlasts(q.m));
+        if (now) hide.restart();
+    }
+    Timer { id: hide; onTriggered: { if (root.held || (root.covered && MomentsLogic.outlasts(root.now))) { restart(); return; } root.now = null; if (root.queue.length) gap.start(); } }
     // Pulled down: the notch opens into its list of recent important ones
     function t3Answered(m) {
         const same = (T3Code.liveItems || []).filter(i => i.title === m.t3Title);
@@ -155,15 +161,19 @@ Singleton {
     property bool cardHeld: false
     property real cardAt: 0
     property var heldCards: []
-    readonly property bool cardObscured: Defer.obscured({ authShowing: Island.authShowing, panelOpen: Island.panel !== "", centerOpen: Notifs.centerOpen })
+    readonly property bool cardObscured: covered
+    function filmHides(c) { return !!c.failed && !Notifs.fullscreenCardOk(c, Notifs.fullscreenNow); }
+    readonly property bool filmOver: !Notifs.fullscreenNow
+    onFilmOverChanged: if (filmOver && !card) nextHeldCard()
+    function failed(f, ms) { return showCard(MomentsLogic.failedCard(f, Date.now()), ms || 8000); }
     onCardObscuredChanged: {
         if (cardObscured) { cardFor.stop(); return; }
         resumeCards();
     }
-    function cardEntry(c, at, ms) { return Defer.entry(c.key, Defer.classOfCard(c), at, ms, c, c.sticky); }
+    function cardEntry(c, at, ms) { return Defer.entry(c.key, Defer.classOfCard(c), at, ms, c, Defer.keeps(c)); }
     function resumeCards() {
-        const r = Defer.resume(card ? cardEntry(card, cardAt || Date.now(), cardFor.interval) : null, heldCards, Date.now());
-        heldCards = r.rest;
+        const r = Defer.resume(card ? cardEntry(card, cardAt || Date.now(), cardFor.interval) : null, heldCards.filter(e => !filmHides(e.payload)), Date.now());
+        heldCards = r.rest.concat(heldCards.filter(e => filmHides(e.payload)));
         if (!r.show) { if (card) { cardHeld = false; card = null; } return; }
         if (r.show.payload !== card) card = r.show.payload;
         cardFor.interval = Defer.dwell(r.show.ms);
@@ -171,13 +181,13 @@ Singleton {
     }
     function nextHeldCard() {
         if (cardObscured || !heldCards.length) return;
-        const r = Defer.release(heldCards, Date.now());
-        heldCards = r.rest;
+        const r = Defer.release(heldCards.filter(e => !filmHides(e.payload)), Date.now());
+        heldCards = r.rest.concat(heldCards.filter(e => filmHides(e.payload)));
         if (r.next) showCard(r.next.payload, Defer.dwell(r.next.ms));
     }
     function showCard(c, ms) {
         console.info("[moments] card", c.key, c.state || c.title || "", c.detail || c.sub || "");
-        if (cardObscured) {
+        if (cardObscured || filmHides(c)) {
             if (card && card.key === c.key)
                 card = Object.assign({}, card, c, { battery: c.battery >= 0 ? c.battery : card.battery, detail: c.detail || card.detail });
             else heldCards = Defer.hold(heldCards, cardEntry(c, Date.now(), ms || 4000), Date.now());

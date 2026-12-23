@@ -60,7 +60,7 @@ ShellRoot {
 
 SERVICES = {
     "Tray": 'readonly property var items: [{ id: "kuwai-probe-tray", title: "Probe Tray", activate: function() { console.log("TRAY_ACTIVATED"); } }]',
-    "Moments": 'function show(m, ms) { console.log("MOMENT " + JSON.stringify(m)); }',
+    "Moments": 'function show(m, ms) { console.log("MOMENT " + JSON.stringify(m)); } function failed(f) { show(f); }',
 }
 
 
@@ -161,6 +161,8 @@ def test_an_app_that_cannot_start_says_so(result):
     labels = [m["label"] for m in result["moments"]]
     assert "Couldn’t open Probe Missing" in labels
     assert len(labels) == 1, labels
+    told = result["moments"][0]
+    assert told["still"] and told["act"][0] == "Try again"
 
 
 def test_a_tray_item_that_brings_no_window_back_falls_back_to_opening(result):

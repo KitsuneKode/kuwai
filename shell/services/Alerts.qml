@@ -17,6 +17,7 @@ import qs.config
 import "sizes.mjs" as Sizes
 import "diskHealth.mjs" as DiskHealth
 import "systemstats.mjs" as Stats
+import "cardDeferral.mjs" as Defer
 
 Singleton {
     id: root
@@ -64,10 +65,12 @@ Singleton {
         for (const n of DiskHealth.notices(disks, v.disks)) out.push(n);
         if (JSON.stringify(out) !== JSON.stringify(active)) active = out;
         const now = {};
+        let next = null;
         for (const a of out) {
             now[a.id] = a.level;
-            if (!a.disk && shown[a.id] !== a.level && !(shown[a.id] === "crit" && a.level === "warn")) { banner = a; bannerFor.restart(); }
+            if (!a.disk && shown[a.id] !== a.level && !(shown[a.id] === "crit" && a.level === "warn")) next = Defer.louder(next, a);
         }
+        if (next) say(Defer.louder(banner, Object.assign({ live: true }, next)));
         if (JSON.stringify(now) !== JSON.stringify(shown)) shown = now;
         tellDisks(out, disks);
     }
@@ -75,15 +78,19 @@ Singleton {
         const t = DiskHealth.tell(out, list, diskTold);
         if (t.say.length) {
             if (!Moments.settled || Moments.now || Moments.card || banner) return;
-            banner = DiskHealth.banner(t.say, list);
-            bannerFor.restart();
+            say(DiskHealth.banner(t.say, list));
         }
         if (JSON.stringify(t.told) !== JSON.stringify(diskTold)) { diskTold = t.told; keepDisks(); }
     }
     // Folds away after 7 s — but never while the pointer is on it.
     property bool held: false
-    onHeldChanged: if (held) bannerFor.stop(); else if (banner) bannerFor.restart()
-    Timer { id: bannerFor; interval: 7000; onTriggered: if (!root.held) root.banner = null }
+    readonly property bool waits: Moments.covered || (!!banner && !Notifs.fullscreenLevelOk(banner.level, Notifs.fullscreenNow))
+    readonly property bool paused: held || waits
+    onPausedChanged: if (paused) bannerFor.stop(); else if (banner) bannerFor.restart()
+    onWaitsChanged: if (!waits && banner && !stands(banner)) banner = null
+    function stands(b) { return !b.live || active.some(a => a.id === b.id); }
+    function say(b) { banner = b; if (!paused) bannerFor.restart(); }
+    Timer { id: bannerFor; interval: 7000; onTriggered: if (!root.paused) root.banner = null }
 
     // Updates: told once, when the session has settled (after the greeting
     // and the first look at what's connected) and the island is free; only
@@ -148,8 +155,7 @@ Singleton {
         const heldKernels = seen.filter(k => updateKeys.indexOf(k) < 0 && /^linux(-zen|-lts|-hardened|-rt)?@/.test(k)).slice(-20);
         const keptKeys = updateKeys.concat(heldKernels);
         told.setText(JSON.stringify({ at: Date.now(), keys: keptKeys, n: n, news: t.news.concat(note.news).slice(-12) }) + "\n");
-        banner = note;
-        bannerFor.restart();
+        say(note);
     }
     Timer { id: tellLater; interval: 4000; onTriggered: root.tellUpdates() }
     Connections { target: Updates; function onTotalChanged() { root.tellUpdates(); } }

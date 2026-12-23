@@ -420,7 +420,7 @@ Singleton {
             peekHits = peekHits.filter(h => h.path !== path);
             forget(path);
         } else {
-            Moments.show({ kind: "launch", glyph: "warning", label: "Couldn’t move to Trash", value: K.nameOf(path), ring: -1, tone: Theme.orange }, Theme.copiedMs);
+            Moments.failed({ key: "trash", label: "Couldn’t move to Trash", still: K.nameOf(path) + " is still where it was", icon: "trash", act: ["Show it", () => Apps.open(K.parentOf(path))] });
         }
         trashPending = next.filter(x => x.state !== "failed");
     }

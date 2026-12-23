@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import {
-  MAX_HELD, READ_MS, STALE_MS, classOfCard, classOfPeek, dwell, entry, fresh, hold, obscured, order, priorityOf, release, resume
+  MAX_HELD, READ_MS, STALE_MS, classOfCard, classOfPeek, dwell, entry, fresh, hold, keeps, louder, obscured, order, priorityOf, release, resume
 } from "../../shell/services/cardDeferral.mjs";
 
 const read = (/** @type {string} */ f) => readFileSync(new URL("../../" + f, import.meta.url), "utf8");
@@ -215,7 +215,8 @@ describe("the services use it", () => {
   const notifs = read("shell/services/Notifs.qml");
   test("Moments holds cards while the island is covered", () => {
     expect(moments).toContain('import "cardDeferral.mjs" as Defer');
-    expect(moments).toMatch(/cardObscured: Defer\.obscured\(\{ authShowing: Island\.authShowing/);
+    expect(moments).toMatch(/covered: Defer\.obscured\(\{ authShowing: Island\.authShowing, panelOpen: Notifs\.islandCovered/);
+    expect(moments).toContain("readonly property bool cardObscured: covered");
     expect(moments).toContain("Defer.hold(");
     expect(moments).toContain("Defer.resume(");
     expect(moments).toContain("Defer.release(");
@@ -225,5 +226,27 @@ describe("the services use it", () => {
     expect(notifs).toMatch(/peekObscured: Defer\.obscured\(/);
     expect(notifs).toContain("Defer.resume(");
     expect(notifs).toContain("Defer.dwell(");
+  });
+});
+
+describe("failures and warnings behind a panel", () => {
+  const failed = { key: "failed:note", kind: "update", failed: true, title: "Couldn’t save note" };
+  test("a failure outlives the time a device card is given", () => {
+    const old = entry(failed.key, classOfCard(failed), T0, 8000, failed, keeps(failed));
+    const usb = entry(buds.key, classOfCard(buds), T0, 4000, buds, keeps(buds));
+    const r = resume(null, [usb, old], T0 + STALE_MS * 4);
+    expect(r.show?.payload).toBe(failed);
+    expect(r.rest).toEqual([]);
+  });
+  test("a failure goes before a device and after an alarm", () => {
+    expect(priorityOf(classOfCard(failed))).toBeLessThan(priorityOf(classOfCard(buds)));
+    expect(priorityOf(classOfCard(failed))).toBeGreaterThan(priorityOf(classOfCard(alarm)));
+  });
+  test("a critical warning keeps the island from a lesser one", () => {
+    const crit = { level: "crit" }, warn = { level: "warn" };
+    expect(louder(crit, warn)).toBe(crit);
+    expect(louder(warn, crit)).toBe(crit);
+    expect(louder(crit, { level: "crit" })).not.toBe(crit);
+    expect(louder(null, warn)).toBe(warn);
   });
 });

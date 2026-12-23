@@ -92,6 +92,7 @@ Singleton {
                             label: root.pairingPrompt.name,
                             value: ev.uuid ? "Wants access" : "Wants to pair",
                             ring: -1,
+                            waits: true,
                             tone: Theme.blue,
                             go: () => Notifs.openControls("bluetooth", "pointer", Screens.focusedName)
                         }, 12000);

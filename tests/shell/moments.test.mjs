@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { allowedMoment, awaySummary, dismissMoment, forgetAnnounced, isAmbient, limitGoesTo, nextHideInterval } from "../../shell/services/moments.mjs";
+import { readdirSync, readFileSync } from "node:fs";
+import { allowedMoment, awaySummary, dismissMoment, failedCard, forgetAnnounced, isAmbient, limitGoesTo, nextHideInterval, outlasts } from "../../shell/services/moments.mjs";
 
 const H = 3600000;
 
@@ -76,5 +77,37 @@ describe("usage limits keep to the budget", () => {
   test("with the split island the right capsule says it, not the centre", () => {
     expect(limitGoesTo(true)).toBe("capsule");
     expect(limitGoesTo(false)).toBe("notch");
+  });
+});
+
+describe("what went wrong is never lost", () => {
+  test("a question or a failure waits behind an open panel, an answer to a key press doesn't", () => {
+    expect(outlasts({ kind: "agent", sticky: true })).toBe(true);
+    expect(outlasts({ kind: "device", waits: true })).toBe(true);
+    expect(outlasts({ kind: "error" })).toBe(true);
+    expect(outlasts({ kind: "copied" })).toBe(false);
+    expect(outlasts(null)).toBe(false);
+  });
+  test("a failure says what happened, what still stands, and offers one way on beside Close", () => {
+    let again = 0;
+    const c = failedCard({ key: "note", label: "Couldn’t save note", still: "Not lost: milk", act: ["Try again", () => { again++; }] }, 7);
+    expect([c.title, c.sub, c.ok, c.failed]).toEqual(["Couldn’t save note", "Not lost: milk", false, true]);
+    expect([c.act.secondary?.[0], c.act.primary[0]]).toEqual(["Try again", "Close"]);
+    c.act.secondary?.[1]();
+    expect(again).toBe(1);
+  });
+  test("every failure in the services says what still stands, and none names a helper, a status or a path", () => {
+    const dir = new URL("../../shell/services/", import.meta.url);
+    let found = 0;
+    for (const f of readdirSync(dir).filter(x => x.endsWith(".qml"))) {
+      const src = readFileSync(new URL(f, dir), "utf8");
+      for (const part of src.split("Moments.failed(").slice(1)) {
+        const call = part.slice(0, part.indexOf(");"));
+        found++;
+        expect(call, f).toContain("still:");
+        for (const words of call.match(/"[^"]*"/g) || []) expect(words, f).not.toMatch(/exit|kuwai-|awww|\bcode \d|\/usr/i);
+      }
+    }
+    expect(found).toBeGreaterThanOrEqual(8);
   });
 });

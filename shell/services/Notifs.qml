@@ -243,7 +243,7 @@ Singleton {
     function fullscreenRankOk(i, fullscreen = fullscreenNow) { return !fullscreen || Triage.fullscreenAllows(Settings.notifFullscreen, rank(i), muted); }
     function fullscreenLevelOk(level, fullscreen) { return !fullscreen || Triage.fullscreenAllows(Settings.notifFullscreen, Triage.levelRank(level), muted); }
     function fullscreenCardOk(card, fullscreen) { return !fullscreen || Triage.fullscreenAllows(Settings.notifFullscreen, Triage.cardRank(card), muted); }
-    readonly property bool islandCovered: Assistant.open || Island.panel !== "" || Clipboard.open
+    readonly property bool islandCovered: Assistant.open || Island.panel !== "" || Island.spread || Clipboard.open
     function placeOf(i) {
         return Triage.placeFor(i, { bar: Settings.bar, fullscreen: fullscreenNow, fullscreenMode: Settings.notifFullscreen, muted: muted,
                                     centerOpen: listOpen, covered: islandCovered, agentsOpen: Island.panel === "agents" });
@@ -336,7 +336,7 @@ Singleton {
         peekExpanded = false; peekFor.interval = 5000;
         if (!peek) peekOn = ""; else if (!peekOn || !Screens.present(peekOn)) peekOn = Screens.focusedName;
     }
-    readonly property bool peekObscured: Defer.obscured({ authShowing: Island.authShowing, panelOpen: Island.panel !== "", centerOpen: centerOpen, away: away })
+    readonly property bool peekObscured: Defer.obscured({ authShowing: Island.authShowing, panelOpen: islandCovered, centerOpen: centerOpen, away: away })
     property real peekAwayAt: 0
     property real awaySince: 0
     onAwayChanged: {

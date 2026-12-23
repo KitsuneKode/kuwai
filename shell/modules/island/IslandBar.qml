@@ -265,7 +265,7 @@ Scope {
             WlrLayershell.layer: Stacking.islandLayer({ film: screenFullscreen, overFilm: overFilm, vox: voxBelow, shelf: Stacking.drawnOn(Island.shelves, screenName) }) === "overlay" ? WlrLayer.Overlay : WlrLayer.Top
             readonly property var filmHole: Stacking.filmHole(overFilm && voxBelow && frame.visible && frame.opacity > 0.01, screenW, frame.width, top + frame.height)
             onFilmHoleChanged: Island.setFilmHole(screenName, filmHole)
-            Component.onDestruction: Island.setFilmHole(screenName, null)
+            Component.onDestruction: { Island.setFilmHole(screenName, null); Island.setSpread(screenName, false); }
             // The keyboard only for a panel you opened: a hover preview (the
             // music's art, the usage marks) took it exclusively, so just
             // resting the pointer on the notch stole typing from the window,
@@ -348,6 +348,8 @@ Scope {
             property bool hovered: false
             property bool grown: false
             property bool full: false
+            readonly property bool spread: grown || notchMenuOpen
+            onSpreadChanged: Island.setSpread(screenName, spread)
             IpcHandler {
                 enabled: win.screenName !== ""
                 target: "islandbar-" + win.screenName

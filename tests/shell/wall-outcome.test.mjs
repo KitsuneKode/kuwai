@@ -35,7 +35,7 @@ function wallfx() {
     Outcome, phase: '', toLive: false, next: '/w/new.jpg', shownBefore: { 'DP-3': '/w/old.jpg' }, failure: '', lastRun: 'revealed',
     verifier: { path: '', before: {}, why: '', tries: 0, running: false },
     verifyLater: { restarts: 0, restart() { this.restarts++; } },
-    Moments: { show: m => said.push(m.label) }, Theme: { textPrimary: 'white' },
+    Moments: { failed: f => said.push(f.label) }, Theme: { textPrimary: 'white' },
   });
   return { s, said };
 }

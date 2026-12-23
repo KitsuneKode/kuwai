@@ -91,15 +91,18 @@ Singleton {
         }
     }
 
-    function failed(name) {
-        Moments.show({ kind: "launch", glyph: "warning", label: "Couldn’t open " + (name || "the app"), value: "", ring: -1, tone: Theme.orange }, 3200);
+    function failed(name, entry) {
+        Moments.failed({ key: "open", label: "Couldn’t open " + (name || "the app"), icon: "app-window",
+                         still: entry ? "Everything else is as you left it" : "It has nothing to start. Reinstalling it usually helps",
+                         act: entry ? ["Try again", () => root.start(entry)] : undefined });
     }
 
     Component {
         id: starter
         Process {
             property string name
-            onExited: code => { if (code !== 0) root.failed(name); destroy(); }
+            property var entry: null
+            onExited: code => { if (code !== 0) root.failed(name, entry); destroy(); }
         }
     }
 
@@ -115,7 +118,7 @@ Singleton {
         if (!unit) { run(cmd, dir); return; }
         lastLaunchAt = lastUserLaunchAt;
         const scrub = { QV4_JIT_CALL_THRESHOLD: null, KUWAI_ROOT: null, KUWAI_SHELL_ROOT: null, MALLOC_CONF: null, ELECTRON_RUN_AS_NODE: null, ELECTRON_NO_ASAR: null, ELECTRON_NO_ATTACH_CONSOLE: null, ELECTRON_ENABLE_LOGGING: null, ELECTRON_ENABLE_STACK_DUMPING: null, ELECTRON_LOG_FILE: null, NODE_OPTIONS: null };
-        const p = starter.createObject(root, { name: name, command: command(cmd, dir, true), environment: scrub });
+        const p = starter.createObject(root, { name: name, entry: entry, command: command(cmd, dir, true), environment: scrub });
         if (!p) { run(cmd, dir); return; }
         p.running = true;
     }

@@ -839,7 +839,7 @@ function onPanelClosed() {
                 let done = [];
                 try { done = JSON.parse(text.trim() || "[]"); } catch (e) { return; }
                 done.forEach(j => {
-                    root.notify(j.exit === "0" ? "Job finished" : "Job failed (exit " + j.exit + ")", j.command);
+                    root.notify(j.exit === "0" ? "Job finished" : "A job failed", j.command);
                     root.runningJobs = root.runningJobs.filter(x => x !== j.id);
                 });
             }
