@@ -384,16 +384,13 @@ Item {
             focus: true
             onStatusChanged: if (status === Loader.Error && win.panelHere) { console.warn("island: the " + win.shownPanel + " panel didn't build; closing it"); Island.close(); }
             sourceComponent: ({ calendar: calendarPanel, power: powerPanel, launcher: launcherPanel, settings: settingsPanel, system: systemPanel, theme: themePanel, keys: keysPanel, switcher: switcherPanel, updates: updatesPanel, media: mediaPanel, timer: timerPanel, agents: agentsPanel, usage: usagePanel, read: readPanel, cleanup: cleanupPanel, notifications: centerPanel, controls: centerPanel, welcome: welcomePanel, meeting: meetingPanel, dictation: dictationPanel, commands: commandsPanel, kura: kuraPanel, desktops: desktopsPanel })[win.shownPanel] || null
-            function seatStrip() { if (item && item.inStrip !== undefined) item.inStrip = win.sectioned && !win.shownCanBack; }
-            onLoaded: {
-                panelLoader.focus = true;
-                seatStrip();
-            }
-            Connections {
-                target: win
-                enabled: win.panelHere
-                function onSectionedChanged() { panelLoader.seatStrip(); }
-                function onShownCanBackChanged() { panelLoader.seatStrip(); }
+            onLoaded: panelLoader.focus = true
+            Binding {
+                target: panelLoader.item
+                property: "inStrip"
+                value: win.sectioned && !win.shownCanBack
+                when: win.panelHere && panelLoader.item?.inStrip !== undefined
+                restoreMode: Binding.RestoreNone
             }
         }
         PanelEdgeSwipe {

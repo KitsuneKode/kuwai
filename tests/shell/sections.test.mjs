@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "bun:test";
 import { beside, historyAfter, sectionsOf, step } from "../../shell/services/sections.mjs";
 
@@ -37,4 +38,16 @@ test("stepping wraps, and an unknown section goes nowhere", () => {
     expect(step(list, "notifications", -1)).toBe("usage");
     expect(step(list, "agents", 1)).toBe("usage");
     expect(step(list, "settings", 1)).toBe("");
+});
+
+const qml = f => readFileSync(new URL("../../shell/modules/island/" + f, import.meta.url), "utf8");
+
+test("the layer's keys are shortcuts, so a search box or a panel's own arrows can't take them", () => {
+    expect(qml("IslandBar.qml")).toContain("SectionKeys { win: win }");
+    const keys = qml("SectionKeys.qml");
+    for (const s of ['"Alt+" + (at + 1)', '"Alt+Left"', '"Alt+Right"']) expect(keys).toContain("sequence: " + s);
+});
+
+test("a panel's place under the strip is bound, so it can't show its title twice after Back", () => {
+    expect(qml("IslandBody.qml")).toMatch(/Binding \{\s+target: panelLoader\.item\s+property: "inStrip"\s+value: win\.sectioned && !win\.shownCanBack\s+when: win\.panelHere/);
 });

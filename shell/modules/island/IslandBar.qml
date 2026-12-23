@@ -861,19 +861,10 @@ Scope {
                 Keys.onPressed: event => {
                     Island.noteKey();
                     if (panelScope.keys.handle(event, panelScope.Window.window)) { event.accepted = true; return; }
-                    // ⌥1–4: the sections (keys the panel didn't take bubble here).
-                    if (win.sectioned && (event.modifiers & Qt.AltModifier) && event.key >= Qt.Key_1 && event.key <= Qt.Key_4) {
-                        const s = win.sections[event.key - Qt.Key_1];
-                        if (s) { Island.via = "key"; Island.switchTo(s.id); event.accepted = true; return; }
-                    }
-                    if (win.sectioned && (event.modifiers & Qt.AltModifier) && (event.key === Qt.Key_Left || event.key === Qt.Key_Right)) {
-                        Island.stepSection(win.shownPanel, event.key === Qt.Key_Left ? -1 : 1);
-                        event.accepted = true;
-                        return;
-                    }
                     event.accepted = false;
                 }
             }
+            SectionKeys { win: win }
             property Item backKeys: Item { Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { Island.noteKey(); Island.back(); e.accepted = true; } } }
             IslandSurface {
                 id: surface

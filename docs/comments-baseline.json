@@ -1,5 +1,5 @@
 {
-  "total_comment_lines": 5346,
+  "total_comment_lines": 5345,
   "files_with_comments": 243,
   "files": {
     "shell/components/ActionMenu.qml": 21,
@@ -87,7 +87,7 @@
     "shell/modules/island/Capsules.qml": 57,
     "shell/modules/island/CleanupPanel.qml": 6,
     "shell/modules/island/DeviceCard.qml": 35,
-    "shell/modules/island/IslandBar.qml": 99,
+    "shell/modules/island/IslandBar.qml": 98,
     "shell/modules/island/IslandClock.qml": 4,
     "shell/modules/island/IslandGlance.qml": 23,
     "shell/modules/island/IslandHover.qml": 14,

@@ -1803,7 +1803,8 @@ def _inner_main(sid, worktree_str):
                             return {"ok": True, "via": "bind", "chord": canon, "ms": round((time.monotonic() - t0) * 1000)}
                         if via_pref == "bind":
                             return {"ok": False, "code": "no_matching_bind", "message": f"no Hyprland bind matches {canon}"}
-                    w_cmd = ["/usr/bin/wtype"]
+                    escape_code_pad = ["-k", "F24"] if mod_names and key_raw.upper() != "ESCAPE" else []
+                    w_cmd = ["/usr/bin/wtype", *escape_code_pad]
                     for m in mod_names:
                         w_cmd.extend(["-M", WTYPE_MODS[m]])
                     w_key = WTYPE_KEY_ALIASES.get(key_raw.upper(), key_raw)

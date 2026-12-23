@@ -177,8 +177,6 @@ Item {
                 if (content.searchOpen && content.center.tab === "controls") content.searchOpen = false;
                 else if (!content.currentView().back || !content.currentView().back())
                     Notifs.centerBack();
-            } else if (content.inStrip && alt && (k === Qt.Key_Left || k === Qt.Key_Right)) {
-                Island.stepSection("notifications", k === Qt.Key_Left ? -1 : 1);
             } else if (ctrl && (k === Qt.Key_Tab || k === Qt.Key_Backtab)) {
                 const n = content.order.length;
                 const i = Math.max(0, content.order.indexOf(content.center.tab));
