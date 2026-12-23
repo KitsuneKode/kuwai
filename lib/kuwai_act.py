@@ -1609,9 +1609,10 @@ def grant_lease(store, principal, ttl_s, now_ms, scope=("nav",)):
 
 
 def revoke_leases(store, now_ms, lease_id=None):
+    """Every lease, one by its id, or one agent's by its name."""
     with store.locked():
         leases = store.leases()
-        keep = [l for l in leases if lease_id and l.get("id") != lease_id]
+        keep = [l for l in leases if lease_id and lease_id not in (l.get("id"), l.get("principal"))]
         store.save_leases(keep)
     store.audit(ts=now_ms, principal="owner-key", verb="lease_revoke", outcome="approved")
     return {"v": 1, "ok": True, "revoked": len(leases) - len(keep)}

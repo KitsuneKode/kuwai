@@ -220,6 +220,7 @@ class Desk:
 
 class Kuu:
     def __init__(self, argv):
+        grant(live.LiveBackend())
         self.log = (HERE / "kuu.err").open("a")
         self.p = subprocess.Popen(argv, cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.log, text=True, bufsize=1)
         self.rows = []
@@ -340,7 +341,6 @@ def main():
     spec = json.loads((HERE / "spec.json").read_text())
     desk = Desk()
     desk.prepare()
-    grant(desk.b)
     agents = Path.home() / ".local/state/kuwai/desktop-agents.json"
     out = []
     kuu = Kuu(spec["argv"])
@@ -348,6 +348,8 @@ def main():
     for row in spec["phrases"]:
         if row.get("fresh"):
             kuu.close()
+        if out and out[-1]["cat"] == "stop":
+            time.sleep(0.3)
         if kuu.p.poll() is not None:
             kuu = Kuu(spec["argv"])
             time.sleep(0.6)

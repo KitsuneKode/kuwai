@@ -662,7 +662,8 @@ class FakeHypr:
         return self.agents_waiting
 
     def find_button(self, win, label):
-        return {"label": label, "seen": "s1"} if win and label in self.buttons else None
+        hit = next((b for b in self.buttons if b.casefold() == label.casefold()), None)
+        return {"label": hit, "seen": "s1"} if win and hit else None
 
     def press_button(self, win, button):
         self.pressed.append((win["class"], button["label"]))

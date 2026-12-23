@@ -242,7 +242,7 @@ class Desk(kuu.Session):
         status, error = result.get("status", "failed"), (result.get("error") or {}).get("code")
         line = say if status == "done" else MOVED if status == "changed" else result.get("say") or "That didn't work."
         self.send("receipt", line, request_turn=turn, status=status, error=error, outcome="did" if status == "done" else "failed",
-                  speak=not self.muted and not revoked.is_set())
+                  ceremony=len(steps) > 1, speak=not self.muted and not revoked.is_set())
         return status
 
     def attempt(self, steps, revoked, origin):

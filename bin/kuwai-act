@@ -10,7 +10,7 @@
   kuwai act audit [--limit N] [--json]        recent requests and decisions, newest first
   kuwai act verbs --json                       verb and action scopes
   kuwai act journal [N]                        the last plans and how they ended
-  kuwai act lease grant agent:NAME [--ttl S] | list | revoke [ID]
+  kuwai act lease grant agent:NAME [--ttl S] | list | revoke [ID | agent:NAME]
   kuwai act serve                              JSON lines on stdin: {"op": "plan", ...} → one line each
   kuwai mcp [--agent NAME]                     the navigation tier as an MCP server on stdio
 """
