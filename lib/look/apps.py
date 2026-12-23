@@ -25,6 +25,7 @@ class SyncContext:
     data_home: Path
     runtime_dir: Path
     env: dict
+    _bin_cache: dict = None
 
     @property
     def look_dir(self):
@@ -47,7 +48,13 @@ class SyncContext:
         return self.look_dir / RECEIPTS_FILENAME
 
     def which(self, name):
-        return shutil.which(name, path=self.env.get("PATH", ""))
+        cache = self._bin_cache
+        if cache is not None and name in cache:
+            return cache[name]
+        found = shutil.which(name, path=self.env.get("PATH", ""))
+        if cache is not None:
+            cache[name] = found
+        return found
 
     def allowed_roots(self):
         return (self.home, self.config_home, self.state_home, self.data_home)
@@ -61,7 +68,7 @@ def make_context(home=None, config_home=None, state_home=None, data_home=None, r
     dat = Path(data_home or env_map.get("XDG_DATA_HOME") or (h / ".local" / "share"))
     rt_raw = runtime_dir or env_map.get("XDG_RUNTIME_DIR")
     rt = Path(rt_raw) if rt_raw else (st / "kuwai")
-    return SyncContext(h, cfg, st, dat, rt, env_map)
+    return SyncContext(h, cfg, st, dat, rt, env_map, {})
 
 
 def _within_roots(path, roots):
