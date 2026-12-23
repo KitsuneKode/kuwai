@@ -41,7 +41,7 @@ const facts = [
         <p>Recorded from kuwai running in its own test desktop. The agents and messages in it are samples.</p>
       </div>
       {film
-        ? <video class="film" poster="/media/film/intro-poster.webp" src="/media/film/intro.mp4" width="1920" height="1080" muted playsinline controls preload="none" aria-label="A 40 second film with captions: an agent asks for permission, the island opens as different panels, private windows go black while sharing, and the desktop turns from dark to light."></video>
+        ? <video class="film" poster="/media/film/intro-poster.webp" src="/media/film/intro.mp4" width="1920" height="1080" muted playsinline controls preload="none" aria-label="A short film with captions: an agent asks for permission and is allowed, the island opens as the launcher, controls and music player, the desktop turns from dark to light, and the lock screen is used by keyboard."></video>
         : <video class="film" poster="/media/clips/agent-ask-allow-poster.webp" src="/media/clips/agent-ask-allow.mp4" width="760" height="480" muted playsinline controls preload="none" aria-label="An agent asks to run a build. Holding Allow starts it."></video>}
     </section>
 
@@ -49,6 +49,7 @@ const facts = [
       <div class="words">
         <h2 id="agents-title">An agent that needs you can’t get lost</h2>
         <p>When Claude Code or Codex asks for permission, its mark turns orange beside the island. You read the whole command and answer it there, from any workspace.</p>
+        <p>It works with both in the kitty terminal through <a class="link" href="https://github.com/KitsuneKode/kirx">kirX</a>, and with agents in T3 Code. <a class="link" href="/docs/agents/">Connect your agents</a></p>
       </div>
       <dl class="points">
         <div><dt>Allow</dt><dd>One press for an ordinary command.</dd></div>
@@ -58,14 +59,14 @@ const facts = [
       </dl>
     </section>
 
-    <section class="block" id="sharing" aria-labelledby="sharing-title">
+    <section class="block" id="looks" aria-labelledby="looks-title">
       <div class="words">
-        <h2 id="sharing-title">Share your screen without sharing your messages</h2>
-        <p>While you share, kuwai mutes notifications and blacks out the island, chat apps and password managers for everyone watching. You still see all of it.</p>
+        <h2 id="looks-title">Light or dark with one switch</h2>
+        <p>The island, its panels and your apps turn together. You can also let the time of day decide. Your terminal and wallpaper keep their own look.</p>
       </div>
       <div class="views">
-        <figure><img src="/media/desk/sharing-you.webp" width="1280" height="720" loading="lazy" alt="A desktop with a notes window, a chat window and the island open on notifications" /><figcaption>What you see</figcaption></figure>
-        <figure><img src="/media/desk/sharing-them.webp" width="1280" height="720" loading="lazy" alt="The same desktop, with the chat window and the island black" /><figcaption>What they see</figcaption></figure>
+        <figure><img src="/media/desk/look-dark.webp" width="1280" height="624" loading="lazy" alt="kuwai’s settings open over a text editor, all dark" /></figure>
+        <figure><img src="/media/desk/look-light.webp" width="1280" height="624" loading="lazy" alt="The same settings and text editor, all light" /></figure>
       </div>
     </section>
 
@@ -121,7 +122,7 @@ const facts = [
       <div class="words">
         <h2 id="install-title">Install</h2>
         <p>You need Arch Linux and Hyprland 0.57 or newer. kuwai adds its own session at login and leaves your Hyprland configuration alone.</p>
-        <p>There are {themes} themes, no telemetry and no account. Read <a class="link" href="/docs/security/">what it stores and what runs as root</a>.</p>
+        <p>It comes with {themes} themes, no telemetry and no account. Read <a class="link" href="/docs/security/">what it stores and what runs as root</a>.</p>
       </div>
       <InstallBlock />
     </section>
@@ -133,7 +134,7 @@ const facts = [
       </div>
       <div class="undo">
         <pre class="cmd"><code>~/.local/share/kuwai/install.sh --uninstall</code></pre>
-        <p>Then log out and choose your old session. <a class="link" href="/docs/install/#uninstalling">Remove every last file</a>.</p>
+        <p>Then log out and choose your old session. <a class="link" href="/docs/uninstall/">Remove every last file</a>.</p>
       </div>
     </section>
   </main>

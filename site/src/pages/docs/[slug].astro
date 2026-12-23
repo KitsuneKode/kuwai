@@ -14,13 +14,13 @@ interface Props {
 
 const { doc, docs } = Astro.props;
 const groups = groupDocs(docs);
-const html = renderMarkdown(doc.markdown);
+const html = await renderMarkdown(doc.markdown);
 const idx = docs.findIndex((d) => d.slug === doc.slug);
 const prev = idx > 0 ? docs[idx - 1] : null;
 const next = idx >= 0 && idx + 1 < docs.length ? docs[idx + 1] : null;
 ---
 <BaseLayout
-  title={`${doc.title} — kuwai docs`}
+  title={`${doc.title} · kuwai manual`}
   description={doc.excerpt}
   canonicalPath={`/docs/${doc.slug}/`}
   ogImage="/og-docs.png"
@@ -69,7 +69,6 @@ const next = idx >= 0 && idx + 1 < docs.length ? docs[idx + 1] : null;
 
     <article class="docs-article">
       <div class="docs-meta-row">
-        <span class="docs-section-pill">{doc.section}</span>
         <div class="docs-meta-actions">
           <a class="docs-md-link" href={`/docs/${doc.slug}.md`}>Raw Markdown</a>
           <button type="button" class="docs-md-link" data-copy-md={`/docs/${doc.slug}.md`}>Copy page</button>
@@ -83,7 +82,7 @@ const next = idx >= 0 && idx + 1 < docs.length ? docs[idx + 1] : null;
     </article>
   </main>
 
-  <dialog id="doc-search-modal" class="doc-search-modal" aria-label="Search documentation">
+  <dialog id="doc-search-modal" class="doc-search-modal" aria-label="Search the manual">
     <div class="doc-search-box">
       <input id="doc-search-input" aria-label="Search the manual" type="search" placeholder="Search kuwai manual…" autocomplete="off" />
       <ul id="doc-search-results" class="doc-search-results"></ul>
@@ -118,8 +117,7 @@ const next = idx >= 0 && idx + 1 < docs.length ? docs[idx + 1] : null;
     .docs-search-btn kbd { font-family: var(--font-mono); font-size: 0.72rem; color: var(--color-ink-2); }
     .docs-group { margin-bottom: 18px; }
     .docs-group-title {
-      font-family: var(--font-mono); font-size: 0.7rem; text-transform: uppercase;
-      letter-spacing: 0.08em; color: var(--color-muted); margin: 0 0 6px;
+      font-size: 0.8125rem; font-weight: 600; color: var(--color-ink-2); margin: 0 0 6px;
     }
     .docs-group ul { list-style: none; padding: 0; margin: 0; }
     .docs-group li a {
@@ -137,14 +135,12 @@ const next = idx >= 0 && idx + 1 < docs.length ? docs[idx + 1] : null;
     .docs-agent-links a:hover { color: var(--color-ink); }
     .docs-article { max-width: 720px; min-width: 0; overflow-wrap: anywhere; }
     .docs-meta-row {
-      display: flex; justify-content: space-between; align-items: center; gap: 12px;
-      margin-bottom: 20px; font-family: var(--font-mono); font-size: 0.75rem;
+      display: flex; justify-content: flex-end; margin-bottom: 20px; font-size: 0.8125rem;
     }
-    .docs-section-pill { text-transform: uppercase; letter-spacing: 0.08em; color: var(--color-muted); }
     .docs-meta-actions { display: flex; gap: 12px; }
     .docs-md-link {
       background: none; border: none; padding: 0; color: var(--color-muted);
-      font-family: var(--font-mono); font-size: 0.75rem; text-decoration: none; cursor: pointer;
+      font: inherit; text-decoration: none; cursor: pointer;
     }
     .docs-md-link:hover { color: var(--color-ink); }
     .docs-prose :global(h1) {
@@ -163,6 +159,10 @@ const next = idx >= 0 && idx + 1 < docs.length ? docs[idx + 1] : null;
       padding-left: 1.35rem; margin: 12px 0 16px;
     }
     .docs-prose :global(li + li) { margin-top: 6px; }
+    .docs-prose :global(a) { color: var(--color-ink); text-underline-offset: 3px; text-decoration-color: rgba(245, 245, 247, 0.4); }
+    .docs-prose :global(a:hover) { text-decoration-color: currentColor; }
+    .docs-prose :global(li > ul), .docs-prose :global(li > ol) { margin: 6px 0; }
+    .docs-prose :global(td:first-child code) { white-space: nowrap; }
     .docs-prose :global(strong) { color: var(--color-ink); font-weight: 500; }
     .docs-prose :global(code) {
       font-family: var(--font-mono); font-size: 0.85em; padding: 2px 6px;

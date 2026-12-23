@@ -41,7 +41,7 @@ function draw() {
   const d = outline(width.value, height.value);
   body.style.clipPath = `path("${d}")`;
   rim.setAttribute("d", d);
-  capsule.style.transform = `translateX(${width.value / 2 + (island.clientWidth < 400 ? 13 : 22)}px)`;
+  capsule.style.transform = `translateX(calc(-100% - ${width.value / 2 + (island.clientWidth < 400 ? 13 : 22)}px))`;
 }
 
 function frame(now: number) {

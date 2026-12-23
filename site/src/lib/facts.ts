@@ -5,7 +5,8 @@ const repo = (path: string) => fileURLToPath(new URL(`../../../${path}`, import.
 
 export const version = readFileSync(repo("VERSION"), "utf8").trim();
 
-export const themes = readdirSync(repo("themes"), { withFileTypes: true }).filter((d) => d.isDirectory()).length;
+export const themes = readdirSync(repo("themes"), { withFileTypes: true })
+  .filter((d) => d.isDirectory() && !/^personal\s*=\s*true/m.test(readFileSync(repo(`themes/${d.name}/theme.toml`), "utf8"))).length;
 
 export const scenes = (JSON.parse(readFileSync(repo("tests/ui/scenes.json"), "utf8")).scenes as unknown[]).length;
 
