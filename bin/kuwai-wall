@@ -142,15 +142,19 @@ live_dirs() {
     fi
 }
 live_files() {
-    local d f real
+    local d real i files reals
     declare -A seen=()
     while IFS= read -r -d '' d; do
-        while IFS= read -r -d '' f; do
-            real=$(readlink -f -- "$f" 2>/dev/null || printf '%s' "$f")
+        mapfile -d '' -t files < <(find -L "$d" -maxdepth 1 -type f \( -iname '*.mp4' -o -iname '*.webm' -o -iname '*.mkv' -o -iname '*.mov' \) -print0 2>/dev/null | sort -zV)
+        [ "${#files[@]}" -gt 0 ] || continue
+        mapfile -d '' -t reals < <(realpath -z -- "${files[@]}" 2>/dev/null)
+        [ "${#reals[@]}" = "${#files[@]}" ] || reals=("${files[@]}")
+        for i in "${!files[@]}"; do
+            real=${reals[i]}
             [ -n "${seen[$real]:-}" ] && continue
             seen[$real]=1
-            printf '%s\0' "$f"
-        done < <(find -L "$d" -maxdepth 1 -type f \( -iname '*.mp4' -o -iname '*.webm' -o -iname '*.mkv' -o -iname '*.mov' \) -print0 2>/dev/null | sort -zV)
+            printf '%s\0' "${files[i]}"
+        done
     done < <(live_dirs)
     if [ -d "$HOME/Downloads/kuwai-picks/live" ] || [ -d "$HOME/Downloads/live-src" ]; then
         python3 "$(dirname "$SCRIPT")/../lib/look/picks.py" "${!seen[@]}"
@@ -179,19 +183,18 @@ json() {
     local cur missing=0
     mkdir -p "$THUMBS"
     cur=$(cat "${XDG_STATE_HOME:-$HOME/.local/state}/live-wallpaper/last" 2>/dev/null)
-    local first=1 p
-    printf '['
+    local p f base thumb rows=()
     while IFS= read -r -d '' p; do
-        local f base thumb
-        f=$(basename "$p"); base="${f%.*}"; thumb="$THUMBS/${base}.jpg"
+        f=${p##*/}; base=${f%.*}; thumb="$THUMBS/${base}.jpg"
         internal_render "$base" && continue
         if [ ! -s "$thumb" ] || [ "$thumb" -ot "$p" ]; then thumb=""; missing=1; fi
-        [ $first = 1 ] || printf ','
-        first=0
-        jq -cn --arg n "$(printf '%s' "$base" | sed 's/^[0-9]*-//')" --arg p "$p" --arg t "$thumb" --argjson c "$([ "$p" = "$cur" ] && echo true || echo false)" \
-            '{name: $n, path: $p, thumb: $t, current: $c}' | tr -d '\n'
+        rows+=("$base" "$p" "$thumb")
     done < <(live_files)
-    printf ']\n'
+    if [ "${#rows[@]}" = 0 ]; then echo '[]'
+    else
+        printf '%s\0' "${rows[@]}" | jq -Rsc --arg cur "$cur" 'split("\u0000")[:-1] as $r | [range(0; $r | length; 3) as $i
+            | {name: ($r[$i] | sub("^[0-9]*-"; "")), path: $r[$i + 1], thumb: $r[$i + 2], current: ($r[$i + 1] == $cur)}]'
+    fi
     [ $missing = 0 ] || setsid -f "$0" thumbs </dev/null >/dev/null 2>&1
 }
 
@@ -265,7 +268,7 @@ case "${1:-list}" in
             page=$(python3 "$POND/interactive.py" 2>/dev/null || python3 "$POND/interactive.py" --path) || exit 1
             exec env GDK_BACKEND=wayland GSK_RENDERER="${GSK_RENDERER:-gl}" python3 "$POND/pond_surface.py" "${2:?display name required}" "$page" ;;
     import) shift; import "$@" ;;
-    list)   while IFS= read -r -d '' p; do basename "$p"; done < <(live_files) ;;
+    list)   while IFS= read -r -d '' p; do printf '%s\n' "${p##*/}"; done < <(live_files) ;;
     poster) f=${2:?usage: kuwai-wall poster NAME|FILE}; [ -f "$f" ] || f=$(find -L "$LIB" -maxdepth 1 -iname "*$f*" | sort -V | head -1)
             [ -f "$f" ] || { echo "kuwai-wall: no wallpaper matches $2" >&2; exit 1; }
             dir="${XDG_CACHE_HOME:-$HOME/.cache}/kuwai/live-posters"; mkdir -p "$dir"

@@ -148,3 +148,9 @@ def test_the_quick_native_listing_matches_the_gallery(tmp_path):
     state.mkdir(parents=True)
     (state / "wallpaper").symlink_to(folder / "two.jpg")
     assert stepped(env, "kuwai-themes", "walls") == stepped(env, "kuwai-look", "list")
+
+
+def test_a_live_wallpaper_with_a_space_in_its_name_is_one_wallpaper(tmp_path):
+    bin_, log, env = setup(tmp_path, {"wallpapers": []}, ["1-a.mp4", "'2-my film.mp4'"], last="/lib/1-a.mp4")
+    subprocess.run([str(bin_ / "kuwai-wallstep"), "live", "next"], env=env, timeout=30)
+    assert "call wallfx live 2-my film.mp4" in log.read_text()

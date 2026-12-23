@@ -115,9 +115,9 @@ def still(step):
 
 
 def live(step):
-    names = run([os.path.join(BIN, "kuwai-wall"), "list"]).stdout.split()
+    names = run([os.path.join(BIN, "kuwai-wall"), "list"]).stdout.splitlines()
     try:
-        last = os.path.basename(open(os.path.expanduser("~/.local/state/live-wallpaper/last")).read().strip())
+        last = os.path.basename(open(os.path.join(os.path.dirname(STATE), "live-wallpaper/last")).read().strip())
     except OSError:
         last = ""
     pick = turn(names, last, step)
