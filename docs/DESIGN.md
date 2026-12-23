@@ -205,16 +205,14 @@ Rules kept from before:
 
 ## Toast stack (Sonner)
 
-Ported from Sonner's source (`refs/emilkowalski_sonner/src`), tokens in Theme:
-3 visible, 14px gap, each one behind 5% smaller and cut to the front one's
-height with its content hidden; hover fans them out to full height and pauses
-every timer (they resume, not restart). 400ms CSS `ease` on y/scale/opacity/
-height, starting from the current value. Enter drops from one card-height
-above; the front exits back up, a fanned-out one exits up from its slot, a
-collapsed one behind sinks 40% (500ms, opacity 200ms); unmount after 200ms.
-Swipe locks its axis on the first pixel, follows 1:1 away from the corner
-(right/up), damps the other way by `1/(1.5+|d|/20)`, dismisses past 45px or
-0.11px/ms averaged over the gesture, with a 200ms ease-out throw.
+The whole life of a notification, and the rules every surface shares, are in
+[design/NOTIFICATIONS.md](design/NOTIFICATIONS.md). The layout is Sonner's
+(`refs/emilkowalski_sonner/src`): 3 visible, 14px gap, each one behind 5%
+smaller and cut to the front one's height with its content hidden; the pointer
+fans them out and holds every timer. The motion is ours: one spring for the
+stack (`springSlow`, `springModerate` for what leaves), so the arrival, the
+sinking and the closing gap are one move. A swipe locks its axis, follows 1:1
+away from the corner, damps the other way, and goes past 45px or 0.11px/ms.
 
 ## Notification centre
 
@@ -225,7 +223,8 @@ yellow. Filters: All / Unread / Important, chips like Usage's (a platter under t
 chosen), Unread and Important with their counts. Keyboard: ↑↓ select (blue ring),
 ↵ open, Del or ⌫-on-empty dismiss, →← expand/fold, Tab filter, Esc clears then
 closes. Searching snaps results instantly (no choreography between keys).
-Closing marks everything seen: blue dots and the bell's count clear.
+Closing marks everything seen: blue dots and the bell's count clear. Only the
+list counts as read: Controls or Sound open leaves messages arriving as usual.
 Clearing (a row, an app's group, or all; the island's list too) can be
 undone: "Cleared N · Undo" takes Clear's place for `Theme.undoMs`, and Ctrl+Z
 there does the same. The items leave the list and the history file at once
@@ -549,8 +548,10 @@ Stop ✕, until answered, 5 min at most), a reminder due (Later · Done ✓, 30 
 then the centre), a timer done (Repeat · Done). The mark is in its tone
 (orange asks, green is done); the bell swings like a hung bell and a ring of
 light breathes out of it while an alarm rings; a reminder's ring fills once.
-The text rises 4 px in order, the answers last. Reduced motion: none of it
-moves. A device connecting never pushes one aside. Locked, the lock island
+The card itself arrives in one piece with the island. Reduced motion: none of
+it moves. A device connecting never pushes one aside. Something
+that failed is a card too (`Moments.failed`): what happened, what still stands,
+one way on, and it waits for an open panel to close. Locked, the lock island
 has the same answers.
 
 Sound outputs ask the same way (`modules/island/OutputCard.qml`, decided by
