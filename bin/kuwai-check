@@ -15,10 +15,10 @@ read -r pid root < <(qs list --all --json 2>/dev/null | jq -r '.[] | select(.con
 
 log=$(readlink -f /run/user/$(id -u)/quickshell/by-pid/$pid 2>/dev/null)/log.qslog
 if [ -r "$log" ]; then
-    last=$(strings "$log" | grep -nE "Configuration Loaded|Failed to load" | tail -1)
+    last=$(strings "$log" | grep -nE "Configuration Loaded|Failed to load configuration" | tail -1)
     case $last in
         *Loaded*) ok "load: configuration loaded" ;;
-        *)        bad "load: the last reload failed ($(strings "$log" | grep -E 'Failed to load' | tail -1 | cut -c1-120))" ;;
+        *)        bad "load: the last reload failed ($(strings "$log" | grep -A1 'Failed to load configuration' | tail -1 | cut -c1-120))" ;;
     esac
 else
     bad "load: no log for pid $pid"

@@ -33,7 +33,7 @@ Column {
         forgot: "Phone forgotten", loading: "Getting ready…"
     })[stage] || ""
     readonly property string problem: ({
-        setup: "Phone sharing needs the desktop sharing tools.",
+        setup: "Phone sharing needs two packages: python-aiohttp and qrencode.",
         network: "Join a private Wi-Fi or Ethernet network and try again.",
         shot: "Take a screenshot first.", name: "Choose a plain file name without hidden characters.",
         file: "Choose up to 20 readable files. Folders and shortcuts can’t be sent.",

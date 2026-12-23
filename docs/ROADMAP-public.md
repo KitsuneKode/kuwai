@@ -1,29 +1,29 @@
-# Roadmap (after v0.1.0)
+# What's next
 
-This page lists planned work **not yet shipped** in `v0.1.0`. Internal working notes live in [PLAN-kuwai.md](PLAN-kuwai.md) and [PLAN-launch.md](PLAN-launch.md).
+What has shipped is in the [changelog](../CHANGELOG.md). This page is what comes after 0.3.0. There are no dates: one person builds kuwai, and a thing ships when it has been tested.
 
-## Reliability and security
+## Being built now
 
-- **Lock and suspend hardening:** release the `logind` suspend inhibitor only after lock readiness is confirmed, reacquire on wake, and trigger a standalone fallback locker if the shell crashes while locked.
-- **PAM multi-factor and lockout polish:** show arbitrary PAM prompts (such as fingerprint before password) on the login screen and display `pam_faillock` lockout countdowns directly on the lock screen.
-- **Lock screen privacy:** require unlock before dismissing hidden chat or one-time-code notifications, and add next-calendar-event previews under the same privacy rules.
-- **API key hygiene:** scan named shell rc files for plain-text API keys and migrate them into the system keyring (`secret-tool`) with atomic rewrites.
+- **Your other computers in the island.** Pick a machine from your `~/.ssh/config`, see whether it answers, open a terminal on it or send it a file. Everything goes over your own SSH.
+- **Screen sharing that never shows a private window**, not even for the first moment. Until this is done, check the preview before you share.
+- **A website you can try before you install.**
+- **Pages that explain how kuwai is built**, for people who want to change it.
 
-## System and cleanup
+## Next
 
-- **System → Activity tab:** group running apps by systemd `app-*.scope` with desktop icons, live CPU deltas from cgroup `cpu.stat`, proportional memory, and Stop/Force Quit actions.
-- **Cleanup → Caches additions:** surface Docker image and `journald` disk usage under "check first" with their cleanup commands.
-- **Idle memory and dGPU sleep:** reduce long-session shell memory and improve on-demand worker lifecycles so hybrid-GPU laptops suspend the discrete GPU cleanly at rest.
+- **Try it without installing.** An image you can start from a USB stick or in a virtual machine.
+- **More hardware, for real.** AMD laptops and desktops, docks, three screens and 4K. This needs people more than code: [the 15-minute checklist](HARDWARE-TESTING.md).
+- **Wallpapers for the light themes**, as good as the dark ones.
+- **A card for calls**, with answer and decline, that looks like one.
+- **Gamescope** for games that scale or show HDR badly on their own.
+- **Snapshots before a system update**, where the disk supports them.
 
-## Screensavers, wallpapers, and themes
+## Not planned
 
-- **Screensaver ladder:** make the screensaver a first-class step before idle lock (`saver → fade → lock`), add a long-idle power step (clock on black or DPMS off after an hour), and add a photo-shuffle mode.
-- **Live wallpaper polish:** serialise per-monitor `mpvpaper` operations, show a still frame when a live wallpaper is paused, and unify compositor DPMS state handling.
-- **Per-monitor and day/night wallpapers:** support different wallpapers per monitor and optional day/night switching, plus additional open-licensed theme packs.
-- **Minimal Plymouth boot theme:** optional black boot splash with a single accent ring.
+- **AirDrop.** Apple doesn't let Linux take part. [Sending files to a phone](manual/sharing.md) uses LocalSend or the phone's browser.
+- **Other compositors.** kuwai is built on Hyprland's own features.
+- **An account, telemetry or a paid edition.**
 
-## Agents and dictation
+## Ask for something
 
-- **Live Activities from terminal panes:** show long builds, test suites, and CI runs as live progress in the island via kittymux.
-- **Dictation improvements (with voxtype):** multi-MIME clipboard preservation on paste restore, queued dictations with ordered delivery, and voice control phrases.
-- **Notch drop shelf:** drag files onto the island to stash temporarily or send to a phone over KDE Connect.
+[Open an issue](https://github.com/KitsuneKode/kuwai/issues) and say what you were trying to do, and what happened instead. That helps more than the name of a feature.

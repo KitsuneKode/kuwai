@@ -80,6 +80,15 @@ pkgbase = kuwai
 	optdepends = fprintd: fingerprint login
 	optdepends = zenity: choosing a picture file for your account
 	optdepends = efibootmgr: restarting into another system once
+	optdepends = qrencode: the code a phone scans to share a file
+	optdepends = python-aiohttp: sending files to a phone or someone nearby
+	optdepends = kdeconnect: an Android phone's battery, ringing and replies
+	optdepends = songrec: naming the song that is playing
+	optdepends = rbw: Bitwarden in the launcher
+	optdepends = mangohud: frame rate and limits in games
+	optdepends = easyeffects: equaliser presets for each output
+	optdepends = fwupd: firmware updates
+	optdepends = flatpak: apps from Flathub
 	source = kuwai::git+https://github.com/KitsuneKode/kuwai.git#tag=v0.3.0?signed
 	validpgpkeys = 7C78CB855D504BDF3E9B74AFF150E88B50720270
 	sha256sums = SKIP
