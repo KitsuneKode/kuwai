@@ -120,6 +120,7 @@ Singleton {
                 name: n,
                 value: root.pending[n] ?? (outs[n].pending ?? outs[n].value ?? 0),
                 internal: /^(eDP|LVDS|DSI)-/.test(n),
+                available: Number.isFinite(outs[n].value),
                 error: outs[n].error || ""
             }));
     }

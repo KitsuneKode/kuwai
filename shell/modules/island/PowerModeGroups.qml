@@ -16,6 +16,9 @@ Column {
     function place(sit) { return sit === "docked" ? "Docked" : sit === "battery" ? "On battery" : "Plugged in"; }
     readonly property bool firmwareOwn: PowerMode.fw.profile === "" && PowerMode.fw.id !== ""
 
+    readonly property bool hybrid: !!PowerMode.gpu.integrated && !!PowerMode.gpu.nvidiaPci
+    readonly property string integratedName: PowerMode.gpu.integrated === "amd" ? "AMD" : "Intel"
+
     property var gaming: PanelCache.get("gaming") || ({ enabled: true, voxtypePaused: false, powerBefore: "" })
     function readGaming(text) {
         try {
@@ -38,6 +41,7 @@ Column {
     Component.onDestruction: PowerMode.watchingNvidia = false
 
     SettingsGroup {
+        visible: PowerMode.available
         title: "Performance"
         SettingsRow {
             label: "Power mode"
@@ -64,7 +68,7 @@ Column {
                 id: sitRow
                 required property string modelData
                 readonly property string prefKey: Power.SITUATION_KEYS[modelData]
-                visible: Settings.powerAuto
+                visible: Settings.powerAuto && (modelData !== "battery" || Battery.present)
                 key: prefKey
                 label: groups.place(modelData)
                 detail: (modelData === "docked" ? "On power with the external screen" : modelData === "battery" ? "Unplugged" : "On power, laptop screen only")
@@ -106,19 +110,20 @@ Column {
             }
         }
         SettingsRow {
-            visible: PowerMode.gpu.profile !== "" && PowerMode.gpuNext !== PowerMode.gpu.profile
+            visible: groups.hybrid && PowerMode.gpu.profile !== "" && PowerMode.gpuNext !== PowerMode.gpu.profile
             label: "Next login"
-            detail: Power.gpuText(PowerMode.gpuNext, PowerMode.gpuNext === "docked" ? "nvidia" : "intel") + " · after you log out"
+            detail: Power.gpuText(PowerMode.gpuNext, PowerMode.gpuNext === "docked" ? "nvidia" : PowerMode.gpu.integrated) + " · after you log out"
             Chip { text: Power.SITUATION_LABELS[PowerMode.gpuNext] || ""; tone: Theme.orange }
         }
         SettingsRow {
+            visible: groups.hybrid
             label: "Drawn by"
             detail: PowerMode.gpuChoice === "nvidia" ? "NVIDIA always: smoothest, more battery"
-                : PowerMode.gpuChoice === "intel" ? "Intel always, external screen too"
+                : PowerMode.gpuChoice !== "auto" ? groups.integratedName + " even with an external screen"
                 : "NVIDIA with an external screen at login"
             Segmented {
-                options: [{ id: "auto", label: "Automatic" }, { id: "intel", label: "Intel" }, { id: "nvidia", label: "NVIDIA" }]
-                current: PowerMode.gpuChoice
+                options: [{ id: "auto", label: "Automatic" }, { id: "igpu", label: groups.integratedName }, { id: "nvidia", label: "NVIDIA" }]
+                current: PowerMode.gpuChoice === "intel" ? "igpu" : PowerMode.gpuChoice
                 onPicked: id => { Quickshell.execDetached([groups.kuwai, "gpu", id]); later.restart(); }
             }
         }

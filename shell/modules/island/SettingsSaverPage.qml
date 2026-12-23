@@ -55,6 +55,7 @@ Column {
             }
         }
         SettingsRow {
+            visible: Battery.present
             key: "screensaverBattery"
             label: "On battery"
             detail: Settings.screensaverBattery === "off" ? "The screens dim, then turn off"
@@ -181,6 +182,7 @@ Column {
     SettingsGroup {
         title: "Live wallpaper"
         SettingsRow {
+            visible: Battery.present
             key: "liveOnBattery"
             label: "Keep playing on battery"; detail: "Off saves power"
             Toggle { on: Settings.liveOnBattery; onToggled: Settings.set("liveOnBattery", !Settings.liveOnBattery) }

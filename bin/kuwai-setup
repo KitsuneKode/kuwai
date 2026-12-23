@@ -6,6 +6,7 @@ cat <<'KUWAI_USAGE'
 kuwai-setup: install kuwai from a signed release, never from the folder this runs in.
 
   kuwai-setup [--tag vX.Y.Z] [--source URL] [INSTALL OPTIONS…]
+  kuwai-setup --preview [INSTALL OPTIONS…]  check and preview the release without installing
   kuwai-setup --system [--tag vX.Y.Z] [--source URL]
                  only bring root's copy (the login entry, the login screen, alarms that
                  wake the laptop, the password prompt, the update helper) to that release
@@ -36,21 +37,28 @@ VERIFY=$HERE/bin/kuwai-verify
 SIGNERS=$HERE/release-signers
 LIB=${KUWAI_SYSROOT:-}/usr/local/lib/kuwai
 SOURCE=https://github.com/KitsuneKode/kuwai.git
-TAG=""; MODE=install; PASS=()
+TAG=""; MODE=install; PASS=(); PREVIEW=0; YES=0; LOCAL_ONLY=0
 while [ $# -gt 0 ]; do
     case $1 in
         --tag) TAG=${2:?--tag vX.Y.Z}; shift ;;
         --source) SOURCE=${2:?--source URL}; shift ;;
+        --preview) PREVIEW=1 ;;
+        --yes|-y) YES=1; PASS+=("$1") ;;
         --system) MODE=system ;;
         --verify-only) MODE=verify ;;
         --prepare-sync) MODE=prepare ;;
-        --dry-run) echo "kuwai-setup: --dry-run is unsupported. Use --verify-only to check a release without installing it." >&2; exit 2 ;;
+        --doctor|--uninstall|--print-missing) LOCAL_ONLY=1; PASS+=("$1") ;;
+        --dry-run) echo "kuwai-setup: --dry-run is unsupported. Use --preview to see what the checked release would install." >&2; exit 2 ;;
         -h|--help) usage; exit 0 ;;
         *) PASS+=("$1") ;;
     esac
     shift
 done
 
+if (( PREVIEW )) && { [[ $MODE != install ]] || (( LOCAL_ONLY )); }; then
+    echo "Preview needs install mode. Nothing changed. Run kuwai-setup --preview on its own." >&2
+    exit 2
+fi
 if [[ -n "$TAG" && ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
     echo "kuwai-setup: expected a tag like v1.2.3" >&2
     exit 2
@@ -71,8 +79,15 @@ trap cleanup EXIT
 
 if [ "$MODE" = prepare ]; then exec 3>&1 1>&2; fi
 echo "Fetching ${TAG:-the newest release} from $SOURCE into a folder of its own; checking it before anything in it runs."
-info=$(/usr/bin/python3 -I "$VERIFY" fetch "$SOURCE" ${TAG:+"$TAG"} --signers "$SIGNERS" --into "$STAGE") \
-    || { echo "kuwai-setup: nothing was installed." >&2; exit 1; }
+if ! info=$(/usr/bin/python3 -I "$VERIFY" fetch "$SOURCE" ${TAG:+"$TAG"} --signers "$SIGNERS" --into "$STAGE" 2>&1); then
+    printf '%s\n' "$info" >&2
+    case ${info,,} in
+        *"no space left"*|*"out of diskspace"*|*"disk quota exceeded"*) echo "The release cache ran out of space. Nothing was installed. Free space before retrying." >&2 ;;
+        *"offline?"*|*"could not resolve"*|*"connection timed out"*) echo "The release download stopped, so nothing was installed. Retry when you are online." >&2 ;;
+        *) echo "The release could not be downloaded or verified, so nothing was installed. Check the error above before retrying." >&2 ;;
+    esac
+    exit 1
+fi
 field() { /usr/bin/python3 -I -c 'import json, sys; print(json.loads(sys.argv[1])[sys.argv[2]])' "$info" "$1"; }
 name=$(field name); digest=$(field digest); signer=$(field signer)
 /usr/bin/python3 -I - "$STAGE" "$digest" <<'PYTHON'
@@ -111,6 +126,24 @@ if [ $MODE = verify ]; then
     exit 0
 fi
 
+if [[ $MODE = install ]] && (( LOCAL_ONLY )); then
+    "$STAGE/install.sh" --from-release "${PASS[@]}"
+    exit
+fi
+
+if [[ $MODE = install ]] && { (( PREVIEW )) || { (( ! YES )) && [ -t 0 ] && [ -t 1 ]; }; }; then
+    echo "Preview for $name. Setup will request permission for a system copy, login entry and password prompt."
+    echo "Preview runs before the system copy is installed. Missing system steps are shown for reference."
+    "$STAGE/install.sh" --from-release --dry-run "${PASS[@]}" | sed '/^Done\. Log out/d' || {
+        echo "Preview failed. Nothing was installed. Resolve the problem above before retrying." >&2
+        exit 1
+    }
+    if (( PREVIEW )); then echo "Preview complete. Nothing was installed."; exit 0; fi
+    printf 'Install this checked release? [y/N] '
+    read -r reply || reply=""
+    case $reply in y|Y|yes|YES) ;; *) echo "Cancelled. Nothing was installed."; exit 0 ;; esac
+fi
+
 root_verifier() {
     local rel p part perm uid=0
     [ -z "${KUWAI_SYSROOT:-}" ] || uid=$(id -u)
@@ -141,7 +174,7 @@ root_cmd=(/usr/bin/python3 -I "$checker" install "${install_args[@]}")
 if [ "$(readlink "$LIB/current" 2>/dev/null)" = "releases/$name" ]; then
     echo "Root's copy is $name already."
 elif [ -n "${KUWAI_SYSROOT:-}" ] || { [ -t 0 ] && [ -t 1 ] && command -v sudo >/dev/null; }; then
-    echo "Copying $name for root (sudo, once): root checks its copy again and installs only that."
+    echo "Preparing the system copy of $name for an independent check."
     "${root_cmd[@]}" || { echo "kuwai-setup: root didn't take $name (its reason is above), so nothing was installed." >&2; exit 1; }
 else
     KEEP=1

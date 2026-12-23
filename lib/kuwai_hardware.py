@@ -260,3 +260,50 @@ def checks():
     yield encryption()
     yield secure_boot()
     yield tpm()
+
+
+def touchpads():
+    count = 0
+    for event in sys_dir().glob("class/input/event*/dev"):
+        dev = text(event)
+        if re.fullmatch(r"[0-9]+:[0-9]+", dev):
+            tags = text(root_dir() / "run/udev/data" / ("c" + dev)).splitlines()
+            count += "E:ID_INPUT_TOUCHPAD=1" in tags
+    return count
+
+
+def hardware_preview(monitors):
+    vendors = {"0x8086": "Intel", "0x1002": "AMD", "0x10de": "NVIDIA"}
+    root = sys_dir() / "class"
+    cards = sorted(vendors.get(text(p / "device/vendor"), "other")
+                   for p in root.glob("drm/card*") if re.fullmatch(r"card[0-9]+", p.name))
+    batteries = sum(text(p / "type") == "Battery" and text(p / "scope") != "Device"
+                    and text(p / "present") != "0" for p in root.glob("power_supply/*"))
+    cpu = text(proc_dir() / "cpuinfo")
+    threads = len(re.findall(r"^processor\s*:", cpu, re.M))
+    power = text(sys_dir() / "devices/system/cpu/cpu0/cpufreq/scaling_driver")
+    screens = []
+    if isinstance(monitors, list):
+        for m in monitors[:16]:
+            if not isinstance(m, dict) or m.get("disabled"):
+                continue
+            w, h, scale = (m.get(k) for k in ("width", "height", "scale"))
+            if not all(type(v) is int and 0 < v <= 32768 for v in (w, h)):
+                continue
+            if type(scale) not in (int, float) or not 0.25 <= scale <= 8:
+                continue
+            if m.get("transform") in (1, 3, 5, 7):
+                w, h = h, w
+            screens.append(f"{w}×{h} @{scale:.2f}")
+    return {
+        "graphics": cards or ["unknown"],
+        "renderer": {"amd": "AMD", "intel": "Intel", "nvidia": "NVIDIA"}.get(os.getenv("KUWAI_GPU_PRIMARY"), "unknown"),
+        "threads": threads or "unknown",
+        "frequency": power if power in {"amd-pstate", "amd-pstate-epp", "intel_pstate", "intel_cpufreq", "acpi-cpufreq"} else "unknown",
+        "displays": sorted(screens) or ["unknown"],
+        "batteries": batteries,
+        "backlights": len(list(root.glob("backlight/*"))),
+        "touchpads": touchpads(),
+        "bluetooth": any(root.glob("bluetooth/hci*")),
+        "wifi": any(root.glob("net/*/wireless")) or any(root.glob("ieee80211/phy*")),
+    }

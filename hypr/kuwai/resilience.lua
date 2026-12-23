@@ -9,7 +9,8 @@ local function internal(m)
 end
 
 local function external(m)
-	return not internal(m) and (m and m.name) ~= "FALLBACK"
+	local name = m and m.name or ""
+	return name ~= "" and not internal(m) and not name:match("^FALLBACK") and not name:match("^HEADLESS")
 end
 
 local auto_panel = nil
@@ -44,8 +45,8 @@ local SLEEP = "systemctl sleep || systemctl suspend"
 local lid_recheck = 0
 
 function R.lid_closed()
-	for _, name in ipairs({ "LID0", "LID", "LID1" }) do
-		local s = K.read("/proc/acpi/button/lid/" .. name .. "/state")
+	for _, path in ipairs((K.gpu or {}).lids or {}) do
+		local s = K.read(path)
 		if s then
 			return s:match("closed") ~= nil
 		end
@@ -57,7 +58,7 @@ local function wired_externals()
 	local n = 0
 	for _, c in ipairs((K.gpu or {}).cards or {}) do
 		for _, o in ipairs(c.outputs or {}) do
-			if not (o:match("^eDP") or o:match("^LVDS") or o:match("^DSI")) then
+			if external({ name = o }) and not o:match("^Virtual") then
 				n = n + 1
 			end
 		end
@@ -308,9 +309,9 @@ function R.critical_verb(action)
 end
 
 local BAT
-for _, b in ipairs({ "BAT0", "BAT1", "BAT2", "CMB0" }) do
-	if K.read_line("/sys/class/power_supply/" .. b .. "/capacity") then
-		BAT = "/sys/class/power_supply/" .. b
+for _, b in ipairs((K.gpu or {}).batteries or {}) do
+	if K.read_line(b .. "/capacity") then
+		BAT = b
 		break
 	end
 end
@@ -333,7 +334,7 @@ if K.feature("battery_guard") and BAT then
 			hl.exec_cmd(K.bin .. "/kuwai-notify -u critical -a kuwai -i battery-empty 'Battery " .. cap .. "% — saving your session' 'Plug in within 30 seconds, or the laptop will " .. R.critical_verb(K.battery.critical_action) .. ".'")
 			hl.timer(function()
 				pending = false
-				if K.read_line(BAT .. "/status") == "Discharging" then
+				if K.read_line(BAT .. "/status") == "Discharging" and (tonumber(K.read_line(BAT .. "/capacity")) or 100) <= K.battery.critical then
 					hl.exec_cmd(R.critical_command(K.battery.critical_action))
 				end
 			end, { timeout = 30000, type = "oneshot" })

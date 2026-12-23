@@ -42,7 +42,16 @@ Singleton {
     readonly property var rows: Contract.rows(Settings.schema)
     // Rows and pages matching every word of q, best first:
     // [{ section, row: { label, detail, group } | null }] (the Settings search).
-    function find(q, limit) { return Find.search(sections, rows, q, limit); }
+    function find(q, limit) {
+        return Find.search(sections, rows.filter(r => {
+            if (!Battery.present && (r.group === "On battery" || ["powerBattery", "screensaverBattery", "liveOnBattery"].includes(r.key))) return false;
+            if (r.page !== "power") return true;
+            if (r.group === "Performance") return PowerMode.available;
+            if (r.label === "Drawn by") return !!PowerMode.gpu.integrated && !!PowerMode.gpu.nvidiaPci;
+            if (r.label === "NVIDIA GPU") return !!PowerMode.gpu.nvidiaPci;
+            return true;
+        }), q, limit);
+    }
     // Pages whose label or words match every word of q, best first.
     function search(q) {
         const words = String(q || "").toLowerCase().trim().split(/\s+/).filter(w => w.length > 1);

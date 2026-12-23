@@ -15,8 +15,9 @@ updates, boot, login screen and system tuning.
    exists. If either is missing the installer selects the Arch path instead.
 3. Follow [signed release installation](manual/install.md#installing-a-signed-release).
    Use `bin/kuwai-setup --verify-only` to check a release before installing.
-   For a preview use `./install.sh --dry-run` in a trusted checkout. Do not
-   pass `--dry-run` to the setup wrapper: it can install the system copy first.
+   For a preview use `bin/kuwai-setup --preview --deps` with the current wrapper.
+   Older wrappers may pass `--dry-run` through after changing the system copy.
+   Reserve `./install.sh --dry-run` for a trusted checkout.
 4. Log in again. Expect **one** shell and lock owner. Run `kuwai check`,
    open Settings with `Super+Ctrl+I` (`Super+,` opens Emoji) and review Keyboard Shortcuts and Power & Idle.
    The overlay follows theme colours. It does not merge your personal

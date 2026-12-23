@@ -32,6 +32,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -55,7 +56,9 @@ class Store:
         self.file = self.dir / "manifest.json"
         try:
             self.data = json.loads(self.file.read_text())
-        except (OSError, ValueError):
+        except (PermissionError, ValueError):
+            sys.exit("Cannot read the backup record. The backup record was left intact. Repair the record before retrying.")
+        except FileNotFoundError:
             root = self.state / "backup"
             self.data = {"paths": {}, "units": {}, "legacy": root.is_dir() and any(root.glob("*/MANIFEST"))}
 
@@ -121,10 +124,13 @@ class Store:
             self.data["paths"][path]["installed"] = fingerprint(path)
             self.save()
 
-    def edited(self, path):
+    def changed(self, path):
         rec = self.data["paths"].get(str(Path(path).absolute())) or {}
         now = fingerprint(path)
-        sys.exit(0 if rec.get("installed") and now != rec["installed"] and now != ["absent"] else 1)
+        return rec.get("installed") and now != rec["installed"] and now != ["absent"]
+
+    def edited(self, path):
+        sys.exit(0 if self.changed(path) else 1)
 
     def original(self, rec):
         if rec["kind"] == "absent":
@@ -137,18 +143,36 @@ class Store:
     def manages(self, path):
         sys.exit(0 if str(Path(path).absolute()) in self.data["paths"] else 1)
 
-    def unit(self, name):
+    def unit(self, name, bus=None):
         if name in self.data["units"]:
             return
         if self.data.get("legacy"):
             state = "unknown"
-        elif user_bus():
+        elif (user_bus() if bus is None else bus):
             r = subprocess.run(["systemctl", "--user", "is-enabled", name], capture_output=True, text=True)
             state = "enabled" if r.stdout.strip() == "enabled" else "disabled"
         else:
             state = "enabled" if wanted_links(name) else "disabled"
         self.data["units"][name] = state
         self.save()
+
+    def link(self, src, dst):
+        dst = Path(dst)
+        if dst.is_symlink() and os.readlink(dst) == str(src):
+            return
+        self.remember(dst)
+        edited = self.changed(dst)
+        target = dst.with_name(dst.name + ".kuwai-new") if edited else dst
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=dst.parent) as stage:
+            tmp = Path(stage) / "link"
+            tmp.symlink_to(src)
+            os.replace(tmp, target)
+        if edited:
+            print(f"  • Kept your changes to {dst}. The new link is at {target}.")
+        else:
+            self.installed(dst)
+            print(f"  ✓ {dst.name} → {src}")
 
     def restore_one(self, path):
         path = str(Path(path).absolute())
@@ -304,8 +328,9 @@ def put_back(p, rec, files):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--state", required=True)
-    ap.add_argument("cmd", choices=["remember", "installed", "edited", "manages", "unit", "restore", "restore-one"])
+    ap.add_argument("cmd", choices=["remember", "installed", "edited", "manages", "unit", "units", "links", "restore", "restore-one"])
     ap.add_argument("arg", nargs="?")
+    ap.add_argument("more", nargs="*")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
     s = Store(a.state)
@@ -313,6 +338,18 @@ def main():
         sys.exit(s.restore(a.dry_run))
     if not a.arg:
         ap.error(f"{a.cmd} needs an argument")
+    if a.cmd == "links":
+        args = [a.arg, *a.more]
+        if len(args) % 2:
+            ap.error("links expects source and destination pairs")
+        for src, dst in zip(args[::2], args[1::2]):
+            s.link(src, dst)
+        return
+    if a.cmd == "units":
+        bus = user_bus()
+        for name in [a.arg, *a.more]:
+            s.unit(name, bus)
+        return
     if a.cmd == "restore-one":
         sys.exit(s.restore_one(a.arg))
     getattr(s, a.cmd)(a.arg)

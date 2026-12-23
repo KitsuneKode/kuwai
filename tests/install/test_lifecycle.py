@@ -52,6 +52,7 @@ def install_env(tmp_path):
         if cmd and not line.startswith('#') and not shutil.which(cmd) and not (tools / cmd).exists():
             (tools / cmd).write_text('#!/bin/sh\nexit 0\n')
             (tools / cmd).chmod(0o755)
+    (tools / 'Hyprland').write_text('#!/bin/sh\necho Hyprland 0.57.2\n')
     (tools / 'pacman').write_text('#!/bin/sh\n[ "$1" = -Q ] && exit 0\nexit 1\n')
     (tools / 'pacman').chmod(0o755)
     (tools / 'fc-list').write_text('#!/bin/sh\nprintf "Inter\\nSymbols Nerd Font\\n"\n')
@@ -85,7 +86,8 @@ if a[0] in ('enable', 'disable'):
     with open(p, 'w') as f: json.dump(s, f)
 ''')
     systemctl.chmod(0o755)
-    env = dict(os.environ, HOME=str(home), PATH=str(tools) + ':' + os.environ['PATH'],
+    env = dict(HOME=str(home), PATH=str(tools) + ':/usr/bin:/bin', TMPDIR=str(tmp_path),
+               DBUS_SESSION_BUS_ADDRESS='unix:path=/nonexistent', DBUS_SYSTEM_BUS_ADDRESS='unix:path=/nonexistent',
                TEST_SERVICES=str(service_state), XDG_CONFIG_HOME=str(home / '.config'),
                XDG_DATA_HOME=str(home / '.local/share'), XDG_STATE_HOME=str(home / '.local/state'))
 
@@ -657,3 +659,50 @@ def test_overlay_restores_preexisting_launcher_and_dropin(install_env):
     i.run('--uninstall')
     assert shim.readlink() == target
     assert dropin.read_text() == 'original'
+
+
+@pytest.mark.parametrize("version", ["0.56.2", "unknown"])
+def test_wrong_or_unreadable_version_stops_before_configuration(install_env, version):
+    i = install_env
+    (Path(i.env["PATH"].split(":")[0]) / "Hyprland").write_text(f"#!/bin/sh\necho Hyprland {version}\n")
+    r = subprocess.run([i.repo / "install.sh"], env=i.env, text=True, capture_output=True)
+    assert r.returncode and "unchanged" in r.stdout and not i.entry.exists()
+
+
+def test_package_download_interrupted_before_config(install_env):
+    i = install_env
+    (i.repo / "packages/core.txt").write_text("not-installed:fixture\n")
+    tool = Path(i.env["PATH"].split(":")[0]) / "sudo"
+    tool.write_text("#!/bin/sh\necho connection lost >&2\nexit 1\n")
+    tool.chmod(0o755)
+    r = subprocess.run([i.repo / "install.sh", "--deps"], env=i.env, text=True, capture_output=True)
+    assert r.returncode and "desktop files are unchanged" in r.stderr and not i.entry.exists()
+
+
+def test_full_disk_during_staging_keeps_original_and_can_resume(install_env):
+    i = install_env
+    i.entry.parent.mkdir(parents=True)
+    i.entry.write_text("other desktop")
+    tool = Path(i.env["PATH"].split(":")[0]) / "cp"
+    tool.write_text("""#!/bin/sh
+case "$*" in *hyprland.lua*) echo 'No space left on device' >&2; exit 1;; esac
+exec /usr/bin/cp "$@"
+""")
+    tool.chmod(0o755)
+    r = subprocess.run([i.repo / "install.sh"], env=i.env, text=True, capture_output=True)
+    assert r.returncode and "No space left" in r.stderr and "rerun" in r.stderr
+    assert i.entry.read_text() == "other desktop"
+    tool.unlink()
+    i.run()
+    i.run("--uninstall")
+    assert i.entry.read_text() == "other desktop"
+
+
+def test_unreadable_receipt_is_never_replaced(install_env):
+    i = install_env
+    receipt = Path(i.env["XDG_STATE_HOME"]) / "kuwai/original/manifest.json"
+    receipt.parent.mkdir(parents=True)
+    receipt.write_text("{")
+    r = subprocess.run([i.repo / "install.sh"], env=i.env, text=True, capture_output=True)
+    assert r.returncode and "backup record" in r.stderr
+    assert receipt.read_text() == "{" and not i.entry.exists()

@@ -12,6 +12,20 @@ K.user_dir = KUWAI_USER_DIR or K.hypr
 K.root = KUWAI_ROOT or (K.data_home .. "/kuwai")
 K.bin = K.root .. "/bin"
 
+function K.hardware_paths()
+	local paths = {}
+	local pipe = io.popen([[printf '%s\n' /sys/class/drm/card* /sys/class/power_supply/* /proc/acpi/button/lid/*]])
+	if pipe then
+		for path in pipe:lines() do
+			if not path:find("*", 1, true) then
+				paths[#paths + 1] = path
+			end
+		end
+		pipe:close()
+	end
+	return paths
+end
+
 function K.read(path)
 	local f = io.open(path, "r")
 	if not f then

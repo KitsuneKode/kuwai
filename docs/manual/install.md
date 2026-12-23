@@ -10,10 +10,17 @@
 ## Installing a signed release
 
 ```sh
-git clone https://github.com/KitsuneKode/kuwai.git ~/Projects/kuwai
-~/Projects/kuwai/bin/kuwai-setup --verify-only   # fetch and check the newest release; install nothing
-~/Projects/kuwai/bin/kuwai-setup --deps          # check it, give root a checked copy, install it for you
+git clone https://github.com/KitsuneKode/kuwai.git ~/Projects/kuwai && ~/Projects/kuwai/bin/kuwai-setup --deps
 ```
+
+Run this from a terminal as your normal user with Git, Python and GnuPG installed.
+The current setup wrapper verifies the release, prints its install preview and
+asks before requesting system access. Enter alone cancels. Read the fingerprint
+below before continuing. The preview uses a temporary download and can leave an
+empty release cache. Use `--preview --deps` to stop there, or `--verify-only`
+to retain the verified files without running their installer. Noninteractive
+runs and `--yes` skip the confirmation. Clipboard history and feeds are
+separate choices and default to off on a fresh install.
 
 The clone only provides `kuwai-setup` and the release keys; what gets installed is the release `kuwai-setup` checked:
 
@@ -56,6 +63,20 @@ What `install.sh` puts in place:
 7. Downloads the first wallpaper from `themes/kuwai-night/wallpapers.tsv` (verified by checksum) when no wallpaper or HyDE setup is present.
 
 Log out and choose **kuwai** on your display manager, or start it from a TTY with `kuwai-session`.
+
+### If setup stops
+
+| What happened | What is safe | Next step |
+| --- | --- | --- |
+| Download interrupted or cache full | No release code has run | Reconnect or free space, then repeat setup |
+| Signature or digest rejected | The rejected release was never installed | Check the source and signer before proceeding |
+| Package transaction or version check failed | User desktop files are untouched. The verified system copy and some packages may already exist | Resolve the package error or update Arch, then repeat setup |
+| Configuration write failed | Existing receipts and backups are kept. Earlier steps may have completed | Fix the space or permission problem and repeat setup |
+| Wallpaper unavailable | The desktop still works | Choose a wallpaper later in Themes |
+| Login entry missing | Your running desktop is still available | Finish the printed login entry step before signing out |
+
+For a quick first login and a local-only hardware preview, see the
+[15-minute tester checklist](../HARDWARE-TESTING.md).
 
 ## AUR package
 

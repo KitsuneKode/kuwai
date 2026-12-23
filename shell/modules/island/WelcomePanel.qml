@@ -13,8 +13,6 @@ FocusScope {
     implicitWidth: Theme.panelS
     implicitHeight: Math.min(Theme.panelMaxH, col.implicitHeight + buttons.height + Theme.s5 + Theme.s5 + Theme.s3)
     focus: true
-    Keys.onReturnPressed: Island.close()
-    Keys.onEnterPressed: Island.close()
 
     property string shownMode: ""
     property string activeGroup: ""
@@ -44,7 +42,8 @@ FocusScope {
 
     Component.onCompleted: {
         const ceremony = Welcome.mode !== "";
-        shownMode = Welcome.mode || "new";
+        shownMode = Welcome.tour ? "first" : Welcome.mode || "new";
+        Welcome.tour = false;
         swapSpring.settle();
         if (!Theme.reduceMotion && ceremony) {
             enterAnim.start();
@@ -52,6 +51,17 @@ FocusScope {
         } else firstEntryDone = true;
     }
     Component.onDestruction: Welcome.markSeen()
+    Keys.onPressed: event => {
+        if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+            event.accepted = true;
+            Island.close();
+            return;
+        }
+        if (event.key !== Qt.Key_PageDown && event.key !== Qt.Key_PageUp) return;
+        const offset = (event.key === Qt.Key_PageDown ? 1 : -1) * (flick.height - Theme.s4);
+        flick.contentY = Math.max(0, Math.min(flick.contentHeight - flick.height, flick.contentY + offset));
+        event.accepted = true;
+    }
     Keys.onEscapePressed: Island.close()
 
     Spring {
@@ -75,9 +85,9 @@ FocusScope {
     }
 
     readonly property var chords: [
-        { keys: KeyBinds.capsFor("SUPER+A"), what: "Search: apps, files, settings, actions" },
-        { keys: KeyBinds.capsFor("SUPER+N"), what: "Notifications (or click the notch)" },
-        { keys: KeyBinds.capsFor("SUPER+V"), what: "Clipboard" },
+        { keys: KeyBinds.capsFor("SUPER+A"), what: "Find an app or file" },
+        { keys: KeyBinds.capsFor("SUPER+CTRL+I"), what: "Open Settings" },
+        { keys: KeyBinds.capsFor("SUPER+L"), what: "Lock the screen" },
         { keys: KeyBinds.capsFor("SUPER+SLASH"), what: "Every shortcut" }
     ].filter(c => c.keys.length > 0)
     readonly property var essentialWords: ({
@@ -85,7 +95,7 @@ FocusScope {
         "SUPER+SHIFT+BACKSPACE": "Dismiss the newest, keeping your window",
         "SUPER+CTRL+N": "Go to what needs you",
         "SUPER+N": "Notifications, to read and answer",
-        "SUPER+CTRL+SPACE": "Controls: Wi‑Fi, Bluetooth, sound",
+        "SUPER+CTRL+SPACE": "Open Controls",
         "SUPER+BACKSPACE": "Power menu · Settings → Power & Idle",
         "SUPER+A": "Launcher",
         "SUPER+CTRL+A": "The agent that needs you"
@@ -97,6 +107,7 @@ FocusScope {
     }
     readonly property var essentialsShown: first ? unshown(essentials, chords) : essentials
     property real capW: 0
+    property real chordWidth: 0
 
     Flickable {
         id: flick
@@ -158,7 +169,7 @@ FocusScope {
                         width: parent.width
                         wrapMode: Text.Wrap
                         text: wp.first
-                            ? "Four keys reach nearly everything"
+                            ? "Super is the Windows key. On a Mac keyboard, use Command."
                             : wp.totalNotes > 0
                                 ? wp.totalNotes + (wp.totalNotes === 1 ? " highlight" : " highlights")
                                   + (wp.grouped.length > 1 ? " · " + wp.grouped.length + " areas" : "")
@@ -179,28 +190,103 @@ FocusScope {
                 }
             }
 
+            Label {
+                visible: wp.first
+                width: parent.width
+                wrapMode: Text.Wrap
+                text: "You’re ready. Choose Done to skip setup. Search for Welcome in the launcher to come back."
+                color: Theme.textSecondary
+                size: Theme.tSub
+            }
+
             Ui.Card {
                 visible: wp.first
-                spacing: Theme.s1
+                spacing: Theme.s2
                 Repeater {
                     model: wp.chords
                     Item {
                         required property var modelData
                         width: parent.width
-                        height: Math.max(Theme.sp(24), what.implicitHeight)
+                        id: chordRow
+                        readonly property bool stacked: wp.chordWidth > width * 0.48
+                        height: stacked ? caps.height + Theme.s1 + what.implicitHeight : Math.max(caps.height, what.implicitHeight)
                         Row {
-                            anchors.verticalCenter: parent.verticalCenter
+                            id: caps
+                            y: chordRow.stacked ? 0 : Math.round((chordRow.height - height) / 2)
+                            onImplicitWidthChanged: wp.chordWidth = Math.max(wp.chordWidth, implicitWidth)
                             spacing: Theme.s1
                             Repeater { model: modelData.keys; KeyCap { required property string modelData; text: modelData; size: Theme.tFootnote } }
                         }
                         Label {
                             id: what
-                            anchors { left: parent.left; leftMargin: Theme.sp(92); right: parent.right; verticalCenter: parent.verticalCenter }
+                            x: chordRow.stacked ? 0 : wp.chordWidth + Theme.s3
+                            width: parent.width - x
+                            y: chordRow.stacked ? caps.height + Theme.s1 : Math.round((chordRow.height - height) / 2)
                             wrapMode: Text.Wrap
                             text: modelData.what
                             size: Theme.tBody
                         }
                     }
+                }
+            }
+
+            SettingsGroup {
+                visible: wp.first
+                title: "Try it now"
+                SettingsRow {
+                    label: "Open the launcher"
+                    detail: "Apps, files, settings and more"
+                    Ui.Button {
+                        kind: "secondary"
+                        height: Theme.sp(28); size: Theme.tFootnote
+                        text: "Launcher"
+                        onClicked: Island.open("launcher", Island.screen, Island.via)
+                    }
+                }
+                SettingsRow {
+                    label: "Switch theme"
+                    detail: "Colors and wallpaper"
+                    Ui.Button {
+                        kind: "secondary"
+                        height: Theme.sp(28); size: Theme.tFootnote
+                        text: "Themes"
+                        onClicked: Island.open("theme", Island.screen, Island.via, "island")
+                    }
+                }
+                SettingsRow {
+                    label: "Power & Idle"
+                    detail: "When the screen dims, locks and sleeps"
+                    Ui.Button {
+                        kind: "secondary"
+                        height: Theme.sp(28); size: Theme.tFootnote
+                        text: "Power"
+                        onClicked: Island.openSettings("power")
+                    }
+                }
+                SettingsRow {
+                    label: "Displays"
+                    detail: "Scale, refresh rate, sleep"
+                    Ui.Button {
+                        kind: "secondary"
+                        height: Theme.sp(28); size: Theme.tFootnote
+                        text: "Displays"
+                        onClicked: Island.openSettings("displays")
+                    }
+                }
+            }
+
+            SettingsGroup {
+                visible: wp.first
+                title: "Optional · change these anytime"
+                SettingsRow {
+                    label: "Clipboard history"
+                    detail: "Text and images you copy, until you clear them"
+                    Toggle { on: Welcome.collecting("clipboard"); onToggled: Welcome.setCollecting("clipboard", !on) }
+                }
+                SettingsRow {
+                    label: "GitHub and Gmail"
+                    detail: "Reads GitHub notifications, including private repositories. Gmail needs separate setup."
+                    Toggle { on: Welcome.collecting("feeds"); onToggled: Welcome.setCollecting("feeds", !on) }
                 }
             }
 
@@ -254,66 +340,6 @@ FocusScope {
                             size: Theme.tBody
                         }
                     }
-                }
-            }
-
-            SettingsGroup {
-                visible: wp.first
-                title: "First steps"
-                SettingsRow {
-                    label: "Open the launcher"
-                    detail: "Apps, files, settings and more"
-                    Ui.Button {
-                        kind: "secondary"
-                        height: Theme.sp(28); size: Theme.tFootnote
-                        text: "Launcher"
-                        onClicked: Island.open("launcher", Island.screen, Island.via)
-                    }
-                }
-                SettingsRow {
-                    label: "Switch theme"
-                    detail: "Colors and wallpaper"
-                    Ui.Button {
-                        kind: "secondary"
-                        height: Theme.sp(28); size: Theme.tFootnote
-                        text: "Themes"
-                        onClicked: Island.open("theme", Island.screen, Island.via, "island")
-                    }
-                }
-                SettingsRow {
-                    label: "Power & Idle"
-                    detail: "When the screen dims, locks and sleeps"
-                    Ui.Button {
-                        kind: "secondary"
-                        height: Theme.sp(28); size: Theme.tFootnote
-                        text: "Power"
-                        onClicked: Island.openSettings("power")
-                    }
-                }
-                SettingsRow {
-                    label: "Displays"
-                    detail: "Scale, refresh rate, sleep"
-                    Ui.Button {
-                        kind: "secondary"
-                        height: Theme.sp(28); size: Theme.tFootnote
-                        text: "Displays"
-                        onClicked: Island.openSettings("displays")
-                    }
-                }
-            }
-
-            SettingsGroup {
-                visible: wp.first
-                title: "Optional"
-                SettingsRow {
-                    label: "Clipboard history"
-                    detail: "Text and images you copy, until you clear them"
-                    Toggle { on: Welcome.collecting("clipboard"); onToggled: Welcome.setCollecting("clipboard", !on) }
-                }
-                SettingsRow {
-                    label: "GitHub and Gmail"
-                    detail: "Uses your gh sign-in. Gmail needs an app password."
-                    Toggle { on: Welcome.collecting("feeds"); onToggled: Welcome.setCollecting("feeds", !on) }
                 }
             }
 
@@ -561,7 +587,7 @@ FocusScope {
         Ui.Button {
             kind: "secondary"
             icon: wp.first ? "keyboard" : "arrow-up-right"
-            text: wp.first ? "All shortcuts" : "Full changelog"
+            text: wp.first ? "Shortcuts" : "Full changelog"
             onClicked: wp.first ? Island.open("keys", Island.screen, Island.via)
                                 : Apps.open("https://github.com/KitsuneKode/kuwai/blob/main/CHANGELOG.md")
         }

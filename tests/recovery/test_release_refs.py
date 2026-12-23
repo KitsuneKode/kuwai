@@ -396,3 +396,18 @@ def test_update_self_redials_a_connection_that_hangs_unless_you_set_your_own_ssh
     git(stable, "config", "core.sshCommand", str(tmp_path / "ssh-bin/my-ssh"))
     ctl(env, "update-self")
     assert log.read_text().startswith("my-ssh") and "ConnectTimeout" not in log.read_text()
+
+
+def test_failed_signed_upgrade_restores_previous_checkout(tmp_path, release_keys):
+    env, dev, stable, a, b = make_world(tmp_path)
+    trust(env, release_keys)
+    (dev / "bin/kuwai-migrations").write_text('#!/bin/sh\n[ "$1" = --undo ]\n')
+    git(dev, "commit", "-qam", "broken migration")
+    release_keys.release(dev, "v0.1.0", a)
+    release_keys.release(dev, "v0.2.0", git(dev, "rev-parse", "HEAD"))
+    git(dev, "remote", "add", "origin", str(dev))
+    result = ctl(env, "update-self")
+    assert result.returncode and "rolled back" in result.stderr, result.stdout + result.stderr
+    assert git(stable, "rev-parse", "HEAD") == a
+    assert not (stable / "hypr/extra.lua").exists()
+    assert not git(stable, "status", "--porcelain")

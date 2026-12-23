@@ -38,6 +38,7 @@ Column {
         SettingsRow { key: "idleSleepAc"; label: "Sleep"; SecondsChoice { key: "idleSleepAc"; values: [1800, 3600, 0] } }
     }
     SettingsGroup {
+        visible: Battery.present
         title: "On battery"
         enabled: Idle.enabled
         opacity: enabled ? 1 : 0.45

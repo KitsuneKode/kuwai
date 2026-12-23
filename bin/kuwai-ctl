@@ -583,11 +583,11 @@ PY
             echo "kuwai: following $ref because you asked (--ref): not a release, not signature-checked" >&2
             target=$(git -C "$STABLE" rev-parse --verify -q "$ref^{commit}") || { echo "kuwai: $ref is not a commit" >&2; exit 1; }
         else
-            remote=$(net_git ls-remote --tags --refs origin 'refs/tags/v[0-9]*') || { echo "kuwai: can't list origin's release tags" >&2; exit 1; }
+            remote=$(net_git ls-remote --tags --refs origin 'refs/tags/v[0-9]*') || { echo "kuwai: can't list origin's release tags. Your desktop is unchanged. Retry when the connection returns." >&2; exit 1; }
             ref=$(printf '%s\n' "$remote" | awk 'NF == 2 { sub("^refs/tags/", "", $2); if ($2 ~ /^v[0-9]+\.[0-9]+\.[0-9]+$/) print $2 }' | sort -V | tail -n1)
             [ -n "$ref" ] || { echo "kuwai: origin has no release tag (v*); to follow a branch on purpose: kuwai update-self --ref origin/main" >&2; exit 1; }
             want=$(printf '%s\n' "$remote" | awk -v t="refs/tags/$ref" '$2 == t { print $1 }')
-            net_git fetch --quiet --no-tags origin "+refs/tags/$ref:refs/kuwai/release/$ref" || { echo "kuwai: git fetch of $ref failed" >&2; exit 1; }
+            net_git fetch --quiet --no-tags origin "+refs/tags/$ref:refs/kuwai/release/$ref" || { echo "kuwai: git fetch of $ref failed. Your desktop is unchanged. Retry when the connection returns." >&2; exit 1; }
             [ "$(git -C "$STABLE" rev-parse "refs/kuwai/release/$ref")" = "$want" ] || { echo "kuwai: $ref changed while it was fetched; staying on $prev" >&2; exit 1; }
             pins="$STATE_DIR/release-pins"
             pinned=$(awk -v t="$ref" '$1 == t { print $2 }' "$pins" 2>/dev/null | tail -n1)
@@ -630,7 +630,7 @@ PY
         if ! "$STABLE/bin/kuwai-migrations"; then
             undo_migrations "$prev"
             undo_release "$prev" "$old_prev" || exit 1
-            echo "kuwai: migration failed; rolled back to $prev" >&2
+            echo "kuwai: migration failed; rolled back to $prev. Keep using this version and check the migration error above before retrying." >&2
             exit 1
         fi
         git -C "$STABLE" diff --quiet "$prev" HEAD -- systemd || systemctl --user daemon-reload 2>/dev/null
@@ -648,8 +648,11 @@ PY
                 unset KUWAI_ERRS_BEFORE
                 undo_migrations "$prev"
                 undo_release "$prev" "$old_prev" || exit 1
-                ( switch_to "$STABLE" ) || true
-                echo "kuwai: new shell failed to start; rolled back to $prev" >&2
+                if ( switch_to "$STABLE" ); then
+                    echo "kuwai: new shell failed to start; rolled back to $prev. Keep using the restored desktop and check kuwai logs." >&2
+                else
+                    echo "kuwai: rolled back to $prev but the previous shell could not start. Your files are restored. Run kuwai rescue." >&2
+                fi
                 exit 1
             fi
         fi ;;

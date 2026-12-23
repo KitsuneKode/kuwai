@@ -148,21 +148,23 @@ export function gpuSession(text) {
     }
     const profile = SITUATIONS.includes(kv.profile) ? kv.profile : "";
     const pci = /^[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]$/.test(kv.nvidia_pci || "") ? kv.nvidia_pci : "";
-    return { profile, primary: kv.primary || "", mode: kv.mode || "auto", nvidiaPci: pci };
+    const integrated = kv.igpu === "intel" || kv.igpu === "amd" ? kv.igpu : "";
+    return { profile, primary: kv.primary || "", mode: kv.mode || "auto", nvidiaPci: pci, integrated };
 }
 
 /** @param {string} profile @param {string} primary */
 export function gpuText(profile, primary) {
-    if (profile === "docked") return "NVIDIA draws every screen; the laptop panel gets a copy";
-    if (profile === "battery") return "Intel draws, NVIDIA sleeps";
-    if (profile === "balanced") return primary === "nvidia" ? "NVIDIA draws every screen" : "Intel draws, NVIDIA sleeps until an app asks for it";
-    return "";
+    if (!profile) return "";
+    if (primary === "amd") return "AMD graphics";
+    if (primary === "intel") return "Intel graphics";
+    if (primary === "nvidia") return "NVIDIA graphics";
+    return "System default";
 }
 
 /** @param {{ mode: string, onBattery: boolean, external: boolean }} o */
 export function gpuNext({ mode, onBattery, external }) {
     if (mode === "nvidia") return "docked";
-    if (mode === "intel") return onBattery ? "battery" : "balanced";
+    if (mode === "intel" || mode === "igpu") return onBattery ? "battery" : "balanced";
     return external ? "docked" : onBattery ? "battery" : "balanced";
 }
 

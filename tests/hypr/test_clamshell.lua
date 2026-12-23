@@ -9,7 +9,7 @@ local function load(t)
         state = {}, home = '/nonexistent', bin = '/k/bin', config_home = '/nonexistent',
         state_dir = '/nonexistent/state',
         panel = { output = 'eDP-1', mode = '2560x1440@165', position = '0x360', scale = 1.333 },
-        gpu = { cards = {
+        gpu = { lids = { '/proc/acpi/button/lid/LID0/state' }, cards = {
             { vendor = 'intel', outputs = { 'eDP-1' } },
             { vendor = 'nvidia', outputs = t.docked and { 'DP-3' } or {} },
         } },
@@ -141,3 +141,7 @@ R, mons, timers, handlers, binds, live, t = load({ lid = 'open', docked = false,
 binds['switch:on:Lid Switch']()
 assert(#t.cmds == 1 and t.cmds[1] == '/k/bin/kuwai lock', 'clamshell off undocked: locks and lets logind handle sleep')
 print('clamshell fixtures pass')
+
+R, mons, timers, handlers, binds, live, t = load({ lid = 'closed', docked = true })
+t.K.gpu.cards[2].outputs = { 'HEADLESS-1', 'Virtual-1' }
+assert(not R.clamshell_at_load() and #mons == 0, 'a virtual screen cannot replace the laptop panel')

@@ -171,11 +171,14 @@ check_deps() {
         if [ $DEPS = 1 ] && [ $DRY = 0 ]; then
             local pflags=(--needed)
             [ $YES = 1 ] && pflags+=(--noconfirm)
-            sudo pacman -S "${pflags[@]}" "${missing[@]}" "${fonts[@]}"
+            sudo pacman -S "${pflags[@]}" "${missing[@]}" "${fonts[@]}" || {
+                echo "Package installation stopped. Your desktop files are unchanged. Retry --deps after resolving the package error above." >&2
+                exit 1
+            }
         else
             say "  install: sudo pacman -S --needed ${missing[*]} ${fonts[*]}"
             say "  (or rerun with --deps)"
-            [ ${#missing[@]} -gt 0 ] && [ $DRY = 0 ] && { say "  (the needed ones first; stopping here)"; exit 1; }
+            [ ${#missing[@]} -gt 0 ] && [ $DRY = 0 ] && { say "  Required packages are missing. Your desktop files are unchanged. Run again with --deps."; exit 1; }
         fi
     fi
     hypr_version || exit 1
@@ -186,10 +189,11 @@ check_deps() {
 hypr_version() {
     command -v Hyprland >/dev/null || return 0
     local v; v=$(Hyprland --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -1)
-    [ -n "$v" ] || { warn "couldn't read Hyprland's version; kuwai needs 0.57 or later (Lua config)"; return 0; }
+    [ -n "$v" ] || { warn "Hyprland did not report its version. Your desktop files are unchanged. Check Hyprland --version for 0.57 or later."; [ $DRY = 1 ]; return; }
     if [ "$(printf '%s\n0.57\n' "$v" | sort -V | head -1)" != 0.57 ]; then
         warn "Hyprland $v is too old: kuwai's config is Lua, which needs Hyprland 0.57 or later (sudo pacman -Syu)"
         [ $DRY = 1 ] && return 0
+        warn "Your desktop files are unchanged. Update Arch before retrying."
         return 1
     fi
     [ $PRINT_MISSING = 1 ] || ok "Hyprland $v (0.57 or later)"
@@ -327,8 +331,8 @@ default_wallpaper() {
     dest=$STATE/wallpapers/$name.jpg
     mkdir -p "$STATE/wallpapers"
     tmp=$(mktemp)
-    if ! curl -fsSL --proto =https --proto-redir =https --max-time 120 --max-filesize 40M -A "kuwai-install/1 (+https://github.com/KitsuneKode/kuwai)" -o "$tmp" "$url"; then
-        rm -f "$tmp"; warn "couldn't download a wallpaper (offline?): set one later with kuwai-wall set IMAGE"; return 0
+    if ! curl -fsSL --proto =https --proto-redir =https --connect-timeout 4 --max-time 15 --max-filesize 40M -A "kuwai-install/1 (+https://github.com/KitsuneKode/kuwai)" -o "$tmp" "$url"; then
+        rm -f "$tmp"; warn "The wallpaper download failed. The desktop works without it. Choose a wallpaper in Themes later."; return 0
     fi
     if ! printf '%s  %s\n' "$sum" "$tmp" | "$sumtool" -c --status; then
         rm -f "$tmp"; warn "the wallpaper isn't the file kuwai Night lists; not used"; return 0
@@ -348,10 +352,10 @@ install_all() {
 
     step "Stable channel ($STABLE)"
     if git -C "$REPO" show-ref --verify --quiet refs/heads/stable; then ok "branch stable exists"
-    else do_ git -C "$REPO" branch stable HEAD; ok "branch stable made at $(git -C "$REPO" rev-parse --short HEAD)"; fi
+    else do_ git -C "$REPO" branch stable HEAD; [ $DRY = 1 ] || ok "branch stable made at $(git -C "$REPO" rev-parse --short HEAD)"; fi
     if [ -e "$STABLE/hypr/init.lua" ]; then ok "checkout exists ($(git -C "$STABLE" rev-parse --short HEAD 2>/dev/null))"
     else
-        do_ git clone -q --branch stable "$REPO" "$STABLE"
+        do_ git clone -q --branch stable "$REPO" "$STABLE" || stop_install "Could not copy the desktop. Your configuration is unchanged. Check free space and access to the install folder."
         if [ $DRY = 0 ]; then
             up=$(git -C "$REPO" remote get-url origin 2>/dev/null || true)
             if [ -n "$up" ]; then git -C "$STABLE" remote set-url origin "$up"; fi
@@ -429,7 +433,8 @@ install_all() {
         ok "skipped (--no-services)"
     else
         do_ mkdir -p "$CFG/systemd/user"
-        [ $DRY = 1 ] || for u in "${UNITS[@]}"; do ORIG unit "$u"; done
+        local links=()
+        [ $DRY = 1 ] || ORIG units "${UNITS[@]}"
         for u in "${UNITS[@]}"; do
             if [ "$u" = "kuwai-auth.service" ] && [ -f "${KUWAI_SYSROOT:-}/etc/systemd/user/kuwai-auth.service" ]; then
                 ok "$u pinned in /etc/systemd/user"
@@ -438,8 +443,10 @@ install_all() {
             local dst=$CFG/systemd/user/$u src=$STABLE/systemd/$u
             [ -f "$src" ] || src=$REPO/systemd/$u
             if [ "$(readlink -f "$dst" 2>/dev/null)" = "$(readlink -f "$src")" ]; then ok "$u linked"
-            elif place -s "$src" "$dst"; then ok "$u → $src"; fi
+            elif [ $DRY = 1 ]; then place -s "$src" "$dst"
+            else links+=("$src" "$dst"); fi
         done
+        if (( ${#links[@]} )); then ORIG links "${links[@]}"; fi
         local nsvc=$DATA/dbus-1/services/org.freedesktop.Notifications.service nsrc=$STABLE/systemd/org.freedesktop.Notifications.service
         [ -f "$nsrc" ] || nsrc=$REPO/systemd/org.freedesktop.Notifications.service
         do_ mkdir -p "$DATA/dbus-1/services"
@@ -492,11 +499,17 @@ install_all() {
     say "  kuwai feeds gmail-setup        Gmail notifications (the app password goes to your keyring)"
 
     say ""
-    if platform_is omarchy && [ $NO_SERVICES = 0 ]; then
+    if [ $DRY = 1 ]; then
+        say "Preview complete. No desktop files were installed."
+    elif platform_is omarchy && [ $NO_SERVICES = 0 ]; then
         say "Done. Log out and back in to start the overlay."
     else
-        [ $DRY = 1 ] || doctor
-        say "Done. Log out and pick kuwai on the login screen (from a console: kuwai-session)."
+        doctor
+        if [ -x "$REPO/system/session" ] && "$REPO/system/session" --check >/dev/null 2>&1; then
+            say "Done. Log out and pick kuwai on the login screen (from a console: kuwai-session)."
+        else
+            say "User files installed. Your current session is safe. Finish the login entry step above before logging out."
+        fi
     fi
 }
 
@@ -561,7 +574,9 @@ if [ $PRINT_MISSING = 1 ]; then
 fi
 
 case $MODE in
-    install) install_all ;;
+    install)
+        trap 'if (( $? != 0 )); then echo "Setup stopped. Keep your original backups. Correct the error above and rerun setup to resume." >&2; fi' EXIT
+        install_all ;;
     uninstall) uninstall_all ;;
     doctor) check_deps; doctor ;;
 esac

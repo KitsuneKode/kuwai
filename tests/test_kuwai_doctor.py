@@ -315,3 +315,18 @@ def test_ssh_agent_none_is_ok(tmp_path):
 def test_ssh_agent_stale_socket_is_not_a_listener(tmp_path):
     path = ".1password/agent.sock"
     assert ssh_check(tmp_path, "1password", path, path, listening=False)["status"] == "warn"
+
+
+def test_hardware_report_only_prints_allowlisted_values(tmp_path):
+    env = world(tmp_path)
+    env["KUWAI_GPU_PRIMARY"] = "secret"
+    fake(tmp_path / "bin/hyprctl", """[ "$*" = "-j monitors" ] || exit 1
+echo '[{"name":"private","model":"secret","serial":"123ABC","address":"1.2.3.4","width":1920,"height":1080,"transform":1,"scale":1.5},{"width":"/home/private","height":1,"scale":1}]'
+""")
+    for args in [("--hardware", "--report"), ("--report", "--hardware")]:
+        result = doctor(env, *args)
+        assert result.returncode == 0 and "Nothing was sent" in result.stdout
+        assert all(s not in result.stdout for s in ["private", "secret", "123ABC", "1.2.3.4", "/", "hidden_value"])
+        assert json.loads(result.stdout.split("\n", 1)[1])["displays"] == ["1080×1920 @1.50"]
+    (tmp_path / "bin/hyprctl").unlink()
+    assert json.loads(doctor(env, "--hardware", "--report", "--json").stdout)["displays"] == ["unknown"]

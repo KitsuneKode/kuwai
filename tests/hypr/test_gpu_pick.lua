@@ -15,6 +15,16 @@ local function load(files, mode, instance, state)
     local st = state or {}
     st.gpu = mode
     package.loaded['kuwai.core'] = {
+        hardware_paths = function()
+            local paths = {}
+            for path in pairs(files) do
+                local prefix = path:match('^(/sys/class/drm/card%d+)/device/vendor')
+                    or path:match('^(/sys/class/drm/card%d+%-.-)/status')
+                    or path:match('^(/sys/class/power_supply/.-)/online')
+                if prefix then table.insert(paths, prefix) end
+            end
+            return paths
+        end,
         state = st, config = function() end, runtime = tmp,
         set_state = function(k, v) st[k] = v; cleared[#cleared + 1] = k end,
         read_line = function(p) return files[p] end,
@@ -95,6 +105,7 @@ local suspended_files = machine{ ac = false, external = true }
 suspended_files['/sys/class/drm/card0/device/power/runtime_status'] = 'suspended'
 suspended_files['/sys/class/drm/card0/device/power_state'] = 'D3cold'
 local tracked_files = setmetatable({}, {
+    __pairs = function() return pairs(suspended_files) end,
     __index = function(_, p)
         reads[p] = true
         return suspended_files[p]
