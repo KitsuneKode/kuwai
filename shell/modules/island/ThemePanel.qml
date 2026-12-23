@@ -622,7 +622,8 @@ FocusScope {
     }
     function chord(k, m) {
         const held = m & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier | Qt.ShiftModifier);
-        if (held === Qt.AltModifier && k >= Qt.Key_1 && k < Qt.Key_1 + modes.length) { mode = modes[k - Qt.Key_1]; return true; }
+        const at = Nav.digitTab(k, m, modes.length);
+        if (at >= 0) { mode = modes[at]; return true; }
         if (held === Qt.ControlModifier && k === Qt.Key_D && mode === "themes") { toggleFav(current); return true; }
         if (held === Qt.ControlModifier && k === Qt.Key_R && !showPacks) { pickRandom(); return true; }
         return false;

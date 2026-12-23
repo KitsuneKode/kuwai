@@ -332,7 +332,6 @@ Item {
                 color: backArea.containsMouse ? Theme.wash(2) : "transparent"
                 Behavior on color { ColorAnimation { duration: Theme.colorMs } }
                 activeFocusOnTab: true
-                Keys.forwardTo: [win.backKeys]
                 FocusRing {}
                 Row {
                     id: backRow

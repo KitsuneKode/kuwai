@@ -7,6 +7,8 @@ import qs.services
 
 Row {
     id: sys
+    Keys.forwardTo: [presses]
+    PressKeys { id: presses }
     // Passed in: the island this sits in (its screen, for previews).
     property var bar
     // While a live activity has the stage only a warning stays; update

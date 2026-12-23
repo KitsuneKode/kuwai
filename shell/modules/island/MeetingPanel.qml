@@ -4,6 +4,7 @@ import qs.config
 import qs.components
 import qs.components.ui as Ui
 import qs.services
+import "../../services/keynav.mjs" as Nav
 
 FocusScope {
     id: panel
@@ -49,10 +50,9 @@ FocusScope {
         if (id === "past") Meeting.loadList();
     }
     Keys.onPressed: e => {
-        if (!(e.modifiers & Qt.AltModifier)) return;
-        if (e.key === Qt.Key_1) pick("now");
-        else if (e.key === Qt.Key_2) pick("past");
-        else return;
+        const turn = Nav.tabCycle(e.key, e.modifiers), at = turn ? Nav.cycleIndex(view === "past" ? 1 : 0, 2, turn) : Nav.digitTab(e.key, e.modifiers, 2);
+        if (at < 0) return;
+        pick(at ? "past" : "now");
         e.accepted = true;
     }
 

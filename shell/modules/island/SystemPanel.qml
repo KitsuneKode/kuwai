@@ -126,12 +126,6 @@ FocusScope {
             e.accepted = true;
             return;
         }
-        const at = Nav.digitTab(e.key, e.modifiers, groups.length);
-        if (at >= 0) {
-            pickGroup(groups[at].id);
-            e.accepted = true;
-            return;
-        }
         const hop = Nav.bracketStep(e.key, e.modifiers, typing());
         if (hop) {
             const gi = groups.findIndex(g => g.id === group.id);

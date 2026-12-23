@@ -87,7 +87,7 @@ test("tabs carry counts and the agenda uses the services' own actions", () => {
     const all = src + timersSrc + alarmsSrc;
     for (const call of ["Timers.startPomo()", "Timers.stopPomo()", "Timers.nextPhase()", "Timers.cancel(", "Timers.toggle(", "Alarms.cancel(", "Alarms.snooze(Alarms.snoozeMinutes)", "Alarms.stop()", "Reminders.snooze(", "Reminders.settle(", "Reminders.cancel(", "Alarms.canWake"])
         expect(all).toContain(call);
-    expect(src).toMatch(/k >= Qt\.Key_1 && k <= Qt\.Key_4\) pick\(tabs\[k - Qt\.Key_1\], "key"\)/);
+    expect(src).toMatch(/Nav\.digitTab\(k, event\.modifiers, tabs\.length\)/);
     expect(src).toMatch(/else if \(tab !== "calendar" \|\| Nav\.chorded\(event\.modifiers\)/);
     expect(src).toMatch(/letters: tab === "calendar" \? \[\{ k: "T", t: "Today"/);
     expect(src).toMatch(/\[Qt\.Key_PageUp\]: "prevMonth"/);

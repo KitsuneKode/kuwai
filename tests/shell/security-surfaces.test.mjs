@@ -64,7 +64,7 @@ describe("tab keys", () => {
   });
   test("SystemPanel wires both and its power pill is a focusable button", () => {
     const src = read("shell/modules/island/SystemPanel.qml");
-    expect(src).toContain("Nav.digitTab(e.key, e.modifiers, groups.length)");
+    expect(src).not.toContain("digitTab");
     expect(src).toContain("Nav.bracketStep(e.key, e.modifiers, typing())");
     expect(src).toContain("PowerModePill {");
     const pill = read("shell/modules/island/PowerModePill.qml");

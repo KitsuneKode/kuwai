@@ -106,11 +106,9 @@ FocusScope {
     Keys.onPressed: event => {
         Island.noteKey();
         const k = event.key;
-        const ctrl = !!(event.modifiers & Qt.ControlModifier);
-        if (ctrl && (k === Qt.Key_Backtab || (k === Qt.Key_Tab && (event.modifiers & Qt.ShiftModifier)))) pick(nextTab(tab, -1), "key");
-        else if (ctrl && k === Qt.Key_Tab) pick(nextTab(tab, 1), "key");
-        else if (k === Qt.Key_Tab || k === Qt.Key_Backtab) return;
-        else if ((event.modifiers & Qt.AltModifier) && k >= Qt.Key_1 && k <= Qt.Key_4) pick(tabs[k - Qt.Key_1], "key");
+        const turn = Nav.tabCycle(k, event.modifiers), at = Nav.digitTab(k, event.modifiers, tabs.length);
+        if (turn) pick(nextTab(tab, turn === "next" ? 1 : -1), "key");
+        else if (at >= 0) pick(tabs[at], "key");
         else if (tab !== "calendar" || Nav.chorded(event.modifiers) || !keyMoves[k] || !(monthView.activeFocus || cal.Window.activeFocusItem === cal)) return;
         else if (!keyFocus) { keyed = true; monthView.forceActiveFocus(Qt.TabFocusReason); }
         else { keyed = true; move(keyMoves[k]); }
