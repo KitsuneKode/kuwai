@@ -17,7 +17,7 @@ Not covered by that license, and kept under their own terms:
 | Emoji names and keywords | `lib/lists/emoji.db` | Built from Unicode's emoji-test.txt and CLDR annotations: Unicode License v3 (unicode.org/license.txt) |
 | Nerd Font glyph names | `lib/lists/glyph.db` | Names from the Symbols Nerd Font (Nerd Fonts, MIT) |
 | System tuning drop-ins | `system/tune/etc/`, `system/tune/usr/lib/systemd/system-sleep/kuwai-sleep-stats` | Adapted from Omarchy (github.com/basecamp/omarchy, MIT, Copyright (c) David Heinemeier Hansson); each file names its source. See docs/OMARCHY-PORT.md |
-| Omarchy adapter | `hypr/kuwai/omarchy.lua`, `hypr/templates/{overlay.lua,follow-system-theme}`, `shell/services/{Omarchy.qml,omarchy.mjs}`, `lib/omarchy.sh`, `lib/omarchy-update-bin/`, `lib/look/omarchy.py` | MIT. See the license text below. |
+| Omarchy adapter | `hypr/kuwai/omarchy.lua`, `hypr/templates/{overlay.lua,follow-system-theme}`, `shell/services/{Omarchy.qml,omarchy.mjs}`, `lib/omarchy.sh`, `lib/omarchy-bin/`, `lib/omarchy-update-bin/`, `lib/look/omarchy.py` | MIT. See the license text below. |
 | Design references (screenshots of other products) | `docs/design/inspiration/` | Belong to their authors; kept for study, not redistributed as part of kuwai |
 
 Reference projects in `refs/` (not tracked) were read for ideas and rewritten

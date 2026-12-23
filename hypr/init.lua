@@ -34,12 +34,12 @@ K.load("kuwai.startup")
 
 pcall(hl.monitor, { output = "", mode = "preferred", position = "auto", scale = "auto" })
 K.display = K.load("kuwai.display")
-K.load_user("monitors.lua")
-
-K.load_user("user.lua")
 if K.platform_adapter and K.platform_adapter.load_user_overrides then
 	K.platform_adapter.load_user_overrides()
 end
+K.load_user("monitors.lua")
+
+K.load_user("user.lua")
 
 K.keys = K.load("kuwai.keys")
 if K.keys then

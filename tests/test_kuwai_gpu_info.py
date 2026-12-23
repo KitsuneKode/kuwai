@@ -112,3 +112,24 @@ def test_freeze_snap_skips_nvidia_smi_when_dgpu_is_suspended(tmp_path):
     snap_dir = Path(res.stdout.strip())
     assert not smi_flag.exists()
     assert "gpu: suspended (D3cold)" in (snap_dir / "summary.txt").read_text()
+
+
+def test_freeze_snap_finishes_when_hyprland_never_answers(tmp_path):
+    import subprocess
+    import time
+
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    (tmp_path / "sys").mkdir()
+    for tool, body in {"hyprctl": "exec sleep 60", "top": "echo busy", "grim": "", "notify-send": "", "pgrep": ""}.items():
+        (fake_bin / tool).write_text(f"#!/bin/sh\n{body}\n")
+        (fake_bin / tool).chmod(0o755)
+    env = {"PATH": f"{fake_bin}:/usr/bin:/bin", "HOME": str(tmp_path), "XDG_RUNTIME_DIR": str(tmp_path / "run"),
+           "KUWAI_FREEZE_SYS": str(tmp_path / "sys")}
+    began = time.monotonic()
+    res = subprocess.run([str(ROOT / "bin/kuwai-freeze-snap")], env=env, capture_output=True, text=True, check=True, timeout=30)
+    assert time.monotonic() - began < 15
+    snap = Path(res.stdout.strip())
+    assert (snap / "top.txt").read_text() == "busy\n"
+    summary = (snap / "summary.txt").read_text()
+    assert [line.split(":")[0] for line in summary.splitlines()] == ["time", "focused", "monitor", "load", "gpu", "cursor hidden by typing"]

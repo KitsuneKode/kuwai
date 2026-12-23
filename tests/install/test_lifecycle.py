@@ -623,6 +623,8 @@ def test_uninstall_cleans_overlay_without_overwriting_edits_or_original_masks(in
     unit.parent.mkdir(parents=True)
     unit.symlink_to('/dev/null')
     i.run()
+    dropin.parent.mkdir(parents=True, exist_ok=True)
+    dropin.write_text('[Unit]\nOnFailure=omarchy-fallback-shell.service\n')
     i.env['KUWAI_PLATFORM'] = 'arch'
     i.run('--uninstall', '--dry-run')
     assert shim.exists() and dropin.exists() and backup.read_text() == 'stock'

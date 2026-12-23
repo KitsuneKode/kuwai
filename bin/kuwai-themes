@@ -3,6 +3,7 @@
 
     kuwai-themes list                 {"current": NAME, "themes": [...], "wallpapers": [...]}
     kuwai-themes photos               ["PATH", ...]: the current theme's own wallpapers, nothing hashed (the Photos screensaver)
+    kuwai-themes walls                {"wallpapers": [{"path", "current"}]}: list's wallpapers without pictures or colours, for a key
     kuwai-themes theme NAME [--wait]  switch theme (HyDE's theme.switch.sh: GTK, kitty, Hyprland, Waybar, wallpaper)
     kuwai-themes wallpaper PATH       set the wallpaper (HyDE's wallpaper.sh --global; wallbash recolours from it)
     kuwai-themes daynight day|night IMAGE|--clear [--output OUT]
@@ -425,6 +426,22 @@ def listing() -> dict:
     }
 
 
+def walls() -> dict:
+    """The current theme's wallpapers as listing() orders them, paths only: no thumbnail,
+    digest or colour is read, so a key that steps through them answers at once."""
+    paths = sorted(photos())
+    packed = installed_walls(ROOT)
+    packed.extend(still_picks(paths + [item["path"] for item in packed], THEMES, HOME))
+    active = os.path.realpath(os.path.join(HOME, ".cache/hyde/wall.set"))
+    native = os.path.join(STATE_HOME, "kuwai", "wallpaper")
+    monitors, _ = connected_screen_walls(STATE_HOME, fallback_wall=active)
+    shown = next((m["wallpaper"] for m in monitors if m["focused"]), active)
+    pack_shown = shown if monitors else os.path.realpath(native) if os.path.isfile(native) else active
+    return {"backend": "themes",
+            "wallpapers": [{"path": p, "current": os.path.realpath(p) == shown} for p in paths]
+            + [{"path": item["path"], "current": item["path"] == pack_shown} for item in packed]}
+
+
 def photos() -> list:
     cur = current()
     wd = os.path.join(THEMES, cur, "wallpapers") if cur else ""
@@ -495,6 +512,11 @@ def main(argv):
             save(LAST, out)
         except OSError:
             pass
+    elif cmd == "walls":
+        if not hyde_here():
+            look = os.path.join(ROOT, "bin", "kuwai-look")
+            os.execv(look, [look, "walls"])
+        print(json.dumps(walls()), flush=True)
     elif cmd == "thumbs":
         try:
             os.nice(10)

@@ -418,7 +418,7 @@ const APPS = Object.freeze([
 ]);
 
 const ACTIONS = Object.freeze([
-    [/^quit hyprland$/i, "sign-out"],
+    [/^(quit hyprland|log out\b.*)$/i, "sign-out"],
     [/\bclipboard\b/i, "clipboard-text"], [/\bnotifications?\b/i, "bell"], [/\bsettings\b/i, "gear"], [/\block\b/i, "lock"],
     [/\bpower\b/i, "power"], [/\bwi-?fi\b/i, "wifi-high"], [/\bbluetooth\b/i, "bluetooth"], [/\bcalendar\b/i, "calendar"],
     [/\bemoji\b/i, "smiley"], [/\bglyphs\b/i, "smiley"], [/\bwallpapers?\b/i, "image"], [/\bscreensaver\b/i, "image"], [/\bthemes?\b/i, "palette"],

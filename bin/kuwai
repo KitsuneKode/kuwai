@@ -346,18 +346,27 @@ cmd_binds() {
       "\(.g)\t\(.k)\t\(.t)"' | sort -t$'\t' -k1,1 -s | awk -F'\t' '$1 != g { g = $1; printf "\n\033[1m%s\033[0m\n", g } { printf "  %-26s %s\n", $2, $3 }'
 }
 
-FEATURES="desktops island_switcher clamshell battery_guard session_restore launch_focus quake minimize per_monitor_ws layouts screenshare_privacy auto_battery auto_game night_light persistent_size hold_super wobble resize_mode remember_place pip_dodge focus_sessions overview"
+features_known() {
+    local out
+    if live && out=$(lua 'return kuwai.features()') && [[ $out == *=* ]]; then printf '%s\n' "$out"
+    else
+        sed -nE 's/^\t\t([a-z_]+) = (true|false),$/\1 \2/p; s/^F\.defaults\.([a-z_]+) = (true|false)$/\1 \2/p' "$ROOT/hypr/kuwai/features.lua" |
+            while read -r f v; do
+                [ "$v" = true ] && v=on || v=off
+                printf '%s=%s\t\n' "$f" "$(state_get "feature.$f" | grep . || echo "$v (default)")"
+            done
+    fi
+}
 cmd_feature() {
-    local name=${1:-} v=${2:-}
+    local name=${1:-} v=${2:-} known
+    known=$(features_known)
     if [ -z "$name" ]; then
-        if live && out=$(lua 'return kuwai.features()') && [[ $out == *=* ]]; then
-            printf '%s\n' "$out" | awk -F'\t' '{split($1,a,"="); printf "  %-22s %-4s %s\n", a[1], a[2], $2}'
-        else
-            for f in $FEATURES; do v=$(state_get "feature.$f"); printf '  %-22s %s\n' "$f" "${v:-on (default)}"; done
-        fi
+        printf '%s\n' "$known" | awk -F'\t' '{split($1,a,"="); printf "  %-22s %-4s %s\n", a[1], a[2], $2}'
         return
     fi
-    case " $FEATURES " in *" $name "*) ;; *) echo "kuwai: no feature '$name' ($FEATURES)" >&2; return 2 ;; esac
+    if ! grep -qxF -- "$name" <<<"$(cut -d= -f1 <<<"$known")"; then
+        echo "kuwai: no feature '$name' ($(cut -d= -f1 <<<"$known" | paste -sd' '))" >&2; return 2
+    fi
     case $v in
         on|off) ;;
         *) echo "usage: kuwai feature $name on|off" >&2; return 2 ;;

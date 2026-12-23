@@ -349,3 +349,15 @@ def test_an_old_or_broken_shuush_is_an_answer_of_its_own(tmp_path, monkeypatch):
     assert doc == {"error": "unreadable"}
     rec = hw.reclaim_record({"error": "unsupported"}, 10.0, "1:2")
     assert rec["asked"] is False and rec["reason"] == "shuush_unsupported"
+
+
+def test_the_same_shell_is_known_without_asking_systemd(tmp_path):
+    proc, state = tmp_path / "proc", tmp_path / "hotwatch.json"
+    (proc / "77").mkdir(parents=True)
+    fields = ["S"] + ["0"] * 18 + ["4242"] + ["0"] * 5
+    (proc / "77/stat").write_text("77 (qs) " + " ".join(fields))
+    assert hw.same_shell(state, proc) == 0
+    state.write_text(json.dumps({"last": {"pid": 77, "start": "4242"}}))
+    assert hw.same_shell(state, proc) == 77
+    state.write_text(json.dumps({"last": {"pid": 77, "start": "1"}}))
+    assert hw.same_shell(state, proc) == 0, "another process has its number now"

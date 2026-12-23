@@ -39,7 +39,7 @@ bind(S .. " + bracketright", "Next (tab / window / column)", W.next(true))
 bind(S .. " + J", "Rearrange (split / column / next)", W.arrange)
 bind(S .. " + Escape", "Jump to the window that needs you, or back", dsp.focus({ urgent_or_last = true }))
 bind(S .. " + CTRL + SHIFT + BackSpace", "Click a window to kill it", "hyprctl kill")
-bind(S .. " + DELETE", "Quit Hyprland", A.exit)
+bind(S .. " + DELETE", "Log out (Power menu)", A.exit)
 bind(S .. " + L", "Lock", K.q(BIN .. "/kuwai") .. " lock")
 
 group("Windows|Focus")

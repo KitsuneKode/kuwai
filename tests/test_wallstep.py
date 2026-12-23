@@ -14,15 +14,18 @@ def setup(tmp_path, themes_json, live_names, last=""):
     shutil.copy(ROOT / "bin/kuwai-wallstep", bin_ / "kuwai-wallstep")
     log = tmp_path / "log"
     stub = lambda name, body: ((bin_ / name).write_text("#!/bin/sh\n" + body), (bin_ / name).chmod(0o755))
-    stub("kuwai-themes", f"echo '{json.dumps(themes_json)}'\n")
+    themed = themes_json.get("backend") != "look"
+    (bin_ / "kuwai-themes").write_text(f"def hyde_here(): return {themed}\ndef walls(): return {themes_json!r}\n")
+    (bin_ / "kuwai-look").write_text(f"def cmd_walls(): return {themes_json!r}\n")
     stub("kuwai-wall", f'[ "$1" = list ] && printf "%s\\n" {" ".join(live_names)}; echo "wall $*" >> {log}\n')
-    stub("kuwai", f'[ "$1" = get ] && cat {tmp_path}/style 2>/dev/null; [ "$1" = set ] && printf %s "$3" > {tmp_path}/style; true\n')
+    settings = tmp_path / "home/.config/kuwai/settings.json"
+    settings.parent.mkdir(parents=True)
+    stub("kuwai-settings", f'''[ "$1" = set ] && printf '{{"%s":"%s"}}' "$2" "$3" > {settings}\n''')
     stub("qs", f'echo "qs $*" >> {log}\n')
-    stub("kuwai-look", "true\n")
     home = tmp_path / "home"
     (home / ".local/state/live-wallpaper").mkdir(parents=True)
     (home / ".local/state/live-wallpaper/last").write_text(last)
-    env = dict(os.environ, HOME=str(home), PATH=f"{bin_}:{os.environ['PATH']}", XDG_STATE_HOME=str(home / ".local/state"), XDG_RUNTIME_DIR=str(tmp_path))
+    env = dict(LANG="C.UTF-8", HOME=str(home), PATH=f"{bin_}:{os.environ['PATH']}", XDG_STATE_HOME=str(home / ".local/state"), XDG_RUNTIME_DIR=str(tmp_path))
     return bin_, log, env
 
 
@@ -35,10 +38,8 @@ def test_wallpapers_step_and_wrap(tmp_path):
     assert log.read_text().splitlines()[-1].endswith("wallfx play /w/c.jpg"), "back from where you just went, not from where HyDE still says"
 
 
-def test_native_wallstep_uses_native_gallery_even_when_packs_are_listed(tmp_path):
-    bin_, log, env = setup(tmp_path, {"hyde": False, "backend": "look", "wallpapers": [{"path": "/w/pack.jpg"}]}, [])
-    native = {"wallpapers": [{"path": "/w/current.jpg", "current": True}, {"path": "/w/native.jpg"}]}
-    (bin_ / "kuwai-look").write_text(f"#!/bin/sh\necho '{json.dumps(native)}'\n")
+def test_native_wallstep_steps_the_native_gallery(tmp_path):
+    bin_, log, env = setup(tmp_path, {"hyde": False, "backend": "look", "wallpapers": [{"path": "/w/current.jpg", "current": True}, {"path": "/w/native.jpg"}]}, [])
     assert subprocess.run([str(bin_ / "kuwai-wallstep"), "still", "next"], env=env, timeout=30).returncode == 0
     assert "wallfx play /w/native.jpg" in log.read_text()
 
@@ -48,9 +49,10 @@ def test_live_and_saver_step(tmp_path):
     subprocess.run([str(bin_ / "kuwai-wallstep"), "live", "next"], env=env, timeout=30)
     assert "qs ipc -p" in log.read_text() and "call wallfx live 1-a.mp4" in log.read_text(), "the shell plays the change into it"
     assert "wall play" not in log.read_text()
-    (tmp_path / "style").write_text("dusk")
+    settings = tmp_path / "home/.config/kuwai/settings.json"
+    settings.write_text('{"screensaverStyle": "dusk"}')
     subprocess.run([str(bin_ / "kuwai-wallstep"), "saver", "prev"], env=env, timeout=30)
-    assert (tmp_path / "style").read_text() == "still"
+    assert json.loads(settings.read_text())["screensaverStyle"] == "still"
     assert "moment say Screensaver: Still" in log.read_text()
 
 
@@ -107,3 +109,48 @@ def test_a_daemon_started_by_the_apply_never_keeps_the_lock(tmp_path):
     r = subprocess.run(["flock", "-w", "2", str(lock), "true"], timeout=10)
     assert r.returncode == 0 and time.time() - start < 1.5, "a background daemon from HyDE held the wallpaper lock"
     os.kill(int(pidf.read_text()), 15)
+
+
+def gallery_env(tmp_path):
+    home = tmp_path / "home"
+    return home, {"HOME": str(home), "PATH": "/usr/bin:/bin", "LANG": "C.UTF-8", "XDG_RUNTIME_DIR": str(tmp_path)}
+
+
+def stepped(env, *args):
+    out = subprocess.run([str(ROOT / "bin" / args[0]), *args[1:]], env=env, timeout=60, capture_output=True, text=True, check=True)
+    return [(w["path"], bool(w["current"])) for w in json.loads(out.stdout)["wallpapers"]]
+
+
+def test_the_quick_listing_has_the_gallerys_wallpapers_in_its_order(tmp_path):
+    home, env = gallery_env(tmp_path)
+    walls = home / ".config/hyde/themes/Dusk/wallpapers"
+    walls.mkdir(parents=True)
+    for name in ("b.png", "A.jpg", "c.webp", "notes.txt"):
+        (walls / name).write_bytes(b"x")
+    (home / ".local/lib/hyde").mkdir(parents=True)
+    (home / ".local/lib/hyde/globalcontrol.sh").write_text("")
+    (home / ".local/state/hyde").mkdir(parents=True)
+    (home / ".local/state/hyde/staterc").write_text('HYDE_THEME="Dusk"\n')
+    (home / ".cache/hyde").mkdir(parents=True)
+    (home / ".cache/hyde/wall.set").symlink_to(walls / "b.png")
+    quick = stepped(env, "kuwai-themes", "walls")
+    assert quick == stepped(env, "kuwai-themes", "list")
+    assert [Path(p).name for p, shown in quick if shown] == ["b.png"]
+
+
+def test_the_quick_native_listing_matches_the_gallery(tmp_path):
+    home, env = gallery_env(tmp_path)
+    folder = home / "Pictures/Wallpapers"
+    folder.mkdir(parents=True)
+    for name in ("one.png", "two.jpg"):
+        (folder / name).write_bytes(b"x")
+    state = home / ".local/state/kuwai"
+    state.mkdir(parents=True)
+    (state / "wallpaper").symlink_to(folder / "two.jpg")
+    assert stepped(env, "kuwai-themes", "walls") == stepped(env, "kuwai-look", "list")
+
+
+def test_a_live_wallpaper_with_a_space_in_its_name_is_one_wallpaper(tmp_path):
+    bin_, log, env = setup(tmp_path, {"wallpapers": []}, ["1-a.mp4", "'2-my film.mp4'"], last="/lib/1-a.mp4")
+    subprocess.run([str(bin_ / "kuwai-wallstep"), "live", "next"], env=env, timeout=30)
+    assert "call wallfx live 2-my film.mp4" in log.read_text()

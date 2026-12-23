@@ -3,8 +3,8 @@
 
   kuwai-wallstep still|live|saver next|prev
 
-still: the current theme's wallpapers (from kuwai-themes, else the folder of
-the one you have), played with the shell's transition and applied the way the
+still: the current theme's wallpapers (from kuwai-themes walls, else the folder
+of the one you have), played with the shell's transition and applied the way the
 Themes panel does. live: the live-wallpaper library, in play order. saver: the screensaver
 styles. Each says where it landed in the island.
 """
@@ -66,17 +66,33 @@ def remember(path):
         pass
 
 
+def helper(name):
+    """Another helper of ours as a module, its bytecode kept: a program of its own would
+    be started and compiled again on every press."""
+    import importlib.machinery
+    import importlib.util
+    cache = os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")
+    sys.pycache_prefix = os.path.join(cache, "kuwai", "pycache")
+    loader = importlib.machinery.SourceFileLoader(name.replace("-", "_"), os.path.join(BIN, name))
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+    loader.exec_module(module)
+    return module
+
+
+def gallery():
+    themes = helper("kuwai-themes")
+    return themes.walls() if themes.hyde_here() else helper("kuwai-look").cmd_walls()
+
+
 def still(step):
     walls, cur, themed = [], "", False
     try:
-        listing = json.loads(run([os.path.join(BIN, "kuwai-themes"), "list"]).stdout)
+        listing = gallery()
         themed = listing.get("backend") != "look"
-        if not themed:
-            listing = json.loads(run([os.path.join(BIN, "kuwai-look"), "list"]).stdout)
         entries = listing.get("wallpapers", [])
         walls = [wall["path"] for wall in entries]
         cur = next((wall["path"] for wall in entries if wall.get("current")), "")
-    except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.TimeoutExpired):
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, ImportError, SyntaxError, subprocess.SubprocessError):
         pass
     themed = themed and bool(walls)
     if not walls:
@@ -99,9 +115,9 @@ def still(step):
 
 
 def live(step):
-    names = run([os.path.join(BIN, "kuwai-wall"), "list"]).stdout.split()
+    names = run([os.path.join(BIN, "kuwai-wall"), "list"]).stdout.splitlines()
     try:
-        last = os.path.basename(open(os.path.expanduser("~/.local/state/live-wallpaper/last")).read().strip())
+        last = os.path.basename(open(os.path.join(os.path.dirname(STATE), "live-wallpaper/last")).read().strip())
     except OSError:
         last = ""
     pick = turn(names, last, step)
@@ -114,10 +130,19 @@ def live(step):
     return 0
 
 
+def saver_style():
+    try:
+        with open(os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "kuwai/settings.json")) as f:
+            return json.load(f).get("screensaverStyle") or "still"
+    except (OSError, ValueError, AttributeError):
+        return "still"
+
+
 def saver(step):
-    cur = run([os.path.join(BIN, "kuwai"), "get", "screensaverStyle"]).stdout.strip() or "still"
-    pick = turn(STYLES, cur, step)
-    run([os.path.join(BIN, "kuwai"), "set", "screensaverStyle", pick])
+    pick = turn(STYLES, saver_style(), step)
+    if run([os.path.join(BIN, "kuwai-settings"), "set", "screensaverStyle", pick]).returncode != 0:
+        say("Screensaver not changed")
+        return 1
     say("Screensaver: " + pick.capitalize())
     return 0
 

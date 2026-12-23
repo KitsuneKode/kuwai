@@ -380,7 +380,7 @@ lookup_apple_song() {
   local title="${2:-}"
   local query="$artist $title"
 
-  curl -fsSLG 'https://itunes.apple.com/search' \
+  curl -fsSLG --max-time 10 'https://itunes.apple.com/search' \
     --data-urlencode "term=$query" \
     -d 'media=music' \
     -d 'entity=song' \

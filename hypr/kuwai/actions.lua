@@ -533,11 +533,8 @@ function A.window_to_screen(dir, axis)
 end
 
 function A.exit()
-	if K.has("hyprshutdown") then
-		hl.exec_cmd("hyprshutdown")
-	else
-		dsp(hl.dsp.exit())
-	end
+	dsp(hl.dsp.global("kuwai:logout"))
+	hl.exec_cmd(K.q(K.bin .. "/kuwai-quit"))
 end
 
 hl.on("window.open", A.on_open)

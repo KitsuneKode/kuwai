@@ -76,7 +76,7 @@ def still_picks(existing, themes, home):
     if not picks:
         return []
     for folder, pattern in ((Path(themes), "*/wallpapers/*"), (home / "Pictures/wallpapers", "*/*")):
-        for path in sorted(folder.glob(pattern)):
+        for path in sorted(folder.glob(pattern), key=lambda found: found.parts):
             key = path.stem.split("-")[-1]
             if key in picks and path.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp") and path.is_file() and not path.is_symlink():
                 picks[key] = path

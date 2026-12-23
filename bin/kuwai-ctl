@@ -869,7 +869,7 @@ PY
     backup)        shift; exec "$KUWAI/bin/kuwai-backup" "$@" ;;
     settings)      ipc island settings "${2:-}" ;;
     usage)         ipc island open usage ;;
-    system|vitals) ipc island open system ;;
+    vitals) ipc island open system ;;
     alarm)
         case "${2:-list}" in
             list|clear|stop|snooze) ipc alarm "${2:-list}" ;;

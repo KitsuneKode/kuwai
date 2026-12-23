@@ -1132,45 +1132,7 @@ def theme_pair(theme_dir):
     return {}
 
 
-def cmd_list(include_personal=False):
-    state = load_json(os.path.join(LOOK_DIR, "state.json"), {})
-    cur_theme = state.get("theme") or ""
-    cur_wall = os.path.realpath(WALL_LINK) if os.path.exists(WALL_LINK) else ""
-    cur_mode_name = state.get("mode") or "theme"
-    cur_mode_idx = MODES.index(cur_mode_name) if cur_mode_name in MODES else 0
-
-    all_dirs = theme_dirs(include_personal=True)
-    shown_dirs = theme_dirs(include_personal=include_personal)
-    if cur_theme and cur_theme in all_dirs and cur_theme not in shown_dirs:
-        shown_dirs[cur_theme] = all_dirs[cur_theme]
-
-    themes = []
-    for name, full in sorted(shown_dirs.items(), key=lambda kv: kv[0].lower()):
-        raw, _wall_dir = theme_raw_from_dir(full)
-        if raw is None:
-            continue
-        bg = raw.get("bg") or "#111114"
-        fg = raw.get("fg") or "#f4f4f6"
-        accent = raw.get("accent") or "#66c7ff"
-        ansi = raw.get("ansi")
-        swatch = [bg, ansi[1], ansi[3], ansi[2], ansi[6], ansi[4], ansi[5], fg] if ansi and len(ansi) >= 7 else [bg, accent, raw.get("secondary") or accent, raw.get("tertiary") or accent, fg]
-        thumb = find_theme_wall(name, full)
-        entry = {
-            "name": name,
-            "path": full,
-            "thumb": thumb,
-            "downloadable": bool(tsv_rows(full)),
-            "current": name == cur_theme,
-            "bg": bg,
-            "fg": fg,
-            "accent": accent,
-            "palette": swatch,
-        }
-        pair = theme_pair(full)
-        if pair:
-            entry["pair"] = pair
-        themes.append(entry)
-
+def wallpapers(cur_theme, cur_wall, all_dirs):
     walls = []
     seen = set()
     folders = [
@@ -1223,6 +1185,57 @@ def cmd_list(include_personal=False):
             "current": True,
             "palette": [],
         })
+    return walls
+
+
+def cmd_walls():
+    """Only what stepping through them needs: every wallpaper, and which is up."""
+    state = load_json(os.path.join(LOOK_DIR, "state.json"), {})
+    cur_wall = os.path.realpath(WALL_LINK) if os.path.exists(WALL_LINK) else ""
+    rows = wallpapers(state.get("theme") or "", cur_wall, theme_dirs(include_personal=True))
+    return {"backend": "look", "wallpapers": [{"path": w["path"], "current": w["current"]} for w in rows]}
+
+
+def cmd_list(include_personal=False):
+    state = load_json(os.path.join(LOOK_DIR, "state.json"), {})
+    cur_theme = state.get("theme") or ""
+    cur_wall = os.path.realpath(WALL_LINK) if os.path.exists(WALL_LINK) else ""
+    cur_mode_name = state.get("mode") or "theme"
+    cur_mode_idx = MODES.index(cur_mode_name) if cur_mode_name in MODES else 0
+
+    all_dirs = theme_dirs(include_personal=True)
+    shown_dirs = theme_dirs(include_personal=include_personal)
+    if cur_theme and cur_theme in all_dirs and cur_theme not in shown_dirs:
+        shown_dirs[cur_theme] = all_dirs[cur_theme]
+
+    themes = []
+    for name, full in sorted(shown_dirs.items(), key=lambda kv: kv[0].lower()):
+        raw, _wall_dir = theme_raw_from_dir(full)
+        if raw is None:
+            continue
+        bg = raw.get("bg") or "#111114"
+        fg = raw.get("fg") or "#f4f4f6"
+        accent = raw.get("accent") or "#66c7ff"
+        ansi = raw.get("ansi")
+        swatch = [bg, ansi[1], ansi[3], ansi[2], ansi[6], ansi[4], ansi[5], fg] if ansi and len(ansi) >= 7 else [bg, accent, raw.get("secondary") or accent, raw.get("tertiary") or accent, fg]
+        thumb = find_theme_wall(name, full)
+        entry = {
+            "name": name,
+            "path": full,
+            "thumb": thumb,
+            "downloadable": bool(tsv_rows(full)),
+            "current": name == cur_theme,
+            "bg": bg,
+            "fg": fg,
+            "accent": accent,
+            "palette": swatch,
+        }
+        pair = theme_pair(full)
+        if pair:
+            entry["pair"] = pair
+        themes.append(entry)
+
+    walls = wallpapers(cur_theme, cur_wall, all_dirs)
     monitors, screen_walls = connected_screen_walls(STATE_HOME, fallback_wall=cur_wall)
     lock_wall = os.path.realpath(LOCK_WALL_LINK) if os.path.isfile(LOCK_WALL_LINK) else ""
     login_wall = os.path.realpath(LOGIN_WALL_LINK) if os.path.isfile(LOGIN_WALL_LINK) else ""
@@ -1392,6 +1405,9 @@ def main(argv):
         return 0
     if cmd == "status":
         print(json.dumps(cmd_status()))
+        return 0
+    if cmd == "walls":
+        print(json.dumps(cmd_walls()))
         return 0
     if cmd == "list":
         print(json.dumps(cmd_list(include_personal="--all" in args)))
