@@ -124,6 +124,7 @@ def measure():
     with ThreadPoolExecutor(max_workers=3 * TRIES + 8) as pool:
         near = pool.submit(link), pool.submit(lambda: router(gateway()))
         name = pool.submit(look_up)
+        api = pool.submit(handshake, "api.github.com")
         direct = pool.submit(lambda: any(pool.map(ask_directly, OUTSIDE)))
         outside = pool.submit(dial, pool, OUTSIDE, 443, 8)
         try:
@@ -133,7 +134,7 @@ def measure():
         https = pool.submit(service, pool, names["addresses"], 443)
         over_ssh = pool.submit(service, pool, names["addresses"], 22)
         return {"link": near[0].result(), "router": near[1].result(), "dns": dict(names, direct=direct.result()),
-                "internet": outside.result(), "https": https.result(), "ssh": over_ssh.result(), "redials": redials()}
+                "internet": outside.result(), "api": api.result(), "https": https.result(), "ssh": over_ssh.result(), "redials": redials()}
 
 
 def patchy(seen):
@@ -199,6 +200,12 @@ def judge(seen):
         yield "github-https", "warn", dropped(https) + "; the ones that open work", "Try again when one hangs. " + RESTART
     else:
         yield "github-https", "ok", "Connects", ""
+    if "api" in seen:
+        ms, state = seen["api"]
+        if state == "ok":
+            yield "github-api", "ok", f"Connected securely. DNS took {ms} ms", ""
+        else:
+            yield "github-api", "warn", failure("GitHub API", state), "Compare with another network"
     if not over_ssh["works"]:
         yield "github-ssh", "warn", "GitHub SSH did not answer. Some networks block port 22", WEB_PORT
     elif patchy(over_ssh):
@@ -211,43 +218,50 @@ def judge(seen):
 def handshake(host, ssh_port=None):
     names = look_up(host)
     if not names["addresses"]:
-        return None, False
+        return None, "dns"
+    state = "tcp"
     for attempt in range(2):
         address = names["addresses"][attempt % len(names["addresses"])]
-        if answers(host, address, ssh_port):
-            return names["ms"], True
-    return names["ms"], False
+        try:
+            with socket.create_connection((address, ssh_port or 443), WAIT_S) as client:
+                client.settimeout(4)
+                if ssh_port:
+                    state = "ssh"
+                    with client.makefile("rb") as banner:
+                        if banner.read(4) == b"SSH-":
+                            return names["ms"], "ok"
+                else:
+                    state = "tls"
+                    with ssl.create_default_context().wrap_socket(client, server_hostname=host):
+                        return names["ms"], "ok"
+        except OSError:
+            continue
+    return names["ms"], state
 
 
-def answers(host, address, ssh_port):
-    try:
-        with socket.create_connection((address, ssh_port or 443), WAIT_S) as client:
-            client.settimeout(4)
-            if ssh_port:
-                with client.makefile("rb") as banner:
-                    return banner.read(4) == b"SSH-"
-            with ssl.create_default_context().wrap_socket(client, server_hostname=host):
-                return True
-    except OSError:
-        return False
+def failure(name, state):
+    if state == "dns":
+        return f"DNS could not find {name}"
+    if state == "tcp":
+        return f"{name} did not accept a connection"
+    return f"{name} could not start a secure connection"
 
 
 def diagnosis(near, portal, web, api, ssh, alternate):
     if portal:
         return "This network needs a sign-in", "Open the sign-in page in your browser.", False
-    if not near["address"] and not any((web[1], api[1], ssh[1], alternate[1])):
-        return "No route to the internet", "Choose a network in Controls.", False
+    if not near["address"] and all(r[1] in ("dns", "tcp") for r in (web, api, ssh, alternate)):
+        return "No IPv4 reply from GitHub", "Check the connection in Controls.", False
     timing = f"Router replied in {near['ms']} ms." if near["ms"] is not None else "Router timing unavailable."
-    if web[0] is None or api[0] is None:
-        return "DNS could not find GitHub" if web[0] is None else "DNS could not find the GitHub API", timing, False
+    for name, (_, state) in (("GitHub", web), ("GitHub API", api)):
+        if state != "ok":
+            return failure(name, state), timing + " Compare with another network.", False
     slow = max(web[0], api[0])
     if slow >= 500:
         return f"DNS took {slow} ms", timing + " Check again to see if the delay lasts.", False
-    if not web[1] or not api[1]:
-        return ("GitHub" if not web[1] else "GitHub API") + " did not connect securely", timing + " Check GitHub Status.", False
-    if not ssh[1] and alternate[1]:
+    if ssh[1] != "ok" and alternate[1] == "ok":
         return "GitHub SSH answered only on port 443", "Review the SSH change before saving it.", True
-    if not ssh[1]:
+    if ssh[1] != "ok":
         return "Neither GitHub SSH port answered", "Web access works. Try another network.", False
     return "GitHub web, API and SSH answered", f"DNS took up to {slow} ms. " + timing, False
 

@@ -12,7 +12,7 @@ Run **`kuwai doctor`** (or `./install.sh --doctor`) whenever notifications stop 
 | **Services** | Checks `kuwai-feeds.service` and `kuwai-clipboard.service` status, plus ZapZap notification ownership if installed |
 | **Hardware** | Graphics card faults since startup, SSD health, slowing down for heat, the age of the firmware list, disk encryption, Secure Boot and the security chip. Read as you, without root; what can't be read says "unknown". `kuwai doctor --hardware` runs only these |
 | **Space** | Checks the system disk and separate temporary storage. Use `kuwai doctor --space` for a local breakdown. |
-| **Network** | Wi-Fi, router, DNS, internet, then GitHub over https and over ssh: the first one that isn't right is where the fault is. `kuwai doctor --network` runs only these (about three seconds) |
+| **Network** | `kuwai doctor --network` checks Wi-Fi, router, DNS, internet, GitHub web, API and SSH. A timeout can take several seconds. |
 | **Channel** | Reports whether the session runs `stable` or `dev` |
 
 Warnings can appear with exit code `0`. A failed check returns `1`.

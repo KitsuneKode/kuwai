@@ -105,14 +105,14 @@ def test_doctor_runs_the_network_steps_alone(tmp_path):
 
 
 def test_diagnosis_offers_only_a_working_alternative():
-    ok, failed = (10, True), (5, False)
+    ok, failed = (10, "ok"), (5, "tcp")
     near = GOOD["router"]
     assert net.diagnosis(near, False, ok, ok, failed, ok)[2]
     assert not net.diagnosis(near, False, ok, ok, failed, failed)[2]
     assert not net.diagnosis(near, False, ok, ok, ok, ok)[2]
     assert "API" in net.diagnosis(near, False, ok, failed, failed, ok)[0]
     assert "sign-in" in net.diagnosis(near, True, ok, ok, failed, ok)[0]
-    title, detail, offer = net.diagnosis(near, False, (900, True), ok, failed, ok)
+    title, detail, offer = net.diagnosis(near, False, (900, "ok"), ok, failed, ok)
     assert "900 ms" in title and "2 ms" in detail and not offer
 
 
@@ -157,3 +157,23 @@ def test_preset_refuses_links_and_intervening_edits(tmp_path, monkeypatch):
 
     monkeypatch.setattr("builtins.input", edit)
     assert preset.change() == 1 and config.read_text() == "after"
+
+def test_handshake_reports_the_last_stage_reached(monkeypatch):
+    monkeypatch.setattr(net, "look_up", lambda _: {"addresses": [], "ms": None})
+    assert net.handshake("example.org") == (None, "dns")
+    monkeypatch.setattr(net, "look_up", lambda _: {"addresses": ["127.0.0.1"], "ms": 8})
+    calls = []
+
+    def timeout(*args):
+        calls.append(args)
+        raise TimeoutError
+
+    monkeypatch.setattr(net.socket, "create_connection", timeout)
+    assert net.handshake("example.org") == (8, "tcp")
+    assert len(calls) == 2
+    monkeypatch.setattr(net.socket, "create_connection", lambda *args: socket.socket())
+    monkeypatch.setattr(net.ssl, "create_default_context", timeout)
+    assert net.handshake("example.org") == (8, "tls")
+    for state, words in (("dns", "DNS"), ("tcp", "accept"), ("tls", "secure")):
+        rows = list(net.judge(dict(GOOD, api=(8, state))))
+        assert any(name == "github-api" and status == "warn" and words in text for name, status, text, _ in rows)
