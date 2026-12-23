@@ -46,6 +46,22 @@ def test_a_window_that_comes_back_on_the_lock_is_a_leak():
     assert [f["ms"] for f in got["leaks"]] == [60]
 
 
+def test_the_locks_own_notch_fading_out_is_not_a_leak():
+    opened = picture(panel=True)
+    faint = Image.blend(picture(window=False, ground=30), picture(window=False, panel=True, ground=30), 0.01)
+    faint_text = Image.blend(picture(window=False, ground=30), picture(window=False, panel=True, ground=30), 0.2)
+    got = scn.judge_lock_frames([(0, opened), (30, faint), (60, faint_text)], picture(), opened, WINDOW)
+    assert [f["ms"] for f in got["leaks"]] == [60]
+
+
+def test_a_clock_that_ticks_over_is_not_a_notification():
+    rest, ticked, told = picture(), picture(), picture()
+    ImageDraw.Draw(ticked).text((190, 4), "00:06", fill="white")
+    ImageDraw.Draw(told).rectangle((80, 0, 320, 70), fill="black")
+    assert scn.changed_box(rest, ticked) and scn.toast_box(rest, ticked) is None
+    assert scn.toast_box(rest, told)
+
+
 def test_every_case_the_lock_must_survive_is_in_the_scenario():
     assert {"launcher", "controls", "notifications", "settings", "capsule", "power", "opening"} <= set(scn.LOCK_OVER)
     assert scn.SCENARIOS["lock-over"] is scn.scenario_lock_over

@@ -1262,13 +1262,15 @@ def _walk_panel(sb, panel, n):
 
 
 def scenario_keyboard_walk(sb):
+    """Every panel walked by keyboard alone (KUWAI_WALK=system,usage for some)."""
     sb.park()
     script = f'while IFS= read -r l; do printf "\\033]2;{TYPED_TITLE}%s\\007" "$l"; done'
     sb.call("launch", sb.sid, "--class", "kitty", "--", "kitty", "sh", "-c", script)
     sb.wait("the window under the panels", lambda: _window_title(sb) != "", timeout=8.0)
     sb.park()
     try:
-        for n, panel in enumerate(WALK_PANELS):
+        only = [w for w in os.environ.get("KUWAI_WALK", "").split(",") if w]
+        for n, panel in enumerate(p for p in WALK_PANELS if not only or p["name"] in only):
             _walk_panel(sb, panel, n)
             sb.park()
     finally:
@@ -1802,6 +1804,8 @@ def scenario_lock_keys(sb):
 
 LOCK_OVER = ("launcher", "controls", "notifications", "settings", "capsule", "power", "opening", "toast")
 LEAK_MOST = 0.25
+LEAK_FAINT = 0.02
+TOAST_LEAST = (200, 40)
 
 
 def _fine(px):
@@ -1818,9 +1822,23 @@ def likeness(a, b):
     return float(np.dot(x, y)) / n if n > 1 else 0.0
 
 
+def strength(a, b):
+    """How strongly picture a's fine detail is drawn in b: 1 as strong as in a, 0 none of it."""
+    import numpy as np
+    x, y = _fine(a)[2:-2, 2:-2].ravel(), _fine(b)[2:-2, 2:-2].ravel()
+    n = float(np.dot(x, x))
+    return float(np.dot(x, y)) / n if n > 1 else 0.0
+
+
 def changed_box(a, b, least=24):
     from PIL import ImageChops
     return ImageChops.difference(a.convert("L"), b.convert("L")).point(lambda v: 255 if v > least else 0).getbbox()
+
+
+def toast_box(a, b):
+    """What changed, when it is as big as a notification: a clock that ticks over is not one."""
+    box = changed_box(a, b)
+    return box if box and box[2] - box[0] >= TOAST_LEAST[0] and box[3] - box[1] >= TOAST_LEAST[1] else None
 
 
 def judge_lock_frames(frames, rest, opened, window):
@@ -1829,9 +1847,10 @@ def judge_lock_frames(frames, rest, opened, window):
     seen = []
     for ms, px in frames:
         seen.append({"ms": ms, "window": round(likeness(opened.crop(window), px.crop(window)), 3),
-                     "panel": round(likeness(opened.crop(region), px.crop(region)), 3) if region else 0.0})
+                     "panel": round(likeness(opened.crop(region), px.crop(region)), 3) if region else 0.0,
+                     "strength": round(strength(opened.crop(region), px.crop(region)), 3) if region else 0.0})
     first = next((i for i, f in enumerate(seen) if f["window"] < 0.5), None)
-    leaks = [f for f in seen[first:] if f["panel"] > LEAK_MOST or f["window"] > LEAK_MOST] if first is not None else []
+    leaks = [f for f in seen[first:] if (f["panel"] > LEAK_MOST and f["strength"] > LEAK_FAINT) or f["window"] > LEAK_MOST] if first is not None else []
     return {"region": region, "first": first, "leaks": leaks, "frames": seen}
 
 
@@ -1877,7 +1896,7 @@ def scenario_lock_over(sb):
         if kind == "toast":
             sb.ipc("test", "quiet", "off")
             sb.call("launch", sb.sid, "--timeout", 0.5, "--", "notify-send", "-a", "Mail", "Private subject line", "The door code is four words long")
-            sb.wait("the toast", lambda: changed_box(rest, still(f"open-{kind}")), timeout=6)
+            sb.wait("the toast", lambda: toast_box(rest, still(f"open-{kind}")), timeout=6)
             time.sleep(0.6)
         else:
             sb.ipc("island", "open", "launcher" if kind == "opening" else kind)
@@ -1891,7 +1910,7 @@ def scenario_lock_over(sb):
         _at_rest(sb)
         rest = opens(kind)
         opened = still(f"open-{kind}")
-        if not changed_box(rest, opened):
+        if not (toast_box if kind == "toast" else changed_box)(rest, opened):
             raise ScenarioFailed(f"nothing was open for {kind}")
         if kind == "opening":
             sb.ipc("island", "close")
