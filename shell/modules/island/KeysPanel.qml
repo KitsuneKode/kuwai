@@ -6,7 +6,7 @@
 // `hyprctl eval 'kuwai.run(ID)'`. Without kuwai it falls back to `hyprctl binds -j`, read-only.
 //
 // Type to search (services/shortcutMeta: best match first, synonyms, keys like
-// "cmd+t"). Tab / ⇧Tab pick a category · ↑↓ PgUp PgDn choose · ↵ run ·
+// "cmd+t"). Ctrl+Tab picks a category · ↑↓ PgUp PgDn choose · ↵ run ·
 // ⌃E edit the shortcut in Settings · Esc clears, then closes.
 import QtQuick
 import Quickshell
@@ -19,9 +19,11 @@ import qs.services
 import "../../services/shortcutMeta.mjs" as SM
 import "../../services/readline.mjs" as Readline
 import "../../services/rowKeys.mjs" as RowKeys
+import "../../services/keynav.mjs" as Nav
 
 FocusScope {
     id: pal
+    readonly property var keyMap: ({ field: field })
     focus: true
     implicitWidth: Theme.panelL
     implicitHeight: empty ? 64 + emptyState.implicitHeight + 2 * Theme.s5 + 47 : 580
@@ -199,9 +201,7 @@ FocusScope {
                 else if (k === Qt.Key_Up) pal.move(-1);
                 else if (k === Qt.Key_PageDown) pal.page(1);
                 else if (k === Qt.Key_PageUp) pal.page(-1);
-                else if ((k === Qt.Key_Tab || k === Qt.Key_Backtab) && pal.chips.length <= 1) return;
-                else if (k === Qt.Key_Tab) pal.stepChip(1);
-                else if (k === Qt.Key_Backtab) pal.stepChip(-1);
+                else if (Nav.tabCycle(k, event.modifiers) && pal.chips.length > 1) pal.stepChip(Nav.tabCycle(k, event.modifiers) === "next" ? 1 : -1);
                 else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && pal.empty) pal.retry();
                 else if (ctrl && k === Qt.Key_E) pal.edit(pal.rows[pal.current]);
                 else if (k === Qt.Key_Return || k === Qt.Key_Enter) pal.run(pal.rows[pal.current]);
@@ -229,6 +229,10 @@ FocusScope {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         model: pal.chips
+        keyNavigationEnabled: false
+        property KeyGroup keyGroup: KeyGroup { start: chipList.activeChip }
+        Accessible.role: Accessible.PageTabList
+        Accessible.name: "Group"
         property Item activeChip: null
         FluidHighlight {
             parent: chipList.contentItem
@@ -273,6 +277,8 @@ FocusScope {
                 cursorShape: Qt.PointingHandCursor
                 onClicked: { pal.chip = chipItem.modelData.id; field.forceActiveFocus(); }
             }
+            activeFocusOnTab: true
+            FocusRing { cornerRadius: Theme.r1; gap: 0 }
             Accessible.role: Accessible.PageTab
             Accessible.name: chipItem.modelData.label + ", " + chipItem.modelData.count
             Accessible.selected: chipItem.on
@@ -500,7 +506,7 @@ FocusScope {
         anchors { left: parent.left; leftMargin: Theme.s4; bottom: parent.bottom; bottomMargin: 14 }
         spacing: 16
         Repeater {
-            model: pal.runnable ? [["↑↓", "Choose"], ["↵", "Run"], ["Tab", "Category"], ["⌃E", "Edit"], ["Esc", "Close"]] : [["↑↓", "Choose"], ["Tab", "Category"], ["Esc", "Close"]]
+            model: pal.runnable ? [["↑↓", "Choose"], ["↵", "Run"], ["⌃Tab", "Category"], ["⌃E", "Edit"], ["Esc", "Close"]] : [["↑↓", "Choose"], ["⌃Tab", "Category"], ["Esc", "Close"]]
             Row {
                 required property var modelData
                 spacing: 6
