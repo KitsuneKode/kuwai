@@ -56,7 +56,7 @@ Scope {
         function moth(pose: string): string {
             if (pose === "off") { Moth.drop(); return "gone"; }
             if (pose === "why") return JSON.stringify({ why: Moth.why, barred: Moth.barred, cue: Moth.cue, on: Moth.on });
-            Moth.show({ pose: pose === "finish" ? "done" : pose, act: pose === "finish" ? "finish" : "", hold: 0, rank: 9 }, "");
+            Moth.show({ pose: ({ finish: "done", turn: "listen" })[pose] || pose, act: pose === "finish" ? "finish" : "", hold: 0, rank: 9 }, "");
             return Moth.screen;
         }
         function moment(kind: string, label: string, value: string): void {

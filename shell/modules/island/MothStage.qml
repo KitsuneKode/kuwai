@@ -15,6 +15,7 @@ Item {
     property var figure: M.figureOf(body)
     property var mood: M.moodOf(body)
     property real depth: M.hidden()
+    property real reach: 0
     property bool moving: false
     property real wasX: 0
     property real wasV: 0
@@ -57,6 +58,7 @@ Item {
         figure = M.figureOf(body);
         mood = M.moodOf(body);
         depth = body.depth.x;
+        reach = body.pose === "peek" ? 0 : Math.max(0, depth);
     }
     function tick(dt) {
         if (!(dt > 0)) return;
@@ -102,6 +104,6 @@ Item {
         unit: stage.unit
         figure: stage.figure
         mood: stage.mood
-        reach: stage.body.pose === "peek" ? 0 : Math.max(0, stage.depth)
+        reach: stage.reach
     }
 }

@@ -26,6 +26,7 @@ Item {
         sourceComponent: Item {
             opacity: Shapes.ECHO_ALPHA * moth.figure.spark
             layer.enabled: true
+            layer.smooth: true
             layer.samples: 4
             MothParts {
                 x: parent.width / 2
