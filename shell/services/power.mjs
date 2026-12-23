@@ -149,7 +149,9 @@ export function gpuSession(text) {
     const profile = SITUATIONS.includes(kv.profile) ? kv.profile : "";
     const pci = /^[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]$/.test(kv.nvidia_pci || "") ? kv.nvidia_pci : "";
     const integrated = kv.igpu === "intel" || kv.igpu === "amd" ? kv.igpu : "";
-    return { profile, primary: kv.primary || "", mode: kv.mode || "auto", nvidiaPci: pci, integrated };
+    const nvidiaOutputs = (kv.nvidia_outputs || "").split(",").filter(Boolean);
+    const integratedOutputs = (kv.igpu_outputs || "").split(",").filter(Boolean);
+    return { profile, primary: kv.primary || "", mode: kv.mode || "auto", nvidiaPci: pci, integrated, nvidiaOutputs, integratedOutputs };
 }
 
 /** @param {string} profile @param {string} primary */
@@ -161,11 +163,14 @@ export function gpuText(profile, primary) {
     return "System default";
 }
 
-/** @param {{ mode: string, onBattery: boolean, external: boolean }} o */
-export function gpuNext({ mode, onBattery, external }) {
+/** @param {{ mode: string, onBattery: boolean, outputs: string[], gpu: { nvidiaOutputs?: string[], integratedOutputs?: string[] } }} o */
+export function gpuNext({ mode, onBattery, outputs, gpu }) {
     if (mode === "nvidia") return "docked";
     if (mode === "intel" || mode === "igpu") return onBattery ? "battery" : "balanced";
-    return external ? "docked" : onBattery ? "battery" : "balanced";
+    const physical = outputs.filter(n => n && !/^(HEADLESS|FALLBACK|Virtual)/.test(n));
+    if (physical.some(n => gpu.nvidiaOutputs?.includes(n))) return "docked";
+    if (!physical.length || physical.some(n => !gpu.integratedOutputs?.includes(n))) return "";
+    return onBattery ? "battery" : "balanced";
 }
 
 /** @param {string | null | undefined} text @param {string} key */

@@ -30,6 +30,19 @@ The [eight machine descriptions](../tests/hardware-profiles.json) drive [hardwar
 
 The changes described here as the candidate are in the unreleased development checkout (newer than `v0.2.1`). A release tag installs its own installer and desktop. A new signed release still needs a fresh install, real system authorization, login, a failed upgrade, and uninstall on an independent machine.
 
+### Reproduce the uninstall comparison
+
+In a trusted checkout with the signed tag available locally and a rootless container engine that provides the Docker CLI, run the two checks separately. They use the same fixture in separate disposable Arch containers. The first command should fail on the mpv file diff for v0.2.1. The second changes only which uninstaller runs, using the current checkout’s committed HEAD.
+
+```sh
+bin/kuwai-cleanroom --release v0.2.1
+bin/kuwai-cleanroom --release v0.2.1 --candidate-uninstall
+```
+
+On 23 December both runs verified the tag, left the desktop untouched during preview, loaded the shell and greeter offscreen, and reproduced the same user files on reinstall. The v0.2.1 uninstaller changed the content of `mpv.conf` and left `kuwai-profiles.conf` and `scripts/kuwai-profile.lua`. The candidate restored the original desktop with zero differences in contents, modes and link targets. The separate login entry undo removed both files in the simulated system root.
+
+The candidate run counted 2,137 additions and no removals before excluding the stable checkout, recovery and settings state, and the two opt-out choices in `collect.conf`. The comparison omits the temporary source repository, test system root, user cache and empty directories. Installed packages stay in the disposable container until it exits. The test does not establish whole-machine rollback.
+
 ## Timing the installer
 
 The first two-run comparison was inconclusive. The original install took 10.85 s and the changed one 12.06 s, then changing the order produced first installs of 25 and 57 s under load. A repeat used separate fresh homes, no network or session bus, identical base trees, the same installed dependencies and a wallpaper already present. Only the installer, home linker and receipt helper varied. The "Before" column is the installer before the batching changes (parent of `eeb1934e`); "Candidate" is the updated installer (`fadb8934`). Each trial immediately repeated the install in the same home.

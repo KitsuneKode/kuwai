@@ -2,7 +2,7 @@
 set -euo pipefail
 [[ $EUID == 0 && -e /etc/arch-release && ( -f /.dockerenv || -f /run/.containerenv ) ]] || exit 2
 [[ $1 =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 2
-trap 'echo "FAIL  signed install stopped at line $LINENO. Only this container changed. Check its log before retrying."' ERR
+trap 'echo "FAIL  The release check failed. Only the test container changed. Review the last step above." >&2' ERR
 if ! command -v qs >/dev/null; then
     mapfile -t packages < <(awk -F: 'NF && !/^#/ {print $2}' /in/packages/{core,fonts}.txt)
     time pacman -Syu --needed --noconfirm git python gnupg "${packages[@]}"
@@ -58,7 +58,13 @@ time "${setup[@]}"
 snapshot >"$work/again"
 diff -u "$work"/{installed,again}
 echo "PASS  identical file hashes, modes and links after second setup"
-"$stable/install.sh" --uninstall
+if [[ -x /in/candidate/install.sh ]]; then
+    echo "Checking uninstall with the candidate"
+    /in/candidate/install.sh --uninstall
+else
+    echo "Checking uninstall with the signed release"
+    "$stable/install.sh" --uninstall
+fi
 "$session" --undo
 test ! -e "$KUWAI_SYSROOT/usr/share/wayland-sessions/kuwai.desktop"
 test ! -e "$KUWAI_SYSROOT/usr/local/bin/kuwai-session"
