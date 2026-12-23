@@ -6,7 +6,7 @@
  * @typedef {{
  *   title: string, kind: string, onConnect: string, eq: string,
  *   limit: number, volume: number | null, seen: number,
- *   started?: number, detail?: string
+ *   started?: number, detail?: string, worn?: string
  * }} OutputRecord
  * @typedef {{ version: number, order: string[], devices: Record<string, OutputRecord> }} OutputStore
  * @typedef {{
@@ -73,6 +73,33 @@ export function kindOf(props, name) {
     return "other";
 }
 
+/** @type {[string, RegExp][]} */
+const SOUND_NAMES = [
+    ["speaker", /\bspeakers?\b|sound ?bar|\bboost\b|\bflip ?\d|\bcharge ?\d|\bclip ?\d|\bgo ?\d\b|partybox|soundlink|\bsrs-|boom|homepod|\bsonos|\becho\b|\bnest\b|subwoofer|\btv\b|receiver/i],
+    ["earbuds", /buds|\bpods\b|airpods(?! max)|\bwf-|\btws\b|liberty|\biems?\b|earphone|in-ear|\bear ?\(|neckband|airdopes/i],
+    ["headphones", /headphone|headset|airpods max|\bwh-|quietcomfort|\bqc ?\d|\blife q|\bspace (one|q)|momentum|fiio|audiocular|qudelix|\bdac\b/i]
+];
+export const WORN = ["iem", "earbuds", "headphones"];
+
+/** @param {unknown} text @returns {string} */
+export function soundKind(text) {
+    const s = String(text || "");
+    for (const [kind, re] of SOUND_NAMES) if (re.test(s)) return kind;
+    return "";
+}
+
+/**
+ * @param {{ kind?: string, names?: unknown[], art?: string, jack?: boolean, said?: string }} d
+ * @returns {boolean}
+ */
+export function wornOnEars({ kind = "", names = [], art = "", jack = false, said = "" }) {
+    if (said) return said === "worn";
+    if (kind === "hdmi") return false;
+    if (kind === "builtin") return jack;
+    if (art) return WORN.indexOf(art) >= 0;
+    return WORN.indexOf(soundKind(names.filter(n => n).join(" "))) >= 0;
+}
+
 /** @param {string | undefined} kind @returns {number} */
 export function rank(kind) {
     return kind && Object.prototype.hasOwnProperty.call(RANKS, kind) ? RANKS[kind] : RANKS.other;
@@ -117,6 +144,7 @@ function cleanRecord(name, r) {
     };
     if (typeof r.started === "number" && Number.isFinite(r.started)) out.started = round2(r.started);
     if (typeof r.detail === "string" && r.detail) out.detail = r.detail.slice(0, 120);
+    if (r.worn === "worn" || r.worn === "speaker") out.worn = r.worn;
     return out;
 }
 
@@ -312,11 +340,13 @@ export function setField(store, dev, field, value) {
     if (field === "onConnect" && (typeof value !== "string" || POLICIES.indexOf(value) < 0)) return store;
     if (field === "eq" && !validPreset(value)) return store;
     if (field === "limit" && !(typeof value === "number" && value >= 0 && value <= 1)) return store;
-    if (["onConnect", "eq", "limit"].indexOf(field) < 0) return store;
+    if (field === "worn" && value !== "worn" && value !== "speaker") return store;
+    if (["onConnect", "eq", "limit", "worn"].indexOf(field) < 0) return store;
     const s = store.devices[name] ? copy(store) : adopt(store, { name: name, kind: (dev && dev.kind) || "other", title: (dev && dev.title) || name }, (dev && dev.seen) || 0);
     if (field === "onConnect" && typeof value === "string") s.devices[name].onConnect = value;
     else if (field === "eq" && typeof value === "string") s.devices[name].eq = value;
     else if (field === "limit" && typeof value === "number") s.devices[name].limit = round2(value);
+    else if (field === "worn" && typeof value === "string") s.devices[name].worn = value;
     return s;
 }
 

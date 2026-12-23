@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { KEY, MOD, activates, chorded, bare, printable, navigates, move, typeahead, extendBuffer, tabStep, tabCycle, cycleIndex, hoverStep, opensMenu } from "../../shell/services/keynav.mjs";
+import { KEY, MOD, activates, chorded, bare, printable, navigates, move, typeahead, extendBuffer, tabStep, tabCycle, cycleIndex, hoverStep, opensMenu, direction, nearest, laneOf, tabTo, reachable } from "../../shell/services/keynav.mjs";
 
 describe("keynav: one keyboard model for every list, grid and tab strip", () => {
     test("Enter, Return and Space activate; nothing else does", () => {
@@ -181,5 +181,101 @@ describe("keynav: one keyboard model for every list, grid and tab strip", () => 
         expect(h.seq).toBe(1);
         h = hoverStep(h, 107, 102, 1, 4);
         expect(h.pick).toBe(true);
+    });
+});
+
+/** @param {number} x @param {number} y @param {number} w @param {number} h @param {unknown[]} [regions] */
+const box = (x, y, w, h, regions) => ({ x, y, w, h, regions });
+
+describe("keynav: arrows go to the nearest control that way", () => {
+    test("only the four arrows are directions", () => {
+        expect([KEY.Left, KEY.Right, KEY.Up, KEY.Down].map(direction)).toEqual(["left", "right", "up", "down"]);
+        expect(direction(KEY.Tab)).toBe("");
+    });
+
+    const media = { close: box(430, 8, 24, 24), lyrics: box(330, 60, 34, 34), copy: box(370, 60, 30, 30), scrub: box(66, 120, 328, 18),
+        shazam: box(16, 160, 48, 48), prev: box(150, 160, 48, 48), play: box(206, 160, 48, 48), next: box(262, 160, 48, 48), out: box(396, 160, 48, 48) };
+    const places = Object.values(media), names = Object.keys(media);
+    /** @param {keyof typeof media} from @param {"left" | "right" | "up" | "down"} dir @param {number} [lane] */
+    const go = (from, dir, lane) => names[nearest(media[from], places, dir, lane)] || "";
+
+    test("along a row, one at a time, and it stops at the end instead of wrapping", () => {
+        expect(go("play", "right")).toBe("next");
+        expect(go("next", "right")).toBe("out");
+        expect(go("out", "right")).toBe("");
+        expect(go("shazam", "left")).toBe("");
+        expect(go("play", "left")).toBe("prev");
+    });
+
+    test("up through a wide control and back down keeps the lane", () => {
+        const lane = laneOf(media.play, "up", 460);
+        expect(go("play", "up")).toBe("scrub");
+        expect(go("scrub", "down", lane)).toBe("play");
+        expect(go("scrub", "up", laneOf(media.out, "up", 460))).toBe("copy");
+    });
+
+    test("a wide control is left from its start when no lane was travelled", () => {
+        expect(laneOf(media.scrub, "down", 460)).toBe(66);
+        expect(laneOf(media.play, "down", 460)).toBe(230);
+    });
+
+    test("sideways never jumps to another row; up and down may", () => {
+        const rows = [box(0, 0, 40, 40), box(300, 100, 40, 40)];
+        expect(nearest(rows[0], rows, "right")).toBe(1);
+        const steep = [box(0, 0, 40, 40), box(60, 200, 40, 40)];
+        expect(nearest(steep[0], steep, "right")).toBe(-1);
+        expect(nearest(steep[0], steep, "down")).toBe(1);
+        const aside = [box(0, 0, 40, 40), box(400, 60, 40, 40)];
+        expect(nearest(aside[0], aside, "down")).toBe(1);
+    });
+
+    test("a row's own buttons are to its right; down goes to the next row", () => {
+        const list = [box(0, 0, 400, 50), box(330, 10, 30, 30), box(365, 10, 30, 30), box(0, 56, 400, 50), box(330, 66, 30, 30)];
+        expect(nearest(list[0], list, "right")).toBe(1);
+        expect(nearest(list[1], list, "right")).toBe(2);
+        expect(nearest(list[2], list, "left")).toBe(1);
+        expect(nearest(list[1], list, "left")).toBe(0);
+        expect(nearest(list[0], list, "down")).toBe(3);
+        expect(nearest(list[1], list, "down")).toBe(4);
+        expect(nearest(list[3], list, "up")).toBe(0);
+    });
+
+    test("a card with controls under its middle is entered downwards and left upwards", () => {
+        const card = [box(0, 0, 400, 200), box(20, 140, 80, 30), box(0, 220, 400, 40)];
+        expect(nearest(card[0], card, "down")).toBe(1);
+        expect(nearest(card[1], card, "up")).toBe(0);
+        expect(nearest(card[1], card, "down")).toBe(2);
+    });
+
+    test("what shares a scrolled list wins over a header lying on top of it", () => {
+        const list = {}, all = [box(0, 10, 60, 24), box(0, 5, 300, 40, [list]), box(0, 50, 300, 40, [list])];
+        expect(nearest(all[2], all, "up")).toBe(1);
+        expect(nearest(all[1], all, "up")).toBe(-1);
+        const top = [all[0], box(0, 50, 300, 40, [list])];
+        expect(nearest(top[1], top, "up")).toBe(0);
+    });
+
+    test("the arrows alone reach every control of a panel, from any of them", () => {
+        for (let i = 0; i < places.length; i++) expect([...reachable(places, i)].length).toBe(places.length);
+    });
+});
+
+describe("keynav: Tab counts a group once", () => {
+    const g = {}, h = {};
+    const stops = [{ group: null }, { group: g }, { group: g, kept: true }, { group: g }, { group: null }, { group: h }, { group: h }];
+
+    test("forward and back, landing on the place a group keeps, or its first", () => {
+        expect(tabTo(stops, 0, true)).toBe(2);
+        expect(tabTo(stops, 1, true)).toBe(4);
+        expect(tabTo(stops, 4, true)).toBe(5);
+        expect(tabTo(stops, 6, true)).toBe(0);
+        expect(tabTo(stops, 4, false)).toBe(2);
+        expect(tabTo(stops, 0, false)).toBe(5);
+    });
+
+    test("with nothing focused it starts at an end; with nothing to focus it stays out of the way", () => {
+        expect(tabTo(stops, -1, true)).toBe(0);
+        expect(tabTo(stops, -1, false)).toBe(5);
+        expect(tabTo([], -1, true)).toBe(-1);
     });
 });

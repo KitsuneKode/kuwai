@@ -81,7 +81,8 @@ test('tray icons take Tab focus and open their menu from the keyboard', () => {
 
 test('control tiles ignore key auto-repeat and report expansion', () => {
   const tile = read('shell/components/ui/ControlTile.qml');
-  expect(tile).toMatch(/if \(activates && e\.isAutoRepeat\)/);
+  expect(tile).not.toMatch(/Keys\.on/);
+  expect(tile).toMatch(/Accessible\.onPressAction: tile\.toggled\(\)/);
   expect(tile).toMatch(/Accessible\.expanded:/);
 });
 

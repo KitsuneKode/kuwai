@@ -6,6 +6,10 @@ which of its threads are busy, what they wait on, its memory and the end of its
 log to $XDG_STATE_HOME/kuwai/hot/<time>/ once per shell run, keeps the newest
 five, and says so once. Nothing about windows, messages or accounts is kept.
 
+A shell that runs but answers nothing on the session bus, twice in one minute,
+is frozen: it is restarted, what it was doing is kept in the same place, and
+the desktop says so once. Never more than twice an hour.
+
 When voxtype holds more than its memory budget while idle, it asks shuush's
 guarded reclaimer, which waits out voxtype's own idle unload and every take,
 meeting and delivery first, and keeps what it decided in hotwatch.json. Without
@@ -25,6 +29,11 @@ from pathlib import Path
 HOT_PERCENT = 50.0
 HOT_SAMPLES = 2
 KEEP = 5
+ANSWER_TIMEOUT_S = 8
+ANSWER_AGAIN_S = 6
+SETTLED_S = 60.0
+FROZEN_WINDOW_S = 3600.0
+FROZEN_RESTARTS = 2
 VOXTYPE_BUDGET_MIB = 800
 VOXTYPE_ASK_TIMEOUT_S = 60
 VOXTYPE_RETRY_S = 900.0
@@ -318,6 +327,79 @@ def tell() -> None:
         pass
 
 
+def answers(pid: int) -> bool | None:
+    """True or False when the bus could be asked; None when it says nothing about this shell."""
+    import subprocess
+    name = "org.freedesktop.Notifications"
+    try:
+        owner = subprocess.run(["busctl", "--user", "--timeout=5", "call", "org.freedesktop.DBus", "/org/freedesktop/DBus",
+                                "org.freedesktop.DBus", "GetConnectionUnixProcessID", "s", name],
+                               capture_output=True, text=True, timeout=ANSWER_TIMEOUT_S, check=False)
+        if owner.returncode != 0 or owner.stdout.split() != ["u", str(pid)]:
+            return None
+        said = subprocess.run(["busctl", "--user", f"--timeout={ANSWER_TIMEOUT_S}", "call", name, "/org/freedesktop/Notifications",
+                               name, "GetServerInformation"],
+                              capture_output=True, text=True, timeout=ANSWER_TIMEOUT_S + 2, check=False)
+    except subprocess.TimeoutExpired:
+        return False
+    except OSError:
+        return None
+    return said.returncode == 0
+
+
+def restart_shell() -> bool:
+    import subprocess
+    try:
+        return subprocess.run(["systemctl", "--user", "restart", "kuwai-shell.service"], timeout=30, check=False,
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def tell_frozen() -> None:
+    import shutil
+    import subprocess
+    if not shutil.which("notify-send"):
+        return
+    for _ in range(20):
+        pid = shell_pid()
+        if pid > 0 and answers(pid):
+            break
+        time.sleep(0.5)
+    try:
+        subprocess.run(["notify-send", "-a", "kuwai", "kuwai stopped responding, so it was restarted",
+                        "Your apps were not touched."],
+                       timeout=5, check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+
+def unfreeze(pid: int, proc_root: Path, state_path: Path, out_root: Path, now: float, uptime: float, hz: int,
+             ask=answers, wait=time.sleep, restart=restart_shell, notify=tell_frozen) -> bool:
+    cur = sample(pid, proc_root, now) if pid > 0 else None
+    if not cur or uptime - int(cur["start"]) / hz < SETTLED_S:
+        return False
+    if ask(pid) is not False:
+        return False
+    wait(ANSWER_AGAIN_S)
+    if ask(pid) is not False:
+        return False
+    again = sample(pid, proc_root, now + ANSWER_AGAIN_S)
+    if not again or again["start"] != cur["start"] or (stat_fields(proc_root / str(pid) / "stat") or ["?"])[0] in ("T", "t"):
+        return False
+    st = load(state_path)
+    past = [t for t in st.get("frozen", []) if _number(t) is not None and now - t < FROZEN_WINDOW_S]
+    if len(past) >= FROZEN_RESTARTS:
+        return False
+    capture(out_root, pid, busy_percent(cur, again, hz), cur, again, hz, proc_root)
+    st["frozen"] = past + [now]
+    save(state_path, st)
+    if not restart():
+        return False
+    notify()
+    return True
+
+
 def load(path: Path) -> dict:
     try:
         return json.loads(path.read_text())
@@ -336,7 +418,7 @@ def step(pid: int, proc_root: Path, state_path: Path, out_root: Path, now: float
     st = load(state_path)
     cur = sample(pid, proc_root, now) if pid > 0 else None
     if not cur:
-        save(state_path, {})
+        save(state_path, {"frozen": st["frozen"]} if st.get("frozen") else {})
         return None
     prev = st.get("last")
     pct = busy_percent(prev, cur, hz) if prev else 0.0
@@ -349,8 +431,9 @@ def step(pid: int, proc_root: Path, state_path: Path, out_root: Path, now: float
         captured = True
         notify()
     out_state = {"last": cur, "streak": streak, "captured": run if captured else st.get("captured", "")}
-    if "voxReclaim" in st:
-        out_state["voxReclaim"] = st["voxReclaim"]
+    for key in ("voxReclaim", "frozen"):
+        if key in st:
+            out_state[key] = st[key]
     save(state_path, out_state)
     return made
 
@@ -376,7 +459,11 @@ def main(argv: list[str]) -> int:
     now = time.time()
     rt = runtime_dir()
     state_path = runtime_file()
-    step(same_shell(state_path, Path("/proc")) or shell_pid(), Path("/proc"), state_path, out_root, now, os.sysconf("SC_CLK_TCK"))
+    hz = os.sysconf("SC_CLK_TCK")
+    pid = same_shell(state_path, Path("/proc")) or shell_pid()
+    uptime = float(Path("/proc/uptime").read_text().split()[0])
+    if not unfreeze(pid, Path("/proc"), state_path, out_root, now, uptime, hz):
+        step(pid, Path("/proc"), state_path, out_root, now, hz)
     reclaim_idle_voxtype(Path("/proc"), rt, state_path, now)
     return 0
 

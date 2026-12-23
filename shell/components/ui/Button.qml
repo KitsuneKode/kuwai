@@ -16,6 +16,7 @@ import qs.config
 import qs.components
 import "../../services/change.mjs" as Change
 import "../../services/controlsRegistry.mjs" as ControlRegistry
+import "../../services/keynav.mjs" as Nav
 
 FocusScope {
     id: b
@@ -117,7 +118,7 @@ FocusScope {
             Accessible.name: b.label || b.text
             Accessible.description: b.busy ? "busy" : ""
             Accessible.onPressAction: if (b.enabled) b.request(true, "program", "person")
-            Keys.onPressed: e => { if (b.enabled && (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) { if (!e.isAutoRepeat) b.request(true, "key", "person"); e.accepted = true; } }
+            Keys.onPressed: e => { if (b.enabled) Nav.press(e, () => b.request(true, "key", "person")); }
             FocusRing {}
         }
     }

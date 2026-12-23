@@ -170,7 +170,13 @@ def test_keyboard_walk_uses_real_binds_and_judges_each_stop():
     for mods, key in re.findall(r'bind\(S \.\. "((?: \+ [A-Z]+)*) \+ ([^"]+)"', binds):
         parts = ["SUPER"] + [m.strip() for m in mods.split("+") if m.strip()]
         have.add("+".join(sorted(parts)) + "|" + key.strip().upper())
+    if 'bind("CTRL + SHIFT + Escape"' in binds:
+        have.add("CTRL+SHIFT|ESCAPE")
+    assert sum(not panel.get("ipc") for panel in scn.WALK_PANELS) >= 13
     for panel in scn.WALK_PANELS:
+        if panel.get("ipc"):
+            assert "chord" not in panel, panel
+            continue
         *mods, key = panel["chord"].split("+")
         assert "+".join(sorted(mods)) + "|" + key.upper() in have, panel
     scn._good_stop("x", {"name": "Close", "shown": True, "ring": True})

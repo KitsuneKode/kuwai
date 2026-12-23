@@ -7,6 +7,7 @@ import qs.components
 import qs.services
 import qs.components.ui as Ui
 import "../../services/readline.mjs" as Readline
+import "../../services/keynav.mjs" as Nav
 
 Item {
     id: content
@@ -39,6 +40,26 @@ Item {
     readonly property bool searchTucked: center.tab === "controls" && search.text === "" && !searchOpen
     readonly property string tab: center.tab
     onTabChanged: searchOpen = false
+    onSearchTuckedChanged: if (searchTucked && usedKeys && search.activeFocus) Qt.callLater(() => { if (content.searchTucked && search.activeFocus) display?.focusFirst(); })
+    readonly property KeyPath path: KeyPath { scope: content; home: content.search }
+    Keys.forwardTo: [pressKeys]
+    PressKeys { id: pressKeys; path: content.path; command: content.command }
+    function holdKeys() { usedKeys = true; if (!search.activeFocus) search.forceActiveFocus(Qt.TabFocusReason); }
+    function switchTab(id) {
+        holdKeys();
+        Notifs.centerTab = id;
+    }
+    function command(event) {
+        const k = event.key, ctrl = event.modifiers & Qt.ControlModifier, at = Math.max(0, order.indexOf(center.tab)), n = order.length;
+        if (k === Qt.Key_F1 || (ctrl && k === Qt.Key_Slash) || (k === Qt.Key_Question && search.text === "")) { if (!sheet.open) holdKeys(); sheet.open = !sheet.open; }
+        else if (sheet.open) return false;
+        else if (ctrl && k === Qt.Key_D) Notifs.toggleUserDnd();
+        else if (ctrl && (event.modifiers & Qt.ShiftModifier) && (k === Qt.Key_Backspace || k === Qt.Key_Delete) && center.tab === "notifications") notifications.clearAll();
+        else if (ctrl && (k === Qt.Key_Tab || k === Qt.Key_Backtab)) switchTab(order[(at + (k === Qt.Key_Backtab ? n - 1 : 1)) % n]);
+        else if ((event.modifiers & Qt.AltModifier) && n > 1 && k >= Qt.Key_1 && k < Qt.Key_1 + n) switchTab(order[k - Qt.Key_1]);
+        else return false;
+        return true;
+    }
     function openSearch() { searchOpen = true; search.forceActiveFocus(); }
     function reset() {
         usedKeys = false;
@@ -153,36 +174,25 @@ Item {
                 || (k === Qt.Key_Backspace && search.text === ""))
                 content.usedKeys = true;
             const ctrl = event.modifiers & Qt.ControlModifier;
-            const alt = event.modifiers & Qt.AltModifier;
             const shift = event.modifiers & Qt.ShiftModifier;
             if ((ctrl && k === Qt.Key_F) || (k === Qt.Key_Slash && !ctrl && content.searchTucked)) {
                 content.openSearch();
                 event.accepted = true;
                 return;
             }
-            const help = k === Qt.Key_F1 || (ctrl && k === Qt.Key_Slash)
-                      || (k === Qt.Key_Question && search.text === "");
-            if (help) {
-                sheet.open = !sheet.open;
-            } else if (sheet.open && k === Qt.Key_Escape) {
+            if (content.command(event)) {
+                event.accepted = true;
+                return;
+            }
+            if (sheet.open && k === Qt.Key_Escape) {
                 sheet.open = false;
             } else if (sheet.open) {
                 sheet.scroll(k, !!shift);
-            } else if (ctrl && k === Qt.Key_D) {
-                Notifs.toggleUserDnd();
-            } else if (ctrl && shift && (k === Qt.Key_Backspace || k === Qt.Key_Delete) && content.center.tab === "notifications") {
-                notifications.clearAll();
             } else if (k === Qt.Key_Escape) {
                 if (search.text !== "") return;
                 if (content.searchOpen && content.center.tab === "controls") content.searchOpen = false;
                 else if (!content.currentView().back || !content.currentView().back())
                     Notifs.centerBack();
-            } else if (ctrl && (k === Qt.Key_Tab || k === Qt.Key_Backtab)) {
-                const n = content.order.length;
-                const i = Math.max(0, content.order.indexOf(content.center.tab));
-                Notifs.centerTab = content.order[(i + (k === Qt.Key_Backtab ? n - 1 : 1)) % n];
-            } else if (alt && content.order.length > 1 && k >= Qt.Key_1 && k < Qt.Key_1 + content.order.length) {
-                Notifs.centerTab = content.order[k - Qt.Key_1];
             } else if (Readline.handleKey(search, event)) {
                 return;
             } else if (!content.currentView().key(event, search.text === "")) {
@@ -247,7 +257,7 @@ Item {
         Page {
             id: displaySlot
             of: "controls"
-            sourceComponent: DisplayView { hosting: content.hosting; searchField: search; center: content.center }
+            sourceComponent: DisplayView { hosting: content.hosting; searchField: search; openSearch: content.openSearch; center: content.center }
             visible: opacity > 0.01
             opacity: pages.vis("controls")
             transform: Translate { x: pages.drift("controls") }
@@ -278,7 +288,7 @@ Item {
                 model: content.center.tab === "notifications"
                     ? (Notifs.undoSurface === "center"
                         ? [{ k: ["↑", "↓"], t: "Select" }, { k: ["↵"], t: "Open" }, { k: ["⌫"], t: "Dismiss" }, { k: ["Ctrl", "Z"], t: "Undo" }]
-                        : [{ k: ["↑", "↓"], t: "Select" }, { k: ["↵"], t: "Open" }, { k: ["P"], t: "Read" }, { k: ["⌫"], t: "Dismiss" }])
+                        : [{ k: ["↑", "↓"], t: "Select" }, { k: ["↵"], t: "Open" }, { k: ["→"], t: "Buttons" }, { k: ["⌫"], t: "Dismiss" }])
                     : [{ k: ["Alt", content.center.inIsland ? "1–2" : "1–3"], t: "Tabs" }, { k: ["Esc"], t: "Close" }]
                 Row {
                     id: hint

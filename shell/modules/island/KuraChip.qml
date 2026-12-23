@@ -1,6 +1,7 @@
 import QtQuick
 import qs.config
 import qs.components
+import "../../services/keynav.mjs" as Nav
 
 Rectangle {
     id: chip
@@ -32,8 +33,7 @@ Rectangle {
     scale: area.pressed ? Theme.pressScaleSmall : 1
     activeFocusOnTab: true
     Keys.onPressed: e => {
-        if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { chip.picked(); e.accepted = true; }
-        else if (chip.removable && (e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace)) { chip.removeRequested(); e.accepted = true; }
+        if (!Nav.press(e, () => chip.picked()) && chip.removable && (e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace)) { chip.removeRequested(); e.accepted = true; }
     }
     FocusRing { cornerRadius: chip.radius }
     Behavior on color { ColorAnimation { duration: Theme.hoverMs } }

@@ -19,15 +19,13 @@ function panel(over = {}) {
     const scope = {
         Qt, Nav, log,
         mode: "themes", modes: ["themes", "wallpapers", "lock", "live", "saver"],
-        showPacks: false, guide: false, listed: true, canPreview: false, previewPlaying: false, searchOpen: false,
+        showPacks: false, guide: false, listed: true, canPreview: false, onGrid: () => true, previewPlaying: false, searchOpen: false,
         wallTargets: [{ name: "DP-3" }, { name: "eDP-1" }], wallTarget: "", current: 2,
         gridKeys: {
             options: () => ({ axis: "grid", columns: 4 }),
             handle: e => { log.push(["grid", e.key]); return false; },
         },
-        togglePacks() { log.push(["packs"]); scope.showPacks = !scope.showPacks; },
         toggleFav(i) { log.push(["fav", i]); },
-        toggleFavsOnly() { log.push(["favsOnly"]); },
         pickRandom() { log.push(["random"]); },
         previewSaver() { log.push(["saver"]); },
         previewLockOrLogin() { log.push(["lockPreview"]); },
@@ -35,20 +33,20 @@ function panel(over = {}) {
         apply(i) { log.push(["apply", i]); },
         ...over,
     };
-    return functions("shell/modules/island/ThemePanel.qml", ["verb", "chord", "gridKey", "cycleWallTarget"], scope);
+    return functions("shell/modules/island/ThemePanel.qml", ["chord", "gridKey"], scope);
 }
 
-describe("Themes keys: modifier-safe verbs, a grid that owns its arrows, a guide that blocks", () => {
-    test("F favourites only on Themes and only bare; elsewhere a letter opens the filter", () => {
-        let p = panel();
-        expect(p.gridKey(ev(Qt.Key_F, 0, "f"))).toBe(true);
-        expect(p.log).toEqual([["fav", 2]]);
-        p = panel();
+describe("Themes keys: one meaning per key, a grid that owns its arrows, a guide that blocks", () => {
+    test("a letter is text for the filter on every tab, never a verb", () => {
+        for (const mode of ["themes", "wallpapers", "lock", "live", "saver"])
+            for (const l of ["f", "g", "s", "r", "p", "F"]) {
+                const p = panel({ mode });
+                expect(p.gridKey(ev(l.toUpperCase().charCodeAt(0), l === "F" ? Qt.ShiftModifier : 0, l))).toBe(true);
+                expect(p.log).toEqual([["filter", l]]);
+            }
+        const p = panel();
         expect(p.gridKey(ev(Qt.Key_F, Qt.AltModifier, "f"))).toBe(false);
         expect(p.log).toEqual([]);
-        p = panel({ mode: "wallpapers" });
-        p.gridKey(ev(Qt.Key_F, 0, "f"));
-        expect(p.log).toEqual([["filter", "f"]]);
     });
 
     test("Ctrl+D favourites on Themes, from the grid and from the filter field; nowhere else", () => {
@@ -67,18 +65,6 @@ describe("Themes keys: modifier-safe verbs, a grid that owns its arrows, a guide
         expect(theme).toMatch(/Keys\.onPressed: event => \{\n\s*if \(event\.key !== Qt\.Key_Enter && !picker\.chord\(event\.key, event\.modifiers\)\) \{ if \(Readline\.handleKey\(searchInput, event\)\) searchInput\.textEdited\(\); return; \}\n\s*Island\.noteKey\(\); event\.accepted = true;/);
     });
 
-    test("Shift+F shows only the favourites on Themes; elsewhere it types into the filter", () => {
-        let p = panel();
-        expect(p.gridKey(ev(Qt.Key_F, Qt.ShiftModifier, "F"))).toBe(true);
-        expect(p.log).toEqual([["favsOnly"]]);
-        p = panel();
-        expect(p.gridKey(ev(Qt.Key_F, Qt.ShiftModifier | Qt.ControlModifier, "F"))).toBe(false);
-        expect(p.log).toEqual([]);
-        p = panel({ mode: "wallpapers" });
-        p.gridKey(ev(Qt.Key_F, Qt.ShiftModifier, "F"));
-        expect(p.log).toEqual([["filter", "F"]]);
-    });
-
     test("Alt+1 to Alt+5 jump straight to each tab, even from the filter field", () => {
         const p = panel();
         for (let i = 0; i < 5; i++) {
@@ -95,16 +81,13 @@ describe("Themes keys: modifier-safe verbs, a grid that owns its arrows, a guide
         expect(q.mode).toBe("saver");
     });
 
-    test("R picks a random card on every tab, but types into an open filter", () => {
-        let p = panel();
-        expect(p.gridKey(ev(Qt.Key_R, 0, "r"))).toBe(true);
+    test("Ctrl+R picks a random card on every tab, from the grid and from the filter field", () => {
+        const p = panel();
+        expect(p.gridKey(ev(Qt.Key_R, Qt.ControlModifier))).toBe(true);
         p.mode = "live";
-        expect(p.gridKey(ev(Qt.Key_R, 0, "r"))).toBe(true);
+        expect(p.chord(Qt.Key_R, Qt.ControlModifier)).toBe(true);
         expect(p.log).toEqual([["random"], ["random"]]);
-        p = panel({ searchOpen: true });
-        p.gridKey(ev(Qt.Key_R, 0, "r"));
-        expect(p.gridKey(ev(Qt.Key_R, Qt.ControlModifier, ""))).toBe(false);
-        expect(p.log).toEqual([["filter", "r"]]);
+        expect(panel({ showPacks: true }).chord(Qt.Key_R, Qt.ControlModifier)).toBe(false);
     });
 
     test("Ctrl+F opens the filter; Ctrl+G, Ctrl+S, Ctrl+P do nothing here", () => {
@@ -117,26 +100,10 @@ describe("Themes keys: modifier-safe verbs, a grid that owns its arrows, a guide
         expect(p.wallTarget).toBe("");
     });
 
-    test("G opens the packs and G closes them again (K7)", () => {
-        const p = panel({ mode: "wallpapers" });
-        expect(p.gridKey(ev(Qt.Key_G, 0, "g"))).toBe(true);
-        expect(p.showPacks).toBe(true);
-        expect(p.gridKey(ev(Qt.Key_G, 0, "g"))).toBe(true);
-        expect(p.showPacks).toBe(false);
-        p.showPacks = true;
+    test("with the packs open the grid takes no letters", () => {
+        const p = panel({ mode: "wallpapers", showPacks: true });
         expect(p.gridKey(ev(Qt.Key_X, 0, "x"))).toBe(false);
-        expect(p.gridKey(ev(Qt.Key_G, Qt.ShiftModifier, "G"))).toBe(false);
-    });
-
-    test("S steps through every screen and back to all of them, only where there is one to choose", () => {
-        let p = panel({ mode: "wallpapers" });
-        const seen = [];
-        for (let i = 0; i < 3; i++) { p.gridKey(ev(Qt.Key_S, 0, "s")); seen.push(p.wallTarget); }
-        expect(seen).toEqual(["DP-3", "eDP-1", ""]);
-        p = panel({ mode: "wallpapers", wallTargets: [{ name: "eDP-1" }] });
-        p.gridKey(ev(Qt.Key_S, 0, "s"));
-        expect(p.wallTarget).toBe("");
-        expect(p.log).toEqual([["filter", "s"]]);
+        expect(p.log).toEqual([]);
     });
 
     test("Space is always taken, and previews only where it can (K2)", () => {
@@ -158,7 +125,6 @@ describe("Themes keys: modifier-safe verbs, a grid that owns its arrows, a guide
         expect(theme).toContain('text: "Open preview"');
         expect(theme).toContain('[["space", "Open preview"]]');
         expect(theme).toContain('text: "Use and show"');
-        expect(theme).toContain('" · P to use and show")');
     });
 
     test("Return applies once: a held key repeats nothing", () => {
@@ -169,22 +135,29 @@ describe("Themes keys: modifier-safe verbs, a grid that owns its arrows, a guide
         expect(p.log).toEqual([["apply", 2]]);
     });
 
-    test("arrows go to the grid and are taken even at its edges, so the panel never scrolls them", () => {
+    test("arrows go to the grid first; one it has no card for is left to the panel, and leaves the grid", () => {
         const p = panel();
         for (const k of [Nav.KEY.Up, Nav.KEY.Down, Nav.KEY.Left, Nav.KEY.Right, Nav.KEY.Home, Nav.KEY.End, Nav.KEY.PageUp, Nav.KEY.PageDown])
-            expect(p.gridKey(ev(k))).toBe(true);
+            expect(p.gridKey(ev(k))).toBe(false);
         expect(p.log.length).toBe(8);
+        p.gridKeys.handle = e => !Nav.chorded(e.modifiers);
+        expect(p.gridKey(ev(Nav.KEY.Down))).toBe(true);
         expect(p.gridKey(ev(Nav.KEY.Down, Qt.ControlModifier))).toBe(false);
     });
 
-    test("with the guide open the grid takes no arrows or Return (K12); ? and Esc still work", () => {
+    test("? is left to the key sheet; Esc and, with the guide open, every key of the grid pass on", () => {
         const p = panel({ guide: true });
-        expect(p.gridKey(ev(Nav.KEY.Down))).toBe(true);
-        expect(p.gridKey(ev(Qt.Key_Return))).toBe(true);
-        expect(p.gridKey(ev(Qt.Key_Escape))).toBe(false);
+        for (const k of [Nav.KEY.Down, Qt.Key_Return, Qt.Key_Escape]) expect(p.gridKey(ev(k))).toBe(false);
+        expect(p.gridKey(ev(Qt.Key_Question, Qt.ShiftModifier, "?"))).toBe(false);
+        expect(panel().gridKey(ev(Qt.Key_Question, Qt.ShiftModifier, "?"))).toBe(false);
+        expect(p.guide).toBe(true);
         expect(p.log).toEqual([]);
-        expect(p.gridKey(ev(Qt.Key_Question, Qt.ShiftModifier, "?"))).toBe(true);
-        expect(p.guide).toBe(false);
+    });
+
+    test("away from the grid its keys belong to the control under the focus", () => {
+        const p = panel({ onGrid: () => false });
+        for (const k of [Nav.KEY.Down, Qt.Key_Return, Qt.Key_Space]) expect(p.gridKey(ev(k, 0, k === Qt.Key_Space ? " " : ""))).toBe(false);
+        expect(p.log).toEqual([]);
     });
 
     test("Ctrl+Tab and Ctrl+Shift+Tab cycle the tabs both ways; bare Tab moves focus", () => {
@@ -201,7 +174,6 @@ describe("Themes keys: modifier-safe verbs, a grid that owns its arrows, a guide
         const theme = surface("shell/modules/island/ThemePanel.qml");
         expect(theme).toMatch(/function openPacks\(\) \{\n\s*guide = false;\n\s*closeFilter\(\);/);
         expect(theme).toMatch(/function closePacks\(\) \{\n\s*if \(!showPacks\) return;\n\s*showPacks = false;\n\s*Qt\.callLater\(picker\.toGrid\);/);
-        expect(theme).toMatch(/\["S", picker\.wallTarget \|\| "All screens"\]/);
         expect(theme).toMatch(/Keys\.onPressed: event => \{\n\s*Island\.noteKey\(\);\n\s*if \(gridKey\(event\)\) event\.accepted = true;/);
     });
 });
@@ -241,7 +213,7 @@ describe("Themes favourites: a calm word, a filter, a random pick", () => {
         let p = favPanel({ favs: [] });
         p.toggleFavsOnly();
         expect(p.favsOnly).toBe(false);
-        expect(p.notes).toEqual(["No favourites yet · F adds one"]);
+        expect(p.notes).toEqual(["No favourites yet · Ctrl+D adds one"]);
         p = favPanel({ onIt: { name: "b" }, current: 1 });
         p.toggleFavsOnly();
         expect(p.favsOnly).toBe(true);
@@ -263,7 +235,7 @@ describe("Themes favourites: a calm word, a filter, a random pick", () => {
         expect(p.positioned).toEqual([0]);
     });
 
-    test("R never picks the card already selected and never applies", () => {
+    test("Random never picks the card already selected and never applies", () => {
         const p = favPanel({ current: 1 });
         const real = Math.random;
         try {
@@ -280,13 +252,13 @@ describe("Themes favourites: a calm word, a filter, a random pick", () => {
         expect(read("shell/modules/island/ThemePanel.qml")).toMatch(/function pickRandom\(\) \{ if \(items\.length > 1\) show\(/);
     });
 
-    test("the shortcuts are on screen: Shift+F, R and Alt+1–5 join the hints, which drop from the end when narrow", () => {
+    test("the shortcuts are on screen: Ctrl+D, Ctrl+R and Alt+1–5 join the hints, which drop from the end when narrow", () => {
         const theme = surface("shell/modules/island/ThemePanel.qml");
-        expect(theme).toContain('[["Shift+F", picker.favsOnly ? "All themes" : "Favourites"]]');
-        expect(theme).toContain('[["R", "Random"]]');
+        expect(theme).toContain('[["Ctrl+D", "Favourite"]]');
+        expect(theme).toContain('[["Ctrl+R", "Random"]]');
         expect(theme).toContain('[["Alt+1–5", "Tabs"]]');
         expect(theme).toMatch(/visible: x \+ width <= themeHints\.room/);
-        expect(theme).toMatch(/text: "Favourites"; label: picker\.favsOnly \? "Show every theme \(Shift\+F\)" : "Show favourites only \(Shift\+F\)"/);
+        expect(theme).toMatch(/text: "Favourites"; label: picker\.favsOnly \? "Show every theme" : "Show favourites only"/);
         expect(theme).toMatch(/onModeChanged: \{ touched = false; favsOnly = false;/);
     });
 });
@@ -319,7 +291,7 @@ describe("tab bars, tab cycles, focus that survives", () => {
         expect(card).not.toContain('card.on ? Theme.textTertiary : "transparent"');
         const side = read("shell/modules/island/ThemeSide.qml");
         expect(side).toMatch(/visible: picker\.mode === "themes" && !!preview\.it/);
-        expect(side).toContain('label: (fav ? "Remove from favourites" : "Add to favourites") + " (F)"');
+        expect(side).toContain('label: (fav ? "Remove from favourites" : "Add to favourites") + " (Ctrl+D)"');
         expect(side).toContain("onClicked: picker.toggleFav(picker.current)");
     });
 
@@ -332,19 +304,10 @@ describe("tab bars, tab cycles, focus that survives", () => {
         expect(clip).toMatch(/\{ k: \["Ctrl", "Tab"\], t: "Next filter \(Ctrl\+Shift\+Tab back\)" \}/);
     });
 
-    test("a tab bar takes Up and Down, and Down moves into its content (K6)", () => {
+    test("a tab bar keeps Left and Right and leaves Up and Down to the panel", () => {
         const seg = read("shell/components/Segmented.qml");
-        expect(seg).toMatch(/if \(\(e\.key === Qt\.Key_Up \|\| e\.key === Qt\.Key_Down\)/);
-        expect(seg).toMatch(/if \(e\.key === Qt\.Key_Down\) seg\.leaveDown\(\);\n\s*e\.accepted = true;/);
-        let forced = null;
-        const target = { visible: true, enabled: true, forceActiveFocus: r => { forced = ["target", r]; } };
-        const s = functions("shell/components/Segmented.qml", ["leaveDown"], { Qt: { TabFocusReason: 7 }, seg: { downTarget: target, nextItemInFocusChain: () => null } });
-        s.leaveDown();
-        expect(forced).toEqual(["target", 7]);
-        const next = { forceActiveFocus: r => { forced = ["next", r]; } };
-        const t = functions("shell/components/Segmented.qml", ["leaveDown"], { Qt: { TabFocusReason: 7 }, seg: { downTarget: { visible: false }, nextItemInFocusChain: () => next } });
-        t.leaveDown();
-        expect(forced).toEqual(["next", 7]);
+        expect(seg).toContain('axis: "horizontal"');
+        expect(seg).not.toMatch(/Key_Up|Key_Down|leaveDown|downTarget/);
     });
 
     test("a pack's Download button stays mounted and focusable while it downloads (K8)", () => {

@@ -4,6 +4,7 @@ import qs.config
 import qs.components
 import qs.components.ui as Ui
 import qs.services
+import "../../services/keynav.mjs" as Nav
 
 FocusScope {
     id: panel
@@ -49,10 +50,9 @@ FocusScope {
         if (id === "past") Meeting.loadList();
     }
     Keys.onPressed: e => {
-        if (!(e.modifiers & Qt.AltModifier)) return;
-        if (e.key === Qt.Key_1) pick("now");
-        else if (e.key === Qt.Key_2) pick("past");
-        else return;
+        const turn = Nav.tabCycle(e.key, e.modifiers), at = turn ? Nav.cycleIndex(view === "past" ? 1 : 0, 2, turn) : Nav.digitTab(e.key, e.modifiers, 2);
+        if (at < 0) return;
+        pick(at ? "past" : "now");
         e.accepted = true;
     }
 
@@ -413,16 +413,6 @@ FocusScope {
                     required property int index
                     activeFocusOnTab: true
                     Component.onCompleted: if (panel.returnTo !== "" && panel.returnTo === modelData.id) { panel.returnTo = ""; Qt.callLater(() => rowItem.forceActiveFocus(Qt.TabFocusReason)); }
-                    Keys.onPressed: e => {
-                        const k = e.key;
-                        if (k === Qt.Key_Space || k === Qt.Key_Return || k === Qt.Key_Enter) panel.openMeeting(rowItem.modelData.id, true);
-                        else if (k === Qt.Key_Down || k === Qt.Key_Up || k === Qt.Key_Home || k === Qt.Key_End) {
-                            const to = k === Qt.Key_Home ? 0 : k === Qt.Key_End ? meetRows.count - 1 : rowItem.index + (k === Qt.Key_Down ? 1 : -1);
-                            const it = meetRows.itemAt(Math.max(0, Math.min(meetRows.count - 1, to)));
-                            if (it) it.forceActiveFocus(Qt.TabFocusReason);
-                        } else return;
-                        e.accepted = true;
-                    }
                     FocusRing { cornerRadius: Theme.r2 }
                     width: parent.width
                     height: row.height
@@ -449,7 +439,7 @@ FocusScope {
                     }
                     Accessible.role: Accessible.Button
                     Accessible.name: row.title + ", " + row.sub
-                    Accessible.onPressAction: panel.openMeeting(rowItem.modelData.id, false)
+                    Accessible.onPressAction: panel.openMeeting(rowItem.modelData.id, true)
                 }
             }
         }

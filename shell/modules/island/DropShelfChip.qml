@@ -25,11 +25,6 @@ Rectangle {
     DragHandler { id: dragger; target: null }
     TapHandler { id: tap; onTapped: Apps.open(chip.path) }
     activeFocusOnTab: true
-    Keys.onPressed: e => {
-        if (e.key !== Qt.Key_Space && e.key !== Qt.Key_Return && e.key !== Qt.Key_Enter) return;
-        Apps.open(chip.path);
-        e.accepted = true;
-    }
     FocusRing { cornerRadius: chip.radius }
     HoverHandler { id: hover; cursorShape: Qt.OpenHandCursor }
     Row {
