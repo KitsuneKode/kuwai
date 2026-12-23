@@ -298,7 +298,8 @@ class RecorderWindow(Adw.ApplicationWindow):
                 r = subprocess.run(argv, capture_output=True, text=True, timeout=12)
                 GLib.idle_add(lambda: on_done and on_done(r.returncode, r.stdout, r.stderr))
             except (OSError, subprocess.SubprocessError) as exc:
-                GLib.idle_add(lambda: on_done and on_done(1, "", str(exc)))
+                problem = str(exc)
+                GLib.idle_add(lambda: on_done and on_done(1, "", problem))
         threading.Thread(target=worker, daemon=True).start()
 
     def _refresh_caps_async(self):

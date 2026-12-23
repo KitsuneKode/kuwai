@@ -23,7 +23,7 @@ Item {
     }
     property string failed: ""
     readonly property bool pictured: app !== "" && failed !== app
-    readonly property string art: mark?.brand ? mark.brand === "shazam" ? AgentArt.tiles + "shazam.svg" : AgentArt.tile(mark.brand) : ""
+    readonly property string art: mark?.brand ? mark.brand === "shazam" ? AgentArt.tiles + "shazam.svg" : mark.brand.startsWith("kuwai-") ? "file://" + Paths.root + "/system/icons/hicolor/scalable/apps/" + mark.brand + ".svg" : AgentArt.tile(mark.brand) : ""
 
     width: size
     height: size

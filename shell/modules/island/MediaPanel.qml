@@ -20,6 +20,7 @@ import Quickshell.Services.Mpris
 import Quickshell.Services.Pipewire
 import qs.config
 import qs.components
+import qs.components.ui as Ui
 import qs.services
 import "../../services/mediaFrame.mjs" as Frame
 import "../../services/shazam.mjs" as ShazamLogic
@@ -246,7 +247,7 @@ FocusScope {
         visible: !np.p && !np.shazamOpen && !np.lyricsOpen
         anchors.centerIn: parent
         spacing: 6
-        Icon { anchors.horizontalCenter: parent.horizontalCenter; name: "music-notes"; size: Theme.tTitle2; color: Theme.textTertiary }
+        Ui.EmptyArt { anchors.horizontalCenter: parent.horizontalCenter; name: "nothing-playing"; visible: np.height >= height + Theme.sp(96) }
         Label { anchors.horizontalCenter: parent.horizontalCenter; text: "Nothing playing"; size: Theme.tSub; color: Theme.textSecondary }
         Label {
             anchors.horizontalCenter: parent.horizontalCenter

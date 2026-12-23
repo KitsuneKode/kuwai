@@ -1330,7 +1330,6 @@ def wallpapers(cur_theme, cur_wall, all_dirs):
                         })
     from look.packs import installed_walls
     from look.picks import still_picks
-    from look.screens import connected_screen_walls, day_night_listing, load_screen_walls
     packed = installed_walls(ROOT)
     picks = still_picks(seen.union(item["path"] for item in packed), USER_THEMES, HOME)
     for item in packed + picks:
@@ -1361,6 +1360,7 @@ def cmd_walls():
 
 
 def cmd_list(include_personal=False):
+    from look.screens import connected_screen_walls, day_night_listing, load_screen_walls
     state = load_json(os.path.join(LOOK_DIR, "state.json"), {})
     cur_theme = state.get("theme") or ""
     cur_wall = os.path.realpath(WALL_LINK) if os.path.exists(WALL_LINK) else ""

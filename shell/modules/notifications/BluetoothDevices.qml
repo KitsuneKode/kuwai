@@ -374,7 +374,7 @@ Item {
         Ui.EmptyState {
             visible: !bt.on
             width: parent.width
-            icon: "bluetooth"
+            art: "no-bluetooth"
             title: !bt.adapter ? "No Bluetooth adapter" : "Bluetooth is off"
             body: !bt.adapter ? "Plug in an adapter to pair" : "Turn it on above to pair"
         }

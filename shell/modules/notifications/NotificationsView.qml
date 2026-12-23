@@ -416,8 +416,13 @@ Item {
         }
         anchors.centerIn: list
         spacing: 8
+        Ui.EmptyArt {
+            anchors.horizontalCenter: parent.horizontalCenter
+            name: "no-notifications"
+            visible: !view.narrowed && list.height >= emptyTitle.implicitHeight + emptyBody.implicitHeight + height + 2 * parent.spacing
+        }
         Rectangle {
-            visible: list.height >= emptyTitle.implicitHeight + emptyBody.implicitHeight + height + 2 * parent.spacing
+            visible: view.narrowed && list.height >= emptyTitle.implicitHeight + emptyBody.implicitHeight + height + 2 * parent.spacing
             anchors.horizontalCenter: parent.horizontalCenter
             width: Theme.sp(56); height: width; radius: height / 2
             color: Theme.platterDim
@@ -426,8 +431,8 @@ Item {
             Icon {
                 anchors.centerIn: parent
                 color: Theme.textTertiary
-                name: view.narrowed ? "magnifying-glass" : "bell-slash"   // magnify / bell-outline
-                size: Theme.glyphXL      // an empty panel's mark (the clipboard's too)
+                name: "magnifying-glass"
+                size: Theme.glyphXL
             }
         }
         Label {

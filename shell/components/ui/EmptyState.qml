@@ -7,6 +7,7 @@ Column {
     property string icon: ""
     property string iconStyle: "duotone"
     property string glyph: ""
+    property string art: ""
     property string title: ""
     property string body: ""
     property string actionLabel: ""
@@ -16,8 +17,10 @@ Column {
     spacing: Theme.s2
     width: parent ? parent.width : Theme.sp(260)
 
+    EmptyArt { anchors.horizontalCenter: parent.horizontalCenter; name: empty.art }
+
     Icon {
-        visible: empty.icon !== "" || empty.glyph !== ""
+        visible: empty.art === "" && (empty.icon !== "" || empty.glyph !== "")
         anchors.horizontalCenter: parent.horizontalCenter
         name: empty.icon
         nerd: empty.glyph

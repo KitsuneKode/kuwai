@@ -177,6 +177,7 @@ Singleton {
     readonly property int glyphM: 18
     readonly property int glyphL: 22
     readonly property int glyphXL: 28
+    readonly property int emptyArt: 88
     readonly property int glyphPlay: 32
     readonly property int batteryH: 14
     readonly property int batteryMomentH: 16

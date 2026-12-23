@@ -36,7 +36,7 @@ describe("tile marks", () => {
         const files = AGENTS.filter(a => a.tile.length).flatMap(a => [a.icon].concat(Object.values(a.marks || {})));
         const named = b => (knownAgent(b) || { icon: b }).icon;
         expect(brands.length).toBeGreaterThan(5);
-        for (const b of new Set(brands.map(named).concat(files))) expect([b, existsSync(new URL("../../shell/assets/brands/tiles/" + b + ".svg", import.meta.url))]).toEqual([b, true]);
+        for (const b of new Set(brands.map(named).concat(files))) expect([b, existsSync(new URL((b.startsWith("kuwai-") ? "../../system/icons/hicolor/scalable/apps/" : "../../shell/assets/brands/tiles/") + b + ".svg", import.meta.url))]).toEqual([b, true]);
     });
 
     test("an action that renames itself keeps its mark and shortcut", () => {
