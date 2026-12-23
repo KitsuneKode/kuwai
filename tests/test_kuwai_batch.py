@@ -71,3 +71,16 @@ def test_kuwai_dispatches_batch_and_perf():
     text = (ROOT / "bin/kuwai").read_text()
     assert 'batch) shift; exec "$HERE/kuwai-batch" "$@" ;;' in text
     assert 'perf) shift; exec "$HERE/kuwai-perf" "$@" ;;' in text
+
+
+def test_ecores_pins_to_cpu_atom_when_present(tools, tmp_path):
+    env, log = tools
+    bin_dir = Path(env["PATH"].split(":")[0])
+    (bin_dir / "taskset").write_text(f"#!/bin/sh\necho \"taskset $*\" >> {log}.ts\nshift 2; exec \"$@\"\n")
+    (bin_dir / "taskset").chmod(0o755)
+    sysfs = tmp_path / "sys"
+    (sysfs / "devices/cpu_atom").mkdir(parents=True)
+    (sysfs / "devices/cpu_atom/cpus").write_text("12-15\n")
+    out = run(dict(env, KUWAI_SYS=str(sysfs)), "--ecores", "--", "true")
+    assert out.returncode == 0
+    assert Path(f"{log}.ts").read_text().strip() == "taskset -c 12-15 true"
