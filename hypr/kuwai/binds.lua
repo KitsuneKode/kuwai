@@ -29,7 +29,11 @@ bind(S .. " + F", "Fullscreen", dsp.window.fullscreen({ mode = "fullscreen" }))
 bind(S .. " + F11", "Fullscreen", dsp.window.fullscreen({ mode = "fullscreen" }))
 bind(S .. " + SHIFT + F", "Maximise (bar and gaps stay)", dsp.window.fullscreen({ mode = "maximized" }))
 bind(S .. " + CTRL + F", "Pin on every workspace", A.pin_toggle)
-bind(S .. " + G", "Group (tabs)", dsp.group.toggle())
+bind(S .. " + G", "Group (tabs) or show game bar", function()
+	local g = K.game and K.game.identify(hl.get_active_window())
+	if g and g.on then hl.dispatch(dsp.event("kuwai-game-bar"))
+	else hl.dispatch(dsp.group.toggle()) end
+end)
 bind(S .. " + bracketleft", "Previous (tab / window / column)", W.next(false))
 bind(S .. " + bracketright", "Next (tab / window / column)", W.next(true))
 bind(S .. " + J", "Rearrange (split / column / next)", W.arrange)
@@ -253,7 +257,12 @@ bind(S .. " + slash", "Keyboard shortcuts", kuwai("keys"))
 bind(S .. " + CTRL + SHIFT + U", "Software Update", kuwai("updates"))
 bind("CTRL + SHIFT + Escape", "System monitor", kuwai("system"))
 bind(S .. " + SHIFT + slash", "Desktop mode (focus, glass, gaming…)", kuwai("modes"))
+bind(S .. " + CTRL + ALT + G", "Game bar", function() hl.dispatch(dsp.event("kuwai-game-bar")) end)
 bind(S .. " + ALT + G", "Game mode on/off", function()
+	if _G.kuwai.game then
+		if _G.kuwai.game("toggle") then return end
+		if K.state.mode ~= "gaming" then return hl.dispatch(dsp.event("kuwai-game-bar")) end
+	end
 	_G.kuwai.mode_toggle("gaming")
 end)
 

@@ -238,14 +238,6 @@ if K.feature("auto_battery") and AC then
 	end)
 end
 
-if K.feature("auto_game") then
-	hl.window_rule({
-		name = "fullscreen-game-effects",
-		match = { content = "game", fullscreen = true },
-		no_anim = true, no_blur = true, no_shadow = true, no_glow = true, no_wobble = true,
-	})
-end
-
 K.night = K.night or { warm = 4200, start = 20, stop = 6 }
 
 local function sun_hours(lat, lon, t)
