@@ -324,3 +324,27 @@ def test_working_with_no_word_for_ten_minutes_reads_as_ready(tmp_path: Path) -> 
     f.write_text(json.dumps(row))
     assert _state(env, "c-7") == "ready"
 
+
+
+def test_hooks_fired_together_all_end_up_in_the_list(tmp_path: Path) -> None:
+    env = make_env(tmp_path)
+    procs = [subprocess.Popen([str(BIN), "--agent", "other", "--event", "preToolUse", "--session", f"s{n}"],
+                              stdin=subprocess.DEVNULL, env=env) for n in range(12)]
+    assert [p.wait(timeout=60) for p in procs] == [0] * 12
+    root = tmp_path / "state/kuwai"
+    listed = {a["id"] for a in json.loads((root / "desktop-agents.json").read_text())["agents"]}
+    assert listed == {f"other-s{n}" for n in range(12)}
+    assert not list(root.rglob(".tmp-*"))
+
+
+def test_both_ways_of_reading_the_arguments_agree(tmp_path: Path) -> None:
+    import importlib.util
+    from importlib.machinery import SourceFileLoader
+    loader = SourceFileLoader("agent_hook_args", str(BIN))
+    hook = importlib.util.module_from_spec(importlib.util.spec_from_loader(loader.name, loader))
+    loader.exec_module(hook)
+    argv = ["--agent", "cursor", "--event=stop", "--ask", "approval", "--window", "w"]
+    quick, full = hook.quick_args(argv), hook.build_parser().parse_args(argv)
+    assert {k: getattr(quick, k) for k in vars(full)} == vars(full)
+    for odd in (["list"], ["--agent"], ["--agent", "--event"], ["--nope", "x"], ["--cmd", "clear"], ["-h"]):
+        assert hook.quick_args(odd) is None

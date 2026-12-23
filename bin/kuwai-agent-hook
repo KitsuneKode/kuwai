@@ -7,18 +7,18 @@ Dynamic Island watches one file via inotify with 0% idle CPU.
 """
 from __future__ import annotations
 
-import argparse
-import hashlib
+import fcntl
 import json
-import shlex
-import shutil
 import os
 import re
 import sys
-import tempfile
 import time
 from pathlib import Path
-from typing import Any
+
+TYPE_CHECKING = False
+if TYPE_CHECKING:
+    import argparse
+    from typing import Any
 
 MAX_STDIN_BYTES = 65536
 ACTIVE_TTL_S = 1800
@@ -163,9 +163,9 @@ def read_stdin_json() -> dict[str, Any]:
 
 def atomic_write_json(path: Path, payload: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(prefix=".tmp-", suffix=".json", dir=str(path.parent))
+    tmp = str(path.parent / f".tmp-{os.getpid()}-{os.urandom(4).hex()}")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
     try:
-        os.chmod(fd, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             json.dump(payload, fh, ensure_ascii=False, separators=(",", ":"))
             fh.write("\n")
@@ -176,6 +176,28 @@ def atomic_write_json(path: Path, payload: Any) -> None:
         except OSError:
             pass
         raise
+
+
+class Turn:
+    """One hook at a time: agents fire several at once, and each one reads its session,
+    writes it and publishes the whole list, so two together could publish an older list last.
+    A hook that can't have its turn within two seconds goes ahead rather than hold the agent up."""
+
+    def __enter__(self) -> None:
+        state_root().mkdir(parents=True, exist_ok=True)
+        self.fd = os.open(state_root() / "desktop-agents.lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+        until = time.monotonic() + 2
+        while True:
+            try:
+                fcntl.flock(self.fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return
+            except BlockingIOError:
+                if time.monotonic() > until:
+                    return
+                time.sleep(0.005)
+
+    def __exit__(self, *_: object) -> None:
+        os.close(self.fd)
 
 
 def started(pid: int) -> int | None:
@@ -366,10 +388,15 @@ def handle_hook(args: argparse.Namespace) -> int:
         or ""
     )
     if not raw_sid:
+        import hashlib
         digest = hashlib.sha256(f"{agent}:{project_path or 'default'}".encode()).hexdigest()[:12]
         raw_sid = digest
-    sid = safe_id(f"{agent}-{raw_sid}")
+    with Turn():
+        return report(args, payload, agent, event, state, ask, project_path, project_name, safe_id(f"{agent}-{raw_sid}"))
 
+
+def report(args: argparse.Namespace, payload: dict[str, Any], agent: str, event: str, state: str, ask: str | None,
+           project_path: str, project_name: str, sid: str) -> int:
     d = ensure_dirs()
     session_file = d / f"{sid}.json"
     now_t = time.time()
@@ -457,11 +484,13 @@ def write_config(path: Path, config: dict[str, Any]) -> None:
     if path.exists():
         backup = path.with_name(path.name + ".kuwai-bak")
         if not backup.exists():
+            import shutil
             shutil.copy2(path, backup)
     atomic_write_json(path, config)
 
 
 def merge_cursor_hooks(hooks_path: Path, hook_bin: str, dry_run: bool) -> dict[str, Any]:
+    import shlex
     existing = load_config(hooks_path)
     hooks = existing.get("hooks")
     if not isinstance(hooks, dict):
@@ -488,6 +517,7 @@ def merge_cursor_hooks(hooks_path: Path, hook_bin: str, dry_run: bool) -> dict[s
 
 
 def merge_devin_hooks(config_path: Path, hook_bin: str, dry_run: bool) -> dict[str, Any]:
+    import shlex
     existing = load_config(config_path)
     hooks = existing.get("hooks")
     if not isinstance(hooks, dict):
@@ -518,7 +548,30 @@ def merge_devin_hooks(config_path: Path, hook_bin: str, dry_run: bool) -> dict[s
     return existing
 
 
+class Hook:
+    """What the parser gives for a hook's own call, without the parser's start-up."""
+    cmd = None
+    agent = event = state = session = title = project = question = model = window = ""
+    ask = None
+
+
+def quick_args(argv: list[str]) -> Hook | None:
+    """`--agent cursor --event stop`, as the installed hooks call it; None for anything else."""
+    args, rest = Hook(), list(argv)
+    while rest:
+        name, eq, value = rest.pop(0).partition("=")
+        if not name.startswith("--") or name == "--cmd" or not hasattr(Hook, name[2:]):
+            return None
+        if not eq:
+            if not rest or rest[0].startswith("-"):
+                return None
+            value = rest.pop(0)
+        setattr(args, name[2:], value)
+    return args
+
+
 def build_parser() -> argparse.ArgumentParser:
+    import argparse
     p = argparse.ArgumentParser(prog="kuwai-agent-hook", description="kuwai desktop agent HUD hook receiver")
     sub = p.add_subparsers(dest="cmd")
 
@@ -550,25 +603,28 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = build_parser()
-    args = parser.parse_args(argv)
+    argv = sys.argv[1:] if argv is None else argv
+    args = quick_args(argv) or build_parser().parse_args(argv)
     if args.cmd == "list":
-        agents = rebuild_index()
+        with Turn():
+            agents = rebuild_index()
         json.dump(agents, sys.stdout, ensure_ascii=False)
         sys.stdout.write("\n")
         return 0
     if args.cmd == "dismiss":
         ensure_dirs()
         target = sessions_dir() / f"{safe_id(args.id)}.json"
-        target.unlink(missing_ok=True)
-        rebuild_index()
+        with Turn():
+            target.unlink(missing_ok=True)
+            rebuild_index()
         return 0
     if args.cmd == "clear":
         d = sessions_dir()
-        if d.is_dir():
-            for f in d.glob("*.json"):
-                f.unlink(missing_ok=True)
-        rebuild_index()
+        with Turn():
+            if d.is_dir():
+                for f in d.glob("*.json"):
+                    f.unlink(missing_ok=True)
+            rebuild_index()
         return 0
     if args.cmd == "install-hooks":
         stable = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "kuwai" / "bin" / "kuwai-agent-hook"
