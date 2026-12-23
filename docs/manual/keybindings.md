@@ -180,6 +180,7 @@ Screenshots are disabled while locked. With Reaper installed, Reaper takes these
 | `Super+Shift+Alt+Space` | Pause or resume a recording. Locking pauses supported recorders; unlock and resume explicitly. |
 | `Super+Ctrl+Alt+R` | Record region (press again to stop) |
 | `XF86AudioRaiseVolume` / `LowerVolume` / `Mute` | Output volume and mute |
+| `Shift+XF86AudioRaiseVolume` / `Shift+XF86AudioLowerVolume` | A smaller volume step |
 | `XF86AudioMicMute` / `Ctrl+Alt+M` | Toggle microphone mute (mute only while locked) |
 | `XF86AudioPlay` / `Pause` / `Prev` / `Next` | Play or pause, previous, next |
 | `Super+F6` / `Super+F7` / `Super+F8` | Previous, play or pause, next |

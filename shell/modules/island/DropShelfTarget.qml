@@ -9,7 +9,7 @@ Rectangle {
     property string sub: ""
     property bool lit: false
     width: Theme.sp(168)
-    height: Theme.sp(92)
+    height: Theme.sp(112)
     radius: Theme.r2
     color: lit ? Theme.tint(Theme.accent, Theme.tintChip) : Theme.wash(2)
     border.width: lit ? Theme.focusRingW : 1
@@ -30,6 +30,7 @@ Rectangle {
         Label {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
             text: tile.title
             size: Theme.tCallout; weight: Theme.wSemibold
             color: Theme.textPrimary

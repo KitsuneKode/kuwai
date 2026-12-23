@@ -36,6 +36,6 @@ describe("wheel on the notch adjusts volume cleanly without jumping", () => {
     expect(read("shell/modules/island/LiveWheel.qml")).toContain("if (volume && !Live.up && Math.abs(ad.y) >= Math.abs(ad.x)) { wheel.accepted = false; return; }");
     expect(rest).toContain("acceptedButtons: Qt.NoButton");
     expect(surface).toContain("id: notchDrop");
-    expect(surface).toContain('keys: ["text/uri-list"]');
+    expect(surface).toContain('keys: ["text/uri-list", "text/plain');
   });
 });

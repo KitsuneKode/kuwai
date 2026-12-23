@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { MAX_DROP, parseDrop, classify, kindOf, readable, title, uriList, preview, keep, nameOf, parentDir, revealDirs, pathsText } from "../../shell/services/dropShelf.mjs";
+import { offer, phoneStep, MAX_DROP, parseDrop, classify, kindOf, readable, title, uriList, preview, keep, nameOf, parentDir, revealDirs, pathsText } from "../../shell/services/dropShelf.mjs";
 
 describe("parseDrop", () => {
   test("every file URL, decoded", () => {
@@ -98,7 +98,11 @@ describe("the shelf uses it", () => {
     expect(src).toContain("CommitPill");
     expect(src).toContain('shelf.files.length > 1 ? "Copy paths" : "Copy path"');
     expect(src).toContain("shelf.revealFiles()");
-    expect(src).toContain('phone.command = ["python3", Island.shelfHelper, "share"].concat(files)');
+    const card = read("shell/modules/island/PhoneShare.qml");
+    expect(card).toContain('"--pdeathsig", "KILL", "--", "python3", Island.shelfHelper, "phone"');
+    expect(src).toContain("Saver.sessionAway || Notifs.sharing");
+    expect(src).toContain("if (blocked && open) close()");
+    expect(card).toContain("worker.running = false");
     expect(src).not.toContain('"Sent to phone"');
     expect(island).toContain('Paths.stateHome + "/kuwai/drop-shelf.json"');
     expect(src).not.toMatch(/"[^"]*\b(OCR|tesseract|pdftotext)\b[^"]*"/);
@@ -107,4 +111,25 @@ describe("the shelf uses it", () => {
   test("the type check covers it", () => {
     expect(read("tsconfig.check.json")).toContain('"shell/services/dropShelf.mjs"');
   });
+});
+
+test("plain text cannot turn into a request for a local file", () => {
+  for (const text of ["/etc/passwd", "file:///secret", "https://example.org", "hello"]) {
+    expect(offer([], text)).toEqual({ paths: [], text });
+  }
+  expect(offer(["file:///tmp/mine"], "/also/steal")).toEqual({ paths: ["/tmp/mine"], text: "" });
+  expect(offer(["https://example.org"], "")?.text).toBe("https://example.org");
+  expect(offer(Array.from({ length: 21 }, (_, i) => "file:///tmp/" + i), "")).toBeNull();
+});
+
+test("trust, consent and a complete byte stream come before success", () => {
+  for (const path of ["loading trust scan ask receiving done", "loading trust scan allow sending done",
+    "loading trust pair verify waiting pin waiting sending done", "loading trust scan ask refused"]) {
+    const stages = path.split(" ");
+    for (let i = 1; i < stages.length; i++) expect(phoneStep(stages[i-1], stages[i])).toBe(true);
+  }
+  for (const state of ["", "loading", "scan", "refused", "failed", "done", "waiting"]) {
+    expect(phoneStep(state, "done")).toBe(false);
+    expect(phoneStep(state, "sending")).toBe(state === "waiting");
+  }
 });

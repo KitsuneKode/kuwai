@@ -406,7 +406,13 @@ else
 	end
 end
 
-oursend
+local g3p = gest("3p")
+if g3p == "float" then
+	gesture({ fingers = 3, direction = "pinchin", action = "float", mode = "tile" })
+	gesture({ fingers = 3, direction = "pinchout", action = "float", mode = "float" })
+elseif g3p == "zoom" then
+	gesture({ fingers = 3, direction = "pinch", action = "cursor_zoom", mode = "live", zoom_level = 2 })
+end
 
 local g4h = gest("4h")
 if g4h ~= "off" then

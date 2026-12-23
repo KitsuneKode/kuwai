@@ -1,0 +1,65 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>kuwai · Nearby</title>
+<style>
+:root { color-scheme:light dark; font: 17px/1.5 system-ui; }
+body { max-width:24rem; margin:12vh auto; padding:1.5rem; }
+h1 { font-size:1.6rem; line-height:1.15; }
+input,button,a { display:block; box-sizing:border-box; width:100%; padding:.8rem; font:inherit; border:1px solid #8888; border-radius:.8rem; margin:.4rem 0 1.3rem; }
+button,a { background:#0067d6; color:white; font-weight:600; text-align:center; text-decoration:none; }
+[hidden] { display:none; }
+p { overflow-wrap:anywhere; }
+</style>
+<main>
+<strong>kuwai</strong>
+<h1 id="title">Get a file</h1>
+<p id="status" role="status">Check the certificate fingerprint against the computer before continuing.</p>
+<div id="form">
+<label>Your name<input id="sender" maxlength="40" autocomplete="off"></label>
+<input type="file" id="pick" aria-label="Choose a file" hidden>
+<button id="send">Request file</button>
+</div>
+<a id="save" hidden>Save file</a>
+</main>
+<script>
+const upload = RECEIVE_MODE, invitation = location.hash.slice(1), byId = id => document.getElementById(id);
+history.replaceState(null, "", "/");
+const pick = byId("pick"), send = byId("send"), message = byId("status"), save = byId("save");
+if (upload) {
+    byId("title").textContent = "Send a file";
+    send.textContent = "Ask to send";
+    pick.hidden = false;
+}
+async function post(path, secret, body) {
+    const response = await fetch(path, {method:"POST", headers:{"X-Invitation":secret, "Content-Type":path === "/offer" ? "application/json" : "application/octet-stream"}, body, redirect:"error", credentials:"omit"});
+    if (!response.ok) throw new Error();
+    return response;
+}
+send.onclick = async () => {
+    const sender = byId("sender").value.trim(), file = pick.files[0];
+    if (!sender) { message.textContent = "Enter a name for the computer to show."; return; }
+    if (upload && (!file || !file.size || file.size > 250000000)) {
+        message.textContent = "Choose one nonempty file up to 250 MB."; return;
+    }
+    byId("form").hidden = true;
+    message.textContent = "Waiting for approval on the computer…";
+    try {
+        const body = JSON.stringify({sender, name:file?.name, size:file?.size});
+        const offer = await (await post("/offer", invitation, body)).json();
+        message.textContent = "Transferring…";
+        const response = await post("/file", offer.ticket, upload ? file : null);
+        if (upload) {
+            await response.text();
+            message.textContent = "Saved on the computer.";
+        } else {
+            save.href = URL.createObjectURL(await response.blob());
+            save.download = offer.name;
+            save.hidden = false;
+            message.textContent = offer.name;
+        }
+    } catch {
+        message.textContent = "Transfer declined or interrupted. Ask for a new code.";
+    }
+};
+</script>

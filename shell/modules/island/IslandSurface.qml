@@ -197,10 +197,11 @@ Item {
         DropArea {
             id: notchDrop
             anchors.fill: parent
-            keys: ["text/uri-list"]
+            enabled: dropShelf.acceptsDrop
+            keys: ["text/uri-list", "text/plain*"]
             onEntered: drag => dropShelf.dragEnter(drag.urls, drag.hasText ? drag.text : "")
             onExited: dropShelf.dragLeave()
-            onDropped: drop => { if (dropShelf.dropped(drop.urls, drop.hasText ? drop.text : "", "keep")) drop.acceptProposedAction(); }
+            onDropped: drop => { if (dropShelf.dropped(drop.urls, drop.hasText ? drop.text : "", "keep")) drop.accept(Qt.CopyAction); }
         }
         Item {
             id: dropReach

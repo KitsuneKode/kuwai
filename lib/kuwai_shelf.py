@@ -110,6 +110,10 @@ def share(*paths):
 
 if __name__ == "__main__":
     action, *targets = sys.argv[1:]
+    if action == "phone":
+        import asyncio
+        from kuwai_phone import main
+        sys.exit(asyncio.run(main()))
     if action == "share":
         sys.exit(share(*targets))
     target = targets[0]

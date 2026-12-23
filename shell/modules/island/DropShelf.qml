@@ -24,10 +24,19 @@ Item {
     readonly property var keptReadable: DropShelfLogic.readable(files)
     readonly property string readFirst: readPaths.length ? readPaths[0] : ""
     readonly property bool clearing: clearPill.pending
-    readonly property real tileW: Math.min(Theme.sp(168), Math.floor((Theme.panelS - Theme.s3 * 2 - Theme.s2) / 2))
-    visible: open
-    width: Math.min(Theme.panelS, phase === "targets" ? targetsRow.implicitWidth + Theme.s3 * 2 : Theme.sp(400))
-    height: (phase === "targets" ? targetsRow.implicitHeight : contentCol.implicitHeight) + Theme.s3 * 2
+    readonly property bool blocked: Saver.sessionAway || Notifs.sharing || Clipboard.recSince > 0
+    readonly property bool talking: phase === "phone" && !blocked
+    readonly property alias bridge: bridge
+    readonly property bool acceptsDrop: !blocked && !talking && phase !== "reading"
+    property string stagedTarget: ""
+    readonly property real tileW: (width - Theme.s3 * 2 - Theme.s2 * (tileCount - 1)) / tileCount
+    readonly property int tileCount: dragReadable && dragPaths.length ? 4 : 3
+    visible: open && !blocked
+    width: Math.min(parent ? parent.width - Theme.s4 : Theme.panelXL,
+                    phase === "targets" ? Math.min(Theme.panelXL, Theme.sp(152) * tileCount + Theme.s3 * 2 + Theme.s2 * (tileCount - 1))
+                    : talking ? Math.min(Theme.panelXL, Theme.sp(460)) : Math.min(Theme.panelS, Theme.sp(400)))
+    height: (phase === "targets" ? targetsRow.implicitHeight : talking && phone ? phone.implicitHeight : contentCol.implicitHeight) + Theme.s3 * 2
+    onBlockedChanged: if (blocked && open) close()
     z: 950
 
     onPhaseChanged: {
@@ -43,13 +52,15 @@ Item {
 
     property string before: ""
     property bool hot: false
-    readonly property bool overTarget: keepDrop.containsDrag || textDrop.containsDrag
+    readonly property bool overTarget: keepDrop.containsDrag || textDrop.containsDrag || ownDrop.containsDrag || guestDrop.containsDrag
     function dragEnter(urls, text) {
+        if (!acceptsDrop) return;
         leaveGrace.stop();
         hot = true;
+        stagedTarget = "";
         if (phase === "reading") return;
         if (phase !== "targets") before = phase;
-        dragPaths = DropShelfLogic.parseDrop(urls, text);
+        dragPaths = DropShelfLogic.offer(urls, text)?.paths || [];
         phase = "targets";
     }
     function dragLeave() { hot = false; leaveGrace.restart(); }
@@ -60,8 +71,14 @@ Item {
     function dropped(urls, text, mode) {
         leaveGrace.stop();
         hot = false;
-        const paths = DropShelfLogic.parseDrop(urls, text);
-        if (!paths.length) { settleDrag(); return false; }
+        if (!acceptsDrop) return false;
+        const offer = DropShelfLogic.offer(urls, text);
+        if (!offer) { note = "Drop up to 20 files or a shorter note"; phase = "note"; return false; }
+        const paths = offer.paths;
+        if (mode === "phone" || mode === "nearby" || !paths.length) {
+            share(paths, offer.text, mode === "keep" ? "note" : mode);
+            return true;
+        }
         const readable = DropShelfLogic.readable(paths);
         if (mode === "read" && readable.length) startRead(readable);
         else keep(paths);
@@ -72,8 +89,14 @@ Item {
         clearPill.rearm();
         phase = "kept";
     }
-    function close() { phase = ""; }
-    function reopen() { if (files.length) phase = "kept"; }
+    function close() {
+        if (phone) phone.reset();
+        phase = "";
+        dragPaths = [];
+        stagedTarget = "";
+        readText = "";
+    }
+    function reopen() { if (files.length && !blocked) phase = "kept"; }
 
     property var readQueue: []
     property var readParts: []
@@ -176,26 +199,37 @@ Item {
         phase = "";
         for (let i = 0; i < dirs.length; i++) Apps.open(dirs[i]);
     }
-    function sendPhone() {
-        if (!files.length || phone.running) return;
-        phone.command = ["python3", Island.shelfHelper, "share"].concat(files);
-        phone.running = true;
+    function share(paths, text, mode) {
+        if (blocked || talking) return;
+        phase = "phone";
+        phone.show(paths, text);
+        if (mode) phone.start(mode);
     }
-    Process {
-        id: phone
-        onExited: code => {
-            const messages = {
-                0: "Transfer requested · Check your phone",
-                2: "Choose a readable file to share",
-                3: "No paired device within reach",
-                4: "Connect just one device to share",
-                5: "Phone sharing isn’t set up"
-            };
-            const message = messages[code] || "Couldn’t confirm the transfer";
-            if (code === 0) { Moments.show({ kind: "shelf", glyph: "device-mobile", label: message, value: "", ring: -1, tone: Theme.accent }, Theme.undoMs); return; }
-            const again = command.slice(3);
-            Moments.failed({ key: "phone", label: message, still: "Your files are still here", icon: "device-mobile",
-                             act: ["Show them", () => Island.stageShelf({ mode: "keep", paths: again })] });
+    Item {
+        id: bridge
+        visible: shelf.phase === "targets"
+        width: shelf.width
+        y: -Theme.s2
+        height: shelf.height + Theme.s2
+        DropArea {
+            anchors.fill: parent
+            keys: ["text/uri-list", "text/plain*"]
+            onEntered: drag => shelf.dragEnter(drag.urls, drag.hasText ? drag.text : "")
+            onExited: shelf.dragLeave()
+            onDropped: drop => { if (shelf.dropped(drop.urls, drop.hasText ? drop.text : "", "keep")) drop.accept(Qt.CopyAction); }
+        }
+    }
+    Ui.MenuSurface { anchors.fill: parent; radius: Theme.r3 }
+
+    readonly property var phone: phoneLoader.item
+    Loader {
+        id: phoneLoader
+        active: shelf.phase === "phone"
+        visible: shelf.talking
+        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: Theme.s3; rightMargin: Theme.s3 }
+        sourceComponent: PhoneShare {
+            onClosed: shelf.close()
+            onKept: paths => { shelf.close(); shelf.keep(paths); }
         }
     }
     function kindIcon(p) {
@@ -205,24 +239,28 @@ Item {
 
     Connections {
         target: Island
-        function onShelfShow(name) { if (!name || name === shelf.screenName) shelf.reopen(); }
+        function onShelfShow(name) { if (!shelf.talking && (!name || name === shelf.screenName)) shelf.reopen(); }
+        function onPanelChanged() { if (Island.panel && shelf.talking) shelf.close(); }
+        function onPhoneShow(name, mode) {
+            if (name ? name !== shelf.screenName : Hyprland.focusedMonitor && Hyprland.focusedMonitor.name !== shelf.screenName) return;
+            shelf.share(shelf.files, "", mode);
+        }
         function onShelfStageChanged() {
             const st = Island.shelfStage;
-            if (!st) return;
+            if (!st || shelf.blocked || shelf.talking) return;
             const here = st.screen ? st.screen === shelf.screenName
                 : !Hyprland.focusedMonitor || Hyprland.focusedMonitor.name === shelf.screenName || !shelf.screenName;
             if (!here) return;
             const paths = Array.isArray(st.paths) ? st.paths.map(String) : [];
             if (st.mode === "keep") { if (paths.length) shelf.keep(DropShelfLogic.parseDrop(paths, "")); }
-            else if (st.mode === "targets") { shelf.dragPaths = paths; shelf.phase = "targets"; }
+            else if (st.mode === "targets") { shelf.stagedTarget = st.target || ""; shelf.dragPaths = paths; shelf.phase = "targets"; }
+            else if (st.mode === "phone") { shelf.share(paths, "", ""); phone.detail = st.detail; }
             else if (st.mode === "reading") { shelf.readPaths = paths; shelf.phase = "reading"; }
             else if (st.mode === "read") { shelf.readPaths = paths; shelf.readText = String(st.text || ""); shelf.showRead(); }
             else if (st.mode === "note") { shelf.note = String(st.note || ""); shelf.phase = "note"; }
             else if (st.mode === "kept") shelf.reopen();
         }
     }
-
-    Ui.MenuSurface { anchors.fill: parent; radius: Theme.r3 }
 
     Row {
         id: targetsRow
@@ -233,20 +271,50 @@ Item {
             id: keepTile
             width: shelf.tileW
             icon: "tray-arrow-down"
-            title: "Keep"
-            sub: shelf.dragPaths.length ? DropShelfLogic.title(shelf.dragPaths) : "On the shelf, to drag out later"
+            title: "Keep here"
+            sub: shelf.dragPaths.length ? DropShelfLogic.title(shelf.dragPaths) : "On the shelf"
             lit: keepDrop.containsDrag
             DropArea {
                 id: keepDrop
                 anchors.fill: parent
-                keys: ["text/uri-list"]
+                keys: ["text/uri-list", "text/plain*"]
                 onEntered: drag => shelf.dragEnter(drag.urls, drag.hasText ? drag.text : "")
                 onExited: shelf.dragLeave()
-                onDropped: drop => { if (shelf.dropped(drop.urls, drop.hasText ? drop.text : "", "keep")) drop.acceptProposedAction(); }
+                onDropped: drop => { if (shelf.dropped(drop.urls, drop.hasText ? drop.text : "", "keep")) drop.accept(Qt.CopyAction); }
             }
         }
         DropShelfTarget {
-            visible: shelf.dragReadable
+            width: shelf.tileW
+            icon: "device-mobile"
+            title: "My phone"
+            sub: "Paired device"
+            lit: ownDrop.containsDrag || shelf.stagedTarget === "phone"
+            DropArea {
+                id: ownDrop
+                anchors.fill: parent
+                keys: ["text/uri-list", "text/plain*"]
+                onEntered: drag => shelf.dragEnter(drag.urls, drag.hasText ? drag.text : "")
+                onExited: shelf.dragLeave()
+                onDropped: drop => { if (shelf.dropped(drop.urls, drop.hasText ? drop.text : "", "phone")) drop.accept(Qt.CopyAction); }
+            }
+        }
+        DropShelfTarget {
+            width: shelf.tileW
+            icon: "qr-code"
+            title: "Someone nearby"
+            sub: "One-time code"
+            lit: guestDrop.containsDrag || shelf.stagedTarget === "nearby"
+            DropArea {
+                id: guestDrop
+                anchors.fill: parent
+                keys: ["text/uri-list", "text/plain*"]
+                onEntered: drag => shelf.dragEnter(drag.urls, drag.hasText ? drag.text : "")
+                onExited: shelf.dragLeave()
+                onDropped: drop => { if (shelf.dropped(drop.urls, drop.hasText ? drop.text : "", "nearby")) drop.accept(Qt.CopyAction); }
+            }
+        }
+        DropShelfTarget {
+            visible: shelf.tileCount === 4
             width: shelf.tileW
             icon: "text-aa"
             title: "Copy text"
@@ -255,17 +323,17 @@ Item {
             DropArea {
                 id: textDrop
                 anchors.fill: parent
-                keys: ["text/uri-list"]
+                keys: ["text/uri-list", "text/plain*"]
                 onEntered: drag => shelf.dragEnter(drag.urls, drag.hasText ? drag.text : "")
                 onExited: shelf.dragLeave()
-                onDropped: drop => { if (shelf.dropped(drop.urls, drop.hasText ? drop.text : "", "read")) drop.acceptProposedAction(); }
+                onDropped: drop => { if (shelf.dropped(drop.urls, drop.hasText ? drop.text : "", "read")) drop.accept(Qt.CopyAction); }
             }
         }
     }
 
     Column {
         id: contentCol
-        visible: shelf.phase !== "targets"
+        visible: shelf.phase !== "targets" && !shelf.talking
         anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: Theme.s3; rightMargin: Theme.s3 }
         spacing: Theme.s2
 
@@ -506,9 +574,8 @@ Item {
                 visible: !shelf.clearing && shelf.files.length > 0
                 height: Theme.sp(28); size: Theme.tFootnote
                 kind: "secondary"
-                enabled: !phone.running
-                text: phone.running ? "Requesting…" : "Send to phone"
-                onClicked: shelf.sendPhone()
+                text: "Send to phone"
+                onClicked: shelf.share(shelf.files, "", "")
             }
             Ui.Button {
                 visible: !shelf.clearing && shelf.files.length > 0
