@@ -37,6 +37,7 @@ FocusScope {
     readonly property bool todoMode: /^\s*todos?(?:\s|$)/i.test(query)
     LauncherTodos { id: todos; owner: launcher }
     LauncherCatalog { id: catalog; owner: launcher }
+    property alias catalogStage: catalog.state
     function runCatalog(r, held) { catalog.run(r, held); }
     property var tasks: []
     function taskRows(items, next, done) {
