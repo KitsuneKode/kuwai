@@ -432,3 +432,49 @@ def test_screen_gate_requires_the_requested_physical_and_logical_sizes(tmp_path,
     Image.new("RGB", (2560, 1600)).save(output)
     assert "screen-size" in check((704, 480))
     assert check() == []
+
+
+def test_a_pass_is_cut_into_neighbouring_runs_and_nothing_is_lost():
+    mod = rehearse_module()
+    for n in (0, 1, 60, 90, 200, 713):
+        parts = mod.in_parts(list(range(n)))
+        assert [x for p in parts for x in p] == list(range(n))
+        assert max(map(len, parts)) <= mod.PART * 1.5
+
+
+def test_stages_run_side_by_side_and_answer_in_order():
+    mod = rehearse_module()
+    import threading
+    both = threading.Barrier(2, timeout=5)
+
+    def work(n):
+        both.wait()
+        return n
+    assert mod.side_by_side([lambda: work(1), lambda: work(2)], 2) == [1, 2]
+
+
+def test_one_that_cannot_stage_stops_the_others(monkeypatch):
+    mod = rehearse_module()
+    stopped = []
+    monkeypatch.setattr(mod.leftovers, "stop_running", lambda: stopped.append(True))
+
+    def broken():
+        raise mod.Unstaged("no sandbox")
+    with pytest.raises(mod.Unstaged):
+        mod.side_by_side([broken, lambda: 1], 1)
+    assert stopped
+
+
+def test_an_interrupted_run_stops_the_stage_still_up():
+    mod = rehearse_module()
+    import threading
+    import time
+    ended = []
+    t = threading.Thread(target=lambda: ended.append(mod.leftovers.run(["sleep", "30"]).returncode))
+    t.start()
+    deadline = time.monotonic() + 5
+    while not mod.leftovers.LIVE and time.monotonic() < deadline:
+        time.sleep(0.01)
+    mod.leftovers.stop_running()
+    t.join(5)
+    assert ended == [-15] and not mod.leftovers.LIVE

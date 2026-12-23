@@ -76,6 +76,14 @@ def exit_cleanly_on_term():
     signal.signal(signal.SIGTERM, _raise_terminated)
 
 
+LIVE = set()
+
+
+def stop_running():
+    for p in list(LIVE):
+        p.terminate()
+
+
 def run(cmd, **kw):
     """subprocess.run(capture_output=True, text=True), but an interrupted run stops its child gently."""
     kw.pop("capture_output", None)
@@ -84,6 +92,7 @@ def run(cmd, **kw):
     kw.setdefault("text", True)
     timeout = kw.pop("timeout", None)
     with subprocess.Popen(cmd, **kw) as p:
+        LIVE.add(p)
         try:
             out, err = p.communicate(timeout=timeout)
         except BaseException:
@@ -93,6 +102,8 @@ def run(cmd, **kw):
             except BaseException:
                 p.kill()
             raise
+        finally:
+            LIVE.discard(p)
         return subprocess.CompletedProcess(p.args, p.returncode, out, err)
 
 

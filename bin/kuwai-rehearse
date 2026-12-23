@@ -66,6 +66,7 @@ Xvfb or Mesa).
 """
 import argparse
 import collections
+import contextlib
 import json
 import os
 import re
@@ -73,6 +74,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from concurrent import futures
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -127,12 +129,12 @@ def binding_loops(where):
 NULL_READ = re.compile(r"Cannot read property '[^']+' of (null|undefined)|ReferenceError: parent is not defined")
 
 
-def rehearse_pass(scenes_now, scale, tag, motion, out, seed, running, staging=None):
+def rehearse_pass(scenes_now, scale, tag, motion, out, seed, running, staging=None, where=None):
     """One pass: every scene staged once; a frame never drawn, a window that would not close or a
     scene the stage never reached gets one more try in a fresh sandbox (out/<tag>/retry). A scene
     that comes right there is flaky, not a fault. Unstaged when nothing could be staged at all."""
     staging = staging or stage
-    where = out / tag
+    where = where or out / tag
     verdict, log = staging({"seed": at_now(seed), "running": running, "scenes": at_now(scenes_now)}, scale, where, motion=motion)
     if verdict.get("status") == "UNQUALIFIED" and not log.begun:
         raise Unstaged(verdict.get("reason") or "the sandbox did not start")
@@ -582,6 +584,7 @@ def main():
     ap.add_argument("--seats", action="store_true", help="with --pill: where the pill sits for every kind of window, text 1x and 2x, judged (exit 1 on a fault)")
     ap.add_argument("--changed", nargs="?", const="", metavar="BASE",
                     help="only the scenes whose panels changed against BASE (default: the merge-base with main); every scene when a shared file changed")
+    ap.add_argument("--jobs", type=int, help="stages at once (default: what the cores and free memory allow, 1 to 5)")
     ap.add_argument("--no-wait", action="store_true", help=f"when every rehearsal slot is taken, say so and exit {slot.NO_SLOT} instead of waiting")
     args = ap.parse_args()
 
@@ -712,6 +715,59 @@ def scenes_main(args):
     return with_slot("targeted" if targeted else "full", out, args.no_wait, run)
 
 
+PART = 90
+SIDE_CASES = [("gestures", f"gestures ({m} motion)", "gesture", m, f"gestures-{m}") for m in ("full", "reduced")] + [
+    (case, case.replace("-", " "), "keyboard") for case in
+    ("center-keys", "center-clear", "center-controls", "card-keys", "pill", "screen-time", "job-holds", "tray-menu", "sleep-choice", "lock-keys", "update-review", "launcher-todos")] + [
+    ("dialog-scrim", "island dialog", "scrim", "full")]
+TIMED_CASES = [("island-exit", "island close", "motion", "full"), ("stack-cycle", "island stacks", "motion", "full"), ("idle", "idle", "idle", "full"), ("scroll", "scroll", "scroll", "full")]
+
+
+def in_parts(scenes_now):
+    """A pass cut into runs of neighbouring scenes, about PART each."""
+    n = max(1, round(len(scenes_now) / PART))
+    size = max(1, -(-len(scenes_now) // n))
+    return [scenes_now[i:i + size] for i in range(0, len(scenes_now), size)] or [[]]
+
+
+def fair_jobs():
+    """Stages at once: a third of the cores and what memory is free, so the desktop stays quick."""
+    try:
+        free = int(re.search(r"MemAvailable:\s+(\d+)", Path("/proc/meminfo").read_text())[1]) / 1048576
+    except (OSError, TypeError):
+        free = 4
+    return max(1, min((os.cpu_count() or 4) // 3, int((free - 3) / 0.9)))
+
+
+def side_by_side(work, jobs):
+    """Every result in the order asked for; an interrupt stops the stages still up."""
+    pool = futures.ThreadPoolExecutor(max_workers=jobs)
+    try:
+        return [f.result() for f in [pool.submit(w) for w in work]]
+    except BaseException:
+        pool.shutdown(wait=False, cancel_futures=True)
+        leftovers.stop_running()
+        raise
+    finally:
+        pool.shutdown()
+
+
+def case_run(out, case, title, rule, motion=None, folder=None):
+    where = out / (folder or case)
+    run = leftovers.run([str(ROOT / "bin/kuwai-ui-test"), "--case", case, "--backend", "x11", *(["--motion", motion] if motion else []), "--output", str(where)],
+                        capture_output=True, text=True)
+    log = where / "runtime.log"
+    text = log.read_text(errors="replace") if log.is_file() else ""
+    said = re.search(r"UI_SMOKE_FAILED: (.*)", text)
+    timed, counted = re.search(r"SCROLL_FRAMES (\{.*\})", text), re.search(r"IDLE_FRAMES (.*)", text)
+    if timed:
+        print("scroll " + timed[1])
+    if not said and not run.returncode:
+        return [], [], []
+    why = said[1].strip() + (": " + counted[1].strip() if counted else "") if said else f"the {title} run did not finish ({log})"
+    return [gate.Fault(title, rule, "fail", why, None)], [], []
+
+
 def scenes_run(args, scenes, seed, running, out, targeted):
     whole = not targeted and not args.scale
     scales = args.scale or [1, 1.2, 2]
@@ -729,69 +785,28 @@ def scenes_run(args, scenes, seed, running, out, targeted):
     moving = [s for s in scenes if s.get("motion")]
     if moving:
         passes.append((1, "x1-motion", "full", moving))
-    for scale, tag, motion, scenes_now in passes:
-        try:
-            done = rehearse_pass(scenes_now, scale, tag, motion, out, seed, running)
-        except Unstaged as why:
-            print(f"could not stage at text {tag}: {why} ({out / tag})", file=sys.stderr)
-            return 2
-        faults.extend(done[0])
-        shots.extend(done[1])
-        flaky.extend(done[2])
+    parts = [(scale, tag, motion, part, out / tag if len(cut) == 1 else out / tag / f"part-{n}")
+             for scale, tag, motion, scenes_now in passes for cut in [in_parts(scenes_now)] for n, part in enumerate(cut, 1)]
+    work = [lambda p=p: rehearse_pass(p[3], p[0], p[1], p[2], out, seed, running, where=p[4]) for p in parts]
+    if whole:
+        work += [lambda c=c: case_run(out, *c) for c in SIDE_CASES]
+    try:
+        done = side_by_side(work, args.jobs or fair_jobs())
+    except Unstaged as why:
+        print(f"could not stage: {why} ({out})", file=sys.stderr)
+        return 2
+    for found, seen, shaky in done:
+        faults.extend(found)
+        shots.extend(seen)
+        flaky.extend(shaky)
+
+    for part in out.glob("x*/part-*/*.png"):
+        with contextlib.suppress(FileExistsError):
+            os.link(part, part.parents[1] / part.name)
 
     if whole:
-        for motion in ("full", "reduced"):
-            run = leftovers.run([str(ROOT / "bin/kuwai-ui-test"), "--case", "gestures", "--backend", "x11", "--motion", motion,
-                                  "--output", str(out / f"gestures-{motion}")], capture_output=True, text=True)
-            log = out / f"gestures-{motion}" / "runtime.log"
-            said = re.search(r"UI_SMOKE_FAILED: (.*)", log.read_text(errors="replace")) if log.is_file() else None
-            if said or run.returncode:
-                faults.append(gate.Fault(f"gestures ({motion} motion)", "gesture", "fail",
-                                         said[1].strip() if said else f"the gesture run did not finish ({log})", None))
-
-    if whole:
-        for case in ("center-keys", "center-clear", "center-controls", "card-keys", "pill", "screen-time", "job-holds", "tray-menu", "sleep-choice", "lock-keys", "update-review", "launcher-todos"):
-            run = leftovers.run([str(ROOT / "bin/kuwai-ui-test"), "--case", case, "--backend", "x11",
-                                  "--output", str(out / case)], capture_output=True, text=True)
-            log = out / case / "runtime.log"
-            said = re.search(r"UI_SMOKE_FAILED: (.*)", log.read_text(errors="replace")) if log.is_file() else None
-            if said or run.returncode:
-                faults.append(gate.Fault(case.replace("-", " "), "keyboard", "fail",
-                                         said[1].strip() if said else f"the {case} run did not finish ({log})", None))
-
-    if whole:
-        for case, title, check in (("dialog-scrim", "island dialog", "scrim"), ("island-exit", "island close", "motion"), ("stack-cycle", "island stacks", "motion")):
-            run = leftovers.run([str(ROOT / "bin/kuwai-ui-test"), "--case", case, "--backend", "x11", "--motion", "full",
-                                  "--output", str(out / case)], capture_output=True, text=True)
-            log = out / case / "runtime.log"
-            said = re.search(r"UI_SMOKE_FAILED: (.*)", log.read_text(errors="replace")) if log.is_file() else None
-            if said or run.returncode:
-                faults.append(gate.Fault(title, check, "fail",
-                                         said[1].strip() if said else f"the {title} run did not finish ({log})", None))
-
-    if whole:
-        run = leftovers.run([str(ROOT / "bin/kuwai-ui-test"), "--case", "idle", "--backend", "x11", "--motion", "full",
-                              "--output", str(out / "idle")], capture_output=True, text=True)
-        log = out / "idle" / "runtime.log"
-        text = log.read_text(errors="replace") if log.is_file() else ""
-        said = re.search(r"UI_SMOKE_FAILED: (.*)", text)
-        if said or run.returncode:
-            counted = re.search(r"IDLE_FRAMES (.*)", text)
-            faults.append(gate.Fault("idle", "idle", "fail",
-                                     (said[1].strip() + (": " + counted[1].strip() if counted else "")) if said else f"the idle run did not finish ({log})", None))
-
-    if whole:
-        run = leftovers.run([str(ROOT / "bin/kuwai-ui-test"), "--case", "scroll", "--backend", "x11", "--motion", "full",
-                              "--output", str(out / "scroll")], capture_output=True, text=True)
-        log = out / "scroll" / "runtime.log"
-        text = log.read_text(errors="replace") if log.is_file() else ""
-        said = re.search(r"UI_SMOKE_FAILED: (.*)", text)
-        timed = re.search(r"SCROLL_FRAMES (\{.*\})", text)
-        if timed:
-            print("scroll " + timed[1])
-        if said or run.returncode:
-            faults.append(gate.Fault("scroll", "scroll", "fail",
-                                     said[1].strip() if said else f"the scroll run did not finish ({log})", None))
+        for c in TIMED_CASES:
+            faults.extend(case_run(out, *c)[0])
 
     if whole:
         from PIL import Image
@@ -810,6 +825,7 @@ def scenes_run(args, scenes, seed, running, out, targeted):
             if d["name"] == "night" and d["shade"] > 0.01:
                 faults.append(gate.Fault("lock clock", "lock-clock", "fail", "a dark wallpaper was darkened further", None))
 
+    faults = list({(f.key, f.what): f for f in faults}.values())
     sheet(shots, out / "sheet.png")
     known = set(KNOWN.read_text().splitlines()) - {""} if KNOWN.is_file() else set()
     known = {k for k in known if not k.startswith("#")}

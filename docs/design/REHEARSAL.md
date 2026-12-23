@@ -26,6 +26,12 @@ agents ran it at once: eight minutes apiece, a load of 10 to 20, a slow
 desktop, agent providers failing their health probe and results made flaky by
 the contention. So:
 
+A whole run cuts each text size into runs of about 90 neighbouring scenes and
+stages several at once: a third of the cores, less when memory is short
+(`--jobs N` to choose). The timed checks (closing, stacks, idle, scroll) wait
+until the rest is done, so nothing else moves their numbers. A part's own log is
+in `x1/part-2/runtime.log`; its pictures are also in `x1/`.
+
 - **Jobs rehearse what they changed**, with `--changed` or scene prefixes;
   the coordinator runs the full gate once per landing.
 - **A slot per run.** Before it stages, a run takes a slot from one of two
