@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+[[ ${2:-} =~ ^[a-zA-Z0-9][a-zA-Z0-9_.-]*$ && ${3:-} =~ ^[a-f0-9]+$ ]] || exit 2
+flag="${XDG_RUNTIME_DIR:?}/kuwai/locked-${HYPRLAND_INSTANCE_SIGNATURE:-session}"
+[[ ! -e "$flag" ]] || exit 1
+hyprctl -j activewindow | jq -e --arg id "$3" '.stableId == $id and (.tags | index("kuwai-playing") != null)' > /dev/null
+hyprctl -j monitors | jq -e --arg name "$2" 'any(.[]; .name == $name and .focused)' > /dev/null
+[[ ! -e "$flag" ]] || exit 1
+case "$1" in
+    shot)
+        dir="${XDG_PICTURES_DIR:-$HOME/Pictures}/Screenshots"
+        mkdir -p "$dir"
+        file=$(mktemp "$dir/Game_$(date +%Y%m%d_%H%M%S)_XXXXXX.png")
+        if ! grim -o "$2" "$file" || [[ -e "$flag" ]]; then rm -f -- "$file"; exit 1; fi
+        ;;
+    clip)
+        dir="${XDG_VIDEOS_DIR:-$HOME/Videos}/Recordings"
+        mkdir -p "$dir"
+        file=$(mktemp "$dir/Game_$(date +%Y%m%d_%H%M%S)_XXXXXX.mp4")
+        exec timeout --foreground --signal=INT --kill-after=5 30 setpriv --pdeathsig INT -- gpu-screen-recorder -w "$2" -f 60 -o "$file"
+        ;;
+    *) exit 2 ;;
+esac

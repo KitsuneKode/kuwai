@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+import argparse
+import json
+import os
+import re
+import shutil
+import tempfile
+from pathlib import Path
+
+base = Path(os.getenv("XDG_STATE_HOME") or Path.home() / ".local/state") / "kuwai/games"
+limits = (0, 60, 90, 120, 162, 197)
+
+
+def profile(app):
+    if not app or len(app.encode()) > 120:
+        raise SystemExit("Specify the game's app ID")
+    return base / (app.lower().encode().hex() + ".conf")
+
+
+def configure(path, limit, hud):
+    base.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile("w", dir=base, delete=False) as f:
+        f.write("fps\nframe_timing\ngpu_stats\ncpu_stats\nshow_fps_limit\n")
+        f.write(f"fps_limit={limit}\n")
+        if not hud:
+            f.write("no_display\n")
+    os.replace(f.name, path)
+
+
+def preferences(path):
+    data = path.read_text().splitlines() if path.is_file() else []
+    limit = next((n for n in limits if f"fps_limit={n}" in data), 0)
+    return limit, "no_display" not in data
+
+
+def launch(args):
+    cmd = args.command
+    if cmd[:1] == ["--"]:
+        cmd = cmd[1:]
+    if not cmd:
+        raise SystemExit("Expected a game command")
+    steam = os.getenv("SteamAppId", "")
+    app = args.app or ("steam_app_" + steam if re.fullmatch("[1-9][0-9]*", steam) else Path(cmd[0]).name)
+    path = profile(app)
+    if shutil.which("mangohud") and args.hud:
+        if not path.exists():
+            configure(path, 0, True)
+        os.environ["MANGOHUD_CONFIGFILE"] = str(path)
+        cmd = ["mangohud", *cmd]
+    gpu = args.gpu
+    if gpu == "auto":
+        session = Path(os.getenv("XDG_RUNTIME_DIR", "/nonexistent")) / "kuwai-gpu"
+        info = session.read_text().splitlines() if session.is_file() else []
+        if "primary=nvidia" in info:
+            gpu = "nvidia"
+    if gpu == "nvidia":
+        os.environ.update(__NV_PRIME_RENDER_OFFLOAD="1", __GLX_VENDOR_LIBRARY_NAME="nvidia",
+                          __VK_LAYER_NV_optimus="NVIDIA_only")
+    if os.getenv("DBUS_SESSION_BUS_ADDRESS") and shutil.which("systemd-run"):
+        cmd = ["systemd-run", "--user", "--scope", "--quiet", "--collect", "--expand-environment=no",
+               "--slice=app.slice", "-p", "CPUWeight=200", "-p", "IOWeight=200", "--", *cmd]
+    os.execvp(cmd[0], cmd)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    subs = parser.add_subparsers(dest="action", required=True)
+    run = subs.add_parser("run")
+    run.add_argument("--app")
+    run.add_argument("--gpu", choices=["auto", "nvidia", "default"], default="auto")
+    run.add_argument("--no-hud", action="store_false", dest="hud")
+    run.add_argument("command", nargs=argparse.REMAINDER)
+    for action in ("status", "limit", "hud", "allow", "mute"):
+        subs.add_parser(action).add_argument("app")
+    args = parser.parse_args()
+    if args.action == "run":
+        launch(args)
+        return
+    if args.action in ("allow", "mute"):
+        name = args.app.strip().lower()
+        if not name or len(name.splitlines()) > 1 or len(name) > 120:
+            parser.error("Expected one app name")
+        allowed = base.parent / "game-allow"
+        allowed.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        entries = set(allowed.read_text().splitlines()) if allowed.exists() else set()
+        if args.action == "allow":
+            entries.add(name)
+        else:
+            entries.discard(name)
+        with tempfile.NamedTemporaryFile("w", dir=allowed.parent, delete=False) as f:
+            f.writelines(entry + "\n" for entry in sorted(entries))
+        os.replace(f.name, allowed)
+        return
+    path = profile(args.app)
+    limit, hud = preferences(path)
+    if args.action == "limit":
+        limit = limits[(limits.index(limit) + 1) % len(limits)]
+    if args.action == "hud":
+        hud = not hud
+    if args.action != "status":
+        configure(path, limit, hud)
+    print(json.dumps(dict(available=bool(shutil.which("mangohud")), limit=limit, hud=hud,
+                          steam=bool(shutil.which("steam")), capture=bool(shutil.which("gpu-screen-recorder")))))
+
+
+if __name__ == "__main__":
+    main()
