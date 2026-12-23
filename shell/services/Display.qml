@@ -227,7 +227,7 @@ Singleton {
     property string hdrPreview: ""
     readonly property string previewScreen: hdrPreview.split("|")[2] || ""
     property real previewTime: Date.now()
-    readonly property int hdrSeconds: Math.max(0, Number(hdrPreview.split("|")[1] || 0) - Math.floor(previewTime / 1000))
+    readonly property int hdrSeconds: Math.min(16, Math.max(0, Number(hdrPreview.split("|")[1] || 0) - Math.floor(previewTime / 1000)))
     TickListener { every: "second"; running: !!root.hdrPreview; triggeredOnStart: true; onTriggered: root.previewTime = Date.now() }
     function hdrDetail(config) {
         return Presets.hdrDetail(config.hdrSupport, hdrWire[config.name], config.hdr || previewScreen === config.name, hdrHeld);

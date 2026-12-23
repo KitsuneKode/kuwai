@@ -20612,7 +20612,7 @@
    "name": "controls",
    "panel": "CenterPanel",
    "set": [["Notifs","centerTab","controls"],["Display","choice","everyday"]],
-   "steps": [{"set": [["Display","screenConfigs",[{"name":"DP-3","hdrSupport":"supported","hdr":true},{"name":"eDP-1","hdrSupport":"unsupported"}]],["Display","hdrChoice",true],["Display","hdrPreview","123|1798050000|DP-3"],["Display","hdrWire",{"DP-3":{"hdr":true,"eotf":"PQ"}}],["Display","hdrOn",{"DP-3":true}]]},{"calls":[["~DisplayView.revealPresets",[]]]}]
+   "steps": [{"set": [["Display","screenConfigs",[{"name":"DP-3","hdrSupport":"supported","hdr":true},{"name":"eDP-1","hdrSupport":"unsupported"}]],["Display","hdrChoice",true],["Display","hdrPreview","123|4102444800|DP-3"],["Display","hdrWire",{"DP-3":{"hdr":true,"eotf":"PQ"}}],["Display","hdrOn",{"DP-3":true}]]},{"calls":[["~DisplayView.revealPresets",[]]]}]
   },
   {
    "id": "controls/creator-design",
