@@ -57,7 +57,7 @@ test("Kuu runs under the shell, dies with it, and has a microphone only when it 
     expect(run(false, false)).not.toContain("--duplex");
     expect(run(false, true)).toContain("--idle 45");
     expect([barred({ locked: true, away: true, sharing: true }), barred({ sharing: true }), barred({})]).toEqual(["locked", "sharing", ""]);
-    const service = readFileSync(new URL("../../shell/services/Kuu.qml", import.meta.url), "utf8");
+    const service = readFileSync(new URL("../../shell/services/KuuLive.qml", import.meta.url), "utf8");
     expect(service).toContain("onBarredChanged: if (barred) stop()");
     expect(service).not.toMatch(/running:\s*true/);
 });

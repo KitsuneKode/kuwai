@@ -159,5 +159,5 @@ test("the card for a button in an app names the button and the app, and only Kuu
     expect(ask({ principal: "agent:claude" })).toBeNull();
     expect(ask({ steps: [] })).toBeNull();
     expect(ask({ steps: [{ label: "a", app: "b" }, { label: "c", app: "d" }] })).toBeNull();
-    for (const label of ["", "  ", "x".repeat(81), "Cancel\nAllow", "Run\u202Epukcab", 7]) expect(ask({}, { label })).toBeNull();
+    for (const label of ["", "  ", "x".repeat(81), "Cancel\nAllow", "Run\u202Epukcab", "Al\u200Blow", "Run\u{E0041}", 7]) expect(ask({}, { label })).toBeNull();
 });

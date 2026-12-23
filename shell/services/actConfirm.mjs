@@ -13,7 +13,7 @@ export function createRequest(input, now = Date.now()) {
  * @param {any} req */
 export function pressTarget(req) {
     const step = req && req.principal === "agent:kuu-session" && Array.isArray(req.steps) && req.steps.length === 1 ? req.steps[0] : null;
-    const plain = (/** @type {any} */ s, /** @type {number} */ max) => typeof s === "string" && s.trim() !== "" && s.length <= max && !/[\p{C}\p{Zl}\p{Zp}]/u.test(s);
+    const plain = (/** @type {any} */ s, /** @type {number} */ max) => typeof s === "string" && s.trim() !== "" && s.length <= max && !/[\u0000-\u001f\u007f-\u009f\u00ad\u061c\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\ue000-\uf8ff\ufeff\ufff9-\uffff]|\udb40[\udc00-\udfff]/.test(s);
     if (!step || !plain(step.label, 80) || !plain(step.app, 40)) return null;
     return { target: "Kuu", summary: `Press “${step.label}” in ${step.app}`, ref: "What the app does next can't be undone from here.", confirmText: "Is this the button you meant?" };
 }
