@@ -1,10 +1,12 @@
 import { gradient, lightness } from "./sky";
 
-export const BEFORE = "One island for everything that needs you";
-export const AFTER = "You said yes. Then it ran.";
+export const CATEGORY = "kuwai · A Hyprland desktop for Arch Linux";
+export const BEFORE = "Still running, or waiting for you?";
+export const AFTER = "You said yes. The headline changed.";
+export const REFUSED = "You said no. The headline stays.";
 export const COMMAND = "rm -rf dist && bun run build";
 
-export const hours = { ask: 6.17, windows: 10, phone: 12.5, share: 14.75, screens: 16.75, light: 18, game: 21.2, lock: 23.5, install: 31.4 } as const;
+export const hours = { ask: 6.17, jump: 9.5, phone: 13.05, share: 14.75, screens: 17.25, game: 21.2, proof: 23.4, before: 30.05, install: 31.85, sponsor: 33.1 } as const;
 export type Scene = keyof typeof hours;
 
 export function ground(scene: Scene): string {

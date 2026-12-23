@@ -1,30 +1,30 @@
 ---
-import { AFTER, BEFORE, COMMAND, bright, ground } from "../../lib/story";
+import Swap from "../Swap.astro";
+import { AFTER, BEFORE, CATEGORY, COMMAND, bright, ground } from "../../lib/story";
 ---
-<section class:list={["scene", "s-ask", bright("ask") && "bright"]} id="desk" data-scene="ask" aria-labelledby="hero-title" style={ground("ask")}>
+<section class:list={["scene", "s-ask", bright("ask") && "bright"]} id="desk" data-scene="ask" data-asks aria-labelledby="hero-title" style={ground("ask")}>
   <header class="desk-bar">
     <a class="desk-brand" href="/" aria-label="kuwai"><img src="/assets/brand/kuwai-mark.svg" alt="" width="28" height="28" /><span>kuwai</span></a>
     <nav aria-label="Primary">
       <a href="/docs/">Docs</a>
-      <a href="/changelog/" class="wide">Changelog</a>
+      <a href="/changelog/">Changelog</a>
       <a href="https://github.com/KitsuneKode/kuwai">GitHub</a>
     </nav>
   </header>
 
   <div class="hero">
-    <h1 id="hero-title">
-      <span class="was">{BEFORE}</span>
-      <span class="now" aria-hidden="true">{AFTER}</span>
-    </h1>
-    <p class="hero-lead">kuwai is a calm, free desktop for Arch Linux. Answer your coding agents, send files to your phone, and find every window where you left it.</p>
+    <p class="category">{CATEGORY}</p>
+    <h1 id="hero-title"><Swap was={BEFORE} now={AFTER} /></h1>
+    <p class="hero-lead">See which coding agent needs you and answer from the notch at the top of your screen.</p>
+    <p class="demo-line"><b class="needs">Needs you</b> Demo only. Let the agent change this headline, or tell it no.</p>
     <div class="actions">
-      <a class="btn btn-sky" href="#install">Install kuwai</a>
-      <a class="btn btn-sky-ghost" href="#windows">Spend a day on it</a>
+      <a class="btn btn-sky" href="#install">Install on Arch</a>
+      <a class="btn btn-sky-ghost" href="#film">Watch the clip</a>
     </div>
   </div>
 
   <div class="win win-term" role="group" aria-label="A pretend agent, working on this page">
-    <div class="win-bar"><b>claude</b><span>index.astro</span></div>
+    <div class="win-bar"><b>claude</b><span>Demo</span></div>
     <div class="term">
       <p><i class="dot"></i>Edit <span>index.astro</span></p>
       <p class="cut">- {BEFORE}</p>
@@ -32,6 +32,7 @@ import { AFTER, BEFORE, COMMAND, bright, ground } from "../../lib/story";
       <p class="wants"><i class="gem"></i>Wants to run <span>{COMMAND}</span></p>
       <div class="then" data-then></div>
     </div>
-    <p class="aside">Pretend agent, real behaviour. Hold <b>Allow</b> in the island to let it run.</p>
+    <p class="aside first"><b class="needs">Needs you</b> Press the orange button beside the clock. Let the agent change this headline, or tell it no. Nothing runs on your computer.</p>
+    <p class="aside redo"><button type="button" data-again-here>Ask me again</button>Try the other answer.</p>
   </div>
 </section>

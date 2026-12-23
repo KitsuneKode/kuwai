@@ -1,5 +1,5 @@
-import { pick, record, root, say } from "./dom";
-import { now, sky } from "./day";
+import { pick, root, say } from "./dom";
+import { sky } from "./day";
 import { hide, tell } from "./island";
 import { toast, waiting } from "./notes";
 import { play as sound } from "./sound";
@@ -170,7 +170,6 @@ function leave() {
   board.hidden = true;
   delete root.dataset.playing;
   button.focus({ preventScroll: true });
-  if (best) record("game", now(), `You skipped a stone ${best === 1 ? "once" : `${best} times`}`);
   const waited = waiting() - before;
   if (waited > 0) setTimeout(() => tell(waited === 1 ? "1 message waited" : `${waited} messages waited`, "blue", 3200), 500);
 }

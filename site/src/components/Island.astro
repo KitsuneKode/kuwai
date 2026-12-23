@@ -1,11 +1,12 @@
 ---
 import claude from "../../../shell/assets/brands/claude.svg?url";
+import codex from "../../../shell/assets/brands/openai.svg?url";
 import { COMMAND } from "../lib/story";
 import { qr } from "../lib/qr";
 ---
 <div class="island" id="island">
   <button type="button" class="capsule c-agent" data-open="agents" aria-label="Claude needs you. Open Agents">
-    <img src={claude} width="16" height="16" alt="" /><span>Needs you</span>
+    <img src={claude} width="16" height="16" alt="" data-mark="claude" /><img src={codex} width="16" height="16" alt="" data-mark="codex" hidden /><span>Needs you</span>
   </button>
   <button type="button" class="capsule c-find" data-open="launcher" aria-label="Search this site"><svg width="14" height="14" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="7.8" cy="7.8" r="5.3" /><path d="m12 12 4 4" /></svg><span>Search</span></button>
   <a class="capsule c-install" href="#install">Install</a>
@@ -21,8 +22,8 @@ import { qr } from "../lib/qr";
       <article class="ask" data-ask="asking">
         <img src={claude} width="34" height="34" alt="" />
         <div>
-          <h3>Rewrite this page’s headline</h3>
-          <p>Claude · this page</p>
+          <h3>Change this headline?</h3>
+          <p>claude · Demo only</p>
         </div>
         <b class="chip" data-chip>Needs you</b>
         <code>{COMMAND}</code>
@@ -32,6 +33,11 @@ import { qr } from "../lib/qr";
         </div>
         <p class="answered" data-answered></p>
       </article>
+    </section>
+
+    <section class="panel p-fleet" data-panel="fleet" role="dialog" aria-label="Agents">
+      <header><h2>Agents</h2><button type="button" class="x" data-close aria-label="Close"></button></header>
+      <ul class="fleet" data-fleet></ul>
     </section>
 
     <section class="panel p-launcher" data-panel="launcher" role="dialog" aria-label="Launcher">
@@ -56,12 +62,12 @@ import { qr } from "../lib/qr";
       </span></div>
       <button type="button" class="control" role="switch" aria-checked="false" data-dnd><span>Do Not Disturb</span><small>Messages wait in Notifications</small><i></i></button>
       <button type="button" class="control" role="switch" aria-checked="false" data-sound><span>Sound on this page</span><small>Made here, nothing to download</small><i></i></button>
-      <button type="button" class="control" data-again><span>Start the day again</span><small>Puts the headline back and asks once more</small></button>
+      <button type="button" class="control" data-again><span>Ask me again</span><small>Try the other answer</small></button>
     </section>
 
     <section class="panel p-drop" data-panel="drop" role="dialog" aria-label="Send this file">
       <div class="targets">
-        <button type="button" data-target="keep"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10m0 0 4-4m-4 4-4-4M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" /></svg><b>Keep here</b><small data-file-name>morning.png</small></button>
+        <button type="button" data-target="keep"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v10m0 0 4-4m-4 4-4-4M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" /></svg><b>Keep here</b><small data-file-name>screenshot.png</small></button>
         <button type="button" data-target="phone"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2.5" /><path d="M11 18h2" /></svg><b>My phone</b><small>Paired device</small></button>
         <button type="button" data-target="nearby"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 18v2" /></svg><b>Someone nearby</b><small>One-time code</small></button>
       </div>

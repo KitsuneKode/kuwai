@@ -1,0 +1,19 @@
+---
+import Command from "../Command.astro";
+import { INSTALL, PREVIEW } from "../../lib/install";
+import { bright, ground } from "../../lib/story";
+---
+<section class:list={["scene", "s-install", bright("install") && "bright"]} id="install" data-scene="install" aria-labelledby="install-title" style={ground("install")}>
+  <div class="say">
+    <h2 id="install-title">See what would change first.</h2>
+    <p>Use a terminal on Arch Linux with systemd, Git, Python and GnuPG. You need Hyprland 0.57 or newer. Run these as your usual user.</p>
+    <p class="small">Never done this before? <a class="link" href="/install/">Go one step at a time</a>, with a way back after each.</p>
+  </div>
+  <div class="win w-install">
+    <div class="win-bar"><b>Terminal</b><span>~</span></div>
+    <ol class="lines">
+      <li><h3>Preview</h3><Command code={PREVIEW} label="Copy preview commands" /><p>This downloads a copy and shows the plan. It leaves your installed desktop alone.</p></li>
+      <li><h3>Ready to install?</h3><Command code={INSTALL} label="Copy install command" /><p>Check the <a class="link" href="/docs/install/#how-a-release-is-checked">release key</a> and read the plan. Pressing Enter at the question cancels. When setup confirms the login entry, log out and choose <b>kuwai</b>.</p></li>
+    </ol>
+  </div>
+</section>

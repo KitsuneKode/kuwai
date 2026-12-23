@@ -1,8 +1,9 @@
-import { altitude, gradient, HORIZON, lightness, SUNRISE, SUNSET, sunX } from "../lib/sky";
+import { altitude, gradient, lightness } from "../lib/sky";
 import { hours, type Scene } from "../lib/story";
 import { all, clamp, pick, root } from "./dom";
 import { Sky } from "./sky";
-import { loop, Spring, still, type Tier } from "./spring";
+import { enter, hide, isOpen, contains } from "./island";
+import { loop, Spring, still } from "./spring";
 
 export type Look = "auto" | "light" | "dark";
 type Part = { el: HTMLElement; name: Scene; hour: number; top: number; height: number };
@@ -11,26 +12,22 @@ const parts: Part[] = all("[data-scene]").map((el) => ({ el, name: el.dataset.sc
 const part = (name: Scene) => parts.find((p) => p.name === name)!;
 const clock = pick<HTMLTimeElement>("[data-clock]");
 const sea = pick<HTMLCanvasElement>("[data-sea]");
-const sunButton = pick("[data-sun]");
 export const sky = new Sky(sea);
 
 const hour = new Spring(hours.ask, 0.002);
 const dim = new Spring(0, 0.004);
-const pullX = new Spring(0, 0.0008);
-const pullY = new Spring(0, 0.0008);
 let lifting = false;
-let dragging = false;
 let last = hours.ask as number;
 let minute = "";
+let at = "";
 let look: Look = "auto";
 let vh = innerHeight;
 
-export const now = () => hour.value;
-export const time = (h = hour.value) => {
+const time = (h: number) => {
   const m = Math.round((((h % 24) + 24) % 24) * 60) % 1440;
   return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 };
-export const current = () => {
+const current = () => {
   const middle = scrollY + vh / 2;
   return parts.find((p) => middle < p.top + p.height)?.name;
 };
@@ -59,19 +56,19 @@ function wanted(): number {
   return stops[stops.length - 1][1];
 }
 
-function sunPlace() {
-  const h = hour.value;
-  return { x: sunX(h) + pullX.value, e: altitude(h) * 0.72 + pullY.value };
-}
-
 function paint(force = false) {
   const h = hour.value;
   const light = lightness(h, dim.value) > 0.46;
   if (light !== root.hasAttribute("data-noon")) root.toggleAttribute("data-noon", light);
   const scheme = look === "auto" ? (altitude(h) > 0 ? "light" : "dark") : look;
   if (root.dataset.scheme !== scheme) root.dataset.scheme = scheme;
-  const words = time();
+  const words = time(h);
   const here = current();
+  if (here && here !== at) {
+    at = here;
+    enter(here);
+    if (isOpen() && !contains(document.activeElement)) hide();
+  }
   if (words !== minute || force) {
     minute = words;
     clock.textContent = words;
@@ -82,30 +79,17 @@ function paint(force = false) {
   const ground = scrollY > bottom.top + bottom.height;
   if (ground !== root.hasAttribute("data-ground")) root.toggleAttribute("data-ground", ground);
   sky.hidden = ground;
-  const sunny = here === "light" || dragging;
-  const sun = sunPlace();
-  if (sunny) {
-    const r = part("light").el.getBoundingClientRect();
-    const high = sky.ok ? sea.clientHeight : r.height;
-    const y = (1 - (HORIZON + (1 - HORIZON) * sun.e)) * high - (sky.ok ? r.top : 0);
-    sunButton.style.transform = `translate(${sun.x * innerWidth}px, ${y}px)`;
-    sunButton.setAttribute("aria-valuenow", h.toFixed(1));
-    sunButton.setAttribute("aria-valuetext", `${words}, ${scheme}`);
-  }
-  sky.set({ hour: h, dim: dim.value, sun: pullX.value || pullY.value ? sun : undefined }, Math.abs(h - last) * 1.6);
+  sky.set({ hour: h, dim: dim.value }, Math.abs(h - last) * 1.6);
   last = h;
 }
 
 const run = loop((dt) => {
-  if (!dragging) hour.target = wanted();
-  const tier: Tier = lifting ? "sun" : dragging ? "drag" : "slow";
-  const a = hour.step(dt, tier);
+  hour.target = wanted();
+  const a = hour.step(dt, lifting ? "sun" : "slow");
   const b = dim.step(dt, "slow");
-  const c = dragging ? true : pullX.step(dt, "slow");
-  const d = dragging ? true : pullY.step(dt, "slow");
   paint();
   if (a) lifting = false;
-  return a && b && c && d;
+  return a && b;
 });
 
 export function rise(to: number) {
@@ -127,18 +111,7 @@ export function setLook(to: Look, keep = true) {
   run();
 }
 
-function hourFor(alt: number): number {
-  const a = Math.asin(clamp(alt, -1, 1)) / Math.PI;
-  return clamp(a >= 0 ? SUNSET - a * (SUNSET - SUNRISE) : SUNSET - a * (24 - SUNSET + SUNRISE), 14.6, 22);
-}
-
-function setSun(to: number) {
-  part("light").hour = to;
-  if (look !== "auto") setLook("auto");
-  run();
-}
-
-export function startDay(onTurn: (scheme: string) => void) {
+export function startDay() {
   let saved: string | null = null;
   try { saved = localStorage.getItem("kuwai-look"); } catch {}
   setLook(saved === "light" || saved === "dark" || saved === "auto" ? saved : matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "auto", false);
@@ -181,44 +154,5 @@ export function startDay(onTurn: (scheme: string) => void) {
     });
   }
 
-  let offX = 0;
-  let offY = 0;
-  const follow = (e: PointerEvent) => {
-    const high = sky.ok ? sea.clientHeight : part("light").height;
-    const from = sky.ok ? 0 : part("light").el.getBoundingClientRect().top;
-    const x = (e.clientX - offX) / innerWidth;
-    const up = (1 - (e.clientY - offY - from) / high - HORIZON) / (1 - HORIZON);
-    const h = hourFor(up / 0.72);
-    hour.jump(h);
-    part("light").hour = h;
-    pullX.jump(x - sunX(h));
-    pullY.jump(up - altitude(h) * 0.72);
-    run();
-  };
-  sunButton.addEventListener("pointerdown", (e) => {
-    if (e.button) return;
-    const r = sunButton.getBoundingClientRect();
-    offX = e.clientX - r.left - r.width / 2;
-    offY = e.clientY - r.top - r.height / 2;
-    dragging = true;
-    if (look !== "auto") setLook("auto");
-    sunButton.setPointerCapture(e.pointerId);
-    follow(e);
-  });
-  sunButton.addEventListener("pointermove", (e) => dragging && follow(e));
-  const drop = () => {
-    if (!dragging) return;
-    dragging = false;
-    onTurn(root.dataset.scheme!);
-    run();
-  };
-  for (const end of ["pointerup", "pointercancel", "lostpointercapture"]) sunButton.addEventListener(end, drop);
-  sunButton.addEventListener("keydown", (e) => {
-    const step = { ArrowUp: -0.25, ArrowLeft: -0.25, ArrowDown: 0.25, ArrowRight: 0.25, PageUp: -1, PageDown: 1, Home: -9, End: 9 }[e.key];
-    if (!step) return;
-    e.preventDefault();
-    setSun(clamp(part("light").hour + step, 14.6, 22));
-    onTurn(altitude(part("light").hour) > 0 ? "light" : "dark");
-  });
   if (still()) run();
 }

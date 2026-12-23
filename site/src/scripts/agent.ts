@@ -1,88 +1,102 @@
-import { pick, record, root, say } from "./dom";
-import { now, rise } from "./day";
-import { aim, hide, isOpen, show, tell } from "./island";
+import { all, pick, say } from "./dom";
+import { rise } from "./day";
+import { aim, hide, isOpen, offer, show, tell } from "./island";
 import { hold as hum, play } from "./sound";
 import { toast } from "./notes";
-import { COMMAND, hours } from "../lib/story";
+import { AFTER, COMMAND, hours, REFUSED } from "../lib/story";
 
-const ask = pick(".ask");
-const capsule = pick(".c-agent");
-const then = pick("[data-then]");
+const card = pick(".ask");
 const button = pick<HTMLButtonElement>("[data-hold]");
+const then = pick("[data-then]");
+const hero = pick("#desk");
+let about = hero;
 let steps: number[] = [];
 const later = (ms: number, act: () => void) => steps.push(window.setTimeout(act, ms));
+type Answer = "asking" | "allowed" | "done" | "denied";
+const chips: Record<Answer, string> = { asking: "Needs you", allowed: "Working", done: "Done", denied: "Stopped" };
 
 function line(kind: string, text: string) {
+  if (about !== hero) return;
   const p = document.createElement("p");
   p.className = kind;
   p.textContent = text;
   then.append(p);
 }
 
-function settle(answer: "asking" | "allowed" | "denied") {
-  ask.dataset.ask = answer;
-  capsule.dataset.state = answer;
-  const words = { asking: "Needs you", allowed: "Working", denied: "Stopped" }[answer];
+function settle(answer: Answer) {
+  card.dataset.ask = answer;
+  const words = chips[answer];
   pick("[data-chip]").textContent = words;
   pick("[data-tally]").textContent = answer === "asking" ? "1 needs you" : answer === "allowed" ? "1 working" : "";
-  pick("[data-answered]").textContent = answer === "allowed" ? "Allowed" : answer === "denied" ? "Denied" : "";
-  pick("span", capsule).textContent = words;
-  capsule.setAttribute("aria-label", `Claude: ${words}. Open Agents`);
-  if (isOpen()) aim();
+  pick("[data-answered]").textContent = answer === "denied" ? "Denied" : answer === "asking" ? "" : "Allowed";
+  offer(about === hero ? "ask" : "proof", { state: answer, words, who: "claude", opens: "agents" });
+  hero.classList.toggle("desk-answered", about === hero && (answer === "done" || answer === "denied"));
+  if (isOpen("agents")) aim();
 }
 
+function headline(changed: boolean) {
+  const was = pick(".was", about);
+  const is = pick(".now", about);
+  about.style.setProperty("--extra", String(is.offsetHeight - was.offsetHeight));
+  about.toggleAttribute("data-built", changed);
+  (changed ? was : is).setAttribute("aria-hidden", "true");
+  (changed ? is : was).removeAttribute("aria-hidden");
+}
+
+const verdict = (text: string) => {
+  const place = about.querySelector("[data-verdict]");
+  if (place) place.textContent = text;
+};
+
 function allow() {
-  if (ask.dataset.ask !== "asking") return;
+  if (card.dataset.ask !== "asking") return;
+  const here = about;
   settle("allowed");
   play("yes");
   line("ok", "Allowed");
   line("run", COMMAND);
-  say("Allowed. The pretend build is running.");
-  record("agent", now(), "You let one command run");
   if (isOpen() && button.matches(":focus")) pick<HTMLElement>(".p-agents .x").focus({ preventScroll: true });
   later(700, () => {
-    line("say", "Built. Good morning.");
-    root.dataset.built = "";
-    rise(7.75);
-    pick(".was").setAttribute("aria-hidden", "true");
-    pick(".now").removeAttribute("aria-hidden");
-    capsule.dataset.state = "done";
-    pick("span", capsule).textContent = "Done";
-    pick("[data-chip]").textContent = "Done";
-    pick("[data-tally]").textContent = "";
-    say("Built. The headline now reads: You said yes. Then it ran. The sun comes up.");
+    line("talk", "Built.");
+    headline(true);
+    settle("done");
+    verdict(AFTER);
+    say(here === hero ? AFTER : `The headline now reads: ${pick(".now", here).textContent}`);
+    if (here === hero) rise(7.75);
   });
   later(1300, () => isOpen("agents") && hide());
-  later(4200, () => toast({ app: "Messages", title: "Alex", body: "Pushed the fix for the date test. Can you look before lunch?" }));
+  if (here === hero) later(4600, () => toast({ app: "Messages", title: "Alex", body: "Morning! Coffee before the call?" }));
 }
 
 function deny() {
-  if (ask.dataset.ask !== "asking") return;
+  if (card.dataset.ask !== "asking") return;
   settle("denied");
   play("no");
   line("no", "Denied");
-  line("say", "Nothing ran. I’ll leave the headline as it was.");
-  say("Denied. Nothing ran, and the headline stays.");
-  record("agent", now(), "You stopped one command");
+  line("talk", REFUSED);
+  verdict(REFUSED);
+  say(REFUSED);
   if (isOpen()) pick<HTMLElement>(".p-agents .x").focus({ preventScroll: true });
   later(1500, () => isOpen("agents") && hide());
 }
 
-export function again() {
+function again(where: HTMLElement) {
   steps.forEach(clearTimeout);
   steps = [];
-  then.replaceChildren();
-  delete root.dataset.built;
-  rise(hours.ask);
-  pick(".now").setAttribute("aria-hidden", "true");
-  pick(".was").removeAttribute("aria-hidden");
+  about = where;
+  headline(false);
+  verdict("");
+  if (where === hero) {
+    then.replaceChildren();
+    rise(hours.ask);
+  }
   settle("asking");
-  say("Claude needs you: it wants to run a command.");
+  say("Claude needs you. It wants to change this headline.");
 }
 
 let holding = 0;
 function press() {
-  if (holding || ask.dataset.ask !== "asking") return;
+  if (holding || card.dataset.ask !== "asking") return;
   button.classList.add("held");
   hum(true);
   holding = window.setTimeout(() => {
@@ -100,6 +114,11 @@ function release() {
 export function startAgent() {
   let byHand = false;
   let down = 0;
+  const label = pick("span", button);
+  const short = () => {
+    label.textContent = "Keep holding";
+    setTimeout(() => (label.textContent = "Hold to allow"), 1400);
+  };
   button.addEventListener("pointerdown", (e) => {
     if (e.button) return;
     byHand = true;
@@ -107,9 +126,8 @@ export function startAgent() {
     button.setPointerCapture(e.pointerId);
     press();
   });
-  button.addEventListener("pointerup", (e) => {
-    if (holding && e.timeStamp - down < 400) tell("Hold it a little longer", "orange", 1600);
-  });
+  button.addEventListener("pointerup", (e) => holding && e.timeStamp - down < 700 && short());
+  button.addEventListener("keyup", () => holding && short());
   for (const end of ["pointerup", "pointercancel", "blur", "keyup"]) button.addEventListener(end, release);
   button.addEventListener("contextmenu", (e) => e.preventDefault());
   button.addEventListener("keydown", (e) => {
@@ -122,5 +140,17 @@ export function startAgent() {
     byHand = false;
   });
   pick("[data-deny]").addEventListener("click", deny);
-  if (!location.hash) later(700, () => !isOpen() && scrollY < 200 && show("agents", { focus: false }));
+  pick("[data-again]").addEventListener("click", (e) => {
+    e.stopPropagation();
+    hide();
+    scrollTo({ top: 0 });
+    again(hero);
+    tell("Needs you", "orange");
+  });
+  for (const b of all("[data-again-here]")) b.addEventListener("click", (e) => {
+    e.stopPropagation();
+    again(b.closest<HTMLElement>("[data-asks]")!);
+    show("agents", { toggle: false, focus: (e as MouseEvent).detail === 0 });
+  });
+  settle("asking");
 }

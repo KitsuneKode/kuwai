@@ -1,5 +1,4 @@
-import { all, clamp, pick, record, say } from "./dom";
-import { now } from "./day";
+import { all, clamp, pick, say } from "./dom";
 import { tell } from "./island";
 import { play } from "./sound";
 import { loop, Spring } from "./spring";
@@ -12,8 +11,7 @@ const MID = 14;
 
 const stage = pick("[data-stage]");
 const frame = pick("[data-frame]");
-let front = 3;
-let placed = 0;
+let front = 5;
 
 function usable(): Rect {
   const r = stage.getBoundingClientRect();
@@ -37,7 +35,11 @@ function rectOf(zone: Zone, u: Rect): Rect {
   return { x, y: zone.includes("top") ? u.y + GAP : u.y + GAP + MID + h, w, h };
 }
 
-const tick = (task: string) => pick(`[data-task="${task}"]`).classList.add("done");
+export function raise(el: HTMLElement) {
+  for (const other of all(".flying", stage)) other.removeAttribute("data-front");
+  el.dataset.front = "";
+  el.style.zIndex = String(++front);
+}
 
 function win(el: HTMLElement) {
   const grip = pick("[data-grip]", el);
@@ -73,11 +75,6 @@ function win(el: HTMLElement) {
     for (const k of ["x", "y", "w", "h"] as const) if (r[k] !== undefined) s[k].target = r[k];
     run();
   };
-  const raise = () => {
-    for (const other of all(".flying", stage)) other.removeAttribute("data-front");
-    el.dataset.front = "";
-    el.style.zIndex = String(++front);
-  };
   const lay = (jump: boolean) => {
     const W = stage.clientWidth;
     const H = stage.clientHeight;
@@ -95,9 +92,6 @@ function win(el: HTMLElement) {
       play("snap");
       tell(names[to]);
       say(`${el.dataset.win}: ${names[to]}`);
-      tick(to === "top" ? "full" : to.includes("-") ? "quarter" : "half");
-      placed++;
-      record("windows", now(), placed === 1 ? "You put a window where you wanted it" : `You put windows where you wanted them, ${placed} times`);
     } else {
       own.x = s.x.value / stage.clientWidth;
       own.y = s.y.value / stage.clientHeight;
@@ -107,7 +101,6 @@ function win(el: HTMLElement) {
     if (!zone) return;
     zone = null;
     go({ ...size, x: x ?? own.x * stage.clientWidth, y: y ?? own.y * stage.clientHeight });
-    tick("own");
   };
   const preview = (to: Zone | null) => {
     if (to === over) return;
@@ -130,8 +123,8 @@ function win(el: HTMLElement) {
     frame.style.zIndex = String(front - 1);
   };
 
-  el.addEventListener("pointerdown", raise);
-  grip.addEventListener("focus", raise);
+  el.addEventListener("pointerdown", () => raise(el));
+  el.addEventListener("focusin", () => raise(el));
   grip.addEventListener("pointerdown", (e) => {
     if (e.button) return;
     const r = stage.getBoundingClientRect();
@@ -152,7 +145,6 @@ function win(el: HTMLElement) {
         zone = null;
         s.w.target = size.w;
         s.h.target = size.h;
-        tick("own");
       }
     }
     if (grab.moved) preview(zoneAt(at.x, at.y, usable(), e.pointerType === "touch" ? 30 : 14));

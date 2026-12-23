@@ -1,0 +1,29 @@
+---
+import { bright, ground } from "../../lib/story";
+const repo = "https://github.com/KitsuneKode/kuwai/blob/main";
+---
+<section class:list={["scene", "s-before", bright("before") && "bright"]} id="before" data-scene="before" aria-labelledby="before-title" style={ground("before")}>
+  <h2 id="before-title">Before you install</h2>
+  <div class="asks">
+    <article class="win" id="setup">
+      <h3>Will it change my setup?</h3>
+      <p>On plain Arch, kuwai adds a choice at login. Your Hyprland session and <code>~/.config/hypr</code> stay in place. Some apps and services share settings across sessions, so read the plan first.</p>
+      <p>On Omarchy, kuwai takes over the shell and changes shortcuts. Back up your configuration first. <a class="link" href={`${repo}/docs/OMARCHY.md#before-switching`}>The Omarchy guide</a></p>
+    </article>
+    <article class="win">
+      <h3>What am I trusting?</h3>
+      <p>You run the setup tool from the copy you download. It checks the release signature and shows a plan before it asks for system access. Clipboard history and the GitHub and Gmail feeds stay off until you turn them on.</p>
+      <p>Read each command an agent asks to run. A program running under your account can imitate a prompt. <a class="link" href={`${repo}/docs/THREATS.md`}>What kuwai protects</a></p>
+    </article>
+    <article class="win" id="requirements">
+      <h3>Will my hardware work?</h3>
+      <p>One laptop runs it every day, with Intel and NVIDIA graphics and a second screen. AMD graphics, ARM and touchscreens haven’t been tried on real machines.</p>
+      <p>A simulated test can’t tell you whether your laptop wakes up with the lid closed. <a class="link" href={`${repo}/docs/HARDWARE-SUPPORT.md`}>Check my hardware</a></p>
+    </article>
+    <article class="win" id="remove">
+      <h3>Can I go back?</h3>
+      <p>On plain Arch, choose your old session at login. After a kuwai update, <code>kuwai rollback</code> takes you back one release. Arch packages stay as they are.</p>
+      <p>Removing kuwai is a separate step. Your notes, settings and installed packages stay by default. <a class="link" href="/docs/uninstall/">Remove kuwai</a></p>
+    </article>
+  </div>
+</section>

@@ -1,5 +1,4 @@
-import { clamp, pick, record, say } from "./dom";
-import { now } from "./day";
+import { clamp, pick, say } from "./dom";
 import { hide, isOpen, show, tell } from "./island";
 import { play } from "./sound";
 import { loop, Spring } from "./spring";
@@ -70,10 +69,7 @@ function dock(side: Side, key = false) {
   tick = window.setInterval(() => {
     left--;
     count();
-    if (left <= 0) {
-      record("screens", now(), "You let a second screen go back by itself");
-      back("Back as it was");
-    }
+    if (left <= 0) back("Back as it was");
   }, 1000);
 }
 
@@ -148,7 +144,6 @@ export function startScreens() {
     tell("Kept, for next time too", "green");
     say("Kept. kuwai remembers it for the next time you plug this screen in.");
     play("yes");
-    record("screens", now(), `You put a second screen ${at === "same" ? "on the same picture" : words[at].toLowerCase()}`);
   });
   new ResizeObserver(() => {
     const p = placeOf(at);

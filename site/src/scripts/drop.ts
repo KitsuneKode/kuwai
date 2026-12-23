@@ -1,5 +1,4 @@
-import { all, pick, record, say } from "./dom";
-import { now } from "./day";
+import { all, pick, say } from "./dom";
 import { hide, hush, isOpen, onClose, reach, show, tell } from "./island";
 import { play } from "./sound";
 import { loop, Spring, still } from "./spring";
@@ -29,13 +28,11 @@ function send(file: HTMLElement, target: string) {
     if (isOpen("drop")) hide();
     tell("Sending to your phone", "blue", 0);
     arrive(file);
-    record("phone", now(), `You sent ${name} to your phone`);
   } else if (target === "keep") {
     if (isOpen("drop")) hide();
     tell("Kept in the island", "green");
     say(`${name} is kept in the island.`);
     play("yes");
-    record("kept", now(), `You kept ${name} in the island`);
   } else show("code");
 }
 

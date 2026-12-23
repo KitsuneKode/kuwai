@@ -1,0 +1,17 @@
+---
+import { DEMO_URL, REPORT_URL, TIP_URL } from "../../lib/install";
+import { bright, ground } from "../../lib/story";
+---
+<section class:list={["scene", "s-sponsor", bright("sponsor") && "bright"]} id="sponsor" data-scene="sponsor" aria-labelledby="sponsor-title" style={ground("sponsor")}>
+  <div class="say">
+    <h2 id="sponsor-title">Did the demo remind you of someone?</h2>
+    <p>Send them the page and let them say no first.</p>
+    <div class="actions"><button type="button" class="btn btn-sky" data-share={DEMO_URL} hidden>Share the demo</button></div>
+  </div>
+  <div class="win w-coffee">
+    <p>I build kuwai on my own. If it earns a place on your desktop, you can help me spend more time testing updates and writing the manual.</p>
+    <p>A hardware report helps too. Tell me what happened when you plugged the monitor back in.</p>
+    <div class="actions"><a class="btn btn-primary" href={TIP_URL}>Buy a coffee</a><a class="btn btn-ghost" href={REPORT_URL}>Report your hardware</a></div>
+    <p class="aside"><a class="link" href="/free/">Why is it free?</a></p>
+  </div>
+</section>

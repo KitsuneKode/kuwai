@@ -1,12 +1,14 @@
 ---
-import { bright, ground, hours } from "../../lib/story";
+import { shortcut } from "../../lib/facts";
+import { bright, ground } from "../../lib/story";
+const bar = shortcut("Super+G").split("+");
 ---
 <section class:list={["scene", "s-game", bright("game") && "bright"]} id="game" data-scene="game" aria-labelledby="game-title" style={ground("game")}>
   <div class="say">
-    <h2 id="game-title">When you play, the island leaves</h2>
-    <p>A game gets the whole screen. Ordinary messages wait. Come back, and they are where you’d look for them.</p>
+    <h2 id="game-title">The notch leaves the game screen.</h2>
+    <p>Ordinary notifications wait for you. If you have a second screen, it keeps its controls. Incoming calls can still get through.</p>
     <div class="actions"><button type="button" class="btn btn-sky" data-play>Skip a stone</button></div>
-    <p class="small">One key: tap, or press <kbd>Space</kbd>, just as the stone meets the water.</p>
+    <p class="small"><span class="how">Tap or press <kbd>Space</kbd> just as the stone meets the water. </span>In a real game, {bar.map((k) => <kbd>{k}</kbd>)} brings up sound and screenshots. <a class="link" href="/docs/games/">Playing on kuwai</a></p>
   </div>
   <div class="play" data-game hidden>
     <canvas aria-hidden="true"></canvas>

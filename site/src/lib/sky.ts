@@ -21,7 +21,8 @@ export function altitude(hour: number): number {
 
 export function sunX(hour: number): number {
   const h = ((hour % 24) + 24) % 24;
-  return Math.min(0.9, Math.max(0.1, 0.14 + (0.72 * (h - SUNRISE)) / (SUNSET - SUNRISE)));
+  const t = Math.min(1.1, Math.max(0, (h - SUNRISE) / (SUNSET - SUNRISE)));
+  return 0.52 + 0.27 * t ** 1.4;
 }
 
 const clamp = (n: number) => Math.min(1, Math.max(0, n));

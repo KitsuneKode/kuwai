@@ -22,7 +22,7 @@ return mix(c,c*${v(p.dim)},dim*day);}
 void main(){
 vec2 u=gl_FragCoord.xy/r;float ar=r.x/r.y;
 day=smoothstep(.02,.4,s.z);night=smoothstep(.02,-.36,s.z);
-vec3 c;vec2 m=vec2(.74,.66);
+vec3 c;vec2 m=ar<.8?vec2(.78,.24):vec2(.74,.66);
 if(u.y>hz){
 float e=(u.y-hz)/(1.-hz);vec2 q=vec2(u.x,e);
 c=sky(q);
@@ -37,7 +37,7 @@ c+=night*step(.9875,h)*smoothstep(.42,.0,length(f+vec2(H(g+7.)-.5,H(g+3.)-.5)*.5
 float md=length(vec2((u.x-m.x)*ar,(e-m.y)*(1.-hz)));
 c+=night*vec3(.62,.7,.85)*(exp(-md*7.)*.13+exp(-md*22.)*.2);
 float mo=smoothstep(.0305,.029,md);
-c=mix(c,vec3(.93,.94,.96)*(.86+.2*N(a*26.)),mo*night);
+c=mix(c,vec3(.93,.94,.96)*(.86+.2*N(a*26.)),mo*smoothstep(.4,.95,night));
 }else{
 float d=(hz-u.y)/hz,z=1./(d+.045);
 vec2 q=vec2((u.x-.5)*ar*z,z*1.9);
@@ -61,7 +61,6 @@ gl_FragColor=vec4(c,1.);}`;
 export interface Look {
   hour: number;
   dim: number;
-  sun?: { x: number; e: number };
 }
 
 export class Sky {
@@ -143,11 +142,11 @@ export class Sky {
   draw() {
     const gl = this.gl;
     if (!gl || !this.ok) return;
-    const { hour, dim, sun } = this.look;
-    const alt = sun ? sun.e / 0.72 : altitude(hour);
+    const { hour, dim } = this.look;
+    const alt = altitude(hour);
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.uniform2f(this.at.r, this.canvas.width, this.canvas.height);
-    gl.uniform4f(this.at.s, sun?.x ?? sunX(hour), sun?.e ?? alt * 0.72, alt, 0);
+    gl.uniform4f(this.at.s, sunX(hour), alt * (innerWidth < innerHeight * 0.8 ? 0.3 : 0.72), alt, 0);
     gl.uniform1f(this.at.w, this.wave);
     gl.uniform1f(this.at.dim, dim);
     gl.uniform1f(this.at.hz, HORIZON);

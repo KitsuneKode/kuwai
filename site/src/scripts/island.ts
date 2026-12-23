@@ -11,7 +11,7 @@ const rim = pick<SVGPathElement>(".rim path");
 const word = pick("[data-word]");
 const panels = all<HTMLElement>(".panel", body);
 
-const REST = { w: 132, h: 34 };
+const REST = { w: innerWidth < 380 ? 104 : 132, h: 34 };
 const width = new Spring(REST.w);
 const height = new Spring(REST.h);
 let open: HTMLElement | null = null;
@@ -77,7 +77,7 @@ export function show(name: string, how: { key?: boolean; focus?: boolean; toggle
   }
   island.dataset.open = name;
   openers[name]?.();
-  if (how.focus !== false) (panel.querySelector<HTMLElement>("input, button:not(.x):not([hidden]):not([disabled])") ?? panel.querySelector<HTMLElement>("button"))?.focus({ preventScroll: true });
+  if (how.focus !== false) (panel.querySelector<HTMLElement>('input, button:not(.x):not([hidden]):not([disabled]):not([tabindex="-1"])') ?? panel.querySelector<HTMLElement>("button"))?.focus({ preventScroll: true });
   aim();
 }
 
@@ -116,8 +116,32 @@ export function hush() {
   aim();
 }
 
-export function leave(away: boolean) {
-  island.toggleAttribute("data-away", away);
+export type Offer = { state: string; words: string; short?: string; who: string; opens: string };
+const offers: Record<string, Offer | null> = {};
+let scene = "";
+
+function dress() {
+  const now = offers[scene];
+  island.toggleAttribute("data-agent", !!now);
+  island.toggleAttribute("data-away", scene !== "ask");
+  if (now) {
+    agent.dataset.state = now.state;
+    agent.dataset.open = now.opens;
+    agent.setAttribute("aria-label", `${now.who}: ${now.words}. Open Agents`);
+    pick("span", agent).textContent = innerWidth < 500 ? (now.short ?? now.words) : now.words;
+    for (const mark of all<HTMLImageElement>("[data-mark]", agent)) mark.hidden = mark.dataset.mark !== now.who;
+  }
+}
+
+export function offer(from: string, what: Offer | null) {
+  offers[from] = what;
+  dress();
+}
+
+export function enter(name: string) {
+  if (name === scene) return;
+  scene = name;
+  dress();
 }
 
 export const box = () => body.getBoundingClientRect();
