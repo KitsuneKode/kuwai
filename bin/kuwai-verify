@@ -170,8 +170,12 @@ def git(repo, *args, env=None, check=False):
     r = subprocess.run(["git", *GIT_SAFE, "-C", repo, *args], env=git_env(env), stdin=subprocess.DEVNULL,
                        capture_output=True)
     if check and r.returncode != 0:
-        raise Refused(r.stderr.decode("utf-8", "replace").strip().splitlines()[-1:][0] if r.stderr.strip()
-                      else f"git {args[0]} failed")
+        reason = r.stderr.decode("utf-8", "replace").strip()
+        if any(message in reason.lower() for message in ("no space left", "disk quota exceeded", "out of diskspace")):
+            raise Refused("No space left to stage the release")
+        if any(message in reason.lower() for message in ("early eof", "unexpected disconnect", "connection reset")):
+            raise Refused("The release download was interrupted")
+        raise Refused(reason.splitlines()[-1] if reason else f"git {args[0]} failed")
     return r
 
 

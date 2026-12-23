@@ -69,9 +69,11 @@ if [ -L "${CACHE%/*}" ] || [ -L "$CACHE" ]; then
     echo "kuwai-setup: refusing a linked release cache" >&2
     exit 1
 fi
-(umask 077 && mkdir -p -- "$CACHE")
-chmod 700 -- "$CACHE"
-WORK=$(mktemp -d -- "$CACHE/${TAG:-newest}.XXXXXXXX")
+if ! (umask 077 && mkdir -p -- "$CACHE") || ! chmod 700 -- "$CACHE" ||
+   ! WORK=$(mktemp -d -- "$CACHE/${TAG:-newest}.XXXXXXXX"); then
+    echo "Setup could not create its download folder. Nothing was installed. Check free space and cache permissions before retrying." >&2
+    exit 1
+fi
 STAGE=$WORK/tree
 KEEP=0
 cleanup() { [ $KEEP = 1 ] || rm -rf -- "$WORK"; }
@@ -79,15 +81,16 @@ trap cleanup EXIT
 
 if [ "$MODE" = prepare ]; then exec 3>&1 1>&2; fi
 echo "Fetching ${TAG:-the newest release} from $SOURCE into a folder of its own; checking it before anything in it runs."
-if ! info=$(/usr/bin/python3 -I "$VERIFY" fetch "$SOURCE" ${TAG:+"$TAG"} --signers "$SIGNERS" --into "$STAGE" 2>&1); then
-    printf '%s\n' "$info" >&2
-    case ${info,,} in
+if ! reason=$(/usr/bin/python3 -I "$VERIFY" fetch "$SOURCE" ${TAG:+"$TAG"} --signers "$SIGNERS" --into "$STAGE" 2>&1 >"$WORK/info"); then
+    printf '%s\n' "$reason" >&2
+    case ${reason,,} in
         *"no space left"*|*"out of diskspace"*|*"disk quota exceeded"*) echo "The release cache ran out of space. Nothing was installed. Free space before retrying." >&2 ;;
-        *"offline?"*|*"could not resolve"*|*"connection timed out"*) echo "The release download stopped, so nothing was installed. Retry when you are online." >&2 ;;
+        *"download was interrupted"*|*"offline?"*|*"could not resolve"*|*"connection timed out"*|*"early eof"*|*"unexpected disconnect"*|*"connection reset"*) echo "The release download stopped, so nothing was installed. Retry when you are online." >&2 ;;
         *) echo "The release could not be downloaded or verified, so nothing was installed. Check the error above before retrying." >&2 ;;
     esac
     exit 1
 fi
+info=$(<"$WORK/info")
 field() { /usr/bin/python3 -I -c 'import json, sys; print(json.loads(sys.argv[1])[sys.argv[2]])' "$info" "$1"; }
 name=$(field name); digest=$(field digest); signer=$(field signer)
 /usr/bin/python3 -I - "$STAGE" "$digest" <<'PYTHON'
