@@ -14,8 +14,11 @@ FocusScope {
     property bool embedded: false
     property Item home: list
     readonly property bool ports: mode === "ports"
-    readonly property bool stacked: width < Theme.sp(560)
-    readonly property real rowH: Theme.sp(Theme.rowMin) + (stacked ? Theme.sp(22) : 0)
+    readonly property bool stacked: width < Theme.sp(440)
+    readonly property bool tight: !stacked && width < Theme.sp(560)
+    readonly property real lineH: Theme.sp(stacked ? 40 : Theme.rowMin)
+    readonly property real rowH: lineH + (stacked ? Theme.sp(28) + Theme.s1 : 0)
+    readonly property real markW: Math.round(Theme.rowMark * Math.min(1.5, Theme.textScale))
     readonly property real cpuW: Theme.sp(44)
     readonly property real memW: Theme.sp(64)
     readonly property real portW: Theme.sp(58)
@@ -85,6 +88,7 @@ FocusScope {
     }
     function reveal() {
         if (!selRow || list.moving) return;
+        list.forceLayout();
         if (Running.shown.findIndex((k, i) => !skip(i)) === selIndex) { list.positionViewAtBeginning(); return; }
         const clear = Theme.sp(24), top = selRow.y - clear, foot = selRow.y + selRow.height + clear;
         const last = Math.max(list.originY, list.originY + list.contentHeight - list.height);

@@ -286,7 +286,7 @@ export function facts(r, mode) {
     const out = [];
     if (r.section === "service" && r.restarts) out.push("Starts again by itself if it ends");
     if (r.age && !aged(r, mode)) out.push(r.age < 60 ? "Started just now" : "Running for " + ageText(r.age));
-    if (r.mem >= 0) out.push(sizeText(r.mem) + " in memory" + (r.swap >= 1e6 ? ", " + sizeText(r.swap) + " swapped out" : ""));
+    if (r.mem >= 0 && r.swap >= 1e6) out.push(sizeText(r.mem) + " in memory, " + sizeText(r.swap) + " swapped out");
     return out;
 }
 

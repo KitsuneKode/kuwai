@@ -21,9 +21,9 @@ Item {
     readonly property bool warns: R.jobWarns(job)
     readonly property bool open: panel.openKey === key && !!info
     readonly property bool picked: panel.keyboard && panel.selKey === key
-    readonly property Item place: heading ? headLine : line
+    readonly property Item place: heading ? headLine : plate
     readonly property real leadH: heading ? headLine.height : panel.rowH
-    onHeightChanged: if (selected) panel.reveal()
+    onHeightChanged: if (selected) Qt.callLater(panel.reveal)
     readonly property bool selected: panel.selKey === key
     onSelectedChanged: mark()
     Component.onCompleted: mark()
@@ -121,18 +121,25 @@ Item {
         onClicked: row.heading ? Running.toggleSystem() : row.press()
     }
 
-    ListRow {
-        id: line
+    Item {
+        id: plate
         readonly property bool chosen: !row.heading && row.picked
         visible: !row.heading
         width: parent.width
         height: row.panel.rowH
-        minHeight: row.panel.rowH
+    }
+    ListRow {
+        id: line
+        visible: !row.heading
+        width: parent.width
+        height: minHeight
+        minHeight: row.panel.lineH
+        markSize: row.panel.markW
         lead: Item {
             anchors.fill: parent
             readonly property string logo: row.info ? R.logo(row.info.label) : ""
             readonly property var entry: row.info && row.info.section === "app" && row.info.id ? DesktopEntries.heuristicLookup(row.info.id) : null
-            readonly property string path: logo ? Qt.resolvedUrl("../../assets/" + logo) : entry && entry.icon ? NotifAdapters.iconSource(entry.icon) : ""
+            readonly property string path: logo ? Theme.mark(Qt.resolvedUrl("../../assets/" + logo)) : entry && entry.icon ? NotifAdapters.iconSource(entry.icon) : ""
             IconImage { anchors.fill: parent; visible: parent.path !== ""; source: parent.path; asynchronous: true }
             Ui.MarkTile {
                 readonly property string sign: row.info ? R.sign(row.info) : ""
@@ -151,60 +158,63 @@ Item {
         sub: row.words
         subColor: row.warns ? Theme.orange : Theme.textTertiary
         forceStacked: false
-        trail: Item {
-            width: row.panel.stacked ? Math.max(nums.width, side.width) : side.width + (side.width > 0 ? Theme.s2 : 0) + nums.width
-            height: row.panel.stacked ? nums.height + Theme.s1 + Theme.sp(28) : Theme.sp(28)
-            Row {
-                id: side
-                x: row.panel.stacked ? parent.width - width : 0
-                y: row.panel.stacked ? parent.height - Theme.sp(28) : 0
-                height: Theme.sp(28)
-                spacing: Theme.s2
-                Loader {
-                    id: button
-                    readonly property bool wanted: row.next.act !== "" && (row.lit || row.open || row.warns || activeFocus)
-                    readonly property bool runningStep: true
-                    visible: wanted
-                    active: wanted
-                    focus: true
-                    sourceComponent: row.next.act === "force" ? holdFace : pressFace
-                }
-                RunningPort {
-                    visible: !!row.info && row.info.ports.length > 0 && !row.warns
-                    anchors.verticalCenter: parent.verticalCenter
-                    ports: row.info ? row.info.ports : []
-                    spelled: row.panel.ports
-                    slot: row.panel.portW
-                }
+        trail: Item { width: row.panel.stacked ? 0 : tail.width; height: Theme.sp(28) }
+    }
+    Item {
+        id: tail
+        visible: !row.heading
+        anchors { right: parent.right; rightMargin: Theme.rowInset }
+        y: row.panel.stacked ? line.height - Theme.s1 : (line.height - height) / 2
+        width: side.width + (side.width > 0 ? Theme.s2 : 0) + nums.width
+        height: Theme.sp(28)
+        Row {
+            id: side
+            height: parent.height
+            spacing: Theme.s2
+            Loader {
+                id: button
+                readonly property bool wanted: row.next.act !== "" && (row.lit || row.open || row.warns || activeFocus)
+                readonly property bool runningStep: true
+                visible: wanted
+                active: wanted
+                focus: true
+                sourceComponent: row.next.act === "force" ? holdFace : pressFace
             }
-            Row {
-                id: nums
-                anchors.right: parent.right
-                height: Theme.sp(row.panel.stacked ? 20 : 28)
-                spacing: Theme.s2
-                Label {
-                    visible: !row.panel.ports && !row.warns
-                    width: row.panel.cpuW; horizontalAlignment: Text.AlignRight
-                    anchors.verticalCenter: parent.verticalCenter
-                    readonly property string heat: row.info ? R.tone(row.info.cpu, Running.cpus) : ""
-                    text: row.info ? R.cpuText(row.info.cpu, Running.cpus) : ""
-                    size: Theme.tSub; weight: Theme.wMedium; tabular: true
-                    color: heat === "red" ? Theme.red : heat === "orange" ? Theme.orange : Theme.textPrimary
-                }
-                Label {
-                    visible: !row.panel.ports && !row.warns
-                    width: row.panel.memW; horizontalAlignment: Text.AlignRight
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: row.info ? R.memText(R.footprint(row.info)) : ""
-                    size: Theme.tSub; tabular: true; color: Theme.textSecondary
-                }
-                Icon {
-                    width: row.panel.caretW
-                    anchors.verticalCenter: parent.verticalCenter
-                    name: row.open ? "caret-down" : "caret-right"
-                    size: Theme.sp(Theme.tCaption)
-                    color: Theme.textTertiary
-                }
+            RunningPort {
+                visible: !!row.info && row.info.ports.length > 0 && !row.warns && (row.panel.ports || !row.panel.tight || !button.wanted)
+                anchors.verticalCenter: parent.verticalCenter
+                ports: row.info ? row.info.ports : []
+                spelled: row.panel.ports && (!row.panel.tight || !button.wanted)
+                slot: row.panel.portW
+            }
+        }
+        Row {
+            id: nums
+            anchors.right: parent.right
+            height: parent.height
+            spacing: Theme.s2
+            Label {
+                visible: !row.panel.ports && !row.warns
+                width: row.panel.cpuW; horizontalAlignment: Text.AlignRight
+                anchors.verticalCenter: parent.verticalCenter
+                readonly property string heat: row.info ? R.tone(row.info.cpu, Running.cpus) : ""
+                text: row.info ? R.cpuText(row.info.cpu, Running.cpus) : ""
+                size: Theme.tSub; weight: Theme.wMedium; tabular: true
+                color: heat === "red" ? Theme.red : heat === "orange" ? Theme.orange : Theme.textPrimary
+            }
+            Label {
+                visible: !row.panel.ports && !row.warns
+                width: row.panel.memW; horizontalAlignment: Text.AlignRight
+                anchors.verticalCenter: parent.verticalCenter
+                text: row.info ? R.memText(R.footprint(row.info)) : ""
+                size: Theme.tSub; tabular: true; color: Theme.textSecondary
+            }
+            Icon {
+                width: row.panel.caretW
+                anchors.verticalCenter: parent.verticalCenter
+                name: row.open ? "caret-down" : "caret-right"
+                size: Theme.sp(Theme.tCaption)
+                color: Theme.textTertiary
             }
         }
     }

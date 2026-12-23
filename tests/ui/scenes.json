@@ -15594,6 +15594,7 @@
       {"key": "system:nm", "kind": "unit", "section": "system", "label": "NetworkManager", "about": "Network Manager", "cpu": 0.0, "mem": 14000000, "procs": 1, "age": 7200, "guard": "no", "why": "root", "pid": 4128, "start": 1000, "main": "networkmanager", "children": [{"pid": 4128, "comm": "networkmanager", "cpu": 0.0, "mem": 14000000}]}
     ]}]]
    ],
+   "size": [640, 600],
    "open": ["aimList", ["app-t3.scope", "stop"]]
   },
   {

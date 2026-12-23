@@ -11,7 +11,7 @@ Item {
     required property var info
     required property string key
     required property Item panel
-    readonly property real textX: Theme.rowInset + Theme.rowMark + Theme.rowGap
+    readonly property real textX: Theme.rowInset + panel.markW + Theme.rowGap
     readonly property var listed: R.portsShown(info ? info.ports : [])
     readonly property var kids: info ? info.children : []
     readonly property int unseen: info ? info.procs - kids.length : 0
@@ -58,7 +58,7 @@ Item {
                 }
                 Label {
                     anchors { left: number.right; right: acts.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
-                    text: line.port.reach === "all" ? "Whole network: other devices can connect" : line.wide ? "Other devices can connect at " + line.port.host : "Only this computer"
+                    text: detail.panel.stacked ? R.reachText(line.port) : line.port.reach === "all" ? "Whole network: other devices can connect" : line.wide ? "Other devices can connect at " + line.port.host : "Only this computer"
                     elide: Text.ElideRight
                     size: Theme.tFootnote; color: line.wide ? Theme.orange : Theme.textTertiary
                 }
