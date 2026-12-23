@@ -86,7 +86,7 @@ def main():
     if args.only:
         phrases = [p for p in phrases if args.only in f"{p['cat']} {p['say']} {p['on']} {p.get('id', '')}"]
     jobs = max(1, min(args.jobs, len(phrases) // 8 or 1))
-    parts = [phrases[i::jobs] for i in range(jobs)]
+    parts = [sorted(phrases[i::jobs], key=lambda p: "lock" in p["want"].get("do", {}) or p["say"].startswith("lock")) for i in range(jobs)]
     with ThreadPoolExecutor(jobs) as pool:
         done = list(pool.map(lambda i: run(f"{args.id}{i}", parts[i], OLD if args.old else NEW), range(jobs)))
     order = {p.get("id", p["say"]) + p["on"]: i for i, p in enumerate(phrases)}

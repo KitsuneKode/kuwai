@@ -111,3 +111,21 @@ def test_only_kuus_own_session_may_ask_for_a_press(desk, who):
     with pytest.raises(act.ActError):
         run(ex, "app.press", who, window="focused", label="Run backup")
     assert not cat.principal_allowed(cat.BY_ID["app.press"], who)
+
+
+def test_a_button_that_is_only_marked_sensitive_can_be_pressed_and_a_greyed_one_cannot():
+    from types import SimpleNamespace
+    import kuwai_kuu_click as click
+
+    kinds = SimpleNamespace(**{n: n for n in ("ENABLED", "SENSITIVE", "SHOWING", "DEFUNCT", "EDITABLE")})
+    finder = SimpleNamespace(a=SimpleNamespace(StateType=kinds), local=lambda acc: [1, 1, 9, 9])
+
+    def usable(*states):
+        have = SimpleNamespace(contains=lambda k: k in states)
+        return click.Finder.usable(finder, SimpleNamespace(get_state_set=lambda: have))
+
+    assert usable("SENSITIVE", "SHOWING")
+    assert usable("ENABLED", "SENSITIVE", "SHOWING")
+    assert not usable("ENABLED", "SHOWING")
+    assert not usable("SENSITIVE")
+    assert not usable("SENSITIVE", "SHOWING", "DEFUNCT")

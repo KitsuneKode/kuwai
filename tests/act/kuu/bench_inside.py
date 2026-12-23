@@ -366,6 +366,8 @@ def main():
         rows, first = kuu.say(row["say"])
         halfway = "mid" not in row or all(fits(desk.state().get(k), v) for k, v in row["mid"].items())
         for more in row.get("then", []):
+            if more == "@yes" and not (rows and rows[-1]["event"] == "approval"):
+                break
             try:
                 more_rows, _ = kuu.say(more)
             except BrokenPipeError:

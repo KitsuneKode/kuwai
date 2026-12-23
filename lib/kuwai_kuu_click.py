@@ -45,7 +45,7 @@ class Finder(access.Probe):
     def usable(self, acc):
         state = acc.get_state_set()
         kind = self.a.StateType
-        return (all(state.contains(getattr(kind, n)) for n in ("ENABLED", "SENSITIVE", "SHOWING"))
+        return (all(state.contains(getattr(kind, n)) for n in ("SENSITIVE", "SHOWING"))
                 and not state.contains(kind.DEFUNCT) and not state.contains(kind.EDITABLE) and bool(self.local(acc)))
 
     def resolve(self):
