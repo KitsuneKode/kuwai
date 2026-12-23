@@ -43,18 +43,18 @@ bun test                                           # shell logic (bunfig.toml sc
 for t in tests/hypr/test_*.lua; do lua "$t"; done  # Hyprland config logic
 bin/kuwai-tokens --check                            # literals never go up
 bin/kuwai-comments --check                          # comments never go up (docs/decisions/ADR-010-comment-ban-and-ratchet.md)
+bunx -p typescript tsc -p tsconfig.check.json       # types of the shell's .mjs files
+bin/kuwai-brand --check                             # kuwai's own name and marks
 bin/kuwai-omarchy-ratchet --check                   # Omarchy is named only in its adapter (docs/OMARCHY.md)
 bin/kuwai-check                                     # the running shell: load, orphans, idle, memory, CPU, compile
 bin/kuwai-rehearse --changed --gate                 # the scenes your change can move, pictured and judged (then open the sheet)
 ```
 
 A job runs `bin/kuwai-rehearse --changed` or prefix filters (`bin/kuwai-rehearse
-usage calendar`), never the full gate; the coordinator runs the full gate
-(`bin/kuwai-rehearse --gate`) once per landing. One rehearsal runs on the
-machine at a time: a run takes a slot (`full` or `targeted`, one each) and
-waits, saying who holds it, when its pool is full (`--no-wait` exits 75
-instead). Check `pgrep -af kuwai-rehearse` before you start one, give it its
-own TMPDIR and `--out`, and never stop another agent's run.
+usage calendar`), never the full gate; the coordinator runs that (`--gate`) once
+per landing. Runs share two slots (one `full`, one `targeted`); a run waits for
+its slot and says who holds it (`--no-wait` exits 75). Look first (`pgrep -af
+kuwai-rehearse`), give yours its own TMPDIR and `--out`, never stop another's.
 
 ## Rules that came from real failures
 
@@ -79,15 +79,18 @@ own TMPDIR and `--out`, and never stop another agent's run.
 - A length that holds text is `Theme.sp(n)` (it grows with Text size); a
   message never names a helper, an exit status or a path.
 - Commit only when asked; the stable channel moves only with `bin/kuwai promote`.
-- Five agents each ran the full rehearsal at once (2026-12-03): eight minutes
-  apiece, load 10–20, a slow desktop and agent providers failing their health
-  probe. Hence the slots and `--changed` above; a rehearsal and everything it
-  starts run at nice 10 in the idle I/O class.
+- Concurrent full rehearsals overload the machine and make agent providers fail
+  their health probe, so respect the slots and `--changed` above. A rehearsal and
+  everything it starts run at nice 10 in the idle I/O class.
 - Never delete run folders by glob in a shared temporary folder (`rm -rf
   ~/.cache/kw/tmp/kuwai-rehearsal-*`): other sessions' live runs are in it, and
   theirs crash with a missing `runtime.log`. Give a run its own TMPDIR or
   `--out` and remove only that; finished runs are reaped by
   `lib/kuwai_leftovers.py`, which never touches a folder whose owner lives.
+- An agent's own settings (hooks, MCP) change only when the owner asks, with
+  `kuwai agents connect NAME` or `kuwai mcp install NAME`; a test uses a
+  throwaway home and unsets `XDG_DATA_HOME`, or it runs the installed helpers
+  instead of your tree's (2026-12-23). `tests/agent/test_agent_hooks.py`.
 - Tests never reach the live session: `tests/conftest.py` gives each run its
   own runtime folder and dead bus addresses, and stops the run if `systemctl
   --user` or a bus still answers. Fake every session helper a test runs, and
