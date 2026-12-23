@@ -15,10 +15,39 @@ import qs.config
 import qs.components
 import qs.services
 import "../../services/notifPrivacy.mjs" as Privacy
+import "lockKeys.mjs" as LockKeys
 
 Column {
     id: stack
     signal tapped(var item)
+    signal ended()
+    property string last: ""
+    readonly property int count: list.count
+    readonly property int stop: { for (let i = 0; i < shownGroups.length; i++) if (shownGroups[i].k === last) return i; return 0; }
+    function focusAt(i) {
+        const card = list.itemAtIndex(i < 0 ? list.count - 1 : i);
+        if (card) card.button.forceActiveFocus(Qt.TabFocusReason);
+    }
+    function step(e, at) {
+        const to = LockKeys.down(e, at, list.count);
+        if (to === null) return;
+        e.accepted = true;
+        if (to === "leave") ended();
+        else focusAt(to);
+    }
+    function handOn(want) {
+        const keys = [];
+        let held = -1;
+        for (let i = 0; i < list.count; i++) {
+            const card = list.itemAtIndex(i);
+            keys.push(card ? card.k : "");
+            if (card && card.button.activeFocus) held = i;
+        }
+        if (held < 0) return;
+        const to = LockKeys.heir(keys, held, want);
+        if (to < 0) ended();
+        else if (to !== held) focusAt(to);
+    }
     property real plate: 0
     spacing: 8
     width: Theme.sp(430)
@@ -106,7 +135,9 @@ Column {
     ListModel { id: model }
     onShownGroupsChanged: Qt.callLater(stack.syncModel)
     function syncModel() {
+        if (!stack || !stack.handOn) return;
         const want = shownGroups.map(g => g.k);
+        handOn(want);
         for (let i = model.count - 1; i >= 0; i--)
             if (want.indexOf(model.get(i).k) < 0) model.remove(i);
         want.forEach((k, i) => {
@@ -145,6 +176,8 @@ Column {
         delegate: Item {
             id: card
             required property string k
+            required property int index
+            readonly property alias button: face
             readonly property var group: stack.byKey[k] || ({ item: ({}), count: 0 })
             readonly property var item: group.item
             readonly property bool loud: item.severity === "critical" || item.severity === "warning"
@@ -177,6 +210,8 @@ Column {
                 id: face
                 row: true
                 cornerRadius: faceBg.radius
+                tabStop: activeFocus || card.index === stack.stop
+                onActiveFocusChanged: if (activeFocus) stack.last = card.k
                 width: parent.width
                 height: Math.max(Theme.sp(64), Math.max(iconBox.height + 28, words.implicitHeight + 27))
 
@@ -300,7 +335,7 @@ Column {
                     if (e.key === Qt.Key_Delete) {
                         stack.clear(card.k);
                         e.accepted = true;
-                    }
+                    } else stack.step(e, card.index);
                 }
                 // Only what the lock screen already shows (its heading and line, never more).
                 Accessible.name: (card.item.app || "Notification") + ": " + stack.heading(card.item)

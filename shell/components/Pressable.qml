@@ -7,6 +7,7 @@ Item {
     signal keyPressed(var event)
     property bool row: false
     property bool handlePointer: true
+    property bool tabStop: true
     property string label: ""
     property real cornerRadius: Theme.r2
     property int cursorShape: Qt.PointingHandCursor
@@ -18,7 +19,7 @@ Item {
     scale: down ? downScale : 1
     Behavior on scale { NumberAnimation { duration: press.down ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
 
-    activeFocusOnTab: enabled
+    activeFocusOnTab: enabled && tabStop
     Keys.onPressed: e => {
         if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) {
             if (!e.isAutoRepeat) press.activate();

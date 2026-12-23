@@ -10,12 +10,16 @@ import Quickshell.Widgets
 import qs.config
 import qs.components
 import qs.services
+import "lockKeys.mjs" as LockKeys
 
 Item {
     id: media
     readonly property var player: Media.active && (Media.active.playbackState === MprisPlaybackState.Playing || Media.active.playbackState === MprisPlaybackState.Paused) ? Media.active : null
     property real plate: 0
     visible: player !== null
+    signal ended()
+    function focusAt(i) { transport.focusAt(i); }
+    onPlayerChanged: if (!player && transport.keyed) ended()
     width: Theme.sp(430); height: Math.max(76, words.implicitHeight + Theme.s5)
 
     PwObjectTracker { objects: media.visible && !Saver.screensOff && PwState.defaultSink ? [PwState.defaultSink] : [] }
@@ -78,13 +82,13 @@ Item {
     Item {
         id: trail
         anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
-        width: 104; height: 34
+        width: Theme.sp(104); height: Theme.sp(34)
         // Bars that follow what you hear; the controls when the pointer is here.
         Row {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             spacing: 3
-            opacity: over.hovered ? 0 : 1
+            opacity: over.hovered || transport.keyed ? 0 : 1
             Behavior on opacity { NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
             Repeater {
                 model: 4
@@ -107,12 +111,18 @@ Item {
             spacing: 2
             // Shown for the pointer, and for the keyboard while Tab is on one of them.
             property bool keyed: false
+            property int last: 1
+            readonly property var able: { const p = media.player; return [!!p && p.canGoPrevious, !!p && p.canTogglePlaying, !!p && p.canGoNext]; }
+            readonly property int stop: LockKeys.stop(last, able, 1)
+            function focusAt(i) { const b = buttons.itemAt(i); if (b) b.forceActiveFocus(Qt.TabFocusReason); }
             opacity: over.hovered || keyed ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Theme.microMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
             Repeater {
+                id: buttons
                 model: ["previous", "toggle", "next"]
                 Rectangle {
                     id: b
+                    required property int index
                     required property string modelData
                     readonly property bool big: modelData === "toggle"
                     readonly property string g: modelData === "previous" ? "skip-back" : modelData === "next" ? "skip-forward" : media.player && media.player.isPlaying ? "pause" : "play"
@@ -124,17 +134,22 @@ Item {
                         else if (modelData === "next") p.next();
                         else p.togglePlaying();
                     }
-                    width: 34; height: 34; radius: 17
+                    width: Theme.sp(34); height: width; radius: width / 2
                     opacity: b.ok ? 1 : 0.35
                     color: bArea.containsMouse ? Theme.wash(4) : "transparent"
                     scale: bArea.pressed ? Theme.pressScaleSmall : 1
                     Behavior on scale { NumberAnimation { duration: bArea.pressed ? Theme.pressMs : Theme.pressReleaseMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
                     Icon { anchors.centerIn: parent; color: "white"; name: b.g; style: "fill"; size: Theme.sp(b.big ? 22 : 17) }
                     MouseArea { id: bArea; anchors.fill: parent; enabled: b.ok; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: b.press() }
-                    activeFocusOnTab: b.ok
-                    onActiveFocusChanged: transport.keyed = activeFocus
+                    activeFocusOnTab: activeFocus || b.ok && b.index === transport.stop
+                    onActiveFocusChanged: { transport.keyed = activeFocus; if (activeFocus) transport.last = index; }
+                    onOkChanged: if (!ok && activeFocus) transport.focusAt(transport.stop)
                     Keys.onPressed: e => {
-                        if (b.ok && (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) { b.press(); e.accepted = true; }
+                        if (b.ok && (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) { b.press(); e.accepted = true; return; }
+                        const to = LockKeys.across(e.key, b.index, transport.able);
+                        if (to < 0) return;
+                        transport.focusAt(to);
+                        e.accepted = true;
                     }
                     FocusRing {}
                     Accessible.role: Accessible.Button
