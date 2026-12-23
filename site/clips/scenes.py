@@ -23,6 +23,8 @@ def ask(s):
     tall = s.h > s.w
     writing = (s.w * 0.3, s.h * 0.3) if tall else (s.w * 0.2, s.h * 0.5)
     s.wallpaper("milky.jpg")
+    if tall:
+        s.key("SUPER+CTRL+ALT+L")
     s.window("paper", NOTES, title="notes", size=12)
     s.window("agent", title="claude", size=11)
     s.feed(CLAUDE)
@@ -176,4 +178,4 @@ def lock(s):
     time.sleep(0.3)
     s.key("Return")
     s.until("the desktop", lambda: s.ipc("lock", "state") == "unlocked")
-    time.sleep(1.8)
+    time.sleep(2.6)
