@@ -17,6 +17,7 @@ import Quickshell.Hyprland
 import qs.config
 import "screenDim.mjs" as ScreenDim
 import "displayRollback.mjs" as Rollback
+import "screenPlace.mjs" as Place
 import "displayPresets.mjs" as Presets
 
 Singleton {
@@ -384,6 +385,23 @@ Singleton {
         screenReread.restart();
         screenRereadLate.restart();
     }
+    property var meeting: null
+    function meetScreen(name, said, known) {
+        meeting = { name: name, title: said.title, detail: said.detail, known: known };
+        loadScreenConfigs();
+    }
+    function askPlace() {
+        const m = meeting;
+        if (!m) return;
+        meeting = null;
+        const row = screenConfigs.find(s => s.name === m.name);
+        if (!row || row.met || row.pending || screenConfigs.length < 2) return m.known();
+        Quickshell.execDetached([kuwaiBin, "screen", m.name, "met"]);
+        Moments.showCard(Place.card(m, choice => {
+            Moments.dropCardByKey("display:" + m.name);
+            applyScreenChange(m.name, "place", choice, "");
+        }), Place.ASK_MS);
+    }
     function setProfileUse(name, always) {
         Quickshell.execDetached([kuwaiBin, "screen", String(name), "icc", always ? "always" : "creator"]);
         screenReread.restart();
@@ -415,6 +433,7 @@ Singleton {
                 try { root.screenConfigs = i >= 0 ? JSON.parse(t.slice(i)) : []; } catch (e) { root.screenConfigs = []; }
                 root.screenConfigsRead = true;
                 root.observeRollback();
+                root.askPlace();
             }
         }
         onExited: root.screenConfigsRead = true

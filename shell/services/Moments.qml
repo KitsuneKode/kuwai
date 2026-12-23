@@ -625,10 +625,12 @@ Singleton {
             const t = root.displayTitle(name);
             const d = Object.assign({}, root.displays); d[name] = t.title; root.displays = d;
             if (!root.armed) return;
-            root.showCard({ key: "display:" + name, glyph: "monitor", image: "", title: t.title, state: "Connected",
-                            tone: Theme.green, detail: t.detail, battery: -1, gone: false, link: "",
-                            open: () => Notifs.toggleCenter("controls", "pointer", Screens.focusedName) }, 4000);
-            powerAfterDisplay.restart();
+            Display.meetScreen(name, t, () => {
+                root.showCard({ key: "display:" + name, glyph: "monitor", image: "", title: t.title, state: "Connected",
+                                tone: Theme.green, detail: t.detail, battery: -1, gone: false, link: "",
+                                open: () => Notifs.toggleCenter("controls", "pointer", Screens.focusedName) }, 4000);
+                powerAfterDisplay.restart();
+            });
         }
     }
     Timer {

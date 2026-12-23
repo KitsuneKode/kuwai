@@ -84,6 +84,7 @@
     "shell/services/dictationLive.mjs",
     "shell/services/dismiss.mjs",
     "shell/services/displayRollback.mjs",
+    "shell/services/screenPlace.mjs",
     "shell/services/diskHealth.mjs",
     "shell/services/dropShelf.mjs",
     "shell/services/faillock.mjs",

@@ -40,6 +40,7 @@ command goes to the shell half, bin/kuwai-ctl (channel, promote, bar, notifs, ti
   kuwai system [status|sync [--stable|--tag REF]]   unified status and single-prompt sync for root-owned pieces
   kuwai feature [NAME on|off]     list / switch what kuwai does on its own
   kuwai screen [NAME scale N|rate HZ|preview|reset]  a screen's scale and refresh rate (over monitors.lua)
+  kuwai screen NAME left|right|mirror|extend  which side of the others it sits on, or the same picture
   kuwai screen NAME icc always|creator      use its ICC in SDR presets except Game, or only in Accurate ones
   kuwai pointer SETTING VALUE     speed, accel, natural scrolling, tap, scroll speed, key repeat (kuwai pointer for the list)
   kuwai keyboard [LAYOUTS [VARIANTS]] [--switch alt-shift|caps|win-space|ctrl-shift|none]
@@ -381,10 +382,12 @@ cmd_screen() {
     [[ "$name" =~ ^[A-Za-z0-9_-]+$ ]] || { echo "kuwai screen: a screen's name, like DP-3 (kuwai screen list)" >&2; return 2; }
     case $field in
         scale|rate) [[ "$value" =~ ^[0-9]+(\.[0-9]+)?$ ]] || { echo "kuwai screen: $field takes a number" >&2; return 2; } ;;
-        reset|preview) value="" ;;
+        left|right|mirror|extend) value=$field field=place ;;
+        place) [[ "$value" =~ ^(left|right|mirror|extend)$ ]] || { echo "kuwai screen: place takes left, right, mirror or extend" >&2; return 2; } ;;
+        reset|preview|met) value="" ;;
         confirm|revert) [[ -z "$value" || "$value" =~ ^[1-9][0-9]*$ ]] || return 2 ;;
         icc) [[ "$value" =~ ^(always|creator)$ ]] || { echo "kuwai screen: icc takes always or creator" >&2; return 2; } ;;
-        *) echo "usage: kuwai screen NAME scale 1.5 | rate 144 | preview | reset | confirm | revert | icc always|creator   (kuwai screen list)" >&2; return 2 ;;
+        *) echo "usage: kuwai screen NAME scale 1.5 | rate 144 | left | right | mirror | extend | preview | reset | confirm | revert | icc always|creator   (kuwai screen list)" >&2; return 2 ;;
     esac
     live || { echo "kuwai screen: needs the running session" >&2; return 1; }
     lua "return kuwai.screen('$name', '$field', '$value')"; echo

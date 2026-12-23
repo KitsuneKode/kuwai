@@ -92,6 +92,12 @@ function D.override(spec, m, key_override)
 	if rate and w then
 		spec.mode = ("%sx%s@%s"):format(w, h, K.state[k .. ".rate"])
 	end
+	local place = K.state[k .. ".place"] or ""
+	if place == "left" or place == "right" then
+		spec.position, spec.mirror = "auto-" .. place, nil
+	elseif place:find("^mirror:") then
+		spec.mirror = place:sub(8)
+	end
 	return spec
 end
 _G.__kuwai_raw_monitor = _G.__kuwai_raw_monitor or hl.monitor
@@ -766,10 +772,52 @@ end)
 
 kuwai.display_module = D
 
-local function screen_named(name)
+local function screens()
+	local out, seen = {}, {}
 	for _, m in ipairs(hl.get_monitors() or {}) do
+		out[#out + 1], seen[m.name] = m, true
+	end
+	for _, m in ipairs(hl.get_monitors({ all = true }) or {}) do
+		if m.is_mirror and not seen[m.name] then
+			out[#out + 1] = m
+		end
+	end
+	return out
+end
+
+local function screen_named(name)
+	for _, m in ipairs(screens()) do
 		if m.name == name then
 			return m
+		end
+	end
+end
+
+local function mirror_source(m)
+	local first
+	for _, x in ipairs(hl.get_monitors() or {}) do
+		if x.name ~= m.name and not x.is_mirror and in_use(x) then
+			if internal(x) then
+				return x.name
+			end
+			first = first or x.name
+		end
+	end
+	return first
+end
+
+local CHOICES = { "scale", "rate", "place" }
+local function choices(k)
+	local out = {}
+	for _, field in ipairs(CHOICES) do
+		out[field] = K.state[k .. "." .. field]
+	end
+	return out
+end
+local function choose(k, picked)
+	for _, field in ipairs(CHOICES) do
+		if K.state[k .. "." .. field] ~= picked[field] then
+			K.set_state(k .. "." .. field, picked[field])
 		end
 	end
 end
@@ -801,7 +849,7 @@ local function save_rollback(k, snap)
 		K.set_state(k .. ".rollback", nil)
 		return
 	end
-	K.set_state(k .. ".rollback", (snap.scale or "") .. "|" .. (snap.rate or ""))
+	K.set_state(k .. ".rollback", (snap.scale or "") .. "|" .. (snap.rate or "") .. "|" .. (snap.place or ""))
 end
 
 local function recover_pending_rollbacks()
@@ -813,9 +861,8 @@ local function recover_pending_rollbacks()
 		end
 	end
 	for base, sv in pairs(to_recover) do
-		local sc, rt = sv:match("^([^|]*)|(.*)$")
-		K.set_state(base .. ".scale", sc ~= "" and sc or nil)
-		K.set_state(base .. ".rate", rt ~= "" and rt or nil)
+		local sc, rt, at = sv:match("^([^|]*)|([^|]*)|?(.*)$")
+		choose(base, { scale = sc ~= "" and sc or nil, rate = rt ~= "" and rt or nil, place = at ~= "" and at or nil })
 		K.set_state(base .. ".rollback", nil)
 	end
 end
@@ -823,8 +870,7 @@ end
 recover_pending_rollbacks()
 
 local function discard_preview(k, snap)
-	K.set_state(k .. ".scale", snap.scale)
-	K.set_state(k .. ".rate", snap.rate)
+	choose(k, snap)
 	pending_snapshots[k] = nil
 	save_rollback(k, nil)
 end
@@ -867,22 +913,19 @@ function kuwai.screen(name, field, value)
 	end
 	local mons = hl.get_monitors() or {}
 	local k = screen_key(m, rule_for(m), mons)
-	local prev_scale = K.state[k .. ".scale"]
-	local prev_rate = K.state[k .. ".rate"]
+	local before = choices(k)
 	local current = pending_snapshots[k]
-	local function preview_mode(scale, rate)
+	local function preview_mode(wanted)
 		if type(hl.timer) ~= "function" then return "preview timer unavailable" end
 		pending_gen = pending_gen + 1
 		if not current then
-			pending_snapshots[k] = { scale = prev_scale, rate = prev_rate, gen = pending_gen }
+			pending_snapshots[k] = { scale = before.scale, rate = before.rate, place = before.place, gen = pending_gen }
 			save_rollback(k, pending_snapshots[k])
 		end
-		K.set_state(k .. ".scale", scale)
-		K.set_state(k .. ".rate", rate)
+		choose(k, wanted)
 		local ok, applied = apply_override(m)
 		if not ok then
-			K.set_state(k .. ".scale", prev_scale)
-			K.set_state(k .. ".rate", prev_rate)
+			choose(k, before)
 			if not current then
 				pending_snapshots[k] = nil
 				save_rollback(k, nil)
@@ -909,24 +952,20 @@ function kuwai.screen(name, field, value)
 		if not snap then
 			return "no pending change on " .. name
 		end
-		K.set_state(k .. ".scale", snap.scale)
-		K.set_state(k .. ".rate", snap.rate)
+		choose(k, snap)
 		local ok, applied = apply_override(m)
 		if not ok then
-			K.set_state(k .. ".scale", prev_scale)
-			K.set_state(k .. ".rate", prev_rate)
+			choose(k, before)
 			return "couldn't revert " .. name
 		end
 		pending_snapshots[k] = nil
 		save_rollback(k, nil)
 		return name .. ": " .. tostring(applied.mode) .. " · scale " .. tostring(applied.scale)
 	elseif field == "reset" then
-		K.set_state(k .. ".scale", nil)
-		K.set_state(k .. ".rate", nil)
+		choose(k, {})
 		local ok, applied = apply_override(m)
 		if not ok then
-			K.set_state(k .. ".scale", prev_scale)
-			K.set_state(k .. ".rate", prev_rate)
+			choose(k, before)
 			return "couldn't apply it to " .. name
 		end
 		pending_snapshots[k] = nil
@@ -937,9 +976,26 @@ function kuwai.screen(name, field, value)
 		if not n or n < 0.5 or n > 3 then
 			return "scale takes 0.5 to 3"
 		end
-		return preview_mode(("%.12g"):format(n), prev_rate)
+		return preview_mode({ scale = ("%.12g"):format(n), rate = before.rate, place = before.place })
 	elseif field == "preview" then
-		return preview_mode(nil, nil)
+		return preview_mode({ place = before.place })
+	elseif field == "place" then
+		local place = (value == "left" or value == "right") and value or nil
+		if value == "mirror" then
+			local source = mirror_source(m)
+			if not source then
+				return "mirroring needs another screen"
+			end
+			place = "mirror:" .. source
+		elseif not place and value ~= "extend" then
+			return "place takes left, right, mirror or extend"
+		elseif not m.is_mirror and not mirror_source(m) then
+			return "a side needs another screen"
+		end
+		return preview_mode({ scale = before.scale, rate = before.rate, place = place })
+	elseif field == "met" then
+		K.set_state(k .. ".met", "1")
+		return name .. ": met"
 	elseif field == "rate" then
 		local n, matched = tonumber(value), nil
 		for _, am in ipairs(m.available_modes or {}) do
@@ -958,7 +1014,7 @@ function kuwai.screen(name, field, value)
 		local rate_str = math.abs(matched - math.floor(matched + 0.5)) < 0.01
 			and tostring(math.floor(matched + 0.5))
 			or (("%.2f"):format(matched):gsub("0+$", ""):gsub("%.$", ""))
-		return preview_mode(prev_scale, rate_str)
+		return preview_mode({ scale = before.scale, rate = rate_str, place = before.place })
 	elseif field == "icc" then
 		if value ~= "always" and value ~= "creator" then
 			return "icc takes always or creator"
@@ -973,15 +1029,16 @@ function kuwai.screen(name, field, value)
 		end
 		return name .. ": profile " .. (want and "in SDR presets except Game" or "in Accurate presets only")
 	else
-		return "usage: scale N | rate HZ | preview | reset | confirm | revert | icc always|creator"
+		return "usage: scale N | rate HZ | place left|right|mirror|extend | preview | reset | confirm | revert | icc always|creator"
 	end
 end
 
 function kuwai.screens_json()
 	local out = {}
 	local mons = hl.get_monitors() or {}
-	for _, m in ipairs(mons) do
-		local k = screen_key(m, rule_for(m), mons)
+	for _, m in ipairs(screens()) do
+		local ruled = rule_for(m)
+		local k = screen_key(m, ruled, mons)
 		local rates, seen = {}, {}
 		for _, am in ipairs(m.available_modes or {}) do
 			local hz = math.floor(am.refresh_rate + 0.5)
@@ -997,9 +1054,10 @@ function kuwai.screens_json()
 		end
 		local p = screen_profile(m, mons)
 		local snap = pending_snapshots[k]
-		out[#out + 1] = ('{"name":%s,"description":%s,"size":"%d × %d","rate":%d,"scale":%.12g,"rates":[%s],"changed":%s,"pending":%s,"changeId":"%d","deadline":%d,"profile":%s,"profileSelected":%s,"profileUse":%s,"hdr":%s,"hdrSupport":%s}'):format(
+		out[#out + 1] = ('{"name":%s,"description":%s,"size":"%d × %d","rate":%d,"scale":%.12g,"rates":[%s],"changed":%s,"place":%s,"met":%s,"pending":%s,"changeId":"%d","deadline":%d,"profile":%s,"profileSelected":%s,"profileUse":%s,"hdr":%s,"hdrSupport":%s}'):format(
 			K.json_str(m.name), K.json_str(m.description or ""), m.width or 0, m.height or 0, math.floor((m.refresh_rate or 0) + 0.5), m.scale or 1,
-			table.concat(rs, ","), tostring(K.state[k .. ".scale"] ~= nil or K.state[k .. ".rate"] ~= nil), tostring(snap ~= nil), snap and snap.gen or 0, snap and snap.deadline or 0,
+			table.concat(rs, ","), tostring(next(choices(k)) ~= nil), K.json_str((K.state[k .. ".place"] or "extend"):match("^%a+")),
+			tostring(ruled ~= nil or K.state[k .. ".met"] == "1"), tostring(snap ~= nil), snap and snap.gen or 0, snap and snap.deadline or 0,
 			tostring(p.found), tostring(p.selected), K.json_str(p.use), tostring(p.hdr), K.json_str(p.hdrSupport))
 	end
 	return "[" .. table.concat(out, ",") .. "]"
@@ -1010,7 +1068,7 @@ local function apply_saved_overrides(target)
 	for _, m in ipairs(mons) do
 		if not target or m.name == target then
 			local k = screen_key(m, rule_for(m), mons)
-			if K.state[k .. ".scale"] or K.state[k .. ".rate"] then
+			if next(choices(k)) then
 				apply_override(m)
 			elseif target and (D.current() ~= "everyday" or D.hdr_active() or D.icc_always(k)) then
 				apply_override(m, true)

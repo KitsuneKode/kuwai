@@ -145,7 +145,7 @@ local D9, K9 = fresh()
 K9.state["screen.dp-3.scale"] = "1.25"
 timers = {}
 assert(kuwai.screen("DP-3", "scale", "1.75"):find("scale 1.75"))
-assert(K9.state["screen.dp-3.rollback"] == "1.25|", "unconfirmed change persists rollback sentinel")
+assert(K9.state["screen.dp-3.rollback"] == "1.25||", "unconfirmed change persists rollback sentinel")
 assert(#timers == 1, "compositor watchdog timer armed")
 timers[1]()
 assert(K9.state["screen.dp-3.scale"] == "1.25" and K9.state["screen.dp-3.rollback"] == nil, "compositor watchdog reverts without shell")
@@ -203,3 +203,29 @@ expire()
 assert(scales["DP-5"] == 1, "a newly shared rule must restore the visible output after expiry")
 
 print("display settings pass")
+
+local _, K12 = fresh()
+local TV = { name = "HDMI-A-1", description = "TV", refresh_rate = 60, scale = 1, x = 5120, y = 0, width = 1920, height = 1080, available_modes = { { width = 1920, height = 1080, refresh_rate = 60 } } }
+local live, all = { DP3, EDP, TV }, { DP3, EDP, TV }
+hl.get_monitors = function(o) return o and o.all and all or live end
+timers = {}
+assert(kuwai.screens_json():find('"name":"HDMI%-A%-1".-"place":"extend","met":false'), "a screen nobody chose for is new")
+assert(kuwai.screens_json():find('"name":"DP%-3".-"met":true'), "one with its own rule is not")
+assert(kuwai.screen("HDMI-A-1", "place", "above"):find("^place takes"), "an unknown side is refused")
+assert(kuwai.screen("HDMI-A-1", "place", "mirror"):find("HDMI"), "mirror applies")
+assert(K12.state["screen.hdmi-a-1.place"] == "mirror:eDP-1", "a mirror shows the built-in screen")
+live, TV.is_mirror = { DP3, EDP }, true
+assert(kuwai.screens_json():find('"name":"HDMI%-A%-1".-"place":"mirror".-"pending":true'), "a mirroring screen is still listed, waiting for an answer")
+timers[#timers]()
+assert(K12.state["screen.hdmi-a-1.place"] == nil, "unanswered, the mirror goes back by itself")
+live, TV.is_mirror = all, false
+assert(kuwai.screen("HDMI-A-1", "place", "left"):find("HDMI"))
+kuwai.screen("HDMI-A-1", "confirm")
+assert(K12.state["screen.hdmi-a-1.place"] == "left", "a kept side is remembered")
+local spec = kuwai.display_module.override({ output = "HDMI-A-1", mode = "1920x1080@60", position = "5120x0" })
+assert(spec.position == "auto-left" and spec.mirror == nil, "and used the next time it is plugged in")
+kuwai.screen("HDMI-A-1", "met")
+assert(kuwai.screens_json():find('"name":"HDMI%-A%-1".-"met":true'), "asked once")
+live, all = { TV }, { TV }
+assert(kuwai.screen("HDMI-A-1", "place", "mirror"):find("needs another screen"))
+print("ok screen places")
