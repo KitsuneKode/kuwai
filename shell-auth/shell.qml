@@ -778,6 +778,7 @@ ShellRoot {
                         }
                         tone: root.lockLeft > 0 || root.wrong ? "error" : root.left === 1 ? "warn" : ""
                         actionId: root.actionId
+                        message: root.message
                         busy: root.busy
                         canSubmit: !!field.text && !root.busy && root.lockLeft === 0 && !root.lockedPermanent
                         onCancelled: root.cancel()

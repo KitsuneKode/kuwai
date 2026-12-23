@@ -91124,6 +91124,9 @@
     "tone": "error"
    }
   },
+  {"id": "auth/program", "name": "", "panel": "../../../shell-auth/components/AuthFoot", "kind": "typical", "props": {"actionId": "org.freedesktop.policykit.exec", "message": "Authentication is needed to run `/usr/bin/pacman -Syu' as the super user", "padding": 20, "canSubmit": true, "note": "3 tries left \u00b7 cancelling counts as one"}},
+  {"id": "auth/details", "name": "", "panel": "../../../shell-auth/components/AuthFoot", "kind": "typical", "props": {"actionId": "org.freedesktop.systemd1.manage-units", "details": true, "padding": 20, "canSubmit": true, "note": "3 tries left \u00b7 cancelling counts as one"}},
+  {"id": "auth/unknown", "name": "", "panel": "../../../shell-auth/components/AuthFoot", "kind": "worst", "props": {"actionId": "com.example.Photobooth.calibrate-camera", "details": true, "padding": 20, "canSubmit": true, "note": "3 tries left \u00b7 cancelling counts as one"}},
   {
    "id": "auth/checking",
    "name": "",
