@@ -161,3 +161,70 @@ def test_integral_json_floats_are_valid_and_preserved_by_migration(store):
     result=run('set','showSeconds','true')
     assert result.returncode==0,result.stderr
     assert json.loads(path.read_text())['idleLockAc']==600
+
+
+def test_disk_full_during_flush_preserves_previous_settings(store, monkeypatch):
+    import errno
+    import runpy
+    path, _, _ = store
+    mod = runpy.run_path(str(ROOT / "bin/kuwai-settings"))
+    before = path.read_bytes()
+
+    def no_room(fd):
+        raise OSError(errno.ENOSPC, "disk full")
+
+    monkeypatch.setattr(os, "fsync", no_room)
+    with pytest.raises(OSError) as failure:
+        mod["atomic_write"](path, b'{}', before)
+    assert failure.value.errno == errno.ENOSPC
+    assert path.read_bytes() == before and not list(path.parent.glob("*.tmp"))
+
+
+@pytest.mark.parametrize("case", ["ok", "broken", "empty", "future", "newer", "unavailable", "other", "failed"])
+def test_restart_recovers_without_losing_the_bad_file(tmp_path, case):
+    import shutil
+    root = tmp_path / "kuwai"
+    cfg = tmp_path / "config/kuwai"
+    for d in (root / "bin", root / "lib", root / "shell/config", cfg):
+        d.mkdir(parents=True)
+    for f in ("bin/kuwai-ctl", "bin/kuwai-settings", "lib/hyde.sh", "shell/config/settings-schema.json"):
+        shutil.copy2(ROOT / f, root / f)
+    for name, body in {
+        "kuwai-shell": 'echo start >> "$HOME/calls"; exit ' + ("1" if case == "failed" else "0"),
+        "kuwai-notify": "exit 1" if case == "unavailable" else 'echo "$*" >> "$HOME/messages"',
+        "hyprctl": 'echo "$*" >> "$HOME/messages"',
+        "busctl": 'echo "u 1234"' if case != "unavailable" else "exit 1",
+        "systemctl": "echo 6789" if case == "other" else "echo 1234",
+    }.items():
+        tool = root / "bin" / name
+        tool.write_text("#!/bin/sh\n" + body + "\n")
+        tool.chmod(0o700)
+    env = {"HOME": str(tmp_path), "XDG_CONFIG_HOME": str(cfg.parent), "KUWAI_NO_GREETER_SYNC": "1",
+           "PATH": f"{root}/bin:/usr/bin:/bin", "XDG_RUNTIME_DIR": str(tmp_path)}
+    path = cfg / "settings.json"
+    if case != "empty":
+        subprocess.run([root / "bin/kuwai-settings", "set", "clock24", "false"], env=env, check=True, capture_output=True)
+    if case in ("broken", "empty"):
+        path.write_bytes(b'{"clock24":')
+    if case == "future":
+        path.write_text('{"_schemaVersion":99,"clock24":true}')
+    if case == "newer":
+        path.write_text('{"_schemaVersion":1,"custom":1.234567890123456789}')
+    before = path.read_bytes()
+    result = subprocess.run([root / "bin/kuwai-ctl", "restart"], env=env, capture_output=True, timeout=8)
+    assert (result.returncode == 0) == (case != "failed")
+    assert (tmp_path / "calls").read_text().splitlines() == ["start"]
+    if case in ("broken", "empty"):
+        saved, = cfg.glob("settings.damaged-*.json")
+        assert saved.read_bytes() == before and saved.stat().st_mode & 0o777 == 0o600
+        assert json.loads(path.read_bytes()).get("clock24", True) == (case == "empty")
+    else:
+        assert path.read_bytes() == before
+    if case == "failed":
+        assert not (tmp_path / "messages").exists()
+        return
+    message, = (tmp_path / "messages").read_text().splitlines()
+    assert message.startswith("notify ") == (case == "unavailable")
+    hint = {"broken": "restored", "empty": "defaults", "future": "unchanged", "newer": "unchanged",
+            "unavailable": "unavailable", "other": "another app"}.get(case, "back")
+    assert hint in message.lower() and str(tmp_path) not in message

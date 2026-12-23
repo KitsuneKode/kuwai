@@ -717,7 +717,26 @@ PY
     migrations)    shift; exec "$KUWAI/bin/kuwai-migrations" "$@" ;;
     doctor)        shift; exec "$KUWAI/bin/kuwai-doctor" "$@" ;;
     suite)         shift; exec "$KUWAI/bin/kuwai-suite" "$@" ;;
-    start|restart) exec "$KUWAI/bin/kuwai-shell" ;;
+    start) exec "$KUWAI/bin/kuwai-shell" ;;
+    restart)
+        repair=$(timeout -k 1 4 "$KUWAI/bin/kuwai-settings" recover 2>/dev/null) || repair=unchanged
+        "$KUWAI/bin/kuwai-shell" || exit $?
+        case $repair in
+            restored) message="Your last saved settings were restored. The damaged copy was kept." ;;
+            defaults) message="Using defaults. The damaged settings were kept." ;;
+            unchanged) message="Settings were left unchanged because they couldn't be read." ;;
+            *) message="" ;;
+        esac
+        main=$(timeout 1 systemctl --user show -p MainPID --value kuwai-shell.service 2>/dev/null)
+        owner=$(timeout 1 busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus GetConnectionUnixProcessID s org.freedesktop.Notifications 2>/dev/null | awk '{print $2}')
+        if [ -z "$owner" ]; then
+            message="${message:+$message }Notifications are unavailable."
+        elif [[ "$main" =~ ^[1-9][0-9]*$ ]] && [ "$owner" != "$main" ]; then
+            message="${message:+$message }Notifications are going to another app."
+        fi
+        timeout 2 "$KUWAI/bin/kuwai-notify" -t "The island is back" "$message" >/dev/null 2>&1 ||
+            timeout 2 hyprctl notify -1 5000 0 "The island is back. $message" >/dev/null 2>&1 || true
+        ;;
     stop)          systemctl --user stop kuwai-shell.service kuwai-shell-broken.service 2>/dev/null
                    for pid in $(qs list -p "$SHELL_DIR" --json 2>/dev/null | jq -r ".[].pid"); do kill -9 "$pid"; done ;;
     status)        exec systemctl --user status kuwai-shell.service --no-pager ;;
