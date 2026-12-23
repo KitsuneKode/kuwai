@@ -475,6 +475,16 @@ def gh_reply(notify, repo, number, tid, text):
 LOOK_S = 120
 
 
+def gh_signed_in():
+    """Whether gh has a login, read from its own store: `gh auth status` asks GitHub, so a
+    session that starts before the network would be told nobody is signed in."""
+    try:
+        return subprocess.run(["gh", "auth", "token"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL, timeout=60).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
 def github(notify):
     g = state.setdefault("github", {})
     first = "seen" not in g
@@ -964,7 +974,7 @@ def main():
     if cmd == "status":
         return status()
     notify = Notifier()
-    if subprocess.run(["gh", "auth", "status"], capture_output=True).returncode == 0:
+    if gh_signed_in():
         threading.Thread(target=github, args=(notify,), daemon=True).start()
     else:
         log("github: gh isn't signed in (gh auth login); skipping")

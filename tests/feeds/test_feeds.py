@@ -446,3 +446,13 @@ def test_your_login_is_asked_again_after_a_drop(rf, dialled, monkeypatch):
     rf._me_again[0] = 0.0
     replies.append((0, "Ada\n", ""))
     assert rf.me() == "ada"
+
+
+def test_a_login_without_network_still_counts_as_signed_in(rf, tmp_path, monkeypatch):
+    fake = tmp_path / "gh"
+    fake.write_text('#!/bin/sh\n[ "$2" = token ] && { echo secret; exit 0; }\nexit 1\n')
+    fake.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}:/usr/bin:/bin")
+    assert rf.gh_signed_in() is True
+    fake.write_text("#!/bin/sh\nexit 1\n")
+    assert rf.gh_signed_in() is False
