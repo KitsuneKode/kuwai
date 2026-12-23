@@ -146,12 +146,14 @@ Item {
     opacity: fade * swipeFade
 
     property bool takenOver: false
-    function snapshot() { return { y: place.value, vy: place.velocity, h: tall.value, vh: tall.velocity, fade: fade }; }
+    property real born: 0
+    function snapshot() { return { y: place.value, vy: place.velocity, h: tall.value, vh: tall.velocity, fade: fade, born: born }; }
 
     onNaturalHeightChanged: item.cardHeight = naturalHeight
     Component.onCompleted: {
         item.cardHeight = naturalHeight;
         item.face = card;
+        born = Date.now();
         if (index >= 0) { lastIndex = index; lastY = liveY; }
         wasBehind = behind;
         depth.settle();
@@ -163,7 +165,7 @@ Item {
             takenOver = true;
             fade = from.fade;
             takenOver = false;
-            said.restart();
+            if (Date.now() - from.born > Theme.toastGuardMs) said.restart();
         } else {
             tall.settle();
             place.settle();
