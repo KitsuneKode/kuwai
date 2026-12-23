@@ -103,12 +103,13 @@ def read_card(path, out, lib=None, opener=os.open, closer=os.close):
                 val = props.contents.prop_values[j]
                 lib.drmModeFreeProperty(p)
                 if pname == "Colorspace":
-                    cs, has = int(val), True
+                    cs = int(val)
                 elif pname == "HDR_OUTPUT_METADATA":
-                    has = True
+                    has = not val
                     if val:
                         b = lib.drmModeGetPropertyBlob(fd, ctypes.c_uint32(val))
                         if b and b.contents.length >= 6:
+                            has = True
                             raw = ctypes.string_at(b.contents.data, b.contents.length)
                             eotf = raw[4]
                             info["eotf"] = EOTF.get(eotf, str(eotf))

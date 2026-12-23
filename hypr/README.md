@@ -35,7 +35,8 @@ hypr/kuwai/core.lua            K: paths, file probes, binds (K.bind/K.bind_hold/
            startup.lua         session services, the shell, clipboard, tray
            features.lua        switches for everything automatic (`kuwai feature`)
            workspaces.lua      per-screen workspaces, layout per workspace, console, minimize
-           automation.lua      screen-share privacy, battery/game modes, night light, hold-Super
+           automation.lua      screen-share privacy, battery mode, night light, hold-Super
+           game.lua            foreground game decisions and per-app preferences
            extras.lua          resize mode, place memory, smart PiP, focus sessions
            modes.lua           focus · default · glass · gaming · battery (applied last)
 hypr/templates/hyprland.lua    the entry file, for a fresh machine
@@ -47,7 +48,8 @@ bin/kuwai                      CLI: info, doctor, mode, motion, gpu, binds, keys
 | | |
 |---|---|
 | `kuwai doctor` | validates the config with Hyprland itself, checks the session, services and scripts |
-| `kuwai mode --pick` (Super+Shift+/) | focus / default / glass / gaming / battery; Super+Alt+G toggles gaming |
+| `kuwai mode --pick` (Super+Shift+/) | focus / default / glass / gaming / battery |
+| Super+G in a game, Super+Alt+G | Game bar, remember a game preference |
 | `kuwai feature [name on\|off]` | list / switch the automatic things (below) |
 | `kuwai binds [word]` | every bind, grouped like the Shortcuts panel (Super+/) |
 | `kuwai gpu auto\|nvidia\|intel` | renderer at the next login |
@@ -69,7 +71,7 @@ Rules: `kuwai.K.rules.rule({ name = …, match = { class = "^(app)$" }, float = 
 | `minimize` | tuck a window away / bring the last one back | Super+O, Super+Shift+O |
 | `screenshare_privacy` | while sharing: DND on, notifications and private apps (password managers, chats) drawn black | — |
 | `auto_battery` | unplugged → battery mode, plugged in → the mode you had | — |
-| `auto_game` | a fullscreen game turns blur/shadows/animations off, live | — |
+| `auto_game` | [foreground game mode](../docs/manual/games.md) | — |
 | `night_light` | warm screens sunset→sunrise (K.night lat/lon in user.lua); the centre's Night Shift still works in between | — |
 | `persistent_size` | floating apps reopen at the size you left them | — |
 | `hold_super` | hold Super alone ~0.9 s → Shortcuts panel, kept after release (Esc or a tap of Super closes it; a shortcut pressed during the hold closes it as Super comes up) | Super (hold) |

@@ -42,8 +42,11 @@ function D.current()
 	return c
 end
 
+local preview
+if K.state.display_hdr_preview then K.set_state("display_hdr_preview", nil) end
+
 function D.hdr_choice()
-	return K.state["display_hdr"] == "on"
+	return preview ~= nil or K.state["display_hdr"] == "on"
 end
 
 function D.creative(preset)
@@ -282,23 +285,26 @@ function D.icc_wanted(m, k, preset, hdr_on)
 	end
 end
 
+local function hdr_support(m, r)
+	if r and (r.base.hdr == false or r.base.supports_hdr == -1) then return "disabled" end
+	local hdr, details = m.hdr, m.hardware_details
+	if type(details) == "table" and details.hdr ~= nil then hdr = details.hdr end
+	if hdr == false then return "unsupported" end
+	if hdr == true then return "supported" end
+	if r and (r.base.hdr == true or r.base.supports_hdr == 1 or (not internal(m) and r.base.max_luminance)) then
+		return "configured"
+	end
+	return "unknown"
+end
+
+local function hdr_id(m)
+	return key_of(m.name) .. "." .. icc_id(m)
+end
+
 local function hdr_capable(m, r)
-	if r then
-		if r.base.hdr == false then
-			return false
-		end
-		if r.base.hdr == true then
-			return true
-		end
-		return not internal(m) and r.base.max_luminance ~= nil
-	end
-	if type(m.hardware_details) == "table" and m.hardware_details.hdr ~= nil then
-		return m.hardware_details.hdr == true
-	end
-	if m.hdr ~= nil then
-		return m.hdr == true
-	end
-	return not internal(m)
+	local status = hdr_support(m, r)
+	local target = preview and preview.target or K.state.display_hdr_target
+	return (status == "supported" or status == "configured") and (not target or target == hdr_id(m))
 end
 
 local unruled = {}
@@ -413,7 +419,11 @@ local function compose_screen(m, r, mons, preset)
 	if cm ~= nil then
 		eff.cm = cm
 	end
-	if icc then
+	if hdr_on then
+		eff.icc = nil
+		eff.sdrbrightness = base.sdrbrightness or 1.0
+		eff.sdrsaturation = base.sdrsaturation or 1.0
+	elseif icc then
 		eff.icc = icc
 	end
 	return eff, base, shared, mode, cm, icc
@@ -568,6 +578,7 @@ local function screen_profile(m, mons)
 		selected = selected,
 		use = use,
 		hdr = hdr_on == true,
+		hdrSupport = hdr_support(m, r),
 	}
 end
 
@@ -589,29 +600,71 @@ function kuwai.display_profiles()
 	return table.concat(out, "\n")
 end
 
-function kuwai.display_hdr(val)
+local function stop_preview()
+	preview = nil
+	K.set_state("display_hdr_preview", nil)
+end
+
+local function preview_target(name)
+	for _, m in ipairs(hl.get_monitors() or {}) do
+		local support = hdr_support(m, rule_for(m))
+		if (not name or m.name == name) and (support == "supported" or support == "configured") then return m end
+	end
+end
+
+function kuwai.display_hdr(val, arg)
 	if val == nil then
-		if D.hdr_active() then
-			return "on"
-		end
+		if D.hdr_active() then return preview and "preview " .. preview.id or "on" end
 		return D.hdr_choice() and "paused" or "off"
 	end
-	local want
-	if val == true or val == "on" then
-		want = true
-	elseif val == false or val == "off" then
-		want = false
-	elseif val == "toggle" then
-		want = not D.hdr_choice()
-	else
-		K.notify("kuwai: display_hdr expects on, off or toggle", 2500, "error")
-		return kuwai.display_hdr()
+	if val == "keep" then
+		if not preview or preview.id ~= tostring(arg) or os.time() >= preview.deadline or D.creative() then return "expired" end
+		local m = preview_target(preview.name)
+		if not m or hdr_id(m) ~= preview.target then return "expired" end
+		K.set_state("display_hdr_target", preview.target)
+		K.set_state("display_hdr", "on")
+		stop_preview()
+		return "on"
 	end
-	if want == D.hdr_choice() then
-		return kuwai.display_hdr()
+	if val == "toggle" then val = D.hdr_choice() and "off" or "on" end
+	if val == false or val == "off" then
+		local restoring = {}
+		for _, m in ipairs(hl.get_monitors() or {}) do
+			local r = rule_for(m)
+			local base_cm = r and r.orig.cm or ""
+			if D.hdr_active() and hdr_capable(m, r) and not tostring(base_cm):find("hdr") then
+				restoring[hdr_id(m)] = true
+			end
+		end
+		if preview then stop_preview() end
+		K.set_state("display_hdr", nil)
+		K.set_state("display_hdr_target", nil)
+		D.apply(true)
+		if next(restoring) and hl.timer then
+			hl.timer(function()
+				if D.hdr_choice() or K.shutting_down then return end
+				for _, m in ipairs(hl.get_monitors() or {}) do
+					if restoring[hdr_id(m)] and (m.cm == "hdredid" or m.cm == "hdr") then
+						hl.dispatch(hl.dsp.reload_config())
+						return
+					end
+				end
+			end, { timeout = 2000, type = "oneshot" })
+		end
+	elseif val == true or val == "on" then
+		if D.creative() or D.hdr_choice() then return kuwai.display_hdr() end
+		local m = preview_target(arg)
+		if not m or not hl.timer then return "unavailable" end
+		local generation = math.max(os.time(), (tonumber(K.state.hdr_generation) or 0) + 1)
+		local snap = { id = tostring(generation), name = m.name, target = hdr_id(m), deadline = os.time() + 16 }
+		hl.timer(function()
+			if preview == snap and not K.shutting_down then kuwai.display_hdr("off") end
+		end, { timeout = 16000, type = "oneshot" })
+		preview = snap
+		K.set_state("hdr_generation", snap.id)
+		K.set_state("display_hdr_preview", snap.id .. "|" .. snap.deadline .. "|" .. snap.name)
+		D.apply(true)
 	end
-	K.set_state("display_hdr", want and "on" or nil)
-	hl.dispatch(hl.dsp.reload_config())
 	return kuwai.display_hdr()
 end
 
@@ -944,10 +997,10 @@ function kuwai.screens_json()
 		end
 		local p = screen_profile(m, mons)
 		local snap = pending_snapshots[k]
-		out[#out + 1] = ('{"name":%s,"description":%s,"size":"%d × %d","rate":%d,"scale":%.12g,"rates":[%s],"changed":%s,"pending":%s,"changeId":"%d","deadline":%d,"profile":%s,"profileSelected":%s,"profileUse":%s,"hdr":%s}'):format(
+		out[#out + 1] = ('{"name":%s,"description":%s,"size":"%d × %d","rate":%d,"scale":%.12g,"rates":[%s],"changed":%s,"pending":%s,"changeId":"%d","deadline":%d,"profile":%s,"profileSelected":%s,"profileUse":%s,"hdr":%s,"hdrSupport":%s}'):format(
 			K.json_str(m.name), K.json_str(m.description or ""), m.width or 0, m.height or 0, math.floor((m.refresh_rate or 0) + 0.5), m.scale or 1,
 			table.concat(rs, ","), tostring(K.state[k .. ".scale"] ~= nil or K.state[k .. ".rate"] ~= nil), tostring(snap ~= nil), snap and snap.gen or 0, snap and snap.deadline or 0,
-			tostring(p.found), tostring(p.selected), K.json_str(p.use), tostring(p.hdr))
+			tostring(p.found), tostring(p.selected), K.json_str(p.use), tostring(p.hdr), K.json_str(p.hdrSupport))
 	end
 	return "[" .. table.concat(out, ",") .. "]"
 end
@@ -990,6 +1043,7 @@ end
 
 hl.on("monitor.removed", function(removed)
 	local name = type(removed) == "string" and removed or ((type(removed) == "table" or type(removed) == "userdata") and removed.name)
+	if preview and preview.name == name then stop_preview() end
 	for k, snap in pairs(pending_snapshots) do
 		if snap.name == name or not screen_named(snap.name) then discard_preview(k, snap) end
 	end

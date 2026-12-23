@@ -404,6 +404,10 @@ def analyze_monitor(raw, index):
     if color_mode is None:
         missing.append("color mode")
 
+    hw = raw.get("hardwareDetails")
+    hw = hw if isinstance(hw, dict) else {}
+    target = raw.get("directScanoutTo")
+    scanout = int(target, 16) != 0 if isinstance(target, str) and re.fullmatch(r"[a-fA-F0-9]{1,16}", target) else None
     vrr = raw.get("vrr") if isinstance(raw.get("vrr"), bool) else None
 
     current_rates = _dedupe_rates([hz for w, h, hz in parsed_modes if (w, h) == (width, height)])
@@ -468,6 +472,11 @@ def analyze_monitor(raw, index):
         "fractionalScale": fractional, "logical": logical, "effectivePpi": effective_ppi,
         "refreshHz": round(refresh_hz, 3) if refresh_hz is not None else None,
         "currentRatesHz": current_rates, "frameBudgetMs": frame_budget_ms, "highestNativeHz": highest_native_hz, "nativeRatesHz": native_rates,
+        "hdrAdvertised": hw.get("hdr") if isinstance(hw.get("hdr"), bool) else None,
+        "vrrCapable": hw.get("vrrCapable") if isinstance(hw.get("vrrCapable"), bool) else None,
+        "directScanout": scanout,
+        "tearing": raw.get("activelyTearing") if isinstance(raw.get("activelyTearing"), bool) else None,
+        "sdrMaxNits": _pos_float(raw.get("sdrMaxLuminance"), 10000),
         "format": fmt, "bitDepth": bit_depth, "colorMode": color_mode, "vrr": vrr,
         "playback": {"desktop": desktop, "mixed": mixed, "film24": film24, "video30_60": video30_60},
         "compromises": compromises, "missingMetadata": missing,
@@ -519,6 +528,18 @@ def format_report(report):
         if m["vrr"] is not None:
             output.append("VRR on" if m["vrr"] else "VRR off")
         lines.append("  " + (" · ".join(x for x in output if x) or "Output format unknown"))
+        signals = []
+        if m["hdrAdvertised"] is not None:
+            signals.append("HDR advertised" if m["hdrAdvertised"] else "No HDR metadata advertised")
+        if m.get("wire"):
+            signals.append("Output " + m["wire"])
+        if m["sdrMaxNits"]:
+            signals.append(f'SDR white setting {m["sdrMaxNits"]:g} nits')
+        for key, name in (("directScanout", "Direct scanout"), ("tearing", "Tearing")):
+            if m[key] is not None:
+                signals.append(name + (" active" if m[key] else " inactive"))
+        if signals:
+            lines.append("  " + " · ".join(signals))
         pb = m["playback"]
         rate = pb["presetHz"]
         if rate:
@@ -582,6 +603,17 @@ def main(argv=None):
         print(f"kuwai-display-report: {err}", file=sys.stderr)
         return 1
     report = build_report(raw_monitors)
+    if args.input is None:
+        try:
+            result = subprocess.run([str(Path(__file__).resolve().with_name("kuwai-hdr"))],
+                                    capture_output=True, text=True, timeout=3, check=True)
+            readings = json.loads(result.stdout)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            readings = {}
+        for monitor in report["monitors"]:
+            value = readings.get(monitor["name"]) if isinstance(readings, dict) else None
+            eotf = value.get("eotf") if isinstance(value, dict) else None
+            monitor["wire"] = eotf if eotf in ("SDR", "PQ", "HLG", "HDR-gamma") else "unknown"
     if args.json:
         print(json.dumps(report, indent=2))
     else:

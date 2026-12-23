@@ -106,7 +106,7 @@ Singleton {
     readonly property bool sharing: PwState.nodes.some(n => n && /^xdph/.test(String(n.name || "")))
     readonly property bool watching: inCall || sharing || stWatching !== ""
     readonly property bool stayAwake: Platform.omarchy && Omarchy.stayAwake
-    readonly property bool awake: dictating || fullscreen || inCall || sharing || appHeld || allowHeld || (Platform.omarchy && Omarchy.stayAwake)
+    readonly property bool awake: GameSession.playing || dictating || fullscreen || inCall || sharing || appHeld || allowHeld || (Platform.omarchy && Omarchy.stayAwake)
     readonly property bool held: Caffeine.on || awake
     readonly property var steps: Ladder.ladder({
         battery: battery,

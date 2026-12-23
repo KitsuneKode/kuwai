@@ -224,8 +224,20 @@ Singleton {
     property bool hdrPending: false
     property bool hdrRequested: false
     property string hdrError: ""
-    function toggleHdr() { if (!hdrHeld) setHdr(!hdrChoice); }
-    function setHdr(on) {
+    property string hdrPreview: ""
+    readonly property string previewScreen: hdrPreview.split("|")[2] || ""
+    property real previewTime: Date.now()
+    readonly property int hdrSeconds: Math.min(16, Math.max(0, Number(hdrPreview.split("|")[1] || 0) - Math.floor(previewTime / 1000)))
+    TickListener { every: "second"; running: !!root.hdrPreview; triggeredOnStart: true; onTriggered: root.previewTime = Date.now() }
+    function hdrDetail(config) {
+        return Presets.hdrDetail(config.hdrSupport, hdrWire[config.name], config.hdr || previewScreen === config.name, hdrHeld);
+    }
+    function keepHdr() {
+        const token = hdrPreview.split("|")[0];
+        if (/^[0-9]+$/.test(token) && hdrSeconds > 0)
+            run(["hyprctl", "eval", 'kuwai.display_hdr("keep","' + token + '")']);
+    }
+    function setHdr(on, screen) {
         if (hdrHeld) return;
         const want = !!on;
         hdrDeadline.stop();
@@ -234,7 +246,9 @@ Singleton {
         hdrError = "";
         if (hdrApply.running) return;
         hdrApply.goal = want;
-        hdrApply.command = ["timeout", "--kill-after=2", "10", "hyprctl", "eval", `kuwai.display_hdr("${want ? "on" : "off"}")`];
+        const target = screen && /^[A-Za-z0-9_.-]+$/.test(screen) ? ',"' + screen + '"' : "";
+        if (screen && !target) { hdrPending = false; hdrError = "Unknown display."; return; }
+        hdrApply.command = ["timeout", "--kill-after=2", "10", "hyprctl", "eval", `kuwai.display_hdr("${want ? "on" : "off"}"${target})`];
         hdrApply.running = true;
     }
     Process {
@@ -248,6 +262,7 @@ Singleton {
                 hdrDeadline.goal = goal;
                 hdrDeadline.restart();
                 root.hdrLooks = 0;
+                screenReread.restart();
                 hdrLook.restart();
             }
         }
@@ -263,19 +278,20 @@ Singleton {
         function onValuesChanged() { syncPreset(); }
         Component.onCompleted: syncPreset()
         function syncPreset() {
-            if (!SessionState.snapshot) return;
             const state = SessionState.values;
             const prevHdr = root.hdrChoice;
             const wasKnown = root.presetKnown;
             root.choice = state.display || "everyday";
             root.auto = state.display_auto || "";
-            root.hdrChoice = state.display_hdr === "on";
+            root.hdrPreview = state.display_hdr_preview || "";
+            root.hdrChoice = state.display_hdr === "on" || !!root.hdrPreview;
             root.autoWhy = state.display_why || "";
             root.presetKnown = true;
             if (root.requestedPreset === root.choice) { root.requestedPreset = ""; presetDeadline.stop(); }
             if (root.hdrPending && root.hdrRequested === root.hdrChoice) { root.hdrPending = false; hdrDeadline.stop(); }
             if ((!wasKnown && root.hdrChoice) || (wasKnown && prevHdr !== root.hdrChoice)) {
                 root.hdrLooks = 0;
+                screenReread.restart();
                 hdrLook.restart();
             }
         }
@@ -296,7 +312,7 @@ Singleton {
                 const list = [];
                 for (const m of d) {
                     const w = root.hdrWire[m.name];
-                    const hdrObserved = w ? !!w.hdr : /hdr/i.test(m.colorManagementPreset || "");
+                    const hdrObserved = w ? !!w.hdr : null;
                     const info = {
                         name: m.name,
                         internal: /^(eDP|LVDS|DSI)-/.test(m.name),
@@ -335,7 +351,7 @@ Singleton {
     readonly property string screenRollbackTitle: Rollback.rollbackTitle(screenRollback)
     readonly property string screenRollbackDetail: Rollback.rollbackDetail(screenRollback)
     readonly property string kuwaiBin: Paths.bin + "/kuwai"
-    Component.onCompleted: loadScreenConfigs()
+    Component.onCompleted: { loadScreenConfigs(); hdrProbe.running = true; }
     function loadScreenConfigs() {
         if (!screenReader.running) screenReader.running = true;
     }
@@ -457,7 +473,7 @@ Singleton {
                 const on = {};
                 for (const m of d) {
                     const w = wire[m.name];
-                    const hdrNow = w ? !!w.hdr : /hdr/i.test(m.colorManagementPreset || "");
+                    const hdrNow = w ? !!w.hdr : null;
                     if (!hdrNow) continue;
                     on[m.name] = true;
                     if (!root.hdrOn[m.name]) {

@@ -100,9 +100,16 @@ end
 do
 	local D, K = fresh()
 	check(kuwai.display_hdr() == "off", "HDR starts off")
-	check(kuwai.display_hdr("on") == "on", "HDR turns on")
-	check(K.state.display_hdr == "on", "HDR persisted in state")
-	check(reloads == 1, "turning HDR on reloads once")
+	local first = kuwai.display_hdr("on"):match("^preview (%d+)$")
+	check(first and not K.state.display_hdr, "HDR preview is temporary")
+	check(reloads == 0, "preview must not reload the desktop")
+	settle()
+	check(kuwai.display_hdr() == "off" and cms["DP-3"] == "srgb", "unconfirmed HDR rolled back")
+	local second = kuwai.display_hdr("on", "DP-3"):match("^preview (%d+)$")
+	check(kuwai.display_hdr("keep", first) == "expired", "old confirmation rejected")
+	check(kuwai.display_hdr("keep", second) == "on", "accepted visible preview")
+	settle()
+	check(K.state.display_hdr == "on", "confirmed HDR persisted in state")
 	modes, cms, last_cfg = {}, {}, {}
 	D.apply()
 	check(cms["DP-3"] == "hdredid", "DP-3 didn't switch to hdredid")
@@ -128,6 +135,23 @@ do
 	D.apply()
 	check(cms["DP-3"] == "srgb", "Movie with HDR off didn't keep base srgb")
 	check(not last_cfg.render, "Movie armed automatic HDR")
+end
+
+do
+	local _, K = fresh({ display_hdr_preview = "stale" })
+	check(not K.state.display_hdr_preview and kuwai.display_hdr() == "off", "reload abandons preview")
+	DP3.hardware_details = { hdr = false }
+	check(kuwai.display_hdr("on", "DP-3") == "unavailable", "a configured peak cannot overrule missing HDR support")
+	DP3.hardware_details = { hdr = true }
+	check(kuwai.display_hdr("on", "eDP-1") == "unavailable", "the wrong screen cannot enable an external display")
+	kuwai.display_hdr("on", "DP-3")
+	DP3.cm = "hdredid"
+	settle()
+	check(reloads == 1, "a failed SDR restore retries once with the base monitor rules")
+	DP3.cm = nil
+	kuwai.display_hdr("on", "DP-3")
+	handlers["monitor.removed"]("DP-3")
+	check(not K.state.display_hdr_preview and kuwai.display_hdr() == "off", "unplug cancels the trial")
 end
 
 if fails > 0 then

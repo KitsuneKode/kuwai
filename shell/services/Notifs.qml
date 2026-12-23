@@ -2,9 +2,6 @@
 // dunst while kuwai runs; bin/kuwai-shell hands the bus name over, and if
 // this process dies D-Bus activation brings dunst back as the fallback.
 //
-// History, do-not-disturb and what's been seen persist in
-// ~/.local/state/kuwai/notifications.json. Control it with `bin/kuwai notifs …`
-// and `bin/kuwai center` (IPC targets "notifs" and "center").
 pragma Singleton
 
 import QtQuick
@@ -13,9 +10,7 @@ import Quickshell.Io
 import Quickshell.Hyprland
 import Quickshell.Services.Notifications
 import qs.config
-// Quickshell watches QML files, not the JS modules they import: after
-// changing otp.mjs, save a QML file too (or restart) or the old rule keeps
-// running. Found 2026-11-17: two edits to otp.mjs, no reload.
+import "gamePolicy.mjs" as Games
 import "otp.mjs" as Otp
 import "notifUndo.mjs" as Undo
 import "notifTidy.mjs" as Tidy
@@ -42,7 +37,7 @@ Singleton {
     property var items: []                    // newest first (NotifItem)
     // Critical ones ride at the top of the stack; otherwise newest first.
     readonly property var popups: {
-        const shown = items.filter(i => i.popup);
+        const shown = items.filter(i => i.popup && (!GameSession.playing || gameAllows(i)));
         return [...shown.filter(i => i.severity === "critical"), ...shown.filter(i => i.severity !== "critical")];
     }
     property bool dnd: false
@@ -176,6 +171,7 @@ Singleton {
         if (CommandDone.saysIt && Triage.kittyCommandDone({ app: n.appName, summary: n.summary, body: n.body })) { n.dismiss(); return; }
         const top = Hyprland.activeToplevel;
         const focused = top ? { appId: top.wayland ? String(top.wayland.appId || "") : "", class: top.lastIpcObject ? String(top.lastIpcObject["class"] || "") : "", title: String(top.title || "") } : null;
+        if (Games.steamTwin(items, n, Date.now())) { n.dismiss(); return; }
         const verdict = Triage.triage({ app: n.appName, summary: n.summary, body: n.body, urgency: n.urgency, transient: n.transient,
                                         desktopEntry: n.desktopEntry, hints: n.hints, actions: (n.actions || []).map(x => ({ identifier: x.identifier })) }, focused);
         if (verdict === "drop") { n.dismiss(); return; }
@@ -227,7 +223,7 @@ Singleton {
         for (const r of Tidy.repeats(items, item)) remove(r);
         // Sound only where it earns its place: critical alerts (they also
         // break through do-not-disturb), unless the sender asked for silence.
-        if (item.severity === "critical" && !(n.hints && n.hints["suppress-sound"])) alertSound.running = true;
+        if ((!GameSession.playing || gameAllows(item)) && item.severity === "critical" && !(n.hints && n.hints["suppress-sound"])) alertSound.running = true;
 
         deliver(item, a.calm);
         // Too many on screen: the oldest steps out.
@@ -237,13 +233,15 @@ Singleton {
         save();
     }
 
+    function gameAllows(i) { return Games.gameInterrupt(i, GameSession.allowed, muted); }
     function rank(i) { return Triage.rankOf(i); }
     readonly property bool fullscreenNow: Island.filmWs(Hyprland.focusedWorkspace)
-    function fullscreenRankOk(i, fullscreen = fullscreenNow) { return !fullscreen || Triage.fullscreenAllows(Settings.notifFullscreen, rank(i), muted); }
+    function fullscreenRankOk(i, fullscreen = fullscreenNow) { return GameSession.playing ? gameAllows(i) : !fullscreen || Triage.fullscreenAllows(Settings.notifFullscreen, rank(i), muted); }
     function fullscreenLevelOk(level, fullscreen) { return !fullscreen || Triage.fullscreenAllows(Settings.notifFullscreen, Triage.levelRank(level), muted); }
     function fullscreenCardOk(card, fullscreen) { return !fullscreen || Triage.fullscreenAllows(Settings.notifFullscreen, Triage.cardRank(card), muted); }
     readonly property bool islandCovered: Assistant.open || Island.panel !== "" || Clipboard.open
     function placeOf(i) {
+        if (GameSession.playing) return !centerOpen && gameAllows(i) ? "side" : "centre";
         return Triage.placeFor(i, { bar: Settings.bar, fullscreen: fullscreenNow, fullscreenMode: Settings.notifFullscreen, muted: muted,
                                     centerOpen: centerOpen, covered: islandCovered, agentsOpen: Island.panel === "agents" });
     }

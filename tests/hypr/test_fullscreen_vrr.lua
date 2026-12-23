@@ -26,10 +26,11 @@ local function resolve(w)
 		local m, ok = s.match or {}, true
 		if m.class and not class_matches(m.class, w.class) then ok = false end
 		if m.title and not class_matches(m.title, w.title or "") then ok = false end
+		if m.tag and m.tag ~= w.tag then ok = false end
 		if m.content and m.content ~= props.content then ok = false end
 		if m.fullscreen ~= nil and m.fullscreen ~= true then ok = false end
 		for k in pairs(m) do
-			if k ~= "class" and k ~= "title" and k ~= "content" and k ~= "fullscreen" then ok = false end
+			if k ~= "tag" and k ~= "class" and k ~= "title" and k ~= "content" and k ~= "fullscreen" then ok = false end
 		end
 		if ok then
 			for k, v in pairs(s) do
@@ -55,6 +56,8 @@ end
 check(resolve({ class = "mpv" }).content == "video", "mpv isn't marked as video")
 
 for _, w in ipairs({ { class = "cs2" }, { class = "steam_app_570" }, { class = "gamescope" }, { class = "x", content = "game" } }) do
+	check(resolve(w).no_vrr == true, "inactive game requests VRR")
+	w.tag = "kuwai-playing"
 	check(resolve(w).no_vrr == false, w.class .. " lost VRR in fullscreen")
 end
 

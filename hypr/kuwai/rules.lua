@@ -107,12 +107,15 @@ rule({ name = "no-auto-hdr-browsers", match = { class = BROWSER_CLASS }, no_auto
 rule({ name = "zapzap-surface", match = { class = "^(com\\.rtosta\\.zapzap)$" }, no_blur = true, no_auto_hdr = true })
 
 rule({ name = "vrr-off", match = { class = ".*" }, no_vrr = true })
-rule({ name = "vrr-games", match = { content = "game" }, no_vrr = false })
-
-rule({ name = "games", match = { class = "^(steam_app_.*|gamescope|.*\\.exe|Minecraft.*|cs2|dota2)$" }, immediate = true, content = "game", idle_inhibit = "fullscreen", no_blur = true, no_shadow = true, no_glow = true, no_vrr = false })
-rule({ name = "games-title", match = { title = "^(.*\\.exe|.*[Mm]inecraft.*)$" }, immediate = true, content = "game" })
-rule({ name = "steam-friends", match = { class = "^([Ss]team)$", title = "^(Friends List|Steam Settings)$" }, float = true })
-
+rule({ name = "games", match = { class = "^(steam_app_[0-9]+|gamescope|gamescope-.+|Minecraft.*|cs2|dota2|heroic[-_].+|lutris[-_].+|proton[-_].+)$" }, content = "game" })
+rule({
+	name = "fullscreen-game-effects",
+	match = { tag = "kuwai-playing", fullscreen = true },
+	no_vrr = false, immediate = true, idle_inhibit = "fullscreen",
+	no_anim = true, no_blur = true, no_shadow = true, no_glow = true, no_wobble = true,
+})
+rule({ name = "steam-friends", match = { class = "^([Ss]team|com\\.valvesoftware\\.Steam)$", title = "^(Friends List|Steam Settings|Steam Chat)$" }, float = true, no_initial_focus = true })
+rule({ name = "steam-toast", match = { class = "^([Ss]team)$", title = "^notificationtoasts_.*$" }, float = true, no_focus = true, no_anim = true })
 rule({ name = "jb-splash-tag", match = { class = "^(jetbrains-.*)$", title = "^(splash)$", float = true }, tag = "+jetbrains-splash" })
 rule({ name = "jb-splash", match = { tag = "jetbrains-splash" }, center = true, no_focus = true, border_size = 0, no_glow = true })
 rule({ name = "jb-popup-tag", match = { class = "^(jetbrains-.*)$", title = "^()$", float = true }, tag = "+jetbrains" })

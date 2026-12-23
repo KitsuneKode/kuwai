@@ -79,7 +79,7 @@ dofile('hypr/kuwai/rules.lua')
 local fs, games = false, false
 for _, r in ipairs(rules) do
     if r.no_glow and r.match and r.match.fullscreen == true then fs = true end
-    if r.name == 'games' and r.no_glow then games = true end
+    if r.name == 'fullscreen-game-effects' and r.match.tag == 'kuwai-playing' and r.no_glow then games = true end
 end
 assert(fs, 'a rule must turn glow off for fullscreen windows')
 assert(games, 'the games rule must turn glow off')

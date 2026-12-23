@@ -56,7 +56,7 @@ function mode({ fw = 'balanced', ppd = 'balanced', daemonUp = true, pinned = fal
     set profile(v) { this.sets.push(ENUM[v]); s.liveProfile = ENUM[v]; s.profile = ENUM[v]; s.heard('key'); }
   };
   s = functions('shell/services/PowerMode.qml', ['heard', 'landed', 'follow'], {
-    Power: P, PowerProfiles, Date,
+    Power: P, PowerProfiles, Date, GameSession: { boost: false }, holdRelease: { running: false },
     fwRaw: fw, expect: null, settled: null, pinned, daemonUp, available: daemonUp,
     liveProfile: ppd, profile: ppd, levels: [0, 1, 2],
     sit: 'docked', previous: 'docked', prefs: { powerDocked: 'performance' },
@@ -69,6 +69,19 @@ function mode({ fw = 'balanced', ppd = 'balanced', daemonUp = true, pinned = fal
 }
 
 describe('PowerMode follows Fn+Q', () => {
+  test('the temporary game hold and its release never train the saved AC profile', () => {
+    const { s, learned, said } = mode({ auto: true });
+    s.GameSession.boost = true;
+    s.profile = 'performance';
+    s.landed('performance');
+    s.heard('key');
+    s.GameSession.boost = false;
+    s.holdRelease.running = true;
+    s.profile = 'balanced';
+    s.heard('key');
+    expect(learned).toEqual([]);
+    expect(said).toEqual([]);
+  });
   test('a press onto Performance shows it once and brings the daemon along', () => {
     const { s, said, PowerProfiles } = mode({ fw: 'balanced', ppd: 'balanced' });
     s.landed('performance\n');

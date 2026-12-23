@@ -331,6 +331,7 @@ do
 	local env = boot({ acer(), panel() }, { display_hdr = "on" }, owner_rules())
 	kuwai.display("movie")
 	local a = env.by_output()["desc:" .. ACER_DESC]
+	check(a and a.sdr_max_luminance == 140 and a.sdrbrightness == 1 and a.sdrsaturation == 1, "HDR preserves SDR white and neutral multipliers")
 	check(a and a.cm == "hdredid" and a.bitdepth == 10, "movie keeps the owner's HDR choice and 10-bit")
 	env = boot({ acer(), panel() }, {}, owner_rules())
 	kuwai.display("movie")

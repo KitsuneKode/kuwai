@@ -128,7 +128,9 @@ handlers, timers, dispatched = reset(K, {
     end,
 })
 dofile('hypr/kuwai/automation.lua')
-assert(game_rule and game_rule.match.content == "game" and game_rule.match.fullscreen == true)
+hl.workspace_rule = function() end
+dofile('hypr/kuwai/rules.lua')
+assert(game_rule and game_rule.match.tag == "kuwai-playing" and game_rule.match.fullscreen == true)
 assert(game_rule.no_anim and game_rule.no_glow and game_rule.no_shadow and game_rule.no_blur)
 assert(not handlers['window.fullscreen'] and not handlers['window.destroy'], 'game effects restore with the window rule')
 
