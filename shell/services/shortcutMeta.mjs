@@ -8,7 +8,7 @@
 /** @typedef {{ id: string, label: string, count: number }} ChipEntry */
 
 export const GROUP_ORDER = Object.freeze(["Launch", "Apps", "Shell", "Capture", "Windows", "Workspaces", "Columns", "Screens", "Media", "Dictation", "Hardware", "Gestures", "Pickers", "Theming", "Zoom", "Utilities", "Features", "Modes"]);
-export const CHIPS = Object.freeze(["All", "Launch", "Apps", "Shell", "Capture", "Windows", "Screens", "Workspaces", "Gestures", "Media", "Dictation", "Features", "Modes"]);
+export const CHIPS = Object.freeze(["All", "Gestures", "Launch", "Apps", "Shell", "Capture", "Windows", "Screens", "Workspaces", "Media", "Dictation", "Features", "Modes"]);
 export const WS_KEEP = 3;
 
 /** @param {string | undefined} g @returns {number} */
@@ -346,7 +346,7 @@ export function chipsOf(entries) {
 
 export const ESSENTIALS = Object.freeze(["SUPER+CTRL+RETURN", "SUPER+SHIFT+BACKSPACE", "SUPER+CTRL+N", "SUPER+N", "SUPER+CTRL+SPACE", "SUPER+BACKSPACE", "SUPER+A", "SUPER+CTRL+A"]);
 export const STARTER = Object.freeze([
-    "SUPER+A", "SUPER+SLASH", "SUPER+RETURN", "SUPER+E", "SUPER+SHIFT+B",
+    "SUPER+A", "SUPER+SLASH", "SUPER+T", "SUPER+E", "SUPER+SHIFT+B",
     "SUPER+Q", "SUPER+W", "SUPER+F", "SUPER+SHIFT+F", "SUPER+TAB",
     "ALT+TAB", "ALT+GRAVE", "SUPER+LEFT", "SUPER+RIGHT", "SUPER+UP", "SUPER+DOWN",
     "SUPER+CTRL+LEFT", "SUPER+CTRL+RIGHT", "SUPER+CODE:10", "SUPER+S", "SUPER+O",
