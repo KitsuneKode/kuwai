@@ -11,6 +11,8 @@ import sys
 import threading
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "lib"))
 import kuwai_sandbox_scenarios as scenarios  # noqa: E402
@@ -109,3 +111,46 @@ def test_every_keyboard_panel_is_reopened_every_way():
     launcher = next(p for p in scenarios.KEYBOARD_PANELS if p["name"] == "launcher")
     assert set(launcher["closes"]) == {"toggle", "esc", "click"} and launcher["fresh"]
     assert scenarios.SCENARIOS["keyboard-panels"] is scenarios.scenario_keyboard_panels
+
+
+def test_agent_tap_releases_the_key_before_roundtrip(tmp_path):
+    path = str(tmp_path / "wl")
+    comp = FakeCompositor(path)
+    comp.start()
+    codes, keymap = vinput.text_keymap('A";\n猫A')
+    assert keymap.count("repeat=no") == len(codes) == 5
+    assert all(symbol in keymap for symbol in ("U0041", "U0022", "U003B", "Return", "U732B"))
+    with vinput.VirtualKeyboard(path, keymap=keymap) as kb:
+        kb.tap(codes["猫"])
+        events = [struct.unpack("<III", data) for oid, op, data in comp.requests if oid == kb.vp_id and op == 1]
+        assert [(key, state) for _, key, state in events] == [(codes["猫"], 1), (codes["猫"], 0)]
+        assert events[0][0] == events[1][0]
+    comp.done.set()
+
+
+def test_agent_cancels_between_complete_taps_and_rotates_maps(monkeypatch):
+    monkeypatch.setenv("KUWAI_SANDBOX_SESSION", "k1")
+    monkeypatch.setenv("XDG_RUNTIME_DIR", "/run/k")
+    pressed = []
+    maps = []
+
+    class Keyboard:
+        def __init__(self, path, keymap):
+            maps.append(keymap)
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            pass
+        def tap(self, code):
+            pressed.append(code)
+
+    monkeypatch.setattr(vinput, "VirtualKeyboard", Keyboard)
+    monkeypatch.setattr(vinput.time, "sleep", lambda _: None)
+    value = "".join(chr(0x400 + i) for i in range(205))
+    assert not vinput.type_in_jail("/run/k/wayland-1", value, lambda: len(pressed) == 202, 1)
+    assert len(pressed) == 202 and len(maps) == 2
+    assert pressed[200:] == pressed[:2]
+    assert not vinput.type_in_jail("/run/k/wayland-1", "more", lambda: True, 1)
+    assert len(maps) == 2
+    with pytest.raises(vinput.VirtualPointerError):
+        vinput.type_in_jail("/run/user/0/wayland-1", "x", lambda: False, 1)

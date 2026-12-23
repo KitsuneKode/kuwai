@@ -116,11 +116,10 @@ def perform(w, req, row, node):
         if (interrupted(req) or focused.get("address") != w["address"] or not node.get_state_set().contains(Atspi.StateType.FOCUSED)
                 or Atspi.Text.get_text(node, 0, 1)):
             return {"ok": False, "code": "stale_target"}
-        from kuwai_sandbox_session import type_text
-        code, _ = type_text(["/usr/bin/wtype", "-"], value, os.environ, 3, lambda: interrupted(req))
-        if code is None:
+        from kuwai_vinput import type_in_jail
+        sent = type_in_jail(os.environ["WAYLAND_DISPLAY"], value, lambda: interrupted(req), 3)
+        if not sent:
             return {"ok": False, "code": "person_has_it"}
-        sent = code == 0
     elif op == "fill" and isinstance(value, str) and len(value) <= 512:
         sent = node.set_text_contents(value)
     elif op == "check" and type(value) is bool:

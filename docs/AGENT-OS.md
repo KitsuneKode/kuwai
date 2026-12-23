@@ -111,6 +111,12 @@ doesn't take the keyboard when reopened" and "the clipboard shelf doesn't
 take it from kitty" reports. The desktop always has a keyboard, so it never
 saw either.
 
+For agent-originated text, the private desktop uses a temporary keyboard
+with repeat disabled and sends each press and release together. It checks for
+takeover between complete keystrokes. Interrupting a text helper during a press
+can otherwise leave a key repeating after the person takes over.
+`tests/act/private_desktop.py` checks the byte count while held and after release.
+
 Which item has the keyboard: `islandbar-<OUTPUT> dump` → `keys` and `clipshelf
 keys` (`active`, the focused item's type, `editing`, and `chars`, its text's
 length, never the text).

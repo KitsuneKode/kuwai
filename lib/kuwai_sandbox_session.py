@@ -1608,13 +1608,17 @@ def _inner_main(sid, worktree_str):
         except (ValueError, subprocess.TimeoutExpired):
             boot_cfg_errs = []
 
-        for m in monitors:
-            _run_hyprctl(c_env, ["output", "create", "headless", m["name"]], json_mode=False, timeout=3.0)
-            lua_expr = (
-                f'hl.monitor({{ output = {json.dumps(m["name"])}, mode = "{m["w"]}x{m["h"]}@{m["hz"]}", '
-                f'position = "{m["x"]}x{m["y"]}", scale = {m["scale"]:g} }})'
-            )
-            _run_hyprctl(c_env, ["eval", lua_expr], json_mode=False, timeout=3.0)
+        try:
+            for m in monitors:
+                _run_hyprctl(c_env, ["output", "create", "headless", m["name"]], json_mode=False, timeout=10.0)
+                lua_expr = (
+                    f'hl.monitor({{ output = {json.dumps(m["name"])}, mode = "{m["w"]}x{m["h"]}@{m["hz"]}", '
+                    f'position = "{m["x"]}x{m["y"]}", scale = {m["scale"]:g} }})'
+                )
+                _run_hyprctl(c_env, ["eval", lua_expr], json_mode=False, timeout=10.0)
+        except subprocess.TimeoutExpired:
+            write_ready({"ok": False, "code": "timeout", "message": "The private display did not finish starting."})
+            return 1
         time.sleep(0.1)
 
         actual_outputs = []
@@ -1830,7 +1834,13 @@ def _inner_main(sid, worktree_str):
                 if kind == "text":
                     txt = str(req.get("text", ""))
                     try:
+                        if "generation" in req:
+                            if not vinput.type_in_jail(c_env["WAYLAND_DISPLAY"], txt, taken_over, 3.0 + len(txt) / 100):
+                                return dict(TAKEN_OVER)
+                            return {"ok": True, "via": "virtual-keyboard", "ms": round((time.monotonic() - t0) * 1000)}
                         code, said = type_text(["/usr/bin/wtype", "-"], txt, c_env, 3.0 + len(txt) / 100, taken_over)
+                    except (OSError, vinput.VirtualPointerError):
+                        return {"ok": False, "code": "input_failed", "message": "The private keyboard didn't answer."}
                     except subprocess.TimeoutExpired:
                         return {"ok": False, "code": "timeout", "message": "wtype timed out"}
                     if code is None:
