@@ -248,8 +248,9 @@ class Kuu:
         time.sleep(0.05)
         t0 = time.monotonic()
         if text == "@yes":
-            ask = next((r for _, r in reversed(self.rows) if r["event"] == "ask"), {})
-            self.write(event="answer", ask=ask.get("ask", ""), option=1)
+            live.LiveBackend().dispatch('hl.dsp.global("kuwai:island-card")')
+            time.sleep(0.5)
+            (HERE / "enter").touch()
         else:
             self.write(event="final", turn=self.turn, text=text)
         until, first = t0 + wait, None
@@ -261,6 +262,8 @@ class Kuu:
                     busy = any(r["event"] == "doing" for _, r in self.rows[start:]) and hits[-1][1]["event"] == "doing"
                     if not busy and time.monotonic() - hits[-1][0] > settle:
                         break
+                elif any(r["event"] == "pass" for t, r in self.rows[start:] if t >= t0):
+                    break
                 self.new.wait(0.05)
         rows = [r for t, r in self.rows[start:] if t >= t0 and r["event"] in SAID and r.get("line")]
         return rows, first
@@ -309,7 +312,7 @@ def judge(row, before, after, rows):
     if "ask" in want:
         if moved:
             return "wrong"
-        if last["event"] == "ask" and re.search(want["ask"], line + " " + json.dumps(last)):
+        if last["event"] in ("ask", "approval") and re.search(want["ask"], line + " " + json.dumps(last)):
             return "right"
         return "right" if last["line"].startswith("Which window?") else "missed"
     if moved:
@@ -343,6 +346,8 @@ def main():
     kuu = Kuu(spec["argv"])
     time.sleep(0.6)
     for row in spec["phrases"]:
+        if row.get("fresh"):
+            kuu.close()
         if kuu.p.poll() is not None:
             kuu = Kuu(spec["argv"])
             time.sleep(0.6)

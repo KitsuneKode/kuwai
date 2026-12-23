@@ -22,6 +22,7 @@ SOCK_TIMEOUT_S = 2.0
 IPC_TIMEOUT_S = 5.0
 TOOL_TIMEOUT_S = 2.0
 BUTTON_TIMEOUT_S = 5.0
+LAZY_TREE_S = 0.35
 VOLUME_RE = re.compile(r"Volume:\s*([0-9.]+)(\s*\[MUTED\])?")
 
 
@@ -377,6 +378,9 @@ class LiveBackend:
 
     def find_button(self, win, label):
         doc = self._button("find", win, label) if win else None
+        if win and not doc:
+            time.sleep(LAZY_TREE_S)
+            doc = self._button("find", win, label)
         return doc if doc and isinstance(doc.get("label"), str) and isinstance(doc.get("seen"), str) else None
 
     def press_button(self, win, button):

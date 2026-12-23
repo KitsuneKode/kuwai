@@ -865,6 +865,7 @@
    "want": {
     "tell": "(?i)nothing|haven't"
    },
+   "fresh": true,
    "id": "do that again with nothing before"
   },
   {

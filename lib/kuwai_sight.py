@@ -10,6 +10,7 @@ import time
 
 import kuwai_desk as deskmod
 import kuwai_kuu_ground as ground
+import kuwai_kuu_term as term
 from kuwai_duplex import convert
 
 HERE = Path(__file__).parent
@@ -17,6 +18,9 @@ ERROR = re.compile(r"(?:\b\w*error\b|\bfatal\b|\bfailed\b|\bexception\b|\btraceb
 ORDINAL = re.compile(r"(?:the )?(first|second|third|fourth|fifth|other|one|two|three|four|five|[1-5])(?: one)?")
 FIND = re.compile(r"(?:point (?:at|to)|show me|find|where is|highlight|locate) (?:the )?(.{1,120})")
 WATCH = re.compile(r"(?:tell me when|watch for) (.+?) (?:appears|shows up)(?: on screen)?")
+LAZY_TREE = 0.35
+PROMPT = re.compile(r"(?:pass(?:word|phrase|code)|\bpin\b|verification code|one.time code)[^:]{0,40}:\s*$", re.I)
+BODY = {"text", "heading", "status", "alert", "link", "entry"}
 CHANGED = "The window changed. Ask again in the window you mean."
 PRIVATE = "I can't verify this window is safe to read."
 
@@ -191,6 +195,20 @@ class Reader:
         self.answers[seen] = time.monotonic()+30, doc
 
     async def access(self, win):
+        """The window's text through accessibility. An empty list is a terminal checked safe to read as pixels."""
+        for wait in (0, LAZY_TREE):
+            await asyncio.sleep(wait)
+            try:
+                items = await self.tree(win)
+            except (Unavailable, OSError, ValueError, TimeoutError):
+                if self.pixels and await asyncio.to_thread(term.readable, win.pid):
+                    return []
+                raise
+            if any(i.role in BODY for i in items):
+                break
+        return items
+
+    async def tree(self, win):
         args = [sys.executable, "-I", str(HERE / "kuwai_kuu_atspi.py"), str(win.pid), *map(str, win.frame[2:])]
         data = json.loads(await convert(args, timeout=2.5))
         if not isinstance(data, dict) or data.get("safe") is not True:
@@ -282,12 +300,16 @@ class Reader:
             raw = await convert([sys.executable, "-I", str(HERE / "kuwai_kuu_ocr.py"), *map(str, win.frame[2:])],
                                 image, timeout=6)
             result = parse(json.loads(raw), win)
+            if any(PROMPT.search(i.text) for i in result):
+                raise Unavailable(PRIVATE)
             if query and not matches(result, query):
                 self.ocr_miss = signature, time.monotonic()+12
         await verify()
         fresh = await self.access(win)
         await verify()
         if fresh != items:
+            if not question and query and any(i.rect for i in matches(fresh, query)):
+                return fresh, "accessibility"
             raise Unavailable(CHANGED)
         if not question and not matches(result, query) and matches(items, query):
             return items, "accessibility"

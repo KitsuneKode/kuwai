@@ -1045,6 +1045,14 @@ NEEDS = [(re.compile(r"(?:.* )?(?:to|on|onto) (?:the |a )?(?:workspace|desktop)|
          (re.compile(r"(?:open|launch|switch to|go to|start)"), "Open what?", "open")]
 
 
+NAMED = re.compile(r"(?:open|open up|launch|start|switch to|go to|take me to|bring up|focus|get me to) (?:up )?(?:the |my |an? )?([a-z0-9][a-z0-9+' -]{1,30})")
+
+
+def unknown(text):
+    m = NAMED.fullmatch(text)
+    return Reading("no", say=f"I can't find “{m[1]}” here.") if m and len(m[1].split()) <= 3 else None
+
+
 def read(words, world, before=""):
     """The Reading of one finished sentence. `before` is what an open question is still waiting to hear."""
     raw = plain(words)
@@ -1082,7 +1090,7 @@ def read(words, world, before=""):
     sure = loosely(text, world)
     if sure and sure.kind == "do":
         return sure
-    return refused(text) or sure or nearly(text, world) or Reading("none", near=hint(text))
+    return refused(text) or sure or nearly(text, world) or unknown(text) or Reading("none", near=hint(text))
 
 
 def pick(words, options):

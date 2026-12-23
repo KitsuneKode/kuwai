@@ -199,7 +199,7 @@ Singleton {
                 head: root.head,
                 tally: root.tally,
                 desktop: root.desktop.length,
-                next: root.next ? { src: root.next.src, word: root.next.word, title: root.next.title } : null
+                next: root.next ? { src: root.next.src, word: root.next.word, title: root.next.title, who: Kittymux.agentLabel(root.next.agent) } : null
             });
         }
     }

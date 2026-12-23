@@ -50,6 +50,9 @@ def run(sid, phrases, argv):
             if (here / "failed").exists():
                 raise SystemExit((here / "failed").read_text())
             time.sleep(0.3)
+            if (here / "enter").exists():
+                (here / "enter").unlink()
+                sandbox("input", sid, "key", "Return")
             if int(time.monotonic()) % 60 == 0:
                 sandbox("status", sid)
         raise SystemExit("the benchmark did not finish")
