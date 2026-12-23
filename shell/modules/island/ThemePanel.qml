@@ -349,10 +349,16 @@ FocusScope {
         return base.filter(it => String(it.name || "").replace(/-/g, " ").toLowerCase().includes(q));
     }
     property int current: 0
-    property string colorMode: (info.modes || ["theme", "auto", "dark", "light"])[info.mode || 0]
+    property string pickedMode: ""
+    property string sentMode: ""
+    readonly property string colorMode: pickedMode || (info.modes || ["theme", "auto", "dark", "light"])[info.mode || 0]
     function setColorMode(id) {
-        if (id === colorMode) return;
-        if (applicator.running) return;
+        if (id === colorMode || applicator.running && !sentMode) return;
+        pickedMode = id;
+        if (!applicator.running) sendMode(id);
+    }
+    function sendMode(id) {
+        sentMode = id;
         applyError = "";
         applicator.command = useLook ? [bin, "mode", id] : [bin, "colormode", id, "--wait"];
         applicator.running = true;
@@ -376,6 +382,7 @@ FocusScope {
     function took(listing) {
         const was = items[current];
         info = listing;
+        if (!applicator.running) pickedMode = "";
         loading = false;
         let i = touched && was ? items.findIndex(x => x.name === was.name) : -1;
         if (i < 0) i = items.findIndex(x => isItemCurrent(x));
@@ -510,12 +517,15 @@ FocusScope {
         stderr: StdioCollector { id: applyErr }
         onExited: (code, status) => {
             const nice = picker.applyingName.replace(/-/g, " ");
+            const next = code === 0 && picker.sentMode && picker.pickedMode !== picker.sentMode ? picker.pickedMode : "";
+            picker.sentMode = "";
+            if (next) { Qt.callLater(picker.sendMode, next); return; }
             if (code === 0) {
                 picker.applyError = "";
                 picker.said(nice ? nice + " applied" : "Colors updated");
                 if (!picker.applyingLive) Hyde.refresh();
                 if (picker.useLook && !picker.applyingLive) Theme.reloadLook();
-                if (picker.mode === "themes" || picker.applyingLive) Island.close();
+                if (nice && (picker.mode === "themes" || picker.applyingLive)) Island.close();
             }
             else {
                 const why = String(applyErr.text || "").split("\n").map(x => x.trim()).filter(x => x).pop() || "";
