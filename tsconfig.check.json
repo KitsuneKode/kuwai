@@ -11,6 +11,8 @@
     "lib/spend.mjs",
     "lib/t3usage.mjs",
     "shell/components/ui/contextMenu.mjs",
+    "shell/components/mayu.mjs",
+    "shell/components/mayuShape.mjs",
     "shell/components/wheelPick.mjs",
     "shell/components/scrollHint.mjs",
     "shell/config/appearance.mjs",

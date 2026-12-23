@@ -868,6 +868,7 @@ Scope {
             }
             SectionKeys { win: win }
             property Item backKeys: Item { Keys.onPressed: e => { if (e.key === Qt.Key_Space || e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { Island.noteKey(); Island.back(); e.accepted = true; } } }
+            MayuPerch { win: win; anchors.fill: parent }
             IslandSurface {
                 id: surface
                 anchors.fill: parent

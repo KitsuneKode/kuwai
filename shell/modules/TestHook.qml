@@ -53,6 +53,11 @@ Scope {
     LazyLoader { id: settingsLoader; active: false; SettingsPreview { page: hook.settingsPage; query: hook.settingsQuery } }
     IpcHandler {
         target: "test"
+        function moth(pose: string): string {
+            if (pose === "off") { Mayu.drop(); return "gone"; }
+            Mayu.show({ pose: pose === "finish" ? "done" : pose, act: pose === "finish" ? "finish" : "", hold: 0, rank: 9 }, "");
+            return Mayu.screen;
+        }
         function moment(kind: string, label: string, value: string): void {
             const tone = { focus: Theme.focus, battery: Theme.red, timer: Theme.green, agent: Theme.orange }[kind] || Theme.textPrimary;
             Moments.show({ kind: kind, glyph: "headphones", label: label, value: value, ring: -1, tone: tone }, 4000);
