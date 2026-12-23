@@ -1,38 +1,28 @@
 ---
 name: verify-kuwai
-description: Drive and prove the kuwai shell (the island/notch, its panels, capsules, the launcher, wallpaper changes, agents) on the live Hyprland session without touching the user's pointer, keyboard, focus or media. Use after changing anything under shell/, bin/kuwai-*, greeter/ or hypr/kuwai, before promote, and whenever a claim "it works" needs evidence (screenshots, 60 fps frames, logs, state dumps).
+description: Verify kuwai shell, helper, greeter and Hyprland changes with sandbox journeys, rehearsal, logs and authorized hardware checks. Use before promotion.
 ---
 
 # Verify kuwai
 
-## Prefer the sandbox
-For anything compositor-coupled or interactive, boot the worktree inside
-`bin/kuwai-sandbox-session` (`docs/AGENT-OS.md`) instead of poking the live session:
-drag, swipe, hover timing, keyboard-grabbing panels, the launcher, the lock UI,
-multi-monitor/mixed-DPI layouts, and `hypr/` Lua reloads all run there safely with real
-`wlr-layer-shell`, real virtual pointer/keyboard input, and real `grim` captures.
-`kuwai-sandbox-session selftest ID` proves the pointer lands within 2 px first;
-`kuwai-sandbox-session scenario notch` (or `bluetooth-forget`) runs the notch's
-real-pointer checks in one command and keeps a capture per step.
+## Choose the right environment
 
-Keep live-session checks only for hardware and host-bound surfaces that do not exist in
-the sandbox: DP-3 HDR, eDP-1's physical panel, real media/PipeWire, real agent prompts,
-and the final `bin/kuwai-check` before `bin/kuwai promote`.
+Follow AGENTS.md for worktrees, live-session limits, checks and slots. Never
+move the live pointer (follow_mouse changes focus), type synthetic text, open
+keyboard-grabbing panels or control media. Use `bin/kuwai-sandbox-session`
+for interactive tests, even on dev. See `docs/AGENT-OS.md`. Run `selftest ID`
+first (≤2 px). Scenarios such as `notch` and `bluetooth-forget` capture each
+step. Always stop your sandbox by ID, never with `--all`.
 
-## Live session rules (the user is at the machine)
-The user works in the same session while you test. Rules that came from real incidents: never move the
-pointer (follow_mouse moves focus), never type text (ydotool/wtype), never open a keyboard-grabbing panel
-for a screenshot, never pause/play their media. Everything below is read-only or uses the shell's own
-test hooks. Use `qs list --all --json` to find the running shell. Set `shellDir` to the
-directory containing its `shell.qml` and define `q() { qs ipc -p "$shellDir" call "$@"; }`.
+Only authorized host checks can prove physical panels, DP-3 HDR, PipeWire,
+real prompts or the final `bin/kuwai-check` before promotion. Use
+`qs list --all --json` to identify the running tree. Set shellDir to the
+folder containing shell.qml. Stable exposes only `test compile`. Both
+channels support isolated rehearsal. Use this function for safe queries.
 
-## Launch
-Stable (`~/.local/share/kuwai`) has `devWatch` off and exposes only `test compile` on the
-`test` IPC target. It moves only with `bin/kuwai promote` (runs `kuwai-check`).
-Dev checkouts load the full `TestHook` and watch files while unlocked. Saving a file there
-reloads the active dev shell. The other `q test` calls below and `bin/kuwai-check --shots`
-require that full hook. For isolated captures on either channel, `bin/kuwai-rehearse`
-stages scenes directly through `tests/ui/rehearse.qml` without calling live IPC.
+```sh
+kuwai_query() { qs ipc -p "$shellDir" call "$@"; }
+```
 
 Ready = the log's last reload line is `Configuration Loaded`:
 `qs log -p "$shellDir" | grep -nE "Reloading|Failed to load|caused by|Configuration Loaded" | tail -3`
@@ -43,29 +33,30 @@ same way and can stop half-configured (2026-11-17: 74 of 270 binds until a clean
 module now). Change `hypr/` one file at a time and check `hyprctl binds -j | jq length` and `hyprctl configerrors`
 after; for `shell/`, `touch shell/shell.qml` once the write is done and read the log again.
 
-## Rehearsal: only what changed
-`bin/kuwai-rehearse` pictures and judges panels in its own sandbox (`docs/design/REHEARSAL.md`). Who runs
-what, the slots and the folders are in `AGENTS.md`, Checks. Remove only your own run's folder, by exact
-path. A summary line `flaky  <scene> | … (passed on retry)` is not a fault, but say so in your report.
+## Verify the journeys
 
-## Doctor (before driving, and after anything surprising)
-- `bin/kuwai check` — load, orphans, idle owner, memory budget, CPU at rest (median of 5 s, want < 5 %),
-  compile of every module and component, token ratchet.
-- `q island state` (which panel is open where), `q islandbar-<SCREEN> dump` (why an island is in a state).
-- `q lock state` must be `unlocked` before promote.
+Use AGENTS.md for the rehearsal commands. Inspect the sheet, report flaky
+retries, and remove only your run by exact path. For authorized host checks,
+`bin/kuwai-check` covers load, orphans, idle, RAM, compile and tokens. Aim for
+under 5% CPU at rest over five seconds. Inspect `island state`,
+`islandbar-<SCREEN> dump` and `lock state` with kuwai_query. Verify unlocked
+before promotion.
 
-## Drive (test hooks; no keyboard focus is taken)
-| Want | Call |
+Run these arguments after `bin/kuwai-sandbox-session ipc ID`. Use the
+sandbox output name. TestHook requires a dev tree.
+
+| Journey | IPC arguments |
 |---|---|
-| Hover glance / full view on a screen | `q islandbar-DP-3 hover glance\|full\|off` |
-| A panel shown without keyboard focus | `q test preview <panel> DP-3` … then `q island close` |
-| Fake agent states (pinned against kittymux's heartbeats) | `q test agentStates "working,waiting"` … `q test clear` |
-| Allow/Deny for a pane as the Agents panel does | `q test answerKey <paneKey> allow\|deny` |
-| A live activity in the notch | `q timer start 2m "test x"` (cleared by `q test clear`) |
-| A wallpaper change | `q wallfx play <path>` / `q wallfx stats` |
-| Compile one file in the live engine | `q test compile <path relative to shell/>` |
-| Peeks, moments, cards, settings pages | `q test peek DP-3 short`, `q test moment`, `q test card alarm x`, `q test settings N` |
-| The switcher's scope, choice and list (a capture shows it black: previews stay out of screen shares) | `q test switcher` |
+| Hover | `islandbar-HEADLESS-1 hover glance` (also full, off) |
+| Preview without focus | `test preview agents HEADLESS-1` |
+| Fake agents and timer | `test agentStates working,waiting`, `test timer 120 test` |
+| Wallpaper | `wallfx play PATH`, `wallfx stats` |
+| Compile | `test compile RELATIVE_QML` |
+| Peeks and cards | `test peek HEADLESS-1 short false`, `test moment agent Demo Done`, `test card alarm Demo` |
+| Settings and switcher | `test settings N`, `test switcher` (previews may appear black in captures) |
+
+Use the Agents panel with a fixture for Allow/Deny. Never answer a real
+request as a test. See [agent confirmation](features/agent-confirmation.md).
 
 ## Evidence
 - Stills: `grim -o DP-3 file.png` (eDP-1 screencopy can return the previous frame on this hybrid GPU;
@@ -81,13 +72,15 @@ path. A summary line `flaky  <scene> | … (passed on retry)` is not a fault, bu
   the capture, and note what only exists on real hardware (the login screen, DP-3 HDR,
   real media, real agent prompts).
 
-## Cleanup
-`q test clear` (fake agents, test timers, peeks), `q island close`, `q islandbar-DP-3 hover off`; stop any
-recorder you started (`kill -INT "$(cat rec.pid)"`, never by name). Restore anything you
-changed for the test (a wallpaper: play the original back).
+## Cleanup and coverage
 
-## Feature map (maintained user-POV journeys)
-The full user-POV feature verification map lives in [`features/README.md`](features/README.md) (one file per major surface with `Sub-features`, `How to get to it (user POV)`, `Driving it with kuwai-sandbox-session`, and `Gotchas`). For exhaustive formal verification of kuwai's critical state machines (`ActConfirm`, `DisplayRollback`, `Dismiss`, `ControlsRegistry`, `IdleLadder`), run `bin/kuwai-verify-states --self-test` (documented in `.claude/skills/verify-kuwai-formal/SKILL.md`). A change to a surface updates its file there.
+In the sandbox clear only staged fixtures with `test clear`, `island close`
+and `islandbar-HEADLESS-1 hover off`. Stop only your recorder by PID and
+restore changed state, including wallpaper. Say what remains unverified.
+
+Keep [feature journeys](features/README.md) current. Run
+`bin/kuwai-verify-states --self-test` for ActConfirm, DisplayRollback, Dismiss,
+ControlsRegistry and IdleLadder (verify-kuwai-formal).
 
 Quick surface checklist:
 - **Capsules:** their content always sits inside the outline, after a count or badge changes too
@@ -100,6 +93,6 @@ Quick surface checklist:
 - **Media:** titles cleaned (`bun test tests/shell/media-text.test.mjs`); a film's frame only for the
   window whose title is the track.
 - **WallFx:** `wallfx stats` lastRun "revealed N s"; `awww query` shows the new picture on every screen.
-- **Agents hook path:** a real `kittymux/bin/mux-ask` request appears (`~/.local/state/kittymux/asks`),
-  `test answerKey` returns "answered through the hook", the hook prints the decision.
+- **Agents hook path:** a staged `kittymux/bin/mux-ask` request appears (`~/.local/state/kittymux/asks`),
+  the panel and fixture hook agree on the answer.
 - **Bar:** after any theme or colour-mode switch, `pgrep -x waybar` is empty 12 s later.

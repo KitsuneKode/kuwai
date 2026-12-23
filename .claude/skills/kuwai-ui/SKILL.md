@@ -1,19 +1,14 @@
 ---
 name: kuwai-ui
-description: Build, polish or review any kuwai shell surface in QML (the island and its panels, capsules, toasts, lock and login, the assistant). kuwai's design system (glass ladder, Geist/SF/Inter profiles, Phosphor, white-ink fills, Springs) plus Emil Kowalski and Apple fluid-interface rules translated to Quickshell, the 0 % idle-CPU traps, and how to prove it with bin/kuwai-rehearse. Use before writing or changing anything under shell/, or when something feels off, stutters, overlaps, clips at large text, or costs CPU at rest.
+description: Use before shell/QML work. Covers Theme, layout, gestures, motion, idle cost, accessibility, and regression checks for kuwai surfaces.
 ---
 
 # kuwai UI
 
-Sources of truth, in order: `shell/config/Theme.qml` (every token), `shell/config/Fonts.qml`
-(profiles and tracking), `docs/DESIGN.md` (why), and the primitives in `shell/components/` and
-`shell/components/ui/`. If Theme names a value, never type a literal: `bin/kuwai-tokens --check`
-fails on any rise. Never add non-exempt code comments (`bin/kuwai-comments --check`, ADR-010):
-clear names and ADRs carry the rationale.
-
-The taste in one line: **calm at rest, physical in motion, honest in every state.**
-Most of the time nothing moves. When something moves, it is because it came from somewhere,
-changed state, or answered you — and it can always be caught mid-flight.
+Read `shell/config/Theme.qml` for tokens, `shell/config/Fonts.qml` for profiles,
+`docs/DESIGN.md` for intent and `shell/components/{,ui/}` for primitives. Use
+named tokens and avoid new non-exempt code comments (ADR-010). Most of the
+time nothing moves. Keep transitions interruptible.
 
 ## 0. Order of work
 
@@ -185,22 +180,11 @@ Before calling any surface done, verify it against worst-case inputs:
 - **Rapid interruption**: click tabs/chips 5× fast, hover in/out mid-grow, open/close mid-morph.
 - **Fullscreen**: only `Settings.notifFullscreen` items promote to overlay; nothing reserves space.
 
-## 9. Prove It
+## 9. Prove it
 
-```sh
-RUN=$(mktemp -d /var/tmp/kuwai-XXXXXX)                 # one folder per run; remove only this one
-TMPDIR="$RUN" bin/kuwai-rehearse <panel> --scale 2 --out "$RUN/panel"   # inspect sheet.png yourself
-TMPDIR="$RUN" bin/kuwai-rehearse --changed --gate --out "$RUN/changed"  # the scenes your change can move (a job never runs the full gate)
-bin/kuwai-tokens --check && bin/kuwai-comments --check && bin/kuwai-brand --check
-bun test ./tests ./shell && python -m pytest -q -p no:cacheprovider tests
-bin/kuwai-ui-test --compile-components
-bin/kuwai-check                                        # live load, compile sweep, idle CPU, RAM, orphans
-```
-
-On a live session (`verify-kuwai` skill): use `qs ipc -p <shell> call test …` and `grim`. Never
-move the pointer, type synthetic text, open keyboard-grabbing panels, or touch media. After every
-save, confirm `Configuration Loaded` in `qs log`: a failed reload silently keeps the old shell.
-Always state what you could not verify (real pointer drag/hover timing, login screen, hardware).
+Follow the checks and slot rules in AGENTS.md. Include `bin/kuwai-ui-test
+--compile-components`, then inspect the targeted rehearsal sheet at all three
+scales. Use verify-kuwai for interactive proof, reload logs and hardware gaps.
 
 ## 10. Traps That Shipped
 
@@ -220,6 +204,4 @@ Always state what you could not verify (real pointer drag/hover timing, login sc
   — defer via an owned `Timer` (`ScrollFade.settle`), or Qt 6.12 crashes (`center-keys` test).
 - **Never bind `visible` on `ScrollFade`/`ScrollHint`** — let them follow their `Flickable`.
 - **HyDE theme switches restart Waybar** — re-apply with `kuwai bar apply` after 3 s / 10 s.
-- **Security & lifecycle invariants:** external text uses `Label` or `Text.PlainText`; links go
-  through `Links.safeLink`; command arguments are passed as argv items (never shell-interpolated);
-  user-launched apps/links/files go through `Apps.open`/`Apps.run`/`Apps.launch`.
+- Follow the external text, links, argv and app lifecycle rules in AGENTS.md.
