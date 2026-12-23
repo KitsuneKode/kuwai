@@ -1,0 +1,26 @@
+---
+import { bright, ground } from "../../lib/story";
+const files = [["morning.png", "photo"], ["plan.md", "text"], ["ticket.pdf", "pdf"]];
+---
+<section class:list={["scene", "s-phone", bright("phone") && "bright"]} id="phone" data-scene="phone" aria-labelledby="phone-title" style={ground("phone")}>
+  <div class="say">
+    <h2 id="phone-title">Drop it on the island. Pick it up on your phone.</h2>
+    <p>Drag a file up to the island and choose <b>My phone</b>. Android and iPhone both work, with the free LocalSend app or just the phone’s browser.</p>
+    <p class="small">It stays on your own Wi-Fi. No account, no cloud. Up to 250 MB at a time.</p>
+  </div>
+  <div class="win w-files">
+    <div class="win-bar"><b>Files</b><span>Desktop</span></div>
+    <ul class="files">
+      {files.map(([name, kind]) => <li><button type="button" class="file" data-file={name} data-kind={kind}><i class={`thumb t-${kind}`} data-photo={kind === "photo" ? "" : undefined}></i><span>{name}</span></button></li>)}
+    </ul>
+    <p class="aside">Drag one up. Or press it, and choose where it goes.</p>
+  </div>
+  <div class="phone" data-phone role="img" aria-label="A phone, waiting for a file">
+    <div class="glass-face">
+      <b class="cam"></b>
+      <time>12:30</time>
+      <p class="waiting">Ready to receive</p>
+      <div class="landed" data-landed><i data-landed-thumb></i><p><b data-landed-name>morning.png</b><span>Saved. From your PC.</span></p></div>
+    </div>
+  </div>
+</section>

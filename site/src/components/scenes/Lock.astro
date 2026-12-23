@@ -1,0 +1,18 @@
+---
+import { bright, ground } from "../../lib/story";
+---
+<section class:list={["scene", "s-lock", bright("lock") && "bright"]} id="lock" data-scene="lock" aria-labelledby="lock-title" style={ground("lock")}>
+  <h2 id="lock-title" class="visually-hidden">The end of your day</h2>
+  <div class="face">
+    <p class="date">Thursday 24 December</p>
+    <p class="big" data-lock-clock aria-hidden="true">23:30</p>
+    <ul class="did" data-did aria-label="What you did today">
+      <li>That was a day on kuwai. Scroll up to spend it by hand.</li>
+    </ul>
+  </div>
+  <div class="unlock">
+    <button type="button" class="pill" data-unlock><span class="dots" data-dots><i></i><i></i><i></i><i></i><i></i></span><b>Unlock</b></button>
+    <p>Type anything. Nothing is read or kept.</p>
+    <button type="button" class="quiet" data-save hidden>Save this evening as a picture</button>
+  </div>
+</section>

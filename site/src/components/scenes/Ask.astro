@@ -1,0 +1,37 @@
+---
+import { AFTER, BEFORE, COMMAND, bright, ground } from "../../lib/story";
+---
+<section class:list={["scene", "s-ask", bright("ask") && "bright"]} id="desk" data-scene="ask" aria-labelledby="hero-title" style={ground("ask")}>
+  <header class="desk-bar">
+    <a class="desk-brand" href="/" aria-label="kuwai"><img src="/assets/brand/kuwai-mark.svg" alt="" width="28" height="28" /><span>kuwai</span></a>
+    <nav aria-label="Primary">
+      <a href="/docs/">Docs</a>
+      <a href="/changelog/" class="wide">Changelog</a>
+      <a href="https://github.com/KitsuneKode/kuwai">GitHub</a>
+    </nav>
+  </header>
+
+  <div class="hero">
+    <h1 id="hero-title">
+      <span class="was">{BEFORE}</span>
+      <span class="now" aria-hidden="true">{AFTER}</span>
+    </h1>
+    <p class="hero-lead">kuwai is a calm, free desktop for Arch Linux. Answer your coding agents, send files to your phone, and find every window where you left it.</p>
+    <div class="actions">
+      <a class="btn btn-sky" href="#install">Install kuwai</a>
+      <a class="btn btn-sky-ghost" href="#windows">Spend a day on it</a>
+    </div>
+  </div>
+
+  <div class="win win-term" role="group" aria-label="A pretend agent, working on this page">
+    <div class="win-bar"><b>claude</b><span>index.astro</span></div>
+    <div class="term">
+      <p><i class="dot"></i>Edit <span>index.astro</span></p>
+      <p class="cut">- {BEFORE}</p>
+      <p class="add">+ {AFTER}</p>
+      <p class="wants"><i class="gem"></i>Wants to run <span>{COMMAND}</span></p>
+      <div class="then" data-then></div>
+    </div>
+    <p class="aside">Pretend agent, real behaviour. Hold <b>Allow</b> in the island to let it run.</p>
+  </div>
+</section>

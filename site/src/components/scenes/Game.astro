@@ -1,0 +1,18 @@
+---
+import { bright, ground, hours } from "../../lib/story";
+---
+<section class:list={["scene", "s-game", bright("game") && "bright"]} id="game" data-scene="game" aria-labelledby="game-title" style={ground("game")}>
+  <div class="say">
+    <h2 id="game-title">When you play, the island leaves</h2>
+    <p>A game gets the whole screen. Ordinary messages wait. Come back, and they are where you’d look for them.</p>
+    <div class="actions"><button type="button" class="btn btn-sky" data-play>Skip a stone</button></div>
+    <p class="small">One key: tap, or press <kbd>Space</kbd>, just as the stone meets the water.</p>
+  </div>
+  <div class="play" data-game hidden>
+    <canvas aria-hidden="true"></canvas>
+    <p class="score" data-score aria-live="polite">0</p>
+    <p class="hint" data-hint>Tap as it touches</p>
+    <div class="over" data-over hidden><p><b data-result></b><span data-waited></span></p><button type="button" class="btn btn-sky" data-retry>Once more</button><button type="button" class="btn btn-sky-ghost" data-quit>Leave the game</button></div>
+    <button type="button" class="x leave" data-quit aria-label="Leave the game"></button>
+  </div>
+</section>

@@ -87,8 +87,9 @@ const navLinks = [
   <title>{title}</title>
   <meta name="description" content={description}>
   <meta name="robots" content={noindex ? "noindex, nofollow" : "index, follow, max-image-preview:large"}>
-  <meta name="theme-color" content="#10120f">
-  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#f4f4f1" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0c0d0e" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
   {canonicalUrl && <link rel="canonical" href={canonicalUrl}>}
 
   <meta property="og:type" content="website">
@@ -119,11 +120,19 @@ const navLinks = [
   <link rel="author" href="/humans.txt">
   <link rel="preload" href="/fonts/Geist-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/fonts/Geist-Regular.woff2" as="font" type="font/woff2" crossorigin>
-  <script is:inline>
+  <script is:inline data-day={bare ? "" : undefined}>
     (() => {
       const root = document.documentElement;
       root.classList.add("js");
-      try { if (localStorage.getItem("kuwai-still") === "1") root.setAttribute("data-still", ""); } catch {}
+      let look = null;
+      try {
+        if (localStorage.getItem("kuwai-still") === "1") root.setAttribute("data-still", "");
+        look = localStorage.getItem("kuwai-look");
+      } catch {}
+      const day = document.currentScript.dataset.day !== undefined;
+      if (look === "light" || look === "dark") root.dataset.scheme = look;
+      else if (day) root.dataset.scheme = "dark";
+      if (day && (look === "dark" || (look !== "light" && look !== "auto" && matchMedia("(prefers-color-scheme: dark)").matches))) root.dataset.dim = "";
     })();
   </script>
   <style is:global>html, body { overflow-x: clip; }</style>
@@ -205,7 +214,7 @@ const navLinks = [
     </a>
   </footer>
 
-  <script is:inline>
+  <script is:inline data-day={bare ? "" : undefined}>
     (() => {
       const root = document.documentElement;
       const toggles = document.querySelectorAll("[data-still-toggle]");

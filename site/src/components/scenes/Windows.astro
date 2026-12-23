@@ -1,0 +1,25 @@
+---
+import { bright, ground } from "../../lib/story";
+const tasks = [["half", "Drop it at a side: half the screen"], ["quarter", "Drop it at a corner: a quarter"], ["full", "Drop it at the top: all of it"], ["own", "Pull it away: its own size again"]];
+---
+<section class:list={["scene", "s-windows", bright("windows") && "bright"]} id="windows" data-scene="windows" aria-labelledby="windows-title" style={ground("windows")}>
+  <div class="say">
+    <h2 id="windows-title">Put a window down. It stays put.</h2>
+    <p>Drag one to an edge. A frame shows where it will land before you let go.</p>
+  </div>
+  <div class="stage" data-stage>
+    <div class="frame" data-frame aria-hidden="true"></div>
+    <article class="win flying w-photo" data-win="morning.png" style="--x:.60;--y:.05;--w:.32;--h:.46">
+      <button type="button" class="win-bar" data-grip aria-label="Move the picture. Arrow keys snap it to an edge."><b>morning.png</b><span>3840 × 2400</span></button>
+      <div class="photo" data-photo></div>
+    </article>
+    <article class="win flying w-shell" data-win="Terminal" style="--x:.44;--y:.43;--w:.36;--h:.42">
+      <button type="button" class="win-bar" data-grip aria-label="Move the terminal. Arrow keys snap it to an edge."><b>Terminal</b><span>~/kuwai</span></button>
+      <div class="term"><p><em>❯</em> <span>git status</span></p><p>On branch main</p><p>nothing to commit, working tree clean</p><p><em>❯</em> <i class="caret"></i></p></div>
+    </article>
+    <article class="win flying w-note" data-win="Note" style="--x:.07;--y:.36;--w:.34;--h:.5">
+      <button type="button" class="win-bar" data-grip aria-label="Move the note. Arrow keys snap it to an edge."><b>Note</b><span>Drag me by this bar</span></button>
+      <ul class="tasks">{tasks.map(([id, words]) => <li data-task={id}><i></i>{words}</li>)}</ul>
+    </article>
+  </div>
+</section>
