@@ -1,0 +1,2 @@
+module qs.modules.assistant
+AssistantOverlay 1.0 AssistantOverlay.qml

@@ -8,6 +8,10 @@ KUWAI="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 # shellcheck source=lib/hyde.sh
 . "$KUWAI/lib/hyde.sh"
 SHELL_DIR="$KUWAI/shell"
+# shellcheck source=shell/qml-cache.sh
+. "$SHELL_DIR/qml-cache.sh"
+QML_LINKS="$RT/kuwai/qml"
+QML_STORE="${XDG_CACHE_HOME:-$HOME/.cache}/kuwai/qml"
 NAME=org.freedesktop.Notifications
 UNIT=kuwai-shell.service
 BROKEN_UNIT=kuwai-shell-broken.service
@@ -83,7 +87,7 @@ relock() {
 fall_back() {
     relock
     local log=$1 why
-    why=$(strings "$log" 2>/dev/null | grep -m3 'caused by' | sed 's/^[^c]*caused by //' | paste -sd ' ' | cut -c1-220)
+    why=$(strings "$log" 2>/dev/null | grep -m3 'caused by' | sed -E 's/^[^c]*caused by //; s|file://[^ ]*/kuwai/qml/[0-9a-f]+/qs/|@|' | paste -sd ' ' | cut -c1-220)
     why=${why:-it stopped unexpectedly}
     echo "kuwai-shell: the shell didn't load: $why" >&2
     local bar="Waybar is up meanwhile; "
@@ -156,6 +160,7 @@ run() {
     KUWAI_REVISION=$(git -C "$KUWAI" describe --always --dirty 2>/dev/null || printf unknown)
     export KUWAI_REVISION
     if [ -n "${KUWAI_SHELL_ENV:-}" ]; then read -ra extra <<<"$KUWAI_SHELL_ENV"; export "${extra[@]}"; fi
+    qml_cache "$SHELL_DIR" "$QML_LINKS" "$QML_STORE"
     printf '%s\n' "$$" > "$RT/kuwai/shell.pid.new" && mv -f -- "$RT/kuwai/shell.pid.new" "$RT/kuwai/shell.pid"
     exec qs -p "$SHELL_DIR"
 }
@@ -275,9 +280,10 @@ start_legacy() {
         envs+=("KUWAI_REVISION=$(git -C "$KUWAI" describe --always --dirty 2>/dev/null || printf unknown)")
         envs+=("QS_CONFIG_PATH=$SHELL_DIR")
         if [ -n "${KUWAI_SHELL_ENV:-}" ]; then read -ra extra <<<"$KUWAI_SHELL_ENV"; envs+=("${extra[@]}"); fi
-        cmd=$(printf '%q ' env "${envs[@]}" qs -p "$SHELL_DIR" -d)
+        launch=(sh "$SHELL_DIR/qml-cache.sh" "$SHELL_DIR" "$QML_LINKS" "$QML_STORE" qs -p "$SHELL_DIR" -d)
+        cmd=$(printf '%q ' env "${envs[@]}" "${launch[@]}")
         if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && hyprctl dispatch "hl.dsp.exec_cmd([==[$cmd]==])" >/dev/null 2>&1; then :
-        else env "${envs[@]}" qs -p "$SHELL_DIR" -d >/dev/null 2>&1; fi
+        else env "${envs[@]}" "${launch[@]}" >/dev/null 2>&1; fi
         log=
         for i in $(seq 60); do
             if [ $((i % 5)) -eq 0 ]; then

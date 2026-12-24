@@ -697,6 +697,15 @@ def worktree_qml_cache_dir(worktree, env=None):
     return d
 
 
+def shell_command(worktree, runtime, home=Path("/home/sbx")):
+    shell = worktree / "shell"
+    launcher = shell / "qml-cache.sh"
+    qs = ["/usr/bin/qs", "-p", str(shell)]
+    if not launcher.is_file():
+        return qs
+    return ["sh", str(launcher), str(shell), str(Path(runtime) / "kuwai/qml"), str(home / ".cache/quickshell/kuwai"), *qs]
+
+
 def fontconfig_cache_dir(env=None):
     d = cache_root(env) / "fontconfig"
     d.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -1718,7 +1727,7 @@ def _inner_main(sid, worktree_str):
             qs_env["QV4_JIT_CALL_THRESHOLD"] = "1000"
             qs_env["MALLOC_CONF"] = SHELL_MALLOC_CONF
             qs_env.update(shell_env)
-            shell_proc = spawn(["/usr/bin/qs", "-p", str(worktree / "shell")], qs_env, shell_log)
+            shell_proc = spawn(shell_command(worktree, rt), qs_env, shell_log)
             (rt / "kuwai").mkdir(parents=True, exist_ok=True)
             (rt / "kuwai/shell.pid").write_text(f"{shell_proc.pid}\n", encoding="utf-8")
             qs_deadline = time.monotonic() + 20.0

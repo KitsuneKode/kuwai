@@ -65,6 +65,7 @@ jobs:
           bin/kuwai-verify-states --self-test
           bin/kuwai-tokens --check
           bin/kuwai-comments --check
+          bin/kuwai-qmldir --check
           bin/kuwai-a11y --check
       - name: Archive signed commit
         env:

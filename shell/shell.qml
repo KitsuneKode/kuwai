@@ -1,11 +1,10 @@
 //@ pragma UseQApplication
+//@ pragma Env QML_IMPORT_PATH=/proc/self/fd/8
+//@ pragma Env QML_DISK_CACHE_PATH=/proc/self/fd/9
 // kuwai: one Quickshell process for every desktop surface.
 //
 //   bin/kuwai-shell        start it (takes over notifications from dunst)
 //   bin/kuwai …            control it (notifs …, center, reload, logs)
-//
-// Layout: config/ design tokens · components/ shared visuals ·
-// services/ data and state (singletons) · modules/ the surfaces.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -61,6 +60,16 @@ ShellRoot {
     // before it left its helpers running as our children. Stop those once.
     readonly property string dataHome: (Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share").replace(/\/+$/, "")
     readonly property bool devWatch: !Quickshell.shellDir.includes("/.local/share/kuwai/") && !Quickshell.shellDir.startsWith(dataHome + "/kuwai/")
+    Process {
+        id: components
+        command: [Paths.bin + "/kuwai-qmldir", "--write"]
+        onExited: code => { if (code === 3) Quickshell.reload(false); }
+    }
+    Connections {
+        target: Quickshell
+        enabled: shellRoot.devWatch
+        function onReloadFailed() { components.running = true; }
+    }
     function syncWatchFiles() { Quickshell.watchFiles = devWatch && !lockMod.locked; }
     Component.onCompleted: {
         console.info("kuwai-handoff", Quickshell.env("KUWAI_HANDOFF_ID") || "unknown", "shell-config-loaded");

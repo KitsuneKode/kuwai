@@ -25,6 +25,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kuwai_vinput as vinput  # noqa: E402
+from kuwai_sandbox_session import shell_command  # noqa: E402
 
 CHAT = "signal"
 PLAIN = "probe-plain"
@@ -317,7 +318,7 @@ def start_portal():
 def restart_shell():
     subprocess.run(["pkill", "-x", "qs"])
     wait_for(lambda: subprocess.run(["pgrep", "-x", "qs"], capture_output=True).returncode != 0, 4)
-    shell = subprocess.Popen(["qs", "-p", SHELL], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    shell = subprocess.Popen(shell_command(Path(SHELL).parent, "/run/k"), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     Path("/run/k/kuwai/shell.pid").write_text(f"{shell.pid}\n")
 
 

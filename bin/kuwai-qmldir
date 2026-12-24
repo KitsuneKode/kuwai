@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""The list of components in each folder of shell/, which Qt needs to keep their compiled form.
+
+  kuwai-qmldir [--check]   exit 1 and name the folders whose qmldir is out of date
+  kuwai-qmldir --write     bring them up to date; exit 3 when one changed, 0 when none did
+"""
+import argparse
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def singleton(path):
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if line == "pragma Singleton":
+            return True
+        if "{" in line and not line.startswith(("//", "import")):
+            return False
+    return False
+
+
+def header(parts):
+    return f"module {'.'.join(('qs', *parts))}\n" if all(re.fullmatch(r"\w+", p, re.A) for p in parts) else ""
+
+
+def wanted(shell):
+    lists = {}
+    for path in sorted(shell.rglob("*.qml")):
+        if path.name[0].isupper():
+            lists.setdefault(path.parent, []).append(path)
+    return {
+        folder / "qmldir": "".join(
+            [header(folder.relative_to(shell).parts)]
+            + [f"{'singleton ' if singleton(p) else ''}{p.stem} 1.0 {p.name}\n" for p in files])
+        for folder, files in lists.items()
+    }
+
+
+def stale(shell):
+    want = wanted(shell)
+    found = {p: p.read_text(encoding="utf-8") for p in shell.rglob("qmldir")}
+    return {p: want.get(p) for p in sorted({*want, *found}) if want.get(p) != found.get(p)}
+
+
+def main(argv):
+    parser = argparse.ArgumentParser(prog="kuwai-qmldir", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true")
+    mode.add_argument("--write", action="store_true")
+    parser.add_argument("--shell", type=Path, default=ROOT / "shell")
+    args = parser.parse_args(argv)
+    shell = args.shell.resolve()
+    changes = stale(shell)
+    if args.write:
+        for path, text in changes.items():
+            if text is None:
+                path.unlink()
+                continue
+            fresh = path.with_name(".qmldir.new")
+            fresh.write_text(text, encoding="utf-8")
+            fresh.replace(path)
+        return 3 if changes else 0
+    if changes:
+        print("out of date (bin/kuwai-qmldir --write): " + ", ".join(str(p.relative_to(shell.parent)) for p in changes))
+        return 1
+    print(f"components: {len(wanted(shell))} folders listed")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

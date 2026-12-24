@@ -15,6 +15,7 @@ windowed=()
 for f in "$t"/shell/services/*.qml; do
     grep -q 'PanelWindow' "$f" && { windowed+=("$(basename "$f" .qml)"); rm -f "$f"; }
 done
+"$dev/bin/kuwai-qmldir" --write --shell "$t/shell"
 singletons=()
 for f in "$t"/shell/config/*.qml "$t"/shell/services/*.qml; do
     grep -q '^pragma Singleton' "$f" && singletons+=("$(basename "$f" .qml)")

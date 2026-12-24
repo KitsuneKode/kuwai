@@ -106,6 +106,7 @@ jobs:
           bin/kuwai-tokens --check
           bin/kuwai-comments --check
           bin/kuwai-layers --check
+          bin/kuwai-qmldir --check
           bin/kuwai-hyde-ratchet --check
           bin/kuwai-omarchy-ratchet --check
           bin/kuwai-a11y --check

@@ -1,0 +1,10 @@
+module qs.modules.island.launcher
+CalcTape 1.0 CalcTape.qml
+LauncherAssign 1.0 LauncherAssign.qml
+LauncherCatalog 1.0 LauncherCatalog.qml
+LauncherFooter 1.0 LauncherFooter.qml
+LauncherHands 1.0 LauncherHands.qml
+LauncherMark 1.0 LauncherMark.qml
+LauncherMenu 1.0 LauncherMenu.qml
+LauncherRemote 1.0 LauncherRemote.qml
+LauncherTodos 1.0 LauncherTodos.qml

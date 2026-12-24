@@ -60,6 +60,7 @@ for t in tests/hypr/test_*.lua; do lua "$t" || exit 1; done
 bunx -p typescript tsc -p tsconfig.check.json
 bin/kuwai-tokens --check
 bin/kuwai-comments --check
+bin/kuwai-qmldir --check
 bin/kuwai-brand --check
 bin/kuwai-omarchy-ratchet --check
 bin/kuwai-check

@@ -1,0 +1,14 @@
+module qs.modules.assistant.ai
+ApprovalCard 1.0 ApprovalCard.qml
+ChatMessage 1.0 ChatMessage.qml
+ChatSidebar 1.0 ChatSidebar.qml
+ContextMeter 1.0 ContextMeter.qml
+MessageAction 1.0 MessageAction.qml
+ModelPickerMenu 1.0 ModelPickerMenu.qml
+PlanCard 1.0 PlanCard.qml
+PromptInput 1.0 PromptInput.qml
+QuestionCard 1.0 QuestionCard.qml
+ReasoningBlock 1.0 ReasoningBlock.qml
+Suggestion 1.0 Suggestion.qml
+Tool 1.0 Tool.qml
+ToolGroup 1.0 ToolGroup.qml

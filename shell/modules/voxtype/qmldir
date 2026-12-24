@@ -1,0 +1,8 @@
+module qs.modules.voxtype
+CompanionCard 1.0 CompanionCard.qml
+KuuMark 1.0 KuuMark.qml
+KuuPoint 1.0 KuuPoint.qml
+VoiceCompanion 1.0 VoiceCompanion.qml
+VoxEdgeGlow 1.0 VoxEdgeGlow.qml
+VoxTarget 1.0 VoxTarget.qml
+VoxtypeHost 1.0 VoxtypeHost.qml

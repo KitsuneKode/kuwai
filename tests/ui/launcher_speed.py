@@ -32,12 +32,12 @@ def once(shell, palette, work, fixture="launcher-speed.qml", text=None, screen="
             "--ro-bind", "/usr", "/usr", "--symlink", "usr/bin", "/bin", "--symlink", "usr/lib", "/lib",
             "--symlink", "usr/lib", "/lib64", "--dir", "/etc", "--ro-bind", "/etc/fonts", "/etc/fonts",
             "--ro-bind", str(passwd), "/etc/passwd", "--dir", "/etc/dbus-1", "--proc", "/proc", "--dev", "/dev",
-            "--tmpfs", "/run", "--tmpfs", "/tmp", "--tmpfs", "/home", "--ro-bind", str(stage), "/app/shell", "--chdir", "/app"]
+            "--tmpfs", "/run", "--tmpfs", "/tmp", "--tmpfs", "/home", "--ro-bind", str(stage), "/app/shell", "--symlink", "../shell", "/app/qml/qs", "--chdir", "/app"]
     if palette:
         args += ["--ro-bind", str(palette), "/app/palette.json"]
     env = dict(PATH="/usr/bin:/bin", HOME="/home/test", LANG="C.UTF-8", XDG_RUNTIME_DIR="/run/test", QT_QPA_PLATFORM="xcb",
                __EGL_VENDOR_LIBRARY_FILENAMES="/usr/share/glvnd/egl_vendor.d/50_mesa.json", __GLX_VENDOR_LIBRARY_NAME="mesa",
-               LIBGL_ALWAYS_SOFTWARE="true", DISPLAY=":99", KUWAI_ROOT="/app", KUWAI_REDUCE_MOTION="1", **(extra or {}))
+               LIBGL_ALWAYS_SOFTWARE="true", DISPLAY=":99", KUWAI_ROOT="/app", QML_IMPORT_PATH="/app/qml", KUWAI_REDUCE_MOTION="1", **(extra or {}))
     for key, value in env.items():
         args += ["--setenv", key, value]
     args += ["sh", "-ec", "mkdir -m700 /home/test /run/test; mkdir -p /run/test/kuwai; mkdir -m1777 /tmp/.X11-unix; "

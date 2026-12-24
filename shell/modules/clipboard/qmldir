@@ -1,0 +1,9 @@
+module qs.modules.clipboard
+ClipCard 1.0 ClipCard.qml
+ClipboardKeys 1.0 ClipboardKeys.qml
+ClipboardPanel 1.0 ClipboardPanel.qml
+ClipboardShelf 1.0 ClipboardShelf.qml
+ClipboardWindow 1.0 ClipboardWindow.qml
+DatePicker 1.0 DatePicker.qml
+QuickLook 1.0 QuickLook.qml
+RecordSetup 1.0 RecordSetup.qml

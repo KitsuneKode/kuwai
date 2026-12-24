@@ -1,0 +1,10 @@
+module qs.modules.screensaver
+BorealisScene 1.0 BorealisScene.qml
+DuskScene 1.0 DuskScene.qml
+FlowScene 1.0 FlowScene.qml
+MediaPulse 1.0 MediaPulse.qml
+PhotoShuffle 1.0 PhotoShuffle.qml
+SaverClock 1.0 SaverClock.qml
+SaverEvent 1.0 SaverEvent.qml
+SaverFace 1.0 SaverFace.qml
+Screensaver 1.0 Screensaver.qml

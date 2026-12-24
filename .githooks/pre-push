@@ -7,6 +7,7 @@ cd "$ROOT"
 echo "[pre-push] Running fast kuwai verification gate..."
 bin/kuwai-tokens --check
 bin/kuwai-comments --check
+bin/kuwai-qmldir --check
 bin/kuwai-shellcheck --check
 bin/kuwai-omarchy-ratchet --check
 while IFS= read -r -d '' f; do luac -p "$f"; done < <(find hypr -name '*.lua' -print0)

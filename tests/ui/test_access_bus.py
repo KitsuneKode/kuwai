@@ -39,7 +39,7 @@ def private_desktop(tmp_path, scene, probe, timeout=25):
         "--dir", "/etc", "--ro-bind", "/etc/fonts", "/etc/fonts",
         "--ro-bind", str(passwd), "/etc/passwd", "--dir", "/etc/dbus-1",
         "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/run", "--tmpfs", "/tmp",
-        "--tmpfs", "/home", "--ro-bind", str(shell), "/app/shell",
+        "--tmpfs", "/home", "--ro-bind", str(shell), "/app/shell", "--symlink", "../shell", "/app/qml/qs",
         "--ro-bind", str(apps), "/app/applications",
         "--ro-bind", str(HERE / probe), "/app/probe.py", "--chdir", "/app",
     ]
@@ -47,7 +47,7 @@ def private_desktop(tmp_path, scene, probe, timeout=25):
                XDG_DATA_DIRS="/home/test/share", QT_LINUX_ACCESSIBILITY_ALWAYS_ON="1", ACCESSIBILITY_ENABLED="1",
                QT_QPA_PLATFORM="xcb", __EGL_VENDOR_LIBRARY_FILENAMES="/usr/share/glvnd/egl_vendor.d/50_mesa.json",
                __GLX_VENDOR_LIBRARY_NAME="mesa", LIBGL_ALWAYS_SOFTWARE="true",
-               DISPLAY=":99", QT_QUICK_BACKEND="software", KUWAI_ROOT="/app", KUWAI_REDUCE_MOTION="1")
+               DISPLAY=":99", QT_QUICK_BACKEND="software", KUWAI_ROOT="/app", KUWAI_REDUCE_MOTION="1", QML_IMPORT_PATH="/app/qml")
     for key, value in env.items():
         args += ["--setenv", key, value]
     args += ["sh", "-ec", "mkdir -m700 /home/test /run/test; mkdir -m1777 /tmp/.X11-unix; "
