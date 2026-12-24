@@ -2,8 +2,8 @@ import QtQuick
 import qs.config
 import qs.components
 import qs.services
-import "../../services/moth.mjs" as M
-import "../../services/mothShape.mjs" as Shapes
+import "../../services/fox.mjs" as M
+import "../../services/foxShape.mjs" as Shapes
 
 Item {
     id: stage
@@ -11,23 +11,24 @@ Item {
     signal home()
     readonly property real unit: host.unit
     readonly property bool still: Theme.reduceMotion || PowerMode.profile === "power-saver"
-    readonly property var body: M.create()
+    property var body: M.create()
     property var figure: M.figureOf(body)
     property var mood: M.moodOf(body)
-    property real depth: M.hidden()
-    property real reach: 0
+    readonly property real overlap: host.place === "strip" ? 0 : 1
     property bool moving: false
     property real wasX: 0
     property real wasV: 0
 
-    width: Shapes.ECHO_SPAN * unit
-    height: Shapes.TALL * unit
+    width: (Shapes.SPAN + 2 * Shapes.SWING) * unit
+    height: (Shapes.TALL + Shapes.SWING) * unit + overlap
     clip: true
 
     function enter(cue) {
         if (!cue) return;
         fade.stop();
-        M.come(body, cue.pose, still ? "" : cue.act, Pointer.x - host.win.modelData.x < host.win.screenW / 2 ? -1 : 1);
+        const pin = Fox.staged ? Fox.staged.at : undefined;
+        if (pin !== undefined) { body = M.posed(cue.pose, cue.act, -1, host.toward, pin, Fox.staged.leaving === true); publish(); return; }
+        M.come(body, cue.pose, still ? "" : cue.act, Pointer.x - host.win.modelData.x < host.win.screenW / 2 ? -1 : 1, cue.pose === "needs" ? host.toward : 0);
         if (!still) { opacity = 1; go(); return; }
         M.rest(body);
         publish();
@@ -55,8 +56,6 @@ Item {
     function publish() {
         figure = M.figureOf(body);
         mood = M.moodOf(body);
-        depth = body.depth.x;
-        reach = body.pose === "peek" ? 0 : Math.max(0, depth);
     }
     function tick(dt) {
         if (!(dt > 0)) return;
@@ -64,8 +63,8 @@ Item {
         wasX = host.anchorX;
         wasV = v;
         M.step(body, dt, push);
-        publish();
-        if (M.finished(body)) Moth.drop();
+        if (body.still || !M.poised(body)) publish();
+        if (M.finished(body)) Fox.drop();
         if (M.gone(body)) { moving = false; home(); return; }
         if (body.still) moving = false;
     }
@@ -76,7 +75,7 @@ Item {
         easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut
         onFinished: if (to === 0) stage.home()
     }
-    Timer { id: linger; interval: Theme.copiedMs; onTriggered: Moth.drop() }
+    Timer { id: linger; interval: Theme.copiedMs; onTriggered: Fox.drop() }
 
     Connections {
         target: stage.host
@@ -88,7 +87,7 @@ Item {
         target: stage.still ? null : Pointer
         function onTChanged() {
             const w = stage.host.win, dx = Pointer.x - w.modelData.x - (w.screenW - w.width) / 2 - stage.host.anchorX;
-            const near = Math.hypot(dx, Pointer.y - w.modelData.y - stage.host.lip - stage.height / 2);
+            const near = Math.hypot(dx, Pointer.y - w.modelData.y - stage.host.lip - Shapes.TALL / 2 * stage.unit);
             if (near > 90 * stage.unit || !stage.body.out) return;
             M.turn(stage.body, dx);
             M.gust(stage.body, Pointer.vx / 260 * (1 - near / (90 * stage.unit)));
@@ -96,13 +95,16 @@ Item {
         }
     }
 
-    MothFigure {
-        x: stage.width / 2
-        y: stage.depth * stage.unit
-        unit: stage.unit
-        figure: stage.figure
-        mood: stage.mood
-        reach: stage.reach
-        rim: 0.9
+    Item {
+        anchors.fill: parent
+        opacity: Theme.notchFill.a
+        layer.enabled: true
+        FoxFigure {
+            x: Shapes.SWING * stage.unit
+            y: stage.overlap
+            unit: stage.unit
+            figure: stage.figure
+            mood: stage.mood
+        }
     }
 }

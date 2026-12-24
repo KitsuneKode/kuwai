@@ -6,7 +6,7 @@ Take a line out in the commit that finishes it. Add a line only for something so
 
 ## Being built
 
-- **Four pictures of our own**, each dark and light. Five of eight are made.
+- **Four pictures of our own**, each dark and light. All eight are made; they come in once the owner has seen them.
 
 ## Next, most useful first
 

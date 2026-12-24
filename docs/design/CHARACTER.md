@@ -1,11 +1,12 @@
-# The moth
+# The fox
 
-A small paper moth that hangs by its feelers from the island's lip. It comes when
-it has something to say and is gone otherwise. In Settings › Island it is "Moth in
-the notch": off, quiet (the default) or lively.
+A small ink-black fox that lives in the island's notch. The notch is its den: it looks
+out when it has something to say and is gone otherwise. In Settings › Island it is "Fox
+in the notch": off, quiet (the default) or lively.
 
-![Rest](character/moth-rest-dark.svg) ![Peek](character/moth-peek-dark.svg)
-![Needs you](character/moth-needs-dark.svg) ![Done](character/moth-done-dark.svg)
+![Rest](character/fox-rest-dark.svg) ![Look](character/fox-look-dark.svg)
+![Needs you](character/fox-needs-dark.svg) ![Done](character/fox-done-dark.svg)
+![Nine tails](character/fox-nine-dark.svg)
 
 ## What we learned
 
@@ -32,70 +33,83 @@ either report what an agent does or do nothing at all; only the first earns its 
 1. It carries news or stays away. No idle loop, no typing or volume tricks.
 2. The everyday gesture is under 400 ms. It never holds up a panel, takes a click or covers text.
 3. One finisher, about a second, only for a result that was checked, a few times a day at most.
-4. The face stays put and the wings do the work. Every frame can be interrupted, and it leaves the way it came.
+4. The face stays put and the tail does the work. Every frame can be interrupted, and it leaves head first, flame last.
 5. Silent. Ink that follows the appearance; colour only for a state.
 6. Off screen it does not exist: no item, no timer, no frame.
 
-## Three concepts
+## Three ideas
 
-![Folded light, a paper lantern, a koi in a drop of the notch's ink](character/concepts.webp)
+![A fox with a flame-tipped tail, ink with two eyes, a moon jelly](character/concepts.webp)
 
-A moth of folded light, a one-eyed lantern that folds flat into the notch, and a koi
-turning in a drop of the notch's own black. The lantern leaned towards clip art and
-the koi's states blur together at real size. The moth reads as one outline at 16 px,
-its wings are a large change of state, and it has a reason to hang there. The drawing
-that ships is **Fold**, from the later concept boards, which has no string: the
-feelers hold the lip.
+*Painted with Nano Banana 3. They were the brief, not the drawing: every path that ships
+was drawn by hand.*
+
+- **Fox.** The notch is its den. One bent tail with a flame at the tip carries the state,
+  so eyes and tail say the same thing in two places. This is the one that ships.
+- **Ink.** The notch itself grows two eyes and a drip. The cheapest and the clearest at
+  24 px, but it never leaves the edge, so arriving and leaving are hardly a change.
+- **Moon jelly.** The screen's edge as a waterline. It reads best on every ground, but it
+  is a white body that has nothing to do with the notch above it.
+
+Before these came a paper moth. Hanging upside down from the notch, it looked like a bat.
 
 ## What shows when
 
 | Moment | Quiet | Lively |
 |---|---|---|
-| An agent needs you | orange eyes for 5 s, the same one at most every 10 min; it leaves as soon as nothing waits | same |
-| An agent is done | green eyes for 1.4 s after 10 min of work, 10 min apart | after 1 min, 2 min apart |
-| A command or update ended well | the finisher after 10 min, 45 min apart, 3 a day | after 5 min, 20 min apart, 5 a day |
-| First hover of the day | a peek, 1.5 s | same |
+| An agent needs you | orange eyes and flame, tail lifted, for 5 s, the same one at most every 10 min; it leaves as soon as nothing waits | same |
+| An agent is done | closed green eyes and the tail curled round, for 1.4 s after 10 min of work, 10 min apart | after 1 min, 2 min apart |
+| A command or update ended well | nine tails after 10 min, 45 min apart, 3 a day | after 5 min, 20 min apart, 5 a day |
+| First hover of the day | it looks out, 1.5 s | same |
 | Failed, interrupted, out of quota | nothing | nothing |
 
-While it peeks it turns once to a pointer that comes near, and a fast pointer moves
-its wings. It stays away while the screen is shared (or that is unknown yet),
+While it rests it turns once to a pointer that comes near and flicks an ear, and a fast
+pointer moves its tail. It stays away while the screen is shared (or that is unknown yet),
 recorded, showing a film or locked, in do not disturb, while Kuu listens or speaks,
 and while a panel, menu, card or dictated words have the island. A moment missed that
-way is not used up. It hangs under the notch when no window is there, otherwise
+way is not used up. It leans out under the notch when no window is there, otherwise
 beside it, inside the bar's own strip; with neither free it doesn't come. With
 reduced motion or the power saver it is a still pose that fades.
 
 ## How it is made
 
-- `shell/services/mothShape.mjs`: the drawing, seven poses and the two measured
-  motion boards. Swap this file to change the character.
-- `shell/services/moth.mjs`: springs, interruption, when it may come, where it hangs.
-- `MothFigure.qml` draws any pose and can be used by itself (`figure`, `mood`, `unit`).
-- `shell/services/Moth.qml` listens, `MothPerch.qml` finds the place, `MothStage.qml` moves it.
-- `docs/design/character/moth-<pose>-<dark|light>.svg` are the module's own output for
+- `shell/services/foxShape.mjs`: the drawing. A head that turns, one tail made of a bent
+  spine and a thickness, a flame that sits in the tail's own coordinates, and nine tails
+  that share that spine. Swap this file to change the character.
+- `shell/services/fox.mjs`: springs, interruption, when it may come, where it sits.
+- `FoxFigure.qml` draws any pose and can be used by itself (`figure`, `mood`, `unit`).
+- `shell/services/Fox.qml` listens, `FoxDen.qml` finds the place, `FoxStage.qml` moves it.
+- `docs/design/character/fox-<pose>-<dark|light>.svg` are the module's own output for
   the website; a test keeps them equal.
-- `qs ipc -p shell call test moth <pose|turn|finish|off|why>` on a development channel.
+- `qs ipc -p shell call test fox <pose|turn|finish|off|why>` on a development channel.
 
-Where it differs from the concept boards: a cut-short move settles on
-`springModerate` (the boards name `springFast`, but their own +40 and +100 ms
-pictures match the slower one); the feelers stretch to stay on the lip in the poses
-where the boards draw them shorter; the finisher holds its last pose 0.4 s before leaving;
-and in the notch a hairline of the notch's own colour runs around the wings, because
-white wings vanish over a bright wallpaper without it.
+What the drawing has to keep:
+
+- The body is the notch's colour and laps one pixel over the notch's line, so neck and
+  notch are one shape. Around the rest runs the notch's own hairline, without which a
+  black fox is lost over a black wallpaper.
+- The light one is not a negative: a white fox with ink in its eyes and tail tip, and grey ears.
+- In the light appearance a small flame has no white core; it would eat the colour.
+- Changing from one state to another swings the tail up to 12 units past its place. The
+  stage has that much room and the seat does not count it.
+- The nine tails open in a wave from the middle outward, 22 ms apart, and close the other
+  way round, so they never cross.
 
 ## Cost
 
-Measured on 2026-12-23 in the sandbox session on the integrated GPU (2560 × 1440 at
-2×, 60 Hz), on a busy machine:
+Measured on 2026-12-24 in the sandbox session on the integrated GPU (2560 × 1440 at
+2×, 60 Hz), on a very busy machine (load 74 to 79), so these are upper figures:
 
 | | Frames | Shell CPU time |
 |---|---|---|
-| A peek arrives and settles | 16 | 0.06 to 0.14 s |
-| It hangs there | 0 | none |
-| It leaves | 6 | in the peek's |
-| The finisher, all of it | 80 | 0.34 to 0.62 s |
+| It arrives and settles | 27 to 32 | 0.25 s |
+| It sits there | 0 | none |
+| Rest to "needs you", or to "done" | about the same | 0.26 to 0.29 s |
+| It leaves | 9 to 13 | 0.11 to 0.18 s |
+| Nine tails, all of it | 73 | 0.9 s |
 | Gone | 0 | none, nothing is loaded |
 
-A frame took under 1 ms to draw at the median and 1 ms at the 95th percentile. The
-frames were counted before the outline was added; the higher CPU figures are with it,
-at a load of 37.
+Frames are counted from the springs at 60 Hz. The time a single frame takes was not
+measured this time. The fox costs more than the moth did (0.34 to 0.62 s for its finisher
+at half this load) because it has more outline. Two things keep it down: held poses are
+not drawn again, and a small figure uses five steps to a curve where a large one uses 18.

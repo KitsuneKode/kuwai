@@ -124,17 +124,17 @@ Column {
         }
     }
     SettingsGroup {
-        title: "Moth"
+        title: "Fox"
         SettingsRow {
-            key: "notchMoth"
-            label: "Moth in the notch"
-            detail: Settings.notchMoth === "off" ? "Never shows"
-                  : Settings.notchMoth === "lively" ? "Also for shorter jobs, and a little more often"
+            key: "notchFox"
+            label: "Fox in the notch"
+            detail: Settings.notchFox === "off" ? "Never shows"
+                  : Settings.notchFox === "lively" ? "Also for shorter jobs, and a little more often"
                   : "When something needs you or a long job is done"
             Segmented {
                 options: [{ id: "off", label: "Off" }, { id: "quiet", label: "Quiet" }, { id: "lively", label: "Lively" }]
-                current: Settings.notchMoth
-                onPicked: id => Settings.set("notchMoth", id)
+                current: Settings.notchFox
+                onPicked: id => Settings.set("notchFox", id)
             }
         }
     }

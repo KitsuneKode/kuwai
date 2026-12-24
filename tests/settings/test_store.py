@@ -228,3 +228,14 @@ def test_restart_recovers_without_losing_the_bad_file(tmp_path, case):
     hint = {"broken": "restored", "empty": "defaults", "future": "unchanged", "newer": "unchanged",
             "unavailable": "unavailable", "other": "another app"}.get(case, "back")
     assert hint in message.lower() and str(tmp_path) not in message
+
+
+def test_a_setting_saved_under_its_old_name_is_read_and_moves_on_the_next_change(store):
+    path, _, run = store
+    path.write_text('{"notchMoth":"lively"}\n')
+    assert json.loads(run('get', 'notchFox').stdout) == 'lively'
+    assert run('set', 'clock24', 'false').returncode == 0
+    doc = json.loads(path.read_text())
+    assert doc['notchFox'] == 'lively' and 'notchMoth' not in doc
+    assert run('reset', 'notchFox').returncode == 0
+    assert json.loads(run('get', 'notchFox').stdout) == 'quiet'

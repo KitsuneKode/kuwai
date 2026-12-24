@@ -85,6 +85,15 @@ below are new to you too.
   and it loads again when you are back online.
 - The usage panel says when you are offline and when it last checked.
 
+### A fox lives in the notch
+- When an agent needs you, a small fox leans out of the notch and its orange tail lifts
+  toward that agent. When a job of ten minutes or more is done it opens nine tails, at
+  most three times a day, and curls up in green.
+- It takes the place of the paper moth and keeps the setting you had for it. **Settings →
+  Island** has **Fox in the notch**: Off, Quiet or Lively. It stays away while you share
+  your screen, record, talk to kuwai or use something in full screen, and during Do Not
+  Disturb.
+
 ### Dropping files on the notch
 - The tray arrives with a short fade.
 

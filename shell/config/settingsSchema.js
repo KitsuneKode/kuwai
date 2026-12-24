@@ -24,6 +24,10 @@ function parse(schema, text) {
     if (!doc || Array.isArray(doc) || typeof doc !== "object") throw new Error("Settings must be a JSON object");
     const version = doc._schemaVersion === undefined ? 0 : doc._schemaVersion;
     if (!Number.isInteger(version) || version < 0 || version > schema.version) throw new Error("Unsupported settings schema version");
+    for (const e of schema.settings) if (e.was && Object.prototype.hasOwnProperty.call(doc, e.was)) {
+        if (!Object.prototype.hasOwnProperty.call(doc, e.key) && valid(e, doc[e.was])) doc[e.key] = doc[e.was];
+        delete doc[e.was];
+    }
     const invalid = schema.settings.filter(e => Object.prototype.hasOwnProperty.call(doc, e.key) && !valid(e, doc[e.key])).map(e => e.key);
     if (invalid.length) throw new Error("Invalid settings: " + invalid.join(", "));
     return doc;

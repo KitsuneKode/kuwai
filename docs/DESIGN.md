@@ -710,12 +710,13 @@ It unmaps immediately for private takes, sharing, recording, lock, the
 screensaver and sleeping outputs. The compositor excludes it from captures,
 so inspect the isolated `companion/` rehearsal scenes for visual changes.
 
-## The moth
+## The fox
 
-A small character that hangs from the island's lip when something needs you or a long
-job ended well, and does not exist otherwise. It never idles, takes a click or covers
-text, and it parks while Kuu, a panel or a card has the island. Rules, research and
-timings: `docs/design/CHARACTER.md`.
+A small character that lives in the notch. It looks out when something needs you or a
+long job ended well, and does not exist otherwise. It never idles, takes a click or
+covers text, and it stays in while Kuu, a panel or a card has the island. It is made of
+the notch's own colour, so it is black in the dark appearance and white with an ink-dipped
+tail in the light one. Rules, research and timings: `docs/design/CHARACTER.md`.
 
 ## The notch's budget
 
