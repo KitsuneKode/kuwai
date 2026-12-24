@@ -14,7 +14,6 @@ Take a line out in the commit that finishes it. Add a line only for something so
 
 | What | What exists | What is missing | Size |
 | --- | --- | --- | --- |
-| Undo the last system update | `kuwai rollback` returns kuwai itself, not Arch packages | Keep the versions from before an update and offer them back. A snapshot where the disk can make one | M |
 | Put a saved machine back | `kuwai export` and `kuwai profile diff` write a machine down and compare | The step that applies it, with a preview | M |
 | Why is my computer slow? | A memory notice, processor, graphics and battery pages, logs of slow moments | One place that names the cause, offers the fix and lists the last slow moments | M |
 | Less memory | 350 to 570 MB with helpers | Fewer helpers that stay running, panels that free what they used. Goal: under 300 MB in all | L |

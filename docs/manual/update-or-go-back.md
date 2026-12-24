@@ -23,11 +23,14 @@ kuwai rollback
 
 This returns kuwai to the version before the last update. Your settings and notes stay. It does not change Arch packages.
 
+To take back the last Arch update instead, choose **Undo the last update** in Software Update, or run `kuwai update undo`. You see every package and what to expect before anything changes.
+
 ## What each command touches
 
 | Command | kuwai | Arch packages | Your settings |
 | --- | --- | --- | --- |
 | Software Update | No | Yes | No |
+| `kuwai update undo` | No | Back to the versions before the last update | No |
 | `kuwai update-self` | Yes | No | Converted if the new version needs it |
 | `kuwai rollback` | Yes | No | Converted back |
 

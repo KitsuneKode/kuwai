@@ -19,6 +19,20 @@ is listed here.
 - Changing an agent's own settings, or a file kuwai uses for this, now asks you to
   hold the button.
 
+### Undo the last system update
+- **Undo the last update** in Software Update, or `kuwai update undo`, puts every
+  package back to the version it had before. You read the list first, and it says
+  when a restart is needed.
+- The older packages come from this computer. If some were cleaned away, kuwai
+  names them and offers to fetch them from the Arch archive. Signatures are always
+  checked.
+- It refuses, before changing anything, when going back could leave a kernel
+  without its modules or a graphics driver in two versions. AUR packages stay as
+  they are.
+- Clearing old packages from kuwai now keeps the ones an undo needs.
+- Run `kuwai update install-helper` once after this update: the part that asks for
+  your password has changed.
+
 ## 0.4.0 — 2026-12-24
 
 Work on your other computers without losing your place, share your screen

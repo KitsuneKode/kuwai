@@ -1,5 +1,5 @@
 {
-  "total_comment_lines": 5248,
+  "total_comment_lines": 5240,
   "files_with_comments": 243,
   "files": {
     "shell/components/ActionMenu.qml": 21,
@@ -176,7 +176,7 @@
     "shell/services/Switcher.qml": 33,
     "shell/services/SystemStats.qml": 25,
     "shell/services/T3Code.qml": 39,
-    "shell/services/Updates.qml": 95,
+    "shell/services/Updates.qml": 87,
     "shell/services/WallFx.qml": 52,
     "shell/services/Weather.qml": 16,
     "shell/services/Wellbeing.qml": 11,
