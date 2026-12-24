@@ -5,6 +5,7 @@ import { startDrop } from "./drop";
 import { contains, hide, isOpen, show, startIsland } from "./island";
 import { startJump } from "./jump";
 import { startLauncher } from "./launcher";
+import { startNext } from "./next";
 import { startNotes } from "./notes";
 import { startScreens } from "./screens";
 import { startWindows } from "./snap";
@@ -31,6 +32,7 @@ near("#jump", () => {
 });
 startDrop();
 near("#screens", startScreens);
+near("#next", startNext);
 startStone();
 
 for (const b of all<HTMLButtonElement>("[data-share]")) {

@@ -30,7 +30,7 @@ function settle(answer: Answer) {
   pick("[data-tally]").textContent = answer === "asking" ? "1 needs you" : answer === "allowed" ? "1 working" : "";
   pick("[data-answered]").textContent = answer === "denied" ? "Denied" : answer === "asking" ? "" : "Allowed";
   offer(about === hero ? "ask" : "proof", { state: answer, words, who: "claude", opens: "agents" });
-  hero.classList.toggle("desk-answered", about === hero && (answer === "done" || answer === "denied"));
+  if (about === hero) hero.classList.toggle("desk-answered", answer === "done" || answer === "denied");
   if (isOpen("agents")) aim();
 }
 
@@ -143,6 +143,10 @@ export function startAgent() {
     if (!byHand) allow();
     byHand = false;
   });
+  document.addEventListener("click", (e) => {
+    const chip = (e.target as Element).closest<HTMLElement>(".c-agent");
+    if (chip?.dataset.state === "asking" && about !== hero && !pick("#island").hasAttribute("data-away")) again(hero);
+  }, true);
   pick("[data-deny]").addEventListener("click", deny);
   pick("[data-again]").addEventListener("click", (e) => {
     e.stopPropagation();

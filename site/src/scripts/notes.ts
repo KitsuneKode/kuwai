@@ -1,5 +1,5 @@
 import { pick, root, say } from "./dom";
-import { aim } from "./island";
+import { aim, isOpen } from "./island";
 import { still } from "./spring";
 
 export type Note = { app: string; title: string; body: string };
@@ -64,7 +64,7 @@ function stack() {
 export function toast(note: Note) {
   notes.unshift(note);
   centre();
-  if (dnd.getAttribute("aria-checked") === "true" || root.dataset.playing !== undefined) return;
+  if (dnd.getAttribute("aria-checked") === "true" || root.dataset.playing !== undefined || (innerWidth < 720 && (isOpen() || scrollY > 160))) return;
   say(`${note.title}: ${note.body}`);
   const li = document.createElement("li");
   li.className = "toast";

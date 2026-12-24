@@ -3,6 +3,7 @@ import { sky } from "./day";
 import { hide, tell } from "./island";
 import { toast, waiting } from "./notes";
 import { play as sound } from "./sound";
+import { still } from "./spring";
 
 const board = pick("[data-game]");
 const canvas = pick<HTMLCanvasElement>("canvas", board);
@@ -182,6 +183,7 @@ export function startStone() {
   button.addEventListener("click", (e) => {
     e.stopPropagation();
     hide();
+    board.parentElement!.scrollIntoView({ block: "start", behavior: still() ? "instant" : "smooth" });
     root.dataset.playing = "";
     board.hidden = false;
     throwIt();

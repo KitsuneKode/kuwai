@@ -6,7 +6,7 @@ export const AFTER = "You said yes. The headline changed.";
 export const REFUSED = "You said no. The headline stays.";
 export const COMMAND = "rm -rf dist && bun run build";
 
-export const hours = { ask: 6.17, jump: 9.5, phone: 13.05, share: 14.75, screens: 17.25, game: 21.2, proof: 23.4, before: 30.05, install: 31.85, sponsor: 33.1 } as const;
+export const hours = { ask: 6.17, jump: 9.5, phone: 13.05, share: 14.75, screens: 17.25, game: 21.2, proof: 23.4, before: 30.05, install: 31.85, next: 32.5, sponsor: 33.1 } as const;
 export type Scene = keyof typeof hours;
 
 export function ground(scene: Scene): string {

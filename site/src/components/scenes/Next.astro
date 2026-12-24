@@ -1,0 +1,22 @@
+---
+import { bright, ground } from "../../lib/story";
+---
+<section class:list={["scene", "s-next", bright("next") && "bright"]} id="next" data-scene="next" aria-labelledby="next-title" style={ground("next")}>
+  <div class="say">
+    <p class="soon"><b>Coming next.</b> Not in kuwai 0.3.0.</p>
+    <h2 id="next-title">Lose the Wi-Fi. Keep your place.</h2>
+    <p>If you reach another computer over SSH, the next update opens it in a terminal that comes back by itself after a dropped connection. With tmux over there, what you started keeps running.</p>
+    <p class="small">The notch will say when something there ends or needs you. Nothing gets installed on the other computer.</p>
+  </div>
+  <div class="tether" data-pair>
+    <article class="win">
+      <div class="win-bar"><b>studio</b><span>The computer at home</span></div>
+      <div class="term"><p><span>bun test</span></p><p data-there>118 of 240 passed</p><p class="meter" aria-hidden="true"><i data-meter></i></p></div>
+    </article>
+    <div class="wire"><i></i><button type="button" class="btn btn-sky" data-wire>Cut the Wi-Fi</button><i></i></div>
+    <article class="win w-here">
+      <div class="win-bar"><b>Your laptop</b><span>Demo</span></div>
+      <div class="term"><p>ada@studio <span>bun test</span></p><p data-here>118 of 240 passed</p><div data-heard></div></div>
+    </article>
+  </div>
+</section>
