@@ -13,5 +13,5 @@ const keys = (chord: string) => shortcut(chord).split("+");
     <button type="button" class="screen ext" data-ext aria-label="A second screen. Left or right arrow puts it on that side."><i class="mini-notch"></i><span class="pane c"></span><span class="pane a twin"></span><span class="pane b twin"></span></button>
     <i class="slot left" aria-hidden="true"></i><i class="slot right" aria-hidden="true"></i>
   </div>
-  <p class="aside on-sky">Drag the dark screen to a side of the laptop. <span class="keyed">On your desktop {keys("Super+Shift+.").map((k) => <kbd>{k}</kbd>)} moves a window to the next screen. <a class="link" href="/docs/second-monitor/">Set up a second screen</a></span></p>
+  <p class="aside on-sky"><span class="live">Drag the dark screen to a side of the laptop. </span><span class="keyed">On your desktop {keys("Super+Shift+.").map((k) => <kbd>{k}</kbd>)} moves a window to the next screen. <a class="link" href="/docs/second-monitor/">Set up a second screen</a></span></p>
 </section>

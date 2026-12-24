@@ -15,7 +15,7 @@
 .say p { max-width: 40ch; font-size: clamp(1.0625rem, .95rem + .4vw, 1.3125rem); line-height: 1.45; color: var(--sky-soft); }
 .say p b { color: var(--sky-ink); font-weight: 600; }
 .say .small, .aside { font-size: var(--text-sm); }
-.on-sky { color: var(--sky-soft); }
+.on-sky { color: var(--sky-soft); } .scene :is(.say, .on-sky) .link { color: var(--sky-ink); text-decoration-color: color-mix(in srgb, var(--sky-ink) 45%, transparent); } .scene :is(.say, .on-sky) .link:hover { text-decoration-color: currentColor; } .js .unscripted { display: none; }
 .say kbd { background: var(--sky-pill); color: var(--sky-ink); }
 .btn-sky { background: var(--sky-btn); color: var(--sky-btn-ink); } .btn-sky:hover { background: color-mix(in oklab, var(--sky-btn) 86%, var(--sky-btn-ink)); }
 .btn-sky-ghost { background: var(--sky-pill); color: var(--sky-ink); } .btn-sky-ghost:hover { background: var(--sky-pill-lit); }
@@ -131,4 +131,4 @@
 }
 @media (max-width: 30rem) { .js .desk-brand { visibility: hidden; } }
 @media (max-height: 46rem) and (min-width: 56rem) { .hero h1 { font-size: clamp(2.5rem, 4.6vw, 4.6rem); } .say h2 { font-size: clamp(2.1rem, 3.4vw, 3.5rem); } }
-html:not(.js) :is(.s-game .actions, .s-game .how, .s-jump .actions, .s-proof .actions, .wire .btn, .play, .yn) { display: none; }
+html:not(.js) :is(.live, .first, .s-game .actions, .s-game .how, .s-jump .actions, .s-proof .actions, .wire .btn, .play, .yn) { display: none; }

@@ -15,7 +15,7 @@ const repo = "https://github.com/KitsuneKode/kuwai";
     <ul class="files">
       {files.map(([name, kind]) => <li><button type="button" class="file" data-file={name} data-kind={kind}><i class={`thumb t-${kind}`}></i><span>{name}</span></button></li>)}
     </ul>
-    <p class="aside">Drag one up. Or press it, and choose where it goes.</p>
+    <p class="aside live">Drag one up. Or press it, and choose where it goes.</p>
   </div>
   <div class="phone" data-phone role="img" aria-label="A phone, waiting for a file">
     <div class="glass-face">
