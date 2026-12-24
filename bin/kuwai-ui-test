@@ -19,11 +19,7 @@ import tempfile
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
 from rehearse import SCREENS
 import kuwai_leftovers as leftovers  # noqa: E402
-
-
-def patience():
-    """How much longer a run may take on a computer that is busy with other work, 1 to 4 times."""
-    return min(4, max(1, os.getloadavg()[0] / (os.cpu_count() or 4)))
+from kuwai_patience import patience  # noqa: E402
 
 
 def has_runtime_failure(log):

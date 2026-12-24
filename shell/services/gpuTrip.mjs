@@ -34,7 +34,7 @@ export function read(text) {
     let d = null;
     try { d = JSON.parse(String(text || "")); } catch (e) { return null; }
     if (!d || typeof d !== "object") return null;
-    const apps = Array.isArray(d.apps) ? d.apps.map(a => String(a)).filter(a => a) : [];
+    const apps = Array.isArray(d.apps) ? d.apps.map(String).filter(Boolean) : [];
     if (d.desktop !== true && !apps.length) return null;
     /** @param {any} v */
     const n = v => typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0;

@@ -186,7 +186,8 @@ for _ in range(30):
     if not mine.is_dir():
         print("lost"); sys.exit(1)
     time.sleep(0.01)
-print("kept")
+print("kept", flush=True)
+sys.stdin.read()
 """
 
 
@@ -215,14 +216,16 @@ def test_two_runs_sharing_a_base_never_reap_each_other(tmp_path):
         kuwai_leftovers.write_verdict(d, passed=True)
         os.utime(d, (1000 + i, 1000 + i))
     runs = [subprocess.Popen([sys.executable, "-c", CONCURRENT_RUN, str(ROOT / "lib"), str(base), name],
-                             stdout=subprocess.PIPE, text=True) for name in ("a", "b")]
+                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) for name in ("a", "b")]
     deadline = time.time() + 20
     while not all((base / f"{n}.ready").exists() for n in "ab") and time.time() < deadline:
         time.sleep(0.01)
     live = [Path((base / f"{n}.ready").read_text()) for n in "ab"]
     (base / "go").touch()
-    assert [r.communicate(timeout=30)[0].strip() for r in runs] == ["kept", "kept"]
+    assert [r.stdout.readline().strip() for r in runs] == ["kept", "kept"]
     assert all(d.is_dir() for d in live), "a passing run is kept while its process lives"
+    for r in runs:
+        r.communicate(timeout=30)
     assert not any((base / f"kuwai-rehearsal-old{i}").exists() for i in range(3)), "finished runs past the limit go"
     for d in live:
         os.utime(d, (2000, 2000))

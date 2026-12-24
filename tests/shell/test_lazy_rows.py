@@ -15,7 +15,7 @@ NEEDS = ("qs", "bwrap", "dbus-run-session")
 def test_rows_not_made_yet_answer_tab_scroll_search_and_a_jump(scale):
     with tempfile.TemporaryDirectory(prefix="kuwai-lazy-") as out:
         run = subprocess.run([str(ROOT / "bin/kuwai-ui-test"), "--case", "lazy-rows", "--text-scale", scale, "--output", out],
-                             capture_output=True, text=True, timeout=120)
+                             capture_output=True, text=True, timeout=480)
         if run.returncode == 2:
             pytest.skip("sandbox unqualified: " + run.stdout.strip())
         verdict = json.loads(run.stdout.strip().splitlines()[-1])

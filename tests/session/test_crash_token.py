@@ -104,6 +104,6 @@ def test_a_click_on_the_card_is_answered_by_the_shell():
 
 def test_a_card_with_a_field_its_adapter_leaves_out_is_still_shown():
     src = (ROOT / "shell/services/NotifItem.qml").read_text()
-    body = src[src.index("function apply(n, a)"):src.index("severity = a.severity")]
+    body = src[src.index("function apply(n, a)"):src.index("a.severity;")]
     plain = re.findall(r"^\s*\w+ = a\.\w+;$", body, re.M)
     assert not plain, f"an undefined field throws and drops the whole card (the crash card did): {plain}"

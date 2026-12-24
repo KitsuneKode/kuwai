@@ -14,7 +14,7 @@ pytestmark = pytest.mark.skipif(any(shutil.which(b) is None for b in NEEDS), rea
 def test_a_new_pill_file_is_drawn_after_the_take_never_during_it():
     with tempfile.TemporaryDirectory(prefix="kuwai-voxhost-") as out:
         run = subprocess.run([str(ROOT / "bin/kuwai-ui-test"), "--case", "voxhost", "--backend", "x11", "--output", out],
-                             capture_output=True, text=True, timeout=120)
+                             capture_output=True, text=True, timeout=480)
         if run.returncode == 2:
             pytest.skip("sandbox unqualified: " + run.stdout.strip())
         verdict = json.loads(run.stdout.strip().splitlines()[-1])

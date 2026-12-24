@@ -10,7 +10,7 @@ export function everyone(hint) {
     if (!hint) return null;
     try {
         const d = JSON.parse(String(hint));
-        const names = Array.isArray(d.names) ? d.names.map(n => String(n).replace(/\s+/g, " ").trim()).filter(n => n) : [];
+        const names = Array.isArray(d.names) ? d.names.map(String).map((/** @type {string} */ n) => n.replace(/\s+/g, " ").trim()).filter(Boolean) : [];
         const mark = String(d.mark || "");
         if (names.length < 2 || !/^[a-z0-9-]{16,64}$/.test(mark)) return null;
         return { mark, names, count: Math.max(names.length, Math.floor(Number(d.count)) || 0) };

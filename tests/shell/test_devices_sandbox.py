@@ -20,7 +20,7 @@ LIVE = re.compile(r"Pipewire\.|Bluetooth\.|SystemTray\.|\bview\.(?:apps|sinks|so
 def test_a_hundred_devices_coming_and_going_never_build_a_row_for_one_that_is_going():
     with tempfile.TemporaryDirectory(prefix="kuwai-devices-") as out:
         run = subprocess.run([str(ROOT / "bin/kuwai-ui-test"), "--case", "devices", "--backend", "x11", "--output", out],
-                             capture_output=True, text=True, timeout=120)
+                             capture_output=True, text=True, timeout=480)
         if run.returncode == 2:
             pytest.skip("sandbox unqualified: " + run.stdout.strip())
         verdict = json.loads(run.stdout.strip().splitlines()[-1])

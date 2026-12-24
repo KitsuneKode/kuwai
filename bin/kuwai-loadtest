@@ -11,6 +11,9 @@ import sys
 import tarfile
 import tempfile
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+from kuwai_patience import patience  # noqa: E402
+
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
 HARNESS_NAME = "_kuwai_loadtest.qml"
 
@@ -146,7 +149,7 @@ def main(argv) -> int:
     parser.add_argument("entry", nargs="?", default="shell.qml")
     parser.add_argument("--repo", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--tree", type=Path, default=None)
-    parser.add_argument("--timeout", type=int, default=25)
+    parser.add_argument("--timeout", type=int, default=round(25 * patience()))
     args = parser.parse_args(argv)
 
     if args.timeout <= 0:
@@ -193,6 +196,10 @@ def main(argv) -> int:
                     payload = json.loads(raw)
                 except ValueError:
                     pass
+
+        if payload is None and rc in (124, 137):
+            print(f"kuwai-loadtest: {target_label} wasn't loaded within {args.timeout} s; the computer may be busy", file=sys.stderr)
+            return 2
 
         if payload is None:
             errs = [

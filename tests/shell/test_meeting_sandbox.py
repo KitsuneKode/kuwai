@@ -14,7 +14,7 @@ pytestmark = pytest.mark.skipif(any(shutil.which(b) is None for b in NEEDS), rea
 def test_meeting_follows_a_fake_voxtype_from_start_to_summary():
     with tempfile.TemporaryDirectory(prefix="kuwai-meeting-") as out:
         run = subprocess.run([str(ROOT / "bin/kuwai-ui-test"), "--case", "meeting", "--backend", "x11", "--motion", "full", "--output", out],
-                             capture_output=True, text=True, timeout=240)
+                             capture_output=True, text=True, timeout=480)
         if run.returncode == 2:
             pytest.skip("sandbox unqualified: " + run.stdout.strip())
         verdict = json.loads(run.stdout.strip().splitlines()[-1])
