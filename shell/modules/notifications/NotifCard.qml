@@ -422,7 +422,7 @@ Item {
                     radius: width / 2
                     x: parent.width - width + Theme.s1
                     y: parent.height - height + Theme.s1
-                    color: card.accent
+                    color: card.critical ? Theme.redFill : card.accent
                     border.width: 2
                     border.color: Theme.sheet(Qt.rgba(0.08, 0.08, 0.10, 1), 0.97)
                     Label {

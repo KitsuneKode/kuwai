@@ -15,6 +15,7 @@ import qs.services
 // changing usage.mjs, save a QML file too.
 import "../../services/usage.mjs" as Usage
 import "../../services/spendreport.mjs" as SR
+import "../../services/netExtras.mjs" as Net
 import qs.components.ui as Ui
 import "../../services/keynav.mjs" as Nav
 
@@ -718,7 +719,8 @@ FocusScope {
             width: parent.width
             height: Math.max(Theme.sp(14), footLabel.implicitHeight, retry.visible ? retry.height : 0)
             readonly property var fresh: Usage.freshness(Limits.checkedAt, Limits.now, Limits.source)
-            readonly property bool live: (Limits.source === "t3" || Limits.source === "direct") && !Limits.down && !(fresh.known && fresh.stale)
+            readonly property var cut: Limits.down ? null : Net.cutOff(Moments.reach, true)
+            readonly property bool live: !cut && (Limits.source === "t3" || Limits.source === "direct") && !Limits.down && !(fresh.known && fresh.stale)
             Rectangle {
                 id: dot
                 anchors { left: parent.left; verticalCenter: parent.verticalCenter }
@@ -737,6 +739,7 @@ FocusScope {
                 anchors { left: dot.right; leftMargin: 6; right: retry.visible ? retry.left : parent.right; verticalCenter: parent.verticalCenter }
                 elide: Text.ElideRight
                 text: Limits.down ? "Not updating" + (foot.fresh.known ? " · " + foot.fresh.age : "")
+                    : foot.cut ? foot.cut.title + (foot.fresh.known ? " · checked " + foot.fresh.age : "")
                     : Limits.source === "t3-cached" ? "T3 Code is closed · its last reading" + (foot.fresh.known ? ", " + foot.fresh.age : "")
                     : (foot.live ? "Live from " : "From ") + (Usage.sourceName(Limits.source) || "the last reading")
                       + (foot.fresh.known ? " · checked " + foot.fresh.age : "")

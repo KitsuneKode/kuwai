@@ -24,6 +24,7 @@ is listed here.
   card closed, the notch says it.
 - Weather that couldn't refresh says how old it is and whether you are offline,
   and it loads again when you are back online.
+- The usage panel says when you are offline and when it last checked.
 
 ### Privacy
 - Chat apps, password managers, notifications and the island stay hidden from
