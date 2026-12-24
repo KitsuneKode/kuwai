@@ -185,6 +185,7 @@
     "shell/services/systemstats.mjs",
     "shell/services/t3.mjs",
     "shell/services/usage.mjs",
+    "shell/services/updateUndo.mjs",
     "shell/services/updatesPreflight.mjs",
     "shell/services/volumeCurve.mjs",
     "shell/services/voiceCommands.mjs",

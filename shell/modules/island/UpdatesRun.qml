@@ -43,7 +43,8 @@ Flickable {
                 width: parent.width - 56
                 spacing: 2
                 Label {
-                    text: Updates.running ? (Updates.app.doing || "Updating") : Updates.restartOutcome === "review" ? "Review update" : runCol.clean ? (Updates.serviceNotice.title ? "Update installed" : "All done") : runCol.ok ? "Installed · Review needed" : (runCol.res && runCol.res.cancelled) ? "Cancelled"
+                    readonly property bool undoing: !!Updates.plan.undo
+                    text: Updates.running ? (undoing ? "Undoing the update" : Updates.app.doing || "Updating") : undoing && Updates.restartOutcome !== "review" && !runCol.ok ? (runCol.res && runCol.res.partial ? "Partly undone" : "Undo stopped") : undoing && runCol.clean ? "Update undone" : Updates.restartOutcome === "review" ? "Review update" : runCol.clean ? (Updates.serviceNotice.title ? "Update installed" : "All done") : runCol.ok ? "Installed · Review needed" : (runCol.res && runCol.res.cancelled) ? "Cancelled"
                         : (runCol.res && runCol.res.partial && !runCol.res.unknown) ? "Partly updated" : "Update stopped"
                     width: parent.width; wrapMode: Text.Wrap
                     size: Theme.tTitle3; weight: Theme.wSemibold
@@ -54,7 +55,7 @@ Flickable {
                     maximumLineCount: !Updates.running && Updates.runError ? 3 : 1
                     elide: Text.ElideRight
                     text: Updates.running ? (Updates.app.doing ? Updates.app.stage : Updates.phaseLabel)
-                        : Updates.runError || (runCol.res && !runCol.res.ok && runCol.res.reason ? runCol.res.reason : "") || (runCol.res ? [runCol.res.repo ? "Arch packages updated" : "", runCol.res.installed && runCol.res.installed.length ? runCol.res.installed.length + " AUR installed" : "",
+                        : Updates.runError || (runCol.res && !runCol.res.ok && runCol.res.reason ? runCol.res.reason : "") || (runCol.res ? [runCol.res.repo ? "Arch packages updated" : "", runCol.res.undone ? runCol.res.undone + (runCol.res.undone === 1 ? " package" : " packages") + " went back" : "", runCol.res.installed && runCol.res.installed.length ? runCol.res.installed.length + " AUR installed" : "",
                                                              runCol.res.added && runCol.res.added.length ? runCol.res.added.join(", ") + " installed" : "",
                                                              runCol.res.removed && runCol.res.removed.length ? runCol.res.removed.join(", ") + " removed" : ""].filter(x => x).join(" · ") : "")
                     size: Theme.tSub; color: Updates.runError || (runCol.res && !runCol.res.ok && runCol.res.reason) ? Theme.orange : Theme.textTertiary
@@ -155,6 +156,7 @@ Flickable {
                     { id: "check", label: "Space and power" },
                     ...(Updates.plan.repo ? [{ id: "repo", label: "Arch packages" }] : []),
                     ...(Updates.plan.aur.length ? [{ id: "build", label: "Build AUR packages, as you" }, { id: "install", label: "Install AUR packages" }] : []),
+                    ...(Updates.plan.undo ? [{ id: "undo", label: "Put the older packages back" }] : []),
                     ...(Updates.plan.flatpak && Updates.plan.flatpak.length ? [{ id: "flatpak", label: "Flatpak" }] : []),
                     ...(Updates.plan.add && Updates.plan.add.length ? [{ id: "add", label: "Install " + Updates.plan.add.join(", ") }] : []),
                     ...(Updates.plan.remove && Updates.plan.remove.length ? [{ id: "remove", label: "Remove " + Updates.plan.remove.join(", ") }] : []),
