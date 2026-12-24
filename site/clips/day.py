@@ -419,7 +419,7 @@ def sharing(s):
     s.hold_until(5.5)
 
 
-@shot("23:12:20", look="moon-reeds-dark")
+@shot("23:11:50", look="moon-reeds-dark")
 def night(s):
     s.any_password()
     desk(s)
