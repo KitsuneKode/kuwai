@@ -351,6 +351,20 @@ def test_day_night_pairs_switch_each_screen_at_the_boundary(tmp_path):
     assert saved["dayNight"] == {"default": {"day": str(sunrise), "night": ""}, "screens": {}}
 
 
+def test_a_pair_that_comes_with_kuwai_changes_with_the_sun(tmp_path):
+    env, _, awww_log = make_env(tmp_path, [{"name": "eDP-1", "description": "BOE 0x095F", "focused": True}])
+    walls = {w["name"]: w["path"] for w in json.loads(run_look(env, "list").stdout)["wallpapers"]}
+    for pair, date in (("Mountain", "2026-12-09"), ("Kanazawa", "2026-12-10")):
+        for phase in ("day", "night"):
+            assert run_look(env, "set-day-night", phase, walls[f"{pair}, {phase}"]).returncode == 0
+        for phase in ("day", "night"):
+            plan = json.loads(run_look(env, "variant", phase).stdout)
+            assert plan["path"] == walls[f"{pair}, {phase}"] and plan["outputs"] == ["eDP-1"]
+        awww_log.write_text("")
+        assert run_look(env, "apply-variant", plan["path"], "--boundary", f"{date}:night").returncode == 0
+        assert f"img -o eDP-1 {walls[f'{pair}, night']} " in awww_log.read_text()
+
+
 def test_a_screen_pair_alone_switches_without_a_shared_picture(tmp_path):
     monitors = [
         {"name": "DP-3", "description": "Acer XV272U", "focused": False},

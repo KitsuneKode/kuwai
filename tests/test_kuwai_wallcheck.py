@@ -4,6 +4,7 @@ Each rule is driven by a picture made to break it, and a calm dark picture passe
 import importlib.machinery
 import importlib.util
 import random
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter
@@ -119,3 +120,80 @@ def test_default_check_rejects_unpinned_or_bad_digest_default_wallpaper(tmp_path
         f"01-night\thttps://example.invalid/night.png\tsha256:{good}\tPD\tNPS\thttps://commons.wikimedia.org/wiki/File:Test\n"
     )
     assert wc.check_default(tmp_path, files_dir=tmp_path) == []
+
+
+def noon(path, strip=(214, 220, 226), ground=(196, 190, 176)):
+    """A calm day: a pale sky over sand."""
+    im = Image.new("RGB", (2560, 1440), ground)
+    ImageDraw.Draw(im).rectangle((0, 0, 2559, 700), fill=strip)
+    im.save(path)
+    return path
+
+
+def test_a_pale_day_is_a_good_light_picture_and_a_bad_dark_one(tmp_path):
+    day = noon(tmp_path / "day.png")
+    assert wc.check(day, tone="light")["verdict"] == "ok"
+    r = wc.check(day)
+    assert r["verdict"] == "fail" and any("bright under the island" in w for w in r["why"])
+
+
+def test_a_night_is_not_a_light_picture(tmp_path):
+    r = wc.check(night(tmp_path / "n.png"), tone="light")
+    assert r["verdict"] == "fail"
+    assert any("dark ink" in w for w in r["why"]) and any("outside 50–90" in w for w in r["why"])
+
+
+def test_light_ink_rule_fails_below_three_and_warns_below_four_and_a_half(tmp_path):
+    verdicts = {}
+    for level in (80, 105, 160):
+        r = wc.check(noon(tmp_path / f"{level}.png", strip=(level,) * 3, ground=(200, 200, 200)), tone="light")
+        verdicts[level] = r["verdict"]
+    assert verdicts == {80: "fail", 105: "warn", 160: "ok"}
+
+
+def test_dark_branches_across_a_bright_top_are_for_a_person_to_judge(tmp_path):
+    im = Image.open(noon(tmp_path / "d.png")).copy()
+    d = ImageDraw.Draw(im)
+    for x in range(0, 2560, 200):
+        d.rectangle((x, 0, x + 19, 59), fill=(10, 12, 10))
+    im.save(tmp_path / "branches.png")
+    r = wc.check(tmp_path / "branches.png", tone="light")
+    assert r["verdict"] == "warn" and any("at its darkest" in w for w in r["why"])
+
+
+def test_dark_ink_contrast_matches_the_shell_gate():
+    from rehearse import gate
+    for grey in (40, 119, 200):
+        img = Image.new("RGB", (4, 4), (grey,) * 3)
+        level = wc.ImageStat.Stat(wc.lightness(img)).mean[0]
+        ink = tuple(grey / 255 * (1 - wc.LIGHT_INK) for _ in range(3))
+        assert abs(wc.dark_ink_on(level) - gate.contrast(ink, (grey / 255,) * 3)) < 0.15
+
+
+def test_the_two_halves_of_a_pair_may_look_alike_but_other_pictures_may_not(tmp_path):
+    a = night(tmp_path / "hill-dark.png")
+    for name in ("hill-light", "other-light", "copy-dark"):
+        Image.open(a).save(tmp_path / f"{name}.png")
+    rs = [wc.check(tmp_path / f"{n}.png") for n in ("hill-dark", "hill-light", "other-light", "copy-dark")]
+    wc.twins(rs)
+    assert [any("near-duplicate" in w for w in r["why"]) for r in rs] == [False, False, True, True]
+
+
+def test_tone_comes_from_the_name_and_can_be_said(tmp_path, capsys):
+    noon(tmp_path / "beach-light.png")
+    noon(tmp_path / "beach.png")
+    assert wc.main([str(tmp_path / "beach-light.png")]) == 0
+    assert wc.main([str(tmp_path / "beach.png")]) == 1
+    assert wc.main(["--tone", "light", str(tmp_path / "beach.png")]) == 0
+    assert wc.main(["--tone", "dark", str(tmp_path / "beach-light.png")]) == 1
+    assert wc.main(["--tone", "pink", str(tmp_path / "beach.png")]) == 2
+
+
+def test_no_picture_that_comes_with_kuwai_fails_the_check():
+    pictures = sorted((ROOT / "shell/assets/wallpapers").glob("*.webp"))
+    with ThreadPoolExecutor(4) as pool:
+        results = list(pool.map(lambda p: wc.check(p, tone=wc.tone_of(p)), pictures))
+    wc.twins(results)
+    assert {Path(r["file"]).stem: r["why"] for r in results if r["verdict"] == "fail"} == {}
+    assert {Path(r["file"]).stem for r in results if r["verdict"] == "warn"} <= {
+        "moon-reeds-light", "paper-fold-light", "water-eaves-light"}

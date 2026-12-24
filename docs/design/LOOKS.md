@@ -73,9 +73,23 @@ It measures each picture as a 2560×1440 screen shows it, cropped to fill:
 | band | mean L* more than 12 above the band (default 6–48) | outside the band |
 | loud | | more than 20 % bright and saturated |
 | text (`--ocr`) | | words found: logos, captions, watermarks |
-| twin | near-duplicate in the same run (dHash ≤ 6 bits) | |
+| twin | near-duplicate in the same run (dHash ≤ 6 bits); not the two halves of one pair | |
 | clock | the lock clock under 3:1 even with its shade | the clock needs the shade |
 | `--tsv` | a row not pinned, licence not shippable, no author | |
+
+Those are the rules for a dark picture, the one that sits under the dark island. A light one
+(its name ends in `-light`, or `--tone light`) sits under the light island, so three rules turn
+round and the rest stay:
+
+| Rule | Fails | Warns |
+|---|---|---|
+| strip | kuwai's dark ink on the strip's mean under 3:1 | under 4.5:1; its darkest twentieth under 3:1; spread above 14 |
+| band | mean L* more than 12 below the band | outside 50–90 |
+| clock | the lock clock under 3:1 even with its shade | never for needing the shade: the lock is dark by day too |
+
+The dark rules did not move. No picture in `shell/assets/wallpapers/` may fail
+(`tests/test_kuwai_wallcheck.py`); three of our own day pictures warn, for a dark eave or a low
+sky under the island, and were kept by eye.
 
 `--sheet OUT.jpg` draws a contact sheet with each verdict and the island's strip outlined. Curate
 by eye on that sheet: the gate removes the clearly bad, and a person chooses.

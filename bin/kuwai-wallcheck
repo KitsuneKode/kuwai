@@ -12,6 +12,8 @@
   options: --json   --sheet OUT.jpg (a contact sheet with each verdict)   --ocr (look for
            text and watermarks with tesseract)   --band LO,HI (mean lightness, L* 0–100)
            --skip size (checking small previews of pictures whose full size is known)
+           --tone light|dark (which island sits on it; without it a name that ends in
+           -light is light, everything else dark, and a theme's own pictures are dark)
 
 What it measures, on the picture as a 2560×1440 screen shows it (cropped to fill):
   size      the crop needs no upscaling (at least 2560×1440 after the crop)
@@ -21,10 +23,15 @@ What it measures, on the picture as a 2560×1440 screen shows it (cropped to fil
   bars      letterboxing: flat near-black bands at the top or bottom
   band      the picture's mean lightness inside the theme's band (default 6–48):
             the glass is near-black, a bright picture dies behind it
+  light     a light picture sits under the light island, so strip and band turn round: kuwai's
+            dark ink on the strip fails under 3:1 and warns under 4.5:1, or when the darkest
+            twentieth of it is under 3:1 or the spread is over 14; the mean belongs in 50–90.
+            The lock is dark in both, so its clock may use its shade without a warning
   loud      the share of pixels both bright and saturated (over 20 %: warn): kuwai keeps
             colour for state
   text      words found by OCR (--ocr): logos, captions, watermarks
-  twin      near-duplicates of another picture checked in the same run (dHash)
+  twin      near-duplicates of another picture checked in the same run (dHash); the day and
+            the night half of one pair (NAME-light, NAME-dark) are meant to be alike
   clock     the lock screen's clock over it, as the lock draws it (lib/rehearse/wall.py):
             under 3:1 even with the lock's shade fails; needing the shade (not
             calm) warns, since a default wallpaper should not need it
@@ -53,6 +60,9 @@ W, H = 2560, 1440
 STRIP = 60
 STRIP_MEAN, STRIP_SPREAD = 38.0, 14.0
 BAND = (6.0, 48.0)
+LIGHT_BAND = (50.0, 90.0)
+LIGHT_INK = 0.88
+INK_FAIL, INK_WARN = 3.0, 4.5
 LOUD_SAT, LOUD_VALUE, LOUD_SHARE = 0.55, 0.5, 0.20
 CROP_WARN = 0.30
 TWIN_BITS = 6
@@ -76,6 +86,46 @@ def cover(img, w=W, h=H):
 def lightness(img):
     """L* (0–100) channel of an RGB picture."""
     return ImageCms.applyTransform(img, _lab).split()[0].point(lambda v: v * 100 / 255)
+
+
+def pair_half(path):
+    name, _, tone = Path(path).stem.rpartition("-")
+    return (name, tone) if name and tone in ("light", "dark") else ("", "")
+
+
+def tone_of(path):
+    return "light" if pair_half(path)[1] == "light" else "dark"
+
+
+def dark_ink_on(level):
+    """How well the light island's ink reads on a grey of this L*, as WCAG counts it."""
+    def lum(v):
+        return ((v + 16) / 116) ** 3 if v > 8 else v / 903.3
+    ground = lum(level)
+    srgb = 1.055 * ground ** (1 / 2.4) - 0.055 if ground > 0.0031308 else 12.92 * ground
+    ink = srgb * (1 - LIGHT_INK)
+    ink = ((ink + 0.055) / 1.055) ** 2.4 if ink > 0.04045 else ink / 12.92
+    return (ground + 0.05) / (ink + 0.05)
+
+
+def darkest_twentieth(channel):
+    left = channel.size[0] * channel.size[1] / 20
+    for level, count in enumerate(channel.histogram()):
+        left -= count
+        if left <= 0:
+            return level
+    return 100
+
+
+def light_strip(strip):
+    """(verdict, why) for the strip under a light island, or None when its ink reads well."""
+    st = ImageStat.Stat(strip)
+    mean, dark = dark_ink_on(st.mean[0]), dark_ink_on(darkest_twentieth(strip))
+    if mean >= INK_WARN and dark >= INK_FAIL and st.stddev[0] <= STRIP_SPREAD:
+        return None
+    return ("fail" if mean < INK_FAIL else "warn",
+            f"dark or busy under the light island (dark ink {mean:.1f}:1, {dark:.1f}:1 at its darkest, "
+            f"strip L* {st.mean[0]:.0f}±{st.stddev[0]:.0f})")
 
 
 def dhash(img):
@@ -129,8 +179,10 @@ def ocr_words(img):
     return words
 
 
-def check(path, band=BAND, ocr=False, skip=(), accent="#0a84ff"):
-    r = {"file": str(path), "verdict": "ok", "why": []}
+def check(path, band=None, ocr=False, skip=(), accent="#0a84ff", tone="dark"):
+    light = tone == "light"
+    band = band or (LIGHT_BAND if light else BAND)
+    r = {"file": str(path), "tone": tone, "verdict": "ok", "why": []}
     try:
         img = Image.open(path)
         img.load()
@@ -142,7 +194,8 @@ def check(path, band=BAND, ocr=False, skip=(), accent="#0a84ff"):
     crop, scale, loss = cover(img)
     r["crop"] = round(loss, 3)
     L = lightness(crop)
-    st = ImageStat.Stat(L.crop((0, 0, W, STRIP)))
+    strip = L.crop((0, 0, W, STRIP))
+    st = ImageStat.Stat(strip)
     r["strip"] = [round(st.mean[0], 1), round(st.stddev[0], 1)]
     r["mean"] = round(ImageStat.Stat(L).mean[0], 1)
     hsv = crop.resize((640, 360)).convert("HSV")
@@ -164,11 +217,16 @@ def check(path, band=BAND, ocr=False, skip=(), accent="#0a84ff"):
         bad("warn", f"the 16:9 crop loses {loss:.0%}")
     if top > 0.02 or bot > 0.02:
         bad("fail", f"letterboxed (bars {top:.0%} top, {bot:.0%} bottom)")
-    if st.mean[0] > STRIP_MEAN or st.stddev[0] > STRIP_SPREAD:
+    if light:
+        fault = light_strip(strip)
+        if fault:
+            bad(*fault)
+    elif st.mean[0] > STRIP_MEAN or st.stddev[0] > STRIP_SPREAD:
         bad("fail" if st.mean[0] > STRIP_MEAN + 15 else "warn",
             f"busy or bright under the island (strip L* {st.mean[0]:.0f}±{st.stddev[0]:.0f})")
     if not band[0] <= r["mean"] <= band[1]:
-        bad("fail" if r["mean"] > band[1] + 12 else "warn", f"mean L* {r['mean']:.0f} outside {band[0]:.0f}–{band[1]:.0f}")
+        far = r["mean"] < band[0] - 12 if light else r["mean"] > band[1] + 12
+        bad("fail" if far else "warn", f"mean L* {r['mean']:.0f} outside {band[0]:.0f}–{band[1]:.0f}")
     if r["loud"] > LOUD_SHARE:
         bad("warn", f"{r['loud']:.0%} bright and saturated")
     if lockwall is not None and "clock" not in skip:
@@ -176,7 +234,7 @@ def check(path, band=BAND, ocr=False, skip=(), accent="#0a84ff"):
         r["clock"] = {k: c[k] for k in ("clock", "shade", "calm", "ok")}
         if not c["ok"]:
             bad("fail", f"the lock clock reads at {c['clock']:.1f}:1 even shaded")
-        elif not c["calm"]:
+        elif not c["calm"] and not light:
             bad("warn", f"the lock clock needs a {c['shade']:.0%} shade")
     if ocr:
         words = ocr_words(crop)
@@ -192,7 +250,10 @@ def twins(results):
         if "dhash" not in r:
             continue
         h = int(r["dhash"], 16)
+        name, tone = pair_half(r["file"])
         for other, oh in seen:
+            if name and pair_half(other) == (name, "dark" if tone == "light" else "light"):
+                continue
             if bin(h ^ oh).count("1") <= TWIN_BITS:
                 r["why"].append(f"near-duplicate of {Path(other).name}")
                 r["verdict"] = "fail"
@@ -338,7 +399,7 @@ def sheet(results, out):
 
 
 def main(argv):
-    args, opts = [], {"json": False, "ocr": False, "default": False, "sheet": None, "band": None, "theme": None, "tsv": None, "dir": None, "root": None, "skip": ""}
+    args, opts = [], {"json": False, "ocr": False, "default": False, "sheet": None, "band": None, "theme": None, "tsv": None, "dir": None, "root": None, "skip": "", "tone": None}
     it = iter(argv)
     for a in it:
         if a in ("-h", "--help"):
@@ -346,7 +407,7 @@ def main(argv):
             return 0
         if a in ("--json", "--ocr", "--default"):
             opts[a[2:]] = True
-        elif a in ("--sheet", "--band", "--theme", "--tsv", "--dir", "--root", "--skip"):
+        elif a in ("--sheet", "--band", "--theme", "--tsv", "--dir", "--root", "--skip", "--tone"):
             opts[a[2:]] = next(it, None)
         else:
             args.append(a)
@@ -360,7 +421,10 @@ def main(argv):
         for p in problems:
             print(p)
         return 1 if problems else 0
-    band, accent = BAND, "#0a84ff"
+    if opts["tone"] not in (None, "light", "dark"):
+        print("--tone is light or dark", file=sys.stderr)
+        return 2
+    band, accent = None, "#0a84ff"
     if opts["band"]:
         lo, hi = opts["band"].split(",")
         band = (float(lo), float(hi))
@@ -377,7 +441,8 @@ def main(argv):
     if not files:
         print(__doc__.strip(), file=sys.stderr)
         return 2
-    results = [check(f, band, opts["ocr"], tuple((opts["skip"] or "").split(",")), accent) for f in files]
+    results = [check(f, band, opts["ocr"], tuple((opts["skip"] or "").split(",")), accent,
+                     opts["tone"] or ("dark" if opts["theme"] else tone_of(f))) for f in files]
     twins(results)
     if opts["sheet"]:
         sheet(results, opts["sheet"])
