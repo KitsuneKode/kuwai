@@ -12,11 +12,14 @@ Process {
     property double startedAtMs: 0
     signal disconnected()
 
-    running: wanted && !retry.running
-    readonly property Timer retry: Timer { }
-    onWantedChanged: if (!wanted) {
-        retry.stop();
-        lastDelay = 0;
+    readonly property Timer retry: Timer { onTriggered: stream.running = stream.wanted }
+    Component.onCompleted: running = wanted
+    onWantedChanged: {
+        if (!wanted) {
+            retry.stop();
+            lastDelay = 0;
+        }
+        running = wanted;
     }
     onStarted: startedAtMs = Date.now()
     onExited: {
