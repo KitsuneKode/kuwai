@@ -1,26 +1,6 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 
-const schema = {
-  "@context": "https://schema.org",
-  "@graph": [
-    {
-      "@type": "WebPage",
-      name: "Extending kuwai",
-      url: "https://kuwai.kitsunekode.in/extending/",
-      description: "Custom launcher providers, island capsules, Omarchy theme import, declarative JSON panels, and where kuwai keeps your data.",
-      isPartOf: { "@id": "https://kuwai.kitsunekode.in/#website" }
-    },
-    {
-      "@type": "BreadcrumbList",
-      itemListElement: [
-        { "@type": "ListItem", position: 1, name: "Home", item: "https://kuwai.kitsunekode.in/" },
-        { "@type": "ListItem", position: 2, name: "Extending", item: "https://kuwai.kitsunekode.in/extending/" }
-      ]
-    }
-  ]
-};
-
 const rootSurface = [
   { component: "system/session", when: "Once at install (--undo)", why: "Installs /usr/local/bin/kuwai-session and /usr/share/wayland-sessions/kuwai.desktop as a separate login session." },
   { component: "kuwai auth pin", when: "Once at install", why: "Pins the root-owned polkit prompt into /usr/local/share/kuwai/shell-auth." },
@@ -39,11 +19,11 @@ const dataLocations = [
 ];
 ---
 <BaseLayout
-  title="Extending kuwai"
-  description="Custom launcher providers, island capsules, Omarchy theme import, declarative JSON panels, and where kuwai keeps your data."
+  title="Extend kuwai: search providers, capsules and themes"
+  description="Add your own launcher results, island capsules, themes and panels to kuwai with small programs and JSON, without a fork. And where it keeps your data."
   canonicalPath="/extending/"
   ogImage="/og-extending.png"
-  schemaJson={schema}
+  crumbs={[{ name: "Extending", path: "/extending/" }]}
 >
   <main>
     <header class="page-head">

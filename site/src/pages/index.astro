@@ -14,6 +14,7 @@ import Proof from "../components/scenes/Proof.astro";
 import Before from "../components/scenes/Before.astro";
 import Install from "../components/scenes/Install.astro";
 import Sponsor from "../components/scenes/Sponsor.astro";
+import { FILM, video } from "../lib/schema";
 import { gradient } from "../lib/sky";
 import "../styles/island.css";
 import "../styles/home.css";
@@ -21,10 +22,11 @@ import "../styles/film.css";
 import "../styles/sharing.css";
 ---
 <BaseLayout
-  title="kuwai | A Hyprland desktop for Arch Linux"
-  description="See which coding agent needs you. Open the demo and decide whether it can change the headline."
+  title="kuwai: a Hyprland desktop for Arch Linux, with a notch"
+  description="A free Hyprland desktop for Arch Linux. Its notch shows what needs you, lets you answer coding agents, and keeps chats private while you share your screen."
   canonicalPath="/"
   bare
+  things={video(FILM)}
 >
   <Island />
   <main class="home" style={`--morning:${gradient(7.75, 0, 0.32)}`}>

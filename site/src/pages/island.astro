@@ -1,26 +1,6 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 
-const schema = {
-  "@context": "https://schema.org",
-  "@graph": [
-    {
-      "@type": "WebPage",
-      name: "kuwai Island",
-      url: "https://kuwai.kitsunekode.in/island/",
-      description: "States, gestures, split media orb/waveform, and capsules on kuwai's top-edge island.",
-      isPartOf: { "@id": "https://kuwai.kitsunekode.in/#website" }
-    },
-    {
-      "@type": "BreadcrumbList",
-      itemListElement: [
-        { "@type": "ListItem", position: 1, name: "Home", item: "https://kuwai.kitsunekode.in/" },
-        { "@type": "ListItem", position: 2, name: "Island", item: "https://kuwai.kitsunekode.in/island/" }
-      ]
-    }
-  ]
-};
-
 const capabilities = [
   { title: "The top edge and its gestures", body: "Workspaces, the clock, privacy dots, timers and a split media orb and waveform that keeps paused media ready to resume. Swipe up on a capsule to tuck only that item into HiddenBud; hover the bud or choose Show hidden to bring it back." },
   { title: "Unified pullable capsules", body: "At most two capsules per side—agents, music and tucked windows on the left; usage limits and system warnings on the right. Hover any capsule for its full list, click or pull down to open its panel, and turn an overflow stack with ← / → or a sideways swipe—never +N counters at rest." },
@@ -34,20 +14,21 @@ const capabilities = [
 ];
 ---
 <BaseLayout
-  title="The island: kuwai"
-  description="Unified pullable capsules, paused media persistence, Use first quota pacing, non-destructive HiddenBud and Super+Hold shortcuts on kuwai's top-edge island."
+  title="A notch for Hyprland: the kuwai island"
+  description="A dynamic island for Linux, made with Quickshell for Hyprland. It shows workspaces, music, timers and coding agents, opens into panels, and hides for games."
   canonicalPath="/island/"
   ogImage="/og-island.png"
   ogImageWidth={1200}
   ogImageHeight={630}
   ogAlt="kuwai island capsule states"
-  schemaJson={schema}
+  crumbs={[{ name: "The island", path: "/island/" }]}
 >
   <main>
     <header class="page-head">
       <div class="container">
-        <h1>The island</h1>
-        <p class="lead">One surface per monitor at the top edge. Small at rest, a glance on hover, a full panel on a click or a pull down.</p>
+        <h1>A notch for Hyprland</h1>
+        <p class="lead">The island is kuwai’s notch: a small black shape at the top of each screen, drawn with Quickshell. It shows the time, your workspaces, music, timers and coding agents. Point at it for a glance. Click it, or pull it down, for a full panel.</p>
+        <p class="lead">It is part of kuwai, a free Hyprland desktop for Arch Linux, and doesn’t run on its own. A laptop doesn’t need a real notch for it.</p>
       </div>
     </header>
 
@@ -72,7 +53,6 @@ const capabilities = [
             <p>Hold <code>Super</code> alone for 0.9 s to open and pin the Shortcuts sheet after release. Press any chord while holding to run and dismiss, or tap <code>Super</code> or <code>Esc</code> to close.</p>
           </div>
         </div>
-        <p class="foot-note"><a class="link" href="/changelog/#unreleased">Check which features are still in development</a></p>
       </div>
     </section>
 
@@ -109,11 +89,11 @@ const capabilities = [
         <h2 id="capsules-title">Capsules</h2>
         <p>One main activity in the notch and at most two unified, pullable capsules per side. Overflow items turn slowly in the outer stack capsule and open in full on hover—no <code>+N</code> or position counters at rest.</p>
         <figure class="figure-wide">
-          <img src="/media/island/capsule-states.png" alt="Capsule states: Working, Needs you, Hit a limit and Error" width="1460" height="584" loading="lazy">
+          <img src="/media/island/capsule-states.webp" alt="Capsule states: Working, Needs you, Hit a limit and Error" width="1460" height="584" loading="lazy">
           <figcaption>Working, needs you, hit a limit and error.</figcaption>
         </figure>
         <figure class="figure-wide figure-pill">
-          <img src="/media/island/pill-failed.png" alt="A working Kiro capsule, a separate red Failed capsule with a T3 badge, and the notch beside them" width="297" height="50" loading="lazy">
+          <img src="/media/island/pill-failed.webp" alt="A working Kiro capsule, a separate red Failed capsule with a T3 badge, and the notch beside them" width="297" height="50" loading="lazy">
           <figcaption>A failed run keeps its own red pill beside the notch, with a T3 badge.</figcaption>
         </figure>
         <ul class="plain foot-note">
@@ -130,19 +110,19 @@ const capabilities = [
         <h2 id="panels-title">Panels</h2>
         <div class="split">
           <figure class="figure-wide">
-            <img src="/media/tour/agents-typical.png" alt="The Agents panel with work in progress and an approval waiting" width="460" height="600" loading="lazy">
+            <img src="/media/tour/agents-typical.webp" alt="The Agents panel with work in progress and an approval waiting" width="460" height="600" loading="lazy">
             <figcaption>Agents (<code>Super+Shift+N</code>) with Allow and Deny right in the row.</figcaption>
           </figure>
           <figure class="figure-wide">
-            <img src="/media/tour/system-ports.png" alt="System, Ports: listening servers with LAN badges, CPU and memory" width="640" height="346" loading="lazy">
+            <img src="/media/tour/system-ports.webp" alt="System, Ports: listening servers with LAN badges, CPU and memory" width="640" height="346" loading="lazy">
             <figcaption>System, Ports: stopping a server asks once more first.</figcaption>
           </figure>
           <figure class="figure-wide">
-            <img src="/media/tour/settings-appearance.png" alt="Settings, Appearance: font, clock, monospace and app sync" width="800" height="520" loading="lazy">
+            <img src="/media/tour/settings-appearance.webp" alt="Settings, Appearance: font, clock, monospace and app sync" width="800" height="520" loading="lazy">
             <figcaption>Settings, Appearance: Geist, SF Pro and font sync to GTK, Electron and Kitty.</figcaption>
           </figure>
           <figure class="figure-wide">
-            <img src="/media/tour/updates-typical.png" alt="Software Update with official Arch updates and an AUR PKGBUILD to review" width="800" height="560" loading="lazy">
+            <img src="/media/tour/updates-typical.webp" alt="Software Update with official Arch updates and an AUR PKGBUILD to review" width="800" height="560" loading="lazy">
             <figcaption>Software Update (<code>Super+Ctrl+Shift+U</code>).</figcaption>
           </figure>
         </div>
@@ -157,7 +137,7 @@ const capabilities = [
             <p>Build folders you could reclaim, from <a href="https://github.com/KitsuneKode/sweep" class="link" target="_blank" rel="noopener noreferrer">Sweep</a>. Hold a project’s row to move its build folders into a trash folder inside it; a click never cleans.</p>
           </div>
           <figure class="figure-wide figure-narrow">
-            <img src="/media/tour/sweep-typical.png" alt="Sweep’s Idle projects panel with a dot bar breakdown and the largest idle projects" width="460" height="526" loading="lazy">
+            <img src="/media/tour/sweep-typical.webp" alt="Sweep’s Idle projects panel with a dot bar breakdown and the largest idle projects" width="460" height="526" loading="lazy">
             <figcaption>Cleanup, Idle projects.</figcaption>
           </figure>
         </div>

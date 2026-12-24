@@ -1,0 +1,109 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import Command from "../components/Command.astro";
+import CopyScript from "../components/CopyScript.astro";
+import rule from "../snippets/private-windows.lua?raw";
+
+const updated = "2026-12-24";
+---
+<BaseLayout
+  title="Hide private windows while screen sharing on Hyprland"
+  description="One Hyprland rule, no_screen_share, turns a window black for everyone watching while you still see it. The Lua to copy, how to test it, and what it misses."
+  canonicalPath="/screen-sharing/"
+  crumbs={[{ name: "Hide windows while sharing", path: "/screen-sharing/" }]}
+  updated={updated}
+  ogImage="/og-sharing.jpg"
+  ogAlt="They see your work. Only you see your messages. The same desktop as you see it and as others see it, with the chat black."
+>
+  <main>
+    <header class="page-head">
+      <div class="container">
+        <h1>Hide private windows while sharing on Hyprland</h1>
+        <p class="lead">On Hyprland, a window rule with <code>no_screen_share = true</code> does it. Everyone watching sees a black box where the window is. You still see the window.</p>
+        <p class="lead">The rule belongs to Hyprland and works without kuwai. kuwai comes with it set up for chats, password managers and notifications.</p>
+      </div>
+    </header>
+
+    <section class="block" aria-labelledby="rule-title">
+      <div class="container pair">
+        <div>
+          <h2 id="rule-title">The rule</h2>
+          <p>Add this to <code>~/.config/hypr/hyprland.lua</code>. Hyprland 0.55 and newer read Lua. We checked it with <code>Hyprland --verify-config</code> on 0.57.2.</p>
+          <p>The second part covers notifications, which are layers and not windows. A message that pops up during a call is the easiest thing to forget.</p>
+        </div>
+        <div class="stack">
+          <Command code={rule.trim()} label="Copy the rule" />
+          <h3>Find the name of a window</h3>
+          <Command code="hyprctl clients | grep class:" />
+          <h3>Find the name of a notification layer</h3>
+          <Command code="hyprctl layers | grep namespace:" />
+          <p class="foot-note">Run the second one while a notification is on the screen.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" aria-labelledby="look-title">
+      <div class="container">
+        <h2 id="look-title">What you see, and what they see</h2>
+        <div class="split">
+          <figure class="figure-wide">
+            <img src="/media/desk/sharing-you.webp" width="1920" height="936" loading="lazy" decoding="async" alt="Your side: a plan and a private chat next to each other. The notch says you are sharing" />
+            <figcaption>You</figcaption>
+          </figure>
+          <figure class="figure-wide">
+            <img src="/media/desk/sharing-them.webp" width="1920" height="936" loading="lazy" decoding="async" alt="Their side: the same desktop, with the chat and the notch black" />
+            <figcaption>Everyone else</figcaption>
+          </figure>
+        </div>
+        <p class="foot-note">One test desktop running kuwai, recorded once for each side.</p>
+      </div>
+    </section>
+
+    <section class="block" aria-labelledby="test-title">
+      <div class="container pair">
+        <div>
+          <h2 id="test-title">Test it before the call</h2>
+          <p>Hyprland treats a screenshot like a share, so a screenshot shows you what others would get. Open the private window, take one, and look for the black box.</p>
+        </div>
+        <div class="stack">
+          <Command code="grim ~/what-they-see.png" />
+          <p class="foot-note">This is also the rule’s price: your own screenshots have the black boxes too.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" aria-labelledby="miss-title">
+      <div class="container pair">
+        <div>
+          <h2 id="miss-title">What the rule misses</h2>
+          <p>We tried it on one laptop with Intel and NVIDIA graphics and Hyprland 0.57.2, through the share dialog and in a call in Chrome.</p>
+        </div>
+        <dl>
+          <div><dt>A chat in a browser tab</dt><dd>The rule covers a whole window. It can’t tell one tab from another, so keep private tabs in a window you don’t share.</dd></div>
+          <div><dt>Recorders that read the graphics card</dt><dd><code>gpu-screen-recorder</code> recording a whole screen reads the picture straight from the card, where there is no box.</dd></div>
+          <div><dt>Some menus</dt><dd>On a screen that isn’t at the top left of your layout, Hyprland 0.57.2 puts the box for a window’s menu in the wrong place. The menu can be seen.</dd></div>
+          <div><dt>Sound, and real screens</dt><dd>A projector or a TV you plug in shows everything. So does a photo of your desk.</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="block" aria-labelledby="adds-title">
+      <div class="container pair">
+        <div>
+          <h2 id="adds-title">What kuwai adds</h2>
+          <p>kuwai is a free Hyprland desktop for Arch Linux. It sets this rule for you and takes care of the rest of a call.</p>
+          <p><a class="link" href="/docs/security/#sharing-your-screen">Everything that is and isn’t covered</a></p>
+        </div>
+        <dl>
+          <div><dt>A list that is already filled in</dt><dd>Telegram, Signal, Discord, Slack, Element, Bitwarden, KeePassXC, 1Password and more, with notifications and the notch.</dd></div>
+          <div><dt>Quiet while somebody watches</dt><dd>Ordinary notifications wait until the share ends. The notch says when it starts and when it is over.</dd></div>
+          <div><dt>Your own screenshots stay whole</dt><dd>The screenshot keys lift the cover for up to 4 seconds. If somebody is watching, it stays on.</dd></div>
+        </dl>
+      </div>
+      <div class="container foot-note">
+        <p>Omarchy sets the same rule for 1Password and Bitwarden. Checked on <time datetime={updated}>24 December 2026</time> against the <a class="link" href="https://wiki.hypr.land/0.57.0/configuring/core/rules/window-rules/">Hyprland wiki</a> and Omarchy’s source.</p>
+      </div>
+    </section>
+  </main>
+  <CopyScript />
+</BaseLayout>

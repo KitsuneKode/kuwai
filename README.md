@@ -1,13 +1,13 @@
-<p align="center">
+<h1 align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="site/public/assets/brand/kuwai-wordmark.svg">
     <img src="site/public/assets/brand/kuwai-wordmark-dark.svg" alt="kuwai" width="216" height="72">
   </picture>
-</p>
+</h1>
 
 <h3 align="center">Still running, or waiting for you?</h3>
 
-<p align="center">kuwai is a Hyprland desktop for Arch Linux. The island at the top of the screen shows<br>which coding agent needs you, and lets you answer without leaving your window.</p>
+<p align="center">kuwai is a free Hyprland desktop for Arch Linux, built with Quickshell. The notch at the top of the<br>screen shows which coding agent needs you, and lets you answer without leaving your window.</p>
 
 <p align="center">
   <a href="#install">Install</a> ·
@@ -23,7 +23,17 @@
 
 <p align="center"><a href="https://kuwai.kitsunekode.in/#film">Watch a day on kuwai</a>, a film of under a minute with sound.</p>
 
-Agents are one thing the island does. It also takes the file you drop on it and sends it to your phone, says who is calling, plays your music, and gets out of the way when a game starts. The windows, the launcher, notifications, settings, the lock screen and the login screen come with it, in one design.
+**Who it's for.** People on Arch Linux who work with coding agents, several screens or other computers, and want one place that says what needs them. You don't need an agent to use it.
+
+**What comes with it.** The notch, which we call the island, also takes a file you drop on it and sends it to your phone, controls your music, and gets out of the way when a game starts. Windows, launcher, notifications, settings, lock screen and login screen come in the same design.
+
+**What's different**
+
+- You read an agent's command and choose Allow or Deny [from the notch](https://kuwai.kitsunekode.in/agents/). Risky ones have to be held.
+- Chat apps, password managers and notifications are [black for everyone watching](https://kuwai.kitsunekode.in/screen-sharing/) while you share your screen.
+- It adds a choice at login beside the Hyprland setup you have, and shows what it would change before it changes it. On Omarchy it takes over the shell instead.
+
+It's young, one person builds it, and it has lived on one laptop with NVIDIA graphics. [Omarchy, Dux (DankMaterialShell), Noctalia, Caelestia or end-4 may suit you better](https://kuwai.kitsunekode.in/compare/).
 
 ## What you can do with it
 
@@ -143,7 +153,7 @@ Four separate projects by the same author. kuwai runs without any of them.
 - [How it's designed](docs/DESIGN.md): material, type, colour and motion
 - [What it protects, and what it can't](docs/THREATS.md)
 - [How it is built](docs/ARCHITECTURE.md) · [Extend it](docs/EXTENDING.md) · [Contribute](CONTRIBUTING.md) · [Roadmap](docs/ROADMAP-public.md) · [Report a security problem](SECURITY.md)
-- For agents: [llms.txt](https://kuwai.kitsunekode.in/docs/llms.txt)
+- For agents: [llms.txt](https://kuwai.kitsunekode.in/llms.txt)
 
 <details>
 <summary>What's in this repository</summary>

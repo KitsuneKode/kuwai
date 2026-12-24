@@ -1,0 +1,107 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import { version } from "../lib/facts";
+import { REPO } from "../lib/install";
+
+const updated = "2026-12-24";
+const rows = [
+  { name: "kuwai", href: "/", what: "A Hyprland session and its shell", where: "Arch Linux, Hyprland 0.57 or newer", agents: "Shows sixteen agents. Allow or deny some of them in the notch", private: "Chats, password managers and notifications, set up for you", licence: "GPL-3.0", stars: "New" },
+  { name: "Omarchy", href: "https://omarchy.org/", what: "A whole Linux system", where: "PCs, Macs with Apple silicon, Snapdragon and other ARM machines", agents: "Installs them and shows their limits. A voice assistant asks before it deletes", private: "1Password and Bitwarden", licence: "MIT", stars: "49,000" },
+  { name: "Dux", also: "was DankMaterialShell", href: "https://duxlabs.dev/", what: "A desktop shell", where: "niri, Hyprland, Sway, labwc and more, on Arch, Fedora, Debian, Ubuntu, openSUSE and others", agents: "Plugins, mostly for limits", private: "No rule in its source", licence: "MIT", stars: "9,500" },
+  { name: "Noctalia", href: "https://noctalia.dev/", what: "A desktop shell, with a compositor and a file manager of its own", where: "niri, Hyprland, Sway, labwc and more, on Arch, Fedora, Debian, NixOS and others", agents: "Plugins. Agentik can allow or deny in sessions it starts itself", private: "No rule in its source", licence: "MIT", stars: "12,900" },
+  { name: "Caelestia", href: "https://github.com/caelestia-dots/shell", what: "A Hyprland shell, with matching dotfiles", where: "Arch Linux and Nix", agents: "Not built in", private: "No rule in its source", licence: "GPL-3.0", stars: "13,900" },
+  { name: "end-4", also: "illogical impulse", href: "https://ii.clsty.link/en/", what: "Hyprland dotfiles with a shell", where: "Arch Linux, and Fedora and Gentoo with community help", agents: "Not built in. Has a chat with Gemini and Ollama", private: "No rule in its source", licence: "GPL-3.0", stars: "16,900" },
+];
+---
+<BaseLayout
+  title="kuwai, Omarchy, Dux, Noctalia, Caelestia and end-4 compared"
+  description="Six desktops for Hyprland compared by the author of one of them: what each does better, where each runs, coding agents, privacy, and when to choose which."
+  canonicalPath="/compare/"
+  crumbs={[{ name: "Compare", path: "/compare/" }]}
+  updated={updated}
+  ogImage="/og-compare.jpg"
+  ogAlt="Which Hyprland desktop? kuwai, Omarchy, Dux, Noctalia, Caelestia and end-4, and when to choose each."
+>
+  <main>
+    <header class="page-head">
+      <div class="container">
+        <h1>Which Hyprland desktop?</h1>
+        <p class="lead">Choose Omarchy for a whole system on a USB stick. Choose Dux or Noctalia if you use niri or Sway, or a distribution other than Arch. Choose Caelestia or end-4 for colours that come from your wallpaper.</p>
+        <p class="lead">Choose kuwai if you run Arch Linux and Hyprland, work with coding agents, and want to answer them from a notch. It is the youngest of the six, and one person builds it. I’m that person, so check what I say here.</p>
+      </div>
+    </header>
+
+    <section class="block">
+      <div class="container">
+        <h2>Side by side</h2>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Six desktops compared">
+          <table class="data-table six">
+            <thead><tr><th scope="col">Desktop</th><th scope="col">What it is</th><th scope="col">Where it runs</th><th scope="col">Coding agents</th><th scope="col">Hidden while you share</th><th scope="col">Licence</th><th scope="col">GitHub stars</th></tr></thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr>
+                  <th scope="row"><a class="link" href={r.href}>{r.name}</a>{r.also && <small>{r.also}</small>}</th>
+                  <td>{r.what}</td><td>{r.where}</td><td>{r.agents}</td><td>{r.private}</td><td>{r.licence}</td><td class="num">{r.stars}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p class="foot-note">Read on <time datetime={updated}>24 December 2026</time> from each project’s site, manual and source. Stars are rounded. “No rule in its source” means a search for Hyprland’s <code>no_screen_share</code> found nothing. You can <a class="link" href="/screen-sharing/">add the rule yourself</a> to any of them. Omarchy, Dux and Noctalia have hundreds of plugins, and I haven’t tried them all.</p>
+      </div>
+    </section>
+
+    <section class="block" aria-labelledby="better-title">
+      <div class="container pair">
+        <div>
+          <h2 id="better-title">What the others do better</h2>
+          <p>All five have more users than kuwai, so more people have already met your problem.</p>
+        </div>
+        <dl>
+          <div><dt>Omarchy</dt><dd>You can install it on an empty disk, or try it in a browser first. It has an excellent manual, voice control for agents, and packages for more than twenty of them.</dd></div>
+          <div><dt>Dux</dt><dd>One command on most big distributions, in Arch’s own repositories, and a calendar and file manager to go with it. It isn’t tied to Hyprland.</dd></div>
+          <div><dt>Noctalia</dt><dd>Written directly for Wayland, without Qt or GTK. More than 400 plugins, a login screen, and its own compositor if you want one.</dd></div>
+          <div><dt>Caelestia</dt><dd>Fluid shapes that grow out of the edge of the screen, and colours taken from your wallpaper. In the AUR.</dd></div>
+          <div><dt>end-4</dt><dd>Translate or search anything on the screen, a live overview of your windows, and Material colours. Its installer shows every command before it runs.</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="block" aria-labelledby="kuwai-title">
+      <div class="container pair">
+        <div>
+          <h2 id="kuwai-title">What kuwai does differently</h2>
+          <p>It keeps one place for what needs you, and tries to stay out of the way the rest of the time.</p>
+        </div>
+        <dl>
+          <div><dt><a class="link" href="/agents/">Agents ask in the notch</a></dt><dd>You read the command and choose Allow or Deny without going to the terminal. Risky ones have to be held.</dd></div>
+          <div><dt><a class="link" href="/screen-sharing/">Private by default in a call</a></dt><dd>Chats, password managers and notifications are black for everyone watching.</dd></div>
+          <div><dt><a class="link" href="/install/">Beside what you have</a></dt><dd>On plain Arch it adds a choice at login and leaves <code>~/.config/hypr</code> alone. Your old desktop is one login away. On Omarchy it takes over the shell instead.</dd></div>
+          <div><dt><a class="link" href="/docs/computers/">Your other computers</a></dt><dd>SSH sessions come back after a dropped connection, and the notch says when a long command there ends.</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="block" aria-labelledby="not-title">
+      <div class="container pair">
+        <div>
+          <h2 id="not-title">When kuwai is the wrong choice</h2>
+          <div class="actions top"><a class="btn btn-primary" href="/install/">Install kuwai</a><a class="btn btn-ghost" href="/#desk">Try the demo</a></div>
+        </div>
+        <dl>
+          <div><dt>You don’t use Arch Linux and Hyprland</dt><dd>It runs on nothing else. There is an experimental NixOS flake.</dd></div>
+          <div><dt>You need it to work today on any hardware</dt><dd>It has lived on one laptop with Intel and NVIDIA graphics and a second screen. AMD graphics, ARM and touchscreens haven’t been tried on real machines. <a class="link" href={`${REPO}/blob/main/docs/HARDWARE-SUPPORT.md`}>What has been tested</a></dd></div>
+          <div><dt>You want plugins</dt><dd>kuwai loads no foreign code into its shell, because the shell also holds the lock screen. <a class="link" href="/extending/">Small programs can extend it</a>, and there is no catalogue of them.</dd></div>
+          <div><dt>You want something settled</dt><dd>The newest release is {version}. The first one came out in November 2026.</dd></div>
+        </dl>
+      </div>
+    </section>
+  </main>
+</BaseLayout>
+<style>
+  .six { min-width: 66rem; }
+  .six tbody th { color: var(--color-ink); }
+  .six small { display: block; margin-top: 2px; color: var(--color-muted); font-weight: 400; }
+  .six td:nth-child(6), .six td:last-child { white-space: nowrap; }
+  .top { margin-top: var(--space-md); }
+</style>

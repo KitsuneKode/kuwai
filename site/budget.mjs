@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { check } from "./check.mjs";
 
 const dist = join(import.meta.dirname, "dist");
 const LIMIT = { script: 60_000, home: 1_500_000 };
@@ -30,5 +31,6 @@ const behind = all(styles, /url\(["']?(\/[^"')]+)["']?\)/g);
 const first = [...new Set([...sheets, ...eager, ...posters, ...behind])];
 const weight = Buffer.byteLength(home) + js + first.reduce((sum, path) => sum + size(path), 0);
 if (weight > LIMIT.home) fail(`The home page can load ${weight} bytes before you scroll. The limit is ${LIMIT.home}.`);
+for (const problem of check(dist)) fail(problem);
 console.log(`script ${js} of ${LIMIT.script} bytes, first view at most ${weight} of ${LIMIT.home} bytes`);
 process.exit(failed ? 1 : 0);

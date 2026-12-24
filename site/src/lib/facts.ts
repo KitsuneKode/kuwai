@@ -1,9 +1,16 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-const repo = (path: string) => fileURLToPath(new URL(`../../../${path}`, import.meta.url));
+export const repo = (path: string) => fileURLToPath(new URL(`../../../${path}`, import.meta.url));
 
 export const version = readFileSync(repo("VERSION"), "utf8").trim();
+
+const changelog = readFileSync(repo("CHANGELOG.md"), "utf8");
+export const released = new RegExp(`^## ${version.replaceAll(".", "\\.")} — (\\d{4}-\\d{2}-\\d{2})$`, "m").exec(changelog)?.[1] ?? "";
+if (!released) throw new Error(`CHANGELOG.md has no date for ${version}`);
+const next = changelog.split(/^## /m).find((part) => part.startsWith("Unreleased")) ?? "";
+export const upcoming = [...next.matchAll(/^### (.+)$/gm)].map((m) => m[1]);
+export const coming = (heading: string) => upcoming.includes(heading);
 
 export const themes = readdirSync(repo("themes"), { withFileTypes: true })
   .filter((d) => d.isDirectory() && !/^personal\s*=\s*true/m.test(readFileSync(repo(`themes/${d.name}/theme.toml`), "utf8"))).length;

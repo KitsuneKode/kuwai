@@ -3,9 +3,10 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import { DEMO_URL, REPO, REPORT_URL, TIP_URL } from "../lib/install";
 ---
 <BaseLayout
-  title="Why is kuwai free?"
+  title="Why is kuwai free, and how can you help?"
   description="So you can fix the one thing about your desktop that bothers you every morning. And how you can help, with a coffee or a hardware report."
   canonicalPath="/free/"
+  crumbs={[{ name: "Why free?", path: "/free/" }]}
   ogImage="/og-free.jpg"
   ogAlt="Why is kuwai free? So you can fix the one thing about your desktop that bothers you every morning."
 >

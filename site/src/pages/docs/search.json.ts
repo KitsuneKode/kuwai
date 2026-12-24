@@ -7,7 +7,7 @@ export const GET: APIRoute = () => {
     title: d.title,
     section: d.section,
     headings: d.headings.map((h) => h.text),
-    excerpt: d.excerpt,
+    about: d.about,
   }));
   return new Response(JSON.stringify(docs), {
     headers: { "Content-Type": "application/json; charset=utf-8" },
