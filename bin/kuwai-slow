@@ -1,0 +1,15 @@
+#!/usr/bin/env -S python3 -I
+"""Why is my computer slow? Looks for a few seconds and says the likeliest cause (lib/kuwai_slow.py).
+
+  kuwai slow                    one sentence, and the last slow moments
+  kuwai slow --json             the same for the System panel
+  kuwai-slow --note KIND [APP]  keep a slow moment the desktop noticed by itself
+"""
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+import kuwai_slow  # noqa: E402
+
+if __name__ == "__main__":
+    sys.exit(kuwai_slow.main(sys.argv[1:]))
