@@ -37,9 +37,10 @@ vec2 g=floor(a*150.),f=fract(a*150.)-.5;float h=H(g);
 c+=night*step(.9875,h)*smoothstep(.42,.0,length(f+vec2(H(g+7.)-.5,H(g+3.)-.5)*.5))*(.25+.75*H(g+1.))*smoothstep(.04,.4,e);
 vec2 mv=vec2((u.x-m.x)*ar,(e-m.y)*(1.-hz));float md=length(mv);mv/=.03;
 c+=night*vec3(.62,.7,.85)*(exp(-md*7.)*.13+exp(-md*22.)*.2);
+if(md<.031&&night>.4){
 float mo=smoothstep(.0305,.029,md);
 float sea=B(mv-vec2(-.34,.3),7.)+B(mv-vec2(.2,.42),14.)*.8+B(mv-vec2(-.46,-.2),12.)*.7+B(mv-vec2(.42,.02),16.)*.7+B(mv-vec2(.05,-.55),30.)*.35;
-c=mix(c,vec3(.95,.955,.97)*(1.-.17*min(sea,1.))*(1.-.16*dot(mv,mv)),mo*smoothstep(.4,.95,night));
+c=mix(c,vec3(.95,.955,.97)*(1.-.17*min(sea,1.))*(1.-.16*dot(mv,mv)),mo*smoothstep(.4,.95,night));}
 }else{
 float d=(hz-u.y)/hz,z=1./(d+.045);
 vec2 q=vec2((u.x-.5)*ar*z,z*1.9);
