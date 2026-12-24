@@ -202,6 +202,15 @@ Singleton {
         AssistantAgents.look();
         root.warm();
     }
+    function signedIn(who) {
+        const title = "You're signed in to " + AssistantAgents.modelName(who, "");
+        if (root.errorNext && root.errorNext.action === "sign-in" && root.errorNext.agent === who) {
+            root.errorText = title;
+            root.errorNext = { action: "resend", agent: who, detail: "Your last message is still waiting." };
+        }
+        if (!Assistant.open) root.notify(title, root.agent === who ? "It can answer now." : "Choose it in the assistant with Ctrl+K.");
+        root.warm();
+    }
     onErrorTextChanged: if (errorText === "") errorNext = null
     function warm() {
         if (root.streaming || !Settings.assistantOptIn) return;

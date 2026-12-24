@@ -98,6 +98,7 @@ export function trouble(agent, reason, said, resetsAt, when) {
     case "off": return say(name + " is turned off", "Turn it on in Settings, or let something else answer.", "pick");
     case "missing": return say(tool + " isn't installed any more", name === tool ? "Something else can answer." : name + " answers through it.", "pick");
     case "old": return say(tool + " needs an update", "This version can't answer here.", "pick");
+    case "gone": return say("This model isn't offered any more", "Choose another one to go on.", "pick");
     case "too-long": return say("This chat is too long for the model", "Start a new one, or choose another model.", "pick");
     case "picture": return say("That picture couldn't be read", "Edit your message, or attach it again.", "retry");
     case "stopped": return say(name + " stopped before it finished", "", "retry");

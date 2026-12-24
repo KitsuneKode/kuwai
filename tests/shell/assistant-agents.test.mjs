@@ -31,7 +31,7 @@ test("it says who answers and where the words go", () => {
 });
 
 test("every failure has words and one thing to do", () => {
-  const all = ["signed-out", "limit", "offline", "busy", "missing", "old", "off", "too-long", "picture", "stopped", "failed", "something new"];
+  const all = ["signed-out", "limit", "offline", "busy", "missing", "old", "off", "gone", "too-long", "picture", "stopped", "failed", "something new"];
   for (const agent of ["codex", "opencode"]) for (const reason of all) {
     const t = A.trouble(agent, reason, "", 0, when);
     expect(t.title).toMatch(/^[A-Z].*[^.]$/);

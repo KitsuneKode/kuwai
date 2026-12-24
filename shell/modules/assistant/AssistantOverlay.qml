@@ -635,12 +635,13 @@ Scope {
                                             readonly property bool failed: OllamaService.errorText !== ""
                                             readonly property var next: failed ? OllamaService.errorNext : OllamaService.blocked
                                             visible: (failed || !!next) && !OllamaService.busyHere
-                                            icon: "warning-circle"
-                                            tone: next && next.action !== "retry" ? Theme.orange : Theme.red
+                                            readonly property bool signedIn: !!next && next.action === "resend"
+                                            icon: signedIn ? "check-circle" : "warning-circle"
+                                            tone: signedIn ? Theme.green : next && next.action !== "retry" ? Theme.orange : Theme.red
                                             title: failed ? OllamaService.errorText : next ? next.title : ""
                                             detail: next && next.detail ? next.detail : ""
                                             action: next && next.action === "sign-in" ? "Sign in" : next && next.action === "pick" ? "Choose another" : failed ? "Send again" : "Check again"
-                                            otherAction: failed && next && next.action !== "retry" ? "Send again" : ""
+                                            otherAction: failed && next && next.action !== "retry" && !signedIn ? "Send again" : ""
                                             onActed: {
                                                 if (next && next.action === "sign-in") AssistantAgents.signIn(next.agent || OllamaService.agent);
                                                 else if (next && next.action === "pick") modelPicker.open = true;

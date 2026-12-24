@@ -305,3 +305,11 @@ def test_list_never_starts_opencode(monkeypatch):
     monkeypatch.setattr(agents.subprocess, "run", lambda cmd, **_: ran.append(cmd) or subprocess.CompletedProcess(cmd, 1))
     assert agents.survey() == [{"id": "codex", "state": "signed-out"}, {"id": "opencode", "state": "ready"}]
     assert ran == [["/bin/codex", "login", "status"]]
+
+
+@BOTH
+def test_a_model_that_went_away_says_so_and_the_next_question_works(chat, agent):
+    c = chat(agent)
+    evs = c.turn("hello", model="vendor/long-gone")
+    assert (evs[-1]["status"], evs[-1]["reason"]) == ("failed", "gone")
+    assert text(c.turn("again")) == "Hello"

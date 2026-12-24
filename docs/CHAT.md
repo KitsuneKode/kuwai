@@ -38,7 +38,7 @@ uses for its providers:
 - `agent.failed {agent, reason, error, resetsAt}` when it has to stop
 
 `reason` is one word: `signed-out`, `limit`, `offline`, `busy`, `missing`, `old`,
-`too-long`, `picture`, `stopped` or `failed`. `trouble()` in
+`gone` (the model), `too-long`, `picture`, `stopped` or `failed`. `trouble()` in
 `shell/services/ai/agents.mjs` turns it into the sentence the person reads and the
 one thing to do next.
 

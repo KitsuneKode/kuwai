@@ -52,10 +52,13 @@ Singleton {
     function signIn(agent) {
         if (!A.known(agent)) return;
         waited = 0;
+        signing = agent;
         waiting.restart();
+        Assistant.hide();
         Apps.run([Paths.bin + "/kuwai-term", "--title", "Sign in to " + A.nameOf(agent), "--hold", "--"].concat(A.AGENTS[agent].login));
     }
 
+    property string signing: ""
     property int waited: 0
     Timer {
         id: waiting
@@ -103,8 +106,13 @@ Singleton {
                 root.looked = true;
                 if (root.problem && root.problem.reason === "signed-out" && root.stateOf(root.problem.agent) === "ready") {
                     root.problem = null;
-                    waiting.stop();
                     OllamaService.warm();
+                }
+                if (root.signing && root.stateOf(root.signing) === "ready") {
+                    const who = root.signing;
+                    root.signing = "";
+                    waiting.stop();
+                    OllamaService.signedIn(who);
                 }
             }
         }

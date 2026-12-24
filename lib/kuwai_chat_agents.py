@@ -549,6 +549,7 @@ class Link:
         self.turn = None
         self.seen = None
         self.first = ""
+        self.offered = set()
         self.chat = chat
         self.agent = AGENTS[agent_id](self, mode)
         self.private = Path(tempfile.mkdtemp(prefix="kuwai-chat-", dir=os.environ.get("XDG_RUNTIME_DIR") or None))
@@ -719,6 +720,8 @@ class Link:
         self.items, self.over, self.running, self.stopping = Items(), "", True, False
         self.agent.stats = {}
         model = req.get("model") or self.first
+        if model not in self.offered:
+            raise Failed("gone", model)
         emit({"type": "turn.started", "model": model})
         said = [model, req.get("summary"), *((m.get("role"), m.get("content")) for m in messages)]
         if not self.seen or said[:-2] != self.seen or messages[-2].get("role") != "assistant":
@@ -784,6 +787,7 @@ def serve(agent_id, chat, mode):
     try:
         link.start()
         models, link.first = link.agent.hello()
+        link.offered = {m["id"] for m in models} | {link.first}
         emit({"type": "agent.ready", "agent": agent_id, "models": models, "model": link.first})
         threading.Thread(target=link.read, args=(sys.stdin, "person"), daemon=True).start()
         quiet = time.monotonic()
