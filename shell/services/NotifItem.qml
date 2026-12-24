@@ -49,6 +49,7 @@ QtObject {
     property real snoozedUntil: 0     // snoozed: out of the list until then (ms)
     property int burst: 0             // earlier ones from the same app this toast replaced on screen
     property int bumps: 0             // ticks when replaced, the card pulses
+    property bool feed: false
     property bool replyable: false    // feeds offered inline reply when live
 
     // ── Popup state ──────────────────────────────────────────────────────
@@ -136,6 +137,7 @@ QtObject {
         full = a.full || "";
         thread = a.thread || "";
         quiet = !!a.quiet;
+        feed = !!a.feed;
         bulk = !!a.bulk;
         island = !!a.island;
         category = String(a.category || (n.hints && n.hints.category) || "");
@@ -193,7 +195,7 @@ QtObject {
     }
 
     function toJson() {
-        return Object.assign({ nid, time, app, title, body, status, statusGlyph, statusTone, icon: savedIcon || icon, groupKey, focusClass, jump, event, agentState, url, full, thread, quiet, bulk, urgency, severity, count, snoozedUntil, replyable, seen },
+        return Object.assign({ nid, time, app, title, body, status, statusGlyph, statusTone, icon: savedIcon || icon, groupKey, focusClass, jump, event, agentState, url, full, thread, quiet, bulk, urgency, severity, count, snoozedUntil, replyable, feed, seen },
                              file ? { file, actions } : {});
     }
 }

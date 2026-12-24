@@ -12,6 +12,7 @@ import Quickshell.Services.Notifications
 import qs.config
 import "gamePolicy.mjs" as Games
 import "otp.mjs" as Otp
+import "mailReply.mjs" as MailReply
 import "notifUndo.mjs" as Undo
 import "notifTidy.mjs" as Tidy
 import "notifTriage.mjs" as Triage
@@ -613,10 +614,15 @@ Singleton {
     // Reply from the notification (apps that offer it: chat apps). Sent
     // through the app, then the notification is handled, like an action.
     function canReply(item) { return !!item && !!item.notification && item.notification.hasInlineReply; }
-    function reply(item, text) {
+    function everyoneOf(item) {
+        const n = canReply(item) && item.feed ? item.notification : null;
+        return n && n.hints ? MailReply.everyone(n.hints["x-kuwai-reply-all"]) : null;
+    }
+    function replyPeople(item) { return MailReply.peopleLine(everyoneOf(item), bodyHidden(item, true)); }
+    function reply(item, text, all) {
         const n = item.notification;
         if (!n || !n.hasInlineReply || !String(text || "").trim()) return;
-        n.sendInlineReply(String(text));
+        n.sendInlineReply(MailReply.wire(all ? everyoneOf(item) : null, String(text)));
         item.discard = true;
         if (item.popup) item.leaving = true;
         else forget.later(item);

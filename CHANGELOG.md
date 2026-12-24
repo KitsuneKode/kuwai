@@ -74,6 +74,14 @@ is listed here.
   row. **Install…** shows the maker's own command, and runs it in a terminal after
   you say yes. `kuwai agents install NAME` does the same.
 
+### Reply to all
+- A mail to several people offers **Reply** and **Reply to all**, and names who gets
+  it. It works on the notification, in the notification center and in the island.
+- A reply that promises a file is held once: a file can't be added there, and it
+  says so.
+- Clicking a mail or GitHub notification opens its page again after the feeds were
+  restarted, and marks it read.
+
 ## 0.4.0 — 2026-12-24
 
 Work on your other computers without losing your place, share your screen

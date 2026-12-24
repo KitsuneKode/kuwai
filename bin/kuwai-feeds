@@ -44,6 +44,7 @@ import imaplib
 import json
 import os
 import re
+import secrets
 import smtplib
 import ssl
 import subprocess
@@ -672,7 +673,33 @@ def is_bulk(*heads):
     return False
 
 
-def mail_card(head_bytes, full_bytes=None, thrid=""):
+def same_mailbox(addr):
+    """One spelling per mailbox: Gmail ignores dots, and what follows a plus."""
+    local, _, domain = addr.strip().lower().rpartition("@")
+    if domain in ("gmail.com", "googlemail.com"):
+        return local.split("+")[0].replace(".", "") + "@gmail.com"
+    return f"{local}@{domain}"
+
+
+def others(head, reply_to, address):
+    """Everyone else the mail went to: [(name, address)], without you and its sender."""
+    seen = {same_mailbox(a) for a in (reply_to, address) if a}
+    out = []
+    for field in ("To", "Cc"):
+        try:
+            people = email.utils.getaddresses([str(v) for v in head.get_all(field, [])])
+        except Exception as e:
+            log("gmail: recipients", e)
+            return []
+        for name, addr in people:
+            if not re.fullmatch(r"[^\s@,;<>]+@[^\s@,;<>]+", addr) or same_mailbox(addr) in seen:
+                continue
+            seen.add(same_mailbox(addr))
+            out.append((clip(name, 60) or addr, addr))
+    return out
+
+
+def mail_card(head_bytes, full_bytes=None, thrid="", address=""):
     """What a card says about one message (headers, and the message if small)."""
     head = email.message_from_bytes(head_bytes, policy=email.policy.default)
     name, addr = email.utils.parseaddr(str(head.get("From", "")))
@@ -684,6 +711,7 @@ def mail_card(head_bytes, full_bytes=None, thrid=""):
     thread = format(int(thrid), "x") if thrid else ""
     return {
         "from": name or addr or "Someone", "addr": addr, "replyTo": reply_to, "subject": subject,
+        "others": others(head, reply_to, address),
         "snippet": snippet, "full": whole, "thread": thread, "thrid": thrid,
         "messageId": str(head.get("Message-ID", "")).strip(), "references": str(head.get("References", "")).strip(),
         "bulk": is_bulk(head, msg),
@@ -748,8 +776,8 @@ def gmail_conversation(m, thrid, address, n=5):
     return out if len(out) > 1 else []
 
 
-def gmail_card(m, uid):
-    typ, data = m.uid("FETCH", uid, "(X-GM-THRID RFC822.SIZE BODY.PEEK[HEADER.FIELDS (FROM REPLY-TO SUBJECT MESSAGE-ID REFERENCES LIST-UNSUBSCRIBE LIST-ID PRECEDENCE)])")
+def gmail_card(m, uid, address=""):
+    typ, data = m.uid("FETCH", uid, "(X-GM-THRID RFC822.SIZE BODY.PEEK[HEADER.FIELDS (FROM TO CC REPLY-TO SUBJECT MESSAGE-ID REFERENCES LIST-UNSUBSCRIBE LIST-ID PRECEDENCE)])")
     if typ != "OK" or not data or not isinstance(data[0], tuple):
         return None
     meta = data[0][0].decode(errors="replace")
@@ -760,7 +788,7 @@ def gmail_card(m, uid):
         typ, got = m.uid("FETCH", uid, "(BODY.PEEK[])")
         if typ == "OK" and got and isinstance(got[0], tuple):
             full = got[0][1]
-    return mail_card(data[0][1], full, thr.group(1) if thr else "")
+    return mail_card(data[0][1], full, thr.group(1) if thr else "", address)
 
 
 def gmail_act(address, uid, *stores):
@@ -786,11 +814,13 @@ def gmail_archive(notify, address, uid):
         notify.flash("Gmail", "gmail", "Couldn't archive it")
 
 
-def reply_message(address, c, text):
+def reply_message(address, c, text, everyone=False):
     """A reply Gmail threads with the original (In-Reply-To, References, Re:)."""
     msg = email.message.EmailMessage()
     msg["From"] = address
     msg["To"] = c["replyTo"]
+    if everyone and c.get("others"):
+        msg["Cc"] = ", ".join(addr for _, addr in c["others"])
     msg["Subject"] = c["subject"] if re.match(r"(?i)re:", c["subject"]) else "Re: " + c["subject"]
     if c["messageId"]:
         msg["In-Reply-To"] = c["messageId"]
@@ -799,13 +829,20 @@ def reply_message(address, c, text):
     return msg
 
 
-def gmail_reply(notify, address, uid, c, text):
+def gmail_reply(notify, address, uid, c, text, mark=""):
+    everyone = bool(mark) and text.startswith(mark + "\n")
+    if everyone:
+        text = text[len(mark) + 1:]
     try:
         with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=30, context=tls()) as smtp:
             smtp.login(address, gmail_secret(address))
-            smtp.send_message(reply_message(address, c, text))
+            refused = smtp.send_message(reply_message(address, c, text, everyone))
         gmail_mark_read(address, uid)
-        notify.flash("Gmail", "gmail", f"Sent to {c['from']}", clip(text, 80))
+        people = len(c["others"]) + 1 if everyone else 1
+        if refused:
+            notify.flash("Gmail", "gmail", f"Not delivered to {clip(', '.join(refused), 80)}", "Everyone else got it")
+        else:
+            notify.flash("Gmail", "gmail", f"Sent to {people} people" if everyone else f"Sent to {c['from']}", clip(text, 80))
     except Exception as e:
         log("gmail: reply", e)
         notify.flash("Gmail", "gmail", "Couldn't send the reply", clip(str(e), 120))
@@ -882,7 +919,7 @@ def gmail_check(m, notify, address, g, shown):
     done_to = max(new)
     for uid in picks[-5:]:
         try:
-            c = gmail_card(m, uid)
+            c = gmail_card(m, uid, address)
         except Exception as e:
             log("gmail: card", uid, e)
             done_to = int(uid) - 1
@@ -907,7 +944,11 @@ def gmail_check(m, notify, address, g, shown):
               "archive": lambda i=uid: gmail_archive(notify, address, i),
               "read": lambda i=uid: gmail_mark_read(address, i)}
         if not c["noreply"]:
-            on["inline-reply"] = lambda text, i=uid, c=c: gmail_reply(notify, address, i, c, text)
+            mark = secrets.token_hex(12) if c.get("others") else ""
+            on["inline-reply"] = lambda text, i=uid, c=c, mark=mark: gmail_reply(notify, address, i, c, text, mark)
+            if mark:
+                names = [c["from"]] + [name for name, _ in c["others"]]
+                hints["x-kuwai-reply-all"] = json.dumps({"mark": mark, "names": names[:8], "count": len(names)})
             hints["x-kde-reply-placeholder-text"] = f"Reply to {c['from']}"
         notify.send("Gmail", "gmail", c["from"], body, hints, key, on)
         shown[uid] = key

@@ -32,6 +32,7 @@ They are **off by default**. Turn them on during install (`--feeds`) or later wi
 
 - **GitHub:** polls notifications through your existing `gh` CLI login using `If-Modified-Since` (unchanged polls do not consume rate-limit quota). Review requests, mentions, assignments, and failed CI peek from the notch; comments toast; bots stay quiet in the centre unless a check fails.
 - **Gmail:** connects over IMAP IDLE (push, no polling) for unread, important Primary mail. Run `kuwai feeds gmail-setup` to store your Gmail address and app password in the system keyring (`secret-tool`). Remove it with `kuwai feeds gmail-forget`.
+- **Answer a mail:** **Reply** goes to the sender. When the mail went to several people there is also **Reply to all**, with their names (`Ctrl+Shift+R` in the notification center, `Ctrl+Shift+Enter` while reading in the island). You can't add a file there: if your reply says one is attached, kuwai holds it once and tells you.
 - Settings live in `~/.config/kuwai/feeds.json` (read on each cycle without restarting):
 
 ```json
