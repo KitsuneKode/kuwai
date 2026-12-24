@@ -202,7 +202,7 @@ QtObject {
     }
 
     function toJson() {
-        return Object.assign({ nid, time, app, title, body, status, statusGlyph, statusTone, icon: savedIcon || icon, groupKey, focusClass, jump, event, agentState, url, full, thread, quiet, bulk, urgency, severity, count, snoozedUntil, replyable, feed, seen },
+        return Object.assign({ nid, time, app, title, body, status, statusGlyph, statusTone, icon: savedIcon || icon, groupKey, focusClass, jump, event, agentState, url, full, thread, quiet, bulk, urgency, severity, count, snoozedUntil, feed, replyable, seen },
                              file ? { file, actions } : {});
     }
 }
