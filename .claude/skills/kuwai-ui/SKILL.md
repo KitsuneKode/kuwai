@@ -191,6 +191,8 @@ scales. Use verify-kuwai for interactive proof, reload logs and hardware gaps.
 - **Never add an inline `component Foo:`** inside an existing QML file — Quickshell's live reload
   rejects it (`"Foo is not a type"`, commit `b9d401d5`). Put every new component in its own `.qml`
   file (e.g., `IconGlyph.qml`).
+- **A new, renamed or removed component must be in its folder's `qmldir`** — run
+  `bin/kuwai-qmldir --write`, or it isn't a type (docs/ARCHITECTURE.md, how the files are loaded).
 - **Never name a property `data`** on an `Item`/`FocusScope` — it shadows the children list. Use
   `report`, `model`, or `info`.
 - **`implicitWidth` on `Text`/`Label` is read-only in Qt 6.12** — size the container instead.
