@@ -49,7 +49,7 @@ def update(words):
         FEED.parent.mkdir(parents=True, exist_ok=True)
         FEED.write_text("")
         subprocess.Popen([sys.executable, __file__, str(BIN), "job"], start_new_session=True, stdout=subprocess.DEVNULL)
-        say({"ok": True})
+        say({"started": True})
     else:
         say({"running": False} if words[0] == "status" else {"trusted": [], "held": {}, "approved": {}})
 

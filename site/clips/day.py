@@ -95,7 +95,6 @@ def hold(s, seconds=0.95):
     s.mark("done")
 
 
-
 CODE = """import { ponds } from "./water"
 
 // One step, and you are in.
@@ -154,6 +153,12 @@ def away(s):
     s.glide(s.w * 0.72, s.h - 2, 60)
 
 
+def edge(s):
+    """Where the open panel ends on the right."""
+    x, _, wide, _ = s.island()["frameBox"]
+    return (s.w - min(s.w, 1120)) / 2 + x + wide
+
+
 def tap(s, x, y, ms, mark, rest=0.10):
     s.glide(x, y, ms)
     s.wait(rest)
@@ -188,14 +193,12 @@ def fox(s):
 
 @shot("9:41:12", close="macro")
 def ask(s):
-    session(s, "web", [*SIGNIN, {"cue": "ask"}, {"ask": CLEAN, "allow": BUILD, "deny": []}], (80, s.h - 60, 420, 300))
     team(s, "web")
     s.glide(s.w * 0.30, s.h * 0.62, 60)
     say(s, "kuwai set hoverDelay 400")
     s.wait(3)
     s.roll()
     s.wait(0.6)
-    cue(s, "ask")
     team(s, "web", web=f"Allow Bash: {CLEAN}?")
     s.mark("asked")
     s.wait(1.5)
@@ -230,7 +233,7 @@ def desk(s):
         page(s, "notes", "still", LIST, (730, 400, 490, 180), 16)
 
 
-LIST = f"{BOLD}Today{OFF}\n\n{GREEN}✓{OFF} One step to sign in\n{GREEN}✓{OFF} Search on phones\n\033[33m◆{OFF} Call Mira back\n"
+LIST = f"{GREEN}✓{OFF} One step to sign in\n{GREEN}✓{OFF} Search on phones\n\033[33m◆{OFF} Call Mira back\n"
 
 
 @shot("10:20:10", slow=16)
@@ -242,11 +245,9 @@ def theme(s):
     s.wait(3)
     s.roll()
     s.wait(0.3)
-    x, _, wide, _ = s.island()["frameBox"]
-    left = (s.w - min(s.w, 1120)) / 2 + x
-    tap(s, left + 90, 120, 620, "pick")
+    tap(s, edge(s) - s.island()["frameBox"][2] + 90, 120, 620, "pick")
     s.wait(0.25)
-    tap(s, left + wide - 176, 352, 480, "apply")
+    tap(s, edge(s) - 176, 352, 480, "apply")
     s.wait(0.1)
     s.glide(s.w * 0.86, s.h - 2, 700)
     s.wait(4.6)
@@ -267,7 +268,7 @@ def second(s):
 @shot("11:15:20", close="macro", look="deep-field")
 def call(s):
     caller(s.home / "mira.png")
-    editor(s, (70, 150, 640, 420) if not tall(s) else (40, 300, 460, 420), 15)
+    editor(s, (70, 150, 640, 420) if not tall(s) else (40, 300, 460, 420), 13)
     s.glide(s.w * 0.60, s.h * 0.80, 60)
     s.wait(3)
     s.roll()
@@ -275,8 +276,7 @@ def call(s):
     s.jail("sh", "-c", "notify-send -a Signal -c call.incoming -i /home/sbx/mira.png -A decline=Decline -A answer=Answer 'Mira' 'Incoming video call' &")
     s.mark("rings")
     s.wait(1.9)
-    x, _, wide, _ = s.island()["frameBox"]
-    tap(s, (s.w - min(s.w, 1120)) / 2 + x + wide - 36, 37, 620, "answer")
+    tap(s, edge(s) - 48, 37, 620, "answer")
     s.wait(1.6)
 
 
@@ -288,18 +288,17 @@ def back(s):
     say(s, "kuwai session save")
     s.wait(1)
     s.roll()
-    s.wait(1.4)
+    s.wait(1)
     s.lua('for _, w in ipairs(hl.get_windows()) do hl.dispatch(hl.dsp.window.close({ window = "address:" .. w.address })) end')
     s.mark("gone")
-    s.wait(1.2)
+    s.wait(0.7)
     s.jail("sh", "-c", f"PATH={ROOT}/bin:$PATH kuwai session offer &")
     s.mark("offer")
     s.wait(1.3)
-    s.glide(s.w - 190, 100, 420)
+    s.glide(s.w - 283, 118, 420)
     s.mark("near")
-    s.wait(1.2)
-    s.lua("kuwai.session_restore()")
-    s.mark("back")
+    s.wait(0.4)
+    tap(s, s.w - 283, 149, 160, "back")
     s.wait(3.5)
 
 
@@ -312,15 +311,16 @@ def undo(s):
     s.wait(4)
     s.roll()
     s.wait(0.5)
-    tap(s, s.w / 2, 285, 560, "open")
+    tap(s, s.w / 2, 172, 560, "open")
     s.wait(1.5)
     s.mark("read")
-    tap(s, s.w / 2 + 330, 330, 520, "press")
+    tap(s, edge(s) - 72, 301, 520, "press")
     s.wait(4.5)
 
 
 @shot("15:12:10", look="deep-field")
 def slow(s):
+    s.only_apps()
     editor(s, (60, 120, 640, 460), 14)
     away(s)
     s.wait(2)
@@ -328,7 +328,8 @@ def slow(s):
     s.wait(0.4)
     s.key("SUPER+A")
     s.mark("ask")
-    s.wait(0.5)
+    s.until("the launcher", lambda: s.island()["frameBox"][2] > 500)
+    s.wait(0.45)
     s.mark("typing")
     s.text("slow", each=0.13)
     s.mark("typed")
@@ -343,6 +344,7 @@ def game(s):
     shim = Path(f"{s.run}.d/shims/gpu-screen-recorder")
     shim.write_text("#!/bin/sh\nexec sleep 30\n")
     shim.chmod(0o755)
+    s.speakers()
     s.jail("python3", s.here / "game.py", window=True)
     s.wait(1)
     s.lua('kuwai.game("on")')
@@ -355,7 +357,13 @@ def game(s):
     s.wait(0.9)
     tap(s, s.w / 2 + 110, 245, 560, "record")
     s.glide(s.w / 2 + 160, s.h - 2, 500)
-    s.wait(3.2)
+    s.wait(1.6)
+    s.key("SUPER+G")
+    s.mark("again")
+    s.wait(1.3)
+    s.key("SUPER+G")
+    s.mark("shut")
+    s.wait(1.4)
 
 
 @shot("16:20:20", slow=10, look="deep-field")

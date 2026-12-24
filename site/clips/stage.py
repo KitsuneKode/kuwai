@@ -255,6 +255,18 @@ class Stage:
 
         self.stand_in("*/kuwai-system*", """echo '{"drifted": []}'""")
 
+    def speakers(self):
+        """A loudspeaker that goes nowhere, on a sound server of the sandbox's own."""
+        room = self.home / "sound.conf"
+        parts = ("protocol-native", "client-node", "adapter", "metadata", "link-factory", "access")
+        room.write_text("context.spa-libs = { audio.convert.* = audioconvert/libspa-audioconvert support.* = support/libspa-support }\n"
+                        "context.modules = [ " + " ".join(f"{{ name = libpipewire-module-{part} }}" for part in parts) + " ]\n"
+                        "context.objects = [ { factory = metadata args = { metadata.name = default metadata.values = [ "
+                        "{ key = default.audio.sink value = { name = speakers } } { key = default.configured.audio.sink value = { name = speakers } } ] } } "
+                        '{ factory = adapter args = { factory.name = support.null-audio-sink node.name = speakers node.description = "Speakers" '
+                        "media.class = Audio/Sink audio.position = [ FL FR ] object.linger = true } } ]\n")
+        self.jail("pipewire", "-c", "/home/sbx/sound.conf")
+
     def home_network(self):
         """Sending to the phone happens on a made-up network inside the sandbox's closed one, and there's a phone on it that kuwai has met."""
         real = max((d for d in Path("/sys/class/net").iterdir() if (d / "device").exists()), key=lambda d: (d / "wireless").exists()).name

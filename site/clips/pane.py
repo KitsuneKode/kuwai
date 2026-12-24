@@ -96,19 +96,16 @@ def tests():
 def steady(words):
     """The same words again whenever the window gets its real size."""
     hide_cursor()
-
-    def lay(*_):
-        print("\033[2J\033[3J\033[H" + words, end="", flush=True)
-    signal.signal(signal.SIGWINCH, lay)
-    lay()
+    signal.pthread_sigmask(signal.SIG_BLOCK, [signal.SIGWINCH])
     while True:
-        signal.pause()
+        print("\033[H" + words.rstrip("\n").replace("\n", "\033[K\n") + "\033[J", end="", flush=True)
+        signal.sigtimedwait([signal.SIGWINCH], 0.4)
 
 
 def chart():
     """A week of tests, in the theme's own colours."""
     rows = (("Sign in", 31, 22), ("Search", 34, 18), ("Billing", 35, 14), ("Phones", 36, 20), ("Islands", 32, 11))
-    steady(f"{BOLD}Tests this week{OFF}\n\n" + "\n".join(f"\033[37m{name:<9}{OFF}\033[{tone}m{'█' * long}{OFF}" for name, tone, long in rows))
+    steady("\n".join(f"\033[37m{name:<9}{OFF}\033[{tone}m{'█' * long}{OFF}" for name, tone, long in rows))
 
 
 def paper():
