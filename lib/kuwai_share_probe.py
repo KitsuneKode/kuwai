@@ -186,6 +186,103 @@ class PortalViewer:
             pass
 
 
+PAGE = r"""<!doctype html><title>call</title><script>
+const get = async p => (await fetch(p, {cache: "no-store"})).text();
+async function share() {
+  const mine = await navigator.mediaDevices.getDisplayMedia({video: {frameRate: 60}, audio: false});
+  const a = new RTCPeerConnection(), b = new RTCPeerConnection();
+  a.onicecandidate = e => e.candidate && b.addIceCandidate(e.candidate);
+  b.onicecandidate = e => e.candidate && a.addIceCandidate(e.candidate);
+  const theirs = new Promise(done => b.ontrack = e => done(e.track));
+  a.addTrack(mine.getVideoTracks()[0], mine);
+  await a.setLocalDescription(await a.createOffer());
+  await b.setRemoteDescription(a.localDescription);
+  await b.setLocalDescription(await b.createAnswer());
+  await a.setRemoteDescription(b.localDescription);
+  const track = await theirs, frames = new MediaStreamTrackProcessor({track, maxBufferSize: 90}).readable.getReader();
+  let canvas, ctx, on = true;
+  get("/ended").then(() => { on = false; mine.getTracks().forEach(t => t.stop()); a.close(); b.close(); });
+  while (on) {
+    const {value, done} = await frames.read();
+    if (done || !value) break;
+    const w = Math.round(value.displayWidth / 2), h = Math.round(value.displayHeight / 2);
+    if (!canvas || canvas.width !== w || canvas.height !== h) { canvas = new OffscreenCanvas(w, h); ctx = canvas.getContext("2d", {willReadFrequently: true}); }
+    ctx.drawImage(value, 0, 0, w, h);
+    value.close();
+    await fetch(`/frame/${w}/${h}`, {method: "POST", body: ctx.getImageData(0, 0, w, h).data});
+  }
+}
+(async () => { for (;;) { await get("/start"); try { await share(); } catch (e) { await fetch("/failed", {method: "POST", body: String(e)}); } } })();
+</script>"""
+
+
+class BrowserViewer:
+    """A real call: Chrome shares the screen through the desktop's portal and another peer receives it."""
+
+    server, now, begin = None, None, None
+
+    def __init__(self, _socket_path, on_frame):
+        import http.server
+        self.on_frame, self.stopped, self.sock, self.wrong = on_frame, False, self, ""
+        self.over = threading.Event()
+        cls = BrowserViewer
+        if not cls.server:
+            Path("/run/k/pick-answer").write_text("[SELECTION]/screen:" + os.environ.get("KUWAI_PROBE_OUTPUT", "HEADLESS-1"))
+            cls.begin = threading.Semaphore(0)
+
+            class Call(http.server.BaseHTTPRequestHandler):
+                protocol_version = "HTTP/1.1"
+
+                def log_message(self, *_):
+                    pass
+
+                def say(self, body=b"ok", kind="text/plain"):
+                    self.send_response(200)
+                    self.send_header("Content-Type", kind)
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+
+                def do_GET(self):
+                    if self.path == "/start":
+                        cls.begin.acquire()
+                    elif self.path == "/ended" and cls.now:
+                        cls.now.over.wait()
+                    self.say(PAGE.encode() if self.path == "/" else b"ok", "text/html" if self.path == "/" else "text/plain")
+
+                def do_POST(self):
+                    import numpy as np
+                    body = self.rfile.read(int(self.headers["Content-Length"]))
+                    view = cls.now
+                    if self.path == "/failed":
+                        view.wrong = body.decode()[:200]
+                    elif view and not view.stopped:
+                        w, h = (int(x) for x in self.path.split("/")[2:4])
+                        view.on_frame(time.monotonic(), np.frombuffer(body, np.uint8).reshape(h, w, 4), True)
+                    self.say()
+
+            cls.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Call)
+            threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+            url = f"http://127.0.0.1:{cls.server.server_port}/"
+            subprocess.run(["pkill", "-f", "user-data-dir=/run/k/call"])
+            subprocess.Popen(["/opt/google/chrome/chrome", "--no-sandbox", "--ozone-platform=wayland", "--no-first-run", "--no-default-browser-check", "--user-data-dir=/run/k/call",
+                              "--use-fake-ui-for-media-stream", "--allow-loopback-in-peer-connection", "--disable-features=GetDisplayMediaRequiresUserActivation", "--disable-renderer-backgrounding",
+                              "--disable-backgrounding-occluded-windows", "--disable-background-timer-throttling", f"--app={url}"],
+                             stdout=open("/run/k/chrome.log", "w"), stderr=subprocess.STDOUT, start_new_session=True, env={**os.environ, "XDG_SESSION_TYPE": "wayland", "XDG_CURRENT_DESKTOP": "Hyprland"})
+            wait_for(lambda: any("127.0.0.1" in w.get("class", "") for w in windows()), 20)
+
+    def run(self):
+        BrowserViewer.now = self
+        BrowserViewer.begin.release()
+        while not self.stopped:
+            if self.wrong:
+                raise OSError(self.wrong)
+            time.sleep(0.05)
+
+    def close(self):
+        self.over.set()
+
+
 PICKER = r"""#!/bin/sh
 read -r how what < /run/k/pick-answer
 [ "$how" = class ] || exec cat /run/k/pick-answer
@@ -200,6 +297,12 @@ sleep 0.5
 wireplumber >/run/k/wp.log 2>&1 &
 sleep 1
 /usr/lib/xdg-desktop-portal-hyprland -v >/run/k/xdph.log 2>&1 &
+sleep 1
+"""
+FRONT = r"""mkdir -p ~/.config/xdg-desktop-portal
+printf '[preferred]\ndefault=hyprland\n' > ~/.config/xdg-desktop-portal/portals.conf
+export XDG_CURRENT_DESKTOP=Hyprland
+/usr/lib/xdg-desktop-portal -v >/run/k/xdp.log 2>&1 &
 sleep 1
 """
 
@@ -432,6 +535,22 @@ def checks(watch, name):
     return said
 
 
+def ordinary_seen(wl, out):
+    tty(PLAIN, SHADES[0])
+    wait_for(lambda: any(w.get("class") == PLAIN and w.get("mapped") for w in windows()))
+    look = Watch(wl, out, 0)
+    look.saved = look.keep
+    look.start()
+    seen = wait_for(lambda: any(f.get("shown") for f in look.frames), 10)
+    look.stop()
+    ev(f"hl.dispatch(hl.dsp.window.close({{ window = 'class:^{PLAIN}$' }}))")
+    wait_for(lambda: not any(w.get("class") == PLAIN for w in windows()))
+    for shot in out.glob("*LEAK*"):
+        shot.unlink()
+    time.sleep(0.5)
+    return seen
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("out")
@@ -443,6 +562,7 @@ def main():
     p.add_argument("--film", type=int, default=400)
     p.add_argument("--checks", action="store_true", help="also check my own screenshots and the reported state around a share")
     p.add_argument("--portal", action="store_true", help="view through the screen-share portal and PipeWire")
+    p.add_argument("--browser", action="store_true", help="view as the other side of a call in Chrome")
     p.add_argument("--window", default="", help="share only this window through the portal: an app id, or probe-plain for an ordinary one")
     p.add_argument("--called", default="", help="the viewer's process name, as a real recorder's")
     a = p.parse_args()
@@ -451,15 +571,17 @@ def main():
     wl = os.environ["WAYLAND_DISPLAY"]
     if a.called:
         Path("/proc/self/comm").write_text(a.called)
-    if a.portal or a.window:
+    if a.portal or a.window or a.browser:
         PortalViewer.window = a.window
         if subprocess.run(["pgrep", "-x", "pipewire"], capture_output=True).returncode:
             start_portal()
+            if a.browser:
+                subprocess.run(["sh", "-c", FRONT])
             before = state("share_said")
             restart_shell()
             wait_for(lambda: state("share_said") not in ("", before), 30)
             time.sleep(1)
-        Watch.kind = PortalViewer
+        Watch.kind = BrowserViewer if a.browser else PortalViewer
     desk = Desk()
     if not desk.open_chat():
         raise SystemExit("the private window did not open")
@@ -471,6 +593,8 @@ def main():
     watch = Watch(wl, out, a.film)
     if a.checks:
         report["checks"] = checks(watch, a.called)
+    if a.browser:
+        report["checks"] = {"the call shows an ordinary window": ordinary_seen(wl, out)}
     for i in range(a.fresh):
         watch.label = f"first frame {i}"
         watch.start()

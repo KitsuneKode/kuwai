@@ -2065,6 +2065,8 @@ SHARE_COVER = {
     "recorder-upheaval": ["--actions", "reload,restart,overview,shot", "--stills", "0.6", "--counts", "1"],
     "portal": ["--portal", "--checks", "--fresh", "3", "--stills", "0.3,0.6,1", "--counts", "1,2,1"],
     "portal-upheaval": ["--portal", "--actions", "reload,restart,overview,shot", "--stills", "0.6", "--counts", "1"],
+    "call": ["--browser", "--fresh", "3", "--stills", "0.3,0.6,1", "--counts", "1,2,1"],
+    "call-upheaval": ["--browser", "--actions", "reload,restart,overview,shot", "--stills", "0.6", "--counts", "1"],
     "one-window": ["--window", "probe-plain", "--stills", "0.6", "--counts", "1"],
     "one-private-window": ["--window", "signal", "--actions", "chat,notify", "--stills", "0.6", "--counts", "1"],
 }
@@ -2100,7 +2102,7 @@ def scenario_share_cover(sb):
 
     only = os.environ.get("KUWAI_SHARE_COVER", "")
     for name, args in SHARE_COVER.items():
-        if only and name not in only.split(","):
+        if only and name not in only.split(",") or "--browser" in args and not CALL_BROWSER.exists():
             continue
         try:
             sb.step(name, lambda: one(name, args))
@@ -2132,6 +2134,7 @@ SCENARIOS = {
 
 SCENARIO_MONITORS = {"workspace-pills": "dual", "mission-control": "dual", "act-nav": "dual", "lock-keys": "dual"}
 SCENARIO_FILMED = {"share-cover"}
+CALL_BROWSER = Path("/opt/google/chrome/chrome")
 
 
 def cache_root():
@@ -2145,7 +2148,7 @@ def run(name, sid=None, monitors=None, worktree=".", output=None, out_dir=None, 
     started = None
     probe = Sandbox(sid or "", output or "", out_dir or ".")
     if not sid:
-        reply = probe.call("start", "--worktree", worktree, "--monitors", monitors or SCENARIO_MONITORS.get(name, "single"), *(["--film"] if name in SCENARIO_FILMED else []), timeout=120.0)
+        reply = probe.call("start", "--worktree", worktree, "--monitors", monitors or SCENARIO_MONITORS.get(name, "single"), *(["--film", *(["--opt", "google"] if CALL_BROWSER.exists() else [])] if name in SCENARIO_FILMED else []), timeout=120.0)
         if not reply.get("ok"):
             return {"ok": False, "scenario": name, "error": reply.get("error", reply)}
         sid = started = reply["id"]

@@ -156,8 +156,11 @@ scenario must reach.
   viewer (`lib/kuwai_share_probe.py`) waits for changed frames only, as a real
   share does, so a still picture sends nothing. Private things are drawn in
   magenta, and one magenta frame fails the scenario. It runs as a recorder
-  (two at once), through the screen-share portal and PipeWire, with one
-  ordinary window shared, and with the private window itself shared.
+  (two at once), through the screen-share portal and PipeWire, as a call in
+  Chrome where another peer receives the picture, with one ordinary window
+  shared, and with the private window itself shared. The call first has to show
+  an ordinary magenta window, so a blind viewer can't pass. Without Chrome the
+  call is left out.
   `KUWAI_SHARE_COVER=portal,recorder` picks some of them. An `--id` sandbox
   must have been started with `--film`. Needs `pipewire`, `wireplumber`,
   `xdg-desktop-portal-hyprland` and GStreamer's PipeWire plugin.
