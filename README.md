@@ -21,19 +21,17 @@
   <img src="docs/media/clips/agent-ask-allow.webp" alt="An agent asks to run a build command; its orange capsule opens the Agents panel, Hold to allow is held, and the pane prints the build" width="760">
 </p>
 
-<p align="center"><a href="https://kuwai.kitsunekode.in/#film">Watch a day on kuwai</a>, a film of under a minute with sound.</p>
-
 **Who it's for.** People on Arch Linux who work with coding agents, several screens or other computers, and want one place that says what needs them. You don't need an agent to use it.
 
 **What comes with it.** The notch, which we call the island, also takes a file you drop on it and sends it to your phone, controls your music, and gets out of the way when a game starts. Windows, launcher, notifications, settings, lock screen and login screen come in the same design.
 
 **What's different**
 
-- You read an agent's command and choose Allow or Deny [from the notch](https://kuwai.kitsunekode.in/agents/). Risky ones have to be held.
-- Chat apps, password managers and notifications are [black for everyone watching](https://kuwai.kitsunekode.in/screen-sharing/) while you share your screen.
+- You read an agent's command and choose Allow or Deny from the notch. Risky ones have to be held.
+- Chat apps, password managers and notifications are black for everyone watching while you share your screen.
 - It adds a choice at login beside the Hyprland setup you have, and shows what it would change before it changes it. On Omarchy it takes over the shell instead.
 
-It's young, one person builds it, and it has lived on one laptop with NVIDIA graphics. [Omarchy, Dux (DankMaterialShell), Noctalia, Caelestia or end-4 may suit you better](https://kuwai.kitsunekode.in/compare/).
+It's young, one person builds it, and it has lived on one laptop with NVIDIA graphics. Omarchy, Dux (DankMaterialShell), Noctalia, Caelestia or end-4 may suit you better.
 
 ## What you can do with it
 

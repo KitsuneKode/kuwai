@@ -5,16 +5,12 @@ release may change settings, binds or file layout; when it does, the migration
 that carries an existing install across ships with it (`kuwai migrations`) and
 is listed here.
 
-## Unreleased
+## 0.4.0 — 2026-12-24
 
-### Faster and lighter
-- kuwai keeps the compiled form of its own files between starts. The first start
-  after an update takes as long as before, every later one needs about a third
-  of the processor time. With two monitors it holds about 40 MB less at rest.
-- The login screen does the same with a folder of its own that only it can open.
-  It starts with about half the work and holds about 18 MB less. An existing
-  login screen gets this with `kuwai greeter update`.
-- Icons and the marks in the island build only what they show, on every monitor.
+Answer your agents from any terminal, work on your other computers without losing
+your place, take back a system update that went wrong, and share your screen
+without showing your messages. 0.3.0 was never published on its own, so its notes
+below are new to you too.
 
 ### Answer your agents from any terminal
 - When Claude Code, Codex, Qwen Code, Kiro, Devin or OpenCode needs a yes or no,
@@ -27,6 +23,21 @@ is listed here.
   connect NAME --answer` and Settings say why.
 - Changing an agent's own settings, or a file kuwai uses for this, now asks you to
   hold the button.
+
+### Your other computers, one step away
+- **Computers** lists the ones you reach over SSH and opens a terminal there that
+  comes back by itself after a dropped connection.
+- The notch says when a long command there ends, when something needs you, and
+  when the connection drops. Nothing is installed on the other computer.
+- Drop files on the notch and choose the computer: they land in its
+  `Downloads/kuwai`. `kuwai computers` does the same from a terminal.
+
+### Who is calling
+- A call from Signal, WhatsApp, Discord, Slack, Teams or a phone paired with KDE
+  Connect gets its own card in the island: who it is, their picture, and **Answer**
+  and **Decline** when the app offers them. It stays until the call ends.
+- Do Not Disturb, screen sharing and your rules for games and fullscreen apply, also
+  when the app marks the call as critical.
 
 ### Undo the last system update
 - **Undo the last update** in Software Update, or `kuwai update undo`, puts every
@@ -42,6 +53,16 @@ is listed here.
 - Run `kuwai update install-helper` once after this update: the part that asks for
   your password has changed.
 
+### Why is my computer slow?
+- Ask it in the launcher ("slow", "lag" or "hot" finds it), in the System panel,
+  or with `kuwai slow`. kuwai looks for about five seconds and names the likeliest
+  cause in one sentence, with a button for what helps.
+- It tells apart: memory running short, one busy program, heat, a power mode that
+  saves energy, a full or busy disk, many agents or builds at once, a screen on
+  the other graphics card, and updates or upkeep. If nothing is wrong, it says so.
+- The last slow moments are listed with their cause. Nothing extra runs while the
+  page is closed.
+
 ### Put a saved machine back
 - `kuwai import FILE` shows how this computer differs from one you saved with
   `kuwai export`: apps, screens, settings and shortcuts. It puts back the groups
@@ -53,15 +74,30 @@ is listed here.
 - Choices brought in with **Import settings** no longer get lost when the session
   writes its own before you sign in again.
 
-### Why is my computer slow?
-- Ask it in the launcher ("slow", "lag" or "hot" finds it), in the System panel,
-  or with `kuwai slow`. kuwai looks for about five seconds and names the likeliest
-  cause in one sentence, with a button for what helps.
-- It tells apart: memory running short, one busy program, heat, a power mode that
-  saves energy, a full or busy disk, many agents or builds at once, a screen on
-  the other graphics card, and updates or upkeep. If nothing is wrong, it says so.
-- The last slow moments are listed with their cause. Nothing extra runs while the
-  page is closed.
+### The island
+- When something ends while you are looking at another item, its mark turns
+  into a tick or a warning before it leaves.
+- A focus session stays one item from Focus to Break and back.
+- A button that did nothing says so. If the player ignores Pause, its card says
+  the player didn't answer and the button is ready for another try. With the
+  card closed, the notch says it.
+- Weather that couldn't refresh says how old it is and whether you are offline,
+  and it loads again when you are back online.
+- The usage panel says when you are offline and when it last checked.
+
+### Dropping files on the notch
+- The tray arrives with a short fade.
+
+### Privacy
+- Chat apps, password managers, notifications and the island stay hidden from
+  the first picture of a screen share to the last. Until now the first one, and
+  the first change after about half a second without one, could show them.
+- A share through the screen-share dialog is noticed as it starts and as it
+  ends, so notifications go quiet and come back at the right moment.
+- Slack, Element, Fractal, Beeper and Proton Pass are hidden too, and the apps
+  already on the list also when you installed them from Flathub.
+- Your own screenshots still have them, unless somebody is watching. A picture
+  you take with a command of your own needs `kuwai uncover` in front of it.
 
 ### Sharing your screen
 - Starting a share says so once. It used to say Do Not Disturb first.
@@ -70,8 +106,13 @@ is listed here.
 - The two halves of a longer note no longer cross each other while the notch
   opens.
 
-### Dropping files on the notch
-- The tray arrives with a short fade.
+### Reply to all
+- A mail to several people offers **Reply** and **Reply to all**, and names who gets
+  it. It works on the notification, in the notification center and in the island.
+- A reply that promises a file is held once: a file can't be added there, and it
+  says so.
+- Clicking a mail or GitHub notification opens its page again after the feeds were
+  restarted, and marks it read.
 
 ### Subtitles for a film in the browser
 - **CC** in Now Playing works for a film in Chrome, Firefox and Zen too. It presses
@@ -93,26 +134,6 @@ is listed here.
   row. **Install…** shows the maker's own command, and runs it in a terminal after
   you say yes. `kuwai agents install NAME` does the same.
 
-### Reply to all
-- A mail to several people offers **Reply** and **Reply to all**, and names who gets
-  it. It works on the notification, in the notification center and in the island.
-- A reply that promises a file is held once: a file can't be added there, and it
-  says so.
-- Clicking a mail or GitHub notification opens its page again after the feeds were
-  restarted, and marks it read.
-
-### The graphics card that stays on
-- On a laptop with two graphics cards, kuwai looks once after you unplug. If the
-  NVIDIA card can't sleep, it says which app or that the desktop keeps it on, about
-  how much battery time that costs, and what ends it. It says so once per trip.
-
-### Who is calling
-- A call from Signal, WhatsApp, Discord, Slack, Teams or a phone paired with KDE
-  Connect gets its own card in the island: who it is, their picture, and **Answer**
-  and **Decline** when the app offers them. It stays until the call ends.
-- Do Not Disturb, screen sharing and your rules for games and fullscreen apply, also
-  when the app marks the call as critical.
-
 ### Which Bluetooth device wins
 - **Settings → Sound** has an order for your Bluetooth devices. When two are
   connected, sound goes to the higher one. Pick the other yourself while both are
@@ -120,41 +141,19 @@ is listed here.
 - A lower device set to Always no longer takes the sound from a higher one; the
   notch asks. During a call the higher one asks too.
 
-## 0.4.0 — 2026-12-24
+### The graphics card that stays on
+- On a laptop with two graphics cards, kuwai looks once after you unplug. If the
+  NVIDIA card can't sleep, it says which app or that the desktop keeps it on, about
+  how much battery time that costs, and what ends it. It says so once per trip.
 
-Work on your other computers without losing your place, share your screen
-without showing your messages, and hear about it when a button did nothing.
-0.3.0 was never published on its own, so its notes below are new to you too.
-
-### Your other computers, one step away
-- **Computers** lists the ones you reach over SSH and opens a terminal there that
-  comes back by itself after a dropped connection.
-- The notch says when a long command there ends, when something needs you, and
-  when the connection drops. Nothing is installed on the other computer.
-- Drop files on the notch and choose the computer: they land in its
-  `Downloads/kuwai`. `kuwai computers` does the same from a terminal.
-
-### The island
-- When something ends while you are looking at another item, its mark turns
-  into a tick or a warning before it leaves.
-- A focus session stays one item from Focus to Break and back.
-- A button that did nothing says so. If the player ignores Pause, its card says
-  the player didn't answer and the button is ready for another try. With the
-  card closed, the notch says it.
-- Weather that couldn't refresh says how old it is and whether you are offline,
-  and it loads again when you are back online.
-- The usage panel says when you are offline and when it last checked.
-
-### Privacy
-- Chat apps, password managers, notifications and the island stay hidden from
-  the first picture of a screen share to the last. Until now the first one, and
-  the first change after about half a second without one, could show them.
-- A share through the screen-share dialog is noticed as it starts and as it
-  ends, so notifications go quiet and come back at the right moment.
-- Slack, Element, Fractal, Beeper and Proton Pass are hidden too, and the apps
-  already on the list also when you installed them from Flathub.
-- Your own screenshots still have them, unless somebody is watching. A picture
-  you take with a command of your own needs `kuwai uncover` in front of it.
+### Faster and lighter
+- kuwai keeps the compiled form of its own files between starts. The first start
+  after an update takes as long as before, every later one needs about a third
+  of the processor time. With two monitors it holds about 40 MB less at rest.
+- The login screen does the same with a folder of its own that only it can open.
+  It starts with about half the work and holds about 18 MB less. An existing
+  login screen gets this with `kuwai greeter update`.
+- Icons and the marks in the island build only what they show, on every monitor.
 
 ## 0.3.0 — 2026-12-24
 
