@@ -120,7 +120,8 @@ FocusScope {
     readonly property var videoWindow: videoKey && p ? Frame.sourceWindow(p, Hyprland.toplevels.values) : null
     readonly property string videoAddress: Frame.windowAddress(videoWindow)
     readonly property bool video: !!videoKind && (Media.staged || (!!videoAddress && Hyprland.usingLua))
-    readonly property bool captions: video && (videoKind === "mpv" || videoKind === "vlc")
+    readonly property bool pageCaptions: videoKind === "firefox" || videoKind === "chrome"
+    readonly property bool captions: video && (videoKind === "mpv" || videoKind === "vlc" || pageCaptions)
     onVideoKeyChanged: {
         chromeHint.stop();
         if (videoKey && !videoAddress && !MediaFrame.needsWindow) Hyprland.refreshToplevels();
@@ -137,15 +138,30 @@ FocusScope {
         if (Media.staged || !video || !videoKey || !videoAddress || (cc && !captions)) return;
         const source = Frame.sourceWindow(p, Hyprland.toplevels.values);
         if (!MediaFrame.open || Frame.windowAddress(source) !== videoAddress) return;
+        if (cc && pageCaptions) {
+            const args = Frame.captionArgs(source);
+            if (captionsRun.running || !args.length) return;
+            captionsRun.key = trackKey;
+            captionsRun.command = ["setpriv", "--pdeathsig", "KILL", "--", Paths.bin + "/kuwai-player", "captions", ...args];
+            captionsRun.running = true;
+            return;
+        }
         if (videoKind === "chrome" && !chromePipVisible()) chromeHint.restart();
         Hyprland.dispatch(`kuwai.actions.video("0x${videoAddress}", "${cc ? "captions" : "pip"}")`);
+    }
+
+    Process {
+        id: captionsRun
+        property string key: ""
+        stdout: StdioCollector { id: captionsOut }
+        onExited: code => { if (key === np.trackKey) np.say(Frame.captionWords(code, captionsOut.text.trim(), np.p ? np.p.identity : "")); }
     }
 
     function button(id, p, playing, shuffle, loop) {
         const none = !p;
         switch (id) {
         case "pip": return { g: "picture-in-picture", tip: np.videoKind === "chrome" ? "Picture-in-picture (Alt+P extension)" : "Picture-in-picture", show: np.video, ok: np.video, size: Theme.glyphL, act: () => np.videoAction(false) };
-        case "captions": return { g: "closed-captioning", tip: "Toggle subtitles", show: np.captions, ok: np.captions, size: Theme.glyphL, act: () => np.videoAction(true) };
+        case "captions": return { g: "closed-captioning", tip: np.pageCaptions ? "Subtitles, with the page’s own button" : "Toggle subtitles", show: np.captions, ok: np.captions, size: Theme.glyphL, act: () => np.videoAction(true) };
         case "shuffle": return { g: "shuffle", tip: "Shuffle", show: !none && p.shuffleSupported, on: !none && shuffle, ok: !none && p.canControl, size: Theme.glyphM, act: () => p.shuffle = !p.shuffle };
         case "previous": return { g: "skip-back", tip: "Previous", show: true, ok: !none && p.canGoPrevious, size: Theme.tTitle1, act: () => p.previous() };
         case "play": return { g: playing ? "pause" : "play", tip: playing ? "Pause" : "Play", show: true, ok: !none && p.canTogglePlaying, size: Theme.glyphPlay, big: true, act: () => p.togglePlaying() };
@@ -188,8 +204,8 @@ FocusScope {
     readonly property bool isLoved: !!Media.ciderInfo?.loved
     readonly property bool connected: kind === "cider" && !!Media.ciderInfo && !Media.ciderDenied
     property string note: ""
-    Timer { id: noteFor; interval: 3200; onTriggered: np.note = "" }
-    function say(t) { note = t; noteFor.restart(); }
+    Timer { id: noteFor; interval: np.note.length > 40 ? 6400 : 3200; onTriggered: np.note = "" }
+    function say(t) { note = t; noteFor.restart(); np.Accessible.announce(t); }
     onTrackKeyChanged: note = ""
     Process {
         id: act
@@ -301,7 +317,7 @@ FocusScope {
             spacing: 3
             Label { width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight; text: np.p ? (Media.title(np.p) || "Unknown") : ""; size: Theme.tHeadline; weight: Theme.wSemibold }
             Label {
-                width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
+                width: parent.width; wrapMode: Text.Wrap; maximumLineCount: np.note !== "" ? 3 : 2; elide: Text.ElideRight
                 text: np.note !== "" ? np.note : np.p ? [np.p.trackArtist || Media.byline(np.p), np.p.trackArtist ? np.p.identity : ""].filter(x => x).join(" · ") : ""
                 size: Theme.tBody; color: np.note !== "" ? np.tint : Theme.textSecondary
                 Behavior on color { ColorAnimation { duration: Theme.colorMs } }

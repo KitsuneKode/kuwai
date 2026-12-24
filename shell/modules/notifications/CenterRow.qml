@@ -33,11 +33,13 @@ Item {
     property real reveal: 0
     property bool removing: false
     property bool replying: false
+    property bool replyingAll: false
+    property string everyone: Notifs.replyPeople(item)
     property bool snoozing: false
     readonly property alias menu: rowMenu
     // Live buttons: the app's actions (while it's still listening) and Reply.
     readonly property var liveActions: it.notification ? (it.actions || []).slice(0, 3) : []
-    readonly property bool canReply: Notifs.canReply(item)
+    property bool canReply: Notifs.canReply(item)
     readonly property string otp: Notifs.bodyHidden(row.item, row.selected) ? "" : Notifs.otpOf(row.item)
     readonly property bool canOpen: Notifs.jumpable(row.item)
     readonly property bool reading: row.selected && !!row.it.full && !Notifs.bodyHidden(row.it, true)
@@ -48,7 +50,8 @@ Item {
     readonly property bool doomed: closeArea.containsMouse || groupDoomed
     property bool startShown: false
 
-    function beginReply() {
+    function beginReply(all) {
+        replyingAll = !!all && everyone !== "";
         replying = true;
         Qt.callLater(() => replyField.forceActiveFocus());
     }
@@ -170,7 +173,8 @@ Item {
             { visible: row.otp !== "", text: "Copy code", glyph: "copy", triggered: () => Notifs.copyCode(row.item) },
             { visible: row.canOpen, text: "Open", glyph: "arrow-square-out", shortcut: "↵", triggered: () => Notifs.openItem(row.item) },
             { visible: !!row.it.full || String(row.it.body || "").length > 0, text: "Read in the island", glyph: "eye", triggered: () => Notifs.readInIsland(row.item) },
-            { visible: row.canReply, text: "Reply", glyph: "arrow-bend-up-left", triggered: () => row.beginReply() }
+            { visible: row.canReply, text: "Reply", glyph: "arrow-bend-up-left", triggered: () => row.beginReply(false) },
+            { visible: row.everyone !== "", text: "Reply to all", glyph: "arrow-bend-double-up-left", triggered: () => row.beginReply(true) }
         ].concat(row.liveActions.map(a => ({ text: a.text, triggered: () => Notifs.invokeAction(row.item, a.id) }))).concat([
             { text: "Snooze…", glyph: "bell-z", shortcut: "Ctrl+S", triggered: () => row.toggleSnooze() },
             { visible: /^https?:\/\//.test(row.it.url || ""), text: "Copy link", glyph: "link", triggered: () => Clipboard.copyText(row.it.url) },
@@ -464,7 +468,14 @@ Item {
                 visible: row.canReply && !row.snoozing && !row.replying
                 text: "Reply"
                 glyph: "arrow-bend-up-left"
-                onClicked: row.beginReply()
+                onClicked: row.beginReply(false)
+            }
+            RowChip {
+                visible: row.everyone !== "" && !row.snoozing && !row.replying
+                text: "Reply to all"
+                glyph: "arrow-bend-double-up-left"
+                Accessible.description: row.everyone
+                onClicked: row.beginReply(true)
             }
         }
         // Reply in place: Enter sends, Esc puts it away.
@@ -486,20 +497,29 @@ Item {
                 clip: true
                 selectByMouse: true
                 Accessible.role: Accessible.EditableText
-                Accessible.name: "Reply to " + (row.it.app || "the app")
+                Accessible.name: row.replyingAll ? "Reply to " + row.everyone : "Reply to " + (row.it.app || "the app")
                 Keys.onPressed: event => {
                     // Either way the keyboard goes back to the search (it was dropped).
-                    if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { Notifs.reply(row.item, text); text = ""; row.replying = false; row.backToSearch(""); event.accepted = true; }
+                    if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) { event.accepted = true; if (text.trim() && !rowNote.ready(text)) return; Notifs.reply(row.item, text, row.replyingAll); text = ""; row.replying = false; row.backToSearch(""); event.accepted = true; }
                     else if (event.key === Qt.Key_Escape) { text = ""; row.replying = false; row.backToSearch(""); event.accepted = true; }
                     else Readline.handleKey(replyField, event);
                 }
                 Label {
                     visible: replyField.text === ""
                     anchors.verticalCenter: parent.verticalCenter
-                    text: (row.it.notification && row.it.notification.inlineReplyPlaceholder) || "Reply…"
+                    text: row.replyingAll ? "Reply to all…" : (row.it.notification && row.it.notification.inlineReplyPlaceholder) || "Reply…"
                     size: Theme.tBody; color: Theme.textTertiary
                 }
             }
+        }
+        ReplyNote {
+            id: rowNote
+            visible: row.replying && (missing || (all && people !== ""))
+            width: parent.width
+            item: row.item
+            people: row.everyone
+            all: row.replyingAll
+            draft: replyField.text
         }
     }
 

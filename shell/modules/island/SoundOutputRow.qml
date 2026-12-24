@@ -125,9 +125,7 @@ Column {
         SettingsRow {
             visible: row.item.kind !== "builtin"
             label: "When it connects"
-            detail: row.item.onConnect === "switch" ? "Plays through it as soon as it's here"
-                  : row.item.onConnect === "never" ? "Sound stays where it is; choose it in Sound"
-                  : "Asks before playing through it"
+            detail: O.policyLine(row.item)
             Segmented {
                 options: O.policyChoices()
                 current: row.item.onConnect

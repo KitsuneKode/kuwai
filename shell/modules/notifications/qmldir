@@ -12,6 +12,7 @@ NotifCard 1.0 NotifCard.qml
 NotifSender 1.0 NotifSender.qml
 NotificationsView 1.0 NotificationsView.qml
 Popups 1.0 Popups.qml
+ReplyNote 1.0 ReplyNote.qml
 RowChip 1.0 RowChip.qml
 ShortcutSheet 1.0 ShortcutSheet.qml
 SoundView 1.0 SoundView.qml

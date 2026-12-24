@@ -65,6 +65,7 @@ FocusScope {
             { keys: ["Shift", "↵"], label: "Read the whole message" },
             { keys: ["Ctrl", "C"], label: "Copy the code, or the text" },
             { keys: ["Ctrl", "R"], label: "Reply" },
+            { keys: ["Ctrl", "Shift", "R"], label: "Reply to all, for a mail to several people" },
             { keys: ["Ctrl", "S"], label: "Snooze" },
             { keys: ["Menu"], label: "Everything the selected one offers" },
             { keys: ["Ctrl", "T"], label: "Today" },

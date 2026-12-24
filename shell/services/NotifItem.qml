@@ -6,6 +6,7 @@ import Quickshell.Services.Notifications
 import qs.config
 import "notifTriage.mjs" as Triage
 import "notifTidy.mjs" as Tidy
+import "calls.mjs" as Calls
 
 QtObject {
     id: item
@@ -49,6 +50,8 @@ QtObject {
     property real snoozedUntil: 0     // snoozed: out of the list until then (ms)
     property int burst: 0             // earlier ones from the same app this toast replaced on screen
     property int bumps: 0             // ticks when replaced, the card pulses
+    property bool feed: false
+    property var call: null
     property bool replyable: false    // feeds offered inline reply when live
 
     // ── Popup state ──────────────────────────────────────────────────────
@@ -107,6 +110,7 @@ QtObject {
             if (reason === NotificationCloseReason.CloseRequested) {
                 Notifs.unhold(item);           // cleared and waiting on Undo: not any more
                 item.discard = true;
+                if (item.call) Notifs.hangUp(item);
                 if (item.popup) item.leaving = true;
                 else Qt.callLater(() => Notifs.remove(item));
             }
@@ -136,11 +140,14 @@ QtObject {
         full = a.full || "";
         thread = a.thread || "";
         quiet = !!a.quiet;
+        feed = !!a.feed;
         bulk = !!a.bulk;
         island = !!a.island;
-        category = String(a.category || (n.hints && n.hints.category) || "");
+        category = String((n.hints && n.hints.category) || "");
+        call = Calls.ringing({ app: app, desktopEntry: n.desktopEntry, title: title, body: body, category: category });
+        category = call ? "call.incoming" : String(a.category || category);
         urgency = n.urgency;
-        severity = a.severity;
+        severity = call ? "normal" : a.severity;
         hasDefault = n.actions.some(x => x.identifier === "default") || !!a.clickArgv;
         actions = n.actions.filter(x => x.identifier !== "default" && x.text && !(jump && x.identifier === "jump"))
                            .map(x => ({ id: x.identifier, text: x.text }))
@@ -149,7 +156,7 @@ QtObject {
         if (!quiet && Triage.kindOf(item) === "quiet") quiet = true;
         // Critical stays until dealt with; warnings get time to be read;
         // low-priority ones get out of the way sooner.
-        expireMs = severity === "critical" || (Triage.waitsForYou(item) && (event !== "" || actions.length > 0)) ? 0
+        expireMs = call ? Calls.CALL_MS : severity === "critical" || (Triage.waitsForYou(item) && (event !== "" || actions.length > 0)) ? 0
                  : n.expireTimeout > 0 ? Math.max(3000, n.expireTimeout)
                  : Notifs.otpOf(item) !== "" ? 12000
                  : severity === "warning" ? 9000
@@ -170,7 +177,9 @@ QtObject {
     function refresh() {
         if (!notification) return;
         const was = { title: title, body: body };
+        const rang = !!call;
         apply(notification, NotifAdapters.adapt(notification));
+        if (rang && !call) Notifs.hangUp(item);
         if (Tidy.changeOf(was, item, running) !== "news") return;
         time = Date.now();
         seen = false;
@@ -193,7 +202,7 @@ QtObject {
     }
 
     function toJson() {
-        return Object.assign({ nid, time, app, title, body, status, statusGlyph, statusTone, icon: savedIcon || icon, groupKey, focusClass, jump, event, agentState, url, full, thread, quiet, bulk, urgency, severity, count, snoozedUntil, replyable, seen },
+        return Object.assign({ nid, time, app, title, body, status, statusGlyph, statusTone, icon: savedIcon || icon, groupKey, focusClass, jump, event, agentState, url, full, thread, quiet, bulk, urgency, severity, count, snoozedUntil, feed, replyable, seen },
                              file ? { file, actions } : {});
     }
 }

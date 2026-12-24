@@ -386,3 +386,41 @@ test("sample rate format labels and starter EQ presets work cleanly", () => {
   expect(O.rateModeChoices().map(c => c.id)).toEqual(["smooth", "hires", "follow"]);
   expect(O.rateModeInfo("follow").detail).toContain("44.1");
 });
+
+const EARS = "bluez_output.AA_AA_AA_AA_AA_AA.1";
+const BOX = "bluez_output.BB_BB_BB_BB_BB_BB.1";
+function pair() {
+  let s = O.adopt(O.empty(), { name: EARS, kind: "bluetooth", title: "Ears" }, 1);
+  s = O.adopt(s, { name: "alsa_output.usb-X-00.analog-stereo", kind: "usb", title: "DAC" }, 1);
+  return O.adopt(s, { name: BOX, kind: "bluetooth", title: "Box" }, 1);
+}
+
+test("between two Bluetooth devices the higher one plays, and a pick made with both here holds", () => {
+  const s = pair();
+  expect(O.contest(s, BOX, EARS, null)).toBe("next");
+  expect(O.contest(s, EARS, BOX, null)).toBe("current");
+  expect(O.contest(s, BOX, EARS, O.handPick(BOX, [BOX, EARS]))).toBe("current");
+  expect(O.contest(s, BOX, EARS, O.handPick(BOX, [BOX]))).toBe("next");
+  expect(O.contest(s, BOX, EARS.replace(/1$/, "2"), null)).toBe("current");
+  expect(O.contest(s, BOX, BOX.replace(/1$/, "2"), null)).toBe("");
+  expect(O.contest(s, "alsa_output.usb-X-00.analog-stereo", EARS, null)).toBe("");
+  expect(O.contest(O.setField(s, { name: EARS }, "onConnect", "never"), BOX, EARS, null)).toBe("current");
+  expect(O.handPick("alsa_output.usb-X-00.analog-stereo", [EARS])).toBe(null);
+});
+
+test("moving a Bluetooth device trades places with the next Bluetooth one and leaves the rest alone", () => {
+  const s = pair();
+  const before = s.order.slice();
+  const m = O.moveBluetooth(s, [], BOX, -1);
+  expect(m.order.filter(n => n.startsWith("bluez"))).toEqual([BOX, EARS]);
+  expect(m.order.indexOf("alsa_output.usb-X-00.analog-stereo")).toBe(before.indexOf("alsa_output.usb-X-00.analog-stereo"));
+  expect(O.moveBluetooth(s, [], EARS, -1)).toBe(s);
+  expect(O.moveBluetooth(s, [], BOX, 1)).toBe(s);
+  expect(O.moveBluetooth(s, [], "bluez_output.nobody.1", 1)).toBe(s);
+});
+
+test("what happens on connecting says that the order decides between Bluetooth devices", () => {
+  expect(O.policyLine({ kind: "usb", onConnect: "ask" })).toBe("Asks before playing through it");
+  expect(O.policyLine({ kind: "bluetooth", onConnect: "switch" })).toContain("their order decides");
+  expect(O.policyLine({ kind: "bluetooth", onConnect: "never" })).not.toContain("order");
+});

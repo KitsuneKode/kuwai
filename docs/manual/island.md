@@ -57,6 +57,17 @@ The launcher also asks Shiori as you type (three letters, or `f ` / `/` for file
 
 Custom capsules can also be published from scripts with `kuwai capsule set NAME --text "…"`.
 
+## Skills in the launcher
+
+Press `Super+A`, type `skill ` and a word: `skill review` finds the skills whose name
+or description fits, in every coding agent on this computer. Claude Code's plugins
+count too, as `/plugin:skill`. An ordinary search shows up to three that fit.
+
+`↵` copies the skill the way the agent takes it, `/review`, or `$review` for Codex.
+When you opened the launcher from a terminal with an agent, or from T3 Code, the
+island says where to paste it. kuwai doesn't type it for you. An agent you switched
+off in **Settings → Agents & Assistant** isn't listed.
+
 ## Bitwarden in the launcher
 
 Press `Super+A` and type `pw ` (including the space), then part of a login’s
@@ -123,7 +134,8 @@ To answer T3 permission requests from the notch, issue a separate operate token 
 - Click the media card or hover to open **Now Playing** with a seek bar and transport controls (`Space` play/pause, `N`/`P` next and previous; `Tab` and the arrows reach every button; on the seek bar `←`/`→` move ±10 s, with `Shift` ±30 s; `?` lists the keys).
 - **Lyrics** (the quote button) shows synced lyrics from LRCLIB that follow the song; click a line to jump there. Nothing is asked unless the view is open.
 - **Picture-in-picture** appears to the right of Next for recognized videos with one matching non-private window. Keep the video tab selected. Firefox and Zen use their built-in `Ctrl+Shift+]` shortcut. Chrome and Chromium need [Google's Picture-in-Picture extension](https://chromewebstore.google.com/detail/picture-in-picture-extens/hkgfoiooedgoejojocmhlaklaeopbecg) with `Alt+P` assigned. The website can still block PiP.
-- For **mpv and VLC**, PiP pins the player in the lower-right corner of its monitor. Press it again to restore the window. **CC** toggles the selected subtitles (`V` in mpv, `Shift+V` in VLC); choose a subtitle track in the player first. Browser players don't expose a standard captions toggle, so use the site's own CC menu. The island doesn't claim to know whether captions are on.
+- For **mpv and VLC**, PiP pins the player in the lower-right corner of its monitor. Press it again to restore the window. **CC** toggles the selected subtitles (`V` in mpv, `Shift+V` in VLC); choose a subtitle track in the player first. The island doesn't claim to know whether those are on.
+- For a **film in a browser**, **CC** presses the site's own subtitles button and says whether subtitles are on. It needs no extension and sends no keys, so the window can stay behind another one. It works where the page has one subtitles switch, as YouTube does. On a site with a subtitles menu, such as Netflix, choose there. Firefox and Zen show their page buttons to other programs only while accessibility is on for the desktop (`gsettings set org.gnome.desktop.interface toolkit-accessibility true`, which can make apps a little slower); until then the button says so.
 - For Cider, select the heart to change the current favorite. If access has expired, select the plug icon to reconnect and approve Kuwai inside Cider. This requests playback and library access. The app token stays in your desktop keyring. The terminal equivalent is `kuwai player cider connect`.
 - When the song has a matching Apple Music link, choose the link icon or **Ctrl+C** in Now Playing. For browser players both copy the page link, with a timestamp for YouTube. No link is guessed from the song title. Artwork is cached locally and a delayed response from a previous song is ignored.
 

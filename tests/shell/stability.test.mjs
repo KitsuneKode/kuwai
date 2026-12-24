@@ -126,7 +126,7 @@ test('updates stay in satellite pill in split mode and audio/notification/Kuu hy
   const adapters = readFileSync(new URL('../../shell/services/NotifAdapters.qml', import.meta.url), 'utf8');
   expect(adapters).toMatch(/com\.rtosta\.zapzap[\s\S]{0,400}category:\s*"im"/);
   const item = readFileSync(new URL('../../shell/services/NotifItem.qml', import.meta.url), 'utf8');
-  expect(item).toContain('a.category || (n.hints && n.hints.category)');
+  expect(item).toMatch(/category = String\(\(n\.hints && n\.hints\.category\)[\s\S]{0,240}String\(a\.category \|\| category\)/);
   expect(item).toContain('Notifs.otpOf(item) !== "" ? 12000');
   const kuu = readFileSync(new URL('../../shell/modules/island/Kuu.qml', import.meta.url), 'utf8');
   expect(kuu).toContain('Theme.kuuTiltThink');

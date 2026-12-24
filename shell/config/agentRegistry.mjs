@@ -5,7 +5,8 @@ import * as data from "./agentRegistryData.mjs";
  * @typedef {{ id: string, name: string, product: string, short: string, aliases: string[], drivers: string[], icon: string,
  *   marks?: Record<string, string>, color: string, tile: string[], commands: string[], processes: string[], homes: string[],
  *   hook?: { file: string, homes: string[], shape: string, says: string, gap?: string, events?: string[] }, hookGap?: string,
- *   release: { url?: string, npm?: string, native?: string, pattern?: string }, transcripts: string[], skills: string[] }} Agent
+ *   release: { url?: string, npm?: string, native?: string, pattern?: string },
+ *   install: { script?: string, shell?: string, npm?: string }, transcripts: string[], skills: string[] }} Agent
  * @typedef {{ stateKey?: string, agent?: string, t3?: { provider?: string } | null }} SessionLike
  * @typedef {{ id: string, name: string, on: boolean, accounts: { ref: string, name: string, on: boolean, direct: boolean }[] }} AgentRow
  */

@@ -12,6 +12,8 @@ import Quickshell.Services.Notifications
 import qs.config
 import "gamePolicy.mjs" as Games
 import "otp.mjs" as Otp
+import "mailReply.mjs" as MailReply
+import "calls.mjs" as Calls
 import "notifUndo.mjs" as Undo
 import "notifTidy.mjs" as Tidy
 import "notifTriage.mjs" as Triage
@@ -331,7 +333,7 @@ Singleton {
     property string centerMorphFrom: ""          // "" | "peek" | "toast"
     property var centerMorphFromRect: null
     onPeekChanged: {
-        peekExpanded = false; peekFor.interval = 5000;
+        peekExpanded = false; peekFor.interval = peekMs();
         if (!peek) peekOn = ""; else if (!peekOn || !Screens.present(peekOn)) peekOn = Screens.focusedName;
     }
     readonly property bool peekObscured: Defer.obscured({ authShowing: Island.authShowing, panelOpen: islandCovered || Alerts.showing, centerOpen: centerOpen, away: away })
@@ -347,7 +349,8 @@ Singleton {
     readonly property bool awayNews: away && awaySince > 0 && items.some(i => i.time >= awaySince && notable(i))
     readonly property bool peekPaused: peekHeld || peekObscured
     readonly property int peekLine: peekObscured ? Defer.MAX_HELD - 1 : 2
-    function peekEntry(i) { return Defer.entry(String(i.nid), Defer.classOfPeek({ critical: i.severity === "critical" }, isCode(i)), i.time || Date.now(), 5000, i); }
+    function peekEntry(i) { return Defer.entry(String(i.nid), Defer.classOfPeek({ critical: i.severity === "critical" || !!i.call }, isCode(i)), i.time || Date.now(), 5000, i, !!i.call); }
+    function peekMs() { return peek && peek.call ? Calls.ringLeft(peek.time, Date.now()) : 5000; }
     onPeekObscuredChanged: {
         if (peekObscured) { peekFor.stop(); return; }
         const at = Defer.judgedAt(Date.now(), peekAwayAt);
@@ -357,12 +360,12 @@ Singleton {
         peekQueue = r.rest.map(e => e.payload);
         peek = r.show ? r.show.payload : null;
         if (!peek) return;
-        peekFor.interval = Defer.dwell(peekFor.interval);
+        peekFor.interval = peek.call ? peekMs() : Defer.dwell(peekFor.interval);
         if (!peekPaused) peekFor.restart();
     }
     function showPeek(item) {
         if (!peek) { peek = item; if (!peekPaused) peekFor.restart(); return; }
-        if (rank(item) < rank(peek)) {               // more urgent: it goes first
+        if (rank(item) < rank(peek) || (item.call && !peek.call && rank(peek) > 0)) {               // more urgent: it goes first
             peekQueue = [peek, ...peekQueue].slice(0, peekLine);
             peek = item;
             if (!peekPaused) peekFor.restart();
@@ -382,6 +385,7 @@ Singleton {
         if (peek && !peekPaused) peekFor.restart();
     }
     function dropPeek() { peekExpanded = false; peekFor.interval = 5000; nextPeek(); }
+    function hangUp(item) { peekQueue = peekQueue.filter(i => i !== item); if (peek === item) dropPeek(); if (item.popup) item.leaving = true; }
     function dismissPeekItem(item) { putAway(item || peek); }
     NotifsToast { id: toastCtl; notifs: root }
     function putAway(item) { toastCtl.putAway(item); }
@@ -468,7 +472,7 @@ Singleton {
         Moments.show({ kind: "note", glyph: "clock", label: "Snoozed", value: first.label, ring: -1, tone: Theme.textPrimary }, 1400);
     }
     function expandPeek() {
-        if (!peek) return;
+        if (!peek || peek.call) return;
         peekExpanded = true;
         peekFor.interval = 12000;
         if (!peekPaused) peekFor.restart();
@@ -613,10 +617,15 @@ Singleton {
     // Reply from the notification (apps that offer it: chat apps). Sent
     // through the app, then the notification is handled, like an action.
     function canReply(item) { return !!item && !!item.notification && item.notification.hasInlineReply; }
-    function reply(item, text) {
+    function everyoneOf(item) {
+        const n = canReply(item) && item.feed ? item.notification : null;
+        return n && n.hints ? MailReply.everyone(n.hints["x-kuwai-reply-all"]) : null;
+    }
+    function replyPeople(item) { return MailReply.peopleLine(everyoneOf(item), bodyHidden(item, true)); }
+    function reply(item, text, all) {
         const n = item.notification;
         if (!n || !n.hasInlineReply || !String(text || "").trim()) return;
-        n.sendInlineReply(String(text));
+        n.sendInlineReply(MailReply.wire(all ? everyoneOf(item) : null, String(text)));
         item.discard = true;
         if (item.popup) item.leaving = true;
         else forget.later(item);

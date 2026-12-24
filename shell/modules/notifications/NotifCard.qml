@@ -73,8 +73,10 @@ Item {
 
     readonly property bool engaged: stack.engaged === item
     readonly property bool canOpen: item.hasDefault || !!item.file || !!item.focusClass || !!item.jump || /^https?:\/\//.test(item.url || "")
-    readonly property bool canReply: Notifs.canReply(item)
+    property bool canReply: Notifs.canReply(item)
     property bool replying: false
+    property bool replyingAll: false
+    property string everyone: Notifs.replyPeople(item)
     readonly property bool typingHere: card.engaged && card.canReply && card.replying
     onTypingHereChanged: {
         card.stack.typing = Math.max(0, card.stack.typing + (typingHere ? 1 : -1));
@@ -103,6 +105,7 @@ Item {
         const out = [];
         if (canOpen) out.push({ kind: "open", id: "" });
         if (canReply && !replying) out.push({ kind: "reply", id: "" });
+        if (everyone && !replying) out.push({ kind: "reply-all", id: "" });
         for (const a of item.actions || []) out.push({ kind: "action", id: a.id });
         return out;
     }
@@ -114,15 +117,16 @@ Item {
     function pressButton() {
         const b = keyButton >= 0 && keyButton < buttons.length ? buttons[keyButton] : null;
         if (!b) return false;
-        if (b.kind === "reply") { beginReply(); return true; }
+        if (b.kind === "reply" || b.kind === "reply-all") { beginReply(b.kind === "reply-all"); return true; }
         stack.engaged = null;
         Notifs.toastsPinned = false;
         if (b.kind === "open") Notifs.activate(item);
         else Notifs.invokeAction(item, b.id);
         return true;
     }
-    function beginReply() {
+    function beginReply(all) {
         if (!canReply) return;
+        replyingAll = !!all && everyone !== "";
         stack.engaged = item;
         stack.interacting = true;
         replying = true;
@@ -596,8 +600,15 @@ Item {
                     ActionPill {
                         visible: card.canReply && !card.replying
                         text: card.keyed ? "R  Reply" : "Reply"
-                        onClicked: { card.replying = true; card.stack.interacting = true; }
+                        onClicked: card.beginReply(false)
                         FocusRing { cursor: card.keyed && card.keyButton === card.buttonAt("reply", "") }
+                    }
+                    ActionPill {
+                        visible: card.everyone !== "" && !card.replying
+                        text: "Reply to all"
+                        Accessible.description: card.everyone
+                        onClicked: card.beginReply(true)
+                        FocusRing { cursor: card.keyed && card.keyButton === card.buttonAt("reply-all", "") }
                     }
                     Repeater {
                         model: card.item.actions
@@ -637,16 +648,17 @@ Item {
                         activeFocusOnTab: true
                         selectByMouse: true
                         Accessible.role: Accessible.EditableText
-                        Accessible.name: "Reply to " + (card.item.app || "the app")
+                        Accessible.name: card.replyingAll ? "Reply to " + card.everyone : "Reply to " + (card.item.app || "the app")
                         Component.onCompleted: if (card.replying) forceActiveFocus()
                         onVisibleChanged: if (visible) Qt.callLater(() => forceActiveFocus())
                         Keys.onPressed: event => {
                             if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                                Notifs.reply(card.item, text);
+                                event.accepted = true;
+                                if (text.trim() && !toastNote.ready(text)) return;
+                                Notifs.reply(card.item, text, card.replyingAll);
                                 text = "";
                                 card.replying = false;
                                 card.stack.engaged = null;
-                                event.accepted = true;
                             } else if (event.key === Qt.Key_Escape) {
                                 text = "";
                                 card.replying = false;
@@ -658,11 +670,21 @@ Item {
                         Label {
                             visible: toastReply.text === ""
                             anchors.verticalCenter: parent.verticalCenter
-                            text: (card.item.notification && card.item.notification.inlineReplyPlaceholder) || "Reply…"
+                            text: card.replyingAll ? "Reply to all…" : (card.item.notification && card.item.notification.inlineReplyPlaceholder) || "Reply…"
                             size: Theme.tBody
                             color: Theme.textTertiary
                         }
                     }
+                }
+                Item { visible: toastNote.visible; width: 1; height: Theme.s1 }
+                ReplyNote {
+                    id: toastNote
+                    visible: card.typingHere && (missing || (all && people !== ""))
+                    width: parent.width
+                    item: card.item
+                    people: card.everyone
+                    all: card.replyingAll
+                    draft: toastReply.text
                 }
             }
         }

@@ -34,6 +34,7 @@ singleton Drives 1.0 Drives.qml
 singleton GameSession 1.0 GameSession.qml
 singleton Glyphs 1.0 Glyphs.qml
 singleton Goodbye 1.0 Goodbye.qml
+singleton GpuTrip 1.0 GpuTrip.qml
 singleton GreeterSync 1.0 GreeterSync.qml
 singleton Hyde 1.0 Hyde.qml
 singleton Idle 1.0 Idle.qml

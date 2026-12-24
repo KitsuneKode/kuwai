@@ -5,6 +5,7 @@ import * as Triage from "../../shell/services/notifTriage.mjs";
 import * as Tidy from "../../shell/services/notifTidy.mjs";
 import * as Otp from "../../shell/services/otp.mjs";
 import * as Privacy from "../../shell/services/notifPrivacy.mjs";
+import * as Calls from "../../shell/services/calls.mjs";
 import { functions } from "../helpers/qml.mjs";
 
 const read = (/** @type {string} */ f) => readFileSync(new URL("../../" + f, import.meta.url), "utf8");
@@ -107,7 +108,7 @@ describe("a card tapped on the lock opens only that card, only now", () => {
     const fields = Array.from(source.matchAll(/property \w+ (\w+)/g), m => [m[1], undefined]);
     const notification = { id: 7, actions: [], hints: { value: 40 }, body: "Original" };
     const m = functions(path, ["apply", "refresh", "absorb"], {
-      ...Object.fromEntries(fields), ...mail(), notification, bumps: 0, running: true, Triage, Tidy, syncExpiry() {},
+      ...Object.fromEntries(fields), ...mail(), notification, bumps: 0, running: true, Triage, Tidy, Calls, syncExpiry() {},
       NotifAdapters: { adapt: n => ({ app: "Mail", body: n.body }), lastingIcon: () => "" },
       Notifs: { otpOf: () => "" }
     });

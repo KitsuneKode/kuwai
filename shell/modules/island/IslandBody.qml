@@ -192,7 +192,10 @@ Item {
         transformOrigin: Item.Top
         visible: opacity > 0.01 && body.width > 120
         property var keep: null
-        sourceComponent: NotifPeek { item: Notifs.peek || peekLoader.keep; bar: win }
+        readonly property var shown: Notifs.peek || keep
+        sourceComponent: shown && shown.call ? callCard : peekCard
+        Component { id: peekCard; NotifPeek { item: peekLoader.shown; bar: win } }
+        Component { id: callCard; CallCard { item: peekLoader.shown } }
         Connections { target: Notifs; function onPeekChanged() { if (Notifs.peek) peekLoader.keep = Notifs.peek; } }
     }
 

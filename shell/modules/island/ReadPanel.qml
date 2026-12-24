@@ -31,6 +31,7 @@ FocusScope {
     readonly property bool canReply: Notifs.canReply(item)
     readonly property string body: item ? Notifs.fullForDisplay(item) : ""
     property bool sent: false
+    property alias draft: composer.text
     // The conversation, oldest first; [] for a single message. Not while the
     // body is hidden (sharing the screen, a private chat).
     readonly property var convo: {
@@ -47,11 +48,13 @@ FocusScope {
         const m = Math.max(0, Math.round((Date.now() - t) / 60000));
         return m < 1 ? "now" : m < 60 ? m + " min ago" : m < 1440 ? Math.floor(m / 60) + " h ago" : Math.floor(m / 1440) + " d ago";
     }
-    function send() {
+    readonly property string everyone: Notifs.replyPeople(item)
+    function send(all) {
         const t = composer.text.trim();
         if (!t || !canReply || sent) return;
+        if (!note.ready(t)) return;
         const feed = !!item.feed;          // the feed says "Reply sent" itself
-        Notifs.reply(item, t);
+        Notifs.reply(item, t, all);
         sent = true;
         if (!feed) Moments.show({ kind: "reply", glyph: "\u{f012c}", label: "Reply sent", value: "", ring: -1, tone: Theme.green }, 1600);
         Island.close();
@@ -132,7 +135,7 @@ FocusScope {
                 width: parent.width
                 readonly property real natural: rp.convo.length ? convoCol.implicitHeight : msg.implicitHeight
                 readonly property real room: Theme.panelMaxH - Theme.s4 - Theme.s5 - senderRow.height - col.spacing
-                    - [codeChip, replyBox, noReply].reduce((sum, it) => sum + (it.visible ? it.height + col.spacing : 0), 0)
+                    - [codeChip, replyBox, note, noReply].reduce((sum, it) => sum + (it.visible ? it.height + col.spacing : 0), 0)
                 height: Math.min(natural, Theme.sp(rp.convo.length ? 420 : 340), Math.max(Theme.sp(60), room))
                 contentHeight: natural
                 clip: true
@@ -312,7 +315,7 @@ FocusScope {
                     selectByMouse: true
                     cursorDelegate: SpringCaret {}
                     Keys.onPressed: e => {
-                        if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && (e.modifiers & Qt.ControlModifier)) { rp.send(); e.accepted = true; }
+                        if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && (e.modifiers & Qt.ControlModifier)) { rp.send(!!(e.modifiers & Qt.ShiftModifier) && rp.everyone !== ""); e.accepted = true; }
                     }
                     onCursorRectangleChanged: {
                         // Keep the caret in view while the reply grows past the box.
@@ -333,21 +336,43 @@ FocusScope {
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 14; rightMargin: 8; bottomMargin: 8 }
                 height: Theme.sp(30)
                 Label {
-                    anchors { left: parent.left; right: sendBtn.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
+                    anchors { left: parent.left; right: allBtn.visible ? allBtn.left : sendBtn.left; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
                     elide: Text.ElideRight
-                    text: "Ctrl+↵ send · ↵ new line · Esc back"
+                    wrapMode: rp.everyone ? Text.Wrap : Text.NoWrap
+                    maximumLineCount: rp.everyone ? 2 : 1
+                    text: rp.everyone ? "Ctrl+↵ reply · Ctrl+Shift+↵ all" : "Ctrl+↵ send · ↵ new line · Esc back"
                     size: Theme.tCaption; color: Theme.textTertiary
+                }
+                Ui.Button {
+                    id: allBtn
+                    visible: rp.everyone !== ""
+                    anchors { right: sendBtn.left; rightMargin: Theme.s1; verticalCenter: parent.verticalCenter }
+                    height: Theme.sp(30); size: Theme.tSub
+                    text: "Reply to all"
+                    Accessible.description: rp.everyone
+                    enabled: composer.text.trim() !== ""
+                    onClicked: rp.send(true)
                 }
                 Ui.Button {
                     id: sendBtn
                     anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                     height: Theme.sp(30); size: Theme.tSub
-                    text: "Send"
+                    text: rp.everyone ? "Reply" : "Send"
                     kind: composer.text.trim() !== "" ? "primary" : "secondary"
                     enabled: composer.text.trim() !== ""
-                    onClicked: rp.send()
+                    onClicked: rp.send(false)
                 }
             }
+        }
+
+        Bell.ReplyNote {
+            id: note
+            width: parent.width
+            item: rp.item
+            people: rp.everyone
+            all: true
+            lead: "Reply to all goes to "
+            draft: composer.text
         }
 
         // Can't answer here: say so, and the way to it.

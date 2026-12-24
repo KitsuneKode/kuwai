@@ -39,6 +39,8 @@ FocusScope {
     LauncherTodos { id: todos; owner: launcher }
     LauncherCatalog { id: catalog; owner: launcher }
     property alias catalogStage: catalog.state
+    LauncherSkills { id: skills; owner: launcher }
+    property alias skillStage: skills.stage
     function runCatalog(r, held) { catalog.run(r, held); }
     property var tasks: []
     function taskRows(items, next, done) {
@@ -384,6 +386,11 @@ FocusScope {
             return out;
         }
         if (procMode) return out;
+        if (mode === "skill") {
+            if (skills.note) out.push({ kind: "tips", name: "", sub: skills.note, tips: [] });
+            else section("Skills", skills.rows(skills.ask, true, 80));
+            return out;
+        }
         if (pickerMode) {
             const tab = pickTab;
             const emo = tab === "emoji", sym = tab === "symbols";
@@ -410,6 +417,7 @@ FocusScope {
             if (fileRows.length) section(kuraAsk.text ? "Files" : "Recent", fileRows);
             else if (!kuraDown && !Kura.peekAnswered) out.push({ kind: "tips", name: "", sub: "Searching…", tips: [] });
             else if (!kuraAsk.text) out.push({ kind: "tips", name: "", sub: "Type a file, screenshot, meeting or dictation", tips: [] });
+            if (q.startsWith("/")) section("Skills", skills.rows(kuraAsk.text, false, 3));
             return out;
         }
         if (!q) {
@@ -484,6 +492,7 @@ FocusScope {
             const cat = catalog.sectionsFor(q);
             for (const g of ["Install", "Remove", "Set up", "Update"]) section(g, cat[g].slice(0, 6));
         }
+        if (q.length >= 3 && !Modes.isChord(q)) section("Skills", skills.rows(q, false, 3));
         section("Files", fileRows);
         if (q.length >= 3) {
             const jumps = Modes.settingsJumps(q).map(launcher.jumpRow);
@@ -521,6 +530,7 @@ FocusScope {
     readonly property string emptyNote: {
         if (mode === "vault") return Saver.sessionAway ? "Logins hidden while away" : Notifs.sharing ? "Hidden while sharing your screen" : "No matching logins";
         if (pkgMode && pkgLoaded && pkgDone && !pkgHits.length && pkgQuery.trim().length >= 2) return "No package matches “" + pkgQuery.trim() + "”";
+        if (mode === "skill" && skills.ask) return "No skill matches “" + skills.ask + "”";
         return "";
     }
     property string chosen: ""
@@ -574,6 +584,7 @@ FocusScope {
         if (r.kind.startsWith("vault")) { runVault(r, false, false); return; }
         hands.note(r);
         if (r.kind === "bind") { hands.runBind(r, false); return; }
+        if (r.kind === "skill") { skills.copy(r); Island.close(); return; }
         if (r.kind === "agentModel") { agentHere("devin", r.id); return; }
         if (r.kind === "task") { returnToTask(r.key); return; }
         if (r.kind === "ext") {

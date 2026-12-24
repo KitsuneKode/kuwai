@@ -16,6 +16,17 @@ These can be connected: `claude`, `codex`, `cursor`, `gemini`, `copilot`, `openc
 
 For one that isn't in the list, such as `aider` or `goose`, start it with `kuwai agents run aider`. The island follows it until it ends.
 
+## Get an agent you don't have
+
+**Settings → Agents & Assistant** ends with **Agents you don't have**. Choose **Show**, then **Install…** next to the one you want. You see the command its maker gives, and nothing runs until you choose **Run**. It then runs in a terminal, where you can follow it.
+
+```sh
+kuwai agents install          # the ones you don't have, with each command
+kuwai agents install aider    # shows the command, asks, and runs it
+```
+
+The addresses are written in kuwai and point to the agents' own makers. kuwai doesn't check what a maker's installer does. A few agents need Node.js first: `kuwai pkg install nodejs npm`.
+
 ## What works with what
 
 | Where the agent runs | See it in the island | Allow or deny from the island |

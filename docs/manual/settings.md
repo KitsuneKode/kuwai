@@ -65,6 +65,8 @@ kuwai ssh-agent bitwarden              # ssh/git use Bitwarden's agent (gcr · 1
 kuwai ssh-agent none                   # leave the choice to your next login session
 ```
 
+On a laptop with two graphics cards, the NVIDIA card should sleep on battery. If it can't, kuwai tells you once per trip, about a minute and a half after you unplug: which app uses it, or that the desktop does, and about how much battery time you get back. A trip ends when the laptop has been plugged in for five minutes. It stays silent when a screen is connected to that card, or when power saving for the card isn't set up ([System tune](system-tune.md)).
+
 See [docs/SETTINGS.md](../SETTINGS.md) for the full schema and concurrency contract.
 
 Type what you want in the search field, in your own words ("make text bigger", "stop my laptop from sleeping").

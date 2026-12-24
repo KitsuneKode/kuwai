@@ -13,6 +13,7 @@ Singleton {
     readonly property string offArg: "--off=" + off.join(",")
     property var here: []
     property bool looked: false
+    property var missing: []
     property bool pinned: false
 
     function rows(instances, providers) { return R.settingsRows(here, instances, providers, off); }
@@ -34,6 +35,20 @@ Singleton {
     }
 
     function look() { if (!pinned && !finder.running) finder.running = true; }
+    function lookFurther() { if (!pinned && !lister.running) lister.running = true; }
+    Process {
+        id: lister
+        command: ["setpriv", "--pdeathsig", "KILL", "--", Paths.bin + "/kuwai-agent-install", "--json"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (root.pinned) return;
+                try {
+                    const d = JSON.parse(text);
+                    if (Array.isArray(d.agents)) root.missing = d.agents;
+                } catch (e) {}
+            }
+        }
+    }
     Process {
         id: finder
         command: [Paths.bin + "/kuwai-agents-here"]

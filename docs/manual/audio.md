@@ -58,6 +58,7 @@ kuwai decides where sound plays so you don't have to, and never moves it to some
 - **Something connects** (Bluetooth earbuds, a USB DAC): the notch asks **"Play through Sony WF-C510?"** with **Not now** and **Play**. Sound stays where it is until you say Play: the music never moves or stops while it asks. For Bluetooth the question is the one card for the connection; it carries the battery.
 - **The output playing goes away** (the earbuds switch off, the DAC is unplugged): the next output in your list that is here plays, and the notch says so once ("Playing on JA11"), in place of the Disconnected card. Tap the card for the other outputs that are here.
 - **Brief USB resets** restore the same previously playing output if it returns within eight seconds and the fallback is still selected. A manual choice in Sound cancels restoration. A longer disconnect follows the device’s connection policy. The fallback order alone does not switch to a returning DAC.
+- **Two Bluetooth devices at once**: the order in Settings → Sound decides. When the higher one connects while the lower one plays, it takes the sound and the notch says so. When the lower one connects, the sound stays, and the notch asks as usual, even if that device is set to Always. Pick the lower one yourself while both are here and it keeps the sound until it disconnects, also if you picked it in another mixer. During a call the higher one asks first.
 - **HDMI** plugged in for a display never takes the sound unless you set it to.
 - **New devices start quiet**: the first time an output appears its volume is brought down to 30 % (Settings → Sound → First volume), so IEMs never start at full volume. After that each output keeps the volume WirePlumber restores for it; kuwai doesn't set it again.
 
@@ -70,6 +71,8 @@ kuwai decides where sound plays so you don't have to, and never moves it to some
 - **Volume limit**: None, 50, 70 or 85 %. Above it, the volume is brought back down.
 - **Place in the list**: what plays first when the output in use goes.
 - **Forget it**, for an output that isn't here.
+
+**When two Bluetooth devices are connected** shows your Bluetooth devices in order once kuwai has seen two of them, with arrows to move them. It starts in the order kuwai first saw them. It is the same list as the one above: moving a device here trades its place with the next Bluetooth device and leaves the others where they are. A new order counts from the next time a device connects; it never moves the sound by itself. A device set to Never is skipped.
 
 **Playing now** says the output, what's plugged into it, and the EQ that is really on ("Cadenza EQ", or "EQ off" when EasyEffects isn't running or is bypassed). The playing row in the list says the same. When EasyEffects isn't running, **Start EQ** starts its user unit.
 

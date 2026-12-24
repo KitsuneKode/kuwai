@@ -115,7 +115,7 @@ const ACTIONS = Object.freeze({
 /** @type {Readonly<Record<string, { icon: string, tone?: Tone }>>} */
 const MODES = Object.freeze({
     ">": { icon: "command" }, "=": { icon: "calculator" }, ":": { icon: "smiley" }, ";": { icon: "shapes", tone: "pink" },
-    "!": { icon: "skull" }, "+": { icon: "package" }, "$": { icon: "terminal-window" }, "pw": { icon: "key" }
+    "!": { icon: "skull" }, "+": { icon: "package" }, "$": { icon: "terminal-window" }, "skill": { icon: "sparkle" }, "pw": { icon: "key" }
 });
 
 /** @type {Readonly<Record<string, Tone>>} */
@@ -236,6 +236,7 @@ export function markOf(row, bind) {
         return known ? mark(known.icon, known.tone) : mark("command");
     }
     if (kind === "setting") return mark(named(r.glyph) || "gear", PAGES[r.page] || "graphite");
+    if (kind === "skill") return mark("sparkle", "purple", String(r.skill && r.skill.agents[0] || ""));
     if (kind === "agentModel") return mark("robot", "purple", "devin");
     if (kind === "task") return mark("robot", "purple", String(r.agent || "").toLowerCase());
     if (kind === "pkg") return r.pkg && r.pkg.installed ? mark("check-circle", "green") : mark("package", "green");

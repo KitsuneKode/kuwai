@@ -5,6 +5,8 @@ thread points at comes from a stub instead of gh.
 """
 import importlib.machinery
 import importlib.util
+import json
+import re
 import subprocess
 from pathlib import Path
 
@@ -175,6 +177,61 @@ def test_reply_threads_with_the_original(rf):
     assert again["Subject"] == "RE: Offer"
 
 
+TEAM = (b"From: Priya Shah <priya@example.com>\nTo: Me <m.e+work@gmail.com>, Ben <ben@example.com>, <PRIYA@example.com>\n"
+        b"Cc: =?utf-8?q?Zo=C3=AB?= <zoe@example.com>, ben@EXAMPLE.com, undisclosed-recipients:;, broken\nSubject: Plan\nMessage-ID: <t@example.com>\n\n")
+
+
+def test_everyone_else_is_named_once_without_you_or_the_sender(rf):
+    c = rf.mail_card(TEAM, address="me@gmail.com")
+    assert c["others"] == [("Ben", "ben@example.com"), ("Zoë", "zoe@example.com")]
+    assert rf.mail_card(b"From: a@x.com\nTo: me@gmail.com\nSubject: hi\n\n", address="me@gmail.com")["others"] == []
+
+
+def test_a_reply_goes_to_everyone_only_when_asked(rf):
+    c = rf.mail_card(TEAM, address="me@gmail.com")
+    one, all_ = rf.reply_message("me@gmail.com", c, "ok"), rf.reply_message("me@gmail.com", c, "ok", True)
+    assert one["To"] == all_["To"] == "priya@example.com" and one["Cc"] is None
+    assert all_["Cc"] == "ben@example.com, zoe@example.com"
+
+
+def test_the_mark_decides_who_gets_it_and_is_never_sent(rf, monkeypatch):
+    sent, said = [], []
+
+    class Smtp:
+        refused = {}
+        def __init__(self, *a, **k): pass
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def login(self, *a): pass
+        def send_message(self, m):
+            sent.append(m)
+            return self.refused
+    monkeypatch.setattr(rf.smtplib, "SMTP_SSL", Smtp)
+    monkeypatch.setattr(rf, "gmail_secret", lambda a: "x")
+    monkeypatch.setattr(rf, "gmail_mark_read", lambda *a: None)
+    notify = type("N", (), {"flash": staticmethod(lambda *a: said.append(a[2]))})
+    c = rf.mail_card(TEAM, address="me@gmail.com")
+    mark = "ab" * 12
+    rf.gmail_reply(notify, "me@gmail.com", "1", c, "Fine", mark)
+    rf.gmail_reply(notify, "me@gmail.com", "1", c, mark + "\nFine", mark)
+    rf.gmail_reply(notify, "me@gmail.com", "1", c, "\nFine", "")
+    assert [m["Cc"] for m in sent] == [None, "ben@example.com, zoe@example.com", None]
+    assert all(m.get_content().strip() == "Fine" for m in sent)
+    assert said == ["Sent to Priya Shah", "Sent to 3 people", "Sent to Priya Shah"]
+    Smtp.refused = {"ben@example.com": (550, b"no")}
+    rf.gmail_reply(notify, "me@gmail.com", "1", c, mark + "\nFine", mark)
+    assert said[-1] == "Not delivered to ben@example.com"
+
+
+def test_the_card_offers_everyone_only_when_there_are_several(rf, monkeypatch):
+    def cards(m, uid, *_):
+        return dict(card(uid), noreply=uid == "13", others=[("Ben", "ben@x.com")] if uid != "11" else [])
+    g, n = run_gmail(rf, monkeypatch, FakeImap(), cards)
+    got = [s[4].get("x-kuwai-reply-all") for s in n.sent]
+    assert got[0] is None and got[2] is None
+    said = json.loads(got[1])
+    assert said["names"] == ["f", "Ben"] and said["count"] == 2 and re.fullmatch(r"[0-9a-f]{24}", said["mark"])
+
 
 BEEHIIV_HEAD = b"""From: The Rundown <news@daily.therundown.ai>
 Reply-To: The Rundown <news@daily.therundown.ai>
@@ -279,12 +336,12 @@ def run_gmail(rf, monkeypatch, imap, card_fn):
 
 
 def test_gmail_a_failed_query_leaves_the_watermark(rf, monkeypatch):
-    g, n = run_gmail(rf, monkeypatch, FakeImap(query_ok=False), lambda m, uid: card(uid))
+    g, n = run_gmail(rf, monkeypatch, FakeImap(query_ok=False), lambda m, uid, *_: card(uid))
     assert g["last"] == 10 and not n.sent
 
 
 def test_gmail_a_failed_card_is_tried_again_and_nothing_twice(rf, monkeypatch):
-    def flaky(m, uid):
+    def flaky(m, uid, *_):
         if uid == "12":
             raise OSError("connection reset")
         return card(uid)
@@ -294,12 +351,12 @@ def test_gmail_a_failed_card_is_tried_again_and_nothing_twice(rf, monkeypatch):
 
 
 def test_gmail_all_handled_moves_past_the_newest(rf, monkeypatch):
-    g, n = run_gmail(rf, monkeypatch, FakeImap(), lambda m, uid: card(uid))
+    g, n = run_gmail(rf, monkeypatch, FakeImap(), lambda m, uid, *_: card(uid))
     assert g["last"] == 13 and len(n.sent) == 3
 
 
 def test_gmail_tells_the_shell_a_card_is_bulk(rf, monkeypatch):
-    g, n = run_gmail(rf, monkeypatch, FakeImap(), lambda m, uid: dict(card(uid), bulk=uid == "12"))
+    g, n = run_gmail(rf, monkeypatch, FakeImap(), lambda m, uid, *_: dict(card(uid), bulk=uid == "12"))
     assert [s[4].get("x-kuwai-bulk") for s in n.sent] == [None, "1", None]
 
 def test_gmail_waits_for_the_keyring_instead_of_giving_up(rf, monkeypatch):
@@ -456,3 +513,9 @@ def test_a_login_without_network_still_counts_as_signed_in(rf, tmp_path, monkeyp
     assert rf.gh_signed_in() is True
     fake.write_text("#!/bin/sh\nexit 1\n")
     assert rf.gh_signed_in() is False
+
+
+def test_the_shell_keeps_that_a_card_came_from_a_feed():
+    item = (ROOT / "shell/services/NotifItem.qml").read_text()
+    assert "property bool feed: false" in item and "feed = !!a.feed;" in item
+    assert "item.feed" in (ROOT / "shell/services/Notifs.qml").read_text()

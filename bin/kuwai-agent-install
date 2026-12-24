@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""kuwai-agent-install: get a coding agent kuwai knows and you don't have.
+
+  kuwai agents install                the ones you don't have, with each maker's own command
+  kuwai agents install NAME           show the command, ask, and run it here
+  kuwai agents install NAME --yes     the same, already said yes
+  kuwai agents install --json         the list for the Settings page
+
+Every command comes from kuwai's own list (shell/config/agentRegistryData.mjs), never from the network.
+"""
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+from kuwai_agent_registry import AGENTS, agent_for, command_path, installed
+
+SCRIPT = re.compile(r"^https://[a-z0-9.-]+/[A-Za-z0-9._/-]+$")
+PACKAGE = re.compile(r"^@[a-z0-9-]+/[a-z0-9.-]+$")
+PIPE = 'set -o pipefail; curl -fsSL "$1" | "$2"'
+
+
+def npm_prefix():
+    if not shutil.which("npm"):
+        return None
+    try:
+        got = subprocess.run(["npm", "config", "get", "prefix"], capture_output=True, text=True, timeout=5).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return None
+    folder = Path(got) / "lib" if got.startswith("/") else None
+    while folder and not folder.exists():
+        folder = folder.parent
+    return "" if folder and os.access(folder, os.W_OK) else str(Path.home() / ".local")
+
+
+def plan(agent, prefix):
+    """What runs, as arguments, and the same thing as the maker writes it."""
+    how = agent["install"]
+    if "script" in how:
+        url, shell = how["script"], how["shell"]
+        if not SCRIPT.match(url) or shell not in ("bash", "sh"):
+            raise ValueError(agent["id"])
+        needs = "" if shutil.which("curl") else "curl"
+        return ["bash", "-c", PIPE, "bash", url, shell], f"curl -fsSL {url} | {shell}", needs
+    if not PACKAGE.match(how["npm"]):
+        raise ValueError(agent["id"])
+    argv = ["npm", "install", "-g", *(["--prefix", prefix] if prefix else []), how["npm"]]
+    shown = shlex.join(argv).replace(str(Path.home()) + "/", "~/")
+    return argv, shown, "Node.js" if prefix is None else ""
+
+
+def missing(home):
+    here = set(installed(home))
+    left = [a for a in AGENTS if a["id"] not in here and a.get("install")]
+    prefix = npm_prefix() if any("npm" in a["install"] for a in left) else ""
+    rows = []
+    for a in left:
+        _, shown, needs = plan(a, prefix)
+        rows.append({"id": a["id"], "name": a["product"], "command": shown, "needs": needs})
+    return sorted(rows, key=lambda r: r["name"].lower())
+
+
+def install(agent, yes):
+    home = Path.home()
+    name = agent["product"]
+    if command_path(agent["commands"], home):
+        print(f"{name} is already here.")
+        return 0
+    argv, shown, needs = plan(agent, npm_prefix() if "npm" in agent["install"] else "")
+    print(f"{name}, with its maker's own command:\n\n  {shown}\n")
+    if needs:
+        print(f"This needs {needs}. Install {needs} first: kuwai pkg install nodejs npm.")
+        return 3
+    if not yes:
+        try:
+            said = input("Run it? [y/N] ").strip().lower()
+        except EOFError:
+            said = ""
+        if said not in ("y", "yes"):
+            print("Nothing was changed.")
+            return 1
+    code = subprocess.run(argv).returncode
+    found = command_path(agent["commands"], home)
+    if code == 0 and found:
+        print(f"\n{name} is installed. Start it with: {Path(found).name}\nkuwai shows it from now on. To hear when it finishes: kuwai agents connect {agent['id']}")
+        return 0
+    if code == 0:
+        print(f"\nThe installer finished. Open a new terminal to start {name}.")
+        return 0
+    print(f"\n{name} wasn't installed. The lines above say why.")
+    return 1
+
+
+def main(argv):
+    if argv and argv[0] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 0
+    yes = "--yes" in argv
+    hold = "--hold" in argv
+    names = [a for a in argv if a not in ("--yes", "--json", "--hold")]
+    if any(n.startswith("-") for n in names) or len(names) > 1:
+        print(__doc__.strip())
+        return 2
+    if not names:
+        rows = missing(Path.home())
+        if "--json" in argv:
+            print(json.dumps({"agents": rows}))
+        else:
+            for r in rows:
+                print(f"{r['id']:<13}{r['name']:<17}{r['command']}" + (f"   (needs {r['needs']})" if r["needs"] else ""))
+        return 0
+    agent = agent_for(names[0])
+    if not agent or not agent.get("install"):
+        print("kuwai doesn't know that agent. kuwai agents install lists the ones it knows.")
+        return 2
+    try:
+        code = install(agent, yes)
+    except KeyboardInterrupt:
+        print("\nStopped.")
+        code = 130
+    if hold:
+        try:
+            input("\nPress Enter to close ")
+        except (EOFError, KeyboardInterrupt):
+            pass
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

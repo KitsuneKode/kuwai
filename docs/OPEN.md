@@ -13,15 +13,11 @@ Take a line out in the commit that finishes it. Add a line only for something so
 | What | What exists | What is missing | Size |
 | --- | --- | --- | --- |
 | Less memory | 350 to 570 MB with helpers, measured before the shell kept its compiled files and lost about 40 MB with two monitors | Fewer helpers that stay running, panels that free what they used. Each monitor still builds a whole island, about 3,000 objects. Goal: under 300 MB in all | L |
-| A card for calls | Calls arrive as ordinary notifications | Answer and decline, and who is calling | M |
+| Calls that never reach the desktop | A call shows when its app sends a notification for it | Telegram and Teams for Linux ring in a window of their own | M |
 | Try kuwai without installing | The website and `kuwai demo` | An image for a USB stick or a virtual machine | L |
 | Gamescope and a better Game Bar | `kuwai game`, Game Bar, 30-second clip | Scaling and HDR through gamescope, a controller, sound in clips, the moment that just passed | M |
-| Skills in the launcher | Cleanup lists unused ones | Find one and put `/name` in the agent you came from | S |
-| Install a coding agent | kuwai connects and updates the ones you have | A row for one you don't have | S |
-| Reply to all | Reply goes to the sender | Everyone in the conversation, and a word about attachments | S |
-| Subtitles for a film in the browser | The button works for mpv and VLC | Zen and Chrome | S |
-| The graphics card that stays on | kuwai keeps the card it started with until you log out | Say so after unplugging, with what it costs | S |
-| Which Bluetooth device wins | Each app can remember an output | An order you choose | M |
+| Subtitles on every film site | CC works where the page has a switch: YouTube in Chrome, and in Zen while accessibility is on | Sites with a subtitles menu (Netflix, Prime Video), and Zen with accessibility off. Both need an extension or a slower browser | M |
+| Attach a file to a mail reply | A reply says when a promised file isn't there | Choosing a file for it | S |
 | Progress of a long command | The end shows in the notch | How far it is | M |
 | Parts of kuwai for Omarchy | All of kuwai runs over Omarchy | Single parts an Omarchy user can add | L |
 | A public page for the building blocks | Tests show each one | A page, and a way to take one | L |

@@ -73,6 +73,53 @@ is listed here.
 ### Dropping files on the notch
 - The tray arrives with a short fade.
 
+### Subtitles for a film in the browser
+- **CC** in Now Playing works for a film in Chrome, Firefox and Zen too. It presses
+  the site's own subtitles button: no extension, no keys, and the window can stay
+  behind another one. It then says whether subtitles are on.
+- It works where the page has one subtitles switch, as YouTube does. Where it can't,
+  it says why: a site with a menu, a page without subtitles, or a browser that hides
+  its buttons. Firefox and Zen do that until accessibility is on for the desktop.
+
+### Your agents' skills in the launcher
+- Type `skill` and a word to find a skill of any of your coding agents, by its name
+  or by what it does. An ordinary search shows up to three that fit.
+- `↵` copies it the way the agent takes it: `/review`, or `$review` for Codex. Came
+  from a terminal with an agent or from T3 Code? The island says where to paste it,
+  and when that agent doesn't have the skill.
+
+### Install a coding agent
+- **Settings → Agents & Assistant** lists the agents you don't have, folded into one
+  row. **Install…** shows the maker's own command, and runs it in a terminal after
+  you say yes. `kuwai agents install NAME` does the same.
+
+### Reply to all
+- A mail to several people offers **Reply** and **Reply to all**, and names who gets
+  it. It works on the notification, in the notification center and in the island.
+- A reply that promises a file is held once: a file can't be added there, and it
+  says so.
+- Clicking a mail or GitHub notification opens its page again after the feeds were
+  restarted, and marks it read.
+
+### The graphics card that stays on
+- On a laptop with two graphics cards, kuwai looks once after you unplug. If the
+  NVIDIA card can't sleep, it says which app or that the desktop keeps it on, about
+  how much battery time that costs, and what ends it. It says so once per trip.
+
+### Who is calling
+- A call from Signal, WhatsApp, Discord, Slack, Teams or a phone paired with KDE
+  Connect gets its own card in the island: who it is, their picture, and **Answer**
+  and **Decline** when the app offers them. It stays until the call ends.
+- Do Not Disturb, screen sharing and your rules for games and fullscreen apply, also
+  when the app marks the call as critical.
+
+### Which Bluetooth device wins
+- **Settings → Sound** has an order for your Bluetooth devices. When two are
+  connected, sound goes to the higher one. Pick the other yourself while both are
+  here and it keeps the sound until it disconnects.
+- A lower device set to Always no longer takes the sound from a higher one; the
+  notch asks. During a call the higher one asks too.
+
 ## 0.4.0 — 2026-12-24
 
 Work on your other computers without losing your place, share your screen

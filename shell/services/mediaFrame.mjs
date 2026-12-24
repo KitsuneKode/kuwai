@@ -9,7 +9,7 @@ const PRIVATE = /private browsing|incognito|inprivate|\(private\)|private window
 
 /**
  * @typedef {{ identity?: string, dbusName?: string, desktopEntry?: string, trackTitle?: string, trackArtUrl?: string, metadata?: Record<string, unknown> }} FramePlayer
- * @typedef {{ address?: string, title?: string, lastIpcObject?: { class?: string, initialClass?: string, title?: string } }} FrameWindow
+ * @typedef {{ address?: string, title?: string, lastIpcObject?: { class?: string, initialClass?: string, title?: string, pid?: number } }} FrameWindow
  * @typedef {{ locked?: boolean, screensOff?: boolean, saver?: boolean, sharing?: boolean, recording?: boolean }} FrameGate
  */
 
@@ -118,4 +118,22 @@ export function stillSize(w, h) {
     if (!(w > 0) || !(h > 0)) return { width: MAX_W, height: MAX_H };
     const k = Math.min(1, MAX_W / w, MAX_H / h);
     return { width: Math.max(1, Math.round(w * k)), height: Math.max(1, Math.round(h * k)) };
+}
+
+/** @param {FrameWindow | null | undefined} w @returns {string[]} */
+export function captionArgs(w) {
+    const pid = Number(w && w.lastIpcObject && w.lastIpcObject.pid);
+    const title = String(w && w.title || "").trim();
+    return Number.isInteger(pid) && pid > 1 && title && !privateWindow(w) ? [String(pid), title] : [];
+}
+
+/** @param {number} code @param {string} said @param {string} identity @returns {string} */
+export function captionWords(code, said, identity) {
+    if (code === 0) return said === "on" ? "Subtitles on" : said === "off" ? "Subtitles off" : "Pressed the page’s subtitles button";
+    const name = /zen/i.test(identity) ? "Zen" : /chrom/i.test(identity) ? "Chrome" : /firefox/i.test(identity) ? "Firefox" : "The browser";
+    if (code === 3) return name + " hides its page buttons. Use CC there.";
+    if (code === 4) return "This page has no subtitles button";
+    if (code === 5) return "This site has a subtitles menu. Choose there.";
+    if (code === 6) return "More than one film fits. Use CC on the page.";
+    return "Couldn’t reach the page. Use CC there.";
 }

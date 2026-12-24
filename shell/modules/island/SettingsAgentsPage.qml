@@ -9,7 +9,7 @@ Column {
     spacing: 18
     readonly property var agents: AgentPrefs.rows(Providers.every, Limits.providers)
     readonly property int shownN: page.agents.filter(r => r.on).length
-    Component.onCompleted: { AgentPrefs.look(); Providers.refresh(false); AgentAnswers.refresh(); }
+    Component.onCompleted: { AgentPrefs.look(); AgentPrefs.lookFurther(); Providers.refresh(false); AgentAnswers.refresh(); }
 
     SettingsGroup {
         SettingsRow {
@@ -87,8 +87,9 @@ Column {
         width: page.width
         icon: "code"
         title: "No coding agents"
-        body: "Install one and it appears here."
+        body: AgentPrefs.missing.length ? "Choose one below. It appears here once it’s installed." : "Install one and it appears here."
     }
+    AgentInstall { width: page.width }
     SettingsGroup {
         title: "Limits and budget"
         SettingsRow {

@@ -2734,6 +2734,16 @@
       "words": "place in the list move an output up or down; the first one here plays first outputs, best first priority order reorder move up down first"
     },
     {
+      "page": "sound",
+      "label": "When two Bluetooth devices are connected",
+      "detail": "Which one plays",
+      "group": "When two Bluetooth devices are connected",
+      "words": "when two bluetooth devices are connected which one plays priority order earbuds headphones speaker higher wins first",
+      "asks": [
+        "which bluetooth device plays"
+      ]
+    },
+    {
       "page": "power",
       "label": "Power mode",
       "detail": "Power Saver, Balanced or Performance; Fn+Q changes it too",

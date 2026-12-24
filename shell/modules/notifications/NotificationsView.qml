@@ -159,7 +159,8 @@ Item {
             if (selected && !event.isAutoRepeat) Notifs.openOrPreview(selected, !!(event.modifiers & Qt.ShiftModifier));
         }
         else if (k === Qt.Key_C && queryEmpty && ctrl && selected) Notifs.copyItem(selected);
-        else if (k === Qt.Key_R && queryEmpty && ctrl && row && row.canReply && !row.replying) row.beginReply();
+        else if (k === Qt.Key_R && queryEmpty && ctrl && row && row.canReply && !row.replying) row.beginReply(false);
+        else if (k === Qt.Key_R && queryEmpty && (event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier) && row && row.everyone && !row.replying) row.beginReply(true);
         else if (k === Qt.Key_S && queryEmpty && ctrl && row) { keyboard = true; row.toggleSnooze(); }
         else if (k === Qt.Key_Z && ctrl && Notifs.undoSurface === "center") Notifs.undoClear();
         else if (k === Qt.Key_Delete && (event.modifiers & Qt.ShiftModifier)) clearSelectedGroup();

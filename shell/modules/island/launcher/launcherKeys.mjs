@@ -33,6 +33,7 @@ export function copyOf(r) {
     if (r.kind === "ext" && r.ext && r.ext.url) return { text: r.ext.url, what: "link" };
     if (r.kind === "calc") return r.name === "…" ? { text: "", what: "" } : { text: String(r.name).replace(/,(?=\d{3})/g, ""), what: "result" };
     if (r.kind === "emoji" || r.kind === "glyph" || r.kind === "symbol") return { text: r.ch || "", what: "character" };
+    if (r.kind === "skill") return { text: r.name || "", what: "skill" };
     if (r.kind === "shell") return { text: r.cmd || "", what: "command" };
     return { text: r.name || "", what: "name" };
 }
