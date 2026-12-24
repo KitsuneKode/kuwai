@@ -212,7 +212,17 @@ dev_root() {
     [ -n "$d" ] && [ -e "$d/hypr/init.lua" ] && { echo "$d"; return; }
     for d in "$HOME/Projects/kuwai" "$HOME/Projects/rice"; do [ -e "$d/hypr/init.lua" ] && { echo "$d"; return; }; done
 }
-set_head() { git -C "$STABLE" reset --hard --quiet "$1" 2>/dev/null && [ "$(git -C "$STABLE" rev-parse HEAD 2>/dev/null)" = "$1" ]; }
+watch_config() { hyprctl eval "hl.config({ misc = { disable_autoreload = $1 } })" >/dev/null 2>&1 || true; }
+hold_config() {
+    case $(hyprctl getoption misc:disable_autoreload -j 2>/dev/null | jq -r 'if has("bool") then .bool else .int end' 2>/dev/null) in
+        false|0) ;;
+        *) return 0 ;;
+    esac
+    trap 'watch_config false' EXIT
+    watch_config true
+}
+
+set_head() { hold_config; git -C "$STABLE" reset --hard --quiet "$1" 2>/dev/null && [ "$(git -C "$STABLE" rev-parse HEAD 2>/dev/null)" = "$1" ]; }
 undo_migrations() {
     local done=$STATE_DIR/migrations/done n gone=()
     [ -d "$done" ] && [ -x "$STABLE/bin/kuwai-migrations" ] || return 0
@@ -456,6 +466,7 @@ case ${1:-} in
         prev=$(git -C "$STABLE" rev-parse HEAD)
         old_prev=$(git -C "$STABLE" rev-parse --verify -q refs/heads/stable-prev)
         git -C "$STABLE" fetch --quiet "$dev" HEAD 2>/dev/null
+        hold_config
         git -C "$STABLE" merge --ff-only --quiet "$head" || { echo "kuwai: stable can't fast-forward to $(git -C "$dev" log --oneline -1)" >&2; exit 1; }
         git -C "$STABLE" branch -f stable-prev "$prev" 2>/dev/null || true
         echo "stable is now $(git -C "$STABLE" log --oneline -1)"
@@ -767,6 +778,7 @@ PY
             echo "kuwai: couldn't save the rollback point. The update hasn't started." >&2
             exit 1
         fi
+        hold_config
         git -C "$STABLE" merge --ff-only --quiet "$target" || { echo "kuwai: cannot fast-forward stable to $ref" >&2; exit 1; }
         finish_update ;;
     look)          shift; exec "$KUWAI/bin/kuwai-look" "$@" ;;

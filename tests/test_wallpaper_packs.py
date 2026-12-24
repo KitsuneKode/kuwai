@@ -98,3 +98,16 @@ def test_invalid_asset_cannot_be_listed_or_downloaded(pack_environment, field, v
     assert listed.stdout == ""
     assert invoke("download", pack["id"]).returncode == 1
     assert not packs.data_dir().exists()
+
+
+def test_our_own_pictures_come_with_kuwai_in_day_and_night():
+    walls = packs.own_walls(ROOT)
+    assert len(walls) == 6
+    pairs = {}
+    for wall in walls:
+        path = Path(wall["path"])
+        assert path.read_bytes()[8:12] == b"WEBP" and path.stat().st_size < 500_000
+        pairs.setdefault(wall["name"].split(",")[0], set()).add(wall["variant"])
+        assert path.stem.rpartition("-")[0] in (path.parent / "CREDITS.txt").read_text()
+    assert pairs == {name: {"day", "night"} for name in ("Moon reeds", "Paper fold", "Water eaves")}
+    assert packs.installed_walls(ROOT)[:6] == walls

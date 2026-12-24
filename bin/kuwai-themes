@@ -396,7 +396,7 @@ def listing() -> dict:
         active = os.path.realpath(native_wall)
     for item in packed:
         path = item["path"]
-        walls.append({**item, **thumbed(path), "variant": tagged.get(os.path.splitext(os.path.basename(path))[0], ""),
+        walls.append({**item, **thumbed(path), "variant": item.get("variant") or tagged.get(os.path.splitext(os.path.basename(path))[0], ""),
                       "current": path == active, "palette": []})
     if len(cache) != known:
         save(CACHE, json.dumps(cache))

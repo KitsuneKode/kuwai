@@ -247,8 +247,8 @@ start_unit() {
     MARK=$(mktemp "$RT/kuwai/launch.XXXXXX")
     trap 'rm -f -- "$MARK"' EXIT
     systemctl --user restart "$UNIT"
-    local log=""
-    for _ in $(seq 60); do
+    local log="" state="" quit_at=$((SECONDS + 90)) down_at=$((SECONDS + 6))
+    while ((SECONDS < quit_at)); do
         log=$(newest_log)
         if failed_to_load "$log"; then
             echo "kuwai-shell: the shell didn't load (systemd retries it; after five tries Waybar takes over until the next save)" >&2
@@ -260,6 +260,8 @@ start_unit() {
             "$KUWAI/bin/kuwai-handoff-log" "${KUWAI_HANDOFF_ID:-unknown}" shell-loaded 2>/dev/null
             exit 0
         fi
+        state=$(systemctl --user show -p ActiveState --value "$UNIT" 2>/dev/null)
+        case $state in active|activating|reloading) ;; *) ((SECONDS < down_at)) || break ;; esac
         sleep 0.1
     done
     echo "kuwai-shell: the shell didn't come up (systemctl --user status $UNIT)" >&2
