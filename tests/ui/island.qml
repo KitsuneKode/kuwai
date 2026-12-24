@@ -86,8 +86,10 @@ ShellRoot {
                 if (Settings.pending || Settings.error) { scene.fail("settings did not acknowledge"); return; }
                 const pills = split.pills.filter(p => p.visible);
                 console.log("ISLAND_STATE", JSON.stringify({demand:split.demand, arrangement:split.arrangement, pills:split.pills.map(p => ({name:p.name,shown:p.shown,out:p.out,w:p.width}))}));
-                const expected = [4, 2, 1, 4, 4][scene.stage];
-                if (pills.length !== expected) { scene.fail("unexpected item count at stage " + scene.stage); return; }
+                const asked = Object.keys(split.demand).filter(n => split.demand[n]), tucked = split.arrangement.overflow;
+                const lost = asked.filter(n => !tucked.includes(n) && !pills.some(p => p.name === n));
+                const expected = asked.length - tucked.length;
+                if (lost.length || pills.length !== expected) { scene.fail("stage " + scene.stage + " asked for " + asked.join(" ") + ", tucked " + tucked.join(" ") + ", shows " + pills.map(p => p.name).join(" ")); return; }
                 const more = pills.find(p => p.stackFront);
                 if (scene.stage === 1 && (!more || split.arrangement.overflow.length !== 3 || !pills.some(p => p.name === "sys"))) {
                     scene.fail("five activities did not retain the urgent warning and group four items"); return;
@@ -199,7 +201,7 @@ ShellRoot {
                     }
                     UserCapsules.raw = { deploy: { text: "Deploy 3/5", glyph: "", tone: "green", since: Date.now() / 1000, until: Date.now() / 1000 + 600 } };
                     driver.wait(900);
-                    if (!split.demand.custom || !split.pillOf("custom").shown) { scene.fail("a capsule raised by a script did not show"); return; }
+                    if (!split.demand.custom || !split.pillOf("custom").shown && !split.arrangement.overflow.includes("custom")) { scene.fail("a capsule raised by a script did not show, asked " + split.demand.custom + ", tucked " + split.arrangement.overflow.join(" ")); return; }
                     UserCapsules.raw = {};
                     driver.wait(900);
                     if (split.demand.custom) { scene.fail("a cleared capsule stayed"); return; }

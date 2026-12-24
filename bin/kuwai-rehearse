@@ -719,7 +719,7 @@ PART = 90
 SIDE_CASES = [("gestures", f"gestures ({m} motion)", "gesture", m, f"gestures-{m}") for m in ("full", "reduced")] + [
     (case, case.replace("-", " "), "keyboard") for case in
     ("center-keys", "center-clear", "center-controls", "card-keys", "pill", "screen-time", "job-holds", "tray-menu", "sleep-choice", "lock-keys", "update-review", "launcher-todos")] + [
-    ("dialog-scrim", "island dialog", "scrim", "full")]
+    ("dialog-scrim", "island dialog", "scrim", "full"), ("island", "island capsules", "capsules")]
 TIMED_CASES = [("island-exit", "island close", "motion", "full"), ("stack-cycle", "island stacks", "motion", "full"), ("idle", "idle", "idle", "full"), ("scroll", "scroll", "scroll", "full")]
 
 
