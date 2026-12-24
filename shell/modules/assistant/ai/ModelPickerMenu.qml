@@ -27,6 +27,7 @@ Item {
             AssistantAgents.look();
             from = anchorItem ? anchorItem.mapToItem(menu, 0, 0, anchorItem.width, anchorItem.height) : Qt.rect(20, height - 60, 120, 30);
             seek();
+            Qt.callLater(() => list.positionViewAtIndex(menu.sel, ListView.Contain));
             keyboard = false;
         } else {
             closed();
@@ -231,7 +232,7 @@ Item {
                         Label {
                             id: left
                             anchors { right: parent.right; rightMargin: Theme.s3; bottom: parent.bottom; bottomMargin: Theme.s1 }
-                            text: row.modelData.agent ? AssistantAgents.limitLine(row.modelData.agent) : ""
+                            text: row.modelData.agent && row.modelData.kind !== "sign-in" ? AssistantAgents.limitLine(row.modelData.agent) : ""
                             size: Theme.tFootnote
                             color: Theme.textTertiary
                         }

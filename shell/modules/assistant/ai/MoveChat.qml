@@ -8,6 +8,7 @@ FocusScope {
     id: root
     property var row: null
     property bool open: false
+    property real radius: 0
     readonly property string to: row ? OllamaService.modelLabel("", row.agent) : ""
     signal closed()
 
@@ -28,7 +29,7 @@ FocusScope {
     Keys.onEscapePressed: e => { e.accepted = true; done(""); }
     Spring { id: fade; tier: Theme.springModerate; epsilon: 0.002; target: root.open ? 1 : 0 }
 
-    Rectangle { anchors.fill: parent; color: Theme.scrim(0.45 * Math.min(1, fade.value)) }
+    Rectangle { anchors.fill: parent; radius: root.radius; color: Theme.scrim(0.45 * Math.min(1, fade.value)) }
     MouseArea { anchors.fill: parent; enabled: root.open; hoverEnabled: true; onClicked: root.done("") }
 
     Item {

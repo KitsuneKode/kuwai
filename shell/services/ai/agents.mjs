@@ -135,7 +135,7 @@ export function pickerRows(found, offers, now, query) {
         }
         if (f.state !== "ready") return;
         if (!offer) {
-            if (!q || rank(section, q) < 9) out.push(row("agent", null, nameOf(f.id), "Picks the model itself"));
+            if (!q || rank(section, q) < 9) out.push(row("agent", null, nameOf(f.id), f.id === "codex" ? "With the model it suggests" : "With a free model"));
             return;
         }
         const shown = q ? offer.models.map(m => ({ m: m, r: Math.min(rank(m.name, q), rank(m.via + " " + m.name, q) + 0.5) }))

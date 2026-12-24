@@ -749,7 +749,8 @@ Scope {
                 }
                 MoveChat {
                     id: moveChat
-                    anchors.fill: parent
+                    x: frame.x; y: frame.y; width: frame.width; height: frame.height
+                    radius: frame.radius
                     onClosed: promptInput.focusInput()
                 }
 
