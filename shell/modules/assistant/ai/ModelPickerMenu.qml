@@ -115,6 +115,7 @@ Item {
 
     function key(event) {
         if (!open) return false;
+        arriving = false;
         const k = event.key;
         if (k === Qt.Key_Escape || ((event.modifiers & Qt.ControlModifier) && k === Qt.Key_K)) open = false;
         else if (k === Qt.Key_Down) { keyboard = true; step(1); }
@@ -136,10 +137,7 @@ Item {
         id: t
         tier: Theme.springModerate
         epsilon: 0.001
-        onValueChanged: if (menu.arriving && value > 0.9) {
-            menu.arriving = false;
-            list.positionViewAtIndex(menu.sel, ListView.Contain);
-        }
+        onValueChanged: list.arrive()
     }
     function lerp(a, b, k) { return a + (b - a) * k; }
 
@@ -205,6 +203,10 @@ Item {
                 model: menu.shown
                 currentIndex: menu.sel
                 onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
+                cacheBuffer: Theme.sp(4000)
+                function arrive() { if (menu.arriving) positionViewAtIndex(currentIndex, ListView.Contain); }
+                onContentHeightChanged: Qt.callLater(arrive)
+                onMovementStarted: menu.arriving = false
 
                 FluidHighlight {
                     parent: list.contentItem
@@ -317,7 +319,7 @@ Item {
                             enabled: row.able
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onEntered: { menu.keyboard = false; menu.sel = row.index; }
+                            onEntered: { menu.arriving = false; menu.keyboard = false; menu.sel = row.index; }
                             onClicked: menu.pick(row.modelData)
                         }
                     }
