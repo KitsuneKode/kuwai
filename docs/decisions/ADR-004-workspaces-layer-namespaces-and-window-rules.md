@@ -75,10 +75,15 @@ workspaces, layers, window actions, and input:
      window) and `window.title` (size/place known popups or re-tile normal
      `Ctrl+N` windows once loaded, up to 10 s), replacing external socket
      watchers.
-   - Engage `no_screen_share` window rules and mute notifications only after a
-     capture session runs >2.5 s (distinguishing real screen shares from
-     screenshots), honouring `kuwai.capture_hold` + grace period for the shell's
-     own live previews and `kuwai.privacy_resync()` across shell restarts.
+   - Keep the `no_screen_share` rules on all the time (`sharing.lua`). Hyprland
+     reports a capture after it has drawn the first frame, and reports a stop
+     after 0.5 s without a frame, so a cover that waits for that report is
+     always one frame late (0.57.2, `ScreenshareFrame.cpp`). Lift the rules
+     only through `kuwai.capture_hold`, with a time limit, for the owner's own
+     screenshots and the shell's own previews, and never while a portal stream,
+     a share picker or another viewer is there or the shell hasn't said yet.
+     Mute notifications once a capture has run for 2.5 s. A viewer is gone when
+     its process or its PipeWire node is gone, not when its frames pause.
    - Suppress unsolicited `maximize` events globally; disable shadows on tiled
      windows (`flat-tiles`); apply `opaque` plus `1 override 1 override 1 override`
      in `focus` mode so per-app opacity rules do not make windowed browsers

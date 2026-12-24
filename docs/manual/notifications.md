@@ -16,7 +16,7 @@ In the default **One place** mode, chat alerts that can be replied to peek from 
 
 - For chat apps (WhatsApp/ZapZap, Telegram, Signal, Discord, Slack, Element, Messenger, Beeper), the app name and sender stay visible while the message body is hidden on toasts, notch peeks, and the lock screen.
 - Selecting the row inside the Notification Centre or tapping the peek reveals the body.
-- **While sharing your screen**, all non-critical bodies stay hidden everywhere, and normal alerts are muted until screen sharing ends.
+- **While sharing your screen**, all non-critical bodies stay hidden everywhere, and normal alerts are muted until screen sharing ends. The people watching never see notifications or the island at all ([Sharing your screen](security.md#sharing-your-screen)).
 - Critical and warning alerts are never redacted.
 
 ## Do Not Disturb and Focus

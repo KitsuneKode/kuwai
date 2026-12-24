@@ -123,7 +123,7 @@ Working on kuwai from a clone: `kuwai channel dev` runs your clone, and `kuwai p
 
 - No telemetry. Settings, history and logs stay in your home folder.
 - Clipboard history and the GitHub and Gmail feeds stay off until you turn them on (`kuwai collect`), and so does the local assistant.
-- While you share your screen, notifications go quiet and private apps are blacked out of what you share, from the moment you choose what to share until the share ends.
+- While you share your screen, notifications go quiet and the island, chat apps and password managers are black for everyone watching ([what is and isn't covered](docs/manual/security.md#sharing-your-screen)).
 - Root runs only its own copy of a signed release, checked again by root, and never your clone unless you pass `--trust-clone` ([docs/manual/security.md](docs/manual/security.md)).
 
 ## Documentation

@@ -88,6 +88,39 @@ password manager exclusion. Other clipboard managers can keep their own
 copies if they ignore the hint. Closing the launcher leaves `rbw` in charge
 of its own lock timer and encrypted database.
 
+## Sharing your screen
+
+Chat apps, password managers, notifications and the island are black in every picture another program takes of your screen. This is always on. It doesn't wait for kuwai to notice a share, so the first picture and the first change after a pause are covered as well. You still see everything on your own screen.
+
+**What is covered**
+
+- Windows of Telegram, Signal, Discord, Vesktop, ZapZap, Bitwarden, KeePassXC and 1Password, and password prompts from GnuPG and the keyring. They stay black while they close.
+- Notifications, the island and everything that opens from it (the launcher, Control Center, the Notification Centre), the assistant, sticky notes, Mission Control and the approval question for an agent.
+- One shared window: only that window is sent. If it is one of the apps above, it is black.
+
+While somebody watches, kuwai also mutes ordinary notifications, and it says so once. Through the screen-share dialog that starts as you choose what to share and ends with the share. A recorder that doesn't use the dialog mutes them after about 3 seconds. The recorders kuwai knows by name count until they close; any other counts until it has taken no picture for a minute.
+
+**Your own screenshots still show everything**
+
+The screenshot keys, the colour picker and the screenshot buttons in games lift the cover for the moment they need, at most 4 seconds, or a minute for a page longer than the screen. If somebody is watching, the cover stays on and your screenshot has the black boxes too. To take a picture with a command of your own, put `kuwai uncover` in front:
+
+```sh
+kuwai uncover grim ~/desk.png
+```
+
+**What is not covered**
+
+- Chat or a password manager in a browser tab, and chat apps that aren't in the list above, such as Slack, Element and Beeper.
+- Sound, and any file, link or text you share yourself.
+- Your real screen: a photo of it, a projector or TV you plug in, and recorders that read the picture straight from the graphics card, such as `gpu-screen-recorder` recording a whole screen.
+- A few pixels at the rounded corners of a black box can have a tint of the colour underneath. No text or picture gets through.
+- If another program starts to record without the share dialog in the same moment as your own screenshot, or while Mission Control is open, it can get pictures without the cover until kuwai tells the two apart. Mission Control lifts it for windows only.
+- After a minute without a new picture, a recorder kuwai doesn't know by name no longer counts as watching. The cover stays on, but a screenshot of yours lifts it for everyone.
+
+`I'm not sharing` in the Notification Centre ends the mute if a share looks stuck. The covers stay.
+
+`tests/hypr/test_privacy.lua` checks the rules, and `kuwai-sandbox-session scenario share-cover` checks real pictures ([AGENT-OS.md](../AGENT-OS.md)). The pictures were checked on one laptop with Hyprland 0.57.2, not on every graphics card or with every meeting app.
+
 ## Logging in
 
 - **Your account (Settings → Account):** nothing in kuwai changes your account as root. The name and the picture go to AccountsService (`SetRealName`, `SetIconFile`), which asks polkit; the picture is also `~/.face`, which the login screen copies at your next login and kuwai's lock screen shows. Fingerprints go to fprintd, which asks polkit. The password goes to the system's own `passwd` through PAM: the two passwords reach the helper on stdin and `passwd` through a pseudo-terminal, never a file, an argument or a log, and the reply the shell sees is only what PAM said, with both passwords cut out of it. When your login keyring isn't changed by PAM itself, the helper changes it with the old and the new password over the session bus, or says it kept the old one. `tests/test_kuwai_account.py` runs it against a stand-in `passwd` and stand-in services on a private bus.
@@ -109,7 +142,7 @@ of its own lock timer and encrypted database.
 
 - **Same-user trust boundary:** `VoxtypeHost` loads voxtype QML from `$XDG_DATA_HOME/voxtype/quickshell` when voxtype is installed, and `kuwai-auth.service` is a user unit. Both run under the same user account as the main shell; pinning `shell-auth/` via `kuwai auth pin` protects the prompt code itself.
 - **The first install trusts `kuwai-setup` itself:** it comes from your clone (or the AUR package, which makepkg checked against the release key), and that first run names the release keys and supplies the verifier root runs. Check the fingerprint it prints against the published one. Root's re-check covers a checked folder changed after `kuwai-setup` checked it; from the second release on, root checks with its own verifier and its own keys.
-- **Not yet formally qualified across all hardware:** live lock-screen failure recovery on every GPU/compositor crash mode, portal screen-share blackouts across all compositor/app combinations, and an independent audit of the optional Ollama assistant's tool execution.
+- **Not yet formally qualified across all hardware:** live lock-screen failure recovery on every GPU/compositor crash mode, screen-share covers with every graphics card and meeting app, and an independent audit of the optional Ollama assistant's tool execution.
 - **Full-disk encryption:** kuwai does not replace OS-level disk encryption.
 
 Report vulnerabilities privately as described in [SECURITY.md](../../SECURITY.md).

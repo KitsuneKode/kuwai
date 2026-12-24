@@ -158,7 +158,7 @@ Press **`Super+A`**, type **`>model`**, then filter by name or effort. Enter ope
 
 ## Capture, hardware, and zoom
 
-Screenshots are disabled while locked. With Reaper installed, Reaper takes these screenshots: a frozen picker across every monitor, window snapping, an editor that keeps the shot even on Esc, and a thumbnail with Open and Delete. Without it, or with `KUWAI_SHOT_ENGINE=grim`, grim, slurp and Satty do. Either way the shot is copied and saved to `~/Pictures/Screenshots`.
+Screenshots are disabled while locked. With Reaper installed, Reaper takes these screenshots: a frozen picker across every monitor, window snapping, an editor that keeps the shot even on Esc, and a thumbnail with Open and Delete. Without it, or with `KUWAI_SHOT_ENGINE=grim`, grim, slurp and Satty do. Either way the shot is copied and saved to `~/Pictures/Screenshots`. Chat apps, password managers and the island are in your screenshots, except while somebody watches your screen. A shot you start from Reaper's own pill, or with a command of your own, has black boxes instead; `kuwai uncover COMMAND` takes one without ([Sharing your screen](security.md#sharing-your-screen)).
 
 | Keys | Action |
 | --- | --- |

@@ -7,6 +7,13 @@ is listed here.
 
 ## Unreleased
 
+### Privacy
+- Chat apps, password managers, notifications and the island stay hidden from
+  the first picture of a screen share to the last. Until now the first one, and
+  the first change after about half a second without one, could show them.
+- Your own screenshots still have them, unless somebody is watching. A picture
+  you take with a command of your own needs `kuwai uncover` in front of it.
+
 ## 0.3.0 — 2026-12-24
 
 Send files to your phone from the notch, snap windows to the edges, keep an eye

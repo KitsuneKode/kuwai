@@ -19,6 +19,7 @@ so a miss is the shell's, not the driver's.
     kuwai-sandbox-session scenario keyboard-walk [...]
     kuwai-sandbox-session scenario agent-desktop [...]
     kuwai-sandbox-session scenario agent-notice [...]
+    kuwai-sandbox-session scenario share-cover [...]
 """
 import json
 import os
@@ -1974,6 +1975,55 @@ def scenario_lock_over(sb):
         raise ScenarioFailed(" · ".join(failed))
 
 
+SHARE_COVER = {
+    "recorder": ["--checks", "--called", "wf-recorder", "--fresh", "4", "--viewers", "2", "--stills", "0.3,0.6,1", "--counts", "1,2,1"],
+    "recorder-upheaval": ["--actions", "reload,restart,overview,shot", "--stills", "0.6", "--counts", "1"],
+    "portal": ["--portal", "--checks", "--fresh", "3", "--stills", "0.3,0.6,1", "--counts", "1,2,1"],
+    "portal-upheaval": ["--portal", "--actions", "reload,restart,overview,shot", "--stills", "0.6", "--counts", "1"],
+    "one-window": ["--window", "probe-plain", "--stills", "0.6", "--counts", "1"],
+    "one-private-window": ["--window", "signal", "--actions", "chat,notify", "--stills", "0.6", "--counts", "1"],
+}
+
+
+def scenario_share_cover(sb):
+    """Someone watches the screen, as a recorder and through the portal: no frame may show a private thing."""
+    from kuwai_sandbox_session import sandbox_base_dir
+    status = sb.call("status", sb.sid)
+    tree = status.get("worktree") or str(TOOL_ROOT)
+    run_dir = sandbox_base_dir() / sb.sid
+    failed = []
+
+    def one(name, args):
+        out = run_dir / f"share-{name}"
+        sb.call("launch", sb.sid, "--timeout", "0.2", "--", "env", f"KUWAI_PROBE_SHELL={tree}/shell", f"KUWAI_PROBE_OUTPUT={sb.output}", "sh", "-c",
+                'python3 /run/sbx-lib/kuwai_share_probe.py "/run/k/share-$1" --film 60 $2 >"/run/k/share-$1.log" 2>&1; echo $? >"/run/k/share-$1.exit"',
+                "sh", name, " ".join(args))
+        done = run_dir / f"share-{name}.exit"
+        sb.wait(f"the {name} share to end", done.exists, timeout=600, every=0.5)
+        if out.is_dir():
+            shutil.copytree(out, sb.out_dir / name, dirs_exist_ok=True)
+        said = (run_dir / f"share-{name}.log").read_text(encoding="utf-8", errors="replace").strip().splitlines()
+        try:
+            told = json.loads(said[-1])
+        except (ValueError, IndexError):
+            raise ScenarioFailed(f"the {name} viewer gave no result: {' '.join(said[-3:])[-300:]}")
+        wrong = [k for k, ok in told["checks"].items() if ok is False]
+        if told["leaks"] or told["frames"] < told["transitions"] or wrong:
+            raise ScenarioFailed(f"{name}: {told['leaks']} uncovered of {told['frames']} frames {told['error']} {wrong}")
+        return told
+
+    only = os.environ.get("KUWAI_SHARE_COVER", "")
+    for name, args in SHARE_COVER.items():
+        if only and name not in only.split(","):
+            continue
+        try:
+            sb.step(name, lambda: one(name, args))
+        except ScenarioFailed as exc:
+            failed.append(str(exc))
+    if failed:
+        raise ScenarioFailed(" · ".join(failed))
+
+
 SCENARIOS = {
     "notch": scenario_notch,
     "bluetooth-forget": scenario_bluetooth_forget,
@@ -1990,9 +2040,11 @@ SCENARIOS = {
     "agent-notice": scenario_agent_notice,
     "lock-keys": scenario_lock_keys,
     "lock-over": scenario_lock_over,
+    "share-cover": scenario_share_cover,
 }
 
 SCENARIO_MONITORS = {"workspace-pills": "dual", "mission-control": "dual", "act-nav": "dual", "lock-keys": "dual"}
+SCENARIO_FILMED = {"share-cover"}
 
 
 def cache_root():
@@ -2006,7 +2058,7 @@ def run(name, sid=None, monitors=None, worktree=".", output=None, out_dir=None, 
     started = None
     probe = Sandbox(sid or "", output or "", out_dir or ".")
     if not sid:
-        reply = probe.call("start", "--worktree", worktree, "--monitors", monitors or SCENARIO_MONITORS.get(name, "single"), timeout=120.0)
+        reply = probe.call("start", "--worktree", worktree, "--monitors", monitors or SCENARIO_MONITORS.get(name, "single"), *(["--film"] if name in SCENARIO_FILMED else []), timeout=120.0)
         if not reply.get("ok"):
             return {"ok": False, "scenario": name, "error": reply.get("error", reply)}
         sid = started = reply["id"]
