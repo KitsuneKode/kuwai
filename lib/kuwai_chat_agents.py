@@ -803,7 +803,7 @@ def serve(agent_id, chat, mode):
                     raise
                 link.items.end("failed")
                 link.finish("failed", e)
-                if e.reason in ("stopped", "old", "signed-out"):
+                if e.reason in ("stopped", "old", "gone", "signed-out"):
                     return 1
             finally:
                 link.running = False

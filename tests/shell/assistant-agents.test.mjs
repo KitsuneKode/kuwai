@@ -40,6 +40,7 @@ test("every failure has words and one thing to do", () => {
     expect(t.title + t.detail).not.toMatch(/exit|kuwai-|undefined/);
   }
   expect(A.trouble("codex", "limit", "", 5, when).detail).toContain("starts again Saturday 09:00.");
+  expect(A.trouble("opencode", "limit", "Free usage limit reached.", 0, when).title).toBe("OpenCode's free answers are used up");
   expect(A.trouble("codex", "failed", " odd \n thing ", 0, when).detail).toBe("odd thing");
   expect(A.trouble("codex", "failed", "x".repeat(900), 0, when).detail.length).toBe(200);
 });

@@ -308,8 +308,8 @@ def test_list_never_starts_opencode(monkeypatch):
 
 
 @BOTH
-def test_a_model_that_went_away_says_so_and_the_next_question_works(chat, agent):
+def test_a_model_that_is_not_offered_ends_the_run_so_the_next_one_asks_for_a_fresh_list(chat, agent):
     c = chat(agent)
     evs = c.turn("hello", model="vendor/long-gone")
     assert (evs[-1]["status"], evs[-1]["reason"]) == ("failed", "gone")
-    assert text(c.turn("again")) == "Hello"
+    assert c.proc.wait(10) == 1
