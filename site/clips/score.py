@@ -163,7 +163,7 @@ def score(seconds, chords, events, out):
         raw.unlink()
 
 
-def level(raw, out, target=-16.0, ceiling=-1.6):
+def level(raw, out, target=-16.0, ceiling=-2.8):
     """Measures the whole film once and turns it up to the target; a limiter keeps the few peaks under the ceiling."""
     source = ["-f", "f32le", "-ar", str(RATE), "-ac", "2", "-i", raw]
     gain = 0.0
