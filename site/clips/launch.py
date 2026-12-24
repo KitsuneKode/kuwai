@@ -1,4 +1,4 @@
-"""Makes the launch film from nothing: `python3 site/clips/launch.py`. Shots, camera, words and sound; `--draft` is quick and small."""
+"""Makes the launch film and its short clips from nothing: `python3 site/clips/launch.py`. Shots, camera, words and sound; `--draft` is quick and small."""
 import argparse
 import json
 import os
@@ -10,13 +10,15 @@ from pathlib import Path
 import stage
 from day import SCALE, SHOTS, dress
 from lens import FPS, render
-from reel import EDITS, clip, frames, heard
+from reel import CLIPS, clip, entries, heard, length
 from score import score
 
-SIZE = {"wide": (1920, 1080), "tall": (1080, 1920)}
-WEB_BYTES = 7_600_000
+SIZE = {"wide": (2560, 1440), "tall": (1440, 2560)}
+SMALL = {"wide": (1920, 1080), "tall": (1080, 1920)}
+SHAPE = {"wide": "16x9", "tall": "9x16"}
+WEB_BYTES = {"wide": 7_600_000, "tall": 5_600_000}
 FILM = {"wide": (3840, 2160), "tall": (2160, 3840)}
-PICTURES = Path(os.environ.get("KUWAI_FILM_WALLS", "/var/tmp/kw-pics/final/wallpapers"))
+POSTER = 1.9
 
 
 def shoot(name, shape, view, folder, draft=False, slower=1):
@@ -35,58 +37,60 @@ def shoot(name, shape, view, folder, draft=False, slower=1):
     return report
 
 
-def develop(job):
-    """Runs in a process of its own: one clip, from its takes to a file."""
-    number, shape, folder, size, out = job
-    stage.WALLS = PICTURES
-    os.nice(5)
-    return number, render(clip(EDITS[shape][number], shape, folder, size), out, size)
-
-
-def edit(shape, folder, size, only=None):
-    """Every clip of one shape, several at a time, or only some again. Gives back all the files and how many frames each has."""
-    parts = folder / f"{shape}-{size[1]}"
+def edit(name, shape, folder, size, only=None):
+    """Every clip of one edit, one after the other, or only some again. Gives back all the files and how many frames each has."""
+    parts, made = folder / f"{name}-{shape}-{size[1]}", []
     parts.mkdir(exist_ok=True)
-    jobs = [(n, shape, folder, size, parts / f"{n:02}.mkv") for n in range(len(EDITS[shape])) if only is None or n in only]
-    with ProcessPoolExecutor(5) as crew:
-        list(crew.map(develop, jobs))
-    return [(parts / f"{n:02}.mkv", count) for n, count in enumerate(frames(shape, folder))]
+    for n, entry in enumerate(entries(name, shape)):
+        out = parts / f"{n:02}.mkv"
+        if only is None or n in only:
+            render(clip(entry, shape, folder, size), out, size)
+        made.append((out, length(entry, shape, folder)))
+    return made
 
 
 def run(*command):
     subprocess.run(["ffmpeg", "-v", "error", "-y", *command], check=True)
 
 
-BT709 = ("-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
-         "-movflags", "+faststart")
+BT709 = ("-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-movflags", "+faststart", "-threads", "4")
+YUV = "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p"
 
 
-def finish(shape, folder, clips, out):
-    """Joins the clips with hard cuts, scores them, and writes the films people get."""
+def web(master, out, shape, long, budget):
+    """A small one for a page: twice through the encoder, so the bytes go where the movement is."""
+    rate, note = f"{int(budget * 8 / long / 1000) - 112}k", out.with_suffix(".pass")
+    flat = ("-i", master, "-vf", f"scale={SMALL[shape][0]}:-2:flags=lanczos,format=yuv420p", *BT709, "-c:v", "libx264", "-preset", "slow", "-b:v", rate, "-passlogfile", note)
+    run(*flat, "-pass", "1", "-an", "-f", "null", "-")
+    run(*flat, "-pass", "2", "-c:a", "aac", "-b:a", "96k", out)
+    for left in out.parent.glob(f"{note.name}*"):
+        left.unlink()
+
+
+def finish(name, shape, folder, clips, out):
+    """Joins the clips with hard cuts, scores them, and writes the files people get. A short clip melts into its own first frame, so it can go round."""
     starts = [sum(n for _, n in clips[:i]) / FPS for i in range(len(clips))]
     long = sum(n for _, n in clips) / FPS
     listed, sound = clips[0][0].with_name("list.txt"), clips[0][0].with_name("sound.wav")
     listed.write_text("".join(f"file '{path}'\n" for path, _ in clips))
-    score(long, *heard(shape, folder, starts), sound)
-    name = f"kuwai-launch-{'16x9' if shape == 'wide' else '9x16'}"
-    joined = ("-f", "concat", "-safe", "0", "-i", listed)
-    voice = ("-map", "0:v", "-map", "1:a", "-c:a", "aac", "-b:a", "256k")
-    run(*joined, "-i", sound, *BT709, "-c:v", "libx264", "-preset", "slow", "-crf", "15", *voice, out / f"{name}.mp4")
-    run("-i", out / f"{name}.mp4", "-c", "copy", "-an", "-movflags", "+faststart", out / f"{name}-silent.mp4")
-    if shape == "wide":
-        rate = f"{int(WEB_BYTES * 8 / long / 1000) - 140}k"
-        for step, more in ((1, ("-an", "-f", "null", "-")), (2, ("-map", "0:v", "-map", "1:a", "-c:a", "aac", "-b:a", "128k", out / "kuwai-launch-web.mp4"))):
-            run(*joined, "-i", sound, *BT709, "-c:v", "libx264", "-preset", "slow", "-b:v", rate, "-pass", str(step), "-passlogfile", listed.with_name("web"), *more)
-    for film in sorted(out.glob("kuwai-launch-*.mp4")):
-        if ("9x16" in film.name) == (shape == "tall"):
-            run("-ss", str(starts[0] + 1.75), "-i", film, "-frames:v", "1", "-q:v", "2", film.with_name(film.stem + "-poster.jpg"))
-    return dict(seconds=round(long, 2), cuts=[round(s, 2) for s in starts[1:]])
+    score(long, *heard(entries(name, shape), shape, folder, starts), sound)
+    stem = out / f"kuwai-{'film' if name == 'film' else 'clip-' + name}-{SHAPE[shape]}"
+    joined = ("-f", "concat", "-safe", "0", "-i", listed, "-i", sound)
+    melt = (f"[2:v]trim=end_frame=1,loop=loop=60:size=1,setpts=N/{FPS}/TB,format=yuva444p,fade=in:st=0:d=0.45:alpha=1,setpts=PTS+{long - 0.5:.4f}/TB[first];"
+            f"[0:v][first]overlay=eof_action=pass:format=yuv444,{YUV}[v]")
+    look = (*joined, "-vf", YUV, "-map", "0:v") if name == "film" else (*joined, "-i", clips[0][0], "-filter_complex", melt, "-map", "[v]")
+    run(*look, "-map", "1:a", "-t", f"{long:.4f}", *BT709, "-c:v", "libx264", "-preset", "slow", "-crf", "15" if name == "film" else "17", "-c:a", "aac", "-b:a", "256k", f"{stem}.mp4")
+    run("-i", f"{stem}.mp4", "-c", "copy", "-an", "-movflags", "+faststart", f"{stem}-silent.mp4")
+    run("-ss", str(POSTER), "-i", f"{stem}.mp4", "-frames:v", "1", "-q:v", "2", f"{stem}-poster.jpg")
+    if name == "film":
+        web(f"{stem}.mp4", Path(f"{stem}-web.mp4"), shape, long, WEB_BYTES[shape])
+    return dict(name=name, shape=shape, seconds=round(long, 2), cuts=[round(s, 2) for s in starts[1:]])
 
 
-def sheet(film, out, across=6, wide=480):
-    """One frame for every second."""
+def sheet(film, out, every=0.5, across=8, wide=400):
+    """One frame for every half second."""
     long = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", film], capture_output=True, text=True, check=True).stdout)
-    run("-i", film, "-vf", f"select='gte(t,prev_selected_t+1)+isnan(prev_selected_t)',scale={wide}:-2,tile={across}x{-(-int(long + 1) // across)}:padding=6",
+    run("-i", film, "-vf", f"select='gte(t,prev_selected_t+{every})+isnan(prev_selected_t)',scale={wide}:-2,tile={across}x{-(-int(long / every + 1) // across)}:padding=6",
         "-fps_mode", "passthrough", "-frames:v", "1", out)
 
 
@@ -97,11 +101,11 @@ def main():
     parser.add_argument("--draft", action="store_true", help="small takes in real time, to try a story out")
     parser.add_argument("--shoot", action="store_true", help="only record")
     parser.add_argument("--edit", action="store_true", help="only cut what is already recorded")
-    parser.add_argument("--clips", type=int, nargs="+", metavar="N", help="with --edit: render only these again, the first is 0")
+    parser.add_argument("--make", nargs="+", default=["film"], choices=["film", *CLIPS], metavar="WHAT", help="the film, or short clips: " + ", ".join(CLIPS))
+    parser.add_argument("--parts", type=int, nargs="+", metavar="N", help="with --edit: render only these parts again, the first is 0")
     parser.add_argument("--slower", type=float, default=1, metavar="TIMES", help="give a busy machine more time for each frame")
     parser.add_argument("--out", type=Path, default=Path("/var/tmp/kw-next/film"))
     args = parser.parse_args()
-    stage.WALLS = PICTURES
     folder = args.out / ("draft" if args.draft else "takes")
     folder.mkdir(parents=True, exist_ok=True)
     shapes = [args.shape] if args.shape else list(FILM)
@@ -111,10 +115,12 @@ def main():
             got = shoot(name, shape, view, folder, args.draft, args.slower)
             print(name, shape, view, got["took"], "s;", got["drawn"], "frames;", got["marks"], flush=True)
     if not args.shoot:
-        for shape in shapes:
-            print(shape, json.dumps(finish(shape, folder, edit(shape, folder, SIZE[shape], args.clips), args.out)), flush=True)
-        if "wide" in shapes:
-            sheet(args.out / "kuwai-launch-16x9.mp4", args.out / "sheet.png")
+        for name in args.make:
+            for shape in shapes:
+                size = SIZE[shape] if not args.draft else tuple(n // 2 for n in SIZE[shape])
+                print(json.dumps(finish(name, shape, folder, edit(name, shape, folder, size, args.parts), args.out)), flush=True)
+                made = f"kuwai-{'film' if name == 'film' else 'clip-' + name}-{SHAPE[shape]}"
+                sheet(args.out / f"{made}.mp4", args.out / f"{made}-sheet.jpg", across=8 if shape == "wide" else 12, wide=400 if shape == "wide" else 220)
     return 0
 
 

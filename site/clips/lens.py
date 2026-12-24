@@ -54,6 +54,14 @@ def sample(picture, x, y, step, size, edge=True):
     return out
 
 
+def framed(picture, x, y, step, size):
+    """The same look for a whole frame of a take, on PIL's own Catmull-Rom, which is many times faster."""
+    tall, wide = picture.shape[:2]
+    box = max(0, x), max(0, y), min(wide, x + size[0] * step), min(tall, y + size[1] * step)
+    whole = Image.frombuffer("RGB", (wide, tall), picture, "raw", "RGB", 0, 1)
+    return np.asarray(whole.resize(size, Image.BICUBIC, box=box), np.float32).copy()
+
+
 class Camera:
     """Critically damped springs towards each target in turn, so it leaves with intent and never stops dead. It has half a second to get going before the cut."""
 
@@ -139,23 +147,24 @@ def settle(t, over=0.55):
 class Sprite:
     """A picture laid into the desktop's coordinates: its corner, its width, how solid it is and where it moves from."""
 
-    def __init__(self, image, x, y, wide, start=-1e9, end=1e9, rise=0.0, over=0.55, inked=False, line=None):
+    def __init__(self, image, x, y, wide, start=-1e9, end=1e9, rise=0.0, over=0.55, inked=False, line=None, pinned=None):
         room = np.asarray(image.convert("RGBA"), np.float32) / 255
         self.x, self.y, self.wide, self.start, self.end, self.rise, self.over = x, y, wide, start, end, rise, over
-        self.inked, self.line = inked, line
+        self.inked, self.line, self.pinned = inked, line, pinned
         self.pixels = room[..., 3:] if inked else np.concatenate([room[..., :3] * room[..., 3:], room[..., 3:]], 2)
         self.unit = wide / image.width
 
     def lay(self, frame, view, now):
         if now < self.start or now >= self.end + 0.2:
             return
+        view = (0, 0, self.pinned) if self.pinned else view
         inn = settle(now - self.start, self.over)
         out = 1 - min(1, max(0, (now - self.end) / 0.2))
         self.put(frame, view, self.x, self.y + self.rise * (1 - inn), min(1, inn * (1.4 if self.inked else 5)) * out if self.start > -1e8 else out)
 
     def ground(self, frame, view):
         """How bright the picture is where this word will stand."""
-        left, top, wide = view
+        left, top, wide = (0, 0, self.pinned) if self.pinned else view
         zoom = frame.shape[1] / wide
         a, b = max(0, int((self.x - left) * zoom)), max(0, int((self.y - top) * zoom))
         part = frame[b:b + max(1, int(self.pixels.shape[0] * self.unit * zoom)):8, a:a + max(1, int(self.wide * zoom)):8]
@@ -183,7 +192,7 @@ class Sprite:
             under += np.clip(got[..., :3], 0, 1) * 255 * alpha
 
 
-def words(line, x, y, size, start, end, weight="SemiBold", tight=-0.035, anchor="l", stagger=0.05, sharp=4):
+def words(line, x, y, size, start, end, weight="SemiBold", tight=-0.035, anchor="l", stagger=0.05, sharp=4, pinned=None):
     """A line of type, one sprite per word, so it arrives in the order you read it."""
     font = type_of(weight, round(size * sharp))
     track, made, shared = size * sharp * tight, [], {}
@@ -199,9 +208,18 @@ def words(line, x, y, size, start, end, weight="SemiBold", tight=-0.035, anchor=
         for i, letter in enumerate(word):
             at = font.getlength(word[:i + 1]) - font.getlength(letter) + track * i
             draw.text((pad + at, size * sharp), letter, font=font, fill="white", anchor="ls")
-        made.append(Sprite(room, begin + (ahead - pad) / sharp, y - size, long / sharp, start + n * stagger, end, rise=size * 0.32, inked=True, line=shared))
+        made.append(Sprite(room, begin + (ahead - pad) / sharp, y - size, long / sharp, start + n * stagger, end, rise=size * 0.32, inked=True, line=shared, pinned=pinned))
         done += word + " "
     return made
+
+
+def shade(frame, clip, now):
+    """The picture gets quieter under the words, and only while they are there."""
+    deep = max((settle(now - start, 0.8) * (1 - min(1, max(0, (now - end) / 0.25))) for start, end in clip["shade"]), default=0)
+    if deep > 0:
+        tall, (top, most) = frame.shape[0], clip["shadow"]
+        fall = np.clip((np.arange(tall) / tall - top) / (1 - top), 0, 1)
+        frame *= (1 - most * deep * (fall * fall * (3 - 2 * fall)) ** 0.7).astype(np.float32)[:, None, None]
 
 
 def choose_ink(sprites, frame, view):
@@ -211,7 +229,7 @@ def choose_ink(sprites, frame, view):
         if sprite.inked and (seen := sprite.ground(frame, view)) is not None:
             lines.setdefault(id(sprite.line), (sprite.line, []))[1].append(seen)
     for line, seen in lines.values():
-        want = 1.0 if sum(seen) / len(seen) > 0.34 else 0.0
+        want = 1.0 if not any(s.pinned for s in sprites) and sum(seen) / len(seen) > 0.34 else 0.0
         line["ink"] = line["ink"] + (want - line["ink"]) * 0.3 if "ink" in line else want
     for sprite in sprites:
         if sprite.inked:
@@ -232,11 +250,13 @@ def render(clip, out, size):
         frames = []
         for take in takes:
             step = view[2] * take.scale / wide
-            frames.append(sample(take.picture(now), view[0] * take.scale, view[1] * take.scale, step, size))
+            frames.append(framed(take.picture(now), view[0] * take.scale, view[1] * take.scale, step, size))
         if "still" in clip:
             step = view[2] * clip["still"].shape[1] / clip["world"][0] / wide
-            frames.append(sample(clip["still"], view[0] / view[2] * wide * step, view[1] / view[2] * wide * step, step, size))
+            frames.append(framed(clip["still"], view[0] / view[2] * wide * step, view[1] / view[2] * wide * step, step, size))
         frame = clip["mix"](frames, view, now) if clip.get("mix") else frames[0]
+        if clip.get("shade"):
+            shade(frame, clip, now)
         choose_ink(clip.get("sprites", ()), frame, view)
         for sprite in clip.get("sprites", ()):
             sprite.lay(frame, view, now)

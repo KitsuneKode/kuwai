@@ -13,6 +13,7 @@ from stage import ROOT
 SHOTS = {}
 SCALE = {"fox": {"wide": 6, "tall": 6}, "macro": {"wide": 5, "tall": 4}, "wide": {"wide": 3, "tall": 3}}
 THEMES = Path(os.environ.get("KUWAI_FILM_THEMES", "/home/kitsunekode/Depot2/kuwai-film/pictures"))
+OWN = ROOT / "shell/assets/wallpapers"
 PACKS = {"deep-field": "01-cosmic-cliffs", "earthlight": "11-sunrise-aurora-europe"}
 READ, GONE = f"{DIM}●{OFF}", f"{GREEN}✓{OFF}"
 KITTY = ("font_family Geist Mono\nwindow_padding_width 22\ncursor_blink_interval 0\nconfirm_os_window_close 0\n"
@@ -20,7 +21,7 @@ KITTY = ("font_family Geist Mono\nwindow_padding_width 22\ncursor_blink_interval
 AGENTS = {"web": ("claude", "Faster sign-in"), "app": ("codex", "Search on phones"), "docs": ("gemini", "Billing guide")}
 
 
-def shot(hour, close="wide", shapes=("wide", "tall"), views=("own",), look="fog", day=0, slow=8):
+def shot(hour, close="wide", shapes=("wide", "tall"), views=("own",), look="water-eaves-light", day=0, slow=8):
     def keep(act):
         SHOTS[act.__name__.replace("_", "-")] = {"act": act, "hour": hour, "close": close, "shapes": shapes,
                                                     "views": views, "look": look, "day": day, "slow": slow}
@@ -110,11 +111,11 @@ VIM = ("vim.o.termguicolors=true vim.o.number=true vim.o.laststatus=0 vim.o.cmdh
        "vim.opt.fillchars={eob=' '} vim.opt.shortmess:append('I')\n")
 
 
-def dress(s, look="fog"):
-    """The desktop before the camera starts: kuwai's own picture in the fog, or one of its themes."""
+def dress(s, look="water-eaves-light"):
+    """The desktop before the camera starts: one of kuwai's own pictures, or one of its themes."""
     s.sample_news()
-    for part in ("light", "dark"):
-        shutil.copy(stage.WALLS / f"03-water-eaves-{part}.webp", s.home / f"eaves-{part}.webp")
+    if look not in PACKS:
+        shutil.copy(OWN / f"{look}.webp", s.home / "own.webp")
     for theme, name in PACKS.items():
         folder = s.home / ".local/state/kuwai/wallpapers" / theme
         folder.mkdir(parents=True, exist_ok=True)
@@ -125,7 +126,7 @@ def dress(s, look="fog"):
     (s.home / "session.ts").write_text(CODE)
     s.jail("awww-daemon", "--format", "xrgb")
     s.wait(0.6)
-    first = f"kuwai look theme {look}" if look in PACKS else "kuwai look set-wallpaper /home/sbx/eaves-light.webp; kuwai appearance dark"
+    first = f"kuwai look theme {look}" if look in PACKS else "kuwai look set-wallpaper /home/sbx/own.webp; kuwai appearance dark"
     say(s, f"{first}; kuwai look app kitty on; kuwai look app neovim on; kuwai set notchFox lively; kuwai notifs clear", 90)
     conf = s.home / ".config/kitty/kitty.conf"
     conf.write_text(KITTY + conf.read_text())
@@ -224,9 +225,9 @@ def ask(s):
 def desk(s):
     """The work of the day: the code, what the tests say, a note."""
     if tall(s):
-        editor(s, (40, 420, 640, 330), 14)
-        page(s, "tests", "chart", "", (40, 780, 310, 300), 14)
-        page(s, "notes", "still", LIST, (370, 780, 310, 300), 14)
+        editor(s, (40, 130, 640, 330), 14)
+        page(s, "tests", "chart", "", (40, 490, 310, 230), 10)
+        page(s, "notes", "still", LIST, (370, 490, 310, 230), 13)
     else:
         editor(s, (60, 120, 640, 460), 14)
         page(s, "tests", "chart", "", (730, 120, 490, 250), 16)
@@ -268,7 +269,7 @@ def second(s):
 @shot("11:15:20", close="macro", look="deep-field")
 def call(s):
     caller(s.home / "mira.png")
-    editor(s, (70, 150, 640, 420) if not tall(s) else (40, 300, 460, 420), 13)
+    editor(s, (70, 150, 640, 420) if not tall(s) else (40, 180, 460, 380), 11 if tall(s) else 14)
     s.glide(s.w * 0.60, s.h * 0.80, 60)
     s.wait(3)
     s.roll()
@@ -302,9 +303,9 @@ def back(s):
     s.wait(3.5)
 
 
-@shot("14:05:10", look="deep-field")
+@shot("14:05:10", look="paper-fold-light")
 def undo(s):
-    editor(s, (60, 120, 640, 460), 14)
+    editor(s, (40, 130, 640, 460) if tall(s) else (60, 120, 640, 460), 14)
     away(s)
     s.wait(2)
     s.key("SUPER+CTRL+SHIFT+U")
@@ -318,10 +319,9 @@ def undo(s):
     s.wait(4.5)
 
 
-@shot("15:12:10", look="deep-field")
+@shot("15:12:10", look="paper-fold-light")
 def slow(s):
-    s.only_apps()
-    editor(s, (60, 120, 640, 460), 14)
+    editor(s, (40, 130, 640, 460) if tall(s) else (60, 120, 640, 460), 14)
     away(s)
     s.wait(2)
     s.roll()
@@ -366,12 +366,12 @@ def game(s):
     s.wait(1.4)
 
 
-@shot("16:20:20", slow=10, look="deep-field")
+@shot("16:20:20", slow=10, look="paper-fold-light")
 def phone(s):
     s.home_network()
     sign_in(s.home / "Sign in.png")
     s.jail("env", "GDK_BACKEND=wayland", "python3", s.here / "picture.py", "/home/sbx/Sign in.png", "215", window=True)
-    at = (90, 620) if tall(s) else (120, 190)
+    at = (90, 330) if tall(s) else (120, 190)
     place(s, "Sign in", *at, 215, 441)
     if not tall(s):
         session(s, "app", [f"{READ} Edit people.tsx   {GREEN}+18{OFF} {RED}-4{OFF}", f"{READ} Edit results.tsx  {GREEN}+7{OFF} {RED}-3{OFF}"], (690, 300, 520, 330), 17)
@@ -410,13 +410,13 @@ CHAT = f"{BOLD}Alex{OFF}\n\nDinner at eight?\n\n{DIM}You{OFF}\nYes! Don’t tell
 PLAN = f"{BOLD}Plan for spring{OFF}\n\n1  Ship the new sign-in\n2  Search on phones\n3  A better billing guide\n"
 
 
-@shot("17:10:12", views=("own", "theirs"), look="deep-field")
+@shot("17:10:12", views=("own", "theirs"), look="paper-fold-light")
 def sharing(s):
-    window(s, "Plan", (50, 200, 620, 400) if tall(s) else (56, 96, 630, 496), 22, "still", PLAN)
+    window(s, "Plan", (50, 110, 620, 300) if tall(s) else (56, 96, 630, 496), 22, "still", PLAN)
     page = s.home / "chat.txt"
     page.write_text(CHAT)
     s.jail("kitty", "--class", "Signal", "--title", "Signal", "-o", "font_size=22", "python3", s.here / "pane.py", "still", "/home/sbx/chat.txt", window=True)
-    place(s, "Signal", *((50, 660, 620, 460) if tall(s) else (726, 96, 500, 496)))
+    place(s, "Signal", *((50, 440, 620, 300) if tall(s) else (726, 96, 500, 496)))
     team(s)
     s.glide(s.w * 0.5, s.h * 0.97, 60)
     s.jail("sh", "-c", "kitty --class hyprland-share-picker sh -c 'sleep 1.2' >/dev/null 2>&1 &")
@@ -430,7 +430,7 @@ def sharing(s):
     s.hold_until(5.5)
 
 
-@shot("23:12:20", look="earthlight", slow=14)
+@shot("23:12:20", look="moon-reeds-dark", slow=14)
 def night(s):
     s.any_password()
     desk(s)
@@ -447,7 +447,7 @@ def night(s):
 @shot("9:41:06", close="fox", day=1)
 def nine(s):
     big(s)
-    s.glide(2, s.h * 0.75, 60)
+    s.glide(s.w - 2, s.h - 2, 60)
     s.wait(3)
     s.roll()
     s.wait(0.25)
@@ -456,8 +456,12 @@ def nine(s):
     s.wait(2.6)
     s.ipc("test", "fox", "rest")
     s.mark("rest")
-    s.wait(1.6)
+    s.wait(1.1)
+    s.glide(s.w / 2 - 200, 116, 520)
+    s.wait(0.5)
     s.mark("wind")
-    s.order(do="glide", **{"from": s.at}, to=(s.w - 2, s.h * 0.30), ms=330, w=s.w, h=s.h, bow=20)
-    s.at = (s.w - 2, s.h * 0.30)
-    s.wait(3.4)
+    for x, ms in ((s.w / 2 + 190, 300), (s.w / 2 - 170, 330)):
+        s.glide(x, 122, ms)
+        s.wait(0.12)
+    s.glide(s.w / 2 - 190, 134, 500)
+    s.wait(2.8)

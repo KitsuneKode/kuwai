@@ -123,6 +123,7 @@ class Stage:
         if parts:
             self.clock.make(parts)
         while True:
+            threading.Thread(target=self.only_apps, daemon=True).start()
             reply = self.cli("start", "--worktree", ROOT, "--id", self.id, "--film", "--monitors", monitor, *(["--slow", parts] if parts else []),
                              "--ttl", "20m", "--hard-ttl", "40m", timeout=90, check=False)
             if reply.get("ok"):
@@ -284,13 +285,19 @@ class Stage:
             (shims / name).write_text(f"#!/bin/sh\n{script}\n")
             (shims / name).chmod(0o755)
 
-    def only_apps(self, *keep):
-        """The launcher lists sample apps, not what this machine has installed."""
-        mine = self.home / ".local/share/applications"
+    def only_apps(self, *keep, patience=20):
+        """The launcher lists sample apps, not what this machine has installed. It reads them once, as it starts."""
+        home = Path(f"/run/user/{os.getuid()}/ksb/{self.id}.d/home")
+        end = time.monotonic() + patience
+        while not (home / ".config").exists() and time.monotonic() < end:
+            time.sleep(0.01)
+        mine = home / ".local/share/applications"
         mine.mkdir(parents=True, exist_ok=True)
         for entry in Path("/usr/share/applications").rglob("*.desktop"):
-            if entry.stem not in keep:
-                name = str(entry.relative_to("/usr/share/applications")).replace("/", "-")
+            name = str(entry.relative_to("/usr/share/applications")).replace("/", "-")
+            if entry.stem in keep:
+                (mine / name).unlink(missing_ok=True)
+            else:
                 (mine / name).write_text("[Desktop Entry]\nType=Application\nName=Hidden\nExec=true\nNoDisplay=true\n")
 
     def report(self, target, fn):
