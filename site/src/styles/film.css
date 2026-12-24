@@ -1,0 +1,13 @@
+.film { --shape: 16 / 9; width: min(1280px, 100vw - 2rem, (100svh - 9rem) * 16 / 9); max-width: none; max-height: none; margin: auto; padding: 0; border: 0; background: none; color: #fff; overflow: visible; opacity: 0; transition: opacity var(--dur-exit) var(--ease-out), transform var(--dur-exit) var(--ease-out), overlay var(--dur-exit), display var(--dur-exit); transition-behavior: allow-discrete; }
+.film[data-upright] { --shape: 9 / 16; width: min(100vw - 2rem, (100svh - 11rem) * 9 / 16); }
+.film video { display: block; width: 100%; aspect-ratio: var(--shape); border-radius: 14px; background: #000; box-shadow: 0 40px 120px -30px #000; }
+.film p { max-width: 64ch; margin-top: 14px; font-size: var(--text-sm); line-height: 1.45; color: rgba(255, 255, 255, .8); }
+.film[data-upright] p span { display: none; }
+.film:focus-visible { outline: none; }
+.film .leave { position: relative; top: auto; right: auto; display: block; margin: 0 0 12px auto; }
+.film::backdrop { background: rgba(5, 5, 7, 0); transition: background-color var(--dur-exit) ease, overlay var(--dur-exit), display var(--dur-exit); transition-behavior: allow-discrete; }
+.film[open] { opacity: 1; transition-duration: 220ms; }
+.film[open]::backdrop { background: rgba(5, 5, 7, .95); transition-duration: 220ms; }
+@media (prefers-reduced-motion: no-preference) { .film { transform: scale(.97); } .film[open] { transform: none; } }
+@starting-style { .film[open] { opacity: 0; } .film[open]::backdrop { background: rgba(5, 5, 7, 0); } }
+@media (prefers-reduced-motion: no-preference) { @starting-style { .film[open] { transform: scale(.96); } } }

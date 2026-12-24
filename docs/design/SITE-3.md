@@ -77,6 +77,12 @@ Dark, Light and Time of day are in the notch's controls and are remembered. A vi
 
 - **Windows, lamp and lock scenes** from the first draft are in commit `0e2c50b7`. The order above left no room for them.
 
+## The film
+
+"Watch the film" opens it in place, and `/#film` opens it from a link. It loads only then: 7.7 MB, or 4.7 MB as a tall cut for a phone held upright. Without scripts the button is a plain link to the file. `python3 site/clips/launch.py` makes the film again, and the two pictures of a shared screen come from its `sharing` shot.
+
+The line under the film says what is staged: the phone is drawn, and the other computer is a second system on the same machine.
+
 ## Making things again
 
 - Share pictures: `PLAYWRIGHT=… CHROMIUM=… bun site/cards.mjs` takes them from the real page.
