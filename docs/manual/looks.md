@@ -34,6 +34,10 @@ kuwai look app kitty off      # one app stops following
 kuwai look undo-apps          # take back every line and file
 ```
 
+## kuwai's own pictures
+
+**Water eaves**, **Moon reeds** and **Paper fold** come with kuwai, each for night and for day. They are in *Themes › Wallpapers*, in every theme. To change between the two at sunrise and sunset, turn on **Day/night** and choose one with **Set day** and the other with **Set night**.
+
 ## Shipped themes
 
 kuwai offers 3 verified, digest-pinned dark themes by default under `themes/`. **No third-party wallpaper images are shipped in the repository.** Each default theme lists SHA-pinned Wikimedia Commons URLs, licences, authors and source pages in `themes/<slug>/wallpapers.tsv` with full attributions in `themes/<slug>/CREDITS.txt`. Applying a theme downloads its first wallpaper on first use (verifying its digest before writing it), and **Get more** in Themes → Wallpapers downloads the full set.

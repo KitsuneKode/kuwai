@@ -6,7 +6,8 @@ Take a line out in the commit that finishes it. Add a line only for something so
 
 ## Being built
 
-- **Four pictures of our own**, each dark and light. All eight are made; they come in once the owner has seen them.
+- **An assistant on the agent you already have**: ChatGPT through Codex, or opencode, next to the private one on your computer.
+- **The second film**, with the fox, and a short clip for each feature.
 
 ## Next, most useful first
 

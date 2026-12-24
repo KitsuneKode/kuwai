@@ -98,7 +98,6 @@ Wikimedia throttles anonymous clients: fetch one file at a time, under a named u
 ## Open work
 
 1. **A drawn screensaver** in the glass language, to replace Dusk's clip-art.
-2. **Signature images**: a "night glass" still set rendered from kuwai's own shaders, owned and
-   licensed by the project, and one slow seamless loop in the accent.
+2. **One slow seamless loop** in the accent, to go with our own stills (`shell/assets/wallpapers/`).
 3. **A licensed illustrated theme** (Pepper&Carrot, Blender films).
 4. **One-event theme change**: the WallFx reveal, the accent blend and the border land together.

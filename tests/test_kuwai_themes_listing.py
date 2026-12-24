@@ -44,6 +44,7 @@ def load(tmp_path, monkeypatch):
     def no_thumbs(*a, **k):
         raise AssertionError("made a thumbnail that already exists")
     monkeypatch.setattr(m, "connected_screen_walls", lambda *args, **kwargs: ([], {}))
+    monkeypatch.setattr(m, "installed_walls", lambda root: [])
     monkeypatch.setattr(m, "can_make_thumbs", lambda: True)
     monkeypatch.setattr(m.subprocess, "run", no_thumbs)
     monkeypatch.setattr(m.subprocess, "Popen", no_thumbs)
@@ -196,3 +197,12 @@ def test_daynight_hands_the_pair_to_kuwai_look(tmp_path, monkeypatch):
     assert m.main(["daynight", "night", walls["Alpha"][0], "--output", "DP-3"]) == 0
     assert calls[0][1:] == ["set-day-night", "night", walls["Alpha"][0], "--output", "DP-3"]
     assert m.main(["daynight", "dusk", walls["Alpha"][0]]) == 2
+
+
+def test_our_own_pictures_say_which_is_for_day_and_night(tmp_path, monkeypatch):
+    m, home, walls = load(tmp_path, monkeypatch)
+    own = [{"path": walls[theme][0], "name": f"Paper fold, {phase}", "pack": "kuwai", "variant": phase}
+           for theme, phase in (("beta", "night"), ("Gamma", "day"))]
+    monkeypatch.setattr(m, "installed_walls", lambda root: own)
+    listed = {w["name"]: w["variant"] for w in m.listing()["wallpapers"]}
+    assert listed["Paper fold, night"] == "night" and listed["Paper fold, day"] == "day"
