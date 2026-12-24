@@ -69,6 +69,11 @@ is listed here.
   from a terminal with an agent or from T3 Code? The island says where to paste it,
   and when that agent doesn't have the skill.
 
+### Install a coding agent
+- **Settings → Agents & Assistant** lists the agents you don't have, folded into one
+  row. **Install…** shows the maker's own command, and runs it in a terminal after
+  you say yes. `kuwai agents install NAME` does the same.
+
 ## 0.4.0 — 2026-12-24
 
 Work on your other computers without losing your place, share your screen

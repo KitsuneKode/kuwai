@@ -18,7 +18,6 @@ Take a line out in the commit that finishes it. Add a line only for something so
 | A card for calls | Calls arrive as ordinary notifications | Answer and decline, and who is calling | M |
 | Try kuwai without installing | The website and `kuwai demo` | An image for a USB stick or a virtual machine | L |
 | Gamescope and a better Game Bar | `kuwai game`, Game Bar, 30-second clip | Scaling and HDR through gamescope, a controller, sound in clips, the moment that just passed | M |
-| Install a coding agent | kuwai connects and updates the ones you have | A row for one you don't have | S |
 | Reply to all | Reply goes to the sender | Everyone in the conversation, and a word about attachments | S |
 | Subtitles on every film site | CC works where the page has a switch: YouTube in Chrome, and in Zen while accessibility is on | Sites with a subtitles menu (Netflix, Prime Video), and Zen with accessibility off. Both need an extension or a slower browser | M |
 | The graphics card that stays on | kuwai keeps the card it started with until you log out | Say so after unplugging, with what it costs | S |

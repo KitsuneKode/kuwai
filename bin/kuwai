@@ -56,6 +56,7 @@ command goes to the shell half, bin/kuwai-ctl (channel, promote, bar, notifs, ti
   kuwai sandbox [start|list|status|input|selftest|scenario|capture|ipc|hypr|logs|stop|doctor]  ephemeral headless Hyprland + shell sandbox
   kuwai desktop [list|view|stop|start|screenshot|run|input]   private desktops for agents; they run on while your screen is locked
   kuwai agents [connect|disconnect NAME]   which coding agents tell the island what they do, in any terminal
+  kuwai agents install [NAME]     get a coding agent you don't have, with its maker's own command
   kuwai agents run NAME [ARGS]    start an agent that has no hooks; the island says when it ends
   kuwai update install-helper     one password per update from then on (see kuwai update --help)
   kuwai update undo               take the last system update back, after you read what changes
@@ -987,6 +988,7 @@ case ${1:-info} in
     agent|agents)
         shift
         if [ "${1:-}" = run ] && [ "$#" -ge 2 ]; then exec "$HERE/kuwai-agent-hook" "$@"; fi
+        if [ "${1:-}" = install ]; then shift; exec "$HERE/kuwai-agent-install" "$@"; fi
         exec python3 -I "$HERE/../lib/kuwai_agent_hooks.py" "$@" ;;
     batch) shift; exec "$HERE/kuwai-batch" "$@" ;;
     sound)
