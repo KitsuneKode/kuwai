@@ -2,7 +2,6 @@ local WINDOW = 2
 local SLOTS = {
 	overview = { ttl = 15, previews = true, shell = true },
 	switcher = { ttl = 15, previews = true, shell = true },
-	shell = { ttl = 15, shell = true },
 	shot = { ttl = 4, once = true },
 	scroll = { ttl = 60 },
 	pick = { ttl = 2, once = true },
@@ -168,7 +167,7 @@ return function(K)
 	end
 
 	function kuwai.capture_hold(on, source, seconds)
-		local tag = type(source) == "string" and source or "shell"
+		local tag = type(source) == "string" and source or "shot"
 		local kind = SLOTS[tag]
 		if not kind then
 			return hl.dsp.no_op()
@@ -287,7 +286,7 @@ return function(K)
 		if active then
 			if held(kind == WINDOW) then
 				own[kind] = (own[kind] or 0) + 1
-				if kind ~= WINDOW and not slots.shell and not slots.scroll then
+				if kind ~= WINDOW and not slots.scroll then
 					after(1, function()
 						if (own[kind] or 0) > 0 then
 							slots.shot, slots.pick = nil, nil

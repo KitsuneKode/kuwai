@@ -101,3 +101,14 @@ test("a delayed unmute cannot clear a newer share or an unknown state", () => {
     expect(ipc.notifs.dndMute).toBe(sharing !== "0");
   }
 });
+
+test("a share through the portal is known by the name its picture stream really has", () => {
+  const idle = src("services/Idle.qml");
+  const sharing = nodes => new Function("PwState", "return " + prop(idle, "sharing"))({ nodes });
+  expect(sharing([{ name: "xdg-desktop-portal-hyprland" }])).toBe(true);
+  expect(sharing([{ name: "xdph-streaming-440653" }])).toBe(true);
+  expect(sharing([null, {}, { name: "alsa_output.pci" }, { name: "python3.14" }])).toBe(false);
+  const said = idle.match(/readonly property string shareSaid: (.*)/)[1];
+  const say = (settled, on) => new Function("PwState", "sharing", "return " + said)({ settled }, on);
+  expect([say(false, false), say(false, true), say(true, false), say(true, true)]).toEqual(["", "", "false", "true"]);
+});

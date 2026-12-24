@@ -214,7 +214,7 @@ def start_portal():
 def restart_shell():
     subprocess.run(["pkill", "-x", "qs"])
     wait_for(lambda: subprocess.run(["pgrep", "-x", "qs"], capture_output=True).returncode != 0, 4)
-    shell = subprocess.Popen(["qs", "-p", SHELL], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    shell = subprocess.Popen(["qs", "-p", SHELL], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     Path("/run/k/kuwai/shell.pid").write_text(f"{shell.pid}\n")
 
 
@@ -273,7 +273,23 @@ def ev(lua):
 
 
 def ipc(*args):
-    return run("qs", "ipc", "-p", SHELL, "call", *args)
+    try:
+        return run("qs", "ipc", "-p", SHELL, "call", *args).stdout
+    except subprocess.TimeoutExpired:
+        return ""
+
+
+def shell_ready():
+    return '"open"' in ipc("overview", "state")
+
+
+def mission_control(on):
+    if on:
+        ev('hl.dispatch(hl.dsp.global("kuwai:overview"))')
+    else:
+        run("wtype", "-k", "Escape")
+    if not wait_for(lambda: json.loads(ipc("overview", "state") or "{}").get("open") is on, 5):
+        raise SystemExit(f"Mission Control did not {'open' if on else 'close'}")
 
 
 def tty(cls, shade):
@@ -338,10 +354,11 @@ class Desk:
         elif action == "restart":
             restart_shell()
             self.do("chat")
+            wait_for(shell_ready, 30)
         elif action == "overview":
-            ev('hl.dispatch(hl.dsp.global("kuwai:overview"))')
+            mission_control(True)
             time.sleep(0.8)
-            ev('hl.dispatch(hl.dsp.global("kuwai:overview"))')
+            mission_control(False)
         elif action == "shot":
             run(str(Path(SHELL).parent / "bin/kuwai-uncover"), "grim", "-s", "0.2", "/run/k/shot.png")
         elif action == "close":
@@ -381,11 +398,11 @@ def checks(watch, name):
     said = {}
     said["idle: my screenshot shows it"] = picture(True)
     time.sleep(1.2)
-    ev('hl.dispatch(hl.dsp.global("kuwai:overview"))')
+    mission_control(True)
     time.sleep(1.2)
     said["idle: Mission Control previews show it"] = picture(True)
     shutil.copy("/run/k/probe-shot.ppm", watch.out / "previews.ppm")
-    ev('hl.dispatch(hl.dsp.global("kuwai:overview"))')
+    mission_control(False)
     time.sleep(1.2)
     said["idle: any other capture hides it"] = not picture(False)
     said["idle: sharing=0"] = sharing() == "0"

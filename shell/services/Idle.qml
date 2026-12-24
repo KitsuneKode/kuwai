@@ -104,7 +104,7 @@ Singleton {
         }
     }
     readonly property bool inCall: Activities.micHoldsIdle || Activities.camInUse
-    readonly property bool sharing: PwState.nodes.some(n => n && /^xdph/.test(String(n.name || "")))
+    readonly property bool sharing: PwState.nodes.some(n => n && /^(xdph|xdg-desktop-portal-hyprland$)/.test(String(n.name || "")))
     readonly property string shareSaid: !PwState.settled ? "" : sharing ? "true" : "false"
     onShareSaidChanged: if (shareSaid !== "") Hyprland.dispatch("kuwai.share_stream(" + shareSaid + ", " + Quickshell.processId + ")")
     readonly property bool watching: inCall || sharing || stWatching !== ""

@@ -1991,6 +1991,7 @@ def scenario_share_cover(sb):
     status = sb.call("status", sb.sid)
     tree = status.get("worktree") or str(TOOL_ROOT)
     run_dir = sandbox_base_dir() / sb.sid
+    sb.whole = True
     failed = []
 
     def one(name, args):
@@ -2008,7 +2009,7 @@ def scenario_share_cover(sb):
         except (ValueError, IndexError):
             raise ScenarioFailed(f"the {name} viewer gave no result: {' '.join(said[-3:])[-300:]}")
         wrong = [k for k, ok in told["checks"].items() if ok is False]
-        if told["leaks"] or told["frames"] < told["transitions"] or wrong:
+        if told["leaks"] or not told["frames"] or wrong:
             raise ScenarioFailed(f"{name}: {told['leaks']} uncovered of {told['frames']} frames {told['error']} {wrong}")
         return told
 

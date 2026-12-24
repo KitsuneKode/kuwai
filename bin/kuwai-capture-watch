@@ -18,5 +18,5 @@ if ! watching >/dev/null; then
 fi
 say seen
 flock -n 9 || exit 0
-while watching >/dev/null; do sleep 1 9>&-; done
+while watching >/dev/null || { sleep 1 9>&-; watching >/dev/null; }; do sleep 1 9>&-; done
 say gone

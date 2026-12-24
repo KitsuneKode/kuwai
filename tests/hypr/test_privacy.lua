@@ -105,6 +105,7 @@ assert(hidden(), 'a screenshot that never says it is done hides them again by it
 kuwai.capture_hold(true, 'shot')
 ev(true) pass(1.1)
 assert(hidden() and state.share_direct and count('capture-watch') == 1, 'a recording started like a screenshot is a viewer after a second')
+kuwai.capture_hold(true, 'shell')
 kuwai.capture_hold(true, 'anything')
 assert(hidden(), 'only known reasons lift the cover')
 setup()
