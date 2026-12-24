@@ -5,6 +5,20 @@ release may change settings, binds or file layout; when it does, the migration
 that carries an existing install across ships with it (`kuwai migrations`) and
 is listed here.
 
+## Unreleased
+
+### The assistant uses the agent you already have
+- The assistant can answer with your ChatGPT account, through Codex, or with
+  OpenCode and its free models. A model on this computer still works, and sends
+  nothing out.
+- `Ctrl+K` shows who can answer, where your messages go and how much of your ChatGPT
+  plan is left. If you're signed out, it opens Codex's own sign-in.
+- kuwai asks before a chat that began on this computer goes to an online service.
+- ChatGPT and OpenCode run in a closed box, away from your files and the settings of
+  your coding agents. In Agent mode every command and every change asks first.
+- When something goes wrong, the assistant says what happened and what to do: signed
+  out, plan used up and until when, no connection, or an agent that needs an update.
+
 ## 0.4.0 — 2026-12-24
 
 Answer your agents from any terminal, work on your other computers without losing

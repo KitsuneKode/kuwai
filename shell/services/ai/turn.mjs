@@ -34,7 +34,7 @@
  *   input?: Record<string, unknown>, where?: string, text?: string, output?: string,
  *   status?: string, ts?: number, kind?: string, summary?: string, detail?: string,
  *   options?: unknown[], decision?: string, answer?: string, phase?: string,
- *   error?: string, stats?: unknown, unapplied?: unknown[]
+ *   error?: string, stats?: unknown, unapplied?: unknown[], model?: string
  * }} TurnEvent
  * @typedef {{ role: string, content: string, image?: unknown, context?: unknown }} ApiMessage
  * @typedef {{ url: string, title: string, domain: string, read: boolean }} SourceItem
@@ -101,7 +101,7 @@ export function applyEvent(msg, ev) {
         return Object.assign({}, msg, { parts: msg.parts.concat([part]) });
     }
     case "turn.started":
-        return Object.assign({}, msg, { startedAt: ev.ts || msg.startedAt || 0 });
+        return Object.assign({}, msg, { startedAt: ev.ts || msg.startedAt || 0, model: ev.model || msg.model });
     case "turn.phase":
         return Object.assign({}, msg, { phase: ev.phase || "" });
     case "turn.completed":
@@ -352,7 +352,9 @@ export { safeLink } from "../links.mjs";
 /** @param {TurnPart[] | null | undefined} parts @returns {string} */
 export function toolSummary(parts) {
     const n = { search: 0, shop: 0, read: 0, look: 0, run: 0, write: 0, edit: 0, ask: 0, mem: 0, other: 0 };
+    let declined = 0;
     (parts || []).forEach(p => {
+        if (p.status === "declined") { declined++; return; }
         const t = p.title || "";
         if (p.itemType === "web_search") n[/^Shopping/.test(t) ? "shop" : "search"]++;
         else if (p.itemType === "command_execution") n.run++;
@@ -377,9 +379,9 @@ export function toolSummary(parts) {
     if (n.ask) bits.push("asked you");
     if (n.mem) bits.push("saved a memory");
     if (n.other) bits.push("used " + count("other", "a tool", "tools"));
-    if (!bits.length) return "";
+    if (!bits.length) return declined ? declined + (declined === 1 ? " step declined" : " steps declined") : "";
     const s = bits.length === 1 ? bits[0] : bits.slice(0, -1).join(", ") + " and " + bits[bits.length - 1];
-    return s.charAt(0).toUpperCase() + s.slice(1);
+    return s.charAt(0).toUpperCase() + s.slice(1) + (declined ? " · " + declined + " declined" : "");
 }
 
 // The chat as Markdown (Copy chat): what was said, not the tools or reasoning.

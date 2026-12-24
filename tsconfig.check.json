@@ -74,7 +74,7 @@
     "shell/services/agentDesktops.mjs",
     "shell/services/agentAnswers.mjs",
     "shell/services/agents.mjs",
-    "shell/services/ai/chatstore.mjs",
+    "shell/services/ai/agents.mjs", "shell/services/ai/chatstore.mjs",
     "shell/services/ai/fileChip.mjs",
     "shell/services/ai/turn.mjs",
     "shell/services/appmatch.mjs",

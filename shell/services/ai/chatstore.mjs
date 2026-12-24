@@ -20,7 +20,7 @@
 
 export const INDEX_VERSION = 2;
 
-/** @typedef {{ id: string, title: string, renamed?: boolean, model: string, mode: string, updatedAt: number, count: number }} Meta */
+/** @typedef {{ id: string, title: string, renamed?: boolean, model: string, mode: string, agent?: string, updatedAt: number, count: number }} Meta */
 /** @typedef {{ version: number, id: string, title: string, updatedAt: number, summary: string, summaryUpTo: number, messages: any[] }} Doc */
 /** @typedef {{ kind: "empty" | "bad" | "newer" | "v2" | "legacy", chats: Meta[], docs: Doc[] }} Index */
 
@@ -40,6 +40,7 @@ export function metaOf(s, count) {
     /** @type {Meta} */
     const m = { id: String(s.id), title: String(s.title || "New Chat"), model: String(s.model || ""), mode: s.mode === "agent" ? "agent" : "chat",
         updatedAt: Number(s.updatedAt) || 0, count: Math.max(0, Number(count) || 0) };
+    if (s.agent === "codex" || s.agent === "opencode") m.agent = s.agent;
     if (s.renamed) m.renamed = true;
     return m;
 }

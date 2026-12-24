@@ -370,7 +370,7 @@ def read_image(path, edge=1600):
         return ""
 
 
-def context_block(ctx):
+def context_block(ctx, copy=True):
     """The snapshot fields the user kept, as a short block before their text.
     Order: App, Window, Workspace, Folder, Git, Selection, Clipboard."""
     if not isinstance(ctx, dict):
@@ -395,7 +395,7 @@ def context_block(ctx):
     for key, label in (("selection", "Selected text"), ("clipboard", "Clipboard")):
         if ctx.get(key):
             lines.append(f"{label}:\n```\n{without_secrets(_cap(str(ctx[key]), 4096))}\n```")
-    files = files_block(ctx.get("files"))
+    files = files_block(ctx.get("files"), copy)
     if not lines:
         return files
     return "Context (what I'm looking at):\n" + "\n".join(lines) + "\n\n" + files
@@ -418,7 +418,7 @@ def file_text(path):
     return head.decode("utf-8", errors="replace")
 
 
-def files_block(files):
+def files_block(files, copy=True):
     """Attached files: their text inline (the budget split between them), and a
     copy in the chat's sandbox folder (files/) so code can work on the whole thing."""
     if not isinstance(files, list) or not files:
@@ -436,7 +436,7 @@ def files_block(files):
             out.append(f"<file name=\"{name}\">Not attached: {e}</file>")
             continue
         try:
-            if os.path.getsize(path) <= 50_000_000 and name not in ("", ".", ".."):
+            if copy and os.path.getsize(path) <= 50_000_000 and name not in ("", ".", ".."):
                 kuwai_sandbox.workspace(CHAT)
                 kuwai_sandbox.copy_in(CHAT, ["files", name], path)
                 where = f" (also in your sandbox at files/{name})"

@@ -52,7 +52,7 @@ them grows.
 | **Koi Pond** (a live wallpaper) | `lib/koipond/` | A web view and a renderer of its own, about 2,250 lines, for one wallpaper |
 | **Screen Time** | `bin/kuwai-screentime`, `shell/services/ScreenTime.qml`, `ScreenTimeView.qml` | About 2,400 lines and a unit of its own, for a feature most people never open |
 | **Spend** (what agents cost) | `bin/kuwai-spend`, `shell/services/Spend.qml`, `SpendView.qml` | Follows provider price lists and export formats that change without notice |
-| **AI Assistant** (local Ollama chat) | `bin/kuwai-ollama`, `bin/kuwai_agent.py`, `shell/services/OllamaService.qml`, `shell/modules/assistant/` | Optional local-LLM surface; frozen and costs nothing while closed or off (no model loaded, no helper running, no timer) |
+| **AI Assistant** (a chat window) | `bin/kuwai-ollama`, `bin/kuwai_agent.py`, `bin/kuwai-chat`, `lib/kuwai_chat_agents.py`, `shell/services/OllamaService.qml`, `shell/modules/assistant/` | Optional. The local agent is frozen. Since 2026-12-24 it can answer through ChatGPT or OpenCode, at the owner's request ([ADR-017](decisions/ADR-017-assistant-on-the-agents-you-have.md)). It costs nothing while closed or off (no model loaded, no helper running, no timer) |
 
 Frozen means:
 

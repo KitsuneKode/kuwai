@@ -22,12 +22,16 @@ Singleton {
     readonly property string bin: Paths.bin + "/kuwai-ollama"     // the running channel's copy, not the dev checkout
     readonly property string runtimeDir: (Quickshell.env("XDG_RUNTIME_DIR") || ("/run/user/" + Quickshell.env("UID"))) + "/kuwai/ai"
 
+    property bool pinned: false
     property string status: "offline"
     property string sandboxRoot: "" // "ready" | "loading" | "offline"
     property string model: ""
     // Chat (answers, search, prices, what's on screen; reads, never changes) or Agent (files,
     // sandbox, plans, your machine with approval). Saved per chat; a new chat keeps the last one.
     property string mode: "chat"
+    property string agent: ""
+    property var picked: ({})
+    property var errorNext: null
     property var availableModels: []
     property var runningModels: []
     property var modelInfo: ({})
@@ -105,10 +109,10 @@ Singleton {
         const t = (text || "").trim();
         if (!t) return;
         // A steer is words only; with a screenshot or context attached it waits its turn.
-        if (!busyHere || !chatProc.running || chatProc.sawTurnEnd || pendingImage || pendingContext) { enqueue(t); return; }
+        if (!busyHere || (!chatProc.running && !root.answering) || chatProc.sawTurnEnd || pendingImage || pendingContext) { enqueue(t); return; }
         const id = newId("s-");
         root.steering = root.steering.concat([{ id: id, text: t }]);
-        chatProc.write(JSON.stringify({ type: "turn.steer", id: id, text: t }) + "\n");
+        root.tell({ type: "turn.steer", id: id, text: t });
     }
 
     function removeQueued(id) { root.queue = root.queue.filter(q => q.id !== id); }
@@ -176,8 +180,50 @@ Singleton {
         return Math.min(requested, limit || requested, 16384);
     }
     readonly property int contextTotal: lastStats && lastStats.numCtx ? lastStats.numCtx : contextFor(model)
+    readonly property var blocked: AssistantAgents.blocked(agent)
+    readonly property bool canAnswer: agent ? !blocked : status === "ready"
 
-    function modelLabel(m) {
+    function choose(who, m) {
+        if (root.busyHere) return;
+        if (root.agent !== who && root.model) root.picked = Object.assign({}, root.picked, { [root.agent || "local"]: root.model });
+        root.agent = who;
+        root.model = m || root.picked[who || "local"] || (who ? "" : root.defaultModel());
+        root.lastStats = null;
+        root.errorText = "";
+        root.syncCurrentSession();
+        root.warm();
+    }
+    function chooseInNewChat(who, m) {
+        root.newChat();
+        root.choose(who, m);
+    }
+    function checkAgain() {
+        root.probe();
+        AssistantAgents.look();
+        root.warm();
+    }
+    function signedIn(who) {
+        const title = "You're signed in to " + AssistantAgents.modelName(who, "");
+        if (root.errorNext && root.errorNext.action === "sign-in" && root.errorNext.agent === who) {
+            root.errorText = title;
+            root.errorNext = { action: "resend", agent: who, detail: "Your last message is still waiting." };
+        }
+        if (!Assistant.open) root.notify(title, root.agent === who ? "It can answer now." : "Choose it in the assistant with Ctrl+K.");
+        root.warm();
+    }
+    onErrorTextChanged: if (errorText === "") errorNext = null
+    function warm() {
+        if (root.streaming || !Settings.assistantOptIn) return;
+        if (root.agent && Assistant.open) AssistantAgents.start(root.agent, root.activeSessionId, root.mode);
+        else AssistantAgents.stop();
+    }
+    onAgentChanged: Qt.callLater(root.warm)
+    onModeChanged: Qt.callLater(root.warm)
+    onActiveSessionIdChanged: Qt.callLater(root.warm)
+
+    function modelLabel(m, who) {
+        const a = who === undefined ? root.agent : who;
+        if (a) return AssistantAgents.modelName(a, m);
         return m || (root.status !== "ready" ? "Ollama offline" : root.availableModels.length ? "Choose model" : "No local models");
     }
 
@@ -375,8 +421,9 @@ Singleton {
             root.messages = c.messages;
             root.summary = c.summary;
             root.summaryUpTo = c.summaryUpTo;
-            root.model = first.model || (c.messages.length ? "" : root.defaultModel());
+            root.model = first.model || (c.messages.length || first.agent ? "" : root.defaultModel());
             root.mode = first.mode || "chat";
+            root.agent = first.agent || "";
         }
         root.ensureInitialSession();
         if (!wrote) return;                // storeLoaded stays false: nothing overwrites the old file
@@ -435,7 +482,7 @@ Singleton {
     function ensureInitialSession() {
         if (root.sessions.length === 0) {
             const initId = Date.now().toString();
-            root.sessions = [ChatStore.metaOf({ id: initId, title: "New Chat", model: root.model, mode: root.mode, updatedAt: Date.now() }, 0)];
+            root.sessions = [ChatStore.metaOf({ id: initId, title: "New Chat", model: root.model, mode: root.mode, agent: root.agent, updatedAt: Date.now() }, 0)];
             root.activeSessionId = initId;
             root.messages = [];
             root.indexDirty = true;
@@ -444,9 +491,9 @@ Singleton {
 
     function newChat() {
         syncCurrentSession();
-        if (!root.availableModels.includes(root.model)) root.model = root.defaultModel();
+        if (!root.agent && !root.availableModels.includes(root.model)) root.model = root.defaultModel();
         const newId = Date.now().toString();
-        const newSess = ChatStore.metaOf({ id: newId, title: "New Chat", model: root.model, mode: root.mode, updatedAt: Date.now() }, 0);
+        const newSess = ChatStore.metaOf({ id: newId, title: "New Chat", model: root.model, mode: root.mode, agent: root.agent, updatedAt: Date.now() }, 0);
         // Reuse the current chat only if it's the empty one; never overwrite another
         // (this used to replace sessions[0], which could be a real chat).
         const cur = root.sessions.findIndex(x => x.id === root.activeSessionId);
@@ -568,7 +615,7 @@ Singleton {
         const sess = ChatStore.metaOf({
             id: now.toString(),
             title: ((src && src.title && src.title !== "New Chat") ? src.title : "Chat").replace(/ \(fork\)$/, "") + " (fork)",
-            renamed: true, model: model || root.model, mode: root.mode, updatedAt: now
+            renamed: true, model: model || root.model, mode: root.mode, agent: root.agent, updatedAt: now
         }, msgs.length);
         root.leave(root.activeSessionId);
         root.sessions = [sess, ...root.sessions];
@@ -597,7 +644,8 @@ Singleton {
             root.summary = c.summary;
             root.summaryUpTo = c.summaryUpTo;
             root.lastStats = null;
-            root.model = found.model || (c.messages.length ? "" : root.defaultModel());
+            root.agent = found.agent || "";
+            root.model = found.model || (c.messages.length || root.agent ? "" : root.defaultModel());
             root.mode = found.mode || "chat";
             root.pendingImage = "";
             root.errorText = "";
@@ -632,7 +680,8 @@ Singleton {
                 root.messages = c.messages;
                 root.summary = c.summary;
                 root.summaryUpTo = c.summaryUpTo;
-                root.model = filtered[0].model || (c.messages.length ? "" : root.defaultModel());
+                root.agent = filtered[0].agent || "";
+                root.model = filtered[0].model || (c.messages.length || root.agent ? "" : root.defaultModel());
             } else {
                 ensureInitialSession();
             }
@@ -660,6 +709,7 @@ Singleton {
             curr.count = root.messages.length;
             curr.model = root.model;
             curr.mode = root.mode;
+            curr.agent = root.agent;
             curr.updatedAt = Date.now();
             const updated = [...root.sessions];
             updated[idx] = curr;
@@ -693,7 +743,10 @@ Singleton {
     // Stop: the agent declines any pending approval, ends the turn as
     // "interrupted", and the partial answer is kept (finishTurn on exit).
     function cancel() {
-        if (chatProc.running) chatProc.signal(15);
+        if (root.answering) {
+            if (AssistantAgents.ready) AssistantAgents.send({ type: "turn.stop" });
+            else { AssistantAgents.stop(); root.takeEvent({ type: "turn.completed", status: "interrupted" }); }
+        } else if (chatProc.running) chatProc.signal(15);
         else streaming = false;
     }
 
@@ -710,15 +763,15 @@ Singleton {
 
     // An approval (accept / decline) or a question's answer (accept + answer text).
     function resolveRequest(id, decision, answer) {
-        if (!chatProc.running || root.discardDraft || !root.pendingRequest || root.pendingRequest.id !== id) return;
+        if ((!chatProc.running && !root.answering) || root.discardDraft || !root.pendingRequest || root.pendingRequest.id !== id) return;
         const msg = { type: "request.resolve", id: id, decision: decision };
         if (answer) msg.answer = answer;
-        chatProc.write(JSON.stringify(msg) + "\n");
+        root.tell(msg);
     }
 
     // ── Status Probing ────────────────────────────────────────────────
     function probe() {
-        if (!probeProc.running) {
+        if (!pinned && !probeProc.running) {
             probeProc.running = true;
         }
     }
@@ -739,7 +792,7 @@ Singleton {
         root.availableModels = names;
         root.runningModels = names.length && Array.isArray(data.running) ? data.running.filter(r => r && names.includes(r.name)) : [];
         root.modelInfo = names.length && data.info ? data.info : {};
-        if (!root.messages.length && !root.busyHere && !names.includes(root.model)) {
+        if (!root.agent && !root.messages.length && !root.busyHere && !names.includes(root.model)) {
             const saved = root.sessions.find(s => s.id === root.activeSessionId);
             if (!saved || !saved.model) root.model = root.defaultModel();
         }
@@ -759,7 +812,7 @@ Singleton {
     }
     Component.onCompleted: root.probe()
     // Opened: fresh status at once.
-    Connections { target: Assistant; function onOpenChanged() { if (Assistant.open) root.probe(); } }
+    Connections { target: Assistant; function onOpenChanged() { if (Assistant.open) { root.probe(); AssistantAgents.look(); root.warm(); } } }
 
     Process {
         id: probeProc
@@ -1056,7 +1109,7 @@ function onPanelClosed() {
             }
         }
 
-        errorText = "";
+        root.errorText = "";
         const nowMs = Date.now();
         const timeStr = formatTime(nowMs);
         const userImg = root.pendingImage;
@@ -1104,6 +1157,8 @@ function onPanelClosed() {
         const summary = here ? root.summary : (held.summary || "");
         const upTo = here ? root.summaryUpTo : (held.summaryUpTo || 0);
         const model = here ? root.model : bg.model;
+        const who = here ? root.agent : (bg.agent || "");
+        if (who) { root.askAgent(who, sid, model, msgs, summary, upTo, here ? root.mode : (bg.mode || "chat")); return; }
         if (!model || !root.availableModels.includes(model)) {
             const reason = root.status !== "ready" ? "Start Ollama, then try again."
                 : !root.availableModels.length ? "No local chat models found in Ollama."
@@ -1147,6 +1202,96 @@ function onPanelClosed() {
         chatProc.running = true;
     }
 
+    property string answering: ""
+    function tell(msg) {
+        if (root.answering) AssistantAgents.send(msg);
+        else chatProc.write(JSON.stringify(msg) + "\n");
+    }
+    function askAgent(who, sid, model, msgs, summary, upTo, mode) {
+        const sent = Turn.toApiMessagesWithIndex(msgs.slice(upTo), upTo);
+        root.draftSessionId = sid;
+        if (sid === root.activeSessionId) root.errorText = "";
+        if (AssistantAgents.looked && !AssistantAgents.stateOf(who)) { root.agentFailed(who, "off", "", 0); return; }
+        root.discardDraft = false;
+        root.draft = Object.assign(Turn.newAssistant(model, Date.now()), { agent: who });
+        chatProc.sawTurnEnd = false;
+        root.answering = who;
+        root.streaming = true;
+        AssistantAgents.start(who, sid, mode);
+        AssistantAgents.send({ type: "turn.start", model: model, messages: sent.api, summary: summary });
+    }
+    function agentFailed(who, reason, said, resetsAt) {
+        const t = AssistantAgents.trouble(who, reason, said, resetsAt);
+        if (root.draftSessionId === root.activeSessionId) { root.errorText = t.title; root.errorNext = { action: t.action, agent: who, detail: t.detail }; }
+        return t.detail ? t.title + ". " + t.detail : t.title;
+    }
+    Connections {
+        target: AssistantAgents
+        function onSaid(ev) {
+            if (!root.answering) return;
+            if (ev.type === "agent.failed") root.takeEvent({ type: "turn.completed", status: "failed", reason: ev.reason, error: ev.error, resetsAt: ev.resetsAt });
+            else if (ev.type !== "agent.ready" && ev.type !== "agent.limits") root.takeEvent(ev);
+        }
+        function onEnded() { if (root.answering) root.takeEvent({ type: "turn.completed", status: "failed", reason: "stopped", error: "" }); }
+    }
+
+    function takeEvent(ev) {
+        // Cleared/deleted turns cannot restore compaction, steers or deltas on exit.
+        if (root.discardDraft) {
+            if (ev.type === "turn.completed") { chatProc.sawTurnEnd = true; if (root.answering) root.endAnswer(); }
+            return;
+        }
+        // Text arrives a token at a time; fold the tokens into one update a frame
+        // (T3 Code merges per 50 ms on its server). Anything else lands at once, in order.
+        if (ev.type === "item.delta") {
+            root.pendingDeltas.push(ev);
+            if (!deltaTimer.running) deltaTimer.start();
+            return;
+        }
+        root.flushDeltas();
+        if (root.answering && ev.type === "turn.completed" && ev.status === "failed")
+            ev.error = root.agentFailed(root.answering, ev.reason || "", ev.error || "", ev.resetsAt || 0);
+        root.draft = Turn.applyEvent(root.draft, ev);
+        if (ev.type === "request.opened") Qt.callLater(root.notifyPending);
+        if (!root.answering && ev.type === "item.completed" && /^Started background job (j[0-9a-f]+)/.test(ev.output || ""))
+            root.runningJobs = root.runningJobs.concat([/^Started background job (j[0-9a-f]+)/.exec(ev.output)[1]]);
+        if (ev.type === "item.completed" && ev.status === "completed" && root.draft) {
+            const p = root.draft.parts.find(q => q.id === ev.id);
+            if (p && p.itemType === "context_compaction") {
+                const upTo = Turn.compactedUpTo(chatProc.sentUpTo, chatProc.sentIndex, (p.input || {}).kept || 0);
+                if (root.draftSessionId === root.activeSessionId) {
+                    root.summary = ev.output || "";
+                    root.summaryUpTo = upTo;
+                    root.syncCurrentSession();
+                } else {
+                    // The chat it's answering in is held while the turn runs.
+                    const sid = root.draftSessionId;
+                    const c = root.hold(sid);
+                    root.held = Object.assign({}, root.held, { [sid]: { messages: c.messages, summary: ev.output || "", summaryUpTo: upTo } });
+                    root.markDirty(sid);
+                }
+            }
+        }
+        if (ev.type === "turn.steered") root.steering = root.steering.filter(x => x.id !== ev.id);
+        if (ev.type === "turn.completed") {
+            // Steers it couldn't take (and any still in flight) wait at the front of the queue.
+            const back = (ev.unapplied || []).concat(root.steering)
+                .filter((x, i, a) => a.findIndex(y => y.id === x.id) === i)
+                .map(x => ({ id: x.id, text: x.text, image: "", context: null, session: root.draftSessionId }));
+            if (back.length) root.queue = back.concat(root.queue);
+            root.steering = [];
+            root.drainAfterTurn = ev.status === "completed" || ev.status === "max_tool_rounds" || ev.status === "repeating";
+            chatProc.sawTurnEnd = true;
+            if (root.busyHere) root.lastStats = ev.stats || null;
+            if (root.answering) root.endAnswer();
+            else if (ev.status === "failed" && root.busyHere) root.errorText = ev.error || "The turn failed.";
+        }
+    }
+    function endAnswer() {
+        root.answering = "";
+        root.finishTurn();
+    }
+
     Process {
         id: chatProc
         property bool sawTurnEnd: false
@@ -1162,50 +1307,7 @@ function onPanelClosed() {
                 if (!line || line.trim() === "") return;
                 let ev;
                 try { ev = JSON.parse(line); } catch (e) { return; }
-                // Cleared/deleted turns cannot restore compaction, steers or deltas on exit.
-                if (root.discardDraft) { if (ev.type === "turn.completed") chatProc.sawTurnEnd = true; return; }
-                // Text arrives a token at a time; fold the tokens into one update a frame
-                // (T3 Code merges per 50 ms on its server). Anything else lands at once, in order.
-                if (ev.type === "item.delta") {
-                    root.pendingDeltas.push(ev);
-                    if (!deltaTimer.running) deltaTimer.start();
-                    return;
-                }
-                root.flushDeltas();
-                root.draft = Turn.applyEvent(root.draft, ev);
-                if (ev.type === "request.opened") Qt.callLater(root.notifyPending);
-                if (ev.type === "item.completed" && /^Started background job (j[0-9a-f]+)/.test(ev.output || ""))
-                    root.runningJobs = root.runningJobs.concat([/^Started background job (j[0-9a-f]+)/.exec(ev.output)[1]]);
-                if (ev.type === "item.completed" && ev.status === "completed" && root.draft) {
-                    const p = root.draft.parts.find(q => q.id === ev.id);
-                    if (p && p.itemType === "context_compaction") {
-                        const upTo = Turn.compactedUpTo(chatProc.sentUpTo, chatProc.sentIndex, (p.input || {}).kept || 0);
-                        if (root.draftSessionId === root.activeSessionId) {
-                            root.summary = ev.output || "";
-                            root.summaryUpTo = upTo;
-                            root.syncCurrentSession();
-                        } else {
-                            // The chat it's answering in is held while the turn runs.
-                            const sid = root.draftSessionId;
-                            const c = root.hold(sid);
-                            root.held = Object.assign({}, root.held, { [sid]: { messages: c.messages, summary: ev.output || "", summaryUpTo: upTo } });
-                            root.markDirty(sid);
-                        }
-                    }
-                }
-                if (ev.type === "turn.steered") root.steering = root.steering.filter(x => x.id !== ev.id);
-                if (ev.type === "turn.completed") {
-                    // Steers it couldn't take (and any still in flight) wait at the front of the queue.
-                    const back = (ev.unapplied || []).concat(root.steering)
-                        .filter((x, i, a) => a.findIndex(y => y.id === x.id) === i)
-                        .map(x => ({ id: x.id, text: x.text, image: "", context: null, session: root.draftSessionId }));
-                    if (back.length) root.queue = back.concat(root.queue);
-                    root.steering = [];
-                    root.drainAfterTurn = ev.status === "completed" || ev.status === "max_tool_rounds" || ev.status === "repeating";
-                    chatProc.sawTurnEnd = true;
-                    if (root.busyHere) root.lastStats = ev.stats || null;
-                    if (ev.status === "failed" && root.busyHere) root.errorText = ev.error || "The turn failed.";
-                }
+                root.takeEvent(ev);
             }
         }
         onExited: exitCode => {

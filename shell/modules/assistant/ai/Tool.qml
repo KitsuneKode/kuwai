@@ -216,6 +216,7 @@ Item {
         }
 
         ApprovalCard {
+            online: OllamaService.answering !== ""
             visible: root.pending && root.request.kind !== "question"
             width: parent.width
             request: root.request || ({})

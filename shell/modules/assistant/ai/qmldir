@@ -5,6 +5,7 @@ ChatSidebar 1.0 ChatSidebar.qml
 ContextMeter 1.0 ContextMeter.qml
 MessageAction 1.0 MessageAction.qml
 ModelPickerMenu 1.0 ModelPickerMenu.qml
+MoveChat 1.0 MoveChat.qml
 PlanCard 1.0 PlanCard.qml
 PromptInput 1.0 PromptInput.qml
 QuestionCard 1.0 QuestionCard.qml

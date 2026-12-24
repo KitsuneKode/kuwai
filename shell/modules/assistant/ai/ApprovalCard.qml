@@ -7,10 +7,11 @@ Rectangle {
     id: root
 
     property var request: ({})
+    property bool online: false
     signal decided(string decision)
 
     readonly property string kind: request.kind || "command"
-    readonly property string verb: kind === "command" ? "Run" : kind === "write" ? "Save" : kind === "read" ? "Read" : kind === "network" ? "Go online" : kind === "memory" ? "Remember" : "Open"
+    readonly property string verb: kind === "command" ? "Run" : kind === "write" ? "Save" : kind === "read" ? "Read" : kind === "network" ? "Go online" : kind === "memory" ? "Remember" : kind === "page" ? "Read" : "Open"
 
     implicitHeight: col.implicitHeight + 24
     radius: Theme.r3
@@ -30,7 +31,7 @@ Rectangle {
             spacing: 8
             Icon {
                 name: root.kind === "command" ? "terminal-window" : root.kind === "launch" ? "app-window"
-                    : root.kind === "write" || root.kind === "read" ? "file-text" : root.kind === "network" ? "globe" : root.kind === "memory" ? "brain" : "link"
+                    : root.kind === "write" || root.kind === "read" ? "file-text" : root.kind === "network" || root.kind === "page" ? "globe" : root.kind === "memory" ? "brain" : "link"
                 size: 15
                 color: Theme.accent
                 anchors.verticalCenter: parent.verticalCenter
@@ -40,6 +41,7 @@ Rectangle {
                     : root.kind === "write" ? (root.request.summary || "Change a file") + "?"
                     : root.kind === "launch" ? (root.request.summary || "Open an app") + "?"
                     : root.kind === "network" ? "It read your files. Go online now?"
+                    : root.kind === "page" ? "Let it read this page?"
                     : root.kind === "memory" ? "Remember this in every chat?"
                     : "Open this link?"
                 size: Theme.tBody
@@ -70,16 +72,17 @@ Rectangle {
                 wrapMode: TextEdit.WrapAnywhere
                 color: Theme.textPrimary
                 font.family: Theme.fontMono
-                font.pixelSize: 12
+                font.pixelSize: Theme.sp(Theme.tFootnote)
             }
         }
 
         Item {
             width: parent.width
-            height: 34
+            height: Math.max(34, btnRow.height)
 
             Label {
-                text: root.kind === "write" ? "Only this file changes." : "It runs as you, in your home folder."
+                text: root.online ? (root.kind === "write" ? "Your own files aren't touched." : "It runs in this chat's folder, away from your files.")
+                    : root.kind === "write" ? "Only this file changes." : "It runs as you, in your home folder."
                 visible: root.kind === "command" || root.kind === "write"
                 size: Theme.tSub
                 color: Theme.textTertiary
