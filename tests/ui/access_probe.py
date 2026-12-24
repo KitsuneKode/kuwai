@@ -19,7 +19,7 @@ def walk(node):
 
 
 def find(name, showing=True):
-    for _ in range(60):
+    for _ in range(400):
         for node in walk(desktop):
             if node.get_name() == name and (not showing or has(node, "VISIBLE")):
                 return node

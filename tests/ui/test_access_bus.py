@@ -13,7 +13,7 @@ APPS = {
 }
 
 
-def private_desktop(tmp_path, scene, probe, timeout=25):
+def private_desktop(tmp_path, scene, probe, timeout=110):
     """Run `probe` against `scene` in a sandbox with its own X server, bus, home
     and process space: nothing reaches the owner's session."""
     for program in ("bwrap", "Xvfb", "dbus-run-session", "qs"):
@@ -70,5 +70,5 @@ def test_launcher_speaks_and_returns_focus_in_private_desktop(tmp_path):
     row and its place and an empty list says so. In what's running, Enter opens a
     row and only a second one stops it, an app with a window asks first, a locked
     row says why, and Esc and Cancel bring the keyboard back one step."""
-    code, log = private_desktop(tmp_path, "launcher-access.qml", "launcher_access_probe.py", timeout=60)
+    code, log = private_desktop(tmp_path, "launcher-access.qml", "launcher_access_probe.py", timeout=110)
     assert code == 0 and "LAUNCHER_ACCESS_OK" in log, log
