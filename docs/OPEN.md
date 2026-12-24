@@ -17,7 +17,7 @@ Take a line out in the commit that finishes it. Add a line only for something so
 | Undo the last system update | `kuwai rollback` returns kuwai itself, not Arch packages | Keep the versions from before an update and offer them back. A snapshot where the disk can make one | M |
 | Put a saved machine back | `kuwai export` and `kuwai profile diff` write a machine down and compare | The step that applies it, with a preview | M |
 | Why is my computer slow? | A memory notice, processor, graphics and battery pages, logs of slow moments | One place that names the cause, offers the fix and lists the last slow moments | M |
-| Less memory | 350 to 570 MB with helpers | Fewer helpers that stay running, panels that free what they used. Goal: under 300 MB in all | L |
+| Less memory | 350 to 570 MB with helpers, measured before the shell kept its compiled files and lost about 40 MB with two monitors | Fewer helpers that stay running, panels that free what they used. Each monitor still builds a whole island, about 3,000 objects. Goal: under 300 MB in all | L |
 | A card for calls | Calls arrive as ordinary notifications | Answer and decline, and who is calling | M |
 | Try kuwai without installing | The website and `kuwai demo` | An image for a USB stick or a virtual machine | L |
 | Gamescope and a better Game Bar | `kuwai game`, Game Bar, 30-second clip | Scaling and HDR through gamescope, a controller, sound in clips, the moment that just passed | M |

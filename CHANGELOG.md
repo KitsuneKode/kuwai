@@ -5,6 +5,17 @@ release may change settings, binds or file layout; when it does, the migration
 that carries an existing install across ships with it (`kuwai migrations`) and
 is listed here.
 
+## Unreleased
+
+### Faster and lighter
+- kuwai keeps the compiled form of its own files between starts. The first start
+  after an update takes as long as before, every later one needs about a third
+  of the processor time. With two monitors it holds about 40 MB less at rest.
+- The login screen does the same with a folder of its own that only it can open.
+  It starts with about half the work and holds about 18 MB less. An existing
+  login screen gets this with `kuwai greeter update`.
+- Icons and the marks in the island build only what they show, on every monitor.
+
 ## 0.4.0 — 2026-12-24
 
 Work on your other computers without losing your place, share your screen
