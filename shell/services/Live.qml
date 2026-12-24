@@ -31,7 +31,11 @@ Singleton {
     property var rung: ({})
     property var did: null
     property string asked: ""
-    readonly property var ending: row.ended && current ? L.endingOf(current.kind, staged ? staged.facts || {} : factsOf(current)) : null
+    property var ticked: ({})
+    property bool fading: false
+    property string turned: ""
+    readonly property string focus: "timer:focus"
+    readonly property var ending: row.ended && current ? endOf(current) : turned !== "" && row.at === focus ? L.endingOf("timer", { rang: true }) : null
 
     readonly property bool showing: up && Island.panel === "live"
     readonly property bool hidden: Notifs.sharing
@@ -98,7 +102,7 @@ Singleton {
                 act: { word: Meeting.paused ? "Resume" : "Pause", icon: Meeting.paused ? "play" : "pause" } }));
         if (Notifs.shareKnown && Notifs.dndMute && !(Clipboard.recSince > 0)) out.push(mark("share", { tone: "needs", detail: "Notifications are held" }));
         for (const t of Timers.timers)
-            out.push(mark("timer", { id: "timer:" + t.id, at: t.end, tone: "timer", title: hide && !t.pomo ? L.nameOf("timer") : t.pomo ? Timers.phaseName(t.pomo) : t.label || L.nameOf("timer"),
+            out.push(mark("timer", { id: t.pomo ? focus : "timer:" + t.id, timer: t.id, at: t.end, tone: "timer", title: hide && !t.pomo ? L.nameOf("timer") : t.pomo ? turned || Timers.phaseName(t.pomo) : t.label || L.nameOf("timer"),
                 detail: t.pausedAt ? "left, paused" : "left", act: { word: t.pausedAt ? "Resume" : "Pause", icon: t.pausedAt ? "play" : "pause" } }));
         if (Media.active && Settings.restMedia)
             out.push(mark("music", { tier: Media.playing ? L.RUNNING : L.AMBIENT, source: hide ? "" : Media.cover || "", title: hide ? L.nameOf("music") : Media.title(Media.active) || Media.active.identity || L.nameOf("music"),
@@ -139,7 +143,7 @@ Singleton {
     function timeOf(t, now) {
         if (!t) return "";
         if (staged) return String(t.time || "");
-        if (t.kind === "timer") { const x = Timers.timers.find(y => "timer:" + y.id === t.id); return x ? Timers.clock(Timers.remaining(x)) : ""; }
+        if (t.kind === "timer") { const x = Timers.timers.find(y => y.id === t.timer); return x ? Timers.clock(Timers.remaining(x)) : ""; }
         if (t.kind === "rec") return Clipboard.recSince > 0 ? Clipboard.recClock(Clipboard.recElapsed) : "";
         if (t.kind === "meet") return Meeting.active ? Meeting.clock(now) : "";
         if (t.kind === "vox") return DictationLive.live ? DictationLive.clock : "";
@@ -152,6 +156,7 @@ Singleton {
         return (t.ask.src === "t3" ? T3Code.answers : Kittymux.answers)[t.ask.key] || null;
     }
 
+    function endOf(t) { return L.endingOf(t.kind, staged ? staged.facts || {} : factsOf(t)); }
     function factsOf(t) {
         const k = t.kind, U = Updates, a = k === "ask" ? answerOf(t) : null;
         if (k === "timer") return { rang: !!rung[t.id] };
@@ -169,7 +174,24 @@ Singleton {
     Timer { id: didFor; interval: Theme.copiedMs; onTriggered: root.did = null }
     Connections {
         target: Timers
-        function onFinished(t) { if (root.up) root.rung = Object.assign({}, root.rung, { ["timer:" + t.id]: true }); }
+        function onFinished(t) {
+            if (!root.up) return;
+            if (!t.pomo) { root.rung = Object.assign({}, root.rung, { ["timer:" + t.id]: true }); return; }
+            root.turned = Timers.phaseName(t.pomo);
+            turnedFor.restart();
+        }
+    }
+    Timer { id: turnedFor; interval: Theme.copiedMs; onTriggered: root.turned = "" }
+    Timer { id: tickedFor; interval: Theme.copiedMs; onTriggered: { root.fading = true; fadedFor.restart(); } }
+    Timer { id: fadedFor; interval: Theme.exitMs; onTriggered: root.untick() }
+    function untick() {
+        tickedFor.stop();
+        fadedFor.stop();
+        fading = false;
+        if (!Object.keys(ticked).length) return;
+        ticked = {};
+        const r = L.sync(row, things.map(t => t.id), leaving);
+        settle(r);
     }
     Connections {
         target: Updates
@@ -188,13 +210,21 @@ Singleton {
         if (!up) return;
         const now = things.map(t => t.id), next = Object.assign({}, known);
         for (const t of things) next[t.id] = t;
-        const r = L.sync(row, now, leaving), was = row.keys.indexOf(row.at), is = r.keys.indexOf(r.at);
-        for (const id of Object.keys(next)) if (!r.keys.includes(id)) delete next[id];
+        const ends = L.ticks(ticked, row, now, leaving, id => known[id] ? endOf(known[id]) : null);
+        if (Object.keys(ends).some(id => !ticked[id])) { fading = false; fadedFor.stop(); if (!(staged && staged.gone)) tickedFor.restart(); }
+        ticked = ends;
         known = next;
-        row = r;
-        if (was >= 0 && is >= 0 && is !== was) shift(is - was);
+        const r = L.sync(row, now, leaving, Object.keys(ends));
+        settle(r);
         if (r.ended) { if (!goodbye.running && !(staged && staged.gone)) { goodbye.restart(); touch(); } } else goodbye.stop();
         if (!r.keys.length) cancel();
+    }
+    function settle(r) {
+        const was = row.keys.indexOf(row.at), is = r.keys.indexOf(r.at), left = {};
+        for (const id of r.keys) if (known[id]) left[id] = known[id];
+        known = left;
+        row = r;
+        if (was >= 0 && is >= 0 && is !== was) shift(is - was);
     }
     function shift(by) {
         turn += by;
@@ -236,6 +266,9 @@ Singleton {
         rung = {};
         did = null;
         asked = "";
+        turned = "";
+        ticked = {};
+        fading = false;
         const ids = list.map(t => t.id), at = id === "last" ? ids[ids.length - 1] : ids.includes(id) ? id : (list.find(t => t.kind === id) || list[0]).id;
         row = { keys: ids, at: at, ended: false };
         turn = ids.indexOf(at);
@@ -306,6 +339,7 @@ Singleton {
         movedAt = Date.now();
         if (row.ended) { leaving = row.at; goodbye.stop(); }
         row = { keys: keys, at: id, ended: !things.some(t => t.id === id) };
+        if (row.ended && !(staged && staged.gone)) goodbye.restart();
     }
     function nth(n) { const id = L.nth(keys, n); if (id === "") { touch(); bumped(1); } else go(id); }
     function edge(dir) { if (count) go(keys[dir < 0 ? 0 : count - 1]); }
@@ -387,19 +421,19 @@ Singleton {
         else if (k === "calc") { Island.prefill = "= " + (Island.calcPin ? Island.calcPin.expr : ""); Island.open("launcher", on, via); }
         else if (k === "limits") { if (t.limit) Limits.usageTab = t.limit; Island.open("usage", on, via); }
         else if (k === "min") { if (Switcher.minimizedCount === 1) Switcher.restoreAddress(Switcher.minimized[0].address); else Switcher.beginMinimized(); }
-        else if (k === "timer") { Timers.chosen = Number(String(t.id).slice(6)); Island.open("timer", on, via); }
+        else if (k === "timer") { Timers.chosen = t.timer || 0; Island.open("timer", on, via); }
         else Island.open(t.panel || ({ music: "media", agents: "agents", updates: "updates", sys: "system" })[k], on, via);
     }
     function act() {
         const t = current;
-        if (!t || !t.act || t.act.busy || row.ended) return;
+        if (!t || !t.act || t.act.busy || ending) return;
         acted = true;
         touch();
         if (!staged) actOn(t.kind, t);
     }
     function actOn(kind, t) {
         if (kind === "music") { if (Media.active) Media.active.togglePlaying(); }
-        else if (kind === "timer") { const id = t ? Number(String(t.id).slice(6)) : Timers.next ? Timers.next.id : 0; if (id) Timers.toggle(id); }
+        else if (kind === "timer") { const id = t ? t.timer : Timers.next ? Timers.next.id : 0; if (id) Timers.toggle(id); }
         else if (kind === "rec") { if (Clipboard.recSince > 0) Clipboard.stopRecording(); }
         else if (kind === "meet") Meeting.togglePause();
         else if (kind === "vox") DictationLive.finish();
@@ -431,7 +465,7 @@ Singleton {
     }
     function space(repeat, readable) {
         const t = current, now = Date.now();
-        return !t || row.ended ? "" : L.spaceDoes({ repeat: repeat, sinceOpenMs: now - openedAt, sinceMoveMs: now - movedAt, ask: !!t.ask, canAllow: readable, word: t.act && !t.act.busy ? t.act.word : "" });
+        return !t || ending ? "" : L.spaceDoes({ repeat: repeat, sinceOpenMs: now - openedAt, sinceMoveMs: now - movedAt, ask: !!t.ask, canAllow: readable, word: t.act && !t.act.busy ? t.act.word : "" });
     }
 
     property int touches: 0
@@ -454,6 +488,12 @@ Singleton {
         dragging = false;
         ring = false;
         leaving = "";
+        turned = "";
+        ticked = {};
+        fading = false;
+        turnedFor.stop();
+        tickedFor.stop();
+        fadedFor.stop();
         goodbye.stop();
         lift.stop();
     }

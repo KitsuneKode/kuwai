@@ -15,6 +15,13 @@ is listed here.
 - Drop files on the notch and choose the computer: they land in its
   `Downloads/kuwai`. `kuwai computers` does the same from a terminal.
 
+### The island
+- When something ends while you are looking at another item, its mark turns
+  into a tick or a warning before it leaves.
+- A focus session stays one item from Focus to Break and back.
+- Weather that couldn't refresh says how old it is and whether you are offline,
+  and it loads again when you are back online.
+
 ## 0.3.0 — 2026-12-24
 
 Send files to your phone from the notch, snap windows to the edges, keep an eye

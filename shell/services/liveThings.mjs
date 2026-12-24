@@ -64,10 +64,10 @@ export function neighbour(keys, now, at) {
     return now.length ? now[0] : "";
 }
 
-/** @param {Row} row @param {ReadonlyArray<string>} now @param {string} [leaving] @returns {Row} */
-export function sync(row, now, leaving = "") {
+/** @param {Row} row @param {ReadonlyArray<string>} now @param {string} [leaving] @param {ReadonlyArray<string>} [ticked] @returns {Row} */
+export function sync(row, now, leaving = "", ticked = []) {
     const ended = row.at !== "" && !now.includes(row.at);
-    return { keys: held(row.keys, now, [row.at, leaving]), at: row.at, ended };
+    return { keys: held(row.keys, now, [row.at, leaving, ...ticked]), at: row.at, ended };
 }
 
 /**
@@ -96,6 +96,22 @@ export function endingOf(kind, facts = {}) {
     if (kind === "updates" && facts.ran) return facts.ok ? say("Updated", "done") : say("Didn’t finish", "bad");
     if (kind === "updates" && facts.none) return say("Up to date", "done");
     return say(ENDS[kind] || "Ended", "");
+}
+
+/**
+ * The marks that show how a thing ended while you were looking at another one.
+ * @param {Readonly<Record<string, Ending>>} was @param {Row} row @param {ReadonlyArray<string>} now @param {string} leaving @param {(id: string) => Ending | null} how
+ * @returns {Record<string, Ending>}
+ */
+export function ticks(was, row, now, leaving, how) {
+    /** @type {Record<string, Ending>} */
+    const out = {};
+    for (const id of row.keys) {
+        if (now.includes(id) || id === row.at || id === leaving) continue;
+        const end = was[id] || how(id);
+        if (end && end.tone !== "") out[id] = end;
+    }
+    return out;
 }
 
 const FACES = [["Pause", "Resume", "Play"], ["Copy", "Copied"], ["Refresh", "Refreshing", "Refreshed"], ["Check again", "Try again", "Checking", "Checked"]];

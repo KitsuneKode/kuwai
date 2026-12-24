@@ -75,3 +75,9 @@ export function cutOff(reach, auto) {
   if (reach === "limited") return { title: "No internet on this network", detail };
   return reach === "portal" ? { title: "Wi-Fi needs a sign-in", detail } : null;
 }
+
+/** @param {string} reach @param {string} time @returns {string} */
+export function agedLine(reach, time) {
+  const off = cutOff(reach, true);
+  return off ? off.title + " · from " + time : "From " + time;
+}

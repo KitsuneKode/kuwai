@@ -1,5 +1,5 @@
 import { test, expect } from 'bun:test';
-import { vpns, printers, jobs, iwdStation, nmFields, news, cutOff, trouble } from '../../shell/services/netExtras.mjs';
+import { vpns, printers, jobs, iwdStation, nmFields, news, cutOff, agedLine, trouble } from '../../shell/services/netExtras.mjs';
 
 test('VPN and WireGuard connections, with escaped colons', () => {
   const out = vpns('Home Wi\\:Fi:aaa:802-11-wireless:yes\nWork:bbb:vpn:no\nwg0:ccc:wireguard:yes\n');
@@ -49,4 +49,9 @@ test("back online, only a check that was waiting runs again", () => {
   const s = functions("shell/services/Updates.qml", ["backOnline"], { retries: 3, retry: { running: true, stop() { this.running = false; } }, check() { ran.push("check"); } });
   s.backOnline(); s.backOnline();
   expect([ran, s.retries]).toEqual([["check"], 0]);
+});
+
+test("old weather says when it is from, and that you are offline when you are", () => {
+  expect([agedLine("full", "14:20"), agedLine("none", "14:20"), agedLine("limited", "14:20")])
+    .toEqual(["From 14:20", "You’re offline · from 14:20", "No internet on this network · from 14:20"]);
 });

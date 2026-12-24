@@ -328,16 +328,16 @@ FocusScope {
                 Icon {
                     anchors.verticalCenter: parent.verticalCenter
                     nerd: Weather.glyph; size: Theme.glyphS
-                    color: Theme.textSecondary
+                    color: Weather.stale ? Theme.textTertiary : Theme.textSecondary
                 }
                 Label {
                     anchors.verticalCenter: parent.verticalCenter
                     text: Weather.temp + "°"
                     size: Theme.tHeadline; weight: Theme.wMedium; rounded: true
-                    color: Theme.textSecondary
+                    color: Weather.stale ? Theme.textTertiary : Theme.textSecondary
                 }
                 HoverHandler { id: wxHover }
-                Tip { text: Weather.desc + " · feels " + Weather.feels + "° · " + Weather.humidity + "% humidity · " + Weather.wind + " km/h"
+                Tip { text: (Weather.aged ? Weather.aged + "\n" : "") + Weather.desc + " · feels " + Weather.feels + "° · " + Weather.humidity + "% humidity · " + Weather.wind + " km/h"
                             + (Weather.automatic ? "\n" + (Weather.place ? "Near " + Weather.place : "Near you") + ", from your connection · set a town in Settings → Island" : "")
                       shown: wxHover.hovered; below: true }
             }
@@ -346,7 +346,7 @@ FocusScope {
         TapHandler { onTapped: { hover.bar.clockFrom(hoverClock); Island.open("calendar", hover.bar.screenName, hover.openVia, "island"); } }
         Accessible.role: Accessible.Button
         Accessible.name: Dates.clock(hover.bar.now) + ", " + Dates.longDate(hover.bar.now) + ", open the calendar"
-        Accessible.description: hover.layout.showWeather ? Weather.temp + "°, " + Weather.desc : ""
+        Accessible.description: hover.layout.showWeather ? Weather.temp + "°, " + Weather.desc + (Weather.aged ? ", " + Weather.aged : "") : ""
         Accessible.onPressAction: { hover.bar.clockFrom(hoverClock); Island.open("calendar", hover.bar.screenName, hover.openVia, "island"); }
     }
 

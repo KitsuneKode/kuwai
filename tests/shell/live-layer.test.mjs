@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { functions } from "../helpers/qml.mjs";
 import * as L from "../../shell/services/liveThings.mjs";
 
-const NAMES = ["thing", "take", "shift", "landed", "start", "show", "peek", "press", "letGo", "move", "go", "nth", "settleOn", "edge", "factsOf", "answered", "copyCalc", "drag", "drop", "scroll", "notch", "canCycle", "openCurrent", "act", "space", "touch", "cancel", "finish"];
+const NAMES = ["thing", "take", "shift", "landed", "start", "show", "peek", "press", "letGo", "move", "go", "nth", "settleOn", "edge", "endOf", "factsOf", "settle", "untick", "answered", "copyCalc", "drag", "drop", "scroll", "notch", "canCycle", "openCurrent", "act", "space", "touch", "cancel", "finish"];
 
 function layer(ids, o = {}) {
     const log = [];
@@ -12,16 +12,17 @@ function layer(ids, o = {}) {
     const timer = () => ({ running: false, restart() { this.running = true; }, stop() { this.running = false; } });
     const s = {
         L, log, staged: null, up: false, row: { keys: [], at: "", ended: false }, known: {}, leaving: "", turn: 0, ring: false, seen: 0, cardW: 400, screen: "", byKey: false,
-        over: false, pressing: false, keyDown: false, downAt: 0, openedAt: 0, movedAt: 0, acted: false, rung: {}, did: null, asked: "", dragging: false, from: 0, raw: 0, samples: [], flung: 0, touches: 0, nothingShown: 0,
-        goodbye: timer(), lift: timer(), idle: timer(), didFor: timer(),
+        over: false, pressing: false, keyDown: false, downAt: 0, openedAt: 0, movedAt: 0, acted: false, rung: {}, did: null, asked: "", ticked: {}, fading: false, turned: "", dragging: false, from: 0, raw: 0, samples: [], flung: 0, touches: 0, nothingShown: 0,
+        goodbye: timer(), lift: timer(), idle: timer(), didFor: timer(), turnedFor: timer(), tickedFor: timer(), fadedFor: timer(),
         Theme: { swipeThreshold: 45, swipeFlick: 0.5 }, Screens: { focusedName: "A" }, Date: { now: () => now },
         Island: { panel: "", previewing: false, authShowing: false, screen: "A",
             open(p) { this.panel = p; this.previewing = false; log.push("open " + p); }, preview(p) { this.panel = p; this.previewing = true; log.push("preview " + p); }, close() { this.panel = ""; log.push("close"); } },
         collect: () => L.byNeed(live), nothing() { s.nothingShown++; }, shifted: by => log.push("shift " + by), bumped: d => log.push("bump " + d), reaching() {},
         openThing: t => log.push("go to " + t.id), actOn: k => log.push("act " + k),
         get keys() { return s.row.keys; }, get count() { return s.row.keys.length; }, get index() { return Math.max(0, s.row.keys.indexOf(s.row.at)); },
-        get things() { return s.up ? s.collect() : []; }, get current() { return s.known[s.row.at] || null; }, get finger() { return L.band(s.raw, s.count); },
+        get things() { return s.up ? s.collect() : []; }, get current() { return s.known[s.row.at] || null; }, get ending() { return s.row.ended && s.current ? s.endOf(s.current) : s.turned !== "" ? L.endingOf("timer", { rang: true }) : null; }, get finger() { return L.band(s.raw, s.count); },
         get speed() { const a = s.samples[0], b = s.samples[s.samples.length - 1]; return a && b && b.t > a.t ? (b.x - a.x) / (b.t - a.t) * 1000 : 0; },
+        Clipboard: {}, DictationLive: {}, Notifs: {}, hidden: false, Updates: {},
         ...o,
     };
     functions("shell/services/Live.qml", NAMES, s);
@@ -133,6 +134,43 @@ describe("what an action answers", () => {
         expect(s.space(false, true)).toBe("");
         s.act();
         expect(s.log).toEqual(["open live"]);
+    });
+    test("a timer that rings out of view ticks its mark, then the row closes up", () => {
+        const s = layer(["rec", "timer:1", "timer:2", "music"]);
+        s.show("music", "");
+        s.rung = { "timer:1": true };
+        s.set(["rec", "music"]);
+        expect(s.keys).toEqual(["rec", "timer:1", "music"]);
+        expect(s.ticked["timer:1"]).toMatchObject({ word: "Time’s up", icon: "check-circle", tone: "done" });
+        expect([s.row.at, s.row.ended, s.tickedFor.running]).toEqual(["music", false, true]);
+        s.go("timer:1");
+        expect([s.row.ended, s.goodbye.running, s.ending.word]).toEqual([true, true, "Time’s up"]);
+        s.go("music");
+        s.landed();
+        s.untick();
+        expect([s.keys, s.ticked, s.row.at]).toEqual([["rec", "music"], {}, "music"]);
+    });
+    test("a mark that comes back drops its tick, and closing forgets them all", () => {
+        const s = layer(["rec", "timer:1", "music"]);
+        s.show("music", "");
+        s.rung = { "timer:1": true };
+        s.set(["rec", "music"]);
+        s.set(["rec", "timer:1", "music"]);
+        expect(s.ticked).toEqual({});
+        s.set(["rec", "music"]);
+        s.finish();
+        expect([s.ticked, s.tickedFor.running]).toEqual([{}, false]);
+    });
+    test("while a focus session turns to its break, Space does nothing", () => {
+        const s = layer(["timer:focus", "music"]);
+        s.show("timer:focus", "");
+        s.pass(1000);
+        expect(s.space(false, true)).toBe("act");
+        s.turned = "Focus";
+        expect(s.space(false, true)).toBe("");
+        s.act();
+        expect(s.log).not.toContain("act timer");
+        expect(s.row).toEqual({ keys: ["timer:focus", "music"], at: "timer:focus", ended: false });
     });
     test("a timer that rang is told from one that was cancelled", () => {
         const s = layer(["timer:1", "timer:2"], { Updates: {} });

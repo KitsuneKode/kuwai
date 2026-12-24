@@ -10,12 +10,18 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.config
+import "netExtras.mjs" as Net
 
 Singleton {
     id: root
     property bool ok: false
     property bool stale: false
     property real fetchedAt: 0
+    readonly property string aged: ok && stale ? Net.agedLine(Moments.reach, Dates.time(fetchedAt)) : ""
+    Connections {
+        target: Moments
+        function onReachChanged() { if (Moments.reach === "full" && (!root.ok || root.stale)) relocate.restart(); }
+    }
     property int temp: 0
     property int feels: 0
     property int humidity: 0

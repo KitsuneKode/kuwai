@@ -65,11 +65,11 @@ Rectangle {
             spacing: Theme.s1
             Icon {
                 anchors.verticalCenter: parent.verticalCenter
-                color: Theme.textSecondary
+                color: Weather.stale ? Theme.textTertiary : Theme.textSecondary
                 nerd: Weather.glyph
                 size: Theme.tTitle3
             }
-            Label { anchors.verticalCenter: parent.verticalCenter; text: Weather.temp + "°"; size: Theme.tHeadline; weight: Theme.wSemibold; tabular: true }
+            Label { anchors.verticalCenter: parent.verticalCenter; text: Weather.temp + "°"; size: Theme.tHeadline; weight: Theme.wSemibold; tabular: true; color: Weather.stale ? Theme.textTertiary : Theme.textPrimary }
         }
     }
     MouseArea {
@@ -82,5 +82,5 @@ Rectangle {
     }
     Accessible.role: Accessible.Button
     Accessible.onPressAction: today.open()
-    Accessible.name: "Today, " + Dates.longDate(today.now) + (today.next ? ". Next: " + today.named : "") + (Weather.ok ? ". " + Weather.temp + " degrees" : "") + ". Open the calendar"
+    Accessible.name: "Today, " + Dates.longDate(today.now) + (today.next ? ". Next: " + today.named : "") + (Weather.ok ? ". " + Weather.temp + " degrees" + (Weather.aged ? ", " + Weather.aged : "") : "") + ". Open the calendar"
 }

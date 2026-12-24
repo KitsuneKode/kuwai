@@ -17,7 +17,7 @@ Item {
     property var t: live
     onLiveChanged: if (live) t = live
     readonly property bool on: Live.row.at === modelData
-    readonly property var ending: on && Live.row.ended ? Live.ending : null
+    readonly property var ending: on ? Live.ending : null
     property var end: null
     onEndingChanged: if (ending) end = ending; else if (Live.leaving !== modelData) end = null
     readonly property bool ended: !!ending || (!!end && Live.leaving === modelData)
