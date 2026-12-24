@@ -277,3 +277,18 @@ test("a disk with no room left is full by name, tells once more than almost full
   expect(Disk.tell([full], [], { [depot]: Disk.STEP.full }).say).toEqual([]);
   expect(Disk.stepOf(Disk.rows([{ mount: depot, total: 2e11, used: 1.99e11, free: 7e8, pct: 99, limit: 80 }])[0])).toBe(Disk.STEP.full);
 });
+
+test("temporary space warns once until it recovers, including file limits", () => {
+    const temp = (pct, name = "Temporary space") => disk({ mount: "/tmp", name, limit: 90, pct, free: 100 - pct });
+    const warn = Disk.notices([temp(90)], []);
+    expect(warn[0].title).toBe("Temporary space at 90%");
+    expect(warn[0].action).toBe("Review");
+    const first = Disk.tell(warn, [temp(90)], {});
+    expect(first.say.length).toBe(1);
+    const full = Disk.notices([temp(100)], []);
+    expect(full[0].detail).toContain("may fail");
+    expect(Disk.tell(full, [temp(100)], first.told).say).toEqual([]);
+    expect(Disk.tell([], [temp(88)], first.told).told).toEqual(first.told);
+    expect(Disk.tell([], [temp(85)], first.told).told).toEqual({});
+    expect(Disk.notices([temp(94, "Temporary file count")], [])[0].detail).toContain("6 files");
+});

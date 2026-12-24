@@ -56,7 +56,7 @@ island has live, one at a time ([design](design/CAROUSEL.md)).
 
 | Keys | What it does |
 |---|---|
-| `Super+H` | Show what's live, the one that needs you first. Again: the next one. |
+| `Super+H` | Show what's live, the one that needs you first. Again: the next one. `1` to `9` go straight to one. |
 | `Super+Shift+H` | Back. |
 | Hold, then let go | Open the one you stopped on. A quick tap leaves it up. |
 | `←` `→`, `Home` `End` | The previous or next one, the first or last. |

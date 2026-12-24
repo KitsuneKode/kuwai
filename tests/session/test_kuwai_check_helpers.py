@@ -228,3 +228,21 @@ def test_the_memory_line_names_every_part_and_the_lock():
                     " libraries 15 MiB, private dirty 416 MiB)")
     plain = helper("mem_line", 200, 1200, ", includes 750 MiB for in-process video", 30, 150, 10, 190, "Mesa", "").stdout
     assert plain.startswith("200 MiB (budget 1200, includes 750 MiB for in-process video; QML/JS heap 30 MiB")
+
+
+def test_only_a_configuration_that_failed_to_load_counts_as_a_failed_reload(tmp_path):
+    source = (ROOT / "bin/kuwai-check").read_text()
+    part = source[source.index("if [ -r \"$log\" ]; then"):source.index("if systemctl --user cat")]
+
+    def load(text):
+        log = tmp_path / "log.qslog"
+        log.write_text(text)
+        return subprocess.run(["bash", "-c", 'ok() { echo "ok $1"; }; bad() { echo "bad $1"; }; log=$1; pid=1; ' + part, "sh", str(log)],
+                              env={"PATH": "/usr/bin:/bin"}, capture_output=True, text=True).stdout
+    loaded = "INFO: Configuration Loaded\n"
+    picture = 'WARN quickshell.colorquantizer: Failed to load image from "file:///tmp/gone"\n'
+    broken = "ERROR: Failed to load configuration\nERROR:   caused by @shell.qml[3:1]: Expected token\n"
+    assert load(loaded + picture) == "ok load: configuration loaded\n"
+    assert load(loaded + broken + picture).startswith("bad load: the last reload failed (")
+    assert "Expected token" in load(loaded + broken + picture)
+    assert load(loaded + broken + loaded) == "ok load: configuration loaded\n"

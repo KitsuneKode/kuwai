@@ -397,3 +397,31 @@ def test_kuwai_look_cli_status_app_toggle_noop_and_speed(tmp_path):
     r_undo = run_cli("undo-apps", "--no-apply")
     assert r_undo.returncode == 0
     assert kitty_conf.read_bytes() == orig_kitty
+
+
+def test_one_app_that_cannot_be_written_never_stops_the_others(tmp_path):
+    home, cfg, bin_dir = tmp_path / "home", tmp_path / "cfg", tmp_path / "bin"
+    for d in (home, cfg, bin_dir):
+        d.mkdir()
+    for app in ("vscode", "kitty", "zed"):
+        _make_fake_bin(bin_dir, APP_BIN_MAP[app])
+    locked = home / ".vscode"
+    locked.mkdir(mode=0o500)
+    ctx = make_context(home=home, config_home=cfg, state_home=tmp_path / "state", data_home=tmp_path / "data",
+                       runtime_dir=tmp_path / "run", env={"HOME": str(home), "PATH": str(bin_dir)})
+    pal = build_palette({"bg": "#111114", "fg": "#f4f4f6", "accent": "#66c7ff"}, {"kind": "theme", "name": "kuwai-night"}, "g1", "dark")
+    res = sync_all_apps(ctx, pal, apply_live=False)
+    assert res["ok"] and [f["app"] for f in res["failed"]] == ["vscode"]
+    assert {"kitty", "zed"} <= set(res["applied"]) and "vscode" not in res["applied"]
+    locked.chmod(0o700)
+    again = sync_all_apps(ctx, pal, apply_live=False)
+    assert again["skipped"] == "" and again["failed"] == [] and again["applied"] == ["vscode"]
+    assert undo_all_apps(ctx, apply_live=False)["failed"] == []
+
+
+def test_a_migration_never_themes_apps(tmp_path):
+    env = {"HOME": str(tmp_path), "PATH": "/usr/bin:/bin", "KUWAI_MIGRATION": "0005-look-from-hyde"}
+    done = subprocess.run([sys.executable, "-B", str(ROOT / "bin/kuwai-look"), "init", "--no-apply"], env=env, text=True, capture_output=True)
+    assert done.returncode == 0, done.stderr
+    assert (tmp_path / ".local/state/kuwai/look/current/palette.json").is_file()
+    assert not (tmp_path / ".config").exists() and not (tmp_path / ".local/state/kuwai/look/app-receipts.json").exists()

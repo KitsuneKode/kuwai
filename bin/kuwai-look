@@ -403,6 +403,8 @@ def sync_registered_apps(palette=None, apply_live=True, force=False):
     pal = palette if isinstance(palette, dict) and palette.get("role") else current_palette()
     if not pal or not pal.get("role"):
         return {"ok": True, "skipped": "uninitialized", "applied": [], "undone": [], "announced": []}
+    if os.environ.get("KUWAI_MIGRATION"):
+        return {"ok": True, "skipped": "migration", "applied": [], "undone": [], "announced": []}
     from look.apps import sync_all_apps
     appearance = apps_appearance(pal)
     res = sync_all_apps(sync_context(), pal, appearance=appearance, apply_live=apply_live, force=force)
@@ -1578,7 +1580,7 @@ def main(argv):
     if cmd == "undo-apps" and not args:
         res = with_lock(lambda: cmd_undo_apps(apply_live=apply_live))
         print(json.dumps(res))
-        return 0
+        return 0 if res["ok"] else 1
     if cmd == "undo" and not args:
         res = with_lock(lambda: cmd_undo(apply_live=apply_live))
         print(json.dumps(res))

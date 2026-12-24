@@ -22,7 +22,7 @@ test('a full swap while memory is short is', () => {
 
 function run(v, extra = {}) {
   const s = functions('shell/services/Alerts.qml', ['commit', 'tellDisks', 'tellHealth', 'runBannerAction', 'say', 'stands'], {
-    active: [], shown: {}, hot: 0, batteryLow: false, banner: null, diskTold: {}, kept: 0,
+    active: [], shown: {}, hot: 0, batteryLow: false, banner: null, diskTold: {}, temporary: null, kept: 0,
     healthTold: {}, healthKept: 0, quiet: false,
     keepDisks() { this.kept++; },
     keepHealth() { this.healthKept++; },
@@ -90,6 +90,19 @@ test('a loud alert still banners beside a quiet one', () => {
   expect(s.banner.id).toBe('disk:/');
   expect(s.banner.title).toBe('2 disks need room');
   expect(s.banner.detail).toBe('System: almost full');
+});
+
+test('temporary space is told on its own first, then the disks, and its button opens the review', () => {
+  const temporary = { kind: 'personal space', pct: 92, total: 1e10, used: 9.2e9, free: 8e8 };
+  const ran = [];
+  const s = run({ ...calm, trend: [depot] }, { temporary, Apps: { run(c) { ran.push(c); } }, Paths: { bin: '/b' } });
+  expect(s.active.map(a => a.disk).sort()).toEqual(['/d', '/tmp']);
+  expect(s.banner.title).toBe('Temporary space at 92%');
+  expect(s.diskTold).toEqual({ '/tmp': 3 });
+  s.runBannerAction(s.banner, 'DP-1', {});
+  expect(ran[0].slice(-3)).toEqual(['/b/kuwai-doctor', '--space', '--clean']);
+  s.commit({ ...calm, trend: [depot] });
+  expect(s.banner.disk).toBe('/d');
 });
 
 test('no trend read yet is no notice', () => {

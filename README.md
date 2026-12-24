@@ -5,157 +5,176 @@
   </picture>
 </p>
 
-<p align="center">A Hyprland desktop for Arch Linux, built around one island at the top of the screen that shows what your machine and your coding agents need from you.</p>
+<h3 align="center">Still running, or waiting for you?</h3>
+
+<p align="center">kuwai is a Hyprland desktop for Arch Linux. The island at the top of the screen shows<br>which coding agent needs you, and lets you answer without leaving your window.</p>
 
 <p align="center">
   <a href="#install">Install</a> ·
   <a href="https://kuwai.kitsunekode.in">Website</a> ·
-  <a href="https://kuwai.kitsunekode.in/docs/">Docs</a> ·
-  <a href="https://kuwai.kitsunekode.in/docs/llms.txt">llms.txt</a> ·
-  <a href="CHANGELOG.md">Changelog</a>
+  <a href="docs/manual/README.md">Manual</a> ·
+  <a href="CHANGELOG.md">What's new</a> ·
+  <a href="#why-is-it-free">Why is it free?</a>
 </p>
 
 <p align="center">
-  <img src="docs/media/clips/island-opens.webp" alt="The pointer rests on the island at the top of the screen and it grows into the glance: the app, workspaces, time, date, CPU, memory, GPU and temperature" width="760">
+  <img src="docs/media/clips/agent-ask-allow.webp" alt="An agent asks to run a build command; its orange capsule opens the Agents panel, Hold to allow is held, and the pane prints the build" width="760">
 </p>
 
-kuwai is two parts: a Hyprland 0.57 session configured in Lua (`hypr/`) and a Quickshell shell (`shell/`) for the island, its panels, notifications, the lock screen and the login screen. One design system covers all of them ([docs/DESIGN.md](docs/DESIGN.md)).
+Agents are one thing the island does. It also takes the file you drop on it and sends it to your phone, says who is calling, plays your music, and gets out of the way when a game starts. The windows, the launcher, notifications, settings, the lock screen and the login screen come with it, in one design.
 
-Four optional companions work with the island. **Reaper** captures and annotates screenshots and records the screen. **KirX** connects coding agents and their terminal panes. **Shuush** handles voice dictation. **Shiori** finds local files and screenshots. Run `kuwai suite status --json` to see which are installed.
+## What you can do with it
 
-## Highlights
-
-| Signal | Measured | Notes |
-| --- | --- | --- |
-| **Live memory** | **~250–380 MB** shell alone · **~550–570 MB** with its helpers | Shell alone is its private memory (`Pss_Anon`), the only figure with a budget (450 MB). With its helpers is the whole `kuwai-shell.service` cgroup (PSS): 548–569 MB across 13 processes on one machine on 2026-12-15, and kuwai's other units held about 75 MB more. `bin/kuwai-check` prints both |
-| **Idle CPU** | **~1%** | 0 orphan processes; streaming helpers die with the shell (`pdeathsig`) |
-| **Automated tests** | **5,650+** | 3,435+ Bun + 2,175+ pytest + 51 Lua tests run on every `kuwai promote` |
-| **Visual UI scenes** | **892** | Rendered and verified at two text sizes via `bin/kuwai-rehearse` |
-| **Developer panels** | **Built-in** | Live Dev Network (RSSI, ping sparkline, DNS, SSH) & Security Posture tabs |
-| **Zero-friction capture** | **1-click** | OTP Copy across notch/toasts/center, Visual OCR Screenshots, Notch Drop Shelf |
-| **Supply chain** | **Signed tags** | GPG-verified releases; root only runs verified release copies |
-
-## What it feels like
-
-**Agents ask in the notch.** When an agent wants to run a command, its capsule turns orange. Hold to allow, and the pane carries on.
-
-<img src="docs/media/clips/agent-ask-allow.webp" alt="An agent asks to run a build command; its orange capsule opens the Agents panel, Hold to allow is held, and the pane prints the build" width="760">
-
-**One key to the agent that's waiting.** `Super+Ctrl+A` takes you to the pane that needs you, from any workspace.
+**Answer an agent from any window.** Its mark turns orange. Read the command, then choose **Deny**, or hold **Allow** when it deletes files, forces something or needs root. `Super+Ctrl+A` takes you to its terminal instead. `kuwai agents connect claude` adds one agent; sixteen can be connected this way. [Your coding agents](docs/manual/agents.md)
 
 <img src="docs/media/clips/agent-jump.webp" alt="An agent's capsule turns orange while a notes window is open; Super+Ctrl+A slides the screen to the agent's pane and its question" width="780">
 
-**Dictation.** Hold `F9` and speak. The pill shows your words as you say them, and the text lands where you were typing. Needs `voxtype`.
+**Send it to your phone.** Drag a file, a picture or some text onto the island and drop it on **My phone** or **Someone nearby**. What others send you waits for your yes. A phone uses the LocalSend app or just its browser, over your own Wi-Fi, with no account. [Send and receive files](docs/manual/sharing.md)
 
-<img src="docs/media/clips/dictation.webp" alt="The dictation pill transcribes a spoken sentence and it is typed into an agent's prompt" width="810">
+**Move without the mouse, or with it.** `Super+Tab` shows every workspace; type to find a window. Drag a floating window to an edge for half the screen, to a corner for a quarter. Hold `Super` to see every shortcut. [Getting around](docs/manual/getting-around.md)
 
-**Notifications.** Important ones peek out of the notch. Pull one down to read it, push it up to dismiss it.
+**Plug in a screen.** The island asks which side it sits on and remembers. A new scale or refresh rate goes back by itself after 16 seconds unless you keep it. `Super+Ctrl+.` moves a whole workspace across. [Use a second monitor](docs/manual/second-monitor.md)
 
-<img src="docs/media/clips/notification-pull.webp" alt="A message peeks out of the notch and is pulled down to open with Open and Reply buttons" width="620">
+**Play.** The island leaves the game's screen, ordinary notifications wait, and your other screen keeps its controls. `Super+G` opens a small game bar. [Games](docs/manual/games.md)
 
-**The launcher.** `Super+A` finds apps, windows, files and settings. Start with `=` and it does the maths as you type.
+**Get to your servers.** The hosts in your `~/.ssh/config` are one click away under **System → Network**. When a connection drops, `kuwai doctor --network` says where it broke.
+
+**Find anything.** `Super+A` finds apps, windows, files and settings. `=` does sums as you type, `+` finds packages, `!` finds the process holding a port.
 
 <img src="docs/media/clips/launcher-math.webp" alt="The launcher's calculator answering 1440 times 1.25 as it is typed: 1,800" width="722">
 
-**Wallpapers and themes.** `Super+Shift+W` picks a wallpaper, and it arrives through a ring behind the panel.
+**Read a message without switching.** Important ones peek out of the island. Pull one down to read and reply, push it up to put it away. [Notifications](docs/manual/notifications.md)
+
+<img src="docs/media/clips/notification-pull.webp" alt="A message peeks out of the notch and is pulled down to open with Open and Reply buttons" width="620">
+
+**Make it yours.** 17 themes, light, dark or by the time of day, and your terminal, editor and other apps follow. [Looks](docs/manual/looks.md)
 
 <img src="docs/media/clips/wallpaper-change.webp" alt="A night-sky wallpaper changes to an aurora: it is clicked in the picker and spreads from a ring behind the panel" width="800">
 
-More clips, and how each was made: [docs/media/clips/MANIFEST.md](docs/media/clips/MANIFEST.md).
-
-## What you can check
-
-- `kuwai check` fails when the shell, at rest, uses 5% of a CPU core or more, or holds more than 450 MB of memory of its own (more while a live wallpaper plays). It also prints what the shell and its helpers hold together; that figure is larger and has no budget yet. `kuwai promote` runs it before a change reaches your desktop.
-- Every release is a signed git tag. The installer and `kuwai update-self` refuse a tag that isn't signed by a key in [release-signers/](release-signers/README), and run nothing from it.
+The agents in these clips are pretend ones from `kuwai demo`. [How each clip was made](docs/media/clips/MANIFEST.md)
 
 ## Install
 
-**Already on Omarchy?** Read the [overlay and rollback guide](docs/OMARCHY.md#before-switching) first.
-This changes which shell and shortcuts you use at login. It is not a second bar layered on top.
+You need Arch Linux with systemd, Git, Python and GnuPG, and Hyprland 0.57 or newer. kuwai adds a session of its own at login and leaves `~/.config/hypr` alone.
 
-Use a terminal on Arch Linux with systemd, Git, Python and GnuPG. The desktop requires Hyprland 0.57 or newer. Run this as your normal user to preview the newest signed release and decide whether to install it.
+> **On Omarchy?** kuwai takes over the shell and the shortcuts there. Read [Before switching](docs/OMARCHY.md#before-switching) first.
+
+**1. See what it would change.** This downloads kuwai, checks the newest signed release and shows the plan. It installs nothing.
 
 ```sh
-git clone https://github.com/KitsuneKode/kuwai.git ~/Projects/kuwai && ~/Projects/kuwai/bin/kuwai-setup --deps
+git clone https://github.com/KitsuneKode/kuwai.git ~/Projects/kuwai && ~/Projects/kuwai/bin/kuwai-setup --preview --deps
 ```
 
-The current setup wrapper verifies the release and shows its plan before asking for system access. Check the signer against `7C78 CB85 5D50 4BDF 3E9B 74AF F150 E88B 5072 0270`. Press Enter to cancel. For a preview alone, use `--preview --deps`.
+**2. Install it.** Run it as yourself, not as root. It shows the plan again and waits for your yes; Enter alone cancels.
 
-When setup confirms the login entry, log out and choose **kuwai**. On plain Arch your existing Hyprland session and `~/.config/hypr` stay in place. See [hardware evidence](docs/HARDWARE-SUPPORT.md) and the [15-minute tester checklist](docs/HARDWARE-TESTING.md).
+```sh
+~/Projects/kuwai/bin/kuwai-setup --deps
+```
 
-The login screen, alarm wake-up, the AUR package, channels and uninstalling are in [docs/manual/install.md](docs/manual/install.md). Optional packages (OCR, live wallpapers, external monitor brightness, Wi-Fi and Bluetooth controls, GitHub and Gmail feeds, dictation) are listed in [packages/optional.txt](packages/optional.txt).
+**3. Log out and choose kuwai.** Then run `kuwai demo` for a 45-second tour with pretend agents, and read [Your first ten minutes](docs/manual/first-ten-minutes.md).
 
-## Keybindings
+Every release is signed by `7C78 CB85 5D50 4BDF 3E9B 74AF F150 E88B 5072 0270`. An unsigned one is refused before anything in it runs. [How a release is checked](docs/manual/install.md#how-a-release-is-checked)
 
-Press `Super+/`, or hold `Super`, to see every live binding. Rebind kuwai's actions in Settings → Shortcuts. Full list: [docs/manual/keybindings.md](docs/manual/keybindings.md). How to move between windows (`Alt+Tab`, `Alt+\``), Mission Control (`Super+Tab`), workspaces, columns, screens and the island's panels, on one page: [docs/manual/getting-around.md](docs/manual/getting-around.md).
+### Before you say yes
 
-| Keys | Action |
+**Can I go back?** Your old session stays at login: choose it. `kuwai rollback` undoes a kuwai update. `~/.local/share/kuwai/install.sh --uninstall` puts back the files and services kuwai replaced, and your packages, notes and settings stay. [Remove kuwai](docs/manual/uninstall.md)
+
+**Will it work on my machine?** It has lived on one Intel and NVIDIA laptop with an external screen. Other machines are tested with stand-ins, which can't prove that yours wakes from sleep. [What has been tested, and what hasn't](docs/HARDWARE-SUPPORT.md) · [Test it on yours in 15 minutes](docs/HARDWARE-TESTING.md)
+
+**What does it know about me?** It sends no telemetry and needs no account. Clipboard history, the GitHub and Gmail feeds and the local assistant are off until you turn them on. [Security and privacy](docs/manual/security.md)
+
+**Do I need coding agents?** No. Everything else works without them.
+
+## Numbers you can check
+
+| | Measured | Check it yourself |
+| --- | --- | --- |
+| Memory | 250–380 MB for the shell, 350–570 MB with its helpers | `kuwai check` prints both, and fails above 450 MB for the shell |
+| Processor at rest | about 1% of one core | `kuwai check` fails above 5% |
+| Tests | over 7,000, run before every release | `bun test`, `python -m pytest tests` |
+| Screens | over 1,200, each drawn at three text sizes and checked for cut-off or unreadable text | `bin/kuwai-rehearse` |
+
+Measured in December 2026 on the laptop above.
+
+## Keys to start with
+
+| Keys | What they do |
 |---|---|
-| `Super+A` | Launcher (`=` calculator, `!` processes and ports, `+` packages) |
-| `Super+N` / `Super+Ctrl+N` | Notifications / go to what needs you |
-| `Super+Ctrl+Space` | Controls (Wi-Fi, Bluetooth, sound, Do Not Disturb) |
-| `Super+V` / `Super+Shift+V` | Clipboard / clipboard pins |
-| `Super+Shift+N` / `Super+Ctrl+A` | Agents / go to the agent that needs you |
-| `Super+Shift+M` | Shazam — identify playing song, history & Cider / YT Music links |
+| Hold `Super` | Show every shortcut, and search them |
+| `Super+A` | Find anything |
+| `Super+Tab` | See every workspace |
+| `Super+Ctrl+A` | Go to the agent that needs you |
+| `Super+Ctrl+N` | Go to whatever needs you |
+| `Super+Ctrl+Space` | Wi-Fi, Bluetooth, sound, Do Not Disturb |
+| `Super+V` | Clipboard |
 | `Super+Ctrl+I` | Settings |
-| `Super+Shift+T` / `Super+Shift+W` | Themes / wallpapers |
-| `Super+Ctrl+Shift+U` | Software Update |
-| `Super+L` / `Super+Backspace` | Lock / power menu |
-| `Super+Ctrl+Enter` | Answer the island's card (a notification, an alarm) |
+| `Super+L` / `Super+Backspace` | Lock / sleep, restart, shut down |
 
-## Control and updates
+Change any of them in **Settings → Shortcuts**. [All of them](docs/manual/keybindings.md)
 
-Your session runs from the stable copy in `~/.local/share/kuwai`, kept running by `kuwai-shell.service`.
+## Looking after it
 
 ```sh
-kuwai doctor        # check Hyprland, notifications, services and the shell
-kuwai restart       # restart the shell (kuwai stop stops it)
-kuwai logs          # follow the shell's log
-kuwai version       # installed version, the commit stable runs, the channel
-kuwai update-self   # move to the newest signed release and run its migrations
-kuwai rollback      # go back to the previous release
-kuwai demo          # a 45-second tour of the island with pretend agents
+kuwai doctor        # what's wrong, and how to fix it
+kuwai restart       # restart the island; your windows stay open
+kuwai update-self   # move to the newest signed release
+kuwai rollback      # go back to the one before
+kuwai help          # everything else
 ```
 
-Working on kuwai from a clone: `kuwai channel dev` runs your clone, and `kuwai promote` moves a checked change onto stable. Something wrong: [docs/manual/doctor.md](docs/manual/doctor.md).
+Updates to Arch, the AUR and Flatpak are in **Software Update** (`Super+Ctrl+Shift+U`). It shows what changed in each AUR recipe before anything is built. [Something broke](docs/manual/something-broke.md)
 
-## Privacy
+## Works well with
 
-- No telemetry. Settings, history and logs stay in your home folder.
-- Clipboard history and the GitHub and Gmail feeds stay off until you turn them on (`kuwai collect`), and so does the local assistant.
-- While you share your screen, notifications go quiet and the island, chat apps and password managers are black for everyone watching ([what is and isn't covered](docs/manual/security.md#sharing-your-screen)).
-- Root runs only its own copy of a signed release, checked again by root, and never your clone unless you pass `--trust-clone` ([docs/manual/security.md](docs/manual/security.md)).
+Four separate projects by the same author. kuwai runs without any of them.
 
-## Documentation
+| | |
+| --- | --- |
+| [kirX](https://github.com/KitsuneKode/kirx) | Answer Claude Code and Codex in kitty from the island |
+| Reaper | Capture, mark up and record the screen |
+| Shuush | Hold a key, speak, and the words are typed |
+| Shiori | Search your files and screenshots by what's in them |
 
-- [User manual](docs/manual/README.md): install, keybindings, settings, the island, notifications, updates, looks, display, audio, the assistant, doctor and security
-- [Keyboard reference](docs/KEYBOARD.md): the notch, notifications and the everyday keys without a mouse
-- [Design system](docs/DESIGN.md): material, type, colour, motion and the shared components
-- [Roadmap](docs/ROADMAP-public.md), [changelog](CHANGELOG.md), [security policy](SECURITY.md) and [contributing](CONTRIBUTING.md)
+## Read more
 
-## Layout
+- [The manual](docs/manual/README.md): every part, one page each
+- [How it's designed](docs/DESIGN.md): material, type, colour and motion
+- [What it protects, and what it can't](docs/THREATS.md)
+- [Extend it](docs/EXTENDING.md) · [Contribute](CONTRIBUTING.md) · [Roadmap](docs/ROADMAP-public.md) · [Report a security problem](SECURITY.md)
+- For agents: [llms.txt](https://kuwai.kitsunekode.in/docs/llms.txt)
+
+<details>
+<summary>What's in this repository</summary>
 
 ```text
-hypr/         Hyprland 0.57 Lua configuration (see hypr/README.md)
-shell/        Quickshell shell: config/, components/, services/, modules/
-shell-auth/   The polkit password prompt (kuwai-auth.service)
-shell-saver/  Screensaver video player, out of the shell's process
-greeter/      Optional greetd login screen
-system/       Session entry and the optional alarm wake helper
+hypr/         Hyprland 0.57 configuration, in Lua (see hypr/README.md)
+shell/        The island, panels, notifications and lock screen (Quickshell, QML)
+shell-auth/   The password prompt
+shell-saver/  Screensaver video player, in its own process
+greeter/      Optional login screen
+system/       Session entry, alarm wake-up and optional tuning
 bin/  lib/    The kuwai command and its helpers
 themes/       17 themes, their palettes, wallpaper links and credits
-packages/     Arch package lists: core, optional, fonts
-packaging/    AUR PKGBUILD
-site/         The website (Astro)
-tests/        Python, Bun, Lua and UI rehearsal suites
+packages/     Arch package lists
+packaging/    AUR recipe
+site/         The website
+tests/        Python, Bun, Lua and screen tests
 ```
 
-## Licence and credits
+</details>
 
-kuwai is free software under the GNU General Public License v3.0 or later ([LICENSE](LICENSE)).
+## Why is it free?
 
-It ships Geist and Geist Mono (SIL Open Font License) and Phosphor icons (MIT). Wallpapers are not in this repository: `kuwai-theme install` downloads them to your machine, checks each against its checksum, and credits every photographer, artist and licence in `themes/*/CREDITS.txt`. Other third-party icon sets, glyph data and brand marks keep their own terms ([NOTICE.md](NOTICE.md)).
+So you can change it. If one thing about your desktop bothers you every morning, you should be able to open the code and fix it, then share your version. kuwai is [free software under the GPL, version 3 or later](LICENSE), and there is no paid edition.
 
-### Inspirations
+One person builds it. What helps most, in this order:
 
-Design craft, motion physics, and documentation structure take inspiration from [Sonner](https://sonner.emilkowal.ski/), [Rex](https://rex.sh/), [gyotaku](https://github.com/dmmulroy/gyotaku), [Omarchy](https://omarchy.org/), [pocket-dots](https://github.com/pocket-dots), and Panacea — see [NOTICE.md](NOTICE.md).
+1. [Try it on your machine](docs/HARDWARE-TESTING.md) and say what happened, above all with a dock, an AMD card or a second screen.
+2. Show it to someone whose agent is waiting for them right now.
+3. [Buy a coffee](https://buymeacoffee.com/kitsunekode). It pays for time to test updates and write the manual.
+
+## Credits
+
+kuwai ships Geist and Geist Mono (SIL Open Font License) and Phosphor icons (MIT). Wallpapers aren't in this repository: `kuwai-theme install` downloads them, checks each one, and credits every photographer, artist and licence in `themes/*/CREDITS.txt`. Other icon sets, glyph data and brand marks keep their own terms ([NOTICE.md](NOTICE.md)).
+
+Design craft, motion and documentation learned from [Sonner](https://sonner.emilkowal.ski/), [Rex](https://rex.sh/), [gyotaku](https://github.com/dmmulroy/gyotaku), [Omarchy](https://omarchy.org/), [pocket-dots](https://github.com/pocket-dots) and Panacea. See [NOTICE.md](NOTICE.md).

@@ -942,7 +942,7 @@ cmd_rescue() {
 
 case ${1:-info} in
     info) live && lua 'return kuwai.info()' && echo || echo "kuwai (not running) · mode $(state_get mode || echo focus)" ;;
-    doctor) shift; if { [ "${1:-}" = --report ] || [ "${1:-}" = --json ] || [ "${1:-}" = --network ] || [ "${1:-}" = --hardware ]; } && [ -x "$HERE/kuwai-doctor" ]; then exec "$HERE/kuwai-doctor" "$@"; fi; cmd_doctor; rc=$?; if [ "${KUWAI_IN_DOCTOR:-0}" != 1 ] && [ -x "$HERE/kuwai-doctor" ]; then KUWAI_IN_DOCTOR=1 "$HERE/kuwai-doctor" "$@" || rc=1; fi; exit $rc ;;
+    doctor) shift; if { [ "${1:-}" = --space ] || [ "${1:-}" = --github-ssh ] || [ "${1:-}" = --report ] || [ "${1:-}" = --json ] || [ "${1:-}" = --network ] || [ "${1:-}" = --hardware ]; } && [ -x "$HERE/kuwai-doctor" ]; then exec "$HERE/kuwai-doctor" "$@"; fi; cmd_doctor; rc=$?; if [ "${KUWAI_IN_DOCTOR:-0}" != 1 ] && [ -x "$HERE/kuwai-doctor" ]; then KUWAI_IN_DOCTOR=1 "$HERE/kuwai-doctor" "$@" || rc=1; fi; exit $rc ;;
     firmware)
         command -v fwupdmgr >/dev/null 2>&1 || { echo "Firmware updates need fwupd, which isn't installed." >&2; exit 1; }
         fwupdmgr refresh; rc=$?

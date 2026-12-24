@@ -84,6 +84,10 @@ remove kuwai.
 - `kuwai doctor` has a hardware section: graphics card, SSD health, heat, the
   firmware list, encryption, Secure Boot. `kuwai firmware` refreshes that list.
 - Every mounted data disk is watched, and one with no room left says so.
+- Temporary space has a limit of its own, and the island warns before it runs
+  out. `kuwai doctor --space --clean` offers what is safe to remove.
+- **System → Network → Check** says where a GitHub connection breaks: the
+  router, DNS, the website, the API or SSH.
 
 ### What needs you
 - Notifications, Agents and Usage are now one panel with three sections

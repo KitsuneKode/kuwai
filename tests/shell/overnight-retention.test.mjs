@@ -49,7 +49,7 @@ describe("long-session service work suppression and deduplication", () => {
     expect(qml).toContain("if (JSON.stringify(out) !== JSON.stringify(root.last))");
 
     const s = functions("shell/services/Alerts.qml", ["commit", "tellDisks", "say"], {
-      active: [], shown: {}, hot: 0, batteryLow: false, banner: null, diskTold: {}, quiet: false,
+      active: [], shown: {}, hot: 0, batteryLow: false, banner: null, diskTold: {}, temporary: null, quiet: false,
       keepDisks() {}, Moments: { settled: true, now: null, card: null },
       bannerFor: { restart() {} }, Screens: { focusedName: "" }, Sizes, DiskHealth, Defer, parked: false,
     });

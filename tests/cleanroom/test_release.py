@@ -15,7 +15,7 @@ def test_cleanroom_uses_the_signed_tag_and_only_the_requested_uninstaller(tmp_pa
         path = repo / name
         path.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / name, path)
-    for name in ("install.sh", "bin/kuwai_install.py", "bin/kuwai-migrations", "lib/platform.sh", "packages/core.txt"):
+    for name in ("install.sh", "bin/kuwai_install.py", "bin/kuwai-look", "bin/kuwai-migrations", "lib/platform.sh", "packages/core.txt"):
         path = repo / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("fixture")

@@ -32,9 +32,16 @@ Your old session is still there: choose it at login. [Something broke](something
 | `satty`, `tesseract` | Marking up screenshots, and reading text from them |
 | `mpv`, `mpvpaper` | Live wallpapers |
 | `ddcutil` | Brightness of external monitors |
+| `python-aiohttp`, `qrencode` | [Sending files to a phone](sharing.md) |
+| `kdeconnect` | An Android phone's battery, ringing and replies |
 | `networkmanager`, `bluez-utils` | Wi-Fi and Bluetooth panels |
 | `udisks2` | Opening and ejecting USB drives |
 | `github-cli`, `libsecret` | GitHub and Gmail notifications |
+| `flatpak`, `fwupd` | Apps from Flathub, and firmware updates |
+| `songrec` | Naming the song that is playing |
+| `mangohud` | Frame rate and limits in games |
+| `easyeffects` | Equaliser presets for each output |
+| `rbw` | Bitwarden in the launcher |
 | `ripgrep` | Cleanup |
 | `waybar` | The fallback bar |
 

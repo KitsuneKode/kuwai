@@ -88,6 +88,15 @@ optdepends=(
   'fprintd: fingerprint login'
   'zenity: choosing a picture file for your account'
   'efibootmgr: restarting into another system once'
+  'qrencode: the code a phone scans to share a file'
+  'python-aiohttp: sending files to a phone or someone nearby'
+  "kdeconnect: an Android phone's battery, ringing and replies"
+  'songrec: naming the song that is playing'
+  'rbw: Bitwarden in the launcher'
+  'mangohud: frame rate and limits in games'
+  'easyeffects: equaliser presets for each output'
+  'fwupd: firmware updates'
+  'flatpak: apps from Flathub'
 )
 makedepends=('git')
 install=kuwai.install

@@ -67,3 +67,11 @@ export function news(was, now) { return was === now ? null : NEWS[now]; }
 
 /** @param {Reach} reach */
 export function trouble(reach) { return reach === "limited" ? "no internet" : reach === "portal" ? "needs a sign-in" : ""; }
+
+/** @param {string} reach @param {boolean} auto @returns {{ title: string, detail: string } | null} */
+export function cutOff(reach, auto) {
+  const detail = auto ? "Checks again by itself when you’re back online" : "Check again when you’re back online";
+  if (reach === "none") return { title: "You’re offline", detail };
+  if (reach === "limited") return { title: "No internet on this network", detail };
+  return reach === "portal" ? { title: "Wi-Fi needs a sign-in", detail } : null;
+}

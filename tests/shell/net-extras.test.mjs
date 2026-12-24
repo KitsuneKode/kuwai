@@ -1,5 +1,5 @@
 import { test, expect } from 'bun:test';
-import { vpns, printers, jobs, iwdStation, nmFields, news, trouble } from '../../shell/services/netExtras.mjs';
+import { vpns, printers, jobs, iwdStation, nmFields, news, cutOff, trouble } from '../../shell/services/netExtras.mjs';
 
 test('VPN and WireGuard connections, with escaped colons', () => {
   const out = vpns('Home Wi\\:Fi:aaa:802-11-wireless:yes\nWork:bbb:vpn:no\nwg0:ccc:wireguard:yes\n');
@@ -28,12 +28,25 @@ import { functions } from "../helpers/qml.mjs";
 test("a missing network service cannot announce a second outage or premature recovery", () => {
   const events = [];
   const state = { NetworkConnectivity: { Unknown: -1, Full: 1, Limited: 2, Portal: 3 },
-    Networking: { connectivity: -1 }, onlineKnown: false, armed: true, Net: { news },
-    Theme: {}, show(event) { events.push(event.label); } };
+    Networking: { connectivity: -1 }, onlineKnown: false, reach: "full", armed: true, Net: { news },
+    Theme: {}, Updates: { backOnline() { events.push("check"); } }, show(event) { events.push(event.label); } };
   const service = functions("shell/services/Moments.qml", ["netSeen"], state);
   for (const c of [-1, 1, 0, -1, 0, 0, 1, 1]) {
     state.Networking.connectivity = c;
     service.netSeen();
   }
-  expect(events).toEqual(["Offline", "Back online"]);
+  expect(events).toEqual(["Offline", "Back online", "check"]);
+});
+
+test("a check that can't reach anything blames the network, and says when it runs again", () => {
+  expect(cutOff("full", true)).toBe(null);
+  expect(cutOff("none", true)).toEqual({ title: "You’re offline", detail: "Checks again by itself when you’re back online" });
+  expect(cutOff("none", false).detail).toBe("Check again when you’re back online");
+  expect(cutOff("portal", true).title).toBe("Wi-Fi needs a sign-in");
+});
+test("back online, only a check that was waiting runs again", () => {
+  const ran = [];
+  const s = functions("shell/services/Updates.qml", ["backOnline"], { retries: 3, retry: { running: true, stop() { this.running = false; } }, check() { ran.push("check"); } });
+  s.backOnline(); s.backOnline();
+  expect([ran, s.retries]).toEqual([["check"], 0]);
 });
