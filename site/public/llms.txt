@@ -7,7 +7,7 @@
 - [Docs](https://kuwai.kitsunekode.in/docs/): Full human- and agent-readable manual with `.md` twins and keyboard search.
 - [Island](https://kuwai.kitsunekode.in/island/): Top-edge notch states, split agent and usage capsules, drop shelf, Files (Shiori), CPU, GPU and battery detail, and idle project cleanup.
 - [Extending](https://kuwai.kitsunekode.in/extending/): Custom launcher providers, custom capsules, Omarchy theme import, and declarative JSON panels.
-- [Changelog](https://kuwai.kitsunekode.in/changelog/): Development changes and tagged releases through 0.3.0.
+- [Changelog](https://kuwai.kitsunekode.in/changelog/): Development changes and tagged releases through 0.4.0.
 - [Brand](https://kuwai.kitsunekode.in/brand/): Deterministic SVG marks, wordmarks, and semantic colour tokens from shell/config/Theme.qml.
 
 ## Agent-Native Docs

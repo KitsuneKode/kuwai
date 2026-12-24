@@ -60,7 +60,7 @@ function join() {
   }, 600);
 }
 
-export function startNext() {
+export function startComputers() {
   wire.addEventListener("click", () => (pair.dataset.lost === undefined ? drop() : join()));
   new IntersectionObserver(([entry]) => {
     clearInterval(beat);

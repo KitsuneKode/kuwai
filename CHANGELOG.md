@@ -5,7 +5,11 @@ release may change settings, binds or file layout; when it does, the migration
 that carries an existing install across ships with it (`kuwai migrations`) and
 is listed here.
 
-## Unreleased
+## 0.4.0 — 2026-12-24
+
+Work on your other computers without losing your place, share your screen
+without showing your messages, and hear about it when a button did nothing.
+0.3.0 was never published on its own, so its notes below are new to you too.
 
 ### Your other computers, one step away
 - **Computers** lists the ones you reach over SSH and opens a terminal there that
@@ -41,7 +45,7 @@ is listed here.
 
 Send files to your phone from the notch, snap windows to the edges, keep an eye
 on every coding agent, and put your old setup back exactly as it was when you
-remove kuwai.
+remove kuwai. First published with 0.4.0.
 
 ### Sharing
 - Drop files, text or a link on the notch: **Keep here**, **My phone** or
