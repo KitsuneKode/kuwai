@@ -11,11 +11,31 @@ curve("kuwaiInOut", { 0.77, 0 }, { 0.175, 1 })
 curve("kuwaiDrawer", { 0.32, 0.72 }, { 0, 1 })
 curve("kuwaiLinear", { 0, 0 }, { 1, 1 })
 
-hl.curve("kuwaiGlide", { type = "spring", mass = 1, stiffness = 550, damping = 47 })
-hl.curve("kuwaiSheet", { type = "spring", mass = 1, stiffness = 380, damping = 39 })
-hl.curve("kuwaiPage", { type = "spring", mass = 1, stiffness = 520, damping = 45.6 })
+local SPRINGS = {
+	kuwaiGlide = { stiffness = 550, damping = 47 },
+	kuwaiSheet = { stiffness = 380, damping = 39 },
+	kuwaiPage = { stiffness = 520, damping = 45.6 },
+}
 
-local SPRINGS = { kuwaiGlide = true, kuwaiSheet = true, kuwaiPage = true }
+function M.tuned(tier, feel)
+	local own = tier.damping / (2 * math.sqrt(tier.stiffness))
+	if feel == "calm" then
+		local stiffness = tier.stiffness * 0.7
+		return { stiffness = stiffness, damping = 2 * math.sqrt(stiffness) * math.max(own, 1) }
+	elseif feel == "lively" then
+		return { stiffness = tier.stiffness, damping = tier.damping * math.max(math.min(own, 0.55), own * 0.8) / own }
+	end
+	return tier
+end
+
+function M.springs(feel)
+	for name, tier in pairs(SPRINGS) do
+		local t = M.tuned(tier, feel)
+		hl.curve(name, { type = "spring", mass = 1, stiffness = t.stiffness, damping = t.damping })
+	end
+end
+
+M.springs(K.setting and K.setting("motionFeel"))
 
 local function anim(leaf, speed, curve_name, style)
 	local spec = { leaf = leaf, enabled = true, speed = speed or 1 }
@@ -90,6 +110,14 @@ if os.getenv("KUWAI_REDUCE_MOTION") == "1" or K.state["motion"] == "reduced" the
 	M.reduce()
 elseif K.state["motion"] == "off" then
 	K.config({ animations = { enabled = false } })
+end
+
+_G.kuwai = _G.kuwai or {}
+function kuwai.window_feel(feel, dim, corners)
+	local look = require("kuwai.look")
+	M.springs(feel)
+	look.dim(dim)
+	look.corners(corners)
 end
 
 return M

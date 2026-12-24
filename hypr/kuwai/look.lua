@@ -184,8 +184,28 @@ function L.apply_identity()
 	K.config({ misc = { font_family = UI_FONT } })
 end
 
+function L.dim(on)
+	K.config({ decoration = { dim_inactive = on and (K.state or {})["mode"] ~= "gaming" or false, dim_strength = 0.12 } })
+end
+
+L.CORNERS = { slight = 8, medium = 15, round = L.SHAPE.decoration.rounding }
+
+function L.corners(name)
+	if (K.state or {})["mode"] ~= "gaming" then
+		K.config({ decoration = { rounding = L.CORNERS[name] or L.CORNERS.round } })
+	end
+end
+
 L.apply_theme()
 L.apply_identity()
+if K.setting then
+	if K.setting("dimWindows") then
+		L.dim(true)
+	end
+	if K.setting("windowCorners") then
+		L.corners(K.setting("windowCorners"))
+	end
+end
 
 if hl.on and K.bin and K.q then
 	local look = K.q(K.bin .. "/kuwai-look")

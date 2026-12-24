@@ -47,6 +47,13 @@ below are new to you too.
 - `Super+Ctrl+L` turns off the screens and nothing else. Music, downloads and agents go on,
   and any key or the mouse wakes them.
 - A web app you add gets the site's own icon.
+||||||| parent of ce629608 (Movement, window corners and a soft dim in Settings, for panels and windows at once)
+
+### Movement the way you like it
+- Settings, Appearance, **Movement**: Calm, Natural or Lively, for the panels and the windows
+  at once. Things that close never bounce.
+- **Window corners**: slight, medium or round, always one continuous curve.
+- **Dim other windows** lets the window you use stand out a little. Video players stay bright.
 
 ### Your other computers, one step away
 - **Computers** lists the ones you reach over SSH and opens a terminal there that

@@ -15,6 +15,13 @@ Scope {
     id: root
     readonly property string fKeys: Settings.loaded ? Settings.fKeys : ""
     onFKeysChanged: if (fKeys) Hyprland.dispatch(fKeys === "plain" ? "kuwai.fkeys(true)" : "kuwai.fkeys(false)")
+    readonly property string windowFeel: Settings.loaded ? [Settings.motionFeel, Settings.dimWindows, Settings.windowCorners].join(" ") : ""
+    property bool windowFeelSynced: false
+    onWindowFeelChanged: {
+        if (!windowFeel) return;
+        if (windowFeelSynced) Hyprland.dispatch("kuwai.window_feel(" + JSON.stringify(Settings.motionFeel) + ", " + Settings.dimWindows + ", " + JSON.stringify(Settings.windowCorners) + ")");
+        windowFeelSynced = true;
+    }
     readonly property bool macKeys: Settings.loaded && Settings.macKeys
     property bool macKeysSynced: false
     onMacKeysChanged: {

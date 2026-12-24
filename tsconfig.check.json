@@ -24,6 +24,7 @@
     "shell/config/appearance.mjs",
     "shell/config/dates.mjs",
     "shell/config/displayText.mjs",
+    "shell/config/feel.mjs",
     "shell/config/dictationPalette.mjs",
     "shell/config/settingsState.mjs",
     "shell/config/tr.mjs",

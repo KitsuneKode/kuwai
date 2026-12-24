@@ -96,7 +96,7 @@ rule({ name = "idle-media", match = { class = "^(.*celluloid.*|.*mpv.*|.*vlc.*|.
 local BROWSER_CLASS = "^(.*LibreWolf.*|.*floorp.*|.*brave-browser.*|.*firefox.*|.*chromium.*|.*zen.*|google-chrome.*|.*vivaldi.*)$"
 rule({ name = "idle-browsers", match = { class = BROWSER_CLASS }, idle_inhibit = "fullscreen" })
 rule({ name = "video-content", match = { class = "^(mpv|vlc|io\\.github\\.celluloid_player\\.Celluloid|haruna|clapper)$" }, content = "video" })
-rule({ name = "video-no-glow", match = { content = "video" }, no_glow = true })
+rule({ name = "video-no-glow", match = { content = "video" }, no_glow = true, no_dim = true })
 rule({ name = "photo-no-glow", match = { content = "photo" }, no_glow = true })
 rule({
 	name = "no-auto-hdr-work",

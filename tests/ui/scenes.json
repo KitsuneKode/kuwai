@@ -62595,6 +62595,13 @@
    "set": [["@setting", "textRendering", "adaptive"], ["@setting", "fontProfile", "geist"]]
   },
   {
+   "id": "settings/appearance-lively",
+   "name": "settings",
+   "panel": "SettingsPanel",
+   "props": {"initialPage": "appearance"},
+   "set": [["@setting", "motionFeel", "lively"], ["@setting", "dimWindows", true], ["@setting", "windowCorners", "medium"]]
+  },
+  {
    "id": "settings/appearance-smooth",
    "name": "settings",
    "panel": "SettingsPanel",

@@ -1312,6 +1312,61 @@
       ]
     },
     {
+      "key": "motionFeel",
+      "type": "string",
+      "default": "natural",
+      "enum": [
+        "calm",
+        "natural",
+        "lively"
+      ],
+      "section": "appearance",
+      "label": "Movement",
+      "detail": "How panels and windows settle",
+      "group": "Look",
+      "searchTerms": "movement motion feel animation spring bounce bouncy calm natural lively slower softer windows panels",
+      "requires": [],
+      "restartScope": "live",
+      "asks": [
+        "bouncy animations",
+        "calmer animations",
+        "animation speed"
+      ]
+    },
+    {
+      "key": "windowCorners",
+      "type": "string",
+      "default": "round",
+      "enum": [
+        "slight",
+        "medium",
+        "round"
+      ],
+      "section": "appearance",
+      "label": "Window corners",
+      "detail": "How round every window is",
+      "group": "Look",
+      "searchTerms": "window corners rounding round radius squircle square sharp",
+      "requires": [],
+      "restartScope": "live",
+      "asks": [
+        "rounded corners",
+        "square corners"
+      ]
+    },
+    {
+      "key": "dimWindows",
+      "type": "boolean",
+      "default": false,
+      "section": "appearance",
+      "label": "Dim other windows",
+      "detail": "The window you use stands out a little",
+      "group": "Look",
+      "searchTerms": "dim other windows inactive unfocused darker focus stand out",
+      "requires": [],
+      "restartScope": "live"
+    },
+    {
       "key": "fontProfile",
       "type": "string",
       "default": "auto",

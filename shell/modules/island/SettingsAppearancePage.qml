@@ -21,6 +21,41 @@ Column {
                 onPicked: id => Settings.set("appearance", id)
             }
         }
+        SettingsRow {
+            key: "motionFeel"
+            label: "Movement"
+            detail: Theme.reduceMotion ? "Reduce motion is on, so nothing moves"
+                : Settings.motionFeel === "calm" ? "Panels and windows glide and stop softly"
+                : Settings.motionFeel === "lively" ? "Panels and windows spring a little past and back" : "Quick, with a soft stop"
+            Segmented {
+                enabled: !Theme.reduceMotion
+                label: "Movement"
+                options: [{ id: "calm", label: "Calm" }, { id: "natural", label: "Natural" }, { id: "lively", label: "Lively" }]
+                current: Settings.motionFeel
+                onPicked: id => Settings.set("motionFeel", id)
+            }
+        }
+        SettingsRow {
+            key: "windowCorners"
+            label: "Window corners"
+            detail: "One continuous curve, like the notch"
+            Segmented {
+                label: "Window corners"
+                options: [{ id: "slight", label: "Slight" }, { id: "medium", label: "Medium" }, { id: "round", label: "Round" }]
+                current: Settings.windowCorners
+                onPicked: id => Settings.set("windowCorners", id)
+            }
+        }
+        SettingsRow {
+            key: "dimWindows"
+            label: "Dim other windows"
+            detail: "The window you use stands out a little. Video players stay bright"
+            Toggle {
+                label: "Dim other windows"
+                on: Settings.dimWindows
+                onToggled: Settings.set("dimWindows", !Settings.dimWindows)
+            }
+        }
     }
     SettingsGroup {
         title: "Typography"

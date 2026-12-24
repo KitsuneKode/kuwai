@@ -73,7 +73,7 @@ def main():
                 return 2
             (app/'pill').mkdir()
             shutil.copy2(args.pill, app/'pill/KitsuneHud.qml')
-            for part in args.pill.parent.glob('*.mjs'):
+            for part in (p for kind in ('*.mjs', '*.qsb', '*.qml') for p in args.pill.parent.glob(kind) if p.name != 'KitsuneHud.qml'):
                 shutil.copy2(part, app/'pill'/part.name)
             (home/'data/applications').mkdir(parents=True)
             (home/'data/applications/t3code.desktop').write_text('[Desktop Entry]\nType=Application\nName=T3 Code\nExec=t3code\nStartupWMClass=com.t3tools.T3Code\n')

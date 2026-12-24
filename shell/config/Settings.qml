@@ -178,6 +178,9 @@ Singleton {
     readonly property string searchEngine: value("searchEngine")
     readonly property bool notchWheelVolume: value("notchWheelVolume")
     readonly property bool macKeys: value("macKeys")
+    readonly property string motionFeel: value("motionFeel")
+    readonly property bool dimWindows: value("dimWindows")
+    readonly property string windowCorners: value("windowCorners")
 
     function value(key) {
         if (root.values && Object.prototype.hasOwnProperty.call(root.values, key)) return root.values[key];

@@ -7,6 +7,7 @@ import Quickshell.Hyprland
 import "dictationPalette.mjs" as DictationPalette
 import "agentRegistry.mjs" as AgentRegistry
 import "appearance.mjs" as Appearance
+import "feel.mjs" as Feel
 
 Singleton {
     id: root
@@ -756,6 +757,8 @@ Singleton {
     readonly property bool envReduce: Quickshell.env("KUWAI_REDUCE_MOTION") === "1"
     property bool hyprStill: false
     property int hyprRounding: 25
+    readonly property string cornersWanted: Settings.windowCorners
+    onCornersWantedChanged: if (!stillProbe.running) stillProbe.running = true
     property int hyprBorder: 3
     function setReduceMotion(on) { prefs.reduceMotion = on; }
     Process {
@@ -789,14 +792,14 @@ Singleton {
     }
 
     readonly property var springFast: ({ stiffness: 13300, damping: 231, exitMs: 60 })
-    readonly property var springModerate: ({ stiffness: 3329, damping: 115, exitMs: 120 })
-    readonly property var springSlow: ({ stiffness: 1069, damping: 57.5, exitMs: 160 })
+    readonly property var springModerate: Feel.tuned({ stiffness: 3329, damping: 115, exitMs: 120 }, Settings.motionFeel)
+    readonly property var springSlow: Feel.tuned({ stiffness: 1069, damping: 57.5, exitMs: 160 }, Settings.motionFeel)
     readonly property var springFill: ({ stiffness: 70, damping: 15 })
-    readonly property var springLand: ({ stiffness: 300, damping: 22.5 })
-    readonly property var surfaceIn: ({ stiffness: 300, damping: 27.7 })
-    readonly property var surfaceOut: ({ stiffness: 560, damping: 47.3 })
-    readonly property var surfaceKeyIn: ({ stiffness: 560, damping: 47.3 })
-    readonly property var surfaceKeyOut: ({ stiffness: 900, damping: 60 })
+    readonly property var springLand: Feel.tuned({ stiffness: 300, damping: 22.5 }, Settings.motionFeel)
+    readonly property var surfaceIn: Feel.tuned({ stiffness: 300, damping: 27.7 }, Settings.motionFeel)
+    readonly property var surfaceOut: Feel.tuned({ stiffness: 560, damping: 47.3 }, Settings.motionFeel, true)
+    readonly property var surfaceKeyIn: Feel.tuned({ stiffness: 560, damping: 47.3 }, Settings.motionFeel)
+    readonly property var surfaceKeyOut: Feel.tuned({ stiffness: 900, damping: 60 }, Settings.motionFeel, true)
     readonly property int springWatchMs: 90
     readonly property int springStallMs: 85
     readonly property int springGiveUpMs: 2000

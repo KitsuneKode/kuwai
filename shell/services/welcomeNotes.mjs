@@ -45,7 +45,7 @@ export function iconForGroup(group) {
   if (/saved machine/.test(g)) return "floppy-disk";
   if (/^undo|going back/.test(g)) return "arrow-counter-clockwise";
   if (/notch|island/.test(g)) return "app-window";
-  if (/motion|animat/.test(g)) return "sparkle";
+  if (/motion|animat|movement/.test(g)) return "sparkle";
   if (/secur|privac|auth/.test(g)) return "shield-check";
   if (/computer/.test(g)) return "desktop-tower";
   if (/sharing|phone/.test(g)) return "device-mobile";
