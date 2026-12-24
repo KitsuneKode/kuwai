@@ -5,6 +5,17 @@ release may change settings, binds or file layout; when it does, the migration
 that carries an existing install across ships with it (`kuwai migrations`) and
 is listed here.
 
+## Unreleased
+
+### Eleven more wallpapers, nothing to download
+- **Mountain**, **Curves** and **Kanazawa** come as a day and a night picture, so
+  **Day/night** can change between the two.
+- **Mount Fuji**, **Susuki grass**, **Small waves**, **Steppe night** and **Chikugo
+  evening** are single pictures: Japanese prints and a Russian painting that are free for
+  everyone to use.
+- They are in **Themes → Wallpapers**, in every theme. Who made each one, its licence and
+  what we changed is listed in the credits beside the pictures.
+
 ## 0.4.0 — 2026-12-24
 
 Answer your agents from any terminal, work on your other computers without losing

@@ -34,13 +34,25 @@ kuwai look app kitty off      # one app stops following
 kuwai look undo-apps          # take back every line and file
 ```
 
-## kuwai's own pictures
+## Pictures that come with kuwai
 
-**Water eaves**, **Moon reeds** and **Paper fold** come with kuwai, each for night and for day. They are in *Themes › Wallpapers*, in every theme. To change between the two at sunrise and sunset, turn on **Day/night** and choose one with **Set day** and the other with **Set night**.
+Seventeen pictures are there from the start, with nothing to download. They are in *Themes › Wallpapers*, in every theme.
+
+| Picture | For | By | Licence |
+| --- | --- | --- | --- |
+| **Water eaves**, **Moon reeds**, **Paper fold** | day and night | kuwai | GPL-3.0-or-later |
+| **Mountain** | day and night | Andy Betts, for KDE | CC BY-SA 4.0 |
+| **Curves** | day and night | Jakub Steiner, for GNOME | CC BY-SA 3.0 |
+| **Kanazawa** | day and night | Utagawa Hiroshige, 1857 | CC0 |
+| **Mount Fuji**, **Susuki grass**, **Small waves** | day | Kamisaka Sekka, 1909–10 | CC0 |
+| **Chikugo evening** | night | Yoshida Hiroshi, 1927 | CC0 |
+| **Steppe night** | night | Arkhip Kuindzhi, 1905–08 | public domain |
+
+To change between the two halves of a pair at sunrise and sunset, turn on **Day/night**, choose one with **Set day** and the other with **Set night**. The prints and the painting were cropped, and some were retouched or made darker for a desktop; [the credits](../../shell/assets/wallpapers/CREDITS.txt) say what was changed and link to each original.
 
 ## Shipped themes
 
-kuwai offers 3 verified, digest-pinned dark themes by default under `themes/`. **No third-party wallpaper images are shipped in the repository.** Each default theme lists SHA-pinned Wikimedia Commons URLs, licences, authors and source pages in `themes/<slug>/wallpapers.tsv` with full attributions in `themes/<slug>/CREDITS.txt`. Applying a theme downloads its first wallpaper on first use (verifying its digest before writing it), and **Get more** in Themes → Wallpapers downloads the full set.
+kuwai offers 3 verified, digest-pinned dark themes by default under `themes/`. Their pictures are downloaded, not shipped. Each default theme lists SHA-pinned Wikimedia Commons URLs, licences, authors and source pages in `themes/<slug>/wallpapers.tsv` with full attributions in `themes/<slug>/CREDITS.txt`. Applying a theme downloads its first wallpaper on first use (verifying its digest before writing it), and **Get more** in Themes → Wallpapers downloads the full set.
 
 | Slug | Accent | Mood | Licence |
 | --- | --- | --- | --- |

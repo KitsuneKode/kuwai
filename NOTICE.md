@@ -8,6 +8,7 @@ Not covered by that license, and kept under their own terms:
 | What | Where | Terms |
 | --- | --- | --- |
 | Koi pond preview | `shell/assets/screensaver/koipond.jpg` | Rendered from koipond, © 2026 koipond contributors. [MIT license](shell/assets/screensaver/koipond.LICENSE) |
+| Wallpapers by other people | `shell/assets/wallpapers/` (Mountain, Curves, Kanazawa, Mount Fuji, Susuki grass, Small waves, Chikugo evening, Steppe night) | Mountain is CC BY-SA 4.0 (Andy Betts) and Curves is CC BY-SA 3.0 (Jakub Steiner); the changed pictures stay under those licences. The others are CC0 or public domain. Authors, sources and what was changed: [CREDITS.txt](shell/assets/wallpapers/CREDITS.txt) |
 | Phosphor icons | `shell/assets/phosphor/` | MIT (its own `LICENSE` there) |
 | Geist and Geist Mono | `shell/assets/fonts/` | SIL Open Font License 1.1 (its own `OFL.txt` there) |
 | Agent and tool logos (Anthropic, OpenAI, Gemini, …) | `shell/assets/brands/` | Trademarks of their owners, used only to identify each agent; no endorsement implied |
