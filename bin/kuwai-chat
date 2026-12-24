@@ -1,0 +1,33 @@
+#!/usr/bin/env python3
+"""kuwai-chat: the assistant on a coding agent you already have (docs/CHAT.md)
+
+  kuwai-chat list                        the agents it can use here, as JSON
+  kuwai-chat run AGENT CHAT chat|agent   answer turns from stdin, events on stdout, until stdin closes
+"""
+import json
+import os
+import signal
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE.parent / "lib"), str(HERE)]
+import kuwai_chat_agents as agents  # noqa: E402
+import kuwai_scope  # noqa: E402
+
+
+def main(argv):
+    if argv == ["list"]:
+        print(json.dumps({"agents": agents.survey()}))
+        return 0
+    if len(argv) == 4 and argv[0] == "run" and argv[1] in agents.AGENTS and argv[3] in ("chat", "agent"):
+        kuwai_scope.confine()
+        signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+        os.umask(0o077)
+        return agents.serve(*argv[1:])
+    print(__doc__.strip(), file=sys.stdout if argv in (["-h"], ["--help"]) else sys.stderr)
+    return 0 if argv in (["-h"], ["--help"]) else 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
