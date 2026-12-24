@@ -62,6 +62,13 @@ is listed here.
   it says why: a site with a menu, a page without subtitles, or a browser that hides
   its buttons. Firefox and Zen do that until accessibility is on for the desktop.
 
+### Your agents' skills in the launcher
+- Type `skill` and a word to find a skill of any of your coding agents, by its name
+  or by what it does. An ordinary search shows up to three that fit.
+- `↵` copies it the way the agent takes it: `/review`, or `$review` for Codex. Came
+  from a terminal with an agent or from T3 Code? The island says where to paste it,
+  and when that agent doesn't have the skill.
+
 ## 0.4.0 — 2026-12-24
 
 Work on your other computers without losing your place, share your screen

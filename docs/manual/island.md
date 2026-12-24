@@ -57,6 +57,17 @@ The launcher also asks Shiori as you type (three letters, or `f ` / `/` for file
 
 Custom capsules can also be published from scripts with `kuwai capsule set NAME --text "…"`.
 
+## Skills in the launcher
+
+Press `Super+A`, type `skill ` and a word: `skill review` finds the skills whose name
+or description fits, in every coding agent on this computer. Claude Code's plugins
+count too, as `/plugin:skill`. An ordinary search shows up to three that fit.
+
+`↵` copies the skill the way the agent takes it, `/review`, or `$review` for Codex.
+When you opened the launcher from a terminal with an agent, or from T3 Code, the
+island says where to paste it. kuwai doesn't type it for you. An agent you switched
+off in **Settings → Agents & Assistant** isn't listed.
+
 ## Bitwarden in the launcher
 
 Press `Super+A` and type `pw ` (including the space), then part of a login’s

@@ -2,6 +2,7 @@
 import { isBangQuery } from "../../services/launcherSearch.mjs";
 import { catalogVerb } from "../../services/launcherCatalog.mjs";
 import { chordQuery } from "../../services/shortcutMeta.mjs";
+import { askOf as skillAsk } from "../../services/skills.mjs";
 import { withKeys } from "../../services/rowKeys.mjs";
 
 /**
@@ -9,8 +10,9 @@ import { withKeys } from "../../services/rowKeys.mjs";
  *
  *   =  calculator    +  packages    !  processes and ports
  *   $  shell         :  emoji       ;  glyphs      >  every mode and action
+ *   skill  the skills of your coding agents
  *
- * @typedef {"search" | "vault" | "calc" | "pkg" | "proc" | "emoji" | "glyph" | "modes" | "shell"} ModeId
+ * @typedef {"search" | "vault" | "calc" | "pkg" | "proc" | "emoji" | "glyph" | "modes" | "shell" | "skill"} ModeId
  * @typedef {{ id: ModeId, prefix: string, title: string, sub: string, glyph: string }} Mode
  * @typedef {"tap" | "hold" | "none"} CommitKind
  * @typedef {{ kind?: string, name?: string, fixed?: boolean, items?: any[], end?: string, onDisk?: boolean, checked?: boolean, destructive?: boolean, pkg?: { installed?: boolean, aur?: boolean, flatpak?: boolean, app?: string } }} Row
@@ -31,11 +33,12 @@ export const MODES = Object.freeze({
     proc: { id: "proc", prefix: "!", title: "Running", sub: "Stop an app, a server or a port (! 3000)", glyph: "\u{f0675}" },
     pkg: { id: "pkg", prefix: "+ ", title: "Packages", sub: "Search Arch, AUR and Flatpak (+ firefox)", glyph: "\u{f03d7}" },
     shell: { id: "shell", prefix: "$ ", title: "Shell", sub: "Run a command in a terminal ($ htop)", glyph: "$" },
+    skill: { id: "skill", prefix: "skill ", title: "Skills", sub: "Find an agent’s skill and copy it (skill review)", glyph: "/" },
     modes: { id: "modes", prefix: ">", title: "Modes", sub: "Every mode and action", glyph: ">" }
 });
 
 /** @type {ReadonlyArray<ModeId>} */
-export const PICKER = Object.freeze(["calc", "emoji", "glyph", "proc", "pkg", "shell"]);
+export const PICKER = Object.freeze(["calc", "emoji", "glyph", "proc", "pkg", "shell", "skill"]);
 
 /** @type {ReadonlyArray<PickerTabDef>} */
 export const PICKER_TABS = Object.freeze([
@@ -105,7 +108,7 @@ export function tabOfPick(pick) {
 export const VERBS = Object.freeze({
     bind: "Run", todoAdd: "Add", todoRetry: "Read again", todoDone: "Complete", todoReopen: "Reopen", todoSwitch: "Show",
     vault: "Copy", vaultUnlock: "Unlock", vaultRetry: "Read again", task: "Return", setting: "Open", agentModel: "Start",
-    findpkg: "Search", app: "Open", window: "Switch to", action: "Run", calc: "Copy", mode: "Use",
+    findpkg: "Search", skill: "Copy", app: "Open", window: "Switch to", action: "Run", calc: "Copy", mode: "Use",
     emoji: "Type", glyph: "Type", symbol: "Type", file: "Open", kura: "Open", kuraAll: "Open", web: "Search", timer: "Start", pkg: "Install", shell: "Run"
 });
 
@@ -150,6 +153,7 @@ export function modeOf(query) {
     if (q.startsWith(">")) return "modes";
     if (q.startsWith(":")) return "emoji";
     if (q.startsWith(";")) return "glyph";
+    if (skillAsk(q) !== null) return "skill";
     return "search";
 }
 
@@ -168,6 +172,7 @@ export function bodyOf(query) {
     case "pkg": return q.replace(/^\s*\+\s*/, "");
     case "shell": return q.replace(/^\s*\$\s*/, "");
     case "proc": return /^\s*!/.test(q) ? q.replace(/^\s*!\s*/, "") : procWords(q) || "";
+    case "skill": return skillAsk(q) || "";
     case "modes": case "emoji": case "glyph": return q.slice(1);
     default: return q;
     }
@@ -233,6 +238,7 @@ export function hints(ctx) {
     if (ctx.onDock) return [["←→", "App"], ["↵", "Open"], ["Alt+1–" + (row?.items?.length || 8), "Open one"], esc];
     const mode = modeOf(ctx.query);
     if (mode === "shell") return [["↵", "Run in terminal"], esc];
+    if (mode === "skill" && !kind) return [esc];
     if (mode === "proc") return [["↑↓", "Choose"], ctx.opened === "hold" ? ["Hold ↵", "Stop"] : ["↵", ctx.opened === "press" ? "Stop" : "Open"], ["esc", ctx.opened ? "Back" : "Clear"]];
     if (mode === "pkg" && removable(row)) return [["↵", "Open"], ["Hold Ctrl+↵", "Remove"]].concat(big ? [] : [esc]);
     if (mode === "pkg" && kind === "pkg") return [commitOf(row) === "hold" ? ["Hold ↵", verbOf(row)] : ["↵", verbOf(row)], esc];
@@ -352,6 +358,7 @@ export function rowKeyOf(r) {
         : k === "mode" ? r.prefix
         : k === "ext" ? r.ext && (r.ext.id || r.ext.url || r.ext.title)
         : k === "agentModel" || k === "vault" ? r.id
+        : k === "skill" ? r.skill && r.skill.name
         : k === "catalog" ? r.id
         : r.name;
     return id === "" ? k : k + ":" + String(id === undefined || id === null ? r.name || "" : id);
