@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { check } from "./check.mjs";
@@ -15,7 +15,9 @@ function problems(html, extra = {}) {
     mkdirSync(join(dist, name, ".."), { recursive: true });
     writeFileSync(join(dist, name), text);
   }
-  return check(dist).join("\n");
+  const found = check(dist).join("\n");
+  rmSync(dist, { recursive: true });
+  return found;
 }
 
 test("a whole page has nothing to report", () => expect(problems(page)).toBe(""));
