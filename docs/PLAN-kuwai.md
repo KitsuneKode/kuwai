@@ -1,5 +1,7 @@
 # kuwai — working plan (kept across sessions)
 
+> The open list is [OPEN.md](OPEN.md), checked against the code on 24 December 2026. This page is history: a box here that looks open is done, dropped or listed there.
+
 Written 2026-11-01 so the plan survives context compaction. Tick items here as
 they land. User wants: extremely secure, premium, tasteful, fast, Apple-grade.
 

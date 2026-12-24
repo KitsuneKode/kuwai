@@ -1,5 +1,7 @@
 # kuwai / rice: the road to 8.5
 
+> The open list is [OPEN.md](OPEN.md), checked against the code on 24 December 2026. This page is history: a box here that looks open is done, dropped or listed there.
+
 The goal: a desktop that feels like Apple made it for Linux people. Calm,
 consistent, fast, safe, and with a few original ideas (the island, the
 updater, agents in the notch) done better than anyone. Not more features:

@@ -7,8 +7,8 @@ tests in `tests/`. Treat `refs/` as read-only. Never copy GPL code.
 ## Read first
 
 - Read the relevant sections of `docs/DESIGN.md`, `shell/config/Theme.qml` and
-  the latest status in `docs/PLAN-kuwai.md` and `docs/PLAN-launch.md`. Verify
-  historical claims against the checkout.
+  the open list in `docs/OPEN.md`. The PLAN, ROADMAP and AUDIT pages are
+  history: verify what they claim against the checkout.
 - Read `.claude/skills/{kuwai-ui,verify-kuwai}/SKILL.md` and
   `docs/design/REHEARSAL.md`. Every new panel or state needs a scene in
   `tests/ui/scenes.json`. Use existing Theme tokens for sizes, durations and colors.

@@ -1,5 +1,7 @@
 # Design and HyDE: what's next (2026-11-21)
 
+> The open list is [OPEN.md](OPEN.md), checked against the code on 24 December 2026. This page is history: a box here that looks open is done, dropped or listed there.
+
 From the owner's screenshots of 2026-11-21 (the centre at 09:32 and 09:33, the
 island after the 09:36 crash) and a peek at the live centre afterwards.
 
