@@ -100,7 +100,7 @@ def test_workflow_pins_and_full_matrix(workflow):
         assert any("bunx -p typescript@5.8.3 tsc" in step.get("run", "") for step in steps)
     jobs = checks["jobs"]
     lint = str(jobs["lint"]["steps"])
-    assert "qmllint" in lint and "tests/hypr/test_*.lua" in lint
+    assert "qmllint" in lint and "tests/hypr/run" in lint
     static = jobs["static"]
     assert "python -m pytest" in str(static["steps"])
     shards = [row["pytest_args"].split() for row in static["strategy"]["matrix"]["include"]]
