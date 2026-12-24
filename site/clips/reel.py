@@ -80,8 +80,8 @@ TALL = [
     dict(scene="arrival", start=0, end=2.4, sounds=[("land", 0.05, 1, 0.5)]),
     dict(take="dusk", start="night-0.6", end="night+4.1", drift=-0.004,
          sounds=[("minute", "night+0.05", 1, 0.5), ("night", "night+0.9", 1, 0.6)], chord=(["D2", "A2", "D3", "F3", "C4"], 520, [(2.7, "A4"), (3.5, "F4"), (4.5, "D4")]),
-         camera=[(0, 360, 360, 410, 1.4), ("night-1.1", 360, 330, 355, 2.8), ("night+0.25", 360, 640, 700, 2.0)],
-         words=[("The sun goes down.", 54, 200, 66, "night+1.7", 99), ("Your desktop follows.", 54, 280, 66, "night+2.2", 99)]),
+         camera=[(0, 268, 366, 412, 1.4), ("night-1.1", 262, 336, 366, 2.8), ("night+0.25", 360, 640, 700, 2.0)],
+         words=[("The sun goes down.", 54, 204, 61, "night+1.7", 99), ("Your desktop follows.", 54, 280, 61, "night+2.2", 99)]),
     dict(take="lock", start="ring", end="ring+1.5", drift=0.02, sounds=[("lock", "ring", 1, 0.5)],
          chord=(["A#1", "F2", "D3", "A3"], 420, []), camera=[(0, 360, 600, 660, 1.2)]),
     dict(take="morning", start=0.45, end="open+4.7", sounds=[("unlock", "open+0.1", 1, 0.5), ("mark", "open+1.2", 0.9, 0.45)], typed=True,
@@ -128,11 +128,11 @@ def arrival(shape, folder):
     if shape == "wide":
         x, y, wide = 858, 62, 292
         said = words("To your phone,", 92, 300, 72, 0.35, 99) + words("over your own", 92, 380, 72, 0.6, 99) + words("Wi-Fi.", 92, 460, 72, 0.75, 99)
-        camera = [(0, 664, 350, 1180, 1.2), (0.05, 640, 360, 1250, 2.4)]
+        camera = [(-1, 664, 350, 1165, 1.2), (-0.4, 640, 360, 1250, 2.4)]
     else:
         x, y, wide = 174, 440, 372
         said = words("To your phone,", 60, 160, 86, 0.35, 99) + words("over your own", 60, 254, 86, 0.6, 99) + words("Wi-Fi.", 60, 348, 86, 0.75, 99)
-        camera = [(0, 360, 660, 650, 1.2), (0.05, 360, 640, 706, 2.2)]
+        camera = [(-1, 360, 660, 640, 1.2), (-0.4, 360, 640, 706, 2.2)]
     unit = wide / body.width
     shade = Image.new("RGBA", (body.width + 480, body.height + 480), (0, 0, 0, 0))
     ImageDraw.Draw(shade).rounded_rectangle([240, 300, 240 + body.width, 300 + body.height], 120, fill=(10, 24, 22, 120))
