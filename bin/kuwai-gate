@@ -42,6 +42,7 @@ LEFT_OUT = ("tests/install/", "tests/fresh/", "tests/cleanroom/")
 JOBS = 4
 FLAKY_MAX = 3
 TAIL = 60
+LUA_CAGE = ["prlimit", "--as=1073741824", "--cpu=60"] if shutil.which("prlimit") else []
 
 results = []
 flaky = []
@@ -123,7 +124,7 @@ def step_lua(tree, env):
     tests = sorted((tree / "tests/hypr").glob("test_*.lua"))
     for f in tests:
         rel = str(f.relative_to(tree))
-        rc, out = run(["lua", rel], tree, 60, env)
+        rc, out = run([*LUA_CAGE, "lua", rel], tree, 60, env)
         if rc:
             bad.append(f"{rel} failed:\n{tail(out, 20)}")
     if bad:

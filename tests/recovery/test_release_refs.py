@@ -568,3 +568,34 @@ def test_versions_names_the_one_in_use_and_the_one_rollback_goes_to(tmp_path):
     now = versions()
     assert (now["now"]["id"], now["other"]["id"], now["newer"]) == (b[:8], a[:8], False)
     assert now["now"]["at"] > 1_000_000_000_000
+
+
+@pytest.mark.parametrize("starts", [True, False])
+def test_hyprland_never_reads_files_half_changed(tmp_path, starts):
+    env, dev, stable, a, b = make_world(tmp_path)
+    calls = tmp_path / "calls"
+    watching = tmp_path / "watching"
+    watching.write_text("false")
+    (tmp_path / "home/.local/state/kuwai").mkdir(parents=True)
+    (tmp_path / "home/.local/state/kuwai/channel").write_text("stable\n")
+    (tmp_path / "stubs/hyprctl").write_text(f'''#!/bin/sh
+[ -e {stable}/hypr/extra.lua ] && has=new || has=old
+case "$*" in
+    getoption*) printf '{{"option": "misc:disable_autoreload", "bool": %s}}' "$(cat {watching})" ;;
+    *"autoreload = true"*) echo "$has hold" >> {calls}; printf true > {watching} ;;
+    *"autoreload = false"*) echo "$has watch" >> {calls}; printf false > {watching} ;;
+    reload) echo "$has reload" >> {calls}; printf false > {watching} ;;
+esac
+exit 0
+''')
+    if not starts:
+        (dev / "bin/kuwai-shell").write_text("#!/bin/sh\n[ ! -e \"$(dirname \"$0\")/../hypr/extra.lua\" ]\n")
+        git(dev, "commit", "-qam", "C")
+    r = subprocess.run(["bash", str(CTL), "promote"], env=env, capture_output=True, text=True, cwd=dev, timeout=60)
+    seen = calls.read_text().split("\n")[:-1]
+    if starts:
+        assert r.returncode == 0, r.stderr
+        assert seen == ["old hold", "new reload", "new watch"]
+    else:
+        assert r.returncode == 1 and git(stable, "rev-parse", "HEAD") == a
+        assert seen == ["old hold", "new reload", "new hold", "old reload", "old watch"]

@@ -26,7 +26,7 @@ Hyprland or the shell fails to load, it rolls back.
 ```sh
 PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider tests
 bun test
-for t in tests/hypr/test_*.lua; do lua "$t"; done
+tests/hypr/run
 bin/kuwai-loadtest HEAD && bin/kuwai-loadtest HEAD greeter.qml
 bin/kuwai-tokens --check
 bin/kuwai-comments --check

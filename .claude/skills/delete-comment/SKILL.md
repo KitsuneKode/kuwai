@@ -76,7 +76,7 @@ Run the checks matching the touched paths:
 - `bin/kuwai-comments --check` and `bin/kuwai-tokens --check`
 - `python -m pytest -q -p no:cacheprovider tests`
 - `bun test`
-- `for t in tests/hypr/test_*.lua; do lua "$t"; done` (if `hypr/` changed)
+- `tests/hypr/run` (if `hypr/` changed)
 - Syntax checks: `bash -n`, `luac -p`, `py_compile`, and `/usr/lib/qt6/bin/qmllint --bare -W 0 --max-warnings -1 --syntax error` for QML files
 
 Report: files cleaned, comment counts by category, ADRs created/updated, GitHub issue URLs filed, lines shed in this pass, and remaining baseline from `bin/kuwai-comments --stats`.

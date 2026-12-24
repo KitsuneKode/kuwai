@@ -297,10 +297,10 @@ end
 kuwai.session_restore = R.restore
 
 if K.feature("session_restore") then
-	if K.exists(SNAP) then
-		R.private_snapshot()
-	end
 	K.defer(function()
+		if K.exists(SNAP) then
+			hl.exec_cmd("chmod 600 " .. K.q(SNAP))
+		end
 		hl.timer(function()
 			R.save()
 		end, { timeout = 300000, type = "repeat" })
