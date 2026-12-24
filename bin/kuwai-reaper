@@ -31,4 +31,8 @@ if [ "${1:-}" = --which ]; then
     exit 0
 fi
 
+case "${1:-}:${2:-}" in
+    shot:scroll) exec "$(dirname "$(readlink -f "$0")")/kuwai-uncover" --leave --for 60 "$reaper_bin" "$@" ;;
+    shot:*) exec "$(dirname "$(readlink -f "$0")")/kuwai-uncover" --leave "$reaper_bin" "$@" ;;
+esac
 exec "$reaper_bin" "$@"

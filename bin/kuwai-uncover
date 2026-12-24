@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -u
+usage() {
+cat <<'KUWAI_USAGE'
+Take a picture with your chat apps, password managers and the island in it.
+Other people never see them: while your screen is shared they stay hidden here too.
+
+  kuwai-uncover [--for SECONDS] [--leave] COMMAND [ARGS...]
+
+  --for SECONDS   show them for at most this long (default 4, at most 60)
+  --leave         don't hide them again when COMMAND returns, only when the time is up
+KUWAI_USAGE
+}
+seconds=4 leave=0
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --for) seconds=${2:-}; shift 2 || { usage >&2; exit 2; } ;;
+        --leave) leave=1; shift ;;
+        -h|--help) usage; exit 0 ;;
+        --) shift; break ;;
+        *) break ;;
+    esac
+done
+case "$seconds" in ''|*[!0-9]*) usage >&2; exit 2 ;; esac
+[ $# -gt 0 ] || { usage >&2; exit 2; }
+slot=shot
+[ "$seconds" -le 10 ] || slot=scroll
+hold() { timeout 2 hyprctl eval "if kuwai and kuwai.capture_hold then kuwai.capture_hold($1, '$slot', $seconds) end" </dev/null >/dev/null 2>&1; }
+
+hold true
+[ $leave -eq 0 ] || exec "$@"
+trap 'hold false' EXIT
+"$@"

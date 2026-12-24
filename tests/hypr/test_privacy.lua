@@ -1,169 +1,218 @@
--- No compositor: the actual automation module emits only collected commands.
+-- No compositor: the sharing module sees a fake clock, fake rules and only collected commands.
 package.path = 'hypr/?.lua;hypr/?/init.lua;' .. package.path
-local commands, timers, handlers, state
-local rules_on
-local waits = {}
-local function setup(enabled)
-    commands, timers, handlers, state = {}, {}, {}, {}
+local commands, timers, handlers, state, on, now, alive, pipewire
+local function load_module(enabled)
+    timers, handlers, on = {}, {}, {}
     _G.kuwai = {}
+    local function rule(spec)
+        on[spec.name] = spec.enabled ~= false
+        return { set_enabled = function(_, v) on[spec.name] = v end }
+    end
     _G.hl = {
-        dsp = { no_op=function() return {} end },
-        exec_cmd=function(command) table.insert(commands,command) end,
-        window_rule=function() return {set_enabled=function(_, on) rules_on = on end} end,
-        layer_rule=function() return {set_enabled=function(_, on) rules_on = on end} end,
-        on=function(event, fn) handlers[event]=fn end,
-        timer=function(fn, opts) table.insert(timers,fn) waits[#timers]=opts.timeout end,
+        dsp = { no_op = function() return {} end },
+        exec_cmd = function(c) table.insert(commands, c) end,
+        window_rule = rule, layer_rule = rule,
+        on = function(event, fn) handlers[event] = fn end,
+        timer = function(fn, o) table.insert(timers, { at = now + o.timeout / 1000, fn = fn }) end,
     }
+    package.loaded['kuwai.sharing'] = nil
     package.loaded['kuwai.core'] = {
-        bin='/fixture/bin', feature=function(name) return enabled and name=='screenshare_privacy' end,
-        config=function() end, read_line=function() return nil end, notify=function() end,
-        state=state, set_state=function(k, v) state[k]=v end,
-        shell_alive=function() return true end,
+        bin = '/fixture/bin', runtime = '/fixture/run', feature = function(name) return enabled and name == 'screenshare_privacy' end,
+        config = function() end, read_line = function() return nil end, notify = function() end,
+        q = function(s) return s end, clock = function() return now end,
+        exists = function(p) return p == '/fixture/run/pipewire-0.lock' and pipewire end,
+        state = state, set_state = function(k, v) state[k] = v ~= nil and tostring(v) or nil end,
+        shell_alive = function(said) if said then return alive == tonumber(said) end return alive ~= nil end,
     }
     dofile('hypr/kuwai/automation.lua')
 end
-setup(true)
-assert(state.sharing=='0','initial share state must be written as 0')
-kuwai.privacy_resync()
-assert(commands[#commands]=='/fixture/bin/kuwai notifs mute-off','idle resync must acknowledge known-not-sharing')
-assert(state.sharing=='0','idle resync must keep sharing=0')
-handlers['screenshare.state'](true)
-assert(rules_on == true, 'private windows and layers leave the capture the moment a share starts')
-assert(state.sharing=='0', 'notifications are muted only once the share is confirmed')
-table.remove(timers,1)()
-assert(state.sharing=='1','engaged share must write sharing=1')
-kuwai.privacy_resync()
-assert(commands[#commands]=='/fixture/bin/kuwai notifs mute-on','restart must recover active share')
-assert(state.sharing=='1','active resync must keep sharing=1')
-handlers['screenshare.state'](false)
-assert(commands[#commands]=='/fixture/bin/kuwai notifs mute-off','end must release share state')
-assert(state.sharing=='0','end must reset sharing=0')
-setup(true)
-handlers['screenshare.state'](true)
-assert(rules_on == true, 'a capture starts private')
-handlers['screenshare.state'](false)
-assert(rules_on == false and state.sharing == '0', 'a capture that ends before it is a share (a screenshot) releases the rules and never mutes')
-setup(false)
-kuwai.privacy_resync()
-assert(commands[#commands]=='/fixture/bin/kuwai notifs mute-off','disabled automation must acknowledge deliberate opt-out')
-assert(state.sharing=='0','disabled resync must write sharing=0')
-print('privacy handshake fixtures pass')
+local function setup(enabled)
+    commands, state, now, alive, pipewire = {}, {}, 1000, 7, false
+    load_module(enabled ~= false)
+end
+local function pass(seconds)
+    local till = now + seconds
+    while true do
+        local pick
+        for i, t in ipairs(timers) do if t.at <= till and (not pick or t.at < timers[pick].at) then pick = i end end
+        if not pick then break end
+        local t = table.remove(timers, pick)
+        now = math.max(now, t.at)
+        t.fn()
+    end
+    now = till
+end
+local SCREEN, WINDOW, REGION = 1, 2, 3
+local function ev(active, kind) handlers['screenshare.state'](active, kind or SCREEN, 'X') end
+local function hidden() return on['privacy-windows'] and on['privacy-layers'] end
+local function count(what) local n = 0 for _, c in ipairs(commands) do if c:find(what, 1, true) then n = n + 1 end end return n end
+local function muted() return state.sharing == '1' end
 
-setup(true)
-handlers['screenshare.state'](true)
-table.remove(timers, 1)()
-assert(state.sharing == '1' and rules_on == true, 'share engaged before the reload')
-local kept = state
-commands, timers, handlers = {}, {}, {}
-rules_on = nil
-package.loaded['kuwai.core'].state = kept
-dofile('hypr/kuwai/automation.lua')
-assert(rules_on == true, 'a reload mid-share leaves private windows hidden')
-assert(kept.sharing == '1', 'and the share still counts as engaged')
-handlers['screenshare.state'](false)
-assert(rules_on == true and kept.sharing == '0', 'the share ending after the reload unmutes at once')
-timers[#timers]()
-assert(rules_on == false, 'and lets the windows go a minute later')
-print('privacy reload fixture passes')
+setup()
+assert(hidden(), 'private things are hidden from every capture before anyone looks')
+assert(state.sharing == '0' and not on['privacy-windows-still'], 'and nothing else changes until someone does')
+kuwai.privacy_resync()
+assert(commands[#commands] == '/fixture/bin/kuwai notifs mute-off' and state.sharing == '0', 'idle resync acknowledges known-not-sharing')
 
-setup(true)
-kuwai.capture_hold(true)
-handlers['screenshare.state'](true)
-assert(rules_on ~= true, 'a single capture while held is the shell itself')
-handlers['screenshare.state'](true)
-assert(rules_on == true, 'an extra share beyond held captures hides private windows immediately')
-table.remove(timers, 1)()
-assert(state.sharing == '1', 'extra share engages privacy even while capture_hold is active')
+for _, still in ipairs({ 0.3, 0.6, 1, 3, 10, 59, 600 }) do
+    setup()
+    ev(true)
+    assert(hidden(), 'the first frame')
+    pass(0.5) ev(false)
+    kuwai.viewer('seen')
+    pass(still)
+    assert(hidden(), 'a picture that stands still for ' .. still .. ' s')
+    ev(true)
+    assert(hidden(), 'and the change after it')
+    pass(3)
+    assert(muted() and hidden() and on['privacy-windows-still'], 'a viewer mutes notifications, and closing windows do not fade')
+    pass(0.5) ev(false)
+    pass(3600)
+    assert(muted(), 'still watching an hour later')
+    kuwai.capture_hold(true, 'shot')
+    assert(hidden(), 'my own screenshot hides them too while someone watches')
+    kuwai.viewer('gone')
+    assert(not muted() and hidden() and not on['privacy-windows-still'], 'over when the viewer has left')
+    assert(commands[#commands] == '/fixture/bin/kuwai notifs mute-off', 'and notifications come back')
+end
+
+setup()
+ev(true) pass(0.1) ev(false)
+assert(state.share_direct == nil and count('capture-watch') == 1, 'a capture that ends sooner than a pause can be told is a screenshot')
+pass(5)
+assert(not muted() and count('mute-on') == 0, 'a screenshot never mutes')
+
+setup()
+ev(true) pass(0.5) ev(false) kuwai.viewer('none')
+pass(40) assert(state.share_direct, 'an unknown viewer that went quiet may still be there')
+ev(true) pass(0.5) ev(false) kuwai.viewer('none')
+pass(40) assert(state.share_direct, 'each frame starts the minute again')
+pass(25) assert(not state.share_direct, 'a quiet minute ends it')
+
+setup()
+for i = 1, 3 do ev(true) pass(0.1) ev(false) pass(0.2) assert(not muted(), 'screenshots in a row are not a share') end
+ev(true)
+assert(muted(), 'a capture that keeps starting again is a recorder of a still screen')
+
+setup()
+kuwai.capture_hold(true, 'shot')
+assert(not on['privacy-windows'] and not on['privacy-layers'], 'my own screenshot shows everything')
+ev(true, REGION) pass(0.1) ev(false, REGION)
+kuwai.capture_hold(false, 'shot')
+assert(hidden() and not state.share_direct and count('capture-watch') == 0, 'and is over at once')
+kuwai.capture_hold(true, 'shot') pass(4.1)
+assert(hidden(), 'a screenshot that never says it is done hides them again by itself')
+kuwai.capture_hold(true, 'shot')
+ev(true) pass(1.1)
+assert(hidden() and state.share_direct and count('capture-watch') == 1, 'a recording started like a screenshot is a viewer after a second')
+kuwai.capture_hold(true, 'shell')
+kuwai.capture_hold(true, 'anything')
+assert(hidden(), 'only known reasons lift the cover')
+setup()
+kuwai.capture_hold(true, 'scroll', 9999)
+pass(59) assert(not on['privacy-layers'])
+pass(1.1) assert(hidden(), 'never longer than a minute')
+
+setup()
+handlers['layer.opened']({ namespace = 'selection' })
+assert(not hidden(), 'choosing a region is about to be a picture')
+handlers['layer.closed']({ namespace = 'selection' })
+pass(1) assert(not hidden()) pass(1.1) assert(hidden(), 'and it is taken within two seconds')
+handlers['layer.opened']({ namespace = 'kuwai-osd' })
+assert(hidden(), 'other layers change nothing')
+
+setup()
+kuwai.capture_hold(true, 'overview')
+assert(not on['privacy-windows'] and on['privacy-layers'], 'Mission Control sees private windows; other captures still do not see the island')
+for i = 1, 5 do ev(true, WINDOW) end
+pass(3) assert(not muted() and not state.share_direct, 'its previews are not a share, however many')
+ev(true, SCREEN)
+assert(hidden(), 'a screen capture during it hides them at once')
+for i = 1, 5 do ev(false, WINDOW) end
+pass(3) assert(muted(), 'and is a share')
+setup()
+kuwai.capture_hold(true, 'overview') pass(15.1)
+assert(hidden(), 'a shell that stops renewing its previews loses them')
+alive = nil
+kuwai.capture_hold(true, 'overview')
+assert(hidden(), 'no shell, no previews')
+
+setup()
+kuwai.share_stream(true, 7)
+assert(hidden() and muted(), 'a portal stream is a share before its first frame')
+ev(true) pass(0.5) ev(false) kuwai.viewer('none') pass(3600)
+assert(muted() and hidden(), 'and stays one however long it stands still')
+kuwai.capture_hold(true, 'shot') kuwai.capture_hold(true, 'overview') assert(hidden())
+kuwai.capture_hold(false, 'overview') kuwai.capture_hold(false, 'shot')
+kuwai.share_stream(false, 7)
+assert(not muted() and not state.share_direct, 'until its node is gone')
+ev(true) pass(0.5) ev(false) kuwai.viewer('none')
+assert(not state.share_direct, 'the last frame the portal takes after that belongs to it')
+
+setup()
+kuwai.share_stream(true, 7) ev(true) ev(true) pass(0.5) ev(false) kuwai.viewer('seen')
+kuwai.share_stream(false, 7)
+assert(muted(), 'two viewers: the second is still there')
+pass(0.5) ev(false) assert(muted()) kuwai.viewer('gone') assert(not muted(), 'and then it is not')
+
+setup()
+ev(true) ev(true) kuwai.viewer('seen') pass(3)
+kuwai.viewer('gone') assert(muted(), 'the known one left, somebody else still watches')
+pass(0.5) ev(false) ev(false) kuwai.viewer('none') pass(59) assert(muted())
+pass(2) assert(not muted(), 'and is over after a quiet minute')
+setup()
+ev(true) kuwai.viewer('seen') pass(3) ev(false)
+kuwai.viewer('none') assert(not muted(), 'a goodbye that got lost is made up for by the next answer')
+
+setup()
+pipewire = true
+kuwai.capture_hold(true, 'shot')
+assert(hidden(), 'unknown until the shell has looked: hidden')
+kuwai.share_stream(false, 7)
+kuwai.capture_hold(true, 'shot')
+assert(not hidden(), 'the shell says nobody watches')
+alive = 8
+kuwai.capture_hold(true, 'shot')
+assert(hidden(), 'a restarted shell has not said so yet')
+kuwai.share_stream(true, 8)
+assert(muted() and hidden(), 'and then finds the share that was going on')
+
+for _, how in ipairs({ 'portal', 'direct' }) do
+    setup()
+    if how == 'portal' then kuwai.share_stream(true, 7) else ev(true) pass(3) end
+    assert(muted())
+    load_module(true)
+    assert(hidden() and muted() and on['privacy-windows-still'], 'a reload in the middle of a ' .. how .. ' share changes nothing')
+    pass(1)
+    kuwai.capture_hold(true, 'shot') assert(hidden(), 'and still refuses')
+    if how == 'portal' then kuwai.share_stream(false, 7) else assert(count('capture-watch') == 2, 'and asks again who is watching') kuwai.viewer('gone') end
+    assert(not muted(), 'and it can still end')
+end
+
+setup()
+handlers['window.open_early']({ class = 'hyprland-share-picker' })
+kuwai.capture_hold(true, 'shot')
+assert(hidden() and not muted(), 'choosing what to share allows no lift, and mutes nothing')
+handlers['window.close']({ class = 'hyprland-share-picker' })
+pass(5) kuwai.capture_hold(true, 'shot') assert(hidden(), 'the choice is followed by a stream')
+pass(6) kuwai.capture_hold(true, 'shot') assert(not hidden(), 'a cancelled choice lets go')
+
+setup()
+ev(true) pass(3) assert(muted())
+kuwai.privacy_resync()
+assert(commands[#commands] == '/fixture/bin/kuwai notifs mute-on', 'a restarted shell hears about the share')
+kuwai.privacy_clear()
+assert(muted(), 'a bare privacy_clear keeps a share')
 local notifs = io.open('shell/services/Notifs.qml'):read('a')
 local button = notifs:match('function clearSharing%(%) {%s*Hyprland%.dispatch%("([^"]+)"%)')
-assert(button, 'the Clear sharing button dispatches a privacy_clear call')
-kuwai.privacy_clear()
-assert(rules_on == true and state.sharing == '1', 'a bare privacy_clear keeps a counted share private')
+assert(button, 'the button dispatches a privacy_clear call')
 assert(load('return ' .. button))()
-assert(rules_on == false and state.sharing == '0', 'the Clear sharing button resets a stuck share with no capture hook defined')
-assert(commands[#commands] == '/fixture/bin/kuwai notifs mute-off', 'the Clear sharing button unmutes notifications')
-print('privacy clear and hold-overflow fixtures pass')
+assert(not muted() and hidden(), "the I'm not sharing button unmutes; captures still hide private things")
+assert(commands[#commands] == '/fixture/bin/kuwai notifs mute-off')
 
-setup(true)
-kuwai.capture_hold(true, 'overview')
-kuwai.capture_hold(true, 'overview')
-kuwai.capture_hold(true, 'overview')
-handlers['screenshare.state'](true)
-assert(rules_on ~= true, 'single overview capture is exempt')
-handlers['screenshare.state'](true)
-assert(rules_on == true, 'repeated overview holds cannot stack beyond 1')
-kuwai.capture_hold(false, 'overview')
-assert(rules_on == true, 'releasing hold with active shares keeps privacy on')
-
-setup(true)
-kuwai.capture_reset()
-handlers['screenshare.state'](true)
-assert(rules_on == true, 'no post-reset grace window allows unhidden captures')
-table.remove(timers, 1)()
-assert(state.sharing == '1', 'share engaged')
-kuwai.privacy_clear()
-assert(rules_on == true and state.sharing == '1', 'an unforced privacy_clear fails closed while a share is counted')
-kuwai.privacy_clear(true)
-assert(rules_on == false and state.sharing == '0', 'forced privacy_clear overrides stuck state when requested')
-setup(true)
-package.loaded['kuwai.core'].shell_alive = function() return false end
-kuwai.capture_hold(true, 'overview')
-handlers['screenshare.state'](true)
-assert(rules_on == true, 'unknown shell_pid fails closed and refuses capture_hold')
-print('privacy fail-closed fixtures pass')
-
-local ev = function(on) handlers['screenshare.state'](on) end
-local clock, real = 1000, os.time
-os.time = function() return clock end
-
-setup(true)
-kuwai.share_stream(true)
-assert(rules_on == true and state.sharing == '1', 'a portal stream hides private windows before its first frame')
-ev(true); ev(false)
-assert(rules_on == true and state.sharing == '1', 'a shared screen that stands still stays private')
-local kept_state = state
-commands, timers, handlers, rules_on = {}, {}, {}, nil
-package.loaded['kuwai.core'].state = kept_state
-dofile('hypr/kuwai/automation.lua')
-kuwai.share_stream(true)
-assert(rules_on == true, 'a reload during a still share leaves it private')
-kuwai.share_stream(false)
-assert(rules_on == false and kept_state.sharing == '0', 'the stream ending releases it')
-
-setup(true)
-kuwai.share_stream(true); ev(true); kuwai.share_stream(false)
-assert(rules_on == true, 'frames still going out keep it private')
-ev(false)
-assert(rules_on == false and state.sharing == '0', 'and the last one releases it at once')
-
-setup(true)
-handlers['window.open_early']({ class = 'hyprland-share-picker' })
-assert(rules_on == true and state.sharing == '0', 'choosing what to share already hides private windows, without muting')
-handlers['window.close']({ class = 'hyprland-share-picker' })
-assert(rules_on == true, 'the choice is followed by a stream: still hidden')
-timers[#timers]()
-assert(rules_on == false, 'a cancelled choice lets go')
-handlers['window.open_early']({ class = 'kitty' })
-assert(rules_on == false, 'other windows change nothing')
-
-setup(true)
-ev(true); timers[#timers](); assert(state.sharing == '1')
-ev(false)
-assert(state.sharing == '0' and rules_on == true, 'a recorder of a still screen: notifications come back, private windows stay hidden for a minute')
-assert(waits[#timers] == 60000, 'one minute')
-clock = clock + 30
-ev(true); ev(false)
-assert(rules_on == true and waits[#timers] == 30000, 'a frame in that minute does not cancel the release')
-clock = clock + 30
-timers[#timers]()
-assert(rules_on == false, 'the minute ends')
-
-setup(true)
-clock = clock + 100
-for i = 1, 3 do ev(true); ev(false); assert(rules_on == false and state.sharing == '0', 'screenshots in a row are not a share') end
-ev(true)
-assert(state.sharing == '1' and rules_on == true, 'a capture that keeps starting again is a recorder of a still screen')
-os.time = real
 setup(false)
-kuwai.share_stream(true); kuwai.capture_hold(true, 'overview'); kuwai.capture_reset()
-print('privacy still-share fixtures pass')
+assert(on['privacy-windows'] == nil and on['privacy-layers'] == nil, 'switched off: no rules')
+kuwai.privacy_resync()
+assert(commands[#commands] == '/fixture/bin/kuwai notifs mute-off' and state.sharing == '0', 'and a known answer')
+kuwai.share_stream(true, 7) kuwai.capture_hold(true, 'overview') kuwai.capture_reset() kuwai.viewer('gone')
+print('privacy fixtures pass')

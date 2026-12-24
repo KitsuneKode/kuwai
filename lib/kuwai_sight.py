@@ -218,7 +218,7 @@ class Reader:
     async def capture(self, win):
         x, y, w, h = win.frame
         scale = capture_scale(win)
-        return await convert(["grim", "-s", str(scale), "-l", "1", "-g", f"{x},{y} {w}x{h}", "-"], timeout=2)
+        return await convert([str(HERE.parent / "bin" / "kuwai-uncover"), "grim", "-s", str(scale), "-l", "1", "-g", f"{x},{y} {w}x{h}", "-"], timeout=2)
 
     async def check_layers(self, win, desk):
         for delay in (0, 0.08, 0.16):

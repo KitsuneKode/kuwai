@@ -89,4 +89,6 @@ def name(s):
 
 ### Held: sharing
 
-The clip that shows what others see while you share is written but not published. When the shared screen is still for about half a second, Hyprland reports the capture as stopped and kuwai lifts its cover. The next change then sends one uncovered frame. Seen on 23 December 2026 with our recorder on Hyprland 0.57.2, not yet tried through the screen-share portal. The home page doesn't make the claim until this is fixed.
+The clip that shows what others see while you share is written but not published. It was held on 23 December 2026: after about half a second without a change, Hyprland said the capture had stopped, kuwai lifted its cover, and the next change sent one uncovered frame. The first frame of every new share was uncovered too.
+
+That cause is fixed. Private windows and the island are now covered for every capture all the time, and kuwai lifts the cover only for your own screenshots. `kuwai-sandbox-session scenario share-cover` checks it frame by frame, as a recorder and through the screen-share portal. Before the clip or the claim goes out, run that scenario on the release and check once with a real call. The clip may say that chat apps, password managers, notifications and the island are hidden. It may not say that every recorder is covered: [Security](../manual/security.md#sharing-your-screen) lists what isn't.

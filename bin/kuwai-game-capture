@@ -12,7 +12,7 @@ case "$1" in
         dir="${XDG_PICTURES_DIR:-$HOME/Pictures}/Screenshots"
         mkdir -p "$dir"
         file=$(mktemp "$dir/Game_$(date +%Y%m%d_%H%M%S)_XXXXXX.png")
-        if ! grim -o "$2" "$file" || [[ -e "$flag" ]]; then rm -f -- "$file"; exit 1; fi
+        if ! "$(dirname "$(readlink -f "$0")")/kuwai-uncover" grim -o "$2" "$file" || [[ -e "$flag" ]]; then rm -f -- "$file"; exit 1; fi
         ;;
     clip)
         dir="${XDG_VIDEOS_DIR:-$HOME/Videos}/Recordings"

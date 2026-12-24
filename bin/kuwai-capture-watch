@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -u
+: "${XDG_RUNTIME_DIR:?}"
+viewers='wayvnc|wf-recorder|wl-screenrec|wl-mirror|sunshine|rustdesk|weylus'
+
+(umask 077; mkdir -p "$XDG_RUNTIME_DIR/kuwai") || exit 1
+exec 9>"$XDG_RUNTIME_DIR/kuwai/capture-watch.lock"
+
+say() { timeout 3 hyprctl eval "if kuwai and kuwai.viewer then kuwai.viewer('$1') end" >/dev/null 2>&1 9>&-; }
+watching() {
+    pgrep -u "$(id -u)" -x "$viewers" && return 0
+    [ -e "$XDG_RUNTIME_DIR/reaper/recording.active" ]
+}
+
+if ! watching >/dev/null; then
+    say none
+    exit 0
+fi
+say seen
+flock -n 9 || exit 0
+while watching >/dev/null || { sleep 1 9>&-; watching >/dev/null; }; do sleep 1 9>&-; done
+say gone

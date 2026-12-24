@@ -22,6 +22,17 @@ is listed here.
 - Weather that couldn't refresh says how old it is and whether you are offline,
   and it loads again when you are back online.
 
+### Privacy
+- Chat apps, password managers, notifications and the island stay hidden from
+  the first picture of a screen share to the last. Until now the first one, and
+  the first change after about half a second without one, could show them.
+- A share through the screen-share dialog is noticed as it starts and as it
+  ends, so notifications go quiet and come back at the right moment.
+- Slack, Element, Fractal, Beeper and Proton Pass are hidden too, and the apps
+  already on the list also when you installed them from Flathub.
+- Your own screenshots still have them, unless somebody is watching. A picture
+  you take with a command of your own needs `kuwai uncover` in front of it.
+
 ## 0.3.0 — 2026-12-24
 
 Send files to your phone from the notch, snap windows to the edges, keep an eye

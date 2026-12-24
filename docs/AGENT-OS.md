@@ -48,6 +48,7 @@ kuwai-sandbox-session scenario agent-desktop
 kuwai-sandbox-session scenario agent-notice
 kuwai-sandbox-session scenario lock-keys
 kuwai-sandbox-session scenario lock-over
+kuwai-sandbox-session scenario share-cover
 kuwai-sandbox-session scenario bluetooth-forget --id k7q2
 ```
 
@@ -146,6 +147,17 @@ scenario must reach.
   still opening. Films the lock and the unlock and compares every frame with
   what was open: none of it may be in a lock frame, and the island rests after.
   The sandbox's password is `open` (`slow` takes four seconds, all else fails).
+- `share-cover`: somebody watches the screen while notifications arrive, a chat
+  window changes, closes and opens, the island opens, the settings reload, the
+  shell restarts, Mission Control opens and the owner takes a picture. The
+  viewer (`lib/kuwai_share_probe.py`) waits for changed frames only, as a real
+  share does, so a still picture sends nothing. Private things are drawn in
+  magenta, and one magenta frame fails the scenario. It runs as a recorder
+  (two at once), through the screen-share portal and PipeWire, with one
+  ordinary window shared, and with the private window itself shared.
+  `KUWAI_SHARE_COVER=portal,recorder` picks some of them. An `--id` sandbox
+  must have been started with `--film`. Needs `pipewire`, `wireplumber`,
+  `xdg-desktop-portal-hyprland` and GStreamer's PipeWire plugin.
 - `notch`: hover the notch (`hovered`), hover a capsule (its hover card), click
   it (its panel opens), swipe it up (it is ignored into its side's bud), hover
   the bud from beside the island (the bud's hover card) and click it (the

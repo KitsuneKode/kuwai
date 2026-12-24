@@ -1109,9 +1109,19 @@ def _run_hyprctl(env, args, json_mode=True, timeout=3.0):
     return r
 
 
-def _own_capture(env):
-    with contextlib.suppress(OSError, subprocess.TimeoutExpired):
-        _run_hyprctl(env, ["eval", 'if kuwai and kuwai.capture_hold then kuwai.capture_hold(true, "shell") end'], json_mode=False, timeout=1.5)
+@contextlib.contextmanager
+def _own_capture(env, seconds=5):
+    slot = "shot" if seconds <= 10 else "scroll"
+
+    def hold(on):
+        with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+            _run_hyprctl(env, ["eval", f'if kuwai and kuwai.capture_hold then kuwai.capture_hold({on}, "{slot}", {seconds}) end'], json_mode=False, timeout=1.5)
+
+    hold("true")
+    try:
+        yield
+    finally:
+        hold("false")
 
 
 def _verify_inner_compositor(env, expected_sig):
@@ -1994,18 +2004,18 @@ def _inner_main(sid, worktree_str):
                 token = secrets.token_hex(6)
                 region = f"{cm.group(3)},{cm.group(4)} {cm.group(1)}x{cm.group(2)}"
                 frames = []
-                _own_capture(c_env)
-                t0 = time.monotonic()
-                while (time.monotonic() - t0) * 1000 < span and len(frames) < RECORD_MAX_FRAMES and not stop_flag[0]:
-                    name = f".rec-{token}-{len(frames):03d}.ppm"
-                    at = round((time.monotonic() - t0) * 1000)
-                    try:
-                        r = subprocess.run(["/usr/bin/grim", "-t", "ppm", "-g", region, str(rt / name)], env=c_env, capture_output=True, text=True, timeout=3.0)
-                    except subprocess.TimeoutExpired:
-                        break
-                    if r.returncode != 0 or not (rt / name).is_file():
-                        return {"ok": False, "code": "capture_failed", "message": r.stderr.strip() or f"grim exited {r.returncode}", "frames": [f["name"] for f in frames]}
-                    frames.append({"name": name, "at": at})
+                with _own_capture(c_env, span // 1000 + 4):
+                    t0 = time.monotonic()
+                    while (time.monotonic() - t0) * 1000 < span and len(frames) < RECORD_MAX_FRAMES and not stop_flag[0]:
+                        name = f".rec-{token}-{len(frames):03d}.ppm"
+                        at = round((time.monotonic() - t0) * 1000)
+                        try:
+                            r = subprocess.run(["/usr/bin/grim", "-t", "ppm", "-g", region, str(rt / name)], env=c_env, capture_output=True, text=True, timeout=3.0)
+                        except subprocess.TimeoutExpired:
+                            break
+                        if r.returncode != 0 or not (rt / name).is_file():
+                            return {"ok": False, "code": "capture_failed", "message": r.stderr.strip() or f"grim exited {r.returncode}", "frames": [f["name"] for f in frames]}
+                        frames.append({"name": name, "at": at})
                 return {"ok": True, "frames": frames, "ms": round((time.monotonic() - t0) * 1000)}
 
             if op == "capture":
@@ -2024,9 +2034,9 @@ def _inner_main(sid, worktree_str):
                         return {"ok": False, "code": "bad_crop", "message": f"invalid crop: {req['crop']!r}", "hint": "use WxH+X+Y"}
                     g_cmd.extend(["-g", f"{cm.group(3)},{cm.group(4)} {cm.group(1)}x{cm.group(2)}"])
                 g_cmd.append(str(cap_path))
-                _own_capture(c_env)
                 try:
-                    r = subprocess.run(g_cmd, env=c_env, capture_output=True, text=True, timeout=float(req.get("timeout", 5.0)))
+                    with _own_capture(c_env):
+                        r = subprocess.run(g_cmd, env=c_env, capture_output=True, text=True, timeout=float(req.get("timeout", 5.0)))
                 except subprocess.TimeoutExpired:
                     return {"ok": False, "code": "timeout", "message": "grim timed out (check Hyprland screencopy permission)"}
                 if r.returncode != 0 or not cap_path.is_file():
