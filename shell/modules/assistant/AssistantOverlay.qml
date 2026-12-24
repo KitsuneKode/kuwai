@@ -1062,7 +1062,9 @@ Scope {
                 focus: true
                 title: "Send this chat to " + to + "?"
                 width: Math.min(Theme.sp(400), frame.width - Theme.s4 * 2)
+                contentHeight: moveWords.implicitHeight
                 contentItem: Label {
+                    id: moveWords
                     text: "What's written here goes along with your next message. " + (moveDialog.row ? AssistantAgents.goesLine(moveDialog.row.agent, moveDialog.row.id) : "")
                     wrapMode: Text.WordWrap
                 }

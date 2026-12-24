@@ -240,78 +240,75 @@ Item {
                         y: lead.height
                         width: parent.width
                         height: details.implicitHeight + Theme.s4
-                    }
 
-                    Column {
-                        id: details
-                        parent: body
-                        anchors { left: parent.left; right: parent.right; margins: Theme.s3; verticalCenter: parent.verticalCenter }
-                        spacing: 2
-                        Label {
-                            id: modelName
-                            width: Math.max(0, parent.width - marks.width - Theme.s2)
-                            text: row.modelData.name
-                            size: Theme.tBody
-                            weight: row.able ? Theme.wMedium : Theme.wRegular
-                            color: row.able ? Theme.textPrimary : Theme.textSecondary
-                            elide: Text.ElideMiddle
+                        Column {
+                            id: details
+                            anchors { left: parent.left; right: parent.right; margins: Theme.s3; verticalCenter: parent.verticalCenter }
+                            spacing: 2
+                            Label {
+                                id: modelName
+                                width: Math.max(0, parent.width - marks.width - Theme.s2)
+                                text: row.modelData.name
+                                size: Theme.tBody
+                                weight: row.able ? Theme.wMedium : Theme.wRegular
+                                color: row.able ? Theme.textPrimary : Theme.textSecondary
+                                elide: Text.ElideMiddle
+                            }
+                            Label {
+                                width: parent.width
+                                visible: text !== ""
+                                text: row.modelData.role
+                                size: Theme.tSub
+                                color: Theme.textSecondary
+                                wrapMode: Text.Wrap
+                            }
+                            Label {
+                                width: parent.width
+                                visible: text !== ""
+                                text: row.modelData.detail
+                                size: Theme.tSub
+                                color: Theme.textTertiary
+                                wrapMode: Text.Wrap
+                            }
                         }
-                        Label {
-                            width: parent.width
-                            visible: text !== ""
-                            text: row.modelData.role
-                            size: Theme.tSub
-                            color: Theme.textSecondary
-                            wrapMode: Text.Wrap
-                        }
-                        Label {
-                            width: parent.width
-                            visible: text !== ""
-                            text: row.modelData.detail
-                            size: Theme.tSub
-                            color: Theme.textTertiary
-                            wrapMode: Text.Wrap
-                        }
-                    }
 
-                    Row {
-                        id: marks
-                        parent: body
-                        anchors { right: parent.right; rightMargin: Theme.s3; top: details.top }
-                        spacing: 10
                         Row {
-                            visible: row.modelData.loaded
-                            spacing: 5
-                            anchors.verticalCenter: parent.verticalCenter
-                            Rectangle { width: 6; height: 6; radius: 3; color: Theme.green; anchors.verticalCenter: parent.verticalCenter }
-                            Label { text: "Loaded"; size: Theme.tFootnote; color: Theme.textTertiary; anchors.verticalCenter: parent.verticalCenter }
+                            id: marks
+                            anchors { right: parent.right; rightMargin: Theme.s3; top: details.top }
+                            spacing: 10
+                            Row {
+                                visible: row.modelData.loaded
+                                spacing: 5
+                                anchors.verticalCenter: parent.verticalCenter
+                                Rectangle { width: 6; height: 6; radius: 3; color: Theme.green; anchors.verticalCenter: parent.verticalCenter }
+                                Label { text: "Loaded"; size: Theme.tFootnote; color: Theme.textTertiary; anchors.verticalCenter: parent.verticalCenter }
+                            }
+                            Icon {
+                                visible: row.modelData.kind === "sign-in"
+                                name: "arrow-square-out"
+                                size: 14
+                                color: Theme.textTertiary
+                                anchors.verticalCenter: parent.verticalCenter
+                            }
+                            Icon {
+                                visible: row.current
+                                name: "check"
+                                style: "bold"
+                                size: 14
+                                color: Theme.accent
+                                anchors.verticalCenter: parent.verticalCenter
+                            }
                         }
-                        Icon {
-                            visible: row.modelData.kind === "sign-in"
-                            name: "arrow-square-out"
-                            size: 14
-                            color: Theme.textTertiary
-                            anchors.verticalCenter: parent.verticalCenter
-                        }
-                        Icon {
-                            visible: row.current
-                            name: "check"
-                            style: "bold"
-                            size: 14
-                            color: Theme.accent
-                            anchors.verticalCenter: parent.verticalCenter
-                        }
-                    }
 
-                    MouseArea {
-                        id: rowArea
-                        parent: body
-                        anchors.fill: parent
-                        enabled: row.able
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onEntered: { menu.keyboard = false; menu.sel = row.index; }
-                        onClicked: menu.pick(row.modelData)
+                        MouseArea {
+                            id: rowArea
+                            anchors.fill: parent
+                            enabled: row.able
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onEntered: { menu.keyboard = false; menu.sel = row.index; }
+                            onClicked: menu.pick(row.modelData)
+                        }
                     }
                     Tip { text: row.modelData.name; shown: modelName.truncated && rowArea.containsMouse }
                     Accessible.role: row.able ? Accessible.MenuItem : Accessible.StaticText

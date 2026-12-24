@@ -274,7 +274,11 @@ ShellRoot {
             const parts = path.split(".");
             let h = hosted || panel.item;
             let i = 0;
-            if (parts.length > 1 && parts[0].charAt(0) === "~") { h = ofKind(h, parts[0].slice(1)); i = 1; }
+            if (parts.length > 1 && parts[0].charAt(0) === "~") {
+                const roots = cur && cur.window ? windowsOf().map(w => w.contentItem) : [h];
+                h = roots.reduce((found, root) => found || ofKind(root, parts[0].slice(1)), null);
+                i = 1;
+            }
             for (; i < parts.length - 1 && h; i++) h = h[parts[i]];
             return { on: h, name: parts[parts.length - 1] };
         }

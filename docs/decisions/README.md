@@ -23,3 +23,4 @@ place instead of drifting inside source files.
 | [ADR-014](ADR-014-hardware-video-decode-and-routes.md) | Hardware Video Decode, GPU Routing, and Browser/Player Defaults | Accepted |
 | [ADR-015](ADR-015-tray-recovery-seat-paste-clip-budgets-and-bootnext.md) | Tray Recovery, Seat-Keymap Paste, Clipboard Secrets and Budgets, One-Shot BootNext | Accepted |
 | [ADR-016](ADR-016-sleep-energy.md) | Sleep Energy on Charge-Only Batteries | Accepted |
+| [ADR-017](ADR-017-assistant-on-the-agents-you-have.md) | The Assistant Answers Through the Agents You Already Have | Accepted |
