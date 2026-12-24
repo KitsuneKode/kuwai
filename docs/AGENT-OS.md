@@ -49,6 +49,7 @@ kuwai-sandbox-session scenario agent-notice
 kuwai-sandbox-session scenario lock-keys
 kuwai-sandbox-session scenario lock-over
 kuwai-sandbox-session scenario share-cover
+kuwai-sandbox-session scenario live-no-answer
 kuwai-sandbox-session scenario bluetooth-forget --id k7q2
 ```
 

@@ -20,6 +20,7 @@ so a miss is the shell's, not the driver's.
     kuwai-sandbox-session scenario agent-desktop [...]
     kuwai-sandbox-session scenario agent-notice [...]
     kuwai-sandbox-session scenario share-cover [...]
+    kuwai-sandbox-session scenario live-no-answer [...]
 """
 import json
 import os
@@ -1584,6 +1585,90 @@ def scenario_agent_desktop(sb):
     sb.step("stopped", stops)
 
 
+DEAF_PLAYER = """
+import os, sys
+from gi.repository import Gio, GLib
+XML = '<node><interface name="org.mpris.MediaPlayer2"><property name="Identity" type="s" access="read"/></interface><interface name="org.mpris.MediaPlayer2.Player"><method name="Play"/><method name="Pause"/><method name="PlayPause"/><property name="PlaybackStatus" type="s" access="read"/><property name="Metadata" type="a{sv}" access="read"/><property name="CanPlay" type="b" access="read"/><property name="CanPause" type="b" access="read"/><property name="CanControl" type="b" access="read"/></interface></node>'
+V, now = GLib.Variant, {"status": "Playing"}
+bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+def props():
+    return {"PlaybackStatus": V("s", now["status"]), "Metadata": V("a{sv}", {"mpris:trackid": V("o", "/tape/1"), "xesam:title": V("s", "Ghost of a Smile"), "xesam:artist": V("as", ["The Barbican Players"])})}
+def call(_bus, _who, _path, _face, method, _args, inv):
+    inv.return_value(None)
+    if os.path.exists(sys.argv[1]):
+        return
+    now["status"] = {"Play": "Playing", "Pause": "Paused"}.get(method) or ("Paused" if now["status"] == "Playing" else "Playing")
+    bus.emit_signal(None, "/org/mpris/MediaPlayer2", "org.freedesktop.DBus.Properties", "PropertiesChanged", V("(sa{sv}as)", ("org.mpris.MediaPlayer2.Player", props(), [])))
+def get(_bus, _who, _path, _face, prop):
+    return V("s", "Tape") if prop == "Identity" else props().get(prop) or V("b", True)
+for face in Gio.DBusNodeInfo.new_for_xml(XML).interfaces:
+    bus.register_object("/org/mpris/MediaPlayer2", face, call, get, None)
+Gio.bus_own_name_on_connection(bus, "org.mpris.MediaPlayer2.tape", 0, None, None)
+GLib.MainLoop().run()
+"""
+
+
+def scenario_live_no_answer(sb):
+    """A player that ignores Pause: the card says so, and the same button works once the player listens."""
+    from kuwai_sandbox_session import load_live_sandbox, sandbox_base_dir
+    _meta, rt, _state, _ctl = load_live_sandbox(sandbox_base_dir(), sb.sid)
+    proof = rt / "proof"
+    proof.mkdir(exist_ok=True)
+    (proof / "player.py").write_text(DEAF_PLAYER, encoding="utf-8")
+    deaf = proof / "deaf"
+
+    def live(step=""):
+        return json.loads(sb.ipc("test", "live", step))
+
+    def settled(what, want, timeout=6.0):
+        return sb.wait(what, lambda: (lambda s: s if want(s) else None)(live()), timeout=timeout)
+
+    def opened():
+        live("press")
+        live("let-go")
+        settled("the music card", lambda s: s["showing"] and s["at"] == "music")
+        time.sleep(0.5)
+
+    def ignored():
+        deaf.touch()
+        sb.call("launch", sb.sid, "--timeout", 8, "--", "kitty", "--config", "NONE", "--title", "tape", "python3", "/run/k/proof/player.py", "/run/k/proof/deaf")
+        settled("the player to be known", lambda s: "music" in s["now"], timeout=8)
+        opened()
+        sb.input("key", "space")
+        t0 = time.monotonic()
+        if live()["failed"]:
+            raise ScenarioFailed("called it failed at once")
+        seen = settled("the card to say it", lambda s: s["failed"])
+        return {"said": seen["failed"], "after_ms": round((time.monotonic() - t0) * 1000), "at": seen["at"]}
+
+    def answered():
+        deaf.unlink()
+        sb.input("key", "space")
+        seen = settled("the player to pause", lambda s: s["act"] == "Play")
+        if seen["failed"]:
+            raise ScenarioFailed("still says it failed after it worked")
+        time.sleep(3.4)
+        if live()["failed"]:
+            raise ScenarioFailed("said it failed after it worked")
+
+    def closed():
+        deaf.touch()
+        if not live()["showing"]:
+            opened()
+        sb.input("key", "space")
+        sb.input("key", "escape")
+        settled("the card to close", lambda s: not s["up"])
+        said = settled("the notch to say it", lambda s: s["moment"])["moment"]
+        if said != "The player didn’t answer":
+            raise ScenarioFailed(f"the notch said {said!r}")
+        time.sleep(0.6)
+        return {"said": said}
+
+    sb.step("ignored", ignored)
+    sb.step("answered", answered)
+    sb.step("closed-first", closed)
+
+
 def scenario_agent_notice(sb):
     """An agent in a plain terminal: one notice when it fails, none for the window in front, and a click goes to its window."""
     from kuwai_sandbox_session import load_live_sandbox, sandbox_base_dir
@@ -2042,6 +2127,7 @@ SCENARIOS = {
     "lock-keys": scenario_lock_keys,
     "lock-over": scenario_lock_over,
     "share-cover": scenario_share_cover,
+    "live-no-answer": scenario_live_no_answer,
 }
 
 SCENARIO_MONITORS = {"workspace-pills": "dual", "mission-control": "dual", "act-nav": "dual", "lock-keys": "dual"}

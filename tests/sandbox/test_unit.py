@@ -161,6 +161,13 @@ def test_memory_scenario_reads_the_sandbox_shell_only():
         scn.shell_pid("zz9q")
 
 
+def test_the_player_that_ignores_pause_is_a_scenario():
+    import ast
+    import kuwai_sandbox_scenarios as scn
+    assert scn.SCENARIOS["live-no-answer"] is scn.scenario_live_no_answer
+    ast.parse(scn.DEAF_PLAYER)
+
+
 def test_keyboard_walk_uses_real_binds_and_judges_each_stop():
     import re
     import kuwai_sandbox_scenarios as scn

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
     KINDS, NEEDS, RUNNING, AMBIENT, byNeed, held, neighbour, sync, wrap, step, offset, band, release,
-    windowStart, letGo, spaceDoes, nameOf, iconOf, TAP_MS, SETTLE_MS, endingOf, facesOf, nth,
+    windowStart, letGo, spaceDoes, nameOf, iconOf, TAP_MS, SETTLE_MS, endingOf, facesOf, nth, outcomeOf, unanswered,
 } from "../../shell/services/liveThings.mjs";
 
 const ids = list => list.map(t => t.id);
@@ -160,6 +160,25 @@ test("a button knows every word it can say, so it never changes width", () => {
     expect(facesOf("Copy")).toContain("Copied");
     expect(facesOf("Checking")).toEqual(facesOf("Check again"));
     expect(facesOf("Stop")).toEqual(["Stop"]);
+});
+
+describe("a button that did nothing", () => {
+    const pause = { id: "music", kind: "music", word: "Pause" };
+    test("its word changes when it worked, or the thing goes", () => {
+        expect(outcomeOf(pause, { act: { word: "Play" } })).toBe("done");
+        expect(outcomeOf(pause, null)).toBe("done");
+        expect(outcomeOf(null, { act: { word: "Pause" } })).toBe("");
+    });
+    test("the same word means nothing happened", () => expect(outcomeOf(pause, { act: { word: "Pause" } })).toBe("same"));
+    test("work under way is neither", () => {
+        expect(outcomeOf({ id: "limits", kind: "limits", word: "Refresh" }, { act: { word: "Refreshing", busy: true } })).toBe("wait");
+        expect(outcomeOf({ id: "rec", kind: "rec", word: "Stop" }, { act: null })).toBe("wait");
+        expect(outcomeOf({ id: "vox", kind: "vox", word: "Finish" }, { act: null })).toBe("done");
+    });
+    test("only what can fail has words for it, in plain language", () => {
+        for (const k of ["music", "rec", "meet", "vox", "shazam", "limits"]) expect(unanswered(k)).toMatch(/^[A-Z][^.]+$/);
+        for (const k of ["timer", "calc", "caffeine", "min", "agents", "unknown"]) expect(unanswered(k)).toBe("");
+    });
 });
 
 test("a number goes to that thing, and past the end to none", () => {

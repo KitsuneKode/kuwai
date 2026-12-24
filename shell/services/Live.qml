@@ -30,6 +30,12 @@ Singleton {
     property bool acted: false
     property var rung: ({})
     property var did: null
+    property var tried: null
+    property bool late: false
+    readonly property string outcome: tried ? L.outcomeOf(tried, collect().find(t => t.id === tried.id) || null) : ""
+    readonly property string failed: late && outcome === "same" ? L.unanswered(tried.kind) : ""
+    onOutcomeChanged: if (outcome === "done") Qt.callLater(forgetDone)
+    onFailedChanged: if (failed !== "") Qt.callLater(tellFailed)
     property string asked: ""
     property var ticked: ({})
     property bool fading: false
@@ -172,6 +178,22 @@ Singleton {
         didFor.restart();
     }
     Timer { id: didFor; interval: Theme.copiedMs; onTriggered: root.did = null }
+    Timer { id: answerBy; interval: Theme.answerMs; onTriggered: root.late = true }
+    function expectAnswer(kind, t) {
+        const on = L.unanswered(kind) ? t || collect().find(x => x.kind === kind) : null;
+        forget();
+        if (!on || !on.act || on.act.busy) return;
+        tried = { id: on.id, kind: kind, word: on.act.word };
+        answerBy.restart();
+    }
+    function forget() { answerBy.stop(); late = false; tried = null; }
+    function forgetDone() { if (outcome === "done") forget(); }
+    function tellFailed() {
+        if (failed === "") return;
+        if (up) { touch(); return; }
+        Moments.show({ kind: "unanswered", glyph: L.iconOf(tried.kind), label: failed, value: "", ring: -1, tone: Theme.orange }, Theme.undoMs);
+        forget();
+    }
     Connections {
         target: Timers
         function onFinished(t) {
@@ -203,7 +225,7 @@ Singleton {
     }
     Connections {
         target: Limits
-        function onRefreshed() { if (root.asked === "limits") { root.asked = ""; root.answered("limits", "Refreshed"); } }
+        function onRefreshed() { if (root.asked === "limits") { root.asked = ""; if (root.tried && root.tried.kind === "limits") root.forget(); root.answered("limits", "Refreshed"); } }
     }
 
     function take() {
@@ -432,6 +454,7 @@ Singleton {
         if (!staged) actOn(t.kind, t);
     }
     function actOn(kind, t) {
+        expectAnswer(kind, t);
         if (kind === "music") { if (Media.active) Media.active.togglePlaying(); }
         else if (kind === "timer") { const id = t ? t.timer : Timers.next ? Timers.next.id : 0; if (id) Timers.toggle(id); }
         else if (kind === "rec") { if (Clipboard.recSince > 0) Clipboard.stopRecording(); }
@@ -483,6 +506,7 @@ Singleton {
     }
     function finish() {
         up = false;
+        if (failed !== "") forget();
         over = false;
         pressing = false;
         dragging = false;

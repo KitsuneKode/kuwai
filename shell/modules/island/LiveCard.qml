@@ -25,6 +25,7 @@ Item {
     property real landing: told ? 1 : 0
     Behavior on landing { NumberAnimation { duration: Theme.enterMs; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.easeOut } }
     readonly property var did: Live.did && t && Live.did.kind === t.kind ? Live.did : null
+    readonly property string failed: Live.tried && Live.tried.id === modelData && !ended ? Live.failed : ""
     readonly property real away: LiveLogic.offset(index, pos, Live.count, Live.ring)
     readonly property real near: Math.max(0, 1 - Math.abs(away))
     readonly property bool readable: ask.readable
@@ -122,9 +123,9 @@ Item {
                         elide: Text.ElideRight
                         wrapMode: card.waits ? Text.Wrap : Text.NoWrap
                         maximumLineCount: card.waits ? 2 : 1
-                        text: card.ended && card.end ? card.end.word : card.t ? card.t.detail + (card.waits && card.time !== "" ? " · " + card.time : "") : ""
-                        size: Theme.tSub; weight: card.told ? Theme.wMedium : Theme.wRegular
-                        color: !card.told ? Theme.textSecondary : card.end.tone === "bad" ? Theme.redText : Theme.green
+                        text: card.ended && card.end ? card.end.word : card.failed || !card.t ? card.failed : card.t.detail + (card.waits && card.time !== "" ? " · " + card.time : "")
+                        size: Theme.tSub; weight: card.told || card.failed ? Theme.wMedium : Theme.wRegular
+                        color: card.failed ? Theme.redText : !card.told ? Theme.textSecondary : card.end.tone === "bad" ? Theme.redText : Theme.green
                     }
                 }
             }
@@ -134,7 +135,7 @@ Item {
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                 readonly property var faces: visible ? LiveLogic.facesOf(card.t.act.word) : []
                 text: !visible ? "" : card.did ? card.did.word : card.t.act.word
-                icon: !visible ? "" : card.did ? "check" : card.t.act.icon
+                icon: !visible ? "" : card.did ? "check" : card.failed ? "arrow-clockwise" : card.t.act.icon
                 enabled: visible && !card.t.act.busy
                 readonly property real around: Theme.sp(Theme.tBody) + Theme.s1 + Theme.s1 / 2 + Theme.s4 + Theme.s3
                 width: Math.max(implicitWidth, ...faces.map(w => Math.ceil(faceSize.advanceWidth(w) + around)))
@@ -170,7 +171,7 @@ Item {
     }
     Accessible.role: Accessible.ListItem
     Accessible.ignored: !on
-    Accessible.name: t ? [t.title, ended ? "" : time, ended && end ? end.word : t.detail].filter(x => x).join(", ") : ""
+    Accessible.name: t ? [t.title, ended ? "" : time, ended && end ? end.word : failed || t.detail].filter(x => x).join(", ") : ""
     Accessible.selected: on
     Accessible.onPressAction: Live.openCurrent("pointer")
 }

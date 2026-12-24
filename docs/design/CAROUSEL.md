@@ -12,7 +12,7 @@ them on purpose: see how many there are, read one properly, act on it, leave.
 | `←` `→`, `Home` `End` | One over, or to an end. They stop there with a nudge; they never wrap. |
 | `1` to `9` | Straight to that one, by the count beside the marks. Past the end only nudges. |
 | `Enter`, or a click | Opens it. A recording has nothing to open, so it stops. |
-| `Space` | Its one main action: pause, stop, copy. Ignored for 250 ms after opening and while a key repeats. An agent's request is allowed only by holding, and only when the whole command can be read. |
+| `Space` | Its one main action: pause, stop, copy. Ignored for 250 ms after opening and while a key repeats. An agent's request is allowed only by holding, and only when the whole command can be read. If the button's word is still the same after `answerMs`, the card says why in red and the button's icon turns into a retry arrow, its word unchanged; with the layer closed the notch says it once. |
 | `Esc` | Back to rest. So does doing nothing: 6 s, 12 s on something that needs you. |
 | Scroll or swipe on the island | The same list, 1:1 under the finger. One wheel notch is one step. Letting go lands on the nearest, a flick goes one on, and a new touch takes over mid-slide. |
 

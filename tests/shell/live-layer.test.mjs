@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { functions } from "../helpers/qml.mjs";
 import * as L from "../../shell/services/liveThings.mjs";
 
-const NAMES = ["thing", "take", "shift", "landed", "start", "show", "peek", "press", "letGo", "move", "go", "nth", "settleOn", "edge", "endOf", "factsOf", "settle", "untick", "answered", "copyCalc", "drag", "drop", "scroll", "notch", "canCycle", "openCurrent", "act", "space", "touch", "cancel", "finish"];
+const NAMES = ["thing", "take", "shift", "landed", "start", "show", "peek", "press", "letGo", "move", "go", "nth", "settleOn", "edge", "endOf", "factsOf", "settle", "untick", "answered", "copyCalc", "drag", "drop", "scroll", "notch", "canCycle", "openCurrent", "act", "space", "touch", "cancel", "finish", "expectAnswer", "forget", "forgetDone", "tellFailed"];
 
 function layer(ids, o = {}) {
     const log = [];
@@ -12,9 +12,11 @@ function layer(ids, o = {}) {
     const timer = () => ({ running: false, restart() { this.running = true; }, stop() { this.running = false; } });
     const s = {
         L, log, staged: null, up: false, row: { keys: [], at: "", ended: false }, known: {}, leaving: "", turn: 0, ring: false, seen: 0, cardW: 400, screen: "", byKey: false,
-        over: false, pressing: false, keyDown: false, downAt: 0, openedAt: 0, movedAt: 0, acted: false, rung: {}, did: null, asked: "", ticked: {}, fading: false, turned: "", dragging: false, from: 0, raw: 0, samples: [], flung: 0, touches: 0, nothingShown: 0,
+        over: false, pressing: false, keyDown: false, downAt: 0, openedAt: 0, movedAt: 0, acted: false, rung: {}, did: null, asked: "", ticked: {}, fading: false, turned: "", dragging: false, from: 0, raw: 0, samples: [], flung: 0, touches: 0, nothingShown: 0, tried: null, late: false, answerBy: timer(),
+        get outcome() { return s.tried ? L.outcomeOf(s.tried, s.collect().find(t => t.id === s.tried.id) || null) : ""; }, get failed() { return s.late && s.outcome === "same" ? L.unanswered(s.tried.kind) : ""; },
+        Moments: { show: m => log.push("say " + m.label) },
         goodbye: timer(), lift: timer(), idle: timer(), didFor: timer(), turnedFor: timer(), tickedFor: timer(), fadedFor: timer(),
-        Theme: { swipeThreshold: 45, swipeFlick: 0.5 }, Screens: { focusedName: "A" }, Date: { now: () => now },
+        Theme: { swipeThreshold: 45, swipeFlick: 0.5, orange: "", undoMs: 6000 }, Screens: { focusedName: "A" }, Date: { now: () => now },
         Island: { panel: "", previewing: false, authShowing: false, screen: "A",
             open(p) { this.panel = p; this.previewing = false; log.push("open " + p); }, preview(p) { this.panel = p; this.previewing = true; log.push("preview " + p); }, close() { this.panel = ""; log.push("close"); } },
         collect: () => L.byNeed(live), nothing() { s.nothingShown++; }, shifted: by => log.push("shift " + by), bumped: d => log.push("bump " + d), reaching() {},
@@ -134,6 +136,46 @@ describe("what an action answers", () => {
         expect(s.space(false, true)).toBe("");
         s.act();
         expect(s.log).toEqual(["open live"]);
+    });
+    test("a button that did nothing says so on its card, until it works", () => {
+        const s = layer(["music", "rec"]);
+        s.show("music", "");
+        s.expectAnswer("music", s.current);
+        expect([s.tried, s.answerBy.running, s.failed]).toEqual([{ id: "music", kind: "music", word: "Pause" }, true, ""]);
+        s.late = true;
+        const before = s.touches;
+        s.tellFailed();
+        expect([s.failed, s.touches, s.up]).toEqual(["The player didn’t answer", before + 1, true]);
+        s.collect = () => [{ id: "music", kind: "music", act: { word: "Play" } }];
+        s.forgetDone();
+        expect([s.failed, s.tried, s.late]).toEqual(["", null, false]);
+    });
+    test("with the layer closed the notch says it once", () => {
+        const s = layer(["music"]);
+        s.expectAnswer("music", null);
+        s.late = true;
+        s.tellFailed();
+        s.tellFailed();
+        expect(s.log).toEqual(["say The player didn’t answer"]);
+    });
+    test("closing keeps waiting for an answer, and forgets one already told", () => {
+        const s = layer(["music", "rec"]);
+        s.show("music", "");
+        s.expectAnswer("music", s.current);
+        s.finish();
+        expect(s.tried.id).toBe("music");
+        s.show("music", "");
+        s.late = true;
+        s.finish();
+        expect(s.tried).toBe(null);
+    });
+    test("what can't fail, or is already under way, is not waited for", () => {
+        const s = layer(["timer:1", "limits"]);
+        s.show("timer:1", "");
+        s.expectAnswer("timer", s.current);
+        expect(s.tried).toBe(null);
+        s.expectAnswer("limits", { id: "limits", kind: "limits", act: { word: "Refreshing", busy: true } });
+        expect(s.tried).toBe(null);
     });
     test("a timer that rings out of view ticks its mark, then the row closes up", () => {
         const s = layer(["rec", "timer:1", "timer:2", "music"]);

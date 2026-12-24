@@ -12,12 +12,13 @@ FocusScope {
     readonly property bool many: Live.count > 1
     readonly property Item card: cards.count >= 0 ? cardOf(Live.row.at) : null
     readonly property bool holdOpen: Live.keyDown
+    readonly property string failed: card ? card.failed : ""
     property real now: Date.now()
     implicitWidth: Theme.textScale > 1.4 ? Theme.panelM : Theme.panelS
     implicitHeight: Math.round(Math.min(Theme.panelMaxH, pad + (card ? card.implicitHeight : 0) + (foot.visible ? Theme.s3 + foot.height : 0) + (foot.visible ? Theme.s3 : pad)))
     Accessible.role: Accessible.List
     Accessible.name: LiveLogic.countLine(Live.count)
-    Accessible.description: Live.current ? Live.current.title + (Live.ending ? ", " + Live.ending.word : Live.did ? ", " + Live.did.word : "") + (many ? ", " + (Live.index + 1) + " of " + Live.count : "") : ""
+    Accessible.description: Live.current ? Live.current.title + (Live.ending ? ", " + Live.ending.word : Live.did ? ", " + Live.did.word : failed ? ", " + failed : "") + (many ? ", " + (Live.index + 1) + " of " + Live.count : "") : ""
 
     function cardOf(id) {
         for (let i = 0; i < cards.count; i++) { const c = cards.itemAt(i); if (c && c.modelData === id) return c; }

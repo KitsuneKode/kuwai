@@ -19,6 +19,9 @@ is listed here.
 - When something ends while you are looking at another item, its mark turns
   into a tick or a warning before it leaves.
 - A focus session stays one item from Focus to Break and back.
+- A button that did nothing says so. If the player ignores Pause, its card says
+  the player didn't answer and the button is ready for another try. With the
+  card closed, the notch says it.
 - Weather that couldn't refresh says how old it is and whether you are offline,
   and it loads again when you are back online.
 

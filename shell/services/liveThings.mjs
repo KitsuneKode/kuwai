@@ -119,6 +119,27 @@ const FACES = [["Pause", "Resume", "Play"], ["Copy", "Copied"], ["Refresh", "Ref
 /** @param {string} word @returns {string[]} */
 export function facesOf(word) { return FACES.find(f => f.includes(word)) || [word]; }
 
+/** @type {Readonly<Record<string, string>>} */
+const UNANSWERED = Object.freeze({
+    music: "The player didn’t answer", rec: "The recorder didn’t stop", meet: "The recorder didn’t answer",
+    vox: "Dictation didn’t stop", shazam: "Listening didn’t stop", limits: "Couldn’t refresh the limits"
+});
+
+/** @param {string} kind @returns {string} */
+export function unanswered(kind) { return UNANSWERED[kind] || ""; }
+
+/**
+ * @typedef {{ word: string, busy?: boolean }} Act
+ * @param {{ kind: string, word: string } | null} tried @param {{ act?: Act | null } | null} thing @returns {"" | "wait" | "done" | "same"}
+ */
+export function outcomeOf(tried, thing) {
+    if (!tried) return "";
+    if (!thing) return "done";
+    if (!thing.act) return tried.kind === "rec" ? "wait" : "done";
+    if (thing.act.busy) return "wait";
+    return thing.act.word === tried.word ? "same" : "done";
+}
+
 /** @param {ReadonlyArray<string>} keys @param {number} n @returns {string} */
 export function nth(keys, n) { return keys[n - 1] || ""; }
 

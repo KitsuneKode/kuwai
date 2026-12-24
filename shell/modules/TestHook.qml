@@ -151,7 +151,7 @@ Scope {
         function live(step: string): string {
             if (step === "press" || step === "back") Live.press(step === "back" ? -1 : 1);
             else if (step === "let-go") Live.letGo();
-            return JSON.stringify({ up: Live.up, showing: Live.showing, at: Live.row.at, ended: Live.row.ended, keys: Live.keys, turn: Live.turn, seen: Live.seen, byKey: Live.byKey, keyDown: Live.keyDown, now: Live.collect().map(t => t.id) });
+            return JSON.stringify({ up: Live.up, showing: Live.showing, at: Live.row.at, ended: Live.row.ended, keys: Live.keys, turn: Live.turn, seen: Live.seen, byKey: Live.byKey, keyDown: Live.keyDown, failed: Live.failed, moment: Moments.now ? String(Moments.now.label || "") : "", act: Live.current && Live.current.act ? Live.current.act.word : "", now: Live.collect().map(t => t.id) });
         }
         function demoTimer(seconds: int, label: string): void {
             Timers.start(seconds, label);
