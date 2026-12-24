@@ -1,0 +1,113 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import Command from "../components/Command.astro";
+import CopyScript from "../components/CopyScript.astro";
+import { coming, holdSeconds, version } from "../lib/facts";
+import { video } from "../lib/schema";
+import hook from "../snippets/ask-on-desktop.sh?raw";
+import settings from "../snippets/claude-settings.json?raw";
+
+const updated = "2026-12-24";
+const soon = coming("Answer your agents from any terminal");
+const clip = video({
+  file: "/media/clips/agent-ask-allow.mp4",
+  poster: "/media/clips/agent-ask-allow-poster.webp",
+  name: "Allowing a coding agent’s command from the notch on Linux",
+  description: "An agent asks to run a build on a kuwai desktop. The request opens in the notch, Allow is held, and the build starts in the terminal.",
+  published: "2026-12-04T19:43:03+05:30",
+});
+---
+<BaseLayout
+  title="Answer Claude Code and Codex from a notch on Linux"
+  description="Allow or deny a coding agent’s command without going to its terminal: with kuwai on Hyprland, or with a short script and a notification on any Linux desktop."
+  canonicalPath="/agents/"
+  crumbs={[{ name: "Answer your agents", path: "/agents/" }]}
+  updated={updated}
+  ogImage="/og-agents.jpg"
+  ogAlt="Answer your agents from the notch. An agent on a kuwai desktop asks whether it may run a command."
+  things={clip}
+>
+  <main>
+    <header class="page-head">
+      <div class="container">
+        <h1>Answer coding agents from the notch</h1>
+        <p class="lead">When Claude Code or Codex wants to run a command, kuwai shows it in the notch at the top of your screen. You read it there and choose Allow or Deny, and stay in the window you were in.</p>
+        <p class="lead">kuwai is a free Hyprland desktop for Arch Linux. {soon ? `In ${version} this works in the kitty terminal and in T3 Code, and from the next release in any terminal.` : "It works in any terminal."} On another Linux desktop, <a class="link" href="#script">a short script</a> does a simple version with an ordinary notification.</p>
+      </div>
+    </header>
+
+    <section class="block" aria-labelledby="see-title">
+      <div class="container pair">
+        <div>
+          <h2 id="see-title">What it looks like</h2>
+          <p>The agent’s mark turns orange. The command opens in full. One that deletes files, forces something or needs root has to be held for {holdSeconds} seconds before it runs.</p>
+        </div>
+        <figure class="figure-wide flush">
+          <video src="/media/clips/agent-ask-allow.mp4" width="760" height="480" muted playsinline controls preload="none" poster="/media/clips/agent-ask-allow-poster.webp" aria-label="An agent asks to run a build. The request opens in the notch, Allow is held, and the build starts in the terminal."></video>
+          <figcaption>8 seconds, without sound. Recorded in a separate Hyprland session with a test request.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="block" aria-labelledby="which-title">
+      <div class="container pair">
+        <div>
+          <h2 id="which-title">Which agents can be answered</h2>
+          <p>Sixteen agents can tell the notch what they are doing. Fewer let another program answer for you.</p>
+          <p><a class="link" href="/docs/agents/">Connect an agent</a></p>
+        </div>
+        <dl>
+          {soon && <div><dt>In any terminal, from the next release</dt><dd>Claude Code, Codex, Qwen Code, Kiro, Devin and OpenCode. This isn’t in {version}. It stays off until you turn it on for each agent.</dd></div>}
+          {!soon && <div><dt>In any terminal</dt><dd>Claude Code, Codex, Qwen Code, Kiro, Devin and OpenCode, once you turn it on for each agent with <code>kuwai agents connect claude --answer</code>.</dd></div>}
+          <div><dt>In the kitty terminal</dt><dd>Claude Code and Codex, with <a class="link" href="https://github.com/KitsuneKode/kirx">kirX</a>, a separate free project by the same author.</dd></div>
+          <div><dt>In T3 Code</dt><dd>Any agent, once kuwai has a token that is allowed to answer.</dd></div>
+          <div><dt>Seen, but not answered</dt><dd>Gemini CLI has no way to do it. With GitHub Copilot, a yes from outside would skip your own rules. The notch takes you to them instead.</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="block" aria-labelledby="terminal-title">
+      <div class="container pair">
+        <div><h2 id="terminal-title">When it asks in the terminal instead</h2></div>
+        <dl>
+          <div><dt>You are already there</dt><dd>If the agent’s window has the keyboard, the question stays in it.</dd></div>
+          <div><dt>Nobody answers</dt><dd>After 45 seconds the agent asks in its own terminal, as it always did. The same happens while the screen is locked.</dd></div>
+          <div><dt>The command is too long to show</dt><dd>You can deny it in the notch, or open its terminal to read it. It can’t be allowed half read.</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="block" id="script" aria-labelledby="script-title">
+      <div class="container pair">
+        <div>
+          <h2 id="script-title">Without kuwai: two buttons in a notification</h2>
+          <p>Claude Code runs a <a class="link" href="https://code.claude.com/docs/en/hooks#permissionrequest">PermissionRequest hook</a> the moment it is about to ask, and accepts a yes or no from it. The better known <code>permission_prompt</code> notification comes about six seconds later and can’t carry an answer.</p>
+          <p>This script shows the command with an Allow and a Deny button. It needs <code>jq</code>, <code>notify-send</code> and a notification program that draws buttons, such as SwayNC, GNOME or KDE Plasma.</p>
+          <p>Long commands and ones with unusual characters go to the terminal, so you never allow something you can’t see. File edits do too.</p>
+        </div>
+        <div class="stack">
+          <h3>1. Save it as ~/.local/bin/ask-on-desktop</h3>
+          <Command code={hook.trim()} label="Copy the script" />
+          <h3>2. Let it run</h3>
+          <Command code="chmod +x ~/.local/bin/ask-on-desktop" />
+          <h3>3. Add this to ~/.claude/settings.json</h3>
+          <Command code={settings.trim()} label="Copy the settings" />
+          <p class="foot-note">If the file already has hooks, add this one beside them. Start a new Claude Code session afterwards. To undo it, remove the entry. The script was tested with a stand-in for the notification, so try it on something harmless first.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" aria-labelledby="care-title">
+      <div class="container pair">
+        <div><h2 id="care-title">Before you allow anything</h2></div>
+        <div class="stack">
+          <p>Read the command. An Allow button is quicker than a terminal, and that is also its risk.</p>
+          <p>Any program running under your account can imitate a prompt, in a notification or in the notch. kuwai can’t prevent that. <a class="link" href="/docs/security/">What kuwai protects, and what it can’t</a></p>
+          <div class="actions"><a class="btn btn-primary" href="/install/">Install kuwai</a><a class="btn btn-ghost" href="/#desk">Try it in the demo</a></div>
+          <p class="foot-note">Checked on <time datetime={updated}>24 December 2026</time> against the Claude Code and Codex documentation.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+  <CopyScript />
+</BaseLayout>
