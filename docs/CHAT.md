@@ -1,65 +1,80 @@
-# Chat: a native ask-anything window for the rice
+# Chat: the assistant's window
 
-Status: the local half is built (2026-11-03): the assistant runs a local agent on Ollama
-(`bin/kuwai_agent.py`, tools and approvals, events below) with this window's UI. The subscription
-backends (Codex, Claude) below are still to do; they plug in by printing the same events.
+The assistant (`Super+Ctrl+Shift+A`) answers through a model on this computer, or
+through an agent the person already has. Why it is built this way, and what the
+jail keeps out: [ADR-017](decisions/ADR-017-assistant-on-the-agents-you-have.md).
 
-## The agent protocol (built)
+| Who answers | Started by | Where the words go |
+|-------------|-----------|--------------------|
+| A local model | `kuwai-ollama agent <request.json>` (`bin/kuwai_agent.py`) | nowhere, except a web search the person allows |
+| ChatGPT | `kuwai-chat run codex CHAT chat\|agent` (`codex app-server`) | OpenAI |
+| OpenCode | `kuwai-chat run opencode CHAT chat\|agent` (`opencode acp`) | the service that runs the chosen model |
 
-`kuwai-ollama agent <request.json>` prints one JSON event per line, in T3 Code's vocabulary
-(`refs/pingdotgg_t3code/packages/contracts/src/providerRuntime.ts`), each with `ts`:
-`turn.started` · `item.started {id, itemType, title, input}` · `item.delta {id, text}` ·
-`item.completed {id, status, output}` · `request.opened {id, itemId, kind, summary, detail}` ·
-`request.resolved {id, decision}` · `turn.completed {status, error, stats}`. Approvals come back on
-stdin as `{"type":"request.resolve","id","decision"}`; SIGTERM declines what's pending and ends the
-turn as `interrupted`. The UI folds events into a message of parts with `shell/services/ai/turn.mjs`.
-Plan and decisions: `docs/superpowers/plans/2026-11-03-assistant-agent-parity.md`. Tests:
-`pytest tests/agent` (agent, against a fake Ollama) and `bun test shell/services/ai` (the reducer).
+`kuwai-chat list` says which of them this computer has: `ready`, `signed-out`,
+`old` or `missing`. Agents switched off in Settings (`Config.agents`) are left out,
+the same switch the Agents panel uses.
 
-## Why
+## Events
 
-Quick questions and research currently mean opening a browser tab (ChatGPT, Gemini) and waiting for it, or starting
-a Codex or Claude CLI session, which fills the coding history with throwaway chats. This is a third place: a native
-window that answers through the subscriptions you already pay for, keeps its own history, and is there the moment you
-press its key.
+Both helpers print one JSON event per line, each with `ts`, in the words T3 Code
+uses for its providers:
 
-## Shape
+- `turn.started {model}`
+- `item.started {id, itemType, title, input}`
+- `item.delta {id, text}`
+- `item.completed {id, status, output}`
+- `request.opened {id, itemId, kind, summary, detail}`, where `kind` is `command`,
+  `write`, `page` or one of the local agent's own
+- `request.resolved {id, decision}`
+- `turn.completed {status, error, reason, resetsAt, stats}`
 
-- **UI: Quickshell, the rice's own primitives**, not a webview. A floating glass window (GlassCard, Elevation, the
-  island's motion vocabulary): a sidebar of chats with search, the conversation, a prompt bar with attachments.
-  Messages render with the clipboard's renderer (`bin/kuwai-render`: Markdown, highlighted code, Mermaid). Reasoning
-  folds away; sources show as citation chips and a list (the ideas of AI Elements' Reasoning, Sources, Inline
-  Citation and Message, drawn in QML).
-- **Backend: a local Bun process** (`chat/`), started on first use and kept warm while the window is in use, idle-
-  exits after a while. The window talks to it over a Unix socket (JSON lines): send, stream, stop, list, search.
-- **Providers, through their official harnesses** (the way T3 Code does it, so the subscription is used as intended):
-  - Codex: `codex app-server` (JSON-RPC over stdio), signed in with ChatGPT. Read-only sandbox, no approvals for
-    anything that writes; web search on.
-  - Claude: the Claude Agent SDK (`@anthropic-ai/claude-agent-sdk`), signed in with your Claude login. Tools limited to
-    web search and fetch; no shell, no file writes.
-  - Gemini (later): the Gemini CLI in its non-interactive JSON mode.
-- **History**: its own SQLite file in `~/.local/share/kuwai/chat/` (chats, messages, attachments), searchable (FTS5).
-  Nothing goes into the Codex or Claude CLI histories beyond what their harnesses keep for the session itself.
-- **Attachments**: images (paste from the clipboard island, drop, or pick) and files (PDFs, text) go to the provider
-  the way its harness accepts them.
+`shell/services/ai/turn.mjs` folds them into the parts of a message.
 
-## Staying within the rules
+`kuwai-chat run` stays for the whole chat and adds three:
 
-- Use only the providers' own CLIs and SDKs with your own sign-in, on your own machine, for your own questions. No
-  scraping the web apps, no shared accounts, no reselling, no automation that runs unattended in a loop.
-- Read-only tools: a chat never edits files or runs commands.
-- Show remaining usage (the Agents tab's numbers) in the window, so heavy research doesn't eat the coding budget.
+- `agent.ready {agent, models, model}` when it can take a question
+- `agent.limits {limits: [{used, resetsAt}]}` whenever ChatGPT says how much of the
+  plan is used
+- `agent.failed {agent, reason, error, resetsAt}` when it has to stop
 
-## GPU
+`reason` is one word: `signed-out`, `limit`, `offline`, `busy`, `missing`, `old`,
+`too-long`, `picture`, `stopped` or `failed`. `trouble()` in
+`shell/services/ai/agents.mjs` turns it into the sentence the person reads and the
+one thing to do next.
 
-The UI renders on the GPU through Qt like the rest of the rice. The models run at OpenAI and Anthropic, so the chat
-itself needs no local GPU. Optional later: a small local model (loaded on demand, unloaded when idle, VRAM shared
-with voxtype) for instant offline answers, semantic search over chat history, and image captions.
+On stdin it takes `turn.start {messages, summary, model}`, `turn.steer {text}`,
+`turn.stop` and `request.resolve {id, decision}`. When stdin closes, it stops the agent's whole
+process group and leaves.
 
-## Steps
+## A chat
 
-1. Bun backend: Codex via app-server, one streamed chat, stored in SQLite. A CLI check (`kuwai-chat ask "…"`).
-2. Claude via the Agent SDK, same protocol.
-3. The window: sidebar, conversation, prompt bar, streaming, stop, rendered Markdown/code.
-4. Attachments (images first), sources and citations, reasoning folds.
-5. Search across chats; a shortcut sheet; Gemini.
+- kuwai keeps the history, in the same store for every model. An agent that starts
+  in the middle of a chat gets the earlier messages with the next one.
+- Each chat remembers who answers it, also after a restart.
+- Before a chat that began on this computer goes to an online agent, or to another
+  service, the window asks: send it along, or start a new one.
+- One agent runs at a time. It leaves a minute after the window closes, or after
+  five quiet minutes.
+
+## Adding an agent
+
+An agent that speaks ACP needs a class beside `OpenCode` in
+`lib/kuwai_chat_agents.py` (its folders, what to cover, its flags) and an entry in
+`AGENTS` in `agents.mjs`. First prove these in the jail, with a pretend model:
+
+1. A chat has no shell and no files.
+2. In Agent mode every command and change asks first, and a no is a no.
+3. Nothing of the person's own setup is loaded: settings, hooks, skills, MCP servers.
+4. A command can't read the sign-in or reach the network.
+5. Nothing is left running, and no session is left behind.
+
+An agent with no sandbox of its own gets no shell.
+
+## Tests
+
+`tests/agent/test_chat_agents.py` talks to a stand-in for both agents
+(`tests/agent/fake_vendor.py`), without a network or a sign-in.
+`tests/agent` also covers the local agent, against a pretend Ollama.
+`tests/shell/assistant-agents.test.mjs` covers the picker's rows and the error
+sentences, `bun test shell/services/ai` the rest. Every state of the window has an
+`assistant/` scene in `tests/ui/scenes.json`.

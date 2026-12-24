@@ -525,7 +525,7 @@ Scope {
                                                 horizontalAlignment: Text.AlignHCenter
                                                 wrapMode: Text.WordWrap
                                                 text: OllamaService.canAnswer ? AssistantAgents.goesLine(OllamaService.agent, OllamaService.model)
-                                                    : OllamaService.blocked ? OllamaService.blocked.detail : "Start Ollama, then check again."
+                                                    : OllamaService.blocked ? OllamaService.blocked.detail : AssistantAgents.offered.length > 0 ? "Start Ollama, or let something else answer." : "Start Ollama, then check again."
                                                 size: Theme.tBody
                                                 color: Theme.textTertiary
                                             }
@@ -553,7 +553,7 @@ Scope {
                                             visible: OllamaService.canAnswer
                                             anchors.horizontalCenter: parent.horizontalCenter
                                             width: Math.min(parent.width, implicitWidthGuess)
-                                            readonly property real implicitWidthGuess: 520
+                                            readonly property real implicitWidthGuess: 560
                                             spacing: 8
 
                                             Suggestion { icon: "app-window"; text: "Look at this window"; onClicked: OllamaService.snapshotActiveWindow() }
@@ -632,18 +632,20 @@ Scope {
                                         }
 
                                         Ui.Notice {
-                                            readonly property var next: OllamaService.errorNext
-                                            visible: OllamaService.errorText !== "" && !OllamaService.busyHere
+                                            readonly property bool failed: OllamaService.errorText !== ""
+                                            readonly property var next: failed ? OllamaService.errorNext : OllamaService.blocked
+                                            visible: (failed || !!next) && !OllamaService.busyHere
                                             icon: "warning-circle"
                                             tone: next && next.action !== "retry" ? Theme.orange : Theme.red
-                                            title: OllamaService.errorText
+                                            title: failed ? OllamaService.errorText : next ? next.title : ""
                                             detail: next && next.detail ? next.detail : ""
-                                            action: next && next.action === "sign-in" ? "Sign in" : next && next.action === "pick" ? "Choose another" : "Send again"
-                                            otherAction: next && next.action !== "retry" ? "Send again" : ""
+                                            action: next && next.action === "sign-in" ? "Sign in" : next && next.action === "pick" ? "Choose another" : failed ? "Send again" : "Check again"
+                                            otherAction: failed && next && next.action !== "retry" ? "Send again" : ""
                                             onActed: {
-                                                if (next && next.action === "sign-in") AssistantAgents.signIn(next.agent);
+                                                if (next && next.action === "sign-in") AssistantAgents.signIn(next.agent || OllamaService.agent);
                                                 else if (next && next.action === "pick") modelPicker.open = true;
-                                                else OllamaService.retry();
+                                                else if (failed) OllamaService.retry();
+                                                else OllamaService.checkAgain();
                                             }
                                             onOtherActed: OllamaService.retry()
                                         }

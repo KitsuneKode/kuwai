@@ -29,7 +29,7 @@ Start with the first two. The rest answer one question each, or describe one par
 | --- | --- |
 | [Island](island.md) | Hover, sections, music, timers, usage limits |
 | [Notifications](notifications.md) | Toasts, the centre, private apps, GitHub and Gmail |
-| [Assistant](assistant.md) | The optional local assistant |
+| [Assistant](assistant.md) | Quick questions, answered on this computer, by ChatGPT or by OpenCode |
 | [Looks](looks.md) | Themes, wallpapers, light and dark, screensavers |
 | [Display](display.md) | Colour presets, HDR, calibration, Night Shift |
 | [Games](games.md) | Game mode, the game bar, Steam, frame limits |

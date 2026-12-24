@@ -276,6 +276,11 @@ describe("toolSummary", () => {
     expect(toolSummary([t("dynamic_tool_call", "Searching for “x”"), t("dynamic_tool_call", "Reading ~/a.qml"), t("file_change", "Editing ~/a.qml")]))
       .toBe("Read a page or file, looked through files and edited a file");
   });
+  test("a declined step is never told as done", () => {
+    const t = (itemType, status) => ({ itemType, title: "", status });
+    expect(toolSummary([t("command_execution", "completed"), t("file_change", "declined")])).toBe("Ran a command · 1 declined");
+    expect(toolSummary([t("file_change", "declined"), t("file_change", "declined")])).toBe("2 steps declined");
+  });
 });
 
 describe("liveMarkdown (what the streaming block may render)", () => {
