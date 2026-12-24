@@ -27,7 +27,7 @@ Item {
             AssistantAgents.look();
             from = anchorItem ? anchorItem.mapToItem(menu, 0, 0, anchorItem.width, anchorItem.height) : Qt.rect(20, height - 60, 120, 30);
             seek();
-            Qt.callLater(() => list.positionViewAtIndex(menu.sel, ListView.Contain));
+            arriving = true;
             keyboard = false;
         } else {
             closed();
@@ -131,7 +131,16 @@ Item {
     readonly property real toH: Math.min(height - Theme.s4, Theme.sp(460), head.height + list.contentHeight + foot.height + 14)
     readonly property real toX: Math.max(8, Math.min(width - toW - 8, from.x))
     readonly property real toY: Math.max(8, from.y - toH - 8)
-    Spring { id: t; tier: Theme.springModerate; epsilon: 0.001 }
+    property bool arriving: false
+    Spring {
+        id: t
+        tier: Theme.springModerate
+        epsilon: 0.001
+        onValueChanged: if (menu.arriving && value > 0.9) {
+            menu.arriving = false;
+            list.positionViewAtIndex(menu.sel, ListView.Contain);
+        }
+    }
     function lerp(a, b, k) { return a + (b - a) * k; }
 
     MouseArea {

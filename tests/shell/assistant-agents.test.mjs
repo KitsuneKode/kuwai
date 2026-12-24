@@ -34,13 +34,14 @@ test("every failure has words and one thing to do", () => {
   const all = ["signed-out", "limit", "offline", "busy", "missing", "old", "off", "too-long", "picture", "stopped", "failed", "something new"];
   for (const agent of ["codex", "opencode"]) for (const reason of all) {
     const t = A.trouble(agent, reason, "", 0, when);
-    expect(t.text).toMatch(/^[A-Z].*\.$/);
+    expect(t.title).toMatch(/^[A-Z].*[^.]$/);
+    expect(t.detail).toMatch(/^$|^[A-Z].*\.$/);
     expect(["sign-in", "pick", "retry"]).toContain(t.action);
-    expect(t.text).not.toMatch(/exit|code|kuwai-|undefined/);
+    expect(t.title + t.detail).not.toMatch(/exit|kuwai-|undefined/);
   }
-  expect(A.trouble("codex", "limit", "", 5, when).text).toBe("Your ChatGPT plan is used up until Saturday 09:00.");
-  expect(A.trouble("codex", "failed", " odd \n thing ", 0, when).text).toBe("ChatGPT says: odd thing");
-  expect(A.trouble("codex", "failed", "x".repeat(900), 0, when).text.length).toBeLessThan(230);
+  expect(A.trouble("codex", "limit", "", 5, when).detail).toContain("starts again Saturday 09:00.");
+  expect(A.trouble("codex", "failed", " odd \n thing ", 0, when).detail).toBe("odd thing");
+  expect(A.trouble("codex", "failed", "x".repeat(900), 0, when).detail.length).toBe(200);
 });
 
 test("the limit line follows the fullest window and goes when it has reset", () => {

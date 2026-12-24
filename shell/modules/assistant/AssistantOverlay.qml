@@ -514,7 +514,7 @@ Scope {
                                                 width: Math.min(implicitWidth, parent.parent.width)
                                                 horizontalAlignment: Text.AlignHCenter
                                                 wrapMode: Text.WordWrap
-                                                text: OllamaService.canAnswer ? "What can I help with?" : OllamaService.blocked ? OllamaService.blocked.text.replace(/\.$/, "") : "Ollama isn't running"
+                                                text: OllamaService.canAnswer ? "What can I help with?" : OllamaService.blocked ? OllamaService.blocked.title : "Ollama isn't running"
                                                 size: Theme.tTitle1
                                                 weight: Theme.wSemibold
                                                 color: Theme.textPrimary
@@ -525,7 +525,7 @@ Scope {
                                                 horizontalAlignment: Text.AlignHCenter
                                                 wrapMode: Text.WordWrap
                                                 text: OllamaService.canAnswer ? AssistantAgents.goesLine(OllamaService.agent, OllamaService.model)
-                                                    : OllamaService.agent ? "Or let something else answer." : "Start Ollama, then check again."
+                                                    : OllamaService.blocked ? OllamaService.blocked.detail : "Start Ollama, then check again."
                                                 size: Theme.tBody
                                                 color: Theme.textTertiary
                                             }
@@ -637,6 +637,7 @@ Scope {
                                             icon: "warning-circle"
                                             tone: next && next.action !== "retry" ? Theme.orange : Theme.red
                                             title: OllamaService.errorText
+                                            detail: next && next.detail ? next.detail : ""
                                             action: next && next.action === "sign-in" ? "Sign in" : next && next.action === "pick" ? "Choose another" : "Send again"
                                             otherAction: next && next.action !== "retry" ? "Send again" : ""
                                             onActed: {

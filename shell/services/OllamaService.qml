@@ -1213,8 +1213,8 @@ function onPanelClosed() {
     }
     function agentFailed(who, reason, said, resetsAt) {
         const t = AssistantAgents.trouble(who, reason, said, resetsAt);
-        if (root.draftSessionId === root.activeSessionId) { root.errorText = t.text; root.errorNext = { action: t.action, agent: who }; }
-        return t.text;
+        if (root.draftSessionId === root.activeSessionId) { root.errorText = t.title; root.errorNext = { action: t.action, agent: who, detail: t.detail }; }
+        return t.detail ? t.title + ". " + t.detail : t.title;
     }
     Connections {
         target: AssistantAgents

@@ -82,25 +82,26 @@ export function limitLine(limits, now, when) {
  * What went wrong in plain words, and the one thing to do about it.
  * @param {string} agent @param {string} reason @param {string} said  the vendor's own words
  * @param {number} resetsAt @param {(ms: number) => string} when
- * @returns {{ text: string, action: string }}  action: sign-in · pick · retry
+ * @returns {{ title: string, detail: string, action: string }}  action: sign-in · pick · retry
  */
 export function trouble(agent, reason, said, resetsAt, when) {
-    const name = nameOf(agent);
+    const name = nameOf(agent), tool = AGENTS[agent].update;
     const words = String(said || "").replace(/\s+/g, " ").trim().slice(0, 200);
+    /** @type {(title: string, detail: string, action: string) => { title: string, detail: string, action: string }} */
+    const say = (title, detail, action) => ({ title: title, detail: detail, action: action });
     switch (reason) {
-    case "signed-out": return { text: "You're signed out of " + name + ".", action: "sign-in" };
-    case "limit": return { text: agent === "codex"
-        ? "Your ChatGPT plan is used up" + (resetsAt ? " until " + when(resetsAt) : " for now") + "."
-        : "This model has reached its limit" + (resetsAt ? " until " + when(resetsAt) : " for now") + ".", action: "pick" };
-    case "offline": return { text: name + " can't be reached. Check your connection.", action: "retry" };
-    case "busy": return { text: name + " is busy right now. Try again in a moment.", action: "retry" };
-    case "off": return { text: name + " is turned off in Settings.", action: "pick" };
-    case "missing": return { text: name + (agent === "codex" ? " needs Codex, which isn't installed any more." : " isn't installed any more."), action: "pick" };
-    case "old": return { text: "This version of " + AGENTS[agent].update + " can't answer here. Update it, then try again.", action: "pick" };
-    case "too-long": return { text: "This chat is too long for the model. Start a new one, or pick another model.", action: "pick" };
-    case "picture": return { text: "That picture couldn't be read. Remove it and send again.", action: "retry" };
-    case "stopped": return { text: name + " stopped before it finished.", action: "retry" };
-    default: return { text: words ? name + " says: " + words : name + " couldn't answer.", action: "retry" };
+    case "signed-out": return say("You're signed out of " + name, "Sign in, or let something else answer.", "sign-in");
+    case "limit": return say(agent === "codex" ? "Your ChatGPT plan is used up" : "This model has reached its limit",
+        (resetsAt ? "It starts again " + when(resetsAt) + "." : "It starts again later.") + " Something else can answer until then.", "pick");
+    case "offline": return say(name + " can't be reached", "Check your connection, then send again.", "retry");
+    case "busy": return say(name + " is busy", "Try again in a moment.", "retry");
+    case "off": return say(name + " is turned off", "Turn it on in Settings, or let something else answer.", "pick");
+    case "missing": return say(tool + " isn't installed any more", name === tool ? "Something else can answer." : name + " answers through it.", "pick");
+    case "old": return say(tool + " needs an update", "This version can't answer here.", "pick");
+    case "too-long": return say("This chat is too long for the model", "Start a new one, or choose another model.", "pick");
+    case "picture": return say("That picture couldn't be read", "Edit your message, or attach it again.", "retry");
+    case "stopped": return say(name + " stopped before it finished", "", "retry");
+    default: return say(name + " couldn't answer", words, "retry");
     }
 }
 
