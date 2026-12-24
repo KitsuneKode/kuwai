@@ -396,6 +396,9 @@ def picture(uncover):
 
 def checks(watch, name):
     said = {}
+    began = time.monotonic()
+    said["idle: nobody watches"] = wait_for(lambda: sharing() == "0" and not state("share_direct") and not state("share_stream"), 75)
+    said["seconds until idle"] = round(time.monotonic() - began, 1)
     said["idle: my screenshot shows it"] = picture(True)
     time.sleep(1.2)
     mission_control(True)
@@ -405,7 +408,7 @@ def checks(watch, name):
     mission_control(False)
     time.sleep(1.2)
     said["idle: any other capture hides it"] = not picture(False)
-    said["idle: sharing=0"] = sharing() == "0"
+    said["idle: still sharing=0"] = sharing() == "0"
     time.sleep(1.2)
     watch.label = "checks"
     watch.start()
