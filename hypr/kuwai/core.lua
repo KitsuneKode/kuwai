@@ -103,31 +103,37 @@ function K.load(name)
 	local ok, res = pcall(require, name)
 	if not ok then
 		K.err(name .. ": " .. tostring(res))
-		K.reload_again()
+		K.reload_again(res)
 		return nil
 	end
 	return res
 end
 
 local again_mark = K.runtime .. "/kuwai-reload-again"
-function K.reload_again()
-	if K.reloading_again then
-		return
+local AGAIN_MS = { 500, 2000, 5000, 15000 }
+function K.reload_again(why)
+	if K.reloading_again ~= nil then
+		return K.reloading_again
 	end
-	K.reloading_again = true
+	local at, tries = (K.read_line(again_mark) or ""):match("^(%d+) ?(%d*)$")
+	tries = at and os.time() - tonumber(at) < 60 and (tonumber(tries) or 1) or 0
+	local late = tostring(why):find("execution timed out", 1, true)
+	local wait = AGAIN_MS[tries + 1]
+	K.reloading_again = wait ~= nil and (late ~= nil or tries == 0)
+	if not K.reloading_again then
+		return false
+	end
 	K.defer(function()
-		if os.time() - (tonumber(K.read_line(again_mark) or "") or 0) < 10 then
-			return
-		end
 		local f = io.open(again_mark, "w")
 		if f then
-			f:write(tostring(os.time()))
+			f:write(os.time(), " ", tries + 1)
 			f:close()
 		end
 		hl.timer(function()
 			hl.exec_cmd("hyprctl reload")
-		end, { timeout = 500, type = "oneshot" })
+		end, { timeout = wait, type = "oneshot" })
 	end)
+	return true
 end
 
 function K.load_user(file)
@@ -138,6 +144,9 @@ function K.load_user(file)
 	local ok, err = pcall(dofile, path)
 	if not ok then
 		K.err(file .. ": " .. tostring(err))
+		if tostring(err):find("execution timed out", 1, true) then
+			K.reload_again(err)
+		end
 	end
 	return ok
 end

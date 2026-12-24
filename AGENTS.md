@@ -56,7 +56,7 @@ reload keeps old code running. Verify the latest load in the log (verify-kuwai).
 ```sh
 python -m pytest -q -p no:cacheprovider tests
 bun test
-for t in tests/hypr/test_*.lua; do lua "$t" || exit 1; done
+tests/hypr/run
 bunx -p typescript tsc -p tsconfig.check.json
 bin/kuwai-tokens --check
 bin/kuwai-comments --check

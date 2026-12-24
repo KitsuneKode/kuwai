@@ -33,6 +33,17 @@ below are new to you too.
   your screen, record, talk to kuwai or use something in full screen, and during Do Not
   Disturb.
 
+### Three pictures of our own
+- **Water eaves**, **Moon reeds** and **Paper fold** come with kuwai, each for night and
+  for day. Nothing to download: they are in **Themes → Wallpapers**, and **Day/night**
+  can change between the two.
+
+### Your shortcuts stay through an update
+- An update no longer lets the desktop read its files while they are being changed.
+- If the computer is so busy that your shortcuts don't load in time, kuwai says so and
+  loads them again by itself. It also needs much less time for it.
+- An update waits for a slow start of the new version instead of going back to the old one.
+
 ### Your other computers, one step away
 - **Computers** lists the ones you reach over SSH and opens a terminal there that
   comes back by itself after a dropped connection.

@@ -35,12 +35,13 @@ set("HYPRCURSOR_THEME", cursor_theme)
 set("HYPRCURSOR_SIZE", cursor_size)
 K.cursor = { theme = cursor_theme, size = cursor_size }
 
+local ENXIO = 6
 local function is_socket(path)
-	local probe = io.popen("test -S " .. K.q(path) .. " && echo yes")
-	if not probe then return false end
-	local found = probe:read("*l")
-	probe:close()
-	return found == "yes"
+	local f, _, code = io.open(path, "r")
+	if f then
+		f:close()
+	end
+	return f == nil and code == ENXIO
 end
 
 local ssh_sock = require("kuwai.sshagent").socket(

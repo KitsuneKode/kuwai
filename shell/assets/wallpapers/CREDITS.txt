@@ -1,0 +1,8 @@
+kuwai's own wallpapers, each for night (dark) and day (light), 3840 x 2160.
+
+  paper-fold    handmade paper, one torn edge in the light
+  water-eaves   a drop falls from a roof into still water
+  moon-reeds    a lake, reeds and a low moon
+
+Made for kuwai with an image model (Nano Banana 3), then graded by hand.
+They are part of kuwai and under its licence, GPL-3.0-or-later.

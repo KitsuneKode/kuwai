@@ -57,6 +57,19 @@ def data_dir():
     return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "kuwai-data/wallpaper-packs"
 
 
+OWN = "shell/assets/wallpapers"
+PHASES = {"dark": "night", "light": "day"}
+
+
+def own_walls(root):
+    out = []
+    for path in sorted((Path(root) / OWN).glob("*.webp")):
+        name, _, tone = path.stem.rpartition("-")
+        if name and tone in PHASES:
+            out.append({"path": str(path), "name": f"{name.replace('-', ' ').capitalize()}, {PHASES[tone]}", "pack": "kuwai", "variant": PHASES[tone]})
+    return out
+
+
 def install_path(pack):
     revision = hashlib.sha256(json.dumps(pack["images"], sort_keys=True).encode()).hexdigest()[:16]
     return data_dir() / f"{pack['id']}-{revision}"
@@ -79,11 +92,12 @@ def installed(pack, *, verify=False):
 
 
 def installed_walls(root):
+    own = own_walls(root)
     try:
         packs = catalog(root)
     except (OSError, ValueError, KeyError, AttributeError, TypeError):
-        return []
-    return [
+        return own
+    return own + [
         {"path": str(install_path(pack) / image["file"]), "name": image["name"], "pack": pack["id"]}
         for pack in packs if installed(pack) for image in pack["images"]
     ]

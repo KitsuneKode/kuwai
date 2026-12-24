@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+set -u
+cd "$(dirname "$0")/../.." || exit 1
+home=$(mktemp -d "${TMPDIR:-/tmp}/kuwai-lua-XXXXXX") || exit 1
+trap 'rm -rf -- "$home"' EXIT
+mkdir -p "$home/state" "$home/config" "$home/data" "$home/run"
+ulimit -v 1048576 -t 60
+failed=0
+[ $# -gt 0 ] || set -- tests/hypr/test_*.lua
+for t in "$@"; do
+    env -i PATH="$PATH" LANG=C.UTF-8 TMPDIR="$home" HOME="$home" XDG_STATE_HOME="$home/state" XDG_CONFIG_HOME="$home/config" \
+        XDG_DATA_HOME="$home/data" XDG_RUNTIME_DIR="$home/run" timeout -k 2 60 lua "$t" >"$home/out" 2>&1 && continue
+    failed=$((failed + 1))
+    printf 'failed: %s\n' "$t"
+    tail -15 "$home/out"
+done
+echo "$# tests, $failed failed"
+[ "$failed" = 0 ]
