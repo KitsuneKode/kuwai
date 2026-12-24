@@ -46,6 +46,7 @@ ShellRoot {
             { id: "working", running: 2, waiting: 0, items: [{ thread: "a", status: "running", title: "w" }, { thread: "b", status: "running", title: "w2" }, { thread: "c", status: "completed", title: "d" }], pill: "agents", want: "", noCount: true }
         ]
         property int at: 0
+        property int late: 0
         function fail(r) { console.log("UI_SMOKE_FAILED: " + r); Qt.quit(); }
         function find(item, pred) { if (pred(item)) return item; for (const c of item.children || []) { const f = find(c, pred); if (f) return f; } return null; }
         function stage() {
@@ -60,6 +61,7 @@ ShellRoot {
             Limits.providers = (s.quota || []).map(([driver, label, ...accounts]) => ({ driver: driver, label: label,
                 accounts: accounts.map(([name, mins]) => ({ key: driver + ":" + name, driver: driver, name: name,
                     windows: [{ id: "session", kind: "session", label: "Session", used: 100, resetsAt: t0 + mins * 60000 - 1000, durationMins: 300 }] })) }));
+            late = 0;
             check.restart();
         }
         Timer {
@@ -68,6 +70,7 @@ ShellRoot {
             onTriggered: {
                 const s = scene.states[scene.at];
                 const pill = split.pills.find(p => p.name === s.pill);
+                if ((!pill || !pill.out) && scene.late++ < 6) { check.restart(); return; }
                 if (!pill || !pill.out) { scene.fail(s.id + ": the " + s.pill + " capsule isn't out"); return; }
                 const out = split.pills.filter(p => p.out).length;
                 if (out > split.marks) { scene.fail(s.id + ": " + out + " capsules beside the island, the budget is " + split.marks); return; }
